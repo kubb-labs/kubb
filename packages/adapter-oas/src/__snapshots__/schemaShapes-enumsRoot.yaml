@@ -1,0 +1,282 @@
+tree: 6bb9b504ba1f56ea39d5edce6bff6576bf5df932169eb302e125ca4bfbcb14bf
+meta:
+  title: Schema shapes
+  description: One schema per conversion rule of the adapter, so a snapshot shows the node each rule returns.
+  version: 1.0.0
+  baseURL: null
+  servers:
+    - url: https://eu.example.com/v1
+      variables:
+        region:
+          default: eu
+          enum:
+            - eu
+            - us
+        version:
+          default: v1
+  tags:
+    - name: shapes
+      description: Every operation
+  auth:
+    - name: token
+      credential:
+        type: http
+        scheme: bearer
+schemas:
+  EnumsStatusEnum:
+    type: enum
+    default: active
+    enumValues:
+      - active
+      - blocked
+    pointer: '#/components/schemas/Enums/properties/status'
+    primitive: string
+  EnumsLevelEnum:
+    type: enum
+    extensions:
+      x-enum-varnames:
+        - Low
+        - High
+    namedEnumValues:
+      - name: Low
+        value: 1
+        primitive: number
+      - name: High
+        value: 2
+        primitive: number
+    pointer: '#/components/schemas/Enums/properties/level'
+    primitive: number
+  EnumsNullableEnumEnum:
+    type: enum
+    enumValues:
+      - a
+    nullable: true
+    pointer: '#/components/schemas/Enums/properties/nullableEnum'
+    primitive: string
+  EnumsConstantEnum:
+    type: enum
+    enumValues:
+      - fixed
+    pointer: '#/components/schemas/Enums/properties/constant'
+    primitive: string
+  EnumsTitledEnum:
+    type: enum
+    namedEnumValues:
+      - name: First
+        value: a
+        primitive: string
+      - name: Second
+        value: b
+        primitive: string
+    pointer: '#/components/schemas/Enums/properties/titled'
+    primitive: string
+  EnumsListEnum:
+    type: enum
+    enumValues:
+      - x
+      - 'y'
+    pointer: '#/components/schemas/Enums/properties/list/items'
+    primitive: string
+  VehicleWheelsEnum:
+    type: enum
+    enumValues:
+      - 2
+      - 3
+      - 4
+    pointer: '#/components/schemas/Vehicle/properties/wheels'
+    primitive: number
+  CatPetTypeEnum:
+    type: enum
+    enumValues:
+      - Cat
+      - Lion
+    pointer: '#/components/schemas/Cat/properties/petType'
+    primitive: string
+  DogPetTypeEnum:
+    type: enum
+    enumValues:
+      - Dog
+    pointer: '#/components/schemas/Dog/properties/petType'
+    primitive: string
+  NarrowedRefsFixedBrandEnum:
+    type: enum
+    enumValues:
+      - zeta
+    pointer: '#/components/schemas/NarrowedRefs/properties/fixedBrand'
+    primitive: string
+  ListShapesSortByEnum:
+    type: enum
+    enumValues:
+      - name
+      - size
+    pointer: '#/paths/~1shapes~1{shape_id}~1items/get/parameters/0/schema'
+    primitive: string
+  Enums:
+    type: object
+    properties:
+      status?:
+        ref: $EnumsStatusEnum
+        default: active
+        unset:
+          - pointer
+      level?:
+        ref: $EnumsLevelEnum
+        unset:
+          - pointer
+      nullableEnum?:
+        ref: $EnumsNullableEnumEnum
+        nullish: true
+        unset:
+          - pointer
+          - optional
+      constant?:
+        ref: $EnumsConstantEnum
+        unset:
+          - pointer
+      nothing?: 'null'
+      titled?:
+        ref: $EnumsTitledEnum
+        unset:
+          - pointer
+      list?:
+        type: array
+        items:
+          ref: $EnumsListEnum
+          unset:
+            - pointer
+  Vehicle:
+    type: object
+    properties:
+      wheels:
+        ref: $VehicleWheelsEnum
+        unset:
+          - pointer
+      brand: $Brand
+  Cat:
+    type: object
+    properties:
+      petType?:
+        ref: $CatPetTypeEnum
+        unset:
+          - pointer
+  Dog:
+    type: object
+    properties:
+      petType:
+        ref: $DogPetTypeEnum
+        unset:
+          - pointer
+  NarrowedRefs:
+    type: object
+    properties:
+      brand?: $Brand
+      fixedBrand?:
+        ref: $NarrowedRefsFixedBrandEnum
+        unset:
+          - pointer
+      describedBrand?:
+        ref: $Brand
+        deprecated: true
+        description: The first brand
+      shortBrand?:
+        ref: $Brand
+        name: NarrowedRefsShortBrand
+operations:
+  - auth:
+      - - scheme: token
+    method: GET
+    operationId: listShapes
+    parameters:
+      - pointer: '#/paths/~1shapes~1{shape_id}~1items/parameters/0'
+        name: shape_id
+        in: path
+        schema:
+          type: uuid
+          format: uuid
+          name: ListShapesShapeId
+        required: true
+      - pointer: '#/paths/~1shapes~1{shape_id}~1items/get/parameters/0'
+        name: sort_by
+        in: query
+        schema:
+          ref: $ListShapesSortByEnum
+          optional: true
+          unset:
+            - pointer
+        required: false
+      - pointer: '#/paths/~1shapes~1{shape_id}~1items/get/parameters/1'
+        name: filter
+        in: query
+        schema:
+          type: object
+          name: ListShapesFilter
+          optional: true
+          properties:
+            size?: integer
+        required: false
+        style: deepObject
+        explode: true
+      - pointer: '#/paths/~1shapes~1{shape_id}~1items/get/parameters/2'
+        name: X-Trace
+        in: header
+        schema:
+          type: string
+          name: ListShapesXTrace
+          optional: true
+        required: false
+      - pointer: '#/paths/~1shapes~1{shape_id}~1items/get/parameters/3'
+        name: query
+        in: query
+        schema:
+          ref: $Address
+          optional: true
+          pointer: '#/paths/~1shapes~1{shape_id}~1items/get/parameters/3/content/application~1json/schema'
+        required: false
+        contentType: application/json
+    path: /shapes/{shape_id}/items
+    pointer: '#/paths/~1shapes~1{shape_id}~1items/get'
+    protocol: http
+    responses:
+      - pointer: '#/paths/~1shapes~1{shape_id}~1items/get/responses/200'
+        statusCode: '200'
+        description: The shapes
+        headers:
+          - pointer: '#/paths/~1shapes~1{shape_id}~1items/get/responses/200/headers/X-Total'
+            name: X-Total
+            in: header
+            schema:
+              type: integer
+              name: ListShapesStatus200XTotal
+              optional: true
+            required: false
+        content:
+          - contentType: application/json
+            schema:
+              type: array
+              name: ListShapesStatus200
+              items: $Shape
+            keysToOmit: null
+          - contentType: application/xml
+            schema: $Shape
+            keysToOmit: null
+      - pointer: '#/paths/~1shapes~1{shape_id}~1items/get/responses/204'
+        statusCode: '204'
+        description: Nothing to list
+        content:
+          - contentType: ''
+            schema: unknown
+            keysToOmit: null
+      - pointer: '#/paths/~1shapes~1{shape_id}~1items/get/responses/default'
+        statusCode: default
+        description: A problem
+        content:
+          - contentType: application/json
+            schema:
+              type: object
+              name: ListShapesStatusdefault
+              properties:
+                code: integer
+                message?: string
+            keysToOmit: null
+    tags:
+      - shapes

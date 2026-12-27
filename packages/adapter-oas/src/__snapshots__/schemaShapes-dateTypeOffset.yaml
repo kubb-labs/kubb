@@ -1,0 +1,103 @@
+tree: a5f1cc91a28d5a1b59d53bf4915c3b96a77f647e22aa517157234b4ad149ff52
+meta:
+  title: Schema shapes
+  description: One schema per conversion rule of the adapter, so a snapshot shows the node each rule returns.
+  version: 1.0.0
+  baseURL: null
+  servers:
+    - url: https://eu.example.com/v1
+      variables:
+        region:
+          default: eu
+          enum:
+            - eu
+            - us
+        version:
+          default: v1
+  tags:
+    - name: shapes
+      description: Every operation
+  auth:
+    - name: token
+      credential:
+        type: http
+        scheme: bearer
+schemas:
+  Formats:
+    type: object
+    properties:
+      dateTime:
+        type: datetime
+        format: date-time
+        local: false
+        offset: true
+      date?:
+        type: date
+        format: date
+        primitive: string
+        representation: string
+      time?:
+        type: time
+        format: time
+        representation: string
+      nullableDate?:
+        type: date
+        format: date
+        nullable: true
+        primitive: string
+        representation: string
+      dateWithPattern?:
+        type: datetime
+        format: date-time
+        local: false
+        offset: true
+      dateEnum?:
+        type: union
+        format: date
+        members:
+          - type: enum
+            enumValues:
+              - '2020-01-01'
+            pointer: '#/components/schemas/Formats/properties/dateEnum/oneOf/0'
+            primitive: string
+          - type: enum
+            enumValues:
+              - '2021-01-01'
+            pointer: '#/components/schemas/Formats/properties/dateEnum/oneOf/1'
+            primitive: string
+      id:
+        type: bigint
+        format: int64
+        min: 1
+        primitive: integer
+      idEnum?:
+        type: bigint
+        format: int64
+        primitive: integer
+      email?:
+        type: email
+        format: email
+        max: 100
+      link?:
+        type: url
+        format: uri
+      address?:
+        type: ipv4
+        format: ipv4
+        primitive: string
+      file?:
+        type: blob
+        format: binary
+        primitive: string
+      duration?:
+        type: string
+        format: duration
+      embedded?:
+        type: string
+        content:
+          mediaType: application/json
+          schema:
+            ref: $Address
+            unset:
+              - pointer
+operations: []

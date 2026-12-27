@@ -1,0 +1,699 @@
+tree: 76d6fc9d2583c6d03b68970eddf7257c3d411cc8b3ce1a9c193ea3a98698c7f0
+meta:
+  title: Schema shapes
+  description: One schema per conversion rule of the adapter, so a snapshot shows the node each rule returns.
+  version: 1.0.0
+  baseURL: null
+  servers:
+    - url: https://eu.example.com/v1
+      variables:
+        region:
+          default: eu
+          enum:
+            - eu
+            - us
+        version:
+          default: v1
+  tags:
+    - name: shapes
+      description: Every operation
+  auth:
+    - name: token
+      credential:
+        type: http
+        scheme: bearer
+schemas:
+  Circle:
+    type: object
+    properties:
+      kind: string
+      radius:
+        type: number
+        exclusive:
+          min: 0
+        exclusiveMinimum: 0
+  Square:
+    type: object
+    properties:
+      kind: string
+      side?:
+        type: number
+        multipleOf: 0.5
+  Shape:
+    type: union
+    discriminatorPropertyName: kind
+    strategy: one
+    members:
+      - type: intersection
+        members:
+          - $Circle
+          - type: object
+            properties:
+              kind:
+                type: enum
+                enumValues:
+                  - circle
+                primitive: string
+      - type: intersection
+        members:
+          - $Square
+          - type: object
+            properties:
+              kind:
+                type: enum
+                enumValues:
+                  - square
+                primitive: string
+  ShapeList:
+    type: array
+    min: 1
+    unique: true
+    items: $Shape
+  shape-list2:
+    type: string
+    pointer: '#/components/schemas/shape-list'
+  Address:
+    type: object
+    additionalProperties: false
+    description: Where a person lives
+    properties:
+      street:
+        type: string
+        examples:
+          - Main street
+        min: 1
+      country?:
+        type: string
+        deprecated: true
+        readOnly: true
+  Formats:
+    type: object
+    properties:
+      dateTime:
+        type: datetime
+        format: date-time
+        local: false
+        offset: false
+      date?:
+        type: date
+        format: date
+        primitive: string
+        representation: string
+      time?:
+        type: time
+        format: time
+        representation: string
+      nullableDate?:
+        type: date
+        format: date
+        nullable: true
+        primitive: string
+        representation: string
+      dateWithPattern?:
+        type: datetime
+        format: date-time
+        local: false
+        offset: false
+      dateEnum?:
+        type: union
+        format: date
+        members:
+          - type: enum
+            enumValues:
+              - '2020-01-01'
+            pointer: '#/components/schemas/Formats/properties/dateEnum/oneOf/0'
+            primitive: string
+          - type: enum
+            enumValues:
+              - '2021-01-01'
+            pointer: '#/components/schemas/Formats/properties/dateEnum/oneOf/1'
+            primitive: string
+      id:
+        type: bigint
+        format: int64
+        min: 1
+        primitive: integer
+      idEnum?:
+        type: bigint
+        format: int64
+        primitive: integer
+      email?:
+        type: email
+        format: email
+        max: 100
+      link?:
+        type: url
+        format: uri
+      address?:
+        type: ipv4
+        format: ipv4
+        primitive: string
+      file?:
+        type: blob
+        format: binary
+        primitive: string
+      duration?:
+        type: string
+        format: duration
+      embedded?:
+        type: string
+        content:
+          mediaType: application/json
+          schema:
+            ref: $Address
+            unset:
+              - pointer
+  Enums:
+    type: object
+    properties:
+      status?:
+        type: enum
+        default: active
+        enumValues:
+          - active
+          - blocked
+        name: EnumsStatusEnum
+        primitive: string
+      level?:
+        type: enum
+        extensions:
+          x-enum-varnames:
+            - Low
+            - High
+        name: EnumsLevelEnum
+        namedEnumValues:
+          - name: Low
+            value: 1
+            primitive: number
+          - name: High
+            value: 2
+            primitive: number
+        primitive: number
+      nullableEnum?:
+        type: enum
+        enumValues:
+          - a
+        name: EnumsNullableEnumEnum
+        nullable: true
+        primitive: string
+      constant?:
+        type: enum
+        enumValues:
+          - fixed
+        name: EnumsConstantEnum
+        primitive: string
+      nothing?: 'null'
+      titled?:
+        type: enum
+        name: EnumsTitledEnum
+        namedEnumValues:
+          - name: First
+            value: a
+            primitive: string
+          - name: Second
+            value: b
+            primitive: string
+        primitive: string
+      list?:
+        type: array
+        items:
+          type: enum
+          enumValues:
+            - x
+            - 'y'
+          name: EnumsListEnum
+          primitive: string
+  Untyped:
+    type: object
+    properties:
+      anything?: unknown
+      always?: unknown
+      never?: never
+      fromKeyword?:
+        type: string
+        min: 2
+  HomeAddress:
+    type: object
+    additionalProperties: false
+    description: Where a person lives
+    properties:
+      street:
+        type: string
+        examples:
+          - Main street
+        min: 1
+      country?:
+        type: string
+        deprecated: true
+        readOnly: true
+  WorkAddress:
+    ref: $Address
+    description: Where a person works
+    name: WorkAddress
+  FullAddress:
+    type: intersection
+    members:
+      - $Address
+      - type: object
+        name: FullAddress
+        properties:
+          city?: string
+      - type: object
+        name: FullAddress
+        properties:
+          country:
+            type: string
+            deprecated: true
+            readOnly: true
+      - type: object
+        properties:
+          zip?:
+            type: string
+            name: FullAddressZip
+            pattern: ^[0-9]+$
+  Maps:
+    type: object
+    properties:
+      open?:
+        type: object
+        additionalProperties: true
+        properties: {}
+      typed?:
+        type: object
+        additionalProperties: integer
+        properties: {}
+      byPattern?:
+        type: object
+        patternProperties:
+          ^x-:
+            type: string
+            unset:
+              - pointer
+        propertyNames:
+          type: string
+          max: 10
+          unset:
+            - pointer
+        properties: {}
+  Tuples:
+    type: object
+    properties:
+      closed?:
+        type: tuple
+        primitive: array
+        items:
+          - type: string
+            pointer: '#/components/schemas/Tuples/properties/closed/items/0'
+          - type: integer
+            pointer: '#/components/schemas/Tuples/properties/closed/items/1'
+      open?:
+        type: tuple
+        primitive: array
+        rest: boolean
+        items:
+          - type: string
+            pointer: '#/components/schemas/Tuples/properties/open/items/0'
+      containing?:
+        type: array
+        contains:
+          schema:
+            type: enum
+            enumValues:
+              - a
+            primitive: string
+          min: 2
+        items:
+          type: string
+          name: TuplesContaining
+  MultiType:
+    type: union
+    members:
+      - type: string
+        name: MultiType
+        pointer: '#/components/schemas/MultiType/oneOf/0'
+      - type: integer
+        name: MultiType
+        pointer: '#/components/schemas/MultiType/oneOf/1'
+  RepeatedUnion:
+    type: union
+    strategy: any
+    members:
+      - type: string
+        name: RepeatedUnion
+      - type: 'null'
+        name: RepeatedUnion
+        nullable: true
+  NotString:
+    type: intersection
+    members:
+      - type: unknown
+        name: NotString
+      - type: not
+        members:
+          - string
+  Conditional:
+    type: object
+    conditionals:
+      - if:
+          type: object
+          properties:
+            country?:
+              type: enum
+              enumValues:
+                - BE
+              name: CountryEnum
+              primitive: string
+        then:
+          type: object
+          properties:
+            zip: unknown
+      - if:
+          type: object
+          properties:
+            zip: unknown
+        then:
+          type: object
+          properties:
+            country: unknown
+    properties:
+      country?: string
+      zip?: string
+  Tree:
+    type: object
+    properties:
+      parent?: $Tree
+      children?:
+        type: array
+        items: $Tree
+      renamed?:
+        ref: '#/components/schemas/shape-list'
+        name: shape-list
+        targetName: shape-list2
+  Brand:
+    type: enum
+    description: Who makes it
+    enumValues:
+      - acme
+      - zeta
+    primitive: string
+  Vehicle:
+    type: object
+    properties:
+      wheels:
+        type: enum
+        enumValues:
+          - 2
+          - 3
+          - 4
+        name: VehicleWheelsEnum
+        primitive: number
+      brand: $Brand
+  Bike:
+    type: intersection
+    members:
+      - $Vehicle
+      - type: object
+        name: Bike
+        properties:
+          basket?: boolean
+      - type: object
+        properties:
+          wheels:
+            type: enum
+            enumValues:
+              - 2
+              - 3
+            primitive: number
+  Car:
+    type: intersection
+    members:
+      - $Vehicle
+      - type: object
+        properties:
+          doors:
+            type: integer
+            name: CarDoors
+          wheels:
+            type: enum
+            enumValues:
+              - 4
+            primitive: number
+  Cat:
+    type: object
+    properties:
+      petType?:
+        type: enum
+        enumValues:
+          - Cat
+          - Lion
+        name: CatPetTypeEnum
+        primitive: string
+  Dog:
+    type: object
+    properties:
+      petType:
+        type: enum
+        enumValues:
+          - Dog
+        name: DogPetTypeEnum
+        primitive: string
+  ImplicitUnion:
+    type: union
+    discriminatorPropertyName: petType
+    strategy: any
+    members:
+      - $Cat
+      - $Dog
+      - type: string
+        name: ImplicitUnion
+  UnionWithSiblings:
+    type: intersection
+    members:
+      - type: union
+        name: UnionWithSiblings
+        strategy: one
+        members:
+          - $Cat
+          - type: object
+            name: UnionWithSiblings
+            properties:
+              note?: string
+      - type: object
+        name: UnionWithSiblings
+        properties:
+          id: string
+  NullableRef:
+    type: union
+    strategy: any
+    members:
+      - $Address
+      - type: 'null'
+        name: NullableRef
+        nullable: true
+  NarrowedRefs:
+    type: object
+    properties:
+      brand?: $Brand
+      fixedBrand?:
+        type: enum
+        enumValues:
+          - zeta
+        name: NarrowedRefsFixedBrandEnum
+        primitive: string
+      describedBrand?:
+        ref: $Brand
+        deprecated: true
+        description: The first brand
+      shortBrand?:
+        ref: $Brand
+        name: NarrowedRefsShortBrand
+  MergedString:
+    type: string
+    max: 5
+    min: 1
+    pattern: ^a
+  MixedEnum:
+    type: enum
+    extensions:
+      x-enumNames:
+        - Letter
+        - One
+        - 'Yes'
+        - Nothing
+    namedEnumValues:
+      - name: Letter
+        value: a
+        primitive: string
+      - name: One
+        value: 1
+        primitive: string
+      - name: 'Yes'
+        value: true
+        primitive: string
+    nullable: true
+    primitive: string
+  Encoded:
+    type: string
+    content:
+      mediaType: image/png
+      encoding: base64
+  Patterns:
+    type: intersection
+    members:
+      - type: string
+        name: Patterns
+        pattern: ^a
+      - type: string
+        name: Patterns
+        pattern: z$
+  Problem:
+    type: object
+    pointer: '#/components/responses/Problem/content/application~1json/schema'
+    properties:
+      code: integer
+      message?: string
+operations:
+  - auth:
+      - - scheme: token
+    method: GET
+    operationId: listShapes
+    parameters:
+      - pointer: '#/paths/~1shapes~1{shape_id}~1items/parameters/0'
+        name: shape_id
+        in: path
+        schema:
+          type: uuid
+          format: uuid
+          name: ListShapesShapeId
+        required: true
+      - pointer: '#/paths/~1shapes~1{shape_id}~1items/get/parameters/0'
+        name: sort_by
+        in: query
+        schema:
+          type: enum
+          enumValues:
+            - name
+            - size
+          name: ListShapesSortByEnum
+          optional: true
+          primitive: string
+        required: false
+      - pointer: '#/paths/~1shapes~1{shape_id}~1items/get/parameters/1'
+        name: filter
+        in: query
+        schema:
+          type: object
+          name: ListShapesFilter
+          optional: true
+          properties:
+            size?: integer
+        required: false
+        style: deepObject
+        explode: true
+      - pointer: '#/paths/~1shapes~1{shape_id}~1items/get/parameters/2'
+        name: X-Trace
+        in: header
+        schema:
+          type: string
+          name: ListShapesXTrace
+          optional: true
+        required: false
+      - pointer: '#/paths/~1shapes~1{shape_id}~1items/get/parameters/3'
+        name: query
+        in: query
+        schema:
+          ref: $Address
+          optional: true
+          pointer: '#/paths/~1shapes~1{shape_id}~1items/get/parameters/3/content/application~1json/schema'
+        required: false
+        contentType: application/json
+    path: /shapes/{shape_id}/items
+    pointer: '#/paths/~1shapes~1{shape_id}~1items/get'
+    protocol: http
+    responses:
+      - pointer: '#/paths/~1shapes~1{shape_id}~1items/get/responses/200'
+        statusCode: '200'
+        description: The shapes
+        headers:
+          - pointer: '#/paths/~1shapes~1{shape_id}~1items/get/responses/200/headers/X-Total'
+            name: X-Total
+            in: header
+            schema:
+              type: integer
+              name: ListShapesStatus200XTotal
+              optional: true
+            required: false
+        content:
+          - contentType: application/json
+            schema:
+              type: array
+              name: ListShapesStatus200
+              items: $Shape
+            keysToOmit: null
+          - contentType: application/xml
+            schema: $Shape
+            keysToOmit: null
+      - pointer: '#/paths/~1shapes~1{shape_id}~1items/get/responses/204'
+        statusCode: '204'
+        description: Nothing to list
+        content:
+          - contentType: ''
+            schema: unknown
+            keysToOmit: null
+      - pointer: '#/paths/~1shapes~1{shape_id}~1items/get/responses/default'
+        statusCode: default
+        description: A problem
+        content:
+          - contentType: application/json
+            schema:
+              type: object
+              name: ListShapesStatusdefault
+              properties:
+                code: integer
+                message?: string
+            keysToOmit: null
+    tags:
+      - shapes
+  - auth: []
+    deprecated: true
+    method: POST
+    operationId: createShape
+    parameters:
+      - pointer: '#/paths/~1shapes~1{shape_id}~1items/parameters/0'
+        name: shape_id
+        in: path
+        schema:
+          type: uuid
+          format: uuid
+          name: CreateShapeShapeId
+        required: true
+    path: /shapes/{shape_id}/items
+    pointer: '#/paths/~1shapes~1{shape_id}~1items/post'
+    protocol: http
+    requestBody:
+      pointer: '#/paths/~1shapes~1{shape_id}~1items/post/requestBody'
+      required: true
+      content:
+        - contentType: application/json
+          schema: $Shape
+          keysToOmit: null
+        - contentType: multipart/form-data
+          schema:
+            type: object
+            name: CreateShapeRequest
+            properties:
+              file?:
+                type: blob
+                format: binary
+                primitive: string
+              note?: string
+          keysToOmit: null
+    responses:
+      - pointer: '#/paths/~1shapes~1{shape_id}~1items/post/responses/201'
+        statusCode: '201'
+        description: Created
+        content:
+          - contentType: application/json
+            schema: $Shape
+            keysToOmit: null
+    tags: []

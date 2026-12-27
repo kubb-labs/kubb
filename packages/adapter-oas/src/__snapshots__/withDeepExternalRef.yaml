@@ -1,0 +1,13 @@
+tree: 2c2b840bb265204923ca6f1c93fdafab8d0183477680e072af6730bb33e5e605
+meta:
+  title: Deep External Ref API
+  version: 1.0.0
+  baseURL: null
+  servers: []
+schemas:
+  name: string
+  Household:
+    type: object
+    properties:
+      catName?: $name
+operations: []

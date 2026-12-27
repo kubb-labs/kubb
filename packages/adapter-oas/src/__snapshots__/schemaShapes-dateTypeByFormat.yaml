@@ -1,0 +1,94 @@
+tree: e9b8cf21e330b91e04c9ecc78c0875627080a7697c4c5a72b9b759820362b5f7
+meta:
+  title: Schema shapes
+  description: One schema per conversion rule of the adapter, so a snapshot shows the node each rule returns.
+  version: 1.0.0
+  baseURL: null
+  servers:
+    - url: https://eu.example.com/v1
+      variables:
+        region:
+          default: eu
+          enum:
+            - eu
+            - us
+        version:
+          default: v1
+  tags:
+    - name: shapes
+      description: Every operation
+  auth:
+    - name: token
+      credential:
+        type: http
+        scheme: bearer
+schemas:
+  Formats:
+    type: object
+    properties:
+      dateTime:
+        type: datetime
+        format: date-time
+        local: true
+        offset: false
+      date?:
+        type: date
+        format: date
+        primitive: string
+        representation: date
+      time?:
+        type: time
+        format: time
+        representation: string
+      nullableDate?:
+        type: date
+        format: date
+        nullable: true
+        primitive: string
+        representation: date
+      dateWithPattern?:
+        type: datetime
+        format: date-time
+        local: true
+        offset: false
+      dateEnum?:
+        type: date
+        format: date
+        primitive: string
+        representation: date
+      id:
+        type: bigint
+        format: int64
+        min: 1
+        primitive: integer
+      idEnum?:
+        type: bigint
+        format: int64
+        primitive: integer
+      email?:
+        type: email
+        format: email
+        max: 100
+      link?:
+        type: url
+        format: uri
+      address?:
+        type: ipv4
+        format: ipv4
+        primitive: string
+      file?:
+        type: blob
+        format: binary
+        primitive: string
+      duration?:
+        type: string
+        format: duration
+      embedded?:
+        type: string
+        content:
+          mediaType: application/json
+          schema:
+            ref: $Address
+            unset:
+              - pointer
+operations: []
