@@ -180,12 +180,6 @@ export class SchemaParser {
   }
 }
 
-/**
- * Creates the parser behind `schemas` of an adapter. Use it only in an adapter that names its schemas itself, such as
- * `@kubb/adapter-oas`.
- *
- * @experimental It can change in a minor release.
- */
 export function createSchemaParser(ctx: SchemaParserOptions): SchemaParser {
   return new SchemaParser(ctx)
 }

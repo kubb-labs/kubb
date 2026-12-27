@@ -1,5 +1,5 @@
-import { defaultSchemaOptions, getExternalDocs, pickExtensions, pickStrings } from '@internals/utils'
-import { ast, createRefs, createSchemaParser, defineExtension, Diagnostics, macroCamelCasePathParams, macroRootEnums } from '@kubb/kit'
+import { defaultSchemaOptions, getExternalDocs, isReference, pickExtensions, pickStrings } from '@internals/utils'
+import { ast, createRefs, createSchemas, defineExtension, Diagnostics, macroCamelCasePathParams, macroRootEnums } from '@kubb/kit'
 import type { AdapterContext } from '@kubb/kit'
 import { compatibility } from '../kubb-extension.json'
 import { version } from '../package.json'
@@ -22,44 +22,41 @@ export const adapterOasName = 'oas' satisfies AdapterOas['name']
 function parseInput({ document: { value: document }, options }: Pick<AdapterContext<AdapterOas>, 'document' | 'options'>): Partial<ast.InputNode> {
   const { contentType, server, discriminator } = options
   const refs = createRefs(document)
-  const { schemas, renames, pointers } = getSchemas(document, { contentType }, refs)
-  const parser = createSchemaParser({
+  const { schemas: components, renames, pointers } = getSchemas(document, { contentType }, refs)
+  const schemas = createSchemas({
     document,
+    options,
     refs,
     names: renames,
-    options,
     discriminatorMode: discriminator,
     ignoreRefSiblings: isLegacyDocument(document),
   })
+  for (const [name, schema] of Object.entries(components)) schemas.add({ name, schema, pointer: pointers.get(name) })
 
-  const schemaNodes: Array<ast.SchemaNode> = []
-  const discriminatorParents: Array<ast.SchemaNode> = []
-  // A pure alias is named after its target, so read that before it gets its own name.
-  const aliases = new Map<string, string>()
-  for (const [name, schema] of Object.entries(schemas)) {
-    const pointer = pointers.get(name)
-    const parsed = parser.parse({ schema, name, pointer })
-    const node = { ...parsed, name, pointer }
-    schemaNodes.push(node)
-    if (parsed.type === 'ref' && parsed.name && parsed.name !== name) aliases.set(name, parsed.name)
-    if (discriminator === 'propagate' && isDiscriminatorParent(schema)) discriminatorParents.push(node)
-  }
-  const discriminatorChildMap = buildDiscriminatorChildMap(discriminatorParents)
+  const operations = getOperations(document, refs).map((operation) =>
+    parseOperation({ operation, document, refs, contentType, options, parseSchema: schemas.parse }),
+  )
+  const nodes = new Map(schemas.finish().map((node) => [node.name!, node]))
+  const schemaNodes = Object.keys(components).map((name) => nodes.get(name)!)
+
+  // A schema that is only a `$ref`, by its name and the name of its target.
+  const aliases = new Map(
+    schemaNodes.flatMap(({ name, type }) => {
+      const schema = components[name!]
+      return type === 'ref' && isReference(schema) ? [[name!, ast.ref.getName(schema.$ref)] as const] : []
+    }),
+  )
+  const discriminatorParents = discriminator === 'propagate' ? schemaNodes.filter(({ name }) => isDiscriminatorParent(components[name!])) : []
 
   const input = ast.factory.createInput({
-    operations: getOperations(document, refs).map((operation) =>
-      parseOperation({ operation, document, refs, contentType, options, parseSchema: parser.parse }),
-    ),
+    operations,
     schemas: schemaNodes,
     meta: toInputMeta({ document, server, authSchemes: toAuthSchemes(document.components?.securitySchemes, refs) }),
   })
   const node = ast.macro.apply(input, getMacros(options))
 
   // The enums are out by now, so one that an alias copies or a discriminator replaces keeps its place in the output.
-  const resolved = resolveSchemaNodes({ schemas: node.schemas, aliases, discriminatorChildMap })
-  parser.report()
-
-  return { ...node, schemas: resolved }
+  return { ...node, schemas: resolveSchemaNodes({ schemas: node.schemas, aliases, discriminatorChildMap: buildDiscriminatorChildMap(discriminatorParents) }) }
 }
 
 function getMacros({ pathParamsCasing, enums }: Pick<AdapterOas['resolvedOptions'], 'pathParamsCasing' | 'enums'>): Array<ast.Macro> {

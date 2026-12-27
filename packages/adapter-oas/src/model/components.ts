@@ -34,9 +34,8 @@ export type GetSchemasResult = {
    */
   pointers: Map<string, string>
   /**
-   * Maps nested schema pointers and collision-renamed component pointers to the unique
-   * names used as keys in `schemas`. Components with their original names and no nested
-   * definitions are not recorded.
+   * Maps the pointers of nested and renamed schemas to the unique names used as keys in `schemas`.
+   * Schemas with their original names, responses and request bodies are not recorded.
    */
   renames: Map<string, string>
 }
@@ -320,7 +319,8 @@ export function getSchemas(document: Document, { contentType }: { contentType?: 
       })()
       schemas[uniqueName] = item.schema
       pointers.set(uniqueName, item.pointer ?? item.ref)
-      if (uniqueName !== item.originalName || item.nested) renames.set(item.ref, uniqueName)
+      // Only a schema can be the target of a `$ref` in another schema.
+      if (item.source === 'schemas' && (uniqueName !== item.originalName || item.nested)) renames.set(item.ref, uniqueName)
     })
   }
 

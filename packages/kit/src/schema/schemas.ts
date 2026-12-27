@@ -2,7 +2,7 @@ import { createRenamer, escapePointerToken, isReference, memo, pascalCase, SCHEM
 import { ast } from '@kubb/ast'
 import type { SchemaOptions } from './options.ts'
 import { createRefs, type Refs } from './refs.ts'
-import { createSchemaParser, type SchemaNames, type SchemaParser } from './schemaParser.ts'
+import { createSchemaParser, type SchemaNames, type SchemaParser, type SchemaParserOptions } from './schemaParser.ts'
 import type { SchemaObject } from './types.ts'
 
 type JsonSchema = SchemaObject | boolean
@@ -52,26 +52,41 @@ function pickDefined(options: object): Partial<SchemaOptions> {
   return Object.fromEntries(Object.entries(options).filter(([, value]) => value !== undefined))
 }
 
-type SchemasOptions = { document: object; options: object }
+/**
+ * `names` are the names an adapter chose itself, by `$ref`. `add` then keeps every name, and adds no schema on its own.
+ */
+export type SchemasOptions = Partial<Pick<SchemaParserOptions, 'refs' | 'names' | 'discriminatorMode' | 'ignoreRefSiblings'>> & {
+  document: object
+  options: object
+}
 
 class Schemas implements AdapterSchemas, SchemaNames {
   readonly #refs: Refs
   readonly #parser: SchemaParser
+  readonly #hasOwnNames: boolean
   readonly #renamer = createRenamer()
   // The names of each schema, by the name that was asked for.
   readonly #names = memo.create<unknown, Map<string, string>>()
   readonly #nodes = new Map<string, ast.SchemaNode>()
   readonly #queue: Array<NamedSchema> = []
 
-  constructor({ document, options }: SchemasOptions) {
-    this.#refs = createRefs(document)
+  constructor({ document, options, refs = createRefs(document), names, ...rest }: SchemasOptions) {
+    this.#refs = refs
+    this.#hasOwnNames = !!names
     // `components` makes the parser report every `$ref` without a target.
-    this.#parser = createSchemaParser({ document: { components: {}, ...document }, refs: this.#refs, names: this, options: pickDefined(options) })
+    this.#parser = createSchemaParser({
+      document: { components: {}, ...document },
+      refs: this.#refs,
+      names: names ?? this,
+      options: pickDefined(options),
+      ...rest,
+    })
   }
 
   // Arrow properties, so an adapter can destructure `schemas`.
   add = ({ name, schema, pointer }: NamedSchema): ast.SchemaNode => {
-    if (isReference(schema) && Object.keys(schema).length === 1 && this.#isNamed(schema.$ref)) return this.parse({ schema, pointer })
+    const isAlias = isReference(schema) && Object.keys(schema).length === 1 && this.#isNamed(schema.$ref)
+    if (isAlias && !this.#hasOwnNames) return this.parse({ schema, pointer })
 
     const target = this.#claim({ name, schema, pointer })
     this.#convertQueue()
@@ -161,6 +176,12 @@ class Schemas implements AdapterSchemas, SchemaNames {
   }
 }
 
+/**
+ * Creates the `schemas` that `parse` of an adapter gets. Use it only in an adapter that names its schemas itself, such as
+ * `@kubb/adapter-oas`, and return what `finish` lists.
+ *
+ * @experimental It can change in a minor release.
+ */
 export function createSchemas(options: SchemasOptions): Schemas {
   return new Schemas(options)
 }

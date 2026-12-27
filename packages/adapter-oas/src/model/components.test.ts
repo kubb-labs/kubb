@@ -100,9 +100,7 @@ describe('getSchemas', () => {
     const { schemas, renames } = getSchemas(document, {}, createRefs(document))
 
     expect(Object.keys(schemas).sort()).toStrictEqual(['PetRequest', 'PetResponse', 'PetSchema'])
-    expect(renames.get('#/components/schemas/Pet')).toBe('PetSchema')
-    expect(renames.get('#/components/responses/Pet')).toBe('PetResponse')
-    expect(renames.get('#/components/requestBodies/Pet')).toBe('PetRequest')
+    expect([...renames]).toStrictEqual([['#/components/schemas/Pet', 'PetSchema']])
   })
 
   it('skips a semantic suffix that another component already uses', () => {
@@ -172,11 +170,10 @@ describe('getSchemas', () => {
       },
     }
 
-    const { renames } = getSchemas(document, {}, createRefs(document))
+    const { schemas } = getSchemas(document, {}, createRefs(document))
 
     // both normalize to PetList → semantic suffixes applied
-    expect(renames.get('#/components/schemas/pet_list')).toBe('pet_listSchema')
-    expect(renames.get('#/components/responses/PetList')).toBe('PetListResponse')
+    expect(Object.keys(schemas)).toStrictEqual(['pet_listSchema', 'PetListResponse'])
   })
 
   it('sorts schemas by $ref dependency (referenced schema appears first)', () => {

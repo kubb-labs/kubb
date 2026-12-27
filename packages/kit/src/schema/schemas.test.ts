@@ -61,6 +61,18 @@ describe('schemas.add', () => {
     expect(names(schemas)).toStrictEqual(['Foo', 'User', 'Bar'])
   })
 
+  it('keeps the names an adapter chose itself, and adds no schema on its own', () => {
+    const names = new Map([['#/components/schemas/Room', 'RoomSchema']])
+    const schemas = createSchemas({ document, options: {}, names })
+    schemas.add({ name: 'Light', schema: light })
+    schemas.add({ name: 'Lamp', schema: { $ref: '#/components/schemas/Light' } })
+
+    expect(schemas.finish()).toMatchObject([
+      { name: 'Light', properties: [{ schema: { targetName: 'RoomSchema' } }] },
+      { name: 'Lamp', type: 'ref' },
+    ])
+  })
+
   it('takes a schema node as it is', () => {
     const schemas = setup()
     schemas.add({ name: 'Color', schema: ast.factory.createSchema({ type: 'enum', enumValues: ['red'] }) })

@@ -1,7 +1,7 @@
 import { escapePointerToken, getExternalDocs, isReference, pickExtensions, pickStrings } from '@internals/utils'
 import type { OpenAPIV3_1 } from 'openapi-types'
 import { pascalCase } from '@kubb/core'
-import { ast, Diagnostics, type ParseSchema, type Refs, type SchemaOptions } from '@kubb/kit'
+import { type AdapterSchemas, ast, Diagnostics, type Refs, type SchemaOptions } from '@kubb/kit'
 import { SUPPORTED_METHODS } from './constants.ts'
 import { parseContentEntry } from './model/content.ts'
 import { parseParameter, spreadQuerystring } from './model/parameters.ts'
@@ -30,7 +30,7 @@ export type OperationParseContext = {
   refs: Refs
   contentType?: ContentType
   options: SchemaOptions
-  parseSchema: ParseSchema
+  parseSchema: AdapterSchemas['parse']
 }
 
 function slugify(value: string): string {
