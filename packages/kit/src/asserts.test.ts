@@ -88,21 +88,25 @@ describe('assertValidInput', () => {
     const response = createResponse({ statusCode: '200', schema: createSchema({ type: 'array', items: [refTo('Order')] }) })
     const input = createInput({ schemas: [makeSchema({ properties: [owner] })], operations: [makeOperation({ responses: [response] })] })
 
-    expect(() => assertValidInput(input)).toThrow('Schema `Pet` references `User`, which is not in `schemas`.')
-    expect(() => assertValidInput(input)).toThrow('Operation `listPets` references `Order`, which is not in `schemas`.')
+    expect(() => assertValidInput(input)).toThrow('`schemas[Pet].properties[owner].schema` references `User`, which is not in `schemas`.')
+    expect(() => assertValidInput(input)).toThrow(
+      '`operations[listPets].responses[0].content[0].schema.items[Order]` references `Order`, which is not in `schemas`.',
+    )
   })
 
   it('names the position of an owner without a name', () => {
     const owner = createProperty({ name: 'owner', required: true, schema: refTo('User') })
     const input = createInput({ schemas: [makeSchema({ name: undefined, properties: [owner] })] })
 
-    expect(() => assertValidInput(input)).toThrow('The schema at `schemas[0]` references `User`, which is not in `schemas`.')
+    expect(() => assertValidInput(input)).toThrow('`schemas[0].properties[owner].schema` references `User`, which is not in `schemas`.')
   })
 
   it('reports a ref without a target', () => {
     const owner = createProperty({ name: 'owner', required: true, schema: createSchema({ type: 'ref' }) })
 
-    expect(() => assertValidInput(createInput({ schemas: [makeSchema({ properties: [owner] })] }))).toThrow('Schema `Pet` has a ref without a target.')
+    expect(() => assertValidInput(createInput({ schemas: [makeSchema({ properties: [owner] })] }))).toThrow(
+      '`schemas[Pet].properties[owner].schema` is a ref without a target.',
+    )
   })
 
   it.each<[string, ast.SchemaNode]>([
@@ -112,7 +116,7 @@ describe('assertValidInput', () => {
     ['patternProperties', makeSchema({ patternProperties: { default: refTo('Missing') } })],
     ['memberOf', createSchema({ type: 'enum', name: 'Pet', enumValues: ['cat'], memberOf: refTo('Missing') as ast.RefSchemaNode })],
   ])('reports a dangling ref in %s', (_field, schema) => {
-    expect(() => assertValidInput(createInput({ schemas: [schema] }))).toThrow('Schema `Pet` references `Missing`, which is not in `schemas`.')
+    expect(() => assertValidInput(createInput({ schemas: [schema] }))).toThrow('references `Missing`, which is not in `schemas`.')
   })
 
   it('reports a ref that changes after a first check', () => {
@@ -122,7 +126,7 @@ describe('assertValidInput', () => {
     const [property] = (input.schemas[0] as ast.ObjectSchemaNode).properties
     ;(property!.schema as ast.RefSchemaNode).ref = '#/components/schemas/Missing'
 
-    expect(() => assertValidInput(input)).toThrow('Schema `Pet` references `Missing`, which is not in `schemas`.')
+    expect(() => assertValidInput(input)).toThrow('references `Missing`, which is not in `schemas`.')
   })
 
   it('reports a dangling ref in a parameter, a request body and a response header', () => {
@@ -166,7 +170,7 @@ describe('assertValidInput', () => {
   ])('reports %s in the tree with its path', (_title, value, expected) => {
     const input = createInput({ schemas: [makeSchema({ extensions: { 'x-value': value } })] })
 
-    expect(() => assertValidInput(input)).toThrow(`\`schemas[0].extensions.x-value\` holds ${expected}, which is not plain data.`)
+    expect(() => assertValidInput(input)).toThrow(`\`schemas[Pet].extensions.x-value\` holds ${expected}, which is not plain data.`)
   })
 
   it('reports a function in the schema that a ref embeds', () => {

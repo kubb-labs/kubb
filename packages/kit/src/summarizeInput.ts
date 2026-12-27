@@ -14,49 +14,39 @@ export type InputSummary = {
   operations: Record<string, unknown>
 }
 
+const hiddenFields = new Set(['kind', 'pointer'])
 // An empty `auth` is not one of these, since it means that an operation needs no credentials.
 const emptyFields = new Set(['content', 'keysToOmit', 'parameters', 'tags'])
 
-function assertUnique({ names, label }: { names: Array<string>; label: string }): void {
-  if (new Set(names).size !== names.length) throw new Error(`${label} has two entries with one name.`)
+function toRecord({ entries, label }: { entries: Array<{ name: string; key?: string; value: unknown }>; label: string }): Fields {
+  if (new Set(entries.map(({ name }) => name)).size !== entries.length) throw new Error(`${label} has two entries with one name.`)
+
+  return Object.fromEntries(entries.map(({ name, key = name, value }) => [key, value]))
 }
 
-function toRecord({ entries, label }: { entries: Array<[string, unknown]>; label: string }): Fields {
-  assertUnique({ names: entries.map(([name]) => name), label })
+function isHidden([key, value]: [string, unknown]): boolean {
+  const isEmpty = value === null || (Array.isArray(value) && value.length === 0)
 
-  return Object.fromEntries(entries)
+  return hiddenFields.has(key) || (emptyFields.has(key) && isEmpty)
 }
 
-function mapFields({ fields, summarize }: { fields: Fields; summarize: (field: [string, unknown]) => unknown }): Fields {
-  const shown = Object.entries(fields).filter(([, value]) => value !== undefined)
+function summarizeFields({ fields, isData = false }: { fields: Fields; isData?: boolean }): Fields {
+  const isNode = !isData && nodeKinds.has(fields.kind)
+  const shown = Object.entries(fields).filter((field) => field[1] !== undefined && !(isNode && isHidden(field)))
 
-  return Object.fromEntries(shown.toSorted(([a], [b]) => (a < b ? -1 : 1)).map((field) => [field[0], summarize(field)]))
+  return Object.fromEntries(
+    shown
+      .toSorted(([a], [b]) => (a < b ? -1 : 1))
+      .map(([key, value]) => [key, summarizeValue({ value, isData: isData || (isNode && literalFields.has(key)) })]),
+  )
 }
 
-function summarizeLiteral(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(summarizeLiteral)
+function summarizeValue({ value, isData }: { value: unknown; isData: boolean }): unknown {
+  if (Array.isArray(value)) return value.map((item) => summarizeValue({ value: item, isData }))
   if (!isRecord(value) || value instanceof Date) return value
+  if (!isData && value.kind === ast.node.kinds.schema) return summarizeSchema({ node: value as ast.SchemaNode })
 
-  return mapFields({ fields: value, summarize: ([, child]) => summarizeLiteral(child) })
-}
-
-function summarizeFields({ kind: _kind, pointer: _pointer, ...fields }: Fields): Fields {
-  return mapFields({ fields, summarize: ([key, value]) => (literalFields.has(key) ? summarizeLiteral(value) : summarizeValue(value)) })
-}
-
-function summarizeNode(node: Fields): Fields {
-  const isEmpty = (value: unknown) => value === null || (Array.isArray(value) && value.length === 0)
-  const shown = Object.entries(node).filter(([key, value]) => !(emptyFields.has(key) && isEmpty(value)))
-
-  return summarizeFields(Object.fromEntries(shown))
-}
-
-function summarizeValue(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(summarizeValue)
-  if (!isRecord(value) || value instanceof Date) return value
-  if (value.kind === ast.node.kinds.schema) return summarizeSchema({ node: value as ast.SchemaNode })
-
-  return nodeKinds.has(value.kind) ? summarizeNode(value) : mapFields({ fields: value, summarize: ([, child]) => summarizeValue(child) })
+  return summarizeFields({ fields: value, isData })
 }
 
 // Escapes a `?` in a name, since an unescaped one marks an optional property.
@@ -64,13 +54,13 @@ function toPropertyKey({ name, required }: ast.PropertyNode): string {
   return `${name.replace(/[\\?]/g, '\\$&')}${required ? '' : '?'}`
 }
 
-function summarizeProperty({ property, owner }: { property: ast.PropertyNode; owner: ast.SchemaNode }): [string, unknown] {
+function summarizeProperty({ property, owner }: { property: ast.PropertyNode; owner: ast.SchemaNode }): { name: string; key: string; value: unknown } {
   const { name, required, schema, ...rest } = property
   const { optional, nullish } = ast.schema.applyOptionality(schema, required)
   const summary = summarizeSchema({ node: schema, derived: { name: childName(owner.name, name), optional, nullish } })
-  const fields = summarizeFields(rest)
+  const fields = summarizeFields({ fields: rest })
 
-  return [toPropertyKey(property), Object.keys(fields).length > 0 ? { ...fields, schema: summary } : summary]
+  return { name, key: toPropertyKey(property), value: Object.keys(fields).length > 0 ? { ...fields, schema: summary } : summary }
 }
 
 function summarizeOwnFields({ node, derived }: { node: ast.SchemaNode; derived: Fields }): Fields {
@@ -79,21 +69,22 @@ function summarizeOwnFields({ node, derived }: { node: ast.SchemaNode; derived: 
   const { primitive } = ast.factory.createSchema({ type: node.type } as ast.SchemaNode)
   const { name: derivedName, ...values }: Fields = { primitive, ...derived }
 
-  return summarizeFields({
+  const fields = {
     ...own,
     // A value that differs from the derived one is shown, and `null` marks one that is missing.
     ...Object.fromEntries(Object.entries(values).map(([key, value]) => [key, own[key] === value ? undefined : (own[key] ?? null)])),
     name: name === target || name === derivedName ? undefined : name,
     ref: typeof ref === 'string' && ast.ref.getName(ref) === target ? undefined : ref,
-  })
+  }
+
+  return summarizeFields({ fields })
 }
 
 function summarizeProperties(node: ast.SchemaNode): Fields {
   if (node.type !== 'object' || node.properties.length === 0) return {}
-  // Checks the names themselves, since a required `x` and an optional `x` have different keys.
-  assertUnique({ names: node.properties.map(({ name }) => name), label: `Schema \`${node.name}\`` })
+  const entries = node.properties.map((property) => summarizeProperty({ property, owner: node }))
 
-  return { properties: Object.fromEntries(node.properties.map((property) => summarizeProperty({ property, owner: node }))) }
+  return { properties: toRecord({ entries, label: `Schema \`${node.name}\`` }) }
 }
 
 function summarizeSchema({ node, derived = {} }: { node: ast.SchemaNode; derived?: Fields }): unknown {
@@ -119,9 +110,12 @@ function summarizeSchema({ node, derived = {} }: { node: ast.SchemaNode; derived
  * ```
  */
 export function summarizeInput(input: ast.InputNode): InputSummary {
+  const schemas = input.schemas.map((node) => ({ name: node.name ?? '', value: summarizeSchema({ node, derived: { name: node.name } }) }))
+  const operations = input.operations.map(({ operationId, ...fields }) => ({ name: operationId, value: summarizeFields({ fields }) }))
+
   return {
-    meta: summarizeLiteral(input.meta),
-    schemas: toRecord({ entries: input.schemas.map((node) => [node.name ?? '', summarizeSchema({ node, derived: { name: node.name } })]), label: '`schemas`' }),
-    operations: toRecord({ entries: input.operations.map(({ operationId, ...node }) => [operationId, summarizeNode(node)]), label: '`operations`' }),
+    meta: summarizeValue({ value: input.meta, isData: true }),
+    schemas: toRecord({ entries: schemas, label: '`schemas`' }),
+    operations: toRecord({ entries: operations, label: '`operations`' }),
   }
 }
