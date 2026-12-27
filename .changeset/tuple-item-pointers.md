@@ -2,4 +2,4 @@
 '@kubb/adapter-oas': patch
 ---
 
-Warnings on a tuple item show the right lines of the spec.
+Warnings on a `prefixItems` tuple item show their line in the spec.
