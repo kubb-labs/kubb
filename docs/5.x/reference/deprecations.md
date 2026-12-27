@@ -26,7 +26,7 @@ Kubb v6 removes these APIs, which still work in v5.
 | `driver.inputNode`                                                                                                                                            | `driver.input.node`                                                          |
 | `adapter.document` (last `parse()`)                                                                                                                           | `document` on each `adapter.parse()` result                                  |
 | `Parser.inline` as an `InlineLanguage` object                                                                                                                 | `Parser.inline` as `(files) => InlineResult`                                 |
-| `createRenderer`, also from `kubb/kit`                                                                                                                        | `defineRenderer`                                                             |
+| `createStorage`, `createRenderer`, also from `kubb/kit`                                                                                                       | `defineStorage`, `defineRenderer`                                            |
 | `AdapterFactoryOptions`                                                                                                                                       | `AdapterType`                                                                |
 | `KubbDriver`                                                                                                                                                  | `Driver`                                                                     |
 | `CreateKubbOptions`, also from `kubb`                                                                                                                         | `KubbOptions`                                                                |
@@ -40,6 +40,7 @@ The deprecated `kubb:hooks:start`, `kubb:hook:start`, `kubb:hook:line`, `kubb:ho
 
 | Deprecated                     | Use instead                             |
 | ------------------------------ | --------------------------------------- |
+| `createPrinter`                | `definePrinter`                         |
 | `definePlugin`                 | `defineExtension` with `kind: 'plugin'` |
 | `defineGenerator`, `Generator` | `defineTemplate`, `Template`            |
 | `addGenerator`                 | `defineTemplate` and `addTemplate`      |
@@ -81,7 +82,8 @@ v6 types a template's `ctx.printer` as possibly `undefined`, as at runtime witho
 | `isHttpOperationNode`                                            | `ast.http.isOperation`                            |
 | `compareEnforce`                                                 | `ast.macro.compareOrder`                          |
 | `applyMacros`                                                    | `ast.macro.apply`                                 |
-| `createPrinter`, `defineMacro`                                   | The `@kubb/kit` exports                           |
+| `createPrinter`                                                  | `definePrinter` from `kubb/kit`                   |
+| `defineMacro`                                                    | The `@kubb/kit` export                            |
 | `inlineFiles`, `ast.file.inline`, `InlineLanguage`               | The `Parser.inline(files)` hook, as in `parserTs` |
 | `ImportNode`, `ExportNode` `name`                                | `names`                                           |
 | `ImportNode`, `ExportNode` (per name), `SourceNode` `isTypeOnly` | `space: 'type'`                                   |

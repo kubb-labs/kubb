@@ -194,7 +194,7 @@ ast.ref.mergeSchema(petRef).description // 'The owner pet', from the ref
 
 ## Printers {#printers}
 
-`createPrinter` from `kubb/kit` returns a factory from printer options to a `Printer`. Its `overrides` map replaces the handlers of single schema types, and the `printer.nodes` option of the TypeScript, Zod, Valibot, and Faker plugins fills it, as [Printers](/docs/5.x/how-to/customize#printers) and [Import a custom codec](/extensions/kubb-labs/plugin-zod/guides/customization#import-a-custom-codec) show.
+`definePrinter` from `kubb/kit` returns a factory from printer options to a `Printer`. Its `overrides` map replaces the handlers of single schema types, and the `printer.nodes` option of the TypeScript, Zod, Valibot, and Faker plugins fills it, as [Printers](/docs/5.x/how-to/customize#printers) and [Import a custom codec](/extensions/kubb-labs/plugin-zod/guides/customization#import-a-custom-codec) show.
 
 > [!WARNING]
 > Pass overrides through `overrides`. Overrides spread into `nodes` hide the original handler from `this.base`.

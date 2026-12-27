@@ -170,7 +170,7 @@ Prints `node`, adds the printer's imports, and calls `children` with the code. I
 | Prop       | Type                               | Description                                                 |
 | ---------- | ---------------------------------- | ----------------------------------------------------------- |
 | `node`     | `SchemaNode`                       | The schema to print                                         |
-| `printer`  | `Printer`                          | The printer, such as one built with `createPrinter`         |
+| `printer`  | `Printer`                          | The printer, such as one built with `definePrinter`         |
 | `children` | `(code: TOutput) => KubbReactNode` | Renders declarations for the printed code, usually a string |
 
 ```tsx

@@ -1,5 +1,5 @@
 import { toPosixPath } from '@internals/utils'
-import { createStorage } from '../createStorage.ts'
+import { defineStorage } from '../defineStorage.ts'
 
 // `key` relative to the folder `base`, or `undefined` outside it, so `/p/gen2/a.ts` is not inside `/p/gen`.
 function relativeTo({ key, base }: { key: string; base: string }): string | undefined {
@@ -28,7 +28,7 @@ function relativeTo({ key, base }: { key: string; base: string }): string | unde
  * })
  * ```
  */
-export const memoryStorage = createStorage(() => {
+export const memoryStorage = defineStorage(() => {
   const store = new Map<string, string>()
 
   return {

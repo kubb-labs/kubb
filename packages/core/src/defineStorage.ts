@@ -49,9 +49,9 @@ export type Storage = {
  *
  * @example A minimal in-memory storage
  * ```ts
- * import { createStorage } from '@kubb/core'
+ * import { defineStorage } from '@kubb/core'
  *
- * export const memoryStorage = createStorage(() => {
+ * export const memoryStorage = defineStorage(() => {
  *   const store = new Map<string, string>()
  *
  *   return {
@@ -78,7 +78,9 @@ export type Storage = {
  * })
  * ```
  */
-export const createStorage =
-  <TOptions = Record<string, never>>(build: (options: TOptions) => Storage) =>
-  (options?: TOptions): Storage =>
-    build((options ?? {}) as TOptions)
+export function defineStorage<TOptions = Record<string, never>>(build: (options: TOptions) => Storage): (options?: TOptions) => Storage {
+  return (options) => build((options ?? {}) as TOptions)
+}
+
+/** @deprecated Use `defineStorage`. Removed in Kubb v6. */
+export const createStorage: typeof defineStorage = defineStorage

@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { createStorage, type Storage } from './createStorage.ts'
+import { defineStorage, type Storage } from './defineStorage.ts'
 import { fsStorage } from './storages/fsStorage.ts'
 import { memoryStorage } from './storages/memoryStorage.ts'
 
@@ -27,9 +27,9 @@ function createMapStorage(map: Map<string, string>) {
   }
 }
 
-describe('createStorage', () => {
+describe('defineStorage', () => {
   it('returns a callable that invokes the builder with provided options', () => {
-    const factory = createStorage((options: { prefix: string }) => ({
+    const factory = defineStorage((options: { prefix: string }) => ({
       ...createMapStorage(new Map()),
       name: `custom-${options.prefix}`,
     }))

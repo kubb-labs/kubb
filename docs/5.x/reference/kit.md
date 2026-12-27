@@ -26,9 +26,9 @@ An adapter reads the spec into the AST, templates turn it into files, a resolver
 | [Parsers](/docs/5.x/reference/kit/parsers)               | `defineExtension({ kind: 'parser' })`                               |
 | [Templates](/docs/5.x/reference/kit/templates)           | `defineTemplate`                                                    |
 | [Resolvers](/docs/5.x/reference/kit/resolvers)           | `createResolver`, `Resolver`                                        |
-| [AST](/docs/5.x/reference/kit/ast)                       | `ast`, `createPrinter`, `defineMacro`                               |
+| [AST](/docs/5.x/reference/kit/ast)                       | `ast`, `definePrinter`, `defineMacro`                               |
 | [JSX renderer](/docs/5.x/reference/jsx)                  | `jsxRenderer`, `defineRenderer`                                     |
-| [Storage](/docs/5.x/reference/kit/storage)               | `createStorage`, `fsStorage`, `memoryStorage`                       |
+| [Storage](/docs/5.x/reference/kit/storage)               | `defineStorage`, `fsStorage`, `memoryStorage`                       |
 | [Engine](/docs/5.x/reference/kit/engine)                 | `createKubb`, `Diagnostics`                                         |
 | [Lifecycle hooks](/docs/5.x/reference/kit/hooks)         | `KubbHooks`, `Hookable`                                             |
 | [Context](/docs/5.x/reference/kit/context)               | `withContext`, `useKubb`, composables                               |

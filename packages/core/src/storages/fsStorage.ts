@@ -2,7 +2,7 @@ import { readdir, rename } from 'node:fs/promises'
 import { basename, dirname, join, resolve } from 'node:path'
 import { listFiles, readIfExists, rm, write } from '@internals/utils'
 import { host } from '../host.ts'
-import { createStorage } from '../createStorage.ts'
+import { defineStorage } from '../defineStorage.ts'
 
 const toPath = (key: string) => resolve(host.cwd(), key)
 
@@ -33,7 +33,7 @@ const toPath = (key: string) => resolve(host.cwd(), key)
  * })
  * ```
  */
-export const fsStorage = createStorage(() => ({
+export const fsStorage = defineStorage(() => ({
   name: 'fs',
   async readItem(key: string) {
     return readIfExists(toPath(key))

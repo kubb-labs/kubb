@@ -71,9 +71,9 @@ export const pluginExample = defineExtension<PluginExample>({
 `setPrinter(factory)` registers the printer templates get as `ctx.printer`. Kit calls the factory with the printer context as argument, `this`, and `useKubb()`, once per build and once per matching `override`. Type an exported factory with `PrinterFactory<PluginType>` to infer its `PrinterContext`.
 
 ```typescript [plugin-example.ts]
-import { createPrinter, setPrinter } from 'kubb/kit'
+import { definePrinter, setPrinter } from 'kubb/kit'
 
-const printerExample = createPrinter((options: { name?: string }) => ({ name: 'example', options, nodes: { string: () => 'string' } }))
+const printerExample = definePrinter((options: { name?: string }) => ({ name: 'example', options, nodes: { string: () => 'string' } }))
 
 setPrinter<PluginExample>(() => printerExample())
 // per-node options in a template: ctx.printer.with({ name: node.name }).print(node)

@@ -82,7 +82,7 @@ export type PrinterPartial<TOutput, TOptions extends object> = Partial<{
 }>
 
 /**
- * Generic shape used by `createPrinter`.
+ * Generic shape used by `definePrinter`.
  *
  * - `TName` unique string identifier (e.g. `'zod'`, `'ts'`)
  * - `TOptions` options passed to and stored on the printer instance
@@ -106,7 +106,7 @@ export type PrinterFactoryOptions<TName extends string = string, TOptions extend
  *
  * @example
  * ```ts
- * const printer = createPrinter((options: {}) => ({ name: 'x', options, nodes: {} }))({})
+ * const printer = definePrinter((options: {}) => ({ name: 'x', options, nodes: {} }))({})
  * ```
  */
 export type Printer<T extends PrinterFactoryOptions = PrinterFactoryOptions> = {
@@ -137,7 +137,7 @@ export type Printer<T extends PrinterFactoryOptions = PrinterFactoryOptions> = {
 }
 
 /**
- * Builder function passed to `createPrinter`.
+ * Builder function passed to `definePrinter`.
  *
  * It receives resolved options and returns:
  * - `name`
@@ -196,11 +196,11 @@ export type PrinterBuilder<T extends PrinterFactoryOptions> = (options: T['optio
  *
  * @example Tiny Zod printer
  * ```ts
- * import { ast, createPrinter } from '@kubb/kit'
+ * import { ast, definePrinter } from '@kubb/kit'
  *
  * type PrinterZod = ast.PrinterFactoryOptions<'zod', { strict?: boolean }, string>
  *
- * export const zodPrinter = createPrinter<PrinterZod>((options) => ({
+ * export const zodPrinter = definePrinter<PrinterZod>((options) => ({
  *   name: 'zod',
  *   options: { strict: options.strict ?? true },
  *   nodes: {
@@ -215,7 +215,7 @@ export type PrinterBuilder<T extends PrinterFactoryOptions> = (options: T['optio
  * }))
  * ```
  */
-export function createPrinter<T extends PrinterFactoryOptions = PrinterFactoryOptions>(build: PrinterBuilder<T>): (options?: T['options']) => Printer<T> {
+export function definePrinter<T extends PrinterFactoryOptions = PrinterFactoryOptions>(build: PrinterBuilder<T>): (options?: T['options']) => Printer<T> {
   return (options) => {
     const { name, options: resolvedOptions, nodes, overrides, print: printOverride } = build((options ?? {}) as T['options'])
     const merged = overrides ? { ...nodes, ...overrides } : nodes

@@ -3,7 +3,7 @@ import { configProblem, getElapsedMs, INVALID_CONFIG_HELP, isPathInside, toPosix
 import type { FileNode, InputNode } from '@kubb/ast'
 import { host } from './host.ts'
 import { type Diagnostic, type DiagnosticError, Diagnostics } from './diagnostics.ts'
-import type { Storage } from './createStorage.ts'
+import type { Storage } from './defineStorage.ts'
 import { detectSharedSchemas, type SharedSchemas } from './detectSharedSchemas.ts'
 import { serializeConfig, hashInputs, outputToolPackages, type LockfileInputs } from './lockfileInputs.ts'
 import { Driver } from './driver.ts'

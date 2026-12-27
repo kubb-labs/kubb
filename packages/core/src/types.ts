@@ -1,7 +1,7 @@
 import type { PossiblePromise } from '@internals/utils'
 import type { FileNode, InputMeta, InputNode } from '@kubb/ast'
 import type { Adapter } from './adapter.ts'
-import type { Storage } from './createStorage.ts'
+import type { Storage } from './defineStorage.ts'
 import type { Diagnostic, ProblemCode, ProblemDiagnostic, UpdateDiagnostic } from './diagnostics.ts'
 import type { Parser } from './parser.ts'
 import type { Security } from './harness/types.ts'

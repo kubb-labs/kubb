@@ -2,7 +2,7 @@ export { ast } from '@kubb/ast'
 export * as casing from './casing.ts'
 export * as text from './text.ts'
 export { camelCase, extractRefName, isStringType, macroSimplifyUnion, pascalCase, syncSchemaRef } from './deprecated.ts'
-export { createPrinter, defineMacro } from './authoring.ts'
+export { createPrinter, defineMacro, definePrinter } from './authoring.ts'
 export { Url } from './url.ts'
 export { createRenamer, Renamer } from '@internals/utils'
 export type { RenamerAssignOptions, RenamerEmits } from '@internals/utils'
@@ -24,6 +24,7 @@ export {
   createRenderer,
   createStorage,
   defineRenderer,
+  defineStorage,
   Diagnostics,
   fsStorage,
   Harness,
