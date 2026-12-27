@@ -221,6 +221,13 @@ const diagnosticCatalog = {
       'The config file does not export a config object or a non-empty array of them, the config has no `output.path`, or `output.format` or `output.lint` names a tool Kubb does not know, such as a typo in a JavaScript config.',
     fix: "Export `defineConfig({ ... })`, or a function that returns one. Set `output.path` to the folder to generate into, and set `output.format` and `output.lint` to `'auto'`, `false`, or a tool the message lists.",
   },
+  invalidInputNode: {
+    code: 'KUBB_INVALID_INPUT_NODE',
+    title: 'Invalid input node',
+    cause:
+      'The tree an adapter returned breaks a rule that plugins rely on, such as a ref to a schema that is not in `schemas`. Only `assertValidInput` from `kubb/kit` reports it, in the tests of an adapter.',
+    fix: 'Fix the `parse` method of the adapter. The message lists each problem with the schema or operation it is on.',
+  },
   invalidPluginOptions: {
     code: 'KUBB_INVALID_PLUGIN_OPTIONS',
     title: 'Invalid plugin options',

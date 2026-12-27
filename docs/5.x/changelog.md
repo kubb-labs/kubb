@@ -9,6 +9,14 @@ outline: 2
 
 # Changelog
 
+## v5.45.0 — Unreleased
+
+### @kubb/kit
+
+#### Features
+
+- Add `assertValidInput(node)` to test the tree an adapter returns. It throws `KUBB_INVALID_INPUT_NODE` with a list of the problems, such as a ref to a missing schema. See [Test an adapter](/docs/5.x/reference/kit/adapters#test-an-adapter).
+
 ## v5.44.0 — Dec 26, 2026
 
 ### @kubb/core

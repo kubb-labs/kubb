@@ -53,6 +53,30 @@ export const adapterCustom = defineExtension<AdapterFactoryOptions<'custom', { s
 
 `AdapterSource` is `{ type: 'path'; path }` or `{ type: 'data'; data; root? }`, where relative `$ref`s resolve from `root`.
 
+## Test an adapter {#test-an-adapter}
+
+`assertValidInput(node)` throws [`KUBB_INVALID_INPUT_NODE`](/docs/5.x/reference/diagnostics#kubb-invalid-input-node) when the tree breaks a rule plugins rely on. Call it in the tests of your adapter, on the `node` from `parse`. A build does not run it.
+
+```typescript [adapterCustom.test.ts]
+import { assertValidInput } from 'kubb/kit'
+import { expect, it } from 'vitest'
+import { adapterCustom } from './adapterCustom.ts'
+
+it('returns a tree plugins can read', async () => {
+  const { node } = await adapterCustom().parse({ type: 'path', path: './mocks/spec.yaml' })
+
+  expect(() => assertValidInput(node)).not.toThrow()
+})
+```
+
+It checks five rules and lists the first 20 problems:
+
+- Every schema in `schemas` has a `name`, and each name is used once.
+- Every ref points at a schema in `schemas`.
+- An operation has each parameter once per location, and each response status once.
+- Every schema in `schemas` and every operation has a `pointer`, its place in the spec, such as `#/components/schemas/Pet`.
+- The tree is plain data: objects, arrays, primitives, and dates.
+
 ## Adapter naming {#adapter-naming}
 
 | Surface                       | Pattern                                            | Example             |
