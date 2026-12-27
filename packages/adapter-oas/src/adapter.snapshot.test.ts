@@ -38,36 +38,49 @@ function toYaml(value: Fields): string {
   return dump(value, { lineWidth: -1, noRefs: true })
 }
 
-describe('adapterOas', () => {
-  it.each(['petStore', 'schemaShapes', 'withExternalFileRef', 'withDeepExternalRef', 'withFragmentRef', 'phantom/main'])(
-    'keeps the tree of %s',
-    async (name) => {
-      const input = await parseFixture({ name })
+const fixtures: Record<string, Record<string, AdapterOasOptions>> = {
+  'phantom/main': {},
+  withDeepExternalRef: {},
+  withExternalFileRef: {},
+  withFragmentRef: {},
+  schemaKeywords: {
+    dateTypeByFormat: { dateType: { dateTime: 'stringLocal', date: 'date' } },
+    dateTypeOff: { dateType: false },
+    dateTypeOffset: { dateType: 'stringOffset' },
+    typesAsObjects: { dateType: 'date', integerType: 'number', unknownType: 'any', emptySchemaType: 'void' },
+  },
+  openapi30: {
+    discriminatorPropagate: { discriminator: 'propagate' },
+    enumsRoot: { enums: 'root', enumSuffix: 'values' },
+    xmlAndCamelCase: { contentType: 'application/xml', pathParamsCasing: 'camelcase' },
+  },
+  openapi31: {
+    discriminatorPropagate: { discriminator: 'propagate' },
+    enumsRoot: { enums: 'root' },
+  },
+  openapi32: {},
+}
 
-      await expect(toYaml({ tree: hashTree(input), ...summarizeInput(input) })).toMatchFileSnapshot(`__snapshots__/${name.replace('/', '-')}.yaml`)
+describe('adapterOas', () => {
+  it.each(Object.keys(fixtures))('keeps the tree of %s', async (name) => {
+    const input = await parseFixture({ name })
+
+    await expect(toYaml({ tree: hashTree(input), ...summarizeInput(input) })).toMatchFileSnapshot(`__snapshots__/${name.replace('/', '-')}.yaml`)
+  })
+
+  it.each(Object.entries(fixtures).flatMap(([name, optionSets]) => Object.entries(optionSets).map(([title, options]) => ({ name, title, options }))))(
+    'keeps what $title changes in the tree of $name',
+    async ({ name, title, options }) => {
+      const [defaults, input] = await Promise.all([parseFixture({ name }), parseFixture({ name, options })])
+      const before = summarizeInput(defaults)
+      const after = summarizeInput(input)
+      const changes = {
+        tree: hashTree(input),
+        schemas: pickChanges({ before: before.schemas, after: after.schemas }),
+        operations: pickChanges({ before: before.operations, after: after.operations }),
+      }
+
+      await expect(toYaml(changes)).toMatchFileSnapshot(`__snapshots__/${name}-${title}.yaml`)
     },
   )
-
-  it.each<[string, AdapterOasOptions]>([
-    ['contentType', { contentType: 'application/xml' }],
-    ['dateTypeByFormat', { dateType: { dateTime: 'stringLocal', date: 'date' } }],
-    ['dateTypeOff', { dateType: false }],
-    ['dateTypeOffset', { dateType: 'stringOffset' }],
-    ['discriminatorPropagate', { discriminator: 'propagate' }],
-    ['enumSuffix', { enumSuffix: 'values' }],
-    ['enumsRoot', { enums: 'root' }],
-    ['pathParamsCasing', { pathParamsCasing: 'camelcase' }],
-    ['typesAsObjects', { dateType: 'date', integerType: 'number', unknownType: 'any', emptySchemaType: 'void' }],
-  ])('keeps what %s changes in the tree', async (title, options) => {
-    const [defaults, input] = await Promise.all([parseFixture({ name: 'schemaShapes' }), parseFixture({ name: 'schemaShapes', options })])
-    const before = summarizeInput(defaults)
-    const after = summarizeInput(input)
-    const changes = {
-      tree: hashTree(input),
-      schemas: pickChanges({ before: before.schemas, after: after.schemas }),
-      operations: pickChanges({ before: before.operations, after: after.operations }),
-    }
-
-    await expect(toYaml(changes)).toMatchFileSnapshot(`__snapshots__/schemaShapes-${title}.yaml`)
-  })
 })

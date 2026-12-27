@@ -1,0 +1,300 @@
+tree: 4bb9a766621ebb93f325548f00fd4278c972f9fc902f692f8e206e5658935909
+schemas:
+  RenamedChildCat:
+    type: object
+    properties:
+      petType: string
+      name?: string
+  RenamedChildPet:
+    type: union
+    discriminatorPropertyName: petType
+    members:
+      - type: intersection
+        members:
+          - $RenamedChildCat
+          - type: object
+            properties:
+              petType:
+                type: enum
+                enumValues:
+                  - cat
+                primitive: string
+      - type: intersection
+        members:
+          - $RenamedChildDog
+          - type: object
+            properties:
+              petType:
+                type: enum
+                enumValues:
+                  - dog
+                primitive: string
+    strategy: one
+  RenamedSchemaOrder:
+    type: object
+    properties:
+      id?: string
+  RenamedSchemaOrderList:
+    type: array
+    items:
+      - $RenamedSchemaOrder
+  RenamedChildCatSchema: removed
+  RenamedChildCatResponse: removed
+  RenamedSchemaOrderSchema: removed
+  RenamedSchemaOrderRequest: removed
+operations:
+  emptyResponseRenderRaw:
+    method: POST
+    parameters: []
+    path: /emptyResponse/markdown/raw
+    pointer: '#/paths/~1emptyResponse~1markdown~1raw/post'
+    protocol: http
+    responses:
+      - content:
+          - contentType: ''
+            keysToOmit: null
+            schema: unknown
+        description: Not modified
+        pointer: '#/paths/~1emptyResponse~1markdown~1raw/post/responses/304'
+        statusCode: '304'
+    tags: []
+  octetStreamBodyUploadAsset:
+    method: POST
+    parameters: []
+    path: /octetStreamBody/assets
+    pointer: '#/paths/~1octetStreamBody~1assets/post'
+    protocol: http
+    responses:
+      - content:
+          - contentType: ''
+            keysToOmit: null
+            schema: unknown
+        description: ok
+        pointer: '#/paths/~1octetStreamBody~1assets/post/responses/204'
+        statusCode: '204'
+    tags: []
+  bodyTypesUpload:
+    method: POST
+    parameters: []
+    path: /bodyTypes/upload
+    pointer: '#/paths/~1bodyTypes~1upload/post'
+    protocol: http
+    responses:
+      - content:
+          - contentType: ''
+            keysToOmit: null
+            schema: unknown
+        description: Created
+        pointer: '#/paths/~1bodyTypes~1upload/post/responses/201'
+        statusCode: '201'
+    tags: []
+  bodyEncodingUrlenc:
+    method: POST
+    parameters: []
+    path: /bodyEncoding/u
+    pointer: '#/paths/~1bodyEncoding~1u/post'
+    protocol: http
+    responses:
+      - content:
+          - contentType: ''
+            keysToOmit: null
+            schema: unknown
+        description: ok
+        pointer: '#/paths/~1bodyEncoding~1u/post/responses/204'
+        statusCode: '204'
+    tags: []
+  badEncodingStyleBadStyle:
+    method: POST
+    parameters: []
+    path: /badEncodingStyle/u
+    pointer: '#/paths/~1badEncodingStyle~1u/post'
+    protocol: http
+    responses:
+      - content:
+          - contentType: ''
+            keysToOmit: null
+            schema: unknown
+        description: ok
+        pointer: '#/paths/~1badEncodingStyle~1u/post/responses/204'
+        statusCode: '204'
+    tags: []
+  binaryResponseDownloadEssay:
+    method: GET
+    parameters: []
+    path: /binaryResponse/essay
+    pointer: '#/paths/~1binaryResponse~1essay/get'
+    protocol: http
+    responses:
+      - content:
+          - contentType: application/xml
+            keysToOmit: null
+            schema: unknown
+        description: Binary body
+        pointer: '#/paths/~1binaryResponse~1essay/get/responses/200'
+        statusCode: '200'
+    tags: []
+  binaryResponseDownloadPdf:
+    method: GET
+    parameters: []
+    path: /binaryResponse/pdf
+    pointer: '#/paths/~1binaryResponse~1pdf/get'
+    protocol: http
+    responses:
+      - content:
+          - contentType: application/xml
+            keysToOmit: null
+            schema: unknown
+        description: PDF body
+        pointer: '#/paths/~1binaryResponse~1pdf/get/responses/200'
+        statusCode: '200'
+    tags: []
+  responseTypesGetPetById:
+    method: GET
+    parameters: []
+    path: /responseTypes/pets/{petId}
+    pointer: '#/paths/~1responseTypes~1pets~1{petId}/get'
+    protocol: http
+    responses:
+      - content:
+          - contentType: application/xml
+            keysToOmit: null
+            schema:
+              type: object
+              name: ResponseTypesGetPetByIdStatus200
+              properties:
+                name?: string
+        description: OK
+        pointer: '#/paths/~1responseTypes~1pets~1{petId}/get/responses/200'
+        statusCode: '200'
+    tags: []
+  responseEnumGetMaintenance:
+    method: GET
+    parameters: []
+    path: /responseEnum/maintenance
+    pointer: '#/paths/~1responseEnum~1maintenance/get'
+    protocol: http
+    responses:
+      - content:
+          - contentType: application/xml
+            keysToOmit: null
+            schema: unknown
+        description: OK
+        pointer: '#/paths/~1responseEnum~1maintenance/get/responses/200'
+        statusCode: '200'
+    tags: []
+  eventStream:
+    method: GET
+    parameters: []
+    path: /event/stream
+    pointer: '#/paths/~1event~1stream/get'
+    protocol: http
+    responses:
+      - content:
+          - contentType: application/xml
+            keysToOmit: null
+            schema: unknown
+        description: OK
+        pointer: '#/paths/~1event~1stream/get/responses/200'
+        statusCode: '200'
+    tags: []
+  contentExtensionsCreatePet:
+    method: POST
+    parameters:
+      - extensions:
+          x-param: 1
+        in: query
+        name: limit
+        pointer: '#/paths/~1contentExtensions~1pets/post/parameters/0'
+        required: false
+        schema:
+          type: integer
+          name: ContentExtensionsCreatePetLimit
+          optional: true
+    path: /contentExtensions/pets
+    pointer: '#/paths/~1contentExtensions~1pets/post'
+    protocol: http
+    responses:
+      - content:
+          - contentType: application/xml
+            keysToOmit: null
+            schema: unknown
+        description: ok
+        extensions:
+          x-response: 4
+        pointer: '#/paths/~1contentExtensions~1pets/post/responses/200'
+        statusCode: '200'
+    tags: []
+  casingGetPet:
+    method: GET
+    parameters:
+      - in: path
+        name: storeId
+        pointer: '#/paths/~1casing~1stores~1{store-id}~1pets~1{pet-id}/parameters/0'
+        required: true
+        schema:
+          type: string
+          name: CasingGetPetStoreId
+      - in: path
+        name: petId
+        pointer: '#/paths/~1casing~1stores~1{store-id}~1pets~1{pet-id}/get/parameters/0'
+        required: true
+        schema:
+          type: string
+          name: CasingGetPetPetId
+      - in: query
+        name: page-size
+        pointer: '#/paths/~1casing~1stores~1{store-id}~1pets~1{pet-id}/get/parameters/1'
+        required: false
+        schema:
+          type: integer
+          name: CasingGetPetPageSize
+          optional: true
+    path: /casing/stores/{storeId}/pets/{petId}
+    pointer: '#/paths/~1casing~1stores~1{store-id}~1pets~1{pet-id}/get'
+    protocol: http
+    responses:
+      - content:
+          - contentType: ''
+            keysToOmit: null
+            schema: unknown
+        description: ok
+        pointer: '#/paths/~1casing~1stores~1{store-id}~1pets~1{pet-id}/get/responses/200'
+        statusCode: '200'
+    tags: []
+  get_snakecasing-pets-pet-id:
+    method: GET
+    parameters:
+      - in: path
+        name: petId
+        pointer: '#/paths/~1snakeCasing~1pets~1{pet_id}/get/parameters/0'
+        required: true
+        schema:
+          type: string
+          name: GetSnakecasingPetsPetIdPetId
+    path: /snakeCasing/pets/{petId}
+    pointer: '#/paths/~1snakeCasing~1pets~1{pet_id}/get'
+    protocol: http
+    responses:
+      - content:
+          - contentType: ''
+            keysToOmit: null
+            schema: unknown
+        description: ok
+        pointer: '#/paths/~1snakeCasing~1pets~1{pet_id}/get/responses/200'
+        statusCode: '200'
+    tags: []
+  renamedSchemaGetOrder:
+    method: GET
+    parameters: []
+    path: /renamedSchema/orders/{orderId}
+    pointer: '#/paths/~1renamedSchema~1orders~1{orderId}/get'
+    protocol: http
+    responses:
+      - content:
+          - contentType: application/xml
+            keysToOmit: null
+            schema: unknown
+        description: ok
+        pointer: '#/paths/~1renamedSchema~1orders~1{orderId}/get/responses/200'
+        statusCode: '200'
+    tags: []

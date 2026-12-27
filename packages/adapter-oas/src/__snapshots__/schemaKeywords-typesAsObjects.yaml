@@ -1,0 +1,343 @@
+tree: a84061d75637ed2faf1487bd7ccf525982b030e30adb2451828dd63cf63e538d
+schemas:
+  Anything: void
+  BigCount:
+    type: integer
+    format: int64
+  Int64MultipleOf:
+    type: integer
+    format: int64
+    multipleOf: 10
+  FormatUint64:
+    type: integer
+    format: uint64
+  FormatInt64OnVarnames:
+    type: enum
+    extensions:
+      x-enum-varnames:
+        - Pending
+        - Ready
+    format: int64
+    namedEnumValues:
+      - name: Pending
+        primitive: number
+        value: 0
+      - name: Ready
+        primitive: number
+        value: 1
+    primitive: number
+  FormatInt64OnNamedEnum:
+    type: enum
+    extensions:
+      x-enumNames:
+        - Pending
+        - Ready
+    format: int64
+    namedEnumValues:
+      - name: Pending
+        primitive: number
+        value: 0
+      - name: Ready
+        primitive: number
+        value: 1
+    primitive: number
+  FormatDateTimeOnEnum:
+    type: date
+    format: date-time
+    primitive: string
+    representation: date
+  FormatInt64OnEnum:
+    type: union
+    format: int64
+    members:
+      - type: enum
+        enumValues:
+          - 0
+        primitive: number
+      - type: enum
+        enumValues:
+          - 1
+        primitive: number
+  FormatDateTime:
+    type: date
+    format: date-time
+    primitive: string
+    representation: date
+  FormatDate:
+    type: date
+    format: date
+    primitive: string
+    representation: date
+  FormatDateOnEnum:
+    type: date
+    format: date
+    primitive: string
+    representation: date
+  FormatInt64:
+    type: integer
+    format: int64
+    min: 0
+  InferNothingFromItemBounds: void
+  Empty: void
+  EmptyAnnotated:
+    type: void
+    default: foo
+    deprecated: true
+    description: A schema with metadata but no type
+    examples:
+      - bar
+    format: custom-format
+    nullable: true
+    readOnly: true
+    title: Typeless
+    writeOnly: false
+  EmptyPropertyDeprecated:
+    type: object
+    properties:
+      oldProp?:
+        type: void
+        deprecated: true
+        description: Deprecated legacy property
+  BooleanTrue: void
+  BooleanProperties:
+    type: object
+    properties:
+      always?: void
+      never?: never
+  TupleMinItems:
+    type: tuple
+    items:
+      - string
+    min: 1
+    primitive: array
+    rest: any
+  TupleItems:
+    type: tuple
+    items:
+      - string
+      - $Pet
+      - type: object
+        properties:
+          id?: integer
+    primitive: array
+    rest: any
+  TupleRestTrue:
+    type: tuple
+    items:
+      - string
+    primitive: array
+    rest: any
+  TupleEnum:
+    type: object
+    properties:
+      identifier?:
+        type: tuple
+        items:
+          - integer
+          - string
+          - type: enum
+            enumValues:
+              - NW
+              - NE
+              - SW
+              - SE
+            name: TupleEnumIdentifierEnum
+            primitive: string
+        primitive: array
+        rest: any
+  TupleWithoutEnum:
+    type: object
+    properties:
+      coords?:
+        type: tuple
+        items:
+          - number
+          - number
+        primitive: array
+        rest: any
+  Tuple:
+    type: tuple
+    items:
+      - integer
+    primitive: array
+    rest: any
+  PatternPropertiesEmpty:
+    type: object
+    patternProperties:
+      ^x-: any
+  PatternPropertiesTrue:
+    type: object
+    patternProperties:
+      ^x-: any
+  AdditionalEmpty:
+    type: object
+    additionalProperties: any
+  RefKeywords:
+    type: object
+    properties:
+      nullable?:
+        ref: $Pet
+        nullable: true
+      patternOnRef?: $Pet
+      patternOnMissingRef?: unknown
+      notOnRef?:
+        type: intersection
+        members:
+          - $Pet
+          - type: not
+            members:
+              - type: 'null'
+                nullable: true
+      textMaxLengthAndPattern?:
+        type: string
+        max: 10
+        pattern: ^[a-z]+$
+      textFormat?:
+        type: email
+        description: Contact
+        format: email
+      countMaximum?:
+        type: integer
+        max: 5
+      tagsMaxItems?:
+        type: array
+        items:
+          - type: string
+            name: RefKeywordsTagsMaxItems
+        max: 3
+      nullableTextMinLength?:
+        type: string
+        min: 1
+        nullable: true
+      aliasMinLength?:
+        type: string
+        min: 1
+      sampledExample?:
+        type: string
+        examples:
+          - usage
+        max: 10
+      emailMaxLength?:
+        type: email
+        format: email
+        max: 10
+      textFormatAndMaxLength?:
+        type: email
+        format: email
+        max: 10
+      int32Maximum?:
+        type: integer
+        format: int32
+        max: 5
+      int64Maximum?:
+        type: integer
+        format: int64
+        max: 5
+      bytesMaxLength?:
+        type: string
+        format: byte
+        max: 10
+      notNullTextXNullable?:
+        type: string
+        extensions:
+          x-nullable: true
+        max: 10
+        nullable: true
+      enumMaxLength?: $Status
+      unionMaximum?: $TextOrCount
+      objectMaxLength?: $Pet
+      targetMaxLength?: $Short
+      patternFormat?:
+        ref: $CompanyMail
+        format: email
+      textFormatAndPattern?:
+        ref: $Text
+        format: email
+      emailPattern?: $Email
+      patternEmailPattern?: $PatternEmail
+      countFormat?:
+        ref: $Count
+        format: email
+      tagsFormat?:
+        ref: $Tags
+        format: email
+      switchesItems?: $Switches
+      anythingMaxLength?: $Anything
+      positiveAnyOf?: $Positive
+      withConst?:
+        type: enum
+        enumValues:
+          - cat
+        name: RefKeywordsWithConstEnum
+        primitive: string
+      withDescription?:
+        ref: $Pet
+        description: x
+      extensionOnRef?:
+        type: string
+        extensions:
+          x-shared: ref
+          x-target: 1
+      inlinedPathRef?:
+        type: object
+        default: {}
+        description: used here
+  AllOfInt64Maximum:
+    type: integer
+    format: int64
+    max: 5
+  OneOfRequiredOnlyInAllOf:
+    type: intersection
+    members:
+      - $BasePayment
+      - type: object
+        name: OneOfRequiredOnlyInAllOf
+        properties:
+          tokenValue?: void
+          tokenType?: $TokenType
+          accountNumber?: string
+      - type: union
+        members:
+          - type: object
+            name: OneOfRequiredOnlyInAllOf
+            properties:
+              tokenValue: void
+              tokenType: $TokenType
+          - type: object
+            name: OneOfRequiredOnlyInAllOf
+            properties:
+              accountNumber: string
+        name: OneOfRequiredOnlyInAllOf
+        strategy: one
+  OneOfRequiredOnlyUnknown:
+    type: intersection
+    members:
+      - type: union
+        members:
+          - type: object
+            name: OneOfRequiredOnlyUnknown
+            properties:
+              email: string
+          - type: object
+            name: OneOfRequiredOnlyUnknown
+            properties:
+              phone: void
+        name: OneOfRequiredOnlyUnknown
+        strategy: one
+      - type: object
+        name: OneOfRequiredOnlyUnknown
+        properties:
+          email?: string
+  NotNextToEmptyProperty:
+    type: intersection
+    members:
+      - type: object
+        name: NotNextToEmptyProperty
+        properties:
+          note?: void
+      - type: not
+        members:
+          - type: object
+            properties:
+              deletedAt: unknown
+operations: {}

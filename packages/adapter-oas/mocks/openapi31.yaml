@@ -1,0 +1,470 @@
+openapi: 3.1.0
+info:
+  title: OpenAPI 3.1
+  version: 1.0.0
+  summary: Pets
+  license: { name: Apache 2.0, identifier: Apache-2.0 }
+paths:
+  # converts array schema and populates node.schema with the resolved ref schema
+  /minimal/pets:
+    get:
+      operationId: minimalListPets
+      summary: List all pets
+      tags: [pets]
+      parameters: [{ name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 100 } }]
+      responses:
+        '200': { description: A list of pets, content: { application/json: { schema: { $ref: '#/components/schemas/MinimalPetList' } } } }
+        '400': { description: Bad request, content: { application/json: { schema: { $ref: '#/components/schemas/MinimalError' } } } }
+    post:
+      operationId: minimalCreatePet
+      tags: [pets]
+      deprecated: true
+      requestBody:
+        description: New pet to create
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/MinimalNewPet' } } }
+      responses: { '201': { description: Pet created, content: { application/json: { schema: { $ref: '#/components/schemas/MinimalPet' } } } } }
+  '/minimal/pets/{petId}':
+    get:
+      operationId: minimalGetPetById
+      tags: [pets]
+      parameters: [{ name: petId, in: path, required: true, schema: { type: integer } }]
+      responses:
+        '200': { description: A single pet, content: { application/json: { schema: { $ref: '#/components/schemas/MinimalPet' } } } }
+        '404': { description: Not found }
+    patch:
+      operationId: minimalPatchPet
+      tags: [pets]
+      parameters: [{ name: petId, in: path, required: true, schema: { type: integer } }]
+      requestBody:
+        description: Optional pet fields to update
+        content: { application/json: { schema: { $ref: '#/components/schemas/MinimalNewPet' } } }
+      responses: { '200': { description: Pet updated, content: { application/json: { schema: { $ref: '#/components/schemas/MinimalPet' } } } } }
+  # merges parameters from a $ref path-item into the operation
+  /sharedPath/things: { $ref: '#/components/pathItems/SharedPathSharedPath' }
+  # falls back to the $ref path-item summary and description
+  /sharedPathDocs/things: { $ref: '#/components/pathItems/SharedPathDocsSharedPath' }
+  # resolves description, required and content from a undefined requestBody with a global contentType option
+  /sharedBody/things:
+    post:
+      operationId: sharedBodyCreateThing
+      requestBody: { $ref: '#/components/requestBodies/SharedBodyCreateThingBody' }
+      responses: { '200': { description: ok } }
+  # writes range responses in lower case and keeps their schemas and pointers
+  /statusRange/a:
+    get:
+      operationId: statusRangeA
+      responses:
+        '2XX': { description: OK, content: { application/json: { schema: { type: string } } } }
+        '4XX': { description: Client error, content: { application/json: { schema: { type: object } } } }
+  # preserves separate alias and target conditional pairs and their used refs
+  /aliasConditionals/test:
+    get:
+      operationId: aliasConditionalsTest
+      responses: { '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/AliasConditionalsAlias' } } } } }
+components:
+  schemas:
+    # checks with emptySchemaType: void
+    VoidChecksEmpty: {}
+    VoidChecksAlias: { $ref: '#/components/schemas/VoidChecksEmpty' }
+    VoidChecksRefBranch:
+      type: object
+      if: { required: [a] }
+      then: { $ref: '#/components/schemas/VoidChecksAlias' }
+      not: { $ref: '#/components/schemas/VoidChecksEmpty' }
+    VoidChecksTags: { type: array, contains: {} }
+    VoidChecksOpen: { type: object, if: { required: [a] }, then: { type: object, additionalProperties: {} } }
+    VoidChecksShipping: { type: object, properties: { express: { type: boolean } }, dependentSchemas: { express: { properties: { fee: {} } } } }
+    VoidChecksForbidden: { type: object, if: { required: [a] }, then: false, dependentSchemas: { b: false } }
+    VoidChecksNothing: { not: true }
+    VoidChecksItems: { type: array, items: { type: string }, if: { minItems: 2 }, then: { contains: { const: x } } }
+    MinimalPet:
+      type: object
+      required: [id, name]
+      properties: { id: { type: integer, readOnly: true }, name: { type: string }, tag: { type: [string, 'null'] } }
+    MinimalNewPet: { type: object, required: [name], properties: { name: { type: string }, tag: { type: string } } }
+    MinimalPetList: { type: array, items: { $ref: '#/components/schemas/MinimalPet' } }
+    MinimalError: { type: object, required: [code, message], properties: { code: { type: integer }, message: { type: string } } }
+    MinimalStatus: { type: string, enum: [active, inactive, pending] }
+    MinimalPetOrError: { oneOf: [{ $ref: '#/components/schemas/MinimalPet' }, { $ref: '#/components/schemas/MinimalError' }] }
+    MinimalFullPet:
+      allOf:
+        - { $ref: '#/components/schemas/MinimalPet' }
+        - { type: object, properties: { createdAt: { type: string, format: date-time }, email: { type: string, format: email } } }
+    MinimalNullableString: { readOnly: true, allOf: [{ type: [string, 'null'] }], examples: [some-value] }
+    MinimalNullableRef: { allOf: [{ anyOf: [{ $ref: '#/components/schemas/MinimalPet' }, { type: 'null' }] }] }
+    # falls through the one-member allOf rule to an intersection when a property sits next to it
+    AllOfNewPropertyPet: { type: object, properties: { id: { type: integer } } }
+    AllOfNewPropertyWrapped: { allOf: [{ $ref: '#/components/schemas/AllOfNewPropertyPet' }], properties: { tag: { type: string } } }
+    # keeps a conditional member out of the narrowing and parses the one-member allOf as its target
+    AllOfConditionalStr: { type: string }
+    AllOfConditionalWrapped:
+      allOf: [{ $ref: '#/components/schemas/AllOfConditionalStr' }, { if: { minLength: 1 }, then: { maxLength: 2 } }]
+      minLength: 3
+    # keeps a member whose discriminator is a nullable enum free of the implicit schema-name value
+    NullableDiscriminantPet: { oneOf: [{ $ref: '#/components/schemas/NullableDiscriminantCat' }], discriminator: { propertyName: petType } }
+    NullableDiscriminantCat: { type: object, properties: { petType: { anyOf: [{ type: string, enum: [cat] }, { type: 'null' }] } } }
+    # still folds the implicit value when a member next to the enum accepts any string
+    OpenDiscriminantPet: { oneOf: [{ $ref: '#/components/schemas/OpenDiscriminantCat' }], discriminator: { propertyName: petType } }
+    OpenDiscriminantCat: { type: object, properties: { petType: { anyOf: [{ type: string, enum: [cat] }, { type: string }] } } }
+    # reads the 3.1 info summary, license identifier and string contentEncoding
+    EncodedAvatar: { type: string, contentEncoding: base64, contentMediaType: image/png }
+    # closes an object with unevaluatedProperties: false and turns dependentRequired into a conditional
+    UnevaluatedPayment:
+      type: object
+      properties: { creditCard: { type: string }, billingAddress: { type: string } }
+      unevaluatedProperties: false
+      dependentRequired: { creditCard: [billingAddress] }
+    UnevaluatedLabels: { type: object, unevaluatedProperties: { type: string }, minProperties: 1, maxProperties: 5 }
+    # keeps an object open when unevaluatedProperties sits next to allOf, and skips an empty dependentRequired list
+    UnevaluatedAllOfBase: { type: object, properties: { a: { type: string } } }
+    UnevaluatedAllOfExtended:
+      type: object
+      properties: { x: { type: string } }
+      allOf: [{ $ref: '#/components/schemas/UnevaluatedAllOfBase' }]
+      unevaluatedProperties: false
+      dependentRequired: { x: [] }
+    # reads if/then/else, dependentSchemas, contains and unevaluatedItems
+    ConditionalAddress:
+      type: object
+      properties: { country: { type: string }, postalCode: { type: string } }
+      if: { properties: { country: { const: US } } }
+      then: { properties: { postalCode: { pattern: '^[0-9]{5}$' } } }
+      else: { properties: { postalCode: { pattern: '^[A-Z0-9 ]+$' } } }
+      dependentSchemas: { country: { required: [postalCode] } }
+    ConditionalTags: { type: array, items: { type: string }, contains: { const: admin }, minContains: 1, maxContains: 2 }
+    ConditionalPair: { type: array, prefixItems: [{ type: string }, { type: number }], unevaluatedItems: false }
+    # reads if/then from allOf members
+    AllOfConditionalsBase: { type: object, properties: { a: { type: string }, b: { type: string } } }
+    AllOfConditionalsRules:
+      allOf:
+        - { $ref: '#/components/schemas/AllOfConditionalsBase' }
+        - { if: { required: [a] }, then: { required: [b] } }
+        - { if: { required: [c] }, then: { required: [d] } }
+    # reads a typeless subschema of if/then/else as unknown for emptySchemaType: void
+    TypelessItem:
+      type: object
+      required: [status]
+      properties: { status: { type: string, enum: [ACTIVE, DELETED] }, deletedAt: { type: string }, note: {} }
+      if: { required: [status], properties: { status: { const: DELETED } } }
+      then: { properties: { reason: {} } }
+      else: { not: { required: [deletedAt] } }
+    # resolves $refs to an $anchor or $id and a $dynamicRef to its $dynamicAnchor
+    IdentifierPet: { $anchor: pet, type: object, properties: { name: { type: string } } }
+    IdentifierOwner: { $id: 'https://example.com/schemas/owner', type: object, properties: { id: { type: string } } }
+    IdentifierNode: { $dynamicAnchor: node, type: object, properties: { children: { type: array, items: { $dynamicRef: '#node' } } } }
+    IdentifierHome: { type: object, properties: { pet: { $ref: '#pet' }, owner: { $ref: 'https://example.com/schemas/owner' } } }
+    # resolves a $dynamicRef to the enclosing $dynamicAnchor and leaves example data as written
+    DynamicRefList: { $dynamicAnchor: item, type: object, properties: { items: { type: array, items: { $dynamicRef: '#item' } } } }
+    DynamicRefName: { $dynamicAnchor: item, type: string }
+    DynamicRefDoc: { $anchor: doc, type: object, example: { $ref: '#doc' } }
+    # keeps the wrapper externalDocs
+    WrapperDocsId: { type: string }
+    WrapperDocsPetId: { allOf: [{ $ref: '#/components/schemas/WrapperDocsId' }], externalDocs: { url: 'https://example.com/ids' } }
+    # keeps undeclared required keys unconstrained with emptySchemaType=any
+    MissingOneOfPet:
+      type: object
+      required: [missing]
+      oneOf: [{ type: object, properties: { a: { type: string } } }, { type: object, properties: { b: { type: string } } }]
+    # preserves required member keys
+    RequiredOneOfA: { type: object, properties: { a: { type: string, nullable: true } } }
+    RequiredOneOfB: { type: object, properties: { b: { type: string } } }
+    RequiredOneOfPet:
+      type: object
+      description: Parent description
+      required: [a, shared]
+      properties: { shared: { type: string } }
+      oneOf: [{ $ref: '#/components/schemas/RequiredOneOfA' }, { $ref: '#/components/schemas/RequiredOneOfB' }]
+    # preserves required member keys
+    RequiredOneOfPlainA: { type: object, properties: { a: { type: string, nullable: true } } }
+    RequiredOneOfPlainB: { type: object, properties: { b: { type: string } } }
+    RequiredOneOfPlainPet:
+      type: object
+      description: Parent description
+      required: [a]
+      oneOf: [{ $ref: '#/components/schemas/RequiredOneOfPlainA' }, { $ref: '#/components/schemas/RequiredOneOfPlainB' }]
+    # keeps declared property types inside their own variants
+    VariantOneOfPet:
+      type: object
+      required: [value]
+      oneOf: [{ type: object, properties: { value: { type: string } } }, { type: object, properties: { value: { type: number } } }]
+    # keeps undeclared required keys unconstrained with emptySchemaType=any
+    MissingAnyOfPet:
+      type: object
+      required: [missing]
+      anyOf: [{ type: object, properties: { a: { type: string } } }, { type: object, properties: { b: { type: string } } }]
+    # preserves required member keys
+    RequiredAnyOfA: { type: object, properties: { a: { type: string, nullable: true } } }
+    RequiredAnyOfB: { type: object, properties: { b: { type: string } } }
+    RequiredAnyOfPet:
+      type: object
+      description: Parent description
+      required: [a, shared]
+      properties: { shared: { type: string } }
+      anyOf: [{ $ref: '#/components/schemas/RequiredAnyOfA' }, { $ref: '#/components/schemas/RequiredAnyOfB' }]
+    # preserves required member keys
+    RequiredAnyOfPlainA: { type: object, properties: { a: { type: string, nullable: true } } }
+    RequiredAnyOfPlainB: { type: object, properties: { b: { type: string } } }
+    RequiredAnyOfPlainPet:
+      type: object
+      description: Parent description
+      required: [a]
+      anyOf: [{ $ref: '#/components/schemas/RequiredAnyOfPlainA' }, { $ref: '#/components/schemas/RequiredAnyOfPlainB' }]
+    # keeps declared property types inside their own variants
+    VariantAnyOfPet:
+      type: object
+      required: [value]
+      anyOf: [{ type: object, properties: { value: { type: string } } }, { type: object, properties: { value: { type: number } } }]
+    # applies the sibling enum in OpenAPI 3.1.0
+    NullableUnionEnumColor: { type: string, enum: [red, green, blue] }
+    NullableUnionEnumExample:
+      type: object
+      properties:
+        status: { type: [string, 'null'], enum: [draft, published] }
+        color: { oneOf: [{ $ref: '#/components/schemas/NullableUnionEnumColor' }, { type: 'null' }], enum: [red, green] }
+    # follows OpenAPI 3.1.0 for keywords next to a bare reference and a one-member allOf
+    RefKeywordsText: { type: string }
+    RefKeywordsItem:
+      type: object
+      properties:
+        name: { $ref: '#/components/schemas/RefKeywordsText', maxLength: 10 }
+        title: { allOf: [{ $ref: '#/components/schemas/RefKeywordsText' }], maxLength: 20 }
+    # retains titles, values and descriptions for oneOf
+    AnnotatedOneOfStatus:
+      type: integer
+      oneOf: [{ const: 1, title: First, description: First status }, { const: 2, title: Second }]
+      title: Status
+      description: Status description
+      default: 1
+    AnnotatedOneOfContainer: { type: object, properties: { status: { $ref: '#/components/schemas/AnnotatedOneOfStatus' } } }
+    # retains titles, values and descriptions for anyOf
+    AnnotatedAnyOfStatus:
+      type: integer
+      anyOf: [{ const: 1, title: First, description: First status }, { const: 2, title: Second }]
+      title: Status
+      description: Status description
+      default: 1
+    AnnotatedAnyOfContainer: { type: object, properties: { status: { $ref: '#/components/schemas/AnnotatedAnyOfStatus' } } }
+    # preserves string wire values without using titles as serialized values
+    AnnotatedStringStatus: { type: string, oneOf: [{ const: rgb, title: RGB }, { const: cmyk, title: CMYK }] }
+    AnnotatedStringContainer: { type: object, properties: { status: { $ref: '#/components/schemas/AnnotatedStringStatus' } } }
+    # leaves ambiguous or additionally constrained unions unchanged
+    MissingTitleStatus: { oneOf: [{ const: 1, title: First }, { const: 2 }] }
+    MissingTitleContainer: { type: object, properties: { status: { $ref: '#/components/schemas/MissingTitleStatus' } } }
+    # leaves ambiguous or additionally constrained unions unchanged
+    RepeatedTitleStatus: { oneOf: [{ const: 1, title: First }, { const: 2, title: First }] }
+    RepeatedTitleContainer: { type: object, properties: { status: { $ref: '#/components/schemas/RepeatedTitleStatus' } } }
+    # leaves ambiguous or additionally constrained unions unchanged
+    RepeatedValueStatus: { oneOf: [{ const: 1, title: First }, { const: 1, title: Second }] }
+    RepeatedValueContainer: { type: object, properties: { status: { $ref: '#/components/schemas/RepeatedValueStatus' } } }
+    # leaves ambiguous or additionally constrained unions unchanged
+    BlankTitleStatus: { oneOf: [{ const: 1, title: ' ' }, { const: 2, title: Second }] }
+    BlankTitleContainer: { type: object, properties: { status: { $ref: '#/components/schemas/BlankTitleStatus' } } }
+    # leaves ambiguous or additionally constrained unions unchanged
+    MixedTypesStatus: { oneOf: [{ const: 1, title: First }, { const: two, title: Second }] }
+    MixedTypesContainer: { type: object, properties: { status: { $ref: '#/components/schemas/MixedTypesStatus' } } }
+    # leaves ambiguous or additionally constrained unions unchanged
+    WithNullStatus: { oneOf: [{ const: 1, title: First }, { const: null, title: None }] }
+    WithNullContainer: { type: object, properties: { status: { $ref: '#/components/schemas/WithNullStatus' } } }
+    # leaves ambiguous or additionally constrained unions unchanged
+    MemberKeywordStatus: { oneOf: [{ const: 1, title: First, minimum: 2 }, { const: 2, title: Second }] }
+    MemberKeywordContainer: { type: object, properties: { status: { $ref: '#/components/schemas/MemberKeywordStatus' } } }
+    # leaves ambiguous or additionally constrained unions unchanged
+    SiblingKeywordStatus: { minimum: 2, oneOf: [{ const: 1, title: First, description: First status }, { const: 2, title: Second }] }
+    SiblingKeywordContainer: { type: object, properties: { status: { $ref: '#/components/schemas/SiblingKeywordStatus' } } }
+    # leaves ambiguous or additionally constrained unions unchanged
+    FractionOnIntegerStatus: { type: integer, oneOf: [{ const: 1.5, title: First }, { const: 2, title: Second }] }
+    FractionOnIntegerContainer: { type: object, properties: { status: { $ref: '#/components/schemas/FractionOnIntegerStatus' } } }
+    # leaves ambiguous or additionally constrained unions unchanged
+    SecondUnionStatus:
+      oneOf: [{ const: 1, title: First, description: First status }, { const: 2, title: Second }]
+      anyOf: [{ const: 1, title: Only }]
+    SecondUnionContainer: { type: object, properties: { status: { $ref: '#/components/schemas/SecondUnionStatus' } } }
+    # emits nested OpenAPI 3.1 definitions and resolves their references
+    NestedDefinitionsBox:
+      type: object
+      properties: { card: { $ref: '#/components/schemas/NestedDefinitionsBox/$defs/Card' } }
+      $defs: { Card: { type: object, properties: { next: { $ref: '#/components/schemas/NestedDefinitionsBox/$defs/Card' } } } }
+    # coerces mapping keys to the discriminator property type integer [ '1', '2' ]
+    IntegerKeysParent:
+      oneOf: [{ $ref: '#/components/schemas/IntegerKeysA' }, { $ref: '#/components/schemas/IntegerKeysB' }]
+      discriminator: { propertyName: kind, mapping: { '1': '#/components/schemas/IntegerKeysA', '2': '#/components/schemas/IntegerKeysB' } }
+    IntegerKeysA: { type: object, required: [kind], properties: { kind: { type: integer } } }
+    IntegerKeysB: { type: object, required: [kind], properties: { kind: { type: integer } } }
+    # coerces mapping keys when the discriminator property is a $ref
+    RefPropertyKind: { type: integer }
+    RefPropertyParent:
+      type: object
+      properties: { kind: { $ref: '#/components/schemas/RefPropertyKind' } }
+      discriminator: { propertyName: kind, mapping: { '1': '#/components/schemas/RefPropertyA', '2': '#/components/schemas/RefPropertyB' } }
+    RefPropertyA: { type: object, properties: { kind: { type: integer } } }
+    RefPropertyB: { type: object, properties: { kind: { type: integer } } }
+    # coerces mapping keys when the shared discriminator property is a $ref
+    SharedRefPropertyKind: { type: integer }
+    SharedRefPropertyParent:
+      oneOf: [{ $ref: '#/components/schemas/SharedRefPropertyA' }, { $ref: '#/components/schemas/SharedRefPropertyB' }]
+      properties: { kind: { $ref: '#/components/schemas/SharedRefPropertyKind' } }
+      discriminator:
+        propertyName: kind
+        mapping: { '1': '#/components/schemas/SharedRefPropertyA', '2': '#/components/schemas/SharedRefPropertyB' }
+    SharedRefPropertyA: { type: object, properties: { name: { type: string } } }
+    SharedRefPropertyB: { type: object, properties: { name: { type: string } } }
+    # coerces mapping keys when the member declares the discriminator through a nullable type array
+    NullableTypePropertyBase: { type: object, properties: { kind: { type: integer } } }
+    NullableTypePropertyParent:
+      oneOf: [{ $ref: '#/components/schemas/NullableTypePropertyA' }, { $ref: '#/components/schemas/NullableTypePropertyB' }]
+      discriminator:
+        propertyName: kind
+        mapping: { '1': '#/components/schemas/NullableTypePropertyA', '2': '#/components/schemas/NullableTypePropertyB' }
+    NullableTypePropertyA: { type: object, properties: { kind: { type: [integer, 'null'] } } }
+    NullableTypePropertyB: { type: object, properties: { kind: { type: [integer, 'null'] } } }
+    # coerces mapping keys when the member declares the discriminator through an allOf member
+    AllOfPropertyBase: { type: object, properties: { kind: { type: integer } } }
+    AllOfPropertyParent:
+      oneOf: [{ $ref: '#/components/schemas/AllOfPropertyA' }, { $ref: '#/components/schemas/AllOfPropertyB' }]
+      discriminator: { propertyName: kind, mapping: { '1': '#/components/schemas/AllOfPropertyA', '2': '#/components/schemas/AllOfPropertyB' } }
+    AllOfPropertyA: { allOf: [{ type: object, properties: { kind: { type: integer } } }] }
+    AllOfPropertyB: { allOf: [{ type: object, properties: { kind: { type: integer } } }] }
+    # coerces mapping keys when the member declares the discriminator through a $ref inside allOf
+    AllOfRefPropertyBase: { type: object, properties: { kind: { type: integer } } }
+    AllOfRefPropertyParent:
+      oneOf: [{ $ref: '#/components/schemas/AllOfRefPropertyA' }, { $ref: '#/components/schemas/AllOfRefPropertyB' }]
+      discriminator: { propertyName: kind, mapping: { '1': '#/components/schemas/AllOfRefPropertyA', '2': '#/components/schemas/AllOfRefPropertyB' } }
+    AllOfRefPropertyA: { allOf: [{ $ref: '#/components/schemas/AllOfRefPropertyBase' }] }
+    AllOfRefPropertyB: { allOf: [{ $ref: '#/components/schemas/AllOfRefPropertyBase' }] }
+    # keeps a nested discriminator in an allOf child from collapsing to never in OpenAPI 3.1.0
+    NestedInAllOfFoo:
+      type: object
+      required: [$type]
+      properties: { $type: { type: string } }
+      discriminator:
+        propertyName: $type
+        mapping: { FooBar: '#/components/schemas/NestedInAllOfBar', FooBaz: '#/components/schemas/NestedInAllOfBaz' }
+    NestedInAllOfBar:
+      allOf:
+        - { $ref: '#/components/schemas/NestedInAllOfFoo' }
+        - type: object
+          required: [$type]
+          properties: { $type: { type: string }, bar: { type: string } }
+          discriminator: { propertyName: $type, mapping: { BarQux: '#/components/schemas/NestedInAllOfQux' } }
+    NestedInAllOfBaz: { allOf: [{ $ref: '#/components/schemas/NestedInAllOfFoo' }, { type: object, properties: { baz: { type: string } } }] }
+    NestedInAllOfQux: { allOf: [{ $ref: '#/components/schemas/NestedInAllOfBar' }, { type: object, properties: { qux: { type: string } } }] }
+    # keeps a nested discriminator in a child of a oneOf parent from collapsing to never
+    NestedInOneOfFoo:
+      oneOf: [{ $ref: '#/components/schemas/NestedInOneOfBar' }, { $ref: '#/components/schemas/NestedInOneOfBaz' }]
+      discriminator:
+        propertyName: $type
+        mapping: { FooBar: '#/components/schemas/NestedInOneOfBar', FooBaz: '#/components/schemas/NestedInOneOfBaz' }
+    NestedInOneOfBar:
+      allOf:
+        - { $ref: '#/components/schemas/NestedInOneOfFoo' }
+        - type: object
+          properties: { $type: { type: string } }
+          discriminator: { propertyName: $type, mapping: { BarQux: '#/components/schemas/NestedInOneOfQux' } }
+    NestedInOneOfBaz: { allOf: [{ $ref: '#/components/schemas/NestedInOneOfFoo' }, { type: object, properties: { baz: { type: string } } }] }
+    NestedInOneOfQux: { type: object, properties: { qux: { type: string } } }
+    # resolves a $ref cycle between aliases, or an alias to itself, to unknown instead of a self-referencing type
+    AliasCycleBaz: { $ref: '#/components/schemas/AliasCycleQux' }
+    AliasCycleQux: { description: circular, $ref: '#/components/schemas/AliasCycleBaz' }
+    AliasCyclePet: { type: object, properties: { id: { type: string } } }
+    AliasCycleDog: { $ref: '#/components/schemas/AliasCyclePet' }
+    AliasCycleSelf: { $ref: '#/components/schemas/AliasCycleSelf' }
+    # applies the keywords next to a component $ref together with its target
+    AliasKeywordsBase: { type: object, description: base, properties: { a: { type: string }, b: { type: string } }, dependentRequired: { a: [b] } }
+    AliasKeywordsPlain: { $ref: '#/components/schemas/AliasKeywordsBase' }
+    AliasKeywordsDescribed: { $ref: '#/components/schemas/AliasKeywordsBase', description: own, deprecated: true }
+    AliasKeywordsConditional: { $ref: '#/components/schemas/AliasKeywordsBase', if: { required: [a] }, then: { required: [c] } }
+    AliasKeywordsOuter: { $ref: '#/components/schemas/AliasKeywordsConditional' }
+    AliasKeywordsChained: { $ref: '#/components/schemas/AliasKeywordsPlain', dependentRequired: { b: [a] } }
+    AliasKeywordsRequired: { $ref: '#/components/schemas/AliasKeywordsBase', required: [a] }
+    AliasKeywordsExtended: { $ref: '#/components/schemas/AliasKeywordsBase', properties: { c: { type: number } } }
+    AliasKeywordsRepeated: { $ref: '#/components/schemas/AliasKeywordsBase', dependentRequired: { a: [b] } }
+    AliasKeywordsMerged: { $ref: '#/components/schemas/AliasKeywordsBase', allOf: [{ type: object, properties: { d: { type: boolean } } }] }
+    AliasKeywordsFlat: { description: flat, dependentRequired: { a: [b] } }
+    AliasKeywordsFlatAlias: { $ref: '#/components/schemas/AliasKeywordsFlat', dependentRequired: { b: [a] } }
+    # leaves the enums inside conditionals inline when enums are promoted to the root
+    ConditionalEnumPet:
+      type: object
+      properties: { status: { type: string } }
+      if: { properties: { status: { type: string, enum: [sold] } }, required: [status] }
+      then: { required: [soldAt] }
+    ConditionalEnumOrder:
+      type: object
+      properties: { status: { type: string } }
+      if: { properties: { status: { type: string, enum: [shipped] } }, required: [status] }
+      then: { required: [shippedAt] }
+    # keeps the conditionals of an allOf member in the schema a ref resolves to
+    MemberConditionalsAnimal: { type: object, properties: { id: { type: string } } }
+    MemberConditionalsCat:
+      allOf:
+        - { $ref: '#/components/schemas/MemberConditionalsAnimal' }
+        - { type: object, properties: { note: { type: string }, result: { type: string } } }
+        - { type: object, if: { required: [result], properties: { result: { const: ESCALATE } } }, then: { required: [note] } }
+    MemberConditionalsPet: { oneOf: [{ $ref: '#/components/schemas/MemberConditionalsCat' }] }
+    # reads the conditionals next to allOf and properties once
+    SiblingConditionalsAnimal: { type: object, properties: { id: { type: string } } }
+    SiblingConditionalsCat:
+      allOf: [{ $ref: '#/components/schemas/SiblingConditionalsAnimal' }]
+      properties: { note: { type: string }, result: { type: string } }
+      if: { required: [result] }
+      then: { required: [note] }
+    AliasConditionalsAlias:
+      $ref: '#/components/schemas/AliasConditionalsTarget'
+      type: string
+      description: alias
+      if: { $ref: '#/components/schemas/AliasConditionalsAliasIf' }
+      then: { $ref: '#/components/schemas/AliasConditionalsAliasThen' }
+    AliasConditionalsTarget:
+      type: number
+      description: target
+      if: { $ref: '#/components/schemas/AliasConditionalsTargetIf' }
+      then: { $ref: '#/components/schemas/AliasConditionalsTargetThen' }
+    AliasConditionalsTargetIf: { type: object, properties: { TargetIf: { type: string } } }
+    AliasConditionalsTargetThen: { type: object, properties: { TargetThen: { type: string } } }
+    AliasConditionalsAliasIf: { type: object, properties: { AliasIf: { type: string } } }
+    AliasConditionalsAliasThen: { type: object, properties: { AliasThen: { type: string } } }
+    AliasConditionalsUnused: { type: object, properties: { Unused: { type: string } } }
+    # adds the base name to the mapped values in OpenAPI 3.1
+    BaseTypeBase:
+      type: object
+      required: [kind]
+      properties: { kind: { type: string } }
+      discriminator: { propertyName: kind, mapping: { circle: '#/components/schemas/BaseTypeCircle' } }
+    BaseTypeCircle: { allOf: [{ $ref: '#/components/schemas/BaseTypeBase' }, { type: object, properties: { radius: { type: number } } }] }
+    # narrows a child that only references the base in OpenAPI 3.1
+    BaseRefChildBase:
+      type: object
+      required: [kind]
+      properties: { kind: { type: string } }
+      discriminator: { propertyName: kind, mapping: { circle: '#/components/schemas/BaseRefChildCircle' } }
+    BaseRefChildCircle: { allOf: [{ $ref: '#/components/schemas/BaseRefChildBase' }] }
+    # adds the base name when the base also has an annotation-only allOf
+    BaseWithNoteBase:
+      type: object
+      required: [kind]
+      properties: { kind: { type: string } }
+      discriminator: { propertyName: kind, mapping: { circle: '#/components/schemas/BaseWithNoteCircle' } }
+      allOf: [{ description: Base details }]
+    BaseWithNoteCircle: { allOf: [{ $ref: '#/components/schemas/BaseWithNoteBase' }, { type: object, properties: { radius: { type: number } } }] }
+    # keeps the declared enum of the discriminator property in OpenAPI 3.1
+    BaseWithEnumBase:
+      type: object
+      required: [kind]
+      properties: { kind: { type: string, enum: [circle] } }
+      discriminator: { propertyName: kind, mapping: { circle: '#/components/schemas/BaseWithEnumCircle' } }
+    BaseWithEnumCircle: { allOf: [{ $ref: '#/components/schemas/BaseWithEnumBase' }, { type: object, properties: { radius: { type: number } } }] }
+  pathItems:
+    SharedPathSharedPath:
+      parameters: [{ $ref: '#/components/parameters/SharedPathLimitParam' }]
+      get: { operationId: sharedPathListThings, responses: { '200': { description: ok } } }
+    SharedPathDocsSharedPath:
+      summary: Shared summary
+      description: Shared description
+      get: { operationId: sharedPathDocsListThingsWithDoc, responses: { '200': { description: ok } } }
+  parameters:
+    SharedPathLimitParam: { name: limit, in: query, schema: { type: integer } }
+  requestBodies:
+    SharedBodyCreateThingBody:
+      description: Create a thing
+      required: true
+      content: { application/json: { schema: { type: object, properties: { name: { type: string } } } } }

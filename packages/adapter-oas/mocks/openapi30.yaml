@@ -1,0 +1,550 @@
+openapi: 3.0.0
+info:
+  title: OpenAPI 3.0
+  version: 1.0.0
+  termsOfService: 'https://example.com/terms'
+  contact: { name: API team, email: 'api@example.com' }
+  license: { name: MIT, url: 'https://opensource.org/licenses/MIT' }
+tags: [{ name: pets, externalDocs: { url: 'https://example.com/pets' } }]
+externalDocs: { url: 'https://example.com/docs' }
+x-org-constants: { retries: 3 }
+servers:
+  - { url: 'https://{env}.example.com', description: Main, variables: { env: { default: api } } }
+  # keeps the placeholder of a variable whose default is not in its enum
+  - { url: 'https://{env}.example.com', variables: { env: { default: staging, enum: [dev, prod] } } }
+  # writes numeric variable values as strings
+  - { url: 'https://api.example.com:{port}', variables: { port: { default: 8443, enum: [8443, 443], description: Port } } }
+  # keeps a variable without fields, and leaves out an empty list of variables
+  - { url: 'https://{env}.example.com', variables: { env: null } }
+  - { url: /api }
+  - { url: /v1, variables: {} }
+paths:
+  # reads header and cookie parameters
+  /params/items:
+    get:
+      operationId: paramsGetItems
+      description: Fetch a list of items
+      parameters:
+        - { name: X-Request-ID, in: header, required: true, schema: { type: string, format: uuid } }
+        - { name: session, in: cookie, required: false, schema: { type: string } }
+        - { name: page, in: query, required: false, schema: { type: integer } }
+      responses: { '200': { description: OK } }
+  # converts path parameters with $ref schema to a named ref type
+  '/paramRef/pets/{petId}':
+    get:
+      operationId: paramRefGetPetById
+      parameters: [{ name: petId, in: path, required: true, schema: { $ref: '#/components/schemas/ParamRefPetId' } }]
+      responses: { '200': { description: OK } }
+  # reads the schema and media type of a parameter described with content
+  /paramContent/orders:
+    get:
+      operationId: paramContentListOrders
+      parameters:
+        - name: filter
+          in: query
+          content: { application/json: { schema: { type: object, properties: { status: { type: string } } } } }
+        - { name: sort, in: query, schema: { type: string } }
+      responses: { '200': { description: OK } }
+  # gives a body-less response an empty content type instead of the request one
+  /emptyResponse/markdown/raw:
+    post:
+      operationId: emptyResponseRenderRaw
+      requestBody: { content: { text/plain: { schema: { type: string } } } }
+      responses: { '304': { description: Not modified } }
+  # types an octet-stream body with a description as a blob
+  /octetStreamBody/assets:
+    post:
+      operationId: octetStreamBodyUploadAsset
+      requestBody: { content: { application/octet-stream: { schema: { type: string, format: binary, description: The asset } } } }
+      responses: { '204': { description: ok } }
+  # populates requestBody.content with every content type in spec order
+  /bodyTypes/upload:
+    post:
+      operationId: bodyTypesUpload
+      requestBody:
+        required: true
+        content:
+          application/json: { schema: { type: object, properties: { name: { type: string } } } }
+          multipart/form-data: { schema: { type: object, properties: { file: { type: string, format: binary } } } }
+      responses: { '201': { description: Created } }
+  # carries the encoding of a form body onto its content entry
+  /bodyEncoding/u:
+    post:
+      operationId: bodyEncodingUrlenc
+      requestBody:
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties: { tags: { type: array, items: { type: string } }, filter: { type: object }, plain: { type: string } }
+            encoding: { filter: { style: deepObject, explode: true }, tags: { explode: false }, plain: {} }
+          multipart/form-data:
+            schema: { type: object, properties: { meta: { type: object } } }
+            encoding: { meta: { contentType: application/json, allowReserved: true } }
+      responses: { '204': { description: ok } }
+  # drops a parameter style outside the OpenAPI set
+  /badParamStyle/u:
+    get:
+      operationId: badParamStyleBadParamStyle
+      parameters:
+        - { name: a, in: query, schema: { type: array, items: { type: string } }, style: "x'; throw 1; '", explode: true }
+        - { name: b, in: query, schema: { type: object }, style: deepObject }
+      responses: { '204': { description: ok } }
+  # drops an encoding style outside the OpenAPI set
+  /badEncodingStyle/u:
+    post:
+      operationId: badEncodingStyleBadStyle
+      requestBody:
+        content:
+          application/x-www-form-urlencoded:
+            schema: { type: object, properties: { a: { type: string }, b: { type: string } } }
+            encoding: { a: { style: "x'; throw 1; '", explode: true }, b: { style: bogus } }
+      responses: { '204': { description: ok } }
+  # keeps a binary response for an application/octet-stream body upgraded to 3.1, whatever emptySchemaType is
+  /binaryResponse/essay:
+    get:
+      operationId: binaryResponseDownloadEssay
+      responses: { '200': { description: Binary body, content: { application/octet-stream: { schema: { type: string, format: binary } } } } }
+  /binaryResponse/pdf:
+    get:
+      operationId: binaryResponseDownloadPdf
+      responses: { '200': { description: PDF body, content: { application/pdf: { schema: { type: string, format: binary } } } } }
+  # populates response.content with every content type in spec order
+  '/responseTypes/pets/{petId}':
+    get:
+      operationId: responseTypesGetPetById
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json: { schema: { type: object, properties: { name: { type: string } } } }
+            application/xml: { schema: { type: object, properties: { name: { type: string } } } }
+  # does not collide operation-response enums with a same-named component schema (#3364)
+  /responseEnum/maintenance:
+    get:
+      operationId: responseEnumGetMaintenance
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties: { data: { type: array, items: { type: object, properties: { status: { type: string, enum: [ok, failed] } } } } }
+  # prefers parameter-level description over schema-level description
+  /paramDescription/items:
+    get:
+      operationId: paramDescriptionGetItems
+      parameters:
+        - { name: q, in: query, description: Parameter description, required: false, schema: { type: string, description: Schema description } }
+      responses: { '200': { description: OK } }
+  # keeps a 3.0 text/event-stream schema as the item schema
+  /event/stream:
+    get:
+      operationId: eventStream
+      responses:
+        '200':
+          description: OK
+          content:
+            text/event-stream:
+              schema:
+                oneOf:
+                  - { type: object, properties: { event: { type: string, enum: [ping] } } }
+                  - { type: object, properties: { event: { type: string, enum: [stock_update] }, data: { type: object } } }
+                discriminator: { propertyName: event }
+  # reads info, externalDocs, response headers and links, parameter flags and openIdConnectUrl
+  /documentFields/pets:
+    post:
+      operationId: documentFieldsCreatePet
+      externalDocs: { url: 'https://example.com/create', description: Guide }
+      parameters: [{ name: legacy, in: query, deprecated: true, allowEmptyValue: true, schema: { type: string } }]
+      responses:
+        '201':
+          description: Created
+          headers:
+            Location: { required: true, schema: { type: string } }
+            Content-Type: { schema: { type: string } }
+            X-Rate-Limit: { $ref: '#/components/headers/DocumentFieldsRateLimit' }
+          links: { getPet: { operationId: documentFieldsGetPet, parameters: { petId: '$response.body#/id' } } }
+  # carries x-* vendor extensions on the operation and the document root
+  /extensions/pets:
+    x-org-path: true
+    get: { operationId: extensionsListPets, responses: { '200': { description: ok } }, x-org-ignore: true, x-org-streaming: false }
+    post: { operationId: extensionsCreatePet, responses: { '200': { description: ok } } }
+  # carries x-* vendor extensions on parameters, request bodies, responses and their content
+  /contentExtensions/pets:
+    post:
+      operationId: contentExtensionsCreatePet
+      parameters: [{ name: limit, in: query, schema: { type: integer }, x-param: 1 }]
+      requestBody: { x-body: 2, content: { application/json: { schema: { type: object }, x-media: 3 } } }
+      responses: { '200': { description: ok, x-response: 4, content: { application/json: { schema: { type: object } } } } }
+  # puts operation servers, else path item servers, on the operation node
+  /servers/files:
+    servers: [{ url: 'https://{region}.files.example.com', variables: { region: { default: eu } } }, { description: No url }]
+    get: { operationId: serversListFiles, responses: { '200': { description: ok } } }
+    post: { operationId: serversUploadFile, servers: [{ url: 'https://upload.example.com' }], responses: { '200': { description: ok } } }
+    put: { operationId: serversReplaceFile, servers: [], responses: { '200': { description: ok } } }
+  /servers/pets: { get: { operationId: serversListPets, responses: { '200': { description: ok } } } }
+  # keeps the spec names by default
+  '/casing/stores/{store-id}/pets/{pet-id}':
+    parameters: [{ name: store-id, in: path, required: true, schema: { type: string } }]
+    get:
+      operationId: casingGetPet
+      parameters: [{ name: pet-id, in: path, required: true, schema: { type: string } }, { name: page-size, in: query, schema: { type: integer } }]
+      responses: { '200': { description: ok } }
+  # camelCases snake_case path parameters too
+  '/snakeCasing/pets/{pet_id}':
+    get: { parameters: [{ name: pet_id, in: path, required: true, schema: { type: string } }], responses: { '200': { description: ok } } }
+  # keeps the spec names of an operation with a matrix path parameter, whose name is sent
+  '/matrixCasing/groups/{group-id}':
+    get:
+      parameters: [{ name: group-id, in: path, required: true, style: matrix, schema: { type: string } }]
+      responses: { '200': { description: ok } }
+  # pins the discriminator on a child that is a single-member allOf alias
+  /aliasChild/pets: { get: { operationId: aliasChildListPets, responses: { '200': { description: ok } } } }
+  # merges the values of every union that maps to the same single-member allOf alias
+  /aliasOfTwoUnions/pets: { get: { operationId: aliasOfTwoUnionsListPets, responses: { '200': { description: ok } } } }
+  # pins the discriminator on each child of a union declared on an object property
+  /propertyUnion/pets: { get: { operationId: propertyUnionListPets, responses: { '200': { description: ok } } } }
+  # pins the discriminator on each child of a union declared on array items
+  /itemsUnion/pets: { get: { operationId: itemsUnionListPets, responses: { '200': { description: ok } } } }
+  # pins the discriminator on each child of a union declared on a deeply nested property
+  /deepUnion/pets: { get: { operationId: deepUnionListPets, responses: { '200': { description: ok } } } }
+  # merges mapping values from a top-level and a nested discriminator on the same child
+  /twoDiscriminators/pets: { get: { operationId: twoDiscriminatorsListPets, responses: { '200': { description: ok } } } }
+  # pins one discriminant per property name when unions on different properties target the same child
+  /twoProperties/pets: { get: { operationId: twoPropertiesListPets, responses: { '200': { description: ok } } } }
+  # lifts inline enums to named root schemas and refs them
+  /inlineEnum/pets:
+    get:
+      operationId: inlineEnumListPets
+      parameters: [{ name: status, in: query, schema: { type: string, enum: [available, sold] } }]
+      responses: { '200': { description: ok } }
+  # types the required discriminator of each member with that member's own enum
+  /ownEnum/pets: { get: { operationId: ownEnumListPets, responses: { '200': { description: ok } } } }
+  # keeps a member whole when a base it includes already requires the discriminator
+  /requiredBase/pets: { get: { operationId: requiredBaseListPets, responses: { '200': { description: ok } } } }
+  # types the required discriminator of a renamed member with its own enum
+  /renamedOwnEnum/pets: { get: { operationId: renamedOwnEnumListPets, responses: { '200': { description: ok } } } }
+  # stops at a member that includes the union it belongs to
+  /circularBase/pets: { get: { operationId: circularBaseListPets, responses: { '200': { description: ok } } } }
+  # names an enum declared next to allOf after its schema
+  /allOfSiblingEnum/pets: { get: { operationId: allOfSiblingEnumListPets, responses: { '200': { description: ok } } } }
+  # applies enumSuffix to an inline enum on a parameter
+  /parameterEnum/pets:
+    get:
+      operationId: parameterEnumGetPets
+      parameters: [{ name: state, in: query, schema: { type: string, enum: [open, closed] } }]
+      responses: { '200': { description: ok } }
+  # stamps schema and operation refs to a collision-renamed schema with the renamed name
+  '/renamedSchema/orders/{orderId}':
+    get:
+      operationId: renamedSchemaGetOrder
+      responses: { '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/RenamedSchemaOrder' } } } } }
+components:
+  schemas:
+    ParamRefPetId: { type: integer, description: Unique identifier of a pet }
+    # leaves an array member out of the discriminant intersection
+    ArrayMemberContent:
+      oneOf: [{ $ref: '#/components/schemas/ArrayMemberContentDirectory' }, { $ref: '#/components/schemas/ArrayMemberContentFile' }]
+      discriminator:
+        propertyName: type
+        mapping: { array: '#/components/schemas/ArrayMemberContentDirectory', file: '#/components/schemas/ArrayMemberContentFile' }
+    ArrayMemberContentDirectory: { type: array, items: { $ref: '#/components/schemas/ArrayMemberContentFile' } }
+    ArrayMemberContentFile: { type: object, properties: { type: { type: string } }, required: [type] }
+    # folds the implicit schema-name value into ref members when no mapping is present
+    ImplicitValuePet:
+      oneOf: [{ $ref: '#/components/schemas/ImplicitValueCat' }, { $ref: '#/components/schemas/ImplicitValueDog' }]
+      discriminator: { propertyName: petType }
+    ImplicitValueCat: { type: object, properties: { petType: { type: string }, name: { type: string } } }
+    ImplicitValueDog: { type: object, properties: { petType: { type: string }, bark: { type: boolean } } }
+    # links the discriminant of an allOf child typed with a shared enum to that enum in preserve mode
+    TypedDiscriminantPetType: { type: string, enum: [cat, dog] }
+    TypedDiscriminantPet:
+      oneOf: [{ $ref: '#/components/schemas/TypedDiscriminantCat' }]
+      properties: { petType: { type: string } }
+      discriminator: { propertyName: petType, mapping: { cat: '#/components/schemas/TypedDiscriminantCat' } }
+    TypedDiscriminantCat:
+      allOf:
+        - { $ref: '#/components/schemas/TypedDiscriminantPet' }
+        - { type: object, properties: { petType: { $ref: '#/components/schemas/TypedDiscriminantPetType' } } }
+    ResponseEnumGetMaintenance200:
+      type: object
+      properties: { data: { type: array, items: { type: object, properties: { status: { type: string, enum: [ok, failed] } } } } }
+    # skips allOf member that references the child schema back through its discriminator parent
+    CircularParentAnimal: { oneOf: [{ $ref: '#/components/schemas/CircularParentCat' }], discriminator: { propertyName: type } }
+    CircularParentCat:
+      allOf:
+        - { $ref: '#/components/schemas/CircularParentAnimal' }
+        - { type: object, required: [type], properties: { type: { type: string }, name: { type: string } } }
+    # injects the narrowed discriminant value when the discriminator parent is filtered from allOf
+    CircularMappingAnimal:
+      oneOf: [{ $ref: '#/components/schemas/CircularMappingCat' }, { $ref: '#/components/schemas/CircularMappingDog' }]
+      discriminator:
+        propertyName: type
+        mapping: { cat: '#/components/schemas/CircularMappingCat', dog: '#/components/schemas/CircularMappingDog' }
+    CircularMappingCat: { allOf: [{ $ref: '#/components/schemas/CircularMappingAnimal' }, { type: object, properties: { name: { type: string } } }] }
+    CircularMappingDog: { allOf: [{ $ref: '#/components/schemas/CircularMappingAnimal' }, { type: object, properties: { breed: { type: string } } }] }
+    EventMessageDelta: { type: object, properties: { text: { type: string } }, required: [text] }
+    # preserves required member keys
+    RequiredOneOfA: { type: object, properties: { a: { type: string, nullable: true } } }
+    RequiredOneOfB: { type: object, properties: { b: { type: string } } }
+    RequiredOneOfPet:
+      type: object
+      description: Parent description
+      required: [a, shared]
+      properties: { shared: { type: string } }
+      oneOf: [{ $ref: '#/components/schemas/RequiredOneOfA' }, { $ref: '#/components/schemas/RequiredOneOfB' }]
+    # preserves required member keys
+    RequiredOneOfPlainA: { type: object, properties: { a: { type: string, nullable: true } } }
+    RequiredOneOfPlainB: { type: object, properties: { b: { type: string } } }
+    RequiredOneOfPlainPet:
+      type: object
+      description: Parent description
+      required: [a]
+      oneOf: [{ $ref: '#/components/schemas/RequiredOneOfPlainA' }, { $ref: '#/components/schemas/RequiredOneOfPlainB' }]
+    # preserves required member keys
+    RequiredAnyOfA: { type: object, properties: { a: { type: string, nullable: true } } }
+    RequiredAnyOfB: { type: object, properties: { b: { type: string } } }
+    RequiredAnyOfPet:
+      type: object
+      description: Parent description
+      required: [a, shared]
+      properties: { shared: { type: string } }
+      anyOf: [{ $ref: '#/components/schemas/RequiredAnyOfA' }, { $ref: '#/components/schemas/RequiredAnyOfB' }]
+    # preserves required member keys
+    RequiredAnyOfPlainA: { type: object, properties: { a: { type: string, nullable: true } } }
+    RequiredAnyOfPlainB: { type: object, properties: { b: { type: string } } }
+    RequiredAnyOfPlainPet:
+      type: object
+      description: Parent description
+      required: [a]
+      anyOf: [{ $ref: '#/components/schemas/RequiredAnyOfPlainA' }, { $ref: '#/components/schemas/RequiredAnyOfPlainB' }]
+    # applies the sibling enum in OpenAPI 3.0.3
+    NullableUnionEnumColor: { type: string, enum: [red, green, blue] }
+    NullableUnionEnumExample:
+      type: object
+      properties:
+        status: { type: string, nullable: true, enum: [draft, published] }
+        color: { allOf: [{ $ref: '#/components/schemas/NullableUnionEnumColor' }], nullable: true, enum: [red, green] }
+    # keeps null out of the sibling enum of a non-nullable union in OpenAPI 3.0
+    UnionEnumColor: { type: string, enum: [red, green, blue] }
+    UnionEnumExample: { oneOf: [{ $ref: '#/components/schemas/UnionEnumColor' }], enum: [red, green] }
+    # keeps null in the sibling enum when a referenced union member is nullable in OpenAPI 3.0
+    NullableRefEnumColor: { type: string, enum: [red, green, blue], nullable: true }
+    NullableRefEnumExample: { oneOf: [{ $ref: '#/components/schemas/NullableRefEnumColor' }], enum: [red, green] }
+    # follows OpenAPI 3.0.3 for keywords next to a bare reference and a one-member allOf
+    RefKeywordsText: { type: string }
+    RefKeywordsItem:
+      type: object
+      properties:
+        name: { $ref: '#/components/schemas/RefKeywordsText', maxLength: 10 }
+        title: { allOf: [{ $ref: '#/components/schemas/RefKeywordsText' }], maxLength: 20 }
+    # keeps ordinary enum unions unchanged in OpenAPI 3.0.0
+    PlainEnumsStatus: { oneOf: [{ enum: [1], title: First, description: First status }, { enum: [2], title: Second }] }
+    PlainEnumsContainer: { type: object, properties: { status: { $ref: '#/components/schemas/PlainEnumsStatus' } } }
+    # recognizes const unions after the loader upgrades a document to OpenAPI 3.1
+    UpgradedConstsStatus: { oneOf: [{ const: 1, title: First, description: First status }, { const: 2, title: Second }] }
+    UpgradedConstsContainer: { type: object, properties: { status: { $ref: '#/components/schemas/UpgradedConstsStatus' } } }
+    ExtensionsPet: { type: object, properties: { id: { type: string }, name: { type: string } }, required: [id] }
+    ExtensionsCategory: { type: object, properties: { id: { type: integer } } }
+    ContentExtensionsPet: { type: object, properties: { id: { type: string }, name: { type: string } }, required: [id] }
+    ContentExtensionsCategory: { type: object, properties: { id: { type: integer } } }
+    ServersPet: { type: object, properties: { id: { type: string }, name: { type: string } }, required: [id] }
+    ServersCategory: { type: object, properties: { id: { type: integer } } }
+    # pins the discriminator property to its mapping key on each child
+    MappedPet:
+      oneOf: [{ $ref: '#/components/schemas/MappedCat' }, { $ref: '#/components/schemas/MappedDog' }]
+      discriminator: { propertyName: petType, mapping: { cat: '#/components/schemas/MappedCat', dog: '#/components/schemas/MappedDog' } }
+    MappedCat: { type: object, required: [petType], properties: { petType: { type: string }, name: { type: string } } }
+    MappedDog: { type: object, properties: { bark: { type: boolean } } }
+    # patches a child renamed by a name collision
+    RenamedChildPet:
+      oneOf: [{ $ref: '#/components/schemas/RenamedChildCat' }, { $ref: '#/components/schemas/RenamedChildDog' }]
+      discriminator: { propertyName: petType, mapping: { cat: '#/components/schemas/RenamedChildCat', dog: '#/components/schemas/RenamedChildDog' } }
+    RenamedChildCat: { type: object, required: [petType], properties: { petType: { type: string }, name: { type: string } } }
+    RenamedChildDog: { type: object, properties: { bark: { type: boolean } } }
+    AliasChildUnion:
+      oneOf: [{ $ref: '#/components/schemas/AliasChildIntermediaryOne' }, { $ref: '#/components/schemas/AliasChildIntermediaryTwo' }]
+      discriminator:
+        propertyName: type
+        mapping: { one: '#/components/schemas/AliasChildIntermediaryOne', two: '#/components/schemas/AliasChildIntermediaryTwo' }
+    AliasChildIntermediaryOne: { allOf: [{ $ref: '#/components/schemas/AliasChildTarget' }, { required: [value] }] }
+    AliasChildIntermediaryTwo: { allOf: [{ $ref: '#/components/schemas/AliasChildTarget' }] }
+    AliasChildUnused: { allOf: [{ $ref: '#/components/schemas/AliasChildTarget' }] }
+    AliasChildTarget: { type: object, properties: { value: { type: string } } }
+    AliasOfTwoUnionsUnion:
+      oneOf: [{ $ref: '#/components/schemas/AliasOfTwoUnionsIntermediaryOne' }, { $ref: '#/components/schemas/AliasOfTwoUnionsIntermediaryTwo' }]
+      discriminator:
+        propertyName: type
+        mapping: { one: '#/components/schemas/AliasOfTwoUnionsIntermediaryOne', two: '#/components/schemas/AliasOfTwoUnionsIntermediaryTwo' }
+    AliasOfTwoUnionsIntermediaryOne: { allOf: [{ $ref: '#/components/schemas/AliasOfTwoUnionsTarget' }, { required: [value] }] }
+    AliasOfTwoUnionsIntermediaryTwo: { allOf: [{ $ref: '#/components/schemas/AliasOfTwoUnionsTarget' }] }
+    AliasOfTwoUnionsUnused: { allOf: [{ $ref: '#/components/schemas/AliasOfTwoUnionsTarget' }] }
+    AliasOfTwoUnionsTarget: { type: object, properties: { value: { type: string } } }
+    AliasOfTwoUnionsOther:
+      oneOf: [{ $ref: '#/components/schemas/AliasOfTwoUnionsIntermediaryTwo' }]
+      discriminator: { propertyName: type, mapping: { second: '#/components/schemas/AliasOfTwoUnionsIntermediaryTwo' } }
+    # keeps a child that pins its mapped value at the union
+    PinnedChildPet:
+      oneOf: [{ $ref: '#/components/schemas/PinnedChildCat' }, { $ref: '#/components/schemas/PinnedChildDog' }]
+      discriminator: { propertyName: petType, mapping: { cat: '#/components/schemas/PinnedChildCat', dog: '#/components/schemas/PinnedChildDog' } }
+    PinnedChildCat: { type: object, required: [petType], properties: { petType: { $ref: '#/components/schemas/PinnedChildCatType' } } }
+    PinnedChildDog: { type: object, properties: { bark: { type: boolean } } }
+    PinnedChildCatType: { type: string, enum: [cat] }
+    PropertyUnionNestedObject:
+      type: object
+      properties:
+        test:
+          oneOf: [{ $ref: '#/components/schemas/PropertyUnionTargetOne' }, { $ref: '#/components/schemas/PropertyUnionTargetTwo' }]
+          discriminator:
+            propertyName: type
+            mapping: { one: '#/components/schemas/PropertyUnionTargetOne', two: '#/components/schemas/PropertyUnionTargetTwo' }
+    PropertyUnionTargetOne: { type: object, properties: { keyOne: { type: string } } }
+    PropertyUnionTargetTwo: { type: object, properties: { keyTwo: { type: string } } }
+    ItemsUnionNestedArray:
+      type: array
+      items:
+        oneOf: [{ $ref: '#/components/schemas/ItemsUnionTargetOne' }, { $ref: '#/components/schemas/ItemsUnionTargetTwo' }]
+        discriminator:
+          propertyName: type
+          mapping: { one: '#/components/schemas/ItemsUnionTargetOne', two: '#/components/schemas/ItemsUnionTargetTwo' }
+    ItemsUnionTargetOne: { type: object, properties: { keyOne: { type: string } } }
+    ItemsUnionTargetTwo: { type: object, properties: { keyTwo: { type: string } } }
+    DeepUnionDeep:
+      type: object
+      properties:
+        list:
+          type: array
+          items:
+            type: object
+            properties:
+              test:
+                oneOf: [{ $ref: '#/components/schemas/DeepUnionTargetOne' }, { $ref: '#/components/schemas/DeepUnionTargetTwo' }]
+                discriminator:
+                  propertyName: type
+                  mapping: { one: '#/components/schemas/DeepUnionTargetOne', two: '#/components/schemas/DeepUnionTargetTwo' }
+    DeepUnionTargetOne: { type: object, properties: { keyOne: { type: string } } }
+    DeepUnionTargetTwo: { type: object, properties: { keyTwo: { type: string } } }
+    TwoDiscriminatorsNestedObject:
+      type: object
+      properties:
+        test:
+          oneOf: [{ $ref: '#/components/schemas/TwoDiscriminatorsTargetOne' }, { $ref: '#/components/schemas/TwoDiscriminatorsTargetTwo' }]
+          discriminator:
+            propertyName: type
+            mapping: { one: '#/components/schemas/TwoDiscriminatorsTargetOne', two: '#/components/schemas/TwoDiscriminatorsTargetTwo' }
+    TwoDiscriminatorsRoot:
+      oneOf: [{ $ref: '#/components/schemas/TwoDiscriminatorsTargetOne' }, { $ref: '#/components/schemas/TwoDiscriminatorsTargetTwo' }]
+      discriminator: { propertyName: type, mapping: { first: '#/components/schemas/TwoDiscriminatorsTargetOne' } }
+    TwoDiscriminatorsTargetOne: { type: object, properties: { keyOne: { type: string } } }
+    TwoDiscriminatorsTargetTwo: { type: object, properties: { keyTwo: { type: string } } }
+    TwoPropertiesNestedObject:
+      type: object
+      properties:
+        test:
+          oneOf: [{ $ref: '#/components/schemas/TwoPropertiesTargetOne' }, { $ref: '#/components/schemas/TwoPropertiesTargetTwo' }]
+          discriminator:
+            propertyName: type
+            mapping: { one: '#/components/schemas/TwoPropertiesTargetOne', two: '#/components/schemas/TwoPropertiesTargetTwo' }
+    TwoPropertiesRoot:
+      oneOf: [{ $ref: '#/components/schemas/TwoPropertiesTargetOne' }, { $ref: '#/components/schemas/TwoPropertiesTargetTwo' }]
+      discriminator: { propertyName: kind, mapping: { first: '#/components/schemas/TwoPropertiesTargetOne' } }
+    TwoPropertiesTargetOne: { type: object, properties: { keyOne: { type: string } } }
+    TwoPropertiesTargetTwo: { type: object, properties: { keyTwo: { type: string } } }
+    # keeps a nested discriminator in an allOf child from collapsing to never in OpenAPI 3.0.3
+    NestedInAllOfFoo:
+      type: object
+      required: [$type]
+      properties: { $type: { type: string } }
+      discriminator:
+        propertyName: $type
+        mapping: { FooBar: '#/components/schemas/NestedInAllOfBar', FooBaz: '#/components/schemas/NestedInAllOfBaz' }
+    NestedInAllOfBar:
+      allOf:
+        - { $ref: '#/components/schemas/NestedInAllOfFoo' }
+        - type: object
+          required: [$type]
+          properties: { $type: { type: string }, bar: { type: string } }
+          discriminator: { propertyName: $type, mapping: { BarQux: '#/components/schemas/NestedInAllOfQux' } }
+    NestedInAllOfBaz: { allOf: [{ $ref: '#/components/schemas/NestedInAllOfFoo' }, { type: object, properties: { baz: { type: string } } }] }
+    NestedInAllOfQux: { allOf: [{ $ref: '#/components/schemas/NestedInAllOfBar' }, { type: object, properties: { qux: { type: string } } }] }
+    # names a ref to a component whose key holds ~ and / after the component itself
+    EscapedNameTilde: { type: object, properties: { t: { $ref: '#/components/schemas/EscapedNamea~1b~0c' } } }
+    'EscapedNamea/b~c': { type: string }
+    # keeps a single-member allOf around a union ref as a ref instead of treating it as a cycle
+    UnionAliasPet: { oneOf: [{ type: string }, { type: number }] }
+    UnionAliasWrapped: { allOf: [{ $ref: '#/components/schemas/UnionAliasPet' }] }
+    InlineEnumPet: { type: object, properties: { status: { type: string, enum: [available, sold] } } }
+    OwnEnumVehicle: { type: object, properties: { type: { type: string } } }
+    OwnEnumSedan: { oneOf: [{ $ref: '#/components/schemas/OwnEnumVehicle' }], properties: { type: { type: string, enum: [Sedan] } } }
+    OwnEnumSUV: { oneOf: [{ $ref: '#/components/schemas/OwnEnumVehicle' }], properties: { type: { type: string, enum: [SUV] } } }
+    OwnEnumCar:
+      oneOf: [{ $ref: '#/components/schemas/OwnEnumSedan' }, { $ref: '#/components/schemas/OwnEnumSUV' }]
+      discriminator: { propertyName: type, mapping: { Sedan: '#/components/schemas/OwnEnumSedan', SUV: '#/components/schemas/OwnEnumSUV' } }
+    RequiredBaseVehicle: { type: object, required: [type], properties: { type: { type: string } } }
+    RequiredBaseSedan: { oneOf: [{ $ref: '#/components/schemas/RequiredBaseVehicle' }], properties: { type: { type: string, enum: [Sedan] } } }
+    RequiredBaseSUV: { oneOf: [{ $ref: '#/components/schemas/RequiredBaseVehicle' }], properties: { type: { type: string, enum: [SUV] } } }
+    RequiredBaseCar:
+      oneOf: [{ $ref: '#/components/schemas/RequiredBaseSedan' }, { $ref: '#/components/schemas/RequiredBaseSUV' }]
+      discriminator: { propertyName: type, mapping: { Sedan: '#/components/schemas/RequiredBaseSedan', SUV: '#/components/schemas/RequiredBaseSUV' } }
+    RenamedOwnEnumVehicle: { type: object, properties: { type: { type: string } } }
+    RenamedOwnEnumSedan: { oneOf: [{ $ref: '#/components/schemas/RenamedOwnEnumVehicle' }], properties: { type: { type: string, enum: [Sedan] } } }
+    RenamedOwnEnumsedan: { oneOf: [{ $ref: '#/components/schemas/RenamedOwnEnumVehicle' }], properties: { type: { type: string, enum: [sedan] } } }
+    RenamedOwnEnumCar:
+      oneOf: [{ $ref: '#/components/schemas/RenamedOwnEnumSedan' }, { $ref: '#/components/schemas/RenamedOwnEnumsedan' }]
+      discriminator:
+        propertyName: type
+        mapping: { Sedan: '#/components/schemas/RenamedOwnEnumSedan', sedan: '#/components/schemas/RenamedOwnEnumsedan' }
+    CircularBaseEqual: { type: object, properties: { type: { type: string, const: equal }, field: { type: string } } }
+    CircularBaseAnd:
+      type: object
+      properties:
+        type: { type: string, const: and }
+        matches:
+          type: array
+          items:
+            oneOf: [{ $ref: '#/components/schemas/CircularBaseEqual' }, { $ref: '#/components/schemas/CircularBaseAnd' }]
+            discriminator:
+              propertyName: type
+              mapping: { equal: '#/components/schemas/CircularBaseEqual', and: '#/components/schemas/CircularBaseAnd' }
+    CircularBaseFilter:
+      oneOf: [{ $ref: '#/components/schemas/CircularBaseEqual' }, { $ref: '#/components/schemas/CircularBaseAnd' }]
+      discriminator: { propertyName: type, mapping: { equal: '#/components/schemas/CircularBaseEqual', and: '#/components/schemas/CircularBaseAnd' } }
+    AllOfSiblingEnumVehicle: { type: object, properties: { type: { type: string } }, required: [type] }
+    AllOfSiblingEnumSedan:
+      allOf: [{ $ref: '#/components/schemas/AllOfSiblingEnumVehicle' }]
+      properties: { type: { type: string, enum: [Sedan] } }
+    AllOfSiblingEnumSUV: { allOf: [{ $ref: '#/components/schemas/AllOfSiblingEnumVehicle' }], properties: { type: { type: string, enum: [SUV] } } }
+    ParameterEnumPet: { type: object, properties: { state: { type: string, enum: [open, closed] } } }
+    RenamedSchemaOrder: { type: object, properties: { id: { type: string } } }
+    RenamedSchemaOrderList: { type: array, items: { $ref: '#/components/schemas/RenamedSchemaOrder' } }
+    # keeps the items non-nullable in OpenAPI 3.0
+    NullableItemsLists: { type: array, nullable: true, items: { type: string }, enum: [a] }
+    # keeps only the mapped values in OpenAPI 3.0
+    BaseTypeBase:
+      type: object
+      required: [kind]
+      properties: { kind: { type: string } }
+      discriminator: { propertyName: kind, mapping: { circle: '#/components/schemas/BaseTypeCircle' } }
+    BaseTypeCircle: { allOf: [{ $ref: '#/components/schemas/BaseTypeBase' }, { type: object, properties: { radius: { type: number } } }] }
+    # keeps a child that only references the base as a reference in OpenAPI 3.0
+    BaseRefChildBase:
+      type: object
+      required: [kind]
+      properties: { kind: { type: string } }
+      discriminator: { propertyName: kind, mapping: { circle: '#/components/schemas/BaseRefChildCircle' } }
+    BaseRefChildCircle: { allOf: [{ $ref: '#/components/schemas/BaseRefChildBase' }] }
+  headers:
+    DocumentFieldsRateLimit: { description: Calls left, schema: { type: integer } }
+  securitySchemes:
+    bearer: { type: http, scheme: bearer, bearerFormat: JWT }
+    shared: { $ref: '#/components/securitySchemes/bearer' }
+    oidc: { type: openIdConnect, openIdConnectUrl: 'https://example.com/.well-known/openid-configuration' }
+  responses:
+    RenamedChildCat:
+      description: ok
+      content: { application/json: { schema: { type: object, properties: { id: { type: integer } } } } }
+  requestBodies:
+    RenamedSchemaOrder:
+      content: { application/json: { schema: { type: object, properties: { userId: { type: string } } } } }

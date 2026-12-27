@@ -1,0 +1,440 @@
+openapi: 3.1.0
+info:
+  title: Schema keywords
+  version: 1.0.0
+  description: One named schema per keyword rule. Each name says which rule it covers.
+paths:
+  /foo:
+    get:
+      operationId: getFoo
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object } } } }
+        '404': { description: Missing, content: { application/json: { schema: { type: [object, 'null'] } } } }
+components:
+  schemas:
+    # Targets for the references below
+    Text: { type: string }
+    Count: { type: integer }
+    Tags: { type: array, items: { type: string } }
+    NullableText: { type: [string, 'null'] }
+    TextAlias: { $ref: '#/components/schemas/Text' }
+    Short: { type: string, maxLength: 20 }
+    Status: { type: string, enum: ['on', 'off'] }
+    TextOrCount: { oneOf: [{ type: string }, { type: integer }] }
+    Pet: { type: object, properties: { id: { type: string } } }
+    CompanyMail: { type: string, pattern: '@example[.]com$' }
+    Switches: { type: array, items: { type: string, enum: ['on', 'off'] } }
+    Anything: true
+    Positive: { type: number, minimum: 0 }
+    Email: { type: string, format: email }
+    BigCount: { type: integer, format: int64 }
+    SmallCount: { type: integer, format: int32 }
+    Bytes: { type: string, format: byte }
+    PatternEmail: { type: string, format: email, pattern: '^a' }
+    Sampled: { type: string, examples: [base] }
+    NotNullText: { type: string, nullable: false }
+    Cat: { type: object, properties: { type: { type: string } } }
+    Dog: { type: object, properties: { type: { type: string } } }
+    Compact: { type: object, properties: { id: { type: string }, name: { type: string } } }
+    Base: { $ref: '#/components/schemas/Compact' }
+    BasePayment: { type: object, properties: { provider: { type: string } } }
+    TokenType: { type: string, enum: [BEARER, JWT] }
+    ReservedName: { type: string, enum: [admin] }
+    Tree: { type: array, items: { $ref: '#/components/schemas/Tree', maxItems: 3 } }
+
+    # Strings and numbers
+    String: { type: string }
+    Integer: { type: integer }
+    Number: { type: number }
+    StringExamples: { type: string, examples: [a, b] }
+    StringExample: { type: string, example: doggie }
+    StringNullable: { type: string, nullable: true }
+    StringXNullable: { type: string, x-nullable: true }
+    StringBounds: { type: string, pattern: '^[a-z]+$', minLength: 2, maxLength: 10 }
+    StringBoundsInt64: { type: string, format: int64, minLength: 1, maxLength: 20 }
+    NumberExclusiveMinimum: { type: number, exclusiveMinimum: 0 }
+    DoubleBoundsWithoutType: { format: double, minimum: 0, maximum: 1 }
+    NumberExclusiveBounds: { type: number, format: double, exclusiveMinimum: 0, exclusiveMaximum: 100 }
+    Int64MultipleOf: { type: integer, format: int64, multipleOf: 10 }
+    UuidIgnoresBounds: { type: string, format: uuid, minimum: 0, maximum: 1 }
+    PatternOnNumber: { type: number, pattern: '^[0-9]+$' }
+
+    # `format`, also next to an enum
+    FormatUuid: { type: string, format: uuid }
+    FormatEmail: { type: string, format: email }
+    FormatIpv4: { format: ipv4 }
+    FormatIpv6: { format: ipv6 }
+    FormatUri: { type: string, format: uri }
+    FormatDurationOnInteger: { type: integer, format: duration }
+    FormatUriReference: { type: string, format: uri-reference, pattern: '^/', minLength: 2, maxLength: 10 }
+    FormatInt32: { type: integer, format: int32 }
+    FormatUint64: { type: integer, format: uint64 }
+    FormatFloat: { type: number, format: float }
+    FormatUnknown: { type: string, format: custom-format }
+    FormatOnEnum: { type: string, format: custom-enum, enum: [a, b] }
+    FormatOnNamedEnum: { type: integer, format: int32, enum: [0, 1], x-enumNames: [None, Received] }
+    FormatOnNamedEnumWithoutType: { format: int32, enum: [0, 1], x-enumNames: [None, Received] }
+    FormatOnNamedEnumWithRepeat: { type: integer, format: int32, enum: [0, 0, 1], x-enumNames: [None, None, Ready] }
+    FormatOnEnumWithoutNames: { type: integer, format: int32, enum: [0, 1] }
+    FormatInt64OnVarnames: { type: integer, format: int64, enum: [0, 1], x-enum-varnames: [Pending, Ready] }
+    FormatInt64OnNamedEnum: { type: integer, format: int64, enum: [0, 1], x-enumNames: [Pending, Ready] }
+    FormatDateTimeOnEnum: { type: string, format: date-time, enum: ['2024-01-01T00:00:00Z'] }
+    FormatInt64OnEnum: { type: integer, format: int64, enum: [0, 1] }
+    FormatBinaryOnEnum: { type: string, format: binary, enum: [a] }
+    FormatInt32OnNullableEnum: { type: integer, format: int32, nullable: true, enum: [null, 0] }
+    FormatInt64OnString: { type: string, format: int64 }
+    FormatDateTime: { type: string, format: date-time }
+    FormatDate: { type: string, format: date }
+    FormatUuidOnEnum: { type: string, format: uuid, enum: [a] }
+    FormatDateOnEnum: { type: string, format: date, enum: ['2024-01-01'] }
+    FormatInt64: { type: integer, format: int64, minimum: 0 }
+
+    # `contentMediaType`, `contentEncoding` and `contentSchema`
+    ContentOctetStream: { type: string, contentMediaType: application/octet-stream }
+    ContentOctetStreamBase64: { type: string, contentMediaType: application/octet-stream, contentEncoding: base64 }
+    ContentTextPlain: { type: string, contentMediaType: text/plain }
+    ContentJson: { contentMediaType: application/json, contentSchema: { type: object } }
+    ContentTextEnum: { contentMediaType: text/plain, enum: [a, b] }
+    ContentOnBinary: { type: string, format: binary, contentMediaType: application/pdf }
+    EncodingOnBinary: { type: string, format: binary, contentEncoding: base64 }
+    ContentWithoutType: { contentMediaType: application/octet-stream }
+
+    # A schema without a `type`
+    InferStringFromLength: { minLength: 2, maxLength: 50 }
+    InferStringFromPattern: { pattern: '^[0-9]+$' }
+    InferStringFromUnknownFormat: { format: custom-format, minLength: 1 }
+    InferNumber: { minimum: 1, maximum: 100 }
+    InferArray: { items: { type: string } }
+    InferObjectFromAdditional: { additionalProperties: true }
+    InferObjectFromPattern: { patternProperties: { '^x-': { type: string } } }
+    InferNothingFromItemBounds: { minItems: 1, maxItems: 5 }
+
+    # A schema without keywords
+    Empty: {}
+    EmptyAnnotated:
+      title: Typeless
+      description: A schema with metadata but no type
+      deprecated: true
+      readOnly: true
+      writeOnly: false
+      nullable: true
+      default: foo
+      example: bar
+      format: custom-format
+    EmptyPropertyDeprecated: { type: object, properties: { oldProp: { deprecated: true, description: Deprecated legacy property } } }
+
+    # `null`, `true` and `false`
+    'Null': { type: 'null' }
+    NullInArray: { type: ['null'] }
+    BooleanTrue: true
+    BooleanFalse: false
+    NullProperty: { type: object, properties: { field: { type: 'null' } } }
+    BooleanProperties: { type: object, properties: { always: true, never: false } }
+
+    # `const`
+    ConstFalseProperty: { type: object, properties: { isHappy: { type: boolean, const: false } } }
+    ConstNullNullable: { const: null, nullable: true }
+    ConstNullProperty: { type: object, properties: { field: { const: null } } }
+    ConstNull: { const: null, description: kept }
+    ConstNumber: { const: 3, description: kept }
+    ConstTrue: { const: true, description: kept }
+
+    # `default`
+    DefaultZero: { type: number, default: 0 }
+    DefaultEnumMember: { enum: [a, b], default: a }
+    DefaultNull: { type: string, default: null }
+    DefaultNullOnNullable: { type: string, nullable: true, default: null }
+    DefaultNullOnNullableEnum: { enum: [a, null], default: null }
+
+    # `enum`, with names, descriptions, bounds and `null`
+    EnumNullOnly: { enum: [null] }
+    Enum: { enum: [foo, bar, baz] }
+    EnumRepeated: { enum: [a, a, b] }
+    EnumNullable: { enum: [a, null], nullable: true }
+    EnumBlankAndNull: { enum: ['', null] }
+    EnumBlankOrNullUnion: { oneOf: [{ type: string, enum: [active, inactive] }, { enum: [''] }, { enum: [null] }] }
+    EnumInteger: { type: integer, enum: [1, 2, 3] }
+    EnumBoolean: { type: boolean, enum: [true, false] }
+    EnumNames: { enum: [a, b], x-enumNames: [Alpha, Beta] }
+    EnumNamesBoolean: { enum: [true, false], x-enumNames: ['Yes', 'No'] }
+    EnumNumberWithoutType: { enum: [1, 2] }
+    EnumVarnames: { type: integer, enum: [1, 2, 3], x-enum-varnames: [One, Two, Three] }
+    EnumDescriptions: { enum: [active, inactive], x-enum-descriptions: [Currently active, No longer active] }
+    EnumNamesRepeated: { enum: [1, 2, 3], x-enumNames: [A, A, B] }
+    EnumNamesRepeatedValue: { type: integer, enum: [1, 1, 2], x-enumNames: [First, Duplicate, Second] }
+    EnumExclusiveMinimum: { type: integer, enum: [0, 1, 2], exclusiveMinimum: 0 }
+    EnumExclusiveMaximum: { type: integer, enum: [0, 1, 2], exclusiveMaximum: 2 }
+    EnumInt32Bounds: { type: integer, format: int32, enum: [0, 1, 2], minimum: 1 }
+    EnumNamesTooFew: { type: integer, enum: [10, 20, 30], x-enumNames: [Ten] }
+    EnumOnArray: { type: array, enum: [x, 'y'] }
+    EnumOnArrayWithItems: { type: array, items: { type: string }, enum: [x, 'y'] }
+    EnumBoundsAndNull: { type: integer, enum: [0, 1, 5, null], minimum: 1, maximum: 4 }
+    EnumBoundsExcludeAll: { type: integer, enum: [1, 2], minimum: 10 }
+    EnumMultipleOf: { type: number, enum: [0.3, 0.35], multipleOf: 0.1 }
+    EnumNamesAfterDrop: { type: integer, enum: [null, 1, 2], x-enumNames: [None, One, Two], x-enumDescriptions: ['-', first, second] }
+
+    # A list of types
+    TypeArrayAnnotated: { type: [string, integer], description: id or label, deprecated: true }
+    TypeArray: { type: [string, integer] }
+    TypeArrayNull: { type: [string, integer, 'null'] }
+    TypeArrayOneAndNull: { type: [string, 'null'] }
+    TypeArrayOne: { type: [integer] }
+    TypeArrayReadOnly: { type: [string, integer], readOnly: true }
+    TypeArrayEnum: { type: [string, number, 'null'], enum: [a, 1] }
+    TypeArrayFormat: { type: ['null', integer, string], format: int32 }
+    TypeArrayNullFormat: { type: [integer, 'null'], format: int32 }
+
+    # Arrays
+    ArrayBounds: { type: array, minItems: 1, maxItems: 5 }
+    ArrayUnique: { type: array, uniqueItems: true }
+    ArrayWithoutItems: { type: array }
+    ArrayNested: { type: array, items: { type: array, items: { type: number } } }
+    ArrayItemsWithEnum:
+      type: array
+      items:
+        type: object
+        properties: { id: { type: number }, type: { type: string, enum: [area, density, length] }, value: { type: string } }
+        required: [id, type, value]
+    ArrayItemsEnum: { type: object, properties: { tags: { type: array, items: { type: string, enum: [a, b, c] } } } }
+    RefCircularItems: { type: array, items: { $ref: '#/components/schemas/Tree', maxItems: 3 } }
+
+    # Tuples
+    TupleMinItems: { prefixItems: [{ type: string }], minItems: 1 }
+    TupleItems: { prefixItems: [{ type: string }, { $ref: '#/components/schemas/Pet' }, { type: object, properties: { id: { type: integer } } }] }
+    TupleRestTrue: { prefixItems: [{ type: string }], items: true }
+    TupleEnum:
+      type: object
+      properties: { identifier: { type: array, prefixItems: [{ type: integer }, { type: string }, { enum: [NW, NE, SW, SE] }] } }
+    TupleWithoutEnum: { type: object, properties: { coords: { type: array, prefixItems: [{ type: number }, { type: number }] } } }
+    TupleRestFalse: { prefixItems: [{ type: integer }], items: false }
+    Tuple: { prefixItems: [{ type: integer }] }
+    TupleRestString: { prefixItems: [{ type: integer }], items: { type: string } }
+    TupleMaxItems: { prefixItems: [{ type: integer }, { type: string }], items: { type: boolean }, maxItems: 2 }
+    TupleMaxItemsBelowPrefix: { prefixItems: [{ type: integer }, { type: string }], items: { type: boolean }, maxItems: 1 }
+    TupleMaxItemsAbovePrefix: { prefixItems: [{ type: integer }, { type: string }], items: { type: boolean }, maxItems: 3 }
+
+    # Objects
+    PropertyRequired: { type: object, required: [id], properties: { id: { type: integer } } }
+    PropertyOptional: { type: object, properties: { id: { type: string } } }
+    PropertyOptionalNullable: { type: object, properties: { id: { type: string, nullable: true } } }
+    PropertyRequiredNullable: { type: object, required: [id], properties: { id: { type: string, nullable: true } } }
+    PropertiesAllRequired: { type: object, required: true, properties: { id: { type: integer }, tag: { type: string } } }
+    AdditionalNextToProperties: { type: object, required: [id], properties: { id: { type: integer } }, additionalProperties: { type: string } }
+    PatternProperties: { type: object, patternProperties: { '^S_': { type: string }, '^I_': { type: integer } } }
+    PatternPropertiesEmpty: { type: object, patternProperties: { '^x-': {} } }
+    PatternPropertiesTrue: { type: object, patternProperties: { '^x-': true } }
+    PatternPropertiesNextToProperties: { type: object, properties: { id: { type: integer } }, patternProperties: { '^meta_': { type: string } } }
+    ObjectWithNullableEnum:
+      type: object
+      required: [id]
+      properties: { id: { type: integer }, status: { type: [string, 'null'], enum: ['on', 'off', null] } }
+    AdditionalTrue: { type: object, additionalProperties: true }
+    AdditionalFalse: { type: object, additionalProperties: false }
+    AdditionalEmpty: { type: object, additionalProperties: {} }
+    AdditionalString: { type: object, additionalProperties: { type: string } }
+    NamesTrue: { type: object, propertyNames: true, additionalProperties: { type: string } }
+    NamesFalse: { type: object, propertyNames: false, additionalProperties: { type: string } }
+    NamesEmpty: { type: object, propertyNames: {}, additionalProperties: { type: string } }
+    NamesDescription: { type: object, propertyNames: { description: Language code }, additionalProperties: { type: string } }
+    NamesPattern: { type: object, propertyNames: { pattern: '^[a-z]{2}$' }, additionalProperties: { type: string } }
+    NamesMaxLength: { type: object, propertyNames: { type: string, maxLength: 2 }, additionalProperties: { type: string } }
+    NamesEnum: { type: object, propertyNames: { enum: [en, zh] }, additionalProperties: { type: string } }
+
+    # References
+    InlinedPathRef: { $ref: '#/paths/~1foo/get/responses/200/content/application~1json/schema' }
+    InlinedPathRefNullable: { type: object, properties: { a: { $ref: '#/paths/~1foo/get/responses/404/content/application~1json/schema' } } }
+    # Keywords next to a `$ref`
+    RefKeywords:
+      type: object
+      properties:
+        nullable: { $ref: '#/components/schemas/Pet', nullable: true }
+        patternOnRef: { $ref: '#/components/schemas/Pet', pattern: '^[a-z]+$' }
+        patternOnMissingRef: { $ref: '#/components/schemas/Missing', pattern: '^[a-z]+$' }
+        notOnRef: { $ref: '#/components/schemas/Pet', not: { type: 'null' } }
+        textMaxLengthAndPattern: { $ref: '#/components/schemas/Text', maxLength: 10, pattern: '^[a-z]+$' }
+        textFormat: { $ref: '#/components/schemas/Text', format: email, description: Contact }
+        countMaximum: { $ref: '#/components/schemas/Count', maximum: 5 }
+        tagsMaxItems: { $ref: '#/components/schemas/Tags', maxItems: 3 }
+        nullableTextMinLength: { $ref: '#/components/schemas/NullableText', minLength: 1 }
+        aliasMinLength: { $ref: '#/components/schemas/TextAlias', minLength: 1 }
+        sampledExample: { $ref: '#/components/schemas/Sampled', maxLength: 10, example: usage }
+        emailMaxLength: { $ref: '#/components/schemas/Email', maxLength: 10 }
+        textFormatAndMaxLength: { $ref: '#/components/schemas/Text', format: email, maxLength: 10 }
+        int32Maximum: { $ref: '#/components/schemas/SmallCount', format: int32, maximum: 5 }
+        int64Maximum: { $ref: '#/components/schemas/BigCount', maximum: 5 }
+        bytesMaxLength: { $ref: '#/components/schemas/Bytes', maxLength: 10 }
+        notNullTextXNullable: { $ref: '#/components/schemas/NotNullText', maxLength: 10, x-nullable: true }
+        enumMaxLength: { $ref: '#/components/schemas/Status', maxLength: 2 }
+        unionMaximum: { $ref: '#/components/schemas/TextOrCount', maximum: 5 }
+        objectMaxLength: { $ref: '#/components/schemas/Pet', maxLength: 2 }
+        targetMaxLength: { $ref: '#/components/schemas/Short', maxLength: 30 }
+        patternFormat: { $ref: '#/components/schemas/CompanyMail', format: email }
+        textFormatAndPattern: { $ref: '#/components/schemas/Text', format: email, pattern: '@x$' }
+        emailPattern: { $ref: '#/components/schemas/Email', pattern: '^a' }
+        patternEmailPattern: { $ref: '#/components/schemas/PatternEmail', pattern: '^a', maxLength: 10 }
+        countFormat: { $ref: '#/components/schemas/Count', format: email }
+        tagsFormat: { $ref: '#/components/schemas/Tags', format: email }
+        switchesItems: { $ref: '#/components/schemas/Switches', maxItems: 3, items: { type: string } }
+        anythingMaxLength: { $ref: '#/components/schemas/Anything', maxLength: 2 }
+        positiveAnyOf:
+          $ref: '#/components/schemas/Positive'
+          maximum: 10
+          anyOf: [{ type: integer, multipleOf: 2 }, { type: integer, multipleOf: 3 }]
+        withConst: { $ref: '#/components/schemas/Pet', const: cat }
+        withDescription: { $ref: '#/components/schemas/Pet', description: x }
+        extensionOnRef: { $ref: '#/$defs/Name', x-shared: ref }
+        inlinedPathRef: { $ref: '#/paths/~1foo/get/responses/200/content/application~1json/schema', description: used here, default: {} }
+
+    # `allOf`
+    AllOfOneString: { allOf: [{ type: string }], description: wrapped, deprecated: true, nullable: true }
+    AllOfOneRef: { allOf: [{ $ref: '#/components/schemas/Pet' }], description: annotation only, nullable: true }
+    AllOfOneWithRequired: { allOf: [{ type: object, properties: { id: { type: integer }, name: { type: string } } }], required: [id] }
+    AllOfOneWithAdditional: { allOf: [{ $ref: '#/components/schemas/Pet' }], additionalProperties: false }
+    AllOfPatterns: { type: string, allOf: [{ pattern: '^[a-z]*$' }, { pattern: '^[^q]*$' }] }
+    AllOfPatternOnParent: { type: string, pattern: '^a', allOf: [{ pattern: '^[a-z]*$' }] }
+    AllOfParentMinLengthBesidePattern: { type: string, pattern: '^a', minLength: 5, allOf: [{ pattern: 'b$' }] }
+    AllOfParentMinLength: { type: string, minLength: 5, allOf: [{ pattern: '^a' }, { pattern: 'b$' }] }
+    AllOfRepeatedPattern: { type: string, pattern: '^a', allOf: [{ pattern: '^a' }, { minLength: 2 }] }
+    AllOfAliasProperties: { allOf: [{ $ref: '#/components/schemas/Base' }, { required: [name] }] }
+    AllOfAliasRequired: { allOf: [{ $ref: '#/components/schemas/Base' }], required: [name] }
+    AllOfRequiredOnlyMember: { allOf: [{ $ref: '#/components/schemas/Compact' }, { required: [id, name] }] }
+    AllOfConditionalMember:
+      allOf:
+        - { $ref: '#/components/schemas/Base' }
+        - { if: { properties: { type: { const: card } } }, then: { required: [card] } }
+        - { description: hello }
+    AllOfSiblingProperties: { allOf: [{ $ref: '#/components/schemas/Pet' }], properties: { extra: { type: string } } }
+    AllOfRequiredInMember:
+      type: array
+      items:
+        required: [id]
+        allOf: [{ type: object, properties: { id: { type: integer } } }, { type: object, properties: { name: { type: string } } }]
+    AllOfRequiredInProperties:
+      required: [id]
+      properties: { id: { type: integer } }
+      allOf: [{ type: object, properties: { id: { type: integer } } }]
+    AllOfRequiredInBoth:
+      allOf: [{ type: object, properties: { streetNumber: { type: string } } }]
+      properties: { streetName: { type: string } }
+      required: [streetName, streetNumber]
+    NestedEnumInOneAllOf:
+      allOf:
+        - { type: object, properties: { last_login: { type: object, nullable: true, properties: { status: { type: string, enum: [ok, failed] } } } } }
+    NestedEnumInAllOf:
+      allOf:
+        - { type: object, properties: { page: { type: integer } } }
+        - properties: { data: { type: array, items: { type: object, properties: { status: { type: string, enum: [pending, done] } } } } }
+    AllOfRefWithConditional: { allOf: [{ $ref: '#/components/schemas/Text' }, { if: { maxLength: 1 }, then: { pattern: '^a$' } }], maxLength: 2 }
+
+    # The same keywords next to an `allOf` with one ref
+    AllOfTextMaxLengthAndPattern: { allOf: [{ $ref: '#/components/schemas/Text' }], maxLength: 10, pattern: '^[a-z]+$' }
+    AllOfTextFormat: { allOf: [{ $ref: '#/components/schemas/Text' }], format: email, description: Contact }
+    AllOfCountMaximum: { allOf: [{ $ref: '#/components/schemas/Count' }], maximum: 5 }
+    AllOfTagsMaxItems: { allOf: [{ $ref: '#/components/schemas/Tags' }], maxItems: 3 }
+    AllOfNullableTextMinLength: { allOf: [{ $ref: '#/components/schemas/NullableText' }], minLength: 1 }
+    AllOfAliasMinLength: { allOf: [{ $ref: '#/components/schemas/TextAlias' }], minLength: 1 }
+    AllOfSampledExample: { allOf: [{ $ref: '#/components/schemas/Sampled' }], maxLength: 10, example: usage }
+    AllOfEmailMaxLength: { allOf: [{ $ref: '#/components/schemas/Email' }], maxLength: 10 }
+    AllOfTextFormatAndMaxLength: { allOf: [{ $ref: '#/components/schemas/Text' }], format: email, maxLength: 10 }
+    AllOfInt32Maximum: { allOf: [{ $ref: '#/components/schemas/SmallCount' }], format: int32, maximum: 5 }
+    AllOfInt64Maximum: { allOf: [{ $ref: '#/components/schemas/BigCount' }], maximum: 5 }
+    AllOfBytesMaxLength: { allOf: [{ $ref: '#/components/schemas/Bytes' }], maxLength: 10 }
+    AllOfNotNullTextXNullable: { allOf: [{ $ref: '#/components/schemas/NotNullText' }], maxLength: 10, x-nullable: true }
+    AllOfEnumMaxLength: { allOf: [{ $ref: '#/components/schemas/Status' }], maxLength: 2 }
+    AllOfUnionMaximum: { allOf: [{ $ref: '#/components/schemas/TextOrCount' }], maximum: 5 }
+    AllOfObjectMaxLength: { allOf: [{ $ref: '#/components/schemas/Pet' }], maxLength: 2 }
+    AllOfTargetMaxLength: { allOf: [{ $ref: '#/components/schemas/Short' }], maxLength: 30 }
+    AllOfPatternFormat: { allOf: [{ $ref: '#/components/schemas/CompanyMail' }], format: email }
+    AllOfTextFormatAndPattern: { allOf: [{ $ref: '#/components/schemas/Text' }], format: email, pattern: '@x$' }
+    AllOfEmailPattern: { allOf: [{ $ref: '#/components/schemas/Email' }], pattern: '^a' }
+    AllOfPatternEmailPattern: { allOf: [{ $ref: '#/components/schemas/PatternEmail' }], pattern: '^a', maxLength: 10 }
+    AllOfCountFormat: { allOf: [{ $ref: '#/components/schemas/Count' }], format: email }
+    AllOfTagsFormat: { allOf: [{ $ref: '#/components/schemas/Tags' }], format: email }
+    AllOfSwitchesItems: { allOf: [{ $ref: '#/components/schemas/Switches' }], maxItems: 3, items: { type: string } }
+    AllOfAnythingMaxLength: { allOf: [{ $ref: '#/components/schemas/Anything' }], maxLength: 2 }
+    AllOfPositiveAnyOf:
+      allOf: [{ $ref: '#/components/schemas/Positive' }]
+      maximum: 10
+      anyOf: [{ type: integer, multipleOf: 2 }, { type: integer, multipleOf: 3 }]
+    AllOfCircularItems: { type: array, items: { allOf: [{ $ref: '#/components/schemas/AllOfCircularItems' }], maxItems: 3 } }
+
+    # `oneOf` and `anyOf`
+    UnionNullable: { oneOf: [{ type: string }], nullable: true }
+    UnionAnnotated: { oneOf: [{ type: string }], description: one of many, deprecated: true }
+    OneOf: { oneOf: [{ type: string }, { type: number }] }
+    OneOfAndAnyOf: { oneOf: [{ type: string }], anyOf: [{ type: number }, { type: boolean }] }
+    OneOfWithoutDiscriminator: { oneOf: [{ $ref: '#/components/schemas/Cat' }, { $ref: '#/components/schemas/Dog' }] }
+    OneOfInferredDiscriminator:
+      oneOf:
+        - { type: object, properties: { error: { type: string, enum: [validation_failed] }, field: { type: string } } }
+        - { type: object, properties: { error: { type: string, enum: [rate_limited] }, retryAfter: { type: integer } } }
+    OneOfNoInferredDiscriminator:
+      oneOf:
+        - { type: object, properties: { state: { type: string, enum: [open, reopened] } } }
+        - { type: object, properties: { state: { type: string, enum: [closed, archived] } } }
+    OneOfSiblingProperties:
+      oneOf: [{ $ref: '#/components/schemas/Cat' }, { $ref: '#/components/schemas/Dog' }]
+      properties: { id: { type: integer } }
+    AnyOfRequiredOnly:
+      type: object
+      properties: { email: { type: string }, phone: { type: string } }
+      anyOf: [{ required: [email] }, { required: [phone] }]
+    OneOfRequiredOnlyInAllOf:
+      type: object
+      allOf:
+        - { $ref: '#/components/schemas/BasePayment' }
+        - { properties: { tokenValue: {}, tokenType: { $ref: '#/components/schemas/TokenType' }, accountNumber: { type: string } } }
+        - { oneOf: [{ required: [tokenValue, tokenType] }, { required: [accountNumber] }] }
+    OneOfRequiredOnlyMember:
+      type: object
+      allOf:
+        - { properties: { id: { type: string }, channel: { type: string }, phone: { type: string } } }
+        - { required: [id], oneOf: [{ required: [channel] }, { required: [phone] }] }
+    OneOfRequiredOnlyUnknown: { type: object, properties: { email: { type: string } }, oneOf: [{ required: [email] }, { required: [phone] }] }
+    OneOfRequiredOnlyLocal:
+      type: object
+      properties: { sharedKey: { type: number } }
+      oneOf: [{ properties: { localKey: { type: string } }, required: [localKey, sharedKey] }]
+    AnyOfSiblingBinary: { type: string, format: binary, anyOf: [{ contentMediaType: image/png }, { contentMediaType: image/jpeg }] }
+    OneOfSiblingInteger: { type: integer, oneOf: [{ minimum: 10 }, { maximum: 0 }] }
+    AnyOfSiblingInteger: { type: integer, anyOf: [{ minimum: 10 }, { maximum: 0 }] }
+    AnyOfOwnType: { type: string, anyOf: [{ type: number }, { format: uuid }] }
+    AnyOfSiblingTypeArray: { type: [string, number], anyOf: [{ minimum: 1 }, { minLength: 1 }] }
+    UnionSiblingEnum: { oneOf: [{ type: object }, { type: 'null' }], required: [id], enum: [{ id: 1 }] }
+
+    # `discriminator`
+    DiscriminatorMapping:
+      oneOf: [{ $ref: '#/components/schemas/Dog' }, { $ref: '#/components/schemas/Cat' }]
+      discriminator:
+        propertyName: type
+        mapping: { dog: '#/components/schemas/Dog', hound: '#/components/schemas/Dog', cat: '#/components/schemas/Cat' }
+      properties: { type: { type: string, enum: [dog, hound, cat], readOnly: true }, name: { type: string } }
+      required: [type, name]
+    DiscriminatorMappingWithEnum:
+      oneOf: [{ $ref: '#/components/schemas/Dog' }, { $ref: '#/components/schemas/Cat' }]
+      discriminator: { propertyName: type, mapping: { dog: '#/components/schemas/Dog', cat: '#/components/schemas/Cat' } }
+      properties: { type: { type: string, enum: [dog, cat], readOnly: true }, status: { type: string, enum: [available, pending, sold] } }
+      required: [type]
+    DiscriminatorWithoutMapping: { type: object, required: [type], properties: { type: { type: string } }, discriminator: { propertyName: type } }
+    DiscriminatorIntegerMapping:
+      type: object
+      properties: { code: { type: integer } }
+      discriminator: { propertyName: code, mapping: { '1': '#/components/schemas/Cat', '2': '#/components/schemas/Dog' } }
+
+    # `not`
+    Not: { type: string, minLength: 3, not: { $ref: '#/components/schemas/ReservedName' } }
+    NotRequired: { type: object, properties: { query: { type: string }, id: { type: string } }, not: { required: [query, id] } }
+    NotOnly: { not: { type: string } }
+    NotOnlyAnnotated: { description: Anything but a string, not: { type: string } }
+    NotNextToEmptyProperty: { type: object, properties: { note: {} }, not: { required: [deletedAt] } }
+    NotWithConditional: { type: object, properties: { a: { type: string } }, not: { required: [z] }, if: { required: [a] }, then: { required: [b] } }
+
+    # Vendor extensions
+    ExtensionOnString: { type: string, format: decimal, x-minimum: '0.5' }
+    ExtensionOnNull: { type: 'null', x-a: 1 }
+    ExtensionOnOneAllOf: { allOf: [{ type: string, x-a: 1 }], x-b: 2 }
+    ExtensionOnAllOfArray: { allOf: [{ items: { type: string }, x-a: 1, x-s: member }], x-s: outer }
+    ExtensionOnRepeatedUnion: { anyOf: [{ type: string, x-a: 1 }, { type: string }] }
+    ExtensionOnTypeArray: { type: [integer, string], x-minimum: '1' }
+
+$defs: { Name: { type: string, x-target: 1, x-shared: target } }
