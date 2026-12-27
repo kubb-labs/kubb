@@ -13,12 +13,16 @@ function findRepeated(values: Array<string>): Array<string> {
   return [...repeated]
 }
 
+function describeSchema({ schema, index }: { schema: ast.SchemaNode; index: number }): string {
+  return schema.name ? `Schema \`${schema.name}\`` : `The schema at \`schemas[${index}]\``
+}
+
 function describeOperation({ operationId }: ast.OperationNode): string {
   return `Operation \`${operationId}\``
 }
 
 function findUnnamedSchemas({ schemas }: ast.InputNode): Array<string> {
-  return schemas.flatMap((schema, index) => (schema.name ? [] : [`The schema at \`schemas[${index}]\` has no \`name\`.`]))
+  return schemas.flatMap((schema, index) => (schema.name ? [] : [`${describeSchema({ schema, index })} has no \`name\`.`]))
 }
 
 function findRepeatedSchemas({ schemas }: ast.InputNode): Array<string> {
@@ -27,21 +31,46 @@ function findRepeatedSchemas({ schemas }: ast.InputNode): Array<string> {
   return findRepeated(names).map((name) => `Schema \`${name}\` is in \`schemas\` more than once.`)
 }
 
+function isRef(value: object): value is ast.RefSchemaNode {
+  return 'kind' in value && value.kind === ast.node.kinds.schema && 'type' in value && value.type === ast.schema.types.ref
+}
+
+// `ast.graph.getRefNames` skips refs that no plugin prints, caches per node, and has no guard against a loop.
+function collectRefTargets(owner: ast.SchemaNode | ast.OperationNode): Set<string | null> {
+  const targets = new Set<string | null>()
+  const seen = new Set<object>()
+  const queue: Array<unknown> = [owner]
+
+  for (const value of queue) {
+    if (typeof value !== 'object' || value === null || seen.has(value)) continue
+    seen.add(value)
+
+    const hasTarget = isRef(value)
+    if (hasTarget) targets.add(ast.ref.getName(value))
+    for (const [key, child] of Object.entries(value)) {
+      // The refs inside the schema that a ref embeds belong to its target, not to this owner.
+      if (hasTarget && key === 'schema') continue
+      queue.push(child)
+    }
+  }
+
+  return targets
+}
+
 function findDanglingRefs({ schemas, operations }: ast.InputNode): Array<string> {
-  const names = new Set(schemas.map((schema) => schema.name))
+  const names = new Set<string | null | undefined>(schemas.map((schema) => schema.name))
   const owners = [
-    ...schemas.map((schema) => ({ label: `Schema \`${schema.name}\``, roots: [schema] })),
-    ...operations.map((operation) => ({
-      label: describeOperation(operation),
-      roots: ast.node.collect<ast.SchemaNode>(operation, { depth: 'shallow', schema: (schema) => schema }),
-    })),
+    ...schemas.map((schema, index) => ({ label: describeSchema({ schema, index }), node: schema })),
+    ...operations.map((operation) => ({ label: describeOperation(operation), node: operation })),
   ]
 
-  return owners.flatMap(({ label, roots }) => {
-    const targets = new Set(roots.flatMap((root) => [...ast.graph.getRefNames(root)]))
+  return owners.flatMap(({ label, node }) =>
+    [...collectRefTargets(node)].flatMap((target) => {
+      if (target === null) return [`${label} has a ref without a target.`]
 
-    return [...targets].filter((target) => !names.has(target)).map((target) => `${label} references \`${target}\`, which is not in \`schemas\`.`)
-  })
+      return names.has(target) ? [] : [`${label} references \`${target}\`, which is not in \`schemas\`.`]
+    }),
+  )
 }
 
 function findRepeatedKeys({ operations }: ast.InputNode): Array<string> {
@@ -51,13 +80,6 @@ function findRepeatedKeys({ operations }: ast.InputNode): Array<string> {
 
     return [...parameters, ...responses].map((key) => `${describeOperation(operation)} has the ${key} more than once.`)
   })
-}
-
-function findMissingPointers({ schemas, operations }: ast.InputNode): Array<string> {
-  return [
-    ...schemas.filter((schema) => !schema.pointer).map((schema) => `Schema \`${schema.name}\` has no \`pointer\`.`),
-    ...operations.filter((operation) => !operation.pointer).map((operation) => `${describeOperation(operation)} has no \`pointer\`.`),
-  ]
 }
 
 function describeOpaqueValue(value: unknown): string | null {
@@ -86,10 +108,7 @@ function findOpaqueValues(input: ast.InputNode): Array<string> {
     if (done.has(value)) return
 
     ancestors.add(value)
-    const isRef = 'kind' in value && value.kind === ast.node.kinds.schema && 'type' in value && value.type === ast.schema.types.ref
     for (const [key, child] of Object.entries(value)) {
-      // The schema a ref embeds is a copy of one in `schemas`, which is checked there.
-      if (isRef && key === 'schema') continue
       const childPath = Array.isArray(value) ? `${path}[${key}]` : `${path}.${key}`
       walk({ value: child, path: path ? childPath : key })
     }
@@ -101,14 +120,7 @@ function findOpaqueValues(input: ast.InputNode): Array<string> {
   return problems
 }
 
-const inputRules: ReadonlyArray<InputRule> = [
-  findUnnamedSchemas,
-  findRepeatedSchemas,
-  findDanglingRefs,
-  findRepeatedKeys,
-  findMissingPointers,
-  findOpaqueValues,
-]
+const inputRules: ReadonlyArray<InputRule> = [findUnnamedSchemas, findRepeatedSchemas, findDanglingRefs, findRepeatedKeys, findOpaqueValues]
 
 /**
  * Lists everything in an adapter's `InputNode` that a plugin cannot rely on, one sentence per problem.

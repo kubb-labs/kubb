@@ -69,13 +69,12 @@ it('returns a tree plugins can read', async () => {
 })
 ```
 
-It checks five rules and lists the first 20 problems:
+It checks these rules, and the message lists the first 20 problems:
 
 - Every schema in `schemas` has a `name`, and each name is used once.
 - Every ref points at a schema in `schemas`.
 - An operation has each parameter once per location, and each response status once.
-- Every schema in `schemas` and every operation has a `pointer`, its place in the spec, such as `#/components/schemas/Pet`.
-- The tree is plain data: objects, arrays, primitives, and dates.
+- The tree is plain data without loops: objects, arrays, strings, numbers, booleans, `null`, and dates.
 
 ## Adapter naming {#adapter-naming}
 

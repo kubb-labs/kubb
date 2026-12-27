@@ -165,7 +165,7 @@ The config export is not a config or a non-empty array of them, such as `null` f
 
 The tree an adapter returned breaks a rule that plugins rely on, such as a ref to a schema that is not in `schemas`. Only [`assertValidInput`](/docs/5.x/reference/kit/adapters#test-an-adapter) reports it, in the tests of an adapter. A build does not run this check.
 
-**Fix:** Change the adapter's `parse` method. The message lists each problem with its schema or operation.
+**Fix:** Change the adapter's `parse` method. The message lists the first 20 problems and where each one is.
 
 ### KUBB_INVALID_PLUGIN_OPTIONS {#kubb-invalid-plugin-options}
 

@@ -34,17 +34,6 @@ function refTo(name: string): ast.SchemaNode {
   return createSchema({ type: 'ref', name, ref: `#/components/schemas/${name}` })
 }
 
-function messageOf(input: ast.InputNode): string {
-  try {
-    assertValidInput(input)
-  } catch (error) {
-    if (error instanceof Diagnostics.Error) return error.diagnostic.message
-    throw error
-  }
-
-  return ''
-}
-
 describe('assertValidInput', () => {
   it('accepts an empty tree', () => {
     expect(() => assertValidInput(createInput())).not.toThrow()
@@ -70,7 +59,7 @@ describe('assertValidInput', () => {
   })
 
   it('throws KUBB_INVALID_INPUT_NODE with every problem in the message', () => {
-    const input = createInput({ schemas: [makeSchema({ pointer: undefined }), makeSchema()] })
+    const input = createInput({ schemas: [makeSchema({ name: undefined }), makeSchema(), makeSchema()] })
 
     expect(() => assertValidInput(input)).toThrow(
       expect.objectContaining({
@@ -78,8 +67,8 @@ describe('assertValidInput', () => {
           code: Diagnostics.code.invalidInputNode,
           message: [
             'The adapter returned a tree that plugins cannot rely on:',
+            '- The schema at `schemas[0]` has no `name`.',
             '- Schema `Pet` is in `schemas` more than once.',
-            '- Schema `Pet` has no `pointer`.',
           ].join('\n'),
         }),
       }),
@@ -87,22 +76,48 @@ describe('assertValidInput', () => {
   })
 
   it('reports a schema without a name', () => {
-    expect(messageOf(createInput({ schemas: [makeSchema({ name: undefined })] }))).toContain('The schema at `schemas[0]` has no `name`.')
+    expect(() => assertValidInput(createInput({ schemas: [makeSchema({ name: undefined })] }))).toThrow('The schema at `schemas[0]` has no `name`.')
   })
 
   it('reports a ref to a schema that is not in the tree', () => {
     const owner = createProperty({ name: 'owner', required: true, schema: refTo('User') })
     const response = createResponse({ statusCode: '200', schema: createSchema({ type: 'array', items: [refTo('Order')] }) })
-    const message = messageOf(createInput({ schemas: [makeSchema({ properties: [owner] })], operations: [makeOperation({ responses: [response] })] }))
+    const input = createInput({ schemas: [makeSchema({ properties: [owner] })], operations: [makeOperation({ responses: [response] })] })
 
-    expect(message).toContain('Schema `Pet` references `User`, which is not in `schemas`.')
-    expect(message).toContain('Operation `listPets` references `Order`, which is not in `schemas`.')
+    expect(() => assertValidInput(input)).toThrow('Schema `Pet` references `User`, which is not in `schemas`.')
+    expect(() => assertValidInput(input)).toThrow('Operation `listPets` references `Order`, which is not in `schemas`.')
   })
 
-  it('reports a dangling ref that only a check uses', () => {
-    const conditionals = [{ if: refTo('Condition') }]
+  it('names the position of an owner without a name', () => {
+    const owner = createProperty({ name: 'owner', required: true, schema: refTo('User') })
+    const input = createInput({ schemas: [makeSchema({ name: undefined, properties: [owner] })] })
 
-    expect(messageOf(createInput({ schemas: [makeSchema({ conditionals })] }))).toContain('references `Condition`')
+    expect(() => assertValidInput(input)).toThrow('The schema at `schemas[0]` references `User`, which is not in `schemas`.')
+  })
+
+  it('reports a ref without a target', () => {
+    const owner = createProperty({ name: 'owner', required: true, schema: createSchema({ type: 'ref' }) })
+
+    expect(() => assertValidInput(createInput({ schemas: [makeSchema({ properties: [owner] })] }))).toThrow('Schema `Pet` has a ref without a target.')
+  })
+
+  it.each<[string, ast.SchemaNode]>([
+    ['conditionals', makeSchema({ conditionals: [{ if: refTo('Missing') }] })],
+    ['contains', createSchema({ type: 'array', name: 'Pet', contains: { schema: refTo('Missing'), min: 0 } })],
+    ['content', createSchema({ type: 'string', name: 'Pet', content: { mediaType: 'application/xml', schema: refTo('Missing') } })],
+    ['memberOf', createSchema({ type: 'enum', name: 'Pet', enumValues: ['cat'], memberOf: refTo('Missing') as ast.RefSchemaNode })],
+  ])('reports a dangling ref in %s', (_field, schema) => {
+    expect(() => assertValidInput(createInput({ schemas: [schema] }))).toThrow('Schema `Pet` references `Missing`, which is not in `schemas`.')
+  })
+
+  it('reports a ref that changes after a first check', () => {
+    const ref = createSchema({ type: 'ref', ref: '#/components/schemas/Pet' }) as ast.RefSchemaNode
+    const input = createInput({ schemas: [makeSchema({ properties: [createProperty({ name: 'parent', required: true, schema: ref })] })] })
+    assertValidInput(input)
+    const [property] = (input.schemas[0] as ast.ObjectSchemaNode).properties
+    ;(property!.schema as ast.RefSchemaNode).ref = '#/components/schemas/Missing'
+
+    expect(() => assertValidInput(input)).toThrow('Schema `Pet` references `Missing`, which is not in `schemas`.')
   })
 
   it('reports a dangling ref in a parameter, a request body and a response header', () => {
@@ -110,31 +125,33 @@ describe('assertValidInput', () => {
     const trace = createParameter({ name: 'X-Trace', in: 'header', schema: refTo('Trace') })
     const requestBody = { content: [ast.factory.createContent({ contentType: 'application/json', schema: refTo('Body') })] }
     const ok = createResponse({ statusCode: '200', headers: [trace] })
-    const message = messageOf(createInput({ operations: [makeOperation({ parameters: [filter], requestBody, responses: [ok] })] }))
+    const input = createInput({ operations: [makeOperation({ parameters: [filter], requestBody, responses: [ok] })] })
 
-    expect(message).toContain('references `Filter`')
-    expect(message).toContain('references `Trace`')
-    expect(message).toContain('references `Body`')
+    expect(() => assertValidInput(input)).toThrow('references `Filter`')
+    expect(() => assertValidInput(input)).toThrow('references `Trace`')
+    expect(() => assertValidInput(input)).toThrow('references `Body`')
   })
 
   it('reports a parameter and a response that an operation has twice', () => {
     const limit = createParameter({ name: 'limit', in: 'query', schema: createSchema({ type: 'integer' }) })
     const ok = createResponse({ statusCode: '200' })
-    const message = messageOf(createInput({ operations: [makeOperation({ parameters: [limit, limit], responses: [ok, ok] })] }))
+    const input = createInput({ operations: [makeOperation({ parameters: [limit, limit], responses: [ok, ok] })] })
 
-    expect(message).toContain('Operation `listPets` has the query parameter `limit` more than once.')
-    expect(message).toContain('Operation `listPets` has the response `200` more than once.')
+    expect(() => assertValidInput(input)).toThrow('Operation `listPets` has the query parameter `limit` more than once.')
+    expect(() => assertValidInput(input)).toThrow('Operation `listPets` has the response `200` more than once.')
   })
 
   it('keeps two parameters with one name in different places', () => {
     const inQuery = createParameter({ name: 'id', in: 'query', schema: createSchema({ type: 'string' }) })
     const inPath = createParameter({ name: 'id', in: 'path', schema: createSchema({ type: 'string' }) })
 
-    expect(messageOf(createInput({ operations: [makeOperation({ parameters: [inQuery, inPath] })] }))).toBe('')
+    expect(() => assertValidInput(createInput({ operations: [makeOperation({ parameters: [inQuery, inPath] })] }))).not.toThrow()
   })
 
-  it('reports an operation without a pointer', () => {
-    expect(messageOf(createInput({ operations: [makeOperation({ pointer: undefined })] }))).toContain('Operation `listPets` has no `pointer`.')
+  it('accepts a tree without pointers, since an adapter may read no document', () => {
+    const input = createInput({ schemas: [makeSchema({ pointer: undefined })], operations: [makeOperation({ pointer: undefined })] })
+
+    expect(() => assertValidInput(input)).not.toThrow()
   })
 
   it.each([
@@ -144,19 +161,27 @@ describe('assertValidInput', () => {
   ])('reports %s in the tree with its path', (_title, value, expected) => {
     const input = createInput({ schemas: [makeSchema({ extensions: { 'x-value': value } })] })
 
-    expect(messageOf(input)).toContain(`\`schemas[0].extensions.x-value\` holds ${expected}, which is not plain data.`)
+    expect(() => assertValidInput(input)).toThrow(`\`schemas[0].extensions.x-value\` holds ${expected}, which is not plain data.`)
   })
 
-  it('reports a node that holds itself', () => {
-    const extensions: Record<string, unknown> = {}
-    extensions['x-self'] = extensions
+  it('reports a function in the schema that a ref embeds', () => {
+    const embedded = makeSchema({ extensions: { 'x-value': () => 'x' } })
+    const ref = createSchema({ type: 'ref', ref: '#/components/schemas/Pet', schema: embedded })
+    const owner = makeSchema({ name: 'Owner', properties: [createProperty({ name: 'pet', required: true, schema: ref })] })
 
-    expect(messageOf(createInput({ schemas: [makeSchema({ extensions })] }))).toContain('`schemas[0].extensions.x-self` points back at a node that holds it.')
+    expect(() => assertValidInput(createInput({ schemas: [makeSchema(), owner] }))).toThrow('holds a function, which is not plain data.')
+  })
+
+  it('reports a schema that holds itself', () => {
+    const pet = makeSchema() as ast.ObjectSchemaNode
+    pet.properties.push(createProperty({ name: 'self', required: true, schema: pet }))
+
+    expect(() => assertValidInput(createInput({ schemas: [pet] }))).toThrow('points back at a node that holds it.')
   })
 
   it('lists 20 problems and counts the rest', () => {
-    const schemas = Array.from({ length: 23 }, (_, index) => makeSchema({ name: `Pet${index}`, pointer: undefined }))
+    const schemas = Array.from({ length: 23 }, () => makeSchema({ name: undefined }))
 
-    expect(messageOf(createInput({ schemas }))).toContain('- Schema `Pet19` has no `pointer`.\n- and 3 more')
+    expect(() => assertValidInput(createInput({ schemas }))).toThrow('- The schema at `schemas[19]` has no `name`.\n- and 3 more')
   })
 })
