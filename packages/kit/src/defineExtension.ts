@@ -1,7 +1,7 @@
 import type { Macro } from '@kubb/ast'
 import {
   type AdapterFactory,
-  type AdapterFactoryOptions,
+  type AdapterType,
   defineExtension as coreDefineExtension,
   type KubbPluginSetupContext,
   type Plugin,
@@ -51,15 +51,15 @@ export type KitPluginDefinition<TFactory extends PluginType = PluginType> = Omit
 export type KitDefineExtension = (<TFactory extends PluginType = PluginType>(
   definition: { kind: 'plugin' } & KitPluginDefinition<TFactory>,
 ) => PluginFactory<TFactory>) &
-  (<T extends AdapterFactoryOptions = AdapterFactoryOptions>(
+  (<T extends AdapterType = AdapterType>(
     definition: { kind: 'adapter' } & AdapterDefinition<T>,
-  ) => AdapterFactory<AdapterFactoryOptions<T['name'], T['options'] & WithMacros, T['resolvedOptions'], T['document']>>) &
+  ) => AdapterFactory<AdapterType<T['name'], T['options'] & WithMacros, T['resolvedOptions'], T['document']>>) &
   typeof coreDefineExtension
 
 type WithMacros = { macros?: ReadonlyArray<Macro> }
 
 function defineAdapter(definition: AdapterDefinition): AdapterFactory {
-  const create = (options: AdapterFactoryOptions['options'] = {}) => createSpecAdapter({ definition, options })
+  const create = (options: AdapterType['options'] = {}) => createSpecAdapter({ definition, options })
 
   return Object.assign(create, { kind: 'adapter' as const, meta: definition.meta })
 }

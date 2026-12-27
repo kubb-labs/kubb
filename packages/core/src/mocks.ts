@@ -3,7 +3,7 @@ import { vi } from 'vitest'
 import { createMemo } from './memo.ts'
 import { pluginNotFoundError } from './driver.ts'
 import type { Config } from './types.ts'
-import type { Adapter, AdapterFactoryOptions } from './adapter.ts'
+import type { Adapter, AdapterType } from './adapter.ts'
 import type { KubbPluginSetupContext, NormalizedPlugin, Plugin, PluginType } from './definePlugin.ts'
 
 /** Creates a `kubb:plugin:setup` context for unit tests. `requirePlugin` fails for names `plugins` does not list. */
@@ -32,7 +32,7 @@ export function createMockedSetupContext<TFactory extends PluginType = PluginTyp
  * Creates a minimal `Adapter` mock for unit tests.
  * `parse` returns an empty `InputNode` by default. Override via `options.parse`.
  */
-export function createMockedAdapter<TOptions extends AdapterFactoryOptions = AdapterFactoryOptions>(
+export function createMockedAdapter<TOptions extends AdapterType = AdapterType>(
   options: {
     name?: TOptions['name']
     resolvedOptions?: TOptions['resolvedOptions']

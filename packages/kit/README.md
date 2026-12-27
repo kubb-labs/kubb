@@ -78,7 +78,7 @@ export const pluginExample = defineExtension({
 
 `childName`, `enumPropName`, and `mergeAdjacentObjectsLazy` are schema-name helpers a template or macro calls while shaping output. Ref and graph helpers live on `ast.ref` and `ast.graph`, such as `ast.ref.getName`, `ast.graph.getCircularNames`, and `ast.graph.getUsedNames`.
 
-Rounding out the package are the option and hook types every plugin, template, adapter, resolver, and renderer author references, among them `PluginType`, `TemplateContext`, `ResolveFileOptions`, `AdapterFactoryOptions`, `RendererFactory`, and `KubbHooks`.
+Rounding out the package are the option and hook types every plugin, template, adapter, resolver, and renderer author references, among them `PluginType`, `TemplateContext`, `ResolveFileOptions`, `AdapterType`, `RendererFactory`, and `KubbHooks`.
 
 ## Why a separate package from `@kubb/core`
 

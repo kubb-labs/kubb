@@ -40,17 +40,22 @@ export type AdapterParseResult<TDocument = unknown> = {
  * - `TResolvedOptions`: options after defaults are applied.
  * - `TDocument`: type of the parsed source document.
  */
-export type AdapterFactoryOptions<
-  TName extends string = string,
-  TOptions extends object = object,
-  TResolvedOptions extends object = TOptions,
-  TDocument = unknown,
-> = {
+export type AdapterType<TName extends string = string, TOptions extends object = object, TResolvedOptions extends object = TOptions, TDocument = unknown> = {
   name: TName
   options: TOptions
   resolvedOptions: TResolvedOptions
   document: TDocument
 }
+
+/**
+ * @deprecated Use `AdapterType`. Removed in Kubb v6.
+ */
+export type AdapterFactoryOptions<
+  TName extends string = string,
+  TOptions extends object = object,
+  TResolvedOptions extends object = TOptions,
+  TDocument = unknown,
+> = AdapterType<TName, TOptions, TResolvedOptions, TDocument>
 
 /**
  * Converts input files or inline data into Kubb's universal AST `InputNode`.
@@ -73,7 +78,7 @@ export type AdapterFactoryOptions<
  * })
  * ```
  */
-export type Adapter<TOptions extends AdapterFactoryOptions = AdapterFactoryOptions> = {
+export type Adapter<TOptions extends AdapterType = AdapterType> = {
   /**
    * Human-readable adapter identifier (e.g. `'oas'`, `'asyncapi'`).
    */
@@ -127,4 +132,4 @@ export type Adapter<TOptions extends AdapterFactoryOptions = AdapterFactoryOptio
 /**
  * The function `defineExtension` returns for an adapter. Call it with user options to get an `Adapter`.
  */
-export type AdapterFactory<T extends AdapterFactoryOptions = AdapterFactoryOptions> = ExtensionFactory<'adapter', T['options'], Adapter<T>, T['name']>
+export type AdapterFactory<T extends AdapterType = AdapterType> = ExtensionFactory<'adapter', T['options'], Adapter<T>, T['name']>

@@ -36,6 +36,7 @@ export type {
   AdapterParseOptions,
   AdapterParseResult,
   AdapterSource,
+  AdapterType,
   AdapterValidateOptions,
   SourceRange,
 } from './adapter.ts'

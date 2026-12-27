@@ -81,6 +81,7 @@ export type {
   AdapterFactoryOptions,
   AdapterParseResult,
   AdapterSource,
+  AdapterType,
   BannerMeta,
   Config,
   Diagnostic,

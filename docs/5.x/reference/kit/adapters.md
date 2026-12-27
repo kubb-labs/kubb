@@ -83,13 +83,13 @@ Checks the document for [`kubb validate`](/docs/5.x/reference/commands/validate)
 
 ### Options {#options}
 
-Pass the types of the options and the spec through `AdapterFactoryOptions`: the name, the user's options, the resolved options, and the spec. `parse` then gets typed `options` and `document`.
+Pass the types of the options and the spec through `AdapterType`: the name, the user's options, the resolved options, and the spec. `parse` then gets typed `options` and `document`.
 
 ```typescript [adapterEvents.ts]
-import { ast, defineExtension, type AdapterFactoryOptions } from 'kubb/kit'
+import { ast, defineExtension, type AdapterType } from 'kubb/kit'
 
 type Spec = { asyncapi: string; components?: { messages?: Record<string, { payload: { type: 'string' } }> } }
-type AdapterEvents = AdapterFactoryOptions<'events', { prefix?: string }, { prefix: string }, Spec>
+type AdapterEvents = AdapterType<'events', { prefix?: string }, { prefix: string }, Spec>
 
 export const adapterEvents = defineExtension<AdapterEvents>({
   kind: 'adapter',
@@ -175,10 +175,10 @@ schemas:
 
 ## Adapter naming {#adapter-naming}
 
-| Surface                       | Pattern                                            | Example             |
-| ----------------------------- | -------------------------------------------------- | ------------------- |
-| npm package                   | `@<scope>/adapter-<name>` or `kubb-adapter-<name>` | `@kubb/adapter-oas` |
-| `meta.name`                   | Spec identifier, lowercase                         | `'oas'`             |
-| Factory                       | `adapter<Name>`                                    | `adapterOas`        |
-| Name constant                 | `adapter<Name>Name`                                | `adapterOasName`    |
-| `AdapterFactoryOptions` alias | `Adapter<Name>`                                    | `AdapterOas`        |
+| Surface             | Pattern                                            | Example             |
+| ------------------- | -------------------------------------------------- | ------------------- |
+| npm package         | `@<scope>/adapter-<name>` or `kubb-adapter-<name>` | `@kubb/adapter-oas` |
+| `meta.name`         | Spec identifier, lowercase                         | `'oas'`             |
+| Factory             | `adapter<Name>`                                    | `adapterOas`        |
+| Name constant       | `adapter<Name>Name`                                | `adapterOasName`    |
+| `AdapterType` alias | `Adapter<Name>`                                    | `AdapterOas`        |

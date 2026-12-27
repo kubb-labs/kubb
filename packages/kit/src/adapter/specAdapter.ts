@@ -1,16 +1,7 @@
 import type { PossiblePromise } from '@internals/utils'
 import { ast, type InputNode, type Macro } from '@kubb/ast'
 import { Diagnostics } from '@kubb/core'
-import type {
-  Adapter,
-  AdapterFactoryOptions,
-  AdapterParseOptions,
-  AdapterParseResult,
-  AdapterSource,
-  AdapterValidateOptions,
-  ExtensionMeta,
-  Harness,
-} from '@kubb/core'
+import type { Adapter, AdapterType, AdapterParseOptions, AdapterParseResult, AdapterSource, AdapterValidateOptions, ExtensionMeta, Harness } from '@kubb/core'
 import { loadCustom, loadDocument } from './bundle.ts'
 import { type AdapterDocument, createDocument } from './document.ts'
 import { locate } from './sourceLocator.ts'
@@ -19,7 +10,7 @@ import { locate } from './sourceLocator.ts'
  * What `parse` of an adapter gets. `waitUntil` keeps the build open for work that runs next to it, such as a check of the
  * spec in a worker. That work must not reject.
  */
-export type AdapterContext<T extends AdapterFactoryOptions = AdapterFactoryOptions> = {
+export type AdapterContext<T extends AdapterType = AdapterType> = {
   document: AdapterDocument<T['document']>
   options: T['resolvedOptions']
   waitUntil: (work: Promise<void>) => void
@@ -31,7 +22,7 @@ export type AdapterContext<T extends AdapterFactoryOptions = AdapterFactoryOptio
  *
  * @experimental It can change in a minor release.
  */
-export type AdapterDefinition<T extends AdapterFactoryOptions = AdapterFactoryOptions> = {
+export type AdapterDefinition<T extends AdapterType = AdapterType> = {
   meta: ExtensionMeta<T['name']>
   /**
    * Takes the user's options and returns the resolved options `parse` receives.
@@ -64,12 +55,12 @@ type CacheEntry<TDocument> = { result: Promise<AdapterParseResult<TDocument>>; h
 
 type LoadOptions = AdapterParseOptions & { source: AdapterSource; sources?: Array<string> }
 
-type SpecAdapterOptions<T extends AdapterFactoryOptions> = {
+type SpecAdapterOptions<T extends AdapterType> = {
   definition: AdapterDefinition<T>
   options: T['options'] & { macros?: ReadonlyArray<Macro> }
 }
 
-class SpecAdapter<T extends AdapterFactoryOptions> implements Adapter<T> {
+class SpecAdapter<T extends AdapterType> implements Adapter<T> {
   readonly name: T['name']
   readonly meta: ExtensionMeta<T['name']>
   // The user's options before `setup`: Studio and config merging read them back.
@@ -156,6 +147,6 @@ class SpecAdapter<T extends AdapterFactoryOptions> implements Adapter<T> {
   }
 }
 
-export function createSpecAdapter<T extends AdapterFactoryOptions>(options: SpecAdapterOptions<T>): Adapter<T> {
+export function createSpecAdapter<T extends AdapterType>(options: SpecAdapterOptions<T>): Adapter<T> {
   return new SpecAdapter(options)
 }
