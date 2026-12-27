@@ -5,7 +5,7 @@ import { pathToFileURL } from 'node:url'
 import * as jsYaml from 'js-yaml'
 import { describe, expect, it, vi } from 'vitest'
 import { createHarness, type Diagnostic, Diagnostics } from '@kubb/kit'
-import { bundleDocument as bundleSpec, getBaseUri, loadDocument as loadSpec } from './bundle.ts'
+import { createBundler, getBaseUri, loadDocument as loadSpec } from './bundle.ts'
 
 vi.mock('js-yaml', async (importOriginal) => {
   const actual = await importOriginal<typeof import('js-yaml')>()
@@ -27,8 +27,8 @@ function loadDocument(...args: Parameters<typeof loadSpec>): Promise<Document> {
   return loadSpec(...args) as Promise<Document>
 }
 
-function bundleDocument(...args: Parameters<typeof bundleSpec>): Promise<Document> {
-  return bundleSpec(...args) as Promise<Document>
+function bundleDocument(path: string, options?: Omit<Parameters<typeof createBundler>[0], 'path'>): Promise<Document> {
+  return createBundler({ ...options, path }).bundle() as Promise<Document>
 }
 
 describe('loadDocument', () => {
@@ -194,7 +194,7 @@ describe('getBaseUri', () => {
   })
 })
 
-describe('bundleDocument', () => {
+describe('createBundler', () => {
   it('hoists ./ file refs into named components.schemas entries', async () => {
     const doc = await bundleDocument(path.join(mocks, 'phantom/main.yaml'))
 
@@ -309,7 +309,7 @@ describe('bundleDocument', () => {
 
     try {
       await bundleDocument('https://specs.example.com/missing.yaml')
-      expect.unreachable('expected bundleDocument to throw')
+      expect.unreachable('expected bundle to throw')
     } catch (error) {
       expect(Diagnostics.isError(error) && error.diagnostic.code).toBe(Diagnostics.code.inputRequestFailed)
       expect(Diagnostics.isError(error) && error.diagnostic.message).toContain('HTTP 404')
@@ -328,7 +328,7 @@ describe('bundleDocument', () => {
 
     try {
       await bundleDocument(path.join(dir, 'main.yaml'), { document, sources })
-      expect.unreachable('expected bundleDocument to throw')
+      expect.unreachable('expected bundle to throw')
     } catch (error) {
       expect(Diagnostics.isError(error) && error.diagnostic).toMatchObject({
         code: Diagnostics.code.refNotFound,
@@ -410,7 +410,7 @@ describe('bundleDocument', () => {
 
     try {
       await bundleDocument('https://specs.example.com/broken.yaml')
-      expect.unreachable('expected bundleDocument to throw')
+      expect.unreachable('expected bundle to throw')
     } catch (error) {
       expect(Diagnostics.isError(error) && error.diagnostic).toMatchObject({
         code: Diagnostics.code.refNotFound,
@@ -424,7 +424,7 @@ describe('bundleDocument', () => {
   })
 })
 
-describe('bundleDocument with $self', () => {
+describe('createBundler with $self', () => {
   it('resolves relative $refs against $self instead of the file location', async () => {
     const dir = await mkdtemp(path.join(tmpdir(), 'kubb-self-'))
     try {
@@ -447,7 +447,7 @@ describe('bundleDocument with $self', () => {
   })
 })
 
-describe('bundleDocument without a harness', () => {
+describe('createBundler without a harness', () => {
   const schema = 'type: object\nproperties:\n  token:\n    type: string\n'
 
   async function withSpecs(run: (dir: string) => Promise<void>) {
@@ -487,7 +487,7 @@ describe('bundleDocument without a harness', () => {
   })
 })
 
-describe('bundleDocument through a harness', () => {
+describe('createBundler through a harness', () => {
   const schema = 'type: object\nproperties:\n  token:\n    type: string\n'
 
   async function withSpecs(run: (dir: string) => Promise<void>) {

@@ -6,10 +6,10 @@ import { isReference, markLegacyDocument } from '../oas.ts'
 import type { Document } from '../types.ts'
 import type { SpecError, ValidationErrors, WorkerResult } from './validateSpec.ts'
 
-type NormalizeContext = {
-  legacy: boolean
+type NormalizerOptions = {
   document: Document
-  visited: WeakSet<object>
+  /** The document was upgraded from Swagger 2.0 or OpenAPI 3.0. */
+  legacy: boolean
 }
 
 /**
@@ -59,57 +59,11 @@ function allowsNull(schema: unknown): boolean {
   return (nullable ?? extensionNullable) === true || hasNullType(type)
 }
 
-/**
- * Whether a schema upgraded from 3.0 allows `null` next to an `enum` that leaves it out. In 3.0 `nullable`
- * allows `null` whatever the `enum` lists, and a `oneOf` or `anyOf` with an `enum` is nullable when a member is.
- * An array-only type is left out, since the converter moves its `enum` into `items` and `null` would make the items nullable.
- */
-function isNullableEnum(schema: Record<string, unknown>, { document }: NormalizeContext): boolean {
-  if (hasNullType(schema.type)) return !isArrayOnly(schema.type)
-  const members = [schema.oneOf, schema.anyOf].flatMap((list) => (Array.isArray(list) ? list : []))
-  if (!members.length) return false
-  if (allowsNull(schema)) return true
-
-  return members.some((member) => allowsNull(isReference(member) ? readPointer(document, member.$ref) : member))
-}
-
-/**
- * Rewrites one schema to what the converters read.
- *
- * A boolean `exclusiveMinimum` or `exclusiveMaximum` is dropped: the upgrade turns the 3.0 form into a
- * number, so a boolean left over comes from a 3.1 document, where it means nothing.
- *
- * In a document upgraded from 3.0, a nullable `enum` gains `null`, so the 3.1 reading of an `enum` without it
- * does not apply. The `allOf` fragments of a nullable schema gain it too, since they merge into one enum.
- */
-function normalizeSchema(schema: Record<string, unknown>, context: NormalizeContext): void {
-  if (typeof schema.exclusiveMinimum === 'boolean') delete schema.exclusiveMinimum
-  if (typeof schema.exclusiveMaximum === 'boolean') delete schema.exclusiveMaximum
-  if (!context.legacy) return
-
-  if (isNullableEnum(schema, context)) addNullToEnum(schema)
-  if (hasNullType(schema.type) && Array.isArray(schema.allOf)) {
-    for (const fragment of schema.allOf) addNullToEnum(fragment)
-  }
-}
-
 function addNullToEnum(schema: unknown): void {
   if (!schema || typeof schema !== 'object') return
 
   const record = schema as Record<string, unknown>
   if (Array.isArray(record.enum) && !record.enum.includes(null)) record.enum = [...record.enum, null]
-}
-
-/**
- * Walks the schemas of `node` in place, once per object, leaving examples, defaults, enum values, links and `x-`
- * extensions alone. `inMap` is true while `node` is a map whose keys are names the author chose.
- */
-function normalizeKeywords(node: unknown, context: NormalizeContext, inMap = false): void {
-  if (!node || typeof node !== 'object' || context.visited.has(node)) return
-  context.visited.add(node)
-  if (!Array.isArray(node) && !inMap) normalizeSchema(node as Record<string, unknown>, context)
-
-  for (const [child, childIsMap] of childNodes(node, inMap)) normalizeKeywords(child, context, childIsMap)
 }
 
 function childNodes(node: object, inMap: boolean): Array<[unknown, boolean]> {
@@ -121,6 +75,64 @@ function childNodes(node: object, inMap: boolean): Array<[unknown, boolean]> {
   return Object.keys(record)
     .filter((key) => !isDataKey(key))
     .map((key) => [record[key], mapKeys.has(key)])
+}
+
+class Normalizer {
+  readonly #document: Document
+  readonly #legacy: boolean
+  readonly #visited = new WeakSet<object>()
+
+  constructor({ document, legacy }: NormalizerOptions) {
+    this.#document = document
+    this.#legacy = legacy
+  }
+
+  /**
+   * Rewrites the schemas of the document in place to what the converters read, once per object. Examples, defaults,
+   * enum values, links and `x-` extensions stay as written.
+   */
+  normalize(): void {
+    this.#walk(this.#document, false)
+  }
+
+  // `inMap` is true while `node` is a map whose keys are names the author chose.
+  #walk(node: unknown, inMap: boolean): void {
+    if (!node || typeof node !== 'object' || this.#visited.has(node)) return
+    this.#visited.add(node)
+    if (!Array.isArray(node) && !inMap) this.#normalizeSchema(node as Record<string, unknown>)
+
+    for (const [child, childIsMap] of childNodes(node, inMap)) this.#walk(child, childIsMap)
+  }
+
+  // The upgrade turns a boolean `exclusiveMinimum` or `exclusiveMaximum` from 3.0 into a number, so one left over comes
+  // from a 3.1 document, where it means nothing. In a document upgraded from 3.0, a nullable `enum` gains `null`, so the
+  // 3.1 reading of an `enum` without it does not apply. The `allOf` fragments gain it too, since they merge into one enum.
+  #normalizeSchema(schema: Record<string, unknown>): void {
+    if (typeof schema.exclusiveMinimum === 'boolean') delete schema.exclusiveMinimum
+    if (typeof schema.exclusiveMaximum === 'boolean') delete schema.exclusiveMaximum
+    if (!this.#legacy) return
+
+    if (this.#isNullableEnum(schema)) addNullToEnum(schema)
+    if (hasNullType(schema.type) && Array.isArray(schema.allOf)) {
+      for (const fragment of schema.allOf) addNullToEnum(fragment)
+    }
+  }
+
+  // In 3.0 `nullable` allows `null` whatever the `enum` lists, and a `oneOf` or `anyOf` with an `enum` is nullable when a
+  // member is. An array-only type is left out, since the converter moves its `enum` into `items` and `null` would make
+  // the items nullable.
+  #isNullableEnum(schema: Record<string, unknown>): boolean {
+    if (hasNullType(schema.type)) return !isArrayOnly(schema.type)
+    const members = [schema.oneOf, schema.anyOf].flatMap((list) => (Array.isArray(list) ? list : []))
+    if (!members.length) return false
+    if (allowsNull(schema)) return true
+
+    return members.some((member) => allowsNull(isReference(member) ? readPointer(this.#document, member.$ref) : member))
+  }
+}
+
+function createNormalizer(options: NormalizerOptions): Normalizer {
+  return new Normalizer(options)
 }
 
 /**
@@ -139,7 +151,7 @@ export function upgradeDocument(raw: Record<string, unknown>): Document {
   const legacy = /^(2|3\.0)(\.|$)/.test(String(declared))
   try {
     const document = upgrade(raw, '3.1') as Document
-    normalizeKeywords(document, { legacy, document, visited: new WeakSet() })
+    createNormalizer({ document, legacy }).normalize()
     if (legacy) markLegacyDocument(document)
     return document
   } catch (error) {
