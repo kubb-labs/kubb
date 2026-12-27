@@ -150,6 +150,33 @@ describe('schema diagnostics during parse', () => {
     expect(pointers).toStrictEqual(['#/components/schemas/Pet/oneOf/0', '#/components/schemas/Pet/oneOf/1'])
   })
 
+  it('reports each tuple item at the prefixItems entry it comes from', async () => {
+    const tupleSpec = {
+      openapi: '3.1.0',
+      info: { title: 'Pets', version: '1.0.0' },
+      paths: {},
+      components: {
+        schemas: {
+          Pair: {
+            type: 'array',
+            prefixItems: [
+              { type: 'string', deprecated: true },
+              { type: 'object', properties: { id: { type: 'string', deprecated: true } } },
+            ],
+          },
+        },
+      },
+    }
+    const source = JSON.stringify(tupleSpec)
+    const locations = (await collect(tupleSpec)).filter(Diagnostics.isProblem).map((diagnostic) => diagnostic.location)
+
+    expect(locations).toStrictEqual([
+      { kind: 'schema', pointer: '#/components/schemas/Pair/prefixItems/0' },
+      { kind: 'schema', pointer: '#/components/schemas/Pair/prefixItems/1/properties/id' },
+    ])
+    for (const location of locations) expect(adapterOas().locate?.(source, location!)).toBeDefined()
+  })
+
   it('does not warn on any format the parser handles', async () => {
     const handled = [...Object.keys(formatMap), ...specialCasedFormats]
     const properties = Object.fromEntries(handled.map((format, index) => [`field${index}`, { type: 'string', format }]))
