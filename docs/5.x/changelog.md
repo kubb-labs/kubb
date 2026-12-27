@@ -18,9 +18,9 @@ outline: 2
 - Add `assertTree(node)` to check the tree an adapter returns, such as for a ref to a missing schema. See [Test an adapter](/docs/5.x/reference/kit/adapters#test-an-adapter). ([#5073](https://github.com/kubb-labs/kubb/pull/5073))
 - Add `snapshotTree(node)` to turn that tree into a short object for a snapshot test. ([#5073](https://github.com/kubb-labs/kubb/pull/5073))
 - Write an adapter with only `match` and `parse` (experimental). Kubb reads the spec and bundles its `$ref`s. See [Adapter definition](/docs/5.x/reference/kit/adapters#adapter-definition). ([#5076](https://github.com/kubb-labs/kubb/pull/5076))
-- Define a parser with `setup`, `match`, `parse` and `print` directly on `defineExtension`, like a plugin and an adapter. `match` replaces `extNames`. See [Parser definition](/docs/5.x/reference/kit/parsers#parser-definition). ([#5077](https://github.com/kubb-labs/kubb/pull/5077))
+- Define a parser with `setup`, `match`, `parse` and `print` directly on `defineExtension`, like a plugin and an adapter. This replaces `build` and `defineParser`, which are removed: move what `build` returned to the definition. `match` replaces `extNames`. See [Parser definition](/docs/5.x/reference/kit/parsers#parser-definition). ([#5077](https://github.com/kubb-labs/kubb/pull/5077))
 - Add `defineStorage`, `defineRenderer` and `definePrinter`, named like `defineExtension`. They replace `createStorage`, `createRenderer` and `createPrinter`, which still work until v6. ([#5077](https://github.com/kubb-labs/kubb/pull/5077))
-- Type an adapter with `AdapterType`, like `PluginType` for a plugin. ([#5076](https://github.com/kubb-labs/kubb/pull/5076))
+- Type an adapter with `AdapterType`, like `PluginType` for a plugin. It replaces `AdapterFactoryOptions`, which is deprecated. ([#5076](https://github.com/kubb-labs/kubb/pull/5076))
 - Add `macroRootEnums` and `macroCamelCasePathParams`. See [`ast.macro`](/docs/5.x/reference/kit/ast#macros). ([#5076](https://github.com/kubb-labs/kubb/pull/5076))
 
 ### @kubb/adapter-oas
