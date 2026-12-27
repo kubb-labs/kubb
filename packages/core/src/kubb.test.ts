@@ -11,6 +11,7 @@ import { defineExtension } from './extension.ts'
 import type { Config, KubbHooks, UserConfig } from './types.ts'
 import type { Adapter } from './adapter.ts'
 import type { Filter, Plugin } from './plugin.ts'
+import type { Parser } from './parser.ts'
 import { fsStorage } from './storages/fsStorage.ts'
 import { memoryStorage } from './storages/memoryStorage.ts'
 import { createHarness, type Harness } from './harness/harness.ts'
@@ -183,6 +184,57 @@ describe('createKubb', () => {
     expect(files.filter(({ path }) => path.startsWith('/gen/')).map(({ path, sources }) => ({ path, code: sources[0]?.nodes }))).toEqual([
       { path: '/gen/clients/pet.ts', code: [{ kind: 'Text', value: 'type Pet = {}' }] },
     ])
+  })
+
+  it('lets only the selected parser rewrite a file that two parsers match', async () => {
+    const [first, second] = (['a.ts', 'b.ts'] as const).map((baseName) => ast.factory.createFile({ path: `/gen/${baseName}`, baseName, sources: [] }))
+    const injector = defineExtension({
+      kind: 'plugin',
+      meta: { name: 'injector' },
+      hooks: {
+        'kubb:plugin:setup'(ctx) {
+          ctx.injectFile(first!)
+          ctx.injectFile(second!)
+        },
+      },
+    })()
+    const createParser = (name: string, match: Parser['match']) =>
+      defineExtension({
+        kind: 'parser',
+        meta: { name },
+        match,
+        parse: () => '',
+        print: () => '',
+        inline: (files) => ({
+          files: files.map((file) => ({ ...file, sources: [ast.factory.createSource({ nodes: [ast.factory.createText(name)] })] })),
+          virtualPaths: ['/gen/virtual.ts'],
+          problems: files.map(({ path }) => ({ path, message: name })),
+        }),
+      })()
+    const parsers = [createParser('broad', () => true), createParser('narrow', (file) => file.path === '/gen/b.ts')]
+
+    const { files, diagnostics } = await createKubb(makeConfig({ plugins: [injector] as unknown as Array<Plugin>, parsers }), {
+      hooks: new Hookable<KubbHooks>(),
+    }).safeBuild()
+
+    const problem = diagnostics.find(({ code }) => code === Diagnostics.code.inlineFailed)
+    expect(files.map(({ path, sources }) => [path, sources.length])).toEqual(
+      expect.arrayContaining([
+        ['/gen/a.ts', 1],
+        ['/gen/b.ts', 1],
+      ]),
+    )
+    expect(problem).toMatchObject({ message: '/gen/a.ts: broad\n/gen/b.ts: narrow' })
+  })
+
+  it('fails the build when settle rejects with a warning', async () => {
+    const settle = async () => {
+      throw new Diagnostics.Error({ code: Diagnostics.code.adapterFailed, severity: 'warning', message: 'check failed' })
+    }
+
+    const { diagnostics } = await createKubb(makeConfig({ adapter: { ...createMockedAdapter(), settle } }), { hooks: new Hookable<KubbHooks>() }).safeBuild()
+
+    expect(diagnostics).toContainEqual(expect.objectContaining({ severity: 'error', message: 'check failed' }))
   })
 
   it('reports a crash in inline or settle with the extension that threw it', async () => {

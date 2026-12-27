@@ -445,6 +445,7 @@ export class Driver {
   async run(): Promise<{ diagnostics: Array<Diagnostic> }> {
     const { hooks, config, fileManager } = this
     const diagnostics: Array<Diagnostic> = []
+
     // Make `diagnostics` the active sink so deep code (adapter parse, generators) can
     // report into this run via `Diagnostics.report`.
     return Diagnostics.scope(
@@ -539,14 +540,14 @@ export class Driver {
     )
   }
 
-  // Reports a crash and returns `false` instead of throwing it, since a failed build settles the adapter too.
+  // Reports a rejection, always as an error, and returns `false` instead of throwing, since a failed build settles the adapter too.
   async #settleAdapter(): Promise<boolean> {
     if (!this.adapter?.settle) return true
     try {
       await this.adapter.settle()
       return true
     } catch (error) {
-      Diagnostics.report(Diagnostics.fromExtension(error, { kind: 'adapter', extension: this.adapter }))
+      Diagnostics.report({ ...Diagnostics.fromExtension(error, { kind: 'adapter', extension: this.adapter }), severity: 'error' })
       return false
     }
   }
@@ -557,7 +558,7 @@ export class Driver {
    */
   #inlineFiles(): void {
     const all = this.fileManager.files
-    const parserOf = new Map(all.map((file) => [file, findParser({ parsers: this.config.parsers, file })]))
+    const parserOf = new Map(all.map((file) => [file.path, findParser({ parsers: this.config.parsers, file })]))
     const files: Array<FileNode> = []
     const virtual = new Set<string>()
     const problems: Array<{ path: string; message: string }> = []
@@ -569,12 +570,17 @@ export class Driver {
 
     for (const parser of new Set(parserOf.values())) {
       const inline = parser?.inline
-      if (parser && typeof inline === 'function') add(runParser(parser, () => inline.call(parser, all)))
+      if (!parser || typeof inline !== 'function') continue
+
+      const result = runParser(parser, () => inline.call(parser, all))
+      // Several parsers can match a file, and only the selected one may rewrite it.
+      const isOwn = ({ path }: { path: string }) => parserOf.get(path) === parser || result.virtualPaths.includes(path)
+      add({ ...result, files: result.files.filter(isOwn), problems: result.problems.filter(isOwn) })
     }
     // Deprecated: a file whose parser's `inline` is an `InlineLanguage` object goes through the shared resolver, with the
     // virtual files it reads. Removed in Kubb v6, with `languageOf` below.
-    const legacy = all.filter((file) => virtual.has(file.path) || typeof parserOf.get(file)?.inline !== 'function')
-    add(ast.file.inline(legacy, { language: (file) => languageOf(parserOf.get(file)) }))
+    const legacy = all.filter((file) => virtual.has(file.path) || typeof parserOf.get(file.path)?.inline !== 'function')
+    add(ast.file.inline(legacy, { language: (file) => languageOf(parserOf.get(file.path)) }))
 
     const virtualPaths = [...virtual]
     if (virtualPaths.length === 0) return

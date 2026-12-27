@@ -13,7 +13,8 @@ export type Parser<TMeta extends object = object, TNode = unknown, TOptions exte
   options?: TOptions
   /**
    * Tells whether this parser prints the file. When several parsers match, the last one in the config wins. A file no
-   * parser matches is written as its sources, joined.
+   * parser matches is written as its sources, joined. Kubb calls it again after `inline`, which can change `imports` and
+   * `sources`, so check the path or `meta` instead.
    *
    * @example
    * `(file) => file.extname === '.md'`
