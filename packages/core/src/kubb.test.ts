@@ -204,11 +204,13 @@ describe('createKubb', () => {
     })()
     const config = makeConfig({ plugins: [injector] as unknown as Array<Plugin>, parsers: [parser] })
 
-    const { diagnostics } = await createKubb(
-      { ...config, adapter: { ...config.adapter!, settle: async () => crash() } },
-      { hooks: new Hookable<KubbHooks>() },
-    ).safeBuild()
+    const hooks = new Hookable<KubbHooks>()
+    const onBuildEnd = vi.fn()
+    hooks.hook('kubb:build:end', onBuildEnd)
 
+    const { diagnostics } = await createKubb({ ...config, adapter: { ...config.adapter!, settle: async () => crash() } }, { hooks }).safeBuild()
+
+    expect(onBuildEnd).not.toHaveBeenCalled()
     expect(
       diagnostics
         .filter(({ severity }) => severity === 'error')

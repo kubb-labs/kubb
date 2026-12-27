@@ -526,8 +526,8 @@ export class Driver {
             config,
           })
 
-          await this.#settleAdapter()
-          await hooks.callHook('kubb:build:end', { files: this.fileManager.files, config, outputDir: outputRoot })
+          const isSettled = await this.#settleAdapter()
+          if (isSettled) await hooks.callHook('kubb:build:end', { files: this.fileManager.files, config, outputDir: outputRoot })
 
           return { diagnostics: Diagnostics.dedupe(this.#withoutIgnored(diagnostics)) }
         } catch (caughtError) {
@@ -539,13 +539,15 @@ export class Driver {
     )
   }
 
-  // Reports a crash instead of throwing it, since a failed build settles the adapter too.
-  async #settleAdapter(): Promise<void> {
-    if (!this.adapter?.settle) return
+  // Reports a crash and returns `false` instead of throwing it, since a failed build settles the adapter too.
+  async #settleAdapter(): Promise<boolean> {
+    if (!this.adapter?.settle) return true
     try {
       await this.adapter.settle()
+      return true
     } catch (error) {
       Diagnostics.report(Diagnostics.fromExtension(error, { kind: 'adapter', extension: this.adapter }))
+      return false
     }
   }
 

@@ -120,7 +120,8 @@ export type Adapter<TOptions extends AdapterType = AdapterType> = {
   validate: (input: string, options?: AdapterValidateOptions) => Promise<void>
   /**
    * Waits for work `parse` left running alongside generation, such as spec validation in a worker thread.
-   * Kubb awaits it before `kubb:build:end`, inside the build's diagnostics scope. Must not reject.
+   * Kubb awaits it before `kubb:build:end`, inside the build's diagnostics scope. A rejection fails the build, and
+   * `kubb:build:end` does not run.
    */
   settle?: () => Promise<void>
   /**
