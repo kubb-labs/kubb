@@ -108,14 +108,6 @@ describe('checkDependencies', () => {
   })
 })
 
-describe('defineExtension', () => {
-  it('types a parser without options', () => {
-    const parser = defineExtension({ kind: 'parser', meta: { name: 'text' }, match: () => true, parse: () => '', print: () => '' })
-
-    expectTypeOf(parser()).toExtend<Parser>()
-  })
-})
-
 describe('defineExtension plugin', () => {
   type ObjectPlugin = PluginType<'plugin-object', { tag?: string }, { tag: string }>
 

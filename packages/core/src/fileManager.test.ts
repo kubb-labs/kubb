@@ -123,9 +123,7 @@ describe('FileManager', () => {
       const mockParse = vi.fn().mockResolvedValue('// formatted\nconst a = 1')
       const parser = {
         name: 'ts',
-        type: 'parser' as const,
         match: (item: FileNode) => item.extname === '.ts',
-        install: vi.fn(),
         parse: mockParse,
         print: vi.fn().mockReturnValue(''),
       }
@@ -152,9 +150,7 @@ describe('FileManager', () => {
         const parse = vi.fn().mockReturnValue('SHOULD NOT RUN')
         const parser = {
           name: 'ts',
-          type: 'parser' as const,
           match: (item: FileNode) => item.extname === '.ts',
-          install: vi.fn(),
           parse,
           print: vi.fn().mockReturnValue(''),
         }
