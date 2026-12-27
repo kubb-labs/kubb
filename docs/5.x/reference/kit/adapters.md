@@ -22,6 +22,9 @@ An adapter turns a spec into the [`InputNode`](/docs/5.x/reference/kit/ast#node-
 
 Write `match` and `parse`. Kubb reads the file or URL, bundles the `$ref`s to other files under the [security rules](/docs/5.x/reference/security), caches the result, and finds the line of a problem.
 
+> [!WARNING]
+> This form is experimental and can change in a minor release. For a stable one, use [`build`](#build).
+
 ```typescript [adapterEvents.ts]
 import { ast, defineExtension } from 'kubb/kit'
 
@@ -39,23 +42,42 @@ export const adapterEvents = defineExtension({
 })
 ```
 
-| Member     | Required | Purpose                                                                                                                                                        |
-| ---------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `match`    | Yes      | Returns `true` for a spec this adapter reads. Otherwise the build stops with [`KUBB_INVALID_DOCUMENT`](/docs/5.x/reference/diagnostics#kubb-invalid-document). |
-| `parse`    | Yes      | Gets `{ document, options, waitUntil }` and returns `schemas`, `operations` and `meta`, each optional.                                                         |
-| `read`     | No       | Turns the text into data, for a format that is not YAML or JSON, such as GraphQL. Kubb then follows no `$ref` to another file and finds no line.               |
-| `upgrade`  | No       | Turns an older version of the spec into the one `parse` reads.                                                                                                 |
-| `setup`    | No       | Resolves the user's options. Every adapter also gets a `macros` option.                                                                                        |
-| `validate` | No       | Checks the document for [`kubb validate`](/docs/5.x/reference/commands/validate). Throws when `throwOnError` is set.                                           |
+::field-group
+
+:::field{name="match" type="(value: Record<string, unknown>) => boolean" required}
+Returns `true` for a spec this adapter reads. Otherwise the build stops with [`KUBB_INVALID_DOCUMENT`](/docs/5.x/reference/diagnostics#kubb-invalid-document).
+:::
+
+:::field{name="parse" type="(context: AdapterContext) => PossiblePromise<Partial<InputNode>>" required}
+Gets `{ document, options, waitUntil }` and returns `schemas`, `operations` and `meta`, each optional.
+:::
+
+:::field{name="read" type="(text: string) => unknown"}
+Turns the text into data, for a format that is not YAML or JSON, such as GraphQL. Kubb then follows no `$ref` to another file and finds no line.
+:::
+
+:::field{name="upgrade" type="(value: Record<string, unknown>) => PossiblePromise<TDocument>"}
+Turns an older version of the spec into the one `parse` reads.
+:::
+
+:::field{name="setup" type="(options: TOptions) => TResolvedOptions"}
+Resolves the user's options. Kubb adds a `macros` option to them.
+:::
+
+:::field{name="validate" type="(context: { document, throwOnError? }) => Promise<void>"}
+Checks the document for [`kubb validate`](/docs/5.x/reference/commands/validate). Throws on a problem when `throwOnError` is set. Without `validate`, the command only checks that the spec parses and `match` accepts it.
+:::
+
+::
 
 ### Document {#document}
 
 `document.value` is the whole spec. Two methods read parts of it:
 
-| Method             | Returns                                                                                                                                                                                       |
-| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `entries(pointer)` | The items of a map as `{ key, name, value, pointer }`, with each `$ref` followed. Empty without that map.                                                                                     |
-| `resolve(ref)`     | The target of a `#/...` ref as `{ name, value, pointer }`. A ref without a target reports [`KUBB_REF_NOT_FOUND`](/docs/5.x/reference/diagnostics#kubb-ref-not-found) and returns `undefined`. |
+| Method             | Returns                                                                                                                                                                                                                  |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `entries(pointer)` | The items of a map as `{ key, name, value, pointer }`, with every `$ref` followed. Empty without that map.                                                                                                               |
+| `resolve(ref)`     | The target of a `#/...` ref as `{ name, value, pointer }`. A ref without a target reports [`KUBB_REF_NOT_FOUND`](/docs/5.x/reference/diagnostics#kubb-ref-not-found) and returns `undefined`, or throws outside a build. |
 
 `waitUntil(promise)` keeps the build open for work next to `parse`, such as a check in a worker. The promise must not reject.
 
@@ -96,7 +118,7 @@ export const adapterCustom = defineExtension<AdapterFactoryOptions<'custom', { s
 
 ## Test an adapter {#test-an-adapter}
 
-Two helpers test the `node` your `parse` returns. A build runs neither.
+Two helpers test the `node` that calling the adapter's `parse` returns. A build runs neither.
 
 ```typescript [adapterEvents.test.ts]
 import { assertTree, snapshotTree } from 'kubb/kit'

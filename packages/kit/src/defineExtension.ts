@@ -73,7 +73,7 @@ function defineSpecAdapter(definition: SpecAdapterDefinition): unknown {
  * defines itself. The setup context also gets kit's setup composables as methods.
  *
  * For `kind: 'adapter'` it also takes `match` and `parse` in place of `build`. Kit then reads the spec, and every such
- * adapter gets a `macros` option.
+ * adapter gets a `macros` option. This form is experimental and can change in a minor release.
  */
 export const defineExtension = ((definition: { kind: string } & Partial<KitPluginDefinition>) => {
   if (definition.kind === 'adapter' && 'parse' in definition) return defineSpecAdapter(definition as unknown as SpecAdapterDefinition)

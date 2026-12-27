@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url'
 import { ast, defineExtension, macroRootEnums } from '@kubb/kit'
 import type { AdapterFactoryOptions } from '@kubb/kit'
 import { describe, expect, expectTypeOf, it, vi } from 'vitest'
@@ -65,20 +66,50 @@ describe('defineExtension with match and parse', () => {
     await expect(adapterLines.parse({ type: 'data', data: '!' })).rejects.toMatchObject({ diagnostic: { code: 'KUBB_INVALID_DOCUMENT' } })
   })
 
+  it('awaits an async read and upgrade, and reports a failed read', async () => {
+    const adapter = defineExtension({
+      kind: 'adapter',
+      meta,
+      read: async (text) => JSON.parse(text),
+      match: (value) => 'names' in value,
+      upgrade: async ({ names }) => ({ list: names }),
+      parse: ({ document }) => ({
+        schemas: document.resolve<Array<string>>('#/list')!.value.map((name) => ast.factory.createSchema({ type: 'string', name })),
+      }),
+    })()
+    const { node } = await adapter.parse({ type: 'data', data: '{ "names": ["a"] }' })
+
+    expect(node.schemas.map((schema) => schema.name)).toStrictEqual(['a'])
+    await expect(adapter.parse({ type: 'data', data: '!' })).rejects.toMatchObject({ diagnostic: { code: 'KUBB_INVALID_DOCUMENT' } })
+  })
+
+  it('passes the upgraded document and throwOnError to validate', async () => {
+    const validate = vi.fn(async () => {})
+    const adapter = defineExtension({ kind: 'adapter', meta, match: () => true, upgrade: () => ({ upgraded: true }), parse: () => ({}), validate })()
+    await adapter.validate(fileURLToPath(new URL('../../package.json', import.meta.url)), { throwOnError: true })
+
+    expect(validate).toHaveBeenCalledExactlyOnceWith({ document: expect.objectContaining({ value: { upgraded: true } }), throwOnError: true })
+  })
+
   it('awaits the work passed to waitUntil in settle', async () => {
+    const work = Promise.withResolvers<void>()
     const done = vi.fn()
     const adapter = defineExtension({
       kind: 'adapter',
       meta,
       match: () => true,
       parse({ waitUntil }) {
-        waitUntil(Promise.resolve().then(done))
+        waitUntil(work.promise)
         return {}
       },
     })()
     await adapter.parse({ type: 'data', data: {} })
-    await adapter.settle?.()
+    const settled = adapter.settle?.().then(done)
+    await new Promise(setImmediate)
 
+    expect(done).not.toHaveBeenCalled()
+    work.resolve()
+    await settled
     expect(done).toHaveBeenCalledOnce()
   })
 

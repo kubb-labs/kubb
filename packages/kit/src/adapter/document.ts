@@ -1,4 +1,5 @@
-import { escapePointerToken, isRecord, readPointer, unescapePointerToken } from '@internals/utils'
+import { escapePointerToken, isRecord, readPointer } from '@internals/utils'
+import { ast } from '@kubb/ast'
 import { type Diagnostic, Diagnostics } from '@kubb/core'
 
 /**
@@ -20,12 +21,13 @@ export type AdapterDocument<TDocument = unknown> = {
    */
   readonly value: TDocument
   /**
-   * Follows a `#/...` ref, and the refs it leads to. A ref without a target reports `KUBB_REF_NOT_FOUND` and returns `undefined`.
+   * Follows a `#/...` ref, and the refs it leads to. A ref without a target reports `KUBB_REF_NOT_FOUND` and
+   * returns `undefined`. Outside a build it throws.
    */
   resolve<TValue = unknown>(ref: string): DocumentTarget<TValue> | undefined
   /**
-   * Lists the items of the map at `pointer`, such as `#/channels`. It is empty when the spec has no such map, and leaves out
-   * an item whose `$ref` has no target.
+   * Lists the items of the map at `pointer`, such as `#/channels`. It is empty when the spec has no such map. An item
+   * whose `$ref` has no target is reported like in `resolve`, and left out.
    */
   entries<TValue = unknown>(pointer: string): Array<DocumentEntry<TValue>>
 }
@@ -42,15 +44,8 @@ class SpecDocument<TDocument> implements AdapterDocument<TDocument> {
   }
 
   resolve<TValue = unknown>(ref: string): DocumentTarget<TValue> | undefined {
-    const seen = new Set<string>()
-    for (let pointer: string | undefined = ref; pointer?.startsWith('#') && !seen.has(pointer);) {
-      seen.add(pointer)
-      const value = readPointer(this.value, pointer)
-      if (value === undefined) break
-      const next = getRef(value)
-      if (!next) return { name: unescapePointerToken(decodeURIComponent(pointer.slice(pointer.lastIndexOf('/') + 1))), pointer, value: value as TValue }
-      pointer = next
-    }
+    const target = this.#find(ref)
+    if (target) return target as DocumentTarget<TValue>
 
     const diagnostic: Diagnostic = {
       code: Diagnostics.code.refNotFound,
@@ -64,14 +59,29 @@ class SpecDocument<TDocument> implements AdapterDocument<TDocument> {
   }
 
   entries<TValue = unknown>(pointer: string): Array<DocumentEntry<TValue>> {
-    const map = readPointer(this.value, pointer)
-    if (!isRecord(map)) return []
+    const map = this.#find(pointer)
+    if (!map || !isRecord(map.value)) return []
 
-    return Object.entries(map).flatMap(([key, value]) => {
+    return Object.entries(map.value).flatMap(([key, value]) => {
       const ref = getRef(value)
-      const target = ref ? this.resolve<TValue>(ref) : { name: key, pointer: `${pointer}/${escapePointerToken(key)}`, value: value as TValue }
+      const target = ref ? this.resolve<TValue>(ref) : { name: key, pointer: `${map.pointer}/${escapePointerToken(key)}`, value: value as TValue }
       return target ? [{ key, ...target }] : []
     })
+  }
+
+  // `parents` holds the refs that led here, so a loop ends without a target.
+  #find(ref: string, parents: ReadonlyArray<string> = []): DocumentTarget | undefined {
+    if (!ref.startsWith('#') || parents.includes(ref)) return undefined
+    const path = [...parents, ref]
+    const value = readPointer(this.value, ref)
+    const next = getRef(value)
+    if (next) return this.#find(next, path)
+    if (value !== undefined) return { name: ast.ref.getName(ref), pointer: ref, value }
+
+    // A ref in the middle of the path moves the rest of it, such as a channel that is a `$ref` itself.
+    const at = ref.lastIndexOf('/')
+    const parent = at > 0 ? this.#find(ref.slice(0, at), path) : undefined
+    return parent ? this.#find(`${parent.pointer}${ref.slice(at)}`, path) : undefined
   }
 }
 

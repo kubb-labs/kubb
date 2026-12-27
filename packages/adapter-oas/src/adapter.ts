@@ -23,7 +23,7 @@ import type { AdapterOas, AdapterOasResolvedOptions, Document, SchemaObject } fr
 export const adapterOasName = 'oas' satisfies AdapterOas['name']
 
 function parseInput({ document: { value: document }, options }: Pick<AdapterContext<AdapterOas>, 'document' | 'options'>): Partial<ast.InputNode> {
-  const { contentType, server, discriminator, enums, pathParamsCasing } = options
+  const { contentType, server, discriminator } = options
   const refs = createRefs(document)
   const { schemas, renames, pointers } = getSchemas(document, { contentType }, refs)
   const parseSchema = createSchemaParser({ document, refs, renames, options, discriminatorMode: discriminator }).parse
@@ -47,11 +47,14 @@ function parseInput({ document: { value: document }, options }: Pick<AdapterCont
     schemas: schemaNodes,
     meta: toInputMeta({ document, server, authSchemes: toAuthSchemes(document.components?.securitySchemes, refs) }),
   })
-  const macros = [pathParamsCasing === 'camelcase' && macroCamelCasePathParams, enums === 'root' && macroRootEnums].filter((macro) => macro !== false)
-  const node = ast.macro.apply(input, macros)
+  const node = ast.macro.apply(input, getMacros(options))
 
   // The enums are out by now, so one that an alias copies or a discriminator replaces keeps its place in the output.
   return { ...node, schemas: resolveSchemaNodes({ schemas: node.schemas, aliases, discriminatorChildMap }) }
+}
+
+function getMacros({ pathParamsCasing, enums }: Pick<AdapterOasResolvedOptions, 'pathParamsCasing' | 'enums'>): Array<ast.Macro> {
+  return [...(pathParamsCasing === 'camelcase' ? [macroCamelCasePathParams] : []), ...(enums === 'root' ? [macroRootEnums] : [])]
 }
 
 /**

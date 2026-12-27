@@ -28,6 +28,8 @@ export type AdapterContext<T extends AdapterFactoryOptions = AdapterFactoryOptio
 /**
  * An adapter that returns only the parts of the tree. Kit reads the file or URL, bundles its `$ref`s, finds the line of a
  * problem and caches the result.
+ *
+ * @experimental It can change in a minor release.
  */
 export type SpecAdapterDefinition<T extends AdapterFactoryOptions = AdapterFactoryOptions> = {
   meta: ExtensionMeta<T['name']>
@@ -46,8 +48,9 @@ export type SpecAdapterDefinition<T extends AdapterFactoryOptions = AdapterFacto
   read?(text: string): unknown
   /**
    * Turns the spec into the version `parse` reads, such as OpenAPI 3.0 into 3.1. It may change `value` in place.
+   * Next to `read`, inline data that is not a string is the user's own object, so copy it first.
    */
-  upgrade?(value: Record<string, unknown>): T['document']
+  upgrade?(value: Record<string, unknown>): PossiblePromise<T['document']>
   /**
    * Returns the parts of the `InputNode`: `schemas`, `operations` and `meta`.
    */
@@ -171,7 +174,7 @@ class SpecAdapter<T extends AdapterFactoryOptions> implements Omit<Adapter<T>, '
       })
     }
 
-    return createDocument<T['document']>(upgrade ? upgrade(value as Record<string, unknown>) : value)
+    return createDocument<T['document']>(upgrade ? await upgrade(value as Record<string, unknown>) : value)
   }
 }
 

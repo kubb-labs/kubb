@@ -19,6 +19,13 @@ describe('macroRootEnums', () => {
     expect(ast.macro.apply(input, [macroRootEnums])).toBe(input)
   })
 
+  it('escapes the name in the ref', () => {
+    const { schemas } = ast.macro.apply(ast.factory.createInput({ schemas: [objectWith('Pet', 'status', stringEnum(['active'], 'a/b'))] }), [macroRootEnums])
+    const status = ast.schema.narrow(schemas[1], 'object')?.properties[0]?.schema
+
+    expect(ast.ref.getName(ast.schema.narrow(status, 'ref')!.ref!)).toBe('a/b')
+  })
+
   it('moves an enum to the top level once and refers to it from each place', () => {
     const pet = objectWith('Pet', 'status', stringEnum(['active', 'inactive'], 'PetStatusEnum'))
     const order = objectWith('Order', 'status', stringEnum(['active', 'inactive'], 'PetStatusEnum'))

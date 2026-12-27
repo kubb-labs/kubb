@@ -20,17 +20,22 @@ export function unescapePointerToken(token: string): string {
 
 /**
  * Reads the value a local `#/...` pointer names in `root`. Returns `undefined` for a pointer that names nothing, or that
- * holds a malformed `%` escape.
+ * holds a malformed `%` escape. A key that matches as written wins over its percent-decoded form, and an extra `/` is ignored.
  */
 export function readPointer(root: unknown, pointer: string): unknown {
   try {
-    // Split before decoding so an encoded `%2F` stays inside its token, then unescape `~1` and `~0` (RFC 6901).
     return pointer
-      .slice(1)
+      .replace(/^#\/?/, '')
       .split('/')
-      .filter(Boolean)
-      .map((token) => unescapePointerToken(decodeURIComponent(token)))
-      .reduce((value: unknown, key) => (value != null && Object.hasOwn(value, key) ? (value as Record<string, unknown>)[key] : undefined), root)
+      .reduce((value: unknown, token) => {
+        if (value == null) return undefined
+        const literal = unescapePointerToken(token)
+        if (!token && !Object.hasOwn(value, token)) return value
+        // Decode after the split, so an encoded `%2F` stays inside its token, then unescape `~1` and `~0` (RFC 6901).
+        const key = Object.hasOwn(value, literal) ? literal : unescapePointerToken(decodeURIComponent(token))
+
+        return Object.hasOwn(value, key) ? (value as Record<string, unknown>)[key] : undefined
+      }, root)
   } catch {
     return undefined
   }

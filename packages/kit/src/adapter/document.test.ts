@@ -12,6 +12,13 @@ describe('createDocument', () => {
     expect(document.resolve('#/channels/first')).toStrictEqual({ name: 'a/b', pointer: '#/channels/a~1b', value: { address: 'x' } })
   })
 
+  it.each(['', '100%', '%41', 'a b', 'a/b'])('resolves the pointer entries gives the key "%s"', (key) => {
+    const named = createDocument({ channels: { [key]: { address: 'x' }, A: { address: 'other' } } })
+    const pointer = named.entries('#/channels')[0]!.pointer
+
+    expect(named.resolve(pointer)).toMatchObject({ pointer, value: { address: 'x' } })
+  })
+
   it.each(['#/nope', '#/loop', './other.yaml'])('throws KUBB_REF_NOT_FOUND for %s outside a build', (ref) => {
     expect(() => document.resolve(ref)).toThrow(expect.objectContaining({ diagnostic: expect.objectContaining({ code: 'KUBB_REF_NOT_FOUND' }) }))
   })
@@ -29,6 +36,17 @@ describe('createDocument', () => {
       ['second', '#/channels/a~1b'],
     ])
     expect(reported).toMatchObject([{ code: 'KUBB_REF_NOT_FOUND', location: { pointer: '#/nope' } }])
+  })
+
+  it('follows a ref in the middle of a path', () => {
+    const nested = createDocument({
+      channels: { signup: { $ref: '#/components/channels/signup' } },
+      components: { channels: { signup: { messages: { created: { payload: 1 } } } } },
+    })
+    const pointer = '#/components/channels/signup/messages/created'
+
+    expect(nested.resolve('#/channels/signup/messages/created')).toStrictEqual({ name: 'created', pointer, value: { payload: 1 } })
+    expect(nested.entries('#/channels/signup/messages')).toStrictEqual([{ key: 'created', name: 'created', pointer, value: { payload: 1 } }])
   })
 
   it('returns no entries for a map the spec does not have', () => {

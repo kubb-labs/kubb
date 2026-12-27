@@ -227,7 +227,7 @@ export async function loadText(
   const text =
     source.type === 'path' ? await readSource(source.path, { signal, fetch: harness && ((url, init) => harness.fetch(url, init)) }) : (source.data as string)
   try {
-    return read(text)
+    return await read(text)
   } catch (error) {
     throw toParseError({
       message: `Cannot parse ${source.type === 'path' ? redactUrl(source.path) : 'the inline `input` string'}`,

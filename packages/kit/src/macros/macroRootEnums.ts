@@ -1,3 +1,4 @@
+import { escapePointerToken } from '@internals/utils'
 import { ast } from '@kubb/ast'
 import type { InputNode, SchemaNode } from '@kubb/ast'
 import { defineMacro } from '../authoring.ts'
@@ -39,7 +40,7 @@ export const macroRootEnums = defineMacro({
         return ast.factory.createSchema({
           type: 'ref',
           name: schema.name,
-          ref: `#/components/schemas/${schema.name}`,
+          ref: `#/components/schemas/${escapePointerToken(schema.name)}`,
           optional: schema.optional,
           nullish: schema.nullish,
           readOnly: schema.readOnly,
