@@ -104,7 +104,9 @@ schemas:
           - $Tree
 ```
 
-`$Tree` is a ref to `Tree`, and `parent?` is an optional property. In a property name, a `?` is written as `\?` and a `\` as `\\`. The summary leaves out each value that follows from the type of a schema or from the property that holds it. It also leaves out the `pointer` of every node, the schema a ref embeds, and the empty `parameters`, `content`, `tags` and `keysToOmit` of an operation.
+`$Tree` is a ref to `Tree`, and `parent?` is an optional property. In a property name, a `?` is written as `\?` and a `\` as `\\`. The summary leaves out each value that follows from the type of a schema or from the property that holds it. It also leaves out the `kind` and `pointer` of every node, the schema a ref embeds, and the empty `parameters`, `content`, `tags` and `keysToOmit` of an operation.
+
+Two changes do not show in a snapshot. A schema without a `name` looks the same as one with the name its property gives it, and `toMatchSnapshot` sorts the properties by name.
 
 ## Adapter naming {#adapter-naming}
 

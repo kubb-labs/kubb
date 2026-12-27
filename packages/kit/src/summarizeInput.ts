@@ -100,7 +100,8 @@ function summarizeSchema({ node, derived = {} }: { node: ast.SchemaNode; derived
  *
  * - `$Pet` is a ref to `Pet`, and `name?` is an optional property. In a property name, a `?` is written as `\?` and a `\` as `\\`.
  * - A field is left out when its value follows from the type of the schema or from the property that holds it.
- * - The `pointer` of every node, the schema a ref embeds, and the empty `parameters`, `content`, `tags` and `keysToOmit` are left out.
+ * - The `kind` and `pointer` of every node, the schema a ref embeds, and the empty `parameters`, `content`, `tags` and `keysToOmit` are left out.
+ * - A schema without a `name` looks the same as one with the name its property gives it.
  *
  * @example
  * ```ts
