@@ -81,15 +81,50 @@ Checks the document for [`kubb validate`](/docs/5.x/reference/commands/validate)
 
 `waitUntil(promise)` keeps the build open for work next to `parse`, such as a check in a worker. The promise must not reject.
 
+### Options {#options}
+
+Pass the types of the options and the spec through `AdapterFactoryOptions`: the name, the user's options, the resolved options, and the spec. `parse` then gets typed `options` and `document`.
+
+```typescript [adapterEvents.ts]
+import { ast, defineExtension, type AdapterFactoryOptions } from 'kubb/kit'
+
+type Spec = { asyncapi: string; components?: { messages?: Record<string, { payload: { type: 'string' } }> } }
+type AdapterEvents = AdapterFactoryOptions<'events', { prefix?: string }, { prefix: string }, Spec>
+
+export const adapterEvents = defineExtension<AdapterEvents>({
+  kind: 'adapter',
+  meta: { name: 'events' },
+  setup: ({ prefix = '' }) => ({ prefix }),
+  match: (value) => 'asyncapi' in value,
+  parse: ({ document, options }) => ({
+    schemas: Object.entries(document.value.components?.messages ?? {}).map(([key, { payload }]) =>
+      ast.factory.createSchema({ type: payload.type, name: `${options.prefix}${key}` }),
+    ),
+  }),
+})
+```
+
+```typescript [kubb.config.ts]
+import { defineConfig } from 'kubb/config'
+import { pluginTs } from '@kubb/plugin-ts'
+import { adapterEvents } from './adapterEvents.ts'
+
+export default defineConfig({
+  input: './asyncapi.yaml',
+  output: { path: './src/gen' },
+  adapter: adapterEvents({ prefix: 'Event' }),
+  plugins: [pluginTs()],
+})
+```
+
 ## Adapter members {#adapter-members}
 
-`adapterEvents()` returns an object with these members. An adapter that reads its own input, such as a database, can be such an object, typed as `Adapter`. The config takes both.
+`adapterEvents()` returns an `Adapter`, an object with these members. For input that is not a file or URL, such as a database, write that object yourself.
 
 | Member     | Type                                                                                                    | Required | Purpose                                                                                                                                                                                                                                                            |
 | ---------- | ------------------------------------------------------------------------------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `parse`    | `(source: AdapterSource, options?: { signal?; harness? }) => MaybePromise<{ node, document, sources }>` | Yes      | Returns the AST `node`, the `document`, and the `sources` read. Throw a clear message on invalid input. Read `$ref`s through `harness.read` and `harness.fetch` so the [security rules](/docs/5.x/reference/security) apply; without `harness`, any file and host. |
 | `validate` | `(input: string, options?: { throwOnError?; harness? }) => Promise<void>`                               | Yes      | Validates the document at a path or URL. Throws on invalid input when [`kubb validate`](/docs/5.x/reference/commands/validate) passes `throwOnError: true`. `harness` works as in `parse`.                                                                         |
-| `document` | `TDocument \| null`                                                                                     | No       | Deprecated: read it from the result of `parse`.                                                                                                                                                                                                                    |
 | `settle`   | `() => Promise<void>`                                                                                   | No       | Awaits work `parse` left running, such as worker validation, before `kubb:build:end`. Must not reject.                                                                                                                                                             |
 | `locate`   | `(source: string, location: DiagnosticLocation) => { start; end } \| undefined`                         | No       | Finds a diagnostic for a CLI code frame, as zero-based UTF-16 offsets, `end` exclusive.                                                                                                                                                                            |
 | `macros`   | `ReadonlyArray<Macro>`                                                                                  | No       | [Macros](/docs/5.x/how-to/customize#macros) Kubb runs on the parsed `node`, before any plugin reads it. Return the user's `macros` option here, and do not apply it in `parse`.                                                                                    |
