@@ -76,7 +76,7 @@ It checks these rules, and the message lists the first 20 problems:
 - An operation has each parameter once per location, and each response status once.
 - The tree is plain data without loops: objects, arrays, strings, numbers, booleans, `null`, and dates.
 
-`summarizeInput(node)` turns the tree into a short plain object for a snapshot. One spec file with a case per rule of your adapter then covers `parse`, and a change to the adapter shows up as a diff.
+`summarizeInput(node)` turns the tree into a short plain object for a snapshot. One spec file with a case per rule of your adapter then covers `parse`, and a change to a field that the summary shows appears as a diff.
 
 ```typescript [adapterCustom.test.ts]
 import { summarizeInput } from 'kubb/kit'
@@ -104,7 +104,7 @@ schemas:
           - $Tree
 ```
 
-`$Tree` is a ref to `Tree`, and `parent?` is an optional property. A `?` that is part of a name is written as `\?`. The summary leaves out each value that follows from the type of a schema or from the property that holds it. It also leaves out every `pointer`, the schema a ref embeds, and the empty `parameters`, `content`, `tags` and `keysToOmit` of an operation.
+`$Tree` is a ref to `Tree`, and `parent?` is an optional property. In a property name, a `?` is written as `\?` and a `\` as `\\`. The summary leaves out each value that follows from the type of a schema or from the property that holds it. It also leaves out the `pointer` of every node, the schema a ref embeds, and the empty `parameters`, `content`, `tags` and `keysToOmit` of an operation.
 
 ## Adapter naming {#adapter-naming}
 
