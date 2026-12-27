@@ -104,7 +104,7 @@ schemas:
           - $Tree
 ```
 
-`$Tree` is a ref to `Tree`, and `parent?` is an optional property. The summary leaves out each value that follows from the type of a schema or from the property that holds it. It also leaves out the `pointer` of a schema and the schema a ref embeds.
+`$Tree` is a ref to `Tree`, and `parent?` is an optional property. The summary leaves out each value that follows from the type of a schema or from the property that holds it. It also leaves out every `pointer`, the schema a ref embeds, and the empty `parameters`, `content`, `tags` and `keysToOmit` of an operation.
 
 ## Adapter naming {#adapter-naming}
 

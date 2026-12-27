@@ -34,8 +34,27 @@ function pickChanges({ before, after }: { before: Fields; after: Fields }): Fiel
   return Object.fromEntries([...changed, ...removed.map((name) => [name, 'removed'])])
 }
 
+// Inside a list, a text with line breaks is quoted too.
+function toFlow(value: unknown): string {
+  return dump([value], { flowLevel: 0, lineWidth: -1, noRefs: true }).trimEnd().slice(1, -1)
+}
+
+// A node goes on one line when it fits, so a snapshot stays short.
+function toLines(value: object): Array<string> {
+  const isList = Array.isArray(value)
+
+  return Object.entries(value).flatMap(([key, child]) => {
+    const prefix = isList ? '-' : `${toFlow(key)}:`
+    const line = `${prefix} ${toFlow(child)}`
+    if (typeof child !== 'object' || child === null || line.length <= 140) return [line]
+    const lines = toLines(child).map((nested) => `  ${nested}`)
+
+    return isList ? [`- ${lines[0]?.trimStart()}`, ...lines.slice(1)] : [prefix, ...lines]
+  })
+}
+
 function toYaml(value: Fields): string {
-  return dump(value, { lineWidth: -1, noRefs: true })
+  return `${toLines(value).join('\n')}\n`
 }
 
 const fixtures: Record<string, Record<string, AdapterOasOptions>> = {

@@ -14,6 +14,8 @@ export type InputSummary = {
 }
 
 const nodeKinds = new Set<unknown>(Object.values(ast.node.kinds))
+// An empty `auth` is not one of these, since it means that an operation needs no credentials.
+const emptyFields = new Set(['content', 'keysToOmit', 'parameters', 'tags'])
 
 function toRecord({ entries, label }: { entries: Array<[string, unknown]>; label: string }): Fields {
   const record = Object.fromEntries(entries)
@@ -28,12 +30,19 @@ function summarizeFields(fields: Fields): Fields {
   return Object.fromEntries(shown.toSorted(([a], [b]) => (a < b ? -1 : 1)).map(([key, value]) => [key, summarizeValue(value)]))
 }
 
+function summarizeNode(node: Fields): Fields {
+  const isEmpty = (value: unknown) => value === null || (Array.isArray(value) && value.length === 0)
+  const shown = Object.entries(node).filter(([key, value]) => key !== 'pointer' && !(emptyFields.has(key) && isEmpty(value)))
+
+  return summarizeFields(Object.fromEntries(shown))
+}
+
 function summarizeValue(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(summarizeValue)
   if (!isRecord(value) || value instanceof Date) return value
   if (value.kind === ast.node.kinds.schema) return summarizeSchema({ node: value as ast.SchemaNode })
 
-  return summarizeFields(value)
+  return nodeKinds.has(value.kind) ? summarizeNode(value) : summarizeFields(value)
 }
 
 function summarizeProperty({ property, owner }: { property: ast.PropertyNode; owner: ast.SchemaNode }): [string, unknown] {
@@ -80,7 +89,7 @@ function summarizeSchema({ node, derived = {} }: { node: ast.SchemaNode; derived
  *
  * - `$Pet` is a ref to `Pet`, and `name?` is an optional property.
  * - A field is left out when its value follows from the type of the schema or from the property that holds it.
- * - The `pointer` of a schema and the schema a ref embeds are left out.
+ * - Every `pointer`, the schema a ref embeds, and the empty `parameters`, `content`, `tags` and `keysToOmit` are left out.
  *
  * @example
  * ```ts
@@ -93,6 +102,6 @@ export function summarizeInput(input: ast.InputNode): InputSummary {
   return {
     meta: summarizeValue(input.meta),
     schemas: toRecord({ entries: input.schemas.map((node) => [node.name ?? '', summarizeSchema({ node, derived: { name: node.name } })]), label: '`schemas`' }),
-    operations: toRecord({ entries: input.operations.map(({ operationId, ...node }) => [operationId, summarizeFields(node)]), label: '`operations`' }),
+    operations: toRecord({ entries: input.operations.map(({ operationId, ...node }) => [operationId, summarizeNode(node)]), label: '`operations`' }),
   }
 }

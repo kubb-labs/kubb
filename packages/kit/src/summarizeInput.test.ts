@@ -44,26 +44,35 @@ describe('summarizeInput', () => {
     expect(summarizeProperty(property)).toStrictEqual({ type: 'object', properties: { 'value?': { type: 'integer', optional: null, primitive: 'number' } } })
   })
 
-  it('works without pointers and keeps the pointer of an operation', () => {
+  it('leaves out the pointers and the empty lists of an operation, but not an empty auth', () => {
     const limit = createParameter({ name: 'limit', in: 'query', schema: createSchema({ type: 'integer' }) })
     const operation = createOperation({
       operationId: 'listPets',
       method: 'GET',
       path: '/pets',
       pointer: '#/paths/~1pets/get',
+      tags: [],
+      auth: [],
       parameters: [limit],
-      responses: [createResponse({ statusCode: '200' })],
+      responses: [createResponse({ statusCode: '200', content: [] })],
     })
 
-    expect(summarizeInput(createInput({ operations: [operation] })).operations).toMatchObject({
+    expect(summarizeInput(createInput({ operations: [operation] })).operations).toStrictEqual({
       listPets: {
         method: 'GET',
         path: '/pets',
-        pointer: '#/paths/~1pets/get',
-        parameters: [{ name: 'limit', in: 'query' }],
+        protocol: 'http',
+        auth: [],
+        parameters: [{ name: 'limit', in: 'query', required: false, schema: { type: 'integer', optional: true } }],
         responses: [{ statusCode: '200' }],
       },
     })
+  })
+
+  it('keeps an empty list and null inside a value', () => {
+    const schema = createSchema({ type: 'object', default: { tags: [], owner: null } })
+
+    expect(summarizeProperty(makeProperty({ schema }))).toMatchObject({ properties: { value: { default: { tags: [], owner: null } } } })
   })
 
   it('throws when two properties have one name', () => {

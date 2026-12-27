@@ -8,419 +8,108 @@ meta:
 schemas:
   Text: string
   Count: integer
-  Tags:
-    type: array
-    items:
-      - type: string
-        name: Tags
-  NullableText:
-    type: string
-    nullable: true
+  Tags: {type: array, items: [{type: string, name: Tags}]}
+  NullableText: {type: string, nullable: true}
   TextAlias: string
-  Short:
-    type: string
-    max: 20
-  Status:
-    type: enum
-    enumValues:
-      - 'on'
-      - 'off'
-    primitive: string
-  TextOrCount:
-    type: union
-    members:
-      - type: string
-        name: TextOrCount
-      - type: integer
-        name: TextOrCount
-    strategy: one
-  Pet:
-    type: object
-    properties:
-      id?: string
-  CompanyMail:
-    type: string
-    pattern: '@example[.]com$'
-  Switches:
-    type: array
-    items:
-      - type: enum
-        enumValues:
-          - 'on'
-          - 'off'
-        name: SwitchesEnum
-        primitive: string
+  Short: {type: string, max: 20}
+  Status: {type: enum, enumValues: ['on', 'off'], primitive: string}
+  TextOrCount: {type: union, members: [{type: string, name: TextOrCount}, {type: integer, name: TextOrCount}], strategy: one}
+  Pet: {type: object, properties: {id?: string}}
+  CompanyMail: {type: string, pattern: '@example[.]com$'}
+  Switches: {type: array, items: [{type: enum, enumValues: ['on', 'off'], name: SwitchesEnum, primitive: string}]}
   Anything: unknown
-  Positive:
-    type: number
-    min: 0
-  Email:
-    type: email
-    format: email
-  BigCount:
-    type: bigint
-    format: int64
-    primitive: integer
-  SmallCount:
-    type: integer
-    format: int32
-  Bytes:
-    type: string
-    format: byte
-  PatternEmail:
-    type: email
-    format: email
-  Sampled:
-    type: string
-    examples:
-      - base
+  Positive: {type: number, min: 0}
+  Email: {type: email, format: email}
+  BigCount: {type: bigint, format: int64, primitive: integer}
+  SmallCount: {type: integer, format: int32}
+  Bytes: {type: string, format: byte}
+  PatternEmail: {type: email, format: email}
+  Sampled: {type: string, examples: [base]}
   NotNullText: string
-  Cat:
-    type: object
-    properties:
-      type?: string
-  Dog:
-    type: object
-    properties:
-      type?: string
-  Compact:
-    type: object
-    properties:
-      id?: string
-      name?: string
-  Base:
-    type: object
-    properties:
-      id?: string
-      name?: string
-  BasePayment:
-    type: object
-    properties:
-      provider?: string
-  TokenType:
-    type: enum
-    enumValues:
-      - BEARER
-      - JWT
-    primitive: string
-  ReservedName:
-    type: enum
-    enumValues:
-      - admin
-    primitive: string
-  Tree:
-    type: array
-    items:
-      - type: array
-        items:
-          - $Tree
-        max: 3
-        name: Tree
+  Cat: {type: object, properties: {type?: string}}
+  Dog: {type: object, properties: {type?: string}}
+  Compact: {type: object, properties: {id?: string, name?: string}}
+  Base: {type: object, properties: {id?: string, name?: string}}
+  BasePayment: {type: object, properties: {provider?: string}}
+  TokenType: {type: enum, enumValues: [BEARER, JWT], primitive: string}
+  ReservedName: {type: enum, enumValues: [admin], primitive: string}
+  Tree: {type: array, items: [{type: array, items: [$Tree], max: 3, name: Tree}]}
   String: string
   Integer: integer
   Number: number
-  StringExamples:
-    type: string
-    examples:
-      - a
-      - b
-  StringExample:
-    type: string
-    examples:
-      - doggie
-  StringNullable:
-    type: string
-    nullable: true
-  StringXNullable:
-    type: string
-    extensions:
-      x-nullable: true
-    nullable: true
-  StringBounds:
-    type: string
-    max: 10
-    min: 2
-    pattern: ^[a-z]+$
-  StringBoundsInt64:
-    type: string
-    format: int64
-    max: 20
-    min: 1
-  NumberExclusiveMinimum:
-    type: number
-    exclusive:
-      min: 0
-    exclusiveMinimum: 0
-  DoubleBoundsWithoutType:
-    type: number
-    format: double
-    max: 1
-    min: 0
-  NumberExclusiveBounds:
-    type: number
-    exclusive:
-      max: 100
-      min: 0
-    exclusiveMaximum: 100
-    exclusiveMinimum: 0
-    format: double
-  Int64MultipleOf:
-    type: bigint
-    format: int64
-    multipleOf: 10
-    primitive: integer
-  UuidIgnoresBounds:
-    type: uuid
-    format: uuid
+  StringExamples: {type: string, examples: [a, b]}
+  StringExample: {type: string, examples: [doggie]}
+  StringNullable: {type: string, nullable: true}
+  StringXNullable: {type: string, extensions: {x-nullable: true}, nullable: true}
+  StringBounds: {type: string, max: 10, min: 2, pattern: '^[a-z]+$'}
+  StringBoundsInt64: {type: string, format: int64, max: 20, min: 1}
+  NumberExclusiveMinimum: {type: number, exclusive: {min: 0}, exclusiveMinimum: 0}
+  DoubleBoundsWithoutType: {type: number, format: double, max: 1, min: 0}
+  NumberExclusiveBounds: {type: number, exclusive: {max: 100, min: 0}, exclusiveMaximum: 100, exclusiveMinimum: 0, format: double}
+  Int64MultipleOf: {type: bigint, format: int64, multipleOf: 10, primitive: integer}
+  UuidIgnoresBounds: {type: uuid, format: uuid}
   PatternOnNumber: number
-  FormatUuid:
-    type: uuid
-    format: uuid
-  FormatEmail:
-    type: email
-    format: email
-  FormatIpv4:
-    type: ipv4
-    format: ipv4
-    primitive: string
-  FormatIpv6:
-    type: ipv6
-    format: ipv6
-    primitive: string
-  FormatUri:
-    type: url
-    format: uri
-  FormatDurationOnInteger:
-    type: integer
-    format: duration
-  FormatUriReference:
-    type: string
-    format: uri-reference
-    max: 10
-    min: 2
-    pattern: ^/
-  FormatInt32:
-    type: integer
-    format: int32
-  FormatUint64:
-    type: bigint
-    format: uint64
-    primitive: integer
-  FormatFloat:
-    type: number
-    format: float
-  FormatUnknown:
-    type: string
-    format: custom-format
-  FormatOnEnum:
-    type: enum
-    enumValues:
-      - a
-      - b
-    format: custom-enum
-    primitive: string
+  FormatUuid: {type: uuid, format: uuid}
+  FormatEmail: {type: email, format: email}
+  FormatIpv4: {type: ipv4, format: ipv4, primitive: string}
+  FormatIpv6: {type: ipv6, format: ipv6, primitive: string}
+  FormatUri: {type: url, format: uri}
+  FormatDurationOnInteger: {type: integer, format: duration}
+  FormatUriReference: {type: string, format: uri-reference, max: 10, min: 2, pattern: ^/}
+  FormatInt32: {type: integer, format: int32}
+  FormatUint64: {type: bigint, format: uint64, primitive: integer}
+  FormatFloat: {type: number, format: float}
+  FormatUnknown: {type: string, format: custom-format}
+  FormatOnEnum: {type: enum, enumValues: [a, b], format: custom-enum, primitive: string}
   FormatOnNamedEnum:
     type: enum
-    extensions:
-      x-enumNames:
-        - None
-        - Received
+    extensions: {x-enumNames: [None, Received]}
     format: int32
-    namedEnumValues:
-      - name: None
-        primitive: number
-        value: 0
-      - name: Received
-        primitive: number
-        value: 1
+    namedEnumValues: [{name: None, primitive: number, value: 0}, {name: Received, primitive: number, value: 1}]
     primitive: number
   FormatOnNamedEnumWithoutType:
     type: enum
-    extensions:
-      x-enumNames:
-        - None
-        - Received
+    extensions: {x-enumNames: [None, Received]}
     format: int32
-    namedEnumValues:
-      - name: None
-        primitive: number
-        value: 0
-      - name: Received
-        primitive: number
-        value: 1
+    namedEnumValues: [{name: None, primitive: number, value: 0}, {name: Received, primitive: number, value: 1}]
     primitive: number
   FormatOnNamedEnumWithRepeat:
     type: enum
-    extensions:
-      x-enumNames:
-        - None
-        - None
-        - Ready
+    extensions: {x-enumNames: [None, None, Ready]}
     format: int32
-    namedEnumValues:
-      - name: None
-        primitive: number
-        value: 0
-      - name: Ready
-        primitive: number
-        value: 1
+    namedEnumValues: [{name: None, primitive: number, value: 0}, {name: Ready, primitive: number, value: 1}]
     primitive: number
   FormatOnEnumWithoutNames:
     type: union
     format: int32
-    members:
-      - type: enum
-        enumValues:
-          - 0
-        primitive: number
-      - type: enum
-        enumValues:
-          - 1
-        primitive: number
-  FormatInt64OnVarnames:
-    type: bigint
-    extensions:
-      x-enum-varnames:
-        - Pending
-        - Ready
-    format: int64
-    primitive: integer
-  FormatInt64OnNamedEnum:
-    type: bigint
-    extensions:
-      x-enumNames:
-        - Pending
-        - Ready
-    format: int64
-    primitive: integer
-  FormatDateTimeOnEnum:
-    type: union
-    format: date-time
-    members:
-      - type: enum
-        enumValues:
-          - '2024-01-01T00:00:00Z'
-        primitive: string
-  FormatInt64OnEnum:
-    type: bigint
-    format: int64
-    primitive: integer
-  FormatBinaryOnEnum:
-    type: blob
-    format: binary
-    primitive: string
-  FormatInt32OnNullableEnum:
-    type: union
-    format: int32
-    members:
-      - type: enum
-        enumValues:
-          - 0
-        primitive: number
-    nullable: true
-  FormatInt64OnString:
-    type: string
-    format: int64
-  FormatDateTime:
-    type: datetime
-    format: date-time
-    local: false
-    offset: false
-  FormatDate:
-    type: date
-    format: date
-    primitive: string
-    representation: string
-  FormatUuidOnEnum:
-    type: union
-    format: uuid
-    members:
-      - type: enum
-        enumValues:
-          - a
-        primitive: string
-  FormatDateOnEnum:
-    type: union
-    format: date
-    members:
-      - type: enum
-        enumValues:
-          - '2024-01-01'
-        primitive: string
-  FormatInt64:
-    type: bigint
-    format: int64
-    min: 0
-    primitive: integer
-  ContentOctetStream:
-    type: blob
-    content:
-      mediaType: application/octet-stream
-    primitive: string
-  ContentOctetStreamBase64:
-    type: string
-    content:
-      encoding: base64
-      mediaType: application/octet-stream
-  ContentTextPlain:
-    type: string
-    content:
-      mediaType: text/plain
-  ContentJson:
-    type: string
-    content:
-      mediaType: application/json
-      schema: object
-  ContentTextEnum:
-    type: enum
-    enumValues:
-      - a
-      - b
-    primitive: string
-  ContentOnBinary:
-    type: blob
-    content:
-      mediaType: application/pdf
-    format: binary
-    primitive: string
-  EncodingOnBinary:
-    type: blob
-    content:
-      encoding: base64
-    format: binary
-    primitive: string
-  ContentWithoutType:
-    type: blob
-    content:
-      mediaType: application/octet-stream
-    primitive: string
-  InferStringFromLength:
-    type: string
-    max: 50
-    min: 2
-  InferStringFromPattern:
-    type: string
-    pattern: ^[0-9]+$
-  InferStringFromUnknownFormat:
-    type: string
-    format: custom-format
-    min: 1
-  InferNumber:
-    type: number
-    max: 100
-    min: 1
-  InferArray:
-    type: array
-    items:
-      - type: string
-        name: InferArray
-  InferObjectFromAdditional:
-    type: object
-    additionalProperties: true
-  InferObjectFromPattern:
-    type: object
-    patternProperties:
-      ^x-: string
+    members: [{type: enum, enumValues: [0], primitive: number}, {type: enum, enumValues: [1], primitive: number}]
+  FormatInt64OnVarnames: {type: bigint, extensions: {x-enum-varnames: [Pending, Ready]}, format: int64, primitive: integer}
+  FormatInt64OnNamedEnum: {type: bigint, extensions: {x-enumNames: [Pending, Ready]}, format: int64, primitive: integer}
+  FormatDateTimeOnEnum: {type: union, format: date-time, members: [{type: enum, enumValues: ['2024-01-01T00:00:00Z'], primitive: string}]}
+  FormatInt64OnEnum: {type: bigint, format: int64, primitive: integer}
+  FormatBinaryOnEnum: {type: blob, format: binary, primitive: string}
+  FormatInt32OnNullableEnum: {type: union, format: int32, members: [{type: enum, enumValues: [0], primitive: number}], nullable: true}
+  FormatInt64OnString: {type: string, format: int64}
+  FormatDateTime: {type: datetime, format: date-time, local: false, offset: false}
+  FormatDate: {type: date, format: date, primitive: string, representation: string}
+  FormatUuidOnEnum: {type: union, format: uuid, members: [{type: enum, enumValues: [a], primitive: string}]}
+  FormatDateOnEnum: {type: union, format: date, members: [{type: enum, enumValues: ['2024-01-01'], primitive: string}]}
+  FormatInt64: {type: bigint, format: int64, min: 0, primitive: integer}
+  ContentOctetStream: {type: blob, content: {mediaType: application/octet-stream}, primitive: string}
+  ContentOctetStreamBase64: {type: string, content: {encoding: base64, mediaType: application/octet-stream}}
+  ContentTextPlain: {type: string, content: {mediaType: text/plain}}
+  ContentJson: {type: string, content: {mediaType: application/json, schema: object}}
+  ContentTextEnum: {type: enum, enumValues: [a, b], primitive: string}
+  ContentOnBinary: {type: blob, content: {mediaType: application/pdf}, format: binary, primitive: string}
+  EncodingOnBinary: {type: blob, content: {encoding: base64}, format: binary, primitive: string}
+  ContentWithoutType: {type: blob, content: {mediaType: application/octet-stream}, primitive: string}
+  InferStringFromLength: {type: string, max: 50, min: 2}
+  InferStringFromPattern: {type: string, pattern: '^[0-9]+$'}
+  InferStringFromUnknownFormat: {type: string, format: custom-format, min: 1}
+  InferNumber: {type: number, max: 100, min: 1}
+  InferArray: {type: array, items: [{type: string, name: InferArray}]}
+  InferObjectFromAdditional: {type: object, additionalProperties: true}
+  InferObjectFromPattern: {type: object, patternProperties: {^x-: string}}
   InferNothingFromItemBounds: unknown
   Empty: unknown
   EmptyAnnotated:
@@ -428,366 +117,126 @@ schemas:
     default: foo
     deprecated: true
     description: A schema with metadata but no type
-    examples:
-      - bar
+    examples: [bar]
     format: custom-format
     nullable: true
     readOnly: true
     title: Typeless
     writeOnly: false
-  EmptyPropertyDeprecated:
-    type: object
-    properties:
-      oldProp?:
-        type: unknown
-        deprecated: true
-        description: Deprecated legacy property
-  'Null':
-    type: 'null'
-    nullable: true
-  NullInArray:
-    type: 'null'
-    nullable: true
+  EmptyPropertyDeprecated: {type: object, properties: {oldProp?: {type: unknown, deprecated: true, description: Deprecated legacy property}}}
+  'Null': {type: 'null', nullable: true}
+  NullInArray: {type: 'null', nullable: true}
   BooleanTrue: unknown
   BooleanFalse: never
-  NullProperty:
-    type: object
-    properties:
-      field?: 'null'
-  BooleanProperties:
-    type: object
-    properties:
-      always?: unknown
-      never?: never
-  ConstFalseProperty:
-    type: object
-    properties:
-      isHappy?:
-        type: enum
-        enumValues:
-          - false
-        primitive: boolean
+  NullProperty: {type: object, properties: {field?: 'null'}}
+  BooleanProperties: {type: object, properties: {always?: unknown, never?: never}}
+  ConstFalseProperty: {type: object, properties: {isHappy?: {type: enum, enumValues: [false], primitive: boolean}}}
   ConstNullNullable: 'null'
-  ConstNullProperty:
-    type: object
-    properties:
-      field?: 'null'
-  ConstNull:
-    type: 'null'
-    description: kept
-  ConstNumber:
-    type: enum
-    description: kept
-    enumValues:
-      - 3
-    primitive: number
-  ConstTrue:
-    type: enum
-    description: kept
-    enumValues:
-      - true
-    primitive: boolean
-  DefaultZero:
-    type: number
-    default: 0
-  DefaultEnumMember:
-    type: enum
-    default: a
-    enumValues:
-      - a
-      - b
-    primitive: string
-  DefaultNull:
-    type: string
-    default: null
-  DefaultNullOnNullable:
-    type: string
-    nullable: true
-  DefaultNullOnNullableEnum:
-    type: enum
-    enumValues:
-      - a
-    nullable: true
-    primitive: string
+  ConstNullProperty: {type: object, properties: {field?: 'null'}}
+  ConstNull: {type: 'null', description: kept}
+  ConstNumber: {type: enum, description: kept, enumValues: [3], primitive: number}
+  ConstTrue: {type: enum, description: kept, enumValues: [true], primitive: boolean}
+  DefaultZero: {type: number, default: 0}
+  DefaultEnumMember: {type: enum, default: a, enumValues: [a, b], primitive: string}
+  DefaultNull: {type: string, default: null}
+  DefaultNullOnNullable: {type: string, nullable: true}
+  DefaultNullOnNullableEnum: {type: enum, enumValues: [a], nullable: true, primitive: string}
   EnumNullOnly: 'null'
-  Enum:
-    type: enum
-    enumValues:
-      - foo
-      - bar
-      - baz
-    primitive: string
-  EnumRepeated:
-    type: enum
-    enumValues:
-      - a
-      - b
-    primitive: string
-  EnumNullable:
-    type: enum
-    enumValues:
-      - a
-    nullable: true
-    primitive: string
-  EnumBlankAndNull:
-    type: enum
-    enumValues:
-      - ''
-    nullable: true
-    primitive: string
+  Enum: {type: enum, enumValues: [foo, bar, baz], primitive: string}
+  EnumRepeated: {type: enum, enumValues: [a, b], primitive: string}
+  EnumNullable: {type: enum, enumValues: [a], nullable: true, primitive: string}
+  EnumBlankAndNull: {type: enum, enumValues: [''], nullable: true, primitive: string}
   EnumBlankOrNullUnion:
     type: union
     members:
-      - type: enum
-        enumValues:
-          - active
-          - inactive
-        name: EnumBlankOrNullUnion
-        primitive: string
-      - type: enum
-        enumValues:
-          - ''
-        name: EnumBlankOrNullUnion
-        primitive: string
-      - type: 'null'
-        name: EnumBlankOrNullUnion
+      - {type: enum, enumValues: [active, inactive], name: EnumBlankOrNullUnion, primitive: string}
+      - {type: enum, enumValues: [''], name: EnumBlankOrNullUnion, primitive: string}
+      - {type: 'null', name: EnumBlankOrNullUnion}
     strategy: one
   EnumInteger:
     type: enum
     namedEnumValues:
-      - name: '1'
-        primitive: number
-        value: 1
-      - name: '2'
-        primitive: number
-        value: 2
-      - name: '3'
-        primitive: number
-        value: 3
+      - {name: '1', primitive: number, value: 1}
+      - {name: '2', primitive: number, value: 2}
+      - {name: '3', primitive: number, value: 3}
     primitive: number
   EnumBoolean:
     type: enum
-    namedEnumValues:
-      - name: 'true'
-        primitive: boolean
-        value: true
-      - name: 'false'
-        primitive: boolean
-        value: false
+    namedEnumValues: [{name: 'true', primitive: boolean, value: true}, {name: 'false', primitive: boolean, value: false}]
     primitive: boolean
   EnumNames:
     type: enum
-    extensions:
-      x-enumNames:
-        - Alpha
-        - Beta
-    namedEnumValues:
-      - name: Alpha
-        primitive: string
-        value: a
-      - name: Beta
-        primitive: string
-        value: b
+    extensions: {x-enumNames: [Alpha, Beta]}
+    namedEnumValues: [{name: Alpha, primitive: string, value: a}, {name: Beta, primitive: string, value: b}]
     primitive: string
   EnumNamesBoolean:
     type: enum
-    extensions:
-      x-enumNames:
-        - 'Yes'
-        - 'No'
-    namedEnumValues:
-      - name: 'Yes'
-        primitive: boolean
-        value: true
-      - name: 'No'
-        primitive: boolean
-        value: false
+    extensions: {x-enumNames: ['Yes', 'No']}
+    namedEnumValues: [{name: 'Yes', primitive: boolean, value: true}, {name: 'No', primitive: boolean, value: false}]
     primitive: boolean
   EnumNumberWithoutType:
     type: enum
-    namedEnumValues:
-      - name: '1'
-        primitive: number
-        value: 1
-      - name: '2'
-        primitive: number
-        value: 2
+    namedEnumValues: [{name: '1', primitive: number, value: 1}, {name: '2', primitive: number, value: 2}]
     primitive: number
   EnumVarnames:
     type: enum
-    extensions:
-      x-enum-varnames:
-        - One
-        - Two
-        - Three
+    extensions: {x-enum-varnames: [One, Two, Three]}
     namedEnumValues:
-      - name: One
-        primitive: number
-        value: 1
-      - name: Two
-        primitive: number
-        value: 2
-      - name: Three
-        primitive: number
-        value: 3
+      - {name: One, primitive: number, value: 1}
+      - {name: Two, primitive: number, value: 2}
+      - {name: Three, primitive: number, value: 3}
     primitive: number
   EnumDescriptions:
     type: enum
-    extensions:
-      x-enum-descriptions:
-        - Currently active
-        - No longer active
+    extensions: {x-enum-descriptions: [Currently active, No longer active]}
     namedEnumValues:
-      - description: Currently active
-        name: active
-        primitive: string
-        value: active
-      - description: No longer active
-        name: inactive
-        primitive: string
-        value: inactive
+      - {description: Currently active, name: active, primitive: string, value: active}
+      - {description: No longer active, name: inactive, primitive: string, value: inactive}
     primitive: string
   EnumNamesRepeated:
     type: enum
-    extensions:
-      x-enumNames:
-        - A
-        - A
-        - B
-    namedEnumValues:
-      - name: A
-        primitive: number
-        value: 1
-      - name: B
-        primitive: number
-        value: 3
+    extensions: {x-enumNames: [A, A, B]}
+    namedEnumValues: [{name: A, primitive: number, value: 1}, {name: B, primitive: number, value: 3}]
     primitive: number
   EnumNamesRepeatedValue:
     type: enum
-    extensions:
-      x-enumNames:
-        - First
-        - Duplicate
-        - Second
-    namedEnumValues:
-      - name: First
-        primitive: number
-        value: 1
-      - name: Second
-        primitive: number
-        value: 2
+    extensions: {x-enumNames: [First, Duplicate, Second]}
+    namedEnumValues: [{name: First, primitive: number, value: 1}, {name: Second, primitive: number, value: 2}]
     primitive: number
   EnumExclusiveMinimum:
     type: enum
-    namedEnumValues:
-      - name: '1'
-        primitive: number
-        value: 1
-      - name: '2'
-        primitive: number
-        value: 2
+    namedEnumValues: [{name: '1', primitive: number, value: 1}, {name: '2', primitive: number, value: 2}]
     primitive: number
   EnumExclusiveMaximum:
     type: enum
-    namedEnumValues:
-      - name: '0'
-        primitive: number
-        value: 0
-      - name: '1'
-        primitive: number
-        value: 1
+    namedEnumValues: [{name: '0', primitive: number, value: 0}, {name: '1', primitive: number, value: 1}]
     primitive: number
   EnumInt32Bounds:
     type: union
     format: int32
-    members:
-      - type: enum
-        enumValues:
-          - 1
-        primitive: number
-      - type: enum
-        enumValues:
-          - 2
-        primitive: number
+    members: [{type: enum, enumValues: [1], primitive: number}, {type: enum, enumValues: [2], primitive: number}]
   EnumNamesTooFew:
     type: enum
-    extensions:
-      x-enumNames:
-        - Ten
+    extensions: {x-enumNames: [Ten]}
     namedEnumValues:
-      - name: Ten
-        primitive: number
-        value: 10
-      - name: '20'
-        primitive: number
-        value: 20
-      - name: '30'
-        primitive: number
-        value: 30
+      - {name: Ten, primitive: number, value: 10}
+      - {name: '20', primitive: number, value: 20}
+      - {name: '30', primitive: number, value: 30}
     primitive: number
-  EnumOnArray:
-    type: array
-    items:
-      - type: enum
-        enumValues:
-          - x
-          - 'y'
-        name: EnumOnArrayEnum
-        primitive: string
-  EnumOnArrayWithItems:
-    type: array
-    items:
-      - type: enum
-        enumValues:
-          - x
-          - 'y'
-        name: EnumOnArrayWithItemsEnum
-        primitive: string
-  EnumBoundsAndNull:
-    type: enum
-    namedEnumValues:
-      - name: '1'
-        primitive: number
-        value: 1
-    nullable: true
-    primitive: number
+  EnumOnArray: {type: array, items: [{type: enum, enumValues: [x, 'y'], name: EnumOnArrayEnum, primitive: string}]}
+  EnumOnArrayWithItems: {type: array, items: [{type: enum, enumValues: [x, 'y'], name: EnumOnArrayWithItemsEnum, primitive: string}]}
+  EnumBoundsAndNull: {type: enum, namedEnumValues: [{name: '1', primitive: number, value: 1}], nullable: true, primitive: number}
   EnumBoundsExcludeAll:
     type: enum
-    namedEnumValues:
-      - name: '1'
-        primitive: number
-        value: 1
-      - name: '2'
-        primitive: number
-        value: 2
+    namedEnumValues: [{name: '1', primitive: number, value: 1}, {name: '2', primitive: number, value: 2}]
     primitive: number
-  EnumMultipleOf:
-    type: enum
-    namedEnumValues:
-      - name: '0.3'
-        primitive: number
-        value: 0.3
-    primitive: number
+  EnumMultipleOf: {type: enum, namedEnumValues: [{name: '0.3', primitive: number, value: 0.3}], primitive: number}
   EnumNamesAfterDrop:
     type: enum
-    extensions:
-      x-enumDescriptions:
-        - '-'
-        - first
-        - second
-      x-enumNames:
-        - None
-        - One
-        - Two
+    extensions: {x-enumDescriptions: ['-', first, second], x-enumNames: [None, One, Two]}
     namedEnumValues:
-      - description: first
-        name: One
-        primitive: number
-        value: 1
-      - description: second
-        name: Two
-        primitive: number
-        value: 2
+      - {description: first, name: One, primitive: number, value: 1}
+      - {description: second, name: Two, primitive: number, value: 2}
     nullable: true
     primitive: number
   TypeArrayAnnotated:
@@ -795,97 +244,34 @@ schemas:
     deprecated: true
     description: id or label
     members:
-      - type: string
-        deprecated: true
-        description: id or label
-        name: TypeArrayAnnotated
-      - type: integer
-        deprecated: true
-        description: id or label
-        name: TypeArrayAnnotated
-  TypeArray:
-    type: union
-    members:
-      - type: string
-        name: TypeArray
-      - type: integer
-        name: TypeArray
-  TypeArrayNull:
-    type: union
-    members:
-      - type: string
-        name: TypeArrayNull
-      - type: integer
-        name: TypeArrayNull
-    nullable: true
-  TypeArrayOneAndNull:
-    type: string
-    nullable: true
+      - {type: string, deprecated: true, description: id or label, name: TypeArrayAnnotated}
+      - {type: integer, deprecated: true, description: id or label, name: TypeArrayAnnotated}
+  TypeArray: {type: union, members: [{type: string, name: TypeArray}, {type: integer, name: TypeArray}]}
+  TypeArrayNull: {type: union, members: [{type: string, name: TypeArrayNull}, {type: integer, name: TypeArrayNull}], nullable: true}
+  TypeArrayOneAndNull: {type: string, nullable: true}
   TypeArrayOne: integer
   TypeArrayReadOnly:
     type: union
-    members:
-      - type: string
-        name: TypeArrayReadOnly
-        readOnly: true
-      - type: integer
-        name: TypeArrayReadOnly
-        readOnly: true
+    members: [{type: string, name: TypeArrayReadOnly, readOnly: true}, {type: integer, name: TypeArrayReadOnly, readOnly: true}]
     readOnly: true
   TypeArrayEnum:
     type: union
     members:
-      - type: enum
-        enumValues:
-          - a
-          - 1
-        name: TypeArrayEnum
-        primitive: string
+      - {type: enum, enumValues: [a, 1], name: TypeArrayEnum, primitive: string}
       - type: enum
         name: TypeArrayEnum
-        namedEnumValues:
-          - name: a
-            primitive: number
-            value: a
-          - name: '1'
-            primitive: number
-            value: 1
+        namedEnumValues: [{name: a, primitive: number, value: a}, {name: '1', primitive: number, value: 1}]
         primitive: number
   TypeArrayFormat:
     type: union
     format: int32
-    members:
-      - type: integer
-        format: int32
-        name: TypeArrayFormat
-      - type: string
-        format: int32
-        name: TypeArrayFormat
+    members: [{type: integer, format: int32, name: TypeArrayFormat}, {type: string, format: int32, name: TypeArrayFormat}]
     nullable: true
-  TypeArrayNullFormat:
-    type: integer
-    format: int32
-    nullable: true
-  ArrayBounds:
-    type: array
-    items: []
-    max: 5
-    min: 1
-  ArrayUnique:
-    type: array
-    items: []
-    unique: true
-  ArrayWithoutItems:
-    type: array
-    items: []
-  ArrayNested:
-    type: array
-    items:
-      - type: array
-        items:
-          - type: number
-            name: ArrayNested
-        name: ArrayNested
+  TypeArrayNullFormat: {type: integer, format: int32, nullable: true}
+  ArrayBounds: {type: array, items: [], max: 5, min: 1}
+  ArrayUnique: {type: array, items: [], unique: true}
+  ArrayWithoutItems: {type: array, items: []}
+  ArrayNested: {type: array, items: [{type: array, items: [{type: number, name: ArrayNested}], name: ArrayNested}]}
   ArrayItemsWithEnum:
     type: array
     items:
@@ -893,539 +279,164 @@ schemas:
         name: ArrayItemsWithEnum
         properties:
           id: number
-          type:
-            type: enum
-            enumValues:
-              - area
-              - density
-              - length
-            name: ArrayItemsWithEnumTypeEnum
-            primitive: string
+          type: {type: enum, enumValues: [area, density, length], name: ArrayItemsWithEnumTypeEnum, primitive: string}
           value: string
   ArrayItemsEnum:
     type: object
-    properties:
-      tags?:
-        type: array
-        items:
-          - type: enum
-            enumValues:
-              - a
-              - b
-              - c
-            name: ArrayItemsEnumTagsEnum
-            primitive: string
-  RefCircularItems:
-    type: array
-    items:
-      - type: array
-        items:
-          - $Tree
-        max: 3
-        name: RefCircularItems
-  TupleMinItems:
-    type: tuple
-    items:
-      - string
-    min: 1
-    primitive: array
-    rest: unknown
-  TupleItems:
-    type: tuple
-    items:
-      - string
-      - $Pet
-      - type: object
-        properties:
-          id?: integer
-    primitive: array
-    rest: unknown
-  TupleRestTrue:
-    type: tuple
-    items:
-      - string
-    primitive: array
-    rest: unknown
+    properties: {tags?: {type: array, items: [{type: enum, enumValues: [a, b, c], name: ArrayItemsEnumTagsEnum, primitive: string}]}}
+  RefCircularItems: {type: array, items: [{type: array, items: [$Tree], max: 3, name: RefCircularItems}]}
+  TupleMinItems: {type: tuple, items: [string], min: 1, primitive: array, rest: unknown}
+  TupleItems: {type: tuple, items: [string, $Pet, {type: object, properties: {id?: integer}}], primitive: array, rest: unknown}
+  TupleRestTrue: {type: tuple, items: [string], primitive: array, rest: unknown}
   TupleEnum:
     type: object
     properties:
       identifier?:
         type: tuple
-        items:
-          - integer
-          - string
-          - type: enum
-            enumValues:
-              - NW
-              - NE
-              - SW
-              - SE
-            name: TupleEnumIdentifierEnum
-            primitive: string
+        items: [integer, string, {type: enum, enumValues: [NW, NE, SW, SE], name: TupleEnumIdentifierEnum, primitive: string}]
         primitive: array
         rest: unknown
-  TupleWithoutEnum:
-    type: object
-    properties:
-      coords?:
-        type: tuple
-        items:
-          - number
-          - number
-        primitive: array
-        rest: unknown
-  TupleRestFalse:
-    type: tuple
-    items:
-      - integer
-    primitive: array
-  Tuple:
-    type: tuple
-    items:
-      - integer
-    primitive: array
-    rest: unknown
-  TupleRestString:
-    type: tuple
-    items:
-      - integer
-    primitive: array
-    rest: string
-  TupleMaxItems:
-    type: tuple
-    items:
-      - integer
-      - string
-    max: 2
-    primitive: array
-  TupleMaxItemsBelowPrefix:
-    type: tuple
-    items:
-      - integer
-    max: 1
-    primitive: array
-  TupleMaxItemsAbovePrefix:
-    type: tuple
-    items:
-      - integer
-      - string
-    max: 3
-    primitive: array
-    rest: boolean
-  PropertyRequired:
-    type: object
-    properties:
-      id: integer
-  PropertyOptional:
-    type: object
-    properties:
-      id?: string
-  PropertyOptionalNullable:
-    type: object
-    properties:
-      id?:
-        type: string
-        nullable: true
-  PropertyRequiredNullable:
-    type: object
-    properties:
-      id:
-        type: string
-        nullable: true
-  PropertiesAllRequired:
-    type: object
-    properties:
-      id: integer
-      tag: string
-  AdditionalNextToProperties:
-    type: object
-    additionalProperties: string
-    properties:
-      id: integer
-  PatternProperties:
-    type: object
-    patternProperties:
-      ^I_: integer
-      ^S_: string
-  PatternPropertiesEmpty:
-    type: object
-    patternProperties:
-      ^x-: unknown
-  PatternPropertiesTrue:
-    type: object
-    patternProperties:
-      ^x-: unknown
-  PatternPropertiesNextToProperties:
-    type: object
-    patternProperties:
-      ^meta_: string
-    properties:
-      id?: integer
+  TupleWithoutEnum: {type: object, properties: {coords?: {type: tuple, items: [number, number], primitive: array, rest: unknown}}}
+  TupleRestFalse: {type: tuple, items: [integer], primitive: array}
+  Tuple: {type: tuple, items: [integer], primitive: array, rest: unknown}
+  TupleRestString: {type: tuple, items: [integer], primitive: array, rest: string}
+  TupleMaxItems: {type: tuple, items: [integer, string], max: 2, primitive: array}
+  TupleMaxItemsBelowPrefix: {type: tuple, items: [integer], max: 1, primitive: array}
+  TupleMaxItemsAbovePrefix: {type: tuple, items: [integer, string], max: 3, primitive: array, rest: boolean}
+  PropertyRequired: {type: object, properties: {id: integer}}
+  PropertyOptional: {type: object, properties: {id?: string}}
+  PropertyOptionalNullable: {type: object, properties: {id?: {type: string, nullable: true}}}
+  PropertyRequiredNullable: {type: object, properties: {id: {type: string, nullable: true}}}
+  PropertiesAllRequired: {type: object, properties: {id: integer, tag: string}}
+  AdditionalNextToProperties: {type: object, additionalProperties: string, properties: {id: integer}}
+  PatternProperties: {type: object, patternProperties: {^I_: integer, ^S_: string}}
+  PatternPropertiesEmpty: {type: object, patternProperties: {^x-: unknown}}
+  PatternPropertiesTrue: {type: object, patternProperties: {^x-: unknown}}
+  PatternPropertiesNextToProperties: {type: object, patternProperties: {^meta_: string}, properties: {id?: integer}}
   ObjectWithNullableEnum:
     type: object
     properties:
       id: integer
-      status?:
-        type: enum
-        enumValues:
-          - 'on'
-          - 'off'
-        name: ObjectWithNullableEnumStatusEnum
-        nullable: true
-        primitive: string
-  AdditionalTrue:
-    type: object
-    additionalProperties: true
-  AdditionalFalse:
-    type: object
-    additionalProperties: false
-  AdditionalEmpty:
-    type: object
-    additionalProperties: unknown
-  AdditionalString:
-    type: object
-    additionalProperties: string
-  NamesTrue:
-    type: object
-    additionalProperties: string
-    propertyNames: string
-  NamesFalse:
-    type: object
-    additionalProperties: string
-    propertyNames: never
-  NamesEmpty:
-    type: object
-    additionalProperties: string
-    propertyNames: string
-  NamesDescription:
-    type: object
-    additionalProperties: string
-    propertyNames:
-      type: string
-      description: Language code
-  NamesPattern:
-    type: object
-    additionalProperties: string
-    propertyNames:
-      type: string
-      pattern: ^[a-z]{2}$
-  NamesMaxLength:
-    type: object
-    additionalProperties: string
-    propertyNames:
-      type: string
-      max: 2
-  NamesEnum:
-    type: object
-    additionalProperties: string
-    propertyNames:
-      type: enum
-      enumValues:
-        - en
-        - zh
-      primitive: string
+      status?: {type: enum, enumValues: ['on', 'off'], name: ObjectWithNullableEnumStatusEnum, nullable: true, primitive: string}
+  AdditionalTrue: {type: object, additionalProperties: true}
+  AdditionalFalse: {type: object, additionalProperties: false}
+  AdditionalEmpty: {type: object, additionalProperties: unknown}
+  AdditionalString: {type: object, additionalProperties: string}
+  NamesTrue: {type: object, additionalProperties: string, propertyNames: string}
+  NamesFalse: {type: object, additionalProperties: string, propertyNames: never}
+  NamesEmpty: {type: object, additionalProperties: string, propertyNames: string}
+  NamesDescription: {type: object, additionalProperties: string, propertyNames: {type: string, description: Language code}}
+  NamesPattern: {type: object, additionalProperties: string, propertyNames: {type: string, pattern: '^[a-z]{2}$'}}
+  NamesMaxLength: {type: object, additionalProperties: string, propertyNames: {type: string, max: 2}}
+  NamesEnum: {type: object, additionalProperties: string, propertyNames: {type: enum, enumValues: [en, zh], primitive: string}}
   InlinedPathRef: object
-  InlinedPathRefNullable:
-    type: object
-    properties:
-      a?:
-        type: object
-        nullable: true
+  InlinedPathRefNullable: {type: object, properties: {a?: {type: object, nullable: true}}}
   RefKeywords:
     type: object
     properties:
-      nullable?:
-        ref: $Pet
-        nullable: true
+      nullable?: {ref: $Pet, nullable: true}
       patternOnRef?: $Pet
       patternOnMissingRef?: unknown
-      notOnRef?:
-        type: intersection
-        members:
-          - $Pet
-          - type: not
-            members:
-              - type: 'null'
-                nullable: true
-      textMaxLengthAndPattern?:
-        type: string
-        max: 10
-        pattern: ^[a-z]+$
-      textFormat?:
-        type: email
-        description: Contact
-        format: email
-      countMaximum?:
-        type: integer
-        max: 5
-      tagsMaxItems?:
-        type: array
-        items:
-          - type: string
-            name: RefKeywordsTagsMaxItems
-        max: 3
-      nullableTextMinLength?:
-        type: string
-        min: 1
-        nullable: true
-      aliasMinLength?:
-        type: string
-        min: 1
-      sampledExample?:
-        type: string
-        examples:
-          - usage
-        max: 10
-      emailMaxLength?:
-        type: email
-        format: email
-        max: 10
-      textFormatAndMaxLength?:
-        type: email
-        format: email
-        max: 10
-      int32Maximum?:
-        type: integer
-        format: int32
-        max: 5
-      int64Maximum?:
-        type: bigint
-        format: int64
-        max: 5
-        primitive: integer
-      bytesMaxLength?:
-        type: string
-        format: byte
-        max: 10
-      notNullTextXNullable?:
-        type: string
-        extensions:
-          x-nullable: true
-        max: 10
-        nullable: true
+      notOnRef?: {type: intersection, members: [$Pet, {type: not, members: [{type: 'null', nullable: true}]}]}
+      textMaxLengthAndPattern?: {type: string, max: 10, pattern: '^[a-z]+$'}
+      textFormat?: {type: email, description: Contact, format: email}
+      countMaximum?: {type: integer, max: 5}
+      tagsMaxItems?: {type: array, items: [{type: string, name: RefKeywordsTagsMaxItems}], max: 3}
+      nullableTextMinLength?: {type: string, min: 1, nullable: true}
+      aliasMinLength?: {type: string, min: 1}
+      sampledExample?: {type: string, examples: [usage], max: 10}
+      emailMaxLength?: {type: email, format: email, max: 10}
+      textFormatAndMaxLength?: {type: email, format: email, max: 10}
+      int32Maximum?: {type: integer, format: int32, max: 5}
+      int64Maximum?: {type: bigint, format: int64, max: 5, primitive: integer}
+      bytesMaxLength?: {type: string, format: byte, max: 10}
+      notNullTextXNullable?: {type: string, extensions: {x-nullable: true}, max: 10, nullable: true}
       enumMaxLength?: $Status
       unionMaximum?: $TextOrCount
       objectMaxLength?: $Pet
       targetMaxLength?: $Short
-      patternFormat?:
-        ref: $CompanyMail
-        format: email
-      textFormatAndPattern?:
-        ref: $Text
-        format: email
+      patternFormat?: {ref: $CompanyMail, format: email}
+      textFormatAndPattern?: {ref: $Text, format: email}
       emailPattern?: $Email
       patternEmailPattern?: $PatternEmail
-      countFormat?:
-        ref: $Count
-        format: email
-      tagsFormat?:
-        ref: $Tags
-        format: email
+      countFormat?: {ref: $Count, format: email}
+      tagsFormat?: {ref: $Tags, format: email}
       switchesItems?: $Switches
       anythingMaxLength?: $Anything
       positiveAnyOf?: $Positive
-      withConst?:
-        type: enum
-        enumValues:
-          - cat
-        name: RefKeywordsWithConstEnum
-        primitive: string
-      withDescription?:
-        ref: $Pet
-        description: x
-      extensionOnRef?:
-        type: string
-        extensions:
-          x-shared: ref
-          x-target: 1
-      inlinedPathRef?:
-        type: object
-        default: {}
-        description: used here
-  AllOfOneString:
-    type: string
-    deprecated: true
-    description: wrapped
-    nullable: true
-  AllOfOneRef:
-    ref: $Pet
-    description: annotation only
-    nullable: true
+      withConst?: {type: enum, enumValues: [cat], name: RefKeywordsWithConstEnum, primitive: string}
+      withDescription?: {ref: $Pet, description: x}
+      extensionOnRef?: {type: string, extensions: {x-shared: ref, x-target: 1}}
+      inlinedPathRef?: {type: object, default: {}, description: used here}
+  AllOfOneString: {type: string, deprecated: true, description: wrapped, nullable: true}
+  AllOfOneRef: {ref: $Pet, description: annotation only, nullable: true}
   AllOfOneWithRequired:
     type: intersection
     members:
-      - type: object
-        name: AllOfOneWithRequired
-        properties:
-          id?: integer
-          name?: string
-      - type: object
-        name: AllOfOneWithRequired
-        properties:
-          id: integer
-  AllOfOneWithAdditional:
-    type: intersection
-    members:
-      - $Pet
+      - {type: object, name: AllOfOneWithRequired, properties: {id?: integer, name?: string}}
+      - {type: object, name: AllOfOneWithRequired, properties: {id: integer}}
+  AllOfOneWithAdditional: {type: intersection, members: [$Pet]}
   AllOfPatterns:
     type: intersection
-    members:
-      - type: string
-        name: AllOfPatterns
-        pattern: ^[a-z]*$
-      - type: string
-        name: AllOfPatterns
-        pattern: ^[^q]*$
+    members: [{type: string, name: AllOfPatterns, pattern: '^[a-z]*$'}, {type: string, name: AllOfPatterns, pattern: '^[^q]*$'}]
   AllOfPatternOnParent:
     type: intersection
-    members:
-      - type: string
-        name: AllOfPatternOnParent
-        pattern: ^[a-z]*$
-      - type: string
-        pattern: ^a
+    members: [{type: string, name: AllOfPatternOnParent, pattern: '^[a-z]*$'}, {type: string, pattern: ^a}]
   AllOfParentMinLengthBesidePattern:
     type: intersection
-    members:
-      - type: string
-        name: AllOfParentMinLengthBesidePattern
-        pattern: b$
-      - type: string
-        min: 5
-        pattern: ^a
+    members: [{type: string, name: AllOfParentMinLengthBesidePattern, pattern: b$}, {type: string, min: 5, pattern: ^a}]
   AllOfParentMinLength:
     type: intersection
     members:
-      - type: string
-        name: AllOfParentMinLength
-        pattern: ^a
-      - type: string
-        name: AllOfParentMinLength
-        pattern: b$
-      - type: string
-        min: 5
-  AllOfRepeatedPattern:
-    type: string
-    min: 2
-    pattern: ^a
-  AllOfAliasProperties:
-    type: intersection
-    members:
-      - $Base
-      - type: object
-        name: AllOfAliasProperties
-        properties:
-          name: string
-  AllOfAliasRequired:
-    type: intersection
-    members:
-      - $Base
-      - type: object
-        name: AllOfAliasRequired
-        properties:
-          name: string
+      - {type: string, name: AllOfParentMinLength, pattern: ^a}
+      - {type: string, name: AllOfParentMinLength, pattern: b$}
+      - {type: string, min: 5}
+  AllOfRepeatedPattern: {type: string, min: 2, pattern: ^a}
+  AllOfAliasProperties: {type: intersection, members: [$Base, {type: object, name: AllOfAliasProperties, properties: {name: string}}]}
+  AllOfAliasRequired: {type: intersection, members: [$Base, {type: object, name: AllOfAliasRequired, properties: {name: string}}]}
   AllOfRequiredOnlyMember:
     type: intersection
-    members:
-      - $Compact
-      - type: object
-        name: AllOfRequiredOnlyMember
-        properties:
-          id: string
-          name: string
+    members: [$Compact, {type: object, name: AllOfRequiredOnlyMember, properties: {id: string, name: string}}]
   AllOfConditionalMember:
     ref: $Base
     conditionals:
-      - if:
-          type: object
-          properties:
-            type?:
-              type: enum
-              enumValues:
-                - card
-              name: TypeEnum
-              primitive: string
-        then:
-          type: object
-          properties:
-            card: unknown
+      - if: {type: object, properties: {type?: {type: enum, enumValues: [card], name: TypeEnum, primitive: string}}}
+        then: {type: object, properties: {card: unknown}}
     description: hello
   AllOfSiblingProperties:
     type: intersection
-    members:
-      - $Pet
-      - type: object
-        properties:
-          extra?:
-            type: string
-            name: AllOfSiblingPropertiesExtra
+    members: [$Pet, {type: object, properties: {extra?: {type: string, name: AllOfSiblingPropertiesExtra}}}]
   AllOfRequiredInMember:
     type: array
     items:
       - type: intersection
         members:
-          - type: object
-            name: AllOfRequiredInMember
-            properties:
-              id?: integer
-          - type: object
-            name: AllOfRequiredInMember
-            properties:
-              name?: string
-          - type: object
-            name: AllOfRequiredInMember
-            properties:
-              id: integer
+          - {type: object, name: AllOfRequiredInMember, properties: {id?: integer}}
+          - {type: object, name: AllOfRequiredInMember, properties: {name?: string}}
+          - {type: object, name: AllOfRequiredInMember, properties: {id: integer}}
         name: AllOfRequiredInMember
   AllOfRequiredInProperties:
     type: intersection
     members:
-      - type: object
-        name: AllOfRequiredInProperties
-        properties:
-          id?: integer
-      - type: object
-        properties:
-          id:
-            type: integer
-            name: AllOfRequiredInPropertiesId
+      - {type: object, name: AllOfRequiredInProperties, properties: {id?: integer}}
+      - {type: object, properties: {id: {type: integer, name: AllOfRequiredInPropertiesId}}}
   AllOfRequiredInBoth:
     type: intersection
     members:
-      - type: object
-        name: AllOfRequiredInBoth
-        properties:
-          streetNumber?: string
-      - type: object
-        name: AllOfRequiredInBoth
-        properties:
-          streetNumber: string
-      - type: object
-        properties:
-          streetName:
-            type: string
-            name: AllOfRequiredInBothStreetName
+      - {type: object, name: AllOfRequiredInBoth, properties: {streetNumber?: string}}
+      - {type: object, name: AllOfRequiredInBoth, properties: {streetNumber: string}}
+      - {type: object, properties: {streetName: {type: string, name: AllOfRequiredInBothStreetName}}}
   NestedEnumInOneAllOf:
     type: object
     properties:
       last_login?:
         type: object
         nullable: true
-        properties:
-          status?:
-            type: enum
-            enumValues:
-              - ok
-              - failed
-            name: NestedEnumInOneAllOfLastLoginStatusEnum
-            primitive: string
+        properties: {status?: {type: enum, enumValues: [ok, failed], name: NestedEnumInOneAllOfLastLoginStatusEnum, primitive: string}}
   NestedEnumInAllOf:
     type: intersection
     members:
-      - type: object
-        name: NestedEnumInAllOf
-        properties:
-          page?: integer
+      - {type: object, name: NestedEnumInAllOf, properties: {page?: integer}}
       - type: object
         name: NestedEnumInAllOf
         properties:
@@ -1434,152 +445,43 @@ schemas:
             items:
               - type: object
                 name: NestedEnumInAllOfData
-                properties:
-                  status?:
-                    type: enum
-                    enumValues:
-                      - pending
-                      - done
-                    name: NestedEnumInAllOfDataStatusEnum
-                    primitive: string
-  AllOfRefWithConditional:
-    ref: $Text
-    conditionals:
-      - if:
-          type: string
-          max: 1
-        then:
-          type: string
-          pattern: ^a$
-  AllOfTextMaxLengthAndPattern:
-    type: string
-    max: 10
-    pattern: ^[a-z]+$
-  AllOfTextFormat:
-    type: email
-    description: Contact
-    format: email
-  AllOfCountMaximum:
-    type: integer
-    max: 5
-  AllOfTagsMaxItems:
-    type: array
-    items:
-      - type: string
-        name: AllOfTagsMaxItems
-    max: 3
-  AllOfNullableTextMinLength:
-    type: string
-    min: 1
-    nullable: true
-  AllOfAliasMinLength:
-    type: string
-    min: 1
-  AllOfSampledExample:
-    type: string
-    examples:
-      - usage
-    max: 10
-  AllOfEmailMaxLength:
-    type: email
-    format: email
-    max: 10
-  AllOfTextFormatAndMaxLength:
-    type: email
-    format: email
-    max: 10
-  AllOfInt32Maximum:
-    type: integer
-    format: int32
-    max: 5
-  AllOfInt64Maximum:
-    type: bigint
-    format: int64
-    max: 5
-    primitive: integer
-  AllOfBytesMaxLength:
-    type: string
-    format: byte
-    max: 10
-  AllOfNotNullTextXNullable:
-    type: string
-    extensions:
-      x-nullable: true
-    max: 10
-    nullable: true
+                properties: {status?: {type: enum, enumValues: [pending, done], name: NestedEnumInAllOfDataStatusEnum, primitive: string}}
+  AllOfRefWithConditional: {ref: $Text, conditionals: [{if: {type: string, max: 1}, then: {type: string, pattern: ^a$}}]}
+  AllOfTextMaxLengthAndPattern: {type: string, max: 10, pattern: '^[a-z]+$'}
+  AllOfTextFormat: {type: email, description: Contact, format: email}
+  AllOfCountMaximum: {type: integer, max: 5}
+  AllOfTagsMaxItems: {type: array, items: [{type: string, name: AllOfTagsMaxItems}], max: 3}
+  AllOfNullableTextMinLength: {type: string, min: 1, nullable: true}
+  AllOfAliasMinLength: {type: string, min: 1}
+  AllOfSampledExample: {type: string, examples: [usage], max: 10}
+  AllOfEmailMaxLength: {type: email, format: email, max: 10}
+  AllOfTextFormatAndMaxLength: {type: email, format: email, max: 10}
+  AllOfInt32Maximum: {type: integer, format: int32, max: 5}
+  AllOfInt64Maximum: {type: bigint, format: int64, max: 5, primitive: integer}
+  AllOfBytesMaxLength: {type: string, format: byte, max: 10}
+  AllOfNotNullTextXNullable: {type: string, extensions: {x-nullable: true}, max: 10, nullable: true}
   AllOfEnumMaxLength: $Status
   AllOfUnionMaximum: $TextOrCount
   AllOfObjectMaxLength: $Pet
   AllOfTargetMaxLength: $Short
-  AllOfPatternFormat:
-    ref: $CompanyMail
-    format: email
-  AllOfTextFormatAndPattern:
-    ref: $Text
-    format: email
-    pattern: '@x$'
-  AllOfEmailPattern:
-    ref: $Email
-    pattern: ^a
-  AllOfPatternEmailPattern:
-    ref: $PatternEmail
-    pattern: ^a
-  AllOfCountFormat:
-    ref: $Count
-    format: email
-  AllOfTagsFormat:
-    ref: $Tags
-    format: email
+  AllOfPatternFormat: {ref: $CompanyMail, format: email}
+  AllOfTextFormatAndPattern: {ref: $Text, format: email, pattern: '@x$'}
+  AllOfEmailPattern: {ref: $Email, pattern: ^a}
+  AllOfPatternEmailPattern: {ref: $PatternEmail, pattern: ^a}
+  AllOfCountFormat: {ref: $Count, format: email}
+  AllOfTagsFormat: {ref: $Tags, format: email}
   AllOfSwitchesItems: $Switches
   AllOfAnythingMaxLength: $Anything
   AllOfPositiveAnyOf: $Positive
-  AllOfCircularItems:
-    type: array
-    items:
-      - type: array
-        items:
-          - $AllOfCircularItems
-        max: 3
-        name: AllOfCircularItems
-  UnionNullable:
-    type: union
-    members:
-      - type: string
-        name: UnionNullable
-    nullable: true
-    strategy: one
-  UnionAnnotated:
-    type: union
-    deprecated: true
-    description: one of many
-    members:
-      - type: string
-        name: UnionAnnotated
-    strategy: one
-  OneOf:
-    type: union
-    members:
-      - type: string
-        name: OneOf
-      - type: number
-        name: OneOf
-    strategy: one
+  AllOfCircularItems: {type: array, items: [{type: array, items: [$AllOfCircularItems], max: 3, name: AllOfCircularItems}]}
+  UnionNullable: {type: union, members: [{type: string, name: UnionNullable}], nullable: true, strategy: one}
+  UnionAnnotated: {type: union, deprecated: true, description: one of many, members: [{type: string, name: UnionAnnotated}], strategy: one}
+  OneOf: {type: union, members: [{type: string, name: OneOf}, {type: number, name: OneOf}], strategy: one}
   OneOfAndAnyOf:
     type: union
-    members:
-      - type: string
-        name: OneOfAndAnyOf
-      - type: number
-        name: OneOfAndAnyOf
-      - type: boolean
-        name: OneOfAndAnyOf
+    members: [{type: string, name: OneOfAndAnyOf}, {type: number, name: OneOfAndAnyOf}, {type: boolean, name: OneOfAndAnyOf}]
     strategy: one
-  OneOfWithoutDiscriminator:
-    type: union
-    members:
-      - $Cat
-      - $Dog
-    strategy: one
+  OneOfWithoutDiscriminator: {type: union, members: [$Cat, $Dog], strategy: one}
   OneOfInferredDiscriminator:
     type: union
     discriminatorPropertyName: error
@@ -1587,22 +489,12 @@ schemas:
       - type: object
         name: OneOfInferredDiscriminator
         properties:
-          error?:
-            type: enum
-            enumValues:
-              - validation_failed
-            name: OneOfInferredDiscriminatorErrorEnum
-            primitive: string
+          error?: {type: enum, enumValues: [validation_failed], name: OneOfInferredDiscriminatorErrorEnum, primitive: string}
           field?: string
       - type: object
         name: OneOfInferredDiscriminator
         properties:
-          error?:
-            type: enum
-            enumValues:
-              - rate_limited
-            name: OneOfInferredDiscriminatorErrorEnum
-            primitive: string
+          error?: {type: enum, enumValues: [rate_limited], name: OneOfInferredDiscriminatorErrorEnum, primitive: string}
           retryAfter?: integer
     strategy: one
   OneOfNoInferredDiscriminator:
@@ -1610,199 +502,88 @@ schemas:
     members:
       - type: object
         name: OneOfNoInferredDiscriminator
-        properties:
-          state?:
-            type: enum
-            enumValues:
-              - open
-              - reopened
-            name: OneOfNoInferredDiscriminatorStateEnum
-            primitive: string
+        properties: {state?: {type: enum, enumValues: [open, reopened], name: OneOfNoInferredDiscriminatorStateEnum, primitive: string}}
       - type: object
         name: OneOfNoInferredDiscriminator
-        properties:
-          state?:
-            type: enum
-            enumValues:
-              - closed
-              - archived
-            name: OneOfNoInferredDiscriminatorStateEnum
-            primitive: string
+        properties: {state?: {type: enum, enumValues: [closed, archived], name: OneOfNoInferredDiscriminatorStateEnum, primitive: string}}
     strategy: one
   OneOfSiblingProperties:
     type: intersection
     members:
-      - type: union
-        members:
-          - $Cat
-          - $Dog
-        name: OneOfSiblingProperties
-        strategy: one
-      - type: object
-        name: OneOfSiblingProperties
-        properties:
-          id?: integer
+      - {type: union, members: [$Cat, $Dog], name: OneOfSiblingProperties, strategy: one}
+      - {type: object, name: OneOfSiblingProperties, properties: {id?: integer}}
   AnyOfRequiredOnly:
     type: intersection
     members:
       - type: union
         members:
-          - type: object
-            name: AnyOfRequiredOnly
-            properties:
-              email: string
-          - type: object
-            name: AnyOfRequiredOnly
-            properties:
-              phone: string
+          - {type: object, name: AnyOfRequiredOnly, properties: {email: string}}
+          - {type: object, name: AnyOfRequiredOnly, properties: {phone: string}}
         name: AnyOfRequiredOnly
         strategy: any
-      - type: object
-        name: AnyOfRequiredOnly
-        properties:
-          email?: string
-          phone?: string
+      - {type: object, name: AnyOfRequiredOnly, properties: {email?: string, phone?: string}}
   OneOfRequiredOnlyInAllOf:
     type: intersection
     members:
       - $BasePayment
-      - type: object
-        name: OneOfRequiredOnlyInAllOf
-        properties:
-          tokenValue?: unknown
-          tokenType?: $TokenType
-          accountNumber?: string
+      - {type: object, name: OneOfRequiredOnlyInAllOf, properties: {tokenValue?: unknown, tokenType?: $TokenType, accountNumber?: string}}
       - type: union
         members:
-          - type: object
-            name: OneOfRequiredOnlyInAllOf
-            properties:
-              tokenValue: unknown
-              tokenType: $TokenType
-          - type: object
-            name: OneOfRequiredOnlyInAllOf
-            properties:
-              accountNumber: string
+          - {type: object, name: OneOfRequiredOnlyInAllOf, properties: {tokenValue: unknown, tokenType: $TokenType}}
+          - {type: object, name: OneOfRequiredOnlyInAllOf, properties: {accountNumber: string}}
         name: OneOfRequiredOnlyInAllOf
         strategy: one
   OneOfRequiredOnlyMember:
     type: intersection
     members:
-      - type: object
-        name: OneOfRequiredOnlyMember
-        properties:
-          id?: string
-          channel?: string
-          phone?: string
+      - {type: object, name: OneOfRequiredOnlyMember, properties: {id?: string, channel?: string, phone?: string}}
       - type: intersection
         members:
           - type: union
             members:
-              - type: object
-                name: OneOfRequiredOnlyMember
-                properties:
-                  channel: string
-              - type: object
-                name: OneOfRequiredOnlyMember
-                properties:
-                  phone: string
+              - {type: object, name: OneOfRequiredOnlyMember, properties: {channel: string}}
+              - {type: object, name: OneOfRequiredOnlyMember, properties: {phone: string}}
             name: OneOfRequiredOnlyMember
             strategy: one
-          - type: object
-            name: OneOfRequiredOnlyMember
-            properties:
-              id: string
+          - {type: object, name: OneOfRequiredOnlyMember, properties: {id: string}}
         name: OneOfRequiredOnlyMember
   OneOfRequiredOnlyUnknown:
     type: intersection
     members:
       - type: union
         members:
-          - type: object
-            name: OneOfRequiredOnlyUnknown
-            properties:
-              email: string
-          - type: object
-            name: OneOfRequiredOnlyUnknown
-            properties:
-              phone: unknown
+          - {type: object, name: OneOfRequiredOnlyUnknown, properties: {email: string}}
+          - {type: object, name: OneOfRequiredOnlyUnknown, properties: {phone: unknown}}
         name: OneOfRequiredOnlyUnknown
         strategy: one
-      - type: object
-        name: OneOfRequiredOnlyUnknown
-        properties:
-          email?: string
+      - {type: object, name: OneOfRequiredOnlyUnknown, properties: {email?: string}}
   OneOfRequiredOnlyLocal:
     type: intersection
     members:
       - type: union
-        members:
-          - type: object
-            name: OneOfRequiredOnlyLocal
-            properties:
-              localKey: string
-              sharedKey: number
+        members: [{type: object, name: OneOfRequiredOnlyLocal, properties: {localKey: string, sharedKey: number}}]
         name: OneOfRequiredOnlyLocal
         strategy: one
-      - type: object
-        name: OneOfRequiredOnlyLocal
-        properties:
-          sharedKey?: number
+      - {type: object, name: OneOfRequiredOnlyLocal, properties: {sharedKey?: number}}
   AnyOfSiblingBinary:
     type: union
     format: binary
     members:
-      - type: blob
-        content:
-          mediaType: image/png
-        format: binary
-        name: AnyOfSiblingBinary
-        primitive: string
-      - type: blob
-        content:
-          mediaType: image/jpeg
-        format: binary
-        name: AnyOfSiblingBinary
-        primitive: string
+      - {type: blob, content: {mediaType: image/png}, format: binary, name: AnyOfSiblingBinary, primitive: string}
+      - {type: blob, content: {mediaType: image/jpeg}, format: binary, name: AnyOfSiblingBinary, primitive: string}
     strategy: any
   OneOfSiblingInteger:
     type: union
-    members:
-      - type: integer
-        min: 10
-        name: OneOfSiblingInteger
-      - type: integer
-        max: 0
-        name: OneOfSiblingInteger
+    members: [{type: integer, min: 10, name: OneOfSiblingInteger}, {type: integer, max: 0, name: OneOfSiblingInteger}]
     strategy: one
   AnyOfSiblingInteger:
     type: union
-    members:
-      - type: integer
-        min: 10
-        name: AnyOfSiblingInteger
-      - type: integer
-        max: 0
-        name: AnyOfSiblingInteger
+    members: [{type: integer, min: 10, name: AnyOfSiblingInteger}, {type: integer, max: 0, name: AnyOfSiblingInteger}]
     strategy: any
-  AnyOfOwnType:
-    type: union
-    members:
-      - type: number
-        name: AnyOfOwnType
-      - type: uuid
-        format: uuid
-        name: AnyOfOwnType
-    strategy: any
+  AnyOfOwnType: {type: union, members: [{type: number, name: AnyOfOwnType}, {type: uuid, format: uuid, name: AnyOfOwnType}], strategy: any}
   AnyOfSiblingTypeArray:
     type: union
-    members:
-      - type: number
-        min: 1
-        name: AnyOfSiblingTypeArray
-      - type: string
-        min: 1
-        name: AnyOfSiblingTypeArray
+    members: [{type: number, min: 1, name: AnyOfSiblingTypeArray}, {type: string, min: 1, name: AnyOfSiblingTypeArray}]
     strategy: any
   UnionSiblingEnum:
     type: intersection
@@ -1810,22 +591,12 @@ schemas:
       - type: intersection
         members:
           - type: union
-            members:
-              - type: object
-                name: UnionSiblingEnum
-              - type: 'null'
-                name: UnionSiblingEnum
-                nullable: true
+            members: [{type: object, name: UnionSiblingEnum}, {type: 'null', name: UnionSiblingEnum, nullable: true}]
             name: UnionSiblingEnum
             strategy: one
-          - type: object
-            properties:
-              id: unknown
+          - {type: object, properties: {id: unknown}}
         name: UnionSiblingEnum
-      - type: enum
-        enumValues:
-          - id: 1
-        primitive: string
+      - {type: enum, enumValues: [{id: 1}], primitive: string}
   DiscriminatorMapping:
     type: intersection
     members:
@@ -1833,42 +604,15 @@ schemas:
         discriminatorPropertyName: type
         members:
           - type: intersection
-            members:
-              - $Dog
-              - type: object
-                properties:
-                  type:
-                    type: enum
-                    enumValues:
-                      - dog
-                      - hound
-                    primitive: string
-                    readOnly: true
+            members: [$Dog, {type: object, properties: {type: {type: enum, enumValues: [dog, hound], primitive: string, readOnly: true}}}]
           - type: intersection
-            members:
-              - $Cat
-              - type: object
-                properties:
-                  type:
-                    type: enum
-                    enumValues:
-                      - cat
-                    primitive: string
-                    readOnly: true
+            members: [$Cat, {type: object, properties: {type: {type: enum, enumValues: [cat], primitive: string, readOnly: true}}}]
         name: DiscriminatorMapping
         strategy: one
       - type: object
         name: DiscriminatorMapping
         properties:
-          type:
-            type: enum
-            enumValues:
-              - dog
-              - hound
-              - cat
-            name: DiscriminatorMappingTypeEnum
-            primitive: string
-            readOnly: true
+          type: {type: enum, enumValues: [dog, hound, cat], name: DiscriminatorMappingTypeEnum, primitive: string, readOnly: true}
           name: string
   DiscriminatorMappingWithEnum:
     type: intersection
@@ -1877,201 +621,58 @@ schemas:
         discriminatorPropertyName: type
         members:
           - type: intersection
-            members:
-              - $Dog
-              - type: object
-                properties:
-                  type:
-                    type: enum
-                    enumValues:
-                      - dog
-                    primitive: string
-                    readOnly: true
+            members: [$Dog, {type: object, properties: {type: {type: enum, enumValues: [dog], primitive: string, readOnly: true}}}]
           - type: intersection
-            members:
-              - $Cat
-              - type: object
-                properties:
-                  type:
-                    type: enum
-                    enumValues:
-                      - cat
-                    primitive: string
-                    readOnly: true
+            members: [$Cat, {type: object, properties: {type: {type: enum, enumValues: [cat], primitive: string, readOnly: true}}}]
         name: DiscriminatorMappingWithEnum
         strategy: one
       - type: object
         name: DiscriminatorMappingWithEnum
         properties:
-          type:
-            type: enum
-            enumValues:
-              - dog
-              - cat
-            name: DiscriminatorMappingWithEnumTypeEnum
-            primitive: string
-            readOnly: true
-          status?:
-            type: enum
-            enumValues:
-              - available
-              - pending
-              - sold
-            name: DiscriminatorMappingWithEnumStatusEnum
-            primitive: string
-  DiscriminatorWithoutMapping:
-    type: object
-    properties:
-      type: string
+          type: {type: enum, enumValues: [dog, cat], name: DiscriminatorMappingWithEnumTypeEnum, primitive: string, readOnly: true}
+          status?: {type: enum, enumValues: [available, pending, sold], name: DiscriminatorMappingWithEnumStatusEnum, primitive: string}
+  DiscriminatorWithoutMapping: {type: object, properties: {type: string}}
   DiscriminatorIntegerMapping:
     type: object
-    properties:
-      code?:
-        type: enum
-        enumValues:
-          - 1
-          - 2
-        name: DiscriminatorIntegerMappingCodeEnum
-        primitive: number
-  Not:
-    type: intersection
-    members:
-      - type: string
-        min: 3
-        name: Not
-      - type: not
-        members:
-          - $ReservedName
+    properties: {code?: {type: enum, enumValues: [1, 2], name: DiscriminatorIntegerMappingCodeEnum, primitive: number}}
+  Not: {type: intersection, members: [{type: string, min: 3, name: Not}, {type: not, members: [$ReservedName]}]}
   NotRequired:
     type: intersection
     members:
-      - type: object
-        name: NotRequired
-        properties:
-          query?: string
-          id?: string
-      - type: not
-        members:
-          - type: object
-            properties:
-              query: string
-              id: string
-  NotOnly:
-    type: intersection
-    members:
-      - type: unknown
-        name: NotOnly
-      - type: not
-        members:
-          - string
+      - {type: object, name: NotRequired, properties: {query?: string, id?: string}}
+      - {type: not, members: [{type: object, properties: {query: string, id: string}}]}
+  NotOnly: {type: intersection, members: [{type: unknown, name: NotOnly}, {type: not, members: [string]}]}
   NotOnlyAnnotated:
     type: intersection
     description: Anything but a string
-    members:
-      - type: unknown
-        description: Anything but a string
-        name: NotOnlyAnnotated
-      - type: not
-        members:
-          - string
+    members: [{type: unknown, description: Anything but a string, name: NotOnlyAnnotated}, {type: not, members: [string]}]
   NotNextToEmptyProperty:
     type: intersection
     members:
-      - type: object
-        name: NotNextToEmptyProperty
-        properties:
-          note?: unknown
-      - type: not
-        members:
-          - type: object
-            properties:
-              deletedAt: unknown
+      - {type: object, name: NotNextToEmptyProperty, properties: {note?: unknown}}
+      - {type: not, members: [{type: object, properties: {deletedAt: unknown}}]}
   NotWithConditional:
     type: intersection
-    conditionals:
-      - if:
-          type: object
-          properties:
-            a: unknown
-        then:
-          type: object
-          properties:
-            b: unknown
+    conditionals: [{if: {type: object, properties: {a: unknown}}, then: {type: object, properties: {b: unknown}}}]
     members:
-      - type: object
-        name: NotWithConditional
-        properties:
-          a?: string
-      - type: not
-        members:
-          - type: object
-            properties:
-              z: unknown
-  ExtensionOnString:
-    type: string
-    extensions:
-      x-minimum: '0.5'
-    format: decimal
-  ExtensionOnNull:
-    type: 'null'
-    extensions:
-      x-a: 1
-    nullable: true
-  ExtensionOnOneAllOf:
-    type: string
-    extensions:
-      x-a: 1
-      x-b: 2
-  ExtensionOnAllOfArray:
-    type: array
-    extensions:
-      x-a: 1
-      x-s: outer
-    items:
-      - type: string
-        name: ExtensionOnAllOfArray
-  ExtensionOnRepeatedUnion:
-    type: union
-    members:
-      - type: string
-        extensions:
-          x-a: 1
-        name: ExtensionOnRepeatedUnion
-    strategy: any
+      - {type: object, name: NotWithConditional, properties: {a?: string}}
+      - {type: not, members: [{type: object, properties: {z: unknown}}]}
+  ExtensionOnString: {type: string, extensions: {x-minimum: '0.5'}, format: decimal}
+  ExtensionOnNull: {type: 'null', extensions: {x-a: 1}, nullable: true}
+  ExtensionOnOneAllOf: {type: string, extensions: {x-a: 1, x-b: 2}}
+  ExtensionOnAllOfArray: {type: array, extensions: {x-a: 1, x-s: outer}, items: [{type: string, name: ExtensionOnAllOfArray}]}
+  ExtensionOnRepeatedUnion: {type: union, members: [{type: string, extensions: {x-a: 1}, name: ExtensionOnRepeatedUnion}], strategy: any}
   ExtensionOnTypeArray:
     type: union
-    extensions:
-      x-minimum: '1'
-    members:
-      - type: integer
-        name: ExtensionOnTypeArray
-      - type: string
-        name: ExtensionOnTypeArray
+    extensions: {x-minimum: '1'}
+    members: [{type: integer, name: ExtensionOnTypeArray}, {type: string, name: ExtensionOnTypeArray}]
 operations:
   getFoo:
     method: GET
-    parameters: []
     path: /foo
-    pointer: '#/paths/~1foo/get'
     protocol: http
     responses:
-      - content:
-          - contentType: application/json
-            keysToOmit: null
-            schema:
-              type: object
-              name: GetFooStatus200
-        description: OK
-        pointer: '#/paths/~1foo/get/responses/200'
-        statusCode: '200'
-      - content:
-          - contentType: application/json
-            keysToOmit: null
-            schema:
-              type: object
-              name: GetFooStatus404
-              nullable: true
+      - {content: [{contentType: application/json, schema: {type: object, name: GetFooStatus200}}], description: OK, statusCode: '200'}
+      - content: [{contentType: application/json, schema: {type: object, name: GetFooStatus404, nullable: true}}]
         description: Missing
-        pointer: '#/paths/~1foo/get/responses/404'
         statusCode: '404'
-    tags: []

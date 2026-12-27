@@ -1,18 +1,6 @@
 tree: 57740bcfee47b9327f045bae9bffae3afe2645187cf54d0c5b578864cc983fa6
 schemas:
-  FormatDateTime:
-    type: datetime
-    format: date-time
-    local: true
-    offset: false
-  FormatDate:
-    type: date
-    format: date
-    primitive: string
-    representation: date
-  FormatDateOnEnum:
-    type: date
-    format: date
-    primitive: string
-    representation: date
+  FormatDateTime: {type: datetime, format: date-time, local: true, offset: false}
+  FormatDate: {type: date, format: date, primitive: string, representation: date}
+  FormatDateOnEnum: {type: date, format: date, primitive: string, representation: date}
 operations: {}
