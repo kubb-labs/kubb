@@ -46,6 +46,9 @@ kubb validate ./schema.graphql --config ./kubb.config.ts
 | No config, or a found config fails to load                                      | `@kubb/adapter-oas`, for OpenAPI and Swagger. |
 | A `--config` file fails to load                                                 | None. The command stops.                      |
 
+> [!WARNING]
+> When a found config fails to load, Kubb prints the reason and validates without its adapter and [`security`](/docs/5.x/reference/security) limits. Pass the config with `--config` to stop instead.
+
 When `@kubb/adapter-oas` is needed but missing, Kubb prints the install command.
 
 ## Output {#output}
