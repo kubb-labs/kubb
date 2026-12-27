@@ -53,6 +53,48 @@ export const adapterCustom = defineExtension<AdapterFactoryOptions<'custom', { s
 
 `AdapterSource` is `{ type: 'path'; path }` or `{ type: 'data'; data; root? }`, where relative `$ref`s resolve from `root`.
 
+## Test an adapter {#test-an-adapter}
+
+Two helpers test the `node` your `parse` returns. A build runs neither. The `parse` above ignores its source, so make it read the spec first.
+
+```typescript [adapterCustom.test.ts]
+import { assertTree, snapshotTree } from 'kubb/kit'
+import { expect, it } from 'vitest'
+import { adapterCustom } from './adapterCustom.ts'
+
+it('keeps the tree of the spec', async () => {
+  const { node } = await adapterCustom().parse({ type: 'path', path: './mocks/spec.yaml' })
+  assertTree(node)
+
+  expect(snapshotTree(node)).toMatchSnapshot()
+})
+```
+
+`assertTree` throws [`KUBB_INVALID_TREE`](/docs/5.x/reference/diagnostics#kubb-invalid-tree) with the first 20 problems when the tree breaks a rule:
+
+- Every schema in `schemas` has a `name`, used once.
+- Every ref points at a schema in `schemas`.
+- An operation has each parameter once per location, and each response status once.
+- The tree is plain data without loops. Dates are allowed.
+
+`snapshotTree` returns a short plain object with `meta`, `schemas` and `operations`. This is the `schemas` part for a `Tree` that references itself, as YAML:
+
+```yaml
+schemas:
+  Tree:
+    type: object
+    properties:
+      parent?: $Tree
+      children?:
+        type: array
+        items:
+          - $Tree
+```
+
+- `$Tree` is a ref to `Tree`, and `parent?` is an optional property. A `?` in a name is written as `\?`, and a `\` as `\\`.
+- Left out: values that follow from the schema type or the property, each `kind` and `pointer`, the schema a ref embeds, and empty `parameters`, `content`, `tags` and `keysToOmit`.
+- Not visible in a snapshot: a missing schema `name` that its property implies, and the order of properties.
+
 ## Adapter naming {#adapter-naming}
 
 | Surface                       | Pattern                                            | Example             |

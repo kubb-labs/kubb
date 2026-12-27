@@ -1,0 +1,19 @@
+tree: abeca70820e59ae5c0021104b83a2bf8830560b4b50ed4ea141fe061bcae70bd
+schemas:
+  FormatDateTimeOnEnum:
+    type: enum
+    enumValues: ['2024-01-01T00:00:00Z']
+    format: date-time
+    primitive: string
+  FormatDateTime:
+    type: string
+    format: date-time
+  FormatDate:
+    type: string
+    format: date
+  FormatDateOnEnum:
+    type: enum
+    enumValues: ['2024-01-01']
+    format: date
+    primitive: string
+operations: {}

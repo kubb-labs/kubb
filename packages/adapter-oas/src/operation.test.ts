@@ -272,3 +272,26 @@ describe('parseOperation keysToOmit', () => {
     expect(operation?.requestBody?.content?.[0]?.keysToOmit).toStrictEqual(['owner'])
   })
 })
+
+describe('parseOperation streams', () => {
+  it('shares one node between the schema of a body and the schema of its stream', () => {
+    const document = documentWith(
+      { '/items': { post: { requestBody: { content: { 'application/jsonl': { itemSchema: { $ref: '#/components/schemas/Item' } } } }, responses } } },
+      { schemas: { Item: { type: 'object' } } },
+    )
+    const [operation] = parseOperations(document)
+    const content = operation?.requestBody?.content?.[0]
+
+    expect(content?.schema).toMatchObject({ type: 'ref', optional: true })
+    expect(content?.stream?.schema).toBe(content?.schema)
+  })
+})
+
+describe('parseOperation links', () => {
+  it('leaves requestBody out of a link that has none', () => {
+    const links = { getPet: { operationId: 'getPet', parameters: { petId: '$response.body#/id' } } }
+    const [operation] = parseOperations(documentWith({ '/pets': { post: { responses: { '201': { description: 'Created', links } } } } }))
+
+    expect(operation?.responses[0]?.links).toStrictEqual(links)
+  })
+})

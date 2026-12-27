@@ -1,0 +1,300 @@
+tree: 5b6893336f145515e7e650608554ce5ace255f1ac580b959e284ea3846628c25
+schemas:
+  OpenDiscriminantCat:
+    type: object
+    properties:
+      petType:
+        type: enum
+        enumValues: [OpenDiscriminantCat]
+  SharedRefPropertyA:
+    type: object
+    properties:
+      name?: string
+      kind:
+        type: enum
+        enumValues: [1]
+  SharedRefPropertyB:
+    type: object
+    properties:
+      name?: string
+      kind:
+        type: enum
+        enumValues: [2]
+  NullableTypePropertyA:
+    type: object
+    properties:
+      kind:
+        type: enum
+        enumValues: [1]
+  NullableTypePropertyB:
+    type: object
+    properties:
+      kind:
+        type: enum
+        enumValues: [2]
+  ArrayMemberContentFile:
+    type: object
+    properties:
+      type:
+        type: enum
+        enumValues: [file]
+  TypedDiscriminantCat:
+    type: intersection
+    members:
+      - type: object
+        name: TypedDiscriminantCat
+        properties:
+          petType:
+            type: enum
+            enumValues: [cat]
+      - type: object
+        properties:
+          petType:
+            type: enum
+            enumValues: [cat]
+            primitive: string
+  TypedDiscriminantPet:
+    type: intersection
+    members:
+      - type: union
+        discriminatorPropertyName: petType
+        members:
+          - type: intersection
+            members:
+              - $TypedDiscriminantCat
+              - type: object
+                properties:
+                  petType?:
+                    type: enum
+                    enumValues: [cat]
+                    primitive: string
+        name: TypedDiscriminantPet
+        strategy: one
+      - type: object
+        name: TypedDiscriminantPet
+        properties:
+          petType?: string
+  CircularParentCat:
+    type: intersection
+    members:
+      - type: object
+        name: CircularParentCat
+        properties:
+          type:
+            type: enum
+            enumValues: [CircularParentCat]
+          name?: string
+  RenamedChildCatSchema:
+    type: object
+    properties:
+      petType:
+        type: enum
+        enumValues: [cat]
+      name?: string
+  RenamedChildDog:
+    type: object
+    properties:
+      bark?: boolean
+      petType:
+        type: enum
+        enumValues: [dog]
+  AliasOfTwoUnionsIntermediaryOne:
+    type: intersection
+    members:
+      - $AliasOfTwoUnionsTarget
+      - type: object
+        name: AliasOfTwoUnionsIntermediaryOne
+        properties:
+          value: string
+      - type: object
+        properties:
+          type:
+            type: enum
+            enumValues: [one]
+  AliasOfTwoUnionsIntermediaryTwo:
+    type: intersection
+    members:
+      - $AliasOfTwoUnionsTarget
+      - type: object
+        properties:
+          type:
+            type: enum
+            enumValues: [two, second]
+  TwoPropertiesTargetOne:
+    type: object
+    properties:
+      keyOne?: string
+      type:
+        type: enum
+        enumValues: [one]
+      kind:
+        type: enum
+        enumValues: [first]
+  TwoPropertiesTargetTwo:
+    type: object
+    properties:
+      keyTwo?: string
+      type:
+        type: enum
+        enumValues: [two]
+  OwnEnumSedan:
+    type: intersection
+    members:
+      - type: union
+        members: [$OwnEnumVehicle]
+        name: OwnEnumSedan
+        strategy: one
+      - type: object
+        name: OwnEnumSedan
+        properties:
+          type:
+            type: enum
+            enumValues: [Sedan]
+  OwnEnumSUV:
+    type: intersection
+    members:
+      - type: union
+        members: [$OwnEnumVehicle]
+        name: OwnEnumSUV
+        strategy: one
+      - type: object
+        name: OwnEnumSUV
+        properties:
+          type:
+            type: enum
+            enumValues: [SUV]
+  OwnEnumCar:
+    type: union
+    discriminatorPropertyName: type
+    members:
+      - type: intersection
+        members:
+          - $OwnEnumSedan
+          - type: object
+            properties:
+              type:
+                type: enum
+                enumValues: [Sedan]
+                primitive: string
+      - type: intersection
+        members:
+          - $OwnEnumSUV
+          - type: object
+            properties:
+              type:
+                type: enum
+                enumValues: [SUV]
+                primitive: string
+    strategy: one
+  RequiredBaseSedan:
+    type: intersection
+    members:
+      - type: union
+        members: [$RequiredBaseVehicle]
+        name: RequiredBaseSedan
+        strategy: one
+      - type: object
+        name: RequiredBaseSedan
+        properties:
+          type:
+            type: enum
+            enumValues: [Sedan]
+  RequiredBaseSUV:
+    type: intersection
+    members:
+      - type: union
+        members: [$RequiredBaseVehicle]
+        name: RequiredBaseSUV
+        strategy: one
+      - type: object
+        name: RequiredBaseSUV
+        properties:
+          type:
+            type: enum
+            enumValues: [SUV]
+  RequiredBaseCar:
+    type: union
+    discriminatorPropertyName: type
+    members:
+      - type: intersection
+        members:
+          - $RequiredBaseSedan
+          - type: object
+            properties:
+              type:
+                type: enum
+                enumValues: [Sedan]
+                primitive: string
+      - type: intersection
+        members:
+          - $RequiredBaseSUV
+          - type: object
+            properties:
+              type:
+                type: enum
+                enumValues: [SUV]
+                primitive: string
+    strategy: one
+  CircularBaseEqual:
+    type: object
+    properties:
+      type:
+        type: enum
+        enumValues: [equal]
+      field?: string
+  CircularBaseAnd:
+    type: object
+    properties:
+      type:
+        type: enum
+        enumValues: [and]
+      matches?:
+        type: array
+        items:
+          - type: union
+            discriminatorPropertyName: type
+            members:
+              - type: intersection
+                members:
+                  - $CircularBaseEqual
+                  - type: object
+                    properties:
+                      type:
+                        type: enum
+                        enumValues: [equal]
+                        primitive: string
+              - type: intersection
+                members:
+                  - $CircularBaseAnd
+                  - type: object
+                    properties:
+                      type:
+                        type: enum
+                        enumValues: [and]
+                        primitive: string
+            name: CircularBaseAndMatches
+            strategy: one
+  CircularBaseFilter:
+    type: union
+    discriminatorPropertyName: type
+    members:
+      - type: intersection
+        members:
+          - $CircularBaseEqual
+          - type: object
+            properties:
+              type:
+                type: enum
+                enumValues: [equal]
+                primitive: string
+      - type: intersection
+        members:
+          - $CircularBaseAnd
+          - type: object
+            properties:
+              type:
+                type: enum
+                enumValues: [and]
+                primitive: string
+    strategy: one
+operations: {}

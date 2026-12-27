@@ -1,0 +1,57 @@
+tree: 1b18b83b61593445a12845e795afd376a7d304014b006ff8197e0e307e2fddb8
+meta:
+  baseURL: null
+  description: |
+    Reproduces phantom type imports (issue #2696) — when path operations reference external schema files directly AND components.schemas also reference the same external files, pluginTs generates phantom imports like `import type { Me } from "./Me.ts"` instead of the correct `import type { User } from "./User.ts"`.
+  servers:
+    - url: https://api.example.com
+  title: Phantom Refs Test
+  version: v1.0
+schemas:
+  User:
+    type: object
+    properties:
+      id: string
+      email: string
+      name?: string
+  Employer:
+    type: object
+    properties:
+      id: string
+      name: string
+      industry?: string
+  AppState:
+    type: object
+    properties:
+      currentUser?: $User
+      employers?:
+        type: array
+        items: [$Employer]
+operations:
+  getMe:
+    method: GET
+    path: /me
+    protocol: http
+    responses:
+      - content:
+          - contentType: application/json
+            schema: $User
+        description: Current user
+        statusCode: '200'
+    summary: Get current user
+    tags: [users]
+  getEmployers:
+    method: GET
+    path: /employers
+    protocol: http
+    responses:
+      - content:
+          - contentType: application/json
+            schema:
+              type: array
+              items: [$Employer]
+              name: GetEmployersStatus200
+        description: List of employers
+        statusCode: '200'
+    summary: List employers
+    tags: [employers]

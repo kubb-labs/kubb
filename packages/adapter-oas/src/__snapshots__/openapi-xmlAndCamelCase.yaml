@@ -1,0 +1,231 @@
+tree: 7a91ba11f3910be26e49c64ebe0fafeb5888dde2c85e50f117b22ae0a93ebaa3
+schemas:
+  RenamedChildCat:
+    type: object
+    properties:
+      petType: string
+      name?: string
+  RenamedChildPet:
+    type: union
+    discriminatorPropertyName: petType
+    members:
+      - type: intersection
+        members:
+          - $RenamedChildCat
+          - type: object
+            properties:
+              petType:
+                type: enum
+                enumValues: [cat]
+                primitive: string
+      - type: intersection
+        members:
+          - $RenamedChildDog
+          - type: object
+            properties:
+              petType:
+                type: enum
+                enumValues: [dog]
+                primitive: string
+    strategy: one
+  RenamedSchemaOrder:
+    type: object
+    properties:
+      id?: string
+  RenamedChildCatSchema: removed
+  RenamedChildCatResponse: removed
+  RenamedSchemaOrderSchema: removed
+  RenamedSchemaOrderRequest: removed
+operations:
+  getFoo:
+    method: GET
+    path: /foo
+    protocol: http
+    responses:
+      - content:
+          - contentType: application/xml
+            schema: unknown
+        description: OK
+        statusCode: '200'
+      - content:
+          - contentType: application/xml
+            schema: unknown
+        description: Missing
+        statusCode: '404'
+  minimalListPets:
+    method: GET
+    parameters:
+      - in: query
+        name: limit
+        required: false
+        schema:
+          type: integer
+          max: 100
+          min: 1
+          name: MinimalListPetsLimit
+          optional: true
+    path: /minimal/pets
+    protocol: http
+    responses:
+      - content:
+          - contentType: application/xml
+            schema: unknown
+        description: A list of pets
+        statusCode: '200'
+      - content:
+          - contentType: application/xml
+            schema: unknown
+        description: Bad request
+        statusCode: '400'
+    summary: List all pets
+    tags: [pets]
+  minimalCreatePet:
+    deprecated: true
+    method: POST
+    path: /minimal/pets
+    protocol: http
+    requestBody:
+      description: New pet to create
+      required: true
+    responses:
+      - content:
+          - contentType: application/xml
+            schema: unknown
+        description: Pet created
+        statusCode: '201'
+    tags: [pets]
+  minimalGetPetById:
+    method: GET
+    parameters:
+      - in: path
+        name: petId
+        required: true
+        schema:
+          type: integer
+          name: MinimalGetPetByIdPetId
+    path: /minimal/pets/{petId}
+    protocol: http
+    responses:
+      - content:
+          - contentType: application/xml
+            schema: unknown
+        description: A single pet
+        statusCode: '200'
+      - content:
+          - contentType: ''
+            schema: unknown
+        description: Not found
+        statusCode: '404'
+    tags: [pets]
+  minimalPatchPet:
+    method: PATCH
+    parameters:
+      - in: path
+        name: petId
+        required: true
+        schema:
+          type: integer
+          name: MinimalPatchPetPetId
+    path: /minimal/pets/{petId}
+    protocol: http
+    requestBody:
+      description: Optional pet fields to update
+    responses:
+      - content:
+          - contentType: application/xml
+            schema: unknown
+        description: Pet updated
+        statusCode: '200'
+    tags: [pets]
+  bodyEncodingUrlenc:
+    method: POST
+    path: /bodyEncoding/u
+    protocol: http
+    responses:
+      - content:
+          - contentType: ''
+            schema: unknown
+        description: ok
+        statusCode: '204'
+  badEncodingStyleBadStyle:
+    method: POST
+    path: /badEncodingStyle/u
+    protocol: http
+    responses:
+      - content:
+          - contentType: ''
+            schema: unknown
+        description: ok
+        statusCode: '204'
+  responseEnumGetMaintenance:
+    method: GET
+    path: /responseEnum/maintenance
+    protocol: http
+    responses:
+      - content:
+          - contentType: application/xml
+            schema: unknown
+        description: OK
+        statusCode: '200'
+  contentExtensionsCreatePet:
+    method: POST
+    parameters:
+      - extensions:
+          x-param: 1
+        in: query
+        name: limit
+        required: false
+        schema:
+          type: integer
+          name: ContentExtensionsCreatePetLimit
+          optional: true
+    path: /contentExtensions/pets
+    protocol: http
+    responses:
+      - content:
+          - contentType: application/xml
+            schema: unknown
+        description: ok
+        extensions:
+          x-response: 4
+        statusCode: '200'
+  casingGetPet:
+    method: GET
+    parameters:
+      - in: path
+        name: storeId
+        required: true
+        schema:
+          type: string
+          name: CasingGetPetStoreId
+      - in: path
+        name: petId
+        required: true
+        schema:
+          type: string
+          name: CasingGetPetPetId
+      - in: query
+        name: page-size
+        required: false
+        schema:
+          type: integer
+          name: CasingGetPetPageSize
+          optional: true
+    path: /casing/stores/{storeId}/pets/{petId}
+    protocol: http
+    responses:
+      - content:
+          - contentType: ''
+            schema: unknown
+        description: ok
+        statusCode: '200'
+  renamedSchemaGetOrder:
+    method: GET
+    path: /renamedSchema/orders/{orderId}
+    protocol: http
+    responses:
+      - content:
+          - contentType: application/xml
+            schema: unknown
+        description: ok
+        statusCode: '200'

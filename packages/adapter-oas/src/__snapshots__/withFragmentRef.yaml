@@ -1,0 +1,16 @@
+tree: e885511aa5a33eb0288e11f3f8578f54cfc8ec284dca9700d33cee4f0c4e5c9b
+meta:
+  baseURL: null
+  servers: []
+  title: Fragment Ref API
+  version: 1.0.0
+schemas:
+  Cat:
+    type: object
+    properties:
+      name?: string
+  Household:
+    type: object
+    properties:
+      cat?: $Cat
+operations: {}

@@ -1,0 +1,725 @@
+tree: c878957f1952051f338c054c84a4426914d26ff3db660651ae6a307df4f30686
+meta:
+  auth:
+    - credential:
+        flows:
+          deviceAuthorization:
+            deviceAuthorizationUrl: https://auth.example.com/device
+            scopes:
+              read: Read access
+            tokenUrl: https://auth.example.com/token
+        metadataUrl: https://auth.example.com/.well-known/oauth-authorization-server
+        type: oauth2
+      deprecated: true
+      name: oauth
+    - credential:
+        in: header
+        name: X-Key
+        type: apiKey
+      name: apiKey
+  baseURL: null
+  servers: []
+  tags:
+    - kind: nav
+      name: animals
+      summary: Animals
+    - description: Cats only
+      name: cats
+      parent: animals
+  title: OpenAPI 3.2
+  version: 1.0.0
+schemas:
+  EventRefKeywordsMessageDelta:
+    type: object
+    properties:
+      text: string
+  EventRefKeywordsEvent:
+    type: object
+    properties:
+      event?: string
+      data?: string
+      id?: string
+      retry?: integer
+  EventAliasAlias:
+    type: object
+    properties:
+      event?: string
+      data?: string
+  EventAliasEvent:
+    type: object
+    properties:
+      event?: string
+      data?: string
+  EventJsonMemberMessageDelta:
+    type: object
+    properties:
+      text: string
+  EventJsonMemberPing:
+    type: object
+    properties:
+      event?:
+        type: enum
+        enumValues: [ping]
+        name: EventJsonMemberPingEventEnum
+        primitive: string
+  EventJsonMemberDeltaEvent:
+    type: object
+    properties:
+      event:
+        type: enum
+        enumValues: [message_delta]
+        name: EventJsonMemberDeltaEventEventEnum
+        primitive: string
+      data:
+        type: string
+        content:
+          mediaType: application/json
+          schema: $EventJsonMemberMessageDelta
+  StreamStringMessageDelta:
+    type: object
+    properties:
+      text: string
+  MediaTypeRefItem:
+    type: object
+    properties:
+      id?: string
+  DefaultMappingDog:
+    type: object
+    properties:
+      kind?: string
+  DefaultMappingPet:
+    type: union
+    discriminatorPropertyName: kind
+    members:
+      - type: intersection
+        members:
+          - $DefaultMappingDog
+          - type: object
+            properties:
+              kind:
+                type: enum
+                enumValues: [dog]
+                primitive: string
+      - $DefaultMappingUnknownPet
+    strategy: one
+  DefaultMappingUnknownPet:
+    type: intersection
+    members:
+      - type: object
+        name: DefaultMappingUnknownPet
+        properties:
+          note?: string
+  DefaultMappingOnlyDog:
+    type: object
+    properties:
+      kind?: string
+  DefaultMappingOnlyPet:
+    type: union
+    members: [$DefaultMappingOnlyDog, $DefaultMappingOnlyOther]
+    strategy: one
+  DefaultMappingOnlyOther:
+    type: object
+    properties:
+      note?: string
+operations:
+  querystringFormSearch:
+    auth:
+      - - scheme: apiKey
+    method: GET
+    parameters:
+      - explode: false
+        extensions:
+          x-group: search
+        in: query
+        name: tags
+        required: false
+        schema:
+          type: array
+          items:
+            - type: string
+              name: QuerystringFormSearchQTags
+          name: QuerystringFormSearchQTags
+          optional: true
+        style: form
+    path: /querystringForm/search
+    protocol: http
+    responses:
+      - content:
+          - contentType: ''
+            schema: unknown
+        description: OK
+        statusCode: '200'
+  querystringJsonSearch:
+    auth:
+      - - scheme: apiKey
+    method: GET
+    parameters:
+      - contentType: application/json
+        in: querystring
+        name: filter
+        required: false
+        schema:
+          type: object
+          name: QuerystringJsonSearchFilter
+          optional: true
+          properties:
+            q?: string
+    path: /querystringJson/search
+    protocol: http
+    responses:
+      - content:
+          - contentType: ''
+            schema: unknown
+        description: OK
+        statusCode: '200'
+  eventRefKeywordsStream:
+    auth:
+      - - scheme: apiKey
+    method: GET
+    path: /eventRefKeywords/stream
+    protocol: http
+    responses:
+      - content:
+          - contentType: text/event-stream
+            schema:
+              type: union
+              discriminatorPropertyName: event
+              members:
+                - type: object
+                  name: EventRefKeywordsStreamStatus200
+                  properties:
+                    event:
+                      type: enum
+                      enumValues: [addString]
+                      name: EventRefKeywordsStreamStatus200EventEnum
+                      primitive: string
+                    data?: string
+                    id?: string
+                    retry?: integer
+                - type: object
+                  name: EventRefKeywordsStreamStatus200
+                  properties:
+                    event:
+                      type: enum
+                      enumValues: [addJson]
+                      name: EventRefKeywordsStreamStatus200EventEnum
+                      primitive: string
+                    data?: $EventRefKeywordsMessageDelta
+                    id?: string
+                    retry?: integer
+              name: EventRefKeywordsStreamStatus200
+              strategy: one
+            stream:
+              schema:
+                type: union
+                discriminatorPropertyName: event
+                members:
+                  - type: object
+                    name: EventRefKeywordsStreamStatus200
+                    properties:
+                      event:
+                        type: enum
+                        enumValues: [addString]
+                        name: EventRefKeywordsStreamStatus200EventEnum
+                        primitive: string
+                      data?: string
+                      id?: string
+                      retry?: integer
+                  - type: object
+                    name: EventRefKeywordsStreamStatus200
+                    properties:
+                      event:
+                        type: enum
+                        enumValues: [addJson]
+                        name: EventRefKeywordsStreamStatus200EventEnum
+                        primitive: string
+                      data?: $EventRefKeywordsMessageDelta
+                      id?: string
+                      retry?: integer
+                name: EventRefKeywordsStreamStatus200
+                strategy: one
+              shape: event
+        description: OK
+        statusCode: '200'
+  eventAliasStream:
+    auth:
+      - - scheme: apiKey
+    method: GET
+    path: /eventAlias/stream
+    protocol: http
+    responses:
+      - content:
+          - contentType: text/event-stream
+            schema: $EventAliasAlias
+            stream:
+              schema: $EventAliasAlias
+              shape: event
+        description: OK
+        statusCode: '200'
+  eventPayloadStream:
+    auth:
+      - - scheme: apiKey
+    method: GET
+    path: /eventPayload/stream
+    protocol: http
+    responses:
+      - content:
+          - contentType: text/event-stream
+            schema:
+              type: object
+              name: EventPayloadStreamStatus200
+              properties:
+                event?:
+                  type: enum
+                  enumValues: [created, updated]
+                  name: EventPayloadStreamStatus200EventEnum
+                  primitive: string
+                planet?: string
+                note?: string
+            stream:
+              schema:
+                type: object
+                name: EventPayloadStreamStatus200
+                properties:
+                  event?:
+                    type: enum
+                    enumValues: [created, updated]
+                    name: EventPayloadStreamStatus200EventEnum
+                    primitive: string
+                  planet?: string
+                  note?: string
+              shape: data
+        description: OK
+        statusCode: '200'
+  eventWithoutDataStream:
+    auth:
+      - - scheme: apiKey
+    method: GET
+    path: /eventWithoutData/stream
+    protocol: http
+    responses:
+      - content:
+          - contentType: text/event-stream
+            schema:
+              type: object
+              name: EventWithoutDataStreamStatus200
+              properties:
+                event?:
+                  type: enum
+                  enumValues: [ping]
+                  name: EventWithoutDataStreamStatus200EventEnum
+                  primitive: string
+                id?: string
+            stream:
+              schema:
+                type: object
+                name: EventWithoutDataStreamStatus200
+                properties:
+                  event?:
+                    type: enum
+                    enumValues: [ping]
+                    name: EventWithoutDataStreamStatus200EventEnum
+                    primitive: string
+                  id?: string
+              shape: event
+        description: OK
+        statusCode: '200'
+  eventAllOfDataStream:
+    auth:
+      - - scheme: apiKey
+    method: GET
+    path: /eventAllOfData/stream
+    protocol: http
+    responses:
+      - content:
+          - contentType: text/event-stream
+            schema:
+              type: intersection
+              members:
+                - type: object
+                  name: EventAllOfDataStreamStatus200
+                  properties:
+                    data?: string
+                - type: object
+                  properties:
+                    event?:
+                      type: string
+                      name: EventAllOfDataStreamStatus200Event
+                    note?:
+                      type: string
+                      name: EventAllOfDataStreamStatus200Note
+              name: EventAllOfDataStreamStatus200
+            stream:
+              schema:
+                type: intersection
+                members:
+                  - type: object
+                    name: EventAllOfDataStreamStatus200
+                    properties:
+                      data?: string
+                  - type: object
+                    properties:
+                      event?:
+                        type: string
+                        name: EventAllOfDataStreamStatus200Event
+                      note?:
+                        type: string
+                        name: EventAllOfDataStreamStatus200Note
+                name: EventAllOfDataStreamStatus200
+              shape: event
+        description: OK
+        statusCode: '200'
+  eventJsonMemberStream:
+    auth:
+      - - scheme: apiKey
+    method: GET
+    path: /eventJsonMember/stream
+    protocol: http
+    responses:
+      - content:
+          - contentType: text/event-stream
+            schema:
+              type: union
+              discriminatorPropertyName: event
+              members:
+                - type: object
+                  name: EventJsonMemberStreamStatus200
+                  properties:
+                    event:
+                      type: enum
+                      enumValues: [message_delta]
+                      name: EventJsonMemberStreamStatus200EventEnum
+                      primitive: string
+                    data: $EventJsonMemberMessageDelta
+                - $EventJsonMemberPing
+              name: EventJsonMemberStreamStatus200
+              strategy: one
+            stream:
+              schema:
+                type: union
+                discriminatorPropertyName: event
+                members:
+                  - type: object
+                    name: EventJsonMemberStreamStatus200
+                    properties:
+                      event:
+                        type: enum
+                        enumValues: [message_delta]
+                        name: EventJsonMemberStreamStatus200EventEnum
+                        primitive: string
+                      data: $EventJsonMemberMessageDelta
+                  - $EventJsonMemberPing
+                name: EventJsonMemberStreamStatus200
+                strategy: one
+              shape: event
+        description: OK
+        statusCode: '200'
+  streamSchemaStream:
+    auth:
+      - - scheme: apiKey
+    method: GET
+    path: /streamSchema/stream
+    protocol: http
+    responses:
+      - content:
+          - contentType: text/event-stream
+            schema:
+              type: string
+              name: StreamSchemaStreamStatus200
+            stream: {}
+        description: OK
+        statusCode: '200'
+  streamStringStream:
+    auth:
+      - - scheme: apiKey
+    method: GET
+    path: /streamString/stream
+    protocol: http
+    responses:
+      - content:
+          - contentType: text/event-stream
+            schema: $StreamStringMessageDelta
+            stream:
+              schema: $StreamStringMessageDelta
+              shape: data
+        description: OK
+        statusCode: '200'
+  streamBooleanStream:
+    auth:
+      - - scheme: apiKey
+    method: GET
+    path: /streamBoolean/stream
+    protocol: http
+    responses:
+      - content:
+          - contentType: text/event-stream
+            schema: unknown
+            stream:
+              schema: unknown
+              shape: data
+        description: OK
+        statusCode: '200'
+  mediaTypeRefCreateItem:
+    auth:
+      - - scheme: apiKey
+    method: POST
+    path: /mediaTypeRef/items
+    protocol: http
+    requestBody:
+      content:
+        - contentType: application/json
+          schema:
+            ref: $MediaTypeRefItem
+            optional: true
+    responses:
+      - content:
+          - contentType: application/jsonl
+            schema: $MediaTypeRefItem
+            stream:
+              schema: $MediaTypeRefItem
+        description: OK
+        statusCode: '200'
+  extraMethodsReadCache:
+    auth:
+      - - scheme: apiKey
+    method: GET
+    parameters:
+      - in: query
+        name: key
+        required: false
+        schema:
+          type: string
+          name: ExtraMethodsReadCacheKey
+          optional: true
+    path: /extraMethods/cache
+    protocol: http
+    responses:
+      - content:
+          - contentType: ''
+            schema: unknown
+        description: OK
+        statusCode: '200'
+  extraMethodsPurgeCache:
+    auth:
+      - - scheme: apiKey
+    method: PURGE
+    parameters:
+      - in: query
+        name: key
+        required: false
+        schema:
+          type: string
+          name: ExtraMethodsPurgeCacheKey
+          optional: true
+      - in: header
+        name: token
+        required: false
+        schema:
+          type: string
+          name: ExtraMethodsPurgeCacheToken
+          optional: true
+    path: /extraMethods/cache
+    protocol: http
+    responses:
+      - content:
+          - contentType: ''
+            schema: unknown
+        description: Purged
+        statusCode: '204'
+  extraMethodsDoWork:
+    auth:
+      - - scheme: apiKey
+    method: doWork
+    parameters:
+      - in: query
+        name: key
+        required: false
+        schema:
+          type: string
+          name: ExtraMethodsDoWorkKey
+          optional: true
+    path: /extraMethods/cache
+    protocol: http
+    responses:
+      - content:
+          - contentType: ''
+            schema: unknown
+        description: OK
+        statusCode: '200'
+  responseSummaryListPets:
+    auth:
+      - - scheme: apiKey
+    method: GET
+    path: /responseSummary/pets
+    protocol: http
+    responses:
+      - content:
+          - contentType: ''
+            schema: unknown
+        statusCode: '200'
+        summary: The pets
+      - content:
+          - contentType: ''
+            schema: unknown
+        statusCode: '404'
+  encodingBatch:
+    auth:
+      - - scheme: apiKey
+    method: POST
+    path: /encoding/batch
+    protocol: http
+    requestBody:
+      content:
+        - contentType: multipart/mixed
+          itemEncoding:
+            contentType: text/plain
+          prefixEncoding:
+            - contentType: application/json
+            - {}
+          schema:
+            type: tuple
+            items: [object, object]
+            name: EncodingBatchRequest
+            optional: true
+            primitive: array
+            rest: string
+        - contentType: multipart/form-data
+          encoding:
+            parts:
+              contentType: multipart/mixed
+              encoding:
+                meta:
+                  contentType: application/json
+          schema:
+            type: object
+            name: EncodingBatchRequest
+            optional: true
+            properties:
+              parts?: object
+    responses:
+      - content:
+          - contentType: ''
+            schema: unknown
+        description: Done
+        statusCode: '204'
+  examplesListPets:
+    auth:
+      - - scheme: apiKey
+    method: GET
+    parameters:
+      - examples:
+          - name: byName
+            serializedValue: name=Rex
+            summary: By name
+            value:
+              name: Rex
+        in: query
+        name: filter
+        required: false
+        schema:
+          type: object
+          name: ExamplesListPetsFilter
+          optional: true
+      - examples:
+          - value: 10
+        in: query
+        name: limit
+        required: false
+        schema:
+          type: integer
+          name: ExamplesListPetsLimit
+          optional: true
+    path: /examples/pets
+    protocol: http
+    responses:
+      - content:
+          - contentType: application/json
+            examples:
+              - description: A dog
+                name: rex
+                value:
+                  name: Rex
+            schema:
+              type: object
+              name: ExamplesListPetsStatus200
+        description: OK
+        statusCode: '200'
+  cookieStyleMe:
+    auth:
+      - - scheme: apiKey
+    method: GET
+    parameters:
+      - in: cookie
+        name: sid
+        required: false
+        schema:
+          type: string
+          name: CookieStyleMeSid
+          optional: true
+        style: cookie
+    path: /cookieStyle/me
+    protocol: http
+    responses:
+      - content:
+          - contentType: ''
+            schema: unknown
+        description: OK
+        statusCode: '200'
+  securityListPets:
+    auth:
+      - - scheme: apiKey
+    method: GET
+    path: /security/pets
+    protocol: http
+    responses:
+      - content:
+          - contentType: ''
+            schema: unknown
+        description: OK
+        statusCode: '200'
+  securityCreatePet:
+    auth:
+      - - scheme: oauth
+          scopes: [write]
+      - []
+    method: POST
+    path: /security/pets
+    protocol: http
+    responses:
+      - content:
+          - contentType: ''
+            schema: unknown
+        description: Created
+        statusCode: '201'
+  securityClearPets:
+    auth: []
+    method: DELETE
+    path: /security/pets
+    protocol: http
+    responses:
+      - content:
+          - contentType: ''
+            schema: unknown
+        description: Done
+        statusCode: '204'
+  querySearchPets:
+    auth:
+      - - scheme: apiKey
+    method: QUERY
+    path: /query/pets/search
+    protocol: http
+    requestBody:
+      content:
+        - contentType: application/json
+          schema:
+            type: object
+            name: QuerySearchPetsRequest
+            properties:
+              name?: string
+      required: true
+    responses:
+      - content:
+          - contentType: ''
+            schema: unknown
+        description: ok
+        statusCode: '200'

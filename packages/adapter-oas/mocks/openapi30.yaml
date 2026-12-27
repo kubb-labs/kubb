@@ -1,0 +1,76 @@
+openapi: 3.0.0
+info:
+  title: OpenAPI 3.0
+  version: 1.0.0
+  termsOfService: 'https://example.com/terms'
+  license: { name: MIT, url: 'https://opensource.org/licenses/MIT' }
+paths:
+  # types an octet-stream body with a description as a blob
+  /octetStreamBody/assets:
+    post:
+      operationId: octetStreamBodyUploadAsset
+      requestBody: { content: { application/octet-stream: { schema: { type: string, format: binary, description: The asset } } } }
+      responses: { '204': { description: ok } }
+  # keeps a 3.0 text/event-stream schema as the item schema
+  /event/stream:
+    get:
+      operationId: eventStream
+      responses:
+        '200':
+          description: OK
+          content:
+            text/event-stream:
+              schema:
+                oneOf:
+                  - { type: object, properties: { event: { type: string, enum: [ping] } } }
+                  - { type: object, properties: { event: { type: string, enum: [stock_update] }, data: { type: object } } }
+                discriminator: { propertyName: event }
+components:
+  schemas:
+    # preserves required member keys
+    RequiredAnyOfPlainA: { type: object, properties: { a: { type: string, nullable: true } } }
+    RequiredAnyOfPlainB: { type: object, properties: { b: { type: string } } }
+    RequiredAnyOfPlainPet:
+      type: object
+      description: Parent description
+      required: [a]
+      anyOf: [{ $ref: '#/components/schemas/RequiredAnyOfPlainA' }, { $ref: '#/components/schemas/RequiredAnyOfPlainB' }]
+    # applies the sibling enum in OpenAPI 3.0.3
+    NullableUnionEnumColor: { type: string, enum: [red, green, blue] }
+    NullableUnionEnumExample:
+      type: object
+      properties:
+        status: { type: string, nullable: true, enum: [draft, published] }
+        color: { allOf: [{ $ref: '#/components/schemas/NullableUnionEnumColor' }], nullable: true, enum: [red, green] }
+    # keeps null out of the sibling enum of a non-nullable union in OpenAPI 3.0
+    UnionEnumColor: { type: string, enum: [red, green, blue] }
+    UnionEnumExample: { oneOf: [{ $ref: '#/components/schemas/UnionEnumColor' }], enum: [red, green] }
+    # keeps null in the sibling enum when a referenced union member is nullable in OpenAPI 3.0
+    NullableRefEnumColor: { type: string, enum: [red, green, blue], nullable: true }
+    NullableRefEnumExample: { oneOf: [{ $ref: '#/components/schemas/NullableRefEnumColor' }], enum: [red, green] }
+    # follows OpenAPI 3.0.3 for keywords next to a bare reference and a one-member allOf
+    RefKeywordsText: { type: string }
+    RefKeywordsItem:
+      type: object
+      properties:
+        name: { $ref: '#/components/schemas/RefKeywordsText', maxLength: 10 }
+        title: { allOf: [{ $ref: '#/components/schemas/RefKeywordsText' }], maxLength: 20 }
+    # keeps a nested discriminator in an allOf child from collapsing to never in OpenAPI 3.0.3
+    NestedInAllOfFoo:
+      type: object
+      required: [$type]
+      properties: { $type: { type: string } }
+      discriminator:
+        propertyName: $type
+        mapping: { FooBar: '#/components/schemas/NestedInAllOfBar', FooBaz: '#/components/schemas/NestedInAllOfBaz' }
+    NestedInAllOfBar:
+      allOf:
+        - { $ref: '#/components/schemas/NestedInAllOfFoo' }
+        - type: object
+          required: [$type]
+          properties: { $type: { type: string }, bar: { type: string } }
+          discriminator: { propertyName: $type, mapping: { BarQux: '#/components/schemas/NestedInAllOfQux' } }
+    NestedInAllOfBaz: { allOf: [{ $ref: '#/components/schemas/NestedInAllOfFoo' }, { type: object, properties: { baz: { type: string } } }] }
+    NestedInAllOfQux: { allOf: [{ $ref: '#/components/schemas/NestedInAllOfBar' }, { type: object, properties: { qux: { type: string } } }] }
+    # keeps the items non-nullable in OpenAPI 3.0
+    NullableItemsLists: { type: array, nullable: true, items: { type: string }, enum: [a] }

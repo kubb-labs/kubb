@@ -1,5 +1,9 @@
 import { configProblem, INVALID_CONFIG_HELP } from '@internals/utils'
+import type { ast } from '@kubb/ast'
 import { type Config, Diagnostics, assertPluginOption as coreAssertPluginOption } from '@kubb/core'
+import { createTreeChecker } from './treeChecker.ts'
+
+const MAX_LISTED_PROBLEMS = 20
 
 /**
  * Throws `KUBB_INVALID_CONFIG` for a config without `output.path`, or with an unknown `output.format` or `output.lint` tool.
@@ -19,6 +23,37 @@ export function assertValidConfig(config: Pick<Config, 'output'>): void {
     message: problem,
     help: INVALID_CONFIG_HELP,
     location: { kind: 'config' },
+  })
+}
+
+/**
+ * Throws `KUBB_INVALID_TREE` with the first 20 problems when an adapter's tree breaks a rule plugins rely on. A build
+ * does not run it, so call it in your tests.
+ *
+ * - Every schema in `schemas` has a `name`, used once.
+ * - Every ref points at a schema in `schemas`.
+ * - An operation has each parameter once per location, and each response status once.
+ * - The tree is plain data without loops, so it can be written as JSON.
+ *
+ * @example
+ * ```ts
+ * const { node } = await adapterCustom().parse({ type: 'path', path: './spec.yaml' })
+ *
+ * assertTree(node)
+ * ```
+ */
+export function assertTree(input: ast.InputNode): void {
+  const problems = createTreeChecker(input).check()
+  if (!problems.length) return
+
+  const listed = problems.slice(0, MAX_LISTED_PROBLEMS).map((problem) => `- ${problem}`)
+  const hidden = problems.length - listed.length
+
+  throw new Diagnostics.Error({
+    code: Diagnostics.code.invalidTree,
+    severity: 'error',
+    message: ['The adapter returned a tree that plugins cannot rely on:', ...listed, ...(hidden > 0 ? [`- and ${hidden} more`] : [])].join('\n'),
+    help: 'Fix the `parse` method of the adapter that returned this `InputNode`.',
   })
 }
 

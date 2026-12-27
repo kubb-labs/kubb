@@ -11,11 +11,18 @@ outline: 2
 
 ## v5.45.0 — Unreleased
 
+### @kubb/kit
+
+#### Features
+
+- Add `assertTree(node)` to check the tree an adapter returns, such as for a ref to a missing schema. See [Test an adapter](/docs/5.x/reference/kit/adapters#test-an-adapter). ([#5073](https://github.com/kubb-labs/kubb/pull/5073))
+- Add `snapshotTree(node)` to turn that tree into a short object for a snapshot test. ([#5073](https://github.com/kubb-labs/kubb/pull/5073))
+
 ### @kubb/adapter-oas
 
 #### Bug Fixes
 
-- A warning on a tuple item points at its `prefixItems` entry, so the CLI shows the right lines of the spec. It pointed at `items`, which does not hold that schema. ([#5074](https://github.com/kubb-labs/kubb/pull/5074))
+- A warning on a tuple item points at its `prefixItems` entry, so the CLI shows its line in the spec. Before, it pointed at `items` and showed no line. ([#5074](https://github.com/kubb-labs/kubb/pull/5074))
 
 ## v5.44.0 — Dec 26, 2026
 

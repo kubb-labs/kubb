@@ -1,0 +1,228 @@
+openapi: 3.2.0
+info:
+  title: OpenAPI 3.2
+  version: 1.0.0
+tags: [{ name: animals, summary: Animals, kind: nav }, { name: cats, description: Cats only, parent: animals }]
+security: [{ apiKey: [] }]
+paths:
+  # spreads a form-encoded querystring object into query parameters with their encoding
+  /querystringForm/search:
+    get:
+      operationId: querystringFormSearch
+      parameters:
+        - name: q
+          in: querystring
+          x-group: search
+          content:
+            application/x-www-form-urlencoded:
+              schema: { type: object, properties: { tags: { type: array, items: { type: string } } } }
+              encoding: { tags: { style: form, explode: false } }
+      responses: { '200': { description: OK } }
+  # keeps a JSON querystring parameter whole
+  /querystringJson/search:
+    get:
+      operationId: querystringJsonSearch
+      parameters:
+        - name: filter
+          in: querystring
+          content: { application/json: { schema: { type: object, properties: { q: { type: string } } } } }
+      responses: { '200': { description: OK } }
+  # applies the keywords next to a $ref itemSchema to the referenced event schema
+  /eventRefKeywords/stream:
+    get:
+      operationId: eventRefKeywordsStream
+      responses:
+        '200':
+          description: OK
+          content:
+            text/event-stream:
+              itemSchema:
+                $ref: '#/components/schemas/EventRefKeywordsEvent'
+                required: [event]
+                oneOf:
+                  - { properties: { event: { const: addString } } }
+                  - properties:
+                      event: { const: addJson }
+                      data: { contentMediaType: application/json, contentSchema: { $ref: '#/components/schemas/EventRefKeywordsMessageDelta' } }
+  # follows a chain of $ref aliases when reading the event shape
+  /eventAlias/stream:
+    get:
+      operationId: eventAliasStream
+      responses: { '200': { description: OK, content: { text/event-stream: { itemSchema: { $ref: '#/components/schemas/EventAliasAlias' } } } } }
+  # reads an item whose event sits next to payload fields as data, as the Scalar Galaxy spec writes one
+  /eventPayload/stream:
+    get:
+      operationId: eventPayloadStream
+      responses:
+        '200':
+          description: OK
+          content:
+            text/event-stream:
+              itemSchema:
+                type: object
+                properties: { event: { type: string, enum: [created, updated] }, planet: { type: string }, note: { type: string } }
+  /eventWithoutData/stream:
+    get:
+      operationId: eventWithoutDataStream
+      responses:
+        '200':
+          description: OK
+          content: { text/event-stream: { itemSchema: { type: object, properties: { event: { const: ping }, id: { type: string } } } } }
+  /eventAllOfData/stream:
+    get:
+      operationId: eventAllOfDataStream
+      responses:
+        '200':
+          description: OK
+          content:
+            text/event-stream:
+              itemSchema:
+                type: object
+                properties: { event: { type: string }, note: { type: string } }
+                allOf: [{ type: object, properties: { data: { type: string } } }]
+  # parses data on a $ref oneOf member and keeps other $ref members as references
+  /eventJsonMember/stream:
+    get:
+      operationId: eventJsonMemberStream
+      responses:
+        '200':
+          description: OK
+          content:
+            text/event-stream:
+              itemSchema:
+                oneOf: [{ $ref: '#/components/schemas/EventJsonMemberDeltaEvent' }, { $ref: '#/components/schemas/EventJsonMemberPing' }]
+  # reads schema on a 3.2 text/event-stream entry as the complete stream, not one event
+  /streamSchema/stream:
+    get:
+      operationId: streamSchemaStream
+      responses: { '200': { description: OK, content: { text/event-stream: { schema: { type: string } } } } }
+  # types the item from itemSchema when schema is a string next to it
+  /streamString/stream:
+    get:
+      operationId: streamStringStream
+      responses:
+        '200':
+          description: OK
+          content: { text/event-stream: { schema: { type: string }, itemSchema: { $ref: '#/components/schemas/StreamStringMessageDelta' } } }
+  # reads a boolean itemSchema as any item
+  /streamBoolean/stream:
+    get: { operationId: streamBooleanStream, responses: { '200': { description: OK, content: { text/event-stream: { itemSchema: true } } } } }
+  # resolves a $ref into components.mediaTypes for a request body and a response
+  /mediaTypeRef/items:
+    post:
+      operationId: mediaTypeRefCreateItem
+      requestBody: { content: { application/json: { $ref: '#/components/mediaTypes/MediaTypeRefItem' } } }
+      responses: { '200': { description: OK, content: { application/jsonl: { $ref: '#/components/mediaTypes/MediaTypeRefItemStream' } } } }
+  # generates the methods of additionalOperations next to the fixed methods
+  /extraMethods/cache:
+    parameters: [{ name: key, in: query, schema: { type: string } }]
+    get: { operationId: extraMethodsReadCache, responses: { '200': { description: OK } } }
+    additionalOperations:
+      PURGE:
+        operationId: extraMethodsPurgeCache
+        parameters: [{ name: token, in: header, schema: { type: string } }]
+        responses: { '204': { description: Purged } }
+      GET: { operationId: extraMethodsReadCacheAgain, responses: { '200': { description: OK } } }
+      doWork: { operationId: extraMethodsDoWork, responses: { '200': { description: OK } } }
+  # reads the response summary and accepts a response without description
+  /responseSummary/pets: { get: { operationId: responseSummaryListPets, responses: { '200': { summary: The pets }, '404': {} } } }
+  # reads prefixEncoding, itemEncoding and nested encoding
+  /encoding/batch:
+    post:
+      operationId: encodingBatch
+      requestBody:
+        content:
+          multipart/mixed:
+            schema: { type: array, prefixItems: [{ type: object }, { type: object }], items: { type: string } }
+            prefixEncoding: [{ contentType: application/json }, {}]
+            itemEncoding: { contentType: text/plain }
+          multipart/form-data:
+            schema: { type: object, properties: { parts: { type: object } } }
+            encoding: { parts: { contentType: multipart/mixed, encoding: { meta: { contentType: application/json }, empty: {} } } }
+      responses: { '204': { description: Done } }
+  # reads dataValue and serializedValue of media type and parameter examples
+  /examples/pets:
+    get:
+      operationId: examplesListPets
+      parameters:
+        - name: filter
+          in: query
+          schema: { type: object }
+          examples: { byName: { summary: By name, dataValue: { name: Rex }, serializedValue: 'name=Rex' } }
+        - { name: limit, in: query, schema: { type: integer }, example: 10 }
+      responses:
+        '200':
+          description: OK
+          content: { application/json: { schema: { type: object }, examples: { rex: { $ref: '#/components/examples/ExamplesRex' } } } }
+  # keeps the cookie style
+  /cookieStyle/me:
+    get:
+      operationId: cookieStyleMe
+      parameters: [{ name: sid, in: cookie, style: cookie, schema: { type: string } }]
+      responses: { '200': { description: OK } }
+  # reads operation security, falls back to the document, and maps 3.2 URI keys to scheme names
+  /security/pets:
+    get: { operationId: securityListPets, responses: { '200': { description: OK } } }
+    post:
+      operationId: securityCreatePet
+      security: [{ '#/components/securitySchemes/oauth': [write] }, {}]
+      responses: { '201': { description: Created } }
+    delete: { operationId: securityClearPets, security: [], responses: { '204': { description: Done } } }
+  # parses OpenAPI 3.2 query operations as QUERY
+  /query/pets/search:
+    query:
+      operationId: querySearchPets
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, properties: { name: { type: string } } } } }
+      responses: { '200': { description: ok } }
+components:
+  schemas:
+    EventRefKeywordsMessageDelta: { type: object, properties: { text: { type: string } }, required: [text] }
+    EventRefKeywordsEvent:
+      type: object
+      properties: { event: { type: string }, data: { type: string }, id: { type: string }, retry: { type: integer } }
+    EventAliasAlias: { $ref: '#/components/schemas/EventAliasEvent' }
+    EventAliasEvent: { type: object, properties: { event: { type: string }, data: { type: string } } }
+    EventJsonMemberMessageDelta: { type: object, properties: { text: { type: string } }, required: [text] }
+    EventJsonMemberPing: { type: object, properties: { event: { const: ping } } }
+    EventJsonMemberDeltaEvent:
+      type: object
+      required: [event, data]
+      properties:
+        event: { const: message_delta }
+        data: { type: string, contentMediaType: application/json, contentSchema: { $ref: '#/components/schemas/EventJsonMemberMessageDelta' } }
+    StreamStringMessageDelta: { type: object, properties: { text: { type: string } }, required: [text] }
+    MediaTypeRefItem: { type: object, properties: { id: { type: string } } }
+    # adds the defaultMapping schema as the fallback member of a discriminated union
+    DefaultMappingPet:
+      oneOf: [{ $ref: '#/components/schemas/DefaultMappingDog' }]
+      discriminator:
+        propertyName: kind
+        mapping: { dog: '#/components/schemas/DefaultMappingDog', other: '#/components/schemas/DefaultMappingUnknownPet' }
+        defaultMapping: DefaultMappingUnknownPet
+    DefaultMappingDog: { type: object, properties: { kind: { type: string } } }
+    DefaultMappingUnknownPet:
+      allOf: [{ $ref: '#/components/schemas/DefaultMappingPet' }, { type: object, properties: { note: { type: string } } }]
+    # adds the defaultMapping member of a discriminator without propertyName
+    DefaultMappingOnlyPet:
+      oneOf: [{ $ref: '#/components/schemas/DefaultMappingOnlyDog' }]
+      discriminator: { defaultMapping: DefaultMappingOnlyOther }
+    DefaultMappingOnlyDog: { type: object, properties: { kind: { type: string } } }
+    DefaultMappingOnlyOther: { type: object, properties: { note: { type: string } } }
+  mediaTypes:
+    MediaTypeRefItem: { schema: { $ref: '#/components/schemas/MediaTypeRefItem' } }
+    MediaTypeRefItemStream: { itemSchema: { $ref: '#/components/schemas/MediaTypeRefItem' } }
+  securitySchemes:
+    oauth:
+      type: oauth2
+      oauth2MetadataUrl: 'https://auth.example.com/.well-known/oauth-authorization-server'
+      deprecated: true
+      flows:
+        deviceAuthorization:
+          deviceAuthorizationUrl: 'https://auth.example.com/device'
+          tokenUrl: 'https://auth.example.com/token'
+          scopes: { read: Read access }
+    apiKey: { type: apiKey, in: header, name: X-Key }
+  examples:
+    ExamplesRex: { description: A dog, value: { name: Rex } }

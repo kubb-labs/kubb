@@ -1,0 +1,225 @@
+tree: 973dc58c42886c1def93f9df84c11fd297ddbf925aae2de16aaab2367e92cbf5
+meta:
+  baseURL: null
+  license:
+    name: MIT
+    url: https://opensource.org/licenses/MIT
+  servers: []
+  termsOfService: https://example.com/terms
+  title: OpenAPI 3.0
+  version: 1.0.0
+schemas:
+  RequiredAnyOfPlainA:
+    type: object
+    properties:
+      a?:
+        type: string
+        nullable: true
+  RequiredAnyOfPlainB:
+    type: object
+    properties:
+      b?: string
+  RequiredAnyOfPlainPet:
+    type: intersection
+    description: Parent description
+    members:
+      - type: union
+        description: Parent description
+        members: [$RequiredAnyOfPlainA, $RequiredAnyOfPlainB]
+        name: RequiredAnyOfPlainPet
+        strategy: any
+      - type: object
+        properties:
+          a: unknown
+  NullableUnionEnumColor:
+    type: enum
+    enumValues: [red, green, blue]
+    primitive: string
+  NullableUnionEnumExample:
+    type: object
+    properties:
+      status?:
+        type: enum
+        enumValues: [draft, published]
+        name: NullableUnionEnumExampleStatusEnum
+        nullable: true
+        primitive: string
+      color?:
+        type: intersection
+        members:
+          - type: union
+            members:
+              - $NullableUnionEnumColor
+              - type: 'null'
+                name: NullableUnionEnumExampleColor
+                nullable: true
+            name: NullableUnionEnumExampleColor
+            strategy: any
+          - type: enum
+            enumValues: [red, green]
+            nullable: true
+            primitive: string
+  UnionEnumColor:
+    type: enum
+    enumValues: [red, green, blue]
+    primitive: string
+  UnionEnumExample:
+    type: intersection
+    members:
+      - type: union
+        members: [$UnionEnumColor]
+        name: UnionEnumExample
+        strategy: one
+      - type: enum
+        enumValues: [red, green]
+        primitive: string
+  NullableRefEnumColor:
+    type: enum
+    enumValues: [red, green, blue]
+    nullable: true
+    primitive: string
+  NullableRefEnumExample:
+    type: intersection
+    members:
+      - type: union
+        members: [$NullableRefEnumColor]
+        name: NullableRefEnumExample
+        strategy: one
+      - type: enum
+        enumValues: [red, green]
+        nullable: true
+        primitive: string
+  RefKeywordsText: string
+  RefKeywordsItem:
+    type: object
+    properties:
+      name?: $RefKeywordsText
+      title?:
+        type: string
+        max: 20
+  NestedInAllOfFoo:
+    type: object
+    properties:
+      $type:
+        type: enum
+        enumValues: [FooBar, BarQux, FooBaz]
+        name: NestedInAllOfFootypeEnum
+        primitive: string
+  NestedInAllOfBar:
+    type: intersection
+    members:
+      - $NestedInAllOfFoo
+      - type: object
+        name: NestedInAllOfBar
+        properties:
+          $type: string
+          bar?: string
+  NestedInAllOfBaz:
+    type: intersection
+    members:
+      - $NestedInAllOfFoo
+      - type: object
+        name: NestedInAllOfBaz
+        properties:
+          baz?: string
+  NestedInAllOfQux:
+    type: intersection
+    members:
+      - $NestedInAllOfBar
+      - type: object
+        name: NestedInAllOfQux
+        properties:
+          qux?: string
+      - type: object
+        properties:
+          $type:
+            type: enum
+            enumValues: [BarQux]
+            primitive: string
+  NullableItemsLists:
+    type: array
+    items:
+      - type: enum
+        enumValues: [a]
+        name: NullableItemsListsEnum
+        primitive: string
+    nullable: true
+operations:
+  octetStreamBodyUploadAsset:
+    method: POST
+    path: /octetStreamBody/assets
+    protocol: http
+    requestBody:
+      content:
+        - contentType: application/octet-stream
+          schema:
+            type: blob
+            content:
+              mediaType: application/octet-stream
+            description: The asset
+            name: OctetStreamBodyUploadAssetRequest
+            optional: true
+            primitive: string
+    responses:
+      - content:
+          - contentType: ''
+            schema: unknown
+        description: ok
+        statusCode: '204'
+  eventStream:
+    method: GET
+    path: /event/stream
+    protocol: http
+    responses:
+      - content:
+          - contentType: text/event-stream
+            schema:
+              type: union
+              discriminatorPropertyName: event
+              members:
+                - type: object
+                  name: EventStreamStatus200
+                  properties:
+                    event?:
+                      type: enum
+                      enumValues: [ping]
+                      name: EventStreamStatus200EventEnum
+                      primitive: string
+                - type: object
+                  name: EventStreamStatus200
+                  properties:
+                    event?:
+                      type: enum
+                      enumValues: [stock_update]
+                      name: EventStreamStatus200EventEnum
+                      primitive: string
+                    data?: object
+              name: EventStreamStatus200
+              strategy: one
+            stream:
+              schema:
+                type: union
+                discriminatorPropertyName: event
+                members:
+                  - type: object
+                    name: EventStreamStatus200
+                    properties:
+                      event?:
+                        type: enum
+                        enumValues: [ping]
+                        name: EventStreamStatus200EventEnum
+                        primitive: string
+                  - type: object
+                    name: EventStreamStatus200
+                    properties:
+                      event?:
+                        type: enum
+                        enumValues: [stock_update]
+                        name: EventStreamStatus200EventEnum
+                        primitive: string
+                      data?: object
+                name: EventStreamStatus200
+                strategy: one
+              shape: event
+        description: OK
+        statusCode: '200'
