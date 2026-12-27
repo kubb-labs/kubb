@@ -1,6 +1,6 @@
 tree: 7dec67612da4e00050fb8087acf1efeb3b1d4f5b7a0244389f677cf87867dac5
 meta: {baseURL: null, servers: [], title: External Ref API, version: 1.0.0}
-schemas: {Pet: {type: object, properties: {name: string, tag?: string}}}
+schemas: {Pet: {type: object, properties: {name: string, 'tag?': string}}}
 operations:
   listPets:
     method: GET

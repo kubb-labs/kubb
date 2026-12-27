@@ -2,7 +2,7 @@ import { hash } from 'node:crypto'
 import path from 'node:path'
 import { isRecord } from '@internals/utils'
 import { type ast, assertValidInput, summarizeInput } from '@kubb/kit'
-import { dump } from 'js-yaml'
+import { DEFAULT_SCALAR_STYLE_RULES, dump, SCALAR_STYLE, type ScalarLayout } from 'js-yaml'
 import { describe, expect, it } from 'vitest'
 import { adapterOas } from './adapter.ts'
 import type { AdapterOasOptions } from './types.ts'
@@ -34,9 +34,16 @@ function pickChanges({ before, after }: { before: Fields; after: Fields }): Fiel
   return Object.fromEntries([...changed, ...removed.map((name) => [name, 'removed'])])
 }
 
+// YAML allows a plain `tag?` inside braces, but some parsers, such as PyYAML, reject it.
+function quoteQuestionMark(layout: ScalarLayout): void {
+  if (layout.style === SCALAR_STYLE.PLAIN && layout.node.value.includes('?')) layout.style = SCALAR_STYLE.SINGLE_QUOTED
+}
+
+const scalarStyleRules = [...Object.values(DEFAULT_SCALAR_STYLE_RULES), quoteQuestionMark]
+
 // Inside a list, a text with line breaks is quoted too.
 function toFlow(value: unknown): string {
-  return dump([value], { flowLevel: 0, lineWidth: -1, noRefs: true }).trimEnd().slice(1, -1)
+  return dump([value], { flowLevel: 0, lineWidth: -1, noRefs: true, scalarStyleRules }).trimEnd().slice(1, -1)
 }
 
 // A node goes on one line when it fits, so a snapshot stays short.

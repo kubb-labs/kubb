@@ -6,9 +6,9 @@ meta:
   title: Phantom Refs Test
   version: v1.0
 schemas:
-  User: {type: object, properties: {id: string, email: string, name?: string}}
-  Employer: {type: object, properties: {id: string, name: string, industry?: string}}
-  AppState: {type: object, properties: {currentUser?: $User, employers?: {type: array, items: [$Employer]}}}
+  User: {type: object, properties: {id: string, email: string, 'name?': string}}
+  Employer: {type: object, properties: {id: string, name: string, 'industry?': string}}
+  AppState: {type: object, properties: {'currentUser?': $User, 'employers?': {type: array, items: [$Employer]}}}
 operations:
   getMe:
     method: GET

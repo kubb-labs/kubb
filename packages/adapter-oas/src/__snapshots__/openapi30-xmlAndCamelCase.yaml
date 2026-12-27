@@ -1,6 +1,6 @@
 tree: 4bb9a766621ebb93f325548f00fd4278c972f9fc902f692f8e206e5658935909
 schemas:
-  RenamedChildCat: {type: object, properties: {petType: string, name?: string}}
+  RenamedChildCat: {type: object, properties: {petType: string, 'name?': string}}
   RenamedChildPet:
     type: union
     discriminatorPropertyName: petType
@@ -10,7 +10,7 @@ schemas:
       - type: intersection
         members: [$RenamedChildDog, {type: object, properties: {petType: {type: enum, enumValues: [dog], primitive: string}}}]
     strategy: one
-  RenamedSchemaOrder: {type: object, properties: {id?: string}}
+  RenamedSchemaOrder: {type: object, properties: {'id?': string}}
   RenamedSchemaOrderList: {type: array, items: [$RenamedSchemaOrder]}
   RenamedChildCatSchema: removed
   RenamedChildCatResponse: removed
@@ -57,7 +57,7 @@ operations:
     path: '/responseTypes/pets/{petId}'
     protocol: http
     responses:
-      - content: [{contentType: application/xml, schema: {type: object, name: ResponseTypesGetPetByIdStatus200, properties: {name?: string}}}]
+      - content: [{contentType: application/xml, schema: {type: object, name: ResponseTypesGetPetByIdStatus200, properties: {'name?': string}}}]
         description: OK
         statusCode: '200'
   responseEnumGetMaintenance:

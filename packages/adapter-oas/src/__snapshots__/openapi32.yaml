@@ -20,9 +20,9 @@ meta:
 schemas:
   EventUnionMessageDelta: {type: object, properties: {text: string}}
   EventRefKeywordsMessageDelta: {type: object, properties: {text: string}}
-  EventRefKeywordsEvent: {type: object, properties: {event?: string, data?: string, id?: string, retry?: integer}}
-  EventAliasAlias: {type: object, properties: {event?: string, data?: string}}
-  EventAliasEvent: {type: object, properties: {event?: string, data?: string}}
+  EventRefKeywordsEvent: {type: object, properties: {'event?': string, 'data?': string, 'id?': string, 'retry?': integer}}
+  EventAliasAlias: {type: object, properties: {'event?': string, 'data?': string}}
+  EventAliasEvent: {type: object, properties: {'event?': string, 'data?': string}}
   EventPayloadMessageDelta: {type: object, properties: {text: string}}
   EventWithoutDataMessageDelta: {type: object, properties: {text: string}}
   EventAllOfMessageDelta: {type: object, properties: {text: string}}
@@ -30,18 +30,20 @@ schemas:
   EventRefMemberMessageDelta: {type: object, properties: {text: string}}
   EventRefMemberPing:
     type: object
-    properties: {event?: {type: enum, enumValues: [ping], name: EventRefMemberPingEventEnum, primitive: string}}
+    properties: {'event?': {type: enum, enumValues: [ping], name: EventRefMemberPingEventEnum, primitive: string}}
   EventJsonMemberMessageDelta: {type: object, properties: {text: string}}
   EventJsonMemberPing:
     type: object
-    properties: {event?: {type: enum, enumValues: [ping], name: EventJsonMemberPingEventEnum, primitive: string}}
+    properties: {'event?': {type: enum, enumValues: [ping], name: EventJsonMemberPingEventEnum, primitive: string}}
   EventJsonMemberDeltaEvent:
     type: object
     properties:
       event: {type: enum, enumValues: [message_delta], name: EventJsonMemberDeltaEventEventEnum, primitive: string}
       data: {type: string, content: {mediaType: application/json, schema: $EventJsonMemberMessageDelta}}
   EventJsonRefMessageDelta: {type: object, properties: {text: string}}
-  EventJsonRefPing: {type: object, properties: {event?: {type: enum, enumValues: [ping], name: EventJsonRefPingEventEnum, primitive: string}}}
+  EventJsonRefPing:
+    type: object
+    properties: {'event?': {type: enum, enumValues: [ping], name: EventJsonRefPingEventEnum, primitive: string}}
   EventJsonRefDeltaEvent:
     type: object
     properties:
@@ -54,8 +56,8 @@ schemas:
   StreamBooleanMessageDelta: {type: object, properties: {text: string}}
   StreamEmptyMessageDelta: {type: object, properties: {text: string}}
   PlainContentMessageDelta: {type: object, properties: {text: string}}
-  MediaTypeRefItem: {type: object, properties: {id?: string}}
-  DefaultMappingDog: {type: object, properties: {kind?: string}}
+  MediaTypeRefItem: {type: object, properties: {'id?': string}}
+  DefaultMappingDog: {type: object, properties: {'kind?': string}}
   DefaultMappingPet:
     type: union
     discriminatorPropertyName: kind
@@ -64,17 +66,17 @@ schemas:
         members: [$DefaultMappingDog, {type: object, properties: {kind: {type: enum, enumValues: [dog], primitive: string}}}]
       - $DefaultMappingUnknownPet
     strategy: one
-  DefaultMappingUnknownPet: {type: intersection, members: [{type: object, name: DefaultMappingUnknownPet, properties: {note?: string}}]}
-  ContentSchemaPet: {type: object, properties: {name?: string}}
+  DefaultMappingUnknownPet: {type: intersection, members: [{type: object, name: DefaultMappingUnknownPet, properties: {'note?': string}}]}
+  ContentSchemaPet: {type: object, properties: {'name?': string}}
   ContentSchemaPayload: {type: string, content: {mediaType: application/json, schema: $ContentSchemaPet}}
-  DefaultMappingOnlyDog: {type: object, properties: {kind?: string}}
+  DefaultMappingOnlyDog: {type: object, properties: {'kind?': string}}
   DefaultMappingOnlyPet: {type: union, members: [$DefaultMappingOnlyDog, $DefaultMappingOnlyOther], strategy: one}
-  DefaultMappingOnlyOther: {type: object, properties: {note?: string}}
+  DefaultMappingOnlyOther: {type: object, properties: {'note?': string}}
   AnnotatedOneOfStatus:
     type: enum
     namedEnumValues: [{description: First status, name: First, primitive: number, value: 1}, {name: Second, primitive: number, value: 2}]
     primitive: number
-  AnnotatedOneOfContainer: {type: object, properties: {status?: $AnnotatedOneOfStatus}}
+  AnnotatedOneOfContainer: {type: object, properties: {'status?': $AnnotatedOneOfStatus}}
 operations:
   querystringFormSearch:
     auth: [[{scheme: apiKey}]]
@@ -98,7 +100,7 @@ operations:
         in: querystring
         name: filter
         required: false
-        schema: {type: object, name: QuerystringJsonSearchFilter, optional: true, properties: {q?: string}}
+        schema: {type: object, name: QuerystringJsonSearchFilter, optional: true, properties: {'q?': string}}
     path: /querystringJson/search
     protocol: http
     responses: [{content: [{contentType: '', schema: unknown}], description: OK, statusCode: '200'}]
@@ -117,17 +119,17 @@ operations:
                 - type: object
                   name: EventUnionStreamStatus200
                   properties:
-                    data?: $EventUnionMessageDelta
+                    'data?': $EventUnionMessageDelta
                     event: {type: enum, enumValues: [message_delta], name: EventUnionStreamStatus200EventEnum, primitive: string}
-                    id?: string
-                    retry?: {type: integer, min: 0}
+                    'id?': string
+                    'retry?': {type: integer, min: 0}
                 - type: object
                   name: EventUnionStreamStatus200
                   properties:
-                    data?: string
+                    'data?': string
                     event: {type: enum, enumValues: [ping], name: EventUnionStreamStatus200EventEnum, primitive: string}
-                    id?: string
-                    retry?: {type: integer, min: 0}
+                    'id?': string
+                    'retry?': {type: integer, min: 0}
               name: EventUnionStreamStatus200
               strategy: one
             stream:
@@ -138,17 +140,17 @@ operations:
                   - type: object
                     name: EventUnionStreamStatus200
                     properties:
-                      data?: $EventUnionMessageDelta
+                      'data?': $EventUnionMessageDelta
                       event: {type: enum, enumValues: [message_delta], name: EventUnionStreamStatus200EventEnum, primitive: string}
-                      id?: string
-                      retry?: {type: integer, min: 0}
+                      'id?': string
+                      'retry?': {type: integer, min: 0}
                   - type: object
                     name: EventUnionStreamStatus200
                     properties:
-                      data?: string
+                      'data?': string
                       event: {type: enum, enumValues: [ping], name: EventUnionStreamStatus200EventEnum, primitive: string}
-                      id?: string
-                      retry?: {type: integer, min: 0}
+                      'id?': string
+                      'retry?': {type: integer, min: 0}
                 name: EventUnionStreamStatus200
                 strategy: one
               shape: event
@@ -170,16 +172,16 @@ operations:
                   name: EventRefKeywordsStreamStatus200
                   properties:
                     event: {type: enum, enumValues: [addString], name: EventRefKeywordsStreamStatus200EventEnum, primitive: string}
-                    data?: string
-                    id?: string
-                    retry?: integer
+                    'data?': string
+                    'id?': string
+                    'retry?': integer
                 - type: object
                   name: EventRefKeywordsStreamStatus200
                   properties:
                     event: {type: enum, enumValues: [addJson], name: EventRefKeywordsStreamStatus200EventEnum, primitive: string}
-                    data?: $EventRefKeywordsMessageDelta
-                    id?: string
-                    retry?: integer
+                    'data?': $EventRefKeywordsMessageDelta
+                    'id?': string
+                    'retry?': integer
               name: EventRefKeywordsStreamStatus200
               strategy: one
             stream:
@@ -191,16 +193,16 @@ operations:
                     name: EventRefKeywordsStreamStatus200
                     properties:
                       event: {type: enum, enumValues: [addString], name: EventRefKeywordsStreamStatus200EventEnum, primitive: string}
-                      data?: string
-                      id?: string
-                      retry?: integer
+                      'data?': string
+                      'id?': string
+                      'retry?': integer
                   - type: object
                     name: EventRefKeywordsStreamStatus200
                     properties:
                       event: {type: enum, enumValues: [addJson], name: EventRefKeywordsStreamStatus200EventEnum, primitive: string}
-                      data?: $EventRefKeywordsMessageDelta
-                      id?: string
-                      retry?: integer
+                      'data?': $EventRefKeywordsMessageDelta
+                      'id?': string
+                      'retry?': integer
                 name: EventRefKeywordsStreamStatus200
                 strategy: one
               shape: event
@@ -227,17 +229,17 @@ operations:
               type: object
               name: EventPayloadStreamStatus200
               properties:
-                event?: {type: enum, enumValues: [created, updated], name: EventPayloadStreamStatus200EventEnum, primitive: string}
-                planet?: string
-                note?: string
+                'event?': {type: enum, enumValues: [created, updated], name: EventPayloadStreamStatus200EventEnum, primitive: string}
+                'planet?': string
+                'note?': string
             stream:
               schema:
                 type: object
                 name: EventPayloadStreamStatus200
                 properties:
-                  event?: {type: enum, enumValues: [created, updated], name: EventPayloadStreamStatus200EventEnum, primitive: string}
-                  planet?: string
-                  note?: string
+                  'event?': {type: enum, enumValues: [created, updated], name: EventPayloadStreamStatus200EventEnum, primitive: string}
+                  'planet?': string
+                  'note?': string
               shape: data
         description: OK
         statusCode: '200'
@@ -252,12 +254,12 @@ operations:
             schema:
               type: object
               name: EventWithoutDataStreamStatus200
-              properties: {event?: {type: enum, enumValues: [ping], name: EventWithoutDataStreamStatus200EventEnum, primitive: string}, id?: string}
+              properties: {'event?': {type: enum, enumValues: [ping], name: EventWithoutDataStreamStatus200EventEnum, primitive: string}, 'id?': string}
             stream:
               schema:
                 type: object
                 name: EventWithoutDataStreamStatus200
-                properties: {event?: {type: enum, enumValues: [ping], name: EventWithoutDataStreamStatus200EventEnum, primitive: string}, id?: string}
+                properties: {'event?': {type: enum, enumValues: [ping], name: EventWithoutDataStreamStatus200EventEnum, primitive: string}, 'id?': string}
               shape: event
         description: OK
         statusCode: '200'
@@ -272,15 +274,15 @@ operations:
             schema:
               type: intersection
               members:
-                - {type: object, name: EventAllOfStreamStatus200, properties: {event?: string}}
-                - {type: object, name: EventAllOfStreamStatus200, properties: {planet?: string}}
+                - {type: object, name: EventAllOfStreamStatus200, properties: {'event?': string}}
+                - {type: object, name: EventAllOfStreamStatus200, properties: {'planet?': string}}
               name: EventAllOfStreamStatus200
             stream:
               schema:
                 type: intersection
                 members:
-                  - {type: object, name: EventAllOfStreamStatus200, properties: {event?: string}}
-                  - {type: object, name: EventAllOfStreamStatus200, properties: {planet?: string}}
+                  - {type: object, name: EventAllOfStreamStatus200, properties: {'event?': string}}
+                  - {type: object, name: EventAllOfStreamStatus200, properties: {'planet?': string}}
                 name: EventAllOfStreamStatus200
               shape: data
         description: OK
@@ -296,21 +298,21 @@ operations:
             schema:
               type: intersection
               members:
-                - {type: object, name: EventAllOfDataStreamStatus200, properties: {data?: string}}
+                - {type: object, name: EventAllOfDataStreamStatus200, properties: {'data?': string}}
                 - type: object
                   properties:
-                    event?: {type: string, name: EventAllOfDataStreamStatus200Event}
-                    note?: {type: string, name: EventAllOfDataStreamStatus200Note}
+                    'event?': {type: string, name: EventAllOfDataStreamStatus200Event}
+                    'note?': {type: string, name: EventAllOfDataStreamStatus200Note}
               name: EventAllOfDataStreamStatus200
             stream:
               schema:
                 type: intersection
                 members:
-                  - {type: object, name: EventAllOfDataStreamStatus200, properties: {data?: string}}
+                  - {type: object, name: EventAllOfDataStreamStatus200, properties: {'data?': string}}
                   - type: object
                     properties:
-                      event?: {type: string, name: EventAllOfDataStreamStatus200Event}
-                      note?: {type: string, name: EventAllOfDataStreamStatus200Note}
+                      'event?': {type: string, name: EventAllOfDataStreamStatus200Event}
+                      'note?': {type: string, name: EventAllOfDataStreamStatus200Note}
                 name: EventAllOfDataStreamStatus200
               shape: event
         description: OK
@@ -331,8 +333,8 @@ operations:
                 - type: object
                   name: EventRefMemberStreamStatus200
                   properties:
-                    event?: {type: enum, enumValues: [message_delta], name: EventRefMemberStreamStatus200EventEnum, primitive: string}
-                    data?: $EventRefMemberMessageDelta
+                    'event?': {type: enum, enumValues: [message_delta], name: EventRefMemberStreamStatus200EventEnum, primitive: string}
+                    'data?': $EventRefMemberMessageDelta
               name: EventRefMemberStreamStatus200
               strategy: one
             stream:
@@ -344,8 +346,8 @@ operations:
                   - type: object
                     name: EventRefMemberStreamStatus200
                     properties:
-                      event?: {type: enum, enumValues: [message_delta], name: EventRefMemberStreamStatus200EventEnum, primitive: string}
-                      data?: $EventRefMemberMessageDelta
+                      'event?': {type: enum, enumValues: [message_delta], name: EventRefMemberStreamStatus200EventEnum, primitive: string}
+                      'data?': $EventRefMemberMessageDelta
                 name: EventRefMemberStreamStatus200
                 strategy: one
               shape: event
@@ -537,7 +539,7 @@ operations:
           schema: {type: tuple, items: [object, object], name: EncodingBatchRequest, optional: true, primitive: array, rest: string}
         - contentType: multipart/form-data
           encoding: {parts: {contentType: multipart/mixed, encoding: {meta: {contentType: application/json}}}}
-          schema: {type: object, name: EncodingBatchRequest, optional: true, properties: {parts?: object}}
+          schema: {type: object, name: EncodingBatchRequest, optional: true, properties: {'parts?': object}}
     responses: [{content: [{contentType: '', schema: unknown}], description: Done, statusCode: '204'}]
   examplesListPets:
     auth: [[{scheme: apiKey}]]
@@ -589,6 +591,6 @@ operations:
     path: /query/pets/search
     protocol: http
     requestBody:
-      content: [{contentType: application/json, schema: {type: object, name: QuerySearchPetsRequest, properties: {name?: string}}}]
+      content: [{contentType: application/json, schema: {type: object, name: QuerySearchPetsRequest, properties: {'name?': string}}}]
       required: true
     responses: [{content: [{contentType: '', schema: unknown}], description: ok, statusCode: '200'}]

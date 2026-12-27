@@ -13,26 +13,26 @@ schemas:
   NullableDiscriminantCat:
     type: object
     properties:
-      petType?:
+      'petType?':
         type: union
         members: [$NullableDiscriminantCatPetType, {type: 'null', name: NullableDiscriminantCatPetType, nullable: true}]
         strategy: any
   OpenDiscriminantCat:
     type: object
     properties:
-      petType?: {type: union, members: [$OpenDiscriminantCatPetType, {type: string, name: OpenDiscriminantCatPetType}], strategy: any}
+      'petType?': {type: union, members: [$OpenDiscriminantCatPetType, {type: string, name: OpenDiscriminantCatPetType}], strategy: any}
   TypelessItem:
     type: object
     conditionals:
       - else: {type: intersection, members: [unknown, {type: not, members: [{type: object, properties: {deletedAt: unknown}}]}]}
         if: {type: object, properties: {status: {type: enum, enumValues: [DELETED], name: StatusEnum, primitive: string}}}
-        then: {type: object, properties: {reason?: unknown}}
-    properties: {status: $TypelessItemStatusEnum, deletedAt?: string, note?: unknown}
+        then: {type: object, properties: {'reason?': unknown}}
+    properties: {status: $TypelessItemStatusEnum, 'deletedAt?': string, 'note?': unknown}
   NullableUnionEnumExample:
     type: object
     properties:
-      status?: $NullableUnionEnumExampleStatusEnum
-      color?:
+      'status?': $NullableUnionEnumExampleStatusEnum
+      'color?':
         type: intersection
         members:
           - type: union
@@ -40,7 +40,7 @@ schemas:
             name: NullableUnionEnumExampleColor
             strategy: one
           - {type: enum, enumValues: [red, green], primitive: string}
-  RefPropertyParent: {type: object, properties: {kind?: $RefPropertyParentKindEnum}}
+  RefPropertyParent: {type: object, properties: {'kind?': $RefPropertyParentKindEnum}}
   NestedInAllOfFoo: {type: object, properties: {$type: $NestedInAllOfFootypeEnum}}
   BaseTypeBase: {type: object, properties: {kind: $BaseTypeBaseKindEnum}}
   BaseRefChildBase: {type: object, properties: {kind: $BaseRefChildBaseKindEnum}}

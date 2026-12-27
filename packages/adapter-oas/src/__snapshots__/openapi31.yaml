@@ -13,8 +13,8 @@ schemas:
     conditionals: [{if: {type: object, properties: {a: unknown}}, then: {type: object, additionalProperties: unknown}}]
   VoidChecksShipping:
     type: object
-    conditionals: [{if: {type: object, properties: {express: unknown}}, then: {type: object, properties: {fee?: unknown}}}]
-    properties: {express?: boolean}
+    conditionals: [{if: {type: object, properties: {express: unknown}}, then: {type: object, properties: {'fee?': unknown}}}]
+    properties: {'express?': boolean}
   VoidChecksForbidden:
     type: object
     conditionals: [{if: {type: object, properties: {a: unknown}}, then: never}, {if: {type: object, properties: {b: unknown}}, then: never}]
@@ -25,8 +25,8 @@ schemas:
       - if: {type: array, items: [], min: 2}
         then: {type: array, contains: {schema: {type: enum, enumValues: [x], primitive: string}}, items: []}
     items: [{type: string, name: VoidChecksItems}]
-  MinimalPet: {type: object, properties: {id: {type: integer, readOnly: true}, name: string, tag?: {type: string, nullable: true}}}
-  MinimalNewPet: {type: object, properties: {name: string, tag?: string}}
+  MinimalPet: {type: object, properties: {id: {type: integer, readOnly: true}, name: string, 'tag?': {type: string, nullable: true}}}
+  MinimalNewPet: {type: object, properties: {name: string, 'tag?': string}}
   MinimalPetList: {type: array, items: [$MinimalPet]}
   MinimalError: {type: object, properties: {code: integer, message: string}}
   MinimalStatus: {type: enum, enumValues: [active, inactive, pending], primitive: string}
@@ -37,19 +37,19 @@ schemas:
       - $MinimalPet
       - type: object
         name: MinimalFullPet
-        properties: {createdAt?: {type: datetime, format: date-time, local: false, offset: false}, email?: {type: email, format: email}}
+        properties: {'createdAt?': {type: datetime, format: date-time, local: false, offset: false}, 'email?': {type: email, format: email}}
   MinimalNullableString: {type: string, examples: [some-value], nullable: true, readOnly: true}
   MinimalNullableRef: {type: union, members: [$MinimalPet, {type: 'null', name: MinimalNullableRef, nullable: true}], strategy: any}
-  AllOfNewPropertyPet: {type: object, properties: {id?: integer}}
+  AllOfNewPropertyPet: {type: object, properties: {'id?': integer}}
   AllOfNewPropertyWrapped:
     type: intersection
-    members: [$AllOfNewPropertyPet, {type: object, properties: {tag?: {type: string, name: AllOfNewPropertyWrappedTag}}}]
+    members: [$AllOfNewPropertyPet, {type: object, properties: {'tag?': {type: string, name: AllOfNewPropertyWrappedTag}}}]
   AllOfConditionalStr: string
   AllOfConditionalWrapped: {ref: $AllOfConditionalStr, conditionals: [{if: {type: string, min: 1}, then: {type: string, max: 2}}]}
   NullableDiscriminantCat:
     type: object
     properties:
-      petType?:
+      'petType?':
         type: union
         members:
           - {type: enum, enumValues: [cat], name: NullableDiscriminantCatPetType, primitive: string}
@@ -59,7 +59,7 @@ schemas:
   OpenDiscriminantCat:
     type: object
     properties:
-      petType?:
+      'petType?':
         type: union
         members:
           - {type: enum, enumValues: [cat], name: OpenDiscriminantCatPetType, primitive: string}
@@ -77,26 +77,26 @@ schemas:
     type: object
     additionalProperties: false
     conditionals: [{if: {type: object, properties: {creditCard: unknown}}, then: {type: object, properties: {billingAddress: unknown}}}]
-    properties: {creditCard?: string, billingAddress?: string}
+    properties: {'creditCard?': string, 'billingAddress?': string}
   UnevaluatedLabels: {type: object, additionalProperties: string, max: 5, maxProperties: 5, min: 1, minProperties: 1}
-  UnevaluatedAllOfBase: {type: object, properties: {a?: string}}
+  UnevaluatedAllOfBase: {type: object, properties: {'a?': string}}
   UnevaluatedAllOfExtended:
     type: intersection
-    members: [$UnevaluatedAllOfBase, {type: object, properties: {x?: {type: string, name: UnevaluatedAllOfExtendedX}}}]
+    members: [$UnevaluatedAllOfBase, {type: object, properties: {'x?': {type: string, name: UnevaluatedAllOfExtendedX}}}]
   ConditionalAddress:
     type: object
     conditionals:
-      - else: {type: object, properties: {postalCode?: {type: string, pattern: '^[A-Z0-9 ]+$'}}}
-        if: {type: object, properties: {country?: {type: enum, enumValues: [US], name: CountryEnum, primitive: string}}}
-        then: {type: object, properties: {postalCode?: {type: string, pattern: '^[0-9]{5}$'}}}
+      - else: {type: object, properties: {'postalCode?': {type: string, pattern: '^[A-Z0-9 ]+$'}}}
+        if: {type: object, properties: {'country?': {type: enum, enumValues: [US], name: CountryEnum, primitive: string}}}
+        then: {type: object, properties: {'postalCode?': {type: string, pattern: '^[0-9]{5}$'}}}
       - {if: {type: object, properties: {country: unknown}}, then: {type: object, properties: {postalCode: unknown}}}
-    properties: {country?: string, postalCode?: string}
+    properties: {'country?': string, 'postalCode?': string}
   ConditionalTags:
     type: array
     contains: {max: 2, min: 1, schema: {type: enum, enumValues: [admin], primitive: string}}
     items: [{type: string, name: ConditionalTags}]
   ConditionalPair: {type: tuple, items: [string, number], primitive: array}
-  AllOfConditionalsBase: {type: object, properties: {a?: string, b?: string}}
+  AllOfConditionalsBase: {type: object, properties: {'a?': string, 'b?': string}}
   AllOfConditionalsRules:
     ref: $AllOfConditionalsBase
     conditionals:
@@ -107,16 +107,16 @@ schemas:
     conditionals:
       - else: {type: intersection, members: [unknown, {type: not, members: [{type: object, properties: {deletedAt: unknown}}]}]}
         if: {type: object, properties: {status: {type: enum, enumValues: [DELETED], name: StatusEnum, primitive: string}}}
-        then: {type: object, properties: {reason?: unknown}}
+        then: {type: object, properties: {'reason?': unknown}}
     properties:
       status: {type: enum, enumValues: [ACTIVE, DELETED], name: TypelessItemStatusEnum, primitive: string}
-      deletedAt?: string
-      note?: unknown
-  IdentifierPet: {type: object, properties: {name?: string}}
-  IdentifierOwner: {type: object, properties: {id?: string}}
-  IdentifierNode: {type: object, properties: {children?: {type: array, items: [$IdentifierNode]}}}
-  IdentifierHome: {type: object, properties: {pet?: $IdentifierPet, owner?: $IdentifierOwner}}
-  DynamicRefList: {type: object, properties: {items?: {type: array, items: [$DynamicRefList]}}}
+      'deletedAt?': string
+      'note?': unknown
+  IdentifierPet: {type: object, properties: {'name?': string}}
+  IdentifierOwner: {type: object, properties: {'id?': string}}
+  IdentifierNode: {type: object, properties: {'children?': {type: array, items: [$IdentifierNode]}}}
+  IdentifierHome: {type: object, properties: {'pet?': $IdentifierPet, 'owner?': $IdentifierOwner}}
+  DynamicRefList: {type: object, properties: {'items?': {type: array, items: [$DynamicRefList]}}}
   DynamicRefName: string
   DynamicRefDoc: {type: object, examples: [{$ref: '#doc'}]}
   WrapperDocsId: string
@@ -125,12 +125,14 @@ schemas:
     type: intersection
     members:
       - type: union
-        members: [{type: object, name: MissingOneOfPet, properties: {a?: string}}, {type: object, name: MissingOneOfPet, properties: {b?: string}}]
+        members:
+          - {type: object, name: MissingOneOfPet, properties: {'a?': string}}
+          - {type: object, name: MissingOneOfPet, properties: {'b?': string}}
         name: MissingOneOfPet
         strategy: one
       - {type: object, properties: {missing: unknown}}
-  RequiredOneOfA: {type: object, properties: {a?: {type: string, nullable: true}}}
-  RequiredOneOfB: {type: object, properties: {b?: string}}
+  RequiredOneOfA: {type: object, properties: {'a?': {type: string, nullable: true}}}
+  RequiredOneOfB: {type: object, properties: {'b?': string}}
   RequiredOneOfPet:
     type: intersection
     description: Parent description
@@ -138,8 +140,8 @@ schemas:
       - {type: union, description: Parent description, members: [$RequiredOneOfA, $RequiredOneOfB], name: RequiredOneOfPet, strategy: one}
       - {type: object, description: Parent description, name: RequiredOneOfPet, properties: {shared: string}}
       - {type: object, properties: {a: unknown}}
-  RequiredOneOfPlainA: {type: object, properties: {a?: {type: string, nullable: true}}}
-  RequiredOneOfPlainB: {type: object, properties: {b?: string}}
+  RequiredOneOfPlainA: {type: object, properties: {'a?': {type: string, nullable: true}}}
+  RequiredOneOfPlainB: {type: object, properties: {'b?': string}}
   RequiredOneOfPlainPet:
     type: intersection
     description: Parent description
@@ -155,8 +157,8 @@ schemas:
     members:
       - type: union
         members:
-          - {type: object, name: VariantOneOfPet, properties: {value?: string}}
-          - {type: object, name: VariantOneOfPet, properties: {value?: number}}
+          - {type: object, name: VariantOneOfPet, properties: {'value?': string}}
+          - {type: object, name: VariantOneOfPet, properties: {'value?': number}}
         name: VariantOneOfPet
         strategy: one
       - {type: object, properties: {value: unknown}}
@@ -164,12 +166,14 @@ schemas:
     type: intersection
     members:
       - type: union
-        members: [{type: object, name: MissingAnyOfPet, properties: {a?: string}}, {type: object, name: MissingAnyOfPet, properties: {b?: string}}]
+        members:
+          - {type: object, name: MissingAnyOfPet, properties: {'a?': string}}
+          - {type: object, name: MissingAnyOfPet, properties: {'b?': string}}
         name: MissingAnyOfPet
         strategy: any
       - {type: object, properties: {missing: unknown}}
-  RequiredAnyOfA: {type: object, properties: {a?: {type: string, nullable: true}}}
-  RequiredAnyOfB: {type: object, properties: {b?: string}}
+  RequiredAnyOfA: {type: object, properties: {'a?': {type: string, nullable: true}}}
+  RequiredAnyOfB: {type: object, properties: {'b?': string}}
   RequiredAnyOfPet:
     type: intersection
     description: Parent description
@@ -177,8 +181,8 @@ schemas:
       - {type: union, description: Parent description, members: [$RequiredAnyOfA, $RequiredAnyOfB], name: RequiredAnyOfPet, strategy: any}
       - {type: object, description: Parent description, name: RequiredAnyOfPet, properties: {shared: string}}
       - {type: object, properties: {a: unknown}}
-  RequiredAnyOfPlainA: {type: object, properties: {a?: {type: string, nullable: true}}}
-  RequiredAnyOfPlainB: {type: object, properties: {b?: string}}
+  RequiredAnyOfPlainA: {type: object, properties: {'a?': {type: string, nullable: true}}}
+  RequiredAnyOfPlainB: {type: object, properties: {'b?': string}}
   RequiredAnyOfPlainPet:
     type: intersection
     description: Parent description
@@ -194,8 +198,8 @@ schemas:
     members:
       - type: union
         members:
-          - {type: object, name: VariantAnyOfPet, properties: {value?: string}}
-          - {type: object, name: VariantAnyOfPet, properties: {value?: number}}
+          - {type: object, name: VariantAnyOfPet, properties: {'value?': string}}
+          - {type: object, name: VariantAnyOfPet, properties: {'value?': number}}
         name: VariantAnyOfPet
         strategy: any
       - {type: object, properties: {value: unknown}}
@@ -203,8 +207,8 @@ schemas:
   NullableUnionEnumExample:
     type: object
     properties:
-      status?: {type: enum, enumValues: [draft, published], name: NullableUnionEnumExampleStatusEnum, primitive: string}
-      color?:
+      'status?': {type: enum, enumValues: [draft, published], name: NullableUnionEnumExampleStatusEnum, primitive: string}
+      'color?':
         type: intersection
         members:
           - type: union
@@ -213,7 +217,7 @@ schemas:
             strategy: one
           - {type: enum, enumValues: [red, green], primitive: string}
   RefKeywordsText: string
-  RefKeywordsItem: {type: object, properties: {name?: {type: string, max: 10}, title?: {type: string, max: 20}}}
+  RefKeywordsItem: {type: object, properties: {'name?': {type: string, max: 10}, 'title?': {type: string, max: 20}}}
   AnnotatedOneOfStatus:
     type: enum
     default: 1
@@ -221,7 +225,7 @@ schemas:
     namedEnumValues: [{description: First status, name: First, primitive: number, value: 1}, {name: Second, primitive: number, value: 2}]
     primitive: number
     title: Status
-  AnnotatedOneOfContainer: {type: object, properties: {status?: $AnnotatedOneOfStatus}}
+  AnnotatedOneOfContainer: {type: object, properties: {'status?': $AnnotatedOneOfStatus}}
   AnnotatedAnyOfStatus:
     type: enum
     default: 1
@@ -229,75 +233,75 @@ schemas:
     namedEnumValues: [{description: First status, name: First, primitive: number, value: 1}, {name: Second, primitive: number, value: 2}]
     primitive: number
     title: Status
-  AnnotatedAnyOfContainer: {type: object, properties: {status?: $AnnotatedAnyOfStatus}}
+  AnnotatedAnyOfContainer: {type: object, properties: {'status?': $AnnotatedAnyOfStatus}}
   AnnotatedStringStatus:
     type: enum
     namedEnumValues: [{name: RGB, primitive: string, value: rgb}, {name: CMYK, primitive: string, value: cmyk}]
     primitive: string
-  AnnotatedStringContainer: {type: object, properties: {status?: $AnnotatedStringStatus}}
+  AnnotatedStringContainer: {type: object, properties: {'status?': $AnnotatedStringStatus}}
   MissingTitleStatus:
     type: union
     members:
       - {type: enum, enumValues: [1], name: MissingTitleStatus, primitive: number, title: First}
       - {type: enum, enumValues: [2], name: MissingTitleStatus, primitive: number}
     strategy: one
-  MissingTitleContainer: {type: object, properties: {status?: $MissingTitleStatus}}
+  MissingTitleContainer: {type: object, properties: {'status?': $MissingTitleStatus}}
   RepeatedTitleStatus:
     type: union
     members:
       - {type: enum, enumValues: [1], name: RepeatedTitleStatus, primitive: number, title: First}
       - {type: enum, enumValues: [2], name: RepeatedTitleStatus, primitive: number, title: First}
     strategy: one
-  RepeatedTitleContainer: {type: object, properties: {status?: $RepeatedTitleStatus}}
+  RepeatedTitleContainer: {type: object, properties: {'status?': $RepeatedTitleStatus}}
   RepeatedValueStatus:
     type: union
     members:
       - {type: enum, enumValues: [1], name: RepeatedValueStatus, primitive: number, title: First}
       - {type: enum, enumValues: [1], name: RepeatedValueStatus, primitive: number, title: Second}
     strategy: one
-  RepeatedValueContainer: {type: object, properties: {status?: $RepeatedValueStatus}}
+  RepeatedValueContainer: {type: object, properties: {'status?': $RepeatedValueStatus}}
   BlankTitleStatus:
     type: union
     members:
       - {type: enum, enumValues: [1], name: BlankTitleStatus, primitive: number, title: " "}
       - {type: enum, enumValues: [2], name: BlankTitleStatus, primitive: number, title: Second}
     strategy: one
-  BlankTitleContainer: {type: object, properties: {status?: $BlankTitleStatus}}
+  BlankTitleContainer: {type: object, properties: {'status?': $BlankTitleStatus}}
   MixedTypesStatus:
     type: union
     members:
       - {type: enum, enumValues: [1], name: MixedTypesStatus, primitive: number, title: First}
       - {type: enum, enumValues: [two], name: MixedTypesStatus, primitive: string, title: Second}
     strategy: one
-  MixedTypesContainer: {type: object, properties: {status?: $MixedTypesStatus}}
+  MixedTypesContainer: {type: object, properties: {'status?': $MixedTypesStatus}}
   WithNullStatus:
     type: union
     members:
       - {type: enum, enumValues: [1], name: WithNullStatus, primitive: number, title: First}
       - {type: 'null', name: WithNullStatus, title: None}
     strategy: one
-  WithNullContainer: {type: object, properties: {status?: $WithNullStatus}}
+  WithNullContainer: {type: object, properties: {'status?': $WithNullStatus}}
   MemberKeywordStatus:
     type: union
     members:
       - {type: enum, enumValues: [1], name: MemberKeywordStatus, primitive: number, title: First}
       - {type: enum, enumValues: [2], name: MemberKeywordStatus, primitive: number, title: Second}
     strategy: one
-  MemberKeywordContainer: {type: object, properties: {status?: $MemberKeywordStatus}}
+  MemberKeywordContainer: {type: object, properties: {'status?': $MemberKeywordStatus}}
   SiblingKeywordStatus:
     type: union
     members:
       - {type: enum, description: First status, enumValues: [1], name: SiblingKeywordStatus, primitive: number, title: First}
       - {type: enum, enumValues: [2], name: SiblingKeywordStatus, primitive: number, title: Second}
     strategy: one
-  SiblingKeywordContainer: {type: object, properties: {status?: $SiblingKeywordStatus}}
+  SiblingKeywordContainer: {type: object, properties: {'status?': $SiblingKeywordStatus}}
   FractionOnIntegerStatus:
     type: union
     members:
       - {type: enum, enumValues: [1.5], name: FractionOnIntegerStatus, primitive: number, title: First}
       - {type: enum, enumValues: [2], name: FractionOnIntegerStatus, primitive: number, title: Second}
     strategy: one
-  FractionOnIntegerContainer: {type: object, properties: {status?: $FractionOnIntegerStatus}}
+  FractionOnIntegerContainer: {type: object, properties: {'status?': $FractionOnIntegerStatus}}
   SecondUnionStatus:
     type: union
     members:
@@ -305,13 +309,13 @@ schemas:
       - {type: enum, enumValues: [2], name: SecondUnionStatus, primitive: number, title: Second}
       - {type: enum, enumValues: [1], name: SecondUnionStatus, primitive: number, title: Only}
     strategy: one
-  SecondUnionContainer: {type: object, properties: {status?: $SecondUnionStatus}}
+  SecondUnionContainer: {type: object, properties: {'status?': $SecondUnionStatus}}
   NestedDefinitionsBox_Card:
     type: object
-    properties: {next?: {ref: '#/components/schemas/NestedDefinitionsBox/$defs/Card', name: Card, targetName: NestedDefinitionsBox_Card}}
+    properties: {'next?': {ref: '#/components/schemas/NestedDefinitionsBox/$defs/Card', name: Card, targetName: NestedDefinitionsBox_Card}}
   NestedDefinitionsBox:
     type: object
-    properties: {card?: {ref: '#/components/schemas/NestedDefinitionsBox/$defs/Card', name: Card, targetName: NestedDefinitionsBox_Card}}
+    properties: {'card?': {ref: '#/components/schemas/NestedDefinitionsBox/$defs/Card', name: Card, targetName: NestedDefinitionsBox_Card}}
   IntegerKeysA: {type: object, properties: {kind: integer}}
   IntegerKeysB: {type: object, properties: {kind: integer}}
   IntegerKeysParent:
@@ -322,12 +326,14 @@ schemas:
       - {type: intersection, members: [$IntegerKeysB, {type: object, properties: {kind: {type: enum, enumValues: [2], primitive: number}}}]}
     strategy: one
   RefPropertyKind: integer
-  RefPropertyParent: {type: object, properties: {kind?: {type: enum, enumValues: [1, 2], name: RefPropertyParentKindEnum, primitive: number}}}
-  RefPropertyA: {type: object, properties: {kind?: integer}}
-  RefPropertyB: {type: object, properties: {kind?: integer}}
+  RefPropertyParent:
+    type: object
+    properties: {'kind?': {type: enum, enumValues: [1, 2], name: RefPropertyParentKindEnum, primitive: number}}
+  RefPropertyA: {type: object, properties: {'kind?': integer}}
+  RefPropertyB: {type: object, properties: {'kind?': integer}}
   SharedRefPropertyKind: integer
-  SharedRefPropertyA: {type: object, properties: {name?: string}}
-  SharedRefPropertyB: {type: object, properties: {name?: string}}
+  SharedRefPropertyA: {type: object, properties: {'name?': string}}
+  SharedRefPropertyB: {type: object, properties: {'name?': string}}
   SharedRefPropertyParent:
     type: intersection
     members:
@@ -335,15 +341,15 @@ schemas:
         discriminatorPropertyName: kind
         members:
           - type: intersection
-            members: [$SharedRefPropertyA, {type: object, properties: {kind?: {type: enum, enumValues: [1], primitive: number}}}]
+            members: [$SharedRefPropertyA, {type: object, properties: {'kind?': {type: enum, enumValues: [1], primitive: number}}}]
           - type: intersection
-            members: [$SharedRefPropertyB, {type: object, properties: {kind?: {type: enum, enumValues: [2], primitive: number}}}]
+            members: [$SharedRefPropertyB, {type: object, properties: {'kind?': {type: enum, enumValues: [2], primitive: number}}}]
         name: SharedRefPropertyParent
         strategy: one
-      - {type: object, name: SharedRefPropertyParent, properties: {kind?: $SharedRefPropertyKind}}
-  NullableTypePropertyBase: {type: object, properties: {kind?: integer}}
-  NullableTypePropertyA: {type: object, properties: {kind?: {type: integer, nullable: true}}}
-  NullableTypePropertyB: {type: object, properties: {kind?: {type: integer, nullable: true}}}
+      - {type: object, name: SharedRefPropertyParent, properties: {'kind?': $SharedRefPropertyKind}}
+  NullableTypePropertyBase: {type: object, properties: {'kind?': integer}}
+  NullableTypePropertyA: {type: object, properties: {'kind?': {type: integer, nullable: true}}}
+  NullableTypePropertyB: {type: object, properties: {'kind?': {type: integer, nullable: true}}}
   NullableTypePropertyParent:
     type: union
     discriminatorPropertyName: kind
@@ -353,9 +359,9 @@ schemas:
       - type: intersection
         members: [$NullableTypePropertyB, {type: object, properties: {kind: {type: enum, enumValues: [2], primitive: number}}}]
     strategy: one
-  AllOfPropertyBase: {type: object, properties: {kind?: integer}}
-  AllOfPropertyA: {type: object, properties: {kind?: integer}}
-  AllOfPropertyB: {type: object, properties: {kind?: integer}}
+  AllOfPropertyBase: {type: object, properties: {'kind?': integer}}
+  AllOfPropertyA: {type: object, properties: {'kind?': integer}}
+  AllOfPropertyB: {type: object, properties: {'kind?': integer}}
   AllOfPropertyParent:
     type: union
     discriminatorPropertyName: kind
@@ -363,7 +369,7 @@ schemas:
       - {type: intersection, members: [$AllOfPropertyA, {type: object, properties: {kind: {type: enum, enumValues: [1], primitive: number}}}]}
       - {type: intersection, members: [$AllOfPropertyB, {type: object, properties: {kind: {type: enum, enumValues: [2], primitive: number}}}]}
     strategy: one
-  AllOfRefPropertyBase: {type: object, properties: {kind?: integer}}
+  AllOfRefPropertyBase: {type: object, properties: {'kind?': integer}}
   AllOfRefPropertyA: $AllOfRefPropertyBase
   AllOfRefPropertyB: $AllOfRefPropertyBase
   AllOfRefPropertyParent:
@@ -380,29 +386,29 @@ schemas:
     type: intersection
     members:
       - $NestedInAllOfFoo
-      - {type: object, name: NestedInAllOfBar, properties: {$type: string, bar?: string}}
+      - {type: object, name: NestedInAllOfBar, properties: {$type: string, 'bar?': string}}
       - {type: object, properties: {$type: {type: enum, enumValues: [FooBar, BarQux], primitive: string}}}
   NestedInAllOfBaz:
     type: intersection
     members:
       - $NestedInAllOfFoo
-      - {type: object, name: NestedInAllOfBaz, properties: {baz?: string}}
+      - {type: object, name: NestedInAllOfBaz, properties: {'baz?': string}}
       - {type: object, properties: {$type: {type: enum, enumValues: [FooBaz], primitive: string}}}
   NestedInAllOfQux:
     type: intersection
     members:
       - $NestedInAllOfBar
-      - {type: object, name: NestedInAllOfQux, properties: {qux?: string}}
+      - {type: object, name: NestedInAllOfQux, properties: {'qux?': string}}
       - {type: object, properties: {$type: {type: enum, enumValues: [BarQux], primitive: string}}}
   NestedInOneOfBar:
     type: intersection
     members:
-      - {type: object, name: NestedInOneOfBar, properties: {$type?: string}}
+      - {type: object, name: NestedInOneOfBar, properties: {'$type?': string}}
       - {type: object, properties: {$type: {type: enum, enumValues: [FooBar], primitive: string}}}
   NestedInOneOfBaz:
     type: intersection
     members:
-      - {type: object, name: NestedInOneOfBaz, properties: {baz?: string}}
+      - {type: object, name: NestedInOneOfBaz, properties: {'baz?': string}}
       - {type: object, properties: {$type: {type: enum, enumValues: [FooBaz], primitive: string}}}
   NestedInOneOfFoo:
     type: union
@@ -413,49 +419,49 @@ schemas:
       - type: intersection
         members: [$NestedInOneOfBaz, {type: object, properties: {$type: {type: enum, enumValues: [FooBaz], primitive: string}}}]
     strategy: one
-  NestedInOneOfQux: {type: object, properties: {qux?: string}}
+  NestedInOneOfQux: {type: object, properties: {'qux?': string}}
   AliasCycleQux: unknown
   AliasCycleBaz: unknown
-  AliasCyclePet: {type: object, properties: {id?: string}}
-  AliasCycleDog: {type: object, properties: {id?: string}}
+  AliasCyclePet: {type: object, properties: {'id?': string}}
+  AliasCycleDog: {type: object, properties: {'id?': string}}
   AliasCycleSelf: unknown
   AliasKeywordsBase:
     type: object
     conditionals: [{if: {type: object, properties: {a: unknown}}, then: {type: object, properties: {b: unknown}}}]
     description: base
-    properties: {a?: string, b?: string}
+    properties: {'a?': string, 'b?': string}
   AliasKeywordsPlain:
     type: object
     conditionals: [{if: {type: object, properties: {a: unknown}}, then: {type: object, properties: {b: unknown}}}]
     description: base
-    properties: {a?: string, b?: string}
+    properties: {'a?': string, 'b?': string}
   AliasKeywordsDescribed:
     type: object
     conditionals: [{if: {type: object, properties: {a: unknown}}, then: {type: object, properties: {b: unknown}}}]
     deprecated: true
     description: own
-    properties: {a?: string, b?: string}
+    properties: {'a?': string, 'b?': string}
   AliasKeywordsConditional:
     type: object
     conditionals:
       - {if: {type: object, properties: {a: unknown}}, then: {type: object, properties: {b: unknown}}}
       - {if: {type: object, properties: {a: unknown}}, then: {type: object, properties: {c: unknown}}}
     description: base
-    properties: {a?: string, b?: string}
+    properties: {'a?': string, 'b?': string}
   AliasKeywordsOuter:
     type: object
     conditionals:
       - {if: {type: object, properties: {a: unknown}}, then: {type: object, properties: {b: unknown}}}
       - {if: {type: object, properties: {a: unknown}}, then: {type: object, properties: {c: unknown}}}
     description: base
-    properties: {a?: {type: string, name: AliasKeywordsConditionalA}, b?: {type: string, name: AliasKeywordsConditionalB}}
+    properties: {'a?': {type: string, name: AliasKeywordsConditionalA}, 'b?': {type: string, name: AliasKeywordsConditionalB}}
   AliasKeywordsChained:
     type: object
     conditionals:
       - {if: {type: object, properties: {a: unknown}}, then: {type: object, properties: {b: unknown}}}
       - {if: {type: object, properties: {b: unknown}}, then: {type: object, properties: {a: unknown}}}
     description: base
-    properties: {a?: string, b?: string}
+    properties: {'a?': string, 'b?': string}
   AliasKeywordsRequired:
     type: intersection
     members:
@@ -463,7 +469,7 @@ schemas:
         conditionals: [{if: {type: object, properties: {a: unknown}}, then: {type: object, properties: {b: unknown}}}]
         description: base
         name: AliasKeywordsRequired
-        properties: {a?: string, b?: string}
+        properties: {'a?': string, 'b?': string}
       - {type: object, name: AliasKeywordsRequired, properties: {a: string}}
   AliasKeywordsExtended:
     type: intersection
@@ -472,22 +478,22 @@ schemas:
         conditionals: [{if: {type: object, properties: {a: unknown}}, then: {type: object, properties: {b: unknown}}}]
         description: base
         name: AliasKeywordsExtended
-        properties: {a?: string, b?: string}
-      - {type: object, properties: {c?: {type: number, name: AliasKeywordsExtendedC}}}
+        properties: {'a?': string, 'b?': string}
+      - {type: object, properties: {'c?': {type: number, name: AliasKeywordsExtendedC}}}
   AliasKeywordsRepeated:
     type: object
     conditionals: [{if: {type: object, properties: {a: unknown}}, then: {type: object, properties: {b: unknown}}}]
     description: base
-    properties: {a?: string, b?: string}
+    properties: {'a?': string, 'b?': string}
   AliasKeywordsMerged:
     type: intersection
     members:
-      - {type: object, name: AliasKeywordsMerged, properties: {d?: boolean}}
+      - {type: object, name: AliasKeywordsMerged, properties: {'d?': boolean}}
       - type: object
         conditionals: [{if: {type: object, properties: {a: unknown}}, then: {type: object, properties: {b: unknown}}}]
         description: base
         name: AliasKeywordsMerged
-        properties: {a?: string, b?: string}
+        properties: {'a?': string, 'b?': string}
   AliasKeywordsFlat:
     type: unknown
     conditionals: [{if: {type: object, properties: {a: unknown}}, then: {type: object, properties: {b: unknown}}}]
@@ -503,37 +509,37 @@ schemas:
     conditionals:
       - if: {type: object, properties: {status: {type: enum, enumValues: [sold], name: StatusEnum, primitive: string}}}
         then: {type: object, properties: {soldAt: unknown}}
-    properties: {status?: string}
+    properties: {'status?': string}
   ConditionalEnumOrder:
     type: object
     conditionals:
       - if: {type: object, properties: {status: {type: enum, enumValues: [shipped], name: StatusEnum, primitive: string}}}
         then: {type: object, properties: {shippedAt: unknown}}
-    properties: {status?: string}
-  MemberConditionalsAnimal: {type: object, properties: {id?: string}}
+    properties: {'status?': string}
+  MemberConditionalsAnimal: {type: object, properties: {'id?': string}}
   MemberConditionalsCat:
     type: intersection
     members:
       - $MemberConditionalsAnimal
-      - {type: object, name: MemberConditionalsCat, properties: {note?: string, result?: string}}
+      - {type: object, name: MemberConditionalsCat, properties: {'note?': string, 'result?': string}}
       - type: object
         conditionals:
           - if: {type: object, properties: {result: {type: enum, enumValues: [ESCALATE], name: ResultEnum, primitive: string}}}
             then: {type: object, properties: {note: unknown}}
         name: MemberConditionalsCat
   MemberConditionalsPet: {type: union, members: [$MemberConditionalsCat], strategy: one}
-  SiblingConditionalsAnimal: {type: object, properties: {id?: string}}
+  SiblingConditionalsAnimal: {type: object, properties: {'id?': string}}
   SiblingConditionalsCat:
     type: intersection
     conditionals: [{if: {type: object, properties: {result: unknown}}, then: {type: object, properties: {note: unknown}}}]
     members:
       - $SiblingConditionalsAnimal
       - type: object
-        properties: {note?: {type: string, name: SiblingConditionalsCatNote}, result?: {type: string, name: SiblingConditionalsCatResult}}
-  AliasConditionalsAliasIf: {type: object, properties: {AliasIf?: string}}
-  AliasConditionalsAliasThen: {type: object, properties: {AliasThen?: string}}
-  AliasConditionalsTargetIf: {type: object, properties: {TargetIf?: string}}
-  AliasConditionalsTargetThen: {type: object, properties: {TargetThen?: string}}
+        properties: {'note?': {type: string, name: SiblingConditionalsCatNote}, 'result?': {type: string, name: SiblingConditionalsCatResult}}
+  AliasConditionalsAliasIf: {type: object, properties: {'AliasIf?': string}}
+  AliasConditionalsAliasThen: {type: object, properties: {'AliasThen?': string}}
+  AliasConditionalsTargetIf: {type: object, properties: {'TargetIf?': string}}
+  AliasConditionalsTargetThen: {type: object, properties: {'TargetThen?': string}}
   AliasConditionalsAlias:
     type: string
     conditionals:
@@ -544,7 +550,7 @@ schemas:
     type: number
     conditionals: [{if: $AliasConditionalsTargetIf, then: $AliasConditionalsTargetThen}]
     description: target
-  AliasConditionalsUnused: {type: object, properties: {Unused?: string}}
+  AliasConditionalsUnused: {type: object, properties: {'Unused?': string}}
   BaseTypeBase:
     type: object
     properties: {kind: {type: enum, enumValues: [circle, BaseTypeBase], name: BaseTypeBaseKindEnum, primitive: string}}
@@ -552,7 +558,7 @@ schemas:
     type: intersection
     members:
       - $BaseTypeBase
-      - {type: object, name: BaseTypeCircle, properties: {radius?: number}}
+      - {type: object, name: BaseTypeCircle, properties: {'radius?': number}}
       - {type: object, properties: {kind: {type: enum, enumValues: [circle], primitive: string}}}
   BaseRefChildBase:
     type: object
@@ -568,16 +574,16 @@ schemas:
     type: intersection
     members:
       - $BaseWithNoteBase
-      - {type: object, name: BaseWithNoteCircle, properties: {radius?: number}}
+      - {type: object, name: BaseWithNoteCircle, properties: {'radius?': number}}
       - {type: object, properties: {kind: {type: enum, enumValues: [circle], primitive: string}}}
   BaseWithEnumBase: {type: object, properties: {kind: {type: enum, enumValues: [circle], name: BaseWithEnumBaseKindEnum, primitive: string}}}
   BaseWithEnumCircle:
     type: intersection
     members:
       - $BaseWithEnumBase
-      - {type: object, name: BaseWithEnumCircle, properties: {radius?: number}}
+      - {type: object, name: BaseWithEnumCircle, properties: {'radius?': number}}
       - {type: object, properties: {kind: {type: enum, enumValues: [circle], primitive: string}}}
-  SharedBodyCreateThingBody: {type: object, properties: {name?: string}}
+  SharedBodyCreateThingBody: {type: object, properties: {'name?': string}}
 operations:
   minimalListPets:
     method: GET
@@ -635,7 +641,7 @@ operations:
     path: /sharedBody/things
     protocol: http
     requestBody:
-      content: [{contentType: application/json, schema: {type: object, name: SharedBodyCreateThingRequest, properties: {name?: string}}}]
+      content: [{contentType: application/json, schema: {type: object, name: SharedBodyCreateThingRequest, properties: {'name?': string}}}]
       description: Create a thing
       required: true
     responses: [{content: [{contentType: '', schema: unknown}], description: ok, statusCode: '200'}]

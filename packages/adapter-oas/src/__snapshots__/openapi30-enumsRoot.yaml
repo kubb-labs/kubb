@@ -25,14 +25,14 @@ schemas:
   ResponseEnumGetMaintenance200:
     type: object
     properties:
-      data?:
+      'data?':
         type: array
-        items: [{type: object, name: ResponseEnumGetMaintenance200Data, properties: {status?: $ResponseEnumGetMaintenance200DataStatusValues}}]
+        items: [{type: object, name: ResponseEnumGetMaintenance200Data, properties: {'status?': $ResponseEnumGetMaintenance200DataStatusValues}}]
   NullableUnionEnumExample:
     type: object
     properties:
-      status?: {ref: $NullableUnionEnumExampleStatusValues, nullish: true, optional: null}
-      color?:
+      'status?': {ref: $NullableUnionEnumExampleStatusValues, nullish: true, optional: null}
+      'color?':
         type: intersection
         members:
           - type: union
@@ -41,17 +41,17 @@ schemas:
             strategy: any
           - {type: enum, enumValues: [red, green], nullable: true, primitive: string}
   NestedInAllOfFoo: {type: object, properties: {$type: $NestedInAllOfFootypeValues}}
-  InlineEnumPet: {type: object, properties: {status?: $InlineEnumPetStatusValues}}
+  InlineEnumPet: {type: object, properties: {'status?': $InlineEnumPetStatusValues}}
   OwnEnumSedan:
     type: intersection
     members:
       - {type: union, members: [$OwnEnumVehicle], name: OwnEnumSedan, strategy: one}
-      - {type: object, name: OwnEnumSedan, properties: {type?: $OwnEnumSedanTypeValues}}
+      - {type: object, name: OwnEnumSedan, properties: {'type?': $OwnEnumSedanTypeValues}}
   OwnEnumSUV:
     type: intersection
     members:
       - {type: union, members: [$OwnEnumVehicle], name: OwnEnumSUV, strategy: one}
-      - {type: object, name: OwnEnumSUV, properties: {type?: $OwnEnumSUVTypeValues}}
+      - {type: object, name: OwnEnumSUV, properties: {'type?': $OwnEnumSUVTypeValues}}
   OwnEnumCar:
     type: union
     discriminatorPropertyName: type
@@ -63,22 +63,22 @@ schemas:
     type: intersection
     members:
       - {type: union, members: [$RequiredBaseVehicle], name: RequiredBaseSedan, strategy: one}
-      - {type: object, name: RequiredBaseSedan, properties: {type?: $RequiredBaseSedanTypeValues}}
+      - {type: object, name: RequiredBaseSedan, properties: {'type?': $RequiredBaseSedanTypeValues}}
   RequiredBaseSUV:
     type: intersection
     members:
       - {type: union, members: [$RequiredBaseVehicle], name: RequiredBaseSUV, strategy: one}
-      - {type: object, name: RequiredBaseSUV, properties: {type?: $RequiredBaseSUVTypeValues}}
+      - {type: object, name: RequiredBaseSUV, properties: {'type?': $RequiredBaseSUVTypeValues}}
   RenamedOwnEnumSedan:
     type: intersection
     members:
       - {type: union, members: [$RenamedOwnEnumVehicle], name: RenamedOwnEnumSedan, strategy: one}
-      - {type: object, name: RenamedOwnEnumSedan, properties: {type?: $RenamedOwnEnumSedanTypeValues}}
+      - {type: object, name: RenamedOwnEnumSedan, properties: {'type?': $RenamedOwnEnumSedanTypeValues}}
   RenamedOwnEnumsedan:
     type: intersection
     members:
       - {type: union, members: [$RenamedOwnEnumVehicle], name: RenamedOwnEnumsedan, strategy: one}
-      - {type: object, name: RenamedOwnEnumsedan, properties: {type?: $RenamedOwnEnumsedanTypeValues}}
+      - {type: object, name: RenamedOwnEnumsedan, properties: {'type?': $RenamedOwnEnumsedanTypeValues}}
   RenamedOwnEnumCar:
     type: union
     discriminatorPropertyName: type
@@ -86,12 +86,12 @@ schemas:
       - {type: intersection, members: [$RenamedOwnEnumSedan, {type: object, properties: {type: $RenamedOwnEnumSedanTypeValues}}]}
       - {type: intersection, members: [$RenamedOwnEnumsedan, {type: object, properties: {type: $RenamedOwnEnumsedanTypeValues}}]}
     strategy: one
-  CircularBaseEqual: {type: object, properties: {type?: $CircularBaseEqualTypeValues, field?: string}}
+  CircularBaseEqual: {type: object, properties: {'type?': $CircularBaseEqualTypeValues, 'field?': string}}
   CircularBaseAnd:
     type: object
     properties:
-      type?: $CircularBaseAndTypeValues
-      matches?:
+      'type?': $CircularBaseAndTypeValues
+      'matches?':
         type: array
         items:
           - type: union
@@ -110,11 +110,11 @@ schemas:
     strategy: one
   AllOfSiblingEnumSedan:
     type: intersection
-    members: [$AllOfSiblingEnumVehicle, {type: object, properties: {type?: $AllOfSiblingEnumSedanTypeValues}}]
+    members: [$AllOfSiblingEnumVehicle, {type: object, properties: {'type?': $AllOfSiblingEnumSedanTypeValues}}]
   AllOfSiblingEnumSUV:
     type: intersection
-    members: [$AllOfSiblingEnumVehicle, {type: object, properties: {type?: $AllOfSiblingEnumSUVTypeValues}}]
-  ParameterEnumPet: {type: object, properties: {state?: $ParameterEnumPetStateValues}}
+    members: [$AllOfSiblingEnumVehicle, {type: object, properties: {'type?': $AllOfSiblingEnumSUVTypeValues}}]
+  ParameterEnumPet: {type: object, properties: {'state?': $ParameterEnumPetStateValues}}
   NullableItemsLists: {type: array, items: [$NullableItemsListsValues], nullable: true}
   BaseTypeBase: {type: object, properties: {kind: $BaseTypeBaseKindValues}}
   BaseRefChildBase: {type: object, properties: {kind: $BaseRefChildBaseKindValues}}
@@ -130,10 +130,12 @@ operations:
               type: object
               name: ResponseEnumGetMaintenanceStatus200
               properties:
-                data?:
+                'data?':
                   type: array
                   items:
-                    - {type: object, name: ResponseEnumGetMaintenanceStatus200Data, properties: {status?: $ResponseEnumGetMaintenanceStatus200DataStatusValues}}
+                    - type: object
+                      name: ResponseEnumGetMaintenanceStatus200Data
+                      properties: {'status?': $ResponseEnumGetMaintenanceStatus200DataStatusValues}
         description: OK
         statusCode: '200'
   eventStream:
@@ -147,8 +149,8 @@ operations:
               type: union
               discriminatorPropertyName: event
               members:
-                - {type: object, name: EventStreamStatus200, properties: {event?: $EventStreamStatus200EventValues}}
-                - {type: object, name: EventStreamStatus200, properties: {event?: $EventStreamStatus200EventValues, data?: object}}
+                - {type: object, name: EventStreamStatus200, properties: {'event?': $EventStreamStatus200EventValues}}
+                - {type: object, name: EventStreamStatus200, properties: {'event?': $EventStreamStatus200EventValues, 'data?': object}}
               name: EventStreamStatus200
               strategy: one
             stream:
@@ -156,8 +158,8 @@ operations:
                 type: union
                 discriminatorPropertyName: event
                 members:
-                  - {type: object, name: EventStreamStatus200, properties: {event?: $EventStreamStatus200EventValues}}
-                  - {type: object, name: EventStreamStatus200, properties: {event?: $EventStreamStatus200EventValues, data?: object}}
+                  - {type: object, name: EventStreamStatus200, properties: {'event?': $EventStreamStatus200EventValues}}
+                  - {type: object, name: EventStreamStatus200, properties: {'event?': $EventStreamStatus200EventValues, 'data?': object}}
                 name: EventStreamStatus200
                 strategy: one
               shape: event

@@ -32,8 +32,8 @@ schemas:
       - type: intersection
         members: [$ArrayMemberContentFile, {type: object, properties: {type: {type: enum, enumValues: [file], primitive: string}}}]
     strategy: one
-  ImplicitValueCat: {type: object, properties: {petType?: string, name?: string}}
-  ImplicitValueDog: {type: object, properties: {petType?: string, bark?: boolean}}
+  ImplicitValueCat: {type: object, properties: {'petType?': string, 'name?': string}}
+  ImplicitValueDog: {type: object, properties: {'petType?': string, 'bark?': boolean}}
   ImplicitValuePet:
     type: union
     discriminatorPropertyName: petType
@@ -47,7 +47,7 @@ schemas:
   TypedDiscriminantCat:
     type: intersection
     members:
-      - {type: object, name: TypedDiscriminantCat, properties: {petType?: $TypedDiscriminantPetType}}
+      - {type: object, name: TypedDiscriminantCat, properties: {'petType?': $TypedDiscriminantPetType}}
       - type: object
         properties: {petType: {type: enum, enumValues: [cat], memberOf: {ref: $TypedDiscriminantPetType, optional: true}, primitive: string}}
   TypedDiscriminantPet:
@@ -60,20 +60,20 @@ schemas:
             members:
               - $TypedDiscriminantCat
               - type: object
-                properties: {petType?: {type: enum, enumValues: [cat], memberOf: {ref: $TypedDiscriminantPetType, optional: true}, primitive: string}}
+                properties: {'petType?': {type: enum, enumValues: [cat], memberOf: {ref: $TypedDiscriminantPetType, optional: true}, primitive: string}}
         name: TypedDiscriminantPet
         strategy: one
-      - {type: object, name: TypedDiscriminantPet, properties: {petType?: string}}
+      - {type: object, name: TypedDiscriminantPet, properties: {'petType?': string}}
   ResponseEnumGetMaintenance200:
     type: object
     properties:
-      data?:
+      'data?':
         type: array
         items:
           - type: object
             name: ResponseEnumGetMaintenance200Data
-            properties: {status?: {type: enum, enumValues: [ok, failed], name: ResponseEnumGetMaintenance200DataStatusEnum, primitive: string}}
-  CircularParentCat: {type: intersection, members: [{type: object, name: CircularParentCat, properties: {type: string, name?: string}}]}
+            properties: {'status?': {type: enum, enumValues: [ok, failed], name: ResponseEnumGetMaintenance200DataStatusEnum, primitive: string}}
+  CircularParentCat: {type: intersection, members: [{type: object, name: CircularParentCat, properties: {type: string, 'name?': string}}]}
   CircularParentAnimal:
     type: union
     discriminatorPropertyName: type
@@ -84,12 +84,12 @@ schemas:
   CircularMappingCat:
     type: intersection
     members:
-      - {type: object, name: CircularMappingCat, properties: {name?: string}}
+      - {type: object, name: CircularMappingCat, properties: {'name?': string}}
       - {type: object, properties: {type: {type: enum, enumValues: [cat], primitive: string}}}
   CircularMappingDog:
     type: intersection
     members:
-      - {type: object, name: CircularMappingDog, properties: {breed?: string}}
+      - {type: object, name: CircularMappingDog, properties: {'breed?': string}}
       - {type: object, properties: {type: {type: enum, enumValues: [dog], primitive: string}}}
   CircularMappingAnimal:
     type: union
@@ -101,8 +101,8 @@ schemas:
         members: [$CircularMappingDog, {type: object, properties: {type: {type: enum, enumValues: [dog], primitive: string}}}]
     strategy: one
   EventMessageDelta: {type: object, properties: {text: string}}
-  RequiredOneOfA: {type: object, properties: {a?: {type: string, nullable: true}}}
-  RequiredOneOfB: {type: object, properties: {b?: string}}
+  RequiredOneOfA: {type: object, properties: {'a?': {type: string, nullable: true}}}
+  RequiredOneOfB: {type: object, properties: {'b?': string}}
   RequiredOneOfPet:
     type: intersection
     description: Parent description
@@ -110,8 +110,8 @@ schemas:
       - {type: union, description: Parent description, members: [$RequiredOneOfA, $RequiredOneOfB], name: RequiredOneOfPet, strategy: one}
       - {type: object, description: Parent description, name: RequiredOneOfPet, properties: {shared: string}}
       - {type: object, properties: {a: unknown}}
-  RequiredOneOfPlainA: {type: object, properties: {a?: {type: string, nullable: true}}}
-  RequiredOneOfPlainB: {type: object, properties: {b?: string}}
+  RequiredOneOfPlainA: {type: object, properties: {'a?': {type: string, nullable: true}}}
+  RequiredOneOfPlainB: {type: object, properties: {'b?': string}}
   RequiredOneOfPlainPet:
     type: intersection
     description: Parent description
@@ -122,8 +122,8 @@ schemas:
         name: RequiredOneOfPlainPet
         strategy: one
       - {type: object, properties: {a: unknown}}
-  RequiredAnyOfA: {type: object, properties: {a?: {type: string, nullable: true}}}
-  RequiredAnyOfB: {type: object, properties: {b?: string}}
+  RequiredAnyOfA: {type: object, properties: {'a?': {type: string, nullable: true}}}
+  RequiredAnyOfB: {type: object, properties: {'b?': string}}
   RequiredAnyOfPet:
     type: intersection
     description: Parent description
@@ -131,8 +131,8 @@ schemas:
       - {type: union, description: Parent description, members: [$RequiredAnyOfA, $RequiredAnyOfB], name: RequiredAnyOfPet, strategy: any}
       - {type: object, description: Parent description, name: RequiredAnyOfPet, properties: {shared: string}}
       - {type: object, properties: {a: unknown}}
-  RequiredAnyOfPlainA: {type: object, properties: {a?: {type: string, nullable: true}}}
-  RequiredAnyOfPlainB: {type: object, properties: {b?: string}}
+  RequiredAnyOfPlainA: {type: object, properties: {'a?': {type: string, nullable: true}}}
+  RequiredAnyOfPlainB: {type: object, properties: {'b?': string}}
   RequiredAnyOfPlainPet:
     type: intersection
     description: Parent description
@@ -147,8 +147,8 @@ schemas:
   NullableUnionEnumExample:
     type: object
     properties:
-      status?: {type: enum, enumValues: [draft, published], name: NullableUnionEnumExampleStatusEnum, nullable: true, primitive: string}
-      color?:
+      'status?': {type: enum, enumValues: [draft, published], name: NullableUnionEnumExampleStatusEnum, nullable: true, primitive: string}
+      'color?':
         type: intersection
         members:
           - type: union
@@ -169,7 +169,7 @@ schemas:
       - {type: union, members: [$NullableRefEnumColor], name: NullableRefEnumExample, strategy: one}
       - {type: enum, enumValues: [red, green], nullable: true, primitive: string}
   RefKeywordsText: string
-  RefKeywordsItem: {type: object, properties: {name?: $RefKeywordsText, title?: {type: string, max: 20}}}
+  RefKeywordsItem: {type: object, properties: {'name?': $RefKeywordsText, 'title?': {type: string, max: 20}}}
   PlainEnumsStatus:
     type: union
     members:
@@ -181,20 +181,20 @@ schemas:
         title: First
       - {type: enum, name: PlainEnumsStatus, namedEnumValues: [{name: '2', primitive: number, value: 2}], primitive: number, title: Second}
     strategy: one
-  PlainEnumsContainer: {type: object, properties: {status?: $PlainEnumsStatus}}
+  PlainEnumsContainer: {type: object, properties: {'status?': $PlainEnumsStatus}}
   UpgradedConstsStatus:
     type: enum
     namedEnumValues: [{description: First status, name: First, primitive: number, value: 1}, {name: Second, primitive: number, value: 2}]
     primitive: number
-  UpgradedConstsContainer: {type: object, properties: {status?: $UpgradedConstsStatus}}
-  ExtensionsPet: {type: object, properties: {id: string, name?: string}}
-  ExtensionsCategory: {type: object, properties: {id?: integer}}
-  ContentExtensionsPet: {type: object, properties: {id: string, name?: string}}
-  ContentExtensionsCategory: {type: object, properties: {id?: integer}}
-  ServersPet: {type: object, properties: {id: string, name?: string}}
-  ServersCategory: {type: object, properties: {id?: integer}}
-  MappedCat: {type: object, properties: {petType: string, name?: string}}
-  MappedDog: {type: object, properties: {bark?: boolean}}
+  UpgradedConstsContainer: {type: object, properties: {'status?': $UpgradedConstsStatus}}
+  ExtensionsPet: {type: object, properties: {id: string, 'name?': string}}
+  ExtensionsCategory: {type: object, properties: {'id?': integer}}
+  ContentExtensionsPet: {type: object, properties: {id: string, 'name?': string}}
+  ContentExtensionsCategory: {type: object, properties: {'id?': integer}}
+  ServersPet: {type: object, properties: {id: string, 'name?': string}}
+  ServersCategory: {type: object, properties: {'id?': integer}}
+  MappedCat: {type: object, properties: {petType: string, 'name?': string}}
+  MappedDog: {type: object, properties: {'bark?': boolean}}
   MappedPet:
     type: union
     discriminatorPropertyName: petType
@@ -202,8 +202,8 @@ schemas:
       - {type: intersection, members: [$MappedCat, {type: object, properties: {petType: {type: enum, enumValues: [cat], primitive: string}}}]}
       - {type: intersection, members: [$MappedDog, {type: object, properties: {petType: {type: enum, enumValues: [dog], primitive: string}}}]}
     strategy: one
-  RenamedChildCatSchema: {type: object, properties: {petType: string, name?: string}}
-  RenamedChildDog: {type: object, properties: {bark?: boolean}}
+  RenamedChildCatSchema: {type: object, properties: {petType: string, 'name?': string}}
+  RenamedChildDog: {type: object, properties: {'bark?': boolean}}
   RenamedChildPet:
     type: union
     discriminatorPropertyName: petType
@@ -215,8 +215,8 @@ schemas:
       - type: intersection
         members: [$RenamedChildDog, {type: object, properties: {petType: {type: enum, enumValues: [dog], primitive: string}}}]
     strategy: one
-  RenamedChildCatResponse: {type: object, properties: {id?: integer}}
-  AliasChildTarget: {type: object, properties: {value?: string}}
+  RenamedChildCatResponse: {type: object, properties: {'id?': integer}}
+  AliasChildTarget: {type: object, properties: {'value?': string}}
   AliasChildIntermediaryOne:
     type: intersection
     members: [$AliasChildTarget, {type: object, name: AliasChildIntermediaryOne, properties: {value: string}}]
@@ -231,7 +231,7 @@ schemas:
         members: [$AliasChildIntermediaryTwo, {type: object, properties: {type: {type: enum, enumValues: [two], primitive: string}}}]
     strategy: one
   AliasChildUnused: $AliasChildTarget
-  AliasOfTwoUnionsTarget: {type: object, properties: {value?: string}}
+  AliasOfTwoUnionsTarget: {type: object, properties: {'value?': string}}
   AliasOfTwoUnionsIntermediaryOne:
     type: intersection
     members: [$AliasOfTwoUnionsTarget, {type: object, name: AliasOfTwoUnionsIntermediaryOne, properties: {value: string}}]
@@ -255,7 +255,7 @@ schemas:
     strategy: one
   PinnedChildCatType: {type: enum, enumValues: [cat], primitive: string}
   PinnedChildCat: {type: object, properties: {petType: $PinnedChildCatType}}
-  PinnedChildDog: {type: object, properties: {bark?: boolean}}
+  PinnedChildDog: {type: object, properties: {'bark?': boolean}}
   PinnedChildPet:
     type: union
     discriminatorPropertyName: petType
@@ -264,12 +264,12 @@ schemas:
       - type: intersection
         members: [$PinnedChildDog, {type: object, properties: {petType: {type: enum, enumValues: [dog], primitive: string}}}]
     strategy: one
-  PropertyUnionTargetOne: {type: object, properties: {keyOne?: string}}
-  PropertyUnionTargetTwo: {type: object, properties: {keyTwo?: string}}
+  PropertyUnionTargetOne: {type: object, properties: {'keyOne?': string}}
+  PropertyUnionTargetTwo: {type: object, properties: {'keyTwo?': string}}
   PropertyUnionNestedObject:
     type: object
     properties:
-      test?:
+      'test?':
         type: union
         discriminatorPropertyName: type
         members:
@@ -278,8 +278,8 @@ schemas:
           - type: intersection
             members: [$PropertyUnionTargetTwo, {type: object, properties: {type: {type: enum, enumValues: [two], primitive: string}}}]
         strategy: one
-  ItemsUnionTargetOne: {type: object, properties: {keyOne?: string}}
-  ItemsUnionTargetTwo: {type: object, properties: {keyTwo?: string}}
+  ItemsUnionTargetOne: {type: object, properties: {'keyOne?': string}}
+  ItemsUnionTargetTwo: {type: object, properties: {'keyTwo?': string}}
   ItemsUnionNestedArray:
     type: array
     items:
@@ -292,18 +292,18 @@ schemas:
             members: [$ItemsUnionTargetTwo, {type: object, properties: {type: {type: enum, enumValues: [two], primitive: string}}}]
         name: ItemsUnionNestedArray
         strategy: one
-  DeepUnionTargetOne: {type: object, properties: {keyOne?: string}}
-  DeepUnionTargetTwo: {type: object, properties: {keyTwo?: string}}
+  DeepUnionTargetOne: {type: object, properties: {'keyOne?': string}}
+  DeepUnionTargetTwo: {type: object, properties: {'keyTwo?': string}}
   DeepUnionDeep:
     type: object
     properties:
-      list?:
+      'list?':
         type: array
         items:
           - type: object
             name: DeepUnionDeepList
             properties:
-              test?:
+              'test?':
                 type: union
                 discriminatorPropertyName: type
                 members:
@@ -312,12 +312,12 @@ schemas:
                   - type: intersection
                     members: [$DeepUnionTargetTwo, {type: object, properties: {type: {type: enum, enumValues: [two], primitive: string}}}]
                 strategy: one
-  TwoDiscriminatorsTargetOne: {type: object, properties: {keyOne?: string}}
-  TwoDiscriminatorsTargetTwo: {type: object, properties: {keyTwo?: string}}
+  TwoDiscriminatorsTargetOne: {type: object, properties: {'keyOne?': string}}
+  TwoDiscriminatorsTargetTwo: {type: object, properties: {'keyTwo?': string}}
   TwoDiscriminatorsNestedObject:
     type: object
     properties:
-      test?:
+      'test?':
         type: union
         discriminatorPropertyName: type
         members:
@@ -334,12 +334,12 @@ schemas:
         members: [$TwoDiscriminatorsTargetOne, {type: object, properties: {type: {type: enum, enumValues: [first], primitive: string}}}]
       - $TwoDiscriminatorsTargetTwo
     strategy: one
-  TwoPropertiesTargetOne: {type: object, properties: {keyOne?: string}}
-  TwoPropertiesTargetTwo: {type: object, properties: {keyTwo?: string}}
+  TwoPropertiesTargetOne: {type: object, properties: {'keyOne?': string}}
+  TwoPropertiesTargetTwo: {type: object, properties: {'keyTwo?': string}}
   TwoPropertiesNestedObject:
     type: object
     properties:
-      test?:
+      'test?':
         type: union
         discriminatorPropertyName: type
         members:
@@ -361,32 +361,34 @@ schemas:
     properties: {$type: {type: enum, enumValues: [FooBar, BarQux, FooBaz], name: NestedInAllOfFootypeEnum, primitive: string}}
   NestedInAllOfBar:
     type: intersection
-    members: [$NestedInAllOfFoo, {type: object, name: NestedInAllOfBar, properties: {$type: string, bar?: string}}]
-  NestedInAllOfBaz: {type: intersection, members: [$NestedInAllOfFoo, {type: object, name: NestedInAllOfBaz, properties: {baz?: string}}]}
+    members: [$NestedInAllOfFoo, {type: object, name: NestedInAllOfBar, properties: {$type: string, 'bar?': string}}]
+  NestedInAllOfBaz: {type: intersection, members: [$NestedInAllOfFoo, {type: object, name: NestedInAllOfBaz, properties: {'baz?': string}}]}
   NestedInAllOfQux:
     type: intersection
     members:
       - $NestedInAllOfBar
-      - {type: object, name: NestedInAllOfQux, properties: {qux?: string}}
+      - {type: object, name: NestedInAllOfQux, properties: {'qux?': string}}
       - {type: object, properties: {$type: {type: enum, enumValues: [BarQux], primitive: string}}}
-  EscapedNameTilde: {type: object, properties: {t?: $EscapedNamea/b~c}}
+  EscapedNameTilde: {type: object, properties: {'t?': $EscapedNamea/b~c}}
   EscapedNamea/b~c: string
   UnionAliasPet: {type: union, members: [{type: string, name: UnionAliasPet}, {type: number, name: UnionAliasPet}], strategy: one}
   UnionAliasWrapped: $UnionAliasPet
   InlineEnumPet:
     type: object
-    properties: {status?: {type: enum, enumValues: [available, sold], name: InlineEnumPetStatusEnum, primitive: string}}
-  OwnEnumVehicle: {type: object, properties: {type?: string}}
+    properties: {'status?': {type: enum, enumValues: [available, sold], name: InlineEnumPetStatusEnum, primitive: string}}
+  OwnEnumVehicle: {type: object, properties: {'type?': string}}
   OwnEnumSedan:
     type: intersection
     members:
       - {type: union, members: [$OwnEnumVehicle], name: OwnEnumSedan, strategy: one}
-      - {type: object, name: OwnEnumSedan, properties: {type?: {type: enum, enumValues: [Sedan], name: OwnEnumSedanTypeEnum, primitive: string}}}
+      - type: object
+        name: OwnEnumSedan
+        properties: {'type?': {type: enum, enumValues: [Sedan], name: OwnEnumSedanTypeEnum, primitive: string}}
   OwnEnumSUV:
     type: intersection
     members:
       - {type: union, members: [$OwnEnumVehicle], name: OwnEnumSUV, strategy: one}
-      - {type: object, name: OwnEnumSUV, properties: {type?: {type: enum, enumValues: [SUV], name: OwnEnumSUVTypeEnum, primitive: string}}}
+      - {type: object, name: OwnEnumSUV, properties: {'type?': {type: enum, enumValues: [SUV], name: OwnEnumSUVTypeEnum, primitive: string}}}
   OwnEnumCar:
     type: union
     discriminatorPropertyName: type
@@ -405,30 +407,30 @@ schemas:
       - {type: union, members: [$RequiredBaseVehicle], name: RequiredBaseSedan, strategy: one}
       - type: object
         name: RequiredBaseSedan
-        properties: {type?: {type: enum, enumValues: [Sedan], name: RequiredBaseSedanTypeEnum, primitive: string}}
+        properties: {'type?': {type: enum, enumValues: [Sedan], name: RequiredBaseSedanTypeEnum, primitive: string}}
   RequiredBaseSUV:
     type: intersection
     members:
       - {type: union, members: [$RequiredBaseVehicle], name: RequiredBaseSUV, strategy: one}
       - type: object
         name: RequiredBaseSUV
-        properties: {type?: {type: enum, enumValues: [SUV], name: RequiredBaseSUVTypeEnum, primitive: string}}
+        properties: {'type?': {type: enum, enumValues: [SUV], name: RequiredBaseSUVTypeEnum, primitive: string}}
   RequiredBaseCar: {type: union, discriminatorPropertyName: type, members: [$RequiredBaseSedan, $RequiredBaseSUV], strategy: one}
-  RenamedOwnEnumVehicle: {type: object, properties: {type?: string}}
+  RenamedOwnEnumVehicle: {type: object, properties: {'type?': string}}
   RenamedOwnEnumSedan:
     type: intersection
     members:
       - {type: union, members: [$RenamedOwnEnumVehicle], name: RenamedOwnEnumSedan, strategy: one}
       - type: object
         name: RenamedOwnEnumSedan
-        properties: {type?: {type: enum, enumValues: [Sedan], name: RenamedOwnEnumSedanTypeEnum, primitive: string}}
+        properties: {'type?': {type: enum, enumValues: [Sedan], name: RenamedOwnEnumSedanTypeEnum, primitive: string}}
   RenamedOwnEnumsedan:
     type: intersection
     members:
       - {type: union, members: [$RenamedOwnEnumVehicle], name: RenamedOwnEnumsedan, strategy: one}
       - type: object
         name: RenamedOwnEnumsedan
-        properties: {type?: {type: enum, enumValues: [sedan], name: RenamedOwnEnumsedanTypeEnum, primitive: string}}
+        properties: {'type?': {type: enum, enumValues: [sedan], name: RenamedOwnEnumsedanTypeEnum, primitive: string}}
   RenamedOwnEnumCar:
     type: union
     discriminatorPropertyName: type
@@ -444,12 +446,12 @@ schemas:
     strategy: one
   CircularBaseEqual:
     type: object
-    properties: {type?: {type: enum, enumValues: [equal], name: CircularBaseEqualTypeEnum, primitive: string}, field?: string}
+    properties: {'type?': {type: enum, enumValues: [equal], name: CircularBaseEqualTypeEnum, primitive: string}, 'field?': string}
   CircularBaseAnd:
     type: object
     properties:
-      type?: {type: enum, enumValues: [and], name: CircularBaseAndTypeEnum, primitive: string}
-      matches?:
+      'type?': {type: enum, enumValues: [and], name: CircularBaseAndTypeEnum, primitive: string}
+      'matches?':
         type: array
         items:
           - type: union
@@ -483,23 +485,23 @@ schemas:
     type: intersection
     members:
       - $AllOfSiblingEnumVehicle
-      - {type: object, properties: {type?: {type: enum, enumValues: [Sedan], name: AllOfSiblingEnumSedanTypeEnum, primitive: string}}}
+      - {type: object, properties: {'type?': {type: enum, enumValues: [Sedan], name: AllOfSiblingEnumSedanTypeEnum, primitive: string}}}
   AllOfSiblingEnumSUV:
     type: intersection
     members:
       - $AllOfSiblingEnumVehicle
-      - {type: object, properties: {type?: {type: enum, enumValues: [SUV], name: AllOfSiblingEnumSUVTypeEnum, primitive: string}}}
+      - {type: object, properties: {'type?': {type: enum, enumValues: [SUV], name: AllOfSiblingEnumSUVTypeEnum, primitive: string}}}
   ParameterEnumPet:
     type: object
-    properties: {state?: {type: enum, enumValues: [open, closed], name: ParameterEnumPetStateEnum, primitive: string}}
-  RenamedSchemaOrderSchema: {type: object, properties: {id?: string}}
-  RenamedSchemaOrderRequest: {type: object, properties: {userId?: string}}
+    properties: {'state?': {type: enum, enumValues: [open, closed], name: ParameterEnumPetStateEnum, primitive: string}}
+  RenamedSchemaOrderSchema: {type: object, properties: {'id?': string}}
+  RenamedSchemaOrderRequest: {type: object, properties: {'userId?': string}}
   RenamedSchemaOrderList:
     type: array
     items: [{ref: '#/components/schemas/RenamedSchemaOrder', name: RenamedSchemaOrder, targetName: RenamedSchemaOrderSchema}]
   NullableItemsLists: {type: array, items: [{type: enum, enumValues: [a], name: NullableItemsListsEnum, primitive: string}], nullable: true}
   BaseTypeBase: {type: object, properties: {kind: {type: enum, enumValues: [circle], name: BaseTypeBaseKindEnum, primitive: string}}}
-  BaseTypeCircle: {type: intersection, members: [$BaseTypeBase, {type: object, name: BaseTypeCircle, properties: {radius?: number}}]}
+  BaseTypeCircle: {type: intersection, members: [$BaseTypeBase, {type: object, name: BaseTypeCircle, properties: {'radius?': number}}]}
   BaseRefChildBase: {type: object, properties: {kind: {type: enum, enumValues: [circle], name: BaseRefChildBaseKindEnum, primitive: string}}}
   BaseRefChildCircle: $BaseRefChildBase
 operations:
@@ -526,7 +528,7 @@ operations:
         in: query
         name: filter
         required: false
-        schema: {type: object, name: ParamContentListOrdersFilter, optional: true, properties: {status?: string}}
+        schema: {type: object, name: ParamContentListOrdersFilter, optional: true, properties: {'status?': string}}
       - {in: query, name: sort, required: false, schema: {type: string, name: ParamContentListOrdersSort, optional: true}}
     path: /paramContent/orders
     protocol: http
@@ -558,12 +560,12 @@ operations:
     protocol: http
     requestBody:
       content:
-        - {contentType: application/json, schema: {type: object, name: BodyTypesUploadRequest, properties: {name?: string}}}
+        - {contentType: application/json, schema: {type: object, name: BodyTypesUploadRequest, properties: {'name?': string}}}
         - contentType: multipart/form-data
           schema:
             type: object
             name: BodyTypesUploadRequest
-            properties: {file?: {type: blob, content: {mediaType: application/octet-stream}, primitive: string}}
+            properties: {'file?': {type: blob, content: {mediaType: application/octet-stream}, primitive: string}}
       required: true
     responses: [{content: [{contentType: '', schema: unknown}], description: Created, statusCode: '201'}]
   bodyEncodingUrlenc:
@@ -578,10 +580,10 @@ operations:
             type: object
             name: BodyEncodingUrlencRequest
             optional: true
-            properties: {tags?: {type: array, items: [{type: string, name: BodyEncodingUrlencRequestTags}]}, filter?: object, plain?: string}
+            properties: {'tags?': {type: array, items: [{type: string, name: BodyEncodingUrlencRequestTags}]}, 'filter?': object, 'plain?': string}
         - contentType: multipart/form-data
           encoding: {meta: {allowReserved: true, contentType: application/json}}
-          schema: {type: object, name: BodyEncodingUrlencRequest, optional: true, properties: {meta?: object}}
+          schema: {type: object, name: BodyEncodingUrlencRequest, optional: true, properties: {'meta?': object}}
     responses: [{content: [{contentType: '', schema: unknown}], description: ok, statusCode: '204'}]
   badParamStyleBadParamStyle:
     method: GET
@@ -603,7 +605,7 @@ operations:
       content:
         - contentType: application/x-www-form-urlencoded
           encoding: {a: {explode: true}}
-          schema: {type: object, name: BadEncodingStyleBadStyleRequest, optional: true, properties: {a?: string, b?: string}}
+          schema: {type: object, name: BadEncodingStyleBadStyleRequest, optional: true, properties: {'a?': string, 'b?': string}}
     responses: [{content: [{contentType: '', schema: unknown}], description: ok, statusCode: '204'}]
   binaryResponseDownloadEssay:
     method: GET
@@ -631,8 +633,8 @@ operations:
     protocol: http
     responses:
       - content:
-          - {contentType: application/json, schema: {type: object, name: ResponseTypesGetPetByIdStatus200, properties: {name?: string}}}
-          - {contentType: application/xml, schema: {type: object, name: ResponseTypesGetPetByIdStatus200, properties: {name?: string}}}
+          - {contentType: application/json, schema: {type: object, name: ResponseTypesGetPetByIdStatus200, properties: {'name?': string}}}
+          - {contentType: application/xml, schema: {type: object, name: ResponseTypesGetPetByIdStatus200, properties: {'name?': string}}}
         description: OK
         statusCode: '200'
   responseEnumGetMaintenance:
@@ -646,12 +648,12 @@ operations:
               type: object
               name: ResponseEnumGetMaintenanceStatus200
               properties:
-                data?:
+                'data?':
                   type: array
                   items:
                     - type: object
                       name: ResponseEnumGetMaintenanceStatus200Data
-                      properties: {status?: {type: enum, enumValues: [ok, failed], name: ResponseEnumGetMaintenanceStatus200DataStatusEnum, primitive: string}}
+                      properties: {'status?': {type: enum, enumValues: [ok, failed], name: ResponseEnumGetMaintenanceStatus200DataStatusEnum, primitive: string}}
         description: OK
         statusCode: '200'
   paramDescriptionGetItems:
@@ -677,10 +679,10 @@ operations:
               members:
                 - type: object
                   name: EventStreamStatus200
-                  properties: {event?: {type: enum, enumValues: [ping], name: EventStreamStatus200EventEnum, primitive: string}}
+                  properties: {'event?': {type: enum, enumValues: [ping], name: EventStreamStatus200EventEnum, primitive: string}}
                 - type: object
                   name: EventStreamStatus200
-                  properties: {event?: {type: enum, enumValues: [stock_update], name: EventStreamStatus200EventEnum, primitive: string}, data?: object}
+                  properties: {'event?': {type: enum, enumValues: [stock_update], name: EventStreamStatus200EventEnum, primitive: string}, 'data?': object}
               name: EventStreamStatus200
               strategy: one
             stream:
@@ -690,10 +692,10 @@ operations:
                 members:
                   - type: object
                     name: EventStreamStatus200
-                    properties: {event?: {type: enum, enumValues: [ping], name: EventStreamStatus200EventEnum, primitive: string}}
+                    properties: {'event?': {type: enum, enumValues: [ping], name: EventStreamStatus200EventEnum, primitive: string}}
                   - type: object
                     name: EventStreamStatus200
-                    properties: {event?: {type: enum, enumValues: [stock_update], name: EventStreamStatus200EventEnum, primitive: string}, data?: object}
+                    properties: {'event?': {type: enum, enumValues: [stock_update], name: EventStreamStatus200EventEnum, primitive: string}, 'data?': object}
                 name: EventStreamStatus200
                 strategy: one
               shape: event
