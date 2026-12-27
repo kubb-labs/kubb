@@ -17,6 +17,12 @@ outline: 2
 
 - Add `assertValidInput(node)` to test the tree an adapter returns. It throws `KUBB_INVALID_INPUT_NODE` with a list of the problems, such as a ref to a missing schema. See [Test an adapter](/docs/5.x/reference/kit/adapters#test-an-adapter). ([#5073](https://github.com/kubb-labs/kubb/pull/5073))
 
+### @kubb/adapter-oas
+
+#### Bug Fixes
+
+- A warning on a tuple item points at its `prefixItems` entry, so the CLI shows its line in the spec. Before, it pointed at `items` and showed no line. ([#5074](https://github.com/kubb-labs/kubb/pull/5074))
+
 ## v5.44.0 — Dec 26, 2026
 
 ### @kubb/core
