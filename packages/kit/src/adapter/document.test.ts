@@ -33,11 +33,11 @@ describe('createDocument', () => {
     expect(() => document.resolve(ref)).toThrow(expect.objectContaining({ diagnostic: expect.objectContaining({ code: 'KUBB_REF_NOT_FOUND' }) }))
   })
 
-  it('hides the token in a URL it refuses', () => {
+  it.each(['https://user:secret@example.com/a.yaml?token=secret', './a.yaml?token=secret#/Pet'])('hides the token in %s', (ref) => {
     const reported: Array<Diagnostic> = []
     Diagnostics.scope(
       (diagnostic) => reported.push(diagnostic),
-      () => document.resolve('https://user:secret@example.com/a.yaml?token=secret'),
+      () => document.resolve(ref),
     )
 
     expect(reported).toHaveLength(1)

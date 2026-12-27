@@ -1,12 +1,12 @@
 import { fileURLToPath } from 'node:url'
 import { ast, defineExtension, macroRootEnums } from '@kubb/kit'
-import type { AdapterFactoryOptions } from '@kubb/kit'
+import type { AdapterType } from '@kubb/kit'
 import { describe, expect, expectTypeOf, it, vi } from 'vitest'
 
 type Options = { prefix?: string }
 type Channel = { address: string }
 type Spec = { asyncapi: string; channels: Record<string, Channel> }
-type AdapterEvents = AdapterFactoryOptions<'events', Options, Required<Options>, Spec>
+type AdapterEvents = AdapterType<'events', Options, Required<Options>, Spec>
 
 const spec = {
   asyncapi: '3.0.0',
@@ -94,7 +94,7 @@ describe('defineExtension with match and parse', () => {
     expect(validate).toHaveBeenCalledExactlyOnceWith({ document: expect.objectContaining({ value: { upgraded: true } }), throwOnError: true })
   })
 
-  it('awaits the work passed to waitUntil in settle', async () => {
+  it('awaits the work passed to waitUntil in settle, and the work that adds', async () => {
     const work = Promise.withResolvers<void>()
     const done = vi.fn()
     const adapter = defineExtension({
@@ -102,7 +102,7 @@ describe('defineExtension with match and parse', () => {
       meta,
       match: () => true,
       parse({ waitUntil }) {
-        waitUntil(work.promise)
+        waitUntil(new Promise(setImmediate).then(() => waitUntil(work.promise)))
         return {}
       },
     })()
@@ -114,5 +114,14 @@ describe('defineExtension with match and parse', () => {
     work.resolve()
     await settled
     expect(done).toHaveBeenCalledOnce()
+  })
+
+  it('rejects a parse that is canceled while it runs, and parses again after', async () => {
+    const controller = new AbortController()
+    const source = { type: 'data' as const, data: {} }
+    const adapter = defineExtension({ kind: 'adapter', meta, match: () => true, parse: () => (controller.abort(), {}) })()
+
+    await expect(adapter.parse(source, { signal: controller.signal })).rejects.toThrow('aborted')
+    await expect(adapter.parse(source)).resolves.toHaveProperty('node')
   })
 })

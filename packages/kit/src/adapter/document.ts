@@ -47,8 +47,8 @@ class SpecDocument<TDocument> implements AdapterDocument<TDocument> {
     const target = this.#find(ref)
     if (target) return target as DocumentTarget<TValue>
 
-    // A ref to a URL can hold a token.
-    const shown = ref.startsWith('#') ? ref : redactUrl(ref)
+    // The query string of a ref to another file or URL can hold a token.
+    const shown = ref.startsWith('#') ? ref : redactUrl(ref).replace(/\?[^#]*/, '')
     const diagnostic: Diagnostic = {
       code: Diagnostics.code.refNotFound,
       severity: 'error',

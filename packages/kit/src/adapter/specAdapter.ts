@@ -94,7 +94,8 @@ class SpecAdapter<T extends AdapterType> implements Adapter<T> {
   }
 
   settle = async (): Promise<void> => {
-    await Promise.all(this.#pending.splice(0))
+    // Work can add more work while it runs.
+    while (this.#pending.length) await Promise.all(this.#pending.splice(0))
   }
 
   parse = async (source: AdapterSource, { signal, harness }: AdapterParseOptions = {}): Promise<AdapterParseResult<T['document']>> => {
@@ -126,6 +127,7 @@ class SpecAdapter<T extends AdapterType> implements Adapter<T> {
     const document = await this.#load({ ...options, sources })
     options.signal?.throwIfAborted()
     const parts = await this.#definition.parse({ document, options: this.#resolvedOptions, waitUntil: (work) => void this.#pending.push(work) })
+    options.signal?.throwIfAborted()
 
     return { node: ast.factory.createInput(parts), document: document.value, sources }
   }
