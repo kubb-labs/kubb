@@ -94,10 +94,8 @@ function visit(node: ast.SchemaNode, pointer: string): void {
   }
 
   if (node.type === 'tuple') {
-    // Each tuple position has its own pointer, so index them. A shared `/items` would collapse
-    // distinct diagnostics in the dedupe.
     for (const [index, item] of (node.items ?? []).entries()) {
-      visit(item, `${pointer}/items/${index}`)
+      visit(item, `${pointer}/prefixItems/${index}`)
     }
     return
   }
