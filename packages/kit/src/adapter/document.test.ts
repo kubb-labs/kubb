@@ -12,6 +12,16 @@ describe('createDocument', () => {
     expect(document.resolve('#/channels/first')).toStrictEqual({ name: 'a/b', pointer: '#/channels/a~1b', value: { address: 'x' } })
   })
 
+  it('follows a long chain of refs', () => {
+    const chain = Object.fromEntries(Array.from({ length: 10_000 }, (_, index) => [`c${index}`, { $ref: `#/c${index + 1}` }]))
+
+    expect(createDocument({ ...chain, c10000: 'end' }).resolve('#/c0')).toStrictEqual({ name: 'c10000', pointer: '#/c10000', value: 'end' })
+  })
+
+  it('decodes a percent escape in a ref, also next to a key that matches it as written', () => {
+    expect(createDocument({ A: 'decoded', '%41': 'literal' }).resolve('#/%41')?.value).toBe('decoded')
+  })
+
   it.each(['', '100%', '%41', 'a b', 'a/b'])('resolves the pointer entries gives the key "%s"', (key) => {
     const named = createDocument({ channels: { [key]: { address: 'x' }, A: { address: 'other' } } })
     const pointer = named.entries('#/channels')[0]!.pointer
@@ -21,6 +31,17 @@ describe('createDocument', () => {
 
   it.each(['#/nope', '#/loop', './other.yaml'])('throws KUBB_REF_NOT_FOUND for %s outside a build', (ref) => {
     expect(() => document.resolve(ref)).toThrow(expect.objectContaining({ diagnostic: expect.objectContaining({ code: 'KUBB_REF_NOT_FOUND' }) }))
+  })
+
+  it('hides the token in a URL it refuses', () => {
+    const reported: Array<Diagnostic> = []
+    Diagnostics.scope(
+      (diagnostic) => reported.push(diagnostic),
+      () => document.resolve('https://user:secret@example.com/a.yaml?token=secret'),
+    )
+
+    expect(reported).toHaveLength(1)
+    expect(JSON.stringify(reported)).not.toContain('secret')
   })
 
   it('lists a map with its refs followed, and reports and skips an item without a target inside a build', () => {

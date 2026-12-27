@@ -1,4 +1,4 @@
-import { escapePointerToken, isRecord, readPointer } from '@internals/utils'
+import { escapePointerToken, isRecord, readPointer, redactUrl } from '@internals/utils'
 import { ast } from '@kubb/ast'
 import { type Diagnostic, Diagnostics } from '@kubb/core'
 
@@ -47,12 +47,14 @@ class SpecDocument<TDocument> implements AdapterDocument<TDocument> {
     const target = this.#find(ref)
     if (target) return target as DocumentTarget<TValue>
 
+    // A ref to a URL can hold a token.
+    const shown = ref.startsWith('#') ? ref : redactUrl(ref)
     const diagnostic: Diagnostic = {
       code: Diagnostics.code.refNotFound,
       severity: 'error',
-      message: `Could not find a definition for ${ref}.`,
+      message: `Could not find a definition for ${shown}.`,
       help: 'Add the definition to the spec, or fix the `$ref`.',
-      location: { kind: 'schema', pointer: ref, ref },
+      location: { kind: 'schema', pointer: shown, ref: shown },
     }
     if (!Diagnostics.report(diagnostic)) throw new Diagnostics.Error(diagnostic)
     return undefined
@@ -64,24 +66,32 @@ class SpecDocument<TDocument> implements AdapterDocument<TDocument> {
 
     return Object.entries(map.value).flatMap(([key, value]) => {
       const ref = getRef(value)
-      const target = ref ? this.resolve<TValue>(ref) : { name: key, pointer: `${map.pointer}/${escapePointerToken(key)}`, value: value as TValue }
+      const target = ref
+        ? this.resolve<TValue>(ref)
+        : { name: key, pointer: `${map.pointer}/${escapePointerToken(key).replaceAll('%', '%25')}`, value: value as TValue }
       return target ? [{ key, ...target }] : []
     })
   }
 
-  // `parents` holds the refs that led here, so a loop ends without a target.
-  #find(ref: string, parents: ReadonlyArray<string> = []): DocumentTarget | undefined {
-    if (!ref.startsWith('#') || parents.includes(ref)) return undefined
-    const path = [...parents, ref]
-    const value = readPointer(this.value, ref)
-    const next = getRef(value)
-    if (next) return this.#find(next, path)
-    if (value !== undefined) return { name: ast.ref.getName(ref), pointer: ref, value }
+  // `seen` holds the refs that led here, so a loop ends without a target.
+  #find(ref: string, seen = new Set<string>()): DocumentTarget | undefined {
+    let pointer: string | undefined = ref
+    while (pointer?.startsWith('#') && !seen.has(pointer)) {
+      seen.add(pointer)
+      const value = readPointer(this.value, pointer)
+      const next = getRef(value)
+      if (!next && value !== undefined) return { name: ast.ref.getName(pointer), pointer, value }
+      pointer = next ?? this.#moveToTarget(pointer, seen)
+    }
+    return undefined
+  }
 
-    // A ref in the middle of the path moves the rest of it, such as a channel that is a `$ref` itself.
-    const at = ref.lastIndexOf('/')
-    const parent = at > 0 ? this.#find(ref.slice(0, at), path) : undefined
-    return parent ? this.#find(`${parent.pointer}${ref.slice(at)}`, path) : undefined
+  // A ref in the middle of the path moves the rest of it, such as a channel that is a `$ref` itself.
+  #moveToTarget(pointer: string, seen: ReadonlySet<string>): string | undefined {
+    const at = pointer.lastIndexOf('/')
+    const parent = at > 0 ? this.#find(pointer.slice(0, at), new Set(seen)) : undefined
+
+    return parent && `${parent.pointer}${pointer.slice(at)}`
   }
 }
 
