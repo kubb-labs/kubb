@@ -1,0 +1,155 @@
+tree: bb13d4fd6c2dafaccb245ffc7c7510d6ea1bb1139ebad5ab278d2aa277e2dfc3
+schemas:
+  VoidChecksEmpty: void
+  VoidChecksAlias: void
+  VoidChecksRefBranch:
+    type: intersection
+    conditionals:
+      - if:
+          type: object
+          properties:
+            a: unknown
+        then: unknown
+    members:
+      - type: object
+        name: VoidChecksRefBranch
+      - type: not
+        members: [unknown]
+  TypelessItem:
+    type: object
+    conditionals:
+      - else:
+          type: intersection
+          members:
+            - unknown
+            - type: not
+              members:
+                - type: object
+                  properties:
+                    deletedAt: unknown
+        if:
+          type: object
+          properties:
+            status:
+              type: enum
+              enumValues: [DELETED]
+              name: StatusEnum
+              primitive: string
+        then:
+          type: object
+          properties:
+            reason?: unknown
+    properties:
+      status:
+        type: enum
+        enumValues: [ACTIVE, DELETED]
+        name: TypelessItemStatusEnum
+        primitive: string
+      deletedAt?: string
+      note?: void
+  AliasKeywordsFlat:
+    type: void
+    conditionals:
+      - if:
+          type: object
+          properties:
+            a: unknown
+        then:
+          type: object
+          properties:
+            b: unknown
+    description: flat
+  AliasKeywordsFlatAlias:
+    type: void
+    conditionals:
+      - if:
+          type: object
+          properties:
+            b: unknown
+        then:
+          type: object
+          properties:
+            a: unknown
+      - if:
+          type: object
+          properties:
+            a: unknown
+        then:
+          type: object
+          properties:
+            b: unknown
+    description: flat
+operations:
+  minimalGetPetById:
+    method: GET
+    parameters:
+      - in: path
+        name: petId
+        required: true
+        schema:
+          type: integer
+          name: MinimalGetPetByIdPetId
+    path: /minimal/pets/{petId}
+    protocol: http
+    responses:
+      - content:
+          - contentType: application/json
+            schema: $MinimalPet
+        description: A single pet
+        statusCode: '200'
+      - content:
+          - contentType: ''
+            schema: void
+        description: Not found
+        statusCode: '404'
+    tags: [pets]
+  sharedPathListThings:
+    method: GET
+    parameters:
+      - in: query
+        name: limit
+        required: false
+        schema:
+          type: integer
+          name: SharedPathListThingsLimit
+          optional: true
+    path: /sharedPath/things
+    protocol: http
+    responses:
+      - content:
+          - contentType: ''
+            schema: void
+        description: ok
+        statusCode: '200'
+  sharedPathDocsListThingsWithDoc:
+    description: Shared description
+    method: GET
+    path: /sharedPathDocs/things
+    protocol: http
+    responses:
+      - content:
+          - contentType: ''
+            schema: void
+        description: ok
+        statusCode: '200'
+    summary: Shared summary
+  sharedBodyCreateThing:
+    method: POST
+    path: /sharedBody/things
+    protocol: http
+    requestBody:
+      content:
+        - contentType: application/json
+          schema:
+            type: object
+            name: SharedBodyCreateThingRequest
+            properties:
+              name?: string
+      description: Create a thing
+      required: true
+    responses:
+      - content:
+          - contentType: ''
+            schema: void
+        description: ok
+        statusCode: '200'

@@ -65,6 +65,7 @@ const fixtures: Record<string, Record<string, AdapterOasOptions>> = {
   openapi31: {
     discriminatorPropagate: { discriminator: 'propagate' },
     enumsRoot: { enums: 'root' },
+    typesAsVoid: { emptySchemaType: 'void', unknownType: 'void' },
   },
   openapi32: {},
 }

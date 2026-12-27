@@ -44,7 +44,7 @@ paths:
   /sharedPath/things: { $ref: '#/components/pathItems/SharedPathSharedPath' }
   # falls back to the $ref path-item summary and description
   /sharedPathDocs/things: { $ref: '#/components/pathItems/SharedPathDocsSharedPath' }
-  # resolves description, required and content from a undefined requestBody with a global contentType option
+  # resolves description, required and content from a `$ref` requestBody with a global contentType option
   /sharedBody/things:
     post:
       operationId: sharedBodyCreateThing
@@ -175,7 +175,6 @@ components:
       required: [a, shared]
       properties: { shared: { type: string } }
       oneOf: [{ $ref: '#/components/schemas/RequiredOneOfA' }, { $ref: '#/components/schemas/RequiredOneOfB' }]
-    # preserves required member keys
     RequiredOneOfPlainA: { type: object, properties: { a: { type: string, nullable: true } } }
     RequiredOneOfPlainB: { type: object, properties: { b: { type: string } } }
     RequiredOneOfPlainPet:
@@ -202,7 +201,6 @@ components:
       required: [a, shared]
       properties: { shared: { type: string } }
       anyOf: [{ $ref: '#/components/schemas/RequiredAnyOfA' }, { $ref: '#/components/schemas/RequiredAnyOfB' }]
-    # preserves required member keys
     RequiredAnyOfPlainA: { type: object, properties: { a: { type: string, nullable: true } } }
     RequiredAnyOfPlainB: { type: object, properties: { b: { type: string } } }
     RequiredAnyOfPlainPet:
@@ -251,31 +249,22 @@ components:
     # leaves ambiguous or additionally constrained unions unchanged
     MissingTitleStatus: { oneOf: [{ const: 1, title: First }, { const: 2 }] }
     MissingTitleContainer: { type: object, properties: { status: { $ref: '#/components/schemas/MissingTitleStatus' } } }
-    # leaves ambiguous or additionally constrained unions unchanged
     RepeatedTitleStatus: { oneOf: [{ const: 1, title: First }, { const: 2, title: First }] }
     RepeatedTitleContainer: { type: object, properties: { status: { $ref: '#/components/schemas/RepeatedTitleStatus' } } }
-    # leaves ambiguous or additionally constrained unions unchanged
     RepeatedValueStatus: { oneOf: [{ const: 1, title: First }, { const: 1, title: Second }] }
     RepeatedValueContainer: { type: object, properties: { status: { $ref: '#/components/schemas/RepeatedValueStatus' } } }
-    # leaves ambiguous or additionally constrained unions unchanged
     BlankTitleStatus: { oneOf: [{ const: 1, title: ' ' }, { const: 2, title: Second }] }
     BlankTitleContainer: { type: object, properties: { status: { $ref: '#/components/schemas/BlankTitleStatus' } } }
-    # leaves ambiguous or additionally constrained unions unchanged
     MixedTypesStatus: { oneOf: [{ const: 1, title: First }, { const: two, title: Second }] }
     MixedTypesContainer: { type: object, properties: { status: { $ref: '#/components/schemas/MixedTypesStatus' } } }
-    # leaves ambiguous or additionally constrained unions unchanged
     WithNullStatus: { oneOf: [{ const: 1, title: First }, { const: null, title: None }] }
     WithNullContainer: { type: object, properties: { status: { $ref: '#/components/schemas/WithNullStatus' } } }
-    # leaves ambiguous or additionally constrained unions unchanged
     MemberKeywordStatus: { oneOf: [{ const: 1, title: First, minimum: 2 }, { const: 2, title: Second }] }
     MemberKeywordContainer: { type: object, properties: { status: { $ref: '#/components/schemas/MemberKeywordStatus' } } }
-    # leaves ambiguous or additionally constrained unions unchanged
     SiblingKeywordStatus: { minimum: 2, oneOf: [{ const: 1, title: First, description: First status }, { const: 2, title: Second }] }
     SiblingKeywordContainer: { type: object, properties: { status: { $ref: '#/components/schemas/SiblingKeywordStatus' } } }
-    # leaves ambiguous or additionally constrained unions unchanged
     FractionOnIntegerStatus: { type: integer, oneOf: [{ const: 1.5, title: First }, { const: 2, title: Second }] }
     FractionOnIntegerContainer: { type: object, properties: { status: { $ref: '#/components/schemas/FractionOnIntegerStatus' } } }
-    # leaves ambiguous or additionally constrained unions unchanged
     SecondUnionStatus:
       oneOf: [{ const: 1, title: First, description: First status }, { const: 2, title: Second }]
       anyOf: [{ const: 1, title: Only }]
