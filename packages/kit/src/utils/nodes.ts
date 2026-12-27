@@ -11,6 +11,6 @@ export function isNode(value: unknown): value is ast.Node {
 }
 
 /**
- * The fields of an AST node that hold data copied from the source document. What looks like a node in there is not one.
+ * The fields that hold data copied from the spec, in which nothing is a node.
  */
 export const dataFields: ReadonlySet<string> = new Set(['default', 'examples', 'extensions', 'links'])

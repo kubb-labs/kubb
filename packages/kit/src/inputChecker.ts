@@ -26,7 +26,7 @@ function describeNonData(value: unknown): string | null {
   if (nonDataTypes.has(typeof value)) return `a ${typeof value}`
   if (!isRecord(value) || value instanceof Date) return null
   const prototype = Object.getPrototypeOf(value)
-  // An object from another realm has its own `Object.prototype`, so check the end of the chain instead of comparing.
+  // An object from another realm has its own `Object.prototype`, so comparing with ours fails.
   if (prototype === null || Object.getPrototypeOf(prototype) === null) return null
 
   return `a \`${value.constructor?.name || 'class'}\` instance`
@@ -54,7 +54,7 @@ class InputChecker {
   readonly #input: ast.InputNode
   readonly #schemaNames: Set<unknown>
   readonly #ancestors = new Set<unknown>()
-  // One object can be both a node and copied data, and only the check as a node looks at its refs.
+  // One object can be both a node and copied data, and only a node has refs to check.
   readonly #checkedAsNode = new Set<unknown>()
   readonly #checkedAsData = new Set<unknown>()
 
@@ -122,7 +122,7 @@ class InputChecker {
 }
 
 /**
- * Creates a checker that lists everything in an adapter's `InputNode` that a plugin cannot rely on, one sentence per problem.
+ * Creates a checker that lists what plugins cannot rely on in an `InputNode`, one sentence per problem.
  */
 export function createInputChecker(input: ast.InputNode): InputChecker {
   return new InputChecker(input)

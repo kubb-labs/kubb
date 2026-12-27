@@ -6,7 +6,7 @@ import { dataFields, isNode } from './utils/nodes.ts'
 type Fields = Record<string, unknown>
 
 /**
- * What `summarizeInputNode` returns. `schemas` is keyed by name and `operations` by `operationId`.
+ * `schemas` is keyed by name and `operations` by `operationId`.
  */
 export type InputNodeSummary = {
   meta: unknown
@@ -15,7 +15,7 @@ export type InputNodeSummary = {
 }
 
 const hiddenFields = new Set(['kind', 'pointer'])
-// An empty `auth` is not one of these, since it means that an operation needs no credentials.
+// Not `auth`, since an empty one means that no credentials are needed.
 const hiddenWhenEmpty = new Set(['content', 'keysToOmit', 'parameters', 'tags'])
 
 function toRecord({ entries, label }: { entries: Array<{ name: string; key?: string; value: unknown }>; label: string }): Fields {
@@ -96,12 +96,11 @@ function summarizeSchema({ node, derived = {} }: { node: ast.SchemaNode; derived
 }
 
 /**
- * Turns the tree an adapter returns into a short plain object, to compare in a snapshot test. Works for the tree of any adapter.
+ * Turns the tree an adapter returns into a short plain object for a snapshot test.
  *
- * - `$Pet` is a ref to `Pet`, and `name?` is an optional property. In a property name, a `?` is written as `\?` and a `\` as `\\`.
- * - A field is left out when its value follows from the type of the schema or from the property that holds it.
- * - The `kind` and `pointer` of every node, the schema a ref embeds, and the empty `parameters`, `content`, `tags` and `keysToOmit` are left out.
- * - A schema without a `name` looks the same as one with the name its property gives it.
+ * - `$Pet` is a ref to `Pet`, and `name?` is an optional property. A `?` in a name is written as `\?`, and a `\` as `\\`.
+ * - Values that follow from the schema type or the property are left out, so a missing `name` that a property implies does not show.
+ * - Each `kind` and `pointer`, the schema a ref embeds, and empty `parameters`, `content`, `tags` and `keysToOmit` are left out.
  *
  * @example
  * ```ts

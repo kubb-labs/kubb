@@ -15,8 +15,8 @@ outline: 2
 
 #### Features
 
-- Add `assertValidInputNode(node)` to test the tree an adapter returns. It throws `KUBB_INVALID_INPUT_NODE` with a list of the problems, such as a ref to a missing schema. See [Test an adapter](/docs/5.x/reference/kit/adapters#test-an-adapter). ([#5073](https://github.com/kubb-labs/kubb/pull/5073))
-- Add `summarizeInputNode(node)`, which turns the tree of any adapter into a short plain object for a snapshot test. ([#5073](https://github.com/kubb-labs/kubb/pull/5073))
+- Add `assertValidInputNode(node)` to check the tree an adapter returns, such as for a ref to a missing schema. See [Test an adapter](/docs/5.x/reference/kit/adapters#test-an-adapter). ([#5073](https://github.com/kubb-labs/kubb/pull/5073))
+- Add `summarizeInputNode(node)` to turn that tree into a short object for a snapshot test. ([#5073](https://github.com/kubb-labs/kubb/pull/5073))
 
 ### @kubb/adapter-oas
 

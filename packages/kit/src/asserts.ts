@@ -27,10 +27,10 @@ export function assertValidConfig(config: Pick<Config, 'output'>): void {
 }
 
 /**
- * Throws `KUBB_INVALID_INPUT_NODE` when the tree an adapter returns breaks a rule that plugins rely on, listing the first 20
- * problems. Call it in the tests of your adapter. A build does not run it.
+ * Throws `KUBB_INVALID_INPUT_NODE` with the first 20 problems when an adapter's tree breaks a rule plugins rely on. A build
+ * does not run it, so call it in your tests.
  *
- * - Every schema in `schemas` has a `name`, and no two share one.
+ * - Every schema in `schemas` has a `name`, used once.
  * - Every ref points at a schema in `schemas`.
  * - An operation has each parameter once per location, and each response status once.
  * - The tree is plain data without loops, so it can be written as JSON.

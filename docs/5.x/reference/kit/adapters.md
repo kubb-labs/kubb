@@ -55,42 +55,29 @@ export const adapterCustom = defineExtension<AdapterFactoryOptions<'custom', { s
 
 ## Test an adapter {#test-an-adapter}
 
-`assertValidInputNode(node)` throws [`KUBB_INVALID_INPUT_NODE`](/docs/5.x/reference/diagnostics#kubb-invalid-input-node) when the tree breaks a rule plugins rely on. Call it in the tests of your adapter, on the `node` from `parse`. A build does not run it. The `parse` in the example above ignores its source, so make it read the spec before you use these tests.
+Two helpers test the `node` your `parse` returns. A build runs neither. The `parse` above ignores its source, so make it read the spec first.
 
 ```typescript [adapterCustom.test.ts]
-import { assertValidInputNode } from 'kubb/kit'
-import { expect, it } from 'vitest'
-import { adapterCustom } from './adapterCustom.ts'
-
-it('returns a tree plugins can read', async () => {
-  const { node } = await adapterCustom().parse({ type: 'path', path: './mocks/spec.yaml' })
-
-  expect(() => assertValidInputNode(node)).not.toThrow()
-})
-```
-
-It checks these rules, and the message lists the first 20 problems:
-
-- Every schema in `schemas` has a `name`, and each name is used once.
-- Every ref points at a schema in `schemas`.
-- An operation has each parameter once per location, and each response status once.
-- The tree is plain data without loops: objects, arrays, strings, numbers, booleans, `null`, and dates.
-
-`summarizeInputNode(node)` turns the tree into a short plain object for a snapshot. One spec file with a case per rule of your adapter then covers `parse`, and a change to a field that the summary shows appears as a diff.
-
-```typescript [adapterCustom.test.ts]
-import { summarizeInputNode } from 'kubb/kit'
+import { assertValidInputNode, summarizeInputNode } from 'kubb/kit'
 import { expect, it } from 'vitest'
 import { adapterCustom } from './adapterCustom.ts'
 
 it('keeps the tree of the spec', async () => {
   const { node } = await adapterCustom().parse({ type: 'path', path: './mocks/spec.yaml' })
+  assertValidInputNode(node)
 
   expect(summarizeInputNode(node)).toMatchSnapshot()
 })
 ```
 
-The summary has three parts: `meta`, `schemas` and `operations`. This is the `schemas` part for a `Tree` schema that references itself, written as YAML:
+`assertValidInputNode` throws [`KUBB_INVALID_INPUT_NODE`](/docs/5.x/reference/diagnostics#kubb-invalid-input-node) with the first 20 problems when the tree breaks a rule:
+
+- Every schema in `schemas` has a `name`, used once.
+- Every ref points at a schema in `schemas`.
+- An operation has each parameter once per location, and each response status once.
+- The tree is plain data without loops. Dates are allowed.
+
+`summarizeInputNode` returns a short plain object with `meta`, `schemas` and `operations`. This is the `schemas` part for a `Tree` that references itself, as YAML:
 
 ```yaml
 schemas:
@@ -104,9 +91,9 @@ schemas:
           - $Tree
 ```
 
-`$Tree` is a ref to `Tree`, and `parent?` is an optional property. In a property name, a `?` is written as `\?` and a `\` as `\\`. The summary leaves out each value that follows from the type of a schema or from the property that holds it. It also leaves out the `kind` and `pointer` of every node, the schema a ref embeds, and the empty `parameters`, `content`, `tags` and `keysToOmit` of an operation.
-
-Two changes do not show in a snapshot. A schema without a `name` looks the same as one with the name its property gives it, and `toMatchSnapshot` sorts the properties by name.
+- `$Tree` is a ref to `Tree`, and `parent?` is an optional property. A `?` in a name is written as `\?`, and a `\` as `\\`.
+- Left out: values that follow from the schema type or the property, each `kind` and `pointer`, the schema a ref embeds, and empty `parameters`, `content`, `tags` and `keysToOmit`.
+- Not visible in a snapshot: a missing schema `name` that its property implies, and the order of properties.
 
 ## Adapter naming {#adapter-naming}
 
