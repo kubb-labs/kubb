@@ -48,7 +48,7 @@ export type AdapterDefinition<T extends AdapterType = AdapterType> = {
   /**
    * Checks the spec for `kubb validate`. Throws on a problem when `throwOnError` is set, and reports it otherwise.
    */
-  validate?(context: Pick<AdapterContext<T>, 'document'> & Pick<AdapterValidateOptions, 'throwOnError'>): Promise<void>
+  validate?(context: Pick<AdapterContext<T>, 'document' | 'options'> & Pick<AdapterValidateOptions, 'throwOnError'>): Promise<void>
 }
 
 type CacheEntry<TDocument> = { result: Promise<AdapterParseResult<TDocument>>; harness?: Harness }
@@ -90,7 +90,7 @@ class SpecAdapter<T extends AdapterType> implements Adapter<T> {
   // Arrow properties, so an adapter that a user spreads or destructures keeps its methods.
   validate = async (input: string, { throwOnError, harness }: AdapterValidateOptions = {}): Promise<void> => {
     const document = await this.#load({ source: { type: 'path', path: input }, harness })
-    await this.#definition.validate?.({ document, throwOnError })
+    await this.#definition.validate?.({ document, options: this.#resolvedOptions, throwOnError })
   }
 
   settle = async (): Promise<void> => {
@@ -133,19 +133,20 @@ class SpecAdapter<T extends AdapterType> implements Adapter<T> {
   }
 
   async #load({ source, ...options }: LoadOptions): Promise<AdapterDocument<T['document']>> {
-    const { meta, read, match, upgrade } = this.#definition
+    const definition = this.#definition
+    const read = definition.read?.bind(definition)
     const value = await (read ? loadCustom(source, { ...options, read }) : loadDocument(source, options))
-    if (!value || typeof value !== 'object' || !match(value as Record<string, unknown>)) {
+    if (!value || typeof value !== 'object' || !definition.match(value as Record<string, unknown>)) {
       throw new Diagnostics.Error({
         code: Diagnostics.code.invalidDocument,
         severity: 'error',
-        message: `The \`${meta.name}\` adapter cannot read the resolved \`input\`.`,
+        message: `The \`${definition.meta.name}\` adapter cannot read the resolved \`input\`.`,
         help: 'Point `input` at a spec in the format of this adapter, and check that the spec declares its version. If you pass an object, pass the spec itself rather than a wrapper such as `{ path }` or `{ data }`.',
         location: { kind: 'config' },
       })
     }
 
-    return createDocument<T['document']>(upgrade ? await upgrade(value as Record<string, unknown>) : value)
+    return createDocument<T['document']>(definition.upgrade ? await definition.upgrade(value as Record<string, unknown>) : value)
   }
 }
 

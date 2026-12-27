@@ -74,7 +74,9 @@ describe('defineExtension with match and parse', () => {
       kind: 'adapter',
       meta,
       read: async (text) => JSON.parse(text),
-      match: (value) => 'names' in value,
+      match(value) {
+        return this.meta.name === meta.name && 'names' in value
+      },
       upgrade: async ({ names }) => ({ list: names }),
       parse: ({ document }) => ({
         schemas: document.resolve<Array<string>>('#/list')!.value.map((name) => ast.factory.createSchema({ type: 'string', name })),
@@ -86,12 +88,24 @@ describe('defineExtension with match and parse', () => {
     await expect(adapter.parse({ type: 'data', data: '!' })).rejects.toMatchObject({ diagnostic: { code: 'KUBB_INVALID_DOCUMENT' } })
   })
 
-  it('passes the upgraded document and throwOnError to validate', async () => {
+  it('passes the upgraded document, options and throwOnError to validate', async () => {
     const validate = vi.fn(async () => {})
-    const adapter = defineExtension({ kind: 'adapter', meta, match: () => true, upgrade: () => ({ upgraded: true }), parse: () => ({}), validate })()
+    const adapter = defineExtension({
+      kind: 'adapter',
+      meta,
+      match: () => true,
+      upgrade: () => ({ upgraded: true }),
+      parse: () => ({}),
+      setup: () => ({ strict: true }),
+      validate,
+    })()
     await adapter.validate(fileURLToPath(new URL('../../package.json', import.meta.url)), { throwOnError: true })
 
-    expect(validate).toHaveBeenCalledExactlyOnceWith({ document: expect.objectContaining({ value: { upgraded: true } }), throwOnError: true })
+    expect(validate).toHaveBeenCalledExactlyOnceWith({
+      document: expect.objectContaining({ value: { upgraded: true } }),
+      options: { strict: true },
+      throwOnError: true,
+    })
   })
 
   it('awaits the work passed to waitUntil in settle, and the work that adds', async () => {
