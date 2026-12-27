@@ -1,9 +1,10 @@
-import { ast, enumPrimitive, macroDiscriminatorEnum } from '@kubb/kit'
-import { SCHEMA_REF_PREFIX } from '../../constants.ts'
-import { isComponentSchema, isDiscriminator, isReference } from '../../oas.ts'
-import type { Refs } from '../../refs.ts'
-import type { AdapterOas, DiscriminatorObject, Document, ReferenceObject, SchemaObject } from '../../types.ts'
-import type { ParseFn } from '../parseSchema.ts'
+import { isReference, SCHEMA_REF_PREFIX } from '@internals/utils'
+import { ast } from '@kubb/ast'
+import { enumPrimitive, macroDiscriminatorEnum } from '../macros/macroDiscriminatorEnum.ts'
+import { isComponentSchema, isDiscriminator } from './guards.ts'
+import type { Refs } from './refs.ts'
+import type { ConvertContext, ParseSchema } from './schemaRules.ts'
+import type { DiscriminatorObject, ReferenceObject, SchemaDocument, SchemaObject } from './types.ts'
 
 export type DiscriminatorValue = string | number | boolean
 
@@ -44,7 +45,7 @@ export function includeOwnName({
   propertyType: unknown
   schema: SchemaObject
   name: string | null | undefined
-  document: Document
+  document: SchemaDocument
 }): Array<string> {
   if (!name || keys.includes(name) || !isComponentSchema({ document, name, schema })) return keys
   if (propertyType !== undefined && propertyType !== 'string') return keys
@@ -392,7 +393,7 @@ function reparse({
 type RequireDiscriminatorOptions = {
   node: ast.SchemaNode
   propertyName: string
-  parse: ParseFn
+  parse: ParseSchema
   refs: Refs
 }
 
@@ -455,10 +456,10 @@ export function narrowUnionMembers({
 }: {
   unionMembers: Array<unknown>
   discriminator: DiscriminatorObject | undefined
-  discriminatorMode: AdapterOas['resolvedOptions']['discriminator']
+  discriminatorMode: ConvertContext['discriminatorMode']
   sharedPropertiesNode: ast.SchemaNode | undefined
   parentType?: unknown
-  parse: ParseFn
+  parse: ParseSchema
   name: string | null | undefined
   refs: Refs
 }): Array<ast.SchemaNode> {

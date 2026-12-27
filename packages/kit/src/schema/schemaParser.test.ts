@@ -1,13 +1,12 @@
-import { ast } from '@kubb/kit'
+import { ast } from '@kubb/ast'
+import { type Diagnostic, Diagnostics } from '@kubb/core'
 import { describe, expect, it } from 'vitest'
-import { createRefs } from '../../refs.ts'
-import { createSchemaParser } from '../../schemaParser.ts'
-import type { Document, SchemaObject } from '../../types.ts'
-import { collectSiblingProperties } from './composition.ts'
+import { formatMap, specialCasedFormats } from './constants.ts'
+import { createRefs } from './refs.ts'
+import { createSchemaParser } from './schemaParser.ts'
+import type { SchemaObject } from './types.ts'
 
-function documentWith(schemas: Record<string, SchemaObject>): Document {
-  return { openapi: '3.1.0', info: { title: 'Test', version: '1.0.0' }, paths: {}, components: { schemas } } as Document
-}
+const documentWith = (schemas: Record<string, SchemaObject>) => ({ components: { schemas } })
 
 describe('createSchemaParser', () => {
   it.each<{ title: string; toSchema: (ref: string) => SchemaObject }>([
@@ -26,14 +25,30 @@ describe('createSchemaParser', () => {
   })
 })
 
-describe('collectSiblingProperties', () => {
+describe('report', () => {
+  it('does not warn on any format the parser handles', () => {
+    const properties = Object.fromEntries([...Object.keys(formatMap), ...specialCasedFormats].map((format) => [format, { type: 'string' as const, format }]))
+    const parser = createSchemaParser({ document: {}, refs: createRefs({}) })
+    parser.parse({ schema: { type: 'object', properties }, pointer: '#/components/schemas/Pet' })
+
+    const reported: Array<Diagnostic> = []
+    Diagnostics.scope(
+      (diagnostic) => reported.push(diagnostic),
+      () => parser.report(),
+    )
+
+    expect(reported).toStrictEqual([])
+  })
+})
+
+describe('collectProperties', () => {
   it('keeps an own `__proto__` property from an allOf member and from the outer properties', () => {
     const refs = createRefs(documentWith({}))
     const member = JSON.parse('{ "properties": { "__proto__": { "type": "string" }, "name": { "type": "string" } } }') as SchemaObject
     const outer = JSON.parse('{ "__proto__": { "type": "integer" } }') as Record<string, unknown>
 
-    const fromMember = collectSiblingProperties([member], refs)
-    const fromOuter = collectSiblingProperties([], refs, outer)
+    const fromMember = refs.collectProperties([member])
+    const fromOuter = refs.collectProperties([], outer)
 
     expect(Object.keys(fromMember)).toStrictEqual(['__proto__', 'name'])
     expect(Object.getOwnPropertyDescriptor(fromMember, '__proto__')?.value).toStrictEqual({ type: 'string' })

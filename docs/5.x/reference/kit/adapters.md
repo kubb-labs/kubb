@@ -49,7 +49,7 @@ Returns `true` for a spec this adapter reads. Otherwise the build stops with [`K
 :::
 
 :::field{name="parse" type="(context: AdapterContext) => PossiblePromise<Partial<InputNode>>" required}
-Gets `{ document, options, waitUntil }` and returns `schemas`, `operations` and `meta`, each optional.
+Gets `{ document, options, schemas, waitUntil }` and returns `schemas`, `operations` and `meta`, each optional.
 :::
 
 :::field{name="read" type="(text: string) => unknown"}
@@ -80,6 +80,37 @@ Checks the document for [`kubb validate`](/docs/5.x/reference/commands/validate)
 | `resolve(ref)`     | The target of a `#/...` ref as `{ name, value, pointer }`. A ref without a target reports [`KUBB_REF_NOT_FOUND`](/docs/5.x/reference/diagnostics#kubb-ref-not-found) and returns `undefined`, or throws outside a build. |
 
 `waitUntil(promise)` keeps the build open for work next to `parse`, such as a check in a worker. A promise that rejects fails the build.
+
+### Schemas {#schemas}
+
+`schemas` turns the JSON Schemas of the spec into the nodes plugins read, with the same rules as the OpenAPI adapter.
+
+```typescript [adapterEvents.ts]
+import { defineExtension, type SchemaObject } from 'kubb/kit'
+
+export const adapterEvents = defineExtension({
+  kind: 'adapter',
+  meta: { name: 'events' },
+  match: (value) => 'asyncapi' in value,
+  parse({ document, schemas }) {
+    for (const { key, value, pointer } of document.entries<SchemaObject>('#/components/schemas')) {
+      schemas.add({ name: key, schema: value, pointer })
+    }
+
+    return {}
+  },
+})
+```
+
+| Method                               | Returns                                                                                                                   |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------- |
+| `add({ name, schema, pointer? })`    | A reference to the schema, which Kubb adds to the tree under `name`. `schema` is a JSON Schema or a `SchemaNode`.         |
+| `parse({ schema, name?, pointer? })` | The `SchemaNode` of a JSON Schema for the place it is used, such as a parameter. `name` starts the name of an enum in it. |
+
+- Pass `pointer`, the place of the schema in the spec, and Kubb shows the line of a problem.
+- A taken name gets a number, such as `Pet2`, and every reference follows. A JSON Schema that is only a `$ref` to a named schema gets no second name.
+- Kubb adds a schema under `#/components/schemas` as soon as a `$ref` points to it. Add schemas from another place, such as `#/$defs`, before the ones that point to them. Otherwise their content is copied in.
+- To let users change how schemas are read, return `dateType`, `integerType`, `unknownType`, `emptySchemaType` or `enumSuffix` from `setup`. They work like the [options of the OpenAPI adapter](/extensions/kubb-labs/adapter-oas).
 
 ### Options {#options}
 

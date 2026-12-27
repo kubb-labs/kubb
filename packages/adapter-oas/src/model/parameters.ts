@@ -1,9 +1,7 @@
-import { escapePointerToken } from '@internals/utils'
+import { escapePointerToken, pickExtensions } from '@internals/utils'
 import { pascalCase } from '@kubb/core'
 import { ast, macroEnumName } from '@kubb/kit'
-import { pickExtensions } from '../oas.ts'
 import type { OperationParseContext } from '../operation.ts'
-import { scanSchema } from '../schemaDiagnostics.ts'
 import type { MediaTypeObject, ParameterObject, SchemaObject } from '../types.ts'
 import { getEncodingFields, getExamples, getMediaType, pickStyleFields } from './content.ts'
 
@@ -29,10 +27,12 @@ function parseParameterSchema(ctx: ParameterContext & ResolvedMedia): ast.Schema
   const { param, pointer, parentName, options, parseSchema, contentType, mediaType } = ctx
   const rawSchema = param.schema ?? mediaType?.schema
   const schemaName = parentName && param.name ? pascalCase(`${parentName} ${param.name}`) : undefined
-  const parsed = rawSchema ? parseSchema({ schema: rawSchema as SchemaObject, name: schemaName }) : ast.factory.createSchema({ type: options.unknownType })
-  const schema = withEnumName({ schema: parsed, param, parentName, options })
-  if (rawSchema) scanSchema(schema, contentType ? `${pointer}/content/${escapePointerToken(contentType)}/schema` : `${pointer}/schema`)
-  return schema
+  const schemaPointer = contentType ? `${pointer}/content/${escapePointerToken(contentType)}/schema` : `${pointer}/schema`
+  const parsed = rawSchema
+    ? parseSchema({ schema: rawSchema as SchemaObject, name: schemaName, pointer: schemaPointer })
+    : ast.factory.createSchema({ type: options.unknownType })
+
+  return withEnumName({ schema: parsed, param, parentName, options })
 }
 
 /**

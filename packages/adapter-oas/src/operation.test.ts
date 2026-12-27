@@ -1,9 +1,7 @@
-import type { ast } from '@kubb/kit'
+import { defaultSchemaOptions } from '@internals/utils'
+import { type ast, createRefs, createSchemaParser } from '@kubb/kit'
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_PARSER_OPTIONS } from './constants.ts'
 import { getOperationId, getOperations, getParameters, type Operation, parseOperation } from './operation.ts'
-import { createSchemaParser } from './schemaParser.ts'
-import { createRefs } from './refs.ts'
 import type { Document } from './types.ts'
 
 function documentWith(paths: Record<string, unknown>, components: Record<string, unknown> = {}): Document {
@@ -13,7 +11,7 @@ function documentWith(paths: Record<string, unknown>, components: Record<string,
 function parseOperations(document: Document): Array<ast.OperationNode> {
   const refs = createRefs(document)
   const parseSchema = createSchemaParser({ document, refs }).parse
-  return getOperations(document, refs).map((operation) => parseOperation({ operation, document, refs, options: DEFAULT_PARSER_OPTIONS, parseSchema }))
+  return getOperations(document, refs).map((operation) => parseOperation({ operation, document, refs, options: defaultSchemaOptions, parseSchema }))
 }
 
 const responses = { '200': { description: 'OK' } }

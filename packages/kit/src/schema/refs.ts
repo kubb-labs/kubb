@@ -1,13 +1,11 @@
-import { memo, readPointer } from '@internals/utils'
-import { type Diagnostic, Diagnostics } from '@kubb/kit'
-import type { ast } from '@kubb/kit'
-import type { ParseFn } from './emit/parseSchema.ts'
-import { isReference } from './oas.ts'
-import type { Document, SchemaObject } from './types.ts'
+import { isReference, memo, readPointer } from '@internals/utils'
+import type { ast } from '@kubb/ast'
+import { type Diagnostic, Diagnostics } from '@kubb/core'
+import type { ParseSchema } from './schemaRules.ts'
+import type { ReferenceObject, SchemaObject } from './types.ts'
 
 /**
- * The `$ref` service bound to one document: pointer resolution and resolved-node parsing, each
- * with its own instance-scoped memoization.
+ * Follows the `$ref`s of one spec: to the value they point at, and to the node it converts to. Each keeps its results.
  *
  * @example
  * ```ts
@@ -20,13 +18,13 @@ import type { Document, SchemaObject } from './types.ts'
  * ```
  */
 export class Refs {
-  readonly #document: Document
+  readonly #document: unknown
   readonly #pointerCache = new Map<string, unknown>()
   readonly #resolvedNodeCache = memo.create<string, ast.SchemaNode | null>()
   readonly #mergedNodeCache = memo.create<string, ast.SchemaNode>()
   readonly #resolvingRefs = new Set<string>()
 
-  constructor(document: Document) {
+  constructor(document: unknown) {
     this.#document = document
   }
 
@@ -79,7 +77,7 @@ export class Refs {
    * resolved (e.g. a minimal document in a unit test). An error from `parse` is thrown, so a bug
    * in a converter is not mistaken for a missing ref.
    */
-  resolveNode(refPath: string, parse: ParseFn): ast.SchemaNode | null {
+  resolveNode(refPath: string, parse: ParseSchema): ast.SchemaNode | null {
     if (this.#resolvingRefs.has(refPath)) return null
 
     return memo(this.#resolvedNodeCache, refPath, () => {
@@ -141,11 +139,43 @@ export class Refs {
 
     return value as T
   }
+
+  /**
+   * Collects the property schemas of all `allOf` members, following each `$ref`, and of the schema around them.
+   */
+  collectProperties(members: Array<SchemaObject | ReferenceObject>, outerProperties?: Record<string, unknown>): Record<string, unknown> {
+    // No prototype, so an own `__proto__` property is copied as a key, not as the prototype.
+    const properties: Record<string, unknown> = Object.assign(Object.create(null), outerProperties)
+    const visited = new Set<string>()
+
+    const collectFrom = (item: SchemaObject | ReferenceObject | undefined): void => {
+      if (!item) return
+
+      if (isReference(item)) {
+        const { $ref, ...siblings } = item
+        // The target can be another `$ref`, an alias, which `visited` keeps from looping.
+        if (!visited.has($ref)) {
+          visited.add($ref)
+          collectFrom(this.resolve<SchemaObject>($ref, { report: false }) ?? undefined)
+        }
+        // Keywords next to a `$ref` apply too, and win over the target's.
+        collectFrom(siblings as SchemaObject)
+        return
+      }
+
+      if (item.properties) Object.assign(properties, item.properties)
+      if (Array.isArray(item.allOf)) for (const member of item.allOf) collectFrom(member as SchemaObject | ReferenceObject)
+    }
+    for (const member of members) collectFrom(member)
+
+    return properties
+  }
 }
 
 /**
- * Creates the `$ref` resolution service for one document. One pointer walk backs every method.
+ * Creates the `$ref` lookup for one spec. An adapter gets the same through `document`, so this is only for an adapter
+ * that names its schemas itself, such as `@kubb/adapter-oas`.
  */
-export function createRefs(document: Document): Refs {
+export function createRefs(document: unknown): Refs {
   return new Refs(document)
 }

@@ -1,20 +1,17 @@
-import { ast, defineExtension, Diagnostics, macroCamelCasePathParams, macroRootEnums } from '@kubb/kit'
+import { defaultSchemaOptions, getExternalDocs, pickExtensions, pickStrings } from '@internals/utils'
+import { ast, createRefs, createSchemaParser, defineExtension, Diagnostics, macroCamelCasePathParams, macroRootEnums } from '@kubb/kit'
 import type { AdapterContext } from '@kubb/kit'
 import { compatibility } from '../kubb-extension.json'
 import { version } from '../package.json'
-import { DEFAULT_PARSER_OPTIONS } from './constants.ts'
-import { buildDiscriminatorChildMap, patchDiscriminatorNode } from './emit/discriminator/propagate.ts'
-import type { DiscriminatorTarget } from './emit/discriminator/propagate.ts'
 import { upgradeDocument, validateDocument, validateDocumentInWorker } from './load/normalize.ts'
 import { getSchemas } from './model/components.ts'
 import { toAuthSchemes } from './model/security.ts'
 import { resolveBaseUrl, toInputServers } from './model/server.ts'
 import { toInputTags } from './model/tag.ts'
-import { getExternalDocs, pickExtensions, pickStrings } from './oas.ts'
+import { isLegacyDocument } from './oas.ts'
 import { getOperations, parseOperation } from './operation.ts'
-import { createSchemaParser } from './schemaParser.ts'
-import { createRefs } from './refs.ts'
-import { groupUnsupportedFormats, scanSchema } from './schemaDiagnostics.ts'
+import { buildDiscriminatorChildMap, patchDiscriminatorNode } from './propagate.ts'
+import type { DiscriminatorTarget } from './propagate.ts'
 import type { AdapterOas, Document, SchemaObject } from './types.ts'
 
 /**
@@ -26,31 +23,43 @@ function parseInput({ document: { value: document }, options }: Pick<AdapterCont
   const { contentType, server, discriminator } = options
   const refs = createRefs(document)
   const { schemas, renames, pointers } = getSchemas(document, { contentType }, refs)
-  const parseSchema = createSchemaParser({ document, refs, renames, options, discriminatorMode: discriminator }).parse
+  const parser = createSchemaParser({
+    document,
+    refs,
+    names: renames,
+    options,
+    discriminatorMode: discriminator,
+    ignoreRefSiblings: isLegacyDocument(document),
+  })
 
   const schemaNodes: Array<ast.SchemaNode> = []
   const discriminatorParents: Array<ast.SchemaNode> = []
   // A pure alias is named after its target, so read that before it gets its own name.
   const aliases = new Map<string, string>()
   for (const [name, schema] of Object.entries(schemas)) {
-    const parsed = parseSchema({ schema, name })
-    const node = { ...parsed, name, pointer: pointers.get(name) }
+    const pointer = pointers.get(name)
+    const parsed = parser.parse({ schema, name, pointer })
+    const node = { ...parsed, name, pointer }
     schemaNodes.push(node)
-    scanSchema(node)
     if (parsed.type === 'ref' && parsed.name && parsed.name !== name) aliases.set(name, parsed.name)
     if (discriminator === 'propagate' && isDiscriminatorParent(schema)) discriminatorParents.push(node)
   }
   const discriminatorChildMap = buildDiscriminatorChildMap(discriminatorParents)
 
   const input = ast.factory.createInput({
-    operations: getOperations(document, refs).map((operation) => parseOperation({ operation, document, refs, contentType, options, parseSchema })),
+    operations: getOperations(document, refs).map((operation) =>
+      parseOperation({ operation, document, refs, contentType, options, parseSchema: parser.parse }),
+    ),
     schemas: schemaNodes,
     meta: toInputMeta({ document, server, authSchemes: toAuthSchemes(document.components?.securitySchemes, refs) }),
   })
   const node = ast.macro.apply(input, getMacros(options))
 
   // The enums are out by now, so one that an alias copies or a discriminator replaces keeps its place in the output.
-  return { ...node, schemas: resolveSchemaNodes({ schemas: node.schemas, aliases, discriminatorChildMap }) }
+  const resolved = resolveSchemaNodes({ schemas: node.schemas, aliases, discriminatorChildMap })
+  parser.report()
+
+  return { ...node, schemas: resolved }
 }
 
 function getMacros({ pathParamsCasing, enums }: Pick<AdapterOas['resolvedOptions'], 'pathParamsCasing' | 'enums'>): Array<ast.Macro> {
@@ -193,17 +202,17 @@ export const adapterOas = defineExtension<AdapterOas>({
     discriminator = 'preserve',
     enums = 'inline',
     pathParamsCasing,
-    dateType = DEFAULT_PARSER_OPTIONS.dateType,
-    integerType = DEFAULT_PARSER_OPTIONS.integerType,
-    unknownType = DEFAULT_PARSER_OPTIONS.unknownType,
-    enumSuffix = DEFAULT_PARSER_OPTIONS.enumSuffix,
-    emptySchemaType = unknownType || DEFAULT_PARSER_OPTIONS.emptySchemaType,
+    dateType = defaultSchemaOptions.dateType,
+    integerType = defaultSchemaOptions.integerType,
+    unknownType = defaultSchemaOptions.unknownType,
+    enumSuffix = defaultSchemaOptions.enumSuffix,
+    emptySchemaType = unknownType || defaultSchemaOptions.emptySchemaType,
   }) => ({ validate, contentType, server, discriminator, enums, pathParamsCasing, dateType, integerType, unknownType, emptySchemaType, enumSuffix }),
   match: (value) => 'openapi' in value || 'swagger' in value,
   upgrade: upgradeDocument,
   validate: ({ document, throwOnError }) => validateDocument(document.value, { throwOnError }),
   parse({ document, options, waitUntil }) {
     if (options.validate) waitUntil(validateDocumentInWorker(document.value))
-    return groupUnsupportedFormats(() => parseInput({ document, options }))
+    return parseInput({ document, options })
   },
 })

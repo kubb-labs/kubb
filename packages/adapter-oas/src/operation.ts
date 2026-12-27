@@ -1,17 +1,13 @@
-import { escapePointerToken } from '@internals/utils'
+import { escapePointerToken, getExternalDocs, isReference, pickExtensions, pickStrings } from '@internals/utils'
 import type { OpenAPIV3_1 } from 'openapi-types'
 import { pascalCase } from '@kubb/core'
-import { ast, Diagnostics } from '@kubb/kit'
+import { ast, Diagnostics, type ParseSchema, type Refs, type SchemaOptions } from '@kubb/kit'
 import { SUPPORTED_METHODS } from './constants.ts'
-import type { ParseFn } from './emit/parseSchema.ts'
 import { parseContentEntry } from './model/content.ts'
 import { parseParameter, spreadQuerystring } from './model/parameters.ts'
 import { toAuthRequirements } from './model/security.ts'
 import { toInputServers } from './model/server.ts'
-import { getExternalDocs, isReference, pickExtensions, pickStrings } from './oas.ts'
-import type { Refs } from './refs.ts'
 import type { ContentType, Document, OperationObject, ParameterObject, PathItemObject, ReferenceObject, ResponseObject } from './types.ts'
-import type { ParserOptions } from './parserOptions.ts'
 
 /**
  * A single OpenAPI operation: its path, method, raw operation object and resolved path item.
@@ -33,8 +29,8 @@ export type OperationParseContext = {
   document: Document
   refs: Refs
   contentType?: ContentType
-  options: ParserOptions
-  parseSchema: ParseFn
+  options: SchemaOptions
+  parseSchema: ParseSchema
 }
 
 function slugify(value: string): string {
@@ -244,7 +240,8 @@ function parseRequestBody({ operation, operationName, pointer, ctx }: RequestBod
       omit: 'readOnly',
       refs,
       document,
-      parse: (schema) => (schema ? ast.schema.applyOptionality(parseSchema({ schema, name: requestBodyName }), bodyRequired) : null),
+      parse: (schema, schemaPointer) =>
+        schema ? ast.schema.applyOptionality(parseSchema({ schema, name: requestBodyName, pointer: schemaPointer }), bodyRequired) : null,
     })
     return entry ? [ast.factory.createContent({ contentType: ct, ...entry })] : []
   })
@@ -299,8 +296,10 @@ function parseResponse({ operation, key, operationName, pointer, ctx }: Response
       omit: 'writeOnly',
       refs,
       document,
-      parse: (schema) =>
-        schema && Object.keys(schema).length > 0 ? parseSchema({ schema, name: responseName }) : ast.factory.createSchema({ type: options.emptySchemaType }),
+      parse: (schema, schemaPointer) =>
+        schema && Object.keys(schema).length > 0
+          ? parseSchema({ schema, name: responseName, pointer: schemaPointer })
+          : ast.factory.createSchema({ type: options.emptySchemaType, ...(schemaPointer && { pointer: schemaPointer }) }),
     })
 
   const declaredContentTypes = Object.keys(content ?? {})

@@ -2,17 +2,19 @@ import type { PossiblePromise } from '@internals/utils'
 import { ast, type InputNode, type Macro } from '@kubb/ast'
 import { Diagnostics } from '@kubb/core'
 import type { Adapter, AdapterType, AdapterParseOptions, AdapterParseResult, AdapterSource, AdapterValidateOptions, ExtensionMeta, Harness } from '@kubb/core'
+import { type AdapterSchemas, createSchemas } from '../schema/schemas.ts'
 import { loadCustom, loadDocument } from './bundle.ts'
 import { type AdapterDocument, createDocument } from './document.ts'
 import { locate } from './sourceLocator.ts'
 
 /**
- * What `parse` of an adapter gets. `waitUntil` keeps the build open for work that runs next to it, such as a check of the
+ * What `parse` of an adapter gets. `schemas` turns the JSON Schemas of the spec into nodes. `waitUntil` keeps the build open for work that runs next to it, such as a check of the
  * spec in a worker. Work that rejects fails the build.
  */
 export type AdapterContext<T extends AdapterType = AdapterType> = {
   document: AdapterDocument<T['document']>
   options: T['resolvedOptions']
+  schemas: AdapterSchemas
   waitUntil: (work: Promise<void>) => void
 }
 
@@ -42,7 +44,7 @@ export type AdapterDefinition<T extends AdapterType = AdapterType> = {
    */
   upgrade?(value: Record<string, unknown>): PossiblePromise<T['document']>
   /**
-   * Returns the parts of the `InputNode`: `schemas`, `operations` and `meta`.
+   * Returns the parts of the `InputNode`: `schemas`, `operations` and `meta`. Schemas from `schemas.add` are added to them.
    */
   parse(context: AdapterContext<T>): PossiblePromise<Partial<Omit<InputNode, 'kind'>>>
   /**
@@ -135,10 +137,13 @@ class SpecAdapter<T extends AdapterType> implements Adapter<T> {
     const sources: Array<string> = []
     const document = await this.#load({ ...options, sources })
     options.signal?.throwIfAborted()
-    const parts = await this.#definition.parse({ document, options: this.#resolvedOptions, waitUntil: this.#waitUntil })
+    const resolvedOptions = this.#resolvedOptions
+    const schemas = createSchemas({ document: document.value as object, options: resolvedOptions })
+    const parts = await this.#definition.parse({ document, options: resolvedOptions, schemas, waitUntil: this.#waitUntil })
     options.signal?.throwIfAborted()
+    const node = ast.factory.createInput({ ...parts, schemas: [...(parts.schemas ?? []), ...schemas.finish()] })
 
-    return { node: ast.factory.createInput(parts), document: document.value, sources }
+    return { node, document: document.value, sources }
   }
 
   async #load({ source, ...options }: LoadOptions): Promise<AdapterDocument<T['document']>> {

@@ -1,7 +1,5 @@
-import { unescapePointerToken } from '@internals/utils'
-import type { ast } from '@kubb/kit'
-import { pickStrings } from '../oas.ts'
-import type { Refs } from '../refs.ts'
+import { pickStrings, unescapePointerToken } from '@internals/utils'
+import type { ast, Refs } from '@kubb/kit'
 import type { Document, SecuritySchemeObject } from '../types.ts'
 
 const SCHEME_POINTER = '#/components/securitySchemes/'

@@ -1,9 +1,12 @@
-import { ast, childName, enumPropName, macroDiscriminatorEnum, macroEnumName } from '@kubb/kit'
-import { isDiscriminator, isLegacyDocument, isNullable } from '../../oas.ts'
-import { getMappingKeys, includeOwnName, propertyTypeOf, typedKeys } from '../discriminator/preserve.ts'
-import type { SchemaObject } from '../../types.ts'
+import { ast } from '@kubb/ast'
+import { macroDiscriminatorEnum } from '../../macros/macroDiscriminatorEnum.ts'
+import { macroEnumName } from '../../macros/macroEnumName.ts'
+import { childName, enumPropName } from '../../utils/names.ts'
+import { getMappingKeys, includeOwnName, propertyTypeOf, typedKeys } from '../discriminator.ts'
+import { isDiscriminator, isNullable } from '../guards.ts'
 import { createNode } from '../node.ts'
-import type { ConvertContext } from '../parseSchema.ts'
+import type { ConvertContext } from '../schemaRules.ts'
+import type { SchemaObject } from '../types.ts'
 import { acceptAnyValue } from './composition.ts'
 
 function getContains(schema: SchemaObject, parse: ConvertContext['parse']): Pick<ast.ArraySchemaNode, 'contains'> {
@@ -67,7 +70,7 @@ function nameEnums(node: ast.SchemaNode, options: { parentName: string | null | 
 /**
  * Converts an object-like schema into an `ObjectSchemaNode`.
  */
-export function convertObject({ schema, name, nullable, defaultValue, options, parse, refs, document }: ConvertContext): ast.SchemaNode {
+export function convertObject({ schema, name, nullable, defaultValue, options, parse, refs, document, ignoreRefSiblings }: ConvertContext): ast.SchemaNode {
   const requiredNames = Array.isArray(schema.required) ? new Set(schema.required) : undefined
   const properties: Array<ast.PropertyNode> = schema.properties
     ? Object.entries(schema.properties).map(([propName, propSchema]) => {
@@ -126,7 +129,7 @@ export function convertObject({ schema, name, nullable, defaultValue, options, p
     const discPropName = schema.discriminator.propertyName
     const propertyType = propertyTypeOf({ schema, propertyName: discPropName, refs })
     const mappingKeys = getMappingKeys({ discriminator: schema.discriminator, refs })
-    const keys = isLegacyDocument(document) ? mappingKeys : includeOwnName({ keys: mappingKeys, propertyType, schema, name, document })
+    const keys = ignoreRefSiblings ? mappingKeys : includeOwnName({ keys: mappingKeys, propertyType, schema, name, document })
     const values = typedKeys({ keys, propertyType })
     const enumName = name ? enumPropName(name, discPropName, options.enumSuffix) : undefined
     return ast.macro.apply(objectNode, [macroDiscriminatorEnum({ propertyName: discPropName, values, enumName })], { depth: 'shallow' })

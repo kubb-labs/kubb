@@ -1,34 +1,38 @@
-import { ast } from '@kubb/kit'
-import { arrayKeywords, DEFAULT_PARSER_OPTIONS } from './constants.ts'
-import { acceptAnyValue, isAnnotationMember } from './emit/converters/composition.ts'
-import { createNode } from './emit/node.ts'
-import { type ConvertContext, type ParseFn, schemaRules } from './emit/parseSchema.ts'
-import { flattenSchema } from './emit/schemaShape.ts'
-import { isNullable, trackSchemaCopy } from './oas.ts'
+import { defaultSchemaOptions } from '@internals/utils'
+import { ast } from '@kubb/ast'
+import { arrayKeywords } from './constants.ts'
+import { acceptAnyValue, isAnnotationMember } from './converters/composition.ts'
+import { isNullable, trackSchemaCopy } from './guards.ts'
+import { createNode } from './node.ts'
+import type { SchemaOptions } from './options.ts'
 import type { Refs } from './refs.ts'
-import type { AdapterOas, Document, SchemaObject } from './types.ts'
-import type { ParserOptions } from './parserOptions.ts'
+import { type ConvertContext, type ParseSchema, schemaRules } from './schemaRules.ts'
+import { createSchemaScanner } from './schemaScanner.ts'
+import { flattenSchema } from './schemaShape.ts'
+import type { SchemaDocument, SchemaObject } from './types.ts'
 
 /**
- * Parser context holding the raw OpenAPI document and its `$ref` service.
+ * The name a schema has in the tree, by the `$ref` to it. `get` returns `undefined` when the last part of the ref is the name.
  */
+export type SchemaNames = Pick<ReadonlyMap<string, string>, 'get' | 'has'>
+
 export type SchemaParserOptions = {
-  document: Document
+  document: SchemaDocument
   refs: Refs
+  names?: SchemaNames
+  options?: Partial<SchemaOptions>
   /**
-   * Renames from `getSchemas`, keyed by the collision-renamed component or nested `$defs` pointer.
-   * `convertRef` stamps `targetName` from it at ref creation, so refs to renamed schemas resolve
-   * to the emitted name without a post-parse pass.
-   */
-  renames?: ReadonlyMap<string, string>
-  options?: Partial<ParserOptions>
-  /**
-   * The adapter's `discriminator` option. In `'preserve'` mode, a union member whose schema already
-   * pins the discriminator to its mapped values stays whole.
+   * In `'preserve'` mode, a union member whose schema already pins the discriminator to its mapped values stays whole.
    *
    * @default 'preserve'
    */
-  discriminatorMode?: AdapterOas['resolvedOptions']['discriminator']
+  discriminatorMode?: ConvertContext['discriminatorMode']
+  /**
+   * Keeps keywords next to a `$ref` from changing its target, as in OpenAPI 3.0 and older drafts of JSON Schema.
+   *
+   * @default false
+   */
+  ignoreRefSiblings?: boolean
 }
 
 /**
@@ -44,36 +48,36 @@ function isKeyList(value: unknown): value is Array<string> {
 }
 
 /**
- * The schema converter bound to one OpenAPI document: `parse` dispatches each schema through the
- * ordered `schemaRules` table, with the parser options merged once.
+ * Turns the JSON Schemas of one spec into schema nodes: `parse` sends each schema through the ordered
+ * `schemaRules` table.
  *
  * @internal
  */
 export class SchemaParser {
-  readonly #document: Document
-  readonly #refs: Refs
-  readonly #renames: ReadonlyMap<string, string> | undefined
-  readonly #options: ParserOptions
-  readonly #discriminatorMode: AdapterOas['resolvedOptions']['discriminator']
+  readonly #context: Pick<ConvertContext, 'document' | 'refs' | 'names' | 'options' | 'discriminatorMode' | 'ignoreRefSiblings' | 'parse'>
+  readonly #scanner = createSchemaScanner()
   // The key lists of the presence checks `#requireKeys` builds, so two entries that check the same keys compare equal.
   readonly #presenceKeys = new WeakMap<ast.SchemaNode, string>()
 
-  constructor(ctx: SchemaParserOptions) {
-    this.#document = ctx.document
-    this.#refs = ctx.refs
-    this.#renames = ctx.renames
-    this.#options = { ...DEFAULT_PARSER_OPTIONS, ...ctx.options }
-    this.#discriminatorMode = ctx.discriminatorMode ?? 'preserve'
+  constructor({ options, discriminatorMode = 'preserve', ignoreRefSiblings = false, ...rest }: SchemaParserOptions) {
+    this.#context = { ...rest, discriminatorMode, ignoreRefSiblings, options: { ...defaultSchemaOptions, ...options }, parse: this.parse }
   }
 
   /**
-   * Converts one OpenAPI schema into a `SchemaNode`, through the first matching rule of `schemaRules`.
+   * Converts one JSON Schema into a `SchemaNode`, through the first matching rule of `schemaRules`. With a `pointer`, the
+   * node and what it holds know their place in the spec, so a problem shows the line.
    */
-  parse: ParseFn = ({ schema, name }) => {
-    const options = this.#options
+  parse: ParseSchema = ({ schema, name, pointer }) => {
+    if (pointer) {
+      // A copy, since several places can share one node.
+      const node = { ...this.parse({ schema, name }) }
+      this.#scanner.scan(node, pointer)
+      return node
+    }
+
     // A JSON Schema boolean: `true` accepts any value and `false` accepts none.
     if (typeof schema === 'boolean') {
-      return ast.factory.createSchema({ type: schema ? (options.emptySchemaType as ast.ScalarSchemaType) : 'never', name: name ?? undefined })
+      return ast.factory.createSchema({ type: schema ? (this.#context.options.emptySchemaType as ast.ScalarSchemaType) : 'never', name: name ?? undefined })
     }
 
     const flattenedSchema = flattenSchema(schema)
@@ -92,28 +96,22 @@ export class SchemaParser {
     return this.#convert({ schema, name })
   }
 
+  /**
+   * Reports `KUBB_UNSUPPORTED_FORMAT`, once per format. Call it after the last `parse`.
+   */
+  report(): void {
+    this.#scanner.report()
+  }
+
   #convert({ schema, name }: { schema: SchemaObject; name?: string | null }): ast.SchemaNode {
-    const options = this.#options
     const nullable = isNullable(schema) || undefined
     const defaultValue = schema.default === null && nullable ? undefined : schema.default
     const type = Array.isArray(schema.type) ? (schema.type.find((t) => t !== 'null') ?? schema.type[0]) : schema.type
 
-    const context: ConvertContext = {
-      schema,
-      name,
-      nullable,
-      defaultValue,
-      type,
-      options,
-      discriminatorMode: this.#discriminatorMode,
-      parse: this.parse,
-      document: this.#document,
-      refs: this.#refs,
-      renames: this.#renames,
-    }
+    const context: ConvertContext = { ...this.#context, schema, name, nullable, defaultValue, type }
 
     const rule = schemaRules.find((entry) => entry.match(context))
-    const node = rule ? rule.convert(context) : createNode(context, { type: options.emptySchemaType as ast.ScalarSchemaType })
+    const node = rule ? rule.convert(context) : createNode(context, { type: context.options.emptySchemaType as ast.ScalarSchemaType })
 
     // `allOf` members that hold only annotations and `if`/`then`/`else` are not parsed as members, so read their conditionals here.
     const annotationMembers = Array.isArray(schema.allOf) ? (schema.allOf as Array<SchemaObject>).filter(isAnnotationMember) : []
@@ -183,9 +181,10 @@ export class SchemaParser {
 }
 
 /**
- * Creates the schema converter bound to one OpenAPI document.
+ * Creates the parser behind `schemas` of an adapter. Use it only in an adapter that names its schemas itself, such as
+ * `@kubb/adapter-oas`.
  *
- * @internal
+ * @experimental It can change in a minor release.
  */
 export function createSchemaParser(ctx: SchemaParserOptions): SchemaParser {
   return new SchemaParser(ctx)

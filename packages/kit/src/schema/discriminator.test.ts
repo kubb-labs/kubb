@@ -1,8 +1,5 @@
-import { ast } from '@kubb/kit'
+import { ast } from '@kubb/ast'
 import { describe, expect, it } from 'vitest'
-import { createSchemaParser } from '../../schemaParser.ts'
-import { createRefs } from '../../refs.ts'
-import type { Document, SchemaObject } from '../../types.ts'
 import {
   extractDiscriminatedAllOfMembers,
   findDiscriminators,
@@ -11,10 +8,14 @@ import {
   includeOwnName,
   narrowUnionMembers,
   typedKeys,
-} from './preserve.ts'
+} from './discriminator.ts'
+import { isDiscriminator } from './guards.ts'
+import { createRefs } from './refs.ts'
+import { createSchemaParser } from './schemaParser.ts'
+import type { SchemaObject } from './types.ts'
 
 function setup(schemas: Record<string, unknown>) {
-  const document = { openapi: '3.1.0', info: { title: 'Pets', version: '1' }, paths: {}, components: { schemas } } as Document
+  const document = { openapi: '3.1.0', info: { title: 'Pets', version: '1' }, paths: {}, components: { schemas } }
   const refs = createRefs(document)
   return { refs, parse: createSchemaParser({ document, refs }).parse }
 }
@@ -338,7 +339,7 @@ describe('extractDiscriminatedAllOfMembers', () => {
 
 describe('includeOwnName', () => {
   const base = { type: 'object', properties: { kind: { type: 'string' } } } as SchemaObject
-  const document = { openapi: '3.1.0', info: { title: 'Pets', version: '1' }, paths: {}, components: { schemas: { Base: base } } } as Document
+  const document = { openapi: '3.1.0', info: { title: 'Pets', version: '1' }, paths: {}, components: { schemas: { Base: base } } }
 
   it('adds the component name to the keys', () => {
     expect(includeOwnName({ keys: ['circle'], propertyType: 'string', schema: base, name: 'Base', document })).toStrictEqual(['circle', 'Base'])
@@ -352,7 +353,7 @@ describe('includeOwnName', () => {
     const discriminator = { propertyName: 'kind' }
     const withEnum = { ...base, discriminator, properties: { kind: { type: 'string', enum: ['circle'] } } } as SchemaObject
     const withConst = { ...base, discriminator, properties: { kind: { const: 'circle' } } } as SchemaObject
-    const doc = { ...document, components: { schemas: { Base: withEnum, Other: withConst } } } as Document
+    const doc = { ...document, components: { schemas: { Base: withEnum, Other: withConst } } }
 
     expect(includeOwnName({ keys: ['circle'], propertyType: 'string', schema: withEnum, name: 'Base', document: doc })).toStrictEqual(['circle'])
     expect(includeOwnName({ keys: ['circle'], propertyType: undefined, schema: withConst, name: 'Other', document: doc })).toStrictEqual(['circle'])
@@ -372,5 +373,11 @@ describe('includeOwnName', () => {
 
   it('keeps the keys when the mapping already holds the name', () => {
     expect(includeOwnName({ keys: ['Base', 'circle'], propertyType: 'string', schema: base, name: 'Base', document })).toStrictEqual(['Base', 'circle'])
+  })
+})
+
+describe('isDiscriminator', () => {
+  it('returns false for a Swagger 2.0 string-form discriminator', () => {
+    expect(isDiscriminator({ discriminator: 'type' })).toBe(false)
   })
 })

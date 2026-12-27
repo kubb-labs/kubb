@@ -28,9 +28,9 @@ export type DateTypeOptions = {
 }
 
 /**
- * Options that control how the adapter parser maps source schemas to AST nodes.
+ * Options that control how schemas map to AST nodes.
  */
-export type ParserOptions = {
+export type SchemaOptions = {
   /**
    * How `date-time`, `date`, and `time` formatted schemas are represented downstream.
    * A scalar value ({@link DateTimeTypeValue}) applies to all three formats, matching

@@ -75,7 +75,9 @@
     "js-yaml": "catalog:"
   },
   "devDependencies": {
-    "@internals/utils": "workspace:*"
+    "@internals/utils": "workspace:*",
+    "@types/json-schema": "^7.0.15",
+    "openapi-types": "^13.1.1"
   },
   "engines": {
     "node": ">=22.22"

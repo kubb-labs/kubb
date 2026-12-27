@@ -1,10 +1,12 @@
-import { ast, Diagnostics } from '@kubb/kit'
-import { SCHEMA_REF_PREFIX, enumDescriptionKeys, enumExtensionKeys, getFormatType, numericFormats } from '../../constants.ts'
-import { isComponentSchema, pickExtensions } from '../../oas.ts'
-import type { SchemaObject } from '../../types.ts'
+import { pickExtensions, SCHEMA_REF_PREFIX } from '@internals/utils'
+import { ast } from '@kubb/ast'
+import { Diagnostics } from '@kubb/core'
+import { enumDescriptionKeys, enumExtensionKeys, getFormatType, numericFormats } from '../constants.ts'
+import { isComponentSchema } from '../guards.ts'
 import { createNode } from '../node.ts'
-import type { ConvertContext } from '../parseSchema.ts'
+import type { ConvertContext } from '../schemaRules.ts'
 import { resolveDateTypeValue } from '../schemaShape.ts'
+import type { SchemaObject } from '../types.ts'
 
 /**
  * Normalizes malformed `{ type: 'array', enum: [...] }` schemas by moving enum values into items.

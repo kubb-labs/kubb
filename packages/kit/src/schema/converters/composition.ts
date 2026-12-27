@@ -1,9 +1,8 @@
-import { ast, macroDedupeUnion, mergeAdjacentObjectsLazy } from '@kubb/kit'
-import { getFormatType, lengthKeys, metaDataKeys, narrowingKeys, numericFormats, numericKeys, SCHEMA_REF_PREFIX, stringKeys } from '../../constants.ts'
-import { getExternalDocs, isDiscriminator, isLegacyDocument, isReference, pickExtensions } from '../../oas.ts'
-import type { Refs } from '../../refs.ts'
-import type { ReferenceObject, SchemaObject } from '../../types.ts'
-import { createNode } from '../node.ts'
+import { getExternalDocs, isReference, metaDataKeys, pickExtensions, SCHEMA_REF_PREFIX } from '@internals/utils'
+import { ast } from '@kubb/ast'
+import { macroDedupeUnion } from '../../macros/macroDedupeUnion.ts'
+import { mergeAdjacentObjectsLazy } from '../../utils/mergeAdjacentSchemas.ts'
+import { getFormatType, lengthKeys, narrowingKeys, numericFormats, numericKeys, stringKeys } from '../constants.ts'
 import {
   createDiscriminantNode,
   findEnumMemberOf,
@@ -12,57 +11,14 @@ import {
   extractDiscriminatedAllOfMembers,
   narrowUnionMembers,
   propertyTypeOf,
-} from '../discriminator/preserve.ts'
-import type { ConvertContext } from '../parseSchema.ts'
+} from '../discriminator.ts'
+import { isDiscriminator } from '../guards.ts'
+import { createNode } from '../node.ts'
+import type { Refs } from '../refs.ts'
+import type { ConvertContext } from '../schemaRules.ts'
 import { extractExamples, hasSeveralPatterns } from '../schemaShape.ts'
+import type { ReferenceObject, SchemaObject } from '../types.ts'
 import { convertAnnotatedEnum } from './annotatedEnum.ts'
-
-/**
- * Collects property schemas from all `allOf` members and outer schema properties,
- * recursively resolving `$ref` pointers.
- */
-export function collectSiblingProperties(
-  allOfMembers: Array<SchemaObject | ReferenceObject>,
-  refs: Refs,
-  outerProperties?: Record<string, unknown>,
-): Record<string, unknown> {
-  // No prototype, so an own `__proto__` property is copied as a key, not as the prototype.
-  const properties: Record<string, unknown> = Object.assign(Object.create(null), outerProperties)
-  const visited = new Set<string>()
-
-  /** Adds the properties of one member, following its `$ref` and its own `allOf`. */
-  function collectFrom(item: SchemaObject | ReferenceObject | undefined): void {
-    if (!item) return
-
-    if (isReference(item)) {
-      const { $ref, ...siblings } = item
-      // The target can be another `$ref`, an alias, which `visited` keeps from looping.
-      if (!visited.has($ref)) {
-        visited.add($ref)
-        collectFrom(refs.resolve<SchemaObject>($ref, { report: false }) ?? undefined)
-      }
-      // Keywords next to a `$ref` apply too, and win over the target's.
-      collectFrom(siblings as SchemaObject)
-      return
-    }
-
-    if (item.properties) {
-      Object.assign(properties, item.properties)
-    }
-
-    if (Array.isArray(item.allOf)) {
-      for (const member of item.allOf) {
-        collectFrom(member as SchemaObject | ReferenceObject)
-      }
-    }
-  }
-
-  for (const item of allOfMembers) {
-    collectFrom(item)
-  }
-
-  return properties
-}
 
 /**
  * Enriches union members that declare `required` properties without declaring corresponding
@@ -143,9 +99,8 @@ const spellings: Array<ReadonlyArray<string>> = [
 /**
  * Parses `{ $ref, ...keywords }` with the keywords merged into the target, or returns `undefined` to keep the reference.
  */
-export function convertNarrowedRef({ schema, name, parse, refs, document }: ConvertContext): ast.SchemaNode | undefined {
-  // Swagger 2.0 and OpenAPI 3.0 ignore keywords next to a `$ref`. OpenAPI 3.1 follows JSON Schema, which applies them.
-  if (isLegacyDocument(document)) return undefined
+export function convertNarrowedRef({ schema, name, parse, refs, ignoreRefSiblings }: ConvertContext): ast.SchemaNode | undefined {
+  if (ignoreRefSiblings) return undefined
   const { $ref, ...keywords } = schema
 
   return parseNarrowed({ member: { $ref: $ref! }, keywords, name, parse, refs })
@@ -156,7 +111,7 @@ export function convertNarrowedRef({ schema, name, parse, refs, document }: Conv
  * parent adds structure. Keywords that narrow a plain string, number or array target merge into it. Otherwise the
  * member parses with the parent's annotations on top, such as `allOf: [$ref]` with a description.
  */
-export function convertSingleAllOf({ schema: declared, name, nullable, parse, refs, document }: ConvertContext): ast.SchemaNode | undefined {
+export function convertSingleAllOf({ schema: declared, name, nullable, parse, refs, ignoreRefSiblings }: ConvertContext): ast.SchemaNode | undefined {
   const schema = mergeAnnotations(declared)
   const [member, ...others] = schema.allOf ?? []
   if (!member || others.length) return undefined
@@ -169,7 +124,7 @@ export function convertSingleAllOf({ schema: declared, name, nullable, parse, re
   }
   if (!isSingleMemberAllOf(schema)) return undefined
 
-  const narrowBase = !isLegacyDocument(document)
+  const narrowBase = !ignoreRefSiblings
   if (
     narrowBase &&
     extractDiscriminatedAllOfMembers({ allOfMembers: [member as SchemaObject | ReferenceObject], name, refs, narrowBase }).discriminantValues.length
@@ -299,7 +254,7 @@ function mergeKeywords({ target, usage }: { target: SchemaObject; usage: Array<[
  * Use `ast.ref.mergeSchema(node)` in printers to get a merged view of both.
  * Circular refs are detected in `refs.resolveNode` and leave `schema` as `null`.
  */
-export function convertRef({ schema, name, nullable, defaultValue, document, parse, refs, renames }: ConvertContext): ast.SchemaNode {
+export function convertRef({ schema, name, nullable, defaultValue, document, parse, refs, names }: ConvertContext): ast.SchemaNode {
   const refPath = schema.$ref
   const resolvedSchema = refPath ? refs.resolveNode(refPath, parse) : null
   const ctx = { schema, name, nullable, defaultValue }
@@ -314,9 +269,9 @@ export function convertRef({ schema, name, nullable, defaultValue, document, par
     return createNode(ctx, { type: ast.schema.types.unknown })
   }
 
-  // A target outside `components.schemas` is never emitted as its own file, so inline it. A circular
+  // A target outside `components.schemas` without a name is never emitted as its own file, so inline it. A circular
   // ref leaves `resolvedSchema` null and still becomes a ref node.
-  if (refPath && !refPath.startsWith(SCHEMA_REF_PREFIX) && resolvedSchema) {
+  if (refPath && !refPath.startsWith(SCHEMA_REF_PREFIX) && !names?.has(refPath) && resolvedSchema) {
     return ast.factory.createSchema({
       ...resolvedSchema,
       title: schema.title ?? resolvedSchema.title,
@@ -331,7 +286,7 @@ export function convertRef({ schema, name, nullable, defaultValue, document, par
     })
   }
 
-  const targetName = renames?.get(schema.$ref!)
+  const targetName = refPath ? names?.get(refPath) : undefined
 
   return createNode(ctx, {
     type: ast.schema.types.ref,
@@ -483,7 +438,7 @@ export function convertAllOf(context: ConvertContext): ast.SchemaNode {
   const { name, nullable, defaultValue, parse, refs, discriminatorMode } = context
   const schema = mergeAnnotations(context.schema)
 
-  const narrowBase = !isLegacyDocument(context.document)
+  const narrowBase = !context.ignoreRefSiblings
   const { members: discriminatedAllOf, discriminantValues } = extractDiscriminatedAllOfMembers({
     allOfMembers: removeInheritedDiscriminator({ members: schema.allOf as Array<SchemaObject | ReferenceObject>, refs }),
     name,
@@ -491,7 +446,7 @@ export function convertAllOf(context: ConvertContext): ast.SchemaNode {
     narrowBase,
   })
 
-  const siblingProperties = collectSiblingProperties(schema.allOf as Array<SchemaObject | ReferenceObject>, refs, schema.properties)
+  const siblingProperties = refs.collectProperties(schema.allOf as Array<SchemaObject | ReferenceObject>, schema.properties)
   const allOfMembers = discriminatedAllOf.map((s) =>
     parse({ schema: (isReference(s) ? s : resolveUnionSchema(s as SchemaObject, siblingProperties)) as SchemaObject, name }),
   )

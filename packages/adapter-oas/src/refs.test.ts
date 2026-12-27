@@ -1,8 +1,6 @@
-import { type Diagnostic, Diagnostics } from '@kubb/kit'
-import type { ast } from '@kubb/kit'
+import { type ast, createRefs, type Diagnostic, Diagnostics } from '@kubb/kit'
 import { describe, expect, it } from 'vitest'
 import { adapterOas } from './adapter.ts'
-import { createRefs } from './refs.ts'
 import type { Document, SchemaObject } from './types.ts'
 
 const petSchema: SchemaObject = { type: 'object', properties: { name: { type: 'string' } } }

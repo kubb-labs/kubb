@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url'
 import { ast, defineExtension, macroRootEnums } from '@kubb/kit'
-import type { AdapterType } from '@kubb/kit'
+import type { AdapterType, SchemaObject } from '@kubb/kit'
 import { describe, expect, expectTypeOf, it, vi } from 'vitest'
 
 type Options = { prefix?: string }
@@ -36,6 +36,25 @@ describe('defineExtension with match and parse', () => {
     ])
     expect(document).toStrictEqual(spec)
     expectTypeOf(document).toEqualTypeOf<Spec | null>()
+  })
+
+  it('adds the schemas of `schemas.add` to the ones parse returns', async () => {
+    const adapterMessages = defineExtension({
+      kind: 'adapter',
+      meta,
+      match: (value) => 'asyncapi' in value,
+      parse({ document, schemas }) {
+        for (const { key, value, pointer } of document.entries<SchemaObject>('#/components/messages')) schemas.add({ name: key, schema: value, pointer })
+        return { schemas: [ast.factory.createSchema({ type: 'string', name: 'Own' })] }
+      },
+    })
+    const components = {
+      messages: { Ping: { type: 'object', properties: { at: { $ref: '#/components/schemas/Time' } } } },
+      schemas: { Time: { type: 'string' } },
+    }
+    const { node } = await adapterMessages().parse({ type: 'data', data: { asyncapi: '3.0.0', components } })
+
+    expect(node.schemas.map(({ name }) => name)).toStrictEqual(['Own', 'Time', 'Ping'])
   })
 
   it.each([

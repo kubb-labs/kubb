@@ -1,9 +1,6 @@
-import { escapePointerToken } from '@internals/utils'
-import type { ast } from '@kubb/kit'
-import { collectSiblingProperties } from '../emit/converters/composition.ts'
-import { getBinaryFallbackSchema, isReference, pickExtensions } from '../oas.ts'
-import type { Refs } from '../refs.ts'
-import { scanSchema } from '../schemaDiagnostics.ts'
+import { escapePointerToken, isReference, pickExtensions } from '@internals/utils'
+import type { ast, Refs } from '@kubb/kit'
+import { getBinaryFallbackSchema } from '../oas.ts'
 import type { Document, EncodingObject, ExampleObject, MediaTypeObject, ReferenceObject, SchemaObject } from '../types.ts'
 import { getItemSchema, getItemShape, isEventStream, isStream } from './mediaType.ts'
 
@@ -142,7 +139,7 @@ export type ReadWriteFlag = 'readOnly' | 'writeOnly'
 function collectPropertyKeysByFlag({ schema, flag, refs }: { schema: SchemaObject | boolean | null; flag: ReadWriteFlag; refs: Refs }): Array<string> | null {
   if (!schema || schema === true) return null
 
-  const keys = Object.entries(collectSiblingProperties([schema], refs)).flatMap(([key, prop]) => (hasFlag({ prop, flag, refs }) ? [key] : []))
+  const keys = Object.entries(refs.collectProperties([schema])).flatMap(([key, prop]) => (hasFlag({ prop, flag, refs }) ? [key] : []))
   return keys.length ? keys : null
 }
 
@@ -173,11 +170,13 @@ export type ContentEntry = Omit<ast.ContentNode, 'kind' | 'contentType'>
 
 /**
  * Builds the fields of a request or response content node for one media type of a `content` map.
- * `parse` turns the body schema into a node, and returning `null` drops the entry.
+ * `parse` turns the body schema at `pointer` into a node, and returning `null` drops the entry.
  */
-export function parseContentEntry(options: ContentEntryOptions & { parse: (schema: SchemaObject | boolean | null) => ast.SchemaNode }): ContentEntry
 export function parseContentEntry(
-  options: ContentEntryOptions & { parse: (schema: SchemaObject | boolean | null) => ast.SchemaNode | null },
+  options: ContentEntryOptions & { parse: (schema: SchemaObject | boolean | null, pointer: string | undefined) => ast.SchemaNode },
+): ContentEntry
+export function parseContentEntry(
+  options: ContentEntryOptions & { parse: (schema: SchemaObject | boolean | null, pointer: string | undefined) => ast.SchemaNode | null },
 ): ContentEntry | null
 export function parseContentEntry({
   content,
@@ -187,15 +186,16 @@ export function parseContentEntry({
   refs,
   document,
   parse,
-}: ContentEntryOptions & { parse: (schema: SchemaObject | boolean | null) => ast.SchemaNode | null }): ContentEntry | null {
+}: ContentEntryOptions & { parse: (schema: SchemaObject | boolean | null, pointer: string | undefined) => ast.SchemaNode | null }): ContentEntry | null {
   const declared = getDeclaredBodySchema({ content, contentType, refs, document })
   const schema = declared ? refs.derefKeepingRef(declared) : null
-  const node = parse(schema)
-  if (!node) return null
   const mediaType = getMediaType({ content, contentType, refs })
-  if (schema && contentType) {
-    scanSchema(node, `${mediaTypePointer(content, contentType, `${contentPointer}/${escapePointerToken(contentType)}`)}/${schemaKeyword(mediaType)}`)
-  }
+  const pointer =
+    schema && contentType
+      ? `${mediaTypePointer(content, contentType, `${contentPointer}/${escapePointerToken(contentType)}`)}/${schemaKeyword(mediaType)}`
+      : undefined
+  const node = parse(schema, pointer)
+  if (!node) return null
 
   return {
     schema: node,

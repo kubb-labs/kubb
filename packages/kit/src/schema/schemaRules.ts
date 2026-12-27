@@ -1,8 +1,6 @@
-import type { ast } from '@kubb/kit'
-import { enumExtensionKeys, getFormatType } from '../constants.ts'
-import { isBinary, isReference } from '../oas.ts'
-import type { Refs } from '../refs.ts'
-import type { AdapterOas, Document, SchemaObject } from '../types.ts'
+import { isReference } from '@internals/utils'
+import type { ast } from '@kubb/ast'
+import { enumExtensionKeys, getFormatType } from './constants.ts'
 import { convertAllOf, convertMultiType, convertSingleAllOf, convertNarrowedRef, convertNot, convertRef, convertUnion } from './converters/composition.ts'
 import {
   convertBlob,
@@ -17,19 +15,23 @@ import {
   inferType,
 } from './converters/scalar.ts'
 import { convertArray, convertObject, convertTuple } from './converters/structural.ts'
+import { isBinary } from './guards.ts'
 import { createNode } from './node.ts'
+import type { SchemaOptions } from './options.ts'
+import type { Refs } from './refs.ts'
+import type { SchemaNames } from './schemaParser.ts'
 import { isHandledFormat, resolveDateTypeValue } from './schemaShape.ts'
-import type { ParserOptions } from '../parserOptions.ts'
+import type { SchemaDocument, SchemaObject } from './types.ts'
 
 /**
  * Recurses into a nested schema. Converters call this instead of capturing the parser closure,
  * so each converter stays a standalone function.
  */
-export type ParseFn = (entry: { schema: SchemaObject | boolean; name?: string | null }) => ast.SchemaNode
+export type ParseSchema = (entry: { schema: SchemaObject | boolean; name?: string | null; pointer?: string }) => ast.SchemaNode
 
 /**
  * Everything a converter receives: the per-schema derivations plus the parser instance's
- * recursion seam, document, `$ref` service and collision renames.
+ * recursion seam, document, `$ref` service and schema names.
  */
 export type ConvertContext = {
   schema: SchemaObject
@@ -38,12 +40,13 @@ export type ConvertContext = {
   defaultValue: unknown
   /** First non-`null` entry of an OAS 3.1 multi-type array, or the plain `type`. */
   type: string | undefined
-  options: ParserOptions
-  discriminatorMode: AdapterOas['resolvedOptions']['discriminator']
-  parse: ParseFn
-  document: Document
+  options: SchemaOptions
+  discriminatorMode: 'preserve' | 'propagate'
+  ignoreRefSiblings: boolean
+  parse: ParseSchema
+  document: SchemaDocument
   refs: Refs
-  renames?: ReadonlyMap<string, string>
+  names?: SchemaNames
 }
 
 /**

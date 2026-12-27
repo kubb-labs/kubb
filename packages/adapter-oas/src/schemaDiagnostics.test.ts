@@ -1,7 +1,6 @@
 import { type Diagnostic, Diagnostics } from '@kubb/kit'
 import { describe, expect, it } from 'vitest'
 import { adapterOas } from './adapter.ts'
-import { formatMap, specialCasedFormats } from './constants.ts'
 
 const spec = {
   openapi: '3.0.3',
@@ -175,20 +174,6 @@ describe('schema diagnostics during parse', () => {
       { kind: 'schema', pointer: '#/components/schemas/Pair/prefixItems/1/properties/id' },
     ])
     for (const location of locations) expect(adapterOas().locate?.(source, location!)).toBeDefined()
-  })
-
-  it('does not warn on any format the parser handles', async () => {
-    const handled = [...Object.keys(formatMap), ...specialCasedFormats]
-    const properties = Object.fromEntries(handled.map((format, index) => [`field${index}`, { type: 'string', format }]))
-    const allFormats = {
-      openapi: '3.0.3',
-      info: { title: 'Pets', version: '1.0.0' },
-      paths: {},
-      components: { schemas: { Pet: { type: 'object', properties } } },
-    }
-    const diagnostics = await collect(allFormats)
-
-    expect(diagnostics.filter((diagnostic) => diagnostic.code === 'KUBB_UNSUPPORTED_FORMAT')).toHaveLength(0)
   })
 
   it('treats a format named after an Object.prototype member as unsupported and keeps a string node', async () => {

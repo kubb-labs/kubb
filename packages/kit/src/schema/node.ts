@@ -1,7 +1,7 @@
-import { ast } from '@kubb/kit'
-import { getExternalDocs, pickExtensions } from '../oas.ts'
+import { getExternalDocs, pickExtensions } from '@internals/utils'
+import { ast } from '@kubb/ast'
+import type { ConvertContext } from './schemaRules.ts'
 import { extractExamples } from './schemaShape.ts'
-import type { ConvertContext } from './parseSchema.ts'
 
 /**
  * The `schema`/`name`/`nullable`/`defaultValue` slice of a context, the only part

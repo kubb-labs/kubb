@@ -1,6 +1,6 @@
-import { ast } from '@kubb/kit'
-import { isJsonMimeType, isOpenApi32, isReference } from '../oas.ts'
-import type { Refs } from '../refs.ts'
+import { isReference } from '@internals/utils'
+import { ast, type Refs } from '@kubb/kit'
+import { isJsonMimeType, isOpenApi32 } from '../oas.ts'
 import type { Document, MediaTypeObject, ReferenceObject, SchemaObject } from '../types.ts'
 
 const streamMediaTypes = new Set(['application/jsonl', 'application/x-ndjson', 'application/json-seq', 'text/event-stream'])

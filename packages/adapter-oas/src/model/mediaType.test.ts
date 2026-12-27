@@ -1,5 +1,5 @@
+import { createRefs } from '@kubb/kit'
 import { describe, expect, it } from 'vitest'
-import { createRefs } from '../refs.ts'
 import type { Document, MediaTypeObject, SchemaObject } from '../types.ts'
 import { getItemSchema, getItemShape, isStream } from './mediaType.ts'
 

@@ -1,5 +1,5 @@
+import { createRefs } from '@kubb/kit'
 import { describe, expect, it } from 'vitest'
-import { createRefs } from '../refs.ts'
 import type { Document } from '../types.ts'
 import { getSchemas } from './components.ts'
 
