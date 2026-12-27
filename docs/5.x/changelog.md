@@ -19,6 +19,7 @@ outline: 2
 - Add `snapshotTree(node)` to turn that tree into a short object for a snapshot test. ([#5073](https://github.com/kubb-labs/kubb/pull/5073))
 - Write an adapter with only `match` and `parse` (experimental). Kubb reads the spec and bundles its `$ref`s. See [Adapter definition](/docs/5.x/reference/kit/adapters#adapter-definition). ([#5076](https://github.com/kubb-labs/kubb/pull/5076))
 - Define a parser with `setup`, `parse` and `print` directly on `defineExtension`, like a plugin and an adapter. See [Parser definition](/docs/5.x/reference/kit/parsers#parser-definition). ([#5077](https://github.com/kubb-labs/kubb/pull/5077))
+- Add `defineRenderer`, named like `defineTemplate`. It replaces `createRenderer`, which still works until v6.
 - Type an adapter with `AdapterType`, like `PluginType` for a plugin. ([#5076](https://github.com/kubb-labs/kubb/pull/5076))
 - Add `macroRootEnums` and `macroCamelCasePathParams`. See [`ast.macro`](/docs/5.x/reference/kit/ast#macros). ([#5076](https://github.com/kubb-labs/kubb/pull/5076))
 

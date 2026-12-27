@@ -22,7 +22,7 @@ A renderer turns template output into `FileNode`s. Kit uses `jsxRenderer` by def
 > [!WARNING]
 > `jsxRenderer` does not use React. Components run once as plain functions, so hooks, suspense, and class components do not work. An `async` component or an element from another JSX runtime, such as React, fails the render with [`KUBB_RENDER_FAILED`](/docs/5.x/reference/diagnostics#kubb-render-failed).
 
-For another template format, pass `createRenderer` from `kubb/kit` a factory that returns `{ render, files, [Symbol.dispose] }`.
+For another template format, pass `defineRenderer` from `kubb/kit` a factory that returns `{ render, files, [Symbol.dispose] }`.
 
 ## Setup
 

@@ -23,6 +23,7 @@ export {
   createHarness,
   createRenderer,
   createStorage,
+  defineRenderer,
   Diagnostics,
   fsStorage,
   Harness,

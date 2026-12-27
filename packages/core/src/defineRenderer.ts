@@ -43,9 +43,9 @@ export type RendererFactory<TElement = unknown> = () => Renderer<TElement>
  *
  * @example A minimal renderer that wraps a custom runtime
  * ```ts
- * import { createRenderer } from '@kubb/core'
+ * import { defineRenderer } from '@kubb/core'
  *
- * export const myRenderer = createRenderer(() => {
+ * export const myRenderer = defineRenderer(() => {
  *   const runtime = new MyRuntime()
  *   return {
  *     async render(element) {
@@ -61,6 +61,9 @@ export type RendererFactory<TElement = unknown> = () => Renderer<TElement>
  * })
  * ```
  */
-export function createRenderer<TElement = unknown>(factory: RendererFactory<TElement>): RendererFactory<TElement> {
+export function defineRenderer<TElement = unknown>(factory: RendererFactory<TElement>): RendererFactory<TElement> {
   return factory
 }
+
+/** @deprecated Use `defineRenderer`. Removed in Kubb v6. */
+export const createRenderer: typeof defineRenderer = defineRenderer
