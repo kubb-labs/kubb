@@ -69,10 +69,26 @@ describe('summarizeInput', () => {
     })
   })
 
-  it('keeps an empty list and null inside a value', () => {
-    const schema = createSchema({ type: 'object', default: { tags: [], owner: null } })
+  it('keeps a default value as it is, even when it looks like a node', () => {
+    const value = { kind: 'Schema', type: 'object', pointer: '/pets', tags: [], owner: null }
+    const schema = createSchema({ type: 'object', default: value })
 
-    expect(summarizeProperty(makeProperty({ schema }))).toMatchObject({ properties: { value: { default: { tags: [], owner: null } } } })
+    expect(summarizeProperty(makeProperty({ schema }))).toMatchObject({ properties: { value: { default: value } } })
+  })
+
+  it('leaves out the pointer of a property', () => {
+    const property = createProperty({ name: 'value', required: true, pointer: '#/value', schema: createSchema({ type: 'string' }) })
+
+    expect(summarizeProperty(property)).toStrictEqual({ type: 'object', properties: { value: 'string' } })
+  })
+
+  it('keeps an optional property apart from one with a question mark in its name', () => {
+    const schema = createSchema({ type: 'string' })
+    const properties = [makeProperty({ name: 'x', required: false, schema }), makeProperty({ name: 'x?', schema })]
+
+    expect(summarizeInput(createInput({ schemas: [makeSchema({ properties })] })).schemas.Pet).toMatchObject({
+      properties: { 'x?': expect.anything(), 'x\\?': 'string' },
+    })
   })
 
   it('throws when two properties have one name', () => {

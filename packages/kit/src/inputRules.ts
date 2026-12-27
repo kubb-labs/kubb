@@ -1,5 +1,6 @@
 import { isRecord } from '@internals/utils'
 import { ast } from '@kubb/ast'
+import { literalFields, nodeKinds } from './utils/nodes.ts'
 
 type InputRule = (input: ast.InputNode) => Array<string>
 
@@ -38,23 +39,25 @@ function isRef(value: object): value is ast.RefSchemaNode {
   return 'kind' in value && value.kind === ast.node.kinds.schema && 'type' in value && value.type === ast.schema.types.ref
 }
 
+function listChildren(value: object): Array<unknown> {
+  const isNode = 'kind' in value && nodeKinds.has(value.kind)
+  // The refs inside the schema that a ref embeds belong to its target, not to the owner of the ref.
+  const isSkipped = (key: string) => (isNode && literalFields.has(key)) || (isRef(value) && key === 'schema')
+
+  return Object.entries(value).flatMap(([key, child]) => (isSkipped(key) ? [] : [child]))
+}
+
 // `ast.graph.getRefNames` skips refs that no plugin prints, caches per node, and has no guard against a loop.
 function collectRefTargets(owner: ast.SchemaNode | ast.OperationNode): Set<string | null> {
   const targets = new Set<string | null>()
-  const seen = new Set<object>()
+  const seen = new Set<unknown>()
   const queue: Array<unknown> = [owner]
 
   for (const value of queue) {
     if (typeof value !== 'object' || value === null || seen.has(value)) continue
     seen.add(value)
-
-    const hasTarget = isRef(value)
-    if (hasTarget) targets.add(ast.ref.getName(value))
-    for (const [key, child] of Object.entries(value)) {
-      // The refs inside the schema that a ref embeds belong to its target, not to this owner.
-      if (hasTarget && key === 'schema') continue
-      queue.push(child)
-    }
+    if (isRef(value)) targets.add(ast.ref.getName(value))
+    queue.push(...listChildren(value))
   }
 
   return targets

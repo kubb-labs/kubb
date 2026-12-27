@@ -1,6 +1,7 @@
 import { isRecord } from '@internals/utils'
 import { ast } from '@kubb/ast'
 import { childName } from './utils/names.ts'
+import { literalFields, nodeKinds } from './utils/nodes.ts'
 
 type Fields = Record<string, unknown>
 
@@ -13,7 +14,6 @@ export type InputSummary = {
   operations: Record<string, unknown>
 }
 
-const nodeKinds = new Set<unknown>(Object.values(ast.node.kinds))
 // An empty `auth` is not one of these, since it means that an operation needs no credentials.
 const emptyFields = new Set(['content', 'keysToOmit', 'parameters', 'tags'])
 
@@ -24,15 +24,26 @@ function toRecord({ entries, label }: { entries: Array<[string, unknown]>; label
   return record
 }
 
-function summarizeFields(fields: Fields): Fields {
-  const shown = Object.entries(fields).filter(([key, value]) => value !== undefined && !(key === 'kind' && nodeKinds.has(value)))
+function mapFields({ fields, summarize }: { fields: Fields; summarize: (field: [string, unknown]) => unknown }): Fields {
+  const shown = Object.entries(fields).filter(([, value]) => value !== undefined)
 
-  return Object.fromEntries(shown.toSorted(([a], [b]) => (a < b ? -1 : 1)).map(([key, value]) => [key, summarizeValue(value)]))
+  return Object.fromEntries(shown.toSorted(([a], [b]) => (a < b ? -1 : 1)).map((field) => [field[0], summarize(field)]))
+}
+
+function summarizeLiteral(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(summarizeLiteral)
+  if (!isRecord(value) || value instanceof Date) return value
+
+  return mapFields({ fields: value, summarize: ([, child]) => summarizeLiteral(child) })
+}
+
+function summarizeFields({ kind: _kind, pointer: _pointer, ...fields }: Fields): Fields {
+  return mapFields({ fields, summarize: ([key, value]) => (literalFields.has(key) ? summarizeLiteral(value) : summarizeValue(value)) })
 }
 
 function summarizeNode(node: Fields): Fields {
   const isEmpty = (value: unknown) => value === null || (Array.isArray(value) && value.length === 0)
-  const shown = Object.entries(node).filter(([key, value]) => key !== 'pointer' && !(emptyFields.has(key) && isEmpty(value)))
+  const shown = Object.entries(node).filter(([key, value]) => !(emptyFields.has(key) && isEmpty(value)))
 
   return summarizeFields(Object.fromEntries(shown))
 }
@@ -42,7 +53,12 @@ function summarizeValue(value: unknown): unknown {
   if (!isRecord(value) || value instanceof Date) return value
   if (value.kind === ast.node.kinds.schema) return summarizeSchema({ node: value as ast.SchemaNode })
 
-  return nodeKinds.has(value.kind) ? summarizeNode(value) : summarizeFields(value)
+  return nodeKinds.has(value.kind) ? summarizeNode(value) : mapFields({ fields: value, summarize: ([, child]) => summarizeValue(child) })
+}
+
+// Escapes a `?` in a name, since an unescaped one marks an optional property.
+function toPropertyKey({ name, required }: ast.PropertyNode): string {
+  return `${name.replace(/[\\?]/g, '\\$&')}${required ? '' : '?'}`
 }
 
 function summarizeProperty({ property, owner }: { property: ast.PropertyNode; owner: ast.SchemaNode }): [string, unknown] {
@@ -51,12 +67,12 @@ function summarizeProperty({ property, owner }: { property: ast.PropertyNode; ow
   const summary = summarizeSchema({ node: schema, derived: { name: childName(owner.name, name), optional, nullish } })
   const fields = summarizeFields(rest)
 
-  return [required ? name : `${name}?`, Object.keys(fields).length > 0 ? { ...fields, schema: summary } : summary]
+  return [toPropertyKey(property), Object.keys(fields).length > 0 ? { ...fields, schema: summary } : summary]
 }
 
 function summarizeOwnFields({ node, derived }: { node: ast.SchemaNode; derived: Fields }): Fields {
   const target = ast.ref.getName(node)
-  const { type: _type, name, ref, pointer: _pointer, schema: _embedded, properties: _properties, ...own }: Fields = node
+  const { type: _type, name, ref, schema: _embedded, properties: _properties, ...own }: Fields = node
   const { primitive } = ast.factory.createSchema({ type: node.type } as ast.SchemaNode)
   const { name: derivedName, ...values }: Fields = { primitive, ...derived }
 
@@ -87,7 +103,7 @@ function summarizeSchema({ node, derived = {} }: { node: ast.SchemaNode; derived
 /**
  * Turns the tree an adapter returns into a short plain object, to compare in a snapshot test. Works for the tree of any adapter.
  *
- * - `$Pet` is a ref to `Pet`, and `name?` is an optional property.
+ * - `$Pet` is a ref to `Pet`, and `name?` is an optional property. A `?` that is part of a name is written as `\?`.
  * - A field is left out when its value follows from the type of the schema or from the property that holds it.
  * - Every `pointer`, the schema a ref embeds, and the empty `parameters`, `content`, `tags` and `keysToOmit` are left out.
  *
@@ -100,7 +116,7 @@ function summarizeSchema({ node, derived = {} }: { node: ast.SchemaNode; derived
  */
 export function summarizeInput(input: ast.InputNode): InputSummary {
   return {
-    meta: summarizeValue(input.meta),
+    meta: summarizeLiteral(input.meta),
     schemas: toRecord({ entries: input.schemas.map((node) => [node.name ?? '', summarizeSchema({ node, derived: { name: node.name } })]), label: '`schemas`' }),
     operations: toRecord({ entries: input.operations.map(({ operationId, ...node }) => [operationId, summarizeNode(node)]), label: '`operations`' }),
   }

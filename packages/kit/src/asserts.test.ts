@@ -58,6 +58,10 @@ describe('assertValidInput', () => {
     expect(() => assertValidInput(createInput({ schemas: [makeSchema({ properties: [born] })] }))).not.toThrow()
   })
 
+  it('accepts a default value that looks like a ref', () => {
+    expect(() => assertValidInput(createInput({ schemas: [makeSchema({ default: refTo('Missing') })] }))).not.toThrow()
+  })
+
   it('throws KUBB_INVALID_INPUT_NODE with every problem in the message', () => {
     const input = createInput({ schemas: [makeSchema({ name: undefined }), makeSchema(), makeSchema()] })
 
@@ -105,6 +109,7 @@ describe('assertValidInput', () => {
     ['conditionals', makeSchema({ conditionals: [{ if: refTo('Missing') }] })],
     ['contains', createSchema({ type: 'array', name: 'Pet', contains: { schema: refTo('Missing'), min: 0 } })],
     ['content', createSchema({ type: 'string', name: 'Pet', content: { mediaType: 'application/xml', schema: refTo('Missing') } })],
+    ['patternProperties', makeSchema({ patternProperties: { default: refTo('Missing') } })],
     ['memberOf', createSchema({ type: 'enum', name: 'Pet', enumValues: ['cat'], memberOf: refTo('Missing') as ast.RefSchemaNode })],
   ])('reports a dangling ref in %s', (_field, schema) => {
     expect(() => assertValidInput(createInput({ schemas: [schema] }))).toThrow('Schema `Pet` references `Missing`, which is not in `schemas`.')
