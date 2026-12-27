@@ -72,7 +72,6 @@ It builds and holds one config at a time and yields each `GenerateResult` with i
 | `input`            | `InputNode \| null`          | The parsed spec, or `null`.                                                             |
 | `document`         | `unknown`                    | The source document the adapter parsed, such as bundled OpenAPI, or `null`.             |
 | `sources`          | `Array<string>`              | The files and URLs the adapter read, or `undefined` if untracked or nothing was parsed. |
-| `driver`           | driver handle                | Deprecated. The disposed plugin driver: only `plugins` and `config` keep their values.  |
 
 ## `Diagnostics` {#diagnostics}
 

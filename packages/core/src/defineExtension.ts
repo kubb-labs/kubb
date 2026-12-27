@@ -1,7 +1,7 @@
 import { satisfies } from 'verkit'
 import { version as kubbVersion } from '../package.json'
 import { Diagnostics } from './diagnostics.ts'
-import type { Parser, ParserBuild, ParserFactory } from './defineParser.ts'
+import type { Parser, ParserDefinition, ParserFactory } from './parser.ts'
 import type { Plugin, PluginDefinition, PluginFactory, PluginType, PluginName } from './definePlugin.ts'
 import type { Config } from './types.ts'
 
@@ -63,7 +63,7 @@ export function resolveMeta(extension: ExtensionNamed): ExtensionMeta {
     code: Diagnostics.code.invalidPluginOptions,
     severity: 'error',
     message: `An extension has neither \`meta.name\` nor \`name\`. Received keys: ${keys.length ? keys.join(', ') : 'none'}.`,
-    help: 'Set `meta: { name }` on the plugin or parser.',
+    help: 'Set `meta: { name }` on the extension.',
     location: { kind: 'config' },
   })
 }
@@ -99,7 +99,7 @@ export type ExtensionDependencyRecord = Partial<Record<PluginName, ExtensionDepe
 /**
  * Throws `KUBB_INCOMPATIBLE_EXTENSION` when the running Kubb or Node.js version is outside `meta.compatibility`.
  */
-export function checkCompatibility(meta: ExtensionMeta): void {
+export function checkCompatibility(meta: ExtensionMeta, kind: ExtensionKind = 'plugin'): void {
   const checks = [
     // A canary build (`0.0.0-canary-<timestamp>`) is newer than every release, so no Kubb range applies to it.
     { target: 'Kubb', range: kubbVersion.startsWith('0.0.0-') ? undefined : meta.compatibility?.kubb, version: kubbVersion },
@@ -115,7 +115,8 @@ export function checkCompatibility(meta: ExtensionMeta): void {
       message: `"${meta.name}" requires ${target} ${range}, but ${version} is running.`,
       help: `Use a ${target} version that satisfies ${range}, or a version of "${meta.name}" that supports ${target} ${version}.`,
       location: { kind: 'config' },
-      plugin: meta.name,
+      // `plugin` feeds the failed-plugin count.
+      ...(kind === 'plugin' ? { plugin: meta.name } : {}),
     })
   }
 }
@@ -193,17 +194,19 @@ export function createExtensionFactory<TKind extends ExtensionKind, TOptions ext
   return Object.assign((options: TOptions = {} as TOptions) => build(options), { kind, meta })
 }
 
-// Parser comes first and takes only `build`: TypeScript fixes a parameterless `build()` return type from the first
-// overload that types it, and `extNames` only keeps its literal types under the parser's.
+function createParser(definition: ParserDefinition, options: object): Parser {
+  const { meta, extNames, print, inline, copy, find } = definition
+  const resolvedOptions = definition.setup ? definition.setup(options) : options
+
+  return { name: meta.name, meta, options, extNames, print, inline, copy, find, parse: (file) => definition.parse(file, { options: resolvedOptions }) }
+}
 
 /**
- * Defines a parser and returns a factory that takes the user's options. `build` returns the parser methods.
+ * Defines a parser and returns a factory that takes the user's options.
  */
-export function defineExtension<TOptions extends object = object, TMeta extends object = object, TNode = unknown>(definition: {
-  kind: 'parser'
-  meta: ExtensionMeta
-  build: ParserBuild<TOptions, TMeta, TNode>
-}): ParserFactory<TOptions, TMeta, TNode>
+export function defineExtension<TOptions extends object = object, TMeta extends object = object, TNode = unknown, TResolvedOptions extends object = TOptions>(
+  definition: { kind: 'parser' } & ParserDefinition<TOptions, TMeta, TNode, TResolvedOptions>,
+): ParserFactory<TOptions, TMeta, TNode>
 /**
  * Defines a plugin and returns a factory that takes the user's options. Name plugins `plugin-<feature>`.
  *
@@ -213,9 +216,7 @@ export function defineExtension<TOptions extends object = object, TMeta extends 
  * ```
  */
 export function defineExtension<TFactory extends PluginType = PluginType>(definition: { kind: 'plugin' } & PluginDefinition<TFactory>): PluginFactory<TFactory>
-export function defineExtension(
-  definition: ({ kind: 'plugin' } & PluginDefinition) | { kind: 'parser'; meta: ExtensionMeta; build: ParserBuild<object, object, unknown> },
-) {
+export function defineExtension(definition: ({ kind: 'plugin' } & PluginDefinition) | ({ kind: 'parser' } & ParserDefinition)) {
   switch (definition.kind) {
     case 'plugin': {
       const { meta, dependencies, enforce, hooks = {}, setup } = definition
@@ -226,13 +227,7 @@ export function defineExtension(
         build: (options: object): Plugin => ({ name: meta.name, meta, options, dependencies, enforce, hooks, setup }),
       })
     }
-    case 'parser': {
-      const { meta, build } = definition
-      return createExtensionFactory({
-        kind: 'parser',
-        meta,
-        build: (options: object): Parser => ({ ...build(options), name: meta.name, meta, options }),
-      })
-    }
+    case 'parser':
+      return createExtensionFactory({ kind: 'parser', meta: definition.meta, build: (options: object) => createParser(definition, options) })
   }
 }

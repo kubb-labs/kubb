@@ -1,5 +1,4 @@
 import type { FileNode, InlineLanguage, UserFileNode } from '@kubb/ast'
-import { defineExtension } from './defineExtension.ts'
 import type { ExtensionFactory, ExtensionMeta, ExtensionNamed } from './defineExtension.ts'
 
 /**
@@ -76,16 +75,24 @@ export type InlineResult = {
 }
 
 /**
- * Takes the user's options and returns the parser methods.
+ * The object passed to `defineExtension` with `kind: 'parser'`: the members of a `Parser`, where `parse` also gets the
+ * options `setup` returns.
  */
-export type ParserBuild<TOptions extends object, TMeta extends object, TNode> = (options: TOptions) => Omit<Parser<TMeta, TNode>, 'name' | 'meta' | 'options'>
-
-/**
- * The object passed to `defineExtension` with `kind: 'parser'`. `build` receives the user's options and returns the parser methods.
- */
-export type ParserDefinition<TOptions extends object = object, TMeta extends object = object, TNode = unknown> = {
+export type ParserDefinition<
+  TOptions extends object = object,
+  TMeta extends object = object,
+  TNode = unknown,
+  TResolvedOptions extends object = TOptions,
+> = Omit<Parser<TMeta, TNode>, 'name' | 'meta' | 'options' | 'parse'> & {
   meta: ExtensionMeta
-  build: ParserBuild<TOptions, TMeta, TNode>
+  /**
+   * Takes the user's options and returns the resolved options `parse` receives.
+   */
+  setup?(options: TOptions): TResolvedOptions
+  /**
+   * Serialize the file's AST into source code.
+   */
+  parse(file: FileNode<TMeta>, context: { options: TResolvedOptions }): string
 }
 
 /**
@@ -96,15 +103,3 @@ export type ParserFactory<TOptions extends object = object, TMeta extends object
   TOptions,
   Parser<TMeta, TNode, TOptions>
 >
-
-/**
- * Defines a parser from one object and returns a factory that takes the user's options.
- * Register the result in the `parsers` array on `defineConfig`.
- *
- * @deprecated Use `defineExtension` with `kind: 'parser'` instead. Removed in Kubb v6.
- */
-export function defineParser<TOptions extends object = object, TMeta extends object = object, TNode = unknown>(
-  definition: ParserDefinition<TOptions, TMeta, TNode>,
-): ParserFactory<TOptions, TMeta, TNode> {
-  return defineExtension({ kind: 'parser', ...definition })
-}

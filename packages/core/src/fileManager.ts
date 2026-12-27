@@ -4,7 +4,7 @@ import { inParallel, isPathInside, matchesStored, toError } from '@internals/uti
 import { ast, type CodeNode, type FileNode } from '@kubb/ast'
 import type { RendererFactory } from './createRenderer.ts'
 import type { Storage } from './createStorage.ts'
-import type { Parser } from './defineParser.ts'
+import type { Parser } from './parser.ts'
 import { Diagnostics } from './diagnostics.ts'
 import type { Lockfile } from './lockfile.ts'
 import type { Hookable } from './hookable.ts'
@@ -55,9 +55,9 @@ function joinSources(file: FileNode): string {
 }
 
 /** Runs a parser call and turns a crash into a `KUBB_PARSER_FAILED` diagnostic that names the parser. */
-function runParser(parser: Parser, print: () => string): string {
+export function runParser<TResult>(parser: Parser, run: () => TResult): TResult {
   try {
-    return print()
+    return run()
   } catch (error) {
     throw new Diagnostics.Error(Diagnostics.fromExtension(error, { kind: 'parser', extension: parser }))
   }

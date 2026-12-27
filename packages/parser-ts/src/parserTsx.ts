@@ -3,7 +3,8 @@ import { compatibility } from '../kubb-extension.json'
 import { version } from '../package.json'
 import { createInline } from './inlineFiles.ts'
 import { parserTs, type ParserTsOptions } from './parserTs.ts'
-import type { TsNode } from './utils.ts'
+
+const { print, find, copy } = parserTs()
 
 /**
  * Kubb parser for `.tsx` and `.jsx` files. Delegates to `parserTs`, since JSX
@@ -27,12 +28,14 @@ import type { TsNode } from './utils.ts'
  * })
  * ```
  */
-export const parserTsx = defineExtension<ParserTsOptions, object, string | TsNode>({
+export const parserTsx = defineExtension({
   kind: 'parser',
   meta: { name: 'tsx', version, compatibility, issues: 'https://github.com/kubb-labs/kubb/issues' },
-  build: (options) => ({
-    ...parserTs(options),
-    extNames: ['.tsx', '.jsx'],
-    inline: createInline({ lang: 'tsx', extNames: ['.tsx', '.jsx'] }),
-  }),
+  setup: (options: ParserTsOptions) => options,
+  extNames: ['.tsx', '.jsx'],
+  print,
+  inline: createInline({ lang: 'tsx', extNames: ['.tsx', '.jsx'] }),
+  parse: (file, { options }) => parserTs(options).parse(file),
+  find,
+  copy,
 })

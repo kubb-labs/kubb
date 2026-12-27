@@ -2,7 +2,7 @@ import type { ast } from '@kubb/kit'
 import { enumExtensionKeys, getFormatType } from '../constants.ts'
 import { isBinary, isReference } from '../oas.ts'
 import type { Refs } from '../refs.ts'
-import type { AdapterOasResolvedOptions, Document, SchemaObject } from '../types.ts'
+import type { AdapterOas, Document, SchemaObject } from '../types.ts'
 import { convertAllOf, convertMultiType, convertSingleAllOf, convertNarrowedRef, convertNot, convertRef, convertUnion } from './converters/composition.ts'
 import {
   convertBlob,
@@ -39,7 +39,7 @@ export type ConvertContext = {
   /** First non-`null` entry of an OAS 3.1 multi-type array, or the plain `type`. */
   type: string | undefined
   options: ParserOptions
-  discriminatorMode: AdapterOasResolvedOptions['discriminator']
+  discriminatorMode: AdapterOas['resolvedOptions']['discriminator']
   parse: ParseFn
   document: Document
   refs: Refs

@@ -70,7 +70,7 @@ export const pluginExample = defineExtension({
 
 ## What is in the box
 
-`defineExtension` wraps a plugin, an adapter, or a parser into the shape the build engine expects. Set `kind` to `'plugin'`, `'adapter'`, or `'parser'`. `definePlugin` and `defineParser` still work but are deprecated in favor of it. `defineTemplate` and `createResolver` wrap a template or a resolver. `createRenderer` and `createStorage` are the matching factories for a custom output renderer or storage backend.
+`defineExtension` wraps a plugin, an adapter, or a parser into the shape the build engine expects. Set `kind` to `'plugin'`, `'adapter'`, or `'parser'`. `defineTemplate` and `createResolver` wrap a template or a resolver. `createRenderer` and `createStorage` are the matching factories for a custom output renderer or storage backend.
 
 `ast.factory` holds the node builders a template calls to construct the file, schema, and operation nodes it returns. `Diagnostics` is the structured error a plugin throws to report a problem with a location and a fix suggestion, and `memoryStorage` and `fsStorage` are the built-in storage backends, useful in tests and custom configs.
 

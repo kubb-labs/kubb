@@ -55,7 +55,6 @@ export const pluginExample = defineExtension<PluginExample>({
 | `addTemplate`                 | `(template, { renderer? }?) => void`      | Registers a [template](/docs/5.x/reference/kit/templates).                                                 |
 | `setResolver`                 | `(resolver: ResolverInput) => void`       | Registers the plugin's [resolver](/docs/5.x/reference/kit/resolvers), a patch, or a list of them.          |
 | `addMacro`                    | `(...macros: Array<Macro>) => void`       | Adds [macros](/docs/5.x/reference/kit/ast#macros), such as the user's `macros` option.                     |
-| `setMacros`                   | `(macros: ReadonlyArray<Macro>) => void`  | Deprecated. Replaces the macros registered so far.                                                         |
 | `setPrinter`                  | `(factory) => void`                       | Registers the [printer](#printer).                                                                         |
 | `provide`                     | `(name, factory, { priority? }?) => void` | Offers a resolver under a [shared name](#provide).                                                         |
 | `setOptions`                  | `(options: ResolvedOptions) => void`      | Sets the resolved options. In `setup`, return them.                                                        |
@@ -65,7 +64,7 @@ export const pluginExample = defineExtension<PluginExample>({
 | `plugin`, `config`, `options` | `{ name, meta }`, `Config`, `TOptions`    | The plugin being set up, the resolved config (`useConfig()`), and the user's options (`useOptions()`).     |
 
 > [!WARNING]
-> `addTemplate`, `setResolver`, `addMacro`, `setMacros`, `setPrinter`, and `provide` work only in a plugin defined with `defineExtension` from `kubb/kit`. `setOptions()`, `useOptions()`, and `injectFile()` work only in `setup` and `kubb:plugin:setup`, and throw [`KUBB_NO_CONTEXT`](/docs/5.x/reference/diagnostics#kubb-no-context) anywhere else. [Composables](/docs/5.x/reference/kit/context#composables) lists where the others work.
+> `addTemplate`, `setResolver`, `addMacro`, `setPrinter`, and `provide` work only in a plugin defined with `defineExtension` from `kubb/kit`. `setOptions()`, `useOptions()`, and `injectFile()` work only in `setup` and `kubb:plugin:setup`, and throw [`KUBB_NO_CONTEXT`](/docs/5.x/reference/diagnostics#kubb-no-context) anywhere else. [Composables](/docs/5.x/reference/kit/context#composables) lists where the others work.
 
 ### Printer {#printer}
 

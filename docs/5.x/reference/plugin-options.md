@@ -173,7 +173,7 @@ Generates only the operations and schemas that match an entry, such as `include:
 > [!WARNING]
 > A string `pattern` becomes `new RegExp(pattern)`, so `'pet'` also matches `'petType'`. Write `'^pet$'` for an exact match. An invalid regular expression, such as `'('`, fails the run with [`KUBB_INVALID_PLUGIN_OPTIONS`](/docs/5.x/reference/diagnostics#kubb-invalid-plugin-options) before generation.
 
-`exclude` wins over `include`, and the first matching `override` entry merges its `options` over the plugin options. A `schemaName` entry also affects the schemas the matched ones reference, as [Filters](#filters) lists. `Include` and `Exclude` are deprecated aliases of `Filter`.
+`exclude` wins over `include`, and the first matching `override` entry merges its `options` over the plugin options. A `schemaName` entry also affects the schemas the matched ones reference, as [Filters](#filters) lists.
 
 ```typescript [Type definition]
 export type Filter =

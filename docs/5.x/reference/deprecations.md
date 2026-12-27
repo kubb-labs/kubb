@@ -18,7 +18,7 @@ Kubb v6 removes these APIs, which still work in v5.
 
 | Deprecated                                                                                                                                                    | Use instead                                                                  |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| `definePlugin`, `defineParser`                                                                                                                                | `defineExtension` with `kind` `'plugin'` or `'parser'`                       |
+| `definePlugin`                                                                                                                                                | `defineExtension` with `kind: 'plugin'`                                      |
 | `addGenerator`, `setResolver`, `setMacros`, `addMacro`, `createResolver`, `defineResolver`, `defineGenerator`, `toFilePath`, `Resolver`, `assertPluginOption` | The `kubb/kit` exports                                                       |
 | `BuildOutput.driver`                                                                                                                                          | `files`, `input`, `storage`, `kubb.config`                                   |
 | `ctx.driver`                                                                                                                                                  | `schemas`, `getPlugin`, `memo`                                               |
@@ -97,5 +97,6 @@ v6 types a template's `ctx.printer` as possibly `undefined`, as at runtime witho
 | `@kubb/renderer-jsx` | `File.Source`                                             | `Code`, `Raw`, or a JavaScript component |
 | `@kubb/renderer-jsx` | `inline` on `Const`, `Type`, `Function`, `Function.Arrow` | `inline` on the `File`                   |
 | `@kubb/renderer-jsx` | `JSDoc` type                                              | `JSDocNode` from `@kubb/ast`             |
+| `@kubb/adapter-oas`  | `AdapterOasResolvedOptions` type                          | `AdapterOas['resolvedOptions']`          |
 | `@kubb/parser-ts`    | `TsNode` passed to `print` (warns `KUBB_PRINT_TS_NODE`)   | Printed strings                          |
 | `unplugin-kubb`      | `Options` type                                            | `UnpluginKubbOptions`                    |

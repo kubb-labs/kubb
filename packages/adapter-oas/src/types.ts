@@ -260,17 +260,13 @@ export type AdapterOasOptions = {
   macros?: Array<ast.Macro>
 } & Partial<ParserOptions>
 
-/**
- * Adapter options after defaults have been applied.
- */
-export type AdapterOasResolvedOptions = {
+type ResolvedOptions = {
   validate: boolean
   contentType: AdapterOasOptions['contentType']
   server: AdapterOasOptions['server']
   discriminator: NonNullable<AdapterOasOptions['discriminator']>
   enums: NonNullable<AdapterOasOptions['enums']>
   pathParamsCasing: AdapterOasOptions['pathParamsCasing']
-  macros: NonNullable<AdapterOasOptions['macros']>
   dateType: NonNullable<AdapterOasOptions['dateType']>
   integerType: NonNullable<AdapterOasOptions['integerType']>
   unknownType: NonNullable<AdapterOasOptions['unknownType']>
@@ -281,4 +277,9 @@ export type AdapterOasResolvedOptions = {
 /**
  * `@kubb/core` adapter factory type for the OpenAPI adapter.
  */
-export type AdapterOas = AdapterType<'oas', AdapterOasOptions, AdapterOasResolvedOptions, Document>
+export type AdapterOas = AdapterType<'oas', AdapterOasOptions, ResolvedOptions, Document>
+
+/**
+ * @deprecated Use `AdapterOas['resolvedOptions']`. Removed in Kubb v6.
+ */
+export type AdapterOasResolvedOptions = AdapterOas['resolvedOptions']

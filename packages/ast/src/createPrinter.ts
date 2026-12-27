@@ -82,7 +82,7 @@ export type PrinterPartial<TOutput, TOptions extends object> = Partial<{
 }>
 
 /**
- * Generic shape used by `definePrinter`.
+ * Generic shape used by `createPrinter`.
  *
  * - `TName` unique string identifier (e.g. `'zod'`, `'ts'`)
  * - `TOptions` options passed to and stored on the printer instance
@@ -106,7 +106,7 @@ export type PrinterFactoryOptions<TName extends string = string, TOptions extend
  *
  * @example
  * ```ts
- * const printer = definePrinter((options: {}) => ({ name: 'x', options, nodes: {} }))({})
+ * const printer = createPrinter((options: {}) => ({ name: 'x', options, nodes: {} }))({})
  * ```
  */
 export type Printer<T extends PrinterFactoryOptions = PrinterFactoryOptions> = {
@@ -137,7 +137,7 @@ export type Printer<T extends PrinterFactoryOptions = PrinterFactoryOptions> = {
 }
 
 /**
- * Builder function passed to `definePrinter`.
+ * Builder function passed to `createPrinter`.
  *
  * It receives resolved options and returns:
  * - `name`

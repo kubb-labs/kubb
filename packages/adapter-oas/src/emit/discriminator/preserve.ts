@@ -2,7 +2,7 @@ import { ast, enumPrimitive, macroDiscriminatorEnum } from '@kubb/kit'
 import { SCHEMA_REF_PREFIX } from '../../constants.ts'
 import { isComponentSchema, isDiscriminator, isReference } from '../../oas.ts'
 import type { Refs } from '../../refs.ts'
-import type { AdapterOasResolvedOptions, DiscriminatorObject, Document, ReferenceObject, SchemaObject } from '../../types.ts'
+import type { AdapterOas, DiscriminatorObject, Document, ReferenceObject, SchemaObject } from '../../types.ts'
 import type { ParseFn } from '../parseSchema.ts'
 
 export type DiscriminatorValue = string | number | boolean
@@ -455,7 +455,7 @@ export function narrowUnionMembers({
 }: {
   unionMembers: Array<unknown>
   discriminator: DiscriminatorObject | undefined
-  discriminatorMode: AdapterOasResolvedOptions['discriminator']
+  discriminatorMode: AdapterOas['resolvedOptions']['discriminator']
   sharedPropertiesNode: ast.SchemaNode | undefined
   parentType?: unknown
   parse: ParseFn

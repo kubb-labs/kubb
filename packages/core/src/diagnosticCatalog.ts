@@ -91,8 +91,8 @@ const diagnosticCatalog = {
   incompatibleExtension: {
     code: 'KUBB_INCOMPATIBLE_EXTENSION',
     title: 'Incompatible extension',
-    cause: 'A plugin sets `meta.compatibility.kubb` or `meta.compatibility.node` to a range the running Kubb or Node.js version does not satisfy.',
-    fix: 'Upgrade Kubb or Node.js to a version in the range, or install a version of the plugin that supports your current Kubb and Node.js.',
+    cause: 'An extension sets `meta.compatibility.kubb` or `meta.compatibility.node` to a range the running Kubb or Node.js version does not satisfy.',
+    fix: 'Upgrade Kubb or Node.js to a version in the range, or install a version of the extension that supports your current Kubb and Node.js.',
   },
   missingDependency: {
     code: 'KUBB_MISSING_DEPENDENCY',

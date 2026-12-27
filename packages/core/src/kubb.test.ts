@@ -126,15 +126,13 @@ describe('createKubb', () => {
     const words = defineExtension({
       kind: 'parser',
       meta: { name: 'words' },
-      build: () => ({
-        extNames: ['.ts'],
-        parse: () => '',
-        print: () => '',
-        inline: {
-          replaceIdentifiers: (text, replace) => text.replace(/[A-Za-z_$][\w$]*/g, (name) => replace(name) ?? name),
-          wrap: (expression) => `(${expression})`,
-        },
-      }),
+      extNames: ['.ts'],
+      parse: () => '',
+      print: () => '',
+      inline: {
+        replaceIdentifiers: (text, replace) => text.replace(/[A-Za-z_$][\w$]*/g, (name) => replace(name) ?? name),
+        wrap: (expression) => `(${expression})`,
+      },
     })()
 
     const { files, diagnostics } = await createKubb(makeConfig({ plugins: [injector] as unknown as Array<Plugin>, parsers: [words] }), {
@@ -171,7 +169,10 @@ describe('createKubb', () => {
     const parser = defineExtension({
       kind: 'parser',
       meta: { name: 'own' },
-      build: () => ({ extNames: ['.ts'], parse: () => '', print: () => '', inline }),
+      extNames: ['.ts'],
+      parse: () => '',
+      print: () => '',
+      inline,
     })()
 
     const { files } = await createKubb(makeConfig({ plugins: [injector] as unknown as Array<Plugin>, parsers: [parser] }), {
@@ -182,6 +183,26 @@ describe('createKubb', () => {
     expect(files.filter(({ path }) => path.startsWith('/gen/')).map(({ path, sources }) => ({ path, code: sources[0]?.nodes }))).toEqual([
       { path: '/gen/clients/pet.ts', code: [{ kind: 'Text', value: 'type Pet = {}' }] },
     ])
+  })
+
+  it('reports a crash in inline or settle with the extension that threw it', async () => {
+    const crash = (): never => {
+      throw new Error('boom')
+    }
+    const parser = defineExtension({ kind: 'parser', meta: { name: 'own' }, extNames: ['.ts'], parse: () => '', print: () => '', inline: crash })()
+    const config = makeConfig({ parsers: [parser] })
+
+    const { diagnostics } = await createKubb(
+      { ...config, adapter: { ...config.adapter!, settle: async () => crash() } },
+      { hooks: new Hookable<KubbHooks>() },
+    ).safeBuild()
+
+    expect(
+      diagnostics
+        .filter(({ severity }) => severity === 'error')
+        .map(({ code }) => code)
+        .sort(),
+    ).toStrictEqual([Diagnostics.code.adapterFailed, Diagnostics.code.parserFailed])
   })
 
   test('stops mid-build when its signal aborts during parsing', async () => {

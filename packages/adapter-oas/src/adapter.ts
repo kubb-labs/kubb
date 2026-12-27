@@ -15,7 +15,7 @@ import { getOperations, parseOperation } from './operation.ts'
 import { createSchemaParser } from './schemaParser.ts'
 import { createRefs } from './refs.ts'
 import { groupUnsupportedFormats, scanSchema } from './schemaDiagnostics.ts'
-import type { AdapterOas, AdapterOasResolvedOptions, Document, SchemaObject } from './types.ts'
+import type { AdapterOas, Document, SchemaObject } from './types.ts'
 
 /**
  * The `name` of `@kubb/adapter-oas`, used to identify this adapter in a Kubb config.
@@ -53,7 +53,7 @@ function parseInput({ document: { value: document }, options }: Pick<AdapterCont
   return { ...node, schemas: resolveSchemaNodes({ schemas: node.schemas, aliases, discriminatorChildMap }) }
 }
 
-function getMacros({ pathParamsCasing, enums }: Pick<AdapterOasResolvedOptions, 'pathParamsCasing' | 'enums'>): Array<ast.Macro> {
+function getMacros({ pathParamsCasing, enums }: Pick<AdapterOas['resolvedOptions'], 'pathParamsCasing' | 'enums'>): Array<ast.Macro> {
   return [...(pathParamsCasing === 'camelcase' ? [macroCamelCasePathParams] : []), ...(enums === 'root' ? [macroRootEnums] : [])]
 }
 
@@ -141,7 +141,7 @@ function toInputMeta({
   authSchemes,
 }: {
   document: Document
-  server: AdapterOasResolvedOptions['server']
+  server: AdapterOas['resolvedOptions']['server']
   authSchemes: Array<ast.AuthScheme>
 }) {
   return {
@@ -193,13 +193,12 @@ export const adapterOas = defineExtension<AdapterOas>({
     discriminator = 'preserve',
     enums = 'inline',
     pathParamsCasing,
-    macros = [],
     dateType = DEFAULT_PARSER_OPTIONS.dateType,
     integerType = DEFAULT_PARSER_OPTIONS.integerType,
     unknownType = DEFAULT_PARSER_OPTIONS.unknownType,
     enumSuffix = DEFAULT_PARSER_OPTIONS.enumSuffix,
     emptySchemaType = unknownType || DEFAULT_PARSER_OPTIONS.emptySchemaType,
-  }) => ({ validate, contentType, server, discriminator, enums, pathParamsCasing, macros, dateType, integerType, unknownType, emptySchemaType, enumSuffix }),
+  }) => ({ validate, contentType, server, discriminator, enums, pathParamsCasing, dateType, integerType, unknownType, emptySchemaType, enumSuffix }),
   match: (value) => 'openapi' in value || 'swagger' in value,
   upgrade: upgradeDocument,
   validate: ({ document, throwOnError }) => validateDocument(document.value, { throwOnError }),

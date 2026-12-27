@@ -3,12 +3,12 @@ import { ast, type FileNode, type InlineLanguage, type InputMeta, type InputNode
 import { Diagnostics } from './diagnostics.ts'
 import type { Diagnostic, DiagnosticError, DiagnosticLocation, ProblemDiagnostic } from './diagnostics.ts'
 import type { PluginVisitContext } from './definePlugin.ts'
-import type { InlineResult, Parser } from './defineParser.ts'
+import type { InlineResult, Parser } from './parser.ts'
 import type { KubbPluginSetupContext, Plugin, PluginName, ResolvePluginOptions, Group, NormalizedPlugin, Output, PluginType } from './definePlugin.ts'
 import { normalizeOutput } from './definePlugin.ts'
-import { checkCompatibility, checkDependencies, resolveMeta } from './defineExtension.ts'
+import { checkCompatibility, checkDependencies, type ExtensionKind, resolveMeta } from './defineExtension.ts'
 import { kubbContext, withContext } from './composables.ts'
-import { FileManager } from './fileManager.ts'
+import { FileManager, runParser } from './fileManager.ts'
 import { createMemo, type Memo } from './memo.ts'
 import type { Lockfile } from './lockfile.ts'
 import type { SharedSchemas } from './detectSharedSchemas.ts'
@@ -118,21 +118,22 @@ function assertFilter({ filter, option, pluginName }: { filter: unknown; option:
   }
 }
 
+const exampleFactory: Record<ExtensionKind, string> = { plugin: 'pluginTs()', adapter: 'adapterOas()', parser: 'parserTs()' }
+
 /**
- * Throws `KUBB_INVALID_PLUGIN_OPTIONS` when a `plugins` entry is not a plugin object, such as a
+ * Throws `KUBB_INVALID_PLUGIN_OPTIONS` when an extension in the config is not an object, such as a
  * factory passed without calling it.
  */
-function assertPluginEntry(entry: unknown, index: number): asserts entry is Plugin {
-  if (typeof entry === 'object' && entry !== null) return
+function assertExtension({ extension, kind, path }: { extension: unknown; kind: ExtensionKind; path: string }): void {
+  if (typeof extension === 'object' && extension !== null) return
 
-  const name = typeof entry === 'function' ? entry.name || 'pluginName' : undefined
+  const name = typeof extension === 'function' ? extension.name || `${kind}Name` : undefined
+  const expected = kind === 'adapter' ? 'an adapter' : `a ${kind}`
   throw new Diagnostics.Error({
     code: Diagnostics.code.invalidPluginOptions,
     severity: 'error',
-    message: name
-      ? `plugins[${index}] is a function ("${name}"), not a plugin.`
-      : `plugins[${index}] is ${entry === null ? 'null' : typeof entry}, not a plugin.`,
-    help: name ? `Call it: ${name}()` : 'Pass the result of a plugin factory, for example `pluginTs()`, or remove the entry.',
+    message: name ? `${path} is a function ("${name}"), not ${expected}.` : `${path} is ${extension === null ? 'null' : typeof extension}, not ${expected}.`,
+    help: name ? `Call it: ${name}()` : `Pass the result of ${expected} factory, for example \`${exampleFactory[kind]}\`, or remove the entry.`,
     location: { kind: 'config' },
   })
 }
@@ -216,15 +217,21 @@ export class Driver {
    */
   async setup() {
     this.options.signal?.throwIfAborted()
-    for (const extension of [this.config.adapter, ...this.config.parsers]) {
-      if (extension?.meta) checkCompatibility(extension.meta)
+    const { adapter, parsers } = this.config
+    if (adapter) {
+      assertExtension({ extension: adapter, kind: 'adapter', path: 'adapter' })
+      if (adapter.meta) checkCompatibility(adapter.meta, 'adapter')
+    }
+    for (const [index, parser] of parsers.entries()) {
+      assertExtension({ extension: parser, kind: 'parser', path: `parsers[${index}]` })
+      if (parser.meta) checkCompatibility(parser.meta, 'parser')
     }
 
     // Plugins are keyed by name, so a second entry with the same name would silently replace the first.
     const names = new Set<string>()
     const normalized = this.#sortPlugins(
       this.config.plugins.map((rawPlugin, index) => {
-        assertPluginEntry(rawPlugin, index)
+        assertExtension({ extension: rawPlugin, kind: 'plugin', path: `plugins[${index}]` })
         if (rawPlugin.meta) checkCompatibility(rawPlugin.meta)
 
         const meta = resolveMeta(rawPlugin)
@@ -527,17 +534,27 @@ export class Driver {
             config,
           })
 
-          await this.adapter?.settle?.()
+          await this.#settleAdapter()
           await hooks.callHook('kubb:build:end', { files: this.fileManager.files, config, outputDir: outputRoot })
 
           return { diagnostics: Diagnostics.dedupe(this.#withoutIgnored(diagnostics)) }
         } catch (caughtError) {
-          await this.adapter?.settle?.()
+          await this.#settleAdapter()
           diagnostics.push(Diagnostics.from(caughtError))
           return { diagnostics: Diagnostics.dedupe(this.#withoutIgnored(diagnostics)) }
         }
       },
     )
+  }
+
+  // Reports a crash instead of throwing it, since a failed build settles the adapter too.
+  async #settleAdapter(): Promise<void> {
+    if (!this.adapter?.settle) return
+    try {
+      await this.adapter.settle()
+    } catch (error) {
+      Diagnostics.report(Diagnostics.fromExtension(error, { kind: 'adapter', extension: this.adapter }))
+    }
   }
 
   /**
@@ -556,7 +573,8 @@ export class Driver {
     }
 
     for (const parser of new Set(parsers.values())) {
-      if (typeof parser.inline === 'function') add(parser.inline(all))
+      const { inline } = parser
+      if (typeof inline === 'function') add(runParser(parser, () => inline.call(parser, all)))
     }
     // Deprecated: a file whose parser's `inline` is an `InlineLanguage` object goes through the shared resolver, with the
     // virtual files it reads. Removed in Kubb v6, with `languageOf` below.

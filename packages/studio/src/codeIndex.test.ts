@@ -174,8 +174,16 @@ describe('CodeIndexer', async () => {
     ])
   })
 
-  it('places no declaration when the parser of the file has no find', async () => {
-    const { declarations } = await index(petFiles(), { withParsers: [{ extNames: ['.ts'] } as unknown as Parser] })
+  it.each([
+    ['has no find', undefined],
+    [
+      'crashes in find',
+      () => {
+        throw new Error('boom')
+      },
+    ],
+  ])('places no declaration when the parser of the file %s', async (_label, find) => {
+    const { declarations } = await index(petFiles(), { withParsers: [{ extNames: ['.ts'], find } as unknown as Parser] })
 
     expect(declarations).toEqual([{ name: 'Pet', pointer: '#/components/schemas/Pet', path: 'src/gen/Pet.ts' }])
   })

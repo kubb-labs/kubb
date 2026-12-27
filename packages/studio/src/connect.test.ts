@@ -251,7 +251,9 @@ describe('the handshake', () => {
     const parser = defineExtension({
       kind: 'parser',
       meta: { name: 'typescript' },
-      build: () => ({ extNames: ['.ts'], parse: () => '', print: () => '' }),
+      extNames: ['.ts'],
+      parse: () => '',
+      print: () => '',
     })({ indent: 2, format: () => '' })
     const { runner } = await connectStudio({ loadConfigs: async () => [{ ...projectConfig(), parsers: [parser] }] })
 

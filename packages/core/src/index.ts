@@ -8,7 +8,6 @@ export { logLevel } from './generationResult.ts'
 export { type PrintSummaryOptions, printSummary } from './summary/printSummary.ts'
 export { createRenderer } from './createRenderer.ts'
 export { createStorage } from './createStorage.ts'
-export { defineParser } from './defineParser.ts'
 export { assertPluginOption, definePlugin } from './definePlugin.ts'
 export { Driver, KubbDriver } from './driver.ts'
 export { checkoutGitInput } from './gitInput.ts'
@@ -82,7 +81,7 @@ export type {
   RegistryIndex,
 } from './manifest.ts'
 export type { Memo, MemoKey, MemoValue } from './memo.ts'
-export type { InlineHook, InlineResult, Parser, ParserDefinition, ParserFactory } from './defineParser.ts'
+export type { InlineHook, InlineResult, Parser, ParserDefinition, ParserFactory } from './parser.ts'
 export type {
   Exclude,
   Filter,

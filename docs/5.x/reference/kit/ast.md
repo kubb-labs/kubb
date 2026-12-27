@@ -177,13 +177,12 @@ ast.ref.mergeSchema(petRef).description // 'The owner pet', from the ref
 
 ## `ast.file` {#ast-file}
 
-| Helper                     | Returns                                                                                                                                                              |
-| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ast.file.getNames`        | The names an `ImportNode` or `ExportNode` brings across                                                                                                              |
-| `ast.file.getSpace`        | Whether a `SourceNode` is a `'type'` or a `'value'`                                                                                                                  |
-| `ast.file.isExported`      | Whether a `SourceNode` is an exported declaration                                                                                                                    |
-| `ast.file.getRelativePath` | The `./`- or `../`-prefixed module specifier that imports one file path from another                                                                                 |
-| `ast.file.inline`          | Deprecated. `{ files, virtualPaths, problems }`, with virtual-file imports inlined. Give the [parser](/docs/5.x/reference/kit/parsers) an `inline` function instead. |
+| Helper                     | Returns                                                                              |
+| -------------------------- | ------------------------------------------------------------------------------------ |
+| `ast.file.getNames`        | The names an `ImportNode` or `ExportNode` brings across                              |
+| `ast.file.getSpace`        | Whether a `SourceNode` is a `'type'` or a `'value'`                                  |
+| `ast.file.isExported`      | Whether a `SourceNode` is an exported declaration                                    |
+| `ast.file.getRelativePath` | The `./`- or `../`-prefixed module specifier that imports one file path from another |
 
 ## `ast.mediaType` and `ast.http` {#ast-media-type}
 
