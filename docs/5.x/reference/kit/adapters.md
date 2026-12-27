@@ -90,7 +90,7 @@ it('keeps the tree of the spec', async () => {
 })
 ```
 
-A `Tree` schema that references itself gives this summary, written as YAML:
+The summary has three parts: `meta`, `schemas` and `operations`. This is the `schemas` part for a `Tree` schema that references itself, written as YAML:
 
 ```yaml
 schemas:
