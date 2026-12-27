@@ -1,7 +1,7 @@
 import { configProblem, INVALID_CONFIG_HELP } from '@internals/utils'
 import type { ast } from '@kubb/ast'
 import { type Config, Diagnostics, assertPluginOption as coreAssertPluginOption } from '@kubb/core'
-import { findInputProblems } from './inputRules.ts'
+import { createInputChecker } from './inputRules.ts'
 
 const MAX_LISTED_PROBLEMS = 20
 
@@ -43,7 +43,7 @@ export function assertValidConfig(config: Pick<Config, 'output'>): void {
  * ```
  */
 export function assertValidInput(input: ast.InputNode): void {
-  const problems = findInputProblems(input)
+  const problems = createInputChecker(input).findProblems()
   if (!problems.length) return
 
   const listed = problems.slice(0, MAX_LISTED_PROBLEMS).map((problem) => `- ${problem}`)

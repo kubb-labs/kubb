@@ -22,27 +22,6 @@ function findRepeated(values: Array<string>): Array<string> {
   return [...repeated]
 }
 
-function findUnnamedSchemas({ schemas }: ast.InputNode): Array<string> {
-  return schemas.flatMap(({ name }, index) => (name ? [] : [`The schema at \`schemas[${index}]\` has no \`name\`.`]))
-}
-
-function findRepeatedSchemas({ schemas }: ast.InputNode): Array<string> {
-  const names = schemas.flatMap((schema) => schema.name ?? [])
-
-  return findRepeated(names).map((name) => `Schema \`${name}\` is in \`schemas\` more than once.`)
-}
-
-function findRepeatedKeys({ operations }: ast.InputNode): Array<string> {
-  return operations.flatMap(({ operationId, parameters, responses }) => {
-    const keys = [
-      ...parameters.map((parameter) => `${parameter.in} parameter \`${parameter.name}\``),
-      ...responses.map((response) => `response \`${response.statusCode}\``),
-    ]
-
-    return findRepeated(keys).map((key) => `Operation \`${operationId}\` has the ${key} more than once.`)
-  })
-}
-
 function describeOpaqueValue(value: unknown): string | null {
   if (opaqueTypes.has(typeof value)) return `a ${typeof value}`
   if (!isRecord(value) || value instanceof Date) return null
@@ -55,16 +34,6 @@ function describeOpaqueValue(value: unknown): string | null {
 
 function isRef(value: unknown): value is ast.RefSchemaNode {
   return isRecord(value) && value.kind === ast.node.kinds.schema && value.type === ast.schema.types.ref
-}
-
-function describeProblem({ value, isData, names }: Pick<Place, 'value' | 'isData'> & { names: Set<unknown> }): string | null {
-  const opaque = describeOpaqueValue(value)
-  if (opaque) return `holds ${opaque}, which is not plain data`
-  if (isData || !isRef(value)) return null
-  const target = ast.ref.getName(value)
-  if (target === null) return 'is a ref without a target'
-
-  return names.has(target) ? null : `references \`${target}\`, which is not in \`schemas\``
 }
 
 function getLabel({ item, index }: { item: unknown; index: string }): string {
@@ -83,37 +52,80 @@ function listChildren({ value, path, isData }: Place & { value: object }): Array
   }))
 }
 
-function findBrokenValues(input: ast.InputNode): Array<string> {
-  const names = new Set<unknown>(input.schemas.map(({ name }) => name))
-  const problems: Array<string> = []
-  const ancestors = new Set<unknown>()
+class InputChecker {
+  readonly #input: ast.InputNode
+  readonly #names: Set<unknown>
+  readonly #ancestors = new Set<unknown>()
   // One object can be both a node and copied data, and only the walk as a node checks its refs.
-  const doneAsNode = new Set<unknown>()
-  const doneAsData = new Set<unknown>()
+  readonly #doneAsNode = new Set<unknown>()
+  readonly #doneAsData = new Set<unknown>()
 
-  function walk(place: Place): void {
-    const { value, path, isData } = place
-    const done = isData ? doneAsData : doneAsNode
-    const problem = ancestors.has(value) ? 'points back at a node that holds it' : describeProblem({ value, isData, names })
-    if (problem) problems.push(`\`${path}\` ${problem}.`)
-    if (problem || typeof value !== 'object' || value === null || done.has(value)) return
-
-    ancestors.add(value)
-    for (const child of listChildren({ ...place, value })) walk(child)
-    ancestors.delete(value)
-    done.add(value)
+  constructor(input: ast.InputNode) {
+    this.#input = input
+    this.#names = new Set(input.schemas.map(({ name }) => name))
   }
 
-  walk({ value: input.schemas, path: 'schemas', isData: false })
-  walk({ value: input.operations, path: 'operations', isData: false })
-  walk({ value: input.meta, path: 'meta', isData: true })
+  findProblems(): Array<string> {
+    const { schemas, operations, meta } = this.#input
 
-  return problems
+    return [
+      ...this.#checkNames(),
+      ...this.#checkOperations(),
+      ...this.#walk({ value: schemas, path: 'schemas', isData: false }),
+      ...this.#walk({ value: operations, path: 'operations', isData: false }),
+      ...this.#walk({ value: meta, path: 'meta', isData: true }),
+    ]
+  }
+
+  #checkNames(): Array<string> {
+    const { schemas } = this.#input
+    const unnamed = schemas.flatMap(({ name }, index) => (name ? [] : [`The schema at \`schemas[${index}]\` has no \`name\`.`]))
+    const repeated = findRepeated(schemas.flatMap(({ name }) => name ?? []))
+
+    return [...unnamed, ...repeated.map((name) => `Schema \`${name}\` is in \`schemas\` more than once.`)]
+  }
+
+  #checkOperations(): Array<string> {
+    return this.#input.operations.flatMap(({ operationId, parameters, responses }) => {
+      const keys = [
+        ...parameters.map((parameter) => `${parameter.in} parameter \`${parameter.name}\``),
+        ...responses.map((response) => `response \`${response.statusCode}\``),
+      ]
+
+      return findRepeated(keys).map((key) => `Operation \`${operationId}\` has the ${key} more than once.`)
+    })
+  }
+
+  #walk(place: Place): Array<string> {
+    const { value, path, isData } = place
+    const done = isData ? this.#doneAsData : this.#doneAsNode
+    const problem = this.#describeProblem(place)
+    if (problem) return [`\`${path}\` ${problem}.`]
+    if (typeof value !== 'object' || value === null || done.has(value)) return []
+
+    this.#ancestors.add(value)
+    const problems = listChildren({ ...place, value }).flatMap((child) => this.#walk(child))
+    this.#ancestors.delete(value)
+    done.add(value)
+
+    return problems
+  }
+
+  #describeProblem({ value, isData }: Place): string | null {
+    if (this.#ancestors.has(value)) return 'points back at a node that holds it'
+    const opaque = describeOpaqueValue(value)
+    if (opaque) return `holds ${opaque}, which is not plain data`
+    if (isData || !isRef(value)) return null
+    const target = ast.ref.getName(value)
+    if (target === null) return 'is a ref without a target'
+
+    return this.#names.has(target) ? null : `references \`${target}\`, which is not in \`schemas\``
+  }
 }
 
 /**
- * Lists everything in an adapter's `InputNode` that a plugin cannot rely on, one sentence per problem.
+ * Creates a checker that lists everything in an adapter's `InputNode` that a plugin cannot rely on, one sentence per problem.
  */
-export function findInputProblems(input: ast.InputNode): Array<string> {
-  return [findUnnamedSchemas, findRepeatedSchemas, findRepeatedKeys, findBrokenValues].flatMap((rule) => rule(input))
+export function createInputChecker(input: ast.InputNode): InputChecker {
+  return new InputChecker(input)
 }
