@@ -1,29 +1,29 @@
 import { isRecord } from '@internals/utils'
 import { ast } from '@kubb/ast'
-import { literalFields, nodeKinds } from './utils/nodes.ts'
+import { dataFields, isNode } from './utils/nodes.ts'
 
-type Place = {
+type Entry = {
   value: unknown
   path: string
   // Whether the value is copied data, in which nothing is a node.
   isData: boolean
 }
 
-const opaqueTypes = new Set(['function', 'symbol', 'bigint'])
+const nonDataTypes = new Set(['function', 'symbol', 'bigint'])
 
-function findRepeated(values: Array<string>): Array<string> {
+function findDuplicates(values: Array<string>): Array<string> {
   const seen = new Set<string>()
-  const repeated = new Set<string>()
+  const duplicates = new Set<string>()
   for (const value of values) {
-    if (seen.has(value)) repeated.add(value)
+    if (seen.has(value)) duplicates.add(value)
     seen.add(value)
   }
 
-  return [...repeated]
+  return [...duplicates]
 }
 
-function describeOpaqueValue(value: unknown): string | null {
-  if (opaqueTypes.has(typeof value)) return `a ${typeof value}`
+function describeNonData(value: unknown): string | null {
+  if (nonDataTypes.has(typeof value)) return `a ${typeof value}`
   if (!isRecord(value) || value instanceof Date) return null
   const prototype = Object.getPrototypeOf(value)
   // An object from another realm has its own `Object.prototype`, so check the end of the chain instead of comparing.
@@ -42,47 +42,45 @@ function getLabel({ item, index }: { item: unknown; index: string }): string {
   return typeof label === 'string' && label ? label : index
 }
 
-function listChildren({ value, path, isData }: Place & { value: object }): Array<Place> {
-  const isNode = 'kind' in value && nodeKinds.has(value.kind)
-
+function listChildren({ value, path, isData }: Entry & { value: object }): Array<Entry> {
   return Object.entries(value).map(([key, child]) => ({
     value: child,
     path: Array.isArray(value) ? `${path}[${isData ? key : getLabel({ item: child, index: key })}]` : `${path}.${key}`,
-    isData: isData || (isNode && literalFields.has(key)),
+    isData: isData || (isNode(value) && dataFields.has(key)),
   }))
 }
 
 class InputChecker {
   readonly #input: ast.InputNode
-  readonly #names: Set<unknown>
+  readonly #schemaNames: Set<unknown>
   readonly #ancestors = new Set<unknown>()
-  // One object can be both a node and copied data, and only the walk as a node checks its refs.
-  readonly #doneAsNode = new Set<unknown>()
-  readonly #doneAsData = new Set<unknown>()
+  // One object can be both a node and copied data, and only the check as a node looks at its refs.
+  readonly #checkedAsNode = new Set<unknown>()
+  readonly #checkedAsData = new Set<unknown>()
 
   constructor(input: ast.InputNode) {
     this.#input = input
-    this.#names = new Set(input.schemas.map(({ name }) => name))
+    this.#schemaNames = new Set(input.schemas.map(({ name }) => name))
   }
 
   findProblems(): Array<string> {
     const { schemas, operations, meta } = this.#input
 
     return [
-      ...this.#checkNames(),
+      ...this.#checkSchemas(),
       ...this.#checkOperations(),
-      ...this.#walk({ value: schemas, path: 'schemas', isData: false }),
-      ...this.#walk({ value: operations, path: 'operations', isData: false }),
-      ...this.#walk({ value: meta, path: 'meta', isData: true }),
+      ...this.#checkValue({ value: schemas, path: 'schemas', isData: false }),
+      ...this.#checkValue({ value: operations, path: 'operations', isData: false }),
+      ...this.#checkValue({ value: meta, path: 'meta', isData: true }),
     ]
   }
 
-  #checkNames(): Array<string> {
+  #checkSchemas(): Array<string> {
     const { schemas } = this.#input
     const unnamed = schemas.flatMap(({ name }, index) => (name ? [] : [`The schema at \`schemas[${index}]\` has no \`name\`.`]))
-    const repeated = findRepeated(schemas.flatMap(({ name }) => name ?? []))
+    const duplicates = findDuplicates(schemas.flatMap(({ name }) => name ?? []))
 
-    return [...unnamed, ...repeated.map((name) => `Schema \`${name}\` is in \`schemas\` more than once.`)]
+    return [...unnamed, ...duplicates.map((name) => `Schema \`${name}\` is in \`schemas\` more than once.`)]
   }
 
   #checkOperations(): Array<string> {
@@ -92,34 +90,34 @@ class InputChecker {
         ...responses.map((response) => `response \`${response.statusCode}\``),
       ]
 
-      return findRepeated(keys).map((key) => `Operation \`${operationId}\` has the ${key} more than once.`)
+      return findDuplicates(keys).map((key) => `Operation \`${operationId}\` has the ${key} more than once.`)
     })
   }
 
-  #walk(place: Place): Array<string> {
-    const { value, path, isData } = place
-    const done = isData ? this.#doneAsData : this.#doneAsNode
-    const problem = this.#describeProblem(place)
+  #checkValue(entry: Entry): Array<string> {
+    const { value, path, isData } = entry
+    const checked = isData ? this.#checkedAsData : this.#checkedAsNode
+    const problem = this.#describeProblem(entry)
     if (problem) return [`\`${path}\` ${problem}.`]
-    if (typeof value !== 'object' || value === null || done.has(value)) return []
+    if (typeof value !== 'object' || value === null || checked.has(value)) return []
 
     this.#ancestors.add(value)
-    const problems = listChildren({ ...place, value }).flatMap((child) => this.#walk(child))
+    const problems = listChildren({ ...entry, value }).flatMap((child) => this.#checkValue(child))
     this.#ancestors.delete(value)
-    done.add(value)
+    checked.add(value)
 
     return problems
   }
 
-  #describeProblem({ value, isData }: Place): string | null {
+  #describeProblem({ value, isData }: Entry): string | null {
     if (this.#ancestors.has(value)) return 'points back at a node that holds it'
-    const opaque = describeOpaqueValue(value)
-    if (opaque) return `holds ${opaque}, which is not plain data`
+    const nonData = describeNonData(value)
+    if (nonData) return `holds ${nonData}, which is not plain data`
     if (isData || !isRef(value)) return null
     const target = ast.ref.getName(value)
     if (target === null) return 'is a ref without a target'
 
-    return this.#names.has(target) ? null : `references \`${target}\`, which is not in \`schemas\``
+    return this.#schemaNames.has(target) ? null : `references \`${target}\`, which is not in \`schemas\``
   }
 }
 

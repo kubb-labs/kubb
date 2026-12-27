@@ -225,7 +225,7 @@ const diagnosticCatalog = {
     code: 'KUBB_INVALID_INPUT_NODE',
     title: 'Invalid input node',
     cause:
-      'The tree an adapter returned breaks a rule that plugins rely on, such as a ref to a schema that is not in `schemas`. Only `assertValidInput` from `kubb/kit` reports it, in the tests of an adapter.',
+      'The tree an adapter returned breaks a rule that plugins rely on, such as a ref to a schema that is not in `schemas`. Only `assertValidInputNode` from `kubb/kit` reports it, in the tests of an adapter.',
     fix: 'Fix the `parse` method of the adapter. The message lists the first 20 problems and where each one is.',
   },
   invalidPluginOptions: {

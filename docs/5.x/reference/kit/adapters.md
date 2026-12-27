@@ -55,17 +55,17 @@ export const adapterCustom = defineExtension<AdapterFactoryOptions<'custom', { s
 
 ## Test an adapter {#test-an-adapter}
 
-`assertValidInput(node)` throws [`KUBB_INVALID_INPUT_NODE`](/docs/5.x/reference/diagnostics#kubb-invalid-input-node) when the tree breaks a rule plugins rely on. Call it in the tests of your adapter, on the `node` from `parse`. A build does not run it. The `parse` in the example above ignores its source, so make it read the spec before you use these tests.
+`assertValidInputNode(node)` throws [`KUBB_INVALID_INPUT_NODE`](/docs/5.x/reference/diagnostics#kubb-invalid-input-node) when the tree breaks a rule plugins rely on. Call it in the tests of your adapter, on the `node` from `parse`. A build does not run it. The `parse` in the example above ignores its source, so make it read the spec before you use these tests.
 
 ```typescript [adapterCustom.test.ts]
-import { assertValidInput } from 'kubb/kit'
+import { assertValidInputNode } from 'kubb/kit'
 import { expect, it } from 'vitest'
 import { adapterCustom } from './adapterCustom.ts'
 
 it('returns a tree plugins can read', async () => {
   const { node } = await adapterCustom().parse({ type: 'path', path: './mocks/spec.yaml' })
 
-  expect(() => assertValidInput(node)).not.toThrow()
+  expect(() => assertValidInputNode(node)).not.toThrow()
 })
 ```
 
@@ -76,17 +76,17 @@ It checks these rules, and the message lists the first 20 problems:
 - An operation has each parameter once per location, and each response status once.
 - The tree is plain data without loops: objects, arrays, strings, numbers, booleans, `null`, and dates.
 
-`summarizeInput(node)` turns the tree into a short plain object for a snapshot. One spec file with a case per rule of your adapter then covers `parse`, and a change to a field that the summary shows appears as a diff.
+`summarizeInputNode(node)` turns the tree into a short plain object for a snapshot. One spec file with a case per rule of your adapter then covers `parse`, and a change to a field that the summary shows appears as a diff.
 
 ```typescript [adapterCustom.test.ts]
-import { summarizeInput } from 'kubb/kit'
+import { summarizeInputNode } from 'kubb/kit'
 import { expect, it } from 'vitest'
 import { adapterCustom } from './adapterCustom.ts'
 
 it('keeps the tree of the spec', async () => {
   const { node } = await adapterCustom().parse({ type: 'path', path: './mocks/spec.yaml' })
 
-  expect(summarizeInput(node)).toMatchSnapshot()
+  expect(summarizeInputNode(node)).toMatchSnapshot()
 })
 ```
 

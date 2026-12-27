@@ -1,7 +1,7 @@
 import { ast } from '@kubb/ast'
 import { Diagnostics } from '@kubb/core'
 import { describe, expect, it } from 'vitest'
-import { assertValidConfig, assertValidInput } from './asserts.ts'
+import { assertValidConfig, assertValidInputNode } from './asserts.ts'
 
 describe('assertValidConfig', () => {
   it('accepts a config with an output path and known tools', () => {
@@ -34,42 +34,42 @@ function refTo(name: string): ast.SchemaNode {
   return createSchema({ type: 'ref', name, ref: `#/components/schemas/${name}` })
 }
 
-describe('assertValidInput', () => {
+describe('assertValidInputNode', () => {
   it('accepts an empty tree', () => {
-    expect(() => assertValidInput(createInput())).not.toThrow()
+    expect(() => assertValidInputNode(createInput())).not.toThrow()
   })
 
   it('accepts a schema that references itself', () => {
     const parent = createProperty({ name: 'parent', required: false, schema: refTo('Pet') })
 
-    expect(() => assertValidInput(createInput({ schemas: [makeSchema({ properties: [parent] })] }))).not.toThrow()
+    expect(() => assertValidInputNode(createInput({ schemas: [makeSchema({ properties: [parent] })] }))).not.toThrow()
   })
 
   it('accepts a ref to a renamed schema', () => {
     const renamed = createSchema({ type: 'ref', name: 'Pet', ref: '#/components/schemas/Pet', targetName: 'PetSchema' })
     const owner = makeSchema({ name: 'Owner', properties: [createProperty({ name: 'pet', required: true, schema: renamed })] })
 
-    expect(() => assertValidInput(createInput({ schemas: [makeSchema({ name: 'PetSchema' }), owner] }))).not.toThrow()
+    expect(() => assertValidInputNode(createInput({ schemas: [makeSchema({ name: 'PetSchema' }), owner] }))).not.toThrow()
   })
 
   it('accepts a date as a value, since YAML reads one', () => {
     const born = createProperty({ name: 'born', required: true, schema: createSchema({ type: 'string', default: new Date(0) }) })
 
-    expect(() => assertValidInput(createInput({ schemas: [makeSchema({ properties: [born] })] }))).not.toThrow()
+    expect(() => assertValidInputNode(createInput({ schemas: [makeSchema({ properties: [born] })] }))).not.toThrow()
   })
 
   it('accepts a default value that looks like a ref', () => {
-    expect(() => assertValidInput(createInput({ schemas: [makeSchema({ default: refTo('Missing') })] }))).not.toThrow()
+    expect(() => assertValidInputNode(createInput({ schemas: [makeSchema({ default: refTo('Missing') })] }))).not.toThrow()
   })
 
   it('accepts a default value whose items have an object as name', () => {
-    expect(() => assertValidInput(createInput({ schemas: [makeSchema({ default: [{ name: { toString: null } }] })] }))).not.toThrow()
+    expect(() => assertValidInputNode(createInput({ schemas: [makeSchema({ default: [{ name: { toString: null } }] })] }))).not.toThrow()
   })
 
   it('throws KUBB_INVALID_INPUT_NODE with every problem in the message', () => {
     const input = createInput({ schemas: [makeSchema({ name: undefined }), makeSchema(), makeSchema()] })
 
-    expect(() => assertValidInput(input)).toThrow(
+    expect(() => assertValidInputNode(input)).toThrow(
       expect.objectContaining({
         diagnostic: expect.objectContaining({
           code: Diagnostics.code.invalidInputNode,
@@ -84,7 +84,7 @@ describe('assertValidInput', () => {
   })
 
   it('reports a schema without a name', () => {
-    expect(() => assertValidInput(createInput({ schemas: [makeSchema({ name: undefined })] }))).toThrow('The schema at `schemas[0]` has no `name`.')
+    expect(() => assertValidInputNode(createInput({ schemas: [makeSchema({ name: undefined })] }))).toThrow('The schema at `schemas[0]` has no `name`.')
   })
 
   it('reports a ref to a schema that is not in the tree', () => {
@@ -92,8 +92,8 @@ describe('assertValidInput', () => {
     const response = createResponse({ statusCode: '200', schema: createSchema({ type: 'array', items: [refTo('Order')] }) })
     const input = createInput({ schemas: [makeSchema({ properties: [owner] })], operations: [makeOperation({ responses: [response] })] })
 
-    expect(() => assertValidInput(input)).toThrow('`schemas[Pet].properties[owner].schema` references `User`, which is not in `schemas`.')
-    expect(() => assertValidInput(input)).toThrow(
+    expect(() => assertValidInputNode(input)).toThrow('`schemas[Pet].properties[owner].schema` references `User`, which is not in `schemas`.')
+    expect(() => assertValidInputNode(input)).toThrow(
       '`operations[listPets].responses[0].content[0].schema.items[Order]` references `Order`, which is not in `schemas`.',
     )
   })
@@ -102,19 +102,21 @@ describe('assertValidInput', () => {
     const owner = createProperty({ name: 'owner', required: true, schema: refTo('User') })
     const input = createInput({ schemas: [makeSchema({ name: '', properties: [owner] })] })
 
-    expect(() => assertValidInput(input)).toThrow('`schemas[0].properties[owner].schema` references `User`, which is not in `schemas`.')
+    expect(() => assertValidInputNode(input)).toThrow('`schemas[0].properties[owner].schema` references `User`, which is not in `schemas`.')
   })
 
   it('reports a dangling ref in a schema that is also a default value', () => {
     const shared = makeSchema({ name: 'Shared', properties: [createProperty({ name: 'owner', required: true, schema: refTo('User') })] })
 
-    expect(() => assertValidInput(createInput({ schemas: [makeSchema({ default: shared }), shared] }))).toThrow('references `User`, which is not in `schemas`.')
+    expect(() => assertValidInputNode(createInput({ schemas: [makeSchema({ default: shared }), shared] }))).toThrow(
+      'references `User`, which is not in `schemas`.',
+    )
   })
 
   it('reports a ref without a target', () => {
     const owner = createProperty({ name: 'owner', required: true, schema: createSchema({ type: 'ref' }) })
 
-    expect(() => assertValidInput(createInput({ schemas: [makeSchema({ properties: [owner] })] }))).toThrow(
+    expect(() => assertValidInputNode(createInput({ schemas: [makeSchema({ properties: [owner] })] }))).toThrow(
       '`schemas[Pet].properties[owner].schema` is a ref without a target.',
     )
   })
@@ -126,7 +128,7 @@ describe('assertValidInput', () => {
     ['patternProperties', makeSchema({ patternProperties: { default: refTo('Missing') } })],
     ['memberOf', createSchema({ type: 'enum', name: 'Pet', enumValues: ['cat'], memberOf: refTo('Missing') as ast.RefSchemaNode })],
   ])('reports a dangling ref in %s', (_field, schema) => {
-    expect(() => assertValidInput(createInput({ schemas: [schema] }))).toThrow('references `Missing`, which is not in `schemas`.')
+    expect(() => assertValidInputNode(createInput({ schemas: [schema] }))).toThrow('references `Missing`, which is not in `schemas`.')
   })
 
   it('reports a dangling ref in a parameter, a request body and a response header', () => {
@@ -136,9 +138,9 @@ describe('assertValidInput', () => {
     const ok = createResponse({ statusCode: '200', headers: [trace] })
     const input = createInput({ operations: [makeOperation({ parameters: [filter], requestBody, responses: [ok] })] })
 
-    expect(() => assertValidInput(input)).toThrow('references `Filter`')
-    expect(() => assertValidInput(input)).toThrow('references `Trace`')
-    expect(() => assertValidInput(input)).toThrow('references `Body`')
+    expect(() => assertValidInputNode(input)).toThrow('references `Filter`')
+    expect(() => assertValidInputNode(input)).toThrow('references `Trace`')
+    expect(() => assertValidInputNode(input)).toThrow('references `Body`')
   })
 
   it('reports a parameter and a response that an operation has twice', () => {
@@ -146,21 +148,21 @@ describe('assertValidInput', () => {
     const ok = createResponse({ statusCode: '200' })
     const input = createInput({ operations: [makeOperation({ parameters: [limit, limit], responses: [ok, ok] })] })
 
-    expect(() => assertValidInput(input)).toThrow('Operation `listPets` has the query parameter `limit` more than once.')
-    expect(() => assertValidInput(input)).toThrow('Operation `listPets` has the response `200` more than once.')
+    expect(() => assertValidInputNode(input)).toThrow('Operation `listPets` has the query parameter `limit` more than once.')
+    expect(() => assertValidInputNode(input)).toThrow('Operation `listPets` has the response `200` more than once.')
   })
 
   it('keeps two parameters with one name in different places', () => {
     const inQuery = createParameter({ name: 'id', in: 'query', schema: createSchema({ type: 'string' }) })
     const inPath = createParameter({ name: 'id', in: 'path', schema: createSchema({ type: 'string' }) })
 
-    expect(() => assertValidInput(createInput({ operations: [makeOperation({ parameters: [inQuery, inPath] })] }))).not.toThrow()
+    expect(() => assertValidInputNode(createInput({ operations: [makeOperation({ parameters: [inQuery, inPath] })] }))).not.toThrow()
   })
 
   it('accepts a tree without pointers, since an adapter may read no document', () => {
     const input = createInput({ schemas: [makeSchema({ pointer: undefined })], operations: [makeOperation({ pointer: undefined })] })
 
-    expect(() => assertValidInput(input)).not.toThrow()
+    expect(() => assertValidInputNode(input)).not.toThrow()
   })
 
   it.each([
@@ -170,7 +172,7 @@ describe('assertValidInput', () => {
   ])('reports %s in the tree with its path', (_title, value, expected) => {
     const input = createInput({ schemas: [makeSchema({ extensions: { 'x-value': value } })] })
 
-    expect(() => assertValidInput(input)).toThrow(`\`schemas[Pet].extensions.x-value\` holds ${expected}, which is not plain data.`)
+    expect(() => assertValidInputNode(input)).toThrow(`\`schemas[Pet].extensions.x-value\` holds ${expected}, which is not plain data.`)
   })
 
   it('reports a function in the schema that a ref embeds', () => {
@@ -178,19 +180,19 @@ describe('assertValidInput', () => {
     const ref = createSchema({ type: 'ref', ref: '#/components/schemas/Pet', schema: embedded })
     const owner = makeSchema({ name: 'Owner', properties: [createProperty({ name: 'pet', required: true, schema: ref })] })
 
-    expect(() => assertValidInput(createInput({ schemas: [makeSchema(), owner] }))).toThrow('holds a function, which is not plain data.')
+    expect(() => assertValidInputNode(createInput({ schemas: [makeSchema(), owner] }))).toThrow('holds a function, which is not plain data.')
   })
 
   it('reports a schema that holds itself', () => {
     const pet = makeSchema() as ast.ObjectSchemaNode
     pet.properties.push(createProperty({ name: 'self', required: true, schema: pet }))
 
-    expect(() => assertValidInput(createInput({ schemas: [pet] }))).toThrow('points back at a node that holds it.')
+    expect(() => assertValidInputNode(createInput({ schemas: [pet] }))).toThrow('points back at a node that holds it.')
   })
 
   it('lists 20 problems and counts the rest', () => {
     const schemas = Array.from({ length: 23 }, () => makeSchema({ name: undefined }))
 
-    expect(() => assertValidInput(createInput({ schemas }))).toThrow('- The schema at `schemas[19]` has no `name`.\n- and 3 more')
+    expect(() => assertValidInputNode(createInput({ schemas }))).toThrow('- The schema at `schemas[19]` has no `name`.\n- and 3 more')
   })
 })

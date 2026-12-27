@@ -1,6 +1,6 @@
 import { ast } from '@kubb/ast'
 import { describe, expect, it } from 'vitest'
-import { summarizeInput } from './summarizeInput.ts'
+import { summarizeInputNode } from './summarizeInputNode.ts'
 
 const { createInput, createOperation, createParameter, createProperty, createResponse, createSchema } = ast.factory
 
@@ -13,10 +13,10 @@ function makeProperty({ name = 'value', required = true, schema }: { name?: stri
 }
 
 function summarizeProperty(property: ast.PropertyNode): unknown {
-  return summarizeInput(createInput({ schemas: [makeSchema({ properties: [property] })] })).schemas.Pet
+  return summarizeInputNode(createInput({ schemas: [makeSchema({ properties: [property] })] })).schemas.Pet
 }
 
-describe('summarizeInput', () => {
+describe('summarizeInputNode', () => {
   it('writes a schema with only a type as that type', () => {
     expect(summarizeProperty(makeProperty({ schema: createSchema({ type: 'string' }) }))).toStrictEqual({ type: 'object', properties: { value: 'string' } })
   })
@@ -57,7 +57,7 @@ describe('summarizeInput', () => {
       responses: [createResponse({ statusCode: '200', content: [] })],
     })
 
-    expect(summarizeInput(createInput({ operations: [operation] })).operations).toStrictEqual({
+    expect(summarizeInputNode(createInput({ operations: [operation] })).operations).toStrictEqual({
       listPets: {
         method: 'GET',
         path: '/pets',
@@ -73,7 +73,7 @@ describe('summarizeInput', () => {
     const event = createResponse({ statusCode: 'default', description: 'A pet was added' })
     const operation = createOperation({ operationId: 'onPetAdded', responses: [event] })
 
-    expect(summarizeInput(createInput({ operations: [operation] })).operations).toStrictEqual({
+    expect(summarizeInputNode(createInput({ operations: [operation] })).operations).toStrictEqual({
       onPetAdded: { responses: [{ statusCode: 'default', description: 'A pet was added' }] },
     })
   })
@@ -95,7 +95,7 @@ describe('summarizeInput', () => {
     const schema = createSchema({ type: 'string' })
     const properties = [makeProperty({ name: 'x', required: false, schema }), makeProperty({ name: 'x?', schema })]
 
-    expect(summarizeInput(createInput({ schemas: [makeSchema({ properties })] })).schemas.Pet).toMatchObject({
+    expect(summarizeInputNode(createInput({ schemas: [makeSchema({ properties })] })).schemas.Pet).toMatchObject({
       properties: { 'x?': expect.anything(), 'x\\?': 'string' },
     })
   })
@@ -104,6 +104,6 @@ describe('summarizeInput', () => {
     const schema = createSchema({ type: 'string' })
     const properties = [makeProperty({ schema }), makeProperty({ required: false, schema })]
 
-    expect(() => summarizeInput(createInput({ schemas: [makeSchema({ properties })] }))).toThrow('Schema `Pet` has two entries with one name')
+    expect(() => summarizeInputNode(createInput({ schemas: [makeSchema({ properties })] }))).toThrow('Schema `Pet` has two entries with one name')
   })
 })

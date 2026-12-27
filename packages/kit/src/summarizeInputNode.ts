@@ -1,14 +1,14 @@
 import { isRecord } from '@internals/utils'
 import { ast } from '@kubb/ast'
 import { childName } from './utils/names.ts'
-import { literalFields, nodeKinds } from './utils/nodes.ts'
+import { dataFields, isNode } from './utils/nodes.ts'
 
 type Fields = Record<string, unknown>
 
 /**
- * What `summarizeInput` returns. `schemas` is keyed by name and `operations` by `operationId`.
+ * What `summarizeInputNode` returns. `schemas` is keyed by name and `operations` by `operationId`.
  */
-export type InputSummary = {
+export type InputNodeSummary = {
   meta: unknown
   schemas: Record<string, unknown>
   operations: Record<string, unknown>
@@ -16,7 +16,7 @@ export type InputSummary = {
 
 const hiddenFields = new Set(['kind', 'pointer'])
 // An empty `auth` is not one of these, since it means that an operation needs no credentials.
-const emptyFields = new Set(['content', 'keysToOmit', 'parameters', 'tags'])
+const hiddenWhenEmpty = new Set(['content', 'keysToOmit', 'parameters', 'tags'])
 
 function toRecord({ entries, label }: { entries: Array<{ name: string; key?: string; value: unknown }>; label: string }): Fields {
   if (new Set(entries.map(({ name }) => name)).size !== entries.length) throw new Error(`${label} has two entries with one name.`)
@@ -27,17 +27,17 @@ function toRecord({ entries, label }: { entries: Array<{ name: string; key?: str
 function isHidden([key, value]: [string, unknown]): boolean {
   const isEmpty = value === null || (Array.isArray(value) && value.length === 0)
 
-  return hiddenFields.has(key) || (emptyFields.has(key) && isEmpty)
+  return hiddenFields.has(key) || (hiddenWhenEmpty.has(key) && isEmpty)
 }
 
 function summarizeFields({ fields, isData = false }: { fields: Fields; isData?: boolean }): Fields {
-  const isNode = !isData && nodeKinds.has(fields.kind)
-  const shown = Object.entries(fields).filter((field) => field[1] !== undefined && !(isNode && isHidden(field)))
+  const hasNodeFields = !isData && isNode(fields)
+  const shown = Object.entries(fields).filter((field) => field[1] !== undefined && !(hasNodeFields && isHidden(field)))
 
   return Object.fromEntries(
     shown
       .toSorted(([a], [b]) => (a < b ? -1 : 1))
-      .map(([key, value]) => [key, summarizeValue({ value, isData: isData || (isNode && literalFields.has(key)) })]),
+      .map(([key, value]) => [key, summarizeValue({ value, isData: isData || (hasNodeFields && dataFields.has(key)) })]),
   )
 }
 
@@ -107,10 +107,10 @@ function summarizeSchema({ node, derived = {} }: { node: ast.SchemaNode; derived
  * ```ts
  * const { node } = await adapterCustom().parse({ type: 'path', path: './spec.yaml' })
  *
- * expect(summarizeInput(node)).toMatchSnapshot()
+ * expect(summarizeInputNode(node)).toMatchSnapshot()
  * ```
  */
-export function summarizeInput(input: ast.InputNode): InputSummary {
+export function summarizeInputNode(input: ast.InputNode): InputNodeSummary {
   const schemas = input.schemas.map((node) => ({ name: node.name ?? '', value: summarizeSchema({ node, derived: { name: node.name } }) }))
   const operations = input.operations.map(({ operationId, ...fields }) => ({ name: operationId, value: summarizeFields({ fields }) }))
 
