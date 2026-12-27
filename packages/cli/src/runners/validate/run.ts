@@ -2,7 +2,7 @@ import process from 'node:process'
 import { resolve } from 'node:path'
 import { styleText } from 'node:util'
 import { createEventSerializer, findConfigFile } from '@internals/shared'
-import { formatMs, getElapsedMs, redactUrl, toError } from '@internals/utils'
+import { formatMs, getElapsedMs, redactUrl, redactUrls, toError } from '@internals/utils'
 import {
   type Config,
   checkoutGitInput,
@@ -64,12 +64,13 @@ function isMissingAdapter(error: unknown): boolean {
 // Without the config, its adapter and its `security` limits do not apply, so the user has to know. On stderr, since stdout holds the result.
 function warnSkippedConfig(error: unknown): void {
   const { code, message, cause } = Diagnostics.from(error)
+  const reason = cause ? `: ${redactUrls(cause.message)}` : ''
+
   const diagnostic: ProblemDiagnostic = {
     code,
     severity: 'warning',
-    message: `${message}. Validating with ${FALLBACK_ADAPTER}, without the config's adapter and \`security\` limits.`,
+    message: `${message}${reason}. Validating with ${FALLBACK_ADAPTER}, without the config's adapter and \`security\` limits.`,
     help: 'Fix the config, or pass it with `--config` to stop when it does not load.',
-    cause,
   }
   emitDiagnostic({ diagnostic, position: undefined })
   console.warn(Diagnostics.format(diagnostic, { audience: isRichOutput() ? 'human' : 'agent' }).join('\n'))

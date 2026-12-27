@@ -253,7 +253,7 @@ describe('runValidate', () => {
   it('warns when it skips a config that does not load', async () => {
     const validate = vi.fn(async () => undefined)
     vi.doMock('@kubb/adapter-oas', () => ({ adapterOas: () => ({ name: 'oas', validate }) }))
-    await writeFile(join(cwd, 'kubb.config.mjs'), "throw new Error('broken config')")
+    await writeFile(join(cwd, 'kubb.config.mjs'), "throw new Error('broken https://user:secret@example.com/config?token=abc')")
     using _log = vi.spyOn(console, 'log').mockImplementation(() => undefined)
     using warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
     const { run } = await import('./run.ts')
@@ -262,7 +262,7 @@ describe('runValidate', () => {
 
     const text = warn.mock.calls.flat().join('\n')
     expect(text).toContain('warning KUBB_CONFIG_FAILED')
-    expect(text).toContain('broken config')
+    expect(text).toContain('kubb.config.mjs: broken https://example.com/config. Validating')
     expect(text).toContain('`security` limits')
     expect(validate).toHaveBeenCalledOnce()
   })

@@ -1,6 +1,6 @@
 import { dirname, join, normalize, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { escapePointerToken, memo, namedMapKeys, redactUrl } from '@internals/utils'
+import { escapePointerToken, memo, namedMapKeys, redactUrl, redactUrls } from '@internals/utils'
 import { Diagnostics } from '@kubb/core'
 import type { AdapterParseOptions, AdapterSource, Diagnostic } from '@kubb/core'
 import { bundle } from 'api-ref-bundler'
@@ -163,7 +163,7 @@ class Bundler {
     const diagnostic: Diagnostic = {
       ...(refusal ?? {
         code: Diagnostics.code.refNotFound,
-        message: `Could not bundle an external \`$ref\`. ${message.replace(/https?:\/\/[^\s"'`<>]+/gi, (match) => redactUrl(match))}.`,
+        message: `Could not bundle an external \`$ref\`. ${redactUrls(message)}.`,
         help: 'Check that the file or URL the `$ref` points at exists and is readable, or fix the `$ref`.',
       }),
       severity: isExtensionPath(path) ? 'warning' : 'error',
