@@ -1,6 +1,6 @@
 import { escapePointerToken, isRecord, readPointer, redactUrl } from '@internals/utils'
 import { ast } from '@kubb/ast'
-import { type Diagnostic, Diagnostics } from '@kubb/core'
+import { Diagnostics, type ProblemDiagnostic } from '@kubb/core'
 
 /**
  * A value in the spec and where it is declared. `name` is the last part of `pointer`.
@@ -36,6 +36,22 @@ function getRef(value: unknown): string | undefined {
   return isRecord(value) && typeof value.$ref === 'string' ? value.$ref : undefined
 }
 
+/**
+ * The problem of a ref without a target. `pointer` is where the ref sits, and defaults to the ref itself.
+ */
+export function createRefNotFound({ ref, pointer }: { ref: string; pointer?: string }): ProblemDiagnostic {
+  // The query string of a ref to another file or URL can hold a token.
+  const shown = ref.startsWith('#') ? ref : redactUrl(ref).replace(/\?[^#]*/, '')
+
+  return {
+    code: Diagnostics.code.refNotFound,
+    severity: 'error',
+    message: `Could not find a definition for ${shown}.`,
+    help: 'Add the definition to the spec, or fix the `$ref`.',
+    location: { kind: 'schema', pointer: pointer ?? shown, ref: shown },
+  }
+}
+
 class SpecDocument<TDocument> implements AdapterDocument<TDocument> {
   readonly value: TDocument
 
@@ -47,15 +63,7 @@ class SpecDocument<TDocument> implements AdapterDocument<TDocument> {
     const target = this.#find(ref)
     if (target) return target as DocumentTarget<TValue>
 
-    // The query string of a ref to another file or URL can hold a token.
-    const shown = ref.startsWith('#') ? ref : redactUrl(ref).replace(/\?[^#]*/, '')
-    const diagnostic: Diagnostic = {
-      code: Diagnostics.code.refNotFound,
-      severity: 'error',
-      message: `Could not find a definition for ${shown}.`,
-      help: 'Add the definition to the spec, or fix the `$ref`.',
-      location: { kind: 'schema', pointer: shown, ref: shown },
-    }
+    const diagnostic = createRefNotFound({ ref })
     if (!Diagnostics.report(diagnostic)) throw new Diagnostics.Error(diagnostic)
     return undefined
   }

@@ -1,6 +1,6 @@
 import { isRecord } from '@internals/utils'
 import { ast } from '@kubb/ast'
-import { dataFields, isNode } from './utils/nodes.ts'
+import { dataFields, isNode, isRef } from './utils/nodes.ts'
 
 type Entry = {
   value: unknown
@@ -30,10 +30,6 @@ function describeNonData(value: unknown): string | null {
   if (prototype === null || Object.getPrototypeOf(prototype) === null) return null
 
   return `a \`${value.constructor?.name || 'class'}\` instance`
-}
-
-function isRef(value: unknown): value is ast.RefSchemaNode {
-  return isRecord(value) && value.kind === ast.node.kinds.schema && value.type === ast.schema.types.ref
 }
 
 function getLabel({ item, index }: { item: unknown; index: string }): string {
