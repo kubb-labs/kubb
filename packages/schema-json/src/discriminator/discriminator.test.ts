@@ -1,17 +1,12 @@
 import { ast } from '@kubb/kit'
 import { describe, expect, it } from 'vitest'
-import { createSchemaParser } from './schemaParser.ts'
-import { createRefs } from './refs.ts'
-import type { SchemaObject } from './types.ts'
-import {
-  extractDiscriminatedAllOfMembers,
-  findDiscriminators,
-  getDefaultMappingRef,
-  getMappingKeys,
-  includeOwnName,
-  narrowUnionMembers,
-  typedKeys,
-} from './preserve.ts'
+import { createRefs } from '../refs.ts'
+import { createSchemaParser } from '../schemaParser.ts'
+import { extractDiscriminatedAllOfMembers } from './allOfMembers.ts'
+import { findDiscriminators, getDefaultMappingRef, getMappingKeys, includeOwnName } from './mapping.ts'
+import { typedKeys } from './property.ts'
+import { narrowUnionMembers } from './unionMembers.ts'
+import type { SchemaObject } from '../types.ts'
 
 function setup(schemas: Record<string, unknown>) {
   const document = { components: { schemas } }

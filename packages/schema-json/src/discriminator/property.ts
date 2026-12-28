@@ -1,0 +1,82 @@
+import { isReference } from '../schema.ts'
+import type { Refs } from '../refs.ts'
+import type { ReferenceObject, SchemaObject } from '../types.ts'
+
+export type DiscriminatorValue = string | number | boolean
+
+/**
+ * Turns string mapping keys into the discriminator property's type when they parse cleanly.
+ */
+export function typedKeys({ keys, propertyType }: { keys: Array<string>; propertyType: unknown }): Array<DiscriminatorValue> {
+  return keys.map((key) => {
+    if (propertyType === 'integer' || propertyType === 'number') {
+      const value = Number(key)
+      return key.trim() !== '' && Number.isFinite(value) ? value : key
+    }
+    if (propertyType === 'boolean') {
+      const lower = key.toLowerCase()
+      return lower === 'true' ? true : lower === 'false' ? false : key
+    }
+    return key
+  })
+}
+
+/**
+ * Follows one `$ref`, and returns any other value as is. It does not report a missing target, which is no error in a lookup.
+ */
+export function lookUp(value: unknown, refs: Refs): SchemaObject | null | undefined {
+  return isReference(value) ? refs.resolve<SchemaObject>(value.$ref, { report: false }) : (value as SchemaObject | undefined)
+}
+
+/**
+ * Reads the declared `type` of `propertyName` on a schema, following `$ref`s and `allOf` members.
+ * A nullable array such as `['integer', 'null']` reads as its one non-null type.
+ */
+export function propertyTypeOf({
+  schema,
+  propertyName,
+  refs,
+  seen = new Set<string>(),
+}: {
+  schema: SchemaObject | ReferenceObject | undefined
+  propertyName: string
+  refs: Refs
+  seen?: Set<string>
+}): unknown {
+  if (schema && isReference(schema)) {
+    if (seen.has(schema.$ref)) return undefined
+    seen.add(schema.$ref)
+  }
+
+  const resolved = lookUp(schema, refs)
+  const type =
+    lookUp(resolved?.properties?.[propertyName], refs)?.type ??
+    resolved?.allOf?.map((member) => propertyTypeOf({ schema: member as SchemaObject | ReferenceObject, propertyName, refs, seen })).find(Boolean)
+  const nonNull = Array.isArray(type) ? type.filter((t) => t !== 'null') : []
+
+  return nonNull.length === 1 ? nonNull[0] : type
+}
+
+/** Whether a property schema allows only literal values. The nullable form `anyOf: [{ enum }, { type: 'null' }]` does too. */
+function pinsLiterals(property: SchemaObject | null | undefined): boolean {
+  if (!property) return false
+  const pins = (schema: SchemaObject) => Array.isArray(schema.enum) || schema.const !== undefined
+  if (pins(property)) return true
+  const members = ((property.anyOf ?? property.oneOf ?? []) as Array<SchemaObject>).filter((member) => member.type !== 'null')
+
+  return members.length > 0 && members.every(pins)
+}
+
+/** Whether the schema, or a schema it composes, pins `propertyName` to literal values. `seen` holds the `$ref`s already followed. */
+export function pinsProperty({ schema, propertyName, refs, seen }: { schema: unknown; propertyName: string; refs: Refs; seen: Set<string> }): boolean {
+  if (isReference(schema)) {
+    if (seen.has(schema.$ref)) return false
+    seen.add(schema.$ref)
+  }
+  const target = lookUp(schema, refs)
+  if (!target) return false
+  if (pinsLiterals(lookUp(target.properties?.[propertyName], refs))) return true
+  const composed = target.allOf ?? target.oneOf ?? target.anyOf ?? []
+
+  return composed.some((member) => pinsProperty({ schema: member, propertyName, refs, seen }))
+}
