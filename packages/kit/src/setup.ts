@@ -1,6 +1,8 @@
 import { isRecord } from '@internals/utils'
 import type { Macro, UserFileNode } from '@kubb/ast'
 import { Diagnostics, type ExtensionMeta, type ExtensionSetup, type KubbPluginSetupContext, type PluginType as CorePluginType } from '@kubb/core'
+import * as z from 'zod/mini'
+import { toDotPath } from 'zod/v4/core'
 import { type RegisteredTemplate, registerMacros, registerPrinter, registerProvided, registerResolver, registerTemplates } from './composables.ts'
 import type { Resolver } from './resolver/resolver.ts'
 import type { ResolverPatch } from './resolver/types.ts'
@@ -86,40 +88,48 @@ export type PartName = keyof Parts<CorePluginType>
 export type PluginParts<TFactory extends CorePluginType = CorePluginType> = Parts<TFactory> &
   (Required<Pick<Parts<TFactory>, 'options'>> | Required<Pick<Parts<TFactory>, 'templates'>>)
 
-const templateKinds: ReadonlySet<unknown> = new Set<Template['kind']>(['Schema', 'Operation', 'Operations'])
-
 function isSkipped(value: unknown): value is false | null | undefined {
   return value === false || value === null || value === undefined
 }
 
-function isTemplate(value: unknown): boolean {
-  return isRecord(value) && templateKinds.has(value.kind) && typeof value.render === 'function'
-}
+// A union with `false` would report every branch, and the author would not see which field is wrong.
+const skippable = <T extends z.ZodMiniType>(schema: T) =>
+  z.pipe(
+    z.transform((value: unknown): unknown => (isSkipped(value) ? undefined : value)),
+    z.optional(schema),
+  )
 
-function isListOf(value: unknown, fits: (entry: unknown) => boolean): boolean {
-  return Array.isArray(value) && value.every((entry) => isSkipped(entry) || fits(entry))
-}
+const objectSchema = (expected: string) => z.custom(isRecord, expected)
+const listSchema = <T extends z.ZodMiniType>(entry: T, expected: string) => z.array(skippable(entry), expected)
+const functionSchema = z.custom((value) => typeof value === 'function', 'a function')
 
-const partChecks: Record<PartName, { expected: string; fits: (value: unknown) => boolean }> = {
-  options: { expected: 'an object', fits: isRecord },
-  resolver: { expected: 'one resolver, so merge a list with `Resolver.merge`', fits: isRecord },
-  macros: { expected: 'a list of macros', fits: (value) => isListOf(value, isRecord) },
-  printer: { expected: 'a function', fits: (value) => typeof value === 'function' },
-  templates: { expected: 'a list of templates', fits: (value) => isListOf(value, isTemplate) },
-  provides: {
-    expected: 'an object with a `resolver` function per name',
-    fits: (value) => isRecord(value) && isListOf(Object.values(value), (entry) => isRecord(entry) && typeof entry.resolver === 'function'),
+const templateSchema = z.looseObject(
+  {
+    kind: z.enum(['Schema', 'Operation', 'Operations'] satisfies Array<Template['kind']>, "'Schema', 'Operation' or 'Operations'"),
+    render: functionSchema,
   },
-  files: { expected: 'a list of files', fits: (value) => isListOf(value, isRecord) },
-}
+  'a template',
+)
+
+const partShape = {
+  options: skippable(objectSchema('an object')),
+  resolver: skippable(objectSchema('one resolver, so merge a list with `Resolver.merge`')),
+  macros: skippable(listSchema(objectSchema('a macro'), 'a list of macros')),
+  printer: skippable(functionSchema),
+  templates: skippable(listSchema(templateSchema, 'a list of templates')),
+  provides: skippable(z.record(z.string(), skippable(z.looseObject({ resolver: functionSchema }, 'an object with a `resolver` function')), 'an object')),
+  files: skippable(listSchema(objectSchema('a file'), 'a list of files')),
+} satisfies Record<PartName, z.ZodMiniType>
+
+const partsSchema = z.looseObject(partShape)
 
 /**
  * Every part, in the order the docs and the warnings list them.
  */
-export const partNames = Object.keys(partChecks) as Array<PartName>
+export const partNames = Object.keys(partShape) as Array<PartName>
 
 function isPartName(key: string): key is PartName {
-  return Object.hasOwn(partChecks, key)
+  return Object.hasOwn(partShape, key)
 }
 
 const partList = `The parts are ${partNames.map((name) => `\`${name}\``).join(', ')}.`
@@ -136,7 +146,8 @@ function warnUnreadParts({ plugin, returned }: { plugin: string; returned: unkno
   const keys = Object.keys(returned)
   const unknown = keys.filter((key) => !isPartName(key))
   const lacksOptions = keys.length > 0 && unknown.length === 0
-  if (!lacksOptions && !isRecord(returned.options) && ![returned.templates].flat().some(isTemplate)) return
+  const hasTemplate = [returned.templates].flat().some((template) => templateSchema.safeParse(template).success)
+  if (!lacksOptions && !isRecord(returned.options) && !hasTemplate) return
 
   const [found, help] = lacksOptions
     ? [`\`${keys.join('`, `')}\` without \`options\` or \`templates\``, 'To register them as parts, return `options` beside them. An empty object is enough.']
@@ -151,13 +162,11 @@ function warnUnreadParts({ plugin, returned }: { plugin: string; returned: unkno
 }
 
 function assertParts({ plugin, parts }: { plugin: string; parts: PluginParts }): void {
-  const problems = partNames.flatMap((name) => {
-    const value = parts[name]
-    if (isSkipped(value) || partChecks[name].fits(value)) return []
+  // Only the errors count. The parsed output holds copies, and a template must stay the object the author made.
+  const { error } = partsSchema.safeParse(parts)
+  if (!error) return
 
-    return [`\`${name}\` must be ${partChecks[name].expected}`]
-  })
-  if (problems.length === 0) return
+  const problems = error.issues.map(({ path, message }) => `\`${toDotPath(path)}\` must be ${message}`)
 
   throw new Diagnostics.Error({
     code: Diagnostics.code.invalidPluginOptions,

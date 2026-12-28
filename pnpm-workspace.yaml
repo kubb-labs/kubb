@@ -22,6 +22,7 @@ catalog:
   # @kubb/sandbox restores the snapshot that sandbox/ builds, and that needs the same version.
   unkernel: 0.3.0-261211-8c60aa6
   vitest: ^5.1.2
+  zod: ^4.6.7
 minimumReleaseAge: 2880 # 48 hours, matches CI's SAFE_CHAIN_MINIMUM_PACKAGE_AGE_HOURS
 # Native platform bindings are always co-published with their parent package in the same release.
 # Excluding them avoids false-positive ERR_PNPM_NO_MATURE_MATCHING_VERSION errors.
