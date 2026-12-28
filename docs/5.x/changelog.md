@@ -9,12 +9,18 @@ outline: 2
 
 # Changelog
 
-## v5.45.0 — Unreleased
+## v5.45.0 — Dec 28, 2026
 
 ### @kubb/core
 
+#### Features
+
+- Read the source document, such as the bundled OpenAPI document, in the `setup` of a plugin: `setup(options, { document })`. It replaces the deprecated `adapter.document`. See [Setup context](/docs/5.x/reference/kit/plugins#setup-context). ([#5090](https://github.com/kubb-labs/kubb/pull/5090))
+- Add `defineRenderer`. It replaces `createRenderer`, which still works until v6. See [Deprecations](/docs/5.x/reference/deprecations#kubb-core). ([#5077](https://github.com/kubb-labs/kubb/pull/5077))
+
 #### Bug Fixes
 
+- A config that lists an adapter or parser without calling it, such as `adapterOas` in place of `adapterOas()`, fails with `KUBB_INVALID_PLUGIN_OPTIONS`. ([#5077](https://github.com/kubb-labs/kubb/pull/5077))
 - The `duration` of a plugin, in `kubb:plugin:end` and in the `--verbose` timings, covers only its own hooks. Before, every plugin reported about the time of all plugins together. ([#5101](https://github.com/kubb-labs/kubb/pull/5101))
 - Kubb checks every field of `kubb-extension.json` by the rules of its JSON Schema, and skips a manifest that breaks one. Before, it accepted some that the schema refuses, such as an empty `displayName`, or an `icon` that is not an object. An unknown key in an `options` entry is still ignored. See [Manifest validation](/docs/5.x/reference/kit/manifest#manifest-validation). ([#5109](https://github.com/kubb-labs/kubb/pull/5109))
 
@@ -43,13 +49,36 @@ outline: 2
 
 - A file imports a schema from the file an `override` writes it to, also in other plugins. This covers the schemas that an `override` or `include` entry reaches through a reference. ([#5102](https://github.com/kubb-labs/kubb/pull/5102))
 - An import that a printer handler takes from `ctx.from()` gets a relative path in the generated file. Before, it was the absolute path on your machine. ([#5108](https://github.com/kubb-labs/kubb/pull/5108))
+- `ctx.from(plugin)` points at the right schema when a macro gives one schema the name of another. ([#5103](https://github.com/kubb-labs/kubb/pull/5103))
+
+### @kubb/ast
+
+#### Features
+
+- Add `ast.ref.getTarget(node)`, which returns the schema a ref points at. Reading `schema` from a ref node is deprecated and works until v6. See [Deprecations](/docs/5.x/reference/deprecations#kubb-ast). ([#5097](https://github.com/kubb-labs/kubb/pull/5097))
+- `GenericOperationNode`, and `createOperation` without `method` and `path`, are deprecated and work until v6. ([#5089](https://github.com/kubb-labs/kubb/pull/5089))
+
+### @kubb/cli
+
+#### Bug Fixes
+
+- `kubb validate` warns when it finds a config that does not load. It then validates with `@kubb/adapter-oas`, without the config's adapter and `security` limits. ([#5078](https://github.com/kubb-labs/kubb/pull/5078))
 
 ### @kubb/adapter-oas
 
 #### Bug Fixes
 
+- A schema with `oneOf` or `anyOf` next to `allOf` keeps its union, so `allOf: [Pet], oneOf: [Cat, Dog]` gives `Pet & (Cat | Dog)`. Before, it gave `Pet`. Generated types can get stricter. ([#5087](https://github.com/kubb-labs/kubb/pull/5087))
+- A union keeps its discriminator values when two of its `oneOf` alternatives share a nested schema. ([#5095](https://github.com/kubb-labs/kubb/pull/5095))
+- A component with a numeric name, such as `404`, comes after the schemas it refers to. ([#5082](https://github.com/kubb-labs/kubb/pull/5082))
 - A warning on a tuple item points at its `prefixItems` entry, so the CLI shows its line in the spec. Before, it pointed at `items` and showed no line. ([#5074](https://github.com/kubb-labs/kubb/pull/5074))
 - `adapterOas({ validate: true })` finishes its check of the spec before the plugins run. A large spec takes about half a second longer. ([#5104](https://github.com/kubb-labs/kubb/pull/5104))
+
+### @kubb/schema-json
+
+#### Features
+
+- Add `@kubb/schema-json`, an experimental package that converts JSON Schema into Kubb schema nodes. ([#5088](https://github.com/kubb-labs/kubb/pull/5088))
 
 ### kubb
 
