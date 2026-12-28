@@ -266,6 +266,21 @@ describe('File.Import', () => {
     })
   })
 
+  it('makes the import of a generated file relative, and leaves another absolute path as it is', async () => {
+    const renderer = jsxRenderer({ generatedPaths: new Set(['/gen/models/pet.ts']) })
+    await renderer.render(
+      <File baseName="client.ts" path="/gen/client.ts">
+        <File.Import names={[{ name: 'Pet', space: 'type' }]} path="/gen/models/pet.ts" />
+        <File.Import names={[{ name: 'client', space: 'value' }]} path="/src/client" />
+      </File>,
+    )
+
+    expect(renderer.files[0]?.imports.map(({ path, root }) => ({ path, root }))).toStrictEqual([
+      { path: '/gen/models/pet.ts', root: '/gen/client.ts' },
+      { path: '/src/client', root: undefined },
+    ])
+  })
+
   it('keeps names and fills in the deprecated fields', async () => {
     const renderer = jsxRenderer()
     await renderer.render(
