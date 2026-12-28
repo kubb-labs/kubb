@@ -19,7 +19,7 @@ export type HeadingProps = {
  * Renders an ATX-style markdown heading.
  *
  * Emits a `<Raw>` block containing `${'#'.repeat(level)} ${children}`.
- * Use inside a `<File>` rendered by `parserMd`.
+ * Use inside a `.md` `<File>`.
  *
  * @example
  * ```tsx

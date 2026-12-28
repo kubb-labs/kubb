@@ -32,7 +32,7 @@ Check open [issues](https://github.com/kubb-labs/kubb/issues) first, open one be
 | `packages/kit/`                     | Toolkit behind `kubb/kit`                                     |
 | `packages/ast/`                     | Universal AST and visitors                                    |
 | `packages/adapter-oas/`             | OpenAPI 2.0 and 3.x adapter                                   |
-| `packages/parser-ts/`, `parser-md/` | AST to TypeScript, TSX, and Markdown                          |
+| `packages/parser-ts/`               | AST to TypeScript and TSX                                     |
 | `packages/plugin-barrel/`           | Barrel file plugin                                            |
 | `packages/renderer-jsx/`            | JSX renderer                                                  |
 | `packages/cli/`                     | The `kubb` CLI                                                |

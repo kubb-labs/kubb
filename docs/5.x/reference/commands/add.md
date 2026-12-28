@@ -86,7 +86,7 @@ Some plugins generate code that imports a library, such as `zod`, and list it in
 | Extension | Change                                                                                                                                            |
 | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Plugin    | Adds its import and a call at the end of `plugins`.                                                                                               |
-| Parser    | Adds its import and a call at the end of `parsers`. Without `parsers`, it also writes the defaults `parserTs()`, `parserTsx()`, and `parserMd()`. |
+| Parser    | Adds its import and a call at the end of `parsers`. Without `parsers`, it also writes the defaults `parserTs()` and `parserTsx()`. |
 | Adapter   | Changes nothing and prints the `adapter` line to add by hand, without exit code 1.                                                                |
 
 An extension already in its array is left alone.

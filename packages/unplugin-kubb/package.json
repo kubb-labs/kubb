@@ -113,7 +113,6 @@
     "@kubb/adapter-oas": "workspace:*",
     "@kubb/ast": "workspace:*",
     "@kubb/core": "workspace:*",
-    "@kubb/parser-md": "workspace:*",
     "@kubb/parser-ts": "workspace:*",
     "@kubb/plugin-barrel": "workspace:*",
     "jiti": "^2.7.0",

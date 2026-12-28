@@ -306,9 +306,6 @@ importers:
       '@kubb/core':
         specifier: workspace:*
         version: link:../../packages/core
-      '@kubb/parser-md':
-        specifier: workspace:*
-        version: link:../../packages/parser-md
       '@kubb/parser-ts':
         specifier: workspace:*
         version: link:../../packages/parser-ts
@@ -515,9 +512,6 @@ importers:
       '@kubb/kit':
         specifier: workspace:*
         version: link:../kit
-      '@kubb/parser-md':
-        specifier: workspace:*
-        version: link:../parser-md
       '@kubb/parser-ts':
         specifier: workspace:*
         version: link:../parser-ts
@@ -567,22 +561,6 @@ importers:
       webpack:
         specifier: ^5.114.2
         version: 5.114.2(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.35)
-
-  packages/parser-md:
-    dependencies:
-      yaml:
-        specifier: 'catalog:'
-        version: 2.9.1
-    devDependencies:
-      '@internals/utils':
-        specifier: workspace:*
-        version: link:../../internals/utils
-      '@kubb/ast':
-        specifier: workspace:*
-        version: link:../ast
-      '@kubb/core':
-        specifier: workspace:*
-        version: link:../core
 
   packages/parser-ts:
     dependencies:
@@ -684,9 +662,6 @@ importers:
       '@kubb/core':
         specifier: workspace:*
         version: link:../core
-      '@kubb/parser-md':
-        specifier: workspace:*
-        version: link:../parser-md
       '@kubb/parser-ts':
         specifier: workspace:*
         version: link:../parser-ts

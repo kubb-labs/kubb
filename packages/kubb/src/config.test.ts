@@ -89,7 +89,7 @@ describe('createKubb', () => {
     const kubb = createKubb({ ...minimal })
 
     expect(kubb.config.adapter?.name).toBe('oas')
-    expect(kubb.config.parsers.map((parser) => parser.name)).toStrictEqual(['typescript', 'tsx', 'markdown'])
+    expect(kubb.config.parsers.map((parser) => parser.name)).toStrictEqual(['typescript', 'tsx'])
     expect(kubb.config.plugins.map((plugin) => plugin.name)).toStrictEqual([pluginBarrelName])
   })
 })

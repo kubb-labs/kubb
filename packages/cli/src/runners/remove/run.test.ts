@@ -247,13 +247,13 @@ describe('kubb remove', () => {
   it('removes a parser that ships with kubb from the config and keeps it installed', async () => {
     await writeFile(
       path.join(cwd, 'kubb.config.ts'),
-      `import { parserMd } from '@kubb/parser-md'\nimport { parserTs } from '@kubb/parser-ts'\n\nexport default defineConfig({\n  parsers: [parserTs(), parserMd()],\n})\n`,
+      `import { parserYaml } from '@acme/kubb-parser-yaml'\nimport { parserTs } from '@kubb/parser-ts'\n\nexport default defineConfig({\n  parsers: [parserTs(), parserYaml()],\n})\n`,
     )
 
     await run({ ids: ['kubb-labs/parser-ts'], yes: true, uninstall: true })
 
     expect(await readFile(path.join(cwd, 'kubb.config.ts'), 'utf8')).toBe(
-      `import { parserMd } from '@kubb/parser-md'\n\nexport default defineConfig({\n  parsers: [parserMd()],\n})\n`,
+      `import { parserYaml } from '@acme/kubb-parser-yaml'\n\nexport default defineConfig({\n  parsers: [parserYaml()],\n})\n`,
     )
     expect(uninstall).not.toHaveBeenCalled()
   })

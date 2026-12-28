@@ -44,10 +44,6 @@ component_management:
       name: '@kubb/kit'
       paths:
         - packages/kit/**
-    - component_id: parser-md
-      name: '@kubb/parser-md'
-      paths:
-        - packages/parser-md/**
     - component_id: parser-ts
       name: '@kubb/parser-ts'
       paths:

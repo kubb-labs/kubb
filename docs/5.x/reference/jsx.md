@@ -247,7 +247,7 @@ A type alias or an interface, with the children as the type. Barrels re-export i
 
 ### Markdown
 
-Put these directly in a `.md` `File`, not in `Code` or `Raw`, so `parserMd` prints them.
+Put these directly in a `.md` `File`, not in `Code` or `Raw`. No parser claims `.md`, so Kubb writes them with a blank line between each.
 
 #### `Callout` {#callout}
 
