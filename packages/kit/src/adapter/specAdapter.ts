@@ -25,9 +25,10 @@ export type AdapterContext<T extends AdapterType = AdapterType> = {
 export type AdapterDefinition<T extends AdapterType = AdapterType> = {
   meta: ExtensionMeta<T['name']>
   /**
-   * Takes the user's options and returns the resolved options `parse` receives.
+   * Takes the user's options and returns the resolved options `parse` receives. A `setup` that returns nothing
+   * keeps the user's options.
    */
-  setup?(options: T['options']): T['resolvedOptions']
+  setup?(options: T['options']): T['resolvedOptions'] | void
   /**
    * Tells whether this adapter can read the spec. When it returns `false`, the build stops with `KUBB_INVALID_DOCUMENT`.
    */
@@ -85,7 +86,7 @@ class SpecAdapter<T extends AdapterType> implements Adapter<T> {
     // The locator reads YAML and JSON only.
     if (!definition.read) this.locate = locate
     this.#definition = definition
-    this.#resolvedOptions = definition.setup ? definition.setup(options) : options
+    this.#resolvedOptions = definition.setup?.(options) ?? options
   }
 
   // Arrow properties, so an adapter that a user spreads or destructures keeps its methods.

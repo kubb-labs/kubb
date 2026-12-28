@@ -60,8 +60,8 @@ Turns the text into data, for a format that is not YAML or JSON, such as GraphQL
 Turns an older version of the spec into the one `parse` reads.
 :::
 
-:::field{name="setup" type="(options: TOptions) => TResolvedOptions"}
-Resolves the user's options. Kubb adds a `macros` option to them.
+:::field{name="setup" type="(options: TOptions) => TResolvedOptions | void"}
+Resolves the user's options. Kubb adds a `macros` option to them. A `setup` that returns nothing keeps the user's options.
 :::
 
 :::field{name="validate" type="(context: { document, options, throwOnError? }) => Promise<void>"}

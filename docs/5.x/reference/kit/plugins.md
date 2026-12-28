@@ -13,7 +13,7 @@ navigation:
 
 # Plugins
 
-A plugin generates code from the AST. Define one with [`defineExtension`](/docs/5.x/reference/kit/extensions#define-extension) and `kind: 'plugin'`: `setup` registers [templates](/docs/5.x/reference/kit/templates), a [resolver](/docs/5.x/reference/kit/resolvers), and macros, and returns the options templates read as `ctx.options`. [Create a Kubb plugin](/docs/5.x/tutorials/creating-plugins) builds one step by step.
+A plugin generates code from the AST. Define one with [`defineExtension`](/docs/5.x/reference/kit/extensions#define-extension) and `kind: 'plugin'`: `setup` registers [templates](/docs/5.x/reference/kit/templates), a [resolver](/docs/5.x/reference/kit/resolvers), and macros, and returns the options templates read as `ctx.options`. A `setup` that returns nothing keeps the user's options. [Create a Kubb plugin](/docs/5.x/tutorials/creating-plugins) builds one step by step.
 
 ## Plugin definition {#plugin-definition}
 
@@ -57,7 +57,7 @@ export const pluginExample = defineExtension<PluginExample>({
 | `addMacro`                    | `(...macros: Array<Macro>) => void`       | Adds [macros](/docs/5.x/reference/kit/ast#macros), such as the user's `macros` option.                     |
 | `setPrinter`                  | `(factory) => void`                       | Registers the [printer](#printer).                                                                         |
 | `provide`                     | `(name, factory, { priority? }?) => void` | Offers a resolver under a [shared name](#provide).                                                         |
-| `setOptions`                  | `(options: ResolvedOptions) => void`      | Sets the resolved options. In `setup`, return them.                                                        |
+| `setOptions`                  | `(options: ResolvedOptions) => void`      | Sets the resolved options. In `setup`, return them instead.                                                |
 | `injectFile`                  | `(file: UserFileNode) => void`            | Adds a file outside generation, or copies a template from an absolute `copy` path.                         |
 | `requirePlugin`               | `(name: string) => Plugin`                | Returns a plugin, or fails with `KUBB_PLUGIN_NOT_FOUND`.                                                   |
 | `memo`                        | `(key: string, compute: () => T) => T`    | Computes a value once per build, shared across plugins. `memo.get`, `.set`, and `.has` access it directly. |

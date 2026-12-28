@@ -151,6 +151,36 @@ describe('defineExtension plugin', () => {
     expect(plugin.options).toStrictEqual({})
   })
 
+  it('keeps the user options when setup returns nothing', async () => {
+    const plugin = defineExtension<ObjectPlugin>({
+      kind: 'plugin',
+      meta: { name: 'plugin-object' },
+      setup() {
+        memo.set('plugin-object:ready', true)
+      },
+    })({ tag: 'pets' })
+
+    const driver = await setupDriver([plugin])
+
+    expect(driver.memo.get('plugin-object:ready')).toBe(true)
+    expect(driver.plugins.get('plugin-object')?.options).toStrictEqual({ tag: 'pets' })
+  })
+
+  it('keeps what setOptions set when setup returns nothing', async () => {
+    const plugin = defineExtension<ObjectPlugin>({
+      kind: 'plugin',
+      meta: { name: 'plugin-object' },
+      async setup(options, kubb) {
+        await Promise.resolve()
+        kubb.setOptions({ tag: options.tag ?? 'all' })
+      },
+    })()
+
+    const driver = await setupDriver([plugin])
+
+    expect(driver.plugins.get('plugin-object')?.options).toMatchObject({ tag: 'all', output: { path: '.', mode: 'directory' } })
+  })
+
   it('runs composables inside setup, also after an await', async () => {
     const plugin = defineExtension<ObjectPlugin>({
       kind: 'plugin',
@@ -215,6 +245,21 @@ describe('defineExtension parser', () => {
     expect(parserJson().parse({} as never)).toBe('compact')
     expect(parser.options).toStrictEqual({ pretty: true })
     expectTypeOf(parser).toEqualTypeOf<Parser<object, string, { pretty?: boolean }>>()
+  })
+
+  it('passes the user options to parse when setup returns nothing', () => {
+    const setup = vi.fn()
+    const parser = defineExtension({
+      kind: 'parser',
+      meta: { name: 'text' },
+      setup,
+      match: (file) => file.extname === '.txt',
+      parse: (_file, { options }: { options: { separator?: string } }) => options.separator ?? 'none',
+      print: (...nodes) => nodes.join('\n'),
+    })({ separator: ', ' })
+
+    expect(parser.parse({} as never)).toBe(', ')
+    expect(setup).toHaveBeenCalledExactlyOnceWith({ separator: ', ' })
   })
 
   it('throws KUBB_INCOMPATIBLE_EXTENSION from Driver.setup when a parser requires a newer Kubb', async () => {

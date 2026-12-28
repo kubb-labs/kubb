@@ -10,7 +10,7 @@ import { defineExtension, definePlugin, type KitSetupContext } from './extension
 import { file } from './file.ts'
 import { from } from './from.ts'
 import { Resolver } from './resolver/resolver.ts'
-import type { TemplateContext, PrinterContext } from './types.ts'
+import type { PluginType, TemplateContext, PrinterContext } from './types.ts'
 
 type SubtreePrinterOptions = PrinterFactoryOptions<'subtree', { depth: number }, string>
 
@@ -131,6 +131,25 @@ describe('generatorVisitor', () => {
       (driver.memo.get(slot.templates('plugin-methods')) as Array<{ name: string; kind: string }>).map(({ name, kind }) => `${name}:${kind}`),
     ).toStrictEqual(['plugin-methods Schema template:Schema'])
     expect(getResolver('plugin-methods', driver.memo).name('Pet')).toBe('ApiPet')
+  })
+
+  it('keeps the user options when a kit plugin setup returns nothing', async () => {
+    const template = defineTemplate({ kind: 'Schema', render: () => [] })
+    const plugin = defineExtension<PluginType<'plugin-void', { include?: Array<{ type: 'schemaName'; pattern: string }> }>>({
+      kind: 'plugin',
+      meta: { name: 'plugin-void' },
+      setup() {
+        addTemplate(template)
+      },
+    })
+
+    const { driver } = await build([plugin({ include: [{ type: 'schemaName', pattern: '^Pet$' }] })])
+
+    expect(driver.memo.get(slot.templates('plugin-void'))).toHaveLength(1)
+    expect(driver.plugins.get('plugin-void')?.options).toMatchObject({
+      include: [{ type: 'schemaName', pattern: '^Pet$' }],
+      output: { path: '.', mode: 'directory' },
+    })
   })
 
   it('keeps setup context methods the context already has', () => {

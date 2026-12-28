@@ -424,9 +424,10 @@ export class Driver {
       try {
         // `this`, `ctx` and composables such as `setOptions()` read the same context, also after an `await` in setup.
         await withContext(ctx, async () => {
-          if (plugin.setup) {
-            plugin.options = normalizePluginOptions(await plugin.setup.call(ctx, ctx.options, ctx), plugin.name)
-          }
+          // A setup that returns nothing keeps the options, which `setOptions` may have set.
+          const resolvedOptions = await plugin.setup?.call(ctx, ctx.options, ctx)
+          if (resolvedOptions) plugin.options = normalizePluginOptions(resolvedOptions, plugin.name)
+
           await setupHook?.call(ctx, ctx)
         })
       } catch (caughtError) {

@@ -1,5 +1,5 @@
 import path from 'node:path'
-import type { LiteralUnion } from '@internals/utils'
+import type { LiteralUnion, PossiblePromise } from '@internals/utils'
 import type { Enforce, FileNode, HttpMethod, InputMeta, OperationNode, SchemaNode, UserFileNode } from '@kubb/ast'
 import type { Adapter } from './adapter.ts'
 import type { ProblemDiagnostic } from './diagnostics.ts'
@@ -507,8 +507,9 @@ export type Plugin<TFactory extends PluginType = PluginType> = ExtensionNamed & 
   } & PluginVisitHooks<TFactory>
   /**
    * Runs before `kubb:plugin:setup`. Takes the user's options and returns the resolved options.
+   * A `setup` that returns nothing keeps the user's options, plus what `setOptions` set.
    */
-  setup?(options: TFactory['options'], kubb: KubbPluginSetupContext<TFactory>): TFactory['resolvedOptions'] | Promise<TFactory['resolvedOptions']>
+  setup?(options: TFactory['options'], kubb: KubbPluginSetupContext<TFactory>): PossiblePromise<TFactory['resolvedOptions'] | void>
 }
 
 /**
@@ -524,7 +525,7 @@ export type PluginDefinition<TFactory extends PluginType = PluginType> = Pick<Pl
     this: KubbPluginSetupContext<TFactory>,
     options: TFactory['options'],
     kubb: KubbPluginSetupContext<TFactory>,
-  ): TFactory['resolvedOptions'] | Promise<TFactory['resolvedOptions']>
+  ): PossiblePromise<TFactory['resolvedOptions'] | void>
 }
 
 /**

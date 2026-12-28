@@ -108,6 +108,21 @@ describe('defineExtension with match and parse', () => {
     })
   })
 
+  it('passes the user options to parse when setup returns nothing', async () => {
+    const setup = vi.fn()
+    const adapter = defineExtension<AdapterType<'events', Options, Options, Spec>>({
+      kind: 'adapter',
+      meta,
+      match: () => true,
+      setup,
+      parse: ({ options }) => ({ schemas: [ast.factory.createSchema({ type: 'string', name: `${options.prefix}orders` })] }),
+    })({ prefix: 'on-' })
+    const { node } = await adapter.parse({ type: 'data', data: JSON.stringify(spec) })
+
+    expect(node.schemas.map((schema) => schema.name)).toStrictEqual(['on-orders'])
+    expect(setup).toHaveBeenCalledExactlyOnceWith({ prefix: 'on-' })
+  })
+
   it('awaits the work passed to waitUntil in settle, and the work that adds', async () => {
     const work = Promise.withResolvers<void>()
     const done = vi.fn()

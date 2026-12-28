@@ -77,7 +77,7 @@ export type InlineResult = {
 
 /**
  * The object passed to `defineExtension` with `kind: 'parser'`: the members of a `Parser`, where `parse` also gets the
- * options `setup` returns.
+ * resolved options.
  */
 export type ParserDefinition<
   TOptions extends object = object,
@@ -87,9 +87,10 @@ export type ParserDefinition<
 > = Omit<Parser<TMeta, TNode>, 'name' | 'meta' | 'options' | 'parse'> & {
   meta: ExtensionMeta
   /**
-   * Takes the user's options and returns the resolved options `parse` receives.
+   * Takes the user's options and returns the resolved options `parse` receives. A `setup` that returns nothing
+   * keeps the user's options.
    */
-  setup?(options: TOptions): TResolvedOptions
+  setup?(options: TOptions): TResolvedOptions | void
   /**
    * Serialize the file's AST into source code.
    */

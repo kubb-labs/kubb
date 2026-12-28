@@ -196,7 +196,7 @@ export function createExtensionFactory<TKind extends ExtensionKind, TOptions ext
 
 function createParser(definition: ParserDefinition, options: object): Parser {
   const { meta, match, print, inline, copy, find } = definition
-  const resolvedOptions = definition.setup ? definition.setup(options) : options
+  const resolvedOptions = definition.setup?.(options) ?? options
 
   return { name: meta.name, meta, options, match, print, inline, copy, find, parse: (file) => definition.parse(file, { options: resolvedOptions }) }
 }
