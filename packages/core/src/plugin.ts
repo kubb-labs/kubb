@@ -378,6 +378,11 @@ export type KubbPluginSetupContext<TFactory extends PluginType = PluginType> = {
    */
   config: Config
   /**
+   * The source document the adapter parsed for this build, such as the bundled OpenAPI document, or `null` without an adapter.
+   * An adapter can return any format, so check the shape before you use it.
+   */
+  document: unknown
+  /**
    * The plugin's user-provided options.
    */
   options: TFactory['options']

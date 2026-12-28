@@ -209,6 +209,8 @@ function inputAdapter() {
 }
 
 describe('Driver#input', () => {
+  const document = { openapi: '3.1.0' }
+
   test('holds the parsed node, and the deprecated inputNode reads the same node', async () => {
     const driver = makeDriver(makeConfig())
     await driver.setup()
@@ -216,6 +218,18 @@ describe('Driver#input', () => {
 
     expect(driver.input?.node).toMatchObject({ kind: 'Input' })
     expect(driver.inputNode).toBe(driver.input?.node)
+  })
+
+  test.each([
+    ['the document the adapter parsed', createMockedAdapter({ parse: async () => ({ node: ast.factory.createInput(), document }) }), document],
+    ['null without an adapter', undefined, null],
+  ])('gives setup %s', async (_label, adapter, expected) => {
+    const setup = vi.fn(() => ({}))
+    const driver = makeDriver(makeConfig({ adapter, plugins: [{ name: 'reader', setup, hooks: {} }] }))
+    await driver.setup()
+    await driver.run()
+
+    expect(setup).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ document: expected }))
   })
 })
 
