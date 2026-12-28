@@ -1,42 +1,13 @@
 import { ast, Diagnostics } from '@kubb/kit'
-import { enumDescriptionKeys, enumExtensionKeys, getFormatType, numericFormats } from '../constants.ts'
+import { getFormatType, numericFormats } from '../constants.ts'
 import { isNamedSchema, pickExtensions } from '../schema.ts'
 import type { SchemaObject } from '../types.ts'
 import { createNode } from '../node.ts'
 import type { ConvertContext } from '../parseSchema.ts'
 import { resolveDateTypeValue } from '../schemaShape.ts'
 
-/**
- * Normalizes malformed `{ type: 'array', enum: [...] }` schemas by moving enum values into items.
- *
- * This pattern violates the OpenAPI spec but appears in real specs. The fix moves enum values
- * from the array to its items sub-schema, so they are valid for downstream processing.
- *
- * @note A defensive measure for non-compliant specs.
- */
-function normalizeArrayEnum(schema: SchemaObject): SchemaObject {
-  const isItemsObject = typeof schema.items === 'object' && !Array.isArray(schema.items)
-  const normalizedItems: SchemaObject = {
-    ...(isItemsObject ? (schema.items as SchemaObject) : {}),
-    enum: schema.enum,
-  }
-  const { enum: _enum, ...schemaWithoutEnum } = schema
-  // `SchemaObject` is a discriminated union; the spread can't be verified against every member
-  // structurally, so the merge result is asserted rather than annotated.
-  const merged = { ...schemaWithoutEnum, items: normalizedItems }
-
-  return merged as SchemaObject
-}
-
-function getPrimitiveType(type: string | undefined): ast.PrimitiveSchemaType {
-  if (type === 'number' || type === 'integer' || type === 'bigint') return type
-  if (type === 'boolean') return 'boolean'
-
-  return 'string'
-}
-
 /** Shared by number, integer and bigint nodes; the exclusive bounds keep only the OAS 3.1 numeric form. */
-function getNumericConstraints(
+export function getNumericConstraints(
   schema: SchemaObject,
 ): Pick<ast.NumberSchemaNode, 'min' | 'max' | 'exclusive' | 'exclusiveMinimum' | 'exclusiveMaximum' | 'multipleOf'> {
   const exclusiveMinimum = typeof schema.exclusiveMinimum === 'number' ? schema.exclusiveMinimum : undefined
@@ -56,31 +27,6 @@ function getNumericConstraints(
 }
 
 /**
- * Whether an enum value fits the schema's numeric bounds.
- */
-function isWithinBounds({ value, schema }: { value: unknown; schema: SchemaObject }): boolean {
-  if (typeof value !== 'number') return true
-  const { min, max, exclusive, multipleOf } = getNumericConstraints(schema)
-  if (min !== undefined && value < min) return false
-  if (max !== undefined && value > max) return false
-  if (exclusive?.min !== undefined && value <= exclusive.min) return false
-  if (exclusive?.max !== undefined && value >= exclusive.max) return false
-  // The tolerance keeps float quotients such as `0.3 / 0.1` from failing.
-  if (multipleOf !== undefined && Math.abs(value / multipleOf - Math.round(value / multipleOf)) > 1e-9) return false
-  return true
-}
-
-/**
- * Builds the test for which `enum` entries stay: not `null`, and within the numeric bounds. `enum` and the bounds
- * apply together, so a value outside them is never valid. Bounds that exclude every value are a spec error, so
- * they are ignored rather than leaving an empty enum.
- */
-function createEnumMemberFilter(schema: SchemaObject): (value: unknown) => boolean {
-  const boundsApply = schema.enum!.some((value) => value !== null && isWithinBounds({ value, schema }))
-  return (value) => value !== null && (!boundsApply || isWithinBounds({ value, schema }))
-}
-
-/**
  * Builds a `null` scalar node carrying the schema's documentation. Shared by the `const: null`
  * and the drf-spectacular `NullEnum` (`{ enum: [null] }`) branches, which render identically.
  */
@@ -95,24 +41,6 @@ export function createNullNode(schema: SchemaObject, name: string | null | undef
     nullable,
     format: schema.format,
     extensions: pickExtensions(schema),
-  })
-}
-
-/**
- * Converts an OAS 3.1 `const` schema into a null scalar or a single-value `EnumSchemaNode`.
- */
-export function convertConst(context: ConvertContext): ast.SchemaNode {
-  const { schema, name } = context
-  const constValue = schema.const
-
-  if (constValue === null) {
-    return createNullNode(schema, name)
-  }
-
-  return createNode(context, {
-    type: 'enum',
-    primitive: getPrimitiveType(typeof constValue),
-    enumValues: [constValue as string | number | boolean],
   })
 }
 
@@ -172,95 +100,6 @@ export function convertFormat(context: ConvertContext): ast.SchemaNode {
     type: specialType as Exclude<ast.ScalarSchemaType, 'blob'>,
     ...(hasLength ? { min: schema.minLength, max: schema.maxLength } : {}),
   })
-}
-
-/**
- * Primitive of an enum's members. Without a `type`, the values decide: `{ enum: [0, 1] }` is a number enum.
- */
-function getEnumPrimitive(type: string | undefined, values: Array<string | number | boolean>): 'number' | 'boolean' | 'string' {
-  if (type === 'boolean') return 'boolean'
-  if (type === 'number' || type === 'integer') return 'number'
-  if (type !== undefined || values.length === 0) return 'string'
-  if (values.every((value) => typeof value === 'boolean')) return 'boolean'
-  if (values.every((value) => typeof value === 'number')) return 'number'
-
-  return 'string'
-}
-
-/**
- * Converts an `enum` schema into an `EnumSchemaNode`.
- */
-export function convertEnum({ schema, name, nullable, type, parse }: ConvertContext): ast.SchemaNode {
-  if (type === 'array') {
-    return parse({ schema: normalizeArrayEnum(schema), name })
-  }
-
-  const nullInEnum = schema.enum!.includes(null)
-  const isMember = createEnumMemberFilter(schema)
-  const filteredValues = schema.enum!.filter(isMember) as Array<string | number | boolean>
-
-  // drf-spectacular `NullEnum` ({ enum: [null] }) is just `null`. An empty enum node would
-  // render as `never` (plugin-ts) / invalid `z.enum([])` (plugin-zod). Mirror the `const: null`
-  // branch so it renders as a clean `null` (not `z.null().nullable()`).
-  if (nullInEnum && filteredValues.length === 0) {
-    return createNullNode(schema, name)
-  }
-
-  const enumNullable = nullable || nullInEnum || undefined
-  const enumDefault = schema.default === null && enumNullable ? undefined : schema.default
-  const uniqueValues = [...new Set(filteredValues)]
-  const primitive = getEnumPrimitive(type, uniqueValues)
-
-  const ctx = { schema, name, nullable: enumNullable as true | undefined, defaultValue: enumDefault }
-
-  const extensionKey = enumExtensionKeys.find((key) => key in schema)
-  const descriptionKey = enumDescriptionKeys.find((key) => key in schema)
-  if (!extensionKey && !descriptionKey && primitive === 'string') {
-    return createNode(ctx, { type: 'enum', primitive, enumValues: uniqueValues })
-  }
-
-  // Names and descriptions run parallel to `enum`, so drop the slots of the removed values to keep each name with its value.
-  const memberSlots = (list: unknown) => (Array.isArray(list) ? list.filter((_, index) => isMember(schema.enum![index])) : undefined)
-  const rawEnumNames = extensionKey ? (memberSlots((schema as Record<string, unknown>)[extensionKey]) as Array<string | number> | undefined) : undefined
-  const rawEnumDescriptions = descriptionKey ? (memberSlots((schema as Record<string, unknown>)[descriptionKey]) as Array<string> | undefined) : undefined
-  const seenNames = new Set<string>()
-  const seenValues = new Set<string | number | boolean>()
-
-  return createNode(ctx, {
-    type: 'enum',
-    primitive,
-    // Pair each value with its name before duplicates go, so a later value keeps its own name.
-    namedEnumValues: filteredValues
-      .map((value, index) => ({
-        name: String(rawEnumNames?.[index] ?? value),
-        value,
-        primitive,
-        description: rawEnumDescriptions?.[index],
-      }))
-      .filter((entry) => {
-        if (seenValues.has(entry.value) || seenNames.has(entry.name)) return false
-        seenValues.add(entry.value)
-        seenNames.add(entry.name)
-        return true
-      }),
-  })
-}
-
-/**
- * Converts an `enum` with a handled `format` into a union of its literal values. A named enum node would rename
- * the exported type (`Status` becomes `StatusKey`), so the union keeps the name the format type had.
- */
-export function convertFormattedEnum(context: ConvertContext): ast.SchemaNode {
-  const { schema, nullable } = context
-  const values = [...new Set(schema.enum!.filter(createEnumMemberFilter(schema)))] as Array<string | number | boolean>
-
-  return createNode(
-    { ...context, nullable: nullable || schema.enum!.includes(null) || undefined },
-    {
-      type: 'union',
-      members: values.map((value) => ast.factory.createSchema({ type: 'enum', primitive: getPrimitiveType(typeof value), enumValues: [value] })),
-    },
-  )
 }
 
 function getStringContent({ schema, parse }: ConvertContext): Pick<ast.StringSchemaNode, 'content'> {
