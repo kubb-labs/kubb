@@ -4,7 +4,7 @@ import { getMappingKeys, includeOwnName, propertyTypeOf, typedKeys } from '../di
 import type { SchemaObject } from '../../types.ts'
 import { createNode } from '../node.ts'
 import type { ConvertContext } from '../parseSchema.ts'
-import { acceptAnyValue } from './composition.ts'
+import { acceptAnyValue } from './not.ts'
 
 function getContains(schema: SchemaObject, parse: ConvertContext['parse']): Pick<ast.ArraySchemaNode, 'contains'> {
   const { contains, minContains, maxContains } = schema
