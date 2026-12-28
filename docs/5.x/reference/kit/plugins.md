@@ -97,8 +97,6 @@ export const pluginExample = defineExtension({
 | `memo`                        | `(key: string, compute: () => T) => T` | Computes a value once per build, shared across plugins. `memo.get`, `.set`, and `.has` access it directly. |
 | `document`                    | `unknown`                              | The parsed source document, such as the bundled OpenAPI document, or `null` without an adapter.            |
 | `plugin`, `config`, `options` | `{ name, meta }`, `Config`, `TOptions` | The plugin being set up, the resolved config (`useConfig()`), and the user's options (`useOptions()`).     |
-| `setOptions`                  | `(options: ResolvedOptions) => void`   | Merges resolved options from `kubb:plugin:setup`. In `setup`, return `options` instead.                    |
-| `injectFile`                  | `(file: UserFileNode) => void`         | Adds a file from `kubb:plugin:setup`. In `setup`, return `files` instead.                                  |
 
 [Composables](/docs/5.x/reference/kit/context#composables) lists the functions that read this context without a `ctx`, and where they work.
 

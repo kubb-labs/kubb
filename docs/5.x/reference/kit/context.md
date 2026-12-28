@@ -31,7 +31,7 @@ Kubb runs every plugin hook with one context object. In each hook, `this`, the `
 A plugin has one visit context per build, shared by its bus and visit hooks, so a value set in `kubb:build:start` is there in `kubb:plugin:visit:schema`.
 
 - The visit context holds `config`, `plugin`, `memo`, `hooks`, `requirePlugin`, `upsertFile`, and the other visit hook members.
-- The setup context adds `options`, `document`, `setOptions`, and `injectFile` to the members every context has.
+- The setup context adds `options` and `document` to the members every context has.
 - The template context adds `resolver`, `getResolver(name)`, per-node `options`, `printer`, `file`, and `from` to the visit context.
 
 ## Composables {#composables}
