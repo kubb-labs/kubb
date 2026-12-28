@@ -1,8 +1,8 @@
 import { ast, type ImportNode, type OperationNode, type SchemaNode } from '@kubb/ast'
-import type { PluginName } from '@kubb/core'
-import { type FileContext, resolveLocation, resolvePluginOptions, useFileContext } from './file.ts'
+import type { PluginName, ResolvePluginOptions } from '@kubb/core'
+import { documentSchemas, type FileContext, resolveLocation, resolvePluginOptions, useFileContext, walkedSchemaOptions } from './file.ts'
 import { isNamespace, type Resolver } from './resolver/resolver.ts'
-import { providedResolver, slot } from './composables.ts'
+import { providedResolver } from './composables.ts'
 import type { ProvideName, ResolverFor } from './types.ts'
 
 /**
@@ -39,20 +39,38 @@ export type FromResolver<T extends Resolver = Resolver> = RefMember<Omit<T, keyo
 }
 
 /**
- * What `from(source)` returns: the wrapped resolver, and `ref` for names that no resolver member returns.
+ * What `from(source)` returns: the wrapped resolver, `ref` for names that no resolver member returns, and `options` for the options behind a file.
  */
-export type From<T extends Resolver = Resolver> = {
+export type From<T extends Resolver = Resolver, TOptions = object> = {
   resolver: FromResolver<T>
   /**
    * `name` with the import from the plugin's file for `node`, for a name that no resolver member returns.
    */
   ref(node: SchemaNode | OperationNode, name: string): RefName
+  /**
+   * The options the plugin writes `node` with, after its `include`, `exclude` and `override` rules, or `null` when the rules leave `node` out.
+   * A schema can also be its name, and a name the document does not have gives `null`. For a `$ref`, pass `ast.ref.getName(node)`.
+   * An operation is matched as you pass it, before the plugin's macros.
+   *
+   * @example
+   * `ctx.from('plugin-ts').options('PetStatus')?.enum`
+   */
+  options(node: SchemaNode | OperationNode | string): TOptions | null
 }
 
 /**
  * The resolver type `from(source)` wraps. Without `source`, it is `TCurrent`: `ctx.from` passes the current plugin's resolver, and the `from` composable cannot know it.
  */
 export type SourceResolver<TSource, TCurrent extends Resolver = Resolver> = [TSource] extends [never] ? TCurrent : ResolverFor<TSource>
+
+/**
+ * The options type `from(source)` reads. A provided name does not say which plugin provides it, so its options are untyped.
+ */
+export type SourceOptions<TSource, TCurrent = object> = [TSource] extends [never]
+  ? TCurrent
+  : TSource extends ProvideName
+    ? object
+    : ResolvePluginOptions<TSource>['resolvedOptions']
 
 const skipped = new Set(['pluginName', 'default', 'fileName'])
 
@@ -65,7 +83,7 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 }
 
 function toNode(ctx: FileContext, arg: unknown): SchemaNode | OperationNode | null {
-  const schemas = ctx.memo(slot.fromSchemas, () => new Map(ctx.schemas.flatMap((schema) => (schema.name ? [[schema.name, schema] as const] : []))))
+  const schemas = documentSchemas(ctx)
   if (typeof arg === 'string') return schemas.get(arg) ?? null
   if (!isNamespace(arg)) return null
   if (arg.kind === 'Operation') return arg as unknown as OperationNode
@@ -84,14 +102,17 @@ function toNode(ctx: FileContext, arg: unknown): SchemaNode | OperationNode | nu
  * @example
  * `from('plugin-ts').resolver.name('Pet') // { name: 'Pet', import: { name: ['Pet'], path } }`
  */
-export function from<TSource extends PluginName | ProvideName = never>(source?: TSource): From<SourceResolver<TSource>> {
+export function from<TSource extends PluginName | ProvideName = never>(source?: TSource): From<SourceResolver<TSource>, SourceOptions<TSource>> {
   return resolveFrom(useFileContext('from'), source)
 }
 
 /**
  * `from` for an explicit context. Generators get it as `ctx.from`.
  */
-export function resolveFrom<TSource extends PluginName | ProvideName = never>(ctx: FileContext, source?: TSource): From<SourceResolver<TSource>> {
+export function resolveFrom<TSource extends PluginName | ProvideName = never>(
+  ctx: FileContext,
+  source?: TSource,
+): From<SourceResolver<TSource>, SourceOptions<TSource>> {
   const provided = source === undefined ? undefined : providedResolver(source, ctx.memo)
   // A source nothing provides must be a plugin in the config, so a missing one fails here with `KUBB_PLUGIN_NOT_FOUND`.
   if (source !== undefined && !provided) ctx.requirePlugin(source as PluginName)
@@ -120,5 +141,10 @@ export function resolveFrom<TSource extends PluginName | ProvideName = never>(ct
   return {
     resolver: wrapped as FromResolver<SourceResolver<TSource>>,
     ref: (node, name) => toRefName(name, node),
+    options: (node) => {
+      const named = typeof node === 'string' ? walkedSchemaOptions(pluginName, ctx.memo)?.get(node) : undefined
+      const target = typeof node === 'string' ? toNode(ctx, node) : node
+      return (named ?? (target && resolvePluginOptions({ ctx, node: target, plugin: pluginName }))) as SourceOptions<TSource> | null
+    },
   }
 }

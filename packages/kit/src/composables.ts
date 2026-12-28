@@ -27,6 +27,7 @@ export const slot = {
   macros: (name: string) => `${name}:macros`,
   printer: (name: string) => `${name}:printer`,
   visit: (name: string) => `${name}:visit`,
+  walkedSchemas: (name: string) => `${name}:walkedSchemas`,
   provided: (name: string) => `kit:provide:${name}`,
   fromSchemas: 'kit:from:schemas',
   schemaPaths: (extname: string) => `file:schemaPaths:${extname}`,

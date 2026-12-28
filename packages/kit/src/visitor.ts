@@ -1,10 +1,10 @@
 import { memo, toError } from '@internals/utils'
 import { ast, type Macro, type OperationNode, type SchemaNode } from '@kubb/ast'
-import { type NormalizedPlugin, type PluginVisitContext, type PluginVisitHooks, withContext } from '@kubb/core'
+import { type NormalizedPlugin, type Output, type PluginVisitContext, type PluginVisitHooks, withContext } from '@kubb/core'
 import { jsxRenderer } from '@kubb/renderer-jsx'
 import { isKubbElement } from '@kubb/renderer-jsx/jsx-runtime'
 import { getResolver, type RegisteredTemplate, slot } from './composables.ts'
-import { resolveFile } from './file.ts'
+import { type LocationOptions, resolveFile, walkedSchemaOptions } from './file.ts'
 import { resolveFrom } from './from.ts'
 import { operationFilterTypes } from './resolver/resolveOptions.ts'
 import type { Resolver } from './resolver/resolver.ts'
@@ -12,9 +12,9 @@ import type { TemplateContext, PrinterContext, PrinterFactory, TemplateKind, Tem
 
 const NO_NAMES: ReadonlySet<string> = new Set()
 
-type Resolved<TNode> = { transformedNode: TNode; options: NormalizedPlugin['options'] }
+export type Resolved<TNode> = { transformedNode: TNode; options: NormalizedPlugin['options'] }
 
-type VisitState = {
+export type VisitState = {
   // The resolver is fixed for the whole walk, so reservations and templates agree on names.
   context: Omit<PrinterContext, 'options'> & { resolver: Resolver }
   macros: Array<Macro>
@@ -209,6 +209,16 @@ function followSchemaNameRules(ctx: PluginVisitContext, state: VisitState): void
   if (inherits) inheritOverrides(options, kept)
 }
 
+// An override can move a schema's file, so a file imports each schema from the `output` that schema is written to.
+function followSchemaOutputs(ctx: PluginVisitContext, resolver: Resolver): void {
+  const { output, override = [] } = pluginOptions(ctx) as LocationOptions
+  const outputs = new Set<Output>([output, ...override.flatMap(({ options }) => options.output ?? [])])
+  if (outputs.size === 1) return
+
+  // Any other `output` was picked by the template, so it stays.
+  resolver.setSchemaOutput((name, current) => (outputs.has(current) ? (walkedSchemaOptions(ctx.plugin.name, ctx.memo)?.get(name)?.output ?? current) : current))
+}
+
 // Runs a template's `render` with `ctx` as `this`, as its context argument and as `useKubb()`.
 function run<TArgs extends Array<unknown>, TResult>(ctx: object, fn: (...args: TArgs) => TResult, ...args: TArgs): TResult {
   return withContext(ctx, () => fn.apply(ctx, args))
@@ -277,6 +287,7 @@ export function generatorVisitor(): Required<PluginVisitHooks> {
       for (const node of ctx.schemas) retainSchema(ctx, state, node)
 
       followSchemaNameRules(ctx, state)
+      followSchemaOutputs(ctx, resolver)
     },
     async 'kubb:plugin:visit:schema'(node, ctx) {
       const state = getState(ctx)

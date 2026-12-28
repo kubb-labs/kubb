@@ -63,6 +63,8 @@ Other plugins read it with `getResolver(name)`:
 
 `resolver.imports({ node, root, output })` returns one import per schema a `$ref` in the tree points at, in order of first use. Each takes the ref's `targetName`, or its pointer's last segment, through `name` and `file`, with `extname` `.ts` by default.
 
+Pass `ctx.options.output` itself. A schema that an [`override`](/docs/5.x/reference/plugin-options#override) writes to another `output` is then imported from there. With a copy or another object, every import points into that `output`.
+
 | Option   | Effect                                                                                                                                                                                              |
 | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `name`   | Turns a referenced schema name into the imported identifier, such as `(schemaName) => \`${resolver.name(schemaName)}Type\``.                                                                        |

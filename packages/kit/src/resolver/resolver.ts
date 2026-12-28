@@ -82,6 +82,7 @@ export class Resolver {
   #outputDirs = memo.create<Output, Map<string, string>>({ weak: true })
   #importPaths = memo.create<Output, Map<string, Map<string, Map<string, string>>>>({ weak: true })
   #tagParents = new Map<string, string>()
+  #schemaOutput = (_name: string, output: Output): Output => output
   // Base-name builder from `options.file.baseName`, bound to the resolver so it can reach `this`.
   // Defaults to `toBaseName` when a resolver sets no `file.baseName`.
   #baseName: (params: Pick<ResolverFileParams, 'name' | 'extname'>) => FileNode['baseName']
@@ -133,6 +134,12 @@ export class Resolver {
     for (const { name, parent } of tags ?? []) if (parent) this.#tagParents.set(name, parent)
   }
 
+  /** Sets where `imports` finds a schema's file. `getOutput` gets the schema's name and the `output` of the file that imports it. */
+  setSchemaOutput(getOutput: (name: string, output: Output) => Output): void {
+    this.#schemaOutput = getOutput
+    this.#importPaths = memo.create({ weak: true })
+  }
+
   /** Returns the same name for repeated declaration keys. */
   resolveName({ key, name, normalize, scope = 'name' }: ResolveNameOptions): string {
     const store = scope === 'file' ? this.#fileNames : this.#names
@@ -160,7 +167,7 @@ export class Resolver {
     return ast.graph.getImportedNames(node, { checks }).map((schemaName) =>
       ast.factory.createImport({
         names: [{ name: resolveName(schemaName), space: 'value' }],
-        path: memo(paths, schemaName, () => this.#resolveFilePath({ name: schemaName, extname, root, output })),
+        path: memo(paths, schemaName, () => this.#resolveFilePath({ name: schemaName, extname, root, output: this.#schemaOutput(schemaName, output) })),
       }),
     )
   }

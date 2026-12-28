@@ -110,10 +110,11 @@ In `render`, `this`, `ctx`, and `useKubb()` are the same template context, as [C
 
 Any other `source` fails with `KUBB_PLUGIN_NOT_FOUND`.
 
-| Member                         | Returns                                                                                                    |
-| ------------------------------ | ---------------------------------------------------------------------------------------------------------- |
-| `from(source).resolver`        | The plugin's resolver, whose name methods return a `RefName`, `{ name, import }`, that prints as the name. |
-| `from(source).ref(node, name)` | `name` with the import from the plugin's file for `node`, for a name no resolver method returns.           |
+| Member                         | Returns                                                                                                        |
+| ------------------------------ | -------------------------------------------------------------------------------------------------------------- |
+| `from(source).resolver`        | The plugin's resolver, whose name methods return a `RefName`, `{ name, import }`, that prints as the name.     |
+| `from(source).ref(node, name)` | `name` with the import from the plugin's file for `node`, for a name no resolver method returns.               |
+| `from(source).options(node)`   | The options the plugin writes `node` with, or `null` when its `include` or `exclude` rules leave the node out. |
 
 The first argument of a resolver method picks the file to import from:
 
@@ -122,6 +123,13 @@ The first argument of a resolver method picks the file to import from:
 - Anything else, such as a status code: no import. A result that is not an identifier, or a node the plugin's `include` or `exclude` rules leave out, also gets none.
 
 The target resolver's [`file.name`](/docs/5.x/reference/kit/resolvers#resolver-overrides) decides the file. Imports are value imports, so set `space: 'type'` on type-only names.
+
+`options` takes an operation node, a schema node, or a schema name. For a `$ref`, pass `ast.ref.getName(node)`. A name the document does not have gives `null`, and an operation is matched as you pass it, before the plugin's macros. An [`override`](/docs/5.x/reference/plugin-options#override) of a schema also covers the schemas it references, so read a schema's options here instead of from the plugin:
+
+```tsx [mocks.tsx]
+// in render(node, ctx)
+const enumOptions = ctx.from('plugin-ts').options('PetStatus')?.enum
+```
 
 `code` is a template tag that returns `{ text, imports }`:
 

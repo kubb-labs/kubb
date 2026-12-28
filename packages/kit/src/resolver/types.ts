@@ -51,6 +51,7 @@ export type ResolveImportsOptions = {
   /** Schema tree scanned for `$ref` occurrences. Each ref contributes one import entry. */
   node: SchemaNode
   root: string
+  /** The plugin's `ctx.options.output` itself. With a copy or another object, every import points into that `output`. */
   output: Output
   group?: Group
   /** Extension of the generated files the imports point at. @default '.ts' */

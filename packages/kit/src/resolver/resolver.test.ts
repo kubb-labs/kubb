@@ -418,6 +418,16 @@ describe('resolver.imports', () => {
     expect(paths()).toStrictEqual(expected)
   })
 
+  it('imports a schema from the output set for it, also after an earlier import', () => {
+    const output = { path: 'types', mode: 'directory' } as const
+    const resolver = createResolver({ pluginName: 'test' })
+    const path = () => resolver.imports({ node: refNode, root: '/root', output })[0]?.path
+    const before = path()
+    resolver.setSchemaOutput(() => ({ path: 'moved', mode: 'directory' }))
+
+    expect([before, path()]).toEqual(['/root/types/pet.ts', '/root/moved/pet.ts'])
+  })
+
   it('keeps cached paths apart per root and extname for one output', () => {
     const resolver = new Resolver({ pluginName: 'test' })
     const output = { path: 'types', mode: 'directory' } as const
