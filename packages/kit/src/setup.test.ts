@@ -34,6 +34,11 @@ describe('setup of a plugin', () => {
   it('registers every part it returns and skips the falsy ones, without a warning', async () => {
     const seen: Array<string> = []
     const handlers = false
+    class SharedTypes {
+      resolver(): Resolver {
+        return new Resolver({ pluginName: meta.name, name: (name) => `Shared${name}` })
+      }
+    }
     const plugin = defineExtension({
       kind: 'plugin',
       meta,
@@ -52,7 +57,7 @@ describe('setup of a plugin', () => {
             },
           }),
         ],
-        provides: { 'shared-types': { resolver: () => new Resolver({ pluginName: meta.name, name: (name) => `Shared${name}` }) } } as never,
+        provides: { 'shared-types': new SharedTypes() } as never,
         files: [handlers && { baseName: 'none.ts', path: 'gen/none.ts' }, { baseName: 'client.ts', path: 'gen/client.ts' }],
       }),
     })
@@ -69,7 +74,7 @@ describe('setup of a plugin', () => {
     const returned = {
       options: 'strict',
       resolver: [{ name: () => 'A' }],
-      macros: { name: 'one' },
+      macros: Promise.resolve([]),
       templates: [false, template, { kind: 'Schema' }],
       provides: { types: {} },
       files: [''],

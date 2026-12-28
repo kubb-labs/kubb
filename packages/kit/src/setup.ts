@@ -93,14 +93,22 @@ function isSkipped(value: unknown): value is false | null | undefined {
 }
 
 // A union with `false` would report every branch, and the author would not see which field is wrong.
-const skippable = <T extends z.ZodMiniType>(schema: T) =>
-  z.pipe(
-    z.transform((value: unknown): unknown => (isSkipped(value) ? undefined : value)),
+function skippable<T extends z.ZodMiniType>(schema: T) {
+  return z.pipe(
+    // zod throws on a promise from a transform, so a forgotten `await` becomes `true`, which fits no part.
+    z.transform((value: unknown): unknown => (isSkipped(value) ? undefined : value instanceof Promise || value)),
     z.optional(schema),
   )
+}
 
-const objectSchema = (expected: string) => z.custom(isRecord, expected)
-const listSchema = <T extends z.ZodMiniType>(entry: T, expected: string) => z.array(skippable(entry), expected)
+function objectSchema(expected: string) {
+  return z.custom(isRecord, expected)
+}
+
+function listSchema<T extends z.ZodMiniType>({ entry, expected }: { entry: T; expected: string }) {
+  return z.array(skippable(entry), expected)
+}
+
 const functionSchema = z.custom((value) => typeof value === 'function', 'a function')
 
 const templateSchema = z.looseObject(
@@ -114,11 +122,11 @@ const templateSchema = z.looseObject(
 const partShape = {
   options: skippable(objectSchema('an object')),
   resolver: skippable(objectSchema('one resolver, so merge a list with `Resolver.merge`')),
-  macros: skippable(listSchema(objectSchema('a macro'), 'a list of macros')),
+  macros: skippable(listSchema({ entry: objectSchema('a macro'), expected: 'a list of macros' })),
   printer: skippable(functionSchema),
-  templates: skippable(listSchema(templateSchema, 'a list of templates')),
+  templates: skippable(listSchema({ entry: templateSchema, expected: 'a list of templates' })),
   provides: skippable(z.record(z.string(), skippable(z.looseObject({ resolver: functionSchema }, 'an object with a `resolver` function')), 'an object')),
-  files: skippable(listSchema(objectSchema('a file'), 'a list of files')),
+  files: skippable(listSchema({ entry: objectSchema('a file'), expected: 'a list of files' })),
 } satisfies Record<PartName, z.ZodMiniType>
 
 const partsSchema = z.looseObject(partShape)
@@ -139,7 +147,7 @@ function isPluginParts(returned: unknown): returned is PluginParts {
   return isRecord(returned) && ('options' in returned || 'templates' in returned) && Object.keys(returned).every(isPartName)
 }
 
-// TypeScript misses both mistakes in an inline `setup`: an unknown key, and parts without `options` or `templates`.
+// TypeScript misses an unknown key in an inline `setup`, and in an untyped plugin also parts without `options` or `templates`.
 function warnUnreadParts({ plugin, returned }: { plugin: string; returned: unknown }): void {
   if (!isRecord(returned)) return
 
@@ -150,7 +158,10 @@ function warnUnreadParts({ plugin, returned }: { plugin: string; returned: unkno
   if (!lacksOptions && !isRecord(returned.options) && !hasTemplate) return
 
   const [found, help] = lacksOptions
-    ? [`\`${keys.join('`, `')}\` without \`options\` or \`templates\``, 'To register them as parts, return `options` beside them. An empty object is enough.']
+    ? [
+        `\`${keys.join('`, `')}\` without \`options\` or \`templates\``,
+        'If they are parts, return `options: {}` beside them. If they are options, return them as `options`.',
+      ]
     : [`\`${unknown.join('`, `')}\`, which is not a part`, partList]
   Diagnostics.report({
     code: Diagnostics.code.pluginWarning,
@@ -162,7 +173,7 @@ function warnUnreadParts({ plugin, returned }: { plugin: string; returned: unkno
 }
 
 function assertParts({ plugin, parts }: { plugin: string; parts: PluginParts }): void {
-  // Only the errors count. The parsed output holds copies, and a template must stay the object the author made.
+  // Only the errors count. `registerParts` reads the parts from the returned object.
   const { error } = partsSchema.safeParse(parts)
   if (!error) return
 
@@ -196,7 +207,7 @@ export function registerParts({ ctx, returned }: { ctx: KubbPluginSetupContext; 
 
   if (resolver) registerResolver({ ctx, resolver })
   for (const [name, provided] of Object.entries<Entry<ProvidedPart>>(provides || {})) {
-    if (provided) registerProvided({ ctx, name, ...provided })
+    if (provided) registerProvided({ ctx, name, resolver: () => provided.resolver(), priority: provided.priority })
   }
   registerMacros({ ctx, macros: present(macros) })
   if (printer) registerPrinter({ ctx, printer })

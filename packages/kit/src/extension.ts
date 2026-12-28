@@ -85,7 +85,8 @@ export type KitDefineExtension = (<TFactory extends PluginType = PluginType>(
     definition: { kind: 'parser' } & ParserDefinition<TOptions, TMeta, TNode, TResolvedOptions>,
   ) => ParserFactory<TOptions, TMeta, TNode>) &
   DefineBuildForm &
-  // The plugin form again: when no form fits, TypeScript explains only the last one.
+  // The plugin form again: when no form fits, TypeScript explains only the last one. It returns a plain
+  // `PluginFactory`, because TypeScript drops a form that is identical to an earlier one.
   (<TFactory extends PluginType = PluginType>(definition: { kind: 'plugin' } & KitPluginDefinition<TFactory>) => PluginFactory)
 
 type WithMacros = { macros?: ReadonlyArray<Macro> }
