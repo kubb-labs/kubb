@@ -65,5 +65,5 @@ export function defineRenderer<TElement = unknown>(factory: RendererFactory<TEle
   return factory
 }
 
-/** @deprecated Use `defineRenderer`. Removed in Kubb v6. */
+/** @deprecated Use `defineRenderer` from `@kubb/core`, or the factory itself. Removed in Kubb v6. */
 export const createRenderer: typeof defineRenderer = defineRenderer

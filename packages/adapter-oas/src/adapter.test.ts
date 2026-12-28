@@ -238,10 +238,7 @@ describe('adapterOas options', () => {
       const diagnostics: Array<Diagnostic> = []
       await Diagnostics.scope(
         (diagnostic) => diagnostics.push(diagnostic),
-        async () => {
-          await adapter.parse({ type: 'data', data: invalid })
-          await adapter.settle?.()
-        },
+        () => adapter.parse({ type: 'data', data: invalid }),
       )
       return diagnostics.filter((diagnostic) => diagnostic.code === Diagnostics.code.invalidSpec)
     }

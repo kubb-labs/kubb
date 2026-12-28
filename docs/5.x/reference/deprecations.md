@@ -29,7 +29,8 @@ Kubb v6 removes these APIs. They still work in v5, except the resolver, macro an
 | `driver.inputNode`                                                                                   | `driver.input.node`                                                          |
 | `adapter.document` (last `parse()`)                                                                  | `document` of the `parse()` result, or of a plugin's setup context           |
 | `Parser.inline` as an `InlineLanguage` object                                                        | `Parser.inline` as `(files) => InlineResult`                                 |
-| `createStorage`, `createRenderer`, also from `kubb/kit`                                              | `defineStorage`, `defineRenderer`                                            |
+| `createStorage`, also from `kubb/kit`                                                                | `defineStorage`                                                              |
+| `createRenderer`, also from `kubb/kit`                                                               | `defineRenderer` from `@kubb/core`, or the factory itself                    |
 | `AdapterFactoryOptions`                                                                              | `AdapterType`                                                                |
 | `KubbDriver`                                                                                         | `Driver`                                                                     |
 | `CreateKubbOptions`, also from `kubb`                                                                | `KubbOptions`                                                                |

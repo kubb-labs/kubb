@@ -102,13 +102,11 @@ A macro is a named transform that rewrites nodes before printing. `defineMacro` 
 | `ast.macro.apply`        | The tree after running the macros                                      |
 | `ast.macro.compareOrder` | Compares two `enforce` values for a sort: `'pre'` first, `'post'` last |
 
-| Built-in macro from `kubb/kit`    | Does                                                                         |
-| --------------------------------- | ---------------------------------------------------------------------------- |
-| `macroDedupeUnion`                | Drops repeated union members, ignoring the source pointer                    |
-| `macroDiscriminatorEnum(options)` | Turns a discriminator property into an enum of its values                    |
-| `macroEnumName(options)`          | Names an inline enum from its parent and property                            |
-| `macroCamelCasePathParams`        | Renames path parameters to camelCase. Skips an operation with a `matrix` one |
-| `macroRootEnums`                  | Moves each named inline enum to the top level. Adapter only                  |
+| Built-in macro from `kubb/kit`    | Does                                                      |
+| --------------------------------- | --------------------------------------------------------- |
+| `macroDedupeUnion`                | Drops repeated union members, ignoring the source pointer |
+| `macroDiscriminatorEnum(options)` | Turns a discriminator property into an enum of its values |
+| `macroEnumName(options)`          | Names an inline enum from its parent and property         |
 
 ### Macro options and callbacks {#macro-options-and-callbacks}
 

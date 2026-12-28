@@ -25,9 +25,8 @@ outline: 2
 - Add `snapshotTree(node)` to turn that tree into a short object for a snapshot test. ([#5073](https://github.com/kubb-labs/kubb/pull/5073))
 - Write an adapter with only `match` and `parse` (experimental). Kubb reads the spec and bundles its `$ref`s. See [Adapter definition](/docs/5.x/reference/kit/adapters#adapter-definition). ([#5076](https://github.com/kubb-labs/kubb/pull/5076))
 - Define a parser with `setup`, `match`, `parse` and `print` directly on `defineExtension`, like a plugin and an adapter. This replaces `build` and `defineParser`, which are removed: move what `build` returned to the definition. `match` replaces `extNames`. See [Parser definition](/docs/5.x/reference/kit/parsers#parser-definition). ([#5077](https://github.com/kubb-labs/kubb/pull/5077))
-- Add `defineStorage`, `defineRenderer` and `definePrinter`, named like `defineExtension`. They replace `createStorage`, `createRenderer` and `createPrinter`, which still work until v6. ([#5077](https://github.com/kubb-labs/kubb/pull/5077))
+- Add `defineStorage` and `definePrinter`, named like `defineExtension`. They replace `createStorage` and `createPrinter`, which still work until v6. ([#5077](https://github.com/kubb-labs/kubb/pull/5077))
 - Type an adapter with `AdapterType`, like `PluginType` for a plugin. It replaces `AdapterFactoryOptions`, which is deprecated. ([#5076](https://github.com/kubb-labs/kubb/pull/5076))
-- Add `macroRootEnums` and `macroCamelCasePathParams`. See [`ast.macro`](/docs/5.x/reference/kit/ast#macros). ([#5076](https://github.com/kubb-labs/kubb/pull/5076))
 - `setup` of a plugin, an adapter, and a parser sets the resolved options with `setOptions`, which merges them onto the user's options. Without a call, the extension keeps the user's options. Returning the options from `setup` is deprecated and works until v6: change `return resolved` to `setOptions(resolved)`. ([#5091](https://github.com/kubb-labs/kubb/pull/5091))
 - Add `options(node)` to `ctx.from(plugin)`, to read the options a plugin writes a schema or operation with. See [`from`](/docs/5.x/reference/kit/templates#from). ([#5102](https://github.com/kubb-labs/kubb/pull/5102))
 
@@ -40,6 +39,7 @@ outline: 2
 #### Bug Fixes
 
 - A warning on a tuple item points at its `prefixItems` entry, so the CLI shows its line in the spec. Before, it pointed at `items` and showed no line. ([#5074](https://github.com/kubb-labs/kubb/pull/5074))
+- `adapterOas({ validate: true })` finishes its check of the spec before the plugins run. A large spec takes about half a second longer.
 
 ### kubb
 

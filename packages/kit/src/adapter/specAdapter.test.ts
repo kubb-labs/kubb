@@ -1,5 +1,5 @@
 import { fileURLToPath } from 'node:url'
-import { ast, defineExtension, macroRootEnums } from '@kubb/kit'
+import { ast, defineExtension, macroDedupeUnion } from '@kubb/kit'
 import type { AdapterType } from '@kubb/kit'
 import { describe, expect, expectTypeOf, it, vi } from 'vitest'
 
@@ -48,9 +48,9 @@ describe('defineExtension with match and parse', () => {
   })
 
   it('keeps the options of the user, and exposes their macros', () => {
-    const options = { macros: [macroRootEnums] }
+    const options = { macros: [macroDedupeUnion] }
 
-    expect(adapterEvents(options)).toMatchObject({ name: 'events', meta, options, macros: [macroRootEnums] })
+    expect(adapterEvents(options)).toMatchObject({ name: 'events', meta, options, macros: [macroDedupeUnion] })
     expect(adapterEvents().options).toStrictEqual({})
   })
 
@@ -134,46 +134,6 @@ describe('defineExtension with match and parse', () => {
     await adapter().parse({ type: 'data', data: {} })
 
     expect(parse).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ options: { prefix: 'on-' } }))
-  })
-
-  it('awaits the work passed to waitUntil in settle, and the work that adds', async () => {
-    const work = Promise.withResolvers<void>()
-    const done = vi.fn()
-    const adapter = defineExtension({
-      kind: 'adapter',
-      meta,
-      match: () => true,
-      parse({ waitUntil }) {
-        waitUntil(new Promise(setImmediate).then(() => waitUntil(work.promise)))
-        return {}
-      },
-    })()
-    await adapter.parse({ type: 'data', data: {} })
-    const settled = adapter.settle?.().then(done)
-    await new Promise(setImmediate)
-
-    expect(done).not.toHaveBeenCalled()
-    work.resolve()
-    await settled
-    expect(done).toHaveBeenCalledOnce()
-  })
-
-  it('rejects settle when work fails, after the other work is done', async () => {
-    const done = vi.fn()
-    const adapter = defineExtension({
-      kind: 'adapter',
-      meta,
-      match: () => true,
-      parse({ waitUntil }) {
-        waitUntil(Promise.reject(new Error('worker failed')))
-        waitUntil(new Promise(setImmediate).then(done))
-        return {}
-      },
-    })()
-    await adapter.parse({ type: 'data', data: {} })
-
-    await expect(adapter.settle?.()).rejects.toThrow('worker failed')
-    expect(done).toHaveBeenCalledOnce()
   })
 
   it('rejects a parse that is canceled while it runs, and parses again after', async () => {

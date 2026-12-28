@@ -17,13 +17,11 @@ import { type AdapterDocument, createDocument } from './document.ts'
 import { locate } from './sourceLocator.ts'
 
 /**
- * What `parse` of an adapter gets. `waitUntil` keeps the build open for work that runs next to it, such as a check of the
- * spec in a worker. Work that rejects fails the build.
+ * What `parse` of an adapter gets.
  */
 export type AdapterContext<T extends AdapterType = AdapterType> = {
   document: AdapterDocument<T['document']>
   options: T['resolvedOptions']
-  waitUntil: (work: Promise<void>) => void
 }
 
 /**
@@ -81,8 +79,6 @@ class SpecAdapter<T extends AdapterType> implements Adapter<T> {
   document: T['document'] | null = null
   readonly #definition: AdapterDefinition<T>
   readonly #resolvedOptions: T['resolvedOptions']
-  readonly #pending: Array<Promise<void>> = []
-  readonly #failures: Array<unknown> = []
 
   // One cache per source: an adapter shared by a `defineConfig` array must parse each config's spec instead of
   // replaying the first one, and a repeat `parse` of the same source must not redo the work.
@@ -103,19 +99,6 @@ class SpecAdapter<T extends AdapterType> implements Adapter<T> {
   validate = async (input: string, { throwOnError, harness }: AdapterValidateOptions = {}): Promise<void> => {
     const document = await this.#load({ source: { type: 'path', path: input }, harness })
     await this.#definition.validate?.({ document, options: this.#resolvedOptions, throwOnError })
-  }
-
-  settle = async (): Promise<void> => {
-    // Work can add more work while it runs.
-    while (this.#pending.length) await Promise.all(this.#pending.splice(0))
-
-    const failures = this.#failures.splice(0)
-    if (failures.length) throw failures[0]
-  }
-
-  // Handles a rejection right away: one that waits for `settle` counts as unhandled and stops the process.
-  #waitUntil = (work: Promise<void>): void => {
-    this.#pending.push(work.catch((error: unknown) => void this.#failures.push(error)))
   }
 
   parse = async (source: AdapterSource, { signal, harness }: AdapterParseOptions = {}): Promise<AdapterParseResult<T['document']>> => {
@@ -146,7 +129,7 @@ class SpecAdapter<T extends AdapterType> implements Adapter<T> {
     const sources: Array<string> = []
     const document = await this.#load({ ...options, sources })
     options.signal?.throwIfAborted()
-    const parts = await this.#definition.parse({ document, options: this.#resolvedOptions, waitUntil: this.#waitUntil })
+    const parts = await this.#definition.parse({ document, options: this.#resolvedOptions })
     options.signal?.throwIfAborted()
 
     return { node: ast.factory.createInput(parts), document: document.value, sources }

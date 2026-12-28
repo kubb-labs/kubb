@@ -1,16 +1,14 @@
 import { escapePointerToken } from '@internals/utils'
-import { ast } from '@kubb/ast'
-import type { InputNode, SchemaNode } from '@kubb/ast'
-import { defineMacro } from '../authoring.ts'
+import { ast, defineMacro } from '@kubb/kit'
 
 /**
  * Collects the named inline enums, keyed by name. A name that a top-level schema already has is left out, and a name that
  * recurs keeps the first enum, so each name gets one shared type.
  */
-function collectInlineEnums(input: InputNode): Map<string, SchemaNode> {
+function collectInlineEnums(input: ast.InputNode): Map<string, ast.SchemaNode> {
   const topLevelNames = new Set(input.schemas.map((schema) => schema.name))
-  const enums = new Map<string, SchemaNode>()
-  for (const node of ast.node.collect<SchemaNode>(input, { schema: (schema) => schema })) {
+  const enums = new Map<string, ast.SchemaNode>()
+  for (const node of ast.node.collect<ast.SchemaNode>(input, { schema: (schema) => schema })) {
     if (node.type !== 'enum' || !node.name || topLevelNames.has(node.name) || enums.has(node.name)) continue
     enums.set(node.name, { ...node, optional: undefined, nullish: undefined })
   }
@@ -21,11 +19,6 @@ function collectInlineEnums(input: InputNode): Map<string, SchemaNode> {
 /**
  * Moves each named inline enum to the top level and puts a ref in its place, which keeps the fields of that place, such as
  * `optional` and `description`. It needs the whole tree, so set it on the adapter, not on a plugin.
- *
- * @example
- * ```ts
- * const next = ast.macro.apply(input, [macroRootEnums])
- * ```
  */
 export const macroRootEnums = defineMacro({
   name: 'root-enums',

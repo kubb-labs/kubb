@@ -24,7 +24,7 @@
 
 ### Authoring toolkit for Kubb plugins
 
-`@kubb/kit` gathers the helpers you call when you author a plugin, template, adapter, resolver, parser, or renderer: `defineExtension`, `defineTemplate`, `createResolver`, `defineRenderer`, the `ast` namespace with its `ast.factory` node builders, and the option and hook types that go with them. It sits next to the `kubb` package, which is where end users configure and run builds. `kubb/kit` re-exports this package, so most consumers reach it through `kubb/kit` rather than installing `@kubb/kit` directly.
+`@kubb/kit` gathers the helpers you call when you author a plugin, template, adapter, resolver, or parser: `defineExtension`, `defineTemplate`, `createResolver`, the `ast` namespace with its `ast.factory` node builders, and the option and hook types that go with them. It sits next to the `kubb` package, which is where end users configure and run builds. `kubb/kit` re-exports this package, so most consumers reach it through `kubb/kit` rather than installing `@kubb/kit` directly.
 
 ## Installation
 
@@ -70,7 +70,7 @@ export const pluginExample = defineExtension({
 
 ## What is in the box
 
-`defineExtension` wraps a plugin, an adapter, or a parser into the shape the build engine expects. Set `kind` to `'plugin'`, `'adapter'`, or `'parser'`. `defineTemplate` and `createResolver` wrap a template or a resolver. `defineRenderer` and `defineStorage` are the matching factories for a custom output renderer or storage backend.
+`defineExtension` wraps a plugin, an adapter, or a parser into the shape the build engine expects. Set `kind` to `'plugin'`, `'adapter'`, or `'parser'`. `defineTemplate` and `createResolver` wrap a template or a resolver. `defineStorage` is the matching factory for a custom storage backend.
 
 `ast.factory` holds the node builders a template calls to construct the file, schema, and operation nodes it returns. `Diagnostics` is the structured error a plugin throws to report a problem with a location and a fix suggestion, and `memoryStorage` and `fsStorage` are the built-in storage backends, useful in tests and custom configs.
 

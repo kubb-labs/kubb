@@ -1,14 +1,8 @@
-import { defineMacro } from '../authoring.ts'
-import { Url } from '../url.ts'
+import { defineMacro, Url } from '@kubb/kit'
 
 /**
  * Renames path parameters and their `{placeholder}` to the camelCase names from {@link Url.toParamNames}. An operation with
  * a `matrix` path parameter is left alone.
- *
- * @example
- * ```ts
- * const next = ast.macro.apply(node, [macroCamelCasePathParams])
- * ```
  */
 export const macroCamelCasePathParams = defineMacro({
   name: 'camel-case-path-params',
