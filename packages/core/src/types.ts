@@ -70,7 +70,7 @@ export type Config<TInput = Input> = {
    * set of file extensions, and a fallback parser handles anything else.
    *
    * Already resolved on the `Config` instance (see `UserConfig` for the
-   * optional form that defaults to `[parserTs(), parserTsx(), parserMd()]`).
+   * optional form that defaults to `[parserTs(), parserTsx()]`).
    *
    * @example
    * ```ts
@@ -293,7 +293,7 @@ export type UserConfig<TInput = Input> = Omit<Config<TInput>, 'root' | 'plugins'
   root?: string
   /**
    * Custom parsers that convert generated AST nodes to strings (TypeScript, JSON, markdown, etc.).
-   * @default [parserTs(), parserTsx(), parserMd()]  // applied by `defineConfig` from the `kubb` package
+   * @default [parserTs(), parserTsx()]  // applied by `defineConfig` from the `kubb` package
    */
   parsers?: Array<Parser>
   /**

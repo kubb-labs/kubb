@@ -63,7 +63,6 @@ const files = renderer.files
 | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | [Core](#core)             | [`File`](#file), [`Code`](#code), [`Raw`](#raw), [`Origin`](#origin), [`File.Import`](#file-import), [`File.Export`](#file-export), [`Schema`](#schema) |
 | [JavaScript](#javascript) | [`Const`](#const), [`Function`](#function), [`Function.Arrow`](#function-arrow), [`Type`](#type)                                                        |
-| [Markdown](#markdown)     | [`Callout`](#callout), [`Frontmatter`, `Heading`, `List`, `Paragraph`](#other-markdown)                                                                 |
 | [JSX](#jsx)               | [`Jsx`](#jsx-component)                                                                                                                                 |
 
 Inside `Code`, `Raw`, or a [JavaScript component](#javascript), `<br />` adds a line break.
@@ -77,7 +76,6 @@ Everything in a `File` is an import, an export, or a source block:
 | A declaration written in JSX                            | [`Const`](#const), [`Type`](#type) or [`Function`](#function) with `export` | Yes, when exported |
 | A declaration a printer or a template already printed   | [`Code`](#code) with `export`                                               | Yes, when exported |
 | Text that declares nothing, such as a statement or JSON | [`Raw`](#raw)                                                               | No                 |
-| Markdown                                                | A [Markdown component](#markdown)                                           | No                 |
 
 ### Core
 
@@ -244,37 +242,6 @@ A type alias or an interface, with the children as the type. Barrels re-export i
 <Type export name="Pet" syntax="interface">{`{ id: number }`}</Type>
 // export interface Pet { id: number }
 ```
-
-### Markdown
-
-Put these directly in a `.md` `File`, not in `Code` or `Raw`, so `parserMd` prints them.
-
-#### `Callout` {#callout}
-
-A GitHub alert in `> [!TYPE]` syntax.
-
-| Prop       | Type                                                       | Description                             |
-| ---------- | ---------------------------------------------------------- | --------------------------------------- |
-| `type`     | `'tip' \| 'note' \| 'important' \| 'warning' \| 'caution'` | The alert kind, printed in uppercase    |
-| `title?`   | `string \| null`                                           | Text on the marker line                 |
-| `children` | `string`                                                   | The body. Each line gets a `> ` prefix. |
-
-```tsx
-<Callout type="warning" title="Heads up">
-  Breaking change in v6.
-</Callout>
-// > [!WARNING] Heads up
-// > Breaking change in v6.
-```
-
-#### Other Markdown components {#other-markdown}
-
-| Component     | Props                                                       | Prints                                                                                    |
-| ------------- | ----------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| `Frontmatter` | `data: Record<string, unknown>`                             | YAML between `---` fences, as the first child of the `File`. Empty `data` prints nothing. |
-| `Heading`     | `level: 1 \| 2 \| 3 \| 4 \| 5 \| 6`, `children: string`     | An ATX heading, such as `## Installation` for `level={2}`                                 |
-| `List`        | `items: ReadonlyArray<string>`, `ordered?: boolean \| null` | One item per line, as a `-` list, or numbered `1.`, `2.` with `ordered`                   |
-| `Paragraph`   | `children: string`                                          | A paragraph. Inline Markdown passes through as written.                                   |
 
 ### JSX
 

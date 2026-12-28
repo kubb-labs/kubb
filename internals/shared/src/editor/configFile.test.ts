@@ -575,13 +575,13 @@ describe('editConfig', () => {
         source,
         edits: [
           { operation: ConfigEditOperation.SET_OPTION, kind: extensionKinds.adapter, plugin: '@kubb/adapter-other', path: ['validate'], value: true },
-          { operation: ConfigEditOperation.SET_OPTION, kind: extensionKinds.parser, plugin: '@kubb/parser-md', path: ['extension'], value: '.md' },
+          { operation: ConfigEditOperation.SET_OPTION, kind: extensionKinds.parser, plugin: '@acme/kubb-parser-yaml', path: ['extension'], value: '.yaml' },
           { operation: ConfigEditOperation.SET_OPTION, plugin: '@kubb/adapter-oas', path: ['validate'], value: true },
         ],
       })
       expect(outcomes.map((outcome) => outcome.reason)).toStrictEqual([
         `@kubb/adapter-other is not the config's adapter`,
-        '@kubb/parser-md is not in the parsers array',
+        '@acme/kubb-parser-yaml is not in the parsers array',
         '@kubb/adapter-oas is not in the plugins array',
       ])
     })
@@ -691,12 +691,11 @@ describe('editConfig', () => {
         [
           `import { defineConfig } from 'kubb/config'`,
           `import { parserTs, parserTsx } from '@kubb/parser-ts'`,
-          `import { parserMd } from '@kubb/parser-md'`,
           `import { parserYaml } from '@acme/kubb-parser-yaml'`,
           ``,
           `export default defineConfig({`,
           `  plugins: [],`,
-          `  parsers: [parserTs(), parserTsx(), parserMd(), parserYaml()],`,
+          `  parsers: [parserTs(), parserTsx(), parserYaml()],`,
           `})`,
           ``,
         ].join('\n'),
@@ -704,15 +703,21 @@ describe('editConfig', () => {
     })
 
     it('adds a default parser once when the config has no parsers', () => {
-      const parserMd = { kind: extensionKinds.parser, name: 'parser-md', export: 'parserMd', displayName: 'Markdown', description: 'Prints Markdown.' } as const
+      const parserTs = {
+        kind: extensionKinds.parser,
+        name: 'parser-ts',
+        export: 'parserTs',
+        displayName: 'TypeScript',
+        description: 'Prints TypeScript.',
+      } as const
       const source = `import { defineConfig } from 'kubb/config'\n\nexport default defineConfig({\n  plugins: [],\n})\n`
       const result = editConfig({
         source,
-        edits: [{ operation: ConfigEditOperation.ADD_PLUGIN, kind: extensionKinds.parser, plugin: '@kubb/parser-md' }],
-        extensions: new Map([['@kubb/parser-md', { package: '@kubb/parser-md', version: '5.0.0', manifest: parserMd }]]),
+        edits: [{ operation: ConfigEditOperation.ADD_PLUGIN, kind: extensionKinds.parser, plugin: '@kubb/parser-ts' }],
+        extensions: new Map([['@kubb/parser-ts', { package: '@kubb/parser-ts', version: '5.0.0', manifest: parserTs }]]),
       })
-      expect(result.source).toContain('parsers: [parserTs(), parserTsx(), parserMd()],')
-      expect(result.source.match(/parserMd/g)).toHaveLength(2)
+      expect(result.source).toContain('parsers: [parserTsx(), parserTs()],')
+      expect(result.source.match(/parserTs\b/g)).toHaveLength(2)
     })
 
     it('treats adding a parser the config lists as a no-op', () => {
@@ -755,10 +760,10 @@ describe('editConfig', () => {
     })
 
     it('removes every parser call of the package and only those import names', () => {
-      const source = `import { parserTs, parserTsx } from '@kubb/parser-ts'\nimport { parserMd } from '@kubb/parser-md'\n\nexport default defineConfig({\n  parsers: [parserTs(), parserTsx(), parserMd()],\n})\n`
+      const source = `import { parserTs, parserTsx } from '@kubb/parser-ts'\nimport { parserYaml } from '@acme/kubb-parser-yaml'\n\nexport default defineConfig({\n  parsers: [parserTs(), parserTsx(), parserYaml()],\n})\n`
       const result = editConfig({
         source,
-        edits: [{ operation: ConfigEditOperation.REMOVE_EXTENSION, kind: extensionKinds.parser, plugin: '@kubb/parser-md' }],
+        edits: [{ operation: ConfigEditOperation.REMOVE_EXTENSION, kind: extensionKinds.parser, plugin: '@acme/kubb-parser-yaml' }],
       })
       expect(result.source).toBe(
         `import { parserTs, parserTsx } from '@kubb/parser-ts'\n\nexport default defineConfig({\n  parsers: [parserTs(), parserTsx()],\n})\n`,

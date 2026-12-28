@@ -93,7 +93,7 @@ Kubb sorts plugins by `enforce` (`pre`, normal, `post`), then places each after 
 
 ## Parsers {#parsers}
 
-Each `FileNode` goes to the parser that claims its extension. Without a `parsers` option, `defineConfig` adds `parserTs` (`.ts`, `.js`), `parserTsx` (`.tsx`, `.jsx`), and `parserMd` (`.md`, `.markdown`). The TypeScript parser prints a file's banner, imports, and source nodes. See [Parsers](/docs/5.x/reference/kit/parsers).
+Each `FileNode` goes to the parser that claims its extension. Without a `parsers` option, `defineConfig` adds `parserTs` (`.ts`, `.js`) and `parserTsx` (`.tsx`, `.jsx`). The TypeScript parser prints a file's banner, imports, and source nodes. See [Parsers](/docs/5.x/reference/kit/parsers).
 
 ::flow-diagram{preset="parsers"}
 ::

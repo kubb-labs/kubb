@@ -3,7 +3,6 @@
 '@kubb/kit': minor
 '@kubb/adapter-oas': minor
 '@kubb/parser-ts': minor
-'@kubb/parser-md': minor
 ---
 
 Define a parser with its members directly on the definition, like a plugin and an adapter. `setup` resolves the user's options, and `parse` gets them as `options`. This replaces `build` and `defineParser`, which are removed: move what `build` returned to the definition.

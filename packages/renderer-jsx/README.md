@@ -63,21 +63,16 @@ const files = renderer.files
 
 ## Built-in Components
 
-| Component       | Description                                                                 |
-| --------------- | --------------------------------------------------------------------------- |
-| `<File>`        | Declares a generated output file with its path and optional imports/exports |
-| `<Code>`        | A printed declaration inside a `<File>`, with `name`, `export` and `type`   |
-| `<Raw>`         | Text inside a `<File>` that declares nothing, such as a statement or JSON   |
-| `<Origin>`      | Sets the input location of the sources inside it, such as a JSON pointer    |
-| `<Function>`    | Generates a TypeScript function declaration                                 |
-| `<Type>`        | Generates a TypeScript type alias                                           |
-| `<Const>`       | Generates a `const` variable declaration                                    |
-| `<Jsx>`         | Renders JSX expressions inside generated output                             |
-| `<Callout>`     | Generates a callout block in markdown output                                |
-| `<Frontmatter>` | Generates a frontmatter block in markdown output                            |
-| `<Heading>`     | Generates a heading in markdown output                                      |
-| `<List>`        | Generates a list in markdown output                                         |
-| `<Paragraph>`   | Generates a paragraph in markdown output                                    |
+| Component    | Description                                                                 |
+| ------------ | --------------------------------------------------------------------------- |
+| `<File>`     | Declares a generated output file with its path and optional imports/exports |
+| `<Code>`     | A printed declaration inside a `<File>`, with `name`, `export` and `type`   |
+| `<Raw>`      | Text inside a `<File>` that declares nothing, such as a statement or JSON   |
+| `<Origin>`   | Sets the input location of the sources inside it, such as a JSON pointer    |
+| `<Function>` | Generates a TypeScript function declaration                                 |
+| `<Type>`     | Generates a TypeScript type alias                                           |
+| `<Const>`    | Generates a `const` variable declaration                                    |
+| `<Jsx>`      | Renders JSX expressions inside generated output                             |
 
 ## API
 

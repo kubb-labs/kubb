@@ -498,13 +498,13 @@ describe('kubb add', () => {
     await run({ ids: ['acme/parser-yaml'], yes: true, install: true })
 
     expect(install).toHaveBeenCalledWith({
-      packages: ['@acme/kubb-parser-yaml@1.2.0', '@kubb/parser-ts@5.13.0', '@kubb/parser-md@5.13.0'],
+      packages: ['@acme/kubb-parser-yaml@1.2.0', '@kubb/parser-ts@5.13.0'],
       onLine: expect.any(Function),
       mode: 'dev',
     })
     const config = await readFile(path.join(cwd, 'kubb.config.ts'), 'utf8')
     expect(config).toContain(`import { parserTs, parserTsx } from '@kubb/parser-ts'`)
-    expect(config).toContain('parsers: [parserTs(), parserTsx(), parserMd(), parserYaml()],')
+    expect(config).toContain('parsers: [parserTs(), parserTsx(), parserYaml()],')
     expect(process.exitCode).toBeUndefined()
   })
 
