@@ -21,6 +21,7 @@ outline: 2
 
 #### Bug Fixes
 
+- A plugin that uses a deprecated [plugin API](/docs/5.x/reference/deprecations#plugin-setup) no longer gets a `KUBB_DEPRECATED` warning. The API works until v6. If the warning stays, a plugin still uses `@kubb/kit` 5.45.0: update `kubb` and `@kubb/*` together. ([#5115](https://github.com/kubb-labs/kubb/pull/5115))
 - A template that returns a `FileNode` gets a relative path for an import from `ctx.from()`, as JSX does. ([#5113](https://github.com/kubb-labs/kubb/pull/5113))
 - A generator with `renderer: null` that returns JSX writes its files. Before, it logged a warning and wrote nothing. ([#5113](https://github.com/kubb-labs/kubb/pull/5113))
 
