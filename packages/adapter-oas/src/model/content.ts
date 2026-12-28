@@ -4,7 +4,8 @@ import { collectSiblingProperties, isReference, pickExtensions, type ReferenceOb
 import { getBinaryFallbackSchema } from '../oas.ts'
 import { scanSchema } from '../schemaDiagnostics.ts'
 import type { Document, EncodingObject, ExampleObject, MediaTypeObject } from '../types.ts'
-import { getItemSchema, getItemShape, isEventStream, isStream } from './mediaType.ts'
+import { getItemShape } from './eventStream.ts'
+import { getItemSchema, isEventStream, isStream } from './mediaType.ts'
 
 const PARAMETER_STYLES = new Set(['matrix', 'label', 'form', 'simple', 'spaceDelimited', 'pipeDelimited', 'deepObject', 'cookie'])
 
