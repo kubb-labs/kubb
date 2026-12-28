@@ -15,6 +15,7 @@ export function createMockedSetupContext<TFactory extends PluginType = PluginTyp
 
   return {
     config: { plugins: registered } as unknown as Config,
+    document: null,
     options,
     setOptions: vi.fn(),
     injectFile: vi.fn(),

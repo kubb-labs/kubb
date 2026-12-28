@@ -26,7 +26,7 @@ Kubb v6 removes these APIs. They still work in v5, except the resolver, macro an
 | `ctx.driver`                                                                                         | `schemas`, `getPlugin`, `memo`                                               |
 | `driver.getResolver(name)`                                                                           | `ctx.getResolver(name)`, or `getResolver` from `kubb/kit`                    |
 | `driver.inputNode`                                                                                   | `driver.input.node`                                                          |
-| `adapter.document` (last `parse()`)                                                                  | `document` on each `adapter.parse()` result                                  |
+| `adapter.document` (last `parse()`)                                                                  | `document` of the `parse()` result, or of a plugin's setup context           |
 | `Parser.inline` as an `InlineLanguage` object                                                        | `Parser.inline` as `(files) => InlineResult`                                 |
 | `createStorage`, `createRenderer`, also from `kubb/kit`                                              | `defineStorage`, `defineRenderer`                                            |
 | `AdapterFactoryOptions`                                                                              | `AdapterType`                                                                |

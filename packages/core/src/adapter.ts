@@ -98,7 +98,7 @@ export type Adapter<TOptions extends AdapterType = AdapterType> = {
   macros?: ReadonlyArray<Macro>
   /**
    * Parsed source document of the last `parse()` call. `null` before parsing.
-   * @deprecated Read `document` from the result of `parse`. Removed in Kubb v6.
+   * @deprecated Read `document` from the result of `parse`, or from the setup context in a plugin. Removed in Kubb v6.
    */
   document?: TOptions['document'] | null
   /**
