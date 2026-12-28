@@ -205,8 +205,8 @@ catalogs:
       specifier: ^1.6.0
       version: 1.6.0
     tsdown:
-      specifier: ^0.23.11
-      version: 0.23.11
+      specifier: ^0.23.12
+      version: 0.23.13
     typescript:
       specifier: ^7.1.2
       version: 7.1.2
@@ -256,7 +256,7 @@ importers:
         version: 21.4.0
       tsdown:
         specifier: 'catalog:'
-        version: 0.23.11(typescript@7.1.2)
+        version: 0.23.13(typescript@7.1.2)
       turbo:
         specifier: ^2.11.17
         version: 2.11.17
@@ -265,7 +265,7 @@ importers:
         version: 7.1.2
       vitest:
         specifier: 'catalog:'
-        version: 5.1.2(@types/node@26.6.12)(@vitest/coverage-v8@5.1.2)(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
+        version: 5.1.2(@types/node@26.6.12)(@vitest/coverage-v8@5.1.2)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
 
   docker/runner:
     dependencies:
@@ -290,10 +290,10 @@ importers:
     devDependencies:
       tsdown:
         specifier: 'catalog:'
-        version: 0.23.11(typescript@7.1.2)
+        version: 0.23.13(typescript@7.1.2)
       vite:
-        specifier: ^8.4.5
-        version: 8.4.5(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)
+        specifier: ^8.4.6
+        version: 8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)
 
   internals/shared:
     devDependencies:
@@ -545,7 +545,7 @@ importers:
         version: link:../../internals/utils
       '@nuxt/kit':
         specifier: ^4.7.1
-        version: 4.7.1(@nuxt/schema@4.7.1)(confbox@0.3.2)(dotenv@16.6.1)(jiti@2.7.0)(magic-string@1.4.5)(rolldown@1.6.0)(unplugin@3.8.0(@farmfe/core@2.0.2(@types/node@26.6.12)(jiti@2.7.0)(lightningcss@1.33.0)(supports-color@8.1.1)(terser@5.51.4)(yaml@2.9.1))(@rspack/core@2.3.7)(esbuild@0.28.2)(rolldown@1.6.0)(rollup@5.2.1)(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))(webpack@5.114.2(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.35)))
+        version: 4.7.1(@nuxt/schema@4.7.1)(confbox@0.3.2)(dotenv@16.6.1)(jiti@2.7.0)(magic-string@1.4.5)(rolldown@1.6.0)(unplugin@3.8.0(@farmfe/core@2.0.2(@types/node@26.6.12)(jiti@2.7.0)(lightningcss@1.33.0)(supports-color@8.1.1)(terser@5.51.4)(yaml@2.9.1))(@rspack/core@2.3.7)(esbuild@0.28.2)(rolldown@1.6.0)(rollup@5.2.1)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))(webpack@5.114.4(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.35)))
       '@nuxt/schema':
         specifier: ^4.7.1
         version: 4.7.1
@@ -562,11 +562,11 @@ importers:
         specifier: 'catalog:'
         version: 7.1.2
       vite:
-        specifier: ^8.4.5
-        version: 8.4.5(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)
+        specifier: ^8.4.6
+        version: 8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)
       webpack:
-        specifier: ^5.114.2
-        version: 5.114.2(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.35)
+        specifier: ^5.114.4
+        version: 5.114.4(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.35)
 
   packages/parser-ts:
     dependencies:
@@ -614,7 +614,7 @@ importers:
     devDependencies:
       tsdown:
         specifier: 'catalog:'
-        version: 0.23.11(typescript@7.1.2)
+        version: 0.23.13(typescript@7.1.2)
 
   packages/schema-json:
     dependencies:
@@ -667,7 +667,7 @@ importers:
         version: link:../kit
       tsdown:
         specifier: 'catalog:'
-        version: 0.23.11(typescript@7.1.2)
+        version: 0.23.13(typescript@7.1.2)
 
   packages/unplugin-kubb:
     dependencies:
@@ -691,7 +691,7 @@ importers:
         version: 2.7.0
       unplugin:
         specifier: ^3.8.0
-        version: 3.8.0(@farmfe/core@2.0.2(@types/node@26.6.12)(jiti@2.7.0)(lightningcss@1.33.0)(supports-color@8.1.1)(terser@5.51.4)(yaml@2.9.1))(@rspack/core@2.3.7)(esbuild@0.28.2)(rolldown@1.6.0)(rollup@5.2.1)(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))(webpack@5.114.2(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.35))
+        version: 3.8.0(@farmfe/core@2.0.2(@types/node@26.6.12)(jiti@2.7.0)(lightningcss@1.33.0)(supports-color@8.1.1)(terser@5.51.4)(yaml@2.9.1))(@rspack/core@2.3.7)(esbuild@0.28.2)(rolldown@1.6.0)(rollup@5.2.1)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))(webpack@5.114.4(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.35))
       yuku:
         specifier: ^0.30.2
         version: 0.30.2
@@ -707,7 +707,7 @@ importers:
         version: link:../kit
       '@nuxt/kit':
         specifier: ^4.7.1
-        version: 4.7.1(@nuxt/schema@4.7.1)(confbox@0.3.2)(dotenv@16.6.1)(jiti@2.7.0)(magic-string@1.4.5)(rolldown@1.6.0)(unplugin@3.8.0(@farmfe/core@2.0.2(@types/node@26.6.12)(jiti@2.7.0)(lightningcss@1.33.0)(supports-color@8.1.1)(terser@5.51.4)(yaml@2.9.1))(@rspack/core@2.3.7)(esbuild@0.28.2)(rolldown@1.6.0)(rollup@5.2.1)(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))(webpack@5.114.2(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.35)))
+        version: 4.7.1(@nuxt/schema@4.7.1)(confbox@0.3.2)(dotenv@16.6.1)(jiti@2.7.0)(magic-string@1.4.5)(rolldown@1.6.0)(unplugin@3.8.0(@farmfe/core@2.0.2(@types/node@26.6.12)(jiti@2.7.0)(lightningcss@1.33.0)(supports-color@8.1.1)(terser@5.51.4)(yaml@2.9.1))(@rspack/core@2.3.7)(esbuild@0.28.2)(rolldown@1.6.0)(rollup@5.2.1)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))(webpack@5.114.4(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.35)))
       '@nuxt/schema':
         specifier: ^4.7.1
         version: 4.7.1
@@ -724,11 +724,11 @@ importers:
         specifier: ^5.2.1
         version: 5.2.1
       vite:
-        specifier: ^8.4.5
-        version: 8.4.5(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)
+        specifier: ^8.4.6
+        version: 8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)
       webpack:
-        specifier: ^5.114.2
-        version: 5.114.2(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.35)
+        specifier: ^5.114.4
+        version: 5.114.4(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.35)
 
   sandbox:
     devDependencies:
@@ -3720,6 +3720,40 @@ packages:
       unrun:
         optional: true
 
+  tsdown@0.23.13:
+    resolution: {integrity: sha512-7xwZtXbEtvHYRJw72asmg1y3Z4Yv+4g6j6ASt4lfudkyHYOBAXno7AgXxVZZtDV1VP2AesKEKpBsi3UE3rUgrg==}
+    engines: {node: ^22.18.0 || ^24.11.0 || >=26.0.0}
+    hasBin: true
+    peerDependencies:
+      '@arethetypeswrong/core': ^0.18.1
+      '@tsdown/css': 0.23.13
+      '@tsdown/exe': 0.23.13
+      '@vitejs/devtools': '*'
+      publint: ^0.3.8
+      tsx: '*'
+      typescript: ^5.0.0 || ^6.0.0 || ^7.0.0
+      unplugin-unused: '>=0.5.0'
+      unrun: '*'
+    peerDependenciesMeta:
+      '@arethetypeswrong/core':
+        optional: true
+      '@tsdown/css':
+        optional: true
+      '@tsdown/exe':
+        optional: true
+      '@vitejs/devtools':
+        optional: true
+      publint:
+        optional: true
+      tsx:
+        optional: true
+      typescript:
+        optional: true
+      unplugin-unused:
+        optional: true
+      unrun:
+        optional: true
+
   tslib@2.9.1:
     resolution: {integrity: sha512-a4Ux9VKuIMHsOS7ENbEq6hK2ZGYIT27Rtl0E4eD9KqwxhKiQeMZE/9xb3IdYwWaSOyIBQLExhQgXDTYoiCxnWA==}
 
@@ -3874,8 +3908,8 @@ packages:
       yaml:
         optional: true
 
-  vite@8.4.5:
-    resolution: {integrity: sha512-D1pBGmAqvuYEVw9z3VK+O6fJfBwr5/C8DFo7oTls79y0gf3lLyXI1zGn8T1mQMenZtdcSPtsB6ag0VsX3sLAhA==}
+  vite@8.4.6:
+    resolution: {integrity: sha512-b1z0zEJbkB03Zew5iB1JBhEDjfukt/W8pSMyfe+nkXt6H5Etws8QMNrupnu2+sbvy8zwHmW7He47DrYXSgpdAw==}
     engines: {node: ^20.19.0 || >=22.12.0}
     hasBin: true
     peerDependencies:
@@ -3969,8 +4003,8 @@ packages:
   webpack-virtual-modules@0.6.2:
     resolution: {integrity: sha512-66/V2i5hQanC51vBQKPH4aI8NMAcBW59FVBs+rC7eGHupMyfn34q7rZIE+ETlJ+XTevqfUhVVBgSUNSW2flEUQ==}
 
-  webpack@5.114.2:
-    resolution: {integrity: sha512-2AQAmMaht1vlg1IVmge7XN4NHKCLjSy4WxrvfmKRODUksGi/OpOJh8uHUzuGCLfk5dDdD5rYNwRIEt3vbXdsOA==}
+  webpack@5.114.4:
+    resolution: {integrity: sha512-GxrIRtYblZdYnP29h0N/WMG10+2E4vqrsEJV60VPKFitXF4xfUlFF4I9KZviOe1YzNHrIME4Q2N8tIfcCAWw4g==}
     engines: {node: '>=10.13.0'}
     hasBin: true
     peerDependencies:
@@ -4647,7 +4681,7 @@ snapshots:
       '@nodelib/fs.scandir': 2.1.5
       fastq: 1.20.3
 
-  '@nuxt/kit@4.7.1(@nuxt/schema@4.7.1)(confbox@0.3.2)(dotenv@16.6.1)(jiti@2.7.0)(magic-string@1.4.5)(rolldown@1.6.0)(unplugin@3.8.0(@farmfe/core@2.0.2(@types/node@26.6.12)(jiti@2.7.0)(lightningcss@1.33.0)(supports-color@8.1.1)(terser@5.51.4)(yaml@2.9.1))(@rspack/core@2.3.7)(esbuild@0.28.2)(rolldown@1.6.0)(rollup@5.2.1)(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))(webpack@5.114.2(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.35)))':
+  '@nuxt/kit@4.7.1(@nuxt/schema@4.7.1)(confbox@0.3.2)(dotenv@16.6.1)(jiti@2.7.0)(magic-string@1.4.5)(rolldown@1.6.0)(unplugin@3.8.0(@farmfe/core@2.0.2(@types/node@26.6.12)(jiti@2.7.0)(lightningcss@1.33.0)(supports-color@8.1.1)(terser@5.51.4)(yaml@2.9.1))(@rspack/core@2.3.7)(esbuild@0.28.2)(rolldown@1.6.0)(rollup@5.2.1)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))(webpack@5.114.4(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.35)))':
     dependencies:
       consola: 3.4.2
       defu: 6.1.7
@@ -4666,7 +4700,7 @@ snapshots:
       std-env: 4.3.0
       tinyexec: 1.6.0
       tinyglobby: 0.2.17
-      unctx: 3.0.1(magic-string@1.4.5)(rolldown@1.6.0)(unplugin@3.8.0(@farmfe/core@2.0.2(@types/node@26.6.12)(jiti@2.7.0)(lightningcss@1.33.0)(supports-color@8.1.1)(terser@5.51.4)(yaml@2.9.1))(@rspack/core@2.3.7)(esbuild@0.28.2)(rolldown@1.6.0)(rollup@5.2.1)(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))(webpack@5.114.2(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.35)))
+      unctx: 3.0.1(magic-string@1.4.5)(rolldown@1.6.0)(unplugin@3.8.0(@farmfe/core@2.0.2(@types/node@26.6.12)(jiti@2.7.0)(lightningcss@1.33.0)(supports-color@8.1.1)(terser@5.51.4)(yaml@2.9.1))(@rspack/core@2.3.7)(esbuild@0.28.2)(rolldown@1.6.0)(rollup@5.2.1)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))(webpack@5.114.4(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.35)))
       unrouting: 0.3.3
       verkit: 0.5.0
     optionalDependencies:
@@ -5301,7 +5335,7 @@ snapshots:
       obug: 3.0.0
       std-env: 4.3.0
       tinyrainbow: 3.2.1
-      vitest: 5.1.2(@types/node@26.6.12)(@vitest/coverage-v8@5.1.2)(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
+      vitest: 5.1.2(@types/node@26.6.12)(@vitest/coverage-v8@5.1.2)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
 
   '@vitest/istanbul-lib-coverage@2.1.2': {}
 
@@ -5309,14 +5343,14 @@ snapshots:
     dependencies:
       '@vitest/istanbul-lib-coverage': 2.1.2
 
-  '@vitest/mocker@5.1.2(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))':
+  '@vitest/mocker@5.1.2(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))':
     dependencies:
       '@jridgewell/trace-mapping': 0.3.31
       '@vitest/spy': 5.1.2
       estree-walker: 3.0.3
       magic-string: 1.4.5
     optionalDependencies:
-      vite: 8.4.5(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)
+      vite: 8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)
 
   '@vitest/spy@5.1.2': {}
 
@@ -5426,8 +5460,8 @@ snapshots:
     optionalDependencies:
       ajv: 8.20.0
 
-  ajv-formats@3.0.1:
-    dependencies:
+  ajv-formats@3.0.1(ajv@8.20.0):
+    optionalDependencies:
       ajv: 8.20.0
 
   ajv-keywords@5.1.0(ajv@8.20.0):
@@ -5943,12 +5977,12 @@ snapshots:
 
   mimic-function@5.0.1: {}
 
-  minimizer-webpack-plugin@5.16.1(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.35)(webpack@5.114.2(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.35)):
+  minimizer-webpack-plugin@5.16.1(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.35)(webpack@5.114.4(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.35)):
     dependencies:
       jest-worker: 27.5.1
-      schema-utils: 4.8.7(webpack@5.114.2(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.35))
+      schema-utils: 4.8.7(webpack@5.114.4(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.35))
       terser: 5.51.4
-      webpack: 5.114.2(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.35)
+      webpack: 5.114.4(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.35)
     optionalDependencies:
       esbuild: 0.28.2
       lightningcss: 1.33.0
@@ -6129,6 +6163,17 @@ snapshots:
     transitivePeerDependencies:
       - '@yuku-toolchain/wasm'
 
+  rolldown-plugin-dts@0.31.3(rolldown@1.6.0)(typescript@7.1.2):
+    dependencies:
+      get-tsconfig: 5.0.0-beta.7
+      obug: 3.0.0
+      rolldown: 1.6.0
+      yuku: 0.30.2
+    optionalDependencies:
+      typescript: 7.1.2
+    transitivePeerDependencies:
+      - '@yuku-toolchain/wasm'
+
   rolldown@1.5.1:
     dependencies:
       '@oxc-project/types': 0.163.0
@@ -6246,14 +6291,14 @@ snapshots:
     dependencies:
       queue-microtask: 1.2.3
 
-  schema-utils@4.8.7(webpack@5.114.2(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.35)):
+  schema-utils@4.8.7(webpack@5.114.4(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.35)):
     dependencies:
       '@types/json-schema': 7.0.15
       ajv: 8.20.0
-      ajv-formats: 3.0.1
+      ajv-formats: 3.0.1(ajv@8.20.0)
       ajv-keywords: 5.1.0(ajv@8.20.0)
     optionalDependencies:
-      webpack: 5.114.2(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.35)
+      webpack: 5.114.4(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.35)
 
   scule@1.3.0: {}
 
@@ -6369,6 +6414,31 @@ snapshots:
       - tsrs
       - vue-tsc
 
+  tsdown@0.23.13(typescript@7.1.2):
+    dependencies:
+      cac: 7.1.1
+      defu: 6.1.7
+      empathic: 2.1.0
+      hookable: 6.1.2
+      import-without-cache: 0.4.1
+      obug: 3.0.0
+      picomatch: 4.0.7
+      rolldown: 1.6.0
+      rolldown-plugin-dts: 0.31.3(rolldown@1.6.0)(typescript@7.1.2)
+      tinyexec: 1.6.0
+      tinyglobby: 0.2.17
+      tinyps: 0.5.2
+      unconfig-core: 7.5.0
+      verkit: 0.5.0
+    optionalDependencies:
+      typescript: 7.1.2
+    transitivePeerDependencies:
+      - '@volar/typescript'
+      - '@vue/language-core'
+      - '@yuku-toolchain/wasm'
+      - tsrs
+      - vue-tsc
+
   tslib@2.9.1: {}
 
   turbo@2.11.17:
@@ -6419,11 +6489,11 @@ snapshots:
       quansync: 1.0.0
       unconfig-core: 7.5.0
 
-  unctx@3.0.1(magic-string@1.4.5)(rolldown@1.6.0)(unplugin@3.8.0(@farmfe/core@2.0.2(@types/node@26.6.12)(jiti@2.7.0)(lightningcss@1.33.0)(supports-color@8.1.1)(terser@5.51.4)(yaml@2.9.1))(@rspack/core@2.3.7)(esbuild@0.28.2)(rolldown@1.6.0)(rollup@5.2.1)(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))(webpack@5.114.2(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.35))):
+  unctx@3.0.1(magic-string@1.4.5)(rolldown@1.6.0)(unplugin@3.8.0(@farmfe/core@2.0.2(@types/node@26.6.12)(jiti@2.7.0)(lightningcss@1.33.0)(supports-color@8.1.1)(terser@5.51.4)(yaml@2.9.1))(@rspack/core@2.3.7)(esbuild@0.28.2)(rolldown@1.6.0)(rollup@5.2.1)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))(webpack@5.114.4(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.35))):
     optionalDependencies:
       magic-string: 1.4.5
       rolldown: 1.6.0
-      unplugin: 3.8.0(@farmfe/core@2.0.2(@types/node@26.6.12)(jiti@2.7.0)(lightningcss@1.33.0)(supports-color@8.1.1)(terser@5.51.4)(yaml@2.9.1))(@rspack/core@2.3.7)(esbuild@0.28.2)(rolldown@1.6.0)(rollup@5.2.1)(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))(webpack@5.114.2(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.35))
+      unplugin: 3.8.0(@farmfe/core@2.0.2(@types/node@26.6.12)(jiti@2.7.0)(lightningcss@1.33.0)(supports-color@8.1.1)(terser@5.51.4)(yaml@2.9.1))(@rspack/core@2.3.7)(esbuild@0.28.2)(rolldown@1.6.0)(rollup@5.2.1)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))(webpack@5.114.4(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.35))
 
   undici-types@8.14.1: {}
 
@@ -6435,7 +6505,7 @@ snapshots:
 
   unpipe@1.0.0: {}
 
-  unplugin@3.8.0(@farmfe/core@2.0.2(@types/node@26.6.12)(jiti@2.7.0)(lightningcss@1.33.0)(supports-color@8.1.1)(terser@5.51.4)(yaml@2.9.1))(@rspack/core@2.3.7)(esbuild@0.28.2)(rolldown@1.6.0)(rollup@5.2.1)(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))(webpack@5.114.2(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.35)):
+  unplugin@3.8.0(@farmfe/core@2.0.2(@types/node@26.6.12)(jiti@2.7.0)(lightningcss@1.33.0)(supports-color@8.1.1)(terser@5.51.4)(yaml@2.9.1))(@rspack/core@2.3.7)(esbuild@0.28.2)(rolldown@1.6.0)(rollup@5.2.1)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))(webpack@5.114.4(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.35)):
     dependencies:
       '@jridgewell/remapping': 2.3.5
       '@rolldown/pluginutils': 1.1.2
@@ -6447,8 +6517,8 @@ snapshots:
       esbuild: 0.28.2
       rolldown: 1.6.0
       rollup: 5.2.1
-      vite: 8.4.5(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)
-      webpack: 5.114.2(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.35)
+      vite: 8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)
+      webpack: 5.114.4(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.35)
 
   unrouting@0.3.3:
     dependencies:
@@ -6483,12 +6553,12 @@ snapshots:
       terser: 5.51.4
       yaml: 2.9.1
 
-  vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1):
+  vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1):
     dependencies:
       lightningcss: 1.33.0
       picomatch: 4.0.7
       postcss: 8.5.35
-      rolldown: 1.5.1
+      rolldown: 1.6.0
       tinyglobby: 0.2.17
     optionalDependencies:
       '@types/node': 26.6.12
@@ -6499,10 +6569,10 @@ snapshots:
       terser: 5.51.4
       yaml: 2.9.1
 
-  vitest@5.1.2(@types/node@26.6.12)(@vitest/coverage-v8@5.1.2)(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)):
+  vitest@5.1.2(@types/node@26.6.12)(@vitest/coverage-v8@5.1.2)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)):
     dependencies:
       '@types/chai': 5.2.3
-      '@vitest/mocker': 5.1.2(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
+      '@vitest/mocker': 5.1.2(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
       chai: 6.3.0
       es-module-lexer: 2.3.2
       expect-type: 1.4.0
@@ -6513,7 +6583,7 @@ snapshots:
       tinybench: 6.2.5
       tinyexec: 1.6.0
       tinyglobby: 0.2.17
-      vite: 8.4.5(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)
+      vite: 8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)
       why-is-node-running: 3.2.1
     optionalDependencies:
       '@types/node': 26.6.12
@@ -6529,7 +6599,7 @@ snapshots:
 
   webpack-virtual-modules@0.6.2: {}
 
-  webpack@5.114.2(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.35):
+  webpack@5.114.4(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.35):
     dependencies:
       '@types/estree': 1.0.11
       '@types/json-schema': 7.0.15
@@ -6542,8 +6612,8 @@ snapshots:
       events: 3.3.0
       graceful-fs: 4.2.12
       mime-db: 1.54.0
-      minimizer-webpack-plugin: 5.16.1(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.35)(webpack@5.114.2(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.35))
-      schema-utils: 4.8.7(webpack@5.114.2(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.35))
+      minimizer-webpack-plugin: 5.16.1(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.35)(webpack@5.114.4(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.35))
+      schema-utils: 4.8.7(webpack@5.114.4(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.35))
       tapable: 2.3.6
       watchpack: 2.6.4
       webpack-sources: 3.8.0

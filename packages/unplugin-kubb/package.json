@@ -129,8 +129,8 @@
     "esbuild": "^0.28.2",
     "rolldown": "^1.6.0",
     "rollup": "^5.2.1",
-    "vite": "^8.4.5",
-    "webpack": "^5.114.2"
+    "vite": "^8.4.6",
+    "webpack": "^5.114.4"
   },
   "peerDependencies": {
     "@farmfe/core": "^1.7.0 || ^2.0.0",

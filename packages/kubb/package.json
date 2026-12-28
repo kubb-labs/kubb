@@ -190,8 +190,8 @@
     "rolldown": "^1.6.0",
     "rollup": "^5.2.1",
     "typescript": "catalog:",
-    "vite": "^8.4.5",
-    "webpack": "^5.114.2"
+    "vite": "^8.4.6",
+    "webpack": "^5.114.4"
   },
   "preferGlobal": true,
   "engines": {
