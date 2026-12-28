@@ -12,6 +12,9 @@ type Entry<T> = T | false | null | undefined
 // A plugin type from core names no resolver and no printer, so it gets kit's defaults.
 type KitPluginType<TFactory extends CorePluginType> = TFactory extends PluginType ? TFactory : TFactory & Pick<PluginType, 'resolver' | 'printer'>
 
+// `ThisType` in a patch turns off the check that a value has one of its fields, so a list would fit too.
+type NotList = { [Symbol.iterator]?: never }
+
 /**
  * One entry in `provides`: the resolver other plugins read by the name of the entry.
  */
@@ -36,7 +39,7 @@ type Parts<TFactory extends CorePluginType> = {
   /**
    * The plugin's resolver, such as `Resolver.merge(resolverZod, options.resolver)`, or a patch over the default resolver.
    */
-  resolver?: Entry<ResolverPatch<ResolverOf<TFactory>> | ResolverOf<TFactory>>
+  resolver?: Entry<(ResolverPatch<ResolverOf<TFactory>> | ResolverOf<TFactory>) & NotList>
   /**
    * Macros with the same `enforce` run in this order. `enforce: 'pre'` macros run first and `enforce: 'post'` macros run last.
    */
@@ -126,18 +129,24 @@ function isPluginParts(returned: unknown): returned is PluginParts {
   return isRecord(returned) && ('options' in returned || 'templates' in returned) && Object.keys(returned).every(isPartName)
 }
 
-// TypeScript does not report an unknown key in what an inline `setup` returns, so a typo would pass as an option.
-function warnUnknownPart({ plugin, returned }: { plugin: string; returned: unknown }): void {
+// TypeScript misses both mistakes in an inline `setup`: an unknown key, and parts without `options` or `templates`.
+function warnUnreadParts({ plugin, returned }: { plugin: string; returned: unknown }): void {
   if (!isRecord(returned)) return
-  if (!isRecord(returned.options) && ![returned.templates].flat().some(isTemplate)) return
 
-  const unknown = Object.keys(returned).filter((key) => !isPartName(key))
+  const keys = Object.keys(returned)
+  const unknown = keys.filter((key) => !isPartName(key))
+  const lacksOptions = keys.length > 0 && unknown.length === 0
+  if (!lacksOptions && !isRecord(returned.options) && ![returned.templates].flat().some(isTemplate)) return
+
+  const [found, help] = lacksOptions
+    ? [`\`${keys.join('`, `')}\` without \`options\` or \`templates\``, 'To register them as parts, return `options` beside them. An empty object is enough.']
+    : [`\`${unknown.join('`, `')}\`, which is not a part`, partList]
   Diagnostics.report({
     code: Diagnostics.code.pluginWarning,
     severity: 'warning',
     plugin,
-    message: `\`setup\` of "${plugin}" returned \`${unknown.join('`, `')}\`, which is not a part, so Kubb reads the whole object as the plugin's options.`,
-    help: partList,
+    message: `\`setup\` of "${plugin}" returned ${found}, so Kubb reads the whole object as the plugin's options.`,
+    help,
   })
 }
 
@@ -169,7 +178,7 @@ function present<T>(entries: Entry<ReadonlyArray<Entry<T>>>): Array<T> {
 export function registerParts({ ctx, returned }: { ctx: KubbPluginSetupContext; returned: unknown }): boolean {
   const plugin = ctx.plugin.name
   if (!isPluginParts(returned)) {
-    warnUnknownPart({ plugin, returned })
+    warnUnreadParts({ plugin, returned })
     return false
   }
 

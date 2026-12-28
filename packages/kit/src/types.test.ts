@@ -124,6 +124,8 @@ describe('setup of a plugin', () => {
       define<Types>({ kind: 'plugin', meta, setup: () => ({ options: { enum: 'const' } }) })
       // @ts-expect-error `tags` returns an array
       define<Types>({ kind: 'plugin', meta, setup: () => ({ options: { enum: 'literal' }, resolver: { tags: () => 'pet' } }) })
+      // @ts-expect-error `resolver` is one resolver
+      define<Types>({ kind: 'plugin', meta, setup: () => ({ options: { enum: 'literal' }, resolver: [resolver] }) })
       // @ts-expect-error `macros` is a list
       define<Types>({ kind: 'plugin', meta, setup: () => ({ options: { enum: 'literal' }, macros: {} }) })
       // @ts-expect-error a part needs `options` or `templates` beside it

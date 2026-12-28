@@ -84,7 +84,9 @@ export type KitDefineExtension = (<TFactory extends PluginType = PluginType>(
   (<TOptions extends object = object, TMeta extends object = object, TNode = unknown, TResolvedOptions extends object = TOptions>(
     definition: { kind: 'parser' } & ParserDefinition<TOptions, TMeta, TNode, TResolvedOptions>,
   ) => ParserFactory<TOptions, TMeta, TNode>) &
-  DefineBuildForm
+  DefineBuildForm &
+  // The plugin form again: when no form fits, TypeScript explains only the last one.
+  (<TFactory extends PluginType = PluginType>(definition: { kind: 'plugin' } & KitPluginDefinition<TFactory>) => PluginFactory)
 
 type WithMacros = { macros?: ReadonlyArray<Macro> }
 
@@ -149,6 +151,7 @@ export const defineExtension = ((definition: { kind: string } & Partial<KitPlugi
   })
 }) as KitDefineExtension
 
+// Not in `deprecated.ts`, because this file already imports from it.
 /**
  * Defines a plugin through kit's `defineExtension`, so it runs kit's visitor.
  *

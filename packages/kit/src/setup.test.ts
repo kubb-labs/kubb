@@ -79,13 +79,15 @@ describe('setup of a plugin', () => {
     ])
   })
 
-  it('names an unknown key beside the parts, which makes the whole object the options', async () => {
-    const returned = { templates: [template], output: { path: 'example' }, resolvr: {} }
+  it.each([
+    [{ templates: [template], output: { path: 'example' }, resolvr: {} }, '`output`, `resolvr`, which is not a part'],
+    [{ resolver: {}, files: [] }, '`resolver`, `files` without `options` or `templates`'],
+  ])('warns when it reads parts as the options, for %j', async (returned, reason) => {
     const { driver, problems } = await build(defineExtension({ kind: 'plugin', meta, setup: () => returned as never })())
 
     expect(driver.plugins.get(meta.name)?.options).toMatchObject(returned)
     expect(problems.map(({ code, message }) => [code, message])).toStrictEqual([
-      ['KUBB_PLUGIN_WARNING', expect.stringContaining('returned `output`, `resolvr`, which is not a part')],
+      ['KUBB_PLUGIN_WARNING', expect.stringContaining(`returned ${reason}, so Kubb reads the whole object`)],
       ['KUBB_DEPRECATED', expect.stringContaining('options returned from `setup`')],
     ])
   })
