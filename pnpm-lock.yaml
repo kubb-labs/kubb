@@ -216,9 +216,6 @@ catalogs:
     vitest:
       specifier: ^5.1.2
       version: 5.1.2
-    yaml:
-      specifier: ^2.9.1
-      version: 2.9.1
 
 overrides:
   '@farmfe/core>vite': ^6.4.6
@@ -592,10 +589,6 @@ importers:
         version: link:../../internals/utils
 
   packages/renderer-jsx:
-    dependencies:
-      yaml:
-        specifier: 'catalog:'
-        version: 2.9.1
     devDependencies:
       '@internals/utils':
         specifier: workspace:*
