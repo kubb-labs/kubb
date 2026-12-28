@@ -329,6 +329,93 @@ describe('Driver visit hooks', () => {
     })
   })
 
+  describe('duration', () => {
+    beforeEach(() => {
+      vi.useFakeTimers()
+    })
+
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    // Only a hook moves the fake clock, so each duration is exact.
+    const wait = async (ms: number) => void (await vi.advanceTimersByTimeAsync(ms))
+
+    async function runDurations(plugins: Array<Plugin>) {
+      const ended: Array<[string, number]> = []
+      const hooks = new Hookable<KubbHooks>()
+      hooks.hook('kubb:plugin:end', ({ plugin, duration }) => void ended.push([plugin.name, duration]))
+      const driver = makeDriver(makeConfig({ adapter: inputAdapter(), plugins }), hooks)
+      await driver.setup()
+
+      const { diagnostics } = await driver.run()
+      return { ended, reported: diagnostics.filter(Diagnostics.isPerformance).map(({ plugin, duration }) => [plugin, duration]) }
+    }
+
+    it('leaves the time another plugin waits per schema out of a plugin duration', async () => {
+      const slow: Plugin = { name: 'slow', hooks: { 'kubb:plugin:visit:schema': () => wait(20) } }
+      const fast: Plugin = { name: 'fast', hooks: { 'kubb:plugin:visit:schema': () => wait(1) } }
+
+      const { ended, reported } = await runDurations([slow, fast])
+
+      expect(ended).toStrictEqual([
+        ['slow', 40],
+        ['fast', 2],
+      ])
+      expect(reported).toStrictEqual(ended)
+    })
+
+    it('adds up the start hook and every visit hook of the plugin', async () => {
+      const other: Plugin = { name: 'other', hooks: { 'kubb:plugin:visit:operation': () => wait(500) } }
+      const every: Plugin = {
+        name: 'every',
+        hooks: {
+          'kubb:plugin:start': ({ plugin }) => (plugin.name === 'every' ? wait(1) : undefined),
+          'kubb:plugin:visit:start': () => wait(2),
+          'kubb:plugin:visit:schema': () => wait(4),
+          'kubb:plugin:visit:operation': () => wait(16),
+          'kubb:plugin:visit:end': () => wait(64),
+        },
+      }
+
+      const { ended } = await runDurations([other, every])
+
+      expect(ended).toStrictEqual([
+        ['other', 1000],
+        ['every', 1 + 2 + 2 * 4 + 2 * 16 + 64],
+      ])
+    })
+
+    it('keeps the time a plugin spent until it failed', async () => {
+      const failing: Plugin = {
+        name: 'failing',
+        hooks: {
+          async 'kubb:plugin:visit:schema'() {
+            await wait(3)
+            throw new Error('boom')
+          },
+        },
+      }
+      const other: Plugin = { name: 'other', hooks: { 'kubb:plugin:visit:schema': () => wait(20) } }
+
+      const { ended, reported } = await runDurations([failing, other])
+
+      expect(ended).toStrictEqual([
+        ['failing', 3],
+        ['other', 40],
+      ])
+      expect(reported).toStrictEqual(ended)
+    })
+
+    it('counts hooks that each take less than the reported precision', async () => {
+      const tiny: Plugin = { name: 'tiny', hooks: { 'kubb:plugin:visit:schema': () => wait(0.004), 'kubb:plugin:visit:operation': () => wait(0.004) } }
+
+      const { ended } = await runDurations([tiny])
+
+      expect(ended).toStrictEqual([['tiny', 0.02]])
+    })
+  })
+
   it('drops warnings whose code diagnostics.ignore lists, but keeps errors', async () => {
     const reporter: Plugin = {
       name: 'reporter',

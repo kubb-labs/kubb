@@ -109,8 +109,7 @@ export type ProblemDiagnostic = {
 
 /**
  * A per-plugin performance record, built with {@link Diagnostics.performance}. The `performance`
- * kind keeps it out of the problem list. It feeds the per-plugin timing bars, and the summary sums
- * these into the run total.
+ * kind keeps it out of the problem list. It feeds the per-plugin timings in the summary.
  */
 export type PerformanceDiagnostic = {
   kind: 'performance'
@@ -122,7 +121,7 @@ export type PerformanceDiagnostic = {
    */
   plugin: string
   /**
-   * Elapsed milliseconds.
+   * Milliseconds the plugin spent in its `kubb:plugin:start` and visit hooks.
    */
   duration: number
 }
@@ -374,7 +373,7 @@ export class Diagnostics {
   }
 
   /**
-   * Builds a per-plugin performance record. The summary sums these into the run total.
+   * Builds a per-plugin performance record, which the summary lists as a plugin timing.
    */
   static performance({ plugin, duration }: { plugin: string; duration: number }): PerformanceDiagnostic {
     return {
