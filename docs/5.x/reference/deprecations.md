@@ -20,6 +20,7 @@ Kubb v6 removes these APIs. They still work in v5, except the resolver, macro an
 | ---------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
 | `definePlugin`                                                                                       | `defineExtension` with `kind: 'plugin'`                                      |
 | `setResolver`, `setMacros`, `addMacro`, `createResolver`, `defineResolver`, `toFilePath`, `Resolver` | The `kubb/kit` exports                                                       |
+| Options returned from a plugin's `setup`                                                             | `setOptions(options)` in `setup`                                             |
 | `assertPluginOption`                                                                                 | The `kubb/kit` export                                                        |
 | `defineGenerator`, `addGenerator`                                                                    | `defineTemplate` and `addTemplate` from `kubb/kit`                           |
 | `BuildOutput.driver`                                                                                 | `files`, `input`, `storage`, `kubb.config`                                   |

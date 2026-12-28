@@ -21,7 +21,7 @@ Besides [`meta`](/docs/5.x/reference/kit/extensions#meta) and the [factory stati
 
 | Field          | Type                                                                       | Required | Description                                                           |
 | -------------- | -------------------------------------------------------------------------- | -------- | --------------------------------------------------------------------- |
-| `setup`        | `(options, kubb: KitSetupContext) => TResolvedOptions`                     | No       | Runs once per build, before `kubb:plugin:setup`. Can be `async`.      |
+| `setup`        | `(options, kubb: KitSetupContext) => void \| Promise<void>`                | No       | Runs once per build, before `kubb:plugin:setup`. Can be `async`.      |
 | `dependencies` | [`ExtensionDependencies`](/docs/5.x/reference/kit/extensions#dependencies) | No       | Plugins this one builds on.                                           |
 | `enforce`      | `'pre' \| 'post'`                                                          | No       | Runs the plugin before or after others. Dependencies still run first. |
 | `hooks`        | `{ [hook]: handler }`                                                      | No       | Handlers for any [lifecycle hook](/docs/5.x/reference/kit/hooks).     |
