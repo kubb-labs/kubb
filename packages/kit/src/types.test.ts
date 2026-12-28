@@ -6,7 +6,7 @@ import type { defineExtension } from './extension.ts'
 import type { from, RefName } from './from.ts'
 import type { Resolver } from './resolver/resolver.ts'
 import type { defineTemplate } from './template.ts'
-import type { TemplateContext, PluginType, Template, TemplateNode } from './types.ts'
+import type { TemplateContext, PluginType, PrinterContext, Template, TemplateNode } from './types.ts'
 
 type Options = { output?: string }
 type MyResolver = Resolver & { custom(): string }
@@ -67,7 +67,9 @@ describe('from', () => {
 
   it("types ctx.from() without a source as the current plugin's resolver", () => {
     const ctx = {} as TemplateContext<Kubb.PluginRegistry['plugin-types-test']>
+    const printerContext = {} as PrinterContext<Kubb.PluginRegistry['plugin-types-test']>
     expectTypeOf<ReturnType<typeof ctx.from<never>>['resolver']>().toEqualTypeOf<FromTypes>()
+    expectTypeOf(printerContext.from).toEqualTypeOf(ctx.from)
   })
 
   it('types options by the plugin, and leaves those of a provided name untyped', () => {
@@ -111,6 +113,23 @@ describe('Template', () => {
   })
 })
 
+describe('hooks of a plugin', () => {
+  it('types ctx.getResolver by the plugin or provided name in a visit hook', () => {
+    const check = (define: typeof defineExtension) =>
+      define({
+        kind: 'plugin',
+        meta: { name: 'plugin-types-test' },
+        hooks: {
+          'kubb:plugin:visit:schema'(_node, ctx) {
+            expectTypeOf(ctx.getResolver('plugin-types-test')).toEqualTypeOf<TypesResolver>()
+            expectTypeOf(ctx.getResolver('types-test')).toEqualTypeOf<TypesResolver>()
+          },
+        },
+      })
+    expectTypeOf(check).toBeFunction()
+  })
+})
+
 describe('setup of a plugin', () => {
   it('types the returned parts by the plugin, and reports a mistake in them', () => {
     const check = (define: typeof defineExtension) => {
@@ -120,6 +139,7 @@ describe('setup of a plugin', () => {
 
       define<Types>({ kind: 'plugin', meta, setup: () => ({ options: { enum: 'literal' }, resolver, templates: [false] }) })
       define<Types>({ kind: 'plugin', meta, setup: () => ({ enum: 'literal' }) })
+      define<Types>({ kind: 'plugin', meta, setup: () => ({ options: { enum: 'literal' }, provides: { 'types-test': { resolver: (own) => own } } }) })
       // @ts-expect-error `enum` has no such value
       define<Types>({ kind: 'plugin', meta, setup: () => ({ options: { enum: 'const' } }) })
       // @ts-expect-error `tags` returns an array

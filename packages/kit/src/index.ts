@@ -73,7 +73,7 @@ export type { KitSetupContext, ParserDefinition } from './extension.ts'
 export type { PluginParts } from './setup.ts'
 export type { AdapterContext, AdapterDefinition } from './adapter/specAdapter.ts'
 export type { AdapterDocument } from './adapter/document.ts'
-export type { ProvideName, PluginType, PrinterContext, PrinterFactory, Template, TemplateContext, TemplateKind } from './types.ts'
+export type { KitVisitContext, ProvideName, PluginType, PrinterContext, PrinterFactory, Template, TemplateContext, TemplateKind } from './types.ts'
 export type { ResolveOptionsContext } from './resolver/resolveOptions.ts'
 export type {
   ResolveBannerContext,

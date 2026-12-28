@@ -35,8 +35,8 @@ describe('setup of a plugin', () => {
     const seen: Array<string> = []
     const handlers = false
     class SharedTypes {
-      resolver(): Resolver {
-        return new Resolver({ pluginName: meta.name, name: (name) => `Shared${name}` })
+      resolver(own: Resolver): Resolver {
+        return new Resolver({ pluginName: meta.name, name: (name) => `Shared${own.name(name)}` })
       }
     }
     const plugin = defineExtension({
@@ -66,7 +66,7 @@ describe('setup of a plugin', () => {
 
     expect(problems).toStrictEqual([])
     expect(seen).toStrictEqual([expect.stringMatching(/^Bpet macro printer on .*"exclude":\[\{"type":"tag","pattern":"store"\}\].*"label":"on"/)])
-    expect((getResolver('shared-types' as never, driver.memo) as Resolver).name('Pet')).toBe('SharedPet')
+    expect((getResolver('shared-types' as never, driver.memo) as Resolver).name('Pet')).toBe('SharedBPet')
     expect(driver.fileManager.files.map((file) => file.path)).toStrictEqual(['gen/client.ts'])
   })
 

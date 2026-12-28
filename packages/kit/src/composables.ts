@@ -40,6 +40,37 @@ const defaultResolvers = new WeakSet<Resolver>()
 
 /**
  * Returns the resolver a plugin keeps in memo, or for a provided name such as `'types'`, the resolver of its provider. Without one, it stores and returns a default resolver for
+ * that plugin, so the build keeps one resolver per plugin.
+ *
+ * `requirePlugin` fails for a name that is neither provided nor a plugin in the config, so a typo does not silently get a
+ * default resolver. A setup leaves it out, since the plugin or provider it names may not be set up yet.
+ */
+export function readResolver<TName extends PluginName | ProvideName>({
+  name,
+  memo,
+  requirePlugin,
+}: {
+  name: TName
+  memo: Memo
+  requirePlugin?: (name: PluginName) => unknown
+}): ResolverFor<TName> {
+  const provided = providedResolver(name, memo)
+  if (provided) return provided as ResolverFor<TName>
+
+  const key = slot.resolver(name)
+  const stored = memo.get(key) as Resolver | undefined
+  // Also for a default a setup cached.
+  if (!stored || defaultResolvers.has(stored)) requirePlugin?.(name as PluginName)
+  if (stored) return stored as ResolverFor<TName>
+
+  const resolver = new Resolver({ pluginName: name, shared: memo.get('kubb:sharedSchemas') })
+  defaultResolvers.add(resolver)
+  memo.set(key, resolver)
+  return resolver as ResolverFor<TName>
+}
+
+/**
+ * Returns the resolver a plugin keeps in memo, or for a provided name such as `'types'`, the resolver of its provider. Without one, it stores and returns a default resolver for
  * that plugin, so the build keeps one resolver per plugin. Reads the memo of the running hook unless you pass one.
  *
  * In a hook after setup, such as a template or a visit hook, a name that is neither provided nor a plugin in the config throws
@@ -50,20 +81,10 @@ const defaultResolvers = new WeakSet<Resolver>()
  * `getResolver('plugin-ts').file({ name: 'pet', extname: '.ts', root, output })`
  */
 export function getResolver<TName extends PluginName | ProvideName>(pluginName: TName, memo: Memo = useKubb().memo): ResolverFor<TName> {
-  const provided = providedResolver(pluginName, memo)
-  if (provided) return provided as ResolverFor<TName>
-
-  const key = slot.resolver(pluginName)
-  const stored = memo.get(key) as Resolver | undefined
-  // A setup can run before the plugin or provider it reads, so only the hooks after setup check the name, also for a default a setup cached.
+  // A setup can run before the plugin or provider it reads, so only the hooks after setup check the name.
   const ctx = tryUseKubb<KubbContext>()
-  if (ctx && !isSetupContext(ctx) && (!stored || defaultResolvers.has(stored))) ctx.requirePlugin(pluginName as PluginName)
-  if (stored) return stored as ResolverFor<TName>
 
-  const resolver = new Resolver({ pluginName, shared: memo.get('kubb:sharedSchemas') })
-  defaultResolvers.add(resolver)
-  memo.set(key, resolver)
-  return resolver as ResolverFor<TName>
+  return readResolver({ name: pluginName, memo, requirePlugin: ctx && !isSetupContext(ctx) ? (name) => ctx.requirePlugin(name) : undefined })
 }
 
 /** A template as kit stores it, with the name diagnostics show. */

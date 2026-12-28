@@ -1,5 +1,5 @@
 import type { PossiblePromise } from '@internals/utils'
-import type { Macro } from '@kubb/ast'
+import type { Macro, OperationNode, SchemaNode } from '@kubb/ast'
 import {
   type AdapterFactory,
   type AdapterType,
@@ -27,6 +27,7 @@ import {
   type ReturnedOptions,
 } from './deprecated.ts'
 import { type OptionsSetup, type PluginParts, registerParts, toCoreSetup } from './setup.ts'
+import type { KitVisitContext } from './types.ts'
 import { generatorVisitor } from './visitor.ts'
 
 type AnyHook = (...args: Array<never>) => unknown
@@ -40,12 +41,23 @@ const define = coreDefineExtension as (definition: unknown) => unknown
 export type KitSetupContext<TFactory extends PluginType = PluginType> = KubbPluginSetupContext<TFactory> & DeprecatedSetupMethods
 
 /**
+ * Core's visit hooks, with a `ctx` that also has `getResolver`.
+ */
+type KitVisitHooks<TContext> = {
+  'kubb:plugin:visit:start'?(this: TContext, ctx: TContext): void | Promise<void>
+  'kubb:plugin:visit:schema'?(this: TContext, node: SchemaNode, ctx: TContext): void | Promise<void>
+  'kubb:plugin:visit:operation'?(this: TContext, node: OperationNode, ctx: TContext): void | Promise<void>
+  'kubb:plugin:visit:end'?(this: TContext, ctx: TContext): void | Promise<void>
+}
+
+/**
  * Core's plugin definition, with a `setup` that returns {@link PluginParts}.
  */
 export type KitPluginDefinition<TFactory extends PluginType = PluginType> = Omit<PluginDefinition<TFactory>, 'setup' | 'hooks'> & {
-  hooks?: Omit<Plugin<TFactory>['hooks'], 'kubb:plugin:setup'> & {
-    'kubb:plugin:setup'?(this: KitSetupContext<TFactory>, ctx: KitSetupContext<TFactory>): void | Promise<void>
-  }
+  hooks?: Omit<Plugin<TFactory>['hooks'], 'kubb:plugin:setup' | keyof PluginVisitHooks> &
+    KitVisitHooks<KitVisitContext<TFactory>> & {
+      'kubb:plugin:setup'?(this: KitSetupContext<TFactory>, ctx: KitSetupContext<TFactory>): void | Promise<void>
+    }
   /**
    * Takes the user's options and returns the plugin's {@link PluginParts}. Without a return, the plugin keeps the user's
    * options.

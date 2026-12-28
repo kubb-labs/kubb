@@ -739,6 +739,52 @@ describe('generatorVisitor', () => {
     expect(seen).toStrictEqual(['ApiStore:1:import'])
   })
 
+  it('gives a printer ctx.from() while JSX renders, and a visit hook ctx.getResolver(), without a warning', async () => {
+    const seen: Array<string> = []
+    type RefPrinterOptions = PrinterFactoryOptions<'refs', Pick<PrinterContext, 'from'>, string>
+    const printer = createPrinter<RefPrinterOptions>((options) => ({
+      name: 'refs',
+      options,
+      nodes: {
+        object: (node, ctx) => node.properties.map((property) => ctx!.transform(property.schema)).join(','),
+        ref(node) {
+          const { name, import: refImport } = this.options.from().resolver.name(node.name ?? '')
+          return `${name} from ${refImport?.path}`
+        },
+      },
+    }))
+    const plugin = defineExtension({
+      kind: 'plugin',
+      meta: { name: 'plugin-refs' },
+      setup: () => ({
+        resolver: { name: (name: string) => `Api${name}` },
+        printer: ({ from }) => printer({ from }),
+        templates: [
+          defineTemplate({
+            kind: 'Schema',
+            render(node, ctx) {
+              const Refs = () => {
+                seen.push(`${node.name}: ${(ctx.printer as Printer<RefPrinterOptions>).print(node)}`)
+                return null
+              }
+              return jsx(File, { ...ctx.file(node), children: jsx(Refs, {}) })
+            },
+          }),
+        ],
+      }),
+      hooks: {
+        'kubb:plugin:visit:end'(ctx) {
+          seen.push(ctx.getResolver('plugin-refs').name('Pet'))
+        },
+      },
+    })()
+
+    const { diagnostics } = await build([plugin])
+
+    expect(diagnostics.filter((diagnostic) => diagnostic.severity !== 'info')).toStrictEqual([])
+    expect(seen).toStrictEqual([expect.stringMatching(/^Pet: ApiStore from .*gen\/store\.ts$/), 'Store: ', 'Unused: ', 'ApiPet'])
+  })
+
   describe('templates', () => {
     it('names the plugin and kind when a template returns something no renderer can write', async () => {
       const plugin = defineExtension({

@@ -3,7 +3,7 @@ import type { Macro, UserFileNode } from '@kubb/ast'
 import { Diagnostics, type ExtensionMeta, type ExtensionSetup, type KubbPluginSetupContext, type PluginType as CorePluginType } from '@kubb/core'
 import * as z from 'zod/mini'
 import { toDotPath } from 'zod/v4/core'
-import { type RegisteredTemplate, registerMacros, registerPrinter, registerProvided, registerResolver, registerTemplates } from './composables.ts'
+import { readResolver, type RegisteredTemplate, registerMacros, registerPrinter, registerProvided, registerResolver, registerTemplates } from './composables.ts'
 import type { Resolver } from './resolver/resolver.ts'
 import type { ResolverPatch } from './resolver/types.ts'
 import type { PluginType, PrinterFactory, ProvideName, ResolverOf, Template } from './types.ts'
@@ -20,11 +20,15 @@ type NotList = { [Symbol.iterator]?: never }
 /**
  * One entry in `provides`: the resolver other plugins read by the name of the entry.
  */
-type ProvidedPart<TResolver = Resolver> = {
+type ProvidedPart<TResolver = Resolver, TOwn = Resolver> = {
   /**
-   * Kit calls it once per build, when a template first asks for the name.
+   * Takes the plugin's own resolver, the one its templates read as `ctx.resolver`, and returns the resolver to offer. Kit
+   * calls it once per build, when a template first asks for the name.
+   *
+   * @example
+   * `provides: { types: { resolver: (resolver) => resolver } }`
    */
-  resolver: () => TResolver
+  resolver: (resolver: TOwn) => TResolver
   /**
    * The highest priority wins. On a tie, the first provider stays.
    *
@@ -55,9 +59,9 @@ type Parts<TFactory extends CorePluginType> = {
    */
   templates?: Entry<ReadonlyArray<Entry<Template<KitPluginType<TFactory>>>>>
   /**
-   * Resolvers other plugins read by a shared name, such as `from('types')`, without naming this plugin.
+   * Resolvers other plugins read by a shared name, such as `ctx.from('types')`, without naming this plugin.
    */
-  provides?: Entry<{ [TName in ProvideName]?: Entry<ProvidedPart<Kubb.ProvideRegistry[TName]>> }>
+  provides?: Entry<{ [TName in ProvideName]?: Entry<ProvidedPart<Kubb.ProvideRegistry[TName], ResolverOf<TFactory>>> }>
   /**
    * Files to add as they are, such as a runtime copied from a template with `copy`.
    */
@@ -207,7 +211,9 @@ export function registerParts({ ctx, returned }: { ctx: KubbPluginSetupContext; 
 
   if (resolver) registerResolver({ ctx, resolver })
   for (const [name, provided] of Object.entries<Entry<ProvidedPart>>(provides || {})) {
-    if (provided) registerProvided({ ctx, name, resolver: () => provided.resolver(), priority: provided.priority })
+    if (!provided) continue
+    const ownResolver = () => readResolver({ name: plugin, memo: ctx.memo }) as Resolver
+    registerProvided({ ctx, name, resolver: () => provided.resolver(ownResolver()), priority: provided.priority })
   }
   registerMacros({ ctx, macros: present(macros) })
   if (printer) registerPrinter({ ctx, printer })
