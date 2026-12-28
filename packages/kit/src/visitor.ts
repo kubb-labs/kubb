@@ -222,8 +222,12 @@ function followSchemaOutputs(ctx: PluginVisitContext, resolver: Resolver): void 
   })
 }
 
-// Adds `getResolver` to a plugin's visit context, the one object every visit hook of that plugin gets.
-function toKitVisitContext(ctx: PluginVisitContext): KitVisitContext {
+/**
+ * Adds `getResolver` to a plugin's visit context, the one object every hook of that plugin gets.
+ */
+export function toKitVisitContext(ctx: PluginVisitContext): KitVisitContext {
+  if ('getResolver' in ctx) return ctx as KitVisitContext
+
   const requirePlugin = (name: string) => ctx.requirePlugin(name)
 
   return Object.assign(ctx, {

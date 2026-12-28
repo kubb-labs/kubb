@@ -116,7 +116,7 @@ export function registerResolver({ ctx: { plugin, memo }, resolver }: { ctx: Kub
       severity: 'warning',
       plugin: name,
       message: `The resolver of "${name}" was read with \`getResolver\` before "${name}" set its own, so that reader keeps the default resolver.`,
-      help: `Read \`ctx.getResolver('${name}')\` in a template or a visit hook, not in a setup that runs before "${name}" is set up.`,
+      help: `Read \`ctx.getResolver('${name}')\` in a template or a hook, not in a setup that runs before "${name}" is set up.`,
     })
   }
   memo.set(slot.resolver(name), Resolver.merge(new Resolver({ pluginName: name, shared: memo.get('kubb:sharedSchemas') }), resolver))

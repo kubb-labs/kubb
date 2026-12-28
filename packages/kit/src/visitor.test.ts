@@ -737,7 +737,7 @@ describe('generatorVisitor', () => {
     expect(seen).toStrictEqual(['ApiStore:1:import'])
   })
 
-  it('gives a printer ctx.from() while JSX renders, and a visit hook ctx.getResolver(), without a warning', async () => {
+  it('gives a printer ctx.from() while JSX renders, and every hook ctx.getResolver(), without a warning', async () => {
     const seen: Array<string> = []
     type RefPrinterOptions = PrinterFactoryOptions<'refs', Pick<PrinterContext, 'from'>, string>
     const printer = createPrinter<RefPrinterOptions>((options) => ({
@@ -771,8 +771,14 @@ describe('generatorVisitor', () => {
         ],
       }),
       hooks: {
+        'kubb:build:start'(_payload, ctx) {
+          seen.push(ctx.getResolver('plugin-refs').name('Start'))
+        },
         'kubb:plugin:visit:end'(ctx) {
           seen.push(ctx.getResolver('plugin-refs').name('Pet'))
+        },
+        'kubb:plugins:end'({ files }, ctx) {
+          seen.push(ctx.getResolver('plugin-refs').name(`End${files.length}`))
         },
       },
     })()
@@ -780,7 +786,7 @@ describe('generatorVisitor', () => {
     const { diagnostics } = await build([plugin])
 
     expect(diagnostics.filter((diagnostic) => diagnostic.severity !== 'info')).toStrictEqual([])
-    expect(seen).toStrictEqual([expect.stringMatching(/^Pet: ApiStore from .*gen\/store\.ts$/), 'Store: ', 'Unused: ', 'ApiPet'])
+    expect(seen).toStrictEqual(['ApiStart', expect.stringMatching(/^Pet: ApiStore from .*gen\/store\.ts$/), 'Store: ', 'Unused: ', 'ApiPet', 'ApiEnd3'])
   })
 
   describe('templates', () => {

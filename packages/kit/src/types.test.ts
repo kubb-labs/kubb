@@ -1,4 +1,4 @@
-import type { OperationNode, OperationsNode } from '@kubb/ast'
+import type { FileNode, OperationNode, OperationsNode } from '@kubb/ast'
 import { describe, expectTypeOf, it } from 'vitest'
 import type { from, getResolver, provide } from './deprecated.ts'
 import type { defineExtension } from './extension.ts'
@@ -113,7 +113,7 @@ describe('Template', () => {
 })
 
 describe('hooks of a plugin', () => {
-  it('types ctx.getResolver by the plugin or provided name in a visit hook', () => {
+  it('types ctx.getResolver by the plugin or provided name in every hook', () => {
     const check = (define: typeof defineExtension) =>
       define({
         kind: 'plugin',
@@ -122,6 +122,10 @@ describe('hooks of a plugin', () => {
           'kubb:plugin:visit:schema'(_node, ctx) {
             expectTypeOf(ctx.getResolver('plugin-types-test')).toEqualTypeOf<TypesResolver>()
             expectTypeOf(ctx.getResolver('types-test')).toEqualTypeOf<TypesResolver>()
+          },
+          'kubb:plugins:end'({ files }, ctx) {
+            expectTypeOf(files).toEqualTypeOf<ReadonlyArray<FileNode>>()
+            expectTypeOf(ctx.getResolver('plugin-types-test')).toEqualTypeOf<TypesResolver>()
           },
         },
       })

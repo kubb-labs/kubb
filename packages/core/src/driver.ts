@@ -371,7 +371,8 @@ export class Driver {
    * plugin-scoped context.
    *
    * Each listener runs through `withContext`: an event fired inside a hook keeps that hook's context,
-   * an event the driver fires gets the plugin's own visit context. A listener that throws is
+   * an event the driver fires gets the plugin's own visit context. That own context also comes last in
+   * the arguments, for `kubb/kit` to pass as `ctx`. A listener that throws is
    * attributed to its plugin. During a build its error is reported as that plugin's failure and the
    * build goes on, so one plugin's listener cannot stop the others' output from being written.
    *
@@ -408,7 +409,7 @@ export class Driver {
           ((...args: Array<unknown>) => {
             const current = kubbContext.getStore() ?? ctx
             try {
-              const result = withContext(current, () => (hook as (...args: Array<unknown>) => unknown).apply(current, args))
+              const result = withContext(current, () => (hook as (...args: Array<unknown>) => unknown).apply(current, [...args, ctx]))
               return result instanceof Promise ? result.catch(attribute) : result
             } catch (error) {
               return attribute(error)
@@ -851,7 +852,7 @@ export class Driver {
   /**
    * Returns the resolver a plugin stored with kit's `setResolver`. Published plugins still call it through `ctx.driver`.
    *
-   * @deprecated Use `ctx.getResolver(pluginName)` in a generator, or `getResolver(pluginName)` from `kubb/kit` in any other hook. Removed in Kubb v6.
+   * @deprecated Use `ctx.getResolver(pluginName)` in a template or a hook of a `kubb/kit` plugin. Removed in Kubb v6.
    */
   getResolver(pluginName: string): unknown {
     // Must match `slot.resolver` in packages/kit/src/composables.ts, which writes this key.
@@ -862,7 +863,7 @@ export class Driver {
       code: Diagnostics.code.movedToKit,
       severity: 'error',
       message: `\`driver.getResolver\` moved to @kubb/kit, and plugin "${pluginName}" has no resolver set with \`setResolver\`.`,
-      help: `Call \`ctx.getResolver('${pluginName}')\` in a generator, or \`getResolver('${pluginName}')\` from \`kubb/kit\` in any other hook.`,
+      help: `Call \`ctx.getResolver('${pluginName}')\` in a template or a hook of a plugin defined with \`kubb/kit\`.`,
     })
   }
 }
