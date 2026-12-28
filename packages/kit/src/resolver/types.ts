@@ -46,7 +46,11 @@ export type ResolveFileOptions = ResolverFileParams & {
   group?: Group
 }
 
-/** Options for `resolver.imports`: the schema tree to scan (`node`) and where the generated files live (`root`, `output`, `group`). */
+/**
+ * Options for `resolver.imports`: the schema tree to scan (`node`) and where the generated files live (`root`, `output`, `group`).
+ *
+ * @deprecated `resolver.imports` is removed in Kubb v6.
+ */
 export type ResolveImportsOptions = {
   /** Schema tree scanned for `$ref` occurrences. Each ref contributes one import entry. */
   node: SchemaNode
@@ -148,6 +152,7 @@ export type ResolveNameOptions = {
 export type ResolverPatch<T extends Resolver = Resolver> = {
   [K in keyof Omit<T, keyof Resolver>]?: T[K] extends (...args: Array<never>) => unknown ? T[K] : Partial<T[K]>
 } & {
+  /** @deprecated Import another file from the `printer.nodes` handler that prints its name, with `this.import`. Removed in Kubb v6. */
   imports?: T['imports']
   name?: T['name']
   file?: ResolverFile

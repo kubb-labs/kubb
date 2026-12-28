@@ -112,6 +112,15 @@ describe('from', () => {
     expect(types.response.options(adminOperation).import).toBeNull()
   })
 
+  it('keeps the import of a schema that the current plugin leaves out itself', () => {
+    const ctx = createContext()
+    const options = { output: { path: 'models', mode: 'directory' }, exclude: [{ type: 'schemaName', pattern: '^Point$' }] }
+    const leavesOutPoint = { ...ctx, requirePlugin: () => ({ options }) } as unknown as FileContext
+
+    expect(fromIn(leavesOutPoint).resolver.name('Point').import?.path).toBe('/root/src/gen/models/point.ts')
+    expect(fromIn(leavesOutPoint, 'plugin-ts').resolver.name('Point').import).toBeNull()
+  })
+
   it('wraps nested namespaces and returns non-string results, arrays and Maps as they are', () => {
     const { resolver: types } = fromIn(createContext(), 'plugin-ts')
 

@@ -255,5 +255,6 @@ pluginZod({
 
 ::
 
+- A handler that prints a name from another file adds the import with [`this.import`](/docs/5.x/reference/kit/ast#printer-handlers-and-context).
 - In `@kubb/plugin-ts`, `this.transform(node)` and `this.base(node)` return strings, so `ts.factory` cannot take their output. Build the type as a string.
 - In `@kubb/plugin-zod`, `this.options.direction` is `'decode'` for response schemas and `'encode'` for request bodies and parameters. Type the handlers as `PrinterZodNodes` to read it. [Encode custom types](/extensions/kubb-labs/plugin-zod/guides/customization#encode-custom-types) shows an example.

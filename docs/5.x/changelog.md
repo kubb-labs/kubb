@@ -35,10 +35,13 @@ outline: 2
 - `Resolver.merge` skips `null` and `undefined`, so a plugin passes the user's option as it is: `Resolver.merge(resolverTs, options.resolver)`. A list in a plugin's `resolver` option is deprecated. It works until v6 and reports `KUBB_DEPRECATED`. ([#5105](https://github.com/kubb-labs/kubb/pull/5105))
 - `setup` of an adapter and a parser returns the resolved options as `{ options }`, like a plugin. Kubb merges them onto the user's options. Without a return, the extension keeps the user's options. ([#5105](https://github.com/kubb-labs/kubb/pull/5105))
 - Add `options(node)` to `ctx.from(plugin)`, to read the options a plugin writes a schema or operation with. See [`from`](/docs/5.x/reference/kit/templates#from). ([#5102](https://github.com/kubb-labs/kubb/pull/5102))
+- `resolver.imports`, and `imports` in a resolver override, are deprecated and work until v6. The printer handler that prints a schema name now also imports it, with `this.import`. The `KUBB_DEPRECATED` warning of the plugin names it. See [Schema imports](/docs/5.x/reference/deprecations#schema-imports). ([#5108](https://github.com/kubb-labs/kubb/pull/5108))
+- `ctx.from()` keeps the import of a schema that the current plugin's own `include` or `exclude` leaves out, since another run can write that file. Before, the import was `null`. ([#5108](https://github.com/kubb-labs/kubb/pull/5108))
 
 #### Bug Fixes
 
 - A file imports a schema from the file an `override` writes it to, also in other plugins. This covers the schemas that an `override` or `include` entry reaches through a reference. ([#5102](https://github.com/kubb-labs/kubb/pull/5102))
+- An import that a printer handler takes from `ctx.from()` gets a relative path in the generated file. Before, it was the absolute path on your machine. ([#5108](https://github.com/kubb-labs/kubb/pull/5108))
 
 ### @kubb/adapter-oas
 

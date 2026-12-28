@@ -2,7 +2,7 @@ import { ast, createPrinter, type OperationNode, type Printer, type PrinterFacto
 import { type Config, defineExtension as coreDefineExtension, Hookable, Driver, type KubbHooks, memoryStorage, type Plugin, useKubb } from '@kubb/core'
 import { createMockedAdapter } from '@kubb/core/mocks'
 import { describe, expect, it, vi } from 'vitest'
-import { Code, File } from '@kubb/renderer-jsx'
+import { Code, File, jsxRenderer, Schema } from '@kubb/renderer-jsx'
 import { jsx } from '@kubb/renderer-jsx/jsx-runtime'
 import { slot } from './composables.ts'
 import { addGenerator, addMacro, addTemplate, file, from, getResolver, provide, setPrinter, setResolver } from './deprecated.ts'
@@ -747,6 +747,7 @@ describe('generatorVisitor', () => {
         object: (node, ctx) => node.properties.map((property) => ctx!.transform(property.schema)).join(','),
         ref(node) {
           const { name, import: refImport } = this.options.from().resolver.name(node.name ?? '')
+          if (refImport) this.import(refImport)
           return `${name} from ${refImport?.path}`
         },
       },
@@ -761,11 +762,11 @@ describe('generatorVisitor', () => {
           defineTemplate({
             kind: 'Schema',
             render(node, ctx) {
-              const Refs = () => {
-                seen.push(`${node.name}: ${(ctx.printer as Printer<RefPrinterOptions>).print(node)}`)
-                return null
+              const children = (code: string) => {
+                seen.push(`${node.name}: ${code}`)
+                return jsx(Code, { name: node.name ?? '', children: code })
               }
-              return jsx(File, { ...ctx.file(node), children: jsx(Refs, {}) })
+              return jsx(File, { ...ctx.file(node), children: jsx(Schema<string>, { node, printer: ctx.printer as Printer<RefPrinterOptions>, children }) })
             },
           }),
         ],
@@ -786,21 +787,16 @@ describe('generatorVisitor', () => {
       },
     })()
 
-    const { diagnostics } = await build([plugin])
+    const { diagnostics, driver } = await build([plugin])
+    const pet = driver.fileManager.files.find((file) => file.path.endsWith('pet.ts'))
     // Kubb before 5.45.0 passes no `ctx`, so a hook that does not read it keeps working there.
     const withoutContext = plugin.hooks?.['kubb:setup:end'] as (() => void) | undefined
     withoutContext?.()
 
     expect(diagnostics.filter((diagnostic) => diagnostic.severity !== 'info')).toStrictEqual([])
-    expect(seen).toStrictEqual([
-      'ApiStart',
-      expect.stringMatching(/^Pet: ApiStore from .*gen\/store\.ts$/),
-      'Store: ',
-      'Unused: ',
-      'ApiPet',
-      'ApiEnd3',
-      'setup:end',
-    ])
+    expect(seen).toStrictEqual(['ApiStart', expect.stringMatching(/^Pet: ApiStore from .*gen\/store\.ts$/), 'ApiPet', 'ApiEnd3', 'setup:end'])
+    // With the file as its `root`, the import is written relative to it.
+    expect(pet?.imports).toEqual([expect.objectContaining({ path: expect.stringMatching(/gen\/store\.ts$/), root: pet?.path })])
   })
 
   describe('templates', () => {
@@ -894,6 +890,28 @@ describe('generatorVisitor', () => {
         path: `gen/${node.name}.ts`,
         children: jsx(Code, { name: node.name ?? '', children: `export type ${node.name} = {}` }),
       })
+
+    it('writes a generated path relative to its file with renderer: jsxRenderer', async () => {
+      const plugin = defineExtension({
+        kind: 'plugin',
+        meta: { name: 'plugin-renderer' },
+        setup() {
+          addGenerator({
+            name: 'jsx',
+            renderer: jsxRenderer,
+            schema(node, ctx) {
+              const target = ctx.from().resolver.name('Store').import!
+              return jsx(File, { ...ctx.file(node), children: jsx(File.Import, { names: ast.file.getNames(target), path: target.path }) })
+            },
+          })
+        },
+      })()
+
+      const { driver } = await build([plugin])
+      const pet = driver.fileManager.files.find((file) => file.path.endsWith('pet.ts'))
+
+      expect(pet?.imports).toEqual([expect.objectContaining({ root: pet?.path })])
+    })
 
     it('writes nothing and warns for JSX from a generator with renderer: null', async () => {
       const plugin = defineExtension({

@@ -218,7 +218,7 @@ function collectFileChildren(element: unknown): FileChildren {
   return { sources, exports, imports }
 }
 
-function createFileNode(props: JSX.IntrinsicElements['kubb-file']): ast.FileNode {
+function createFileNode({ props, generatedPaths }: { props: JSX.IntrinsicElements['kubb-file']; generatedPaths?: ReadonlySet<string> }): ast.FileNode {
   const { sources, exports, imports } = collectFileChildren(props.children)
   // Not `ast.factory.createFile`: it prunes imports, which must wait until `FileManager` merged same-path fragments.
   const file: ast.UserFileNode = {
@@ -231,7 +231,7 @@ function createFileNode(props: JSX.IntrinsicElements['kubb-file']): ast.FileNode
     inline: props.inline,
     sources,
     exports,
-    imports,
+    imports: imports.map((node) => (!node.root && generatedPaths?.has(node.path) ? { ...node, root: props.path } : node)),
   }
 
   return file as unknown as ast.FileNode
@@ -242,6 +242,8 @@ function createFileNode(props: JSX.IntrinsicElements['kubb-file']): ast.FileNode
  * with no React reconciler or scheduler. Kit renders a template's JSX with it. Kubb core calls the factory
  * once per render cycle and stays generic, with no hard dependency on `@kubb/renderer-jsx`.
  * Every component must be a pure function. Hooks, suspense and class components are not supported.
+ *
+ * `generatedPaths` are the paths of generated files. An import of one of them without a `root` is written relative to the file that has the import.
  *
  * @example A JSX template
  * ```tsx
@@ -256,7 +258,7 @@ function createFileNode(props: JSX.IntrinsicElements['kubb-file']): ast.FileNode
  * })
  * ```
  */
-export const jsxRenderer = (): JsxRenderer => {
+export const jsxRenderer = ({ generatedPaths }: { generatedPaths?: ReadonlySet<string> } = {}): JsxRenderer => {
   const files: Array<ast.FileNode> = []
 
   function collectFiles(element: unknown): void {
@@ -265,7 +267,7 @@ export const jsxRenderer = (): JsxRenderer => {
       () => {},
       (host) => {
         if (host.type === 'kubb-file') {
-          files.push(createFileNode(host.props))
+          files.push(createFileNode({ props: host.props, generatedPaths }))
           return
         }
         collectFiles(childrenOf(host))

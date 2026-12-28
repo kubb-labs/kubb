@@ -1,8 +1,8 @@
 import { ast, type ImportNode, type OperationNode, type SchemaNode } from '@kubb/ast'
 import type { PluginName, ResolvePluginOptions } from '@kubb/core'
-import { documentSchemas, type FileContext, resolveLocation, resolvePluginOptions, walkedSchema } from './file.ts'
+import { documentSchemas, type FileContext, type LocationOptions, resolveLocation, resolvePluginOptions, walkedSchema } from './file.ts'
 import { isNamespace, type Resolver } from './resolver/resolver.ts'
-import { providedResolver } from './composables.ts'
+import { providedResolver, slot } from './composables.ts'
 import type { ProvideName, ResolverFor } from './types.ts'
 
 /**
@@ -12,6 +12,7 @@ export type RefName = {
   readonly name: string
   /**
    * `null` when the first argument names no generated file: no node, an unknown schema name, or a node the plugin's rules leave out.
+   * A schema that the current plugin leaves out itself keeps its import, since another run can write that file.
    */
   readonly import: ImportNode | null
   toString(): string
@@ -108,10 +109,18 @@ export function resolveFrom<TSource extends PluginName | ProvideName = never>(
   if (source !== undefined && !provided) ctx.requirePlugin(source as PluginName)
   const resolver = (provided ?? ctx.getResolver((source ?? ctx.plugin.name) as PluginName)) as Resolver & Record<string, unknown>
   const pluginName = (provided ? resolver.pluginName : (source ?? ctx.plugin.name)) as PluginName
+  const generatedPaths = ctx.memo(slot.generatedPaths, () => new Set<string>())
+  const readOptions = (node: SchemaNode | OperationNode): LocationOptions | null => {
+    const nodeOptions = resolvePluginOptions({ ctx, node, plugin: pluginName })
+    if (nodeOptions || node.kind !== 'Schema' || pluginName !== ctx.plugin.name) return nodeOptions
+    // Another run can write a schema that the current plugin leaves out, so its import stays.
+    return ctx.requirePlugin(pluginName).options as LocationOptions
+  }
   const toRefName = (name: string, node: SchemaNode | OperationNode | null): RefName => {
-    const nodeOptions = node && resolvePluginOptions({ ctx, node, plugin: pluginName })
+    const nodeOptions = node && readOptions(node)
     if (!node || !nodeOptions) return { name, import: null, toString: () => name }
     const { path } = resolveLocation({ ctx, node, options: { plugin: pluginName, exportName: name }, pluginOptions: nodeOptions, resolver }).file
+    generatedPaths.add(path)
     return { name, import: ast.factory.createImport({ names: [{ name, space: 'value' }], path }), toString: () => name }
   }
   const wrapValue = (value: unknown, self: object): unknown => {

@@ -117,7 +117,7 @@ The first argument of a resolver method picks the file to import from:
 
 - An operation node: that operation's file, with the same `Operation` suffix as `ctx.file`.
 - A schema node, `{ name }`, or a schema name in the document: that schema's file.
-- Anything else, such as a status code: no import. A result that is not an identifier, or a node the plugin's `include` or `exclude` rules leave out, also gets none.
+- Anything else, such as a status code: no import. A result that is not an identifier, or a node the plugin's `include` or `exclude` rules leave out, also gets none. A schema that the current plugin leaves out itself keeps its import, since another run can write that file.
 
 The target resolver's [`file.name`](/docs/5.x/reference/kit/resolvers#resolver-overrides) decides the file. Imports are value imports, so set `space: 'type'` on type-only names.
 
@@ -132,20 +132,19 @@ const enumOptions = ctx.from('plugin-ts').options('PetStatus')?.enum
 
 - Placeholders take `ctx.from` names, other `code` results, strings, and numbers. `null`, `undefined`, and `false` print nothing, so `${cond && name}` works for a boolean `cond`.
 - `code.join(parts, separator)` joins parts and keeps their imports.
-- Imports come in order of use, and `<File>` merges those that share a path. Their paths are absolute, so pass the written file's path as `root` to make them relative.
+- Imports come in order of use, and `<File>` merges those that share a path. Their paths are absolute. JSX writes them relative to its `<File>`. For a `FileNode` you return yourself, set the written file's path as the `root` of each import.
 
 ```tsx [zodSchema.tsx]
 import { ast, code } from 'kubb/kit'
 import { File } from '@kubb/renderer-jsx'
 
 // in render(node, ctx)
-const target = ctx.file(node)
 const source = code`export const ${node.name}Schema = z.object({}) satisfies z.ZodType<${ctx.from('plugin-ts').resolver.name(node.name)}>`
 
 return (
-  <File {...target}>
+  <File {...ctx.file(node)}>
     {source.imports.map((imp) => (
-      <File.Import key={imp.path} names={ast.file.getNames(imp).map((item) => ({ ...item, space: 'type' }))} path={imp.path} root={target.path} />
+      <File.Import key={imp.path} names={ast.file.getNames(imp).map((item) => ({ ...item, space: 'type' }))} path={imp.path} />
     ))}
     {/* ... */}
   </File>
