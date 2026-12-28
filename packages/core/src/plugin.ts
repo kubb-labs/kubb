@@ -1,5 +1,5 @@
 import path from 'node:path'
-import type { LiteralUnion } from '@internals/utils'
+import type { LiteralUnion, PossiblePromise } from '@internals/utils'
 import type { Enforce, FileNode, HttpMethod, InputMeta, OperationNode, SchemaNode, UserFileNode } from '@kubb/ast'
 import type { Adapter } from './adapter.ts'
 import type { ProblemDiagnostic } from './diagnostics.ts'
@@ -352,8 +352,8 @@ export type PluginType<
  */
 export type KubbPluginSetupContext<TFactory extends PluginType = PluginType> = {
   /**
-   * Set resolved options merged into the normalized plugin's `options`.
-   * Call this in `kubb:plugin:setup` to provide options generators need.
+   * Sets the resolved options, merged onto the plugin's `options`.
+   * Call this in `setup` or `kubb:plugin:setup` to provide the options generators need.
    */
   setOptions(options: TFactory['resolvedOptions']): void
   /**
@@ -511,9 +511,11 @@ export type Plugin<TFactory extends PluginType = PluginType> = ExtensionNamed & 
     'kubb:plugin:setup'?(ctx: KubbPluginSetupContext<TFactory>): void | Promise<void>
   } & PluginVisitHooks<TFactory>
   /**
-   * Runs before `kubb:plugin:setup`. Takes the user's options and returns the resolved options.
+   * Runs before `kubb:plugin:setup`. Takes the user's options and sets the resolved options with `setOptions`.
+   * Without a call to `setOptions`, the plugin keeps the user's options. Returning the resolved options is deprecated and
+   * stops working in Kubb v6.
    */
-  setup?(options: TFactory['options'], kubb: KubbPluginSetupContext<TFactory>): TFactory['resolvedOptions'] | Promise<TFactory['resolvedOptions']>
+  setup?(options: TFactory['options'], kubb: KubbPluginSetupContext<TFactory>): PossiblePromise<TFactory['resolvedOptions'] | void>
 }
 
 /**
@@ -529,7 +531,7 @@ export type PluginDefinition<TFactory extends PluginType = PluginType> = Pick<Pl
     this: KubbPluginSetupContext<TFactory>,
     options: TFactory['options'],
     kubb: KubbPluginSetupContext<TFactory>,
-  ): TFactory['resolvedOptions'] | Promise<TFactory['resolvedOptions']>
+  ): PossiblePromise<TFactory['resolvedOptions'] | void>
 }
 
 /**

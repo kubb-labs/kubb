@@ -1,3 +1,4 @@
+import type { PossiblePromise } from '@internals/utils'
 import type { Macro } from '@kubb/ast'
 import {
   type AdapterFactory,
@@ -41,11 +42,7 @@ export type KitPluginDefinition<TFactory extends PluginType = PluginType> = Omit
   hooks?: Omit<Plugin<TFactory>['hooks'], 'kubb:plugin:setup'> & {
     'kubb:plugin:setup'?(this: KitSetupContext<TFactory>, ctx: KitSetupContext<TFactory>): void | Promise<void>
   }
-  setup?(
-    this: KitSetupContext<TFactory>,
-    options: TFactory['options'],
-    kubb: KitSetupContext<TFactory>,
-  ): TFactory['resolvedOptions'] | Promise<TFactory['resolvedOptions']>
+  setup?(this: KitSetupContext<TFactory>, options: TFactory['options'], kubb: KitSetupContext<TFactory>): PossiblePromise<TFactory['resolvedOptions'] | void>
 }
 
 export type KitDefineExtension = (<TFactory extends PluginType = PluginType>(
@@ -104,7 +101,8 @@ export const defineExtension = ((definition: { kind: string } & Partial<KitPlugi
       ctx.setMacros ??= setMacros
       ctx.setPrinter ??= setPrinter
       ctx.provide ??= provide
-      return definition.setup ? definition.setup.call(ctx, options, ctx) : options
+
+      return definition.setup?.call(ctx, options, ctx)
     },
   })
 }) as KitDefineExtension

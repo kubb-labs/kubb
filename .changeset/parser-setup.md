@@ -5,13 +5,17 @@
 '@kubb/parser-ts': minor
 ---
 
-Define a parser with its members directly on the definition, like a plugin and an adapter. `setup` resolves the user's options, and `parse` gets them as `options`. This replaces `build` and `defineParser`, which are removed: move what `build` returned to the definition.
+Define a parser with its members directly on the definition, like a plugin and an adapter. `setup` resolves the user's options with `setOptions`, and `parse` gets them as `options`. This replaces `build` and `defineParser`, which are removed: move what `build` returned to the definition.
 
 ```ts
-export const parserText = defineExtension({
+type Options = { separator?: string }
+
+export const parserText = defineExtension<Options, object, unknown, Required<Options>>({
   kind: 'parser',
   meta: { name: 'text' },
-  setup: ({ separator = '\n' }: { separator?: string }) => ({ separator }),
+  setup({ separator = '\n' }) {
+    this.setOptions({ separator })
+  },
   match: (file) => file.extname === '.txt',
   parse: (file, { options }) => file.sources.map((source) => source.name).join(options.separator),
   print: (...nodes) => nodes.map(String).join('\n'),

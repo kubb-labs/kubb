@@ -47,7 +47,7 @@ paths:
 
 ## Create the plugin {#_3-create-the-plugin}
 
-In `setup`, register a resolver and a template with the [composables](/docs/5.x/reference/kit/plugins#setup-context) `setResolver` and `addTemplate`, then return the options:
+In `setup`, register a resolver and a template with the [composables](/docs/5.x/reference/kit/plugins#setup-context) `setResolver` and `addTemplate`. The plugin keeps the user's options unless it calls `setOptions`:
 
 ```typescript [src/plugin.ts]
 import { addTemplate, ast, createResolver, defineExtension, defineTemplate, setResolver } from 'kubb/kit'
@@ -75,10 +75,9 @@ const operationComment = defineTemplate({
 export const pluginExample = defineExtension({
   kind: 'plugin',
   meta: { name: 'plugin-example', version: '1.0.0' },
-  setup(options) {
+  setup() {
     setResolver(resolver)
     addTemplate(operationComment)
-    return options
   },
 })
 ```

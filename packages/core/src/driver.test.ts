@@ -224,7 +224,7 @@ describe('Driver#input', () => {
     ['the document the adapter parsed', createMockedAdapter({ parse: async () => ({ node: ast.factory.createInput(), document }) }), document],
     ['null without an adapter', undefined, null],
   ])('gives setup %s', async (_label, adapter, expected) => {
-    const setup = vi.fn(() => ({}))
+    const setup = vi.fn()
     const driver = makeDriver(makeConfig({ adapter, plugins: [{ name: 'reader', setup, hooks: {} }] }))
     await driver.setup()
     await driver.run()
