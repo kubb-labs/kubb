@@ -399,7 +399,7 @@ The spec uses a `deprecated` schema. Generation is unchanged.
 
 ### KUBB_PERFORMANCE {#kubb-performance}
 
-A plugin's generation time, without config loading, format, lint, and post-generate, shown with `--verbose`.
+The time a plugin spent in its `kubb:plugin:start` and [visit hooks](/docs/5.x/reference/kit/hooks#visit-hooks), which run its templates. Shown with `--verbose`. It leaves out the other plugins, `setup`, writing files, format, lint, and post-generate.
 
 **Fix:** None needed.
 

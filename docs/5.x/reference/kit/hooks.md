@@ -64,6 +64,8 @@ Only `.generate()` fires these, not `.build()` or `.safeBuild()`, and only the C
 
 `kubb:generate:*` fire only for a `kubb/kit` plugin with templates of that kind, when an adapter parsed input.
 
+The `duration` of `kubb:plugin:end` is the time the plugin spent in its `kubb:plugin:start` and [visit hooks](#visit-hooks), in milliseconds. Time in other plugins is not included.
+
 ## Output passes
 
 After an error-free build, `.generate()` with `fsStorage` fires these for each pass set in `output.format`, `output.lint`, or `output.postGenerate`.

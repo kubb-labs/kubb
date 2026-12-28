@@ -1,4 +1,4 @@
-import { getElapsedMs, memo as storeMemo, toError } from '@internals/utils'
+import { memo as storeMemo, toError } from '@internals/utils'
 import { ast, type FileNode, type InlineLanguage, type InputMeta, type InputNode, type OperationNode, type SchemaNode } from '@kubb/ast'
 import { Diagnostics } from './diagnostics.ts'
 import type { Diagnostic, DiagnosticError, DiagnosticLocation, ProblemDiagnostic } from './diagnostics.ts'
@@ -115,6 +115,28 @@ function assertFilter({ filter, option, pluginName }: { filter: unknown; option:
       help: 'Fix the regular expression, or escape special characters such as `(` and `[` to match them literally.',
       cause,
     })
+  }
+}
+
+type PluginRun = {
+  plugin: NormalizedPlugin
+  context: PluginVisitContext
+  /**
+   * Milliseconds spent in the hooks of this plugin so far, unrounded.
+   */
+  elapsedMs: number
+}
+
+/**
+ * Runs one hook of a plugin and adds its time to `run.elapsedMs`, also when the hook throws. The walk
+ * takes turns between plugins, so one start time per plugin would count the other plugins too.
+ */
+async function timeHook(run: Pick<PluginRun, 'elapsedMs'>, hook: () => unknown): Promise<void> {
+  const start = performance.now()
+  try {
+    await hook()
+  } finally {
+    run.elapsedMs += performance.now() - start
   }
 }
 
@@ -484,29 +506,24 @@ export class Driver {
             await hooks.callHook('kubb:build:start', buildStartContext)
           }
 
-          const visitPlugins: Array<{
-            plugin: NormalizedPlugin
-            context: PluginVisitContext
-            hrStart: ReturnType<typeof process.hrtime>
-          }> = []
+          const visitPlugins: Array<PluginRun> = []
 
           for (const plugin of this.plugins.values()) {
-            const context = this.getContext(plugin)
-            const hrStart = process.hrtime()
+            const run: PluginRun = { plugin, context: this.getContext(plugin), elapsedMs: 0 }
 
             try {
-              await hooks.callHook('kubb:plugin:start', { plugin })
+              await timeHook(run, () => hooks.callHook('kubb:plugin:start', { plugin }))
             } catch (caughtError) {
-              diagnostics.push(...(await this.#finishPlugin({ plugin, hrStart, error: toError(caughtError) })))
+              diagnostics.push(...(await this.#finishPlugin({ ...run, error: toError(caughtError) })))
               continue
             }
 
             if (hasVisitHooks(plugin)) {
-              visitPlugins.push({ plugin, context, hrStart })
+              visitPlugins.push(run)
               continue
             }
 
-            diagnostics.push(...(await this.#finishPlugin({ plugin, hrStart })))
+            diagnostics.push(...(await this.#finishPlugin(run)))
           }
 
           // Walk every node through each plugin's visit hooks.
@@ -617,16 +634,15 @@ export class Driver {
 
   async #finishPlugin({
     plugin,
-    hrStart,
+    elapsedMs,
     error,
     crashSite,
-  }: {
-    plugin: NormalizedPlugin
-    hrStart: ReturnType<typeof process.hrtime>
+  }: Pick<PluginRun, 'plugin' | 'elapsedMs'> & {
     error?: Error
     crashSite?: CrashSite
   }): Promise<Array<Diagnostic>> {
-    const duration = getElapsedMs(hrStart)
+    // Rounded here and not per hook call, so many short calls still add up.
+    const duration = Math.round(elapsedMs * 100) / 100
     await this.hooks.callHook('kubb:plugin:end', this.#withFiles({ plugin, duration, success: !error, ...(error ? { error } : {}), config: this.config }))
 
     const timing = Diagnostics.performance({ plugin: plugin.name, duration })
@@ -654,24 +670,20 @@ export class Driver {
    * When `this.input` is `null`, every entry still gets a `kubb:plugin:end` so post-plugin
    * listeners (the barrel writer and friends) complete.
    */
-  async #walk(
-    entries: Array<{ plugin: NormalizedPlugin; context: PluginVisitContext; hrStart: ReturnType<typeof process.hrtime> }>,
-  ): Promise<Array<Diagnostic>> {
+  async #walk(entries: Array<PluginRun>): Promise<Array<Diagnostic>> {
     const diagnostics: Array<Diagnostic> = []
 
     if (entries.length === 0) return diagnostics
 
     if (!this.input) {
-      for (const { plugin, hrStart } of entries) diagnostics.push(...(await this.#finishPlugin({ plugin, hrStart })))
+      for (const entry of entries) diagnostics.push(...(await this.#finishPlugin(entry)))
       return diagnostics
     }
 
     const { schemas, operations } = this.input.node
-    const states = entries.map(({ plugin, context, hrStart }) => ({
-      plugin,
-      context,
-      hrStart,
-      hooks: plugin.hooks ?? {},
+    const states = entries.map((entry) => ({
+      ...entry,
+      hooks: entry.plugin.hooks ?? {},
       error: null as Error | null,
       // The node a hook crashed on, so the diagnostic can name it.
       crashSite: undefined as CrashSite | undefined,
@@ -679,7 +691,7 @@ export class Driver {
 
     for (const state of states) {
       try {
-        await withContext(state.context, (ctx) => state.hooks['kubb:plugin:visit:start']?.call(ctx, ctx))
+        await timeHook(state, () => withContext(state.context, (ctx) => state.hooks['kubb:plugin:visit:start']?.call(ctx, ctx)))
       } catch (caughtError) {
         state.error = toError(caughtError)
       }
@@ -689,7 +701,7 @@ export class Driver {
       for (const state of states) {
         if (state.error) continue
         try {
-          await call(state)
+          await timeHook(state, () => call(state))
         } catch (caughtError) {
           state.error = toError(caughtError)
           state.crashSite = getCrashSite(node)
@@ -703,7 +715,7 @@ export class Driver {
     for (const state of states) {
       if (state.error) continue
       try {
-        await withContext(state.context, (ctx) => state.hooks['kubb:plugin:visit:end']?.call(ctx, ctx))
+        await timeHook(state, () => withContext(state.context, (ctx) => state.hooks['kubb:plugin:visit:end']?.call(ctx, ctx)))
       } catch (caughtError) {
         state.error = toError(caughtError)
       }
@@ -711,8 +723,8 @@ export class Driver {
 
     // Close out every plugin in dependency order, so `kubb:plugin:end` and the timing diagnostics
     // still count up in plugin order for the CLI's `Plugins N/M` line.
-    for (const { plugin, hrStart, error, crashSite } of states) {
-      diagnostics.push(...(await this.#finishPlugin({ plugin, hrStart, error: error ?? undefined, crashSite })))
+    for (const { plugin, elapsedMs, error, crashSite } of states) {
+      diagnostics.push(...(await this.#finishPlugin({ plugin, elapsedMs, error: error ?? undefined, crashSite })))
     }
 
     return diagnostics
