@@ -46,6 +46,19 @@ export function resolveRefName(node: SchemaNode | null | undefined): string | nu
 }
 
 /**
+ * The schema a ref points at, one step further, so the target can be a ref too. Gives `undefined`
+ * for an unresolved or circular ref, and for any other node.
+ *
+ * @example
+ * ```ts
+ * const target = getTarget(node) ?? node
+ * ```
+ */
+export function getTarget(node: SchemaNode | null | undefined): SchemaNode | undefined {
+  return node?.type === 'ref' ? (node.schema ?? undefined) : undefined
+}
+
+/**
  * Follows a resolved ref chain to its target schema. Returns an unresolved or cyclic ref as is.
  *
  * @example

@@ -13,8 +13,10 @@ function requiresProperty(node: ast.SchemaNode, propertyName: string, visiting =
   const requires = (member: ast.SchemaNode) => requiresProperty(member, propertyName, next)
 
   switch (node.type) {
-    case ast.schema.types.ref:
-      return !!node.schema && requires(node.schema)
+    case ast.schema.types.ref: {
+      const target = ast.ref.getTarget(node)
+      return !!target && requires(target)
+    }
     case ast.schema.types.object:
       return node.properties.some((property) => property.name === propertyName && property.required)
     case ast.schema.types.intersection:

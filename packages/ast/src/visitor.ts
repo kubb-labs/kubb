@@ -8,6 +8,7 @@ import type { PropertyNode } from './nodes/property.ts'
 import type { ResponseNode } from './nodes/response.ts'
 import type { SchemaNode } from './nodes/schema.ts'
 import { getEmbeddedJson } from './schema/embeddedJson.ts'
+import { getTarget } from './utils/refs.ts'
 import { isRecord } from '@internals/utils'
 
 /**
@@ -300,9 +301,10 @@ export function findSchema(
   }
 
   const walkSchema = (current: SchemaNode): FindResult => {
-    const target = state && current.type === 'ref' && current.schema ? walk(current.schema) : notFound
-    if (target.found) return target
-    return walkChildren(current, target)
+    const target = state ? getTarget(current) : undefined
+    const result = target ? walk(target) : notFound
+    if (result.found) return result
+    return walkChildren(current, result)
   }
 
   const walk = (current: Node): FindResult => {

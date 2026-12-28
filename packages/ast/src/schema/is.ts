@@ -1,6 +1,6 @@
 import { narrowSchema } from '../guards.ts'
 import type { SchemaNode, SchemaType } from '../nodes/schema.ts'
-import { mergeSchema } from '../ref/index.ts'
+import { getTarget, mergeSchema } from '../ref/index.ts'
 
 /** `string` prints as a plain `string`, `text` is a non-blob string primitive, `const` a one-value enum, `enumLike` an enum or union of them, `untyped` is `void`, `any` or `unknown`. */
 export type SchemaKind = 'binary' | 'string' | 'text' | 'scalar' | 'const' | 'enumLike' | 'untyped'
@@ -49,9 +49,9 @@ const kinds: Record<SchemaKind, (node: SchemaNode, test: (child: SchemaNode) => 
 export function is(node: SchemaNode, kind: SchemaKind, { follow = [] }: IsOptions = {}): boolean {
   // `path` holds the ref targets above `current`, so a cycle stops without hiding a target a sibling branch reaches.
   const test = (current: SchemaNode, path: ReadonlySet<SchemaNode>): boolean => {
-    if (follow.includes('ref') && current.type === 'ref' && current.schema) {
-      return !path.has(current.schema) && test(mergeSchema(current), new Set(path).add(current.schema))
-    }
+    const target = follow.includes('ref') ? getTarget(current) : undefined
+    if (target) return !path.has(target) && test(mergeSchema(current), new Set(path).add(target))
+
     const child = (next: SchemaNode) => test(next, path)
     return kinds[kind](current, child) || (follow.includes('array') && current.type === 'array' && (current.items ?? []).some(child))
   }

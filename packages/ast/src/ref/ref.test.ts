@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createSchema } from '../nodes/schema.ts'
-import { getName, mergeSchema } from './index.ts'
+import { getName, getTarget, mergeSchema } from './index.ts'
 
 describe('mergeSchema', () => {
   it('merges sibling overrides over the resolved schema', () => {
@@ -35,5 +35,22 @@ describe('getName', () => {
     const node = createSchema({ type: 'ref', ref: '#/components/schemas/Order', targetName: 'OrderSchema' })
     expect(getName(node)).toBe('OrderSchema')
     expect(getName(createSchema({ type: 'string' }))).toBeNull()
+  })
+})
+
+describe('getTarget', () => {
+  it('follows a ref by one step', () => {
+    const pet = createSchema({ type: 'object', name: 'Pet' })
+    const alias = createSchema({ type: 'ref', ref: '#/components/schemas/Pet', schema: pet })
+    const node = createSchema({ type: 'ref', ref: '#/components/schemas/Alias', schema: alias })
+
+    expect(getTarget(node)).toBe(alias)
+    expect(getTarget(alias)).toBe(pet)
+  })
+
+  it('gives undefined for a circular ref and for other nodes', () => {
+    expect(getTarget(createSchema({ type: 'ref', ref: '#/components/schemas/Pet', schema: null }))).toBeUndefined()
+    expect(getTarget(createSchema({ type: 'string' }))).toBeUndefined()
+    expect(getTarget(undefined)).toBeUndefined()
   })
 })
