@@ -439,6 +439,17 @@ describe('resolver.imports', () => {
     expect(paths('/other')).toStrictEqual(['/other/types/pet.ts', '/other/types/order.ts'])
     expect(paths('/root', '.js')).toStrictEqual(['/root/types/pet.js', '/root/types/order.js'])
   })
+
+  it('accepts the listener that kit 5.45.0 sets, without calling it', () => {
+    const calls: Array<string> = []
+    const resolver = createResolver({ pluginName: 'plugin-ts' })
+
+    resolver.setImportsListener(() => calls.push('imports'))
+    const imports = resolver.imports({ node: ast.factory.createSchema({ type: 'string' }), ...context })
+
+    expect(imports).toStrictEqual([])
+    expect(calls).toStrictEqual([])
+  })
 })
 
 describe('shared', () => {

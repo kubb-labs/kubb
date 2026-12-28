@@ -171,13 +171,7 @@ describe('generatorVisitor', () => {
 
     const { diagnostics, files } = await build([examplePlugin(log)])
 
-    expect(diagnostics.filter((diagnostic) => diagnostic.severity !== 'info')).toStrictEqual([
-      expect.objectContaining({
-        code: 'KUBB_DEPRECATED',
-        message: 'Plugin "plugin-example" uses APIs that Kubb v6 removes: `setResolver`, `addMacro`, `addGenerator`.',
-        help: expect.stringContaining('turn its generators into templates with `defineTemplate`, and return `{ resolver, macros, templates }` from `setup`.'),
-      }),
-    ])
+    expect(diagnostics.filter((diagnostic) => diagnostic.severity !== 'info')).toStrictEqual([])
     expect(log).toStrictEqual(['schema:ApiPet:macro', 'schema:ApiStore:macro', 'schema:ApiUnused:macro', 'operation:getPet', 'operations:getPet,getStore'])
     expect(files).toStrictEqual(['gen/ApiPet.ts', 'gen/ApiStore.ts', 'gen/ApiUnused.ts'])
   })
@@ -877,7 +871,7 @@ describe('generatorVisitor', () => {
 
       const { files, diagnostics } = await build([plugin])
 
-      expect(diagnostics.filter((diagnostic) => diagnostic.severity !== 'info').map((diagnostic) => diagnostic.code)).toStrictEqual(['KUBB_DEPRECATED'])
+      expect(diagnostics.filter((diagnostic) => diagnostic.severity !== 'info')).toStrictEqual([])
       expect(log.slice(0, 2)).toStrictEqual(['generator:Pet', 'schema:Pet'])
       expect(files).toStrictEqual(['gen/Pet.ts', 'gen/Store.ts', 'gen/Unused.ts', 'gen/getPet.ts', 'gen/getStore.ts', 'gen/index.ts'])
     })

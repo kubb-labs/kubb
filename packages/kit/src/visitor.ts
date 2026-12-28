@@ -4,7 +4,6 @@ import { type NormalizedPlugin, type Output, type PluginVisitContext, type Plugi
 import { renderJsx } from '@kubb/renderer-jsx'
 import { isKubbElement } from '@kubb/renderer-jsx/jsx-runtime'
 import { isFileResult, readResolver, type RegisteredTemplate, slot } from './composables.ts'
-import { recordForm } from './deprecated.ts'
 import { type LocationOptions, resolveFile, walkedSchema } from './file.ts'
 import { resolveFrom } from './from.ts'
 import { operationFilterTypes } from './resolver/resolveOptions.ts'
@@ -293,7 +292,6 @@ export function generatorVisitor(): Required<PluginVisitHooks> {
       const { name } = ctx.plugin
       const resolver = ctx.getResolver(name) as Resolver
       resolver.setTags(ctx.meta.tags)
-      resolver.setImportsListener(() => recordForm('resolver.imports'))
       const templates = (ctx.memo.get(slot.templates(name)) as Array<RegisteredTemplate> | undefined) ?? []
       if (!templates.length) return
       const ofKind = (kind: TemplateKind) => templates.filter((template) => template.kind === kind)

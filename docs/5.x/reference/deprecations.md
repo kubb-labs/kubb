@@ -12,7 +12,7 @@ navigation:
 
 # Deprecations
 
-Kubb v6 removes these APIs. They still work in v5, except the resolver, macro and generator functions in `@kubb/core`, which throw [`KUBB_MOVED_TO_KIT`](/docs/5.x/reference/diagnostics#kubb-moved-to-kit).
+Kubb v6 removes these APIs. They still work in v5, except the resolver, macro and generator functions in `@kubb/core`, which throw [`KUBB_MOVED_TO_KIT`](/docs/5.x/reference/diagnostics#kubb-moved-to-kit). Three of them report a [`KUBB_DEPRECATED`](/docs/5.x/reference/diagnostics#kubb-deprecated) warning: an adapter or a parser defined with `build`, a list in a plugin's `resolver` option, and, in the Faker, TypeScript, Valibot, and Zod plugins, a `printer.nodes` handler that does not [import the schema](#schema-imports) it prints or a `resolver` that replaces `imports`.
 
 ## @kubb/core {#kubb-core}
 
@@ -63,7 +63,7 @@ v6 types a template's `ctx.printer` as possibly `undefined`, as at runtime witho
 
 ### Plugin setup {#plugin-setup}
 
-A plugin returns one object with its [parts](/docs/5.x/reference/kit/plugins#plugin-parts) from `setup`. The functions below are also deprecated as methods of the setup context, such as `this.addTemplate`, except `setOptions` and `injectFile`. Each finished build reports one [`KUBB_DEPRECATED`](/docs/5.x/reference/diagnostics#kubb-deprecated) warning per plugin that uses these forms, `definePlugin`, or a function that [reads the build](#reading-the-build).
+A plugin returns one object with its [parts](/docs/5.x/reference/kit/plugins#plugin-parts) from `setup`. The functions below are also deprecated as methods of the setup context, such as `this.addTemplate`, except `setOptions` and `injectFile`.
 
 Kubb reads a returned object as parts when it has `options` or `templates` and every key is the name of a part. If your resolved options look like that, wrap them: `{ options: resolvedOptions }`.
 
@@ -124,7 +124,7 @@ Plugin code reads the build only through [`ctx`](/docs/5.x/reference/kit/context
 +   const { resolver } = ctx
 ```
 
-- Nothing warns about `this`. In a [resolver](/docs/5.x/reference/kit/resolvers#resolver-overrides) and in a [printer handler](/docs/5.x/reference/kit/ast#printer-handlers-and-context) it is not the build, so there it stays.
+- In a [resolver](/docs/5.x/reference/kit/resolvers#resolver-overrides) and in a [printer handler](/docs/5.x/reference/kit/ast#printer-handlers-and-context), `this` is not the build, so there it stays.
 - `memo(store, key, fn)` and `memo.create` need no build, so they stay.
 - Hooks such as `kubb:plugins:end` get [`ctx`](/docs/5.x/reference/kit/context#hooks) as their last argument. It is the plugin's own context, while `this` and `useKubb()` can be the context of the plugin that causes the event.
 - The setup context has no `getResolver`. Read another plugin's resolver in a template or a later hook, once that plugin is set up.
@@ -139,6 +139,8 @@ The [printer handler](/docs/5.x/reference/kit/ast#printer-handlers-and-context) 
 | `resolver.imports(options)`        | `this.import` with the import of `ctx.from().resolver.name(schemaName)`, in the `ref` handler |
 | `imports` in a `resolver` override | `this.import` in a `ref` handler of `printer.nodes`                                            |
 
+In your own plugin, pass `from` as an [option of the printer](/docs/5.x/reference/kit/plugins#printer):
+
 ```diff [printerExample.ts]
   ref(node) {
 -   return this.options.resolver.name(ast.ref.getName(node) ?? '')
@@ -148,6 +150,27 @@ The [printer handler](/docs/5.x/reference/kit/ast#printer-handlers-and-context) 
 +   return name
   }
 ```
+
+The printers of the Faker, TypeScript, Valibot, and Zod plugins get the result of `ctx.from()` instead, so a `printer.nodes` handler reads `from` without calling it. A `resolver` that replaces `imports` leaves `from` undefined, so remove that override first:
+
+```typescript [kubb.config.ts]
+import { ast } from 'kubb/kit'
+
+pluginZod({
+  printer: {
+    nodes: {
+      ref(node) {
+        const schema = this.options.from?.resolver.name(ast.ref.getName(node) ?? '')
+        if (schema?.import) this.import(schema.import)
+
+        return schema?.name ?? null
+      },
+    },
+  },
+})
+```
+
+A plugin that reuses one of these printers passes `from: ctx.from()` itself.
 
 ## @kubb/ast {#kubb-ast}
 

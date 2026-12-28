@@ -235,7 +235,7 @@ type ResolverPatch = {
     baseName?(params: { name: string; extname: string }): string // the file name, extension included
     path?(params: { baseName: string; output: Output }): string // the full path, resolved against the root output.path, which skips the plugin's output.path and group
   }
-  imports?(options: ResolveImportsOptions): Array<ImportNode> // the imports for the $ref schemas a node uses
+  imports?(options: ResolveImportsOptions): Array<ImportNode> // deprecated, import a schema in a printer.nodes handler
 }
 ```
 

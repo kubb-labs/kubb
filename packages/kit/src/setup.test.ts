@@ -53,7 +53,7 @@ async function build(...plugins: Array<Plugin>) {
   return { driver, problems: diagnostics.filter((diagnostic) => Diagnostics.isProblem(diagnostic)) }
 }
 
-const meta = { name: 'plugin-example', issues: 'https://github.com/example/plugin/issues' }
+const meta = { name: 'plugin-example' }
 const template = defineTemplate({ kind: 'Schema', render: () => null })
 
 describe('setup of a plugin', () => {
@@ -126,22 +126,15 @@ describe('setup of a plugin', () => {
     expect(driver.plugins.get(meta.name)?.options).toMatchObject(returned)
     expect(problems.map(({ code, message }) => [code, message])).toStrictEqual([
       ['KUBB_PLUGIN_WARNING', expect.stringContaining(`returned ${reason}, so Kubb reads the whole object`)],
-      ['KUBB_DEPRECATED', expect.stringContaining('options returned from `setup`')],
     ])
   })
 
-  it('keeps options returned without `options`, also with an option named like a part, and warns', async () => {
+  it('keeps options returned without `options`, also with an option named like a part', async () => {
     const returned = { output: { path: 'example' }, templates: './templates', resolver: 'own' }
     const { driver, problems } = await build(defineExtension({ kind: 'plugin', meta, setup: () => returned as never })())
 
     expect(driver.plugins.get(meta.name)?.options).toMatchObject(returned)
-    expect(problems).toStrictEqual([
-      expect.objectContaining({
-        code: 'KUBB_DEPRECATED',
-        message: 'Plugin "plugin-example" uses APIs that Kubb v6 removes: options returned from `setup`.',
-        help: 'Update "plugin-example". If its latest version still warns, report it at https://github.com/example/plugin/issues. To fix the plugin itself, return `{ options }` from `setup`.',
-      }),
-    ])
+    expect(problems).toStrictEqual([])
   })
 
   it('merges a list in the `resolver` option and warns the user about it', async () => {
@@ -165,7 +158,7 @@ describe('setup of a plugin', () => {
     ])
   })
 
-  it('gives one warning for every deprecated form of a plugin, and none to a plugin that core defines', async () => {
+  it('runs the deprecated setup functions and `definePlugin` without a warning', async () => {
     const setup = () => {
       setOptions({ label: 'on' })
       injectFile({ baseName: 'client.ts', path: 'gen/client.ts' })
@@ -180,23 +173,17 @@ describe('setup of a plugin', () => {
         },
       },
     })
-    const macroOnly = defineExtension({ kind: 'plugin', meta: { name: 'plugin-macro' }, setup: () => addMacro({ name: 'one' }) })
     const core = coreDefineExtension({ kind: 'plugin', meta: { name: 'plugin-core' }, setup })
 
-    const { driver, problems } = await build(old(), macroOnly(), core())
+    const { driver, problems } = await build(old(), core())
 
+    expect(problems).toStrictEqual([])
+    expect(driver.plugins.get(meta.name)?.options).toMatchObject({ label: 'on' })
     expect(driver.plugins.get('plugin-core')?.options).toMatchObject({ label: 'on' })
-    expect(problems).toStrictEqual([
-      expect.objectContaining({
-        plugin: meta.name,
-        message: 'Plugin "plugin-example" uses APIs that Kubb v6 removes: `definePlugin`, `setOptions`, `injectFile`, `addMacro`.',
-        help: expect.stringContaining('To fix the plugin itself, define it with `defineExtension`, and return `{ options, macros, files }` from `setup`.'),
-      }),
-      expect.objectContaining({ plugin: 'plugin-macro', help: expect.stringContaining('return `{ options, macros }` from `setup`.') }),
-    ])
+    expect(driver.fileManager.files.map((file) => file.path)).toStrictEqual(['gen/client.ts'])
   })
 
-  it('names each function that finds the plugin by itself, for the plugin that calls it', async () => {
+  it('runs the deprecated functions that find the plugin by themselves without a warning', async () => {
     const seen: Array<unknown> = []
     const old = defineExtension({
       kind: 'plugin',
@@ -248,16 +235,6 @@ describe('setup of a plugin', () => {
     seen.push(withContext({ plugin: { name: meta.name }, memo: (_key: string, compute: () => unknown) => compute() }, () => memo('example:key', () => true)))
 
     expect(seen).toStrictEqual(Array(17).fill(true))
-    expect(problems).toStrictEqual([
-      expect.objectContaining({
-        code: 'KUBB_DEPRECATED',
-        plugin: meta.name,
-        message:
-          'Plugin "plugin-example" uses APIs that Kubb v6 removes: `useOptions`, `tryUseKubb`, `provide`, `addTemplate`, `renderer`, `getResolver`, `useConfig`, `useKubb`, `requirePlugin`, `memo(key, fn)`, `memo.get`, `memo.has`, `memo.set`, `file`, `from`, `withContext`, `kubbContext`, `resolver.imports`.',
-        help: expect.stringContaining(
-          'drop `renderer` and return JSX or files, and return `{ templates, provides }` from `setup`, and import each schema in the printer handler that prints its name, with `this.import`, and read the build from the `ctx` argument. If your config gives "plugin-example" a resolver or macros that call these functions, change those.',
-        ),
-      }),
-    ])
+    expect(problems).toStrictEqual([])
   })
 })

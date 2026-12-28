@@ -4,7 +4,6 @@ import {
   type AdapterFactory,
   type AdapterType,
   defineExtension as coreDefineExtension,
-  type ExtensionMeta,
   type KubbHooks,
   type KubbPluginSetupContext,
   type ParserDefinition as CoreParserDefinition,
@@ -17,21 +16,14 @@ import {
 } from '@kubb/core'
 import { type AdapterDefinition, createSpecAdapter } from './adapter/specAdapter.ts'
 import { slot, visitContextOf } from './composables.ts'
-import {
-  addSetupMethods,
-  type AnyHook,
-  type DefineBuildForm,
-  type DeprecatedSetupMethods,
-  recordDeprecatedForm,
-  reportResolverList,
-  type ReturnedOptions,
-  trackDeprecatedForms,
-} from './deprecated.ts'
+import { addSetupMethods, type DefineBuildForm, type DeprecatedSetupMethods, reportResolverList, type ReturnedOptions } from './deprecated.ts'
 import { type OptionsSetup, type PluginParts, registerParts, toCoreSetup } from './setup.ts'
 import type { KitVisitContext } from './types.ts'
 import { generatorVisitor, toKitVisitContext } from './visitor.ts'
 
 const define = coreDefineExtension as (definition: unknown) => unknown
+
+type AnyHook = (...args: Array<never>) => unknown
 
 /**
  * The setup context of a plugin defined with kit's `defineExtension`: core's setup context plus kit's deprecated setup
@@ -110,7 +102,7 @@ export type KitDefineExtension = (<TFactory extends PluginType = PluginType>(
   (<TFactory extends PluginType = PluginType>(definition: { kind: 'plugin' } & KitPluginDefinition<TFactory>) => PluginFactory)
 
 // Core passes the plugin's visit context as the last argument of every hook but `kubb:plugin:setup`.
-function addGetResolver(hooks: Record<string, unknown> = {}): Record<string, unknown> {
+function addGetResolver(hooks: Record<string, unknown> = {}): Record<string, AnyHook | undefined> {
   const entries = Object.entries(hooks as Record<string, AnyHook | undefined>).map(([name, hook]) => {
     if (!hook || name === 'kubb:plugin:setup') return [name, hook]
 
@@ -153,7 +145,7 @@ export const defineExtension = ((definition: { kind: string } & Partial<KitPlugi
   if (definition.kind !== 'plugin') return define(definition)
 
   const visitor = generatorVisitor()
-  const hooks = trackDeprecatedForms({ meta: definition.meta as ExtensionMeta, hooks: addGetResolver(definition.hooks) })
+  const hooks = addGetResolver(definition.hooks)
   for (const name of Object.keys(visitor) as Array<keyof PluginVisitHooks>) {
     const own = hooks[name]
     const kit = visitor[name] as AnyHook
@@ -176,7 +168,6 @@ export const defineExtension = ((definition: { kind: string } & Partial<KitPlugi
       const returned = await definition.setup?.call(ctx, options, ctx)
       if (returned === undefined || returned === null || registerParts({ ctx, returned })) return undefined
 
-      recordDeprecatedForm({ ctx, form: 'returnedOptions' })
       return returned
     },
   })
@@ -189,13 +180,5 @@ export const defineExtension = ((definition: { kind: string } & Partial<KitPlugi
  * @deprecated Use `defineExtension` with `kind: 'plugin'` instead. Removed in Kubb v6.
  */
 export function definePlugin<TFactory extends PluginType = PluginType>(definition: KitPluginDefinition<TFactory>): PluginFactory<TFactory> {
-  return defineExtension<TFactory>({
-    kind: 'plugin',
-    ...definition,
-    setup(options, kubb) {
-      recordDeprecatedForm({ ctx: kubb, form: 'definePlugin' })
-
-      return definition.setup?.call(this, options, kubb)
-    },
-  })
+  return defineExtension<TFactory>({ kind: 'plugin', ...definition })
 }

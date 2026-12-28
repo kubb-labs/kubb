@@ -84,7 +84,6 @@ export class Resolver {
   #importPaths = memo.create<Output, Map<string, Map<string, Map<string, string>>>>({ weak: true })
   #tagParents = new Map<string, string>()
   #schemaOutput = (_name: string, output: Output): Output => output
-  #onImports: () => void = () => {}
   // Base-name builder from `options.file.baseName`, bound to the resolver so it can reach `this`.
   // Defaults to `toBaseName` when a resolver sets no `file.baseName`.
   #baseName: (params: Pick<ResolverFileParams, 'name' | 'extname'>) => FileNode['baseName']
@@ -142,10 +141,12 @@ export class Resolver {
     this.#importPaths = memo.create({ weak: true })
   }
 
-  /** Sets what runs on each call of the deprecated `imports`, which gives its warning. */
-  setImportsListener(listener: () => void): void {
-    this.#onImports = listener
-  }
+  /**
+   * Does nothing.
+   *
+   * @deprecated Kept for a plugin that brings its own `@kubb/kit` 5.45.0, which calls it. Removed in Kubb v6.
+   */
+  setImportsListener(_listener: () => void): void {}
 
   /** Returns the same name for repeated declaration keys. */
   resolveName({ key, name, normalize, scope = 'name' }: ResolveNameOptions): string {
@@ -168,7 +169,6 @@ export class Resolver {
    * @deprecated Pass the import of `ctx.from().resolver.name(schemaName)` to `this.import` in the printer handler that prints the name. Removed in Kubb v6.
    */
   imports(options: ResolveImportsOptions): Array<ImportNode> {
-    this.#onImports()
     const { node, root, output, extname = '.ts', name, checks } = options
     const resolveName = name ?? ((schemaName: string) => this.name(schemaName))
     // A schema import has no `tag` or `path`, so `group` never moves it and stays out of the key.
