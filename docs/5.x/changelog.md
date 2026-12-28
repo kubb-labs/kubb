@@ -9,6 +9,27 @@ outline: 2
 
 # Changelog
 
+## v5.45.1 — Unreleased
+
+### @kubb/core
+
+#### Features
+
+- `defineRenderer`, `createRenderer`, `Renderer`, `RendererFactory` and `renderer` in `ctx.dispatch()` are deprecated and work until v6. Return JSX or `FileNode`s from a template. See [Deprecations](/docs/5.x/reference/deprecations#kubb-core). ([#PRNUM](https://github.com/kubb-labs/kubb/pull/PRNUM))
+
+### @kubb/kit
+
+#### Bug Fixes
+
+- A template that returns a `FileNode` gets a relative path for an import from `ctx.from()`, as JSX does. ([#PRNUM](https://github.com/kubb-labs/kubb/pull/PRNUM))
+- A generator with `renderer: null` that returns JSX writes its files. Before, it logged a warning and wrote nothing. ([#PRNUM](https://github.com/kubb-labs/kubb/pull/PRNUM))
+
+### @kubb/renderer-jsx
+
+#### Features
+
+- Add `renderJsx(element)`, which returns the files of a JSX element. It replaces `jsxRenderer`, which works until v6. See [`renderJsx()`](/docs/5.x/reference/jsx#renderjsx). ([#PRNUM](https://github.com/kubb-labs/kubb/pull/PRNUM))
+
 ## v5.45.0 — Dec 28, 2026
 
 ### @kubb/core

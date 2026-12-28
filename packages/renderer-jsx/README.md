@@ -22,7 +22,7 @@
 
 # @kubb/renderer-jsx
 
-### JSX-based renderer for Kubb
+### JSX for Kubb templates
 
 Provides a JSX runtime and built-in components (`File`, `Function`, `Type`, `Const`) for component-based, type-safe code generation inside Kubb plugins.
 An alternative for the ast.factory syntax.
@@ -39,26 +39,24 @@ npm install @kubb/renderer-jsx
 
 ## Usage
 
-Use the built-in components inside a Kubb plugin to emit generated files:
+Return the built-in components from a template, and Kubb writes the files:
 
 ```tsx
-import { jsxRenderer } from '@kubb/renderer-jsx'
-import { File, Function, Type } from '@kubb/renderer-jsx'
+import { defineTemplate } from '@kubb/kit'
+import { File, Type } from '@kubb/renderer-jsx'
 
-const renderer = jsxRenderer()
-
-await renderer.render(
-  <File baseName="petStore.ts" path="src/gen/petStore.ts">
-    <Type export name="Pet">
-      {'{ id: number; name: string }'}
-    </Type>
-    <Function export name="getPet" async>
-      {"return fetch('/pets')"}
-    </Function>
-  </File>,
-)
-
-const files = renderer.files
+export const typeTemplate = defineTemplate({
+  kind: 'Schema',
+  render(node, ctx) {
+    return (
+      <File {...ctx.file(node)}>
+        <Type export name={ctx.resolver.name(node.name!)}>
+          {'{ id: number; name: string }'}
+        </Type>
+      </File>
+    )
+  },
+})
 ```
 
 ## Built-in Components
@@ -76,17 +74,13 @@ const files = renderer.files
 
 ## API
 
-### `jsxRenderer()`
+### `renderJsx(element)`
 
-Creates a renderer instance with `render`, `files`, and `stream`:
+Returns the `FileNode`s of a JSX element. Kubb calls it for a template, so you only need it to test a component:
 
-```typescript
-const renderer = jsxRenderer()
-await renderer.render(<MyComponent />)
-const files = renderer.files  // FileNode[]
+```tsx
+const files = renderJsx(<MyComponent />)
 ```
-
-Use `stream(element)` instead of `render` to consume files one at a time as they are produced.
 
 ## JSX Runtime
 

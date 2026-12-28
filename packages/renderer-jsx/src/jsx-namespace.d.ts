@@ -5,7 +5,7 @@ import type { ast } from '@kubb/ast'
 /**
  * JSX contract for `@kubb/renderer-jsx`, resolved through `jsxImportSource`.
  *
- * It is self-contained and does not extend `React.JSX`. The renderer only emits
+ * It is self-contained and does not extend `React.JSX`. It only has
  * the custom `kubb-*` hosts plus `br`, and supports pure function components, so
  * the HTML element and class-component machinery from `@types/react` is not needed.
  */

@@ -255,7 +255,7 @@ describe('setup of a plugin', () => {
         message:
           'Plugin "plugin-example" uses APIs that Kubb v6 removes: `useOptions`, `tryUseKubb`, `provide`, `addTemplate`, `renderer`, `getResolver`, `useConfig`, `useKubb`, `requirePlugin`, `memo(key, fn)`, `memo.get`, `memo.has`, `memo.set`, `file`, `from`, `withContext`, `kubbContext`, `resolver.imports`.',
         help: expect.stringContaining(
-          'drop `renderer` or, for a format other than JSX, call it in `render`, and return `{ templates, provides }` from `setup`, and import each schema in the printer handler that prints its name, with `this.import`, and read the build from the `ctx` argument. If your config gives "plugin-example" a resolver or macros that call these functions, change those.',
+          'drop `renderer` and return JSX or files, and return `{ templates, provides }` from `setup`, and import each schema in the printer handler that prints its name, with `this.import`, and read the build from the `ctx` argument. If your config gives "plugin-example" a resolver or macros that call these functions, change those.',
         ),
       }),
     ])

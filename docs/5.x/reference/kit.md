@@ -1,7 +1,7 @@
 ---
 layout: doc
 title: Kit API - Build Kubb plugins, adapters, and parsers
-description: 'The kubb/kit reference for extension authors: extensions, templates, resolvers, AST, renderer, storage, engine, hooks, and the casing helpers.'
+description: 'The kubb/kit reference for extension authors: extensions, templates, resolvers, AST, JSX, storage, engine, hooks, and the casing helpers.'
 outline:
   - 2
   - 3
@@ -13,7 +13,7 @@ navigation:
 
 # Kit API
 
-`kubb/kit` ships with `kubb` and holds the APIs for writing extensions and storage backends. Import `createKubb` from `kubb`, `jsxRenderer` from `kubb/jsx`, and everything else from `kubb/kit`.
+`kubb/kit` ships with `kubb` and holds the APIs for writing extensions and storage backends. Import `createKubb` from `kubb`, the JSX components from `kubb/jsx`, and everything else from `kubb/kit`.
 
 ## Parts of the kit
 
@@ -27,7 +27,7 @@ An adapter reads the spec into the AST, templates turn it into files, a resolver
 | [Templates](/docs/5.x/reference/kit/templates)           | `defineTemplate`                                     |
 | [Resolvers](/docs/5.x/reference/kit/resolvers)           | `createResolver`, `Resolver`                         |
 | [AST](/docs/5.x/reference/kit/ast)                       | `ast`, `definePrinter`, `defineMacro`                |
-| [JSX renderer](/docs/5.x/reference/jsx)                  | `jsxRenderer`                                        |
+| [JSX](/docs/5.x/reference/jsx)                           | `File`, `Code`, `Function`, `Type`                   |
 | [Storage](/docs/5.x/reference/kit/storage)               | `defineStorage`, `fsStorage`, `memoryStorage`        |
 | [Engine](/docs/5.x/reference/kit/engine)                 | `createKubb`, `Diagnostics`                          |
 | [Lifecycle hooks](/docs/5.x/reference/kit/hooks)         | `KubbHooks`, `Hookable`                              |

@@ -6,12 +6,12 @@ import type { ast } from '@kubb/ast'
 export type Key = string | number | bigint
 
 /**
- * Element produced by a Kubb JSX component. The renderer walks these at runtime,
+ * Element produced by a Kubb JSX component. Kubb walks these at runtime,
  * so the fields stay opaque to type-checking.
  */
 export type KubbReactElement = {
   /**
-   * Brand set by the JSX runtime, so the renderer only walks elements it created.
+   * Brand set by the JSX runtime, so Kubb only walks elements it created.
    */
   $$typeof: symbol
   type: unknown
@@ -26,7 +26,9 @@ export type KubbReactElement = {
 export type KubbReactNode = KubbReactElement | string | number | bigint | boolean | null | undefined | ReadonlyArray<KubbReactNode>
 
 /**
- * The renderer `jsxRenderer` returns: it collects the `File` elements of a render into `files`.
+ * What `jsxRenderer` returns.
+ *
+ * @deprecated Use `renderJsx`, which returns the files. Removed in Kubb v6.
  */
 export type JsxRenderer = {
   render(element: KubbReactElement): Promise<void>

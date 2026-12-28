@@ -1,8 +1,8 @@
-import { ast, createPrinter, type OperationNode, type Printer, type PrinterFactoryOptions, type SchemaNode } from '@kubb/ast'
+import { ast, createPrinter, type FileNode, type OperationNode, type Printer, type PrinterFactoryOptions, type SchemaNode } from '@kubb/ast'
 import { type Config, defineExtension as coreDefineExtension, Hookable, Driver, type KubbHooks, memoryStorage, type Plugin, useKubb } from '@kubb/core'
 import { createMockedAdapter } from '@kubb/core/mocks'
 import { describe, expect, it, vi } from 'vitest'
-import { Code, File, jsxRenderer, Schema } from '@kubb/renderer-jsx'
+import { Code, File, Schema } from '@kubb/renderer-jsx'
 import { jsx } from '@kubb/renderer-jsx/jsx-runtime'
 import { slot } from './composables.ts'
 import { addGenerator, addMacro, addTemplate, file, from, getResolver, provide, setPrinter, setResolver } from './deprecated.ts'
@@ -800,12 +800,12 @@ describe('generatorVisitor', () => {
   })
 
   describe('templates', () => {
-    it('names the plugin and kind when a template returns something no renderer can write', async () => {
+    it('names the plugin and kind when a template returns something that is not JSX or a file', async () => {
       const plugin = defineExtension({
         kind: 'plugin',
         meta: { name: 'plugin-label' },
         setup() {
-          addTemplate(defineTemplate({ kind: 'Schema', render: () => jsx(File, { baseName: 'x.ts', path: 'gen/x.ts' }) }), { renderer: null })
+          addTemplate(defineTemplate({ kind: 'Schema', render: () => 'export type Pet = {}' }))
         },
       })()
 
@@ -814,7 +814,7 @@ describe('generatorVisitor', () => {
       expect(diagnostics).toContainEqual(
         expect.objectContaining({
           severity: 'warning',
-          message: expect.stringContaining('"plugin-label Schema template" returned a value without a renderer'),
+          message: expect.stringContaining('"plugin-label Schema template" returned a value that is not JSX or a file'),
         }),
       )
     })
@@ -883,51 +883,71 @@ describe('generatorVisitor', () => {
     })
   })
 
-  describe('renderer', () => {
-    const schemaFile = (node: SchemaNode) =>
-      jsx(File, {
-        baseName: `${node.name}.ts`,
-        path: `gen/${node.name}.ts`,
-        children: jsx(Code, { name: node.name ?? '', children: `export type ${node.name} = {}` }),
-      })
-
-    it('writes a generated path relative to its file with renderer: jsxRenderer', async () => {
+  describe('deprecated renderer', () => {
+    it('writes JSX from a generator with renderer: null', async () => {
       const plugin = defineExtension({
         kind: 'plugin',
         meta: { name: 'plugin-renderer' },
         setup() {
-          addGenerator({
-            name: 'jsx',
-            renderer: jsxRenderer,
-            schema(node, ctx) {
-              const target = ctx.from().resolver.name('Store').import!
-              return jsx(File, { ...ctx.file(node), children: jsx(File.Import, { names: ast.file.getNames(target), path: target.path }) })
+          addGenerator({ name: 'jsx', renderer: null, schema: (node) => jsx(File, { baseName: `${node.name}.ts`, path: `gen/${node.name}.ts` }) })
+        },
+      })()
+
+      const { files } = await build([plugin])
+
+      expect(files).toContain('gen/Pet.ts')
+    })
+
+    it('keeps the files of a custom renderer that empties them on dispose', async () => {
+      const renderer = () => {
+        const files: Array<FileNode> = []
+        return {
+          async render(name: unknown) {
+            files.push(ast.factory.createFile({ baseName: `${name as string}.txt`, path: `gen/${name as string}.txt`, sources: [] }))
+          },
+          files,
+          [Symbol.dispose]: () => void files.splice(0),
+        }
+      }
+      const plugin = defineExtension({
+        kind: 'plugin',
+        meta: { name: 'plugin-renderer' },
+        setup() {
+          addTemplate(defineTemplate({ kind: 'Schema', render: (node) => node.name }), { renderer })
+        },
+      })()
+
+      const { files } = await build([plugin])
+
+      expect(files).toContain('gen/Pet.txt')
+    })
+  })
+
+  it('writes the import of a generated file relative in a template that returns a file', async () => {
+    const plugin = defineExtension({
+      kind: 'plugin',
+      meta: { name: 'plugin-files' },
+      setup: () => ({
+        templates: [
+          defineTemplate({
+            kind: 'Schema',
+            render(node, ctx) {
+              const store = ctx.from().resolver.name('Store')
+              const outside = ast.factory.createImport({ names: [{ name: 'client', space: 'value' }], path: '/src/client' })
+              const code = [ast.factory.createText(`export type ${node.name} = [${store}, typeof client]`)]
+              return ast.factory.createFile({ ...ctx.file(node), imports: [store.import!, outside], sources: [ast.factory.createSource({ nodes: code })] })
             },
-          })
-        },
-      })()
+          }),
+        ],
+      }),
+    })()
 
-      const { driver } = await build([plugin])
-      const pet = driver.fileManager.files.find((file) => file.path.endsWith('pet.ts'))
+    const { driver } = await build([plugin])
+    const pet = driver.fileManager.files.find((file) => file.path.endsWith('pet.ts'))
 
-      expect(pet?.imports).toEqual([expect.objectContaining({ root: pet?.path })])
-    })
-
-    it('writes nothing and warns for JSX from a generator with renderer: null', async () => {
-      const plugin = defineExtension({
-        kind: 'plugin',
-        meta: { name: 'plugin-renderer' },
-        setup() {
-          addGenerator({ name: 'jsx', renderer: null, schema: schemaFile })
-        },
-      })()
-
-      const { files, diagnostics } = await build([plugin])
-
-      expect(files).toStrictEqual([])
-      expect(diagnostics).toContainEqual(
-        expect.objectContaining({ severity: 'warning', message: expect.stringContaining('"jsx" returned a value without a renderer') }),
-      )
-    })
+    expect(pet?.imports.map(({ path, root }) => ({ path, root }))).toStrictEqual([
+      { path: expect.stringMatching(/store\.ts$/), root: pet?.path },
+      { path: '/src/client', root: undefined },
+    ])
   })
 })

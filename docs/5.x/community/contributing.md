@@ -34,7 +34,7 @@ Check open [issues](https://github.com/kubb-labs/kubb/issues) first, open one be
 | `packages/adapter-oas/`             | OpenAPI 2.0 and 3.x adapter                                   |
 | `packages/parser-ts/`               | AST to TypeScript and TSX                                     |
 | `packages/plugin-barrel/`           | Barrel file plugin                                            |
-| `packages/renderer-jsx/`            | JSX renderer                                                  |
+| `packages/renderer-jsx/`            | JSX runtime and components for templates                      |
 | `packages/cli/`                     | The `kubb` CLI                                                |
 | `packages/studio/`                  | Studio connection behind `kubb studio`                        |
 | `packages/unplugin-kubb/`           | [Build tool integrations](/docs/5.x/integrations/build-tools) |

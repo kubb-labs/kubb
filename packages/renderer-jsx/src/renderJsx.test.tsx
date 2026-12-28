@@ -9,12 +9,12 @@ import { Code } from './components/Code.tsx'
 import { Raw } from './components/Raw.tsx'
 import { Origin } from './components/Origin.tsx'
 import { jsxRenderer } from './jsxRenderer.ts'
+import { renderJsx } from './renderJsx.ts'
 import type { KubbReactElement } from './types.ts'
 
-describe('jsxRenderer', () => {
-  it('maps Code and Raw onto source blocks with their barrel flags', async () => {
-    const renderer = jsxRenderer()
-    await renderer.render(
+describe('renderJsx', () => {
+  it('maps Code and Raw onto source blocks with their barrel flags', () => {
+    const files = renderJsx(
       <File baseName="pet.ts" path="src/pet.ts">
         <Code name="petSchema" export>
           {'export const petSchema = z.object({})'}
@@ -24,16 +24,15 @@ describe('jsxRenderer', () => {
       </File>,
     )
 
-    const [type, key, seed] = renderer.files[0]!.sources
+    const [type, key, seed] = files[0]!.sources
     expect(type).toMatchObject({ name: 'petSchema', export: true })
     expect(key).toMatchObject({ name: 'petKey', export: false })
     expect(seed).toMatchObject({ name: 'seed', export: false, isTypeOnly: false })
     expect(ast.node.getText(seed!.nodes)).toBe('faker.seed(1)')
   })
 
-  it('gives the sources inside an Origin its pointer, with the innermost Origin winning', async () => {
-    const renderer = jsxRenderer()
-    await renderer.render(
+  it('gives the sources inside an Origin its pointer, with the innermost Origin winning', () => {
+    const files = renderJsx(
       <File baseName="getPets.ts" path="src/getPets.ts">
         <Origin pointer="#/paths/~1pets/get">
           <Code name="GetPetsResponses">{'export type GetPetsResponses = {}'}</Code>
@@ -45,7 +44,7 @@ describe('jsxRenderer', () => {
       </File>,
     )
 
-    const pointers = Object.fromEntries(renderer.files[0]!.sources.map((source) => [source.name, source.pointer]))
+    const pointers = Object.fromEntries(files[0]!.sources.map((source) => [source.name, source.pointer]))
     expect(pointers).toStrictEqual({
       GetPetsResponses: '#/paths/~1pets/get',
       GetPetsStatus200: '#/paths/~1pets/get/responses/200',
@@ -53,9 +52,8 @@ describe('jsxRenderer', () => {
     })
   })
 
-  it('maps Function, Function.Arrow, and Const props onto code nodes', async () => {
-    const renderer = jsxRenderer()
-    await renderer.render(
+  it('maps Function, Function.Arrow, and Const props onto code nodes', () => {
+    const files = renderJsx(
       <File baseName="client.ts" path="src/client.ts">
         <File.Source name="getPet" isExportable>
           <Function
@@ -80,7 +78,7 @@ describe('jsxRenderer', () => {
       </File>,
     )
 
-    expect(renderer.files[0]?.sources[0]?.nodes).toStrictEqual([
+    expect(files[0]?.sources[0]?.nodes).toStrictEqual([
       {
         kind: 'Function',
         name: 'getPet',
@@ -118,9 +116,8 @@ describe('jsxRenderer', () => {
     ])
   })
 
-  it('emits a Break node when a br element appears inside File.Source', async () => {
-    const renderer = jsxRenderer()
-    await renderer.render(
+  it('emits a Break node when a br element appears inside File.Source', () => {
+    const files = renderJsx(
       <File baseName="a.ts" path="src/a.ts">
         <File.Source>
           {'const a = 1'}
@@ -130,16 +127,11 @@ describe('jsxRenderer', () => {
       </File>,
     )
 
-    expect(renderer.files[0]?.sources[0]?.nodes).toStrictEqual([
-      { kind: 'Text', value: 'const a = 1' },
-      { kind: 'Break' },
-      { kind: 'Text', value: 'const b = 2' },
-    ])
+    expect(files[0]?.sources[0]?.nodes).toStrictEqual([{ kind: 'Text', value: 'const a = 1' }, { kind: 'Break' }, { kind: 'Text', value: 'const b = 2' }])
   })
 
-  it('keeps the pointer a File.Source carries back to the input', async () => {
-    const renderer = jsxRenderer()
-    await renderer.render(
+  it('keeps the pointer a File.Source carries back to the input', () => {
+    const files = renderJsx(
       <File baseName="pet.ts" path="src/pet.ts">
         <File.Source name="Pet" pointer="#/components/schemas/Pet" isExportable>
           {'export type Pet = { id: number }'}
@@ -147,68 +139,65 @@ describe('jsxRenderer', () => {
       </File>,
     )
 
-    expect(renderer.files[0]?.sources[0]).toMatchObject({ name: 'Pet', pointer: '#/components/schemas/Pet' })
+    expect(files[0]?.sources[0]).toMatchObject({ name: 'Pet', pointer: '#/components/schemas/Pet' })
   })
 
-  it('throws when text appears outside File.Source', async () => {
-    const renderer = jsxRenderer()
-
-    await expect(
-      renderer.render(
+  it('throws when text appears outside File.Source', () => {
+    expect(() =>
+      renderJsx(
         <File baseName="bad.ts" path="src/bad.ts">
           {'stray text'}
         </File>,
       ),
-    ).rejects.toThrow("[jsx] 'stray text' should be part of a <Code> or <Raw> component when using the <File/> component")
+    ).toThrow("[jsx] 'stray text' should be part of a <Code> or <Raw> component when using the <File/> component")
   })
 
-  it('throws KUBB_RENDER_FAILED for an async component instead of dropping its files', async () => {
-    const renderer = jsxRenderer()
+  it('throws KUBB_RENDER_FAILED for an async component instead of dropping its files', () => {
     // Typed as a component on purpose: the type check refuses an async one, but plain JavaScript does not.
     const AsyncFile = (async () => <File baseName="pet.ts" path="src/pet.ts" />) as unknown as () => KubbReactElement
 
-    await expect(renderer.render(<AsyncFile />)).rejects.toMatchObject({
-      name: 'DiagnosticError',
-      message: expect.stringContaining('does not support async components'),
-      diagnostic: { code: 'KUBB_RENDER_FAILED' },
-    })
+    expect(() => renderJsx(<AsyncFile />)).toThrow(
+      expect.objectContaining({
+        name: 'DiagnosticError',
+        message: expect.stringContaining('does not support async components'),
+        diagnostic: expect.objectContaining({ code: 'KUBB_RENDER_FAILED' }),
+      }),
+    )
   })
 
-  it('names a React element from another JSX runtime', async () => {
-    const renderer = jsxRenderer()
+  it('names a React element from another JSX runtime', () => {
     const Foreign = () => ({ $$typeof: Symbol.for('react.transitional.element'), type: 'div', props: {} }) as never
 
-    await expect(renderer.render(<Foreign />)).rejects.toThrow('element from another JSX runtime (Symbol(react.transitional.element))')
-    await expect(renderer.render(<Foreign />)).rejects.toMatchObject({ diagnostic: { help: expect.stringContaining('`kubb/jsx`') } })
+    expect(() => renderJsx(<Foreign />)).toThrow('element from another JSX runtime (Symbol(react.transitional.element))')
+    expect(() => renderJsx(<Foreign />)).toThrow(
+      expect.objectContaining({ diagnostic: expect.objectContaining({ help: expect.stringContaining('`kubb/jsx`') }) }),
+    )
   })
 
-  it('renders nested files inline when File has no baseName', async () => {
-    const renderer = jsxRenderer()
-    await renderer.render(
+  it('renders nested files inline when File has no baseName', () => {
+    const files = renderJsx(
       <File>
         <File baseName="inner.ts" path="src/inner.ts" />
       </File>,
     )
 
-    expect(renderer.files.map((file) => file.baseName)).toStrictEqual(['inner.ts'])
+    expect(files.map((file) => file.baseName)).toStrictEqual(['inner.ts'])
   })
 
-  it('renders every file in a nested children array', async () => {
-    const renderer = jsxRenderer()
-    const files = [
+  it('renders every file in a nested children array', () => {
+    const children = [
       <File key="a" baseName="a.ts" path="src/a.ts" />,
       [<File key="b" baseName="b.ts" path="src/b.ts" />, [<File key="c" baseName="c.ts" path="src/c.ts" />]],
     ]
-    await renderer.render(<>{files}</>)
+    const files = renderJsx(<>{children}</>)
 
-    expect(renderer.files.map((file) => file.baseName)).toStrictEqual(['a.ts', 'b.ts', 'c.ts'])
+    expect(files.map((file) => file.baseName)).toStrictEqual(['a.ts', 'b.ts', 'c.ts'])
   })
 })
 
 describe('File.Source', () => {
-  it('returns a Source node with the block attributes and text children', async () => {
-    const renderer = jsxRenderer()
-    await renderer.render(
+  it('returns a Source node with the block attributes and text children', () => {
+    const files = renderJsx(
       <File baseName="models.ts" path="src/models.ts">
         <File.Source name="Pet" isExportable isIndexable isTypeOnly>
           {'export type Pet = { id: number }'}
@@ -216,7 +205,7 @@ describe('File.Source', () => {
       </File>,
     )
 
-    expect(renderer.files[0]?.sources[0]).toStrictEqual({
+    expect(files[0]?.sources[0]).toStrictEqual({
       kind: 'Source',
       name: 'Pet',
       isTypeOnly: true,
@@ -227,11 +216,10 @@ describe('File.Source', () => {
 })
 
 describe('File copy', () => {
-  it('returns a file node carrying the copy path when copy is set', async () => {
-    const renderer = jsxRenderer()
-    await renderer.render(<File baseName="client.ts" path="src/gen/.kubb/client.ts" copy="/abs/templates/client.ts" />)
+  it('returns a file node carrying the copy path when copy is set', () => {
+    const files = renderJsx(<File baseName="client.ts" path="src/gen/.kubb/client.ts" copy="/abs/templates/client.ts" />)
 
-    expect(renderer.files[0]).toStrictEqual({
+    expect(files[0]).toStrictEqual({
       baseName: 'client.ts',
       path: 'src/gen/.kubb/client.ts',
       meta: {},
@@ -247,16 +235,15 @@ describe('File copy', () => {
 })
 
 describe('File.Import', () => {
-  it('returns an Import node with the import attributes', async () => {
-    const renderer = jsxRenderer()
-    await renderer.render(
+  it('returns an Import node with the import attributes', () => {
+    const files = renderJsx(
       <File baseName="client.ts" path="src/client.ts">
         <File.Import name={['Pet']} path="./models/pet" isTypeOnly root="/src" />
         <File.Source>{'const p: Pet = {}'}</File.Source>
       </File>,
     )
 
-    expect(renderer.files[0]?.imports[0]).toStrictEqual({
+    expect(files[0]?.imports[0]).toStrictEqual({
       kind: 'Import',
       name: ['Pet'],
       path: './models/pet',
@@ -266,37 +253,20 @@ describe('File.Import', () => {
     })
   })
 
-  it('makes the import of a generated file relative, and leaves another absolute path as it is', async () => {
-    const renderer = jsxRenderer({ generatedPaths: new Set(['/gen/models/pet.ts']) })
-    await renderer.render(
-      <File baseName="client.ts" path="/gen/client.ts">
-        <File.Import names={[{ name: 'Pet', space: 'type' }]} path="/gen/models/pet.ts" />
-        <File.Import names={[{ name: 'client', space: 'value' }]} path="/src/client" />
-      </File>,
-    )
-
-    expect(renderer.files[0]?.imports.map(({ path, root }) => ({ path, root }))).toStrictEqual([
-      { path: '/gen/models/pet.ts', root: '/gen/client.ts' },
-      { path: '/src/client', root: undefined },
-    ])
-  })
-
-  it('keeps names and fills in the deprecated fields', async () => {
-    const renderer = jsxRenderer()
-    await renderer.render(
+  it('keeps names and fills in the deprecated fields', () => {
+    const files = renderJsx(
       <File baseName="client.ts" path="src/client.ts">
         <File.Import names={[{ name: '*', alias: 'z', space: 'value' }]} path="zod" />
       </File>,
     )
 
-    expect(renderer.files[0]?.imports[0]).toMatchObject({ names: [{ name: '*', alias: 'z', space: 'value' }], name: 'z', isNameSpace: true, isTypeOnly: false })
+    expect(files[0]?.imports[0]).toMatchObject({ names: [{ name: '*', alias: 'z', space: 'value' }], name: 'z', isNameSpace: true, isTypeOnly: false })
   })
 })
 
 describe('Code', () => {
-  it('passes space to the source', async () => {
-    const renderer = jsxRenderer()
-    await renderer.render(
+  it('passes space to the source', () => {
+    const files = renderJsx(
       <File baseName="pet.ts" path="src/pet.ts">
         <Code name="Pet" export space="type">
           {'export type Pet = { id: number }'}
@@ -304,12 +274,11 @@ describe('Code', () => {
       </File>,
     )
 
-    expect(ast.file.getSpace(renderer.files[0]!.sources[0]!)).toBe('type')
+    expect(ast.file.getSpace(files[0]!.sources[0]!)).toBe('type')
   })
 
-  it('infers the space from a Type child when neither space nor isTypeOnly is set', async () => {
-    const renderer = jsxRenderer()
-    await renderer.render(
+  it('infers the space from a Type child when neither space nor isTypeOnly is set', () => {
+    const files = renderJsx(
       <File baseName="pet.ts" path="src/pet.ts">
         <Code name="Pet" export>
           <Type export name="Pet">
@@ -319,21 +288,20 @@ describe('Code', () => {
       </File>,
     )
 
-    expect(ast.file.getSpace(renderer.files[0]!.sources[0]!)).toBe('type')
+    expect(ast.file.getSpace(files[0]!.sources[0]!)).toBe('type')
   })
 })
 
 describe('File.Export', () => {
-  it('returns an Export node with the export attributes', async () => {
-    const renderer = jsxRenderer()
-    await renderer.render(
+  it('returns an Export node with the export attributes', () => {
+    const files = renderJsx(
       <File baseName="index.ts" path="src/index.ts">
         <File.Export name={['Pet']} path="./models/pet" isTypeOnly asAlias />
         <File.Source>{'// barrel'}</File.Source>
       </File>,
     )
 
-    expect(renderer.files[0]?.exports[0]).toStrictEqual({
+    expect(files[0]?.exports[0]).toStrictEqual({
       kind: 'Export',
       name: ['Pet'],
       path: './models/pet',
@@ -342,9 +310,8 @@ describe('File.Export', () => {
     })
   })
 
-  it('registers a declaration placed directly under a file as its own source', async () => {
-    const wrapped = jsxRenderer()
-    await wrapped.render(
+  it('registers a declaration placed directly under a file as its own source', () => {
+    const wrapped = renderJsx(
       <File baseName="pet.ts" path="src/pet.ts">
         <File.Source name="petSchema" isExportable isIndexable>
           <Const export name="petSchema">
@@ -362,8 +329,7 @@ describe('File.Export', () => {
       </File>,
     )
 
-    const bare = jsxRenderer()
-    await bare.render(
+    const bare = renderJsx(
       <File baseName="pet.ts" path="src/pet.ts">
         <Const export name="petSchema">
           {'z.object({})'}
@@ -375,10 +341,10 @@ describe('File.Export', () => {
       </File>,
     )
 
-    expect(bare.files).toStrictEqual(wrapped.files)
+    expect(bare).toStrictEqual(wrapped)
   })
 
-  it('renders a Schema with the imports its printer collected', async () => {
+  it('renders a Schema with the imports its printer collected', () => {
     type P = ast.PrinterFactoryOptions<'zod', object, string>
     const collected: Array<ast.ImportNode> = []
     const print = (node: ast.SchemaNode) => {
@@ -388,8 +354,7 @@ describe('File.Export', () => {
     }
     const printer: ast.Printer<P> = { name: 'zod', options: {}, transform: print, print, with: () => printer, drainImports: () => collected.splice(0) }
 
-    const renderer = jsxRenderer()
-    await renderer.render(
+    const files = renderJsx(
       <File baseName="pet.ts" path="src/pet.ts">
         <Schema node={ast.factory.createSchema({ type: 'string' })} printer={printer}>
           {(code) => (
@@ -404,7 +369,7 @@ describe('File.Export', () => {
       </File>,
     )
 
-    const file = renderer.files[0]!
+    const file = files[0]!
     expect(file.imports).toMatchObject([{ kind: 'Import', name: 'z', path: 'zod', isNameSpace: true }])
     expect(file.sources).toHaveLength(1)
     expect(file.sources[0]).toMatchObject({
@@ -414,7 +379,7 @@ describe('File.Export', () => {
     })
   })
 
-  it('keeps a deprecated isTypeOnly a printer sets over an import built with names', async () => {
+  it('keeps a deprecated isTypeOnly a printer sets over an import built with names', () => {
     type P = ast.PrinterFactoryOptions<'zod', object, string>
     const pet = ast.factory.createImport({ names: [{ name: 'Pet' }], path: './Pet.ts' })
     const collected: Array<ast.ImportNode> = []
@@ -424,8 +389,7 @@ describe('File.Export', () => {
     }
     const printer: ast.Printer<P> = { name: 'zod', options: {}, transform: print, print, with: () => printer, drainImports: () => collected.splice(0) }
 
-    const renderer = jsxRenderer()
-    await renderer.render(
+    const files = renderJsx(
       <File baseName="pet.ts" path="src/pet.ts">
         <Schema node={ast.factory.createSchema({ type: 'string' })} printer={printer}>
           {(code) => <Const name="petSchema">{code}</Const>}
@@ -433,12 +397,11 @@ describe('File.Export', () => {
       </File>,
     )
 
-    expect(renderer.files[0]!.imports).toMatchObject([{ names: [{ name: 'Pet', space: 'type' }], path: './Pet.ts' }])
+    expect(files[0]!.imports).toMatchObject([{ names: [{ name: 'Pet', space: 'type' }], path: './Pet.ts' }])
   })
 
-  it('marks a bare default export with export and default', async () => {
-    const renderer = jsxRenderer()
-    await renderer.render(
+  it('marks a bare default export with export and default', () => {
+    const files = renderJsx(
       <File baseName="pet.ts" path="src/pet.ts">
         <Function export default name="getPet">
           {'return 1'}
@@ -446,12 +409,11 @@ describe('File.Export', () => {
       </File>,
     )
 
-    expect(renderer.files[0]!.sources[0]).toMatchObject({ name: 'getPet', export: true, default: true })
+    expect(files[0]!.sources[0]).toMatchObject({ name: 'getPet', export: true, default: true })
   })
 
-  it('marks a File set as inline', async () => {
-    const renderer = jsxRenderer()
-    await renderer.render(
+  it('marks a File set as inline', () => {
+    const files = renderJsx(
       <File baseName="pet.ts" path="src/pet.ts" inline>
         <Type export name="Pet">
           {'{ id: number }'}
@@ -459,12 +421,11 @@ describe('File.Export', () => {
       </File>,
     )
 
-    expect(renderer.files[0]).toMatchObject({ inline: true })
+    expect(files[0]).toMatchObject({ inline: true })
   })
 
-  it('uses the body of an inline declaration as its expression', async () => {
-    const renderer = jsxRenderer()
-    await renderer.render(
+  it('uses the body of an inline declaration as its expression', () => {
+    const files = renderJsx(
       <File baseName="pet.ts" path="src/pet.ts">
         <Type export name="Pet" inline>
           {'{ id: number }'}
@@ -472,8 +433,19 @@ describe('File.Export', () => {
       </File>,
     )
 
-    const [source] = renderer.files[0]!.sources
+    const [source] = files[0]!.sources
     expect(source).toMatchObject({ name: 'Pet', inline: { expression: '{ id: number }' }, isTypeOnly: true })
     expect(source!.nodes?.[0]).not.toHaveProperty('inline')
+  })
+})
+
+describe('jsxRenderer', () => {
+  it('collects the files of every render call', async () => {
+    const renderer = jsxRenderer()
+
+    await renderer.render(<File baseName="a.ts" path="src/a.ts" />)
+    await renderer.render(<File baseName="b.ts" path="src/b.ts" />)
+
+    expect(renderer.files.map((file) => file.baseName)).toStrictEqual(['a.ts', 'b.ts'])
   })
 })

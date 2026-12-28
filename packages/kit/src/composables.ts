@@ -1,6 +1,6 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
-import type { Macro } from '@kubb/ast'
-import { Diagnostics, type KubbPluginSetupContext, type Memo, type PluginName, type PluginVisitContext, type RendererFactory } from '@kubb/core'
+import { ast, type FileNode, type Macro } from '@kubb/ast'
+import { Diagnostics, type KubbPluginSetupContext, type Memo, type PluginName, type PluginVisitContext } from '@kubb/core'
 import { Resolver } from './resolver/resolver.ts'
 import type { ResolverInput } from './resolver/types.ts'
 import type { TemplateContext, PrinterFactory, ProvideName, ResolverFor, TemplateKind, TemplateNode, TemplateResult } from './types.ts'
@@ -88,12 +88,16 @@ export function readResolver<TName extends PluginName | ProvideName>({
   return resolver as ResolverFor<TName>
 }
 
+/** Whether a template returned files, rather than JSX or a value kit cannot write. */
+export function isFileResult(result: unknown): result is FileNode | Array<FileNode> {
+  return Array.isArray(result) || (result as { kind?: unknown } | null | undefined)?.kind === ast.node.kinds.file
+}
+
 /** A template as kit stores it, with the name diagnostics show. */
 export type RegisteredTemplate = {
   name: string
   kind: TemplateKind
   render: (node: TemplateNode[TemplateKind], ctx: TemplateContext) => TemplateResult
-  renderer?: RendererFactory | null
 }
 
 function append<T>({ memo, key, items }: { memo: Memo; key: string; items: ReadonlyArray<T> }): void {

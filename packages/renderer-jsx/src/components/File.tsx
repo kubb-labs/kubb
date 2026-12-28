@@ -28,7 +28,7 @@ export type FileProps<TMeta extends object> = BaseProps &
   }
 
 /**
- * Declares a generated file entry to be collected by the renderer.
+ * Declares a generated file entry for Kubb to write.
  *
  * When both `baseName` and `path` are provided, the component registers a new
  * `FileNode` and passes its children through as source blocks.
@@ -97,7 +97,7 @@ type FileExportProps = ast.ExportInput & { key?: Key }
 /**
  * Declares an export entry for the enclosing {@link File}.
  *
- * The export is collected by the renderer and emitted at the top of the generated file. A name without a
+ * The export is emitted at the top of the generated file. A name without a
  * `space` is a value.
  *
  * @example Named export
@@ -121,7 +121,7 @@ type FileImportProps = ast.ImportInput & { key?: Key }
 /**
  * Declares an import entry for the enclosing {@link File}.
  *
- * The import is collected by the renderer and emitted at the top of the generated file. A name without a
+ * The import is emitted at the top of the generated file. A name without a
  * `space` is a value.
  *
  * @example Named import

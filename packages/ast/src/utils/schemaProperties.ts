@@ -60,7 +60,7 @@ function walkSchema(node: SchemaNode, through: 'union' | 'intersection', visit: 
 /**
  * Reads the unique literal values represented by an enum, resolved reference, or union.
  *
- * Named enum values take precedence over simple enum values, matching how renderers consume
+ * Named enum values take precedence over simple enum values, matching how printers consume
  * `EnumSchemaNode`.
  *
  * @example

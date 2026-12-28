@@ -53,7 +53,7 @@ Each plugin owns one output. [`defineExtension({ kind: 'plugin' })`](/docs/5.x/r
 
 ### Templates {#templates}
 
-A template turns AST nodes of one kind into files. `render` returns JSX for a [renderer](#renderers), or `FileNode`s. See [Templates](/docs/5.x/reference/kit/templates).
+A template turns AST nodes of one kind into files. `render` returns [JSX](/docs/5.x/reference/jsx) or `FileNode`s. See [Templates](/docs/5.x/reference/kit/templates).
 
 | `kind`       | `render` runs                                          |
 | ------------ | ------------------------------------------------------ |
@@ -68,10 +68,6 @@ A resolver decides identifiers, file names, and paths. Dependent plugins read it
 ### Macros and printers {#macros}
 
 A macro rewrites AST nodes before templates see them, for every plugin when set on the adapter, or for one plugin. A printer turns a schema node into code for one target, such as a Zod expression. See [Macros](/docs/5.x/how-to/customize#macros) and [Printers](/docs/5.x/how-to/customize#printers).
-
-### Renderers {#renderers}
-
-A renderer turns a template's elements into `FileNode`s. The default `jsxRenderer` from `kubb/jsx` renders JSX without React, and a template can call its own renderer for another format. See [JSX renderer](/docs/5.x/reference/jsx#renderers).
 
 ### Lifecycle {#lifecycle}
 

@@ -101,7 +101,7 @@ export type TemplateKind = 'Schema' | 'Operation' | 'Operations'
 /** The node a template's `render` gets for each {@link TemplateKind}. */
 export type TemplateNode = { Schema: SchemaNode; Operation: OperationNode; Operations: OperationsNode }
 
-/** Renderer elements such as JSX, a `FileNode`, `Array<FileNode>`, or `null` to skip the node. */
+/** JSX, a `FileNode`, `Array<FileNode>`, or `null` to skip the node. */
 export type TemplateResult<TElement = unknown> = PossiblePromise<TElement | FileNode | Array<FileNode> | undefined | null>
 
 /** Writes the files for one node kind. `kind` types the node `render` gets. */
