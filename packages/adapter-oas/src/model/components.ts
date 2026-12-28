@@ -74,27 +74,25 @@ function extractSchemaFromContent(
   return { schema, contentType: targetContentType }
 }
 
+function isObject(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === 'object' && !Array.isArray(value)
+}
+
 /**
  * Walks a schema tree and collects the names of all `#/components/schemas/<name>` `$ref`s.
  */
 function* collectRefs(schema: unknown, renames: Map<string, string>): Generator<string, void, undefined> {
-  if (Array.isArray(schema)) {
-    for (const item of schema) yield* collectRefs(item, renames)
-    return
-  }
+  if (!schema || typeof schema !== 'object') return
 
-  if (schema && typeof schema === 'object') {
-    for (const key in schema) {
-      const value = (schema as Record<string, unknown>)[key]
-      if (!(key === '$ref' && typeof value === 'string')) {
-        yield* collectRefs(value, renames)
-        continue
-      }
-      if (value.startsWith(SCHEMA_REF_PREFIX)) {
-        const name = renames.get(value) ?? value.slice(SCHEMA_REF_PREFIX.length)
-        if (name) yield name
-      }
+  for (const key in schema) {
+    const value = (schema as Record<string, unknown>)[key]
+    if (key !== '$ref' || typeof value !== 'string') {
+      yield* collectRefs(value, renames)
+      continue
     }
+    if (!value.startsWith(SCHEMA_REF_PREFIX)) continue
+    const name = renames.get(value) ?? value.slice(SCHEMA_REF_PREFIX.length)
+    if (name) yield name
   }
 }
 
@@ -116,40 +114,42 @@ const schemaChildKeywords = [
   'then',
 ] as const
 
-/** Collects definitions only from schema locations, never from examples/defaults or arbitrary data. */
-function* collectNestedDefinitions(
-  schema: unknown,
-  pointer: string,
-  name: string,
-): Generator<{ schema: SchemaObject; ref: string; originalName: string }, void, undefined> {
-  if (!schema || typeof schema !== 'object' || Array.isArray(schema)) return
-  const value = schema as Record<string, unknown>
+type Location = { schema: unknown; pointer: string }
 
-  for (const keyword of ['$defs', 'definitions'] as const) {
-    const definitions = value[keyword]
-    if (!definitions || typeof definitions !== 'object' || Array.isArray(definitions)) continue
-    for (const [key, definition] of Object.entries(definitions)) {
-      if (!definition || typeof definition !== 'object' || Array.isArray(definition)) continue
-      const definitionPointer = `${pointer}/${keyword}/${escapePointerToken(key)}`
-      const nestedName = `${name}_${key}`
-      yield { schema: definition as SchemaObject, ref: definitionPointer, originalName: nestedName }
-      yield* collectNestedDefinitions(definition, definitionPointer, nestedName)
-    }
-  }
+/** Lists the entries of a map such as `$defs` or `properties`, or of a list such as `allOf`, each with its own pointer. */
+function getEntries(value: unknown, pointer: string): Array<Location & { key: string }> {
+  if (!value || typeof value !== 'object') return []
 
-  for (const keyword of schemaChildKeywords) {
-    const child = value[keyword]
-    if (!child || typeof child !== 'object') continue
-    if (Array.isArray(child)) {
-      for (const [index, item] of child.entries()) yield* collectNestedDefinitions(item, `${pointer}/${keyword}/${index}`, name)
-      continue
-    }
-    if (keyword === 'properties' || keyword === 'patternProperties') {
-      for (const [key, item] of Object.entries(child)) yield* collectNestedDefinitions(item, `${pointer}/${keyword}/${escapePointerToken(key)}`, name)
-      continue
-    }
-    yield* collectNestedDefinitions(child, `${pointer}/${keyword}`, name)
-  }
+  return Object.entries(value).map(([key, schema]) => ({ key, schema, pointer: `${pointer}/${escapePointerToken(key)}` }))
+}
+
+/** Lists the schemas directly inside `schema`. It reads schema keywords only, never examples, defaults or other data. */
+function getChildSchemas(schema: Record<string, unknown>, pointer: string): Array<Location> {
+  return schemaChildKeywords.flatMap((keyword): Array<Location> => {
+    const child = schema[keyword]
+    if (!child) return []
+    const childPointer = `${pointer}/${keyword}`
+    const holdsSchemas = Array.isArray(child) || keyword === 'properties' || keyword === 'patternProperties'
+
+    return holdsSchemas ? getEntries(child, childPointer) : [{ schema: child, pointer: childPointer }]
+  })
+}
+
+/** Collects every `$defs` and `definitions` entry in a schema, at any depth. The name of an entry starts with the name of its parent. */
+function collectNestedDefinitions({ schema, pointer, name }: Location & { name: string }): Array<{ schema: SchemaObject; ref: string; originalName: string }> {
+  if (!isObject(schema)) return []
+
+  const definitions = (['$defs', 'definitions'] as const)
+    .filter((keyword) => isObject(schema[keyword]))
+    .flatMap((keyword) => getEntries(schema[keyword], `${pointer}/${keyword}`))
+    .filter((entry) => isObject(entry.schema))
+    .flatMap((entry) => {
+      const originalName = `${name}_${entry.key}`
+      const nested = collectNestedDefinitions({ schema: entry.schema, pointer: entry.pointer, name: originalName })
+      return [{ schema: entry.schema as SchemaObject, ref: entry.pointer, originalName }, ...nested]
+    })
+
+  return [...definitions, ...getChildSchemas(schema, pointer).flatMap((child) => collectNestedDefinitions({ ...child, name }))]
 }
 
 /**
@@ -181,6 +181,96 @@ const semanticSuffixes: Record<SchemaSourceMode, string> = {
 }
 
 /**
+ * Follows a `$ref` to the schema it ends at. Keywords next to a `$ref` apply together with its target,
+ * so they stay on a one-member `allOf` around it.
+ */
+function inlineRef(schema: SchemaObject, refs: Refs, seen = new Set<string>()): SchemaObject {
+  if (!isReference(schema) || seen.has(schema.$ref)) return schema
+  const { $ref, ...siblings } = schema
+  const resolved = refs.resolve<SchemaObject>($ref)
+  if (!resolved) return schema
+  const target = inlineRef(resolved, refs, seen.add($ref))
+  if (!Object.keys(siblings).length) return target
+  const own = 'allOf' in siblings && Array.isArray(siblings.allOf) ? siblings.allOf : []
+  const wrapped = { ...siblings, allOf: [...own, target] }
+
+  return wrapped as SchemaObject
+}
+
+/**
+ * Replaces a `$ref` schema with its target. A plain `$ref` to another `$ref` stays as it is, so the parser reads it as an alias.
+ */
+function resolveSchemaRef(schema: SchemaObject, refs: Refs): SchemaObject {
+  if (!isReference(schema)) return schema
+  if (Object.keys(schema).length > 1) return inlineRef(schema, refs)
+  const resolved = refs.resolve<SchemaObject>(schema.$ref)
+  return resolved && !isReference(resolved) ? resolved : schema
+}
+
+/** Lists the entries of `components.schemas`, each followed by the definitions nested in it. */
+function listSchemas(document: Document, refs: Refs): Array<SchemaWithMetadata> {
+  const schemas = (document.components?.schemas ?? {}) as Record<string, SchemaObject>
+
+  return Object.entries(schemas).flatMap(([name, schema]) => {
+    const ref = `#/components/schemas/${escapePointerToken(name)}`
+    const nested = collectNestedDefinitions({ schema, pointer: ref, name })
+    return [
+      { schema: resolveSchemaRef(schema, refs), source: 'schemas' as const, originalName: name, ref },
+      ...nested.map((definition) => ({ ...definition, source: 'schemas' as const, nested: true })),
+    ]
+  })
+}
+
+/** Lists the inline schemas in the content of `components.responses` or `components.requestBodies`. */
+function listContentSchemas({
+  document,
+  source,
+  contentType,
+  refs,
+}: {
+  document: Document
+  source: 'responses' | 'requestBodies'
+  contentType: ContentType | undefined
+  refs: Refs
+}): Array<SchemaWithMetadata> {
+  return Object.entries(document.components?.[source] ?? {}).flatMap(([name, item]) => {
+    const extracted = extractSchemaFromContent((item as { content?: Record<string, unknown> }).content, contentType)
+    if (!extracted) return []
+    const ref = `#/components/${source}/${escapePointerToken(name)}`
+    const pointer = `${ref}/content/${escapePointerToken(extracted.contentType)}/schema`
+    return [{ schema: resolveSchemaRef(extracted.schema, refs), source, originalName: name, ref, pointer }]
+  })
+}
+
+/**
+ * Gives every schema a unique name. Names are compared in PascalCase, the form the generated identifiers use.
+ */
+function nameComponents(schemas: Array<SchemaWithMetadata>): GetSchemasResult {
+  const groups = memo.create<string, Array<SchemaWithMetadata>>()
+  for (const item of schemas) memo(groups, pascalCase(item.originalName), () => []).push(item)
+
+  const components: Array<Component> = []
+  const renames = new Map<string, string>()
+  // Every original name is reserved up front, so a suffixed name never takes one that a later group keeps.
+  const names = createRenamer()
+  for (const name of groups.keys()) names.reserve({ name })
+
+  for (const items of groups.values()) {
+    const hasMultipleSources = new Set(items.map((item) => item.source)).size > 1
+
+    items.forEach((item, index) => {
+      // A collision across sources gets a semantic suffix, within one source a numeric one, counting up while taken.
+      const name = hasMultipleSources ? item.originalName + semanticSuffixes[item.source] : item.originalName
+      const uniqueName = !hasMultipleSources && !index ? name : names.assign({ name, emits: pascalCase })
+      components.push({ name: uniqueName, schema: item.schema, pointer: item.pointer ?? item.ref })
+      if (uniqueName !== item.originalName || item.nested) renames.set(item.ref, uniqueName)
+    })
+  }
+
+  return { components, renames }
+}
+
+/**
  * Collects component schemas from one or more sources and resolves name collisions.
  *
  * Sources default to `['schemas', 'requestBodies', 'responses']`. Returned components are
@@ -196,87 +286,11 @@ const semanticSuffixes: Record<SchemaSourceMode, string> = {
  * ```
  */
 export function getSchemas(document: Document, { contentType }: { contentType?: ContentType }, refs: Refs): GetSchemasResult {
-  /**
-   * Follows a `$ref` to the schema it ends at. Keywords next to a `$ref` apply together with its target,
-   * so they stay on a one-member `allOf` around it.
-   */
-  function inlineRef(schema: SchemaObject, seen = new Set<string>()): SchemaObject {
-    if (!isReference(schema) || seen.has(schema.$ref)) return schema
-    const { $ref, ...siblings } = schema
-    const resolved = refs.resolve<SchemaObject>($ref)
-    if (!resolved) return schema
-    const target = inlineRef(resolved, seen.add($ref))
-    if (!Object.keys(siblings).length) return target
-    const own = 'allOf' in siblings && Array.isArray(siblings.allOf) ? siblings.allOf : []
-    const wrapped = { ...siblings, allOf: [...own, target] }
-
-    return wrapped as SchemaObject
-  }
-
-  /**
-   * Replaces a `$ref` schema with its target. A plain `$ref` to another `$ref` stays as it is, so the parser reads it as an alias.
-   */
-  function resolveSchemaRef(schema: SchemaObject): SchemaObject {
-    if (!isReference(schema)) return schema
-    if (Object.keys(schema).length > 1) return inlineRef(schema)
-    const resolved = refs.resolve<SchemaObject>(schema.$ref)
-    return resolved && !isReference(resolved) ? resolved : schema
-  }
-
-  const candidates: Array<SchemaWithMetadata> = [
-    ...Object.entries((document.components?.schemas as Record<string, SchemaObject>) ?? {}).flatMap(([name, schema]) => {
-      const ref = `#/components/schemas/${escapePointerToken(name)}`
-      return [
-        { schema: resolveSchemaRef(schema), source: 'schemas' as const, originalName: name, ref },
-        ...[...collectNestedDefinitions(schema, ref, name)].map((nested) => ({
-          ...nested,
-          source: 'schemas' as const,
-          nested: true,
-        })),
-      ]
-    }),
-    ...(['responses', 'requestBodies'] as const).flatMap((source) =>
-      Object.entries(document.components?.[source] ?? {}).flatMap(([name, item]) => {
-        const extracted = extractSchemaFromContent((item as { content?: Record<string, unknown> }).content, contentType)
-        if (!extracted) return []
-        const ref = `#/components/${source}/${escapePointerToken(name)}`
-        return [
-          {
-            schema: resolveSchemaRef(extracted.schema),
-            source,
-            originalName: name,
-            ref,
-            pointer: `${ref}/content/${escapePointerToken(extracted.contentType)}/schema`,
-          },
-        ]
-      }),
-    ),
-  ]
-
-  const normalizedNames = memo.create<string, Array<SchemaWithMetadata>>()
-  for (const item of candidates) {
-    const key = pascalCase(item.originalName)
-    memo(normalizedNames, key, () => []).push(item)
-  }
-
-  const components: Array<Component> = []
-  const renames = new Map<string, string>()
-  // Every original name is reserved up front, so a suffixed name never takes one that a later group keeps.
-  // Names are compared in PascalCase, the form the generated identifiers use.
-  const names = createRenamer()
-  for (const name of normalizedNames.keys()) names.reserve({ name })
-
-  for (const [, items] of normalizedNames) {
-    const hasMultipleSources = new Set(items.map((item) => item.source)).size > 1
-
-    items.forEach((item, index) => {
-      // A collision across sources gets a semantic suffix, within one source a numeric one, counting up while taken.
-      const name = hasMultipleSources ? item.originalName + semanticSuffixes[item.source] : item.originalName
-      const uniqueName = !hasMultipleSources && !index ? name : names.assign({ name, emits: pascalCase })
-      components.push({ name: uniqueName, schema: item.schema, pointer: item.pointer ?? item.ref })
-      if (uniqueName !== item.originalName || item.nested) renames.set(item.ref, uniqueName)
-    })
-  }
+  const { components, renames } = nameComponents([
+    ...listSchemas(document, refs),
+    ...listContentSchemas({ document, source: 'responses', contentType, refs }),
+    ...listContentSchemas({ document, source: 'requestBodies', contentType, refs }),
+  ])
 
   return { components: sortComponents(components, renames), renames }
 }
