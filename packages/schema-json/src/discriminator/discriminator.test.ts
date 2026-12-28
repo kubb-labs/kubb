@@ -203,6 +203,27 @@ describe('narrowUnionMembers', () => {
     expect(narrowedValues(mixed!, 'petType')).toStrictEqual(['cat'])
   })
 
+  it('keeps a member unchanged when two of its alternatives lead to the same nested oneOf', () => {
+    const { refs, parse } = setup({
+      Cat: { type: 'object', required: ['petType'], properties: { petType: { const: 'cat' } } },
+      Dog: { type: 'object', required: ['petType'], properties: { petType: { const: 'dog' } } },
+      Pets: { oneOf: [ref('Cat'), ref('Dog')] },
+      DogOrPets: { oneOf: [ref('Dog'), ref('Pets')] },
+      Nested: { oneOf: [ref('Pets'), ref('DogOrPets')] },
+    })
+    const [nested] = narrowUnionMembers({
+      unionMembers: [ref('Nested')],
+      discriminator: { propertyName: 'petType', mapping: { cat: '#/components/schemas/Nested', dog: '#/components/schemas/Nested' } },
+      discriminatorMode: 'preserve',
+      sharedPropertiesNode: undefined,
+      parse,
+      name: 'Pet',
+      refs,
+    })
+
+    expect(nested).toMatchObject({ type: 'ref', name: 'Nested' })
+  })
+
   it('keeps a member that pins one of the two keys mapped to it unchanged in preserve mode', () => {
     const mapping = { cat: '#/components/schemas/Cat', kitty: '#/components/schemas/Cat' }
 

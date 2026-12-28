@@ -52,7 +52,8 @@ export function memberValues(node: ast.SchemaNode, propertyName: string, seen = 
   seen.add(node)
   const target = node.type === 'ref' && node.schema ? node.schema : node
   if (target.type === 'union') {
-    const values = (target.members ?? []).filter((member) => member.type !== 'null').map((member) => memberValues(member, propertyName, seen))
+    // Each alternative gets its own copy, so a schema that two of them share still counts for both.
+    const values = (target.members ?? []).filter((member) => member.type !== 'null').map((member) => memberValues(member, propertyName, new Set(seen)))
     // An alternative that pins nothing allows any value, so the union pins nothing either.
     return values.some((alternative) => alternative.length === 0) ? [] : [...new Set(values.flat())]
   }
