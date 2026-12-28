@@ -98,9 +98,6 @@
     "start": "tsdown --watch ./src",
     "typecheck": "tsc"
   },
-  "dependencies": {
-    "yaml": "catalog:"
-  },
   "devDependencies": {
     "@internals/utils": "workspace:*",
     "@kubb/ast": "workspace:*"

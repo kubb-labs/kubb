@@ -84,6 +84,6 @@ With several ids, a failing id sets the exit code, and later ids still run.
 
 ## Less common cases {#less-common-cases}
 
-- `@kubb/parser-ts`, `@kubb/parser-md`, and `@kubb/plugin-barrel` ship with `kubb`, so they leave the config but stay installed.
+- `@kubb/parser-ts` and `@kubb/plugin-barrel` ship with `kubb`, so they leave the config but stay installed.
 - A package that another config entry still imports stays installed.
 - `kubb remove` also removes a call that Kubb Studio switched off.

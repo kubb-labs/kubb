@@ -456,7 +456,6 @@ export const DEFAULT_ADAPTER = '@kubb/adapter-oas'
 const DEFAULT_PARSERS = [
   { importName: 'parserTs', packageName: '@kubb/parser-ts' },
   { importName: 'parserTsx', packageName: '@kubb/parser-ts' },
-  { importName: 'parserMd', packageName: '@kubb/parser-md' },
 ] as const
 
 /**

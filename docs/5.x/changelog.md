@@ -29,6 +29,13 @@ outline: 2
 
 - A warning on a tuple item points at its `prefixItems` entry, so the CLI shows its line in the spec. Before, it pointed at `items` and showed no line. ([#5074](https://github.com/kubb-labs/kubb/pull/5074))
 
+### kubb
+
+#### Breaking Changes
+
+- `@kubb/parser-md` is removed, and `defineConfig` no longer adds `parserMd()`. Remove it and its import from a config that lists it. Kubb still writes a `.md` file, as its sources joined by a blank line. ([#5083](https://github.com/kubb-labs/kubb/pull/5083))
+- The Markdown components `Callout`, `Frontmatter`, `Heading`, `List` and `Paragraph` are removed from `kubb/jsx`. Write Markdown as text in `<Raw>`. ([#5083](https://github.com/kubb-labs/kubb/pull/5083))
+
 ## v5.44.0 — Dec 26, 2026
 
 ### @kubb/core

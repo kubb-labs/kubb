@@ -16,7 +16,7 @@ navigation:
 A parser turns a `FileNode` into the source text Kubb writes. Define one with [`defineExtension`](/docs/5.x/reference/kit/extensions#define-extension) and `kind: 'parser'`.
 
 > [!TIP]
-> Without `parsers`, `defineConfig` adds `parserTs()`, `parserTsx()` from [`@kubb/parser-ts`](/extensions/kubb-labs/parser-ts), and `parserMd()`. Write one only for another language, such as Python.
+> Without `parsers`, `defineConfig` adds `parserTs()` and `parserTsx()` from [`@kubb/parser-ts`](/extensions/kubb-labs/parser-ts). Write one only for another language, such as Python.
 
 ## Parser definition {#parser-definition}
 
@@ -40,7 +40,7 @@ export const parserText = defineExtension({
 ```
 
 > [!WARNING]
-> A non-empty `parsers` array replaces the defaults. An empty one keeps them. To keep TypeScript and Markdown output, list them: `parsers: [parserTs(), parserTsx(), parserMd(), parserText()]`.
+> A non-empty `parsers` array replaces the defaults. An empty one keeps them. To keep TypeScript output, list its parsers: `parsers: [parserTs(), parserTsx(), parserText()]`.
 
 ### Parser members {#parser-members}
 
@@ -61,8 +61,8 @@ export const parserText = defineExtension({
 | Surface     | Pattern                                          | Example                      |
 | ----------- | ------------------------------------------------ | ---------------------------- |
 | npm package | `@<scope>/parser-<name>` or `kubb-parser-<name>` | `@kubb/parser-ts`            |
-| `meta.name` | Output language or format, lowercase             | `'typescript'`, `'markdown'` |
-| Factory     | `parser<Name>`                                   | `parserTs`, `parserMd`       |
+| `meta.name` | Output language or format, lowercase             | `'typescript'`, `'text'`     |
+| Factory     | `parser<Name>`                                   | `parserTs`, `parserText`     |
 
 ## Parser selection {#parser-selection}
 

@@ -5,7 +5,6 @@ export { isCIEnvironment } from './isCIEnvironment.ts'
 export { isRecord } from './isRecord.ts'
 export { escapePointerToken, namedMapKeys, readPointer, unescapePointerToken } from './jsonPointer.ts'
 export { copyToClipboard } from './copyToClipboard.ts'
-export { toFrontmatter } from './frontmatter.ts'
 export { openInBrowser } from './openInBrowser.ts'
 export {
   exists,

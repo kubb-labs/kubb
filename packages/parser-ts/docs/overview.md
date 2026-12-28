@@ -7,7 +7,7 @@ The TypeScript parser prints the `.ts` and `.js` files that plugins generate, wi
 
 ## Setup
 
-No setup is needed. `defineConfig` and the bundler integrations register `parserTs()`, `parserTsx()`, and `parserMd()` by default. Set `parsers` only to change an option or to add a parser.
+No setup is needed. `defineConfig` and the bundler integrations register `parserTs()` and `parserTsx()` by default. Set `parsers` only to change an option or to add a parser.
 
 > [!WARNING]
 > A custom `parsers` array replaces the default set, so list every parser your plugins need. A file no parser claims is written as its source text only, without imports, exports, banner, or footer.
@@ -22,13 +22,12 @@ No setup is needed. `defineConfig` and the bundler integrations register `parser
 
 ## Example
 
-This config adds `.js` to relative imports in `.ts` and `.tsx` files and keeps every default parser.
+This config adds `.js` to relative imports in `.ts` and `.tsx` files and keeps both default parsers.
 
 ::code-group
 
 ```typescript [kubb.config.ts]
 import { defineConfig } from 'kubb/config'
-import { parserMd } from '@kubb/parser-md'
 import { parserTs, parserTsx } from '@kubb/parser-ts'
 import { pluginTs } from '@kubb/plugin-ts'
 
@@ -38,7 +37,6 @@ export default defineConfig({
   parsers: [
     parserTs({ extension: { '.ts': '.js' } }),
     parserTsx({ extension: { '.tsx': '.js' } }),
-    parserMd(),
   ],
   plugins: [pluginTs()],
 })
