@@ -1,9 +1,9 @@
 import { createRenamer, escapePointerToken, isReference, memo, pascalCase, SCHEMA_REF_PREFIX } from '@internals/utils'
 import { ast } from '@kubb/ast'
-import type { KeywordOptions } from './keywords.ts'
 import type { SchemaOptions } from './options.ts'
 import { createRefs, type Refs } from './refs.ts'
-import { createSchemaParser, type SchemaNames, type SchemaParser, type SchemaParserOptions } from './schemaParser.ts'
+import { createSchemaParser, type SchemaNames, type SchemaParser } from './schemaParser.ts'
+import type { SchemaRule } from './schemaRules.ts'
 import type { SchemaObject } from './types.ts'
 
 type JsonSchema = SchemaObject | boolean
@@ -43,8 +43,7 @@ export type AdapterSchemas = {
    * Adds a schema to the tree under `name` and returns a reference to it. Pass a JSON Schema as `schema`, or a node as
    * `node`. A taken name gets a number. A JSON Schema that is only a `$ref` to a named schema gets no second name.
    *
-   * A schema that a `$ref` points to is added on its own when it is in `#/components/schemas`, or in one of the
-   * `definitions` of `jsonSchema`.
+   * A schema that a `$ref` points to is added on its own when it is in one of the `definitions` of `jsonSchema`. A schema that is no JSON Schema needs a rule in `rules` of the adapter.
    *
    * @example
    * ```ts
@@ -65,36 +64,20 @@ function pickDefined(options: object): Partial<SchemaOptions> {
 }
 
 /**
- * How a spec writes JSON Schema. Leave out what it does not have.
+ * Where a spec keeps its named schemas, and the names an adapter gives them itself.
  *
  * @experimental It can change in a minor release.
  */
 export type JsonSchemaOptions = {
   /**
-   * Where the spec keeps its named schemas, next to `#/components/schemas`.
+   * Where the spec keeps its named schemas. Kubb adds a schema from one of these places as soon as a `$ref` points to it.
    *
    * @example
    * ```ts
-   * definitions: ['#/$defs']
+   * definitions: ['#/components/schemas', '#/$defs']
    * ```
    */
   definitions?: ReadonlyArray<string>
-  /**
-   * The keywords the spec adds to JSON Schema.
-   */
-  keywords?: KeywordOptions
-  /**
-   * Set it when the spec ignores keywords next to a `$ref`, as JSON Schema does up to draft 7.
-   *
-   * @default false
-   */
-  ignoreRefSiblings?: boolean
-  /**
-   * With `'propagate'`, the adapter sets the discriminator value on the members itself.
-   *
-   * @default 'preserve'
-   */
-  discriminatorMode?: SchemaParserOptions['discriminatorMode']
   /**
    * The names the adapter chose itself, by `$ref`. `schemas.add` then keeps every name, and adds no schema on its own.
    */
@@ -105,33 +88,30 @@ export type JsonSchemaOptions = {
   refs?: Refs
 }
 
-type SchemasOptions = JsonSchemaOptions & { document: object; options: object }
+type SchemasOptions = JsonSchemaOptions & { document: object; options: object; rules?: ReadonlyArray<SchemaRule> }
 
 class Schemas implements AdapterSchemas, SchemaNames {
   readonly #refs: Refs
   readonly #parser: SchemaParser
   readonly #hasOwnNames: boolean
-  readonly #ignoreRefSiblings: boolean
   readonly #definitions: ReadonlyArray<string>
+  // Where each named schema is in the spec, by its name.
+  readonly #pointers = new Map<string, string>()
   readonly #renamer = createRenamer()
   // The names of each schema, by the name that was asked for.
   readonly #names = memo.create<unknown, Map<string, string>>()
   readonly #nodes = new Map<string, ast.SchemaNode>()
   readonly #queue: Array<NamedJsonSchema | NamedNode> = []
 
-  constructor({ document, options, refs = createRefs(document), names, definitions = [], ignoreRefSiblings = false, ...rest }: SchemasOptions) {
+  constructor({ document, options, refs = createRefs(document), names, definitions = [], rules }: SchemasOptions) {
     this.#refs = refs
     this.#hasOwnNames = !!names
-    this.#ignoreRefSiblings = ignoreRefSiblings
-    this.#definitions = [SCHEMA_REF_PREFIX, ...definitions.map((pointer) => `${pointer}/`)]
-    // `components` makes the parser report every `$ref` without a target.
+    this.#definitions = definitions.map((pointer) => `${pointer}/`)
     this.#parser = createSchemaParser({
-      document: { components: {}, ...document },
       refs: this.#refs,
       names: names ?? this,
       options: pickDefined(options),
-      ignoreRefSiblings,
-      ...rest,
+      rules,
     })
   }
 
@@ -165,6 +145,10 @@ class Schemas implements AdapterSchemas, SchemaNames {
     return target === base ? undefined : target
   }
 
+  getRef(name: string): string | undefined {
+    return this.#pointers.get(name)
+  }
+
   has($ref: string): boolean {
     if (this.#isDefinition($ref)) return true
     const target = this.#findTarget($ref)
@@ -192,9 +176,9 @@ class Schemas implements AdapterSchemas, SchemaNames {
     return sorted
   }
 
-  // A `$ref` with other keywords is a schema of its own, unless the spec ignores them.
+  // A `$ref` with other keywords is a schema of its own.
   #isAlias(schema: unknown): schema is { $ref: string } {
-    return isReference(schema) && (this.#ignoreRefSiblings || Object.keys(schema).length === 1)
+    return isReference(schema) && Object.keys(schema).length === 1
   }
 
   // Follows an alias to the schema it ends at, like `document.entries` does.
@@ -220,6 +204,7 @@ class Schemas implements AdapterSchemas, SchemaNames {
     return memo(names, entry.name, () => {
       const target = this.#renamer.assign({ name: entry.name, emits: pascalCase })
       this.#queue.push({ ...entry, name: target })
+      if (entry.pointer) this.#pointers.set(target, entry.pointer)
       return target
     })
   }

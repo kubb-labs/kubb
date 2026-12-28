@@ -1,8 +1,6 @@
 import { ast } from '@kubb/ast'
-import { macroDiscriminatorEnum } from '../../macros/macroDiscriminatorEnum.ts'
 import { macroEnumName } from '../../macros/macroEnumName.ts'
 import { childName, enumPropName } from '../../utils/names.ts'
-import { getMappingKeys, getNamedDiscriminator, includeOwnName, propertyTypeOf, typedKeys } from '../discriminator.ts'
 import { isNullable } from '../guards.ts'
 import { createNode } from '../node.ts'
 import type { ConvertContext } from '../schemaRules.ts'
@@ -70,24 +68,13 @@ function nameEnums(node: ast.SchemaNode, options: { parentName: string | null | 
 /**
  * Converts an object-like schema into an `ObjectSchemaNode`.
  */
-export function convertObject({
-  schema,
-  name,
-  nullable,
-  defaultValue,
-  options,
-  parse,
-  refs,
-  document,
-  ignoreRefSiblings,
-  keywords,
-}: ConvertContext): ast.SchemaNode {
+export function convertObject({ schema, name, nullable, defaultValue, options, parse }: ConvertContext): ast.SchemaNode {
   const requiredNames = Array.isArray(schema.required) ? new Set(schema.required) : undefined
   const properties: Array<ast.PropertyNode> = schema.properties
     ? Object.entries(schema.properties).map(([propName, propSchema]) => {
         const required = requiredNames ? requiredNames.has(propName) : !!schema.required
         const resolvedPropSchema = propSchema as SchemaObject
-        const propNullable = isNullable(resolvedPropSchema, keywords)
+        const propNullable = isNullable(resolvedPropSchema)
 
         const resolvedChildName = childName(name, propName)
         const propNode = parse({ schema: resolvedPropSchema, name: resolvedChildName })
@@ -119,8 +106,8 @@ export function convertObject({
   const propertyNames =
     'propertyNames' in schema && schema.propertyNames !== undefined ? resolvePropertyNames(schema.propertyNames, { options, parse }) : undefined
 
-  const objectNode: ast.SchemaNode = createNode(
-    { schema, name, nullable, defaultValue, keywords },
+  return createNode(
+    { schema, name, nullable, defaultValue },
     {
       type: 'object',
       primitive: 'object',
@@ -135,25 +122,12 @@ export function convertObject({
       maxProperties: schema.maxProperties,
     },
   )
-
-  const discriminator = getNamedDiscriminator(schema, keywords)
-  if (discriminator?.mapping) {
-    const discPropName = discriminator.propertyName
-    const propertyType = propertyTypeOf({ schema, propertyName: discPropName, refs })
-    const mappingKeys = getMappingKeys({ discriminator, refs, keywords })
-    const keys = ignoreRefSiblings ? mappingKeys : includeOwnName({ keys: mappingKeys, propertyName: discPropName, propertyType, schema, name, document })
-    const values = typedKeys({ keys, propertyType })
-    const enumName = name ? enumPropName(name, discPropName, options.enumSuffix) : undefined
-    return ast.macro.apply(objectNode, [macroDiscriminatorEnum({ propertyName: discPropName, values, enumName })], { depth: 'shallow' })
-  }
-
-  return objectNode
 }
 
 /**
  * Converts a `prefixItems` tuple into a `TupleSchemaNode`.
  */
-export function convertTuple({ schema, name, nullable, defaultValue, keywords, options, parse }: ConvertContext): ast.SchemaNode {
+export function convertTuple({ schema, name, nullable, defaultValue, options, parse }: ConvertContext): ast.SchemaNode {
   const prefixItems = schema.prefixItems ?? []
   // A `maxItems` no larger than the `prefixItems` count closes the tuple, like `items: false`.
   const isClosed = schema.maxItems !== undefined && schema.maxItems <= prefixItems.length
@@ -164,7 +138,7 @@ export function convertTuple({ schema, name, nullable, defaultValue, keywords, o
     tail === false ? undefined : !tail || tail === true ? ast.factory.createSchema({ type: options.unknownType }) : parse({ schema: tail as SchemaObject })
 
   return createNode(
-    { schema, name, nullable, defaultValue, keywords },
+    { schema, name, nullable, defaultValue },
     {
       type: 'tuple',
       primitive: 'array',
@@ -180,13 +154,13 @@ export function convertTuple({ schema, name, nullable, defaultValue, keywords, o
 /**
  * Converts a `type: 'array'` schema into an `ArraySchemaNode`.
  */
-export function convertArray({ schema, name, nullable, defaultValue, keywords, options, parse }: ConvertContext): ast.SchemaNode {
+export function convertArray({ schema, name, nullable, defaultValue, options, parse }: ConvertContext): ast.SchemaNode {
   const rawItems = schema.items as SchemaObject | undefined
   const itemName = rawItems?.enum?.length && name ? enumPropName(null, name, options.enumSuffix) : name
   const items = rawItems ? [parse({ schema: rawItems, name: itemName })] : []
 
   return createNode(
-    { schema, name, nullable, defaultValue, keywords },
+    { schema, name, nullable, defaultValue },
     {
       type: 'array',
       primitive: 'array',

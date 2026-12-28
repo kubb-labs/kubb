@@ -17,12 +17,11 @@ import {
 import { convertArray, convertObject, convertTuple } from './converters/structural.ts'
 import { isBinary } from './guards.ts'
 import { createNode } from './node.ts'
-import type { Keywords } from './keywords.ts'
 import type { SchemaOptions } from './options.ts'
 import type { Refs } from './refs.ts'
 import type { SchemaNames } from './schemaParser.ts'
 import { isHandledFormat, resolveDateTypeValue } from './schemaShape.ts'
-import type { SchemaDocument, SchemaObject } from './types.ts'
+import type { SchemaObject } from './types.ts'
 
 /**
  * Recurses into a nested schema. Converters call this instead of capturing the parser closure,
@@ -32,7 +31,7 @@ export type ParseSchema = (entry: { schema: SchemaObject | boolean; name?: strin
 
 /**
  * Everything a converter receives: the per-schema derivations plus the parser instance's
- * recursion seam, document, `$ref` service and schema names.
+ * recursion seam, `$ref` service and schema names.
  */
 export type ConvertContext = {
   schema: SchemaObject
@@ -42,18 +41,35 @@ export type ConvertContext = {
   /** First non-`null` entry of a multi-type array, or the plain `type`. */
   type: string | undefined
   options: SchemaOptions
-  discriminatorMode: 'preserve' | 'propagate'
-  ignoreRefSiblings: boolean
-  keywords: Keywords
+  /**
+   * Converts a nested schema, from the first rule on.
+   */
   parse: ParseSchema
-  document: SchemaDocument
+  /**
+   * Converts this schema with the rules after this one. Pass a changed copy of the schema to convert that copy.
+   */
+  next: (schema?: SchemaObject) => ast.SchemaNode
   refs: Refs
   names?: SchemaNames
 }
 
 /**
- * One entry in the ordered schema rule table: a predicate paired with a converter. `match`
- * fully decides whether this rule owns the context, so `convert` always produces a node.
+ * Converts the schemas it matches. The rules of an adapter run before the JSON Schema rules of Kubb, so a rule can read a
+ * keyword that JSON Schema does not have, or a schema that is no JSON Schema at all.
+ *
+ * @example A keyword that allows `null`
+ * ```ts
+ * const nullableRule: SchemaRule = {
+ *   match: ({ schema }) => 'nullable' in schema,
+ *   convert({ schema, next }) {
+ *     const node = next()
+ *
+ *     return schema.nullable === true ? { ...node, nullable: true } : node
+ *   },
+ * }
+ * ```
+ *
+ * @experimental It can change in a minor release.
  */
 export type SchemaRule = {
   /**
@@ -87,6 +103,24 @@ function formatPrintsPlainType({ schema, options, type }: ConvertContext): boole
   return getFormatType(format) !== 'blob'
 }
 
+// `not: true` rejects every value. `not: false` rejects none, so it is left out.
+export function matchesNot({ schema }: ConvertContext): boolean {
+  return schema.not === true || (typeof schema.not === 'object' && schema.not !== null)
+}
+
+// A `const` next to a `$ref` wins over the reference.
+export function matchesRef({ schema }: ConvertContext): boolean {
+  return isReference(schema) && !('const' in schema && schema.const !== undefined)
+}
+
+/**
+ * Keeps a `$ref` with other keywords a reference: they describe it, and do not narrow its target. JSON Schema reads a
+ * `$ref` this way up to draft 7.
+ *
+ * @experimental It can change in a minor release.
+ */
+export const plainRefRule: SchemaRule = { match: matchesRef, convert: convertRef }
+
 /**
  * Ordered schema rule table. Order is significant: composition keywords (`not`, `$ref`, `allOf`,
  * `oneOf`/`anyOf`) take precedence over `const` (except a `$ref` with a sibling `const`, where the
@@ -99,13 +133,9 @@ function formatPrintsPlainType({ schema, options, type }: ConvertContext): boole
  * The first matching rule that produces a node wins. See {@link SchemaRule} for the
  * match/convert/fall-through contract.
  */
-export const schemaRules: Array<SchemaRule> = [
-  // `not: true` rejects every value. `not: false` rejects none, so it is left out.
-  { match: ({ schema }) => schema.not === true || (typeof schema.not === 'object' && schema.not !== null), convert: convertNot },
-  {
-    match: ({ schema }) => isReference(schema) && !('const' in schema && schema.const !== undefined),
-    convert: (context) => convertNarrowedRef(context) ?? convertRef(context),
-  },
+export const schemaRules: ReadonlyArray<SchemaRule> = [
+  { match: matchesNot, convert: convertNot },
+  { match: matchesRef, convert: (context) => convertNarrowedRef(context) ?? convertRef(context) },
   { match: ({ schema }) => !!schema.allOf?.length, convert: (context) => convertSingleAllOf(context) ?? convertAllOf(context) },
   { match: ({ schema }) => !!(schema.oneOf?.length || schema.anyOf?.length), convert: convertUnion },
   { match: ({ schema }) => 'const' in schema && schema.const !== undefined, convert: convertConst },

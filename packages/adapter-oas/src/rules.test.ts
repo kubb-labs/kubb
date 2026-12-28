@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { readDiscriminator } from './keywords.ts'
+import { readDiscriminator } from './rules.ts'
 
 describe('readDiscriminator', () => {
   it.each([

@@ -1,4 +1,4 @@
-import { ast, type Diagnostic, Diagnostics } from '@kubb/kit'
+import { ast, type Diagnostic, Diagnostics, type SchemaNames, type SchemaObject, type SchemaRule } from '@kubb/kit'
 import { describe, expect, it } from 'vitest'
 import { createSchemas } from './schemas.ts'
 
@@ -13,7 +13,8 @@ const document = {
   },
 } as const
 
-const setup = (options: object = {}) => createSchemas({ document, options })
+const definitions = ['#/components/schemas']
+const setup = (options: object = {}) => createSchemas({ document, options, definitions })
 const names = (schemas: ReturnType<typeof setup>) => schemas.finish().map(({ name }) => name)
 
 describe('schemas.add', () => {
@@ -54,7 +55,7 @@ describe('schemas.add', () => {
 
   it('keeps one name for an alias that was added through its target', () => {
     const bar = { type: 'string' } as const
-    const schemas = createSchemas({ document: { components: { schemas: { Foo: { $ref: '#/components/schemas/Bar' }, Bar: bar } } }, options: {} })
+    const schemas = createSchemas({ document: { components: { schemas: { Foo: { $ref: '#/components/schemas/Bar' }, Bar: bar } } }, options: {}, definitions })
     schemas.add({ name: 'Foo', schema: bar })
     schemas.add({ name: 'User', schema: { type: 'array', items: { $ref: '#/components/schemas/Foo' } } })
 
@@ -62,7 +63,8 @@ describe('schemas.add', () => {
   })
 
   it('keeps the names an adapter chose itself, and adds no schema on its own', () => {
-    const names = new Map([['#/components/schemas/Room', 'RoomSchema']])
+    const renames = new Map([['#/components/schemas/Room', 'RoomSchema']])
+    const names: SchemaNames = { get: (ref) => renames.get(ref), has: () => true, getRef: () => undefined }
     const schemas = createSchemas({ document, options: {}, names })
     schemas.add({ name: 'Light', schema: light })
     schemas.add({ name: 'Lamp', schema: { $ref: '#/components/schemas/Light' } })
@@ -83,19 +85,15 @@ describe('schemas.add', () => {
     ])
   })
 
-  it('reads only the keywords the spec adds', () => {
-    const schema = { type: 'string', maybe: true, sample: 'red' } as const
-    const keywords = { nullable: ['maybe'], examples: ['sample'] }
+  it('tries the rules of the adapter first, and goes on with JSON Schema after next', () => {
+    const rules: Array<SchemaRule> = [
+      { match: ({ schema }) => 'maybe' in schema, convert: ({ next }) => ({ ...next(), nullable: true }) },
+      { match: ({ schema }) => 'column' in schema, convert: ({ parse }) => parse({ schema: { type: 'string', maybe: true } as SchemaObject }) },
+    ]
+    const column = { column: 'text' } as SchemaObject
 
-    expect(createSchemas({ document, options: {}, keywords }).parse({ schema })).toMatchObject({ nullable: true, examples: ['red'] })
-    expect(setup().parse({ schema })).toMatchObject({ nullable: undefined, examples: undefined })
-  })
-
-  it('reads an empty value as a schema that accepts everything', () => {
-    const schemas = setup()
-    schemas.add({ name: 'Payload', schema: null })
-
-    expect(schemas.finish()).toMatchObject([{ name: 'Payload', type: 'unknown' }])
+    expect(createSchemas({ document, options: {}, rules }).parse({ schema: column })).toMatchObject({ type: 'string', nullable: true })
+    expect(setup().parse({ schema: { type: 'string', maybe: true } as SchemaObject })).toMatchObject({ type: 'string', nullable: undefined })
   })
 
   it('names a $ref with other keywords after itself, not after its target', () => {

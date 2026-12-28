@@ -1,5 +1,5 @@
 import { fileURLToPath } from 'node:url'
-import { ast, defineExtension, macroRootEnums } from '@kubb/kit'
+import { ast, createDiscriminatorRule, defineExtension, macroRootEnums } from '@kubb/kit'
 import type { AdapterType, SchemaObject } from '@kubb/kit'
 import { describe, expect, expectTypeOf, it, vi } from 'vitest'
 
@@ -43,6 +43,7 @@ describe('defineExtension with match and parse', () => {
       kind: 'adapter',
       meta,
       match: (value) => 'asyncapi' in value,
+      jsonSchema: () => ({ definitions: ['#/components/schemas'] }),
       parse({ document, schemas }) {
         for (const { key, value, pointer } of document.entries<SchemaObject>('#/components/messages')) schemas.add({ name: key, schema: value, pointer })
         return { schemas: [ast.factory.createSchema({ type: 'string', name: 'Own' })] }
@@ -57,14 +58,12 @@ describe('defineExtension with match and parse', () => {
     expect(node.schemas.map(({ name }) => name)).toStrictEqual(['Own', 'Time', 'Ping'])
   })
 
-  it('reads JSON Schemas as `jsonSchema` tells, and keeps the schema of parse over an added one with its name', async () => {
+  it('reads JSON Schemas with the `rules` of the adapter, and keeps the schema of parse over an added one with its name', async () => {
     const adapterPets = defineExtension({
       kind: 'adapter',
       meta,
       match: (value) => 'asyncapi' in value,
-      jsonSchema: () => ({
-        keywords: { discriminator: (value) => (typeof value === 'string' ? { propertyName: value } : undefined) },
-      }),
+      rules: () => [createDiscriminatorRule({ keyword: 'discriminator', read: (value) => (typeof value === 'string' ? { propertyName: value } : undefined) })],
       parse({ document, schemas }) {
         for (const { key, value } of document.entries<SchemaObject>('#/components/schemas')) schemas.add({ name: key, schema: value })
         return { schemas: [ast.factory.createSchema({ type: 'string', name: 'Cat' })] }

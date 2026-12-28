@@ -1,18 +1,65 @@
-import { isReference, SCHEMA_REF_PREFIX } from '@internals/utils'
+import { isReference } from '@internals/utils'
 import { ast } from '@kubb/ast'
 import { enumPrimitive, macroDiscriminatorEnum } from '../macros/macroDiscriminatorEnum.ts'
-import { isComponentSchema } from './guards.ts'
-import type { Discriminator, Keywords } from './keywords.ts'
+import { getNamedRef } from './guards.ts'
 import type { Refs } from './refs.ts'
-import type { ConvertContext, ParseSchema } from './schemaRules.ts'
-import type { ReferenceObject, SchemaDocument, SchemaObject } from './types.ts'
+import type { ParseSchema } from './schemaRules.ts'
+import type { SchemaNames } from './schemaParser.ts'
+import type { ReferenceObject, SchemaObject } from './types.ts'
+
+/**
+ * Tells which member of a `oneOf` or `anyOf` a value is, by the value of one property.
+ */
+export type Discriminator = {
+  propertyName?: string
+  /**
+   * The `$ref` that each value of the property stands for. Without it, the value is the name of the schema.
+   */
+  mapping?: Record<string, string>
+  /**
+   * The `$ref` for a value that `mapping` does not list.
+   */
+  defaultRef?: string
+}
+
+export type DiscriminatorRuleOptions = {
+  /**
+   * The keyword that holds the discriminator of a schema.
+   */
+  keyword: string
+  /**
+   * Reads the value of the keyword.
+   */
+  read(value: unknown): Discriminator | undefined
+  /**
+   * In `'preserve'` mode, a union member whose schema already pins the property to its mapped values stays whole. With
+   * `'propagate'`, the adapter sets the value on the members itself.
+   *
+   * @default 'preserve'
+   */
+  mode?: 'preserve' | 'propagate'
+  /**
+   * Also narrows a child of a plain object with a discriminator, and lets that object stand for its own name.
+   *
+   * @default true
+   */
+  narrowBase?: boolean
+}
+
+export type DiscriminatorConfig = Required<DiscriminatorRuleOptions>
 
 export type DiscriminatorValue = string | number | boolean
 
 export type NamedDiscriminator = Discriminator & { propertyName: string }
 
-export function getNamedDiscriminator(schema: SchemaObject | undefined, keywords: Keywords): NamedDiscriminator | undefined {
-  const discriminator = keywords.getDiscriminator(schema)
+export function getDiscriminator(schema: SchemaObject | undefined, { keyword, read }: DiscriminatorConfig): Discriminator | undefined {
+  const value = (schema as Record<string, unknown> | undefined)?.[keyword]
+
+  return value === undefined ? undefined : read(value)
+}
+
+export function getNamedDiscriminator(schema: SchemaObject | undefined, config: DiscriminatorConfig): NamedDiscriminator | undefined {
+  const discriminator = getDiscriminator(schema, config)
 
   return discriminator?.propertyName === undefined ? undefined : (discriminator as NamedDiscriminator)
 }
@@ -39,9 +86,9 @@ function declaresValues(property: unknown): boolean {
 }
 
 /**
- * Adds the schema's own name to the mapping keys when it is a named component whose discriminator
+ * Adds the schema's own name to the mapping keys when it is a named schema whose discriminator
  * property is a string or has no declared type and no `enum` or `const`, since a base without a child is valid on its own.
- * The caller skips it for a document with `ignoreRefSiblings`.
+ * The caller skips it without `narrowBase`.
  */
 export function includeOwnName({
   keys,
@@ -49,16 +96,18 @@ export function includeOwnName({
   propertyType,
   schema,
   name,
-  document,
+  names,
+  refs,
 }: {
   keys: Array<string>
   propertyName: string
   propertyType: unknown
   schema: SchemaObject
   name: string | null | undefined
-  document: SchemaDocument
+  names: SchemaNames | undefined
+  refs: Refs
 }): Array<string> {
-  if (!name || keys.includes(name) || !isComponentSchema({ document, name, schema })) return keys
+  if (!name || keys.includes(name) || !getNamedRef({ names, refs, name, schema })) return keys
   if (propertyType !== undefined && propertyType !== 'string') return keys
   if (declaresValues(schema.properties?.[propertyName])) return keys
 
@@ -80,16 +129,16 @@ function ownDiscriminantValues({
   discriminator,
   childRef,
   refs,
-  keywords,
+  config,
 }: {
   deref: SchemaObject
   discriminator: NamedDiscriminator
   childRef: string
   refs: Refs
-  keywords: Keywords
+  config: DiscriminatorConfig
 }): { propertyName: string; values: Array<DiscriminatorValue> } | undefined {
   const own = Object.entries(discriminator.mapping ?? {}).filter(([, value]) => value === childRef)
-  const keys = getMappingKeys({ discriminator: { propertyName: discriminator.propertyName, mapping: Object.fromEntries(own) }, refs, keywords })
+  const keys = getMappingKeys({ discriminator: { propertyName: discriminator.propertyName, mapping: Object.fromEntries(own) }, refs, config })
   if (!keys.length) return undefined
 
   const { propertyName } = discriminator
@@ -226,8 +275,8 @@ export function findDiscriminators({ mapping, ref }: { mapping: Record<string, s
 /**
  * Finds the discriminator a schema declares itself or through an inline `allOf` member.
  */
-function findDiscriminator(schema: SchemaObject, keywords: Keywords): NamedDiscriminator | undefined {
-  return getNamedDiscriminator(schema, keywords) ?? schema.allOf?.map((member) => getNamedDiscriminator(member as SchemaObject, keywords)).find(Boolean)
+function findDiscriminator(schema: SchemaObject, config: DiscriminatorConfig): NamedDiscriminator | undefined {
+  return getNamedDiscriminator(schema, config) ?? schema.allOf?.map((member) => getNamedDiscriminator(member as SchemaObject, config)).find(Boolean)
 }
 
 /**
@@ -237,12 +286,12 @@ function findDiscriminator(schema: SchemaObject, keywords: Keywords): NamedDiscr
 export function getMappingKeys({
   discriminator: { propertyName, mapping },
   refs,
-  keywords,
+  config,
   seen = new Set<string>(),
 }: {
   discriminator: NamedDiscriminator
   refs: Refs
-  keywords: Keywords
+  config: DiscriminatorConfig
   seen?: Set<string>
 }): Array<string> {
   return Object.entries(mapping ?? {}).flatMap(([key, target]) => {
@@ -250,9 +299,9 @@ export function getMappingKeys({
     seen.add(target)
 
     const resolved = refs.resolve<SchemaObject>(target, { report: false })
-    const nested = resolved && findDiscriminator(resolved, keywords)
+    const nested = resolved && findDiscriminator(resolved, config)
 
-    return nested?.propertyName === propertyName ? [key, ...getMappingKeys({ discriminator: nested, refs, keywords, seen })] : [key]
+    return nested?.propertyName === propertyName ? [key, ...getMappingKeys({ discriminator: nested, refs, config, seen })] : [key]
   })
 }
 
@@ -264,24 +313,24 @@ export function getMappingKeys({
 export function removeInheritedDiscriminator({
   members,
   refs,
-  keywords,
+  config,
 }: {
   members: Array<SchemaObject | ReferenceObject>
   refs: Refs
-  keywords: Keywords
+  config: DiscriminatorConfig
 }): Array<SchemaObject | ReferenceObject> {
   const inherited = new Set(
     members.flatMap((member) => {
       const parent = isReference(member) ? refs.resolve<SchemaObject>(member.$ref, { report: false }) : null
-      return (parent && findDiscriminator(parent, keywords)?.propertyName) || []
+      return (parent && findDiscriminator(parent, config)?.propertyName) || []
     }),
   )
 
   return members.map((member) => {
     if (isReference(member) || member.oneOf || member.anyOf) return member
-    const own = getNamedDiscriminator(member, keywords)
+    const own = getNamedDiscriminator(member, config)
     if (!own || !inherited.has(own.propertyName)) return member
-    const { discriminator: _discriminator, ...rest } = member
+    const { [config.keyword]: _discriminator, ...rest } = member as Record<string, unknown>
 
     return rest
   })
@@ -410,7 +459,7 @@ function requireDiscriminator({ node, propertyName, parse, refs }: RequireDiscri
   if (!ast.schema.findProperties({ node, propertyName }).some((property) => ast.schema.getLiterals(property.schema).length > 0)) return node
 
   const refNode = ast.schema.narrow(node, 'ref')
-  const ref = refNode?.ref?.startsWith(SCHEMA_REF_PREFIX) ? refNode.ref : undefined
+  const ref = refNode?.ref
   if (ref && reparsing.has(ref)) return node
   const definition = ref ? reparse({ ref, name: ast.ref.getName(refNode), parse, refs }) : node
   if (!definition) return node
@@ -457,7 +506,7 @@ export function narrowUnionMembers({
 }: {
   unionMembers: Array<unknown>
   discriminator: NamedDiscriminator | undefined
-  discriminatorMode: ConvertContext['discriminatorMode']
+  discriminatorMode: DiscriminatorConfig['mode']
   sharedPropertiesNode: ast.SchemaNode | undefined
   parentType?: unknown
   parse: ParseSchema
@@ -583,16 +632,17 @@ export function extractDiscriminatedAllOfMembers({
   allOfMembers,
   name,
   refs,
-  keywords,
+  names,
+  config,
   narrowBase = false,
 }: {
   allOfMembers: Array<SchemaObject | ReferenceObject>
   name: string | null | undefined
   refs: Refs
-  keywords: Keywords
+  names: SchemaNames | undefined
+  config: DiscriminatorConfig
   /**
    * Also collects the child's discriminant values when the parent is a plain discriminated object, and keeps that parent in `members`.
-   * The caller leaves it off for a document with `ignoreRefSiblings`.
    *
    * @default false
    */
@@ -603,16 +653,17 @@ export function extractDiscriminatedAllOfMembers({
 } {
   const discriminantValues: Array<{ propertyName: string; values: Array<DiscriminatorValue> }> = []
 
+  const childRef = name ? names?.getRef(name) : undefined
+
   const members = allOfMembers.filter((item) => {
-    if (!isReference(item) || !name) return true
+    if (!isReference(item) || !childRef) return true
     const deref = refs.resolve<SchemaObject>(item.$ref, { report: false })
-    const discriminator = deref && findDiscriminator(deref, keywords)
+    const discriminator = deref && findDiscriminator(deref, config)
     const parentUnion = deref?.oneOf ?? deref?.anyOf
     if (!deref || !discriminator) return true
 
-    const childRef = `${SCHEMA_REF_PREFIX}${name}`
-    if (!parentUnion && getNamedDiscriminator(deref, keywords)) {
-      const own = narrowBase ? ownDiscriminantValues({ deref, discriminator, childRef, refs, keywords }) : undefined
+    if (!parentUnion && getNamedDiscriminator(deref, config)) {
+      const own = narrowBase ? ownDiscriminantValues({ deref, discriminator, childRef, refs, config }) : undefined
       if (own) discriminantValues.push(own)
 
       return true

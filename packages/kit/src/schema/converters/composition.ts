@@ -1,18 +1,20 @@
-import { getExternalDocs, isReference, pickExtensions, SCHEMA_REF_PREFIX } from '@internals/utils'
+import { isReference, pickExtensions } from '@internals/utils'
 import { ast } from '@kubb/ast'
 import { macroDedupeUnion } from '../../macros/macroDedupeUnion.ts'
 import { mergeAdjacentObjectsLazy } from '../../utils/mergeAdjacentSchemas.ts'
 import { getFormatType, lengthKeys, narrowingKeys, numericFormats, numericKeys, stringKeys } from '../constants.ts'
 import {
   createDiscriminantNode,
+  type DiscriminatorConfig,
   findEnumMemberOf,
+  getDiscriminator,
   getNamedDiscriminator,
   removeInheritedDiscriminator,
   extractDiscriminatedAllOfMembers,
   narrowUnionMembers,
   propertyTypeOf,
 } from '../discriminator.ts'
-import type { Keywords } from '../keywords.ts'
+import { isAnnotation, isAnnotationMember } from '../guards.ts'
 import { createNode } from '../node.ts'
 import type { Refs } from '../refs.ts'
 import type { ConvertContext } from '../schemaRules.ts'
@@ -93,45 +95,37 @@ const conditionalKeys = new Set(['if', 'then', 'else', 'dependentRequired', 'dep
 /**
  * Parses `{ $ref, ...keywords }` with the keywords merged into the target, or returns `undefined` to keep the reference.
  */
-export function convertNarrowedRef({ schema, name, parse, refs, ignoreRefSiblings, keywords: specKeywords }: ConvertContext): ast.SchemaNode | undefined {
-  if (ignoreRefSiblings) return undefined
+export function convertNarrowedRef({ schema, name, parse, refs }: ConvertContext): ast.SchemaNode | undefined {
   const { $ref, ...keywords } = schema
 
-  return parseNarrowed({ member: { $ref: $ref! }, keywords, specKeywords, name, parse, refs })
+  return parseNarrowed({ member: { $ref: $ref! }, keywords, name, parse, refs })
 }
 
 /**
  * Converts `{ allOf: [member], ...keywords }`, or returns `undefined` when `allOf` has several members or the
  * parent adds structure. Keywords that narrow a plain string, number or array target merge into it. Otherwise the
- * member parses with the parent's annotations on top, such as `allOf: [$ref]` with a description.
+ * member parses with the parent's annotations on top, such as `allOf: [$ref]` with a description. With `discriminators`,
+ * a child of a discriminated schema stays an intersection.
  */
-export function convertSingleAllOf({
-  schema: declared,
-  name,
-  nullable,
-  parse,
-  refs,
-  ignoreRefSiblings,
-  keywords: specKeywords,
-}: ConvertContext): ast.SchemaNode | undefined {
-  const schema = mergeAnnotations(declared, specKeywords)
+export function convertSingleAllOf(
+  { schema: declared, name, nullable, parse, refs, names }: ConvertContext,
+  discriminators?: DiscriminatorConfig,
+): ast.SchemaNode | undefined {
+  const schema = mergeAnnotations(declared)
   const [member, ...others] = schema.allOf ?? []
   if (!member || others.length) return undefined
 
-  const hasConditionalMember = declared.allOf?.some(
-    (member) => isAnnotationMember(member, specKeywords) && Object.keys(member).some((key) => conditionalKeys.has(key)),
-  )
+  const hasConditionalMember = declared.allOf?.some((member) => isAnnotationMember(member) && Object.keys(member).some((key) => conditionalKeys.has(key)))
   if (!hasConditionalMember) {
     const { allOf: _allOf, ...keywords } = schema
-    const narrowed = parseNarrowed({ member, keywords, specKeywords, name, parse, refs })
+    const narrowed = parseNarrowed({ member, keywords, name, parse, refs })
     if (narrowed) return narrowed
   }
   if (!isSingleMemberAllOf(schema)) return undefined
 
-  const narrowBase = !ignoreRefSiblings
   if (
-    narrowBase &&
-    extractDiscriminatedAllOfMembers({ allOfMembers: [member as SchemaObject | ReferenceObject], name, refs, keywords: specKeywords, narrowBase })
+    discriminators?.narrowBase &&
+    extractDiscriminatedAllOfMembers({ allOfMembers: [member as SchemaObject | ReferenceObject], name, refs, names, config: discriminators, narrowBase: true })
       .discriminantValues.length
   )
     return undefined
@@ -152,9 +146,8 @@ export function convertSingleAllOf({
     name,
     nullable: mergedNullable,
     default: mergedDefault,
-    examples: specKeywords.getExamples(schema) ?? memberNode.examples,
+    examples: Array.isArray(schema.examples) ? schema.examples : memberNode.examples,
     extensions: pickExtensions({ ...memberNode.extensions, ...schema }),
-    externalDocs: getExternalDocs(schema.externalDocs) ?? memberNode.externalDocs,
   } as ast.DistributiveOmit<ast.SchemaNode, 'kind'>)
 }
 
@@ -165,11 +158,10 @@ export function convertSingleAllOf({
 function parseNarrowed({
   member,
   keywords,
-  specKeywords,
   name,
   parse,
   refs,
-}: Pick<ConvertContext, 'name' | 'parse' | 'refs'> & { member: unknown; keywords: SchemaObject; specKeywords: Keywords }): ast.SchemaNode | undefined {
+}: Pick<ConvertContext, 'name' | 'parse' | 'refs'> & { member: unknown; keywords: SchemaObject }): ast.SchemaNode | undefined {
   const usage = Object.entries(keywords).filter(([key]) => !conditionalKeys.has(key))
   if (!usage.some(([key]) => narrowingKeys.has(key))) return undefined
 
@@ -177,9 +169,9 @@ function parseNarrowed({
   if (!isNarrowable(target)) return undefined
 
   const format = keywords.format ?? target.format
-  if (!usage.every(([key, value]) => canMerge({ target, format, key, value, specKeywords }))) return undefined
+  if (!usage.every(([key, value]) => canMerge({ target, format, key, value }))) return undefined
 
-  const parseMerged = () => parse({ schema: mergeKeywords({ target, usage, specKeywords }), name })
+  const parseMerged = () => parse({ schema: Object.fromEntries([...Object.entries(target), ...usage]) as SchemaObject, name })
   if (!ref) return parseMerged()
 
   return refs.resolveMergedNode(ref, JSON.stringify([ref, name ?? null, usage]), parseMerged) ?? undefined
@@ -216,32 +208,20 @@ function isNarrowable(target: unknown): target is SchemaObject {
   return types.length === 1 && narrowableTypes.has(types[0]!)
 }
 
-/** Whether a keyword next to a `$ref` replaces the target's: an annotation, one that allows `null`, or an `x-` extension. */
-function isOverride(key: string, specKeywords: Keywords): boolean {
-  return specKeywords.isAnnotation(key) || specKeywords.isNullableKey(key) || key.startsWith('x-')
+/** Whether a keyword next to a `$ref` replaces the target's: an annotation, or an `x-` extension. */
+function isOverride(key: string): boolean {
+  return isAnnotation(key) || key.startsWith('x-')
 }
 
 /** Whether a keyword next to a `$ref` merges into the target without changing how the merge parses as `format`. */
-function canMerge({
-  target,
-  format,
-  key,
-  value,
-  specKeywords,
-}: {
-  target: SchemaObject
-  format: unknown
-  key: string
-  value: unknown
-  specKeywords: Keywords
-}): boolean {
-  if (isOverride(key, specKeywords)) return true
+function canMerge({ target, format, key, value }: { target: SchemaObject; format: unknown; key: string; value: unknown }): boolean {
+  if (isOverride(key)) return true
   // A format node drops the keywords it does not keep, such as `pattern` on an email.
   if (typeof format === 'string' && key !== 'format' && !formatKeeps({ format, type: target.type }).has(key)) return false
   const own = (target as Record<string, unknown>)[key]
   if (own !== undefined) return own === value
   // A new `format` parses the merge as that format, whose node can drop the target's other keywords, such as `pattern`.
-  if (key === 'format') return target.type === 'string' && Object.keys(target).every((targetKey) => targetKey === 'type' || isOverride(targetKey, specKeywords))
+  if (key === 'format') return target.type === 'string' && Object.keys(target).every((targetKey) => targetKey === 'type' || isOverride(targetKey))
 
   return narrowingKeys.has(key)
 }
@@ -255,15 +235,6 @@ function formatKeeps({ format, type }: { format: string; type: SchemaObject['typ
   return keptByFormatType[formatType as keyof typeof keptByFormatType] ?? new Set()
 }
 
-/** The target with the keywords next to a `$ref` on top. */
-function mergeKeywords({ target, usage, specKeywords }: { target: SchemaObject; usage: Array<[string, unknown]>; specKeywords: Keywords }): SchemaObject {
-  const keys = new Set(usage.map(([key]) => key))
-  const replaced = new Set(specKeywords.spellings.filter((group) => group.some((key) => keys.has(key))).flat())
-  const kept = Object.entries(target).filter(([key]) => !replaced.has(key))
-
-  return Object.fromEntries([...kept, ...usage]) as SchemaObject
-}
-
 /**
  * Converts a `$ref` schema into a `RefSchemaNode`.
  *
@@ -272,24 +243,22 @@ function mergeKeywords({ target, usage, specKeywords }: { target: SchemaObject; 
  * Use `ast.ref.mergeSchema(node)` in printers to get a merged view of both.
  * Circular refs are detected in `refs.resolveNode` and leave `schema` as `null`.
  */
-export function convertRef({ schema, name, nullable, defaultValue, document, parse, refs, names, keywords }: ConvertContext): ast.SchemaNode {
+export function convertRef({ schema, name, nullable, defaultValue, parse, refs, names }: ConvertContext): ast.SchemaNode {
   const refPath = schema.$ref
   const resolvedSchema = refPath ? refs.resolveNode(refPath, parse) : null
-  const ctx = { schema, name, nullable, defaultValue, keywords }
+  const ctx = { schema, name, nullable, defaultValue }
 
-  // A `$ref` to a component the document never defines (a malformed spec) would otherwise emit an
+  // A `$ref` to a schema the spec never defines (a malformed spec) would otherwise emit an
   // import to a module that is never generated, leaving the output uncompilable. Fall back to
-  // `unknown` so the rest of the schema still resolves. Only do this for a document that declares a
-  // component registry — a registry-less fragment (e.g. a minimal `parse` call) parses refs
-  // leniently, since the target is expected to live outside the fragment.
-  // A circular ref still resolves, so only a `$ref` to a component the spec never declares is missing.
-  if (refPath && document.components && refs.resolve(refPath, { report: false }) === null) {
+  // `unknown` so the rest of the schema still resolves.
+  // A circular ref still resolves, so only a `$ref` to a schema the spec never declares is missing.
+  if (refPath && refs.resolve(refPath, { report: false }) === null) {
     return createNode(ctx, { type: ast.schema.types.unknown })
   }
 
-  // A target outside `components.schemas` without a name is never emitted as its own file, so inline it. A circular
+  // A target without a name is never emitted as its own file, so inline it. A circular
   // ref leaves `resolvedSchema` null and still becomes a ref node.
-  if (refPath && !refPath.startsWith(SCHEMA_REF_PREFIX) && !names?.has(refPath) && resolvedSchema) {
+  if (refPath && names && !names.has(refPath) && resolvedSchema) {
     return ast.factory.createSchema({
       ...resolvedSchema,
       title: schema.title ?? resolvedSchema.title,
@@ -331,7 +300,7 @@ export function acceptAnyValue(node: ast.SchemaNode): ast.SchemaNode {
 }
 
 /** Converts `{ ...rest, not: X }` into `intersection[rest, not[X]]`; a bare `required` inside `not` borrows the outer `properties`. */
-export function convertNot({ schema, name, nullable, defaultValue, keywords, parse }: ConvertContext): ast.SchemaNode {
+export function convertNot({ schema, name, nullable, defaultValue, parse }: ConvertContext): ast.SchemaNode {
   // The parser reads the conditionals of `schema` onto the intersection, so `rest` leaves them out.
   const {
     not,
@@ -349,24 +318,17 @@ export function convertNot({ schema, name, nullable, defaultValue, keywords, par
   const restNode: ast.SchemaNode =
     parsedRest.type === ast.schema.types.void ? { ...parsedRest, type: ast.schema.types.unknown, primitive: 'unknown' } : parsedRest
 
-  return createNode({ schema, name, nullable, defaultValue, keywords }, { type: ast.schema.types.intersection, members: [restNode, notNode] })
+  return createNode({ schema, name, nullable, defaultValue }, { type: ast.schema.types.intersection, members: [restNode, notNode] })
 }
 
-/**
- * Keywords that describe a schema or conditionally constrain it, but add no structure.
- */
 /**
  * Moves `allOf` members that hold only annotations or `if`/`then`/`else` onto the parent, so they do
  * not become `unknown`. The parent's own values win. The parser reads their `if`/`then`/`else` into `conditionals`.
  */
-export function isAnnotationMember(member: unknown, keywords: Keywords): boolean {
-  return !!member && typeof member === 'object' && !isReference(member) && Object.keys(member).every((key) => keywords.isAnnotation(key))
-}
-
-function mergeAnnotations(schema: SchemaObject, keywords: Keywords): SchemaObject {
+function mergeAnnotations(schema: SchemaObject): SchemaObject {
   const members = schema.allOf as Array<SchemaObject | ReferenceObject>
-  const annotations = members.filter((member) => isAnnotationMember(member, keywords))
-  const rest = members.filter((member) => !isAnnotationMember(member, keywords))
+  const annotations = members.filter((member) => isAnnotationMember(member))
+  const rest = members.filter((member) => !isAnnotationMember(member))
 
   return annotations.length && rest.length ? { ...Object.assign({}, ...annotations), ...schema, allOf: rest } : schema
 }
@@ -375,13 +337,11 @@ function mergeAnnotations(schema: SchemaObject, keywords: Keywords): SchemaObjec
  * Whether the parent's own keywords become an intersection member: always beside `properties`, and
  * beside several patterns when the parent holds more than its type and annotations, such as `minLength`.
  */
-function keepsOwnKeywords(schema: SchemaObject, keywords: Keywords): boolean {
+function keepsOwnKeywords(schema: SchemaObject): boolean {
   if (schema.properties) return true
   if (!hasSeveralPatterns(schema)) return false
 
-  const keys = Object.keys(schema).filter((key) => key !== 'allOf' && key !== 'type' && !keywords.isAnnotation(key))
-
-  return keys.some((key) => key.startsWith('x-') || !keywords.isNullableKey(key))
+  return Object.keys(schema).some((key) => key !== 'allOf' && key !== 'type' && !isAnnotation(key))
 }
 
 /**
@@ -405,7 +365,7 @@ function createAllOfDiscriminants({
 }: {
   discriminantValues: ReturnType<typeof extractDiscriminatedAllOfMembers>['discriminantValues']
   members: Array<ast.SchemaNode>
-  discriminatorMode: ConvertContext['discriminatorMode']
+  discriminatorMode: DiscriminatorConfig['mode']
 }): Array<ast.SchemaNode> {
   return discriminantValues.map(({ propertyName, values }) => {
     const memberOf = discriminatorMode === 'preserve' ? findEnumMemberOf({ nodes: members, propertyName, values }) : undefined
@@ -442,38 +402,46 @@ function createRequiredKeyMembers({ schema, name, parse, refs }: Pick<ConvertCon
  * enum it declares is named after the schema, such as `SedanTypeEnum`, and not a shared `TypeEnum`.
  * The member itself stays unnamed so `mergeAdjacentObjectsLazy` can merge it with the adjacent synthetic object.
  */
-function createOwnKeywordsMember({ schema, name, parse, keywords }: Pick<ConvertContext, 'schema' | 'name' | 'parse' | 'keywords'>): Array<ast.SchemaNode> {
-  if (!keepsOwnKeywords(schema, keywords)) return []
+function createOwnKeywordsMember({ schema, name, parse }: Pick<ConvertContext, 'schema' | 'name' | 'parse'>): Array<ast.SchemaNode> {
+  if (!keepsOwnKeywords(schema)) return []
   const { allOf: _allOf, if: _if, then: _then, else: _else, dependentRequired: _required, dependentSchemas: _schemas, ...ownKeywords } = schema
 
   return [{ ...parse({ schema: ownKeywords, name }), name: undefined }]
 }
 
 /**
- * Converts an `allOf` schema into a flattened node or an `IntersectionSchemaNode`.
+ * Converts an `allOf` schema into a flattened node or an `IntersectionSchemaNode`. With `discriminators`, a child of a
+ * discriminated schema gets its own value of the property.
  */
-export function convertAllOf(context: ConvertContext): ast.SchemaNode {
-  const { name, nullable, defaultValue, parse, refs, discriminatorMode, keywords } = context
-  const schema = mergeAnnotations(context.schema, keywords)
+export function convertAllOf(context: ConvertContext, discriminators?: DiscriminatorConfig): ast.SchemaNode {
+  const { name, nullable, defaultValue, parse, refs, names } = context
+  const schema = mergeAnnotations(context.schema)
+  const declaredMembers = schema.allOf as Array<SchemaObject | ReferenceObject>
 
-  const narrowBase = !context.ignoreRefSiblings
-  const { members: discriminatedAllOf, discriminantValues } = extractDiscriminatedAllOfMembers({
-    allOfMembers: removeInheritedDiscriminator({ members: schema.allOf as Array<SchemaObject | ReferenceObject>, refs, keywords }),
-    name,
-    refs,
-    keywords,
-    narrowBase,
-  })
+  const { members: discriminatedAllOf, discriminantValues } = discriminators
+    ? extractDiscriminatedAllOfMembers({
+        allOfMembers: removeInheritedDiscriminator({ members: declaredMembers, refs, config: discriminators }),
+        name,
+        refs,
+        names,
+        config: discriminators,
+        narrowBase: discriminators.narrowBase,
+      })
+    : { members: declaredMembers, discriminantValues: [] }
 
   const siblingProperties = refs.collectProperties(schema.allOf as Array<SchemaObject | ReferenceObject>, schema.properties)
   const allOfMembers = discriminatedAllOf.map((s) =>
     parse({ schema: (isReference(s) ? s : resolveUnionSchema(s as SchemaObject, siblingProperties)) as SchemaObject, name }),
   )
-  const syntheticMembers = [...createRequiredKeyMembers({ schema, name, parse, refs }), ...createOwnKeywordsMember({ schema, name, parse, keywords })]
-  const discriminants = createAllOfDiscriminants({ discriminantValues, members: [...allOfMembers, ...syntheticMembers], discriminatorMode })
+  const syntheticMembers = [...createRequiredKeyMembers({ schema, name, parse, refs }), ...createOwnKeywordsMember({ schema, name, parse })]
+  const discriminants = createAllOfDiscriminants({
+    discriminantValues,
+    members: [...allOfMembers, ...syntheticMembers],
+    discriminatorMode: discriminators?.mode ?? 'preserve',
+  })
 
   return createNode(
-    { schema, name, nullable, defaultValue, keywords },
+    { schema, name, nullable, defaultValue },
     {
       type: ast.schema.types.intersection,
       members: [...mergeAdjacentObjectsLazy(allOfMembers), ...mergeAdjacentObjectsLazy([...syntheticMembers, ...discriminants])],
@@ -501,24 +469,26 @@ function inheritScalarType(members: Array<unknown>, { schema, type }: Pick<Conve
 }
 
 /**
- * Converts a `oneOf` / `anyOf` schema into a `UnionSchemaNode`.
+ * Converts a `oneOf` / `anyOf` schema into a `UnionSchemaNode`. With `discriminators`, each member gets its value of the
+ * property the schema names.
  */
-export function convertUnion(context: ConvertContext): ast.SchemaNode {
+export function convertUnion(context: ConvertContext, discriminators?: DiscriminatorConfig): ast.SchemaNode {
   if (context.schema.enum?.length) {
     const { enum: values, ...union } = context.schema
     // A sibling `enum` restricts the union too.
     const enumSchema: SchemaObject = { type: union.type, enum: values }
-    const members = [convertUnion({ ...context, schema: union }), context.parse({ schema: enumSchema })]
+    const members = [convertUnion({ ...context, schema: union }, discriminators), context.parse({ schema: enumSchema })]
     return createNode(context, { type: ast.schema.types.intersection, members })
   }
-  const annotatedEnum = convertAnnotatedEnum(context)
+  // A list with a discriminator stays a union.
+  const annotatedEnum = discriminators && discriminators.keyword in context.schema ? undefined : convertAnnotatedEnum(context)
   if (annotatedEnum) return annotatedEnum
-  const { schema, name, nullable, defaultValue, parse, refs, keywords } = context
-  const ctx = { schema, name, nullable, defaultValue, keywords }
-  const discriminator = getNamedDiscriminator(schema, keywords)
+  const { schema, name, nullable, defaultValue, parse, refs } = context
+  const ctx = { schema, name, nullable, defaultValue }
+  const discriminator = discriminators && getNamedDiscriminator(schema, discriminators)
   const declaredMembers = [...(schema.oneOf ?? []), ...(schema.anyOf ?? [])]
   // A discriminator without a property name still adds its default member.
-  const defaultRef = keywords.getDiscriminator(schema)?.defaultRef
+  const defaultRef = discriminators && getDiscriminator(schema, discriminators)?.defaultRef
   const allMembers =
     defaultRef && !declaredMembers.some((member) => isReference(member) && member.$ref === defaultRef)
       ? [...declaredMembers, { $ref: defaultRef }]
@@ -526,7 +496,9 @@ export function convertUnion(context: ConvertContext): ast.SchemaNode {
   const unionMembers = resolveUnionMembers(inheritScalarType(allMembers, context), schema.properties ?? {})
   const strategy: 'one' | 'any' = schema.oneOf ? 'one' : 'any'
   const explicitDiscriminatorPropertyName = discriminator?.propertyName
-  const { oneOf: _o, anyOf: _a, discriminator: _d, ...memberBaseSchema } = schema
+  // The discriminator belongs to the union, not to the properties its members share.
+  const unionKeys = ['oneOf', 'anyOf', discriminators?.keyword]
+  const memberBaseSchema = Object.fromEntries(Object.entries(schema).filter(([key]) => !unionKeys.includes(key)))
   const sharedPropertiesNode = schema.properties ? parse({ schema: memberBaseSchema as SchemaObject, name }) : undefined
   const missingRequired = (Array.isArray(schema.required) ? schema.required : []).filter((key) => !Object.hasOwn(schema.properties ?? {}, key))
 
@@ -534,7 +506,7 @@ export function convertUnion(context: ConvertContext): ast.SchemaNode {
     const members = narrowUnionMembers({
       unionMembers,
       discriminator,
-      discriminatorMode: context.discriminatorMode,
+      discriminatorMode: discriminators?.mode ?? 'preserve',
       sharedPropertiesNode,
       parentType: discriminator && propertyTypeOf({ schema, propertyName: discriminator.propertyName, refs }),
       parse,
@@ -580,12 +552,12 @@ export function convertUnion(context: ConvertContext): ast.SchemaNode {
  * remains; a single remaining type (e.g. `['string', 'null']`) is handled as that type instead,
  * with nullability already folded in.
  */
-export function convertMultiType({ schema, name, nullable, defaultValue, keywords, parse }: ConvertContext): ast.SchemaNode {
+export function convertMultiType({ schema, name, nullable, defaultValue, parse }: ConvertContext): ast.SchemaNode {
   const types = schema.type as Array<string>
   const nonNullTypes = types.filter((t) => t !== 'null')
 
   return createNode(
-    { schema, name, nullable, defaultValue, keywords },
+    { schema, name, nullable, defaultValue },
     {
       type: ast.schema.types.union,
       members: nonNullTypes.map((t) => {

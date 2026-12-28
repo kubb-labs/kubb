@@ -13,8 +13,6 @@ import type { JSONSchema4, JSONSchema6, JSONSchema7 } from 'json-schema'
  * ```
  */
 export type SchemaObject<TKeywords extends object = object> = {
-  externalDocs?: unknown
-  discriminator?: unknown
   $schema?: string
   /** JSON Schema definitions that may be referenced from other schema locations. */
   $defs?: Record<string, SchemaObject<TKeywords>>
@@ -83,8 +81,3 @@ export type SchemaObject<TKeywords extends object = object> = {
  * A `$ref` that points to a schema.
  */
 export type ReferenceObject = { $ref: string }
-
-/**
- * The part of a spec the parser reads next to the schemas themselves.
- */
-export type SchemaDocument = { components?: { schemas?: Record<string, unknown> } }

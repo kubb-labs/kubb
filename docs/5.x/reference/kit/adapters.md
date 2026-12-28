@@ -60,8 +60,12 @@ Turns the text into data, for a format that is not YAML or JSON, such as GraphQL
 Turns an older version of the spec into the one `parse` reads.
 :::
 
-:::field{name="jsonSchema" type="(context: { document, options }) => JsonSchemaOptions"}
-Tells how the spec writes JSON Schema, such as the keywords it adds. See [Spec keywords](#spec-keywords).
+:::field{name="jsonSchema" type="(context: { document, options }) => { definitions?, names? }"}
+Tells where the spec keeps its named schemas. `definitions` lists the places, such as `['#/components/schemas', '#/$defs']`. `names` replaces them when the adapter chooses the names itself.
+:::
+
+:::field{name="rules" type="(context: { document, options }) => Array<SchemaRule>"}
+Reads what the spec adds to JSON Schema, or a schema that is not JSON Schema at all. See [Rules](#rules).
 :::
 
 :::field{name="setup" type="(options: TOptions) => TResolvedOptions"}
@@ -114,30 +118,50 @@ export const adapterEvents = defineExtension({
 
 - Pass `pointer`, the place of the schema in the spec, and Kubb shows the line of a problem.
 - A taken name gets a number, such as `Pet2`, and every reference follows. A JSON Schema that is only a `$ref` to a named schema gets no second name.
-- Kubb adds a schema under `#/components/schemas` as soon as a `$ref` points to it. List another place, such as `#/$defs`, in `definitions` of [`jsonSchema`](#spec-keywords).
+- List the places of named schemas, such as `#/components/schemas`, in `definitions` of `jsonSchema`. Kubb then adds a schema from there as soon as a `$ref` points to it. A `$ref` to any other place is read where it is used.
 - A schema that `parse` returns replaces an added one with the same name.
 - To let users change how schemas are read, return `dateType`, `integerType`, `unknownType`, `emptySchemaType` or `enumSuffix` from `setup`. They work like the [options of the OpenAPI adapter](/extensions/kubb-labs/adapter-oas).
 
-### Spec keywords {#spec-keywords}
+### Rules {#rules}
 
-Kubb reads plain JSON Schema. Set `jsonSchema` when the spec adds keywords, or reads some of them in another way. In AsyncAPI, for example, `discriminator` is the name of a property, and keywords next to a `$ref` do not count:
+Kubb reads plain JSON Schema and knows no keyword of OpenAPI, AsyncAPI or any other spec. Return rules from `rules` for what your spec adds. A rule has two functions:
+
+- `match(context)` returns `true` when the rule reads this schema.
+- `convert(context)` returns the `SchemaNode`.
+
+Kubb tries your rules in order, then its own for JSON Schema. The first rule that matches builds the node. In `convert`, two functions hand the work back to Kubb:
+
+| Function                   | Does                                                                                                           |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `next(schema?)`            | Goes on with the rules after this one. Pass a changed copy of the schema to read that copy.                    |
+| `parse({ schema, name? })` | Reads a nested schema, such as the type of a column, from the first rule on.                                   |
+
+This adapter reads `nullable: true`, and the `discriminator` of AsyncAPI, which is the name of a property:
 
 ```typescript [adapterEvents.ts]
-import { defineExtension, type SchemaObject } from 'kubb/kit'
+import { createDiscriminatorRule, defineExtension, type SchemaObject, type SchemaRule } from 'kubb/kit'
+
+type Nullable = { nullable?: boolean }
+
+const nullableRule: SchemaRule = {
+  match: ({ schema }) => 'nullable' in schema,
+  convert: ({ schema, next }) => ({ ...next(), nullable: (schema as Nullable).nullable || undefined }),
+}
+
+const discriminatorRule = createDiscriminatorRule({
+  keyword: 'discriminator',
+  read: (value) => (typeof value === 'string' ? { propertyName: value } : undefined),
+})
 
 export const adapterEvents = defineExtension({
   kind: 'adapter',
   meta: { name: 'events' },
   match: (value) => 'asyncapi' in value,
-  jsonSchema: () => ({
-    ignoreRefSiblings: true,
-    keywords: {
-      discriminator: (value) => (typeof value === 'string' ? { propertyName: value } : undefined),
-    },
-  }),
+  jsonSchema: () => ({ definitions: ['#/components/schemas'] }),
+  rules: () => [nullableRule, discriminatorRule],
   parse({ document, schemas }) {
-    for (const { key, value, pointer } of document.entries<SchemaObject>('#/components/schemas')) {
-      schemas.add({ name: key, schema: value, pointer })
+    for (const { key, value, pointer } of document.entries<{ payload: SchemaObject }>('#/components/messages')) {
+      schemas.add({ name: key, schema: value.payload, pointer: `${pointer}/payload` })
     }
 
     return {}
@@ -145,30 +169,38 @@ export const adapterEvents = defineExtension({
 })
 ```
 
+A schema does not have to be JSON Schema. This rule reads the table of a database, and `parse` reads each column with the same rules:
+
+```typescript [tableRule.ts]
+import { ast, type SchemaRule } from 'kubb/kit'
+
+type Table = { columns: Record<string, { notNull?: boolean }> }
+
+export const tableRule: SchemaRule = {
+  match: ({ schema }) => 'columns' in schema,
+  convert({ schema, name, parse }) {
+    const { columns } = schema as Table
+    const properties = Object.entries(columns).map(([column, value]) =>
+      ast.factory.createProperty({ name: column, required: !!value.notNull, schema: parse({ schema: value }) }),
+    )
+
+    return ast.factory.createSchema({ type: 'object', name, properties })
+  },
+}
+```
+
+Kubb leaves a keyword it does not know to your rules. Without a rule for it, the keyword only describes the schema.
+
+Two helpers cover what several specs share:
+
 ::field-group
 
-:::field{name="definitions" type="Array<string>"}
-Where the spec keeps its named schemas, next to `#/components/schemas`, such as `['#/$defs']`.
+:::field{name="createDiscriminatorRule" type="({ keyword, read, mode?, narrowBase? }) => SchemaRule"}
+Reads a keyword that tells the members of a `oneOf` or `anyOf` apart by one property. `read` turns its value into `{ propertyName?, mapping?, defaultRef? }`. `mapping` gives the `$ref` for each value of the property, and `defaultRef` the one for any other value.
 :::
 
-:::field{name="ignoreRefSiblings" type="boolean" default="false"}
-Ignores the keywords next to a `$ref`, as JSON Schema does up to draft 7.
-:::
-
-:::field{name="keywords.nullable" type="Array<string>"}
-Keywords that allow `null` when they are `true`, such as `['nullable']`.
-:::
-
-:::field{name="keywords.examples" type="Array<string>"}
-Keywords that hold one example, such as `['example']`.
-:::
-
-:::field{name="keywords.annotations" type="Array<string>"}
-Other keywords that only describe a schema, such as `['xml']`.
-:::
-
-:::field{name="keywords.discriminator" type="(value: unknown) => { propertyName?, mapping?, defaultRef? } | undefined"}
-Reads the value of `discriminator`. `mapping` gives the `$ref` for each value of the property, and `defaultRef` the one for any other value.
+:::field{name="plainRefRule" type="SchemaRule"}
+Ignores the keywords next to a `$ref` when it reads the target, as JSON Schema does up to draft 7.
 :::
 
 ::

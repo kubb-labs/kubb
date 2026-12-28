@@ -1,40 +1,42 @@
 import { defaultSchemaOptions } from '@internals/utils'
 import { ast } from '@kubb/ast'
 import { arrayKeywords } from './constants.ts'
-import { acceptAnyValue, isAnnotationMember } from './converters/composition.ts'
-import { isNullable, trackSchemaCopy } from './guards.ts'
-import { createKeywords, type KeywordOptions } from './keywords.ts'
+import { acceptAnyValue } from './converters/composition.ts'
+import { hoistAnnotations, isAnnotationMember, isNullable, trackSchemaCopy } from './guards.ts'
 import { createNode } from './node.ts'
 import type { SchemaOptions } from './options.ts'
 import type { Refs } from './refs.ts'
-import { type ConvertContext, type ParseSchema, schemaRules } from './schemaRules.ts'
+import { type ConvertContext, type ParseSchema, type SchemaRule, schemaRules } from './schemaRules.ts'
 import { createSchemaScanner } from './schemaScanner.ts'
 import { flattenSchema } from './schemaShape.ts'
-import type { SchemaDocument, SchemaObject } from './types.ts'
+import type { SchemaObject } from './types.ts'
 
 /**
- * The name a schema has in the tree, by the `$ref` to it. `get` returns `undefined` when the last part of the ref is the name.
+ * The named schemas of a spec: the ones that get a declaration of their own.
  */
-export type SchemaNames = Pick<ReadonlyMap<string, string>, 'get' | 'has'>
+export type SchemaNames = {
+  /**
+   * The name of the schema a `$ref` points to. `undefined` when the last part of the ref is the name.
+   */
+  get(ref: string): string | undefined
+  /**
+   * Whether a `$ref` points to a named schema. Any other target is read in the place of the `$ref`.
+   */
+  has(ref: string): boolean
+  /**
+   * The `$ref` of the schema with this name.
+   */
+  getRef(name: string): string | undefined
+}
 
 export type SchemaParserOptions = {
-  document: SchemaDocument
   refs: Refs
   names?: SchemaNames
   options?: Partial<SchemaOptions>
   /**
-   * In `'preserve'` mode, a union member whose schema already pins the discriminator to its mapped values stays whole.
-   *
-   * @default 'preserve'
+   * The rules of the adapter. They run before the JSON Schema rules.
    */
-  discriminatorMode?: ConvertContext['discriminatorMode']
-  /**
-   * Keeps keywords next to a `$ref` from changing its target, as in JSON Schema up to draft 7.
-   *
-   * @default false
-   */
-  ignoreRefSiblings?: boolean
-  keywords?: KeywordOptions
+  rules?: ReadonlyArray<SchemaRule>
 }
 
 /**
@@ -50,30 +52,25 @@ function isKeyList(value: unknown): value is Array<string> {
 }
 
 /**
- * Turns the JSON Schemas of one spec into schema nodes: `parse` sends each schema through the ordered
- * `schemaRules` table.
+ * Turns the schemas of one spec into schema nodes: `parse` sends each schema through the rules of the adapter, and then
+ * through the ordered `schemaRules` table.
  *
  * @internal
  */
 export class SchemaParser {
-  readonly #context: Pick<ConvertContext, 'document' | 'refs' | 'names' | 'options' | 'discriminatorMode' | 'ignoreRefSiblings' | 'keywords' | 'parse'>
+  readonly #context: Pick<ConvertContext, 'refs' | 'names' | 'options' | 'parse'>
+  readonly #rules: ReadonlyArray<SchemaRule>
   readonly #scanner = createSchemaScanner()
   // The key lists of the presence checks `#requireKeys` builds, so two entries that check the same keys compare equal.
   readonly #presenceKeys = new WeakMap<ast.SchemaNode, string>()
 
-  constructor({ options, discriminatorMode = 'preserve', ignoreRefSiblings = false, keywords, ...rest }: SchemaParserOptions) {
-    this.#context = {
-      ...rest,
-      discriminatorMode,
-      ignoreRefSiblings,
-      keywords: createKeywords(keywords),
-      options: { ...defaultSchemaOptions, ...options },
-      parse: this.parse,
-    }
+  constructor({ options, rules = [], ...rest }: SchemaParserOptions) {
+    this.#context = { ...rest, options: { ...defaultSchemaOptions, ...options }, parse: this.parse }
+    this.#rules = rules.length ? [...rules, ...schemaRules] : schemaRules
   }
 
   /**
-   * Converts one JSON Schema into a `SchemaNode`, through the first matching rule of `schemaRules`. With a `pointer`, the
+   * Converts one schema into a `SchemaNode`, through the first rule that matches. With a `pointer`, the
    * node and what it holds know their place in the spec, so a problem shows the line.
    */
   parse: ParseSchema = ({ schema, name, pointer }) => {
@@ -102,7 +99,7 @@ export class SchemaParser {
       return this.parse({ schema: open, name })
     }
 
-    return this.#convert({ schema, name })
+    return this.#convert({ schema: hoistAnnotations(schema), name })
   }
 
   /**
@@ -113,19 +110,33 @@ export class SchemaParser {
   }
 
   #convert({ schema, name }: { schema: SchemaObject; name?: string | null }): ast.SchemaNode {
-    const { keywords } = this.#context
-    const nullable = isNullable(schema, keywords) || undefined
-    const defaultValue = schema.default === null && nullable ? undefined : schema.default
-    const type = Array.isArray(schema.type) ? (schema.type.find((t) => t !== 'null') ?? schema.type[0]) : schema.type
-
-    const context: ConvertContext = { ...this.#context, schema, name, nullable, defaultValue, type }
-
-    const rule = schemaRules.find((entry) => entry.match(context))
-    const node = rule ? rule.convert(context) : createNode(context, { type: context.options.emptySchemaType as ast.ScalarSchemaType })
+    const node = this.#next({ schema, name, index: 0 })
 
     // `allOf` members that hold only annotations and `if`/`then`/`else` are not parsed as members, so read their conditionals here.
-    const annotationMembers = Array.isArray(schema.allOf) ? (schema.allOf as Array<SchemaObject>).filter((member) => isAnnotationMember(member, keywords)) : []
+    const annotationMembers = Array.isArray(schema.allOf) ? schema.allOf.filter(isAnnotationMember) : []
     return this.#withConditionals(node, [schema, ...annotationMembers])
+  }
+
+  // Converts `schema` with the first rule from `index` on that matches. `next` of that rule goes on with the rules after it.
+  #next({ schema, name, index }: { schema: SchemaObject; name?: string | null; index: number }): ast.SchemaNode {
+    const rules = this.#rules
+    const nullable = isNullable(schema) || undefined
+    const defaultValue = schema.default === null && nullable ? undefined : schema.default
+    const type = Array.isArray(schema.type) ? (schema.type.find((t) => t !== 'null') ?? schema.type[0]) : schema.type
+    let at = index
+    const next: ConvertContext['next'] = (changed = schema) => {
+      if (changed !== schema) trackSchemaCopy({ copy: changed, source: schema })
+
+      return this.#next({ schema: changed, name, index: at + 1 })
+    }
+    const context: ConvertContext = { ...this.#context, schema, name, nullable, defaultValue, type, next }
+
+    for (; at < rules.length; at++) {
+      const rule = rules[at]!
+      if (rule.match(context)) return rule.convert(context)
+    }
+
+    return createNode(context, { type: context.options.emptySchemaType as ast.ScalarSchemaType })
   }
 
   #requireKeys(keys: Array<string>): ast.SchemaNode {

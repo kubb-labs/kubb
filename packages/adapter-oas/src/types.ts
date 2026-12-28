@@ -22,6 +22,7 @@ export type DiscriminatorObject = {
 export type SchemaObject = JsonSchema<{
   discriminator?: DiscriminatorObject
   example?: unknown
+  externalDocs?: unknown
   nullable?: boolean
   xml?: unknown
   /**

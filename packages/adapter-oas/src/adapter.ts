@@ -1,9 +1,9 @@
-import { defaultSchemaOptions, getExternalDocs, isReference, memo, pickExtensions, pickStrings } from '@internals/utils'
+import { defaultSchemaOptions, escapePointerToken, getExternalDocs, isReference, memo, pickExtensions, pickStrings, SCHEMA_REF_PREFIX } from '@internals/utils'
 import { ast, createRefs, defineExtension, Diagnostics, macroCamelCasePathParams, macroRootEnums } from '@kubb/kit'
-import type { AdapterContext, Refs } from '@kubb/kit'
+import type { AdapterContext, Refs, SchemaNames } from '@kubb/kit'
 import { compatibility } from '../kubb-extension.json'
 import { version } from '../package.json'
-import { openApiKeywords } from './keywords.ts'
+import { createRules } from './rules.ts'
 import { upgradeDocument, validateDocument, validateDocumentInWorker } from './load/normalize.ts'
 import { getSchemas, type GetSchemasResult } from './model/components.ts'
 import { toAuthSchemes } from './model/security.ts'
@@ -22,14 +22,24 @@ export const adapterOasName = 'oas' satisfies AdapterOas['name']
 
 type SpecContext = Pick<AdapterContext<AdapterOas>, 'document' | 'options'>
 
-const componentsByDocument = new WeakMap<SpecContext['document'], GetSchemasResult & { refs: Refs }>()
+type Components = GetSchemasResult & { refs: Refs; names: SchemaNames }
+
+const componentsByDocument = new WeakMap<SpecContext['document'], Components>()
 
 // Kit asks for the names before `parse` runs, so both share one result.
-function getComponents({ document, options }: SpecContext): GetSchemasResult & { refs: Refs } {
+function getComponents({ document, options }: SpecContext): Components {
   return memo(componentsByDocument, document, () => {
     const refs = createRefs(document.value)
+    const components = getSchemas(document.value, options, refs)
+    const { renames } = components
+    // Every schema under `components.schemas` gets a declaration of its own, under its key or the name in `renames`.
+    const names: SchemaNames = {
+      get: (ref) => renames.get(ref),
+      has: (ref) => ref.startsWith(SCHEMA_REF_PREFIX) || renames.has(ref),
+      getRef: (name) => `${SCHEMA_REF_PREFIX}${escapePointerToken(name)}`,
+    }
 
-    return { ...getSchemas(document.value, options, refs), refs }
+    return { ...components, refs, names }
   })
 }
 
@@ -218,13 +228,8 @@ export const adapterOas = defineExtension<AdapterOas>({
   match: (value) => 'openapi' in value || 'swagger' in value,
   upgrade: upgradeDocument,
   validate: ({ document, throwOnError }) => validateDocument(document.value, { throwOnError }),
-  jsonSchema: (context) => ({
-    keywords: openApiKeywords,
-    ignoreRefSiblings: isLegacyDocument(context.document.value),
-    discriminatorMode: context.options.discriminator,
-    names: getComponents(context).renames,
-    refs: getComponents(context).refs,
-  }),
+  jsonSchema: (context) => ({ names: getComponents(context).names, refs: getComponents(context).refs }),
+  rules: ({ document, options }) => createRules({ isLegacy: isLegacyDocument(document.value), discriminator: options.discriminator }),
   parse({ document, options, schemas, waitUntil }) {
     if (options.validate) waitUntil(validateDocumentInWorker(document.value))
 

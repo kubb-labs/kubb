@@ -1,8 +1,8 @@
-import { pickExtensions, SCHEMA_REF_PREFIX } from '@internals/utils'
+import { pickExtensions } from '@internals/utils'
 import { ast } from '@kubb/ast'
 import { Diagnostics } from '@kubb/core'
 import { enumDescriptionKeys, enumExtensionKeys, getFormatType, numericFormats } from '../constants.ts'
-import { isComponentSchema } from '../guards.ts'
+import { getNamedRef } from '../guards.ts'
 import { createNode } from '../node.ts'
 import type { ConvertContext } from '../schemaRules.ts'
 import { resolveDateTypeValue } from '../schemaShape.ts'
@@ -191,7 +191,7 @@ function getEnumPrimitive(type: string | undefined, values: Array<string | numbe
 /**
  * Converts an `enum` schema into an `EnumSchemaNode`.
  */
-export function convertEnum({ schema, name, nullable, keywords, type, parse }: ConvertContext): ast.SchemaNode {
+export function convertEnum({ schema, name, nullable, type, parse }: ConvertContext): ast.SchemaNode {
   if (type === 'array') {
     return parse({ schema: normalizeArrayEnum(schema), name })
   }
@@ -212,7 +212,7 @@ export function convertEnum({ schema, name, nullable, keywords, type, parse }: C
   const uniqueValues = [...new Set(filteredValues)]
   const primitive = getEnumPrimitive(type, uniqueValues)
 
-  const ctx = { schema, name, keywords, nullable: enumNullable as true | undefined, defaultValue: enumDefault }
+  const ctx = { schema, name, nullable: enumNullable as true | undefined, defaultValue: enumDefault }
 
   const extensionKey = enumExtensionKeys.find((key) => key in schema)
   const descriptionKey = enumDescriptionKeys.find((key) => key in schema)
@@ -326,17 +326,17 @@ export function inferType(schema: SchemaObject): 'string' | 'number' | undefined
  * `KUBB_INFERRED_TYPE` naming the schema.
  */
 export function convertInferred(context: ConvertContext): ast.SchemaNode {
-  const { schema, name, document } = context
+  const { schema, name, names, refs } = context
   const type = inferType(schema) ?? 'string'
-  const isComponent = isComponentSchema({ document, name, schema })
-  const subject = isComponent ? `Schema "${name}"` : name ? `Inline schema "${name}"` : 'An inline schema'
+  const pointer = getNamedRef({ names, refs, name, schema })
+  const subject = pointer ? `Schema "${name}"` : name ? `Inline schema "${name}"` : 'An inline schema'
 
   Diagnostics.report({
     code: Diagnostics.code.inferredType,
     severity: 'warning',
     message: `${subject} has no \`type\`, so Kubb reads it as a ${type} from its keywords.`,
     help: `Add \`type: ${type}\` to the schema.`,
-    ...(isComponent && { location: { kind: 'schema', pointer: `${SCHEMA_REF_PREFIX}${name}` } }),
+    ...(pointer && { location: { kind: 'schema', pointer } }),
   })
 
   return type === 'string' ? convertString(context) : convertNumeric(context, 'number')

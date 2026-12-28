@@ -2,6 +2,7 @@ import type { PossiblePromise } from '@internals/utils'
 import { ast, type InputNode, type Macro } from '@kubb/ast'
 import { Diagnostics } from '@kubb/core'
 import type { Adapter, AdapterType, AdapterParseOptions, AdapterParseResult, AdapterSource, AdapterValidateOptions, ExtensionMeta, Harness } from '@kubb/core'
+import type { SchemaRule } from '../schema/schemaRules.ts'
 import { type AdapterSchemas, createSchemas, type JsonSchemaOptions } from '../schema/schemas.ts'
 import { loadCustom, loadDocument } from './bundle.ts'
 import { type AdapterDocument, createDocument } from './document.ts'
@@ -44,9 +45,28 @@ export type AdapterDefinition<T extends AdapterType = AdapterType> = {
    */
   upgrade?(value: Record<string, unknown>): PossiblePromise<T['document']>
   /**
-   * Tells how the spec writes JSON Schema, such as the keywords it adds. `schemas` then reads them.
+   * Tells where the spec keeps its named schemas. `schemas` then finds them.
    */
   jsonSchema?(context: Pick<AdapterContext<T>, 'document' | 'options'>): JsonSchemaOptions
+  /**
+   * Lists the rules that read what JSON Schema does not have: a keyword the spec adds, or a schema in another form.
+   * `schemas` tries them before the JSON Schema rules of Kubb.
+   *
+   * @example
+   * ```ts
+   * rules: () => [
+   *   {
+   *     match: ({ schema }) => 'nullable' in schema,
+   *     convert({ schema, next }) {
+   *       const node = next()
+   *
+   *       return schema.nullable === true ? { ...node, nullable: true } : node
+   *     },
+   *   },
+   * ]
+   * ```
+   */
+  rules?(context: Pick<AdapterContext<T>, 'document' | 'options'>): ReadonlyArray<SchemaRule>
   /**
    * Returns the parts of the `InputNode`: `schemas`, `operations` and `meta`. Schemas from `schemas.add` are added to them,
    * except one with the name of a returned schema, so an adapter can replace it.
@@ -143,8 +163,13 @@ class SpecAdapter<T extends AdapterType> implements Adapter<T> {
     const document = await this.#load({ ...options, sources })
     options.signal?.throwIfAborted()
     const resolvedOptions = this.#resolvedOptions
-    const jsonSchema = this.#definition.jsonSchema?.({ document, options: resolvedOptions })
-    const schemas = createSchemas({ ...jsonSchema, document: document.value as object, options: resolvedOptions })
+    const context = { document, options: resolvedOptions }
+    const schemas = createSchemas({
+      ...this.#definition.jsonSchema?.(context),
+      rules: this.#definition.rules?.(context),
+      document: document.value as object,
+      options: resolvedOptions,
+    })
     const { schemas: returned = [], ...parts } = await this.#definition.parse({ document, options: resolvedOptions, schemas, waitUntil: this.#waitUntil })
     options.signal?.throwIfAborted()
     const names = new Set(returned.map(({ name }) => name))
