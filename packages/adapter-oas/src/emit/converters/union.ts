@@ -27,75 +27,82 @@ function inheritScalarType(members: Array<unknown>, { schema, type }: Pick<Conve
 }
 
 /**
- * Converts a `oneOf` / `anyOf` schema into a `UnionSchemaNode`.
+ * Lists the `oneOf` and `anyOf` members as they apply under their parent: with the parent's scalar type, and with the
+ * property schemas their own `required` keys refer to. From 3.2 a discriminator can add its `defaultMapping` member.
+ */
+function getUnionMembers({ schema, type }: Pick<ConvertContext, 'schema' | 'type'>): Array<unknown> {
+  const members = [...(schema.oneOf ?? []), ...(schema.anyOf ?? [])]
+  const defaultRef = getDefaultMappingRef(typeof schema.discriminator === 'object' ? schema.discriminator : undefined)
+  if (defaultRef && !members.some((member) => isReference(member) && member.$ref === defaultRef)) {
+    members.push({ $ref: defaultRef })
+  }
+
+  return resolveUnionMembers(inheritScalarType(members, { schema, type }), schema.properties ?? {})
+}
+
+/** Parses the keywords next to `oneOf`/`anyOf` as one node when they declare properties. */
+function parseSharedProperties({ schema, name, parse }: Pick<ConvertContext, 'schema' | 'name' | 'parse'>): ast.SchemaNode | undefined {
+  if (!schema.properties) return undefined
+  const { oneOf: _oneOf, anyOf: _anyOf, discriminator: _discriminator, ...shared } = schema
+
+  return parse({ schema: shared as SchemaObject, name })
+}
+
+/** Creates an object that requires the `required` keys next to `oneOf`/`anyOf` that no property declares. */
+function createRequiredKeys(schema: SchemaObject): ast.SchemaNode | undefined {
+  const keys = (Array.isArray(schema.required) ? schema.required : []).filter((key) => !Object.hasOwn(schema.properties ?? {}, key))
+  if (!keys.length) return undefined
+
+  return ast.factory.createSchema({
+    type: ast.schema.types.object,
+    properties: keys.map((name) => ast.factory.createProperty({ name, required: true, schema: ast.factory.createSchema({ type: ast.schema.types.unknown }) })),
+  })
+}
+
+/** Converts a union with a sibling `enum`, which restricts the union too, into an intersection of both. */
+function convertUnionWithEnum(context: ConvertContext): ast.SchemaNode {
+  const { enum: values, ...union } = context.schema
+  const enumSchema: SchemaObject = { type: union.type, enum: values }
+  const members = [convertUnion({ ...context, schema: union }), context.parse({ schema: enumSchema })]
+
+  return createNode(context, { type: ast.schema.types.intersection, members })
+}
+
+/**
+ * Converts a `oneOf` / `anyOf` schema into a `UnionSchemaNode`, intersected with the properties and
+ * `required` keys next to it.
  */
 export function convertUnion(context: ConvertContext): ast.SchemaNode {
-  if (context.schema.enum?.length) {
-    const { enum: values, ...union } = context.schema
-    // A sibling `enum` restricts the union too.
-    const enumSchema: SchemaObject = { type: union.type, enum: values }
-    const members = [convertUnion({ ...context, schema: union }), context.parse({ schema: enumSchema })]
-    return createNode(context, { type: ast.schema.types.intersection, members })
-  }
+  const { schema, name, parse, refs, discriminatorMode } = context
+  if (schema.enum?.length) return convertUnionWithEnum(context)
   const annotatedEnum = convertAnnotatedEnum(context)
   if (annotatedEnum) return annotatedEnum
-  const { schema, name, nullable, defaultValue, parse, refs } = context
-  const ctx = { schema, name, nullable, defaultValue }
+
   const discriminator = isDiscriminator(schema) ? schema.discriminator : undefined
-  const declaredMembers = [...(schema.oneOf ?? []), ...(schema.anyOf ?? [])]
-  // From 3.2 `propertyName` is optional, and a discriminator with only `defaultMapping` still adds that member.
-  const defaultRef = getDefaultMappingRef(typeof schema.discriminator === 'object' ? schema.discriminator : undefined)
-  const allMembers =
-    defaultRef && !declaredMembers.some((member) => isReference(member) && member.$ref === defaultRef)
-      ? [...declaredMembers, { $ref: defaultRef }]
-      : declaredMembers
-  const unionMembers = resolveUnionMembers(inheritScalarType(allMembers, context), schema.properties ?? {})
-  const strategy: 'one' | 'any' = schema.oneOf ? 'one' : 'any'
-  const explicitDiscriminatorPropertyName = discriminator?.propertyName
-  const { oneOf: _o, anyOf: _a, discriminator: _d, ...memberBaseSchema } = schema
-  const sharedPropertiesNode = schema.properties ? parse({ schema: memberBaseSchema as SchemaObject, name }) : undefined
-  const missingRequired = (Array.isArray(schema.required) ? schema.required : []).filter((key) => !Object.hasOwn(schema.properties ?? {}, key))
+  const unionMembers = getUnionMembers(context)
+  const sharedPropertiesNode = parseSharedProperties(context)
+  const members = discriminator
+    ? narrowUnionMembers({
+        unionMembers,
+        discriminator,
+        discriminatorMode,
+        sharedPropertiesNode,
+        parentType: propertyTypeOf({ schema, propertyName: discriminator.propertyName, refs }),
+        parse,
+        name,
+        refs,
+      })
+    : unionMembers.map((member) => parse({ schema: member as SchemaObject, name }))
 
-  if (sharedPropertiesNode || discriminator || missingRequired.length) {
-    const members = narrowUnionMembers({
-      unionMembers,
-      discriminator,
-      discriminatorMode: context.discriminatorMode,
-      sharedPropertiesNode,
-      parentType: discriminator && propertyTypeOf({ schema, propertyName: discriminator.propertyName, refs }),
-      parse,
-      name,
-      refs,
-    })
-    const unionNode = createNode(ctx, {
-      type: ast.schema.types.union,
-      strategy,
-      members,
-      discriminatorPropertyName: explicitDiscriminatorPropertyName ?? ast.schema.inferDiscriminator(members),
-    })
-
-    const requiredProperties = missingRequired.map((name) =>
-      ast.factory.createProperty({ name, required: true, schema: ast.factory.createSchema({ type: ast.schema.types.unknown }) }),
-    )
-    const siblings = sharedPropertiesNode ? [sharedPropertiesNode] : []
-    if (requiredProperties.length) {
-      siblings.push(ast.factory.createSchema({ type: ast.schema.types.object, properties: requiredProperties }))
-    }
-
-    if (!siblings.length) {
-      return unionNode
-    }
-
-    return createNode(ctx, { type: ast.schema.types.intersection, members: [unionNode, ...siblings] })
-  }
-
-  const members = unionMembers.map((s) => parse({ schema: s as SchemaObject, name }))
-  const unionNode = createNode(ctx, {
+  const unionNode = createNode(context, {
     type: ast.schema.types.union,
-    strategy,
+    strategy: schema.oneOf ? 'one' : 'any',
     members,
-    discriminatorPropertyName: explicitDiscriminatorPropertyName ?? ast.schema.inferDiscriminator(members),
+    discriminatorPropertyName: discriminator?.propertyName ?? ast.schema.inferDiscriminator(members),
   })
+  const siblings = [sharedPropertiesNode, createRequiredKeys(schema)].filter((node) => node !== undefined)
+  if (siblings.length) return createNode(context, { type: ast.schema.types.intersection, members: [unionNode, ...siblings] })
+  if (discriminator) return unionNode
 
   return ast.macro.apply(unionNode, [macroDedupeUnion], { depth: 'shallow' })
 }

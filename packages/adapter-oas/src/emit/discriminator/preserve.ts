@@ -1,8 +1,8 @@
 import { ast, enumPrimitive, macroDiscriminatorEnum } from '@kubb/kit'
 import { SCHEMA_REF_PREFIX } from '../../constants.ts'
-import { isComponentSchema, isDiscriminator, isReference } from '../../oas.ts'
+import { isDiscriminator, isNamedSchema, isReference } from '../../oas.ts'
 import type { Refs } from '../../refs.ts'
-import type { AdapterOas, DiscriminatorObject, Document, ReferenceObject, SchemaObject } from '../../types.ts'
+import type { AdapterOas, DiscriminatorObject, ReferenceObject, SchemaObject } from '../../types.ts'
 import type { ParseFn } from '../parseSchema.ts'
 
 export type DiscriminatorValue = string | number | boolean
@@ -38,15 +38,15 @@ export function includeOwnName({
   propertyType,
   schema,
   name,
-  document,
+  definitions,
 }: {
   keys: Array<string>
   propertyType: unknown
   schema: SchemaObject
   name: string | null | undefined
-  document: Document
+  definitions: Record<string, unknown> | undefined
 }): Array<string> {
-  if (!name || keys.includes(name) || !isComponentSchema({ document, name, schema })) return keys
+  if (!name || keys.includes(name) || !isNamedSchema({ definitions, name, schema })) return keys
   if (propertyType !== undefined && propertyType !== 'string') return keys
   if (declaresValues(schema.properties?.[schema.discriminator?.propertyName as string])) return keys
 
@@ -124,6 +124,13 @@ function isReplacedParent({
 }
 
 /**
+ * Follows one `$ref`, and returns any other value as is. It does not report a missing target, which is no error in a lookup.
+ */
+function lookUp(value: unknown, refs: Refs): SchemaObject | null | undefined {
+  return isReference(value) ? refs.resolve<SchemaObject>(value.$ref, { report: false }) : (value as SchemaObject | undefined)
+}
+
+/**
  * Reads the declared `type` of `propertyName` on a schema, following `$ref`s and `allOf` members.
  * A nullable array such as `['integer', 'null']` reads as its one non-null type.
  */
@@ -138,17 +145,14 @@ export function propertyTypeOf({
   refs: Refs
   seen?: Set<string>
 }): unknown {
-  const deref = (value: SchemaObject | ReferenceObject | undefined) =>
-    value && isReference(value) ? refs.resolve<SchemaObject>(value.$ref, { report: false }) : value
-
   if (schema && isReference(schema)) {
     if (seen.has(schema.$ref)) return undefined
     seen.add(schema.$ref)
   }
 
-  const resolved = deref(schema) as SchemaObject | undefined
+  const resolved = lookUp(schema, refs)
   const type =
-    (deref(resolved?.properties?.[propertyName] as SchemaObject | ReferenceObject | undefined) as SchemaObject | undefined)?.type ??
+    lookUp(resolved?.properties?.[propertyName], refs)?.type ??
     resolved?.allOf?.map((member) => propertyTypeOf({ schema: member as SchemaObject | ReferenceObject, propertyName, refs, seen })).find(Boolean)
   const nonNull = Array.isArray(type) ? type.filter((t) => t !== 'null') : []
 
@@ -290,8 +294,7 @@ export function removeInheritedDiscriminator({
  * or primitive member keeps its own type instead of an intersection no value can satisfy.
  */
 function isObjectLike(member: unknown, refs: Refs): boolean {
-  const schema = isReference(member) ? refs.resolve<SchemaObject>(member.$ref, { report: false }) : (member as SchemaObject | undefined)
-  const type = schema?.type
+  const type = lookUp(member, refs)?.type
   if (type === undefined) return true
 
   return Array.isArray(type) ? type.includes('object') : type === 'object'
@@ -434,6 +437,108 @@ function intersect(slices: Array<Array<DiscriminatorValue | null>>): Array<Discr
   return pinned.reduce((acc, values) => acc.filter((value) => values.includes(value)), pinned[0] ?? [])
 }
 
+/** Whether a property schema allows only literal values. The nullable form `anyOf: [{ enum }, { type: 'null' }]` does too. */
+function pinsLiterals(property: SchemaObject | null | undefined): boolean {
+  if (!property) return false
+  const pins = (schema: SchemaObject) => Array.isArray(schema.enum) || schema.const !== undefined
+  if (pins(property)) return true
+  const members = ((property.anyOf ?? property.oneOf ?? []) as Array<SchemaObject>).filter((member) => member.type !== 'null')
+
+  return members.length > 0 && members.every(pins)
+}
+
+/** Whether the schema, or a schema it composes, pins `propertyName` to literal values. `seen` holds the `$ref`s already followed. */
+function pinsProperty({ schema, propertyName, refs, seen }: { schema: unknown; propertyName: string; refs: Refs; seen: Set<string> }): boolean {
+  if (isReference(schema)) {
+    if (seen.has(schema.$ref)) return false
+    seen.add(schema.$ref)
+  }
+  const target = lookUp(schema, refs)
+  if (!target) return false
+  if (pinsLiterals(lookUp(target.properties?.[propertyName], refs))) return true
+  const composed = target.allOf ?? target.oneOf ?? target.anyOf ?? []
+
+  return composed.some((member) => pinsProperty({ schema: member, propertyName, refs, seen }))
+}
+
+export type NarrowOptions = {
+  discriminator: DiscriminatorObject
+  discriminatorMode: AdapterOas['resolvedOptions']['discriminator']
+  sharedPropertiesNode: ast.SchemaNode | undefined
+  parentType?: unknown
+  parse: ParseFn
+  name: string | null | undefined
+  refs: Refs
+}
+
+/**
+ * Returns the discriminator values that select `member`: its keys in `mapping`, or its schema name when there is no
+ * `mapping`. The default member accepts every value outside `mapping`, so it has none.
+ */
+function getDiscriminatorKeys({ member, discriminator, refs }: { member: unknown } & Pick<NarrowOptions, 'discriminator' | 'refs'>): Array<string> {
+  if (!isReference(member) || member.$ref === getDefaultMappingRef(discriminator)) return []
+  if (discriminator.mapping) return findDiscriminators({ mapping: discriminator.mapping, ref: member.$ref })
+  const name = ast.ref.getName(member.$ref)
+  if (!name || !refs.resolve(member.$ref, { report: false })) return []
+
+  // Two different literals on one property collapse it to `never`, so a member that pins its own value keeps it.
+  return pinsProperty({ schema: member, propertyName: discriminator.propertyName, refs, seen: new Set() }) ? [] : [name]
+}
+
+/** Whether the member allows only values that `mapping` gives it. */
+function isPinnedTo({ node, propertyName, values }: { node: ast.SchemaNode; propertyName: string; values: Array<DiscriminatorValue> }): boolean {
+  const pinned = memberValues(node, propertyName).filter((value) => value !== null)
+
+  return pinned.length > 0 && pinned.every((value) => values.includes(value))
+}
+
+/** Creates the object that pins the discriminator, from the property the union declares when there is one. */
+function createMemberDiscriminant({
+  sharedPropertiesNode,
+  propertyName,
+  values,
+  memberOf,
+}: {
+  sharedPropertiesNode: ast.SchemaNode | undefined
+  propertyName: string
+  values: Array<DiscriminatorValue>
+  memberOf: ast.RefSchemaNode | undefined
+}): ast.SchemaNode {
+  const narrowed =
+    sharedPropertiesNode && ast.macro.apply(sharedPropertiesNode, [macroDiscriminatorEnum({ propertyName, values, memberOf })], { depth: 'shallow' })
+  const property = ast.schema.narrow(narrowed, 'object')?.properties.find((entry) => entry.name === propertyName)
+  if (!property) return createDiscriminantNode({ propertyName, values, memberOf })
+
+  return ast.factory.createSchema({ type: 'object', primitive: 'object', properties: [property] })
+}
+
+/** Parses one union member, and intersects it with its discriminant when the discriminator selects it by value. */
+function narrowMember({
+  member,
+  discriminator,
+  discriminatorMode,
+  sharedPropertiesNode,
+  parentType,
+  parse,
+  name,
+  refs,
+}: NarrowOptions & { member: unknown }): ast.SchemaNode {
+  const { propertyName, mapping } = discriminator
+  const node = parse({ schema: member as SchemaObject, name })
+  const keys = getDiscriminatorKeys({ member, discriminator, refs })
+  if (!keys.length || !isObjectLike(member, refs)) return node
+
+  const values = typedKeys({ keys, propertyType: propertyTypeOf({ schema: member as ReferenceObject, propertyName, refs }) ?? parentType })
+  const isPreserve = discriminatorMode === 'preserve'
+  if (isPreserve && mapping && isPinnedTo({ node, propertyName, values })) return requireDiscriminator({ node, propertyName, parse, refs })
+  const memberOf = isPreserve ? findEnumMemberOf({ nodes: [node], propertyName, values }) : undefined
+
+  return ast.factory.createSchema({
+    type: 'intersection',
+    members: [node, createMemberDiscriminant({ sharedPropertiesNode, propertyName, values, memberOf })],
+  })
+}
+
 /**
  * Narrows each `oneOf`/`anyOf` member with its discriminant value, intersecting the member's own
  * node with either the shared-properties slice carrying that value, or a synthetic discriminant
@@ -443,131 +548,8 @@ function intersect(slices: Array<Array<DiscriminatorValue | null>>): Array<Discr
  * In `preserve` mode, a member that already pins the discriminator to its mapped values is returned
  * unchanged, since a named TypeScript enum intersected with the same literal is `never`.
  */
-export function narrowUnionMembers({
-  unionMembers,
-  discriminator,
-  discriminatorMode,
-  sharedPropertiesNode,
-  parentType,
-  parse,
-  name,
-  refs,
-}: {
-  unionMembers: Array<unknown>
-  discriminator: DiscriminatorObject | undefined
-  discriminatorMode: AdapterOas['resolvedOptions']['discriminator']
-  sharedPropertiesNode: ast.SchemaNode | undefined
-  parentType?: unknown
-  parse: ParseFn
-  name: string | null | undefined
-  refs: Refs
-}): Array<ast.SchemaNode> {
-  function pickDiscriminatorPropertyNode(node: ast.SchemaNode, propertyName: string): ast.SchemaNode | null {
-    const objectNode = ast.schema.narrow(node, 'object')
-    const discriminatorProperty = objectNode?.properties?.find((property) => property.name === propertyName)
-
-    if (!discriminatorProperty) {
-      return null
-    }
-
-    return ast.factory.createSchema({
-      type: 'object',
-      primitive: 'object',
-      properties: [discriminatorProperty],
-    })
-  }
-
-  function implicitDiscriminantValue(member: unknown): string | null {
-    if (!discriminator || discriminator.mapping || !isReference(member)) return null
-    const value = ast.ref.getName(member.$ref)
-    if (!value) return null
-    // Silent walk — the reporting resolve() would flag missing refs as errors during speculative lookup.
-    const variant = refs.resolve<SchemaObject>(member.$ref, { report: false })
-    if (!variant) return null
-
-    const propertyName = discriminator.propertyName
-    // Intersecting two different literals on the same property collapses it to `never`,
-    // so skip folding the implicit name when the variant already pins the discriminator.
-    const seen = new Set([member.$ref])
-
-    /** Whether the variant, or a schema it composes, pins the discriminator property to literal values. */
-    function constrains(v: SchemaObject): boolean {
-      const prop = v.properties?.[propertyName]
-      const resolved = prop && isReference(prop) ? refs.resolve<SchemaObject>(prop.$ref, { report: false }) : (prop as SchemaObject | undefined)
-      const pins = (candidate: SchemaObject) => Array.isArray(candidate.enum) || candidate.const !== undefined
-      // The OpenAPI 3.1 nullable form `anyOf: [{ enum }, { type: 'null' }]` pins the value, a plain `string` member does not.
-      const members = ((resolved?.anyOf ?? resolved?.oneOf ?? []) as Array<SchemaObject>).filter((member) => member.type !== 'null')
-      if (resolved && (pins(resolved) || (members.length > 0 && members.every(pins)))) return true
-      const composition = v.allOf ?? v.oneOf ?? v.anyOf
-      if (!composition) return false
-
-      return composition.some((m) => {
-        if (!isReference(m)) return constrains(m as SchemaObject)
-        if (seen.has(m.$ref)) return false
-        seen.add(m.$ref)
-        const r = refs.resolve<SchemaObject>(m.$ref, { report: false })
-        return r ? constrains(r) : false
-      })
-    }
-
-    return constrains(variant) ? null : value
-  }
-
-  function findMemberOf({ node, values }: { node: ast.SchemaNode; values: Array<DiscriminatorValue> }): ast.RefSchemaNode | undefined {
-    if (discriminatorMode !== 'preserve' || !discriminator) return undefined
-
-    return findEnumMemberOf({ nodes: [node], propertyName: discriminator.propertyName, values })
-  }
-
-  function isPinnedToMapping({ node, values }: { node: ast.SchemaNode; values: Array<DiscriminatorValue> }): boolean {
-    if (discriminatorMode !== 'preserve' || !discriminator) return false
-    const pinned = memberValues(node, discriminator.propertyName).filter((value) => value !== null)
-
-    return pinned.length > 0 && pinned.every((value) => values.some((mapped) => mapped === value))
-  }
-
-  const defaultRef = getDefaultMappingRef(discriminator)
-
-  return unionMembers.map((s) => {
-    const ref = isReference(s) ? s.$ref : undefined
-    // The default member accepts every value outside `mapping`, so it is never narrowed.
-    const isDefault = ref !== undefined && ref === defaultRef
-    const mappedValues = isDefault ? [] : findDiscriminators({ mapping: discriminator?.mapping, ref })
-    const implicitValue = mappedValues.length || isDefault ? null : implicitDiscriminantValue(s)
-    const propertyType = propertyTypeOf({ schema: s as SchemaObject, propertyName: discriminator?.propertyName ?? '', refs }) ?? parentType
-    const discriminatorValues = typedKeys({ keys: mappedValues.length ? mappedValues : implicitValue ? [implicitValue] : [], propertyType })
-    const memberNode = parse({ schema: s as SchemaObject, name })
-
-    if (!discriminatorValues.length || !discriminator || !isObjectLike(s, refs)) {
-      return memberNode
-    }
-    if (mappedValues.length > 0 && isPinnedToMapping({ node: memberNode, values: discriminatorValues })) {
-      return requireDiscriminator({ node: memberNode, propertyName: discriminator.propertyName, parse, refs })
-    }
-
-    const memberOf = findMemberOf({ node: memberNode, values: discriminatorValues })
-    const narrowedDiscriminatorNode = sharedPropertiesNode
-      ? pickDiscriminatorPropertyNode(
-          ast.macro.apply(sharedPropertiesNode, [macroDiscriminatorEnum({ propertyName: discriminator.propertyName, values: discriminatorValues, memberOf })], {
-            depth: 'shallow',
-          }),
-          discriminator.propertyName,
-        )
-      : undefined
-
-    return ast.factory.createSchema({
-      type: 'intersection',
-      members: [
-        memberNode,
-        narrowedDiscriminatorNode ??
-          createDiscriminantNode({
-            propertyName: discriminator.propertyName,
-            values: discriminatorValues,
-            memberOf,
-          }),
-      ],
-    })
-  })
+export function narrowUnionMembers({ unionMembers, ...options }: NarrowOptions & { unionMembers: Array<unknown> }): Array<ast.SchemaNode> {
+  return unionMembers.map((member) => narrowMember({ member, ...options }))
 }
 
 /**

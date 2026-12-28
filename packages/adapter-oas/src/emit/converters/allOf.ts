@@ -1,5 +1,5 @@
 import { ast, mergeAdjacentObjectsLazy } from '@kubb/kit'
-import { getExternalDocs, isLegacyDocument, isReference, pickExtensions } from '../../oas.ts'
+import { getExternalDocs, isReference, pickExtensions } from '../../oas.ts'
 import type { ReferenceObject, SchemaObject } from '../../types.ts'
 import { createDiscriminantNode, extractDiscriminatedAllOfMembers, findEnumMemberOf, removeInheritedDiscriminator } from '../discriminator/preserve.ts'
 import { createNode } from '../node.ts'
@@ -44,7 +44,7 @@ const singleMemberAnnotations = ['title', 'description', 'deprecated', 'readOnly
  * parent adds structure. Keywords that narrow a plain string, number or array target merge into it. Otherwise the
  * member parses with the parent's annotations on top, such as `allOf: [$ref]` with a description.
  */
-export function convertSingleAllOf({ schema: declared, name, nullable, parse, refs, document }: ConvertContext): ast.SchemaNode | undefined {
+export function convertSingleAllOf({ schema: declared, name, nullable, parse, refs, isLegacy }: ConvertContext): ast.SchemaNode | undefined {
   const schema = mergeAnnotations(declared)
   const [member, ...others] = schema.allOf ?? []
   if (!member || others.length) return undefined
@@ -57,7 +57,7 @@ export function convertSingleAllOf({ schema: declared, name, nullable, parse, re
   }
   if (!isSingleMemberAllOf(schema)) return undefined
 
-  const narrowBase = !isLegacyDocument(document)
+  const narrowBase = !isLegacy
   if (
     narrowBase &&
     extractDiscriminatedAllOfMembers({ allOfMembers: [member as SchemaObject | ReferenceObject], name, refs, narrowBase }).discriminantValues.length
@@ -154,7 +154,7 @@ export function convertAllOf(context: ConvertContext): ast.SchemaNode {
   const { name, nullable, defaultValue, parse, refs, discriminatorMode } = context
   const schema = mergeAnnotations(context.schema)
 
-  const narrowBase = !isLegacyDocument(context.document)
+  const narrowBase = !context.isLegacy
   const { members: discriminatedAllOf, discriminantValues } = extractDiscriminatedAllOfMembers({
     allOfMembers: removeInheritedDiscriminator({ members: schema.allOf as Array<SchemaObject | ReferenceObject>, refs }),
     name,
