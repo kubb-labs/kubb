@@ -1,6 +1,6 @@
 import { escapePointerToken } from '@internals/utils'
 import type { ast } from '@kubb/kit'
-import { collectSiblingProperties } from '../emit/converters/composition.ts'
+import { collectSiblingProperties } from '../emit/converters/siblingProperties.ts'
 import { getBinaryFallbackSchema, isReference, pickExtensions } from '../oas.ts'
 import type { Refs } from '../refs.ts'
 import { scanSchema } from '../schemaDiagnostics.ts'
