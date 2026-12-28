@@ -217,19 +217,13 @@ A package that Kubb or an extension loads at run time is missing or broken.
 
 Code called a helper such as `defineResolver` or `toFilePath` from `@kubb/core` instead of `@kubb/kit` ([Deprecations](/docs/5.x/reference/deprecations#kubb-core)). `@kubb/kit` 5.23.1 does this, so it fails with a newer `@kubb/core`. So does `ctx.driver.getResolver(name)` for a plugin that sets no resolver.
 
-**Fix:** Import from `kubb/kit`. Use `ctx.getResolver(name)` in a template, or `getResolver(name)` from `kubb/kit` elsewhere. For a plugin, run `pnpm update "@kubb/*"`.
+**Fix:** Import from `kubb/kit`. Use `ctx.getResolver(name)` in a template or a hook. For a plugin, run `pnpm update "@kubb/*"`.
 
 ### KUBB_NO_CONTEXT {#kubb-no-context}
 
-A composable ran outside the hook it needs. The message names it.
+A plugin called a [deprecated function](/docs/5.x/reference/deprecations#reading-the-build) outside the hook it needs, or without `defineExtension` from `kubb/kit`. The message names it.
 
-| Composable                         | Runs only in                                                                      |
-| ---------------------------------- | --------------------------------------------------------------------------------- |
-| `useKubb()`, `useConfig()`, `memo` | A plugin hook: `setup`, `kubb:plugin:setup`, a `hooks` map entry, or a visit hook |
-| `useOptions()`                     | `setup` or `kubb:plugin:setup`                                                    |
-| `file()`, `from()`                 | A generator or a printer factory                                                  |
-
-**Fix:** Call it inside that hook, or code it awaits, in a plugin from `kubb/kit`'s `defineExtension`.
+**Fix:** Read the build from the [`ctx`](/docs/5.x/reference/kit/context) argument instead. A deprecated setup function works only in `setup` and `kubb:plugin:setup`, so return its [part](/docs/5.x/reference/kit/plugins#plugin-parts) from `setup`.
 
 ### KUBB_PARSER_FAILED {#kubb-parser-failed}
 
@@ -339,7 +333,7 @@ Schemas that only `$ref` each other form a loop, so Kubb types them as `unknown`
 
 An extension uses an API that Kubb v6 removes. Each build reports it once per extension, and the output stays the same. A list in a plugin's `resolver` option reports it too. A `deprecated` schema in the spec reports the same code as info.
 
-**Fix:** Update the extension. If its latest version still warns, report it to its maintainers. In your own extension, use the replacements for a [plugin](/docs/5.x/reference/deprecations#plugin-setup), or for an [adapter or a parser](/docs/5.x/reference/deprecations#kubb-core). For a list in `resolver`, merge it with [`Resolver.merge`](/docs/5.x/reference/kit/resolvers#resolver-merge). For the info, move off the deprecated schema. To hide all of them, add the code to [`diagnostics.ignore`](/docs/5.x/reference/configuration#diagnostics).
+**Fix:** Update the extension. If its latest version still warns, report it to its maintainers. In your own extension, use the replacements for a [plugin's setup](/docs/5.x/reference/deprecations#plugin-setup), for [reading the build](/docs/5.x/reference/deprecations#reading-the-build), or for an [adapter or a parser](/docs/5.x/reference/deprecations#kubb-core). For a list in `resolver`, merge it with [`Resolver.merge`](/docs/5.x/reference/kit/resolvers#resolver-merge). For the info, move off the deprecated schema. To hide all of them, add the code to [`diagnostics.ignore`](/docs/5.x/reference/configuration#diagnostics).
 
 ### KUBB_DUPLICATE_DISCRIMINATOR {#kubb-duplicate-discriminator}
 

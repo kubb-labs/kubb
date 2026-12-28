@@ -29,7 +29,7 @@ Kubb v6 removes these APIs. They still work in v5, except the resolver, macro an
 | `defineGenerator`, `addGenerator`                                   | `defineTemplate` from `kubb/kit`, returned in [`templates`](#plugin-setup)   |
 | `BuildOutput.driver`                                                | `files`, `input`, `storage`, `kubb.config`                                   |
 | `ctx.driver`                                                        | `schemas`, `getPlugin`, `memo`                                               |
-| `driver.getResolver(name)`                                          | `ctx.getResolver(name)`, or `getResolver` from `kubb/kit`                    |
+| `driver.getResolver(name)`                                          | `ctx.getResolver(name)` in a template or a hook                              |
 | `driver.inputNode`                                                  | `driver.input.node`                                                          |
 | `adapter.document`, `adapter.sources` (last `parse()`)              | The `parse()` result, or a plugin's setup context for `document`             |
 | `Parser.inline` as an `InlineLanguage` object                       | `Parser.inline` as `(files) => InlineResult`                                 |
@@ -62,7 +62,7 @@ v6 types a template's `ctx.printer` as possibly `undefined`, as at runtime witho
 
 ### Plugin setup {#plugin-setup}
 
-A plugin returns one object with its [parts](/docs/5.x/reference/kit/plugins#plugin-parts) from `setup`. The functions below are also deprecated as methods of the setup context, such as `this.addTemplate`, except `setOptions` and `injectFile`. Each build reports one [`KUBB_DEPRECATED`](/docs/5.x/reference/diagnostics#kubb-deprecated) warning per plugin that uses these forms or `definePlugin`.
+A plugin returns one object with its [parts](/docs/5.x/reference/kit/plugins#plugin-parts) from `setup`. The functions below are also deprecated as methods of the setup context, such as `this.addTemplate`, except `setOptions` and `injectFile`. Each build reports one [`KUBB_DEPRECATED`](/docs/5.x/reference/diagnostics#kubb-deprecated) warning per plugin that uses these forms, `definePlugin`, or a function that [reads the build](#reading-the-build).
 
 Kubb reads a returned object as parts when it has `options` or `templates` and every key is the name of a part. If your resolved options look like that, wrap them: `{ options: resolvedOptions }`.
 
@@ -74,6 +74,7 @@ Kubb reads a returned object as parts when it has `options` or `templates` and e
 | `setPrinter(factory)`                                   | `printer: factory`                                                                                       |
 | `addTemplate(template)`                                 | `templates: [template]`                                                                                  |
 | `addTemplate(template, { renderer })`                   | `templates: [template]`, with a template that [calls its renderer](/docs/5.x/reference/jsx#renderers)    |
+| `renderer` on a generator                               | The same                                                                                                 |
 | `addGenerator(generator)`                               | `templates: [template]`, with the generator rewritten as a [template](/docs/5.x/reference/kit/templates) |
 | `provide(name, factory, { priority })`                  | `provides: { [name]: { resolver: factory, priority } }`                                                  |
 | `injectFile(file)`                                      | `files: [file]`                                                                                          |
@@ -94,6 +95,37 @@ Kubb reads a returned object as parts when it has `options` or `templates` and e
 - Kubb merges `options` onto the user's options, so a user option that `options` leaves out stays in `ctx.options`. Returning the resolved options dropped it.
 - `macros` adds to macros that `addMacro` added. `setMacros` replaced them.
 - The `kubb:plugin:setup` hook returns nothing, so move what it registers to `setup`.
+
+### Reading the build {#reading-the-build}
+
+Plugin code reads the build only through [`ctx`](/docs/5.x/reference/kit/context). These functions find the running plugin by themselves:
+
+| Deprecated                                                                | Use instead                                                                                                     |
+| ------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `useKubb()`, `tryUseKubb()`                                               | The `ctx` argument. Pass it to a [helper](/docs/5.x/reference/kit/context#shared-helpers)                       |
+| `useConfig()`                                                             | `ctx.config`                                                                                                    |
+| `useOptions()`                                                            | The first argument of `setup`                                                                                   |
+| `requirePlugin(name)`                                                     | `ctx.requirePlugin(name)`                                                                                       |
+| `getResolver(name)`                                                       | `ctx.getResolver(name)`, or the argument of `resolver` in [`provides`](/docs/5.x/reference/kit/plugins#provide) |
+| `memo(key, fn)`                                                           | `ctx.memo(key, fn)`                                                                                             |
+| `memo.get`, `memo.set`, `memo.has`                                        | `ctx.memo.get`, `ctx.memo.set`, `ctx.memo.has`                                                                  |
+| `file(node)`                                                              | `ctx.file(node)`                                                                                                |
+| `from(source)`                                                            | `ctx.from(source)`, also in the [printer factory](/docs/5.x/reference/kit/plugins#printer)                      |
+| `withContext(ctx, fn)`, `kubbContext`                                     | Nothing. A test calls [`render(node, ctx)`](/docs/5.x/reference/kit/context#in-tests)                           |
+| `this` in `setup`, a hook, a template's `render`, and the printer factory | The `ctx` argument                                                                                              |
+
+```diff [resolveClientOperation.ts]
+- import { useKubb } from 'kubb/kit'
+-
+- export function resolveClientOperation(node) {
+-   const { resolver } = useKubb()
++ export function resolveClientOperation({ ctx, node }) {
++   const { resolver } = ctx
+```
+
+- Nothing warns about `this`. In a [resolver](/docs/5.x/reference/kit/resolvers#resolver-overrides) and in a [printer handler](/docs/5.x/reference/kit/ast#printer-handlers-and-context) it is not the build, so there it stays.
+- `memo(store, key, fn)` and `memo.create` need no build, so they stay.
+- Hooks such as `kubb:plugins:end` get [`ctx`](/docs/5.x/reference/kit/context#hooks) as their last argument.
 
 ## @kubb/ast {#kubb-ast}
 
