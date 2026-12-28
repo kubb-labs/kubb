@@ -65,7 +65,7 @@ export const pluginExample = defineExtension<PluginExample>({
 Kubb skips `false`, `null`, and `undefined`, both as a part and in a list, so a condition fits: `templates: [schemaTemplate, options.operations && operationTemplate]`. Any other wrong value fails with [`KUBB_INVALID_PLUGIN_OPTIONS`](/docs/5.x/reference/diagnostics#kubb-invalid-plugin-options).
 
 > [!NOTE]
-> TypeScript does not report an unknown key in the returned object. Kubb warns about it, and reads the whole object as the plugin's options. It does the same for parts without `options` or `templates`.
+> TypeScript does not report an unknown key in the returned object. Kubb warns about it, and reads the whole object as the plugin's options. Kubb does the same for parts without `options` or `templates`.
 
 ### Printer {#printer}
 

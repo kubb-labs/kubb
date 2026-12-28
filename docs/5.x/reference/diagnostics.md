@@ -339,7 +339,7 @@ Schemas that only `$ref` each other form a loop, so Kubb types them as `unknown`
 
 An extension uses an API that Kubb v6 removes. Each build reports it once per extension, and the output stays the same. A list in a plugin's `resolver` option reports it too. A `deprecated` schema in the spec reports the same code as info.
 
-**Fix:** Update the extension. If its latest version still warns, report it to its maintainers. In your own extension, use the replacements for a [plugin](/docs/5.x/reference/deprecations#plugin-setup), or for an [adapter or a parser](/docs/5.x/reference/deprecations#kubb-core). For a list in `resolver`, merge it with [`Resolver.merge`](/docs/5.x/reference/kit/resolvers#resolver-merge). For the info, move off the deprecated schema. To hide both, add the code to [`diagnostics.ignore`](/docs/5.x/reference/configuration#diagnostics).
+**Fix:** Update the extension. If its latest version still warns, report it to its maintainers. In your own extension, use the replacements for a [plugin](/docs/5.x/reference/deprecations#plugin-setup), or for an [adapter or a parser](/docs/5.x/reference/deprecations#kubb-core). For a list in `resolver`, merge it with [`Resolver.merge`](/docs/5.x/reference/kit/resolvers#resolver-merge). For the info, move off the deprecated schema. To hide all of them, add the code to [`diagnostics.ignore`](/docs/5.x/reference/configuration#diagnostics).
 
 ### KUBB_DUPLICATE_DISCRIMINATOR {#kubb-duplicate-discriminator}
 
@@ -379,9 +379,9 @@ A plugin wrote a file outside `output.path` and `shared.path`, which `output.cle
 
 ### KUBB_PLUGIN_WARNING {#kubb-plugin-warning}
 
-A plugin called `ctx.warn`. Authors can add a code and location with `Diagnostics.report`.
+A plugin called `ctx.warn`, or its `setup` returned [parts](/docs/5.x/reference/kit/plugins#plugin-parts) that Kubb reads as options. Authors can add a code and location with `Diagnostics.report`.
 
-**Fix:** Adjust the input or the plugin options.
+**Fix:** Adjust the input or the plugin options. In your own plugin, correct the part the message names.
 
 ### KUBB_SHARED_FILE_MISMATCH {#kubb-shared-file-mismatch}
 
