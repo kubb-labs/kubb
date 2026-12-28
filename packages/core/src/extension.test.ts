@@ -165,7 +165,23 @@ describe('defineExtension plugin', () => {
     const driver = await setupDriver([plugin])
 
     expect(driver.memo.get('plugin-object:ready')).toBe(true)
-    expect(driver.plugins.get('plugin-object')?.options).toStrictEqual({ tag: 'pets' })
+    expect(driver.plugins.get('plugin-object')?.options).toMatchObject({ tag: 'pets' })
+  })
+
+  it('fills in the options before the next setup when setup sets none', async () => {
+    const seen: Array<unknown> = []
+    const base = defineExtension({ kind: 'plugin', meta: { name: 'plugin-base' }, setup() {} })({ output: { path: 'base' } })
+    const dependent = defineExtension({
+      kind: 'plugin',
+      meta: { name: 'plugin-dependent' },
+      setup() {
+        seen.push(this.requirePlugin('plugin-base').options)
+      },
+    })()
+
+    await setupDriver([base, dependent])
+
+    expect(seen).toStrictEqual([{ output: { path: 'base', mode: 'directory' }, exclude: [], override: [] }])
   })
 
   it('rejects a setup that returns options in the types', () => {
