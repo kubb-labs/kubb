@@ -331,9 +331,9 @@ Schemas that only `$ref` each other form a loop, so Kubb types them as `unknown`
 
 ### KUBB_DEPRECATED {#kubb-deprecated}
 
-An extension uses an API that Kubb v6 removes. Each finished build reports it once per extension, and the output stays the same. A list in a plugin's `resolver` option reports it too. A `deprecated` schema in the spec reports the same code as info.
+An adapter or a parser is defined with `build`, or a plugin's `resolver` option is a list. Kubb v6 removes both. Each run reports it once per extension, and the output stays the same. A `deprecated` schema in the spec reports the same code as info.
 
-**Fix:** Update the extension. If its latest version still warns, report it to its maintainers. In your own extension, use the replacements for a [plugin's setup](/docs/5.x/reference/deprecations#plugin-setup), for [reading the build](/docs/5.x/reference/deprecations#reading-the-build), for [schema imports](/docs/5.x/reference/deprecations#schema-imports), or for an [adapter or a parser](/docs/5.x/reference/deprecations#kubb-core). For a list in `resolver`, merge it with [`Resolver.merge`](/docs/5.x/reference/kit/resolvers#resolver-merge). For the info, move off the deprecated schema. To hide all of them, add the code to [`diagnostics.ignore`](/docs/5.x/reference/configuration#diagnostics).
+**Fix:** Update the adapter or the parser. If its latest version still warns, report it to its maintainers. In your own adapter or parser, use the [replacements for `build`](/docs/5.x/reference/deprecations#kubb-core). For a list in `resolver`, merge it with [`Resolver.merge`](/docs/5.x/reference/kit/resolvers#resolver-merge). For the info, move off the deprecated schema. Kubb 5.45.0 also reports it for a plugin that uses a deprecated [plugin API](/docs/5.x/reference/deprecations#plugin-setup). Update `kubb` and your `@kubb/*` packages together to stop that warning. To hide all of them, add the code to [`diagnostics.ignore`](/docs/5.x/reference/configuration#diagnostics).
 
 ### KUBB_DUPLICATE_DISCRIMINATOR {#kubb-duplicate-discriminator}
 

@@ -1,4 +1,3 @@
-import { AsyncLocalStorage } from 'node:async_hooks'
 import { ast, type FileNode, type Macro } from '@kubb/ast'
 import { Diagnostics, type KubbPluginSetupContext, type Memo, type PluginName, type PluginVisitContext } from '@kubb/core'
 import { Resolver } from './resolver/resolver.ts'
@@ -17,19 +16,11 @@ export const slot = {
   printer: (name: string) => `${name}:printer`,
   visit: (name: string) => `${name}:visit`,
   walkedSchemas: (name: string) => `${name}:walkedSchemas`,
-  deprecated: (name: string) => `${name}:deprecated`,
   provided: (name: string) => `kit:provide:${name}`,
   fromSchemas: 'kit:from:schemas',
   generatedPaths: 'kit:from:paths',
   schemaPaths: (extname: string) => `file:schemaPaths:${extname}`,
 } as const
-
-/**
- * The name of the plugin whose code runs, when another plugin's hook can call that code, such as a listener or a resolver in
- * `provides`. A deprecated form in it then warns for the plugin that wrote it. The methods of a resolver and macros count for
- * the plugin whose hook runs.
- */
-export const codeOwner = new AsyncLocalStorage<string>()
 
 /**
  * The plugin's own visit context, which core passes as the last argument of a hook. `undefined` for a core before 5.45.0, which
@@ -171,7 +162,7 @@ export function registerProvided({
   }
   const key = slot.provided(name)
   const current = memo.get(key) as Provided | undefined
-  if (!current || priority > current.priority) memo.set(key, { priority, factory: () => codeOwner.run(plugin.name, resolver) })
+  if (!current || priority > current.priority) memo.set(key, { priority, factory: resolver })
 }
 
 /**

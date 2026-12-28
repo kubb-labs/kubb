@@ -68,10 +68,7 @@ type Parts<TFactory extends CorePluginType> = {
   files?: Entry<ReadonlyArray<Entry<UserFileNode>>>
 }
 
-/**
- * The name of a part in {@link PluginParts}.
- */
-export type PartName = keyof Parts<CorePluginType>
+type PartName = keyof Parts<CorePluginType>
 
 /**
  * What `setup` of a plugin returns: its resolved options and everything it registers. Every part is optional, but `options`
@@ -135,10 +132,8 @@ const partShape = {
 
 const partsSchema = z.looseObject(partShape)
 
-/**
- * Every part, in the order the docs and the warnings list them.
- */
-export const partNames = Object.keys(partShape) as Array<PartName>
+// Every part, in the order the docs and the messages list them.
+const partNames = Object.keys(partShape) as Array<PartName>
 
 function isPartName(key: string): key is PartName {
   return Object.hasOwn(partShape, key)
