@@ -23,6 +23,7 @@ import {
   type DeprecatedSetupMethods,
   recordDeprecatedForm,
   reportDeprecatedForms,
+  reportResolverList,
   type ReturnedOptions,
 } from './deprecated.ts'
 import { type OptionsSetup, type PluginParts, registerParts, toCoreSetup } from './setup.ts'
@@ -138,6 +139,7 @@ export const defineExtension = ((definition: { kind: string } & Partial<KitPlugi
       kubb.memo.set(slot.kit(kubb.plugin.name), true)
       // `kubb:plugin:setup` gets this same object, so it sees the methods too.
       const ctx = addSetupMethods(kubb)
+      reportResolverList({ plugin: kubb.plugin.name, options })
       const returned = await definition.setup?.call(ctx, options, ctx)
       if (returned === undefined || returned === null || registerParts({ ctx, returned })) return undefined
 

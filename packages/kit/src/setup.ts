@@ -3,7 +3,7 @@ import type { Macro, UserFileNode } from '@kubb/ast'
 import { Diagnostics, type ExtensionMeta, type ExtensionSetup, type KubbPluginSetupContext, type PluginType as CorePluginType } from '@kubb/core'
 import { type RegisteredTemplate, registerMacros, registerPrinter, registerProvided, registerResolver, registerTemplates } from './composables.ts'
 import type { Resolver } from './resolver/resolver.ts'
-import type { ResolverInput } from './resolver/types.ts'
+import type { ResolverPatch } from './resolver/types.ts'
 import type { PluginType, PrinterFactory, ProvideName, ResolverOf, Template } from './types.ts'
 
 // Kit skips an entry that is `false`, `null` or `undefined`, so a condition fits, such as `[handlers && handlersOperations]`.
@@ -34,9 +34,9 @@ type Parts<TFactory extends CorePluginType> = {
    */
   options?: TFactory['resolvedOptions']
   /**
-   * The plugin's resolver, or a list that is merged from left to right, such as `[resolverZod, options.resolver]`.
+   * The plugin's resolver, such as `Resolver.merge(resolverZod, options.resolver)`, or a patch over the default resolver.
    */
-  resolver?: Entry<ResolverInput<ResolverOf<TFactory>> | ReadonlyArray<Entry<ResolverInput<ResolverOf<TFactory>>>>>
+  resolver?: Entry<ResolverPatch<ResolverOf<TFactory>> | ResolverOf<TFactory>>
   /**
    * Macros with the same `enforce` run in this order. `enforce: 'pre'` macros run first and `enforce: 'post'` macros run last.
    */
@@ -73,7 +73,7 @@ export type PartName = keyof Parts<CorePluginType>
  * setup({ output = { path: 'zod' }, resolver, macros }) {
  *   return {
  *     options: { output },
- *     resolver: [resolverZod, resolver],
+ *     resolver: Resolver.merge(resolverZod, resolver),
  *     macros,
  *     templates: [zodSchema, zodOperation],
  *   }
@@ -99,7 +99,7 @@ function isListOf(value: unknown, fits: (entry: unknown) => boolean): boolean {
 
 const partChecks: Record<PartName, { expected: string; fits: (value: unknown) => boolean }> = {
   options: { expected: 'an object', fits: isRecord },
-  resolver: { expected: 'a resolver or a list of resolvers', fits: (value) => isListOf([value].flat(2), isRecord) },
+  resolver: { expected: 'one resolver, so merge a list with `Resolver.merge`', fits: isRecord },
   macros: { expected: 'a list of macros', fits: (value) => isListOf(value, isRecord) },
   printer: { expected: 'a function', fits: (value) => typeof value === 'function' },
   templates: { expected: 'a list of templates', fits: (value) => isListOf(value, isTemplate) },
@@ -176,8 +176,7 @@ export function registerParts({ ctx, returned }: { ctx: KubbPluginSetupContext; 
   assertParts({ plugin, parts: returned })
   const { options, resolver, macros, printer, templates, provides, files } = returned
 
-  const resolvers = present([resolver].flat(2) as Array<Entry<Resolver>>)
-  if (resolvers.length > 0) registerResolver({ ctx, resolvers })
+  if (resolver) registerResolver({ ctx, resolver })
   for (const [name, provided] of Object.entries<Entry<ProvidedPart>>(provides || {})) {
     if (provided) registerProvided({ ctx, name, ...provided })
   }

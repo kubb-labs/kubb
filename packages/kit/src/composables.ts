@@ -2,6 +2,7 @@ import type { Macro } from '@kubb/ast'
 import { isSetupContext } from '@internals/utils'
 import { Diagnostics, type KubbContext, type KubbPluginSetupContext, type Memo, type PluginName, type RendererFactory, tryUseKubb, useKubb } from '@kubb/core'
 import { Resolver } from './resolver/resolver.ts'
+import type { ResolverInput } from './resolver/types.ts'
 import type { TemplateContext, PrinterFactory, ProvideName, ResolverFor, TemplateKind, TemplateNode, TemplateResult } from './types.ts'
 
 /**
@@ -92,12 +93,12 @@ export function registerTemplates({
 }
 
 /**
- * Sets the resolver of the plugin being set up: `resolvers`, merged from left to right over the default resolver.
+ * Sets the resolver of the plugin being set up, merged over the default resolver.
  *
  * Warns when `getResolver` already handed out a default resolver for this plugin, such as to a plugin set up
  * earlier: that copy does not follow this resolver, and its name reservations stay apart from it.
  */
-export function registerResolver({ ctx: { plugin, memo }, resolvers }: { ctx: KubbPluginSetupContext; resolvers: ReadonlyArray<Resolver> }): void {
+export function registerResolver({ ctx: { plugin, memo }, resolver }: { ctx: KubbPluginSetupContext; resolver: ResolverInput }): void {
   const { name } = plugin
   const current = memo.get(slot.resolver(name)) as Resolver | undefined
   if (current && defaultResolvers.has(current)) {
@@ -109,7 +110,7 @@ export function registerResolver({ ctx: { plugin, memo }, resolvers }: { ctx: Ku
       help: `Read \`getResolver('${name}')\` in a template or a later hook, not in a setup that runs before "${name}" is set up.`,
     })
   }
-  memo.set(slot.resolver(name), Resolver.merge(new Resolver({ pluginName: name, shared: memo.get('kubb:sharedSchemas') }), ...resolvers))
+  memo.set(slot.resolver(name), Resolver.merge(new Resolver({ pluginName: name, shared: memo.get('kubb:sharedSchemas') }), resolver))
 }
 
 /**

@@ -189,7 +189,7 @@ describe('createResolver', () => {
     expect(merged.schema.label('pets')).toBe('base:PETS')
   })
 
-  it('Resolver.merge() merges a namespace per method across several overrides', () => {
+  it('Resolver.merge() skips a missing override and merges a namespace per method across several', () => {
     type MutationResolver = Resolver & {
       mutation: {
         name(node: { operationId: string }): string
@@ -216,6 +216,8 @@ describe('createResolver', () => {
 
     const merged = Resolver.merge(
       base,
+      undefined,
+      null,
       {
         mutation: {
           name(node) {

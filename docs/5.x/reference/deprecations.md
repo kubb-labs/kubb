@@ -141,11 +141,12 @@ In v6 every operation has a `method` and a `path`, so a template can read them w
 
 ## Other packages {#other-packages}
 
-| Package              | Deprecated                                                | Use instead                              |
-| -------------------- | --------------------------------------------------------- | ---------------------------------------- |
-| `@kubb/renderer-jsx` | `File.Source`                                             | `Code`, `Raw`, or a JavaScript component |
-| `@kubb/renderer-jsx` | `inline` on `Const`, `Type`, `Function`, `Function.Arrow` | `inline` on the `File`                   |
-| `@kubb/renderer-jsx` | `JSDoc` type                                              | `JSDocNode` from `@kubb/ast`             |
-| `@kubb/adapter-oas`  | `AdapterOasResolvedOptions` type                          | `AdapterOas['resolvedOptions']`          |
-| `@kubb/parser-ts`    | `TsNode` passed to `print` (warns `KUBB_PRINT_TS_NODE`)   | Printed strings                          |
-| `unplugin-kubb`      | `Options` type                                            | `UnpluginKubbOptions`                    |
+| Package              | Deprecated                                                | Use instead                                                                 |
+| -------------------- | --------------------------------------------------------- | --------------------------------------------------------------------------- |
+| `@kubb/renderer-jsx` | `File.Source`                                             | `Code`, `Raw`, or a JavaScript component                                    |
+| `@kubb/renderer-jsx` | `inline` on `Const`, `Type`, `Function`, `Function.Arrow` | `inline` on the `File`                                                      |
+| `@kubb/renderer-jsx` | `JSDoc` type                                              | `JSDocNode` from `@kubb/ast`                                                |
+| `@kubb/adapter-oas`  | `AdapterOasResolvedOptions` type                          | `AdapterOas['resolvedOptions']`                                             |
+| `@kubb/parser-ts`    | `TsNode` passed to `print` (warns `KUBB_PRINT_TS_NODE`)   | Printed strings                                                             |
+| `unplugin-kubb`      | `Options` type                                            | `UnpluginKubbOptions`                                                       |
+| Every plugin         | A list in the `resolver` option                           | `Resolver.merge(resolverTs, ...list)`, with the plugin's own resolver first |

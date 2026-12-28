@@ -6,6 +6,7 @@ import { getResolver } from './composables.ts'
 import { addMacro, injectFile, setOptions } from './deprecated.ts'
 import { defineExtension, definePlugin } from './extension.ts'
 import { Resolver } from './resolver/resolver.ts'
+import type { ResolverInput } from './resolver/types.ts'
 import { defineTemplate } from './template.ts'
 
 async function build(...plugins: Array<Plugin>) {
@@ -38,7 +39,7 @@ describe('setup of a plugin', () => {
       meta,
       setup: async () => ({
         options: { label: 'on' },
-        resolver: [{ name: (name: string) => `A${name}` }, undefined, { name: (name: string) => `B${name}` }],
+        resolver: { name: (name: string) => `B${name}` },
         macros: [handlers && { name: 'none' }, { name: 'describe', schema: (node: ast.SchemaNode) => ({ ...node, description: 'macro' }) }],
         printer: ({ options }: { options: object }) => `printer ${(options as { label: string }).label}`,
         templates: [
@@ -65,7 +66,7 @@ describe('setup of a plugin', () => {
   })
 
   it('names every mistake in the returned object', async () => {
-    const returned = { options: 'strict', macros: { name: 'one' }, templates: [template, { kind: 'Schema' }], files: [''] }
+    const returned = { options: 'strict', resolver: [{ name: () => 'A' }], macros: { name: 'one' }, templates: [template, { kind: 'Schema' }], files: [''] }
     const { problems } = await build(defineExtension({ kind: 'plugin', meta, setup: () => returned as never })())
 
     expect(problems).toStrictEqual([
@@ -73,7 +74,7 @@ describe('setup of a plugin', () => {
         code: 'KUBB_INVALID_PLUGIN_OPTIONS',
         severity: 'error',
         message:
-          '`setup` of "plugin-example" returned an object that Kubb cannot use: `options` must be an object, `macros` must be a list of macros, `templates` must be a list of templates, `files` must be a list of files.',
+          '`setup` of "plugin-example" returned an object that Kubb cannot use: `options` must be an object, `resolver` must be one resolver, so merge a list with `Resolver.merge`, `macros` must be a list of macros, `templates` must be a list of templates, `files` must be a list of files.',
       }),
     ])
   })
@@ -100,6 +101,27 @@ describe('setup of a plugin', () => {
         message: 'Plugin "plugin-example" uses APIs that Kubb v6 removes: options returned from `setup`.',
         help: 'Update "plugin-example". If its latest version still warns, report it at https://github.com/example/plugin/issues. To fix the plugin itself, return `{ options }` from `setup`.',
       }),
+    ])
+  })
+
+  it('merges a list in the `resolver` option and warns the user about it', async () => {
+    const own = new Resolver({ pluginName: meta.name })
+    const names: Array<string> = []
+    const plugin = defineExtension({
+      kind: 'plugin',
+      meta,
+      setup: ({ resolver: userResolver }: { resolver?: ResolverInput }) => {
+        const resolver = Resolver.merge(own, userResolver)
+        names.push(resolver.name('pet'))
+        return { options: {}, resolver }
+      },
+    })
+
+    const { problems } = await build(plugin({ resolver: [{ name: (name: string) => `A${name}` }, { name: (name: string) => `B${name}` }] }))
+
+    expect(names).toStrictEqual(['Bpet'])
+    expect(problems.map(({ code, message }) => [code, message])).toStrictEqual([
+      ['KUBB_DEPRECATED', 'The `resolver` option of "plugin-example" is a list, which Kubb v6 removes.'],
     ])
   })
 

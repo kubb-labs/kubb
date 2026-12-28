@@ -15,6 +15,7 @@ import {
   type ResolverFile,
   type ResolverFileParams,
   type ResolverFilePathParams,
+  type ResolverInput,
   type ResolverPatch,
   resolverOptions,
 } from './types.ts'
@@ -172,10 +173,18 @@ export class Resolver {
     )
   }
 
-  /** Folds each `override` over `base`, left to right, and returns a new resolver with helpers re-bound. */
-  static merge<T extends Resolver>(base: T, ...overrides: Array<ResolverPatch<T> | Resolver>): T {
-    const merged = overrides.reduce<Record<string, unknown>>(
+  /**
+   * Folds each `override` over `base`, left to right, and returns a new resolver with helpers re-bound. Skips `null` and
+   * `undefined`, such as an option the user did not set.
+   *
+   * @example
+   * `Resolver.merge(resolverZod, options.resolver)`
+   */
+  static merge<T extends Resolver>(base: T, ...overrides: Array<ResolverInput<T> | Resolver | null | undefined>): T {
+    // The user's `resolver` option can be a list until v6.
+    const merged = (overrides.flat() as Array<ResolverPatch | Resolver | null | undefined>).reduce<Record<string, unknown>>(
       (acc, override) => {
+        if (!override) return acc
         const patch = resolverOptions in override ? override[resolverOptions] : override
         for (const [key, value] of Object.entries(patch)) {
           if (value === undefined) continue

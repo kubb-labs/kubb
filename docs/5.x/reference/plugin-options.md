@@ -220,7 +220,7 @@ pluginTs({
 ::field-group
 
 :::field{type="ResolverInput<Resolver>"}
-Changes how the plugin names generated files and symbols. Pass a patch, a full resolver, or an array of them, which Kubb merges left to right. Omitted members keep the plugin's behavior. Default: the plugin's resolver.
+Changes how the plugin names generated files and symbols. Pass a patch or a full resolver. To combine several, merge them with [`Resolver.merge`](/docs/5.x/reference/kit/resolvers#resolver-merge), such as `Resolver.merge(resolverTs, patchA, patchB)`. Omitted members keep the plugin's behavior. Default: the plugin's resolver.
 :::
 
 ::

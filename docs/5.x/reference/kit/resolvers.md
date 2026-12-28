@@ -79,13 +79,13 @@ resolver.reserveNames(['CreateContainerBody', 'CreateContainerBody2'])
 resolver.resolveName({ key: ['operation', 'POST', '/containers', 'body'], name: 'CreateContainerBody' }) // 'CreateContainerBody3'
 ```
 
-### `Resolver.merge`
+### `Resolver.merge` {#resolver-merge}
 
-`Resolver.merge(base, ...patches)` layers [patches](#resolver-overrides) over `base` in order and returns a new resolver. A top-level `name` replaces, while `file` and each namespace merge per member, so overriding `query.name` keeps the base `query.keyName`. Type a patch with `ResolverPatch<T>` to check `this` and the namespaces against the target.
+`Resolver.merge(base, ...patches)` layers [patches](#resolver-overrides) over `base` in order and returns a new resolver. It skips `null` and `undefined`, so a plugin can pass the user's option as it is: `Resolver.merge(resolverExample, options.resolver)`. A top-level `name` replaces, while `file` and each namespace merge per member, so overriding `query.name` keeps the base `query.keyName`. Type a patch with `ResolverPatch<T>` to check `this` and the namespaces against the target.
 
 ## Reusable resolver parts {#resolver-parts}
 
-A resolver part, such as one namespace or a `file` rule, merges into any plugin's resolver. `defineResolver(part)` types `this` as the full resolver plus the part, with no runtime effect. Name exports `resolver<Name>`. Spread parts into `createResolver`, or return a list from `setup`, such as `{ options, resolver: [resolverReactQuery, resolverHook] }`, where later parts win per method.
+A resolver part, such as one namespace or a `file` rule, merges into any plugin's resolver. `defineResolver(part)` types `this` as the full resolver plus the part, with no runtime effect. Name exports `resolver<Name>`. Spread parts into `createResolver`, or merge them with `Resolver.merge(resolverReactQuery, resolverHook)`, where later parts win per method.
 
 | Part from `kubb/kit`          | Adds                                                                            |
 | ----------------------------- | ------------------------------------------------------------------------------- |

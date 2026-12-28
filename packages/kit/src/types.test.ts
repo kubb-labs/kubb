@@ -118,7 +118,7 @@ describe('setup of a plugin', () => {
       type Types = Kubb.PluginRegistry['plugin-types-test']
       const resolver = { tags: () => ['pet'] }
 
-      define<Types>({ kind: 'plugin', meta, setup: () => ({ options: { enum: 'literal' }, resolver: [resolver, undefined], templates: [false] }) })
+      define<Types>({ kind: 'plugin', meta, setup: () => ({ options: { enum: 'literal' }, resolver, templates: [false] }) })
       define<Types>({ kind: 'plugin', meta, setup: () => ({ enum: 'literal' }) })
       // @ts-expect-error `enum` has no such value
       define<Types>({ kind: 'plugin', meta, setup: () => ({ options: { enum: 'const' } }) })

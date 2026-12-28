@@ -52,15 +52,15 @@ export const pluginExample = defineExtension<PluginExample>({
 
 `setup` returns one object, typed as `PluginParts`. Every part is optional, but the object needs `options` or `templates`. When `setup` returns nothing, the plugin keeps the user's options.
 
-| Part        | Type                                                          | Description                                                                                                                                              |
-| ----------- | ------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `options`   | `ResolvedOptions`                                             | The resolved options, which templates read as `ctx.options`. Kubb merges them onto the user's options.                                                   |
-| `resolver`  | `ResolverInput \| Array<ResolverInput>`                       | The plugin's [resolver](/docs/5.x/reference/kit/resolvers), a patch, or a list merged from left to right, such as `[resolverExample, options.resolver]`. |
-| `macros`    | `Array<Macro>`                                                | The [macros](/docs/5.x/reference/kit/ast#macros) that rewrite nodes for this plugin, such as the user's `macros` option.                                 |
-| `printer`   | `PrinterFactory`                                              | Builds the [printer](#printer) templates get as `ctx.printer`.                                                                                           |
-| `templates` | `Array<Template>`                                             | The [templates](/docs/5.x/reference/kit/templates) that write the plugin's files, in this order.                                                         |
-| `provides`  | `{ [name]: { resolver: () => Resolver, priority?: number } }` | Resolvers other plugins read by a [shared name](#provide).                                                                                               |
-| `files`     | `Array<UserFileNode>`                                         | Files Kubb adds outside generation. A file with an absolute `copy` path is copied from there.                                                            |
+| Part        | Type                                                          | Description                                                                                                                                                      |
+| ----------- | ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `options`   | `ResolvedOptions`                                             | The resolved options, which templates read as `ctx.options`. Kubb merges them onto the user's options.                                                           |
+| `resolver`  | `Resolver \| ResolverPatch`                                   | The plugin's [resolver](/docs/5.x/reference/kit/resolvers), such as `Resolver.merge(resolverExample, options.resolver)`, or a patch over the default resolver. |
+| `macros`    | `Array<Macro>`                                                | The [macros](/docs/5.x/reference/kit/ast#macros) that rewrite nodes for this plugin, such as the user's `macros` option.                                         |
+| `printer`   | `PrinterFactory`                                              | Builds the [printer](#printer) templates get as `ctx.printer`.                                                                                                   |
+| `templates` | `Array<Template>`                                             | The [templates](/docs/5.x/reference/kit/templates) that write the plugin's files, in this order.                                                                 |
+| `provides`  | `{ [name]: { resolver: () => Resolver, priority?: number } }` | Resolvers other plugins read by a [shared name](#provide).                                                                                                       |
+| `files`     | `Array<UserFileNode>`                                         | Files Kubb adds outside generation. A file with an absolute `copy` path is copied from there.                                                                    |
 
 Kubb skips `false`, `null`, and `undefined`, both as a part and in a list, so a condition fits: `templates: [schemaTemplate, options.operations && operationTemplate]`. Any other wrong value fails with [`KUBB_INVALID_PLUGIN_OPTIONS`](/docs/5.x/reference/diagnostics#kubb-invalid-plugin-options).
 

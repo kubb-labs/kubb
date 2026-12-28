@@ -169,6 +169,21 @@ export function reportDeprecatedForms({ plugin: { name, meta }, memo }: PluginSc
   })
 }
 
+/**
+ * Warns the user when the `resolver` option of a plugin is a list, since v6 takes one resolver or patch.
+ */
+export function reportResolverList({ plugin, options }: { plugin: string; options: object }): void {
+  if (!('resolver' in options) || !Array.isArray(options.resolver)) return
+
+  Diagnostics.report({
+    code: Diagnostics.code.deprecated,
+    severity: 'warning',
+    plugin,
+    message: `The \`resolver\` option of "${plugin}" is a list, which Kubb v6 removes.`,
+    help: "Merge the list in your config, with the plugin's own resolver first: `resolver: Resolver.merge(resolverTs, ...list)`. Import `Resolver` from `kubb/kit`.",
+  })
+}
+
 // Returns the setup context of a plugin defined with kit's `defineExtension`, the only kind that runs kit's visitor.
 function kitContext(form: keyof typeof replacements): KubbPluginSetupContext {
   const ctx = useKubb<KubbContext>()
@@ -270,7 +285,7 @@ export function addGenerator<TFactory extends PluginType = PluginType, TElement 
  * @deprecated Return `resolver` from `setup` instead. Removed in Kubb v6.
  */
 export function setResolver<TResolver extends Resolver = Resolver>(resolver: ResolverInput<TResolver>): void {
-  registerResolver({ ctx: kitContext('setResolver'), resolvers: [resolver].flat() as Array<Resolver> })
+  registerResolver({ ctx: kitContext('setResolver'), resolver: resolver as ResolverInput })
 }
 
 /**
