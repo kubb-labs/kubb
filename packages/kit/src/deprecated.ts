@@ -198,30 +198,36 @@ export function recordDeprecatedForm({ ctx: { plugin, memo }, form }: { ctx: Plu
   memo.set(key, forms.add(form))
 }
 
+// What the author of the plugin changes. The last fix ends with a hint for the user.
+function getFixes({ name, forms }: { name: string; forms: ReadonlySet<DeprecatedForm> }): Array<string> {
+  const used = [...forms]
+  const parts = new Set(used.filter(isPartForm).map((form) => partForms[form]))
+  // Kubb reads the returned object as parts only when it has `options` or `templates`.
+  if (parts.size > 0 && !parts.has('templates')) parts.add('options')
+
+  return [
+    forms.has('definePlugin') && 'define it with `defineExtension`',
+    forms.has('addGenerator') && 'turn its generators into templates with `defineTemplate`',
+    forms.has('renderer') && 'drop `renderer` or, for a format other than JSX, call it in `render`',
+    parts.size > 0 && `return \`{ ${partNames.filter((part) => parts.has(part)).join(', ')} }\` from \`setup\``,
+    used.some((form) => form !== 'definePlugin' && !isPartForm(form)) &&
+      `read the build from the \`ctx\` argument. If your config gives "${name}" a resolver or macros that call these functions, change those`,
+  ].filter((fix) => typeof fix === 'string')
+}
+
 // Reports one `KUBB_DEPRECATED` warning that lists every deprecated form the plugin used.
 function reportDeprecatedForms({ plugin: { name, meta }, memo }: PluginScope): void {
   const forms = memo.get(slot.deprecated(name)) as Set<DeprecatedForm> | undefined
   if (!forms) return
 
-  const used = [...forms]
-  const parts = new Set(used.filter(isPartForm).map((form) => partForms[form]))
-  // Kubb reads the returned object as parts only when it has `options` or `templates`.
-  if (parts.size > 0 && !parts.has('templates')) parts.add('options')
-  const readsBuild = used.some((form) => form !== 'definePlugin' && !isPartForm(form))
-  const fixes = [
-    forms.has('definePlugin') && 'define it with `defineExtension`',
-    forms.has('addGenerator') && 'turn its generators into templates with `defineTemplate`',
-    forms.has('renderer') && 'drop `renderer` or, for a format other than JSX, call it in `render`',
-    parts.size > 0 && `return \`{ ${partNames.filter((part) => parts.has(part)).join(', ')} }\` from \`setup\``,
-    readsBuild && 'read the build from the `ctx` argument',
-  ].filter(Boolean)
+  const names = [...forms].map((form) => (form === 'returnedOptions' ? 'options returned from `setup`' : `\`${form}\``))
 
   Diagnostics.report({
     code: Diagnostics.code.deprecated,
     severity: 'warning',
     plugin: name,
-    message: `Plugin "${name}" uses APIs that Kubb v6 removes: ${used.map((form) => (form === 'returnedOptions' ? 'options returned from `setup`' : `\`${form}\``)).join(', ')}.`,
-    help: `Update "${name}". If its latest version still warns, report it ${meta?.issues ? `at ${meta.issues}` : 'to its maintainers'}. To fix the plugin itself, ${fixes.join(', and ')}.${readsBuild ? ` If your config gives "${name}" a resolver or macros that call these functions, change those.` : ''}`,
+    message: `Plugin "${name}" uses APIs that Kubb v6 removes: ${names.join(', ')}.`,
+    help: `Update "${name}". If its latest version still warns, report it ${meta?.issues ? `at ${meta.issues}` : 'to its maintainers'}. To fix the plugin itself, ${getFixes({ name, forms }).join(', and ')}.`,
   })
 }
 
