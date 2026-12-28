@@ -1,9 +1,35 @@
 import { ast } from '@kubb/ast'
-import { type Config, defineExtension as coreDefineExtension, Diagnostics, Driver, Hookable, type KubbHooks, memoryStorage, type Plugin } from '@kubb/core'
+import {
+  type Config,
+  defineExtension as coreDefineExtension,
+  Diagnostics,
+  Driver,
+  Hookable,
+  type KubbHooks,
+  memoryStorage,
+  type Plugin,
+  type PluginVisitContext,
+} from '@kubb/core'
 import { createMockedAdapter } from '@kubb/core/mocks'
 import { describe, expect, it } from 'vitest'
-import { getResolver } from './composables.ts'
-import { addMacro, injectFile, setOptions } from './deprecated.ts'
+import {
+  addMacro,
+  addTemplate,
+  file,
+  from,
+  getResolver,
+  injectFile,
+  kubbContext,
+  memo,
+  provide,
+  requirePlugin,
+  setOptions,
+  tryUseKubb,
+  useConfig,
+  useKubb,
+  useOptions,
+  withContext,
+} from './deprecated.ts'
 import { defineExtension, definePlugin } from './extension.ts'
 import { Resolver } from './resolver/resolver.ts'
 import type { ResolverInput } from './resolver/types.ts'
@@ -35,8 +61,8 @@ describe('setup of a plugin', () => {
     const seen: Array<string> = []
     const handlers = false
     class SharedTypes {
-      resolver(): Resolver {
-        return new Resolver({ pluginName: meta.name, name: (name) => `Shared${name}` })
+      resolver(own: Resolver): Resolver {
+        return new Resolver({ pluginName: meta.name, name: (name) => `Shared${own.name(name)}` })
       }
     }
     const plugin = defineExtension({
@@ -66,7 +92,7 @@ describe('setup of a plugin', () => {
 
     expect(problems).toStrictEqual([])
     expect(seen).toStrictEqual([expect.stringMatching(/^Bpet macro printer on .*"exclude":\[\{"type":"tag","pattern":"store"\}\].*"label":"on"/)])
-    expect((getResolver('shared-types' as never, driver.memo) as Resolver).name('Pet')).toBe('SharedPet')
+    expect((getResolver('shared-types' as never, driver.memo) as Resolver).name('Pet')).toBe('SharedBPet')
     expect(driver.fileManager.files.map((file) => file.path)).toStrictEqual(['gen/client.ts'])
   })
 
@@ -167,6 +193,70 @@ describe('setup of a plugin', () => {
         help: expect.stringContaining('To fix the plugin itself, define it with `defineExtension`, and return `{ options, macros, files }` from `setup`.'),
       }),
       expect.objectContaining({ plugin: 'plugin-macro', help: expect.stringContaining('return `{ options, macros }` from `setup`.') }),
+    ])
+  })
+
+  it('names each function that finds the plugin by itself, for the plugin that calls it', async () => {
+    const seen: Array<unknown> = []
+    const old = defineExtension({
+      kind: 'plugin',
+      meta,
+      setup(options, ctx) {
+        seen.push(useOptions() === options, tryUseKubb() === ctx)
+        provide('shared-types' as never, (() => getResolver(meta.name)) as never)
+        addTemplate(
+          defineTemplate({
+            kind: 'Schema',
+            render(node, ctx) {
+              const store = new Map([['own', 1]])
+              seen.push(memo(store, 'own', () => 2) === 1, useKubb<PluginVisitContext>() === ctx, requirePlugin(meta.name) === ctx.plugin)
+              seen.push(memo('example:key', () => 1) === ctx.memo.get('example:key'), memo.get('example:key') === 1, !memo.has('example:other'))
+              memo.set('example:other', 2)
+              seen.push(file(node).path === ctx.file(node).path, `${from().resolver.name('pet')}` === ctx.resolver.name('pet'))
+              seen.push(withContext(ctx, () => kubbContext.getStore()) === (ctx as unknown))
+              return null
+            },
+          }),
+          { renderer: null },
+        )
+      },
+      hooks: {
+        // Fires inside the walk of `clean`, with its context.
+        'kubb:generate:schema': (_node, ctx) => void seen.push(useConfig() === ctx.config),
+        'kubb:build:end': () => void seen.push(tryUseKubb() !== undefined),
+      },
+    })
+    const clean = defineExtension({
+      kind: 'plugin',
+      meta: { name: 'plugin-clean' },
+      setup: () => ({
+        templates: [
+          defineTemplate({
+            kind: 'Schema',
+            render(_node, ctx) {
+              seen.push(ctx.getResolver('shared-types' as never) === ctx.getResolver(meta.name))
+              return null
+            },
+          }),
+        ],
+      }),
+    })
+
+    const { problems } = await build(clean(), old())
+    // A test of a plugin can pass a `memo` without `get`.
+    seen.push(withContext({ plugin: { name: meta.name }, memo: (_key: string, compute: () => unknown) => compute() }, () => memo('example:key', () => true)))
+
+    expect(seen).toStrictEqual(Array(16).fill(true))
+    expect(problems).toStrictEqual([
+      expect.objectContaining({
+        code: 'KUBB_DEPRECATED',
+        plugin: meta.name,
+        message:
+          'Plugin "plugin-example" uses APIs that Kubb v6 removes: `useOptions`, `tryUseKubb`, `provide`, `addTemplate`, `renderer`, `getResolver`, `useConfig`, `useKubb`, `requirePlugin`, `memo(key, fn)`, `memo.get`, `memo.has`, `memo.set`, `file`, `from`, `withContext`, `kubbContext`.',
+        help: expect.stringContaining(
+          'drop `renderer` or, for a format other than JSX, call it in `render`, and return `{ templates, provides }` from `setup`, and read the build from the `ctx` argument. If your config gives "plugin-example" a resolver or macros that call these functions, change those.',
+        ),
+      }),
     ])
   })
 })

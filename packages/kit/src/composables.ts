@@ -1,6 +1,6 @@
+import { AsyncLocalStorage } from 'node:async_hooks'
 import type { Macro } from '@kubb/ast'
-import { isSetupContext } from '@internals/utils'
-import { Diagnostics, type KubbContext, type KubbPluginSetupContext, type Memo, type PluginName, type RendererFactory, tryUseKubb, useKubb } from '@kubb/core'
+import { Diagnostics, type KubbPluginSetupContext, type Memo, type PluginName, type PluginVisitContext, type RendererFactory } from '@kubb/core'
 import { Resolver } from './resolver/resolver.ts'
 import type { ResolverInput } from './resolver/types.ts'
 import type { TemplateContext, PrinterFactory, ProvideName, ResolverFor, TemplateKind, TemplateNode, TemplateResult } from './types.ts'
@@ -23,6 +23,24 @@ export const slot = {
   schemaPaths: (extname: string) => `file:schemaPaths:${extname}`,
 } as const
 
+/**
+ * The name of the plugin whose code runs, when another plugin's hook can call that code, such as a listener or a resolver in
+ * `provides`. A deprecated form in it then warns for the plugin that wrote it. The methods of a resolver and macros count for
+ * the plugin whose hook runs.
+ */
+export const codeOwner = new AsyncLocalStorage<string>()
+
+/**
+ * The plugin's own visit context, which core passes as the last argument of a hook. `undefined` for a core before 5.45.0, which
+ * a plugin with a newer kit can run on.
+ */
+export function visitContextOf(args: ReadonlyArray<unknown>): PluginVisitContext | undefined {
+  const last = args.at(-1)
+  if (typeof last !== 'object' || last === null || !('requirePlugin' in last)) return undefined
+
+  return last as PluginVisitContext
+}
+
 type Provided = { priority: number; factory: () => Resolver; resolver?: Resolver }
 
 /**
@@ -35,32 +53,35 @@ export function providedResolver(name: string, memo: Memo): Resolver | undefined
   return provided.resolver
 }
 
-// Default resolvers `getResolver` handed out before the plugin set its own, so `registerResolver` can tell it replaces one in use.
+// Default resolvers `readResolver` handed out before the plugin set its own, so `registerResolver` can tell it replaces one in use.
 const defaultResolvers = new WeakSet<Resolver>()
 
 /**
  * Returns the resolver a plugin keeps in memo, or for a provided name such as `'types'`, the resolver of its provider. Without one, it stores and returns a default resolver for
- * that plugin, so the build keeps one resolver per plugin. Reads the memo of the running hook unless you pass one.
+ * that plugin, so the build keeps one resolver per plugin.
  *
- * In a hook after setup, such as a template or a visit hook, a name that is neither provided nor a plugin in the config throws
- * `KUBB_PLUGIN_NOT_FOUND`, so a typo does not silently get a default resolver. In `setup` the name is not checked, since the
- * plugin or provider it names may not be set up yet.
- *
- * @example
- * `getResolver('plugin-ts').file({ name: 'pet', extname: '.ts', root, output })`
+ * `requirePlugin` fails for a name that is neither provided nor a plugin in the config, so a typo does not silently get a
+ * default resolver. A setup leaves it out, since the plugin or provider it names may not be set up yet.
  */
-export function getResolver<TName extends PluginName | ProvideName>(pluginName: TName, memo: Memo = useKubb().memo): ResolverFor<TName> {
-  const provided = providedResolver(pluginName, memo)
+export function readResolver<TName extends PluginName | ProvideName>({
+  name,
+  memo,
+  requirePlugin,
+}: {
+  name: TName
+  memo: Memo
+  requirePlugin?: (name: PluginName) => unknown
+}): ResolverFor<TName> {
+  const provided = providedResolver(name, memo)
   if (provided) return provided as ResolverFor<TName>
 
-  const key = slot.resolver(pluginName)
+  const key = slot.resolver(name)
   const stored = memo.get(key) as Resolver | undefined
-  // A setup can run before the plugin or provider it reads, so only the hooks after setup check the name, also for a default a setup cached.
-  const ctx = tryUseKubb<KubbContext>()
-  if (ctx && !isSetupContext(ctx) && (!stored || defaultResolvers.has(stored))) ctx.requirePlugin(pluginName as PluginName)
+  // Also for a default a setup cached.
+  if (!stored || defaultResolvers.has(stored)) requirePlugin?.(name as PluginName)
   if (stored) return stored as ResolverFor<TName>
 
-  const resolver = new Resolver({ pluginName, shared: memo.get('kubb:sharedSchemas') })
+  const resolver = new Resolver({ pluginName: name, shared: memo.get('kubb:sharedSchemas') })
   defaultResolvers.add(resolver)
   memo.set(key, resolver)
   return resolver as ResolverFor<TName>
@@ -95,7 +116,7 @@ export function registerTemplates({
 /**
  * Sets the resolver of the plugin being set up, merged over the default resolver.
  *
- * Warns when `getResolver` already handed out a default resolver for this plugin, such as to a plugin set up
+ * Warns when {@link readResolver} already handed out a default resolver for this plugin, such as to a plugin set up
  * earlier: that copy does not follow this resolver, and its name reservations stay apart from it.
  */
 export function registerResolver({ ctx: { plugin, memo }, resolver }: { ctx: KubbPluginSetupContext; resolver: ResolverInput }): void {
@@ -107,7 +128,7 @@ export function registerResolver({ ctx: { plugin, memo }, resolver }: { ctx: Kub
       severity: 'warning',
       plugin: name,
       message: `The resolver of "${name}" was read with \`getResolver\` before "${name}" set its own, so that reader keeps the default resolver.`,
-      help: `Read \`getResolver('${name}')\` in a template or a later hook, not in a setup that runs before "${name}" is set up.`,
+      help: `Read \`ctx.getResolver('${name}')\` in a template or a later hook, once "${name}" is set up.`,
     })
   }
   memo.set(slot.resolver(name), Resolver.merge(new Resolver({ pluginName: name, shared: memo.get('kubb:sharedSchemas') }), resolver))
@@ -145,7 +166,7 @@ export function registerProvided({
   }
   const key = slot.provided(name)
   const current = memo.get(key) as Provided | undefined
-  if (!current || priority > current.priority) memo.set(key, { priority, factory: resolver })
+  if (!current || priority > current.priority) memo.set(key, { priority, factory: () => codeOwner.run(plugin.name, resolver) })
 }
 
 /**

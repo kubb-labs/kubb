@@ -31,7 +31,7 @@ An adapter reads the spec into the AST, templates turn it into files, a resolver
 | [Storage](/docs/5.x/reference/kit/storage)               | `defineStorage`, `fsStorage`, `memoryStorage`        |
 | [Engine](/docs/5.x/reference/kit/engine)                 | `createKubb`, `Diagnostics`                          |
 | [Lifecycle hooks](/docs/5.x/reference/kit/hooks)         | `KubbHooks`, `Hookable`                              |
-| [Context](/docs/5.x/reference/kit/context)               | `withContext`, `useKubb`, composables                |
+| [Context](/docs/5.x/reference/kit/context)               | `ctx`, `KitSetupContext`, `KitVisitContext`          |
 | [Extension manifest](/docs/5.x/reference/kit/manifest)   | `kubb-extension.json`, `isExtensionManifest`         |
 | [Extension docs](/docs/5.x/reference/kit/extension-docs) | `docs/` folder                                       |
 

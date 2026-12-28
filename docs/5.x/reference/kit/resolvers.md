@@ -35,12 +35,10 @@ export const resolver = createResolver<PluginType<'plugin-example', object, obje
 })
 ```
 
-Other plugins read it with `getResolver(name)`:
+Other plugins read it with `ctx.getResolver(name)`, in a template, the printer factory, or a hook after setup:
 
-- In any plugin hook it reads the running hook's memo. Outside a hook, pass the memo as second argument.
 - Without a stored resolver, it stores and returns the plugin's default.
-- After setup, a name that is neither a plugin in the config nor provided throws `KUBB_PLUGIN_NOT_FOUND`.
-- Reading a resolver in setup before its own plugin is set up keeps the default and warns with `KUBB_PLUGIN_WARNING`. Read it in a template or later hook.
+- A name that is neither a plugin in the config nor provided throws `KUBB_PLUGIN_NOT_FOUND`.
 
 ### Built-in members {#auto-injected-resolver-defaults}
 

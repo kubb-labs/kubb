@@ -1,7 +1,7 @@
 ---
 layout: doc
-title: Context - this, ctx and useKubb() in every hook
-description: 'Reference for the context Kubb passes to plugin code: what this, the ctx argument and useKubb() are in each hook, which composables work where, and withContext.'
+title: Context - How plugin code reads the build with ctx
+description: 'Reference for ctx, the object Kubb passes to plugin code: which context setup, hooks, templates and the printer factory get, and how a helper or a test uses it.'
 outline:
   - 2
   - 3
@@ -13,65 +13,54 @@ navigation:
 
 # Context
 
-Kubb runs every plugin hook with one context object. In each hook, `this`, the `ctx` argument, and `useKubb()` are that object, also after an `await`, so composables work in every hook, not only in `setup`.
+Kubb passes the build to plugin code as `ctx`: the config, the other plugins and their resolvers, and a cache.
 
 ## Where code runs {#where-code-runs}
 
-| Code                                                                                             | Context                                                                                                      |
-| ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------ |
-| `setup` and `kubb:plugin:setup`                                                                  | The [setup context](/docs/5.x/reference/kit/plugins#setup-context)                                           |
-| `kubb:build:start`, `kubb:plugin:start`, `kubb:plugin:end`, `kubb:plugins:end`, `kubb:build:end` | The plugin's visit context                                                                                   |
-| [Visit hooks](/docs/5.x/reference/kit/hooks#visit-hooks)                                         | The plugin's visit context                                                                                   |
-| Events fired inside a hook with `ctx.hooks.callHook(...)`                                        | The context of the hook that fired them                                                                      |
-| Template `render` and the `kubb:generate:*` events                                               | The [template context](/docs/5.x/reference/kit/templates#templatecontext)                                    |
-| The printer factory                                                                              | The printer context                                                                                          |
-| [Printer handlers](/docs/5.x/reference/kit/ast#printer-handlers-and-context)                     | `this` and `ctx`: the printer context, with `transform` and `base`. `useKubb()`: the template context.       |
-| [Macro callbacks](/docs/5.x/reference/kit/ast#macro-options-and-callbacks)                       | `this` and `ctx`: the walk context, with the node's `parent`. `useKubb()`: the running hook's visit context. |
+| Code                                                                                    | `ctx`                                                                     |
+| --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| `setup`, as second argument, and `kubb:plugin:setup`                                    | The [setup context](/docs/5.x/reference/kit/plugins#setup-context)        |
+| Other [hooks](/docs/5.x/reference/kit/hooks), such as `kubb:plugins:end`                | The visit context                                                         |
+| Template `render` and the `kubb:generate:*` events                                      | The [template context](/docs/5.x/reference/kit/templates#templatecontext) |
+| The [printer factory](/docs/5.x/reference/kit/plugins#printer)                          | The printer context                                                       |
 
-A plugin has one visit context per build, shared by its bus and visit hooks, so a value set in `kubb:build:start` is there in `kubb:plugin:visit:schema`.
+- The visit context holds `config`, `plugin`, `memo`, `hooks`, `requirePlugin`, `getResolver`, `upsertFile`, and the other visit hook members. A plugin has one per build.
+- The printer context adds `resolver`, per-node `options`, and `from` to the visit context.
+- The template context adds `printer` and `file` to the printer context.
 
-- The visit context holds `config`, `plugin`, `memo`, `hooks`, `requirePlugin`, `upsertFile`, and the other visit hook members.
-- The setup context adds `options` and `document` to the members every context has.
-- The template context adds `resolver`, `getResolver(name)`, per-node `options`, `printer`, `file`, and `from` to the visit context.
+## Shared helpers {#shared-helpers}
 
-## Composables {#composables}
+A helper that reads the build takes `ctx`. Type it with the members the helper uses, so every context that has them fits:
 
-A plugin sets its options, templates, and other [parts](/docs/5.x/reference/kit/plugins#plugin-parts) by returning them from `setup`. Composables read the running hook's context, in a helper that has no `ctx`. Outside every hook, a composable that needs a context throws [`KUBB_NO_CONTEXT`](/docs/5.x/reference/diagnostics#kubb-no-context).
+```typescript [typeName.ts]
+import type { ast, KitVisitContext } from 'kubb/kit'
 
-| Composable                                          | Works in                                                                      |
-| --------------------------------------------------- | ----------------------------------------------------------------------------- |
-| `useKubb()`, `tryUseKubb()`                         | Any hook. `tryUseKubb()` returns `undefined` outside one instead of throwing. |
-| `useConfig()`, `requirePlugin(name)`                | Any hook.                                                                     |
-| `memo(key, fn)`, `memo.get`, `memo.set`, `memo.has` | Any hook, with the running hook's build memo.                                 |
-| `memo(store, key, fn)`                              | Anywhere, caching in the given store.                                         |
-| `getResolver(name)`                                 | Any hook. Outside one, pass a memo: `getResolver(name, memo)`.                |
-| `useOptions()`                                      | `setup` and `kubb:plugin:setup`. Elsewhere it throws `KUBB_NO_CONTEXT`.       |
+type Options = { ctx: Pick<KitVisitContext, 'getResolver'>; node: ast.SchemaNode }
 
-```typescript [plugin.ts]
-import { getResolver, memo } from 'kubb/kit'
+export function typeName({ ctx, node }: Options): string {
+  return ctx.getResolver('plugin-ts').name(node.name ?? '')
+}
+```
 
+## Hooks {#hooks}
+
+Every hook gets `ctx` as its last argument, after the hook's payload. In `kubb:plugin:setup` it is the setup context, which has no `getResolver`:
+
+```typescript [hooks.ts]
 const hooks = {
-  'kubb:plugin:visit:schema'(node) {
-    const names = memo('plugin-example:names', () => new Set<string>())
-    if (node.name) names.add(getResolver('plugin-ts').name(node.name))
+  'kubb:plugins:end'({ files }, ctx) {
+    const resolver = ctx.getResolver('plugin-ts')
+    // ...
   },
 }
 ```
 
-## `withContext` {#withcontext}
+It is always the context of the plugin that defines the hook, also when another plugin causes the event. The `kubb:generate:*` events are the exception: they pass the template context of the plugin that wrote the node.
 
-```typescript [Signature]
-function withContext<TContext extends object, TResult>(ctx: TContext, fn: (this: TContext, ctx: TContext) => TResult): TResult
-```
+## In tests {#in-tests}
 
-`withContext` runs `fn` with `ctx` as its `this`, its argument, and `useKubb()`, also after an `await`, so composables work in `fn`. It returns what `fn` returns.
+A template is a plain object, so a test calls its `render` with a `ctx` that has the members the template reads:
 
-### In tests {#in-tests}
-
-A plugin test can call a template or hook through `withContext` instead of `kubbContext.run`, so code that reads `this` or `useKubb()` sees the test context:
-
-```typescript [template.test.ts]
-import { withContext } from 'kubb/kit'
-
-const files = await withContext(ctx, (ctx) => typeSchema.render.call(ctx, node, ctx))
+```typescript [typeSchema.test.ts]
+const files = await typeSchema.render(node, ctx)
 ```

@@ -9,16 +9,27 @@ export {
   createPrinter,
   defineGenerator,
   extractRefName,
+  file,
+  from,
+  getResolver,
   injectFile,
   isStringType,
+  kubbContext,
   macroSimplifyUnion,
+  memo,
   pascalCase,
   provide,
+  requirePlugin,
   setMacros,
   setOptions,
   setPrinter,
   setResolver,
   syncSchemaRef,
+  tryUseKubb,
+  useConfig,
+  useKubb,
+  useOptions,
+  withContext,
 } from './deprecated.ts'
 export type { Generator, GeneratorContext } from './deprecated.ts'
 export { defineMacro, definePrinter } from './authoring.ts'
@@ -48,24 +59,13 @@ export {
   Harness,
   Hookable,
   isExtensionManifest,
-  kubbContext,
   manifestProblems,
-  memo,
   memoryStorage,
-  requirePlugin,
-  tryUseKubb,
-  useConfig,
-  useKubb,
-  useOptions,
-  withContext,
 } from '@kubb/core'
-export { getResolver } from './composables.ts'
 export { defineTemplate } from './template.ts'
-export { file } from './file.ts'
 export type { FileOptions, FileTarget } from './file.ts'
 export { code } from './code.ts'
 export type { Code, CodeValue } from './code.ts'
-export { from } from './from.ts'
 export type { From, FromResolver, RefName } from './from.ts'
 export { createResolver, defineResolver, Resolver, toFilePath } from './resolver/resolver.ts'
 export { defineExtension, definePlugin } from './extension.ts'
@@ -73,7 +73,7 @@ export type { KitSetupContext, ParserDefinition } from './extension.ts'
 export type { PluginParts } from './setup.ts'
 export type { AdapterContext, AdapterDefinition } from './adapter/specAdapter.ts'
 export type { AdapterDocument } from './adapter/document.ts'
-export type { ProvideName, PluginType, PrinterContext, PrinterFactory, Template, TemplateContext, TemplateKind } from './types.ts'
+export type { KitVisitContext, ProvideName, PluginType, PrinterContext, PrinterFactory, Template, TemplateContext, TemplateKind } from './types.ts'
 export type { ResolveOptionsContext } from './resolver/resolveOptions.ts'
 export type {
   ResolveBannerContext,

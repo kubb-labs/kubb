@@ -477,7 +477,7 @@ describe('Driver bus hooks', () => {
     expect(values).toStrictEqual([1, 1])
   })
 
-  it('keeps the emitting hook context for an event fired inside a hook', async () => {
+  it('keeps the emitting hook context for an event fired inside a hook, and passes the own context last', async () => {
     const seen: Array<string> = []
     const emitter: Plugin = {
       name: 'emitter',
@@ -490,8 +490,8 @@ describe('Driver bus hooks', () => {
     const listener: Plugin = {
       name: 'listener',
       hooks: {
-        'kubb:info'() {
-          seen.push(useKubb<PluginVisitContext>().plugin.name)
+        'kubb:info'(...args: Array<unknown>) {
+          seen.push(useKubb<PluginVisitContext>().plugin.name, (args.at(-1) as PluginVisitContext).plugin.name)
         },
       },
     }
@@ -500,7 +500,7 @@ describe('Driver bus hooks', () => {
 
     await driver.run()
 
-    expect(seen).toStrictEqual(['emitter'])
+    expect(seen).toStrictEqual(['emitter', 'listener'])
   })
 
   it('shares one visit context between bus hooks and the walk', async () => {

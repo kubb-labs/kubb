@@ -218,7 +218,7 @@ A handler, and the root `print` override, gets the context as `this` and as an o
 | `this.parent`                    | The schema whose handler called `this.transform`, `undefined` at the root |
 | `this.import(node)`              | Declares an import, as an `ast.factory.createImport()` node               |
 
-Options passed to `this.transform` or `this.base` apply over `this.options` to that child only. During a build, a handler can take another plugin's names from [`from()`](/docs/5.x/reference/kit/templates#from) and pass each `name.import` to `this.import`, so a printer needs no `resolver` option. Outside a build, such as in a test, `from()` reports `KUBB_NO_CONTEXT`, so wrap the call in `withContext` with a mocked context.
+Options passed to `this.transform` or `this.base` apply over `this.options` to that child only. To use another plugin's names, take `from` of the [printer factory](/docs/5.x/reference/kit/plugins#printer) as an option, and pass each `name.import` to `this.import`. The printer then needs no `resolver` option, and a test passes its own `from`.
 
 > [!IMPORTANT]
 > The built-in templates collect those imports. A custom template must call `printer.drainImports()` after printing.

@@ -4,12 +4,10 @@ import { createMockedAdapter } from '@kubb/core/mocks'
 import { describe, expect, it, vi } from 'vitest'
 import { Code, File } from '@kubb/renderer-jsx'
 import { jsx } from '@kubb/renderer-jsx/jsx-runtime'
-import { getResolver, slot } from './composables.ts'
-import { addGenerator, addMacro, addTemplate, provide, setPrinter, setResolver } from './deprecated.ts'
+import { slot } from './composables.ts'
+import { addGenerator, addMacro, addTemplate, file, from, getResolver, provide, setPrinter, setResolver } from './deprecated.ts'
 import { defineTemplate } from './template.ts'
 import { defineExtension, definePlugin, type KitSetupContext } from './extension.ts'
-import { file } from './file.ts'
-import { from } from './from.ts'
 import { Resolver } from './resolver/resolver.ts'
 import type { PluginType, TemplateContext, PrinterContext } from './types.ts'
 
@@ -737,6 +735,72 @@ describe('generatorVisitor', () => {
 
     expect(diagnostics.filter((diagnostic) => diagnostic.severity === 'error')).toStrictEqual([])
     expect(seen).toStrictEqual(['ApiStore:1:import'])
+  })
+
+  it('gives a printer ctx.from() while JSX renders, and every hook ctx.getResolver(), without a warning', async () => {
+    const seen: Array<string> = []
+    type RefPrinterOptions = PrinterFactoryOptions<'refs', Pick<PrinterContext, 'from'>, string>
+    const printer = createPrinter<RefPrinterOptions>((options) => ({
+      name: 'refs',
+      options,
+      nodes: {
+        object: (node, ctx) => node.properties.map((property) => ctx!.transform(property.schema)).join(','),
+        ref(node) {
+          const { name, import: refImport } = this.options.from().resolver.name(node.name ?? '')
+          return `${name} from ${refImport?.path}`
+        },
+      },
+    }))
+    const plugin = defineExtension({
+      kind: 'plugin',
+      meta: { name: 'plugin-refs' },
+      setup: () => ({
+        resolver: { name: (name: string) => `Api${name}` },
+        printer: ({ from }) => printer({ from }),
+        templates: [
+          defineTemplate({
+            kind: 'Schema',
+            render(node, ctx) {
+              const Refs = () => {
+                seen.push(`${node.name}: ${(ctx.printer as Printer<RefPrinterOptions>).print(node)}`)
+                return null
+              }
+              return jsx(File, { ...ctx.file(node), children: jsx(Refs, {}) })
+            },
+          }),
+        ],
+      }),
+      hooks: {
+        'kubb:setup:end'() {
+          seen.push('setup:end')
+        },
+        'kubb:build:start'(_payload, ctx) {
+          seen.push(ctx.getResolver('plugin-refs').name('Start'))
+        },
+        'kubb:plugin:visit:end'(ctx) {
+          seen.push(ctx.getResolver('plugin-refs').name('Pet'))
+        },
+        'kubb:plugins:end'({ files }, ctx) {
+          seen.push(ctx.getResolver('plugin-refs').name(`End${files.length}`))
+        },
+      },
+    })()
+
+    const { diagnostics } = await build([plugin])
+    // Kubb before 5.45.0 passes no `ctx`, so a hook that does not read it keeps working there.
+    const withoutContext = plugin.hooks?.['kubb:setup:end'] as (() => void) | undefined
+    withoutContext?.()
+
+    expect(diagnostics.filter((diagnostic) => diagnostic.severity !== 'info')).toStrictEqual([])
+    expect(seen).toStrictEqual([
+      'ApiStart',
+      expect.stringMatching(/^Pet: ApiStore from .*gen\/store\.ts$/),
+      'Store: ',
+      'Unused: ',
+      'ApiPet',
+      'ApiEnd3',
+      'setup:end',
+    ])
   })
 
   describe('templates', () => {

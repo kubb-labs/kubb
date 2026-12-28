@@ -97,7 +97,7 @@ A plugin's `hooks` map gets the hooks from `kubb:setup:end` to `kubb:build:end`:
 
 - Kubb adds the listeners during setup and removes them when the build ends. They never get the `lifecycle` and `generation` hooks or the output passes.
 - Kubb calls the plugin's own `kubb:plugin:setup` directly.
-- Each listener gets a [context](/docs/5.x/reference/kit/context#where-code-runs) as `this`.
+- Each listener gets the hook's payload, and then [`ctx`](/docs/5.x/reference/kit/context#hooks) as its last argument. A listener added with `kubb.hooks.hook()` gets only the payload.
 - When one throws, Kubb reports [`KUBB_PLUGIN_FAILED`](/docs/5.x/reference/diagnostics#kubb-plugin-failed) for its plugin, and the others still run and write files.
 - `.generate()` and the bundler plugins skip `kubb:lifecycle:start`.
 
@@ -112,7 +112,7 @@ A plugin's `hooks` map can also hold visit hooks, called for that plugin only wh
 | `kubb:plugin:visit:operation` | `(node, ctx)` | Per operation.                     |
 | `kubb:plugin:visit:end`       | `(ctx)`       | Once, after the last operation.    |
 
-- `ctx` is the template context without `resolver`, `getResolver`, per-node `options`, `printer`, `file`, and `from`. Composables work.
+- `ctx` is the template context without `resolver`, per-node `options`, `printer`, `file`, and `from`.
 - Each node reaches every plugin, in order, before the walk moves on. A `kubb/kit` plugin runs its templates first.
 - A throwing visit hook stops its plugin with `KUBB_PLUGIN_FAILED`, naming the node. Other plugins finish.
 

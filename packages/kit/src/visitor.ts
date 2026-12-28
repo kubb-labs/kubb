@@ -3,12 +3,12 @@ import { ast, type Macro, type OperationNode, type SchemaNode } from '@kubb/ast'
 import { type NormalizedPlugin, type Output, type PluginVisitContext, type PluginVisitHooks, withContext } from '@kubb/core'
 import { jsxRenderer } from '@kubb/renderer-jsx'
 import { isKubbElement } from '@kubb/renderer-jsx/jsx-runtime'
-import { getResolver, type RegisteredTemplate, slot } from './composables.ts'
+import { readResolver, type RegisteredTemplate, slot } from './composables.ts'
 import { type LocationOptions, resolveFile, walkedSchema } from './file.ts'
 import { resolveFrom } from './from.ts'
 import { operationFilterTypes } from './resolver/resolveOptions.ts'
 import type { Resolver } from './resolver/resolver.ts'
-import type { TemplateContext, PrinterContext, PrinterFactory, TemplateKind, TemplateNode } from './types.ts'
+import type { KitVisitContext, TemplateContext, PrinterContext, PrinterFactory, TemplateKind, TemplateNode } from './types.ts'
 
 const NO_NAMES: ReadonlySet<string> = new Set()
 
@@ -16,7 +16,7 @@ export type Resolved<TNode> = { transformedNode: TNode; options: NormalizedPlugi
 
 export type VisitState = {
   // The resolver is fixed for the whole walk, so reservations and templates agree on names.
-  context: Omit<PrinterContext, 'options'> & { resolver: Resolver }
+  context: Omit<PrinterContext, 'options' | 'from'> & { resolver: Resolver }
   macros: Array<Macro>
   // One list per kind, so the walk skips the work for a kind no template writes.
   templates: Record<TemplateKind, Array<RegisteredTemplate>>
@@ -222,23 +222,35 @@ function followSchemaOutputs(ctx: PluginVisitContext, resolver: Resolver): void 
   })
 }
 
-// Runs a template's `render` with `ctx` as `this`, as its context argument and as `useKubb()`.
+/**
+ * Adds `getResolver` to a plugin's visit context, the one object every hook of that plugin gets.
+ */
+export function toKitVisitContext(ctx: PluginVisitContext): KitVisitContext {
+  if ('getResolver' in ctx) return ctx as KitVisitContext
+
+  const requirePlugin = (name: string) => ctx.requirePlugin(name)
+
+  return Object.assign(ctx, {
+    getResolver: ((name: string) => readResolver({ name, memo: ctx.memo, requirePlugin })) as KitVisitContext['getResolver'],
+  })
+}
+
+// Runs a template's `render` with `ctx` as `this` and as its context argument. `withContext` keeps the deprecated functions working in it.
 function run<TArgs extends Array<unknown>, TResult>(ctx: object, fn: (...args: TArgs) => TResult, ...args: TArgs): TResult {
   return withContext(ctx, () => fn.apply(ctx, args))
 }
 
-function withPrinter(state: VisitState, ctx: PrinterContext): TemplateContext {
-  const generatorContext: TemplateContext = {
-    ...ctx,
-    printer: undefined,
-    file: (node, options) => resolveFile(generatorContext, node, options),
-    from: (source) => resolveFrom(generatorContext, source),
-  }
+// `from` reads the printer context, so a printer keeps using it in its handlers after `render` returned.
+function withPrinter({ state, options }: { state: VisitState; options: NormalizedPlugin['options'] }): TemplateContext {
+  const printerContext: PrinterContext = { ...state.context, options, from: (source) => resolveFrom(printerContext, source) }
   const { printerFactory, printers } = state
-  if (!printerFactory) return generatorContext
+  const templateContext: TemplateContext = {
+    ...printerContext,
+    printer: printerFactory && memo(printers, options, () => withContext(printerContext, printerFactory)),
+    file: (node, fileOptions) => resolveFile(templateContext, node, fileOptions),
+  }
 
-  generatorContext.printer = memo(printers, ctx.options as object, () => withContext(ctx, printerFactory))
-  return generatorContext
+  return templateContext
 }
 
 // An unset `renderer` renders JSX elements with `jsxRenderer`. `null` keeps a template on files only.
@@ -261,16 +273,17 @@ async function render(templates: Array<RegisteredTemplate>, node: TemplateNode[T
  */
 export function generatorVisitor(): Required<PluginVisitHooks> {
   return {
-    'kubb:plugin:visit:start'(ctx) {
+    'kubb:plugin:visit:start'(visitContext) {
+      const ctx = toKitVisitContext(visitContext)
       const { name } = ctx.plugin
-      const resolver = getResolver(name, ctx.memo)
+      const resolver = ctx.getResolver(name) as Resolver
       resolver.setTags(ctx.meta.tags)
       const templates = (ctx.memo.get(slot.templates(name)) as Array<RegisteredTemplate> | undefined) ?? []
       if (!templates.length) return
       const ofKind = (kind: TemplateKind) => templates.filter((template) => template.kind === kind)
 
       const state: VisitState = {
-        context: { ...ctx, resolver, getResolver: ((pluginName: string) => getResolver(pluginName, ctx.memo)) as VisitState['context']['getResolver'] },
+        context: { ...ctx, resolver },
         macros: (ctx.memo.get(slot.macros(name)) as Array<Macro> | undefined) ?? [],
         templates: { Schema: ofKind('Schema'), Operation: ofKind('Operation'), Operations: ofKind('Operations') },
         schemas: new Map(),
@@ -299,7 +312,7 @@ export function generatorVisitor(): Required<PluginVisitHooks> {
       if (!state || !resolved) return
 
       const { transformedNode, options } = resolved
-      const generatorContext = withPrinter(state, { ...state.context, options })
+      const generatorContext = withPrinter({ state, options })
       await render(state.templates.Schema, transformedNode, generatorContext, transformedNode.pointer)
       await withContext(generatorContext, () => ctx.hooks.callHook('kubb:generate:schema', transformedNode, generatorContext))
     },
@@ -316,7 +329,7 @@ export function generatorVisitor(): Required<PluginVisitHooks> {
       if (!state.templates.Operation.length) return
 
       const { transformedNode, options } = resolved
-      const generatorContext = withPrinter(state, { ...state.context, options })
+      const generatorContext = withPrinter({ state, options })
       await render(state.templates.Operation, transformedNode, generatorContext, transformedNode.pointer)
       await withContext(generatorContext, () => ctx.hooks.callHook('kubb:generate:operation', transformedNode, generatorContext))
     },
@@ -324,7 +337,7 @@ export function generatorVisitor(): Required<PluginVisitHooks> {
       const state = getState(ctx)
       if (!state?.templates.Operations.length) return
 
-      const generatorContext = withPrinter(state, { ...state.context, options: pluginOptions(ctx) })
+      const generatorContext = withPrinter({ state, options: pluginOptions(ctx) })
       await render(state.templates.Operations, ast.factory.createOperations({ operations: state.operations }), generatorContext)
       await withContext(generatorContext, () => ctx.hooks.callHook('kubb:generate:operations', state.operations, generatorContext))
     },

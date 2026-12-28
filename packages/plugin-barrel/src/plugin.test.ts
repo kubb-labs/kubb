@@ -223,8 +223,9 @@ describe('pluginBarrel', () => {
         },
       },
     })()
-    const { files } = await build({ plugins: [kitPlugin] })
+    const { files, diagnostics } = await build({ plugins: [kitPlugin] })
 
+    expect(diagnostics.filter((diagnostic) => diagnostic.severity === 'warning')).toStrictEqual([])
     expect(files.find((file) => file.path === '/workspace/src/gen/types/index.ts')?.banner).toBe('// from memo')
   })
 
