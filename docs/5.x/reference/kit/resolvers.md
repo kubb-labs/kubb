@@ -40,7 +40,7 @@ Other plugins read it with `getResolver(name)`:
 - In any plugin hook it reads the running hook's memo. Outside a hook, pass the memo as second argument.
 - Without a stored resolver, it stores and returns the plugin's default.
 - After setup, a name that is neither a plugin in the config nor provided throws `KUBB_PLUGIN_NOT_FOUND`.
-- Reading a resolver in setup before its plugin's `setResolver` runs keeps the default and warns with `KUBB_PLUGIN_WARNING`. Read it in a template or later hook.
+- Reading a resolver in setup before its own plugin is set up keeps the default and warns with `KUBB_PLUGIN_WARNING`. Read it in a template or later hook.
 
 ### Built-in members {#auto-injected-resolver-defaults}
 
@@ -79,13 +79,13 @@ resolver.reserveNames(['CreateContainerBody', 'CreateContainerBody2'])
 resolver.resolveName({ key: ['operation', 'POST', '/containers', 'body'], name: 'CreateContainerBody' }) // 'CreateContainerBody3'
 ```
 
-### `Resolver.merge`
+### `Resolver.merge` {#resolver-merge}
 
-`Resolver.merge(base, ...patches)` layers [patches](#resolver-overrides) over `base` in order and returns a new resolver. A top-level `name` replaces, while `file` and each namespace merge per member, so overriding `query.name` keeps the base `query.keyName`. Type a patch with `ResolverPatch<T>` to check `this` and the namespaces against the target.
+`Resolver.merge(base, ...patches)` layers [patches](#resolver-overrides) over `base` in order and returns a new resolver. It skips `null` and `undefined`, so a plugin can pass the user's option as it is: `Resolver.merge(resolverExample, options.resolver)`. A top-level `name` replaces, while `file` and each namespace merge per member, so overriding `query.name` keeps the base `query.keyName`. Type a patch with `ResolverPatch<T>` to check `this` and the namespaces against the target.
 
 ## Reusable resolver parts {#resolver-parts}
 
-A resolver part, such as one namespace or a `file` rule, merges into any plugin's resolver. `defineResolver(part)` types `this` as the full resolver plus the part, with no runtime effect. Name exports `resolver<Name>`. Spread parts into `createResolver`, or pass `setResolver([resolverReactQuery, resolverHook])`, where later parts win per method.
+A resolver part, such as one namespace or a `file` rule, merges into any plugin's resolver. `defineResolver(part)` types `this` as the full resolver plus the part, with no runtime effect. Name exports `resolver<Name>`. Spread parts into `createResolver`, or merge them over the plugin's resolver with `Resolver.merge(resolverExample, resolverReactQuery, resolverHook)`, where later parts win per method.
 
 | Part from `kubb/kit`          | Adds                                                                            |
 | ----------------------------- | ------------------------------------------------------------------------------- |

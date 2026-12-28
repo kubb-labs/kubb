@@ -1,17 +1,8 @@
 import type { PossiblePromise } from '@internals/utils'
 import { ast, type InputNode, type Macro } from '@kubb/ast'
 import { Diagnostics, resolveOptions } from '@kubb/core'
-import type {
-  ExtensionSetup,
-  Adapter,
-  AdapterType,
-  AdapterParseOptions,
-  AdapterParseResult,
-  AdapterSource,
-  AdapterValidateOptions,
-  ExtensionMeta,
-  Harness,
-} from '@kubb/core'
+import type { Adapter, AdapterType, AdapterParseOptions, AdapterParseResult, AdapterSource, AdapterValidateOptions, ExtensionMeta, Harness } from '@kubb/core'
+import { type OptionsSetup, toCoreSetup } from '../setup.ts'
 import { loadCustom, loadDocument } from './bundle.ts'
 import { type AdapterDocument, createDocument } from './document.ts'
 import { locate } from './sourceLocator.ts'
@@ -33,10 +24,10 @@ export type AdapterContext<T extends AdapterType = AdapterType> = {
 export type AdapterDefinition<T extends AdapterType = AdapterType> = {
   meta: ExtensionMeta<T['name']>
   /**
-   * Takes the user's options and sets the resolved options `parse` receives with `setOptions`. Without a call,
-   * `parse` receives the user's options.
+   * Takes the user's options and returns the resolved options `parse` receives as `{ options }`, merged onto the user's
+   * options. Without a return, `parse` receives the user's options.
    */
-  setup?: ExtensionSetup<T['options'], T['resolvedOptions']>
+  setup?: OptionsSetup<T['options'], T['resolvedOptions']>
   /**
    * Tells whether this adapter can read the spec. When it returns `false`, the build stops with `KUBB_INVALID_DOCUMENT`.
    */
@@ -93,7 +84,7 @@ class SpecAdapter<T extends AdapterType> implements Adapter<T> {
     // The locator reads YAML and JSON only.
     if (!definition.read) this.locate = locate
     this.#definition = definition
-    this.#resolvedOptions = resolveOptions({ options, setup: definition.setup })
+    this.#resolvedOptions = resolveOptions({ options, setup: toCoreSetup({ kind: 'adapter', meta: definition.meta, setup: definition.setup }) })
   }
 
   // Arrow properties, so an adapter that a user spreads or destructures keeps its methods.

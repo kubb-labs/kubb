@@ -60,8 +60,8 @@ Turns the text into data, for a format that is not YAML or JSON, such as GraphQL
 Turns an older version of the spec into the one `parse` reads.
 :::
 
-:::field{name="setup" type="(options: TOptions, kubb: ExtensionSetupContext) => void"}
-Resolves the user's options, which also take a `macros` option that Kubb adds. Call `setOptions` on `this`, on `kubb`, or as a composable from `kubb/kit` to set the options `parse` gets. It merges them onto the user's options. Without a call, `parse` gets the user's options.
+:::field{name="setup" type="(options: TOptions) => { options: TResolvedOptions } | void"}
+Resolves the user's options, which also take a `macros` option that Kubb adds. Returns the options `parse` gets as `{ options }`, and Kubb merges them onto the user's options. Without a return, `parse` gets the user's options.
 :::
 
 :::field{name="validate" type="(context: { document, options, throwOnError? }) => Promise<void>"}
@@ -92,9 +92,7 @@ type AdapterEvents = AdapterType<'events', { prefix?: string }, { prefix: string
 export const adapterEvents = defineExtension<AdapterEvents>({
   kind: 'adapter',
   meta: { name: 'events' },
-  setup({ prefix = '' }) {
-    this.setOptions({ prefix })
-  },
+  setup: ({ prefix = '' }) => ({ options: { prefix } }),
   match: (value) => 'asyncapi' in value,
   parse: ({ document, options }) => ({
     schemas: Object.entries(document.value.components?.messages ?? {}).map(([key, { payload }]) =>

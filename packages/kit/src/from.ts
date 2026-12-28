@@ -98,7 +98,7 @@ function toNode({ ctx, plugin, arg }: { ctx: FileContext; plugin: string; arg: u
 
 /**
  * Another plugin's resolver, read from the current generator context, whose name members return the name plus the import from that plugin's file.
- * `source` is a plugin name, or a provided name such as `'types'` that reads the plugin that registers it with `provide()`. Without `source`, it wraps the current plugin's resolver. A `source` that is neither fails with `KUBB_PLUGIN_NOT_FOUND`. The first argument of a name member picks the file:
+ * `source` is a plugin name, or a provided name such as `'types'` that reads the plugin that offers it in `provides`. Without `source`, it wraps the current plugin's resolver. A `source` that is neither fails with `KUBB_PLUGIN_NOT_FOUND`. The first argument of a name member picks the file:
  * - an operation node: the plugin's file for that operation
  * - a schema node, `{ name }` or a schema name: the plugin's file for that schema, when the document has that schema
  *

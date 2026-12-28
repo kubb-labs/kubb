@@ -38,8 +38,8 @@ export type RendererFactory<TElement = unknown> = () => Renderer<TElement>
  * written to disk.
  *
  * A renderer can target output formats beyond JSX, for instance a Handlebars
- * renderer or one that writes binary files. Plugins and templates pick the
- * renderer to use via the `renderer` option of `addTemplate` from `@kubb/kit`.
+ * renderer or one that writes binary files. Kit renders JSX by itself. For another
+ * format, a template calls the renderer in `render` and returns a copy of its `files`.
  *
  * @example A minimal renderer that wraps a custom runtime
  * ```ts

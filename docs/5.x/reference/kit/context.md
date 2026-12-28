@@ -31,22 +31,21 @@ Kubb runs every plugin hook with one context object. In each hook, `this`, the `
 A plugin has one visit context per build, shared by its bus and visit hooks, so a value set in `kubb:build:start` is there in `kubb:plugin:visit:schema`.
 
 - The visit context holds `config`, `plugin`, `memo`, `hooks`, `requirePlugin`, `upsertFile`, and the other visit hook members.
-- The setup context adds `options`, `document`, `setOptions`, and `injectFile` to the members every context has.
+- The setup context adds `options` and `document` to the members every context has.
 - The template context adds `resolver`, `getResolver(name)`, per-node `options`, `printer`, `file`, and `from` to the visit context.
 
 ## Composables {#composables}
 
-Use composables for plugin-level concepts in `setup`, and read `ctx` for the rest. Outside every hook, a composable that needs a context throws [`KUBB_NO_CONTEXT`](/docs/5.x/reference/diagnostics#kubb-no-context).
+A plugin sets its options, templates, and other [parts](/docs/5.x/reference/kit/plugins#plugin-parts) by returning them from `setup`. Composables read the running hook's context, in a helper that has no `ctx`. Outside every hook, a composable that needs a context throws [`KUBB_NO_CONTEXT`](/docs/5.x/reference/diagnostics#kubb-no-context).
 
-| Composable                                                                  | Works in                                                                               |
-| --------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| `useKubb()`, `tryUseKubb()`                                                 | Any hook. `tryUseKubb()` returns `undefined` outside one instead of throwing.          |
-| `useConfig()`, `requirePlugin(name)`                                        | Any hook.                                                                              |
-| `memo(key, fn)`, `memo.get`, `memo.set`, `memo.has`                         | Any hook, with the running hook's build memo.                                          |
-| `memo(store, key, fn)`                                                      | Anywhere, caching in the given store.                                                  |
-| `getResolver(name)`                                                         | Any hook. Outside one, pass a memo: `getResolver(name, memo)`.                         |
-| `setOptions()`, `useOptions()`, `injectFile()`                              | `setup` and `kubb:plugin:setup`. Elsewhere they throw `KUBB_NO_CONTEXT`.               |
-| `addTemplate()`, `setResolver()`, `addMacro()`, `setPrinter()`, `provide()` | `setup` and `kubb:plugin:setup` of a `kubb/kit` plugin, also as setup context methods. |
+| Composable                                          | Works in                                                                      |
+| --------------------------------------------------- | ----------------------------------------------------------------------------- |
+| `useKubb()`, `tryUseKubb()`                         | Any hook. `tryUseKubb()` returns `undefined` outside one instead of throwing. |
+| `useConfig()`, `requirePlugin(name)`                | Any hook.                                                                     |
+| `memo(key, fn)`, `memo.get`, `memo.set`, `memo.has` | Any hook, with the running hook's build memo.                                 |
+| `memo(store, key, fn)`                              | Anywhere, caching in the given store.                                         |
+| `getResolver(name)`                                 | Any hook. Outside one, pass a memo: `getResolver(name, memo)`.                |
+| `useOptions()`                                      | `setup` and `kubb:plugin:setup`. Elsewhere it throws `KUBB_NO_CONTEXT`.       |
 
 ```typescript [plugin.ts]
 import { getResolver, memo } from 'kubb/kit'

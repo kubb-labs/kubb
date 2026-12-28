@@ -136,7 +136,7 @@ Keep an adapter macro free of state, such as a counter, since a config with `sha
 
 Pass it in a plugin's `macros` option to change only that plugin. These macros run after the adapter's and never change the nodes another plugin sees.
 
-In your own plugin, call [`addMacro`](/docs/5.x/reference/kit/plugins) in `setup` and pass it the user's `macros` option. Within one `enforce` group, macros run in the order added, so the user's macros run after the plugin's.
+In your own plugin, return the user's `macros` option as the [`macros` part](/docs/5.x/reference/kit/plugins#plugin-parts) from `setup`, such as `macros: [macroUntagged, ...(options.macros ?? [])]`. Within one `enforce` group, macros run in list order, so the user's macros run after the plugin's.
 
 ::
 

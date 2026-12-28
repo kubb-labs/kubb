@@ -3,10 +3,11 @@ import type { Macro } from '@kubb/ast'
 import { type Config, Hookable, Driver, type KubbHooks, memoryStorage, type Plugin, type PluginVisitContext, useKubb } from '@kubb/core'
 import { createMockedAdapter } from '@kubb/core/mocks'
 import { afterEach, beforeEach, describe, expect, it, test, vi } from 'vitest'
-import { addGenerator, addMacro, getResolver, setResolver } from './composables.ts'
+import { getResolver } from './composables.ts'
+import { addGenerator, addMacro, type Generator, setResolver } from './deprecated.ts'
 import { defineExtension } from './extension.ts'
 import { defineResolver, Resolver } from './resolver/resolver.ts'
-import type { Generator, TemplateContext } from './types.ts'
+import type { TemplateContext } from './types.ts'
 
 // Runs each plain test plugin through kit's `defineExtension`, so it gets kit's visitor.
 function kit(plugin: Plugin): Plugin {

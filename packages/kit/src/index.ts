@@ -1,8 +1,27 @@
 export { ast } from '@kubb/ast'
 export * as casing from './casing.ts'
 export * as text from './text.ts'
-export { camelCase, extractRefName, isStringType, macroSimplifyUnion, pascalCase, syncSchemaRef } from './deprecated.ts'
-export { createPrinter, defineMacro, definePrinter } from './authoring.ts'
+export {
+  addGenerator,
+  addMacro,
+  addTemplate,
+  camelCase,
+  createPrinter,
+  defineGenerator,
+  extractRefName,
+  injectFile,
+  isStringType,
+  macroSimplifyUnion,
+  pascalCase,
+  provide,
+  setMacros,
+  setOptions,
+  setPrinter,
+  setResolver,
+  syncSchemaRef,
+} from './deprecated.ts'
+export type { Generator, GeneratorContext } from './deprecated.ts'
+export { defineMacro, definePrinter } from './authoring.ts'
 export { Url } from './url.ts'
 export { createRenamer, Renamer } from '@internals/utils'
 export type { RenamerAssignOptions, RenamerEmits } from '@internals/utils'
@@ -28,22 +47,19 @@ export {
   fsStorage,
   Harness,
   Hookable,
-  injectFile,
   isExtensionManifest,
   kubbContext,
   manifestProblems,
   memo,
   memoryStorage,
   requirePlugin,
-  setOptions,
   tryUseKubb,
   useConfig,
   useKubb,
   useOptions,
   withContext,
 } from '@kubb/core'
-export { addGenerator, addMacro, addTemplate, getResolver, provide, setMacros, setPrinter, setResolver } from './composables.ts'
-export { defineGenerator } from './generator.ts'
+export { getResolver } from './composables.ts'
 export { defineTemplate } from './template.ts'
 export { file } from './file.ts'
 export type { FileOptions, FileTarget } from './file.ts'
@@ -53,10 +69,11 @@ export { from } from './from.ts'
 export type { From, FromResolver, RefName } from './from.ts'
 export { createResolver, defineResolver, Resolver, toFilePath } from './resolver/resolver.ts'
 export { defineExtension, definePlugin } from './extension.ts'
-export type { KitSetupContext } from './extension.ts'
+export type { KitSetupContext, ParserDefinition } from './extension.ts'
+export type { PluginParts } from './setup.ts'
 export type { AdapterContext, AdapterDefinition } from './adapter/specAdapter.ts'
 export type { AdapterDocument } from './adapter/document.ts'
-export type { ProvideName, Generator, GeneratorContext, PluginType, PrinterContext, PrinterFactory, Template, TemplateContext, TemplateKind } from './types.ts'
+export type { ProvideName, PluginType, PrinterContext, PrinterFactory, Template, TemplateContext, TemplateKind } from './types.ts'
 export type { ResolveOptionsContext } from './resolver/resolveOptions.ts'
 export type {
   ResolveBannerContext,
@@ -97,8 +114,6 @@ export type {
   ExtensionManifestCapability,
   ExtensionManifestOption,
   ExtensionMeta,
-  ExtensionSetup,
-  ExtensionSetupContext,
   Filter,
   Group,
   Include,
@@ -113,7 +128,6 @@ export type {
   OutputOptions,
   Override,
   Parser,
-  ParserDefinition,
   ParserFactory,
   Plugin,
   PluginDefinition,

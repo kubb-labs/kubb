@@ -18,9 +18,7 @@ const adapterEvents = defineExtension<AdapterEvents>({
   kind: 'adapter',
   meta,
   match: (value) => 'asyncapi' in value,
-  setup({ prefix = '' }) {
-    this.setOptions({ prefix })
-  },
+  setup: ({ prefix = '' }) => ({ options: { prefix } }),
   parse: ({ document, options }) => ({
     schemas: document
       .entries<Channel>('#/channels')
@@ -98,9 +96,7 @@ describe('defineExtension with match and parse', () => {
       match: () => true,
       upgrade: () => ({ upgraded: true }),
       parse: () => ({}),
-      setup() {
-        this.setOptions({ strict: true })
-      },
+      setup: () => ({ options: { strict: true } }),
       validate,
     })()
     await adapter.validate(fileURLToPath(new URL('../../package.json', import.meta.url)), { throwOnError: true })
@@ -112,7 +108,7 @@ describe('defineExtension with match and parse', () => {
     })
   })
 
-  it('passes the user options to parse when setup sets none', async () => {
+  it('passes the user options to parse when setup returns nothing', async () => {
     const setup = vi.fn()
     const adapter = defineExtension<AdapterType<'events', Options, Options, Spec>>({
       kind: 'adapter',
@@ -124,16 +120,26 @@ describe('defineExtension with match and parse', () => {
     const { node } = await adapter.parse({ type: 'data', data: JSON.stringify(spec) })
 
     expect(node.schemas.map((schema) => schema.name)).toStrictEqual(['on-orders'])
-    expect(setup).toHaveBeenCalledExactlyOnceWith({ prefix: 'on-' }, expect.objectContaining({ options: { prefix: 'on-' } }))
+    expect(setup).toHaveBeenCalledExactlyOnceWith({ prefix: 'on-' })
   })
 
-  it('still passes the options setup returns to parse', async () => {
-    const parse = vi.fn(() => ({}))
-    const adapter = defineExtension<AdapterEvents>({ kind: 'adapter', meta, match: () => true, setup: ({ prefix = 'on-' }) => ({ prefix }), parse })
+  it.each(['adapter', 'parser'] as const)('fails when setup of the %s returns the options themselves', (kind) => {
+    const create = defineExtension({ kind, meta, match: () => true, setup: () => ({ prefix: 'on-' }), parse: () => ({}), print: () => '' } as never)
 
-    await adapter().parse({ type: 'data', data: {} })
+    expect(() => create({})).toThrow(`\`setup\` of the ${kind} "events" returned something other than \`{ options }\`.`)
+  })
 
-    expect(parse).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ options: { prefix: 'on-' } }))
+  it('merges the options setup of a parser returns onto the user options', () => {
+    const parserText = defineExtension<Options & { indent?: number }, object, unknown, Required<Options>>({
+      kind: 'parser',
+      meta: { name: 'text' },
+      setup: ({ prefix = 'on-' }) => ({ options: { prefix } }),
+      match: () => true,
+      parse: (_file, { options }) => JSON.stringify(options),
+      print: () => '',
+    })
+
+    expect(parserText({ indent: 2 }).parse({} as never)).toBe('{"indent":2,"prefix":"on-"}')
   })
 
   it('rejects a parse that is canceled while it runs, and parses again after', async () => {

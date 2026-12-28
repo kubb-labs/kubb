@@ -41,30 +41,25 @@ npm install -D kubb
 ## Usage
 
 ```typescript
-import { addTemplate, ast, defineExtension, defineTemplate } from 'kubb/kit'
+import { ast, defineExtension, defineTemplate } from 'kubb/kit'
+
+const schemaComment = defineTemplate({
+  kind: 'Schema',
+  render(node) {
+    return [
+      ast.factory.createFile({
+        path: `${node.name}.ts`,
+        baseName: `${node.name}.ts`,
+        sources: [ast.factory.createSource({ nodes: [ast.factory.createText(`// ${node.name}\n`)] })],
+      }),
+    ]
+  },
+})
 
 export const pluginExample = defineExtension({
   kind: 'plugin',
   meta: { name: 'plugin-example' },
-  setup() {
-    addTemplate(
-      defineTemplate({
-        kind: 'Schema',
-        render(node) {
-          return [
-            ast.factory.createFile({
-              path: `${node.name}.ts`,
-              baseName: `${node.name}.ts`,
-              sources: [ast.factory.createSource({ nodes: [ast.factory.createText(`// ${node.name}\n`)] })],
-              imports: [],
-              exports: [],
-            }),
-          ]
-        },
-      }),
-    )
-    return {}
-  },
+  setup: () => ({ templates: [schemaComment] }),
 })
 ```
 
@@ -74,7 +69,7 @@ export const pluginExample = defineExtension({
 
 `ast.factory` holds the node builders a template calls to construct the file, schema, and operation nodes it returns. `Diagnostics` is the structured error a plugin throws to report a problem with a location and a fix suggestion, and `memoryStorage` and `fsStorage` are the built-in storage backends, useful in tests and custom configs.
 
-`macroDedupeUnion`, `macroDiscriminatorEnum`, and `macroEnumName` are the built-in macro presets. `macroDedupeUnion` is a macro. `macroDiscriminatorEnum({ … })` and `macroEnumName({ … })` take options and return one. Pass a macro to `ast.macro.apply` or to a plugin's `addMacro`. Build a custom macro with `ast.defineMacro` instead.
+`macroDedupeUnion`, `macroDiscriminatorEnum`, and `macroEnumName` are the built-in macro presets. `macroDedupeUnion` is a macro. `macroDiscriminatorEnum({ … })` and `macroEnumName({ … })` take options and return one. Pass a macro to `ast.macro.apply`, or return it in the `macros` of a plugin's `setup`. Build a custom macro with `ast.defineMacro` instead.
 
 `childName`, `enumPropName`, and `mergeAdjacentObjectsLazy` are schema-name helpers a template or macro calls while shaping output. Ref and graph helpers live on `ast.ref` and `ast.graph`, such as `ast.ref.getName`, `ast.graph.getCircularNames`, and `ast.graph.getUsedNames`.
 

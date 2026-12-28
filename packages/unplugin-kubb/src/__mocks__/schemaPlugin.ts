@@ -1,7 +1,7 @@
 import { ast } from '@kubb/ast'
 import { createMockedAdapter } from '@kubb/core/mocks'
 import type { Output, Plugin } from '@kubb/core'
-import { addGenerator, defineExtension } from '@kubb/kit'
+import { defineExtension, defineTemplate } from '@kubb/kit'
 
 /**
  * A plugin that writes `<prefix>_<schema>` per schema into a file per schema, and, with
@@ -12,12 +12,12 @@ export function createSchemaPlugin(prefix: string, importFrom?: string): Plugin 
   return defineExtension({
     kind: 'plugin',
     meta: { name: `plugin-${prefix}` },
-    hooks: {
-      'kubb:plugin:setup'(ctx) {
-        ctx.setOptions({ output: (ctx.options as { output?: { path: string } }).output ?? { path: prefix } })
-        addGenerator({
-          name: `${prefix}-generator`,
-          schema(node, { resolver, root, options, driver, getResolver }) {
+    setup: (options: { output?: { path: string } }) => ({
+      options: { output: options.output ?? { path: prefix } },
+      templates: [
+        defineTemplate({
+          kind: 'Schema',
+          render(node, { resolver, root, options, driver, getResolver }) {
             const file = resolver.file({ name: node.name ?? 'unknown', extname: '.ts', root, output: (options as { output: Output }).output })
             const source = importFrom
               ? `export const ${prefix}_${node.name}: ${importFrom}_${node.name} = { id: 1 }`
@@ -43,9 +43,9 @@ export function createSchemaPlugin(prefix: string, importFrom?: string): Plugin 
               }),
             ]
           },
-        })
-      },
-    },
+        }),
+      ],
+    }),
   })()
 }
 

@@ -1,7 +1,7 @@
 ---
 layout: doc
 title: Plugins - Define a Kubb plugin with defineExtension
-description: 'Define a Kubb plugin with defineExtension and kind plugin: meta, dependencies, setup, and the setup context that registers templates.'
+description: 'Define a Kubb plugin with defineExtension and kind plugin: meta, dependencies, the parts setup returns, such as templates, and the setup context.'
 outline:
   - 2
   - 3
@@ -13,21 +13,21 @@ navigation:
 
 # Plugins
 
-A plugin generates code from the AST. Define one with [`defineExtension`](/docs/5.x/reference/kit/extensions#define-extension) and `kind: 'plugin'`: `setup` registers [templates](/docs/5.x/reference/kit/templates), a [resolver](/docs/5.x/reference/kit/resolvers), and macros, and sets the options templates read as `ctx.options` with `setOptions`. Without a call to `setOptions`, the plugin keeps the user's options. [Create a Kubb plugin](/docs/5.x/tutorials/creating-plugins) builds one step by step.
+A plugin generates code from the AST. Define one with [`defineExtension`](/docs/5.x/reference/kit/extensions#define-extension) and `kind: 'plugin'`. Its `setup` takes the user's options and returns one object with the plugin's [parts](#plugin-parts), such as its options, [resolver](/docs/5.x/reference/kit/resolvers), and [templates](/docs/5.x/reference/kit/templates). [Create a Kubb plugin](/docs/5.x/tutorials/creating-plugins) builds one step by step.
 
 ## Plugin definition {#plugin-definition}
 
 Besides [`meta`](/docs/5.x/reference/kit/extensions#meta) and the [factory statics](/docs/5.x/reference/kit/extensions#factory-statics), a plugin takes these fields:
 
-| Field          | Type                                                                       | Required | Description                                                           |
-| -------------- | -------------------------------------------------------------------------- | -------- | --------------------------------------------------------------------- |
-| `setup`        | `(options, kubb: KitSetupContext) => void \| Promise<void>`                | No       | Runs once per build, before `kubb:plugin:setup`. Can be `async`.      |
-| `dependencies` | [`ExtensionDependencies`](/docs/5.x/reference/kit/extensions#dependencies) | No       | Plugins this one builds on.                                           |
-| `enforce`      | `'pre' \| 'post'`                                                          | No       | Runs the plugin before or after others. Dependencies still run first. |
-| `hooks`        | `{ [hook]: handler }`                                                      | No       | Handlers for any [lifecycle hook](/docs/5.x/reference/kit/hooks).     |
+| Field          | Type                                                                       | Required | Description                                                                                   |
+| -------------- | -------------------------------------------------------------------------- | -------- | --------------------------------------------------------------------------------------------- |
+| `setup`        | `(options, kubb: KitSetupContext) => PossiblePromise<PluginParts \| void>` | No       | Returns the plugin's [parts](#plugin-parts). Runs once per build, before `kubb:plugin:setup`. |
+| `dependencies` | [`ExtensionDependencies`](/docs/5.x/reference/kit/extensions#dependencies) | No       | Plugins this one builds on.                                                                   |
+| `enforce`      | `'pre' \| 'post'`                                                          | No       | Runs the plugin before or after others. Dependencies still run first.                         |
+| `hooks`        | `{ [hook]: handler }`                                                      | No       | Handlers for any [lifecycle hook](/docs/5.x/reference/kit/hooks).                             |
 
 ```typescript [plugin-example.ts]
-import { addTemplate, createResolver, defineExtension, defineTemplate, type PluginType, setOptions, setResolver } from 'kubb/kit'
+import { createResolver, defineExtension, defineTemplate, type PluginType } from 'kubb/kit'
 
 type PluginExample = PluginType<'plugin-example', { prefix?: string }, { prefix: string }>
 const resolver = createResolver({ pluginName: 'plugin-example' })
@@ -36,53 +36,73 @@ const template = defineTemplate({ kind: 'Operation', render: () => [] })
 export const pluginExample = defineExtension<PluginExample>({
   kind: 'plugin',
   meta: { name: 'plugin-example', version: '1.0.0' },
-  setup(options) {
-    setResolver(resolver)
-    addTemplate(template)
-    setOptions<PluginExample>({ prefix: options.prefix ?? '' })
+  setup({ prefix = '' }) {
+    return {
+      options: { prefix },
+      resolver,
+      templates: [template],
+    }
   },
 })
 ```
 
-`PluginType<TName, TOptions, TResolvedOptions, TResolver, TPrinter>` from `kubb/kit` types the plugin: what users pass, what `setup` sets with `setOptions`, `ctx.resolver` (default `Resolver`), and `ctx.printer`. Core's `PluginType` takes only the first three.
+`PluginType<TName, TOptions, TResolvedOptions, TResolver, TPrinter>` from `kubb/kit` types the plugin: what users pass, the `options` that `setup` returns, `ctx.resolver` (default `Resolver`), and `ctx.printer`. Core's `PluginType` takes only the first three.
 
-## Setup context {#setup-context}
+## Plugin parts {#plugin-parts}
 
-`KitSetupContext` is the `kubb` argument of `setup`, the `ctx` of `kubb:plugin:setup`, `this` in both, and `useKubb()` there. Each member is also a composable from `kubb/kit`, so helpers that `setup` calls can use them, also after an `await`.
+`setup` returns one object, typed as `PluginParts`. Every part is optional, but the object needs `options` or `templates`. When `setup` returns nothing, the plugin keeps the user's options.
 
-| Member                        | Signature                                 | Purpose                                                                                                    |
-| ----------------------------- | ----------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `addTemplate`                 | `(template, { renderer? }?) => void`      | Registers a [template](/docs/5.x/reference/kit/templates).                                                 |
-| `setResolver`                 | `(resolver: ResolverInput) => void`       | Registers the plugin's [resolver](/docs/5.x/reference/kit/resolvers), a patch, or a list of them.          |
-| `addMacro`                    | `(...macros: Array<Macro>) => void`       | Adds [macros](/docs/5.x/reference/kit/ast#macros), such as the user's `macros` option.                     |
-| `setPrinter`                  | `(factory) => void`                       | Registers the [printer](#printer).                                                                         |
-| `provide`                     | `(name, factory, { priority? }?) => void` | Offers a resolver under a [shared name](#provide).                                                         |
-| `setOptions`                  | `(options: ResolvedOptions) => void`      | Sets the resolved options, merged onto the user's options.                                                 |
-| `injectFile`                  | `(file: UserFileNode) => void`            | Adds a file outside generation, or copies a template from an absolute `copy` path.                         |
-| `requirePlugin`               | `(name: string) => Plugin`                | Returns a plugin, or fails with `KUBB_PLUGIN_NOT_FOUND`.                                                   |
-| `memo`                        | `(key: string, compute: () => T) => T`    | Computes a value once per build, shared across plugins. `memo.get`, `.set`, and `.has` access it directly. |
-| `document`                    | `unknown`                                 | The parsed source document, such as the bundled OpenAPI document, or `null` without an adapter.            |
-| `plugin`, `config`, `options` | `{ name, meta }`, `Config`, `TOptions`    | The plugin being set up, the resolved config (`useConfig()`), and the user's options (`useOptions()`).     |
+| Part        | Type                                                          | Description                                                                                                                                                      |
+| ----------- | ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `options`   | `ResolvedOptions`                                             | The resolved options, which templates read as `ctx.options`. Kubb merges them onto the user's options.                                                           |
+| `resolver`  | `Resolver \| ResolverPatch`                                   | The plugin's [resolver](/docs/5.x/reference/kit/resolvers), such as `Resolver.merge(resolverExample, options.resolver)`, or a patch over the default resolver. |
+| `macros`    | `Array<Macro>`                                                | The [macros](/docs/5.x/reference/kit/ast#macros) that rewrite nodes for this plugin, such as the user's `macros` option.                                         |
+| `printer`   | `PrinterFactory`                                              | Builds the [printer](#printer) templates get as `ctx.printer`.                                                                                                   |
+| `templates` | `Array<Template>`                                             | The [templates](/docs/5.x/reference/kit/templates) that write the plugin's files, in this order.                                                                 |
+| `provides`  | `{ [name]: { resolver: () => Resolver, priority?: number } }` | Resolvers other plugins read by a [shared name](#provide).                                                                                                       |
+| `files`     | `Array<UserFileNode>`                                         | Files Kubb adds outside generation. A file with an absolute `copy` path is copied from there.                                                                    |
 
-> [!WARNING]
-> `addTemplate`, `setResolver`, `addMacro`, `setPrinter`, and `provide` work only in a plugin defined with `defineExtension` from `kubb/kit`. `setOptions()`, `useOptions()`, and `injectFile()` work only in `setup` and `kubb:plugin:setup`, and throw [`KUBB_NO_CONTEXT`](/docs/5.x/reference/diagnostics#kubb-no-context) anywhere else. [Composables](/docs/5.x/reference/kit/context#composables) lists where the others work.
+Kubb skips `false`, `null`, and `undefined`, both as a part and in a list, so a condition fits: `templates: [schemaTemplate, options.operations && operationTemplate]`. Any other wrong value fails with [`KUBB_INVALID_PLUGIN_OPTIONS`](/docs/5.x/reference/diagnostics#kubb-invalid-plugin-options).
+
+> [!NOTE]
+> TypeScript does not report an unknown key in the returned object. Kubb warns about it, and reads the whole object as the plugin's options. Kubb does the same for parts without `options` or `templates`.
 
 ### Printer {#printer}
 
-`setPrinter(factory)` registers the printer templates get as `ctx.printer`. Kit calls the factory with the printer context as argument, `this`, and `useKubb()`, once per build and once per matching `override`. Type an exported factory with `PrinterFactory<PluginType>` to infer its `PrinterContext`.
+`printer` is a factory. Kit calls it with the printer context as argument, `this`, and `useKubb()`, once per build and once per matching `override`. Type an exported factory with `PrinterFactory<PluginType>` to infer its `PrinterContext`.
 
 ```typescript [plugin-example.ts]
-import { definePrinter, setPrinter } from 'kubb/kit'
+import { defineExtension, definePrinter } from 'kubb/kit'
 
 const printerExample = definePrinter((options: { name?: string }) => ({ name: 'example', options, nodes: { string: () => 'string' } }))
 
-setPrinter<PluginExample>(() => printerExample())
+export const pluginExample = defineExtension({
+  kind: 'plugin',
+  meta: { name: 'plugin-example' },
+  setup: () => ({
+    printer: () => printerExample(),
+    templates: [template],
+  }),
+})
 // per-node options in a template: ctx.printer.with({ name: node.name }).print(node)
 ```
 
+## Setup context {#setup-context}
+
+`KitSetupContext` is the `kubb` argument of `setup`, the `ctx` of `kubb:plugin:setup`, `this` in both, and `useKubb()` there, also after an `await`.
+
+| Member                        | Signature                              | Purpose                                                                                                    |
+| ----------------------------- | -------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `requirePlugin`               | `(name: string) => Plugin`             | Returns a plugin, or fails with `KUBB_PLUGIN_NOT_FOUND`.                                                   |
+| `memo`                        | `(key: string, compute: () => T) => T` | Computes a value once per build, shared across plugins. `memo.get`, `.set`, and `.has` access it directly. |
+| `document`                    | `unknown`                              | The parsed source document, such as the bundled OpenAPI document, or `null` without an adapter.            |
+| `plugin`, `config`, `options` | `{ name, meta }`, `Config`, `TOptions` | The plugin being set up, the resolved config (`useConfig()`), and the user's options (`useOptions()`).     |
+
+[Composables](/docs/5.x/reference/kit/context#composables) lists the functions that read this context without a `ctx`, and where they work.
+
 ## Shared option types {#shared-option-types}
 
-`PluginOptions` (what users pass, all optional) and `ResolvedPluginOptions` (what `setup` sets, with `include` and `exclude` possibly `undefined` and `group` possibly `null`) type the [options every plugin shares](/docs/5.x/reference/plugin-options): `output`, `group`, `include`, `exclude`, and `override`. Intersect them with the plugin's keys. The type argument is what an `override` entry can set.
+`PluginOptions` (what users pass, all optional) and `ResolvedPluginOptions` (what `setup` returns as `options`, with `include` and `exclude` possibly `undefined` and `group` possibly `null`) type the [options every plugin shares](/docs/5.x/reference/plugin-options): `output`, `group`, `include`, `exclude`, and `override`. Intersect them with the plugin's keys. The type argument is what an `override` entry can set.
 
 ```typescript [types.ts]
 import type { PluginOptions, ResolvedPluginOptions } from 'kubb/kit'
@@ -107,10 +127,10 @@ Type the constant with `satisfies`: `export const pluginZodName = 'plugin-zod' s
 
 ### Provide {#provide}
 
-`provide(name, factory, { priority })` offers a resolver under a shared name, which a template reads with [`from(name)`](/docs/5.x/reference/kit/templates#from) without naming its plugin: `provide('types', () => getResolver('plugin-types'))`.
+The `provides` part offers a resolver under a shared name, which a template reads with [`from(name)`](/docs/5.x/reference/kit/templates#from) without naming its plugin: `{ options, provides: { types: { resolver: () => getResolver('plugin-types') } } }`.
 
 - The provider with the highest `priority`, `0` by default, wins. On a tie, the first stays.
-- Kit calls `factory` once, on first use, so it can call `getResolver`.
+- Kit calls `resolver` once, on first use, so it can call `getResolver`.
 - A name a plugin in the config already uses fails with `KUBB_PLUGIN_FAILED`.
 - `getResolver(name)` returns the provider's resolver unchanged, for plain names without imports.
 

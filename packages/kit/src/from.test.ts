@@ -3,7 +3,8 @@ import { type Config, Diagnostics, type Memo, withContext } from '@kubb/core'
 import { describe, expect, it } from 'vitest'
 import type { FileContext } from './file.ts'
 import { type From, type FromResolver, from } from './from.ts'
-import { getResolver, provide, slot } from './composables.ts'
+import { getResolver, slot } from './composables.ts'
+import { provide } from './deprecated.ts'
 import { Resolver } from './resolver/resolver.ts'
 
 function createMemo(): Memo {

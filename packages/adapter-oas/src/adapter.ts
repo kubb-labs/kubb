@@ -217,7 +217,9 @@ export const adapterOas = defineExtension<AdapterOas>({
     enumSuffix = DEFAULT_PARSER_OPTIONS.enumSuffix,
     emptySchemaType = unknownType || DEFAULT_PARSER_OPTIONS.emptySchemaType,
   }) {
-    this.setOptions({ validate, contentType, server, discriminator, enums, pathParamsCasing, dateType, integerType, unknownType, emptySchemaType, enumSuffix })
+    return {
+      options: { validate, contentType, server, discriminator, enums, pathParamsCasing, dateType, integerType, unknownType, emptySchemaType, enumSuffix },
+    }
   },
   match: (value) => 'openapi' in value || 'swagger' in value,
   upgrade: upgradeDocument,

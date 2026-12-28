@@ -144,7 +144,7 @@ export type ResolveNameOptions = {
   scope?: 'name' | 'file'
 }
 
-/** Partial resolver fields accepted by `Resolver.merge` and `setResolver`. Namespaces are partial, so a patch can replace one method and keep the rest. */
+/** Partial resolver fields accepted by `Resolver.merge` and the `resolver` that `setup` returns. Namespaces are partial, so a patch can replace one method and keep the rest. */
 export type ResolverPatch<T extends Resolver = Resolver> = {
   [K in keyof Omit<T, keyof Resolver>]?: T[K] extends (...args: Array<never>) => unknown ? T[K] : Partial<T[K]>
 } & {
@@ -153,7 +153,7 @@ export type ResolverPatch<T extends Resolver = Resolver> = {
   file?: ResolverFile
 } & ThisType<T>
 
-/** One resolver or patch, or a list of them merged left to right. */
+/** One resolver or patch. A list of them is deprecated: merge it with `Resolver.merge` instead. Removed in Kubb v6. */
 export type ResolverInput<T extends Resolver = Resolver> = ResolverPatch<T> | T | ReadonlyArray<ResolverPatch<T> | T>
 
 /**

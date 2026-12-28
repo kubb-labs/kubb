@@ -176,6 +176,7 @@ The options of a plugin, or an extension in the config, cannot work as given:
 - A value the plugin does not accept.
 - An `include`, `exclude`, or `override` entry that is not a filter object, or has an invalid `pattern` regular expression.
 - A `plugins`, `parsers`, or `adapter` value that is not an extension, such as `pluginTs` instead of `pluginTs()`.
+- An object from an extension's `setup` that Kubb cannot use: a plugin's [part](/docs/5.x/reference/kit/plugins#plugin-parts) of the wrong type, or anything but `{ options }` from an adapter or a parser.
 - The same plugin twice, or a cycle in plugin `dependencies`.
 - An extension without `meta.name` or `name`.
 - A `@kubb/plugin-faker` `dateParser` that cannot format the adapter's `dateType: 'date'` values.
@@ -214,7 +215,7 @@ A package that Kubb or an extension loads at run time is missing or broken.
 
 ### KUBB_MOVED_TO_KIT {#kubb-moved-to-kit}
 
-Code called a helper such as `defineResolver` or `addGenerator` from `@kubb/core` instead of `@kubb/kit` ([Deprecations](/docs/5.x/reference/deprecations#kubb-core)). `@kubb/kit` 5.23.1 does this, so it fails with a newer `@kubb/core`. So does `ctx.driver.getResolver(name)` for a plugin without a `setResolver` resolver.
+Code called a helper such as `defineResolver` or `toFilePath` from `@kubb/core` instead of `@kubb/kit` ([Deprecations](/docs/5.x/reference/deprecations#kubb-core)). `@kubb/kit` 5.23.1 does this, so it fails with a newer `@kubb/core`. So does `ctx.driver.getResolver(name)` for a plugin that sets no resolver.
 
 **Fix:** Import from `kubb/kit`. Use `ctx.getResolver(name)` in a template, or `getResolver(name)` from `kubb/kit` elsewhere. For a plugin, run `pnpm update "@kubb/*"`.
 
@@ -222,12 +223,11 @@ Code called a helper such as `defineResolver` or `addGenerator` from `@kubb/core
 
 A composable ran outside the hook it needs. The message names it.
 
-| Composable                                                                                                | Runs only in                                                                                       |
-| --------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| `useKubb()`, `useConfig()`, `memo`                                                                        | A plugin hook: `setup`, `kubb:plugin:setup`, a `hooks` map entry, or a visit hook                  |
-| `setOptions()`, `useOptions()`, `injectFile()`                                                            | `setup` or `kubb:plugin:setup`                                                                     |
-| `kubb/kit` setup composables: `addTemplate()`, `setResolver()`, `addMacro()`, `setPrinter()`, `provide()` | `setup` or `kubb:plugin:setup` of a plugin from `kubb/kit`'s `defineExtension`, not `@kubb/core`'s |
-| `file()`, `from()`                                                                                        | A generator or a printer factory                                                                   |
+| Composable                         | Runs only in                                                                      |
+| ---------------------------------- | --------------------------------------------------------------------------------- |
+| `useKubb()`, `useConfig()`, `memo` | A plugin hook: `setup`, `kubb:plugin:setup`, a `hooks` map entry, or a visit hook |
+| `useOptions()`                     | `setup` or `kubb:plugin:setup`                                                    |
+| `file()`, `from()`                 | A generator or a printer factory                                                  |
 
 **Fix:** Call it inside that hook, or code it awaits, in a plugin from `kubb/kit`'s `defineExtension`.
 
@@ -337,9 +337,9 @@ Schemas that only `$ref` each other form a loop, so Kubb types them as `unknown`
 
 ### KUBB_DEPRECATED {#kubb-deprecated}
 
-An adapter or a parser uses an API that Kubb v6 removes. Each build reports it once per extension, and the output stays the same. A `deprecated` schema in the spec reports the same code as info.
+An extension uses an API that Kubb v6 removes. Each build reports it once per extension, and the output stays the same. A list in a plugin's `resolver` option reports it too. A `deprecated` schema in the spec reports the same code as info.
 
-**Fix:** Update the extension. In your own extension, use the [replacements](/docs/5.x/reference/deprecations#kubb-core). For the info, move off the deprecated schema. To hide both, add the code to [`diagnostics.ignore`](/docs/5.x/reference/configuration#diagnostics).
+**Fix:** Update the extension. If its latest version still warns, report it to its maintainers. In your own extension, use the replacements for a [plugin](/docs/5.x/reference/deprecations#plugin-setup), or for an [adapter or a parser](/docs/5.x/reference/deprecations#kubb-core). For a list in `resolver`, merge it with [`Resolver.merge`](/docs/5.x/reference/kit/resolvers#resolver-merge). For the info, move off the deprecated schema. To hide all of them, add the code to [`diagnostics.ignore`](/docs/5.x/reference/configuration#diagnostics).
 
 ### KUBB_DUPLICATE_DISCRIMINATOR {#kubb-duplicate-discriminator}
 
@@ -379,9 +379,9 @@ A plugin wrote a file outside `output.path` and `shared.path`, which `output.cle
 
 ### KUBB_PLUGIN_WARNING {#kubb-plugin-warning}
 
-A plugin called `ctx.warn`. Authors can add a code and location with `Diagnostics.report`.
+A plugin called `ctx.warn`, or its `setup` returned [parts](/docs/5.x/reference/kit/plugins#plugin-parts) that Kubb reads as options. Authors can add a code and location with `Diagnostics.report`.
 
-**Fix:** Adjust the input or the plugin options.
+**Fix:** Adjust the input or the plugin options. In your own plugin, correct the part the message names.
 
 ### KUBB_SHARED_FILE_MISMATCH {#kubb-shared-file-mismatch}
 
