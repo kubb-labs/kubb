@@ -22,6 +22,7 @@ outline: 2
 - Add `defineStorage`, `defineRenderer` and `definePrinter`, named like `defineExtension`. They replace `createStorage`, `createRenderer` and `createPrinter`, which still work until v6. ([#5077](https://github.com/kubb-labs/kubb/pull/5077))
 - Type an adapter with `AdapterType`, like `PluginType` for a plugin. It replaces `AdapterFactoryOptions`, which is deprecated. ([#5076](https://github.com/kubb-labs/kubb/pull/5076))
 - Add `macroRootEnums` and `macroCamelCasePathParams`. See [`ast.macro`](/docs/5.x/reference/kit/ast#macros). ([#5076](https://github.com/kubb-labs/kubb/pull/5076))
+- `setup` of a plugin, an adapter, and a parser no longer has to return the options. A `setup` that returns nothing keeps the user's options. ([#5091](https://github.com/kubb-labs/kubb/pull/5091))
 
 ### @kubb/adapter-oas
 
