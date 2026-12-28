@@ -1,7 +1,8 @@
 import { ast } from '@kubb/ast'
 import { type Config, Diagnostics, type Memo, withContext } from '@kubb/core'
 import { describe, expect, it } from 'vitest'
-import { file, type FileContext, resolveFile, resolveLocation } from './file.ts'
+import { file } from './deprecated.ts'
+import { type FileContext, resolveFile, resolveLocation } from './file.ts'
 import { slot } from './composables.ts'
 import { Resolver } from './resolver/resolver.ts'
 

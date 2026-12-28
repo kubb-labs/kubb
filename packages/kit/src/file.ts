@@ -1,5 +1,5 @@
 import type { FileNode, OperationNode, SchemaNode } from '@kubb/ast'
-import { Diagnostics, type Filter, type Group, type KubbContext, type Output, type Override, type PluginName, useKubb } from '@kubb/core'
+import { Diagnostics, type Filter, type Group, type Output, type Override, type PluginName } from '@kubb/core'
 import type { Resolver } from './resolver/resolver.ts'
 import { type RegisteredTemplate, slot } from './composables.ts'
 import type { PrinterContext } from './types.ts'
@@ -230,7 +230,7 @@ export function resolveLocation({
       severity: 'error',
       plugin: resolver.pluginName,
       message: '`file()` needs a named schema or a `name` option.',
-      help: 'Pass `name` for an inline schema, such as `file(node, { name: "petBody" })`.',
+      help: 'Pass `name` for an inline schema, such as `ctx.file(node, { name: "petBody" })`.',
     })
   }
 
@@ -240,7 +240,7 @@ export function resolveLocation({
 }
 
 /**
- * `file` for an explicit context. Generators get it as `ctx.file`.
+ * The function behind `ctx.file`.
  */
 export function resolveFile(ctx: FileContext, node: SchemaNode | OperationNode, options: FileOptions = {}): FileTarget {
   const { resolver, location, file: resolved } = resolveLocation({ ctx, node, options })
@@ -253,31 +253,4 @@ export function resolveFile(ctx: FileContext, node: SchemaNode | OperationNode, 
     banner: resolver.default.banner(ctx.meta, fileContext),
     footer: resolver.default.footer(ctx.meta, fileContext),
   }
-}
-
-/**
- * The `<File>` props for the file the current generator writes `node` to, with the banner and footer from the plugin's `output`.
- * The same as `ctx.file(node)` and `this.file(node)`.
- *
- * @example
- * `<File {...file(node)}>…</File>`
- */
-export function file(node: SchemaNode | OperationNode, options?: FileOptions): FileTarget {
-  return resolveFile(useFileContext('file'), node, options)
-}
-
-/**
- * The current generator or printer context, or a `KUBB_NO_CONTEXT` error that names the calling composable.
- */
-export function useFileContext(name: string): FileContext {
-  const ctx = useKubb<KubbContext>()
-  if ('resolver' in ctx) return ctx as unknown as FileContext
-
-  throw new Diagnostics.Error({
-    code: Diagnostics.code.noContext,
-    severity: 'error',
-    plugin: ctx.plugin.name,
-    message: `\`${name}()\` runs only in a generator or a printer factory.`,
-    help: `Call \`${name}()\` inside a generator method or a printer factory.`,
-  })
 }

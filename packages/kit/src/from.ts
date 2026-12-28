@@ -1,6 +1,6 @@
 import { ast, type ImportNode, type OperationNode, type SchemaNode } from '@kubb/ast'
 import type { PluginName, ResolvePluginOptions } from '@kubb/core'
-import { documentSchemas, type FileContext, resolveLocation, resolvePluginOptions, useFileContext, walkedSchema } from './file.ts'
+import { documentSchemas, type FileContext, resolveLocation, resolvePluginOptions, walkedSchema } from './file.ts'
 import { isNamespace, type Resolver } from './resolver/resolver.ts'
 import { providedResolver } from './composables.ts'
 import type { ProvideName, ResolverFor } from './types.ts'
@@ -39,7 +39,7 @@ export type FromResolver<T extends Resolver = Resolver> = RefMember<Omit<T, keyo
 }
 
 /**
- * What `from(source)` returns: the wrapped resolver, `ref` for names that no resolver member returns, and `options` for the options behind a file.
+ * What `ctx.from(source)` returns: the wrapped resolver, `ref` for names that no resolver member returns, and `options` for the options behind a file.
  */
 export type From<T extends Resolver = Resolver, TOptions = object> = {
   resolver: FromResolver<T>
@@ -59,12 +59,12 @@ export type From<T extends Resolver = Resolver, TOptions = object> = {
 }
 
 /**
- * The resolver type `from(source)` wraps. Without `source`, it is `TCurrent`: `ctx.from` passes the current plugin's resolver, and the `from` composable cannot know it.
+ * The resolver type `ctx.from(source)` wraps. Without `source`, it is `TCurrent`: `ctx.from` passes the current plugin's resolver.
  */
 export type SourceResolver<TSource, TCurrent extends Resolver = Resolver> = [TSource] extends [never] ? TCurrent : ResolverFor<TSource>
 
 /**
- * The options type `from(source)` reads. A provided name does not say which plugin provides it, so its options are untyped.
+ * The options type `ctx.from(source)` reads. A provided name does not say which plugin provides it, so its options are untyped.
  */
 export type SourceOptions<TSource, TCurrent = object> = [TSource] extends [never]
   ? TCurrent
@@ -97,23 +97,7 @@ function toNode({ ctx, plugin, arg }: { ctx: FileContext; plugin: string; arg: u
 }
 
 /**
- * Another plugin's resolver, read from the current generator context, whose name members return the name plus the import from that plugin's file.
- * `source` is a plugin name, or a provided name such as `'types'` that reads the plugin that offers it in `provides`. Without `source`, it wraps the current plugin's resolver. A `source` that is neither fails with `KUBB_PLUGIN_NOT_FOUND`. The first argument of a name member picks the file:
- * - an operation node: the plugin's file for that operation
- * - a schema node, `{ name }` or a schema name: the plugin's file for that schema, when the document has that schema
- *
- * The plugin's resolver decides the file's name through `file.name`, so callers pass only the node.
- * A node the plugin's `include` or `exclude` rules leave out gets no import.
- *
- * @example
- * `from('plugin-ts').resolver.name('Pet') // { name: 'Pet', import: { name: ['Pet'], path } }`
- */
-export function from<TSource extends PluginName | ProvideName = never>(source?: TSource): From<SourceResolver<TSource>, SourceOptions<TSource>> {
-  return resolveFrom(useFileContext('from'), source)
-}
-
-/**
- * `from` for an explicit context. Generators get it as `ctx.from`.
+ * The function behind `ctx.from`.
  */
 export function resolveFrom<TSource extends PluginName | ProvideName = never>(
   ctx: FileContext,

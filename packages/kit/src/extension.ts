@@ -4,7 +4,7 @@ import {
   type AdapterFactory,
   type AdapterType,
   defineExtension as coreDefineExtension,
-  type KubbPluginEndContext,
+  type ExtensionMeta,
   type KubbPluginSetupContext,
   type ParserDefinition as CoreParserDefinition,
   type ParserFactory,
@@ -13,24 +13,22 @@ import {
   type PluginFactory,
   type PluginType,
   type PluginVisitHooks,
-  tryUseKubb,
 } from '@kubb/core'
 import { type AdapterDefinition, createSpecAdapter } from './adapter/specAdapter.ts'
 import { slot } from './composables.ts'
 import {
   addSetupMethods,
+  type AnyHook,
   type DefineBuildForm,
   type DeprecatedSetupMethods,
   recordDeprecatedForm,
-  reportDeprecatedForms,
   reportResolverList,
   type ReturnedOptions,
+  trackDeprecatedForms,
 } from './deprecated.ts'
 import { type OptionsSetup, type PluginParts, registerParts, toCoreSetup } from './setup.ts'
 import type { KitVisitContext } from './types.ts'
 import { generatorVisitor } from './visitor.ts'
-
-type AnyHook = (...args: Array<never>) => unknown
 
 const define = coreDefineExtension as (definition: unknown) => unknown
 
@@ -126,9 +124,9 @@ export const defineExtension = ((definition: { kind: string } & Partial<KitPlugi
   if (definition.kind !== 'plugin') return define(definition)
 
   const visitor = generatorVisitor()
-  const hooks: Record<string, unknown> = { ...definition.hooks }
+  const hooks = trackDeprecatedForms({ meta: definition.meta as ExtensionMeta, hooks: { ...definition.hooks } })
   for (const name of Object.keys(visitor) as Array<keyof PluginVisitHooks>) {
-    const own = definition.hooks?.[name] as AnyHook | undefined
+    const own = hooks[name]
     const kit = visitor[name] as AnyHook
     hooks[name] = own
       ? async function (this: unknown, ...args: Array<never>) {
@@ -136,15 +134,6 @@ export const defineExtension = ((definition: { kind: string } & Partial<KitPlugi
           await own.apply(this, args)
         }
       : kit
-  }
-
-  const ownEnd = definition.hooks?.['kubb:plugin:end']
-  hooks['kubb:plugin:end'] = function (this: unknown, ctx: KubbPluginEndContext) {
-    const memo = tryUseKubb()?.memo
-    // The event fires for every plugin in the config.
-    if (memo && ctx.plugin.name === definition.meta?.name) reportDeprecatedForms({ plugin: ctx.plugin, memo })
-
-    return ownEnd?.call(this, ctx)
   }
 
   return define({

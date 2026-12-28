@@ -44,7 +44,7 @@ function build(strings: ReadonlyArray<string>, values: ReadonlyArray<CodeValue>)
  * A template tag that returns the text and the imports of the names in its holes.
  *
  * @example
- * `code\`satisfies z.ZodType<${from('plugin-ts').resolver.name('Pet')}>\`.text // 'satisfies z.ZodType<Pet>'`
+ * `code\`satisfies z.ZodType<${ctx.from('plugin-ts').resolver.name('Pet')}>\`.text // 'satisfies z.ZodType<Pet>'`
  */
 export function code(strings: TemplateStringsArray, ...values: Array<CodeValue>): Code {
   return build(strings, values)

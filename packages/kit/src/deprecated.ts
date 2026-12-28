@@ -1,32 +1,56 @@
-import { isSetupContext, type PossiblePromise } from '@internals/utils'
+import { isSetupContext, type PossiblePromise, type memo as storeMemo } from '@internals/utils'
 import { ast, type FileNode, type Macro, type OperationNode, type OperationsNode, type SchemaNode, type UserFileNode } from '@kubb/ast'
 import {
   type AdapterFactory,
   type AdapterType,
   camelCase as camel,
+  type Config,
   type createAdapter,
   type defineParser,
   Diagnostics,
   type ExtensionMeta,
   injectFile as coreInjectFile,
   type KubbContext,
+  kubbContext as coreKubbContext,
   type KubbPluginSetupContext,
   type Memo,
+  memo as coreMemo,
+  type MemoKey,
+  type MemoValue,
+  type NormalizedPlugin,
   pascalCase as pascal,
   type ParserFactory,
+  type PluginName,
   type PluginType as CorePluginType,
   type RendererFactory,
+  requirePlugin as coreRequirePlugin,
+  type ResolvePluginOptions,
   setOptions as coreSetOptions,
-  tryUseKubb,
-  useKubb,
+  tryUseKubb as coreTryUseKubb,
+  useConfig as coreUseConfig,
+  useKubb as coreUseKubb,
+  useOptions as coreUseOptions,
+  withContext as coreWithContext,
 } from '@kubb/core'
 import { definePrinter } from './authoring.ts'
-import { type RegisteredTemplate, registerMacros, registerPrinter, registerProvided, registerResolver, registerTemplates, slot } from './composables.ts'
+import {
+  codeOwner,
+  readResolver,
+  type RegisteredTemplate,
+  registerMacros,
+  registerPrinter,
+  registerProvided,
+  registerResolver,
+  registerTemplates,
+  slot,
+} from './composables.ts'
+import { type FileContext, type FileOptions, type FileTarget, resolveFile } from './file.ts'
+import { type From, resolveFrom, type SourceOptions, type SourceResolver } from './from.ts'
 import { macroDedupeUnion } from './macros/macroDedupeUnion.ts'
 import type { Resolver } from './resolver/resolver.ts'
 import type { ResolverInput } from './resolver/types.ts'
 import { type PartName, partNames } from './setup.ts'
-import type { PluginType, PrinterFactory, ProvideName, Template, TemplateContext, TemplateResult } from './types.ts'
+import type { PluginType, PrinterFactory, ProvideName, ResolverFor, Template, TemplateContext, TemplateResult } from './types.ts'
 
 /** @deprecated Use `casing.camel`. Removed in Kubb v6. */
 export const camelCase = camel
@@ -88,7 +112,11 @@ export type GeneratorContext<TOptions extends PluginType = PluginType> = Templat
 export type Generator<TOptions extends PluginType = PluginType, TElement = unknown> = {
   /** Used in diagnostic messages and debug output. */
   name: string
-  /** Renderer factory for the elements the generator returns. Leave it unset to render JSX with `jsxRenderer`, or set `null` for a generator that only returns files. */
+  /**
+   * Renderer factory for the elements the generator returns. Leave it unset to render JSX with `jsxRenderer`, or set `null` for a generator that only returns files.
+   *
+   * @deprecated Return JSX or files. For another format, call the renderer in `render` and return its `files`. Removed in Kubb v6.
+   */
   renderer?: RendererFactory<TElement> | null
   /** Checked before `schema` or `operation` runs for a node. Returning `false` skips that node. It does not gate `operations`. */
   match?: (node: SchemaNode | OperationNode, ctx: TemplateContext<TOptions>) => PossiblePromise<boolean>
@@ -113,9 +141,10 @@ export function defineGenerator<TOptions extends PluginType = PluginType, TEleme
 }
 
 // Which part of the object `setup` returns replaces each deprecated form.
-const replacements = {
+const partForms = {
   addTemplate: 'templates',
   addGenerator: 'templates',
+  renderer: 'templates',
   setResolver: 'resolver',
   addMacro: 'macros',
   setMacros: 'macros',
@@ -126,10 +155,33 @@ const replacements = {
   returnedOptions: 'options',
 } as const satisfies Record<string, PartName>
 
+type PartForm = keyof typeof partForms
+
 /**
- * A form that Kubb v6 removes: a setup function, `definePlugin`, or `setup` that returns the bare resolved options.
+ * A form that Kubb v6 removes: a setup function, `definePlugin`, `setup` that returns the bare resolved options, or a function
+ * that finds the running plugin by itself.
  */
-export type DeprecatedForm = keyof typeof replacements | 'definePlugin'
+export type DeprecatedForm =
+  | PartForm
+  | 'definePlugin'
+  | 'useKubb'
+  | 'tryUseKubb'
+  | 'useConfig'
+  | 'useOptions'
+  | 'getResolver'
+  | 'requirePlugin'
+  | 'memo(key, fn)'
+  | 'memo.get'
+  | 'memo.set'
+  | 'memo.has'
+  | 'file'
+  | 'from'
+  | 'withContext'
+  | 'kubbContext'
+
+function isPartForm(form: DeprecatedForm): form is PartForm {
+  return Object.hasOwn(partForms, form)
+}
 
 /**
  * The part of a hook context that names the plugin and keeps its forms.
@@ -137,28 +189,29 @@ export type DeprecatedForm = keyof typeof replacements | 'definePlugin'
 export type PluginScope = { plugin: { name: string; meta?: ExtensionMeta }; memo: Memo }
 
 /**
- * Records that a plugin uses a deprecated form, for the one warning {@link reportDeprecatedForms} gives.
+ * Records that a plugin uses a deprecated form, for the one warning {@link trackDeprecatedForms} gives.
  */
 export function recordDeprecatedForm({ ctx: { plugin, memo }, form }: { ctx: PluginScope; form: DeprecatedForm }): void {
   const key = slot.deprecated(plugin.name)
-  memo.set(key, new Set([...((memo.get(key) as Set<DeprecatedForm> | undefined) ?? []), form]))
+  const forms = (memo.get(key) as Set<DeprecatedForm> | undefined) ?? new Set()
+  memo.set(key, forms.add(form))
 }
 
-/**
- * Reports one `KUBB_DEPRECATED` warning that lists every deprecated form the setup of a plugin used.
- */
-export function reportDeprecatedForms({ plugin: { name, meta }, memo }: PluginScope): void {
+// Reports one `KUBB_DEPRECATED` warning that lists every deprecated form the plugin used.
+function reportDeprecatedForms({ plugin: { name, meta }, memo }: PluginScope): void {
   const forms = memo.get(slot.deprecated(name)) as Set<DeprecatedForm> | undefined
   if (!forms) return
 
   const used = [...forms]
-  const parts = new Set(used.flatMap((form) => (form === 'definePlugin' ? [] : [replacements[form]])))
+  const parts = new Set(used.filter(isPartForm).map((form) => partForms[form]))
   // Kubb reads the returned object as parts only when it has `options` or `templates`.
   if (parts.size > 0 && !parts.has('templates')) parts.add('options')
   const fixes = [
     forms.has('definePlugin') && 'define it with `defineExtension`',
     forms.has('addGenerator') && 'turn its generators into templates with `defineTemplate`',
+    forms.has('renderer') && 'call its renderer in `render`',
     parts.size > 0 && `return \`{ ${partNames.filter((part) => parts.has(part)).join(', ')} }\` from \`setup\``,
+    used.some((form) => form !== 'definePlugin' && !isPartForm(form)) && 'read the build from the `ctx` argument',
   ].filter(Boolean)
 
   Diagnostics.report({
@@ -168,6 +221,39 @@ export function reportDeprecatedForms({ plugin: { name, meta }, memo }: PluginSc
     message: `Plugin "${name}" uses APIs that Kubb v6 removes: ${used.map((form) => (form === 'returnedOptions' ? 'options returned from `setup`' : `\`${form}\``)).join(', ')}.`,
     help: `Update "${name}". If its latest version still warns, report it ${meta?.issues ? `at ${meta.issues}` : 'to its maintainers'}. To fix the plugin itself, ${fixes.join(', and ')}.`,
   })
+}
+
+/**
+ * A plugin hook, whatever its event passes.
+ */
+export type AnyHook = (...args: Array<never>) => unknown
+
+/**
+ * Wraps the hooks a plugin defines, so a deprecated form in one counts for this plugin, also when another plugin's hook fires
+ * the event. The last event of the build gives the warning, so it covers every hook.
+ */
+export function trackDeprecatedForms({ meta, hooks }: { meta: ExtensionMeta; hooks: Record<string, unknown> }): Record<string, AnyHook | undefined> {
+  const { name } = meta
+  const tracked: Record<string, AnyHook | undefined> = {}
+  for (const [event, hook] of Object.entries(hooks as Record<string, AnyHook | undefined>)) {
+    tracked[event] =
+      hook &&
+      function (this: unknown, ...args) {
+        return codeOwner.run(name, () => hook.apply(this, args))
+      }
+  }
+
+  const ownEnd = tracked['kubb:build:end']
+  tracked['kubb:build:end'] = async function (this: unknown, ...args) {
+    try {
+      await ownEnd?.apply(this, args)
+    } finally {
+      const memo = coreTryUseKubb()?.memo
+      if (memo) reportDeprecatedForms({ plugin: { name, meta }, memo })
+    }
+  }
+
+  return tracked
 }
 
 /**
@@ -186,8 +272,8 @@ export function reportResolverList({ plugin, options }: { plugin: string; option
 }
 
 // Returns the setup context of a plugin defined with kit's `defineExtension`, the only kind that runs kit's visitor.
-function kitContext(form: keyof typeof replacements): KubbPluginSetupContext {
-  const ctx = useKubb<KubbContext>()
+function kitContext(form: PartForm): KubbPluginSetupContext {
+  const ctx = coreUseKubb<KubbContext>()
   if (!isSetupContext(ctx)) {
     throw new Diagnostics.Error({
       code: Diagnostics.code.noContext,
@@ -212,10 +298,14 @@ function kitContext(form: keyof typeof replacements): KubbPluginSetupContext {
   })
 }
 
-// `setOptions` and `injectFile` come from core, so they also run for an extension that is not kit's.
-function recordCoreForm(form: 'setOptions' | 'injectFile'): void {
-  const ctx = tryUseKubb()
-  if (ctx && 'plugin' in ctx && ctx.memo.get(slot.kit(ctx.plugin.name))) recordDeprecatedForm({ ctx, form })
+// These functions also run in a test, and for an extension that is not a plugin from kit. Those have no warning to add to.
+function recordForm(form: DeprecatedForm): void {
+  const ctx = coreTryUseKubb()
+  if (!ctx || !('plugin' in ctx)) return
+
+  const { plugin, memo } = ctx as Partial<PluginScope>
+  const name = codeOwner.getStore() ?? plugin?.name
+  if (name && memo?.get(slot.kit(name))) recordDeprecatedForm({ ctx: { plugin: { name }, memo }, form })
 }
 
 /**
@@ -224,7 +314,7 @@ function recordCoreForm(form: 'setOptions' | 'injectFile'): void {
  * @deprecated Return `options` from `setup` instead. Removed in Kubb v6.
  */
 export function setOptions<TFactory extends CorePluginType = CorePluginType>(options: TFactory['resolvedOptions']): void {
-  recordCoreForm('setOptions')
+  recordForm('setOptions')
   coreSetOptions<TFactory>(options)
 }
 
@@ -234,7 +324,7 @@ export function setOptions<TFactory extends CorePluginType = CorePluginType>(opt
  * @deprecated Return `files` from `setup` instead. Removed in Kubb v6.
  */
 export function injectFile(file: UserFileNode): void {
-  recordCoreForm('injectFile')
+  recordForm('injectFile')
   coreInjectFile(file)
 }
 
@@ -245,10 +335,19 @@ export function injectFile(file: UserFileNode): void {
  */
 export function addTemplate<TFactory extends PluginType = PluginType, TElement = unknown>(
   template: Template<TFactory, TElement>,
-  { renderer }: { renderer?: RendererFactory<TElement> | null } = {},
+  {
+    renderer,
+  }: {
+    /**
+     * @deprecated Return JSX or files. For another format, call the renderer in `render` and return its `files`. Removed in Kubb v6.
+     */
+    renderer?: RendererFactory<TElement> | null
+  } = {},
 ): void {
+  const ctx = kitContext('addTemplate')
+  if (renderer !== undefined) recordDeprecatedForm({ ctx, form: 'renderer' })
   registerTemplates({
-    ctx: kitContext('addTemplate'),
+    ctx,
     templates: [{ kind: template.kind, render: template.render as RegisteredTemplate['render'], renderer: renderer as RegisteredTemplate['renderer'] }],
   })
 }
@@ -276,7 +375,9 @@ function fromGenerator(generator: Generator): Array<RegisteredTemplate> {
  * `addGenerator(typeGenerator, enumGenerator)`
  */
 export function addGenerator<TFactory extends PluginType = PluginType, TElement = unknown>(...generators: Array<Generator<TFactory, TElement>>): void {
-  registerTemplates({ ctx: kitContext('addGenerator'), templates: (generators as Array<Generator>).flatMap(fromGenerator) })
+  const ctx = kitContext('addGenerator')
+  if (generators.some(({ renderer }) => renderer !== undefined)) recordDeprecatedForm({ ctx, form: 'renderer' })
+  registerTemplates({ ctx, templates: (generators as Array<Generator>).flatMap(fromGenerator) })
 }
 
 /**
@@ -359,6 +460,178 @@ export function addSetupMethods<TContext extends KubbPluginSetupContext>(ctx: TC
 
   return Object.assign(ctx, { ...methods, ...ctx })
 }
+
+/**
+ * Returns the context of the running hook. Throws `KUBB_NO_CONTEXT` outside a plugin hook.
+ *
+ * @deprecated Use the `ctx` argument instead, and pass it to a helper that needs it. Removed in Kubb v6.
+ */
+export function useKubb<TContext extends KubbContext = KubbPluginSetupContext>(): TContext {
+  recordForm('useKubb')
+  return coreUseKubb<TContext>()
+}
+
+/**
+ * Returns the same context as {@link useKubb}, or `undefined` outside a plugin hook.
+ *
+ * @deprecated Use the `ctx` argument instead, and pass it to a helper that needs it. Removed in Kubb v6.
+ */
+export function tryUseKubb<TContext extends KubbContext = KubbPluginSetupContext>(): TContext | undefined {
+  recordForm('tryUseKubb')
+  return coreTryUseKubb<TContext>()
+}
+
+/**
+ * Returns the resolved build configuration.
+ *
+ * @deprecated Use `ctx.config` instead. Removed in Kubb v6.
+ */
+export function useConfig(): Config {
+  recordForm('useConfig')
+  return coreUseConfig()
+}
+
+/**
+ * Returns the options the user passed to the extension being set up.
+ *
+ * @deprecated Use the first argument of `setup` instead. Removed in Kubb v6.
+ */
+export function useOptions<TFactory extends CorePluginType = CorePluginType>(): TFactory['options'] {
+  recordForm('useOptions')
+  return coreUseOptions<TFactory>()
+}
+
+/**
+ * Returns another plugin from the config, typed through `Kubb.PluginRegistry`.
+ *
+ * @deprecated Use `ctx.requirePlugin(name)` instead. Removed in Kubb v6.
+ */
+export function requirePlugin<TName extends PluginName>(name: TName): NormalizedPlugin<ResolvePluginOptions<TName>> {
+  recordForm('requirePlugin')
+  return coreRequirePlugin(name)
+}
+
+/**
+ * Returns the resolver of a plugin or of a provided name. Reads the memo of the running hook unless you pass one.
+ *
+ * @deprecated Use `ctx.getResolver(name)` instead, or the argument of `resolver` in `provides` for the plugin's own resolver. Removed in Kubb v6.
+ */
+export function getResolver<TName extends PluginName | ProvideName>(pluginName: TName, memo: Memo = coreUseKubb().memo): ResolverFor<TName> {
+  recordForm('getResolver')
+  const ctx = coreTryUseKubb<KubbContext>()
+
+  return readResolver({ name: pluginName, memo, requirePlugin: ctx && !isSetupContext(ctx) ? (name) => ctx.requirePlugin(name) : undefined })
+}
+
+type DeprecatedMemo = {
+  /**
+   * Returns a value computed once per build and shared by every plugin.
+   *
+   * @deprecated Use `ctx.memo(key, fn)` instead. Removed in Kubb v6.
+   */
+  <TKey extends MemoKey, TValue extends MemoValue<TKey>>(key: TKey, compute: () => TValue): TValue
+  /**
+   * @deprecated Use `ctx.memo.get(key)` instead. Removed in Kubb v6.
+   */
+  get: Memo['get']
+  /**
+   * @deprecated Use `ctx.memo.set(key, value)` instead. Removed in Kubb v6.
+   */
+  set: Memo['set']
+  /**
+   * @deprecated Use `ctx.memo.has(key)` instead. Removed in Kubb v6.
+   */
+  has: Memo['has']
+}
+
+/**
+ * Returns the value `compute` made for `key`, cached in a store you own: a `Map`, a `WeakMap`, or one from `memo.create`. It
+ * needs no build.
+ *
+ * @example
+ * ```ts
+ * const cache = memo.create<ast.SchemaNode, Array<string>>({ weak: true })
+ * const refs = memo(cache, node, () => collectRefs(node))
+ * ```
+ */
+export const memo: typeof storeMemo & DeprecatedMemo = Object.assign(
+  (...args: [string, () => unknown] | Parameters<typeof storeMemo>) => {
+    if (args.length < 3) recordForm('memo(key, fn)')
+    return (coreMemo as (...args: Array<unknown>) => unknown)(...args)
+  },
+  {
+    create: coreMemo.create,
+    get(key: MemoKey) {
+      recordForm('memo.get')
+      return coreMemo.get(key)
+    },
+    set<TKey extends MemoKey>(key: TKey, value: MemoValue<TKey>) {
+      recordForm('memo.set')
+      return coreMemo.set(key, value)
+    },
+    has(key: MemoKey) {
+      recordForm('memo.has')
+      return coreMemo.has(key)
+    },
+  },
+) as typeof storeMemo & DeprecatedMemo
+
+// The template or printer context of the running hook, or a `KUBB_NO_CONTEXT` error that names the calling function.
+function useFileContext(name: 'file' | 'from'): FileContext {
+  recordForm(name)
+  const ctx = coreUseKubb<KubbContext>()
+  if ('resolver' in ctx) return ctx as unknown as FileContext
+
+  throw new Diagnostics.Error({
+    code: Diagnostics.code.noContext,
+    severity: 'error',
+    plugin: ctx.plugin.name,
+    message: `\`${name}()\` runs only in a generator or a printer factory.`,
+    help: `Call \`${name}()\` inside a generator method or a printer factory.`,
+  })
+}
+
+/**
+ * The `<File>` props for the file the running template writes `node` to.
+ *
+ * @deprecated Use `ctx.file(node)` instead. Removed in Kubb v6.
+ */
+export function file(node: SchemaNode | OperationNode, options?: FileOptions): FileTarget {
+  return resolveFile(useFileContext('file'), node, options)
+}
+
+/**
+ * Another plugin's resolver, whose name members return the name plus the import from that plugin's file.
+ *
+ * @deprecated Use `ctx.from(source)` instead, also in the `printer` that `setup` returns. Removed in Kubb v6.
+ */
+export function from<TSource extends PluginName | ProvideName = never>(source?: TSource): From<SourceResolver<TSource>, SourceOptions<TSource>> {
+  return resolveFrom(useFileContext('from'), source)
+}
+
+/**
+ * Runs `fn` with `ctx` as its `this`, its argument and the context `useKubb()` reads.
+ *
+ * @deprecated Pass `ctx` to the code that needs it. A test calls `render(node, ctx)`. Removed in Kubb v6.
+ */
+export function withContext<TContext extends object, TResult>(ctx: TContext, fn: (this: TContext, ctx: TContext) => TResult): TResult {
+  recordForm('withContext')
+  return coreWithContext(ctx, fn)
+}
+
+/**
+ * Holds the context of the running hook.
+ *
+ * @deprecated Pass `ctx` to the code that needs it. A test calls `render(node, ctx)`. Removed in Kubb v6.
+ */
+export const kubbContext: typeof coreKubbContext = new Proxy(coreKubbContext, {
+  get(store, key) {
+    recordForm('kubbContext')
+    const member: unknown = Reflect.get(store, key)
+
+    return typeof member === 'function' ? member.bind(store) : member
+  },
+})
 
 /**
  * The bare resolved options, returned from `setup` of a plugin. Without `options` and `templates` in it, TypeScript reports a
