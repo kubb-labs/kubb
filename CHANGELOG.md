@@ -1,5 +1,323 @@
 # Changelog
 
+## v5.45.0 — Dec 28, 2026
+
+### @kubb/adapter-oas
+
+#### Features
+
+- Define a parser with its members directly on the definition, like a plugin.
+  
+  - Move what `build` returned to the definition.
+  - Fail with `KUBB_INVALID_PLUGIN_OPTIONS` when a config lists an adapter or parser without calling it.
+  - Deprecate `AdapterOasResolvedOptions`. Use `AdapterOas['resolvedOptions']`.
+  
+  ```diff
+  - extNames: ['.txt'],
+  + match: (file) => file.extname === '.txt',
+  ``` ([#5077](https://github.com/kubb-labs/kubb/pull/5077), [`59baf6c`](https://github.com/kubb-labs/kubb/commit/59baf6cab35f03e84bf1d193a866935a1b40995d))
+
+#### Bug Fixes
+
+- Return one object from `setup` with `kubb/kit`: `{ options }`, and for a plugin also its resolver, macros, printer and templates.
+  
+  - Warn once per plugin that still uses `addTemplate`, `setResolver` or another setup function. They work until v6.
+  - Keep the user's options when `setup` returns nothing.
+  - `Resolver.merge(own, options.resolver)` skips an unset resolver. An array in a plugin's `resolver` option warns until v6.
+  
+  ```diff
+  - setResolver(resolver)
+  - addTemplate(template)
+  - return { prefix }
+  + return { options: { prefix }, resolver, templates: [template] }
+  ``` ([#5091](https://github.com/kubb-labs/kubb/pull/5091), [`52bc4e0`](https://github.com/kubb-labs/kubb/commit/52bc4e0a0c3e39261d76ab6712388b6da793b063))
+- Keep `oneOf` and `anyOf` next to `allOf`.
+  
+  ```diff
+    { allOf: [Pet], oneOf: [Cat, Dog] }
+  - Pet
+  + Pet & (Cat | Dog)
+  ``` ([#5087](https://github.com/kubb-labs/kubb/pull/5087), [`6e5e321`](https://github.com/kubb-labs/kubb/commit/6e5e3214121f27fa3e8e0825dc84655261c2c0e5))
+- Place a component with a numeric name, such as `404`, after the schemas it refers to. ([#5082](https://github.com/kubb-labs/kubb/pull/5082), [`06f8253`](https://github.com/kubb-labs/kubb/commit/06f8253831bf48dbe8f48fbb0be21855a4f97f21))
+- Read the discriminator values of a member when two of its `oneOf` alternatives share a nested schema.
+  
+  ```diff
+  - Nested & { petType: 'cat' | 'dog' }
+  + Nested
+  ``` ([#5095](https://github.com/kubb-labs/kubb/pull/5095), [`3fe3993`](https://github.com/kubb-labs/kubb/commit/3fe39931da34c8207cdba34814e8ddd958e675eb))
+- Warnings on a `prefixItems` tuple item show their line in the spec. ([#5074](https://github.com/kubb-labs/kubb/pull/5074), [`cc0f061`](https://github.com/kubb-labs/kubb/commit/cc0f0615f153f5b03bfd57898290542976d5e527))
+- Reword the `KUBB_INVALID_DOCUMENT` error for an input without an `openapi` or `swagger` version. ([#5076](https://github.com/kubb-labs/kubb/pull/5076), [`0a6471a`](https://github.com/kubb-labs/kubb/commit/0a6471a43d803db0b4e740ed535ffb4c457f5d12))
+- Finish the check of `adapterOas({ validate: true })` before the plugins run. ([#5104](https://github.com/kubb-labs/kubb/pull/5104), [`aed1633`](https://github.com/kubb-labs/kubb/commit/aed163344fd1aa71c24bb531487ac899c7611242))
+
+### @kubb/ast
+
+#### Features
+
+- Add `ast.ref.getTarget`, which gives the schema a ref points at.
+  
+  - Deprecate reading `schema` from a ref node, which works until v6. ([#5097](https://github.com/kubb-labs/kubb/pull/5097), [`0fa5b5b`](https://github.com/kubb-labs/kubb/commit/0fa5b5bf5d4c4073c44a9ad16cb01df7f3b0b450))
+
+#### Bug Fixes
+
+- Add `defineStorage` and `definePrinter`, and `defineRenderer` in `@kubb/core`.
+  
+  - Deprecate `createStorage`, `createRenderer` and `createPrinter`, which work until v6. ([#5077](https://github.com/kubb-labs/kubb/pull/5077), [`59baf6c`](https://github.com/kubb-labs/kubb/commit/59baf6cab35f03e84bf1d193a866935a1b40995d))
+- Deprecate `GenericOperationNode`, and `createOperation` without `method` and `path`. Both work until v6. ([#5089](https://github.com/kubb-labs/kubb/pull/5089), [`fbbe2da`](https://github.com/kubb-labs/kubb/commit/fbbe2dacd57301ec41a2391b4928945c898129ed))
+
+### @kubb/cli
+
+#### Bug Fixes
+
+- `kubb validate` warns when a config does not load, since its adapter and `security` limits then do not apply. ([#5078](https://github.com/kubb-labs/kubb/pull/5078), [`2392a67`](https://github.com/kubb-labs/kubb/commit/2392a672080708faa3b2a3051781dc711547d9ff))
+
+### @kubb/core
+
+#### Features
+
+- Add `assertTree` and `snapshotTree` to `kubb/kit`, to test the tree of an adapter.
+  
+  ```ts
+  assertTree(node)
+  expect(snapshotTree(node)).toMatchSnapshot()
+  ``` ([#5073](https://github.com/kubb-labs/kubb/pull/5073), [`38fac3c`](https://github.com/kubb-labs/kubb/commit/38fac3c7032e89f0b8e9a212d55932e33ff953d5))
+- Add `defineStorage` and `definePrinter`, and `defineRenderer` in `@kubb/core`.
+  
+  - Deprecate `createStorage`, `createRenderer` and `createPrinter`, which work until v6. ([#5077](https://github.com/kubb-labs/kubb/pull/5077), [`59baf6c`](https://github.com/kubb-labs/kubb/commit/59baf6cab35f03e84bf1d193a866935a1b40995d))
+- Deprecate `build` in an adapter or a parser. It works until v6, and each build warns once per extension.
+  
+  - Replace `createAdapter` and `defineParser` with `defineExtension`.
+  - Read `document` and `sources` from the result of `adapter.parse()`.
+  - Deprecate the type `AdapterFactoryOptions`. Use `AdapterType`. ([#5104](https://github.com/kubb-labs/kubb/pull/5104), [`aed1633`](https://github.com/kubb-labs/kubb/commit/aed163344fd1aa71c24bb531487ac899c7611242))
+- Return one object from `setup` with `kubb/kit`: `{ options }`, and for a plugin also its resolver, macros, printer and templates.
+  
+  - Warn once per plugin that still uses `addTemplate`, `setResolver` or another setup function. They work until v6.
+  - Keep the user's options when `setup` returns nothing.
+  - `Resolver.merge(own, options.resolver)` skips an unset resolver. An array in a plugin's `resolver` option warns until v6.
+  
+  ```diff
+  - setResolver(resolver)
+  - addTemplate(template)
+  - return { prefix }
+  + return { options: { prefix }, resolver, templates: [template] }
+  ``` ([#5091](https://github.com/kubb-labs/kubb/pull/5091), [`52bc4e0`](https://github.com/kubb-labs/kubb/commit/52bc4e0a0c3e39261d76ab6712388b6da793b063))
+- Read the source document in the `setup` of a plugin. It replaces the deprecated `adapter.document`.
+  
+  ```ts
+  setup(options, { document }) {}
+  ``` ([#5090](https://github.com/kubb-labs/kubb/pull/5090), [`48ae5e4`](https://github.com/kubb-labs/kubb/commit/48ae5e49e739dafab4d5d460bfa0dc57ab8045ab))
+- Define a parser with its members directly on the definition, like a plugin.
+  
+  - Move what `build` returned to the definition.
+  - Fail with `KUBB_INVALID_PLUGIN_OPTIONS` when a config lists an adapter or parser without calling it.
+  - Deprecate `AdapterOasResolvedOptions`. Use `AdapterOas['resolvedOptions']`.
+  
+  ```diff
+  - extNames: ['.txt'],
+  + match: (file) => file.extname === '.txt',
+  ``` ([#5077](https://github.com/kubb-labs/kubb/pull/5077), [`59baf6c`](https://github.com/kubb-labs/kubb/commit/59baf6cab35f03e84bf1d193a866935a1b40995d))
+
+#### Bug Fixes
+
+- Read the build only through `ctx` in plugin code. `useKubb` and the functions like it work until v6.
+  
+  - Pass `ctx` to every hook, with `ctx.getResolver(name)`, and `ctx.from(source)` to the printer factory.
+  - Pass a plugin's own resolver to `resolver` in `provides`.
+  - Warn once per plugin that still uses `useKubb`, `useConfig`, `getResolver`, `file`, `from` or `renderer`.
+  
+  ```diff
+  - const resolver = useKubb().getResolver('plugin-ts')
+  + const resolver = ctx.getResolver('plugin-ts')
+  ``` ([#5106](https://github.com/kubb-labs/kubb/pull/5106), [`258ced4`](https://github.com/kubb-labs/kubb/commit/258ced41103a0392046637ba26b01e36c966727f))
+- Check every field of `kubb-extension.json` by the rules of its JSON Schema.
+  
+  - Skip a manifest with an empty `displayName`, an `icon` that is not an object, or a link without HTTPS.
+  - Keep ignoring unknown keys in an option, so a new field does not break older versions. ([#5109](https://github.com/kubb-labs/kubb/pull/5109), [`a281c8e`](https://github.com/kubb-labs/kubb/commit/a281c8e9bd3fb257cfd5822aac61c4dd475e6987))
+- Report only a plugin's own hook time as its `duration` in `kubb:plugin:end` and the `--verbose` timings. ([#5101](https://github.com/kubb-labs/kubb/pull/5101), [`8d2b6ca`](https://github.com/kubb-labs/kubb/commit/8d2b6ca17c88552597f4c435cda9520f9fd541f8))
+- The explanation of `KUBB_INVALID_DOCUMENT` fits every adapter, not only OpenAPI. ([#5076](https://github.com/kubb-labs/kubb/pull/5076), [`0a6471a`](https://github.com/kubb-labs/kubb/commit/0a6471a43d803db0b4e740ed535ffb4c457f5d12))
+
+### @kubb/kit
+
+#### Features
+
+- Write an adapter with only `match` and `parse`. Kubb reads, bundles and caches the spec.
+  
+  - Adapters are experimental and can change in a minor release. ([#5076](https://github.com/kubb-labs/kubb/pull/5076), [`0a6471a`](https://github.com/kubb-labs/kubb/commit/0a6471a43d803db0b4e740ed535ffb4c457f5d12))
+- Add `assertTree` and `snapshotTree` to `kubb/kit`, to test the tree of an adapter.
+  
+  ```ts
+  assertTree(node)
+  expect(snapshotTree(node)).toMatchSnapshot()
+  ``` ([#5073](https://github.com/kubb-labs/kubb/pull/5073), [`38fac3c`](https://github.com/kubb-labs/kubb/commit/38fac3c7032e89f0b8e9a212d55932e33ff953d5))
+- Add `defineStorage` and `definePrinter`, and `defineRenderer` in `@kubb/core`.
+  
+  - Deprecate `createStorage`, `createRenderer` and `createPrinter`, which work until v6. ([#5077](https://github.com/kubb-labs/kubb/pull/5077), [`59baf6c`](https://github.com/kubb-labs/kubb/commit/59baf6cab35f03e84bf1d193a866935a1b40995d))
+- Deprecate `build` in an adapter or a parser. It works until v6, and each build warns once per extension.
+  
+  - Replace `createAdapter` and `defineParser` with `defineExtension`.
+  - Read `document` and `sources` from the result of `adapter.parse()`.
+  - Deprecate the type `AdapterFactoryOptions`. Use `AdapterType`. ([#5104](https://github.com/kubb-labs/kubb/pull/5104), [`aed1633`](https://github.com/kubb-labs/kubb/commit/aed163344fd1aa71c24bb531487ac899c7611242))
+- Import a schema from the file an `override` writes it to, also in other plugins.
+  
+  - Add `ctx.from(plugin).options(node)`, which returns the options a plugin writes a schema or operation with.
+  - `ctx.from()`, `ctx.file()` and `resolver.imports()` follow a moved schema without a change in your plugin.
+  
+  ```diff
+    // pluginZod({ override: [{ type: 'schemaName', pattern: '^Pet$', options: { output: { path: 'moved' } } }] })
+  - import { petSchema } from './petSchema'
+  + import { petSchema } from '../moved/petSchema'
+  ``` ([#5102](https://github.com/kubb-labs/kubb/pull/5102), [`58340eb`](https://github.com/kubb-labs/kubb/commit/58340eb4e9942014fbd387a5960e2aee0cc43a0b))
+- Import a schema in the printer handler that prints its name. `resolver.imports` works until v6.
+  
+  - Keep the import from `ctx.from()` for a schema that the plugin's own `include` or `exclude` leaves out.
+  - Write an import that a printer handler takes from `ctx.from()` as a relative path.
+  
+  ```diff
+  - const imports = ctx.resolver.imports({ node, root: ctx.root, output })
+  + const { name, import: schemaImport } = this.options.from().resolver.name(schemaName)
+  + if (schemaImport) this.import(schemaImport)
+  ``` ([#5108](https://github.com/kubb-labs/kubb/pull/5108), [`4506e5b`](https://github.com/kubb-labs/kubb/commit/4506e5ba34b301733b271e3ec2a06376fb5724a8))
+- Read the build only through `ctx` in plugin code. `useKubb` and the functions like it work until v6.
+  
+  - Pass `ctx` to every hook, with `ctx.getResolver(name)`, and `ctx.from(source)` to the printer factory.
+  - Pass a plugin's own resolver to `resolver` in `provides`.
+  - Warn once per plugin that still uses `useKubb`, `useConfig`, `getResolver`, `file`, `from` or `renderer`.
+  
+  ```diff
+  - const resolver = useKubb().getResolver('plugin-ts')
+  + const resolver = ctx.getResolver('plugin-ts')
+  ``` ([#5106](https://github.com/kubb-labs/kubb/pull/5106), [`258ced4`](https://github.com/kubb-labs/kubb/commit/258ced41103a0392046637ba26b01e36c966727f))
+- Return one object from `setup` with `kubb/kit`: `{ options }`, and for a plugin also its resolver, macros, printer and templates.
+  
+  - Warn once per plugin that still uses `addTemplate`, `setResolver` or another setup function. They work until v6.
+  - Keep the user's options when `setup` returns nothing.
+  - `Resolver.merge(own, options.resolver)` skips an unset resolver. An array in a plugin's `resolver` option warns until v6.
+  
+  ```diff
+  - setResolver(resolver)
+  - addTemplate(template)
+  - return { prefix }
+  + return { options: { prefix }, resolver, templates: [template] }
+  ``` ([#5091](https://github.com/kubb-labs/kubb/pull/5091), [`52bc4e0`](https://github.com/kubb-labs/kubb/commit/52bc4e0a0c3e39261d76ab6712388b6da793b063))
+- Define a parser with its members directly on the definition, like a plugin.
+  
+  - Move what `build` returned to the definition.
+  - Fail with `KUBB_INVALID_PLUGIN_OPTIONS` when a config lists an adapter or parser without calling it.
+  - Deprecate `AdapterOasResolvedOptions`. Use `AdapterOas['resolvedOptions']`.
+  
+  ```diff
+  - extNames: ['.txt'],
+  + match: (file) => file.extname === '.txt',
+  ``` ([#5077](https://github.com/kubb-labs/kubb/pull/5077), [`59baf6c`](https://github.com/kubb-labs/kubb/commit/59baf6cab35f03e84bf1d193a866935a1b40995d))
+
+#### Bug Fixes
+
+- Point `ctx.from(plugin)` at the right schema when a macro gives one schema the name of another. ([#5103](https://github.com/kubb-labs/kubb/pull/5103), [`aaa2637`](https://github.com/kubb-labs/kubb/commit/aaa263712d14b96fc618842c0a46b87dea5cb8a0))
+
+### @kubb/parser-ts
+
+#### Features
+
+- Define a parser with its members directly on the definition, like a plugin.
+  
+  - Move what `build` returned to the definition.
+  - Fail with `KUBB_INVALID_PLUGIN_OPTIONS` when a config lists an adapter or parser without calling it.
+  - Deprecate `AdapterOasResolvedOptions`. Use `AdapterOas['resolvedOptions']`.
+  
+  ```diff
+  - extNames: ['.txt'],
+  + match: (file) => file.extname === '.txt',
+  ``` ([#5077](https://github.com/kubb-labs/kubb/pull/5077), [`59baf6c`](https://github.com/kubb-labs/kubb/commit/59baf6cab35f03e84bf1d193a866935a1b40995d))
+
+#### Bug Fixes
+
+- Return one object from `setup` with `kubb/kit`: `{ options }`, and for a plugin also its resolver, macros, printer and templates.
+  
+  - Warn once per plugin that still uses `addTemplate`, `setResolver` or another setup function. They work until v6.
+  - Keep the user's options when `setup` returns nothing.
+  - `Resolver.merge(own, options.resolver)` skips an unset resolver. An array in a plugin's `resolver` option warns until v6.
+  
+  ```diff
+  - setResolver(resolver)
+  - addTemplate(template)
+  - return { prefix }
+  + return { options: { prefix }, resolver, templates: [template] }
+  ``` ([#5091](https://github.com/kubb-labs/kubb/pull/5091), [`52bc4e0`](https://github.com/kubb-labs/kubb/commit/52bc4e0a0c3e39261d76ab6712388b6da793b063))
+
+### @kubb/plugin-barrel
+
+#### Bug Fixes
+
+- Read the build only through `ctx` in plugin code. `useKubb` and the functions like it work until v6.
+  
+  - Pass `ctx` to every hook, with `ctx.getResolver(name)`, and `ctx.from(source)` to the printer factory.
+  - Pass a plugin's own resolver to `resolver` in `provides`.
+  - Warn once per plugin that still uses `useKubb`, `useConfig`, `getResolver`, `file`, `from` or `renderer`.
+  
+  ```diff
+  - const resolver = useKubb().getResolver('plugin-ts')
+  + const resolver = ctx.getResolver('plugin-ts')
+  ``` ([#5106](https://github.com/kubb-labs/kubb/pull/5106), [`258ced4`](https://github.com/kubb-labs/kubb/commit/258ced41103a0392046637ba26b01e36c966727f))
+
+### @kubb/renderer-jsx
+
+#### Features
+
+- Remove `@kubb/parser-md`. The default parsers are `parserTs()` and `parserTsx()`.
+  
+  - Remove `parserMd()` and its import from your config.
+  - Write Markdown as text in `<Raw>`. `Callout`, `Frontmatter`, `Heading`, `List` and `Paragraph` are gone from `kubb/jsx`.
+  - Kubb writes a `.md` file without its `banner`, `footer` and `file.meta.frontmatter`. ([#5083](https://github.com/kubb-labs/kubb/pull/5083), [`8347aca`](https://github.com/kubb-labs/kubb/commit/8347acaf2ebf59d4c7668b1dd7a5b6ace35edeb9))
+
+#### Bug Fixes
+
+- Import a schema in the printer handler that prints its name. `resolver.imports` works until v6.
+  
+  - Keep the import from `ctx.from()` for a schema that the plugin's own `include` or `exclude` leaves out.
+  - Write an import that a printer handler takes from `ctx.from()` as a relative path.
+  
+  ```diff
+  - const imports = ctx.resolver.imports({ node, root: ctx.root, output })
+  + const { name, import: schemaImport } = this.options.from().resolver.name(schemaName)
+  + if (schemaImport) this.import(schemaImport)
+  ``` ([#5108](https://github.com/kubb-labs/kubb/pull/5108), [`4506e5b`](https://github.com/kubb-labs/kubb/commit/4506e5ba34b301733b271e3ec2a06376fb5724a8))
+
+### @kubb/schema-json
+
+#### Features
+
+- Add `@kubb/schema-json`, an experimental package that converts JSON Schema into Kubb schema nodes.
+  
+  ```ts
+  const parser = createSchemaParser({ refs: createRefs({ document: schema }), definitions: schema.$defs })
+  const pet = parser.parse({ schema, name: 'Pet' })
+  ``` ([#5088](https://github.com/kubb-labs/kubb/pull/5088), [`ed17063`](https://github.com/kubb-labs/kubb/commit/ed17063e8be95ff9c26fae986494e68587a4fdfc))
+
+### kubb
+
+#### Features
+
+- Remove `@kubb/parser-md`. The default parsers are `parserTs()` and `parserTsx()`.
+  
+  - Remove `parserMd()` and its import from your config.
+  - Write Markdown as text in `<Raw>`. `Callout`, `Frontmatter`, `Heading`, `List` and `Paragraph` are gone from `kubb/jsx`.
+  - Kubb writes a `.md` file without its `banner`, `footer` and `file.meta.frontmatter`. ([#5083](https://github.com/kubb-labs/kubb/pull/5083), [`8347aca`](https://github.com/kubb-labs/kubb/commit/8347acaf2ebf59d4c7668b1dd7a5b6ace35edeb9))
+
+### unplugin-kubb
+
+#### Features
+
+- Remove `@kubb/parser-md`. The default parsers are `parserTs()` and `parserTsx()`.
+  
+  - Remove `parserMd()` and its import from your config.
+  - Write Markdown as text in `<Raw>`. `Callout`, `Frontmatter`, `Heading`, `List` and `Paragraph` are gone from `kubb/jsx`.
+  - Kubb writes a `.md` file without its `banner`, `footer` and `file.meta.frontmatter`. ([#5083](https://github.com/kubb-labs/kubb/pull/5083), [`8347aca`](https://github.com/kubb-labs/kubb/commit/8347acaf2ebf59d4c7668b1dd7a5b6ace35edeb9))
+
+### Contributors
+
+Thanks to everyone who contributed to this release:
+
+[@stijnvanhulle](https://github.com/stijnvanhulle)
+
 ## v5.44.0 — Dec 26, 2026
 
 ### @kubb/adapter-oas
