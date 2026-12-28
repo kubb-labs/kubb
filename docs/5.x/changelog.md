@@ -42,7 +42,7 @@ outline: 2
 #### Bug Fixes
 
 - A file imports a schema from the file an `override` writes it to, also in other plugins. This covers the schemas that an `override` or `include` entry reaches through a reference. ([#5102](https://github.com/kubb-labs/kubb/pull/5102))
-- An import that a printer handler takes from `ctx.from()` gets a relative path in the generated file. Before, it was the absolute path on your machine. ([#5108](https://github.com/kubb-labs/kubb/pull/5108))
+- In a JSX template, an import that a printer handler takes from `ctx.from()` gets a relative path in the generated file. Before, it was the absolute path on your machine. ([#5108](https://github.com/kubb-labs/kubb/pull/5108))
 
 ### @kubb/adapter-oas
 
