@@ -4,7 +4,7 @@ import { type NormalizedPlugin, type Output, type PluginVisitContext, type Plugi
 import { jsxRenderer } from '@kubb/renderer-jsx'
 import { isKubbElement } from '@kubb/renderer-jsx/jsx-runtime'
 import { getResolver, type RegisteredTemplate, slot } from './composables.ts'
-import { type LocationOptions, resolveFile, walkedSchemaOptions } from './file.ts'
+import { type LocationOptions, resolveFile, walkedSchema } from './file.ts'
 import { resolveFrom } from './from.ts'
 import { operationFilterTypes } from './resolver/resolveOptions.ts'
 import type { Resolver } from './resolver/resolver.ts'
@@ -216,7 +216,10 @@ function followSchemaOutputs(ctx: PluginVisitContext, resolver: Resolver): void 
   if (outputs.size === 1) return
 
   // Any other `output` was picked by the template, so it stays.
-  resolver.setSchemaOutput((name, current) => (outputs.has(current) ? (walkedSchemaOptions(ctx.plugin.name, ctx.memo)?.get(name)?.output ?? current) : current))
+  resolver.setSchemaOutput((name, current) => {
+    if (!outputs.has(current)) return current
+    return (walkedSchema({ ctx, plugin: ctx.plugin.name, schema: name })?.options as LocationOptions | undefined)?.output ?? current
+  })
 }
 
 // Runs a template's `render` with `ctx` as `this`, as its context argument and as `useKubb()`.
