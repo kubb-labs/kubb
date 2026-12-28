@@ -185,8 +185,8 @@ const diagnosticCatalog = {
   deprecated: {
     code: 'KUBB_DEPRECATED',
     title: 'Deprecated',
-    cause: 'A referenced schema is marked `deprecated`.',
-    fix: 'Migrate off the deprecated definition if the warning is unwanted.',
+    cause: 'An extension uses an API that Kubb v6 removes, or a referenced schema is marked `deprecated`.',
+    fix: 'Update the extension, or move off the deprecated schema. To hide the message, add `KUBB_DEPRECATED` to `diagnostics.ignore` in kubb.config.ts.',
   },
   adapterRequired: {
     code: 'KUBB_ADAPTER_REQUIRED',

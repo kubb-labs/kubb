@@ -144,4 +144,11 @@ describe('defineExtension with match and parse', () => {
     await expect(adapter.parse(source, { signal: controller.signal })).rejects.toThrow('aborted')
     await expect(adapter.parse(source)).resolves.toHaveProperty('node')
   })
+
+  it('still takes a definition with build', async () => {
+    const node = ast.factory.createInput()
+    const adapter = defineExtension({ kind: 'adapter', meta, build: () => ({ parse: () => ({ node, document: null }), validate: async () => {} }) })()
+
+    await expect(adapter.parse({ type: 'data', data: '' })).resolves.toStrictEqual({ node, document: null })
+  })
 })

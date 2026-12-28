@@ -102,6 +102,11 @@ export type Adapter<TOptions extends AdapterType = AdapterType> = {
    */
   document?: TOptions['document'] | null
   /**
+   * The files and URLs the last `parse()` read.
+   * @deprecated Read `sources` from the result of `parse`. Removed in Kubb v6.
+   */
+  sources?: Array<string>
+  /**
    * Parse the source into a universal `InputNode`, returned with the document and sources of this call, so
    * two overlapping parses on one adapter each keep their own.
    *

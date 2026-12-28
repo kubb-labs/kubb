@@ -2,6 +2,8 @@ import { satisfies } from 'verkit'
 import { version as kubbVersion } from '../package.json'
 import { withContext } from './composables.ts'
 import { Diagnostics } from './diagnostics.ts'
+import type { AdapterFactory, AdapterType } from './adapter.ts'
+import { type AdapterDefinition, createAdapter, defineParser, type ParserBuildDefinition } from './deprecated.ts'
 import type { Parser, ParserDefinition, ParserFactory } from './parser.ts'
 import type { Plugin, PluginDefinition, PluginFactory, PluginType, PluginName } from './plugin.ts'
 import type { Config } from './types.ts'
@@ -276,7 +278,23 @@ export function defineExtension<TOptions extends object = object, TMeta extends 
  * ```
  */
 export function defineExtension<TFactory extends PluginType = PluginType>(definition: { kind: 'plugin' } & PluginDefinition<TFactory>): PluginFactory<TFactory>
-export function defineExtension(definition: ({ kind: 'plugin' } & PluginDefinition) | ({ kind: 'parser' } & ParserDefinition)) {
+/**
+ * @deprecated Put `match`, `parse` and `print` on the definition instead of `build`. Removed in Kubb v6.
+ */
+export function defineExtension<TOptions extends object = object, TMeta extends object = object, TNode = unknown>(
+  definition: { kind: 'parser' } & ParserBuildDefinition<TOptions, TMeta, TNode>,
+): ParserFactory<TOptions, TMeta, TNode>
+/**
+ * @deprecated Define `match` and `parse` through `defineExtension` from `kubb/kit` instead of `build`. Removed in Kubb v6.
+ */
+export function defineExtension<T extends AdapterType = AdapterType>(definition: { kind: 'adapter' } & AdapterDefinition<T>): AdapterFactory<T>
+export function defineExtension(
+  definition:
+    | ({ kind: 'plugin' } & PluginDefinition)
+    | ({ kind: 'parser' } & ParserDefinition)
+    | ({ kind: 'parser' } & ParserBuildDefinition)
+    | ({ kind: 'adapter' } & AdapterDefinition),
+) {
   switch (definition.kind) {
     case 'plugin': {
       const { meta, dependencies, enforce, hooks = {}, setup } = definition
@@ -287,7 +305,11 @@ export function defineExtension(definition: ({ kind: 'plugin' } & PluginDefiniti
         build: (options: object): Plugin => ({ name: meta.name, meta, options, dependencies, enforce, hooks, setup }),
       })
     }
+    case 'adapter':
+      return createAdapter(definition)
     case 'parser':
+      if ('build' in definition) return defineParser(definition)
+
       return createExtensionFactory({ kind: 'parser', meta: definition.meta, build: (options: object) => createParser(definition, options) })
   }
 }

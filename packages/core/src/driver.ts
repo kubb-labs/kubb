@@ -6,6 +6,7 @@ import type { PluginVisitContext } from './plugin.ts'
 import type { InlineResult, Parser } from './parser.ts'
 import type { KubbPluginSetupContext, Plugin, PluginName, ResolvePluginOptions, Group, NormalizedPlugin, Output, PluginType } from './plugin.ts'
 import { normalizeOutput } from './plugin.ts'
+import { reportBuildForm } from './deprecated.ts'
 import { checkCompatibility, checkDependencies, type ExtensionKind, resolveMeta } from './extension.ts'
 import { kubbContext, withContext } from './composables.ts'
 import { FileManager, findParser, runParser } from './fileManager.ts'
@@ -479,6 +480,7 @@ export class Driver {
       async () => {
         try {
           this.options.signal?.throwIfAborted()
+          reportBuildForm(config)
           const outputRoot = getOutputDir(config)
 
           // Parse the adapter source into `this.input`.

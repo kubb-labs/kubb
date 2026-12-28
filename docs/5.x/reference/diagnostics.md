@@ -335,6 +335,12 @@ Schemas that only `$ref` each other form a loop, so Kubb types them as `unknown`
 
 **Fix:** Give one schema a real definition, or remove a `$ref` in the loop.
 
+### KUBB_DEPRECATED {#kubb-deprecated}
+
+An adapter or a parser uses an API that Kubb v6 removes. Each build reports it once per extension, and the output stays the same. A `deprecated` schema in the spec reports the same code as info.
+
+**Fix:** Update the extension. In your own extension, use the [replacements](/docs/5.x/reference/deprecations#kubb-core). For the info, move off the deprecated schema. To hide both, add the code to [`diagnostics.ignore`](/docs/5.x/reference/configuration#diagnostics).
+
 ### KUBB_DUPLICATE_DISCRIMINATOR {#kubb-duplicate-discriminator}
 
 `oneOf` or `anyOf` members share a `discriminator` value. Zod's `z.discriminatedUnion` throws on the first parse.
@@ -390,12 +396,6 @@ Kubb has no type for a schema `format`, so it uses the base type. It reports eac
 **Fix:** Use a supported format, or handle it in a parser or plugin. When a plugin handles the format, add the code to [`diagnostics.ignore`](/docs/5.x/reference/configuration#diagnostics).
 
 ## Info
-
-### KUBB_DEPRECATED {#kubb-deprecated}
-
-The spec uses a `deprecated` schema. Generation is unchanged.
-
-**Fix:** Move off the deprecated definition.
 
 ### KUBB_PERFORMANCE {#kubb-performance}
 

@@ -73,7 +73,7 @@ describe('adapterOas.parse', () => {
     expect(second.sources).toStrictEqual([petStore.path])
     expect(first.document).not.toBe(second.document)
     expect(await adapter.parse(withRef)).toBe(first)
-    expect(adapter.document).toBe(first.document)
+    expect(adapter).toMatchObject({ document: first.document, sources: first.sources })
   })
 
   it('sets pointers on nested and operation schemas that locate resolves in the spec text', async () => {

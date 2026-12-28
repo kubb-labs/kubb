@@ -18,9 +18,11 @@ export { childName, enumPropName } from './utils/names.ts'
 export { assertPluginOption, assertValidConfig, assertTree } from './asserts.ts'
 export { snapshotTree } from './snapshotTree.ts'
 export {
+  createAdapter,
   createHarness,
   createRenderer,
   createStorage,
+  defineParser,
   defineStorage,
   Diagnostics,
   fsStorage,

@@ -77,6 +77,7 @@ class SpecAdapter<T extends AdapterType> implements Adapter<T> {
   readonly macros?: ReadonlyArray<Macro>
   readonly locate?: Adapter['locate']
   document: T['document'] | null = null
+  sources: Array<string> = []
   readonly #definition: AdapterDefinition<T>
   readonly #resolvedOptions: T['resolvedOptions']
 
@@ -117,10 +118,11 @@ class SpecAdapter<T extends AdapterType> implements Adapter<T> {
     return this.#finish(result)
   }
 
-  // Keeps the deprecated `document` on the last parse, a cached one included.
+  // Keeps the deprecated `document` and `sources` on the last parse, a cached one included.
   async #finish(pending: Promise<AdapterParseResult<T['document']>>): Promise<AdapterParseResult<T['document']>> {
     const result = await pending
     this.document = result.document
+    this.sources = result.sources ?? []
 
     return result
   }
