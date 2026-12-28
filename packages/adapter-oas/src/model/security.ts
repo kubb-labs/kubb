@@ -6,23 +6,34 @@ import type { Document, SecuritySchemeObject } from '../types.ts'
 const SCHEME_POINTER = '#/components/securitySchemes/'
 const API_KEY_LOCATIONS = new Set(['header', 'query', 'cookie'])
 
+function getApiKey({ name, in: location }: SecuritySchemeObject): ast.AuthCredential | undefined {
+  if (!name || !location || !API_KEY_LOCATIONS.has(location)) return undefined
+
+  return { type: 'apiKey', in: location as 'header' | 'query' | 'cookie', name }
+}
+
+function getHttp({ scheme, bearerFormat }: SecuritySchemeObject): ast.AuthCredential | undefined {
+  if (!scheme) return undefined
+
+  return { type: 'http', scheme: scheme.toLowerCase(), ...(bearerFormat && { bearerFormat }) }
+}
+
+function getOauth2({ flows, oauth2MetadataUrl }: SecuritySchemeObject): ast.AuthCredential {
+  const entries = Object.entries(flows ?? {}).map(([name, flow]) => {
+    const urls = pickStrings(flow, ['authorizationUrl', 'deviceAuthorizationUrl', 'tokenUrl', 'refreshUrl'])
+    const scopes = flow?.scopes as Record<string, string> | undefined
+    return [name, { ...urls, ...(scopes && typeof scopes === 'object' && { scopes }) }] as const
+  })
+
+  return { type: 'oauth2', flows: Object.fromEntries(entries), ...(oauth2MetadataUrl && { metadataUrl: oauth2MetadataUrl }) }
+}
+
 function getCredential(scheme: SecuritySchemeObject): ast.AuthCredential | undefined {
-  if (scheme.type === 'apiKey') {
-    return scheme.name && scheme.in && API_KEY_LOCATIONS.has(scheme.in)
-      ? { type: 'apiKey', in: scheme.in as 'header' | 'query' | 'cookie', name: scheme.name }
-      : undefined
-  }
-  if (scheme.type === 'http') {
-    return scheme.scheme ? { type: 'http', scheme: scheme.scheme.toLowerCase(), ...(scheme.bearerFormat && { bearerFormat: scheme.bearerFormat }) } : undefined
-  }
+  if (scheme.type === 'apiKey') return getApiKey(scheme)
+  if (scheme.type === 'http') return getHttp(scheme)
   if (scheme.type === 'openIdConnect') return { type: 'openIdConnect', ...(scheme.openIdConnectUrl && { url: scheme.openIdConnectUrl }) }
-  if (scheme.type === 'oauth2') {
-    const flows = Object.entries(scheme.flows ?? {}).map(([name, flow]) => {
-      const scopes = flow && typeof flow === 'object' && flow.scopes && typeof flow.scopes === 'object' ? { scopes: flow.scopes as Record<string, string> } : {}
-      return [name, { ...pickStrings(flow, ['authorizationUrl', 'deviceAuthorizationUrl', 'tokenUrl', 'refreshUrl']), ...scopes }] as const
-    })
-    return { type: 'oauth2', flows: Object.fromEntries(flows), ...(scheme.oauth2MetadataUrl && { metadataUrl: scheme.oauth2MetadataUrl }) }
-  }
+  if (scheme.type === 'oauth2') return getOauth2(scheme)
+
   return scheme.type === 'mutualTLS' ? { type: 'mutualTLS' } : undefined
 }
 

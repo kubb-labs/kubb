@@ -3,7 +3,7 @@ import type { Refs } from '../refs.ts'
 import type { DiscriminatorObject, SchemaObject } from '../types.ts'
 
 // OpenAPI allows a bare schema name, such as `Dog`, as a mapping value.
-export function toMappingRef({ value, refs }: { value: string; refs: Refs }): string {
+function toMappingRef({ value, refs }: { value: string; refs: Refs }): string {
   return value.includes('/') ? value : `${refs.schemaPrefix}${value}`
 }
 
