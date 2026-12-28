@@ -1,5 +1,5 @@
 import { ast } from '@kubb/kit'
-import type { SchemaObject } from '../../types.ts'
+import type { SchemaObject } from '../types.ts'
 import { createNode } from '../node.ts'
 import type { ConvertContext } from '../parseSchema.ts'
 import { resolveUnionMembers } from './siblingProperties.ts'

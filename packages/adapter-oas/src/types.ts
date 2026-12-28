@@ -1,7 +1,6 @@
 import type { AdapterType, ast } from '@kubb/kit'
-import type { JSONSchema4, JSONSchema6, JSONSchema7 } from 'json-schema'
 import type { OpenAPIV3_1 } from 'openapi-types'
-import type { ParserOptions } from './parserOptions.ts'
+import type { DiscriminatorMode, ParserOptions, ReferenceObject, SchemaObject } from '@kubb/schema-json'
 
 /**
  * Media type used to pick a schema from an operation's request or response.
@@ -12,87 +11,6 @@ import type { ParserOptions } from './parserOptions.ts'
  * ```
  */
 export type ContentType = 'application/json' | (string & {})
-
-/**
- * Extended OpenAPI 3.0 schema object that includes OpenAPI 3.1 and JSON Schema fields.
- * The parser uses these additional fields to handle newer spec versions.
- *
- * @example
- * ```ts
- * const schema: SchemaObject = {
- *   type: 'string',
- *   const: 'dog',
- *   contentMediaType: 'application/octet-stream',
- * }
- * ```
- */
-export type SchemaObject = {
-  externalDocs?: unknown
-  xml?: unknown
-  $schema?: string
-  /** JSON Schema definitions that may be referenced from other schema locations. */
-  $defs?: Record<string, SchemaObject>
-  /** Legacy draft-07 name for `$defs`. */
-  definitions?: Record<string, SchemaObject>
-  deprecated?: boolean
-  example?: unknown
-  examples?: Array<unknown>
-  nullable?: boolean
-  readOnly?: boolean
-  writeOnly?: boolean
-  discriminator?: DiscriminatorObject
-  'x-readme-ref-name'?: string
-  /**
-   * OAS 3.0 vendor extension: marks a schema as nullable without using `type: ['null', ...]`.
-   */
-  'x-nullable'?: boolean
-  /**
-   * OAS 3.1: constrains the schema to a single fixed value (equivalent to a one-item `enum`).
-   */
-  const?: string | number | boolean | null
-  /**
-   * OAS 3.1: media type of the schema content. Raw `'application/octet-stream'` content maps to `blob`.
-   */
-  contentMediaType?: string
-  /**
-   * OAS 3.1: encoding applied to string content, such as `base64`.
-   */
-  contentEncoding?: string
-  /**
-   * OAS 3.1: schema of the decoded value a string with `contentMediaType` holds.
-   */
-  contentSchema?: SchemaObject | ReferenceObject
-  $ref?: string
-  /**
-   * OAS 3.1: positional tuple items, replacing the multi-item `items` array from OAS 3.0.
-   */
-  prefixItems?: Array<SchemaObject | ReferenceObject>
-  /**
-   * JSON Schema: maps regex patterns to sub-schemas for validating additional properties.
-   */
-  patternProperties?: Record<string, SchemaObject | boolean>
-  /**
-   * Single-schema form of `items`. Narrowed from the base type to take precedence over the tuple overload.
-   *
-   * Alongside `prefixItems`, the JSON Schema boolean form applies: `items: false` closes the tuple
-   * (no extra elements allowed), while `items: true` is equivalent to an unconstrained rest.
-   */
-  items?: SchemaObject | ReferenceObject | boolean
-  unevaluatedProperties?: SchemaObject | ReferenceObject | boolean
-  unevaluatedItems?: SchemaObject | ReferenceObject | boolean
-  contains?: SchemaObject | ReferenceObject
-  minContains?: number
-  maxContains?: number
-  if?: SchemaObject | ReferenceObject
-  then?: SchemaObject | ReferenceObject
-  else?: SchemaObject | ReferenceObject
-  dependentRequired?: Record<string, Array<string>>
-  dependentSchemas?: Record<string, SchemaObject | ReferenceObject>
-  /**
-   * Allowed values for this schema.
-   */
-  enum?: Array<string | number | boolean | null>
-} & (Exclude<OpenAPIV3_1.SchemaObject, boolean> | JSONSchema4 | JSONSchema6 | JSONSchema7)
 
 /**
  * Normalized OpenAPI document after parsing.
@@ -109,16 +27,6 @@ export type OperationObject = OpenAPIV3_1.OperationObject & Record<string, unkno
  * OpenAPI 3.2 `additionalOperations` map for HTTP methods outside the fixed fields.
  */
 export type PathItemObject = OpenAPIV3_1.PathItemObject & { additionalOperations?: Record<string, OperationObject> }
-
-/**
- * Discriminator object for `oneOf`/`anyOf` schemas, with the OpenAPI 3.2 `defaultMapping` fallback schema.
- */
-export type DiscriminatorObject = OpenAPIV3_1.DiscriminatorObject & { defaultMapping?: string }
-
-/**
- * OpenAPI reference object pointing to a schema definition via `$ref`.
- */
-export type ReferenceObject = OpenAPIV3_1.ReferenceObject
 
 export type ResponseObject = Omit<OpenAPIV3_1.ResponseObject, 'description'> & { description?: string; summary?: string }
 
@@ -236,7 +144,7 @@ export type AdapterOasOptions = {
    *
    * @default 'preserve'
    */
-  discriminator?: 'preserve' | 'propagate'
+  discriminator?: DiscriminatorMode
   /**
    * Where inline enums live.
    * - `'inline'` keeps each enum inline on the property that declares it.
@@ -264,7 +172,7 @@ type ResolvedOptions = {
   validate: boolean
   contentType: AdapterOasOptions['contentType']
   server: AdapterOasOptions['server']
-  discriminator: NonNullable<AdapterOasOptions['discriminator']>
+  discriminator: DiscriminatorMode
   enums: NonNullable<AdapterOasOptions['enums']>
   pathParamsCasing: AdapterOasOptions['pathParamsCasing']
   dateType: NonNullable<AdapterOasOptions['dateType']>

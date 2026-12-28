@@ -1,6 +1,5 @@
 import { ast } from '@kubb/kit'
-import { SCHEMA_REF_PREFIX } from '../../constants.ts'
-import { pickExtensions } from '../../oas.ts'
+import { pickExtensions } from '../schema.ts'
 import { createNode } from '../node.ts'
 import type { ConvertContext } from '../parseSchema.ts'
 import { parseNarrowed } from './narrowing.ts'
@@ -38,9 +37,9 @@ export function convertRef({ schema, name, nullable, defaultValue, definitions, 
     return createNode(ctx, { type: ast.schema.types.unknown })
   }
 
-  // A target outside `components.schemas` is never emitted as its own file, so inline it. A circular
+  // A target that is not a named schema is never emitted as its own file, so inline it. A circular
   // ref leaves `resolvedSchema` null and still becomes a ref node.
-  if (refPath && !refPath.startsWith(SCHEMA_REF_PREFIX) && resolvedSchema) {
+  if (refPath && !refPath.startsWith(refs.schemaPrefix) && resolvedSchema) {
     return ast.factory.createSchema({
       ...resolvedSchema,
       title: schema.title ?? resolvedSchema.title,

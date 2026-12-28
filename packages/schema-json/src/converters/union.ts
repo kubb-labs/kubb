@@ -1,7 +1,7 @@
 import { ast, macroDedupeUnion } from '@kubb/kit'
-import { isDiscriminator, isReference } from '../../oas.ts'
-import type { SchemaObject } from '../../types.ts'
-import { getDefaultMappingRef, narrowUnionMembers, propertyTypeOf } from '../discriminator/preserve.ts'
+import { isDiscriminator, isReference } from '../schema.ts'
+import type { SchemaObject } from '../types.ts'
+import { getDefaultMappingRef, narrowUnionMembers, propertyTypeOf } from '../preserve.ts'
 import { createNode } from '../node.ts'
 import type { ConvertContext } from '../parseSchema.ts'
 import { convertAnnotatedEnum } from './annotatedEnum.ts'
@@ -30,9 +30,9 @@ function inheritScalarType(members: Array<unknown>, { schema, type }: Pick<Conve
  * Lists the `oneOf` and `anyOf` members as they apply under their parent: with the parent's scalar type, and with the
  * property schemas their own `required` keys refer to. From 3.2 a discriminator can add its `defaultMapping` member.
  */
-function getUnionMembers({ schema, type }: Pick<ConvertContext, 'schema' | 'type'>): Array<unknown> {
+function getUnionMembers({ schema, type, refs }: Pick<ConvertContext, 'schema' | 'type' | 'refs'>): Array<unknown> {
   const members = [...(schema.oneOf ?? []), ...(schema.anyOf ?? [])]
-  const defaultRef = getDefaultMappingRef(typeof schema.discriminator === 'object' ? schema.discriminator : undefined)
+  const defaultRef = getDefaultMappingRef({ discriminator: typeof schema.discriminator === 'object' ? schema.discriminator : undefined, refs })
   if (defaultRef && !members.some((member) => isReference(member) && member.$ref === defaultRef)) {
     members.push({ $ref: defaultRef })
   }

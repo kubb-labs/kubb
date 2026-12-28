@@ -1,21 +1,21 @@
+import { pickStrings } from '@internals/utils'
 import { ast, defineExtension, Diagnostics, macroCamelCasePathParams, macroRootEnums } from '@kubb/kit'
 import type { AdapterContext } from '@kubb/kit'
+import { createRefs, createSchemaParser, DEFAULT_PARSER_OPTIONS, getExternalDocs, pickExtensions, type SchemaObject } from '@kubb/schema-json'
 import { compatibility } from '../kubb-extension.json'
 import { version } from '../package.json'
-import { DEFAULT_PARSER_OPTIONS } from './constants.ts'
-import { buildDiscriminatorChildMap, patchDiscriminatorNode } from './emit/discriminator/propagate.ts'
-import type { DiscriminatorTarget } from './emit/discriminator/propagate.ts'
+import { SCHEMA_REF_PREFIX } from './constants.ts'
+import { buildDiscriminatorChildMap, patchDiscriminatorNode } from './propagate.ts'
+import type { DiscriminatorTarget } from './propagate.ts'
 import { upgradeDocument, validateDocument, validateDocumentInWorker } from './load/normalize.ts'
 import { getSchemas } from './model/components.ts'
 import { toAuthSchemes } from './model/security.ts'
 import { resolveBaseUrl, toInputServers } from './model/server.ts'
 import { toInputTags } from './model/tag.ts'
-import { getExternalDocs, isLegacyDocument, pickExtensions, pickStrings } from './oas.ts'
+import { isLegacyDocument } from './oas.ts'
 import { getOperations, parseOperation } from './operation.ts'
-import { createSchemaParser } from './schemaParser.ts'
-import { createRefs } from './refs.ts'
 import { groupUnsupportedFormats, scanSchema } from './schemaDiagnostics.ts'
-import type { AdapterOas, Document, SchemaObject } from './types.ts'
+import type { AdapterOas, Document } from './types.ts'
 
 /**
  * The `name` of `@kubb/adapter-oas`, used to identify this adapter in a Kubb config.
@@ -31,7 +31,7 @@ function getDefinitions({ components }: Document): Record<string, unknown> | und
 
 function parseInput({ document: { value: document }, options }: Pick<AdapterContext<AdapterOas>, 'document' | 'options'>): Partial<ast.InputNode> {
   const { contentType, server, discriminator } = options
-  const refs = createRefs(document)
+  const refs = createRefs({ document, schemaPrefix: SCHEMA_REF_PREFIX })
   const { components, renames } = getSchemas(document, { contentType }, refs)
   const parseSchema = createSchemaParser({
     refs,

@@ -46,6 +46,7 @@ kubb/
 │   ├── kit/                 # Authoring toolkit re-exported through kubb/kit (defineExtension, ast, factories)
 │   ├── ast/                 # Spec-agnostic AST layer (nodes, visitors, factories)
 │   ├── adapter-oas/         # OpenAPI/Swagger adapter (OAS to AST)
+│   ├── schema-json/         # JSON Schema converter (schemas to AST), experimental
 │   ├── parser-ts/           # TypeScript parser for AST manipulation
 │   ├── renderer-jsx/        # JSX renderer for component-based output
 │   ├── plugin-barrel/       # Barrel export generation (enforce: 'post' plugin)

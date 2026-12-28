@@ -1,8 +1,7 @@
 import { escapePointerToken, memo } from '@internals/utils'
 import type { ast } from '@kubb/kit'
 import { Diagnostics } from '@kubb/kit'
-import { type DiscriminatorValue, memberValues } from './emit/discriminator/preserve.ts'
-import { isHandledFormat } from './emit/schemaShape.ts'
+import { type DiscriminatorValue, isHandledFormat, memberValues } from '@kubb/schema-json'
 
 /**
  * Links one freshly converted schema and its nested schemas to their RFC 6901 pointers

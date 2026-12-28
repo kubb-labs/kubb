@@ -1,0 +1,84 @@
+{
+  "name": "@kubb/schema-json",
+  "version": "5.44.0",
+  "description": "Experimental. Converts JSON Schema, and the schemas of an OpenAPI document, into Kubb AST schema nodes.",
+  "keywords": [
+    "ast",
+    "codegen",
+    "json-schema",
+    "kubb",
+    "meta-framework",
+    "openapi",
+    "typescript"
+  ],
+  "homepage": "https://kubb.dev",
+  "license": "MIT",
+  "author": "stijnvanhulle",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kubb-labs/kubb.git",
+    "directory": "packages/schema-json"
+  },
+  "funding": [
+    {
+      "type": "github",
+      "url": "https://github.com/sponsors/stijnvanhulle"
+    },
+    {
+      "type": "opencollective",
+      "url": "https://opencollective.com/kubb"
+    },
+    {
+      "type": "custom",
+      "url": "https://kubb.dev/sponsors"
+    }
+  ],
+  "files": [
+    "dist",
+    "!/**/**.test.**",
+    "!/**/__tests__/**",
+    "!/**/__snapshots__/**"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
+    },
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
+  "scripts": {
+    "build": "tsdown",
+    "start": "tsdown --watch",
+    "typecheck": "tsc"
+  },
+  "dependencies": {
+    "@kubb/kit": "workspace:*"
+  },
+  "devDependencies": {
+    "@internals/utils": "workspace:*",
+    "@types/json-schema": "^7.0.15",
+    "openapi-types": "^13.1.1"
+  },
+  "engines": {
+    "node": ">=22.22"
+  },
+  "inlinedDependencies": {
+    "@types/json-schema": "7.0.15",
+    "openapi-types": "13.1.1"
+  }
+}

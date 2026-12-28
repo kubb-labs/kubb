@@ -1,9 +1,8 @@
 import { ast, enumPrimitive, macroDiscriminatorEnum } from '@kubb/kit'
-import { SCHEMA_REF_PREFIX } from '../../constants.ts'
-import { isDiscriminator, isNamedSchema, isReference } from '../../oas.ts'
-import type { Refs } from '../../refs.ts'
-import type { AdapterOas, DiscriminatorObject, ReferenceObject, SchemaObject } from '../../types.ts'
-import type { ParseFn } from '../parseSchema.ts'
+import { isDiscriminator, isNamedSchema, isReference } from './schema.ts'
+import type { Refs } from './refs.ts'
+import type { DiscriminatorMode, DiscriminatorObject, ReferenceObject, SchemaObject } from './types.ts'
+import type { ParseFn } from './parseSchema.ts'
 
 export type DiscriminatorValue = string | number | boolean
 
@@ -74,7 +73,7 @@ function ownDiscriminantValues({
   childRef: string
   refs: Refs
 }): { propertyName: string; values: Array<DiscriminatorValue> } | undefined {
-  const own = Object.entries(discriminator.mapping ?? {}).filter(([, value]) => toMappingRef(value) === childRef)
+  const own = Object.entries(discriminator.mapping ?? {}).filter(([, value]) => toMappingRef({ value, refs }) === childRef)
   const keys = getMappingKeys({ discriminator: { propertyName: discriminator.propertyName, mapping: Object.fromEntries(own) }, refs })
   if (!keys.length) return undefined
 
@@ -196,36 +195,44 @@ export function createDiscriminantNode({
 }
 
 // OpenAPI allows a bare schema name, such as `Dog`, as a mapping value.
-function toMappingRef(value: string): string {
-  return value.includes('/') ? value : `${SCHEMA_REF_PREFIX}${value}`
+function toMappingRef({ value, refs }: { value: string; refs: Refs }): string {
+  return value.includes('/') ? value : `${refs.schemaPrefix}${value}`
 }
 
 /**
  * Returns the `$ref` of an OpenAPI 3.2 `defaultMapping`, written as a schema name or a `$ref`; `undefined` when none.
  */
-export function getDefaultMappingRef(discriminator: DiscriminatorObject | undefined): string | undefined {
+export function getDefaultMappingRef({ discriminator, refs }: { discriminator: DiscriminatorObject | undefined; refs: Refs }): string | undefined {
   const value = discriminator?.defaultMapping
   if (!value) return undefined
 
-  return toMappingRef(value)
+  return toMappingRef({ value, refs })
 }
 
 /**
  * Returns every discriminator key whose mapping value matches `ref`, in mapping order.
- * A bare schema name in the mapping matches its `#/components/schemas/<name>` ref.
+ * A bare schema name in the mapping matches the ref of the schema with that name.
  *
  * A mapping may point several keys at the same schema, in which case the member has to be
  * narrowed to all of them — keeping only the first would drop the rest from the union.
  *
  * @example
  * ```ts
- * findDiscriminators({ mapping: { dog: '#/components/schemas/Dog', hound: '#/components/schemas/Dog' }, ref: '#/components/schemas/Dog' }) // ['dog', 'hound']
+ * findDiscriminators({ mapping: { dog: '#/components/schemas/Dog', hound: '#/components/schemas/Dog' }, ref: '#/components/schemas/Dog', refs }) // ['dog', 'hound']
  * ```
  */
-export function findDiscriminators({ mapping, ref }: { mapping: Record<string, string> | undefined; ref: string | undefined }): Array<string> {
+export function findDiscriminators({
+  mapping,
+  ref,
+  refs,
+}: {
+  mapping: Record<string, string> | undefined
+  ref: string | undefined
+  refs: Refs
+}): Array<string> {
   if (!mapping || !ref) return []
   return Object.entries(mapping)
-    .filter(([, value]) => toMappingRef(value) === ref)
+    .filter(([, value]) => toMappingRef({ value, refs }) === ref)
     .map(([key]) => key)
 }
 
@@ -250,7 +257,7 @@ export function getMappingKeys({
   seen?: Set<string>
 }): Array<string> {
   return Object.entries(mapping ?? {}).flatMap(([key, value]) => {
-    const target = toMappingRef(value)
+    const target = toMappingRef({ value, refs })
     if (seen.has(target)) return [key]
     seen.add(target)
 
@@ -411,7 +418,7 @@ function requireDiscriminator({ node, propertyName, parse, refs }: RequireDiscri
   if (!ast.schema.findProperties({ node, propertyName }).some((property) => ast.schema.getLiterals(property.schema).length > 0)) return node
 
   const refNode = ast.schema.narrow(node, 'ref')
-  const ref = refNode?.ref?.startsWith(SCHEMA_REF_PREFIX) ? refNode.ref : undefined
+  const ref = refNode?.ref?.startsWith(refs.schemaPrefix) ? refNode.ref : undefined
   if (ref && reparsing.has(ref)) return node
   const definition = ref ? reparse({ ref, name: ast.ref.getName(refNode), parse, refs }) : node
   if (!definition) return node
@@ -463,7 +470,7 @@ function pinsProperty({ schema, propertyName, refs, seen }: { schema: unknown; p
 
 export type NarrowOptions = {
   discriminator: DiscriminatorObject
-  discriminatorMode: AdapterOas['resolvedOptions']['discriminator']
+  discriminatorMode: DiscriminatorMode
   sharedPropertiesNode: ast.SchemaNode | undefined
   parentType?: unknown
   parse: ParseFn
@@ -476,8 +483,8 @@ export type NarrowOptions = {
  * `mapping`. The default member accepts every value outside `mapping`, so it has none.
  */
 function getDiscriminatorKeys({ member, discriminator, refs }: { member: unknown } & Pick<NarrowOptions, 'discriminator' | 'refs'>): Array<string> {
-  if (!isReference(member) || member.$ref === getDefaultMappingRef(discriminator)) return []
-  if (discriminator.mapping) return findDiscriminators({ mapping: discriminator.mapping, ref: member.$ref })
+  if (!isReference(member) || member.$ref === getDefaultMappingRef({ discriminator, refs })) return []
+  if (discriminator.mapping) return findDiscriminators({ mapping: discriminator.mapping, ref: member.$ref, refs })
   const name = ast.ref.getName(member.$ref)
   if (!name || !refs.resolve(member.$ref, { report: false })) return []
 
@@ -588,7 +595,7 @@ export function extractDiscriminatedAllOfMembers({
     const parentUnion = deref?.oneOf ?? deref?.anyOf
     if (!deref || !discriminator) return true
 
-    const childRef = `${SCHEMA_REF_PREFIX}${name}`
+    const childRef = `${refs.schemaPrefix}${name}`
     if (isDiscriminator(deref) && !parentUnion) {
       const own = narrowBase ? ownDiscriminantValues({ deref, discriminator, childRef, refs }) : undefined
       if (own) discriminantValues.push(own)
@@ -597,8 +604,8 @@ export function extractDiscriminatedAllOfMembers({
     }
 
     // The default child accepts every value outside `mapping`, so it drops the parent like a mapped child but gets no discriminant.
-    const isDefault = childRef === getDefaultMappingRef(discriminator)
-    const values = isDefault ? [] : findDiscriminators({ mapping: discriminator.mapping, ref: childRef })
+    const isDefault = childRef === getDefaultMappingRef({ discriminator, refs })
+    const values = isDefault ? [] : findDiscriminators({ mapping: discriminator.mapping, ref: childRef, refs })
     if (values.length) discriminantValues.push(mappedDiscriminantValues({ deref, discriminator, childRef, values, refs }))
 
     // Only a `oneOf`/`anyOf` parent is replaced by its discriminant; any other parent stays in the intersection.

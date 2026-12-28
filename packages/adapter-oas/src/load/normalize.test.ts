@@ -1,8 +1,9 @@
 import { describe, expect, it, vi } from 'vitest'
 import { type AdapterSource, type Diagnostic, Diagnostics } from '@kubb/kit'
+import type { SchemaObject } from '@kubb/schema-json'
 import { adapterOas } from '../adapter.ts'
 import { validateDocument, validateDocumentInWorker } from './normalize.ts'
-import type { Document, SchemaObject } from '../types.ts'
+import type { Document } from '../types.ts'
 
 // Records each result a validation worker posts, so a test can tell the worker from the in-place fallback.
 const workerSpy = vi.hoisted(() => vi.fn())

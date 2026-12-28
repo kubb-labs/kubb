@@ -1,10 +1,10 @@
+import { createRefs } from '@kubb/schema-json'
 import { describe, expect, it } from 'vitest'
-import { createRefs } from '../refs.ts'
 import type { Document } from '../types.ts'
 import { getSchemas } from './components.ts'
 
 function readSchemas(document: Document, options: Parameters<typeof getSchemas>[1] = {}) {
-  const { components, renames } = getSchemas(document, options, createRefs(document))
+  const { components, renames } = getSchemas(document, options, createRefs({ document }))
   return { components, renames, schemas: Object.fromEntries(components.map(({ name, schema }) => [name, schema])) }
 }
 

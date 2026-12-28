@@ -1,7 +1,7 @@
 import { type Diagnostic, Diagnostics } from '@kubb/kit'
+import { formatMap, specialCasedFormats } from '@kubb/schema-json'
 import { describe, expect, it } from 'vitest'
 import { adapterOas } from './adapter.ts'
-import { formatMap, specialCasedFormats } from './constants.ts'
 
 const spec = {
   openapi: '3.0.3',

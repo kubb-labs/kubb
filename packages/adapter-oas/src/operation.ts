@@ -1,17 +1,14 @@
-import { escapePointerToken } from '@internals/utils'
+import { escapePointerToken, pickStrings } from '@internals/utils'
 import type { OpenAPIV3_1 } from 'openapi-types'
 import { pascalCase } from '@kubb/core'
 import { ast, Diagnostics } from '@kubb/kit'
+import { getExternalDocs, isReference, type ParseFn, type ParserOptions, pickExtensions, type ReferenceObject, type Refs } from '@kubb/schema-json'
 import { SUPPORTED_METHODS } from './constants.ts'
-import type { ParseFn } from './emit/parseSchema.ts'
 import { parseContentEntry } from './model/content.ts'
 import { parseParameter, spreadQuerystring } from './model/parameters.ts'
 import { toAuthRequirements } from './model/security.ts'
 import { toInputServers } from './model/server.ts'
-import { getExternalDocs, isReference, pickExtensions, pickStrings } from './oas.ts'
-import type { Refs } from './refs.ts'
-import type { ContentType, Document, OperationObject, ParameterObject, PathItemObject, ReferenceObject, ResponseObject } from './types.ts'
-import type { ParserOptions } from './parserOptions.ts'
+import type { ContentType, Document, OperationObject, ParameterObject, PathItemObject, ResponseObject } from './types.ts'
 
 /**
  * A single OpenAPI operation: its path, method, raw operation object and resolved path item.

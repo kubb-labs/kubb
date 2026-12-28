@@ -1,15 +1,6 @@
+import type { SchemaObject } from '@kubb/schema-json'
 import { describe, expect, it } from 'vitest'
-import { getBinaryFallbackSchema, isDiscriminator, isJsonMimeType } from './oas.ts'
-import type { SchemaObject } from './types.ts'
-
-describe('isDiscriminator', () => {
-  it.each([{ title: 'false for a Swagger 2 string-form discriminator', schema: { discriminator: 'type' }, expected: false }])(
-    'returns $title',
-    ({ schema, expected }) => {
-      expect(isDiscriminator(schema)).toBe(expected)
-    },
-  )
-})
+import { getBinaryFallbackSchema, isJsonMimeType } from './oas.ts'
 
 describe('isJsonMimeType', () => {
   it('matches a JSON media type regardless of case', () => {

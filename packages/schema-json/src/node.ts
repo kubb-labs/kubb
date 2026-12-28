@@ -1,5 +1,5 @@
 import { ast } from '@kubb/kit'
-import { getExternalDocs, pickExtensions } from '../oas.ts'
+import { getExternalDocs, pickExtensions } from './schema.ts'
 import { extractExamples } from './schemaShape.ts'
 import type { ConvertContext } from './parseSchema.ts'
 

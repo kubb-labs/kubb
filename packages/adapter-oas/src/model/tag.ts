@@ -1,5 +1,5 @@
 import type { ast } from '@kubb/kit'
-import { getExternalDocs } from '../oas.ts'
+import { getExternalDocs } from '@kubb/schema-json'
 import type { TagObject } from '../types.ts'
 
 export function toInputTags(tags: Array<TagObject>): Array<ast.InputTag> {

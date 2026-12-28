@@ -56,6 +56,10 @@ component_management:
       name: '@kubb/renderer-jsx'
       paths:
         - packages/renderer-jsx/**
+    - component_id: schema-json
+      name: '@kubb/schema-json'
+      paths:
+        - packages/schema-json/**
     - component_id: studio
       name: '@kubb/studio'
       paths:

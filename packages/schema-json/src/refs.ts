@@ -1,9 +1,22 @@
 import { memo, readPointer } from '@internals/utils'
 import { type Diagnostic, Diagnostics } from '@kubb/kit'
 import type { ast } from '@kubb/kit'
-import type { ParseFn } from './emit/parseSchema.ts'
-import { isReference } from './oas.ts'
-import type { Document, SchemaObject } from './types.ts'
+import type { ParseFn } from './parseSchema.ts'
+import { isReference } from './schema.ts'
+import type { SchemaObject } from './types.ts'
+
+/**
+ * The document a `$ref` points into, and where it keeps its named schemas.
+ */
+export type RefsOptions = {
+  document: Record<string, unknown>
+  /**
+   * The start of a `$ref` to a named schema. OpenAPI uses `#/components/schemas/`.
+   *
+   * @default '#/$defs/'
+   */
+  schemaPrefix?: string
+}
 
 /**
  * The `$ref` service bound to one document: pointer resolution and resolved-node parsing, each
@@ -11,7 +24,7 @@ import type { Document, SchemaObject } from './types.ts'
  *
  * @example
  * ```ts
- * const refs = createRefs(document)
+ * const refs = createRefs({ document, schemaPrefix: '#/components/schemas/' })
  * refs.resolve<SchemaObject>('#/components/schemas/Pet')
  * refs.resolve<SchemaObject>('#/components/schemas/Pet', { report: false })
  * refs.resolveNode('#/components/schemas/Pet', parseSchema)
@@ -20,14 +33,16 @@ import type { Document, SchemaObject } from './types.ts'
  * ```
  */
 export class Refs {
-  readonly #document: Document
+  readonly schemaPrefix: string
+  readonly #document: Record<string, unknown>
   readonly #targets = memo.create<string, unknown>()
   readonly #resolvedNodeCache = memo.create<string, ast.SchemaNode | null>()
   readonly #mergedNodeCache = memo.create<string, ast.SchemaNode>()
   readonly #resolvingRefs = new Set<string>()
 
-  constructor(document: Document) {
+  constructor({ document, schemaPrefix = '#/$defs/' }: RefsOptions) {
     this.#document = document
+    this.schemaPrefix = schemaPrefix
   }
 
   /**
@@ -48,7 +63,7 @@ export class Refs {
       code: Diagnostics.code.refNotFound,
       severity: 'error',
       message: `Could not find a definition for ${refPath}.`,
-      help: 'Add the schema under `components.schemas`, or fix the `$ref`. Run `kubb validate` to check the spec.',
+      help: `Add the schema under \`${this.schemaPrefix.slice(2, -1).replaceAll('/', '.')}\`, or fix the \`$ref\`. Run \`kubb validate\` to check the spec.`,
       location: { kind: 'schema', pointer: refPath, ref: refPath },
     }
     if (!Diagnostics.report(diagnostic)) {
@@ -130,6 +145,6 @@ export class Refs {
 /**
  * Creates the `$ref` resolution service for one document. One pointer walk backs every method.
  */
-export function createRefs(document: Document): Refs {
-  return new Refs(document)
+export function createRefs(options: RefsOptions): Refs {
+  return new Refs(options)
 }

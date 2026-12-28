@@ -1,15 +1,12 @@
 export { adapterOas, adapterOasName } from './adapter.ts'
-export type {
-  AdapterOas,
-  AdapterOasOptions,
-  AdapterOasResolvedOptions,
-  ContentType,
-  DiscriminatorObject,
-  Document,
-  MediaTypeObject,
-  ReferenceObject,
-  ResponseObject,
-  SchemaObject,
-} from './types.ts'
+export type { AdapterOas, AdapterOasOptions, AdapterOasResolvedOptions, ContentType, Document, MediaTypeObject, ResponseObject } from './types.ts'
 export type { Operation } from './operation.ts'
-export type { DateOnlyTypeValue, DateTimeTypeValue, DateTypeOptions, ParserOptions } from './parserOptions.ts'
+export type {
+  DateOnlyTypeValue,
+  DateTimeTypeValue,
+  DateTypeOptions,
+  DiscriminatorObject,
+  ParserOptions,
+  ReferenceObject,
+  SchemaObject,
+} from '@kubb/schema-json'

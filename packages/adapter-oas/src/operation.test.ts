@@ -1,9 +1,8 @@
 import type { ast } from '@kubb/kit'
+import { createRefs, createSchemaParser, DEFAULT_PARSER_OPTIONS } from '@kubb/schema-json'
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_PARSER_OPTIONS } from './constants.ts'
+import { SCHEMA_REF_PREFIX } from './constants.ts'
 import { getOperationId, getOperations, getParameters, type Operation, parseOperation } from './operation.ts'
-import { createSchemaParser } from './schemaParser.ts'
-import { createRefs } from './refs.ts'
 import type { Document } from './types.ts'
 
 function documentWith(paths: Record<string, unknown>, components: Record<string, unknown> = {}): Document {
@@ -11,7 +10,7 @@ function documentWith(paths: Record<string, unknown>, components: Record<string,
 }
 
 function parseOperations(document: Document): Array<ast.OperationNode> {
-  const refs = createRefs(document)
+  const refs = createRefs({ document, schemaPrefix: SCHEMA_REF_PREFIX })
   const parseSchema = createSchemaParser({ refs, definitions: document.components?.schemas ?? {} }).parse
   return getOperations(document, refs).map((operation) => parseOperation({ operation, document, refs, options: DEFAULT_PARSER_OPTIONS, parseSchema }))
 }
@@ -104,7 +103,7 @@ describe('getParameters', () => {
       { '/pets/{petId}': { parameters: pathParameters, get: { parameters: operationParameters, responses } } },
       { parameters: { Limit: limit } },
     )
-    const refs = createRefs(document)
+    const refs = createRefs({ document, schemaPrefix: SCHEMA_REF_PREFIX })
     const [operation] = getOperations(document, refs)
 
     const parameters = getParameters({ operation: operation!, refs }).map(({ param, pointer }) => ({ ...param, pointer }))
