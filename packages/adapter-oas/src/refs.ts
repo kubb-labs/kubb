@@ -1,7 +1,5 @@
 import { isReference, memo, readPointer } from '@internals/utils'
-import type { ast } from '@kubb/ast'
-import { type Diagnostic, Diagnostics } from '@kubb/core'
-import type { ParseSchema } from './schemaRules.ts'
+import { type ast, type Diagnostic, Diagnostics, type ParseSchema } from '@kubb/kit'
 import type { ReferenceObject, SchemaObject } from './types.ts'
 
 /**
@@ -173,8 +171,7 @@ export class Refs {
 }
 
 /**
- * Creates the `$ref` lookup for one spec. Most adapters use `document` instead. Pass it on as `refs` in `jsonSchema`, so
- * kit and the adapter follow each `$ref` once.
+ * Creates the `$ref` lookup for one spec. Most adapters use `document` instead.
  */
 export function createRefs(document: unknown): Refs {
   return new Refs(document)

@@ -1,8 +1,8 @@
-import type { ast } from '@kubb/ast'
+import type { ast } from '@kubb/kit'
 import { isDescription } from '../guards.ts'
 import { createNode } from '../node.ts'
-import type { ConvertContext } from '../schemaRules.ts'
-import type { SchemaObject } from '../types.ts'
+import type { ConvertContext } from '../parseSchema.ts'
+import type { SchemaObject } from '../../types.ts'
 
 const UNION_KEYS: ReadonlySet<string> = new Set(['type', 'oneOf', 'anyOf'])
 const MEMBER_KEYS: ReadonlySet<string> = new Set(['type', 'const'])

@@ -1,4 +1,5 @@
 export { adapterOas, adapterOasName } from './adapter.ts'
+export { createJsonSchemaRule } from './rules.ts'
 export type {
   AdapterOas,
   AdapterOasOptions,
@@ -12,4 +13,4 @@ export type {
   SchemaObject,
 } from './types.ts'
 export type { Operation } from './operation.ts'
-export type { DateOnlyTypeValue, DateTimeTypeValue, DateTypeOptions, SchemaOptions as ParserOptions } from '@kubb/kit'
+export type { DateOnlyTypeValue, DateTimeTypeValue, DateTypeOptions, SchemaOptions as ParserOptions } from './parserOptions.ts'

@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url'
-import { ast, createDiscriminatorRule, defineExtension, macroRootEnums } from '@kubb/kit'
-import type { AdapterType, SchemaObject } from '@kubb/kit'
+import { ast, defineExtension, defineSchemaRule, macroRootEnums } from '@kubb/kit'
+import type { AdapterType } from '@kubb/kit'
 import { describe, expect, expectTypeOf, it, vi } from 'vitest'
 
 type Options = { prefix?: string }
@@ -38,43 +38,26 @@ describe('defineExtension with match and parse', () => {
     expectTypeOf(document).toEqualTypeOf<Spec | null>()
   })
 
-  it('adds the schemas of `schemas.add` to the ones parse returns', async () => {
+  it('converts the schemas of `schemas.add` with `rules`, and keeps the schema of parse over an added one with its name', async () => {
     const adapterMessages = defineExtension({
       kind: 'adapter',
       meta,
       match: (value) => 'asyncapi' in value,
-      jsonSchema: () => ({ definitions: ['#/components/schemas'] }),
+      rules: () => [
+        defineSchemaRule<{ kind: 'string' | 'integer' }>({ match: () => true, convert: ({ schema }) => ast.factory.createSchema({ type: schema.kind }) }),
+      ],
       parse({ document, schemas }) {
-        for (const { key, value, pointer } of document.entries<SchemaObject>('#/components/messages')) schemas.add({ name: key, schema: value, pointer })
-        return { schemas: [ast.factory.createSchema({ type: 'string', name: 'Own' })] }
+        for (const { key, value, pointer } of document.entries('#/components/messages')) schemas.add({ name: key, schema: value, pointer })
+        return { schemas: [ast.factory.createSchema({ type: 'boolean', name: 'Ping' }), ast.factory.createSchema({ type: 'string', name: 'Own' })] }
       },
     })
-    const components = {
-      messages: { Ping: { type: 'object', properties: { at: { $ref: '#/components/schemas/Time' } } } },
-      schemas: { Time: { type: 'string' } },
-    }
-    const { node } = await adapterMessages().parse({ type: 'data', data: { asyncapi: '3.0.0', components } })
+    const messages = { Ping: { kind: 'string' }, Count: { kind: 'integer' } }
+    const { node } = await adapterMessages().parse({ type: 'data', data: { asyncapi: '3.0.0', components: { messages } } })
 
-    expect(node.schemas.map(({ name }) => name)).toStrictEqual(['Own', 'Time', 'Ping'])
-  })
-
-  it('reads JSON Schemas with the `rules` of the adapter, and keeps the schema of parse over an added one with its name', async () => {
-    const adapterPets = defineExtension({
-      kind: 'adapter',
-      meta,
-      match: (value) => 'asyncapi' in value,
-      rules: () => [createDiscriminatorRule({ keyword: 'discriminator', read: (value) => (typeof value === 'string' ? { propertyName: value } : undefined) })],
-      parse({ document, schemas }) {
-        for (const { key, value } of document.entries<SchemaObject>('#/components/schemas')) schemas.add({ name: key, schema: value })
-        return { schemas: [ast.factory.createSchema({ type: 'string', name: 'Cat' })] }
-      },
-    })
-    const schemas = { Pet: { discriminator: 'kind', oneOf: [{ $ref: '#/components/schemas/Cat' }] }, Cat: { type: 'object' } }
-    const { node } = await adapterPets().parse({ type: 'data', data: { asyncapi: '3.0.0', components: { schemas } } })
-
-    expect(node.schemas).toMatchObject([
-      { name: 'Cat', type: 'string' },
-      { name: 'Pet', discriminatorPropertyName: 'kind' },
+    expect(node.schemas.map(({ name, type }) => ({ name, type }))).toStrictEqual([
+      { name: 'Ping', type: 'boolean' },
+      { name: 'Own', type: 'string' },
+      { name: 'Count', type: 'integer' },
     ])
   })
 

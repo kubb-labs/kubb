@@ -1,4 +1,4 @@
-import { createRefs } from '@kubb/kit'
+import { createRefs } from '../refs.ts'
 import { describe, expect, it } from 'vitest'
 import type { Document } from '../types.ts'
 import { toAuthRequirements, toAuthSchemes } from './security.ts'

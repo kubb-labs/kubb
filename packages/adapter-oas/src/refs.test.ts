@@ -1,5 +1,6 @@
-import { type ast, createRefs, type Diagnostic, Diagnostics } from '@kubb/kit'
-import { describe, expect, it } from 'vitest'
+import { type ast, type Diagnostic, Diagnostics } from '@kubb/kit'
+import { createRefs } from './refs.ts'
+import { describe, expect, it, vi } from 'vitest'
 import { adapterOas } from './adapter.ts'
 import type { Document, SchemaObject } from './types.ts'
 
@@ -177,5 +178,21 @@ describe('refs.resolveNode', () => {
     const refs = createRefs(buildDocument({}))
 
     expect(refs.resolveNode('#/components/schemas/Missing', () => node)).toBeNull()
+  })
+})
+
+describe('refs.resolveMergedNode', () => {
+  it('parses once per key, and returns null for a ref that is being parsed', () => {
+    const refs = createRefs(buildDocument({}))
+    const ref = '#/components/schemas/Pet'
+    const node = { type: 'string' } as ast.SchemaNode
+    const parse = vi.fn(() => {
+      expect(refs.resolveMergedNode(ref, 'inner', () => node)).toBeNull()
+
+      return node
+    })
+
+    expect([refs.resolveMergedNode(ref, 'outer', parse), refs.resolveMergedNode(ref, 'outer', parse)]).toStrictEqual([node, node])
+    expect(parse).toHaveBeenCalledOnce()
   })
 })

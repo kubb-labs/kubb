@@ -1,42 +1,39 @@
 import { defaultSchemaOptions } from '@internals/utils'
-import { ast } from '@kubb/ast'
+import { ast, type ParseSchema, type SchemaRule, type SchemaRuleContext } from '@kubb/kit'
 import { arrayKeywords } from './constants.ts'
-import { acceptAnyValue } from './converters/composition.ts'
-import { hoistAnnotations, isAnnotationMember, isNullable, trackSchemaCopy } from './guards.ts'
-import { createNode } from './node.ts'
-import type { SchemaOptions } from './options.ts'
+import { acceptAnyValue } from './emit/converters/composition.ts'
+import { hoistAnnotations, isAnnotationMember, isNullable, trackSchemaCopy } from './emit/guards.ts'
+import { createNode } from './emit/node.ts'
+import type { SchemaOptions } from './parserOptions.ts'
 import type { Refs } from './refs.ts'
-import { type ConvertContext, type ParseSchema, type SchemaRule, schemaRules } from './schemaRules.ts'
-import { createSchemaScanner } from './schemaScanner.ts'
-import { flattenSchema } from './schemaShape.ts'
+import { createDiscriminatorRule } from './emit/discriminator/discriminatorRule.ts'
+import type { DiscriminatorRuleOptions } from './emit/discriminator/preserve.ts'
+import { type ConvertContext, type ConvertRule, plainRefRule, schemaRules } from './emit/parseSchema.ts'
+import { createSchemaScanner } from './schemaDiagnostics.ts'
+import { flattenSchema } from './emit/schemaShape.ts'
 import type { SchemaObject } from './types.ts'
-
-/**
- * The named schemas of a spec: the ones that get a declaration of their own.
- */
-export type SchemaNames = {
-  /**
-   * The name of the schema a `$ref` points to. `undefined` when the last part of the ref is the name.
-   */
-  get(ref: string): string | undefined
-  /**
-   * Whether a `$ref` points to a named schema. Any other target is read in the place of the `$ref`.
-   */
-  has(ref: string): boolean
-  /**
-   * The `$ref` of the schema with this name.
-   */
-  getRef(name: string): string | undefined
-}
 
 export type SchemaParserOptions = {
   refs: Refs
-  names?: SchemaNames
   options?: Partial<SchemaOptions>
   /**
-   * The rules of the adapter. They run before the JSON Schema rules.
+   * The rules for the keywords a spec adds to JSON Schema. They run before the JSON Schema rules, on a schema that
+   * is an object.
    */
-  rules?: ReadonlyArray<SchemaRule>
+  rules?: ReadonlyArray<ConvertRule>
+  /**
+   * How the spec writes a discriminator. Without it, no keyword tells the members of a union apart.
+   */
+  discriminator?: DiscriminatorRuleOptions
+  /**
+   * Keeps a `$ref` with other keywords a reference, as JSON Schema reads it up to draft 7.
+   */
+  plainRefs?: boolean
+}
+
+// An option that is `undefined` must not replace the default.
+function pickDefined(options: object): Partial<SchemaOptions> {
+  return Object.fromEntries(Object.entries(options).filter(([, value]) => value !== undefined))
 }
 
 /**
@@ -52,38 +49,45 @@ function isKeyList(value: unknown): value is Array<string> {
 }
 
 /**
- * Turns the schemas of one spec into schema nodes: `parse` sends each schema through the rules of the adapter, and then
- * through the ordered `schemaRules` table.
+ * Reads the JSON Schemas of one spec. Its `rule` goes to `rules` of an adapter: it readies a schema, then converts it with
+ * the rules of the adapter and the ordered `schemaRules` table.
  *
  * @internal
  */
 export class SchemaParser {
-  readonly #context: Pick<ConvertContext, 'refs' | 'names' | 'options' | 'parse'>
-  readonly #rules: ReadonlyArray<SchemaRule>
+  readonly rule: SchemaRule
+  readonly #refs: Refs
+  readonly #options: SchemaOptions
+  readonly #table: ReadonlyArray<ConvertRule>
   readonly #scanner = createSchemaScanner()
   // The key lists of the presence checks `#requireKeys` builds, so two entries that check the same keys compare equal.
   readonly #presenceKeys = new WeakMap<ast.SchemaNode, string>()
 
-  constructor({ options, rules = [], ...rest }: SchemaParserOptions) {
-    this.#context = { ...rest, options: { ...defaultSchemaOptions, ...options }, parse: this.parse }
-    this.#rules = rules.length ? [...rules, ...schemaRules] : schemaRules
+  constructor({ refs, options = {}, rules = [], discriminator, plainRefs = false }: SchemaParserOptions) {
+    this.#refs = refs
+    this.#options = { ...defaultSchemaOptions, ...pickDefined(options) }
+    this.#table = [...rules, ...(plainRefs ? [plainRefRule] : []), ...(discriminator ? [createDiscriminatorRule(discriminator)] : []), ...schemaRules]
+    this.rule = { match: () => true, convert: (context) => this.#prepare(context), finish: () => this.#scanner.report() }
   }
 
   /**
-   * Converts one schema into a `SchemaNode`, through the first rule that matches. With a `pointer`, the
-   * node and what it holds know their place in the spec, so a problem shows the line.
+   * Readies one schema for the rule table. With a `pointer`, the node and what it holds know their place in the spec,
+   * so a problem shows the line.
    */
-  parse: ParseSchema = ({ schema, name, pointer }) => {
+  #prepare(source: SchemaRuleContext): ast.SchemaNode {
+    const { schema: declared, name, pointer, parse } = source
     if (pointer) {
       // A copy, since several places can share one node.
-      const node = { ...this.parse({ schema, name }) }
+      const node = { ...parse({ schema: declared, name }) }
       this.#scanner.scan(node, pointer)
       return node
     }
 
+    // An empty value, such as `payload:` in YAML, accepts everything.
+    const schema = (declared ?? {}) as SchemaObject | boolean
     // A JSON Schema boolean: `true` accepts any value and `false` accepts none.
     if (typeof schema === 'boolean') {
-      return ast.factory.createSchema({ type: schema ? (this.#context.options.emptySchemaType as ast.ScalarSchemaType) : 'never', name: name ?? undefined })
+      return ast.factory.createSchema({ type: schema ? (this.#options.emptySchemaType as ast.ScalarSchemaType) : 'never', name: name ?? undefined })
     }
 
     const flattenedSchema = flattenSchema(schema)
@@ -91,35 +95,30 @@ export class SchemaParser {
       // `flattenSchema` keeps the first value of each keyword, so the conditionals of the schema and of every member are read on their own.
       const { if: _if, then: _then, else: _else, dependentRequired: _required, dependentSchemas: _schemas, ...shape } = flattenedSchema
       trackSchemaCopy({ copy: shape, source: schema })
-      return this.#withConditionals(this.parse({ schema: shape, name }), [schema, ...(schema.allOf as Array<SchemaObject>)])
+      return this.#withConditionals({ node: parse({ schema: shape, name }), sources: [schema, ...(schema.allOf as Array<SchemaObject>)], parse })
     }
     if (hasUnevaluatedSiblings(schema)) {
       const { unevaluatedProperties: _properties, unevaluatedItems: _items, ...open } = schema
       trackSchemaCopy({ copy: open, source: schema })
-      return this.parse({ schema: open, name })
+      return parse({ schema: open, name })
     }
 
-    return this.#convert({ schema: hoistAnnotations(schema), name })
-  }
-
-  /**
-   * Reports `KUBB_UNSUPPORTED_FORMAT`, once per format. Call it after the last `parse`.
-   */
-  report(): void {
-    this.#scanner.report()
-  }
-
-  #convert({ schema, name }: { schema: SchemaObject; name?: string | null }): ast.SchemaNode {
-    const node = this.#next({ schema, name, index: 0 })
-
+    const hoisted = hoistAnnotations(schema)
     // `allOf` members that hold only annotations and `if`/`then`/`else` are not parsed as members, so read their conditionals here.
-    const annotationMembers = Array.isArray(schema.allOf) ? schema.allOf.filter(isAnnotationMember) : []
-    return this.#withConditionals(node, [schema, ...annotationMembers])
+    const annotationMembers = Array.isArray(hoisted.allOf) ? hoisted.allOf.filter(isAnnotationMember) : []
+
+    return this.#withConditionals({
+      node: this.#next(hoisted, source, 0),
+      sources: [hoisted, ...annotationMembers],
+      parse,
+    })
   }
 
-  // Converts `schema` with the first rule from `index` on that matches. `next` of that rule goes on with the rules after it.
-  #next({ schema, name, index }: { schema: SchemaObject; name?: string | null; index: number }): ast.SchemaNode {
-    const rules = this.#rules
+  // Converts `schema` with the first rule of the table from `index` on that matches. `next` of that rule goes on with the rules after it.
+  // This runs once per schema of the spec, so it takes `source` as it is instead of one more object.
+  #next(schema: SchemaObject, source: SchemaRuleContext, index: number): ast.SchemaNode {
+    const rules = this.#table
+    const { name, parse, names } = source
     const nullable = isNullable(schema) || undefined
     const defaultValue = schema.default === null && nullable ? undefined : schema.default
     const type = Array.isArray(schema.type) ? (schema.type.find((t) => t !== 'null') ?? schema.type[0]) : schema.type
@@ -127,9 +126,21 @@ export class SchemaParser {
     const next: ConvertContext['next'] = (changed = schema) => {
       if (changed !== schema) trackSchemaCopy({ copy: changed, source: schema })
 
-      return this.#next({ schema: changed, name, index: at + 1 })
+      return this.#next(changed, source, at + 1)
     }
-    const context: ConvertContext = { ...this.#context, schema, name, nullable, defaultValue, type, next }
+    const context: ConvertContext = {
+      refs: this.#refs,
+      options: this.#options,
+      pointer: undefined,
+      names,
+      parse,
+      schema,
+      name,
+      nullable,
+      defaultValue,
+      type,
+      next,
+    }
 
     for (; at < rules.length; at++) {
       const rule = rules[at]!
@@ -150,8 +161,8 @@ export class SchemaParser {
     return node
   }
 
-  #withConditionals(node: ast.SchemaNode, sources: Array<SchemaObject>): ast.SchemaNode {
-    const conditionals = sources.flatMap((source) => this.#toConditionals(source))
+  #withConditionals({ node, sources, parse }: { node: ast.SchemaNode; sources: Array<SchemaObject>; parse: ParseSchema }): ast.SchemaNode {
+    const conditionals = sources.flatMap((source) => this.#toConditionals(source, parse))
     // A collapsed one-member `allOf` already carries the conditionals of its member, so a repeated entry is skipped.
     const existing = new Set((node.conditionals ?? []).map((entry) => this.#presenceKey(entry)))
     const added = conditionals.filter((entry) => {
@@ -167,33 +178,33 @@ export class SchemaParser {
     return keys.includes(undefined) ? undefined : keys.join('\n')
   }
 
-  #toBranch(value: unknown): ast.SchemaNode | undefined {
+  #toBranch(value: unknown, parse: ParseSchema): ast.SchemaNode | undefined {
     // A boolean schema is a branch too: `then: false` fails every value that reaches it.
-    if (typeof value === 'boolean') return acceptAnyValue(this.parse({ schema: value }))
+    if (typeof value === 'boolean') return acceptAnyValue(parse({ schema: value }))
     if (!value || typeof value !== 'object') return undefined
     const { required, type, ...rest } = value as SchemaObject
     // A subschema with only `required`, such as `{ required: ['postalCode'] }`, would otherwise parse as `unknown`.
     if (Array.isArray(required) && required.length && (type === undefined || type === 'object') && !Object.keys(rest).length) return this.#requireKeys(required)
     // As a type, array keywords without `type` infer nothing. A branch checks the value, so they count there.
     const isArrayCheck = type === undefined && arrayKeywords.some((key) => rest[key] !== undefined)
-    return acceptAnyValue(this.parse({ schema: (isArrayCheck ? { ...value, type: 'array' } : value) as SchemaObject }))
+    return acceptAnyValue(parse({ schema: (isArrayCheck ? { ...value, type: 'array' } : value) as SchemaObject }))
   }
 
-  #toConditionals(schema: SchemaObject): NonNullable<ast.SchemaNode['conditionals']> {
+  #toConditionals(schema: SchemaObject, parse: ParseSchema): NonNullable<ast.SchemaNode['conditionals']> {
     const entries = (value: unknown) => (value && typeof value === 'object' ? Object.entries(value) : [])
     const conditionals: NonNullable<ast.SchemaNode['conditionals']> = []
 
-    const condition = this.#toBranch(schema.if)
+    const condition = this.#toBranch(schema.if, parse)
     if (condition) {
-      const thenNode = this.#toBranch(schema.then)
-      const elseNode = this.#toBranch(schema.else)
+      const thenNode = this.#toBranch(schema.then, parse)
+      const elseNode = this.#toBranch(schema.else, parse)
       conditionals.push({ if: condition, ...(thenNode && { then: thenNode }), ...(elseNode && { else: elseNode }) })
     }
     for (const [key, required] of entries(schema.dependentRequired)) {
       if (isKeyList(required)) conditionals.push({ if: this.#requireKeys([key]), then: this.#requireKeys(required) })
     }
     for (const [key, dependent] of entries(schema.dependentSchemas)) {
-      const thenNode = this.#toBranch(dependent)
+      const thenNode = this.#toBranch(dependent, parse)
       if (thenNode) conditionals.push({ if: this.#requireKeys([key]), then: thenNode })
     }
 

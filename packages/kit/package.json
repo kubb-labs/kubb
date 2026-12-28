@@ -75,8 +75,7 @@
     "js-yaml": "catalog:"
   },
   "devDependencies": {
-    "@internals/utils": "workspace:*",
-    "@types/json-schema": "^7.0.15"
+    "@internals/utils": "workspace:*"
   },
   "engines": {
     "node": ">=22.22"

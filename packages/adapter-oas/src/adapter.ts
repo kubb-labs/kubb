@@ -1,18 +1,19 @@
-import { defaultSchemaOptions, escapePointerToken, getExternalDocs, isReference, memo, pickExtensions, pickStrings, SCHEMA_REF_PREFIX } from '@internals/utils'
-import { ast, createRefs, defineExtension, Diagnostics, macroCamelCasePathParams, macroRootEnums } from '@kubb/kit'
-import type { AdapterContext, Refs, SchemaNames } from '@kubb/kit'
+import { defaultSchemaOptions, getExternalDocs, isReference, memo, pickExtensions, pickStrings } from '@internals/utils'
+import { ast, defineExtension, Diagnostics, macroCamelCasePathParams, macroRootEnums } from '@kubb/kit'
+import type { AdapterContext } from '@kubb/kit'
 import { compatibility } from '../kubb-extension.json'
 import { version } from '../package.json'
-import { createRules } from './rules.ts'
+import { createRule } from './rules.ts'
 import { upgradeDocument, validateDocument, validateDocumentInWorker } from './load/normalize.ts'
-import { getSchemas, type GetSchemasResult } from './model/components.ts'
+import { getSchemas } from './model/components.ts'
 import { toAuthSchemes } from './model/security.ts'
 import { resolveBaseUrl, toInputServers } from './model/server.ts'
 import { toInputTags } from './model/tag.ts'
 import { isLegacyDocument } from './oas.ts'
 import { getOperations, parseOperation } from './operation.ts'
-import { buildDiscriminatorChildMap, patchDiscriminatorNode } from './propagate.ts'
-import type { DiscriminatorTarget } from './propagate.ts'
+import { createRefs, type Refs } from './refs.ts'
+import { buildDiscriminatorChildMap, patchDiscriminatorNode } from './emit/discriminator/propagate.ts'
+import type { DiscriminatorTarget } from './emit/discriminator/propagate.ts'
 import type { AdapterOas, Document, SchemaObject } from './types.ts'
 
 /**
@@ -22,25 +23,11 @@ export const adapterOasName = 'oas' satisfies AdapterOas['name']
 
 type SpecContext = Pick<AdapterContext<AdapterOas>, 'document' | 'options'>
 
-type Components = GetSchemasResult & { refs: Refs; names: SchemaNames }
+const refsByDocument = new WeakMap<Document, Refs>()
 
-const componentsByDocument = new WeakMap<SpecContext['document'], Components>()
-
-// Kit asks for the names before `parse` runs, so both share one result.
-function getComponents({ document, options }: SpecContext): Components {
-  return memo(componentsByDocument, document, () => {
-    const refs = createRefs(document.value)
-    const components = getSchemas(document.value, options, refs)
-    const { renames } = components
-    // Every schema under `components.schemas` gets a declaration of its own, under its key or the name in `renames`.
-    const names: SchemaNames = {
-      get: (ref) => renames.get(ref),
-      has: (ref) => ref.startsWith(SCHEMA_REF_PREFIX) || renames.has(ref),
-      getRef: (name) => `${SCHEMA_REF_PREFIX}${escapePointerToken(name)}`,
-    }
-
-    return { ...components, refs, names }
-  })
+// `rules` and `parse` read the same spec, so they share what `refs` already resolved.
+function getRefs(document: Document): Refs {
+  return memo(refsByDocument, document, () => createRefs(document))
 }
 
 function parseInput({ schemas, ...context }: SpecContext & Pick<AdapterContext, 'schemas'>): Partial<ast.InputNode> {
@@ -49,11 +36,11 @@ function parseInput({ schemas, ...context }: SpecContext & Pick<AdapterContext, 
     document: { value: document },
   } = context
   const { contentType, server, discriminator } = options
-  const { schemas: components, pointers, refs } = getComponents(context)
-  const schemaNodes = Object.entries(components).flatMap(([name, schema]) => {
-    const ref = ast.schema.narrow(schemas.add({ name, schema, pointer: pointers.get(name) }), 'ref')
-    return ref?.schema ?? []
-  })
+  const refs = getRefs(document)
+  const { schemas: components, pointers } = getSchemas(document, options, refs)
+  // Every name is added before the first schema is read, so a `$ref` finds its schema in any order.
+  const added = Object.entries(components).map(([name, schema]) => schemas.add({ name, schema, pointer: pointers.get(name) }))
+  const schemaNodes = added.flatMap((ref) => ast.schema.narrow(ref, 'ref')?.schema ?? [])
 
   const operations = getOperations(document, refs).map((operation) =>
     parseOperation({ operation, document, refs, contentType, options, parseSchema: schemas.parse }),
@@ -228,8 +215,7 @@ export const adapterOas = defineExtension<AdapterOas>({
   match: (value) => 'openapi' in value || 'swagger' in value,
   upgrade: upgradeDocument,
   validate: ({ document, throwOnError }) => validateDocument(document.value, { throwOnError }),
-  jsonSchema: (context) => ({ names: getComponents(context).names, refs: getComponents(context).refs }),
-  rules: ({ document, options }) => createRules({ isLegacy: isLegacyDocument(document.value), discriminator: options.discriminator }),
+  rules: ({ document, options }) => [createRule({ refs: getRefs(document.value), options, isLegacy: isLegacyDocument(document.value) })],
   parse({ document, options, schemas, waitUntil }) {
     if (options.validate) waitUntil(validateDocumentInWorker(document.value))
 

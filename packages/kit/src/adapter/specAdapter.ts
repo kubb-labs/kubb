@@ -2,14 +2,14 @@ import type { PossiblePromise } from '@internals/utils'
 import { ast, type InputNode, type Macro } from '@kubb/ast'
 import { Diagnostics } from '@kubb/core'
 import type { Adapter, AdapterType, AdapterParseOptions, AdapterParseResult, AdapterSource, AdapterValidateOptions, ExtensionMeta, Harness } from '@kubb/core'
-import type { SchemaRule } from '../schema/schemaRules.ts'
-import { type AdapterSchemas, createSchemas, type JsonSchemaOptions } from '../schema/schemas.ts'
 import { loadCustom, loadDocument } from './bundle.ts'
 import { type AdapterDocument, createDocument } from './document.ts'
+import type { SchemaRule } from './schemaRule.ts'
+import { type AdapterSchemas, createSchemas } from './schemas.ts'
 import { locate } from './sourceLocator.ts'
 
 /**
- * What `parse` of an adapter gets. `schemas` collects the schemas of the tree, from JSON Schemas or from nodes. `waitUntil` keeps the build open for work that runs next to it,
+ * What `parse` of an adapter gets. `schemas` collects the schemas of the tree, from schemas of the spec or from nodes. `waitUntil` keeps the build open for work that runs next to it,
  * such as a check of the spec in a worker. Work that rejects fails the build.
  */
 export type AdapterContext<T extends AdapterType = AdapterType> = {
@@ -45,24 +45,16 @@ export type AdapterDefinition<T extends AdapterType = AdapterType> = {
    */
   upgrade?(value: Record<string, unknown>): PossiblePromise<T['document']>
   /**
-   * Tells where the spec keeps its named schemas. `schemas` then finds them.
-   */
-  jsonSchema?(context: Pick<AdapterContext<T>, 'document' | 'options'>): JsonSchemaOptions
-  /**
-   * Lists the rules that read what JSON Schema does not have: a keyword the spec adds, or a schema in another form.
-   * `schemas` tries them before the JSON Schema rules of Kubb.
+   * Lists the rules that turn a schema of the spec into a node. `schemas` tries them in order, and the first rule that
+   * matches converts the schema.
    *
    * @example
    * ```ts
    * rules: () => [
-   *   {
-   *     match: ({ schema }) => 'nullable' in schema,
-   *     convert({ schema, next }) {
-   *       const node = next()
-   *
-   *       return schema.nullable === true ? { ...node, nullable: true } : node
-   *     },
-   *   },
+   *   defineSchemaRule<{ column?: string }>({
+   *     match: ({ schema }) => 'column' in schema,
+   *     convert: ({ schema, name }) => ast.factory.createSchema({ type: schema.column === 'int' ? 'integer' : 'string', name }),
+   *   }),
    * ]
    * ```
    */
@@ -165,15 +157,12 @@ class SpecAdapter<T extends AdapterType> implements Adapter<T> {
     const resolvedOptions = this.#resolvedOptions
     const context = { document, options: resolvedOptions }
     const schemas = createSchemas({
-      ...this.#definition.jsonSchema?.(context),
       rules: this.#definition.rules?.(context),
-      document: document.value as object,
-      options: resolvedOptions,
+      document: document.value,
     })
     const { schemas: returned = [], ...parts } = await this.#definition.parse({ document, options: resolvedOptions, schemas, waitUntil: this.#waitUntil })
     options.signal?.throwIfAborted()
-    const names = new Set(returned.map(({ name }) => name))
-    const added = schemas.finish().filter(({ name }) => !names.has(name))
+    const added = schemas.finish(returned.flatMap(({ name }) => name ?? []))
     const node = ast.factory.createInput({ ...parts, schemas: [...returned, ...added] })
 
     return { node, document: document.value, sources }

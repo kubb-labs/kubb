@@ -1,4 +1,5 @@
-import { type ast, createRefs } from '@kubb/kit'
+import type { ast } from '@kubb/kit'
+import { createRefs } from './refs.ts'
 import { describe, expect, it } from 'vitest'
 import { adapterOas } from './adapter.ts'
 import { getOperationId, getOperations, getParameters, type Operation } from './operation.ts'

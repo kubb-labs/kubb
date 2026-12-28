@@ -1,6 +1,6 @@
 import { isReference } from '@internals/utils'
-import type { ast } from '@kubb/ast'
-import { enumExtensionKeys, getFormatType } from './constants.ts'
+import type { ast, ParseSchema, SchemaNames } from '@kubb/kit'
+import { enumExtensionKeys, getFormatType } from '../constants.ts'
 import { convertAllOf, convertMultiType, convertSingleAllOf, convertNarrowedRef, convertNot, convertRef, convertUnion } from './converters/composition.ts'
 import {
   convertBlob,
@@ -17,17 +17,10 @@ import {
 import { convertArray, convertObject, convertTuple } from './converters/structural.ts'
 import { isBinary } from './guards.ts'
 import { createNode } from './node.ts'
-import type { SchemaOptions } from './options.ts'
-import type { Refs } from './refs.ts'
-import type { SchemaNames } from './schemaParser.ts'
+import type { SchemaOptions } from '../parserOptions.ts'
+import type { Refs } from '../refs.ts'
 import { isHandledFormat, resolveDateTypeValue } from './schemaShape.ts'
-import type { SchemaObject } from './types.ts'
-
-/**
- * Recurses into a nested schema. Converters call this instead of capturing the parser closure,
- * so each converter stays a standalone function.
- */
-export type ParseSchema = (entry: { schema: SchemaObject | boolean; name?: string | null; pointer?: string }) => ast.SchemaNode
+import type { SchemaObject } from '../types.ts'
 
 /**
  * Everything a converter receives: the per-schema derivations plus the parser instance's
@@ -50,35 +43,18 @@ export type ConvertContext = {
    */
   next: (schema?: SchemaObject) => ast.SchemaNode
   refs: Refs
-  names?: SchemaNames
+  names: SchemaNames
+  /**
+   * Not set here: the place of a schema is read before the rules run.
+   */
+  pointer: undefined
 }
 
 /**
- * Converts the schemas it matches. The rules of an adapter run before the JSON Schema rules of Kubb, so a rule can read a
- * keyword that JSON Schema does not have, or a schema that is no JSON Schema at all.
- *
- * @example A keyword that allows `null`
- * ```ts
- * const nullableRule: SchemaRule = {
- *   match: ({ schema }) => 'nullable' in schema,
- *   convert({ schema, next }) {
- *     const node = next()
- *
- *     return schema.nullable === true ? { ...node, nullable: true } : node
- *   },
- * }
- * ```
- *
- * @experimental It can change in a minor release.
+ * One entry of the rule table: it converts the schemas it matches.
  */
-export type SchemaRule = {
-  /**
-   * Returns `true` when this rule is responsible for the given context.
-   */
+export type ConvertRule = {
   match: (context: ConvertContext) => boolean
-  /**
-   * Produces a node for the context.
-   */
   convert: (context: ConvertContext) => ast.SchemaNode
 }
 
@@ -119,7 +95,7 @@ export function matchesRef({ schema }: ConvertContext): boolean {
  *
  * @experimental It can change in a minor release.
  */
-export const plainRefRule: SchemaRule = { match: matchesRef, convert: convertRef }
+export const plainRefRule: ConvertRule = { match: matchesRef, convert: convertRef }
 
 /**
  * Ordered schema rule table. Order is significant: composition keywords (`not`, `$ref`, `allOf`,
@@ -130,10 +106,10 @@ export const plainRefRule: SchemaRule = { match: matchesRef, convert: convertRef
  * `format` collapses the whole schema to one type (e.g. `type: ['null', 'integer', 'string'],
  * format: 'int32'` would drop `string` and emit just `integer`); each split-off member still
  * carries the original `format` and re-enters this table, so `format` still applies per member.
- * The first matching rule that produces a node wins. See {@link SchemaRule} for the
+ * The first matching rule that produces a node wins. See {@link ConvertRule} for the
  * match/convert/fall-through contract.
  */
-export const schemaRules: ReadonlyArray<SchemaRule> = [
+export const schemaRules: ReadonlyArray<ConvertRule> = [
   { match: matchesNot, convert: convertNot },
   { match: matchesRef, convert: (context) => convertNarrowedRef(context) ?? convertRef(context) },
   { match: ({ schema }) => !!schema.allOf?.length, convert: (context) => convertSingleAllOf(context) ?? convertAllOf(context) },

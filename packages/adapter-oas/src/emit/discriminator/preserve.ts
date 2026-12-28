@@ -1,11 +1,8 @@
 import { isReference } from '@internals/utils'
-import { ast } from '@kubb/ast'
-import { enumPrimitive, macroDiscriminatorEnum } from '../macros/macroDiscriminatorEnum.ts'
-import { getNamedRef } from './guards.ts'
-import type { Refs } from './refs.ts'
-import type { ParseSchema } from './schemaRules.ts'
-import type { SchemaNames } from './schemaParser.ts'
-import type { ReferenceObject, SchemaObject } from './types.ts'
+import { ast, enumPrimitive, macroDiscriminatorEnum, type ParseSchema, type SchemaNames } from '@kubb/kit'
+import { getNamedRef } from '../guards.ts'
+import type { Refs } from '../../refs.ts'
+import type { ReferenceObject, SchemaObject } from '../../types.ts'
 
 /**
  * Tells which member of a `oneOf` or `anyOf` a value is, by the value of one property.

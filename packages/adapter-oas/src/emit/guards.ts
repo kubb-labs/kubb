@@ -1,15 +1,15 @@
 import { isReference, metaDataKeys } from '@internals/utils'
-import { schemaKeywords } from './constants.ts'
-import type { Refs } from './refs.ts'
-import type { SchemaNames } from './schemaParser.ts'
-import type { SchemaObject } from './types.ts'
+import { schemaKeywords } from '../constants.ts'
+import type { Refs } from '../refs.ts'
+import type { SchemaNames } from '@kubb/kit'
+import type { SchemaObject } from '../types.ts'
 
 const schemaOrigins = new WeakMap<object, SchemaObject>()
 
 /**
  * Records that `copy` is a rewritten copy of `source`, so {@link getNamedRef} still finds the schema behind it.
  */
-export function trackSchemaCopy({ copy, source }: { copy: SchemaObject; source: SchemaObject }): void {
+export function trackSchemaCopy({ copy, source }: { copy: object; source: object }): void {
   schemaOrigins.set(copy, schemaOrigins.get(source) ?? source)
 }
 

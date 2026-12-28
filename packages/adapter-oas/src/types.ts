@@ -1,4 +1,6 @@
-import type { AdapterType, ast, SchemaObject as JsonSchema, SchemaOptions } from '@kubb/kit'
+import type { AdapterType, ast } from '@kubb/kit'
+import type { JsonSchema } from './jsonSchema.ts'
+import type { SchemaOptions } from './parserOptions.ts'
 import type { OpenAPIV3_1 } from 'openapi-types'
 
 /**

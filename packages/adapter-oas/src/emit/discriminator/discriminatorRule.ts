@@ -1,7 +1,5 @@
-import { ast } from '@kubb/ast'
-import { macroDiscriminatorEnum } from '../macros/macroDiscriminatorEnum.ts'
-import { enumPropName } from '../utils/names.ts'
-import { convertAllOf, convertSingleAllOf, convertUnion } from './converters/composition.ts'
+import { ast, enumPropName, macroDiscriminatorEnum } from '@kubb/kit'
+import { convertAllOf, convertSingleAllOf, convertUnion } from '../converters/composition.ts'
 import {
   type DiscriminatorConfig,
   type DiscriminatorRuleOptions,
@@ -10,8 +8,8 @@ import {
   includeOwnName,
   propertyTypeOf,
   typedKeys,
-} from './discriminator.ts'
-import { type ConvertContext, matchesNot, matchesRef, type SchemaRule } from './schemaRules.ts'
+} from './preserve.ts'
+import { type ConvertContext, matchesNot, matchesRef, type ConvertRule } from '../parseSchema.ts'
 
 // An object with a `mapping` allows the values of that mapping for its property.
 function narrowToMapping({ schema, name, options, refs, names }: ConvertContext, node: ast.SchemaNode, config: DiscriminatorConfig): ast.SchemaNode {
@@ -39,10 +37,8 @@ function narrowToMapping({ schema, name, options, refs, names }: ConvertContext,
  *   read: (value) => (typeof value === 'string' ? { propertyName: value } : undefined),
  * })
  * ```
- *
- * @experimental It can change in a minor release.
  */
-export function createDiscriminatorRule({ keyword, read, mode = 'preserve', narrowBase = true }: DiscriminatorRuleOptions): SchemaRule {
+export function createDiscriminatorRule({ keyword, read, mode = 'preserve', narrowBase = true }: DiscriminatorRuleOptions): ConvertRule {
   const config: DiscriminatorConfig = { keyword, read, mode, narrowBase }
 
   return {

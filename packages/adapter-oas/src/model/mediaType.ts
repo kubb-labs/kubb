@@ -1,5 +1,6 @@
 import { isReference } from '@internals/utils'
-import { ast, type Refs } from '@kubb/kit'
+import { ast } from '@kubb/kit'
+import type { Refs } from '../refs.ts'
 import { isJsonMimeType, isOpenApi32 } from '../oas.ts'
 import type { Document, MediaTypeObject, ReferenceObject, SchemaObject } from '../types.ts'
 

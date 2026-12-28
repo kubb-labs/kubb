@@ -1,4 +1,4 @@
-import { ast } from '@kubb/ast'
+import { ast, createSchemas, type SchemaNames } from '@kubb/kit'
 import { describe, expect, it } from 'vitest'
 import {
   type Discriminator,
@@ -9,11 +9,10 @@ import {
   includeOwnName,
   narrowUnionMembers,
   typedKeys,
-} from './discriminator.ts'
-import { createDiscriminatorRule } from './discriminatorRule.ts'
-import { createRefs } from './refs.ts'
-import { createSchemaParser, type SchemaNames } from './schemaParser.ts'
-import type { SchemaObject } from './types.ts'
+} from './preserve.ts'
+import { createRefs } from '../../refs.ts'
+import { createSchemaParser } from '../../schemaParser.ts'
+import type { SchemaObject } from '../../types.ts'
 
 const options = { keyword: 'discriminator', read: (value: unknown) => value as Discriminator }
 const config: DiscriminatorConfig = { ...options, mode: 'preserve', narrowBase: true }
@@ -22,7 +21,10 @@ const names: SchemaNames = { get: () => undefined, has: () => true, getRef: (nam
 function setup(schemas: Record<string, unknown>) {
   const document = { openapi: '3.1.0', info: { title: 'Pets', version: '1' }, paths: {}, components: { schemas } }
   const refs = createRefs(document)
-  return { refs, parse: createSchemaParser({ refs, names, rules: [createDiscriminatorRule(options)] }).parse }
+  const added = createSchemas({ document, rules: [createSchemaParser({ refs, discriminator: options }).rule] })
+  for (const [name, schema] of Object.entries(schemas)) added.add({ name, schema, pointer: `#/components/schemas/${name}` })
+
+  return { refs, parse: added.parse }
 }
 
 const ref = (name: string) => ({ $ref: `#/components/schemas/${name}` })

@@ -1,6 +1,6 @@
 import { escapePointerToken, isReference, memo, SCHEMA_REF_PREFIX } from '@internals/utils'
 import { pascalCase } from '@kubb/core'
-import type { Refs } from '@kubb/kit'
+import type { Refs } from '../refs.ts'
 import type { ContentType, Document, SchemaObject } from '../types.ts'
 
 /**

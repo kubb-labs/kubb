@@ -5,19 +5,19 @@ import type { JSONSchema4, JSONSchema6, JSONSchema7 } from 'json-schema'
  *
  * @example
  * ```ts
- * const schema: SchemaObject = {
+ * const schema: JsonSchema = {
  *   type: 'string',
  *   const: 'dog',
  *   contentMediaType: 'application/octet-stream',
  * }
  * ```
  */
-export type SchemaObject<TKeywords extends object = object> = {
+export type JsonSchema<TKeywords extends object = object> = {
   $schema?: string
   /** JSON Schema definitions that may be referenced from other schema locations. */
-  $defs?: Record<string, SchemaObject<TKeywords>>
+  $defs?: Record<string, JsonSchema<TKeywords>>
   /** Legacy draft-07 name for `$defs`. */
-  definitions?: Record<string, SchemaObject<TKeywords>>
+  definitions?: Record<string, JsonSchema<TKeywords>>
   deprecated?: boolean
   examples?: Array<unknown>
   readOnly?: boolean
@@ -37,39 +37,39 @@ export type SchemaObject<TKeywords extends object = object> = {
   /**
    * Schema of the decoded value a string with `contentMediaType` holds.
    */
-  contentSchema?: SchemaObject<TKeywords> | ReferenceObject
+  contentSchema?: JsonSchema<TKeywords> | ReferenceObject
   $ref?: string
   /**
    * Positional tuple items.
    */
-  prefixItems?: Array<SchemaObject<TKeywords> | ReferenceObject>
+  prefixItems?: Array<JsonSchema<TKeywords> | ReferenceObject>
   /**
    * JSON Schema: maps regex patterns to sub-schemas for validating additional properties.
    */
-  patternProperties?: Record<string, SchemaObject<TKeywords> | boolean>
+  patternProperties?: Record<string, JsonSchema<TKeywords> | boolean>
   /**
    * Single-schema form of `items`. Narrowed from the base type to take precedence over the tuple overload.
    *
    * Alongside `prefixItems`, the JSON Schema boolean form applies: `items: false` closes the tuple
    * (no extra elements allowed), while `items: true` is equivalent to an unconstrained rest.
    */
-  items?: SchemaObject<TKeywords> | ReferenceObject | boolean
-  properties?: Record<string, SchemaObject<TKeywords> | ReferenceObject | boolean>
-  additionalProperties?: SchemaObject<TKeywords> | ReferenceObject | boolean
-  allOf?: Array<SchemaObject<TKeywords> | ReferenceObject | boolean>
-  anyOf?: Array<SchemaObject<TKeywords> | ReferenceObject | boolean>
-  oneOf?: Array<SchemaObject<TKeywords> | ReferenceObject | boolean>
-  not?: SchemaObject<TKeywords> | ReferenceObject | boolean
-  unevaluatedProperties?: SchemaObject<TKeywords> | ReferenceObject | boolean
-  unevaluatedItems?: SchemaObject<TKeywords> | ReferenceObject | boolean
-  contains?: SchemaObject<TKeywords> | ReferenceObject
+  items?: JsonSchema<TKeywords> | ReferenceObject | boolean
+  properties?: Record<string, JsonSchema<TKeywords> | ReferenceObject | boolean>
+  additionalProperties?: JsonSchema<TKeywords> | ReferenceObject | boolean
+  allOf?: Array<JsonSchema<TKeywords> | ReferenceObject | boolean>
+  anyOf?: Array<JsonSchema<TKeywords> | ReferenceObject | boolean>
+  oneOf?: Array<JsonSchema<TKeywords> | ReferenceObject | boolean>
+  not?: JsonSchema<TKeywords> | ReferenceObject | boolean
+  unevaluatedProperties?: JsonSchema<TKeywords> | ReferenceObject | boolean
+  unevaluatedItems?: JsonSchema<TKeywords> | ReferenceObject | boolean
+  contains?: JsonSchema<TKeywords> | ReferenceObject
   minContains?: number
   maxContains?: number
-  if?: SchemaObject<TKeywords> | ReferenceObject
-  then?: SchemaObject<TKeywords> | ReferenceObject
-  else?: SchemaObject<TKeywords> | ReferenceObject
+  if?: JsonSchema<TKeywords> | ReferenceObject
+  then?: JsonSchema<TKeywords> | ReferenceObject
+  else?: JsonSchema<TKeywords> | ReferenceObject
   dependentRequired?: Record<string, Array<string>>
-  dependentSchemas?: Record<string, SchemaObject<TKeywords> | ReferenceObject>
+  dependentSchemas?: Record<string, JsonSchema<TKeywords> | ReferenceObject>
   /**
    * Allowed values for this schema.
    */
@@ -80,4 +80,4 @@ export type SchemaObject<TKeywords extends object = object> = {
 /**
  * A `$ref` that points to a schema.
  */
-export type ReferenceObject = { $ref: string }
+type ReferenceObject = { $ref: string }

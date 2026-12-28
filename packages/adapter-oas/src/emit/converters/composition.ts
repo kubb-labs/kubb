@@ -1,8 +1,6 @@
 import { isReference, pickExtensions } from '@internals/utils'
-import { ast } from '@kubb/ast'
-import { macroDedupeUnion } from '../../macros/macroDedupeUnion.ts'
-import { mergeAdjacentObjectsLazy } from '../../utils/mergeAdjacentSchemas.ts'
-import { getFormatType, lengthKeys, narrowingKeys, numericFormats, numericKeys, stringKeys } from '../constants.ts'
+import { ast, macroDedupeUnion, mergeAdjacentObjectsLazy } from '@kubb/kit'
+import { getFormatType, lengthKeys, narrowingKeys, numericFormats, numericKeys, stringKeys } from '../../constants.ts'
 import {
   createDiscriminantNode,
   type DiscriminatorConfig,
@@ -13,13 +11,13 @@ import {
   extractDiscriminatedAllOfMembers,
   narrowUnionMembers,
   propertyTypeOf,
-} from '../discriminator.ts'
+} from '../discriminator/preserve.ts'
 import { isAnnotation, isAnnotationMember } from '../guards.ts'
 import { createNode } from '../node.ts'
-import type { Refs } from '../refs.ts'
-import type { ConvertContext } from '../schemaRules.ts'
+import type { Refs } from '../../refs.ts'
+import type { ConvertContext } from '../parseSchema.ts'
 import { hasSeveralPatterns } from '../schemaShape.ts'
-import type { ReferenceObject, SchemaObject } from '../types.ts'
+import type { ReferenceObject, SchemaObject } from '../../types.ts'
 import { convertAnnotatedEnum } from './annotatedEnum.ts'
 
 /**

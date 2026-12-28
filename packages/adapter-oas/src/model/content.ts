@@ -1,5 +1,6 @@
 import { escapePointerToken, isReference, pickExtensions } from '@internals/utils'
-import type { ast, Refs } from '@kubb/kit'
+import type { ast } from '@kubb/kit'
+import type { Refs } from '../refs.ts'
 import { getBinaryFallbackSchema } from '../oas.ts'
 import type { Document, EncodingObject, ExampleObject, MediaTypeObject, ReferenceObject, SchemaObject } from '../types.ts'
 import { getItemSchema, getItemShape, isEventStream, isStream } from './mediaType.ts'

@@ -3,27 +3,35 @@
 '@kubb/adapter-oas': patch
 ---
 
-Add `schemas` to `parse` of an adapter, so every adapter reads JSON Schema like the OpenAPI adapter does. `schemas.add` names a schema and returns a reference to it. `schemas.parse` turns a JSON Schema into a node.
+Add `schemas` and `rules` to an adapter, so an adapter for any spec fills the tree the same way. `schemas.add` names a schema of the spec and returns a reference to it. The `rules` of the adapter turn each schema into a node. Kit itself knows no schema format.
 
 ```ts
-parse({ document, schemas }) {
-  for (const { key, value, pointer } of document.entries<{ payload: SchemaObject }>('#/components/messages')) {
-    schemas.add({ name: key, schema: value.payload, pointer: `${pointer}/payload` })
-  }
+const columnRule = defineSchemaRule<{ type: 'string' | 'integer' }>({
+  match: () => true,
+  convert: ({ schema }) => ast.factory.createSchema({ type: schema.type }),
+})
 
-  return {}
-}
-```
+export const adapterTables = defineExtension({
+  kind: 'adapter',
+  meta: { name: 'tables' },
+  match: (value) => 'columns' in value,
+  rules: () => [columnRule],
+  parse({ document, schemas }) {
+    for (const { key, value, pointer } of document.entries('#/columns')) {
+      schemas.add({ name: key, schema: value, pointer })
+    }
 
-Kubb itself reads plain JSON Schema. With `rules`, an adapter reads what its spec adds, such as `nullable` or a `discriminator`, or a schema that is not JSON Schema, such as a GraphQL type or a database table. `createDiscriminatorRule` and `plainRefRule` are ready-made rules.
-
-```ts
-rules: () => [
-  {
-    match: ({ schema }) => 'nullable' in schema,
-    convert: ({ schema, next }) => ({ ...next(), nullable: (schema as { nullable?: boolean }).nullable || undefined }),
+    return {}
   },
-]
+})
 ```
 
-The OpenAPI adapter now brings `nullable`, `example`, `externalDocs` and `discriminator` as rules. Generated code stays the same, except in two rare cases. An `allOf` member that holds only `xml`, `externalDocs` or `discriminator` no longer adds an empty type to the intersection. In an OpenAPI 3.1 spec, a list of titled `const` values with `nullable` on a value becomes an enum.
+`@kubb/adapter-oas` now exports `createJsonSchemaRule`, the rule that reads JSON Schema, for an adapter whose spec holds JSON Schemas, such as AsyncAPI. The OpenAPI adapter uses it itself, with `nullable`, `example`, `externalDocs` and `discriminator` as rules on top.
+
+Generated code stays the same, except in these rare cases:
+
+- An `allOf` member that holds only `xml`, `externalDocs` or `discriminator` no longer adds an empty type to the intersection.
+- In an OpenAPI 3.1 spec, a list of titled `const` values with `nullable` on a value becomes an enum.
+- A `$ref` deep into a component, such as `#/components/schemas/Pet/properties/owner`, is read where it is used. Before, it pointed at a type that was never generated.
+- A `$ref` to the schema of a named response or request body becomes a reference to that type.
+- A schema that got a new name after a name clash keeps its discriminator value.
