@@ -1,5 +1,5 @@
 import { pickStrings } from '@internals/utils'
-import { ast, defineExtension, Diagnostics, macroCamelCasePathParams, macroRootEnums } from '@kubb/kit'
+import { ast, defineExtension, Diagnostics } from '@kubb/kit'
 import type { AdapterContext } from '@kubb/kit'
 import { createRefs, createSchemaParser, DEFAULT_PARSER_OPTIONS, getExternalDocs, pickExtensions, type SchemaObject } from '@kubb/schema-json'
 import { compatibility } from '../kubb-extension.json'
@@ -9,6 +9,8 @@ import { buildDiscriminatorChildMap, patchDiscriminatorNode } from './propagate.
 import type { DiscriminatorTarget } from './propagate.ts'
 import { upgradeDocument } from './load/normalize.ts'
 import { validateDocument, validateDocumentInWorker } from './load/validate.ts'
+import { macroCamelCasePathParams } from './macros/macroCamelCasePathParams.ts'
+import { macroRootEnums } from './macros/macroRootEnums.ts'
 import { getSchemas } from './model/components.ts'
 import { toAuthSchemes } from './model/security.ts'
 import { resolveBaseUrl, toInputServers } from './model/server.ts'
@@ -220,8 +222,12 @@ export const adapterOas = defineExtension<AdapterOas>({
   match: (value) => 'openapi' in value || 'swagger' in value,
   upgrade: upgradeDocument,
   validate: ({ document, throwOnError }) => validateDocument(document.value, { throwOnError }),
-  parse({ document, options, waitUntil }) {
-    if (options.validate) waitUntil(validateDocumentInWorker(document.value))
-    return groupUnsupportedFormats(() => parseInput({ document, options }))
+  async parse({ document, options }) {
+    const validation = options.validate ? validateDocumentInWorker(document.value) : undefined
+    try {
+      return groupUnsupportedFormats(() => parseInput({ document, options }))
+    } finally {
+      await validation
+    }
   },
 })

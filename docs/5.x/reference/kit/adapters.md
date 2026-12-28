@@ -49,7 +49,7 @@ Returns `true` for a spec this adapter reads. Otherwise the build stops with [`K
 :::
 
 :::field{name="parse" type="(context: AdapterContext) => PossiblePromise<Partial<InputNode>>" required}
-Gets `{ document, options, waitUntil }` and returns `schemas`, `operations` and `meta`, each optional.
+Gets `{ document, options }` and returns `schemas`, `operations` and `meta`, each optional.
 :::
 
 :::field{name="read" type="(text: string) => unknown"}
@@ -78,8 +78,6 @@ Checks the document for [`kubb validate`](/docs/5.x/reference/commands/validate)
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `entries(pointer)` | The items of a map as `{ key, name, value, pointer }`, with every `$ref` followed. Empty without that map.                                                                                                               |
 | `resolve(ref)`     | The target of a `#/...` ref as `{ name, value, pointer }`. A ref without a target reports [`KUBB_REF_NOT_FOUND`](/docs/5.x/reference/diagnostics#kubb-ref-not-found) and returns `undefined`, or throws outside a build. |
-
-`waitUntil(promise)` keeps the build open for work next to `parse`, such as a check in a worker. A promise that rejects fails the build.
 
 ### Options {#options}
 

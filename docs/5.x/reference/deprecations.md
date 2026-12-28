@@ -19,6 +19,9 @@ Kubb v6 removes these APIs. They still work in v5, except the resolver, macro an
 | Deprecated                                                                                           | Use instead                                                                  |
 | ---------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
 | `definePlugin`                                                                                       | `defineExtension` with `kind: 'plugin'`                                      |
+| `createAdapter`, `defineParser`, also from `kubb/kit`                                                | `defineExtension` with `kind` `'adapter'` or `'parser'`                      |
+| `build` of an adapter                                                                                | `match` and `parse` on the definition                                        |
+| `build` of a parser, with `extNames`                                                                 | `match`, `parse` and `print` on the definition                               |
 | `setResolver`, `setMacros`, `addMacro`, `createResolver`, `defineResolver`, `toFilePath`, `Resolver` | The `kubb/kit` exports                                                       |
 | Options returned from an extension's `setup`                                                         | `setOptions(options)` in `setup`                                             |
 | `assertPluginOption`                                                                                 | The `kubb/kit` export                                                        |
@@ -27,9 +30,10 @@ Kubb v6 removes these APIs. They still work in v5, except the resolver, macro an
 | `ctx.driver`                                                                                         | `schemas`, `getPlugin`, `memo`                                               |
 | `driver.getResolver(name)`                                                                           | `ctx.getResolver(name)`, or `getResolver` from `kubb/kit`                    |
 | `driver.inputNode`                                                                                   | `driver.input.node`                                                          |
-| `adapter.document` (last `parse()`)                                                                  | `document` of the `parse()` result, or of a plugin's setup context           |
+| `adapter.document`, `adapter.sources` (last `parse()`)                                               | The `parse()` result, or a plugin's setup context for `document`             |
 | `Parser.inline` as an `InlineLanguage` object                                                        | `Parser.inline` as `(files) => InlineResult`                                 |
-| `createStorage`, `createRenderer`, also from `kubb/kit`                                              | `defineStorage`, `defineRenderer`                                            |
+| `createStorage`, also from `kubb/kit`                                                                | `defineStorage`                                                              |
+| `createRenderer`, also from `kubb/kit`                                                               | `defineRenderer` from `@kubb/core`, or the factory itself                    |
 | `AdapterFactoryOptions`                                                                              | `AdapterType`                                                                |
 | `KubbDriver`                                                                                         | `Driver`                                                                     |
 | `CreateKubbOptions`, also from `kubb`                                                                | `KubbOptions`                                                                |

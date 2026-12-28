@@ -4,6 +4,6 @@
 '@kubb/ast': patch
 ---
 
-Add `defineStorage`, `defineRenderer` and `definePrinter`.
+Add `defineStorage` and `definePrinter`, and `defineRenderer` in `@kubb/core`.
 
 - Deprecate `createStorage`, `createRenderer` and `createPrinter`, which work until v6.

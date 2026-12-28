@@ -70,7 +70,7 @@ function defineAdapter(definition: AdapterDefinition): AdapterFactory {
  * Adapters are experimental and can change in a minor release.
  */
 export const defineExtension = ((definition: { kind: string } & Partial<KitPluginDefinition>) => {
-  if (definition.kind === 'adapter') return defineAdapter(definition as unknown as AdapterDefinition)
+  if (definition.kind === 'adapter' && !('build' in definition)) return defineAdapter(definition as unknown as AdapterDefinition)
   if (definition.kind !== 'plugin') return define(definition)
 
   const visitor = generatorVisitor()

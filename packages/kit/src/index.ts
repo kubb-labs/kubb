@@ -6,11 +6,9 @@ export { createPrinter, defineMacro, definePrinter } from './authoring.ts'
 export { Url } from './url.ts'
 export { createRenamer, Renamer } from '@internals/utils'
 export type { RenamerAssignOptions, RenamerEmits } from '@internals/utils'
-export { macroCamelCasePathParams } from './macros/macroCamelCasePathParams.ts'
 export { macroDedupeUnion } from './macros/macroDedupeUnion.ts'
 export { enumPrimitive, macroDiscriminatorEnum } from './macros/macroDiscriminatorEnum.ts'
 export { macroEnumName } from './macros/macroEnumName.ts'
-export { macroRootEnums } from './macros/macroRootEnums.ts'
 export { operationKey } from './resolvers/operationKey.ts'
 export { resolverCasedFile } from './resolvers/resolverCasedFile.ts'
 export { resolverOperationParams } from './resolvers/resolverOperationParams.ts'
@@ -20,10 +18,11 @@ export { childName, enumPropName } from './utils/names.ts'
 export { assertPluginOption, assertValidConfig, assertTree } from './asserts.ts'
 export { snapshotTree } from './snapshotTree.ts'
 export {
+  createAdapter,
   createHarness,
   createRenderer,
   createStorage,
-  defineRenderer,
+  defineParser,
   defineStorage,
   Diagnostics,
   fsStorage,
