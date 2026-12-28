@@ -1,18 +1,18 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://kubb.dev/schemas/kubb-extension.json",
-  "title": "Kubb Extension Manifest",
-  "description": "The kubb-extension.json file at the root of a Kubb plugin, adapter, or parser package. It ships with the package on npm or GitHub, and the Kubb extension registry, the Kubb CLI, and Kubb Studio read it. Readers ignore unknown top-level keys.",
   "type": "object",
-  "required": ["kind", "name", "export", "displayName", "description"],
   "properties": {
     "$schema": {
-      "type": "string",
-      "description": "Reference to this schema for editor validation."
+      "description": "Reference to this schema for editor validation.",
+      "type": "string"
     },
     "kind": {
       "type": "string",
-      "enum": ["plugin", "adapter", "parser"],
+      "enum": [
+        "plugin",
+        "adapter",
+        "parser"
+      ],
       "description": "Extension kind."
     },
     "name": {
@@ -36,120 +36,203 @@
       "description": "One sentence on what the extension does."
     },
     "category": {
-      "type": "string",
-      "description": "Category for organization and filtering, e.g. 'validation'."
+      "description": "Category for organization and filtering, e.g. 'validation'.",
+      "type": "string"
     },
     "icon": {
-      "type": "object",
       "description": "Icon URLs per color scheme.",
-      "required": ["light"],
-      "additionalProperties": false,
+      "type": "object",
       "properties": {
-        "light": { "$ref": "#/definitions/httpsUrl", "description": "Icon for light mode." },
-        "dark": { "$ref": "#/definitions/httpsUrl", "description": "Icon for dark mode. Falls back to light when omitted." }
-      }
+        "light": {
+          "description": "Icon for light mode.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/httpsUrl"
+            }
+          ]
+        },
+        "dark": {
+          "description": "Icon for dark mode. Falls back to light when omitted.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/httpsUrl"
+            }
+          ]
+        }
+      },
+      "required": [
+        "light"
+      ],
+      "additionalProperties": false
     },
     "media": {
-      "type": "array",
       "description": "Screenshots or videos, as HTTPS URLs.",
-      "items": { "$ref": "#/definitions/httpsUrl" }
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/httpsUrl"
+      }
     },
     "tags": {
-      "type": "array",
       "description": "Search keywords.",
-      "items": { "type": "string" }
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
     },
     "docs": {
-      "$ref": "#/definitions/httpsUrl",
-      "description": "Documentation URL."
+      "description": "Documentation URL.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/httpsUrl"
+        }
+      ]
     },
     "maintainers": {
-      "type": "array",
       "description": "People who maintain the extension, shown on its kubb.dev page.",
+      "type": "array",
       "items": {
         "type": "object",
-        "required": ["name"],
-        "additionalProperties": false,
         "properties": {
-          "name": { "type": "string", "minLength": 1, "description": "Display name, e.g. 'Stijn Van Hulle'." },
-          "github": { "type": "string", "minLength": 1, "description": "GitHub username, e.g. 'stijnvanhulle'." }
-        }
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Display name, e.g. 'Stijn Van Hulle'."
+          },
+          "github": {
+            "description": "GitHub username, e.g. 'stijnvanhulle'.",
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false
       }
     },
     "dependencies": {
-      "type": "array",
       "description": "Names of the extensions that must be in the same config, e.g. ['plugin-ts'].",
-      "items": { "type": "string", "maxLength": 214, "pattern": "^(?:@[a-z0-9~][a-z0-9._~-]*/)?[a-z0-9~][a-z0-9._~-]*$" }
+      "type": "array",
+      "items": {
+        "type": "string",
+        "maxLength": 214,
+        "pattern": "^(?:@[a-z0-9~][a-z0-9._~-]*\\/)?[a-z0-9~][a-z0-9._~-]*$"
+      }
     },
     "optionalDependencies": {
-      "type": "array",
       "description": "Names of the extensions used when they are in the same config, or needed only for some option values, e.g. ['plugin-faker'] for plugin-msw's parser: 'faker'.",
-      "items": { "type": "string", "maxLength": 214, "pattern": "^(?:@[a-z0-9~][a-z0-9._~-]*/)?[a-z0-9~][a-z0-9._~-]*$" }
+      "type": "array",
+      "items": {
+        "type": "string",
+        "maxLength": 214,
+        "pattern": "^(?:@[a-z0-9~][a-z0-9._~-]*\\/)?[a-z0-9~][a-z0-9._~-]*$"
+      }
     },
     "provides": {
-      "type": "array",
       "description": "What the extension gives the other extensions in the config, e.g. [{ \"name\": \"types\" }] for plugin-ts. Entries with the same name are alternatives: the extension provides the capability when the `when` of any one holds.",
+      "type": "array",
       "items": {
         "type": "object",
-        "required": ["name"],
-        "additionalProperties": false,
         "properties": {
-          "name": { "$ref": "#/definitions/capabilityName", "description": "The capability's name, e.g. 'types'." },
+          "name": {
+            "description": "The capability's name, e.g. 'types'.",
+            "allOf": [
+              {
+                "$ref": "#/definitions/capabilityName"
+              }
+            ]
+          },
           "when": {
             "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "$ref": "#/definitions/jsonValue"
+            },
             "minProperties": 1,
-            "description": "The option values the capability depends on, by option key, e.g. { \"inferred\": true }. Every entry must hold, and an unset option counts as its default. Left out, the extension always provides the capability.",
-            "additionalProperties": { "$ref": "#/definitions/jsonValue" }
+            "description": "The option values the capability depends on, by option key, e.g. { \"inferred\": true }. Every entry must hold, and an unset option counts as its default. Left out, the extension always provides the capability."
           }
-        }
+        },
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false
       }
     },
     "requires": {
-      "type": "array",
       "description": "Names of the capabilities the extension needs from any other extension in the config, e.g. ['types']. Use it over dependencies when more than one extension can fill the need.",
-      "items": { "$ref": "#/definitions/capabilityName" }
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/capabilityName"
+      }
     },
     "runtimeDependencies": {
-      "type": "object",
       "description": "npm packages the generated code imports at runtime, with the semver range it supports, e.g. { \"zod\": \"^4.0.0\" }. kubb add, kubb init, and kubb update install the ones the project lacks as regular dependencies.",
-      "propertyNames": { "maxLength": 214, "pattern": "^(?:@[a-z0-9~][a-z0-9._~-]*/)?[a-z0-9~][a-z0-9._~-]*$" },
+      "type": "object",
+      "propertyNames": {
+        "type": "string",
+        "maxLength": 214,
+        "pattern": "^(?:@[a-z0-9~][a-z0-9._~-]*\\/)?[a-z0-9~][a-z0-9._~-]*$"
+      },
       "additionalProperties": {
         "type": "string",
-        "minLength": 1,
         "maxLength": 256,
         "pattern": "^[0-9xX*<>=~^v](?:[0-9A-Za-z.+*<>=~^| -]*[0-9A-Za-z*-])?$",
         "description": "A semver range, e.g. '^4.0.0'. Tags, URLs, and file:, npm:, workspace:, or github: specs are not allowed."
       }
     },
     "compatibility": {
-      "type": "object",
       "description": "Version ranges the extension supports. Only these two keys are allowed, so a typo cannot skip a check.",
-      "additionalProperties": false,
+      "type": "object",
       "properties": {
-        "kubb": { "type": "string", "description": "Supported Kubb version range, e.g. '>=5.8.0'." },
-        "node": { "type": "string", "description": "Supported Node.js version range, e.g. '>=22'." }
-      }
+        "kubb": {
+          "description": "Supported Kubb version range, e.g. '>=5.8.0'.",
+          "type": "string"
+        },
+        "node": {
+          "description": "Supported Node.js version range, e.g. '>=22'.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
     },
     "role": {
+      "description": "Plugins only. 'client' provides the HTTP client runtime, 'consumer' calls one but ships none.",
       "type": "string",
-      "enum": ["client", "consumer"],
-      "description": "Plugins only. 'client' provides the HTTP client runtime, 'consumer' calls one but ships none."
+      "enum": [
+        "client",
+        "consumer"
+      ]
     },
     "beta": {
-      "type": "boolean",
-      "description": "The extension is in beta: it works, but its options and output can still change in a minor release. kubb.dev and Kubb Studio show a Beta badge."
+      "description": "The extension is in beta: it works, but its options and output can still change in a minor release. kubb.dev and Kubb Studio show a Beta badge.",
+      "type": "boolean"
     },
     "options": {
-      "type": "array",
       "description": "Form fields Kubb Studio renders. Each field edits the value at `path` inside the options object passed to the factory.",
-      "items": { "$ref": "#/definitions/option" }
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/option"
+      }
     }
   },
+  "required": [
+    "kind",
+    "name",
+    "export",
+    "displayName",
+    "description"
+  ],
+  "additionalProperties": {},
+  "$id": "https://kubb.dev/schemas/kubb-extension.json",
+  "title": "Kubb Extension Manifest",
+  "description": "The kubb-extension.json file at the root of a Kubb plugin, adapter, or parser package. It ships with the package on npm or GitHub, and the Kubb extension registry, the Kubb CLI, and Kubb Studio read it. Readers ignore unknown top-level keys.",
   "definitions": {
     "httpsUrl": {
       "type": "string",
       "format": "uri",
-      "pattern": "^https://"
+      "pattern": "^https:\\/\\/"
     },
     "capabilityName": {
       "type": "string",
@@ -161,8 +244,6 @@
     },
     "option": {
       "type": "object",
-      "required": ["key", "path", "label", "type"],
-      "additionalProperties": false,
       "properties": {
         "key": {
           "type": "string",
@@ -170,9 +251,19 @@
           "description": "Stable UI key, unique within the manifest, e.g. 'enumType'."
         },
         "path": {
-          "type": "array",
           "minItems": 1,
-          "items": { "type": "string", "minLength": 1, "not": { "enum": ["__proto__", "constructor", "prototype"] } },
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "not": {
+              "enum": [
+                "__proto__",
+                "constructor",
+                "prototype"
+              ]
+            }
+          },
           "description": "Where the value lives in the options object, e.g. ['enum', 'type']."
         },
         "label": {
@@ -181,53 +272,106 @@
           "description": "Field label, e.g. 'Enum Type'."
         },
         "description": {
-          "type": "string",
-          "description": "Help text shown under the field."
+          "description": "Help text shown under the field.",
+          "type": "string"
         },
         "type": {
           "type": "string",
-          "enum": ["select", "boolean", "text", "number", "list"],
+          "enum": [
+            "select",
+            "boolean",
+            "text",
+            "number",
+            "list"
+          ],
           "description": "Field type."
         },
         "default": {
-          "$ref": "#/definitions/jsonValue",
-          "description": "The plugin's runtime default, shown when unset. A value equal to it is not written."
+          "description": "The plugin's runtime default, shown when unset. A value equal to it is not written.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/jsonValue"
+            }
+          ]
         },
         "choices": {
-          "type": "array",
           "description": "Select only. A choice with value null means 'leave unset'.",
+          "type": "array",
           "items": {
             "type": "object",
-            "required": ["value"],
-            "additionalProperties": false,
             "properties": {
-              "label": { "type": "string" },
-              "value": { "$ref": "#/definitions/jsonValue" }
-            }
+              "label": {
+                "type": "string"
+              },
+              "value": {
+                "$ref": "#/definitions/jsonValue"
+              }
+            },
+            "required": [
+              "value"
+            ],
+            "additionalProperties": false
           }
         },
         "trueValue": {
-          "$ref": "#/definitions/jsonValue",
-          "description": "Boolean only. Value written for true. Defaults to true."
+          "description": "Boolean only. Value written for true. Defaults to true.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/jsonValue"
+            }
+          ]
         },
         "falseValue": {
-          "$ref": "#/definitions/jsonValue",
-          "description": "Boolean only. Value written for false. Defaults to false."
+          "description": "Boolean only. Value written for false. Defaults to false.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/jsonValue"
+            }
+          ]
         },
         "item": {
-          "$ref": "#/definitions/jsonValue",
-          "description": "List only. Template for each entry, where every string '$item' is replaced by the entry. Without it, entries are plain strings."
+          "description": "List only. Template for each entry, where every string '$item' is replaced by the entry. Without it, entries are plain strings.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/jsonValue"
+            }
+          ]
         },
         "itemCase": {
+          "description": "List only. Upper-case each entry before writing.",
           "type": "string",
-          "enum": ["upper"],
-          "description": "List only. Upper-case each entry before writing."
+          "enum": [
+            "upper"
+          ]
         }
       },
+      "required": [
+        "key",
+        "path",
+        "label",
+        "type"
+      ],
+      "additionalProperties": false,
       "allOf": [
         {
-          "if": { "properties": { "type": { "const": "select" } } },
-          "then": { "required": ["choices"], "properties": { "choices": { "type": "array", "minItems": 1 } } }
+          "if": {
+            "properties": {
+              "type": {
+                "const": "select"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "choices"
+            ],
+            "properties": {
+              "choices": {
+                "type": "array",
+                "minItems": 1
+              }
+            }
+          }
         }
       ]
     }

@@ -1,6 +1,7 @@
 import { isRecord } from '@internals/utils'
-import { isValid, isValidRange } from 'verkit'
+import { isValidRange } from 'verkit'
 import type { ExtensionKind } from './extension.ts'
+import { manifestSchema, packageNameSchema, registryEntrySchema } from './manifestSchema.ts'
 
 /** A value that survives `JSON.stringify` and `JSON.parse` unchanged. */
 export type JSONValue = string | number | boolean | null | Array<JSONValue> | { [key: string]: JSONValue }
@@ -126,27 +127,6 @@ export type RegistryGuide = {
 /** The registry's `<owner>/<slug>.json`: an entry plus the Markdown docs its pinned version ships. */
 export type RegistryDetail = RegistryEntry & { overview: string | null; options?: string | null; guides?: Array<RegistryGuide> }
 
-const EXTENSION_KINDS = new Set<unknown>(['plugin', 'adapter', 'parser'] satisfies Array<ExtensionKind>)
-const OPTION_TYPES = new Set<unknown>(['select', 'boolean', 'text', 'number', 'list'] satisfies Array<ExtensionManifestOption['type']>)
-const PACKAGE_NAME = /^(?:@[a-z0-9~][a-z0-9._~-]*\/)?[a-z0-9~][a-z0-9._~-]*$/
-const CAPABILITY_NAME = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/
-const IDENTIFIER = /^[A-Za-z_$][\w$]*$/
-const REGISTRY_ID = /^[a-z0-9]+(?:-[a-z0-9]+)*\/[a-z0-9]+(?:-[a-z0-9]+)*$/
-const GITHUB_OWNER = /^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$/
-const GITHUB_REPO = /^(?!\.\.?$)[A-Za-z0-9._-]{1,100}$/
-const COMMIT = /^[0-9a-f]{40}$/
-// The `runtimeDependencies` value pattern in `schemas/kubb-extension.json`: range characters and spaces, with no
-// line break or tab, and no space or `|` at either end. A prerelease can end in `-`, as in `4.0.0-beta-`. verkit judges
-// the range itself in `manifestProblems`.
-const SEMVER_RANGE = /^[0-9xX*<>=~^v](?:[0-9A-Za-z.+*<>=~^| -]*[0-9A-Za-z*-])?$/
-/** Option path segments that would reach an object's prototype when Studio writes the value by path. */
-const UNSAFE_KEYS = new Set<unknown>(['__proto__', 'constructor', 'prototype'])
-
-const isOptionalString = (value: unknown) => value === undefined || typeof value === 'string'
-/** True when `value` is missing, or an array whose every item passes `check`. */
-const isOptionalArrayOf = (value: unknown, check: (item: unknown) => boolean) => value === undefined || (Array.isArray(value) && value.every(check))
-const isFilledString = (value: unknown): value is string => typeof value === 'string' && value !== ''
-const matches = (pattern: RegExp, value: unknown) => typeof value === 'string' && pattern.test(value)
 /** Serializes with sorted object keys, so equal JSON values give equal strings whatever their key order. */
 const canonicalJSON = (value: unknown) =>
   JSON.stringify(value, (_key, item: unknown) =>
@@ -165,54 +145,7 @@ const canonicalJSON = (value: unknown) =>
  * a package manager.
  */
 export function isPackageName(name: unknown): name is string {
-  return typeof name === 'string' && name.length <= 214 && PACKAGE_NAME.test(name)
-}
-
-function isMaintainer(value: unknown): boolean {
-  return (
-    isRecord(value) &&
-    Object.keys(value).every((key) => key === 'name' || key === 'github') &&
-    isFilledString(value.name) &&
-    (value.github === undefined || isFilledString(value.github))
-  )
-}
-
-const isCapabilityName = (value: unknown) => typeof value === 'string' && value.length <= 64 && CAPABILITY_NAME.test(value)
-
-/** Checks the shape of one `provides` entry. `manifestProblems` checks that its `when` keys are options. */
-function isCapability(value: unknown): value is ExtensionManifestCapability {
-  return (
-    isRecord(value) &&
-    Object.keys(value).every((key) => key === 'name' || key === 'when') &&
-    isCapabilityName(value.name) &&
-    (value.when === undefined || (isRecord(value.when) && Object.keys(value.when).length > 0))
-  )
-}
-
-/**
- * Checks the shape of one `runtimeDependencies` entry: an npm package name and at most 256 characters
- * that can only form a semver range. A URL, or a `file:`, `npm:`, `workspace:`, or `github:` spec,
- * fails here, so the entry cannot make a package manager install anything else.
- */
-function isRuntimeDependency([name, range]: [string, unknown]): boolean {
-  return isPackageName(name) && typeof range === 'string' && range.length <= 256 && SEMVER_RANGE.test(range)
-}
-
-/** Checks the shape of one manifest option, including that its path cannot reach a prototype. */
-function isOption(value: unknown): value is ExtensionManifestOption {
-  if (!isRecord(value)) return false
-  const { key, path, label, description, type, choices, itemCase } = value
-  return (
-    isFilledString(key) &&
-    Array.isArray(path) &&
-    path.length > 0 &&
-    path.every((segment) => isFilledString(segment) && !UNSAFE_KEYS.has(segment)) &&
-    isFilledString(label) &&
-    isOptionalString(description) &&
-    OPTION_TYPES.has(type) &&
-    (choices === undefined || (Array.isArray(choices) && choices.every((choice) => isRecord(choice) && 'value' in choice && isOptionalString(choice.label)))) &&
-    (itemCase === undefined || itemCase === 'upper')
-  )
+  return packageNameSchema.safeParse(name).success
 }
 
 /**
@@ -245,62 +178,12 @@ export function manifestProblems({ options = [], runtimeDependencies = {}, provi
 }
 
 /**
- * Checks a parsed `kubb-extension.json` or a registry response before Kubb or Studio uses it: the
- * fields Kubb reads, every option's shape (including option paths that cannot reach a prototype),
- * and `manifestProblems`. A malformed manifest is skipped instead of trusted.
+ * Checks a parsed `kubb-extension.json` or a registry response before Kubb or Studio uses it: every
+ * field's shape (including option paths that cannot reach a prototype), and `manifestProblems`. A
+ * malformed manifest is skipped instead of trusted.
  */
 export function isExtensionManifest(value: unknown): value is ExtensionManifest {
-  if (!isRecord(value)) return false
-  const {
-    kind,
-    name,
-    export: exportName,
-    displayName,
-    description,
-    maintainers,
-    dependencies,
-    optionalDependencies,
-    provides,
-    requires,
-    runtimeDependencies,
-    compatibility,
-    role,
-    beta,
-    options,
-  } = value
-  return (
-    EXTENSION_KINDS.has(kind) &&
-    isPackageName(name) &&
-    typeof exportName === 'string' &&
-    IDENTIFIER.test(exportName) &&
-    typeof displayName === 'string' &&
-    typeof description === 'string' &&
-    isOptionalArrayOf(maintainers, isMaintainer) &&
-    isOptionalArrayOf(dependencies, isPackageName) &&
-    isOptionalArrayOf(optionalDependencies, isPackageName) &&
-    isOptionalArrayOf(provides, isCapability) &&
-    isOptionalArrayOf(requires, isCapabilityName) &&
-    (runtimeDependencies === undefined || (isRecord(runtimeDependencies) && Object.entries(runtimeDependencies).every(isRuntimeDependency))) &&
-    (compatibility === undefined ||
-      (isRecord(compatibility) && Object.entries(compatibility).every(([key, range]) => (key === 'kubb' || key === 'node') && typeof range === 'string'))) &&
-    (role === undefined || role === 'client' || role === 'consumer') &&
-    (beta === undefined || typeof beta === 'boolean') &&
-    isOptionalArrayOf(options, isOption) &&
-    manifestProblems(value as ExtensionManifest).length === 0
-  )
-}
-
-/** Checks that no artifact field can reach a package manager as a flag or path, and that a GitHub tag names the version. */
-function isRegistryArtifact(value: unknown): value is RegistryArtifact {
-  if (!isRecord(value) || !isPackageName(value.package) || typeof value.version !== 'string' || !isValid(value.version)) return false
-  if (value.kind === 'npm') return true
-  return (
-    value.kind === 'github' &&
-    matches(GITHUB_OWNER, value.owner) &&
-    matches(GITHUB_REPO, value.repo) &&
-    (value.tag === value.version || value.tag === `v${value.version}`) &&
-    matches(COMMIT, value.commit)
-  )
+  return manifestSchema.safeParse(value).success && manifestProblems(value as ExtensionManifest).length === 0
 }
 
 /**
@@ -308,15 +191,7 @@ function isRegistryArtifact(value: unknown): value is RegistryArtifact {
  * an npm or GitHub artifact pinned to a valid version, and a valid manifest of the entry's kind.
  */
 export function isRegistryEntry(value: unknown): value is RegistryEntry {
-  if (!isRecord(value)) return false
-  const { id, kind, type, artifact, manifest } = value
-  return (
-    typeof id === 'string' &&
-    REGISTRY_ID.test(id) &&
-    EXTENSION_KINDS.has(kind) &&
-    (type === 'official' || type === 'community') &&
-    isRegistryArtifact(artifact) &&
-    isExtensionManifest(manifest) &&
-    manifest.kind === kind
-  )
+  const { success, data } = registryEntrySchema.safeParse(value)
+
+  return success && isExtensionManifest(data.manifest) && data.manifest.kind === data.kind
 }

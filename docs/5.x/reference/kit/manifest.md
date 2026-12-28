@@ -30,7 +30,7 @@ navigation:
 
 ## Fields
 
-Readers ignore unknown top-level keys, and every URL must use HTTPS.
+Readers ignore unknown keys at the top level, in an option and in a choice, and every URL must use HTTPS.
 
 ::field-group
 
@@ -212,7 +212,7 @@ export const pluginExample = defineExtension({
 
 Kubb skips an invalid manifest. In code, `isExtensionManifest(value)` from `kubb/kit` runs Kubb's checks, and `manifestProblems(manifest)` lists a well-formed manifest's option problems, invalid `runtimeDependencies` ranges, and `when` keys that are not options.
 
-| Reader                                              | Checks                                                                                                                                                                                                                                                                                                                          | On failure                                                                             |
-| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| `kubb add`, `init`, `update`, and the Studio runner | The required fields and their shape, each `maintainers` and `options` entry, extension names in `dependencies` and `optionalDependencies`, each `provides` and `requires` entry, the package names and ranges in `runtimeDependencies`, `role`, `beta`, `compatibility`, unique option keys, and `select` choices and defaults. | The manifest is skipped.                                                               |
-| The registry                                        | The JSON Schema, unique option keys, `choices` on every `select`, a `select` default that equals one of its choices, a semver range for each `runtimeDependencies` value, and an option for every `when` key in `provides`.                                                                                                     | The review pull request lists the problem, and the weekly bump keeps the previous pin. |
+| Reader                                              | Checks                                                                                                                                                                                                                      | On failure                                                                             |
+| --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `kubb add`, `init`, `update`, and the Studio runner | Every field in the JSON Schema, the `name` format, unique option keys, `select` choices and defaults, a semver range for each `runtimeDependencies` value, and an option for every `when` key in `provides`.                | The manifest is skipped.                                                               |
+| The registry                                        | The JSON Schema, unique option keys, `choices` on every `select`, a `select` default that equals one of its choices, a semver range for each `runtimeDependencies` value, and an option for every `when` key in `provides`. | The review pull request lists the problem, and the weekly bump keeps the previous pin. |
