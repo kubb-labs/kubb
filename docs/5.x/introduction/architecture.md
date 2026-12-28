@@ -71,7 +71,7 @@ A macro rewrites AST nodes before templates see them, for every plugin when set 
 
 ### Renderers {#renderers}
 
-A renderer turns a template's elements into `FileNode`s. The default `jsxRenderer` from `kubb/jsx` renders JSX without React. Pass another with `addTemplate(template, { renderer })`. See [JSX renderer](/docs/5.x/reference/jsx#renderers).
+A renderer turns a template's elements into `FileNode`s. The default `jsxRenderer` from `kubb/jsx` renders JSX without React, and a template can call its own renderer for another format. See [JSX renderer](/docs/5.x/reference/jsx#renderers).
 
 ### Lifecycle {#lifecycle}
 

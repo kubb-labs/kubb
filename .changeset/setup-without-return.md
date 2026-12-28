@@ -5,12 +5,14 @@
 '@kubb/parser-ts': patch
 ---
 
-Set the resolved options in the `setup` of a plugin, an adapter or a parser with `setOptions`.
+Return one object from the `setup` of a plugin, with its options, resolver, macros, printer and templates.
 
-- Without a call, the extension keeps the user's options.
-- Deprecate returning the options from `setup`, which works until v6.
+- Warn once per plugin that still uses `addTemplate`, `setResolver` or another setup function. They work until v6.
+- Set the options of an adapter or a parser with `setOptions` in `setup`.
 
 ```diff
-- return { prefix: options.prefix ?? '' }
-+ setOptions<PluginExample>({ prefix: options.prefix ?? '' })
+- setResolver(resolver)
+- addTemplate(template)
+- return { prefix }
++ return { options: { prefix }, resolver, templates: [template] }
 ```

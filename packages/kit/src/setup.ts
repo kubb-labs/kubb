@@ -1,0 +1,187 @@
+import { isRecord } from '@internals/utils'
+import type { Macro, UserFileNode } from '@kubb/ast'
+import { Diagnostics, type KubbPluginSetupContext, type PluginType as CorePluginType } from '@kubb/core'
+import { type RegisteredTemplate, registerMacros, registerPrinter, registerProvided, registerResolver, registerTemplates } from './composables.ts'
+import type { Resolver } from './resolver/resolver.ts'
+import type { ResolverInput } from './resolver/types.ts'
+import type { PluginType, PrinterFactory, ProvideName, ResolverOf, Template } from './types.ts'
+
+// Kit skips an entry that is `false`, `null` or `undefined`, so a condition fits, such as `[handlers && handlersOperations]`.
+type Entry<T> = T | false | null | undefined
+
+// A plugin type from core names no resolver and no printer, so it gets kit's defaults.
+type KitPluginType<TFactory extends CorePluginType> = TFactory extends PluginType ? TFactory : TFactory & Pick<PluginType, 'resolver' | 'printer'>
+
+/**
+ * One entry in `provides`: the resolver other plugins read by the name of the entry.
+ */
+export type ProvidedPart<TResolver = Resolver> = {
+  /**
+   * Kit calls it once per build, when a template first asks for the name.
+   */
+  resolver: () => TResolver
+  /**
+   * The highest priority wins. On a tie, the first provider stays.
+   *
+   * @default 0
+   */
+  priority?: number
+}
+
+type Parts<TFactory extends CorePluginType> = {
+  /**
+   * The resolved options templates read as `ctx.options`, merged onto the user's options.
+   */
+  options?: TFactory['resolvedOptions']
+  /**
+   * The plugin's resolver, or a list that is merged from left to right, such as `[resolverZod, options.resolver]`.
+   */
+  resolver?: Entry<ResolverInput<ResolverOf<TFactory>> | ReadonlyArray<Entry<ResolverInput<ResolverOf<TFactory>>>>>
+  /**
+   * Macros with the same `enforce` run in this order. `enforce: 'pre'` macros run first and `enforce: 'post'` macros run last.
+   */
+  macros?: Entry<ReadonlyArray<Entry<Macro>>>
+  /**
+   * Builds `ctx.printer` from the printer context, once per build and once per matching `override`.
+   */
+  printer?: Entry<PrinterFactory<KitPluginType<TFactory>>>
+  /**
+   * The templates that write the plugin's files, in this order.
+   */
+  templates?: Entry<ReadonlyArray<Entry<Template<KitPluginType<TFactory>>>>>
+  /**
+   * Resolvers other plugins read by a shared name, such as `from('types')`, without naming this plugin.
+   */
+  provides?: Entry<{ [TName in ProvideName]?: Entry<ProvidedPart<Kubb.ProvideRegistry[TName]>> }>
+  /**
+   * Files to add as they are, such as a runtime copied from a template with `copy`.
+   */
+  files?: Entry<ReadonlyArray<Entry<UserFileNode>>>
+}
+
+/**
+ * The name of a part in {@link PluginParts}.
+ */
+export type PartName = keyof Parts<CorePluginType>
+
+/**
+ * What `setup` of a plugin returns: its resolved options and everything it registers. Every part is optional, but `options`
+ * or `templates` must be there. Without a return, the plugin keeps the user's options.
+ *
+ * @example
+ * ```ts
+ * setup({ output = { path: 'zod' }, resolver, macros }) {
+ *   return {
+ *     options: { output },
+ *     resolver: [resolverZod, resolver],
+ *     macros,
+ *     templates: [zodSchema, zodOperation],
+ *   }
+ * }
+ * ```
+ */
+export type PluginParts<TFactory extends CorePluginType = CorePluginType> = Parts<TFactory> &
+  (Required<Pick<Parts<TFactory>, 'options'>> | Required<Pick<Parts<TFactory>, 'templates'>>)
+
+const templateKinds: ReadonlySet<unknown> = new Set<Template['kind']>(['Schema', 'Operation', 'Operations'])
+
+function isTemplate(value: unknown): boolean {
+  return isRecord(value) && templateKinds.has(value.kind) && typeof value.render === 'function'
+}
+
+function isListOf(value: unknown, fits: (entry: unknown) => boolean): boolean {
+  return Array.isArray(value) && value.every((entry) => !entry || fits(entry))
+}
+
+const partChecks: Record<PartName, { expected: string; fits: (value: unknown) => boolean }> = {
+  options: { expected: 'an object', fits: isRecord },
+  resolver: { expected: 'a resolver or a list of resolvers', fits: (value) => isListOf([value].flat(2), isRecord) },
+  macros: { expected: 'a list of macros', fits: (value) => isListOf(value, isRecord) },
+  printer: { expected: 'a function', fits: (value) => typeof value === 'function' },
+  templates: { expected: 'a list of templates', fits: (value) => isListOf(value, isTemplate) },
+  provides: {
+    expected: 'an object with a `resolver` function per name',
+    fits: (value) => isRecord(value) && isListOf(Object.values(value), (entry) => isRecord(entry) && typeof entry.resolver === 'function'),
+  },
+  files: { expected: 'a list of files', fits: (value) => isListOf(value, isRecord) },
+}
+
+/**
+ * Every part, in the order the docs and the warnings list them.
+ */
+export const partNames = Object.keys(partChecks) as Array<PartName>
+
+function isPartName(key: string): key is PartName {
+  return Object.hasOwn(partChecks, key)
+}
+
+const partList = `The parts are ${partNames.map((name) => `\`${name}\``).join(', ')}.`
+
+// Until v6, `setup` can also return the bare resolved options, and those can have an option named like a part.
+function isPluginParts(returned: unknown): returned is PluginParts {
+  return isRecord(returned) && ('options' in returned || 'templates' in returned) && Object.keys(returned).every(isPartName)
+}
+
+// TypeScript does not report an unknown key in what an inline `setup` returns, so a typo would pass as an option.
+function warnUnknownPart({ plugin, returned }: { plugin: string; returned: unknown }): void {
+  if (!isRecord(returned)) return
+  if (!isRecord(returned.options) && ![returned.templates].flat().some(isTemplate)) return
+
+  const unknown = Object.keys(returned).filter((key) => !isPartName(key))
+  Diagnostics.report({
+    code: Diagnostics.code.pluginWarning,
+    severity: 'warning',
+    plugin,
+    message: `\`setup\` of "${plugin}" returned \`${unknown.join('`, `')}\`, which is not a part, so Kubb reads the whole object as the plugin's options.`,
+    help: partList,
+  })
+}
+
+function assertParts({ plugin, parts }: { plugin: string; parts: PluginParts }): void {
+  const problems = partNames.flatMap((name) => {
+    const value = parts[name]
+    if (value === undefined || value === null || value === false || partChecks[name].fits(value)) return []
+
+    return [`\`${name}\` must be ${partChecks[name].expected}`]
+  })
+  if (problems.length === 0) return
+
+  throw new Diagnostics.Error({
+    code: Diagnostics.code.invalidPluginOptions,
+    severity: 'error',
+    plugin,
+    message: `\`setup\` of "${plugin}" returned an object that Kubb cannot use: ${problems.join(', ')}.`,
+    help: `${partList} If a value comes from an option in your config, correct it there.`,
+  })
+}
+
+function present<T>(entries: Entry<ReadonlyArray<Entry<T>>>): Array<T> {
+  return (entries || []).filter((entry): entry is T => Boolean(entry))
+}
+
+/**
+ * Registers what `setup` of a plugin returned. Returns `false` for anything else, such as the bare resolved options.
+ */
+export function registerParts({ ctx, returned }: { ctx: KubbPluginSetupContext; returned: unknown }): boolean {
+  const plugin = ctx.plugin.name
+  if (!isPluginParts(returned)) {
+    warnUnknownPart({ plugin, returned })
+    return false
+  }
+
+  assertParts({ plugin, parts: returned })
+  const { options, resolver, macros, printer, templates, provides, files } = returned
+
+  const resolvers = present([resolver].flat(2) as Array<Entry<Resolver>>)
+  if (resolvers.length > 0) registerResolver({ ctx, resolvers })
+  for (const [name, provided] of Object.entries<Entry<ProvidedPart>>(provides || {})) {
+    if (provided) registerProvided({ ctx, name, ...provided })
+  }
+  registerMacros({ ctx, macros: present(macros) })
+  if (printer) registerPrinter({ ctx, printer })
+  registerTemplates({ ctx, templates: present(templates).map(({ kind, render }) => ({ kind, render: render as RegisteredTemplate['render'] })) })
+  for (const file of present(files)) ctx.injectFile(file)
+  if (options) ctx.setOptions(options)
+
+  return true
+}

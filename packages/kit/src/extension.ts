@@ -4,16 +4,19 @@ import {
   type AdapterFactory,
   type AdapterType,
   defineExtension as coreDefineExtension,
+  type KubbPluginEndContext,
   type KubbPluginSetupContext,
   type Plugin,
   type PluginDefinition,
   type PluginFactory,
   type PluginType,
   type PluginVisitHooks,
+  tryUseKubb,
 } from '@kubb/core'
 import { type AdapterDefinition, createSpecAdapter } from './adapter/specAdapter.ts'
-import { addMacro, addTemplate, provide, setPrinter, setResolver, slot } from './composables.ts'
-import { addGenerator, setMacros } from './deprecated.ts'
+import { slot } from './composables.ts'
+import { addSetupMethods, type DeprecatedSetupMethods, recordDeprecatedForm, reportDeprecatedForms, type ReturnedOptions } from './deprecated.ts'
+import { type PluginParts, registerParts } from './setup.ts'
 import { generatorVisitor } from './visitor.ts'
 
 type AnyHook = (...args: Array<never>) => unknown
@@ -21,29 +24,29 @@ type AnyHook = (...args: Array<never>) => unknown
 const define = coreDefineExtension as (definition: unknown) => unknown
 
 /**
- * The setup context of a plugin defined with kit's `defineExtension`: core's setup context plus kit's
- * setup composables as methods. `kubb.addTemplate(...)` and `addTemplate(...)` register the same.
+ * The setup context of a plugin defined with kit's `defineExtension`: core's setup context plus kit's deprecated setup
+ * functions as methods.
  */
-export type KitSetupContext<TFactory extends PluginType = PluginType> = KubbPluginSetupContext<TFactory> & {
-  addTemplate: typeof addTemplate
-  /** @deprecated Use `defineTemplate` and `addTemplate`. Removed in Kubb v6. */
-  addGenerator: typeof addGenerator
-  setResolver: typeof setResolver
-  addMacro: typeof addMacro
-  /** @deprecated Use `addMacro(...macros)`, and pass the user's `macros` option to it yourself. Removed in Kubb v6. */
-  setMacros: typeof setMacros
-  setPrinter: typeof setPrinter
-  provide: typeof provide
-}
+export type KitSetupContext<TFactory extends PluginType = PluginType> = KubbPluginSetupContext<TFactory> & DeprecatedSetupMethods
 
 /**
- * Core's plugin definition, with `setup` and `kubb:plugin:setup` typed to receive {@link KitSetupContext}.
+ * Core's plugin definition, with a `setup` that returns {@link PluginParts}.
  */
 export type KitPluginDefinition<TFactory extends PluginType = PluginType> = Omit<PluginDefinition<TFactory>, 'setup' | 'hooks'> & {
   hooks?: Omit<Plugin<TFactory>['hooks'], 'kubb:plugin:setup'> & {
     'kubb:plugin:setup'?(this: KitSetupContext<TFactory>, ctx: KitSetupContext<TFactory>): void | Promise<void>
   }
-  setup?(this: KitSetupContext<TFactory>, options: TFactory['options'], kubb: KitSetupContext<TFactory>): PossiblePromise<TFactory['resolvedOptions'] | void>
+  /**
+   * Takes the user's options and returns the plugin's {@link PluginParts}. Without a return, the plugin keeps the user's
+   * options.
+   *
+   * Returning the resolved options themselves is deprecated: return them as `options`. Removed in Kubb v6.
+   */
+  setup?(
+    this: KitSetupContext<TFactory>,
+    options: TFactory['options'],
+    kubb: KitSetupContext<TFactory>,
+  ): PossiblePromise<PluginParts<TFactory> | ReturnedOptions<TFactory['resolvedOptions']> | void>
 }
 
 export type KitDefineExtension = (<TFactory extends PluginType = PluginType>(
@@ -63,9 +66,8 @@ function defineAdapter(definition: AdapterDefinition): AdapterFactory {
 }
 
 /**
- * Core's `defineExtension`. For `kind: 'plugin'` it also keeps the plugin's generators, resolver
- * and macros in memo and runs them through the visit hooks, before any visit hooks the plugin
- * defines itself. The setup context also gets kit's setup composables as methods.
+ * Core's `defineExtension`. For `kind: 'plugin'`, `setup` returns {@link PluginParts}. Kit keeps the parts in memo and runs
+ * the templates through the visit hooks, before any visit hooks the plugin defines itself.
  *
  * For `kind: 'adapter'` it takes `match` and `parse`. Kit reads the spec, and every adapter gets a `macros` option.
  * Adapters are experimental and can change in a minor release.
@@ -87,23 +89,27 @@ export const defineExtension = ((definition: { kind: string } & Partial<KitPlugi
       : kit
   }
 
+  const ownEnd = definition.hooks?.['kubb:plugin:end']
+  hooks['kubb:plugin:end'] = function (this: unknown, ctx: KubbPluginEndContext) {
+    const memo = tryUseKubb()?.memo
+    // The event fires for every plugin in the config.
+    if (memo && ctx.plugin.name === definition.meta?.name) reportDeprecatedForms({ plugin: ctx.plugin, memo })
+
+    return ownEnd?.call(this, ctx)
+  }
+
   return define({
     ...definition,
     hooks,
-    setup(options: object, kubb: KubbPluginSetupContext) {
+    async setup(options: object, kubb: KubbPluginSetupContext) {
       kubb.memo.set(slot.kit(kubb.plugin.name), true)
-      // `kubb:plugin:setup` gets this same object, so it sees the methods too. A context that already
-      // has a method, such as a test mock with spies, keeps its own.
-      const ctx = kubb as KitSetupContext
-      ctx.addTemplate ??= addTemplate
-      ctx.addGenerator ??= addGenerator
-      ctx.setResolver ??= setResolver
-      ctx.addMacro ??= addMacro
-      ctx.setMacros ??= setMacros
-      ctx.setPrinter ??= setPrinter
-      ctx.provide ??= provide
+      // `kubb:plugin:setup` gets this same object, so it sees the methods too.
+      const ctx = addSetupMethods(kubb)
+      const returned = await definition.setup?.call(ctx, options, ctx)
+      if (returned === undefined || returned === null || registerParts({ ctx, returned })) return undefined
 
-      return definition.setup?.call(ctx, options, ctx)
+      recordDeprecatedForm({ ctx, form: 'returnedOptions' })
+      return returned
     },
   })
 }) as KitDefineExtension
@@ -114,5 +120,13 @@ export const defineExtension = ((definition: { kind: string } & Partial<KitPlugi
  * @deprecated Use `defineExtension` with `kind: 'plugin'` instead. Removed in Kubb v6.
  */
 export function definePlugin<TFactory extends PluginType = PluginType>(definition: KitPluginDefinition<TFactory>): PluginFactory<TFactory> {
-  return defineExtension({ kind: 'plugin', ...definition })
+  return defineExtension<TFactory>({
+    kind: 'plugin',
+    ...definition,
+    setup(options, kubb) {
+      recordDeprecatedForm({ ctx: kubb, form: 'definePlugin' })
+
+      return definition.setup?.call(this, options, kubb)
+    },
+  })
 }

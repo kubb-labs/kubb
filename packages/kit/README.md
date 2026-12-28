@@ -41,30 +41,25 @@ npm install -D kubb
 ## Usage
 
 ```typescript
-import { addTemplate, ast, defineExtension, defineTemplate } from 'kubb/kit'
+import { ast, defineExtension, defineTemplate } from 'kubb/kit'
+
+const schemaComment = defineTemplate({
+  kind: 'Schema',
+  render(node) {
+    return [
+      ast.factory.createFile({
+        path: `${node.name}.ts`,
+        baseName: `${node.name}.ts`,
+        sources: [ast.factory.createSource({ nodes: [ast.factory.createText(`// ${node.name}\n`)] })],
+      }),
+    ]
+  },
+})
 
 export const pluginExample = defineExtension({
   kind: 'plugin',
   meta: { name: 'plugin-example' },
-  setup() {
-    addTemplate(
-      defineTemplate({
-        kind: 'Schema',
-        render(node) {
-          return [
-            ast.factory.createFile({
-              path: `${node.name}.ts`,
-              baseName: `${node.name}.ts`,
-              sources: [ast.factory.createSource({ nodes: [ast.factory.createText(`// ${node.name}\n`)] })],
-              imports: [],
-              exports: [],
-            }),
-          ]
-        },
-      }),
-    )
-    return {}
-  },
+  setup: () => ({ templates: [schemaComment] }),
 })
 ```
 

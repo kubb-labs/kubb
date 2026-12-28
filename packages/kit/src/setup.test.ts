@@ -1,0 +1,134 @@
+import { ast } from '@kubb/ast'
+import { type Config, defineExtension as coreDefineExtension, Diagnostics, Driver, Hookable, type KubbHooks, memoryStorage, type Plugin } from '@kubb/core'
+import { createMockedAdapter } from '@kubb/core/mocks'
+import { describe, expect, it } from 'vitest'
+import { getResolver } from './composables.ts'
+import { addMacro, injectFile, setOptions } from './deprecated.ts'
+import { defineExtension, definePlugin } from './extension.ts'
+import { Resolver } from './resolver/resolver.ts'
+import { defineTemplate } from './template.ts'
+
+async function build(...plugins: Array<Plugin>) {
+  const schemas = [ast.factory.createSchema({ type: 'object', name: 'pet', properties: [] })]
+  const config: Config = {
+    root: '.',
+    input: './petStore.yaml',
+    output: { path: './gen' },
+    parsers: [],
+    adapter: createMockedAdapter({ parse: async () => ({ node: ast.factory.createInput({ schemas, operations: [], meta: {} }), document: null }) }),
+    plugins,
+    storage: memoryStorage(),
+  }
+  const driver = new Driver(config, { hooks: new Hookable<KubbHooks>() })
+  await driver.setup()
+  const { diagnostics } = await driver.run()
+
+  return { driver, problems: diagnostics.filter((diagnostic) => Diagnostics.isProblem(diagnostic)) }
+}
+
+const meta = { name: 'plugin-example', issues: 'https://github.com/example/plugin/issues' }
+const template = defineTemplate({ kind: 'Schema', render: () => null })
+
+describe('setup of a plugin', () => {
+  it('registers every part it returns and skips the falsy ones, without a warning', async () => {
+    const seen: Array<string> = []
+    const handlers = false
+    const plugin = defineExtension({
+      kind: 'plugin',
+      meta,
+      setup: async () => ({
+        options: { label: 'on' },
+        resolver: [{ name: (name: string) => `A${name}` }, undefined, { name: (name: string) => `B${name}` }],
+        macros: [handlers && { name: 'none' }, { name: 'describe', schema: (node: ast.SchemaNode) => ({ ...node, description: 'macro' }) }],
+        printer: ({ options }: { options: object }) => `printer ${(options as { label: string }).label}`,
+        templates: [
+          handlers && template,
+          defineTemplate({
+            kind: 'Schema',
+            render(node, ctx) {
+              seen.push([ctx.resolver.name(node.name ?? ''), node.description, String(ctx.printer), JSON.stringify(ctx.options)].join(' '))
+              return null
+            },
+          }),
+        ],
+        provides: { 'shared-types': { resolver: () => new Resolver({ pluginName: meta.name, name: (name) => `Shared${name}` }) } } as never,
+        files: [handlers && { baseName: 'none.ts', path: 'gen/none.ts' }, { baseName: 'client.ts', path: 'gen/client.ts' }],
+      }),
+    })
+
+    const { driver, problems } = await build(plugin({ exclude: [{ type: 'tag', pattern: 'store' }] } as object))
+
+    expect(problems).toStrictEqual([])
+    expect(seen).toStrictEqual([expect.stringMatching(/^Bpet macro printer on .*"exclude":\[\{"type":"tag","pattern":"store"\}\].*"label":"on"/)])
+    expect((getResolver('shared-types' as never, driver.memo) as Resolver).name('Pet')).toBe('SharedPet')
+    expect(driver.fileManager.files.map((file) => file.path)).toStrictEqual(['gen/client.ts'])
+  })
+
+  it('names every mistake in the returned object', async () => {
+    const returned = { options: 'strict', macros: { name: 'one' }, templates: [template, { kind: 'Schema' }] }
+    const { problems } = await build(defineExtension({ kind: 'plugin', meta, setup: () => returned as never })())
+
+    expect(problems).toStrictEqual([
+      expect.objectContaining({
+        code: 'KUBB_INVALID_PLUGIN_OPTIONS',
+        severity: 'error',
+        message:
+          '`setup` of "plugin-example" returned an object that Kubb cannot use: `options` must be an object, `macros` must be a list of macros, `templates` must be a list of templates.',
+      }),
+    ])
+  })
+
+  it('names an unknown key beside the parts, which makes the whole object the options', async () => {
+    const returned = { templates: [template], output: { path: 'example' }, resolvr: {} }
+    const { driver, problems } = await build(defineExtension({ kind: 'plugin', meta, setup: () => returned as never })())
+
+    expect(driver.plugins.get(meta.name)?.options).toMatchObject(returned)
+    expect(problems.map(({ code, message }) => [code, message])).toStrictEqual([
+      ['KUBB_PLUGIN_WARNING', expect.stringContaining('returned `output`, `resolvr`, which is not a part')],
+      ['KUBB_DEPRECATED', expect.stringContaining('options returned from `setup`')],
+    ])
+  })
+
+  it('keeps options returned without `options`, also with an option named like a part, and warns', async () => {
+    const returned = { output: { path: 'example' }, templates: './templates', resolver: 'own' }
+    const { driver, problems } = await build(defineExtension({ kind: 'plugin', meta, setup: () => returned as never })())
+
+    expect(driver.plugins.get(meta.name)?.options).toMatchObject(returned)
+    expect(problems).toStrictEqual([
+      expect.objectContaining({
+        code: 'KUBB_DEPRECATED',
+        message: 'Plugin "plugin-example" uses APIs that Kubb v6 removes: options returned from `setup`.',
+        help: 'Update "plugin-example". If its latest version still warns, report it at https://github.com/example/plugin/issues. To fix the plugin itself, return `{ options }` from `setup`.',
+      }),
+    ])
+  })
+
+  it('gives one warning for every deprecated form of a plugin, and none to a plugin that core defines', async () => {
+    const setup = () => {
+      setOptions({ label: 'on' })
+      injectFile({ baseName: 'client.ts', path: 'gen/client.ts' })
+    }
+    const old = definePlugin({
+      meta,
+      setup,
+      hooks: {
+        'kubb:plugin:setup'() {
+          addMacro({ name: 'one' })
+          addMacro({ name: 'two' })
+        },
+      },
+    })
+    const core = coreDefineExtension({ kind: 'plugin', meta: { name: 'plugin-core' }, setup })
+
+    const { driver, problems } = await build(old(), core())
+
+    expect(driver.plugins.get('plugin-core')?.options).toMatchObject({ label: 'on' })
+    expect(problems).toStrictEqual([
+      expect.objectContaining({
+        plugin: meta.name,
+        message: 'Plugin "plugin-example" uses APIs that Kubb v6 removes: `definePlugin`, `setOptions`, `injectFile`, `addMacro`.',
+        help: expect.stringContaining('To fix the plugin itself, define it with `defineExtension`, and return `{ options, macros, files }` from `setup`.'),
+      }),
+    ])
+  })
+})

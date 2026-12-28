@@ -28,7 +28,9 @@ outline: 2
 - Add `defineStorage` and `definePrinter`, named like `defineExtension`. They replace `createStorage` and `createPrinter`, which still work until v6. ([#5077](https://github.com/kubb-labs/kubb/pull/5077))
 - Type an adapter with `AdapterType`, like `PluginType` for a plugin. It replaces `AdapterFactoryOptions`, which is deprecated. ([#5076](https://github.com/kubb-labs/kubb/pull/5076))
 - An adapter or a parser defined with `build`, `createAdapter` or `defineParser` still works until v6. Each build then reports one [`KUBB_DEPRECATED`](/docs/5.x/reference/diagnostics#kubb-deprecated) warning for it. See [Deprecations](/docs/5.x/reference/deprecations#kubb-core). ([#5104](https://github.com/kubb-labs/kubb/pull/5104))
-- `setup` of a plugin, an adapter, and a parser sets the resolved options with `setOptions`, which merges them onto the user's options. Without a call, the extension keeps the user's options. Returning the options from `setup` is deprecated and works until v6: change `return resolved` to `setOptions(resolved)`. ([#5091](https://github.com/kubb-labs/kubb/pull/5091))
+- `setup` of a plugin returns one object with its `options`, `resolver`, `macros`, `printer`, `templates`, `provides` and `files`. See [Plugin parts](/docs/5.x/reference/kit/plugins#plugin-parts).
+- `addTemplate`, `addGenerator`, `setResolver`, `addMacro`, `setMacros`, `setPrinter`, `provide`, `setOptions`, `injectFile`, and returning the options without `options` are deprecated and work until v6. Each build reports one [`KUBB_DEPRECATED`](/docs/5.x/reference/diagnostics#kubb-deprecated) warning per plugin that uses them. See [Plugin setup](/docs/5.x/reference/deprecations#plugin-setup).
+- `setup` of an adapter and a parser sets the resolved options with `setOptions`, which merges them onto the user's options. Without a call, the extension keeps the user's options. ([#5091](https://github.com/kubb-labs/kubb/pull/5091))
 - Add `options(node)` to `ctx.from(plugin)`, to read the options a plugin writes a schema or operation with. See [`from`](/docs/5.x/reference/kit/templates#from). ([#5102](https://github.com/kubb-labs/kubb/pull/5102))
 
 #### Bug Fixes

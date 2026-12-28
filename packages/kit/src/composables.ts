@@ -2,8 +2,7 @@ import type { Macro } from '@kubb/ast'
 import { isSetupContext } from '@internals/utils'
 import { Diagnostics, type KubbContext, type KubbPluginSetupContext, type Memo, type PluginName, type RendererFactory, tryUseKubb, useKubb } from '@kubb/core'
 import { Resolver } from './resolver/resolver.ts'
-import type { ResolverInput } from './resolver/types.ts'
-import type { TemplateContext, PluginType, PrinterFactory, ProvideName, ResolverFor, Template, TemplateKind, TemplateNode, TemplateResult } from './types.ts'
+import type { TemplateContext, PrinterFactory, ProvideName, ResolverFor, TemplateKind, TemplateNode, TemplateResult } from './types.ts'
 
 /**
  * Every memo slot kit keeps. Per plugin under `<plugin>:<slot>`, `provided` for a shared name under `kit:provide:<name>`,
@@ -17,6 +16,7 @@ export const slot = {
   printer: (name: string) => `${name}:printer`,
   visit: (name: string) => `${name}:visit`,
   walkedSchemas: (name: string) => `${name}:walkedSchemas`,
+  deprecated: (name: string) => `${name}:deprecated`,
   provided: (name: string) => `kit:provide:${name}`,
   fromSchemas: 'kit:from:schemas',
   schemaPaths: (extname: string) => `file:schemaPaths:${extname}`,
@@ -34,7 +34,7 @@ export function providedResolver(name: string, memo: Memo): Resolver | undefined
   return provided.resolver
 }
 
-// Default resolvers `getResolver` handed out before the plugin set its own, so `setResolver` can tell it replaces one in use.
+// Default resolvers `getResolver` handed out before the plugin set its own, so `registerResolver` can tell it replaces one in use.
 const defaultResolvers = new WeakSet<Resolver>()
 
 /**
@@ -65,29 +65,6 @@ export function getResolver<TName extends PluginName | ProvideName>(pluginName: 
   return resolver as ResolverFor<TName>
 }
 
-// Returns the setup context of a plugin defined with kit's `defineExtension`, the only kind that runs kit's visitor.
-export function kitContext(caller: string): KubbPluginSetupContext {
-  const ctx = useKubb<KubbContext>()
-  if (!isSetupContext(ctx)) {
-    throw new Diagnostics.Error({
-      code: Diagnostics.code.noContext,
-      severity: 'error',
-      plugin: ctx.plugin.name,
-      message: `\`${caller}()\` runs only in \`setup\` or \`kubb:plugin:setup\`.`,
-      help: `Call \`${caller}()\` inside \`setup\` or \`kubb:plugin:setup\`, including in code that setup awaits.`,
-    })
-  }
-  if (ctx.memo.get(slot.kit(ctx.plugin.name))) return ctx
-
-  throw new Diagnostics.Error({
-    code: Diagnostics.code.noContext,
-    severity: 'error',
-    plugin: ctx.plugin.name,
-    message: `\`${caller}()\` was called for plugin "${ctx.plugin.name}", which is not defined with \`defineExtension\` from \`@kubb/kit\`.`,
-    help: 'Import `defineExtension` from `@kubb/kit` instead of `@kubb/core`.',
-  })
-}
-
 /** A template as kit stores it, with the name diagnostics show. */
 export type RegisteredTemplate = {
   name: string
@@ -96,94 +73,83 @@ export type RegisteredTemplate = {
   renderer?: RendererFactory | null
 }
 
-export function addTemplates(name: string, memo: Memo, templates: Array<RegisteredTemplate>): void {
-  const key = slot.templates(name)
-  memo.set(key, [...((memo.get(key) as Array<RegisteredTemplate> | undefined) ?? []), ...templates])
-}
-
-/** Registers a template on the plugin being set up. Pass `renderer` for elements other than JSX. */
-export function addTemplate<TFactory extends PluginType = PluginType, TElement = unknown>(
-  template: Template<TFactory, TElement>,
-  options: { renderer?: RendererFactory<TElement> | null } = {},
-): void {
-  const ctx = kitContext('addTemplate')
-  addTemplates(ctx.plugin.name, ctx.memo, [
-    {
-      name: `${ctx.plugin.name} ${template.kind} template`,
-      kind: template.kind,
-      render: template.render as RegisteredTemplate['render'],
-      renderer: options.renderer as RendererFactory | null | undefined,
-    },
-  ])
+function append<T>({ memo, key, items }: { memo: Memo; key: string; items: ReadonlyArray<T> }): void {
+  memo.set(key, [...((memo.get(key) as Array<T> | undefined) ?? []), ...items])
 }
 
 /**
- * Sets the resolver of the plugin being set up. Overrides merge over the default resolver, so a
- * partial patch replaces only the methods it names.
+ * Adds templates to the plugin being set up. A template without a `name` is named after the plugin and its kind.
+ */
+export function registerTemplates({
+  ctx: { plugin, memo },
+  templates,
+}: {
+  ctx: KubbPluginSetupContext
+  templates: ReadonlyArray<Omit<RegisteredTemplate, 'name'> & { name?: string }>
+}): void {
+  const items = templates.map((template) => ({ name: `${plugin.name} ${template.kind} template`, ...template }))
+  append<RegisteredTemplate>({ memo, key: slot.templates(plugin.name), items })
+}
+
+/**
+ * Sets the resolver of the plugin being set up: `resolvers`, merged from left to right over the default resolver.
  *
  * Warns when `getResolver` already handed out a default resolver for this plugin, such as to a plugin set up
  * earlier: that copy does not follow this resolver, and its name reservations stay apart from it.
  */
-export function setResolver<TResolver extends Resolver = Resolver>(resolver: ResolverInput<TResolver>): void {
-  const ctx = kitContext('setResolver')
-  const { name } = ctx.plugin
-  const current = ctx.memo.get(slot.resolver(name)) as Resolver | undefined
+export function registerResolver({ ctx: { plugin, memo }, resolvers }: { ctx: KubbPluginSetupContext; resolvers: ReadonlyArray<Resolver> }): void {
+  const { name } = plugin
+  const current = memo.get(slot.resolver(name)) as Resolver | undefined
   if (current && defaultResolvers.has(current)) {
     Diagnostics.report({
       code: Diagnostics.code.pluginWarning,
       severity: 'warning',
       plugin: name,
-      message: `The resolver of "${name}" was read with \`getResolver\` before \`setResolver\` ran, so that reader keeps the default resolver.`,
-      help: `Read \`getResolver('${name}')\` in a generator or a later hook, not in a setup that runs before "${name}" is set up.`,
+      message: `The resolver of "${name}" was read with \`getResolver\` before "${name}" set its own, so that reader keeps the default resolver.`,
+      help: `Read \`getResolver('${name}')\` in a template or a later hook, not in a setup that runs before "${name}" is set up.`,
     })
   }
-  const shared = ctx.memo.get('kubb:sharedSchemas')
-  const parts = (Array.isArray(resolver) ? resolver : [resolver]) as Array<Resolver>
-  ctx.memo.set(slot.resolver(name), Resolver.merge(new Resolver({ pluginName: name, shared }), ...parts))
+  memo.set(slot.resolver(name), Resolver.merge(new Resolver({ pluginName: name, shared: memo.get('kubb:sharedSchemas') }), ...resolvers))
 }
 
 /**
- * Adds macros to the plugin being set up. Macros with the same `enforce` run in the order they
- * are added. `enforce: 'pre'` macros run first and `enforce: 'post'` macros run last.
+ * Adds macros to the plugin being set up.
  */
-export function addMacro(...macros: Array<Macro>): void {
-  const ctx = kitContext('addMacro')
-  const key = slot.macros(ctx.plugin.name)
-  ctx.memo.set(key, [...((ctx.memo.get(key) as Array<Macro> | undefined) ?? []), ...macros])
+export function registerMacros({ ctx: { plugin, memo }, macros }: { ctx: KubbPluginSetupContext; macros: ReadonlyArray<Macro> }): void {
+  append({ memo, key: slot.macros(plugin.name), items: macros })
 }
 
 /**
- * Provides a resolver under a shared name, so `from(name)` reads it without naming this plugin.
- * The provider with the highest `priority` wins. On a tie, the first one stays. Kit calls `factory` once, when a generator first asks.
+ * Provides a resolver under a shared name. The highest `priority` wins, and on a tie the first one stays.
  */
-export function provide<TName extends ProvideName>(
-  name: TName,
-  factory: () => Kubb.ProvideRegistry[TName],
-  { priority = 0 }: { priority?: number } = {},
-): void {
-  const ctx = kitContext('provide')
-  if (ctx.config.plugins.some((plugin) => plugin.name === name)) {
+export function registerProvided({
+  ctx: { config, plugin, memo },
+  name,
+  resolver,
+  priority = 0,
+}: {
+  ctx: KubbPluginSetupContext
+  name: string
+  resolver: () => Resolver
+  priority?: number
+}): void {
+  if (config.plugins.some((other) => other.name === name)) {
     throw new Diagnostics.Error({
       code: Diagnostics.code.pluginFailed,
       severity: 'error',
-      plugin: ctx.plugin.name,
-      message: `\`provide('${name}')\` uses the name of a plugin in the config, so it would replace that plugin's resolver.`,
+      plugin: plugin.name,
+      message: `"${plugin.name}" provides a resolver under the name "${name}", which is a plugin in the config, so it would replace that plugin's resolver.`,
       help: 'Provide a shared name that no plugin uses, such as `types`.',
     })
   }
   const key = slot.provided(name)
-  const current = ctx.memo.get(key) as Provided | undefined
-  if (!current || priority > current.priority) ctx.memo.set(key, { priority, factory: factory as () => Resolver })
+  const current = memo.get(key) as Provided | undefined
+  if (!current || priority > current.priority) memo.set(key, { priority, factory: resolver })
 }
 
 /**
- * Sets the printer factory of the plugin being set up. Kit calls it with the printer context, once
- * per build and once per matching `override`, and hands the result to generators as `ctx.printer`.
- *
- * @example
- * `setPrinter((ctx) => printerTs({ optionalType: ctx.options.optionalType, resolver: ctx.resolver }))`
+ * Sets the printer factory of the plugin being set up.
  */
-export function setPrinter<TFactory extends PluginType = PluginType>(factory: PrinterFactory<TFactory>): void {
-  const ctx = kitContext('setPrinter')
-  ctx.memo.set(slot.printer(ctx.plugin.name), factory)
+export function registerPrinter({ ctx: { plugin, memo }, printer }: { ctx: KubbPluginSetupContext; printer: PrinterFactory }): void {
+  memo.set(slot.printer(plugin.name), printer)
 }

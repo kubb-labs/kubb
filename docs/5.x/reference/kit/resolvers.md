@@ -40,7 +40,7 @@ Other plugins read it with `getResolver(name)`:
 - In any plugin hook it reads the running hook's memo. Outside a hook, pass the memo as second argument.
 - Without a stored resolver, it stores and returns the plugin's default.
 - After setup, a name that is neither a plugin in the config nor provided throws `KUBB_PLUGIN_NOT_FOUND`.
-- Reading a resolver in setup before its plugin's `setResolver` runs keeps the default and warns with `KUBB_PLUGIN_WARNING`. Read it in a template or later hook.
+- Reading a resolver in setup before its own plugin is set up keeps the default and warns with `KUBB_PLUGIN_WARNING`. Read it in a template or later hook.
 
 ### Built-in members {#auto-injected-resolver-defaults}
 
@@ -85,7 +85,7 @@ resolver.resolveName({ key: ['operation', 'POST', '/containers', 'body'], name: 
 
 ## Reusable resolver parts {#resolver-parts}
 
-A resolver part, such as one namespace or a `file` rule, merges into any plugin's resolver. `defineResolver(part)` types `this` as the full resolver plus the part, with no runtime effect. Name exports `resolver<Name>`. Spread parts into `createResolver`, or pass `setResolver([resolverReactQuery, resolverHook])`, where later parts win per method.
+A resolver part, such as one namespace or a `file` rule, merges into any plugin's resolver. `defineResolver(part)` types `this` as the full resolver plus the part, with no runtime effect. Name exports `resolver<Name>`. Spread parts into `createResolver`, or return a list from `setup`, such as `resolver: [resolverReactQuery, resolverHook]`, where later parts win per method.
 
 | Part from `kubb/kit`          | Adds                                                                            |
 | ----------------------------- | ------------------------------------------------------------------------------- |

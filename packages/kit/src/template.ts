@@ -1,6 +1,6 @@
 import type { PluginType, Template, TemplateOf } from './types.ts'
 
-/** Defines a template for one node `kind`. `render` gets that node, typed by `kind`. Register it with `addTemplate`. */
+/** Defines a template for one node `kind`. `render` gets that node, typed by `kind`. Return it in `templates` from the plugin's `setup`. */
 export function defineTemplate<TOptions extends PluginType = PluginType, TElement = unknown>(
   template: TemplateOf<'Schema', TOptions, TElement>,
 ): TemplateOf<'Schema', TOptions, TElement>

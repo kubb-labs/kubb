@@ -144,7 +144,7 @@ export type ResolveNameOptions = {
   scope?: 'name' | 'file'
 }
 
-/** Partial resolver fields accepted by `Resolver.merge` and `setResolver`. Namespaces are partial, so a patch can replace one method and keep the rest. */
+/** Partial resolver fields accepted by `Resolver.merge` and the `resolver` that `setup` returns. Namespaces are partial, so a patch can replace one method and keep the rest. */
 export type ResolverPatch<T extends Resolver = Resolver> = {
   [K in keyof Omit<T, keyof Resolver>]?: T[K] extends (...args: Array<never>) => unknown ? T[K] : Partial<T[K]>
 } & {

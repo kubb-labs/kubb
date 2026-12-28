@@ -1,6 +1,8 @@
 import type { OperationNode, OperationsNode } from '@kubb/ast'
 import { describe, expectTypeOf, it } from 'vitest'
-import type { getResolver, provide } from './composables.ts'
+import type { getResolver } from './composables.ts'
+import type { provide } from './deprecated.ts'
+import type { defineExtension } from './extension.ts'
 import type { from, RefName } from './from.ts'
 import type { Resolver } from './resolver/resolver.ts'
 import type { defineTemplate } from './template.ts'
@@ -105,6 +107,28 @@ describe('Template', () => {
         // @ts-expect-error an operation node has no `type`
         render: (node) => (node.type ? null : null),
       })
+    expectTypeOf(check).toBeFunction()
+  })
+})
+
+describe('setup of a plugin', () => {
+  it('types the returned parts by the plugin, and reports a mistake in them', () => {
+    const check = (define: typeof defineExtension) => {
+      const meta = { name: 'plugin-types-test' } as const
+      type Types = Kubb.PluginRegistry['plugin-types-test']
+      const resolver = { tags: () => ['pet'] }
+
+      define<Types>({ kind: 'plugin', meta, setup: () => ({ options: { enum: 'literal' }, resolver: [resolver, undefined], templates: [false] }) })
+      define<Types>({ kind: 'plugin', meta, setup: () => ({ enum: 'literal' }) })
+      // @ts-expect-error `enum` has no such value
+      define<Types>({ kind: 'plugin', meta, setup: () => ({ options: { enum: 'const' } }) })
+      // @ts-expect-error `tags` returns an array
+      define<Types>({ kind: 'plugin', meta, setup: () => ({ options: { enum: 'literal' }, resolver: { tags: () => 'pet' } }) })
+      // @ts-expect-error `macros` is a list
+      define<Types>({ kind: 'plugin', meta, setup: () => ({ options: { enum: 'literal' }, macros: {} }) })
+      // @ts-expect-error a part needs `options` or `templates` beside it
+      define<Types>({ kind: 'plugin', meta, setup: () => ({ resolver }) })
+    }
     expectTypeOf(check).toBeFunction()
   })
 })

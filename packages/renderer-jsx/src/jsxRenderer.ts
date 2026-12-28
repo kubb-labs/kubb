@@ -239,15 +239,14 @@ function createFileNode(props: JSX.IntrinsicElements['kubb-file']): ast.FileNode
 
 /**
  * Factory for a renderer that walks the JSX tree in a single recursive pass,
- * with no React reconciler or scheduler. Kit renders a template's JSX with it by default;
- * pass it as `renderer` to `addTemplate` to set it explicitly. Kubb core calls the factory
+ * with no React reconciler or scheduler. Kit renders a template's JSX with it. Kubb core calls the factory
  * once per render cycle and stays generic, with no hard dependency on `@kubb/renderer-jsx`.
  * Every component must be a pure function. Hooks, suspense and class components are not supported.
  *
- * @example Wire up a JSX template
+ * @example A JSX template
  * ```tsx
- * import { addTemplate, defineTemplate } from '@kubb/kit'
- * import { File, jsxRenderer } from '@kubb/renderer-jsx'
+ * import { defineTemplate } from '@kubb/kit'
+ * import { File } from '@kubb/renderer-jsx'
  *
  * export const typesTemplate = defineTemplate<PluginTs>({
  *   kind: 'Schema',
@@ -255,9 +254,6 @@ function createFileNode(props: JSX.IntrinsicElements['kubb-file']): ast.FileNode
  *     return <File {...ctx.file(node)}>…</File>
  *   },
  * })
- *
- * // In the plugin's `setup`:
- * addTemplate(typesTemplate, { renderer: jsxRenderer })
  * ```
  */
 export const jsxRenderer = (): JsxRenderer => {

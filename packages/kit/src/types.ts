@@ -18,9 +18,9 @@ export type PluginType<
   TOptions extends object = object,
   /** Plugin options after defaults are applied. */
   TResolvedOptions extends object = TOptions,
-  /** Resolver that generators receive as `ctx.resolver`, registered with `setResolver`. Define it with `createResolver`. */
+  /** Resolver that generators receive as `ctx.resolver`, the `resolver` that `setup` returns. Define it with `createResolver`. */
   TResolver = Resolver,
-  /** Printer that generators receive as `ctx.printer`, registered with `setPrinter`. */
+  /** Printer that generators receive as `ctx.printer`, built by the `printer` that `setup` returns. */
   TPrinter = unknown,
 > = CorePluginType<TName, TOptions, TResolvedOptions> & {
   resolver: TResolver
@@ -43,18 +43,18 @@ export type PrinterContext<TOptions extends PluginType = PluginType> = PluginVis
    * Get a resolver by plugin name or provided name, typed via `Kubb.PluginRegistry` and `Kubb.ProvideRegistry`.
    */
   getResolver<TName extends PluginName | ProvideName>(name: TName): ResolverFor<TName>
-  /** The current plugin's resolver: a `setResolver` registration, or the default resolver. */
+  /** The current plugin's resolver: the one `setup` returned, or the default resolver. */
   resolver: TOptions['resolver']
   /** Resolved options after exclude/include/override filtering. */
   options: TOptions['resolvedOptions']
 }
 
-/** Builds the plugin's printer from a `PrinterContext`, which is also its `this` and `useKubb()`. Register it with `setPrinter`. */
+/** Builds the plugin's printer from a `PrinterContext`, which is also its `this` and `useKubb()`. Return it as `printer` from `setup`. */
 export type PrinterFactory<TOptions extends PluginType = PluginType> = (ctx: PrinterContext<TOptions>) => Exclude<TOptions['printer'], undefined>
 
 /** The context `render` gets as its second argument, as `this` and as `useKubb()`: the printer context plus the built printer. */
 export type TemplateContext<TOptions extends PluginType = PluginType> = PrinterContext<TOptions> & {
-  /** The printer from the plugin's `setPrinter` factory, or `undefined` without one. */
+  /** The printer from the plugin's `printer` factory, or `undefined` without one. */
   printer: Exclude<TOptions['printer'], undefined>
   /**
    * The `<File>` props for the file `node` is written to. See the `file` composable.
@@ -98,7 +98,7 @@ export type ProvideName = keyof Kubb.ProvideRegistry
 declare global {
   namespace Kubb {
     /**
-     * Resolvers a plugin can `provide()` under a name, such as `types: ResolverTs`, for `from(name)` to read.
+     * Resolvers a plugin can offer in `provides` under a name, such as `types: ResolverTs`, for `from(name)` to read.
      */
     interface ProvideRegistry {}
     /**

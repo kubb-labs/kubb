@@ -13,7 +13,7 @@ navigation:
 
 # Templates
 
-A template writes a plugin's files for each node of one kind. Define it with `defineTemplate` and register it in the plugin's `setup` with [`addTemplate`](/docs/5.x/reference/kit/plugins#setup-context). [Create a Kubb plugin](/docs/5.x/tutorials/creating-plugins) builds one step by step.
+A template writes a plugin's files for each node of one kind. Define it with `defineTemplate` and return it in [`templates`](/docs/5.x/reference/kit/plugins#plugin-parts) from the plugin's `setup`. [Create a Kubb plugin](/docs/5.x/tutorials/creating-plugins) builds one step by step.
 
 ## `defineTemplate` {#definetemplate}
 
@@ -37,8 +37,8 @@ function defineTemplate<TOptions extends PluginType = PluginType, TElement = unk
 - Return `null` to write nothing for a node.
 - Kit stores a `FileNode` as is. Build one with [`ast.factory`](/docs/5.x/reference/kit/ast#factory-functions) and name it with `ctx.resolver.file({ name, extname, root: ctx.root, output: ctx.options.output })`.
 - To write files directly, call `ctx.upsertFile()` and return nothing.
-- Kit renders JSX with [`jsxRenderer`](/docs/5.x/reference/jsx), or the `renderer` from `addTemplate(template, { renderer })`.
-- Templates of one kind run in the order they are added. A template is a plain value, so another plugin's template can be added or its `render` called.
+- Kit renders JSX with [`jsxRenderer`](/docs/5.x/reference/jsx). For another format, call [your own renderer](/docs/5.x/reference/jsx#renderers) in `render` and return its `files`.
+- Templates of one kind run in the order `setup` lists them. A template is a plain value, so a plugin can list another plugin's template or call its `render`.
 
 ```tsx [zodSchema.tsx]
 import { defineTemplate } from 'kubb/kit'
@@ -55,7 +55,7 @@ export const zodSchema = defineTemplate({
 
 ## `TemplateContext` {#templatecontext}
 
-In `render`, `this`, `ctx`, and `useKubb()` are the same template context, as [Context](/docs/5.x/reference/kit/context#where-code-runs) explains. Setup-only composables such as `addTemplate` report `KUBB_NO_CONTEXT` there.
+In `render`, `this`, `ctx`, and `useKubb()` are the same template context, as [Context](/docs/5.x/reference/kit/context#where-code-runs) explains. Setup-only composables such as `useOptions` report `KUBB_NO_CONTEXT` there.
 
 | Field            | Type                           | Holds                                                                                                                       |
 | ---------------- | ------------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
@@ -64,7 +64,7 @@ In `render`, `this`, `ctx`, and `useKubb()` are the same template context, as [C
 | `ctx.options`    | `TResolvedOptions`             | The node's options after `exclude`, `include`, and `override`. In `operations()`, the plugin's options.                     |
 | `ctx.plugin`     | `Plugin`                       | The current plugin.                                                                                                         |
 | `ctx.resolver`   | `Resolver`                     | The current plugin's [resolver](/docs/5.x/reference/kit/resolvers).                                                         |
-| `ctx.printer`    | `Printer \| undefined`         | The printer from the plugin's [`setPrinter`](/docs/5.x/reference/kit/plugins#printer) factory, or `undefined` without one.  |
+| `ctx.printer`    | `Printer \| undefined`         | The printer from the plugin's [`printer`](/docs/5.x/reference/kit/plugins#printer) factory, or `undefined` without one.     |
 | `ctx.adapter`    | `Adapter`                      | The adapter that parsed the input.                                                                                          |
 | `ctx.meta`       | `InputMeta`                    | Document metadata: `title`, `version`, `baseURL`, `serverIndex`, `servers`, and the `auth` schemes.                         |
 | `ctx.schemas`    | `ReadonlyArray<SchemaNode>`    | Every schema in the spec, in adapter order. The OpenAPI adapter puts a referenced schema first, except in reference cycles. |
@@ -105,7 +105,7 @@ In `render`, `this`, `ctx`, and `useKubb()` are the same template context, as [C
 `source` is one of:
 
 - A plugin name, such as `'plugin-ts'`.
-- A name a plugin offers with [`provide`](/docs/5.x/reference/kit/plugins#provide), such as `'types'`.
+- A name a plugin offers in [`provides`](/docs/5.x/reference/kit/plugins#provide), such as `'types'`.
 - Nothing, for the current plugin. `ctx.from()` is then typed with its resolver.
 
 Any other `source` fails with `KUBB_PLUGIN_NOT_FOUND`.

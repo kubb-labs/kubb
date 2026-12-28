@@ -17,12 +17,26 @@ navigation:
 
 ## Renderers {#renderers}
 
-A renderer turns template output into `FileNode`s. Kit uses `jsxRenderer` by default, so `addTemplate(template)` covers JSX templates and ones that return `FileNode`s from `ast.factory`. Pass `addTemplate(template, { renderer })` for another renderer, or `renderer: null` to skip rendering.
+A renderer turns template output into `FileNode`s. Kit renders JSX with `jsxRenderer` and stores the `FileNode`s a template builds with `ast.factory` as they are.
 
 > [!WARNING]
 > `jsxRenderer` does not use React. Components run once as plain functions, so hooks, suspense, and class components do not work. An `async` component or an element from another JSX runtime, such as React, fails the render with [`KUBB_RENDER_FAILED`](/docs/5.x/reference/diagnostics#kubb-render-failed).
 
-For another template format, pass `addTemplate` a `renderer`, a function that returns `{ render, files, [Symbol.dispose] }`.
+For another format, write a renderer: a function that returns `{ render, files, [Symbol.dispose] }`. Call it in the template's `render` and return a copy of its `files`, since a renderer can empty that array on dispose:
+
+```typescript [textTemplate.ts]
+import { defineTemplate } from 'kubb/kit'
+import { textRenderer } from './textRenderer'
+
+export const textTemplate = defineTemplate({
+  kind: 'Schema',
+  async render(node) {
+    using renderer = textRenderer()
+    await renderer.render(`// ${node.name}`)
+    return [...renderer.files]
+  },
+})
+```
 
 ## Setup
 
