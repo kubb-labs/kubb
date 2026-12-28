@@ -1,5 +1,6 @@
 import { satisfies } from 'verkit'
 import { version as kubbVersion } from '../package.json'
+import { withContext } from './composables.ts'
 import { Diagnostics } from './diagnostics.ts'
 import type { Parser, ParserDefinition, ParserFactory } from './parser.ts'
 import type { Plugin, PluginDefinition, PluginFactory, PluginType, PluginName } from './plugin.ts'
@@ -194,9 +195,62 @@ export function createExtensionFactory<TKind extends ExtensionKind, TOptions ext
   return Object.assign((options: TOptions = {} as TOptions) => build(options), { kind, meta })
 }
 
+/**
+ * The context of the `setup` of an adapter and a parser: its `this`, its `kubb` argument, and what the
+ * `setOptions()` and `useOptions()` composables read.
+ */
+export type ExtensionSetupContext<TOptions extends object = object, TResolvedOptions extends object = TOptions> = {
+  /**
+   * The options the user passed to the factory.
+   */
+  options: TOptions
+  /**
+   * Sets the resolved options, merged onto the user's options. `parse` receives them.
+   */
+  setOptions(options: TResolvedOptions): void
+}
+
+/**
+ * The `setup` of an adapter and a parser. `setOptions` sets the resolved options. Returning them is deprecated and
+ * stops working in Kubb v6.
+ */
+export type ExtensionSetup<TOptions extends object = object, TResolvedOptions extends object = TOptions> = (
+  this: ExtensionSetupContext<TOptions, TResolvedOptions>,
+  options: TOptions,
+  kubb: ExtensionSetupContext<TOptions, TResolvedOptions>,
+) => TResolvedOptions | void
+
+/**
+ * Runs the `setup` of an adapter or a parser, and returns the user's options with what `setOptions` set merged onto them,
+ * or the options `setup` returned.
+ *
+ * @internal
+ */
+export function resolveOptions<TOptions extends object, TResolvedOptions extends object>({
+  options,
+  setup,
+}: {
+  options: TOptions
+  setup: ExtensionSetup<TOptions, TResolvedOptions> | undefined
+}): TOptions | TResolvedOptions {
+  if (!setup) return options
+
+  const resolved: { options: TOptions | TResolvedOptions } = { options }
+  const ctx: ExtensionSetupContext<TOptions, TResolvedOptions> = {
+    options,
+    setOptions(next) {
+      resolved.options = { ...resolved.options, ...next }
+    },
+  }
+  // Returning the resolved options from `setup` is deprecated. Removed in Kubb v6.
+  const returned = withContext(ctx, () => setup.call(ctx, options, ctx))
+
+  return returned ?? resolved.options
+}
+
 function createParser(definition: ParserDefinition, options: object): Parser {
   const { meta, match, print, inline, copy, find } = definition
-  const resolvedOptions = definition.setup ? definition.setup(options) : options
+  const resolvedOptions = resolveOptions({ options, setup: definition.setup })
 
   return { name: meta.name, meta, options, match, print, inline, copy, find, parse: (file) => definition.parse(file, { options: resolvedOptions }) }
 }
@@ -212,7 +266,13 @@ export function defineExtension<TOptions extends object = object, TMeta extends 
  *
  * @example
  * ```ts
- * defineExtension<PluginZod>({ kind: 'plugin', meta: { name: 'plugin-zod' }, setup: (options) => options })
+ * defineExtension<PluginZod>({
+ *   kind: 'plugin',
+ *   meta: { name: 'plugin-zod' },
+ *   setup({ output = { path: 'zod' } }) {
+ *     this.setOptions({ output })
+ *   },
+ * })
  * ```
  */
 export function defineExtension<TFactory extends PluginType = PluginType>(definition: { kind: 'plugin' } & PluginDefinition<TFactory>): PluginFactory<TFactory>

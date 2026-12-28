@@ -98,6 +98,8 @@ export type {
   ExtensionManifestCapability,
   ExtensionManifestOption,
   ExtensionMeta,
+  ExtensionSetup,
+  ExtensionSetupContext,
   Filter,
   Group,
   Include,

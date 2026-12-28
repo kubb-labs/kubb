@@ -312,7 +312,7 @@ describe('adapterOas macros', () => {
     const plugin = defineExtension({
       kind: 'plugin',
       meta: { name: 'plugin-a' },
-      setup(options) {
+      setup() {
         addMacro(defineMacro({ name: 'suffix', operation: (node) => ({ ...node, operationId: `${node.operationId}Suffix` }) }))
         addTemplate(
           defineTemplate({
@@ -323,7 +323,6 @@ describe('adapterOas macros', () => {
             },
           }),
         )
-        return options
       },
     })()
     const adapter = adapterOas({ macros: [macroOperationIdCasing] })

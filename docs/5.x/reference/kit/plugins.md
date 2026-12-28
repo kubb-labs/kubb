@@ -13,7 +13,7 @@ navigation:
 
 # Plugins
 
-A plugin generates code from the AST. Define one with [`defineExtension`](/docs/5.x/reference/kit/extensions#define-extension) and `kind: 'plugin'`: `setup` registers [templates](/docs/5.x/reference/kit/templates), a [resolver](/docs/5.x/reference/kit/resolvers), and macros, and returns the options templates read as `ctx.options`. [Create a Kubb plugin](/docs/5.x/tutorials/creating-plugins) builds one step by step.
+A plugin generates code from the AST. Define one with [`defineExtension`](/docs/5.x/reference/kit/extensions#define-extension) and `kind: 'plugin'`: `setup` registers [templates](/docs/5.x/reference/kit/templates), a [resolver](/docs/5.x/reference/kit/resolvers), and macros, and sets the options templates read as `ctx.options` with `setOptions`. Without a call to `setOptions`, the plugin keeps the user's options. [Create a Kubb plugin](/docs/5.x/tutorials/creating-plugins) builds one step by step.
 
 ## Plugin definition {#plugin-definition}
 
@@ -21,13 +21,13 @@ Besides [`meta`](/docs/5.x/reference/kit/extensions#meta) and the [factory stati
 
 | Field          | Type                                                                       | Required | Description                                                           |
 | -------------- | -------------------------------------------------------------------------- | -------- | --------------------------------------------------------------------- |
-| `setup`        | `(options, kubb: KitSetupContext) => TResolvedOptions`                     | No       | Runs once per build, before `kubb:plugin:setup`. Can be `async`.      |
+| `setup`        | `(options, kubb: KitSetupContext) => void \| Promise<void>`                | No       | Runs once per build, before `kubb:plugin:setup`. Can be `async`.      |
 | `dependencies` | [`ExtensionDependencies`](/docs/5.x/reference/kit/extensions#dependencies) | No       | Plugins this one builds on.                                           |
 | `enforce`      | `'pre' \| 'post'`                                                          | No       | Runs the plugin before or after others. Dependencies still run first. |
 | `hooks`        | `{ [hook]: handler }`                                                      | No       | Handlers for any [lifecycle hook](/docs/5.x/reference/kit/hooks).     |
 
 ```typescript [plugin-example.ts]
-import { addTemplate, createResolver, defineExtension, defineTemplate, type PluginType, setResolver } from 'kubb/kit'
+import { addTemplate, createResolver, defineExtension, defineTemplate, type PluginType, setOptions, setResolver } from 'kubb/kit'
 
 type PluginExample = PluginType<'plugin-example', { prefix?: string }, { prefix: string }>
 const resolver = createResolver({ pluginName: 'plugin-example' })
@@ -39,12 +39,12 @@ export const pluginExample = defineExtension<PluginExample>({
   setup(options) {
     setResolver(resolver)
     addTemplate(template)
-    return { prefix: options.prefix ?? '' }
+    setOptions<PluginExample>({ prefix: options.prefix ?? '' })
   },
 })
 ```
 
-`PluginType<TName, TOptions, TResolvedOptions, TResolver, TPrinter>` from `kubb/kit` types the plugin: what users pass, what `setup` returns, `ctx.resolver` (default `Resolver`), and `ctx.printer`. Core's `PluginType` takes only the first three.
+`PluginType<TName, TOptions, TResolvedOptions, TResolver, TPrinter>` from `kubb/kit` types the plugin: what users pass, what `setup` sets with `setOptions`, `ctx.resolver` (default `Resolver`), and `ctx.printer`. Core's `PluginType` takes only the first three.
 
 ## Setup context {#setup-context}
 
@@ -57,7 +57,7 @@ export const pluginExample = defineExtension<PluginExample>({
 | `addMacro`                    | `(...macros: Array<Macro>) => void`       | Adds [macros](/docs/5.x/reference/kit/ast#macros), such as the user's `macros` option.                     |
 | `setPrinter`                  | `(factory) => void`                       | Registers the [printer](#printer).                                                                         |
 | `provide`                     | `(name, factory, { priority? }?) => void` | Offers a resolver under a [shared name](#provide).                                                         |
-| `setOptions`                  | `(options: ResolvedOptions) => void`      | Sets the resolved options. In `setup`, return them.                                                        |
+| `setOptions`                  | `(options: ResolvedOptions) => void`      | Sets the resolved options, merged onto the user's options.                                                 |
 | `injectFile`                  | `(file: UserFileNode) => void`            | Adds a file outside generation, or copies a template from an absolute `copy` path.                         |
 | `requirePlugin`               | `(name: string) => Plugin`                | Returns a plugin, or fails with `KUBB_PLUGIN_NOT_FOUND`.                                                   |
 | `memo`                        | `(key: string, compute: () => T) => T`    | Computes a value once per build, shared across plugins. `memo.get`, `.set`, and `.has` access it directly. |
@@ -82,7 +82,7 @@ setPrinter<PluginExample>(() => printerExample())
 
 ## Shared option types {#shared-option-types}
 
-`PluginOptions` (what users pass, all optional) and `ResolvedPluginOptions` (what `setup` returns, with `include` and `exclude` possibly `undefined` and `group` possibly `null`) type the [options every plugin shares](/docs/5.x/reference/plugin-options): `output`, `group`, `include`, `exclude`, and `override`. Intersect them with the plugin's keys. The type argument is what an `override` entry can set.
+`PluginOptions` (what users pass, all optional) and `ResolvedPluginOptions` (what `setup` sets, with `include` and `exclude` possibly `undefined` and `group` possibly `null`) type the [options every plugin shares](/docs/5.x/reference/plugin-options): `output`, `group`, `include`, `exclude`, and `override`. Intersect them with the plugin's keys. The type argument is what an `override` entry can set.
 
 ```typescript [types.ts]
 import type { PluginOptions, ResolvedPluginOptions } from 'kubb/kit'

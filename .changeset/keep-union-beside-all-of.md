@@ -2,4 +2,10 @@
 '@kubb/adapter-oas': patch
 ---
 
-Keep `oneOf` and `anyOf` next to `allOf`. `{ allOf: [Pet], oneOf: [Cat, Dog] }` now gives `Pet & (Cat | Dog)`, where it gave `Pet`.
+Keep `oneOf` and `anyOf` next to `allOf`.
+
+```diff
+  { allOf: [Pet], oneOf: [Cat, Dog] }
+- Pet
++ Pet & (Cat | Dog)
+```

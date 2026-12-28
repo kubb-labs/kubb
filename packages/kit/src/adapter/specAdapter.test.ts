@@ -18,7 +18,9 @@ const adapterEvents = defineExtension<AdapterEvents>({
   kind: 'adapter',
   meta,
   match: (value) => 'asyncapi' in value,
-  setup: ({ prefix = '' }) => ({ prefix }),
+  setup({ prefix = '' }) {
+    this.setOptions({ prefix })
+  },
   parse: ({ document, options }) => ({
     schemas: document
       .entries<Channel>('#/channels')
@@ -96,7 +98,9 @@ describe('defineExtension with match and parse', () => {
       match: () => true,
       upgrade: () => ({ upgraded: true }),
       parse: () => ({}),
-      setup: () => ({ strict: true }),
+      setup() {
+        this.setOptions({ strict: true })
+      },
       validate,
     })()
     await adapter.validate(fileURLToPath(new URL('../../package.json', import.meta.url)), { throwOnError: true })
@@ -106,6 +110,30 @@ describe('defineExtension with match and parse', () => {
       options: { strict: true },
       throwOnError: true,
     })
+  })
+
+  it('passes the user options to parse when setup sets none', async () => {
+    const setup = vi.fn()
+    const adapter = defineExtension<AdapterType<'events', Options, Options, Spec>>({
+      kind: 'adapter',
+      meta,
+      match: () => true,
+      setup,
+      parse: ({ options }) => ({ schemas: [ast.factory.createSchema({ type: 'string', name: `${options.prefix}orders` })] }),
+    })({ prefix: 'on-' })
+    const { node } = await adapter.parse({ type: 'data', data: JSON.stringify(spec) })
+
+    expect(node.schemas.map((schema) => schema.name)).toStrictEqual(['on-orders'])
+    expect(setup).toHaveBeenCalledExactlyOnceWith({ prefix: 'on-' }, expect.objectContaining({ options: { prefix: 'on-' } }))
+  })
+
+  it('still passes the options setup returns to parse', async () => {
+    const parse = vi.fn(() => ({}))
+    const adapter = defineExtension<AdapterEvents>({ kind: 'adapter', meta, match: () => true, setup: ({ prefix = 'on-' }) => ({ prefix }), parse })
+
+    await adapter().parse({ type: 'data', data: {} })
+
+    expect(parse).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ options: { prefix: 'on-' } }))
   })
 
   it('awaits the work passed to waitUntil in settle, and the work that adds', async () => {

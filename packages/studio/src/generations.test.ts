@@ -207,7 +207,7 @@ describe('generate', () => {
     const types = defineExtension({
       kind: 'plugin',
       meta: { name: 'types' },
-      setup(options) {
+      setup() {
         addGenerator({
           name: 'types',
           schema(node: ast.SchemaNode, gctx: TemplateContext) {
@@ -217,7 +217,6 @@ describe('generate', () => {
             return null
           },
         })
-        return options
       },
     })({ output: { path: 'types' } }) as unknown as Plugin
     const schemas = [ast.factory.createSchema({ type: 'string', name: 'Name' }), ast.factory.createSchema({ type: 'string', name })]

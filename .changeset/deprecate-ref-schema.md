@@ -2,4 +2,6 @@
 '@kubb/ast': minor
 ---
 
-Add `ast.ref.getTarget(node)`, which gives the schema a ref points at, one step further. Reading `schema` from a ref node is deprecated. The field keeps working and is removed in v6.
+Add `ast.ref.getTarget`, which gives the schema a ref points at.
+
+- Deprecate reading `schema` from a ref node, which works until v6.
