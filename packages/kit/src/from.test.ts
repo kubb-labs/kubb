@@ -112,12 +112,14 @@ describe('from', () => {
     expect(types.response.options(adminOperation).import).toBeNull()
   })
 
-  it('keeps the import of a schema that the current plugin leaves out itself', () => {
+  it('keeps the import of a schema that the current plugin leaves out itself, in the folder its override sets', () => {
     const ctx = createContext()
-    const options = { output: { path: 'models', mode: 'directory' }, exclude: [{ type: 'schemaName', pattern: '^Point$' }] }
+    const rule = { type: 'schemaName', pattern: '^Point$' }
+    const override = [{ ...rule, options: { output: { path: 'shared', mode: 'directory' } } }]
+    const options = { output: { path: 'models', mode: 'directory' }, exclude: [rule], override }
     const leavesOutPoint = { ...ctx, requirePlugin: () => ({ options }) } as unknown as FileContext
 
-    expect(fromIn(leavesOutPoint).resolver.name('Point').import?.path).toBe('/root/src/gen/models/point.ts')
+    expect(fromIn(leavesOutPoint).resolver.name('Point').import?.path).toBe('/root/src/gen/shared/point.ts')
     expect(fromIn(leavesOutPoint, 'plugin-ts').resolver.name('Point').import).toBeNull()
   })
 
