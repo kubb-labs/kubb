@@ -2,6 +2,8 @@
 '@kubb/core': minor
 ---
 
-Remove `createAdapter`, the `build` function of an adapter, and `adapter.sources`. Define an adapter with `match` and `parse` through `defineExtension` from `kubb/kit`. The `parse` of an `Adapter` object must return `{ node, document }`, with `sources` optional, and no longer a bare `InputNode`. `adapter.document` still works.
+Remove `createAdapter`, the `build` function of an adapter, and `adapter.sources`.
 
-Rename the type `AdapterFactoryOptions` to `AdapterType`. The old name is deprecated.
+- Define an adapter with `match` and `parse` through `defineExtension`.
+- Return `{ node, document }` from the `parse` of an `Adapter` object, not a bare `InputNode`.
+- Deprecate the type `AdapterFactoryOptions`. Use `AdapterType`.

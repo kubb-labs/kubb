@@ -2,4 +2,4 @@
 '@kubb/cli': patch
 ---
 
-`kubb validate` warns when it finds a config that does not load. It still validates with `@kubb/adapter-oas`, but the config's adapter and `security` limits do not apply.
+`kubb validate` warns when a config does not load, since its adapter and `security` limits then do not apply.
