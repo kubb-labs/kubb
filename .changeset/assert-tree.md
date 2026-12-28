@@ -3,11 +3,9 @@
 '@kubb/kit': minor
 ---
 
-Add `assertTree` and `snapshotTree` to `kubb/kit`, to check the tree of an adapter and snapshot it.
+Add `assertTree` and `snapshotTree` to `kubb/kit`, to test the tree of an adapter.
 
 ```ts
-const { node } = await adapterCustom().parse({ type: 'path', path: './spec.yaml' })
-
 assertTree(node)
 expect(snapshotTree(node)).toMatchSnapshot()
 ```

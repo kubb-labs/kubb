@@ -4,4 +4,6 @@
 '@kubb/ast': patch
 ---
 
-Add `defineStorage`, `defineRenderer` and `definePrinter`, named like `defineExtension`: `define` describes something Kubb uses later, and `create` returns a finished object. They replace `createStorage`, `createRenderer` and `createPrinter`, which still work, are deprecated, and are removed in v6.
+Add `defineStorage`, `defineRenderer` and `definePrinter`.
+
+- Deprecate `createStorage`, `createRenderer` and `createPrinter`, which work until v6.
