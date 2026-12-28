@@ -64,6 +64,8 @@ v6 types a template's `ctx.printer` as possibly `undefined`, as at runtime witho
 
 A plugin returns one object with its [parts](/docs/5.x/reference/kit/plugins#plugin-parts) from `setup`. The functions below are also deprecated as methods of the setup context, such as `this.addTemplate`, except `setOptions` and `injectFile`. Each build reports one [`KUBB_DEPRECATED`](/docs/5.x/reference/diagnostics#kubb-deprecated) warning per plugin that uses these forms or `definePlugin`.
 
+Kubb reads a returned object as parts when it has `options` or `templates` and every key is the name of a part. If your resolved options look like that, wrap them: `{ options: resolvedOptions }`.
+
 | Deprecated                                              | Return from `setup` instead                                                                              |
 | ------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
 | `return resolvedOptions`, `setOptions(resolvedOptions)` | `options: resolvedOptions`                                                                               |

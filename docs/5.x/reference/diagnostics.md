@@ -223,12 +223,11 @@ Code called a helper such as `defineResolver` or `toFilePath` from `@kubb/core` 
 
 A composable ran outside the hook it needs. The message names it.
 
-| Composable                                                                                 | Runs only in                                                                                       |
-| ------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------- |
-| `useKubb()`, `useConfig()`, `memo`                                                         | A plugin hook: `setup`, `kubb:plugin:setup`, a `hooks` map entry, or a visit hook                  |
-| `useOptions()`                                                                             | `setup` or `kubb:plugin:setup`                                                                     |
-| The deprecated [`kubb/kit` setup functions](/docs/5.x/reference/deprecations#plugin-setup) | `setup` or `kubb:plugin:setup` of a plugin from `kubb/kit`'s `defineExtension`, not `@kubb/core`'s |
-| `file()`, `from()`                                                                         | A generator or a printer factory                                                                   |
+| Composable                         | Runs only in                                                                      |
+| ---------------------------------- | --------------------------------------------------------------------------------- |
+| `useKubb()`, `useConfig()`, `memo` | A plugin hook: `setup`, `kubb:plugin:setup`, a `hooks` map entry, or a visit hook |
+| `useOptions()`                     | `setup` or `kubb:plugin:setup`                                                    |
+| `file()`, `from()`                 | A generator or a printer factory                                                  |
 
 **Fix:** Call it inside that hook, or code it awaits, in a plugin from `kubb/kit`'s `defineExtension`.
 

@@ -85,7 +85,7 @@ resolver.resolveName({ key: ['operation', 'POST', '/containers', 'body'], name: 
 
 ## Reusable resolver parts {#resolver-parts}
 
-A resolver part, such as one namespace or a `file` rule, merges into any plugin's resolver. `defineResolver(part)` types `this` as the full resolver plus the part, with no runtime effect. Name exports `resolver<Name>`. Spread parts into `createResolver`, or return a list from `setup`, such as `resolver: [resolverReactQuery, resolverHook]`, where later parts win per method.
+A resolver part, such as one namespace or a `file` rule, merges into any plugin's resolver. `defineResolver(part)` types `this` as the full resolver plus the part, with no runtime effect. Name exports `resolver<Name>`. Spread parts into `createResolver`, or return a list from `setup`, such as `{ options, resolver: [resolverReactQuery, resolverHook] }`, where later parts win per method.
 
 | Part from `kubb/kit`          | Adds                                                                            |
 | ----------------------------- | ------------------------------------------------------------------------------- |

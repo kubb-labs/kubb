@@ -127,7 +127,7 @@ Type the constant with `satisfies`: `export const pluginZodName = 'plugin-zod' s
 
 ### Provide {#provide}
 
-The `provides` part offers a resolver under a shared name, which a template reads with [`from(name)`](/docs/5.x/reference/kit/templates#from) without naming its plugin: `provides: { types: { resolver: () => getResolver('plugin-types') } }`.
+The `provides` part offers a resolver under a shared name, which a template reads with [`from(name)`](/docs/5.x/reference/kit/templates#from) without naming its plugin: `{ options, provides: { types: { resolver: () => getResolver('plugin-types') } } }`.
 
 - The provider with the highest `priority`, `0` by default, wins. On a tie, the first stays.
 - Kit calls `resolver` once, on first use, so it can call `getResolver`.
