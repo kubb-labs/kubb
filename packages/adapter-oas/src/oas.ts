@@ -14,24 +14,32 @@ export function markLegacyDocument(document: Document): void {
 /**
  * Returns `true` for a document upgraded from Swagger 2.0 or OpenAPI 3.0.
  */
-export function isLegacyDocument(document: Document | undefined): boolean {
-  return !!document && legacyDocuments.has(document)
+export function isLegacyDocument(document: Document): boolean {
+  return legacyDocuments.has(document)
 }
 
 const schemaOrigins = new WeakMap<object, SchemaObject>()
 
 /**
- * Records that `copy` is a rewritten copy of `source`, so {@link isComponentSchema} still finds the component behind it.
+ * Records that `copy` is a rewritten copy of `source`, so {@link isNamedSchema} still finds the schema behind it.
  */
 export function trackSchemaCopy({ copy, source }: { copy: SchemaObject; source: SchemaObject }): void {
   schemaOrigins.set(copy, schemaOrigins.get(source) ?? source)
 }
 
 /**
- * Returns `true` when `schema`, or the schema it was copied from, is the component schema registered under `name`.
+ * Returns `true` when `schema`, or the schema it was copied from, is the one `definitions` holds under `name`.
  */
-export function isComponentSchema({ document, name, schema }: { document: Document; name: string | null | undefined; schema: SchemaObject }): boolean {
-  return !!name && document.components?.schemas?.[name] === (schemaOrigins.get(schema) ?? schema)
+export function isNamedSchema({
+  definitions,
+  name,
+  schema,
+}: {
+  definitions: Record<string, unknown> | undefined
+  name: string | null | undefined
+  schema: SchemaObject
+}): boolean {
+  return !!name && definitions?.[name] === (schemaOrigins.get(schema) ?? schema)
 }
 
 /**
