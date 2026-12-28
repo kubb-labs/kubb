@@ -50,7 +50,7 @@ function intersect(slices: Array<Array<DiscriminatorValue | null>>): Array<Discr
 export function memberValues(node: ast.SchemaNode, propertyName: string, seen = new Set<ast.SchemaNode>()): Array<DiscriminatorValue | null> {
   if (seen.has(node)) return []
   seen.add(node)
-  const target = node.type === 'ref' && node.schema ? node.schema : node
+  const target = ast.ref.getTarget(node) ?? node
   if (target.type === 'union') {
     // Each alternative gets its own copy, so a schema that two of them share still counts for both.
     const values = (target.members ?? []).filter((member) => member.type !== 'null').map((member) => memberValues(member, propertyName, new Set(seen)))
@@ -63,7 +63,7 @@ export function memberValues(node: ast.SchemaNode, propertyName: string, seen = 
 
 // The enum `$ref` a property is typed with, also through a nullable `anyOf` or an `allOf` wrapper.
 function toEnumRef(node: ast.SchemaNode): ast.RefSchemaNode | undefined {
-  if (node.type === 'ref') return node.ref && node.schema?.type === 'enum' ? node : undefined
+  if (node.type === 'ref') return node.ref && ast.ref.getTarget(node)?.type === 'enum' ? node : undefined
   if (node.type === 'intersection') return node.members?.map(toEnumRef).find(Boolean)
   const nonNull = node.type === 'union' ? node.members?.filter((member) => member.type !== 'null') : undefined
 
@@ -87,7 +87,8 @@ export function findEnumMemberOf({
     .flatMap((node) => ast.schema.findProperties({ node, propertyName }))
     .map((property) => toEnumRef(property.schema))
     .find((ref): ref is ast.RefSchemaNode => {
-      const literals = ref?.schema ? ast.schema.getLiterals(ref.schema) : []
+      const target = ast.ref.getTarget(ref)
+      const literals = target ? ast.schema.getLiterals(target) : []
       return values.every((value) => literals.includes(value))
     })
 }

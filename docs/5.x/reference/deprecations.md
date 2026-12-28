@@ -64,6 +64,7 @@ v6 types a template's `ctx.printer` as possibly `undefined`, as at runtime witho
 | `mergeRefWithSchema`                                                  | `ast.ref.mergeSchema`                             |
 | `refName`, `resolveRefName`                                           | `ast.ref.getName`                                 |
 | `resolveRef`                                                          | `ast.ref.getSchema`                               |
+| `RefSchemaNode` `schema` (read)                                       | `ast.ref.getTarget`                               |
 | `collectImportedRefNames`                                             | `ast.graph.getImportedNames`                      |
 | `collectSchemaRefs`                                                   | `ast.graph.getRefNames`                           |
 | `collectUsedSchemaNames`                                              | `ast.graph.getUsedNames`                          |

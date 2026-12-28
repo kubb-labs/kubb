@@ -380,7 +380,9 @@ export type RefSchemaNode = SchemaNodeBase & {
    * The fully-parsed schema this ref resolves to, so its structure (`primitive`, `properties`)
    * can be read without following the reference. Populated during parsing when the
    * definition resolves, `null` when it can't or the ref is circular, and `undefined` when
-   * resolution has not been attempted.
+   * resolution has not been attempted. An adapter still sets it in v5.
+   *
+   * @deprecated Read it with `ast.ref.getTarget`. Removed in Kubb v6.
    */
   schema?: SchemaNode | null
 }

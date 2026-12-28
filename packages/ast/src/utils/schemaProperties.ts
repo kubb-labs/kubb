@@ -1,6 +1,7 @@
 import { memo } from '@internals/utils'
 import type { PropertyNode } from '../nodes/property.ts'
 import type { SchemaNode } from '../nodes/schema.ts'
+import { getTarget } from './refs.ts'
 
 /**
  * Finds every matching property exposed by an object, resolved reference, or intersection.
@@ -49,7 +50,7 @@ function walkSchema(node: SchemaNode, through: 'union' | 'intersection', visit: 
     visited.add(current)
     visit(current)
 
-    if (current.type === 'ref') return walk(current.schema)
+    if (current.type === 'ref') return walk(getTarget(current))
     if (current.type === through) for (const member of current.members ?? []) walk(member)
   }
 

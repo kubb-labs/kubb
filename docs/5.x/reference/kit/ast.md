@@ -151,7 +151,8 @@ const dateSchema = ast.schema.find(root, { follow: ['ref'], predicate: (schema) 
 | Helper                | Returns                                                                  |
 | --------------------- | ------------------------------------------------------------------------ |
 | `ast.ref.getName`     | The target name, `targetName` first. Pass the node, not `node.ref`.      |
-| `ast.ref.getSchema`   | The schema a ref points at, or the node itself                           |
+| `ast.ref.getSchema`   | The schema at the end of a chain of refs, or the node itself             |
+| `ast.ref.getTarget`   | The schema one step further, or `undefined`                              |
 | `ast.ref.isAlias`     | Whether a ref adds nothing and prints as its target name                 |
 | `ast.ref.mergeSchema` | The ref merged with its schema, ref fields such as `description` winning |
 
