@@ -1,9 +1,8 @@
 import { createRenamer, escapePointerToken, memo } from '@internals/utils'
 import { pascalCase } from '@kubb/core'
+import { isReference, type Refs, type SchemaObject } from '@kubb/schema-json'
 import { SCHEMA_REF_PREFIX } from '../constants.ts'
-import { isReference } from '../oas.ts'
-import type { Refs } from '../refs.ts'
-import type { ContentType, Document, SchemaObject } from '../types.ts'
+import type { ContentType, Document } from '../types.ts'
 
 /**
  * The three component sections Kubb reads schemas from.

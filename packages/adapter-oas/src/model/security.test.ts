@@ -1,5 +1,5 @@
+import { createRefs } from '@kubb/schema-json'
 import { describe, expect, it } from 'vitest'
-import { createRefs } from '../refs.ts'
 import type { Document } from '../types.ts'
 import { toAuthRequirements, toAuthSchemes } from './security.ts'
 
@@ -22,7 +22,7 @@ describe('toAuthSchemes', () => {
       shared: { $ref: '#/components/securitySchemes/bearer' },
     }
 
-    expect(toAuthSchemes(schemes, createRefs(documentWith(schemes)))).toStrictEqual([
+    expect(toAuthSchemes(schemes, createRefs({ document: documentWith(schemes) }))).toStrictEqual([
       { name: 'key', description: 'Key', deprecated: true, credential: { type: 'apiKey', in: 'header', name: 'X-Key' } },
       { name: 'bearer', credential: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' } },
       { name: 'oidc', credential: { type: 'openIdConnect', url: 'https://id.example.com' } },
@@ -47,8 +47,8 @@ describe('toAuthSchemes', () => {
       unknown: { type: 'magic' },
     }
 
-    expect(toAuthSchemes(schemes, createRefs(documentWith(schemes)))).toStrictEqual([])
-    expect(toAuthSchemes(undefined, createRefs(documentWith({})))).toStrictEqual([])
+    expect(toAuthSchemes(schemes, createRefs({ document: documentWith(schemes) }))).toStrictEqual([])
+    expect(toAuthSchemes(undefined, createRefs({ document: documentWith({}) }))).toStrictEqual([])
   })
 })
 

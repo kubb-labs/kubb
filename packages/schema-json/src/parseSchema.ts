@@ -1,8 +1,8 @@
 import type { ast } from '@kubb/kit'
-import { enumExtensionKeys, getFormatType } from '../constants.ts'
-import { isBinary, isReference } from '../oas.ts'
-import type { Refs } from '../refs.ts'
-import type { AdapterOas, SchemaObject } from '../types.ts'
+import { enumExtensionKeys, getFormatType } from './constants.ts'
+import { isBinary, isReference } from './schema.ts'
+import type { Refs } from './refs.ts'
+import type { DiscriminatorMode, SchemaObject } from './types.ts'
 import { convertAllOf, convertSingleAllOf } from './converters/allOf.ts'
 import { convertNot } from './converters/not.ts'
 import { convertNarrowedRef, convertRef } from './converters/ref.ts'
@@ -22,7 +22,7 @@ import { convertArray, convertObject, convertTuple } from './converters/structur
 import { convertMultiType, convertUnion } from './converters/union.ts'
 import { createNode } from './node.ts'
 import { isHandledFormat, resolveDateTypeValue } from './schemaShape.ts'
-import type { ParserOptions } from '../parserOptions.ts'
+import type { ParserOptions } from './parserOptions.ts'
 
 /**
  * Recurses into a nested schema. Converters call this instead of capturing the parser closure,
@@ -42,7 +42,7 @@ export type ConvertContext = {
   /** First non-`null` entry of an OAS 3.1 multi-type array, or the plain `type`. */
   type: string | undefined
   options: ParserOptions
-  discriminatorMode: AdapterOas['resolvedOptions']['discriminator']
+  discriminatorMode: DiscriminatorMode
   parse: ParseFn
   /** The named schemas a `$ref` can point at. Without them, a `$ref` that does not resolve stays a reference. */
   definitions: Record<string, unknown> | undefined

@@ -1,9 +1,9 @@
 import { type Diagnostic, Diagnostics } from '@kubb/kit'
 import type { ast } from '@kubb/kit'
+import type { SchemaObject } from '@kubb/schema-json'
 import { describe, expect, it } from 'vitest'
 import { adapterOas } from './adapter.ts'
-import { createRefs } from './refs.ts'
-import type { Document, SchemaObject } from './types.ts'
+import type { Document } from './types.ts'
 
 const petSchema: SchemaObject = { type: 'object', properties: { name: { type: 'string' } } }
 const petNode = { type: 'object', properties: [{ name: 'name', schema: { type: 'string' } }] }
@@ -117,13 +117,6 @@ describe('refs.resolve', () => {
     expect(input.operations.map((operation) => operation.path)).toStrictEqual(['/pets', '/alias'])
   })
 
-  it.each(['#/components/schemas/100%', '#/components/schemas/constructor'])('treats %s as an unresolved ref', ($ref) => {
-    const refs = createRefs(buildDocument({}))
-
-    expect(refs.resolve($ref, { report: false })).toBeNull()
-    expect(() => refs.resolve($ref)).toThrow(`Could not find a definition for ${$ref}.`)
-  })
-
   it('throws when the pointer cannot be resolved outside a build scope', async () => {
     const document = buildDocument({}, { '/pets': { get: { responses: { '200': { $ref: '#/components/responses/Missing' } } } } })
 
@@ -148,36 +141,5 @@ describe('refs.derefKeepingRef', () => {
     const { node: input } = await adapterOas({ validate: false }).parse({ type: 'data', data: document })
 
     expect(input.operations[0]?.requestBody?.content?.[0]?.schema).toMatchObject({ type: 'ref', ref: $ref, ...expected })
-  })
-})
-
-describe('refs.resolveNode', () => {
-  const ref = '#/components/schemas/Pet'
-  const node = { type: 'string' } as ast.SchemaNode
-
-  it('throws an error from the converter instead of returning null', () => {
-    const refs = createRefs(buildDocument({}))
-
-    expect(() =>
-      refs.resolveNode(ref, () => {
-        throw new TypeError('converter bug')
-      }),
-    ).toThrow('converter bug')
-  })
-
-  it('ends the cycle guard when the converter throws, so the next call parses the ref', () => {
-    const refs = createRefs(buildDocument({}))
-    const parse = (): ast.SchemaNode => {
-      throw new TypeError('converter bug')
-    }
-
-    expect(() => refs.resolveNode(ref, parse)).toThrow()
-    expect(refs.resolveNode(ref, () => node)).toBe(node)
-  })
-
-  it('returns null for a missing ref outside a build', () => {
-    const refs = createRefs(buildDocument({}))
-
-    expect(refs.resolveNode('#/components/schemas/Missing', () => node)).toBeNull()
   })
 })

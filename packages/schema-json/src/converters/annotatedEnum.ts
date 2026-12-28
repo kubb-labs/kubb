@@ -1,6 +1,6 @@
 import type { ast } from '@kubb/kit'
-import { metaDataKeys } from '../../constants.ts'
-import type { SchemaObject } from '../../types.ts'
+import { metaDataKeys } from '../constants.ts'
+import type { SchemaObject } from '../types.ts'
 import { createNode } from '../node.ts'
 import type { ConvertContext } from '../parseSchema.ts'
 

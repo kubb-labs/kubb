@@ -339,6 +339,9 @@ importers:
       '@kubb/kit':
         specifier: workspace:*
         version: link:../kit
+      '@kubb/schema-json':
+        specifier: workspace:*
+        version: link:../schema-json
       '@readme/openapi-parser':
         specifier: ^12.0.3
         version: 12.0.3(@scalar/openapi-types@0.9.10)
@@ -349,9 +352,6 @@ importers:
       '@internals/utils':
         specifier: workspace:*
         version: link:../../internals/utils
-      '@types/json-schema':
-        specifier: ^7.0.15
-        version: 7.0.15
       js-yaml:
         specifier: 'catalog:'
         version: 5.6.1
@@ -606,6 +606,22 @@ importers:
       tsdown:
         specifier: 'catalog:'
         version: 0.23.11(typescript@7.1.2)
+
+  packages/schema-json:
+    dependencies:
+      '@kubb/kit':
+        specifier: workspace:*
+        version: link:../kit
+    devDependencies:
+      '@internals/utils':
+        specifier: workspace:*
+        version: link:../../internals/utils
+      '@types/json-schema':
+        specifier: ^7.0.15
+        version: 7.0.15
+      openapi-types:
+        specifier: ^13.1.1
+        version: 13.1.1
 
   packages/studio:
     dependencies:

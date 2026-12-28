@@ -1,8 +1,8 @@
 import { ast } from '@kubb/kit'
 import { describe, expect, it } from 'vitest'
-import { createSchemaParser } from '../../schemaParser.ts'
-import { createRefs } from '../../refs.ts'
-import type { Document, SchemaObject } from '../../types.ts'
+import { createSchemaParser } from './schemaParser.ts'
+import { createRefs } from './refs.ts'
+import type { SchemaObject } from './types.ts'
 import {
   extractDiscriminatedAllOfMembers,
   findDiscriminators,
@@ -14,8 +14,8 @@ import {
 } from './preserve.ts'
 
 function setup(schemas: Record<string, unknown>) {
-  const document = { openapi: '3.1.0', info: { title: 'Pets', version: '1' }, paths: {}, components: { schemas } } as Document
-  const refs = createRefs(document)
+  const document = { components: { schemas } }
+  const refs = createRefs({ document, schemaPrefix: '#/components/schemas/' })
   return { refs, parse: createSchemaParser({ refs, definitions: schemas }).parse }
 }
 
@@ -47,22 +47,24 @@ describe('getDefaultMappingRef', () => {
     { defaultMapping: '#/components/schemas/Other', expected: '#/components/schemas/Other' },
     { defaultMapping: undefined, expected: undefined },
   ])('reads $defaultMapping as $expected', ({ defaultMapping, expected }) => {
-    expect(getDefaultMappingRef({ propertyName: 'kind', defaultMapping })).toBe(expected)
+    expect(getDefaultMappingRef({ discriminator: { propertyName: 'kind', defaultMapping }, refs: setup({}).refs })).toBe(expected)
   })
 })
 
 describe('findDiscriminators', () => {
+  const { refs } = setup({})
+
   it('returns every key that maps to the ref', () => {
     const mapping = { dog: '#/components/schemas/Dog', cat: '#/components/schemas/Cat', hound: '#/components/schemas/Dog' }
 
-    expect(findDiscriminators({ mapping, ref: '#/components/schemas/Dog' })).toStrictEqual(['dog', 'hound'])
-    expect(findDiscriminators({ mapping, ref: undefined })).toStrictEqual([])
+    expect(findDiscriminators({ mapping, ref: '#/components/schemas/Dog', refs })).toStrictEqual(['dog', 'hound'])
+    expect(findDiscriminators({ mapping, ref: undefined, refs })).toStrictEqual([])
   })
 
   it('reads a bare schema name in the mapping as a component ref', () => {
     const mapping = { dog: 'Dog', cat: '#/components/schemas/Cat' }
 
-    expect(findDiscriminators({ mapping, ref: '#/components/schemas/Dog' })).toStrictEqual(['dog'])
+    expect(findDiscriminators({ mapping, ref: '#/components/schemas/Dog', refs })).toStrictEqual(['dog'])
   })
 })
 

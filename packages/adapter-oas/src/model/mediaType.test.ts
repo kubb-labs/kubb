@@ -1,6 +1,6 @@
+import { createRefs, type SchemaObject } from '@kubb/schema-json'
 import { describe, expect, it } from 'vitest'
-import { createRefs } from '../refs.ts'
-import type { Document, MediaTypeObject, SchemaObject } from '../types.ts'
+import type { Document, MediaTypeObject } from '../types.ts'
 import { getItemSchema, getItemShape, isStream } from './mediaType.ts'
 
 function documentWith(openapi: string, schemas: Record<string, unknown> = {}): Document {
@@ -22,7 +22,7 @@ describe('isStream', () => {
 describe('getItemSchema', () => {
   it('applies keywords next to a $ref to the referenced event, and keeps a plain $ref as it is', () => {
     const document = documentWith('3.2.0', { Event: { type: 'object', properties: { data: { type: 'string' } } } })
-    const refs = createRefs(document)
+    const refs = createRefs({ document })
     const read = (itemSchema: unknown) => getItemSchema({ contentType: 'text/event-stream', mediaType: { itemSchema } as MediaTypeObject, refs, document })
 
     expect(read({ $ref: '#/components/schemas/Event', description: 'An event' })).toStrictEqual({ $ref: '#/components/schemas/Event', description: 'An event' })
@@ -40,7 +40,7 @@ describe('getItemShape', () => {
     Event: { allOf: [{ $ref: '#/components/schemas/Base' }, { properties: { data: { type: 'string' } } }] },
     Loop: { allOf: [{ $ref: '#/components/schemas/Loop' }] },
   })
-  const refs = createRefs(document)
+  const refs = createRefs({ document })
 
   it.each([
     { title: 'an allOf event behind a $ref', schema: { $ref: '#/components/schemas/Event' }, expected: 'event' },

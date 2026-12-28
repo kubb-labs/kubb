@@ -73,12 +73,12 @@
   "dependencies": {
     "@kubb/core": "workspace:*",
     "@kubb/kit": "workspace:*",
+    "@kubb/schema-json": "workspace:*",
     "@readme/openapi-parser": "^12.0.3",
     "@scalar/openapi-upgrader": "^0.5.10"
   },
   "devDependencies": {
     "@internals/utils": "workspace:*",
-    "@types/json-schema": "^7.0.15",
     "js-yaml": "catalog:",
     "openapi-types": "^13.1.1"
   },
@@ -86,7 +86,6 @@
     "node": ">=22.22"
   },
   "inlinedDependencies": {
-    "@types/json-schema": "7.0.15",
     "openapi-types": "13.1.1"
   }
 }

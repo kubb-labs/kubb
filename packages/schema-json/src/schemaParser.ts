@@ -1,13 +1,13 @@
 import { ast } from '@kubb/kit'
 import { arrayKeywords, DEFAULT_PARSER_OPTIONS } from './constants.ts'
-import { isAnnotationMember } from './emit/converters/allOf.ts'
-import { acceptAnyValue } from './emit/converters/not.ts'
-import { createNode } from './emit/node.ts'
-import { type ConvertContext, type ParseFn, schemaRules } from './emit/parseSchema.ts'
-import { flattenSchema } from './emit/schemaShape.ts'
-import { isNullable, trackSchemaCopy } from './oas.ts'
+import { isAnnotationMember } from './converters/allOf.ts'
+import { acceptAnyValue } from './converters/not.ts'
+import { createNode } from './node.ts'
+import { type ConvertContext, type ParseFn, schemaRules } from './parseSchema.ts'
+import { flattenSchema } from './schemaShape.ts'
+import { isNullable, trackSchemaCopy } from './schema.ts'
 import type { Refs } from './refs.ts'
-import type { AdapterOas, SchemaObject } from './types.ts'
+import type { DiscriminatorMode, SchemaObject } from './types.ts'
 import type { ParserOptions } from './parserOptions.ts'
 
 /**
@@ -33,12 +33,12 @@ export type SchemaParserOptions = {
   renames?: ReadonlyMap<string, string>
   options?: Partial<ParserOptions>
   /**
-   * The adapter's `discriminator` option. In `'preserve'` mode, a union member whose schema already
+   * How a `discriminator` is read. In `'preserve'` mode, a union member whose schema already
    * pins the discriminator to its mapped values stays whole.
    *
    * @default 'preserve'
    */
-  discriminatorMode?: AdapterOas['resolvedOptions']['discriminator']
+  discriminatorMode?: DiscriminatorMode
 }
 
 /**
@@ -65,7 +65,7 @@ export class SchemaParser {
   readonly #refs: Refs
   readonly #renames: ReadonlyMap<string, string> | undefined
   readonly #options: ParserOptions
-  readonly #discriminatorMode: AdapterOas['resolvedOptions']['discriminator']
+  readonly #discriminatorMode: DiscriminatorMode
   // The key lists of the presence checks `#requireKeys` builds, so two entries that check the same keys compare equal.
   readonly #presenceKeys = new WeakMap<ast.SchemaNode, string>()
 
@@ -79,7 +79,7 @@ export class SchemaParser {
   }
 
   /**
-   * Converts one OpenAPI schema into a `SchemaNode`, through the first matching rule of `schemaRules`.
+   * Converts one schema into a `SchemaNode`, through the first matching rule of `schemaRules`.
    */
   parse: ParseFn = ({ schema, name }) => {
     const options = this.#options

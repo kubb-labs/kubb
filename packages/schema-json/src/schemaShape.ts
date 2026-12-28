@@ -1,7 +1,7 @@
-import { getFormatType, specialCasedFormats, structuralKeys } from '../constants.ts'
-import { isReference } from '../oas.ts'
-import type { ReferenceObject, SchemaObject } from '../types.ts'
-import type { DateOnlyTypeValue, DateTimeTypeValue, ParserOptions } from '../parserOptions.ts'
+import { getFormatType, specialCasedFormats, structuralKeys } from './constants.ts'
+import { isReference } from './schema.ts'
+import type { ReferenceObject, SchemaObject } from './types.ts'
+import type { DateOnlyTypeValue, DateTimeTypeValue, ParserOptions } from './parserOptions.ts'
 
 /**
  * Whether `format` maps to a dedicated type; `false` is what `KUBB_UNSUPPORTED_FORMAT` flags.

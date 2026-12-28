@@ -1,6 +1,6 @@
-import { isReference } from '../../oas.ts'
-import type { Refs } from '../../refs.ts'
-import type { ReferenceObject, SchemaObject } from '../../types.ts'
+import { isReference } from '../schema.ts'
+import type { Refs } from '../refs.ts'
+import type { ReferenceObject, SchemaObject } from '../types.ts'
 
 /**
  * Collects property schemas from all `allOf` members and outer schema properties,

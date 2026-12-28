@@ -26,6 +26,7 @@ export {
 export { isPublicAddress } from './publicAddress.ts'
 export type { DownloadOptions } from './download.ts'
 export { createPublicLookup, download, isNotPublicAddressError } from './download.ts'
+export { pickStrings } from './pickStrings.ts'
 export type { PossiblePromise } from './promise.ts'
 export { inParallel, memo, wait } from './promise.ts'
 export { retryAfterMs } from './retryAfter.ts'

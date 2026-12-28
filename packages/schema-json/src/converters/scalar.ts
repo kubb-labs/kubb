@@ -1,7 +1,7 @@
 import { ast, Diagnostics } from '@kubb/kit'
-import { SCHEMA_REF_PREFIX, enumDescriptionKeys, enumExtensionKeys, getFormatType, numericFormats } from '../../constants.ts'
-import { isNamedSchema, pickExtensions } from '../../oas.ts'
-import type { SchemaObject } from '../../types.ts'
+import { enumDescriptionKeys, enumExtensionKeys, getFormatType, numericFormats } from '../constants.ts'
+import { isNamedSchema, pickExtensions } from '../schema.ts'
+import type { SchemaObject } from '../types.ts'
 import { createNode } from '../node.ts'
 import type { ConvertContext } from '../parseSchema.ts'
 import { resolveDateTypeValue } from '../schemaShape.ts'
@@ -325,7 +325,7 @@ export function inferType(schema: SchemaObject): 'string' | 'number' | undefined
  * `KUBB_INFERRED_TYPE` naming the schema.
  */
 export function convertInferred(context: ConvertContext): ast.SchemaNode {
-  const { schema, name, definitions } = context
+  const { schema, name, definitions, refs } = context
   const type = inferType(schema) ?? 'string'
   const isNamed = isNamedSchema({ definitions, name, schema })
   const subject = isNamed ? `Schema "${name}"` : name ? `Inline schema "${name}"` : 'An inline schema'
@@ -335,7 +335,7 @@ export function convertInferred(context: ConvertContext): ast.SchemaNode {
     severity: 'warning',
     message: `${subject} has no \`type\`, so Kubb reads it as a ${type} from its keywords.`,
     help: `Add \`type: ${type}\` to the schema.`,
-    ...(isNamed && { location: { kind: 'schema', pointer: `${SCHEMA_REF_PREFIX}${name}` } }),
+    ...(isNamed && { location: { kind: 'schema', pointer: `${refs.schemaPrefix}${name}` } }),
   })
 
   return type === 'string' ? convertString(context) : convertNumeric(context, 'number')

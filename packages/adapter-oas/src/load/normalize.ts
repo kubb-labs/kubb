@@ -2,7 +2,8 @@ import { getErrorMessage, namedMapKeys, readPointer, toError } from '@internals/
 import { Diagnostics } from '@kubb/kit'
 import type { DiagnosticLocation } from '@kubb/core'
 import { upgrade } from '@scalar/openapi-upgrader'
-import { isReference, markLegacyDocument } from '../oas.ts'
+import { isReference } from '@kubb/schema-json'
+import { markLegacyDocument } from '../oas.ts'
 import type { Document } from '../types.ts'
 import type { SpecError, ValidationErrors, WorkerResult } from './validateSpec.ts'
 
