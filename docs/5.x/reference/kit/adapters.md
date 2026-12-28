@@ -119,7 +119,7 @@ export const adapterEvents = defineExtension({
 - Pass `pointer`, the place of the schema in the spec, and Kubb shows the line of a problem.
 - A taken name gets a number, such as `Pet2`, and every reference follows. A JSON Schema that is only a `$ref` to a named schema gets no second name.
 - List the places of named schemas, such as `#/components/schemas`, in `definitions` of `jsonSchema`. Kubb then adds a schema from there as soon as a `$ref` points to it. A `$ref` to any other place is read where it is used.
-- A schema that `parse` returns replaces an added one with the same name.
+- A schema that `parse` returns replaces an added one with the same name. A reference that `add` returned before keeps the schema it was made with.
 - To let users change how schemas are read, return `dateType`, `integerType`, `unknownType`, `emptySchemaType` or `enumSuffix` from `setup`. They work like the [options of the OpenAPI adapter](/extensions/kubb-labs/adapter-oas).
 
 ### Rules {#rules}

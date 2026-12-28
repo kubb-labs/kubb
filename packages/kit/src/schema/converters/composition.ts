@@ -472,30 +472,58 @@ function inheritScalarType(members: Array<unknown>, { schema, type }: Pick<Conve
  * Converts a `oneOf` / `anyOf` schema into a `UnionSchemaNode`. With `discriminators`, each member gets its value of the
  * property the schema names.
  */
-export function convertUnion(context: ConvertContext, discriminators?: DiscriminatorConfig): ast.SchemaNode {
-  if (context.schema.enum?.length) {
-    const { enum: values, ...union } = context.schema
-    // A sibling `enum` restricts the union too.
-    const enumSchema: SchemaObject = { type: union.type, enum: values }
-    const members = [convertUnion({ ...context, schema: union }, discriminators), context.parse({ schema: enumSchema })]
-    return createNode(context, { type: ast.schema.types.intersection, members })
+// A sibling `enum` restricts the union too.
+function convertEnumUnion(context: ConvertContext, discriminators?: DiscriminatorConfig): ast.SchemaNode {
+  const { enum: values, ...union } = context.schema
+  const enumSchema: SchemaObject = { type: union.type, enum: values }
+  const members = [convertUnion({ ...context, schema: union }, discriminators), context.parse({ schema: enumSchema })]
+
+  return createNode(context, { type: ast.schema.types.intersection, members })
+}
+
+// The members of `oneOf` and `anyOf`. A discriminator without a property name still adds its default member.
+function getUnionMembers(schema: SchemaObject, discriminators?: DiscriminatorConfig): Array<unknown> {
+  const members: Array<unknown> = [...(schema.oneOf ?? []), ...(schema.anyOf ?? [])]
+  const defaultRef = discriminators && getDiscriminator(schema, discriminators)?.defaultRef
+  if (!defaultRef || members.some((member) => isReference(member) && member.$ref === defaultRef)) return members
+
+  return [...members, { $ref: defaultRef }]
+}
+
+// The union next to the properties its members share, and to the required properties that no member declares.
+function withSharedProperties({
+  context,
+  unionNode,
+  sharedPropertiesNode,
+  missingRequired,
+}: {
+  context: ConvertContext
+  unionNode: ast.SchemaNode
+  sharedPropertiesNode: ast.SchemaNode | undefined
+  missingRequired: Array<string>
+}): ast.SchemaNode {
+  const requiredProperties = missingRequired.map((name) =>
+    ast.factory.createProperty({ name, required: true, schema: ast.factory.createSchema({ type: ast.schema.types.unknown }) }),
+  )
+  const siblings = sharedPropertiesNode ? [sharedPropertiesNode] : []
+  if (requiredProperties.length) {
+    siblings.push(ast.factory.createSchema({ type: ast.schema.types.object, properties: requiredProperties }))
   }
+  if (!siblings.length) return unionNode
+
+  return createNode(context, { type: ast.schema.types.intersection, members: [unionNode, ...siblings] })
+}
+
+export function convertUnion(context: ConvertContext, discriminators?: DiscriminatorConfig): ast.SchemaNode {
+  if (context.schema.enum?.length) return convertEnumUnion(context, discriminators)
   // A list with a discriminator stays a union.
   const annotatedEnum = discriminators && discriminators.keyword in context.schema ? undefined : convertAnnotatedEnum(context)
   if (annotatedEnum) return annotatedEnum
   const { schema, name, nullable, defaultValue, parse, refs } = context
   const ctx = { schema, name, nullable, defaultValue }
   const discriminator = discriminators && getNamedDiscriminator(schema, discriminators)
-  const declaredMembers = [...(schema.oneOf ?? []), ...(schema.anyOf ?? [])]
-  // A discriminator without a property name still adds its default member.
-  const defaultRef = discriminators && getDiscriminator(schema, discriminators)?.defaultRef
-  const allMembers =
-    defaultRef && !declaredMembers.some((member) => isReference(member) && member.$ref === defaultRef)
-      ? [...declaredMembers, { $ref: defaultRef }]
-      : declaredMembers
-  const unionMembers = resolveUnionMembers(inheritScalarType(allMembers, context), schema.properties ?? {})
+  const unionMembers = resolveUnionMembers(inheritScalarType(getUnionMembers(schema, discriminators), context), schema.properties ?? {})
   const strategy: 'one' | 'any' = schema.oneOf ? 'one' : 'any'
-  const explicitDiscriminatorPropertyName = discriminator?.propertyName
   // The discriminator belongs to the union, not to the properties its members share.
   const unionKeys = ['oneOf', 'anyOf', discriminators?.keyword]
   const memberBaseSchema = Object.fromEntries(Object.entries(schema).filter(([key]) => !unionKeys.includes(key)))
@@ -517,22 +545,10 @@ export function convertUnion(context: ConvertContext, discriminators?: Discrimin
       type: ast.schema.types.union,
       strategy,
       members,
-      discriminatorPropertyName: explicitDiscriminatorPropertyName ?? ast.schema.inferDiscriminator(members),
+      discriminatorPropertyName: discriminator?.propertyName ?? ast.schema.inferDiscriminator(members),
     })
 
-    const requiredProperties = missingRequired.map((name) =>
-      ast.factory.createProperty({ name, required: true, schema: ast.factory.createSchema({ type: ast.schema.types.unknown }) }),
-    )
-    const siblings = sharedPropertiesNode ? [sharedPropertiesNode] : []
-    if (requiredProperties.length) {
-      siblings.push(ast.factory.createSchema({ type: ast.schema.types.object, properties: requiredProperties }))
-    }
-
-    if (!siblings.length) {
-      return unionNode
-    }
-
-    return createNode(ctx, { type: ast.schema.types.intersection, members: [unionNode, ...siblings] })
+    return withSharedProperties({ context, unionNode, sharedPropertiesNode, missingRequired })
   }
 
   const members = unionMembers.map((s) => parse({ schema: s as SchemaObject, name }))
@@ -540,7 +556,7 @@ export function convertUnion(context: ConvertContext, discriminators?: Discrimin
     type: ast.schema.types.union,
     strategy,
     members,
-    discriminatorPropertyName: explicitDiscriminatorPropertyName ?? ast.schema.inferDiscriminator(members),
+    discriminatorPropertyName: ast.schema.inferDiscriminator(members),
   })
 
   return ast.macro.apply(unionNode, [macroDedupeUnion], { depth: 'shallow' })
