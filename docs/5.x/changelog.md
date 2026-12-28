@@ -11,6 +11,12 @@ outline: 2
 
 ## v5.45.0 — Unreleased
 
+### @kubb/core
+
+#### Bug Fixes
+
+- The `duration` of a plugin, in `kubb:plugin:end` and in the `--verbose` timings, covers only its own hooks. Before, every plugin reported about the time of all plugins together. ([#5101](https://github.com/kubb-labs/kubb/pull/5101))
+
 ### @kubb/kit
 
 #### Features
