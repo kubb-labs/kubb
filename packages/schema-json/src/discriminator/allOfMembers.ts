@@ -1,77 +1,40 @@
 import { isDiscriminator, isReference } from '../schema.ts'
-import { findDiscriminators, getDefaultMappingRef, getDiscriminator, getMappingKeys, toMappingRef } from './mapping.ts'
+import { findDiscriminators, getDefaultMappingRef, getDiscriminator, getMappingKeys } from './mapping.ts'
 import { type DiscriminatorValue, propertyTypeOf, typedKeys } from './property.ts'
 import type { Refs } from '../refs.ts'
 import type { DiscriminatorObject, ReferenceObject, SchemaObject } from '../types.ts'
 
+type Discriminant = { propertyName: string; values: Array<DiscriminatorValue> }
+
 /**
- * Reads the discriminator property type from the parent, then from the child when the parent declares none.
+ * Lists the mapping keys that lead to `childRef`, plus the keys of the discriminators nested below it.
  */
-function discriminantTypeOf({ deref, propertyName, childRef, refs }: { deref: SchemaObject; propertyName: string; childRef: string; refs: Refs }): unknown {
-  return propertyTypeOf({ schema: deref, propertyName, refs }) ?? propertyTypeOf({ schema: { $ref: childRef }, propertyName, refs })
+function getOwnKeys({ discriminator, childRef, refs }: { discriminator: DiscriminatorObject; childRef: string; refs: Refs }): Array<string> {
+  const { propertyName, mapping } = discriminator
+  const own = findDiscriminators({ mapping, ref: childRef, refs }).map((key) => [key, childRef])
+
+  return [...new Set(getMappingKeys({ discriminator: { propertyName, mapping: Object.fromEntries(own) }, refs }))]
 }
 
 /**
- * Reads the values a plain discriminated parent maps to `childRef`, or `undefined` when none map to it.
+ * Gives the mapping keys the type of the discriminator property, read from the parent, then from the child when the parent declares none.
  */
-function ownDiscriminantValues({
-  deref,
-  discriminator,
+function toDiscriminant({
+  parent,
+  propertyName,
   childRef,
+  keys,
   refs,
 }: {
-  deref: SchemaObject
-  discriminator: DiscriminatorObject
+  parent: SchemaObject
+  propertyName: string
   childRef: string
+  keys: Array<string>
   refs: Refs
-}): { propertyName: string; values: Array<DiscriminatorValue> } | undefined {
-  const own = Object.entries(discriminator.mapping ?? {}).filter(([, value]) => toMappingRef({ value, refs }) === childRef)
-  const keys = getMappingKeys({ discriminator: { propertyName: discriminator.propertyName, mapping: Object.fromEntries(own) }, refs })
-  if (!keys.length) return undefined
+}): Discriminant {
+  const propertyType = propertyTypeOf({ schema: parent, propertyName, refs }) ?? propertyTypeOf({ schema: { $ref: childRef }, propertyName, refs })
 
-  const { propertyName } = discriminator
-  const propertyType = discriminantTypeOf({ deref, propertyName, childRef, refs })
-
-  return { propertyName, values: typedKeys({ keys: [...new Set(keys)], propertyType }) }
-}
-
-/**
- * Pairs the values a child maps to with the property type, read from the parent and then from the child.
- */
-function mappedDiscriminantValues({
-  deref,
-  discriminator,
-  childRef,
-  values,
-  refs,
-}: {
-  deref: SchemaObject
-  discriminator: DiscriminatorObject
-  childRef: string
-  values: Array<string>
-  refs: Refs
-}): { propertyName: string; values: Array<DiscriminatorValue> } {
-  const { propertyName } = discriminator
-  const propertyType = discriminantTypeOf({ deref, propertyName, childRef, refs })
-
-  return { propertyName, values: typedKeys({ keys: values, propertyType }) }
-}
-
-/**
- * Whether a `oneOf`/`anyOf` parent is replaced by the child's discriminant: when the child matched, or the union lists the child.
- */
-function isReplacedParent({
-  parentUnion,
-  childRef,
-  matched,
-}: {
-  parentUnion: ReadonlyArray<unknown> | undefined
-  childRef: string
-  matched: boolean
-}): boolean {
-  if (!parentUnion) return false
-
-  return matched || parentUnion.some((member) => isReference(member) && member.$ref === childRef)
+  return { propertyName, values: typedKeys({ keys, propertyType }) }
 }
 
 /**
@@ -127,32 +90,35 @@ export function extractDiscriminatedAllOfMembers({
   narrowBase?: boolean
 }): {
   members: Array<SchemaObject | ReferenceObject>
-  discriminantValues: Array<{ propertyName: string; values: Array<DiscriminatorValue> }>
+  discriminantValues: Array<Discriminant>
 } {
-  const discriminantValues: Array<{ propertyName: string; values: Array<DiscriminatorValue> }> = []
+  const discriminantValues: Array<Discriminant> = []
 
   const members = allOfMembers.filter((item) => {
     if (!isReference(item) || !name) return true
-    const deref = refs.resolve<SchemaObject>(item.$ref, { report: false })
-    const discriminator = deref && getDiscriminator(deref)
-    const parentUnion = deref?.oneOf ?? deref?.anyOf
-    if (!deref || !discriminator) return true
+    const parent = refs.resolve<SchemaObject>(item.$ref, { report: false })
+    const discriminator = parent && getDiscriminator(parent)
+    if (!parent || !discriminator) return true
 
+    const { propertyName, mapping } = discriminator
     const childRef = `${refs.schemaPrefix}${name}`
-    if (isDiscriminator(deref) && !parentUnion) {
-      const own = narrowBase ? ownDiscriminantValues({ deref, discriminator, childRef, refs }) : undefined
-      if (own) discriminantValues.push(own)
+    const union = parent.oneOf ?? parent.anyOf
+    if (isDiscriminator(parent) && !union) {
+      const keys = narrowBase ? getOwnKeys({ discriminator, childRef, refs }) : []
+      if (keys.length) discriminantValues.push(toDiscriminant({ parent, propertyName, childRef, keys, refs }))
 
       return true
     }
 
     // The default child accepts every value outside `mapping`, so it drops the parent like a mapped child but gets no discriminant.
     const isDefault = childRef === getDefaultMappingRef({ discriminator, refs })
-    const values = isDefault ? [] : findDiscriminators({ mapping: discriminator.mapping, ref: childRef, refs })
-    if (values.length) discriminantValues.push(mappedDiscriminantValues({ deref, discriminator, childRef, values, refs }))
+    const keys = isDefault ? [] : findDiscriminators({ mapping, ref: childRef, refs })
+    if (keys.length) discriminantValues.push(toDiscriminant({ parent, propertyName, childRef, keys, refs }))
 
     // Only a `oneOf`/`anyOf` parent is replaced by its discriminant; any other parent stays in the intersection.
-    return !isReplacedParent({ parentUnion, childRef, matched: isDefault || values.length > 0 })
+    if (!union) return true
+    const isChild = isDefault || keys.length > 0 || union.some((member) => isReference(member) && member.$ref === childRef)
+    return !isChild
   })
 
   return { members, discriminantValues }
