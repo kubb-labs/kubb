@@ -118,9 +118,10 @@ describe('setup of a plugin', () => {
         },
       },
     })
+    const macroOnly = defineExtension({ kind: 'plugin', meta: { name: 'plugin-macro' }, setup: () => addMacro({ name: 'one' }) })
     const core = coreDefineExtension({ kind: 'plugin', meta: { name: 'plugin-core' }, setup })
 
-    const { driver, problems } = await build(old(), core())
+    const { driver, problems } = await build(old(), macroOnly(), core())
 
     expect(driver.plugins.get('plugin-core')?.options).toMatchObject({ label: 'on' })
     expect(problems).toStrictEqual([
@@ -129,6 +130,7 @@ describe('setup of a plugin', () => {
         message: 'Plugin "plugin-example" uses APIs that Kubb v6 removes: `definePlugin`, `setOptions`, `injectFile`, `addMacro`.',
         help: expect.stringContaining('To fix the plugin itself, define it with `defineExtension`, and return `{ options, macros, files }` from `setup`.'),
       }),
+      expect.objectContaining({ plugin: 'plugin-macro', help: expect.stringContaining('return `{ options, macros }` from `setup`.') }),
     ])
   })
 })

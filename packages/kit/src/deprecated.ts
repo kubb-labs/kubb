@@ -152,6 +152,8 @@ export function reportDeprecatedForms({ plugin: { name, meta }, memo }: PluginSc
 
   const used = [...forms]
   const parts = new Set(used.flatMap((form) => (form === 'definePlugin' ? [] : form === 'returnedOptions' ? ['options'] : [replacements[form]])))
+  // Kubb reads the returned object as parts only when it has `options` or `templates`.
+  if (parts.size > 0 && !parts.has('templates')) parts.add('options')
   const fixes = [
     forms.has('definePlugin') && 'define it with `defineExtension`',
     forms.has('addGenerator') && 'turn its generators into templates with `defineTemplate`',
