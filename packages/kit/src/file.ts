@@ -3,7 +3,7 @@ import { Diagnostics, type Filter, type Group, type KubbContext, type Output, ty
 import type { Resolver } from './resolver/resolver.ts'
 import { type RegisteredTemplate, slot } from './composables.ts'
 import type { PrinterContext } from './types.ts'
-import type { VisitState } from './visitor.ts'
+import type { Resolved, VisitState } from './visitor.ts'
 
 export type FileContext = Pick<
   PrinterContext,
@@ -47,7 +47,7 @@ export type LocationOptions = {
   override?: Array<Override<LocationOptions>>
 }
 
-type SchemaContext = Pick<FileContext, 'memo' | 'plugin' | 'schemas'>
+export type SchemaContext = Pick<FileContext, 'memo' | 'plugin' | 'schemas'>
 
 /**
  * The document's schemas by name.
@@ -57,14 +57,14 @@ export function documentSchemas(ctx: Pick<SchemaContext, 'memo' | 'schemas'>): R
 }
 
 /**
- * The options a plugin writes `schema` with, as its walk decided them before the first template ran. `null` for a schema of
- * the document that the walk left out. `undefined` when the walk does not know the schema, when the plugin writes no
- * schemas, or when its walk failed or did not start yet.
+ * The schema a plugin writes for `schema`, after its macros, and the options it uses, as its walk decided them before the
+ * first template ran. `null` for a schema of the document that the walk left out. `undefined` when the walk does not know
+ * the schema, when the plugin writes no schemas, or when its walk failed or did not start yet.
  *
  * A plugin reads its own schemas by their name after its macros. Other plugins see the document, so for them the name in
  * the document comes first.
  */
-export function walkedSchemaOptions({
+export function walkedSchema({
   ctx,
   plugin,
   schema,
@@ -72,19 +72,19 @@ export function walkedSchemaOptions({
   ctx: SchemaContext
   plugin: string
   schema: SchemaNode | string
-}): LocationOptions | null | undefined {
+}): Resolved<SchemaNode> | null | undefined {
   const state = ctx.memo.get(slot.visit(plugin)) as VisitState | undefined
   if (!state?.templates.Schema.length || state.failed) return undefined
 
   const { document, renamed } = ctx.memo(slot.walkedSchemas(plugin), () => {
-    const document = new Map<SchemaNode | string, LocationOptions>()
-    const renamed = new Map<string, LocationOptions>()
+    const document = new Map<SchemaNode | string, Resolved<SchemaNode>>()
+    const renamed = new Map<string, Resolved<SchemaNode>>()
     for (const [node, resolved] of state.schemas) {
       if (resolved instanceof Error) continue
-      const { transformedNode, options } = resolved
-      document.set(node, options)
-      if (node.name) document.set(node.name, options)
-      if (transformedNode.name) renamed.set(transformedNode.name, options)
+      const { name } = resolved.transformedNode
+      document.set(node, resolved)
+      if (node.name) document.set(node.name, resolved)
+      if (name) renamed.set(name, resolved)
     }
 
     return { document, renamed }
@@ -111,8 +111,8 @@ export function resolvePluginOptions({
   plugin: PluginName
 }): LocationOptions | null {
   if (node.kind === 'Schema' && node.name) {
-    const walked = walkedSchemaOptions({ ctx, plugin, schema: node })
-    if (walked !== undefined) return walked
+    const walked = walkedSchema({ ctx, plugin, schema: node })
+    if (walked !== undefined) return walked && walked.options
   }
 
   const base = ctx.requirePlugin(plugin).options as LocationOptions

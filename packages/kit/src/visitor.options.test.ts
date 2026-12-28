@@ -304,13 +304,13 @@ describe('files that import a schema an override changes', () => {
     {
       name: 'the rules leave out',
       options: { include: [{ type: 'schemaName', pattern: '^Pet$' }] },
-      own: 'types',
+      own: ['types', '/types/status.ts'],
       others: { Order: ['types', 'types'], Status: [undefined, undefined] },
     },
     {
       name: 'has other options',
       options: { override: [{ type: 'schemaName', pattern: '^Status$', options: { output: moved } }] },
-      own: 'moved',
+      own: ['moved', '/moved/status.ts'],
       others: { Order: ['moved', 'moved'], Status: ['types', 'types'] },
     },
   ])('keeps a schema apart from one that $name, when a macro gives it that name', async ({ options, own, others }) => {
@@ -321,7 +321,14 @@ describe('files that import a schema an override changes', () => {
     const schemas = [objectWith('Pet', 'Order'), ...['Order', 'Status'].map((name) => ast.factory.createSchema({ type: 'string', name }))]
     await build(
       { schemas },
-      typesPlugin(options, (ctx) => (written.Status = outputOf(ctx.from().options('Status'))), [rename]),
+      typesPlugin(
+        options,
+        (ctx) => {
+          const own = ctx.from()
+          written.Status = [outputOf(own.options('Status')), own.resolver.name('Status').import?.path.slice(-'/types/status.ts'.length)]
+        },
+        [rename],
+      ),
       readerPlugin((ctx) => {
         const types = ctx.from('plugin-types' as never)
         for (const name of ['Order', 'Status']) seen[name] = [outputOf(types.options(name)), types.resolver.name(name).import?.path.split('/').at(-2)]
