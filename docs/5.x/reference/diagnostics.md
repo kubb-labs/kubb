@@ -217,7 +217,7 @@ A package that Kubb or an extension loads at run time is missing or broken.
 
 Code called a helper such as `defineResolver` or `toFilePath` from `@kubb/core` instead of `@kubb/kit` ([Deprecations](/docs/5.x/reference/deprecations#kubb-core)). `@kubb/kit` 5.23.1 does this, so it fails with a newer `@kubb/core`. So does `ctx.driver.getResolver(name)` for a plugin that sets no resolver.
 
-**Fix:** Import from `kubb/kit`. Use `ctx.getResolver(name)` in a template or a hook. For a plugin, run `pnpm update "@kubb/*"`.
+**Fix:** Import from `kubb/kit`. Use `ctx.getResolver(name)` in a template or a hook after setup. For a plugin, run `pnpm update "@kubb/*"`.
 
 ### KUBB_NO_CONTEXT {#kubb-no-context}
 
@@ -331,7 +331,7 @@ Schemas that only `$ref` each other form a loop, so Kubb types them as `unknown`
 
 ### KUBB_DEPRECATED {#kubb-deprecated}
 
-An extension uses an API that Kubb v6 removes. Each build reports it once per extension, and the output stays the same. A list in a plugin's `resolver` option reports it too. A `deprecated` schema in the spec reports the same code as info.
+An extension uses an API that Kubb v6 removes. Each finished build reports it once per extension, and the output stays the same. A list in a plugin's `resolver` option reports it too. A `deprecated` schema in the spec reports the same code as info.
 
 **Fix:** Update the extension. If its latest version still warns, report it to its maintainers. In your own extension, use the replacements for a [plugin's setup](/docs/5.x/reference/deprecations#plugin-setup), for [reading the build](/docs/5.x/reference/deprecations#reading-the-build), or for an [adapter or a parser](/docs/5.x/reference/deprecations#kubb-core). For a list in `resolver`, merge it with [`Resolver.merge`](/docs/5.x/reference/kit/resolvers#resolver-merge). For the info, move off the deprecated schema. To hide all of them, add the code to [`diagnostics.ignore`](/docs/5.x/reference/configuration#diagnostics).
 

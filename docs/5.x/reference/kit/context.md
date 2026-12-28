@@ -44,7 +44,7 @@ export function typeName({ ctx, node }: Options): string {
 
 ## Hooks {#hooks}
 
-Every hook gets `ctx` as its last argument, after the hook's payload:
+Every hook gets `ctx` as its last argument, after the hook's payload. In `kubb:plugin:setup` it is the setup context, which has no `getResolver`:
 
 ```typescript [hooks.ts]
 const hooks = {

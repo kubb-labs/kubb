@@ -16,31 +16,31 @@ Kubb v6 removes these APIs. They still work in v5, except the resolver, macro an
 
 ## @kubb/core {#kubb-core}
 
-| Deprecated                                                          | Use instead                                                                  |
-| ------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| `definePlugin`                                                      | `defineExtension` with `kind: 'plugin'`                                      |
-| `createAdapter`, `defineParser`, also from `kubb/kit`               | `defineExtension` with `kind` `'adapter'` or `'parser'`                      |
-| `build` of an adapter                                               | `match` and `parse` on the definition                                        |
-| `build` of a parser, with `extNames`                                | `match`, `parse` and `print` on the definition                               |
-| `createResolver`, `defineResolver`, `toFilePath`, `Resolver`        | The `kubb/kit` exports                                                       |
-| `setResolver`, `setMacros`, `addMacro`                              | [`resolver` and `macros`](#plugin-setup) returned from `setup`               |
+| Deprecated                                                          | Use instead                                                                                     |
+| ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `definePlugin`                                                      | `defineExtension` with `kind: 'plugin'`                                                         |
+| `createAdapter`, `defineParser`, also from `kubb/kit`               | `defineExtension` with `kind` `'adapter'` or `'parser'`                                         |
+| `build` of an adapter                                               | `match` and `parse` on the definition                                                           |
+| `build` of a parser, with `extNames`                                | `match`, `parse` and `print` on the definition                                                  |
+| `createResolver`, `defineResolver`, `toFilePath`, `Resolver`        | The `kubb/kit` exports                                                                          |
+| `setResolver`, `setMacros`, `addMacro`                              | [`resolver` and `macros`](#plugin-setup) returned from `setup`                                  |
 | Options returned from a plugin's or a parser's `setup`              | `{ options }` returned from `setup` with `kubb/kit`, or `setOptions(options)` with `@kubb/core` |
-| `assertPluginOption`                                                | The `kubb/kit` export                                                        |
-| `defineGenerator`, `addGenerator`                                   | `defineTemplate` from `kubb/kit`, returned in [`templates`](#plugin-setup)   |
-| `BuildOutput.driver`                                                | `files`, `input`, `storage`, `kubb.config`                                   |
-| `ctx.driver`                                                        | `schemas`, `getPlugin`, `memo`                                               |
-| `driver.getResolver(name)`                                          | `ctx.getResolver(name)` in a template or a hook                              |
-| `driver.inputNode`                                                  | `driver.input.node`                                                          |
-| `adapter.document`, `adapter.sources` (last `parse()`)              | The `parse()` result, or a plugin's setup context for `document`             |
-| `Parser.inline` as an `InlineLanguage` object                       | `Parser.inline` as `(files) => InlineResult`                                 |
-| `createStorage`, also from `kubb/kit`                               | `defineStorage`                                                              |
-| `createRenderer`, also from `kubb/kit`                              | `defineRenderer` from `@kubb/core`, or the factory itself                    |
-| `AdapterFactoryOptions`                                             | `AdapterType`                                                                |
-| `KubbDriver`                                                        | `Driver`                                                                     |
-| `CreateKubbOptions`, also from `kubb`                               | `KubbOptions`                                                                |
-| `Exclude`, `Include`                                                | `Filter`                                                                     |
-| `runHook`, `HookResult`, `RunHookOptions`                           | `runCommand`, `CommandResult`, `RunCommandOptions`                           |
-| `KubbHookStartContext`, `KubbHookLineContext`, `KubbHookEndContext` | `KubbCommandStartContext`, `KubbCommandLineContext`, `KubbCommandEndContext` |
+| `assertPluginOption`                                                | The `kubb/kit` export                                                                           |
+| `defineGenerator`, `addGenerator`                                   | `defineTemplate` from `kubb/kit`, returned in [`templates`](#plugin-setup)                      |
+| `BuildOutput.driver`                                                | `files`, `input`, `storage`, `kubb.config`                                                      |
+| `ctx.driver`                                                        | `schemas`, `getPlugin`, `memo`                                                                  |
+| `driver.getResolver(name)`                                          | `ctx.getResolver(name)` in a template or a hook                                                 |
+| `driver.inputNode`                                                  | `driver.input.node`                                                                             |
+| `adapter.document`, `adapter.sources` (last `parse()`)              | The `parse()` result, or a plugin's setup context for `document`                                |
+| `Parser.inline` as an `InlineLanguage` object                       | `Parser.inline` as `(files) => InlineResult`                                                    |
+| `createStorage`, also from `kubb/kit`                               | `defineStorage`                                                                                 |
+| `createRenderer`, also from `kubb/kit`                              | `defineRenderer` from `@kubb/core`, or the factory itself                                       |
+| `AdapterFactoryOptions`                                             | `AdapterType`                                                                                   |
+| `KubbDriver`                                                        | `Driver`                                                                                        |
+| `CreateKubbOptions`, also from `kubb`                               | `KubbOptions`                                                                                   |
+| `Exclude`, `Include`                                                | `Filter`                                                                                        |
+| `runHook`, `HookResult`, `RunHookOptions`                           | `runCommand`, `CommandResult`, `RunCommandOptions`                                              |
+| `KubbHookStartContext`, `KubbHookLineContext`, `KubbHookEndContext` | `KubbCommandStartContext`, `KubbCommandLineContext`, `KubbCommandEndContext`                    |
 
 The deprecated `kubb:hooks:start`, `kubb:hook:start`, `kubb:hook:line`, `kubb:hook:end`, and `kubb:hooks:end` events are removed. Listen to `kubb:commands:start`, `kubb:command:start`, `kubb:command:line`, `kubb:command:end`, and `kubb:commands:end`, which carry the same payloads.
 
@@ -62,22 +62,22 @@ v6 types a template's `ctx.printer` as possibly `undefined`, as at runtime witho
 
 ### Plugin setup {#plugin-setup}
 
-A plugin returns one object with its [parts](/docs/5.x/reference/kit/plugins#plugin-parts) from `setup`. The functions below are also deprecated as methods of the setup context, such as `this.addTemplate`, except `setOptions` and `injectFile`. Each build reports one [`KUBB_DEPRECATED`](/docs/5.x/reference/diagnostics#kubb-deprecated) warning per plugin that uses these forms, `definePlugin`, or a function that [reads the build](#reading-the-build).
+A plugin returns one object with its [parts](/docs/5.x/reference/kit/plugins#plugin-parts) from `setup`. The functions below are also deprecated as methods of the setup context, such as `this.addTemplate`, except `setOptions` and `injectFile`. Each finished build reports one [`KUBB_DEPRECATED`](/docs/5.x/reference/diagnostics#kubb-deprecated) warning per plugin that uses these forms, `definePlugin`, or a function that [reads the build](#reading-the-build).
 
 Kubb reads a returned object as parts when it has `options` or `templates` and every key is the name of a part. If your resolved options look like that, wrap them: `{ options: resolvedOptions }`.
 
-| Deprecated                                              | Return from `setup` instead                                                                              |
-| ------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| `return resolvedOptions`, `setOptions(resolvedOptions)` | `options: resolvedOptions`                                                                               |
-| `setResolver(resolver)`                                 | `resolver`                                                                                               |
-| `addMacro(...macros)`, `setMacros(macros)`              | `macros`                                                                                                 |
-| `setPrinter(factory)`                                   | `printer: factory`                                                                                       |
-| `addTemplate(template)`                                 | `templates: [template]`                                                                                  |
-| `addTemplate(template, { renderer })`                   | `templates: [template]`, with a template that [calls its renderer](/docs/5.x/reference/jsx#renderers)    |
-| `renderer` on a generator                               | The same                                                                                                 |
-| `addGenerator(generator)`                               | `templates: [template]`, with the generator rewritten as a [template](/docs/5.x/reference/kit/templates) |
-| `provide(name, factory, { priority })`                  | `provides: { [name]: { resolver: factory, priority } }`                                                  |
-| `injectFile(file)`                                      | `files: [file]`                                                                                          |
+| Deprecated                                              | Return from `setup` instead                                                                                                                      |
+| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `return resolvedOptions`, `setOptions(resolvedOptions)` | `options: resolvedOptions`                                                                                                                       |
+| `setResolver(resolver)`                                 | `resolver`                                                                                                                                       |
+| `addMacro(...macros)`, `setMacros(macros)`              | `macros`                                                                                                                                         |
+| `setPrinter(factory)`                                   | `printer: factory`                                                                                                                               |
+| `addTemplate(template)`                                 | `templates: [template]`                                                                                                                          |
+| `addTemplate(template, { renderer })`                   | `templates: [template]`. Drop a JSX or `null` renderer. For another format, the template [calls the renderer](/docs/5.x/reference/jsx#renderers) |
+| `renderer` on a generator                               | The same                                                                                                                                         |
+| `addGenerator(generator)`                               | `templates: [template]`, with the generator rewritten as a [template](/docs/5.x/reference/kit/templates)                                         |
+| `provide(name, factory, { priority })`                  | `provides: { [name]: { resolver: factory, priority } }`                                                                                          |
+| `injectFile(file)`                                      | `files: [file]`                                                                                                                                  |
 
 ```diff [plugin-example.ts]
   setup({ prefix = '' }) {
@@ -104,7 +104,7 @@ Plugin code reads the build only through [`ctx`](/docs/5.x/reference/kit/context
 | ------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
 | `useKubb()`, `tryUseKubb()`                                               | The `ctx` argument. Pass it to a [helper](/docs/5.x/reference/kit/context#shared-helpers)                       |
 | `useConfig()`                                                             | `ctx.config`                                                                                                    |
-| `useOptions()`                                                            | The first argument of `setup`                                                                                   |
+| `useOptions()`                                                            | The first argument of `setup`, or `ctx.options` in `kubb:plugin:setup`                                          |
 | `requirePlugin(name)`                                                     | `ctx.requirePlugin(name)`                                                                                       |
 | `getResolver(name)`                                                       | `ctx.getResolver(name)`, or the argument of `resolver` in [`provides`](/docs/5.x/reference/kit/plugins#provide) |
 | `memo(key, fn)`                                                           | `ctx.memo(key, fn)`                                                                                             |
@@ -125,7 +125,9 @@ Plugin code reads the build only through [`ctx`](/docs/5.x/reference/kit/context
 
 - Nothing warns about `this`. In a [resolver](/docs/5.x/reference/kit/resolvers#resolver-overrides) and in a [printer handler](/docs/5.x/reference/kit/ast#printer-handlers-and-context) it is not the build, so there it stays.
 - `memo(store, key, fn)` and `memo.create` need no build, so they stay.
-- Hooks such as `kubb:plugins:end` get [`ctx`](/docs/5.x/reference/kit/context#hooks) as their last argument.
+- Hooks such as `kubb:plugins:end` get [`ctx`](/docs/5.x/reference/kit/context#hooks) as their last argument. It is the plugin's own context, while `this` and `useKubb()` can be the context of the plugin that causes the event.
+- The setup context has no `getResolver`. Read another plugin's resolver in a template or a later hook, once that plugin is set up.
+- The methods of a resolver and macros get no build. Create them in `setup` when they need its options or `ctx.config`.
 
 ## @kubb/ast {#kubb-ast}
 
@@ -172,12 +174,12 @@ In v6 every operation has a `method` and a `path`, so a template can read them w
 
 ## Other packages {#other-packages}
 
-| Package              | Deprecated                                                | Use instead                                                                 |
-| -------------------- | --------------------------------------------------------- | --------------------------------------------------------------------------- |
-| `@kubb/renderer-jsx` | `File.Source`                                             | `Code`, `Raw`, or a JavaScript component                                    |
-| `@kubb/renderer-jsx` | `inline` on `Const`, `Type`, `Function`, `Function.Arrow` | `inline` on the `File`                                                      |
-| `@kubb/renderer-jsx` | `JSDoc` type                                              | `JSDocNode` from `@kubb/ast`                                                |
-| `@kubb/adapter-oas`  | `AdapterOasResolvedOptions` type                          | `AdapterOas['resolvedOptions']`                                             |
-| `@kubb/parser-ts`    | `TsNode` passed to `print` (warns `KUBB_PRINT_TS_NODE`)   | Printed strings                                                             |
-| `unplugin-kubb`      | `Options` type                                            | `UnpluginKubbOptions`                                                       |
+| Package              | Deprecated                                                | Use instead                                                                  |
+| -------------------- | --------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `@kubb/renderer-jsx` | `File.Source`                                             | `Code`, `Raw`, or a JavaScript component                                     |
+| `@kubb/renderer-jsx` | `inline` on `Const`, `Type`, `Function`, `Function.Arrow` | `inline` on the `File`                                                       |
+| `@kubb/renderer-jsx` | `JSDoc` type                                              | `JSDocNode` from `@kubb/ast`                                                 |
+| `@kubb/adapter-oas`  | `AdapterOasResolvedOptions` type                          | `AdapterOas['resolvedOptions']`                                              |
+| `@kubb/parser-ts`    | `TsNode` passed to `print` (warns `KUBB_PRINT_TS_NODE`)   | Printed strings                                                              |
+| `unplugin-kubb`      | `Options` type                                            | `UnpluginKubbOptions`                                                        |
 | Every plugin         | A list in the `resolver` option                           | `Resolver.merge(ownResolver, ...list)`, with the plugin's own resolver first |
