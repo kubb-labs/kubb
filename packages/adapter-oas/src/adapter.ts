@@ -200,7 +200,7 @@ function toInputMeta({
 export const adapterOas = defineExtension<AdapterOas>({
   kind: 'adapter',
   meta: { name: adapterOasName, version, compatibility, issues: 'https://github.com/kubb-labs/kubb/issues' },
-  setup: ({
+  setup({
     validate = false,
     contentType,
     server,
@@ -212,7 +212,9 @@ export const adapterOas = defineExtension<AdapterOas>({
     unknownType = DEFAULT_PARSER_OPTIONS.unknownType,
     enumSuffix = DEFAULT_PARSER_OPTIONS.enumSuffix,
     emptySchemaType = unknownType || DEFAULT_PARSER_OPTIONS.emptySchemaType,
-  }) => ({ validate, contentType, server, discriminator, enums, pathParamsCasing, dateType, integerType, unknownType, emptySchemaType, enumSuffix }),
+  }) {
+    this.setOptions({ validate, contentType, server, discriminator, enums, pathParamsCasing, dateType, integerType, unknownType, emptySchemaType, enumSuffix })
+  },
   match: (value) => 'openapi' in value || 'swagger' in value,
   upgrade: upgradeDocument,
   validate: ({ document, throwOnError }) => validateDocument(document.value, { throwOnError }),

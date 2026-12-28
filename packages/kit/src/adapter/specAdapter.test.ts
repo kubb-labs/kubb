@@ -18,7 +18,9 @@ const adapterEvents = defineExtension<AdapterEvents>({
   kind: 'adapter',
   meta,
   match: (value) => 'asyncapi' in value,
-  setup: ({ prefix = '' }) => ({ prefix }),
+  setup({ prefix = '' }) {
+    this.setOptions({ prefix })
+  },
   parse: ({ document, options }) => ({
     schemas: document
       .entries<Channel>('#/channels')
@@ -96,7 +98,9 @@ describe('defineExtension with match and parse', () => {
       match: () => true,
       upgrade: () => ({ upgraded: true }),
       parse: () => ({}),
-      setup: () => ({ strict: true }),
+      setup() {
+        this.setOptions({ strict: true })
+      },
       validate,
     })()
     await adapter.validate(fileURLToPath(new URL('../../package.json', import.meta.url)), { throwOnError: true })
@@ -108,7 +112,7 @@ describe('defineExtension with match and parse', () => {
     })
   })
 
-  it('passes the user options to parse when setup returns nothing', async () => {
+  it('passes the user options to parse when setup sets none', async () => {
     const setup = vi.fn()
     const adapter = defineExtension<AdapterType<'events', Options, Options, Spec>>({
       kind: 'adapter',
@@ -120,7 +124,12 @@ describe('defineExtension with match and parse', () => {
     const { node } = await adapter.parse({ type: 'data', data: JSON.stringify(spec) })
 
     expect(node.schemas.map((schema) => schema.name)).toStrictEqual(['on-orders'])
-    expect(setup).toHaveBeenCalledExactlyOnceWith({ prefix: 'on-' })
+    expect(setup).toHaveBeenCalledExactlyOnceWith({ prefix: 'on-' }, expect.objectContaining({ options: { prefix: 'on-' } }))
+  })
+
+  it('rejects a setup that returns options in the types', () => {
+    // @ts-expect-error An adapter sets its options with `setOptions`.
+    defineExtension<AdapterEvents>({ kind: 'adapter', meta, match: () => true, setup: () => ({ prefix: '' }), parse: () => ({}) })
   })
 
   it('awaits the work passed to waitUntil in settle, and the work that adds', async () => {

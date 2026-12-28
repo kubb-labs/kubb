@@ -1,5 +1,5 @@
 import { ast } from '@kubb/ast'
-import { defineExtension } from '@kubb/core'
+import { defineExtension, type ExtensionSetupContext } from '@kubb/core'
 import { compatibility } from '../kubb-extension.json'
 import { version } from '../package.json'
 import { createInline } from './inlineFiles.ts'
@@ -30,8 +30,8 @@ export type ParserTsOptions = {
   extension?: Record<ast.FileNode['extname'], ast.FileNode['extname'] | ''>
 }
 
-export function setup({ extension = DEFAULT_EXTENSION }: ParserTsOptions): Required<ParserTsOptions> {
-  return { extension }
+export function setup(this: ExtensionSetupContext<ParserTsOptions, Required<ParserTsOptions>>, { extension = DEFAULT_EXTENSION }: ParserTsOptions): void {
+  this.setOptions({ extension })
 }
 
 function match(file: ast.FileNode): boolean {

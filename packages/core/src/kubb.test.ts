@@ -335,7 +335,9 @@ describe('createKubb', () => {
     const filtered = defineExtension({
       kind: 'plugin',
       meta: { name: 'plugin-filter' },
-      setup: () => ({ exclude: [{ type: 'tag', pattern: '(' }] }),
+      setup() {
+        this.setOptions({ exclude: [{ type: 'tag', pattern: '(' }] })
+      },
     })()
 
     const { diagnostics } = await createKubb(makeConfig({ ...config, plugins: [filtered] }), { hooks: new Hookable<KubbHooks>() }).safeBuild()
@@ -355,7 +357,9 @@ describe('createKubb', () => {
       kind: 'plugin',
       meta: { name: 'plugin-filter' },
       // A JavaScript config can pass a string where a filter object belongs.
-      setup: () => ({ include: ['pet'] as unknown as Array<Filter> }),
+      setup() {
+        this.setOptions({ include: ['pet'] as unknown as Array<Filter> })
+      },
     })()
 
     const { diagnostics } = await createKubb(makeConfig({ ...config, plugins: [filtered] }), { hooks: new Hookable<KubbHooks>() }).safeBuild()

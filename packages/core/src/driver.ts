@@ -424,9 +424,9 @@ export class Driver {
       try {
         // `this`, `ctx` and composables such as `setOptions()` read the same context, also after an `await` in setup.
         await withContext(ctx, async () => {
-          // A setup that returns nothing keeps the options, which `setOptions` may have set.
-          const resolvedOptions = await plugin.setup?.call(ctx, ctx.options, ctx)
-          if (resolvedOptions) plugin.options = normalizePluginOptions(resolvedOptions, plugin.name)
+          // A plugin built for Kubb before v5.45 returns its resolved options from `setup`. Removed in Kubb v6.
+          const returned: unknown = await plugin.setup?.call(ctx, ctx.options, ctx)
+          if (returned && typeof returned === 'object') plugin.options = normalizePluginOptions(returned, plugin.name)
 
           await setupHook?.call(ctx, ctx)
         })

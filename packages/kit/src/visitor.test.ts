@@ -79,7 +79,7 @@ function examplePlugin(log: Array<string>, include?: Array<{ type: 'tag' | 'sche
           return []
         },
       })
-      return include ? { ...options, include } : options
+      if (include) this.setOptions({ ...options, include })
     },
   })()
 }
@@ -90,9 +90,8 @@ describe('generatorVisitor', () => {
     const plugin = defineExtension({
       kind: 'plugin',
       meta: { name: 'plugin-this' },
-      setup(options, ctx) {
+      setup(_options, ctx) {
         seen.push(this === ctx && useKubb() === ctx)
-        return options
       },
       hooks: {
         'kubb:plugin:setup'(ctx) {
@@ -112,10 +111,9 @@ describe('generatorVisitor', () => {
     const plugin = defineExtension({
       kind: 'plugin',
       meta: { name: 'plugin-methods' },
-      setup(options, kubb) {
+      setup(_options, kubb) {
         kubb.setResolver({ name: (name: string) => `Api${name}` })
         kubb.addTemplate(template)
-        return options
       },
       hooks: {
         'kubb:plugin:setup'(ctx) {
@@ -133,7 +131,7 @@ describe('generatorVisitor', () => {
     expect(getResolver('plugin-methods', driver.memo).name('Pet')).toBe('ApiPet')
   })
 
-  it('keeps the user options when a kit plugin setup returns nothing', async () => {
+  it('keeps the user options when a kit plugin setup sets none', async () => {
     const template = defineTemplate({ kind: 'Schema', render: () => [] })
     const plugin = defineExtension<PluginType<'plugin-void', { include?: Array<{ type: 'schemaName'; pattern: string }> }>>({
       kind: 'plugin',
@@ -157,9 +155,8 @@ describe('generatorVisitor', () => {
     const plugin = defineExtension({
       kind: 'plugin',
       meta: { name: 'plugin-mocked' },
-      setup(options, kubb) {
+      setup(_options, kubb) {
         kubb.addTemplate(defineTemplate({ kind: 'Schema', render: () => [] }))
-        return options
       },
     })({})
     const ctx = { plugin: { name: 'plugin-mocked' }, memo: { set: vi.fn() }, addTemplate: spy } as unknown as KitSetupContext
@@ -210,7 +207,7 @@ describe('generatorVisitor', () => {
             return []
           },
         })
-        return { ...options, include: [{ type: 'tag', pattern: '^moved$' }] }
+        this.setOptions({ ...options, include: [{ type: 'tag', pattern: '^moved$' }] })
       },
     })()
 
@@ -234,7 +231,7 @@ describe('generatorVisitor', () => {
           },
         })
         addTemplate(defineTemplate({ kind: 'Schema', render: () => null }))
-        return { ...options, include: [{ type: 'tag', pattern: '^pet$' }] }
+        this.setOptions({ ...options, include: [{ type: 'tag', pattern: '^pet$' }] })
       },
     })()
 
@@ -261,7 +258,7 @@ describe('generatorVisitor', () => {
           name: 'referenced',
           schema: (node: SchemaNode) => [ast.factory.createFile({ path: `gen/${node.name}.ts`, baseName: 'x.ts', sources: [] })],
         })
-        return { ...options, include: [{ type: 'schemaName', pattern: '^Pet$' }], exclude: [{ type: 'schemaName', pattern: '^Unused$' }] }
+        this.setOptions({ ...options, include: [{ type: 'schemaName', pattern: '^Pet$' }], exclude: [{ type: 'schemaName', pattern: '^Unused$' }] })
       },
     })()
 
@@ -284,7 +281,7 @@ describe('generatorVisitor', () => {
           name: 'macro-ref',
           schema: (node: SchemaNode) => [ast.factory.createFile({ path: `gen/${node.name}.ts`, baseName: 'x.ts', sources: [] })],
         })
-        return { ...options, include: [{ type: 'schemaName', pattern: '^Pet$' }] }
+        this.setOptions({ ...options, include: [{ type: 'schemaName', pattern: '^Pet$' }] })
       },
     })()
 
@@ -303,7 +300,7 @@ describe('generatorVisitor', () => {
             name: 'exclude',
             schema: (node: SchemaNode) => [ast.factory.createFile({ path: `gen/${node.name}.ts`, baseName: 'x.ts', sources: [] })],
           })
-          return { ...options, exclude: [{ type: 'schemaName', pattern }] }
+          this.setOptions({ ...options, exclude: [{ type: 'schemaName', pattern }] })
         },
       })()
       return (await build([plugin])).files
@@ -332,7 +329,7 @@ describe('generatorVisitor', () => {
           seen.push(`end:${getResolver('plugin-example').name('Pet')}`)
         },
       },
-      setup(options) {
+      setup() {
         addTemplate(
           defineTemplate({
             kind: 'Schema',
@@ -342,7 +339,6 @@ describe('generatorVisitor', () => {
             },
           }),
         )
-        return options
       },
     })()
 
@@ -355,7 +351,7 @@ describe('generatorVisitor', () => {
     const reader = defineExtension({
       kind: 'plugin',
       meta: { name: 'plugin-typo' },
-      setup(options) {
+      setup() {
         addTemplate(
           defineTemplate({
             kind: 'Schema',
@@ -365,7 +361,6 @@ describe('generatorVisitor', () => {
             },
           }),
         )
-        return options
       },
     })()
 
@@ -379,17 +374,15 @@ describe('generatorVisitor', () => {
     const early = defineExtension({
       kind: 'plugin',
       meta: { name: 'plugin-early-reader' },
-      setup(options) {
+      setup() {
         seen.push((getResolver('shared-types' as never) as Resolver).pluginName)
-        return options
       },
     })()
     const provider = defineExtension({
       kind: 'plugin',
       meta: { name: 'plugin-provider' },
-      setup(options) {
+      setup() {
         provide('shared-types' as never, (() => new Resolver({ pluginName: 'plugin-provider' })) as never)
-        return options
       },
     })()
 
@@ -403,7 +396,7 @@ describe('generatorVisitor', () => {
     const reader = defineExtension({
       kind: 'plugin',
       meta: { name: 'plugin-ghost-reader' },
-      setup(options) {
+      setup() {
         getResolver('plugin-ghost')
         addTemplate(
           defineTemplate({
@@ -414,7 +407,6 @@ describe('generatorVisitor', () => {
             },
           }),
         )
-        return options
       },
     })()
 
@@ -427,9 +419,8 @@ describe('generatorVisitor', () => {
     const early = defineExtension({
       kind: 'plugin',
       meta: { name: 'plugin-early' },
-      setup(options) {
+      setup() {
         getResolver('plugin-example')
-        return options
       },
     })()
 
@@ -444,7 +435,7 @@ describe('generatorVisitor', () => {
     const log: Array<string> = []
     const plugin = definePlugin({
       meta: { name: 'plugin-define' },
-      setup(options) {
+      setup() {
         addTemplate(
           defineTemplate({
             kind: 'Schema',
@@ -454,7 +445,6 @@ describe('generatorVisitor', () => {
             },
           }),
         )
-        return options
       },
     })()
 
@@ -467,9 +457,8 @@ describe('generatorVisitor', () => {
     const plugin = coreDefineExtension({
       kind: 'plugin',
       meta: { name: 'plugin-core' },
-      setup(options) {
+      setup() {
         addTemplate(defineTemplate({ kind: 'Schema', render: () => null }))
-        return options
       },
     })()
 
@@ -484,7 +473,7 @@ describe('generatorVisitor', () => {
     const plugin = defineExtension({
       kind: 'plugin',
       meta: { name: 'plugin-late' },
-      setup(options) {
+      setup() {
         addTemplate(
           defineTemplate({
             kind: 'Schema',
@@ -494,7 +483,6 @@ describe('generatorVisitor', () => {
             },
           }),
         )
-        return options
       },
     })()
 
@@ -510,7 +498,7 @@ describe('generatorVisitor', () => {
     const plugin = defineExtension({
       kind: 'plugin',
       meta: { name: 'plugin-own' },
-      setup(options) {
+      setup() {
         addTemplate(
           defineTemplate({
             kind: 'Schema',
@@ -520,7 +508,6 @@ describe('generatorVisitor', () => {
             },
           }),
         )
-        return options
       },
       hooks: {
         'kubb:plugin:visit:schema'(node) {
@@ -540,9 +527,8 @@ describe('generatorVisitor', () => {
     const plugin = defineExtension({
       kind: 'plugin',
       meta: { name: 'plugin-tags' },
-      setup(options) {
+      setup() {
         setResolver({ name: (name: string) => name })
-        return options
       },
     })()
 
@@ -574,7 +560,7 @@ describe('generatorVisitor', () => {
             },
           }),
         )
-        return { ...options, override: [{ type: 'schemaName', pattern: '^Pet$', options: { label: 'pet' } }] }
+        this.setOptions({ ...options, override: [{ type: 'schemaName', pattern: '^Pet$', options: { label: 'pet' } }] })
       },
     })()
 
@@ -604,7 +590,7 @@ describe('generatorVisitor', () => {
           check('visit:end', this, ctx)
         },
       },
-      setup(options) {
+      setup() {
         setPrinter(function (this: PrinterContext, ctx) {
           check('printer', this, ctx)
           return {}
@@ -628,7 +614,6 @@ describe('generatorVisitor', () => {
             return null
           },
         })
-        return options
       },
     })()
 
@@ -655,7 +640,7 @@ describe('generatorVisitor', () => {
     const plugin = defineExtension({
       kind: 'plugin',
       meta: { name: 'plugin-file' },
-      setup(options) {
+      setup() {
         addTemplate(
           defineTemplate({
             kind: 'Schema',
@@ -666,7 +651,6 @@ describe('generatorVisitor', () => {
             },
           }),
         )
-        return options
       },
     })({ output: { path: 'models', mode: 'directory' } })
 
@@ -690,7 +674,7 @@ describe('generatorVisitor', () => {
     const plugin = defineExtension({
       kind: 'plugin',
       meta: { name: 'plugin-no-printer' },
-      setup(options) {
+      setup() {
         addTemplate(
           defineTemplate({
             kind: 'Schema',
@@ -700,7 +684,6 @@ describe('generatorVisitor', () => {
             },
           }),
         )
-        return options
       },
     })()
 
@@ -728,7 +711,7 @@ describe('generatorVisitor', () => {
     const plugin = defineExtension({
       kind: 'plugin',
       meta: { name: 'plugin-subtree' },
-      setup(options) {
+      setup() {
         setResolver({ name: (name: string) => `Api${name}` })
         setPrinter(() => printer({ depth: 0 }))
         addTemplate(
@@ -740,7 +723,6 @@ describe('generatorVisitor', () => {
             },
           }),
         )
-        return options
       },
     })()
 
@@ -755,9 +737,8 @@ describe('generatorVisitor', () => {
       const plugin = defineExtension({
         kind: 'plugin',
         meta: { name: 'plugin-label' },
-        setup(options) {
+        setup() {
           addTemplate(defineTemplate({ kind: 'Schema', render: () => jsx(File, { baseName: 'x.ts', path: 'gen/x.ts' }) }), { renderer: null })
-          return options
         },
       })()
 
@@ -781,9 +762,8 @@ describe('generatorVisitor', () => {
       const plugin = defineExtension({
         kind: 'plugin',
         meta: { name: 'plugin-class-template' },
-        setup(options) {
+        setup() {
           addTemplate(new PetTemplate())
-          return options
         },
       })()
 
@@ -797,7 +777,7 @@ describe('generatorVisitor', () => {
       const plugin = defineExtension({
         kind: 'plugin',
         meta: { name: 'plugin-templates' },
-        setup(options) {
+        setup() {
           addGenerator({ name: 'legacy', schema: (node: SchemaNode) => (log.push(`generator:${node.name}`), null) })
           addTemplate(
             defineTemplate({
@@ -825,7 +805,6 @@ describe('generatorVisitor', () => {
                 [ast.factory.createFile({ baseName: 'index.ts', path: 'gen/index.ts', sources: [] })].filter(() => node.operations.length === 2),
             }),
           )
-          return options
         },
       })()
 
@@ -849,9 +828,8 @@ describe('generatorVisitor', () => {
       const plugin = defineExtension({
         kind: 'plugin',
         meta: { name: 'plugin-renderer' },
-        setup(options) {
+        setup() {
           addGenerator({ name: 'jsx', renderer: null, schema: schemaFile })
-          return options
         },
       })()
 

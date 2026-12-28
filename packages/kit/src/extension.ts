@@ -42,7 +42,7 @@ export type KitPluginDefinition<TFactory extends PluginType = PluginType> = Omit
   hooks?: Omit<Plugin<TFactory>['hooks'], 'kubb:plugin:setup'> & {
     'kubb:plugin:setup'?(this: KitSetupContext<TFactory>, ctx: KitSetupContext<TFactory>): void | Promise<void>
   }
-  setup?(this: KitSetupContext<TFactory>, options: TFactory['options'], kubb: KitSetupContext<TFactory>): PossiblePromise<TFactory['resolvedOptions'] | void>
+  setup?(this: KitSetupContext<TFactory>, options: TFactory['options'], kubb: KitSetupContext<TFactory>): PossiblePromise<void>
 }
 
 export type KitDefineExtension = (<TFactory extends PluginType = PluginType>(

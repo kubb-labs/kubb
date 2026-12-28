@@ -1,7 +1,17 @@
 import type { PossiblePromise } from '@internals/utils'
 import { ast, type InputNode, type Macro } from '@kubb/ast'
-import { Diagnostics } from '@kubb/core'
-import type { Adapter, AdapterType, AdapterParseOptions, AdapterParseResult, AdapterSource, AdapterValidateOptions, ExtensionMeta, Harness } from '@kubb/core'
+import { Diagnostics, resolveOptions } from '@kubb/core'
+import type {
+  ExtensionSetup,
+  Adapter,
+  AdapterType,
+  AdapterParseOptions,
+  AdapterParseResult,
+  AdapterSource,
+  AdapterValidateOptions,
+  ExtensionMeta,
+  Harness,
+} from '@kubb/core'
 import { loadCustom, loadDocument } from './bundle.ts'
 import { type AdapterDocument, createDocument } from './document.ts'
 import { locate } from './sourceLocator.ts'
@@ -25,10 +35,10 @@ export type AdapterContext<T extends AdapterType = AdapterType> = {
 export type AdapterDefinition<T extends AdapterType = AdapterType> = {
   meta: ExtensionMeta<T['name']>
   /**
-   * Takes the user's options and returns the resolved options `parse` receives. A `setup` that returns nothing
-   * keeps the user's options.
+   * Takes the user's options and sets the resolved options `parse` receives with `setOptions`. Without a call,
+   * `parse` receives the user's options.
    */
-  setup?(options: T['options']): T['resolvedOptions'] | void
+  setup?: ExtensionSetup<T['options'], T['resolvedOptions']>
   /**
    * Tells whether this adapter can read the spec. When it returns `false`, the build stops with `KUBB_INVALID_DOCUMENT`.
    */
@@ -86,7 +96,7 @@ class SpecAdapter<T extends AdapterType> implements Adapter<T> {
     // The locator reads YAML and JSON only.
     if (!definition.read) this.locate = locate
     this.#definition = definition
-    this.#resolvedOptions = definition.setup?.(options) ?? options
+    this.#resolvedOptions = resolveOptions({ options, setup: definition.setup })
   }
 
   // Arrow properties, so an adapter that a user spreads or destructures keeps its methods.

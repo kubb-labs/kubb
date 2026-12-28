@@ -58,8 +58,17 @@ export type { Report } from './summary/report.ts'
 export type { Renderer, RendererFactory } from './renderer.ts'
 export type { Storage } from './storage.ts'
 export type { InputKind } from './input.ts'
-export type { ExtensionDependencies, ExtensionDependency, ExtensionDependencyRecord, ExtensionFactory, ExtensionKind, ExtensionMeta } from './extension.ts'
-export { checkCompatibility, defineExtension, resolveMeta } from './extension.ts'
+export type {
+  ExtensionDependencies,
+  ExtensionDependency,
+  ExtensionDependencyRecord,
+  ExtensionFactory,
+  ExtensionKind,
+  ExtensionMeta,
+  ExtensionSetup,
+  ExtensionSetupContext,
+} from './extension.ts'
+export { checkCompatibility, defineExtension, resolveMeta, resolveOptions } from './extension.ts'
 export { type InstalledPackage, readInstalledPackages } from './installedPackages.ts'
 export { isExtensionManifest, isPackageName, isRegistryEntry, manifestProblems } from './manifest.ts'
 export type {

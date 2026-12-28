@@ -1,5 +1,5 @@
 import type { FileNode, InlineLanguage, UserFileNode } from '@kubb/ast'
-import type { ExtensionFactory, ExtensionMeta, ExtensionNamed } from './extension.ts'
+import type { ExtensionFactory, ExtensionMeta, ExtensionNamed, ExtensionSetup } from './extension.ts'
 
 /**
  * Converts a resolved {@link FileNode} into the final source string that gets
@@ -77,7 +77,7 @@ export type InlineResult = {
 
 /**
  * The object passed to `defineExtension` with `kind: 'parser'`: the members of a `Parser`, where `parse` also gets the
- * resolved options.
+ * options `setup` set.
  */
 export type ParserDefinition<
   TOptions extends object = object,
@@ -87,10 +87,10 @@ export type ParserDefinition<
 > = Omit<Parser<TMeta, TNode>, 'name' | 'meta' | 'options' | 'parse'> & {
   meta: ExtensionMeta
   /**
-   * Takes the user's options and returns the resolved options `parse` receives. A `setup` that returns nothing
-   * keeps the user's options.
+   * Takes the user's options and sets the resolved options `parse` receives with `setOptions`. Without a call,
+   * `parse` receives the user's options.
    */
-  setup?(options: TOptions): TResolvedOptions | void
+  setup?: ExtensionSetup<TOptions, TResolvedOptions>
   /**
    * Serialize the file's AST into source code.
    */

@@ -352,8 +352,8 @@ export type PluginType<
  */
 export type KubbPluginSetupContext<TFactory extends PluginType = PluginType> = {
   /**
-   * Set resolved options merged into the normalized plugin's `options`.
-   * Call this in `kubb:plugin:setup` to provide options generators need.
+   * Sets the resolved options, merged onto the plugin's `options`.
+   * Call this in `setup` or `kubb:plugin:setup` to provide the options generators need.
    */
   setOptions(options: TFactory['resolvedOptions']): void
   /**
@@ -506,10 +506,10 @@ export type Plugin<TFactory extends PluginType = PluginType> = ExtensionNamed & 
     'kubb:plugin:setup'?(ctx: KubbPluginSetupContext<TFactory>): void | Promise<void>
   } & PluginVisitHooks<TFactory>
   /**
-   * Runs before `kubb:plugin:setup`. Takes the user's options and returns the resolved options.
-   * A `setup` that returns nothing keeps the user's options, plus what `setOptions` set.
+   * Runs before `kubb:plugin:setup`. Takes the user's options and sets the resolved options with `setOptions`.
+   * It returns nothing. Without a call to `setOptions`, the plugin keeps the user's options.
    */
-  setup?(options: TFactory['options'], kubb: KubbPluginSetupContext<TFactory>): PossiblePromise<TFactory['resolvedOptions'] | void>
+  setup?(options: TFactory['options'], kubb: KubbPluginSetupContext<TFactory>): PossiblePromise<void>
 }
 
 /**
@@ -521,11 +521,7 @@ export type PluginDefinition<TFactory extends PluginType = PluginType> = Pick<Pl
   hooks?: Omit<Plugin<TFactory>['hooks'], 'kubb:plugin:setup'> & {
     'kubb:plugin:setup'?(this: KubbPluginSetupContext<TFactory>, ctx: KubbPluginSetupContext<TFactory>): void | Promise<void>
   }
-  setup?(
-    this: KubbPluginSetupContext<TFactory>,
-    options: TFactory['options'],
-    kubb: KubbPluginSetupContext<TFactory>,
-  ): PossiblePromise<TFactory['resolvedOptions'] | void>
+  setup?(this: KubbPluginSetupContext<TFactory>, options: TFactory['options'], kubb: KubbPluginSetupContext<TFactory>): PossiblePromise<void>
 }
 
 /**

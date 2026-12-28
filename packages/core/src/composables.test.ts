@@ -115,9 +115,8 @@ describe('Driver#setupHooks with composables', () => {
     const seen: Array<boolean> = []
     const plugin: Plugin = {
       name: 'plugin-this',
-      setup(this: KubbPluginSetupContext, options, ctx) {
+      setup(this: KubbPluginSetupContext, _options, ctx) {
         seen.push(this === ctx && useKubb() === ctx)
-        return options
       },
       hooks: {
         'kubb:plugin:setup'(this: KubbPluginSetupContext, ctx) {

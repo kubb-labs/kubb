@@ -113,14 +113,15 @@ export const memo: Memo & typeof storeMemo = Object.assign(
 ) as Memo & typeof storeMemo
 
 /**
- * Returns the options the user passed to the plugin being set up, like `ctx.options`. Runs only in `setup` and `kubb:plugin:setup`.
+ * Returns the options the user passed to the extension being set up, like `ctx.options`. Runs only in `setup` and `kubb:plugin:setup`.
  */
 export function useOptions<TFactory extends PluginType = PluginType>(): TFactory['options'] {
   return requireSetupContext('useOptions').options as TFactory['options']
 }
 
 /**
- * Sets the resolved options of the plugin being set up, like `ctx.setOptions`. Runs only in `setup` and `kubb:plugin:setup`.
+ * Sets the resolved options of the extension being set up, merged onto the user's options, like `ctx.setOptions`. Runs only in
+ * `setup` and `kubb:plugin:setup`.
  */
 export function setOptions<TFactory extends PluginType = PluginType>(options: TFactory['resolvedOptions']): void {
   requireSetupContext('setOptions').setOptions(options)

@@ -1,11 +1,11 @@
 import { createMockedAdapter } from '@kubb/core/mocks'
 import { describe, expect, expectTypeOf, it, vi } from 'vitest'
 import { version } from '../package.json'
-import { memo, useKubb } from './composables.ts'
+import { memo, setOptions, useKubb, useOptions } from './composables.ts'
 import { checkCompatibility, checkDependencies, defineExtension, resolveMeta } from './extension.ts'
 import type { Parser } from './parser.ts'
 import { definePlugin } from './plugin.ts'
-import type { KubbPluginSetupContext, PluginType } from './plugin.ts'
+import type { KubbPluginSetupContext, Plugin, PluginType } from './plugin.ts'
 import { Diagnostics } from './diagnostics.ts'
 import { Hookable } from './hookable.ts'
 import { Driver } from './driver.ts'
@@ -116,7 +116,9 @@ describe('defineExtension plugin', () => {
     const factory = defineExtension<ObjectPlugin>({
       kind: 'plugin',
       meta,
-      setup: (options) => ({ tag: options.tag ?? 'all' }),
+      setup(options) {
+        this.setOptions({ tag: options.tag ?? 'all' })
+      },
     })
     const plugin = factory({ tag: 'pets' })
 
@@ -126,7 +128,7 @@ describe('defineExtension plugin', () => {
     expect(factory().options).toStrictEqual({})
   })
 
-  it('stores the value setup returns as the resolved options, then runs kubb:plugin:setup', async () => {
+  it('stores what setOptions sets in setup as the resolved options, then runs kubb:plugin:setup', async () => {
     const order: Array<string> = []
     const plugin = defineExtension<ObjectPlugin>({
       kind: 'plugin',
@@ -134,7 +136,7 @@ describe('defineExtension plugin', () => {
       setup(options, kubb) {
         order.push('setup')
         expect(kubb.options).toBe(options)
-        return { tag: options.tag ?? 'all' }
+        kubb.setOptions({ tag: options.tag ?? 'all' })
       },
       hooks: {
         'kubb:plugin:setup'() {
@@ -151,7 +153,7 @@ describe('defineExtension plugin', () => {
     expect(plugin.options).toStrictEqual({})
   })
 
-  it('keeps the user options when setup returns nothing', async () => {
+  it('keeps the user options when setup sets none', async () => {
     const plugin = defineExtension<ObjectPlugin>({
       kind: 'plugin',
       meta: { name: 'plugin-object' },
@@ -166,19 +168,19 @@ describe('defineExtension plugin', () => {
     expect(driver.plugins.get('plugin-object')?.options).toStrictEqual({ tag: 'pets' })
   })
 
-  it('keeps what setOptions set when setup returns nothing', async () => {
-    const plugin = defineExtension<ObjectPlugin>({
-      kind: 'plugin',
-      meta: { name: 'plugin-object' },
-      async setup(options, kubb) {
-        await Promise.resolve()
-        kubb.setOptions({ tag: options.tag ?? 'all' })
-      },
-    })()
+  it('rejects a setup that returns options in the types', () => {
+    // @ts-expect-error A plugin sets its options with `setOptions`.
+    defineExtension<ObjectPlugin>({ kind: 'plugin', meta: { name: 'plugin-object' }, setup: () => ({ tag: 'all' }) })
+    // @ts-expect-error A parser sets its options with `setOptions`.
+    defineExtension({ kind: 'parser', meta: { name: 'text' }, setup: () => ({ tag: 'all' }), match: () => true, parse: () => '', print: () => '' })
+  })
 
-    const driver = await setupDriver([plugin])
+  it('applies the options a plugin built for an older Kubb returns from setup', async () => {
+    const legacy: Plugin = { name: 'plugin-legacy', hooks: {}, setup: (() => ({ tag: 'legacy' })) as unknown as Plugin['setup'] }
 
-    expect(driver.plugins.get('plugin-object')?.options).toMatchObject({ tag: 'all', output: { path: '.', mode: 'directory' } })
+    const driver = await setupDriver([legacy])
+
+    expect(driver.plugins.get('plugin-legacy')?.options).toMatchObject({ tag: 'legacy', output: { path: '.', mode: 'directory' } })
   })
 
   it('runs composables inside setup, also after an await', async () => {
@@ -188,7 +190,7 @@ describe('defineExtension plugin', () => {
       async setup(options) {
         await Promise.resolve()
         memo.set('plugin-object:ready', true)
-        return { tag: useKubb<KubbPluginSetupContext<ObjectPlugin>>().options.tag ?? options.tag ?? 'all' }
+        setOptions({ tag: useKubb<KubbPluginSetupContext<ObjectPlugin>>().options.tag ?? options.tag ?? 'all' })
       },
     })({ tag: 'pets' })
 
@@ -226,7 +228,9 @@ describe('defineExtension plugin', () => {
 const parserJson = defineExtension<{ pretty?: boolean }, object, string>({
   kind: 'parser',
   meta: { name: 'json', version: '1.0.0' },
-  setup: ({ pretty = false }) => ({ pretty }),
+  setup({ pretty = false }) {
+    this.setOptions({ pretty })
+  },
   match: (file) => file.extname === '.json',
   parse(_file, { options }) {
     return this.print(options.pretty ? 'pretty' : 'compact')
@@ -235,7 +239,7 @@ const parserJson = defineExtension<{ pretty?: boolean }, object, string>({
 })
 
 describe('defineExtension parser', () => {
-  it('returns a factory with kind and meta statics that passes the options of setup to parse', () => {
+  it('returns a factory with kind and meta statics that passes the options setup sets to parse', () => {
     const parser = parserJson({ pretty: true })
 
     expect(parserJson.kind).toBe('parser')
@@ -247,7 +251,7 @@ describe('defineExtension parser', () => {
     expectTypeOf(parser).toEqualTypeOf<Parser<object, string, { pretty?: boolean }>>()
   })
 
-  it('passes the user options to parse when setup returns nothing', () => {
+  it('passes the user options to parse when setup sets none', () => {
     const setup = vi.fn()
     const parser = defineExtension({
       kind: 'parser',
@@ -259,7 +263,25 @@ describe('defineExtension parser', () => {
     })({ separator: ', ' })
 
     expect(parser.parse({} as never)).toBe(', ')
-    expect(setup).toHaveBeenCalledExactlyOnceWith({ separator: ', ' })
+    expect(setup).toHaveBeenCalledExactlyOnceWith({ separator: ', ' }, expect.objectContaining({ options: { separator: ', ' } }))
+  })
+
+  it('passes the same context to a parser setup as this, kubb and the composables', () => {
+    const seen: Array<boolean> = []
+    const parser = defineExtension<{ separator?: string }, object, string, { separator: string }>({
+      kind: 'parser',
+      meta: { name: 'text' },
+      setup(options, kubb) {
+        seen.push(this === kubb, useOptions() === options)
+        setOptions({ separator: options.separator ?? '|' })
+      },
+      match: (file) => file.extname === '.txt',
+      parse: (_file, { options }) => options.separator,
+      print: (...nodes) => nodes.join('\n'),
+    })()
+
+    expect(seen).toStrictEqual([true, true])
+    expect(parser.parse({} as never)).toBe('|')
   })
 
   it('throws KUBB_INCOMPATIBLE_EXTENSION from Driver.setup when a parser requires a newer Kubb', async () => {
