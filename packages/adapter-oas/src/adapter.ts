@@ -25,16 +25,16 @@ export const adapterOasName = 'oas' satisfies AdapterOas['name']
 function parseInput({ document: { value: document }, options }: Pick<AdapterContext<AdapterOas>, 'document' | 'options'>): Partial<ast.InputNode> {
   const { contentType, server, discriminator } = options
   const refs = createRefs(document)
-  const { schemas, renames, pointers } = getSchemas(document, { contentType }, refs)
+  const { components, renames } = getSchemas(document, { contentType }, refs)
   const parseSchema = createSchemaParser({ document, refs, renames, options, discriminatorMode: discriminator }).parse
 
   const schemaNodes: Array<ast.SchemaNode> = []
   const discriminatorParents: Array<ast.SchemaNode> = []
   // A pure alias is named after its target, so read that before it gets its own name.
   const aliases = new Map<string, string>()
-  for (const [name, schema] of Object.entries(schemas)) {
+  for (const { name, schema, pointer } of components) {
     const parsed = parseSchema({ schema, name })
-    const node = { ...parsed, name, pointer: pointers.get(name) }
+    const node = { ...parsed, name, pointer }
     schemaNodes.push(node)
     scanSchema(node)
     if (parsed.type === 'ref' && parsed.name && parsed.name !== name) aliases.set(name, parsed.name)

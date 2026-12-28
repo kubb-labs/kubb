@@ -3,6 +3,11 @@ import { createRefs } from '../refs.ts'
 import type { Document } from '../types.ts'
 import { getSchemas } from './components.ts'
 
+function readSchemas(document: Document, options: Parameters<typeof getSchemas>[1] = {}) {
+  const { components, renames } = getSchemas(document, options, createRefs(document))
+  return { components, renames, schemas: Object.fromEntries(components.map(({ name, schema }) => [name, schema])) }
+}
+
 describe('getSchemas', () => {
   const base: Document = {
     openapi: '3.0.3',
@@ -38,7 +43,7 @@ describe('getSchemas', () => {
   ])('returns $title without renaming', ({ components, pointer, expected }) => {
     const document = { ...base, components } as Document
 
-    const { schemas, renames } = getSchemas(document, {}, createRefs(document))
+    const { schemas, renames } = readSchemas(document)
     expect(schemas).toMatchObject(expected)
     expect(renames.has(pointer)).toBe(false)
   })
@@ -54,7 +59,7 @@ describe('getSchemas', () => {
       },
     }
 
-    const { schemas, renames } = getSchemas(document, {}, createRefs(document))
+    const { schemas, renames } = readSchemas(document)
 
     // first entry keeps original name, second gets numeric suffix
     expect(Object.keys(schemas).sort()).toStrictEqual(['Pet2', 'pet'])
@@ -97,7 +102,7 @@ describe('getSchemas', () => {
       },
     }
 
-    const { schemas, renames } = getSchemas(document, {}, createRefs(document))
+    const { schemas, renames } = readSchemas(document)
 
     expect(Object.keys(schemas).sort()).toStrictEqual(['PetRequest', 'PetResponse', 'PetSchema'])
     expect(renames.get('#/components/schemas/Pet')).toBe('PetSchema')
@@ -119,15 +124,15 @@ describe('getSchemas', () => {
       },
     }
 
-    const { schemas, renames, pointers } = getSchemas(document, {}, createRefs(document))
+    const { components, schemas, renames } = readSchemas(document)
 
     expect(Object.keys(schemas).sort()).toStrictEqual(['PetResponse', 'PetSchema', 'PetSchema2'])
     expect(schemas.PetSchema).toStrictEqual({ type: 'object', properties: { id: { type: 'integer' } } })
     expect(schemas.PetSchema2).toStrictEqual({ type: 'object', properties: { name: { type: 'string' } } })
     expect(renames.get('#/components/schemas/Pet')).toBe('PetSchema2')
     expect(renames.has('#/components/schemas/PetSchema')).toBe(false)
-    expect(pointers.get('PetSchema')).toBe('#/components/schemas/PetSchema')
-    expect(pointers.get('PetSchema2')).toBe('#/components/schemas/Pet')
+    expect(components.find(({ name }) => name === 'PetSchema')?.pointer).toBe('#/components/schemas/PetSchema')
+    expect(components.find(({ name }) => name === 'PetSchema2')?.pointer).toBe('#/components/schemas/Pet')
   })
 
   it('skips a numeric suffix that another component already uses', () => {
@@ -142,7 +147,7 @@ describe('getSchemas', () => {
       },
     }
 
-    const { schemas, renames } = getSchemas(document, {}, createRefs(document))
+    const { schemas, renames } = readSchemas(document)
 
     expect(Object.keys(schemas).sort()).toStrictEqual(['Pet', 'Pet2', 'pet3'])
     expect(schemas.Pet2).toStrictEqual({ type: 'object', properties: { c: { type: 'string' } } })
@@ -172,7 +177,7 @@ describe('getSchemas', () => {
       },
     }
 
-    const { renames } = getSchemas(document, {}, createRefs(document))
+    const { renames } = readSchemas(document)
 
     // both normalize to PetList → semantic suffixes applied
     expect(renames.get('#/components/schemas/pet_list')).toBe('pet_listSchema')
@@ -193,9 +198,28 @@ describe('getSchemas', () => {
       },
     }
 
-    const { schemas } = getSchemas(document, {}, createRefs(document))
-    const keys = Object.keys(schemas)
-    expect(keys.indexOf('Pet')).toBeLessThan(keys.indexOf('Order'))
+    const { components } = readSchemas(document)
+
+    expect(components.map(({ name }) => name)).toStrictEqual(['Pet', 'Order'])
+  })
+
+  it('places a component with a numeric name after the schema it refers to', () => {
+    const document: Document = {
+      ...base,
+      components: {
+        schemas: { Pet: { type: 'object' } },
+        responses: {
+          '404': {
+            description: 'Not found',
+            content: { 'application/json': { schema: { type: 'object', properties: { pet: { $ref: '#/components/schemas/Pet' } } } } },
+          },
+        },
+      },
+    }
+
+    const { components } = readSchemas(document)
+
+    expect(components.map(({ name }) => name)).toStrictEqual(['Pet', '404'])
   })
 
   it('handles $ref cycles without throwing', () => {
@@ -209,7 +233,7 @@ describe('getSchemas', () => {
       },
     }
 
-    expect(Object.keys(getSchemas(document, {}, createRefs(document)).schemas).sort()).toStrictEqual(['A', 'B'])
+    expect(Object.keys(readSchemas(document).schemas).sort()).toStrictEqual(['A', 'B'])
   })
 
   it('does not collect $defs under dependentSchemas as components', () => {
@@ -223,7 +247,7 @@ describe('getSchemas', () => {
       },
     } as unknown as Document
 
-    const { schemas, renames } = getSchemas(document, {}, createRefs(document))
+    const { schemas, renames } = readSchemas(document)
 
     expect(Object.keys(schemas)).toStrictEqual(['Pet'])
     expect(renames.size).toBe(0)
@@ -264,7 +288,7 @@ describe('getSchemas', () => {
       },
     } as unknown as Document
 
-    const { schemas, renames } = getSchemas(document, {}, createRefs(document))
+    const { schemas, renames } = readSchemas(document)
 
     expect(schemas).toMatchObject({
       Box_Card: { type: 'object', properties: { rank: { type: 'string' }, next: { $ref: '#/components/schemas/Box/$defs/Card' } } },
@@ -302,13 +326,8 @@ describe('getSchemas', () => {
       },
     }
 
-    const { schemas } = getSchemas(
-      document,
-      {
-        contentType: 'application/xml',
-      },
-      createRefs(document),
-    )
+    const { schemas } = readSchemas(document, { contentType: 'application/xml' })
+
     expect(schemas).toMatchObject({
       PetResponse: {
         type: 'object',
