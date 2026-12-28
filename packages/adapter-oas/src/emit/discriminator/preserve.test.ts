@@ -16,7 +16,7 @@ import {
 function setup(schemas: Record<string, unknown>) {
   const document = { openapi: '3.1.0', info: { title: 'Pets', version: '1' }, paths: {}, components: { schemas } } as Document
   const refs = createRefs(document)
-  return { refs, parse: createSchemaParser({ document, refs }).parse }
+  return { refs, parse: createSchemaParser({ refs, definitions: schemas }).parse }
 }
 
 const ref = (name: string) => ({ $ref: `#/components/schemas/${name}` })
@@ -338,39 +338,39 @@ describe('extractDiscriminatedAllOfMembers', () => {
 
 describe('includeOwnName', () => {
   const base = { type: 'object', properties: { kind: { type: 'string' } } } as SchemaObject
-  const document = { openapi: '3.1.0', info: { title: 'Pets', version: '1' }, paths: {}, components: { schemas: { Base: base } } } as Document
+  const definitions = { Base: base }
 
   it('adds the component name to the keys', () => {
-    expect(includeOwnName({ keys: ['circle'], propertyType: 'string', schema: base, name: 'Base', document })).toStrictEqual(['circle', 'Base'])
+    expect(includeOwnName({ keys: ['circle'], propertyType: 'string', schema: base, name: 'Base', definitions })).toStrictEqual(['circle', 'Base'])
   })
 
   it('adds the name when the property type is not declared', () => {
-    expect(includeOwnName({ keys: ['circle'], propertyType: undefined, schema: base, name: 'Base', document })).toStrictEqual(['circle', 'Base'])
+    expect(includeOwnName({ keys: ['circle'], propertyType: undefined, schema: base, name: 'Base', definitions })).toStrictEqual(['circle', 'Base'])
   })
 
   it('keeps the keys when the property declares an enum or const', () => {
     const discriminator = { propertyName: 'kind' }
     const withEnum = { ...base, discriminator, properties: { kind: { type: 'string', enum: ['circle'] } } } as SchemaObject
     const withConst = { ...base, discriminator, properties: { kind: { const: 'circle' } } } as SchemaObject
-    const doc = { ...document, components: { schemas: { Base: withEnum, Other: withConst } } } as Document
+    const pinned = { Base: withEnum, Other: withConst }
 
-    expect(includeOwnName({ keys: ['circle'], propertyType: 'string', schema: withEnum, name: 'Base', document: doc })).toStrictEqual(['circle'])
-    expect(includeOwnName({ keys: ['circle'], propertyType: undefined, schema: withConst, name: 'Other', document: doc })).toStrictEqual(['circle'])
+    expect(includeOwnName({ keys: ['circle'], propertyType: 'string', schema: withEnum, name: 'Base', definitions: pinned })).toStrictEqual(['circle'])
+    expect(includeOwnName({ keys: ['circle'], propertyType: undefined, schema: withConst, name: 'Other', definitions: pinned })).toStrictEqual(['circle'])
   })
 
   it('keeps the keys when the property type is not a string', () => {
-    expect(includeOwnName({ keys: ['1'], propertyType: 'integer', schema: base, name: 'Base', document })).toStrictEqual(['1'])
+    expect(includeOwnName({ keys: ['1'], propertyType: 'integer', schema: base, name: 'Base', definitions })).toStrictEqual(['1'])
   })
 
   it('keeps the keys for an unnamed schema', () => {
-    expect(includeOwnName({ keys: ['circle'], propertyType: 'string', schema: base, name: null, document })).toStrictEqual(['circle'])
+    expect(includeOwnName({ keys: ['circle'], propertyType: 'string', schema: base, name: null, definitions })).toStrictEqual(['circle'])
   })
 
   it('keeps the keys for an inline schema that shares a component name', () => {
-    expect(includeOwnName({ keys: ['circle'], propertyType: 'string', schema: { ...base }, name: 'Base', document })).toStrictEqual(['circle'])
+    expect(includeOwnName({ keys: ['circle'], propertyType: 'string', schema: { ...base }, name: 'Base', definitions })).toStrictEqual(['circle'])
   })
 
   it('keeps the keys when the mapping already holds the name', () => {
-    expect(includeOwnName({ keys: ['Base', 'circle'], propertyType: 'string', schema: base, name: 'Base', document })).toStrictEqual(['Base', 'circle'])
+    expect(includeOwnName({ keys: ['Base', 'circle'], propertyType: 'string', schema: base, name: 'Base', definitions })).toStrictEqual(['Base', 'circle'])
   })
 })

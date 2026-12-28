@@ -7,15 +7,24 @@ import { type ConvertContext, type ParseFn, schemaRules } from './emit/parseSche
 import { flattenSchema } from './emit/schemaShape.ts'
 import { isNullable, trackSchemaCopy } from './oas.ts'
 import type { Refs } from './refs.ts'
-import type { AdapterOas, Document, SchemaObject } from './types.ts'
+import type { AdapterOas, SchemaObject } from './types.ts'
 import type { ParserOptions } from './parserOptions.ts'
 
 /**
- * Parser context holding the raw OpenAPI document and its `$ref` service.
+ * What the converter needs to know about the spec it reads schemas from.
  */
 export type SchemaParserOptions = {
-  document: Document
   refs: Refs
+  /**
+   * The named schemas of the spec. Leave it out for a fragment, whose `$ref`s can point outside it.
+   */
+  definitions?: Record<string, unknown>
+  /**
+   * Whether the spec ignores keywords next to a `$ref`, as Swagger 2.0 and OpenAPI 3.0 do.
+   *
+   * @default false
+   */
+  isLegacy?: boolean
   /**
    * Renames from `getSchemas`, keyed by the collision-renamed component or nested `$defs` pointer.
    * `convertRef` stamps `targetName` from it at ref creation, so refs to renamed schemas resolve
@@ -45,13 +54,14 @@ function isKeyList(value: unknown): value is Array<string> {
 }
 
 /**
- * The schema converter bound to one OpenAPI document: `parse` dispatches each schema through the
+ * The schema converter bound to one spec: `parse` dispatches each schema through the
  * ordered `schemaRules` table, with the parser options merged once.
  *
  * @internal
  */
 export class SchemaParser {
-  readonly #document: Document
+  readonly #definitions: Record<string, unknown> | undefined
+  readonly #isLegacy: boolean
   readonly #refs: Refs
   readonly #renames: ReadonlyMap<string, string> | undefined
   readonly #options: ParserOptions
@@ -60,7 +70,8 @@ export class SchemaParser {
   readonly #presenceKeys = new WeakMap<ast.SchemaNode, string>()
 
   constructor(ctx: SchemaParserOptions) {
-    this.#document = ctx.document
+    this.#definitions = ctx.definitions
+    this.#isLegacy = ctx.isLegacy ?? false
     this.#refs = ctx.refs
     this.#renames = ctx.renames
     this.#options = { ...DEFAULT_PARSER_OPTIONS, ...ctx.options }
@@ -108,7 +119,8 @@ export class SchemaParser {
       options,
       discriminatorMode: this.#discriminatorMode,
       parse: this.parse,
-      document: this.#document,
+      definitions: this.#definitions,
+      isLegacy: this.#isLegacy,
       refs: this.#refs,
       renames: this.#renames,
     }
@@ -184,7 +196,7 @@ export class SchemaParser {
 }
 
 /**
- * Creates the schema converter bound to one OpenAPI document.
+ * Creates the schema converter bound to one spec.
  *
  * @internal
  */

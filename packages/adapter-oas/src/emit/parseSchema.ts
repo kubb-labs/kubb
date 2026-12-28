@@ -2,7 +2,7 @@ import type { ast } from '@kubb/kit'
 import { enumExtensionKeys, getFormatType } from '../constants.ts'
 import { isBinary, isReference } from '../oas.ts'
 import type { Refs } from '../refs.ts'
-import type { AdapterOas, Document, SchemaObject } from '../types.ts'
+import type { AdapterOas, SchemaObject } from '../types.ts'
 import { convertAllOf, convertSingleAllOf } from './converters/allOf.ts'
 import { convertNot } from './converters/not.ts'
 import { convertNarrowedRef, convertRef } from './converters/ref.ts'
@@ -32,7 +32,7 @@ export type ParseFn = (entry: { schema: SchemaObject | boolean; name?: string | 
 
 /**
  * Everything a converter receives: the per-schema derivations plus the parser instance's
- * recursion seam, document, `$ref` service and collision renames.
+ * recursion seam, named schemas, `$ref` service and collision renames.
  */
 export type ConvertContext = {
   schema: SchemaObject
@@ -44,7 +44,10 @@ export type ConvertContext = {
   options: ParserOptions
   discriminatorMode: AdapterOas['resolvedOptions']['discriminator']
   parse: ParseFn
-  document: Document
+  /** The named schemas a `$ref` can point at. Without them, a `$ref` that does not resolve stays a reference. */
+  definitions: Record<string, unknown> | undefined
+  /** Whether the spec ignores keywords next to a `$ref`, as Swagger 2.0 and OpenAPI 3.0 do. */
+  isLegacy: boolean
   refs: Refs
   renames?: ReadonlyMap<string, string>
 }

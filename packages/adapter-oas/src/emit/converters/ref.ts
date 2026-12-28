@@ -1,6 +1,6 @@
 import { ast } from '@kubb/kit'
 import { SCHEMA_REF_PREFIX } from '../../constants.ts'
-import { isLegacyDocument, pickExtensions } from '../../oas.ts'
+import { pickExtensions } from '../../oas.ts'
 import { createNode } from '../node.ts'
 import type { ConvertContext } from '../parseSchema.ts'
 import { parseNarrowed } from './narrowing.ts'
@@ -8,9 +8,9 @@ import { parseNarrowed } from './narrowing.ts'
 /**
  * Parses `{ $ref, ...keywords }` with the keywords merged into the target, or returns `undefined` to keep the reference.
  */
-export function convertNarrowedRef({ schema, name, parse, refs, document }: ConvertContext): ast.SchemaNode | undefined {
+export function convertNarrowedRef({ schema, name, parse, refs, isLegacy }: ConvertContext): ast.SchemaNode | undefined {
   // Swagger 2.0 and OpenAPI 3.0 ignore keywords next to a `$ref`. OpenAPI 3.1 follows JSON Schema, which applies them.
-  if (isLegacyDocument(document)) return undefined
+  if (isLegacy) return undefined
   const { $ref, ...keywords } = schema
 
   return parseNarrowed({ member: { $ref: $ref! }, keywords, name, parse, refs })
@@ -24,18 +24,17 @@ export function convertNarrowedRef({ schema, name, parse, refs, document }: Conv
  * Use `ast.ref.mergeSchema(node)` in printers to get a merged view of both.
  * Circular refs are detected in `refs.resolveNode` and leave `schema` as `null`.
  */
-export function convertRef({ schema, name, nullable, defaultValue, document, parse, refs, renames }: ConvertContext): ast.SchemaNode {
+export function convertRef({ schema, name, nullable, defaultValue, definitions, parse, refs, renames }: ConvertContext): ast.SchemaNode {
   const refPath = schema.$ref
   const resolvedSchema = refPath ? refs.resolveNode(refPath, parse) : null
   const ctx = { schema, name, nullable, defaultValue }
 
-  // A `$ref` to a component the document never defines (a malformed spec) would otherwise emit an
+  // A `$ref` to a schema the spec never defines (a malformed spec) would otherwise emit an
   // import to a module that is never generated, leaving the output uncompilable. Fall back to
-  // `unknown` so the rest of the schema still resolves. Only do this for a document that declares a
-  // component registry — a registry-less fragment (e.g. a minimal `parse` call) parses refs
-  // leniently, since the target is expected to live outside the fragment.
+  // `unknown` so the rest of the schema still resolves. Only do this for a spec with named schemas: a
+  // fragment without them, such as a minimal `parse` call, expects the target outside the fragment.
   // A circular ref still resolves, so only a `$ref` to a component the spec never declares is missing.
-  if (refPath && document.components && refs.resolve(refPath, { report: false }) === null) {
+  if (refPath && definitions && refs.resolve(refPath, { report: false }) === null) {
     return createNode(ctx, { type: ast.schema.types.unknown })
   }
 
