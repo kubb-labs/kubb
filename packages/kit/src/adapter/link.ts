@@ -4,7 +4,7 @@ import { Diagnostics, type ProblemDiagnostic } from '@kubb/core'
 import { dataFields, isNode, isRef } from '../utils/nodes.ts'
 import { createRefNotFound } from './document.ts'
 
-type Tree = Pick<ast.InputNode, 'schemas' | 'operations'>
+export type Tree = Pick<ast.InputNode, 'schemas' | 'operations'>
 
 export type LinkedTree = Tree & {
   /**
@@ -137,7 +137,7 @@ class TreeLinker {
 
   #linkValue({ value, pointer, isEmbedded }: Entry): unknown {
     if (typeof value !== 'object' || value === null) return value
-    if (Array.isArray(value)) return this.#linkChildren({ value, pointer, isEmbedded })
+    if (Array.isArray(value)) return this.#linkItems({ value, pointer, isEmbedded })
     const linked = isEmbedded ? this.#linkedEmbedded : this.#linked
     if (linked.has(value)) return linked.get(value)
 
@@ -145,7 +145,7 @@ class TreeLinker {
     linked.set(value, value)
     const place = (isNode(value) && value.pointer) || pointer
     const own = isRef(value) ? this.#linkRef({ node: value, pointer: place, isEmbedded }) : value
-    const next = this.#linkChildren({ value: own, pointer: place, isEmbedded })
+    const next = this.#linkFields({ value: own, pointer: place, isEmbedded })
     linked.set(value, next)
 
     return next
@@ -166,21 +166,26 @@ class TreeLinker {
     return target?.name
   }
 
-  #linkChildren({ value, pointer, isEmbedded }: Entry & { value: object }): object {
-    const source = value as Record<string, unknown>
+  #linkItems({ value, ...entry }: Entry & { value: Array<unknown> }): Array<unknown> {
+    const items = value.map((item) => this.#linkValue({ ...entry, value: item }))
+
+    return items.some((item, index) => item !== value[index]) ? items : value
+  }
+
+  #linkFields({ value, pointer, isEmbedded }: Entry & { value: object }): object {
     const skipped = isNode(value) ? dataFields : noFields
     const embedded = isRef(value) ? 'schema' : undefined
-    let updates: Record<string, unknown> | undefined
+    const fields = value as Record<string, unknown>
+    let linked = fields
 
-    // Every object of the tree passes here, so nothing is allocated until a child changes.
-    for (const key in source) {
-      if (typeof source[key] !== 'object' || skipped.has(key)) continue
-      const next = this.#linkValue({ value: source[key], pointer, isEmbedded: isEmbedded || key === embedded })
-      if (next !== source[key]) (updates ??= {})[key] = next
+    // Every node of the tree passes here, so a copy is made only when a field changes.
+    for (const key in fields) {
+      if (typeof fields[key] !== 'object' || skipped.has(key)) continue
+      const next = this.#linkValue({ value: fields[key], pointer, isEmbedded: isEmbedded || key === embedded })
+      if (next !== fields[key]) linked = { ...linked, [key]: next }
     }
-    if (!updates) return value
 
-    return Array.isArray(value) ? Object.assign([...value], updates) : { ...value, ...updates }
+    return linked
   }
 
   // A loop of schemas that are only a ref has no shape to print.
