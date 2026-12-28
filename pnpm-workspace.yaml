@@ -17,7 +17,7 @@ catalog:
   oxlint: ^1.99.0
   pretty-ms: ^10.0.0
   "tinyexec": ^1.6.0
-  tsdown: ^0.23.11
+  tsdown: ^0.23.12
   typescript: ^7.1.2
   # @kubb/sandbox restores the snapshot that sandbox/ builds, and that needs the same version.
   unkernel: 0.3.0-261211-8c60aa6
