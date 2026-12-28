@@ -29,16 +29,21 @@ type SchemaWithMetadata = {
   nested?: boolean
 }
 
-export type GetSchemasResult = {
-  schemas: Record<string, SchemaObject>
+export type Component = {
+  name: string
+  schema: SchemaObject
   /**
-   * The JSON pointer each key in `schemas` was read from.
+   * The JSON pointer the schema was read from.
    */
-  pointers: Map<string, string>
+  pointer: string
+}
+
+export type GetSchemasResult = {
+  components: Array<Component>
   /**
    * Maps nested schema pointers and collision-renamed component pointers to the unique
-   * names used as keys in `schemas`. Components with their original names and no nested
-   * definitions are not recorded.
+   * component names. Components with their original names and no nested definitions are
+   * not recorded.
    */
   renames: Map<string, string>
 }
@@ -149,45 +154,25 @@ function* collectNestedDefinitions(
 }
 
 /**
- * Returns a copy of `schemas` topologically sorted by `$ref` dependency.
+ * Returns the components topologically sorted by `$ref` dependency.
  *
- * Referenced schemas appear before the schemas that depend on them, so code generators
+ * A referenced component comes before the ones that depend on it, so code generators
  * can emit types in the correct order. Cycles are silently skipped.
- *
- * @example
- * ```ts
- * const sorted = sortSchemas({ Order: orderSchema, Pet: petSchema })
- * // Pet appears before Order when Order.$ref points at Pet
- * ```
  */
-function sortSchemas(schemas: Record<string, SchemaObject>, renames: Map<string, string>): Record<string, SchemaObject> {
-  const deps = new Map<string, Array<string>>()
+function sortComponents(components: Array<Component>, renames: Map<string, string>): Array<Component> {
+  const byName = new Map(components.map((component) => [component.name, component]))
+  const seen = new Set<Component>()
+  const sorted: Array<Component> = []
 
-  for (const [name, schema] of Object.entries(schemas)) {
-    deps.set(name, [...new Set(collectRefs(schema, renames))])
+  function visit(component: Component | undefined) {
+    if (!component || seen.has(component)) return
+    seen.add(component)
+    for (const name of collectRefs(component.schema, renames)) visit(byName.get(name))
+    sorted.push(component)
   }
 
-  const sorted: Array<string> = []
-  const visited = new Set<string>()
-
-  function visit(name: string, stack: Set<string>) {
-    if (visited.has(name) || stack.has(name)) return
-    stack.add(name)
-    for (const child of deps.get(name) ?? []) {
-      if (deps.has(child)) visit(child, stack)
-    }
-    stack.delete(name)
-    visited.add(name)
-    sorted.push(name)
-  }
-
-  for (const name of Object.keys(schemas)) {
-    visit(name, new Set())
-  }
-
-  const result: Record<string, SchemaObject> = {}
-  for (const name of sorted) result[name] = schemas[name]!
-  return result
+  for (const component of components) visit(component)
+  return sorted
 }
 
 const semanticSuffixes: Record<SchemaSourceMode, string> = {
@@ -199,7 +184,7 @@ const semanticSuffixes: Record<SchemaSourceMode, string> = {
 /**
  * Collects component schemas from one or more sources and resolves name collisions.
  *
- * Sources default to `['schemas', 'requestBodies', 'responses']`. Returned schemas are
+ * Sources default to `['schemas', 'requestBodies', 'responses']`. Returned components are
  * topologically sorted by `$ref` dependency so generators emit types in the correct order.
  *
  * When two or more schemas normalize to the same PascalCase name:
@@ -208,12 +193,10 @@ const semanticSuffixes: Record<SchemaSourceMode, string> = {
  *
  * @example
  * ```ts
- * const { schemas, renames } = getSchemas(document, { contentType: 'application/json' }, refs)
+ * const { components, renames } = getSchemas(document, { contentType: 'application/json' }, refs)
  * ```
  */
 export function getSchemas(document: Document, { contentType }: { contentType?: ContentType }, refs: Refs): GetSchemasResult {
-  const components = document.components
-
   /**
    * Follows a `$ref` to the schema it ends at. Keywords next to a `$ref` apply together with its target,
    * so they stay on a one-member `allOf` around it.
@@ -242,7 +225,7 @@ export function getSchemas(document: Document, { contentType }: { contentType?: 
   }
 
   const candidates: Array<SchemaWithMetadata> = [
-    ...Object.entries((components?.schemas as Record<string, SchemaObject>) ?? {}).flatMap(([name, schema]) => {
+    ...Object.entries((document.components?.schemas as Record<string, SchemaObject>) ?? {}).flatMap(([name, schema]) => {
       const ref = `#/components/schemas/${escapePointerToken(name)}`
       return [
         { schema: resolveSchemaRef(schema), source: 'schemas' as const, originalName: name, ref },
@@ -254,7 +237,7 @@ export function getSchemas(document: Document, { contentType }: { contentType?: 
       ]
     }),
     ...(['responses', 'requestBodies'] as const).flatMap((source) =>
-      Object.entries(components?.[source] ?? {}).flatMap(([name, item]) => {
+      Object.entries(document.components?.[source] ?? {}).flatMap(([name, item]) => {
         const extracted = extractSchemaFromContent((item as { content?: Record<string, unknown> }).content, contentType)
         if (!extracted) return []
         const ref = `#/components/${source}/${escapePointerToken(name)}`
@@ -277,9 +260,8 @@ export function getSchemas(document: Document, { contentType }: { contentType?: 
     memo(normalizedNames, key, () => []).push(item)
   }
 
-  const schemas: Record<string, SchemaObject> = {}
+  const components: Array<Component> = []
   const renames = new Map<string, string>()
-  const pointers = new Map<string, string>()
   // Every original name is reserved up front, so a suffixed name never takes one that a later group keeps.
   // Names are compared in PascalCase, the form the generated identifiers use.
   const names = createRenamer()
@@ -292,11 +274,10 @@ export function getSchemas(document: Document, { contentType }: { contentType?: 
       // A collision across sources gets a semantic suffix, within one source a numeric one, counting up while taken.
       const name = hasMultipleSources ? item.originalName + semanticSuffixes[item.source] : item.originalName
       const uniqueName = !hasMultipleSources && !index ? name : names.assign({ name, emits: pascalCase })
-      schemas[uniqueName] = item.schema
-      pointers.set(uniqueName, item.pointer ?? item.ref)
+      components.push({ name: uniqueName, schema: item.schema, pointer: item.pointer ?? item.ref })
       if (uniqueName !== item.originalName || item.nested) renames.set(item.ref, uniqueName)
     })
   }
 
-  return { schemas: sortSchemas(schemas, renames), renames, pointers }
+  return { components: sortComponents(components, renames), renames }
 }
