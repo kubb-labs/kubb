@@ -6,18 +6,8 @@ import type { DiscriminatorMode, SchemaObject } from './types.ts'
 import { convertAllOf, convertSingleAllOf } from './converters/allOf.ts'
 import { convertNot } from './converters/not.ts'
 import { convertNarrowedRef, convertRef } from './converters/ref.ts'
-import {
-  convertBlob,
-  convertConst,
-  convertEnum,
-  convertFormat,
-  convertFormattedEnum,
-  convertInferred,
-  convertNumeric,
-  convertString,
-  createNullNode,
-  inferType,
-} from './converters/scalar.ts'
+import { convertConst, convertEnum, convertFormattedEnum } from './converters/enum.ts'
+import { convertBlob, convertFormat, convertInferred, convertNumeric, convertString, createNullNode, inferType } from './converters/scalar.ts'
 import { convertArray, convertObject, convertTuple } from './converters/structural.ts'
 import { convertMultiType, convertUnion } from './converters/union.ts'
 import { createNode } from './node.ts'
