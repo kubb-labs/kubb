@@ -3,14 +3,14 @@ import type { Key, KubbReactElement } from './types.ts'
 const KUBB_ELEMENT = Symbol.for('kubb.element')
 
 /**
- * Fragment marker. A `<>…</>` compiles to `jsx(Fragment, …)`, and the renderer
+ * Fragment marker. A `<>…</>` compiles to `jsx(Fragment, …)`, and `renderJsx`
  * unwraps it while walking the tree.
  */
 export const Fragment = Symbol.for('kubb.fragment')
 
 /**
  * Create a Kubb JSX element. The automatic JSX runtime calls this for every tag,
- * so the renderer never depends on React at runtime. The `type` is a host
+ * so Kubb never depends on React at runtime. The `type` is a host
  * string, a function component, or `Fragment`, and children are folded into
  * `props`.
  */

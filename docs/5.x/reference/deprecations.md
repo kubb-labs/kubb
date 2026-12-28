@@ -34,7 +34,8 @@ Kubb v6 removes these APIs. They still work in v5, except the resolver, macro an
 | `adapter.document`, `adapter.sources` (last `parse()`)              | The `parse()` result, or a plugin's setup context for `document`                                |
 | `Parser.inline` as an `InlineLanguage` object                       | `Parser.inline` as `(files) => InlineResult`                                                    |
 | `createStorage`, also from `kubb/kit`                               | `defineStorage`                                                                                 |
-| `createRenderer`, also from `kubb/kit`                              | `defineRenderer` from `@kubb/core`, or the factory itself                                       |
+| `defineRenderer`, `createRenderer`, `Renderer`, `RendererFactory`   | Return JSX or `FileNode`s from a [template](/docs/5.x/reference/kit/templates)                  |
+| `renderer` in `ctx.dispatch()`                                      | Files in `result`                                                                               |
 | `AdapterFactoryOptions`                                             | `AdapterType`                                                                                   |
 | `KubbDriver`                                                        | `Driver`                                                                                        |
 | `CreateKubbOptions`, also from `kubb`                               | `KubbOptions`                                                                                   |
@@ -73,7 +74,7 @@ Kubb reads a returned object as parts when it has `options` or `templates` and e
 | `addMacro(...macros)`, `setMacros(macros)`              | `macros`                                                                                                                                         |
 | `setPrinter(factory)`                                   | `printer: factory`                                                                                                                               |
 | `addTemplate(template)`                                 | `templates: [template]`                                                                                                                          |
-| `addTemplate(template, { renderer })`                   | `templates: [template]`. Drop a JSX or `null` renderer. For another format, the template [calls the renderer](/docs/5.x/reference/jsx#renderers) |
+| `addTemplate(template, { renderer })`                   | `templates: [template]`, with a template that returns JSX or `FileNode`s                                                                         |
 | `renderer` on a generator                               | The same                                                                                                                                         |
 | `addGenerator(generator)`                               | `templates: [template]`, with the generator rewritten as a [template](/docs/5.x/reference/kit/templates)                                         |
 | `provide(name, factory, { priority })`                  | `provides: { [name]: { resolver: factory, priority } }`                                                                                          |
@@ -195,6 +196,7 @@ In v6 every operation has a `method` and a `path`, so a template can read them w
 
 | Package              | Deprecated                                                | Use instead                                                                  |
 | -------------------- | --------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `@kubb/renderer-jsx` | `jsxRenderer`, `JsxRenderer` type                         | `renderJsx(element)`, which returns the files                                |
 | `@kubb/renderer-jsx` | `File.Source`                                             | `Code`, `Raw`, or a JavaScript component                                     |
 | `@kubb/renderer-jsx` | `inline` on `Const`, `Type`, `Function`, `Function.Arrow` | `inline` on the `File`                                                       |
 | `@kubb/renderer-jsx` | `JSDoc` type                                              | `JSDocNode` from `@kubb/ast`                                                 |

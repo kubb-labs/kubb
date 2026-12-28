@@ -1,7 +1,7 @@
 ---
 layout: doc
-title: JSX renderer - kubb/jsx component reference
-description: 'Reference for kubb/jsx, backed by @kubb/renderer-jsx: the jsxRenderer, the tsconfig setup, and the props of every built-in component.'
+title: JSX - kubb/jsx component reference
+description: 'Reference for kubb/jsx, backed by @kubb/renderer-jsx: the tsconfig setup, renderJsx, and the props of every built-in component.'
 outline:
   - 2
   - 3
@@ -11,32 +11,14 @@ navigation:
   icon: i-iconoir-code
 ---
 
-# JSX renderer
+# JSX
 
 `kubb/jsx` describes a template's files in JSX instead of [`ast.factory`](/docs/5.x/reference/kit/ast#factory-functions) node builders.
 
-## Renderers {#renderers}
-
-A renderer turns template output into `FileNode`s. Kit renders JSX with `jsxRenderer` and stores the `FileNode`s a template builds with `ast.factory` as they are.
+A template returns the JSX, and kit turns it into files. For a file JSX does not cover, return a `FileNode` built with `ast.factory`.
 
 > [!WARNING]
-> `jsxRenderer` does not use React. Components run once as plain functions, so hooks, suspense, and class components do not work. An `async` component or an element from another JSX runtime, such as React, fails the render with [`KUBB_RENDER_FAILED`](/docs/5.x/reference/diagnostics#kubb-render-failed).
-
-For another format, write a renderer: a function that returns `{ render, files, [Symbol.dispose] }`. Call it in the template's `render` and return a copy of its `files`, since a renderer can empty that array on dispose:
-
-```typescript [textTemplate.ts]
-import { defineTemplate } from 'kubb/kit'
-import { textRenderer } from './textRenderer'
-
-export const textTemplate = defineTemplate({
-  kind: 'Schema',
-  async render(node) {
-    using renderer = textRenderer()
-    await renderer.render(`// ${node.name}`)
-    return [...renderer.files]
-  },
-})
-```
+> Kubb JSX does not use React. Components run once as plain functions, so hooks, suspense, and class components do not work. An `async` component or an element from another JSX runtime, such as React, fails the build with [`KUBB_RENDER_FAILED`](/docs/5.x/reference/diagnostics#kubb-render-failed).
 
 ## Setup
 
@@ -51,24 +33,20 @@ Point `tsconfig.json` at the `kubb/jsx` runtime instead of React.
 }
 ```
 
-## `jsxRenderer()`
+## `renderJsx()`
 
-`jsxRenderer()` returns a renderer. Call `render` with a JSX element, then read `files`:
+`renderJsx(element)` returns the `FileNode`s of a JSX element. Templates do not need it. Use it to test a component:
 
 ```tsx [render.tsx]
-import { File, Type, jsxRenderer } from 'kubb/jsx'
+import { File, Type, renderJsx } from 'kubb/jsx'
 
-const renderer = jsxRenderer()
-
-await renderer.render(
+const [file] = renderJsx(
   <File baseName="petStore.ts" path="src/gen/petStore.ts">
     <Type export name="Pet">
       {'{ id: number }'}
     </Type>
   </File>,
 )
-
-const files = renderer.files
 ```
 
 ## Built-in components

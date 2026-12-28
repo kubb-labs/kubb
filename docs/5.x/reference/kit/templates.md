@@ -37,7 +37,7 @@ function defineTemplate<TOptions extends PluginType = PluginType, TElement = unk
 - Return `null` to write nothing for a node.
 - Kit stores a `FileNode` as is. Build one with [`ast.factory`](/docs/5.x/reference/kit/ast#factory-functions) and name it with `ctx.resolver.file({ name, extname, root: ctx.root, output: ctx.options.output })`.
 - To write files directly, call `ctx.upsertFile()` and return nothing.
-- Kit renders JSX with [`jsxRenderer`](/docs/5.x/reference/jsx). For another format, call [your own renderer](/docs/5.x/reference/jsx#renderers) in `render` and return its `files`.
+- Kit turns [JSX](/docs/5.x/reference/jsx) into files.
 - Templates of one kind run in the order `setup` lists them. A template is a plain value, so a plugin can list another plugin's template or call its `render`.
 
 ```tsx [zodSchema.tsx]
@@ -76,7 +76,7 @@ export const zodSchema = defineTemplate({
 | ------------------------------------------------------------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `ctx.addFile()`, `ctx.upsertFile()`                                 | `(...files: Array<FileNode>) => Promise<void>`             | Add files. `addFile` skips existing ones, and `upsertFile` merges their sources and imports into them.                                                        |
 | `ctx.getFile()`                                                     | `(path: string) => FileNode \| undefined`                  | The file at `path` as the build holds it now.                                                                                                                 |
-| `ctx.dispatch()`                                                    | `({ result, renderer?, pointer? }) => Promise<void>`       | Adds a template result: files as they are, or elements through `renderer`.                                                                                    |
+| `ctx.dispatch()`                                                    | `({ result, pointer? }) => Promise<void>`                  | Adds the files a template returned.                                                                                                                           |
 | `ctx.getPlugin()`                                                   | `(name: string) => Plugin \| undefined`                    | A plugin by name.                                                                                                                                             |
 | `ctx.requirePlugin()`                                               | `(name: string) => Plugin`                                 | A plugin by name. Throws if it is missing.                                                                                                                    |
 | `ctx.getResolver()`                                                 | `(name: string) => Resolver`                               | Another plugin's resolver.                                                                                                                                    |

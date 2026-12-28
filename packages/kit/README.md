@@ -73,11 +73,11 @@ export const pluginExample = defineExtension({
 
 `childName`, `enumPropName`, and `mergeAdjacentObjectsLazy` are schema-name helpers a template or macro calls while shaping output. Ref and graph helpers live on `ast.ref` and `ast.graph`, such as `ast.ref.getName`, `ast.graph.getCircularNames`, and `ast.graph.getUsedNames`.
 
-Rounding out the package are the option and hook types every plugin, template, adapter, resolver, and renderer author references, among them `PluginType`, `TemplateContext`, `ResolveFileOptions`, `AdapterType`, `RendererFactory`, and `KubbHooks`.
+Rounding out the package are the option and hook types every plugin, template, adapter, and resolver author references, among them `PluginType`, `TemplateContext`, `ResolveFileOptions`, `AdapterType`, and `KubbHooks`.
 
 ## Why a separate package from `@kubb/core`
 
-`@kubb/core` also runs the build engine: the plugin driver, the file manager, and the CLI summary. None of that is part of authoring a plugin. `@kubb/kit` keeps the two apart, the same way the surrounding `kubb/ast` and `kubb/jsx` subpaths separate the AST layer and the JSX renderer from the engine that drives them.
+`@kubb/core` also runs the build engine: the plugin driver, the file manager, and the CLI summary. None of that is part of authoring a plugin. `@kubb/kit` keeps the two apart, the same way the surrounding `kubb/ast` and `kubb/jsx` subpaths separate the AST layer and JSX from the engine that drives them.
 
 ## Supporting Kubb
 

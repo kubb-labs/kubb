@@ -35,6 +35,7 @@ import {
 import { definePrinter } from './authoring.ts'
 import {
   codeOwner,
+  isFileResult,
   readResolver,
   type RegisteredTemplate,
   registerMacros,
@@ -87,8 +88,7 @@ export type GeneratorContext<TOptions extends PluginType = PluginType> = Templat
  * Declares a named generator unit that walks the AST and emits files.
  *
  * `schema` runs for each schema node and `operation` for each operation node. `operations` runs
- * once after every operation node is walked. JSX elements render with `jsxRenderer` unless `renderer` says otherwise.
- * Return a `FileNode` or `Array<FileNode>` directly, or call `ctx.upsertFile()` manually and return `null` to
+ * once after every operation node is walked. Return JSX, a `FileNode` or `Array<FileNode>`, or call `ctx.upsertFile()` manually and return `null` to
  * bypass rendering.
  *
  * `match`, `schema`, `operation` and `operations` run with the generator context as `this`, as `ctx`
@@ -114,9 +114,7 @@ export type Generator<TOptions extends PluginType = PluginType, TElement = unkno
   /** Used in diagnostic messages and debug output. */
   name: string
   /**
-   * Renderer factory for the elements the generator returns. Leave it unset to render JSX with `jsxRenderer`, or set `null` for a generator that only returns files.
-   *
-   * @deprecated Return JSX or files. For another format, call the renderer in `render` and return its `files`. Removed in Kubb v6.
+   * @deprecated Leave it out, and return JSX or files. Removed in Kubb v6.
    */
   renderer?: RendererFactory<TElement> | null
   /** Checked before `schema` or `operation` runs for a node. Returning `false` skips that node. It does not gate `operations`. */
@@ -209,7 +207,7 @@ function getFixes({ name, forms }: { name: string; forms: ReadonlySet<Deprecated
   return [
     forms.has('definePlugin') && 'define it with `defineExtension`',
     forms.has('addGenerator') && 'turn its generators into templates with `defineTemplate`',
-    forms.has('renderer') && 'drop `renderer` or, for a format other than JSX, call it in `render`',
+    forms.has('renderer') && 'drop `renderer` and return JSX or files',
     parts.size > 0 && `return \`{ ${partNames.filter((part) => parts.has(part)).join(', ')} }\` from \`setup\``,
     forms.has('resolver.imports') && 'import each schema in the printer handler that prints its name, with `this.import`',
     used.some((form) => form !== 'definePlugin' && form !== 'resolver.imports' && !isPartForm(form)) &&
@@ -345,8 +343,22 @@ export function injectFile(file: UserFileNode): void {
   coreInjectFile(file)
 }
 
+// Turns what `render` returns into files with a deprecated `renderer`, so the visitor only sees JSX and files.
+function withRenderer(render: RegisteredTemplate['render'], renderer: RendererFactory | null | undefined): RegisteredTemplate['render'] {
+  if (!renderer) return render
+
+  return async (node, ctx) => {
+    const result = await render.call(ctx, node, ctx)
+    if (!result || isFileResult(result)) return result
+    using instance = renderer()
+    await instance.render(result)
+    // A copy, since a renderer can empty `files` on dispose.
+    return [...instance.files]
+  }
+}
+
 /**
- * Registers a template on the plugin being set up. Pass `renderer` for elements other than JSX.
+ * Registers a template on the plugin being set up.
  *
  * @deprecated Return `templates` from `setup` instead. Removed in Kubb v6.
  */
@@ -356,7 +368,7 @@ export function addTemplate<TFactory extends PluginType = PluginType, TElement =
     renderer,
   }: {
     /**
-     * @deprecated Return JSX or files. For another format, call the renderer in `render` and return its `files`. Removed in Kubb v6.
+     * @deprecated Leave it out, and return JSX or files. Removed in Kubb v6.
      */
     renderer?: RendererFactory<TElement> | null
   } = {},
@@ -365,7 +377,7 @@ export function addTemplate<TFactory extends PluginType = PluginType, TElement =
   if (renderer !== undefined) recordDeprecatedForm({ ctx, form: 'renderer' })
   registerTemplates({
     ctx,
-    templates: [{ kind: template.kind, render: template.render as RegisteredTemplate['render'], renderer: renderer as RegisteredTemplate['renderer'] }],
+    templates: [{ kind: template.kind, render: withRenderer(template.render as RegisteredTemplate['render'], renderer as RendererFactory | null | undefined) }],
   })
 }
 
@@ -377,9 +389,10 @@ function fromGenerator(generator: Generator): Array<RegisteredTemplate> {
     async (node: SchemaNode | OperationNode, ctx: TemplateContext): Promise<unknown> =>
       !match || (await match.call(ctx, node, ctx)) ? handler.call(ctx, node as never, ctx) : null
   const templates: Array<RegisteredTemplate> = []
-  if (schema) templates.push({ name, renderer, kind: 'Schema', render: matched(schema) as RegisteredTemplate['render'] })
-  if (operation) templates.push({ name, renderer, kind: 'Operation', render: matched(operation) as RegisteredTemplate['render'] })
-  if (operations) templates.push({ name, renderer, kind: 'Operations', render: (node, ctx) => operations.call(ctx, (node as OperationsNode).operations, ctx) })
+  if (schema) templates.push({ name, kind: 'Schema', render: withRenderer(matched(schema) as RegisteredTemplate['render'], renderer) })
+  if (operation) templates.push({ name, kind: 'Operation', render: withRenderer(matched(operation) as RegisteredTemplate['render'], renderer) })
+  if (operations)
+    templates.push({ name, kind: 'Operations', render: withRenderer((node, ctx) => operations.call(ctx, (node as OperationsNode).operations, ctx), renderer) })
   return templates
 }
 

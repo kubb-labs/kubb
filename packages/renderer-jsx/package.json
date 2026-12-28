@@ -1,7 +1,7 @@
 {
   "name": "@kubb/renderer-jsx",
   "version": "5.45.0",
-  "description": "Self-contained synchronous JSX renderer for Kubb. Turns JSX into FileNodes with built-in components (File, Function, Type, Const). An alternative for the ast.factory syntax.",
+  "description": "JSX runtime and components (File, Function, Type, Const) for Kubb templates. An alternative for the ast.factory syntax.",
   "keywords": [
     "codegen",
     "jsx",

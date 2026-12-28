@@ -337,7 +337,7 @@ const diagnosticCatalog = {
     code: 'KUBB_RENDER_FAILED',
     title: 'Render failed',
     cause:
-      'A JSX template returned something the renderer cannot turn into files: loose text outside `<Code>` or `<Raw>`, a Promise from an `async` component, or an element from another JSX runtime such as React.',
+      'A JSX template returned something Kubb cannot turn into files: loose text outside `<Code>` or `<Raw>`, a Promise from an `async` component, or an element from another JSX runtime such as React.',
     fix: 'Keep components synchronous and return Kubb elements. Set `jsxImportSource` to `kubb/jsx` (or `@kubb/renderer-jsx` without the `kubb` package), and wrap text in `<Code>` or `<Raw>`.',
   },
   studioBuildFailed: {

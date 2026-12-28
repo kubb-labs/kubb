@@ -1,9 +1,9 @@
 import { memo, toError } from '@internals/utils'
-import { ast, type Macro, type OperationNode, type SchemaNode } from '@kubb/ast'
+import { ast, type FileNode, type Macro, type OperationNode, type SchemaNode } from '@kubb/ast'
 import { type NormalizedPlugin, type Output, type PluginVisitContext, type PluginVisitHooks, withContext } from '@kubb/core'
-import { jsxRenderer } from '@kubb/renderer-jsx'
+import { renderJsx } from '@kubb/renderer-jsx'
 import { isKubbElement } from '@kubb/renderer-jsx/jsx-runtime'
-import { readResolver, type RegisteredTemplate, slot } from './composables.ts'
+import { isFileResult, readResolver, type RegisteredTemplate, slot } from './composables.ts'
 import { recordForm } from './deprecated.ts'
 import { type LocationOptions, resolveFile, walkedSchema } from './file.ts'
 import { resolveFrom } from './from.ts'
@@ -254,20 +254,31 @@ function withPrinter({ state, options }: { state: VisitState; options: Normalize
   return templateContext
 }
 
-// An unset `renderer`, or `jsxRenderer` itself, renders JSX elements with `renderJsx`. `null` keeps a template on files only.
+// Writes each import of a file that `ctx.from` named relative to the file that has the import.
+function withImportRoots(files: Array<FileNode>, generatedPaths: ReadonlySet<string> | undefined): Array<FileNode> {
+  if (!generatedPaths?.size) return files
+  return files.map((file) => ({
+    ...file,
+    imports: file.imports?.map((node) => (!node.root && generatedPaths.has(node.path) ? { ...node, root: file.path } : node)),
+  }))
+}
+
 async function render(templates: Array<RegisteredTemplate>, node: TemplateNode[TemplateKind], ctx: TemplateContext, pointer?: string): Promise<void> {
-  // Each file that `ctx.from` named, also by a printer handler that runs while the JSX renders.
-  const renderJsx = () => jsxRenderer({ generatedPaths: ctx.memo(slot.generatedPaths, () => new Set<string>()) })
   for (const template of templates) {
-    const result = await run(ctx, template.render, node, ctx)
-    const isJsx = template.renderer === jsxRenderer || (template.renderer === undefined && isKubbElement(result))
-    const renderer = isJsx ? renderJsx : (template.renderer ?? null)
-    if (result && !Array.isArray(result) && (result as { kind?: unknown }).kind !== ast.node.kinds.file && !renderer) {
-      ctx.warn(`"${template.name}" returned a value without a renderer to write it, so it wrote nothing.`, {
-        help: 'Return a `FileNode` or `Array<FileNode>`, or return JSX and leave `renderer` unset.',
+    const output = await run(ctx, template.render, node, ctx)
+    const result = isKubbElement(output) ? renderJsx(output) : output
+    if (!result) continue
+
+    if (!isFileResult(result)) {
+      ctx.warn(`"${template.name}" returned a value that is not JSX or a file, so it wrote nothing.`, {
+        help: 'Return JSX, a `FileNode` or `Array<FileNode>`. For JSX, set `jsxImportSource` to `kubb/jsx`.',
       })
+      continue
     }
-    await ctx.dispatch({ result, renderer, pointer })
+
+    // Read after `renderJsx`, since a printer handler can call `ctx.from` while the JSX renders.
+    const generatedPaths = ctx.memo.get(slot.generatedPaths) as ReadonlySet<string> | undefined
+    await ctx.dispatch({ result: withImportRoots(Array.isArray(result) ? result : [result], generatedPaths), pointer })
   }
 }
 
