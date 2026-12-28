@@ -74,7 +74,8 @@
     "verkit": "^0.5.0"
   },
   "devDependencies": {
-    "@internals/utils": "workspace:*"
+    "@internals/utils": "workspace:*",
+    "zod": "catalog:"
   },
   "engines": {
     "node": ">=22.22"

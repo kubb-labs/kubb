@@ -16,6 +16,7 @@ outline: 2
 #### Bug Fixes
 
 - The `duration` of a plugin, in `kubb:plugin:end` and in the `--verbose` timings, covers only its own hooks. Before, every plugin reported about the time of all plugins together. ([#5101](https://github.com/kubb-labs/kubb/pull/5101))
+- Kubb checks every field of `kubb-extension.json` by the rules of its JSON Schema, and skips a manifest that breaks one. Before, it accepted some that the schema refuses, such as an empty `displayName`, or an `icon` that is not an object. An unknown key in an `options` entry is still ignored. See [Manifest validation](/docs/5.x/reference/kit/manifest#manifest-validation).
 
 ### @kubb/kit
 

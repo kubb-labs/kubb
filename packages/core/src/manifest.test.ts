@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
+import * as z from 'zod/mini'
 import schema from '../schemas/kubb-extension.json'
 import { isExtensionManifest, isPackageName, isRegistryEntry, manifestProblems } from './manifest.ts'
 import type { ExtensionManifest } from './manifest.ts'
+import { manifestSchema } from './manifestSchema.ts'
 
 const manifest = { kind: 'plugin', name: 'plugin-zod', export: 'pluginZod', displayName: 'Zod', description: 'Generates Zod schemas.' }
 const select = {
@@ -29,6 +31,12 @@ describe('isPackageName', () => {
 describe('isExtensionManifest', () => {
   it('accepts a manifest with the required fields', () => {
     expect(isExtensionManifest({ ...manifest, compatibility: { kubb: '>=5.8.0', node: '>=22' }, options: [] })).toBe(true)
+  })
+
+  it('accepts unknown keys in the manifest, an option and a choice, which a later Kubb can add', () => {
+    const option = { ...select, hint: 'Pick one', choices: select.choices.map((choice) => ({ ...choice, icon: 'star' })) }
+
+    expect(isExtensionManifest({ ...manifest, theme: 'dark', options: [option] })).toBe(true)
   })
 
   it('accepts maintainers and dependencies', () => {
@@ -100,8 +108,13 @@ describe('isExtensionManifest', () => {
     ['a runtime dependency with a GitHub spec', { ...manifest, runtimeDependencies: { zod: 'github:colinhacks/zod' } }],
     ['a runtime dependency whose range is not a string', { ...manifest, runtimeDependencies: { zod: 4 } }],
     ['a runtime dependency with a range over 256 characters', { ...manifest, runtimeDependencies: { zod: `^4.0.0${' || ^4.0.0'.repeat(26)}` } }],
+    ['a runtime dependency named __proto__', { ...manifest, runtimeDependencies: JSON.parse('{ "__proto__": "^1.0.0" }') }],
     ['an unknown role', { ...manifest, role: 'consmer' }],
     ['a beta flag that is not a boolean', { ...manifest, beta: 'yes' }],
+    ['an empty display name', { ...manifest, displayName: '' }],
+    ['an icon that is not an object', { ...manifest, icon: 5 }],
+    ['an icon that is not an HTTPS URL', { ...manifest, icon: { light: 'http://kubb.dev/icon.svg' } }],
+    ['tags that are not a list', { ...manifest, tags: {} }],
     ['options that are not a list', { ...manifest, options: {} }],
     ['an option without a label', { ...manifest, options: [{ ...select, label: '' }] }],
     ['an option of an unknown type', { ...manifest, options: [{ ...select, type: 'color' }] }],
@@ -144,6 +157,15 @@ describe('manifestProblems for capabilities', () => {
     expect(manifestProblems({ ...manifest, provides: [{ name: 'types', when: { inferred: true } }] } as ExtensionManifest)).toStrictEqual([
       'capability "types" depends on "inferred", which is not an option',
     ])
+  })
+})
+
+describe('schemas/kubb-extension.json', () => {
+  it('is generated from the manifest schema', async () => {
+    // `any` writes an open schema for a JSON value, which zod checks with a function.
+    const generated = z.toJSONSchema(manifestSchema, { target: 'draft-07', unrepresentable: 'any' })
+
+    await expect(`${JSON.stringify(generated, null, 2)}\n`).toMatchFileSnapshot('../schemas/kubb-extension.json')
   })
 })
 
