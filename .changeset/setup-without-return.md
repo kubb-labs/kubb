@@ -5,7 +5,7 @@
 '@kubb/parser-ts': patch
 ---
 
-Return one object from `setup`: `{ options }`, and for a plugin also its resolver, macros, printer and templates.
+Return one object from `setup` with `kubb/kit`: `{ options }`, and for a plugin also its resolver, macros, printer and templates.
 
 - Warn once per plugin that still uses `addTemplate`, `setResolver` or another setup function. They work until v6.
 - Keep the user's options when `setup` returns nothing.

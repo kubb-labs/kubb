@@ -112,7 +112,7 @@ export function defineGenerator<TOptions extends PluginType = PluginType, TEleme
   return generator
 }
 
-// Which part of the object `setup` returns replaces each function.
+// Which part of the object `setup` returns replaces each deprecated form.
 const replacements = {
   addTemplate: 'templates',
   addGenerator: 'templates',
@@ -123,12 +123,13 @@ const replacements = {
   provide: 'provides',
   setOptions: 'options',
   injectFile: 'files',
+  returnedOptions: 'options',
 } as const satisfies Record<string, PartName>
 
 /**
  * A form that Kubb v6 removes: a setup function, `definePlugin`, or `setup` that returns the bare resolved options.
  */
-export type DeprecatedForm = keyof typeof replacements | 'definePlugin' | 'returnedOptions'
+export type DeprecatedForm = keyof typeof replacements | 'definePlugin'
 
 /**
  * The part of a hook context that names the plugin and keeps its forms.
@@ -151,7 +152,7 @@ export function reportDeprecatedForms({ plugin: { name, meta }, memo }: PluginSc
   if (!forms) return
 
   const used = [...forms]
-  const parts = new Set(used.flatMap((form) => (form === 'definePlugin' ? [] : form === 'returnedOptions' ? ['options'] : [replacements[form]])))
+  const parts = new Set(used.flatMap((form) => (form === 'definePlugin' ? [] : [replacements[form]])))
   // Kubb reads the returned object as parts only when it has `options` or `templates`.
   if (parts.size > 0 && !parts.has('templates')) parts.add('options')
   const fixes = [
@@ -180,7 +181,7 @@ export function reportResolverList({ plugin, options }: { plugin: string; option
     severity: 'warning',
     plugin,
     message: `The \`resolver\` option of "${plugin}" is a list, which Kubb v6 removes.`,
-    help: "Merge the list in your config, with the plugin's own resolver first: `resolver: Resolver.merge(resolverTs, ...list)`. Import `Resolver` from `kubb/kit`.",
+    help: `Merge the list in your config, with the resolver of "${plugin}" first: \`resolver: Resolver.merge(ownResolver, ...list)\`. Import \`Resolver\` from \`kubb/kit\`.`,
   })
 }
 

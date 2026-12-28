@@ -94,7 +94,6 @@ Kubb reads a returned object as parts when it has `options` or `templates` and e
 - Kubb merges `options` onto the user's options, so a user option that `options` leaves out stays in `ctx.options`. Returning the resolved options dropped it.
 - `macros` adds to macros that `addMacro` added. `setMacros` replaced them.
 - The `kubb:plugin:setup` hook returns nothing, so move what it registers to `setup`.
-- When every returned option is named like a part, such as `{ templates }`, Kubb reads the object as parts. Return `{ options: { templates } }`.
 
 ## @kubb/ast {#kubb-ast}
 
@@ -149,4 +148,4 @@ In v6 every operation has a `method` and a `path`, so a template can read them w
 | `@kubb/adapter-oas`  | `AdapterOasResolvedOptions` type                          | `AdapterOas['resolvedOptions']`                                             |
 | `@kubb/parser-ts`    | `TsNode` passed to `print` (warns `KUBB_PRINT_TS_NODE`)   | Printed strings                                                             |
 | `unplugin-kubb`      | `Options` type                                            | `UnpluginKubbOptions`                                                       |
-| Every plugin         | A list in the `resolver` option                           | `Resolver.merge(resolverTs, ...list)`, with the plugin's own resolver first |
+| Every plugin         | A list in the `resolver` option                           | `Resolver.merge(ownResolver, ...list)`, with the plugin's own resolver first |
