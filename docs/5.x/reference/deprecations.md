@@ -58,42 +58,45 @@ v6 types a template's `ctx.printer` as possibly `undefined`, as at runtime witho
 
 ## @kubb/ast {#kubb-ast}
 
-| Deprecated                                                       | Use instead                                       |
-| ---------------------------------------------------------------- | ------------------------------------------------- |
-| `isBareRef`                                                      | `ast.ref.isAlias`                                 |
-| `mergeRefWithSchema`                                             | `ast.ref.mergeSchema`                             |
-| `refName`, `resolveRefName`                                      | `ast.ref.getName`                                 |
-| `resolveRef`                                                     | `ast.ref.getSchema`                               |
-| `collectImportedRefNames`                                        | `ast.graph.getImportedNames`                      |
-| `collectSchemaRefs`                                              | `ast.graph.getRefNames`                           |
-| `collectUsedSchemaNames`                                         | `ast.graph.getUsedNames`                          |
-| `findCircularSchemas`                                            | `ast.graph.getCircularNames`                      |
-| `getSchemaLiteralValues`                                         | `ast.schema.getLiterals`                          |
-| `inferDiscriminatorPropertyName`                                 | `ast.schema.inferDiscriminator`                   |
-| `resolveSchemaProperties`                                        | `ast.schema.findProperties`                       |
-| `optionality`                                                    | `ast.schema.applyOptionality`                     |
-| `schemaTypes`                                                    | `ast.schema.types`                                |
-| `findSchema`                                                     | `ast.schema.find`                                 |
-| `narrowSchema`                                                   | `ast.schema.narrow`                               |
-| `ast.schema.isString`                                            | `ast.schema.is(node, 'string')`                   |
-| `findSchema` `followRefs`                                        | `follow: ['ref']`                                 |
-| `collect`, `collectSync`                                         | `ast.node.collect`                                |
-| `extractStringsFromNodes`                                        | `ast.node.getText`                                |
-| `nodeKinds`                                                      | `ast.node.kinds`                                  |
-| `transform`                                                      | `ast.node.transform`                              |
-| `isHttpOperationNode`                                            | `ast.http.isOperation`                            |
-| `compareEnforce`                                                 | `ast.macro.compareOrder`                          |
-| `applyMacros`                                                    | `ast.macro.apply`                                 |
-| `createPrinter`                                                  | `definePrinter` from `kubb/kit`                   |
-| `defineMacro`                                                    | The `@kubb/kit` export                            |
-| `inlineFiles`, `ast.file.inline`, `InlineLanguage`               | The `Parser.inline(files)` hook, as in `parserTs` |
-| `ImportNode`, `ExportNode` `name`                                | `names`                                           |
-| `ImportNode`, `ExportNode` (per name), `SourceNode` `isTypeOnly` | `space: 'type'`                                   |
-| `ImportNode` `isNameSpace`, `ExportNode` `asAlias`               | `{ name: '*', alias }` in `names`                 |
-| `SourceNode` `isExportable`, `isIndexable`                       | `export`                                          |
-| `SourceNode` `inline`                                            | `inline` on the file                              |
-| `ObjectSchemaNode` `minProperties`, `maxProperties`              | `min`, `max`                                      |
-| `NumberSchemaNode` `exclusiveMinimum`, `exclusiveMaximum`        | `exclusive.min`, `exclusive.max`                  |
+| Deprecated                                                            | Use instead                                       |
+| --------------------------------------------------------------------- | ------------------------------------------------- |
+| `isBareRef`                                                           | `ast.ref.isAlias`                                 |
+| `mergeRefWithSchema`                                                  | `ast.ref.mergeSchema`                             |
+| `refName`, `resolveRefName`                                           | `ast.ref.getName`                                 |
+| `resolveRef`                                                          | `ast.ref.getSchema`                               |
+| `collectImportedRefNames`                                             | `ast.graph.getImportedNames`                      |
+| `collectSchemaRefs`                                                   | `ast.graph.getRefNames`                           |
+| `collectUsedSchemaNames`                                              | `ast.graph.getUsedNames`                          |
+| `findCircularSchemas`                                                 | `ast.graph.getCircularNames`                      |
+| `getSchemaLiteralValues`                                              | `ast.schema.getLiterals`                          |
+| `inferDiscriminatorPropertyName`                                      | `ast.schema.inferDiscriminator`                   |
+| `resolveSchemaProperties`                                             | `ast.schema.findProperties`                       |
+| `optionality`                                                         | `ast.schema.applyOptionality`                     |
+| `schemaTypes`                                                         | `ast.schema.types`                                |
+| `findSchema`                                                          | `ast.schema.find`                                 |
+| `narrowSchema`                                                        | `ast.schema.narrow`                               |
+| `ast.schema.isString`                                                 | `ast.schema.is(node, 'string')`                   |
+| `findSchema` `followRefs`                                             | `follow: ['ref']`                                 |
+| `collect`, `collectSync`                                              | `ast.node.collect`                                |
+| `extractStringsFromNodes`                                             | `ast.node.getText`                                |
+| `nodeKinds`                                                           | `ast.node.kinds`                                  |
+| `transform`                                                           | `ast.node.transform`                              |
+| `isHttpOperationNode`                                                 | `ast.http.isOperation`                            |
+| `GenericOperationNode`, `createOperation` without `method` and `path` | `HttpOperationNode`, `createOperation` with both  |
+| `compareEnforce`                                                      | `ast.macro.compareOrder`                          |
+| `applyMacros`                                                         | `ast.macro.apply`                                 |
+| `createPrinter`                                                       | `definePrinter` from `kubb/kit`                   |
+| `defineMacro`                                                         | The `@kubb/kit` export                            |
+| `inlineFiles`, `ast.file.inline`, `InlineLanguage`                    | The `Parser.inline(files)` hook, as in `parserTs` |
+| `ImportNode`, `ExportNode` `name`                                     | `names`                                           |
+| `ImportNode`, `ExportNode` (per name), `SourceNode` `isTypeOnly`      | `space: 'type'`                                   |
+| `ImportNode` `isNameSpace`, `ExportNode` `asAlias`                    | `{ name: '*', alias }` in `names`                 |
+| `SourceNode` `isExportable`, `isIndexable`                            | `export`                                          |
+| `SourceNode` `inline`                                                 | `inline` on the file                              |
+| `ObjectSchemaNode` `minProperties`, `maxProperties`                   | `min`, `max`                                      |
+| `NumberSchemaNode` `exclusiveMinimum`, `exclusiveMaximum`             | `exclusive.min`, `exclusive.max`                  |
+
+In v6 every operation has a `method` and a `path`, so a template can read them without the `ast.http.isOperation` check. Keep that check in v5.
 
 ## Other packages {#other-packages}
 

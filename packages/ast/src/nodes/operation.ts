@@ -99,6 +99,8 @@ export type HttpOperationNode = OperationNodeBase & {
 
 /**
  * Operation for a non-HTTP transport. HTTP-only fields are forbidden.
+ *
+ * @deprecated Give every operation a `method` and a `path`, as in {@link HttpOperationNode}. Removed in Kubb v6.
  */
 export type GenericOperationNode = OperationNodeBase & {
   protocol?: never
@@ -140,6 +142,9 @@ export function createOperation(
       requestBody?: Omit<RequestBodyNode, 'kind'>
     },
 ): HttpOperationNode
+/**
+ * @deprecated Pass `method` and `path`. Removed in Kubb v6.
+ */
 export function createOperation(
   props: Pick<GenericOperationNode, 'operationId'> &
     Partial<Omit<GenericOperationNode, 'kind' | 'operationId' | 'requestBody'>> & {
