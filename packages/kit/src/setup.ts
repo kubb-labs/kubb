@@ -1,6 +1,6 @@
 import { isRecord } from '@internals/utils'
 import type { Macro, UserFileNode } from '@kubb/ast'
-import { Diagnostics, type KubbPluginSetupContext, type PluginType as CorePluginType } from '@kubb/core'
+import { Diagnostics, type ExtensionMeta, type ExtensionSetup, type KubbPluginSetupContext, type PluginType as CorePluginType } from '@kubb/core'
 import { type RegisteredTemplate, registerMacros, registerPrinter, registerProvided, registerResolver, registerTemplates } from './composables.ts'
 import type { Resolver } from './resolver/resolver.ts'
 import type { ResolverInput } from './resolver/types.ts'
@@ -15,7 +15,7 @@ type KitPluginType<TFactory extends CorePluginType> = TFactory extends PluginTyp
 /**
  * One entry in `provides`: the resolver other plugins read by the name of the entry.
  */
-export type ProvidedPart<TResolver = Resolver> = {
+type ProvidedPart<TResolver = Resolver> = {
   /**
    * Kit calls it once per build, when a template first asks for the name.
    */
@@ -184,4 +184,38 @@ export function registerParts({ ctx, returned }: { ctx: KubbPluginSetupContext; 
   if (options) ctx.setOptions(options)
 
   return true
+}
+
+/**
+ * The `setup` of an adapter and a parser. It takes the user's options and returns the resolved ones as `{ options }`, which
+ * Kubb merges onto the user's options. Without a return, `parse` receives the user's options.
+ */
+export type OptionsSetup<TOptions extends object = object, TResolvedOptions extends object = TOptions> = (
+  options: TOptions,
+) => { options: TResolvedOptions } | void
+
+/**
+ * Turns the `setup` of an adapter or a parser into the one core runs.
+ */
+export function toCoreSetup({
+  kind,
+  meta: { name },
+  setup,
+}: {
+  kind: 'adapter' | 'parser'
+  meta: ExtensionMeta
+  setup: OptionsSetup | undefined
+}): ExtensionSetup {
+  return (options, kubb) => {
+    const returned: unknown = setup?.(options)
+    if (returned === undefined || returned === null) return
+    if (isRecord(returned) && isRecord(returned.options) && Object.keys(returned).length === 1) return kubb.setOptions(returned.options)
+
+    throw new Diagnostics.Error({
+      code: Diagnostics.code.invalidPluginOptions,
+      severity: 'error',
+      message: `\`setup\` of the ${kind} "${name}" returned something other than \`{ options }\`.`,
+      help: 'Return the resolved options as `{ options }`, or return nothing to keep the options of the user.',
+    })
+  }
 }

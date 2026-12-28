@@ -1,7 +1,11 @@
 import { isSetupContext, type PossiblePromise } from '@internals/utils'
 import { ast, type FileNode, type Macro, type OperationNode, type OperationsNode, type SchemaNode, type UserFileNode } from '@kubb/ast'
 import {
+  type AdapterFactory,
+  type AdapterType,
   camelCase as camel,
+  type createAdapter,
+  type defineParser,
   Diagnostics,
   type ExtensionMeta,
   injectFile as coreInjectFile,
@@ -9,6 +13,7 @@ import {
   type KubbPluginSetupContext,
   type Memo,
   pascalCase as pascal,
+  type ParserFactory,
   type PluginType as CorePluginType,
   type RendererFactory,
   setOptions as coreSetOptions,
@@ -346,3 +351,13 @@ export function addSetupMethods<TContext extends KubbPluginSetupContext>(ctx: TC
 export type ReturnedOptions<TResolvedOptions> = TResolvedOptions & {
   [K in Exclude<'options' | 'templates', keyof TResolvedOptions>]?: never
 }
+
+/**
+ * An adapter or a parser defined with `build`.
+ *
+ * @deprecated Put `match` and `parse` on the definition instead. Removed in Kubb v6.
+ */
+export type DefineBuildForm = (<TOptions extends object = object, TMeta extends object = object, TNode = unknown>(
+  definition: { kind: 'parser' } & Parameters<typeof defineParser<TOptions, TMeta, TNode>>[0],
+) => ParserFactory<TOptions, TMeta, TNode>) &
+  (<T extends AdapterType = AdapterType>(definition: { kind: 'adapter' } & Parameters<typeof createAdapter<T>>[0]) => AdapterFactory<T>)

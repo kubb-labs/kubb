@@ -24,7 +24,7 @@ Kubb v6 removes these APIs. They still work in v5, except the resolver, macro an
 | `build` of a parser, with `extNames`                                | `match`, `parse` and `print` on the definition                               |
 | `createResolver`, `defineResolver`, `toFilePath`, `Resolver`        | The `kubb/kit` exports                                                       |
 | `setResolver`, `setMacros`, `addMacro`                              | [`resolver` and `macros`](#plugin-setup) returned from `setup`               |
-| Options returned from an extension's `setup`                        | `setOptions(options)`, or [`options`](#plugin-setup) in a `kubb/kit` plugin  |
+| Options returned from a plugin's or a parser's `setup`              | `setOptions(options)`, or [`options`](#plugin-setup) in a `kubb/kit` plugin  |
 | `assertPluginOption`                                                | The `kubb/kit` export                                                        |
 | `defineGenerator`, `addGenerator`                                   | `defineTemplate` from `kubb/kit`, returned in [`templates`](#plugin-setup)   |
 | `BuildOutput.driver`                                                | `files`, `input`, `storage`, `kubb.config`                                   |

@@ -176,7 +176,7 @@ The options of a plugin, or an extension in the config, cannot work as given:
 - A value the plugin does not accept.
 - An `include`, `exclude`, or `override` entry that is not a filter object, or has an invalid `pattern` regular expression.
 - A `plugins`, `parsers`, or `adapter` value that is not an extension, such as `pluginTs` instead of `pluginTs()`.
-- A [part](/docs/5.x/reference/kit/plugins#plugin-parts) of the wrong type in the object a plugin's `setup` returns, such as `templates` without a list.
+- An object from an extension's `setup` that Kubb cannot use: a plugin's [part](/docs/5.x/reference/kit/plugins#plugin-parts) of the wrong type, or anything but `{ options }` from an adapter or a parser.
 - The same plugin twice, or a cycle in plugin `dependencies`.
 - An extension without `meta.name` or `name`.
 - A `@kubb/plugin-faker` `dateParser` that cannot format the adapter's `dateType: 'date'` values.

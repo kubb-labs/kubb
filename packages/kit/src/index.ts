@@ -69,8 +69,8 @@ export { from } from './from.ts'
 export type { From, FromResolver, RefName } from './from.ts'
 export { createResolver, defineResolver, Resolver, toFilePath } from './resolver/resolver.ts'
 export { defineExtension, definePlugin } from './extension.ts'
-export type { KitSetupContext } from './extension.ts'
-export type { PluginParts, ProvidedPart } from './setup.ts'
+export type { KitSetupContext, ParserDefinition } from './extension.ts'
+export type { PluginParts } from './setup.ts'
 export type { AdapterContext, AdapterDefinition } from './adapter/specAdapter.ts'
 export type { AdapterDocument } from './adapter/document.ts'
 export type { ProvideName, PluginType, PrinterContext, PrinterFactory, Template, TemplateContext, TemplateKind } from './types.ts'
@@ -114,8 +114,6 @@ export type {
   ExtensionManifestCapability,
   ExtensionManifestOption,
   ExtensionMeta,
-  ExtensionSetup,
-  ExtensionSetupContext,
   Filter,
   Group,
   Include,
@@ -130,7 +128,6 @@ export type {
   OutputOptions,
   Override,
   Parser,
-  ParserDefinition,
   ParserFactory,
   Plugin,
   PluginDefinition,
