@@ -300,43 +300,26 @@ describe('files that import a schema an override changes', () => {
     expect(seen).toEqual({ Pet: [true, 'types'], Order: [true, 'types'], ApiStatus: [true, 'moved'], findPets: 'moved', getOrder: 'types' })
   })
 
-  it.each([
-    {
-      name: 'the rules leave out',
-      options: { include: [{ type: 'schemaName', pattern: '^Pet$' }] },
-      own: ['types', '/types/status.ts'],
-      others: { Order: ['types', 'types'], Status: [undefined, undefined] },
-    },
-    {
-      name: 'has other options',
-      options: { override: [{ type: 'schemaName', pattern: '^Status$', options: { output: moved } }] },
-      own: ['moved', '/moved/status.ts'],
-      others: { Order: ['moved', 'moved'], Status: ['types', 'types'] },
-    },
-  ])('keeps a schema apart from one that $name, when a macro gives it that name', async ({ options, own, others }) => {
-    const written: Record<string, unknown> = {}
+  it('keeps a schema apart from one that a macro gives its name', async () => {
     const seen: Record<string, unknown> = {}
-    const names: Record<string, string> = { Order: 'Status', Status: 'Old' }
+    const names: Record<string, string> = { Order: 'Status', Status: 'Old', Old: 'Gone' }
     const rename: ast.Macro = { name: 'rename', schema: (node) => (node.type === 'string' && node.name ? { ...node, name: names[node.name] } : undefined) }
-    const schemas = [objectWith('Pet', 'Order'), ...['Order', 'Status'].map((name) => ast.factory.createSchema({ type: 'string', name }))]
+    const schemas = [objectWith('Pet', 'Order'), ...Object.keys(names).map((name) => ast.factory.createSchema({ type: 'string', name }))]
+    const options = {
+      exclude: [{ type: 'schemaName', pattern: '^Gone$' }],
+      override: [{ type: 'schemaName', pattern: '^Status$', options: { output: moved } }],
+    }
     await build(
       { schemas },
-      typesPlugin(
-        options,
-        (ctx) => {
-          const own = ctx.from()
-          written.Status = [outputOf(own.options('Status')), own.resolver.name('Status').import?.path.slice(-'/types/status.ts'.length)]
-        },
-        [rename],
-      ),
+      typesPlugin(options, (ctx) => void (seen.own = ctx.from().resolver.name('Status').import?.path.split('/').slice(-2)), [rename]),
       readerPlugin((ctx) => {
         const types = ctx.from('plugin-types' as never)
-        for (const name of ['Order', 'Status']) seen[name] = [outputOf(types.options(name)), types.resolver.name(name).import?.path.split('/').at(-2)]
+        for (const name of Object.keys(names)) seen[name] = [outputOf(types.options(name)), types.resolver.name(name).import?.path.split('/').at(-2)]
       }),
     )
 
-    expect(written).toEqual({ Status: own })
-    expect(seen).toEqual(others)
+    // The plugin sees `Order` as `Status`. Other plugins see the names in the document, where `exclude` leaves out `Old`.
+    expect(seen).toEqual({ own: ['moved', 'status.ts'], Order: ['moved', 'moved'], Status: ['types', 'types'], Old: [undefined, undefined] })
   })
 
   it('returns null for the options of a schema the document does not have', async () => {
