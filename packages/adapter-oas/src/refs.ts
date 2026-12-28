@@ -21,32 +21,13 @@ import type { Document, SchemaObject } from './types.ts'
  */
 export class Refs {
   readonly #document: Document
-  readonly #pointerCache = new Map<string, unknown>()
+  readonly #targets = memo.create<string, unknown>()
   readonly #resolvedNodeCache = memo.create<string, ast.SchemaNode | null>()
   readonly #mergedNodeCache = memo.create<string, ast.SchemaNode>()
   readonly #resolvingRefs = new Set<string>()
 
   constructor(document: Document) {
     this.#document = document
-  }
-
-  // `found` is true for a falsy target too, such as a boolean `false` schema.
-  #walkPointer<T>($ref: string): { applicable: boolean; found: boolean; value: T | null } {
-    const trimmed = $ref.trim()
-    if (trimmed === '' || !trimmed.startsWith('#')) {
-      return { applicable: false, found: false, value: null }
-    }
-    if (this.#pointerCache.has(trimmed)) {
-      return { applicable: true, found: true, value: this.#pointerCache.get(trimmed) as T }
-    }
-
-    const current = readPointer(this.#document, trimmed)
-    if (current === undefined) {
-      return { applicable: true, found: false, value: null }
-    }
-    this.#pointerCache.set(trimmed, current)
-
-    return { applicable: true, found: true, value: current as T }
   }
 
   /**
@@ -57,8 +38,11 @@ export class Refs {
    * for a speculative lookup where a missing ref is not an error.
    */
   resolve<T = unknown>(refPath: string, options?: { report?: boolean }): T | null {
-    const { applicable, found, value } = this.#walkPointer<T>(refPath)
-    if (!applicable || found || options?.report === false) return value
+    const pointer = refPath.trim()
+    if (!pointer.startsWith('#')) return null
+    const value = memo(this.#targets, pointer, () => readPointer(this.#document, pointer))
+    if (value !== undefined) return value as T
+    if (options?.report === false) return null
 
     const diagnostic: Diagnostic = {
       code: Diagnostics.code.refNotFound,
