@@ -31,11 +31,13 @@ type TypesResolver = Resolver & {
   lookup: Map<string, string>
 }
 
+type ResolvedOptions = { enum: 'asConst' | 'literal' }
+
 // Test-only names. They join the registries for the whole typecheck program.
 declare global {
   namespace Kubb {
     interface PluginRegistry {
-      'plugin-types-test': PluginType<'plugin-types-test', object, object, TypesResolver>
+      'plugin-types-test': PluginType<'plugin-types-test', object, ResolvedOptions, TypesResolver>
     }
     interface ProvideRegistry {
       'types-test': TypesResolver
@@ -64,6 +66,13 @@ describe('from', () => {
   it("types ctx.from() without a source as the current plugin's resolver", () => {
     const ctx = {} as TemplateContext<Kubb.PluginRegistry['plugin-types-test']>
     expectTypeOf<ReturnType<typeof ctx.from<never>>['resolver']>().toEqualTypeOf<FromTypes>()
+  })
+
+  it('types options by the plugin, and leaves those of a provided name untyped', () => {
+    const ctx = {} as TemplateContext<Kubb.PluginRegistry['plugin-types-test']>
+    expectTypeOf<ReturnType<ReturnType<typeof from<'plugin-types-test'>>['options']>>().toEqualTypeOf<ResolvedOptions | null>()
+    expectTypeOf<ReturnType<ReturnType<typeof ctx.from<never>>['options']>>().toEqualTypeOf<ResolvedOptions | null>()
+    expectTypeOf<ReturnType<ReturnType<typeof from<'types-test'>>['options']>>().toEqualTypeOf<object | null>()
   })
 
   it('types getResolver by the plugin or provided name', () => {

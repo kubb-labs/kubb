@@ -2,18 +2,19 @@ import { ast, type OperationNode, type SchemaNode } from '@kubb/ast'
 import { type Config, createKubb, Hookable, type KubbHooks, memoryStorage, type Plugin, setOptions } from '@kubb/core'
 import { createMockedAdapter } from '@kubb/core/mocks'
 import { describe, expect, it } from 'vitest'
-import { addGenerator, setMacros } from './composables.ts'
+import { addGenerator, addMacro, addTemplate, setMacros } from './composables.ts'
 import { defineExtension } from './extension.ts'
-import type { Generator } from './types.ts'
+import { defineTemplate } from './template.ts'
+import type { Generator, TemplateContext } from './types.ts'
 
-async function build({ schemas = [], operations = [] }: { schemas?: Array<SchemaNode>; operations?: Array<OperationNode> }, plugin: Plugin) {
+async function build({ schemas = [], operations = [] }: { schemas?: Array<SchemaNode>; operations?: Array<OperationNode> }, ...plugins: Array<Plugin>) {
   const config: Config = {
     root: '.',
     input: './petStore.yaml',
     output: { path: './gen' },
     parsers: [],
     adapter: createMockedAdapter({ parse: async () => ({ node: ast.factory.createInput({ schemas, operations }), document: null }) }),
-    plugins: [plugin],
+    plugins,
     storage: memoryStorage(),
   }
   await createKubb(config, { hooks: new Hookable<KubbHooks>() }).build()
@@ -35,6 +36,8 @@ function optionsPlugin(options: Record<string, unknown>, generator: Generator, m
 
 const operation = (operationId: string, extra: Partial<OperationNode> = {}) =>
   ast.factory.createOperation({ operationId, method: 'GET', path: `/${operationId}`, parameters: [], responses: [], tags: [], ...extra })
+
+type Visit = (ctx: TemplateContext, node: SchemaNode | OperationNode) => void
 
 describe('generatorVisitor options', () => {
   it('filters operations by vendor extension in exclude, include, and override', async () => {
@@ -151,5 +154,162 @@ describe('generatorVisitor options', () => {
     expect(batch).toHaveLength(1)
     expect(perNode[0]?.operationId).toBe('getPetX')
     expect(batch[0]).toBe(perNode[0])
+  })
+})
+
+describe('files that import a schema an override changes', () => {
+  const refTo = (name: string) => ast.factory.createSchema({ type: 'ref', name, ref: `#/components/schemas/${name}` })
+  const objectWith = (name: string, target: string) =>
+    ast.factory.createSchema({ type: 'object', name, properties: [ast.factory.createProperty({ name: 'value', required: true, schema: refTo(target) })] })
+  const document = {
+    schemas: [objectWith('Pet', 'Status'), objectWith('Order', 'Status'), ast.factory.createSchema({ type: 'string', name: 'Status' })],
+    operations: [
+      operation('findPets', { parameters: [ast.factory.createParameter({ name: 'pet', in: 'query', required: true, schema: refTo('Pet') })] }),
+      operation('getOrder'),
+    ],
+  }
+  const moved = { path: 'moved' }
+  const movePet = { override: [{ type: 'schemaName', pattern: '^Pet$', options: { output: moved } }] }
+
+  function typesPlugin(options: Record<string, unknown>, visit: Visit = () => {}, macros: Array<ast.Macro> = []): Plugin {
+    return defineExtension({
+      kind: 'plugin',
+      meta: { name: 'plugin-types' },
+      setup() {
+        setOptions({ output: { path: 'types' }, ...options } as never)
+        addMacro(...macros)
+        addTemplate(defineTemplate({ kind: 'Schema', render: (node, ctx) => visit(ctx, node) as undefined }))
+        addTemplate(defineTemplate({ kind: 'Operation', render: (node, ctx) => visit(ctx, node) as undefined }))
+      },
+    })()
+  }
+
+  function readerPlugin(visit: (ctx: TemplateContext) => void): Plugin {
+    return defineExtension({
+      kind: 'plugin',
+      meta: { name: 'plugin-reader' },
+      setup() {
+        setOptions({ output: { path: 'reader' } } as never)
+        addTemplate(defineTemplate({ kind: 'Operations', render: (_nodes, ctx) => visit(ctx) as undefined }))
+      },
+    })()
+  }
+
+  const outputOf = (options: unknown) => (options as { output: { path: string } } | null)?.output.path
+
+  async function importPaths(options: Record<string, unknown>, getOutput = (ctx: TemplateContext) => (ctx.options as { output: never }).output) {
+    const paths: Record<string, Array<string>> = {}
+    const visit: Visit = (ctx, node) => {
+      const isOperation = node.kind === 'Operation'
+      const schema = isOperation ? node.parameters[0]?.schema : node
+      if (!schema) return
+      const imports = ctx.resolver.imports({ node: schema, root: '/gen', output: getOutput(ctx) })
+      paths[(isOperation ? node.operationId : node.name) ?? ''] = imports.map((entry) => entry.path)
+    }
+    await build(document, typesPlugin(options, visit))
+    return paths
+  }
+
+  it('imports a schema from the output its override gives it', async () => {
+    const options = { override: [{ type: 'schemaName', pattern: '^Status$', options: { output: moved } }] }
+
+    expect(await importPaths(options)).toMatchObject({ Pet: ['/gen/moved/status.ts'], Order: ['/gen/moved/status.ts'] })
+  })
+
+  it('imports a schema from the output it inherits from a schema that uses it', async () => {
+    expect(await importPaths(movePet)).toMatchObject({
+      Pet: ['/gen/moved/status.ts'],
+      Order: ['/gen/moved/status.ts'],
+      findPets: ['/gen/moved/pet.ts'],
+    })
+  })
+
+  it('imports a schema from its own output when only the operation moves', async () => {
+    const options = { override: [{ type: 'operationId', pattern: '^findPets$', options: { output: moved } }] }
+
+    expect(await importPaths(options)).toMatchObject({ findPets: ['/gen/types/pet.ts'] })
+  })
+
+  it('imports from a single file that an override writes a schema to', async () => {
+    const options = { override: [{ type: 'schemaName', pattern: '^Status$', options: { output: { path: 'moved.ts' } } }] }
+
+    expect(await importPaths(options)).toMatchObject({ Pet: ['/gen/moved.ts'], Order: ['/gen/moved.ts'] })
+  })
+
+  it('points file() at the file another plugin moves a schema to', async () => {
+    const paths: Array<string> = []
+    await build(
+      document,
+      typesPlugin(movePet),
+      readerPlugin((ctx) => paths.push(...document.schemas.map((schema) => ctx.file(schema, { plugin: 'plugin-types' as never }).path))),
+    )
+
+    expect(paths.map((path) => path.split('/').at(-2))).toEqual(['moved', 'types', 'moved'])
+  })
+
+  it('keeps an output that the template picks itself', async () => {
+    const output = { path: 'picked', mode: 'directory' } as never
+
+    expect(await importPaths(movePet, () => output)).toMatchObject({ Order: ['/gen/picked/status.ts'], findPets: ['/gen/picked/pet.ts'] })
+  })
+
+  it.each([
+    { name: 'moves with a schema that uses it', options: movePet, paths: { Pet: 'moved', Status: 'moved', Order: 'types' } },
+    {
+      name: 'is kept by a schema that uses it',
+      options: { include: [{ type: 'schemaName', pattern: '^Order$' }] },
+      paths: { Pet: undefined, Status: 'types', Order: 'types' },
+    },
+  ])('points another plugin at the file of a schema that $name', async ({ options, paths }) => {
+    const seen: Record<string, unknown> = {}
+    await build(
+      document,
+      typesPlugin(options),
+      readerPlugin((ctx) => {
+        const types = ctx.from('plugin-types' as never)
+        for (const name of Object.keys(paths)) seen[name] = [outputOf(types.options(name)), types.resolver.name(name).import?.path.split('/').at(-2)]
+      }),
+    )
+
+    expect(seen).toEqual(Object.fromEntries(Object.entries(paths).map(([name, path]) => [name, [path, path]])))
+  })
+
+  it('reads the options of an operation, and of a schema by its name after the macros', async () => {
+    const seen: Record<string, unknown> = {}
+    const rename: ast.Macro = {
+      name: 'rename',
+      schema: (node) => (node.name === 'Status' && node.type === 'string' ? { ...node, name: 'ApiStatus' } : undefined),
+    }
+    const override = [
+      { type: 'schemaName', pattern: '^ApiStatus$', options: { output: moved } },
+      { type: 'operationId', pattern: '^findPets$', options: { output: moved } },
+    ]
+    await build(
+      document,
+      typesPlugin(
+        { override },
+        (ctx, node) => {
+          const own = ctx.from()
+          if (node.kind === 'Operation') seen[node.operationId] = outputOf(own.options(node))
+          else seen[node.name ?? ''] = [own.options(node) === ctx.options, outputOf(own.options(node.name ?? ''))]
+        },
+        [rename],
+      ),
+    )
+
+    expect(seen).toEqual({ Pet: [true, 'types'], Order: [true, 'types'], ApiStatus: [true, 'moved'], findPets: 'moved', getOrder: 'types' })
+  })
+
+  it('returns null for the options of a schema the document does not have', async () => {
+    const seen: Array<unknown> = []
+    await build(
+      document,
+      typesPlugin({}),
+      readerPlugin((ctx) =>
+        seen.push(ctx.from('plugin-types' as never).options('Unknown'), ctx.from().options('Unknown'), outputOf(ctx.from().options('Pet'))),
+      ),
+    )
+
+    expect(seen).toEqual([null, null, 'reader'])
   })
 })

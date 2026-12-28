@@ -2,7 +2,7 @@ import type { PossiblePromise } from '@internals/utils'
 import type { FileNode, OperationNode, OperationsNode, SchemaNode } from '@kubb/ast'
 import type { PluginType as CorePluginType, PluginName, PluginVisitContext, RendererFactory, ResolvePluginOptions } from '@kubb/core'
 import type { FileOptions, FileTarget } from './file.ts'
-import type { From, SourceResolver } from './from.ts'
+import type { From, SourceOptions, SourceResolver } from './from.ts'
 import type { Resolver } from './resolver/resolver.ts'
 
 /**
@@ -63,7 +63,9 @@ export type TemplateContext<TOptions extends PluginType = PluginType> = PrinterC
   /**
    * Another plugin's resolver, with each name's import. See the `from` composable.
    */
-  from<TSource extends PluginName | ProvideName = never>(source?: TSource): From<SourceResolver<TSource, Extract<TOptions['resolver'], Resolver>>>
+  from<TSource extends PluginName | ProvideName = never>(
+    source?: TSource,
+  ): From<SourceResolver<TSource, Extract<TOptions['resolver'], Resolver>>, SourceOptions<TSource, TOptions['resolvedOptions']>>
 }
 
 /** The node kind a template writes files for: each schema, each operation, or all operations once. */

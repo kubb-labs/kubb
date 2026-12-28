@@ -29,6 +29,11 @@ outline: 2
 - Type an adapter with `AdapterType`, like `PluginType` for a plugin. It replaces `AdapterFactoryOptions`, which is deprecated. ([#5076](https://github.com/kubb-labs/kubb/pull/5076))
 - Add `macroRootEnums` and `macroCamelCasePathParams`. See [`ast.macro`](/docs/5.x/reference/kit/ast#macros). ([#5076](https://github.com/kubb-labs/kubb/pull/5076))
 - `setup` of a plugin, an adapter, and a parser sets the resolved options with `setOptions`, which merges them onto the user's options. Without a call, the extension keeps the user's options. Returning the options from `setup` is deprecated and works until v6: change `return resolved` to `setOptions(resolved)`. ([#5091](https://github.com/kubb-labs/kubb/pull/5091))
+- Add `options(node)` to `ctx.from(plugin)`, to read the options a plugin writes a schema or operation with. See [`from`](/docs/5.x/reference/kit/templates#from). ([#5102](https://github.com/kubb-labs/kubb/pull/5102))
+
+#### Bug Fixes
+
+- A file imports a schema from the file an `override` writes it to, also in other plugins. This covers the schemas that an `override` or `include` entry reaches through a reference. ([#5102](https://github.com/kubb-labs/kubb/pull/5102))
 
 ### @kubb/adapter-oas
 
