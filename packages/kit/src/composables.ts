@@ -20,6 +20,7 @@ export const slot = {
   deprecated: (name: string) => `${name}:deprecated`,
   provided: (name: string) => `kit:provide:${name}`,
   fromSchemas: 'kit:from:schemas',
+  generatedPaths: 'kit:from:paths',
   schemaPaths: (extname: string) => `file:schemaPaths:${extname}`,
 } as const
 

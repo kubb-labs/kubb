@@ -4,6 +4,7 @@ import { type NormalizedPlugin, type Output, type PluginVisitContext, type Plugi
 import { jsxRenderer } from '@kubb/renderer-jsx'
 import { isKubbElement } from '@kubb/renderer-jsx/jsx-runtime'
 import { readResolver, type RegisteredTemplate, slot } from './composables.ts'
+import { recordForm } from './deprecated.ts'
 import { type LocationOptions, resolveFile, walkedSchema } from './file.ts'
 import { resolveFrom } from './from.ts'
 import { operationFilterTypes } from './resolver/resolveOptions.ts'
@@ -253,11 +254,14 @@ function withPrinter({ state, options }: { state: VisitState; options: Normalize
   return templateContext
 }
 
-// An unset `renderer` renders JSX elements with `jsxRenderer`. `null` keeps a template on files only.
+// An unset `renderer`, or `jsxRenderer` itself, renders JSX elements with `renderJsx`. `null` keeps a template on files only.
 async function render(templates: Array<RegisteredTemplate>, node: TemplateNode[TemplateKind], ctx: TemplateContext, pointer?: string): Promise<void> {
+  // Each file that `ctx.from` named, also by a printer handler that runs while the JSX renders.
+  const renderJsx = () => jsxRenderer({ generatedPaths: ctx.memo(slot.generatedPaths, () => new Set<string>()) })
   for (const template of templates) {
     const result = await run(ctx, template.render, node, ctx)
-    const renderer = template.renderer !== undefined ? template.renderer : isKubbElement(result) ? jsxRenderer : null
+    const isJsx = template.renderer === jsxRenderer || (template.renderer === undefined && isKubbElement(result))
+    const renderer = isJsx ? renderJsx : (template.renderer ?? null)
     if (result && !Array.isArray(result) && (result as { kind?: unknown }).kind !== ast.node.kinds.file && !renderer) {
       ctx.warn(`"${template.name}" returned a value without a renderer to write it, so it wrote nothing.`, {
         help: 'Return a `FileNode` or `Array<FileNode>`, or return JSX and leave `renderer` unset.',
@@ -278,6 +282,7 @@ export function generatorVisitor(): Required<PluginVisitHooks> {
       const { name } = ctx.plugin
       const resolver = ctx.getResolver(name) as Resolver
       resolver.setTags(ctx.meta.tags)
+      resolver.setImportsListener(() => recordForm('resolver.imports'))
       const templates = (ctx.memo.get(slot.templates(name)) as Array<RegisteredTemplate> | undefined) ?? []
       if (!templates.length) return
       const ofKind = (kind: TemplateKind) => templates.filter((template) => template.kind === kind)

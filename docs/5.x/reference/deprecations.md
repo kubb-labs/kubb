@@ -129,6 +129,25 @@ Plugin code reads the build only through [`ctx`](/docs/5.x/reference/kit/context
 - The setup context has no `getResolver`. Read another plugin's resolver in a template or a later hook, once that plugin is set up.
 - The methods of a resolver and macros get no build. Create them in `setup` when they need its options or `ctx.config`.
 
+### Schema imports {#schema-imports}
+
+The [printer handler](/docs/5.x/reference/kit/ast#printer-handlers-and-context) that prints the name of a schema also imports it. A template no longer scans the schema for its imports:
+
+| Deprecated                         | Use instead                                                                                    |
+| ---------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `resolver.imports(options)`        | `this.import` with the import of `ctx.from().resolver.name(schemaName)`, in the `ref` handler |
+| `imports` in a `resolver` override | `this.import` in a `ref` handler of `printer.nodes`                                            |
+
+```diff [printerExample.ts]
+  ref(node) {
+-   return this.options.resolver.name(ast.ref.getName(node) ?? '')
++   const { name, import: schemaImport } = this.options.from().resolver.name(ast.ref.getName(node) ?? '')
++   if (schemaImport) this.import(schemaImport)
++
++   return name
+  }
+```
+
 ## @kubb/ast {#kubb-ast}
 
 | Deprecated                                                            | Use instead                                       |

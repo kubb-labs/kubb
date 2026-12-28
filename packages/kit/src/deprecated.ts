@@ -179,6 +179,7 @@ export type DeprecatedForm =
   | 'from'
   | 'withContext'
   | 'kubbContext'
+  | 'resolver.imports'
 
 function isPartForm(form: DeprecatedForm): form is PartForm {
   return Object.hasOwn(partForms, form)
@@ -210,7 +211,8 @@ function getFixes({ name, forms }: { name: string; forms: ReadonlySet<Deprecated
     forms.has('addGenerator') && 'turn its generators into templates with `defineTemplate`',
     forms.has('renderer') && 'drop `renderer` or, for a format other than JSX, call it in `render`',
     parts.size > 0 && `return \`{ ${partNames.filter((part) => parts.has(part)).join(', ')} }\` from \`setup\``,
-    used.some((form) => form !== 'definePlugin' && !isPartForm(form)) &&
+    forms.has('resolver.imports') && 'import each schema in the printer handler that prints its name, with `this.import`',
+    used.some((form) => form !== 'definePlugin' && form !== 'resolver.imports' && !isPartForm(form)) &&
       `read the build from the \`ctx\` argument. If your config gives "${name}" a resolver or macros that call these functions, change those`,
   ].filter((fix) => typeof fix === 'string')
 }
@@ -307,8 +309,10 @@ function kitContext(form: PartForm): KubbPluginSetupContext {
   })
 }
 
-// These functions also run in a test, and for an extension that is not a plugin from kit. Those have no warning to add to.
-function recordForm(form: DeprecatedForm): void {
+/**
+ * Records a deprecated form for the plugin whose code runs. A test, and an extension that is not a plugin from kit, have no warning to add to.
+ */
+export function recordForm(form: DeprecatedForm): void {
   const ctx = coreTryUseKubb()
   if (!ctx || !('plugin' in ctx)) return
 

@@ -170,7 +170,7 @@ ast.ref.mergeSchema(petRef).description // 'The owner pet', from the ref
 | Helper                       | Returns                                                                                                                |
 | ---------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
 | `ast.graph.getRefNames`      | Every schema name a node refers to, at any depth                                                                       |
-| `ast.graph.getImportedNames` | The ref names a printed schema imports. `{ checks: true }` adds refs inside `conditionals`, `contains`, and `content`. |
+| `ast.graph.getImportedNames` | The names a schema references. `{ checks: true }` adds refs inside `conditionals`, `contains`, and `content`.          |
 | `ast.graph.getUsedNames`     | The schema names operations reach, also through other schemas                                                          |
 | `ast.graph.getCircularNames` | The schemas in a circular chain                                                                                        |
 
@@ -218,10 +218,12 @@ A handler, and the root `print` override, gets the context as `this` and as an o
 | `this.parent`                    | The schema whose handler called `this.transform`, `undefined` at the root |
 | `this.import(node)`              | Declares an import, as an `ast.factory.createImport()` node               |
 
-Options passed to `this.transform` or `this.base` apply over `this.options` to that child only. To use another plugin's names, take `from` of the [printer factory](/docs/5.x/reference/kit/plugins#printer) as an option, and pass each `name.import` to `this.import`. The printer then needs no `resolver` option, and a test passes its own `from`.
+Options passed to `this.transform` or `this.base` apply over `this.options` to that child only.
+
+The handler that prints a name from another file also imports it. Take `from` of the [printer factory](/docs/5.x/reference/kit/plugins#printer) as an option, and pass each `name.import` to `this.import`. This works for the plugin's own schemas and for another plugin's names. The printer then needs no `resolver` option, and a test passes its own `from`.
 
 > [!IMPORTANT]
-> The built-in templates collect those imports. A custom template must call `printer.drainImports()` after printing.
+> [`<Schema>`](/docs/5.x/reference/jsx#schema) and the built-in templates write those imports. A template that calls `printer.print()` itself must also call `printer.drainImports()`.
 
 ## Less common cases {#less-common-cases}
 

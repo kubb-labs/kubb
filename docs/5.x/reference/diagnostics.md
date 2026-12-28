@@ -333,7 +333,7 @@ Schemas that only `$ref` each other form a loop, so Kubb types them as `unknown`
 
 An extension uses an API that Kubb v6 removes. Each finished build reports it once per extension, and the output stays the same. A list in a plugin's `resolver` option reports it too. A `deprecated` schema in the spec reports the same code as info.
 
-**Fix:** Update the extension. If its latest version still warns, report it to its maintainers. In your own extension, use the replacements for a [plugin's setup](/docs/5.x/reference/deprecations#plugin-setup), for [reading the build](/docs/5.x/reference/deprecations#reading-the-build), or for an [adapter or a parser](/docs/5.x/reference/deprecations#kubb-core). For a list in `resolver`, merge it with [`Resolver.merge`](/docs/5.x/reference/kit/resolvers#resolver-merge). For the info, move off the deprecated schema. To hide all of them, add the code to [`diagnostics.ignore`](/docs/5.x/reference/configuration#diagnostics).
+**Fix:** Update the extension. If its latest version still warns, report it to its maintainers. In your own extension, use the replacements for a [plugin's setup](/docs/5.x/reference/deprecations#plugin-setup), for [reading the build](/docs/5.x/reference/deprecations#reading-the-build), for [schema imports](/docs/5.x/reference/deprecations#schema-imports), or for an [adapter or a parser](/docs/5.x/reference/deprecations#kubb-core). For a list in `resolver`, merge it with [`Resolver.merge`](/docs/5.x/reference/kit/resolvers#resolver-merge). For the info, move off the deprecated schema. To hide all of them, add the code to [`diagnostics.ignore`](/docs/5.x/reference/configuration#diagnostics).
 
 ### KUBB_DUPLICATE_DISCRIMINATOR {#kubb-duplicate-discriminator}
 

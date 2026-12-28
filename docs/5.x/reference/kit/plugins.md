@@ -71,10 +71,10 @@ Kubb skips `false`, `null`, and `undefined`, both as a part and in a list, so a 
 
 `printer` is a factory. Kit calls it with the printer context, once per build and once per matching `override`. Type an exported factory with `PrinterFactory<PluginType>` to infer its `PrinterContext`.
 
-The printer context has [`from`](/docs/5.x/reference/kit/templates#from). Pass it as a printer option, so a handler can use another plugin's names:
+The printer context has [`from`](/docs/5.x/reference/kit/templates#from). Pass it as a printer option, so a handler can import each name it prints. `from()` gives the plugin's own names, and `from('plugin-ts')` those of another plugin:
 
 ```typescript [plugin-example.ts]
-import { type ast, defineExtension, definePrinter, type PrinterContext } from 'kubb/kit'
+import { ast, defineExtension, definePrinter, type PrinterContext } from 'kubb/kit'
 
 type PrinterExample = ast.PrinterFactoryOptions<'example', { from: PrinterContext['from']; name?: string }, string>
 
@@ -83,8 +83,9 @@ const printerExample = definePrinter<PrinterExample>((options) => ({
   options,
   nodes: {
     ref(node) {
-      const { name, import: typeImport } = this.options.from('plugin-ts').resolver.name(node.name ?? '')
-      if (typeImport) this.import(typeImport)
+      const { name, import: schemaImport } = this.options.from().resolver.name(ast.ref.getName(node) ?? '')
+      if (schemaImport) this.import(schemaImport)
+
       return name
     },
   },
