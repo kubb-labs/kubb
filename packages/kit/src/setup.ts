@@ -85,12 +85,16 @@ export type PluginParts<TFactory extends CorePluginType = CorePluginType> = Part
 
 const templateKinds: ReadonlySet<unknown> = new Set<Template['kind']>(['Schema', 'Operation', 'Operations'])
 
+function isSkipped(value: unknown): value is false | null | undefined {
+  return value === false || value === null || value === undefined
+}
+
 function isTemplate(value: unknown): boolean {
   return isRecord(value) && templateKinds.has(value.kind) && typeof value.render === 'function'
 }
 
 function isListOf(value: unknown, fits: (entry: unknown) => boolean): boolean {
-  return Array.isArray(value) && value.every((entry) => !entry || fits(entry))
+  return Array.isArray(value) && value.every((entry) => isSkipped(entry) || fits(entry))
 }
 
 const partChecks: Record<PartName, { expected: string; fits: (value: unknown) => boolean }> = {
@@ -140,7 +144,7 @@ function warnUnknownPart({ plugin, returned }: { plugin: string; returned: unkno
 function assertParts({ plugin, parts }: { plugin: string; parts: PluginParts }): void {
   const problems = partNames.flatMap((name) => {
     const value = parts[name]
-    if (value === undefined || value === null || value === false || partChecks[name].fits(value)) return []
+    if (isSkipped(value) || partChecks[name].fits(value)) return []
 
     return [`\`${name}\` must be ${partChecks[name].expected}`]
   })
@@ -156,7 +160,7 @@ function assertParts({ plugin, parts }: { plugin: string; parts: PluginParts }):
 }
 
 function present<T>(entries: Entry<ReadonlyArray<Entry<T>>>): Array<T> {
-  return (entries || []).filter((entry): entry is T => Boolean(entry))
+  return (entries || []).filter((entry): entry is T => !isSkipped(entry))
 }
 
 /**

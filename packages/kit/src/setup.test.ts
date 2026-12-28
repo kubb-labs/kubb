@@ -65,7 +65,7 @@ describe('setup of a plugin', () => {
   })
 
   it('names every mistake in the returned object', async () => {
-    const returned = { options: 'strict', macros: { name: 'one' }, templates: [template, { kind: 'Schema' }] }
+    const returned = { options: 'strict', macros: { name: 'one' }, templates: [template, { kind: 'Schema' }], files: [''] }
     const { problems } = await build(defineExtension({ kind: 'plugin', meta, setup: () => returned as never })())
 
     expect(problems).toStrictEqual([
@@ -73,7 +73,7 @@ describe('setup of a plugin', () => {
         code: 'KUBB_INVALID_PLUGIN_OPTIONS',
         severity: 'error',
         message:
-          '`setup` of "plugin-example" returned an object that Kubb cannot use: `options` must be an object, `macros` must be a list of macros, `templates` must be a list of templates.',
+          '`setup` of "plugin-example" returned an object that Kubb cannot use: `options` must be an object, `macros` must be a list of macros, `templates` must be a list of templates, `files` must be a list of files.',
       }),
     ])
   })
