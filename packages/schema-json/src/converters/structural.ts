@@ -1,6 +1,7 @@
 import { ast, childName, enumPropName, macroDiscriminatorEnum, macroEnumName } from '@kubb/kit'
 import { isDiscriminator, isNullable } from '../schema.ts'
-import { getMappingKeys, includeOwnName, propertyTypeOf, typedKeys } from '../preserve.ts'
+import { getMappingKeys, includeOwnName } from '../discriminator/mapping.ts'
+import { propertyTypeOf, typedKeys } from '../discriminator/property.ts'
 import type { SchemaObject } from '../types.ts'
 import { createNode } from '../node.ts'
 import type { ConvertContext } from '../parseSchema.ts'
