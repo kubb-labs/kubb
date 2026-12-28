@@ -1,8 +1,8 @@
 import { ast, enumPrimitive, macroDiscriminatorEnum } from '@kubb/kit'
 import { SCHEMA_REF_PREFIX } from '../../constants.ts'
-import { isComponentSchema, isDiscriminator, isReference } from '../../oas.ts'
+import { isDiscriminator, isNamedSchema, isReference } from '../../oas.ts'
 import type { Refs } from '../../refs.ts'
-import type { AdapterOas, DiscriminatorObject, Document, ReferenceObject, SchemaObject } from '../../types.ts'
+import type { AdapterOas, DiscriminatorObject, ReferenceObject, SchemaObject } from '../../types.ts'
 import type { ParseFn } from '../parseSchema.ts'
 
 export type DiscriminatorValue = string | number | boolean
@@ -38,15 +38,15 @@ export function includeOwnName({
   propertyType,
   schema,
   name,
-  document,
+  definitions,
 }: {
   keys: Array<string>
   propertyType: unknown
   schema: SchemaObject
   name: string | null | undefined
-  document: Document
+  definitions: Record<string, unknown> | undefined
 }): Array<string> {
-  if (!name || keys.includes(name) || !isComponentSchema({ document, name, schema })) return keys
+  if (!name || keys.includes(name) || !isNamedSchema({ definitions, name, schema })) return keys
   if (propertyType !== undefined && propertyType !== 'string') return keys
   if (declaresValues(schema.properties?.[schema.discriminator?.propertyName as string])) return keys
 

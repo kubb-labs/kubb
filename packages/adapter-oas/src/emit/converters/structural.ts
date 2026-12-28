@@ -1,5 +1,5 @@
 import { ast, childName, enumPropName, macroDiscriminatorEnum, macroEnumName } from '@kubb/kit'
-import { isDiscriminator, isLegacyDocument, isNullable } from '../../oas.ts'
+import { isDiscriminator, isNullable } from '../../oas.ts'
 import { getMappingKeys, includeOwnName, propertyTypeOf, typedKeys } from '../discriminator/preserve.ts'
 import type { SchemaObject } from '../../types.ts'
 import { createNode } from '../node.ts'
@@ -67,7 +67,7 @@ function nameEnums(node: ast.SchemaNode, options: { parentName: string | null | 
 /**
  * Converts an object-like schema into an `ObjectSchemaNode`.
  */
-export function convertObject({ schema, name, nullable, defaultValue, options, parse, refs, document }: ConvertContext): ast.SchemaNode {
+export function convertObject({ schema, name, nullable, defaultValue, options, parse, refs, definitions, isLegacy }: ConvertContext): ast.SchemaNode {
   const requiredNames = Array.isArray(schema.required) ? new Set(schema.required) : undefined
   const properties: Array<ast.PropertyNode> = schema.properties
     ? Object.entries(schema.properties).map(([propName, propSchema]) => {
@@ -126,7 +126,7 @@ export function convertObject({ schema, name, nullable, defaultValue, options, p
     const discPropName = schema.discriminator.propertyName
     const propertyType = propertyTypeOf({ schema, propertyName: discPropName, refs })
     const mappingKeys = getMappingKeys({ discriminator: schema.discriminator, refs })
-    const keys = isLegacyDocument(document) ? mappingKeys : includeOwnName({ keys: mappingKeys, propertyType, schema, name, document })
+    const keys = isLegacy ? mappingKeys : includeOwnName({ keys: mappingKeys, propertyType, schema, name, definitions })
     const values = typedKeys({ keys, propertyType })
     const enumName = name ? enumPropName(name, discPropName, options.enumSuffix) : undefined
     return ast.macro.apply(objectNode, [macroDiscriminatorEnum({ propertyName: discPropName, values, enumName })], { depth: 'shallow' })

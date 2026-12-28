@@ -10,7 +10,7 @@ import { getSchemas } from './model/components.ts'
 import { toAuthSchemes } from './model/security.ts'
 import { resolveBaseUrl, toInputServers } from './model/server.ts'
 import { toInputTags } from './model/tag.ts'
-import { getExternalDocs, pickExtensions, pickStrings } from './oas.ts'
+import { getExternalDocs, isLegacyDocument, pickExtensions, pickStrings } from './oas.ts'
 import { getOperations, parseOperation } from './operation.ts'
 import { createSchemaParser } from './schemaParser.ts'
 import { createRefs } from './refs.ts'
@@ -22,11 +22,25 @@ import type { AdapterOas, Document, SchemaObject } from './types.ts'
  */
 export const adapterOasName = 'oas' satisfies AdapterOas['name']
 
+/**
+ * Returns the named schemas. A document with only other components still declares its `$ref` targets, so it has an empty list.
+ */
+function getDefinitions({ components }: Document): Record<string, unknown> | undefined {
+  return components && (components.schemas ?? {})
+}
+
 function parseInput({ document: { value: document }, options }: Pick<AdapterContext<AdapterOas>, 'document' | 'options'>): Partial<ast.InputNode> {
   const { contentType, server, discriminator } = options
   const refs = createRefs(document)
   const { components, renames } = getSchemas(document, { contentType }, refs)
-  const parseSchema = createSchemaParser({ document, refs, renames, options, discriminatorMode: discriminator }).parse
+  const parseSchema = createSchemaParser({
+    refs,
+    definitions: getDefinitions(document),
+    isLegacy: isLegacyDocument(document),
+    renames,
+    options,
+    discriminatorMode: discriminator,
+  }).parse
 
   const schemaNodes: Array<ast.SchemaNode> = []
   const discriminatorParents: Array<ast.SchemaNode> = []

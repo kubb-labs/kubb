@@ -16,7 +16,7 @@ describe('createSchemaParser', () => {
     const refTo = (level: number) => toSchema(`#/components/schemas/Level${level}`)
     const levels = [1, 2, 3].map((level) => [`Level${level}`, { type: 'array', prefixItems: Array.from({ length: 10 }, () => refTo(level - 1)) }])
     const document = documentWith({ Level0: { type: 'array', items: { type: 'string' } }, ...Object.fromEntries(levels) })
-    const node = createSchemaParser({ document, refs: createRefs(document) }).parse({ schema: refTo(3) })
+    const node = createSchemaParser({ refs: createRefs(document), definitions: document.components?.schemas }).parse({ schema: refTo(3) })
     const [first, ...rest] = ast.schema.narrow(node, 'tuple')!.items!
     const [inner, ...innerRest] = ast.schema.narrow(first, 'tuple')!.items!
 
