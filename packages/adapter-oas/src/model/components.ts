@@ -1,4 +1,4 @@
-import { escapePointerToken, memo } from '@internals/utils'
+import { createRenamer, escapePointerToken, memo } from '@internals/utils'
 import { pascalCase } from '@kubb/core'
 import { SCHEMA_REF_PREFIX } from '../constants.ts'
 import { isReference } from '../oas.ts'
@@ -190,31 +190,6 @@ function sortSchemas(schemas: Record<string, SchemaObject>, renames: Map<string,
   return result
 }
 
-// Names are compared in PascalCase, the form the generated identifiers use.
-class SchemaNames {
-  readonly #taken: Set<string>
-
-  constructor(reserved: Iterable<string>) {
-    this.#taken = new Set(reserved)
-  }
-
-  // The first free name of `base`, `base2`, `base3`, … A `from` number skips the plain `base`.
-  claim({ base, from }: { base: string; from?: number }): string {
-    let n = from ?? 1
-    let name = from ? `${base}${n}` : base
-    while (this.#taken.has(pascalCase(name))) {
-      n = Math.max(n + 1, 2)
-      name = `${base}${n}`
-    }
-    this.#taken.add(pascalCase(name))
-    return name
-  }
-}
-
-function createSchemaNames(reserved: Iterable<string>): SchemaNames {
-  return new SchemaNames(reserved)
-}
-
 const semanticSuffixes: Record<SchemaSourceMode, string> = {
   schemas: 'Schema',
   responses: 'Response',
@@ -306,20 +281,17 @@ export function getSchemas(document: Document, { contentType }: { contentType?: 
   const renames = new Map<string, string>()
   const pointers = new Map<string, string>()
   // Every original name is reserved up front, so a suffixed name never takes one that a later group keeps.
-  const names = createSchemaNames(normalizedNames.keys())
+  // Names are compared in PascalCase, the form the generated identifiers use.
+  const names = createRenamer()
+  for (const name of normalizedNames.keys()) names.reserve({ name })
 
   for (const [, items] of normalizedNames) {
-    const isSingle = items.length === 1
-    const hasMultipleSources = !isSingle && new Set(items.map((item) => item.source)).size > 1
+    const hasMultipleSources = new Set(items.map((item) => item.source)).size > 1
 
     items.forEach((item, index) => {
       // A collision across sources gets a semantic suffix, within one source a numeric one, counting up while taken.
-      const uniqueName = (() => {
-        if (isSingle || (!hasMultipleSources && !index)) return item.originalName
-        return hasMultipleSources
-          ? names.claim({ base: item.originalName + semanticSuffixes[item.source] })
-          : names.claim({ base: item.originalName, from: index + 1 })
-      })()
+      const name = hasMultipleSources ? item.originalName + semanticSuffixes[item.source] : item.originalName
+      const uniqueName = !hasMultipleSources && !index ? name : names.assign({ name, emits: pascalCase })
       schemas[uniqueName] = item.schema
       pointers.set(uniqueName, item.pointer ?? item.ref)
       if (uniqueName !== item.originalName || item.nested) renames.set(item.ref, uniqueName)
