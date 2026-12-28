@@ -1,6 +1,6 @@
 import type { PossiblePromise } from '@internals/utils'
 import type { FileNode, OperationNode, OperationsNode, SchemaNode } from '@kubb/ast'
-import type { PluginType as CorePluginType, PluginName, PluginVisitContext, RendererFactory, ResolvePluginOptions } from '@kubb/core'
+import type { PluginType as CorePluginType, PluginName, PluginVisitContext, ResolvePluginOptions } from '@kubb/core'
 import type { FileOptions, FileTarget } from './file.ts'
 import type { From, SourceOptions, SourceResolver } from './from.ts'
 import type { Resolver } from './resolver/resolver.ts'
@@ -74,11 +74,6 @@ export type TemplateKind = 'Schema' | 'Operation' | 'Operations'
 /** The node a template's `render` gets for each {@link TemplateKind}. */
 export type TemplateNode = { Schema: SchemaNode; Operation: OperationNode; Operations: OperationsNode }
 
-/**
- * @deprecated Use `TemplateContext` instead.
- */
-export type GeneratorContext<TOptions extends PluginType = PluginType> = TemplateContext<TOptions>
-
 /** Renderer elements such as JSX, a `FileNode`, `Array<FileNode>`, or `null` to skip the node. */
 export type TemplateResult<TElement = unknown> = PossiblePromise<TElement | FileNode | Array<FileNode> | undefined | null>
 
@@ -91,49 +86,6 @@ export type Template<TOptions extends PluginType = PluginType, TElement = unknow
 export type TemplateOf<TKind extends TemplateKind, TOptions extends PluginType = PluginType, TElement = unknown> = {
   kind: TKind
   render(node: TemplateNode[TKind], ctx: TemplateContext<TOptions>): TemplateResult<TElement>
-} & ThisType<TemplateContext<TOptions>>
-
-/**
- * Declares a named generator unit that walks the AST and emits files.
- *
- * `schema` runs for each schema node and `operation` for each operation node. `operations` runs
- * once after every operation node is walked. JSX elements render with `jsxRenderer` unless `renderer` says otherwise.
- * Return a `FileNode` or `Array<FileNode>` directly, or call `ctx.upsertFile()` manually and return `null` to
- * bypass rendering.
- *
- * `match`, `schema`, `operation` and `operations` run with the generator context as `this`, as `ctx`
- * and as `useKubb()`, so composables such as `useConfig()` work in them.
- *
- * @note Generators are consumed by plugins and registered with the `addGenerator()` composable in `setup` or `kubb:plugin:setup`.
- *
- * @example
- * ```ts
- * import { defineGenerator } from '@kubb/kit'
- *
- * export const typeGenerator = defineGenerator({
- *   name: 'typescript',
- *   schema(node, ctx) {
- *     const { adapter, resolver, root, options } = ctx
- *     return <File ...><Type node={node} resolver={resolver} /></File>
- *   },
- * })
- * ```
- * @deprecated Use {@link Template} with `defineTemplate` and `addTemplate`. Removed in Kubb v6.
- */
-export type Generator<TOptions extends PluginType = PluginType, TElement = unknown> = {
-  /** Used in diagnostic messages and debug output. */
-  name: string
-  /** Renderer factory for the elements the generator returns. Leave it unset to render JSX with `jsxRenderer`, or set `null` for a generator that only returns files. */
-  renderer?: RendererFactory<TElement> | null
-  /** Checked before `schema` or `operation` runs for a node. Returning `false` skips that node. It does not gate `operations`. */
-  match?: (node: SchemaNode | OperationNode, ctx: TemplateContext<TOptions>) => PossiblePromise<boolean>
-  /** Called for each schema node in the AST walk, with the per-node options in `ctx.options`. */
-  schema?: (node: SchemaNode, ctx: TemplateContext<TOptions>) => PossiblePromise<TElement | FileNode | Array<FileNode> | undefined | null>
-  /** Called for each operation node in the AST walk, with the per-node options in `ctx.options`. */
-  operation?: (node: OperationNode, ctx: TemplateContext<TOptions>) => PossiblePromise<TElement | FileNode | Array<FileNode> | undefined | null>
-  /** Called once after all operations have been walked, with the plugin-level options in `ctx.options`. */
-  operations?: (nodes: Array<OperationNode>, ctx: TemplateContext<TOptions>) => PossiblePromise<TElement | FileNode | Array<FileNode> | undefined | null>
-  // ThisType instead of a `this` parameter, so a direct `generator.schema(node, ctx)` call still compiles.
 } & ThisType<TemplateContext<TOptions>>
 
 /**

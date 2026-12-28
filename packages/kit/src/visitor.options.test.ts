@@ -2,10 +2,11 @@ import { ast, type OperationNode, type SchemaNode } from '@kubb/ast'
 import { type Config, createKubb, Hookable, type KubbHooks, memoryStorage, type Plugin, setOptions } from '@kubb/core'
 import { createMockedAdapter } from '@kubb/core/mocks'
 import { describe, expect, it } from 'vitest'
-import { addGenerator, addMacro, addTemplate, setMacros } from './composables.ts'
+import { addMacro, addTemplate } from './composables.ts'
+import { addGenerator, setMacros, type Generator } from './deprecated.ts'
 import { defineExtension } from './extension.ts'
 import { defineTemplate } from './template.ts'
-import type { Generator, TemplateContext } from './types.ts'
+import type { TemplateContext } from './types.ts'
 
 async function build({ schemas = [], operations = [] }: { schemas?: Array<SchemaNode>; operations?: Array<OperationNode> }, ...plugins: Array<Plugin>) {
   const config: Config = {

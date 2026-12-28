@@ -12,7 +12,8 @@ import {
   type PluginVisitHooks,
 } from '@kubb/core'
 import { type AdapterDefinition, createSpecAdapter } from './adapter/specAdapter.ts'
-import { addGenerator, addMacro, addTemplate, provide, setMacros, setPrinter, setResolver, slot } from './composables.ts'
+import { addMacro, addTemplate, provide, setPrinter, setResolver, slot } from './composables.ts'
+import { addGenerator, setMacros } from './deprecated.ts'
 import { generatorVisitor } from './visitor.ts'
 
 type AnyHook = (...args: Array<never>) => unknown

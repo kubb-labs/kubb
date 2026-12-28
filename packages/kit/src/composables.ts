@@ -1,20 +1,9 @@
-import type { Macro, OperationNode, OperationsNode, SchemaNode } from '@kubb/ast'
+import type { Macro } from '@kubb/ast'
 import { isSetupContext } from '@internals/utils'
 import { Diagnostics, type KubbContext, type KubbPluginSetupContext, type Memo, type PluginName, type RendererFactory, tryUseKubb, useKubb } from '@kubb/core'
 import { Resolver } from './resolver/resolver.ts'
 import type { ResolverInput } from './resolver/types.ts'
-import type {
-  Generator,
-  TemplateContext,
-  PluginType,
-  PrinterFactory,
-  ProvideName,
-  ResolverFor,
-  Template,
-  TemplateKind,
-  TemplateNode,
-  TemplateResult,
-} from './types.ts'
+import type { TemplateContext, PluginType, PrinterFactory, ProvideName, ResolverFor, Template, TemplateKind, TemplateNode, TemplateResult } from './types.ts'
 
 /**
  * Every memo slot kit keeps. Per plugin under `<plugin>:<slot>`, `provided` for a shared name under `kit:provide:<name>`,
@@ -77,7 +66,7 @@ export function getResolver<TName extends PluginName | ProvideName>(pluginName: 
 }
 
 // Returns the setup context of a plugin defined with kit's `defineExtension`, the only kind that runs kit's visitor.
-function kitContext(caller: string): KubbPluginSetupContext {
+export function kitContext(caller: string): KubbPluginSetupContext {
   const ctx = useKubb<KubbContext>()
   if (!isSetupContext(ctx)) {
     throw new Diagnostics.Error({
@@ -107,7 +96,7 @@ export type RegisteredTemplate = {
   renderer?: RendererFactory | null
 }
 
-function addTemplates(name: string, memo: Memo, templates: Array<RegisteredTemplate>): void {
+export function addTemplates(name: string, memo: Memo, templates: Array<RegisteredTemplate>): void {
   const key = slot.templates(name)
   memo.set(key, [...((memo.get(key) as Array<RegisteredTemplate> | undefined) ?? []), ...templates])
 }
@@ -126,32 +115,6 @@ export function addTemplate<TFactory extends PluginType = PluginType, TElement =
       renderer: options.renderer as RendererFactory | null | undefined,
     },
   ])
-}
-
-// One template per handler. `match` gates `schema` and `operation`, not `operations`, as it did for generators.
-function fromGenerator(generator: Generator): Array<RegisteredTemplate> {
-  const { name, renderer, match, schema, operation, operations } = generator
-  const matched =
-    (handler: (node: never, ctx: TemplateContext) => TemplateResult) =>
-    async (node: SchemaNode | OperationNode, ctx: TemplateContext): Promise<unknown> =>
-      !match || (await match.call(ctx, node, ctx)) ? handler.call(ctx, node as never, ctx) : null
-  const templates: Array<RegisteredTemplate> = []
-  if (schema) templates.push({ name, renderer, kind: 'Schema', render: matched(schema) as RegisteredTemplate['render'] })
-  if (operation) templates.push({ name, renderer, kind: 'Operation', render: matched(operation) as RegisteredTemplate['render'] })
-  if (operations) templates.push({ name, renderer, kind: 'Operations', render: (node, ctx) => operations.call(ctx, (node as OperationsNode).operations, ctx) })
-  return templates
-}
-
-/**
- * Registers generators on the plugin being set up.
- * @deprecated Use `defineTemplate` and `addTemplate`. Removed in Kubb v6.
- *
- * @example
- * `addGenerator(typeGenerator, enumGenerator)`
- */
-export function addGenerator<TFactory extends PluginType = PluginType, TElement = unknown>(...generators: Array<Generator<TFactory, TElement>>): void {
-  const ctx = kitContext('addGenerator')
-  addTemplates(ctx.plugin.name, ctx.memo, (generators as Array<Generator>).flatMap(fromGenerator))
 }
 
 /**
@@ -187,16 +150,6 @@ export function addMacro(...macros: Array<Macro>): void {
   const ctx = kitContext('addMacro')
   const key = slot.macros(ctx.plugin.name)
   ctx.memo.set(key, [...((ctx.memo.get(key) as Array<Macro> | undefined) ?? []), ...macros])
-}
-
-/**
- * Replaces the macros of the plugin being set up.
- *
- * @deprecated Use `addMacro(...macros)`, and pass the user's `macros` option to it yourself. `addMacro` adds to the macros registered so far, where `setMacros` replaces them. Removed in Kubb v6.
- */
-export function setMacros(macros: ReadonlyArray<Macro>): void {
-  const ctx = kitContext('setMacros')
-  ctx.memo.set(slot.macros(ctx.plugin.name), [...macros])
 }
 
 /**
