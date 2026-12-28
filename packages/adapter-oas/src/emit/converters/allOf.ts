@@ -6,7 +6,7 @@ import { createNode } from '../node.ts'
 import type { ConvertContext } from '../parseSchema.ts'
 import { extractExamples, hasSeveralPatterns } from '../schemaShape.ts'
 import { annotationKeys, conditionalKeys, parseNarrowed, resolveAlias } from './narrowing.ts'
-import { collectSiblingProperties, resolveUnionSchema } from './siblingProperties.ts'
+import { collectSiblingProperties, resolveUnionBranches, resolveUnionSchema } from './siblingProperties.ts'
 
 /**
  * Moves `allOf` members that hold only annotations or `if`/`then`/`else` onto the parent, so they do
@@ -31,6 +31,8 @@ function isSingleMemberAllOf(schema: SchemaObject): boolean {
   return (
     schema.allOf!.length === 1 &&
     !schema.properties &&
+    !schema.oneOf &&
+    !schema.anyOf &&
     !(Array.isArray(schema.required) && schema.required.length) &&
     schema.additionalProperties === undefined &&
     !hasSeveralPatterns(schema)
@@ -87,11 +89,11 @@ export function convertSingleAllOf({ schema: declared, name, nullable, parse, re
 }
 
 /**
- * Whether the parent's own keywords become an intersection member: always beside `properties`, and
- * beside several patterns when the parent holds more than its type and annotations, such as `minLength`.
+ * Whether the parent's own keywords become an intersection member: always beside `properties`, `oneOf` or
+ * `anyOf`, and beside several patterns when the parent holds more than its type and annotations, such as `minLength`.
  */
 function keepsOwnKeywords(schema: SchemaObject): boolean {
-  if (schema.properties) return true
+  if (schema.properties || schema.oneOf || schema.anyOf) return true
   if (!hasSeveralPatterns(schema)) return false
 
   return Object.keys(schema).some((key) => key !== 'allOf' && key !== 'type' && key !== 'nullable' && !annotationKeys.has(key))
@@ -140,11 +142,16 @@ function createRequiredKeyMembers({ schema, name, parse, refs }: Pick<ConvertCon
  * enum it declares is named after the schema, such as `SedanTypeEnum`, and not a shared `TypeEnum`.
  * The member itself stays unnamed so `mergeAdjacentObjectsLazy` can merge it with the adjacent synthetic object.
  */
-function createOwnKeywordsMember({ schema, name, parse }: Pick<ConvertContext, 'schema' | 'name' | 'parse'>): Array<ast.SchemaNode> {
+function createOwnKeywordsMember({
+  schema,
+  name,
+  parse,
+  siblingProperties,
+}: Pick<ConvertContext, 'schema' | 'name' | 'parse'> & { siblingProperties: Record<string, unknown> }): Array<ast.SchemaNode> {
   if (!keepsOwnKeywords(schema)) return []
   const { allOf: _allOf, if: _if, then: _then, else: _else, dependentRequired: _required, dependentSchemas: _schemas, ...ownKeywords } = schema
 
-  return [{ ...parse({ schema: ownKeywords, name }), name: undefined }]
+  return [{ ...parse({ schema: resolveUnionBranches(ownKeywords, siblingProperties), name }), name: undefined }]
 }
 
 /**
@@ -166,7 +173,7 @@ export function convertAllOf(context: ConvertContext): ast.SchemaNode {
   const allOfMembers = discriminatedAllOf.map((s) =>
     parse({ schema: (isReference(s) ? s : resolveUnionSchema(s as SchemaObject, siblingProperties)) as SchemaObject, name }),
   )
-  const syntheticMembers = [...createRequiredKeyMembers({ schema, name, parse, refs }), ...createOwnKeywordsMember({ schema, name, parse })]
+  const syntheticMembers = [...createRequiredKeyMembers({ schema, name, parse, refs }), ...createOwnKeywordsMember({ schema, name, parse, siblingProperties })]
   const discriminants = createAllOfDiscriminants({ discriminantValues, members: [...allOfMembers, ...syntheticMembers], discriminatorMode })
 
   return createNode(

@@ -88,11 +88,10 @@ export function resolveUnionMembers(members: Array<unknown>, siblingProperties: 
 }
 
 /**
- * Enriches a schema object, and any `oneOf` or `anyOf` branches on it, with properties from sibling schemas.
+ * Enriches the `oneOf` and `anyOf` branches of a schema with properties from sibling schemas.
  */
-export function resolveUnionSchema(schema: SchemaObject, siblingProperties: Record<string, unknown>): SchemaObject {
-  const resolvedSchema = (resolveUnionMembers([schema], siblingProperties)[0] as SchemaObject) ?? schema
-  const next: SchemaObject = { ...resolvedSchema }
+export function resolveUnionBranches(schema: SchemaObject, siblingProperties: Record<string, unknown>): SchemaObject {
+  const next: SchemaObject = { ...schema }
   if (schema.oneOf) {
     next.oneOf = resolveUnionMembers(schema.oneOf, siblingProperties) as typeof schema.oneOf
   }
@@ -100,4 +99,12 @@ export function resolveUnionSchema(schema: SchemaObject, siblingProperties: Reco
     next.anyOf = resolveUnionMembers(schema.anyOf, siblingProperties) as typeof schema.anyOf
   }
   return next
+}
+
+/**
+ * Enriches a schema object, and any `oneOf` or `anyOf` branches on it, with properties from sibling schemas.
+ */
+export function resolveUnionSchema(schema: SchemaObject, siblingProperties: Record<string, unknown>): SchemaObject {
+  const [resolved] = resolveUnionMembers([schema], siblingProperties) as [SchemaObject]
+  return resolveUnionBranches(resolved, siblingProperties)
 }
