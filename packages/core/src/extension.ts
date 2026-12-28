@@ -211,17 +211,18 @@ export type ExtensionSetupContext<TOptions extends object = object, TResolvedOpt
 }
 
 /**
- * The `setup` of an adapter and a parser. It returns nothing: `setOptions` sets the resolved options.
+ * The `setup` of an adapter and a parser. `setOptions` sets the resolved options. Returning them is deprecated and
+ * stops working in Kubb v6.
  */
-// `void | undefined` makes TypeScript reject a `setup` that returns the options, which plain `void` accepts.
 export type ExtensionSetup<TOptions extends object = object, TResolvedOptions extends object = TOptions> = (
   this: ExtensionSetupContext<TOptions, TResolvedOptions>,
   options: TOptions,
   kubb: ExtensionSetupContext<TOptions, TResolvedOptions>,
-) => void | undefined
+) => TResolvedOptions | void
 
 /**
- * Runs the `setup` of an adapter or a parser, and returns the user's options with what `setOptions` set merged onto them.
+ * Runs the `setup` of an adapter or a parser, and returns the user's options with what `setOptions` set merged onto them,
+ * or the options `setup` returned.
  *
  * @internal
  */
@@ -241,9 +242,10 @@ export function resolveOptions<TOptions extends object, TResolvedOptions extends
       resolved.options = { ...resolved.options, ...next }
     },
   }
-  withContext(ctx, () => setup.call(ctx, options, ctx))
+  // Returning the resolved options from `setup` is deprecated. Removed in Kubb v6.
+  const returned = withContext(ctx, () => setup.call(ctx, options, ctx))
 
-  return resolved.options
+  return returned ?? resolved.options
 }
 
 function createParser(definition: ParserDefinition, options: object): Parser {

@@ -5,7 +5,7 @@ import { memo, setOptions, useKubb, useOptions } from './composables.ts'
 import { checkCompatibility, checkDependencies, defineExtension, resolveMeta } from './extension.ts'
 import type { Parser } from './parser.ts'
 import { definePlugin } from './plugin.ts'
-import type { KubbPluginSetupContext, Plugin, PluginType } from './plugin.ts'
+import type { KubbPluginSetupContext, PluginType } from './plugin.ts'
 import { Diagnostics } from './diagnostics.ts'
 import { Hookable } from './hookable.ts'
 import { Driver } from './driver.ts'
@@ -184,19 +184,20 @@ describe('defineExtension plugin', () => {
     expect(seen).toStrictEqual([{ output: { path: 'base', mode: 'directory' }, exclude: [], override: [] }])
   })
 
-  it('rejects a setup that returns options in the types', () => {
-    // @ts-expect-error A plugin sets its options with `setOptions`.
-    defineExtension<ObjectPlugin>({ kind: 'plugin', meta: { name: 'plugin-object' }, setup: () => ({ tag: 'all' }) })
-    // @ts-expect-error A parser sets its options with `setOptions`.
-    defineExtension({ kind: 'parser', meta: { name: 'text' }, setup: () => ({ tag: 'all' }), match: () => true, parse: () => '', print: () => '' })
+  it.each([
+    { name: 'a value', setup: () => ({ tag: 'all' }) },
+    { name: 'a promise', setup: async () => ({ tag: 'all' }) },
+  ])('still applies the options setup returns as $name', async ({ setup }) => {
+    const plugin = defineExtension<ObjectPlugin>({ kind: 'plugin', meta: { name: 'plugin-object' }, setup })()
+
+    const driver = await setupDriver([plugin])
+
+    expect(driver.plugins.get('plugin-object')?.options).toMatchObject({ tag: 'all', output: { path: '.', mode: 'directory' } })
   })
 
-  it('applies the options a plugin built for an older Kubb returns from setup', async () => {
-    const legacy: Plugin = { name: 'plugin-legacy', hooks: {}, setup: (() => ({ tag: 'legacy' })) as unknown as Plugin['setup'] }
-
-    const driver = await setupDriver([legacy])
-
-    expect(driver.plugins.get('plugin-legacy')?.options).toMatchObject({ tag: 'legacy', output: { path: '.', mode: 'directory' } })
+  it('rejects a returned value that is not the resolved options in the types', () => {
+    // @ts-expect-error `tag` is a string.
+    defineExtension<ObjectPlugin>({ kind: 'plugin', meta: { name: 'plugin-object' }, setup: () => ({ tag: 1 }) })
   })
 
   it('runs composables inside setup, also after an await', async () => {
@@ -280,6 +281,19 @@ describe('defineExtension parser', () => {
 
     expect(parser.parse({} as never)).toBe(', ')
     expect(setup).toHaveBeenCalledExactlyOnceWith({ separator: ', ' }, expect.objectContaining({ options: { separator: ', ' } }))
+  })
+
+  it('still passes the options setup returns to parse', () => {
+    const parser = defineExtension<{ separator?: string }, object, string, { separator: string }>({
+      kind: 'parser',
+      meta: { name: 'text' },
+      setup: ({ separator = '|' }) => ({ separator }),
+      match: () => true,
+      parse: (_file, { options }) => options.separator,
+      print: (...nodes) => nodes.join('\n'),
+    })()
+
+    expect(parser.parse({} as never)).toBe('|')
   })
 
   it('passes the same context to a parser setup as this, kubb and the composables', () => {

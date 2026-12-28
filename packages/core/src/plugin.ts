@@ -512,9 +512,10 @@ export type Plugin<TFactory extends PluginType = PluginType> = ExtensionNamed & 
   } & PluginVisitHooks<TFactory>
   /**
    * Runs before `kubb:plugin:setup`. Takes the user's options and sets the resolved options with `setOptions`.
-   * It returns nothing. Without a call to `setOptions`, the plugin keeps the user's options.
+   * Without a call to `setOptions`, the plugin keeps the user's options. Returning the resolved options is deprecated and
+   * stops working in Kubb v6.
    */
-  setup?(options: TFactory['options'], kubb: KubbPluginSetupContext<TFactory>): PossiblePromise<void>
+  setup?(options: TFactory['options'], kubb: KubbPluginSetupContext<TFactory>): PossiblePromise<TFactory['resolvedOptions'] | void>
 }
 
 /**
@@ -526,7 +527,11 @@ export type PluginDefinition<TFactory extends PluginType = PluginType> = Pick<Pl
   hooks?: Omit<Plugin<TFactory>['hooks'], 'kubb:plugin:setup'> & {
     'kubb:plugin:setup'?(this: KubbPluginSetupContext<TFactory>, ctx: KubbPluginSetupContext<TFactory>): void | Promise<void>
   }
-  setup?(this: KubbPluginSetupContext<TFactory>, options: TFactory['options'], kubb: KubbPluginSetupContext<TFactory>): PossiblePromise<void>
+  setup?(
+    this: KubbPluginSetupContext<TFactory>,
+    options: TFactory['options'],
+    kubb: KubbPluginSetupContext<TFactory>,
+  ): PossiblePromise<TFactory['resolvedOptions'] | void>
 }
 
 /**

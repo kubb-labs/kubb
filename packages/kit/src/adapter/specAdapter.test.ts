@@ -127,9 +127,13 @@ describe('defineExtension with match and parse', () => {
     expect(setup).toHaveBeenCalledExactlyOnceWith({ prefix: 'on-' }, expect.objectContaining({ options: { prefix: 'on-' } }))
   })
 
-  it('rejects a setup that returns options in the types', () => {
-    // @ts-expect-error An adapter sets its options with `setOptions`.
-    defineExtension<AdapterEvents>({ kind: 'adapter', meta, match: () => true, setup: () => ({ prefix: '' }), parse: () => ({}) })
+  it('still passes the options setup returns to parse', async () => {
+    const parse = vi.fn(() => ({}))
+    const adapter = defineExtension<AdapterEvents>({ kind: 'adapter', meta, match: () => true, setup: ({ prefix = 'on-' }) => ({ prefix }), parse })
+
+    await adapter().parse({ type: 'data', data: {} })
+
+    expect(parse).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ options: { prefix: 'on-' } }))
   })
 
   it('awaits the work passed to waitUntil in settle, and the work that adds', async () => {

@@ -13,7 +13,7 @@ navigation:
 
 # Plugins
 
-A plugin generates code from the AST. Define one with [`defineExtension`](/docs/5.x/reference/kit/extensions#define-extension) and `kind: 'plugin'`: `setup` registers [templates](/docs/5.x/reference/kit/templates), a [resolver](/docs/5.x/reference/kit/resolvers), and macros, and sets the options templates read as `ctx.options` with `setOptions`. It returns nothing, and without a call to `setOptions` the plugin keeps the user's options. [Create a Kubb plugin](/docs/5.x/tutorials/creating-plugins) builds one step by step.
+A plugin generates code from the AST. Define one with [`defineExtension`](/docs/5.x/reference/kit/extensions#define-extension) and `kind: 'plugin'`: `setup` registers [templates](/docs/5.x/reference/kit/templates), a [resolver](/docs/5.x/reference/kit/resolvers), and macros, and sets the options templates read as `ctx.options` with `setOptions`. Without a call to `setOptions`, the plugin keeps the user's options. [Create a Kubb plugin](/docs/5.x/tutorials/creating-plugins) builds one step by step.
 
 ## Plugin definition {#plugin-definition}
 
