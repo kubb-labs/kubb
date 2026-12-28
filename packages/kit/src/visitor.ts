@@ -216,7 +216,10 @@ function followSchemaOutputs(ctx: PluginVisitContext, resolver: Resolver): void 
   if (outputs.size === 1) return
 
   // Any other `output` was picked by the template, so it stays.
-  resolver.setSchemaOutput((name, current) => (outputs.has(current) ? (walkedSchemaOptions(ctx.plugin.name, ctx.memo)?.get(name)?.output ?? current) : current))
+  resolver.setSchemaOutput((name, current) => {
+    if (!outputs.has(current)) return current
+    return walkedSchemaOptions({ ctx, plugin: ctx.plugin.name, schema: name })?.output ?? current
+  })
 }
 
 // Runs a template's `render` with `ctx` as `this`, as its context argument and as `useKubb()`.

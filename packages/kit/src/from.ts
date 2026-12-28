@@ -142,9 +142,10 @@ export function resolveFrom<TSource extends PluginName | ProvideName = never>(
     resolver: wrapped as FromResolver<SourceResolver<TSource>>,
     ref: (node, name) => toRefName(name, node),
     options: (node) => {
-      const named = typeof node === 'string' ? walkedSchemaOptions(pluginName, ctx.memo)?.get(node) : undefined
+      const walked = typeof node === 'string' ? walkedSchemaOptions({ ctx, plugin: pluginName, schema: node }) : undefined
+      if (walked !== undefined) return walked as SourceOptions<TSource> | null
       const target = typeof node === 'string' ? toNode(ctx, node) : node
-      return (named ?? (target && resolvePluginOptions({ ctx, node: target, plugin: pluginName }))) as SourceOptions<TSource> | null
+      return (target && resolvePluginOptions({ ctx, node: target, plugin: pluginName })) as SourceOptions<TSource> | null
     },
   }
 }

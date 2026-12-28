@@ -300,6 +300,38 @@ describe('files that import a schema an override changes', () => {
     expect(seen).toEqual({ Pet: [true, 'types'], Order: [true, 'types'], ApiStatus: [true, 'moved'], findPets: 'moved', getOrder: 'types' })
   })
 
+  it.each([
+    {
+      name: 'the rules leave out',
+      options: { include: [{ type: 'schemaName', pattern: '^Pet$' }] },
+      own: 'types',
+      others: { Order: ['types', 'types'], Status: [undefined, undefined] },
+    },
+    {
+      name: 'has other options',
+      options: { override: [{ type: 'schemaName', pattern: '^Status$', options: { output: moved } }] },
+      own: 'moved',
+      others: { Order: ['moved', 'moved'], Status: ['types', 'types'] },
+    },
+  ])('keeps a schema apart from one that $name, when a macro gives it that name', async ({ options, own, others }) => {
+    const written: Record<string, unknown> = {}
+    const seen: Record<string, unknown> = {}
+    const names: Record<string, string> = { Order: 'Status', Status: 'Old' }
+    const rename: ast.Macro = { name: 'rename', schema: (node) => (node.type === 'string' && node.name ? { ...node, name: names[node.name] } : undefined) }
+    const schemas = [objectWith('Pet', 'Order'), ...['Order', 'Status'].map((name) => ast.factory.createSchema({ type: 'string', name }))]
+    await build(
+      { schemas },
+      typesPlugin(options, (ctx) => (written.Status = outputOf(ctx.from().options('Status'))), [rename]),
+      readerPlugin((ctx) => {
+        const types = ctx.from('plugin-types' as never)
+        for (const name of ['Order', 'Status']) seen[name] = [outputOf(types.options(name)), types.resolver.name(name).import?.path.split('/').at(-2)]
+      }),
+    )
+
+    expect(written).toEqual({ Status: own })
+    expect(seen).toEqual(others)
+  })
+
   it('returns null for the options of a schema the document does not have', async () => {
     const seen: Array<unknown> = []
     await build(
