@@ -116,44 +116,48 @@ export function convertConst(context: ConvertContext): ast.SchemaNode {
   })
 }
 
+/** Converts a 64-bit integer into the type the `integerType` option gives it. */
+function convertInt64(context: ConvertContext): ast.SchemaNode {
+  return createNode(context, {
+    type: context.options.integerType === 'bigint' ? 'bigint' : 'integer',
+    primitive: 'integer',
+    ...getNumericConstraints(context.schema),
+  })
+}
+
+/** Converts a date or time format into the representation the `dateType` option gives it. */
+function convertDate(context: ConvertContext, format: 'date-time' | 'date' | 'time'): ast.SchemaNode {
+  const value = resolveDateTypeValue(context.options.dateType, format)
+  if (format === 'date-time' && value !== 'date') {
+    return createNode(context, { primitive: 'string', type: 'datetime', offset: value === 'stringOffset', local: value === 'stringLocal' })
+  }
+
+  return createNode(context, {
+    primitive: 'string',
+    type: format === 'date-time' ? 'date' : format,
+    representation: value === 'date' ? 'date' : 'string',
+  })
+}
+
 /**
  * Converts a format-annotated schema into a special-type `SchemaNode`. Only called once the
  * `format` rule's `match` has confirmed the format is handled (see `isHandledFormat`) and, for
  * a date-ish format, that `dateType` is not `false`.
  */
 export function convertFormat(context: ConvertContext): ast.SchemaNode {
-  const { schema, options, type } = context
+  const { schema, type } = context
+  const format = schema.format!
 
   // A numeric format on a `type: 'string'` schema describes how the number is spelled, not that
   // the value is a number, so the declared type wins. The format stays on the node for plugins
   // that want to validate the digits.
-  if (type === 'string' && numericFormats.has(schema.format!)) {
-    return convertString(context)
-  }
+  if (type === 'string' && numericFormats.has(format)) return convertString(context)
+  if (format === 'int64' || format === 'uint64') return convertInt64(context)
+  if (format === 'date-time' || format === 'date' || format === 'time') return convertDate(context, format)
 
-  if (schema.format === 'int64' || schema.format === 'uint64') {
-    return createNode(context, {
-      type: options.integerType === 'bigint' ? 'bigint' : 'integer',
-      primitive: 'integer',
-      ...getNumericConstraints(schema),
-    })
-  }
-
-  if (schema.format === 'date-time' || schema.format === 'date' || schema.format === 'time') {
-    const value = resolveDateTypeValue(options.dateType, schema.format)
-
-    if (schema.format === 'date-time' && value !== 'date') {
-      return createNode(context, { primitive: 'string', type: 'datetime', offset: value === 'stringOffset', local: value === 'stringLocal' })
-    }
-    return createNode(context, {
-      primitive: 'string',
-      type: schema.format === 'date-time' ? 'date' : schema.format,
-      representation: value === 'date' ? 'date' : 'string',
-    })
-  }
-
-  const specialType = getFormatType(schema.format!)
+  const specialType = getFormatType(format)
   if (specialType === 'blob') return convertBlob(context)
+  if (specialType === 'number' || specialType === 'integer') return convertNumeric(context, specialType)
   if (specialType === 'string') {
     // A numeric schema keeps its type, such as `type: integer, format: duration` in seconds.
     if (type === 'integer' || type === 'number') return convertNumeric(context, type)
@@ -161,15 +165,12 @@ export function convertFormat(context: ConvertContext): ast.SchemaNode {
     return convertString(context)
   }
 
-  const isNumeric = specialType === 'number' || specialType === 'integer'
-  const specialPrimitive: ast.PrimitiveSchemaType = isNumeric ? specialType : 'string'
   const hasLength = specialType === 'url' || specialType === 'uuid' || specialType === 'email'
 
   return createNode(context, {
-    primitive: specialPrimitive,
+    primitive: 'string',
     type: specialType as Exclude<ast.ScalarSchemaType, 'blob'>,
     ...(hasLength ? { min: schema.minLength, max: schema.maxLength } : {}),
-    ...(isNumeric ? getNumericConstraints(schema) : {}),
   })
 }
 

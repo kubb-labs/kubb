@@ -61,59 +61,50 @@ function reportUnsupportedFormat(format: string, pointers: Array<string>): void 
   })
 }
 
+function reportDeprecated(pointer: string): void {
+  Diagnostics.report({
+    code: Diagnostics.code.deprecated,
+    severity: 'info',
+    message: 'This schema is marked as deprecated.',
+    location: { kind: 'schema', pointer },
+  })
+}
+
+type Child = { node: ast.SchemaNode; pointer: string }
+
+function toChildren(nodes: Array<ast.SchemaNode> | undefined, toPointer: (index: number) => string): Array<Child> {
+  return (nodes ?? []).map((node, index) => ({ node, pointer: toPointer(index) }))
+}
+
+function getObjectChildren({ properties, additionalProperties }: ast.ObjectSchemaNode, pointer: string): Array<Child> {
+  const children = properties.map(({ name, schema }) => ({ node: schema, pointer: `${pointer}/properties/${escapePointerToken(name)}` }))
+  if (!additionalProperties || typeof additionalProperties !== 'object') return children
+
+  return [...children, { node: additionalProperties, pointer: `${pointer}/additionalProperties` }]
+}
+
+/**
+ * Lists the schemas directly under `node`, each with the pointer it has in the spec.
+ */
+function getChildren(node: ast.SchemaNode, pointer: string): Array<Child> {
+  if (node.type === 'object') return getObjectChildren(node, pointer)
+  if (node.type === 'array') return toChildren(node.items, () => `${pointer}/items`)
+  if (node.type === 'tuple') return toChildren(node.items, (index) => `${pointer}/prefixItems/${index}`)
+  if (node.type === 'not') return toChildren(node.members, () => `${pointer}/not`)
+  // shortcut: a member the parser adds, such as the wrapper around `not` with sibling keys, gets an index past the spec's own entries; set pointers in the converters if editors need those exact.
+  if (node.type === 'intersection') return toChildren(node.members, (index) => `${pointer}/allOf/${index}`)
+  if (node.type === 'union') return toChildren(node.members, (index) => `${pointer}/${node.strategy === 'any' ? 'anyOf' : 'oneOf'}/${index}`)
+
+  return []
+}
+
 function visit(node: ast.SchemaNode, pointer: string): void {
   node.pointer ??= pointer
-  if (node.deprecated) {
-    Diagnostics.report({
-      code: Diagnostics.code.deprecated,
-      severity: 'info',
-      message: 'This schema is marked as deprecated.',
-      location: { kind: 'schema', pointer },
-    })
-  }
-
-  if (typeof node.format === 'string' && !isHandledFormat(node.format)) {
-    formatTally.add(node.format, pointer)
-  }
-
-  if (node.type === 'object') {
-    for (const property of node.properties) {
-      visit(property.schema, `${pointer}/properties/${escapePointerToken(property.name)}`)
-    }
-    if (node.additionalProperties && typeof node.additionalProperties === 'object') {
-      visit(node.additionalProperties, `${pointer}/additionalProperties`)
-    }
-    return
-  }
-
-  if (node.type === 'array') {
-    for (const item of node.items ?? []) {
-      visit(item, `${pointer}/items`)
-    }
-    return
-  }
-
-  if (node.type === 'tuple') {
-    for (const [index, item] of (node.items ?? []).entries()) {
-      visit(item, `${pointer}/prefixItems/${index}`)
-    }
-    return
-  }
-
-  if (node.type === 'not') {
-    for (const member of node.members ?? []) visit(member, `${pointer}/not`)
-    return
-  }
-
-  // shortcut: a member the parser adds, such as the wrapper around `not` with sibling keys, gets an index past the spec's own entries; set pointers in the converters if editors need those exact.
+  if (node.deprecated) reportDeprecated(pointer)
+  if (typeof node.format === 'string' && !isHandledFormat(node.format)) formatTally.add(node.format, pointer)
   if (node.type === 'union' && node.discriminatorPropertyName) reportDuplicateDiscriminators(node, node.discriminatorPropertyName, pointer)
 
-  if (node.type === 'union' || node.type === 'intersection') {
-    const keyword = node.type === 'intersection' ? 'allOf' : node.strategy === 'any' ? 'anyOf' : 'oneOf'
-    for (const [index, member] of (node.members ?? []).entries()) {
-      visit(member, `${pointer}/${keyword}/${index}`)
-    }
-  }
+  for (const child of getChildren(node, pointer)) visit(child.node, child.pointer)
 }
 
 /**
