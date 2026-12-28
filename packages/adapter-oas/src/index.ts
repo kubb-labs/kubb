@@ -1,6 +1,6 @@
 export { adapterOas, adapterOasName } from './adapter.ts'
 export type { AdapterOas, AdapterOasOptions, AdapterOasResolvedOptions, ContentType, Document, MediaTypeObject, ResponseObject } from './types.ts'
-export type { Operation } from './operation.ts'
+export type { Operation } from './model/operations.ts'
 export type {
   DateOnlyTypeValue,
   DateTimeTypeValue,

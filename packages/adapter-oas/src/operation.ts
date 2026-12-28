@@ -1,24 +1,15 @@
 import { escapePointerToken, pickStrings } from '@internals/utils'
 import type { OpenAPIV3_1 } from 'openapi-types'
 import { pascalCase } from '@kubb/core'
-import { ast, Diagnostics } from '@kubb/kit'
+import { ast } from '@kubb/kit'
 import { getExternalDocs, isReference, type ParseFn, type ParserOptions, pickExtensions, type ReferenceObject, type Refs } from '@kubb/schema-json'
 import { SUPPORTED_METHODS } from './constants.ts'
 import { parseContentEntry } from './model/content.ts'
+import { getOperationId, getOperationPointer, type Operation } from './model/operations.ts'
 import { parseParameter, spreadQuerystring } from './model/parameters.ts'
 import { toAuthRequirements } from './model/security.ts'
 import { toInputServers } from './model/server.ts'
-import type { ContentType, Document, OperationObject, ParameterObject, PathItemObject, ResponseObject } from './types.ts'
-
-/**
- * A single OpenAPI operation: its path, method, raw operation object and resolved path item.
- */
-export type Operation = {
-  path: string
-  method: string
-  schema: OperationObject
-  pathItem: PathItemObject
-}
+import type { ContentType, Document, ParameterObject, ResponseObject } from './types.ts'
 
 export type OperationContext = {
   operation: Operation
@@ -32,36 +23,6 @@ export type OperationParseContext = {
   contentType?: ContentType
   options: ParserOptions
   parseSchema: ParseFn
-}
-
-function slugify(value: string): string {
-  return value
-    .replace(/[^a-zA-Z0-9]/g, '-')
-    .replace(/-{2,}/g, '-')
-    .replace(/^-|-$/g, '')
-}
-
-/**
- * Returns the operation's JSON pointer, under `additionalOperations` for an OpenAPI 3.2 method outside the fixed fields.
- */
-function getOperationPointer({ path, method }: Pick<Operation, 'path' | 'method'>): string {
-  const pathPointer = `#/paths/${escapePointerToken(path)}`
-
-  return SUPPORTED_METHODS.has(method.toLowerCase())
-    ? `${pathPointer}/${method.toLowerCase()}`
-    : `${pathPointer}/additionalOperations/${escapePointerToken(method)}`
-}
-
-/**
- * Returns the operation's `operationId`, falling back to `<method>_<slugified-path>` when absent.
- */
-export function getOperationId({ path, method, schema }: Operation): string {
-  const { operationId } = schema
-  if (typeof operationId === 'string' && operationId.length > 0) {
-    return operationId
-  }
-
-  return `${method}_${slugify(path).toLowerCase()}`
 }
 
 /**
@@ -135,90 +96,6 @@ function getLinks(links: unknown, refs: Refs): Record<string, ast.ResponseLink> 
     return [[name, node] as const]
   })
   return entries.length ? Object.fromEntries(entries) : undefined
-}
-
-/**
- * Builds an `Operation` for every supported HTTP method and every OpenAPI 3.2 `additionalOperations` entry on
- * every path, in document order. `x-` path keys and unresolvable path-item `$ref`s are skipped.
- */
-export function getOperations(document: Document, refs: Refs): Array<Operation> {
-  const operations: Array<Operation> = []
-  const paths = document.paths
-  if (!paths) {
-    return operations
-  }
-
-  for (const path of Object.keys(paths)) {
-    if (path.startsWith('x-')) {
-      continue
-    }
-
-    const pathItem = refs.deref<PathItemObject>(paths[path])
-    if (!pathItem) {
-      continue
-    }
-
-    const item = pathItem as unknown as Record<string, unknown>
-    for (const method of Object.keys(item)) {
-      if (!SUPPORTED_METHODS.has(method)) {
-        continue
-      }
-      const schema = item[method]
-      if (!schema || typeof schema !== 'object') {
-        continue
-      }
-      operations.push({ path, method, schema: schema as OperationObject, pathItem })
-    }
-    for (const [method, schema] of Object.entries(pathItem.additionalOperations ?? {})) {
-      // The spec forbids a fixed method here; such an entry would also take the fixed operation's pointer.
-      if (schema && typeof schema === 'object' && !SUPPORTED_METHODS.has(method.toLowerCase())) {
-        operations.push({ path, method, schema, pathItem })
-      }
-    }
-  }
-
-  return withUniqueOperationIds(operations)
-}
-
-// Names come from `pascalCase(operationId)`, so `getPets_2` and `getPets2` would clash too.
-function suffixed(id: string, taken: Set<string>, counts: Map<string, number>): string {
-  const count = (counts.get(id) ?? 1) + 1
-  counts.set(id, count)
-  const candidate = `${id}_${count}`
-  return taken.has(pascalCase(candidate)) ? suffixed(id, taken, counts) : candidate
-}
-
-// Two operations with one id would share every generated name and file.
-function withUniqueOperationIds(operations: Array<Operation>): Array<Operation> {
-  // Declared ids are reserved first, so a suffix never takes an id a later operation declares.
-  const taken = new Set(
-    operations.flatMap(({ schema }) => (typeof schema.operationId === 'string' && schema.operationId ? [pascalCase(schema.operationId)] : [])),
-  )
-  const claimed = new Set<string>()
-  const counts = new Map<string, number>()
-
-  return operations.map((operation) => {
-    const operationId = getOperationId(operation)
-    const name = pascalCase(operationId)
-    if (!claimed.has(name)) {
-      claimed.add(name)
-      taken.add(name)
-      return operation
-    }
-
-    const unique = suffixed(operationId, taken, counts)
-    taken.add(pascalCase(unique))
-    claimed.add(pascalCase(unique))
-    Diagnostics.report({
-      code: Diagnostics.code.duplicateOperationId,
-      severity: 'warning',
-      message: `operationId "${operationId}" of ${operation.method.toUpperCase()} ${operation.path} is already used, so it is renamed to "${unique}".`,
-      help: 'Give each operation its own `operationId`.',
-      location: { kind: 'operation', pointer: getOperationPointer(operation) },
-    })
-
-    return { ...operation, schema: { ...operation.schema, operationId: unique } }
-  })
 }
 
 type RequestBodyContext = { operation: Operation; operationName: string | undefined; pointer: string; ctx: OperationParseContext }
