@@ -1,5 +1,74 @@
 # Changelog
 
+## v5.45.1 — Dec 28, 2026
+
+### @kubb/build
+
+#### Bug Fixes
+
+- Update `tsdown` to 0.23.13. ([#5112](https://github.com/kubb-labs/kubb/pull/5112), [`06a8904`](https://github.com/kubb-labs/kubb/commit/06a89047b558ddc32901ef8e7860340e7de72ac4))
+
+### @kubb/core
+
+#### Bug Fixes
+
+- Templates return JSX or files. Custom renderers are deprecated and work until v6.
+  
+  - Add `renderJsx(element)`, which returns the files. It replaces `jsxRenderer`.
+  - Deprecate `defineRenderer`, `createRenderer`, `Renderer`, `RendererFactory`, and `renderer` in `ctx.dispatch()`.
+  - Write the import of a generated file as a relative path in a template that returns a `FileNode`.
+  
+  ```diff
+  - const renderer = jsxRenderer()
+  - await renderer.render(<File {...file} />)
+  - const files = renderer.files
+  + const files = renderJsx(<File {...file} />)
+  ``` ([#5113](https://github.com/kubb-labs/kubb/pull/5113), [`4962b76`](https://github.com/kubb-labs/kubb/commit/4962b76929f1e3a6f78741019445fe3fb01cbfd7))
+
+### @kubb/kit
+
+#### Bug Fixes
+
+- Templates return JSX or files. Custom renderers are deprecated and work until v6.
+  
+  - Add `renderJsx(element)`, which returns the files. It replaces `jsxRenderer`.
+  - Deprecate `defineRenderer`, `createRenderer`, `Renderer`, `RendererFactory`, and `renderer` in `ctx.dispatch()`.
+  - Write the import of a generated file as a relative path in a template that returns a `FileNode`.
+  
+  ```diff
+  - const renderer = jsxRenderer()
+  - await renderer.render(<File {...file} />)
+  - const files = renderer.files
+  + const files = renderJsx(<File {...file} />)
+  ``` ([#5113](https://github.com/kubb-labs/kubb/pull/5113), [`4962b76`](https://github.com/kubb-labs/kubb/commit/4962b76929f1e3a6f78741019445fe3fb01cbfd7))
+- Stop the `KUBB_DEPRECATED` warning for a plugin that uses an API Kubb v6 removes.
+  
+  - If it stays, a plugin still uses an older `@kubb/kit`. Update `kubb` and `@kubb/*` together, such as with `pnpm update kubb "@kubb/*"`. ([#5115](https://github.com/kubb-labs/kubb/pull/5115), [`c076d7d`](https://github.com/kubb-labs/kubb/commit/c076d7df332491b531b303a3bab4c33c92096b06))
+- Import a schema that the plugin leaves out from the folder its `override` sets. ([#5112](https://github.com/kubb-labs/kubb/pull/5112), [`06a8904`](https://github.com/kubb-labs/kubb/commit/06a89047b558ddc32901ef8e7860340e7de72ac4))
+
+### @kubb/renderer-jsx
+
+#### Bug Fixes
+
+- Templates return JSX or files. Custom renderers are deprecated and work until v6.
+  
+  - Add `renderJsx(element)`, which returns the files. It replaces `jsxRenderer`.
+  - Deprecate `defineRenderer`, `createRenderer`, `Renderer`, `RendererFactory`, and `renderer` in `ctx.dispatch()`.
+  - Write the import of a generated file as a relative path in a template that returns a `FileNode`.
+  
+  ```diff
+  - const renderer = jsxRenderer()
+  - await renderer.render(<File {...file} />)
+  - const files = renderer.files
+  + const files = renderJsx(<File {...file} />)
+  ``` ([#5113](https://github.com/kubb-labs/kubb/pull/5113), [`4962b76`](https://github.com/kubb-labs/kubb/commit/4962b76929f1e3a6f78741019445fe3fb01cbfd7))
+
+### Contributors
+
+Thanks to everyone who contributed to this release:
+
+[@stijnvanhulle](https://github.com/stijnvanhulle)
+
 ## v5.45.0 — Dec 28, 2026
 
 ### @kubb/adapter-oas
