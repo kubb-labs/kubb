@@ -43,6 +43,7 @@ import {
   registerResolver,
   registerTemplates,
   slot,
+  visitContextOf,
 } from './composables.ts'
 import { type FileContext, type FileOptions, type FileTarget, resolveFile } from './file.ts'
 import { type From, resolveFrom, type SourceOptions, type SourceResolver } from './from.ts'
@@ -206,12 +207,13 @@ function reportDeprecatedForms({ plugin: { name, meta }, memo }: PluginScope): v
   const parts = new Set(used.filter(isPartForm).map((form) => partForms[form]))
   // Kubb reads the returned object as parts only when it has `options` or `templates`.
   if (parts.size > 0 && !parts.has('templates')) parts.add('options')
+  const readsBuild = used.some((form) => form !== 'definePlugin' && !isPartForm(form))
   const fixes = [
     forms.has('definePlugin') && 'define it with `defineExtension`',
     forms.has('addGenerator') && 'turn its generators into templates with `defineTemplate`',
-    forms.has('renderer') && 'call its renderer in `render`',
+    forms.has('renderer') && 'drop `renderer` or, for a format other than JSX, call it in `render`',
     parts.size > 0 && `return \`{ ${partNames.filter((part) => parts.has(part)).join(', ')} }\` from \`setup\``,
-    used.some((form) => form !== 'definePlugin' && !isPartForm(form)) && 'read the build from the `ctx` argument',
+    readsBuild && 'read the build from the `ctx` argument',
   ].filter(Boolean)
 
   Diagnostics.report({
@@ -219,7 +221,7 @@ function reportDeprecatedForms({ plugin: { name, meta }, memo }: PluginScope): v
     severity: 'warning',
     plugin: name,
     message: `Plugin "${name}" uses APIs that Kubb v6 removes: ${used.map((form) => (form === 'returnedOptions' ? 'options returned from `setup`' : `\`${form}\``)).join(', ')}.`,
-    help: `Update "${name}". If its latest version still warns, report it ${meta?.issues ? `at ${meta.issues}` : 'to its maintainers'}. To fix the plugin itself, ${fixes.join(', and ')}.`,
+    help: `Update "${name}". If its latest version still warns, report it ${meta?.issues ? `at ${meta.issues}` : 'to its maintainers'}. To fix the plugin itself, ${fixes.join(', and ')}.${readsBuild ? ` If your config gives "${name}" a resolver or macros that call these functions, change those.` : ''}`,
   })
 }
 
@@ -248,7 +250,8 @@ export function trackDeprecatedForms({ meta, hooks }: { meta: ExtensionMeta; hoo
     try {
       await ownEnd?.apply(this, args)
     } finally {
-      const memo = coreTryUseKubb()?.memo
+      // A build that another plugin's hook starts still runs with the context of that hook.
+      const memo = visitContextOf(args)?.memo ?? coreTryUseKubb()?.memo
       if (memo) reportDeprecatedForms({ plugin: { name, meta }, memo })
     }
   }
@@ -304,8 +307,12 @@ function recordForm(form: DeprecatedForm): void {
   if (!ctx || !('plugin' in ctx)) return
 
   const { plugin, memo } = ctx as Partial<PluginScope>
-  const name = codeOwner.getStore() ?? plugin?.name
-  if (name && memo?.get(slot.kit(name))) recordDeprecatedForm({ ctx: { plugin: { name }, memo }, form })
+  // The `memo` of a test context can be a plain function.
+  if (!memo?.get) return
+
+  // The owner is not in this build when one of its hooks started the build.
+  const name = [codeOwner.getStore(), plugin?.name].find((candidate) => candidate && memo.get(slot.kit(candidate)))
+  if (name) recordDeprecatedForm({ ctx: { plugin: { name }, memo }, form })
 }
 
 /**
@@ -468,6 +475,7 @@ export function addSetupMethods<TContext extends KubbPluginSetupContext>(ctx: TC
  */
 export function useKubb<TContext extends KubbContext = KubbPluginSetupContext>(): TContext {
   recordForm('useKubb')
+
   return coreUseKubb<TContext>()
 }
 
@@ -478,6 +486,7 @@ export function useKubb<TContext extends KubbContext = KubbPluginSetupContext>()
  */
 export function tryUseKubb<TContext extends KubbContext = KubbPluginSetupContext>(): TContext | undefined {
   recordForm('tryUseKubb')
+
   return coreTryUseKubb<TContext>()
 }
 
@@ -488,6 +497,7 @@ export function tryUseKubb<TContext extends KubbContext = KubbPluginSetupContext
  */
 export function useConfig(): Config {
   recordForm('useConfig')
+
   return coreUseConfig()
 }
 
@@ -498,6 +508,7 @@ export function useConfig(): Config {
  */
 export function useOptions<TFactory extends CorePluginType = CorePluginType>(): TFactory['options'] {
   recordForm('useOptions')
+
   return coreUseOptions<TFactory>()
 }
 
@@ -508,6 +519,7 @@ export function useOptions<TFactory extends CorePluginType = CorePluginType>(): 
  */
 export function requirePlugin<TName extends PluginName>(name: TName): NormalizedPlugin<ResolvePluginOptions<TName>> {
   recordForm('requirePlugin')
+
   return coreRequirePlugin(name)
 }
 
@@ -563,14 +575,17 @@ export const memo: typeof storeMemo & DeprecatedMemo = Object.assign(
     create: coreMemo.create,
     get(key: MemoKey) {
       recordForm('memo.get')
+
       return coreMemo.get(key)
     },
     set<TKey extends MemoKey>(key: TKey, value: MemoValue<TKey>) {
       recordForm('memo.set')
+
       return coreMemo.set(key, value)
     },
     has(key: MemoKey) {
       recordForm('memo.has')
+
       return coreMemo.has(key)
     },
   },
@@ -616,6 +631,7 @@ export function from<TSource extends PluginName | ProvideName = never>(source?: 
  */
 export function withContext<TContext extends object, TResult>(ctx: TContext, fn: (this: TContext, ctx: TContext) => TResult): TResult {
   recordForm('withContext')
+
   return coreWithContext(ctx, fn)
 }
 

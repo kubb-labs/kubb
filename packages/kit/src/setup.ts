@@ -212,8 +212,7 @@ export function registerParts({ ctx, returned }: { ctx: KubbPluginSetupContext; 
   if (resolver) registerResolver({ ctx, resolver })
   for (const [name, provided] of Object.entries<Entry<ProvidedPart>>(provides || {})) {
     if (!provided) continue
-    const ownResolver = () => readResolver({ name: plugin, memo: ctx.memo }) as Resolver
-    registerProvided({ ctx, name, resolver: () => provided.resolver(ownResolver()), priority: provided.priority })
+    registerProvided({ ctx, name, resolver: () => provided.resolver(readResolver({ name: plugin, memo: ctx.memo }) as Resolver), priority: provided.priority })
   }
   registerMacros({ ctx, macros: present(macros) })
   if (printer) registerPrinter({ ctx, printer })

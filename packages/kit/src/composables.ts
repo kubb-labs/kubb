@@ -1,6 +1,6 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 import type { Macro } from '@kubb/ast'
-import { Diagnostics, type KubbPluginSetupContext, type Memo, type PluginName, type RendererFactory } from '@kubb/core'
+import { Diagnostics, type KubbPluginSetupContext, type Memo, type PluginName, type PluginVisitContext, type RendererFactory } from '@kubb/core'
 import { Resolver } from './resolver/resolver.ts'
 import type { ResolverInput } from './resolver/types.ts'
 import type { TemplateContext, PrinterFactory, ProvideName, ResolverFor, TemplateKind, TemplateNode, TemplateResult } from './types.ts'
@@ -25,9 +25,21 @@ export const slot = {
 
 /**
  * The name of the plugin whose code runs, when another plugin's hook can call that code, such as a listener or a resolver in
- * `provides`. A deprecated form in it then warns for the plugin that wrote it.
+ * `provides`. A deprecated form in it then warns for the plugin that wrote it. The methods of a resolver and macros count for
+ * the plugin whose hook runs.
  */
 export const codeOwner = new AsyncLocalStorage<string>()
+
+/**
+ * The plugin's own visit context, which core passes as the last argument of a hook. `undefined` for a core before 5.45.0, which
+ * a plugin with a newer kit can run on.
+ */
+export function visitContextOf(args: ReadonlyArray<unknown>): PluginVisitContext | undefined {
+  const last = args.at(-1)
+  if (typeof last !== 'object' || last === null || !('requirePlugin' in last)) return undefined
+
+  return last as PluginVisitContext
+}
 
 type Provided = { priority: number; factory: () => Resolver; resolver?: Resolver }
 
@@ -116,7 +128,7 @@ export function registerResolver({ ctx: { plugin, memo }, resolver }: { ctx: Kub
       severity: 'warning',
       plugin: name,
       message: `The resolver of "${name}" was read with \`getResolver\` before "${name}" set its own, so that reader keeps the default resolver.`,
-      help: `Read \`ctx.getResolver('${name}')\` in a template or a hook, not in a setup that runs before "${name}" is set up.`,
+      help: `Read \`ctx.getResolver('${name}')\` in a template or a later hook, once "${name}" is set up.`,
     })
   }
   memo.set(slot.resolver(name), Resolver.merge(new Resolver({ pluginName: name, shared: memo.get('kubb:sharedSchemas') }), resolver))

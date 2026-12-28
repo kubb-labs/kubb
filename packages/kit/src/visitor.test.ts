@@ -771,6 +771,9 @@ describe('generatorVisitor', () => {
         ],
       }),
       hooks: {
+        'kubb:setup:end'() {
+          seen.push('setup:end')
+        },
         'kubb:build:start'(_payload, ctx) {
           seen.push(ctx.getResolver('plugin-refs').name('Start'))
         },
@@ -784,9 +787,20 @@ describe('generatorVisitor', () => {
     })()
 
     const { diagnostics } = await build([plugin])
+    // Kubb before 5.45.0 passes no `ctx`, so a hook that does not read it keeps working there.
+    const withoutContext = plugin.hooks?.['kubb:setup:end'] as (() => void) | undefined
+    withoutContext?.()
 
     expect(diagnostics.filter((diagnostic) => diagnostic.severity !== 'info')).toStrictEqual([])
-    expect(seen).toStrictEqual(['ApiStart', expect.stringMatching(/^Pet: ApiStore from .*gen\/store\.ts$/), 'Store: ', 'Unused: ', 'ApiPet', 'ApiEnd3'])
+    expect(seen).toStrictEqual([
+      'ApiStart',
+      expect.stringMatching(/^Pet: ApiStore from .*gen\/store\.ts$/),
+      'Store: ',
+      'Unused: ',
+      'ApiPet',
+      'ApiEnd3',
+      'setup:end',
+    ])
   })
 
   describe('templates', () => {

@@ -69,6 +69,8 @@ describe('from', () => {
     const printerContext = {} as PrinterContext<Kubb.PluginRegistry['plugin-types-test']>
     expectTypeOf<ReturnType<typeof ctx.from<never>>['resolver']>().toEqualTypeOf<FromTypes>()
     expectTypeOf(printerContext.from).toEqualTypeOf(ctx.from)
+    // The type `definePrinter` options use for it.
+    expectTypeOf(printerContext.from).toExtend<PrinterContext['from']>()
   })
 
   it('types options by the plugin, and leaves those of a provided name untyped', () => {

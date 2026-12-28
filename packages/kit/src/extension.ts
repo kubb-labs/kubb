@@ -13,11 +13,10 @@ import {
   type PluginDefinition,
   type PluginFactory,
   type PluginType,
-  type PluginVisitContext,
   type PluginVisitHooks,
 } from '@kubb/core'
 import { type AdapterDefinition, createSpecAdapter } from './adapter/specAdapter.ts'
-import { slot } from './composables.ts'
+import { slot, visitContextOf } from './composables.ts'
 import {
   addSetupMethods,
   type AnyHook,
@@ -118,7 +117,9 @@ function addGetResolver(hooks: Record<string, unknown> = {}): Record<string, unk
     return [
       name,
       function (this: unknown, ...args: Array<never>) {
-        toKitVisitContext(args.at(-1) as unknown as PluginVisitContext)
+        const ctx = visitContextOf(args)
+        if (ctx) toKitVisitContext(ctx)
+
         return hook.apply(this, args)
       },
     ]

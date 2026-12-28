@@ -243,8 +243,10 @@ describe('setup of a plugin', () => {
     })
 
     const { problems } = await build(clean(), old())
+    // A test of a plugin can pass a `memo` without `get`.
+    seen.push(withContext({ plugin: { name: meta.name }, memo: (_key: string, compute: () => unknown) => compute() }, () => memo('example:key', () => true)))
 
-    expect(seen).toStrictEqual(Array(15).fill(true))
+    expect(seen).toStrictEqual(Array(16).fill(true))
     expect(problems).toStrictEqual([
       expect.objectContaining({
         code: 'KUBB_DEPRECATED',
@@ -252,7 +254,7 @@ describe('setup of a plugin', () => {
         message:
           'Plugin "plugin-example" uses APIs that Kubb v6 removes: `useOptions`, `tryUseKubb`, `provide`, `addTemplate`, `renderer`, `getResolver`, `useConfig`, `useKubb`, `requirePlugin`, `memo(key, fn)`, `memo.get`, `memo.has`, `memo.set`, `file`, `from`, `withContext`, `kubbContext`.',
         help: expect.stringContaining(
-          'call its renderer in `render`, and return `{ templates, provides }` from `setup`, and read the build from the `ctx` argument.',
+          'drop `renderer` or, for a format other than JSX, call it in `render`, and return `{ templates, provides }` from `setup`, and read the build from the `ctx` argument. If your config gives "plugin-example" a resolver or macros that call these functions, change those.',
         ),
       }),
     ])

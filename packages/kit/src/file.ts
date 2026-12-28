@@ -229,7 +229,7 @@ export function resolveLocation({
       code: Diagnostics.code.pluginFailed,
       severity: 'error',
       plugin: resolver.pluginName,
-      message: '`file()` needs a named schema or a `name` option.',
+      message: '`ctx.file()` needs a named schema or a `name` option.',
       help: 'Pass `name` for an inline schema, such as `ctx.file(node, { name: "petBody" })`.',
     })
   }
