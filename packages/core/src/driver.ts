@@ -409,6 +409,7 @@ export class Driver {
 
       const ctx: KubbPluginSetupContext = {
         config: this.config,
+        document: this.input?.document ?? null,
         plugin: { name: plugin.name, meta: plugin.meta },
         options: plugin.options ?? {},
         setOptions: (opts) => {
