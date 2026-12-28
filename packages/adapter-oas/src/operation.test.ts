@@ -2,7 +2,8 @@ import type { ast } from '@kubb/kit'
 import { createRefs, createSchemaParser, DEFAULT_PARSER_OPTIONS } from '@kubb/schema-json'
 import { describe, expect, it } from 'vitest'
 import { SCHEMA_REF_PREFIX } from './constants.ts'
-import { getOperationId, getOperations, getParameters, type Operation, parseOperation } from './operation.ts'
+import { getOperations } from './model/operations.ts'
+import { getParameters, parseOperation } from './operation.ts'
 import type { Document } from './types.ts'
 
 function documentWith(paths: Record<string, unknown>, components: Record<string, unknown> = {}): Document {
@@ -16,46 +17,6 @@ function parseOperations(document: Document): Array<ast.OperationNode> {
 }
 
 const responses = { '200': { description: 'OK' } }
-
-describe('getOperationId', () => {
-  it.each([
-    { label: 'the declared operationId', operationId: 'listPets', path: '/pets', method: 'get', expected: 'listPets' },
-    { label: 'the method and path without one', operationId: undefined, path: '/pets', method: 'get', expected: 'get_pets' },
-    { label: 'the method and path for an empty one', operationId: '', path: '/pets', method: 'post', expected: 'post_pets' },
-    { label: 'the method and path for a non-string one', operationId: 42, path: '/pets', method: 'get', expected: 'get_pets' },
-    { label: 'a slugified, lowercased path', operationId: undefined, path: '/Pets/{petId}/Photos', method: 'put', expected: 'put_pets-petid-photos' },
-    { label: 'collapsed separators', operationId: undefined, path: '/a//b--c/', method: 'get', expected: 'get_a-b-c' },
-  ])('returns $label', ({ operationId, path, method, expected }) => {
-    const operation = { path, method, schema: { operationId, responses }, pathItem: {} } as unknown as Operation
-
-    expect(getOperationId(operation)).toBe(expected)
-  })
-})
-
-describe('getOperations path item $ref', () => {
-  it('resolves a $ref to components.pathItems into its operations', () => {
-    const document = {
-      openapi: '3.1.0',
-      info: { title: 'Test', version: '1.0.0' },
-      paths: { '/things': { $ref: '#/components/pathItems/Things' } },
-      components: {
-        pathItems: {
-          Things: {
-            get: { operationId: 'listThings', responses },
-            post: { operationId: 'createThing', responses },
-          },
-        },
-      },
-    } as unknown as Document
-
-    const operations = parseOperations(document)
-
-    expect(operations).toMatchObject([
-      { operationId: 'listThings', method: 'GET', path: '/things' },
-      { operationId: 'createThing', method: 'POST', path: '/things' },
-    ])
-  })
-})
 
 describe('getParameters', () => {
   const limit = { name: 'limit', in: 'query', schema: { type: 'integer' } }
