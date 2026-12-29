@@ -12,21 +12,9 @@ const studioS3RegExp = /(?:^|[\\/])s3\+[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a
 const FETCH_TIMEOUT_MS = 30_000
 
 /**
- * Options for reading a source. `signal` cancels the request. `fetch` makes the request, the global
- * `fetch` when unset, and `read` reads a local file, from disk when unset.
+ * Options for reading a source. `signal` cancels the request.
  */
-export type ReadSourceOptions = {
-  signal?: AbortSignal
-  fetch?: (url: URL, init: { signal: AbortSignal }) => Promise<Response>
-  read?: (path: string) => Promise<string>
-}
-
-/**
- * Whether `error` is a harness refusal. It checks the code, since a host may load another copy of `@kubb/core`.
- */
-export function isAccessRefused(error: unknown): error is InstanceType<typeof Diagnostics.Error> {
-  return (error as { diagnostic?: { code?: unknown } } | null)?.diagnostic?.code === Diagnostics.code.accessRefused
-}
+export type ReadSourceOptions = { signal?: AbortSignal }
 
 function withTimeout(signal: AbortSignal | undefined): AbortSignal {
   const timeout = AbortSignal.timeout(FETCH_TIMEOUT_MS)
@@ -47,7 +35,7 @@ function helpForStatus(status: number): string {
   return 'Open the URL in a browser or with `curl` to see what the server returns, then point `input` at a URL that serves the spec.'
 }
 
-async function fetchSource(url: URL, { signal, fetch = globalThis.fetch }: ReadSourceOptions): Promise<{ response: Response; body: string }> {
+async function fetchSource(url: URL, { signal }: ReadSourceOptions): Promise<{ response: Response; body: string }> {
   const deadline = withTimeout(signal)
   try {
     const response = await fetch(url, { signal: deadline })
@@ -56,7 +44,6 @@ async function fetchSource(url: URL, { signal, fetch = globalThis.fetch }: ReadS
   } catch (error) {
     // A canceled build stops here; only a timeout or a network failure is the server's problem.
     if (signal?.aborted) throw signal.reason
-    if (isAccessRefused(error)) throw error
     const reason = deadline.aborted ? `no answer within ${FETCH_TIMEOUT_MS / 1000} seconds` : describeFetchFailure(error)
     throw new Diagnostics.Error({
       code: Diagnostics.code.inputUnreachable,
@@ -108,7 +95,7 @@ export async function readSource(sourcePath: string, options: ReadSourceOptions)
     return body
   }
 
-  return (options.read ?? read)(sourcePath)
+  return read(sourcePath)
 }
 
 /**

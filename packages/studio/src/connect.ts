@@ -273,11 +273,6 @@ class Runner extends RpcTarget implements RunnerApi {
     return this.#options.runnerType === 'managed' || this.#session.info?.managed === true
   }
 
-  // The host's kind, unless Studio's flag narrows it to a managed runner.
-  get #runnerType(): RunnerType {
-    return this.#managed ? 'managed' : this.#options.runnerType
-  }
-
   get #permissions(): RunnerPermissions {
     return this.#options.permissions
   }
@@ -430,7 +425,6 @@ class Runner extends RpcTarget implements RunnerApi {
     // Read once, so a `connect()` during the run cannot change its mode.
     const mode: GenerationMode = {
       managed: this.#managed,
-      runnerType: this.#runnerType,
       permissions: this.#permissions,
       generations: this.#generations,
     }
@@ -462,7 +456,7 @@ class Runner extends RpcTarget implements RunnerApi {
       context: {
         options: this.#options,
         session: this.#session,
-        runnerType: this.#runnerType,
+        managed: this.#managed,
         permissions: this.#permissions,
         refuse: (refusal) => this.#refuse(refusal),
         logCommand: (...args) => this.#logCommand(...args),

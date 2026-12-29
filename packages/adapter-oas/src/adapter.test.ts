@@ -1,8 +1,7 @@
-import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { createKubb } from '@kubb/core'
-import { ast, defineExtension, defineMacro, defineTemplate, type Diagnostic, Diagnostics, type Harness } from '@kubb/kit'
-import { describe, expect, it, vi } from 'vitest'
+import { ast, defineExtension, defineMacro, defineTemplate, type Diagnostic, Diagnostics } from '@kubb/kit'
+import { describe, expect, it } from 'vitest'
 import { adapterOas } from './adapter.ts'
 
 const minimalSpec = {
@@ -32,45 +31,6 @@ const minimalSpec = {
 } as const
 
 describe('adapterOas.parse', () => {
-  function makeHarness(members: Partial<Harness>): Harness {
-    const harness: Harness = {
-      read: () => Promise.reject(new Diagnostics.Error({ code: Diagnostics.code.accessRefused, severity: 'error', message: 'Refused the local file' })),
-      fetch: () => Promise.reject(new Error('offline')),
-      allows: () => true,
-      withFolder: () => harness,
-      ...members,
-    }
-    return harness
-  }
-
-  it('does not reuse a parse that allowed the project for one that allows no local file', async () => {
-    const mocks = path.resolve(import.meta.dirname, '../mocks')
-    const withRef = { type: 'path', path: path.join(mocks, 'withExternalFileRef.yaml') } as const
-    const adapter = adapterOas({ validate: false })
-
-    await adapter.parse(withRef, { harness: makeHarness({ read: (file) => readFile(file, 'utf8') }) })
-
-    await expect(adapter.parse(withRef, { harness: makeHarness({}) })).rejects.toThrow('Refused the local file')
-  })
-
-  it('reuses a cached parse only for the same harness', async () => {
-    const source = { type: 'path', path: 'https://specs.example.com/openapi.json' } as const
-    const serve = () => {
-      const fetch = vi.fn(async () => new Response(JSON.stringify(minimalSpec)))
-      return { fetch, harness: makeHarness({ fetch }) }
-    }
-    const first = serve()
-    const second = serve()
-    const adapter = adapterOas({ validate: false })
-
-    await adapter.parse(source, { harness: first.harness })
-    await adapter.parse(source, { harness: first.harness })
-    await adapter.parse(source, { harness: second.harness })
-
-    expect(first.fetch).toHaveBeenCalledOnce()
-    expect(second.fetch).toHaveBeenCalledOnce()
-  })
-
   it('gives two overlapping parses on one instance their own sources and document', async () => {
     const mocks = path.resolve(import.meta.dirname, '../mocks')
     const withRef = { type: 'path', path: path.join(mocks, 'withExternalFileRef.yaml') } as const

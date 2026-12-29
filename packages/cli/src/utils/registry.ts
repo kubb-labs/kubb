@@ -143,7 +143,8 @@ export function inDependencyOrder({
 async function fetchJSON(url: string): Promise<{ status: number; body?: unknown }> {
   let response: Response
   try {
-    response = await fetch(url, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) })
+    // Parsed, so an error quotes the URL with a space in its password encoded, which the redaction recognizes.
+    response = await fetch(new URL(url), { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) })
   } catch (cause) {
     throw new Diagnostics.Error({
       code: Diagnostics.code.inputUnreachable,

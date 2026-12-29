@@ -1,27 +1,26 @@
 import path from 'node:path'
 import { forEachChangedFile, hashOf } from '@internals/shared'
 import { getErrorMessage, isPathInside, listAllFiles, read, readIfExists, toError } from '@internals/utils'
-import { type Config, createLockfile, type FileChange, getInputKind, type Hookable, type KubbHooks, type ProblemCode } from '@kubb/core'
+import { type Config, createLockfile, type FileChange, getInputKind, type Hookable, type KubbHooks, type InputKind, type ProblemCode } from '@kubb/core'
 import { RpcTarget } from 'capnweb'
 import { version as kubbVersion } from '../package.json'
 import { readInstalledExtensions } from './extensions.ts'
 import { generate, type GenerationStore, type SourceFiles } from './generations.ts'
-import { runnerHarness } from './harness/runnerHarness.ts'
-import { type Checkout, checkoutManagedInput, isFileInput, MANAGED_INPUT_KINDS } from './managedInput.ts'
-import {
-  RunnerMessage,
-  type RunnerPermissions,
-  type RunnerType,
-  type ConfigRef,
-  type GenerateInput,
-  type GenerateResult,
-  type KubbEvent,
-  type Run,
-} from './protocol.ts'
+import { RunnerMessage, type RunnerPermissions, type ConfigRef, type GenerateInput, type GenerateResult, type KubbEvent, type Run } from './protocol.ts'
 import { assertOutputPaths, mergeAdapter, mergeOutput, mergePlugins } from './resolveConfig.ts'
 import { emit, type Session } from './session.ts'
 
-export type GenerationMode = { managed: boolean; runnerType: RunnerType; permissions: RunnerPermissions; generations: GenerationStore }
+// What Studio may send a managed runner as its spec. Not `file` or `object`: a path would read the container's disk.
+export const MANAGED_INPUT_KINDS = new Set<InputKind>(['inline', 'url', 'git'])
+
+/**
+ * Whether the adapter reads `input` from disk: a file, or a `url` that is not http(s), such as `C:\spec.yaml`.
+ */
+export function isFileInput(input: string, kind = getInputKind(input)): boolean {
+  return kind === 'file' || (kind === 'url' && !/^https?:/i.test(input))
+}
+
+export type GenerationMode = { managed: boolean; permissions: RunnerPermissions; generations: GenerationStore }
 
 export type GenerationContext = {
   options: { root: string; configFile: string; loadConfigs: () => Promise<Array<Config>>; hooks: Hookable<KubbHooks> }
@@ -239,13 +238,11 @@ function toBuildConfig({
   run,
   config,
   studioInput,
-  checkout,
   merged: [plugins, adapter],
 }: {
   run: RunOptions
   config: Config
   studioInput?: string
-  checkout?: Checkout
   merged: Merged
 }): Config {
   const { input, mode, root } = run
@@ -253,7 +250,7 @@ function toBuildConfig({
   return {
     ...config,
     root,
-    input: checkout?.path ?? studioInput ?? config.input,
+    input: studioInput ?? config.input,
     // Only a run with `allowWrite` touches the project. A dry run and a run without it keep the text Kubb printed.
     output: mode.permissions.allowWrite && !input.dryRun ? output : { ...output, write: false },
     plugins: plugins ?? config.plugins,
@@ -261,19 +258,7 @@ function toBuildConfig({
   }
 }
 
-function build({
-  run,
-  configs,
-  config,
-  buildConfig,
-  checkout,
-}: {
-  run: RunOptions
-  configs: Array<Config>
-  config: Config
-  buildConfig: Config
-  checkout?: Checkout
-}) {
+function build({ run, configs, config, buildConfig }: { run: RunOptions; configs: Array<Config>; config: Config; buildConfig: Config }) {
   const { input, mode, root, signal, context } = run
   // Sharing parses the other entries' specs, which a managed runner must not read from its own disk.
   const buildConfigs = mode.managed ? [buildConfig] : configs.map((entry) => (entry === config ? buildConfig : { ...entry, root }))
@@ -285,20 +270,12 @@ function build({
     // A dry run must not run a command in the project, so it skips the formatter, linter and post-generate commands.
     allowExec: mode.permissions.allowWrite && mode.permissions.allowExec && !input.dryRun,
     codeIndex: mode.permissions.allowReadInput,
-    // Built from the configs on disk, so a spec Studio sent gains no trust from it. Sharing parses every entry's spec.
-    harness: runnerHarness({
-      runnerType: mode.runnerType,
-      root: context.options.root,
-      configs: configs.map((entry) => ({ root, input: entry.input })),
-      checkoutDirs: checkout && [checkout.dir],
-    }),
+    git: mode.managed ? { publicOnly: true, authorization: input.gitAuth?.authorization } : undefined,
+  }).catch(async (error: unknown) => {
+    await mode.generations.drop(input.run.id)
+    await context.logCommand('generate', getErrorMessage(error), input.requestedBy, true)
+    throw error
   })
-    .catch(async (error: unknown) => {
-      await mode.generations.drop(input.run.id)
-      await context.logCommand('generate', getErrorMessage(error), input.requestedBy, true)
-      throw error
-    })
-    .finally(() => checkout?.dispose())
 }
 
 async function generateRun(run: RunOptions): Promise<GenerateResult> {
@@ -317,16 +294,8 @@ async function generateRun(run: RunOptions): Promise<GenerateResult> {
   const merged = await mergeStudioExtensions({ config, patch, extensions, root, options })
   await warnIgnoredSpec(run)
 
-  const checkout = mode.managed
-    ? await checkoutManagedInput({
-        input: studioInput ?? config.input,
-        signal: run.signal,
-        authorization: input.gitAuth?.authorization,
-        refuse: context.refuse,
-      })
-    : undefined
-  const buildConfig = toBuildConfig({ run, config, studioInput, checkout, merged })
-  const files = await build({ run, configs, config, buildConfig, checkout })
+  const buildConfig = toBuildConfig({ run, config, studioInput, merged })
+  const files = await build({ run, configs, config, buildConfig })
   const changes = input.dryRun ? await diffWithDisk({ root, config: buildConfig, files, signal: run.signal }) : undefined
   // A dry run stays out of the kept generations, so the next run still diffs against what was written.
   const output = input.dryRun ? { hashes: await hashFiles(files) } : await keepRun({ run, config: buildConfig, files })

@@ -126,8 +126,11 @@ describe('fetchRegistryIndex', () => {
   })
 
   // Node refuses such a URL itself, and quotes it in full.
-  it('keeps the credentials of a registry URL out of the message and the printed causes', async () => {
-    const error = await fetchRegistryIndex({ registry: 'https://user:hunter2@example.test' }).catch((caught: unknown) => caught)
+  it.each([
+    ['a password', 'hunter2'],
+    ['a password with a space', 'two hunter2'],
+  ])('keeps %s in a registry URL out of the message and the printed causes', async (_label, password) => {
+    const error = await fetchRegistryIndex({ registry: `https://user:${password}@example.test` }).catch((caught: unknown) => caught)
 
     expect(error).toMatchObject({ message: expect.stringMatching(/^Could not read https:\/\/example\.test\/index\.json: .*credentials/) })
     expect((error as Error).message).not.toContain('hunter2')

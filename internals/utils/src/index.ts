@@ -24,8 +24,6 @@ export {
   writeRaw,
 } from './fs.ts'
 export { isPublicAddress } from './publicAddress.ts'
-export type { DownloadOptions } from './download.ts'
-export { createPublicLookup, download, isNotPublicAddressError } from './download.ts'
 export { pickStrings } from './pickStrings.ts'
 export type { PossiblePromise } from './promise.ts'
 export { inParallel, memo, wait } from './promise.ts'
@@ -36,7 +34,6 @@ export { configProblem, detectTool, formatters, INVALID_CONFIG_HELP, linters, to
 export { formatMs, getElapsedMs } from './time.ts'
 export type { RenamerAssignOptions, RenamerEmits } from './renamer.ts'
 export { createRenamer, Renamer } from './renamer.ts'
-export { removedOptionProblem } from './removedOptions.ts'
 export { runtime } from './runtime.ts'
 export { dedent, indent, lineStarts, toPosition, uniqueName, unquote } from './text.ts'
 export { isLoopbackHost, isSecureUrl, redactUrl, redactUrls } from './url.ts'

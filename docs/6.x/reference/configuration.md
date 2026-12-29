@@ -279,17 +279,9 @@ The project root that `input` and `output.path` resolve against. Default: the co
 - An object or inline input has no file, so its refs resolve from `root`.
 - An OpenAPI 3.2 `$self` changes the base.
 - Every request for a URL input or a `$ref` URL stops after 30 seconds.
+- A `$ref` in a URL input cannot read a local file, and one in a git input reads only the files of its repository.
 
-What a `$ref` may read depends on where Kubb runs:
-
-| Run                                                             | Local `$ref` files                              | `$ref` URLs                                |
-| --------------------------------------------------------------- | ----------------------------------------------- | ------------------------------------------ |
-| `kubb generate`, `kubb validate`, `unplugin-kubb`, and a script | Any file                                        | Any host                                   |
-| A URL input                                                     | None, so a fetched spec cannot read local files | As on the other rows                       |
-| A self-hosted Kubb Studio runner                                | Files inside the project or the input's folder  | Public hosts, and the host the input names |
-| A hosted (managed) Kubb Studio runner                           | Files in the repository of a git input          | Public hosts only                          |
-
-[Security](/docs/6.x/reference/security) lists the rules of a runner and [how to fix a refused `$ref`](/docs/6.x/reference/security#fix-a-refusal). To limit `kubb generate`, see [Limit what a spec may read](/docs/6.x/how-to/recipes#security).
+[Security](/docs/6.x/reference/security) lists what a `$ref` may read. To limit it further, see [Limit what a spec may read](/docs/6.x/how-to/recipes#security).
 
 ### kubb validate
 

@@ -1,5 +1,5 @@
 import { type BuildUploadMetadata, defaultStudioUrl, hashOf, publicApiUrl, type PublishedBuild } from '@internals/shared'
-import type { Config, Harness, Hookable, KubbHooks } from '@kubb/core'
+import type { Config, GitInputOptions, Hookable, KubbHooks } from '@kubb/core'
 import { type GeneratedBuild, type GenerateOptions, generate } from './generate.ts'
 import { pack } from './pack.ts'
 import { upload } from './upload.ts'
@@ -17,9 +17,9 @@ export type BuildOptions = Omit<BuildUploadMetadata, 'hashes' | 'peerDependencie
   hooks?: Hookable<KubbHooks>
   signal?: AbortSignal
   /**
-   * Decides which files and hosts a `$ref` may read. Without one, it reads any.
+   * How Kubb fetches a git `input`.
    */
-  harness?: Harness
+  git?: GitInputOptions
 }
 
 // Studio writes the project's package name and the version it works out into the tarball.
@@ -35,11 +35,11 @@ class Build {
   #generated: Promise<GeneratedBuild> | undefined
   #packed: Promise<Packed> | undefined
 
-  constructor({ studioUrl = defaultStudioUrl, apiKey, configs, hooks, signal, harness, ...metadata }: BuildOptions) {
+  constructor({ studioUrl = defaultStudioUrl, apiKey, configs, hooks, signal, git, ...metadata }: BuildOptions) {
     // Resolved first, so a plaintext Studio URL is refused before anything is generated.
     this.#url = publicApiUrl({ studioUrl, path: '/builds' })
     this.#apiKey = apiKey
-    this.#generateOptions = { configs, hooks, signal, harness }
+    this.#generateOptions = { configs, hooks, signal, git }
     this.#metadata = metadata
   }
 

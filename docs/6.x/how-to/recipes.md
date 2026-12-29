@@ -151,11 +151,10 @@ Kubb runs `git` from the `PATH` with your credentials, so a private repository w
 
 A spec can `$ref` other files and URLs, and `kubb generate` reads all of them. When you generate from a spec you do not trust, limit the process:
 
-| To limit                  | Run Kubb                                                                                                      |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| Files                     | With the [Node.js permission model](https://nodejs.org/api/permissions.html#permission-model), as shown below |
-| Files and hosts           | In a container that holds only the project, with `--network none` or a firewall                               |
-| Files and hosts by a rule | From a script, with your own [`harness`](/docs/6.x/reference/kit/engine#harness)                              |
+| To limit        | Run Kubb                                                                                                      |
+| --------------- | ------------------------------------------------------------------------------------------------------------- |
+| Files           | With the [Node.js permission model](https://nodejs.org/api/permissions.html#permission-model), as shown below |
+| Files and hosts | In a container that holds only the project, with `--network none` or a firewall                               |
 
 This command lets Kubb read and write only the project folder. A `$ref` to another folder fails with [`KUBB_REF_NOT_FOUND`](/docs/6.x/reference/diagnostics#kubb-ref-not-found):
 
@@ -169,7 +168,7 @@ node --permission --allow-fs-read=. --allow-fs-write=. node_modules/kubb/bin/kub
 - A `$ref` can still read a secret file inside the project, such as `.env`.
 - Kubb cannot read the setting of `kubb telemetry disable` here. Set [`KUBB_DISABLE_TELEMETRY=1`](/docs/6.x/reference/telemetry) to keep telemetry off.
 
-A Kubb Studio runner has its own [rules](/docs/6.x/reference/security), which need no setup.
+[Security](/docs/6.x/reference/security) lists what a `$ref` may read without these limits.
 
 ## Watch mode, several specifications, and scripts
 

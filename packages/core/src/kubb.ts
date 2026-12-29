@@ -1,5 +1,5 @@
 import { relative, resolve } from 'node:path'
-import { configProblem, getElapsedMs, INVALID_CONFIG_HELP, isPathInside, removedOptionProblem, toPosixPath } from '@internals/utils'
+import { configProblem, getElapsedMs, INVALID_CONFIG_HELP, isPathInside, toPosixPath } from '@internals/utils'
 import type { InputNode } from '@kubb/ast'
 import { host } from './host.ts'
 import { type Diagnostic, type DiagnosticError, Diagnostics } from './diagnostics.ts'
@@ -8,7 +8,7 @@ import { serializeConfig, hashInputs, outputToolPackages, type LockfileInputs } 
 import { Driver } from './driver.ts'
 import { createLockfile, type Lockfile } from './lockfile.ts'
 import type { Config, GeneratedFile, KubbGenerationEndContext, KubbHooks, UserConfig } from './types.ts'
-import type { Harness } from './harness.ts'
+import type { GitInputOptions } from './gitInput.ts'
 import { Hookable } from './hookable.ts'
 import { runOutputPasses, type RunOutputPassesOptions } from './output/runOutputPasses.ts'
 import { getOutputDir, getSharedDir } from './outputPaths.ts'
@@ -30,19 +30,16 @@ function resolveConfig(userConfig: UserConfig): Config {
 
 // The first problem that stops `config` from building.
 function findConfigError(config: Config): DiagnosticError | undefined {
-  const removed = removedOptionProblem(config)
-  if (removed) return invalidConfigError(removed)
   const problem = configProblem(config.output)
-
-  return problem ? invalidConfigError({ message: problem, help: INVALID_CONFIG_HELP }) : undefined
+  return problem ? invalidConfigError(problem) : undefined
 }
 
-function invalidConfigError({ message, help }: { message: string; help: string }): DiagnosticError {
+function invalidConfigError(message: string): DiagnosticError {
   return new Diagnostics.Error({
     code: Diagnostics.code.invalidConfig,
     severity: 'error',
     message,
-    help,
+    help: INVALID_CONFIG_HELP,
     location: { kind: 'config' },
   })
 }
@@ -149,12 +146,12 @@ export type KubbOptions = {
    */
   signal?: AbortSignal
   /**
-   * Decides what the input may make Kubb read. Unset, a `$ref` reads any file and host.
+   * How Kubb fetches a git `input`. Unset, it uses your own git credentials and reaches any host.
    */
-  harness?: Harness
+  git?: GitInputOptions
 }
 
-export type GenerateConfigsOptions = Pick<KubbOptions, 'hooks' | 'signal' | 'harness'> &
+export type GenerateConfigsOptions = Pick<KubbOptions, 'hooks' | 'signal' | 'git'> &
   Omit<GenerateOptions, 'throwOnError'> & {
     /**
      * Index of the one config to build. It is still compared with the others, but never empties the directory they share.
@@ -256,13 +253,13 @@ export class Kubb {
   #cleanPaths: Array<string> = []
   readonly #signal: AbortSignal | undefined
   #sharedSchemas: SharedSchemas | undefined
-  readonly #harness: Harness | undefined
+  readonly #git: GitInputOptions | undefined
 
   constructor(userConfig: UserConfig, options: KubbOptions = {}) {
     this.config = resolveConfig(userConfig)
     this.hooks = options.hooks ?? new Hookable<KubbHooks>()
     this.#signal = options.signal
-    this.#harness = options.harness
+    this.#git = options.git
   }
 
   /**
@@ -293,11 +290,11 @@ export class Kubb {
    */
   static async *generate(
     configs: Array<UserConfig>,
-    { hooks = new Hookable<KubbHooks>(), signal, harness, only, processOutput, force, lockfile }: GenerateConfigsOptions = {},
+    { hooks = new Hookable<KubbHooks>(), signal, git, only, processOutput, force, lockfile }: GenerateConfigsOptions = {},
   ): AsyncGenerator<ConfigGenerateResult, void, void> {
-    const sharedByConfig = await detectSharedSchemas({ configs, hooks, harness })
+    const sharedByConfig = await detectSharedSchemas({ configs, hooks, git })
     for (const index of only === undefined ? configs.keys() : [only]) {
-      const kubb = new Kubb(configs[index]!, { hooks, signal, harness })
+      const kubb = new Kubb(configs[index]!, { hooks, signal, git })
       const detected = sharedByConfig[index]
       // A config built on its own must not empty the directory the others share.
       kubb.#sharedSchemas = only === undefined ? detected : detected && { ...detected, clean: false }
@@ -326,7 +323,7 @@ export class Kubb {
       signal,
       cleanPaths,
       sharedSchemas: this.#sharedSchemas,
-      harness: this.#harness,
+      git: this.#git,
     })
     await driver.setup()
 

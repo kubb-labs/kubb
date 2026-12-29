@@ -2,7 +2,7 @@ import process from 'node:process'
 import { resolve } from 'node:path'
 import { styleText } from 'node:util'
 import { createEventSerializer, findConfigFile } from '@internals/shared'
-import { formatMs, getElapsedMs, redactUrl, redactUrls, removedOptionProblem, toError } from '@internals/utils'
+import { formatMs, getElapsedMs, redactUrl, redactUrls, toError } from '@internals/utils'
 import { type Config, checkoutGitInput, type Diagnostic, type DiagnosticPosition, Diagnostics, type ProblemDiagnostic, getInputKind } from '@kubb/core'
 import { locateDiagnostics } from '../../loggers/specFrame.ts'
 import { isRichOutput } from '../../utils/env.ts'
@@ -24,8 +24,6 @@ export type ValidateOptions = {
 type Target = { adapter: Config['adapter']; input: string; root: string }
 
 function targetOf({ config, input }: { config: Config; input: string }): Target {
-  const problem = removedOptionProblem(config)
-  if (problem) throw new Diagnostics.Error({ code: Diagnostics.code.invalidConfig, severity: 'error', ...problem, location: { kind: 'config' } })
   const root = resolve(config.root || process.cwd())
 
   return { adapter: config.adapter, input: getInputKind(input) === 'file' ? resolve(root, input) : input, root }
@@ -34,7 +32,7 @@ function targetOf({ config, input }: { config: Config; input: string }): Target 
 async function validateTarget({ adapter, input }: { adapter: NonNullable<Target['adapter']>; input: string }): Promise<void> {
   const checkout = getInputKind(input) === 'git' ? await checkoutGitInput(input) : undefined
   try {
-    await adapter.validate(checkout?.path ?? input, { throwOnError: true }).catch((error: unknown) => {
+    await adapter.validate(checkout?.path ?? input, { throwOnError: true, root: checkout?.dir }).catch((error: unknown) => {
       throw new Diagnostics.Error(Diagnostics.fromExtension(error, { kind: 'adapter', extension: adapter }))
     })
   } finally {

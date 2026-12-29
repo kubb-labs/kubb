@@ -73,8 +73,8 @@ const diagnosticCatalog = {
     code: 'KUBB_ACCESS_REFUSED',
     title: 'Access refused',
     cause:
-      'A `$ref` points at a local file or a host this run may not read. A Kubb Studio runner refuses a secret file such as `.env`, a file outside the project, and a host that is not public. A URL `input` never reads a local file.',
-    fix: 'Inline the schema, or serve it from a public URL. On a self-hosted runner, you can also move the file inside the project.',
+      'A `$ref` points at a local file this `input` may not read. A URL `input` reads no local file, and a git `input` reads only the files of its own repository.',
+    fix: 'Inline the schema, or serve it from a URL. For a git `input`, you can also add the file to the repository.',
   },
   invalidServerVariable: {
     code: 'KUBB_INVALID_SERVER_VARIABLE',
@@ -197,8 +197,8 @@ const diagnosticCatalog = {
     code: 'KUBB_INVALID_CONFIG',
     title: 'Invalid config',
     cause:
-      'The config file does not export a config object or a non-empty array of them, the config has no `output.path`, `output.format` or `output.lint` names a tool Kubb does not know, such as a typo in a JavaScript config, or the config still sets the removed `security` option.',
-    fix: "Export `defineConfig({ ... })`, or a function that returns one. Set `output.path` to the folder to generate into, and set `output.format` and `output.lint` to `'auto'`, `false`, or a tool the message lists. Remove `security`.",
+      'The config file does not export a config object or a non-empty array of them, the config has no `output.path`, or `output.format` or `output.lint` names a tool Kubb does not know, such as a typo in a JavaScript config.',
+    fix: "Export `defineConfig({ ... })`, or a function that returns one. Set `output.path` to the folder to generate into, and set `output.format` and `output.lint` to `'auto'`, `false`, or a tool the message lists.",
   },
   invalidTree: {
     code: 'KUBB_INVALID_TREE',

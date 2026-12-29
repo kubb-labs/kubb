@@ -69,7 +69,6 @@ export type {
   ExtensionMeta,
   Filter,
   Group,
-  Harness,
   KubbHooks,
   KubbPluginEndContext,
   KubbPluginSetupContext,

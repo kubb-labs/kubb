@@ -21,11 +21,11 @@ navigation:
 function createKubb(userConfig: UserConfig, options?: KubbOptions): Kubb
 ```
 
-| Option    | Type                  | Does                                                                                                                          |
-| --------- | --------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `hooks`   | `Hookable<KubbHooks>` | Shares one [hook](/docs/6.x/reference/kit/hooks) emitter between builds.                                                      |
-| `signal`  | `AbortSignal`         | Stops the build at the next safe checkpoint.                                                                                  |
-| `harness` | `Harness`             | Decides which files and hosts a `$ref` may read. Without one, a `$ref` reads any. See [Limit what a spec may read](#harness). |
+| Option   | Type                  | Does                                                                                                                                                       |
+| -------- | --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `hooks`  | `Hookable<KubbHooks>` | Shares one [hook](/docs/6.x/reference/kit/hooks) emitter between builds.                                                                                   |
+| `signal` | `AbortSignal`         | Stops the build at the next safe checkpoint.                                                                                                               |
+| `git`    | `GitInputOptions`     | How Kubb fetches a git `input`. `publicOnly: true` fetches over `https` and from public addresses only. `authorization` sends that `Authorization` header. |
 
 ```typescript [build.ts]
 import { createKubb } from 'kubb'
@@ -51,46 +51,6 @@ if (!result.success) {
 
 `createKubb` from `@kubb/core` skips the `defineConfig` defaults, including the adapter, so only it runs without one, in plugin-only mode. A config with an adapter without `input` stops with [`KUBB_INPUT_REQUIRED`](/docs/6.x/reference/diagnostics#kubb-input-required).
 
-### Limit what a spec may read {#harness}
-
-Pass a `harness` when someone else picks the spec. Kubb asks it for every file and URL a `$ref` names, and for a URL input. This one reads files in the project folder and one host:
-
-```typescript [generate.ts]
-import { readFile, realpath } from 'node:fs/promises'
-import { sep } from 'node:path'
-import { createKubb } from 'kubb'
-import { Diagnostics, type Harness } from 'kubb/kit'
-import config from './kubb.config.ts'
-
-const project = await realpath(process.cwd())
-const hosts = ['specs.example.com']
-
-function refuse(target: string): never {
-  throw new Diagnostics.Error({ code: 'KUBB_ACCESS_REFUSED', severity: 'error', message: `Refused ${target}.` })
-}
-
-const harness: Harness = {
-  async read(file) {
-    const real = await realpath(file)
-    return real.startsWith(project + sep) ? readFile(real, 'utf8') : refuse(file)
-  },
-  async fetch(url, options) {
-    return harness.allows(url) ? fetch(url, { ...options, redirect: 'error' }) : refuse(`${url}`)
-  },
-  allows: (url) => hosts.includes(new URL(url).host),
-  withFolder: () => harness,
-}
-
-await createKubb(config, { harness }).generate()
-```
-
-| Member       | Called for                                                                                                       |
-| ------------ | ---------------------------------------------------------------------------------------------------------------- |
-| `read`       | Each local `$ref` file. Returns its text.                                                                        |
-| `fetch`      | A URL input and each `$ref` URL. Handle redirects here, since Kubb does not see them.                            |
-| `allows`     | The host of an `https` git input, before Kubb runs `git`.                                                        |
-| `withFolder` | A git input. Return a harness that also reads the checkout `folder`, or the same one to refuse its `$ref` files. |
-
 ### `Kubb` instance members
 
 | Member              | Type                                    | Description                                                                                             |
@@ -111,7 +71,7 @@ await createKubb(config, { harness }).generate()
 
 ### `Kubb.generate(configs)` {#kubb-generate}
 
-The static `Kubb.generate` from `@kubb/core` runs `.generate()` for every config in a [`defineConfig([...])` array](/docs/6.x/reference/configuration#multiple-configurations-array), as `kubb generate` does. Its second argument takes `hooks`, `signal`, `harness`, `only`, and the `.generate()` options except `throwOnError`.
+The static `Kubb.generate` from `@kubb/core` runs `.generate()` for every config in a [`defineConfig([...])` array](/docs/6.x/reference/configuration#multiple-configurations-array), as `kubb generate` does. Its second argument takes `hooks`, `signal`, `git`, `only`, and the `.generate()` options except `throwOnError`.
 
 It builds and holds one config at a time and yields each `GenerateResult` with its `kubb` instance, for `for await`. A failing config has `success: false` and `error`, what it threw outside its diagnostics, and the others still run. Only an aborted `signal` rejects. Configs with the same [`shared`](/docs/6.x/reference/configuration#shared) path are compared first, and each build writes its shared schemas there. `{ only: index }` builds one config, still compared with the others, and never empties the shared directory.
 

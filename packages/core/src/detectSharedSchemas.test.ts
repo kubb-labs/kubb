@@ -2,11 +2,11 @@ import { ast, type SchemaNode } from '@kubb/ast'
 import { createMockedAdapter } from '@kubb/core/mocks'
 import { describe, expect, it, vi } from 'vitest'
 
-const checkout = vi.hoisted(() => ({ path: '/tmp/kubb-git/spec.yaml', dispose: vi.fn(async () => {}) }))
+const checkout = vi.hoisted(() => ({ path: '/tmp/kubb-git/spec.yaml', dir: '/tmp/kubb-git', dispose: vi.fn(async () => {}) }))
 vi.mock('./gitInput.ts', async (importOriginal) => ({ ...(await importOriginal<object>()), checkoutGitInput: vi.fn(async () => checkout) }))
 
 import { detectSharedSchemas } from './detectSharedSchemas.ts'
-import type { Harness } from './harness.ts'
+import { checkoutGitInput } from './gitInput.ts'
 import { Hookable } from './hookable.ts'
 import type { Config, KubbHooks } from './types.ts'
 
@@ -40,23 +40,6 @@ async function detect(configs: Array<Config>) {
 }
 
 describe('detectSharedSchemas', () => {
-  it('parses the specs through the harness of the run', async () => {
-    const configs = [makeConfig([]), makeConfig([])]
-    const harness: Harness = { read: vi.fn(), fetch: vi.fn(), allows: () => false, withFolder: () => harness }
-
-    await detectSharedSchemas({ configs, hooks: new Hookable<KubbHooks>(), harness })
-
-    for (const config of configs) expect(config.adapter!.parse).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ harness }))
-  })
-
-  it('reads no spec of a config that still sets `security`, which fails its own build', async () => {
-    const closed = { ...makeConfig([string()]), security: { read: false } }
-
-    await detect([makeConfig([string()]), closed])
-
-    expect(closed.adapter!.parse).not.toHaveBeenCalled()
-  })
-
   it('shares a schema that only some configs define, and lists on each config only the shared schemas it defines', async () => {
     const name = () => ast.factory.createSchema({ type: 'string', name: 'Name' })
     const address = () => object('Address', { street: string() })
@@ -92,13 +75,14 @@ describe('detectSharedSchemas', () => {
     expect(warnings).toStrictEqual(['The specs define these schemas differently: Color.'])
   })
 
-  it('parses a git input from its checkout, and deletes the checkout afterwards', async () => {
+  it('parses a git input from its checkout, made with the git options of the run, and deletes the checkout afterwards', async () => {
     const animals = { ...makeConfig([string()]), input: 'git+https://github.com/org/api.git#main:spec.yaml' }
     const fruits = makeConfig([string()])
 
-    await detect([animals, fruits])
+    await detectSharedSchemas({ configs: [animals, fruits], hooks: new Hookable<KubbHooks>(), git: { publicOnly: true } })
 
-    expect(animals.adapter!.parse).toHaveBeenCalledWith({ type: 'path', path: checkout.path }, expect.anything())
+    expect(checkoutGitInput).toHaveBeenCalledWith(animals.input, undefined, { publicOnly: true })
+    expect(animals.adapter!.parse).toHaveBeenCalledWith({ type: 'path', path: checkout.path, root: checkout.dir }, expect.anything())
     expect(checkout.dispose).toHaveBeenCalledOnce()
   })
 

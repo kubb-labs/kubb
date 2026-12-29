@@ -4,9 +4,8 @@ import { lstat, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { Diagnostics } from './diagnostics.ts'
-import type { Harness } from './harness.ts'
 import { checkoutGitInput, gitAuthEnv, parseGitInput, publicFetchConfig } from './gitInput.ts'
 
 describe('parseGitInput', () => {
@@ -96,16 +95,6 @@ describe('checkoutGitInput', () => {
 
   it('rejects a path that leaves the repository', async () => {
     await expect(checkoutGitInput(`git+${repo}#v1:../outside.yaml`)).rejects.toMatchObject({ diagnostic: { code: 'KUBB_GIT_INPUT_FAILED' } })
-  })
-
-  it('refuses a repository on a host the harness does not allow before it fetches', async () => {
-    const allows = vi.fn(() => false)
-    const harness: Harness = { read: vi.fn(), fetch: vi.fn(), allows, withFolder: () => harness }
-
-    const checkout = checkoutGitInput('git+https://git.example.com/api.git#main:openapi.yaml', undefined, { harness })
-
-    await expect(checkout).rejects.toMatchObject({ diagnostic: { code: 'KUBB_ACCESS_REFUSED' } })
-    expect(allows).toHaveBeenCalledWith('https://git.example.com/api.git')
   })
 
   it('refuses an authorization with a line break before it fetches', async () => {

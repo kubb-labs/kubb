@@ -82,16 +82,6 @@ describe('loadSource requests', () => {
     expect(init?.signal?.aborted).toBe(true)
   })
 
-  it('requests through the given fetch instead of the global one', async () => {
-    using globalSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => ok())
-    const scoped = vi.fn(async (_input: string | URL, _init?: RequestInit) => ok())
-
-    await expect(loadSource(url, { fetch: scoped as unknown as typeof fetch })).resolves.toStrictEqual({ openapi: '3.1.0' })
-
-    expect(scoped).toHaveBeenCalledOnce()
-    expect(globalSpy).not.toHaveBeenCalled()
-  })
-
   it('reports a body that fails after the headers as an unreachable input', async () => {
     const body = new ReadableStream({
       start(controller) {

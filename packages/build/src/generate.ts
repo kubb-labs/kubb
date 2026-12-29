@@ -1,7 +1,7 @@
 import { resolve } from 'node:path'
 import { generationFailure, relativeStoragePath, toPackageName } from '@internals/shared'
 import { getErrorMessage, readIfExists } from '@internals/utils'
-import { type Config, Diagnostics, type Harness, type Hookable, Kubb, type KubbHooks, readInstalledPackages, resolveMeta } from '@kubb/core'
+import { type Config, Diagnostics, type GitInputOptions, type Hookable, Kubb, type KubbHooks, readInstalledPackages, resolveMeta } from '@kubb/core'
 import type { BuildFiles } from './pack.ts'
 
 // Plugins whose output a build carries without depending on the plugin package.
@@ -12,7 +12,7 @@ export type GenerateOptions = {
   configs: Array<Config>
   hooks?: Hookable<KubbHooks>
   signal?: AbortSignal
-  harness?: Harness
+  git?: GitInputOptions
 }
 
 export type GeneratedBuild = {
@@ -23,7 +23,7 @@ export type GeneratedBuild = {
 }
 
 /** Reads back what each config wrote, keyed by its path relative to the config `root`. */
-async function generateFiles({ configs, hooks, signal, harness }: GenerateOptions): Promise<BuildFiles> {
+async function generateFiles({ configs, hooks, signal, git }: GenerateOptions): Promise<BuildFiles> {
   // A build packs what is on disk after the formatter and linter ran, so every entry writes.
   const buildConfigs = configs.map((config) => ({ ...config, output: { ...config.output, write: true } }))
   const failures: Array<unknown> = []
@@ -31,7 +31,7 @@ async function generateFiles({ configs, hooks, signal, harness }: GenerateOption
   const sources = new Map<string, string>()
 
   // A failing entry does not stop the others, like `kubb generate`, so one run reports every failure.
-  for await (const { success, error, diagnostics, files, kubb } of Kubb.generate(buildConfigs, { hooks, signal, harness })) {
+  for await (const { success, error, diagnostics, files, kubb } of Kubb.generate(buildConfigs, { hooks, signal, git })) {
     if (!success) {
       failures.push(error ?? generationFailure(diagnostics))
       continue

@@ -8,7 +8,6 @@ import { x } from 'tinyexec'
 import { Diagnostics } from './diagnostics.ts'
 import { host } from './host.ts'
 import type { DiagnosticError } from './diagnostics.ts'
-import type { Harness } from './harness.ts'
 
 /**
  * A git `input` split into its parts: `git+<repo>#<ref>:<path>`, where `<ref>:` is optional.
@@ -115,30 +114,36 @@ export function gitAuthEnv(env: NodeJS.ProcessEnv, { repo, authorization }: { re
 }
 
 /**
+ * How Kubb fetches a git `input`.
+ */
+export type GitInputOptions = {
+  /**
+   * Fetch only from an https repository on public addresses, and follow no redirect. For a host that runs someone
+   * else's spec.
+   * @default false
+   */
+  publicOnly?: boolean
+  /**
+   * The `Authorization` header to send to the repository.
+   */
+  authorization?: string
+}
+
+/**
  * Fetches one commit of a git repository into a temporary directory with a shallow `git fetch`,
  * so any host and the user's own git credentials work, and relative `$ref` files resolve.
  * Resolves to the spec path on disk, the checkout `dir`, and a `dispose` that deletes the checkout.
  *
  * With `publicOnly`, the repository must be an https URL on public addresses, the fetch connects to
  * the addresses checked, and it does not follow a redirect. `authorization` adds that header to this
- * fetch only, through {@link gitAuthEnv}. With `harness`, an http or https repository on a host it
- * does not allow throws `KUBB_ACCESS_REFUSED` before anything is fetched.
+ * fetch only, through {@link gitAuthEnv}.
  */
 export async function checkoutGitInput(
   input: string,
   signal?: AbortSignal,
-  { publicOnly = false, authorization, harness }: { publicOnly?: boolean; authorization?: string; harness?: Harness } = {},
+  { publicOnly = false, authorization }: GitInputOptions = {},
 ): Promise<{ path: string; dir: string; dispose: () => Promise<void> }> {
   const { repo, ref, path } = parseGitInput(input)
-  if (harness && /^https?:/i.test(repo) && !harness.allows(repo)) {
-    throw new Diagnostics.Error({
-      code: Diagnostics.code.accessRefused,
-      severity: 'error',
-      message: `Refused the git repository ${redact(repo)}: this run may not reach its host.`,
-      help: 'Use a repository on a public host.',
-      location: { kind: 'config' },
-    })
-  }
   const authEnv = authorization ? gitAuthEnv(host.env(), { repo, authorization }) : {}
   const fetchConfig = publicOnly ? await resolvePublicFetchConfig(repo, signal) : []
   const dir = await mkdtemp(join(tmpdir(), 'kubb-git-'))

@@ -4,9 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, test, vi } from 'vitest'
 import { type Diagnostic, Diagnostics } from './diagnostics.ts'
 import { Driver } from './driver.ts'
 import type { Config, KubbHooks } from './types.ts'
-import type { AdapterParseOptions } from './adapter.ts'
 import type { Plugin, PluginVisitContext, PluginVisitor } from './plugin.ts'
-import type { Harness } from './harness.ts'
 import { Hookable } from './hookable.ts'
 import { checkoutGitInput } from './gitInput.ts'
 
@@ -227,31 +225,21 @@ describe('Driver#input', () => {
   })
 })
 
-describe('Driver harness', () => {
-  const gitInput = 'git+https://example.com/api.git#main:specs/openapi.yaml'
-  const parseWith = async (harness?: Harness) => {
-    vi.mocked(checkoutGitInput).mockResolvedValueOnce({ path: '/checkout/specs/openapi.yaml', dir: '/checkout', dispose: async () => {} })
-    const parse = vi.fn(async (_source: unknown, _options?: AdapterParseOptions) => ({
-      node: ast.factory.createInput({ operations: [], meta: { title: 'Pets' } }),
-      document: null,
-    }))
-    const driver = new Driver(makeConfig({ input: gitInput, adapter: createMockedAdapter({ parse }) }), { hooks: new Hookable<KubbHooks>(), harness })
+describe('Driver git input', () => {
+  it('checks out with the git options of the host and hands the adapter the checkout folder', async () => {
+    const dispose = vi.fn(async () => {})
+    vi.mocked(checkoutGitInput).mockResolvedValueOnce({ path: '/checkout/specs/openapi.yaml', dir: '/checkout', dispose })
+    const parse = vi.fn(async () => ({ node: ast.factory.createInput({ operations: [], meta: { title: 'Pets' } }), document: null }))
+    const input = 'git+https://example.com/api.git#main:specs/openapi.yaml'
+    const git = { publicOnly: true, authorization: 'Basic dGVzdA==' }
+    const driver = new Driver(makeConfig({ input, adapter: createMockedAdapter({ parse }) }), { hooks: new Hookable<KubbHooks>(), git })
 
     await driver.setup()
     await driver.run()
-    return parse.mock.calls[0]?.[1]?.harness
-  }
 
-  it('lets the harness of a host read the git checkout folder', async () => {
-    const scoped: Harness = { read: vi.fn(), fetch: vi.fn(), allows: () => true, withFolder: () => scoped }
-    const withFolder = vi.fn(() => scoped)
-
-    await expect(parseWith({ ...scoped, withFolder })).resolves.toBe(scoped)
-    expect(withFolder).toHaveBeenCalledExactlyOnceWith('/checkout')
-  })
-
-  it('passes no harness when the host passes none', async () => {
-    await expect(parseWith()).resolves.toBeUndefined()
+    expect(checkoutGitInput).toHaveBeenCalledExactlyOnceWith(input, undefined, git)
+    expect(parse).toHaveBeenCalledWith({ type: 'path', path: '/checkout/specs/openapi.yaml', root: '/checkout' }, expect.anything())
+    expect(dispose).toHaveBeenCalledOnce()
   })
 })
 

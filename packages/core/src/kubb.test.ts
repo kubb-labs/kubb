@@ -12,7 +12,6 @@ import { defineExtension } from './extension.ts'
 import type { Config, KubbHooks, UserConfig } from './types.ts'
 import type { Adapter } from './adapter.ts'
 import type { Filter, Plugin } from './plugin.ts'
-import type { Harness } from './harness.ts'
 import { Hookable } from './hookable.ts'
 
 // Recorded but real, so a test can tell whether a rebuild wrote a file again.
@@ -978,36 +977,6 @@ describe('Kubb.generate', () => {
 
     expect(parse).not.toHaveBeenCalled()
     await results.return()
-  })
-
-  it('fails a config that still sets `security`, before it reads the spec', async () => {
-    const parse = vi.fn(async () => ({ node: ast.factory.createInput(), document: null }))
-    const config = { ...makeConfig({ adapter: createMockedAdapter({ parse }) }), security: { net: false } }
-
-    const [result] = await Array.fromAsync(Kubb.generate([config]))
-
-    expect(result).toMatchObject({ success: false })
-    expect(result!.diagnostics).toMatchObject([
-      { code: 'KUBB_INVALID_CONFIG', message: expect.stringContaining('no `security` option'), help: expect.stringContaining('from-v5#security') },
-    ])
-    expect(parse).not.toHaveBeenCalled()
-  })
-
-  it('hands the adapter no harness when the host passes none', async () => {
-    const parse = vi.fn(async () => ({ node: ast.factory.createInput(), document: null }))
-
-    await Array.fromAsync(Kubb.generate([makeConfig({ adapter: createMockedAdapter({ parse }) })]))
-
-    expect(parse).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ harness: undefined }))
-  })
-
-  it('hands the adapter the harness of the host', async () => {
-    const parse = vi.fn(async () => ({ node: ast.factory.createInput(), document: null }))
-    const harness: Harness = { read: vi.fn(), fetch: vi.fn(), allows: () => false, withFolder: () => harness }
-
-    await Array.fromAsync(Kubb.generate([makeConfig({ adapter: createMockedAdapter({ parse }) })], { harness }))
-
-    expect(parse).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ harness }))
   })
 
   it('generates the configs after one that fails, and marks only that one failed', async () => {

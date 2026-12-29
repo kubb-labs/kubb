@@ -25,14 +25,14 @@ import { inputToAdapterSource, parseAdapterSource } from './input.ts'
 
 import type { Config, GeneratedFile, KubbHooks } from './types.ts'
 import type { Adapter, AdapterSource } from './adapter.ts'
-import type { Harness } from './harness.ts'
+import type { GitInputOptions } from './gitInput.ts'
 import type { Hookable } from './hookable.ts'
 import { getOutputDir, getSharedDir } from './outputPaths.ts'
 
 export type DriverOptions = {
   hooks: Hookable<KubbHooks>
   signal?: AbortSignal
-  harness?: Harness
+  git?: GitInputOptions
   /**
    * Passed to `fileManager.write` so files the output passes already normalized are left alone.
    */
@@ -386,7 +386,7 @@ export class Driver {
       adapter: this.adapter,
       source: this.#adapterSource,
       signal: this.options.signal,
-      harness: this.options.harness,
+      git: this.options.git,
     })
     this.input = { node, document, sources }
   }

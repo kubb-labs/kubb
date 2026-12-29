@@ -111,10 +111,9 @@ docker run --rm --name kubb-runner \
   kubblabs/kubb-runner
 ```
 
-The runner checks which files and hosts a spec may read, as
-[Security](https://kubb.dev/docs/6.x/reference/security) describes. That check does not cover your config,
-your plugins, or the commands they run. To limit those too, restrict the network of the container, for
-example with a firewall. The runner needs to reach these hosts:
+A `$ref` in a spec can call any URL, as [Security](https://kubb.dev/docs/6.x/reference/security) describes,
+and so can your config and plugins. To limit that, restrict the network of the container, for example with a
+firewall. The runner needs to reach these hosts:
 
 - Your Studio host and its `api.` subdomain, by default `kubb.studio` and `api.kubb.studio`.
 - The hosts of your spec.

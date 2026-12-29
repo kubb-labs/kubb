@@ -2,24 +2,21 @@ import type { PossiblePromise } from '@internals/utils'
 import type { InputNode, Macro } from '@kubb/ast'
 import type { ExtensionFactory, ExtensionMeta } from './extension.ts'
 import type { DiagnosticLocation } from './diagnostics.ts'
-import type { Harness } from './harness.ts'
 
 /**
  * Source data handed to an adapter's `parse` function. Mirrors the config
  * input shape with paths resolved to absolute.
  *
- * - `{ type: 'path' }`: single file on disk.
+ * - `{ type: 'path' }`: single file on disk, or a URL. With `root`, the folder of a git checkout, a `$ref` to a local
+ *   file outside it is refused.
  * - `{ type: 'data' }`: raw string or parsed object provided inline. `root` is the folder that
  *   relative external `$ref`s in it resolve from.
  */
-export type AdapterSource = { type: 'path'; path: string } | { type: 'data'; data: string | unknown; root?: string }
+export type AdapterSource = { type: 'path'; path: string; root?: string } | { type: 'data'; data: string | unknown; root?: string }
 
-/**
- * With `harness`, the adapter reads every `$ref` file and every URL through it. Without one, it reads any file and host.
- */
-export type AdapterParseOptions = { signal?: AbortSignal; harness?: Harness }
+export type AdapterParseOptions = { signal?: AbortSignal }
 
-export type AdapterValidateOptions = { throwOnError?: boolean; harness?: Harness }
+export type AdapterValidateOptions = { throwOnError?: boolean; root?: string }
 
 export type SourceRange = { start: number; end: number }
 
@@ -94,13 +91,10 @@ export type Adapter<TOptions extends AdapterType = AdapterType> = {
    * every ref node pointing at a renamed schema, so `ast.ref.getName` and the generated imports
    * resolve a `$ref` to the file that is actually generated. Refs that keep their pointer's
    * last segment need no stamp.
-   *
-   * With `harness`, read every `$ref` file with `harness.read` and every URL with `harness.fetch`, so the
-   * host decides what the spec may read. Unset, a `$ref` reads any file and host.
    */
   parse: (source: AdapterSource, options?: AdapterParseOptions) => PossiblePromise<AdapterParseResult<TOptions['document']>>
   /**
-   * Validate the document at the given path or URL. `harness` works as in `parse`.
+   * Validate the document at the given path or URL. `root` works as in a {@link AdapterSource}.
    */
   validate: (input: string, options?: AdapterValidateOptions) => Promise<void>
   /**

@@ -1,17 +1,17 @@
 import { dirname, join, normalize, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { escapePointerToken, memo, namedMapKeys, redactUrl, redactUrls } from '@internals/utils'
+import { escapePointerToken, isPathInside, memo, namedMapKeys, redactUrl, redactUrls } from '@internals/utils'
 import { Diagnostics } from '@kubb/core'
 import type { AdapterParseOptions, AdapterSource, Diagnostic } from '@kubb/core'
 import { bundle } from 'api-ref-bundler'
 import { resolveSchemaIds, scanDocument } from './schemaIds.ts'
-import { assertInputExists, isAccessRefused, loadSource, parseYaml, readSource, toParseError, urlRegExp } from './source.ts'
+import { assertInputExists, loadSource, parseYaml, readSource, toParseError, urlRegExp } from './source.ts'
 
 type Refusal = InstanceType<typeof Diagnostics.Error>['diagnostic']
 
 type LoadOptions = AdapterParseOptions & { sources?: Array<string> }
 
-type BundlerOptions = LoadOptions & { path: string; document?: object }
+type BundlerOptions = LoadOptions & { path: string; root?: string; document?: object }
 
 type FailedRef = { message: string; path: ReadonlyArray<string | number>; value: unknown; target: string | undefined }
 
@@ -78,7 +78,7 @@ function toKey(sourcePath: string): string {
 class Bundler {
   readonly #path: string
   readonly #sources: Array<string>
-  readonly #harness: LoadOptions['harness']
+  readonly #root: string | undefined
   readonly #signal: LoadOptions['signal']
   readonly #cache = memo.create<string, Promise<object | string>>()
   // Why a file or URL was refused, by its key.
@@ -87,12 +87,12 @@ class Bundler {
   #baseUri: string
   #document: object | string | undefined
 
-  constructor({ path, document, sources = [], harness, signal }: BundlerOptions) {
+  constructor({ path, root, document, sources = [], signal }: BundlerOptions) {
     this.#path = path
     this.#baseUri = path
     this.#document = document
     this.#sources = sources
-    this.#harness = harness
+    this.#root = root
     this.#signal = signal
   }
 
@@ -120,37 +120,30 @@ class Bundler {
     if (this.#document !== undefined && key === toKey(this.#baseUri)) return this.#document
 
     const isRef = key !== toKey(this.#path)
-    // A URL input has no folder of its own, so it reads no local file.
-    if (isRef && !urlRegExp.test(sourcePath) && urlRegExp.test(this.#path)) {
+    const help = isRef && !urlRegExp.test(sourcePath) ? this.#localFileHelp(sourcePath) : undefined
+    if (help) {
       this.#refusals.set(key, {
         code: Diagnostics.code.accessRefused,
         severity: 'error',
         message: `Refused an external \`$ref\` to the local file ${key}.`,
-        help: 'This input reads no local file. Inline the schema, or serve the file from a URL.',
+        help,
       })
       throw new Error(`Refused ${redactUrl(sourcePath)}`)
     }
 
     return memo(this.#cache, key, () => {
       this.#sources.push(key)
-      return this.#read({ sourcePath, key, isRef })
+      return loadSource(sourcePath, { remember: !isRef, signal: this.#signal })
     })
   }
 
-  async #read({ sourcePath, key, isRef }: { sourcePath: string; key: string; isRef: boolean }): Promise<object | string> {
-    const harness = this.#harness
-    try {
-      return await loadSource(sourcePath, {
-        remember: !isRef,
-        signal: this.#signal,
-        fetch: harness && ((url, init) => harness.fetch(url, init)),
-        // The input itself is the file the host named, so only what it refers to goes through the rules.
-        read: harness && isRef ? (file) => harness.read(file) : undefined,
-      })
-    } catch (error) {
-      if (isRef && isAccessRefused(error)) this.#refusals.set(key, error.diagnostic)
-      throw error
-    }
+  // What to do instead when the input may not read the local `file`: it came from a URL, or from a git repository
+  // that does not hold the file. `undefined` when it may.
+  #localFileHelp(file: string): string | undefined {
+    if (urlRegExp.test(this.#path)) return 'This input reads no local file. Inline the schema, or serve the file from a URL.'
+    if (this.#root === undefined || isPathInside(resolve(file), this.#root)) return undefined
+
+    return 'A git `input` reads only the files of its own repository. Add the file there, inline the schema, or serve it from a URL.'
   }
 
   #report({ message, path, value, target }: FailedRef): void {
@@ -184,9 +177,8 @@ class Bundler {
  * 3.2 `$self` when the document sets one. Every other file or URL read, including one that fails, lands in `sources`.
  *
  * A `$ref` that cannot be read reports `KUBB_REF_NOT_FOUND` at the key that holds it, as a warning inside an `x-`
- * extension. With `harness`, every `$ref` file and every URL is read through it, and a target it refuses reports
- * `KUBB_ACCESS_REFUSED`, like a local file from a URL input always does. Without one, a `$ref` reads any file and
- * host. `signal` cancels every request.
+ * extension. A local file reports `KUBB_ACCESS_REFUSED` when the input is a URL, or when the file is outside `root`.
+ * `signal` cancels every request.
  *
  * @example
  * `const document = await createBundler({ path: './openapi.yaml' }).bundle()`
@@ -218,23 +210,19 @@ async function loadInline({ data, root }: Extract<AdapterSource, { type: 'data' 
 export async function loadDocument(source: AdapterSource, options: LoadOptions = {}): Promise<unknown> {
   if (source.type === 'data') return loadInline(source, options)
   await assertInputExists(source.path)
-  return createBundler({ ...options, path: source.path }).bundle()
+  return createBundler({ ...options, path: source.path, root: source.root }).bundle()
 }
 
 /**
  * Loads a `source` in another format: `read` turns its text into data. Inline data that is not a string is returned as is.
  */
-export async function loadCustom(
-  source: AdapterSource,
-  { read, sources = [], harness, signal }: LoadOptions & { read: (text: string) => unknown },
-): Promise<unknown> {
+export async function loadCustom(source: AdapterSource, { read, sources = [], signal }: LoadOptions & { read: (text: string) => unknown }): Promise<unknown> {
   if (source.type === 'data' && typeof source.data !== 'string') return source.data
   if (source.type === 'path') {
     await assertInputExists(source.path)
     sources.push(source.path)
   }
-  const text =
-    source.type === 'path' ? await readSource(source.path, { signal, fetch: harness && ((url, init) => harness.fetch(url, init)) }) : (source.data as string)
+  const text = source.type === 'path' ? await readSource(source.path, { signal }) : (source.data as string)
   try {
     return await read(text)
   } catch (error) {

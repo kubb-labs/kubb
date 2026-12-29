@@ -3,8 +3,7 @@ import { ast } from '@kubb/ast'
 import { Diagnostics } from './diagnostics.ts'
 import type { Config, Input } from './types.ts'
 import type { Adapter, AdapterParseResult, AdapterSource } from './adapter.ts'
-import { checkoutGitInput, gitInputRegExp } from './gitInput.ts'
-import type { Harness } from './harness.ts'
+import { checkoutGitInput, type GitInputOptions, gitInputRegExp } from './gitInput.ts'
 
 /**
  * What an `input` value points at, once Kubb has looked at it.
@@ -112,18 +111,17 @@ export async function parseAdapterSource({
   adapter,
   source,
   signal,
-  harness,
+  git,
 }: {
   adapter: Adapter
   source: AdapterSource
   signal?: AbortSignal
-  harness?: Harness
+  git?: GitInputOptions
 }): Promise<AdapterParseResult> {
-  const checkout = source.type === 'path' && gitInputRegExp.test(source.path) ? await checkoutGitInput(source.path, signal, { harness }) : undefined
+  const checkout = source.type === 'path' && gitInputRegExp.test(source.path) ? await checkoutGitInput(source.path, signal, git) : undefined
   try {
-    const target: AdapterSource = checkout ? { type: 'path', path: checkout.path } : source
-    const options = { signal, harness: checkout ? harness?.withFolder(checkout.dir) : harness }
-    const result = await adapter.parse(target, options)
+    const target: AdapterSource = checkout ? { type: 'path', path: checkout.path, root: checkout.dir } : source
+    const result = await adapter.parse(target, { signal })
     return { ...result, node: ast.macro.apply(result.node, adapter.macros ?? []) }
   } catch (caughtError) {
     throw new Diagnostics.Error(Diagnostics.fromExtension(caughtError, { kind: 'adapter', extension: adapter }))

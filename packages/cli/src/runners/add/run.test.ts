@@ -94,7 +94,7 @@ describe('kubb add', () => {
 
     await run({ ids: ['acme/plugin-x'], yes: true, install: true })
 
-    expect(vi.mocked(fetch).mock.calls.map(([url]) => url)).toStrictEqual(['https://kubb.dev/registry/index.json'])
+    expect(vi.mocked(fetch).mock.calls.map(([url]) => String(url))).toStrictEqual(['https://kubb.dev/registry/index.json'])
     // A manifest without runtimeDependencies, like most community plugins, gets one install.
     expect(install).toHaveBeenCalledOnce()
     expect(install).toHaveBeenCalledWith({

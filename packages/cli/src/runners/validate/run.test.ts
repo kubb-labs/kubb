@@ -1,8 +1,9 @@
-import { existsSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
 import process from 'node:process'
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { stripVTControlCharacters } from 'node:util'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -50,6 +51,31 @@ describe('runValidate', () => {
     expect(summary).toContain('Adapter  oas')
     expect(summary).not.toContain('Plugins')
     expect(fetchSpy).not.toHaveBeenCalled()
+  })
+
+  it('refuses a $ref of a git input that leaves its repository', async () => {
+    const repo = join(cwd, 'repo')
+    await mkdir(repo)
+    await writeFile(join(cwd, 'outside.yaml'), 'type: object')
+    const outside = JSON.stringify(join(cwd, 'outside.yaml'))
+    await writeFile(
+      join(repo, 'openapi.yaml'),
+      `openapi: 3.1.0\ninfo: { title: Pets, version: 1.0.0 }\npaths: {}\ncomponents: { schemas: { Pet: { $ref: ${outside} } } }\n`,
+    )
+    const git = (...args: Array<string>) => execFileSync('git', ['-c', 'user.name=kubb', '-c', 'user.email=kubb@example.com', ...args], { cwd: repo })
+    git('init', '--quiet', '--initial-branch', 'main')
+    git('add', '.')
+    git('commit', '--quiet', '-m', 'spec')
+    using errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    using logSpy = vi.spyOn(console, 'log').mockImplementation(() => undefined)
+
+    const { run: runValidate } = await import('./run.ts')
+
+    await runValidate({ input: `git+${pathToFileURL(repo).href}#main:openapi.yaml` })
+
+    expect([...errorSpy.mock.calls, ...logSpy.mock.calls].flat().join('\n')).toContain('KUBB_ACCESS_REFUSED')
+    expect(process.exitCode).toBe(1)
+    process.exitCode = undefined
   })
 
   it('prints install guidance when @kubb/adapter-oas is missing', async () => {
@@ -105,33 +131,6 @@ describe('runValidate', () => {
     await run({ input: 'schema.graphql' })
     expect(await readFile(marker, 'utf8')).toBe(join(cwd, 'schema.graphql'))
     expect(stripVTControlCharacters(log.mock.calls.flat().join('\n'))).toContain('Adapter  graphql')
-  })
-
-  it('fails a config that still sets `security`, before it reads the spec', async () => {
-    const marker = join(cwd, 'validated.txt')
-    await writeFile(
-      join(cwd, 'kubb.config.mjs'),
-      `
-      import { writeFileSync } from 'node:fs'
-      export default {
-        root: ${JSON.stringify(cwd)},
-        security: { net: false },
-        adapter: {
-          name: 'graphql', meta: { name: 'graphql' }, options: {},
-          async validate() { writeFileSync(${JSON.stringify(marker)}, '') },
-        },
-      }
-    `,
-    )
-    using log = vi.spyOn(console, 'log').mockImplementation(() => undefined)
-    const { run } = await import('./run.ts')
-    await run({ input: 'schema.graphql' })
-    const output = log.mock.calls.flat().join('\n')
-    expect(output).toContain('KUBB_INVALID_CONFIG')
-    expect(output).toContain('no `security` option')
-    expect(existsSync(marker)).toBe(false)
-    expect(process.exitCode).toBe(1)
-    process.exitCode = undefined
   })
 
   it('does not substitute OpenAPI when a config has no adapter', async () => {

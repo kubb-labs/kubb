@@ -31,9 +31,9 @@ To hide a warning or info code, list it in [`diagnostics.ignore`](/docs/6.x/refe
 
 ### KUBB_ACCESS_REFUSED {#kubb-access-refused}
 
-This run may not read a file or host that a `$ref` or the `input` names. A Kubb Studio runner refuses secret files, such as `.env`, files outside the project, and hosts that are not public. A spec at a URL cannot read local files on any run.
+A `$ref` names a local file this `input` may not read. A spec at a URL reads no local file, and a spec in a git repository reads only the files of that repository.
 
-**Fix:** Inline the schema, or serve it from a public URL. On a self-hosted runner, you can also move the file into the project. [Security](/docs/6.x/reference/security) lists what a runner may read.
+**Fix:** Inline the schema, or serve it from a URL. For a git `input`, you can also add the file to the repository. [Security](/docs/6.x/reference/security) lists what a `$ref` may read.
 
 ### KUBB_ADAPTER_FAILED {#kubb-adapter-failed}
 
@@ -157,9 +157,9 @@ The `input` has a syntax error, or the adapter cannot read it. `adapterOas` need
 
 ### KUBB_INVALID_CONFIG {#kubb-invalid-config}
 
-The config export is not a config or a non-empty array of them, such as `null` from a function, `output.path` is missing, or [`output.format`](/docs/6.x/reference/configuration#outputformat) or [`output.lint`](/docs/6.x/reference/configuration#outputlint) names an unknown tool. A config that still sets the `security` option of v5 gets this code too.
+The config export is not a config or a non-empty array of them, such as `null` from a function, `output.path` is missing, or [`output.format`](/docs/6.x/reference/configuration#outputformat) or [`output.lint`](/docs/6.x/reference/configuration#outputlint) names an unknown tool.
 
-**Fix:** Export `defineConfig({ ... })` with `output.path`. Set `output.format` and `output.lint` to `'auto'`, `false`, or a listed tool. [Remove `security`](/docs/6.x/migrate/from-v5#security).
+**Fix:** Export `defineConfig({ ... })` with `output.path`. Set `output.format` and `output.lint` to `'auto'`, `false`, or a listed tool.
 
 ### KUBB_INVALID_TREE {#kubb-invalid-tree}
 
