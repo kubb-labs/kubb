@@ -1,7 +1,7 @@
 import path from 'node:path'
 import { stripVTControlCharacters } from 'node:util'
 import { type BuildUploadMetadata, publicApiUrl, type PublishedBuild } from '@internals/shared'
-import { type Config, Diagnostics, type Hookable, type KubbHooks } from '@kubb/core'
+import { type Config, Diagnostics, type GitInputOptions, type Hookable, type KubbHooks } from '@kubb/core'
 import { ofetch } from 'ofetch'
 import { withoutExec } from './generations.ts'
 import { type BuildInput, type BuildResult, RunnerMessage, RunnerPermission, type RunnerPermissions } from './protocol.ts'
@@ -18,6 +18,7 @@ export type RunnerBuildOptions = Omit<BuildUploadMetadata, 'hashes' | 'peerDepen
   configs: Array<Config>
   hooks?: Hookable<KubbHooks>
   signal?: AbortSignal
+  git?: GitInputOptions
 }
 
 /** What a runner host passes as `loadBuild`: `@kubb/build`, whose `createBuild(options).publish()` generates, packs and publishes a build. */
@@ -35,6 +36,7 @@ export type BuildContext = {
     hooks: Hookable<KubbHooks>
   }
   session: Session
+  managed: boolean
   permissions: RunnerPermissions
   refuse: (input: { message: string; permission?: RunnerPermission }) => Promise<never>
   logCommand: (command: 'build', info: string, requestedBy?: string, failed?: boolean) => Promise<void>
@@ -87,7 +89,7 @@ export async function runBuild({
   controller: AbortController
   context: BuildContext
 }): Promise<BuildResult> {
-  const { session, options, permissions } = context
+  const { session, options, managed, permissions } = context
   if (!input.run.id) return context.refuse({ message: RunnerMessage.RUN_REQUIRED })
   if (!isValidInput(input)) return context.refuse({ message: RunnerMessage.BUILD_REQUEST_INVALID })
   if (!permissions.allowWrite) return context.refuse({ message: RunnerMessage.BUILD_NOT_ALLOWED, permission: RunnerPermission.WRITE })
@@ -111,6 +113,7 @@ export async function runBuild({
       configs,
       hooks: options.hooks,
       signal,
+      git: managed ? { publicOnly: true } : undefined,
       // Studio files a build of a run under the runner it asked, not under a CI runner this id names, so the id only has to be unique.
       id: `studio:${input.run.id}`,
       name: `Studio run ${input.run.id}`,

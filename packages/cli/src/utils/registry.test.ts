@@ -1,11 +1,10 @@
-import { Diagnostics, Harness, isRegistryEntry } from '@kubb/core'
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import { extensionOption, fetchRegistryIndex, inDependencyOrder, isOutdated, registryUrl, summarize, toRegistryId } from './registry.ts'
+import { once } from 'node:events'
+import { createServer } from 'node:http'
+import type { AddressInfo } from 'node:net'
+import { Diagnostics, isRegistryEntry } from '@kubb/core'
+import { describe, expect, it, vi } from 'vitest'
+import { extensionOption, fetchRegistryIndex, inDependencyOrder, isOutdated, summarize, toRegistryId } from './registry.ts'
 import { registryEntry } from '../__tests__/registryFixture.ts'
-
-afterEach(() => {
-  delete process.env.KUBB_REGISTRY
-})
 
 describe('toRegistryId', () => {
   it('reads a bare slug as an official extension', () => {
@@ -78,23 +77,6 @@ describe('inDependencyOrder', () => {
   })
 })
 
-describe('registryUrl', () => {
-  it('uses KUBB_REGISTRY without its trailing slash, and refuses anything but https or http on localhost', () => {
-    expect(registryUrl()).toBe('https://kubb.dev/registry')
-    process.env.KUBB_REGISTRY = 'http://localhost:4000/registry/'
-    expect(registryUrl()).toBe('http://localhost:4000/registry')
-    for (const url of ['file:///etc', 'http://registry.example.com', 'not a url']) {
-      process.env.KUBB_REGISTRY = url
-      expect(() => registryUrl()).toThrow('must be an https URL')
-    }
-    process.env.KUBB_REGISTRY = 'http://user:secret@registry.example.com'
-    expect(() => registryUrl()).toThrow('got "http://registry.example.com/"')
-    process.env.KUBB_REGISTRY = 'http://user:secret@registry.example.com:bad'
-    expect(() => registryUrl()).toThrow('got "<not a URL>"')
-    expect(() => registryUrl()).toThrow(expect.objectContaining({ diagnostic: expect.objectContaining({ code: 'KUBB_INSECURE_URL' }) }))
-  })
-})
-
 describe('isOutdated', () => {
   it('compares semver, treats an unknown installed version as outdated, and an invalid latest as not newer', () => {
     expect([
@@ -108,17 +90,38 @@ describe('isOutdated', () => {
 
 describe('fetchRegistryIndex', () => {
   it('reports a 200 whose body is not JSON as an invalid index, not as unreachable', async () => {
-    using _fetch = vi.spyOn(Harness.prototype, 'fetch').mockResolvedValue(new Response('<html>', { status: 200 }))
+    using _fetch = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('<html>', { status: 200 }))
 
-    const error = await fetchRegistryIndex({ registry: 'https://example.test' }).catch((caught: unknown) => caught)
+    const error = await fetchRegistryIndex().catch((caught: unknown) => caught)
 
     expect(Diagnostics.from(error)).toMatchObject({ code: Diagnostics.code.inputRequestFailed, message: expect.stringContaining('sent an invalid index') })
   })
 
-  it('keeps a refusal by the security rules as it is', async () => {
-    const refusal = new Diagnostics.Error({ code: Diagnostics.code.accessRefused, severity: 'error', message: 'Refused https://example.test.' })
-    using _fetch = vi.spyOn(Harness.prototype, 'fetch').mockRejectedValue(refusal)
+  it('names the network failure behind a registry it cannot reach', async () => {
+    const cause = new Error('getaddrinfo ENOTFOUND kubb.dev')
+    using _fetch = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('fetch failed', { cause }))
 
-    await expect(fetchRegistryIndex({ registry: 'https://example.test' })).rejects.toBe(refusal)
+    await expect(fetchRegistryIndex()).rejects.toMatchObject({
+      message: 'Could not read https://kubb.dev/registry/index.json: getaddrinfo ENOTFOUND kubb.dev',
+      diagnostic: { code: 'KUBB_INPUT_UNREACHABLE' },
+    })
+  })
+
+  it('refuses a redirect without requesting its target', async () => {
+    const requested: Array<string | undefined> = []
+    await using server = createServer((request, response) => {
+      requested.push(request.url)
+      response.writeHead(302, { location: '/elsewhere.json' }).end()
+    }).listen(0, '127.0.0.1')
+    await once(server, 'listening')
+    const { port } = server.address() as AddressInfo
+    const { fetch } = globalThis
+    using _fetch = vi.spyOn(globalThis, 'fetch').mockImplementation((_url, init) => fetch(`http://127.0.0.1:${port}/index.json`, init))
+
+    await expect(fetchRegistryIndex()).rejects.toMatchObject({
+      message: 'Could not read https://kubb.dev/registry/index.json: unexpected redirect',
+      diagnostic: { code: 'KUBB_INPUT_UNREACHABLE' },
+    })
+    expect(requested).toStrictEqual(['/index.json'])
   })
 })

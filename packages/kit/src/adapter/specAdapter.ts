@@ -1,7 +1,7 @@
 import type { PossiblePromise } from '@internals/utils'
 import { ast, type InputNode, type Macro } from '@kubb/ast'
 import { Diagnostics, resolveOptions } from '@kubb/core'
-import type { Adapter, AdapterType, AdapterParseOptions, AdapterParseResult, AdapterSource, AdapterValidateOptions, ExtensionMeta, Harness } from '@kubb/core'
+import type { Adapter, AdapterType, AdapterParseOptions, AdapterParseResult, AdapterSource, AdapterValidateOptions, ExtensionMeta } from '@kubb/core'
 import { type OptionsSetup, toCoreSetup } from '../setup.ts'
 import { loadCustom, loadDocument } from './bundle.ts'
 import { type AdapterDocument, createDocument } from './document.ts'
@@ -51,8 +51,6 @@ export type AdapterDefinition<T extends AdapterType = AdapterType> = {
   validate?(context: Pick<AdapterContext<T>, 'document' | 'options'> & Pick<AdapterValidateOptions, 'throwOnError'>): Promise<void>
 }
 
-type CacheEntry<TDocument> = { result: Promise<AdapterParseResult<TDocument>>; harness?: Harness }
-
 type LoadOptions = AdapterParseOptions & { source: AdapterSource; sources?: Array<string> }
 
 type SpecAdapterOptions<T extends AdapterType> = {
@@ -72,7 +70,7 @@ class SpecAdapter<T extends AdapterType> implements Adapter<T> {
 
   // One cache per source: an adapter shared by a `defineConfig` array must parse each config's spec instead of
   // replaying the first one, and a repeat `parse` of the same source must not redo the work.
-  readonly #cache = new WeakMap<AdapterSource, CacheEntry<T['document']>>()
+  readonly #cache = new WeakMap<AdapterSource, Promise<AdapterParseResult<T['document']>>>()
 
   constructor({ definition, options }: SpecAdapterOptions<T>) {
     this.name = definition.meta.name
@@ -86,23 +84,22 @@ class SpecAdapter<T extends AdapterType> implements Adapter<T> {
   }
 
   // Arrow properties, so an adapter that a user spreads or destructures keeps its methods.
-  validate = async (input: string, { throwOnError, harness }: AdapterValidateOptions = {}): Promise<void> => {
-    const document = await this.#load({ source: { type: 'path', path: input }, harness })
+  validate = async (input: string, { throwOnError, root }: AdapterValidateOptions = {}): Promise<void> => {
+    const document = await this.#load({ source: { type: 'path', path: input, root } })
     await this.#definition.validate?.({ document, options: this.#resolvedOptions, throwOnError })
   }
 
-  parse = async (source: AdapterSource, { signal, harness }: AdapterParseOptions = {}): Promise<AdapterParseResult<T['document']>> => {
+  parse = async (source: AdapterSource, { signal }: AdapterParseOptions = {}): Promise<AdapterParseResult<T['document']>> => {
     signal?.throwIfAborted()
     const cached = this.#cache.get(source)
-    // A parse with another `harness` may read different sources, so it does not reuse the cached one.
-    if (cached && cached.harness === harness) return cached.result
+    if (cached) return cached
 
-    const result = this.#parse({ source, signal, harness }).catch((error: unknown) => {
+    const result = this.#parse({ source, signal }).catch((error: unknown) => {
       // A canceled parse must not poison the cache: the next call with the same source needs a fresh attempt.
       if (signal?.aborted) this.#cache.delete(source)
       throw error
     })
-    this.#cache.set(source, { result, harness })
+    this.#cache.set(source, result)
 
     return result
   }

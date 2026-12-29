@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process'
 import { EventEmitter } from 'node:events'
 import process from 'node:process'
 import { runInNewContext } from 'node:vm'
-import { Diagnostics, Harness } from '@kubb/core'
+import { Diagnostics } from '@kubb/core'
 import { getAgentProfile } from 'gunshi/agent'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { buildOtlpPayload, getPackageManager, isDisabled, SENDER_SCRIPT, sendTelemetry, toOptionShape, toPointerShape, trackRun } from './telemetry.ts'
@@ -31,14 +31,6 @@ function getSpan(overrides: Partial<OtlpPayloadOptions> = {}) {
 }
 
 describe('isDisabled', () => {
-  it('returns true when the telemetry host cannot be reached at all', () => {
-    vi.stubEnv('DO_NOT_TRACK', '')
-    vi.stubEnv('KUBB_DISABLE_TELEMETRY', '')
-    using _ = vi.spyOn(Harness.prototype, 'allows').mockReturnValue(false)
-
-    expect(isDisabled()).toBe(true)
-  })
-
   it.each([
     ['DO_NOT_TRACK', '1'],
     ['DO_NOT_TRACK', 'true'],

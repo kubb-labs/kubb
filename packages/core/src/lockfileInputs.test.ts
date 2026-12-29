@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, statSync, symlinkSync, writeFileSync, utimesSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -257,6 +257,15 @@ describe('hashInputs', () => {
     ['a file saved after the build started', 'openapi.yaml', 0],
   ])('returns null for %s, which cannot be compared', async (_name, source, since) => {
     expect(await hashInputs({ root: project(), configText: '{}', sources: [source], since })).toBeNull()
+  })
+
+  it('compares a file saved in the millisecond the build started', async () => {
+    const root = project()
+    // 0.75 ms after `since`, as `Date.now()` rounds down and a file time does not.
+    utimesSync(join(root, 'openapi.yaml'), 1_700_000_000.12375, 1_700_000_000.12375)
+
+    expect(await hashInputs({ root, configText: '{}', sources: ['openapi.yaml'], since: 1_700_000_000_123 })).not.toBeNull()
+    expect(await hashInputs({ root, configText: '{}', sources: ['openapi.yaml'], since: 1_700_000_000_122 })).toBeNull()
   })
 
   it('returns null without a package.json, since the installed versions are unknown', async () => {

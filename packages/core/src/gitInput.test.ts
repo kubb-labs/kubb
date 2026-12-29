@@ -1,12 +1,12 @@
 import { execFileSync } from 'node:child_process'
+import dns from 'node:dns'
 import { existsSync } from 'node:fs'
 import { lstat, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { Diagnostics } from './diagnostics.ts'
-import { createHarness } from './harness/harness.ts'
 import { checkoutGitInput, gitAuthEnv, parseGitInput, publicFetchConfig } from './gitInput.ts'
 
 describe('parseGitInput', () => {
@@ -71,6 +71,14 @@ describe('checkoutGitInput', () => {
     await expect(checkoutGitInput(`git+${repo}#missing:specs/openapi.yaml`)).rejects.toMatchObject({ diagnostic: { code: 'KUBB_GIT_INPUT_FAILED' } })
   })
 
+  it('throws the reason of a canceled run instead of a git failure', async () => {
+    const controller = new AbortController()
+    const checkout = checkoutGitInput(`git+${repo}#v1:specs/openapi.yaml`, controller.signal)
+    controller.abort(new Error('Build canceled'))
+
+    await expect(checkout).rejects.toThrow('Build canceled')
+  })
+
   it('reads a root-level file whose name starts with two dots', async () => {
     const checkout = await checkoutGitInput(`git+${repo}#v1:..openapi.yaml`)
 
@@ -88,14 +96,6 @@ describe('checkoutGitInput', () => {
 
   it('rejects a path that leaves the repository', async () => {
     await expect(checkoutGitInput(`git+${repo}#v1:../outside.yaml`)).rejects.toMatchObject({ diagnostic: { code: 'KUBB_GIT_INPUT_FAILED' } })
-  })
-
-  it('refuses a repository on a host the harness denies before it fetches', async () => {
-    const harness = createHarness({ root: tmpdir(), security: { net: { deny: ['git.example.com'] } } })
-
-    const checkout = checkoutGitInput('git+https://git.example.com/api.git#main:openapi.yaml', undefined, { harness })
-
-    await expect(checkout).rejects.toMatchObject({ diagnostic: { code: 'KUBB_ACCESS_REFUSED' } })
   })
 
   it('refuses an authorization with a line break before it fetches', async () => {
@@ -156,5 +156,25 @@ describe('checkoutGitInput with publicOnly', () => {
     ['a name that resolves to loopback', 'git+https://localhost/api.git#main:openapi.yaml'],
   ])('refuses %s before it fetches anything', async (_label, input) => {
     await expect(checkoutGitInput(input, undefined, { publicOnly: true })).rejects.toMatchObject({ diagnostic: { code: 'KUBB_GIT_INPUT_FAILED' } })
+  })
+
+  it('throws KUBB_GIT_INPUT_FAILED for a host that cannot be looked up', async () => {
+    using _lookup = vi.spyOn(dns.promises, 'lookup').mockRejectedValue(new Error('getaddrinfo ENOTFOUND git.example.test'))
+
+    await expect(checkoutGitInput('git+https://git.example.test/api.git#main:openapi.yaml', undefined, { publicOnly: true })).rejects.toMatchObject({
+      message: 'Cannot fetch https://git.example.test/api.git at main: getaddrinfo ENOTFOUND git.example.test',
+      diagnostic: { code: 'KUBB_GIT_INPUT_FAILED' },
+    })
+  })
+
+  it('throws KUBB_GIT_INPUT_FAILED when git cannot start', async () => {
+    using _lookup = vi.spyOn(dns.promises, 'lookup').mockResolvedValue([{ address: '93.184.216.34', family: 4 }] as never)
+    vi.stubEnv('PATH', '')
+
+    const error = await checkoutGitInput('git+https://git.example.test/api.git#main:openapi.yaml', undefined, { publicOnly: true })
+      .catch((caught: unknown) => caught)
+      .finally(() => vi.unstubAllEnvs())
+
+    expect(error).toMatchObject({ message: expect.stringContaining('ENOENT'), diagnostic: { code: 'KUBB_GIT_INPUT_FAILED' } })
   })
 })

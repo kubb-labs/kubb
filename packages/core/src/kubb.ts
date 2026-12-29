@@ -8,7 +8,7 @@ import { serializeConfig, hashInputs, outputToolPackages, type LockfileInputs } 
 import { Driver } from './driver.ts'
 import { createLockfile, type Lockfile } from './lockfile.ts'
 import type { Config, GeneratedFile, KubbGenerationEndContext, KubbHooks, UserConfig } from './types.ts'
-import type { Harness } from './harness/harness.ts'
+import type { GitInputOptions } from './gitInput.ts'
 import { Hookable } from './hookable.ts'
 import { runOutputPasses, type RunOutputPassesOptions } from './output/runOutputPasses.ts'
 import { getOutputDir, getSharedDir } from './outputPaths.ts'
@@ -146,12 +146,12 @@ export type KubbOptions = {
    */
   signal?: AbortSignal
   /**
-   * What the input may make Kubb read. It wins over the config's `security`. Unset, a config without `security` reads any file and host.
+   * How Kubb fetches a git `input`. Unset, it uses your own git credentials and reaches any host.
    */
-  harness?: Harness
+  git?: GitInputOptions
 }
 
-export type GenerateConfigsOptions = Pick<KubbOptions, 'hooks' | 'signal' | 'harness'> &
+export type GenerateConfigsOptions = Pick<KubbOptions, 'hooks' | 'signal' | 'git'> &
   Omit<GenerateOptions, 'throwOnError'> & {
     /**
      * Index of the one config to build. It is still compared with the others, but never empties the directory they share.
@@ -253,13 +253,13 @@ export class Kubb {
   #cleanPaths: Array<string> = []
   readonly #signal: AbortSignal | undefined
   #sharedSchemas: SharedSchemas | undefined
-  readonly #harness: Harness | undefined
+  readonly #git: GitInputOptions | undefined
 
   constructor(userConfig: UserConfig, options: KubbOptions = {}) {
     this.config = resolveConfig(userConfig)
     this.hooks = options.hooks ?? new Hookable<KubbHooks>()
     this.#signal = options.signal
-    this.#harness = options.harness
+    this.#git = options.git
   }
 
   /**
@@ -290,11 +290,11 @@ export class Kubb {
    */
   static async *generate(
     configs: Array<UserConfig>,
-    { hooks = new Hookable<KubbHooks>(), signal, harness, only, processOutput, force, lockfile }: GenerateConfigsOptions = {},
+    { hooks = new Hookable<KubbHooks>(), signal, git, only, processOutput, force, lockfile }: GenerateConfigsOptions = {},
   ): AsyncGenerator<ConfigGenerateResult, void, void> {
-    const sharedByConfig = await detectSharedSchemas({ configs, hooks, harness })
+    const sharedByConfig = await detectSharedSchemas({ configs, hooks, git })
     for (const index of only === undefined ? configs.keys() : [only]) {
-      const kubb = new Kubb(configs[index]!, { hooks, signal, harness })
+      const kubb = new Kubb(configs[index]!, { hooks, signal, git })
       const detected = sharedByConfig[index]
       // A config built on its own must not empty the directory the others share.
       kubb.#sharedSchemas = only === undefined ? detected : detected && { ...detected, clean: false }
@@ -323,7 +323,7 @@ export class Kubb {
       signal,
       cleanPaths,
       sharedSchemas: this.#sharedSchemas,
-      harness: this.#harness,
+      git: this.#git,
     })
     await driver.setup()
 

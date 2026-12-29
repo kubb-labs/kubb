@@ -7,7 +7,7 @@ import { Duplex, PassThrough } from 'node:stream'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { ast } from '@kubb/ast'
-import { type Adapter, type AdapterParseOptions, checkoutGitInput, type Config, defineExtension, Diagnostics, Hookable, type KubbHooks } from '@kubb/core'
+import { type Adapter, type Config, defineExtension, Hookable, type KubbHooks } from '@kubb/core'
 import { createMockedAdapter } from '@kubb/core/mocks'
 import { read } from '@internals/utils'
 import { RpcSession, type RpcStub } from 'capnweb'
@@ -57,11 +57,6 @@ vi.mock('node:fs/promises', async (importOriginal) => {
 vi.mock('node:fs', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:fs')>()
   return { ...actual, writeFile: vi.fn(actual.writeFile) }
-})
-
-vi.mock('@kubb/core', async (importOriginal) => {
-  const core = await importOriginal<typeof import('@kubb/core')>()
-  return { ...core, checkoutGitInput: vi.fn(core.checkoutGitInput) }
 })
 
 // The kept generations live in memory, so a test never writes to `node_modules/.cache`.
@@ -171,15 +166,6 @@ function withHooks(): { hooks: Hookable<KubbHooks>; heard: (name: keyof KubbHook
 
 async function run({ runner, runId, requestedBy }: { runner: RunnerApi; runId: string; requestedBy?: string }) {
   return runner.startGeneration({ run: { id: runId }, config: {}, requestedBy }).result()
-}
-
-// A refusal has a diagnostic; an allowed path that does not exist fails as a missing file.
-async function readsThrough(harness: AdapterParseOptions['harness'], file: string): Promise<boolean> {
-  if (!harness) throw new Error('The adapter got no harness')
-  return harness.read(file).then(
-    () => true,
-    (error: unknown) => !(error instanceof Diagnostics.Error),
-  )
 }
 
 describe('connectRunner', () => {
@@ -502,59 +488,52 @@ describe('a managed run', () => {
     await expect(runner.startGeneration({ run: { id: 'run-1' }, config: { input } }).result()).rejects.toThrow(/https repository URL|not a public address/)
   })
 
-  it('limits the harness of a managed runner to public addresses, and leaves the global fetch alone', async () => {
-    const original = globalThis.fetch
-    let global: typeof fetch | undefined
-    const parse: Adapter['parse'] = async (_source, options) => {
-      global = globalThis.fetch
-      // What the adapter does for a URL input, or for a `$ref` inside the document.
-      await options!.harness!.fetch('http://169.254.169.254/latest/meta-data')
-      return { node: ast.factory.createInput({ operations: [], meta: { title: 'Pets' } }), document: null }
-    }
+  it('sends the code of a failed git checkout, which Studio explains to the user', async () => {
+    const { runner } = await connectStudio({ connectInfo: { ...info, managed: true } })
+
+    await expect(
+      runner.startGeneration({ run: { id: 'run-1' }, config: { input: 'git+https://10.0.0.5/api.git#main:openapi.yaml' } }).result(),
+    ).rejects.toMatchObject({ diagnostic: { code: 'KUBB_GIT_INPUT_FAILED' } })
+  })
+
+  it('checks a git input out with the authorization Studio sends, and tells the adapter the checkout folder', async () => {
+    x.mockResolvedValue({ stdout: '', stderr: '', exitCode: 0 })
+    const parse = vi.fn<Adapter['parse']>(async () => ({ node: ast.factory.createInput({ operations: [], meta: { title: 'Pets' } }), document: null }))
     const loadConfigs = async () => [{ ...projectConfig(), adapter: createMockedAdapter({ parse }) }]
     const { runner } = await connectStudio({ loadConfigs, connectInfo: { ...info, managed: true } })
 
-    await expect(runner.startGeneration({ run: { id: 'run-1' }, config: {} }).result()).rejects.toThrow('not a public address')
-    // The token refresh runs in the same process and posts through the global fetch, so it must not be swapped.
-    expect(global).toBe(original)
-  })
+    await runner
+      .startGeneration({
+        run: { id: 'run-1' },
+        config: { input: 'git+https://93.184.216.34/api.git#main:specs/openapi.yaml' },
+        gitAuth: { authorization: 'Basic dGVzdA==' },
+      })
+      .result()
 
-  it('passes a harness that stays on public hosts to the adapter of a cli runner', async () => {
-    let options: AdapterParseOptions | undefined
-    const parse: Adapter['parse'] = async (_source, parseOptions) => {
-      options = parseOptions
-      return { node: ast.factory.createInput({ operations: [], meta: { title: 'Pets' } }), document: null }
-    }
-    const loadConfigs = async () => [{ ...projectConfig(), adapter: createMockedAdapter({ parse }) }]
-    const { runner } = await connectStudio({ loadConfigs })
-
-    await runner.startGeneration({ run: { id: 'run-1' }, config: {} }).result()
-
-    expect(options?.harness?.allows('http://10.0.0.5/pet.yaml')).toBe(false)
+    const source = parse.mock.calls[0]![0] as { path: string; root: string }
+    expect(source.path).toBe(join(source.root, 'specs/openapi.yaml'))
+    const [, , fetchOptions] = x.mock.calls.find(([, args]) => args.includes('fetch'))!
+    expect(Object.values(fetchOptions.nodeOptions.env)).toContain('Authorization: Basic dGVzdA==')
   })
 
   it('keeps the mode a generation started with when Studio connects again during it', async () => {
-    let publicOnly: boolean | undefined
-    const parse: Adapter['parse'] = async (_source, options) => {
-      publicOnly = options?.harness?.allows('http://10.0.0.5/pet.yaml') === false
-      return { node: ast.factory.createInput({ operations: [], meta: { title: 'Pets' } }), document: null }
-    }
     const gate = Promise.withResolvers<void>()
     let calls = 0
     // The second call is the generation's own; the gate holds it while Studio connects again.
     const loadConfigs = async () => {
       if (++calls === 2) await gate.promise
-      return [{ ...projectConfig(), adapter: createMockedAdapter({ parse }) }]
+      return [{ ...projectConfig(), input: 'git+https://10.0.0.5/api.git#main:openapi.yaml' }]
     }
     const { runner } = await connectStudio({ loadConfigs, permissions: { allowWrite: true }, connectInfo: { ...info, managed: true } })
 
     const run = runner.startGeneration({ run: { id: 'run-1' }, config: {} }).result()
+    const failed = expect(run).rejects.toThrow('not a public address')
     await vi.waitFor(() => expect(calls).toBe(2))
     const reply = await runner.connect({ ...info, managed: false })
     gate.resolve()
-    await run
 
-    expect(publicOnly).toBe(true)
+    // Only a managed runner stays on public addresses.
+    await failed
     // The reply and later commands use the new mode.
     expect(reply.permissions.allowWrite).toBe(true)
   })
@@ -587,63 +566,12 @@ describe('a managed run', () => {
     expect(warn).not.toHaveBeenCalled()
   })
 
-  it('lets a managed runner read $ref files inside its git checkout, and nowhere else', async () => {
-    vi.mocked(checkoutGitInput).mockResolvedValueOnce({ path: '/checkout/specs/openapi.yaml', dir: '/checkout', dispose: async () => {} })
-    let harness: AdapterParseOptions['harness']
-    const parse = vi.fn(async (_source: unknown, options?: AdapterParseOptions) => {
-      harness = options?.harness
-      return { node: ast.factory.createInput({ operations: [], meta: { title: 'Pets' } }), document: null }
-    })
-    const loadConfigs = async () => [{ ...projectConfig(), adapter: createMockedAdapter({ parse }) }]
-    const { runner } = await connectStudio({ loadConfigs, connectInfo: { ...info, managed: true } })
-
-    await runner.startGeneration({ run: { id: 'run-1' }, config: { input: 'git+https://example.com/api.git#main:specs/openapi.yaml' } }).result()
-
-    expect(parse).toHaveBeenCalledWith({ type: 'path', path: '/checkout/specs/openapi.yaml' }, expect.anything())
-    await expect(readsThrough(harness, '/checkout/specs/pet.yaml')).resolves.toBe(true)
-    await expect(readsThrough(harness, join(root, 'pet.yaml'))).resolves.toBe(false)
-  })
-
   it('checks a managed runner out of its config git input on public addresses only', async () => {
     const loadConfigs = async () => [{ ...projectConfig(), input: 'git+http://10.0.0.5:8080/api.git#main:openapi.yaml' }]
     const { runner } = await connectStudio({ loadConfigs, connectInfo: { ...info, managed: true } })
 
     await expect(runner.startGeneration({ run: { id: 'run-1' }, config: {} }).result()).rejects.toThrow(/https repository URL|not a public address/)
   })
-
-  it.each([
-    ['a managed runner with local file refs off', {}, { managed: true }, {}, { inside: false, outside: false }],
-    ['a host-declared managed runner with local file refs off', { runnerType: 'managed' as const }, {}, {}, { inside: false, outside: false }],
-    ['a project runner with local file refs inside its root', {}, {}, {}, { inside: true, outside: false }],
-  ])('parses the spec of %s', async (_label, options, kind, config, expected) => {
-    let harness: AdapterParseOptions['harness']
-    const parse = vi.fn(async (_source: unknown, parseOptions?: AdapterParseOptions) => {
-      harness = parseOptions?.harness
-      return { node: ast.factory.createInput({ operations: [], meta: { title: 'Pets' } }), document: null }
-    })
-    const loadConfigs = async () => [{ ...projectConfig(), adapter: createMockedAdapter({ parse }) }]
-    const { runner } = await connectStudio({ ...options, loadConfigs, connectInfo: { ...info, ...kind } })
-
-    await runner.startGeneration({ run: { id: 'run-1' }, config }).result()
-
-    await expect(readsThrough(harness, join(root, 'pet.yaml'))).resolves.toBe(expected.inside)
-    await expect(readsThrough(harness, '/kubb-outside/pet.yaml')).resolves.toBe(expected.outside)
-  })
-})
-
-it('ignores a security option Studio sends with a generation', async () => {
-  let harness: AdapterParseOptions['harness']
-  const parse = vi.fn(async (_source: unknown, parseOptions?: AdapterParseOptions) => {
-    harness = parseOptions?.harness
-    return { node: ast.factory.createInput({ operations: [], meta: { title: 'Pets' } }), document: null }
-  })
-  const loadConfigs = async () => [{ ...projectConfig(), adapter: createMockedAdapter({ parse }) }]
-  const { runner } = await connectStudio({ loadConfigs })
-  const config = { security: { read: true, net: true } }
-
-  await runner.startGeneration({ run: { id: 'run-1' }, config: config as never }).result()
-
-  expect(harness?.allows('http://10.0.0.5/pet.yaml')).toBe(false)
 })
 
 describe('installExtension', () => {
@@ -1543,25 +1471,6 @@ describe('saveConfig', () => {
       changed: false,
     })
     expect(warn).toHaveBeenCalledWith(expect.objectContaining({ permission: RunnerPermission.INPUT_EDIT }))
-  })
-})
-
-describe('checkout cleanup', () => {
-  it('frees the generation slot when removing the git checkout fails', async () => {
-    vi.mocked(checkoutGitInput).mockResolvedValueOnce({
-      path: '/checkout/openapi.yaml',
-      dir: '/checkout',
-      dispose: async () => {
-        throw new Error('EBUSY')
-      },
-    })
-    const { runner } = await connectStudio({ connectInfo: { ...info, managed: true } })
-
-    await expect(
-      runner.startGeneration({ run: { id: 'first' }, config: { input: 'git+https://example.com/api.git#main:openapi.yaml' } }).result(),
-    ).rejects.toThrow('EBUSY')
-
-    await expect(run({ runner, runId: 'second' })).resolves.toMatchObject({ status: 'success' })
   })
 })
 

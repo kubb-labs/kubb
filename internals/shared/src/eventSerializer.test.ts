@@ -190,6 +190,16 @@ describe('createEventSerializer', () => {
     })
   })
 
+  it('leaves the credentials out of a URL that a stack quotes', () => {
+    const serializer = createEventSerializer({ debug: true })
+    const error = new TypeError('Cannot fetch https://user:hunter2@example.test/openapi.yaml')
+
+    const event = serializer.toEvent({ type: 'kubb:error', args: [{ error }] })
+
+    expect(event).toMatchObject({ type: 'kubb:message', data: { stack: expect.stringContaining('https://example.test/openapi.yaml') } })
+    expect(event).toMatchObject({ data: { stack: expect.not.stringContaining('hunter2') } })
+  })
+
   it('counts the unchanged files', () => {
     const serializer = createEventSerializer()
     const end = { files: [{}, {}], unchanged: ['a.ts'] } as unknown as KubbHooks['kubb:files:processing:end'][0]

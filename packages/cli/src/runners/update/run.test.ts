@@ -1,7 +1,6 @@
 import { rm } from 'node:fs/promises'
 import { stripVTControlCharacters } from 'node:util'
 import * as clack from '@clack/prompts'
-import { Harness } from '@kubb/core'
 import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
 import { createProject, registryEntry, registryIndex, stubFetch } from '../../__tests__/registryFixture.ts'
 import { PackageManager } from '../../packageManager/packageManager.ts'
@@ -59,7 +58,7 @@ describe('kubb update', () => {
     expect(printed).toContain('Dry run: nothing was installed. Run kubb update to install them.')
     expect(clack.multiselect).not.toHaveBeenCalled()
     expect(install).not.toHaveBeenCalled()
-    expect(Harness.prototype.fetch).toHaveBeenCalledTimes(1)
+    expect(fetch).toHaveBeenCalledTimes(1)
     expect(process.exitCode).toBeUndefined()
   })
 

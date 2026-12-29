@@ -21,11 +21,11 @@ navigation:
 function createKubb(userConfig: UserConfig, options?: KubbOptions): Kubb
 ```
 
-| Option    | Type                  | Does                                                                                                                        |
-| --------- | --------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `hooks`   | `Hookable<KubbHooks>` | Shares one [hook](/docs/6.x/reference/kit/hooks) emitter between builds.                                                    |
-| `signal`  | `AbortSignal`         | Stops the build at the next safe checkpoint.                                                                                |
-| `harness` | `Harness`             | What the input may make Kubb read, from `createHarness`. Wins over the config's [`security`](/docs/6.x/reference/security). |
+| Option   | Type                  | Does                                                                                                                                                       |
+| -------- | --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `hooks`  | `Hookable<KubbHooks>` | Shares one [hook](/docs/6.x/reference/kit/hooks) emitter between builds.                                                                                   |
+| `signal` | `AbortSignal`         | Stops the build at the next safe checkpoint.                                                                                                               |
+| `git`    | `GitInputOptions`     | How Kubb fetches a git `input`. `publicOnly: true` fetches over `https` and from public addresses only. `authorization` sends that `Authorization` header. |
 
 ```typescript [build.ts]
 import { createKubb } from 'kubb'
@@ -71,7 +71,7 @@ if (!result.success) {
 
 ### `Kubb.generate(configs)` {#kubb-generate}
 
-The static `Kubb.generate` from `@kubb/core` runs `.generate()` for every config in a [`defineConfig([...])` array](/docs/6.x/reference/configuration#multiple-configurations-array), as `kubb generate` does. Its second argument takes `hooks`, `signal`, `harness`, `only`, and the `.generate()` options except `throwOnError`.
+The static `Kubb.generate` from `@kubb/core` runs `.generate()` for every config in a [`defineConfig([...])` array](/docs/6.x/reference/configuration#multiple-configurations-array), as `kubb generate` does. Its second argument takes `hooks`, `signal`, `git`, `only`, and the `.generate()` options except `throwOnError`.
 
 It builds and holds one config at a time and yields each `GenerateResult` with its `kubb` instance, for `for await`. A failing config has `success: false` and `error`, what it threw outside its diagnostics, and the others still run. Only an aborted `signal` rejects. Configs with the same [`shared`](/docs/6.x/reference/configuration#shared) path are compared first, and each build writes its shared schemas there. `{ only: index }` builds one config, still compared with the others, and never empties the shared directory.
 

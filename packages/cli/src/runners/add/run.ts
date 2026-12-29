@@ -19,7 +19,7 @@ import { logBlock, logError, logStep, logWarn } from '../../ui/log.ts'
 import { withSpinner } from '../../ui/spinner.ts'
 import { createSummary } from '../../ui/summary.ts'
 import type { Summary } from '../../ui/summary.ts'
-import { fetchRegistryIndex, incompatibility, inDependencyOrder, installSpec, registryUrl, summarize } from '../../utils/registry.ts'
+import { fetchRegistryIndex, incompatibility, inDependencyOrder, installSpec, REGISTRY_URL, summarize } from '../../utils/registry.ts'
 import { exitCodeOf } from '../../utils/exitCode.ts'
 import { confirmEntry, failedEdit, forEachId, pickExtensions, toRegistryIds } from '../extensionCommand.ts'
 import type { StepOptions, StepResult } from '../extensionCommand.ts'
@@ -132,23 +132,13 @@ function importsOf(source: string): Array<string> {
  * The ids picked from the registry extensions the project has not installed, less the ones that ship with `kubb` and
  * the ones that do not support the running Kubb or Node.js version.
  */
-async function pickToAdd({
-  entries,
-  cwd,
-  registry,
-  summary,
-}: {
-  entries: Array<RegistryEntry>
-  cwd: string
-  registry: string
-  summary: Summary
-}): Promise<Array<string>> {
+async function pickToAdd({ entries, cwd, summary }: { entries: Array<RegistryEntry>; cwd: string; summary: Summary }): Promise<Array<string>> {
   if (!entries.length)
     throw new Diagnostics.Error({
       code: Diagnostics.code.registryFailed,
       severity: 'error',
-      message: `The registry at ${registry} lists no extensions.`,
-      help: 'Check that `KUBB_REGISTRY` points at a Kubb registry, or unset it to use https://kubb.dev/registry.',
+      message: `The registry at ${REGISTRY_URL} lists no extensions.`,
+      help: 'Try again later.',
     })
 
   const installed = await readInstalledPackages({ root: cwd })
@@ -455,10 +445,9 @@ export async function run({ ids, configPath, yes, install, dryRun = false }: Add
   logIntro({ title: isInteractiveRun({ yes, dryRun }) ? undefined : styleText('bgCyan', styleText('black', ' Kubb Add ')) })
 
   try {
-    const registry = registryUrl()
     const named = toRegistryIds({ command: 'add', ids, yes })
-    const entries = await withSpinner({ message: 'Reading the registry', promise: fetchRegistryIndex({ registry }) })
-    const picked = named.length ? named : await pickToAdd({ entries, cwd, registry, summary })
+    const entries = await withSpinner({ message: 'Reading the registry', promise: fetchRegistryIndex() })
+    const picked = named.length ? named : await pickToAdd({ entries, cwd, summary })
     const foundConfig = configPath ? path.resolve(configPath) : findConfigFile(cwd)
     const context: AddContext = { entries, foundConfig, cwd, yes, install, dryRun, declined: new Set() }
     await forEachId({

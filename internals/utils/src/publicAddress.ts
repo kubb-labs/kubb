@@ -42,9 +42,8 @@ const privateAddresses = createBlockList()
  * Whether `address` is a routable public IP. Loopback, private, link-local, cloud metadata, and
  * multicast ranges are not, and an IPv4-mapped IPv6 address counts as the IPv4 address it wraps.
  * NAT64, Teredo, and 6to4 addresses are not either, since they can reach a private IPv4 address.
- * Pass `blocked` to replace the ranges.
  */
-export function isPublicAddress(address: string, blocked: net.BlockList = privateAddresses): boolean {
+export function isPublicAddress(address: string): boolean {
   const family = net.isIP(address)
-  return family !== 0 && !blocked.check(address, family === 4 ? 'ipv4' : 'ipv6')
+  return family !== 0 && !privateAddresses.check(address, family === 4 ? 'ipv4' : 'ipv6')
 }

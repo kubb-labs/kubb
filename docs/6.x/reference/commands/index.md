@@ -65,7 +65,6 @@ An npm pin installs as `<package>@<version>`, a GitHub release pin as `github:<o
 | `KUBB_DEBUG`                     | all                           | `1` or `true` adds source maps to stack traces. Slows startup.                                                                          |
 | `CI`                             | all                           | Any value but `false` or `0`, or a provider variable such as `GITHUB_ACTIONS`: plain output, no update check or Studio browser pairing. |
 | `KUBB_HOME`                      | all                           | Folder for update checks, the telemetry setting, and Studio credentials, state, and log. Default: `~/.kubb`.                            |
-| `KUBB_REGISTRY`                  | `init`, extension commands    | Registry URL: `https://`, or `http://` only on `localhost`, `127.0.0.1` or `[::1]`. Default: `https://kubb.dev/registry`.               |
 | `KUBB_TOKEN`                     | `studio build`, `studio push` | CI token for `build`, or an organization API key with `runner:push` for `push`.                                                         |
 | `KUBB_RUNNER_ID`                 | `studio push`                 | Runner that takes the spec without `--runner`.                                                                                          |
 | `KUBB_BUILD_PATH`                | `studio`, `studio build`      | Folder whose `node_modules` holds `@kubb/build` when the project has none. The GitHub Action sets it.                                   |

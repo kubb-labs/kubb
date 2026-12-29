@@ -1,8 +1,8 @@
-import { type Harness, resolveHarness } from './harness/harness.ts'
 import { hash } from 'node:crypto'
 import { resolve } from 'node:path'
 import { memo } from '@internals/utils'
 import { ast, type InputNode, type SchemaNode } from '@kubb/ast'
+import type { GitInputOptions } from './gitInput.ts'
 import type { Hookable } from './hookable.ts'
 import { host } from './host.ts'
 import { inputToAdapterSource, parseAdapterSource } from './input.ts'
@@ -62,12 +62,12 @@ function dropUnsharedRefs({ sharedBy, refsBySpec }: { sharedBy: SharedBy; refsBy
 }
 
 // `undefined` when the spec does not parse: the build parses it again and reports why it failed.
-async function parseSpec({ config, root, harness }: Pick<GroupMember, 'config' | 'root'> & { harness?: Harness }): Promise<InputNode | undefined> {
+async function parseSpec({ config, root, git }: Pick<GroupMember, 'config' | 'root'> & { git?: GitInputOptions }): Promise<InputNode | undefined> {
   try {
     const parsed = await parseAdapterSource({
       adapter: config.adapter!,
       source: inputToAdapterSource({ input: config.input, root }),
-      harness: resolveHarness({ config: { ...config, root }, harness }),
+      git,
     })
     return parsed.node
   } catch {
@@ -110,19 +110,19 @@ async function detectGroup({
   group,
   result,
   conflicts,
-  harness,
+  git,
 }: {
   group: Array<GroupMember>
   result: Array<SharedSchemas | undefined>
   conflicts: Set<string>
-  harness?: Harness
+  git?: GitInputOptions
 }) {
   // Each schema name, with the specs that define it grouped by shape.
   const byName = new Map<string, Map<string, Set<number>>>()
   const refsBySpec: Array<Map<string, ReadonlyArray<string>>> = []
   // Sequential, since configs may share one adapter instance.
   for (const [specIndex, { config, root }] of group.entries()) {
-    const input = await parseSpec({ config, root, harness })
+    const input = await parseSpec({ config, root, git })
     if (!input) {
       // The failing config keeps its previous output, which can still import from the shared directory.
       for (const { index } of group) result[index]!.clean = false
@@ -149,11 +149,11 @@ async function detectGroup({
 export async function detectSharedSchemas({
   configs,
   hooks,
-  harness,
+  git,
 }: {
   configs: Array<UserConfig>
   hooks: Hookable<KubbHooks>
-  harness?: Harness
+  git?: GitInputOptions
 }): Promise<Array<SharedSchemas | undefined>> {
   const groups = new Map<string, Array<GroupMember>>()
   configs.forEach((config, index) => {
@@ -173,7 +173,7 @@ export async function detectSharedSchemas({
       result[index] = { names: [], clean: clean && i === 0, written }
     })
     if (group.length < 2) continue
-    await detectGroup({ group, result, conflicts, harness })
+    await detectGroup({ group, result, conflicts, git })
   }
 
   if (conflicts.size > 0) {

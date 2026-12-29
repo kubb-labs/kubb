@@ -8,7 +8,6 @@ import { x } from 'tinyexec'
 import { Diagnostics } from './diagnostics.ts'
 import { host } from './host.ts'
 import type { DiagnosticError } from './diagnostics.ts'
-import type { Harness } from './harness/harness.ts'
 
 /**
  * A git `input` split into its parts: `git+<repo>#<ref>:<path>`, where `<ref>:` is optional.
@@ -115,32 +114,37 @@ export function gitAuthEnv(env: NodeJS.ProcessEnv, { repo, authorization }: { re
 }
 
 /**
+ * How Kubb fetches a git `input`.
+ */
+export type GitInputOptions = {
+  /**
+   * Fetch only from an https repository on public addresses, and follow no redirect. For a host that runs someone
+   * else's spec.
+   * @default false
+   */
+  publicOnly?: boolean
+  /**
+   * The `Authorization` header to send to the repository.
+   */
+  authorization?: string
+}
+
+/**
  * Fetches one commit of a git repository into a temporary directory with a shallow `git fetch`,
  * so any host and the user's own git credentials work, and relative `$ref` files resolve.
  * Resolves to the spec path on disk, the checkout `dir`, and a `dispose` that deletes the checkout.
  *
  * With `publicOnly`, the repository must be an https URL on public addresses, the fetch connects to
  * the addresses checked, and it does not follow a redirect. `authorization` adds that header to this
- * fetch only, through {@link gitAuthEnv}. With `harness`, an http or https repository on a host its `net`
- * rules refuse throws `KUBB_ACCESS_REFUSED` before anything is fetched.
+ * fetch only, through {@link gitAuthEnv}.
  */
 export async function checkoutGitInput(
   input: string,
   signal?: AbortSignal,
-  { publicOnly = false, authorization, harness }: { publicOnly?: boolean; authorization?: string; harness?: Harness } = {},
+  { publicOnly = false, authorization }: GitInputOptions = {},
 ): Promise<{ path: string; dir: string; dispose: () => Promise<void> }> {
   const { repo, ref, path } = parseGitInput(input)
-  if (harness && /^https?:/i.test(repo) && !harness.allows(repo)) {
-    throw new Diagnostics.Error({
-      code: Diagnostics.code.accessRefused,
-      severity: 'error',
-      message: `Refused the git repository ${redact(repo)}: the \`net\` rules of this run do not allow its host.`,
-      help: 'To allow the host, add it to `net.allow` in `security`.',
-      location: { kind: 'config' },
-    })
-  }
   const authEnv = authorization ? gitAuthEnv(host.env(), { repo, authorization }) : {}
-  const fetchConfig = publicOnly ? await resolvePublicFetchConfig(repo, signal) : []
   const dir = await mkdtemp(join(tmpdir(), 'kubb-git-'))
   const dispose = () => rm(dir, { recursive: true, force: true })
   const specPath = resolve(dir, path)
@@ -154,16 +158,17 @@ export async function checkoutGitInput(
   const label = `${redact(repo)}${ref ? ` at ${ref}` : ''}`
   // A prompt would hang the run, so git fails instead; credential helpers and SSH keys still work.
   const env = { ...host.env(), ...authEnv, GIT_TERMINAL_PROMPT: '0' }
-  // `--end-of-options` keeps a repo or ref that starts with `-` from being read as a git flag.
-  const steps = [
-    ['init', '--quiet'],
-    // Symlinks become plain files, so a link in the repo cannot point the adapter at a file outside it.
-    ['config', 'core.symlinks', 'false'],
-    [...fetchConfig, 'fetch', '--quiet', '--depth', '1', '--end-of-options', repo, ref ?? 'HEAD'],
-    ['checkout', '--quiet', 'FETCH_HEAD'],
-  ]
 
   try {
+    const fetchConfig = publicOnly ? await resolvePublicFetchConfig(repo, signal) : []
+    // `--end-of-options` keeps a repo or ref that starts with `-` from being read as a git flag.
+    const steps = [
+      ['init', '--quiet'],
+      // Symlinks become plain files, so a link in the repo cannot point the adapter at a file outside it.
+      ['config', 'core.symlinks', 'false'],
+      [...fetchConfig, 'fetch', '--quiet', '--depth', '1', '--end-of-options', repo, ref ?? 'HEAD'],
+      ['checkout', '--quiet', 'FETCH_HEAD'],
+    ]
     for (const args of steps) {
       const result = await x('git', args, { nodeOptions: { cwd: dir, env, signal }, throwOnError: false })
       if (result.exitCode !== 0) {
@@ -173,8 +178,9 @@ export async function checkoutGitInput(
     }
   } catch (error) {
     await dispose()
+    signal?.throwIfAborted()
     if (Diagnostics.isError(error)) throw error
-    throw gitError(`Cannot run \`git\` for ${label}: ${getErrorMessage(error)}`, error)
+    throw gitError(`Cannot fetch ${label}: ${getErrorMessage(error)}`, error)
   }
 
   return { path: specPath, dir, dispose }

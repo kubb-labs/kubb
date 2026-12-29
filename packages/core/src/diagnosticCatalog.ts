@@ -73,8 +73,8 @@ const diagnosticCatalog = {
     code: 'KUBB_ACCESS_REFUSED',
     title: 'Access refused',
     cause:
-      'The `security` rules of this run do not allow a local file or a host, most often one that a `$ref` points at. A secret file such as `.env` or a key is always refused. A file outside the project or a host that is not public is refused unless `security` allows it.',
-    fix: 'Inline the schema, or move it to a file inside the project that is not a secret file. When the message says a folder or host is not allowed, add it to `read.allow` or `net.allow`. A deny rule cannot be lifted this way.',
+      'A `$ref` points at a local file this `input` may not read. A URL `input` reads no local file, and a git `input` reads only the files of its own repository.',
+    fix: 'Inline the schema, or serve it from a URL. For a git `input`, you can also add the file to the repository.',
   },
   invalidServerVariable: {
     code: 'KUBB_INVALID_SERVER_VARIABLE',
@@ -298,14 +298,14 @@ const diagnosticCatalog = {
   insecureUrl: {
     code: 'KUBB_INSECURE_URL',
     title: 'Insecure URL',
-    cause: 'A URL that Kubb sends credentials to or installs packages from uses plain `http://` on a host that is not this machine, or has no usable hostname.',
+    cause: 'A URL that Kubb sends credentials to uses plain `http://` on a host that is not this machine, or has no usable hostname.',
     fix: 'Use an `https://` URL. Plain `http://` works only for `localhost`, `127.0.0.1`, or `[::1]`.',
   },
   registryFailed: {
     code: 'KUBB_REGISTRY_FAILED',
     title: 'Registry failed',
     cause: 'The extension registry answered with no usable list of extensions.',
-    fix: 'Check that `KUBB_REGISTRY` points at a Kubb registry, or unset it to use https://kubb.dev/registry.',
+    fix: 'Try again later, and check that https://kubb.dev/registry/index.json opens on your network.',
   },
   moduleNotFound: {
     code: 'KUBB_MODULE_NOT_FOUND',
