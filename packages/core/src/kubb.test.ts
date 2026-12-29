@@ -139,10 +139,12 @@ describe('createKubb', () => {
     expect(inlineFailed).toEqual([expect.objectContaining({ severity: 'error', message: expect.stringMatching(/AddPetStatus404[\s\S]*AddPetStatus500/) })])
   })
 
-  test('fails with KUBB_INVALID_CONFIG when the config still sets the removed parsers', () => {
-    expect(() => createKubb({ ...makeConfig(), parsers: [] } as never, { hooks: new Hookable<KubbHooks>() })).toThrow(
-      expect.objectContaining({ diagnostic: expect.objectContaining({ code: Diagnostics.code.invalidConfig }) }),
-    )
+  test('fails a config that still sets the removed parsers with KUBB_INVALID_CONFIG, and builds the next one', async () => {
+    const [legacy, next] = await Array.fromAsync(Kubb.generate([{ ...makeConfig(), parsers: [] } as never, makeConfig()]))
+
+    expect(legacy?.success).toBe(false)
+    expect(legacy?.diagnostics).toContainEqual(expect.objectContaining({ code: Diagnostics.code.invalidConfig, message: expect.stringContaining('`parsers` was removed') }))
+    expect(next?.success).toBe(true)
   })
 
   it('fails the build when settle rejects with a warning', async () => {

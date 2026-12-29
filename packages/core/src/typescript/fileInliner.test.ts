@@ -350,12 +350,14 @@ describe('FileInliner', () => {
     ])
   })
 
-  it('leaves a file with another extension as it is', () => {
+  it('leaves a file no target reads as it is, and reports it', () => {
     const file = clientFile('const options: AddPetOptions = client()', { baseName: 'addPet.tsx', path: '/gen/clients/addPet.tsx' })
     const { files, virtualPaths, problems } = inline([operationFile, file])
 
     expect(files).toEqual([])
     expect(virtualPaths).toEqual(['/gen/models/pet/AddPet.ts'])
-    expect(problems).toEqual([])
+    expect(problems).toEqual([
+      { path: '/gen/clients/addPet.tsx', message: '".tsx" files cannot hold inline sources. Kubb inlines .ts, .js, .tsx and .jsx files.' },
+    ])
   })
 })

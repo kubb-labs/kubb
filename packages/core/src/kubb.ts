@@ -16,17 +16,6 @@ import { runOutputPasses, type RunOutputPassesOptions } from './output/runOutput
 import { getOutputDir, getSharedDir } from './outputPaths.ts'
 
 function resolveConfig(userConfig: UserConfig): Config {
-  // Removed in Kubb 6: a JavaScript config, or one cast past the types, can still pass it.
-  if ('parsers' in userConfig) {
-    throw new Diagnostics.Error({
-      code: Diagnostics.code.invalidConfig,
-      severity: 'error',
-      message: '`parsers` was removed. Kubb prints TypeScript and TSX itself.',
-      help: "Remove `parsers` and its `@kubb/parser-ts` import from kubb.config.ts. To keep the `extension` option, move it to `output.extension`, such as `output: { extension: { '.ts': '.js' } }`.",
-      location: { kind: 'config' },
-    })
-  }
-
   return {
     ...userConfig,
     root: userConfig.root || host.cwd(),
@@ -39,6 +28,21 @@ function resolveConfig(userConfig: UserConfig): Config {
     storage: userConfig.storage ?? fsStorage(),
     plugins: userConfig.plugins ?? [],
   }
+}
+
+// The first problem that stops `config` from building. A removed option is checked first, so its own help shows.
+function findConfigError(config: Config): DiagnosticError | undefined {
+  if ('parsers' in config) {
+    return new Diagnostics.Error({
+      code: Diagnostics.code.invalidConfig,
+      severity: 'error',
+      message: '`parsers` was removed. Kubb prints TypeScript and TSX itself.',
+      help: "Remove `parsers` and its `@kubb/parser-ts` import from kubb.config.ts. To keep the `extension` option, move it to `output.extension`, such as `output: { extension: { '.ts': '.js' } }`.",
+      location: { kind: 'config' },
+    })
+  }
+  const problem = configProblem(config.output)
+  return problem ? invalidConfigError(problem) : undefined
 }
 
 function invalidConfigError(message: string): DiagnosticError {
@@ -260,7 +264,7 @@ export class Kubb {
    */
   static async isUpToDate(userConfig: UserConfig): Promise<boolean> {
     const config = resolveConfig(userConfig)
-    if (configProblem(config.output)) return false
+    if (findConfigError(config)) return false
     // `postGenerate` commands can do anything, so a run that skips them is not the same run.
     if (!writesToDisk(config.storage) || config.output.postGenerate?.length) return false
 
@@ -312,8 +316,8 @@ export class Kubb {
     // A second setup replaces the driver, so the old one's plugin listeners must go first.
     this.dispose()
     const config = this.config
-    const problem = configProblem(config.output)
-    if (problem) throw invalidConfigError(problem)
+    const error = findConfigError(config)
+    if (error) throw error
     const lockfile = await openLockfile({ config, enabled: usesLockfile })
 
     const cleanPaths = resolveCleanPaths({ config, cleanShared: Boolean(this.#sharedSchemas?.clean) })
@@ -413,9 +417,9 @@ export class Kubb {
     const hrStart = process.hrtime()
 
     // Checked before `kubb:generation:start`, since its listeners, such as the CLI summary, read `output.path`.
-    const problem = configProblem(config.output)
-    if (problem) {
-      const { diagnostic } = invalidConfigError(problem)
+    const error = findConfigError(config)
+    if (error) {
+      const { diagnostic } = error
       await Diagnostics.emit(hooks, diagnostic)
       return { success: false, files: [], diagnostics: [diagnostic], input: null, document: null }
     }

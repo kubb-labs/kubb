@@ -200,15 +200,15 @@ Writes no banner.
 :::field{type="Record<string, string>"}
 The extension written on relative `import` and `export` specifiers. Each key is the extension of a generated file, and its value is the extension its relative specifiers get. `''` drops it. Package specifiers and file names on disk never change. Default: `{ '.ts': '' }`.
 
-| Value                     | Writes              | Use it when                                                                                   |
-| ------------------------- | ------------------- | --------------------------------------------------------------------------------------------- |
-| `{ '.ts': '' }` (default) | `import './api'`    | A bundler or `moduleResolution: 'bundler'` resolves the files.                                |
-| `{ '.ts': '.js' }`        | `import './api.js'` | You compile the output to ESM JavaScript.                                                     |
-| `{ '.ts': '.ts' }`        | `import './api.ts'` | Node.js runs the `.ts` files directly, or you compile with `rewriteRelativeImportExtensions`. |
+| Value                     | Writes                           | Use it when                                                                                   |
+| ------------------------- | -------------------------------- | --------------------------------------------------------------------------------------------- |
+| `{ '.ts': '' }` (default) | `import { api } from './api'`    | A bundler or `moduleResolution: 'bundler'` resolves the files.                                |
+| `{ '.ts': '.js' }`        | `import { api } from './api.js'` | You compile the output to ESM JavaScript.                                                     |
+| `{ '.ts': '.ts' }`        | `import { api } from './api.ts'` | Node.js runs the `.ts` files directly, or you compile with `rewriteRelativeImportExtensions`. |
 
 One map covers every file. Add a `.tsx` key for `.tsx` files, such as `{ '.ts': '.js', '.tsx': '.js' }`. Specifiers in a file whose extension has no key lose their extension, and a relative specifier without an extension stays unchanged.
 
-The map also applies to the templates a plugin copies into the output, such as the `.kubb/` files of [`@kubb/plugin-fetch`](/extensions/kubb-labs/plugin-fetch).
+The map also applies to the templates a plugin copies into the output, such as the `.kubb/` files of [`@kubb/plugin-fetch`](/extensions/kubb-labs/plugin-fetch). In a copied template, Kubb rewrites the leading `import` and `export … from` statements. A side-effect import such as `import './setup.ts'`, an import with attributes, and every statement after one of them stay as written, so the template keeps its evaluation order.
 :::
 
 ### `shared`

@@ -69,6 +69,12 @@ export class FileInliner {
     const virtual = new Map(files.filter(FileInliner.isInline).map((file) => [file.path, file]))
     const result: InlineResult = { files: [], virtualPaths: [...virtual.keys()], problems: [] }
 
+    // No target reads this file, so what it imports from a virtual file would be left unresolved once that file is dropped.
+    for (const file of files) {
+      if (this.#targets.some(({ match }) => match(file)) || virtual.has(file.path) || !file.imports.some((imp) => virtual.has(imp.path))) continue
+      result.problems.push({ path: file.path, message: `"${file.extname}" files cannot hold inline sources. Kubb inlines .ts, .js, .tsx and .jsx files.` })
+    }
+
     for (const { lang, match } of this.#targets) {
       // Shared by every file of the language, so each virtual body is read once per run.
       const definitions = createDefinitions({ virtual, lang })

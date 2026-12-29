@@ -35,7 +35,15 @@ const writer: Plugin = {
   name: 'writer',
   hooks: {
     'kubb:plugin:setup'(ctx) {
-      for (const baseName of ['a.txt', 'b.json'] as const) ctx.injectFile({ baseName, path: `/gen/${baseName}`, sources: [], imports: [], exports: [] })
+      for (const baseName of ['a.txt', 'b.json'] as const) {
+        ctx.injectFile({
+          baseName,
+          path: `/gen/${baseName}`,
+          sources: [ast.factory.createSource({ nodes: [ast.factory.createText(baseName)] })],
+          imports: [],
+          exports: [],
+        })
+      }
     },
   },
 }
@@ -52,7 +60,7 @@ describe('extensions defined with build', () => {
       storage,
     }).safeBuild()
 
-    await expect(storage.readItem('/gen/a.txt')).resolves.toBeDefined()
+    await expect(storage.readItem('/gen/a.txt')).resolves.toBe('a.txt')
     expect(diagnostics.filter(Diagnostics.isProblem)).toStrictEqual([
       {
         code: 'KUBB_DEPRECATED',

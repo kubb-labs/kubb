@@ -94,6 +94,16 @@ describe('inline', () => {
     expect(problems).toEqual([])
     expect(files.map((file) => file.sources.map(printSource))).toEqual([['let pet: ({ id: number })']])
   })
+
+  it('reports a file it cannot inline into, such as a .vue file', () => {
+    const component = createFile({ ...client, baseName: 'Pet.vue', path: '/gen/components/Pet.vue' })
+    const { files, problems } = createFileInliner().inline([models, component])
+
+    expect(files).toEqual([])
+    expect(problems).toEqual([
+      { path: '/gen/components/Pet.vue', message: '".vue" files cannot hold inline sources. Kubb inlines .ts, .js, .tsx and .jsx files.' },
+    ])
+  })
 })
 
 describe('FileInliner', () => {
