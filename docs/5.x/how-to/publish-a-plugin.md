@@ -1,7 +1,7 @@
 ---
 layout: doc
 title: Publish a plugin - npm and the Kubb registry
-description: Package a Kubb plugin with a kubb-extension.json manifest and docs, publish it to npm or a GitHub release, and submit it to the Kubb registry.
+description: Package a Kubb plugin with a kubb-extension.json manifest and docs, publish it to npm or a GitHub release, and list it in the Kubb registry with a GitHub topic.
 outline: [2, 3]
 order: 4
 navigation:
@@ -157,7 +157,15 @@ npm publish --access public
 
 ## Submit to the registry {#submit-to-the-registry}
 
-Open a [submission issue](https://github.com/kubb-labs/registry/issues/new?template=submit-extension.yml) and enter one of these in **Source**:
+Add the `kubb-extension` topic to your public GitHub repository:
+
+```shell
+gh repo edit --add-topic kubb-extension
+```
+
+Each day, the registry opens one review pull request for a tagged folder that holds `kubb-extension.json` and `package.json` and isn't listed yet. A monorepo's other packages follow on the next days. The reviewer adds categories.
+
+To pin a version, or when you can't set topics on the repository, open a [submission issue](https://github.com/kubb-labs/registry/issues/new?template=submit-extension.yml) instead and enter one of these in **Source**:
 
 | You have                                      | Enter                                                              |
 | --------------------------------------------- | ------------------------------------------------------------------ |
@@ -167,9 +175,9 @@ Open a [submission issue](https://github.com/kubb-labs/registry/issues/new?templ
 
 In **Categories**, tick each that fits. The first is the main one.
 
-Within minutes, a workflow opens a review pull request and links it on your issue. If it reports a problem, fix it and edit the issue. Your id is `<owner>/<slug>`.
+Within minutes, a workflow opens a review pull request and links it on your issue. If it reports a problem, fix it and edit the issue. Either way, your id is `<owner>/<slug>`.
 
-Checks [validate the record and the docs](/docs/5.x/reference/kit/manifest#manifest-validation) and load your extension with install scripts off, then a maintainer reviews it against [`REVIEW.md`](https://github.com/kubb-labs/registry/blob/main/REVIEW.md). For changes, publish a fixed version and reply in the pull request, since editing the issue no longer resubmits. Within minutes of the merge, users run `kubb add acme/kubb-plugin-example`.
+Checks [validate the record and the docs](/docs/5.x/reference/kit/manifest#manifest-validation) and load your extension with install scripts off, then a maintainer reviews it against [`REVIEW.md`](https://github.com/kubb-labs/registry/blob/main/REVIEW.md). For changes, publish a fixed version and reply in the pull request, since editing the issue or the topics no longer resubmits. Within minutes of the merge, users run `kubb add acme/kubb-plugin-example`.
 
 ::
 
