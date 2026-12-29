@@ -121,7 +121,7 @@ it('emits an operation comment', async () => {
     input: './petStore.yaml',
     output: { path: './gen', write: false },
     plugins: [pluginExample()],
-  }).build()
+  }).generate()
 
   const file = files.find((file) => file.baseName === 'listPets.ts')
   expect(file?.text).toContain('/pets')

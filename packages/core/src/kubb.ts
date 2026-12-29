@@ -7,7 +7,7 @@ import { detectSharedSchemas, type SharedSchemas } from './detectSharedSchemas.t
 import { serializeConfig, hashInputs, outputToolPackages, type LockfileInputs } from './lockfileInputs.ts'
 import { Driver } from './driver.ts'
 import { createLockfile, type Lockfile } from './lockfile.ts'
-import type { BuildOutput, Config, GeneratedFile, KubbGenerationEndContext, KubbHooks, UserConfig } from './types.ts'
+import type { Config, GeneratedFile, KubbGenerationEndContext, KubbHooks, UserConfig } from './types.ts'
 import type { Harness } from './harness/harness.ts'
 import { Hookable } from './hookable.ts'
 import { runOutputPasses, type RunOutputPassesOptions } from './output/runOutputPasses.ts'
@@ -123,6 +123,19 @@ async function reportSkippedPasses({ config, hooks }: { config: Config; hooks: H
   return [diagnostic]
 }
 
+function toFailedBuild(errors: Array<unknown>): BuildResult {
+  return { files: [], diagnostics: errors.map((error) => Diagnostics.from(error)), input: null, document: null }
+}
+
+function toBuildError(diagnostics: Array<Diagnostic>): AggregateError {
+  const errors = diagnostics
+    .filter(Diagnostics.isProblem)
+    .filter((diagnostic) => diagnostic.severity === 'error')
+    .map((diagnostic) => new Diagnostics.Error(diagnostic))
+
+  return new AggregateError(errors, `Build failed with ${errors.length} ${errors.length === 1 ? 'error' : 'errors'}`)
+}
+
 export type KubbOptions = {
   /**
    * Receives Kubb lifecycle hooks for the run.
@@ -139,7 +152,7 @@ export type KubbOptions = {
 }
 
 export type GenerateConfigsOptions = Pick<KubbOptions, 'hooks' | 'signal' | 'harness'> &
-  GenerateOptions & {
+  Omit<GenerateOptions, 'throwOnError'> & {
     /**
      * Index of the one config to build. It is still compared with the others, but never empties the directory they share.
      */
@@ -175,6 +188,12 @@ export type GenerateOptions = {
    * @default true
    */
   lockfile?: boolean
+  /**
+   * Set to `false` to get a failed run back as a result with `success: false`, instead of a thrown error.
+   *
+   * @default true
+   */
+  throwOnError?: boolean
 }
 
 /**
@@ -197,32 +216,39 @@ export type GenerateResult = {
    * The parsed spec the build generated from, `null` when the build failed before parsing.
    */
   input: InputNode | null
-  /** The source document the adapter parsed `input` from, such as the bundled OpenAPI document, or `null` without one. */
+  /**
+   * The source document the adapter parsed `input` from, such as the bundled OpenAPI document, or `null` without one.
+   */
   document: unknown
+  /**
+   * The files and URLs the adapter read for this build's spec, such as the ones external `$ref`s point at.
+   * `undefined` when the adapter does not track them or nothing was parsed.
+   */
+  sources?: Array<string>
 }
+
+type BuildResult = Omit<GenerateResult, 'success'>
 
 /**
  * Kubb code-generation instance bound to a single config entry. Resolves the user
  * config in the constructor, so `config` is available right away, and shares `hooks` across
- * builds. `driver` exists from `setup()` until the build ends: every build disposes it, so read
- * the result of `build()` or `safeBuild()` instead.
+ * runs. `generate()` is the one way to run it.
  *
  * `createKubb` takes a plain config object (the shape `defineConfig` produces),
  * not a fluent builder.
  *
- * Attach hook listeners to `.hooks` before calling `setup()` or `build()`.
+ * Attach hook listeners to `.hooks` before calling `generate()`.
  *
  * @example
  * ```ts
  * const kubb = createKubb(userConfig)
  * kubb.hooks.hook('kubb:plugin:end', ({ plugin, duration }) => console.log(plugin.name, duration))
- * const { files, diagnostics } = await kubb.safeBuild()
+ * const { files } = await kubb.generate()
  * ```
  */
 export class Kubb {
   readonly hooks: Hookable<KubbHooks>
   readonly config: Config
-  #driver: Driver | null = null
   #lockfile: Lockfile | null = null
   #cleanPaths: Array<string> = []
   readonly #signal: AbortSignal | undefined
@@ -273,7 +299,7 @@ export class Kubb {
       // A config built on its own must not empty the directory the others share.
       kubb.#sharedSchemas = only === undefined ? detected : detected && { ...detected, clean: false }
       try {
-        yield { ...(await kubb.generate({ processOutput, force, lockfile })), kubb }
+        yield { ...(await kubb.generate({ processOutput, force, lockfile, throwOnError: false })), kubb }
       } catch (error) {
         if (signal?.aborted) throw error
         yield { success: false, files: [], diagnostics: [Diagnostics.from(error)], input: null, document: null, kubb, error }
@@ -281,23 +307,10 @@ export class Kubb {
     }
   }
 
-  get driver(): Driver {
-    if (!this.#driver)
-      throw new Diagnostics.Error({ code: Diagnostics.code.internalError, severity: 'error', message: '[kubb] setup() must be called before accessing driver' })
-    return this.#driver
-  }
-
-  /**
-   * Initializes the driver. `build()` calls this automatically. `lockfile: false` leaves `kubb-lock.json` unread.
-   */
-  async setup({ lockfile: usesLockfile }: Pick<GenerateOptions, 'lockfile'> = {}): Promise<void> {
+  async #setup({ lockfile: usesLockfile }: Pick<GenerateOptions, 'lockfile'>): Promise<Driver> {
     const signal = this.#signal
     signal?.throwIfAborted()
-    // A second setup replaces the driver, so the old one's plugin listeners must go first.
-    this.dispose()
     const config = this.config
-    const error = findConfigError(config)
-    if (error) throw error
     const lockfile = await openLockfile({ config, enabled: usesLockfile })
 
     const cleanPaths = resolveCleanPaths({ config, cleanShared: Boolean(this.#sharedSchemas?.clean) })
@@ -314,80 +327,71 @@ export class Kubb {
     })
     await driver.setup()
 
-    this.#driver = driver
     this.#lockfile = lockfile ?? null
     this.#cleanPaths = cleanPaths
+
+    return driver
   }
 
-  /**
-   * Runs the full pipeline and throws on any plugin error.
-   * Automatically calls `setup()` if needed.
-   */
-  async build(): Promise<BuildOutput> {
-    const out = await this.safeBuild()
-    if (Diagnostics.hasError(out.diagnostics)) {
-      const errors = out.diagnostics
-        .filter(Diagnostics.isProblem)
-        .filter((diagnostic) => diagnostic.severity === 'error')
-        .map((diagnostic) => diagnostic.cause ?? new Diagnostics.Error(diagnostic))
-      throw new AggregateError(errors, `Build failed with ${errors.length} ${errors.length === 1 ? 'error' : 'errors'}`)
-    }
-    return out
-  }
-
-  /**
-   * Runs the full pipeline and captures errors in `BuildOutput` instead of throwing.
-   * Automatically calls `setup()` if needed. This is the canonical call: it never throws on
-   * plugin errors, so callers stay in control of how failures surface.
-   */
-  async safeBuild(): Promise<BuildOutput> {
-    this.#signal?.throwIfAborted()
-    if (!this.#driver) await this.setup()
-    using self = this
-    const driver = self.driver
-    const { diagnostics, files } = await driver.run()
-
-    return {
-      diagnostics,
-      files,
-      input: driver.input?.node ?? null,
-      document: driver.input?.document ?? null,
-      sources: driver.input?.sources,
-    }
-  }
-
-  // Runs setup and then `kubb:setup:end` even when setup failed, so a listener that opened a phase on
-  // start can close it. Every error becomes a diagnostic, so a listener's failure never hides the
-  // setup's, and the summary still gets a failed `kubb:generation:end` for this config.
-  async #setupAndBuild({ lockfile }: { lockfile?: boolean }): Promise<Pick<BuildOutput, 'files' | 'diagnostics' | 'input' | 'document' | 'sources'>> {
+  // Sets up a driver, runs it, and releases it. `kubb:setup:end` fires even when setup failed, so a listener
+  // that opened a phase on start can close it. Every error becomes a diagnostic, so a listener's failure never
+  // hides the setup's, and the summary still gets a failed `kubb:generation:end` for this config.
+  async #build({ lockfile }: Pick<GenerateOptions, 'lockfile'>): Promise<BuildResult> {
     const signal = this.#signal
     try {
       await this.hooks.callHook('kubb:setup:start')
       const failures: Array<unknown> = []
-      await this.setup({ lockfile }).catch((error: unknown) => void failures.push(error))
+      using driver = await this.#setup({ lockfile }).catch((error: unknown) => {
+        failures.push(error)
+
+        return null
+      })
       await Promise.resolve(this.hooks.callHook('kubb:setup:end')).catch((error: unknown) => void failures.push(error))
-      if (!failures.length) return await this.safeBuild()
+
+      if (driver && !failures.length) return await this.#run(driver)
       if (signal?.aborted) throw failures[0]
-      return { files: [], diagnostics: failures.map((failure) => Diagnostics.from(failure)), input: null, document: null }
+
+      return toFailedBuild(failures)
     } catch (caughtError) {
       if (signal?.aborted) throw caughtError
-      return { files: [], diagnostics: [Diagnostics.from(caughtError)], input: null, document: null }
+
+      return toFailedBuild([caughtError])
     }
   }
 
+  async #run(driver: Driver): Promise<BuildResult> {
+    this.#signal?.throwIfAborted()
+    const { diagnostics, files } = await driver.run()
+    const input = driver.input
+
+    return { diagnostics, files, input: input?.node ?? null, document: input?.document ?? null, sources: input?.sources }
+  }
+
   /**
-   * Run one build and its output passes end to end, emitting the surrounding `kubb:generation:*`
-   * hooks. Never throws on a build error: the outcome comes back in {@link GenerateResult} so the
-   * host decides how failures surface. Telemetry and progress narration stay with the host, which
-   * reads the result and subscribes to the `kubb:*` hooks.
+   * Runs one build and its output passes, and fires the `kubb:generation:*` hooks around them.
+   * A failed run throws one `AggregateError`, whose `errors` hold a {@link Diagnostics.Error} per
+   * error diagnostic. Set `throwOnError` to `false` to read the failure from the result instead,
+   * as `success: false` with its `diagnostics`.
    *
    * @example
    * ```ts
-   * const result = await createKubb(config, { hooks }).generate()
+   * const { files } = await createKubb(config).generate()
+   * ```
+   *
+   * @example Read a failure instead of catching it
+   * ```ts
+   * const result = await createKubb(config, { hooks }).generate({ throwOnError: false })
    * if (!result.success) process.exitCode = 1
    * ```
    */
-  async generate(options: GenerateOptions = {}): Promise<GenerateResult> {
+  async generate({ throwOnError = true, ...options }: GenerateOptions = {}): Promise<GenerateResult> {
+    const result = await this.#generate(options)
+    if (throwOnError && !result.success) throw toBuildError(result.diagnostics)
+
+    return result
+  }
+
+  async #generate(options: Omit<GenerateOptions, 'throwOnError'>): Promise<GenerateResult> {
     const signal = this.#signal
     signal?.throwIfAborted()
     const { hooks, config } = this
@@ -406,14 +410,14 @@ export class Kubb {
     // Serialized before the build, so the text equals what `isUpToDate` serializes on the next run.
     const configText = serializeConfig(config)
 
-    const { files, diagnostics, input, document, sources } = await this.#setupAndBuild({ lockfile: options.lockfile })
+    const { files, diagnostics, input, document, sources } = await this.#build({ lockfile: options.lockfile })
     signal?.throwIfAborted()
 
     await this.#emitProblems(diagnostics)
 
     if (Diagnostics.hasError(diagnostics)) {
       await this.#end({ config, files, diagnostics, filesCreated: files.length, status: 'failed', hrStart })
-      return { success: false, files, diagnostics, input, document }
+      return { success: false, files, diagnostics, input, document, sources }
     }
 
     const inputs = await this.#hashInputs({ configText, since: startedAt, sources })
@@ -436,7 +440,7 @@ export class Kubb {
       hrStart,
     })
 
-    return { success: !failed, files, diagnostics: finalDiagnostics, input, document }
+    return { success: !failed, files, diagnostics: finalDiagnostics, input, document, sources }
   }
 
   // Surface every problem on the hooks. `performance` diagnostics feed the summary, not the
@@ -499,16 +503,6 @@ export class Kubb {
       warnings,
     })
   }
-
-  dispose(): void {
-    this.#driver?.dispose()
-    // The next build sets up a fresh driver: a released one has no spec and would build nothing.
-    this.#driver = null
-  }
-
-  [Symbol.dispose](): void {
-    this.dispose()
-  }
 }
 
 /**
@@ -528,7 +522,7 @@ export class Kubb {
  *   plugins: [pluginTs()],
  * })
  *
- * await kubb.build()
+ * await kubb.generate()
  * ```
  */
 export function createKubb(userConfig: UserConfig, options: KubbOptions = {}): Kubb {

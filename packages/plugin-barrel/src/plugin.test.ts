@@ -74,7 +74,7 @@ async function build({
     plugins: [...plugins, pluginBarrel()] as unknown as Array<Plugin>,
   } satisfies Config
 
-  const { files, diagnostics } = await createKubb(config).build()
+  const { files, diagnostics } = await createKubb(config).generate()
 
   const rootExportNames = files
     .find((file) => file.path === '/workspace/src/gen/index.ts')
