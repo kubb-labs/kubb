@@ -35,7 +35,7 @@ const kubb = createKubb({ input: './petStore.yaml', output: { path: './gen' }, p
 const { files } = await kubb.generate()
 ```
 
-`generate()` throws when the run fails. The error is an `AggregateError`, and each entry of its `errors` is a `Diagnostics.Error` with the `diagnostic` that failed. Pass `throwOnError: false` to read the failure from the result instead:
+`generate()` throws an `AggregateError` when the run fails. Each entry of its `errors` is a `Diagnostics.Error` with the `diagnostic` that failed. Pass `throwOnError: false` to read the failure from the result:
 
 ```typescript [build.ts]
 const result = await kubb.generate({ throwOnError: false })
@@ -47,16 +47,16 @@ if (!result.success) {
 ```
 
 > [!NOTE]
-> `throwOnError` covers a build that ends with errors. An aborted `signal` rejects with its reason whatever `throwOnError` is, and so does a `kubb:generation:start` or `kubb:generation:end` listener that throws.
+> An aborted `signal` and a `kubb:generation:*` listener that throws reject `generate()`, whatever `throwOnError` is.
 
 `createKubb` from `@kubb/core` skips the `defineConfig` defaults, including the adapter, so only it runs without one, in plugin-only mode. A config with an adapter without `input` stops with [`KUBB_INPUT_REQUIRED`](/docs/6.x/reference/diagnostics#kubb-input-required).
 
 ### `Kubb` instance members
 
-| Member              | Type                                    | Description                                                                                                                                           |
-| ------------------- | --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `.generate()`       | `(options?) => Promise<GenerateResult>` | Runs the `kubb:generation:*` and `kubb:setup:*` hooks, the build, and the output passes. Throws when the run fails, unless `throwOnError` is `false`. |
-| `.hooks`, `.config` | `Hookable<KubbHooks>`, `Config`         | Read-only. The hook emitter (call `.hook(name, handler)` before `.generate()`) and the resolved config.                                               |
+| Member              | Type                                    | Description                                                                                             |
+| ------------------- | --------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `.generate()`       | `(options?) => Promise<GenerateResult>` | Runs the `kubb:generation:*` and `kubb:setup:*` hooks, the build, and the output passes.                |
+| `.hooks`, `.config` | `Hookable<KubbHooks>`, `Config`         | Read-only. The hook emitter (call `.hook(name, handler)` before `.generate()`) and the resolved config. |
 
 `.generate()` options:
 
@@ -67,13 +67,13 @@ if (!result.success) {
 | `force`         | `boolean`  | Runs `output.format` and `output.lint` even when no file changed.                      |
 | `lockfile`      | `boolean`  | `false` skips `kubb-lock.json`. Default: `true`.                                       |
 
-`.generate()` fails with [`KUBB_INVALID_CONFIG`](/docs/6.x/reference/diagnostics#kubb-invalid-config) for a config without `output.path` or with an unknown `output.format` or `output.lint` tool. `assertValidConfig(config)` from `kubb/kit` runs the same check on its own.
+`.generate()` fails with [`KUBB_INVALID_CONFIG`](/docs/6.x/reference/diagnostics#kubb-invalid-config) for a config without `output.path` or with an unknown `output.format` or `output.lint` tool. `assertValidConfig(config)` from `kubb/kit` runs the same check.
 
 ### `Kubb.generate(configs)` {#kubb-generate}
 
 The static `Kubb.generate` from `@kubb/core` runs `.generate()` for every config in a [`defineConfig([...])` array](/docs/6.x/reference/configuration#multiple-configurations-array), as `kubb generate` does. Its second argument takes `hooks`, `signal`, `harness`, `only`, and the `.generate()` options except `throwOnError`.
 
-It builds and holds one config at a time and yields each `GenerateResult` with its `kubb` instance, for `for await`. It does not throw for a failing config. That config has `success: false` and `error`, what it threw outside its diagnostics, and the others still run. Only an aborted `signal` rejects. Configs with the same [`shared`](/docs/6.x/reference/configuration#shared) path are compared first, and each build writes its shared schemas there. `{ only: index }` builds one config, still compared with the others, and never empties the shared directory.
+It builds and holds one config at a time and yields each `GenerateResult` with its `kubb` instance, for `for await`. A failing config has `success: false` and `error`, what it threw outside its diagnostics, and the others still run. Only an aborted `signal` rejects. Configs with the same [`shared`](/docs/6.x/reference/configuration#shared) path are compared first, and each build writes its shared schemas there. `{ only: index }` builds one config, still compared with the others, and never empties the shared directory.
 
 ### `GenerateResult` fields {#generateresult-fields}
 

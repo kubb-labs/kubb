@@ -18,7 +18,7 @@ Each build phase fires a `kubb:*` hook on one emitter, typed by `KubbHooks`, and
 
 ## Listening
 
-Add a listener before `build()` with `kubb.hooks.hook(name, handler)` on a [`createKubb`](/docs/6.x/reference/kit/engine#createkubb) instance. It returns a remover.
+Add a listener before `generate()` with `kubb.hooks.hook(name, handler)` on a [`createKubb`](/docs/6.x/reference/kit/engine#createkubb) instance. It returns a remover.
 
 ```ts
 kubb.hooks.hook('kubb:plugin:end', ({ plugin, duration }) => {
@@ -46,7 +46,7 @@ kubb.hooks.hook('kubb:plugin:end', ({ plugin, duration }) => {
 
 ## Build pipeline
 
-`.generate()` fires these hooks after `kubb:setup:end`, and before the output passes.
+`.generate()` fires these hooks after `kubb:setup:end` and before the output passes.
 
 | Hook                                                       | Payload                                                               | Fires                                                                                           |
 | ---------------------------------------------------------- | --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |

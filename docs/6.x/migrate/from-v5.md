@@ -146,7 +146,7 @@ Replace `memoryStorage()` with [`output.write: false`](/docs/6.x/reference/confi
 
 ## Run a build from code {#run-a-build-from-code}
 
-`generate()` is the one way to run a build from code, and it throws when the run fails. `build()` and `safeBuild()` are gone:
+`generate()` is the one way to run a build from code, and it throws when the run fails:
 
 | Removed                                         | Use instead                                                    |
 | ----------------------------------------------- | -------------------------------------------------------------- |
@@ -163,11 +163,11 @@ Replace `memoryStorage()` with [`output.write: false`](/docs/6.x/reference/confi
 + if (!success) process.exitCode = 1
 ```
 
-- In v5, `generate()` returned `success: false` for a failed run. It now throws an `AggregateError`, and each entry of its `errors` is a `Diagnostics.Error` with the `diagnostic` that failed. Pass `throwOnError: false` to keep reading `success` and `diagnostics`.
-- `generate()` does more than `build()` and `safeBuild()` did in a run that writes. It runs `output.format`, `output.lint`, and `output.postGenerate`, and it writes [`kubb-lock.json`](/docs/6.x/reference/commands/generate#kubb-lock). Pass `lockfile: false` to skip the lockfile.
-- `generate()` fires the [`kubb:generation:*` and `kubb:setup:*` hooks](/docs/6.x/reference/kit/hooks#generation-run), which `build()` and `safeBuild()` did not.
-- A setup failure, such as a plugin that needs a newer Kubb, rejected `build()` and `safeBuild()` with that one error. `generate()` reports it as an error diagnostic of the run, like any other.
-- [`Kubb.generate(configs)`](/docs/6.x/reference/kit/engine#kubb-generate) is unchanged. It yields one result per config and does not throw for a failed config.
+- In v5, `generate()` returned `success: false` for a failed run. It now throws an `AggregateError` of `Diagnostics.Error` entries, unless you pass `throwOnError: false`.
+- Unlike `build()` and `safeBuild()`, `generate()` runs `output.format`, `output.lint`, and `output.postGenerate`, and writes [`kubb-lock.json`](/docs/6.x/reference/commands/generate#kubb-lock). Pass `lockfile: false` to skip the lockfile.
+- `generate()` also fires the [`kubb:generation:*` and `kubb:setup:*` hooks](/docs/6.x/reference/kit/hooks#generation-run). A `kubb:generation:*` listener that throws rejects `generate()`, even with `throwOnError: false`.
+- A setup failure, such as a plugin that needs a newer Kubb, is now an error diagnostic of the run, like any other.
+- [`Kubb.generate(configs)`](/docs/6.x/reference/kit/engine#kubb-generate) still yields one result per config and does not throw for a failed config.
 
 ## Docker runner {#docker-runner}
 
