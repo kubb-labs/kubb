@@ -124,7 +124,6 @@ type StoredFile = { file: GeneratedFile; written: boolean; stored: string | null
  * is what the file held before the write.
  */
 async function writeChanged({ lockfile, file, source, signal, cleaned }: StoreOptions): Promise<StoredFile> {
-  signal?.throwIfAborted()
   const stored = cleaned?.some((dir) => isPathInside(file.path, dir)) ? null : await readIfExists(file.path)
   // Every generated file goes into the lockfile, also one this run leaves as it is.
   lockfile?.add({ key: file.path, source })
@@ -141,8 +140,7 @@ async function writeChanged({ lockfile, file, source, signal, cleaned }: StoreOp
  * Stands in for {@link writeChanged} when `output.write` is `false`: touches no file, and the
  * returned file carries `source` as its `text`.
  */
-async function keepText({ file, source, signal }: StoreOptions): Promise<StoredFile> {
-  signal?.throwIfAborted()
+async function keepText({ file, source }: StoreOptions): Promise<StoredFile> {
   return { file: { ...file, text: source }, written: true, stored: null }
 }
 
@@ -357,6 +355,7 @@ export class FileManager {
       run: async (file, index) => {
         signal?.throwIfAborted()
         const source = await this.parse(file, { extension: extension ?? config?.output.extension })
+        signal?.throwIfAborted()
         if (source) {
           if (shared && isPathInside(file.path, shared.path)) {
             // A digest, so a run does not hold every shared file's source until its last config has built.

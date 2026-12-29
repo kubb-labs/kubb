@@ -271,15 +271,18 @@ describe('FileManager', () => {
       expect(readFileSync(file, 'utf8')).toBe('/* a */\n')
     })
 
-    it('rejects when the run is canceled while a file prints and write is false', async () => {
+    it.each([
+      ['a file with text', '/* a */'],
+      ['an empty file', ''],
+    ])('rejects when the run is canceled while %s prints and write is false', async (_title, printed) => {
       const controller = new AbortController()
       const manager = new FileManager()
       vi.spyOn(manager, 'parse').mockImplementation(async () => {
         controller.abort(new Error('canceled'))
-        return '/* a */'
+        return printed
       })
 
-      await expect(manager.write([makeFileWithSources('a.ts', ['/* a */'])], { write: false, signal: controller.signal })).rejects.toThrow('canceled')
+      await expect(manager.write([makeFileWithSources('a.ts')], { write: false, signal: controller.signal })).rejects.toThrow('canceled')
     })
 
     it('reports a shared file another config of this run wrote differently, and not one it wrote the same', async () => {
