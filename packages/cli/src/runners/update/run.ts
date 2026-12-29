@@ -173,6 +173,7 @@ export async function run({ ids, dryRun, yes }: UpdateOptions): Promise<void> {
     const installer = createInstaller({ packageManager })
     const names = selected.map(({ artifact }) => artifact.package).join(', ')
     await installer.install({ packages: selected.map(({ artifact }) => installSpec(artifact)), names })
+    await checkTarballs({ packageManager, artifacts: selected.map(({ artifact }) => artifact), installed: true })
     installedPackages.push(...selected.map((entry) => entry.artifact.package))
     // A new version can list a library the old one did not, such as `zod` for a plugin that now generates schemas
     const runtime = missingRuntimeDependencies({ targets: selected, versions })

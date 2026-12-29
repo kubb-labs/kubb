@@ -137,3 +137,18 @@ describe('PackageManager.integrity', () => {
     await expect(new PackageManager({ name: 'yarn', cwd: '/repo' }).integrity('zod@4.0.0')).resolves.toBeUndefined()
   })
 })
+
+describe('PackageManager.installedIntegrity', () => {
+  const integrity = `sha512-${Buffer.alloc(64, 1).toString('base64')}`
+
+  it('reads the hash from the nearest lockfile at or above cwd', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'kubb-lock-'))
+    writeFileSync(join(root, 'package-lock.json'), JSON.stringify({ packages: { 'node_modules/zod': { version: '4.0.0', integrity } } }))
+    mkdirSync(join(root, 'packages', 'app'), { recursive: true })
+    const npm = new PackageManager({ name: 'npm', cwd: join(root, 'packages', 'app') })
+
+    await expect(npm.installedIntegrity('zod@4.0.0')).resolves.toBe(integrity)
+    await expect(new PackageManager({ name: 'pnpm', cwd: root }).installedIntegrity('zod@4.0.0')).resolves.toBeUndefined()
+    rmSync(root, { recursive: true, force: true })
+  })
+})

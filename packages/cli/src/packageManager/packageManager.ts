@@ -1,6 +1,9 @@
+import { readFile } from 'node:fs/promises'
+import { dirname, join, resolve } from 'node:path'
 import process from 'node:process'
 import { type Agent, type AgentName, detect, resolveCommand } from 'package-manager-detector'
 import { x } from 'tinyexec'
+import { LOCKFILES, lockfileIntegrity } from './lockfile.ts'
 
 export type PackageManagerName = Extract<AgentName, 'npm' | 'pnpm' | 'yarn' | 'bun'>
 
@@ -108,6 +111,28 @@ export class PackageManager {
       return typeof integrity === 'string' && INTEGRITY_PATTERN.test(integrity) ? integrity : undefined
     } catch {
       return undefined
+    }
+  }
+
+  /**
+   * The `sha512-<base64>` integrity the project's lockfile records for `spec` after an install, read
+   * from the nearest lockfile of this package manager at or above `cwd`. `undefined` when there is no
+   * such lockfile or it lists no SHA-512 hash, as Yarn Berry and `bun.lockb` do.
+   */
+  async installedIntegrity(spec: string): Promise<string | undefined> {
+    const lockfile = LOCKFILES[this.agent]
+    const at = spec.lastIndexOf('@')
+    if (!lockfile || at <= 0) return undefined
+    for (let dir = resolve(this.cwd); ; dir = dirname(dir)) {
+      const text = await readFile(join(dir, lockfile), 'utf8').catch(() => undefined)
+      if (text !== undefined) {
+        try {
+          return lockfileIntegrity({ agent: this.agent, text, name: spec.slice(0, at), version: spec.slice(at + 1) })
+        } catch {
+          return undefined
+        }
+      }
+      if (dirname(dir) === dir) return undefined
     }
   }
 

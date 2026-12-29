@@ -204,11 +204,26 @@ export function errorText(error: unknown): string {
 }
 
 /**
- * Checks the extensions about to be installed against the tarball hashes the Kubb registry reviewed.
- * Throws `KUBB_INTEGRITY_MISMATCH` when the project's package registry lists another hash, and warns
- * for each version whose hash it could not read, which then installs without the check.
+ * Checks extensions against the tarball hashes the Kubb registry reviewed. Before the install, it
+ * reads the hash the project's package registry lists. With `installed`, it reads the hash the
+ * lockfile recorded, so a registry cannot list one tarball and serve another. Throws
+ * `KUBB_INTEGRITY_MISMATCH` on another hash, and warns for each version whose hash it could not read.
  */
-export async function checkTarballs({ packageManager, artifacts }: { packageManager: PackageManager; artifacts: Array<RegistryArtifact> }): Promise<void> {
-  const { unverified } = await verifyIntegrity({ artifacts, lookup: (spec) => packageManager.integrity(spec) })
-  for (const spec of unverified) logWarn(`Could not read the tarball hash of ${spec} from the package registry, so it installs without the integrity check.`)
+export async function checkTarballs({
+  packageManager,
+  artifacts,
+  installed = false,
+}: {
+  packageManager: PackageManager
+  artifacts: Array<RegistryArtifact>
+  installed?: boolean
+}): Promise<void> {
+  const lookup = (spec: string) => (installed ? packageManager.installedIntegrity(spec) : packageManager.integrity(spec))
+  const { unverified } = await verifyIntegrity({ artifacts, lookup, installed })
+  for (const spec of unverified)
+    logWarn(
+      installed
+        ? `Could not read the tarball hash of ${spec} from the lockfile, so the installed tarball is not checked.`
+        : `Could not read the tarball hash of ${spec} from the package registry, so it installs without the integrity check.`,
+    )
 }

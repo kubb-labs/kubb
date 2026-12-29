@@ -330,6 +330,7 @@ async function installTargets({ plan, install, cwd }: { plan: AddPlan; install: 
   const installer = createInstaller({ packageManager })
   const names = [...targets.filter((target) => specs.includes(installSpec(target.artifact))).map((target) => target.artifact.package), ...bundled]
   await installer.install({ packages: specs, names: names.join(', ') })
+  await checkTarballs({ packageManager, artifacts: targets.map((target) => target.artifact), installed: true })
   const runtimeFailed = !(await installRuntimeDependencies({ runtime, installer }))
 
   return { packages: `${names.length + (runtimeFailed ? 0 : runtime.size)} installed with ${installer.packageManager.name}`, runtimeFailed }

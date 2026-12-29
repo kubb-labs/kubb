@@ -137,6 +137,12 @@ describe('verifyIntegrity', () => {
     expect(Diagnostics.from(error)).toMatchObject({ code: Diagnostics.code.integrityMismatch, message: expect.stringContaining('@kubb/plugin-zod@5.4.4') })
   })
 
+  it('names the lockfile when it checks what was installed', async () => {
+    const error = await verifyIntegrity({ artifacts: [zod], lookup: async () => hash(2), installed: true }).catch((caught: unknown) => caught)
+
+    expect(Diagnostics.from(error)).toMatchObject({ code: Diagnostics.code.integrityMismatch, message: expect.stringContaining('The lockfile records') })
+  })
+
   it('returns the versions whose hash could not be read', async () => {
     await expect(verifyIntegrity({ artifacts: [zod], lookup: async () => undefined })).resolves.toStrictEqual({ unverified: ['@kubb/plugin-zod@5.4.4'] })
   })

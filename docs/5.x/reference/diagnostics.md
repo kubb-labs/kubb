@@ -139,9 +139,9 @@ A URL that gets credentials or installs packages uses `http://` to another machi
 
 ### KUBB_INTEGRITY_MISMATCH {#kubb-integrity-mismatch}
 
-`kubb add`, `kubb update`, or `kubb init` refuses to install an extension: the project's package registry lists another tarball hash for that version than the one the Kubb extension registry reviewed.
+`kubb add`, `kubb update`, or `kubb init` stops: the project's package registry lists another tarball hash for an extension than the one the Kubb extension registry reviewed, so it is not installed. After the install, the same error means the lockfile recorded another hash, so the registry served a different tarball than it listed.
 
-**Fix:** Check the registry your `.npmrc` or package manager config points at. A mirror or proxy may serve a changed package.
+**Fix:** Check the registry your `.npmrc` or package manager config points at. A mirror or proxy may serve a changed package. After the install, also remove the package.
 
 ### KUBB_INTERNAL_ERROR {#kubb-internal-error}
 

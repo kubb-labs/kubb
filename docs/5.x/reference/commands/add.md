@@ -16,7 +16,7 @@ navigation:
 
 `kubb add` installs extensions at the version the registry pins and adds each plugin or parser to `kubb.config.ts`. For an adapter, it prints the code to add by hand. See [Extension commands](/docs/5.x/reference/commands#extension-commands).
 
-Before it installs an npm version, `kubb add` asks your package manager for the tarball hash that your package registry lists, and compares it with the hash the Kubb registry reviewed. A different hash stops the install with [`KUBB_INTEGRITY_MISMATCH`](/docs/5.x/reference/diagnostics#kubb-integrity-mismatch). The check is skipped for a registry entry that lists no hash, and when the package manager cannot read one, `kubb add` warns and installs without it. `kubb update` and `kubb init` check the same way.
+Before it installs an npm version, `kubb add` asks your package manager for the tarball hash that your package registry lists, and compares it with the hash the Kubb registry reviewed. A different hash stops the install with [`KUBB_INTEGRITY_MISMATCH`](/docs/5.x/reference/diagnostics#kubb-integrity-mismatch). The check is skipped for a registry entry that lists no hash, and when the package manager cannot read one, `kubb add` warns and installs without it. After the install, it reads the hash from your lockfile and checks it again, so a registry cannot list one tarball and serve another. Yarn Berry and `bun.lockb` record no comparable hash, so that second check warns and is skipped. `kubb update` and `kubb init` check the same way.
 
 ```shell [Usage]
 kubb add [ids...] [options]

@@ -299,6 +299,7 @@ export async function run({ yes, input: inputFlag, output: outputFlag, plugins: 
     if (!dryRun.enabled) await checkTarballs({ packageManager, artifacts: choices.plugins.map((entry) => entry.artifact) })
     const installer = createInstaller({ packageManager, dryRun, plain: yes })
     await installer.install({ packages: packagesToInstall, names: yes ? packageNames.join(' ') : pluralize(packagesToInstall.length, 'package') })
+    if (!dryRun.enabled) await checkTarballs({ packageManager, artifacts: choices.plugins.map((entry) => entry.artifact), installed: true })
     const runtimeLibraries = runtime ?? runtimeOf(choices.plugins)
     const runtimeFailed = !(await installRuntimeDependencies({
       runtime: runtimeLibraries,

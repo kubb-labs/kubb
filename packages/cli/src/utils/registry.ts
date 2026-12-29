@@ -182,10 +182,13 @@ export async function fetchRegistryIndex({ registry }: { registry: string }): Pr
 export async function verifyIntegrity({
   artifacts,
   lookup,
+  installed = false,
 }: {
   artifacts: Array<RegistryArtifact>
-  /** Reads the hash from the project's registry, such as `PackageManager.integrity`. */
+  /** Reads the hash from the project's registry, such as `PackageManager.integrity`, or after an install from the lockfile. */
   lookup: (spec: string) => Promise<string | undefined>
+  /** `true` when `lookup` reads what was installed, which changes the mismatch message. */
+  installed?: boolean
 }): Promise<{ unverified: Array<string> }> {
   const pinned = artifacts.flatMap((artifact) =>
     artifact.kind === 'npm' && typeof artifact.integrity === 'string' ? [{ spec: installSpec(artifact), integrity: artifact.integrity }] : [],
@@ -196,8 +199,12 @@ export async function verifyIntegrity({
     throw new Diagnostics.Error({
       code: Diagnostics.code.integrityMismatch,
       severity: 'error',
-      message: `The package registry lists another tarball for ${mismatch.spec} than the one the Kubb extension registry reviewed, so it was not installed.`,
-      help: 'Check the registry in your `.npmrc` or package manager config. A mirror or proxy may serve a changed package.',
+      message: installed
+        ? `The lockfile records another tarball for ${mismatch.spec} than the one the Kubb extension registry reviewed.`
+        : `The package registry lists another tarball for ${mismatch.spec} than the one the Kubb extension registry reviewed, so it was not installed.`,
+      help: installed
+        ? 'Remove the package, then check the registry in your `.npmrc` or package manager config. A mirror or proxy may serve a changed package.'
+        : 'Check the registry in your `.npmrc` or package manager config. A mirror or proxy may serve a changed package.',
     })
 
   return { unverified: pinned.filter((_, index) => listed[index] === undefined).map(({ spec }) => spec) }
