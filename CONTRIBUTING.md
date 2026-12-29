@@ -149,9 +149,15 @@ Manage `promote`'s environment reviewers under the repo's Settings > Environment
 
 ### v6 beta
 
-`main` holds v6 in changesets' [pre mode](https://github.com/changesets/changesets/blob/main/docs/prereleases.md) (`.changeset/pre.json`). The "Version Packages" PR bumps to `6.0.0-beta.<n>`, and npm gets it under the `beta` tag, so `latest` stays on v5. A beta does not publish the sandbox or update Studio, and the runner image's `latest` tag stays on v5.
+v6 lives on the `v6` branch, and `main` holds v5. Open a pull request for v6 against `v6`. After a v5 fix lands on `main`, merge `main` into `v6`.
 
-To release v6 as stable, run `pnpm changeset pre exit`, commit it, and merge the next "Version Packages" PR.
+`v6` is in changesets' [pre mode](https://github.com/changesets/changesets/blob/main/docs/prereleases.md) (`.changeset/pre.json`). Its "Version Packages" PR bumps to `6.0.0-beta.<n>`, and npm gets it under the `beta` tag, so `latest` stays on v5. A beta does not publish the runner image or the sandbox, and does not update Studio.
+
+To release v6 as stable:
+
+1. Create a `v5` branch from `main` for later v5 fixes.
+2. Run `pnpm changeset pre exit` on `v6` and commit it.
+3. Open a pull request from `v6` to `main` and squash it, then merge the next "Version Packages" PR.
 
 ### Canary
 

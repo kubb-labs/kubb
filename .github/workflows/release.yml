@@ -2,7 +2,8 @@ name: Release
 on:
   workflow_dispatch:
   push:
-    branches: ['main', 'alpha', 'beta', 'rc']
+    # `v6` publishes betas. The canary, runner image, sandbox and Studio steps run on `main` only.
+    branches: ['main', 'v6', 'alpha', 'beta', 'rc']
     paths:
       - '.changeset/**'
       - 'packages/**'
@@ -64,9 +65,7 @@ jobs:
         # The 0.0.0 base guarantees canaries sort below any real release.
         # --no-git-checks: the first bump dirties the tree, which would make
         # pnpm version refuse for every package after it.
-        # Without pre.json, because changesets refuses --tag in pre mode.
         run: |
-          rm -f .changeset/pre.json
           canary_version="0.0.0-canary-$(date -u +%Y%m%d%H%M%S)"
           echo "Canary version: ${canary_version}"
           pnpm -r exec pnpm version "${canary_version}" --no-git-tag-version --allow-same-version --no-git-checks
@@ -91,8 +90,6 @@ jobs:
     outputs:
       approved: ${{ steps.promote.outputs.approved }}
       version: ${{ steps.runner-version.outputs.version }}
-      # Only a stable version reaches the runner image, the browser sandbox and Studio. A beta stays on npm.
-      stable: ${{ steps.runner-version.outputs.stable }}
     steps:
       - name: Check out code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -128,11 +125,6 @@ jobs:
           PACKAGES: ${{ needs.release.outputs.staged_packages }}
         run: |
           version="$(jq -er '[.[] | select(.name == "kubb")][0].version' <<< "$PACKAGES")"
-          if [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+-[a-z]+\.[0-9]+$ ]]; then
-            echo "::notice::$version is a prerelease, so the runner image, the sandbox and Studio keep the last stable version."
-            echo "stable=false" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
           if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             echo "::error::Not a stable kubb version: $version"
             exit 1
@@ -142,10 +134,9 @@ jobs:
             echo "::warning::Updating the runner runtime across Kubb major versions: $current to $version"
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "stable=true" >> "$GITHUB_OUTPUT"
 
       - name: Update runner runtime pins
-        if: ${{ steps.runner-version.outputs.stable == 'true' }}
+        if: ${{ steps.promote.outputs.approved == 'true' && github.ref == 'refs/heads/main' }}
         working-directory: docker/runner/data
         env:
           VERSION: ${{ steps.runner-version.outputs.version }}
@@ -154,19 +145,19 @@ jobs:
             "kubb@$VERSION" "@kubb/core@$VERSION" "@kubb/renderer-jsx@$VERSION" "@kubb/studio@$VERSION" "@kubb/build@$VERSION"
 
       - name: Set up QEMU
-        if: ${{ steps.runner-version.outputs.stable == 'true' }}
+        if: ${{ steps.promote.outputs.approved == 'true' && github.ref == 'refs/heads/main' }}
         uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
 
       - name: Set up Docker Buildx
-        if: ${{ steps.runner-version.outputs.stable == 'true' }}
+        if: ${{ steps.promote.outputs.approved == 'true' && github.ref == 'refs/heads/main' }}
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
 
       - name: Build Runner
-        if: ${{ steps.runner-version.outputs.stable == 'true' }}
+        if: ${{ steps.promote.outputs.approved == 'true' && github.ref == 'refs/heads/main' }}
         run: pnpm --filter kubb.runner build
 
       - name: Build runner image for smoke test
-        if: ${{ steps.runner-version.outputs.stable == 'true' }}
+        if: ${{ steps.promote.outputs.approved == 'true' && github.ref == 'refs/heads/main' }}
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
         with:
           context: ./docker/runner
@@ -175,17 +166,17 @@ jobs:
 
       # The image may ship more, such as @kubb/build, which `kubb studio build` loads and the server does not.
       - name: Check runner dependency names
-        if: ${{ steps.runner-version.outputs.stable == 'true' }}
+        if: ${{ steps.promote.outputs.approved == 'true' && github.ref == 'refs/heads/main' }}
         working-directory: docker/runner
         run: node -e "const assert = require('node:assert/strict'); const build = Object.keys(require('./package.json').dependencies); const runtime = Object.keys(require('./data/package.json').dependencies); assert.deepEqual(build.filter((name) => !runtime.includes(name)), [])"
 
       - name: Audit runner runtime dependencies
-        if: ${{ steps.runner-version.outputs.stable == 'true' }}
+        if: ${{ steps.promote.outputs.approved == 'true' && github.ref == 'refs/heads/main' }}
         working-directory: docker/runner/data
         run: npm audit --audit-level=high
 
       - name: Smoke test runner image
-        if: ${{ steps.runner-version.outputs.stable == 'true' }}
+        if: ${{ steps.promote.outputs.approved == 'true' && github.ref == 'refs/heads/main' }}
         run: |
           docker run --rm --env KUBB_DISABLE_TELEMETRY=1 --entrypoint sh kubb-runner:smoke -ec '
             cd /kubb/runner/data
@@ -199,7 +190,7 @@ jobs:
           docker rm --force runner
 
       - name: Log in to GitHub Container Registry
-        if: ${{ steps.runner-version.outputs.stable == 'true' }}
+        if: ${{ steps.promote.outputs.approved == 'true' && github.ref == 'refs/heads/main' }}
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
         with:
           registry: ghcr.io
@@ -207,7 +198,7 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Log in to Docker Hub
-        if: ${{ steps.runner-version.outputs.stable == 'true' }}
+        if: ${{ steps.promote.outputs.approved == 'true' && github.ref == 'refs/heads/main' }}
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
         with:
           registry: docker.io
@@ -215,7 +206,7 @@ jobs:
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
       - name: Build and publish runner image
-        if: ${{ steps.runner-version.outputs.stable == 'true' }}
+        if: ${{ steps.promote.outputs.approved == 'true' && github.ref == 'refs/heads/main' }}
         id: push-runner
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
         with:
@@ -239,7 +230,7 @@ jobs:
           sbom: false
 
       - name: Generate runner image provenance
-        if: ${{ steps.runner-version.outputs.stable == 'true' && github.event.repository.visibility == 'public' }}
+        if: ${{ steps.promote.outputs.approved == 'true' && github.ref == 'refs/heads/main' && github.event.repository.visibility == 'public' }}
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4
         continue-on-error: true
         with:
@@ -248,7 +239,7 @@ jobs:
           push-to-registry: true
 
       - name: Update Docker Hub description
-        if: ${{ steps.runner-version.outputs.stable == 'true' }}
+        if: ${{ steps.promote.outputs.approved == 'true' && github.ref == 'refs/heads/main' }}
         uses: peter-evans/dockerhub-description@1b9a80c056b620d92cedb9d9b5a223409c68ddfa # v5
         continue-on-error: true
         with:
@@ -259,7 +250,7 @@ jobs:
           short-description: Runs Kubb on your own machine and connects it to Kubb Studio.
 
       - name: Sync runner runtime pins
-        if: ${{ steps.runner-version.outputs.stable == 'true' }}
+        if: ${{ steps.promote.outputs.approved == 'true' && github.ref == 'refs/heads/main' }}
         continue-on-error: true
         uses: peter-evans/create-pull-request@197560e40247a4a511e4a792e6dbcfbcabd37b03 # v8.1.4
         with:
@@ -278,7 +269,7 @@ jobs:
   sandbox:
     name: Publish browser sandbox
     needs: [promote]
-    if: ${{ needs.promote.outputs.stable == 'true' }}
+    if: ${{ needs.promote.outputs.approved == 'true' && github.ref == 'refs/heads/main' }}
     permissions:
       contents: read
     uses: ./.github/workflows/sandbox.yml
@@ -292,7 +283,7 @@ jobs:
   dispatch-platform:
     name: Dispatch kubb-released to platform
     needs: [release, promote, sandbox]
-    if: ${{ needs.promote.outputs.stable == 'true' }}
+    if: ${{ needs.promote.outputs.approved == 'true' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: {}

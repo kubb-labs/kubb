@@ -24,10 +24,8 @@ jobs:
         with:
           persist-credentials: false
 
-      # During a beta the `latest` image stays on the stable version, and so does its description.
       # DOCKERHUB_TOKEN needs the Read, Write, Delete scope, or Docker Hub answers Forbidden.
       - name: Update Docker Hub description
-        if: ${{ hashFiles('.changeset/pre.json') == '' }}
         uses: peter-evans/dockerhub-description@1b9a80c056b620d92cedb9d9b5a223409c68ddfa # v5
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
