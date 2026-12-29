@@ -207,9 +207,9 @@ The local runner refuses other packages before importing, and config edits follo
 
 ### Studio runner {#studio-runner}
 
-On connect, the runner reports each extension with a valid `kubb-extension.json` from the `dependencies` and `devDependencies` in `package.json`, the packages `kubb.config.ts` imports, and the extensions bundled with `kubb`: `@kubb/adapter-oas`, `@kubb/parser-ts`, and `@kubb/plugin-barrel`.
+On connect, the runner reports each extension with a valid `kubb-extension.json` from the `dependencies` and `devDependencies` in `package.json`, the packages `kubb.config.ts` imports, and the extensions bundled with `kubb`: `@kubb/adapter-oas` and `@kubb/plugin-barrel`.
 
-- The config's adapter and parsers get a settings form from the `options` in their manifest. An extension without a manifest, such as `parserTsx`, is listed without fields.
+- The config's adapter gets a settings form from the `options` in its manifest. An extension without a manifest is listed without fields.
 - On generate, Studio's edits merge over the options in `kubb.config.ts`. A `null` value unsets an option for that run, so its default applies.
 
 ### Studio credentials {#studio-credentials}

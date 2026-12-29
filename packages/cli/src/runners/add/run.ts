@@ -83,7 +83,6 @@ function logSnippets(targets: Array<ConfigTarget>): void {
     const property: Record<ExtensionManifest['kind'], string> = {
       plugin: `plugins: [..., ${call}],`,
       adapter: `adapter: ${call},`,
-      parser: `parsers: [..., ${call}],`,
     }
 
     return [`import { ${manifest.export} } from '${artifact.package}'`, '', property[manifest.kind]].join('\n')
@@ -94,9 +93,8 @@ function logSnippets(targets: Array<ConfigTarget>): void {
 /** The `add-plugin` edits for `details`, and the manifests the edits read their export names from. */
 function toConfigEdits(details: Array<ConfigTarget>) {
   return {
-    edits: details.map(({ artifact, manifest }) => ({
+    edits: details.map(({ artifact }) => ({
       operation: ConfigEditOperation.ADD_PLUGIN,
-      ...(manifest.kind === extensionKinds.parser ? { kind: extensionKinds.parser } : {}),
       plugin: artifact.package,
     })),
     extensions: new Map(details.map(({ artifact, manifest }) => [artifact.package, { package: artifact.package, version: artifact.version, manifest }])),
@@ -171,7 +169,7 @@ async function pickToAdd({
 
 /**
  * The config to add the extension to, and none for an adapter. Refuses an extension outside the running Kubb or
- * Node.js version, and a plugin or parser without a config.
+ * Node.js version, and a plugin without a config.
  */
 function configFileFor({ manifest, foundConfig }: { manifest: ExtensionManifest; foundConfig: string | undefined }): string | undefined {
   const problem = incompatibility(manifest)
@@ -232,8 +230,7 @@ function readDependencies({
 }
 
 /**
- * The packages that ship with `kubb` and that the edit adds imports of, such as the default parsers written next to a
- * new parser. A strict node_modules layout only lets the config import direct dependencies, so they are installed at
+ * The packages that ship with `kubb` and that the edit adds imports of, such as the default adapter. A strict node_modules layout only lets the config import direct dependencies, so they are installed at
  * the project's `kubb` version. A preview with lines parsed both sources, so both import lists are known here.
  */
 function bundledImports({
@@ -415,7 +412,7 @@ async function applyAdd({ plan, summary, cwd, yes, install, declined }: AddConte
   const { configured, unconfigured } = await writeConfig(plan)
   const manual = unconfigured.length > 0
   const adapter = entry.manifest.kind === extensionKinds.adapter
-  // A plugin or parser the command could not write into the config is a failure a caller can act on; an adapter never gets written.
+  // A plugin the command could not write into the config is a failure a caller can act on; an adapter never gets written.
   if (manual && !adapter) process.exitCode = 1
   if (manual) logSnippets(unconfigured)
   const dependenciesMissing = missing.length > 0
@@ -448,7 +445,7 @@ async function addEntry({ entry, plannedSource, summary, ...context }: AddContex
 
 /**
  * Installs registry extensions at their reviewed version, or the ones picked when `ids` is empty, and adds each
- * plugin or parser to `kubb.config.ts`. An adapter is printed as a snippet instead. Runs the ids one at a time, each
+ * plugin to `kubb.config.ts`. An adapter is printed as a snippet instead. Runs the ids one at a time, each
  * after the plugins it needs. Refuses an extension outside the running Kubb or Node.js version. Then installs the
  * `runtimeDependencies` the project lacks, and sets exit code 1 when that fails. With `dryRun`, stops after each preview.
  */

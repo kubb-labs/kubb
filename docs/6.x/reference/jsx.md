@@ -251,7 +251,7 @@ Embeds one plain JSX string as is, fragments included, such as a component body 
 
 A `File` with `copy` or `inline` is not printed:
 
-- `copy` is an absolute path to copy into the output, through the parser's `copy` hook if it has one. Its sources count for barrels but are not printed.
+- `copy` is an absolute path to copy into the output. A `.ts` or `.tsx` template gets its leading relative imports rewritten to [`output.extension`](/docs/6.x/reference/configuration#outputextension). A side-effect import such as `import './setup.ts'`, and everything after it, stays as written. Its sources count for barrels but are not printed.
 - `inline` means Kubb never writes the file. A file that imports from it gets the `Const` or `Type` and the imports its body needs. A type used once, or a bare name, goes in place of the name. Anything else becomes one local declaration, numbered on a clash, such as `Response2`. Importing a `Function` or printed `Code` reports [`KUBB_INLINE_FAILED`](/docs/6.x/reference/diagnostics#kubb-inline-failed), because neither has a body.
 
-The parser's `inline(files)` hook runs before barrels, and only its files absorb inline sources. `parserTs` and `parserTsx` have it.
+Kubb inlines before barrels run, and only `.ts`, `.js`, `.tsx`, and `.jsx` files absorb inline sources.

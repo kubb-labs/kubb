@@ -49,14 +49,6 @@ export type JSONKubbConfig = {
    * (`parse`, `getImports`, ...) can't survive JSON serialization over the WebSocket.
    */
   adapter?: object
-  /**
-   * Parser option overrides from Studio, matched to the disk config's parsers by `name` and
-   * re-applied through each parser's factory, the same way `adapter` is.
-   */
-  parsers?: Array<{
-    name: string
-    options?: object
-  }>
   /** Root `output` overrides for `barrel`, `format`, `lint`, `clean`, and `defaultBanner`. Other members are ignored. */
   output?: object
   /**
@@ -115,7 +107,7 @@ export type GenerateResult = {
 
 /**
  * A generated declaration and the input key (JSON pointer) it came from. `path` is relative to the project root, as in
- * `files`. `line` and `column` are 1-based (UTF-16), unset when the parser cannot place the name or a formatter, linter
+ * `files`. `line` and `column` are 1-based (UTF-16), unset when Kubb cannot place the name or a formatter, linter
  * or `output.postGenerate` ran.
  */
 export type CodeDeclaration = { name: string; pointer: string; path: string; line?: number; column?: number }
@@ -252,7 +244,7 @@ export const RunnerMessage = {
   MANAGED_INPUT_KIND: 'A managed runner generates from the OpenAPI document content, a URL, or a git file that Studio sends, not from a file path',
   CONFIG_ENTRY_NOT_FOUND: 'The config file has no entry at that position or with that name',
   RUN_REQUIRED: 'The request must name a run',
-  CONFIG_PATCH_INVALID: 'The config from Studio must be an object, with plugins and parsers as lists of named entries and the adapter as an object',
+  CONFIG_PATCH_INVALID: 'The config from Studio must be an object, with plugins as a list of named entries and the adapter as an object',
   FILE_REQUEST_INVALID: 'The request must name an output set and carry paths',
   TOO_MANY_FILES: 'Too many paths were requested at once',
   INVALID_PAGE: 'The requested file page is invalid',
@@ -500,10 +492,6 @@ export type ConfigEntryView = {
     name: string
     options?: object
   }
-  parsers: Array<{
-    name: string
-    options?: object
-  }>
 }
 
 /**

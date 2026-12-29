@@ -76,7 +76,6 @@ async function build({
     root: '/workspace',
     output: { path: 'src/gen', barrel },
     shared,
-    parsers: [],
     plugins: [...plugins, pluginBarrel()] as unknown as Array<Plugin>,
     storage: memoryStorage(),
   } satisfies Config

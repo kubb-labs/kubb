@@ -220,7 +220,7 @@ function editDistance(a: string, b: string): number {
 }
 
 /** Words every extension shares, so they never make two ids look alike. */
-const COMMON_TOKENS = new Set(['kubb', 'plugin', 'adapter', 'parser'])
+const COMMON_TOKENS = new Set(['kubb', 'plugin', 'adapter'])
 
 /**
  * The ids closest to a mistyped `input`, best first, at most three: those within a few edits of it,

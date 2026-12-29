@@ -21,11 +21,11 @@ vi.mock('@clack/prompts', async (importOriginal) => ({
 
 const pluginX = registryEntry({ name: 'plugin-x', version: '1.2.0', manifest: { export: 'pluginX' } })
 const pluginY = registryEntry({ name: 'plugin-y', version: '1.0.0', manifest: { export: 'pluginY', dependencies: ['plugin-x'] } })
-const parserTs = {
-  ...registryEntry({ name: 'parser-ts', version: '5.0.0', kind: extensionKinds.parser, manifest: { export: 'parserTs' } }),
-  id: 'kubb-labs/parser-ts',
+const pluginBarrel = {
+  ...registryEntry({ name: 'plugin-barrel', version: '5.0.0', kind: extensionKinds.plugin, manifest: { export: 'pluginBarrel' } }),
+  id: 'kubb-labs/plugin-barrel',
 }
-const parserTsArtifact = { ...parserTs, artifact: { ...parserTs.artifact, package: '@kubb/parser-ts' } }
+const pluginBarrelArtifact = { ...pluginBarrel, artifact: { ...pluginBarrel.artifact, package: '@kubb/plugin-barrel' } }
 const adapterX = registryEntry({ name: 'adapter-x', version: '1.0.0', kind: extensionKinds.adapter, manifest: { export: 'adapterX' } })
 
 const config = (plugins: string, imports = `import { pluginX } from '@acme/kubb-plugin-x'\n`) =>
@@ -44,7 +44,7 @@ beforeEach(async () => {
   output = []
   for (const method of ['log', 'warn', 'error'] as const)
     vi.spyOn(console, method).mockImplementation((...args) => void output.push(stripVTControlCharacters(args.join(' '))))
-  stubFetch({ body: registryIndex([pluginX, pluginY, parserTsArtifact, adapterX]) })
+  stubFetch({ body: registryIndex([pluginX, pluginY, pluginBarrelArtifact, adapterX]) })
   process.exitCode = undefined
 })
 
@@ -100,7 +100,7 @@ describe('kubb remove', () => {
       '@acme/kubb-plugin-y': '^1.0.0',
       '@acme/kubb-plugin-x': '^1.2.0',
       '@acme/kubb-adapter-x': '^1.0.0',
-      '@kubb/parser-ts': '^5.0.0',
+      '@kubb/plugin-barrel': '^5.0.0',
       'left-pad': '^1.0.0',
     }
     await writeFile(path.join(cwd, 'package.json'), JSON.stringify({ devDependencies }))
@@ -125,7 +125,7 @@ describe('kubb remove', () => {
 
   it('says there is nothing to remove, without a prompt', async () => {
     using _stdin = stubStdinTTY(true)
-    await writeFile(path.join(cwd, 'package.json'), JSON.stringify({ devDependencies: { '@acme/kubb-adapter-x': '^1.0.0', '@kubb/parser-ts': '^5.0.0' } }))
+    await writeFile(path.join(cwd, 'package.json'), JSON.stringify({ devDependencies: { '@acme/kubb-adapter-x': '^1.0.0', '@kubb/plugin-barrel': '^5.0.0' } }))
 
     await run({ ids: [], yes: false, uninstall: true })
 
@@ -244,29 +244,26 @@ describe('kubb remove', () => {
     expect(process.exitCode).toBe(1)
   })
 
-  it('removes a parser that ships with kubb from the config and keeps it installed', async () => {
+  it('removes a plugin that ships with kubb from the config and keeps it installed', async () => {
     await writeFile(
       path.join(cwd, 'kubb.config.ts'),
-      `import { parserYaml } from '@acme/kubb-parser-yaml'\nimport { parserTs } from '@kubb/parser-ts'\n\nexport default defineConfig({\n  parsers: [parserTs(), parserYaml()],\n})\n`,
+      `import { pluginBarrel } from '@kubb/plugin-barrel'\nimport { pluginX } from '@acme/kubb-plugin-x'\n\nexport default defineConfig({\n  plugins: [pluginBarrel(), pluginX()],\n})\n`,
     )
 
-    await run({ ids: ['kubb-labs/parser-ts'], yes: true, uninstall: true })
+    await run({ ids: ['kubb-labs/plugin-barrel'], yes: true, uninstall: true })
 
     expect(await readFile(path.join(cwd, 'kubb.config.ts'), 'utf8')).toBe(
-      `import { parserYaml } from '@acme/kubb-parser-yaml'\n\nexport default defineConfig({\n  parsers: [parserYaml()],\n})\n`,
+      `import { pluginX } from '@acme/kubb-plugin-x'\n\nexport default defineConfig({\n  plugins: [pluginX()],\n})\n`,
     )
     expect(uninstall).not.toHaveBeenCalled()
   })
 
   it('exits with code 1 when the config cannot be edited', async () => {
-    await writeFile(
-      path.join(cwd, 'kubb.config.ts'),
-      `import { parserTs } from '@kubb/parser-ts'\n\nexport default defineConfig({\n  parsers: [parserTs()],\n})\n`,
-    )
+    await writeFile(path.join(cwd, 'kubb.config.ts'), `import { pluginX } from '@acme/kubb-plugin-x'\n\nexport default { plugins: [pluginX()] }\n`)
 
-    await run({ ids: ['kubb-labs/parser-ts'], yes: true, uninstall: true })
+    await run({ ids: ['acme/plugin-x'], yes: true, uninstall: true })
 
-    expect(output.join('\n')).toContain('@kubb/parser-ts is the last parser in the parsers array')
+    expect(output.join('\n')).toContain('the exported config is not a defineConfig(...) call')
     expect(process.exitCode).toBe(1)
   })
 })

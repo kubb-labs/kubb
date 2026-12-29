@@ -1,14 +1,13 @@
 import { satisfies } from 'verkit'
 import { version as kubbVersion } from '../package.json'
 import { Diagnostics } from './diagnostics.ts'
-import type { Parser, ParserDefinition, ParserFactory } from './parser.ts'
 import type { Plugin, PluginDefinition, PluginFactory, PluginType, PluginName } from './plugin.ts'
 import type { Config } from './types.ts'
 
 /**
- * What an extension extends: a plugin generates code, an adapter reads the input, a parser prints files.
+ * What an extension extends: a plugin generates code, and an adapter reads the input.
  */
-export type ExtensionKind = 'plugin' | 'adapter' | 'parser'
+export type ExtensionKind = 'plugin' | 'adapter'
 
 /**
  * Identity and registry data for an extension. Kubb reads `name` and `compatibility` at runtime.
@@ -193,7 +192,7 @@ export function createExtensionFactory<TKind extends ExtensionKind, TOptions ext
 }
 
 /**
- * What the `setup` of an adapter and a parser gets as its second argument.
+ * What the `setup` of an adapter gets as its second argument.
  */
 export type ExtensionSetupContext<TOptions extends object = object, TResolvedOptions extends object = TOptions> = {
   /**
@@ -201,13 +200,13 @@ export type ExtensionSetupContext<TOptions extends object = object, TResolvedOpt
    */
   options: TOptions
   /**
-   * Sets the resolved options, merged onto the user's options. `parse` receives them.
+   * Sets the resolved options, merged onto the user's options.
    */
   setOptions(options: TResolvedOptions): void
 }
 
 /**
- * The `setup` of an adapter and a parser. `setOptions` sets the resolved options.
+ * The `setup` of an adapter. `setOptions` sets the resolved options.
  */
 export type ExtensionSetup<TOptions extends object = object, TResolvedOptions extends object = TOptions> = (
   options: TOptions,
@@ -215,7 +214,7 @@ export type ExtensionSetup<TOptions extends object = object, TResolvedOptions ex
 ) => void
 
 /**
- * Runs the `setup` of an adapter or a parser, and returns the user's options with what `setOptions` set merged onto them.
+ * Runs the `setup` of an adapter, and returns the user's options with what `setOptions` set merged onto them.
  *
  * @internal
  */
@@ -237,19 +236,6 @@ export function resolveOptions<TOptions extends object, TResolvedOptions extends
   return resolved.options
 }
 
-function createParser(definition: ParserDefinition, options: object): Parser {
-  const { meta, match, inline, copy, find } = definition
-  const resolvedOptions = resolveOptions({ options, setup: definition.setup })
-
-  return { name: meta.name, meta, options, match, inline, copy, find, parse: (file) => definition.parse(file, { options: resolvedOptions }) }
-}
-
-/**
- * Defines a parser and returns a factory that takes the user's options.
- */
-export function defineExtension<TOptions extends object = object, TMeta extends object = object, TResolvedOptions extends object = TOptions>(
-  definition: { kind: 'parser' } & ParserDefinition<TOptions, TMeta, TResolvedOptions>,
-): ParserFactory<TOptions, TMeta>
 /**
  * Defines a plugin and returns a factory that takes the user's options. Name plugins `plugin-<feature>`.
  *
@@ -265,11 +251,7 @@ export function defineExtension<TOptions extends object = object, TMeta extends 
  * ```
  */
 export function defineExtension<TFactory extends PluginType = PluginType>(definition: { kind: 'plugin' } & PluginDefinition<TFactory>): PluginFactory<TFactory>
-export function defineExtension(definition: ({ kind: 'plugin' } & PluginDefinition) | ({ kind: 'parser' } & ParserDefinition)) {
-  if (definition.kind === 'parser') {
-    return createExtensionFactory({ kind: 'parser', meta: definition.meta, build: (options: object) => createParser(definition, options) })
-  }
-
+export function defineExtension(definition: { kind: 'plugin' } & PluginDefinition) {
   const { meta, dependencies, enforce, hooks = {}, setup } = definition
   // Keeps the raw options: Studio and config merging read them back.
   return createExtensionFactory({

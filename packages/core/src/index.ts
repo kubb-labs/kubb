@@ -75,7 +75,18 @@ export type {
   RegistryIndex,
 } from './manifest.ts'
 export type { Memo, MemoKey, MemoValue } from './memo.ts'
-export type { InlineHook, InlineResult, Parser, ParserDefinition, ParserFactory } from './parser.ts'
+export {
+  createFileInliner,
+  createFilePrinter,
+  FileInliner,
+  type FileInlinerOptions,
+  FilePrinter,
+  type FilePrinterOptions,
+  findDeclarations,
+  type ImportExtension,
+  type InlineResult,
+  type InlineTarget,
+} from './typescript/index.ts'
 export type {
   Filter,
   Group,

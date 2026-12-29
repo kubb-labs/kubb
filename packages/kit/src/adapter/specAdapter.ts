@@ -82,7 +82,7 @@ class SpecAdapter<T extends AdapterType> implements Adapter<T> {
     // The locator reads YAML and JSON only.
     if (!definition.read) this.locate = locate
     this.#definition = definition
-    this.#resolvedOptions = resolveOptions({ options, setup: toCoreSetup({ kind: 'adapter', meta: definition.meta, setup: definition.setup }) })
+    this.#resolvedOptions = resolveOptions({ options, setup: toCoreSetup({ meta: definition.meta, setup: definition.setup }) })
   }
 
   // Arrow properties, so an adapter that a user spreads or destructures keeps its methods.

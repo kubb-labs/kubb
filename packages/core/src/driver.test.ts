@@ -18,7 +18,6 @@ function makeConfig(overrides: Partial<Config> = {}): Config {
     root: '.',
     input: './petStore.yaml',
     output: { path: './gen' },
-    parsers: [],
     adapter: createMockedAdapter(),
     plugins: [],
     storage: memoryStorage(),
@@ -56,7 +55,6 @@ describe('Driver#setup', () => {
 
   test.each([
     ['an uncalled plugin factory', { plugins: [function pluginTs() {}] }, 'plugins[0] is a function ("pluginTs"), not a plugin.', 'Call it: pluginTs()'],
-    ['an uncalled parser factory', { parsers: [function parserTs() {}] }, 'parsers[0] is a function ("parserTs"), not a parser.', 'Call it: parserTs()'],
     ['an uncalled adapter factory', { adapter: function adapterOas() {} }, 'adapter is a function ("adapterOas"), not an adapter.', 'Call it: adapterOas()'],
     [
       'a duplicate name',

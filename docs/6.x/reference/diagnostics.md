@@ -25,7 +25,7 @@ To hide a warning or info code, list it in [`diagnostics.ignore`](/docs/6.x/refe
 
 ## Crashes {#crashes}
 
-`KUBB_ADAPTER_FAILED`, `KUBB_PARSER_FAILED`, `KUBB_PLUGIN_FAILED`, `KUBB_INTERNAL_ERROR`, and `KUBB_UNKNOWN` mark a crash. Report it with the stack, from the plain output or `--verbose`, and a reproducing spec fragment. An extension with [`meta.issues`](/docs/6.x/reference/kit/extensions#meta) gets a `report:` link.
+`KUBB_ADAPTER_FAILED`, `KUBB_PLUGIN_FAILED`, `KUBB_INTERNAL_ERROR`, and `KUBB_UNKNOWN` mark a crash. Report it with the stack, from the plain output or `--verbose`, and a reproducing spec fragment. An extension with [`meta.issues`](/docs/6.x/reference/kit/extensions#meta) gets a `report:` link.
 
 ## Errors
 
@@ -103,9 +103,9 @@ An extension's `meta.compatibility.kubb` or `.node` range excludes the running v
 
 ### KUBB_INLINE_FAILED {#kubb-inline-failed}
 
-Kubb skips an all-inline file: an imported name has no inline definition, refers to itself, or no parser supports inlining. One diagnostic lists every case.
+Kubb skips an all-inline file: an imported name has no inline definition, refers to itself, or the importing file is not `.ts`, `.js`, `.tsx`, or `.jsx`. One diagnostic lists every case.
 
-**Fix:** Add an inline definition, register a parser with inline support, or stop marking the source as inline.
+**Fix:** Add an inline definition, generate the importing file as `.ts` or `.tsx`, or stop marking the source as inline.
 
 ### KUBB_INPUT_NOT_FOUND {#kubb-input-not-found}
 
@@ -175,8 +175,8 @@ The options of a plugin, or an extension in the config, cannot work as given:
 - `sdk.mode: 'tag'` with file output on `@kubb/plugin-fetch`, `@kubb/plugin-axios`, or `@kubb/plugin-ky`.
 - A value the plugin does not accept.
 - An `include`, `exclude`, or `override` entry that is not a filter object, or has an invalid `pattern` regular expression.
-- A `plugins`, `parsers`, or `adapter` value that is not an extension, such as `pluginTs` instead of `pluginTs()`.
-- An object from an extension's `setup` that Kubb cannot use: a plugin's [part](/docs/6.x/reference/kit/plugins#plugin-parts) of the wrong type, or anything but `{ options }` from an adapter or a parser.
+- A `plugins` or `adapter` value that is not an extension, such as `pluginTs` instead of `pluginTs()`.
+- An object from an extension's `setup` that Kubb cannot use: a plugin's [part](/docs/6.x/reference/kit/plugins#plugin-parts) of the wrong type, or anything but `{ options }` from an adapter.
 - The same plugin twice, or a cycle in plugin `dependencies`.
 - An extension without `meta.name`.
 - A `@kubb/plugin-faker` `dateParser` that cannot format the adapter's `dateType: 'date'` values.
@@ -212,12 +212,6 @@ A plugin's required `dependencies` entry is missing from the config. `kubb init`
 A package that Kubb or an extension loads at run time is missing or broken.
 
 **Fix:** Install the package the message names. `caused by:` shows the load error.
-
-### KUBB_PARSER_FAILED {#kubb-parser-failed}
-
-A parser crashed while printing a file.
-
-**Fix:** Check the parser options, then report the [crash](#crashes).
 
 ### KUBB_PATH_TRAVERSAL {#kubb-path-traversal}
 
@@ -375,7 +369,7 @@ Configs with the same `shared.path` generated different content for one shared f
 
 Kubb has no type for a schema `format`, so it uses the base type. It reports each format once, with a count.
 
-**Fix:** Use a supported format, or handle it in a parser or plugin. When a plugin handles the format, add the code to [`diagnostics.ignore`](/docs/6.x/reference/configuration#diagnostics).
+**Fix:** Use a supported format, or handle it in a plugin. When a plugin handles the format, add the code to [`diagnostics.ignore`](/docs/6.x/reference/configuration#diagnostics).
 
 ## Info
 

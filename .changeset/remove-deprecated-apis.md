@@ -3,7 +3,6 @@
 '@kubb/ast': major
 '@kubb/core': major
 '@kubb/kit': major
-'@kubb/parser-ts': major
 '@kubb/renderer-jsx': major
 'kubb': major
 'unplugin-kubb': major

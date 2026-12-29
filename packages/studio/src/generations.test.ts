@@ -229,7 +229,6 @@ describe('generate', () => {
       input: './spec.json',
       output: { path: `./gen/${name}`, clean: true },
       shared: { path: './gen/common' },
-      parsers: [],
       adapter: createMockedAdapter({ parse: async () => ({ node: ast.factory.createInput({ schemas }), document: null }) }),
       plugins: [types],
       storage: memoryStorage(),
@@ -263,7 +262,6 @@ describe('generate code index input positions', () => {
         root,
         input,
         output: { path: './gen' },
-        parsers: [],
         adapter: Object.assign(createMockedAdapter({ parse: async () => ({ node: ast.factory.createInput({ operations }), document: null }) }), {
           locate: () => ({ start: 0, end: 1 }),
         }),

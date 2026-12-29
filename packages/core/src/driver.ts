@@ -6,7 +6,8 @@ import type { PluginVisitContext } from './plugin.ts'
 import type { KubbPluginSetupContext, Plugin, PluginName, ResolvePluginOptions, Group, NormalizedPlugin, Output, PluginType } from './plugin.ts'
 import { normalizeOutput } from './plugin.ts'
 import { checkCompatibility, checkDependencies, type ExtensionKind, resolveMeta } from './extension.ts'
-import { FileManager, findParser, runParser } from './fileManager.ts'
+import { FileManager } from './fileManager.ts'
+import * as typescript from './typescript/index.ts'
 import { createMemo, type Memo } from './memo.ts'
 import type { Lockfile } from './lockfile.ts'
 import type { SharedSchemas } from './detectSharedSchemas.ts'
@@ -138,7 +139,7 @@ async function timeHook(run: Pick<PluginRun, 'elapsedMs'>, hook: () => unknown):
   }
 }
 
-const exampleFactory: Record<ExtensionKind, string> = { plugin: 'pluginTs()', adapter: 'adapterOas()', parser: 'parserTs()' }
+const exampleFactory: Record<ExtensionKind, string> = { plugin: 'pluginTs()', adapter: 'adapterOas()' }
 
 /**
  * Throws `KUBB_INVALID_PLUGIN_OPTIONS` when an extension in the config is not an object, such as a
@@ -219,21 +220,17 @@ export class Driver {
   }
 
   /**
-   * Checks the adapter's and parsers' `meta.compatibility`, then normalizes and checks every configured plugin, orders them, and registers their lifecycle handlers.
+   * Checks the adapter's `meta.compatibility`, then normalizes and checks every configured plugin, orders them, and registers their lifecycle handlers.
    * A plugin that another lists as a dependency runs first, then `enforce: 'pre'` before
    * `'post'`. When the config has an adapter, the adapter source is resolved from the input
    * so `run` can parse it later.
    */
   async setup() {
     this.options.signal?.throwIfAborted()
-    const { adapter, parsers } = this.config
+    const { adapter } = this.config
     if (adapter) {
       assertExtension({ extension: adapter, kind: 'adapter', path: 'adapter' })
       checkCompatibility(resolveMeta(adapter), 'adapter')
-    }
-    for (const [index, parser] of parsers.entries()) {
-      assertExtension({ extension: parser, kind: 'parser', path: `parsers[${index}]` })
-      checkCompatibility(resolveMeta(parser), 'parser')
     }
 
     // Plugins are keyed by name, so a second entry with the same name would silently replace the first.
@@ -520,7 +517,6 @@ export class Driver {
 
           await fileManager.write(fileManager.files, {
             storage: config.storage,
-            parsers: config.parsers,
             lockfile: this.options.lockfile,
             signal: this.options.signal,
             cleaned: this.options.cleanPaths,
@@ -559,29 +555,8 @@ export class Driver {
    * (`kubb:plugins:end`) and the write see them.
    */
   #inlineFiles(): void {
-    const all = this.fileManager.files
-    const parserOf = new Map(all.map((file) => [file.path, findParser({ parsers: this.config.parsers, file })]))
-    const files: Array<FileNode> = []
-    // Never written, also when no parser can inline them.
-    const virtual = new Set(all.filter((file) => file.inline).map((file) => file.path))
-    const problems: Array<{ path: string; message: string }> = []
+    const { files, virtualPaths, problems } = typescript.createFileInliner().inline(this.fileManager.files)
 
-    for (const parser of new Set(parserOf.values())) {
-      if (!parser?.inline) continue
-
-      const result = runParser(parser, () => parser.inline!(all))
-      // Several parsers can match a file, and only the selected one may rewrite it.
-      const isOwn = ({ path }: { path: string }) => parserOf.get(path) === parser || result.virtualPaths.includes(path)
-      files.push(...result.files.filter(isOwn))
-      problems.push(...result.problems.filter(isOwn))
-      for (const path of result.virtualPaths) virtual.add(path)
-    }
-    for (const file of all) {
-      if (virtual.has(file.path) || parserOf.get(file.path)?.inline || !file.imports.some((imp) => virtual.has(imp.path))) continue
-      problems.push({ path: file.path, message: `No parser for "${file.extname}" files supports inline files.` })
-    }
-
-    const virtualPaths = [...virtual]
     if (virtualPaths.length === 0) return
 
     this.fileManager.add(...files)
@@ -592,7 +567,7 @@ export class Driver {
         code: Diagnostics.code.inlineFailed,
         severity: 'error',
         message: problems.map(({ path, message }) => `${path}: ${message}`).join('\n'),
-        help: 'Give every name the file imports an inline definition, register a parser with inline support for its extension, or stop marking the file as inline.',
+        help: 'Give every name the file imports an inline definition, generate the importing file as `.ts` or `.tsx`, or stop marking the source as inline.',
       })
     }
   }

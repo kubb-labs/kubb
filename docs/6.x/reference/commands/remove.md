@@ -1,7 +1,7 @@
 ---
 layout: doc
-title: kubb remove - Remove plugins or parsers
-description: The remove command deletes plugins or parsers from kubb.config.ts
+title: kubb remove - Remove plugins
+description: The remove command deletes plugins from kubb.config.ts
   and uninstalls their packages. It refuses a plugin that another plugin still needs.
 outline:
   - 2
@@ -14,7 +14,7 @@ navigation:
 
 # kubb remove
 
-`kubb remove` deletes plugins or parsers from `kubb.config.ts`, after a preview and confirmation, and uninstalls their packages. See [Extension commands](/docs/6.x/reference/commands#extension-commands).
+`kubb remove` deletes plugins from `kubb.config.ts`, after a preview and confirmation, and uninstalls their packages. See [Extension commands](/docs/6.x/reference/commands#extension-commands).
 
 ```shell [Usage]
 kubb remove [ids...] [options]
@@ -65,7 +65,6 @@ The list needs a terminal. Without ids, `--yes` or a run outside a terminal, suc
 | It refuses to remove                   | Why, and the fix                       |
 | -------------------------------------- | -------------------------------------- |
 | The adapter                            | A config needs one. Change it by hand. |
-| The last parser                        | A config needs at least one.           |
 | An extension another plugin depends on | Remove that plugin first.              |
 
 A plugin that only [`requires`](/docs/6.x/reference/kit/manifest#requires) a capability does not block removing the plugin that provides it. Check that another plugin in the config still provides it.
@@ -84,6 +83,6 @@ With several ids, a failing id sets the exit code, and later ids still run.
 
 ## Less common cases {#less-common-cases}
 
-- `@kubb/parser-ts` and `@kubb/plugin-barrel` ship with `kubb`, so they leave the config but stay installed.
+- `@kubb/plugin-barrel` ships with `kubb`, so it leaves the config but stays installed.
 - A package that another config entry still imports stays installed.
 - `kubb remove` also removes a call that Kubb Studio switched off.

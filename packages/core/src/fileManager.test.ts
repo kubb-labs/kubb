@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
-import { ast, type FileNode } from '@kubb/ast'
+import { ast } from '@kubb/ast'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { type Diagnostic, Diagnostics } from './diagnostics.ts'
 import { Hookable } from './hookable.ts'
@@ -111,25 +111,23 @@ describe('FileManager', () => {
   })
 
   describe('parse', () => {
-    it('joins source values when no parsers are provided', async () => {
+    it('joins the source values of a file Kubb does not print as TypeScript', async () => {
       const manager = new FileManager()
-      const file = makeFileWithSources('/src/foo.ts', ['const a = 1', 'const b = 2'])
-      const result = await manager.parse(file)
-      expect(result).toBe('const a = 1\n\nconst b = 2')
+      const file = makeFileWithSources('/src/foo.json', ['{', '}'])
+      expect(await manager.parse(file)).toBe('{\n\n}')
     })
 
-    it('calls the registered parser for a matching extension', async () => {
-      const file = makeFileWithSources('/src/foo.ts', ['const a = 1'])
-      const mockParse = vi.fn().mockResolvedValue('// formatted\nconst a = 1')
-      const parser = {
-        meta: { name: 'ts' },
-        match: (item: FileNode) => item.extname === '.ts',
-        parse: mockParse,
-      }
+    it('prints a TypeScript file with its imports, and the extension from the options', async () => {
+      const file = ast.factory.createFile({
+        path: '/src/foo.ts',
+        baseName: 'foo.ts',
+        imports: [ast.factory.createImport({ names: [{ name: 'Pet' }], path: '/src/pet.ts', root: '/src/foo.ts' })],
+        sources: [ast.factory.createSource({ nodes: [ast.factory.createText('const a: Pet = {}')] })],
+      })
       const manager = new FileManager()
-      const result = await manager.parse(file, { parsers: [parser] })
-      expect(mockParse).toHaveBeenCalledWith(file)
-      expect(result).toBe('// formatted\nconst a = 1')
+
+      expect(await manager.parse(file)).toBe("import { Pet } from './pet'\n\nconst a: Pet = {}")
+      expect(await manager.parse(file, { extension: { '.ts': '.js' } })).toBe("import { Pet } from './pet.js'\n\nconst a: Pet = {}")
     })
 
     describe('copy', () => {
@@ -140,52 +138,37 @@ describe('FileManager', () => {
         dir = undefined
       })
 
-      it('copies a real file verbatim and bypasses the parser', async () => {
+      it('copies a file Kubb does not print verbatim', async () => {
         dir = mkdtempSync(path.join(tmpdir(), 'kubb-copy-'))
-        const template = path.join(dir, 'template.ts')
-        const content = "import a from 'b'\nexport const z = 1\nimport c from 'd'\n"
+        const template = path.join(dir, 'template.json')
+        const content = '{ "a": 1 }\n'
         writeFileSync(template, content)
 
-        const parse = vi.fn().mockReturnValue('SHOULD NOT RUN')
-        const parser = {
-          meta: { name: 'ts' },
-          match: (item: FileNode) => item.extname === '.ts',
-          parse,
-        }
-        const manager = new FileManager()
+        const file = ast.factory.createFile({ path: '/src/client.json', baseName: 'client.json', copy: template })
 
-        const file = ast.factory.createFile({ path: '/src/client.ts', baseName: 'client.ts', copy: template })
-        const result = await manager.parse(file, { parsers: [parser] })
-
-        expect(parse).not.toHaveBeenCalled()
-        expect(result).toBe(content.trimEnd())
+        expect(await new FileManager().parse(file)).toBe(content.trimEnd())
       })
 
-      it('prints a copied file through the parser copy hook', async () => {
+      it('lifts the imports of a copied TypeScript template and applies the extension', async () => {
         dir = mkdtempSync(path.join(tmpdir(), 'kubb-copy-'))
         const template = path.join(dir, 'template.ts')
-        writeFileSync(template, 'export const a = 1')
+        writeFileSync(template, "import { b } from './b.ts'\nexport const a = b")
 
-        const copy = vi.fn((file: FileNode, source: string) => ({ ...file, sources: [ast.factory.createSource({ nodes: [ast.factory.createText(source)] })] }))
-        const parse = vi.fn().mockReturnValue('parsed')
-        const parser = { meta: { name: 'ts' }, match: (item: FileNode) => item.extname === '.ts', parse, copy }
         const file = ast.factory.createFile({ path: '/src/client.ts', baseName: 'client.ts', copy: template })
 
-        expect(await new FileManager().parse(file, { parsers: [parser] })).toBe('parsed')
-        expect(copy).toHaveBeenCalledWith(file, 'export const a = 1')
-        expect(parse).toHaveBeenCalledOnce()
+        expect(await new FileManager().parse(file, { extension: { '.ts': '.js' } })).toBe("import { b } from './b.js'\n\nexport const a = b")
       })
 
-      it('wraps the copied content with banner and footer', async () => {
+      it('wraps copied content Kubb does not print with banner and footer', async () => {
         dir = mkdtempSync(path.join(tmpdir(), 'kubb-copy-'))
-        const template = path.join(dir, 'template.ts')
-        writeFileSync(template, 'export const z = 1')
+        const template = path.join(dir, 'template.json')
+        writeFileSync(template, '{ "z": 1 }')
 
         const manager = new FileManager()
-        const file = ast.factory.createFile({ path: '/src/client.ts', baseName: 'client.ts', copy: template, banner: '/* top */', footer: '/* bottom */' })
+        const file = ast.factory.createFile({ path: '/src/client.json', baseName: 'client.json', copy: template, banner: '/* top */', footer: '/* bottom */' })
         const result = await manager.parse(file)
 
-        expect(result).toBe('/* top */\nexport const z = 1\n/* bottom */')
+        expect(result).toBe('/* top */\n{ "z": 1 }\n/* bottom */')
       })
 
       it('throws a clear error when the file is missing', async () => {

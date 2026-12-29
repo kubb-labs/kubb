@@ -137,7 +137,6 @@
     "@kubb/cli": "workspace:*",
     "@kubb/core": "workspace:*",
     "@kubb/kit": "workspace:*",
-    "@kubb/parser-ts": "workspace:*",
     "@kubb/plugin-barrel": "workspace:*",
     "@kubb/renderer-jsx": "workspace:*",
     "@kubb/studio": "workspace:*",

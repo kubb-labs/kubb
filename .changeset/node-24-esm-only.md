@@ -5,7 +5,6 @@
 '@kubb/cli': major
 '@kubb/core': major
 '@kubb/kit': major
-'@kubb/parser-ts': major
 '@kubb/plugin-barrel': major
 '@kubb/renderer-jsx': major
 '@kubb/sandbox': major

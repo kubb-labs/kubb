@@ -193,7 +193,7 @@ export function registerParts({ ctx, returned }: { ctx: KubbPluginSetupContext; 
 }
 
 /**
- * The `setup` of an adapter and a parser. It takes the user's options and returns the resolved ones as `{ options }`, which
+ * The `setup` of an adapter. It takes the user's options and returns the resolved ones as `{ options }`, which
  * Kubb merges onto the user's options. Without a return, `parse` receives the user's options.
  */
 export type OptionsSetup<TOptions extends object = object, TResolvedOptions extends object = TOptions> = (
@@ -201,17 +201,9 @@ export type OptionsSetup<TOptions extends object = object, TResolvedOptions exte
 ) => { options: TResolvedOptions } | void
 
 /**
- * Turns the `setup` of an adapter or a parser into the one core runs.
+ * Turns the `setup` of an adapter into the one core runs.
  */
-export function toCoreSetup({
-  kind,
-  meta: { name },
-  setup,
-}: {
-  kind: 'adapter' | 'parser'
-  meta: ExtensionMeta
-  setup: OptionsSetup | undefined
-}): ExtensionSetup {
+export function toCoreSetup({ meta: { name }, setup }: { meta: ExtensionMeta; setup: OptionsSetup | undefined }): ExtensionSetup {
   return (options, ctx) => {
     const returned: unknown = setup?.(options)
     if (returned === undefined || returned === null) return
@@ -220,7 +212,7 @@ export function toCoreSetup({
     throw new Diagnostics.Error({
       code: Diagnostics.code.invalidPluginOptions,
       severity: 'error',
-      message: `\`setup\` of the ${kind} "${name}" returned something other than \`{ options }\`.`,
+      message: `\`setup\` of the adapter "${name}" returned something other than \`{ options }\`.`,
       help: 'Return the resolved options as `{ options }`, or return nothing to keep the options of the user.',
     })
   }

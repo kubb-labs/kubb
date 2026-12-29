@@ -1,7 +1,7 @@
 import { ast } from '@kubb/ast'
 import { describe, expect, it } from 'vitest'
 import { replaceIdentifiers, wrap } from './inline.ts'
-import { createInline, inlineFiles } from './inlineFiles.ts'
+import { createFileInliner } from './fileInliner.ts'
 import type { InlineTextKind } from './nodeText.ts'
 import { printSource } from './utils.ts'
 
@@ -72,7 +72,7 @@ describe('wrap', () => {
   })
 })
 
-describe('createInline', () => {
+describe('inline', () => {
   const { createFile, createImport, createSource, createText, createType } = ast.factory
   const models = createFile({
     baseName: 'pet.ts',
@@ -87,16 +87,26 @@ describe('createInline', () => {
     sources: [createSource({ nodes: [createText('let pet: Pet')] })],
   })
 
-  it('inlines the files of its extensions when called as the hook', () => {
-    const { files, virtualPaths, problems } = createInline({ lang: 'ts', match: (file) => file.extname === '.ts' })([models, client])
+  it('inlines the TypeScript files that import a virtual file', () => {
+    const { files, virtualPaths, problems } = createFileInliner().inline([models, client])
 
     expect(virtualPaths).toEqual(['/gen/models/pet.ts'])
     expect(problems).toEqual([])
     expect(files.map((file) => file.sources.map(printSource))).toEqual([['let pet: ({ id: number })']])
   })
+
+  it('reports a file it cannot inline into, such as a .vue file', () => {
+    const component = createFile({ ...client, baseName: 'Pet.vue', path: '/gen/components/Pet.vue' })
+    const { files, problems } = createFileInliner().inline([models, component])
+
+    expect(files).toEqual([])
+    expect(problems).toEqual([
+      { path: '/gen/components/Pet.vue', message: '".vue" files cannot hold inline sources. Kubb inlines .ts, .js, .tsx and .jsx files.' },
+    ])
+  })
 })
 
-describe('inlineFiles', () => {
+describe('FileInliner', () => {
   const { createConst, createFile, createImport, createSource, createText, createType } = ast.factory
   const models = createFile({
     baseName: 'pet.ts',
@@ -116,7 +126,7 @@ describe('inlineFiles', () => {
       imports: [createImport({ names: [{ name: 'Pet' }, { name: 'petSchema' }], path: '/gen/models/pet.ts', root: '/gen/clients/pet.ts' })],
       sources: [createSource({ nodes: [createText('export function check(pet: Pet): Pet {\n  return { petSchema }.petSchema.parse(pet)\n}')] })],
     })
-    const { files, problems } = inlineFiles({ files: [models, client], lang: 'ts', match: (file) => file.extname === '.ts' })
+    const { files, problems } = createFileInliner({ targets: [{ lang: 'ts', match: (file) => file.extname === '.ts' }] }).inline([models, client])
     const [file] = files
 
     expect(problems).toEqual([])

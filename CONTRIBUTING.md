@@ -47,7 +47,6 @@ kubb/
 │   ├── ast/                 # Spec-agnostic AST layer (nodes, visitors, factories)
 │   ├── adapter-oas/         # OpenAPI/Swagger adapter (OAS to AST)
 │   ├── schema-json/         # JSON Schema converter (schemas to AST), experimental
-│   ├── parser-ts/           # TypeScript parser for AST manipulation
 │   ├── renderer-jsx/        # JSX runtime and components for templates
 │   ├── plugin-barrel/       # Barrel export generation (enforce: 'post' plugin)
 │   ├── unplugin-kubb/       # Bundler integration (Vite, Nuxt, Astro, webpack)

@@ -3,7 +3,7 @@ import type { FileNode, InputMeta, InputNode } from '@kubb/ast'
 import type { Adapter } from './adapter.ts'
 import type { Storage } from './storage.ts'
 import type { Diagnostic, ProblemCode, ProblemDiagnostic, UpdateDiagnostic } from './diagnostics.ts'
-import type { Parser } from './parser.ts'
+import type { ImportExtension } from './typescript/index.ts'
 import type { Security } from './harness/types.ts'
 import type {
   ExtractRegistryKey,
@@ -42,7 +42,7 @@ export type PostGenerateCommand = string | { name?: string; command: string }
 
 /**
  * Resolved build configuration for a Kubb run: what to generate from (adapter, input), where to
- * write it (output), how (plugins), and the runtime pieces (parsers, storage). See
+ * write it (output), how (plugins), and the runtime pieces (storage). See
  * `UserConfig` for the relaxed form with defaults applied.
  *
  * @private
@@ -64,24 +64,6 @@ export type Config<TInput = Input> = {
    * form and its default).
    */
   root: string
-  /**
-   * Parsers that convert generated files into strings. Each parser handles a
-   * set of file extensions, and a fallback parser handles anything else.
-   *
-   * Already resolved on the `Config` instance (see `UserConfig` for the
-   * optional form that defaults to `[parserTs(), parserTsx()]`).
-   *
-   * @example
-   * ```ts
-   * import { defineConfig } from 'kubb'
-   * import { parserTs, parserTsx } from '@kubb/parser-ts'
-   *
-   * export default defineConfig({
-   *   parsers: [parserTs(), parserTsx()],
-   * })
-   * ```
-   */
-  parsers: Array<Parser>
   /**
    * Adapter that parses input files into the universal AST representation.
    * Use `@kubb/adapter-oas` for OpenAPI/Swagger or `@kubb/adapter-asyncapi` for other formats.
@@ -185,6 +167,22 @@ export type Config<TInput = Input> = {
      * ```
      */
     defaultBanner?: 'simple' | 'full' | false
+    /**
+     * Extension written on relative `import` and `export` specifiers. Each key is the extension of a generated file, and its
+     * value is the extension its relative specifiers get. `''` drops it, and so does a file whose extension has no key.
+     * Package specifiers and file names on disk never change. Also applies to the templates a plugin copies into the output.
+     *
+     * Use `{ '.ts': '.js' }` for ESM output compiled to JavaScript, or `{ '.ts': '.ts' }` to run the `.ts` files directly in
+     * Node.js or compile them with `rewriteRelativeImportExtensions`. Add a `.tsx` key for `.tsx` files.
+     *
+     * @default { '.ts': '' }
+     * @example
+     * ```ts
+     * extension: { '.ts': '.js' }                  // import './api.js' instead of './api'
+     * extension: { '.ts': '.js', '.tsx': '.js' }   // the same for .tsx files
+     * ```
+     */
+    extension?: ImportExtension
   } & ExtractRegistryKey<Kubb.ConfigOptionsRegistry, 'output'>
   /**
    * Schemas that several configs of a `defineConfig([...])` array define identically, written once to a shared directory.
@@ -270,7 +268,7 @@ export type Config<TInput = Input> = {
 /**
  * Partial `Config` for user-facing entry points with sensible defaults.
  *
- * `UserConfig` is what you pass to `defineConfig()`. It has optional `root`, `plugins`, `parsers`, and `adapter`
+ * `UserConfig` is what you pass to `defineConfig()`. It has optional `root`, `plugins`, and `adapter`
  * fields (which fall back to sensible defaults). All other Config options are available, including `output`, `input`,
  * `storage`, and `hooks`.
  *
@@ -283,18 +281,13 @@ export type Config<TInput = Input> = {
  * })
  * ```
  */
-export type UserConfig<TInput = Input> = Omit<Config<TInput>, 'root' | 'plugins' | 'parsers' | 'adapter' | 'storage'> & {
+export type UserConfig<TInput = Input> = Omit<Config<TInput>, 'root' | 'plugins' | 'adapter' | 'storage'> & {
   /**
    * Project root directory, absolute or relative to the config file location.
    * When loaded from a config file, it defaults to that file's folder, or the folder above
    * `.config/` or `configs/`. `createKubb` without a config file uses `process.cwd()`.
    */
   root?: string
-  /**
-   * Custom parsers that convert generated AST nodes to strings (TypeScript, JSON, markdown, etc.).
-   * @default [parserTs(), parserTsx()]  // applied by `defineConfig` from the `kubb` package
-   */
-  parsers?: Array<Parser>
   /**
    * Adapter that parses your API specification into Kubb's universal AST.
    * When omitted, Kubb runs in plugin-only mode.

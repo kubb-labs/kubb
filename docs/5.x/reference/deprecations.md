@@ -12,19 +12,52 @@ navigation:
 
 # Deprecations
 
-Kubb v6 removes these APIs. They still work in v5, except the resolver, macro and generator functions in `@kubb/core`, which throw [`KUBB_MOVED_TO_KIT`](/docs/5.x/reference/diagnostics#kubb-moved-to-kit). Three of them report a [`KUBB_DEPRECATED`](/docs/5.x/reference/diagnostics#kubb-deprecated) warning: an adapter or a parser defined with `build`, a list in a plugin's `resolver` option, and, in the Faker, TypeScript, Valibot, and Zod plugins, a `printer.nodes` handler that does not [import the schema](#schema-imports) it prints or a `resolver` that replaces `imports`.
+Kubb v6 removes these APIs. They still work in v5, except the resolver, macro and generator functions in `@kubb/core`, which throw [`KUBB_MOVED_TO_KIT`](/docs/5.x/reference/diagnostics#kubb-moved-to-kit). Four of them report a [`KUBB_DEPRECATED`](/docs/5.x/reference/diagnostics#kubb-deprecated) warning: a config that sets `parsers`, an adapter defined with `build`, a list in a plugin's `resolver` option, and, in the Faker, TypeScript, Valibot, and Zod plugins, a `printer.nodes` handler that does not [import the schema](#schema-imports) it prints or a `resolver` that replaces `imports`.
+
+## Deprecated: parsers {#removed-parsers}
+
+Kubb prints TypeScript and TSX itself, so it no longer needs parsers, and `@kubb/parser-ts` gets no new releases. `parsers: [parserTs()]` with `@kubb/parser-ts` 5.45 still works until Kubb v6. Kubb reads only the `extension` option of each parser and reports a `KUBB_DEPRECATED` warning. `output.extension` wins when both are set.
+
+1. Remove `parsers` and the `@kubb/parser-ts` import from `kubb.config.ts`.
+2. Move the `extension` option of `parserTs` or `parserTsx` to [`output.extension`](/docs/5.x/reference/configuration#outputextension). One map covers both, so `parserTsx({ extension: { '.tsx': '.js' } })` becomes a `.tsx` key.
+
+```typescript [kubb.config.ts]
+import { defineConfig } from 'kubb/config'
+
+export default defineConfig({
+  input: './petStore.yaml',
+  output: { path: './src/gen', extension: { '.ts': '.js', '.tsx': '.js' } },
+})
+```
+
+| Deprecated                                                        | Use instead                                         |
+| ----------------------------------------------------------------- | --------------------------------------------------- |
+| `parsers`, `parserTs`, `parserTsx`, `@kubb/parser-ts`             | Nothing. Kubb prints `.ts`, `.js`, `.tsx`, `.jsx`.  |
+| `parserTs({ extension })`                                         | `output.extension`                                  |
+| `parserTs().parse(file)` in tests                                 | `createFilePrinter().print(file)` from `@kubb/core` |
+| `fileManager.parse(file, { parsers })`                            | `fileManager.parse(file, { extension })`            |
+| `Parser` type                                                     | Nothing                                             |
+| `defineExtension({ kind: 'parser' })`                             | A plugin that emits `.ts` or `.tsx` files           |
+| `defineParser`, `ParserDefinition`, `ParserFactory`, `InlineHook` | A plugin that emits `.ts` or `.tsx` files           |
+| `ast.file.inline`, `InlineLanguage`                               | Nothing. Kubb inlines `.ts` and `.tsx` files itself |
+
+A parser made with `defineExtension({ kind: 'parser' })` or `defineParser` still builds, but Kubb no longer calls its `match` or `parse` during a build. These are removed already:
+
+| Removed                                   | Use instead               |
+| ----------------------------------------- | ------------------------- |
+| `KUBB_PARSER_FAILED`                      | Nothing                   |
+| `kind: 'parser'` in `kubb-extension.json` | `'plugin'` or `'adapter'` |
 
 ## @kubb/core {#kubb-core}
 
 | Deprecated                                                          | Use instead                                                                                     |
 | ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
 | `definePlugin`                                                      | `defineExtension` with `kind: 'plugin'`                                                         |
-| `createAdapter`, `defineParser`, also from `kubb/kit`               | `defineExtension` with `kind` `'adapter'` or `'parser'`                                         |
+| `createAdapter`, also from `kubb/kit`                               | `defineExtension` with `kind: 'adapter'`                                                        |
 | `build` of an adapter                                               | `match` and `parse` on the definition                                                           |
-| `build` of a parser, with `extNames`                                | `match`, `parse` and `print` on the definition                                                  |
 | `createResolver`, `defineResolver`, `toFilePath`, `Resolver`        | The `kubb/kit` exports                                                                          |
 | `setResolver`, `setMacros`, `addMacro`                              | [`resolver` and `macros`](#plugin-setup) returned from `setup`                                  |
-| Options returned from a plugin's or a parser's `setup`              | `{ options }` returned from `setup` with `kubb/kit`, or `setOptions(options)` with `@kubb/core` |
+| Options returned from a plugin's `setup`                            | `{ options }` returned from `setup` with `kubb/kit`, or `setOptions(options)` with `@kubb/core` |
 | `assertPluginOption`                                                | The `kubb/kit` export                                                                           |
 | `defineGenerator`, `addGenerator`                                   | `defineTemplate` from `kubb/kit`, returned in [`templates`](#plugin-setup)                      |
 | `BuildOutput.driver`                                                | `files`, `input`, `storage`, `kubb.config`                                                      |
@@ -32,7 +65,6 @@ Kubb v6 removes these APIs. They still work in v5, except the resolver, macro an
 | `driver.getResolver(name)`                                          | `ctx.getResolver(name)` in a template or a hook                                                 |
 | `driver.inputNode`                                                  | `driver.input.node`                                                                             |
 | `adapter.document`, `adapter.sources` (last `parse()`)              | The `parse()` result, or a plugin's setup context for `document`                                |
-| `Parser.inline` as an `InlineLanguage` object                       | `Parser.inline` as `(files) => InlineResult`                                                    |
 | `createStorage`, also from `kubb/kit`                               | `defineStorage`                                                                                 |
 | `defineRenderer`, `createRenderer`, `Renderer`, `RendererFactory`   | Return JSX or `FileNode`s from a [template](/docs/5.x/reference/kit/templates)                  |
 | `renderer` in `ctx.dispatch()`                                      | Files in `result`                                                                               |
@@ -67,18 +99,18 @@ A plugin returns one object with its [parts](/docs/5.x/reference/kit/plugins#plu
 
 Kubb reads a returned object as parts when it has `options` or `templates` and every key is the name of a part. If your resolved options look like that, wrap them: `{ options: resolvedOptions }`.
 
-| Deprecated                                              | Return from `setup` instead                                                                                                                      |
-| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `return resolvedOptions`, `setOptions(resolvedOptions)` | `options: resolvedOptions`                                                                                                                       |
-| `setResolver(resolver)`                                 | `resolver`                                                                                                                                       |
-| `addMacro(...macros)`, `setMacros(macros)`              | `macros`                                                                                                                                         |
-| `setPrinter(factory)`                                   | `printer: factory`                                                                                                                               |
-| `addTemplate(template)`                                 | `templates: [template]`                                                                                                                          |
-| `addTemplate(template, { renderer })`                   | `templates: [template]`, with a template that returns JSX or `FileNode`s                                                                         |
-| `renderer` on a generator                               | The same                                                                                                                                         |
-| `addGenerator(generator)`                               | `templates: [template]`, with the generator rewritten as a [template](/docs/5.x/reference/kit/templates)                                         |
-| `provide(name, factory, { priority })`                  | `provides: { [name]: { resolver: factory, priority } }`                                                                                          |
-| `injectFile(file)`                                      | `files: [file]`                                                                                                                                  |
+| Deprecated                                              | Return from `setup` instead                                                                              |
+| ------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `return resolvedOptions`, `setOptions(resolvedOptions)` | `options: resolvedOptions`                                                                               |
+| `setResolver(resolver)`                                 | `resolver`                                                                                               |
+| `addMacro(...macros)`, `setMacros(macros)`              | `macros`                                                                                                 |
+| `setPrinter(factory)`                                   | `printer: factory`                                                                                       |
+| `addTemplate(template)`                                 | `templates: [template]`                                                                                  |
+| `addTemplate(template, { renderer })`                   | `templates: [template]`, with a template that returns JSX or `FileNode`s                                 |
+| `renderer` on a generator                               | The same                                                                                                 |
+| `addGenerator(generator)`                               | `templates: [template]`, with the generator rewritten as a [template](/docs/5.x/reference/kit/templates) |
+| `provide(name, factory, { priority })`                  | `provides: { [name]: { resolver: factory, priority } }`                                                  |
+| `injectFile(file)`                                      | `files: [file]`                                                                                          |
 
 ```diff [plugin-example.ts]
   setup({ prefix = '' }) {
@@ -134,10 +166,10 @@ Plugin code reads the build only through [`ctx`](/docs/5.x/reference/kit/context
 
 The [printer handler](/docs/5.x/reference/kit/ast#printer-handlers-and-context) that prints the name of a schema also imports it. A template no longer scans the schema for its imports:
 
-| Deprecated                         | Use instead                                                                                    |
-| ---------------------------------- | ---------------------------------------------------------------------------------------------- |
+| Deprecated                         | Use instead                                                                                   |
+| ---------------------------------- | --------------------------------------------------------------------------------------------- |
 | `resolver.imports(options)`        | `this.import` with the import of `ctx.from().resolver.name(schemaName)`, in the `ref` handler |
-| `imports` in a `resolver` override | `this.import` in a `ref` handler of `printer.nodes`                                            |
+| `imports` in a `resolver` override | `this.import` in a `ref` handler of `printer.nodes`                                           |
 
 In your own plugin, pass `from` as an [option of the printer](/docs/5.x/reference/kit/plugins#printer):
 
@@ -174,44 +206,43 @@ A plugin that reuses one of these printers passes `from: ctx.from()` itself.
 
 ## @kubb/ast {#kubb-ast}
 
-| Deprecated                                                            | Use instead                                       |
-| --------------------------------------------------------------------- | ------------------------------------------------- |
-| `isBareRef`                                                           | `ast.ref.isAlias`                                 |
-| `mergeRefWithSchema`                                                  | `ast.ref.mergeSchema`                             |
-| `refName`, `resolveRefName`                                           | `ast.ref.getName`                                 |
-| `resolveRef`                                                          | `ast.ref.getSchema`                               |
-| `RefSchemaNode` `schema` (read)                                       | `ast.ref.getTarget`                               |
-| `collectImportedRefNames`                                             | `ast.graph.getImportedNames`                      |
-| `collectSchemaRefs`                                                   | `ast.graph.getRefNames`                           |
-| `collectUsedSchemaNames`                                              | `ast.graph.getUsedNames`                          |
-| `findCircularSchemas`                                                 | `ast.graph.getCircularNames`                      |
-| `getSchemaLiteralValues`                                              | `ast.schema.getLiterals`                          |
-| `inferDiscriminatorPropertyName`                                      | `ast.schema.inferDiscriminator`                   |
-| `resolveSchemaProperties`                                             | `ast.schema.findProperties`                       |
-| `optionality`                                                         | `ast.schema.applyOptionality`                     |
-| `schemaTypes`                                                         | `ast.schema.types`                                |
-| `findSchema`                                                          | `ast.schema.find`                                 |
-| `narrowSchema`                                                        | `ast.schema.narrow`                               |
-| `ast.schema.isString`                                                 | `ast.schema.is(node, 'string')`                   |
-| `findSchema` `followRefs`                                             | `follow: ['ref']`                                 |
-| `collect`, `collectSync`                                              | `ast.node.collect`                                |
-| `extractStringsFromNodes`                                             | `ast.node.getText`                                |
-| `nodeKinds`                                                           | `ast.node.kinds`                                  |
-| `transform`                                                           | `ast.node.transform`                              |
-| `isHttpOperationNode`                                                 | `ast.http.isOperation`                            |
-| `GenericOperationNode`, `createOperation` without `method` and `path` | `HttpOperationNode`, `createOperation` with both  |
-| `compareEnforce`                                                      | `ast.macro.compareOrder`                          |
-| `applyMacros`                                                         | `ast.macro.apply`                                 |
-| `createPrinter`                                                       | `definePrinter` from `kubb/kit`                   |
-| `defineMacro`                                                         | The `@kubb/kit` export                            |
-| `inlineFiles`, `ast.file.inline`, `InlineLanguage`                    | The `Parser.inline(files)` hook, as in `parserTs` |
-| `ImportNode`, `ExportNode` `name`                                     | `names`                                           |
-| `ImportNode`, `ExportNode` (per name), `SourceNode` `isTypeOnly`      | `space: 'type'`                                   |
-| `ImportNode` `isNameSpace`, `ExportNode` `asAlias`                    | `{ name: '*', alias }` in `names`                 |
-| `SourceNode` `isExportable`, `isIndexable`                            | `export`                                          |
-| `SourceNode` `inline`                                                 | `inline` on the file                              |
-| `ObjectSchemaNode` `minProperties`, `maxProperties`                   | `min`, `max`                                      |
-| `NumberSchemaNode` `exclusiveMinimum`, `exclusiveMaximum`             | `exclusive.min`, `exclusive.max`                  |
+| Deprecated                                                            | Use instead                                      |
+| --------------------------------------------------------------------- | ------------------------------------------------ |
+| `isBareRef`                                                           | `ast.ref.isAlias`                                |
+| `mergeRefWithSchema`                                                  | `ast.ref.mergeSchema`                            |
+| `refName`, `resolveRefName`                                           | `ast.ref.getName`                                |
+| `resolveRef`                                                          | `ast.ref.getSchema`                              |
+| `RefSchemaNode` `schema` (read)                                       | `ast.ref.getTarget`                              |
+| `collectImportedRefNames`                                             | `ast.graph.getImportedNames`                     |
+| `collectSchemaRefs`                                                   | `ast.graph.getRefNames`                          |
+| `collectUsedSchemaNames`                                              | `ast.graph.getUsedNames`                         |
+| `findCircularSchemas`                                                 | `ast.graph.getCircularNames`                     |
+| `getSchemaLiteralValues`                                              | `ast.schema.getLiterals`                         |
+| `inferDiscriminatorPropertyName`                                      | `ast.schema.inferDiscriminator`                  |
+| `resolveSchemaProperties`                                             | `ast.schema.findProperties`                      |
+| `optionality`                                                         | `ast.schema.applyOptionality`                    |
+| `schemaTypes`                                                         | `ast.schema.types`                               |
+| `findSchema`                                                          | `ast.schema.find`                                |
+| `narrowSchema`                                                        | `ast.schema.narrow`                              |
+| `ast.schema.isString`                                                 | `ast.schema.is(node, 'string')`                  |
+| `findSchema` `followRefs`                                             | `follow: ['ref']`                                |
+| `collect`, `collectSync`                                              | `ast.node.collect`                               |
+| `extractStringsFromNodes`                                             | `ast.node.getText`                               |
+| `nodeKinds`                                                           | `ast.node.kinds`                                 |
+| `transform`                                                           | `ast.node.transform`                             |
+| `isHttpOperationNode`                                                 | `ast.http.isOperation`                           |
+| `GenericOperationNode`, `createOperation` without `method` and `path` | `HttpOperationNode`, `createOperation` with both |
+| `compareEnforce`                                                      | `ast.macro.compareOrder`                         |
+| `applyMacros`                                                         | `ast.macro.apply`                                |
+| `createPrinter`                                                       | `definePrinter` from `kubb/kit`                  |
+| `defineMacro`                                                         | The `@kubb/kit` export                           |
+| `ImportNode`, `ExportNode` `name`                                     | `names`                                          |
+| `ImportNode`, `ExportNode` (per name), `SourceNode` `isTypeOnly`      | `space: 'type'`                                  |
+| `ImportNode` `isNameSpace`, `ExportNode` `asAlias`                    | `{ name: '*', alias }` in `names`                |
+| `SourceNode` `isExportable`, `isIndexable`                            | `export`                                         |
+| `SourceNode` `inline`                                                 | `inline` on the file                             |
+| `ObjectSchemaNode` `minProperties`, `maxProperties`                   | `min`, `max`                                     |
+| `NumberSchemaNode` `exclusiveMinimum`, `exclusiveMaximum`             | `exclusive.min`, `exclusive.max`                 |
 
 In v6 every operation has a `method` and a `path`, so a template can read them without the `ast.http.isOperation` check. Keep that check in v5.
 
@@ -224,6 +255,6 @@ In v6 every operation has a `method` and a `path`, so a template can read them w
 | `@kubb/renderer-jsx` | `inline` on `Const`, `Type`, `Function`, `Function.Arrow` | `inline` on the `File`                                                       |
 | `@kubb/renderer-jsx` | `JSDoc` type                                              | `JSDocNode` from `@kubb/ast`                                                 |
 | `@kubb/adapter-oas`  | `AdapterOasResolvedOptions` type                          | `AdapterOas['resolvedOptions']`                                              |
-| `@kubb/parser-ts`    | `TsNode` passed to `print` (warns `KUBB_PRINT_TS_NODE`)   | Printed strings                                                              |
+| `@kubb/kit`          | `TsNode` passed to `print` (warns `KUBB_PRINT_TS_NODE`)   | Printed strings                                                              |
 | `unplugin-kubb`      | `Options` type                                            | `UnpluginKubbOptions`                                                        |
 | Every plugin         | A list in the `resolver` option                           | `Resolver.merge(ownResolver, ...list)`, with the plugin's own resolver first |

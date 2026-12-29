@@ -1,6 +1,6 @@
 ---
 layout: doc
-title: Kit API - Build Kubb plugins, adapters, and parsers
+title: Kit API - Build Kubb plugins and adapters
 description: 'The kubb/kit reference for extension authors: extensions, templates, resolvers, AST, JSX, storage, engine, hooks, and the casing helpers.'
 outline:
   - 2
@@ -17,13 +17,12 @@ navigation:
 
 ## Parts of the kit
 
-An adapter reads the spec into the AST, templates turn it into files, a resolver names them, parsers print them, and storage writes them.
+An adapter reads the spec into the AST, templates turn it into files, a resolver names them, Kubb prints them as TypeScript, and storage writes them.
 
 | Part                                                     | Entry points                                         |
 | -------------------------------------------------------- | ---------------------------------------------------- |
 | [Plugins](/docs/5.x/reference/kit/plugins)               | `defineExtension({ kind: 'plugin' })`, `PluginParts` |
 | [Adapters](/docs/5.x/reference/kit/adapters)             | `defineExtension({ kind: 'adapter' })`               |
-| [Parsers](/docs/5.x/reference/kit/parsers)               | `defineExtension({ kind: 'parser' })`                |
 | [Templates](/docs/5.x/reference/kit/templates)           | `defineTemplate`                                     |
 | [Resolvers](/docs/5.x/reference/kit/resolvers)           | `createResolver`, `Resolver`                         |
 | [AST](/docs/5.x/reference/kit/ast)                       | `ast`, `definePrinter`, `defineMacro`                |

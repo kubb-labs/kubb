@@ -118,12 +118,6 @@ const diagnosticCatalog = {
     cause: 'The adapter threw an unexpected error while parsing the input.',
     fix: 'Check the input and the adapter options. If it is a bug, report it with the stack at `report:`.',
   },
-  parserFailed: {
-    code: 'KUBB_PARSER_FAILED',
-    title: 'Parser failed',
-    cause: 'A parser threw an unexpected error while printing a generated file.',
-    fix: 'Check the parser options. If it is a bug, report it with the stack at `report:`.',
-  },
   pluginWarning: {
     code: 'KUBB_PLUGIN_WARNING',
     title: 'Plugin warning',
@@ -140,7 +134,7 @@ const diagnosticCatalog = {
     code: 'KUBB_UNSUPPORTED_FORMAT',
     title: 'Unsupported format',
     cause: 'A schema uses a `format` Kubb does not map to a specific type, so it falls back to the base type.',
-    fix: 'Use a format Kubb supports, or handle the custom format with a parser or plugin.',
+    fix: 'Use a format Kubb supports, or handle the custom format with a plugin.',
   },
   inferredType: {
     code: 'KUBB_INFERRED_TYPE',
@@ -260,7 +254,7 @@ const diagnosticCatalog = {
     code: 'KUBB_INLINE_FAILED',
     title: 'Inline definition failed',
     cause: 'A file imports a name from a file whose sources are all inline, and that name could not be inlined.',
-    fix: 'Give every name the file imports an inline definition, register a parser with inline support for its extension, or stop marking the source as inline.',
+    fix: 'Give every name the file imports an inline definition, generate the importing file as `.ts` or `.tsx`, or stop marking the source as inline.',
   },
   internalError: {
     code: 'KUBB_INTERNAL_ERROR',

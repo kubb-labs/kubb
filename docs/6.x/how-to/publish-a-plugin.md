@@ -11,7 +11,7 @@ navigation:
 
 # Publish a plugin
 
-A registry plugin installs with `kubb add` and shows on [kubb.dev/extensions](/extensions) and in Studio. Adapters and parsers follow the same steps. Start from a tested plugin, such as the one from [Create a plugin](/docs/6.x/tutorials/creating-plugins).
+A registry plugin installs with `kubb add` and shows on [kubb.dev/extensions](/extensions) and in Studio. Adapters follow the same steps. Start from a tested plugin, such as the one from [Create a plugin](/docs/6.x/tutorials/creating-plugins).
 
 > [!TIP]
 > A package already on npm needs the manifest and `docs/` in a new published version before you [submit it](#submit-to-the-registry).

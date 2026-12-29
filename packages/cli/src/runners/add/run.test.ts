@@ -486,58 +486,6 @@ describe('kubb add', () => {
     expect(process.exitCode).toBe(1)
   })
 
-  it('refuses a parser before installing it when there is no config', async () => {
-    await rm(path.join(cwd, 'kubb.config.ts'))
-    stubFetch({
-      body: registryIndex([registryEntry({ name: 'parser-yaml', version: '1.2.0', kind: extensionKinds.parser, manifest: { export: 'parserYaml' } })]),
-    })
-
-    await run({ ids: ['acme/parser-yaml'], yes: true, install: true })
-
-    expect(install).not.toHaveBeenCalled()
-    expect(process.exitCode).toBe(1)
-  })
-
-  it('writes a parser into the config with the default parsers, and installs those at the project kubb version', async () => {
-    await mkdir(path.join(cwd, 'node_modules', 'kubb'), { recursive: true })
-    await writeFile(path.join(cwd, 'node_modules', 'kubb', 'package.json'), JSON.stringify({ name: 'kubb', version: '5.13.0' }))
-    await writeFile(path.join(cwd, 'package.json'), JSON.stringify({ devDependencies: { kubb: '^5.13.0' } }))
-    stubFetch({
-      body: registryIndex([registryEntry({ name: 'parser-yaml', version: '1.2.0', kind: extensionKinds.parser, manifest: { export: 'parserYaml' } })]),
-    })
-
-    await run({ ids: ['acme/parser-yaml'], yes: true, install: true })
-
-    expect(install).toHaveBeenCalledWith({
-      packages: ['@acme/kubb-parser-yaml@1.2.0', '@kubb/parser-ts@5.13.0'],
-      onLine: expect.any(Function),
-      mode: 'dev',
-    })
-    const config = await readFile(path.join(cwd, 'kubb.config.ts'), 'utf8')
-    expect(config).toContain(`import { parserTs, parserTsx } from '@kubb/parser-ts'`)
-    expect(config).toContain('parsers: [parserTs(), parserTsx(), parserYaml()],')
-    expect(process.exitCode).toBeUndefined()
-  })
-
-  it('appends a parser to the parsers the config lists, without installing the defaults', async () => {
-    await writeFile(
-      path.join(cwd, 'kubb.config.ts'),
-      `import { parserTs } from '@kubb/parser-ts'\n${configSource.replace('plugins: []', 'parsers: [parserTs()],\n  plugins: []')}`,
-    )
-    stubFetch({
-      body: registryIndex([registryEntry({ name: 'parser-yaml', version: '1.2.0', kind: extensionKinds.parser, manifest: { export: 'parserYaml' } })]),
-    })
-
-    await run({ ids: ['acme/parser-yaml'], yes: true, install: true })
-
-    expect(install).toHaveBeenCalledWith({
-      packages: ['@acme/kubb-parser-yaml@1.2.0'],
-      onLine: expect.any(Function),
-      mode: 'dev',
-    })
-    expect(await readFile(path.join(cwd, 'kubb.config.ts'), 'utf8')).toContain('parsers: [parserTs(), parserYaml()],')
-  })
-
   it('refuses an extension that needs another Kubb version', async () => {
     stubFetch({ body: registryIndex([{ ...pluginX, manifest: { ...pluginX.manifest, compatibility: { kubb: '>=99.0.0' } } }]) })
 

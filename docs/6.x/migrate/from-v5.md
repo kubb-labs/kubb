@@ -17,15 +17,16 @@ navigation:
 
 Projects and plugins on Kubb v5. On v4, [upgrade to v5](/docs/5.x/migrate/from-v4) first.
 
-v6 changes three things:
+v6 changes four things:
 
 | Change                        | Who has to act                                              |
 | ----------------------------- | ----------------------------------------------------------- |
 | Node.js 24.11 or later, or 26 | Every project, also in CI and Docker                        |
 | ESM only, no `.cjs` builds    | Tools that load a `.cjs` file of a Kubb package by its path |
-| Deprecated v5 APIs removed    | Plugins, adapters, parsers, and configs with custom code    |
+| Parsers removed               | Configs that set `parsers` or use `@kubb/parser-ts`         |
+| Deprecated v5 APIs removed    | Plugins, adapters, and configs with custom code             |
 
-A `kubb.config.ts` that uses no custom code needs no change, and the generated code stays the same.
+A `kubb.config.ts` without `parsers` and custom code needs no change, and the generated code stays the same.
 
 > [!IMPORTANT]
 > v6 is in beta. npm serves it under the `beta` tag, and `npm install kubb` still installs v5.
@@ -51,29 +52,29 @@ Update to the latest v5 and run `kubb generate`. Fix every [`KUBB_DEPRECATED`](/
 
 ## Update the packages {#update-the-packages}
 
-Install the beta of `kubb` with the latest version of each plugin:
+Install the beta of `kubb` and of each plugin:
 
 ::code-group{sync="package-manager"}
 
 ```shell [pnpm]
-pnpm add -D kubb@beta @kubb/adapter-oas@beta @kubb/plugin-ts@latest
+pnpm add -D kubb@beta @kubb/adapter-oas@beta @kubb/plugin-ts@beta
 ```
 
 ```shell [npm]
-npm install --save-dev kubb@beta @kubb/adapter-oas@beta @kubb/plugin-ts@latest
+npm install --save-dev kubb@beta @kubb/adapter-oas@beta @kubb/plugin-ts@beta
 ```
 
 ```shell [yarn]
-yarn add -D kubb@beta @kubb/adapter-oas@beta @kubb/plugin-ts@latest
+yarn add -D kubb@beta @kubb/adapter-oas@beta @kubb/plugin-ts@beta
 ```
 
 ```shell [bun]
-bun add -d kubb@beta @kubb/adapter-oas@beta @kubb/plugin-ts@latest
+bun add -d kubb@beta @kubb/adapter-oas@beta @kubb/plugin-ts@beta
 ```
 
 ::
 
-List each `@kubb/plugin-*` package you use with `@latest`, and any other Kubb package, such as `unplugin-kubb`, with `@beta`. A community plugin must support v6: check its page in the [extension registry](/extensions).
+List every other Kubb package you use with `@beta` too, such as `@kubb/plugin-zod` and `unplugin-kubb`. The `latest` plugins support only v5. A community plugin must support v6: check its page in the [extension registry](/extensions).
 
 ## Verify the upgrade {#verify-the-upgrade}
 
@@ -86,6 +87,21 @@ Run `kubb generate --check`. It fails when v6 writes a file differently than v5 
 Each package has only an ESM build. `import` works as before, and Node.js 24 also loads it with `require('kubb')`. Loading a file by path does not work anymore, such as `kubb/dist/index.cjs`.
 
 `kubb.config.cts` and `kubb.config.cjs` still work.
+
+## Parsers {#parsers}
+
+Kubb prints `.ts`, `.js`, `.tsx`, and `.jsx` files itself, and writes any other file as its sources. Uninstall `@kubb/parser-ts` and remove `parsers` from the config, since v6 ignores it. Move the `extension` option to [`output.extension`](/docs/6.x/reference/configuration#outputextension):
+
+```diff [kubb.config.ts]
+- import { parserTs } from '@kubb/parser-ts'
+- output: { path: './src/gen' },
+- parsers: [parserTs({ extension: { '.ts': '.js' } })],
++ output: { path: './src/gen', extension: { '.ts': '.js' } },
+```
+
+- A custom parser has no replacement, and `defineExtension` no longer takes `kind: 'parser'`.
+- In a test, replace `parserTs().parse(file)` with `createFilePrinter().print(file)` from `@kubb/core`.
+- In a [`printer`](/docs/6.x/how-to/customize) handler, return a string instead of a TypeScript compiler node.
 
 ## Docker runner {#docker-runner}
 
@@ -108,8 +124,7 @@ Replace the [deprecated APIs](/docs/5.x/reference/deprecations) first. These cha
 - `JSON.stringify` leaves out the schema a ref points at. Read it with `ast.ref.getTarget(node)`.
 - `@kubb/core` no longer exports `useKubb`, `useConfig`, `useOptions`, and the other functions that find the running plugin. Read the build from [`ctx`](/docs/6.x/reference/kit/context).
 - `kubb/kit` no longer exports the types `PluginVisitContext` and `PluginVisitHooks`. Type `ctx` as `KitVisitContext`, which also has `getResolver`.
-- A plugin, adapter, or parser object you write by hand needs `meta: { name }`. A `name` on its own fails with [`KUBB_INVALID_PLUGIN_OPTIONS`](/docs/6.x/reference/diagnostics#kubb-invalid-plugin-options). `defineExtension` already requires `meta`.
-- A parser has no `print` member, and `defineExtension` and the `Parser` types no longer take the `TNode` type argument that typed it. Remove both. A parser that also supports v5 keeps `print` and builds with the v5 types, and v6 ignores the member.
+- A plugin or adapter object you write by hand needs `meta: { name }`. A `name` on its own fails with [`KUBB_INVALID_PLUGIN_OPTIONS`](/docs/6.x/reference/diagnostics#kubb-invalid-plugin-options). `defineExtension` already requires `meta`.
 
 ### Support v5 and v6 {#support-v5-and-v6}
 

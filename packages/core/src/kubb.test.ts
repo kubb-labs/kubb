@@ -11,7 +11,6 @@ import { defineExtension } from './extension.ts'
 import type { Config, KubbHooks, UserConfig } from './types.ts'
 import type { Adapter } from './adapter.ts'
 import type { Filter, Plugin } from './plugin.ts'
-import type { Parser } from './parser.ts'
 import { fsStorage } from './storages/fsStorage.ts'
 import { memoryStorage } from './storages/memoryStorage.ts'
 import { createHarness, type Harness } from './harness/harness.ts'
@@ -22,7 +21,6 @@ function makeConfig(overrides: Partial<Config> = {}): Config {
     root: '.',
     input: './petStore.yaml',
     output: { path: './gen' },
-    parsers: [],
     adapter: createMockedAdapter(),
     plugins: [],
     storage: memoryStorage(),
@@ -94,13 +92,25 @@ describe('createKubb', () => {
     })
   })
 
-  test('never writes a virtual file, and reports a file that imports it when no parser supports inline files', async () => {
-    const types = ast.factory.createFile({ path: '/gen/types/Pet.ts', baseName: 'Pet.ts', inline: true, sources: [] })
-    const client = ast.factory.createFile({
-      path: '/gen/clients/pet.ts',
-      baseName: 'pet.ts',
-      imports: [ast.factory.createImport({ names: [{ name: 'Pet' }], path: '/gen/types/Pet.ts' })],
-      sources: [ast.factory.createSource({ nodes: [ast.factory.createText('type Client = Pet')] })],
+  test('moves inline files into the files that import them and does not write the virtual file', async () => {
+    const { createFile, createImport, createSource, createText, createType } = ast.factory
+    const types = createFile({
+      path: '/gen/types/AddPet.ts',
+      baseName: 'AddPet.ts',
+      inline: true,
+      sources: [createSource({ name: 'AddPetBody', space: 'type', nodes: [createType({ name: 'AddPetBody', nodes: [createText('{ name: string }')] })] })],
+    })
+    const client = createFile({
+      path: '/gen/clients/addPet.ts',
+      baseName: 'addPet.ts',
+      imports: [
+        createImport({
+          names: [{ name: 'AddPetBody' }, { name: 'AddPetStatus404' }, { name: 'AddPetStatus500' }],
+          path: '/gen/types/AddPet.ts',
+          root: '/gen/clients/addPet.ts',
+        }),
+      ],
+      sources: [createSource({ nodes: [createText('export function addPet(body: AddPetBody, status: AddPetStatus404 | AddPetStatus500) {}')] })],
     })
     const injector = defineExtension({
       kind: 'plugin',
@@ -113,91 +123,20 @@ describe('createKubb', () => {
       },
     })()
 
-    const { files, diagnostics } = await createKubb(makeConfig({ plugins: [injector] as unknown as Array<Plugin>, parsers: [] }), {
+    const { files, diagnostics } = await createKubb(makeConfig({ plugins: [injector] as unknown as Array<Plugin> }), {
       hooks: new Hookable<KubbHooks>(),
     }).safeBuild()
 
-    expect(files.map((file) => file.path)).toStrictEqual(['/gen/clients/pet.ts'])
-    expect(diagnostics).toContainEqual(
-      expect.objectContaining({
-        code: Diagnostics.code.inlineFailed,
-        severity: 'error',
-        message: '/gen/clients/pet.ts: No parser for ".ts" files supports inline files.',
-      }),
-    )
-  })
-
-  test('lets a parser with an inline hook rewrite its files, and drops the virtual files it reports', async () => {
-    const types = ast.factory.createFile({ path: '/gen/types/Pet.ts', baseName: 'Pet.ts', inline: true, sources: [] })
-    const client = ast.factory.createFile({ path: '/gen/clients/pet.ts', baseName: 'pet.ts', sources: [] })
-    const rewritten = ast.factory.createFile({ ...client, sources: [ast.factory.createSource({ nodes: [ast.factory.createText('type Pet = {}')] })] })
-    const injector = defineExtension({
-      kind: 'plugin',
-      meta: { name: 'injector' },
-      hooks: {
-        'kubb:plugin:setup'(ctx) {
-          ctx.injectFile(types)
-          ctx.injectFile(client)
-        },
+    expect(files.map(({ path, imports, sources }) => ({ path, imports, code: sources[0]?.nodes })).filter(({ path }) => path.startsWith('/gen/'))).toEqual([
+      {
+        path: '/gen/clients/addPet.ts',
+        imports: [],
+        code: [{ kind: 'Text', value: 'export function addPet(body: ({ name: string }), status: AddPetStatus404 | AddPetStatus500) {}' }],
       },
-    })()
-    const inline = vi.fn(() => ({ files: [rewritten], virtualPaths: [types.path], problems: [] }))
-    const parser = defineExtension({
-      kind: 'parser',
-      meta: { name: 'own' },
-      match: (file) => file.extname === '.ts',
-      parse: () => '',
-      inline,
-    })()
-
-    const { files } = await createKubb(makeConfig({ plugins: [injector] as unknown as Array<Plugin>, parsers: [parser] }), {
-      hooks: new Hookable<KubbHooks>(),
-    }).safeBuild()
-
-    expect(inline).toHaveBeenCalledOnce()
-    expect(files.filter(({ path }) => path.startsWith('/gen/')).map(({ path, sources }) => ({ path, code: sources[0]?.nodes }))).toEqual([
-      { path: '/gen/clients/pet.ts', code: [{ kind: 'Text', value: 'type Pet = {}' }] },
     ])
-  })
-
-  it('lets only the selected parser rewrite a file that two parsers match', async () => {
-    const [first, second] = (['a.ts', 'b.ts'] as const).map((baseName) => ast.factory.createFile({ path: `/gen/${baseName}`, baseName, sources: [] }))
-    const injector = defineExtension({
-      kind: 'plugin',
-      meta: { name: 'injector' },
-      hooks: {
-        'kubb:plugin:setup'(ctx) {
-          ctx.injectFile(first!)
-          ctx.injectFile(second!)
-        },
-      },
-    })()
-    const createParser = (name: string, match: Parser['match']) =>
-      defineExtension({
-        kind: 'parser',
-        meta: { name },
-        match,
-        parse: () => '',
-        inline: (files) => ({
-          files: files.map((file) => ({ ...file, sources: [ast.factory.createSource({ nodes: [ast.factory.createText(name)] })] })),
-          virtualPaths: ['/gen/virtual.ts'],
-          problems: files.map(({ path }) => ({ path, message: name })),
-        }),
-      })()
-    const parsers = [createParser('broad', () => true), createParser('narrow', (file) => file.path === '/gen/b.ts')]
-
-    const { files, diagnostics } = await createKubb(makeConfig({ plugins: [injector] as unknown as Array<Plugin>, parsers }), {
-      hooks: new Hookable<KubbHooks>(),
-    }).safeBuild()
-
-    const problem = diagnostics.find(({ code }) => code === Diagnostics.code.inlineFailed)
-    expect(files.map(({ path, sources }) => [path, sources.length])).toEqual(
-      expect.arrayContaining([
-        ['/gen/a.ts', 1],
-        ['/gen/b.ts', 1],
-      ]),
-    )
-    expect(problem).toMatchObject({ message: '/gen/a.ts: broad\n/gen/b.ts: narrow' })
+    // Both missing names survive `Diagnostics.dedupe`, in one diagnostic.
+    const inlineFailed = diagnostics.filter((diagnostic) => 'code' in diagnostic && diagnostic.code === Diagnostics.code.inlineFailed)
+    expect(inlineFailed).toEqual([expect.objectContaining({ severity: 'error', message: expect.stringMatching(/AddPetStatus404[\s\S]*AddPetStatus500/) })])
   })
 
   it('fails the build when settle rejects with a warning', async () => {
@@ -210,23 +149,16 @@ describe('createKubb', () => {
     expect(diagnostics).toContainEqual(expect.objectContaining({ severity: 'error', message: 'check failed' }))
   })
 
-  it('reports a crash in inline or settle with the extension that threw it', async () => {
+  it('reports a crash in settle with the adapter that threw it', async () => {
     const crash = (): never => {
       throw new Error('boom')
     }
-    const parser = defineExtension({
-      kind: 'parser',
-      meta: { name: 'own' },
-      match: (file) => file.extname === '.ts',
-      parse: () => '',
-      inline: crash,
-    })()
     const injector = defineExtension({
       kind: 'plugin',
       meta: { name: 'injector' },
       hooks: { 'kubb:plugin:setup': (ctx) => ctx.injectFile({ path: '/gen/pet.ts', baseName: 'pet.ts', sources: [] }) },
     })()
-    const config = makeConfig({ plugins: [injector] as unknown as Array<Plugin>, parsers: [parser] })
+    const config = makeConfig({ plugins: [injector] as unknown as Array<Plugin> })
 
     const hooks = new Hookable<KubbHooks>()
     const onBuildEnd = vi.fn()
@@ -240,7 +172,7 @@ describe('createKubb', () => {
         .filter(({ severity }) => severity === 'error')
         .map(({ code }) => code)
         .sort(),
-    ).toStrictEqual([Diagnostics.code.adapterFailed, Diagnostics.code.parserFailed])
+    ).toStrictEqual([Diagnostics.code.adapterFailed])
   })
 
   test('stops mid-build when its signal aborts during parsing', async () => {
