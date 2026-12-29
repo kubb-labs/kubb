@@ -149,7 +149,7 @@ Empties `output.path`, and the [`shared`](#shared) directory when set, before ge
 #### `output.write`
 
 :::field{type="boolean"}
-Writes the generated files to disk. Default: `true`. Needs Kubb 5.46 or later.
+Writes the generated files to disk. Default: `true`. Needs Kubb 5.45.3 or later.
 
 With `false`, Kubb writes nothing to the project: it skips `output.clean` and [`kubb-lock.json`](/docs/5.x/reference/commands/generate#kubb-lock). It also skips `output.format`, `output.lint`, and `output.postGenerate` when set, and reports [`KUBB_OUTPUT_PASSES_SKIPPED`](/docs/5.x/reference/diagnostics#kubb-output-passes-skipped). Each file in the result of [`generate()`](/docs/5.x/reference/kit/engine#createkubb) then holds its printed source as `text`. It wins over [`storage`](#storage).
 

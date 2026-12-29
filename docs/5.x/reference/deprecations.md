@@ -50,7 +50,7 @@ A parser made with `defineExtension({ kind: 'parser' })` or `defineParser` still
 
 ## Ready for v6 {#ready-for-v6}
 
-Kubb 5.46 has the v6 way next to each of these, so a config, a script, or a plugin can switch before the upgrade.
+Kubb 5.45.3 has the v6 way next to each of these, so a config, a script, or a plugin can switch before the upgrade.
 
 | Deprecated                                                     | Use instead                                                                                  |
 | -------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |

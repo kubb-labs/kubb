@@ -1,7 +1,7 @@
 ---
-'@kubb/core': minor
-'@kubb/kit': minor
-'@kubb/cli': minor
+'@kubb/core': patch
+'@kubb/kit': patch
+'@kubb/cli': patch
 ---
 
 Add the Kubb v6 way next to three v5 APIs, so a config, a script, or a plugin can switch before the upgrade:

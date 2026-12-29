@@ -86,7 +86,7 @@ type Parts<TFactory extends CorePluginType> = {
   /**
    * Runs once, after every plugin finished its walk and before the files are written. Takes every file of the build and
    * returns the files to add, such as an index of what the other plugins wrote. A returned file merges into a file with
-   * the same path. Needs Kubb 5.46 or later.
+   * the same path. Needs Kubb 5.45.3 or later.
    *
    * @example
    * ```ts

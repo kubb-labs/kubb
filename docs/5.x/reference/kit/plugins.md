@@ -70,7 +70,7 @@ Kubb skips `false`, `null`, and `undefined`, both as a part and in a list, so a 
 
 ### `finalize` {#finalize}
 
-`finalize` runs once per build, after every plugin's templates and before Kubb writes. It gets every file of the build and the [visit context](/docs/5.x/reference/kit/context), and returns the files to add, such as an index or a manifest. It needs Kubb 5.46 or later, and replaces a `kubb:plugins:end` listener in `hooks`, which Kubb v6 removes:
+`finalize` runs once per build, after every plugin's templates and before Kubb writes. It gets every file of the build and the [visit context](/docs/5.x/reference/kit/context), and returns the files to add, such as an index or a manifest. It needs Kubb 5.45.3 or later, and replaces a `kubb:plugins:end` listener in `hooks`, which Kubb v6 removes:
 
 ```typescript [plugin-manifest.ts]
 import { ast, defineExtension } from 'kubb/kit'
