@@ -143,7 +143,9 @@ describe('createKubb', () => {
     const [legacy, next] = await Array.fromAsync(Kubb.generate([{ ...makeConfig(), parsers: [] } as never, makeConfig()]))
 
     expect(legacy?.success).toBe(false)
-    expect(legacy?.diagnostics).toContainEqual(expect.objectContaining({ code: Diagnostics.code.invalidConfig, message: expect.stringContaining('`parsers` was removed') }))
+    expect(legacy?.diagnostics).toContainEqual(
+      expect.objectContaining({ code: Diagnostics.code.invalidConfig, message: expect.stringContaining('`parsers` was removed') }),
+    )
     expect(next?.success).toBe(true)
   })
 
