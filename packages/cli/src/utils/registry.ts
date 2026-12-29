@@ -186,24 +186,26 @@ export async function fetchRegistryIndex({ registry }: { registry: string }): Pr
 
 /**
  * The entry pinned to the newest of its `releases` that the running Kubb and Node.js versions can
- * use, with that release's `compatibility` in the manifest. The entry stays as it is when its own pin
- * fits, when no release fits, or when it lists no releases. The rest of the manifest describes the
- * newest version, so options can differ in an older one.
+ * use, with that release's `compatibility` in the manifest. The entry stays pinned as it is when its
+ * own pin fits or no release fits. Releases that fail `isRegistryRelease` are dropped, so later reads
+ * see only valid ones. The rest of the manifest describes the newest version, so options can differ
+ * in an older one.
  */
 export function toCompatibleRelease(entry: RegistryEntry): RegistryEntry {
-  if (!entry.releases?.length || !incompatibility(entry.manifest)) return entry
-  const release = entry.releases.find(
-    (candidate) => isRegistryRelease({ release: candidate, entry }) && !incompatibility({ ...entry.manifest, compatibility: candidate.compatibility }),
-  )
-  if (!release) return entry
+  const { releases: listed, ...rest } = entry
+  const releases = Array.isArray(listed) ? listed.filter((release) => isRegistryRelease({ release, entry })) : []
+  const checked = releases.length ? { ...rest, releases } : rest
+  if (!releases.length || !incompatibility(entry.manifest)) return checked
+  const release = releases.find((candidate) => !incompatibility({ ...entry.manifest, compatibility: candidate.compatibility }))
+  if (!release) return checked
 
-  return { ...entry, artifact: release.artifact, manifest: { ...entry.manifest, compatibility: release.compatibility } }
+  return { ...checked, artifact: release.artifact, manifest: { ...entry.manifest, compatibility: release.compatibility } }
 }
 
 /**
  * The newest release of an entry that `toCompatibleRelease` moved to an older one, and why it was
  * skipped, such as `"plugin-zod" requires Kubb >=5.45.0, but 5.20.0 is running.`. `undefined` when the
- * entry pins its newest release.
+ * entry pins its newest release. Reads releases that `toCompatibleRelease` checked.
  */
 export function skippedRelease(entry: RegistryEntry): { release: RegistryRelease; reason: string } | undefined {
   const newest = entry.releases?.[0]

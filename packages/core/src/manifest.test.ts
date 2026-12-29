@@ -272,6 +272,7 @@ describe('isRegistryRelease', () => {
     ['another package', { ...release, artifact: { ...release.artifact, package: '@evil/plugin-zod' } }],
     ['a version that is not semver', { ...release, artifact: { ...release.artifact, version: 'latest' } }],
     ['a range that is not a string', { ...release, compatibility: { kubb: 5 } }],
+    ['an unknown compatibility key', { ...release, compatibility: { kubbb: '>=99' } }],
     ['a missing reviewedAt', { artifact: release.artifact }],
   ])('rejects %s', (_label, value) => {
     expect(isRegistryRelease({ release: value, entry })).toBe(false)

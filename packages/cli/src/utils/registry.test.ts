@@ -161,11 +161,19 @@ describe('toCompatibleRelease', () => {
 
   it('keeps the pin when it fits, when nothing fits, or when there are no releases', () => {
     const fitting = { ...withReleases([release('2.0.0', fits), release('1.0.0')]), manifest: { ...base.manifest, compatibility: fits } }
-    expect(toCompatibleRelease(fitting)).toBe(fitting)
+    expect(toCompatibleRelease(fitting)).toStrictEqual(fitting)
     const none = withReleases([release('2.0.0', tooNew), release('1.0.0', tooNew)])
-    expect(toCompatibleRelease(none)).toBe(none)
+    expect(toCompatibleRelease(none)).toStrictEqual(none)
     expect(skippedRelease(none)).toBeUndefined()
-    expect(toCompatibleRelease(base)).toBe(base)
+    expect(toCompatibleRelease(base)).toStrictEqual(base)
+  })
+
+  it('drops releases that are not a list or fail validation, so later reads cannot throw', () => {
+    const notList = { ...base, releases: 'bad' } as unknown as RegistryEntry
+    expect(toCompatibleRelease(notList)).toStrictEqual(base)
+    const invalid = toCompatibleRelease(withReleases([{}, release('1.0.0', fits)]))
+    expect(invalid.releases).toStrictEqual([release('1.0.0', fits)])
+    expect(skippedRelease(toCompatibleRelease({ ...withReleases([{}]), manifest: { ...base.manifest, compatibility: fits } }))).toBeUndefined()
   })
 
   it('skips a release of another package', () => {
