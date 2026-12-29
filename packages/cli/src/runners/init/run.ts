@@ -82,7 +82,7 @@ async function firstRun(configPath: string): Promise<number> {
   const { configs } = await loadConfigs({ configPath })
   let files = 0
   for (const config of configs) {
-    const result = await createKubb(config).generate()
+    const result = await createKubb(config).generate({ throwOnError: false })
     if (!result.success) {
       const errors = result.diagnostics.filter(Diagnostics.isProblem).filter((diagnostic) => diagnostic.severity === 'error')
       // Keep the first error's code so the failure reports and groups like a `kubb generate` failure.

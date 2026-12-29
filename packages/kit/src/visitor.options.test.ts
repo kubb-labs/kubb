@@ -14,7 +14,7 @@ async function build({ schemas = [], operations = [] }: { schemas?: Array<Schema
     adapter: createMockedAdapter({ parse: async () => ({ node: ast.factory.createInput({ schemas, operations }), document: null }) }),
     plugins,
   }
-  await createKubb(config, { hooks: new Hookable<KubbHooks>() }).build()
+  await createKubb(config, { hooks: new Hookable<KubbHooks>() }).generate()
 }
 
 function optionsPlugin(options: Record<string, unknown>, templates: Array<Template>, macros: Array<ast.Macro> = []): Plugin {

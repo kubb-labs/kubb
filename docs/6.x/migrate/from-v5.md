@@ -17,7 +17,7 @@ navigation:
 
 Projects and plugins on Kubb v5. On v4, [upgrade to v5](/docs/5.x/migrate/from-v4) first.
 
-v6 changes five things:
+v6 changes six things:
 
 | Change                        | Who has to act                                              |
 | ----------------------------- | ----------------------------------------------------------- |
@@ -25,6 +25,7 @@ v6 changes five things:
 | ESM only, no `.cjs` builds    | Tools that load a `.cjs` file of a Kubb package by its path |
 | Parsers removed               | Configs that set `parsers` or use `@kubb/parser-ts`         |
 | Storage removed               | Configs and tests that set `storage`                        |
+| One way to run from code      | Scripts and tests that call `createKubb`                    |
 | Deprecated v5 APIs removed    | Plugins, adapters, and configs with custom code             |
 
 A `kubb.config.ts` without `parsers`, `storage`, or custom code needs no change, and the generated code stays the same.
@@ -114,7 +115,7 @@ Replace `memoryStorage()` with [`output.write: false`](/docs/6.x/reference/confi
 - import { memoryStorage } from 'kubb/kit'
 - const { files, storage } = await createKubb({ input, output: { path: './gen' }, storage: memoryStorage() }).build()
 - const source = await storage.readItem(files[0]!.path)
-+ const { files } = await createKubb({ input, output: { path: './gen', write: false } }).build()
++ const { files } = await createKubb({ input, output: { path: './gen', write: false } }).generate()
 + const source = files[0]?.text
 ```
 
@@ -123,7 +124,7 @@ Replace `memoryStorage()` with [`output.write: false`](/docs/6.x/reference/confi
 | `storage` in the config, `fsStorage()`                                 | Nothing. Kubb writes to disk.                           |
 | `memoryStorage()`                                                      | `output.write: false`, then `file.text`                 |
 | `defineStorage` and the `Storage` type                                 | A script that sends each `file.text` where it has to go |
-| `storage` in the result of `build()` and `safeBuild()`, `kubb.storage` | `files` in the same result                              |
+| `storage` in the result of `build()` and `safeBuild()`, `kubb.storage` | `files` in the result of `generate()`                   |
 | `storage` in the `kubb:generation:end` payload                         | `files` in the same payload                             |
 | `cacheStorage` and `resolveCacheDir` from `@kubb/core`                 | Nothing. Only Studio used them.                         |
 
@@ -133,7 +134,7 @@ Replace `memoryStorage()` with [`output.write: false`](/docs/6.x/reference/confi
   import { createKubb } from 'kubb'
   import config from './kubb.config.ts'
 
-  const { files } = await createKubb({ ...config, output: { ...config.output, write: false } }).build()
+  const { files } = await createKubb({ ...config, output: { ...config.output, write: false } }).generate()
 
   for (const file of files) {
     if (file.text) await upload(file.path, file.text)
@@ -142,6 +143,31 @@ Replace `memoryStorage()` with [`output.write: false`](/docs/6.x/reference/confi
 
 - With `output.write: false`, Kubb writes nothing to the project: no `output.clean`, no `kubb-lock.json`, and no formatter, linter, or `output.postGenerate`. Kubb still fetches a git input into a temporary folder.
 - `kubb generate --check` stops with exit code 2 for a config with `output.write: false`, since it compares the files on disk.
+
+## Run a build from code {#run-a-build-from-code}
+
+`generate()` is the one way to run a build from code, and it throws when the run fails:
+
+| Removed                                         | Use instead                                                    |
+| ----------------------------------------------- | -------------------------------------------------------------- |
+| `kubb.build()`                                  | `kubb.generate()`                                              |
+| `kubb.safeBuild()`                              | `kubb.generate({ throwOnError: false })`, then check `success` |
+| `kubb.setup()`, `kubb.driver`, `kubb.dispose()` | Nothing. `generate()` sets up the build and releases it.       |
+| `Driver` from `@kubb/core`                      | `createKubb(config).generate()`, also in a test                |
+| The `BuildOutput` type                          | `GenerateResult`                                               |
+
+```diff [generate.ts]
+- const { files, diagnostics } = await createKubb(config).safeBuild()
+- if (Diagnostics.hasError(diagnostics)) process.exitCode = 1
++ const { success, files } = await createKubb(config).generate({ throwOnError: false })
++ if (!success) process.exitCode = 1
+```
+
+- In v5, `generate()` returned `success: false` for a failed run. It now throws an `AggregateError` of `Diagnostics.Error` entries, unless you pass `throwOnError: false`.
+- Unlike `build()` and `safeBuild()`, `generate()` runs `output.format`, `output.lint`, and `output.postGenerate`, and writes [`kubb-lock.json`](/docs/6.x/reference/commands/generate#kubb-lock). Pass `lockfile: false` to skip the lockfile.
+- `generate()` also fires the [`kubb:generation:*` and `kubb:setup:*` hooks](/docs/6.x/reference/kit/hooks#generation-run). A `kubb:generation:*` listener that throws rejects `generate()`, even with `throwOnError: false`.
+- A setup failure, such as a plugin that needs a newer Kubb, is now an error diagnostic of the run, like any other.
+- [`Kubb.generate(configs)`](/docs/6.x/reference/kit/engine#kubb-generate) still yields one result per config and does not throw for a failed config.
 
 ## Docker runner {#docker-runner}
 

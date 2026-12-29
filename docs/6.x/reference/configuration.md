@@ -150,13 +150,13 @@ Empties `output.path`, and the [`shared`](#shared) directory when set, before ge
 :::field{type="boolean"}
 Writes the generated files to disk. Default: `true`.
 
-With `false`, Kubb writes nothing to the project: it skips `output.clean` and [`kubb-lock.json`](/docs/6.x/reference/commands/generate#kubb-lock). It also skips `output.format`, `output.lint`, and `output.postGenerate` when set, and reports [`KUBB_OUTPUT_PASSES_SKIPPED`](/docs/6.x/reference/diagnostics#kubb-output-passes-skipped). Each file in the result of [`createKubb`](/docs/6.x/reference/kit/engine#buildoutput-fields) then holds its printed source as `text`, for a test or for code that sends the output somewhere else. Kubb still fetches a git input into a temporary folder.
+With `false`, Kubb writes nothing to the project: it skips `output.clean` and [`kubb-lock.json`](/docs/6.x/reference/commands/generate#kubb-lock). It also skips `output.format`, `output.lint`, and `output.postGenerate` when set, and reports [`KUBB_OUTPUT_PASSES_SKIPPED`](/docs/6.x/reference/diagnostics#kubb-output-passes-skipped). Each file in the result of [`createKubb`](/docs/6.x/reference/kit/engine#generateresult-fields) then holds its printed source as `text`, for a test or for code that sends the output somewhere else. Kubb still fetches a git input into a temporary folder.
 
 ```typescript
 import { createKubb } from 'kubb'
 import { pluginTs } from '@kubb/plugin-ts'
 
-const { files } = await createKubb({ input: './petStore.yaml', output: { path: './gen', write: false }, plugins: [pluginTs()] }).build()
+const { files } = await createKubb({ input: './petStore.yaml', output: { path: './gen', write: false }, plugins: [pluginTs()] }).generate()
 
 console.log(files[0]?.text)
 ```
@@ -263,7 +263,7 @@ The project root that `input` and `output.path` resolve against. Default: the co
 ### `diagnostics`
 
 :::field{type="{ ignore?: Array<ProblemCode> }"}
-[Diagnostic codes](/docs/6.x/reference/diagnostics) to hide, such as `diagnostics: { ignore: ['KUBB_UNSUPPORTED_FORMAT'] }`. `ignore` drops listed warnings and info from the terminal, the reports, and `safeBuild().diagnostics`. Errors still show and fail the run. Default: none.
+[Diagnostic codes](/docs/6.x/reference/diagnostics) to hide, such as `diagnostics: { ignore: ['KUBB_UNSUPPORTED_FORMAT'] }`. `ignore` drops listed warnings and info from the terminal, the reports, and the `diagnostics` that `generate()` returns. Errors still show and fail the run. Default: none.
 :::
 
 ### `security`

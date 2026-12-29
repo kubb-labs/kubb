@@ -1,7 +1,7 @@
 ---
 layout: doc
 title: Engine - Run Kubb from code with createKubb
-description: 'The programmatic engine in the kubb package: createKubb, the Kubb instance and its build methods, Kubb.generate, BuildOutput, and Diagnostics.'
+description: 'The programmatic engine in the kubb package: createKubb, the Kubb instance and its generate method, Kubb.generate, GenerateResult, and Diagnostics.'
 outline:
   - 2
   - 3
@@ -29,44 +29,57 @@ function createKubb(userConfig: UserConfig, options?: KubbOptions): Kubb
 
 ```typescript [build.ts]
 import { createKubb } from 'kubb'
-import { Diagnostics } from 'kubb/kit'
 import { pluginTs } from '@kubb/plugin-ts'
 
 const kubb = createKubb({ input: './petStore.yaml', output: { path: './gen' }, plugins: [pluginTs()] })
-const { files, diagnostics } = await kubb.safeBuild()
-
-if (Diagnostics.hasError(diagnostics)) process.exit(1)
+const { files } = await kubb.generate()
 ```
 
-> [!WARNING]
-> `safeBuild()` does not throw when the pipeline fails, so check `Diagnostics.hasError` before using the files. Setup can still reject, such as when a plugin's `dependencies` callback throws or the signal aborts, so wrap it in `try`/`catch`.
+`generate()` throws an `AggregateError` when the run fails. Each entry of its `errors` is a `Diagnostics.Error` with the `diagnostic` that failed. Pass `throwOnError: false` to read the failure from the result:
+
+```typescript [build.ts]
+const result = await kubb.generate({ throwOnError: false })
+
+if (!result.success) {
+  console.error(result.diagnostics)
+  process.exitCode = 1
+}
+```
+
+> [!NOTE]
+> An aborted `signal` and a `kubb:generation:*` listener that throws reject `generate()`, whatever `throwOnError` is.
 
 `createKubb` from `@kubb/core` skips the `defineConfig` defaults, including the adapter, so only it runs without one, in plugin-only mode. A config with an adapter without `input` stops with [`KUBB_INPUT_REQUIRED`](/docs/6.x/reference/diagnostics#kubb-input-required).
 
 ### `Kubb` instance members
 
-| Member              | Type                                    | Description                                                                                                                                                                               |
-| ------------------- | --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `.safeBuild()`      | `() => Promise<BuildOutput>`            | Runs the pipeline, collecting problems in `diagnostics`.                                                                                                                                  |
-| `.build()`          | `() => Promise<BuildOutput>`            | Runs `safeBuild()`, then throws an `AggregateError` of every error diagnostic.                                                                                                            |
-| `.generate()`       | `(options?) => Promise<GenerateResult>` | Runs the `kubb:generation:*` and `kubb:setup:*` hooks, `safeBuild()`, and the output passes. Returns `{ success, files, diagnostics, input, document }` without throwing on build errors. |
-| `.setup()`          | `(options?) => Promise<void>`           | Sets up the driver when a build method needs it. `{ lockfile: false }` skips `kubb-lock.json`.                                                                                            |
-| `.dispose()`        | `() => void`                            | Releases the driver, like `using kubb = createKubb(config)`.                                                                                                                              |
-| `.hooks`, `.config` | `Hookable<KubbHooks>`, `Config`         | Read-only. The hook emitter (call `.hook(name, handler)` before a build) and the resolved config.                                                                                         |
-| `.driver`           | driver handle                           | The plugin driver from `setup()` to build end. Throws outside it.                                                                                                                         |
+| Member              | Type                                    | Description                                                                                             |
+| ------------------- | --------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `.generate()`       | `(options?) => Promise<GenerateResult>` | Runs the `kubb:generation:*` and `kubb:setup:*` hooks, the build, and the output passes.                |
+| `.hooks`, `.config` | `Hookable<KubbHooks>`, `Config`         | Read-only. The hook emitter (call `.hook(name, handler)` before `.generate()`) and the resolved config. |
 
-`.generate()` options: `processOutput` replaces the output passes, `force` runs `output.format` and `output.lint` even when no file changed, and `lockfile: false` skips `kubb-lock.json`. `.setup()` and `.generate()` run `assertValidConfig(config)` from `kubb/kit`, which throws [`KUBB_INVALID_CONFIG`](/docs/6.x/reference/diagnostics#kubb-invalid-config) for a config without `output.path` or with an unknown `output.format` or `output.lint` tool.
+`.generate()` options:
+
+| Option          | Type       | Does                                                                                   |
+| --------------- | ---------- | -------------------------------------------------------------------------------------- |
+| `throwOnError`  | `boolean`  | `false` returns a failed run as `success: false` instead of throwing. Default: `true`. |
+| `processOutput` | `function` | Replaces the output passes.                                                            |
+| `force`         | `boolean`  | Runs `output.format` and `output.lint` even when no file changed.                      |
+| `lockfile`      | `boolean`  | `false` skips `kubb-lock.json`. Default: `true`.                                       |
+
+`.generate()` fails with [`KUBB_INVALID_CONFIG`](/docs/6.x/reference/diagnostics#kubb-invalid-config) for a config without `output.path` or with an unknown `output.format` or `output.lint` tool. `assertValidConfig(config)` from `kubb/kit` runs the same check.
 
 ### `Kubb.generate(configs)` {#kubb-generate}
 
-The static `Kubb.generate` from `@kubb/core` runs `.generate()` for every config in a [`defineConfig([...])` array](/docs/6.x/reference/configuration#multiple-configurations-array), as `kubb generate` does. Its second argument takes `hooks`, `signal`, `harness`, `only`, and the `.generate()` options.
+The static `Kubb.generate` from `@kubb/core` runs `.generate()` for every config in a [`defineConfig([...])` array](/docs/6.x/reference/configuration#multiple-configurations-array), as `kubb generate` does. Its second argument takes `hooks`, `signal`, `harness`, `only`, and the `.generate()` options except `throwOnError`.
 
 It builds and holds one config at a time and yields each `GenerateResult` with its `kubb` instance, for `for await`. A failing config has `success: false` and `error`, what it threw outside its diagnostics, and the others still run. Only an aborted `signal` rejects. Configs with the same [`shared`](/docs/6.x/reference/configuration#shared) path are compared first, and each build writes its shared schemas there. `{ only: index }` builds one config, still compared with the others, and never empties the shared directory.
 
-### `BuildOutput` fields {#buildoutput-fields}
+### `GenerateResult` fields {#generateresult-fields}
 
 | Field         | Type                   | Description                                                                             |
 | ------------- | ---------------------- | --------------------------------------------------------------------------------------- |
+| `success`     | `boolean`              | `false` when the build or an output pass reported an error.                             |
 | `files`       | `Array<GeneratedFile>` | The generated files, each with its source as `text` when `output.write` is `false`.     |
 | `diagnostics` | `Array<Diagnostic>`    | Problems from the build, plus a `performance` diagnostic per plugin.                    |
 | `input`       | `InputNode \| null`    | The parsed spec, or `null`.                                                             |

@@ -191,8 +191,8 @@ async function watch({
   const label = styleText('yellow', `Watching ${watched}`)
   let first = true
   // Don't removeAll() between builds, that would also drop logger and lifecycle
-  // listeners. Plugin listeners are already disposed by safeBuild's dispose()
-  // in its finally block, so re-running generate() on the same hooks emitter is safe.
+  // listeners. Each run already removes its plugin listeners when it ends, so
+  // re-running generate() on the same hooks emitter is safe.
   let tracked = false
   const build = async () => {
     const hrStart = process.hrtime()

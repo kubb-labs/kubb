@@ -76,7 +76,7 @@ export async function generateModule({
       plugins: (config.plugins ?? []).filter((plugin) => plugin.meta?.name !== pluginBarrelName).map(toModulePlugin),
     },
     { hooks },
-  ).safeBuild()
+  ).generate({ throwOnError: false })
   const errors = diagnostics.filter(Diagnostics.isProblem).filter((diagnostic) => diagnostic.severity === 'error')
   // Files written elsewhere (a bundled client runtime) are left out; no output is an empty module.
   const modulePath = path.resolve(root, moduleFile)

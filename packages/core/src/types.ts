@@ -1,5 +1,5 @@
 import type { PossiblePromise } from '@internals/utils'
-import type { FileNode, InputMeta, InputNode } from '@kubb/ast'
+import type { FileNode, InputMeta } from '@kubb/ast'
 import type { Adapter } from './adapter.ts'
 import type { Diagnostic, ProblemCode, ProblemDiagnostic, UpdateDiagnostic } from './diagnostics.ts'
 import type { ImportExtension } from './typescript/index.ts'
@@ -237,7 +237,7 @@ export type Config<TInput = Input> = {
    */
   diagnostics?: {
     /**
-     * Warning and info codes to drop from the CLI output, reports, and `safeBuild().diagnostics`.
+     * Warning and info codes to drop from the CLI output, reports, and the `diagnostics` of a run's result.
      * Errors are never dropped, so a failing build still fails.
      *
      * @example
@@ -413,7 +413,7 @@ declare global {
 
 /**
  * Lifecycle hooks emitted during Kubb code generation.
- * Attach listeners before calling `setup()` or `build()` to observe and react to build progress.
+ * Attach listeners before calling `generate()` to observe and react to build progress.
  *
  * A package can add its own hook names to this type by augmenting
  * {@link Kubb.KubbHooksRegistry} instead of exporting a second, separate hook type. Studio's
@@ -716,32 +716,4 @@ export type PossibleConfig<TCliOptions = undefined> =
  */
 export type GeneratedFile = FileNode & {
   text?: string
-}
-
-/**
- * Full output produced by a successful or failed build.
- */
-export type BuildOutput = {
-  /**
-   * Structured diagnostics collected during the build: error/warning/info problems
-   * (each with a code, severity, and where known a JSON-pointer location) plus a
-   * `performance` diagnostic per plugin. Includes a top-level diagnostic when the build
-   * threw before completing. Use {@link Diagnostics.hasError} to test for failure.
-   */
-  diagnostics: Array<Diagnostic>
-  /**
-   * All files generated during this build. Each carries its printed `text` when `output.write` is `false`.
-   */
-  files: Array<GeneratedFile>
-  /**
-   * The parsed spec the build generated from, `null` when there was none to parse.
-   */
-  input: InputNode | null
-  /** The source document the adapter parsed `input` from, such as the bundled OpenAPI document, or `null` without one. */
-  document: unknown
-  /**
-   * The files and URLs the adapter read for this build's spec, such as the ones external `$ref`s point at.
-   * `undefined` when the adapter does not track them or nothing was parsed.
-   */
-  sources?: Array<string>
 }

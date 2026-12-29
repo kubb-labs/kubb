@@ -694,7 +694,7 @@ export class Driver {
     for (const unhook of this.#unhooks) unhook()
     this.#unhooks.length = 0
     // Release the FileNode cache and parsed adapter graph so memory is reclaimed
-    // between builds. The returned `BuildOutput.files` array still references any
+    // between builds. The returned `files` array still references any
     // FileNodes the caller needs to inspect.
     this.fileManager.dispose()
     this.input = null
