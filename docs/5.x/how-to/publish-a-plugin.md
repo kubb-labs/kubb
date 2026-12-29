@@ -163,24 +163,12 @@ Add the `kubb-extension` topic to your public GitHub repository:
 gh repo edit --add-topic kubb-extension
 ```
 
-Within 30 minutes, the registry lists each tagged folder that holds `kubb-extension.json` and `package.json` and isn't listed yet, with no pull request. Your id is `<owner>/<slug>`, and users can run `kubb add acme/kubb-plugin-example`. A version is listed only when its manifest and docs pass validation and it loads with install scripts off. If it fails, publish a fixed version, and the next run tries again.
+Within 30 minutes, the registry opens a pull request for each tagged folder that holds `kubb-extension.json` and `package.json` and isn't listed yet. It pins npm `latest`, or your latest GitHub release. Checks [validate the record and the docs](/docs/5.x/reference/kit/manifest#manifest-validation) and load your extension with install scripts off, and the pull request merges once they pass. Your id is `<owner>/<slug>`, and users can then run `kubb add acme/kubb-plugin-example`.
 
-To pin a version, or when you can't set topics on the repository, open a [submission issue](https://github.com/kubb-labs/registry/issues/new?template=submit-extension.yml) instead and enter one of these in **Source**:
-
-| You have                                      | Enter                                                              |
-| --------------------------------------------- | ------------------------------------------------------------------ |
-| An npm package, pinning `latest` or a version | `kubb-plugin-example`, `kubb-plugin-example@1.0.0`, or its npm URL |
-| An npm package's folder in a GitHub monorepo  | `https://github.com/acme/kubb-plugins/tree/main/packages/example`  |
-| A GitHub release                              | `https://github.com/acme/kubb-plugin-example/tree/v1.0.0`          |
-
-In **Categories**, tick each that fits. The first is the main one.
-
-Within minutes, a workflow opens a review pull request and links it on your issue. If it reports a problem, fix it and edit the issue. Either way, your id is `<owner>/<slug>`.
-
-Checks [validate the record and the docs](/docs/5.x/reference/kit/manifest#manifest-validation) and load your extension with install scripts off, then a maintainer reviews it against [`REVIEW.md`](https://github.com/kubb-labs/registry/blob/main/REVIEW.md). For changes, publish a fixed version and reply in the pull request, since editing the issue or the topics no longer resubmits. Within minutes of the merge, users run `kubb add acme/kubb-plugin-example`.
+If validation fails, no pull request opens. Publish a fixed version, and the next run tries again.
 
 ::
 
 ## Release a new version
 
-`kubb add` keeps the pinned version until a Monday workflow moves the pin to the latest npm version or GitHub release, with the same review. After the merge, users get it with [`kubb update`](/docs/5.x/reference/commands/update).
+`kubb add` keeps the pinned version until a Monday workflow moves the pin to the latest npm version or GitHub release, with the same checks. Once it merges, users get it with [`kubb update`](/docs/5.x/reference/commands/update).
