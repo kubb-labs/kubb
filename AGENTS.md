@@ -56,7 +56,7 @@ When an extension's options change here, update its `docs/options.md` in the sam
 
 ## Docs
 
-The Kubb core docs live in [docs/](docs), and [kubb.dev](https://kubb.dev) renders `docs/6.x/` from the `v6` branch at `/docs/6.x/`. When a change here alters behavior the docs describe, such as a CLI flag, a config option, or a `kubb/kit` API, update the page in the same PR. [docs/README.md](docs/README.md) has the layout, the sidebar rules, and the writing guidelines.
+The Kubb core docs live in [docs/](docs), and [kubb.dev](https://kubb.dev) renders them from `main` at `/docs/6.x/`. When a change here alters behavior the docs describe, such as a CLI flag, a config option, or a `kubb/kit` API, update the page in the same PR. [docs/README.md](docs/README.md) has the layout, the sidebar rules, and the writing guidelines.
 
 - Each page sits in one [Diátaxis](https://diataxis.fr) quadrant: `6.x/tutorials/` teaches by doing, `6.x/how-to/` gets one task done, `6.x/reference/` states facts, and the explanation pages in `6.x/introduction/` (`architecture.md` and `comparison.md`) build understanding. Keep them apart.
 - Options every generator plugin shares (`output`, `group`, `include`, `exclude`, `override`, `resolver`, `macros`) are documented once in `docs/6.x/reference/plugin-options.md`.

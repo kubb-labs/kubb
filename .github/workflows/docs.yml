@@ -1,9 +1,9 @@
 name: Docs
 
-# kubb.dev renders docs/5.x from main and docs/6.x from v6, so a docs change asks kubb-labs/platform to redeploy it.
+# kubb.dev renders docs/ from main, so a docs change asks kubb-labs/platform to redeploy it.
 on:
   push:
-    branches: [main, v6]
+    branches: [main]
     paths:
       - 'docs/**'
       - 'context7.json'
@@ -33,8 +33,7 @@ jobs:
 
   context7:
     name: Refresh Context7
-    # Context7 reads the default branch.
-    if: github.repository_owner == 'kubb-labs' && github.ref == 'refs/heads/main'
+    if: github.repository_owner == 'kubb-labs'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: {}

@@ -74,7 +74,7 @@ Run `pnpm changeset` when the change ships in a published package, including its
 
 ### Open a pull request {#opening-a-pull-request}
 
-Target `v6` while v6 is in beta, fill in the template, and link the issue.
+Target `main`, or `v5` for a fix that only v5 needs. Fill in the template, and link the issue.
 
 ::
 
