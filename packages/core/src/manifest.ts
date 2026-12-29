@@ -1,7 +1,7 @@
 import { isRecord } from '@internals/utils'
 import { isValidRange } from 'verkit'
 import type { ExtensionKind } from './extension.ts'
-import { manifestSchema, packageNameSchema, registryEntrySchema } from './manifestSchema.ts'
+import { manifestSchema, packageNameSchema, registryEntrySchema, registryReleaseSchema } from './manifestSchema.ts'
 
 /** A value that survives `JSON.stringify` and `JSON.parse` unchanged. */
 export type JSONValue = string | number | boolean | null | Array<JSONValue> | { [key: string]: JSONValue }
@@ -113,10 +113,21 @@ export type RegistryEntry = {
   artifact: RegistryArtifact
   repository?: { url: string }
   manifest: ExtensionManifest
+  /**
+   * The approved versions a client can install, newest first, starting with `artifact`. Left out
+   * when `artifact` is the only one. Check each with `isRegistryRelease` before use.
+   */
+  releases?: Array<RegistryRelease>
   stats?: { downloads?: number; weekly?: number; stars?: number }
   submittedAt: string
   publishedAt: string
   reviewedAt: string
+}
+
+/** One approved version of an extension, with the `compatibility` that version's manifest declares. */
+export type RegistryRelease = {
+  artifact: RegistryArtifact
+  compatibility?: ExtensionManifest['compatibility']
 }
 
 /** The registry's `index.json`. */
@@ -200,4 +211,17 @@ export function isRegistryEntry(value: unknown): value is RegistryEntry {
   const { success, data } = registryEntrySchema.safeParse(value)
 
   return success && isExtensionManifest(data.manifest) && data.manifest.kind === data.kind
+}
+
+/**
+ * Checks one of `entry.releases` before a client installs it: a valid pin of the same package, and
+ * for a GitHub release the same repository, so a registry cannot swap in another package through a
+ * release. Compatibility ranges must be strings.
+ */
+export function isRegistryRelease({ release, entry }: { release: unknown; entry: Pick<RegistryEntry, 'artifact'> }): boolean {
+  const { success, data } = registryReleaseSchema.safeParse(release)
+  if (!success) return false
+  const { artifact } = data
+  if (artifact.kind !== entry.artifact.kind || artifact.package !== entry.artifact.package) return false
+  return artifact.kind !== 'github' || entry.artifact.kind !== 'github' || (artifact.owner === entry.artifact.owner && artifact.repo === entry.artifact.repo)
 }

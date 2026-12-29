@@ -1,7 +1,19 @@
 import { Diagnostics, Harness, isRegistryEntry } from '@kubb/core'
+import type { RegistryEntry } from '@kubb/core'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { extensionOption, fetchRegistryIndex, inDependencyOrder, isOutdated, registryUrl, summarize, toRegistryId, verifyIntegrity } from './registry.ts'
-import { registryEntry } from '../__tests__/registryFixture.ts'
+import {
+  extensionOption,
+  fetchRegistryIndex,
+  inDependencyOrder,
+  isOutdated,
+  registryUrl,
+  skippedRelease,
+  summarize,
+  toCompatibleRelease,
+  toRegistryId,
+  verifyIntegrity,
+} from './registry.ts'
+import { registryEntry, registryIndex, stubFetch } from '../__tests__/registryFixture.ts'
 
 afterEach(() => {
   delete process.env.KUBB_REGISTRY
@@ -153,5 +165,60 @@ describe('verifyIntegrity', () => {
 
     await expect(verifyIntegrity({ artifacts: [{ ...zod, integrity: undefined }, github], lookup })).resolves.toStrictEqual({ unverified: [] })
     expect(lookup).not.toHaveBeenCalled()
+  })
+})
+
+describe('toCompatibleRelease', () => {
+  // Node.js ranges, since a canary Kubb build skips every Kubb range.
+  const fits = { node: '>=1' }
+  const tooNew = { node: '>=999' }
+  const release = (version: string, compatibility?: object) => ({
+    artifact: { kind: 'npm', package: '@acme/kubb-plugin-zod', version },
+    ...(compatibility && { compatibility }),
+  })
+  const base = registryEntry({ name: 'plugin-zod', version: '2.0.0', manifest: { compatibility: tooNew } }) as RegistryEntry
+  const withReleases = (releases: Array<object>) => ({ ...base, releases }) as RegistryEntry
+
+  it('pins the newest release that fits, with its compatibility', () => {
+    const entry = withReleases([release('2.0.0', tooNew), release('1.5.0', tooNew), release('1.2.0', fits), release('1.0.0')])
+    const picked = toCompatibleRelease(entry)
+
+    expect(picked.artifact.version).toBe('1.2.0')
+    expect(picked.manifest.compatibility).toStrictEqual(fits)
+    expect(skippedRelease(picked)).toStrictEqual({ release: entry.releases![0], reason: expect.stringContaining('requires Node.js >=999') })
+  })
+
+  it('reads a release without compatibility as fitting', () => {
+    expect(toCompatibleRelease(withReleases([release('2.0.0', tooNew), release('1.0.0')])).artifact.version).toBe('1.0.0')
+  })
+
+  it('keeps the pin when it fits, when nothing fits, or when there are no releases', () => {
+    const fitting = { ...withReleases([release('2.0.0', fits), release('1.0.0')]), manifest: { ...base.manifest, compatibility: fits } }
+    expect(toCompatibleRelease(fitting)).toStrictEqual(fitting)
+    const none = withReleases([release('2.0.0', tooNew), release('1.0.0', tooNew)])
+    expect(toCompatibleRelease(none)).toStrictEqual(none)
+    expect(skippedRelease(none)).toBeUndefined()
+    expect(toCompatibleRelease(base)).toStrictEqual(base)
+  })
+
+  it('drops releases that are not a list or fail validation, so later reads cannot throw', () => {
+    const notList = { ...base, releases: 'bad' } as unknown as RegistryEntry
+    expect(toCompatibleRelease(notList)).toStrictEqual(base)
+    const invalid = toCompatibleRelease(withReleases([{}, release('1.0.0', fits)]))
+    expect(invalid.releases).toStrictEqual([release('1.0.0', fits)])
+    expect(skippedRelease(toCompatibleRelease({ ...withReleases([{}]), manifest: { ...base.manifest, compatibility: fits } }))).toBeUndefined()
+  })
+
+  it('skips a release of another package', () => {
+    const other = { ...release('1.0.0'), artifact: { kind: 'npm', package: '@evil/kubb-plugin-zod', version: '1.0.0' } }
+    expect(toCompatibleRelease(withReleases([release('2.0.0', tooNew), other])).artifact.package).toBe('@acme/kubb-plugin-zod')
+  })
+
+  it('applies to every entry fetchRegistryIndex returns', async () => {
+    stubFetch({ body: registryIndex([withReleases([release('2.0.0', tooNew), release('1.0.0', fits)])]) })
+
+    const [entry] = await fetchRegistryIndex({ registry: 'https://example.test' })
+
+    expect(entry?.artifact.version).toBe('1.0.0')
   })
 })

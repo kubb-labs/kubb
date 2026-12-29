@@ -19,7 +19,7 @@ import { logBlock, logError, logStep, logWarn } from '../../ui/log.ts'
 import { withSpinner } from '../../ui/spinner.ts'
 import { createSummary } from '../../ui/summary.ts'
 import type { Summary } from '../../ui/summary.ts'
-import { fetchRegistryIndex, incompatibility, inDependencyOrder, installSpec, registryUrl, summarize } from '../../utils/registry.ts'
+import { fetchRegistryIndex, incompatibility, inDependencyOrder, installSpec, registryUrl, skippedRelease, summarize } from '../../utils/registry.ts'
 import { exitCodeOf } from '../../utils/exitCode.ts'
 import { checkTarballs, confirmEntry, failedEdit, forEachId, pickExtensions, toRegistryIds } from '../extensionCommand.ts'
 import type { StepOptions, StepResult } from '../extensionCommand.ts'
@@ -293,8 +293,10 @@ function planAdd({
 function logPlan({ plan, install }: { plan: AddPlan; install: boolean }): void {
   const { entry, kind, configName, needs, preview, specs, runtimeSpecs } = plan
   const { artifact, manifest } = entry
+  const skipped = skippedRelease(entry)
   logStep(`${kind} ${styleText('cyan', manifest.name)} v${artifact.version} · ${summarize(manifest.description)}`)
   logBlock([
+    ...(skipped ? [`Version   v${artifact.version}, the newest that fits. v${skipped.release.artifact.version} is newer: ${skipped.reason}`] : []),
     ...(needs.length ? [`Needs     ${needs.join('  ')}`] : []),
     install ? `Installs  ${specs.join('  ')}` : 'Installs  nothing (--no-install)',
     ...(install && runtimeSpecs.length ? [`Runtime   ${runtimeSpecs.join('  ')}`] : []),

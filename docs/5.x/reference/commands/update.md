@@ -42,7 +42,7 @@ kubb update plugin-zod plugin-ts --yes   # two extensions, no prompt
 
 ## Which extensions it updates {#update-scope}
 
-An extension is outdated when it is older than the pinned version, or listed in `package.json` but not installed. Kubb skips an update that does not support the Kubb or Node.js version and prints `Skipped <id>: <reason>`.
+An extension is outdated when it is older than the pinned version, or listed in `package.json` but not installed. When the pinned version does not support the Kubb or Node.js version, Kubb uses the newest older release the registry lists that does. When no release does, it skips the update and prints `Skipped <id>: <reason>`.
 
 - The picker sorts rows by id, such as `plugin-zod · 5.2.0 → 6.0.0 · major`, and marks extensions outside `kubb-labs` with `(community)`.
 - Minor and patch updates start selected. A major starts unselected unless its id was named.
