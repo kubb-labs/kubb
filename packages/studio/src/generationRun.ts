@@ -86,7 +86,7 @@ export class GenerationRunTarget<TResult = GenerateResult> extends RpcTarget imp
  * The files of a run that wrote nothing, as `kubb generate` would have written them: trimmed, ending in one newline,
  * and without the blank ones. Their hashes then match the files on disk after a run that writes.
  */
-function asWritten<TFiles extends SourceFiles>(files: TFiles): TFiles {
+function asWritten(files: SourceFiles): SourceFiles {
   return {
     ...files,
     read: async (relative) => {

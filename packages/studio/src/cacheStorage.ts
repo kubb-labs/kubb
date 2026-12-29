@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { emptyDir, existsSync, readIfExists, writeRaw } from '@internals/utils'
 
 /**
- * Where Studio keeps recent generations: files under plain keys inside one folder. It never holds the generated output of a project.
+ * Where Studio keeps recent generations: files under plain keys inside one folder.
  */
 export type CacheStorage = {
   readItem(key: string): Promise<string | null>

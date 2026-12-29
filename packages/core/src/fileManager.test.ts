@@ -277,7 +277,7 @@ describe('FileManager', () => {
     ])('rejects when the run is canceled while %s prints and write is false', async (_title, printed) => {
       const controller = new AbortController()
       const manager = new FileManager()
-      vi.spyOn(manager, 'parse').mockImplementation(async () => {
+      using _spy = vi.spyOn(manager, 'parse').mockImplementation(async () => {
         controller.abort(new Error('canceled'))
         return printed
       })

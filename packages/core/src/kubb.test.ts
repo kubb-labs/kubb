@@ -68,6 +68,19 @@ function makeSchemaPlugin(name: string, onSchema?: (node: SchemaNode) => void): 
   })()
 }
 
+const roots: Array<string> = []
+
+afterEach(() => {
+  for (const root of roots.splice(0)) fs.rmSync(root, { recursive: true, force: true })
+})
+
+function tempRoot(): string {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'kubb-generate-'))
+  roots.push(root)
+
+  return root
+}
+
 function makeSchemas(count: number, prefix = 'Schema'): Array<SchemaNode> {
   return Array.from({ length: count }, (_, i) => ast.factory.createSchema({ name: `${prefix}${i}`, type: 'string' }))
 }
@@ -307,7 +320,7 @@ describe('createKubb', () => {
   })
 
   it('keeps the previous output when output.clean is set and the run fails before writing', async () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'kubb-clean-kept-'))
+    const root = tempRoot()
     const outputFile = path.join(root, 'gen', 'previous.ts')
     fs.mkdirSync(path.dirname(outputFile))
     fs.writeFileSync(outputFile, 'export const previous = 1\n')
@@ -323,7 +336,6 @@ describe('createKubb', () => {
 
     expect(result.success).toBe(false)
     expect(fs.readFileSync(outputFile, 'utf8')).toBe('export const previous = 1\n')
-    fs.rmSync(root, { recursive: true, force: true })
   })
 
   it('returns a failed plugin as one error diagnostic naming the plugin from safeBuild', async () => {
@@ -400,7 +412,7 @@ describe('createKubb', () => {
   })
 
   it('keeps no file text in the result or in kubb:generation:end when it writes to disk', async () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'kubb-write-'))
+    const root = tempRoot()
     const filePath = path.join(root, 'gen/pet.ts')
     const writing = defineExtension({
       kind: 'plugin',
@@ -416,10 +428,8 @@ describe('createKubb', () => {
     const result = await createKubb(makeConfig({ root, output: { path: './gen', write: true }, plugins: [writing] as unknown as Array<Plugin> }), {
       hooks,
     }).generate()
-    const written = fs.readFileSync(filePath, 'utf8')
-    fs.rmSync(root, { recursive: true, force: true })
 
-    expect(written).toBe('export const pet = 1\n')
+    expect(fs.readFileSync(filePath, 'utf8')).toBe('export const pet = 1\n')
     expect(result.files.map((generated) => Object.hasOwn(generated, 'text'))).toStrictEqual([false])
     expect(ended).toStrictEqual([false])
   })
@@ -571,18 +581,6 @@ describe('Kubb#generate', () => {
 
     expect(output.document).toBe(document)
   })
-
-  const roots: Array<string> = []
-
-  afterEach(() => {
-    for (const root of roots.splice(0)) fs.rmSync(root, { recursive: true, force: true })
-  })
-
-  const tempRoot = () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'kubb-generate-'))
-    roots.push(root)
-    return root
-  }
 
   const failingAdapter = (): Adapter =>
     createMockedAdapter({

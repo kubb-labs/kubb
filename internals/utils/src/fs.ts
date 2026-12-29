@@ -216,7 +216,7 @@ export async function emptyDir(directory: string): Promise<void> {
   const prefix = `.${basename(dir)}.kubb-old-`
   try {
     await rename(dir, join(parent, `${prefix}${process.pid}-${Date.now()}`))
-  } catch (_error) {
+  } catch {
     await rm(dir, { recursive: true, force: true })
     return
   }
