@@ -1,9 +1,10 @@
+import type { FileNode } from '@kubb/ast'
 import { satisfies } from 'verkit'
 import { version as kubbVersion } from '../package.json'
 import { withContext } from './composables.ts'
 import { Diagnostics } from './diagnostics.ts'
 import type { AdapterFactory, AdapterType } from './adapter.ts'
-import { type AdapterDefinition, createAdapter } from './deprecated.ts'
+import { type AdapterDefinition, createAdapter, type ParserDefinition, type ParserFactory } from './deprecated.ts'
 import type { Plugin, PluginDefinition, PluginFactory, PluginType, PluginName } from './plugin.ts'
 import type { Config } from './types.ts'
 
@@ -250,6 +251,23 @@ export function resolveOptions<TOptions extends object, TResolvedOptions extends
 }
 
 /**
+ * Builds the factory for a deprecated parser. The parser keeps the user's options, so `parsers` reads its `extension`,
+ * and `parse` runs with the options its `setup` resolved, so `parserTs().parse(file)` still prints in tests.
+ */
+function createParserFactory<TOptions extends object, TResolvedOptions extends object>(
+  definition: ParserDefinition<TOptions, TResolvedOptions>,
+): ParserFactory<TOptions> {
+  const { meta, setup, match, parse, print, copy } = definition
+  const create = (options: TOptions = {} as TOptions) => {
+    const resolved = resolveOptions({ options, setup }) as TResolvedOptions
+
+    return { name: meta.name, kind: 'parser' as const, meta, options, match, print, copy, parse: (file: FileNode) => parse(file, { options: resolved }) }
+  }
+
+  return Object.assign(create, { kind: 'parser' as const, meta })
+}
+
+/**
  * Defines a plugin and returns a factory that takes the user's options. Name plugins `plugin-<feature>`.
  *
  * @example
@@ -268,7 +286,16 @@ export function defineExtension<TFactory extends PluginType = PluginType>(defini
  * @deprecated Define `match` and `parse` through `defineExtension` from `kubb/kit` instead of `build`. Removed in Kubb v6.
  */
 export function defineExtension<T extends AdapterType = AdapterType>(definition: { kind: 'adapter' } & AdapterDefinition<T>): AdapterFactory<T>
-export function defineExtension(definition: ({ kind: 'plugin' } & PluginDefinition) | ({ kind: 'adapter' } & AdapterDefinition)) {
+/**
+ * @deprecated Kubb prints TypeScript and TSX itself. A parser only passes its `extension` option to
+ * `output.extension` when a config lists it in `parsers`. Removed in Kubb v6.
+ */
+export function defineExtension<TOptions extends object = object, TResolvedOptions extends object = TOptions>(
+  definition: { kind: 'parser' } & ParserDefinition<TOptions, TResolvedOptions>,
+): ParserFactory<TOptions>
+export function defineExtension(
+  definition: ({ kind: 'plugin' } & PluginDefinition) | ({ kind: 'adapter' } & AdapterDefinition) | ({ kind: 'parser' } & ParserDefinition),
+) {
   switch (definition.kind) {
     case 'plugin': {
       const { meta, dependencies, enforce, hooks = {}, setup } = definition
@@ -281,5 +308,7 @@ export function defineExtension(definition: ({ kind: 'plugin' } & PluginDefiniti
     }
     case 'adapter':
       return createAdapter(definition)
+    case 'parser':
+      return createParserFactory(definition)
   }
 }

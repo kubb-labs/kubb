@@ -15,7 +15,7 @@ outline: 2
 
 #### Breaking Changes
 
-- Kubb prints `.ts`, `.js`, `.tsx` and `.jsx` files itself, so parsers are deprecated. `parsers: [parserTs()]` and `@kubb/parser-ts` still work until Kubb v6: Kubb reads their `extension` as [`output.extension`](/docs/5.x/reference/configuration#outputextension) and reports `KUBB_DEPRECATED`. Custom parsers defined with `kind: 'parser'` no longer run. See [Deprecated: parsers](/docs/5.x/reference/deprecations#removed-parsers). ([#5119](https://github.com/kubb-labs/kubb/pull/5119))
+- Kubb prints `.ts`, `.js`, `.tsx` and `.jsx` files itself, so parsers are deprecated. `parsers: [parserTs()]` with `@kubb/parser-ts` 5.45 still works until Kubb v6: Kubb reads each parser's `extension` as [`output.extension`](/docs/5.x/reference/configuration#outputextension) and reports `KUBB_DEPRECATED`. Kubb no longer calls a parser's `match` or `parse`, and `@kubb/parser-ts` gets no new releases. See [Deprecated: parsers](/docs/5.x/reference/deprecations#removed-parsers). ([#5119](https://github.com/kubb-labs/kubb/pull/5119))
 
 ## v5.45.1 — Dec 29, 2026
 

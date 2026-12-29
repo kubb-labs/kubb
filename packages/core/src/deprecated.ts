@@ -1,7 +1,7 @@
 import type { FileNode, InputNode } from '@kubb/ast'
 import type { Adapter, AdapterFactory, AdapterParseResult, AdapterType } from './adapter.ts'
 import { Diagnostics } from './diagnostics.ts'
-import type { ExtensionMeta } from './extension.ts'
+import type { ExtensionMeta, ExtensionSetup } from './extension.ts'
 import type { Config } from './types.ts'
 import type { ImportExtension } from './typescript/index.ts'
 
@@ -81,6 +81,31 @@ export type Parser = {
  *
  * @deprecated Use `output.extension`. Removed in Kubb v6.
  */
+/**
+ * A parser passed to `defineExtension` with `kind: 'parser'`, such as the one `@kubb/parser-ts` 5.45 defines. Kubb no
+ * longer calls its `match` or `parse`. A config that lists it in `parsers` reads only its `extension` option.
+ *
+ * @deprecated Kubb prints TypeScript and TSX itself. Removed in Kubb v6.
+ */
+export type ParserDefinition<TOptions extends object = object, TResolvedOptions extends object = TOptions> = {
+  meta: ExtensionMeta
+  setup?: ExtensionSetup<TOptions, TResolvedOptions>
+  match?(file: FileNode): boolean
+  parse(file: FileNode, context: { options: TResolvedOptions }): string
+  print?(...args: Array<never>): string
+  copy?(...args: Array<never>): unknown
+}
+
+/**
+ * The factory `defineExtension` returns for `kind: 'parser'`.
+ *
+ * @deprecated Kubb prints TypeScript and TSX itself. Removed in Kubb v6.
+ */
+export type ParserFactory<TOptions extends object = object> = ((options?: TOptions) => Parser & { meta: ExtensionMeta }) & {
+  kind: 'parser'
+  meta: ExtensionMeta
+}
+
 export type DeprecatedParsers = ReadonlyArray<Parser | (() => Parser)> | ReadonlyMap<string, Parser>
 
 /**

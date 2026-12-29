@@ -107,3 +107,30 @@ describe('parsersExtension', () => {
     expect(parsersExtension(undefined)).toBeUndefined()
   })
 })
+
+describe('defineExtension with kind parser', () => {
+  // The shape `@kubb/parser-ts` 5.45 defines its parsers with.
+  const parserTs = defineExtension({
+    kind: 'parser',
+    meta: { name: 'typescript' },
+    setup({ extension = { '.ts': '' } }: { extension?: Record<`.${string}`, `.${string}` | ''> }) {
+      this.setOptions({ extension })
+    },
+    match: (file) => file.extname === '.ts',
+    parse: (file, { options }) => `${file.baseName} ${JSON.stringify(options.extension)}`,
+  })
+  const file = ast.factory.createFile({ path: '/src/a.ts', baseName: 'a.ts', sources: [] })
+
+  it('returns a factory whose parser parses with the options its setup resolved', () => {
+    expect(parserTs.kind).toBe('parser')
+    expect(parserTs().parse?.(file)).toBe('a.ts {".ts":""}')
+    expect(parserTs({ extension: { '.ts': '.js' } }).parse?.(file)).toBe('a.ts {".ts":".js"}')
+  })
+
+  it('passes the extension the user set to output.extension, and leaves the default to Kubb', () => {
+    expect(
+      createKubb({ input: { path: './a.yaml' }, output: { path: './gen' }, parsers: [parserTs({ extension: { '.ts': '.ts' } })] }).config.output.extension,
+    ).toEqual({ '.ts': '.ts' })
+    expect(createKubb({ input: { path: './a.yaml' }, output: { path: './gen' }, parsers: [parserTs] }).config.output.extension).toBeUndefined()
+  })
+})
