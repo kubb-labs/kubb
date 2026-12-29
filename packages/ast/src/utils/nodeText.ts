@@ -21,11 +21,6 @@ export function getNodeText(nodes: Array<CodeNode> | undefined): string {
   const collected: Array<string> = []
 
   for (const node of nodes) {
-    // Backward-compat: compiled plugins may still pass bare strings at runtime
-    if (typeof node === 'string') {
-      if (node) collected.push(node as string)
-      continue
-    }
     if (node.kind === nodeKinds.break) continue
 
     const parts: Array<string> = []

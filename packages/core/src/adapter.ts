@@ -91,7 +91,7 @@ export type Adapter<TOptions extends AdapterType = AdapterType> = {
    * two overlapping parses on one adapter each keep their own.
    *
    * An adapter that renames schemas (e.g. collision handling) must stamp `targetName` on
-   * every ref node pointing at a renamed schema, so `ast.ref.getName` and `resolver.imports`
+   * every ref node pointing at a renamed schema, so `ast.ref.getName` and the generated imports
    * resolve a `$ref` to the file that is actually generated. Refs that keep their pointer's
    * last segment need no stamp.
    *

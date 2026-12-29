@@ -69,7 +69,7 @@ The adapter's name, `'oas'`. Use it to identify this adapter in a Kubb config.
 
 The package re-exports the OpenAPI types it works with: `ContentType`, `DiscriminatorObject`, `Document`,
 `MediaTypeObject`, `Operation`, `ReferenceObject`, `ResponseObject`, and `SchemaObject`. Its own option types are
-`AdapterOas`, `AdapterOasOptions`, and `AdapterOasResolvedOptions`.
+`AdapterOas` and `AdapterOasOptions`.
 
 ## Supporting Kubb
 

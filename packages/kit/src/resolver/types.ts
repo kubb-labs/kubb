@@ -48,8 +48,7 @@ export type ResolveFileOptions = ResolverFileParams & {
 
 /**
  * The `file` field of a resolver: decides what a generated file is called and, optionally, where
- * it lives. This is how a resolver renames or relocates its files, replacing the older per-call
- * `resolveName` hook.
+ * it lives. This is how a resolver renames or relocates its files.
  *
  * @example Suffix every generated file
  * ```ts

@@ -92,7 +92,7 @@ export function convertFormat(context: ConvertContext): ast.SchemaNode {
 
   return createNode(context, {
     primitive: 'string',
-    type: specialType as Exclude<ast.ScalarSchemaType, 'blob'>,
+    type: specialType as ast.ScalarSchemaType,
     ...(hasLength ? { min: schema.minLength, max: schema.maxLength } : {}),
   })
 }

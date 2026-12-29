@@ -52,13 +52,12 @@ export function collectSchemaRefs(node: SchemaNode): ReadonlySet<string> {
 
 /**
  * Collects the de-duplicated target names of every pointer-carrying ref in a node's subtree, in
- * first-occurrence order. Memoized by node identity, so `resolver.imports` reads the same result
- * across the ts, zod, and faker plugins instead of re-scanning the same schema per plugin.
+ * first-occurrence order. Memoized by node identity, so every plugin reads the same result
+ * instead of scanning the same schema again.
  *
  * Only refs that carry a `$ref` pointer count, so a synthesized ref pointing at a sibling in the
- * same file (a union member created by name) is left out. That leaves exactly the set
- * `resolver.imports` emits. Refs inside `conditionals`, `contains` and `content` count only with
- * `checks: true`, for a plugin that prints those checks.
+ * same file (a union member created by name) is left out. Refs inside `conditionals`, `contains`
+ * and `content` count only with `checks: true`, for a plugin that prints those checks.
  *
  * @example
  * ```ts
