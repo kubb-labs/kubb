@@ -3,15 +3,14 @@ import { version as kubbVersion } from '../package.json'
 import { withContext } from './composables.ts'
 import { Diagnostics } from './diagnostics.ts'
 import type { AdapterFactory, AdapterType } from './adapter.ts'
-import { type AdapterDefinition, createAdapter, defineParser, type ParserBuildDefinition } from './deprecated.ts'
-import type { Parser, ParserDefinition, ParserFactory } from './parser.ts'
+import { type AdapterDefinition, createAdapter } from './deprecated.ts'
 import type { Plugin, PluginDefinition, PluginFactory, PluginType, PluginName } from './plugin.ts'
 import type { Config } from './types.ts'
 
 /**
- * What an extension extends: a plugin generates code, an adapter reads the input, a parser prints files.
+ * What an extension extends: a plugin generates code, and an adapter reads the input.
  */
-export type ExtensionKind = 'plugin' | 'adapter' | 'parser'
+export type ExtensionKind = 'plugin' | 'adapter'
 
 /**
  * Identity and registry data for an extension. Kubb reads `name` and `compatibility` at runtime.
@@ -198,7 +197,7 @@ export function createExtensionFactory<TKind extends ExtensionKind, TOptions ext
 }
 
 /**
- * The context of the `setup` of an adapter and a parser: its `this`, its `kubb` argument, and what the
+ * The context of the `setup` of an adapter: its `this`, its `kubb` argument, and what the
  * `setOptions()` and `useOptions()` composables read.
  */
 export type ExtensionSetupContext<TOptions extends object = object, TResolvedOptions extends object = TOptions> = {
@@ -207,13 +206,13 @@ export type ExtensionSetupContext<TOptions extends object = object, TResolvedOpt
    */
   options: TOptions
   /**
-   * Sets the resolved options, merged onto the user's options. `parse` receives them.
+   * Sets the resolved options, merged onto the user's options.
    */
   setOptions(options: TResolvedOptions): void
 }
 
 /**
- * The `setup` of an adapter and a parser. `setOptions` sets the resolved options. Returning them is deprecated and
+ * The `setup` of an adapter. `setOptions` sets the resolved options. Returning them is deprecated and
  * stops working in Kubb v6.
  */
 export type ExtensionSetup<TOptions extends object = object, TResolvedOptions extends object = TOptions> = (
@@ -223,7 +222,7 @@ export type ExtensionSetup<TOptions extends object = object, TResolvedOptions ex
 ) => TResolvedOptions | void
 
 /**
- * Runs the `setup` of an adapter or a parser, and returns the user's options with what `setOptions` set merged onto them,
+ * Runs the `setup` of an adapter, and returns the user's options with what `setOptions` set merged onto them,
  * or the options `setup` returned.
  *
  * @internal
@@ -250,19 +249,6 @@ export function resolveOptions<TOptions extends object, TResolvedOptions extends
   return returned ?? resolved.options
 }
 
-function createParser(definition: ParserDefinition, options: object): Parser {
-  const { meta, match, print, inline, copy, find } = definition
-  const resolvedOptions = resolveOptions({ options, setup: definition.setup })
-
-  return { name: meta.name, meta, options, match, print, inline, copy, find, parse: (file) => definition.parse(file, { options: resolvedOptions }) }
-}
-
-/**
- * Defines a parser and returns a factory that takes the user's options.
- */
-export function defineExtension<TOptions extends object = object, TMeta extends object = object, TNode = unknown, TResolvedOptions extends object = TOptions>(
-  definition: { kind: 'parser' } & ParserDefinition<TOptions, TMeta, TNode, TResolvedOptions>,
-): ParserFactory<TOptions, TMeta, TNode>
 /**
  * Defines a plugin and returns a factory that takes the user's options. Name plugins `plugin-<feature>`.
  *
@@ -279,22 +265,10 @@ export function defineExtension<TOptions extends object = object, TMeta extends 
  */
 export function defineExtension<TFactory extends PluginType = PluginType>(definition: { kind: 'plugin' } & PluginDefinition<TFactory>): PluginFactory<TFactory>
 /**
- * @deprecated Put `match`, `parse` and `print` on the definition instead of `build`. Removed in Kubb v6.
- */
-export function defineExtension<TOptions extends object = object, TMeta extends object = object, TNode = unknown>(
-  definition: { kind: 'parser' } & ParserBuildDefinition<TOptions, TMeta, TNode>,
-): ParserFactory<TOptions, TMeta, TNode>
-/**
  * @deprecated Define `match` and `parse` through `defineExtension` from `kubb/kit` instead of `build`. Removed in Kubb v6.
  */
 export function defineExtension<T extends AdapterType = AdapterType>(definition: { kind: 'adapter' } & AdapterDefinition<T>): AdapterFactory<T>
-export function defineExtension(
-  definition:
-    | ({ kind: 'plugin' } & PluginDefinition)
-    | ({ kind: 'parser' } & ParserDefinition)
-    | ({ kind: 'parser' } & ParserBuildDefinition)
-    | ({ kind: 'adapter' } & AdapterDefinition),
-) {
+export function defineExtension(definition: ({ kind: 'plugin' } & PluginDefinition) | ({ kind: 'adapter' } & AdapterDefinition)) {
   switch (definition.kind) {
     case 'plugin': {
       const { meta, dependencies, enforce, hooks = {}, setup } = definition
@@ -307,9 +281,5 @@ export function defineExtension(
     }
     case 'adapter':
       return createAdapter(definition)
-    case 'parser':
-      if ('build' in definition) return defineParser(definition)
-
-      return createExtensionFactory({ kind: 'parser', meta: definition.meta, build: (options: object) => createParser(definition, options) })
   }
 }

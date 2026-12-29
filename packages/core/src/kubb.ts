@@ -16,10 +16,20 @@ import { runOutputPasses, type RunOutputPassesOptions } from './output/runOutput
 import { getOutputDir, getSharedDir } from './outputPaths.ts'
 
 function resolveConfig(userConfig: UserConfig): Config {
+  // Removed in Kubb 6: a JavaScript config, or one cast past the types, can still pass it.
+  if ('parsers' in userConfig) {
+    throw new Diagnostics.Error({
+      code: Diagnostics.code.invalidConfig,
+      severity: 'error',
+      message: '`parsers` was removed. Kubb prints TypeScript and TSX itself.',
+      help: "Remove `parsers` and its `@kubb/parser-ts` import from kubb.config.ts. To keep the `extension` option, move it to `output.extension`, such as `output: { extension: { '.ts': '.js' } }`.",
+      location: { kind: 'config' },
+    })
+  }
+
   return {
     ...userConfig,
     root: userConfig.root || host.cwd(),
-    parsers: userConfig.parsers ?? [],
     output: {
       format: false,
       lint: false,

@@ -18,16 +18,16 @@ kubb <command> [options]
 
 ## Commands
 
-| Command                                                             | What it does                                  |
-| ------------------------------------------------------------------- | --------------------------------------------- |
-| [`kubb init`](/docs/5.x/reference/commands/init)                    | Set up a config and plugins, then generate.   |
-| [`kubb generate [input]`](/docs/5.x/reference/commands/generate)    | Generate code from `kubb.config.ts`.          |
-| [`kubb validate <input>`](/docs/5.x/reference/commands/validate)    | Check a spec without generating.              |
-| [`kubb add [ids...]`](/docs/5.x/reference/commands/add)             | Install extensions from the registry.         |
-| [`kubb update [ids...]`](/docs/5.x/reference/commands/update)       | Update extensions to the pinned version.      |
-| [`kubb remove [ids...]`](/docs/5.x/reference/commands/remove)       | Remove plugins or parsers and uninstall them. |
-| [`kubb studio [action]`](/docs/5.x/reference/commands/studio)       | Connect the project to Kubb Studio.           |
-| [`kubb telemetry [action]`](/docs/5.x/reference/commands/telemetry) | Show, enable, or disable telemetry.           |
+| Command                                                             | What it does                                |
+| ------------------------------------------------------------------- | ------------------------------------------- |
+| [`kubb init`](/docs/5.x/reference/commands/init)                    | Set up a config and plugins, then generate. |
+| [`kubb generate [input]`](/docs/5.x/reference/commands/generate)    | Generate code from `kubb.config.ts`.        |
+| [`kubb validate <input>`](/docs/5.x/reference/commands/validate)    | Check a spec without generating.            |
+| [`kubb add [ids...]`](/docs/5.x/reference/commands/add)             | Install extensions from the registry.       |
+| [`kubb update [ids...]`](/docs/5.x/reference/commands/update)       | Update extensions to the pinned version.    |
+| [`kubb remove [ids...]`](/docs/5.x/reference/commands/remove)       | Remove plugins and uninstall them.          |
+| [`kubb studio [action]`](/docs/5.x/reference/commands/studio)       | Connect the project to Kubb Studio.         |
+| [`kubb telemetry [action]`](/docs/5.x/reference/commands/telemetry) | Show, enable, or disable telemetry.         |
 
 ## Extension commands {#extension-commands}
 

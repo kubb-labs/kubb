@@ -291,7 +291,7 @@ export type FileNode<TMeta extends object = object> = BaseNode & {
    */
   footer?: string | null
   /**
-   * Absolute on-disk path to copy into the output, through the parser's `copy` hook when it has one.
+   * Absolute on-disk path to copy into the output. A `.ts` or `.tsx` template has its relative imports rewritten.
    *
    * Use to emit a real source file shipped inside a package (a template) into the generated
    * folder. When set, `copy` provides the file content and any `sources` nodes are ignored for

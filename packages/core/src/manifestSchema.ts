@@ -10,7 +10,7 @@ type ShapeOf<T> = { [TKey in keyof T]-?: z.ZodMiniType<T[TKey]> }
 /** Option path segments that would reach an object's prototype when Studio writes the value by path. */
 const UNSAFE_KEYS = ['__proto__', 'constructor', 'prototype']
 
-const kind = z.enum(['plugin', 'adapter', 'parser'] satisfies Array<ExtensionKind>)
+const kind = z.enum(['plugin', 'adapter'] satisfies Array<ExtensionKind>)
 const filledString = z.string().check(z.minLength(1))
 
 export const packageNameSchema = z.string().check(z.maxLength(214), z.regex(/^(?:@[a-z0-9~][a-z0-9._~-]*\/)?[a-z0-9~][a-z0-9._~-]*$/))
@@ -187,7 +187,7 @@ export const manifestSchema = z
       $id: 'https://kubb.dev/schemas/kubb-extension.json',
       title: 'Kubb Extension Manifest',
       description:
-        'The kubb-extension.json file at the root of a Kubb plugin, adapter, or parser package. It ships with the package on npm or GitHub, and the Kubb extension registry, the Kubb CLI, and Kubb Studio read it. Readers ignore unknown top-level keys.',
+        'The kubb-extension.json file at the root of a Kubb plugin or adapter package. It ships with the package on npm or GitHub, and the Kubb extension registry, the Kubb CLI, and Kubb Studio read it. Readers ignore unknown top-level keys.',
     }),
   )
 

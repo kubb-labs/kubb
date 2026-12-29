@@ -25,7 +25,7 @@ To hide a warning or info code, list it in [`diagnostics.ignore`](/docs/5.x/refe
 
 ## Crashes {#crashes}
 
-`KUBB_ADAPTER_FAILED`, `KUBB_PARSER_FAILED`, `KUBB_PLUGIN_FAILED`, `KUBB_INTERNAL_ERROR`, and `KUBB_UNKNOWN` mark a crash. Report it with the stack, from the plain output or `--verbose`, and a reproducing spec fragment. An extension with [`meta.issues`](/docs/5.x/reference/kit/extensions#meta) gets a `report:` link.
+`KUBB_ADAPTER_FAILED`, `KUBB_PLUGIN_FAILED`, `KUBB_INTERNAL_ERROR`, and `KUBB_UNKNOWN` mark a crash. Report it with the stack, from the plain output or `--verbose`, and a reproducing spec fragment. An extension with [`meta.issues`](/docs/5.x/reference/kit/extensions#meta) gets a `report:` link.
 
 ## Errors
 
@@ -103,9 +103,9 @@ An extension's `meta.compatibility.kubb` or `.node` range excludes the running v
 
 ### KUBB_INLINE_FAILED {#kubb-inline-failed}
 
-Kubb skips an all-inline file: an imported name has no inline definition, refers to itself, or no parser supports inlining. One diagnostic lists every case.
+Kubb skips an all-inline file: an imported name has no inline definition, refers to itself, or the importing file is not `.ts`, `.js`, `.tsx`, or `.jsx`. One diagnostic lists every case.
 
-**Fix:** Add an inline definition, register a parser with inline support, or stop marking the source as inline.
+**Fix:** Add an inline definition, generate the importing file as `.ts` or `.tsx`, or stop marking the source as inline.
 
 ### KUBB_INPUT_NOT_FOUND {#kubb-input-not-found}
 
@@ -157,9 +157,9 @@ The `input` has a syntax error, or the adapter cannot read it. `adapterOas` need
 
 ### KUBB_INVALID_CONFIG {#kubb-invalid-config}
 
-The config export is not a config or a non-empty array of them, such as `null` from a function, `output.path` is missing, or [`output.format`](/docs/5.x/reference/configuration#outputformat) or [`output.lint`](/docs/5.x/reference/configuration#outputlint) names an unknown tool.
+The config export is not a config or a non-empty array of them, such as `null` from a function, `output.path` is missing, [`output.format`](/docs/5.x/reference/configuration#outputformat) or [`output.lint`](/docs/5.x/reference/configuration#outputlint) names an unknown tool, or the config still sets the removed `parsers` option.
 
-**Fix:** Export `defineConfig({ ... })` with `output.path`. Set `output.format` and `output.lint` to `'auto'`, `false`, or a listed tool.
+**Fix:** Export `defineConfig({ ... })` with `output.path`. Set `output.format` and `output.lint` to `'auto'`, `false`, or a listed tool. Remove `parsers` and move a `parserTs({ extension })` value to [`output.extension`](/docs/5.x/reference/configuration#outputextension).
 
 ### KUBB_INVALID_TREE {#kubb-invalid-tree}
 
@@ -175,8 +175,8 @@ The options of a plugin, or an extension in the config, cannot work as given:
 - `sdk.mode: 'tag'` with file output on `@kubb/plugin-fetch`, `@kubb/plugin-axios`, or `@kubb/plugin-ky`.
 - A value the plugin does not accept.
 - An `include`, `exclude`, or `override` entry that is not a filter object, or has an invalid `pattern` regular expression.
-- A `plugins`, `parsers`, or `adapter` value that is not an extension, such as `pluginTs` instead of `pluginTs()`.
-- An object from an extension's `setup` that Kubb cannot use: a plugin's [part](/docs/5.x/reference/kit/plugins#plugin-parts) of the wrong type, or anything but `{ options }` from an adapter or a parser.
+- A `plugins` or `adapter` value that is not an extension, such as `pluginTs` instead of `pluginTs()`.
+- An object from an extension's `setup` that Kubb cannot use: a plugin's [part](/docs/5.x/reference/kit/plugins#plugin-parts) of the wrong type, or anything but `{ options }` from an adapter.
 - The same plugin twice, or a cycle in plugin `dependencies`.
 - An extension without `meta.name` or `name`.
 - A `@kubb/plugin-faker` `dateParser` that cannot format the adapter's `dateType: 'date'` values.
@@ -203,7 +203,7 @@ The [`output.lint`](/docs/5.x/reference/configuration#outputlint) tool failed. K
 
 ### KUBB_MISSING_DEPENDENCY {#kubb-missing-dependency}
 
-A plugin's required `dependencies` entry is missing from the config. `kubb init` also reports it for an unchosen dependency, `kubb studio build` for a missing plugin package or `@kubb/build`, and `@kubb/plugin-ts` for a `printer.nodes` TypeScript node without `@kubb/parser-ts`.
+A plugin's required `dependencies` entry is missing from the config. `kubb init` also reports it for an unchosen dependency, `kubb studio build` for a missing plugin package or `@kubb/build`.
 
 **Fix:** Install the package the message names, and add a missing plugin to `plugins`.
 
@@ -224,12 +224,6 @@ Code called a helper such as `defineResolver` or `toFilePath` from `@kubb/core` 
 A plugin called a [deprecated function](/docs/5.x/reference/deprecations#reading-the-build) outside the hook it needs, or without `defineExtension` from `kubb/kit`. The message names it.
 
 **Fix:** Read the build from the [`ctx`](/docs/5.x/reference/kit/context) argument instead. A deprecated setup function works only in `setup` and `kubb:plugin:setup`, so return its [part](/docs/5.x/reference/kit/plugins#plugin-parts) from `setup`.
-
-### KUBB_PARSER_FAILED {#kubb-parser-failed}
-
-A parser crashed while printing a file.
-
-**Fix:** Check the parser options, then report the [crash](#crashes).
 
 ### KUBB_PATH_TRAVERSAL {#kubb-path-traversal}
 
@@ -331,9 +325,9 @@ Schemas that only `$ref` each other form a loop, so Kubb types them as `unknown`
 
 ### KUBB_DEPRECATED {#kubb-deprecated}
 
-An adapter or a parser is defined with `build`, or a plugin's `resolver` option is a list. The Faker, TypeScript, Valibot, and Zod plugins also report it when a handler in `printer.nodes` prints a schema name without importing it, or when a `resolver` replaces `imports`. Kubb v6 removes all of these. Each run reports each cause once per extension, and the output stays the same. A `deprecated` schema in the spec reports the same code as info.
+An adapter is defined with `build`, or a plugin's `resolver` option is a list. The Faker, TypeScript, Valibot, and Zod plugins also report it when a handler in `printer.nodes` prints a schema name without importing it, or when a `resolver` replaces `imports`. Kubb v6 removes all of these. Each run reports each cause once per extension, and the output stays the same. A `deprecated` schema in the spec reports the same code as info.
 
-**Fix:** Update the adapter or the parser. If its latest version still warns, report it to its maintainers. In your own adapter or parser, use the [replacements for `build`](/docs/5.x/reference/deprecations#kubb-core). For a list in `resolver`, merge it with [`Resolver.merge`](/docs/5.x/reference/kit/resolvers#resolver-merge). For a printer handler or `imports`, see [Schema imports](/docs/5.x/reference/deprecations#schema-imports). For the info, move off the deprecated schema. `@kubb/kit` 5.45.0 also reports it for a plugin that uses a deprecated [plugin API](/docs/5.x/reference/deprecations#plugin-setup). Update `kubb` and your `@kubb/*` packages together, so that no plugin keeps that version. To hide all of them, add the code to [`diagnostics.ignore`](/docs/5.x/reference/configuration#diagnostics).
+**Fix:** Update the adapter. If its latest version still warns, report it to its maintainers. In your own adapter, use the [replacements for `build`](/docs/5.x/reference/deprecations#kubb-core). For a list in `resolver`, merge it with [`Resolver.merge`](/docs/5.x/reference/kit/resolvers#resolver-merge). For a printer handler or `imports`, see [Schema imports](/docs/5.x/reference/deprecations#schema-imports). For the info, move off the deprecated schema. `@kubb/kit` 5.45.0 also reports it for a plugin that uses a deprecated [plugin API](/docs/5.x/reference/deprecations#plugin-setup). Update `kubb` and your `@kubb/*` packages together, so that no plugin keeps that version. To hide all of them, add the code to [`diagnostics.ignore`](/docs/5.x/reference/configuration#diagnostics).
 
 ### KUBB_DUPLICATE_DISCRIMINATOR {#kubb-duplicate-discriminator}
 
@@ -387,7 +381,7 @@ Configs with the same `shared.path` generated different content for one shared f
 
 Kubb has no type for a schema `format`, so it uses the base type. It reports each format once, with a count.
 
-**Fix:** Use a supported format, or handle it in a parser or plugin. When a plugin handles the format, add the code to [`diagnostics.ignore`](/docs/5.x/reference/configuration#diagnostics).
+**Fix:** Use a supported format, or handle it in a plugin. When a plugin handles the format, add the code to [`diagnostics.ignore`](/docs/5.x/reference/configuration#diagnostics).
 
 ## Info
 

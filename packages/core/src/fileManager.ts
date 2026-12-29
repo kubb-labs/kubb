@@ -4,7 +4,7 @@ import { inParallel, isPathInside, matchesStored, toError } from '@internals/uti
 import { ast, type CodeNode, type FileNode } from '@kubb/ast'
 import type { RendererFactory } from './renderer.ts'
 import type { Storage } from './storage.ts'
-import type { Parser } from './parser.ts'
+import * as typescript from './typescript/index.ts'
 import { Diagnostics } from './diagnostics.ts'
 import type { Lockfile } from './lockfile.ts'
 import type { Hookable } from './hookable.ts'
@@ -20,8 +20,10 @@ function outputRoots(config: Config): Array<string> {
 export const FILE_CONCURRENCY = 50
 
 export type ParseOptions = {
-  /** A `Map` works too, for test helpers written before parsers had `match`. Its keys are ignored. */
-  parsers?: ReadonlyArray<Parser> | ReadonlyMap<FileNode['extname'], Parser>
+  /**
+   * The extension written on relative specifiers, per file extension. See `output.extension`.
+   */
+  extension?: typescript.ImportExtension
 }
 
 export type WriteOptions = ParseOptions & {
@@ -55,24 +57,10 @@ function joinSources(file: FileNode): string {
     .join('\n\n')
 }
 
-/** Runs a parser call and turns a crash into a `KUBB_PARSER_FAILED` diagnostic that names the parser. */
-export function runParser<TResult>(parser: Parser, run: () => TResult): TResult {
-  try {
-    return run()
-  } catch (error) {
-    throw new Diagnostics.Error(Diagnostics.fromExtension(error, { kind: 'parser', extension: parser }))
-  }
-}
-
-/** The last parser that matches `file`, so a parser later in the config replaces an earlier one. */
-export function findParser({ parsers, file }: { parsers: ReadonlyArray<Parser>; file: FileNode }): Parser | undefined {
-  return parsers.findLast((parser) => runParser(parser, () => parser.match(file)))
-}
-
 /**
- * Reads a `copy` file and prints it through the parser's `copy` hook, or verbatim with `banner`/`footer` when there is none.
+ * Reads a `copy` file. A TypeScript template prints with its imports rewritten, any other file verbatim with `banner`/`footer`.
  */
-async function parseCopy(file: FileNode, parser: Parser | undefined): Promise<string> {
+async function parseCopy(file: FileNode, { extension }: ParseOptions): Promise<string> {
   const content = await readFile(file.copy as string, 'utf8').catch((err) => {
     throw new Diagnostics.Error({
       code: Diagnostics.code.pluginFailed,
@@ -83,8 +71,8 @@ async function parseCopy(file: FileNode, parser: Parser | undefined): Promise<st
     })
   })
 
-  if (parser?.copy) {
-    return runParser(parser, () => parser.parse(ast.factory.createFile(parser.copy!(file, content))))
+  if (typescript.isPrintable(file)) {
+    return typescript.printFile(ast.factory.createFile(typescript.copyFile(file, content)), { extension })
   }
 
   return [file.banner, content, file.footer]
@@ -332,18 +320,16 @@ export class FileManager {
   /**
    * Converts a file's AST sources (or its `copy` source) into the final on-disk string.
    */
-  async parse(file: FileNode, { parsers = [] }: ParseOptions = {}): Promise<string> {
-    const parser = findParser({ parsers: [...parsers.values()], file })
-
+  async parse(file: FileNode, options: ParseOptions = {}): Promise<string> {
     if (file.copy) {
-      return parseCopy(file, parser)
+      return parseCopy(file, options)
     }
 
-    if (!parser) {
+    if (!typescript.isPrintable(file)) {
       return joinSources(file)
     }
 
-    return runParser(parser, () => parser.parse(file))
+    return typescript.printFile(file, options)
   }
 
   /**
@@ -358,7 +344,7 @@ export class FileManager {
    * writes nothing and leaves every mtime where it was. `kubb:files:processing:end` lists the
    * skipped paths as `unchanged`.
    */
-  async write(files: Array<FileNode>, { storage, parsers, lockfile, signal, hooks, config, cleaned, shared }: WriteOptions): Promise<void> {
+  async write(files: Array<FileNode>, { storage, extension, lockfile, signal, hooks, config, cleaned, shared }: WriteOptions): Promise<void> {
     if (files.length === 0) return
 
     await hooks?.callHook('kubb:files:processing:start', { files })
@@ -374,7 +360,7 @@ export class FileManager {
       limit: FILE_CONCURRENCY,
       run: async (file, index) => {
         signal?.throwIfAborted()
-        const source = await this.parse(file, { parsers })
+        const source = await this.parse(file, { extension: extension ?? config?.output.extension })
         if (source) {
           if (shared && isPathInside(file.path, shared.path)) {
             // A digest, so a run does not hold every shared file's source until its last config has built.

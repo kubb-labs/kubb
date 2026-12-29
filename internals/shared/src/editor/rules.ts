@@ -57,6 +57,8 @@ export function isOptionValue(value: unknown): value is OptionValue {
   return false
 }
 
+const FILE_EXTENSION = /^\.[a-z]+$/
+
 /** The root `output` members Studio may set, with the values each takes. */
 const OUTPUT_VALUES: Record<string, (value: unknown) => boolean> = {
   barrel: (value) => value === false || (isPlainObject(value) && Object.keys(value).length === 1 && (value.type === 'named' || value.type === 'all')),
@@ -64,6 +66,10 @@ const OUTPUT_VALUES: Record<string, (value: unknown) => boolean> = {
   lint: (value) => value === false || value === 'auto' || (typeof value === 'string' && Object.hasOwn(linters, value)),
   clean: (value) => typeof value === 'boolean',
   defaultBanner: (value) => value === false || value === 'simple' || value === 'full',
+  // Maps a file extension to the one its relative imports get, such as `{ '.ts': '.js' }`. `''` drops it.
+  extension: (value) =>
+    isPlainObject(value) &&
+    Object.entries(value).every(([key, entry]) => FILE_EXTENSION.test(key) && (entry === '' || (typeof entry === 'string' && FILE_EXTENSION.test(entry)))),
 }
 
 export function isOutputKey(key: string): boolean {

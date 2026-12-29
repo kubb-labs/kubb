@@ -1,7 +1,8 @@
 import { ast } from '@kubb/ast'
 import { describe, expect, it } from 'vitest'
 import { replaceIdentifiers, wrap } from './inline.ts'
-import { createInline, inlineFiles } from './inlineFiles.ts'
+import { inline } from './index.ts'
+import { inlineFiles } from './inlineFiles.ts'
 import type { InlineTextKind } from './nodeText.ts'
 import { printSource } from './utils.ts'
 
@@ -72,7 +73,7 @@ describe('wrap', () => {
   })
 })
 
-describe('createInline', () => {
+describe('inline', () => {
   const { createFile, createImport, createSource, createText } = ast.factory
   const models = createFile({
     baseName: 'pet.ts',
@@ -87,21 +88,10 @@ describe('createInline', () => {
     sources: [createSource({ nodes: [createText('let pet: Pet')] })],
   })
 
-  it('inlines the files of its extensions when called as the hook', () => {
-    const { files, virtualPaths, problems } = createInline({ lang: 'ts', match: (file) => file.extname === '.ts' })([models, client])
+  it('inlines the TypeScript files that import a virtual file', () => {
+    const { files, virtualPaths, problems } = inline([models, client])
 
     expect(virtualPaths).toEqual(['/gen/models/pet.ts'])
-    expect(problems).toEqual([])
-    expect(files.map((file) => file.sources.map(printSource))).toEqual([['let pet: ({ id: number })']])
-  })
-
-  it('still inlines when an older core reads it as an InlineLanguage object', () => {
-    const inline = createInline({ lang: 'tsx', match: (file) => file.extname === '.tsx' })
-
-    expect(inline.replaceIdentifiers('<A>{Name}</A>', (name) => (name === 'Name' ? 'Pet' : undefined))).toBe('<A>{Pet}</A>')
-    expect(inline.wrap('Pet | null')).toBe('(Pet | null)')
-    // The call a @kubb/core before the hook makes.
-    const { files, problems } = ast.file.inline([models, client], { language: () => createInline({ lang: 'ts', match: (file) => file.extname === '.ts' }) })
     expect(problems).toEqual([])
     expect(files.map((file) => file.sources.map(printSource))).toEqual([['let pet: ({ id: number })']])
   })

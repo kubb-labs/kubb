@@ -1,7 +1,7 @@
 ---
 layout: doc
 title: kubb add - Install extensions from the registry
-description: The add command installs plugins, adapters, and parsers from the Kubb
+description: The add command installs plugins and adapters from the Kubb
   extension registry at their reviewed version and adds each plugin to kubb.config.ts.
 outline:
   - 2
@@ -14,7 +14,7 @@ navigation:
 
 # kubb add
 
-`kubb add` installs extensions at the version the registry pins and adds each plugin or parser to `kubb.config.ts`. For an adapter, it prints the code to add by hand. See [Extension commands](/docs/5.x/reference/commands#extension-commands).
+`kubb add` installs extensions at the version the registry pins and adds each plugin to `kubb.config.ts`. For an adapter, it prints the code to add by hand. See [Extension commands](/docs/5.x/reference/commands#extension-commands).
 
 ```shell [Usage]
 kubb add [ids...] [options]
@@ -34,7 +34,7 @@ Several ids are added in turn, each after the plugins it needs, with its own pre
 | ---------------- | ------- | -------------------------------------------------------- |
 | `--config`, `-c` |         | Path to the Kubb config to edit.                         |
 | `--yes`, `-y`    | `false` | Skip the confirmation. Needs an id.                      |
-| `--no-install`   |         | Edit the config only. A plugin or parser is still added. |
+| `--no-install`   |         | Edit the config only. A plugin is still added.           |
 | `--dry-run`      | `false` | Show what the command would install or write, then stop. |
 
 ## Examples
@@ -83,11 +83,10 @@ Some plugins generate code that imports a library, such as `zod`, and list it in
 
 ## Config changes {#add-config}
 
-| Extension | Change                                                                                                                                            |
-| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Plugin    | Adds its import and a call at the end of `plugins`.                                                                                               |
-| Parser    | Adds its import and a call at the end of `parsers`. Without `parsers`, it also writes the defaults `parserTs()` and `parserTsx()`. |
-| Adapter   | Changes nothing and prints the `adapter` line to add by hand, without exit code 1.                                                                |
+| Extension | Change                                                                             |
+| --------- | ---------------------------------------------------------------------------------- |
+| Plugin    | Adds its import and a call at the end of `plugins`.                                |
+| Adapter   | Changes nothing and prints the `adapter` line to add by hand, without exit code 1. |
 
 An extension already in its array is left alone.
 
@@ -96,17 +95,17 @@ An extension already in its array is left alone.
 
 ## Exit codes {#exit-codes}
 
-| Code | When                                                                                                                                                                                                         |
-| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `0`  | The extensions are added, or a prompt was canceled.                                                                                                                                                          |
-| `1`  | An id is not in the registry, the registry is unreadable, the extension does not support the Kubb or Node.js version, no config is found for a plugin or parser, an install fails, or the config edit fails. |
-| `2`  | An id is not `owner/slug` or `slug` (nothing is added), no id is passed with `--yes` or outside a terminal, or a flag is unknown.                                                                            |
+| Code | When                                                                                                                                                                                               |
+| ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `0`  | The extensions are added, or a prompt was canceled.                                                                                                                                                |
+| `1`  | An id is not in the registry, the registry is unreadable, the extension does not support the Kubb or Node.js version, no config is found for a plugin, an install fails, or the config edit fails. |
+| `2`  | An id is not `owner/slug` or `slug` (nothing is added), no id is passed with `--yes` or outside a terminal, or a flag is unknown.                                                                  |
 
 With several ids, a failing id sets the exit code, and later ids still run.
 
 ## Less common cases {#less-common-cases}
 
-The summary lists the packages, the added calls, the next step, and the options page. Adapters and parsers say `Adapter` or `Parser` instead of `Plugin`, except in `Plugin configured; dependencies missing`.
+The summary lists the packages, the added calls, the next step, and the options page. Adapters say `Adapter` instead of `Plugin`, except in `Plugin configured; dependencies missing`.
 
 | Summary title                                            | When                                                                       |
 | -------------------------------------------------------- | -------------------------------------------------------------------------- |

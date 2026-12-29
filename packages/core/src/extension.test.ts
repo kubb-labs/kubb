@@ -1,9 +1,8 @@
 import { createMockedAdapter } from '@kubb/core/mocks'
-import { describe, expect, expectTypeOf, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { version } from '../package.json'
-import { memo, setOptions, useKubb, useOptions } from './composables.ts'
+import { memo, setOptions, useKubb } from './composables.ts'
 import { checkCompatibility, checkDependencies, defineExtension, resolveMeta } from './extension.ts'
-import type { Parser } from './parser.ts'
 import { definePlugin } from './plugin.ts'
 import type { KubbPluginSetupContext, PluginType } from './plugin.ts'
 import { Diagnostics } from './diagnostics.ts'
@@ -17,7 +16,6 @@ function makeConfig(overrides: Partial<Config> = {}): Config {
     root: '.',
     input: './petStore.yaml',
     output: { path: './gen' },
-    parsers: [],
     adapter: createMockedAdapter(),
     plugins: [],
     storage: memoryStorage(),
@@ -239,95 +237,6 @@ describe('defineExtension plugin', () => {
       diagnostic: { code: Diagnostics.code.missingDependency, plugin: 'plugin-dependent' },
     })
     await expect(setupDriver([optional])).resolves.toBeInstanceOf(Driver)
-  })
-})
-
-const parserJson = defineExtension<{ pretty?: boolean }, object, string>({
-  kind: 'parser',
-  meta: { name: 'json', version: '1.0.0' },
-  setup({ pretty = false }) {
-    this.setOptions({ pretty })
-  },
-  match: (file) => file.extname === '.json',
-  parse(_file, { options }) {
-    return this.print(options.pretty ? 'pretty' : 'compact')
-  },
-  print: (...nodes) => nodes.join('\n'),
-})
-
-describe('defineExtension parser', () => {
-  it('returns a factory with kind and meta statics that passes the options setup sets to parse', () => {
-    const parser = parserJson({ pretty: true })
-
-    expect(parserJson.kind).toBe('parser')
-    expect(parserJson.meta).toStrictEqual({ name: 'json', version: '1.0.0' })
-    expect(parser).toMatchObject({ name: 'json', meta: { name: 'json' } })
-    expect(parser.parse({} as never)).toBe('pretty')
-    expect(parserJson().parse({} as never)).toBe('compact')
-    expect(parser.options).toStrictEqual({ pretty: true })
-    expectTypeOf(parser).toEqualTypeOf<Parser<object, string, { pretty?: boolean }>>()
-  })
-
-  it('passes the user options to parse when setup sets none', () => {
-    const setup = vi.fn()
-    const parser = defineExtension({
-      kind: 'parser',
-      meta: { name: 'text' },
-      setup,
-      match: (file) => file.extname === '.txt',
-      parse: (_file, { options }: { options: { separator?: string } }) => options.separator ?? 'none',
-      print: (...nodes) => nodes.join('\n'),
-    })({ separator: ', ' })
-
-    expect(parser.parse({} as never)).toBe(', ')
-    expect(setup).toHaveBeenCalledExactlyOnceWith({ separator: ', ' }, expect.objectContaining({ options: { separator: ', ' } }))
-  })
-
-  it('still passes the options setup returns to parse', () => {
-    const parser = defineExtension<{ separator?: string }, object, string, { separator: string }>({
-      kind: 'parser',
-      meta: { name: 'text' },
-      setup: ({ separator = '|' }) => ({ separator }),
-      match: () => true,
-      parse: (_file, { options }) => options.separator,
-      print: (...nodes) => nodes.join('\n'),
-    })()
-
-    expect(parser.parse({} as never)).toBe('|')
-  })
-
-  it('passes the same context to a parser setup as this, kubb and the composables', () => {
-    const seen: Array<boolean> = []
-    const parser = defineExtension<{ separator?: string }, object, string, { separator: string }>({
-      kind: 'parser',
-      meta: { name: 'text' },
-      setup(options, kubb) {
-        seen.push(this === kubb, useOptions() === options)
-        setOptions({ separator: options.separator ?? '|' })
-      },
-      match: (file) => file.extname === '.txt',
-      parse: (_file, { options }) => options.separator,
-      print: (...nodes) => nodes.join('\n'),
-    })()
-
-    expect(seen).toStrictEqual([true, true])
-    expect(parser.parse({} as never)).toBe('|')
-  })
-
-  it('throws KUBB_INCOMPATIBLE_EXTENSION from Driver.setup when a parser requires a newer Kubb', async () => {
-    const future = defineExtension({
-      kind: 'parser',
-      meta: { name: 'future', compatibility: { kubb: '>=99' } },
-      match: () => false,
-      parse: () => '',
-      print: () => '',
-    })
-    const driver = new Driver(makeConfig({ parsers: [future()] }), { hooks: new Hookable<KubbHooks>() })
-
-    const { diagnostic } = await driver.setup().catch((error) => error)
-
-    expect(diagnostic).toMatchObject({ code: Diagnostics.code.incompatibleExtension })
-    expect(diagnostic).not.toHaveProperty('plugin')
   })
 })
 

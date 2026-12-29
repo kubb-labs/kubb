@@ -52,7 +52,6 @@ export {
   createHarness,
   createRenderer,
   createStorage,
-  defineParser,
   defineStorage,
   Diagnostics,
   fsStorage,
@@ -61,6 +60,7 @@ export {
   isExtensionManifest,
   manifestProblems,
   memoryStorage,
+  print,
 } from '@kubb/core'
 export { defineTemplate } from './template.ts'
 export type { FileOptions, FileTarget } from './file.ts'
@@ -69,7 +69,7 @@ export type { Code, CodeValue } from './code.ts'
 export type { From, FromResolver, RefName } from './from.ts'
 export { createResolver, defineResolver, Resolver, toFilePath } from './resolver/resolver.ts'
 export { defineExtension, definePlugin } from './extension.ts'
-export type { KitSetupContext, ParserDefinition } from './extension.ts'
+export type { KitSetupContext } from './extension.ts'
 export type { PluginParts } from './setup.ts'
 export type { AdapterContext, AdapterDefinition } from './adapter/specAdapter.ts'
 export type { AdapterDocument } from './adapter/document.ts'
@@ -117,7 +117,6 @@ export type {
   Filter,
   Group,
   Include,
-  InlineResult,
   KubbHooks,
   KubbPluginEndContext,
   KubbPluginSetupContext,
@@ -127,8 +126,6 @@ export type {
   Output,
   OutputOptions,
   Override,
-  Parser,
-  ParserFactory,
   Plugin,
   PluginDefinition,
   PluginFactory,

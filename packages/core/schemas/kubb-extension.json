@@ -10,8 +10,7 @@
       "type": "string",
       "enum": [
         "plugin",
-        "adapter",
-        "parser"
+        "adapter"
       ],
       "description": "Extension kind."
     },
@@ -227,7 +226,7 @@
   "additionalProperties": {},
   "$id": "https://kubb.dev/schemas/kubb-extension.json",
   "title": "Kubb Extension Manifest",
-  "description": "The kubb-extension.json file at the root of a Kubb plugin, adapter, or parser package. It ships with the package on npm or GitHub, and the Kubb extension registry, the Kubb CLI, and Kubb Studio read it. Readers ignore unknown top-level keys.",
+  "description": "The kubb-extension.json file at the root of a Kubb plugin or adapter package. It ships with the package on npm or GitHub, and the Kubb extension registry, the Kubb CLI, and Kubb Studio read it. Readers ignore unknown top-level keys.",
   "definitions": {
     "httpsUrl": {
       "type": "string",

@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { type Adapter, type Config, createHarness, Diagnostics, type Harness, type ExtensionKind, type Parser, type Plugin, resolveMeta } from '@kubb/core'
+import { type Adapter, type Config, createHarness, Diagnostics, type Harness, type ExtensionKind, type Plugin, resolveMeta } from '@kubb/core'
 import { isAllowedPlugin, isOptionValue, isOutputKey, isOutputValue, isPlainObject, isSafeKey, toExportName, toPluginName } from '@internals/shared'
 import { getErrorMessage, isPathInside, toError } from '@internals/utils'
 import type { RunnerType, InstalledExtensions, JSONKubbConfig } from './protocol.ts'
@@ -32,13 +32,11 @@ function isNotFound({ error, packageName }: { error: unknown; packageName: strin
 const NOT_FOUND_CODES = {
   plugin: Diagnostics.code.pluginNotFound,
   adapter: Diagnostics.code.moduleNotFound,
-  parser: Diagnostics.code.moduleNotFound,
 } as const
 
 const FAILED_CODES = {
   plugin: Diagnostics.code.pluginFailed,
   adapter: Diagnostics.code.adapterFailed,
-  parser: Diagnostics.code.parserFailed,
 } as const
 
 /**
@@ -111,7 +109,7 @@ async function loadFactory({
   kind?: ExtensionKind
   root: string
 }): Promise<(options: unknown) => unknown> {
-  const label = { plugin: 'Plugin', adapter: 'Adapter', parser: 'Parser' }[kind]
+  const label = { plugin: 'Plugin', adapter: 'Adapter' }[kind]
   let mod: Record<string, unknown>
   try {
     mod = await importFromProject(packageName, root)
@@ -196,15 +194,14 @@ const isNamedEntry = (entry: unknown): boolean =>
   (entry.disabled === undefined || typeof entry.disabled === 'boolean')
 
 /**
- * Whether the config Studio sends has the shape the runner merges: an object whose `plugins` and
- * `parsers` are lists of `{ name, options?, disabled? }`, whose `adapter` is an object, and whose
+ * Whether the config Studio sends has the shape the runner merges: an object whose `plugins` is a
+ * list of `{ name, options?, disabled? }`, whose `adapter` is an object, and whose
  * `input` is a string. It arrives over the socket, so the shape is checked before anything reads it.
  */
 export function isStudioConfigPatch(patch: unknown): patch is JSONKubbConfig {
   if (!isPlainObject(patch)) return false
-  const { plugins, parsers, adapter, input } = patch
+  const { plugins, adapter, input } = patch
   if (plugins !== undefined && !(Array.isArray(plugins) && plugins.every(isNamedEntry))) return false
-  if (parsers !== undefined && !(Array.isArray(parsers) && parsers.every(isNamedEntry))) return false
   if (adapter !== undefined && !isPlainObject(adapter)) return false
   return input === undefined || typeof input === 'string'
 }
@@ -414,15 +411,14 @@ export function runnerHarness({
 }
 
 /**
- * Re-invokes the factory behind a disk adapter or parser with Studio's options merged over its own.
+ * Re-invokes the factory behind the disk adapter with Studio's options merged over its own.
  * An instance carries live functions (`parse`, `print`, ...) that cannot survive JSON, so Studio's
  * options are a patch, not a replacement, and the factory is found from the disk instance itself: the
  * installed extension whose manifest names it, or the `@kubb/<kind>-<name>` package for a built-in
  * one. Throws when no factory resolves, as `mergePlugins` does, so an override Studio sent is never
- * dropped without a word. An extension without a manifest, such as `parserTsx`, has no options in
- * Studio, so Studio never sends one for it.
+ * dropped without a word.
  */
-async function rebuildExtension<T extends Adapter | Parser>({
+async function rebuildExtension<T extends Adapter>({
   disk,
   studioOptions,
   kind,
@@ -479,36 +475,4 @@ export async function mergeAdapter({
   if (!diskAdapter) return diskAdapter
 
   return rebuildExtension({ disk: diskAdapter, studioOptions, kind: 'adapter', extensions, root })
-}
-
-/**
- * Merges Studio-provided parser option overrides into the disk config's parsers, matched by the name
- * Studio knows each parser by, see {@link rebuildExtension}. Parsers Studio does not name are kept as is.
- */
-export async function mergeParsers({
-  diskParsers,
-  studioParsers,
-  extensions = new Map(),
-  root,
-}: {
-  diskParsers: Array<Parser>
-  studioParsers: JSONKubbConfig['parsers'] | undefined
-  extensions?: InstalledExtensions
-  root: string
-}): Promise<Array<Parser>> {
-  if (!studioParsers?.length) return diskParsers
-
-  const studioOptions = new Map(studioParsers.map((entry) => [entry.name, entry.options]))
-
-  return Promise.all(
-    diskParsers.map((parser) =>
-      rebuildExtension({
-        disk: parser,
-        studioOptions: studioOptions.get(toStudioName({ name: resolveMeta(parser).name, extensions, kind: 'parser' })),
-        kind: 'parser',
-        extensions,
-        root,
-      }),
-    ),
-  )
 }

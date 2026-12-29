@@ -306,9 +306,6 @@ importers:
       '@kubb/core':
         specifier: workspace:*
         version: link:../../packages/core
-      '@kubb/parser-ts':
-        specifier: workspace:*
-        version: link:../../packages/parser-ts
       '@kubb/plugin-barrel':
         specifier: workspace:*
         version: link:../../packages/plugin-barrel
@@ -468,6 +465,9 @@ importers:
       verkit:
         specifier: ^0.5.0
         version: 0.5.0
+      yuku:
+        specifier: ^0.30.2
+        version: 0.30.2
     devDependencies:
       '@internals/utils':
         specifier: workspace:*
@@ -518,9 +518,6 @@ importers:
       '@kubb/kit':
         specifier: workspace:*
         version: link:../kit
-      '@kubb/parser-ts':
-        specifier: workspace:*
-        version: link:../parser-ts
       '@kubb/plugin-barrel':
         specifier: workspace:*
         version: link:../plugin-barrel
@@ -567,22 +564,6 @@ importers:
       webpack:
         specifier: ^5.114.4
         version: 5.114.4(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.35)
-
-  packages/parser-ts:
-    dependencies:
-      yuku:
-        specifier: ^0.30.2
-        version: 0.30.2
-    devDependencies:
-      '@internals/utils':
-        specifier: workspace:*
-        version: link:../../internals/utils
-      '@kubb/ast':
-        specifier: workspace:*
-        version: link:../ast
-      '@kubb/core':
-        specifier: workspace:*
-        version: link:../core
 
   packages/plugin-barrel:
     dependencies:
@@ -680,9 +661,6 @@ importers:
       '@kubb/core':
         specifier: workspace:*
         version: link:../core
-      '@kubb/parser-ts':
-        specifier: workspace:*
-        version: link:../parser-ts
       '@kubb/plugin-barrel':
         specifier: workspace:*
         version: link:../plugin-barrel

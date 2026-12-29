@@ -1,6 +1,6 @@
 import { createRenamer, type Renamer } from '@internals/utils'
 import { ast, type FileNode, type ImportNode, type SourceNode } from '@kubb/ast'
-import type { InlineResult } from '@kubb/core'
+import type { InlineResult } from './inlineFiles.ts'
 import { idOf, localName, withNames, type Definition, type Definitions, type Fragment } from './definitions.ts'
 import { namesIn, replaceIdentifiers, wrap } from './inline.ts'
 import { rewriteNodes } from './nodeText.ts'

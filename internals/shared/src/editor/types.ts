@@ -7,7 +7,7 @@ export type ConfigRef = string | number
 /** A literal option value that survives a JSON round trip. */
 export type OptionValue = string | number | boolean | null | Array<OptionValue> | { [key: string]: OptionValue }
 
-export const extensionKinds = { plugin: 'plugin', adapter: 'adapter', parser: 'parser' } as const satisfies Record<string, ExtensionKind>
+export const extensionKinds = { plugin: 'plugin', adapter: 'adapter' } as const satisfies Record<string, ExtensionKind>
 
 export const ConfigEditOperation = {
   SET_OPTION: 'set-option',
@@ -24,24 +24,23 @@ export type ConfigEditOperation = ValueOf<typeof ConfigEditOperation>
 
 /**
  * One change to `kubb.config.ts`. `plugin` is the package name, and `kind` picks the `plugins` entry
- * (default), the `adapter`, or a `parsers` entry. `path` walks nested option objects.
+ * (default) or the `adapter`. `path` walks nested option objects.
  */
 export type ConfigEdit =
   | { operation: typeof ConfigEditOperation.SET_OPTION; config?: ConfigRef; kind?: ExtensionKind; plugin: string; path: Array<string>; value: unknown }
   | { operation: typeof ConfigEditOperation.REMOVE_OPTION; config?: ConfigRef; kind?: ExtensionKind; plugin: string; path: Array<string> }
-  /** With `kind: 'parser'`, adds to `parsers`. A config without `parsers` gets the defaults written next to it, so they keep running. */
   | {
       operation: typeof ConfigEditOperation.ADD_PLUGIN
       config?: ConfigRef
-      kind?: typeof extensionKinds.plugin | typeof extensionKinds.parser
+      kind?: typeof extensionKinds.plugin
       plugin: string
       options?: Record<string, unknown>
     }
-  /** Deletes every call of a plugin, or a parser with `kind: 'parser'`, a disabled block included, and the imports nothing else uses. */
+  /** Deletes every call of a plugin, a disabled block included, and the imports nothing else uses. */
   | {
       operation: typeof ConfigEditOperation.REMOVE_EXTENSION
       config?: ConfigRef
-      kind?: typeof extensionKinds.plugin | typeof extensionKinds.parser
+      kind?: typeof extensionKinds.plugin
       plugin: string
     }
   | { operation: typeof ConfigEditOperation.DISABLE_PLUGIN; config?: ConfigRef; plugin: string }
@@ -53,7 +52,7 @@ export type ConfigEdit =
 /** Option keys, each with whether Studio may write it. `locked` lists the code paths inside a partly literal object. */
 export type OptionsView = Record<string, { literal: boolean; value?: OptionValue; locked?: Array<Array<string>> }>
 
-/** A factory call in `plugins`, `adapter`, or `parsers`. `importName` is the local name, alias included. */
+/** A factory call in `plugins` or `adapter`. `importName` is the local name, alias included. */
 export type PluginView = {
   importName: string
   packageName: string
@@ -66,7 +65,6 @@ export type ConfigView = {
   name?: string
   plugins: Array<PluginView>
   adapter?: PluginView
-  parsers?: Array<PluginView>
   /** The root `output` members Studio may set, absent when `output` is not an object literal. */
   output?: OptionsView
 }

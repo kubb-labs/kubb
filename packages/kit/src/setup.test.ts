@@ -41,7 +41,6 @@ async function build(...plugins: Array<Plugin>) {
     root: '.',
     input: './petStore.yaml',
     output: { path: './gen' },
-    parsers: [],
     adapter: createMockedAdapter({ parse: async () => ({ node: ast.factory.createInput({ schemas, operations: [], meta: {} }), document: null }) }),
     plugins,
     storage: memoryStorage(),

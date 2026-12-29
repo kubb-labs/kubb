@@ -19,7 +19,6 @@
       "@kubb/renderer-jsx": ["./packages/renderer-jsx/src/index.ts"],
       "@kubb/renderer-jsx/jsx-runtime": ["./packages/renderer-jsx/src/jsx-runtime.ts"],
       "@kubb/renderer-jsx/jsx-dev-runtime": ["./packages/renderer-jsx/src/jsx-runtime.ts"],
-      "@kubb/parser-ts": ["./packages/parser-ts/src/index.ts"],
       "@kubb/schema-json": ["./packages/schema-json/src/index.ts"],
       "@kubb/adapter-oas": ["./packages/adapter-oas/src/index.ts"],
       "unplugin-kubb": ["./packages/unplugin-kubb/src/index.ts"],

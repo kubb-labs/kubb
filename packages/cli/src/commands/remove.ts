@@ -3,7 +3,7 @@ import { configArg, dryRunId, type DryRunExtensions, yesArg } from './shared.ts'
 
 export const command = defineWithTypes<{ extensions: DryRunExtensions }>()({
   name: 'remove',
-  description: 'Remove plugins or parsers from kubb.config.ts and uninstall their packages.',
+  description: 'Remove plugins from kubb.config.ts and uninstall their packages.',
   examples: [
     'kubb remove',
     'kubb remove plugin-zod',

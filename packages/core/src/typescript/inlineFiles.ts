@@ -1,33 +1,30 @@
-import type { FileNode, InlineLanguage } from '@kubb/ast'
-import type { InlineHook, InlineResult, Parser } from '@kubb/core'
+import type { FileNode } from '@kubb/ast'
 import { createDefinitions } from './definitions.ts'
 import { rewriteFile } from './fileRewriter.ts'
-import { replaceIdentifiers, wrap, type Lang } from './inline.ts'
+import type { Lang } from './inline.ts'
+
+/**
+ * What {@link inlineFiles} returns.
+ */
+export type InlineResult = {
+  /**
+   * Files that imported an inline name, rewritten to hold its definition.
+   */
+  files: Array<FileNode>
+  /**
+   * Paths of every virtual file of the run, which are not written.
+   */
+  virtualPaths: Array<string>
+  /**
+   * One message per name that could not be inlined.
+   */
+  problems: Array<{ path: string; message: string }>
+}
 
 export type InlineOptions = {
   lang: Lang
   // Only files that match are rewritten.
-  match: Parser['match']
-}
-
-/**
- * The parser's `inline` hook for `lang`. It also carries the deprecated `InlineLanguage` members, so a `@kubb/core` from
- * before the hook, which reads `inline` as an object, still inlines these files.
- *
- * @example
- * ```ts
- * const inline = createInline({ lang: 'ts', match: (file) => file.extname === '.ts' })
- * inline(files) // { files, virtualPaths, problems }
- * ```
- */
-export function createInline({ lang, match }: InlineOptions): InlineHook & InlineLanguage {
-  const language: InlineLanguage = {
-    replaceIdentifiers(text, replace) {
-      return replaceIdentifiers(text, replace, lang)
-    },
-    wrap,
-  }
-  return Object.assign((files: ReadonlyArray<FileNode>) => inlineFiles({ files, lang, match }), language)
+  match: (file: FileNode) => boolean
 }
 
 /**
@@ -53,6 +50,6 @@ export function inlineFiles({ files, lang, match }: InlineOptions & { files: Rea
 }
 
 // A file of only deprecated per-source `inline` counts as inline too.
-function isInlineFile(file: FileNode): boolean {
+export function isInlineFile(file: FileNode): boolean {
   return !!file.inline || (file.sources.length > 0 && file.sources.every((source) => source.inline))
 }

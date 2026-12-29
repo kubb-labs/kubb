@@ -31,16 +31,6 @@ const adapterText = defineExtension<AdapterText>({
   },
 })
 
-const parserText = defineExtension({
-  kind: 'parser',
-  meta: { name: 'text', issues: 'https://example.com/issues' },
-  build: ({ prefix = '' }: { prefix?: string }) => ({
-    extNames: ['.txt'],
-    parse: (file) => `${prefix}${file.baseName}`,
-    print: (...nodes) => nodes.join('\n'),
-  }),
-})
-
 const writer: Plugin = {
   name: 'writer',
   hooks: {
@@ -51,31 +41,24 @@ const writer: Plugin = {
 }
 
 describe('extensions defined with build', () => {
-  it('still build, and warn once per extension', async () => {
+  it('still builds, and warns once', async () => {
     const storage = memoryStorage()
     const { diagnostics } = await createKubb({
       input: 'openapi: 3.1.0',
       root: '/',
       output: { path: 'gen' },
       adapter: adapterText(),
-      parsers: [parserText({ prefix: '# ' })],
       plugins: [writer],
       storage,
     }).safeBuild()
 
-    await expect(storage.readItem('/gen/a.txt')).resolves.toContain('# a.txt')
+    await expect(storage.readItem('/gen/a.txt')).resolves.toBeDefined()
     expect(diagnostics.filter(Diagnostics.isProblem)).toStrictEqual([
       {
         code: 'KUBB_DEPRECATED',
         severity: 'warning',
         message: 'Adapter "text" uses APIs that Kubb v6 removes: `build`.',
         help: 'Update "text". If its latest version still warns, report it to its maintainers. To fix the adapter itself, define `match` and `parse` instead of `build`.',
-      },
-      {
-        code: 'KUBB_DEPRECATED',
-        severity: 'warning',
-        message: 'Parser "text" uses APIs that Kubb v6 removes: `build`, `extNames`.',
-        help: 'Update "text". If its latest version still warns, report it at https://example.com/issues. To fix the parser itself, move what `build` returns to the definition, and replace `extNames` with `match`.',
       },
     ])
   })
