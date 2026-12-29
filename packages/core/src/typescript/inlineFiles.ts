@@ -50,6 +50,6 @@ export function inlineFiles({ files, lang, match }: InlineOptions & { files: Rea
 }
 
 // A file of only deprecated per-source `inline` counts as inline too.
-export function isInlineFile(file: FileNode): boolean {
+function isInlineFile(file: FileNode): boolean {
   return !!file.inline || (file.sources.length > 0 && file.sources.every((source) => source.inline))
 }

@@ -11,15 +11,15 @@ export { findDeclarations, print, type TsNode } from './utils.ts'
  */
 export type ImportExtension = Record<ast.FileNode['extname'], ast.FileNode['extname'] | ''>
 
-export const DEFAULT_IMPORT_EXTENSION: ImportExtension = { '.ts': '' }
+const DEFAULT_IMPORT_EXTENSION: ImportExtension = { '.ts': '' }
 
 /** `.ts` and `.js` files print as TypeScript. */
-export function isTs(file: Pick<ast.FileNode, 'extname'>): boolean {
+function isTs(file: Pick<ast.FileNode, 'extname'>): boolean {
   return file.extname === '.ts' || file.extname === '.js'
 }
 
 /** `.tsx` and `.jsx` files print as TSX. */
-export function isTsx(file: Pick<ast.FileNode, 'extname'>): boolean {
+function isTsx(file: Pick<ast.FileNode, 'extname'>): boolean {
   return file.extname === '.tsx' || file.extname === '.jsx'
 }
 
