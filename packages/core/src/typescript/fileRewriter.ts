@@ -10,6 +10,13 @@ export type RewriteFileOptions = {
   definitions: Definitions
 }
 
+/**
+ * What {@link createFileRewriter} returns: one rewrite of one file.
+ */
+export type FileRewrite = {
+  rewrite(): { file: FileNode; problems: InlineResult['problems'] }
+}
+
 // A definition used in `from`, the file whose text is being written.
 type Use = { from: FileNode; definition: Definition }
 
@@ -19,7 +26,7 @@ type Use = { from: FileNode; definition: Definition }
  * one local type when it is used more than once, or in place otherwise. It holds the state of one rewrite: use counts, the
  * names given out, and the declarations and imports added so far. Build one with {@link createFileRewriter}.
  */
-class FileRewriter {
+class FileRewriter implements FileRewrite {
   readonly #file: FileNode
   readonly #definitions: Definitions
   readonly #renamer: Renamer
@@ -179,7 +186,7 @@ class FileRewriter {
  * const { file, problems } = createFileRewriter({ file: clientFile, definitions }).rewrite()
  * ```
  */
-export function createFileRewriter(options: RewriteFileOptions): FileRewriter {
+export function createFileRewriter(options: RewriteFileOptions): FileRewrite {
   return new FileRewriter(options)
 }
 
