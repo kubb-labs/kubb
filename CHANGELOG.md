@@ -1,5 +1,278 @@
 # Changelog
 
+## v6.0.0-beta.0 — Dec 29, 2026
+
+### @kubb/adapter-oas
+
+#### Breaking Changes
+
+- Require Node.js 24.11 or later and ship every package as ESM only.
+  
+  - Node.js 22, 23, and 25 no longer work.
+  - The `.cjs` builds are gone. A CommonJS file can still `require('kubb')`, since Node.js 24 loads ESM with `require`.
+  - To upgrade, move your project, CI, and Docker images to Node.js 24 or 26.
+  
+  ```diff [package.json]
+  - "engines": { "node": ">=22.22" }
+  + "engines": { "node": "^24.11.0 || >=26.0.0" }
+  ``` ([#5120](https://github.com/kubb-labs/kubb/pull/5120), [`4feb065`](https://github.com/kubb-labs/kubb/commit/4feb065f77ebd36696cf8d571610b161f84f66df))
+- Remove every API that Kubb v5 deprecated.
+  
+  - A plugin's `setup` returns its parts, and hooks and templates read the build from `ctx`.
+  - `ImportNode`, `ExportNode`, and `SourceNode` keep only `names`, `space`, and `export`.
+  - To upgrade, replace each API in the [v5 to v6 guide](https://kubb.dev/docs/6.x/migrate/from-v5) while you are still on v5.
+  
+  ```diff [plugin-example.ts]
+  - setup() { this.addTemplate(template) }
+  + setup: (options) => ({ options, templates: [template] })
+  ``` ([#5120](https://github.com/kubb-labs/kubb/pull/5120), [`4feb065`](https://github.com/kubb-labs/kubb/commit/4feb065f77ebd36696cf8d571610b161f84f66df))
+
+### @kubb/ast
+
+#### Breaking Changes
+
+- Require Node.js 24.11 or later and ship every package as ESM only.
+  
+  - Node.js 22, 23, and 25 no longer work.
+  - The `.cjs` builds are gone. A CommonJS file can still `require('kubb')`, since Node.js 24 loads ESM with `require`.
+  - To upgrade, move your project, CI, and Docker images to Node.js 24 or 26.
+  
+  ```diff [package.json]
+  - "engines": { "node": ">=22.22" }
+  + "engines": { "node": "^24.11.0 || >=26.0.0" }
+  ``` ([#5120](https://github.com/kubb-labs/kubb/pull/5120), [`4feb065`](https://github.com/kubb-labs/kubb/commit/4feb065f77ebd36696cf8d571610b161f84f66df))
+- Remove every API that Kubb v5 deprecated.
+  
+  - A plugin's `setup` returns its parts, and hooks and templates read the build from `ctx`.
+  - `ImportNode`, `ExportNode`, and `SourceNode` keep only `names`, `space`, and `export`.
+  - To upgrade, replace each API in the [v5 to v6 guide](https://kubb.dev/docs/6.x/migrate/from-v5) while you are still on v5.
+  
+  ```diff [plugin-example.ts]
+  - setup() { this.addTemplate(template) }
+  + setup: (options) => ({ options, templates: [template] })
+  ``` ([#5120](https://github.com/kubb-labs/kubb/pull/5120), [`4feb065`](https://github.com/kubb-labs/kubb/commit/4feb065f77ebd36696cf8d571610b161f84f66df))
+
+### @kubb/build
+
+#### Breaking Changes
+
+- Require Node.js 24.11 or later and ship every package as ESM only.
+  
+  - Node.js 22, 23, and 25 no longer work.
+  - The `.cjs` builds are gone. A CommonJS file can still `require('kubb')`, since Node.js 24 loads ESM with `require`.
+  - To upgrade, move your project, CI, and Docker images to Node.js 24 or 26.
+  
+  ```diff [package.json]
+  - "engines": { "node": ">=22.22" }
+  + "engines": { "node": "^24.11.0 || >=26.0.0" }
+  ``` ([#5120](https://github.com/kubb-labs/kubb/pull/5120), [`4feb065`](https://github.com/kubb-labs/kubb/commit/4feb065f77ebd36696cf8d571610b161f84f66df))
+
+### @kubb/cli
+
+#### Breaking Changes
+
+- Require Node.js 24.11 or later and ship every package as ESM only.
+  
+  - Node.js 22, 23, and 25 no longer work.
+  - The `.cjs` builds are gone. A CommonJS file can still `require('kubb')`, since Node.js 24 loads ESM with `require`.
+  - To upgrade, move your project, CI, and Docker images to Node.js 24 or 26.
+  
+  ```diff [package.json]
+  - "engines": { "node": ">=22.22" }
+  + "engines": { "node": "^24.11.0 || >=26.0.0" }
+  ``` ([#5120](https://github.com/kubb-labs/kubb/pull/5120), [`4feb065`](https://github.com/kubb-labs/kubb/commit/4feb065f77ebd36696cf8d571610b161f84f66df))
+
+### @kubb/core
+
+#### Breaking Changes
+
+- Require Node.js 24.11 or later and ship every package as ESM only.
+  
+  - Node.js 22, 23, and 25 no longer work.
+  - The `.cjs` builds are gone. A CommonJS file can still `require('kubb')`, since Node.js 24 loads ESM with `require`.
+  - To upgrade, move your project, CI, and Docker images to Node.js 24 or 26.
+  
+  ```diff [package.json]
+  - "engines": { "node": ">=22.22" }
+  + "engines": { "node": "^24.11.0 || >=26.0.0" }
+  ``` ([#5120](https://github.com/kubb-labs/kubb/pull/5120), [`4feb065`](https://github.com/kubb-labs/kubb/commit/4feb065f77ebd36696cf8d571610b161f84f66df))
+- Remove every API that Kubb v5 deprecated.
+  
+  - A plugin's `setup` returns its parts, and hooks and templates read the build from `ctx`.
+  - `ImportNode`, `ExportNode`, and `SourceNode` keep only `names`, `space`, and `export`.
+  - To upgrade, replace each API in the [v5 to v6 guide](https://kubb.dev/docs/6.x/migrate/from-v5) while you are still on v5.
+  
+  ```diff [plugin-example.ts]
+  - setup() { this.addTemplate(template) }
+  + setup: (options) => ({ options, templates: [template] })
+  ``` ([#5120](https://github.com/kubb-labs/kubb/pull/5120), [`4feb065`](https://github.com/kubb-labs/kubb/commit/4feb065f77ebd36696cf8d571610b161f84f66df))
+
+### @kubb/kit
+
+#### Breaking Changes
+
+- Require Node.js 24.11 or later and ship every package as ESM only.
+  
+  - Node.js 22, 23, and 25 no longer work.
+  - The `.cjs` builds are gone. A CommonJS file can still `require('kubb')`, since Node.js 24 loads ESM with `require`.
+  - To upgrade, move your project, CI, and Docker images to Node.js 24 or 26.
+  
+  ```diff [package.json]
+  - "engines": { "node": ">=22.22" }
+  + "engines": { "node": "^24.11.0 || >=26.0.0" }
+  ``` ([#5120](https://github.com/kubb-labs/kubb/pull/5120), [`4feb065`](https://github.com/kubb-labs/kubb/commit/4feb065f77ebd36696cf8d571610b161f84f66df))
+- Remove every API that Kubb v5 deprecated.
+  
+  - A plugin's `setup` returns its parts, and hooks and templates read the build from `ctx`.
+  - `ImportNode`, `ExportNode`, and `SourceNode` keep only `names`, `space`, and `export`.
+  - To upgrade, replace each API in the [v5 to v6 guide](https://kubb.dev/docs/6.x/migrate/from-v5) while you are still on v5.
+  
+  ```diff [plugin-example.ts]
+  - setup() { this.addTemplate(template) }
+  + setup: (options) => ({ options, templates: [template] })
+  ``` ([#5120](https://github.com/kubb-labs/kubb/pull/5120), [`4feb065`](https://github.com/kubb-labs/kubb/commit/4feb065f77ebd36696cf8d571610b161f84f66df))
+
+### @kubb/plugin-barrel
+
+#### Breaking Changes
+
+- Require Node.js 24.11 or later and ship every package as ESM only.
+  
+  - Node.js 22, 23, and 25 no longer work.
+  - The `.cjs` builds are gone. A CommonJS file can still `require('kubb')`, since Node.js 24 loads ESM with `require`.
+  - To upgrade, move your project, CI, and Docker images to Node.js 24 or 26.
+  
+  ```diff [package.json]
+  - "engines": { "node": ">=22.22" }
+  + "engines": { "node": "^24.11.0 || >=26.0.0" }
+  ``` ([#5120](https://github.com/kubb-labs/kubb/pull/5120), [`4feb065`](https://github.com/kubb-labs/kubb/commit/4feb065f77ebd36696cf8d571610b161f84f66df))
+
+### @kubb/renderer-jsx
+
+#### Breaking Changes
+
+- Require Node.js 24.11 or later and ship every package as ESM only.
+  
+  - Node.js 22, 23, and 25 no longer work.
+  - The `.cjs` builds are gone. A CommonJS file can still `require('kubb')`, since Node.js 24 loads ESM with `require`.
+  - To upgrade, move your project, CI, and Docker images to Node.js 24 or 26.
+  
+  ```diff [package.json]
+  - "engines": { "node": ">=22.22" }
+  + "engines": { "node": "^24.11.0 || >=26.0.0" }
+  ``` ([#5120](https://github.com/kubb-labs/kubb/pull/5120), [`4feb065`](https://github.com/kubb-labs/kubb/commit/4feb065f77ebd36696cf8d571610b161f84f66df))
+- Remove every API that Kubb v5 deprecated.
+  
+  - A plugin's `setup` returns its parts, and hooks and templates read the build from `ctx`.
+  - `ImportNode`, `ExportNode`, and `SourceNode` keep only `names`, `space`, and `export`.
+  - To upgrade, replace each API in the [v5 to v6 guide](https://kubb.dev/docs/6.x/migrate/from-v5) while you are still on v5.
+  
+  ```diff [plugin-example.ts]
+  - setup() { this.addTemplate(template) }
+  + setup: (options) => ({ options, templates: [template] })
+  ``` ([#5120](https://github.com/kubb-labs/kubb/pull/5120), [`4feb065`](https://github.com/kubb-labs/kubb/commit/4feb065f77ebd36696cf8d571610b161f84f66df))
+
+### @kubb/sandbox
+
+#### Breaking Changes
+
+- Require Node.js 24.11 or later and ship every package as ESM only.
+  
+  - Node.js 22, 23, and 25 no longer work.
+  - The `.cjs` builds are gone. A CommonJS file can still `require('kubb')`, since Node.js 24 loads ESM with `require`.
+  - To upgrade, move your project, CI, and Docker images to Node.js 24 or 26.
+  
+  ```diff [package.json]
+  - "engines": { "node": ">=22.22" }
+  + "engines": { "node": "^24.11.0 || >=26.0.0" }
+  ``` ([#5120](https://github.com/kubb-labs/kubb/pull/5120), [`4feb065`](https://github.com/kubb-labs/kubb/commit/4feb065f77ebd36696cf8d571610b161f84f66df))
+
+### @kubb/schema-json
+
+#### Breaking Changes
+
+- Require Node.js 24.11 or later and ship every package as ESM only.
+  
+  - Node.js 22, 23, and 25 no longer work.
+  - The `.cjs` builds are gone. A CommonJS file can still `require('kubb')`, since Node.js 24 loads ESM with `require`.
+  - To upgrade, move your project, CI, and Docker images to Node.js 24 or 26.
+  
+  ```diff [package.json]
+  - "engines": { "node": ">=22.22" }
+  + "engines": { "node": "^24.11.0 || >=26.0.0" }
+  ``` ([#5120](https://github.com/kubb-labs/kubb/pull/5120), [`4feb065`](https://github.com/kubb-labs/kubb/commit/4feb065f77ebd36696cf8d571610b161f84f66df))
+
+### @kubb/studio
+
+#### Breaking Changes
+
+- Require Node.js 24.11 or later and ship every package as ESM only.
+  
+  - Node.js 22, 23, and 25 no longer work.
+  - The `.cjs` builds are gone. A CommonJS file can still `require('kubb')`, since Node.js 24 loads ESM with `require`.
+  - To upgrade, move your project, CI, and Docker images to Node.js 24 or 26.
+  
+  ```diff [package.json]
+  - "engines": { "node": ">=22.22" }
+  + "engines": { "node": "^24.11.0 || >=26.0.0" }
+  ``` ([#5120](https://github.com/kubb-labs/kubb/pull/5120), [`4feb065`](https://github.com/kubb-labs/kubb/commit/4feb065f77ebd36696cf8d571610b161f84f66df))
+
+### kubb
+
+#### Breaking Changes
+
+- Require Node.js 24.11 or later and ship every package as ESM only.
+  
+  - Node.js 22, 23, and 25 no longer work.
+  - The `.cjs` builds are gone. A CommonJS file can still `require('kubb')`, since Node.js 24 loads ESM with `require`.
+  - To upgrade, move your project, CI, and Docker images to Node.js 24 or 26.
+  
+  ```diff [package.json]
+  - "engines": { "node": ">=22.22" }
+  + "engines": { "node": "^24.11.0 || >=26.0.0" }
+  ``` ([#5120](https://github.com/kubb-labs/kubb/pull/5120), [`4feb065`](https://github.com/kubb-labs/kubb/commit/4feb065f77ebd36696cf8d571610b161f84f66df))
+- Remove every API that Kubb v5 deprecated.
+  
+  - A plugin's `setup` returns its parts, and hooks and templates read the build from `ctx`.
+  - `ImportNode`, `ExportNode`, and `SourceNode` keep only `names`, `space`, and `export`.
+  - To upgrade, replace each API in the [v5 to v6 guide](https://kubb.dev/docs/6.x/migrate/from-v5) while you are still on v5.
+  
+  ```diff [plugin-example.ts]
+  - setup() { this.addTemplate(template) }
+  + setup: (options) => ({ options, templates: [template] })
+  ``` ([#5120](https://github.com/kubb-labs/kubb/pull/5120), [`4feb065`](https://github.com/kubb-labs/kubb/commit/4feb065f77ebd36696cf8d571610b161f84f66df))
+
+### unplugin-kubb
+
+#### Breaking Changes
+
+- Require Node.js 24.11 or later and ship every package as ESM only.
+  
+  - Node.js 22, 23, and 25 no longer work.
+  - The `.cjs` builds are gone. A CommonJS file can still `require('kubb')`, since Node.js 24 loads ESM with `require`.
+  - To upgrade, move your project, CI, and Docker images to Node.js 24 or 26.
+  
+  ```diff [package.json]
+  - "engines": { "node": ">=22.22" }
+  + "engines": { "node": "^24.11.0 || >=26.0.0" }
+  ``` ([#5120](https://github.com/kubb-labs/kubb/pull/5120), [`4feb065`](https://github.com/kubb-labs/kubb/commit/4feb065f77ebd36696cf8d571610b161f84f66df))
+- Remove every API that Kubb v5 deprecated.
+  
+  - A plugin's `setup` returns its parts, and hooks and templates read the build from `ctx`.
+  - `ImportNode`, `ExportNode`, and `SourceNode` keep only `names`, `space`, and `export`.
+  - To upgrade, replace each API in the [v5 to v6 guide](https://kubb.dev/docs/6.x/migrate/from-v5) while you are still on v5.
+  
+  ```diff [plugin-example.ts]
+  - setup() { this.addTemplate(template) }
+  + setup: (options) => ({ options, templates: [template] })
+  ``` ([#5120](https://github.com/kubb-labs/kubb/pull/5120), [`4feb065`](https://github.com/kubb-labs/kubb/commit/4feb065f77ebd36696cf8d571610b161f84f66df))
+
+### Contributors
+
+Thanks to everyone who contributed to this release:
+
+[@stijnvanhulle](https://github.com/stijnvanhulle)
+
 ## v5.45.2 — Dec 29, 2026
 
 ### @kubb/ast
