@@ -108,7 +108,7 @@ Kubb prints `.ts`, `.js`, `.tsx`, and `.jsx` files itself, and writes any other 
 
 Kubb writes the generated files to disk itself, so the `storage` option is gone. TypeScript flags it in a config, and v6 ignores it at run time. Remove `storage: fsStorage()`, which was the default.
 
-Replace `memoryStorage()` with [`output.write: false`](/docs/6.x/reference/configuration#outputwrite). Kubb then writes nothing, and each file in the result holds the text `memoryStorage()` held, as `text`:
+Replace `memoryStorage()` with [`output.write: false`](/docs/6.x/reference/configuration#outputwrite). Kubb then writes nothing to the project, and each file in the result holds the text `memoryStorage()` held, as `text`:
 
 ```diff [plugin.test.ts]
 - import { memoryStorage } from 'kubb/kit'
@@ -140,7 +140,7 @@ Replace `memoryStorage()` with [`output.write: false`](/docs/6.x/reference/confi
   }
   ```
 
-- With `output.write: false`, Kubb writes nothing to the project: no `output.clean`, no `kubb-lock.json`, and no formatter, linter, or `output.postGenerate`.
+- With `output.write: false`, Kubb writes nothing to the project: no `output.clean`, no `kubb-lock.json`, and no formatter, linter, or `output.postGenerate`. A Git `input` is still checked out to the temporary folder of the operating system.
 - `kubb generate --check` stops with exit code 2 for a config with `output.write: false`, since it compares the files on disk.
 
 ## Docker runner {#docker-runner}
