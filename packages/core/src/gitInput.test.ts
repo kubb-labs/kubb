@@ -1,10 +1,11 @@
 import { execFileSync } from 'node:child_process'
+import dns from 'node:dns'
 import { existsSync } from 'node:fs'
 import { lstat, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { Diagnostics } from './diagnostics.ts'
 import { checkoutGitInput, gitAuthEnv, parseGitInput, publicFetchConfig } from './gitInput.ts'
 
@@ -155,5 +156,25 @@ describe('checkoutGitInput with publicOnly', () => {
     ['a name that resolves to loopback', 'git+https://localhost/api.git#main:openapi.yaml'],
   ])('refuses %s before it fetches anything', async (_label, input) => {
     await expect(checkoutGitInput(input, undefined, { publicOnly: true })).rejects.toMatchObject({ diagnostic: { code: 'KUBB_GIT_INPUT_FAILED' } })
+  })
+
+  it('throws KUBB_GIT_INPUT_FAILED for a host that cannot be looked up', async () => {
+    using _lookup = vi.spyOn(dns.promises, 'lookup').mockRejectedValue(new Error('getaddrinfo ENOTFOUND git.example.test'))
+
+    await expect(checkoutGitInput('git+https://git.example.test/api.git#main:openapi.yaml', undefined, { publicOnly: true })).rejects.toMatchObject({
+      message: 'Cannot fetch https://git.example.test/api.git at main: getaddrinfo ENOTFOUND git.example.test',
+      diagnostic: { code: 'KUBB_GIT_INPUT_FAILED' },
+    })
+  })
+
+  it('throws KUBB_GIT_INPUT_FAILED when git cannot start', async () => {
+    using _lookup = vi.spyOn(dns.promises, 'lookup').mockResolvedValue([{ address: '93.184.216.34', family: 4 }] as never)
+    vi.stubEnv('PATH', '')
+
+    const error = await checkoutGitInput('git+https://git.example.test/api.git#main:openapi.yaml', undefined, { publicOnly: true })
+      .catch((caught: unknown) => caught)
+      .finally(() => vi.unstubAllEnvs())
+
+    expect(error).toMatchObject({ message: expect.stringContaining('ENOENT'), diagnostic: { code: 'KUBB_GIT_INPUT_FAILED' } })
   })
 })

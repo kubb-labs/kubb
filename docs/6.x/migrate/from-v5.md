@@ -184,7 +184,7 @@ These exports of `@kubb/core` and `kubb/kit` are removed, with nothing in their 
 - `defaultSecurity`, `nodeTransport`, and `isPublicAddress`
 - The types `Security`, `SecurityRead`, `SecurityNet`, and `Transport`
 
-`createKubb` takes no `harness`, and an adapter's `parse` and `validate` get none. In an adapter, read a file with `node:fs` and a URL with `fetch`. When the source has a `root`, [refuse a local file outside it](/docs/6.x/reference/kit/adapters#adapter-members).
+`createKubb` takes no `harness`, and an adapter's `parse` and `validate` get none. In an adapter, read a file with `node:fs` and a URL with `fetch`. When a source of `type: 'path'` has a `root`, [refuse a local file outside it](/docs/6.x/reference/kit/adapters#adapter-members).
 
 ## Run a build from code {#run-a-build-from-code}
 

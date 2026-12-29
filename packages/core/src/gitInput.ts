@@ -145,7 +145,6 @@ export async function checkoutGitInput(
 ): Promise<{ path: string; dir: string; dispose: () => Promise<void> }> {
   const { repo, ref, path } = parseGitInput(input)
   const authEnv = authorization ? gitAuthEnv(host.env(), { repo, authorization }) : {}
-  const fetchConfig = publicOnly ? await resolvePublicFetchConfig(repo, signal) : []
   const dir = await mkdtemp(join(tmpdir(), 'kubb-git-'))
   const dispose = () => rm(dir, { recursive: true, force: true })
   const specPath = resolve(dir, path)
@@ -159,16 +158,17 @@ export async function checkoutGitInput(
   const label = `${redact(repo)}${ref ? ` at ${ref}` : ''}`
   // A prompt would hang the run, so git fails instead; credential helpers and SSH keys still work.
   const env = { ...host.env(), ...authEnv, GIT_TERMINAL_PROMPT: '0' }
-  // `--end-of-options` keeps a repo or ref that starts with `-` from being read as a git flag.
-  const steps = [
-    ['init', '--quiet'],
-    // Symlinks become plain files, so a link in the repo cannot point the adapter at a file outside it.
-    ['config', 'core.symlinks', 'false'],
-    [...fetchConfig, 'fetch', '--quiet', '--depth', '1', '--end-of-options', repo, ref ?? 'HEAD'],
-    ['checkout', '--quiet', 'FETCH_HEAD'],
-  ]
 
   try {
+    const fetchConfig = publicOnly ? await resolvePublicFetchConfig(repo, signal) : []
+    // `--end-of-options` keeps a repo or ref that starts with `-` from being read as a git flag.
+    const steps = [
+      ['init', '--quiet'],
+      // Symlinks become plain files, so a link in the repo cannot point the adapter at a file outside it.
+      ['config', 'core.symlinks', 'false'],
+      [...fetchConfig, 'fetch', '--quiet', '--depth', '1', '--end-of-options', repo, ref ?? 'HEAD'],
+      ['checkout', '--quiet', 'FETCH_HEAD'],
+    ]
     for (const args of steps) {
       const result = await x('git', args, { nodeOptions: { cwd: dir, env, signal }, throwOnError: false })
       if (result.exitCode !== 0) {
@@ -180,7 +180,7 @@ export async function checkoutGitInput(
     await dispose()
     signal?.throwIfAborted()
     if (Diagnostics.isError(error)) throw error
-    throw gitError(`Cannot run \`git\` for ${label}: ${getErrorMessage(error)}`, error)
+    throw gitError(`Cannot fetch ${label}: ${getErrorMessage(error)}`, error)
   }
 
   return { path: specPath, dir, dispose }
