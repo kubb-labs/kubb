@@ -1,5 +1,4 @@
 export { camelCase, capitalize, pascalCase, screamingSnakeCase, snakeCase } from './casing.ts'
-export { isSetupContext } from './context.ts'
 export { createDiagnosticError, getErrorChain, getErrorMessage, toError } from './errors.ts'
 export { isCIEnvironment } from './isCIEnvironment.ts'
 export { isRecord } from './isRecord.ts'

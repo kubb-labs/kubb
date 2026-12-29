@@ -51,19 +51,6 @@ describe('createRuntimeConfig', () => {
     expect(createRuntimeConfig({ env: { KUBB_RUNNER_ALLOW_READ_INPUT: 'true' } }).permissions.allowReadInput).toBe(true)
   })
 
-  it('still grants the old variable names, with one deprecation message each', () => {
-    const env = { KUBB_RUNNER_ALLOW_INSTALL: 'true', KUBB_RUNNER_ALLOW_SAVE_INPUT: 'true', KUBB_RUNNER_ALLOW_READ_AST: 'true' }
-    const config = createRuntimeConfig({ env })
-
-    expect(config.permissions).toMatchObject({ allowAdd: true, allowInputEdit: true, allowReadInput: true, allowConfigEdit: false })
-    expect(config.deprecations).toStrictEqual([
-      'KUBB_RUNNER_ALLOW_INSTALL is deprecated and will be removed in a future version. Use KUBB_RUNNER_ALLOW_ADD instead.',
-      'KUBB_RUNNER_ALLOW_SAVE_INPUT is deprecated and will be removed in a future version. Use KUBB_RUNNER_ALLOW_INPUT_EDIT instead.',
-      'KUBB_RUNNER_ALLOW_READ_AST is deprecated and will be removed in a future version. Use KUBB_RUNNER_ALLOW_READ_INPUT instead.',
-    ])
-    expect(createRuntimeConfig({ env: { KUBB_RUNNER_ALLOW_ADD: 'true' } }).deprecations).toStrictEqual([])
-  })
-
   it.each(['', 'not-a-number', '0', '-5'])('uses client timing defaults and one replica for an unusable number (%s)', (value) => {
     const config = createRuntimeConfig({
       env: { KUBB_RUNNER_RETRY_TIMEOUT: value, KUBB_RUNNER_HEARTBEAT_INTERVAL: value, KUBB_RUNNER_MAX_CONCURRENT: value },

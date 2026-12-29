@@ -6,7 +6,6 @@ import { Driver } from './driver.ts'
 import type { Config, KubbHooks } from './types.ts'
 import type { AdapterParseOptions } from './adapter.ts'
 import type { Plugin, PluginVisitContext } from './plugin.ts'
-import { memo, useKubb } from './composables.ts'
 import { memoryStorage } from './storages/memoryStorage.ts'
 import { createHarness, type Harness } from './harness/harness.ts'
 import { Hookable } from './hookable.ts'
@@ -211,13 +210,12 @@ function inputAdapter() {
 describe('Driver#input', () => {
   const document = { openapi: '3.1.0' }
 
-  test('holds the parsed node, and the deprecated inputNode reads the same node', async () => {
+  test('holds the parsed node', async () => {
     const driver = makeDriver(makeConfig())
     await driver.setup()
     await driver.run()
 
     expect(driver.input?.node).toMatchObject({ kind: 'Input' })
-    expect(driver.inputNode).toBe(driver.input?.node)
   })
 
   test.each([
@@ -437,13 +435,13 @@ describe('Driver visit hooks', () => {
 })
 
 describe('Driver bus hooks', () => {
-  it('gives each listener of a driver-fired event its own plugin context as this and useKubb()', async () => {
-    const seen: Array<{ name: string; same: boolean }> = []
+  it('passes each listener of a driver-fired event its own plugin context last', async () => {
+    const seen: Array<string> = []
     const listener = (name: string): Plugin => ({
       name,
       hooks: {
-        'kubb:build:start'(this: PluginVisitContext) {
-          seen.push({ name: useKubb<PluginVisitContext>().plugin.name, same: this === useKubb<PluginVisitContext>() })
+        'kubb:build:start'(...args: Array<unknown>) {
+          seen.push((args.at(-1) as PluginVisitContext).plugin.name)
         },
       },
     })
@@ -452,38 +450,16 @@ describe('Driver bus hooks', () => {
 
     await driver.run()
 
-    expect(seen).toStrictEqual([
-      { name: 'a', same: true },
-      { name: 'b', same: true },
-    ])
+    expect(seen).toStrictEqual(['a', 'b'])
   })
 
-  it('runs memo() inside kubb:plugins:end', async () => {
-    const values: Array<number> = []
-    const plugin = (name: string): Plugin => ({
-      name,
-      hooks: {
-        'kubb:plugins:end'() {
-          values.push(memo('test:shared', () => values.length + 1))
-        },
-      },
-    })
-    const driver = makeDriver(makeConfig({ plugins: [plugin('a'), plugin('b')] }))
-    await driver.setup()
-
-    const { diagnostics } = await driver.run()
-
-    expect(diagnostics.filter((diagnostic) => diagnostic.severity === 'error')).toStrictEqual([])
-    expect(values).toStrictEqual([1, 1])
-  })
-
-  it('keeps the emitting hook context for an event fired inside a hook, and passes the own context last', async () => {
+  it('passes the own context to a listener of an event another plugin fires', async () => {
     const seen: Array<string> = []
     const emitter: Plugin = {
       name: 'emitter',
       hooks: {
-        async 'kubb:build:start'() {
-          await useKubb<PluginVisitContext>().hooks.callHook('kubb:info', { message: 'hi' })
+        async 'kubb:build:start'(...args: Array<unknown>) {
+          await (args.at(-1) as PluginVisitContext).hooks.callHook('kubb:info', { message: 'hi' })
         },
       },
     }
@@ -491,7 +467,7 @@ describe('Driver bus hooks', () => {
       name: 'listener',
       hooks: {
         'kubb:info'(...args: Array<unknown>) {
-          seen.push(useKubb<PluginVisitContext>().plugin.name, (args.at(-1) as PluginVisitContext).plugin.name)
+          seen.push((args.at(-1) as PluginVisitContext).plugin.name)
         },
       },
     }
@@ -500,7 +476,7 @@ describe('Driver bus hooks', () => {
 
     await driver.run()
 
-    expect(seen).toStrictEqual(['emitter', 'listener'])
+    expect(seen).toStrictEqual(['listener'])
   })
 
   it('shares one visit context between bus hooks and the walk', async () => {
@@ -508,8 +484,8 @@ describe('Driver bus hooks', () => {
     const plugin: Plugin = {
       name: 'a',
       hooks: {
-        'kubb:build:start'() {
-          contexts.push(useKubb())
+        'kubb:build:start'(...args: Array<unknown>) {
+          contexts.push(args.at(-1))
         },
         'kubb:plugin:visit:start'(ctx) {
           contexts.push(ctx)
@@ -525,26 +501,20 @@ describe('Driver bus hooks', () => {
     expect(contexts[0]).toBe(contexts[1])
   })
 
-  it('runs every visit hook with this === ctx === useKubb()', async () => {
+  it('runs the visit hooks in order, each with the same context', async () => {
     const seen: Array<string> = []
-    const check = (hook: string, self: unknown, ctx: PluginVisitContext) => {
-      if (self === ctx && ctx === useKubb<PluginVisitContext>()) seen.push(hook)
+    const contexts = new Set<PluginVisitContext>()
+    const record = (hook: string, ctx: PluginVisitContext) => {
+      seen.push(hook)
+      contexts.add(ctx)
     }
     const plugin: Plugin = {
       name: 'a',
       hooks: {
-        'kubb:plugin:visit:start'(ctx) {
-          check('start', this, ctx)
-        },
-        'kubb:plugin:visit:schema'(_node, ctx) {
-          check('schema', this, ctx)
-        },
-        'kubb:plugin:visit:operation'(_node, ctx) {
-          check('operation', this, ctx)
-        },
-        'kubb:plugin:visit:end'(ctx) {
-          check('end', this, ctx)
-        },
+        'kubb:plugin:visit:start': (ctx) => record('start', ctx),
+        'kubb:plugin:visit:schema': (_node, ctx) => record('schema', ctx),
+        'kubb:plugin:visit:operation': (_node, ctx) => record('operation', ctx),
+        'kubb:plugin:visit:end': (ctx) => record('end', ctx),
       },
     }
     const driver = makeDriver(makeConfig({ adapter: inputAdapter(), plugins: [plugin] }))
@@ -554,21 +524,28 @@ describe('Driver bus hooks', () => {
 
     expect(diagnostics.filter((diagnostic) => diagnostic.severity === 'error')).toStrictEqual([])
     expect(seen).toStrictEqual(['start', 'schema', 'schema', 'operation', 'operation', 'end'])
+    expect(contexts.size).toBe(1)
   })
 })
 
-describe('Driver#getResolver', () => {
-  it('returns the resolver stored in memo, which published plugins read through ctx.driver', () => {
-    const driver = makeDriver(makeConfig())
-    const resolver = { pluginName: 'plugin-ts' }
-    driver.memo.set('plugin-ts:resolver', resolver)
+describe('Driver#memo', () => {
+  it('shares a value between plugins for one build and forgets it on dispose', async () => {
+    const compute = vi.fn(() => 'shared')
+    const makePlugin = (name: string): Plugin => ({
+      name,
+      hooks: {
+        'kubb:plugin:setup'(ctx) {
+          expect(ctx.memo('test:names', compute)).toBe('shared')
+        },
+      },
+    })
+    const driver = makeDriver(makeConfig({ plugins: [makePlugin('first'), makePlugin('second')] }))
+    await driver.setup()
+    await driver.setupHooks()
+    expect(compute).toHaveBeenCalledTimes(1)
 
-    expect(driver.getResolver('plugin-ts')).toBe(resolver)
-  })
+    driver.dispose()
 
-  it('throws KUBB_MOVED_TO_KIT when no resolver is stored', () => {
-    expect(() => makeDriver(makeConfig()).getResolver('missing')).toThrow(
-      expect.objectContaining({ diagnostic: expect.objectContaining({ code: Diagnostics.code.movedToKit }) }),
-    )
+    expect(driver.memo.has('test:names')).toBe(false)
   })
 })

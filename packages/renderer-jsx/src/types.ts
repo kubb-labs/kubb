@@ -1,5 +1,3 @@
-import type { ast } from '@kubb/ast'
-
 /**
  * Unique key for a Kubb JSX element in lists or conditional renders.
  */
@@ -24,19 +22,3 @@ export type KubbReactElement = {
  * rendered as text, a nullish value that is skipped, or an array of nodes.
  */
 export type KubbReactNode = KubbReactElement | string | number | bigint | boolean | null | undefined | ReadonlyArray<KubbReactNode>
-
-/**
- * What `jsxRenderer` returns.
- *
- * @deprecated Use `renderJsx`, which returns the files. Removed in Kubb v6.
- */
-export type JsxRenderer = {
-  render(element: KubbReactElement): Promise<void>
-  readonly files: Array<ast.FileNode>
-  [Symbol.dispose](): void
-}
-
-/**
- * @deprecated Use `JSDocNode` from `@kubb/ast` instead.
- */
-export type JSDoc = ast.JSDocNode

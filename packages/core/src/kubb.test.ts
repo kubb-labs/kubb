@@ -94,23 +94,13 @@ describe('createKubb', () => {
     })
   })
 
-  test('moves inline sources into the files that import them and does not write the virtual file', async () => {
-    const types = ast.factory.createFile({
-      path: '/gen/types/AddPet.ts',
-      baseName: 'AddPet.ts',
-      sources: [ast.factory.createSource({ name: 'AddPetBody', inline: { expression: '{ name: string }' }, nodes: [ast.factory.createText('')] })],
-    })
+  test('never writes a virtual file, and reports a file that imports it when no parser supports inline files', async () => {
+    const types = ast.factory.createFile({ path: '/gen/types/Pet.ts', baseName: 'Pet.ts', inline: true, sources: [] })
     const client = ast.factory.createFile({
-      path: '/gen/clients/addPet.ts',
-      baseName: 'addPet.ts',
-      imports: [
-        ast.factory.createImport({ name: ['AddPetBody', 'AddPetStatus404', 'AddPetStatus500'], path: '/gen/types/AddPet.ts', root: '/gen/clients/addPet.ts' }),
-      ],
-      sources: [
-        ast.factory.createSource({
-          nodes: [ast.factory.createText('export function addPet(body: AddPetBody, status: AddPetStatus404 | AddPetStatus500) {}')],
-        }),
-      ],
+      path: '/gen/clients/pet.ts',
+      baseName: 'pet.ts',
+      imports: [ast.factory.createImport({ names: [{ name: 'Pet' }], path: '/gen/types/Pet.ts' })],
+      sources: [ast.factory.createSource({ nodes: [ast.factory.createText('type Client = Pet')] })],
     })
     const injector = defineExtension({
       kind: 'plugin',
@@ -123,33 +113,18 @@ describe('createKubb', () => {
       },
     })()
 
-    // A parser whose language treats every word as a reference.
-    const words = defineExtension({
-      kind: 'parser',
-      meta: { name: 'words' },
-      match: (file) => file.extname === '.ts',
-      parse: () => '',
-      print: () => '',
-      inline: {
-        replaceIdentifiers: (text, replace) => text.replace(/[A-Za-z_$][\w$]*/g, (name) => replace(name) ?? name),
-        wrap: (expression) => `(${expression})`,
-      },
-    })()
-
-    const { files, diagnostics } = await createKubb(makeConfig({ plugins: [injector] as unknown as Array<Plugin>, parsers: [words] }), {
+    const { files, diagnostics } = await createKubb(makeConfig({ plugins: [injector] as unknown as Array<Plugin>, parsers: [] }), {
       hooks: new Hookable<KubbHooks>(),
     }).safeBuild()
 
-    expect(files.map(({ path, imports, sources }) => ({ path, imports, code: sources[0]?.nodes })).filter(({ path }) => path.startsWith('/gen/'))).toEqual([
-      {
-        path: '/gen/clients/addPet.ts',
-        imports: [],
-        code: [{ kind: 'Text', value: 'export function addPet(body: ({ name: string }), status: AddPetStatus404 | AddPetStatus500) {}' }],
-      },
-    ])
-    // Both missing names survive `Diagnostics.dedupe`, in one diagnostic.
-    const inlineFailed = diagnostics.filter((diagnostic) => 'code' in diagnostic && diagnostic.code === Diagnostics.code.inlineFailed)
-    expect(inlineFailed).toEqual([expect.objectContaining({ severity: 'error', message: expect.stringMatching(/AddPetStatus404[\s\S]*AddPetStatus500/) })])
+    expect(files.map((file) => file.path)).toStrictEqual(['/gen/clients/pet.ts'])
+    expect(diagnostics).toContainEqual(
+      expect.objectContaining({
+        code: Diagnostics.code.inlineFailed,
+        severity: 'error',
+        message: '/gen/clients/pet.ts: No parser for ".ts" files supports inline files.',
+      }),
+    )
   })
 
   test('lets a parser with an inline hook rewrite its files, and drops the virtual files it reports', async () => {
@@ -319,24 +294,12 @@ describe('createKubb', () => {
     })
   })
 
-  it('returns a disposed driver from safeBuild that keeps only plugins and config', async () => {
-    const kubb = createKubb(config, { hooks: new Hookable<KubbHooks>() })
-    const { driver, files } = await kubb.safeBuild()
-
-    expect(files.length).toBeGreaterThan(0)
-    expect([...driver.plugins.keys()]).toStrictEqual(['plugin'])
-    expect(driver.config).toBe(kubb.config)
-    expect(driver.fileManager.files).toStrictEqual([])
-    expect(driver.input).toBeNull()
-    expect(() => kubb.driver).toThrow()
-  })
-
   it('fails with KUBB_INVALID_PLUGIN_OPTIONS naming the plugin and the filter for an invalid string pattern', async () => {
     const filtered = defineExtension({
       kind: 'plugin',
       meta: { name: 'plugin-filter' },
-      setup() {
-        this.setOptions({ exclude: [{ type: 'tag', pattern: '(' }] })
+      setup(_options, ctx) {
+        ctx.setOptions({ exclude: [{ type: 'tag', pattern: '(' }] })
       },
     })()
 
@@ -357,8 +320,8 @@ describe('createKubb', () => {
       kind: 'plugin',
       meta: { name: 'plugin-filter' },
       // A JavaScript config can pass a string where a filter object belongs.
-      setup() {
-        this.setOptions({ include: ['pet'] as unknown as Array<Filter> })
+      setup(_options, ctx) {
+        ctx.setOptions({ include: ['pet'] as unknown as Array<Filter> })
       },
     })()
 

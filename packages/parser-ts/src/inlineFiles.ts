@@ -1,8 +1,8 @@
-import type { FileNode, InlineLanguage } from '@kubb/ast'
+import type { FileNode } from '@kubb/ast'
 import type { InlineHook, InlineResult, Parser } from '@kubb/core'
 import { createDefinitions } from './definitions.ts'
 import { rewriteFile } from './fileRewriter.ts'
-import { replaceIdentifiers, wrap, type Lang } from './inline.ts'
+import type { Lang } from './inline.ts'
 
 export type InlineOptions = {
   lang: Lang
@@ -11,8 +11,7 @@ export type InlineOptions = {
 }
 
 /**
- * The parser's `inline` hook for `lang`. It also carries the deprecated `InlineLanguage` members, so a `@kubb/core` from
- * before the hook, which reads `inline` as an object, still inlines these files.
+ * The parser's `inline` hook for `lang`.
  *
  * @example
  * ```ts
@@ -20,14 +19,8 @@ export type InlineOptions = {
  * inline(files) // { files, virtualPaths, problems }
  * ```
  */
-export function createInline({ lang, match }: InlineOptions): InlineHook & InlineLanguage {
-  const language: InlineLanguage = {
-    replaceIdentifiers(text, replace) {
-      return replaceIdentifiers(text, replace, lang)
-    },
-    wrap,
-  }
-  return Object.assign((files: ReadonlyArray<FileNode>) => inlineFiles({ files, lang, match }), language)
+export function createInline({ lang, match }: InlineOptions): InlineHook {
+  return (files) => inlineFiles({ files, lang, match })
 }
 
 /**
@@ -36,7 +29,7 @@ export function createInline({ lang, match }: InlineOptions): InlineHook & Inlin
  * The moved declarations' own imports move to the importing file.
  */
 export function inlineFiles({ files, lang, match }: InlineOptions & { files: ReadonlyArray<FileNode> }): InlineResult {
-  const virtual = new Map(files.filter(isInlineFile).map((file) => [file.path, file]))
+  const virtual = new Map(files.filter((file) => file.inline).map((file) => [file.path, file]))
   const result: InlineResult = { files: [], virtualPaths: [...virtual.keys()], problems: [] }
   // Shared by every file, so each virtual body is read once per run.
   const definitions = createDefinitions({ virtual, lang })
@@ -50,9 +43,4 @@ export function inlineFiles({ files, lang, match }: InlineOptions & { files: Rea
   }
 
   return result
-}
-
-// A file of only deprecated per-source `inline` counts as inline too.
-function isInlineFile(file: FileNode): boolean {
-  return !!file.inline || (file.sources.length > 0 && file.sources.every((source) => source.inline))
 }

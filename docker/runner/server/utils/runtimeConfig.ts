@@ -4,14 +4,6 @@ import type { ConnectRunnerOptions } from '@kubb/studio'
 
 const defaultConfigPath = 'data/kubb.config.ts'
 
-/** Old permission variables that still work, with the variable that replaced each. */
-const deprecatedPermissionEnv = {
-  KUBB_RUNNER_ALLOW_INSTALL: 'KUBB_RUNNER_ALLOW_ADD',
-  KUBB_RUNNER_ALLOW_SAVE_INPUT: 'KUBB_RUNNER_ALLOW_INPUT_EDIT',
-  KUBB_RUNNER_ALLOW_READ_AST: 'KUBB_RUNNER_ALLOW_READ_INPUT',
-} as const
-
-type PermissionEnv = (typeof deprecatedPermissionEnv)[keyof typeof deprecatedPermissionEnv]
 export type Permissions = Required<NonNullable<ConnectRunnerOptions['permissions']>>
 
 export type RuntimeConfigOptions = {
@@ -68,27 +60,14 @@ class RuntimeConfig {
     return {
       allowWrite: env.KUBB_RUNNER_ALLOW_WRITE === 'true',
       allowConfigEdit: env.KUBB_RUNNER_ALLOW_CONFIG_EDIT === 'true',
-      allowAdd: this.#isGranted('KUBB_RUNNER_ALLOW_ADD'),
+      allowAdd: env.KUBB_RUNNER_ALLOW_ADD === 'true',
       allowUpdate: env.KUBB_RUNNER_ALLOW_UPDATE === 'true',
       allowRemove: env.KUBB_RUNNER_ALLOW_REMOVE === 'true',
-      allowInputEdit: this.#isGranted('KUBB_RUNNER_ALLOW_INPUT_EDIT'),
+      allowInputEdit: env.KUBB_RUNNER_ALLOW_INPUT_EDIT === 'true',
       allowExec: env.KUBB_RUNNER_ALLOW_EXEC === 'true',
       allowRead: env.KUBB_RUNNER_ALLOW_READ === 'true',
-      allowReadInput: this.#isGranted('KUBB_RUNNER_ALLOW_READ_INPUT'),
+      allowReadInput: env.KUBB_RUNNER_ALLOW_READ_INPUT === 'true',
     }
-  }
-
-  /** One message for each old permission variable that is set. */
-  get deprecations(): Array<string> {
-    return Object.entries(deprecatedPermissionEnv)
-      .filter(([old]) => this.#env[old] !== undefined)
-      .map(([old, current]) => `${old} is deprecated and will be removed in a future version. Use ${current} instead.`)
-  }
-
-  #isGranted(name: PermissionEnv): boolean {
-    const old = Object.entries(deprecatedPermissionEnv).find(([, current]) => current === name)?.[0]
-
-    return this.#env[name] === 'true' || (old !== undefined && this.#env[old] === 'true')
   }
 }
 

@@ -67,8 +67,6 @@ class SpecAdapter<T extends AdapterType> implements Adapter<T> {
   readonly options: SpecAdapterOptions<T>['options']
   readonly macros?: ReadonlyArray<Macro>
   readonly locate?: Adapter['locate']
-  document: T['document'] | null = null
-  sources: Array<string> = []
   readonly #definition: AdapterDefinition<T>
   readonly #resolvedOptions: T['resolvedOptions']
 
@@ -97,7 +95,7 @@ class SpecAdapter<T extends AdapterType> implements Adapter<T> {
     signal?.throwIfAborted()
     const cached = this.#cache.get(source)
     // A parse with another `harness` may read different sources, so it does not reuse the cached one.
-    if (cached && cached.harness === harness) return this.#finish(cached.result)
+    if (cached && cached.harness === harness) return cached.result
 
     const result = this.#parse({ source, signal, harness }).catch((error: unknown) => {
       // A canceled parse must not poison the cache: the next call with the same source needs a fresh attempt.
@@ -105,15 +103,6 @@ class SpecAdapter<T extends AdapterType> implements Adapter<T> {
       throw error
     })
     this.#cache.set(source, { result, harness })
-
-    return this.#finish(result)
-  }
-
-  // Keeps the deprecated `document` and `sources` on the last parse, a cached one included.
-  async #finish(pending: Promise<AdapterParseResult<T['document']>>): Promise<AdapterParseResult<T['document']>> {
-    const result = await pending
-    this.document = result.document
-    this.sources = result.sources ?? []
 
     return result
   }

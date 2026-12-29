@@ -35,9 +35,9 @@ describe('createFile', () => {
   })
 
   it('drops imports that resolve to the containing file (self-imports)', () => {
-    const selfImport = createImport({ name: ['Pet'], path: 'src/pets.ts' })
-    const crossFileImport = createImport({ name: ['Order'], path: 'src/orders.ts' })
-    const bareImport = createImport({ name: ['z'], path: 'zod' })
+    const selfImport = createImport({ names: [{ name: 'Pet' }], path: 'src/pets.ts' })
+    const crossFileImport = createImport({ names: [{ name: 'Order' }], path: 'src/orders.ts' })
+    const bareImport = createImport({ names: [{ name: 'z' }], path: 'zod' })
     const src = createSource({
       nodes: [createText('const value: Pet & Order = z.parse()')],
     })
@@ -57,8 +57,8 @@ describe('createFile', () => {
   it('drops imports of locally defined names even when the path differs and keeps the non-local names of a grouped import', () => {
     // When output is consolidated the file can live at one path while the import for `Pet`
     // resolves to the per-schema path, so the strings differ and the path filter cannot match.
-    const selfNamedImport = createImport({ name: ['Pet'], path: 'src/models/Pet.ts' })
-    const mixedImport = createImport({ name: ['Pet', 'Order'], path: 'src/models/Order.ts' })
+    const selfNamedImport = createImport({ names: [{ name: 'Pet' }], path: 'src/models/Pet.ts' })
+    const mixedImport = createImport({ names: [{ name: 'Pet' }, { name: 'Order' }], path: 'src/models/Order.ts' })
     const petSource = createSource({ name: 'Pet', nodes: [createText('export type Pet = { order: Order }')], export: true })
     const file = createFile({
       baseName: 'pet.ts',
@@ -67,7 +67,7 @@ describe('createFile', () => {
       imports: [selfNamedImport, mixedImport],
     })
 
-    const names = file.imports.flatMap((i) => (Array.isArray(i.name) ? i.name : [i.name]))
+    const names = file.imports.flatMap((i) => i.names.map((item) => item.name))
     expect(names).not.toContain('Pet')
     expect(names).toContain('Order')
   })

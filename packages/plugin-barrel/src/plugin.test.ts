@@ -83,10 +83,14 @@ async function build({
 
   const { files, diagnostics } = await createKubb(config).build()
 
-  const rootExportNames = files.find((file) => file.path === '/workspace/src/gen/index.ts')?.exports.flatMap((item) => item.name ?? [])
+  const rootExportNames = files
+    .find((file) => file.path === '/workspace/src/gen/index.ts')
+    ?.exports.flatMap((item) => item.names.map((name) => name.alias ?? name.name))
 
   return { files, diagnostics, paths: files.map((file) => file.path), rootExportNames }
 }
+
+const isNamespace = (item: ast.ExportNode) => item.names.some((name) => name.name === '*' && !!name.alias)
 
 describe('pluginBarrel', () => {
   const servicePlugins = () => [
@@ -110,16 +114,16 @@ describe('pluginBarrel', () => {
     const { files } = await build({ barrel: { type: rootType }, plugins: servicePlugins() })
 
     const client = files.find((file) => file.path === '/workspace/src/gen/client/index.ts')
-    expect(client?.exports).toMatchObject([{ path: './PetService/index.ts' }, { name: 'PetService', path: './PetService/index.ts', asAlias: true }])
+    expect(client?.exports).toMatchObject([{ path: './PetService/index.ts' }, { names: [{ name: '*', alias: 'PetService' }], path: './PetService/index.ts' }])
     const root = files.find((file) => file.path === '/workspace/src/gen/index.ts')
-    expect(root?.exports.find((item) => item.asAlias)).toMatchObject({ name: 'PetService', path: './client/PetService/index.ts', asAlias: true })
+    expect(root?.exports.filter(isNamespace)).toMatchObject([{ names: [{ name: '*', alias: 'PetService' }], path: './client/PetService/index.ts' }])
   })
 
   it('keeps service namespaces in the plugin barrel when the root barrel is off', async () => {
     const { files, paths } = await build({ barrel: false, plugins: servicePlugins() })
 
     const client = files.find((file) => file.path === '/workspace/src/gen/client/index.ts')
-    expect(client?.exports.find((item) => item.asAlias)).toMatchObject({ name: 'PetService', path: './PetService/index.ts' })
+    expect(client?.exports.filter(isNamespace)).toMatchObject([{ names: [{ name: '*', alias: 'PetService' }], path: './PetService/index.ts' }])
     expect(paths).not.toContain('/workspace/src/gen/index.ts')
   })
 
@@ -135,7 +139,7 @@ describe('pluginBarrel', () => {
     const { files } = await build({ plugins: [service('plugin-fetch', 'getPet'), service('plugin-axios', 'addPet')] })
 
     const root = files.find((file) => file.path === '/workspace/src/gen/index.ts')
-    expect(root?.exports.filter((item) => item.asAlias)).toMatchObject([{ name: 'PetService', path: './client/PetService/index.ts' }])
+    expect(root?.exports.filter(isNamespace)).toMatchObject([{ names: [{ name: '*', alias: 'PetService' }], path: './client/PetService/index.ts' }])
   })
 
   it('warns that a namespace plugin at the output root gets no namespaces', async () => {
@@ -152,7 +156,7 @@ describe('pluginBarrel', () => {
     })
 
     expect(diagnostics.filter(Diagnostics.isProblem)).toMatchObject([{ code: Diagnostics.code.pluginWarning, severity: 'warning' }])
-    expect(files.find((file) => file.path === '/workspace/src/gen/index.ts')?.exports.some((item) => item.asAlias)).toBe(false)
+    expect(files.find((file) => file.path === '/workspace/src/gen/index.ts')?.exports.some(isNamespace)).toBe(false)
   })
 
   it.each([
@@ -169,9 +173,10 @@ describe('pluginBarrel', () => {
       const plugin = makePlugin({ name: 'plugin-types', outputPath, filePath, exportName: 'Name', output: { mode: 'directory' } })
 
       const { files, paths } = await build({ plugins: [plugin], shared: { path: 'src/common' } })
-      const exportsOf = (barrelPath: string) => files.find((file) => file.path === barrelPath)?.exports.map(({ name, path }) => ({ name, path }))
+      const exportsOf = (barrelPath: string) =>
+        files.find((file) => file.path === barrelPath)?.exports.map(({ names, path }) => ({ names: names.map(({ name }) => name), path }))
 
-      for (const [barrel, path] of Object.entries(barrels)) expect(exportsOf(barrel)).toStrictEqual([{ name: ['Name'], path }])
+      for (const [barrel, path] of Object.entries(barrels)) expect(exportsOf(barrel)).toStrictEqual([{ names: ['Name'], path }])
       expect(paths.filter((path) => path.startsWith('/workspace/src/common/') && path.endsWith('/index.ts'))).toStrictEqual([])
     },
   )

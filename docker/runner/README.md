@@ -110,9 +110,6 @@ Every permission is off by default. Set a variable to `true` to grant it.
 | `KUBB_RUNNER_ALLOW_REMOVE`      | Remove plugins with `kubb remove`.                    |
 | `KUBB_RUNNER_ALLOW_EXEC`        | Run the formatter, linter, and `output.postGenerate`. |
 
-The old names `KUBB_RUNNER_ALLOW_INSTALL`, `KUBB_RUNNER_ALLOW_SAVE_INPUT`, and `KUBB_RUNNER_ALLOW_READ_AST` still
-work, but the runner logs a deprecation warning for each one.
-
 ### Advanced
 
 | Variable                         | Default             | Description                                                                       |

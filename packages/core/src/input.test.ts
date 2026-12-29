@@ -1,4 +1,4 @@
-import { ast, defineMacro } from '@kubb/ast'
+import { ast, type Macro } from '@kubb/ast'
 import { describe, expect, it } from 'vitest'
 import { Diagnostics } from './diagnostics.ts'
 import { getInputKind, inputToAdapterSource, parseAdapterSource } from './input.ts'
@@ -65,7 +65,7 @@ describe('parseAdapterSource', () => {
 
   it('returns the document and sources of the parse, with the adapter macros run in order', async () => {
     const input = ast.factory.createInput({ operations: [ast.factory.createOperation({ operationId: 'getPet', method: 'GET', path: '/pet' })] })
-    const append = (suffix: string) => defineMacro({ name: suffix, operation: (node) => ({ ...node, operationId: `${node.operationId}${suffix}` }) })
+    const append = (suffix: string): Macro => ({ name: suffix, operation: (node) => ({ ...node, operationId: `${node.operationId}${suffix}` }) })
     const parse = async () => ({ node: input, document: 'own', sources: ['/own.yaml'] })
     const adapter = { ...createMockedAdapter({ parse }), macros: [append('A'), append('B')] }
 
@@ -77,12 +77,12 @@ describe('parseAdapterSource', () => {
   })
 
   it('reports a macro that throws as a failure of the adapter', async () => {
-    const macro = defineMacro({
+    const macro: Macro = {
       name: 'broken',
       input() {
         throw new Error('broken macro')
       },
-    })
+    }
     const adapter = { ...createMockedAdapter(), macros: [macro] }
 
     await expect(parseAdapterSource({ adapter, source })).rejects.toMatchObject({

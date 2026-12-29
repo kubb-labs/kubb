@@ -356,7 +356,7 @@ describe('FileManager#delete', () => {
   it('removes stored and pending files from the listing', () => {
     const manager = new FileManager()
     manager.add(makeFile('/gen/a.ts', 'const a = 1'), makeFile('/gen/b.ts', 'const b = 1'))
-    void manager.dispatch({ result: [makeFile('/gen/c.ts', 'const c = 1')] })
+    manager.dispatch({ result: [makeFile('/gen/c.ts', 'const c = 1')] })
 
     manager.delete('/gen/a.ts', '/gen/c.ts')
 
@@ -365,21 +365,12 @@ describe('FileManager#delete', () => {
 })
 
 describe('FileManager#dispatch', () => {
-  it.each([null, undefined])('does not render when the result is %s', async (result) => {
+  it.each([null, undefined])('stores nothing when the result is %s', (result) => {
     const fileManager = new FileManager()
-    const renderer = vi.fn()
-
-    await expect(fileManager.dispatch({ result, renderer: renderer as never })).resolves.toBeUndefined()
-    expect(renderer).not.toHaveBeenCalled()
-  })
-
-  it.each([['an element without a renderer', { kind: 'element' }]])('does not upsert when the result is %s', (_name, result) => {
-    const fileManager = new FileManager()
-    const upsert = vi.spyOn(fileManager, 'upsert')
 
     fileManager.dispatch({ result })
 
-    expect(upsert).not.toHaveBeenCalled()
+    expect(fileManager.files).toStrictEqual([])
   })
 
   it('links each source without a pointer to the node it was generated from', () => {
@@ -402,31 +393,14 @@ describe('FileManager#dispatch', () => {
     expect(file.sources[0]?.pointer).toBeUndefined()
   })
 
-  it('stores a single file node as it is, without calling the renderer', async () => {
+  it('stores a single file node as it is', () => {
     const fileManager = new FileManager()
-    const renderer = vi.fn()
     const file = ast.factory.createFile({ baseName: 'pet.ts', path: '/out/pet.ts', sources: [ast.factory.createSource({ name: 'Pet', nodes: [] })] })
 
-    await fileManager.dispatch({ result: file, renderer: renderer as never, pointer: '#/components/schemas/Pet' })
+    fileManager.dispatch({ result: file, pointer: '#/components/schemas/Pet' })
 
-    expect(renderer).not.toHaveBeenCalled()
     expect(fileManager.files.map((f) => f.path)).toStrictEqual(['/out/pet.ts'])
     expect(fileManager.files[0]?.sources[0]?.pointer).toBe('#/components/schemas/Pet')
-  })
-
-  it('routes element results through the renderer, upserting its files', async () => {
-    const fileManager = new FileManager()
-    const renderer = {
-      render: vi.fn(async () => {}),
-      files: [makeFile('async-1.ts')],
-      [Symbol.dispose]: () => {},
-    }
-    const factory = vi.fn(() => renderer)
-
-    await fileManager.dispatch({ result: { kind: 'element' }, renderer: factory as never })
-
-    expect(renderer.render).toHaveBeenCalledOnce()
-    expect(fileManager.files.map((f) => f.name)).toStrictEqual(['async-1'])
   })
 
   it('normalizes fragments of one file once, when the files are read', () => {
@@ -459,7 +433,7 @@ describe('FileManager#dispatch', () => {
         path: 'index.ts',
         baseName: 'index.ts',
         sources: [ast.factory.createSource({ name, nodes: [ast.factory.createText(value)] })],
-        imports: imports.map((item) => ast.factory.createImport(item)),
+        imports: imports.map((item) => ast.factory.createImport({ names: item.name.map((name) => ({ name })), path: item.path })),
         exports: [],
       })
     const fragments = [

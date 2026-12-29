@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import process from 'node:process'
-import { type Adapter, type Config, Hookable, type KubbHooks, runHook } from '@kubb/core'
+import { type Adapter, type Config, Hookable, type KubbHooks, runCommand } from '@kubb/core'
 import { afterEach, describe, expect, it } from 'vitest'
 import { createGenerationStream, GenerationStream } from './generationStream.ts'
 
@@ -133,7 +133,7 @@ describe('hook events from a command core runs', () => {
     const generation = createGenerationStream({ hooks, runId: 'run-1' })
     const args = ['-e', "console.log('first');console.log('second')"]
 
-    await runHook({ hooks, command: process.execPath, args })
+    await runCommand({ hooks, command: process.execPath, args })
     await generation.close()
 
     const events = await Array.fromAsync(generation.stream)

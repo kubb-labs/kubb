@@ -1,6 +1,6 @@
 import path from 'node:path'
 import { camelCase } from '@internals/utils'
-import { ast, type InputMeta } from '@kubb/ast'
+import type { InputMeta } from '@kubb/ast'
 import { describe, expect, it, test } from 'vitest'
 import { createResolver, Resolver, toFilePath } from './resolver.ts'
 import type { ResolvePathOptions } from './types.ts'
@@ -84,7 +84,7 @@ describe('createResolver', () => {
     expect(resolver.file({ name: 'pet', extname: '.ts', ...context }).baseName).toBe('PET.schema.ts')
   })
 
-  it('Resolver.merge accepts file and imports patches without a cast', () => {
+  it('Resolver.merge accepts a file patch without a cast', () => {
     const base = createResolver<TestPluginFactory>({
       pluginName: 'test',
       greet: (name: string) => name,
@@ -97,19 +97,9 @@ describe('createResolver', () => {
           return `${name}.mock${extname}`
         },
       },
-      imports: () => [],
-    })
-
-    const node = ast.factory.createSchema({
-      type: 'object',
-      properties: [
-        ast.factory.createProperty({ name: 'pet', schema: ast.factory.createSchema({ type: 'ref', ref: '#/components/schemas/Pet', name: 'Pet' }) }),
-      ],
     })
 
     expect(merged.file({ name: 'pet', extname: '.ts', ...context }).baseName).toBe('pet.mock.ts')
-    expect(base.imports({ node, ...context })).toMatchObject([{ name: ['pet'], path: '/root/types/pet.ts' }])
-    expect(merged.imports({ node, ...context })).toStrictEqual([])
   })
 
   it('a file.path owns the whole path, resolved against root and bypassing output.path', () => {
@@ -352,106 +342,6 @@ describe('default.file', () => {
   })
 })
 
-describe('resolver.imports', () => {
-  const refNode = ast.factory.createSchema({
-    type: 'object',
-    properties: [
-      ast.factory.createProperty({ name: 'pet', schema: ast.factory.createSchema({ type: 'ref', ref: '#/components/schemas/Pet', name: 'Pet' }) }),
-      ast.factory.createProperty({ name: 'order', schema: ast.factory.createSchema({ type: 'ref', ref: '#/components/schemas/Order', name: 'Order' }) }),
-    ],
-  })
-
-  it('builds one import per ref with the resolver name and file path', () => {
-    const imports = baseResolver.imports({ node: refNode, ...context })
-
-    expect(imports).toMatchObject([
-      { kind: 'Import', name: ['pet'], path: '/root/types/pet.ts' },
-      { kind: 'Import', name: ['order'], path: '/root/types/order.ts' },
-    ])
-  })
-
-  it('resolves a collision-renamed ref through targetName', () => {
-    const node = ast.factory.createSchema({
-      type: 'object',
-      properties: [
-        ast.factory.createProperty({
-          name: 'order',
-          schema: ast.factory.createSchema({ type: 'ref', ref: '#/components/schemas/Order', name: 'Order', targetName: 'OrderSchema' }),
-        }),
-      ],
-    })
-
-    const imports = baseResolver.imports({ node, ...context })
-
-    expect(imports).toMatchObject([{ kind: 'Import', name: ['orderSchema'], path: '/root/types/orderSchema.ts' }])
-  })
-
-  it('a per-call name override wins over the resolver name', () => {
-    const imports = baseResolver.imports({
-      node: refNode,
-      ...context,
-      name: (schemaName) => `${schemaName}Type`,
-    })
-
-    expect(imports.map((imp) => imp.name)).toStrictEqual([['PetType'], ['OrderType']])
-  })
-
-  it('emits one import per unique target when a schema is referenced repeatedly', () => {
-    const petRef = () => ast.factory.createSchema({ type: 'ref', ref: '#/components/schemas/Pet', name: 'Pet' })
-    const node = ast.factory.createSchema({
-      type: 'object',
-      properties: [ast.factory.createProperty({ name: 'first', schema: petRef() }), ast.factory.createProperty({ name: 'second', schema: petRef() })],
-    })
-
-    expect(baseResolver.imports({ node, ...context })).toMatchObject([{ name: ['pet'], path: '/root/types/pet.ts' }])
-  })
-
-  test.each([
-    ['ungrouped output', new Resolver({ pluginName: 'test' }), undefined],
-    ['a tag group', new Resolver({ pluginName: 'test' }), { type: 'tag' } as const],
-    ['a path group', new Resolver({ pluginName: 'test' }), { type: 'path' } as const],
-    ['a file.baseName override', new Resolver({ pluginName: 'test', file: { baseName: ({ name, extname }) => `${name}.mock${extname}` } }), undefined],
-  ])('repeated calls return the paths resolver.file gives for %s', (_label, resolver, group) => {
-    const output = { path: 'types', mode: 'directory' } as const
-    const expected = ['Pet', 'Order'].map((name) => resolver.file({ name, extname: '.ts', root: '/root', output, group }).path)
-    const paths = () => resolver.imports({ node: refNode, root: '/root', output, group }).map((entry) => entry.path)
-
-    expect(paths()).toStrictEqual(expected)
-    expect(paths()).toStrictEqual(expected)
-  })
-
-  it('imports a schema from the output set for it, also after an earlier import', () => {
-    const output = { path: 'types', mode: 'directory' } as const
-    const resolver = createResolver({ pluginName: 'test' })
-    const path = () => resolver.imports({ node: refNode, root: '/root', output })[0]?.path
-    const before = path()
-    resolver.setSchemaOutput(() => ({ path: 'moved', mode: 'directory' }))
-
-    expect([before, path()]).toEqual(['/root/types/pet.ts', '/root/moved/pet.ts'])
-  })
-
-  it('keeps cached paths apart per root and extname for one output', () => {
-    const resolver = new Resolver({ pluginName: 'test' })
-    const output = { path: 'types', mode: 'directory' } as const
-    const paths = (root: string, extname?: '.ts' | '.js') => resolver.imports({ node: refNode, root, output, extname }).map((entry) => entry.path)
-
-    expect(paths('/root')).toStrictEqual(['/root/types/pet.ts', '/root/types/order.ts'])
-    expect(paths('/other')).toStrictEqual(['/other/types/pet.ts', '/other/types/order.ts'])
-    expect(paths('/root', '.js')).toStrictEqual(['/root/types/pet.js', '/root/types/order.js'])
-  })
-
-  it('accepts the listener that kit 5.45.0 sets, without calling it', () => {
-    const calls: Array<string> = []
-    const resolver = createResolver({ pluginName: 'plugin-ts' })
-
-    resolver.setImportsListener(() => calls.push('imports'))
-    const imports = resolver.imports({ node: ast.factory.createSchema({ type: 'string' }), ...context })
-
-    expect(imports).toStrictEqual([])
-    expect(calls).toStrictEqual([])
-  })
-})
-
 describe('shared', () => {
   const shared = { path: '/common', schemas: ['Name'] }
   const sharedResolver = new Resolver({ pluginName: 'test', shared })
@@ -467,29 +357,16 @@ describe('shared', () => {
     expect(sharedResolver.file({ name: 'Name', extname: '.ts', tag: 'pets', ...context }).path).toBe('/root/types/name.ts')
   })
 
-  it('keeps a shared schema of a file-mode plugin, and every import of it, in its own file', () => {
+  it('keeps a shared schema of a file-mode plugin in its own file', () => {
     const fileContext = { ...context, output: { path: 'types.ts', mode: 'file' as const } }
-    const node = ast.factory.createSchema({
-      type: 'object',
-      properties: [
-        ast.factory.createProperty({ name: 'name', schema: ast.factory.createSchema({ type: 'ref', ref: '#/components/schemas/Name', name: 'Name' }) }),
-      ],
-    })
 
     expect(sharedResolver.file({ name: 'Name', extname: '.ts', ...fileContext }).path).toBe('/root/types.ts')
-    expect(sharedResolver.imports({ node, ...fileContext }).map((imp) => imp.path)).toStrictEqual(['/root/types.ts'])
   })
 
-  it('imports a shared schema from the shared path', () => {
-    const node = ast.factory.createSchema({
-      type: 'object',
-      properties: [
-        ast.factory.createProperty({ name: 'name', schema: ast.factory.createSchema({ type: 'ref', ref: '#/components/schemas/Name', name: 'Name' }) }),
-        ast.factory.createProperty({ name: 'pet', schema: ast.factory.createSchema({ type: 'ref', ref: '#/components/schemas/Pet', name: 'Pet' }) }),
-      ],
-    })
+  it('writes a shared schema to the shared path, and other schemas to the output', () => {
+    const path = (name: string) => sharedResolver.file({ name, extname: '.ts', ...context }).path
 
-    expect(sharedResolver.imports({ node, ...context }).map((imp) => imp.path)).toStrictEqual(['/common/types/name.ts', '/root/types/pet.ts'])
+    expect([path('Name'), path('Pet')]).toStrictEqual(['/common/types/name.ts', '/root/types/pet.ts'])
   })
 })
 

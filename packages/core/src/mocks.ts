@@ -1,33 +1,6 @@
 import { ast } from '@kubb/ast'
-import { vi } from 'vitest'
-import { createMemo } from './memo.ts'
-import { pluginNotFoundError } from './driver.ts'
-import type { Config } from './types.ts'
 import type { Adapter, AdapterType } from './adapter.ts'
-import type { KubbPluginSetupContext, NormalizedPlugin, Plugin, PluginType } from './plugin.ts'
-
-/** Creates a `kubb:plugin:setup` context for unit tests. `requirePlugin` fails for names `plugins` does not list. */
-export function createMockedSetupContext<TFactory extends PluginType = PluginType>({
-  plugins = [],
-  options = {} as TFactory['options'],
-}: { plugins?: Array<string>; options?: TFactory['options'] } = {}): KubbPluginSetupContext<TFactory> {
-  const registered = plugins.map((name) => ({ name }) as unknown as Plugin)
-
-  return {
-    config: { plugins: registered } as unknown as Config,
-    document: null,
-    options,
-    setOptions: vi.fn(),
-    injectFile: vi.fn(),
-    requirePlugin: vi.fn((pluginName: string) => {
-      const plugin = registered.find((entry) => entry.name === pluginName)
-      if (!plugin) throw pluginNotFoundError({ pluginName })
-      return plugin
-    }) as KubbPluginSetupContext<TFactory>['requirePlugin'],
-    memo: createMemo(new Map()),
-    plugin: { name: 'plugin-mock', meta: { name: 'plugin-mock' } },
-  }
-}
+import type { NormalizedPlugin, PluginType } from './plugin.ts'
 
 /**
  * Creates a minimal `Adapter` mock for unit tests.

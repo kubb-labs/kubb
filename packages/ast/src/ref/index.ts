@@ -1,12 +1,12 @@
 export { getTarget, isBareRef as isAlias, resolveRef as getSchema } from '../utils/refs.ts'
 import { narrowSchema } from '../guards.ts'
 import { createSchema, type SchemaNode } from '../nodes/schema.ts'
-import { mergeRefWithSchema, refName, resolveRefName } from '../utils/refs.ts'
+import { getTarget, mergeRefWithSchema, refName, resolveRefName } from '../utils/refs.ts'
 
 /** A resolved ref merged with its target schema, so usage-site fields such as `description` win. Other nodes come back unchanged. */
 export function mergeSchema(node: SchemaNode): SchemaNode {
   const ref = narrowSchema(node, 'ref')
-  return ref?.schema ? createSchema(mergeRefWithSchema(ref)) : node
+  return ref && getTarget(ref) ? createSchema(mergeRefWithSchema(ref)) : node
 }
 
 /**

@@ -1,4 +1,5 @@
 import { memo } from '@internals/utils'
+import { refTarget } from '../constants.ts'
 import type { RefSchemaNode, SchemaNode } from '../nodes/schema.ts'
 
 /**
@@ -27,7 +28,7 @@ const refNames = memo.create<string, string>({ max: 100_000 })
 /**
  * Resolves the emitted name of the schema a ref node points at. Prefers `targetName` (set when
  * the referenced schema was renamed, e.g. to break a collision), then the last segment of `ref`,
- * then `name`, then the nested `schema.name`.
+ * then `name`, then the name of the target.
  *
  * Returns `null` for non-ref nodes or when no name resolves.
  *
@@ -42,7 +43,7 @@ export function resolveRefName(node: SchemaNode | null | undefined): string | nu
   if (node.targetName) return node.targetName
   if (node.ref) return refName(node.ref)
 
-  return node.name ?? node.schema?.name ?? null
+  return node.name ?? node[refTarget]?.name ?? null
 }
 
 /**
@@ -55,7 +56,7 @@ export function resolveRefName(node: SchemaNode | null | undefined): string | nu
  * ```
  */
 export function getTarget(node: SchemaNode | null | undefined): SchemaNode | undefined {
-  return node?.type === 'ref' ? (node.schema ?? undefined) : undefined
+  return node?.type === 'ref' ? node[refTarget] : undefined
 }
 
 /**
@@ -67,28 +68,26 @@ export function getTarget(node: SchemaNode | null | undefined): SchemaNode | und
  * ```
  */
 export function resolveRef(node: SchemaNode): SchemaNode {
-  if (node.type !== 'ref' || !node.schema) return node
-
   const seen = new WeakSet<SchemaNode>()
-  let current: SchemaNode = node
-  while (current.type === 'ref' && current.schema) {
-    if (seen.has(current)) return current
+  let current = node
+  let target = getTarget(current)
+  while (target && !seen.has(current)) {
     seen.add(current)
-    current = current.schema
+    current = target
+    target = getTarget(current)
   }
   return current
 }
 
 /** Fields of a ref node that describe the ref itself, so they never override the resolved schema. */
-const REF_OWN_KEYS: ReadonlySet<string> = new Set(['kind', 'type', 'name', 'ref', 'schema'])
+const REF_OWN_KEYS: ReadonlySet<string> = new Set(['kind', 'type', 'name', 'ref'])
 
 /**
  * Merges a ref node with its resolved schema, giving the fields set at the usage site precedence.
  *
- * Every field on the ref except `kind`, `type`, `name`, `ref`, and `schema` overrides the same field
- * of the resolved `schema` (for example `description`, `nullable`, `readOnly`, `deprecated`). Fields
- * left `undefined` on the ref do not shadow the resolved schema. A ref without a resolved `schema`
- * is returned as is.
+ * Every field on the ref except `kind`, `type`, `name`, and `ref` overrides the same field
+ * of the target (for example `description`, `nullable`, `readOnly`, `deprecated`). Fields
+ * left `undefined` on the ref do not shadow the target. A ref without a target is returned as is.
  *
  * @example
  * ```ts
@@ -97,9 +96,10 @@ const REF_OWN_KEYS: ReadonlySet<string> = new Set(['kind', 'type', 'name', 'ref'
  * ```
  */
 export function mergeRefWithSchema(node: RefSchemaNode): SchemaNode {
-  if (!node.schema) return node
+  const target = getTarget(node)
+  if (!target) return node
 
-  const merged: Record<string, unknown> = { ...node.schema }
+  const merged: Record<string, unknown> = { ...target }
   for (const key of Object.keys(node)) {
     const value = (node as Record<string, unknown>)[key]
     if (value !== undefined && !REF_OWN_KEYS.has(key)) merged[key] = value

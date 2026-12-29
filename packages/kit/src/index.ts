@@ -1,40 +1,10 @@
 export { ast } from '@kubb/ast'
 export * as casing from './casing.ts'
 export * as text from './text.ts'
-export {
-  addGenerator,
-  addMacro,
-  addTemplate,
-  camelCase,
-  createPrinter,
-  defineGenerator,
-  extractRefName,
-  file,
-  from,
-  getResolver,
-  injectFile,
-  isStringType,
-  kubbContext,
-  macroSimplifyUnion,
-  memo,
-  pascalCase,
-  provide,
-  requirePlugin,
-  setMacros,
-  setOptions,
-  setPrinter,
-  setResolver,
-  syncSchemaRef,
-  tryUseKubb,
-  useConfig,
-  useKubb,
-  useOptions,
-  withContext,
-} from './deprecated.ts'
-export type { Generator, GeneratorContext } from './deprecated.ts'
-export { defineMacro, definePrinter } from './authoring.ts'
+export { defineMacro } from './authoring.ts'
+export { definePrinter } from './printer.ts'
 export { Url } from './url.ts'
-export { createRenamer, Renamer } from '@internals/utils'
+export { createRenamer, memo, Renamer } from '@internals/utils'
 export type { RenamerAssignOptions, RenamerEmits } from '@internals/utils'
 export { macroDedupeUnion } from './macros/macroDedupeUnion.ts'
 export { enumPrimitive, macroDiscriminatorEnum } from './macros/macroDiscriminatorEnum.ts'
@@ -47,28 +17,14 @@ export { mergeAdjacentObjectsLazy } from './utils/mergeAdjacentSchemas.ts'
 export { childName, enumPropName } from './utils/names.ts'
 export { assertPluginOption, assertValidConfig, assertTree } from './asserts.ts'
 export { snapshotTree } from './snapshotTree.ts'
-export {
-  createAdapter,
-  createHarness,
-  createRenderer,
-  createStorage,
-  defineParser,
-  defineStorage,
-  Diagnostics,
-  fsStorage,
-  Harness,
-  Hookable,
-  isExtensionManifest,
-  manifestProblems,
-  memoryStorage,
-} from '@kubb/core'
+export { createHarness, defineStorage, Diagnostics, fsStorage, Harness, Hookable, isExtensionManifest, manifestProblems, memoryStorage } from '@kubb/core'
 export { defineTemplate } from './template.ts'
 export type { FileOptions, FileTarget } from './file.ts'
 export { code } from './code.ts'
 export type { Code, CodeValue } from './code.ts'
 export type { From, FromResolver, RefName } from './from.ts'
 export { createResolver, defineResolver, Resolver, toFilePath } from './resolver/resolver.ts'
-export { defineExtension, definePlugin } from './extension.ts'
+export { defineExtension } from './extension.ts'
 export type { KitSetupContext, ParserDefinition } from './extension.ts'
 export type { PluginParts } from './setup.ts'
 export type { AdapterContext, AdapterDefinition } from './adapter/specAdapter.ts'
@@ -79,7 +35,6 @@ export type {
   ResolveBannerContext,
   ResolveBannerFile,
   ResolveFileOptions,
-  ResolveImportsOptions,
   ResolveNameOptions,
   ResolvePathOptions,
   ResolverBuildOptions,
@@ -94,7 +49,6 @@ export type {
 export type {
   Adapter,
   AdapterFactory,
-  AdapterFactoryOptions,
   AdapterParseOptions,
   AdapterParseResult,
   AdapterSource,
@@ -104,7 +58,6 @@ export type {
   Config,
   Diagnostic,
   DiagnosticLocation,
-  Exclude,
   ExtensionDependencies,
   ExtensionDependency,
   ExtensionDependencyRecord,
@@ -116,7 +69,6 @@ export type {
   ExtensionMeta,
   Filter,
   Group,
-  Include,
   InlineResult,
   KubbHooks,
   KubbPluginEndContext,
@@ -135,8 +87,6 @@ export type {
   PluginOptions,
   PluginVisitContext,
   PluginVisitHooks,
-  Renderer,
-  RendererFactory,
   ResolvedPluginOptions,
   Security,
   Storage,

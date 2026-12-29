@@ -1,16 +1,11 @@
-export { injectFile, kubbContext, memo, requirePlugin, setOptions, tryUseKubb, useConfig, useKubb, useOptions, withContext } from './composables.ts'
-export type { KubbContext } from './composables.ts'
 export { DiagnosticError, Diagnostics } from './diagnostics.ts'
 export type { DiagnosticFormatOptions, DiagnosticPosition, SerializedDiagnostic } from './formatDiagnostic.ts'
 export { camelCase, pascalCase } from '@internals/utils'
 export { createKubb, hasOutputPasses, Kubb } from './kubb.ts'
 export { logLevel } from './generationResult.ts'
 export { type PrintSummaryOptions, printSummary } from './summary/printSummary.ts'
-export { createRenderer, defineRenderer } from './renderer.ts'
-export { createStorage, defineStorage } from './storage.ts'
-export { type AdapterDefinition, createAdapter, defineParser } from './deprecated.ts'
-export { assertPluginOption, definePlugin } from './plugin.ts'
-export { Driver, KubbDriver } from './driver.ts'
+export { defineStorage } from './storage.ts'
+export { Driver } from './driver.ts'
 export { checkoutGitInput } from './gitInput.ts'
 export { createHarness, defaultSecurity, Harness, nodeTransport } from './harness/index.ts'
 export type { Security, SecurityNet, SecurityRead, Transport } from './harness/index.ts'
@@ -22,17 +17,14 @@ export type { LockfileOptions } from './lockfile.ts'
 export { fsStorage } from './storages/fsStorage.ts'
 export { kubbStorage, resolveKubbDir } from './storages/kubbStorage.ts'
 export { memoryStorage } from './storages/memoryStorage.ts'
-export { addGenerator, addMacro, createResolver, defineGenerator, defineResolver, Resolver, setMacros, setResolver, toFilePath } from './moved.ts'
 
 export { Hookable } from './hookable.ts'
 export { runCommand, type CommandResult, type RunCommandOptions } from './output/runCommand.ts'
-export { runHook, type HookResult, type RunHookOptions } from './output/runHook.ts'
 export { runOutputPasses, type RunOutputPassesOptions } from './output/runOutputPasses.ts'
 
 export type {
   Adapter,
   AdapterFactory,
-  AdapterFactoryOptions,
   AdapterParseOptions,
   AdapterParseResult,
   AdapterSource,
@@ -51,12 +43,11 @@ export type {
   ProblemDiagnostic,
   UpdateDiagnostic,
 } from './diagnostics.ts'
-export type { CreateKubbOptions, KubbOptions, GenerateConfigsOptions, ConfigGenerateResult, GenerateOptions, GenerateResult } from './kubb.ts'
+export type { KubbOptions, GenerateConfigsOptions, ConfigGenerateResult, GenerateOptions, GenerateResult } from './kubb.ts'
 export type { FileChange, FileChanges, FileStatus, GenerationResult, Versions } from './generationResult.ts'
 export { formatFileRow } from './summary/plainSummary.ts'
 export type { SummaryRenderer } from './summary/summary.ts'
 export type { Report } from './summary/report.ts'
-export type { Renderer, RendererFactory } from './renderer.ts'
 export type { Storage } from './storage.ts'
 export type { InputKind } from './input.ts'
 export type {
@@ -86,10 +77,8 @@ export type {
 export type { Memo, MemoKey, MemoValue } from './memo.ts'
 export type { InlineHook, InlineResult, Parser, ParserDefinition, ParserFactory } from './parser.ts'
 export type {
-  Exclude,
   Filter,
   Group,
-  Include,
   KubbPluginEndContext,
   KubbPluginSetupContext,
   KubbPluginStartContext,

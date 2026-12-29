@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { createImport } from './nodes/file.ts'
-import { createProperty } from './nodes/property.ts'
-import { createSchema } from './nodes/schema.ts'
-import type { PrinterFactoryOptions } from './printer.ts'
+import { ast, type PrinterFactoryOptions } from '@kubb/ast'
 import { definePrinter } from './printer.ts'
+
+const { createImport, createProperty, createSchema } = ast.factory
 
 describe('definePrinter', () => {
   it('dispatches print() to the matching node handler and returns null when none matches', () => {
@@ -101,7 +100,7 @@ describe('definePrinter', () => {
 
   describe('this.import', () => {
     type P = PrinterFactoryOptions<'zod', object, string>
-    const codec = createImport({ name: ['myCodec'], path: 'my-codec/zod' })
+    const codec = createImport({ names: [{ name: 'myCodec' }], path: 'my-codec/zod' })
 
     const build = definePrinter<P>(() => ({
       name: 'zod',
@@ -252,7 +251,7 @@ describe('definePrinter', () => {
 
   it('drains imports declared by nested handlers', () => {
     type P = PrinterFactoryOptions<'zod', object, string>
-    const codec = createImport({ name: ['myCodec'], path: 'my-codec/zod' })
+    const codec = createImport({ names: [{ name: 'myCodec' }], path: 'my-codec/zod' })
 
     const printer = definePrinter<P>(() => ({
       name: 'zod',

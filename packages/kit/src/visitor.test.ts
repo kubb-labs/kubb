@@ -1,17 +1,17 @@
-import { ast, createPrinter, type FileNode, type OperationNode, type Printer, type PrinterFactoryOptions, type SchemaNode } from '@kubb/ast'
-import { type Config, defineExtension as coreDefineExtension, Hookable, Driver, type KubbHooks, memoryStorage, type Plugin, useKubb } from '@kubb/core'
+import { ast, type OperationNode, type Printer, type PrinterFactoryOptions, type SchemaNode } from '@kubb/ast'
+import { type Config, Hookable, Driver, type KubbHooks, memoryStorage, type Plugin } from '@kubb/core'
 import { createMockedAdapter } from '@kubb/core/mocks'
 import { describe, expect, it, vi } from 'vitest'
 import { Code, File, Schema } from '@kubb/renderer-jsx'
 import { jsx } from '@kubb/renderer-jsx/jsx-runtime'
-import { slot } from './composables.ts'
-import { addGenerator, addMacro, addTemplate, file, from, getResolver, provide, setPrinter, setResolver } from './deprecated.ts'
+import { readResolver, slot } from './composables.ts'
+import { definePrinter } from './printer.ts'
 import { defineTemplate } from './template.ts'
-import { defineExtension, definePlugin, type KitSetupContext } from './extension.ts'
+import { defineExtension } from './extension.ts'
 import { Resolver } from './resolver/resolver.ts'
-import type { PluginType, TemplateContext, PrinterContext } from './types.ts'
+import type { PluginType, PrinterContext } from './types.ts'
 
-type SubtreePrinterOptions = PrinterFactoryOptions<'subtree', { depth: number }, string>
+type SubtreePrinterOptions = PrinterFactoryOptions<'subtree', { depth: number; from: PrinterContext['from'] }, string>
 
 const ref = (name: string) => ast.factory.createSchema({ type: 'ref', name, ref: `#/components/schemas/${name}` })
 
@@ -55,89 +55,71 @@ async function build(plugins: Array<Plugin>, meta?: Parameters<typeof adapter>[0
   return { driver, diagnostics, files: driver.fileManager.files.map((file) => file.path).sort() }
 }
 
+const fileTemplate = defineTemplate({
+  kind: 'Schema',
+  render: (node) => ast.factory.createFile({ path: `gen/${node.name}.ts`, baseName: 'x.ts', sources: [] }),
+})
+
 function examplePlugin(log: Array<string>, include?: Array<{ type: 'tag' | 'schemaName'; pattern: string }>) {
   return defineExtension({
     kind: 'plugin',
     meta: { name: 'plugin-example' },
-    setup(options) {
-      setResolver({ name: (name: string) => `Api${name}` })
-      addMacro({ name: 'suffix', schema: (node: SchemaNode) => ({ ...node, description: 'macro' }) })
-      addGenerator({
-        name: 'example',
-        match: (node: SchemaNode | OperationNode) => !('operationId' in node) || node.operationId !== 'getStore',
-        schema(node: SchemaNode, ctx: TemplateContext) {
-          log.push(`schema:${ctx.resolver.name(node.name ?? '')}:${node.description}`)
-          return [ast.factory.createFile({ path: `gen/${ctx.resolver.name(node.name ?? '')}.ts`, baseName: 'x.ts', sources: [] })]
-        },
-        operation(node: OperationNode) {
-          log.push(`operation:${node.operationId}`)
-          return []
-        },
-        operations(nodes: Array<OperationNode>) {
-          log.push(`operations:${nodes.map((node) => node.operationId).join(',')}`)
-          return []
-        },
-      })
-      if (include) this.setOptions({ ...options, include })
-    },
+    setup: (options) => ({
+      options: include ? { ...options, include } : options,
+      resolver: { name: (name: string) => `Api${name}` },
+      macros: [{ name: 'suffix', schema: (node: SchemaNode) => ({ ...node, description: 'macro' }) }],
+      templates: [
+        defineTemplate({
+          kind: 'Schema',
+          render(node, ctx) {
+            log.push(`schema:${ctx.resolver.name(node.name ?? '')}:${node.description}`)
+            return [ast.factory.createFile({ path: `gen/${ctx.resolver.name(node.name ?? '')}.ts`, baseName: 'x.ts', sources: [] })]
+          },
+        }),
+        defineTemplate({
+          kind: 'Operation',
+          render(node) {
+            log.push(`operation:${node.operationId}`)
+            return []
+          },
+        }),
+        defineTemplate({
+          kind: 'Operations',
+          render({ operations }) {
+            log.push(`operations:${operations.map((node) => node.operationId).join(',')}`)
+            return []
+          },
+        }),
+      ],
+    }),
   })()
 }
 
+function errorsOf(diagnostics: Awaited<ReturnType<typeof build>>['diagnostics']) {
+  return diagnostics.filter((diagnostic) => diagnostic.severity === 'error')
+}
+
 describe('generatorVisitor', () => {
-  it('passes the setup context as this, ctx and useKubb() to a kit plugin setup', async () => {
-    const seen: Array<boolean> = []
-    const plugin = defineExtension({
-      kind: 'plugin',
-      meta: { name: 'plugin-this' },
-      setup(_options, ctx) {
-        seen.push(this === ctx && useKubb() === ctx)
-      },
-      hooks: {
-        'kubb:plugin:setup'(ctx) {
-          seen.push(this === ctx && useKubb() === ctx)
-        },
-      },
-    })
+  it('keeps what setup returns in memo', async () => {
+    const { driver } = await build([examplePlugin([])])
+    const templates = driver.memo.get(slot.templates('plugin-example')) as Array<{ name: string; kind: string }>
 
-    await build([plugin({})])
-
-    expect(seen).toStrictEqual([true, true])
+    expect(templates.map(({ name, kind }) => `${name}:${kind}`)).toStrictEqual([
+      'plugin-example Schema template:Schema',
+      'plugin-example Operation template:Operation',
+      'plugin-example Operations template:Operations',
+    ])
+    expect(readResolver({ name: 'plugin-example', memo: driver.memo }).name('Pet')).toBe('ApiPet')
+    expect(readResolver({ name: 'plugin-missing', memo: driver.memo }).name('Pet')).toBe('pet')
+    expect(readResolver({ name: 'plugin-missing', memo: driver.memo })).toBe(readResolver({ name: 'plugin-missing', memo: driver.memo }))
   })
 
-  it('registers through setup context methods the same as the composables', async () => {
-    const seen: Array<boolean> = []
-    const template = defineTemplate({ kind: 'Schema', render: () => [] })
-    const plugin = defineExtension({
-      kind: 'plugin',
-      meta: { name: 'plugin-methods' },
-      setup(_options, kubb) {
-        kubb.setResolver({ name: (name: string) => `Api${name}` })
-        kubb.addTemplate(template)
-      },
-      hooks: {
-        'kubb:plugin:setup'(ctx) {
-          seen.push(typeof ctx.addMacro === 'function')
-        },
-      },
-    })
-
-    const { driver } = await build([plugin({})])
-
-    expect(seen).toStrictEqual([true])
-    expect(
-      (driver.memo.get(slot.templates('plugin-methods')) as Array<{ name: string; kind: string }>).map(({ name, kind }) => `${name}:${kind}`),
-    ).toStrictEqual(['plugin-methods Schema template:Schema'])
-    expect(getResolver('plugin-methods', driver.memo).name('Pet')).toBe('ApiPet')
-  })
-
-  it('keeps the user options when a kit plugin setup sets none', async () => {
+  it('keeps the user options when setup returns none', async () => {
     const template = defineTemplate({ kind: 'Schema', render: () => [] })
     const plugin = defineExtension<PluginType<'plugin-void', { include?: Array<{ type: 'schemaName'; pattern: string }> }>>({
       kind: 'plugin',
       meta: { name: 'plugin-void' },
-      setup() {
-        addTemplate(template)
-      },
+      setup: () => ({ templates: [template] }),
     })
 
     const { driver } = await build([plugin({ include: [{ type: 'schemaName', pattern: '^Pet$' }] })])
@@ -149,30 +131,20 @@ describe('generatorVisitor', () => {
     })
   })
 
-  it('keeps setup context methods the context already has', () => {
-    const spy = vi.fn()
-    const plugin = defineExtension({
-      kind: 'plugin',
-      meta: { name: 'plugin-mocked' },
-      setup(_options, kubb) {
-        kubb.addTemplate(defineTemplate({ kind: 'Schema', render: () => [] }))
-      },
-    })({})
-    const ctx = { plugin: { name: 'plugin-mocked' }, memo: { set: vi.fn() }, addTemplate: spy } as unknown as KitSetupContext
-
-    plugin.setup?.call(ctx, {}, ctx)
-
-    expect(spy).toHaveBeenCalledOnce()
-    expect(ctx.setResolver).toBeTypeOf('function')
-  })
-
-  it('runs macros, the resolver, match and every generator kind', async () => {
+  it('runs macros, the resolver and every template kind', async () => {
     const log: Array<string> = []
 
     const { diagnostics, files } = await build([examplePlugin(log)])
 
     expect(diagnostics.filter((diagnostic) => diagnostic.severity !== 'info')).toStrictEqual([])
-    expect(log).toStrictEqual(['schema:ApiPet:macro', 'schema:ApiStore:macro', 'schema:ApiUnused:macro', 'operation:getPet', 'operations:getPet,getStore'])
+    expect(log).toStrictEqual([
+      'schema:ApiPet:macro',
+      'schema:ApiStore:macro',
+      'schema:ApiUnused:macro',
+      'operation:getPet',
+      'operation:getStore',
+      'operations:getPet,getStore',
+    ])
     expect(files).toStrictEqual(['gen/ApiPet.ts', 'gen/ApiStore.ts', 'gen/ApiUnused.ts'])
   })
 
@@ -190,24 +162,28 @@ describe('generatorVisitor', () => {
     const plugin = defineExtension({
       kind: 'plugin',
       meta: { name: 'plugin-retag' },
-      setup(options) {
-        addMacro({
-          name: 'retag',
-          operation: (node: OperationNode) => {
-            log.push(`macro:${node.operationId}`)
-            return node.operationId === 'getPet' ? { ...node, tags: ['moved'] } : node
+      setup: (options) => ({
+        options: { ...options, include: [{ type: 'tag', pattern: '^moved$' }] },
+        macros: [
+          {
+            name: 'retag',
+            operation(node: OperationNode) {
+              log.push(`macro:${node.operationId}`)
+              return node.operationId === 'getPet' ? { ...node, tags: ['moved'] } : node
+            },
           },
-        })
-        addGenerator({
-          name: 'retag',
-          schema: (node: SchemaNode) => [ast.factory.createFile({ path: `gen/${node.name}.ts`, baseName: 'x.ts', sources: [] })],
-          operation(node: OperationNode) {
-            log.push(`operation:${node.operationId}:${node.tags.join(',')}`)
-            return []
-          },
-        })
-        this.setOptions({ ...options, include: [{ type: 'tag', pattern: '^moved$' }] })
-      },
+        ],
+        templates: [
+          fileTemplate,
+          defineTemplate({
+            kind: 'Operation',
+            render(node) {
+              log.push(`operation:${node.operationId}:${node.tags.join(',')}`)
+              return []
+            },
+          }),
+        ],
+      }),
     })()
 
     const { files } = await build([plugin])
@@ -221,17 +197,19 @@ describe('generatorVisitor', () => {
     const plugin = defineExtension({
       kind: 'plugin',
       meta: { name: 'plugin-macro-fails' },
-      setup(options) {
-        addMacro({
-          name: 'fails',
-          operation: (node: OperationNode) => {
-            if (node.operationId === 'getPet') throw new Error('retag failed')
-            return node
+      setup: (options) => ({
+        options: { ...options, include: [{ type: 'tag', pattern: '^pet$' }] },
+        macros: [
+          {
+            name: 'fails',
+            operation(node: OperationNode) {
+              if (node.operationId === 'getPet') throw new Error('retag failed')
+              return node
+            },
           },
-        })
-        addTemplate(defineTemplate({ kind: 'Schema', render: () => null }))
-        this.setOptions({ ...options, include: [{ type: 'tag', pattern: '^pet$' }] })
-      },
+        ],
+        templates: [defineTemplate({ kind: 'Schema', render: () => null })],
+      }),
     })()
 
     const { diagnostics } = await build([plugin])
@@ -252,13 +230,10 @@ describe('generatorVisitor', () => {
     const plugin = defineExtension({
       kind: 'plugin',
       meta: { name: 'plugin-referenced' },
-      setup(options) {
-        addGenerator({
-          name: 'referenced',
-          schema: (node: SchemaNode) => [ast.factory.createFile({ path: `gen/${node.name}.ts`, baseName: 'x.ts', sources: [] })],
-        })
-        this.setOptions({ ...options, include: [{ type: 'schemaName', pattern: '^Pet$' }], exclude: [{ type: 'schemaName', pattern: '^Unused$' }] })
-      },
+      setup: (options) => ({
+        options: { ...options, include: [{ type: 'schemaName', pattern: '^Pet$' }], exclude: [{ type: 'schemaName', pattern: '^Unused$' }] },
+        templates: [fileTemplate],
+      }),
     })()
 
     const { files } = await build([plugin])
@@ -270,18 +245,17 @@ describe('generatorVisitor', () => {
     const plugin = defineExtension({
       kind: 'plugin',
       meta: { name: 'plugin-macro-ref' },
-      setup(options) {
-        addMacro({
-          name: 'link',
-          schema: (node: SchemaNode) =>
-            node.name === 'Store' ? { ...node, properties: [ast.factory.createProperty({ name: 'unused', required: false, schema: ref('Unused') })] } : node,
-        })
-        addGenerator({
-          name: 'macro-ref',
-          schema: (node: SchemaNode) => [ast.factory.createFile({ path: `gen/${node.name}.ts`, baseName: 'x.ts', sources: [] })],
-        })
-        this.setOptions({ ...options, include: [{ type: 'schemaName', pattern: '^Pet$' }] })
-      },
+      setup: (options) => ({
+        options: { ...options, include: [{ type: 'schemaName', pattern: '^Pet$' }] },
+        macros: [
+          {
+            name: 'link',
+            schema: (node: SchemaNode) =>
+              node.name === 'Store' ? { ...node, properties: [ast.factory.createProperty({ name: 'unused', required: false, schema: ref('Unused') })] } : node,
+          },
+        ],
+        templates: [fileTemplate],
+      }),
     })()
 
     const { files } = await build([plugin])
@@ -294,13 +268,7 @@ describe('generatorVisitor', () => {
       const plugin = defineExtension({
         kind: 'plugin',
         meta: { name: 'plugin-exclude' },
-        setup(options) {
-          addGenerator({
-            name: 'exclude',
-            schema: (node: SchemaNode) => [ast.factory.createFile({ path: `gen/${node.name}.ts`, baseName: 'x.ts', sources: [] })],
-          })
-          this.setOptions({ ...options, exclude: [{ type: 'schemaName', pattern }] })
-        },
+        setup: (options) => ({ options: { ...options, exclude: [{ type: 'schemaName', pattern }] }, templates: [fileTemplate] }),
       })()
       return (await build([plugin])).files
     }
@@ -309,36 +277,27 @@ describe('generatorVisitor', () => {
     expect(await filesFor('^Store$')).toStrictEqual(['gen/Pet.ts', 'gen/Unused.ts'])
   })
 
-  it('keeps one template per generator handler and the resolver in memo', async () => {
-    const { driver } = await build([examplePlugin([])])
-
-    expect(driver.memo.get(slot.templates('plugin-example'))).toHaveLength(3)
-    expect(getResolver('plugin-example', driver.memo).name('Pet')).toBe('ApiPet')
-    expect(getResolver('plugin-missing', driver.memo).name('Pet')).toBe('pet')
-    expect(getResolver('plugin-missing', driver.memo)).toBe(getResolver('plugin-missing', driver.memo))
-  })
-
-  it('reads the running hook memo in getResolver(name) inside a generator and kubb:plugins:end', async () => {
+  it('reads the resolver of another plugin with ctx.getResolver in a template and kubb:plugins:end', async () => {
     const seen: Array<string> = []
     const reader = defineExtension({
       kind: 'plugin',
       meta: { name: 'plugin-reader' },
       hooks: {
-        'kubb:plugins:end'() {
-          seen.push(`end:${getResolver('plugin-example').name('Pet')}`)
+        'kubb:plugins:end'(_payload, ctx) {
+          seen.push(`end:${ctx.getResolver('plugin-example').name('Pet')}`)
         },
       },
-      setup() {
-        addTemplate(
+      setup: () => ({
+        templates: [
           defineTemplate({
             kind: 'Schema',
-            render(node) {
-              if (node.name === 'Pet') seen.push(`schema:${getResolver('plugin-example').name('Pet')}`)
+            render(node, ctx) {
+              if (node.name === 'Pet') seen.push(`schema:${ctx.getResolver('plugin-example').name('Pet')}`)
               return null
             },
           }),
-        )
-      },
+        ],
+      }),
     })()
 
     await build([examplePlugin([]), reader])
@@ -346,21 +305,21 @@ describe('generatorVisitor', () => {
     expect(seen).toStrictEqual(['schema:ApiPet', 'end:ApiPet'])
   })
 
-  it('throws KUBB_PLUGIN_NOT_FOUND from getResolver(name) for a plugin the config does not have', async () => {
+  it('throws KUBB_PLUGIN_NOT_FOUND from ctx.getResolver(name) for a plugin the config does not have', async () => {
     const reader = defineExtension({
       kind: 'plugin',
       meta: { name: 'plugin-typo' },
-      setup() {
-        addTemplate(
+      setup: () => ({
+        templates: [
           defineTemplate({
             kind: 'Schema',
-            render() {
-              getResolver('plugin-exampel')
+            render(_node, ctx) {
+              ctx.getResolver('plugin-exampel')
               return null
             },
           }),
-        )
-      },
+        ],
+      }),
     })()
 
     const { diagnostics } = await build([examplePlugin([]), reader])
@@ -368,58 +327,12 @@ describe('generatorVisitor', () => {
     expect(diagnostics).toContainEqual(expect.objectContaining({ code: 'KUBB_PLUGIN_NOT_FOUND', message: expect.stringContaining('plugin-exampel') }))
   })
 
-  it('gives a setup that reads a provided name before its provider the default resolver, without failing', async () => {
-    const seen: Array<string> = []
-    const early = defineExtension({
-      kind: 'plugin',
-      meta: { name: 'plugin-early-reader' },
-      setup() {
-        seen.push((getResolver('shared-types' as never) as Resolver).pluginName)
-      },
-    })()
-    const provider = defineExtension({
-      kind: 'plugin',
-      meta: { name: 'plugin-provider' },
-      setup() {
-        provide('shared-types' as never, (() => new Resolver({ pluginName: 'plugin-provider' })) as never)
-      },
-    })()
-
-    const { diagnostics } = await build([early, provider])
-
-    expect(seen).toStrictEqual(['shared-types'])
-    expect(diagnostics.filter((diagnostic) => diagnostic.severity === 'error')).toStrictEqual([])
-  })
-
-  it('throws KUBB_PLUGIN_NOT_FOUND after setup for a name that setup already cached a default resolver for', async () => {
-    const reader = defineExtension({
-      kind: 'plugin',
-      meta: { name: 'plugin-ghost-reader' },
-      setup() {
-        getResolver('plugin-ghost')
-        addTemplate(
-          defineTemplate({
-            kind: 'Schema',
-            render() {
-              getResolver('plugin-ghost')
-              return null
-            },
-          }),
-        )
-      },
-    })()
-
-    const { diagnostics } = await build([examplePlugin([]), reader])
-
-    expect(diagnostics).toContainEqual(expect.objectContaining({ code: 'KUBB_PLUGIN_NOT_FOUND', message: expect.stringContaining('plugin-ghost') }))
-  })
-
-  it('warns when setResolver replaces a default resolver another plugin already read', async () => {
+  it('warns when the resolver of a plugin replaces a default resolver already read from memo', async () => {
     const early = defineExtension({
       kind: 'plugin',
       meta: { name: 'plugin-early' },
-      setup() {
-        getResolver('plugin-example')
+      setup(_options, ctx) {
+        readResolver({ name: 'plugin-example', memo: ctx.memo })
       },
     })()
 
@@ -430,75 +343,13 @@ describe('generatorVisitor', () => {
     )
   })
 
-  it("runs templates of a plugin defined with kit's definePlugin", async () => {
-    const log: Array<string> = []
-    const plugin = definePlugin({
-      meta: { name: 'plugin-define' },
-      setup() {
-        addTemplate(
-          defineTemplate({
-            kind: 'Schema',
-            render(node) {
-              log.push(node.name ?? '')
-              return []
-            },
-          }),
-        )
-      },
-    })()
-
-    await build([plugin])
-
-    expect(log).toStrictEqual(['Pet', 'Store', 'Unused'])
-  })
-
-  it('rejects kit composables in a plugin defined with core defineExtension', async () => {
-    const plugin = coreDefineExtension({
-      kind: 'plugin',
-      meta: { name: 'plugin-core' },
-      setup() {
-        addTemplate(defineTemplate({ kind: 'Schema', render: () => null }))
-      },
-    })()
-
-    const { diagnostics } = await build([plugin])
-
-    expect(diagnostics).toContainEqual(
-      expect.objectContaining({ severity: 'error', message: expect.stringContaining('`addTemplate()` was called for plugin "plugin-core"') }),
-    )
-  })
-
-  it('rejects a setup-only kit composable inside a template', async () => {
-    const plugin = defineExtension({
-      kind: 'plugin',
-      meta: { name: 'plugin-late' },
-      setup() {
-        addTemplate(
-          defineTemplate({
-            kind: 'Schema',
-            render() {
-              addTemplate(defineTemplate({ kind: 'Schema', render: () => null }))
-              return null
-            },
-          }),
-        )
-      },
-    })()
-
-    const { diagnostics } = await build([plugin])
-
-    expect(diagnostics).toContainEqual(
-      expect.objectContaining({ severity: 'error', message: expect.stringContaining('`addTemplate()` runs only in `setup` or `kubb:plugin:setup`') }),
-    )
-  })
-
   it('runs a plugin visit hook after the kit visitor', async () => {
     const log: Array<string> = []
     const plugin = defineExtension({
       kind: 'plugin',
       meta: { name: 'plugin-own' },
-      setup() {
-        addTemplate(
+      setup: () => ({
+        templates: [
           defineTemplate({
             kind: 'Schema',
             render(node) {
@@ -506,8 +357,8 @@ describe('generatorVisitor', () => {
               return []
             },
           }),
-        )
-      },
+        ],
+      }),
       hooks: {
         'kubb:plugin:visit:schema'(node) {
           log.push(`hook:${node.name}`)
@@ -520,20 +371,18 @@ describe('generatorVisitor', () => {
     expect(log.slice(0, 2)).toStrictEqual(['template:Pet', 'hook:Pet'])
   })
 
-  it('tags the memo resolver of a plugin without generators', async () => {
+  it('tags the memo resolver of a plugin without templates', async () => {
     const setTags = vi.spyOn(Resolver.prototype, 'setTags')
     const tags = [{ name: 'pet', parent: 'animals' }]
     const plugin = defineExtension({
       kind: 'plugin',
       meta: { name: 'plugin-tags' },
-      setup() {
-        setResolver({ name: (name: string) => name })
-      },
+      setup: () => ({ options: {}, resolver: { name: (name: string) => name } }),
     })()
 
     const { driver } = await build([plugin], { tags })
 
-    expect(setTags.mock.contexts).toContain(getResolver('plugin-tags', driver.memo))
+    expect(setTags.mock.contexts).toContain(readResolver({ name: 'plugin-tags', memo: driver.memo }))
     expect(setTags).toHaveBeenCalledWith(tags)
     setTags.mockRestore()
   })
@@ -544,13 +393,14 @@ describe('generatorVisitor', () => {
     const plugin = defineExtension({
       kind: 'plugin',
       meta: { name: 'plugin-printer' },
-      setup(options) {
-        setPrinter((ctx) => {
+      setup: (options) => ({
+        options: { ...options, override: [{ type: 'schemaName', pattern: '^Pet$', options: { label: 'pet' } }] },
+        printer(ctx) {
           const printer = { label: (ctx.options as { label?: string }).label }
           built.push(printer)
           return printer
-        })
-        addTemplate(
+        },
+        templates: [
           defineTemplate({
             kind: 'Schema',
             render(node, ctx) {
@@ -558,9 +408,8 @@ describe('generatorVisitor', () => {
               return null
             },
           }),
-        )
-        this.setOptions({ ...options, override: [{ type: 'schemaName', pattern: '^Pet$', options: { label: 'pet' } }] })
-      },
+        ],
+      }),
     })()
 
     await build([plugin])
@@ -573,108 +422,86 @@ describe('generatorVisitor', () => {
     ])
   })
 
-  it('runs generators, the printer factory, kubb:generate:* listeners and own visit hooks with this === ctx === useKubb()', async () => {
+  it('fires kubb:generate:* after the templates of each kind, with the template context', async () => {
     const seen: Array<string> = []
-    const check = (label: string, self: unknown, ctx: unknown) => {
-      if (self === ctx && useKubb() === ctx) seen.push(label)
-    }
+    const contexts: Array<unknown> = []
     const plugin = defineExtension({
       kind: 'plugin',
       meta: { name: 'plugin-context' },
       hooks: {
-        'kubb:generate:schema'(_node, ctx) {
-          if (ctx.plugin.name === 'plugin-context') check('generate:schema', this, ctx)
+        'kubb:generate:schema'(node, ctx) {
+          if (node.name !== 'Pet') return
+          seen.push('generate:schema')
+          contexts.push(ctx)
         },
-        'kubb:plugin:visit:end'(ctx) {
-          check('visit:end', this, ctx)
+        'kubb:generate:operation'(node) {
+          if (node.operationId === 'getPet') seen.push('generate:operation')
+        },
+        'kubb:generate:operations'(nodes) {
+          seen.push(`generate:operations:${nodes.length}`)
+        },
+        'kubb:plugin:visit:end'() {
+          seen.push('visit:end')
         },
       },
-      setup() {
-        setPrinter(function (this: PrinterContext, ctx) {
-          check('printer', this, ctx)
-          return {}
-        })
-        addGenerator({
-          name: 'context',
-          match(node, ctx) {
-            if (('name' in node && node.name === 'Pet') || ('operationId' in node && node.operationId === 'getPet')) check('match', this, ctx)
-            return true
-          },
-          schema(node, ctx) {
-            if (node.name === 'Pet') check('schema', this, ctx)
-            return null
-          },
-          operation(node, ctx) {
-            if (node.operationId === 'getPet') check('operation', this, ctx)
-            return null
-          },
-          operations(_nodes, ctx) {
-            check('operations', this, ctx)
-            return null
-          },
-        })
-      },
+      setup: () => ({
+        templates: [
+          defineTemplate({
+            kind: 'Schema',
+            render(node, ctx) {
+              if (node.name !== 'Pet') return null
+              seen.push('schema')
+              contexts.push(ctx)
+              return null
+            },
+          }),
+          defineTemplate({ kind: 'Operation', render: () => null }),
+          defineTemplate({ kind: 'Operations', render: () => null }),
+        ],
+      }),
     })()
 
     const { diagnostics } = await build([plugin])
 
-    expect(diagnostics.filter((diagnostic) => diagnostic.severity === 'error')).toStrictEqual([])
-    expect(seen).toStrictEqual([
-      'printer',
-      'match',
-      'schema',
-      'generate:schema',
-      'generate:schema',
-      'generate:schema',
-      'match',
-      'operation',
-      'operations',
-      'visit:end',
-    ])
+    expect(errorsOf(diagnostics)).toStrictEqual([])
+    expect(seen).toStrictEqual(['schema', 'generate:schema', 'generate:operation', 'generate:operations:2', 'visit:end'])
+    expect(contexts[0]).toBe(contexts[1])
   })
 
-  it('gives templates the same file and from through ctx, this and the composables', async () => {
-    const paths: Array<Array<string>> = []
-    const imports: Array<Array<string | undefined>> = []
+  it('points ctx.file and ctx.from at the same file', async () => {
+    const paths: Array<[string, string | undefined]> = []
     const plugin = defineExtension({
       kind: 'plugin',
       meta: { name: 'plugin-file' },
-      setup() {
-        addTemplate(
+      setup: () => ({
+        templates: [
           defineTemplate({
             kind: 'Schema',
             render(node, ctx) {
-              paths.push([ctx.file(node).path, this.file(node).path, file(node).path])
-              imports.push([ctx.from().resolver.name(node.name!).import?.path, from().resolver.name(node.name!).import?.path])
+              paths.push([ctx.file(node).path, ctx.from().resolver.name(node.name!).import?.path])
               return null
             },
           }),
-        )
-      },
+        ],
+      }),
     })({ output: { path: 'models', mode: 'directory' } })
 
     await build([plugin])
 
     expect(paths).toHaveLength(3)
-    for (const [fromCtx, fromThis, fromComposable] of paths) {
-      expect(fromThis).toBe(fromCtx)
-      expect(fromComposable).toBe(fromCtx)
-      expect(fromCtx).toContain('models')
-    }
-    expect(imports).toHaveLength(3)
-    for (const [fromCtx, fromComposable] of imports) {
-      expect(fromCtx).toContain('models')
-      expect(fromComposable).toBe(fromCtx)
+    for (const [file, from] of paths) {
+      expect(file).toContain('models')
+      expect(from).toBe(file)
     }
   })
 
-  it('leaves ctx.printer undefined without setPrinter', async () => {
+  it('leaves ctx.printer undefined without a printer', async () => {
     const printers: Array<unknown> = []
     const plugin = defineExtension({
       kind: 'plugin',
       meta: { name: 'plugin-no-printer' },
-      setup() {
-        addTemplate(
+      setup: () => ({
+        templates: [
           defineTemplate({
             kind: 'Schema',
             render(_node, ctx) {
@@ -682,8 +509,8 @@ describe('generatorVisitor', () => {
               return null
             },
           }),
-        )
-      },
+        ],
+      }),
     })()
 
     await build([plugin])
@@ -691,9 +518,9 @@ describe('generatorVisitor', () => {
     expect(printers).toStrictEqual([undefined, undefined, undefined])
   })
 
-  it('gives printer handlers from() and passes transform options to the whole subtree', async () => {
+  it('gives printer handlers ctx.from and passes transform options to the whole subtree', async () => {
     const seen: Array<string> = []
-    const printer = createPrinter<SubtreePrinterOptions>((options) => ({
+    const printer = definePrinter<SubtreePrinterOptions>((options) => ({
       name: 'subtree',
       options,
       nodes: {
@@ -701,7 +528,7 @@ describe('generatorVisitor', () => {
           return node.properties.map((property) => ctx!.transform(property.schema, { depth: this.options.depth + 1 })).join(',')
         },
         ref(node) {
-          const ref = from().resolver.name(node.name ?? '')
+          const ref = this.options.from().resolver.name(node.name ?? '')
           seen.push(`${ref.name}:${this.options.depth}:${ref.import ? 'import' : 'none'}`)
           return ref.name
         },
@@ -710,10 +537,10 @@ describe('generatorVisitor', () => {
     const plugin = defineExtension({
       kind: 'plugin',
       meta: { name: 'plugin-subtree' },
-      setup() {
-        setResolver({ name: (name: string) => `Api${name}` })
-        setPrinter(() => printer({ depth: 0 }))
-        addTemplate(
+      setup: () => ({
+        resolver: { name: (name: string) => `Api${name}` },
+        printer: ({ from }) => printer({ depth: 0, from }),
+        templates: [
           defineTemplate({
             kind: 'Schema',
             render(node, ctx) {
@@ -721,20 +548,20 @@ describe('generatorVisitor', () => {
               return null
             },
           }),
-        )
-      },
+        ],
+      }),
     })()
 
     const { diagnostics } = await build([plugin])
 
-    expect(diagnostics.filter((diagnostic) => diagnostic.severity === 'error')).toStrictEqual([])
+    expect(errorsOf(diagnostics)).toStrictEqual([])
     expect(seen).toStrictEqual(['ApiStore:1:import'])
   })
 
   it('gives a printer ctx.from() while JSX renders, and every hook ctx.getResolver(), without a warning', async () => {
     const seen: Array<string> = []
     type RefPrinterOptions = PrinterFactoryOptions<'refs', Pick<PrinterContext, 'from'>, string>
-    const printer = createPrinter<RefPrinterOptions>((options) => ({
+    const printer = definePrinter<RefPrinterOptions>((options) => ({
       name: 'refs',
       options,
       nodes: {
@@ -766,9 +593,6 @@ describe('generatorVisitor', () => {
         ],
       }),
       hooks: {
-        'kubb:setup:end'() {
-          seen.push('setup:end')
-        },
         'kubb:build:start'(_payload, ctx) {
           seen.push(ctx.getResolver('plugin-refs').name('Start'))
         },
@@ -783,12 +607,9 @@ describe('generatorVisitor', () => {
 
     const { diagnostics, driver } = await build([plugin])
     const pet = driver.fileManager.files.find((file) => file.path.endsWith('pet.ts'))
-    // Kubb before 5.45.0 passes no `ctx`, so a hook that does not read it keeps working there.
-    const withoutContext = plugin.hooks?.['kubb:setup:end'] as (() => void) | undefined
-    withoutContext?.()
 
     expect(diagnostics.filter((diagnostic) => diagnostic.severity !== 'info')).toStrictEqual([])
-    expect(seen).toStrictEqual(['ApiStart', expect.stringMatching(/^Pet: ApiStore from .*gen\/store\.ts$/), 'ApiPet', 'ApiEnd3', 'setup:end'])
+    expect(seen).toStrictEqual(['ApiStart', expect.stringMatching(/^Pet: ApiStore from .*gen\/store\.ts$/), 'ApiPet', 'ApiEnd3'])
     // With the file as its `root`, the import is written relative to it.
     expect(pet?.imports).toEqual([expect.objectContaining({ path: expect.stringMatching(/gen\/store\.ts$/), root: pet?.path })])
   })
@@ -798,9 +619,7 @@ describe('generatorVisitor', () => {
       const plugin = defineExtension({
         kind: 'plugin',
         meta: { name: 'plugin-label' },
-        setup() {
-          addTemplate(defineTemplate({ kind: 'Schema', render: () => 'export type Pet = {}' }))
-        },
+        setup: () => ({ templates: [defineTemplate({ kind: 'Schema', render: () => 'export type Pet = {}' })] }),
       })()
 
       const { diagnostics } = await build([plugin])
@@ -823,9 +642,7 @@ describe('generatorVisitor', () => {
       const plugin = defineExtension({
         kind: 'plugin',
         meta: { name: 'plugin-class-template' },
-        setup() {
-          addTemplate(new PetTemplate())
-        },
+        setup: () => ({ templates: [new PetTemplate()] }),
       })()
 
       const { files } = await build([plugin])
@@ -833,18 +650,18 @@ describe('generatorVisitor', () => {
       expect(files).toStrictEqual(['gen/Pet.ts'])
     })
 
-    it('writes JSX and AST files from templates, after the generators registered before them', async () => {
+    it('writes JSX and AST files from templates, in the order setup returns them', async () => {
       const log: Array<string> = []
       const plugin = defineExtension({
         kind: 'plugin',
         meta: { name: 'plugin-templates' },
-        setup() {
-          addGenerator({ name: 'legacy', schema: (node: SchemaNode) => (log.push(`generator:${node.name}`), null) })
-          addTemplate(
+        setup: () => ({
+          templates: [
+            defineTemplate({ kind: 'Schema', render: (node) => (log.push(`first:${node.name}`), null) }),
             defineTemplate({
               kind: 'Schema',
               render(node) {
-                log.push(`schema:${node.name}`)
+                log.push(`second:${node.name}`)
                 return jsx(File, {
                   baseName: `${node.name}.ts`,
                   path: `gen/${node.name}.ts`,
@@ -852,68 +669,24 @@ describe('generatorVisitor', () => {
                 })
               },
             }),
-          )
-          addTemplate(
             defineTemplate({
               kind: 'Operation',
               render: (node) => ast.factory.createFile({ baseName: `${node.operationId}.ts`, path: `gen/${node.operationId}.ts`, sources: [] }),
             }),
-          )
-          addTemplate(
             defineTemplate({
               kind: 'Operations',
               render: (node) =>
                 [ast.factory.createFile({ baseName: 'index.ts', path: 'gen/index.ts', sources: [] })].filter(() => node.operations.length === 2),
             }),
-          )
-        },
+          ],
+        }),
       })()
 
       const { files, diagnostics } = await build([plugin])
 
       expect(diagnostics.filter((diagnostic) => diagnostic.severity !== 'info')).toStrictEqual([])
-      expect(log.slice(0, 2)).toStrictEqual(['generator:Pet', 'schema:Pet'])
+      expect(log.slice(0, 2)).toStrictEqual(['first:Pet', 'second:Pet'])
       expect(files).toStrictEqual(['gen/Pet.ts', 'gen/Store.ts', 'gen/Unused.ts', 'gen/getPet.ts', 'gen/getStore.ts', 'gen/index.ts'])
-    })
-  })
-
-  describe('deprecated renderer', () => {
-    it('writes JSX from a generator with renderer: null', async () => {
-      const plugin = defineExtension({
-        kind: 'plugin',
-        meta: { name: 'plugin-renderer' },
-        setup() {
-          addGenerator({ name: 'jsx', renderer: null, schema: (node) => jsx(File, { baseName: `${node.name}.ts`, path: `gen/${node.name}.ts` }) })
-        },
-      })()
-
-      const { files } = await build([plugin])
-
-      expect(files).toContain('gen/Pet.ts')
-    })
-
-    it('keeps the files of a custom renderer that empties them on dispose', async () => {
-      const renderer = () => {
-        const files: Array<FileNode> = []
-        return {
-          async render(name: unknown) {
-            files.push(ast.factory.createFile({ baseName: `${name as string}.txt`, path: `gen/${name as string}.txt`, sources: [] }))
-          },
-          files,
-          [Symbol.dispose]: () => void files.splice(0),
-        }
-      }
-      const plugin = defineExtension({
-        kind: 'plugin',
-        meta: { name: 'plugin-renderer' },
-        setup() {
-          addTemplate(defineTemplate({ kind: 'Schema', render: (node) => node.name }), { renderer })
-        },
-      })()
-
-      const { files } = await build([plugin])
-
-      expect(files).toContain('gen/Pet.txt')
     })
   })
 

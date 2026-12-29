@@ -4,13 +4,6 @@ import type { Key, KubbReactElement, KubbReactNode } from '../../types.ts'
 export type ConstProps = Omit<ast.ConstNode, 'kind' | 'nodes'> & {
   key?: Key
   /**
-   * Lets importing files use the body in place of the name. Read when the declaration sits directly in a `File` that sets `inline`,
-   * or, without it, when every source in that file is inline.
-   *
-   * @deprecated Set `inline` on the `File`. Removed in Kubb v6.
-   */
-  inline?: boolean
-  /**
    * Child nodes rendered as the initializer expression of the constant.
    */
   children?: KubbReactNode

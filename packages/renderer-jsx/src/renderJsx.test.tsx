@@ -8,7 +8,6 @@ import { Schema } from './components/Schema.tsx'
 import { Code } from './components/Code.tsx'
 import { Raw } from './components/Raw.tsx'
 import { Origin } from './components/Origin.tsx'
-import { jsxRenderer } from './jsxRenderer.ts'
 import { renderJsx } from './renderJsx.ts'
 import type { KubbReactElement } from './types.ts'
 
@@ -27,7 +26,7 @@ describe('renderJsx', () => {
     const [type, key, seed] = files[0]!.sources
     expect(type).toMatchObject({ name: 'petSchema', export: true })
     expect(key).toMatchObject({ name: 'petKey', export: false })
-    expect(seed).toMatchObject({ name: 'seed', export: false, isTypeOnly: false })
+    expect(seed).toMatchObject({ name: 'seed', export: false, space: 'value' })
     expect(ast.node.getText(seed!.nodes)).toBe('faker.seed(1)')
   })
 
@@ -55,7 +54,7 @@ describe('renderJsx', () => {
   it('maps Function, Function.Arrow, and Const props onto code nodes', () => {
     const files = renderJsx(
       <File baseName="client.ts" path="src/client.ts">
-        <File.Source name="getPet" isExportable>
+        <Code name="getPet" export>
           <Function
             export
             default={false}
@@ -74,7 +73,7 @@ describe('renderJsx', () => {
           <Const export name="BASE_URL" type="string" asConst JSDoc={null}>
             {'"https://api.example.com"'}
           </Const>
-        </File.Source>
+        </Code>
       </File>,
     )
 
@@ -116,33 +115,21 @@ describe('renderJsx', () => {
     ])
   })
 
-  it('emits a Break node when a br element appears inside File.Source', () => {
+  it('emits a Break node when a br element appears inside Code', () => {
     const files = renderJsx(
       <File baseName="a.ts" path="src/a.ts">
-        <File.Source>
+        <Code name="a">
           {'const a = 1'}
           <br />
           {'const b = 2'}
-        </File.Source>
+        </Code>
       </File>,
     )
 
     expect(files[0]?.sources[0]?.nodes).toStrictEqual([{ kind: 'Text', value: 'const a = 1' }, { kind: 'Break' }, { kind: 'Text', value: 'const b = 2' }])
   })
 
-  it('keeps the pointer a File.Source carries back to the input', () => {
-    const files = renderJsx(
-      <File baseName="pet.ts" path="src/pet.ts">
-        <File.Source name="Pet" pointer="#/components/schemas/Pet" isExportable>
-          {'export type Pet = { id: number }'}
-        </File.Source>
-      </File>,
-    )
-
-    expect(files[0]?.sources[0]).toMatchObject({ name: 'Pet', pointer: '#/components/schemas/Pet' })
-  })
-
-  it('throws when text appears outside File.Source', () => {
+  it('throws when text appears outside Code and Raw', () => {
     expect(() =>
       renderJsx(
         <File baseName="bad.ts" path="src/bad.ts">
@@ -195,20 +182,20 @@ describe('renderJsx', () => {
   })
 })
 
-describe('File.Source', () => {
+describe('Code as a source', () => {
   it('returns a Source node with the block attributes and text children', () => {
     const files = renderJsx(
       <File baseName="models.ts" path="src/models.ts">
-        <File.Source name="Pet" isExportable isIndexable isTypeOnly>
+        <Code name="Pet" export space="type">
           {'export type Pet = { id: number }'}
-        </File.Source>
+        </Code>
       </File>,
     )
 
     expect(files[0]?.sources[0]).toStrictEqual({
       kind: 'Source',
       name: 'Pet',
-      isTypeOnly: true,
+      space: 'type',
       export: true,
       nodes: [{ kind: 'Text', value: 'export type Pet = { id: number }' }],
     })
@@ -238,29 +225,17 @@ describe('File.Import', () => {
   it('returns an Import node with the import attributes', () => {
     const files = renderJsx(
       <File baseName="client.ts" path="src/client.ts">
-        <File.Import name={['Pet']} path="./models/pet" isTypeOnly root="/src" />
-        <File.Source>{'const p: Pet = {}'}</File.Source>
+        <File.Import names={[{ name: 'Pet', space: 'type' }]} path="./models/pet" root="/src" />
+        <Code name="p">{'const p: Pet = {}'}</Code>
       </File>,
     )
 
     expect(files[0]?.imports[0]).toStrictEqual({
       kind: 'Import',
-      name: ['Pet'],
+      names: [{ name: 'Pet', space: 'type' }],
       path: './models/pet',
       root: '/src',
-      isTypeOnly: true,
-      isNameSpace: false,
     })
-  })
-
-  it('keeps names and fills in the deprecated fields', () => {
-    const files = renderJsx(
-      <File baseName="client.ts" path="src/client.ts">
-        <File.Import names={[{ name: '*', alias: 'z', space: 'value' }]} path="zod" />
-      </File>,
-    )
-
-    expect(files[0]?.imports[0]).toMatchObject({ names: [{ name: '*', alias: 'z', space: 'value' }], name: 'z', isNameSpace: true, isTypeOnly: false })
   })
 })
 
@@ -277,7 +252,7 @@ describe('Code', () => {
     expect(ast.file.getSpace(files[0]!.sources[0]!)).toBe('type')
   })
 
-  it('infers the space from a Type child when neither space nor isTypeOnly is set', () => {
+  it('infers the space from a Type child when space is not set', () => {
     const files = renderJsx(
       <File baseName="pet.ts" path="src/pet.ts">
         <Code name="Pet" export>
@@ -296,36 +271,34 @@ describe('File.Export', () => {
   it('returns an Export node with the export attributes', () => {
     const files = renderJsx(
       <File baseName="index.ts" path="src/index.ts">
-        <File.Export name={['Pet']} path="./models/pet" isTypeOnly asAlias />
-        <File.Source>{'// barrel'}</File.Source>
+        <File.Export names={[{ name: 'Pet', space: 'type' }]} path="./models/pet" />
+        <Raw>{'// barrel'}</Raw>
       </File>,
     )
 
     expect(files[0]?.exports[0]).toStrictEqual({
       kind: 'Export',
-      name: ['Pet'],
+      names: [{ name: 'Pet', space: 'type' }],
       path: './models/pet',
-      isTypeOnly: true,
-      asAlias: true,
     })
   })
 
   it('registers a declaration placed directly under a file as its own source', () => {
     const wrapped = renderJsx(
       <File baseName="pet.ts" path="src/pet.ts">
-        <File.Source name="petSchema" isExportable isIndexable>
+        <Code name="petSchema" export>
           <Const export name="petSchema">
             {'z.object({})'}
           </Const>
-        </File.Source>
-        <File.Source name="Pet" isExportable isIndexable isTypeOnly>
+        </Code>
+        <Code name="Pet" export space="type">
           <Type export name="Pet">
             {'z.infer<typeof petSchema>'}
           </Type>
-        </File.Source>
-        <File.Source name="helper">
+        </Code>
+        <Code name="helper">
           <Function name="helper">{'return 1'}</Function>
-        </File.Source>
+        </Code>
       </File>,
     )
 
@@ -349,7 +322,7 @@ describe('File.Export', () => {
     const collected: Array<ast.ImportNode> = []
     const print = (node: ast.SchemaNode) => {
       if (node.type !== 'string') return null
-      collected.push(ast.factory.createImport({ name: 'z', path: 'zod', isNameSpace: true }))
+      collected.push(ast.factory.createImport({ names: [{ name: '*', alias: 'z' }], path: 'zod' }))
       return 'z.string()'
     }
     const printer: ast.Printer<P> = { name: 'zod', options: {}, transform: print, print, with: () => printer, drainImports: () => collected.splice(0) }
@@ -370,34 +343,13 @@ describe('File.Export', () => {
     )
 
     const file = files[0]!
-    expect(file.imports).toMatchObject([{ kind: 'Import', name: 'z', path: 'zod', isNameSpace: true }])
+    expect(file.imports).toMatchObject([{ kind: 'Import', names: [{ name: '*', alias: 'z' }], path: 'zod' }])
     expect(file.sources).toHaveLength(1)
     expect(file.sources[0]).toMatchObject({
       name: 'nameSchema',
       export: true,
       nodes: [{ kind: 'Const', nodes: [{ kind: 'Text', value: 'z.string()' }] }],
     })
-  })
-
-  it('keeps a deprecated isTypeOnly a printer sets over an import built with names', () => {
-    type P = ast.PrinterFactoryOptions<'zod', object, string>
-    const pet = ast.factory.createImport({ names: [{ name: 'Pet' }], path: './Pet.ts' })
-    const collected: Array<ast.ImportNode> = []
-    const print = () => {
-      collected.push({ ...pet, isTypeOnly: true })
-      return 'z.custom<Pet>()'
-    }
-    const printer: ast.Printer<P> = { name: 'zod', options: {}, transform: print, print, with: () => printer, drainImports: () => collected.splice(0) }
-
-    const files = renderJsx(
-      <File baseName="pet.ts" path="src/pet.ts">
-        <Schema node={ast.factory.createSchema({ type: 'string' })} printer={printer}>
-          {(code) => <Const name="petSchema">{code}</Const>}
-        </Schema>
-      </File>,
-    )
-
-    expect(files[0]!.imports).toMatchObject([{ names: [{ name: 'Pet', space: 'type' }], path: './Pet.ts' }])
   })
 
   it('marks a bare default export with export and default', () => {
@@ -422,30 +374,5 @@ describe('File.Export', () => {
     )
 
     expect(files[0]).toMatchObject({ inline: true })
-  })
-
-  it('uses the body of an inline declaration as its expression', () => {
-    const files = renderJsx(
-      <File baseName="pet.ts" path="src/pet.ts">
-        <Type export name="Pet" inline>
-          {'{ id: number }'}
-        </Type>
-      </File>,
-    )
-
-    const [source] = files[0]!.sources
-    expect(source).toMatchObject({ name: 'Pet', inline: { expression: '{ id: number }' }, isTypeOnly: true })
-    expect(source!.nodes?.[0]).not.toHaveProperty('inline')
-  })
-})
-
-describe('jsxRenderer', () => {
-  it('collects the files of every render call', async () => {
-    const renderer = jsxRenderer()
-
-    await renderer.render(<File baseName="a.ts" path="src/a.ts" />)
-    await renderer.render(<File baseName="b.ts" path="src/b.ts" />)
-
-    expect(renderer.files.map((file) => file.baseName)).toStrictEqual(['a.ts', 'b.ts'])
   })
 })

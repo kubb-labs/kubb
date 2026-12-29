@@ -1,4 +1,4 @@
-import { nodeKinds } from '../constants.ts'
+import { nodeKinds, refTarget } from '../constants.ts'
 import type { BaseNode, DistributiveOmit } from './base.ts'
 import type { ExternalDocs } from './input.ts'
 import type { PropertyNode } from './property.ts'
@@ -165,14 +165,6 @@ export type ObjectSchemaNode = SchemaNodeBase & {
    * Maximum number of properties allowed.
    */
   max?: number
-  /**
-   * @deprecated Use `min`. Removed in Kubb v6.
-   */
-  minProperties?: number
-  /**
-   * @deprecated Use `max`. Removed in Kubb v6.
-   */
-  maxProperties?: number
 }
 
 /**
@@ -377,14 +369,11 @@ export type RefSchemaNode = SchemaNodeBase & {
    */
   pattern?: string
   /**
-   * The fully-parsed schema this ref resolves to, so its structure (`primitive`, `properties`)
-   * can be read without following the reference. Populated during parsing when the
-   * definition resolves, `null` when it can't or the ref is circular, and `undefined` when
-   * resolution has not been attempted. An adapter still sets it in v5.
+   * The schema this ref points at. {@link createSchema} sets it, and `ast.ref.getTarget` reads it.
    *
-   * @deprecated Read it with `ast.ref.getTarget`. Removed in Kubb v6.
+   * A symbol key, so it is copied by a spread and left out of JSON.
    */
-  schema?: SchemaNode | null
+  [refTarget]?: SchemaNode
 }
 
 /**
@@ -504,14 +493,6 @@ export type NumberSchemaNode = SchemaNodeBase & {
    * Bounds the value may not equal: it must be greater than `min` and less than `max`.
    */
   exclusive?: { min?: number; max?: number }
-  /**
-   * @deprecated Use `exclusive.min`. Removed in Kubb v6.
-   */
-  exclusiveMinimum?: number
-  /**
-   * @deprecated Use `exclusive.max`. Removed in Kubb v6.
-   */
-  exclusiveMaximum?: number
   /**
    * The value must be a multiple of this number.
    */
@@ -647,7 +628,13 @@ export type SchemaNode =
   | BlobSchemaNode
 
 export type CreateSchemaObjectInput = Omit<ObjectSchemaNode, 'kind' | 'properties' | 'primitive'> & { properties?: Array<PropertyNode>; primitive?: 'object' }
-export type CreateSchemaInput = CreateSchemaObjectInput | DistributiveOmit<Exclude<SchemaNode, ObjectSchemaNode>, 'kind'>
+export type CreateSchemaRefInput = Omit<RefSchemaNode, 'kind'> & {
+  /**
+   * The parsed schema the ref points at, for `ast.ref.getTarget`. Leave it out, or pass `null`, when the ref does not resolve or is circular.
+   */
+  schema?: SchemaNode | null
+}
+export type CreateSchemaInput = CreateSchemaObjectInput | CreateSchemaRefInput | DistributiveOmit<Exclude<SchemaNode, ObjectSchemaNode | RefSchemaNode>, 'kind'>
 export type CreateSchemaOutput<T extends CreateSchemaInput> = SchemaNodeByType[T['type']] & { kind: 'Schema' }
 
 /**
@@ -679,6 +666,7 @@ const TYPE_TO_PRIMITIVE: Partial<Record<SchemaNode['type'], PrimitiveSchemaType>
 /**
  * Creates a `SchemaNode`, narrowed to the variant of `props.type`. Object schemas default
  * `properties` to an empty array, and `primitive` is inferred from `type` when not explicitly provided.
+ * The `schema` of a ref becomes the target that `ast.ref.getTarget` returns.
  *
  * @example
  * ```ts
@@ -697,6 +685,11 @@ export function createSchema(props: CreateSchemaInput): SchemaNode
 export function createSchema(props: CreateSchemaInput): SchemaNode {
   if (props.type === 'object') {
     return { properties: [], primitive: 'object', ...props, kind: nodeKinds.schema }
+  }
+
+  if (props.type === 'ref') {
+    const { schema, ...rest } = props
+    return { ...rest, ...(schema ? { [refTarget]: schema } : {}), kind: nodeKinds.schema }
   }
 
   return { primitive: TYPE_TO_PRIMITIVE[props.type], ...props, kind: nodeKinds.schema }

@@ -4,13 +4,6 @@ import type { Key, KubbReactElement, KubbReactNode } from '../../types.ts'
 export type FunctionProps = Omit<ast.FunctionNode, 'kind' | 'nodes'> & {
   key?: Key
   /**
-   * Lets importing files use the body in place of the name. Read when the declaration sits directly in a `File` that sets `inline`,
-   * or, without it, when every source in that file is inline.
-   *
-   * @deprecated Set `inline` on the `File`. Removed in Kubb v6.
-   */
-  inline?: boolean
-  /**
    * Child nodes rendered as the body of the function.
    */
   children?: KubbReactNode
@@ -35,13 +28,6 @@ export function Function({ children, ...props }: FunctionProps): KubbReactElemen
 
 type ArrowFunctionProps = Omit<ast.ArrowFunctionNode, 'kind' | 'nodes'> & {
   key?: Key
-  /**
-   * Lets importing files use the body in place of the name. Read when the declaration sits directly in a `File` that sets `inline`,
-   * or, without it, when every source in that file is inline.
-   *
-   * @deprecated Set `inline` on the `File`. Removed in Kubb v6.
-   */
-  inline?: boolean
   /**
    * Child nodes rendered as the body of the function.
    */

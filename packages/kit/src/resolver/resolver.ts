@@ -1,13 +1,11 @@
 import path from 'node:path'
-import { createRenamer, memo } from '@internals/utils'
-import { camelCase } from '@kubb/core'
-import { ast, type FileNode, type ImportNode, type InputMeta, type OperationNode, type SchemaNode } from '@kubb/ast'
+import { camelCase, createRenamer, memo } from '@internals/utils'
+import { ast, type FileNode, type InputMeta, type OperationNode, type SchemaNode } from '@kubb/ast'
 import { type BannerMeta, type Config, Diagnostics, getInputKind, type Group, type MemoKey, type MemoValue, type Output } from '@kubb/core'
 import {
   type ResolveBannerContext,
   type ResolveBannerFile,
   type ResolveFileOptions,
-  type ResolveImportsOptions,
   type ResolveNameOptions,
   type ResolvePathOptions,
   type ResolverBuildOptions,
@@ -81,9 +79,7 @@ export class Resolver {
   #names = { renamer: createRenamer(), strings: memo.create<string, string>(), arrays: createNameNode() }
   #fileNames = { renamer: createRenamer(), strings: memo.create<string, string>(), arrays: createNameNode() }
   #outputDirs = memo.create<Output, Map<string, string>>({ weak: true })
-  #importPaths = memo.create<Output, Map<string, Map<string, Map<string, string>>>>({ weak: true })
   #tagParents = new Map<string, string>()
-  #schemaOutput = (_name: string, output: Output): Output => output
   // Base-name builder from `options.file.baseName`, bound to the resolver so it can reach `this`.
   // Defaults to `toBaseName` when a resolver sets no `file.baseName`.
   #baseName: (params: Pick<ResolverFileParams, 'name' | 'extname'>) => FileNode['baseName']
@@ -135,19 +131,6 @@ export class Resolver {
     for (const { name, parent } of tags ?? []) if (parent) this.#tagParents.set(name, parent)
   }
 
-  /** Sets where `imports` finds a schema's file. `getOutput` gets the schema's name and the `output` of the file that imports it. */
-  setSchemaOutput(getOutput: (name: string, output: Output) => Output): void {
-    this.#schemaOutput = getOutput
-    this.#importPaths = memo.create({ weak: true })
-  }
-
-  /**
-   * Does nothing.
-   *
-   * @deprecated Kept for a plugin that brings its own `@kubb/kit` 5.45.0, which calls it. Removed in Kubb v6.
-   */
-  setImportsListener(_listener: () => void): void {}
-
   /** Returns the same name for repeated declaration keys. */
   resolveName({ key, name, normalize, scope = 'name' }: ResolveNameOptions): string {
     const store = scope === 'file' ? this.#fileNames : this.#names
@@ -164,27 +147,6 @@ export class Resolver {
   }
 
   /**
-   * Builds one `ImportNode` per unique schema referenced in the tree, in first-occurrence order.
-   *
-   * @deprecated Pass the import of `ctx.from().resolver.name(schemaName)` to `this.import` in the printer handler that prints the name. Removed in Kubb v6.
-   */
-  imports(options: ResolveImportsOptions): Array<ImportNode> {
-    const { node, root, output, extname = '.ts', name, checks } = options
-    const resolveName = name ?? ((schemaName: string) => this.name(schemaName))
-    // A schema import has no `tag` or `path`, so `group` never moves it and stays out of the key.
-    const byRoot = memo(this.#importPaths, output, () => new Map<string, Map<string, Map<string, string>>>())
-    const byExtname = memo(byRoot, root, () => new Map<string, Map<string, string>>())
-    const paths = memo(byExtname, extname, () => new Map<string, string>())
-
-    return ast.graph.getImportedNames(node, { checks }).map((schemaName) =>
-      ast.factory.createImport({
-        names: [{ name: resolveName(schemaName), space: 'value' }],
-        path: memo(paths, schemaName, () => this.#resolveFilePath({ name: schemaName, extname, root, output: this.#schemaOutput(schemaName, output) })),
-      }),
-    )
-  }
-
-  /**
    * Folds each `override` over `base`, left to right, and returns a new resolver with helpers re-bound. Skips `null` and
    * `undefined`, such as an option the user did not set.
    *
@@ -192,10 +154,20 @@ export class Resolver {
    * `Resolver.merge(resolverZod, options.resolver)`
    */
   static merge<T extends Resolver>(base: T, ...overrides: Array<ResolverInput<T> | Resolver | null | undefined>): T {
-    // The user's `resolver` option can be a list until v6.
-    const merged = (overrides.flat() as Array<ResolverPatch | Resolver | null | undefined>).reduce<Record<string, unknown>>(
+    const merged = (overrides as Array<ResolverPatch | Resolver | null | undefined>).reduce<Record<string, unknown>>(
       (acc, override) => {
         if (!override) return acc
+        // A JavaScript config can still pass the list that v5 took.
+        if (Array.isArray(override)) {
+          throw new Diagnostics.Error({
+            code: Diagnostics.code.invalidPluginOptions,
+            severity: 'error',
+            message: `The resolver of "${base.pluginName}" got a list to merge.`,
+            help: 'Pass one resolver: `Resolver.merge(...list)`. Import `Resolver` from `kubb/kit`.',
+            location: { kind: 'config' },
+            plugin: base.pluginName,
+          })
+        }
         const patch = resolverOptions in override ? override[resolverOptions] : override
         for (const [key, value] of Object.entries(patch)) {
           if (value === undefined) continue

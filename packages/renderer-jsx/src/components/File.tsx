@@ -1,4 +1,4 @@
-import { ast } from '@kubb/ast'
+import type { ast } from '@kubb/ast'
 import type { Key, KubbReactElement, KubbReactNode } from '../types.ts'
 
 export type BasePropsWithBaseName = Pick<ast.FileNode, 'baseName' | 'path'>
@@ -51,47 +51,6 @@ export function File<TMeta extends object = object>({ children, ...props }: File
   return <kubb-file {...props}>{children}</kubb-file>
 }
 
-type FileSourceProps = Omit<ast.SourceNode, 'kind' | 'value' | 'nodes'> & {
-  key?: Key
-  /**
-   * Child nodes rendered as the source content of this block.
-   */
-  children?: KubbReactNode
-}
-
-/**
- * A block of source text in the enclosing {@link File}.
- *
- * @deprecated Use `Code` or `Raw`, or put `Const`, `Type` or `Function` directly in `File`. Removed in Kubb v6.
- */
-function FileSource({
-  children,
-  name,
-  pointer,
-  export: isExport,
-  default: isDefault,
-  isIndexable,
-  isExportable,
-  space,
-  isTypeOnly,
-  inline,
-}: FileSourceProps): KubbReactElement {
-  return (
-    <kubb-origin pointer={pointer}>
-      <kubb-code
-        name={name}
-        export={ast.file.isExported({ export: isExport, isIndexable, isExportable })}
-        default={isDefault}
-        space={space}
-        isTypeOnly={isTypeOnly}
-        inline={inline}
-      >
-        {children}
-      </kubb-code>
-    </kubb-origin>
-  )
-}
-
 type FileExportProps = ast.ExportInput & { key?: Key }
 
 /**
@@ -142,5 +101,3 @@ function FileImport(props: FileImportProps): KubbReactElement {
 
 File.Export = FileExport
 File.Import = FileImport
-/** @deprecated Use `Code` or `Raw`, or put `Const`, `Type` or `Function` directly in `File`. Removed in Kubb v6. */
-File.Source = FileSource

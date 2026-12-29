@@ -1,4 +1,4 @@
-tree: 03cc7e9f85a160cc9887ec862bbfa54f032c42773b8df102286d539302a642ce
+tree: 812bdff50fe0c152389993ec58994d9caf1457e48b7b296659b3243c11e81832
 schemas:
   SwitchesValues:
     type: enum

@@ -1,20 +1,22 @@
 import { ast, type FileNode, type OperationNode, type SchemaNode } from '@kubb/ast'
 import type { Macro } from '@kubb/ast'
-import { type Config, Hookable, Driver, type KubbHooks, memoryStorage, type Plugin, type PluginVisitContext, useKubb } from '@kubb/core'
+import { type Config, type ExtensionMeta, Hookable, Driver, type KubbHooks, memoryStorage, type Plugin } from '@kubb/core'
 import { createMockedAdapter } from '@kubb/core/mocks'
 import { afterEach, beforeEach, describe, expect, it, test, vi } from 'vitest'
-import { addGenerator, addMacro, type Generator, getResolver, setResolver } from './deprecated.ts'
+import { readResolver } from './composables.ts'
 import { defineExtension } from './extension.ts'
 import { defineResolver, Resolver } from './resolver/resolver.ts'
-import type { TemplateContext } from './types.ts'
+import type { PluginParts } from './setup.ts'
+import type { Template, TemplateContext } from './types.ts'
+
+type TestPlugin = { hooks?: Plugin['hooks']; name: string; meta?: ExtensionMeta; options?: object; parts?: Partial<PluginParts> }
 
 // Runs each plain test plugin through kit's `defineExtension`, so it gets kit's visitor.
-function kit(plugin: Plugin): Plugin {
-  const meta = plugin.meta ?? { name: plugin.name! }
-  return defineExtension({ kind: 'plugin', meta, hooks: plugin.hooks })(plugin.options as object)
+function kit({ name, meta = { name }, hooks, options = {}, parts }: TestPlugin): Plugin {
+  return defineExtension({ kind: 'plugin', meta, hooks, setup: (userOptions) => ({ ...parts, options: userOptions }) })(options)
 }
 
-function makeConfig(overrides: Partial<Config> = {}): Config {
+function makeConfig({ plugins = [], ...overrides }: Partial<Omit<Config, 'plugins'>> & { plugins?: Array<TestPlugin> } = {}): Config {
   return {
     root: '.',
     input: './petStore.yaml',
@@ -23,7 +25,7 @@ function makeConfig(overrides: Partial<Config> = {}): Config {
     adapter: createMockedAdapter(),
     storage: memoryStorage(),
     ...overrides,
-    plugins: (overrides.plugins ?? []).map(kit),
+    plugins: plugins.map(kit),
   }
 }
 
@@ -50,26 +52,13 @@ function inputAdapter() {
 test.each([false, true])('reserves component names only for schema-generating plugins (%s)', async (generatesSchemas) => {
   const names: Array<string> = []
   const base = new Resolver({ pluginName: 'names', name: (name) => `Api${name}` })
-  const plugin: Plugin = {
+  const render = (_node: unknown, { resolver }: TemplateContext) => {
+    names.push(resolver.resolveName({ key: 'inline', name: 'ApiStore' }))
+    return null
+  }
+  const plugin: TestPlugin = {
     name: 'names',
-    hooks: {
-      'kubb:plugin:setup'() {
-        setResolver(base)
-        addGenerator({
-          name: 'names',
-          ...(generatesSchemas
-            ? {
-                schema(_node: SchemaNode, { resolver }: TemplateContext) {
-                  names.push(resolver.resolveName({ key: 'inline', name: 'ApiStore' }))
-                },
-              }
-            : {}),
-          operation(_node, { resolver }) {
-            names.push(resolver.resolveName({ key: 'inline', name: 'ApiStore' }))
-          },
-        })
-      },
-    },
+    parts: { resolver: base, templates: [generatesSchemas && { kind: 'Schema', render }, { kind: 'Operation', render }] },
   }
 
   for (let run = 0; run < 2; run++) {
@@ -89,7 +78,7 @@ type Recorder = {
   schema: Array<{ plugin: string; name: string | null | undefined }>
   operation: Array<{ plugin: string; id: string }>
   operations: Array<{ plugin: string; ids: Array<string> }>
-  pairs: Array<{ generator: string; ctx: string }>
+  pairs: Array<{ template: string; ctx: string }>
 }
 
 test.each([
@@ -122,24 +111,29 @@ test.each([
   const emittedSchemas: Array<string> = []
   const inlineNames: Array<string> = []
   const schemaMacro = vi.fn((node: SchemaNode) => (node.name === 'Store' && rename ? { ...node, name: rename } : undefined))
-  const plugin: Plugin = {
+  const plugin: TestPlugin = {
     name: 'names',
     options,
-    hooks: {
-      'kubb:plugin:setup'() {
-        setResolver(new Resolver({ pluginName: 'names', name: (name) => `Api${name}` }))
-        addMacro({ name: 'rename', schema: schemaMacro })
-        addGenerator({
-          name: 'names',
-          schema(node, { resolver }) {
+    parts: {
+      resolver: new Resolver({ pluginName: 'names', name: (name) => `Api${name}` }),
+      macros: [{ name: 'rename', schema: schemaMacro }],
+      templates: [
+        {
+          kind: 'Schema',
+          render(node, { resolver }) {
             inlineNames.push(resolver.resolveName({ key: 'inline', name: preferred }))
             emittedSchemas.push(resolver.name(node.name!))
+            return null
           },
-          operation(_node, { resolver }) {
+        },
+        {
+          kind: 'Operation',
+          render(_node, { resolver }) {
             inlineNames.push(resolver.resolveName({ key: 'inline', name: preferred }))
+            return null
           },
-        })
-      },
+        },
+      ],
     },
   }
   const driver = makeDriver(makeConfig({ adapter: inputAdapter(), plugins: [plugin] }))
@@ -156,18 +150,18 @@ test.each([
 })
 
 test('preserves earlier schema output when preparation of a later schema fails', async () => {
-  const plugin: Plugin = {
+  const plugin: TestPlugin = {
     name: 'names',
-    hooks: {
-      'kubb:plugin:setup'() {
-        addMacro({
+    parts: {
+      macros: [
+        {
           name: 'fail-store',
           schema(node) {
             if (node.name === 'Store') throw new Error('Cannot prepare Store')
           },
-        })
-        addGenerator({ name: 'schemas', schema: (node) => [fileNode(`${node.name}.ts`)] })
-      },
+        },
+      ],
+      templates: [{ kind: 'Schema', render: (node) => fileNode(`${node.name}.ts`) }],
     },
   }
   const driver = makeDriver(makeConfig({ adapter: inputAdapter(), plugins: [plugin] }))
@@ -183,60 +177,55 @@ test('preserves earlier schema output when preparation of a later schema fails',
   }
 })
 
-// A generator that records every call and emits one file per node, prefixed by plugin name so the
-// produced file set proves which plugin's generator ran for which node.
-function recordingGenerator(pluginName: string, rec: Recorder): Generator {
-  return {
-    name: `${pluginName}-gen`,
-    schema(node: SchemaNode, ctx: TemplateContext) {
-      rec.schema.push({ plugin: ctx.plugin.name, name: node.name })
-      rec.pairs.push({ generator: pluginName, ctx: ctx.plugin.name })
-      return [fileNode(`${pluginName}/schema-${node.name}.ts`)]
-    },
-    operation(node: OperationNode, ctx: TemplateContext) {
-      rec.operation.push({ plugin: ctx.plugin.name, id: node.operationId })
-      rec.pairs.push({ generator: pluginName, ctx: ctx.plugin.name })
-      return [fileNode(`${pluginName}/op-${node.operationId}.ts`)]
-    },
-    operations(nodes: Array<OperationNode>, ctx: TemplateContext) {
-      rec.operations.push({ plugin: ctx.plugin.name, ids: nodes.map((node) => node.operationId) })
-      rec.pairs.push({ generator: pluginName, ctx: ctx.plugin.name })
-      return [fileNode(`${pluginName}/operations.ts`)]
-    },
-  }
-}
-
-function makePlugin(name: string, rec: Recorder): Plugin {
-  return {
-    name,
-    hooks: {
-      'kubb:plugin:setup'() {
-        addGenerator(recordingGenerator(name, rec))
+// Templates that record every call and emit one file per node, prefixed by plugin name so the
+// produced file set proves which plugin's template ran for which node.
+function recordingTemplates(pluginName: string, rec: Recorder): Array<Template> {
+  return [
+    {
+      kind: 'Schema',
+      render(node, ctx) {
+        rec.schema.push({ plugin: ctx.plugin.name, name: node.name })
+        rec.pairs.push({ template: pluginName, ctx: ctx.plugin.name })
+        return [fileNode(`${pluginName}/schema-${node.name}.ts`)]
       },
     },
-  }
+    {
+      kind: 'Operation',
+      render(node, ctx) {
+        rec.operation.push({ plugin: ctx.plugin.name, id: node.operationId })
+        rec.pairs.push({ template: pluginName, ctx: ctx.plugin.name })
+        return [fileNode(`${pluginName}/op-${node.operationId}.ts`)]
+      },
+    },
+    {
+      kind: 'Operations',
+      render({ operations }, ctx) {
+        rec.operations.push({ plugin: ctx.plugin.name, ids: operations.map((node) => node.operationId) })
+        rec.pairs.push({ template: pluginName, ctx: ctx.plugin.name })
+        return [fileNode(`${pluginName}/operations.ts`)]
+      },
+    },
+  ]
 }
 
-test('runs every visit hook of a kit plugin with this === ctx === useKubb()', async () => {
+function makePlugin(name: string, rec: Recorder): TestPlugin {
+  return { name, parts: { templates: recordingTemplates(name, rec) } }
+}
+
+test('runs the visit hooks of a kit plugin in order, each with the same context', async () => {
   const seen: Array<string> = []
-  const check = (hook: string, self: unknown, ctx: PluginVisitContext) => {
-    if (self === ctx && ctx === useKubb<PluginVisitContext>()) seen.push(hook)
+  const contexts = new Set<unknown>()
+  const record = (hook: string, ctx: unknown) => {
+    seen.push(hook)
+    contexts.add(ctx)
   }
-  const plugin: Plugin = {
+  const plugin: TestPlugin = {
     name: 'a',
     hooks: {
-      'kubb:plugin:visit:start'(ctx) {
-        check('start', this, ctx)
-      },
-      'kubb:plugin:visit:schema'(_node, ctx) {
-        check('schema', this, ctx)
-      },
-      'kubb:plugin:visit:operation'(_node, ctx) {
-        check('operation', this, ctx)
-      },
-      'kubb:plugin:visit:end'(ctx) {
-        check('end', this, ctx)
-      },
+      'kubb:plugin:visit:start': (ctx) => record('start', ctx),
+      'kubb:plugin:visit:schema': (_node, ctx) => record('schema', ctx),
+      'kubb:plugin:visit:operation': (_node, ctx) => record('operation', ctx),
+      'kubb:plugin:visit:end': (ctx) => record('end', ctx),
     },
   }
   const driver = makeDriver(makeConfig({ adapter: inputAdapter(), plugins: [plugin] }))
@@ -246,9 +235,10 @@ test('runs every visit hook of a kit plugin with this === ctx === useKubb()', as
 
   expect(diagnostics.filter((diagnostic) => diagnostic.severity === 'error')).toStrictEqual([])
   expect(seen).toStrictEqual(['start', 'schema', 'schema', 'operation', 'operation', 'end'])
+  expect(contexts.size).toBe(1)
 })
 
-describe('Driver generator dispatch', () => {
+describe('Driver template dispatch', () => {
   let rec: Recorder
   let driver: Driver
   let hooks: Hookable<KubbHooks>
@@ -263,7 +253,7 @@ describe('Driver generator dispatch', () => {
   beforeEach(build)
   afterEach(() => hooks.removeAllHooks())
 
-  it('walks each node once, fans it out to every plugin in order, and collects one file per generator return', async () => {
+  it('walks each node once, fans it out to every plugin in order, and collects one file per template', async () => {
     await driver.run()
 
     // Node-outer: each schema is visited once, both plugins run before the next schema.
@@ -285,16 +275,16 @@ describe('Driver generator dispatch', () => {
       { plugin: 'pluginB', ids: ['getPet', 'listPets'] },
     ])
     expect(rec.pairs).toStrictEqual([
-      { generator: 'pluginA', ctx: 'pluginA' },
-      { generator: 'pluginB', ctx: 'pluginB' },
-      { generator: 'pluginA', ctx: 'pluginA' },
-      { generator: 'pluginB', ctx: 'pluginB' },
-      { generator: 'pluginA', ctx: 'pluginA' },
-      { generator: 'pluginB', ctx: 'pluginB' },
-      { generator: 'pluginA', ctx: 'pluginA' },
-      { generator: 'pluginB', ctx: 'pluginB' },
-      { generator: 'pluginA', ctx: 'pluginA' },
-      { generator: 'pluginB', ctx: 'pluginB' },
+      { template: 'pluginA', ctx: 'pluginA' },
+      { template: 'pluginB', ctx: 'pluginB' },
+      { template: 'pluginA', ctx: 'pluginA' },
+      { template: 'pluginB', ctx: 'pluginB' },
+      { template: 'pluginA', ctx: 'pluginA' },
+      { template: 'pluginB', ctx: 'pluginB' },
+      { template: 'pluginA', ctx: 'pluginA' },
+      { template: 'pluginB', ctx: 'pluginB' },
+      { template: 'pluginA', ctx: 'pluginA' },
+      { template: 'pluginB', ctx: 'pluginB' },
     ])
     expect(driver.fileManager.files.map((file) => file.path).sort()).toStrictEqual([
       'pluginA/op-getPet.ts',
@@ -325,18 +315,10 @@ describe('Driver generator dispatch', () => {
     expect(onOperations).toHaveBeenCalledTimes(2)
   })
 
-  it('runs added macros in order, isolated per plugin, before the generators see a node', async () => {
+  it('runs added macros in order, isolated per plugin, before the templates see a node', async () => {
     rec = { schema: [], operation: [], operations: [], pairs: [] }
     const rename = (suffix: string): Macro => ({ name: suffix, schema: (node: SchemaNode) => ({ ...node, name: `${node.name}${suffix}` }) })
-    const macroPlugin = (name: string, macros: Array<Macro>): Plugin => ({
-      name,
-      hooks: {
-        'kubb:plugin:setup'() {
-          for (const macro of macros) addMacro(macro)
-          addGenerator(recordingGenerator(name, rec))
-        },
-      },
-    })
+    const macroPlugin = (name: string, macros: Array<Macro>): TestPlugin => ({ name, parts: { macros, templates: recordingTemplates(name, rec) } })
     driver = makeDriver(
       makeConfig({ adapter: inputAdapter(), plugins: [macroPlugin('pluginA', [rename('-1'), rename('-2')]), macroPlugin('pluginB', [])] }),
       hooks,
@@ -353,18 +335,18 @@ describe('Driver generator dispatch', () => {
 
   it('stops a throwing plugin without aborting the rest', async () => {
     rec = { schema: [], operation: [], operations: [], pairs: [] }
-    const boomPlugin: Plugin = {
+    const boomPlugin: TestPlugin = {
       name: 'boom',
       meta: { name: 'boom', issues: 'https://github.com/example/boom/issues' },
-      hooks: {
-        'kubb:plugin:setup'() {
-          addGenerator({
-            name: 'boom-gen',
-            schema() {
+      parts: {
+        templates: [
+          {
+            kind: 'Schema',
+            render() {
               throw new Error('boom in schema')
             },
-          })
-        },
+          },
+        ],
       },
     }
     const boomDriver = makeDriver(makeConfig({ adapter: inputAdapter(), plugins: [boomPlugin, makePlugin('after', rec)] }))
@@ -382,19 +364,19 @@ describe('Driver generator dispatch', () => {
     })
   })
 
-  it('names the operation a generator crashed on, with the pointer the adapter set', async () => {
-    const boomPlugin: Plugin = {
+  it('names the operation a template crashed on, with the pointer the adapter set', async () => {
+    const boomPlugin: TestPlugin = {
       name: 'boom',
-      hooks: {
-        'kubb:plugin:setup'() {
-          addGenerator({
-            name: 'boom-gen',
-            operation(node) {
+      parts: {
+        templates: [
+          {
+            kind: 'Operation',
+            render(node) {
               if (node.operationId === 'listPets') throw new TypeError('x is undefined')
               return []
             },
-          })
-        },
+          },
+        ],
       },
     }
     const boomDriver = makeDriver(makeConfig({ adapter: inputAdapter(), plugins: [boomPlugin] }))
@@ -412,20 +394,20 @@ describe('Driver generator dispatch', () => {
   it('shares ctx.memo across plugins, so a node-named key is computed once per node', async () => {
     const seen: Array<{ plugin: string; node: string; token: number }> = []
     let counter = 0
-    const cachePlugin = (name: string): Plugin => ({
+    const cachePlugin = (name: string): TestPlugin => ({
       name,
-      hooks: {
-        'kubb:plugin:setup'() {
-          addGenerator({
-            name: `${name}-cache`,
-            schema(node: SchemaNode, gctx: TemplateContext) {
+      parts: {
+        templates: [
+          {
+            kind: 'Schema',
+            render(node, ctx) {
               // The first plugin to reach a node fills the token, and the rest read the same value.
-              const token = gctx.memo(`token:${node.name}`, () => ++counter)
-              seen.push({ plugin: gctx.plugin.name, node: node.name!, token })
+              const token = ctx.memo(`token:${node.name}`, () => ++counter)
+              seen.push({ plugin: ctx.plugin.name, node: node.name!, token })
               return null
             },
-          })
-        },
+          },
+        ],
       },
     })
 
@@ -442,18 +424,10 @@ describe('Driver generator dispatch', () => {
   })
 
   it('places a shared schema under shared.path through every plugin resolver, a custom one included', async () => {
-    const plugins = [
-      { name: 'types', options: { output: { path: 'types' } }, hooks: {} },
-      {
-        name: 'zod',
-        options: { output: { path: 'zod' } },
-        hooks: {
-          'kubb:plugin:setup'() {
-            setResolver({ name: (name: string) => `${name}Schema` })
-          },
-        },
-      },
-    ] as unknown as Array<Plugin>
+    const plugins: Array<TestPlugin> = [
+      { name: 'types', options: { output: { path: 'types' } } },
+      { name: 'zod', options: { output: { path: 'zod' } }, parts: { resolver: { name: (name: string) => `${name}Schema` } } },
+    ]
     const sharedDriver = new Driver(
       makeConfig({ root: '/project', adapter: inputAdapter(), plugins, output: { path: './gen/animals' }, shared: { path: './gen/common' } }),
       { hooks: new Hookable<KubbHooks>(), sharedSchemas: { names: ['Pet'], clean: false, written: new Map() } },
@@ -462,7 +436,7 @@ describe('Driver generator dispatch', () => {
     await sharedDriver.run()
 
     const file = (pluginName: string, name: string) =>
-      getResolver(pluginName, sharedDriver.memo).file({
+      readResolver({ name: pluginName, memo: sharedDriver.memo }).file({
         name,
         extname: '.ts',
         root: '/project/gen/animals',
@@ -473,103 +447,34 @@ describe('Driver generator dispatch', () => {
     expect(file('types', 'Store')).toBe('/project/gen/animals/types/store.ts')
   })
 
-  it('merges a setResolver array left to right, so a later part wins per method and keeps the other methods', async () => {
-    const plugin = {
-      name: 'parts',
-      options: {},
-      hooks: {
-        'kubb:plugin:setup'() {
-          setResolver([
-            defineResolver({ name: (name: string) => `${name}Schema`, extra: { a: () => 'a', b: () => 'b' } }),
-            defineResolver({ extra: { b: () => 'B' } }),
-          ])
-        },
-      },
-    } as unknown as Plugin
-    const partsDriver = makeDriver(makeConfig({ adapter: inputAdapter(), plugins: [plugin] }))
-    await partsDriver.setup()
-    await partsDriver.setupHooks()
+  it('merges resolver parts left to right, so a later part wins per method and keeps the other methods', () => {
+    const parts = [
+      defineResolver({ name: (name: string) => `${name}Schema`, extra: { a: () => 'a', b: () => 'b' } }),
+      defineResolver({ extra: { b: () => 'B' } }),
+    ]
+    const resolver = Resolver.merge(new Resolver({ pluginName: 'parts' }), ...(parts as Array<object>)) as Resolver & { extra: { a(): string; b(): string } }
 
-    const resolver = getResolver('parts', partsDriver.memo) as unknown as Resolver & { extra: { a(): string; b(): string } }
     expect(resolver.name('pet')).toBe('petSchema')
     expect([resolver.extra.a(), resolver.extra.b()]).toStrictEqual(['a', 'B'])
-  })
-
-  it("skips a generator's schema and operation calls for a node its match predicate resolves false for, and still calls them when true", async () => {
-    rec = { schema: [], operation: [], operations: [], pairs: [] }
-    const petOnly: Generator = {
-      ...recordingGenerator('petOnly', rec),
-      match: (node) => ('operationId' in node ? node.operationId === 'getPet' : node.name === 'Pet'),
-    }
-    const plugin: Plugin = {
-      name: 'petOnlyPlugin',
-      hooks: {
-        'kubb:plugin:setup'() {
-          addGenerator(petOnly)
-        },
-      },
-    }
-    const matchDriver = makeDriver(makeConfig({ adapter: inputAdapter(), plugins: [plugin] }))
-    await matchDriver.setup()
-    await matchDriver.run()
-
-    expect(rec.schema).toStrictEqual([{ plugin: 'petOnlyPlugin', name: 'Pet' }])
-    expect(rec.operation).toStrictEqual([{ plugin: 'petOnlyPlugin', id: 'getPet' }])
-  })
-
-  it('filters per generator, not per plugin, when a matched and an unmatched generator share a plugin', async () => {
-    rec = { schema: [], operation: [], operations: [], pairs: [] }
-    // Operation-only generators (no `schema`/`operations`) so the emitted file set below only
-    // reflects the operation loop's match filtering, with no schema/batch noise to account for.
-    const matched: Generator = {
-      name: 'matched-gen',
-      match: (node) => ('operationId' in node ? node.operationId === 'getPet' : true),
-      operation(node: OperationNode, ctx: TemplateContext) {
-        rec.operation.push({ plugin: ctx.plugin.name, id: node.operationId })
-        return [fileNode(`matched/op-${node.operationId}.ts`)]
-      },
-    }
-    const unmatched: Generator = {
-      name: 'unmatched-gen',
-      operation(node: OperationNode, ctx: TemplateContext) {
-        rec.operation.push({ plugin: ctx.plugin.name, id: node.operationId })
-        return [fileNode(`unmatched/op-${node.operationId}.ts`)]
-      },
-    }
-    const plugin: Plugin = {
-      name: 'mixedPlugin',
-      hooks: {
-        'kubb:plugin:setup'() {
-          addGenerator(matched, unmatched)
-        },
-      },
-    }
-    const mixedDriver = makeDriver(makeConfig({ adapter: inputAdapter(), plugins: [plugin] }))
-    await mixedDriver.setup()
-    await mixedDriver.run()
-
-    expect(mixedDriver.fileManager.files.map((file) => file.path).sort()).toStrictEqual([
-      'matched/op-getPet.ts',
-      'unmatched/op-getPet.ts',
-      'unmatched/op-listPets.ts',
-    ])
   })
 })
 
 test('keeps one resolver for the walk when a visit hook replaces it in memo', async () => {
   const seen: Array<Resolver> = []
-  const plugin: Plugin = {
+  const plugin: TestPlugin = {
     name: 'swap',
-    hooks: {
-      'kubb:plugin:setup'() {
-        addGenerator({
-          name: 'swap-gen',
-          schema(_node: SchemaNode, ctx: TemplateContext) {
+    parts: {
+      templates: [
+        {
+          kind: 'Schema',
+          render(_node, ctx) {
             seen.push(ctx.resolver)
             return []
           },
-        })
-      },
+        },
+      ],
+    },
+    hooks: {
       'kubb:plugin:visit:start'(ctx) {
         ctx.memo.set('swap:resolver', new Resolver({ pluginName: 'swap' }))
       },
@@ -582,5 +487,5 @@ test('keeps one resolver for the walk when a visit hook replaces it in memo', as
 
   expect(seen).toHaveLength(2)
   expect(new Set(seen).size).toBe(1)
-  expect(seen[0]).not.toBe(getResolver('swap', driver.memo))
+  expect(seen[0]).not.toBe(readResolver({ name: 'swap', memo: driver.memo }))
 })

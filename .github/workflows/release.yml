@@ -40,6 +40,7 @@ jobs:
       - name: Setup Tools
         uses: kubb-labs/config/.github/setup@581bb7927752df62f5fd1d392414116b790c63e9 # main
         with:
+          node-version: 24
           cache: 'false'
           force-install: 'true'
 
@@ -98,6 +99,7 @@ jobs:
       - name: Setup Tools
         uses: kubb-labs/config/.github/setup@581bb7927752df62f5fd1d392414116b790c63e9 # main
         with:
+          node-version: 24
           cache: 'false'
 
       # One combined release for the whole version, not one per package: every
@@ -225,8 +227,6 @@ jobs:
           platforms: linux/amd64,linux/arm64
           provenance: false
           sbom: false
-          build-args: |
-            NODE_VERSION=22
 
       - name: Generate runner image provenance
         if: ${{ steps.promote.outputs.approved == 'true' && github.ref == 'refs/heads/main' && github.event.repository.visibility == 'public' }}

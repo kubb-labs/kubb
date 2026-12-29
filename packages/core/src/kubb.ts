@@ -135,11 +135,6 @@ export type KubbOptions = {
   harness?: Harness
 }
 
-/**
- * @deprecated Use `KubbOptions` instead. Removed in Kubb v6.
- */
-export type CreateKubbOptions = KubbOptions
-
 export type GenerateConfigsOptions = Pick<KubbOptions, 'hooks' | 'signal' | 'harness'> &
   GenerateOptions & {
     /**
@@ -357,7 +352,6 @@ export class Kubb {
     return {
       diagnostics,
       files: driver.fileManager.files,
-      driver,
       storage,
       input: driver.input?.node ?? null,
       document: driver.input?.document ?? null,

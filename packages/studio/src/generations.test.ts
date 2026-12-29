@@ -1,6 +1,6 @@
 import { ast } from '@kubb/ast'
 import { type Config, memoryStorage, type Plugin } from '@kubb/core'
-import { addGenerator, defineExtension, type TemplateContext } from '@kubb/kit'
+import { defineExtension, defineTemplate } from '@kubb/kit'
 import { createMockedAdapter } from '@kubb/core/mocks'
 import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -207,17 +207,20 @@ describe('generate', () => {
     const types = defineExtension({
       kind: 'plugin',
       meta: { name: 'types' },
-      setup() {
-        addGenerator({
-          name: 'types',
-          schema(node: ast.SchemaNode, gctx: TemplateContext) {
-            placed.push(
-              gctx.getResolver('types').file({ name: node.name!, extname: '.ts', root: gctx.root, output: { path: 'types', mode: 'directory' } }).path,
-            )
-            return null
-          },
-        })
-      },
+      setup: ({ output }: { output: { path: string } }) => ({
+        options: { output },
+        templates: [
+          defineTemplate({
+            kind: 'Schema',
+            render(node, ctx) {
+              placed.push(
+                ctx.getResolver('types').file({ name: node.name!, extname: '.ts', root: ctx.root, output: { path: 'types', mode: 'directory' } }).path,
+              )
+              return null
+            },
+          }),
+        ],
+      }),
     })({ output: { path: 'types' } }) as unknown as Plugin
     const schemas = [ast.factory.createSchema({ type: 'string', name: 'Name' }), ast.factory.createSchema({ type: 'string', name })]
 

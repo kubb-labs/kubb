@@ -48,16 +48,6 @@ export type AdapterType<TName extends string = string, TOptions extends object =
 }
 
 /**
- * @deprecated Use `AdapterType`. Removed in Kubb v6.
- */
-export type AdapterFactoryOptions<
-  TName extends string = string,
-  TOptions extends object = object,
-  TResolvedOptions extends object = TOptions,
-  TDocument = unknown,
-> = AdapterType<TName, TOptions, TResolvedOptions, TDocument>
-
-/**
  * Converts input files or inline data into Kubb's universal AST `InputNode`.
  *
  * Adapters live between the spec format and the plugins. The built-in
@@ -96,16 +86,6 @@ export type Adapter<TOptions extends AdapterType = AdapterType> = {
    * An adapter that takes a `macros` option returns it here and does not apply it itself.
    */
   macros?: ReadonlyArray<Macro>
-  /**
-   * Parsed source document of the last `parse()` call. `null` before parsing.
-   * @deprecated Read `document` from the result of `parse`, or from the setup context in a plugin. Removed in Kubb v6.
-   */
-  document?: TOptions['document'] | null
-  /**
-   * The files and URLs the last `parse()` read.
-   * @deprecated Read `sources` from the result of `parse`. Removed in Kubb v6.
-   */
-  sources?: Array<string>
   /**
    * Parse the source into a universal `InputNode`, returned with the document and sources of this call, so
    * two overlapping parses on one adapter each keep their own.

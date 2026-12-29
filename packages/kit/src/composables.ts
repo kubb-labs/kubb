@@ -9,7 +9,6 @@ import type { TemplateContext, PrinterFactory, ProvideName, ResolverFor, Templat
  * and the build-wide `fromSchemas` and `schemaPaths` (per file extension).
  */
 export const slot = {
-  kit: (name: string) => `${name}:kit`,
   templates: (name: string) => `${name}:templates`,
   resolver: (name: string) => `${name}:resolver`,
   macros: (name: string) => `${name}:macros`,
@@ -23,14 +22,10 @@ export const slot = {
 } as const
 
 /**
- * The plugin's own visit context, which core passes as the last argument of a hook. `undefined` for a core before 5.45.0, which
- * a plugin with a newer kit can run on.
+ * The plugin's own visit context, which core passes as the last argument of a hook.
  */
-export function visitContextOf(args: ReadonlyArray<unknown>): PluginVisitContext | undefined {
-  const last = args.at(-1)
-  if (typeof last !== 'object' || last === null || !('requirePlugin' in last)) return undefined
-
-  return last as PluginVisitContext
+export function visitContextOf(args: ReadonlyArray<unknown>): PluginVisitContext {
+  return args.at(-1) as PluginVisitContext
 }
 
 type Provided = { priority: number; factory: () => Resolver; resolver?: Resolver }
@@ -96,16 +91,16 @@ function append<T>({ memo, key, items }: { memo: Memo; key: string; items: Reado
 }
 
 /**
- * Adds templates to the plugin being set up. A template without a `name` is named after the plugin and its kind.
+ * Adds templates to the plugin being set up, each named after the plugin and its kind.
  */
 export function registerTemplates({
   ctx: { plugin, memo },
   templates,
 }: {
   ctx: KubbPluginSetupContext
-  templates: ReadonlyArray<Omit<RegisteredTemplate, 'name'> & { name?: string }>
+  templates: ReadonlyArray<Omit<RegisteredTemplate, 'name'>>
 }): void {
-  const items = templates.map((template) => ({ name: `${plugin.name} ${template.kind} template`, ...template }))
+  const items = templates.map((template) => ({ ...template, name: `${plugin.name} ${template.kind} template` }))
   append<RegisteredTemplate>({ memo, key: slot.templates(plugin.name), items })
 }
 

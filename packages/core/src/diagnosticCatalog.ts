@@ -136,20 +136,6 @@ const diagnosticCatalog = {
     cause: 'A plugin reported an informational message through `ctx.info`.',
     fix: 'Informational only. No action is required.',
   },
-  noContext: {
-    code: 'KUBB_NO_CONTEXT',
-    title: 'No plugin context',
-    cause:
-      'A function that finds the running plugin, such as `useKubb()`, ran outside a plugin hook, a setup function such as `setOptions()` ran in a hook other than `setup` and `kubb:plugin:setup`, or a function from a plugin framework ran for a plugin that framework did not define.',
-    fix: 'Read the build from the `ctx` argument of `setup`, a hook or a template. Return what a setup function registers from `setup`. If the message names a `defineExtension` to import, define the plugin with it.',
-  },
-  movedToKit: {
-    code: 'KUBB_MOVED_TO_KIT',
-    title: 'API moved to kubb/kit',
-    cause:
-      'Code called a resolver, generator or macro helper, such as `defineResolver` or `addGenerator`, from `@kubb/core`. These moved to `@kubb/kit`, and `@kubb/kit` 5.23.1 still imports them from core.',
-    fix: 'Import the helper from `kubb/kit`. If a plugin triggers it, run `pnpm update "@kubb/*"` so every @kubb package is on one version.',
-  },
   unsupportedFormat: {
     code: 'KUBB_UNSUPPORTED_FORMAT',
     title: 'Unsupported format',
@@ -185,8 +171,8 @@ const diagnosticCatalog = {
   deprecated: {
     code: 'KUBB_DEPRECATED',
     title: 'Deprecated',
-    cause: 'An extension uses an API that Kubb v6 removes, or a referenced schema is marked `deprecated`.',
-    fix: 'Update the extension, or move off the deprecated schema. To hide the message, add `KUBB_DEPRECATED` to `diagnostics.ignore` in kubb.config.ts.',
+    cause: 'A referenced schema is marked `deprecated`.',
+    fix: 'Move off the deprecated schema. To hide the message, add `KUBB_DEPRECATED` to `diagnostics.ignore` in kubb.config.ts.',
   },
   adapterRequired: {
     code: 'KUBB_ADAPTER_REQUIRED',

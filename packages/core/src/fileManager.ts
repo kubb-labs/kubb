@@ -2,7 +2,6 @@ import { hash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { inParallel, isPathInside, matchesStored, toError } from '@internals/utils'
 import { ast, type CodeNode, type FileNode } from '@kubb/ast'
-import type { RendererFactory } from './renderer.ts'
 import type { Storage } from './storage.ts'
 import type { Parser } from './parser.ts'
 import { Diagnostics } from './diagnostics.ts'
@@ -209,41 +208,19 @@ export class FileManager {
   }
 
   /** Stores the files a template returned. Falsy is a no-op. */
-  async dispatch<TElement = unknown>({
+  dispatch({
     result,
-    renderer,
     pointer,
   }: {
-    result: TElement | FileNode | Array<FileNode> | undefined | null
-    /**
-     * Passed by a plugin that bundles `@kubb/kit` 5.45 or older, which renders its JSX here.
-     *
-     * @deprecated Pass files in `result`. Removed in Kubb v6.
-     */
-    renderer?: RendererFactory<TElement> | null
+    result: FileNode | Array<FileNode> | undefined | null
     /**
      * Pointer of the node the result was generated from, set on each source that carries none.
      */
     pointer?: string
-  }): Promise<void> {
+  }): void {
     if (!result) return
 
-    if (Array.isArray(result)) {
-      this.#defer(withPointer(result as Array<FileNode>, pointer))
-      return
-    }
-
-    if ((result as { kind?: unknown }).kind === ast.node.kinds.file) {
-      this.#defer(withPointer([result as FileNode], pointer))
-      return
-    }
-
-    if (!renderer) return
-
-    using instance = renderer()
-    await instance.render(result as TElement)
-
-    this.#defer(withPointer(instance.files, pointer))
+    this.#defer(withPointer(Array.isArray(result) ? result : [result], pointer))
   }
 
   /** Upserts without normalizing: the raw merge waits in `#pending` until the file is read. */

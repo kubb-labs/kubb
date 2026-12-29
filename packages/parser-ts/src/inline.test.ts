@@ -73,17 +73,17 @@ describe('wrap', () => {
 })
 
 describe('createInline', () => {
-  const { createFile, createImport, createSource, createText } = ast.factory
+  const { createFile, createImport, createSource, createText, createType } = ast.factory
   const models = createFile({
     baseName: 'pet.ts',
     path: '/gen/models/pet.ts',
     inline: true,
-    sources: [createSource({ name: 'Pet', isTypeOnly: true, inline: { expression: '{ id: number }' }, nodes: [] })],
+    sources: [createSource({ name: 'Pet', nodes: [createType({ name: 'Pet', nodes: [createText('{ id: number }')] })], space: 'type' })],
   })
   const client = createFile({
     baseName: 'pet.ts',
     path: '/gen/clients/pet.ts',
-    imports: [createImport({ name: ['Pet'], path: '/gen/models/pet.ts', root: '/gen/clients/pet.ts', isTypeOnly: true })],
+    imports: [createImport({ names: [{ name: 'Pet', space: 'type' }], path: '/gen/models/pet.ts', root: '/gen/clients/pet.ts' })],
     sources: [createSource({ nodes: [createText('let pet: Pet')] })],
   })
 
@@ -91,17 +91,6 @@ describe('createInline', () => {
     const { files, virtualPaths, problems } = createInline({ lang: 'ts', match: (file) => file.extname === '.ts' })([models, client])
 
     expect(virtualPaths).toEqual(['/gen/models/pet.ts'])
-    expect(problems).toEqual([])
-    expect(files.map((file) => file.sources.map(printSource))).toEqual([['let pet: ({ id: number })']])
-  })
-
-  it('still inlines when an older core reads it as an InlineLanguage object', () => {
-    const inline = createInline({ lang: 'tsx', match: (file) => file.extname === '.tsx' })
-
-    expect(inline.replaceIdentifiers('<A>{Name}</A>', (name) => (name === 'Name' ? 'Pet' : undefined))).toBe('<A>{Pet}</A>')
-    expect(inline.wrap('Pet | null')).toBe('(Pet | null)')
-    // The call a @kubb/core before the hook makes.
-    const { files, problems } = ast.file.inline([models, client], { language: () => createInline({ lang: 'ts', match: (file) => file.extname === '.ts' }) })
     expect(problems).toEqual([])
     expect(files.map((file) => file.sources.map(printSource))).toEqual([['let pet: ({ id: number })']])
   })
@@ -114,17 +103,17 @@ describe('inlineFiles', () => {
     path: '/gen/models/pet.ts',
     inline: true,
     sources: [
-      createSource({ name: 'Pet', isTypeOnly: true, nodes: [createType({ name: 'Pet', nodes: [createText('{ id: number }')] })] }),
+      createSource({ name: 'Pet', nodes: [createType({ name: 'Pet', nodes: [createText('{ id: number }')] })], space: 'type' }),
       createSource({ name: 'petSchema', nodes: [createConst({ name: 'petSchema', nodes: [createText('z.object({ id: z.number() })')] })] }),
     ],
-    imports: [createImport({ name: ['z'], path: 'zod', root: '/gen/models/pet.ts' })],
+    imports: [createImport({ names: [{ name: 'z' }], path: 'zod', root: '/gen/models/pet.ts' })],
   })
 
   it('declares a type used twice and a value once, and carries the imports they need', () => {
     const client = createFile({
       baseName: 'pet.ts',
       path: '/gen/clients/pet.ts',
-      imports: [createImport({ name: ['Pet', 'petSchema'], path: '/gen/models/pet.ts', root: '/gen/clients/pet.ts' })],
+      imports: [createImport({ names: [{ name: 'Pet' }, { name: 'petSchema' }], path: '/gen/models/pet.ts', root: '/gen/clients/pet.ts' })],
       sources: [createSource({ nodes: [createText('export function check(pet: Pet): Pet {\n  return { petSchema }.petSchema.parse(pet)\n}')] })],
     })
     const { files, problems } = inlineFiles({ files: [models, client], lang: 'ts', match: (file) => file.extname === '.ts' })

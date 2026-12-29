@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { assertPluginOption, normalizeOutput } from './plugin.ts'
+import { normalizeOutput } from './plugin.ts'
 import { Diagnostics } from './diagnostics.ts'
 
 describe('normalizeOutput', () => {
@@ -31,29 +31,5 @@ describe('normalizeOutput', () => {
 
     expect(Diagnostics.isError(thrown)).toBe(true)
     expect(thrown).toMatchObject({ diagnostic: { code: 'KUBB_INVALID_PLUGIN_OPTIONS' }, message: expect.stringMatching(/output\.mode. to 'file'/) })
-  })
-})
-
-describe('assertPluginOption', () => {
-  it('accepts an allowed value', () => {
-    expect(() => assertPluginOption({ plugin: 'plugin-ts', option: 'syntaxType', value: 'interface', allowed: ['type', 'interface'] })).not.toThrow()
-  })
-
-  it.each([
-    ['bogus', '"bogus"'],
-    [undefined, 'undefined'],
-    [1, '1'],
-    [1n, '1'],
-  ])('throws KUBB_INVALID_PLUGIN_OPTIONS with the allowed values for %s', (value, shown) => {
-    expect(() => assertPluginOption({ plugin: 'plugin-ts', option: 'syntaxType', value, allowed: ['type', 'interface'] })).toThrow(
-      expect.objectContaining({
-        diagnostic: expect.objectContaining({
-          code: Diagnostics.code.invalidPluginOptions,
-          severity: 'error',
-          plugin: 'plugin-ts',
-          message: `Plugin "plugin-ts" option \`syntaxType\` is ${shown}, but it must be one of "type", "interface".`,
-        }),
-      }),
-    )
   })
 })

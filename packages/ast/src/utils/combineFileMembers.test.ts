@@ -30,13 +30,6 @@ describe('combineSources', () => {
 
     expect(combineSources([a, b])).toHaveLength(2)
   })
-
-  it('reads the deprecated isIndexable as export', () => {
-    const a = createSource({ name: 'Pet', nodes: [createText('export type Pet = {}')], export: true })
-    const b = createSource({ name: 'Pet', nodes: [createText('export type Pet = {}')], isIndexable: true })
-
-    expect(combineSources([a, b])).toHaveLength(1)
-  })
 })
 
 describe('combineExports', () => {
@@ -142,21 +135,6 @@ describe('combineImports', () => {
     expect(result).toMatchObject([
       { kind: 'Import', names: [{ name: 'Order' }, { name: 'Pet' }], path: './models' },
       { kind: 'Import', names: [{ name: 'fakerDE', alias: 'faker' }], path: '@faker-js/faker' },
-    ])
-  })
-
-  it('reads the deprecated name and isTypeOnly and merges them with names', () => {
-    const deprecated = createImport({ name: ['Pet'], path: './models', isTypeOnly: true })
-    const order = createImport({ names: [{ name: 'Order', space: 'type' }], path: './models' })
-
-    expect(combineImports([deprecated, order], [], 'Pet Order')).toMatchObject([
-      {
-        names: [
-          { name: 'Order', space: 'type' },
-          { name: 'Pet', space: 'type' },
-        ],
-        path: './models',
-      },
     ])
   })
 

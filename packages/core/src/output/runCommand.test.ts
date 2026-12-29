@@ -4,9 +4,8 @@ import path from 'node:path'
 import process from 'node:process'
 import { afterEach, describe, expect, it } from 'vitest'
 import { Hookable } from '../hookable.ts'
-import type { KubbCommandEndContext, KubbCommandStartContext, KubbHooks, KubbHookEndContext, KubbHookStartContext } from '../types.ts'
+import type { KubbCommandEndContext, KubbCommandStartContext, KubbHooks } from '../types.ts'
 import { runCommand } from './runCommand.ts'
-import { runHook } from './runHook.ts'
 
 const node = process.execPath
 
@@ -58,9 +57,7 @@ describe('runCommand', () => {
     expect(result.success).toBe(false)
     expect(result.error?.message).toBe('Error in async listener for "kubb:command:line"')
   })
-})
 
-describe('runHook, the deprecated alias', () => {
   const roots: Array<string> = []
   afterEach(() => {
     for (const root of roots.splice(0)) fs.rmSync(root, { recursive: true, force: true })
@@ -68,8 +65,8 @@ describe('runHook, the deprecated alias', () => {
 
   it('returns success and announces the command when it exits 0', async () => {
     const hooks = new Hookable<KubbHooks>()
-    const starts: Array<KubbHookStartContext> = []
-    const ends: Array<KubbHookEndContext> = []
+    const starts: Array<KubbCommandStartContext> = []
+    const ends: Array<KubbCommandEndContext> = []
     hooks.hook('kubb:command:start', (ctx) => {
       starts.push(ctx)
     })
@@ -77,7 +74,7 @@ describe('runHook, the deprecated alias', () => {
       ends.push(ctx)
     })
 
-    const result = await runHook({ hooks, command: node, args: ['-e', 'process.exit(0)'], name: 'types' })
+    const result = await runCommand({ hooks, command: node, args: ['-e', 'process.exit(0)'], name: 'types' })
 
     expect(result).toStrictEqual({ success: true, error: null })
     expect(starts).toStrictEqual([{ id: expect.any(String), command: node, name: 'types', args: ['-e', 'process.exit(0)'] }])
@@ -86,12 +83,12 @@ describe('runHook, the deprecated alias', () => {
 
   it('returns the captured output and success=false when the command exits non-zero', async () => {
     const hooks = new Hookable<KubbHooks>()
-    const ends: Array<KubbHookEndContext> = []
+    const ends: Array<KubbCommandEndContext> = []
     hooks.hook('kubb:command:end', (ctx) => {
       ends.push(ctx)
     })
 
-    const result = await runHook({
+    const result = await runCommand({
       hooks,
       command: node,
       args: ['-e', 'process.stdout.write("out"); process.stderr.write("boom"); process.exit(1)'],
@@ -106,7 +103,7 @@ describe('runHook, the deprecated alias', () => {
     const hooks = new Hookable<KubbHooks>()
     const started = Date.now()
 
-    const result = await runHook({ hooks, command: 'kubb-no-such-tool-for-tests' })
+    const result = await runCommand({ hooks, command: 'kubb-no-such-tool-for-tests' })
 
     expect(result.success).toBe(false)
     expect(result.error?.message).toContain('ENOENT')
@@ -119,7 +116,7 @@ describe('runHook, the deprecated alias', () => {
     const started = Date.now()
     setTimeout(() => controller.abort(), 200)
 
-    const result = await runHook({
+    const result = await runCommand({
       hooks,
       command: node,
       args: ['-e', 'process.on("SIGTERM", () => {}); setTimeout(() => {}, 10_000)'],
@@ -142,7 +139,7 @@ describe('runHook, the deprecated alias', () => {
       lines.push(`${ctx.id}:${ctx.line}`)
     })
 
-    const result = await runHook({ hooks, command: node, args: ['-e', 'console.log("first"); console.error("second"); process.exit(1)'] })
+    const result = await runCommand({ hooks, command: node, args: ['-e', 'console.log("first"); console.error("second"); process.exit(1)'] })
 
     expect(id).not.toBe('')
     expect([...lines].sort()).toStrictEqual([`${id}:first`, `${id}:second`])
@@ -163,7 +160,7 @@ describe('runHook, the deprecated alias', () => {
       lines.push(line)
     })
 
-    const result = await runHook({ hooks, command: 'kubb-local-tool-for-tests', cwd })
+    const result = await runCommand({ hooks, command: 'kubb-local-tool-for-tests', cwd })
 
     expect(result).toStrictEqual({ success: true, error: null })
     expect(lines).toStrictEqual(['local'])

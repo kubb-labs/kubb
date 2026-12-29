@@ -1,11 +1,10 @@
 import { ast, type OperationNode, type SchemaNode } from '@kubb/ast'
-import { type Config, createKubb, Hookable, type KubbHooks, memoryStorage, type Plugin, setOptions } from '@kubb/core'
+import { type Config, createKubb, Hookable, type KubbHooks, memoryStorage, type Plugin } from '@kubb/core'
 import { createMockedAdapter } from '@kubb/core/mocks'
 import { describe, expect, it } from 'vitest'
-import { addGenerator, addMacro, addTemplate, type Generator, setMacros } from './deprecated.ts'
 import { defineExtension } from './extension.ts'
 import { defineTemplate } from './template.ts'
-import type { TemplateContext } from './types.ts'
+import type { Template, TemplateContext } from './types.ts'
 
 async function build({ schemas = [], operations = [] }: { schemas?: Array<SchemaNode>; operations?: Array<OperationNode> }, ...plugins: Array<Plugin>) {
   const config: Config = {
@@ -20,17 +19,11 @@ async function build({ schemas = [], operations = [] }: { schemas?: Array<Schema
   await createKubb(config, { hooks: new Hookable<KubbHooks>() }).build()
 }
 
-function optionsPlugin(options: Record<string, unknown>, generator: Generator, macros: Array<ast.Macro> = []): Plugin {
+function optionsPlugin(options: Record<string, unknown>, templates: Array<Template>, macros: Array<ast.Macro> = []): Plugin {
   return defineExtension({
     kind: 'plugin',
     meta: { name: 'options-plugin' },
-    hooks: {
-      'kubb:plugin:setup'() {
-        setOptions({ output: { path: '.' }, exclude: [], override: [], ...options } as never)
-        setMacros(macros)
-        addGenerator(generator)
-      },
-    },
+    setup: () => ({ options: { output: { path: '.' }, exclude: [], override: [], ...options }, macros, templates }),
   })()
 }
 
@@ -50,13 +43,15 @@ describe('generatorVisitor options', () => {
       const seen: Array<{ operationId: string; marker?: string }> = []
       await build(
         { operations },
-        optionsPlugin(options, {
-          name: 'extension-filter-gen',
-          operation(node, ctx) {
-            seen.push({ operationId: node.operationId, marker: (ctx.options as { marker?: string }).marker })
-            return null
-          },
-        }),
+        optionsPlugin(options, [
+          defineTemplate({
+            kind: 'Operation',
+            render(node, ctx) {
+              seen.push({ operationId: node.operationId, marker: (ctx.options as { marker?: string }).marker })
+              return null
+            },
+          }),
+        ]),
       )
       return seen
     }
@@ -79,16 +74,15 @@ describe('generatorVisitor options', () => {
       const seen: Array<string> = []
       await build(
         { operations },
-        optionsPlugin(
-          { include: [{ type: 'method', pattern }] },
-          {
-            name: 'method-filter-gen',
-            operation: (node) => {
+        optionsPlugin({ include: [{ type: 'method', pattern }] }, [
+          defineTemplate({
+            kind: 'Operation',
+            render(node) {
               seen.push(node.operationId)
               return null
             },
-          },
-        ),
+          }),
+        ]),
       )
       return seen
     }
@@ -111,13 +105,15 @@ describe('generatorVisitor options', () => {
             { type: 'schemaName', pattern: 'B', options: { output: { path: 'admin.ts' } } },
           ],
         },
-        {
-          name: 'override-output-gen',
-          schema: (_node, ctx) => {
-            seen.push((ctx.options as { output: unknown }).output)
-            return null
-          },
-        },
+        [
+          defineTemplate({
+            kind: 'Schema',
+            render(_node, ctx) {
+              seen.push((ctx.options as { output: unknown }).output)
+              return null
+            },
+          }),
+        ],
       ),
     )
 
@@ -128,24 +124,29 @@ describe('generatorVisitor options', () => {
     ])
   })
 
-  it('passes the same transformed node to operation and operations generators', async () => {
+  it('passes the same transformed node to operation and operations templates', async () => {
     const perNode: Array<OperationNode> = []
     let batch: Array<OperationNode> = []
     await build(
       { operations: [operation('getPet', { path: '/pet' })] },
       optionsPlugin(
         {},
-        {
-          name: 'transform-gen',
-          operation(node) {
-            perNode.push(node)
-            return null
-          },
-          operations(nodes) {
-            batch = nodes
-            return null
-          },
-        },
+        [
+          defineTemplate({
+            kind: 'Operation',
+            render(node) {
+              perNode.push(node)
+              return null
+            },
+          }),
+          defineTemplate({
+            kind: 'Operations',
+            render({ operations }) {
+              batch = operations
+              return null
+            },
+          }),
+        ],
         [{ name: 'suffix-operation-id', operation: (node) => ({ ...node, operationId: `${node.operationId}X` }) }],
       ),
     )
@@ -175,12 +176,14 @@ describe('files that import a schema an override changes', () => {
     return defineExtension({
       kind: 'plugin',
       meta: { name: 'plugin-types' },
-      setup() {
-        setOptions({ output: { path: 'types' }, ...options } as never)
-        addMacro(...macros)
-        addTemplate(defineTemplate({ kind: 'Schema', render: (node, ctx) => visit(ctx, node) as undefined }))
-        addTemplate(defineTemplate({ kind: 'Operation', render: (node, ctx) => visit(ctx, node) as undefined }))
-      },
+      setup: () => ({
+        options: { output: { path: 'types' }, ...options },
+        macros,
+        templates: [
+          defineTemplate({ kind: 'Schema', render: (node, ctx) => visit(ctx, node) as undefined }),
+          defineTemplate({ kind: 'Operation', render: (node, ctx) => visit(ctx, node) as undefined }),
+        ],
+      }),
     })()
   }
 
@@ -188,23 +191,24 @@ describe('files that import a schema an override changes', () => {
     return defineExtension({
       kind: 'plugin',
       meta: { name: 'plugin-reader' },
-      setup() {
-        setOptions({ output: { path: 'reader' } } as never)
-        addTemplate(defineTemplate({ kind: 'Operations', render: (_nodes, ctx) => visit(ctx) as undefined }))
-      },
+      setup: () => ({
+        options: { output: { path: 'reader' } },
+        templates: [defineTemplate({ kind: 'Operations', render: (_nodes, ctx) => visit(ctx) as undefined })],
+      }),
     })()
   }
 
   const outputOf = (options: unknown) => (options as { output: { path: string } } | null)?.output.path
 
-  async function importPaths(options: Record<string, unknown>, getOutput = (ctx: TemplateContext) => (ctx.options as { output: never }).output) {
+  // The path each schema and operation imports its referenced schema from.
+  async function importPaths(options: Record<string, unknown>) {
     const paths: Record<string, Array<string>> = {}
     const visit: Visit = (ctx, node) => {
       const isOperation = node.kind === 'Operation'
       const schema = isOperation ? node.parameters[0]?.schema : node
       if (!schema) return
-      const imports = ctx.resolver.imports({ node: schema, root: '/gen', output: getOutput(ctx) })
-      paths[(isOperation ? node.operationId : node.name) ?? ''] = imports.map((entry) => entry.path)
+      const names = ast.graph.getImportedNames(schema)
+      paths[(isOperation ? node.operationId : node.name) ?? ''] = names.map((name) => ctx.from().resolver.name(name).import?.path.split('/gen/').at(-1) ?? '')
     }
     await build(document, typesPlugin(options, visit))
     return paths
@@ -213,27 +217,27 @@ describe('files that import a schema an override changes', () => {
   it('imports a schema from the output its override gives it', async () => {
     const options = { override: [{ type: 'schemaName', pattern: '^Status$', options: { output: moved } }] }
 
-    expect(await importPaths(options)).toMatchObject({ Pet: ['/gen/moved/status.ts'], Order: ['/gen/moved/status.ts'] })
+    expect(await importPaths(options)).toMatchObject({ Pet: ['moved/status.ts'], Order: ['moved/status.ts'] })
   })
 
   it('imports a schema from the output it inherits from a schema that uses it', async () => {
     expect(await importPaths(movePet)).toMatchObject({
-      Pet: ['/gen/moved/status.ts'],
-      Order: ['/gen/moved/status.ts'],
-      findPets: ['/gen/moved/pet.ts'],
+      Pet: ['moved/status.ts'],
+      Order: ['moved/status.ts'],
+      findPets: ['moved/pet.ts'],
     })
   })
 
   it('imports a schema from its own output when only the operation moves', async () => {
     const options = { override: [{ type: 'operationId', pattern: '^findPets$', options: { output: moved } }] }
 
-    expect(await importPaths(options)).toMatchObject({ findPets: ['/gen/types/pet.ts'] })
+    expect(await importPaths(options)).toMatchObject({ findPets: ['types/pet.ts'] })
   })
 
   it('imports from a single file that an override writes a schema to', async () => {
     const options = { override: [{ type: 'schemaName', pattern: '^Status$', options: { output: { path: 'moved.ts' } } }] }
 
-    expect(await importPaths(options)).toMatchObject({ Pet: ['/gen/moved.ts'], Order: ['/gen/moved.ts'] })
+    expect(await importPaths(options)).toMatchObject({ Pet: ['moved.ts'], Order: ['moved.ts'] })
   })
 
   it('points file() at the file another plugin moves a schema to', async () => {
@@ -245,12 +249,6 @@ describe('files that import a schema an override changes', () => {
     )
 
     expect(paths.map((path) => path.split('/').at(-2))).toEqual(['moved', 'types', 'moved'])
-  })
-
-  it('keeps an output that the template picks itself', async () => {
-    const output = { path: 'picked', mode: 'directory' } as never
-
-    expect(await importPaths(movePet, () => output)).toMatchObject({ Order: ['/gen/picked/status.ts'], findPets: ['/gen/picked/pet.ts'] })
   })
 
   it.each([

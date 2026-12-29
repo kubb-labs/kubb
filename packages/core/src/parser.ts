@@ -1,4 +1,4 @@
-import type { FileNode, InlineLanguage, UserFileNode } from '@kubb/ast'
+import type { FileNode, UserFileNode } from '@kubb/ast'
 import type { ExtensionFactory, ExtensionMeta, ExtensionNamed, ExtensionSetup } from './extension.ts'
 
 /**
@@ -44,16 +44,12 @@ export type Parser<TMeta extends object = object, TNode = unknown, TOptions exte
    * Moves what this parser's files import from virtual files (marked `inline`, so never written) into them. Kubb calls it
    * once with every file of the run, if this parser prints at least one of them, and it returns the files it rewrote. Omit
    * it when the language has no inline support.
-   *
-   * An `InlineLanguage` object still works here, through the shared resolver in `@kubb/ast`. That form is deprecated and
-   * removed in v6.
    */
-  inline?: InlineHook | InlineLanguage
+  inline?: InlineHook
 }
 
 /**
- * A parser's `inline` hook. `@kubb/parser-ts` also sets the `InlineLanguage` members on it, so a `@kubb/core` from before
- * the hook, which reads `inline` as an object, still inlines its files.
+ * A parser's `inline` hook.
  */
 export type InlineHook = (files: ReadonlyArray<FileNode>) => InlineResult
 

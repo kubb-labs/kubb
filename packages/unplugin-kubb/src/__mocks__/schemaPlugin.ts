@@ -17,26 +17,25 @@ export function createSchemaPlugin(prefix: string, importFrom?: string): Plugin 
       templates: [
         defineTemplate({
           kind: 'Schema',
-          render(node, { resolver, root, options, driver, getResolver }) {
+          render(node, { resolver, root, options, getPlugin, getResolver }) {
             const file = resolver.file({ name: node.name ?? 'unknown', extname: '.ts', root, output: (options as { output: Output }).output })
             const source = importFrom
               ? `export const ${prefix}_${node.name}: ${importFrom}_${node.name} = { id: 1 }`
               : `export type ${prefix}_${node.name} = { id: number }\nexport const ${prefix}_${node.name}Value = { id: 1 }\nexport enum ${prefix}_${node.name}Kind { A = 'a' }`
-            const imported = importFrom && driver.plugins.get(`plugin-${importFrom}`)
+            const importedOptions = importFrom ? (getPlugin(`plugin-${importFrom}`)?.options as { output: Output } | undefined) : undefined
 
             return [
               ast.factory.createFile({
                 path: file.path,
                 baseName: file.baseName,
                 sources: [ast.factory.createSource({ nodes: [ast.factory.createText(source)] })],
-                imports: imported
+                imports: importedOptions
                   ? [
                       ast.factory.createImport({
-                        name: [`${importFrom}_${node.name}`],
-                        path: getResolver(`plugin-${importFrom}`).file({ name: node.name ?? 'unknown', extname: '.ts', root, output: imported.options.output })
+                        names: [{ name: `${importFrom}_${node.name}`, space: 'type' }],
+                        path: getResolver(`plugin-${importFrom}`).file({ name: node.name ?? 'unknown', extname: '.ts', root, output: importedOptions.output })
                           .path,
                         root: file.path,
-                        isTypeOnly: true,
                       }),
                     ]
                   : [],

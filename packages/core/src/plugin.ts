@@ -5,8 +5,6 @@ import type { Adapter } from './adapter.ts'
 import type { ProblemDiagnostic } from './diagnostics.ts'
 import type { FileManager } from './fileManager.ts'
 import type { Hookable } from './hookable.ts'
-import type { Driver } from './driver.ts'
-import { defineExtension } from './extension.ts'
 import type { ExtensionDependencies, ExtensionDependencyRecord, ExtensionFactory, ExtensionMeta, ExtensionNamed } from './extension.ts'
 import { Diagnostics } from './diagnostics.ts'
 import type { Memo } from './memo.ts'
@@ -174,36 +172,6 @@ export function normalizeOutput({ output, group, pluginName }: { output: Output;
 }
 
 /**
- * Throws `KUBB_INVALID_PLUGIN_OPTIONS`, listing the allowed values, when `value` is not one of `allowed`.
- *
- * @deprecated Import it from `kubb/kit`. Removed from `@kubb/core` in Kubb v6.
- */
-export function assertPluginOption({
-  plugin,
-  option,
-  value,
-  allowed,
-}: {
-  plugin: string
-  option: string
-  value: unknown
-  allowed: ReadonlyArray<unknown>
-}): void {
-  if (allowed.includes(value)) return
-
-  const format = (item: unknown) => (typeof item === 'string' ? JSON.stringify(item) : String(item))
-  const expected = allowed.map(format).join(', ')
-  throw new Diagnostics.Error({
-    code: Diagnostics.code.invalidPluginOptions,
-    severity: 'error',
-    message: `Plugin "${plugin}" option \`${option}\` is ${format(value)}, but it must be one of ${expected}.`,
-    help: `Set \`${option}\` to one of ${expected}.`,
-    location: { kind: 'config' },
-    plugin,
-  })
-}
-
-/**
  * Pattern filter on one operation or schema field: a literal string or a regex, matched case-sensitive.
  * `tag` matches any of an operation's OpenAPI `tags`, `operationId` its id, `path` its full URL path,
  * `contentType` a request body content type, and `schemaName` a `#/components/schemas` name.
@@ -271,16 +239,6 @@ export type ByExtension = {
  * by tag, operationId, path, method, content type, schema name, or vendor extension.
  */
 export type Filter = ByTag | ByOperationId | ByPath | ByMethod | ByContentType | BySchemaName | ByExtension
-
-/**
- * @deprecated Use `Filter` instead. Removed in Kubb v6.
- */
-export type Exclude = Filter
-
-/**
- * @deprecated Use `Filter` instead. Removed in Kubb v6.
- */
-export type Include = Filter
 
 /**
  * Filter paired with a partial options object. When the filter matches, the
@@ -404,10 +362,6 @@ export type PluginVisitContext<TOptions extends PluginType = PluginType> = {
    * It is the same for every plugin. A plugin's own `output.path` is relative to it.
    */
   root: string
-  /**
-   * @deprecated Use `schemas`, `getPlugin` and `memo` instead. Removed in Kubb v6.
-   */
-  driver: Driver
   /** Get a plugin by name, typed via `Kubb.PluginRegistry` when registered. */
   getPlugin<TName extends PluginName>(name: TName): Plugin<ResolvePluginOptions<TName>> | undefined
   /** Get a plugin by name, throws an error if not found. */
@@ -467,14 +421,13 @@ export type PluginVisitContext<TOptions extends PluginType = PluginType> = {
 
 /**
  * Hooks the driver calls for one plugin while it walks the input: `start`, then every schema, then
- * every operation, then `end`. They never reach the shared hooks bus. Each runs through `withContext`, so
- * `this`, `ctx` and `useKubb()` are the same plugin visit context.
+ * every operation, then `end`. They never reach the shared hooks bus.
  */
 export type PluginVisitHooks<TFactory extends PluginType = PluginType> = {
-  'kubb:plugin:visit:start'?(this: PluginVisitContext<TFactory>, ctx: PluginVisitContext<TFactory>): void | Promise<void>
-  'kubb:plugin:visit:schema'?(this: PluginVisitContext<TFactory>, node: SchemaNode, ctx: PluginVisitContext<TFactory>): void | Promise<void>
-  'kubb:plugin:visit:operation'?(this: PluginVisitContext<TFactory>, node: OperationNode, ctx: PluginVisitContext<TFactory>): void | Promise<void>
-  'kubb:plugin:visit:end'?(this: PluginVisitContext<TFactory>, ctx: PluginVisitContext<TFactory>): void | Promise<void>
+  'kubb:plugin:visit:start'?(ctx: PluginVisitContext<TFactory>): void | Promise<void>
+  'kubb:plugin:visit:schema'?(node: SchemaNode, ctx: PluginVisitContext<TFactory>): void | Promise<void>
+  'kubb:plugin:visit:operation'?(node: OperationNode, ctx: PluginVisitContext<TFactory>): void | Promise<void>
+  'kubb:plugin:visit:end'?(ctx: PluginVisitContext<TFactory>): void | Promise<void>
 }
 
 /**
@@ -512,27 +465,18 @@ export type Plugin<TFactory extends PluginType = PluginType> = ExtensionNamed & 
   } & PluginVisitHooks<TFactory>
   /**
    * Runs before `kubb:plugin:setup`. Takes the user's options and sets the resolved options with `setOptions`.
-   * Without a call to `setOptions`, the plugin keeps the user's options. Returning the resolved options is deprecated and
-   * stops working in Kubb v6.
+   * Without a call to `setOptions`, the plugin keeps the user's options.
    */
-  setup?(options: TFactory['options'], kubb: KubbPluginSetupContext<TFactory>): PossiblePromise<TFactory['resolvedOptions'] | void>
+  setup?(options: TFactory['options'], ctx: KubbPluginSetupContext<TFactory>): PossiblePromise<void>
 }
 
 /**
  * The object passed to `defineExtension` with `kind: 'plugin'`.
  */
-export type PluginDefinition<TFactory extends PluginType = PluginType> = Pick<Plugin<TFactory>, 'dependencies' | 'enforce'> & {
-  meta: ExtensionMeta<TFactory['name']>
-  // `this` is declared here, not on `Plugin`, so code that calls `plugin.setup(options, ctx)` directly still type-checks.
-  hooks?: Omit<Plugin<TFactory>['hooks'], 'kubb:plugin:setup'> & {
-    'kubb:plugin:setup'?(this: KubbPluginSetupContext<TFactory>, ctx: KubbPluginSetupContext<TFactory>): void | Promise<void>
+export type PluginDefinition<TFactory extends PluginType = PluginType> = Pick<Plugin<TFactory>, 'dependencies' | 'enforce' | 'setup'> &
+  Partial<Pick<Plugin<TFactory>, 'hooks'>> & {
+    meta: ExtensionMeta<TFactory['name']>
   }
-  setup?(
-    this: KubbPluginSetupContext<TFactory>,
-    options: TFactory['options'],
-    kubb: KubbPluginSetupContext<TFactory>,
-  ): PossiblePromise<TFactory['resolvedOptions'] | void>
-}
 
 /**
  * The function `defineExtension` returns for a plugin. Call it with user options to get a `Plugin`.
@@ -567,13 +511,4 @@ export type KubbPluginEndContext = FilesContext & {
   success: boolean
   error?: Error
   config: Config
-}
-
-/**
- * Defines a plugin from one object and returns a factory that takes the user's options.
- *
- * @deprecated Use `defineExtension` with `kind: 'plugin'` instead. Removed in Kubb v6.
- */
-export function definePlugin<TFactory extends PluginType = PluginType>(definition: PluginDefinition<TFactory>): PluginFactory<TFactory> {
-  return defineExtension({ kind: 'plugin', ...definition })
 }

@@ -3,7 +3,6 @@ import path from 'node:path'
 import { memo } from '@internals/utils'
 import { nodeKinds } from '../constants.ts'
 import { combineExports, combineImports, combineSources } from '../utils/combineFileMembers.ts'
-import { getNames } from '../utils/moduleNames.ts'
 import { getNodeText } from '../utils/nodeText.ts'
 import { type BaseNode, nodeFactory } from './base.ts'
 import type { CodeNode } from './code.ts'
@@ -15,8 +14,6 @@ export { createExport, createImport }
  * Supported file extensions.
  */
 export type Extname = '.ts' | '.js' | '.tsx' | '.json' | `.${string}`
-
-export type ImportName = string | Array<string | { propertyName: string; name?: string }>
 
 /**
  * Whether a declaration exists only at compile time (`'type'`) or also at runtime (`'value'`).
@@ -68,15 +65,9 @@ export type ModuleName = {
 export type ImportNode = BaseNode & {
   kind: 'Import'
   /**
-   * The names the import brings in. `ast.file.getNames` also reads the deprecated fields.
+   * The names the import brings in.
    */
-  names?: Array<ModuleName> | null
-  /**
-   * Import name(s) to be used.
-   *
-   * @deprecated Use `names`. Removed in Kubb v6.
-   */
-  name: ImportName
+  names: Array<ModuleName>
   /**
    * Path for the import.
    *
@@ -84,18 +75,6 @@ export type ImportNode = BaseNode & {
    * `'@kubb/core'`
    */
   path: string
-  /**
-   * Add a type-only import prefix.
-   *
-   * @deprecated Set `space: 'type'` on each name. Removed in Kubb v6.
-   */
-  isTypeOnly?: boolean | null
-  /**
-   * Import the entire module as a namespace.
-   *
-   * @deprecated Use `{ name: '*', alias }` in `names`. Removed in Kubb v6.
-   */
-  isNameSpace?: boolean | null
   /**
    * When set, the import path is resolved relative to this root.
    */
@@ -128,15 +107,9 @@ export type ImportNode = BaseNode & {
 export type ExportNode = BaseNode & {
   kind: 'Export'
   /**
-   * The names the export passes on. `ast.file.getNames` also reads the deprecated fields.
+   * The names the export passes on. `{ name: '*' }` exports everything.
    */
-  names?: Array<ModuleName> | null
-  /**
-   * Export name(s) to be used. When omitted, generates a wildcard export.
-   *
-   * @deprecated Use `names`. Removed in Kubb v6.
-   */
-  name?: string | Array<string> | null
+  names: Array<ModuleName>
   /**
    * Path for the export.
    *
@@ -144,18 +117,6 @@ export type ExportNode = BaseNode & {
    * `'@kubb/core'`
    */
   path: string
-  /**
-   * Add a type-only export prefix.
-   *
-   * @deprecated Set `space: 'type'` on each name. Removed in Kubb v6.
-   */
-  isTypeOnly?: boolean | null
-  /**
-   * Export as an aliased namespace.
-   *
-   * @deprecated Use `{ name: '*', alias }` in `names`. Removed in Kubb v6.
-   */
-  asAlias?: boolean | null
 }
 
 /**
@@ -182,12 +143,6 @@ export type SourceNode = BaseNode & {
    */
   space?: Space | null
   /**
-   * Mark this source as a type-only export.
-   *
-   * @deprecated Use `space: 'type'`. Removed in Kubb v6.
-   */
-  isTypeOnly?: boolean | null
-  /**
    * Mark this source as an exported declaration, which barrels list. The source text carries its own `export` keyword.
    */
   export?: boolean | null
@@ -195,21 +150,6 @@ export type SourceNode = BaseNode & {
    * Mark this exported source as the module's default export. Barrels skip it, since they can't re-export it by name.
    */
   default?: boolean | null
-  /**
-   * @deprecated Use `export`. Removed in Kubb v6.
-   */
-  isExportable?: boolean | null
-  /**
-   * @deprecated Use `export`. Removed in Kubb v6.
-   */
-  isIndexable?: boolean | null
-  /**
-   * Marks the source as a definition that importing files absorb instead of import. `expression` is
-   * the declaration's right-hand side, such as `{ body: Pet }`.
-   *
-   * @deprecated Set `inline` on the file. Removed in Kubb v6.
-   */
-  inline?: { expression: string } | null
   /**
    * Child nodes that make up this source fragment, in DOM order.
    * Use a {@link TextNode} for raw string content.
@@ -305,7 +245,7 @@ export type FileNode<TMeta extends object = object> = BaseNode & {
   inline?: boolean | null
 }
 
-export type ImportInput = Omit<ImportNode, 'kind' | 'name'> & { name?: ImportName }
+export type ImportInput = Omit<ImportNode, 'kind'>
 
 export type ExportInput = Omit<ExportNode, 'kind'>
 
@@ -394,7 +334,7 @@ export function createFile<TMeta extends object = object>(input: UserFileNode<TM
     // same file: by path when the import still targets this file, by name when consolidation moved it.
     return combinedImports.flatMap((imp) => {
       if (imp.path === input.path) return []
-      const names = getNames(imp)
+      const { names } = imp
       const kept = names.filter((item) => !localNames.has(item.alias ?? item.name))
       if (!kept.length) return []
       return [kept.length === names.length ? imp : createImport({ path: imp.path, ...(imp.root != null ? { root: imp.root } : {}), names: kept })]

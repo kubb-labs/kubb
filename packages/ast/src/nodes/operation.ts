@@ -13,9 +13,9 @@ import type { ResponseNode } from './response.ts'
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'HEAD' | 'OPTIONS' | 'TRACE' | 'QUERY' | (string & {})
 
 /**
- * Fields shared by every operation, regardless of transport.
+ * Fields of an operation that say nothing about its transport.
  */
-export type OperationNodeBase = BaseNode & {
+type OperationNodeBase = BaseNode & {
   /**
    * Node kind.
    */
@@ -66,7 +66,7 @@ export type OperationNodeBase = BaseNode & {
 }
 
 /**
- * Operation served over HTTP. `method` and `path` are guaranteed.
+ * AST node representing one API operation, served over HTTP.
  *
  * @example
  * ```ts
@@ -98,37 +98,13 @@ export type HttpOperationNode = OperationNodeBase & {
 }
 
 /**
- * Operation for a non-HTTP transport. HTTP-only fields are forbidden.
- *
- * @deprecated Give every operation a `method` and a `path`, as in {@link HttpOperationNode}. Removed in Kubb v6.
+ * The operations of an input. Every one is an {@link HttpOperationNode}.
  */
-export type GenericOperationNode = OperationNodeBase & {
-  protocol?: never
-  method?: never
-  path?: never
-}
+export type OperationNode = HttpOperationNode
 
 /**
- * AST node representing one API operation.
- *
- * Discriminated on `protocol`: an {@link HttpOperationNode} (`protocol: 'http'`) guarantees
- * `method` and `path`, while a {@link GenericOperationNode} omits them. Narrow with
- * `ast.http.isOperation(node)` or `node.protocol === 'http'` before reading `method`/`path`.
- */
-export type OperationNode = HttpOperationNode | GenericOperationNode
-
-export type OperationInput = {
-  operationId: string
-  method?: HttpOperationNode['method']
-  path?: HttpOperationNode['path']
-  requestBody?: Omit<RequestBodyNode, 'kind'>
-  [key: string]: unknown
-}
-
-/**
- * Creates an `OperationNode` with default empty arrays for `tags`, `parameters`, and `responses`.
- * HTTP operations (those carrying both `method` and `path`) are tagged with `protocol: 'http'`,
- * and the request body is normalized into a `RequestBodyNode`.
+ * Creates an `OperationNode` with default empty arrays for `tags`, `parameters`, and `responses`, and `protocol: 'http'`.
+ * The request body is normalized into a `RequestBodyNode`.
  *
  * @example
  * ```ts
@@ -136,36 +112,22 @@ export type OperationInput = {
  * // tags, parameters, and responses are []
  * ```
  */
-export function createOperation(
-  props: Pick<HttpOperationNode, 'operationId' | 'method' | 'path'> &
-    Partial<Omit<HttpOperationNode, 'kind' | 'operationId' | 'method' | 'path' | 'requestBody'>> & {
-      requestBody?: Omit<RequestBodyNode, 'kind'>
-    },
-): HttpOperationNode
-/**
- * @deprecated Pass `method` and `path`. Removed in Kubb v6.
- */
-export function createOperation(
-  props: Pick<GenericOperationNode, 'operationId'> &
-    Partial<Omit<GenericOperationNode, 'kind' | 'operationId' | 'requestBody'>> & {
-      requestBody?: Omit<RequestBodyNode, 'kind'>
-    },
-): GenericOperationNode
-export function createOperation(props: OperationInput): OperationNode {
-  const { requestBody, ...rest } = props
-  const isHttp = rest.method !== undefined && rest.path !== undefined
-
-  const node = {
+export function createOperation({
+  requestBody,
+  ...props
+}: Pick<OperationNode, 'operationId' | 'method' | 'path'> &
+  Partial<Omit<OperationNode, 'kind' | 'operationId' | 'method' | 'path' | 'requestBody'>> & {
+    requestBody?: Omit<RequestBodyNode, 'kind'>
+  }): OperationNode {
+  return {
     tags: [],
     parameters: [],
     responses: [],
-    ...rest,
+    ...props,
     kind: nodeKinds.operation,
-    ...(isHttp ? { protocol: 'http' as const } : {}),
+    protocol: 'http',
     requestBody: requestBody ? createRequestBody(requestBody) : undefined,
   }
-
-  return node as OperationNode
 }
 
 /**

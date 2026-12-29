@@ -33,7 +33,7 @@ export namespace JSX {
     ['kubb-origin']: Pick<ast.SourceNode, 'pointer'> & {
       children?: KubbReactNode
     }
-    ['kubb-code']: Pick<ast.SourceNode, 'name' | 'export' | 'default' | 'space' | 'isTypeOnly' | 'inline'> & {
+    ['kubb-code']: Pick<ast.SourceNode, 'name' | 'export' | 'default' | 'space'> & {
       children?: KubbReactNode
     }
     ['kubb-raw']: Pick<ast.SourceNode, 'name'> & {
@@ -42,19 +42,15 @@ export namespace JSX {
     ['kubb-import']: ast.ImportInput & {}
     ['kubb-export']: ast.ExportInput & {}
     ['kubb-function']: Omit<ast.FunctionNode, 'kind'> & {
-      inline?: boolean
       children?: KubbReactNode
     }
     ['kubb-arrow-function']: Omit<ast.ArrowFunctionNode, 'kind'> & {
-      inline?: boolean
       children?: KubbReactNode
     }
     ['kubb-const']: Omit<ast.ConstNode, 'kind'> & {
-      inline?: boolean
       children?: KubbReactNode
     }
     ['kubb-type']: Omit<ast.TypeNode, 'kind'> & {
-      inline?: boolean
       children?: KubbReactNode
     }
     br: {}

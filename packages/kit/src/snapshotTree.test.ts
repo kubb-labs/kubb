@@ -69,15 +69,6 @@ describe('snapshotTree', () => {
     })
   })
 
-  it('keeps an operation without a method and a path', () => {
-    const event = createResponse({ statusCode: 'default', description: 'A pet was added' })
-    const operation = createOperation({ operationId: 'onPetAdded', responses: [event] })
-
-    expect(snapshotTree(createInput({ operations: [operation] })).operations).toStrictEqual({
-      onPetAdded: { responses: [{ statusCode: 'default', description: 'A pet was added' }] },
-    })
-  })
-
   it('keeps a default value as it is, even when it looks like a node', () => {
     const value = { kind: 'Schema', type: 'object', pointer: '/pets', tags: [], owner: null }
     const schema = createSchema({ type: 'object', default: value })

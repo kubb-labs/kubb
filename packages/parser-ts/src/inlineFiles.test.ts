@@ -5,28 +5,18 @@ import { inlineFiles as inlineFilesWith } from './inlineFiles.ts'
 const { createConst, createFunction, createFile, createImport, createSource, createText, createType } = ast.factory
 const inlineFiles = (files: Array<FileNode>) => inlineFilesWith({ files, lang: 'ts', match: (file) => file.extname === '.ts' })
 
+const typeSource = (name: string, body: string) => createSource({ name, space: 'type', nodes: [createType({ name, nodes: [createText(body)] })] })
+const valueSource = (name: string, body: string) => createSource({ name, nodes: [createConst({ name, nodes: [createText(body)] })] })
+
 const operationFile = createFile({
   baseName: 'AddPet.ts',
   path: '/gen/models/pet/AddPet.ts',
+  inline: true,
   imports: [
-    createImport({ name: ['Pet'], path: '/gen/models/Pet.ts', root: '/gen/models/pet/AddPet.ts', isTypeOnly: true }),
-    createImport({ name: ['Order'], path: '/gen/models/Order.ts', root: '/gen/models/pet/AddPet.ts', isTypeOnly: true }),
+    createImport({ names: [{ name: 'Pet', space: 'type' }], path: '/gen/models/Pet.ts', root: '/gen/models/pet/AddPet.ts' }),
+    createImport({ names: [{ name: 'Order', space: 'type' }], path: '/gen/models/Order.ts', root: '/gen/models/pet/AddPet.ts' }),
   ],
-  sources: [
-    createSource({ name: 'AddPetBody', isTypeOnly: true, inline: { expression: 'Pet' }, nodes: [createText('export type AddPetBody = Pet')] }),
-    createSource({
-      name: 'AddPetOptions',
-      isTypeOnly: true,
-      inline: { expression: '{ body: AddPetBody; path?: never }' },
-      nodes: [createText('export type AddPetOptions = { body: AddPetBody; path?: never }')],
-    }),
-    createSource({
-      name: 'AddPetStatus200',
-      isTypeOnly: true,
-      inline: { expression: 'Pet | null' },
-      nodes: [createText('export type AddPetStatus200 = Pet | null')],
-    }),
-  ],
+  sources: [typeSource('AddPetBody', 'Pet'), typeSource('AddPetOptions', '{ body: AddPetBody; path?: never }'), typeSource('AddPetStatus200', 'Pet | null')],
 })
 
 function clientFile(code: string, extra: Partial<FileNode> = {}) {
@@ -34,8 +24,15 @@ function clientFile(code: string, extra: Partial<FileNode> = {}) {
     baseName: 'addPet.ts',
     path: '/gen/clients/addPet.ts',
     imports: [
-      createImport({ name: ['AddPetOptions', 'AddPetStatus200'], path: '/gen/models/pet/AddPet.ts', root: '/gen/clients/addPet.ts', isTypeOnly: true }),
-      createImport({ name: ['client'], path: '@kubb/client' }),
+      createImport({
+        names: [
+          { name: 'AddPetOptions', space: 'type' },
+          { name: 'AddPetStatus200', space: 'type' },
+        ],
+        path: '/gen/models/pet/AddPet.ts',
+        root: '/gen/clients/addPet.ts',
+      }),
+      createImport({ names: [{ name: 'client' }], path: '@kubb/client' }),
     ],
     sources: [createSource({ name: 'addPet', nodes: [createText(code)] })],
     ...extra,
@@ -104,22 +101,22 @@ describe('inlineFiles', () => {
     const { files } = inlineFiles([operationFile, clientFile('const options: AddPetOptions = client()')])
 
     expect(files[0]?.imports).toEqual([
-      expect.objectContaining({ name: ['Pet'], path: '/gen/models/Pet.ts', root: '/gen/clients/addPet.ts', isTypeOnly: true }),
-      expect.objectContaining({ name: ['client'], path: '@kubb/client' }),
+      expect.objectContaining({ names: [{ name: 'Pet', space: 'type' }], path: '/gen/models/Pet.ts', root: '/gen/clients/addPet.ts' }),
+      expect.objectContaining({ names: [{ name: 'client' }], path: '@kubb/client' }),
     ])
   })
 
   it('aliases a carried import whose name the file already imports from another module', () => {
     const file = clientFile('const status: AddPetStatus200 = client<Options>()', {
       imports: [
-        createImport({ name: ['AddPetStatus200'], path: '/gen/models/pet/AddPet.ts', root: '/gen/clients/addPet.ts', isTypeOnly: true }),
-        createImport({ name: ['client', 'Options'], path: '@kubb/client' }),
+        createImport({ names: [{ name: 'AddPetStatus200', space: 'type' }], path: '/gen/models/pet/AddPet.ts', root: '/gen/clients/addPet.ts' }),
+        createImport({ names: [{ name: 'client' }, { name: 'Options' }], path: '@kubb/client' }),
       ],
     })
     const withOptions = createFile({
       ...operationFile,
-      imports: [createImport({ name: ['Options'], path: '/gen/models/Options.ts', root: '/gen/models/pet/AddPet.ts', isTypeOnly: true })],
-      sources: [createSource({ name: 'AddPetStatus200', isTypeOnly: true, inline: { expression: 'Options' }, nodes: [] })],
+      imports: [createImport({ names: [{ name: 'Options', space: 'type' }], path: '/gen/models/Options.ts', root: '/gen/models/pet/AddPet.ts' })],
+      sources: [typeSource('AddPetStatus200', 'Options')],
     })
     const { files } = inlineFiles([withOptions, file])
 
@@ -135,14 +132,14 @@ describe('inlineFiles', () => {
         baseName: path,
         path: `/gen/models/${path}`,
         inline: true,
-        imports: [createImport({ name: ['Options'], path: from, isTypeOnly: true })],
-        sources: [createSource({ name: path.replace('.ts', ''), isTypeOnly: true, inline: { expression: 'Options' }, nodes: [] })],
+        imports: [createImport({ names: [{ name: 'Options', space: 'type' }], path: from })],
+        sources: [typeSource(path.replace('.ts', ''), 'Options')],
       })
     const file = clientFile('const a: A = client<Options>(); const b: B = client()', {
       imports: [
-        createImport({ name: ['A'], path: '/gen/models/A.ts', isTypeOnly: true }),
-        createImport({ name: ['B'], path: '/gen/models/B.ts', isTypeOnly: true }),
-        createImport({ name: ['client', 'Options'], path: '@kubb/client' }),
+        createImport({ names: [{ name: 'A', space: 'type' }], path: '/gen/models/A.ts' }),
+        createImport({ names: [{ name: 'B', space: 'type' }], path: '/gen/models/B.ts' }),
+        createImport({ names: [{ name: 'client' }, { name: 'Options' }], path: '@kubb/client' }),
       ],
     })
     const { files } = inlineFiles([inlineOptions('A.ts', '@kubb/client'), inlineOptions('B.ts', '/gen/models/Options.ts'), file])
@@ -154,8 +151,8 @@ describe('inlineFiles', () => {
     const file = clientFile('const handler = (data: AddPetStatus200): Promise<Response> => client()')
     const withResponse = createFile({
       ...operationFile,
-      imports: [createImport({ name: ['Response'], path: '/gen/models/Response.ts', root: '/gen/models/pet/AddPet.ts', isTypeOnly: true })],
-      sources: [createSource({ name: 'AddPetStatus200', isTypeOnly: true, inline: { expression: 'Response' }, nodes: [] })],
+      imports: [createImport({ names: [{ name: 'Response', space: 'type' }], path: '/gen/models/Response.ts', root: '/gen/models/pet/AddPet.ts' })],
+      sources: [typeSource('AddPetStatus200', 'Response')],
     })
 
     expect(code(inlineFiles([withResponse, file]).files[0])).toEqual(['const handler = (data: Response2): Promise<Response> => client()'])
@@ -165,10 +162,7 @@ describe('inlineFiles', () => {
     const file = clientFile('function addPet(): AddPetStatus200 { return client<AddPetStatus200>() }')
     const twice = createFile({
       ...operationFile,
-      sources: [
-        createSource({ name: 'AddPetBody', isTypeOnly: true, inline: { expression: '{ name: string }' }, nodes: [] }),
-        createSource({ name: 'AddPetStatus200', isTypeOnly: true, inline: { expression: 'AddPetBody' }, nodes: [] }),
-      ],
+      sources: [typeSource('AddPetBody', '{ name: string }'), typeSource('AddPetStatus200', 'AddPetBody')],
     })
     const [declaration, addPet] = inlineFiles([twice, file]).files[0]?.sources ?? []
 
@@ -180,7 +174,7 @@ describe('inlineFiles', () => {
     const file = clientFile('const tree: AddPetStatus200 = client()')
     const recursive = createFile({
       ...operationFile,
-      sources: [createSource({ name: 'AddPetStatus200', isTypeOnly: true, inline: { expression: '{ children: AddPetStatus200[] }' }, nodes: [] })],
+      sources: [typeSource('AddPetStatus200', '{ children: AddPetStatus200[] }')],
     })
     const [declaration] = inlineFiles([recursive, file]).files[0]?.sources ?? []
 
@@ -191,17 +185,16 @@ describe('inlineFiles', () => {
     const inlinePet = createFile({
       baseName: 'Pet.ts',
       path: '/gen/models/inline/Pet.ts',
-      sources: [createSource({ name: 'Pet', isTypeOnly: true, inline: { expression: '{ name: string }' }, nodes: [] })],
+      inline: true,
+      sources: [typeSource('Pet', '{ name: string }')],
     })
     const operation = createFile({
       ...operationFile,
       imports: [
-        createImport({ name: [{ propertyName: 'Pet', name: 'InlinePet' }], path: '/gen/models/inline/Pet.ts', root: '/gen/models/pet/AddPet.ts' }),
-        createImport({ name: ['Pet'], path: '/gen/models/Pet.ts', root: '/gen/models/pet/AddPet.ts', isTypeOnly: true }),
+        createImport({ names: [{ name: 'Pet', alias: 'InlinePet' }], path: '/gen/models/inline/Pet.ts', root: '/gen/models/pet/AddPet.ts' }),
+        createImport({ names: [{ name: 'Pet', space: 'type' }], path: '/gen/models/Pet.ts', root: '/gen/models/pet/AddPet.ts' }),
       ],
-      sources: [
-        createSource({ name: 'AddPetStatus200', isTypeOnly: true, inline: { expression: '{ first: InlinePet; second: InlinePet; pet: Pet }' }, nodes: [] }),
-      ],
+      sources: [typeSource('AddPetStatus200', '{ first: InlinePet; second: InlinePet; pet: Pet }')],
     })
     const [declaration, addPet] = inlineFiles([inlinePet, operation, clientFile('const pet: AddPetStatus200 = client()')]).files[0]?.sources ?? []
 
@@ -210,7 +203,7 @@ describe('inlineFiles', () => {
   })
 
   it.each(
-    [{ kind: 'a type', isTypeOnly: true, body: '{ raw: Response }', text: 'let c: Envelope', written: 'let c: ({ raw: Response })' }].flatMap((item) => [
+    [{ kind: 'a type', body: '{ raw: Response }', text: 'let c: Envelope', written: 'let c: ({ raw: Response })' }].flatMap((item) => [
       {
         ...item,
         order: 'before',
@@ -219,21 +212,22 @@ describe('inlineFiles', () => {
       },
       { ...item, order: 'after', text: `let a: PetResponse; let b: PetResponse; ${item.text}`, written: `let a: Response2; let b: Response2; ${item.written}` },
     ]),
-  )('keeps a local declaration from shadowing a global used in $kind inlined $order the schema uses', ({ isTypeOnly, body, text, written }) => {
+  )('keeps a local declaration from shadowing a global used in $kind inlined $order the schema uses', ({ body, text, written }) => {
     const envelope = createFile({
       baseName: 'Envelope.ts',
       path: '/gen/models/Envelope.ts',
-      sources: [createSource({ name: 'Envelope', isTypeOnly, inline: { expression: body }, nodes: [] })],
+      inline: true,
+      sources: [typeSource('Envelope', body)],
     })
     const operation = createFile({
       ...operationFile,
       imports: [],
-      sources: [createSource({ name: 'Response', isTypeOnly: true, inline: { expression: '{ id: number }' }, nodes: [] })],
+      sources: [typeSource('Response', '{ id: number }')],
     })
     const file = clientFile(text, {
       imports: [
-        createImport({ name: [{ propertyName: 'Response', name: 'PetResponse' }], path: '/gen/models/pet/AddPet.ts', root: '/gen/clients/addPet.ts' }),
-        createImport({ name: ['Envelope'], path: '/gen/models/Envelope.ts', root: '/gen/clients/addPet.ts' }),
+        createImport({ names: [{ name: 'Response', alias: 'PetResponse' }], path: '/gen/models/pet/AddPet.ts', root: '/gen/clients/addPet.ts' }),
+        createImport({ names: [{ name: 'Envelope' }], path: '/gen/models/Envelope.ts', root: '/gen/clients/addPet.ts' }),
       ],
     })
     const [declaration, addPet] = inlineFiles([envelope, operation, file]).files[0]?.sources ?? []
@@ -254,8 +248,8 @@ describe('inlineFiles', () => {
   it('follows aliased imports', () => {
     const file = clientFile('const options: Options = client()', {
       imports: [
-        createImport({ name: [{ propertyName: 'AddPetOptions', name: 'Options' }], path: '/gen/models/pet/AddPet.ts', root: '/gen/clients/addPet.ts' }),
-        createImport({ name: ['client'], path: '@kubb/client' }),
+        createImport({ names: [{ name: 'AddPetOptions', alias: 'Options' }], path: '/gen/models/pet/AddPet.ts', root: '/gen/clients/addPet.ts' }),
+        createImport({ names: [{ name: 'client' }], path: '@kubb/client' }),
       ],
     })
 
@@ -266,17 +260,18 @@ describe('inlineFiles', () => {
     const envelope = createFile({
       baseName: 'Envelope.ts',
       path: '/gen/models/Envelope.ts',
-      sources: [createSource({ name: 'Envelope', inline: { expression: '{} as Response' }, nodes: [] })],
+      inline: true,
+      sources: [valueSource('Envelope', '{} as Response')],
     })
     const operation = createFile({
       ...operationFile,
       imports: [],
-      sources: [createSource({ name: 'Response', isTypeOnly: true, inline: { expression: '{ id: number }' }, nodes: [] })],
+      sources: [typeSource('Response', '{ id: number }')],
     })
     const file = clientFile('const c = Envelope; const d = Envelope; let a: PetResponse; let b: PetResponse', {
       imports: [
-        createImport({ name: [{ propertyName: 'Response', name: 'PetResponse' }], path: '/gen/models/pet/AddPet.ts', root: '/gen/clients/addPet.ts' }),
-        createImport({ name: ['Envelope'], path: '/gen/models/Envelope.ts', root: '/gen/clients/addPet.ts' }),
+        createImport({ names: [{ name: 'Response', alias: 'PetResponse' }], path: '/gen/models/pet/AddPet.ts', root: '/gen/clients/addPet.ts' }),
+        createImport({ names: [{ name: 'Envelope' }], path: '/gen/models/Envelope.ts', root: '/gen/clients/addPet.ts' }),
       ],
     })
     const sources = inlineFiles([envelope, operation, file]).files[0]?.sources ?? []
@@ -288,7 +283,6 @@ describe('inlineFiles', () => {
   it('keeps the type annotation and as const of an inlined constant', () => {
     const operation = createFile({
       ...operationFile,
-      inline: true,
       sources: [
         createSource({
           name: 'AddPetStatus200',
@@ -304,10 +298,9 @@ describe('inlineFiles', () => {
   it('reports a name the virtual file declares as both a type and a value', () => {
     const operation = createFile({
       ...operationFile,
-      inline: true,
       sources: [
         createSource({ name: 'AddPetStatus200', nodes: [createConst({ name: 'AddPetStatus200', nodes: [createText("{ a: 'a' }")] })] }),
-        createSource({ name: 'AddPetStatus200', isTypeOnly: true, nodes: [createType({ name: 'AddPetStatus200', nodes: [createText("'a'")] })] }),
+        createSource({ name: 'AddPetStatus200', nodes: [createType({ name: 'AddPetStatus200', nodes: [createText("'a'")] })], space: 'type' }),
       ],
     })
     const { problems } = inlineFiles([operation, clientFile('let a: AddPetStatus200')])
@@ -324,12 +317,13 @@ describe('inlineFiles', () => {
     const cyclic = createFile({
       baseName: 'Tree.ts',
       path: '/gen/models/Tree.ts',
-      sources: [createSource({ name: 'treeNode', inline: { expression: '{ children: [treeNode] }' }, nodes: [createText('')] })],
+      inline: true,
+      sources: [valueSource('treeNode', '{ children: [treeNode] }')],
     })
     const file = createFile({
       baseName: 'tree.ts',
       path: '/gen/clients/tree.ts',
-      imports: [createImport({ name: ['treeNode'], path: '/gen/models/Tree.ts', root: '/gen/clients/tree.ts' })],
+      imports: [createImport({ names: [{ name: 'treeNode' }], path: '/gen/models/Tree.ts', root: '/gen/clients/tree.ts' })],
       sources: [createSource({ nodes: [createText('const tree = treeNode')] })],
     })
     const { problems } = inlineFiles([cyclic, file])
@@ -339,7 +333,7 @@ describe('inlineFiles', () => {
 
   it('reports a name the virtual file does not define', () => {
     const file = clientFile('const status: AddPetStatus404 = client()', {
-      imports: [createImport({ name: ['AddPetStatus404'], path: '/gen/models/pet/AddPet.ts', root: '/gen/clients/addPet.ts' })],
+      imports: [createImport({ names: [{ name: 'AddPetStatus404' }], path: '/gen/models/pet/AddPet.ts', root: '/gen/clients/addPet.ts' })],
     })
 
     expect(inlineFiles([operationFile, file]).problems).toEqual([

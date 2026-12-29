@@ -105,7 +105,12 @@ describe('transform', () => {
   })
 
   it('walks the operations of an OperationsNode', () => {
-    const root = createOperations({ operations: [createOperation({ operationId: 'listPets' }), createOperation({ operationId: 'getPet' })] })
+    const root = createOperations({
+      operations: [
+        createOperation({ operationId: 'listPets', method: 'GET', path: '/pets' }),
+        createOperation({ operationId: 'getPet', method: 'GET', path: '/pets/{petId}' }),
+      ],
+    })
 
     const renamed = transform(root, {
       operation(n): OperationNode {
@@ -279,13 +284,12 @@ describe('findSchema', () => {
     expect(findSchema(tree, { predicate: (schema) => schema.type === 'boolean' })).toBeUndefined()
   })
 
-  it('crosses a ref only with follow, or the deprecated followRefs', () => {
+  it('crosses a ref only with follow', () => {
     const target = createSchema({ type: 'string', name: 'Name' })
     const node = createSchema({ type: 'ref', name: 'Name', schema: target })
 
     expect(findSchema(node, { predicate: isString })).toBeUndefined()
     expect(findSchema(node, { predicate: isString, follow: ['ref'] })).toBe(target)
-    expect(findSchema(node, { predicate: isString, followRefs: true })).toBe(target)
   })
 
   it('ends on a self-referencing schema', () => {

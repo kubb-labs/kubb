@@ -43,11 +43,15 @@ function getLabel({ item, index }: { item: unknown; index: string }): string {
 }
 
 function listChildren({ value, path, isData }: Entry & { value: object }): Array<Entry> {
-  return Object.entries(value).map(([key, child]) => ({
+  const children = Object.entries(value).map(([key, child]) => ({
     value: child,
     path: Array.isArray(value) ? `${path}[${isData ? key : getLabel({ item: child, index: key })}]` : `${path}.${key}`,
     isData: isData || (isNode(value) && dataFields.has(key)),
   }))
+  // A ref keeps its target under a symbol, which `Object.entries` skips.
+  const target = !isData && isRef(value) ? ast.ref.getTarget(value) : undefined
+
+  return target ? [...children, { value: target, path: `${path}.target`, isData }] : children
 }
 
 class TreeChecker {

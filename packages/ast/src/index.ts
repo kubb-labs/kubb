@@ -1,6 +1,3 @@
-export type { InlineLanguage } from './utils/inline.ts'
-export * from './deprecated.ts'
-
 export * as factory from './nodes/index.ts'
 export * as file from './file/index.ts'
 export * as graph from './graph/index.ts'

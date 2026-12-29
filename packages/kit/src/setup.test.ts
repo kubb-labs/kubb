@@ -1,36 +1,9 @@
 import { ast } from '@kubb/ast'
-import {
-  type Config,
-  defineExtension as coreDefineExtension,
-  Diagnostics,
-  Driver,
-  Hookable,
-  type KubbHooks,
-  memoryStorage,
-  type Plugin,
-  type PluginVisitContext,
-} from '@kubb/core'
+import { type Config, Diagnostics, Driver, Hookable, type KubbHooks, memoryStorage, type Plugin } from '@kubb/core'
 import { createMockedAdapter } from '@kubb/core/mocks'
 import { describe, expect, it } from 'vitest'
-import {
-  addMacro,
-  addTemplate,
-  file,
-  from,
-  getResolver,
-  injectFile,
-  kubbContext,
-  memo,
-  provide,
-  requirePlugin,
-  setOptions,
-  tryUseKubb,
-  useConfig,
-  useKubb,
-  useOptions,
-  withContext,
-} from './deprecated.ts'
-import { defineExtension, definePlugin } from './extension.ts'
+import { readResolver } from './composables.ts'
+import { defineExtension } from './extension.ts'
 import { Resolver } from './resolver/resolver.ts'
 import type { ResolverInput } from './resolver/types.ts'
 import { defineTemplate } from './template.ts'
@@ -92,7 +65,7 @@ describe('setup of a plugin', () => {
 
     expect(problems).toStrictEqual([])
     expect(seen).toStrictEqual([expect.stringMatching(/^Bpet macro printer on .*"exclude":\[\{"type":"tag","pattern":"store"\}\].*"label":"on"/)])
-    expect((getResolver('shared-types' as never, driver.memo) as Resolver).name('Pet')).toBe('SharedBPet')
+    expect((readResolver({ name: 'shared-types' as never, memo: driver.memo }) as Resolver).name('Pet')).toBe('SharedBPet')
     expect(driver.fileManager.files.map((file) => file.path)).toStrictEqual(['gen/client.ts'])
   })
 
@@ -118,123 +91,39 @@ describe('setup of a plugin', () => {
   })
 
   it.each([
-    [{ templates: [template], output: { path: 'example' }, resolvr: {} }, '`output`, `resolvr`, which is not a part'],
-    [{ resolver: {}, files: [] }, '`resolver`, `files` without `options` or `templates`'],
-  ])('warns when it reads parts as the options, for %j', async (returned, reason) => {
-    const { driver, problems } = await build(defineExtension({ kind: 'plugin', meta, setup: () => returned as never })())
+    [{ templates: [template], output: { path: 'example' }, resolvr: {} }, '`output`, `resolvr` is not a part'],
+    [{ resolver: {}, files: [] }, 'it has no `options` or `templates`'],
+    [{ label: 'on' }, '`label` is not a part'],
+    ['strict', 'it is not an object'],
+  ])('fails when setup returns something other than parts, for %j', async (returned, reason) => {
+    const { problems } = await build(defineExtension({ kind: 'plugin', meta, setup: () => returned as never })())
 
-    expect(driver.plugins.get(meta.name)?.options).toMatchObject(returned)
-    expect(problems.map(({ code, message }) => [code, message])).toStrictEqual([
-      ['KUBB_PLUGIN_WARNING', expect.stringContaining(`returned ${reason}, so Kubb reads the whole object`)],
+    expect(problems).toStrictEqual([
+      expect.objectContaining({
+        code: 'KUBB_INVALID_PLUGIN_OPTIONS',
+        severity: 'error',
+        plugin: meta.name,
+        message: `\`setup\` of "plugin-example" returned an object that Kubb cannot use: ${reason}.`,
+      }),
     ])
   })
 
-  it('keeps options returned without `options`, also with an option named like a part', async () => {
-    const returned = { output: { path: 'example' }, templates: './templates', resolver: 'own' }
-    const { driver, problems } = await build(defineExtension({ kind: 'plugin', meta, setup: () => returned as never })())
-
-    expect(driver.plugins.get(meta.name)?.options).toMatchObject(returned)
-    expect(problems).toStrictEqual([])
-  })
-
-  it('merges a list in the `resolver` option and warns the user about it', async () => {
+  it('fails for a list in the `resolver` option, and says how to merge it', async () => {
     const own = new Resolver({ pluginName: meta.name })
-    const names: Array<string> = []
     const plugin = defineExtension({
       kind: 'plugin',
       meta,
-      setup: ({ resolver: userResolver }: { resolver?: ResolverInput }) => {
-        const resolver = Resolver.merge(own, userResolver)
-        names.push(resolver.name('pet'))
-        return { options: {}, resolver }
-      },
+      setup: ({ resolver }: { resolver?: ResolverInput }) => ({ options: {}, resolver: Resolver.merge(own, resolver) }),
     })
 
-    const { problems } = await build(plugin({ resolver: [{ name: (name: string) => `A${name}` }, { name: (name: string) => `B${name}` }] }))
+    const { problems } = await build(plugin({ resolver: [{ name: (name: string) => `A${name}` }] as never }))
 
-    expect(names).toStrictEqual(['Bpet'])
-    expect(problems.map(({ code, message }) => [code, message])).toStrictEqual([
-      ['KUBB_DEPRECATED', 'The `resolver` option of "plugin-example" is a list, which Kubb v6 removes.'],
-    ])
-  })
-
-  it('runs the deprecated setup functions and `definePlugin` without a warning', async () => {
-    const setup = () => {
-      setOptions({ label: 'on' })
-      injectFile({ baseName: 'client.ts', path: 'gen/client.ts' })
-    }
-    const old = definePlugin({
-      meta,
-      setup,
-      hooks: {
-        'kubb:plugin:setup'() {
-          addMacro({ name: 'one' })
-          addMacro({ name: 'two' })
-        },
-      },
-    })
-    const core = coreDefineExtension({ kind: 'plugin', meta: { name: 'plugin-core' }, setup })
-
-    const { driver, problems } = await build(old(), core())
-
-    expect(problems).toStrictEqual([])
-    expect(driver.plugins.get(meta.name)?.options).toMatchObject({ label: 'on' })
-    expect(driver.plugins.get('plugin-core')?.options).toMatchObject({ label: 'on' })
-    expect(driver.fileManager.files.map((file) => file.path)).toStrictEqual(['gen/client.ts'])
-  })
-
-  it('runs the deprecated functions that find the plugin by themselves without a warning', async () => {
-    const seen: Array<unknown> = []
-    const old = defineExtension({
-      kind: 'plugin',
-      meta,
-      setup(options, ctx) {
-        seen.push(useOptions() === options, tryUseKubb() === ctx)
-        provide('shared-types' as never, (() => getResolver(meta.name)) as never)
-        addTemplate(
-          defineTemplate({
-            kind: 'Schema',
-            render(node, ctx) {
-              const store = new Map([['own', 1]])
-              seen.push(memo(store, 'own', () => 2) === 1, useKubb<PluginVisitContext>() === ctx, requirePlugin(meta.name) === ctx.plugin)
-              seen.push(memo('example:key', () => 1) === ctx.memo.get('example:key'), memo.get('example:key') === 1, !memo.has('example:other'))
-              memo.set('example:other', 2)
-              seen.push(file(node).path === ctx.file(node).path, `${from().resolver.name('pet')}` === ctx.resolver.name('pet'))
-              seen.push(withContext(ctx, () => kubbContext.getStore()) === (ctx as unknown))
-              seen.push(ctx.resolver.imports({ node, root: ctx.root, output: { path: 'example' } }).length === 0)
-              return null
-            },
-          }),
-          { renderer: null },
-        )
-      },
-      hooks: {
-        // Fires inside the walk of `clean`, with its context.
-        'kubb:generate:schema': (_node, ctx) => void seen.push(useConfig() === ctx.config),
-        'kubb:build:end': () => void seen.push(tryUseKubb() !== undefined),
-      },
-    })
-    const clean = defineExtension({
-      kind: 'plugin',
-      meta: { name: 'plugin-clean' },
-      setup: () => ({
-        templates: [
-          defineTemplate({
-            kind: 'Schema',
-            render(_node, ctx) {
-              seen.push(ctx.getResolver('shared-types' as never) === ctx.getResolver(meta.name))
-              return null
-            },
-          }),
-        ],
+    expect(problems).toStrictEqual([
+      expect.objectContaining({
+        code: 'KUBB_INVALID_PLUGIN_OPTIONS',
+        message: 'The resolver of "plugin-example" got a list to merge.',
+        help: 'Pass one resolver: `Resolver.merge(...list)`. Import `Resolver` from `kubb/kit`.',
       }),
-    })
-
-    const { problems } = await build(clean(), old())
-    // A test of a plugin can pass a `memo` without `get`.
-    seen.push(withContext({ plugin: { name: meta.name }, memo: (_key: string, compute: () => unknown) => compute() }, () => memo('example:key', () => true)))
-
-    expect(seen).toStrictEqual(Array(17).fill(true))
-    expect(problems).toStrictEqual([])
+    ])
   })
 })

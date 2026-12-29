@@ -2,30 +2,28 @@ import { ast, type FileNode } from '@kubb/ast'
 import { describe, expect, it } from 'vitest'
 import { createDefinitions } from './definitions.ts'
 
-const { createFile, createImport, createSource } = ast.factory
+const { createFile, createImport, createSource, createText, createType } = ast.factory
+const typeSource = (name: string, body: string) => createSource({ name, space: 'type', nodes: [createType({ name, nodes: [createText(body)] })] })
 
 const pet = createFile({
   baseName: 'Pet.ts',
   path: '/gen/models/Pet.ts',
   inline: true,
-  sources: [createSource({ name: 'Pet', isTypeOnly: true, inline: { expression: '{ id: number }' }, nodes: [] })],
+  sources: [typeSource('Pet', '{ id: number }')],
 })
 const order = createFile({
   baseName: 'Order.ts',
   path: '/gen/models/Order.ts',
   inline: true,
-  imports: [createImport({ name: ['Pet'], path: '/gen/models/Pet.ts', isTypeOnly: true })],
-  sources: [
-    createSource({ name: 'Order', isTypeOnly: true, inline: { expression: '{ pet: Pet }' }, nodes: [] }),
-    createSource({ name: 'Pet', isTypeOnly: true, inline: { expression: 'string' }, nodes: [] }),
-  ],
+  imports: [createImport({ names: [{ name: 'Pet', space: 'type' }], path: '/gen/models/Pet.ts' })],
+  sources: [typeSource('Order', '{ pet: Pet }'), typeSource('Pet', 'string')],
 })
 const client = createFile({
   baseName: 'order.ts',
   path: '/gen/clients/order.ts',
   imports: [
-    createImport({ name: [{ propertyName: 'Order', name: 'OrderType' }], path: '/gen/models/Order.ts', isTypeOnly: true }),
-    createImport({ name: ['client'], path: '@kubb/client' }),
+    createImport({ names: [{ name: 'Order', alias: 'OrderType', space: 'type' }], path: '/gen/models/Order.ts' }),
+    createImport({ names: [{ name: 'client' }], path: '@kubb/client' }),
   ],
   sources: [],
 })

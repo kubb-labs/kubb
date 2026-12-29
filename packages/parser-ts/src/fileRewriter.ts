@@ -133,7 +133,7 @@ class FileRewriter {
             ...(constant?.asConst ? { asConst: true } : {}),
             nodes: [ast.factory.createText(body)],
           })
-    this.#declarations.push(ast.factory.createSource({ name: local, isTypeOnly: space === 'type', nodes: [node] }))
+    this.#declarations.push(ast.factory.createSource({ name: local, space, nodes: [node] }))
     return local
   }
 
@@ -148,7 +148,7 @@ class FileRewriter {
     const aliases = new Map<string, string>()
     for (const imp of imports) {
       const before = aliases.size
-      const names = ast.file.getNames(imp).map((item) => {
+      const names = imp.names.map((item) => {
         const local = localName(item)
         const name = this.#renamer.assign({ name: local, owner: idOf({ path: imp.path, name: item.name }) })
         if (name === local) return item
@@ -185,7 +185,7 @@ export function rewriteFile(options: RewriteFileOptions): { file: FileNode; prob
 function createFileRenamer(file: FileNode): Renamer {
   const renamer = createRenamer()
   for (const imp of file.imports) {
-    for (const item of ast.file.getNames(imp)) renamer.bind({ name: localName(item), owner: idOf({ path: imp.path, name: item.name }) })
+    for (const item of imp.names) renamer.bind({ name: localName(item), owner: idOf({ path: imp.path, name: item.name }) })
   }
   for (const source of file.sources) if (source.name) renamer.bind({ name: source.name, owner: file.path })
   return renamer

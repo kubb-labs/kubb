@@ -1,3 +1,4 @@
+import { ast } from '@kubb/ast'
 import { describe, expect, it } from 'vitest'
 import { createRefs } from './refs.ts'
 import { createSchemaParser } from './schemaParser.ts'
@@ -17,11 +18,11 @@ describe('createSchemaParser with JSON Schema', () => {
   it('keeps a $ref to a schema in $defs as a reference', () => {
     const node = parseWithDefs({ type: 'object', properties: { cat: { $ref: '#/$defs/Cat' } }, required: ['cat'] })
 
-    expect(node).toMatchObject({
-      type: 'object',
-      name: 'Pet',
-      properties: [{ name: 'cat', required: true, schema: { type: 'ref', name: 'Cat', ref: '#/$defs/Cat', schema: { type: 'object' } } }],
-    })
+    const cat = node.type === 'object' ? node.properties[0] : undefined
+
+    expect(node).toMatchObject({ type: 'object', name: 'Pet' })
+    expect(cat).toMatchObject({ name: 'cat', required: true, schema: { type: 'ref', name: 'Cat', ref: '#/$defs/Cat' } })
+    expect(ast.ref.getTarget(cat!.schema)).toMatchObject({ type: 'object' })
   })
 
   it('reads a $ref to a missing schema as unknown', () => {

@@ -1,20 +1,19 @@
 import { describe, expect, it } from 'vitest'
 import { createProperty } from './nodes/property.ts'
 import { createSchema } from './nodes/schema.ts'
-import { applyMacros, defineMacro } from './macro.ts'
+import { applyMacros, type Macro } from './macro.ts'
 
 describe('applyMacros', () => {
   it('orders pre before unmarked before post regardless of list order', () => {
     const order: Array<string> = []
-    const track = (name: 'pre' | 'plain' | 'post', enforce?: 'pre' | 'post') =>
-      defineMacro({
-        name,
-        enforce,
-        schema: () => {
-          order.push(name)
-          return undefined
-        },
-      })
+    const track = (name: 'pre' | 'plain' | 'post', enforce?: 'pre' | 'post'): Macro => ({
+      name,
+      enforce,
+      schema: () => {
+        order.push(name)
+        return undefined
+      },
+    })
 
     applyMacros(createSchema({ type: 'string' }), [track('post', 'post'), track('plain'), track('pre', 'pre')])
 
@@ -23,11 +22,11 @@ describe('applyMacros', () => {
 
   it('skips a macro when its `match` predicate returns false', () => {
     const root = createSchema({ type: 'integer' })
-    const macro = defineMacro({
+    const macro: Macro = {
       name: 'only-string',
       match: (node) => 'type' in node && node.type === 'string',
       schema: (node) => ({ ...node, description: 'touched' }),
-    })
+    }
 
     expect(applyMacros(root, [macro])).toBe(root)
   })
@@ -38,13 +37,13 @@ describe('applyMacros', () => {
     const seen: Array<boolean> = []
 
     applyMacros(root, [
-      defineMacro({
+      {
         name: 'context',
         schema(_node, context) {
           seen.push(this === context)
           return undefined
         },
-      }),
+      },
     ])
 
     expect(seen).toStrictEqual([true, true])
@@ -53,12 +52,12 @@ describe('applyMacros', () => {
   it('keeps the same reference when no macro changes anything', () => {
     const root = createSchema({ type: 'object', properties: [createProperty({ name: 'id', schema: createSchema({ type: 'string' }) })] })
 
-    expect(applyMacros(root, [defineMacro({ name: 'noop', schema: () => undefined })])).toBe(root)
+    expect(applyMacros(root, [{ name: 'noop', schema: () => undefined }])).toBe(root)
   })
 
   it('rewrites matching schema nodes deep in the tree', () => {
     const root = createSchema({ type: 'object', properties: [createProperty({ name: 'count', schema: createSchema({ type: 'integer' }) })] })
-    const macro = defineMacro({ name: 'integer-to-string', schema: (node) => (node.type === 'integer' ? { ...node, type: 'string' } : undefined) })
+    const macro: Macro = { name: 'integer-to-string', schema: (node) => (node.type === 'integer' ? { ...node, type: 'string' } : undefined) }
 
     const next = applyMacros(root, [macro])
     const prop = 'properties' in next ? next.properties[0] : undefined

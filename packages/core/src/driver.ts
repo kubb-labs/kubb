@@ -1,14 +1,11 @@
 import { memo as storeMemo, toError } from '@internals/utils'
-import { ast, type FileNode, type InlineLanguage, type InputMeta, type InputNode, type OperationNode, type SchemaNode } from '@kubb/ast'
+import { ast, type FileNode, type InputMeta, type InputNode, type OperationNode, type SchemaNode } from '@kubb/ast'
 import { Diagnostics } from './diagnostics.ts'
 import type { Diagnostic, DiagnosticError, DiagnosticLocation, ProblemDiagnostic } from './diagnostics.ts'
 import type { PluginVisitContext } from './plugin.ts'
-import type { InlineResult, Parser } from './parser.ts'
 import type { KubbPluginSetupContext, Plugin, PluginName, ResolvePluginOptions, Group, NormalizedPlugin, Output, PluginType } from './plugin.ts'
 import { normalizeOutput } from './plugin.ts'
-import { reportBuildForm } from './deprecated.ts'
 import { checkCompatibility, checkDependencies, type ExtensionKind, resolveMeta } from './extension.ts'
-import { kubbContext, withContext } from './composables.ts'
 import { FileManager, findParser, runParser } from './fileManager.ts'
 import { createMemo, type Memo } from './memo.ts'
 import type { Lockfile } from './lockfile.ts'
@@ -185,15 +182,6 @@ export class Driver {
    * that parse read. `null` before parsing. `sources` is `undefined` when the adapter does not track them.
    */
   input: { node: InputNode; document: unknown; sources: Array<string> | undefined } | null = null
-
-  /**
-   * The `InputNode` produced by the adapter. Set after adapter setup.
-   *
-   * @deprecated Use `input.node`. Removed in Kubb v6.
-   */
-  get inputNode(): InputNode | null {
-    return this.input?.node ?? null
-  }
 
   adapter: Adapter | null = null
   /**
@@ -407,9 +395,8 @@ export class Driver {
         name,
         hook &&
           ((...args: Array<unknown>) => {
-            const current = kubbContext.getStore() ?? ctx
             try {
-              const result = withContext(current, () => (hook as (...args: Array<unknown>) => unknown).apply(current, [...args, ctx]))
+              const result = (hook as (...args: Array<unknown>) => unknown)(...args, ctx)
               return result instanceof Promise ? result.catch(attribute) : result
             } catch (error) {
               return attribute(error)
@@ -447,16 +434,12 @@ export class Driver {
       }
 
       try {
-        // `this`, `ctx` and composables such as `setOptions()` read the same context, also after an `await` in setup.
-        await withContext(ctx, async () => {
-          // Returning the resolved options from `setup` is deprecated. Removed in Kubb v6.
-          const returned = await plugin.setup?.call(ctx, ctx.options, ctx)
-          const options = returned ?? plugin.options
+        if (plugin.setup) {
+          await plugin.setup(ctx.options, ctx)
           // Also when `setup` set nothing, so the hook and the next plugins read checked options with their defaults.
-          if (plugin.setup) plugin.options = normalizePluginOptions(options, plugin.name)
-
-          await setupHook?.call(ctx, ctx)
-        })
+          plugin.options = normalizePluginOptions(plugin.options, plugin.name)
+        }
+        await setupHook?.(ctx)
       } catch (caughtError) {
         // Attributed to the plugin, so the run summary counts it as a failed plugin.
         throw new Diagnostics.Error(Diagnostics.fromExtension(caughtError, { kind: 'plugin', extension: plugin }))
@@ -481,7 +464,6 @@ export class Driver {
       async () => {
         try {
           this.options.signal?.throwIfAborted()
-          reportBuildForm(config)
           const outputRoot = getOutputDir(config)
 
           // Parse the adapter source into `this.input`.
@@ -584,27 +566,24 @@ export class Driver {
     const all = this.fileManager.files
     const parserOf = new Map(all.map((file) => [file.path, findParser({ parsers: this.config.parsers, file })]))
     const files: Array<FileNode> = []
-    const virtual = new Set<string>()
+    // Never written, also when no parser can inline them.
+    const virtual = new Set(all.filter((file) => file.inline).map((file) => file.path))
     const problems: Array<{ path: string; message: string }> = []
-    const add = (result: InlineResult) => {
-      files.push(...result.files)
-      for (const path of result.virtualPaths) virtual.add(path)
-      problems.push(...result.problems)
-    }
 
     for (const parser of new Set(parserOf.values())) {
-      const inline = parser?.inline
-      if (!parser || typeof inline !== 'function') continue
+      if (!parser?.inline) continue
 
-      const result = runParser(parser, () => inline.call(parser, all))
+      const result = runParser(parser, () => parser.inline!(all))
       // Several parsers can match a file, and only the selected one may rewrite it.
       const isOwn = ({ path }: { path: string }) => parserOf.get(path) === parser || result.virtualPaths.includes(path)
-      add({ ...result, files: result.files.filter(isOwn), problems: result.problems.filter(isOwn) })
+      files.push(...result.files.filter(isOwn))
+      problems.push(...result.problems.filter(isOwn))
+      for (const path of result.virtualPaths) virtual.add(path)
     }
-    // Deprecated: a file whose parser's `inline` is an `InlineLanguage` object goes through the shared resolver, with the
-    // virtual files it reads. Removed in Kubb v6, with `languageOf` below.
-    const legacy = all.filter((file) => virtual.has(file.path) || typeof parserOf.get(file.path)?.inline !== 'function')
-    add(ast.file.inline(legacy, { language: (file) => languageOf(parserOf.get(file.path)) }))
+    for (const file of all) {
+      if (virtual.has(file.path) || parserOf.get(file.path)?.inline || !file.imports.some((imp) => virtual.has(imp.path))) continue
+      problems.push({ path: file.path, message: `No parser for "${file.extname}" files supports inline files.` })
+    }
 
     const virtualPaths = [...virtual]
     if (virtualPaths.length === 0) return
@@ -617,7 +596,7 @@ export class Driver {
         code: Diagnostics.code.inlineFailed,
         severity: 'error',
         message: problems.map(({ path, message }) => `${path}: ${message}`).join('\n'),
-        help: 'Give every name the file imports an inline definition, register a parser with inline support for its extension, or stop marking the source as inline.',
+        help: 'Give every name the file imports an inline definition, register a parser with inline support for its extension, or stop marking the file as inline.',
       })
     }
   }
@@ -694,7 +673,7 @@ export class Driver {
 
     for (const state of states) {
       try {
-        await timeHook(state, () => withContext(state.context, (ctx) => state.hooks['kubb:plugin:visit:start']?.call(ctx, ctx)))
+        await timeHook(state, () => state.hooks['kubb:plugin:visit:start']?.(state.context))
       } catch (caughtError) {
         state.error = toError(caughtError)
       }
@@ -711,14 +690,13 @@ export class Driver {
         }
       }
     }
-    for (const node of schemas) await visit(node, (state) => withContext(state.context, (ctx) => state.hooks['kubb:plugin:visit:schema']?.call(ctx, node, ctx)))
-    for (const node of operations)
-      await visit(node, (state) => withContext(state.context, (ctx) => state.hooks['kubb:plugin:visit:operation']?.call(ctx, node, ctx)))
+    for (const node of schemas) await visit(node, (state) => state.hooks['kubb:plugin:visit:schema']?.(node, state.context))
+    for (const node of operations) await visit(node, (state) => state.hooks['kubb:plugin:visit:operation']?.(node, state.context))
 
     for (const state of states) {
       if (state.error) continue
       try {
-        await timeHook(state, () => withContext(state.context, (ctx) => state.hooks['kubb:plugin:visit:end']?.call(ctx, ctx)))
+        await timeHook(state, () => state.hooks['kubb:plugin:visit:end']?.(state.context))
       } catch (caughtError) {
         state.error = toError(caughtError)
       }
@@ -793,7 +771,6 @@ export class Driver {
       // Close over the owning plugin so a missing dependency error names who required it.
       requirePlugin: ((name: string) => driver.requirePlugin(name, { requiredBy: plugin.name })) as PluginVisitContext<TOptions>['requirePlugin'],
       memo: driver.memo,
-      driver,
       addFile: async (...files: Array<FileNode>) => {
         driver.fileManager.add(...files)
       },
@@ -848,34 +825,7 @@ export class Driver {
 
     throw pluginNotFoundError({ pluginName, requiredBy: context?.requiredBy })
   }
-
-  /**
-   * Returns the resolver a plugin stored with kit's `setResolver`. Published plugins still call it through `ctx.driver`.
-   *
-   * @deprecated Use `ctx.getResolver(pluginName)` in a template or a hook of a `kubb/kit` plugin. Removed in Kubb v6.
-   */
-  getResolver(pluginName: string): unknown {
-    // Must match `slot.resolver` in packages/kit/src/composables.ts, which writes this key.
-    const key = `${pluginName}:resolver`
-    if (this.memo.has(key)) return this.memo.get(key)
-
-    throw new Diagnostics.Error({
-      code: Diagnostics.code.movedToKit,
-      severity: 'error',
-      message: `\`driver.getResolver\` moved to @kubb/kit, and plugin "${pluginName}" has no resolver set with \`setResolver\`.`,
-      help: `Call \`ctx.getResolver('${pluginName}')\` in a template or a hook of a plugin defined with \`kubb/kit\`.`,
-    })
-  }
 }
-
-/**
- * @deprecated Use `Driver` instead. Removed in Kubb v6.
- */
-export const KubbDriver = Driver
-/**
- * @deprecated Use `Driver` instead. Removed in Kubb v6.
- */
-export type KubbDriver = Driver
 
 /** The `KUBB_PLUGIN_NOT_FOUND` error `requirePlugin` throws, naming the plugin that needed it. */
 export function pluginNotFoundError({ pluginName, requiredBy }: { pluginName: string; requiredBy?: string }): DiagnosticError {
@@ -890,11 +840,4 @@ export function pluginNotFoundError({ pluginName, requiredBy }: { pluginName: st
     location: { kind: 'config' },
     ...(requiredBy ? { plugin: requiredBy } : {}),
   })
-}
-
-// The deprecated `InlineLanguage` members of a parser's `inline`, which an `inline` hook may also carry. Removed in Kubb v6.
-function languageOf(parser: Parser | undefined): InlineLanguage | undefined {
-  const inline = parser?.inline
-  if (!inline || !('replaceIdentifiers' in inline)) return undefined
-  return inline as InlineLanguage
 }

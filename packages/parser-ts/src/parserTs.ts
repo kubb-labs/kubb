@@ -30,8 +30,8 @@ export type ParserTsOptions = {
   extension?: Record<ast.FileNode['extname'], ast.FileNode['extname'] | ''>
 }
 
-export function setup(this: ExtensionSetupContext<ParserTsOptions, Required<ParserTsOptions>>, { extension = DEFAULT_EXTENSION }: ParserTsOptions): void {
-  this.setOptions({ extension })
+export function setup({ extension = DEFAULT_EXTENSION }: ParserTsOptions, ctx: ExtensionSetupContext<ParserTsOptions, Required<ParserTsOptions>>): void {
+  ctx.setOptions({ extension })
 }
 
 function match(file: ast.FileNode): boolean {
@@ -49,14 +49,12 @@ export function parse(file: ast.FileNode, { options }: { options: Required<Parse
 
   const importLines = file.imports.map((item) =>
     printImport({
-      names: ast.file.getNames(item),
+      names: item.names,
       path: resolveOutputPath(item.root ? ast.file.getRelativePath(item.root, item.path) : item.path, extname, Boolean(item.root)),
     }),
   )
 
-  const exportLines = file.exports.map((item) =>
-    printExport({ names: ast.file.getNames(item), path: resolveOutputPath(item.path, extname, item.path.startsWith('.')) }),
-  )
+  const exportLines = file.exports.map((item) => printExport({ names: item.names, path: resolveOutputPath(item.path, extname, item.path.startsWith('.')) }))
 
   const importExportBlock = [...importLines, ...exportLines].join('\n')
 
