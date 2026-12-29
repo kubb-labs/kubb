@@ -27,6 +27,8 @@ function relativeTo({ key, base }: { key: string; base: string }): string | unde
  *   storage: memoryStorage(),
  * })
  * ```
+ *
+ * @deprecated Set `output.write: false` and read `text` from each file of the result. Removed in Kubb v6.
  */
 export const memoryStorage = defineStorage(() => {
   const store = new Map<string, string>()

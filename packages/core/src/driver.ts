@@ -764,6 +764,9 @@ export class Driver {
       getPlugin: driver.getPlugin.bind(driver),
       // Close over the owning plugin so a missing dependency error names who required it.
       requirePlugin: ((name: string) => driver.requirePlugin(name, { requiredBy: plugin.name })) as PluginVisitContext<TOptions>['requirePlugin'],
+      get plugins(): ReadonlyArray<NormalizedPlugin> {
+        return [...driver.plugins.values()]
+      },
       memo: driver.memo,
       driver,
       addFile: async (...files: Array<FileNode>) => {

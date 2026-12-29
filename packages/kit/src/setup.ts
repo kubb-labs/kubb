@@ -1,12 +1,29 @@
-import { isRecord } from '@internals/utils'
-import type { Macro, UserFileNode } from '@kubb/ast'
-import { Diagnostics, type ExtensionMeta, type ExtensionSetup, type KubbPluginSetupContext, type PluginType as CorePluginType } from '@kubb/core'
+import { isRecord, type PossiblePromise } from '@internals/utils'
+import { ast, type FileNode, type Macro, type UserFileNode } from '@kubb/ast'
+import {
+  Diagnostics,
+  type ExtensionMeta,
+  type ExtensionSetup,
+  type KubbPluginSetupContext,
+  type PluginType as CorePluginType,
+  type PluginVisitContext,
+} from '@kubb/core'
 import * as z from 'zod/mini'
 import { toDotPath } from 'zod/v4/core'
-import { readResolver, type RegisteredTemplate, registerMacros, registerPrinter, registerProvided, registerResolver, registerTemplates } from './composables.ts'
+import {
+  readResolver,
+  type RegisteredTemplate,
+  registerMacros,
+  registerPrinter,
+  registerProvided,
+  registerResolver,
+  registerTemplates,
+  slot,
+} from './composables.ts'
 import type { Resolver } from './resolver/resolver.ts'
 import type { ResolverPatch } from './resolver/types.ts'
-import type { PluginType, PrinterFactory, ProvideName, ResolverOf, Template } from './types.ts'
+import type { KitVisitContext, PluginType, PrinterFactory, ProvideName, ResolverOf, Template } from './types.ts'
+import { toKitVisitContext } from './visitor.ts'
 
 // Kit skips an entry that is `false`, `null` or `undefined`, so a condition fits, such as `[handlers && handlersOperations]`.
 type Entry<T> = T | false | null | undefined
@@ -66,13 +83,31 @@ type Parts<TFactory extends CorePluginType> = {
    * Files to add as they are, such as a runtime copied from a template with `copy`.
    */
   files?: Entry<ReadonlyArray<Entry<UserFileNode>>>
+  /**
+   * Runs once, after every plugin finished its walk and before the files are written. Takes every file of the build and
+   * returns the files to add, such as an index of what the other plugins wrote. A returned file merges into a file with
+   * the same path. Needs Kubb 5.46 or later.
+   *
+   * @example
+   * ```ts
+   * finalize(files) {
+   *   return [createIndexFile(files)]
+   * }
+   * ```
+   */
+  finalize?: Entry<Finalize<TFactory>>
 }
+
+type Finalize<TFactory extends CorePluginType = CorePluginType> = (
+  files: ReadonlyArray<FileNode>,
+  ctx: KitVisitContext<TFactory>,
+) => PossiblePromise<ReadonlyArray<UserFileNode> | void>
 
 type PartName = keyof Parts<CorePluginType>
 
 /**
- * What `setup` of a plugin returns: its resolved options and everything it registers. Every part is optional, but `options`
- * or `templates` must be there. Without a return, the plugin keeps the user's options.
+ * What `setup` of a plugin returns: its resolved options and everything it registers. Every part is optional, but `options`,
+ * `templates` or `finalize` must be there. Without a return, the plugin keeps the user's options.
  *
  * @example
  * ```ts
@@ -87,7 +122,7 @@ type PartName = keyof Parts<CorePluginType>
  * ```
  */
 export type PluginParts<TFactory extends CorePluginType = CorePluginType> = Parts<TFactory> &
-  (Required<Pick<Parts<TFactory>, 'options'>> | Required<Pick<Parts<TFactory>, 'templates'>>)
+  (Required<Pick<Parts<TFactory>, 'options'>> | Required<Pick<Parts<TFactory>, 'templates'>> | Required<Pick<Parts<TFactory>, 'finalize'>>)
 
 function isSkipped(value: unknown): value is false | null | undefined {
   return value === false || value === null || value === undefined
@@ -128,6 +163,7 @@ const partShape = {
   templates: skippable(listSchema({ entry: templateSchema, expected: 'a list of templates' })),
   provides: skippable(z.record(z.string(), skippable(z.looseObject({ resolver: functionSchema }, 'an object with a `resolver` function')), 'an object')),
   files: skippable(listSchema({ entry: objectSchema('a file'), expected: 'a list of files' })),
+  finalize: skippable(functionSchema),
 } satisfies Record<PartName, z.ZodMiniType>
 
 const partsSchema = z.looseObject(partShape)
@@ -143,10 +179,10 @@ const partList = `The parts are ${partNames.map((name) => `\`${name}\``).join(',
 
 // Until v6, `setup` can also return the bare resolved options, and those can have an option named like a part.
 function isPluginParts(returned: unknown): returned is PluginParts {
-  return isRecord(returned) && ('options' in returned || 'templates' in returned) && Object.keys(returned).every(isPartName)
+  return isRecord(returned) && ('options' in returned || 'templates' in returned || 'finalize' in returned) && Object.keys(returned).every(isPartName)
 }
 
-// TypeScript misses an unknown key in an inline `setup`, and in an untyped plugin also parts without `options` or `templates`.
+// TypeScript misses an unknown key in an inline `setup`, and in an untyped plugin also parts without `options`, `templates` or `finalize`.
 function warnUnreadParts({ plugin, returned }: { plugin: string; returned: unknown }): void {
   if (!isRecord(returned)) return
 
@@ -158,7 +194,7 @@ function warnUnreadParts({ plugin, returned }: { plugin: string; returned: unkno
 
   const [found, help] = lacksOptions
     ? [
-        `\`${keys.join('`, `')}\` without \`options\` or \`templates\``,
+        `\`${keys.join('`, `')}\` without \`options\`, \`templates\` or \`finalize\``,
         'If they are parts, return `options: {}` beside them. If they are options, return them as `options`.',
       ]
     : [`\`${unknown.join('`, `')}\`, which is not a part`, partList]
@@ -202,7 +238,7 @@ export function registerParts({ ctx, returned }: { ctx: KubbPluginSetupContext; 
   }
 
   assertParts({ plugin, parts: returned })
-  const { options, resolver, macros, printer, templates, provides, files } = returned
+  const { options, resolver, macros, printer, templates, provides, files, finalize } = returned
 
   if (resolver) registerResolver({ ctx, resolver })
   for (const [name, provided] of Object.entries<Entry<ProvidedPart>>(provides || {})) {
@@ -213,9 +249,24 @@ export function registerParts({ ctx, returned }: { ctx: KubbPluginSetupContext; 
   if (printer) registerPrinter({ ctx, printer })
   registerTemplates({ ctx, templates: present(templates).map(({ kind, render }) => ({ kind, render: render as RegisteredTemplate['render'] })) })
   for (const file of present(files)) ctx.injectFile(file)
+  if (finalize) ctx.memo.set(slot.finalize(plugin), finalize)
   if (options) ctx.setOptions(options)
 
   return true
+}
+
+/**
+ * Runs the `finalize` that `setup` of a plugin returned and merges the files it returns into the build. `ctx` is the
+ * plugin's visit context, which a core before 5.45.0 does not pass to a listener.
+ */
+export async function runFinalize(ctx: PluginVisitContext | undefined): Promise<void> {
+  const finalize = ctx?.memo.get(slot.finalize(ctx.plugin.name)) as Finalize | undefined
+  if (!ctx || !finalize) return
+
+  // The payload of `kubb:plugins:end` has the files from before its first listener ran. These are current, so a later
+  // plugin sees what an earlier `finalize` added.
+  const files = await finalize(ctx.driver.fileManager.files, toKitVisitContext(ctx))
+  if (files) await ctx.upsertFile(...files.map((file) => ast.factory.createFile(file)))
 }
 
 /**

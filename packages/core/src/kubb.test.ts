@@ -694,6 +694,87 @@ describe('Kubb#generate', () => {
     ])
   })
 
+  it('returns each file with its printed text and writes nothing when output.write is false', async () => {
+    hooks = new Hookable<KubbHooks>()
+    const root = tempRoot()
+    const filePath = path.join(root, 'gen', 'pet.ts')
+    const plugin = defineExtension({
+      kind: 'plugin',
+      meta: { name: 'plugin-file' },
+      setup(_options, kubb) {
+        kubb.injectFile(makeFile(filePath, 'export const pet = 1'))
+      },
+    })()
+    const ended: Array<string | undefined> = []
+    hooks.hook('kubb:generation:end', ({ files = [] }) => void ended.push(...files.map((file) => file.text)))
+
+    const { success, files } = await createKubb(makeConfig({ root, plugins: [plugin], storage: fsStorage(), output: { path: './gen', write: false } }), {
+      hooks,
+    }).generate()
+
+    expect(success).toBe(true)
+    expect(files.map((file) => [file.path, file.text])).toStrictEqual([[filePath, expect.stringContaining('export const pet = 1')]])
+    expect(ended).toStrictEqual([expect.stringContaining('export const pet = 1')])
+    expect(fs.existsSync(path.join(root, 'gen'))).toBe(false)
+    expect(fs.existsSync(path.join(root, 'kubb-lock.json'))).toBe(false)
+  })
+
+  it('leaves text off the files of a build that wrote them', async () => {
+    hooks = new Hookable<KubbHooks>()
+    const root = tempRoot()
+    const plugin = defineExtension({
+      kind: 'plugin',
+      meta: { name: 'plugin-file' },
+      setup(_options, kubb) {
+        kubb.injectFile(makeFile(path.join(root, 'gen', 'pet.ts'), 'export const pet = 1'))
+      },
+    })()
+
+    const { files } = await createKubb(makeConfig({ root, plugins: [plugin], storage: fsStorage() }), { hooks }).generate({ lockfile: false })
+
+    expect(files.map((file) => file.text)).toStrictEqual([undefined])
+    expect(fs.readFileSync(path.join(root, 'gen', 'pet.ts'), 'utf8')).toContain('export const pet = 1')
+  })
+
+  it('names output.write in the warning about skipped output passes', async () => {
+    hooks = new Hookable<KubbHooks>()
+    const config = makeConfig({ root: tempRoot(), output: { path: './gen', write: false, format: 'prettier' } })
+
+    const { diagnostics } = await createKubb(config, { hooks }).generate()
+
+    expect(diagnostics).toMatchObject([
+      { code: 'KUBB_OUTPUT_PASSES_SKIPPED', message: 'Skipped output.format because `output.write` is `false`, so no file is on disk.' },
+    ])
+  })
+
+  it('throws one AggregateError with a Diagnostics.Error per error when throwOnError is true', async () => {
+    hooks = new Hookable<KubbHooks>()
+    const kubb = createKubb(makeConfig({ root: tempRoot(), adapter: failingAdapter() }), { hooks })
+
+    const error = await kubb.generate({ throwOnError: true }).catch((caught: unknown) => caught)
+
+    expect(error).toBeInstanceOf(AggregateError)
+    expect((error as AggregateError).message).toBe('Build failed with 1 error')
+    expect((error as AggregateError).errors).toMatchObject([{ name: 'DiagnosticError', diagnostic: { code: Diagnostics.code.adapterFailed } }])
+  })
+
+  it('returns a failed run as a result when throwOnError is not set', async () => {
+    hooks = new Hookable<KubbHooks>()
+
+    const result = await createKubb(makeConfig({ root: tempRoot(), adapter: failingAdapter() }), { hooks }).generate()
+
+    expect(result.success).toBe(false)
+    expect(result.diagnostics).toMatchObject([{ code: Diagnostics.code.adapterFailed }])
+  })
+
+  it('returns the result of a run without errors when throwOnError is true', async () => {
+    hooks = new Hookable<KubbHooks>()
+
+    const result = await createKubb(makeConfig({ root: tempRoot() }), { hooks }).generate({ throwOnError: true })
+
+    expect(result.success).toBe(true)
+  })
+
   it('treats null as off for output.format and output.lint', async () => {
     hooks = new Hookable<KubbHooks>()
     const output = { path: './gen', format: null, lint: null } as unknown as Config['output']

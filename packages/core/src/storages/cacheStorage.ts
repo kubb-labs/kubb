@@ -23,6 +23,8 @@ export type CacheStorageOptions = {
  *
  * @example Inside a project
  * `resolveCacheDir('/project') // '/project/node_modules/.cache/kubb'`
+ *
+ * @deprecated Only Kubb Studio used it. Removed in Kubb v6.
  */
 export function resolveCacheDir(root: string): string {
   const nodeModules = join(root, 'node_modules')
@@ -41,6 +43,8 @@ export function resolveCacheDir(root: string): string {
  * const cache = cacheStorage({ root: config.root })
  * await cache.writeItem('entries.json', JSON.stringify(entries))
  * ```
+ *
+ * @deprecated Only Kubb Studio used it. Removed in Kubb v6.
  */
 export const cacheStorage = defineStorage(({ root = host.cwd() }: CacheStorageOptions) => {
   const dir = resolveCacheDir(root)

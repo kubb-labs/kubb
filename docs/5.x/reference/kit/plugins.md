@@ -23,8 +23,8 @@ Besides [`meta`](/docs/5.x/reference/kit/extensions#meta) and the [factory stati
 | -------------- | -------------------------------------------------------------------------- | -------- | --------------------------------------------------------------------------------------------- |
 | `setup`        | `(options, kubb: KitSetupContext) => PossiblePromise<PluginParts \| void>` | No       | Returns the plugin's [parts](#plugin-parts). Runs once per build, before `kubb:plugin:setup`. |
 | `dependencies` | [`ExtensionDependencies`](/docs/5.x/reference/kit/extensions#dependencies) | No       | Plugins this one builds on.                                                                   |
-| `enforce`      | `'pre' \| 'post'`                                                          | No       | Runs the plugin before or after others. Dependencies still run first.                         |
-| `hooks`        | `{ [hook]: handler }`                                                      | No       | Handlers for any [lifecycle hook](/docs/5.x/reference/kit/hooks).                             |
+| `enforce`      | `'pre' \| 'post'`                                                          | No       | Deprecated. Runs the plugin before or after others. Dependencies still run first.             |
+| `hooks`        | `{ [hook]: handler }`                                                      | No       | Deprecated. Handlers for any [lifecycle hook](/docs/5.x/reference/kit/hooks).                 |
 
 ```typescript [plugin-example.ts]
 import { createResolver, defineExtension, defineTemplate, type PluginType } from 'kubb/kit'
@@ -50,22 +50,51 @@ export const pluginExample = defineExtension<PluginExample>({
 
 ## Plugin parts {#plugin-parts}
 
-`setup` returns one object, typed as `PluginParts`. Every part is optional, but the object needs `options` or `templates`. When `setup` returns nothing, the plugin keeps the user's options.
+`setup` returns one object, typed as `PluginParts`. Every part is optional, but the object needs `options`, `templates`, or `finalize`. When `setup` returns nothing, the plugin keeps the user's options.
 
-| Part        | Type                                                          | Description                                                                                                                                                      |
-| ----------- | ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `options`   | `ResolvedOptions`                                             | The resolved options, which templates read as `ctx.options`. Kubb merges them onto the user's options.                                                           |
-| `resolver`  | `Resolver \| ResolverPatch`                                   | The plugin's [resolver](/docs/5.x/reference/kit/resolvers), such as `Resolver.merge(resolverExample, options.resolver)`, or a patch over the default resolver. |
-| `macros`    | `Array<Macro>`                                                | The [macros](/docs/5.x/reference/kit/ast#macros) that rewrite nodes for this plugin, such as the user's `macros` option.                                         |
-| `printer`   | `PrinterFactory`                                              | Builds the [printer](#printer) templates get as `ctx.printer`.                                                                                                   |
-| `templates` | `Array<Template>`                                             | The [templates](/docs/5.x/reference/kit/templates) that write the plugin's files, in this order.                                                                 |
-| `provides`  | `{ [name]: { resolver: (own) => Resolver, priority? } }`      | Resolvers other plugins read by a [shared name](#provide).                                                                                                       |
-| `files`     | `Array<UserFileNode>`                                         | Files Kubb adds outside generation. A file with an absolute `copy` path is copied from there.                                                                    |
+| Part        | Type                                                           | Description                                                                                                                                                    |
+| ----------- | -------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `options`   | `ResolvedOptions`                                              | The resolved options, which templates read as `ctx.options`. Kubb merges them onto the user's options.                                                         |
+| `resolver`  | `Resolver \| ResolverPatch`                                    | The plugin's [resolver](/docs/5.x/reference/kit/resolvers), such as `Resolver.merge(resolverExample, options.resolver)`, or a patch over the default resolver. |
+| `macros`    | `Array<Macro>`                                                 | The [macros](/docs/5.x/reference/kit/ast#macros) that rewrite nodes for this plugin, such as the user's `macros` option.                                       |
+| `printer`   | `PrinterFactory`                                               | Builds the [printer](#printer) templates get as `ctx.printer`.                                                                                                 |
+| `templates` | `Array<Template>`                                              | The [templates](/docs/5.x/reference/kit/templates) that write the plugin's files, in this order.                                                               |
+| `provides`  | `{ [name]: { resolver: (own) => Resolver, priority? } }`       | Resolvers other plugins read by a [shared name](#provide).                                                                                                     |
+| `files`     | `Array<UserFileNode>`                                          | Files Kubb adds outside generation. A file with an absolute `copy` path is copied from there.                                                                  |
+| `finalize`  | `(files, ctx) => PossiblePromise<Array<UserFileNode> \| void>` | Adds files after every plugin ran. See [`finalize`](#finalize).                                                                                                |
 
 Kubb skips `false`, `null`, and `undefined`, both as a part and in a list, so a condition fits: `templates: [schemaTemplate, options.operations && operationTemplate]`. Any other wrong value fails with [`KUBB_INVALID_PLUGIN_OPTIONS`](/docs/5.x/reference/diagnostics#kubb-invalid-plugin-options).
 
 > [!NOTE]
-> TypeScript does not report an unknown key in the returned object. Kubb warns about it, and reads the whole object as the plugin's options. Kubb does the same for parts without `options` or `templates`.
+> TypeScript does not report an unknown key in the returned object. Kubb warns about it, and reads the whole object as the plugin's options. Kubb does the same for parts without `options`, `templates`, or `finalize`.
+
+### `finalize` {#finalize}
+
+`finalize` runs once per build, after every plugin's templates and before Kubb writes. It gets every file of the build and the [visit context](/docs/5.x/reference/kit/context), and returns the files to add, such as an index or a manifest. It needs Kubb 5.46 or later, and replaces a `kubb:plugins:end` listener in `hooks`, which Kubb v6 removes:
+
+```typescript [plugin-manifest.ts]
+import { ast, defineExtension } from 'kubb/kit'
+
+export const pluginManifest = defineExtension({
+  kind: 'plugin',
+  meta: { name: 'plugin-manifest', version: '1.0.0' },
+  setup() {
+    return {
+      finalize(files, ctx) {
+        const paths = files.map((file) => file.path).join('\n')
+
+        return [{ baseName: 'files.txt', path: `${ctx.root}/files.txt`, sources: [ast.factory.createSource({ nodes: [ast.factory.createText(paths)] })] }]
+      },
+    }
+  },
+})
+```
+
+- A returned file merges into a file with the same path.
+- Plugins finalize in plugin order, so a later plugin sees the files an earlier one returned.
+- `ctx.plugins` lists every plugin of the build with its resolved options.
+- When it throws, Kubb reports [`KUBB_PLUGIN_FAILED`](/docs/5.x/reference/diagnostics#kubb-plugin-failed) for its plugin, and the other plugins still write their files.
+- In v5, the barrels of `pluginBarrel()` leave out a file that `finalize` returns. In v6 they include it.
 
 ### Printer {#printer}
 
