@@ -4,6 +4,7 @@ import {
   type AdapterFactory,
   type AdapterType,
   defineExtension as coreDefineExtension,
+  type ExtensionMeta,
   type KubbHooks,
   type KubbPluginSetupContext,
   type Plugin,
@@ -15,7 +16,7 @@ import {
 import { type AdapterDefinition, createSpecAdapter } from './adapter/specAdapter.ts'
 import { slot, visitContextOf } from './composables.ts'
 import { addSetupMethods, type DefineBuildForm, type DeprecatedSetupMethods, reportResolverList, type ReturnedOptions } from './deprecated.ts'
-import { type PluginParts, registerParts } from './setup.ts'
+import { type OptionsSetup, type PluginParts, registerParts, toCoreSetup } from './setup.ts'
 import type { KitVisitContext } from './types.ts'
 import { generatorVisitor, toKitVisitContext } from './visitor.ts'
 
@@ -116,6 +117,12 @@ function defineAdapter(definition: AdapterDefinition): AdapterFactory {
  */
 export const defineExtension = ((definition: { kind: string } & Partial<KitPluginDefinition>) => {
   if (definition.kind === 'adapter' && !('build' in definition)) return defineAdapter(definition as unknown as AdapterDefinition)
+  // A deprecated parser's `setup` returns `{ options }`, as an adapter's does.
+  if (definition.kind === 'parser' && !('build' in definition)) {
+    const { meta, setup } = definition as unknown as { meta: ExtensionMeta; setup?: OptionsSetup }
+
+    return define({ ...definition, setup: toCoreSetup({ kind: 'parser', meta, setup }) } as never)
+  }
   if (definition.kind !== 'plugin') return define(definition)
 
   const visitor = generatorVisitor()

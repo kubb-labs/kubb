@@ -4,7 +4,7 @@ import { version as kubbVersion } from '../package.json'
 import { withContext } from './composables.ts'
 import { Diagnostics } from './diagnostics.ts'
 import type { AdapterFactory, AdapterType } from './adapter.ts'
-import { type AdapterDefinition, createAdapter, type ParserDefinition, type ParserFactory } from './deprecated.ts'
+import { type AdapterDefinition, createAdapter, defineParser, type ParserBuildDefinition, type ParserDefinition, type ParserFactory } from './deprecated.ts'
 import type { Plugin, PluginDefinition, PluginFactory, PluginType, PluginName } from './plugin.ts'
 import type { Config } from './types.ts'
 
@@ -291,10 +291,13 @@ export function defineExtension<T extends AdapterType = AdapterType>(definition:
  * `output.extension` when a config lists it in `parsers`. Removed in Kubb v6.
  */
 export function defineExtension<TOptions extends object = object, TResolvedOptions extends object = TOptions>(
-  definition: { kind: 'parser' } & ParserDefinition<TOptions, TResolvedOptions>,
+  definition: { kind: 'parser' } & (ParserDefinition<TOptions, TResolvedOptions> | ParserBuildDefinition<TOptions>),
 ): ParserFactory<TOptions>
 export function defineExtension(
-  definition: ({ kind: 'plugin' } & PluginDefinition) | ({ kind: 'adapter' } & AdapterDefinition) | ({ kind: 'parser' } & ParserDefinition),
+  definition:
+    | ({ kind: 'plugin' } & PluginDefinition)
+    | ({ kind: 'adapter' } & AdapterDefinition)
+    | ({ kind: 'parser' } & (ParserDefinition | ParserBuildDefinition)),
 ) {
   switch (definition.kind) {
     case 'plugin': {
@@ -309,6 +312,6 @@ export function defineExtension(
     case 'adapter':
       return createAdapter(definition)
     case 'parser':
-      return createParserFactory(definition)
+      return 'build' in definition ? defineParser(definition) : createParserFactory(definition)
   }
 }

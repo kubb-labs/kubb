@@ -8,7 +8,17 @@ export { logLevel } from './generationResult.ts'
 export { type PrintSummaryOptions, printSummary } from './summary/printSummary.ts'
 export { createRenderer, defineRenderer } from './renderer.ts'
 export { createStorage, defineStorage } from './storage.ts'
-export { type AdapterDefinition, createAdapter, type DeprecatedParsers, type Parser, type ParserDefinition, type ParserFactory } from './deprecated.ts'
+export {
+  type AdapterDefinition,
+  createAdapter,
+  defineParser,
+  type DeprecatedParsers,
+  type InlineHook,
+  type Parser,
+  type ParserBuildDefinition,
+  type ParserDefinition,
+  type ParserFactory,
+} from './deprecated.ts'
 export { assertPluginOption, definePlugin } from './plugin.ts'
 export { Driver, KubbDriver } from './driver.ts'
 export { checkoutGitInput } from './gitInput.ts'

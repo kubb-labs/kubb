@@ -1,7 +1,7 @@
 import { ast } from '@kubb/ast'
 import { describe, expect, it } from 'vitest'
 import type { AdapterFactoryOptions } from './adapter.ts'
-import { createAdapter, parsersExtension } from './deprecated.ts'
+import { createAdapter, defineParser, parsersExtension } from './deprecated.ts'
 import { Diagnostics } from './diagnostics.ts'
 import { defineExtension } from './extension.ts'
 import { createKubb } from './kubb.ts'
@@ -132,5 +132,17 @@ describe('defineExtension with kind parser', () => {
       createKubb({ input: { path: './a.yaml' }, output: { path: './gen' }, parsers: [parserTs({ extension: { '.ts': '.ts' } })] }).config.output.extension,
     ).toEqual({ '.ts': '.ts' })
     expect(createKubb({ input: { path: './a.yaml' }, output: { path: './gen' }, parsers: [parserTs] }).config.output.extension).toBeUndefined()
+  })
+})
+
+describe('defineParser', () => {
+  it('builds a parser that matches its extNames, and defineExtension takes the build form too', () => {
+    const definition = { meta: { name: 'md' }, build: () => ({ extNames: ['.md'], parse: (file: { baseName: string }) => file.baseName }) }
+    const file = ast.factory.createFile({ path: '/src/a.md', baseName: 'a.md', sources: [] })
+
+    for (const parser of [defineParser(definition)(), defineExtension({ kind: 'parser', ...definition })()]) {
+      expect(parser.match?.(file)).toBe(true)
+      expect(parser.parse?.(file)).toBe('a.md')
+    }
   })
 })

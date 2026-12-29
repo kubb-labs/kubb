@@ -1,3 +1,4 @@
+export type { InlineLanguage } from './utils/inline.ts'
 export * from './deprecated.ts'
 
 export * as factory from './nodes/index.ts'

@@ -3,7 +3,7 @@ import type { Adapter, AdapterFactory, AdapterParseResult, AdapterType } from '.
 import { Diagnostics } from './diagnostics.ts'
 import type { ExtensionMeta, ExtensionSetup } from './extension.ts'
 import type { Config } from './types.ts'
-import type { ImportExtension } from './typescript/index.ts'
+import type { ImportExtension, InlineResult } from './typescript/index.ts'
 
 /**
  * The definition of an adapter before `match` and `parse`.
@@ -104,6 +104,39 @@ export type ParserDefinition<TOptions extends object = object, TResolvedOptions 
 export type ParserFactory<TOptions extends object = object> = ((options?: TOptions) => Parser & { meta: ExtensionMeta }) & {
   kind: 'parser'
   meta: ExtensionMeta
+}
+
+/**
+ * A parser's `inline` hook.
+ *
+ * @deprecated Kubb inlines `.ts` and `.tsx` files itself and no longer calls this hook. Removed in Kubb v6.
+ */
+export type InlineHook = (files: ReadonlyArray<FileNode>) => InlineResult
+
+/**
+ * The definition `defineParser` takes.
+ *
+ * @deprecated Kubb prints TypeScript and TSX itself. Removed in Kubb v6.
+ */
+export type ParserBuildDefinition<TOptions extends object = object> = {
+  meta: ExtensionMeta
+  build(options: TOptions): { extNames?: ReadonlyArray<string>; parse(file: FileNode): string } & Record<string, unknown>
+}
+
+/**
+ * Defines a parser with `build`. Kubb no longer calls a parser's `match` or `parse` during a build. A config that lists the
+ * parser in `parsers` reads only its `extension` option.
+ *
+ * @deprecated Kubb prints TypeScript and TSX itself. Removed in Kubb v6.
+ */
+export function defineParser<TOptions extends object = object>({ meta, build }: ParserBuildDefinition<TOptions>): ParserFactory<TOptions> {
+  const create = (options: TOptions = {} as TOptions) => {
+    const built = build(options)
+
+    return { ...built, name: meta.name, kind: 'parser' as const, meta, options, match: (file: FileNode) => built.extNames?.includes(file.extname) ?? false }
+  }
+
+  return Object.assign(create, { kind: 'parser' as const, meta })
 }
 
 export type DeprecatedParsers = ReadonlyArray<Parser | (() => Parser)> | ReadonlyMap<string, Parser>

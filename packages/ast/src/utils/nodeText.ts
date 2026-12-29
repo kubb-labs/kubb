@@ -2,7 +2,7 @@ import { nodeKinds } from '../constants.ts'
 import type { NodeKind } from '../nodes/base.ts'
 import type { CodeNode } from '../nodes/code.ts'
 
-const CODE_NODE_TEXT_FIELDS: Partial<Record<NodeKind, ReadonlyArray<string>>> = {
+export const CODE_NODE_TEXT_FIELDS: Partial<Record<NodeKind, ReadonlyArray<string>>> = {
   Text: ['value'],
   Jsx: ['value'],
   Function: ['params', 'generics', 'returnType'],

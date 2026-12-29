@@ -2,6 +2,7 @@ import { ast } from '@kubb/ast'
 import {
   type Config,
   defineExtension as coreDefineExtension,
+  defineParser,
   Diagnostics,
   Driver,
   Hookable,
@@ -235,5 +236,31 @@ describe('setup of a plugin', () => {
 
     expect(seen).toStrictEqual(Array(17).fill(true))
     expect(problems).toStrictEqual([])
+  })
+})
+
+describe('defineExtension with the deprecated kind parser', () => {
+  // A parser defined through kit returns its resolved options as `{ options }`.
+  const parser = defineExtension({
+    kind: 'parser',
+    meta: { name: 'typescript' },
+    setup: ({ extension = { '.ts': '' } }: { extension?: Record<`.${string}`, `.${string}` | ''> }) => ({ options: { extension } }),
+    parse: (file: ast.FileNode, { options }: { options: { extension: Record<string, string> } }) => `${file.baseName} ${JSON.stringify(options.extension)}`,
+  } as never) as unknown as (options?: object) => { parse(file: ast.FileNode): string }
+  const file = ast.factory.createFile({ path: '/src/a.ts', baseName: 'a.ts', sources: [] })
+
+  it('parses with the options its setup returned', () => {
+    expect(parser().parse(file)).toBe('a.ts {".ts":""}')
+    expect(parser({ extension: { '.ts': '.js' } }).parse(file)).toBe('a.ts {".ts":".js"}')
+  })
+})
+
+describe('defineParser', () => {
+  it('builds a parser that matches its extNames', () => {
+    const parser = defineParser({ meta: { name: 'md' }, build: () => ({ extNames: ['.md'], parse: (file) => file.baseName }) })()
+    const file = ast.factory.createFile({ path: '/src/a.md', baseName: 'a.md', sources: [] })
+
+    expect(parser.match?.(file)).toBe(true)
+    expect(parser.parse?.(file)).toBe('a.md')
   })
 })

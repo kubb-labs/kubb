@@ -227,9 +227,17 @@ export type OptionsSetup<TOptions extends object = object, TResolvedOptions exte
 ) => { options: TResolvedOptions } | void
 
 /**
- * Turns the `setup` of an adapter into the one core runs.
+ * Turns the `setup` of an adapter, or of a deprecated parser, into the one core runs.
  */
-export function toCoreSetup({ kind, meta: { name }, setup }: { kind: 'adapter'; meta: ExtensionMeta; setup: OptionsSetup | undefined }): ExtensionSetup {
+export function toCoreSetup({
+  kind,
+  meta: { name },
+  setup,
+}: {
+  kind: 'adapter' | 'parser'
+  meta: ExtensionMeta
+  setup: OptionsSetup | undefined
+}): ExtensionSetup {
   return (options, kubb) => {
     const returned: unknown = setup?.(options)
     if (returned === undefined || returned === null) return
