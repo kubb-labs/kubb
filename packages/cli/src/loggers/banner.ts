@@ -1,5 +1,4 @@
 import { styleText } from 'node:util'
-import { formatMs } from '@internals/utils'
 
 /**
  * Color for each pixel letter of the mascot, in the Kubb World palette: the exact RGB value for a
@@ -112,23 +111,4 @@ export function getIntro({
   return drawHead()
     .map((line, index) => (text[index] ? `  ${line}  ${text[index]}` : `  ${line}`))
     .join('\n')
-}
-
-/**
- * Formats a millisecond duration with a threshold-based ANSI color.
- * `≤ 500 ms` → green · `≤ 1 000 ms` → yellow · `> 1 000 ms` → red.
- *
- * @example
- * ```ts
- * formatMsWithColor(200)  // '\x1b[32m200ms\x1b[39m'
- * formatMsWithColor(800)  // '\x1b[33m800ms\x1b[39m'
- * formatMsWithColor(1500) // '\x1b[31m1.5s\x1b[39m'
- * ```
- */
-export function formatMsWithColor(ms: number): string {
-  const formatted = formatMs(ms)
-  if (ms <= 500) return styleText('green', formatted)
-  if (ms <= 1000) return styleText('yellow', formatted)
-
-  return styleText('red', formatted)
 }

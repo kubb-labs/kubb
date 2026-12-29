@@ -154,6 +154,6 @@ class Summary {
  * a person at an interactive terminal, and the plain layout for CI, a pipe, or an AI coding agent. Call `close` on
  * the result when the command ends.
  */
-export function installSummary(options: SummaryOptions): Pick<Summary, 'close'> {
+export function installSummary(options: SummaryOptions): { close: () => Promise<void> } {
   return new Summary(options)
 }
