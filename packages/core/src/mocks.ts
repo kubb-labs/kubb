@@ -2,6 +2,8 @@ import { ast } from '@kubb/ast'
 import type { Adapter, AdapterType } from './adapter.ts'
 import type { NormalizedPlugin, PluginType } from './plugin.ts'
 
+export { Driver } from './driver.ts'
+
 /**
  * Creates a minimal `Adapter` mock for unit tests.
  * `parse` returns an empty `InputNode` by default. Override via `options.parse`.

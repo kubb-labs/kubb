@@ -153,6 +153,7 @@ Replace `memoryStorage()` with [`output.write: false`](/docs/6.x/reference/confi
 | `kubb.build()`                                  | `kubb.generate()`                                              |
 | `kubb.safeBuild()`                              | `kubb.generate({ throwOnError: false })`, then check `success` |
 | `kubb.setup()`, `kubb.driver`, `kubb.dispose()` | Nothing. `generate()` sets up the build and releases it.       |
+| `Driver` from `@kubb/core`                      | `createKubb(config).generate()`, also in a test                |
 | The `BuildOutput` type                          | `GenerateResult`                                               |
 
 ```diff [generate.ts]

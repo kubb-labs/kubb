@@ -1,6 +1,6 @@
 import { ast } from '@kubb/ast'
-import { type Config, Diagnostics, Driver, Hookable, type KubbHooks, type Plugin } from '@kubb/core'
-import { createMockedAdapter } from '@kubb/core/mocks'
+import { type Config, Diagnostics, Hookable, type KubbHooks, type Plugin } from '@kubb/core'
+import { createMockedAdapter, Driver } from '@kubb/core/mocks'
 import { describe, expect, it } from 'vitest'
 import { readResolver } from './resolver/registry.ts'
 import { defineExtension } from './extension.ts'
