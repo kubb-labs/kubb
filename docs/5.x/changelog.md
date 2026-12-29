@@ -9,7 +9,7 @@ outline: 2
 
 # Changelog
 
-## Unreleased
+## v5.45.2 — Dec 29, 2026
 
 ### @kubb/core
 
