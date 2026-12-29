@@ -145,6 +145,11 @@ async function keepText({ file, source }: StoreOptions): Promise<StoredFile> {
   return { file: { ...file, text: source }, written: true, stored: null }
 }
 
+// The first three paths, for a warning that would otherwise list every file.
+function firstPaths(paths: Array<string>): string {
+  return `${paths.slice(0, 3).join(', ')}${paths.length > 3 ? ', ...' : ''}`
+}
+
 /** Reports finished files in input order: each finished file flushes the run of finished files ahead of it as one update. */
 function createProgress(files: Array<FileNode>, config: Config, hooks: Hookable<KubbHooks>): (index: number) => Promise<void> {
   const finished: Array<boolean> = []
@@ -177,7 +182,7 @@ function withPointer(files: ReadonlyArray<FileNode>, pointer: string | undefined
  * const manager = new FileManager()
  * manager.upsert(myFile)
  * manager.files // sorted view
- * await manager.write(manager.files)
+ * await manager.write(manager.files, { hooks })
  * ```
  */
 export class FileManager {
@@ -331,7 +336,7 @@ export class FileManager {
    */
   async write(
     files: Array<FileNode>,
-    { write: writesToDisk = true, extension, lockfile, signal, hooks, config, cleaned, shared }: WriteOptions = {},
+    { write: writesToDisk, extension, lockfile, signal, hooks, config, cleaned, shared }: WriteOptions,
   ): Promise<Array<GeneratedFile>> {
     if (files.length === 0) return []
 
@@ -343,7 +348,7 @@ export class FileManager {
     const roots = config ? outputRoots(config) : []
     const outside: Array<string> = []
     const generated: Array<GeneratedFile> = [...files]
-    const store = writesToDisk ? writeChanged : keepText
+    const store = writesToDisk === false ? keepText : writeChanged
 
     await inParallel({
       items: files,
@@ -376,7 +381,7 @@ export class FileManager {
       Diagnostics.report({
         code: Diagnostics.code.outsideOutput,
         severity: 'warning',
-        message: `Files written outside output.path and shared.path: ${outside.slice(0, 3).join(', ')}${outside.length > 3 ? ', ...' : ''}.`,
+        message: `Files written outside output.path and shared.path: ${firstPaths(outside)}.`,
         help: 'Keep every generated path inside `output.path` or `shared.path`.',
         location: { kind: 'config' },
       })
@@ -386,7 +391,7 @@ export class FileManager {
       Diagnostics.report({
         code: Diagnostics.code.sharedFileMismatch,
         severity: 'warning',
-        message: `Shared files that differ from what another config wrote: ${mismatched.slice(0, 3).join(', ')}${mismatched.length > 3 ? ', ...' : ''}.`,
+        message: `Shared files that differ from what another config wrote: ${firstPaths(mismatched)}.`,
         help: 'The last config to write wins. Give the configs that use the same `shared.path` the same plugin options and banner.',
         location: { kind: 'config' },
       })
