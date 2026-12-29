@@ -68,27 +68,39 @@ export class FileInliner {
   inline(files: ReadonlyArray<FileNode>): InlineResult {
     const virtual = new Map(files.filter(FileInliner.isInline).map((file) => [file.path, file]))
     const result: InlineResult = { files: [], virtualPaths: [...virtual.keys()], problems: [] }
+    const importers = files.filter((file) => !virtual.has(file.path) && file.imports.some((imp) => virtual.has(imp.path)))
 
-    // No target reads this file, so what it imports from a virtual file would be left unresolved once that file is dropped.
-    for (const file of files) {
-      if (this.#targets.some(({ match }) => match(file)) || virtual.has(file.path) || !file.imports.some((imp) => virtual.has(imp.path))) continue
-      result.problems.push({ path: file.path, message: `"${file.extname}" files cannot hold inline sources. Kubb inlines .ts, .js, .tsx and .jsx files.` })
-    }
-
-    for (const { lang, match } of this.#targets) {
-      // Shared by every file of the language, so each virtual body is read once per run.
-      const definitions = createDefinitions({ virtual, lang })
-
-      for (const file of files) {
-        if (!match(file) || virtual.has(file.path) || !file.imports.some((imp) => virtual.has(imp.path))) continue
-
-        const rewritten = createFileRewriter({ file, definitions }).rewrite()
-        result.files.push(rewritten.file)
-        result.problems.push(...rewritten.problems)
-      }
+    result.problems.push(...this.#unsupported(importers))
+    for (const target of this.#targets) {
+      const rewritten = this.#rewrite({ importers: importers.filter(target.match), virtual, lang: target.lang })
+      result.files.push(...rewritten.files)
+      result.problems.push(...rewritten.problems)
     }
 
     return result
+  }
+
+  // No target reads these files, so what they import from a virtual file would be left unresolved once it is dropped.
+  #unsupported(importers: ReadonlyArray<FileNode>): InlineResult['problems'] {
+    return importers
+      .filter((file) => !this.#targets.some(({ match }) => match(file)))
+      .map((file) => ({ path: file.path, message: `"${file.extname}" files cannot hold inline sources. Kubb inlines .ts, .js, .tsx and .jsx files.` }))
+  }
+
+  #rewrite({
+    importers,
+    virtual,
+    lang,
+  }: {
+    importers: ReadonlyArray<FileNode>
+    virtual: ReadonlyMap<string, FileNode>
+    lang: Lang
+  }): Omit<InlineResult, 'virtualPaths'> {
+    // Shared by every file of the language, so each virtual body is read once per run.
+    const definitions = createDefinitions({ virtual, lang })
+    const rewritten = importers.map((file) => createFileRewriter({ file, definitions }).rewrite())
+
+    return { files: rewritten.map(({ file }) => file), problems: rewritten.flatMap(({ problems }) => problems) }
   }
 }
 
