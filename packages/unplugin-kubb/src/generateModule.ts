@@ -12,7 +12,6 @@ import {
   type ProblemDiagnostic,
   type UserConfig,
 } from '@kubb/core'
-import { parserTs } from '@kubb/parser-ts'
 import { pluginBarrelName } from '@kubb/plugin-barrel'
 
 // Every plugin writes to this one file, so Kubb merges their output and drops the imports between them.
@@ -85,7 +84,6 @@ export async function generateModule({
       input,
       output: { path: '.', barrel: false, format: false, lint: false },
       adapter,
-      parsers: [parserTs()],
       plugins: (config.plugins ?? []).filter((plugin) => plugin.name !== pluginBarrelName).map(toModulePlugin),
       storage,
     },

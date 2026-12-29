@@ -31,7 +31,7 @@ import {
   type KubbEvent,
   type Run,
 } from './protocol.ts'
-import { assertOutputPaths, mergeAdapter, mergeOutput, mergeParsers, mergePlugins, runnerHarness } from './resolveConfig.ts'
+import { assertOutputPaths, mergeAdapter, mergeOutput, mergePlugins, runnerHarness } from './resolveConfig.ts'
 import { emit, type Session } from './session.ts'
 
 // What Studio may send a managed runner as its spec. Not `file` or `object`: a path would read the container's disk.
@@ -180,7 +180,6 @@ function mergeStudioExtensions({
       return merged
     }),
     mergeAdapter({ diskAdapter: config.adapter, studioOptions: patch?.adapter, extensions, root: options.root }),
-    mergeParsers({ diskParsers: config.parsers, studioParsers: patch?.parsers, extensions, root: options.root }),
   ]).catch(async (error: unknown) => {
     // Thrown before core runs, so nothing else reports it to the host.
     await emit(options.hooks, 'kubb:error', { error: toError(error) })
@@ -288,7 +287,7 @@ function toBuildConfig({
   config,
   studioInput,
   checkout,
-  merged: [plugins, adapter, parsers],
+  merged: [plugins, adapter],
 }: {
   run: RunOptions
   config: Config
@@ -306,7 +305,6 @@ function toBuildConfig({
     storage: input.dryRun ? memoryStorage() : outputRoot ? stagingStorage({ root, directory: outputRoot }) : fsStorage(),
     plugins: plugins ?? config.plugins,
     adapter,
-    parsers,
   }
 }
 

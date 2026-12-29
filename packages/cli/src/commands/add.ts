@@ -3,7 +3,7 @@ import { configArg, dryRunId, type DryRunExtensions, yesArg } from './shared.ts'
 
 export const command = defineWithTypes<{ extensions: DryRunExtensions }>()({
   name: 'add',
-  description: 'Find and install plugins, adapters, and parsers from the Kubb registry.',
+  description: 'Find and install plugins and adapters from the Kubb registry.',
   examples: [
     'kubb add',
     'kubb add plugin-zod',

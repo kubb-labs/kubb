@@ -1,4 +1,4 @@
-import type { CLIOptions, Parser, UserConfig } from '@kubb/core'
+import type { CLIOptions, UserConfig } from '@kubb/core'
 import { createMockedAdapter, createMockedPlugin } from '@kubb/core/mocks'
 import { pluginBarrel, pluginBarrelName } from '@kubb/plugin-barrel'
 import { describe, expect, expectTypeOf, test } from 'vitest'
@@ -35,13 +35,11 @@ describe('defineConfig', () => {
   })
 
   const adapter = createMockedAdapter()
-  const parsers = [{ name: 'custom' } as Parser]
   const barrel = { type: 'all' } as const
 
   const explicitFields: Array<ExplicitFieldRow> = [
     { field: 'root', partial: { root: '/custom/root' }, pick: (config) => config.root, value: '/custom/root' },
     { field: 'adapter', partial: { adapter }, pick: (config) => config.adapter, value: adapter },
-    { field: 'parsers', partial: { parsers }, pick: (config) => config.parsers, value: parsers },
     { field: 'output.barrel', partial: { output: { path: './gen', barrel } }, pick: (config) => config.output.barrel, value: barrel },
   ]
 
@@ -89,7 +87,6 @@ describe('createKubb', () => {
     const kubb = createKubb({ ...minimal })
 
     expect(kubb.config.adapter?.name).toBe('oas')
-    expect(kubb.config.parsers.map((parser) => parser.name)).toStrictEqual(['typescript', 'tsx'])
     expect(kubb.config.plugins.map((plugin) => plugin.name)).toStrictEqual([pluginBarrelName])
   })
 })

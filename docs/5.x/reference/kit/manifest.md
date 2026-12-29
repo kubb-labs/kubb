@@ -1,7 +1,7 @@
 ---
 layout: doc
 title: kubb-extension.json - Extension manifest reference
-description: 'Reference for kubb-extension.json, the manifest a Kubb plugin, adapter, or parser ships on npm: its fields, Studio option entries, and validation.'
+description: 'Reference for kubb-extension.json, the manifest a Kubb plugin or adapter ships on npm: its fields, Studio option entries, and validation.'
 outline:
   - 2
   - 3
@@ -42,8 +42,8 @@ Readers ignore unknown keys at the top level, in an option and in a choice, and 
 
 ### `kind`
 
-:::field{type="'plugin' | 'adapter' | 'parser'" required}
-`kubb add` adds a `plugin` or `parser` to the config, and prints the code for an `adapter`.
+:::field{type="'plugin' | 'adapter'" required}
+`kubb add` adds a `plugin` to the config, and prints the code for an `adapter`.
 :::
 
 ### `name`

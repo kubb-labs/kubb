@@ -1,7 +1,7 @@
 import { ast } from '@kubb/ast'
 import { describe, expect, it } from 'vitest'
 import type { AdapterFactoryOptions } from './adapter.ts'
-import { createAdapter } from './deprecated.ts'
+import { createAdapter, defineParser, parsersExtension } from './deprecated.ts'
 import { Diagnostics } from './diagnostics.ts'
 import { defineExtension } from './extension.ts'
 import { createKubb } from './kubb.ts'
@@ -31,51 +31,42 @@ const adapterText = defineExtension<AdapterText>({
   },
 })
 
-const parserText = defineExtension({
-  kind: 'parser',
-  meta: { name: 'text', issues: 'https://example.com/issues' },
-  build: ({ prefix = '' }: { prefix?: string }) => ({
-    extNames: ['.txt'],
-    parse: (file) => `${prefix}${file.baseName}`,
-    print: (...nodes) => nodes.join('\n'),
-  }),
-})
-
 const writer: Plugin = {
   name: 'writer',
   hooks: {
     'kubb:plugin:setup'(ctx) {
-      for (const baseName of ['a.txt', 'b.json'] as const) ctx.injectFile({ baseName, path: `/gen/${baseName}`, sources: [], imports: [], exports: [] })
+      for (const baseName of ['a.txt', 'b.json'] as const) {
+        ctx.injectFile({
+          baseName,
+          path: `/gen/${baseName}`,
+          sources: [ast.factory.createSource({ nodes: [ast.factory.createText(baseName)] })],
+          imports: [],
+          exports: [],
+        })
+      }
     },
   },
 }
 
 describe('extensions defined with build', () => {
-  it('still build, and warn once per extension', async () => {
+  it('still builds, and warns once', async () => {
     const storage = memoryStorage()
     const { diagnostics } = await createKubb({
       input: 'openapi: 3.1.0',
       root: '/',
       output: { path: 'gen' },
       adapter: adapterText(),
-      parsers: [parserText({ prefix: '# ' })],
       plugins: [writer],
       storage,
     }).safeBuild()
 
-    await expect(storage.readItem('/gen/a.txt')).resolves.toContain('# a.txt')
+    await expect(storage.readItem('/gen/a.txt')).resolves.toBe('a.txt')
     expect(diagnostics.filter(Diagnostics.isProblem)).toStrictEqual([
       {
         code: 'KUBB_DEPRECATED',
         severity: 'warning',
         message: 'Adapter "text" uses APIs that Kubb v6 removes: `build`.',
         help: 'Update "text". If its latest version still warns, report it to its maintainers. To fix the adapter itself, define `match` and `parse` instead of `build`.',
-      },
-      {
-        code: 'KUBB_DEPRECATED',
-        severity: 'warning',
-        message: 'Parser "text" uses APIs that Kubb v6 removes: `build`, `extNames`.',
-        help: 'Update "text". If its latest version still warns, report it at https://example.com/issues. To fix the parser itself, move what `build` returns to the definition, and replace `extNames` with `match`.',
       },
     ])
   })
@@ -97,5 +88,61 @@ describe('extensions defined with build', () => {
     })()
 
     await expect(adapter.parse({ type: 'data', data: '' })).resolves.toStrictEqual({ node, document: 'spec', sources: ['/spec.txt'] })
+  })
+})
+
+describe('parsersExtension', () => {
+  it('merges each parser extension in order, so a later parser wins', () => {
+    const parsers = [{ options: { extension: { '.ts': '.js' } as const } }, () => ({ options: { extension: { '.ts': '.ts', '.tsx': '.js' } as const } })]
+
+    expect(parsersExtension(parsers)).toEqual({ '.ts': '.ts', '.tsx': '.js' })
+  })
+
+  it('reads a Map of parsers', () => {
+    expect(parsersExtension(new Map([['.ts', { options: { extension: { '.ts': '.ts' } as const } }]]))).toEqual({ '.ts': '.ts' })
+  })
+
+  it('returns undefined when no parser sets an extension', () => {
+    expect(parsersExtension([{ kind: 'parser' }])).toBeUndefined()
+    expect(parsersExtension(undefined)).toBeUndefined()
+  })
+})
+
+describe('defineExtension with kind parser', () => {
+  // The shape `@kubb/parser-ts` 5.45 defines its parsers with.
+  const parserTs = defineExtension({
+    kind: 'parser',
+    meta: { name: 'typescript' },
+    setup({ extension = { '.ts': '' } }: { extension?: Record<`.${string}`, `.${string}` | ''> }) {
+      this.setOptions({ extension })
+    },
+    match: (file) => file.extname === '.ts',
+    parse: (file, { options }) => `${file.baseName} ${JSON.stringify(options.extension)}`,
+  })
+  const file = ast.factory.createFile({ path: '/src/a.ts', baseName: 'a.ts', sources: [] })
+
+  it('returns a factory whose parser parses with the options its setup resolved', () => {
+    expect(parserTs.kind).toBe('parser')
+    expect(parserTs().parse?.(file)).toBe('a.ts {".ts":""}')
+    expect(parserTs({ extension: { '.ts': '.js' } }).parse?.(file)).toBe('a.ts {".ts":".js"}')
+  })
+
+  it('passes the extension the user set to output.extension, and leaves the default to Kubb', () => {
+    expect(
+      createKubb({ input: { path: './a.yaml' }, output: { path: './gen' }, parsers: [parserTs({ extension: { '.ts': '.ts' } })] }).config.output.extension,
+    ).toEqual({ '.ts': '.ts' })
+    expect(createKubb({ input: { path: './a.yaml' }, output: { path: './gen' }, parsers: [parserTs] }).config.output.extension).toBeUndefined()
+  })
+})
+
+describe('defineParser', () => {
+  it('builds a parser that matches its extNames, and defineExtension takes the build form too', () => {
+    const definition = { meta: { name: 'md' }, build: () => ({ extNames: ['.md'], parse: (file: { baseName: string }) => file.baseName }) }
+    const file = ast.factory.createFile({ path: '/src/a.md', baseName: 'a.md', sources: [] })
+
+    for (const parser of [defineParser(definition)(), defineExtension({ kind: 'parser', ...definition })()]) {
+      expect(parser.match?.(file)).toBe(true)
+      expect(parser.parse?.(file)).toBe('a.md')
+    }
   })
 })

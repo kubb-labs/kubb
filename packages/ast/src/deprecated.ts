@@ -7,7 +7,6 @@ import { definePrinter } from './printer.ts'
 import { defineMacro as defineMacroImpl } from './macro.ts'
 import * as macro from './macro/index.ts'
 import * as node from './node/index.ts'
-import * as file from './file/index.ts'
 
 /** @deprecated Use `ast.ref.isAlias`. Removed in Kubb v6. */
 export const isBareRef = ref.isAlias
@@ -86,6 +85,3 @@ export const transform = node.transform
 
 /** @deprecated Use `ast.node.collect`. Removed in Kubb v6. */
 export const collect = node.collect
-
-/** @deprecated Use `ast.file.inline`. Removed in Kubb v6. */
-export const inlineFiles = file.inline

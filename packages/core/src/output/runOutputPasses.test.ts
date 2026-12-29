@@ -22,7 +22,6 @@ function makeConfig(output: Partial<Config['output']>): Config {
     root: process.cwd(),
     input: './petStore.yaml',
     output: { path: './gen', ...output },
-    parsers: [],
     adapter: createMockedAdapter(),
     plugins: [],
     storage: memoryStorage(),

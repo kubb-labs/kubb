@@ -219,7 +219,7 @@ export function registerParts({ ctx, returned }: { ctx: KubbPluginSetupContext; 
 }
 
 /**
- * The `setup` of an adapter and a parser. It takes the user's options and returns the resolved ones as `{ options }`, which
+ * The `setup` of an adapter. It takes the user's options and returns the resolved ones as `{ options }`, which
  * Kubb merges onto the user's options. Without a return, `parse` receives the user's options.
  */
 export type OptionsSetup<TOptions extends object = object, TResolvedOptions extends object = TOptions> = (
@@ -227,7 +227,7 @@ export type OptionsSetup<TOptions extends object = object, TResolvedOptions exte
 ) => { options: TResolvedOptions } | void
 
 /**
- * Turns the `setup` of an adapter or a parser into the one core runs.
+ * Turns the `setup` of an adapter, or of a deprecated parser, into the one core runs.
  */
 export function toCoreSetup({
   kind,

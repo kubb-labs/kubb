@@ -1,12 +1,8 @@
 import { ast } from '@kubb/ast'
-import type { Parser } from '@kubb/core'
 import { describe, expect, it } from 'vitest'
-import { parserTs } from './parserTs.ts'
-import type { ParserTsOptions } from './parserTs.ts'
-import { parserTsx } from './parserTsx.ts'
-import type { TsNode } from './utils.ts'
+import { createFilePrinter, findDeclarations, type ImportExtension } from './index.ts'
 
-describe('parserTs', () => {
+describe('FilePrinter', () => {
   it('returns the declarations separated by blank lines when a source has several nodes', async () => {
     const file = ast.factory.createFile({
       baseName: 'test.ts',
@@ -36,7 +32,7 @@ describe('parserTs', () => {
       exports: [],
     })
 
-    expect(await parserTs().parse(file)).toBe(
+    expect(createFilePrinter().print(file)).toBe(
       [
         '/**',
         ' * @description A pet',
@@ -69,14 +65,14 @@ describe('parserTs', () => {
       exports: [ast.factory.createExport({ names: [{ name: '*', alias: 'models' }], path: './models.ts' })],
     })
 
-    expect(await parserTs().parse(file)).toBe(
+    expect(createFilePrinter().print(file)).toBe(
       ['// generated', '', "import { z } from 'zod'", "export * as models from './models'", '', 'export const schema = z.string()', '', '// end'].join('\n'),
     )
   })
 
   it('prints imports and exports built from names the same as ones built with the deprecated fields', async () => {
     const make = (imports: Array<ast.ImportNode>, exports: Array<ast.ExportNode>) =>
-      parserTs().parse(
+      createFilePrinter().print(
         ast.factory.createFile({
           baseName: 'index.ts',
           path: '/src/index.ts',
@@ -126,7 +122,7 @@ describe('parserTs', () => {
     },
     { when: 'the source has no nodes', file: { sources: [ast.factory.createSource({})], imports: [] }, expected: '' },
   ])('returns $expected when $when', async ({ file, expected }) => {
-    expect(await parserTs().parse(ast.factory.createFile({ baseName: 'test.ts', path: '/src/test.ts', exports: [], ...file }))).toBe(expected)
+    expect(createFilePrinter().print(ast.factory.createFile({ baseName: 'test.ts', path: '/src/test.ts', exports: [], ...file }))).toBe(expected)
   })
 
   it.each([
@@ -141,7 +137,7 @@ describe('parserTs', () => {
       exports: [],
     })
 
-    expect(await parserTs(options).parse(file)).toContain(`import { myCodec } from '${path}'`)
+    expect(createFilePrinter(options).print(file)).toContain(`import { myCodec } from '${path}'`)
   })
 
   it.each([
@@ -157,7 +153,7 @@ describe('parserTs', () => {
     })
     const options = extension ? { extension: { '.ts': extension } } : {}
 
-    expect(await parserTs(options).parse(file)).toBe(expected)
+    expect(createFilePrinter(options).print(file)).toBe(expected)
   })
 
   describe('find', () => {
@@ -171,14 +167,14 @@ describe('parserTs', () => {
         'export function getPet() {}',
       ].join('\n')
 
-      const names = parserTs().find!(text)
+      const names = findDeclarations(text)
 
       expect(names.map((item) => item.name)).toEqual(['example', 'Pet', 'petStatusEnum', 'Tag', 'getPet'])
       for (const { name, offset } of names) expect(text.slice(offset, offset + name.length)).toBe(name)
     })
 
     it('returns nothing for text that does not parse', () => {
-      expect(parserTs().find!('{ "not": typescript')).toEqual([])
+      expect(findDeclarations('{ "not": typescript')).toEqual([])
     })
   })
 
@@ -192,12 +188,12 @@ describe('parserTs', () => {
       'export const client = (options: Options) => axios.create({ ...defaults, ...options })',
     ].join('\n')
 
-    function copy(parser: Parser<object, string | TsNode, ParserTsOptions>, source = template) {
-      return parser.parse(ast.factory.createFile(parser.copy!(file, source)))
+    function copy(extension?: ImportExtension, source = template) {
+      return createFilePrinter({ extension }).copy(file, source)
     }
 
     it('prints the template imports and exports as nodes', () => {
-      expect(copy(parserTs())).toBe(
+      expect(copy()).toBe(
         [
           "import axios from 'axios'",
           "import type { Options } from '../options'",
@@ -210,11 +206,11 @@ describe('parserTs', () => {
     })
 
     it.each([['.ts', "from '../options.ts'"]] as const)('applies the %s extension to template imports', (extension, expected) => {
-      expect(copy(parserTs({ extension: { '.ts': extension } }))).toContain(expected)
+      expect(copy({ '.ts': extension })).toContain(expected)
     })
 
     it('keeps quoted import names', () => {
-      expect(copy(parserTs(), ["import { 'a-b' as ab } from './a.ts'", 'ab()'].join('\n'))).toBe(["import { 'a-b' as ab } from './a'", '', 'ab()'].join('\n'))
+      expect(copy(undefined, ["import { 'a-b' as ab } from './a.ts'", 'ab()'].join('\n'))).toBe(["import { 'a-b' as ab } from './a'", '', 'ab()'].join('\n'))
     })
 
     it.each([
@@ -223,7 +219,7 @@ describe('parserTs', () => {
     ])('keeps the source as written for %s', (_, lines) => {
       const source = lines.join('\n')
 
-      expect(copy(parserTs(), source)).toBe(source)
+      expect(copy(undefined, source)).toBe(source)
     })
 
     it.each([
@@ -242,7 +238,7 @@ describe('parserTs', () => {
       ['an export star with an alias', ["export * as a from './a.ts'", 'b()'], ["export * as a from './a'", '', 'b()']],
       ['an import below other code, as TypeScript hoists it', ['a()', "import { b } from './b.ts'"], ['a()', '', "import { b } from './b'"]],
     ])('lifts %s', (_, lines, expected) => {
-      expect(copy(parserTs(), lines.join('\n'))).toBe(expected.join('\n'))
+      expect(copy(undefined, lines.join('\n'))).toBe(expected.join('\n'))
     })
 
     it.each([
@@ -252,22 +248,13 @@ describe('parserTs', () => {
     ])('keeps the source as written for %s', (_, lines) => {
       const source = lines.join('\n')
 
-      expect(copy(parserTs(), source)).toBe(source)
+      expect(copy(undefined, source)).toBe(source)
     })
 
     it.each(['#!/usr/bin/env node', "'use client'"])('keeps %s above the lifted imports', (header) => {
       const source = [header, "import { api } from './api.ts'", 'api()'].join('\n')
 
-      expect(copy(parserTs(), source)).toBe([header, "import { api } from './api'", 'api()'].join('\n\n'))
+      expect(copy(undefined, source)).toBe([header, "import { api } from './api'", 'api()'].join('\n\n'))
     })
-  })
-})
-
-describe('parserTsx', () => {
-  it('carries the version and compatibility of parserTs, so the compatibility check covers it', () => {
-    const { version, compatibility } = parserTs().meta ?? {}
-
-    expect(parserTsx().meta).toMatchObject({ name: 'tsx', version, compatibility })
-    expect(version).toEqual(expect.any(String))
   })
 })

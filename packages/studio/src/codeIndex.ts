@@ -1,6 +1,6 @@
 import { lineStarts, toPosition } from '@internals/utils'
 import { ast, type FileNode, type InputNode, type OperationNode } from '@kubb/ast'
-import type { Adapter, Hookable, KubbHooks, Parser } from '@kubb/core'
+import { type Adapter, findDeclarations, type Hookable, type KubbHooks } from '@kubb/core'
 import type { CodeDeclaration, CodeIndex, InputOperation, InputPositions } from './protocol.ts'
 
 export type CodeIndexerOptions = {
@@ -19,7 +19,6 @@ export class CodeIndexer {
   readonly #declarations: Array<CodeDeclaration> = []
   readonly #unhook: () => void
   #root = '.'
-  #parsers: ReadonlyArray<Parser> = []
 
   constructor({ hooks, placeDeclarations, relativePath }: CodeIndexerOptions) {
     this.#placeDeclarations = placeDeclarations
@@ -27,7 +26,6 @@ export class CodeIndexer {
     this.#unhook = hooks.addHooks({
       'kubb:build:start': ({ config }) => {
         this.#root = config.root
-        this.#parsers = config.parsers
       },
       'kubb:file:processed': ({ file, source }) => this.#add(file, source),
     })
@@ -47,12 +45,10 @@ export class CodeIndexer {
     return { declarations: this.#declarations, operations, refs, ...(inputPositions && { inputPositions }) }
   }
 
-  /** One declaration per source of `file` that names an input key, placed where the file's parser finds its name. */
+  /** One declaration per source of `file` that names an input key, placed where Kubb finds its name in the printed TypeScript. */
   #add(file: FileNode, text: string): void {
     if (!file.sources.some((item) => item.pointer)) return
-    // The last parser that matches wins, as in core.
-    const parser = this.#placeDeclarations ? this.#parsers.findLast((item) => item.match(file)) : undefined
-    const positionOf = findPositions(text, parser)
+    const positionOf = this.#placeDeclarations && isTypeScript(file) ? findPositions(text) : () => undefined
     const path = this.#relativePath(this.#root, file.path)
 
     for (const { name, pointer } of file.sources) {
@@ -129,20 +125,18 @@ function locate({
   return { path, positions }
 }
 
-function findDeclarations(text: string, parser: Parser | undefined): ReturnType<NonNullable<Parser['find']>> {
-  try {
-    return parser?.find?.(text) ?? []
-  } catch {
-    // A third-party parser's `find` must not fail a generation that already finished.
-    return []
-  }
+const TYPESCRIPT_EXTNAMES: ReadonlyArray<string> = ['.ts', '.js', '.tsx', '.jsx']
+
+// Kubb prints these files as TypeScript, so their declarations can be placed. Any other file is written as its sources.
+function isTypeScript(file: FileNode): boolean {
+  return TYPESCRIPT_EXTNAMES.includes(file.extname)
 }
 
-/** The position of each name that `parser` finds in `text`, as the storage writes it. */
-function findPositions(text: string, parser: Parser | undefined): (name: string) => { line: number; column: number } | undefined {
+/** The position of each name declared at the top level of `text`, as the storage writes it. */
+function findPositions(text: string): (name: string) => { line: number; column: number } | undefined {
   // The storage trims leading whitespace before it writes, so positions are counted in the trimmed text.
   const written = text.trimStart()
-  const found = findDeclarations(written, parser)
+  const found = findDeclarations(written)
   if (!found.length) return () => undefined
   const offsets = new Map(found.toReversed().map((item) => [item.name, item.offset]))
   const starts = lineStarts(written)

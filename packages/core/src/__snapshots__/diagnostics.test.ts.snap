@@ -47,7 +47,7 @@ exports[`Diagnostics.format > renders a warning for an agent 1`] = `
 "warning KUBB_UNSUPPORTED_FORMAT [plugin-ts]: Format "money" falls back to string
   at: #/components/schemas/Order/properties/total
   why: A schema uses a \`format\` Kubb does not map to a specific type, so it falls back to the base type.
-  fix: Use a format Kubb supports, or handle the custom format with a parser or plugin.
+  fix: Use a format Kubb supports, or handle the custom format with a plugin.
   docs: https://kubb.dev/docs/5.x/reference/diagnostics#kubb-unsupported-format"
 `;
 

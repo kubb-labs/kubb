@@ -238,7 +238,7 @@ export function detectQuote(node: unknown): Quote | undefined {
   return undefined
 }
 
-/** The `adapter` value, or the elements of the `plugins` or `parsers` array. */
+/** The `adapter` value, or the elements of the `plugins` array. */
 function factoryNodes(config: ObjectExpression, kind: ExtensionKind): Array<ValueNode> {
   if (kind === extensionKinds.adapter) return [getValue(config, 'adapter')]
   const array = getValue(config, `${kind}s`)

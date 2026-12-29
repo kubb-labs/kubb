@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { getErrorChain } from '@internals/utils'
-import { type Adapter, Diagnostics, type ExtensionManifest, type Parser, type Plugin, type Security } from '@kubb/core'
+import { type Adapter, Diagnostics, type ExtensionManifest, type Plugin, type Security } from '@kubb/core'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ExtensionEntry, JSONKubbConfig } from './protocol.ts'
 import {
@@ -11,7 +11,6 @@ import {
   mergeAdapter,
   mergeOptions,
   mergeOutput,
-  mergeParsers,
   mergePlugins,
   runnerHarness,
   resolvePlugins,
@@ -166,10 +165,7 @@ describe('mergeOptions', () => {
 describe('isStudioConfigPatch', () => {
   it.each([
     ['an empty object', {}],
-    [
-      'named plugins, parsers and an adapter object',
-      { plugins: [{ name: '@kubb/plugin-ts', options: {}, disabled: false }], parsers: [{ name: 'ts' }], adapter: {} },
-    ],
+    ['named plugins and an adapter object', { plugins: [{ name: '@kubb/plugin-ts', options: {}, disabled: false }], adapter: {} }],
   ])('accepts %s', (_label, patch) => {
     expect(isStudioConfigPatch(patch)).toBe(true)
   })
@@ -180,7 +176,6 @@ describe('isStudioConfigPatch', () => {
     ['plugins that are not a list', { plugins: 'plugin-ts' }],
     ['a plugin without a name', { plugins: [{ options: {} }] }],
     ['plugin options that are not an object', { plugins: [{ name: '@kubb/plugin-ts', options: 'x' }] }],
-    ['parsers that are not a list', { parsers: {} }],
     ['an adapter that is a string', { adapter: 'oas' }],
     ['an input that is not a string', { input: { path: './spec.yaml' } }],
   ])('refuses %s', (_label, patch) => {
@@ -320,46 +315,6 @@ describe('mergeAdapter', () => {
 
     expect(mockAdapterOas).toHaveBeenCalledWith({ validate: true, server: { index: 1 } })
     expect(result).toStrictEqual({ name: 'oas', options: { validate: true, server: { index: 1 } }, parse: expect.any(Function) })
-  })
-})
-
-describe('mergeParsers', () => {
-  it('re-invokes the factory of the parser Studio names, found through its manifest, and keeps the others', async () => {
-    const mockParserY = vi.fn((options: unknown) => ({ meta: { name: 'parser-y' }, options, match: () => true, parse: vi.fn(), print: vi.fn() }))
-    vi.doMock('@acme/kubb-parser-y', () => ({ parserY: mockParserY }))
-    const { mergeParsers: merge } = await import('./resolveConfig.ts')
-    const parserY = {
-      meta: { name: 'parser-y' },
-      options: { indent: 2, quote: 'single' },
-      match: expect.any(Function),
-      parse: vi.fn(),
-      print: vi.fn(),
-    } as unknown as Parser
-    const parserTsx = { meta: { name: 'tsx' }, match: () => true, parse: vi.fn(), print: vi.fn() } as unknown as Parser
-    const extensions = new Map([['@acme/kubb-parser-y', extension('@acme/kubb-parser-y', { kind: 'parser', name: 'parser-y', export: 'parserY' })]])
-
-    const result = await merge({
-      diskParsers: [parserY, parserTsx],
-      studioParsers: [{ name: '@acme/kubb-parser-y', options: { indent: 4 } }],
-      extensions,
-      root: process.cwd(),
-    })
-
-    expect(mockParserY).toHaveBeenCalledWith({ indent: 4, quote: 'single' })
-    expect(result[0]).toMatchObject({ options: { indent: 4, quote: 'single' } })
-    expect(result[1]).toBe(parserTsx)
-  })
-
-  it('refuses an override for a parser no installed package provides, instead of dropping it', async () => {
-    const parserTsx = { meta: { name: 'tsx' }, match: () => true, parse: vi.fn(), print: vi.fn() } as unknown as Parser
-
-    const error = await mergeParsers({ diskParsers: [parserTsx], studioParsers: [{ name: 'tsx', options: { indent: 4 } }], root: process.cwd() }).catch(
-      (caught: unknown) => caught,
-    )
-
-    expect(error).toHaveProperty('message', expect.stringContaining('The parser "tsx" is not an installed Kubb extension'))
-    // A parser is not a plugin, so the error does not claim KUBB_PLUGIN_NOT_FOUND.
-    expect(Diagnostics.from(error).code).toBe(Diagnostics.code.moduleNotFound)
   })
 })
 

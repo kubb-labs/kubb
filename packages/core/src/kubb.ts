@@ -2,6 +2,7 @@ import { relative, resolve } from 'node:path'
 import { configProblem, getElapsedMs, INVALID_CONFIG_HELP, isPathInside, toPosixPath, writesToDisk } from '@internals/utils'
 import type { FileNode, InputNode } from '@kubb/ast'
 import { host } from './host.ts'
+import { parsersExtension } from './deprecated.ts'
 import { type Diagnostic, type DiagnosticError, Diagnostics } from './diagnostics.ts'
 import type { Storage } from './storage.ts'
 import { detectSharedSchemas, type SharedSchemas } from './detectSharedSchemas.ts'
@@ -15,20 +16,31 @@ import { Hookable } from './hookable.ts'
 import { runOutputPasses, type RunOutputPassesOptions } from './output/runOutputPasses.ts'
 import { getOutputDir, getSharedDir } from './outputPaths.ts'
 
+function withParsersExtension({ output, parsers }: UserConfig): UserConfig['output'] {
+  const extension = output?.extension ?? parsersExtension(parsers)
+  return extension ? { ...output, extension } : output
+}
+
 function resolveConfig(userConfig: UserConfig): Config {
   return {
     ...userConfig,
     root: userConfig.root || host.cwd(),
-    parsers: userConfig.parsers ?? [],
     output: {
       format: false,
       lint: false,
       defaultBanner: 'simple',
-      ...userConfig.output,
+      // A deprecated `parsers` entry still carries its `extension`. `output.extension` wins.
+      ...withParsersExtension(userConfig),
     },
     storage: userConfig.storage ?? fsStorage(),
     plugins: userConfig.plugins ?? [],
   }
+}
+
+// The first problem that stops `config` from building.
+function findConfigError(config: Config): DiagnosticError | undefined {
+  const problem = configProblem(config.output)
+  return problem ? invalidConfigError(problem) : undefined
 }
 
 function invalidConfigError(message: string): DiagnosticError {
@@ -250,7 +262,7 @@ export class Kubb {
    */
   static async isUpToDate(userConfig: UserConfig): Promise<boolean> {
     const config = resolveConfig(userConfig)
-    if (configProblem(config.output)) return false
+    if (findConfigError(config)) return false
     // `postGenerate` commands can do anything, so a run that skips them is not the same run.
     if (!writesToDisk(config.storage) || config.output.postGenerate?.length) return false
 
@@ -302,8 +314,8 @@ export class Kubb {
     // A second setup replaces the driver, so the old one's plugin listeners must go first.
     this.dispose()
     const config = this.config
-    const problem = configProblem(config.output)
-    if (problem) throw invalidConfigError(problem)
+    const error = findConfigError(config)
+    if (error) throw error
     const lockfile = await openLockfile({ config, enabled: usesLockfile })
 
     const cleanPaths = resolveCleanPaths({ config, cleanShared: Boolean(this.#sharedSchemas?.clean) })
@@ -403,9 +415,9 @@ export class Kubb {
     const hrStart = process.hrtime()
 
     // Checked before `kubb:generation:start`, since its listeners, such as the CLI summary, read `output.path`.
-    const problem = configProblem(config.output)
-    if (problem) {
-      const { diagnostic } = invalidConfigError(problem)
+    const error = findConfigError(config)
+    if (error) {
+      const { diagnostic } = error
       await Diagnostics.emit(hooks, diagnostic)
       return { success: false, files: [], diagnostics: [diagnostic], input: null, document: null }
     }

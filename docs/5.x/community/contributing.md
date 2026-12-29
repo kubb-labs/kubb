@@ -25,19 +25,18 @@ Check open [issues](https://github.com/kubb-labs/kubb/issues) first, open one be
 
 ### Kubb core {#kubb-core}
 
-| Path                                | Holds                                                         |
-| ----------------------------------- | ------------------------------------------------------------- |
-| `packages/kubb/`                    | Public APIs and `defineConfig`                                |
-| `packages/core/`                    | Plugin runtime, build loop, `defineExtension`, `createKubb`   |
-| `packages/kit/`                     | Toolkit behind `kubb/kit`                                     |
-| `packages/ast/`                     | Universal AST and visitors                                    |
-| `packages/adapter-oas/`             | OpenAPI 2.0 and 3.x adapter                                   |
-| `packages/parser-ts/`               | AST to TypeScript and TSX                                     |
-| `packages/plugin-barrel/`           | Barrel file plugin                                            |
-| `packages/renderer-jsx/`            | JSX runtime and components for templates                      |
-| `packages/cli/`                     | The `kubb` CLI                                                |
-| `packages/studio/`                  | Studio connection behind `kubb studio`                        |
-| `packages/unplugin-kubb/`           | [Build tool integrations](/docs/5.x/integrations/build-tools) |
+| Path                      | Holds                                                         |
+| ------------------------- | ------------------------------------------------------------- |
+| `packages/kubb/`          | Public APIs and `defineConfig`                                |
+| `packages/core/`          | Plugin runtime, build loop, `defineExtension`, `createKubb`   |
+| `packages/kit/`           | Toolkit behind `kubb/kit`                                     |
+| `packages/ast/`           | Universal AST and visitors                                    |
+| `packages/adapter-oas/`   | OpenAPI 2.0 and 3.x adapter                                   |
+| `packages/plugin-barrel/` | Barrel file plugin                                            |
+| `packages/renderer-jsx/`  | JSX runtime and components for templates                      |
+| `packages/cli/`           | The `kubb` CLI                                                |
+| `packages/studio/`        | Studio connection behind `kubb studio`                        |
+| `packages/unplugin-kubb/` | [Build tool integrations](/docs/5.x/integrations/build-tools) |
 
 ## Workflow
 
@@ -82,15 +81,15 @@ Target `main`, fill in the template, and link the issue.
 
 Run these before you push. CI runs them on code changes.
 
-| Command                   | Checks                                | CI job                                       |
-| ------------------------- | ------------------------------------- | -------------------------------------------- |
-| `pnpm build`              | Every package builds                  | Build                                        |
-| `pnpm typecheck`          | Types                                 | Typecheck                                    |
-| `pnpm test`               | Vitest suites                         | Tests                                        |
-| `pnpm lint`               | oxlint rules                          | Linting                                      |
-| `pnpm format`             | oxfmt formatting                      | autofix.ci                                   |
-| `pnpm typecheck:examples` | Plugins only: examples type-check     | Typecheck                                    |
-| `pnpm generate`           | Plugins only: regenerates examples    | Update generated examples, as a pull request |
+| Command                   | Checks                             | CI job                                       |
+| ------------------------- | ---------------------------------- | -------------------------------------------- |
+| `pnpm build`              | Every package builds               | Build                                        |
+| `pnpm typecheck`          | Types                              | Typecheck                                    |
+| `pnpm test`               | Vitest suites                      | Tests                                        |
+| `pnpm lint`               | oxlint rules                       | Linting                                      |
+| `pnpm format`             | oxfmt formatting                   | autofix.ci                                   |
+| `pnpm typecheck:examples` | Plugins only: examples type-check  | Typecheck                                    |
+| `pnpm generate`           | Plugins only: regenerates examples | Update generated examples, as a pull request |
 
 ## Write a plugin {#kubb-plugins}
 

@@ -197,7 +197,6 @@ const isUpdate = isKind<UpdateDiagnostic>('update')
 const failedCode = {
   plugin: diagnosticCode.pluginFailed,
   adapter: diagnosticCode.adapterFailed,
-  parser: diagnosticCode.parserFailed,
 } as const satisfies Record<ExtensionKind, ProblemCode>
 
 const reporterKey = Symbol.for('kubb.diagnostics.reporter')
@@ -345,7 +344,7 @@ export class Diagnostics {
   }
 
   /**
-   * Coerces an error thrown by a plugin, adapter, or parser into a diagnostic attributed to it.
+   * Coerces an error thrown by a plugin or adapter into a diagnostic attributed to it.
    * A structured {@link Diagnostics.Error} keeps its code. Any other error is a crash: it gets the
    * kind's `*_FAILED` code and the extension's `meta.issues` link, so the user reports it to the
    * extension's maintainers instead of to Kubb.
@@ -353,7 +352,7 @@ export class Diagnostics {
   static fromExtension(error: unknown, { kind, extension }: { kind: ExtensionKind; extension: ExtensionNamed }): ProblemDiagnostic {
     const diagnostic = Diagnostics.from(error)
     const name = extension.meta?.name ?? extension.name
-    // `plugin` feeds the failed-plugin count, so an adapter or parser is named in the message instead.
+    // `plugin` feeds the failed-plugin count, so an adapter is named in the message instead.
     const owner = kind === 'plugin' ? { plugin: diagnostic.plugin ?? name } : {}
     // An abort is the user canceling the run, not a crash.
     const crashed = diagnostic.code === diagnosticCode.unknown && diagnostic.cause?.name !== 'AbortError'

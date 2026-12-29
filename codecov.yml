@@ -44,10 +44,6 @@ component_management:
       name: '@kubb/kit'
       paths:
         - packages/kit/**
-    - component_id: parser-ts
-      name: '@kubb/parser-ts'
-      paths:
-        - packages/parser-ts/**
     - component_id: plugin-barrel
       name: '@kubb/plugin-barrel'
       paths:

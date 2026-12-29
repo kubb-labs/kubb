@@ -96,11 +96,7 @@ function fail({ summary, title, lines }: { summary: Summary; title: string; line
 function dependentsOf({ entry, entries, source }: { entry: RegistryEntry; entries: Array<RegistryEntry>; source: string }): Array<RegistryEntry> {
   // Only calls that run count: a plugin Studio switched off is a comment, as in Studio's own check.
   const view = readConfig(source)
-  const running = new Set(
-    view.managed
-      ? view.configs.flatMap((config) => [...config.plugins, ...(config.parsers ?? [])].filter((call) => !call.disabled).map((call) => call.packageName))
-      : [],
-  )
+  const running = new Set(view.managed ? view.configs.flatMap((config) => config.plugins.filter((call) => !call.disabled).map((call) => call.packageName)) : [])
 
   return entries.filter((other) => other.id !== entry.id && running.has(other.artifact.package) && other.manifest.dependencies?.includes(entry.manifest.name))
 }
@@ -141,13 +137,7 @@ function planRemove({
   uninstall: boolean
 }): RemovePlan | { reason: string } {
   const { artifact, manifest } = entry
-  const edits = [
-    {
-      operation: ConfigEditOperation.REMOVE_EXTENSION,
-      ...(manifest.kind === extensionKinds.parser ? { kind: extensionKinds.parser } : {}),
-      plugin: artifact.package,
-    },
-  ]
+  const edits = [{ operation: ConfigEditOperation.REMOVE_EXTENSION, plugin: artifact.package }]
   const preview = editConfig({ source, edits })
   const reason = failedEdit(preview.outcomes)
   if (reason !== undefined) return { reason }
@@ -243,7 +233,7 @@ async function removeEntry({ entry, plannedSource, summary, ...context }: Remove
 }
 
 /**
- * Removes plugins or parsers from `kubb.config.ts` and uninstalls their packages, or the ones picked when `ids` is
+ * Removes plugins from `kubb.config.ts` and uninstalls their packages, or the ones picked when `ids` is
  * empty. Runs the ids one at a time, each before the plugins it needs. Refuses the adapter and an extension another
  * one in the config depends on. With `dryRun`, stops after each preview.
  */

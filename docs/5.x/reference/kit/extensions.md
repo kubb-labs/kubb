@@ -1,7 +1,7 @@
 ---
 layout: doc
-title: defineExtension - Plugins, adapters, and parsers
-description: defineExtension in kubb/kit defines a plugin, adapter, or parser. Covers meta, compatibility checks, plugin dependencies, and factory statics.
+title: defineExtension - Plugins and adapters
+description: defineExtension in kubb/kit defines a plugin or an adapter. Covers meta, compatibility checks, plugin dependencies, and factory statics.
 outline:
   - 2
   - 3
@@ -13,20 +13,20 @@ navigation:
 
 # Extensions
 
-`defineExtension` from `kubb/kit` defines a plugin, an adapter, or a parser, and returns a factory the config calls with the user's options.
+`defineExtension` from `kubb/kit` defines a plugin or an adapter, and returns a factory the config calls with the user's options.
 
 ## `defineExtension` {#define-extension}
 
 `kind` picks the type of extension, and the other definition fields follow from it:
 
-|                   | [Plugin](/docs/5.x/reference/kit/plugins)                                                 | [Adapter](/docs/5.x/reference/kit/adapters)                                                             | [Parser](/docs/5.x/reference/kit/parsers)                                                           |
-| ----------------- | ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| `kind`            | `'plugin'`                                                                                | `'adapter'`                                                                                             | `'parser'`                                                                                          |
-| Config field      | `plugins`                                                                                 | `adapter`                                                                                               | `parsers`                                                                                           |
-| Definition fields | `meta`, `setup`, `dependencies`, `enforce`, `hooks`                                       | `meta`, `setup`, `match`, `parse`, `read`, `upgrade`, `validate`                                        | `meta`, `setup`, and the [parser members](/docs/5.x/reference/kit/parsers#parser-members)           |
-| Receives          | The user's options and the [setup context](/docs/5.x/reference/kit/plugins#setup-context) | `setup` gets the user's options and returns `{ options }`. `parse` gets the document and those options. | `setup` gets the user's options and returns `{ options }`. `parse` gets the file and those options. |
-| Returns           | The plugin's [parts](/docs/5.x/reference/kit/plugins#plugin-parts), from `setup`          | The nodes, from `parse`                                                                                 | The source text, from `parse`                                                                       |
-| Runs              | Once per build, after the adapter                                                         | First                                                                                                   | Last, as Kubb writes each file                                                                      |
+|                   | [Plugin](/docs/5.x/reference/kit/plugins)                                                 | [Adapter](/docs/5.x/reference/kit/adapters)                                                             |
+| ----------------- | ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `kind`            | `'plugin'`                                                                                | `'adapter'`                                                                                             |
+| Config field      | `plugins`                                                                                 | `adapter`                                                                                               |
+| Definition fields | `meta`, `setup`, `dependencies`, `enforce`, `hooks`                                       | `meta`, `setup`, `match`, `parse`, `read`, `upgrade`, `validate`                                        |
+| Receives          | The user's options and the [setup context](/docs/5.x/reference/kit/plugins#setup-context) | `setup` gets the user's options and returns `{ options }`. `parse` gets the document and those options. |
+| Returns           | The plugin's [parts](/docs/5.x/reference/kit/plugins#plugin-parts), from `setup`          | The nodes, from `parse`                                                                                 |
+| Runs              | Once per build, after the adapter                                                         | First                                                                                                   |
 
 ## `meta` {#meta}
 
@@ -87,6 +87,6 @@ Every factory carries `kind` and `meta`, so a tool can read them without calling
 
 ### Hand-written extensions {#hand-written-extensions}
 
-A plugin, adapter, or parser object written by hand, not returned by a factory, needs a `meta`. An adapter also needs a `name`. Kubb checks `meta.compatibility` only when `meta` is set.
+A plugin or adapter object written by hand, not returned by a factory, needs a `meta`. An adapter also needs a `name`. Kubb checks `meta.compatibility` only when `meta` is set.
 
 - A plugin object with neither `meta` nor `name` fails with [`KUBB_INVALID_PLUGIN_OPTIONS`](/docs/5.x/reference/diagnostics#kubb-invalid-plugin-options).

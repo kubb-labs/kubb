@@ -51,7 +51,7 @@ describe('packChanges', () => {
   })
 
   it('names the extension the project lists, not one the add only updated as a dependency', async () => {
-    const changed = ['project/node_modules/@kubb/parser-ts/kubb-extension.json', ...PLUGIN_TS]
+    const changed = ['project/node_modules/@kubb/adapter-oas/kubb-extension.json', ...PLUGIN_TS]
     const { guest } = fakeGuest({ changed })
 
     expect((await packChanges(guest))?.extension.name).toBe('@kubb/plugin-ts')

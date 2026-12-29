@@ -124,7 +124,6 @@ describe('readConfig', () => {
         enums: { literal: true, value: 'root' },
       },
     })
-    expect(view.managed && view.configs[0]!.parsers).toBeUndefined()
   })
 
   describe('every defineConfig format', () => {
@@ -294,12 +293,10 @@ describe('editConfig', () => {
   describe('kind', () => {
     const source = [
       `import { adapterOas } from '@kubb/adapter-oas'`,
-      `import { parserTs } from '@kubb/parser-ts'`,
       `import { defineConfig } from 'kubb/config'`,
       ``,
       `export default defineConfig({`,
       `  adapter: adapterOas({ server: { url: 'https://api.example.com', index: 0 } }),`,
-      `  parsers: [parserTs()],`,
       `  plugins: [],`,
       `})`,
       ``,
@@ -311,37 +308,6 @@ describe('editConfig', () => {
         edits: [{ operation: ConfigEditOperation.SET_OPTION, kind: extensionKinds.adapter, plugin: '@kubb/adapter-oas', path: ['server', 'index'], value: 1 }],
       })
       expect(result.source).toBe(source.replace('index: 0', 'index: 1'))
-    })
-
-    it('sets and removes a parser option', () => {
-      const set = editConfig({
-        source,
-        edits: [{ operation: ConfigEditOperation.SET_OPTION, kind: extensionKinds.parser, plugin: '@kubb/parser-ts', path: ['extension'], value: '.js' }],
-      })
-      expect(set.source).toBe(source.replace('parserTs()', `parserTs({ extension: '.js' })`))
-      const view = readConfig(set.source)
-      expect(view.managed && view.configs[0]!.parsers).toStrictEqual([
-        { importName: 'parserTs', packageName: '@kubb/parser-ts', options: { extension: { literal: true, value: '.js' } } },
-      ])
-
-      const removed = editConfig({
-        source: set.source,
-        edits: [{ operation: ConfigEditOperation.REMOVE_OPTION, kind: extensionKinds.parser, plugin: '@kubb/parser-ts', path: ['extension'] }],
-      })
-      expect(removed.source).toBe(source.replace('parserTs()', 'parserTs({})'))
-    })
-
-    it('edits the factory the package is known by when it ships several, under any local name', () => {
-      const edits: Array<ConfigEdit> = [
-        { operation: ConfigEditOperation.SET_OPTION, kind: extensionKinds.parser, plugin: '@kubb/parser-ts', path: ['extension'], value: '.js' },
-      ]
-      const two = source.replace('parsers: [parserTs()]', 'parsers: [parserTsx(), parserTs()]').replace(`import { parserTs }`, `import { parserTs, parserTsx }`)
-      expect(editConfig({ source: two, edits }).source).toBe(two.replace('parserTs()', `parserTs({ extension: '.js' })`))
-
-      const aliased = source
-        .replace('parsers: [parserTs()]', 'parsers: [parserTsx(), ts()]')
-        .replace(`import { parserTs }`, `import { parserTs as ts, parserTsx }`)
-      expect(editConfig({ source: aliased, edits }).source).toBe(aliased.replace('ts()', `ts({ extension: '.js' })`))
     })
 
     describe('a config that sets no adapter', () => {
@@ -575,13 +541,11 @@ describe('editConfig', () => {
         source,
         edits: [
           { operation: ConfigEditOperation.SET_OPTION, kind: extensionKinds.adapter, plugin: '@kubb/adapter-other', path: ['validate'], value: true },
-          { operation: ConfigEditOperation.SET_OPTION, kind: extensionKinds.parser, plugin: '@acme/kubb-parser-yaml', path: ['extension'], value: '.yaml' },
           { operation: ConfigEditOperation.SET_OPTION, plugin: '@kubb/adapter-oas', path: ['validate'], value: true },
         ],
       })
       expect(outcomes.map((outcome) => outcome.reason)).toStrictEqual([
         `@kubb/adapter-other is not the config's adapter`,
-        '@acme/kubb-parser-yaml is not in the parsers array',
         '@kubb/adapter-oas is not in the plugins array',
       ])
     })
@@ -671,68 +635,6 @@ describe('editConfig', () => {
     })
   })
 
-  describe('add-plugin for a parser', () => {
-    const manifest = { kind: extensionKinds.parser, name: 'parser-yaml', export: 'parserYaml', displayName: 'YAML', description: 'Prints YAML.' } as const
-    const extensions = new Map([['@acme/kubb-parser-yaml', { package: '@acme/kubb-parser-yaml', version: '1.0.0', manifest }]])
-    const edit: ConfigEdit = { operation: ConfigEditOperation.ADD_PLUGIN, kind: extensionKinds.parser, plugin: '@acme/kubb-parser-yaml' }
-
-    it('appends the parser to an existing parsers array', () => {
-      const source = `import { defineConfig } from 'kubb/config'\nimport { parserTs } from '@kubb/parser-ts'\n\nexport default defineConfig({\n  parsers: [parserTs()],\n  plugins: [],\n})\n`
-      const result = editConfig({ source, edits: [edit], extensions })
-      expect(result.source).toBe(
-        `import { defineConfig } from 'kubb/config'\nimport { parserTs } from '@kubb/parser-ts'\nimport { parserYaml } from '@acme/kubb-parser-yaml'\n\nexport default defineConfig({\n  parsers: [parserTs(), parserYaml()],\n  plugins: [],\n})\n`,
-      )
-    })
-
-    it('writes the default parsers next to it when the config has no parsers', () => {
-      const source = `import { defineConfig } from 'kubb/config'\n\nexport default defineConfig({\n  plugins: [],\n})\n`
-      const result = editConfig({ source, edits: [edit], extensions })
-      expect(result.source).toBe(
-        [
-          `import { defineConfig } from 'kubb/config'`,
-          `import { parserTs, parserTsx } from '@kubb/parser-ts'`,
-          `import { parserYaml } from '@acme/kubb-parser-yaml'`,
-          ``,
-          `export default defineConfig({`,
-          `  plugins: [],`,
-          `  parsers: [parserTs(), parserTsx(), parserYaml()],`,
-          `})`,
-          ``,
-        ].join('\n'),
-      )
-    })
-
-    it('adds a default parser once when the config has no parsers', () => {
-      const parserTs = {
-        kind: extensionKinds.parser,
-        name: 'parser-ts',
-        export: 'parserTs',
-        displayName: 'TypeScript',
-        description: 'Prints TypeScript.',
-      } as const
-      const source = `import { defineConfig } from 'kubb/config'\n\nexport default defineConfig({\n  plugins: [],\n})\n`
-      const result = editConfig({
-        source,
-        edits: [{ operation: ConfigEditOperation.ADD_PLUGIN, kind: extensionKinds.parser, plugin: '@kubb/parser-ts' }],
-        extensions: new Map([['@kubb/parser-ts', { package: '@kubb/parser-ts', version: '5.0.0', manifest: parserTs }]]),
-      })
-      expect(result.source).toContain('parsers: [parserTsx(), parserTs()],')
-      expect(result.source.match(/parserTs\b/g)).toHaveLength(2)
-    })
-
-    it('treats adding a parser the config lists as a no-op', () => {
-      const source = `import { parserYaml } from '@acme/kubb-parser-yaml'\n\nexport default defineConfig({\n  parsers: [parserYaml()],\n})\n`
-      const result = editConfig({ source, edits: [edit], extensions })
-      expect({ changed: result.changed, applied: result.outcomes[0]?.applied }).toStrictEqual({ changed: false, applied: true })
-    })
-
-    it('refuses a package that is not an installed parser', () => {
-      const source = `export default defineConfig({\n  parsers: [],\n})\n`
-      const result = editConfig({ source, edits: [edit] })
-      expect(result.outcomes[0]).toMatchObject({ applied: false, reason: '"@acme/kubb-parser-yaml" is not an installed Kubb parser' })
-    })
-  })
-
   describe('remove-extension', () => {
     const header = `import { defineConfig } from 'kubb/config'\nimport { pluginTs } from '@kubb/plugin-ts'\nimport { pluginZod } from '@kubb/plugin-zod'\n\n`
 
@@ -757,26 +659,6 @@ describe('editConfig', () => {
       const result = editConfig({ source, edits: [{ operation: ConfigEditOperation.REMOVE_EXTENSION, config: 1, plugin: '@kubb/plugin-zod' }] })
       expect(result.source).toContain(`import { pluginZod } from '@kubb/plugin-zod'`)
       expect(result.source).toContain('{ plugins: [pluginTs()] }')
-    })
-
-    it('removes every parser call of the package and only those import names', () => {
-      const source = `import { parserTs, parserTsx } from '@kubb/parser-ts'\nimport { parserYaml } from '@acme/kubb-parser-yaml'\n\nexport default defineConfig({\n  parsers: [parserTs(), parserTsx(), parserYaml()],\n})\n`
-      const result = editConfig({
-        source,
-        edits: [{ operation: ConfigEditOperation.REMOVE_EXTENSION, kind: extensionKinds.parser, plugin: '@acme/kubb-parser-yaml' }],
-      })
-      expect(result.source).toBe(
-        `import { parserTs, parserTsx } from '@kubb/parser-ts'\n\nexport default defineConfig({\n  parsers: [parserTs(), parserTsx()],\n})\n`,
-      )
-    })
-
-    it('refuses to remove the last parser', () => {
-      const source = `import { parserTs } from '@kubb/parser-ts'\n\nexport default defineConfig({\n  parsers: [parserTs()],\n})\n`
-      const result = editConfig({
-        source,
-        edits: [{ operation: ConfigEditOperation.REMOVE_EXTENSION, kind: extensionKinds.parser, plugin: '@kubb/parser-ts' }],
-      })
-      expect(result.outcomes[0]).toMatchObject({ applied: false, reason: '@kubb/parser-ts is the last parser in the parsers array' })
     })
 
     it('treats removing a plugin the config does not hold as a no-op', () => {
@@ -878,6 +760,19 @@ describe('editConfig', () => {
         { applied: false, reason: 'the value is not one output.clean takes' },
         { applied: false, reason: 'the value is not one output.barrel takes' },
       ])
+    })
+
+    it('sets the import extension, and refuses one that is not a file extension', () => {
+      const result = editConfig({
+        source,
+        edits: [
+          { operation: ConfigEditOperation.SET_OUTPUT, path: ['extension'], value: { '.ts': '.js' } },
+          { operation: ConfigEditOperation.SET_OUTPUT, path: ['extension'], value: { '.ts': '../js' } },
+        ],
+      })
+
+      expect(result.outcomes).toMatchObject([{ applied: true }, { applied: false, reason: 'the value is not one output.extension takes' }])
+      expect(result.source).toContain(`extension: { '.ts': '.js' }`)
     })
 
     it('turns a barrel off and on again', () => {
@@ -1038,11 +933,11 @@ describe('editConfig', () => {
       [
         'an adapter kind on add-plugin',
         { operation: ConfigEditOperation.ADD_PLUGIN, kind: extensionKinds.adapter, plugin: '@kubb/adapter-oas' },
-        'add-plugin takes a plugin or a parser, since a config has one adapter',
+        'add-plugin takes a plugin, since a config has one adapter',
       ],
       [
         'a kind on a plugin-only operation',
-        { operation: ConfigEditOperation.DISABLE_PLUGIN, kind: extensionKinds.parser, plugin: '@kubb/plugin-ts' },
+        { operation: ConfigEditOperation.DISABLE_PLUGIN, kind: extensionKinds.adapter, plugin: '@kubb/plugin-ts' },
         'disable-plugin edits the plugins array, so it takes no kind',
       ],
       [

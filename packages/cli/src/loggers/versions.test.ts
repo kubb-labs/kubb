@@ -8,9 +8,9 @@ import { readVersions } from './versions.ts'
 const dirs: Array<string> = []
 
 const manifest = {
-  kind: 'parser',
+  kind: 'plugin',
   name: 'docs',
-  export: 'parserDocs',
+  export: 'pluginDocs',
   displayName: 'Docs',
   description: 'Writes docs files from the Kubb AST.',
   category: 'docs',
@@ -36,12 +36,12 @@ async function project(packages: Record<string, { version: string; extension: bo
 
 describe('readVersions', () => {
   it('lists the Kubb version and only the dependencies that ship a kubb-extension.json', async () => {
-    const root = await project({ 'kubb-parser-docs': { version: '5.1.0', extension: true }, 'left-pad': { version: '1.3.0', extension: false } })
+    const root = await project({ 'kubb-plugin-docs': { version: '5.1.0', extension: true }, 'left-pad': { version: '1.3.0', extension: false } })
 
     const versions = await readVersions(root)
 
     expect(versions.kubb).toBe(version)
-    expect(versions.packages).toHaveProperty('kubb-parser-docs', '5.1.0')
+    expect(versions.packages).toHaveProperty('kubb-plugin-docs', '5.1.0')
     expect(versions.packages).not.toHaveProperty('left-pad')
   })
 })

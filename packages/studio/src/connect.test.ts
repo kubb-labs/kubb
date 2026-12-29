@@ -230,11 +230,11 @@ describe('the handshake', () => {
     await writeFile(join(projectRoot, 'package.json'), JSON.stringify({ devDependencies: { '@acme/plugin-x': '^1.0.0' } }))
     await writeFile(join(packageDir, 'package.json'), JSON.stringify({ name: '@acme/plugin-x', version: '1.2.3' }))
     await writeFile(join(packageDir, 'kubb-extension.json'), JSON.stringify(manifest))
-    const parserManifest = { kind: 'parser', name: 'parser-ts', export: 'parserTs', displayName: 'TypeScript', description: 'Prints TypeScript.' }
-    const parserDir = join(projectRoot, 'node_modules/@kubb/parser-ts')
-    await mkdir(parserDir, { recursive: true })
-    await writeFile(join(parserDir, 'package.json'), JSON.stringify({ name: '@kubb/parser-ts', version: '9.9.9' }))
-    await writeFile(join(parserDir, 'kubb-extension.json'), JSON.stringify(parserManifest))
+    const barrelManifest = { kind: 'plugin', name: 'plugin-barrel', export: 'pluginBarrel', displayName: 'Barrel', description: 'Writes barrels.' }
+    const barrelDir = join(projectRoot, 'node_modules/@kubb/plugin-barrel')
+    await mkdir(barrelDir, { recursive: true })
+    await writeFile(join(barrelDir, 'package.json'), JSON.stringify({ name: '@kubb/plugin-barrel', version: '9.9.9' }))
+    await writeFile(join(barrelDir, 'kubb-extension.json'), JSON.stringify(barrelManifest))
     const plugin = defineExtension({ kind: 'plugin', meta: { name: 'plugin-x' }, hooks: {} })()
     const { runner } = await connectStudio({ root: projectRoot, loadConfigs: async () => [{ ...projectConfig({ projectRoot }), plugins: [plugin] }] })
 
@@ -244,23 +244,15 @@ describe('the handshake', () => {
     // `pnpm test` puts the workspace on NODE_PATH, so Kubb's own extensions may resolve here too.
     expect(config.extensions).toContainEqual({ package: '@acme/plugin-x', version: '1.2.3', manifest })
     // A package that ships with kubb is marked, so Studio offers no `kubb update` for it.
-    expect(config.extensions).toContainEqual({ package: '@kubb/parser-ts', version: '9.9.9', manifest: parserManifest, bundled: true })
+    expect(config.extensions).toContainEqual({ package: '@kubb/plugin-barrel', version: '9.9.9', manifest: barrelManifest, bundled: true })
   })
 
-  it('reports the adapter and the parsers by the package their manifest is in, with a JSON copy of their options', async () => {
-    const parser = defineExtension({
-      kind: 'parser',
-      meta: { name: 'typescript' },
-      match: (file) => file.extname === '.ts',
-      parse: () => '',
-      print: () => '',
-    })({ indent: 2, format: () => '' })
-    const { runner } = await connectStudio({ loadConfigs: async () => [{ ...projectConfig(), parsers: [parser] }] })
+  it('reports the adapter by the package its manifest is in, with a JSON copy of its options', async () => {
+    const { runner } = await connectStudio({ loadConfigs: async () => [projectConfig()] })
 
     const { config } = await runner.connect(info)
 
     expect(config.configs[0]!.adapter).toStrictEqual({ name: '@kubb/adapter-oas', options: {} })
-    expect(config.configs[0]!.parsers).toStrictEqual([{ name: '@kubb/parser-ts', options: { indent: 2 } }])
   })
 
   it('reports every entry of a config array, with the credentials left out of a URL input', async () => {
@@ -273,8 +265,8 @@ describe('the handshake', () => {
     const plugins = [{ name: '@kubb/plugin-barrel', options: {} }]
     const adapter = { name: '@kubb/adapter-oas', options: {} }
     expect(config.configs).toStrictEqual([
-      { input: 'https://example.com/openapi.json?v=2', output: 'src/gen', outputOptions: { clean: false }, plugins, adapter, parsers: [] },
-      { name: 'admin', input: './admin.yaml', output: 'src/admin', outputOptions: {}, plugins, adapter, parsers: [] },
+      { input: 'https://example.com/openapi.json?v=2', output: 'src/gen', outputOptions: { clean: false }, plugins, adapter },
+      { name: 'admin', input: './admin.yaml', output: 'src/admin', outputOptions: {}, plugins, adapter },
     ])
   })
 

@@ -6,7 +6,7 @@ import { ast } from '@kubb/ast'
 import { type ImportSpecifier, type ModuleExportName, parse, type ProgramStatement } from 'yuku'
 
 /**
- * A TypeScript compiler node, typed structurally so `@kubb/parser-ts` does not depend on `@typescript/typescript6`.
+ * A TypeScript compiler node, typed structurally so `@kubb/core` does not depend on `@typescript/typescript6`.
  *
  * @deprecated Pass printed strings to `print` instead. Removed in Kubb v6.
  */
@@ -66,7 +66,7 @@ function loadCompiler(): Compiler {
   if (compiler) return compiler
 
   process.emitWarning(
-    'Printing TypeScript compiler nodes with `print` from `@kubb/parser-ts` is deprecated and is removed in the next major. Return printed strings from printer handlers instead.',
+    'Printing TypeScript compiler nodes with `print` from `@kubb/kit` is deprecated and is removed in the next major. Return printed strings from printer handlers instead.',
     { type: 'DeprecationWarning', code: 'KUBB_PRINT_TS_NODE' },
   )
 

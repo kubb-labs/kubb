@@ -1,15 +1,15 @@
 import { memo as storeMemo, toError } from '@internals/utils'
-import { ast, type FileNode, type InlineLanguage, type InputMeta, type InputNode, type OperationNode, type SchemaNode } from '@kubb/ast'
+import { ast, type FileNode, type InputMeta, type InputNode, type OperationNode, type SchemaNode } from '@kubb/ast'
 import { Diagnostics } from './diagnostics.ts'
 import type { Diagnostic, DiagnosticError, DiagnosticLocation, ProblemDiagnostic } from './diagnostics.ts'
 import type { PluginVisitContext } from './plugin.ts'
-import type { InlineResult, Parser } from './parser.ts'
 import type { KubbPluginSetupContext, Plugin, PluginName, ResolvePluginOptions, Group, NormalizedPlugin, Output, PluginType } from './plugin.ts'
 import { normalizeOutput } from './plugin.ts'
-import { reportBuildForm } from './deprecated.ts'
+import { reportBuildForm, reportParsers } from './deprecated.ts'
 import { checkCompatibility, checkDependencies, type ExtensionKind, resolveMeta } from './extension.ts'
 import { kubbContext, withContext } from './composables.ts'
-import { FileManager, findParser, runParser } from './fileManager.ts'
+import { FileManager } from './fileManager.ts'
+import * as typescript from './typescript/index.ts'
 import { createMemo, type Memo } from './memo.ts'
 import type { Lockfile } from './lockfile.ts'
 import type { SharedSchemas } from './detectSharedSchemas.ts'
@@ -141,7 +141,7 @@ async function timeHook(run: Pick<PluginRun, 'elapsedMs'>, hook: () => unknown):
   }
 }
 
-const exampleFactory: Record<ExtensionKind, string> = { plugin: 'pluginTs()', adapter: 'adapterOas()', parser: 'parserTs()' }
+const exampleFactory: Record<ExtensionKind, string> = { plugin: 'pluginTs()', adapter: 'adapterOas()' }
 
 /**
  * Throws `KUBB_INVALID_PLUGIN_OPTIONS` when an extension in the config is not an object, such as a
@@ -233,21 +233,17 @@ export class Driver {
   }
 
   /**
-   * Checks the adapter's and parsers' `meta.compatibility`, then normalizes and checks every configured plugin, orders them, and registers their lifecycle handlers.
+   * Checks the adapter's `meta.compatibility`, then normalizes and checks every configured plugin, orders them, and registers their lifecycle handlers.
    * A plugin that another lists as a dependency runs first, then `enforce: 'pre'` before
    * `'post'`. When the config has an adapter, the adapter source is resolved from the input
    * so `run` can parse it later.
    */
   async setup() {
     this.options.signal?.throwIfAborted()
-    const { adapter, parsers } = this.config
+    const { adapter } = this.config
     if (adapter) {
       assertExtension({ extension: adapter, kind: 'adapter', path: 'adapter' })
       if (adapter.meta) checkCompatibility(adapter.meta, 'adapter')
-    }
-    for (const [index, parser] of parsers.entries()) {
-      assertExtension({ extension: parser, kind: 'parser', path: `parsers[${index}]` })
-      if (parser.meta) checkCompatibility(parser.meta, 'parser')
     }
 
     // Plugins are keyed by name, so a second entry with the same name would silently replace the first.
@@ -482,6 +478,7 @@ export class Driver {
         try {
           this.options.signal?.throwIfAborted()
           reportBuildForm(config)
+          reportParsers(config)
           const outputRoot = getOutputDir(config)
 
           // Parse the adapter source into `this.input`.
@@ -542,7 +539,6 @@ export class Driver {
 
           await fileManager.write(fileManager.files, {
             storage: config.storage,
-            parsers: config.parsers,
             lockfile: this.options.lockfile,
             signal: this.options.signal,
             cleaned: this.options.cleanPaths,
@@ -581,32 +577,8 @@ export class Driver {
    * (`kubb:plugins:end`) and the write see them.
    */
   #inlineFiles(): void {
-    const all = this.fileManager.files
-    const parserOf = new Map(all.map((file) => [file.path, findParser({ parsers: this.config.parsers, file })]))
-    const files: Array<FileNode> = []
-    const virtual = new Set<string>()
-    const problems: Array<{ path: string; message: string }> = []
-    const add = (result: InlineResult) => {
-      files.push(...result.files)
-      for (const path of result.virtualPaths) virtual.add(path)
-      problems.push(...result.problems)
-    }
+    const { files, virtualPaths, problems } = typescript.createFileInliner().inline(this.fileManager.files)
 
-    for (const parser of new Set(parserOf.values())) {
-      const inline = parser?.inline
-      if (!parser || typeof inline !== 'function') continue
-
-      const result = runParser(parser, () => inline.call(parser, all))
-      // Several parsers can match a file, and only the selected one may rewrite it.
-      const isOwn = ({ path }: { path: string }) => parserOf.get(path) === parser || result.virtualPaths.includes(path)
-      add({ ...result, files: result.files.filter(isOwn), problems: result.problems.filter(isOwn) })
-    }
-    // Deprecated: a file whose parser's `inline` is an `InlineLanguage` object goes through the shared resolver, with the
-    // virtual files it reads. Removed in Kubb v6, with `languageOf` below.
-    const legacy = all.filter((file) => virtual.has(file.path) || typeof parserOf.get(file.path)?.inline !== 'function')
-    add(ast.file.inline(legacy, { language: (file) => languageOf(parserOf.get(file.path)) }))
-
-    const virtualPaths = [...virtual]
     if (virtualPaths.length === 0) return
 
     this.fileManager.add(...files)
@@ -617,7 +589,7 @@ export class Driver {
         code: Diagnostics.code.inlineFailed,
         severity: 'error',
         message: problems.map(({ path, message }) => `${path}: ${message}`).join('\n'),
-        help: 'Give every name the file imports an inline definition, register a parser with inline support for its extension, or stop marking the source as inline.',
+        help: 'Give every name the file imports an inline definition, generate the importing file as `.ts` or `.tsx`, or stop marking the source as inline.',
       })
     }
   }
@@ -890,11 +862,4 @@ export function pluginNotFoundError({ pluginName, requiredBy }: { pluginName: st
     location: { kind: 'config' },
     ...(requiredBy ? { plugin: requiredBy } : {}),
   })
-}
-
-// The deprecated `InlineLanguage` members of a parser's `inline`, which an `inline` hook may also carry. Removed in Kubb v6.
-function languageOf(parser: Parser | undefined): InlineLanguage | undefined {
-  const inline = parser?.inline
-  if (!inline || !('replaceIdentifiers' in inline)) return undefined
-  return inline as InlineLanguage
 }
