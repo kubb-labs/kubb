@@ -2,7 +2,7 @@ import process from 'node:process'
 import { styleText } from 'node:util'
 import * as clack from '@clack/prompts'
 import { RUNTIME_LIBRARIES_MISSING } from '@internals/shared'
-import { getErrorMessage, pascalCase } from '@internals/utils'
+import { pascalCase } from '@internals/utils'
 import { readInstalledPackages } from '@kubb/core'
 import type { RegistryEntry } from '@kubb/core'
 import { pluralize } from '../../ui/text.ts'
@@ -24,7 +24,7 @@ import {
   toShortId,
 } from '../../utils/registry.ts'
 import { exitCode, exitCodeOf } from '../../utils/exitCode.ts'
-import { checkTarballs } from '../extensionCommand.ts'
+import { checkTarballs, errorText } from '../extensionCommand.ts'
 import { createInstaller } from '../../packageManager/installer.ts'
 import { createPackageManager } from '../../packageManager/packageManager.ts'
 import { installRuntimeDependencies, missingRuntimeDependencies, toRuntimeSpecs } from '../runtimeDependencies.ts'
@@ -188,7 +188,7 @@ export async function run({ ids, dryRun, yes }: UpdateOptions): Promise<void> {
       ...(runtimeFailed ? ['', `Add ${toRuntimeSpecs(runtime).join(' ')} to your app's dependencies.`] : []),
     ])
   } catch (error) {
-    logError(getErrorMessage(error))
+    logError(errorText(error))
     summary('Update failed', 'failed', installedPackages.length ? [`  Packages  ${installedPackages.join(', ')} installed`] : ['  No changes made'])
     process.exitCode = exitCodeOf(error)
   }

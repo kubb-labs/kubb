@@ -127,6 +127,11 @@ describe('PackageManager.integrity', () => {
     await expect(pnpm.integrity('zod@4.0.0')).resolves.toBeUndefined()
   })
 
+  it('returns undefined when the command times out', async () => {
+    vi.mocked(x).mockReturnValueOnce(Promise.reject(new Error('The operation was aborted')) as unknown as ReturnType<typeof x>)
+    await expect(pnpm.integrity('zod@4.0.0')).resolves.toBeUndefined()
+  })
+
   it('returns undefined when yarn prints no JSON', async () => {
     vi.mocked(x).mockReturnValueOnce(output(0, 'not json'))
     await expect(new PackageManager({ name: 'yarn', cwd: '/repo' }).integrity('zod@4.0.0')).resolves.toBeUndefined()

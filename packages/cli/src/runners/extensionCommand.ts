@@ -127,7 +127,7 @@ async function runId({
   try {
     return await step({ entry, plannedSource, summary: idSummary })
   } catch (error) {
-    logError(getErrorMessage(error))
+    logError(errorText(error))
     idSummary(`${pascalCase(command)} failed`, 'failed', ['  See the error above'])
     process.exitCode = exitCodeOf(error)
 
@@ -193,6 +193,14 @@ export function failedEdit(outcomes: Array<ConfigEditOutcome>): string | undefin
   const failed = outcomes.find((outcome) => !outcome.applied)
 
   return failed && (failed.reason ?? 'the config file was not changed')
+}
+
+/**
+ * The text to log for a failed step: a coded diagnostic, such as `KUBB_INTEGRITY_MISMATCH`, with its
+ * code and help, and any other error by its message.
+ */
+export function errorText(error: unknown): string {
+  return Diagnostics.isError(error) ? Diagnostics.format(Diagnostics.from(error)).join('\n') : getErrorMessage(error)
 }
 
 /**

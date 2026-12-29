@@ -96,13 +96,14 @@ export class PackageManager {
    */
   async integrity(spec: string): Promise<string | undefined> {
     const { args, read } = integrityCommand(this.agent, spec)
-    const result = await x(this.name, args, {
-      nodeOptions: { cwd: this.cwd, stdio: ['ignore', 'pipe', 'pipe'] },
-      timeout: INFO_TIMEOUT_MS,
-      throwOnError: false,
-    })
-    if (result.exitCode !== 0) return undefined
     try {
+      // A timeout rejects even with `throwOnError: false`, so the call stays inside the `try`.
+      const result = await x(this.name, args, {
+        nodeOptions: { cwd: this.cwd, stdio: ['ignore', 'pipe', 'pipe'] },
+        timeout: INFO_TIMEOUT_MS,
+        throwOnError: false,
+      })
+      if (result.exitCode !== 0) return undefined
       const integrity = read(result.stdout)
       return typeof integrity === 'string' && INTEGRITY_PATTERN.test(integrity) ? integrity : undefined
     } catch {
