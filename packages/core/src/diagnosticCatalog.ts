@@ -241,8 +241,8 @@ const diagnosticCatalog = {
     code: 'KUBB_OUTPUT_PASSES_SKIPPED',
     title: 'Output passes skipped',
     cause:
-      '`output.format`, `output.lint`, or `output.postGenerate` is set, but the `storage` is not named `fs`, so Kubb cannot tell that the files are on disk. It skips those passes and the output manifest.',
-    fix: 'Run the tools yourself after the build, or remove the options. A custom storage that writes `output.path` to disk can use the name `fs`.',
+      '`output.format`, `output.lint`, or `output.postGenerate` is set, but `output.write` is `false`, so no file is on disk for them to run over. Kubb skips those passes and writes no `kubb-lock.json`.',
+    fix: 'Run the tools yourself on the files the build returns, or remove the options.',
   },
   barrelDuplicateExport: {
     code: 'KUBB_BARREL_DUPLICATE_EXPORT',

@@ -109,24 +109,22 @@ npx kubb generate
 
 ## Test the output {#_5-test-the-output}
 
-`createKubb` runs the build in memory with the defaults of `defineConfig`:
+`createKubb` applies the defaults of `defineConfig`. With `output.write: false`, it writes nothing and returns each file with its printed `text`:
 
 ```typescript [src/plugin.test.ts]
 import { expect, it } from 'vitest'
 import { createKubb } from 'kubb'
-import { memoryStorage } from 'kubb/kit'
 import { pluginExample } from './plugin'
 
 it('emits an operation comment', async () => {
-  const { files, storage } = await createKubb({
+  const { files } = await createKubb({
     input: './petStore.yaml',
-    output: { path: './gen' },
-    storage: memoryStorage(),
+    output: { path: './gen', write: false },
     plugins: [pluginExample()],
   }).build()
 
   const file = files.find((file) => file.baseName === 'listPets.ts')
-  expect(await storage.readItem(file!.path)).toContain('/pets')
+  expect(file?.text).toContain('/pets')
 })
 ```
 

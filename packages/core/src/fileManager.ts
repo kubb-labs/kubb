@@ -1,13 +1,12 @@
 import { hash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
-import { inParallel, isPathInside, matchesStored, toError } from '@internals/utils'
+import { inParallel, isPathInside, matchesStored, readIfExists, toError, write } from '@internals/utils'
 import { ast, type CodeNode, type FileNode } from '@kubb/ast'
-import type { Storage } from './storage.ts'
 import * as typescript from './typescript/index.ts'
 import { Diagnostics } from './diagnostics.ts'
 import type { Lockfile } from './lockfile.ts'
 import type { Hookable } from './hookable.ts'
-import type { Config, KubbFileProcessingUpdate, KubbHooks } from './types.ts'
+import type { Config, GeneratedFile, KubbFileProcessingUpdate, KubbHooks } from './types.ts'
 import { getOutputDir, getSharedDir } from './outputPaths.ts'
 
 function outputRoots(config: Config): Array<string> {
@@ -26,7 +25,12 @@ export type ParseOptions = {
 }
 
 export type WriteOptions = ParseOptions & {
-  storage: Storage
+  /**
+   * Set to `false` to print every file without touching the disk. Each returned file then carries its `text`. See `output.write`.
+   *
+   * @default true
+   */
+  write?: boolean
   signal?: AbortSignal
   /**
    * Consulted before each write so a file the output passes already normalized is recognized as
@@ -34,7 +38,7 @@ export type WriteOptions = ParseOptions & {
    */
   lockfile?: Pick<Lockfile, 'matches' | 'add'>
   /**
-   * Directories the storage emptied right before this write. Files under them cannot exist yet, so they
+   * Directories `output.clean` emptied right before this write. Files under them cannot exist yet, so they
    * are written without reading the previous value back.
    */
   cleaned?: Array<string>
@@ -110,34 +114,35 @@ function compareFiles(a: FileNode, b: FileNode): number {
   return a.path.length - b.path.length || Number(isIndexPath(a.path)) - Number(isIndexPath(b.path))
 }
 
+type StoreOptions = Pick<WriteOptions, 'lockfile' | 'signal' | 'cleaned'> & { file: FileNode; source: string }
+
+type StoredFile = { file: GeneratedFile; written: boolean; stored: string | null }
+
 /**
- * Writes `source` to `file.path` unless the storage already holds it, either verbatim or, per the
- * lockfile, as what the output passes make of it. Checking here rather than in a driver gives a
- * storage writing to S3 or a database the same guarantee `fsStorage` has. `written` is `false` when
- * skipped, and `stored` is what the storage held before the write.
+ * Writes `source` to `file.path` unless the file already holds it, either verbatim or, per the
+ * lockfile, as what the output passes make of it. `written` is `false` when skipped, and `stored`
+ * is what the file held before the write.
  */
-async function writeChanged({
-  storage,
-  lockfile,
-  file,
-  source,
-  signal,
-  cleaned,
-}: Pick<WriteOptions, 'storage' | 'lockfile' | 'signal' | 'cleaned'> & { file: FileNode; source: string }): Promise<{
-  written: boolean
-  stored: string | null
-}> {
+async function writeChanged({ lockfile, file, source, signal, cleaned }: StoreOptions): Promise<StoredFile> {
   signal?.throwIfAborted()
-  const stored = cleaned?.some((dir) => isPathInside(file.path, dir)) ? null : await storage.readItem(file.path)
+  const stored = cleaned?.some((dir) => isPathInside(file.path, dir)) ? null : await readIfExists(file.path)
   // Every generated file goes into the lockfile, also one this run leaves as it is.
   lockfile?.add({ key: file.path, source })
   // Asked for every stored file, so the lockfile knows when every file is already up to date.
   if (stored !== null && (lockfile?.matches({ key: file.path, source, disk: stored }) || matchesStored({ stored, source }))) {
-    return { written: false, stored }
+    return { file, written: false, stored }
   }
   signal?.throwIfAborted()
-  await storage.writeItem(file.path, source, { stored })
-  return { written: true, stored }
+  await write(file.path, source, { stored })
+  return { file, written: true, stored }
+}
+
+/**
+ * Stands in for {@link writeChanged} when `output.write` is `false`: touches no file, and the
+ * returned file carries `source` as its `text`.
+ */
+async function keepText({ file, source }: StoreOptions): Promise<StoredFile> {
+  return { file: { ...file, text: source }, written: true, stored: null }
 }
 
 /** Reports finished files in input order: each finished file flushes the run of finished files ahead of it as one update. */
@@ -163,17 +168,16 @@ function withPointer(files: ReadonlyArray<FileNode>, pointer: string | undefined
 }
 
 /**
- * In-memory file store for generated files, and the writer that turns them into source
- * strings on `storage`. Files sharing a `path` are merged (sources/imports/exports
- * concatenated). The `files` getter is sorted by path length (a barrel such as `index.ts` or
- * `index.js` last within a bucket).
+ * In-memory file store for generated files, and the writer that prints them to disk. Files
+ * sharing a `path` are merged (sources/imports/exports concatenated). The `files` getter is
+ * sorted by path length (a barrel such as `index.ts` or `index.js` last within a bucket).
  *
  * @example
  * ```ts
  * const manager = new FileManager()
  * manager.upsert(myFile)
  * manager.files // sorted view
- * await manager.write(manager.files, { storage: fsStorage() })
+ * await manager.write(manager.files)
  * ```
  */
 export class FileManager {
@@ -317,14 +321,19 @@ export class FileManager {
    * memory rather than holding every source, while still overlapping each file's write with the
    * next file's parse. Files finish in whatever order they parse, so each finished file flushes the
    * run of finished files ahead of it as one `kubb:files:processing:update`, keeping rows in input order.
-   * Each parsed source goes out once on `kubb:file:processed`, next to what the storage held before the write.
+   * Each parsed source goes out once on `kubb:file:processed`, next to what the file held before the write.
    *
-   * A file the storage already holds is skipped, so a rebuild that generates identical output
+   * A file that already holds its source is skipped, so a rebuild that generates identical output
    * writes nothing and leaves every mtime where it was. `kubb:files:processing:end` lists the
    * skipped paths as `unchanged`.
+   *
+   * With `write: false` nothing touches the disk, and each returned file carries its printed source as `text`.
    */
-  async write(files: Array<FileNode>, { storage, extension, lockfile, signal, hooks, config, cleaned, shared }: WriteOptions): Promise<void> {
-    if (files.length === 0) return
+  async write(
+    files: Array<FileNode>,
+    { write: writesToDisk = true, extension, lockfile, signal, hooks, config, cleaned, shared }: WriteOptions = {},
+  ): Promise<Array<GeneratedFile>> {
+    if (files.length === 0) return []
 
     await hooks?.callHook('kubb:files:processing:start', { files })
     const unchanged: Array<string> = []
@@ -333,6 +342,8 @@ export class FileManager {
     const progress = hooks && config ? createProgress(files, config, hooks) : undefined
     const roots = config ? outputRoots(config) : []
     const outside: Array<string> = []
+    const generated: Array<GeneratedFile> = [...files]
+    const store = writesToDisk ? writeChanged : keepText
 
     await inParallel({
       items: files,
@@ -349,7 +360,8 @@ export class FileManager {
             if (first !== undefined && first !== digest) mismatched.push(file.path)
           }
           if (roots.length > 0 && !roots.some((root) => isPathInside(file.path, root))) outside.push(file.path)
-          const { written, stored } = await writeChanged({ storage, lockfile, file, source, signal, cleaned })
+          const { file: storedFile, written, stored } = await store({ lockfile, file, source, signal, cleaned })
+          generated[index] = storedFile
           if (!written) unchanged.push(file.path)
           await hooks?.callHook('kubb:file:processed', { file, source, stored })
         }
@@ -379,5 +391,7 @@ export class FileManager {
         location: { kind: 'config' },
       })
     }
+
+    return generated
   }
 }

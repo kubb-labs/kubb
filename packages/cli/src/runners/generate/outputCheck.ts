@@ -1,17 +1,7 @@
 import { join, relative, resolve } from 'node:path'
-import { configProblem, INVALID_CONFIG_HELP, listFiles, read, toPosixPath, writesToDisk } from '@internals/utils'
-import {
-  type Config,
-  createLockfile,
-  Diagnostics,
-  type FileChange,
-  fsStorage,
-  type GenerationResult,
-  hasOutputPasses,
-  memoryStorage,
-  type Storage,
-} from '@kubb/core'
-import { fingerprintFile, forEachChangedFile } from '@internals/shared'
+import { configProblem, INVALID_CONFIG_HELP, listFiles, read, toPosixPath } from '@internals/utils'
+import { type Config, createLockfile, Diagnostics, type FileChange, type GeneratedFile, type GenerationResult, hasOutputPasses } from '@kubb/core'
+import { fingerprintFile, forEachChangedFile, outputReader } from '@internals/shared'
 
 export type Origin = { config: Config; root: string }
 
@@ -58,7 +48,7 @@ export type OutputCheckOptions = {
 }
 
 /**
- * One `kubb generate --check` run. Each config generates into memory and no formatter or linter runs.
+ * One `kubb generate --check` run. Each config generates without writing and no formatter or linter runs.
  *
  * A generated file is up to date when the file on disk holds the same text, or when `kubb-lock.json`
  * records that this exact source came out of the output passes as the text on disk. `kubb generate`
@@ -85,17 +75,16 @@ export class OutputCheck {
   }
 
   /**
-   * The configs to generate instead: each keeps its files in memory. Throws for a config a check cannot compare.
+   * The configs to generate instead: each writes nothing. Throws for a config a check cannot compare.
    */
   prepare(configs: ReadonlyArray<Config>): Array<Config> {
     return configs.map((config): CheckConfig => {
-      // A config without `storage` gets the fs storage from core.
-      if (config.storage && !writesToDisk(config.storage)) {
+      if (config.output.write === false) {
         throw new Diagnostics.Error({
           code: Diagnostics.code.invalidArgument,
           severity: 'error',
-          message: `--check compares files on disk, but this config uses the "${config.storage.name}" storage.`,
-          help: 'Run --check on a config that uses the default fs storage.',
+          message: '--check compares files on disk, but this config sets `output.write` to `false`.',
+          help: 'Run --check on a config that writes its output.',
         })
       }
 
@@ -114,9 +103,8 @@ export class OutputCheck {
       return {
         ...config,
         [originKey]: { config, root: resolve(config.root ?? '') },
-        storage: memoryStorage(),
         // Nothing is on disk for the passes to run over. The lockfile stands in for them.
-        output: { ...config.output, format: false, lint: false, postGenerate: [] },
+        output: { ...config.output, write: false, format: false, lint: false, postGenerate: [] },
       }
     })
   }
@@ -130,24 +118,23 @@ export class OutputCheck {
 
   async compare({
     config,
-    storage,
+    files,
     paths,
   }: {
     config: Config
-    storage: Storage
+    files: ReadonlyArray<GeneratedFile>
     paths: ReadonlySet<string>
   }): Promise<NonNullable<GenerationResult['check']> & { unchanged: number; fromLockfile: number }> {
     const origin = originOf(config)
-    const disk = fsStorage()
-    const lockfile = this.#lockfile ? await createLockfile({ storage: disk, root: origin.root }) : undefined
-    const noLockfile = !lockfile?.exists && hasOutputPasses({ output: origin.config.output, storage: disk })
+    const lockfile = this.#lockfile ? await createLockfile({ root: origin.root }) : undefined
+    const noLockfile = !lockfile?.exists && hasOutputPasses(origin.config)
     this.#missingLockfile ||= noLockfile
     const stale: Array<FileChange> = []
 
     // One pass: each file is read from both sides, compared and dropped, so only the stale ones stay in memory.
     const { unchanged, fromLockfile } = await forEachChangedFile({
       paths,
-      readAfter: (filePath) => storage.readItem(filePath),
+      readAfter: outputReader({ config, files }),
       readBefore: (filePath) => read(filePath).catch(() => null),
       lockfile,
       onChange: ({ change }) => {
@@ -156,12 +143,12 @@ export class OutputCheck {
     })
     if (origin.config.output.clean) await addDeletedFiles({ origin, generated: paths, stale })
 
-    const files = stale.sort((a, b) => a.path.localeCompare(b.path))
-    this.#changed ||= files.length > 0
+    stale.sort((a, b) => a.path.localeCompare(b.path))
+    this.#changed ||= stale.length > 0
 
     const lockfileState = noLockfile ? (this.#lockfile ? 'missing' : 'disabled') : undefined
 
-    return { changed: files.length > 0, files, unchanged, fromLockfile, ...(lockfileState && { lockfile: lockfileState }) }
+    return { changed: stale.length > 0, files: stale, unchanged, fromLockfile, ...(lockfileState && { lockfile: lockfileState }) }
   }
 }
 

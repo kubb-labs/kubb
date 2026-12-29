@@ -1,7 +1,7 @@
 import { resolve } from 'node:path'
 import { generationFailure, relativeStoragePath, toPackageName } from '@internals/shared'
-import { getErrorMessage } from '@internals/utils'
-import { type Config, Diagnostics, fsStorage, type Hookable, Kubb, type KubbHooks, readInstalledPackages, resolveMeta } from '@kubb/core'
+import { getErrorMessage, readIfExists } from '@internals/utils'
+import { type Config, Diagnostics, type Hookable, Kubb, type KubbHooks, readInstalledPackages, resolveMeta } from '@kubb/core'
 import type { BuildFiles } from './pack.ts'
 
 // Plugins whose output a build carries without depending on the plugin package.
@@ -23,7 +23,8 @@ export type GeneratedBuild = {
 
 /** Reads back what each config wrote, keyed by its path relative to the config `root`. */
 async function generateFiles({ configs, hooks, signal }: GenerateOptions): Promise<BuildFiles> {
-  const buildConfigs = configs.map((config) => ({ ...config, storage: fsStorage() }))
+  // A build packs what is on disk after the formatter and linter ran, so every entry writes.
+  const buildConfigs = configs.map((config) => ({ ...config, output: { ...config.output, write: true } }))
   const failures: Array<unknown> = []
   // Each package path with the file on disk it comes from.
   const sources = new Map<string, string>()
@@ -56,12 +57,10 @@ async function generateFiles({ configs, hooks, signal }: GenerateOptions): Promi
   if (failures.length === 1) throw failures[0]
   if (failures.length) throw new AggregateError(failures, failures.map(getErrorMessage).join('\n'))
 
-  const storage = fsStorage()
-
   return Object.fromEntries(
     await Promise.all(
       [...sources].map(async ([path, source]) => {
-        const content = await storage.readItem(source)
+        const content = await readIfExists(source)
         if (content === null)
           throw new Diagnostics.Error({
             code: Diagnostics.code.internalError,

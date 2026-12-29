@@ -37,7 +37,7 @@ class Generation {
       this.#reset()
       this.#name = config.name ?? ''
 
-      this.#inMemory = config.storage?.name === 'memory'
+      this.#inMemory = config.output.write === false
       printer.setSpec(config)
 
       if (silent) {

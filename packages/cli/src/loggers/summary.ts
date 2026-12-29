@@ -98,7 +98,7 @@ class Summary {
     // A check writes nothing to the output either.
     const writesNothing = dryRun || Boolean(outputCheck)
 
-    hooks.hook('kubb:generation:end', async ({ config, storage, diagnostics = [], filesCreated = 0, status = 'success', hrStart = process.hrtime() }) => {
+    hooks.hook('kubb:generation:end', async ({ config, files, diagnostics = [], filesCreated = 0, status = 'success', hrStart = process.hrtime() }) => {
       const current = tracker.take()
       const result: GenerationResult = {
         config: reportedConfig(config),
@@ -112,7 +112,7 @@ class Summary {
         status,
         hrStart,
       }
-      const counted = current && status !== 'failed' ? await this.#countChanges({ config, storage, current }) : undefined
+      const counted = current && status !== 'failed' ? await this.#countChanges({ config, files, current }) : undefined
       printSummary(withChanges({ result, counted }), { logLevel: this.#logLevel as PrintSummaryOptions['logLevel'], render: renderSummary, audience })
     })
   }
@@ -132,17 +132,17 @@ class Summary {
   /** The run's totals: the check's comparison, or what the tracker counted. */
   async #countChanges({
     config,
-    storage,
+    files,
     current,
-  }: Pick<KubbGenerationEndContext, 'config' | 'storage'> & { current: TrackedGeneration }): Promise<
+  }: Pick<KubbGenerationEndContext, 'config' | 'files'> & { current: TrackedGeneration }): Promise<
     (ChangeTally & { check?: GenerationResult['check'] }) | undefined
   > {
     const outputCheck = this.#outputCheck
     if (outputCheck) {
-      const { unchanged, fromLockfile, ...check } = await outputCheck.compare({ config, storage, paths: new Set(current.paths) })
+      const { unchanged, fromLockfile, ...check } = await outputCheck.compare({ config, files, paths: new Set(current.paths) })
       return { ...tallyCheck({ files: check.files, unchanged, fromLockfile }), check }
     }
-    return current.count({ config, storage })
+    return current.count({ config, files })
   }
 }
 

@@ -1,6 +1,6 @@
 import { ast, type FileNode, type OperationNode, type SchemaNode } from '@kubb/ast'
 import type { Macro } from '@kubb/ast'
-import { type Config, type ExtensionMeta, Hookable, Driver, type KubbHooks, memoryStorage, type Plugin } from '@kubb/core'
+import { type Config, type ExtensionMeta, Hookable, Driver, type KubbHooks, type Plugin } from '@kubb/core'
 import { createMockedAdapter } from '@kubb/core/mocks'
 import { afterEach, beforeEach, describe, expect, it, test, vi } from 'vitest'
 import { readResolver } from './resolver/registry.ts'
@@ -20,9 +20,8 @@ function makeConfig({ plugins = [], ...overrides }: Partial<Omit<Config, 'plugin
   return {
     root: '.',
     input: './petStore.yaml',
-    output: { path: './gen' },
+    output: { path: './gen', write: false },
     adapter: createMockedAdapter(),
-    storage: memoryStorage(),
     ...overrides,
     plugins: plugins.map(kit),
   }
@@ -402,7 +401,7 @@ describe('Driver template dispatch', () => {
       { name: 'zod', options: { output: { path: 'zod' } }, parts: { resolver: { name: (name: string) => `${name}Schema` } } },
     ]
     const sharedDriver = new Driver(
-      makeConfig({ root: '/project', adapter: inputAdapter(), plugins, output: { path: './gen/animals' }, shared: { path: './gen/common' } }),
+      makeConfig({ root: '/project', adapter: inputAdapter(), plugins, output: { path: './gen/animals', write: false }, shared: { path: './gen/common' } }),
       { hooks: new Hookable<KubbHooks>(), sharedSchemas: { names: ['Pet'], clean: false, written: new Map() } },
     )
     await sharedDriver.setup()

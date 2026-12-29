@@ -1,7 +1,7 @@
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { Hookable, memoryStorage, runOutputPasses } from '@kubb/core'
+import { Hookable, runOutputPasses } from '@kubb/core'
 import type { Config, KubbHooks } from '@kubb/core'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createEventSerializer } from './eventSerializer.ts'
@@ -447,7 +447,7 @@ describe('createTimeline', () => {
         })
       }
       // The repository installs oxfmt, so `auto` finds it from here.
-      const config = { root: process.cwd(), output: { path: outputPath, format: 'auto' }, plugins: [], storage: memoryStorage() } as unknown as Config
+      const config = { root: process.cwd(), output: { path: outputPath, format: 'auto' }, plugins: [] } as unknown as Config
 
       await runOutputPasses({ config, outputPath, hooks })
       const format = toSteps(events).find((step) => step.key === 'format')

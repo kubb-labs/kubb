@@ -8,7 +8,6 @@ vi.mock('./gitInput.ts', async (importOriginal) => ({ ...(await importOriginal<o
 import { detectSharedSchemas } from './detectSharedSchemas.ts'
 import { createHarness } from './harness/harness.ts'
 import { Hookable } from './hookable.ts'
-import { memoryStorage } from './storages/memoryStorage.ts'
 import type { Config, KubbHooks } from './types.ts'
 
 const ref = (name: string) => ast.factory.createSchema({ type: 'ref', name, ref: `#/components/schemas/${name}` })
@@ -24,11 +23,10 @@ function makeConfig(schemas: Array<SchemaNode>, shared: Config['shared'] = { pat
   return {
     root: '/project',
     input: './spec.json',
-    output: { path: './gen/api' },
+    output: { path: './gen/api', write: false },
     shared,
     adapter: createMockedAdapter({ parse: vi.fn(async () => ({ node: ast.factory.createInput({ schemas }), document: null })) }),
     plugins: [],
-    storage: memoryStorage(),
   }
 }
 

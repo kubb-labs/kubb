@@ -3,18 +3,8 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { ast } from '@kubb/ast'
-import {
-  Hookable,
-  type Config,
-  createKubb,
-  Diagnostics,
-  fsStorage,
-  type KubbHooks,
-  logLevel,
-  memoryStorage,
-  type ProblemDiagnostic,
-  type Storage,
-} from '@kubb/core'
+import { emptyDir, readIfExists, write as writeFileChanged } from '@internals/utils'
+import { Hookable, type Config, createKubb, Diagnostics, type GeneratedFile, type KubbHooks, logLevel, type ProblemDiagnostic } from '@kubb/core'
 import { getAgentProfile } from 'gunshi/agent'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createRichLines } from '../__tests__/richLines.ts'
@@ -26,31 +16,32 @@ import { createPlainWriter } from './plainWriter.ts'
 vi.mock('gunshi/agent', () => ({ getAgentProfile: vi.fn(() => ({ isAgent: false })) }))
 
 /**
- * Writes the way `FileManager.write` does: one read of the stored file, skipped under a folder that
- * was just cleaned, decides the write and goes out on `kubb:file:processed`.
+ * Writes the way `FileManager.write` does: one read of the file on disk, skipped under a folder that
+ * was just cleaned, decides the write and goes out on `kubb:file:processed`. With `write: false` it
+ * touches no file and returns each file with its text, as `output.write: false` does.
  */
 async function writeFiles({
   hooks,
-  storage,
+  write = true,
   entries,
   cleaned,
 }: {
   hooks: Hookable<KubbHooks>
-  storage: Storage
+  write?: boolean
   entries: ReadonlyArray<readonly [path: string, source: string]>
   cleaned?: string
-}) {
+}): Promise<Array<GeneratedFile>> {
   const files = entries.map(([path]) => ast.factory.createFile({ path, baseName: 'example.ts' }))
   const unchanged: Array<string> = []
   await hooks.callHook('kubb:files:processing:start', { files })
   for (const [index, [path, source]] of entries.entries()) {
-    const stored = cleaned && path.startsWith(`${cleaned}/`) ? null : await storage.readItem(path)
+    const stored = !write || (cleaned && path.startsWith(`${cleaned}/`)) ? null : await readIfExists(path)
     if (stored?.trim() === source.trim()) unchanged.push(path)
-    else await storage.writeItem(path, source)
+    if (write && stored?.trim() !== source.trim()) await writeFileChanged(path, source)
     await hooks.callHook('kubb:file:processed', { file: files[index]!, source, stored })
   }
   await hooks.callHook('kubb:files:processing:end', { files, unchanged })
-  return files
+  return write ? files : files.map((file, index) => ({ ...file, text: entries[index]![1] }))
 }
 
 /** Runs one generation over `output` and returns the summary it printed. */
@@ -65,16 +56,15 @@ async function summarize({
   entries: ReadonlyArray<readonly [path: string, source: string]>
   clean?: boolean
 }): Promise<string> {
-  const storage = fsStorage()
-  const config = createKubb({ root, input: './openapi.yaml', output: { path: output, clean }, storage }).config
+  const config = createKubb({ root, input: './openapi.yaml', output: { path: output, clean } }).config
   const hooks = new Hookable<KubbHooks>()
   const lines: Array<string> = []
   installSummary({ hooks, logLevel: logLevel.info, writer: createRichLines((line) => lines.push(line)) })
   await hooks.callHook('kubb:generation:start', { config })
   await hooks.callHook('kubb:plugins:end', { config, files: [], upsertFile: () => {} })
-  if (clean) await storage.empty(output)
-  const files = await writeFiles({ hooks, storage, entries, cleaned: clean ? output : undefined })
-  await hooks.callHook('kubb:generation:end', { config, storage, filesCreated: files.length, status: 'success', hrStart: process.hrtime() })
+  if (clean) await emptyDir(output)
+  const files = await writeFiles({ hooks, entries, cleaned: clean ? output : undefined })
+  await hooks.callHook('kubb:generation:end', { config, files, filesCreated: files.length, status: 'success', hrStart: process.hrtime() })
   return stripVTControlCharacters(lines.join('\n'))
 }
 
@@ -97,8 +87,7 @@ describe('installSummary', () => {
           [outside, 'before'],
         ].map(([path, value]) => writeFile(path!, value!)),
       )
-      const storage = dryRun ? memoryStorage() : fsStorage()
-      const config = createKubb({ root, input: './openapi.yaml', output: { path: output, clean: true }, storage }).config
+      const config = createKubb({ root, input: './openapi.yaml', output: { path: output, clean: true, write: !dryRun } }).config
       const hooks = new Hookable<KubbHooks>()
       const lines: Array<string> = []
       installSummary({
@@ -109,10 +98,10 @@ describe('installSummary', () => {
       })
       await hooks.callHook('kubb:generation:start', { config })
       await hooks.callHook('kubb:plugins:end', { config, files: [], upsertFile: () => {} })
-      if (!dryRun) await storage.empty(output)
+      if (!dryRun) await emptyDir(output)
       const files = await writeFiles({
         hooks,
-        storage,
+        write: !dryRun,
         entries: [
           [pet, 'new'],
           [same, 'same'],
@@ -121,7 +110,7 @@ describe('installSummary', () => {
         ],
         cleaned: dryRun ? undefined : output,
       })
-      await hooks.callHook('kubb:generation:end', { config, storage, filesCreated: files.length, status: 'success', hrStart: process.hrtime() })
+      await hooks.callHook('kubb:generation:end', { config, files, filesCreated: files.length, status: 'success', hrStart: process.hrtime() })
       const text = stripVTControlCharacters(lines.join('\n'))
       // A deletion is a change too, so four files change.
       expect(text).toContain(dryRun ? '◇ Dry run: 4 files would change · 1 unchanged' : '✓ Generated 4 files · 1 unchanged')
@@ -180,7 +169,7 @@ describe('installSummary', () => {
     const hooks = new Hookable<KubbHooks>()
     const lines: Array<string> = []
     installSummary({ hooks, logLevel: logLevel.info, writer: createWriter((line) => lines.push(line)) })
-    const config = createKubb({ root: '/tmp', input: './spec.yaml', output: { path: './gen' }, storage: memoryStorage() }).config
+    const config = createKubb({ root: '/tmp', input: './spec.yaml', output: { path: './gen', write: false } }).config
     const files = (['a.ts', 'b.ts'] as const).map((name) => ast.factory.createFile({ path: `/tmp/gen/${name}`, baseName: name }))
     await hooks.callHook('kubb:generation:start', { config })
     await hooks.callHook('kubb:files:processing:start', { files })
@@ -210,21 +199,19 @@ describe('installSummary', () => {
       const tag = join(output, 'tag.ts')
       await mkdir(output, { recursive: true })
       await writeFile(pet, 'a\nb')
-      const storage = fsStorage()
-      const config = createKubb({ root, input: './openapi.yaml', output: { path: output }, storage }).config
+      const config = createKubb({ root, input: './openapi.yaml', output: { path: output } }).config
       const hooks = new Hookable<KubbHooks>()
       installSummary({ hooks, logLevel: logLevel.info, writer: createPlainWriter((line) => writes.push(`${line}\n`)) })
       await hooks.callHook('kubb:generation:start', { config })
       await hooks.callHook('kubb:plugins:end', { config, files: [], upsertFile: () => {} })
       const files = await writeFiles({
         hooks,
-        storage,
         entries: [
           [pet, 'a\nB\nc'],
           [tag, 'tag'],
         ],
       })
-      await hooks.callHook('kubb:generation:end', { config, storage, filesCreated: files.length, status: 'success', hrStart: process.hrtime() })
+      await hooks.callHook('kubb:generation:end', { config, files, filesCreated: files.length, status: 'success', hrStart: process.hrtime() })
       await hooks.callHook('kubb:lifecycle:end')
       return writes.join('')
     }
@@ -263,11 +250,11 @@ describe('installSummary', () => {
     const hooks = new Hookable<KubbHooks>()
     const lines: Array<string> = []
     using _log = vi.spyOn(console, 'log').mockImplementation((line = '') => void lines.push(stripVTControlCharacters(String(line))))
-    const config = { name: 'petstore', root: '/tmp', output: { path: 'src/gen' }, plugins: [], storage: memoryStorage() } as unknown as Config
+    const config = { name: 'petstore', root: '/tmp', output: { path: 'src/gen', write: false }, plugins: [] } as unknown as Config
 
     installSummary({ hooks, logLevel: logLevel.info })
     await hooks.callHook('kubb:generation:start', { config })
-    await hooks.callHook('kubb:generation:end', { config, storage: memoryStorage(), filesCreated: 0, status: 'success', hrStart: process.hrtime() })
+    await hooks.callHook('kubb:generation:end', { config, files: [], filesCreated: 0, status: 'success', hrStart: process.hrtime() })
 
     return lines
   }
@@ -287,7 +274,7 @@ describe('installSummary', () => {
     const lines: Array<string> = []
     const writer = createRichLines((line) => lines.push(line))
     installSummary({ hooks, logLevel: logLevel.info, writer })
-    const config = (name: string) => ({ name, root: '/tmp', output: { path: 'src/gen' }, plugins: [], storage: memoryStorage() }) as unknown as Config
+    const config = (name: string) => ({ name, root: '/tmp', output: { path: 'src/gen', write: false }, plugins: [] }) as unknown as Config
 
     await hooks.callHook('kubb:generation:start', { config: config('first') })
     await hooks.callHook('kubb:diagnostic', { diagnostic: { code: 'KUBB_REF_NOT_FOUND', severity: 'error', message: 'missing Pet' } })
@@ -303,7 +290,7 @@ describe('plain output', () => {
   const problem = { code: 'KUBB_REF_NOT_FOUND', severity: 'error', message: 'missing Pet' } as const
 
   function plainConfig(name: string): Config {
-    return { name, root: '/tmp', output: { path: 'src/gen' }, plugins: [], storage: memoryStorage() } as unknown as Config
+    return { name, root: '/tmp', output: { path: 'src/gen', write: false }, plugins: [] } as unknown as Config
   }
 
   /** Installs the summary with the plain writer, and returns the blocks it printed. */
@@ -318,7 +305,7 @@ describe('plain output', () => {
   async function end({ hooks, config, diagnostics = [] }: { hooks: Hookable<KubbHooks>; config: Config; diagnostics?: Array<ProblemDiagnostic> }) {
     await hooks.callHook('kubb:generation:end', {
       config,
-      storage: memoryStorage(),
+      files: [],
       diagnostics: [...diagnostics],
       filesCreated: 0,
       status: diagnostics.length ? 'failed' : 'success',
@@ -511,7 +498,7 @@ describe('studio session events', () => {
       })
       const generation = {
         config: { name: 'petstore', root: '/tmp', output: { path: 'src/gen' }, plugins: [{}] } as unknown as Config,
-        storage: {} as Storage,
+        files: [],
         hrStart: process.hrtime(),
       }
       await hooks.callHook('kubb:generation:end', { ...generation, diagnostics: [], filesCreated: 122, status: 'success' })
@@ -534,12 +521,11 @@ describe('studio session events', () => {
 
   it('prints each run in full before its line, and reads the versions again after a command', async () => {
     using readVersions = vi.spyOn(versions, 'readVersions').mockResolvedValue({ kubb: '5.0.6', packages: {} })
-    const storage = memoryStorage()
-    const config = { name: 'petstore', root: '/tmp', output: { path: 'src/gen' }, plugins: [{}], storage } as unknown as Config
+    const config = { name: 'petstore', root: '/tmp', output: { path: 'src/gen', write: false }, plugins: [{}] } as unknown as Config
     const lines = await render(async (hooks) => {
       for (const info of ['first', 'second']) {
         await hooks.callHook('kubb:generation:start', { config })
-        await hooks.callHook('kubb:generation:end', { config, storage, diagnostics: [], filesCreated: 2, status: 'success' })
+        await hooks.callHook('kubb:generation:end', { config, files: [], diagnostics: [], filesCreated: 2, status: 'success' })
         await hooks.callHook('studio:command', { command: 'generate', info })
       }
     })

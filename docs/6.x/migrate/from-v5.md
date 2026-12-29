@@ -17,16 +17,17 @@ navigation:
 
 Projects and plugins on Kubb v5. On v4, [upgrade to v5](/docs/5.x/migrate/from-v4) first.
 
-v6 changes four things:
+v6 changes five things:
 
 | Change                        | Who has to act                                              |
 | ----------------------------- | ----------------------------------------------------------- |
 | Node.js 24.11 or later, or 26 | Every project, also in CI and Docker                        |
 | ESM only, no `.cjs` builds    | Tools that load a `.cjs` file of a Kubb package by its path |
 | Parsers removed               | Configs that set `parsers` or use `@kubb/parser-ts`         |
+| Storage removed               | Configs and tests that set `storage`                        |
 | Deprecated v5 APIs removed    | Plugins, adapters, and configs with custom code             |
 
-A `kubb.config.ts` without `parsers` and custom code needs no change, and the generated code stays the same.
+A `kubb.config.ts` without `parsers`, `storage`, and custom code needs no change, and the generated code stays the same.
 
 > [!IMPORTANT]
 > v6 is in beta. npm serves it under the `beta` tag, and `npm install kubb` still installs v5.
@@ -102,6 +103,45 @@ Kubb prints `.ts`, `.js`, `.tsx`, and `.jsx` files itself, and writes any other 
 - A custom parser has no replacement, and `defineExtension` no longer takes `kind: 'parser'`.
 - In a test, replace `parserTs().parse(file)` with `createFilePrinter().print(file)` from `@kubb/core`.
 - In a [`printer`](/docs/6.x/how-to/customize) handler, return a string instead of a TypeScript compiler node.
+
+## Storage {#storage}
+
+Kubb writes the generated files to disk itself, so the `storage` option is gone. TypeScript flags it in a config, and v6 ignores it at run time. Remove `storage: fsStorage()`, which was the default.
+
+Replace `memoryStorage()` with [`output.write: false`](/docs/6.x/reference/configuration#outputwrite). Kubb then writes nothing, and each file in the result holds the text `memoryStorage()` held, as `text`:
+
+```diff [plugin.test.ts]
+- import { memoryStorage } from 'kubb/kit'
+- const { files, storage } = await createKubb({ input, output: { path: './gen' }, storage: memoryStorage() }).build()
+- const source = await storage.readItem(files[0]!.path)
++ const { files } = await createKubb({ input, output: { path: './gen', write: false } }).build()
++ const source = files[0]?.text
+```
+
+| Removed                                                                | Use instead                                             |
+| ---------------------------------------------------------------------- | ------------------------------------------------------- |
+| `storage` in the config, `fsStorage()`                                 | Nothing. Kubb writes to disk.                           |
+| `memoryStorage()`                                                      | `output.write: false`, then `file.text`                 |
+| `defineStorage` and the `Storage` type                                 | A script that sends each `file.text` where it has to go |
+| `storage` in the result of `build()` and `safeBuild()`, `kubb.storage` | `files` in the same result                              |
+| `storage` in the `kubb:generation:end` payload                         | `files` in the same payload                             |
+| `cacheStorage` and `resolveCacheDir` from `@kubb/core`                 | Nothing. Only Studio used them.                         |
+
+- A custom backend, such as one that uploads to S3, has no replacement in the config. Run the build from a script with `output.write: false`, and upload each file:
+
+  ```typescript [generate.ts]
+  import { createKubb } from 'kubb'
+  import config from './kubb.config.ts'
+
+  const { files } = await createKubb({ ...config, output: { ...config.output, write: false } }).build()
+
+  for (const file of files) {
+    if (file.text) await upload(file.path, file.text)
+  }
+  ```
+
+- With `output.write: false`, Kubb leaves the disk alone: no `output.clean`, no `kubb-lock.json`, and no formatter, linter, or `output.postGenerate`.
+- `kubb generate --check` stops with exit code 2 for a config with `output.write: false`, since it compares the files on disk.
 
 ## Docker runner {#docker-runner}
 

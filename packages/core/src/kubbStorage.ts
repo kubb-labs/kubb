@@ -3,7 +3,7 @@ import { chmodSync, mkdirSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { exists, isPathInside, read, rm, writeRaw } from '@internals/utils'
-import { host } from '../host.ts'
+import { host } from './host.ts'
 
 export type KubbStorageOptions = {
   /**

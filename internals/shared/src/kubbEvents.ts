@@ -41,7 +41,7 @@ export type GenerationHookType = (typeof generationHookTypes)[number]
 
 /**
  * The JSON-safe payload of each published hook. These are flattened on purpose: a core hook
- * context holds live objects (a `Config`, a `Storage`) that cannot cross the wire.
+ * context holds live objects (a `Config`, the generated files) that cannot cross the wire.
  */
 export type GenerationHookPayloads = {
   'kubb:plugin:start': [ctx: { plugin: { name: string } }]
@@ -77,7 +77,7 @@ export type GenerationHookPayloads = {
     },
   ]
   /**
-   * `unchanged` counts the files the storage already held with the same content. An older runner leaves it out.
+   * `unchanged` counts the files that already held the same content. An older runner leaves it out.
    */
   'kubb:files:processing:end': [ctx: { total: number; unchanged?: number }]
   'kubb:info': [ctx: { message: string; info?: string }]

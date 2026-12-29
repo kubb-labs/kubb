@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -34,19 +34,20 @@ describe('resolveCacheDir', () => {
 })
 
 describe('cacheStorage', () => {
-  it('passes reads, writes and removes through to plain keys inside the cache directory', async () => {
+  it('reads, writes and empties plain keys inside the cache directory', async () => {
     const dir = makeDir()
     mkdirSync(join(dir, 'node_modules'))
     const storage = cacheStorage({ root: dir })
 
     expect(await storage.readItem('missing.json')).toBeNull()
 
-    await storage.writeItem('manifest.json', '{"a":1}')
+    await storage.writeItem('studio/manifest.json', '{"a":1}')
 
-    expect(await storage.readItem('manifest.json')).toBe('{"a":1}')
+    expect(readFileSync(join(dir, 'node_modules', '.cache', 'kubb', 'studio', 'manifest.json'), 'utf8')).toBe('{"a":1}')
+    expect(await storage.readItem('studio/manifest.json')).toBe('{"a":1}')
 
-    await storage.removeItem('manifest.json')
+    await storage.empty('studio/')
 
-    expect(await storage.readItem('manifest.json')).toBeNull()
+    expect(await storage.readItem('studio/manifest.json')).toBeNull()
   })
 })

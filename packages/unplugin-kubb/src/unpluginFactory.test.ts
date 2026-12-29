@@ -3,7 +3,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { stripVTControlCharacters } from 'node:util'
 import { createMockedAdapter } from '@kubb/core/mocks'
-import { defineExtension, memoryStorage, type UserConfig } from '@kubb/core'
+import { defineExtension, type UserConfig } from '@kubb/core'
 import { describe, expect, test, vi } from 'vitest'
 import type { UnpluginBuildContext, UnpluginOptions } from 'unplugin'
 import { unpluginFactory } from './unpluginFactory.ts'
@@ -37,10 +37,9 @@ function createConfig(setup: () => void) {
 
   return {
     input: 'https://example.com/openapi.json',
-    output: { path: './gen' },
+    output: { path: './gen', write: false },
     adapter: createMockedAdapter(),
     plugins: [plugin],
-    storage: memoryStorage(),
   } satisfies UserConfig
 }
 
@@ -49,13 +48,12 @@ describe('unpluginFactory', () => {
     using log = vi.spyOn(console, 'log').mockImplementation(() => undefined)
     const config = {
       input: './missing.yaml',
-      output: { path: './gen' },
+      output: { path: './gen', write: false },
       adapter: createMockedAdapter({
         async parse() {
           throw new Error('Cannot read the file set as `input`')
         },
       }),
-      storage: memoryStorage(),
     } satisfies UserConfig
     const pluginOptions = getPluginOptions(unpluginFactory({ config }, viteMeta))
 

@@ -39,8 +39,8 @@ Only `.generate()` fires these, not `.build()` or `.safeBuild()`, and only the C
 | ------------------------------------ | ------------------------------------------------------------------ | ----------------------------------------------------------------------- |
 | `kubb:lifecycle:start`               | `{ version }`                                                      | CLI only, before the first config.                                      |
 | `kubb:generation:start`              | `{ config }`                                                       | Before setup.                                                           |
-| `kubb:setup:start`, `kubb:setup:end` | none                                                               | Around the driver and storage setup. `end` also fires when setup fails. |
-| `kubb:generation:end`                | `{ config, storage, status, diagnostics, filesCreated, hrStart }`  | After the output passes.                                                |
+| `kubb:setup:start`, `kubb:setup:end` | none                                                               | Around the driver setup. `end` also fires when setup fails.             |
+| `kubb:generation:end`                | `{ config, files, status, diagnostics, filesCreated, hrStart }`    | After the output passes.                                                |
 | `kubb:generation:summary`            | `{ duration, fileCount, failedPlugins, status, errors, warnings }` | Right after `kubb:generation:end`. `duration` is in milliseconds.       |
 | `kubb:lifecycle:end`                 | none                                                               | CLI only, after the last config.                                        |
 
@@ -55,10 +55,10 @@ Only `.generate()` fires these, not `.build()` or `.safeBuild()`, and only the C
 | `kubb:generate:schema`, `kubb:generate:operation`          | `(node, ctx)`                                                             | For each node the plugin keeps, after its templates of that kind.                                |
 | `kubb:generate:operations`                                 | `(nodes, ctx)`                                                            | Once, with every kept operation, after the `Operations` templates.                               |
 | `kubb:plugin:end`                                          | `{ plugin, duration, success, error, config, files, upsertFile }`         | After a plugin finishes.                                                                         |
-| `kubb:plugins:end`                                         | `{ config, files, upsertFile }`                                           | After every plugin, before storage. Add aggregate files, such as barrels, here.                  |
+| `kubb:plugins:end`                                         | `{ config, files, upsertFile }`                                           | After every plugin, before writing. Add aggregate files, such as barrels, here.                  |
 | `kubb:files:processing:start`, `kubb:files:processing:end` | `{ files }`, `{ files, unchanged }`                                       | Around writing. `unchanged` lists unchanged paths.                                               |
 | `kubb:files:processing:update`                             | `{ files }`                                                               | As files are written, with progress records (`{ processed, total, percentage, file, config }`).  |
-| `kubb:file:processed`                                      | `{ file, source, stored }`                                                | After each file is printed and handed to storage. See [File hook payloads](#file-hook-payloads). |
+| `kubb:file:processed`                                      | `{ file, source, stored }`                                                | After each file is printed and written. See [File hook payloads](#file-hook-payloads).           |
 | `kubb:build:end`                                           | `{ files, config, outputDir }`                                            | After every file is written and the adapter has settled.                                         |
 
 `kubb:generate:*` fire only for a `kubb/kit` plugin with templates of that kind, when an adapter parsed input.
@@ -67,7 +67,7 @@ The `duration` of `kubb:plugin:end` is the time the plugin spent in its `kubb:pl
 
 ## Output passes
 
-After an error-free build, `.generate()` with `fsStorage` fires these for each pass set in `output.format`, `output.lint`, or `output.postGenerate`.
+After an error-free build that wrote its files, `.generate()` fires these for each pass set in `output.format`, `output.lint`, or `output.postGenerate`. A config with [`output.write: false`](/docs/6.x/reference/configuration#outputwrite) skips them.
 
 | Hook                                       | Payload                                       | Fires                                                                                    |
 | ------------------------------------------ | --------------------------------------------- | ---------------------------------------------------------------------------------------- |
@@ -112,5 +112,5 @@ Kubb walks the input once, schemas before operations. A plugin's [templates](/do
 | `kubb:file:processed` field | Holds                                                                                           |
 | --------------------------- | ----------------------------------------------------------------------------------------------- |
 | `file`                      | The `FileNode`.                                                                                 |
-| `source`                    | The printed text, before the storage trims it and before any output pass.                       |
-| `stored`                    | The storage's previous content at that path, or `null` when empty or `output.clean` emptied it. |
+| `source`                    | The printed text, before Kubb trims it for the file and before any output pass.                 |
+| `stored`                    | The file's previous content on disk, or `null` when missing or `output.clean` emptied it.       |

@@ -1,15 +1,13 @@
 import { relative, resolve } from 'node:path'
-import { configProblem, getElapsedMs, INVALID_CONFIG_HELP, isPathInside, toPosixPath, writesToDisk } from '@internals/utils'
-import type { FileNode, InputNode } from '@kubb/ast'
+import { configProblem, getElapsedMs, INVALID_CONFIG_HELP, isPathInside, toPosixPath } from '@internals/utils'
+import type { InputNode } from '@kubb/ast'
 import { host } from './host.ts'
 import { type Diagnostic, type DiagnosticError, Diagnostics } from './diagnostics.ts'
-import type { Storage } from './storage.ts'
 import { detectSharedSchemas, type SharedSchemas } from './detectSharedSchemas.ts'
 import { serializeConfig, hashInputs, outputToolPackages, type LockfileInputs } from './lockfileInputs.ts'
 import { Driver } from './driver.ts'
 import { createLockfile, type Lockfile } from './lockfile.ts'
-import { fsStorage } from './storages/fsStorage.ts'
-import type { BuildOutput, Config, KubbGenerationEndContext, KubbHooks, UserConfig } from './types.ts'
+import type { BuildOutput, Config, GeneratedFile, KubbGenerationEndContext, KubbHooks, UserConfig } from './types.ts'
 import type { Harness } from './harness/harness.ts'
 import { Hookable } from './hookable.ts'
 import { runOutputPasses, type RunOutputPassesOptions } from './output/runOutputPasses.ts'
@@ -20,12 +18,12 @@ function resolveConfig(userConfig: UserConfig): Config {
     ...userConfig,
     root: userConfig.root || host.cwd(),
     output: {
+      write: true,
       format: false,
       lint: false,
       defaultBanner: 'simple',
       ...userConfig.output,
     },
-    storage: userConfig.storage ?? fsStorage(),
     plugins: userConfig.plugins ?? [],
   }
 }
@@ -59,11 +57,11 @@ function readSources({ adapter, input, sources }: Pick<Config, 'adapter' | 'inpu
   return sources
 }
 
-// `undefined` for a run without `kubb-lock.json`, or a storage that writes no output directory.
+// `undefined` for a run without `kubb-lock.json`, or one that writes no file.
 async function openLockfile({ config, enabled = true }: { config: Config; enabled?: boolean }): Promise<Lockfile | undefined> {
-  if (!enabled || !writesToDisk(config.storage)) return undefined
+  if (!enabled || config.output.write === false) return undefined
 
-  return createLockfile({ storage: config.storage, root: config.root })
+  return createLockfile({ root: config.root })
 }
 
 async function satisfiesLockfile({ config, lockfile }: { config: Config; lockfile: Lockfile }): Promise<boolean> {
@@ -100,12 +98,12 @@ function resolveCleanPaths({ config, cleanShared }: { config: Config; cleanShare
  * Whether anything runs over the output directory after the files are written. Only then can the
  * bytes on disk stop matching what Kubb wrote, which is what the lockfile exists to track.
  */
-export function hasOutputPasses({ output, storage }: Pick<Config, 'output' | 'storage'>): boolean {
-  return writesToDisk(storage) && Boolean(output.format || output.lint || output.postGenerate?.length)
+export function hasOutputPasses({ output }: Pick<Config, 'output'>): boolean {
+  return output.write !== false && Boolean(output.format || output.lint || output.postGenerate?.length)
 }
 
 /**
- * Warns when output passes are configured but skipped because the storage does not write `output.path`.
+ * Warns when output passes are configured but skipped because `output.write` is `false`.
  */
 async function reportSkippedPasses({ config, hooks }: { config: Config; hooks: Hookable<KubbHooks> }): Promise<Array<Diagnostic>> {
   const { format, lint, postGenerate } = config.output
@@ -118,7 +116,7 @@ async function reportSkippedPasses({ config, hooks }: { config: Config; hooks: H
   const diagnostic: Diagnostic = {
     code,
     severity: 'warning',
-    message: `Skipped ${skipped.join(', ')} because storage "${config.storage.name}" does not write to disk.`,
+    message: `Skipped ${skipped.join(', ')} because \`output.write\` is \`false\`, so no file is on disk.`,
     location: { kind: 'config' },
   }
   await Diagnostics.emit(hooks, diagnostic)
@@ -188,9 +186,9 @@ export type GenerateResult = {
    */
   success: boolean
   /**
-   * All files generated during the build.
+   * All files generated during the build. Each carries its printed `text` when `output.write` is `false`.
    */
-  files: Array<FileNode>
+  files: Array<GeneratedFile>
   /**
    * Build diagnostics plus any collected from the output passes.
    */
@@ -205,9 +203,9 @@ export type GenerateResult = {
 
 /**
  * Kubb code-generation instance bound to a single config entry. Resolves the user
- * config in the constructor, so `config` is available right away, and shares `hooks` and
- * `storage` across builds. `driver` exists from `setup()` until the build ends: every build
- * disposes it, so read the result of `build()` or `safeBuild()` instead.
+ * config in the constructor, so `config` is available right away, and shares `hooks` across
+ * builds. `driver` exists from `setup()` until the build ends: every build disposes it, so read
+ * the result of `build()` or `safeBuild()` instead.
  *
  * `createKubb` takes a plain config object (the shape `defineConfig` produces),
  * not a fluent builder.
@@ -252,9 +250,9 @@ export class Kubb {
     const config = resolveConfig(userConfig)
     if (findConfigError(config)) return false
     // `postGenerate` commands can do anything, so a run that skips them is not the same run.
-    if (!writesToDisk(config.storage) || config.output.postGenerate?.length) return false
+    if (config.output.write === false || config.output.postGenerate?.length) return false
 
-    const lockfile = await createLockfile({ storage: config.storage, root: config.root })
+    const lockfile = await createLockfile({ root: config.root })
     if (!(await satisfiesLockfile({ config, lockfile }))) return false
 
     return lockfile.verify({ cleanDir: config.output.clean ? getOutputDir(config) : undefined })
@@ -283,10 +281,6 @@ export class Kubb {
     }
   }
 
-  get storage(): Storage {
-    return this.config.storage
-  }
-
   get driver(): Driver {
     if (!this.#driver)
       throw new Diagnostics.Error({ code: Diagnostics.code.internalError, severity: 'error', message: '[kubb] setup() must be called before accessing driver' })
@@ -294,7 +288,7 @@ export class Kubb {
   }
 
   /**
-   * Initializes the driver and storage. `build()` calls this automatically. `lockfile: false` leaves `kubb-lock.json` unread.
+   * Initializes the driver. `build()` calls this automatically. `lockfile: false` leaves `kubb-lock.json` unread.
    */
   async setup({ lockfile: usesLockfile }: Pick<GenerateOptions, 'lockfile'> = {}): Promise<void> {
     const signal = this.#signal
@@ -351,13 +345,11 @@ export class Kubb {
     if (!this.#driver) await this.setup()
     using self = this
     const driver = self.driver
-    const storage = self.storage
-    const { diagnostics } = await driver.run()
+    const { diagnostics, files } = await driver.run()
 
     return {
       diagnostics,
-      files: driver.fileManager.files,
-      storage,
+      files,
       input: driver.input?.node ?? null,
       document: driver.input?.document ?? null,
       sources: driver.input?.sources,
@@ -415,13 +407,12 @@ export class Kubb {
     const configText = serializeConfig(config)
 
     const { files, diagnostics, input, document, sources } = await this.#setupAndBuild({ lockfile: options.lockfile })
-    const storage = this.storage
     signal?.throwIfAborted()
 
     await this.#emitProblems(diagnostics)
 
     if (Diagnostics.hasError(diagnostics)) {
-      await this.#end({ config, storage, diagnostics, filesCreated: files.length, status: 'failed', hrStart })
+      await this.#end({ config, files, diagnostics, filesCreated: files.length, status: 'failed', hrStart })
       return { success: false, files, diagnostics, input, document }
     }
 
@@ -438,7 +429,7 @@ export class Kubb {
 
     await this.#end({
       config,
-      storage,
+      files,
       diagnostics: finalDiagnostics,
       filesCreated: files.length,
       status: failed ? 'failed' : 'success',
@@ -456,7 +447,7 @@ export class Kubb {
     }
   }
 
-  // A memory storage leaves `output.path` as an earlier run left it, so the passes would format stale files.
+  // A run that writes nothing leaves `output.path` as an earlier run left it, so the passes would format stale files.
   async #processOutput({
     config,
     processOutput = runOutputPasses,
@@ -465,7 +456,7 @@ export class Kubb {
     processOutput?: GenerateOptions['processOutput']
   }): Promise<Array<Diagnostic>> {
     const { hooks } = this
-    if (!writesToDisk(this.config.storage)) return reportSkippedPasses({ config: this.config, hooks })
+    if (this.config.output.write === false) return reportSkippedPasses({ config: this.config, hooks })
     return processOutput({ config, outputPath: getOutputDir(this.config), hooks, signal: this.#signal })
   }
 

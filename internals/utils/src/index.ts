@@ -6,10 +6,12 @@ export { escapePointerToken, namedMapKeys, readPointer, unescapePointerToken } f
 export { copyToClipboard } from './copyToClipboard.ts'
 export { openInBrowser } from './openInBrowser.ts'
 export {
+  emptyDir,
   exists,
   existsSync,
   isPathInside,
   isRealPathInside,
+  listAllFiles,
   listFiles,
   matchesStored,
   mkdir,
@@ -20,7 +22,6 @@ export {
   toPosixPath,
   write,
   writeRaw,
-  writesToDisk,
 } from './fs.ts'
 export { isPublicAddress } from './publicAddress.ts'
 export type { DownloadOptions } from './download.ts'

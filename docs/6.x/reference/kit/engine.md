@@ -45,15 +45,15 @@ if (Diagnostics.hasError(diagnostics)) process.exit(1)
 
 ### `Kubb` instance members
 
-| Member                          | Type                                       | Description                                                                                                                                                                               |
-| ------------------------------- | ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `.safeBuild()`                  | `() => Promise<BuildOutput>`               | Runs the pipeline, collecting problems in `diagnostics`.                                                                                                                                  |
-| `.build()`                      | `() => Promise<BuildOutput>`               | Runs `safeBuild()`, then throws an `AggregateError` of every error diagnostic.                                                                                                            |
-| `.generate()`                   | `(options?) => Promise<GenerateResult>`    | Runs the `kubb:generation:*` and `kubb:setup:*` hooks, `safeBuild()`, and the output passes. Returns `{ success, files, diagnostics, input, document }` without throwing on build errors. |
-| `.setup()`                      | `(options?) => Promise<void>`              | Sets up the driver and storage when a build method needs it. `{ lockfile: false }` skips `kubb-lock.json`.                                                                                |
-| `.dispose()`                    | `() => void`                               | Releases the driver, like `using kubb = createKubb(config)`.                                                                                                                              |
-| `.hooks`, `.config`, `.storage` | `Hookable<KubbHooks>`, `Config`, `Storage` | Read-only. The hook emitter (call `.hook(name, handler)` before a build), the resolved config, and the [storage](/docs/6.x/reference/kit/storage) backend, keyed by absolute path.        |
-| `.driver`                       | driver handle                              | The plugin driver from `setup()` to build end. Throws outside it.                                                                                                                         |
+| Member              | Type                                    | Description                                                                                                                                                                               |
+| ------------------- | --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `.safeBuild()`      | `() => Promise<BuildOutput>`            | Runs the pipeline, collecting problems in `diagnostics`.                                                                                                                                  |
+| `.build()`          | `() => Promise<BuildOutput>`            | Runs `safeBuild()`, then throws an `AggregateError` of every error diagnostic.                                                                                                            |
+| `.generate()`       | `(options?) => Promise<GenerateResult>` | Runs the `kubb:generation:*` and `kubb:setup:*` hooks, `safeBuild()`, and the output passes. Returns `{ success, files, diagnostics, input, document }` without throwing on build errors. |
+| `.setup()`          | `(options?) => Promise<void>`           | Sets up the driver when a build method needs it. `{ lockfile: false }` skips `kubb-lock.json`.                                                                                            |
+| `.dispose()`        | `() => void`                            | Releases the driver, like `using kubb = createKubb(config)`.                                                                                                                              |
+| `.hooks`, `.config` | `Hookable<KubbHooks>`, `Config`         | Read-only. The hook emitter (call `.hook(name, handler)` before a build) and the resolved config.                                                                                         |
+| `.driver`           | driver handle                           | The plugin driver from `setup()` to build end. Throws outside it.                                                                                                                         |
 
 `.generate()` options: `processOutput` replaces the output passes, `force` runs `output.format` and `output.lint` even when no file changed, and `lockfile: false` skips `kubb-lock.json`. `.setup()` and `.generate()` run `assertValidConfig(config)` from `kubb/kit`, which throws [`KUBB_INVALID_CONFIG`](/docs/6.x/reference/diagnostics#kubb-invalid-config) for a config without `output.path` or with an unknown `output.format` or `output.lint` tool.
 
@@ -65,13 +65,13 @@ It builds and holds one config at a time and yields each `GenerateResult` with i
 
 ### `BuildOutput` fields {#buildoutput-fields}
 
-| Field              | Type                         | Description                                                                             |
-| ------------------ | ---------------------------- | --------------------------------------------------------------------------------------- |
-| `files`, `storage` | `Array<FileNode>`, `Storage` | The generated files and the storage backend.                                            |
-| `diagnostics`      | `Array<Diagnostic>`          | Problems from the build, plus a `performance` diagnostic per plugin.                    |
-| `input`            | `InputNode \| null`          | The parsed spec, or `null`.                                                             |
-| `document`         | `unknown`                    | The source document the adapter parsed, such as bundled OpenAPI, or `null`.             |
-| `sources`          | `Array<string>`              | The files and URLs the adapter read, or `undefined` if untracked or nothing was parsed. |
+| Field         | Type                   | Description                                                                             |
+| ------------- | ---------------------- | --------------------------------------------------------------------------------------- |
+| `files`       | `Array<GeneratedFile>` | The generated files, each with its source as `text` when `output.write` is `false`.     |
+| `diagnostics` | `Array<Diagnostic>`    | Problems from the build, plus a `performance` diagnostic per plugin.                    |
+| `input`       | `InputNode \| null`    | The parsed spec, or `null`.                                                             |
+| `document`    | `unknown`              | The source document the adapter parsed, such as bundled OpenAPI, or `null`.             |
+| `sources`     | `Array<string>`        | The files and URLs the adapter read, or `undefined` if untracked or nothing was parsed. |
 
 ## `Diagnostics` {#diagnostics}
 

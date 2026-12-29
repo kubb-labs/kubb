@@ -1,5 +1,5 @@
 import { ast, defineExtension as kitDefineExtension } from '@kubb/kit'
-import { createKubb, defineExtension, Diagnostics, memoryStorage } from '@kubb/core'
+import { createKubb, defineExtension, Diagnostics } from '@kubb/core'
 import type { Config, Plugin } from '@kubb/core'
 import { describe, expect, it } from 'vitest'
 import { pluginBarrel } from './plugin.ts'
@@ -69,10 +69,9 @@ async function build({
 }) {
   const config = {
     root: '/workspace',
-    output: { path: 'src/gen', barrel },
+    output: { path: 'src/gen', write: false, barrel },
     shared,
     plugins: [...plugins, pluginBarrel()] as unknown as Array<Plugin>,
-    storage: memoryStorage(),
   } satisfies Config
 
   const { files, diagnostics } = await createKubb(config).build()

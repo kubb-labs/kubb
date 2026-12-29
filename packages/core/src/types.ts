@@ -1,7 +1,6 @@
 import type { PossiblePromise } from '@internals/utils'
 import type { FileNode, InputMeta, InputNode } from '@kubb/ast'
 import type { Adapter } from './adapter.ts'
-import type { Storage } from './storage.ts'
 import type { Diagnostic, ProblemCode, ProblemDiagnostic, UpdateDiagnostic } from './diagnostics.ts'
 import type { ImportExtension } from './typescript/index.ts'
 import type { Security } from './harness/types.ts'
@@ -34,7 +33,7 @@ export type PostGenerateCommand = string | { name?: string; command: string }
 
 /**
  * Resolved build configuration for a Kubb run: what to generate from (adapter, input), where to
- * write it (output), how (plugins), and the runtime pieces (storage). See
+ * write it (output), and how (plugins). See
  * `UserConfig` for the relaxed form with defaults applied.
  *
  * @private
@@ -105,6 +104,19 @@ export type Config<TInput = Input> = {
      * ```
      */
     clean?: boolean
+    /**
+     * Set to `false` to generate without touching the disk. The build then returns each file with
+     * its printed `text`, and skips `clean`, `format`, `lint`, `postGenerate`, and `kubb-lock.json`.
+     * Use it for a dry run, a test, or a host that places the files itself.
+     *
+     * @default true
+     * @example
+     * ```ts
+     * const { files } = await createKubb({ input, output: { path: './src/gen', write: false } }).generate()
+     * const text = files.find((file) => file.baseName === 'pet.ts')?.text
+     * ```
+     */
+    write?: boolean
     /**
      * Format the generated files after generation. `'auto'` runs the first formatter it finds
      * (oxfmt, biome, or prettier), a named tool forces that one, and `false` skips formatting.
@@ -191,25 +203,6 @@ export type Config<TInput = Input> = {
     path: string
   }
   /**
-   * Where generated files are persisted. Defaults to `fsStorage()` (disk). Pass `memoryStorage()`
-   * to keep files in RAM, or implement `Storage` for a custom backend such as cloud or a database.
-   *
-   * @default fsStorage()
-   * @example
-   * ```ts
-   * import { memoryStorage } from '@kubb/core'
-   *
-   * // Keep generated files in memory (useful for testing, CI pipelines)
-   * storage: memoryStorage()
-   *
-   * // Use custom S3 storage
-   * storage: myS3Storage()
-   * ```
-   *
-   * @see {@link Storage} interface for implementing custom backends.
-   */
-  storage: Storage
-  /**
    * Plugins that run during the build to generate code and transform the AST. Each one processes
    * the adapter's AST and can emit files for a different target (TypeScript, Zod, Faker). A plugin
    * that depends on another throws when that plugin isn't registered.
@@ -261,7 +254,7 @@ export type Config<TInput = Input> = {
  *
  * `UserConfig` is what you pass to `defineConfig()`. It has optional `root`, `plugins`, and `adapter`
  * fields (which fall back to sensible defaults). All other Config options are available, including `output`, `input`,
- * `storage`, and `hooks`.
+ * and `hooks`.
  *
  * @example
  * ```ts
@@ -272,7 +265,7 @@ export type Config<TInput = Input> = {
  * })
  * ```
  */
-export type UserConfig<TInput = Input> = Omit<Config<TInput>, 'root' | 'plugins' | 'adapter' | 'storage'> & {
+export type UserConfig<TInput = Input> = Omit<Config<TInput>, 'root' | 'plugins' | 'adapter'> & {
   /**
    * Project root directory, absolute or relative to the config file location.
    * When loaded from a config file, it defaults to that file's folder, or the folder above
@@ -289,11 +282,6 @@ export type UserConfig<TInput = Input> = Omit<Config<TInput>, 'root' | 'plugins'
    * @default []
    */
   plugins?: Array<Plugin>
-  /**
-   * Storage backend that controls where and how generated files are persisted.
-   * @default fsStorage()
-   */
-  storage?: Storage
 }
 
 declare global {
@@ -518,20 +506,13 @@ export type KubbGenerationEndContext = {
    */
   config: Config
   /**
-   * Read-only view of the files written during this build.
-   * Reads go directly to `config.storage`, nothing extra is held in memory.
+   * The files this build generated. A written file is on disk at `file.path`. With `output.write: false`
+   * nothing is on disk, and each file carries its printed `text`.
    *
-   * @example Read a generated file
-   * `const code = await storage.readItem('/src/gen/pet.ts')`
-   *
-   * @example Walk every generated file
-   * ```ts
-   * for (const path of await storage.readKeys()) {
-   *   const code = await storage.readItem(path)
-   * }
-   * ```
+   * @example Read a generated file of a run that wrote nothing
+   * `const code = files.find((file) => file.path === '/src/gen/pet.ts')?.text`
    */
-  storage: Storage
+  files: Array<GeneratedFile>
   /**
    * Diagnostics collected during the build: error/warning/info problems plus a
    * `performance` diagnostic per plugin. The end-of-run summary derives its failure counts
@@ -635,11 +616,11 @@ export type KubbFilesProcessingUpdateContext = {
 }
 
 export type KubbFileProcessedContext = {
-  /** The file that was just parsed and handed to the storage. */
+  /** The file that was just printed. */
   file: FileNode
-  /** The parsed content handed to the storage, before it trims the content or an output pass such as a formatter rewrites it. */
+  /** The printed content, before the write trims it or an output pass such as a formatter rewrites it. */
   source: string
-  /** What the storage held at `file.path` before the write, or `null` when the path was missing or `output.clean` emptied its folder. */
+  /** What `file.path` held before the write. `null` when the path was missing, `output.clean` emptied its folder, or `output.write` is `false`. */
   stored?: string | null
 }
 
@@ -649,7 +630,7 @@ export type KubbFilesProcessingEndContext = {
    */
   files: Array<FileNode>
   /**
-   * Paths of the files the storage already held with the same content, so they were not written.
+   * Paths of the files that already held the same content, so they were not written.
    */
   unchanged: Array<string>
 }
@@ -724,6 +705,20 @@ export type PossibleConfig<TCliOptions = undefined> =
   | ((...args: [TCliOptions] extends [undefined] ? [] : [TCliOptions]) => PossiblePromise<Config | Array<Config>>)
 
 /**
+ * A file a build generated. `text` is the source Kubb printed for it, set only when `output.write`
+ * is `false`: a written file is read from `path`, where a formatter may have rewritten it.
+ *
+ * @example
+ * ```ts
+ * const { files } = await createKubb({ ...config, output: { ...config.output, write: false } }).generate()
+ * for (const { path, text } of files) console.log(path, text?.length)
+ * ```
+ */
+export type GeneratedFile = FileNode & {
+  text?: string
+}
+
+/**
  * Full output produced by a successful or failed build.
  */
 export type BuildOutput = {
@@ -735,9 +730,9 @@ export type BuildOutput = {
    */
   diagnostics: Array<Diagnostic>
   /**
-   * All files generated during this build.
+   * All files generated during this build. Each carries its printed `text` when `output.write` is `false`.
    */
-  files: Array<FileNode>
+  files: Array<GeneratedFile>
   /**
    * The parsed spec the build generated from, `null` when there was none to parse.
    */
@@ -749,12 +744,4 @@ export type BuildOutput = {
    * `undefined` when the adapter does not track them or nothing was parsed.
    */
   sources?: Array<string>
-  /**
-   * The configured `Storage` backend, for reading back a generated file's final content.
-   * Use `files` to list what this build produced.
-   *
-   * @example Read a generated file
-   * `const code = await buildOutput.storage.readItem('/src/gen/pet.ts')`
-   */
-  storage: Storage
 }

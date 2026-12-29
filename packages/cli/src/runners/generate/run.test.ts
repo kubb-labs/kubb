@@ -8,12 +8,10 @@ import {
   type Config,
   defineExtension,
   Diagnostics,
-  fsStorage,
   Harness,
   Hookable,
   Kubb,
   type KubbHooks,
-  memoryStorage,
   type PostGenerateCommand,
   resolveMeta,
   type UserConfig,
@@ -324,11 +322,10 @@ describe('shared schemas', () => {
           paths: {},
           components: { schemas: { Name: { type: 'string' }, Pet: { type: 'object', properties: { name: { $ref: ref } } } } },
         },
-        output: { path: `./gen/${name}`, format: false, lint: false },
+        output: { path: `./gen/${name}`, write: false, format: false, lint: false },
         shared: { path: './gen/common' },
         adapter: adapterOas(),
         plugins: [],
-        storage: memoryStorage(),
       }) satisfies UserConfig as unknown as Config
 
     const lines = await bootstrap({ configs: [withRef('pets', '#/components/schemas/Name'), withRef('shop', '#/components/schemas/Missing')] })
@@ -341,36 +338,42 @@ describe('shared schemas', () => {
     [true, null],
     [false, 'stale'],
   ])('empties the shared directory once, before the first config that writes to it, when a later config sets output.clean: %s', async (clean, expected) => {
-    const storage = memoryStorage()
-    const shared = (file: string) => join(process.cwd(), 'gen', 'common', file)
-    await storage.writeItem(shared('stale.ts'), 'stale')
+    const root = mkdtempSync(join(tmpdir(), 'kubb-cli-shared-'))
+    const shared = (file: string) => join(root, 'gen', 'common', file)
+    const readShared = (file: string) => (existsSync(shared(file)) ? readFileSync(shared(file), 'utf8') : null)
+    mkdirSync(join(root, 'gen', 'common'), { recursive: true })
+    writeFileSync(shared('stale.ts'), 'stale')
     // Writes into the shared directory after the first config's clean, so a second clean would remove it.
     const writesShared = defineExtension({
       kind: 'plugin',
       meta: { name: 'writes-shared' },
       hooks: {
-        async 'kubb:build:end'() {
-          await storage.writeItem(shared('animals.ts'), 'animals')
+        'kubb:build:end'() {
+          mkdirSync(join(root, 'gen', 'common'), { recursive: true })
+          writeFileSync(shared('animals.ts'), 'animals')
         },
       },
     })()
     const configs = ['animals', 'fruits'].map(
       (name, index) =>
         ({
-          root: process.cwd(),
+          root,
           input: { openapi: '3.0.3', info: { title: name, version: '1' }, paths: {} },
           output: { path: `./gen/${name}`, clean: clean && index === 1, format: false, lint: false },
           shared: { path: './gen/common' },
           adapter: adapterOas(),
           plugins: index === 0 ? [writesShared] : [],
-          storage,
         }) satisfies UserConfig as unknown as Config,
     )
 
-    await bootstrap({ configs })
+    try {
+      await bootstrap({ configs })
 
-    expect(await storage.readItem(shared('stale.ts'))).toBe(expected)
-    expect(await storage.readItem(shared('animals.ts'))).toBe('animals')
+      expect(readShared('stale.ts')).toBe(expected)
+      expect(readShared('animals.ts')).toBe('animals')
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
   })
 })
 
@@ -392,10 +395,9 @@ describe('telemetry', () => {
           paths: {},
           components: { schemas: { Pet: { type: 'object', properties: { name: { $ref: ref } } } } },
         },
-        output: { path: `./gen/${name}`, format: false, lint: false },
+        output: { path: `./gen/${name}`, write: false, format: false, lint: false },
         adapter: adapterOas(),
         plugins: [defineExtension({ kind: 'plugin', meta: { name: `plugin-${name}` }, hooks: {} })()],
-        storage: memoryStorage(),
       }) satisfies UserConfig as unknown as Config
 
     await bootstrap({ configs: [spec('pets', '#/components/schemas/Pet'), spec('shop', '#/components/schemas/Missing')] })
@@ -428,10 +430,9 @@ describe('generate', () => {
     ({
       root: process.cwd(),
       input: { openapi: '3.0.3', info: { title: 'pets', version: '1' }, paths: {} },
-      output: { path: './gen/pets', format: false, lint: false, ...output },
+      output: { path: './gen/pets', write: false, format: false, lint: false, ...output },
       adapter: adapterOas(),
       plugins: [],
-      storage: memoryStorage(),
     }) satisfies UserConfig as unknown as Config
   // An unknown formatter fails the config before `kubb:generation:end`.
   const invalid = () => config({ format: 'unknown' as never })
@@ -473,7 +474,6 @@ describe('output passes', () => {
       output: { path: './gen', format: false, lint: false, postGenerate },
       adapter: adapterOas(),
       plugins: [],
-      storage: fsStorage(),
     } satisfies UserConfig
 
     return config as unknown as Config
@@ -508,7 +508,7 @@ describe('check', () => {
     }
   })
 
-  // Unformatted on purpose: oxfmt rewrites both files, so the bytes on disk differ from what Kubb hands to the storage.
+  // Unformatted on purpose: oxfmt rewrites both files, so the bytes on disk differ from what Kubb printed.
   const writesFiles = defineExtension({
     kind: 'plugin',
     meta: { name: 'writes-files' },
@@ -879,12 +879,12 @@ describe('check', () => {
     expect(lines.at(-1)).toBe('exit 2')
   })
 
-  it('exits 2 and writes nothing for a storage other than fs', async () => {
+  it('exits 2 and writes nothing for a config that sets output.write to false', async () => {
     const { config, root } = project()
 
-    const lines = await bootstrap({ configs: [{ ...config, storage: memoryStorage() } as Config], check: true })
+    const lines = await bootstrap({ configs: [{ ...config, output: { ...config.output, write: false } } as Config], check: true })
 
-    expect(lines.some((line) => line.includes('--check compares files on disk, but this config uses the "memory" storage.'))).toBe(true)
+    expect(lines.some((line) => line.includes('--check compares files on disk, but this config sets `output.write` to `false`.'))).toBe(true)
     expect(lines.at(-1)).toBe('exit 2')
     expect(readdirSync(root)).toStrictEqual([])
   })

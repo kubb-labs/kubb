@@ -1,5 +1,5 @@
 import { ast } from '@kubb/ast'
-import { type Config, Diagnostics, Driver, Hookable, type KubbHooks, memoryStorage, type Plugin } from '@kubb/core'
+import { type Config, Diagnostics, Driver, Hookable, type KubbHooks, type Plugin } from '@kubb/core'
 import { createMockedAdapter } from '@kubb/core/mocks'
 import { describe, expect, it } from 'vitest'
 import { readResolver } from './resolver/registry.ts'
@@ -13,10 +13,9 @@ async function build(...plugins: Array<Plugin>) {
   const config: Config = {
     root: '.',
     input: './petStore.yaml',
-    output: { path: './gen' },
+    output: { path: './gen', write: false },
     adapter: createMockedAdapter({ parse: async () => ({ node: ast.factory.createInput({ schemas, operations: [], meta: {} }), document: null }) }),
     plugins,
-    storage: memoryStorage(),
   }
   const driver = new Driver(config, { hooks: new Hookable<KubbHooks>() })
   await driver.setup()

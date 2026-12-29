@@ -45,6 +45,7 @@ export {
   type FileChangeTracker,
   fingerprintFile,
   forEachChangedFile,
+  outputReader,
   type TrackedGeneration,
 } from './fileChanges.ts'
 export { generationFailure, hashOf, relativeStoragePath } from './generation.ts'

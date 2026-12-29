@@ -87,12 +87,12 @@ export default defineConfig([
 | ------------------------------- | ---------------------------------------------------------------------- | ---- |
 | `input`, `output.path`          | None. Required (`input` only with an adapter).                         |      |
 | `output.clean`, `output.barrel` | `false`                                                                |      |
+| `output.write`                  | `true`                                                                 | Yes  |
 | `output.format`, `output.lint`  | `false`                                                                | Yes  |
 | `output.defaultBanner`          | `'simple'`                                                             | Yes  |
 | `output.extension`              | `{ '.ts': '' }`                                                        | Yes  |
 | `plugins`                       | `pluginBarrel()`, appended when missing                                |      |
 | `adapter`                       | `adapterOas()`                                                         |      |
-| `storage`                       | `fsStorage()`                                                          | Yes  |
 | `root`                          | The config file's folder, or the folder above `.config/` or `configs/` | Yes  |
 
 ## Top-level options
@@ -143,6 +143,22 @@ Empties `output.path`, and the [`shared`](#shared) directory when set, before ge
 
 > [!WARNING]
 > Use `clean: true` only on a generated-code folder. Kubb stops with [`KUBB_CLEAN_ROOT`](/docs/6.x/reference/diagnostics#kubb-clean-root) when `output.path` is the project root or a parent of it.
+:::
+
+#### `output.write`
+
+:::field{type="boolean"}
+Writes the generated files to disk. Default: `true`.
+
+With `false`, Kubb touches no file: it skips `output.clean` and [`kubb-lock.json`](/docs/6.x/reference/commands/generate#kubb-lock). It also skips `output.format`, `output.lint`, and `output.postGenerate` when set, and reports [`KUBB_OUTPUT_PASSES_SKIPPED`](/docs/6.x/reference/diagnostics#kubb-output-passes-skipped). Each file in the result of [`createKubb`](/docs/6.x/reference/kit/engine#buildoutput-fields) then carries its printed source as `text`, for a test or for code that sends the output somewhere else.
+
+```typescript
+import { createKubb } from 'kubb'
+
+const { files } = await createKubb({ input: './petStore.yaml', output: { path: './gen', write: false } }).build()
+
+console.log(files[0]?.text)
+```
 :::
 
 #### `output.format`
@@ -235,12 +251,6 @@ The plugins to run, in dependency order. A missing required dependency fails wit
 
 :::field{type="Adapter"}
 Turns the input into Kubb's AST. For options, such as `adapterOas({ validate: true })`, install and import `@kubb/adapter-oas`, which `kubb` does not re-export. See the [adapter options](/extensions/kubb-labs/adapter-oas/options). Default: `adapterOas()`, the [OpenAPI adapter](/extensions/kubb-labs/adapter-oas) bundled with `kubb`.
-:::
-
-### `storage`
-
-:::field{type="Storage"}
-Where generated files go, such as `memoryStorage()` from `kubb/kit`. See [Storage](/docs/6.x/introduction/architecture#storage) for a custom backend. Default: `fsStorage()`, which writes to disk.
 :::
 
 ### `root`

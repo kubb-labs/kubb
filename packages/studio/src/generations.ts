@@ -2,10 +2,11 @@ import { randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { relative, resolve } from 'node:path'
 import process from 'node:process'
-import { inParallel, isPathInside, isRealPathInside } from '@internals/utils'
+import { inParallel, isPathInside, isRealPathInside, listAllFiles, readIfExists } from '@internals/utils'
 import { generationFailure, hashOf, relativeStoragePath } from '@internals/shared'
 import type { InputNode } from '@kubb/ast'
-import { type Config, fsStorage, getInputKind, type Harness, Hookable, Kubb, type KubbHooks, type Storage } from '@kubb/core'
+import { type Config, getInputKind, type Harness, Hookable, Kubb, type KubbHooks } from '@kubb/core'
+import type { CacheStorage } from './cacheStorage.ts'
 import { createCodeIndexer } from './codeIndex.ts'
 import { type CodeIndex, type FilePage, type ReadFilesResult } from './protocol.ts'
 
@@ -14,9 +15,10 @@ const MB = 1024 * 1024
 const INDEX_KEY = 'studio/generations.json'
 
 /**
- * Files a run produced, or the output directory held, keyed by path relative to `root`.
+ * Files a run produced, or the output directory held, keyed by path relative to the project root.
+ * `read` returns the content of one of `paths`, or `null` when it has none.
  */
-export type SourceFiles = { storage: Storage; root: string; paths: Set<string> }
+export type SourceFiles = { read: (path: string) => Promise<string | null>; paths: Set<string> }
 
 /**
  * A set as kept in the store.
@@ -70,6 +72,8 @@ export function withoutExec(config: Config): Config {
  * Generates the config at `only` and returns the files it produced. It shares schemas with the other `configs` that set
  * the same `shared.path`. The formatter, the linter, and `output.postGenerate` only run with `allowExec`. Throws when
  * any plugin reports an error.
+ *
+ * A config that sets `output.write` to `false` leaves the disk alone: its files are read from the text Kubb printed.
  */
 export async function generate({
   configs,
@@ -106,12 +110,11 @@ export async function generate({
   if (result.error) throw result.error
   if (!result.success) throw generationFailure(result.diagnostics)
 
-  // The instance's config carries the defaults, such as the fs storage a config loaded by the CLI leaves unset.
-  const { storage, root } = result.kubb.config
+  const { root } = result.kubb.config
+  const texts = new Map(result.files.map((file) => [relativeStoragePath({ root, filePath: file.path }), file.text ?? null]))
   return {
-    storage,
-    root,
-    paths: new Set(result.files.map((file) => relativeStoragePath({ root, filePath: file.path }))),
+    read: result.kubb.config.output.write === false ? async (path) => texts.get(path) ?? null : (path) => readIfExists(resolve(root, path)),
+    paths: new Set(texts.keys()),
     input: result.input,
     document: result.document,
     ...(indexer && {
@@ -144,14 +147,13 @@ export async function listDisk({ root, outputPath, maxFiles }: { root: string; o
   const outputDir = resolve(root, outputPath)
   if (outputDir === resolve(root) || !isPathInside(outputDir, root)) return undefined
 
-  const storage = fsStorage()
-  const keys = await storage.readKeys(outputDir)
+  const keys = await listAllFiles(outputDir)
   if (keys.length > maxFiles) return undefined
 
   const paths = keys
     .filter((key) => !key.split('/').includes('node_modules'))
     .map((key) => relative(resolve(root), resolve(outputDir, key)).replaceAll('\\', '/'))
-  return { storage, root, paths: new Set(paths) }
+  return { read: (path) => readIfExists(resolve(root, path)), paths: new Set(paths) }
 }
 
 function serializeInput(input: InputNode): string | null {
@@ -173,7 +175,7 @@ function serializeDocument(document: object): string | null {
 }
 
 export type GenerationStoreOptions = {
-  storage: Storage
+  storage: CacheStorage
   maxCount: number
   maxMb: number
 }
@@ -211,7 +213,7 @@ function parseIndex(stored: string | null): { kept: Array<KeptGeneration>; stale
  * ```
  */
 export class GenerationStore {
-  readonly #storage: Storage
+  readonly #storage: CacheStorage
   readonly #maxCount: number
   readonly #maxMb: number
   #index: Array<KeptGeneration> | undefined
@@ -248,7 +250,7 @@ export class GenerationStore {
       run: async (path) => {
         // Output outside the root would land outside the store too.
         if (path.split('/').includes('..')) return
-        const content = await files.storage.readItem(resolve(files.root, path))
+        const content = await files.read(path)
         if (content === null) return
         hashes[path] = hashOf(content)
         bytes += Buffer.byteLength(content)

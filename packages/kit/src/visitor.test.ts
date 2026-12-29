@@ -1,5 +1,5 @@
 import { ast, type OperationNode, type Printer, type PrinterFactoryOptions, type SchemaNode } from '@kubb/ast'
-import { type Config, Hookable, Driver, type KubbHooks, memoryStorage, type Plugin } from '@kubb/core'
+import { type Config, Hookable, Driver, type KubbHooks, type Plugin } from '@kubb/core'
 import { createMockedAdapter } from '@kubb/core/mocks'
 import { describe, expect, it, vi } from 'vitest'
 import { Code, File, Schema } from '@kubb/renderer-jsx'
@@ -44,10 +44,9 @@ async function build(plugins: Array<Plugin>, meta?: Parameters<typeof adapter>[0
   const config: Config = {
     root: '.',
     input: './petStore.yaml',
-    output: { path: './gen' },
+    output: { path: './gen', write: false },
     adapter: adapter(meta),
     plugins,
-    storage: memoryStorage(),
   }
   const driver = new Driver(config, { hooks: new Hookable<KubbHooks>() })
   await driver.setup()

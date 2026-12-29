@@ -132,9 +132,9 @@ function isTypeScript(file: FileNode): boolean {
   return TYPESCRIPT_EXTNAMES.includes(file.extname)
 }
 
-/** The position of each name declared at the top level of `text`, as the storage writes it. */
+/** The position of each name declared at the top level of `text`, as Kubb writes it. */
 function findPositions(text: string): (name: string) => { line: number; column: number } | undefined {
-  // The storage trims leading whitespace before it writes, so positions are counted in the trimmed text.
+  // The write trims leading whitespace, so positions are counted in the trimmed text.
   const written = text.trimStart()
   const found = findDeclarations(written)
   if (!found.length) return () => undefined

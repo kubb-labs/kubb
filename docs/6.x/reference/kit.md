@@ -1,7 +1,7 @@
 ---
 layout: doc
 title: Kit API - Build Kubb plugins and adapters
-description: 'The kubb/kit reference for extension authors: extensions, templates, resolvers, AST, JSX, storage, engine, hooks, and the casing helpers.'
+description: 'The kubb/kit reference for extension authors: extensions, templates, resolvers, AST, JSX, engine, hooks, and the casing helpers.'
 outline:
   - 2
   - 3
@@ -13,11 +13,11 @@ navigation:
 
 # Kit API
 
-`kubb/kit` ships with `kubb` and holds the APIs for writing extensions and storage backends. Import `createKubb` from `kubb`, the JSX components from `kubb/jsx`, and everything else from `kubb/kit`.
+`kubb/kit` ships with `kubb` and holds the APIs for writing extensions. Import `createKubb` from `kubb`, the JSX components from `kubb/jsx`, and everything else from `kubb/kit`.
 
 ## Parts of the kit
 
-An adapter reads the spec into the AST, templates turn it into files, a resolver names them, Kubb prints them as TypeScript, and storage writes them.
+An adapter reads the spec into the AST, templates turn it into files, a resolver names them, and Kubb prints them as TypeScript and writes them.
 
 | Part                                                     | Entry points                                         |
 | -------------------------------------------------------- | ---------------------------------------------------- |
@@ -27,7 +27,6 @@ An adapter reads the spec into the AST, templates turn it into files, a resolver
 | [Resolvers](/docs/6.x/reference/kit/resolvers)           | `createResolver`, `Resolver`                         |
 | [AST](/docs/6.x/reference/kit/ast)                       | `ast`, `definePrinter`, `defineMacro`                |
 | [JSX](/docs/6.x/reference/jsx)                           | `File`, `Code`, `Function`, `Type`                   |
-| [Storage](/docs/6.x/reference/kit/storage)               | `defineStorage`, `fsStorage`, `memoryStorage`        |
 | [Engine](/docs/6.x/reference/kit/engine)                 | `createKubb`, `Diagnostics`                          |
 | [Lifecycle hooks](/docs/6.x/reference/kit/hooks)         | `KubbHooks`, `Hookable`                              |
 | [Context](/docs/6.x/reference/kit/context)               | `ctx`, `KitSetupContext`, `KitVisitContext`          |

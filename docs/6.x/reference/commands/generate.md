@@ -61,7 +61,7 @@ In an interactive terminal, Kubb ends with warnings, the next step, and a summar
 ```
 
 - `unchanged` counts files whose content did not change, also when `output.clean` rewrites the folder. `via kubb-lock.json` counts those that match only through [`kubb-lock.json`](#kubb-lock), such as formatted files.
-- `added`, `modified`, and `deleted` compare with the disk before the run. Only kinds that happened appear, and custom storage drivers leave the line out.
+- `added`, `modified`, and `deleted` compare with the disk before the run. Only kinds that happened appear, and a config with `output.write: false` leaves the line out.
 - `+312 −47` counts lines by content, so a line moved inside a file counts as neither.
 - With `--dry-run`, the verdict starts with `◇ Dry run:`, counts the files that would change, and ends with "Nothing was written."
 
@@ -115,7 +115,7 @@ A file is up to date when it holds the generated text, or when [`kubb-lock.json`
 - A `deleted` file is one Kubb no longer generates, shown only with [`output.clean`](/docs/6.x/reference/configuration#outputclean).
 - Warnings, such as a missing `kubb-lock.json`, come before the verdict. In plain output, the first line holds it: `✗ kubb generate --check: 3 files out of date · 412ms`.
 - It cannot run with `--watch`. With `--dry-run`, it behaves like `--check` alone.
-- The config must use the default `fs` storage.
+- The config must not set [`output.write`](/docs/6.x/reference/configuration#outputwrite) to `false`.
 - With `output.format`, `output.lint`, or `output.postGenerate`, line counts compare the disk with the code before those steps, so they can exceed what a run would write.
 - A new formatter version or config does not fail the check. Run `kubb generate --force` after changing one.
 
@@ -140,7 +140,7 @@ When nothing it reads changed since the last run, `kubb generate` skips the buil
 - The versions of Kubb, of each dependency that depends on Kubb or ships a `kubb-extension.json`, and of the tools set in `output.format` and `output.lint`. Kubb reads them from each `package.json` from `root` up to the workspace root: the first folder with a `pnpm-workspace.yaml`, a `.git`, or a `package.json` that sets `workspaces`.
 - Every generated file on disk.
 
-Kubb always generates for a URL or git input, a spec that references a URL, an adapter that does not list the files it read, no `package.json` in or above `root`, `output.postGenerate`, a storage other than `fs`, or `--watch`, `--check`, or `--dry-run`. Such a run still skips `output.format` and `output.lint` when nothing changed, unless `--force` is passed.
+Kubb always generates for a URL or git input, a spec that references a URL, an adapter that does not list the files it read, no `package.json` in or above `root`, `output.postGenerate`, `output.write: false`, or `--watch`, `--check`, or `--dry-run`. Such a run still skips `output.format` and `output.lint` when nothing changed, unless `--force` is passed.
 
 > [!WARNING]
 > Kubb misses changes to files the config imports, such as a helper module or a local plugin under the same version, to formatter or linter config files, and to a value a config function captured, such as a macro's argument. Run `kubb generate --force` after editing one.

@@ -343,9 +343,9 @@ The spec fails OpenAPI schema validation, so output can be wrong. `kubb generate
 
 ### KUBB_OUTPUT_PASSES_SKIPPED {#kubb-output-passes-skipped}
 
-`output.format`, `output.lint`, or `output.postGenerate` is set, but the `storage` is not named `fs`, so Kubb skips those passes and the output manifest.
+`output.format`, `output.lint`, or `output.postGenerate` is set, but [`output.write`](/docs/6.x/reference/configuration#outputwrite) is `false`, so no file is on disk for them. Kubb skips those passes and `kubb-lock.json`.
 
-**Fix:** Run the tools after the build, or remove them. A storage writing `output.path` to disk can be named `fs`.
+**Fix:** Remove the passes, or run the tools yourself on the files you write from the result. Remove `output.write: false` to let Kubb write the files and run them.
 
 ### KUBB_OUTSIDE_OUTPUT {#kubb-outside-output}
 

@@ -14,7 +14,6 @@ import {
   LOCKFILE_NAME,
   type KubbHooks,
   logLevel as logLevelMap,
-  memoryStorage,
 } from '@kubb/core'
 import { version } from '../../../package.json'
 import { type RunResult, type TelemetryStep, trackRun } from '../../telemetry.ts'
@@ -44,9 +43,8 @@ function toRunConfig({ config, input, dryRun }: { config: Config; input?: string
   return {
     ...config,
     input: input ?? config.input,
-    // Dry-run never touches disk, regardless of the config's own storage driver.
-    storage: dryRun ? memoryStorage() : config.storage,
-    output: dryRun ? { ...config.output, format: false, lint: false, postGenerate: [] } : config.output,
+    // A dry run never touches the disk, so there is nothing for the output passes to run over.
+    output: dryRun ? { ...config.output, write: false, format: false, lint: false, postGenerate: [] } : config.output,
   }
 }
 
