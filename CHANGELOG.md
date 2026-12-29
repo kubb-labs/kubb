@@ -1,5 +1,118 @@
 # Changelog
 
+## v5.45.2 — Dec 29, 2026
+
+### @kubb/ast
+
+#### Bug Fixes
+
+- Print TypeScript and TSX in `@kubb/core`, so a config no longer needs `parsers`.
+  
+  - Deprecate `parsers` and `@kubb/parser-ts`. A config that sets them still builds, with a `KUBB_DEPRECATED` warning.
+  - Move the `extension` option of `parserTs` to `output.extension`.
+  
+  ```diff
+  - parsers: [parserTs({ extension: { '.ts': '.js' } })],
+  - output: { path: './src/gen' },
+  + output: { path: './src/gen', extension: { '.ts': '.js' } },
+  ``` ([#5125](https://github.com/kubb-labs/kubb/pull/5125), [`ae2081d`](https://github.com/kubb-labs/kubb/commit/ae2081d47692913aa1f47ff20f396de0cf30a728))
+
+### @kubb/cli
+
+#### Bug Fixes
+
+- Print TypeScript and TSX in `@kubb/core`, so a config no longer needs `parsers`.
+  
+  - Deprecate `parsers` and `@kubb/parser-ts`. A config that sets them still builds, with a `KUBB_DEPRECATED` warning.
+  - Move the `extension` option of `parserTs` to `output.extension`.
+  
+  ```diff
+  - parsers: [parserTs({ extension: { '.ts': '.js' } })],
+  - output: { path: './src/gen' },
+  + output: { path: './src/gen', extension: { '.ts': '.js' } },
+  ``` ([#5125](https://github.com/kubb-labs/kubb/pull/5125), [`ae2081d`](https://github.com/kubb-labs/kubb/commit/ae2081d47692913aa1f47ff20f396de0cf30a728))
+
+### @kubb/core
+
+#### Bug Fixes
+
+- Print TypeScript and TSX in `@kubb/core`, so a config no longer needs `parsers`.
+  
+  - Deprecate `parsers` and `@kubb/parser-ts`. A config that sets them still builds, with a `KUBB_DEPRECATED` warning.
+  - Move the `extension` option of `parserTs` to `output.extension`.
+  
+  ```diff
+  - parsers: [parserTs({ extension: { '.ts': '.js' } })],
+  - output: { path: './src/gen' },
+  + output: { path: './src/gen', extension: { '.ts': '.js' } },
+  ``` ([#5125](https://github.com/kubb-labs/kubb/pull/5125), [`ae2081d`](https://github.com/kubb-labs/kubb/commit/ae2081d47692913aa1f47ff20f396de0cf30a728))
+
+### @kubb/kit
+
+#### Bug Fixes
+
+- Print TypeScript and TSX in `@kubb/core`, so a config no longer needs `parsers`.
+  
+  - Deprecate `parsers` and `@kubb/parser-ts`. A config that sets them still builds, with a `KUBB_DEPRECATED` warning.
+  - Move the `extension` option of `parserTs` to `output.extension`.
+  
+  ```diff
+  - parsers: [parserTs({ extension: { '.ts': '.js' } })],
+  - output: { path: './src/gen' },
+  + output: { path: './src/gen', extension: { '.ts': '.js' } },
+  ``` ([#5125](https://github.com/kubb-labs/kubb/pull/5125), [`ae2081d`](https://github.com/kubb-labs/kubb/commit/ae2081d47692913aa1f47ff20f396de0cf30a728))
+
+### @kubb/studio
+
+#### Bug Fixes
+
+- Print TypeScript and TSX in `@kubb/core`, so a config no longer needs `parsers`.
+  
+  - Deprecate `parsers` and `@kubb/parser-ts`. A config that sets them still builds, with a `KUBB_DEPRECATED` warning.
+  - Move the `extension` option of `parserTs` to `output.extension`.
+  
+  ```diff
+  - parsers: [parserTs({ extension: { '.ts': '.js' } })],
+  - output: { path: './src/gen' },
+  + output: { path: './src/gen', extension: { '.ts': '.js' } },
+  ``` ([#5125](https://github.com/kubb-labs/kubb/pull/5125), [`ae2081d`](https://github.com/kubb-labs/kubb/commit/ae2081d47692913aa1f47ff20f396de0cf30a728))
+
+### kubb
+
+#### Bug Fixes
+
+- Print TypeScript and TSX in `@kubb/core`, so a config no longer needs `parsers`.
+  
+  - Deprecate `parsers` and `@kubb/parser-ts`. A config that sets them still builds, with a `KUBB_DEPRECATED` warning.
+  - Move the `extension` option of `parserTs` to `output.extension`.
+  
+  ```diff
+  - parsers: [parserTs({ extension: { '.ts': '.js' } })],
+  - output: { path: './src/gen' },
+  + output: { path: './src/gen', extension: { '.ts': '.js' } },
+  ``` ([#5125](https://github.com/kubb-labs/kubb/pull/5125), [`ae2081d`](https://github.com/kubb-labs/kubb/commit/ae2081d47692913aa1f47ff20f396de0cf30a728))
+
+### unplugin-kubb
+
+#### Bug Fixes
+
+- Print TypeScript and TSX in `@kubb/core`, so a config no longer needs `parsers`.
+  
+  - Deprecate `parsers` and `@kubb/parser-ts`. A config that sets them still builds, with a `KUBB_DEPRECATED` warning.
+  - Move the `extension` option of `parserTs` to `output.extension`.
+  
+  ```diff
+  - parsers: [parserTs({ extension: { '.ts': '.js' } })],
+  - output: { path: './src/gen' },
+  + output: { path: './src/gen', extension: { '.ts': '.js' } },
+  ``` ([#5125](https://github.com/kubb-labs/kubb/pull/5125), [`ae2081d`](https://github.com/kubb-labs/kubb/commit/ae2081d47692913aa1f47ff20f396de0cf30a728))
+
+### Contributors
+
+Thanks to everyone who contributed to this release:
+
+[@stijnvanhulle](https://github.com/stijnvanhulle)
+
 ## v5.45.1 — Dec 28, 2026
 
 ### @kubb/build
