@@ -43,6 +43,8 @@ const env = [
   'NPM_CONFIG_INCLUDE=dev',
   'NPM_CONFIG_REGISTRY=http://localhost:7002/',
   'NPM_CONFIG_UPDATE_NOTIFIER=false',
+  // Kubb v6 has only the registry at kubb.dev, so registry.mjs hands that request to port 7001. v5 takes the address.
+  'NODE_OPTIONS=--import=/opt/kubb/project/registry.mjs',
   'KUBB_REGISTRY=http://localhost:7001/registry',
   'KUBB_DISABLE_TELEMETRY=1',
 ].join(' ')

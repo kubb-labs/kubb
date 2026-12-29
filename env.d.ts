@@ -30,10 +30,6 @@ declare global {
        */
       KUBB_HOME?: string
       /**
-       * Registry base URL. Defaults to `https://kubb.dev/registry`.
-       */
-      KUBB_REGISTRY?: string
-      /**
        * Organization CI API key for `kubb studio build`.
        */
       KUBB_TOKEN?: string

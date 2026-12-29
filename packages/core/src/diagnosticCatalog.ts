@@ -298,14 +298,14 @@ const diagnosticCatalog = {
   insecureUrl: {
     code: 'KUBB_INSECURE_URL',
     title: 'Insecure URL',
-    cause: 'A URL that Kubb sends credentials to or installs packages from uses plain `http://` on a host that is not this machine, or has no usable hostname.',
+    cause: 'A URL that Kubb sends credentials to uses plain `http://` on a host that is not this machine, or has no usable hostname.',
     fix: 'Use an `https://` URL. Plain `http://` works only for `localhost`, `127.0.0.1`, or `[::1]`.',
   },
   registryFailed: {
     code: 'KUBB_REGISTRY_FAILED',
     title: 'Registry failed',
     cause: 'The extension registry answered with no usable list of extensions.',
-    fix: 'Check that `KUBB_REGISTRY` points at a Kubb registry, or unset it to use https://kubb.dev/registry.',
+    fix: 'Try again later, and check that https://kubb.dev/registry/index.json opens on your network.',
   },
   moduleNotFound: {
     code: 'KUBB_MODULE_NOT_FOUND',

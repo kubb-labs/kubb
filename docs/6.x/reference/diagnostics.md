@@ -133,7 +133,7 @@ A URL `input`, `$ref` URL, or the registry never answered, due to the cause the 
 
 ### KUBB_INSECURE_URL {#kubb-insecure-url}
 
-A URL that gets credentials or installs packages uses `http://` to another machine, or an IP address instead of a hostname.
+A URL that gets credentials uses `http://` to another machine, or an IP address instead of a hostname.
 
 **Fix:** Use `https://`. `http://` works only for `localhost`, `127.0.0.1`, or `[::1]`.
 
@@ -247,7 +247,7 @@ A `$ref` points at a missing definition, or an unreadable file or URL. Inside an
 
 The registry returned no usable list.
 
-**Fix:** Point `KUBB_REGISTRY` at a Kubb registry, or unset it.
+**Fix:** Try again later, and check that `https://kubb.dev/registry/index.json` opens on your network.
 
 ### KUBB_RENDER_FAILED {#kubb-render-failed}
 
