@@ -3,9 +3,9 @@ import { type Config, Diagnostics, type KubbPluginSetupContext, type Memo } from
 import { describe, expect, it } from 'vitest'
 import type { FileContext } from './file.ts'
 import { type From, type FromResolver, resolveFrom } from './from.ts'
+import { pluginRecords } from './record.ts'
 import { readResolver, registerProvided } from './resolver/registry.ts'
 import { Resolver } from './resolver/resolver.ts'
-import { slot } from './slot.ts'
 
 function createMemo(): Memo {
   const store = new Map<string, unknown>()
@@ -149,7 +149,7 @@ describe('from', () => {
       },
     })
     const base = createContext()
-    base.memo.set(slot.templates('plugin-hooks'), [{ name: 'hooks', kind: 'Operation', render: () => null }])
+    pluginRecords(base.memo).set('plugin-hooks', { resolver: hooks, templates: [{ name: 'hooks', kind: 'Operation', render: () => null }] })
     const ctx = {
       ...base,
       getResolver: (name: string) => (name === 'plugin-hooks' ? hooks : base.getResolver(name as never)),
@@ -176,7 +176,7 @@ describe('from', () => {
 
     provideIn(ctx, 'plugin-zod', () => zodTypes, { priority: 1 })
     expect(fromIn(ctx, 'types').resolver.name('Point').import).toMatchObject({ path: '/root/src/gen/zod/point.ts' })
-    expect(readResolver({ name: 'types', memo: ctx.memo })).toBe(zodTypes)
+    expect(readResolver({ name: 'types', ctx })).toBe(zodTypes)
   })
 
   it('builds a provided resolver once and names its files with it', () => {
@@ -189,7 +189,7 @@ describe('from', () => {
     })
 
     expect(fromIn(ctx, 'types').resolver.name('Point').import).toMatchObject({ path: '/root/src/gen/zod/types.ts' })
-    expect(readResolver({ name: 'types', memo: ctx.memo })).toBe(readResolver({ name: 'types', memo: ctx.memo }))
+    expect(readResolver({ name: 'types', ctx })).toBe(readResolver({ name: 'types', ctx }))
     expect(calls).toBe(1)
   })
 

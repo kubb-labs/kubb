@@ -2,7 +2,7 @@ import { ast } from '@kubb/ast'
 import { type Config, Diagnostics, type Memo } from '@kubb/core'
 import { describe, expect, it } from 'vitest'
 import { type FileContext, resolveFile, resolveLocation } from './file.ts'
-import { slot } from './slot.ts'
+import { pluginRecords } from './record.ts'
 import { Resolver } from './resolver/resolver.ts'
 
 function createMemo(): Memo {
@@ -67,8 +67,9 @@ describe('file', () => {
   })
 
   it('keeps the operation name for a plugin without schema generators, by its plugin name rather than its resolver name', () => {
-    const ctx = createContext({ plugin: { name: 'plugin-fetch' } as FileContext['plugin'], resolver: new Resolver({ pluginName: 'plugin-client' }) })
-    ctx.memo.set(slot.templates('plugin-fetch'), [{ name: 'client', kind: 'Operation', render: () => null }])
+    const resolver = new Resolver({ pluginName: 'plugin-client' })
+    const ctx = createContext({ plugin: { name: 'plugin-fetch' } as FileContext['plugin'], resolver })
+    pluginRecords(ctx.memo).set('plugin-fetch', { resolver, templates: [{ name: 'client', kind: 'Operation', render: () => null }] })
 
     expect(resolveFile(ctx, pointOperation).baseName).toBe('point.ts')
   })

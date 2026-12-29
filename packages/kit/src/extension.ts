@@ -1,5 +1,5 @@
 import type { PossiblePromise } from '@internals/utils'
-import type { Macro, OperationNode, SchemaNode } from '@kubb/ast'
+import type { Macro } from '@kubb/ast'
 import {
   type AdapterFactory,
   type AdapterType,
@@ -11,12 +11,11 @@ import {
   type PluginFactory,
   type PluginType,
   type PluginVisitContext,
-  type PluginVisitHooks,
 } from '@kubb/core'
 import { type AdapterDefinition, createSpecAdapter } from './adapter/specAdapter.ts'
-import { type PluginParts, registerParts } from './setup.ts'
+import { type PluginParts, toPluginSetup } from './setup.ts'
 import type { KitVisitContext } from './types.ts'
-import { generatorVisitor, toKitVisitContext } from './visitor.ts'
+import { toKitVisitContext } from './visitor.ts'
 
 const define = coreDefineExtension as (definition: unknown) => unknown
 
@@ -28,35 +27,19 @@ type AnyHook = (...args: Array<never>) => unknown
 export type KitSetupContext<TFactory extends PluginType = PluginType> = KubbPluginSetupContext<TFactory>
 
 /**
- * Core's visit hooks, with a `ctx` that also has `getResolver`.
- */
-type KitVisitHooks<TContext> = {
-  'kubb:plugin:visit:start'?(ctx: TContext): void | Promise<void>
-  'kubb:plugin:visit:schema'?(node: SchemaNode, ctx: TContext): void | Promise<void>
-  'kubb:plugin:visit:operation'?(node: OperationNode, ctx: TContext): void | Promise<void>
-  'kubb:plugin:visit:end'?(ctx: TContext): void | Promise<void>
-}
-
-/**
- * The hooks that get only event data in core, with `ctx` as their last argument. `kubb:generate:*` already gets the template
- * context.
- */
-type KitEventHooks<TContext> = {
-  [TName in Exclude<keyof KubbHooks, 'kubb:plugin:setup' | `kubb:generate:${string}`>]?: (...args: [...KubbHooks[TName], ctx: TContext]) => void | Promise<void>
-}
-
-/**
  * Core's plugin definition, with a `setup` that returns {@link PluginParts}.
  */
 export type KitPluginDefinition<TFactory extends PluginType = PluginType> = Omit<PluginDefinition<TFactory>, 'setup' | 'hooks'> & {
-  hooks?: Pick<Plugin<TFactory>['hooks'], Extract<keyof KubbHooks, `kubb:generate:${string}`>> &
-    KitEventHooks<KitVisitContext<TFactory>> &
-    KitVisitHooks<KitVisitContext<TFactory>> & {
-      'kubb:plugin:setup'?(ctx: KitSetupContext<TFactory>): void | Promise<void>
-    }
   /**
-   * Takes the user's options and returns the plugin's {@link PluginParts}. Without a return, the plugin keeps the user's
-   * options.
+   * Listeners for the build's hooks. Each one gets the hook's payload, then `ctx` as its last argument. A
+   * `kubb:generate:*` hook already gets the template context from core.
+   */
+  hooks?: Pick<NonNullable<Plugin<TFactory>['hooks']>, Extract<keyof KubbHooks, `kubb:generate:${string}`>> & {
+    [TName in Exclude<keyof KubbHooks, `kubb:generate:${string}`>]?: (...args: [...KubbHooks[TName], ctx: KitVisitContext<TFactory>]) => void | Promise<void>
+  }
+  /**
+   * Runs once per build, in plugin order. Takes the user's options and returns the plugin's {@link PluginParts}. Without
+   * a return, the plugin keeps the user's options.
    */
   setup?(options: TFactory['options'], ctx: KitSetupContext<TFactory>): PossiblePromise<PluginParts<TFactory> | void>
 }
@@ -71,10 +54,10 @@ export type KitDefineExtension = (<TFactory extends PluginType = PluginType>(
   // `PluginFactory`, because TypeScript drops a form that is identical to an earlier one.
   (<TFactory extends PluginType = PluginType>(definition: { kind: 'plugin' } & KitPluginDefinition<TFactory>) => PluginFactory)
 
-// Core passes the plugin's visit context as the last argument of every hook but `kubb:plugin:setup`.
+// Core passes the plugin's visit context as the last argument of every hook.
 function addGetResolver(hooks: Record<string, unknown> = {}): Record<string, AnyHook | undefined> {
   const entries = Object.entries(hooks as Record<string, AnyHook | undefined>).map(([name, hook]) => {
-    if (!hook || name === 'kubb:plugin:setup') return [name, hook]
+    if (!hook) return [name, hook]
 
     return [
       name,
@@ -98,8 +81,8 @@ function defineAdapter(definition: AdapterDefinition): AdapterFactory {
 }
 
 /**
- * Core's `defineExtension`. For `kind: 'plugin'`, `setup` returns {@link PluginParts}. Kit keeps the parts in memo and runs
- * the templates through the visit hooks, before any visit hooks the plugin defines itself.
+ * Core's `defineExtension`. For `kind: 'plugin'`, `setup` returns {@link PluginParts}. Kit turns the parts into the
+ * visitor core runs, which applies the macros and filters and renders the templates.
  *
  * For `kind: 'adapter'`, `setup` returns only `{ options }`, and the adapter takes `match` and `parse`. Kit
  * reads the spec, and every adapter gets a `macros` option. Adapters are experimental and can change in a minor release.
@@ -107,25 +90,11 @@ function defineAdapter(definition: AdapterDefinition): AdapterFactory {
 export const defineExtension = ((definition: { kind: string } & Partial<KitPluginDefinition>) => {
   if (definition.kind === 'adapter') return defineAdapter(definition as unknown as AdapterDefinition)
 
-  const visitor = generatorVisitor()
-  const hooks = addGetResolver(definition.hooks)
-  for (const name of Object.keys(visitor) as Array<keyof PluginVisitHooks>) {
-    const own = hooks[name]
-    const kit = visitor[name] as AnyHook
-    hooks[name] = own
-      ? async (...args: Array<never>) => {
-          await kit(...args)
-          await own(...args)
-        }
-      : kit
-  }
-
   return define({
     ...definition,
-    hooks,
+    hooks: addGetResolver(definition.hooks),
     async setup(options: object, ctx: KubbPluginSetupContext) {
-      const returned = await definition.setup?.(options, ctx)
-      if (returned) registerParts({ ctx, returned })
+      return toPluginSetup({ ctx, returned: await definition.setup?.(options, ctx) })
     },
   })
 }) as KitDefineExtension

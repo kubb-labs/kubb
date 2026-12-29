@@ -244,8 +244,8 @@ export function resolveOptions<TOptions extends object, TResolvedOptions extends
  * defineExtension<PluginZod>({
  *   kind: 'plugin',
  *   meta: { name: 'plugin-zod' },
- *   setup({ output = { path: 'zod' } }, ctx) {
- *     ctx.setOptions({ output })
+ *   setup({ output = { path: 'zod' } }) {
+ *     return { options: { output } }
  *   },
  * })
  * ```

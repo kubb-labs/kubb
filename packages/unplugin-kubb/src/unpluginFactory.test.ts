@@ -32,7 +32,7 @@ function createConfig(setup: () => void) {
   const plugin = defineExtension({
     kind: 'plugin',
     meta: { name: 'plugin' },
-    hooks: { 'kubb:plugin:setup': setup },
+    setup,
   })()
 
   return {

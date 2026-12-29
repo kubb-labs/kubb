@@ -31,7 +31,7 @@ const operation = (operationId: string, extra: Partial<OperationNode> = {}) =>
 
 type Visit = (ctx: TemplateContext, node: SchemaNode | OperationNode) => void
 
-describe('generatorVisitor options', () => {
+describe('createVisitor options', () => {
   it('filters operations by vendor extension in exclude, include, and override', async () => {
     const operations = [
       operation('hidden', { extensions: { 'x-org-ignore': true } }),

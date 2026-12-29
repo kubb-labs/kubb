@@ -19,12 +19,12 @@ Kubb passes the build to plugin code as `ctx`: the config, the other plugins and
 
 | Code                                                                                    | `ctx`                                                                     |
 | --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| `setup`, as second argument, and `kubb:plugin:setup`                                    | The [setup context](/docs/6.x/reference/kit/plugins#setup-context)        |
-| Other [hooks](/docs/6.x/reference/kit/hooks), such as `kubb:plugins:end`                | The visit context                                                         |
+| `setup`, as second argument                                                             | The [setup context](/docs/6.x/reference/kit/plugins#setup-context)        |
+| [Hooks](/docs/6.x/reference/kit/hooks), such as `kubb:plugins:end`                      | The visit context                                                         |
 | Template `render` and the `kubb:generate:*` events                                      | The [template context](/docs/6.x/reference/kit/templates#templatecontext) |
 | The [printer factory](/docs/6.x/reference/kit/plugins#printer)                          | The printer context                                                       |
 
-- The visit context holds `config`, `plugin`, `memo`, `hooks`, `requirePlugin`, `getResolver`, `upsertFile`, and the other visit hook members. A plugin has one per build.
+- The visit context holds `config`, `plugin`, `memo`, `hooks`, `requirePlugin`, `getResolver`, `upsertFile`, and the input's `schemas` and `operations`. A plugin has one per build.
 - The printer context adds `resolver`, per-node `options`, and `from` to the visit context.
 - The template context adds `printer` and `file` to the printer context.
 
@@ -44,7 +44,7 @@ export function typeName({ ctx, node }: Options): string {
 
 ## Hooks {#hooks}
 
-Every hook gets `ctx` as its last argument, after the hook's payload. In `kubb:plugin:setup` it is the setup context, which has no `getResolver`:
+Every hook gets `ctx` as its last argument, after the hook's payload:
 
 ```typescript [hooks.ts]
 const hooks = {

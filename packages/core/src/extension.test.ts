@@ -22,13 +22,12 @@ function makeConfig(overrides: Partial<Config> = {}): Config {
 }
 
 /**
- * A driver with its setup hooks already run, so `kubb:plugin:setup` side effects can be observed
- * without a full build.
+ * A driver whose plugins are already set up, so what `setup` returned can be observed without a full build.
  */
 async function setupDriver(plugins: Config['plugins'], hooks = new Hookable<KubbHooks>()): Promise<Driver> {
   const driver = new Driver(makeConfig({ plugins }), { hooks })
   await driver.setup()
-  await driver.setupHooks()
+  await driver.setupPlugins()
   return driver
 }
 
@@ -115,8 +114,8 @@ describe('defineExtension plugin', () => {
     const factory = defineExtension<ObjectPlugin>({
       kind: 'plugin',
       meta,
-      setup(options, ctx) {
-        ctx.setOptions({ tag: options.tag ?? 'all' })
+      setup(options) {
+        return { options: { tag: options.tag ?? 'all' } }
       },
     })
     const plugin = factory({ tag: 'pets' })
@@ -127,32 +126,24 @@ describe('defineExtension plugin', () => {
     expect(factory().options).toStrictEqual({})
   })
 
-  it('stores what setOptions sets in setup as the resolved options, then runs kubb:plugin:setup', async () => {
-    const order: Array<string> = []
+  it('stores the options setup returns as the resolved options', async () => {
     const plugin = defineExtension<ObjectPlugin>({
       kind: 'plugin',
       meta: { name: 'plugin-object' },
       setup(options, ctx) {
-        order.push('setup')
         expect(ctx.options).toBe(options)
-        ctx.setOptions({ tag: options.tag ?? 'all' })
-      },
-      hooks: {
-        'kubb:plugin:setup'() {
-          order.push('hook')
-        },
+        return { options: { tag: options.tag ?? 'all' } }
       },
     })()
 
     const driver = await setupDriver([plugin])
     const normalized = driver.plugins.get('plugin-object')
 
-    expect(order).toStrictEqual(['setup', 'hook'])
     expect(normalized?.options).toMatchObject({ tag: 'all', output: { path: '.', mode: 'directory' }, exclude: [], override: [] })
     expect(plugin.options).toStrictEqual({})
   })
 
-  it('keeps the user options when setup sets none', async () => {
+  it('keeps the user options when setup returns nothing', async () => {
     const plugin = defineExtension<ObjectPlugin>({
       kind: 'plugin',
       meta: { name: 'plugin-object' },
@@ -167,7 +158,7 @@ describe('defineExtension plugin', () => {
     expect(driver.plugins.get('plugin-object')?.options).toMatchObject({ tag: 'pets' })
   })
 
-  it('fills in the options before the next setup when setup sets none', async () => {
+  it('fills in the options before the next setup when setup returns nothing', async () => {
     const seen: Array<unknown> = []
     const base = defineExtension({ kind: 'plugin', meta: { name: 'plugin-base' }, setup() {} })({ output: { path: 'base' } })
     const dependent = defineExtension({
@@ -183,9 +174,43 @@ describe('defineExtension plugin', () => {
     expect(seen).toStrictEqual([{ output: { path: 'base', mode: 'directory' }, exclude: [], override: [] }])
   })
 
-  it('rejects options returned from setup in the types', () => {
-    // @ts-expect-error `setup` sets options with `ctx.setOptions`.
-    defineExtension<ObjectPlugin>({ kind: 'plugin', meta: { name: 'plugin-object' }, setup: () => ({ tag: 'all' }) })
+  it('keeps the visitor setup returns on the plugin', async () => {
+    const visitor = { visit() {} }
+    const plugin = defineExtension({ kind: 'plugin', meta: { name: 'plugin-object' }, setup: () => ({ visitor }) })()
+
+    const driver = await setupDriver([plugin])
+
+    expect(driver.plugins.get('plugin-object')?.visitor).toBe(visitor)
+  })
+
+  it('fails when setup returns a key Kubb does not read', async () => {
+    const plugin = defineExtension<ObjectPlugin>({
+      kind: 'plugin',
+      meta: { name: 'plugin-object' },
+      // @ts-expect-error Resolved options go in `options`.
+      setup: () => ({ tag: 'all' }),
+    })()
+
+    await expect(setupDriver([plugin])).rejects.toMatchObject({
+      diagnostic: {
+        code: Diagnostics.code.invalidPluginOptions,
+        plugin: 'plugin-object',
+        message: '`setup` of "plugin-object" returned `tag`, which Kubb does not read.',
+      },
+    })
+  })
+
+  it('fails when setup returns a value that is not an object', async () => {
+    const plugin = defineExtension({
+      kind: 'plugin',
+      meta: { name: 'plugin-object' },
+      // @ts-expect-error `setup` returns an object or nothing.
+      setup: () => 'all',
+    })()
+
+    await expect(setupDriver([plugin])).rejects.toMatchObject({
+      diagnostic: { code: Diagnostics.code.invalidPluginOptions, message: '`setup` of "plugin-object" returned a value that is not an object.' },
+    })
   })
 
   it('orders plugins by a dependencies record, resolving the function form from the options', async () => {

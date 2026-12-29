@@ -121,7 +121,7 @@ export type PerformanceDiagnostic = {
    */
   plugin: string
   /**
-   * Milliseconds the plugin spent in its `kubb:plugin:start` and visit hooks.
+   * Milliseconds the plugin spent in its `kubb:plugin:start` hook and its visitor.
    */
   duration: number
 }

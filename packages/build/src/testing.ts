@@ -24,11 +24,7 @@ export function projectConfig({
   const plugin: Plugin = defineExtension({
     kind: 'plugin',
     meta: { name: 'plugin-barrel' },
-    hooks: {
-      'kubb:plugin:setup'(ctx) {
-        ctx.injectFile(file)
-      },
-    },
+    setup: () => ({ files: [file] }),
   })()
 
   return {

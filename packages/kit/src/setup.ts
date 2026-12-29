@@ -1,14 +1,21 @@
 import { isRecord } from '@internals/utils'
 import type { Macro, UserFileNode } from '@kubb/ast'
-import { Diagnostics, type ExtensionMeta, type ExtensionSetup, type KubbPluginSetupContext, type PluginType as CorePluginType } from '@kubb/core'
+import {
+  Diagnostics,
+  type ExtensionMeta,
+  type ExtensionSetup,
+  type KubbPluginSetupContext,
+  type PluginSetupResult,
+  type PluginType as CorePluginType,
+} from '@kubb/core'
 import * as z from 'zod/mini'
 import { toDotPath } from 'zod/v4/core'
-import { readResolver, registerProvided, registerResolver } from './resolver/registry.ts'
+import { type PluginRecord, pluginRecords } from './record.ts'
+import { createResolver, registerProvided } from './resolver/registry.ts'
 import type { Resolver } from './resolver/resolver.ts'
 import type { ResolverPatch } from './resolver/types.ts'
-import { slot } from './slot.ts'
 import type { PluginType, PrinterFactory, ProvideName, ResolverOf, Template } from './types.ts'
-import type { RegisteredTemplate } from './visitor.ts'
+import { createVisitor, type RegisteredTemplate } from './visitor.ts'
 
 // Kit skips an entry that is `false`, `null` or `undefined`, so a condition fits, such as `[handlers && handlersOperations]`.
 type Entry<T> = T | false | null | undefined
@@ -151,7 +158,7 @@ function shapeProblem(returned: unknown): string | undefined {
 
 function toParts({ plugin, returned }: { plugin: string; returned: unknown }): PluginParts {
   const shape = shapeProblem(returned)
-  // Only the errors count. `registerParts` reads the parts from the returned object.
+  // Only the errors count. `toPluginSetup` reads the parts from the returned object.
   const { error } = shape ? {} : partsSchema.safeParse(returned)
   if (!shape && !error) return returned as PluginParts
 
@@ -171,25 +178,23 @@ function present<T>(entries: Entry<ReadonlyArray<Entry<T>>>): Array<T> {
 }
 
 /**
- * Registers what `setup` of a plugin returned. Throws `KUBB_INVALID_PLUGIN_OPTIONS` for anything but {@link PluginParts}.
+ * Turns what `setup` of a plugin returned into what core runs: the resolved options, the files, and a visitor that runs
+ * the templates. Throws `KUBB_INVALID_PLUGIN_OPTIONS` for anything but {@link PluginParts}.
  */
-export function registerParts({ ctx, returned }: { ctx: KubbPluginSetupContext; returned: unknown }): void {
+export function toPluginSetup({ ctx, returned }: { ctx: KubbPluginSetupContext; returned: unknown }): PluginSetupResult {
   const plugin = ctx.plugin.name
-  const { options, resolver, macros, printer, templates, provides, files } = toParts({ plugin, returned })
-
-  if (resolver) registerResolver({ ctx, resolver })
+  const { options, resolver, macros, printer, templates, provides, files }: Parts<CorePluginType> = returned ? toParts({ plugin, returned }) : {}
+  const record: PluginRecord = {
+    resolver: createResolver({ ctx, resolver: resolver || undefined }),
+    templates: present(templates).map(({ kind, render }) => ({ name: `${plugin} ${kind} template`, kind, render: render as RegisteredTemplate['render'] })),
+  }
+  pluginRecords(ctx.memo).set(plugin, record)
   for (const [name, provided] of Object.entries<Entry<ProvidedPart>>(provides || {})) {
     if (!provided) continue
-    registerProvided({ ctx, name, resolver: () => provided.resolver(readResolver({ name: plugin, memo: ctx.memo }) as Resolver), priority: provided.priority })
+    registerProvided({ ctx, name, resolver: () => provided.resolver(record.resolver), priority: provided.priority })
   }
-  ctx.memo.set(slot.macros(plugin), present(macros))
-  if (printer) ctx.memo.set(slot.printer(plugin), printer)
-  ctx.memo.set(
-    slot.templates(plugin),
-    present(templates).map(({ kind, render }) => ({ name: `${plugin} ${kind} template`, kind, render: render as RegisteredTemplate['render'] })),
-  )
-  for (const file of present(files)) ctx.injectFile(file)
-  if (options) ctx.setOptions(options)
+
+  return { options: options || undefined, files: present(files), visitor: createVisitor({ record, macros: present(macros), printer: printer || undefined }) }
 }
 
 /**

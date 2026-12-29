@@ -38,7 +38,7 @@ export type ResolverOf<T> = T extends { resolver: infer TResolver } ? (unknown e
 export type ResolverFor<TName> = TName extends ProvideName ? Extract<Kubb.ProvideRegistry[TName], Resolver> : ResolverOf<ResolvePluginOptions<TName>>
 
 /**
- * The context of every hook but `kubb:plugin:setup`: core's visit context plus `getResolver`.
+ * The context every hook of a plugin gets as its last argument: core's visit context plus `getResolver`.
  */
 export type KitVisitContext<TOptions extends CorePluginType = CorePluginType> = PluginVisitContext<TOptions> & {
   /**

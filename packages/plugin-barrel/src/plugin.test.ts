@@ -34,12 +34,7 @@ function makePlugin({
   return defineExtension({
     kind: 'plugin',
     meta: { name },
-    hooks: {
-      'kubb:plugin:setup'(ctx) {
-        ctx.setOptions({ output: { path: outputPath, ...output } })
-        ctx.injectFile(makeFile(filePath, exportName, meta))
-      },
-    },
+    setup: () => ({ options: { output: { path: outputPath, ...output } }, files: [makeFile(filePath, exportName, meta)] }),
   })()
 }
 
@@ -201,12 +196,10 @@ describe('pluginBarrel', () => {
     const kitPlugin = kitDefineExtension({
       kind: 'plugin',
       meta: { name: 'plugin-kit' },
-      hooks: {
-        'kubb:plugin:setup'(ctx) {
-          ctx.setOptions({ output: { path: 'types', mode: 'directory', banner: '// header', footer: '// footer' } })
-          ctx.injectFile(makeFile('/workspace/src/gen/types/pet.ts', 'Pet', { pluginName: 'plugin-kit' }))
-        },
-      },
+      setup: () => ({
+        options: { output: { path: 'types', mode: 'directory', banner: '// header', footer: '// footer' } },
+        files: [makeFile('/workspace/src/gen/types/pet.ts', 'Pet', { pluginName: 'plugin-kit' })],
+      }),
     })()
     const { files } = await build({ plugins: [kitPlugin] })
     const barrel = files.find((file) => file.path === '/workspace/src/gen/types/index.ts')
@@ -215,22 +208,20 @@ describe('pluginBarrel', () => {
     expect(barrel?.footer).toBe('// footer')
   })
 
-  it("uses the plugin's resolver from the build memo for the barrel banner", async () => {
+  it('reads the resolver the plugin returned from setup for the barrel banner', async () => {
     const kitPlugin = kitDefineExtension({
       kind: 'plugin',
       meta: { name: 'plugin-kit' },
-      hooks: {
-        'kubb:plugin:setup'(ctx) {
-          ctx.setOptions({ output: { path: 'types', mode: 'directory', banner: '// header' } })
-          ctx.memo.set('plugin-kit:resolver', { default: { banner: () => '// from memo', footer: () => null } })
-          ctx.injectFile(makeFile('/workspace/src/gen/types/pet.ts', 'Pet', { pluginName: 'plugin-kit' }))
-        },
-      },
+      setup: () => ({
+        options: { output: { path: 'types', mode: 'directory', banner: '// header' } },
+        resolver: { name: (name: string) => `${name}Type` },
+        files: [makeFile('/workspace/src/gen/types/pet.ts', 'Pet', { pluginName: 'plugin-kit' })],
+      }),
     })()
     const { files, diagnostics } = await build({ plugins: [kitPlugin] })
 
     expect(diagnostics.filter((diagnostic) => diagnostic.severity === 'warning')).toStrictEqual([])
-    expect(files.find((file) => file.path === '/workspace/src/gen/types/index.ts')?.banner).toBe('// from memo')
+    expect(files.find((file) => file.path === '/workspace/src/gen/types/index.ts')?.banner).toBe('// header')
   })
 
   it("skips the per-plugin barrel for output.mode 'file' and re-exports the single file from the root barrel", async () => {
@@ -295,11 +286,7 @@ describe('pluginBarrel', () => {
     const helloPlugin = defineExtension({
       kind: 'plugin',
       meta: { name: 'plugin-hello' },
-      hooks: {
-        'kubb:plugin:setup'(ctx) {
-          ctx.injectFile(makeFile('/workspace/src/gen/hello.ts', 'Hello'))
-        },
-      },
+      setup: () => ({ files: [makeFile('/workspace/src/gen/hello.ts', 'Hello')] }),
     })()
     const { paths, rootExportNames } = await build({
       plugins: [typesPlugin({ barrel: { type: 'named' } }), helloPlugin, schemasPlugin({ barrel: { type: 'named' } })],

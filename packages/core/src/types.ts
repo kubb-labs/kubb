@@ -5,15 +5,7 @@ import type { Storage } from './storage.ts'
 import type { Diagnostic, ProblemCode, ProblemDiagnostic, UpdateDiagnostic } from './diagnostics.ts'
 import type { ImportExtension } from './typescript/index.ts'
 import type { Security } from './harness/types.ts'
-import type {
-  ExtractRegistryKey,
-  KubbPluginEndContext,
-  KubbPluginSetupContext,
-  KubbPluginStartContext,
-  Plugin,
-  PluginName,
-  ResolvePluginOptions,
-} from './plugin.ts'
+import type { ExtractRegistryKey, KubbPluginEndContext, KubbPluginStartContext, Plugin, PluginName, ResolvePluginOptions } from './plugin.ts'
 import type { CommandResult } from './output/runCommand.ts'
 
 /**
@@ -68,9 +60,8 @@ export type Config<TInput = Input> = {
    * Adapter that parses input files into the universal AST representation.
    * Use `@kubb/adapter-oas` for OpenAPI/Swagger or `@kubb/adapter-asyncapi` for other formats.
    *
-   * When omitted, Kubb runs in plugin-only mode: `kubb:plugin:setup` fires and files
-   * injected via `injectFile` are written, but no AST walk occurs and plugin visit hooks
-   * never run.
+   * When omitted, Kubb runs in plugin-only mode: each plugin's `setup` runs and the `files` it
+   * returns are written, but no AST walk occurs and no plugin's visitor runs.
    *
    * @example
    * ```ts
@@ -425,7 +416,6 @@ declare global {
       'kubb:files:processing:end': [ctx: KubbFilesProcessingEndContext]
       'kubb:plugin:start': [ctx: KubbPluginStartContext]
       'kubb:plugin:end': [ctx: KubbPluginEndContext]
-      'kubb:plugin:setup': [ctx: KubbPluginSetupContext]
       'kubb:build:start': [ctx: KubbBuildStartContext]
       'kubb:plugins:end': [ctx: KubbPluginsEndContext]
       'kubb:build:end': [ctx: KubbBuildEndContext]
@@ -473,7 +463,7 @@ export type KubbBuildStartContext = FilesContext & {
   adapter: Adapter
   /**
    * Metadata about the parsed document (title, version, base URL, circular schema names, enum names).
-   * To observe individual schemas and operations, use a plugin's visit hooks.
+   * To observe individual schemas and operations, use a plugin's visitor.
    */
   meta: InputMeta | undefined
   /**

@@ -1,9 +1,10 @@
 import type { FileNode, OperationNode, SchemaNode } from '@kubb/ast'
 import { Diagnostics, type Filter, type Group, type Output, type Override, type PluginName } from '@kubb/core'
 import type { Resolver } from './resolver/resolver.ts'
+import { pluginRecords } from './record.ts'
 import { slot } from './slot.ts'
 import type { PrinterContext } from './types.ts'
-import type { RegisteredTemplate, Resolved, VisitState } from './visitor.ts'
+import type { Resolved, VisitState } from './visitor.ts'
 
 export type FileContext = Pick<
   PrinterContext,
@@ -56,6 +57,20 @@ export function documentSchemas(ctx: Pick<SchemaContext, 'memo' | 'schemas'>): R
   return ctx.memo(slot.fromSchemas, () => new Map(ctx.schemas.flatMap((schema) => (schema.name ? [[schema.name, schema] as const] : []))))
 }
 
+function indexSchemas(schemas: VisitState['schemas']): NonNullable<VisitState['walked']> {
+  const document = new Map<SchemaNode | string, Resolved<SchemaNode>>()
+  const renamed = new Map<string, Resolved<SchemaNode>>()
+  for (const [node, resolved] of schemas) {
+    if (resolved instanceof Error) continue
+    const { name } = resolved.transformedNode
+    document.set(node, resolved)
+    if (node.name) document.set(node.name, resolved)
+    if (name) renamed.set(name, resolved)
+  }
+
+  return { document, renamed }
+}
+
 /**
  * The schema a plugin writes for `schema`, after its macros, and the options it uses, as its walk decided them before the
  * first template ran. `null` for a schema of the document that the walk left out. `undefined` when the walk does not know
@@ -73,22 +88,11 @@ export function walkedSchema({
   plugin: string
   schema: SchemaNode | string
 }): Resolved<SchemaNode> | null | undefined {
-  const state = ctx.memo.get(slot.visit(plugin)) as VisitState | undefined
+  const state = pluginRecords(ctx.memo).get(plugin)?.state
   if (!state?.templates.Schema.length || state.failed) return undefined
 
-  const { document, renamed } = ctx.memo(slot.walkedSchemas(plugin), () => {
-    const document = new Map<SchemaNode | string, Resolved<SchemaNode>>()
-    const renamed = new Map<string, Resolved<SchemaNode>>()
-    for (const [node, resolved] of state.schemas) {
-      if (resolved instanceof Error) continue
-      const { name } = resolved.transformedNode
-      document.set(node, resolved)
-      if (node.name) document.set(node.name, resolved)
-      if (name) renamed.set(name, resolved)
-    }
-
-    return { document, renamed }
-  })
+  state.walked ??= indexSchemas(state.schemas)
+  const { document, renamed } = state.walked
   const name = typeof schema === 'string' ? schema : (schema.name ?? '')
   const byNode = typeof schema === 'string' ? undefined : document.get(schema)
   const byOwnName = plugin === ctx.plugin.name ? renamed.get(name) : undefined
@@ -193,7 +197,7 @@ function operationFile(
 
 // A plugin without schema templates writes no schema file for an operation file to clash with.
 function writesSchemaFiles(ctx: FileContext, pluginName: string): boolean {
-  const templates = ctx.memo.get(slot.templates(pluginName)) as Array<RegisteredTemplate> | undefined
+  const templates = pluginRecords(ctx.memo).get(pluginName)?.templates
   return !templates?.length || templates.some((template) => template.kind === 'Schema')
 }
 

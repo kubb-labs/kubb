@@ -75,7 +75,7 @@ A macro rewrites AST nodes before templates see them, for every plugin when set 
 ::
 
 1. The adapter parses the spec, and Kubb runs the adapter's macros on the result.
-2. Each plugin's `setup` and `kubb:plugin:setup` run once, in [plugin order](#dependencies).
+2. Each plugin's `setup` runs once, in [plugin order](#dependencies).
 3. Kubb walks the AST once, schemas first, passing each node through every plugin's macros and `include`, `exclude`, and `override` filters.
 4. Each plugin's `Operations` templates run, then `kubb:plugin:end` fires.
 5. After `kubb:plugins:end`, Kubb prints every file and storage writes it.

@@ -124,18 +124,18 @@ function createConfig({ root, storage, fail = false }: { root: string; storage: 
   const plugin = defineExtension({
     kind: 'plugin',
     meta: { name: 'plugin' },
-    hooks: {
-      'kubb:plugin:setup'(ctx) {
-        if (fail) throw new Error('setup failed')
+    setup() {
+      if (fail) throw new Error('setup failed')
 
-        ctx.injectFile(
+      return {
+        files: [
           ast.factory.createFile({
             path: path.join(root, 'gen/pet.ts'),
             baseName: 'pet.ts',
             sources: [ast.factory.createSource({ nodes: [ast.factory.createText('export type Pet = { id: number }')] })],
           }),
-        )
-      },
+        ],
+      }
     },
   })()
 

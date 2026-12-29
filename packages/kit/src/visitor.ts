@@ -1,10 +1,11 @@
 import { memo, toError } from '@internals/utils'
 import { ast, type FileNode, type Macro, type OperationNode, type SchemaNode } from '@kubb/ast'
-import type { NormalizedPlugin, PluginVisitContext, PluginVisitHooks } from '@kubb/core'
+import type { NormalizedPlugin, PluginVisitContext, PluginVisitor } from '@kubb/core'
 import { renderJsx } from '@kubb/renderer-jsx'
 import { isKubbElement } from '@kubb/renderer-jsx/jsx-runtime'
 import { resolveFile } from './file.ts'
 import { resolveFrom } from './from.ts'
+import type { PluginRecord } from './record.ts'
 import { readResolver } from './resolver/registry.ts'
 import { operationFilterTypes } from './resolver/resolveOptions.ts'
 import type { Resolver } from './resolver/resolver.ts'
@@ -44,15 +45,13 @@ export type VisitState = {
   printerFactory: PrinterFactory | undefined
   // Override merges are stable objects, so one printer per base options and per matching override.
   printers: WeakMap<object, unknown>
+  // The kept schemas by node or document name, and by name after the macros. Built when a plugin first asks for one.
+  walked?: { document: Map<SchemaNode | string, Resolved<SchemaNode>>; renamed: Map<string, Resolved<SchemaNode>> }
 }
 
-// The driver hands visit hooks the normalized plugin, so its options are filled in.
+// The driver hands the visitor the normalized plugin, so its options are filled in.
 function pluginOptions(ctx: PluginVisitContext): NormalizedPlugin['options'] {
   return (ctx.plugin as NormalizedPlugin).options
-}
-
-function getState(ctx: PluginVisitContext): VisitState | undefined {
-  return ctx.memo.get(slot.visit(ctx.plugin.name)) as VisitState | undefined
 }
 
 function isEmpty(filters: ReadonlyArray<unknown> | undefined): boolean {
@@ -228,10 +227,8 @@ function followSchemaNameRules(ctx: PluginVisitContext, state: VisitState): void
 export function toKitVisitContext(ctx: PluginVisitContext): KitVisitContext {
   if ('getResolver' in ctx) return ctx as KitVisitContext
 
-  const requirePlugin = (name: string) => ctx.requirePlugin(name)
-
   return Object.assign(ctx, {
-    getResolver: ((name: string) => readResolver({ name, memo: ctx.memo, requirePlugin })) as KitVisitContext['getResolver'],
+    getResolver: ((name: string) => readResolver({ name, ctx })) as KitVisitContext['getResolver'],
   })
 }
 
@@ -276,34 +273,60 @@ async function render(templates: Array<RegisteredTemplate>, node: TemplateNode[T
   }
 }
 
+async function visitSchema({ node, ctx, state }: { node: SchemaNode; ctx: PluginVisitContext; state: VisitState }): Promise<void> {
+  const resolved = state.schemas.get(node)
+  if (resolved instanceof Error) throw resolved
+  if (!resolved) return
+
+  const { transformedNode, options } = resolved
+  const templateContext = withPrinter({ state, options })
+  await render(state.templates.Schema, transformedNode, templateContext, transformedNode.pointer)
+  await ctx.hooks.callHook('kubb:generate:schema', transformedNode, templateContext)
+}
+
+async function visitOperation({ node, ctx, state }: { node: OperationNode; ctx: PluginVisitContext; state: VisitState }): Promise<void> {
+  const pruned = state.resolvedOperations.get(node)
+  // A macro that failed while pruning schemas is reported here, even when no operation template runs.
+  if (pruned instanceof Error) throw pruned
+  if (!state.templates.Operation.length && !state.templates.Operations.length) return
+  const resolved = resolveOperation({ ctx, state, node })
+  if (!resolved) return
+
+  state.operations.push(resolved.transformedNode)
+  if (!state.templates.Operation.length) return
+
+  const { transformedNode, options } = resolved
+  const templateContext = withPrinter({ state, options })
+  await render(state.templates.Operation, transformedNode, templateContext, transformedNode.pointer)
+  await ctx.hooks.callHook('kubb:generate:operation', transformedNode, templateContext)
+}
+
 /**
- * Visit hooks that run a plugin's templates, macros and filters from memo. Kit's `defineExtension`
- * adds them to every plugin.
+ * The visitor core runs for a plugin: it applies the macros and filters and renders the templates of `record`. The walk
+ * state goes on `record`, where other plugins read it.
  */
-export function generatorVisitor(): Required<PluginVisitHooks> {
+export function createVisitor({ record, macros, printer }: { record: PluginRecord; macros: Array<Macro>; printer: PrinterFactory | undefined }): PluginVisitor {
   return {
-    'kubb:plugin:visit:start'(visitContext) {
+    start(visitContext) {
       const ctx = toKitVisitContext(visitContext)
-      const { name } = ctx.plugin
-      const resolver = ctx.getResolver(name) as Resolver
+      const { resolver, templates } = record
       resolver.setTags(ctx.meta.tags)
-      const templates = (ctx.memo.get(slot.templates(name)) as Array<RegisteredTemplate> | undefined) ?? []
       if (!templates.length) return
       const ofKind = (kind: TemplateKind) => templates.filter((template) => template.kind === kind)
 
       const state: VisitState = {
         context: { ...ctx, resolver },
-        macros: (ctx.memo.get(slot.macros(name)) as Array<Macro> | undefined) ?? [],
+        macros,
         templates: { Schema: ofKind('Schema'), Operation: ofKind('Operation'), Operations: ofKind('Operations') },
         schemas: new Map(),
         skipped: NO_NAMES,
         failed: false,
         operations: [],
         resolvedOperations: new Map(),
-        printerFactory: ctx.memo.get(slot.printer(name)) as VisitState['printerFactory'],
+        printerFactory: printer,
         printers: new WeakMap(),
       }
-      ctx.memo.set(slot.visit(name), state)
+      record.state = state
 
       if (!state.templates.Schema.length) return
 
@@ -313,36 +336,15 @@ export function generatorVisitor(): Required<PluginVisitHooks> {
 
       followSchemaNameRules(ctx, state)
     },
-    async 'kubb:plugin:visit:schema'(node, ctx) {
-      const state = getState(ctx)
-      const resolved = state?.schemas.get(node)
-      if (resolved instanceof Error) throw resolved
-      if (!state || !resolved) return
-
-      const { transformedNode, options } = resolved
-      const templateContext = withPrinter({ state, options })
-      await render(state.templates.Schema, transformedNode, templateContext, transformedNode.pointer)
-      await ctx.hooks.callHook('kubb:generate:schema', transformedNode, templateContext)
+    // A node of a kind kit has no template for is skipped, so an adapter can add kinds.
+    async visit(node, ctx) {
+      const { state } = record
+      if (!state) return
+      if (node.kind === 'Schema') return visitSchema({ node, ctx, state })
+      if (node.kind === 'Operation') return visitOperation({ node, ctx, state })
     },
-    async 'kubb:plugin:visit:operation'(node, ctx) {
-      const state = getState(ctx)
-      const pruned = state?.resolvedOperations.get(node)
-      // A macro that failed while pruning schemas is reported here, even when no operation template runs.
-      if (pruned instanceof Error) throw pruned
-      if (!state || (!state.templates.Operation.length && !state.templates.Operations.length)) return
-      const resolved = resolveOperation({ ctx, state, node })
-      if (!resolved) return
-
-      state.operations.push(resolved.transformedNode)
-      if (!state.templates.Operation.length) return
-
-      const { transformedNode, options } = resolved
-      const templateContext = withPrinter({ state, options })
-      await render(state.templates.Operation, transformedNode, templateContext, transformedNode.pointer)
-      await ctx.hooks.callHook('kubb:generate:operation', transformedNode, templateContext)
-    },
-    async 'kubb:plugin:visit:end'(ctx) {
-      const state = getState(ctx)
+    async end(ctx) {
+      const { state } = record
       if (!state?.templates.Operations.length) return
 
       const templateContext = withPrinter({ state, options: pluginOptions(ctx) })

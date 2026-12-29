@@ -119,7 +119,7 @@ describe('hooks of a plugin', () => {
         kind: 'plugin',
         meta: { name: 'plugin-types-test' },
         hooks: {
-          'kubb:plugin:visit:schema'(_node, ctx) {
+          'kubb:build:start'(_payload, ctx) {
             expectTypeOf(ctx.getResolver('plugin-types-test')).toEqualTypeOf<TypesResolver>()
             expectTypeOf(ctx.getResolver('types-test')).toEqualTypeOf<TypesResolver>()
           },

@@ -4,8 +4,8 @@ import { createMockedAdapter } from '@kubb/core/mocks'
 import { describe, expect, it, vi } from 'vitest'
 import { Code, File, Schema } from '@kubb/renderer-jsx'
 import { jsx } from '@kubb/renderer-jsx/jsx-runtime'
+import { pluginRecords } from './record.ts'
 import { readResolver } from './resolver/registry.ts'
-import { slot } from './slot.ts'
 import { definePrinter } from './printer.ts'
 import { defineTemplate } from './template.ts'
 import { defineExtension } from './extension.ts'
@@ -99,19 +99,63 @@ function errorsOf(diagnostics: Awaited<ReturnType<typeof build>>['diagnostics'])
   return diagnostics.filter((diagnostic) => diagnostic.severity === 'error')
 }
 
-describe('generatorVisitor', () => {
-  it('keeps what setup returns in memo', async () => {
+describe('createVisitor', () => {
+  it('keeps what setup returns on the record of the plugin', async () => {
     const { driver } = await build([examplePlugin([])])
-    const templates = driver.memo.get(slot.templates('plugin-example')) as Array<{ name: string; kind: string }>
+    const record = pluginRecords(driver.memo).get('plugin-example')
 
-    expect(templates.map(({ name, kind }) => `${name}:${kind}`)).toStrictEqual([
+    expect(record?.templates.map(({ name, kind }) => `${name}:${kind}`)).toStrictEqual([
       'plugin-example Schema template:Schema',
       'plugin-example Operation template:Operation',
       'plugin-example Operations template:Operations',
     ])
-    expect(readResolver({ name: 'plugin-example', memo: driver.memo }).name('Pet')).toBe('ApiPet')
-    expect(readResolver({ name: 'plugin-missing', memo: driver.memo }).name('Pet')).toBe('pet')
-    expect(readResolver({ name: 'plugin-missing', memo: driver.memo })).toBe(readResolver({ name: 'plugin-missing', memo: driver.memo }))
+    expect(readResolver({ name: 'plugin-example', ctx: driver }).name('Pet')).toBe('ApiPet')
+    expect(readResolver({ name: 'plugin-example', ctx: driver })).toBe(record?.resolver)
+  })
+
+  it('gives a plugin that is not defined with kit one default resolver', async () => {
+    const { driver } = await build([{ meta: { name: 'plugin-core' } }])
+
+    expect(pluginRecords(driver.memo).has('plugin-core')).toBe(false)
+    expect(readResolver({ name: 'plugin-core', ctx: driver }).name('Pet')).toBe('pet')
+    expect(readResolver({ name: 'plugin-core', ctx: driver })).toBe(readResolver({ name: 'plugin-core', ctx: driver }))
+  })
+
+  it('ignores a `record` that a plugin without kit puts on its own visitor', async () => {
+    const own = { record: { state: {} }, visit() {} }
+    const seen: Array<unknown> = []
+    const reader = defineExtension({
+      kind: 'plugin',
+      meta: { name: 'plugin-reader' },
+      setup: () => ({
+        templates: [
+          defineTemplate({
+            kind: 'Schema',
+            render(node, ctx) {
+              if (node.name === 'Pet') seen.push(ctx.from('plugin-core' as never).options('Pet'))
+              return []
+            },
+          }),
+        ],
+      }),
+    })
+    const { driver, diagnostics } = await build([{ meta: { name: 'plugin-core' }, setup: () => ({ visitor: own }) }, reader()])
+
+    expect(diagnostics.filter((diagnostic) => diagnostic.severity === 'error')).toStrictEqual([])
+    expect(seen).toHaveLength(1)
+    expect(pluginRecords(driver.memo).get('plugin-core')?.state).toBeUndefined()
+    expect(readResolver({ name: 'plugin-core', ctx: driver }).name('Pet')).toBe('pet')
+  })
+
+  it('skips a node of a kind that has no template', async () => {
+    const log: Array<string> = []
+    const { driver } = await build([examplePlugin(log)])
+    const plugin = driver.plugins.get('plugin-example')!
+    log.length = 0
+
+    await plugin.visitor?.visit?.({ kind: 'Channel', name: 'petCreated' } as never, driver.getContext(plugin))
+
+    expect(log).toStrictEqual([])
   })
 
   it('keeps the user options when setup returns none', async () => {
@@ -124,7 +168,7 @@ describe('generatorVisitor', () => {
 
     const { driver } = await build([plugin({ include: [{ type: 'schemaName', pattern: '^Pet$' }] })])
 
-    expect(driver.memo.get(slot.templates('plugin-void'))).toHaveLength(1)
+    expect(pluginRecords(driver.memo).get('plugin-void')?.templates).toHaveLength(1)
     expect(driver.plugins.get('plugin-void')?.options).toMatchObject({
       include: [{ type: 'schemaName', pattern: '^Pet$' }],
       output: { path: '.', mode: 'directory' },
@@ -327,12 +371,12 @@ describe('generatorVisitor', () => {
     expect(diagnostics).toContainEqual(expect.objectContaining({ code: 'KUBB_PLUGIN_NOT_FOUND', message: expect.stringContaining('plugin-exampel') }))
   })
 
-  it('warns when the resolver of a plugin replaces a default resolver already read from memo', async () => {
+  it('warns when the resolver of a plugin replaces a default resolver that was already read', async () => {
     const early = defineExtension({
       kind: 'plugin',
       meta: { name: 'plugin-early' },
       setup(_options, ctx) {
-        readResolver({ name: 'plugin-example', memo: ctx.memo })
+        readResolver({ name: 'plugin-example', ctx })
       },
     })()
 
@@ -343,35 +387,7 @@ describe('generatorVisitor', () => {
     )
   })
 
-  it('runs a plugin visit hook after the kit visitor', async () => {
-    const log: Array<string> = []
-    const plugin = defineExtension({
-      kind: 'plugin',
-      meta: { name: 'plugin-own' },
-      setup: () => ({
-        templates: [
-          defineTemplate({
-            kind: 'Schema',
-            render(node) {
-              log.push(`template:${node.name}`)
-              return []
-            },
-          }),
-        ],
-      }),
-      hooks: {
-        'kubb:plugin:visit:schema'(node) {
-          log.push(`hook:${node.name}`)
-        },
-      },
-    })()
-
-    await build([plugin])
-
-    expect(log.slice(0, 2)).toStrictEqual(['template:Pet', 'hook:Pet'])
-  })
-
-  it('tags the memo resolver of a plugin without templates', async () => {
+  it('tags the resolver of a plugin without templates', async () => {
     const setTags = vi.spyOn(Resolver.prototype, 'setTags')
     const tags = [{ name: 'pet', parent: 'animals' }]
     const plugin = defineExtension({
@@ -382,7 +398,7 @@ describe('generatorVisitor', () => {
 
     const { driver } = await build([plugin], { tags })
 
-    expect(setTags.mock.contexts).toContain(readResolver({ name: 'plugin-tags', memo: driver.memo }))
+    expect(setTags.mock.contexts).toContain(readResolver({ name: 'plugin-tags', ctx: driver }))
     expect(setTags).toHaveBeenCalledWith(tags)
     setTags.mockRestore()
   })
@@ -440,9 +456,6 @@ describe('generatorVisitor', () => {
         'kubb:generate:operations'(nodes) {
           seen.push(`generate:operations:${nodes.length}`)
         },
-        'kubb:plugin:visit:end'() {
-          seen.push('visit:end')
-        },
       },
       setup: () => ({
         templates: [
@@ -464,7 +477,7 @@ describe('generatorVisitor', () => {
     const { diagnostics } = await build([plugin])
 
     expect(errorsOf(diagnostics)).toStrictEqual([])
-    expect(seen).toStrictEqual(['schema', 'generate:schema', 'generate:operation', 'generate:operations:2', 'visit:end'])
+    expect(seen).toStrictEqual(['schema', 'generate:schema', 'generate:operation', 'generate:operations:2'])
     expect(contexts[0]).toBe(contexts[1])
   })
 
@@ -596,9 +609,6 @@ describe('generatorVisitor', () => {
         'kubb:build:start'(_payload, ctx) {
           seen.push(ctx.getResolver('plugin-refs').name('Start'))
         },
-        'kubb:plugin:visit:end'(ctx) {
-          seen.push(ctx.getResolver('plugin-refs').name('Pet'))
-        },
         'kubb:plugins:end'({ files }, ctx) {
           seen.push(ctx.getResolver('plugin-refs').name(`End${files.length}`))
         },
@@ -609,7 +619,7 @@ describe('generatorVisitor', () => {
     const pet = driver.fileManager.files.find((file) => file.path.endsWith('pet.ts'))
 
     expect(diagnostics.filter((diagnostic) => diagnostic.severity !== 'info')).toStrictEqual([])
-    expect(seen).toStrictEqual(['ApiStart', expect.stringMatching(/^Pet: ApiStore from .*gen\/store\.ts$/), 'ApiPet', 'ApiEnd3'])
+    expect(seen).toStrictEqual(['ApiStart', expect.stringMatching(/^Pet: ApiStore from .*gen\/store\.ts$/), 'ApiEnd3'])
     // With the file as its `root`, the import is written relative to it.
     expect(pet?.imports).toEqual([expect.objectContaining({ path: expect.stringMatching(/gen\/store\.ts$/), root: pet?.path })])
   })
