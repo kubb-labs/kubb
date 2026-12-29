@@ -246,7 +246,6 @@ describe('isRegistryRelease', () => {
   const entry = { artifact: { kind: 'npm' as const, package: '@kubb/plugin-zod', version: '5.5.0' } }
   const release = {
     artifact: { kind: 'npm', package: '@kubb/plugin-zod', version: '5.3.0' },
-    reviewedAt: '2026-10-12T20:00:00Z',
     compatibility: { kubb: '>=5.0.0' },
   }
   const github = {
@@ -273,7 +272,7 @@ describe('isRegistryRelease', () => {
     ['a version that is not semver', { ...release, artifact: { ...release.artifact, version: 'latest' } }],
     ['a range that is not a string', { ...release, compatibility: { kubb: 5 } }],
     ['an unknown compatibility key', { ...release, compatibility: { kubbb: '>=99' } }],
-    ['a missing reviewedAt', { artifact: release.artifact }],
+    ['a missing artifact', { compatibility: release.compatibility }],
   ])('rejects %s', (_label, value) => {
     expect(isRegistryRelease({ release: value, entry })).toBe(false)
   })

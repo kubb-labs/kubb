@@ -121,7 +121,6 @@ export type RegistryEntry = {
 /** One approved version of an extension, with the `compatibility` that version's manifest declares. */
 export type RegistryRelease = {
   artifact: RegistryArtifact
-  reviewedAt: string
   compatibility?: ExtensionManifest['compatibility']
 }
 

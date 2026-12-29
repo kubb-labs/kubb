@@ -214,7 +214,6 @@ const artifact = z.discriminatedUnion('kind', [
  */
 export const registryReleaseSchema = z.looseObject({
   artifact,
-  reviewedAt: z.string(),
   compatibility: z.optional(z.strictObject({ kubb: z.optional(z.string()), node: z.optional(z.string()) })),
 })
 

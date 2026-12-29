@@ -140,7 +140,6 @@ describe('toCompatibleRelease', () => {
   const tooNew = { node: '>=999' }
   const release = (version: string, compatibility?: object) => ({
     artifact: { kind: 'npm', package: '@acme/kubb-plugin-zod', version },
-    reviewedAt: '2026-10-12T20:00:00Z',
     ...(compatibility && { compatibility }),
   })
   const base = registryEntry({ name: 'plugin-zod', version: '2.0.0', manifest: { compatibility: tooNew } }) as RegistryEntry
