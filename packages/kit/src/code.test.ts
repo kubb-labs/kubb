@@ -3,12 +3,12 @@ import { describe, expect, it } from 'vitest'
 import { code } from './code.ts'
 import type { RefName } from './from.ts'
 
-function refName(name: string, path: string | null, isTypeOnly = false): RefName {
-  return { name, import: path ? ast.factory.createImport({ name: [name], path, isTypeOnly }) : null, toString: () => name }
+function refName(name: string, path: string | null, space: 'type' | 'value' = 'value'): RefName {
+  return { name, import: path ? ast.factory.createImport({ names: [{ name, space }], path }) : null, toString: () => name }
 }
 
-const pet = refName('Pet', '/gen/types/pet.ts', true)
-const order = refName('Order', '/gen/types/order.ts', true)
+const pet = refName('Pet', '/gen/types/pet.ts', 'type')
+const order = refName('Order', '/gen/types/order.ts', 'type')
 const petSchema = refName('petSchema', '/gen/zod/pet.ts')
 
 describe('code', () => {
@@ -21,10 +21,10 @@ describe('code', () => {
   it('keeps each import in the order of use, for createFile to merge', () => {
     const source = code`${petSchema} satisfies ${pet} | ${order} ${null}`
 
-    expect(source.imports.map(({ name, path }) => ({ name, path }))).toStrictEqual([
-      { name: ['petSchema'], path: '/gen/zod/pet.ts' },
-      { name: ['Pet'], path: '/gen/types/pet.ts' },
-      { name: ['Order'], path: '/gen/types/order.ts' },
+    expect(source.imports.map(({ names, path }) => ({ names: names.map(({ name }) => name), path }))).toStrictEqual([
+      { names: ['petSchema'], path: '/gen/zod/pet.ts' },
+      { names: ['Pet'], path: '/gen/types/pet.ts' },
+      { names: ['Order'], path: '/gen/types/order.ts' },
     ])
   })
 
@@ -33,21 +33,21 @@ describe('code', () => {
     const source = code`satisfies ${inner}`
 
     expect(source.text).toBe('satisfies z.ZodType<Pet>')
-    expect(source.imports.map((imp) => imp.name)).toStrictEqual([['Pet']])
+    expect(source.imports.map((imp) => imp.names.map(({ name }) => name))).toStrictEqual([['Pet']])
   })
 
   it('joins parts with a separator and keeps their imports', () => {
     const source = code.join([pet, code`${order}[]`, 'string'], ' | ')
 
     expect(source.text).toBe('Pet | Order[] | string')
-    expect(source.imports.map((imp) => imp.name)).toStrictEqual([['Pet'], ['Order']])
+    expect(source.imports.map((imp) => imp.names.map(({ name }) => name))).toStrictEqual([['Pet'], ['Order']])
   })
 
   it('keeps default and namespace imports as they are', () => {
-    const react = ast.factory.createImport({ name: 'React', path: 'react' })
-    const zod = ast.factory.createImport({ name: 'z', path: 'zod', isNameSpace: true })
+    const react = ast.factory.createImport({ names: [{ name: 'default', alias: 'React' }], path: 'react' })
+    const zod = ast.factory.createImport({ names: [{ name: '*', alias: 'z' }], path: 'zod' })
     const source = code`${{ text: 'React', imports: [react, zod] }} ${pet}`
 
-    expect(source.imports).toStrictEqual([react, zod, expect.objectContaining({ name: ['Pet'], path: '/gen/types/pet.ts' })])
+    expect(source.imports).toStrictEqual([react, zod, pet.import])
   })
 })

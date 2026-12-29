@@ -1,92 +1,7 @@
-import { createDiagnosticError, dedent, indent, toError } from '@internals/utils'
-import { createRequire } from 'node:module'
+import { dedent, indent } from '@internals/utils'
 import { dirname, extname as getExtname, resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { ast } from '@kubb/ast'
 import { type ImportSpecifier, type ModuleExportName, parse, type ProgramStatement } from 'yuku'
-
-/**
- * A TypeScript compiler node, typed structurally so `@kubb/core` does not depend on `@typescript/typescript6`.
- *
- * @deprecated Pass printed strings to `print` instead. Removed in Kubb v6.
- */
-export type TsNode = { readonly kind: number }
-
-type Compiler = {
-  printNodes: (nodes: Array<TsNode>) => string
-}
-
-let compiler: Compiler | undefined
-
-// The parts of the TypeScript 6 API that printing compiler nodes uses, typed here so no package depends on it
-type TypeScript = {
-  createPrinter(options: { omitTrailingSemicolon: boolean; newLine: number; removeComments: boolean; noEmitHelpers: boolean }): {
-    printList(format: number, list: unknown, sourceFile: unknown): string
-  }
-  createSourceFile(fileName: string, text: string, target: number, setParentNodes: boolean, kind: number): unknown
-  factory: { createNodeArray(nodes: Array<TsNode>): unknown }
-  NewLineKind: { LineFeed: number }
-  ScriptTarget: { ES2022: number }
-  ScriptKind: { TSX: number }
-  ListFormat: { MultiLine: number }
-}
-
-// A TypeScript that is installed but fails to load is the real cause, so it is kept instead of reported as missing.
-function requireTypeScript(): TypeScript {
-  const requireModule = createRequire(import.meta.url)
-  // Look in the user's project first: a strict package manager such as pnpm does not link it next to this package
-  const paths = [process.cwd(), dirname(fileURLToPath(import.meta.url))]
-  let failure: Error | undefined
-  // `typescript` 5 and 6 ship the compiler API. Next to TypeScript 7 it comes from `@typescript/typescript6`
-  for (const name of ['typescript', '@typescript/typescript6']) {
-    try {
-      const candidate = requireModule(requireModule.resolve(name, { paths }))
-      if (typeof candidate.createPrinter === 'function') return candidate as TypeScript
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException | null | undefined)?.code !== 'MODULE_NOT_FOUND') failure ??= toError(error)
-    }
-  }
-  throw createDiagnosticError({
-    code: 'KUBB_MODULE_NOT_FOUND',
-    message: failure
-      ? `\`print\` received a TypeScript compiler node, but TypeScript failed to load: ${failure.message}`
-      : '`print` received a TypeScript compiler node, which needs `typescript` 5 or 6, or `@typescript/typescript6`, installed.',
-    help: 'Pass a printed string instead, or install `typescript` 5 or 6 in the project.',
-    cause: failure,
-  })
-}
-
-/**
- * Loads TypeScript the first time `print` gets a compiler node. Strings never need it, so bundles for edge runtimes such as Cloudflare Workers leave it out.
- *
- * Loaded with `require`, not `import`: when ESM imports a CommonJS package, Node keeps a second copy of its source
- * to detect named exports, and for TypeScript that copy is about 9 MB.
- */
-function loadCompiler(): Compiler {
-  if (compiler) return compiler
-
-  process.emitWarning(
-    'Printing TypeScript compiler nodes with `print` from `@kubb/kit` is deprecated and is removed in the next major. Return printed strings from printer handlers instead.',
-    { type: 'DeprecationWarning', code: 'KUBB_PRINT_TS_NODE' },
-  )
-
-  const typescript = requireTypeScript()
-
-  // One printer serves every call; printing does not mutate the source file, which only lends its compiler options
-  const printer = typescript.createPrinter({
-    omitTrailingSemicolon: true,
-    newLine: typescript.NewLineKind.LineFeed,
-    removeComments: false,
-    noEmitHelpers: true,
-  })
-  const sourceFile = typescript.createSourceFile('print.tsx', '', typescript.ScriptTarget.ES2022, true, typescript.ScriptKind.TSX)
-
-  compiler = {
-    printNodes: (nodes) => printer.printList(typescript.ListFormat.MultiLine, typescript.factory.createNodeArray(nodes), sourceFile),
-  }
-
-  return compiler
-}
 
 /**
  * Swaps the extension of a relative import/export path for `extname`. Package specifiers and extension-less paths stay as-is.
@@ -255,22 +170,6 @@ function withJSDoc({ jsDoc, declaration }: { jsDoc?: ast.JSDocNode | null; decla
   const jsDocStr = jsDoc ? printJSDoc(jsDoc) : ''
 
   return jsDocStr ? `${jsDocStr}\n${declaration}` : declaration
-}
-
-/**
- * Joins printed code fragments with a newline.
- *
- * Passing TypeScript compiler nodes still works but is deprecated and needs `typescript` 5 or 6, or `@typescript/typescript6`, installed.
- * Support for compiler nodes is removed in the next major.
- */
-export function print(...elements: Array<string | TsNode>): string {
-  const filtered = elements.filter(Boolean)
-  if (filtered.length === 0) return ''
-  if (filtered.every((element) => typeof element === 'string')) return filtered.join('\n')
-  // Printing compiler nodes as one list keeps the output byte-for-byte the same as before strings were accepted
-  if (filtered.every((element) => typeof element !== 'string')) return loadCompiler().printNodes(filtered)
-
-  return filtered.map((element) => (typeof element === 'string' ? element : loadCompiler().printNodes([element]).trimEnd())).join('\n')
 }
 
 /**

@@ -1,6 +1,6 @@
 import { configProblem, INVALID_CONFIG_HELP } from '@internals/utils'
 import type { ast } from '@kubb/ast'
-import { type Config, Diagnostics, assertPluginOption as coreAssertPluginOption } from '@kubb/core'
+import { type Config, Diagnostics } from '@kubb/core'
 import { createTreeChecker } from './treeChecker.ts'
 
 const MAX_LISTED_PROBLEMS = 20
@@ -65,6 +65,27 @@ export function assertTree(input: ast.InputNode): void {
  * assertPluginOption({ plugin: 'plugin-ts', option: 'syntaxType', value: options.syntaxType, allowed: ['type', 'interface'] })
  * ```
  */
-export function assertPluginOption(options: Parameters<typeof coreAssertPluginOption>[0]): void {
-  coreAssertPluginOption(options)
+export function assertPluginOption({
+  plugin,
+  option,
+  value,
+  allowed,
+}: {
+  plugin: string
+  option: string
+  value: unknown
+  allowed: ReadonlyArray<unknown>
+}): void {
+  if (allowed.includes(value)) return
+
+  const format = (item: unknown) => (typeof item === 'string' ? JSON.stringify(item) : String(item))
+  const expected = allowed.map(format).join(', ')
+  throw new Diagnostics.Error({
+    code: Diagnostics.code.invalidPluginOptions,
+    severity: 'error',
+    message: `Plugin "${plugin}" option \`${option}\` is ${format(value)}, but it must be one of ${expected}.`,
+    help: `Set \`${option}\` to one of ${expected}.`,
+    location: { kind: 'config' },
+    plugin,
+  })
 }

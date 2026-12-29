@@ -1,6 +1,6 @@
 import path from 'node:path'
 import { createKubb, memoryStorage } from '@kubb/core'
-import { addMacro, addTemplate, ast, createHarness, defineExtension, defineMacro, defineTemplate, type Diagnostic, Diagnostics } from '@kubb/kit'
+import { ast, createHarness, defineExtension, defineMacro, defineTemplate, type Diagnostic, Diagnostics } from '@kubb/kit'
 import { describe, expect, it, vi } from 'vitest'
 import { adapterOas } from './adapter.ts'
 
@@ -73,7 +73,6 @@ describe('adapterOas.parse', () => {
     expect(second.sources).toStrictEqual([petStore.path])
     expect(first.document).not.toBe(second.document)
     expect(await adapter.parse(withRef)).toBe(first)
-    expect(adapter).toMatchObject({ document: first.document, sources: first.sources })
   })
 
   it('sets pointers on nested and operation schemas that locate resolves in the spec text', async () => {
@@ -258,7 +257,7 @@ describe('adapterOas macros', () => {
     },
   }
 
-  // The example in docs/5.x/how-to/customize.md.
+  // The example in docs/6.x/how-to/customize.md.
   const macroOperationIdCasing = defineMacro({
     name: 'operation-id-casing',
     operation(node) {
@@ -309,9 +308,9 @@ describe('adapterOas macros', () => {
     const plugin = defineExtension({
       kind: 'plugin',
       meta: { name: 'plugin-a' },
-      setup() {
-        addMacro(defineMacro({ name: 'suffix', operation: (node) => ({ ...node, operationId: `${node.operationId}Suffix` }) }))
-        addTemplate(
+      setup: () => ({
+        macros: [defineMacro({ name: 'suffix', operation: (node) => ({ ...node, operationId: `${node.operationId}Suffix` }) })],
+        templates: [
           defineTemplate({
             kind: 'Operation',
             render(node) {
@@ -319,8 +318,8 @@ describe('adapterOas macros', () => {
               return null
             },
           }),
-        )
-      },
+        ],
+      }),
     })()
     const adapter = adapterOas({ macros: [macroOperationIdCasing] })
 

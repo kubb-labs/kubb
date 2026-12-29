@@ -4,7 +4,7 @@ import { relative, resolve } from 'node:path'
 import process from 'node:process'
 import { inParallel, isPathInside, isRealPathInside } from '@internals/utils'
 import { generationFailure, hashOf, relativeStoragePath } from '@internals/shared'
-import { ast, type InputNode } from '@kubb/ast'
+import type { InputNode } from '@kubb/ast'
 import { type Config, fsStorage, getInputKind, type Harness, Hookable, Kubb, type KubbHooks, type Storage } from '@kubb/core'
 import { createCodeIndexer } from './codeIndex.ts'
 import { type CodeIndex, type FilePage, type ReadFilesResult } from './protocol.ts'
@@ -154,10 +154,9 @@ export async function listDisk({ root, outputPath, maxFiles }: { root: string; o
   return { storage, root, paths: new Set(paths) }
 }
 
-// Not `ast.json`: `readInput` sends a plain `InputNode` over JSON, where restored shared ref targets would be written out at every ref again.
 function serializeInput(input: InputNode): string | null {
   try {
-    return JSON.stringify(ast.node.transform(input, { schema: (node) => (node.type === 'ref' && node.schema ? { ...node, schema: undefined } : undefined) }))
+    return JSON.stringify(input)
   } catch {
     // An adapter can return what JSON cannot hold, which must not fail a finished generation.
     return null

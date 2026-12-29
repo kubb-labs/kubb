@@ -162,7 +162,6 @@ class Runner {
     if (!hasSecret && !token) {
       logger.warn('runner:boot', 'KUBB_RUNNER_SECRET not set, so this runner pairs as a new runner after losing its storage volume')
     }
-    for (const message of this.#config.deprecations) logger.warn('runner:boot', message)
   }
 
   #registerHooks(): void {

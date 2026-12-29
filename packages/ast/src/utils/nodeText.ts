@@ -2,7 +2,7 @@ import { nodeKinds } from '../constants.ts'
 import type { NodeKind } from '../nodes/base.ts'
 import type { CodeNode } from '../nodes/code.ts'
 
-export const CODE_NODE_TEXT_FIELDS: Partial<Record<NodeKind, ReadonlyArray<string>>> = {
+const CODE_NODE_TEXT_FIELDS: Partial<Record<NodeKind, ReadonlyArray<string>>> = {
   Text: ['value'],
   Jsx: ['value'],
   Function: ['params', 'generics', 'returnType'],
@@ -21,11 +21,6 @@ export function getNodeText(nodes: Array<CodeNode> | undefined): string {
   const collected: Array<string> = []
 
   for (const node of nodes) {
-    // Backward-compat: compiled plugins may still pass bare strings at runtime
-    if (typeof node === 'string') {
-      if (node) collected.push(node as string)
-      continue
-    }
     if (node.kind === nodeKinds.break) continue
 
     const parts: Array<string> = []

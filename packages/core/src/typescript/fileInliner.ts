@@ -59,14 +59,9 @@ export class FileInliner {
     this.#targets = targets
   }
 
-  /** A file of only deprecated per-source `inline` counts as inline too. */
-  static isInline(file: FileNode): boolean {
-    return !!file.inline || (file.sources.length > 0 && file.sources.every((source) => source.inline))
-  }
-
   /** Rewrites every file that imports from a virtual file, and returns the files it rewrote. */
   inline(files: ReadonlyArray<FileNode>): InlineResult {
-    const virtual = new Map(files.filter(FileInliner.isInline).map((file) => [file.path, file]))
+    const virtual = new Map(files.filter((file) => file.inline).map((file) => [file.path, file]))
     const result: InlineResult = { files: [], virtualPaths: [...virtual.keys()], problems: [] }
     const importers = files.filter((file) => !virtual.has(file.path) && file.imports.some((imp) => virtual.has(imp.path)))
 

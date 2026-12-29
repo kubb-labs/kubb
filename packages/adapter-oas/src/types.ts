@@ -186,8 +186,3 @@ type ResolvedOptions = {
  * `@kubb/core` adapter factory type for the OpenAPI adapter.
  */
 export type AdapterOas = AdapterType<'oas', AdapterOasOptions, ResolvedOptions, Document>
-
-/**
- * @deprecated Use `AdapterOas['resolvedOptions']`. Removed in Kubb v6.
- */
-export type AdapterOasResolvedOptions = AdapterOas['resolvedOptions']

@@ -108,7 +108,7 @@ export class Definitions {
     const bindings = new Map<string, Binding>()
     for (const imp of file.imports) {
       if (!this.isVirtual(imp.path)) continue
-      for (const item of ast.file.getNames(imp)) if (!bindings.has(localName(item))) bindings.set(localName(item), { path: imp.path, name: item.name })
+      for (const item of imp.names) if (!bindings.has(localName(item))) bindings.set(localName(item), { path: imp.path, name: item.name })
     }
     if (this.isVirtual(file.path)) for (const source of file.sources) if (source.name) bindings.set(source.name, { path: file.path, name: source.name })
     this.#bindings.set(file, bindings)
@@ -130,7 +130,7 @@ export class Definitions {
 function readDefinition({ id, name, path, file }: Binding & { id: string; file: FileNode }): Definition {
   const [source, ...others] = file.sources.filter((item) => item.name === name)
   const node = declarationOf(source)
-  const body = bodyOf({ source, node })
+  const body = bodyOf(node)
   return {
     id,
     name,
@@ -143,12 +143,10 @@ function readDefinition({ id, name, path, file }: Binding & { id: string; file: 
   }
 }
 
-// The right-hand side of a source: its deprecated `inline` expression, or the text of its `Const` or `Type`. A function
-// body is not an expression, and printed text such as `Code` has none.
-function bodyOf({ source, node }: { source: SourceNode | undefined; node: ConstNode | TypeNode | undefined }): string | undefined {
-  if (source?.inline) return source.inline.expression
-  if (!node) return undefined
-  return ast.node.getText(node.nodes) || undefined
+// The right-hand side of a source: the text of its `Const` or `Type`. A function body is not an expression, and printed
+// text such as `Code` has none.
+function bodyOf(node: ConstNode | TypeNode | undefined): string | undefined {
+  return (node && ast.node.getText(node.nodes)) || undefined
 }
 
 function isPath(body: string | undefined): boolean {
@@ -196,10 +194,10 @@ function declarationOf(source: SourceNode | undefined): ConstNode | TypeNode | u
 }
 
 function importsName({ file, name }: { file: FileNode; name: string }): boolean {
-  return file.imports.some((imp) => ast.file.getNames(imp).some((item) => localName(item) === name))
+  return file.imports.some((imp) => imp.names.some((item) => localName(item) === name))
 }
 
 function pickNames({ imp, used }: { imp: ImportNode; used: ReadonlySet<string> }): Array<ImportNode> {
-  const names = ast.file.getNames(imp).filter((item) => used.has(localName(item)))
+  const names = imp.names.filter((item) => used.has(localName(item)))
   return names.length > 0 ? [withNames({ imp, names })] : []
 }

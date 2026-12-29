@@ -57,6 +57,15 @@ jobs:
 
       - name: Setup Tools
         uses: kubb-labs/config/.github/setup@581bb7927752df62f5fd1d392414116b790c63e9 # main
+        with:
+          node-version: 24
+
+      # In changesets pre mode `main` holds the next major, so `latest` stays on the last stable image.
+      - name: Check for pre mode
+        id: channel
+        run: |
+          if [ -f .changeset/pre.json ]; then stable=false; else stable=true; fi
+          echo "stable=$stable" >> "$GITHUB_OUTPUT"
 
       - name: Set up QEMU
         if: github.repository == 'kubb-labs/kubb' && github.event_name != 'pull_request'
@@ -137,8 +146,8 @@ jobs:
           tags: |
             type=ref,event=branch
             type=sha,prefix={{branch}}-
-            type=raw,value=latest,enable={{is_default_branch}}
-            type=raw,value=${{ env.TAG }},enable=${{ github.event_name == 'workflow_dispatch' }}
+            type=raw,value=latest,enable=${{ github.ref_name == github.event.repository.default_branch && steps.channel.outputs.stable == 'true' }}
+            type=raw,value=${{ env.TAG }},enable=${{ github.event_name == 'workflow_dispatch' && (env.TAG != 'latest' || steps.channel.outputs.stable == 'true') }}
 
       - name: Build and push Docker image
         if: github.repository == 'kubb-labs/kubb' && github.event_name != 'pull_request'
@@ -170,7 +179,7 @@ jobs:
           push-to-registry: true
 
       - name: Update Docker Hub description
-        if: github.repository == 'kubb-labs/kubb' && github.event_name != 'pull_request'
+        if: github.repository == 'kubb-labs/kubb' && github.event_name != 'pull_request' && steps.channel.outputs.stable == 'true'
         uses: peter-evans/dockerhub-description@1b9a80c056b620d92cedb9d9b5a223409c68ddfa # v5
         continue-on-error: true
         with:

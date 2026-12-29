@@ -17,7 +17,7 @@ import {
   toJSONOptions,
 } from './resolveConfig.ts'
 
-const makePlugin = (name: string, options: Record<string, unknown> = {}): Plugin => ({ name, options }) as Plugin
+const makePlugin = (name: string, options: Record<string, unknown> = {}): Plugin => ({ meta: { name }, options }) as Plugin
 
 function extension(packageName: string, manifest: Pick<ExtensionManifest, 'kind' | 'name' | 'export'>): ExtensionEntry {
   return { package: packageName, version: '1.0.0', manifest: { displayName: 'X', description: 'X.', ...manifest } }
@@ -27,10 +27,10 @@ const pluginXEntry = extension('@acme/kubb-plugin-x', { kind: 'plugin', name: 'p
 
 // `mergePlugins` resolves through a real `import()`, so the packages it names are stubbed rather
 // than the resolver: after the merge they are the same module.
-vi.mock('@kubb/plugin-zod', () => ({ pluginZod: (options: unknown) => ({ name: 'plugin-zod', options }) }))
-vi.mock('@kubb/plugin-barrel', () => ({ pluginBarrel: (options: unknown) => ({ name: 'plugin-barrel', options }) }))
-vi.mock('@kubb/plugin-react-query', () => ({ pluginReactQuery: (options: unknown) => ({ name: 'plugin-react-query', options }) }))
-vi.mock('@kubb/plugin-ts', () => ({ pluginTs: (options: unknown) => ({ name: 'plugin-ts', options }) }))
+vi.mock('@kubb/plugin-zod', () => ({ pluginZod: (options: unknown) => ({ meta: { name: 'plugin-zod' }, options }) }))
+vi.mock('@kubb/plugin-barrel', () => ({ pluginBarrel: (options: unknown) => ({ meta: { name: 'plugin-barrel' }, options }) }))
+vi.mock('@kubb/plugin-react-query', () => ({ pluginReactQuery: (options: unknown) => ({ meta: { name: 'plugin-react-query' }, options }) }))
+vi.mock('@kubb/plugin-ts', () => ({ pluginTs: (options: unknown) => ({ meta: { name: 'plugin-ts' }, options }) }))
 
 beforeEach(() => {
   // `vi.doMock` registrations live in the module registry, so without this they leak into every
@@ -46,7 +46,7 @@ describe('mergePlugins', () => {
 
     const result = await mergePlugins({ diskPlugins, studioPlugins, root: process.cwd() })
 
-    expect(result).toStrictEqual([{ name: 'plugin-zod', options: { validate: false } }, pluginTs])
+    expect(result).toStrictEqual([{ meta: { name: 'plugin-zod' }, options: { validate: false } }, pluginTs])
   })
 
   it('appends resolved studio plugins not present in disk config', async () => {
@@ -59,8 +59,8 @@ describe('mergePlugins', () => {
     const result = await mergePlugins({ diskPlugins, studioPlugins, root: process.cwd() })
 
     expect(result).toHaveLength(2)
-    expect(result?.[0]).toMatchObject({ name: 'plugin-zod' })
-    expect(result?.[1]).toMatchObject({ name: 'plugin-ts', options: { enumType: 'enum' } })
+    expect(result?.[0]).toMatchObject({ meta: { name: 'plugin-zod' } })
+    expect(result?.[1]).toMatchObject({ meta: { name: 'plugin-ts' }, options: { enumType: 'enum' } })
   })
 
   it('keeps disk macros and resolver functions when studio echoes back their JSON copy', async () => {
@@ -93,7 +93,7 @@ describe('mergePlugins', () => {
   })
 
   it('matches a third-party plugin by its manifest name and re-creates it with the merged options', async () => {
-    vi.doMock('@acme/kubb-plugin-x', () => ({ pluginX: (options: unknown) => ({ name: 'plugin-x', options }) }))
+    vi.doMock('@acme/kubb-plugin-x', () => ({ pluginX: (options: unknown) => ({ meta: { name: 'plugin-x' }, options }) }))
     const { mergePlugins: merge } = await import('./resolveConfig.ts')
 
     const result = await merge({
@@ -103,7 +103,7 @@ describe('mergePlugins', () => {
       root: process.cwd(),
     })
 
-    expect(result).toStrictEqual([{ name: 'plugin-x', options: { mode: 'b' } }])
+    expect(result).toStrictEqual([{ meta: { name: 'plugin-x' }, options: { mode: 'b' } }])
   })
 
   describe('disabled plugin entries', () => {
@@ -114,7 +114,7 @@ describe('mergePlugins', () => {
       const result = await mergePlugins({ diskPlugins, studioPlugins, root: process.cwd() })
 
       expect(result).toHaveLength(1)
-      expect(result?.[0]?.name).toBe('plugin-zod')
+      expect(result?.[0]?.meta.name).toBe('plugin-zod')
     })
   })
 })
@@ -244,7 +244,7 @@ describe('resolvePlugins', () => {
       await writeFile(path.join(pkg, 'package.json'), JSON.stringify({ name: '@acme/kubb-adapter-peer', type: 'module', main: 'index.js' }))
       await writeFile(path.join(pkg, 'index.js'), `import '@acme/missing-peer'\nexport const adapterPeer = () => ({ name: 'peer' })\n`)
       const extensions = new Map([['@acme/kubb-adapter-peer', extension('@acme/kubb-adapter-peer', { kind: 'adapter', name: 'peer', export: 'adapterPeer' })]])
-      const diskAdapter = { name: 'peer', options: {}, parse: vi.fn() } as unknown as Adapter
+      const diskAdapter = { meta: { name: 'peer' }, options: {}, parse: vi.fn() } as unknown as Adapter
 
       const error = await mergeAdapter({ diskAdapter, studioOptions: { validate: false }, extensions, root: project }).catch((caught: unknown) => caught)
 
@@ -264,7 +264,7 @@ describe('resolvePlugins', () => {
   })
 
   it('loads an installed third-party plugin through the export its manifest names', async () => {
-    const pluginX = vi.fn((options: unknown) => ({ name: 'plugin-x', options }))
+    const pluginX = vi.fn((options: unknown) => ({ meta: { name: 'plugin-x' }, options }))
     vi.doMock('@acme/kubb-plugin-x', () => ({ pluginX, default: () => ({ name: 'wrong' }) }))
     const { resolvePlugins: resolve } = await import('./resolveConfig.ts')
 
@@ -274,7 +274,7 @@ describe('resolvePlugins', () => {
       root: process.cwd(),
     })
 
-    expect(plugin).toStrictEqual({ name: 'plugin-x', options: { mode: 'a' } })
+    expect(plugin).toStrictEqual({ meta: { name: 'plugin-x' }, options: { mode: 'a' } })
   })
 
   it('falls back to resolving the plugin from the project root', async () => {
@@ -282,11 +282,13 @@ describe('resolvePlugins', () => {
     const dir = path.join(root, 'node_modules', '@acme', 'kubb-plugin-y')
     await mkdir(dir, { recursive: true })
     await writeFile(path.join(dir, 'package.json'), JSON.stringify({ name: '@acme/kubb-plugin-y', type: 'module', main: 'index.js' }))
-    await writeFile(path.join(dir, 'index.js'), "export const pluginY = (options) => ({ name: 'plugin-y', options })")
+    await writeFile(path.join(dir, 'index.js'), "export const pluginY = (options) => ({ meta: { name: 'plugin-y' }, options })")
     const extensions = new Map([['@acme/kubb-plugin-y', extension('@acme/kubb-plugin-y', { kind: 'plugin', name: 'plugin-y', export: 'pluginY' })]])
 
     try {
-      await expect(resolvePlugins({ plugins: [{ name: '@acme/kubb-plugin-y' }], extensions, root })).resolves.toStrictEqual([{ name: 'plugin-y', options: {} }])
+      await expect(resolvePlugins({ plugins: [{ name: '@acme/kubb-plugin-y' }], extensions, root })).resolves.toStrictEqual([
+        { meta: { name: 'plugin-y' }, options: {} },
+      ])
     } finally {
       await rm(root, { recursive: true, force: true })
     }
@@ -298,23 +300,23 @@ describe('resolvePlugins', () => {
       root: process.cwd(),
     })
 
-    expect(plugin).toStrictEqual({ name: 'plugin-ts', options: { enumType: 'asConst' } })
+    expect(plugin).toStrictEqual({ meta: { name: 'plugin-ts' }, options: { enumType: 'asConst' } })
     expect(Object.getPrototypeOf((plugin as { options: object }).options)).toBe(Object.prototype)
   })
 })
 
 describe('mergeAdapter', () => {
   it('re-invokes the same @kubb/adapter-<name> factory with merged options', async () => {
-    const mockAdapterOas = vi.fn((options: unknown) => ({ name: 'oas', options, parse: vi.fn() }))
+    const mockAdapterOas = vi.fn((options: unknown) => ({ meta: { name: 'oas' }, options, parse: vi.fn() }))
     vi.doMock('@kubb/adapter-oas', () => ({ adapterOas: mockAdapterOas }))
     const { mergeAdapter: merge } = await import('./resolveConfig.ts')
 
-    const diskAdapter = { name: 'oas', options: { validate: true, server: { index: 0 } }, parse: vi.fn() } as unknown as Adapter
+    const diskAdapter = { meta: { name: 'oas' }, options: { validate: true, server: { index: 0 } }, parse: vi.fn() } as unknown as Adapter
 
     const result = await merge({ diskAdapter, studioOptions: { server: { index: 1 } }, root: process.cwd() })
 
     expect(mockAdapterOas).toHaveBeenCalledWith({ validate: true, server: { index: 1 } })
-    expect(result).toStrictEqual({ name: 'oas', options: { validate: true, server: { index: 1 } }, parse: expect.any(Function) })
+    expect(result).toStrictEqual({ meta: { name: 'oas' }, options: { validate: true, server: { index: 1 } }, parse: expect.any(Function) })
   })
 })
 

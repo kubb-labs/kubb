@@ -2,7 +2,7 @@
 
 `pluginBarrel()` takes no arguments. Configure it with `output.barrel` on `defineConfig` or on one plugin.
 
-`output.barrel` on `defineConfig` sets the root barrel and the default every plugin inherits. On a plugin, it overrides that plugin's barrels. [Shared plugin options](https://kubb.dev/docs/5.x/reference/plugin-options#output-barrel) summarize the plugin-level setting.
+`output.barrel` on `defineConfig` sets the root barrel and the default every plugin inherits. On a plugin, it overrides that plugin's barrels. [Shared plugin options](https://kubb.dev/docs/6.x/reference/plugin-options#output-barrel) summarize the plugin-level setting.
 
 ## Options overview
 

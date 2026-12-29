@@ -2,7 +2,7 @@ import { AsyncLocalStorage } from 'node:async_hooks'
 import { formatMs, getErrorChain, getErrorMessage, toError } from '@internals/utils'
 import { type DiagnosticCode, diagnosticCode, docsUrl, explain } from './diagnosticCatalog.ts'
 import { crashCodes, format, serialize } from './formatDiagnostic.ts'
-import type { ExtensionKind, ExtensionNamed } from './extension.ts'
+import type { ExtensionKind, ExtensionMeta } from './extension.ts'
 import type { KubbHooks } from './types.ts'
 import type { Hookable } from './hookable.ts'
 
@@ -235,7 +235,7 @@ export class DiagnosticError extends Error {
  */
 export class Diagnostics {
   // A plugin that loads another copy of `@kubb/core` (the project's own, beside a host such as the
-  // Studio runner) still reports into the run, as `kubbContext` does.
+  // Studio runner) still reports into the run.
   static #reporterStorage: AsyncLocalStorage<(diagnostic: Diagnostic) => void> = ((globalThis as ReporterHost)[reporterKey] ??= new AsyncLocalStorage())
 
   /**
@@ -349,9 +349,9 @@ export class Diagnostics {
    * kind's `*_FAILED` code and the extension's `meta.issues` link, so the user reports it to the
    * extension's maintainers instead of to Kubb.
    */
-  static fromExtension(error: unknown, { kind, extension }: { kind: ExtensionKind; extension: ExtensionNamed }): ProblemDiagnostic {
+  static fromExtension(error: unknown, { kind, extension }: { kind: ExtensionKind; extension: { meta: ExtensionMeta } }): ProblemDiagnostic {
     const diagnostic = Diagnostics.from(error)
-    const name = extension.meta?.name ?? extension.name
+    const { name, issues } = extension.meta
     // `plugin` feeds the failed-plugin count, so an adapter is named in the message instead.
     const owner = kind === 'plugin' ? { plugin: diagnostic.plugin ?? name } : {}
     // An abort is the user canceling the run, not a crash.
@@ -361,7 +361,6 @@ export class Diagnostics {
       return { ...diagnostic, ...owner }
     }
 
-    const issues = extension.meta?.issues
     return {
       ...diagnostic,
       ...owner,
@@ -448,7 +447,7 @@ export class Diagnostics {
 
   /**
    * Builds the kubb.dev docs URL for a diagnostic code, e.g.
-   * `KUBB_REF_NOT_FOUND` → `https://kubb.dev/docs/5.x/reference/diagnostics#kubb-ref-not-found`.
+   * `KUBB_REF_NOT_FOUND` → `https://kubb.dev/docs/6.x/reference/diagnostics#kubb-ref-not-found`.
    */
   static docsUrl(code: string): string {
     return docsUrl(code)

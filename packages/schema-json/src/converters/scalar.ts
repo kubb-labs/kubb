@@ -7,9 +7,7 @@ import type { ConvertContext } from '../parseSchema.ts'
 import { resolveDateTypeValue } from '../schemaShape.ts'
 
 /** Shared by number, integer and bigint nodes; the exclusive bounds keep only the OAS 3.1 numeric form. */
-export function getNumericConstraints(
-  schema: SchemaObject,
-): Pick<ast.NumberSchemaNode, 'min' | 'max' | 'exclusive' | 'exclusiveMinimum' | 'exclusiveMaximum' | 'multipleOf'> {
+export function getNumericConstraints(schema: SchemaObject): Pick<ast.NumberSchemaNode, 'min' | 'max' | 'exclusive' | 'multipleOf'> {
   const exclusiveMinimum = typeof schema.exclusiveMinimum === 'number' ? schema.exclusiveMinimum : undefined
   const exclusiveMaximum = typeof schema.exclusiveMaximum === 'number' ? schema.exclusiveMaximum : undefined
   const hasExclusive = exclusiveMinimum !== undefined || exclusiveMaximum !== undefined
@@ -19,9 +17,6 @@ export function getNumericConstraints(
     ...(hasExclusive && {
       exclusive: { ...(exclusiveMinimum !== undefined && { min: exclusiveMinimum }), ...(exclusiveMaximum !== undefined && { max: exclusiveMaximum }) },
     }),
-    // shortcut: the pre-`exclusive` names, kept so plugins that read them keep working, remove them in Kubb v6.
-    exclusiveMinimum,
-    exclusiveMaximum,
     multipleOf: schema.multipleOf,
   }
 }
@@ -97,7 +92,7 @@ export function convertFormat(context: ConvertContext): ast.SchemaNode {
 
   return createNode(context, {
     primitive: 'string',
-    type: specialType as Exclude<ast.ScalarSchemaType, 'blob'>,
+    type: specialType as ast.ScalarSchemaType,
     ...(hasLength ? { min: schema.minLength, max: schema.maxLength } : {}),
   })
 }

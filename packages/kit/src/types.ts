@@ -85,7 +85,7 @@ export type PrinterFactory<TOptions extends PluginType = PluginType> = (ctx: Pri
  */
 export type TemplateContext<TOptions extends PluginType = PluginType> = PrinterContext<TOptions> & {
   /** The printer from the plugin's `printer` factory, or `undefined` without one. */
-  printer: Exclude<TOptions['printer'], undefined>
+  printer: TOptions['printer'] | undefined
   /**
    * The `<File>` props for the file the plugin writes `node` to, with the banner and footer from its `output`.
    *
@@ -113,7 +113,7 @@ export type Template<TOptions extends PluginType = PluginType, TElement = unknow
 export type TemplateOf<TKind extends TemplateKind, TOptions extends PluginType = PluginType, TElement = unknown> = {
   kind: TKind
   render(node: TemplateNode[TKind], ctx: TemplateContext<TOptions>): TemplateResult<TElement>
-} & ThisType<TemplateContext<TOptions>>
+}
 
 /**
 
@@ -130,14 +130,14 @@ declare global {
     interface ProvideRegistry {}
     /**
      * Events kit fires on the shared hooks bus while a plugin defined with its `defineExtension` walks the input.
-     * They fire only when the config has an adapter, since without one no walk occurs. Each fires only for a plugin with generators of its kind.
+     * They fire only when the config has an adapter, since without one no walk occurs. Each fires only for a plugin with templates of its kind.
      */
     interface KubbHooksRegistry {
-      /** Fires for each schema node the plugin keeps, after its `schema` generators ran. */
+      /** Fires for each schema node the plugin keeps, after its `Schema` templates ran. */
       'kubb:generate:schema': [node: SchemaNode, ctx: TemplateContext]
-      /** Fires for each operation node the plugin keeps, after its `operation` generators ran. */
+      /** Fires for each operation node the plugin keeps, after its `Operation` templates ran. */
       'kubb:generate:operation': [node: OperationNode, ctx: TemplateContext]
-      /** Fires once after the walk, after the `operations` generators ran with every kept operation. */
+      /** Fires once after the walk, after the `Operations` templates ran with every kept operation. */
       'kubb:generate:operations': [nodes: Array<OperationNode>, ctx: TemplateContext]
     }
     interface MemoRegistry {

@@ -1,7 +1,7 @@
 import { hash } from 'node:crypto'
 import path from 'node:path'
 import { isRecord } from '@internals/utils'
-import { type ast, assertTree, snapshotTree } from '@kubb/kit'
+import { assertTree, ast, snapshotTree } from '@kubb/kit'
 import { COLLECTION_STYLE, dump, visit } from 'js-yaml'
 import { describe, expect, it } from 'vitest'
 import { adapterOas } from './adapter.ts'
@@ -18,13 +18,16 @@ async function parseFixture({ name, options }: { name: string; options?: Adapter
   return node
 }
 
-function sortKeys(_key: string, value: unknown): unknown {
-  return isRecord(value) ? Object.fromEntries(Object.entries(value).toSorted(([a], [b]) => (a < b ? -1 : 1))) : value
+// Sorts the keys, and writes the target of a ref as `schema`, since `JSON.stringify` skips it.
+function toHashable(_key: string, value: unknown): unknown {
+  if (!isRecord(value)) return value
+  const target = ast.ref.getTarget(value as ast.SchemaNode)
+  return Object.fromEntries(Object.entries(target ? { ...value, schema: target } : value).toSorted(([a], [b]) => (a < b ? -1 : 1)))
 }
 
-// Covers what `snapshotTree` leaves out, such as the pointer of a schema and the schema a ref embeds.
+// Covers what `snapshotTree` leaves out, such as the pointer of a schema and the schema a ref points at.
 function hashTree(input: ast.InputNode): string {
-  return hash('sha256', JSON.stringify(input, sortKeys))
+  return hash('sha256', JSON.stringify(input, toHashable))
 }
 
 function pickChanges({ before, after }: { before: Fields; after: Fields }): Fields {

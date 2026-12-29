@@ -81,6 +81,3 @@ export type Storage = {
 export function defineStorage<TOptions = Record<string, never>>(build: (options: TOptions) => Storage): (options?: TOptions) => Storage {
   return (options) => build((options ?? {}) as TOptions)
 }
-
-/** @deprecated Use `defineStorage`. Removed in Kubb v6. */
-export const createStorage: typeof defineStorage = defineStorage

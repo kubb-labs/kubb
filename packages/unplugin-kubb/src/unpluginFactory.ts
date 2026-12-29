@@ -14,11 +14,6 @@ export type UnpluginKubbOptions = {
   config?: UserConfig
 }
 
-/**
- * @deprecated Use `UnpluginKubbOptions` instead.
- */
-export type Options = UnpluginKubbOptions
-
 /** Spec files an import loads as a module, the extensions `openapi-import` registers too. A config's `input` file loads whatever its name. */
 const specFilePattern = /\.openapi\.ya?ml$/
 

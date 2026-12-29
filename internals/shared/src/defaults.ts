@@ -12,7 +12,7 @@ export function applyDefaults<TInput>(config: UserConfig<TInput>): UserConfig<TI
   return {
     ...config,
     adapter: config.adapter ?? adapterOas(),
-    plugins: plugins.some((plugin) => plugin.name === pluginBarrelName) ? plugins : [...plugins, pluginBarrel()],
+    plugins: plugins.some((plugin) => plugin.meta?.name === pluginBarrelName) ? plugins : [...plugins, pluginBarrel()],
     output: { barrel: false, format: false, lint: false, ...config.output },
   }
 }

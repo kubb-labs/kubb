@@ -1,8 +1,9 @@
 import { ast, type ImportNode, type OperationNode, type SchemaNode } from '@kubb/ast'
 import type { PluginName, ResolvePluginOptions } from '@kubb/core'
 import { documentSchemas, type FileContext, type LocationOptions, resolveLocation, resolvePluginOptions, walkedSchema } from './file.ts'
+import { providedResolver } from './resolver/registry.ts'
 import { isNamespace, type Resolver } from './resolver/resolver.ts'
-import { providedResolver, slot } from './composables.ts'
+import { slot } from './slot.ts'
 import type { ProvideName, ResolverFor } from './types.ts'
 
 /**

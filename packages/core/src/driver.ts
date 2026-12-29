@@ -5,9 +5,7 @@ import type { Diagnostic, DiagnosticError, DiagnosticLocation, ProblemDiagnostic
 import type { PluginVisitContext } from './plugin.ts'
 import type { KubbPluginSetupContext, Plugin, PluginName, ResolvePluginOptions, Group, NormalizedPlugin, Output, PluginType } from './plugin.ts'
 import { normalizeOutput } from './plugin.ts'
-import { reportBuildForm, reportParsers } from './deprecated.ts'
 import { checkCompatibility, checkDependencies, type ExtensionKind, resolveMeta } from './extension.ts'
-import { kubbContext, withContext } from './composables.ts'
 import { FileManager } from './fileManager.ts'
 import * as typescript from './typescript/index.ts'
 import { createMemo, type Memo } from './memo.ts'
@@ -186,15 +184,6 @@ export class Driver {
    */
   input: { node: InputNode; document: unknown; sources: Array<string> | undefined } | null = null
 
-  /**
-   * The `InputNode` produced by the adapter. Set after adapter setup.
-   *
-   * @deprecated Use `input.node`. Removed in Kubb v6.
-   */
-  get inputNode(): InputNode | null {
-    return this.input?.node ?? null
-  }
-
   adapter: Adapter | null = null
   /**
    * Raw adapter source so `adapter.parse()` can run lazily.
@@ -204,8 +193,6 @@ export class Driver {
 
   /**
    * Central file store for all generated files.
-   * Plugins should use `this.addFile()` / `this.upsertFile()` (via their context) to
-   * add files. This property gives direct read/write access when needed.
    */
   readonly fileManager = new FileManager()
   readonly plugins = new Map<string, NormalizedPlugin>()
@@ -243,7 +230,7 @@ export class Driver {
     const { adapter } = this.config
     if (adapter) {
       assertExtension({ extension: adapter, kind: 'adapter', path: 'adapter' })
-      if (adapter.meta) checkCompatibility(adapter.meta, 'adapter')
+      checkCompatibility(resolveMeta(adapter), 'adapter')
     }
 
     // Plugins are keyed by name, so a second entry with the same name would silently replace the first.
@@ -251,9 +238,9 @@ export class Driver {
     const normalized = this.#sortPlugins(
       this.config.plugins.map((rawPlugin, index) => {
         assertExtension({ extension: rawPlugin, kind: 'plugin', path: `plugins[${index}]` })
-        if (rawPlugin.meta) checkCompatibility(rawPlugin.meta)
-
         const meta = resolveMeta(rawPlugin)
+        checkCompatibility(meta)
+
         if (names.has(meta.name)) {
           throw new Diagnostics.Error({
             code: Diagnostics.code.invalidPluginOptions,
@@ -366,10 +353,8 @@ export class Driver {
    * `dispose`. `kubb:plugin:setup` is skipped here; `setupHooks` invokes it directly with a
    * plugin-scoped context.
    *
-   * Each listener runs through `withContext`: an event fired inside a hook keeps that hook's context,
-   * an event the driver fires gets the plugin's own visit context. That own context also comes last in
-   * the arguments, for `kubb/kit` to pass as `ctx`. A listener that throws is
-   * attributed to its plugin. During a build its error is reported as that plugin's failure and the
+   * Each listener gets the plugin's own visit context as its last argument, which `kubb/kit` passes on
+   * as `ctx`. A listener that throws is attributed to its plugin. During a build its error is reported as that plugin's failure and the
    * build goes on, so one plugin's listener cannot stop the others' output from being written.
    *
    * @internal
@@ -403,9 +388,8 @@ export class Driver {
         name,
         hook &&
           ((...args: Array<unknown>) => {
-            const current = kubbContext.getStore() ?? ctx
             try {
-              const result = withContext(current, () => (hook as (...args: Array<unknown>) => unknown).apply(current, [...args, ctx]))
+              const result = (hook as (...args: Array<unknown>) => unknown)(...args, ctx)
               return result instanceof Promise ? result.catch(attribute) : result
             } catch (error) {
               return attribute(error)
@@ -443,16 +427,12 @@ export class Driver {
       }
 
       try {
-        // `this`, `ctx` and composables such as `setOptions()` read the same context, also after an `await` in setup.
-        await withContext(ctx, async () => {
-          // Returning the resolved options from `setup` is deprecated. Removed in Kubb v6.
-          const returned = await plugin.setup?.call(ctx, ctx.options, ctx)
-          const options = returned ?? plugin.options
+        if (plugin.setup) {
+          await plugin.setup(ctx.options, ctx)
           // Also when `setup` set nothing, so the hook and the next plugins read checked options with their defaults.
-          if (plugin.setup) plugin.options = normalizePluginOptions(options, plugin.name)
-
-          await setupHook?.call(ctx, ctx)
-        })
+          plugin.options = normalizePluginOptions(plugin.options, plugin.name)
+        }
+        await setupHook?.(ctx)
       } catch (caughtError) {
         // Attributed to the plugin, so the run summary counts it as a failed plugin.
         throw new Diagnostics.Error(Diagnostics.fromExtension(caughtError, { kind: 'plugin', extension: plugin }))
@@ -477,8 +457,6 @@ export class Driver {
       async () => {
         try {
           this.options.signal?.throwIfAborted()
-          reportBuildForm(config)
-          reportParsers(config)
           const outputRoot = getOutputDir(config)
 
           // Parse the adapter source into `this.input`.
@@ -666,7 +644,7 @@ export class Driver {
 
     for (const state of states) {
       try {
-        await timeHook(state, () => withContext(state.context, (ctx) => state.hooks['kubb:plugin:visit:start']?.call(ctx, ctx)))
+        await timeHook(state, () => state.hooks['kubb:plugin:visit:start']?.(state.context))
       } catch (caughtError) {
         state.error = toError(caughtError)
       }
@@ -683,14 +661,13 @@ export class Driver {
         }
       }
     }
-    for (const node of schemas) await visit(node, (state) => withContext(state.context, (ctx) => state.hooks['kubb:plugin:visit:schema']?.call(ctx, node, ctx)))
-    for (const node of operations)
-      await visit(node, (state) => withContext(state.context, (ctx) => state.hooks['kubb:plugin:visit:operation']?.call(ctx, node, ctx)))
+    for (const node of schemas) await visit(node, (state) => state.hooks['kubb:plugin:visit:schema']?.(node, state.context))
+    for (const node of operations) await visit(node, (state) => state.hooks['kubb:plugin:visit:operation']?.(node, state.context))
 
     for (const state of states) {
       if (state.error) continue
       try {
-        await timeHook(state, () => withContext(state.context, (ctx) => state.hooks['kubb:plugin:visit:end']?.call(ctx, ctx)))
+        await timeHook(state, () => state.hooks['kubb:plugin:visit:end']?.(state.context))
       } catch (caughtError) {
         state.error = toError(caughtError)
       }
@@ -765,7 +742,6 @@ export class Driver {
       // Close over the owning plugin so a missing dependency error names who required it.
       requirePlugin: ((name: string) => driver.requirePlugin(name, { requiredBy: plugin.name })) as PluginVisitContext<TOptions>['requirePlugin'],
       memo: driver.memo,
-      driver,
       addFile: async (...files: Array<FileNode>) => {
         driver.fileManager.add(...files)
       },
@@ -820,37 +796,10 @@ export class Driver {
 
     throw pluginNotFoundError({ pluginName, requiredBy: context?.requiredBy })
   }
-
-  /**
-   * Returns the resolver a plugin stored with kit's `setResolver`. Published plugins still call it through `ctx.driver`.
-   *
-   * @deprecated Use `ctx.getResolver(pluginName)` in a template or a hook of a `kubb/kit` plugin. Removed in Kubb v6.
-   */
-  getResolver(pluginName: string): unknown {
-    // Must match `slot.resolver` in packages/kit/src/composables.ts, which writes this key.
-    const key = `${pluginName}:resolver`
-    if (this.memo.has(key)) return this.memo.get(key)
-
-    throw new Diagnostics.Error({
-      code: Diagnostics.code.movedToKit,
-      severity: 'error',
-      message: `\`driver.getResolver\` moved to @kubb/kit, and plugin "${pluginName}" has no resolver set with \`setResolver\`.`,
-      help: `Call \`ctx.getResolver('${pluginName}')\` in a template or a hook of a plugin defined with \`kubb/kit\`.`,
-    })
-  }
 }
 
-/**
- * @deprecated Use `Driver` instead. Removed in Kubb v6.
- */
-export const KubbDriver = Driver
-/**
- * @deprecated Use `Driver` instead. Removed in Kubb v6.
- */
-export type KubbDriver = Driver
-
 /** The `KUBB_PLUGIN_NOT_FOUND` error `requirePlugin` throws, naming the plugin that needed it. */
-export function pluginNotFoundError({ pluginName, requiredBy }: { pluginName: string; requiredBy?: string }): DiagnosticError {
+function pluginNotFoundError({ pluginName, requiredBy }: { pluginName: string; requiredBy?: string }): DiagnosticError {
   const by = requiredBy ? ` by "${requiredBy}"` : ''
   const help = requiredBy ? ` (required by "${requiredBy}")` : ''
 

@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { createMockedAdapter } from '../mocks.ts'
 import { Hookable } from '../hookable.ts'
 import { memoryStorage } from '../storages/memoryStorage.ts'
-import type { Config, KubbHooks, KubbHookStartContext } from '../types.ts'
+import type { Config, KubbHooks, KubbCommandStartContext } from '../types.ts'
 import type { Diagnostic } from '../diagnostics.ts'
 import { runOutputPasses } from './runOutputPasses.ts'
 
@@ -30,12 +30,12 @@ function makeConfig(output: Partial<Config['output']>): Config {
 
 function record(hooks: Hookable<KubbHooks>): {
   names: Array<string>
-  starts: Array<KubbHookStartContext>
+  starts: Array<KubbCommandStartContext>
   diagnostics: Array<Diagnostic>
   successes: Array<string>
 } {
   const names: Array<string> = []
-  const starts: Array<KubbHookStartContext> = []
+  const starts: Array<KubbCommandStartContext> = []
   const diagnostics: Array<Diagnostic> = []
   const successes: Array<string> = []
   hooks.hook('kubb:success', ({ message }) => {

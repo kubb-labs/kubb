@@ -192,7 +192,7 @@ export const pluginBarrel = defineExtension({
           upsertFile(withBarrelBannerFooter({ file, plugin, config, ctx }))
           if (file.path !== `${toPosixPath(target)}/index.ts`) return
           file.exports.forEach((item) => {
-            const alias = ast.file.getNames(item).find((name) => name.name === '*' && name.alias)?.alias
+            const alias = item.names.find((name) => name.name === '*' && name.alias)?.alias
             if (!alias) return
             const itemPath = `./${toPosixPath(path.relative(outputPath, path.resolve(target, item.path)))}`
             namespaceExports.set(`${itemPath}\0${alias}`, ast.factory.createExport({ names: [{ name: '*', alias, space: 'value' }], path: itemPath }))

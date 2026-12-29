@@ -59,9 +59,6 @@ declare global {
        */
       KUBB_RUNNER_ALLOW_ADD: string | undefined
 
-      /** @deprecated Use `KUBB_RUNNER_ALLOW_ADD`. */
-      KUBB_RUNNER_ALLOW_INSTALL: string | undefined
-
       /**
        * When `"true"`, lets Studio update installed extensions with `kubb update`, which leaves
        * `kubb.config.ts` alone.
@@ -83,9 +80,6 @@ declare global {
        */
       KUBB_RUNNER_ALLOW_INPUT_EDIT: string | undefined
 
-      /** @deprecated Use `KUBB_RUNNER_ALLOW_INPUT_EDIT`. */
-      KUBB_RUNNER_ALLOW_SAVE_INPUT: string | undefined
-
       /**
        * When `"true"`, lets the formatter, the linter, and `output.postGenerate` run after a
        * generation. Off by default because these can execute project-controlled commands.
@@ -106,9 +100,6 @@ declare global {
        * @default "false"
        */
       KUBB_RUNNER_ALLOW_READ_INPUT: string | undefined
-
-      /** @deprecated Use `KUBB_RUNNER_ALLOW_READ_INPUT`. */
-      KUBB_RUNNER_ALLOW_READ_AST: string | undefined
 
       /**
        * URL of the Kubb Studio instance the runner connects to.

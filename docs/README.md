@@ -1,12 +1,13 @@
 # Kubb docs
 
-The hand-written Kubb core docs. [kubb.dev](https://kubb.dev) renders `5.x/` at `https://kubb.dev/docs/5.x/` from this repository's `main` branch, so a merged change goes live on the next kubb.dev deploy.
+The hand-written Kubb core docs. [kubb.dev](https://kubb.dev) renders `6.x/` at `https://kubb.dev/docs/6.x/` and `5.x/` at `https://kubb.dev/docs/5.x/` from this repository's `main` branch, so a merged change goes live on the next kubb.dev deploy.
 
 | Folder | Holds                                                                                                                                                                                                                                                                    |
 | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `5.x/` | The v5 pages, one [Diátaxis](https://diataxis.fr) quadrant each: `tutorials/`, `how-to/`, `reference/`, and `introduction/` for explanation (`architecture.md` and `comparison.md`) and for `installation.md`, plus `migrate/`, `integrations/`, `ai/`, and `community/` |
+| `6.x/` | The v6 pages, one [Diátaxis](https://diataxis.fr) quadrant each: `tutorials/`, `how-to/`, `reference/`, and `introduction/` for explanation (`architecture.md` and `comparison.md`) and for `installation.md`, plus `migrate/`, `integrations/`, `ai/`, and `community/` |
+| `5.x/` | The v5 pages, in the same layout. Change them only for a fix that v5 users need                                                                                                                                                                                          |
 
-Docs for plugins and adapters do not live here. Each extension ships them in its own package, in `packages/<name>/docs/` here or in [kubb-labs/plugins](https://github.com/kubb-labs/plugins). Link to an official extension as `/extensions/kubb-labs/<slug>`, such as `/extensions/kubb-labs/plugin-ts/options`. [Extension docs](5.x/reference/kit/extension-docs.md) has the full rules.
+Docs for plugins and adapters do not live here. Each extension ships them in its own package, in `packages/<name>/docs/` here or in [kubb-labs/plugins](https://github.com/kubb-labs/plugins). Link to an official extension as `/extensions/kubb-labs/<slug>`, such as `/extensions/kubb-labs/plugin-ts/options`. [Extension docs](6.x/reference/kit/extension-docs.md) has the full rules.
 
 Blog posts live in [kubb-labs/platform](https://github.com/kubb-labs/platform) under `apps/kubb.dev/content/blog/`.
 
@@ -14,7 +15,7 @@ Blog posts live in [kubb-labs/platform](https://github.com/kubb-labs/platform) u
 
 Update the docs in the same pull request as the code they describe. A pull request that only changes `docs/` needs no changeset, and CI skips it. A change to a package's `docs/` folder ships in its npm tarball, so it needs a patch changeset.
 
-`5.x/changelog.md` is written by hand. In each release, add a short entry per version from the root `CHANGELOG.md`: one line per user-facing change with its PR link. Leave out internal-only changes.
+`6.x/changelog.md` is written by hand. In each release, add a short entry per version from the root `CHANGELOG.md`: one line per user-facing change with its PR link. Leave out internal-only changes.
 
 To preview a change, run kubb.dev from a [kubb-labs/platform](https://github.com/kubb-labs/platform) checkout against this checkout:
 
@@ -25,7 +26,7 @@ pnpm --filter kubb.dev dev
 
 ## Sidebar
 
-The `5.x` sidebar is built from the files in this folder. A page shows up when its frontmatter sets `order`, its position among the pages in the same folder. Add `navigation.title` when the sidebar label should differ from the page `title`:
+The sidebar of each version is built from the files in this folder. A page shows up when its frontmatter sets `order`, its position among the pages in the same folder. Add `navigation.title` when the sidebar label should differ from the page `title`:
 
 ```yaml
 ---
@@ -64,7 +65,7 @@ Pages render with Nuxt Content and Nuxt UI's Markdown components. Reuse the same
 | Related guides and next steps                       | `::card-group` and `:::card`            | Set `title` and `to`. Add a short description in the body when the title alone does not say what the page covers.                                                                                                      |
 | Alternative code examples                           | `::code-group`                          | Label every fence. Use `sync="package-manager"` for package manager alternatives.                                                                                                                                      |
 | Alternative workflows                               | `::tabs` and `:::tabs-item`             | Give each item a `label`. Keep required instructions outside the tabs.                                                                                                                                                 |
-| Input and output of a pipeline step                 | `::flow-diagram`                        | Set `preset` to `adapter`, `macros`, or `printing`. The component shows the code before and after the step side by side.                                                                                                |
+| Input and output of a pipeline step                 | `::flow-diagram`                        | Set `preset` to `adapter`, `macros`, or `printing`. The component shows the code before and after the step side by side.                                                                                               |
 | File and directory structures                       | ` ```tree ` fence                       | Always use it for a file structure. Draw the tree with `├──`, `└──`, and `│`, end a directory name with `/`, and put a comment two or more spaces after a name.                                                        |
 | Examples spanning multiple files                    | `::code-tree`                           | Label code fences with their file paths.                                                                                                                                                                               |
 | Optional long code examples                         | `::code-collapse`                       | Set a descriptive `name`. Keep setup and required examples visible.                                                                                                                                                    |

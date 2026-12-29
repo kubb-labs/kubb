@@ -1,6 +1,5 @@
 import type { FileNode, OperationNode, OperationsNode } from '@kubb/ast'
 import { describe, expectTypeOf, it } from 'vitest'
-import type { from, getResolver, provide } from './deprecated.ts'
 import type { defineExtension } from './extension.ts'
 import type { RefName } from './from.ts'
 import type { Resolver } from './resolver/resolver.ts'
@@ -22,7 +21,7 @@ describe('PluginType', () => {
     type Plugin = PluginType<'plugin-a', Options, Options, MyResolver, MyPrinter>
 
     expectTypeOf<TemplateContext<Plugin>['resolver']>().toEqualTypeOf<MyResolver>()
-    expectTypeOf<TemplateContext<Plugin>['printer']>().toEqualTypeOf<MyPrinter>()
+    expectTypeOf<TemplateContext<Plugin>['printer']>().toEqualTypeOf<MyPrinter | undefined>()
   })
 })
 
@@ -33,6 +32,9 @@ type TypesResolver = Resolver & {
 }
 
 type ResolvedOptions = { enum: 'asConst' | 'literal' }
+
+// The context of a plugin that knows nothing about the sources it reads.
+declare const ctx: TemplateContext
 
 // Test-only names. They join the registries for the whole typecheck program.
 declare global {
@@ -47,7 +49,7 @@ declare global {
 }
 
 describe('from', () => {
-  type FromTypes = ReturnType<typeof from<'plugin-types-test'>>['resolver']
+  type FromTypes = ReturnType<typeof ctx.from<'plugin-types-test'>>['resolver']
 
   it('returns a RefName for each string a resolver member returns', () => {
     expectTypeOf<ReturnType<FromTypes['response']['options']>>().toEqualTypeOf<RefName>()
@@ -60,8 +62,8 @@ describe('from', () => {
   })
 
   it('types a provided name by its provider and no source as a plain resolver', () => {
-    expectTypeOf<ReturnType<typeof from<'types-test'>>['resolver']>().toEqualTypeOf<FromTypes>()
-    expectTypeOf<ReturnType<typeof from<never>>['resolver']['name']>().toEqualTypeOf<(name: string) => RefName>()
+    expectTypeOf<ReturnType<typeof ctx.from<'types-test'>>['resolver']>().toEqualTypeOf<FromTypes>()
+    expectTypeOf<ReturnType<typeof ctx.from<never>>['resolver']['name']>().toEqualTypeOf<(name: string) => RefName>()
   })
 
   it("types ctx.from() without a source as the current plugin's resolver", () => {
@@ -75,17 +77,13 @@ describe('from', () => {
 
   it('types options by the plugin, and leaves those of a provided name untyped', () => {
     const ctx = {} as TemplateContext<Kubb.PluginRegistry['plugin-types-test']>
-    expectTypeOf<ReturnType<ReturnType<typeof from<'plugin-types-test'>>['options']>>().toEqualTypeOf<ResolvedOptions | null>()
+    expectTypeOf<ReturnType<ReturnType<typeof ctx.from<'plugin-types-test'>>['options']>>().toEqualTypeOf<ResolvedOptions | null>()
     expectTypeOf<ReturnType<ReturnType<typeof ctx.from<never>>['options']>>().toEqualTypeOf<ResolvedOptions | null>()
-    expectTypeOf<ReturnType<ReturnType<typeof from<'types-test'>>['options']>>().toEqualTypeOf<object | null>()
+    expectTypeOf<ReturnType<ReturnType<typeof ctx.from<'types-test'>>['options']>>().toEqualTypeOf<object | null>()
   })
 
   it('types getResolver by the plugin or provided name', () => {
-    expectTypeOf<ReturnType<typeof getResolver<'types-test'>>>().toEqualTypeOf<TypesResolver>()
-  })
-
-  it('takes only a factory of the provided type in provide', () => {
-    expectTypeOf<Parameters<typeof provide<'types-test'>>[1]>().toEqualTypeOf<() => TypesResolver>()
+    expectTypeOf<ReturnType<typeof ctx.getResolver<'types-test'>>>().toEqualTypeOf<TypesResolver>()
   })
 })
 
@@ -143,6 +141,7 @@ describe('setup of a plugin', () => {
       const resolver = { tags: () => ['pet'] }
 
       define<Types>({ kind: 'plugin', meta, setup: () => ({ options: { enum: 'literal' }, resolver, templates: [false] }) })
+      // @ts-expect-error the resolved options go under `options`
       define<Types>({ kind: 'plugin', meta, setup: () => ({ enum: 'literal' }) })
       define<Types>({ kind: 'plugin', meta, setup: () => ({ options: { enum: 'literal' }, provides: { 'types-test': { resolver: (own) => own } } }) })
       // @ts-expect-error `enum` has no such value

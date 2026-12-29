@@ -43,11 +43,11 @@ npm install -D @kubb/cli
 - [`kubb generate`](#kubb-generate): run code generation
 - [`kubb studio`](#kubb-studio): connect this project to Kubb Studio
 - [`kubb validate`](#kubb-validate): validate an OpenAPI spec
-- [`kubb add`](https://kubb.dev/docs/5.x/reference/commands/add): install an extension from the registry
-- [`kubb update`](https://kubb.dev/docs/5.x/reference/commands/update): update installed extensions
-- [`kubb remove`](https://kubb.dev/docs/5.x/reference/commands/remove): remove an extension
+- [`kubb add`](https://kubb.dev/docs/6.x/reference/commands/add): install an extension from the registry
+- [`kubb update`](https://kubb.dev/docs/6.x/reference/commands/update): update installed extensions
+- [`kubb remove`](https://kubb.dev/docs/6.x/reference/commands/remove): remove an extension
 
-The [command reference](https://kubb.dev/docs/5.x/reference/commands) on kubb.dev has every flag of every command.
+The [command reference](https://kubb.dev/docs/6.x/reference/commands) on kubb.dev has every flag of every command.
 
 ---
 

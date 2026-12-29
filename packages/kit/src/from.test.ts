@@ -1,11 +1,11 @@
 import { ast } from '@kubb/ast'
-import { type Config, Diagnostics, type Memo, withContext } from '@kubb/core'
+import { type Config, Diagnostics, type KubbPluginSetupContext, type Memo } from '@kubb/core'
 import { describe, expect, it } from 'vitest'
 import type { FileContext } from './file.ts'
-import type { From, FromResolver } from './from.ts'
-import { slot } from './composables.ts'
-import { from, getResolver, provide } from './deprecated.ts'
+import { type From, type FromResolver, resolveFrom } from './from.ts'
+import { readResolver, registerProvided } from './resolver/registry.ts'
 import { Resolver } from './resolver/resolver.ts'
+import { slot } from './slot.ts'
 
 function createMemo(): Memo {
   const store = new Map<string, unknown>()
@@ -74,13 +74,12 @@ function createContext(): FileContext {
 }
 
 function fromIn(ctx: FileContext, plugin?: string): Omit<From, 'resolver'> & { resolver: FromResolver<TestResolver> } {
-  return withContext(ctx as never, () => from(plugin)) as never
+  return resolveFrom(ctx, plugin) as never
 }
 
-function provideIn(ctx: FileContext, plugin: string, factory: () => Resolver, { priority, name = 'types' }: { priority?: number; name?: string } = {}) {
-  ctx.memo.set(slot.kit(plugin), true)
-  const config = { plugins: [{ name: 'plugin-ts' }, { name: 'plugin-zod' }] }
-  withContext({ plugin: { name: plugin }, memo: ctx.memo, config, setOptions() {} } as never, () => provide(name as never, factory as never, { priority }))
+function provideIn(ctx: FileContext, plugin: string, resolver: () => Resolver, { priority, name = 'types' }: { priority?: number; name?: string } = {}) {
+  const config = { plugins: [{ meta: { name: 'plugin-ts' } }, { meta: { name: 'plugin-zod' } }] }
+  registerProvided({ ctx: { plugin: { name: plugin }, memo: ctx.memo, config } as unknown as KubbPluginSetupContext, name, resolver, priority })
 }
 
 describe('from', () => {
@@ -88,7 +87,7 @@ describe('from', () => {
     const name = fromIn(createContext(), 'plugin-ts').resolver.name('Point')
 
     expect(`${name}`).toBe('point')
-    expect(name.import).toMatchObject({ name: ['point'], path: '/root/src/gen/types/point.ts' })
+    expect(name.import).toMatchObject({ names: [{ name: 'point' }], path: '/root/src/gen/types/point.ts' })
   })
 
   it("points an operation name at the target's operation file, with the Operation suffix", () => {
@@ -136,13 +135,13 @@ describe('from', () => {
     const types = fromIn(createContext(), 'plugin-ts')
 
     expect(types.ref(listPets, 'ListPetsHeaders').import).toMatchObject({
-      name: ['ListPetsHeaders'],
+      names: [{ name: 'ListPetsHeaders' }],
       path: '/root/src/gen/types/listPets.ts',
     })
     expect(types.ref(adminOperation, 'UsersHeaders').import).toBeNull()
   })
 
-  it("follows the target's file name, without the Operation suffix when it has no schema generator", () => {
+  it("follows the target's file name, without the Operation suffix when it has no schema template", () => {
     const hooks = new Resolver({
       pluginName: 'plugin-hooks',
       file: {
@@ -177,7 +176,7 @@ describe('from', () => {
 
     provideIn(ctx, 'plugin-zod', () => zodTypes, { priority: 1 })
     expect(fromIn(ctx, 'types').resolver.name('Point').import).toMatchObject({ path: '/root/src/gen/zod/point.ts' })
-    expect(getResolver('types', ctx.memo)).toBe(zodTypes)
+    expect(readResolver({ name: 'types', memo: ctx.memo })).toBe(zodTypes)
   })
 
   it('builds a provided resolver once and names its files with it', () => {
@@ -190,7 +189,7 @@ describe('from', () => {
     })
 
     expect(fromIn(ctx, 'types').resolver.name('Point').import).toMatchObject({ path: '/root/src/gen/zod/types.ts' })
-    expect(getResolver('types', ctx.memo)).toBe(getResolver('types', ctx.memo))
+    expect(readResolver({ name: 'types', memo: ctx.memo })).toBe(readResolver({ name: 'types', memo: ctx.memo }))
     expect(calls).toBe(1)
   })
 
@@ -202,11 +201,5 @@ describe('from', () => {
     const provideTs = () => provideIn(createContext(), 'plugin-zod', () => tsResolver, { name: 'plugin-ts' })
 
     expect(provideTs).toThrow(expect.objectContaining({ diagnostic: expect.objectContaining({ code: Diagnostics.code.pluginFailed }) }))
-  })
-
-  it('reports KUBB_NO_CONTEXT outside a generator', () => {
-    const call = () => withContext({ plugin: { name: 'plugin-zod' } } as never, () => from('plugin-ts'))
-
-    expect(call).toThrow(expect.objectContaining({ diagnostic: expect.objectContaining({ code: Diagnostics.code.noContext }) }))
   })
 })

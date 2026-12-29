@@ -72,7 +72,7 @@ export async function generate({ configs, hooks, force, lockfile, track = true }
   const untrack = hooks.hook('kubb:generation:end', ({ config, filesCreated = 0, status = 'success', diagnostics = [] }) => {
     results.push({
       plugins: config.plugins.flatMap((p) =>
-        p && typeof p === 'object' ? [{ name: p.meta?.name ?? p.name ?? '', options: (p.options ?? {}) as Record<string, unknown> }] : [],
+        p && typeof p === 'object' ? [{ name: p.meta?.name ?? '', options: (p.options ?? {}) as Record<string, unknown> }] : [],
       ),
       filesCreated,
       status,

@@ -1,9 +1,9 @@
 import type { FileNode, OperationNode, SchemaNode } from '@kubb/ast'
 import { Diagnostics, type Filter, type Group, type Output, type Override, type PluginName } from '@kubb/core'
 import type { Resolver } from './resolver/resolver.ts'
-import { type RegisteredTemplate, slot } from './composables.ts'
+import { slot } from './slot.ts'
 import type { PrinterContext } from './types.ts'
-import type { Resolved, VisitState } from './visitor.ts'
+import type { RegisteredTemplate, Resolved, VisitState } from './visitor.ts'
 
 export type FileContext = Pick<
   PrinterContext,

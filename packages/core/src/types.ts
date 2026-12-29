@@ -1,7 +1,6 @@
 import type { PossiblePromise } from '@internals/utils'
 import type { FileNode, InputMeta, InputNode } from '@kubb/ast'
 import type { Adapter } from './adapter.ts'
-import type { DeprecatedParsers } from './deprecated.ts'
 import type { Storage } from './storage.ts'
 import type { Diagnostic, ProblemCode, ProblemDiagnostic, UpdateDiagnostic } from './diagnostics.ts'
 import type { ImportExtension } from './typescript/index.ts'
@@ -15,7 +14,6 @@ import type {
   PluginName,
   ResolvePluginOptions,
 } from './plugin.ts'
-import type { Driver } from './driver.ts'
 import type { CommandResult } from './output/runCommand.ts'
 
 /**
@@ -237,13 +235,6 @@ export type Config<TInput = Input> = {
    * ```
    */
   plugins: Array<Plugin>
-  /**
-   * Parsers from `@kubb/parser-ts`. Kubb reads only their `extension` option, which `output.extension` overrides.
-   *
-   * @deprecated Kubb prints TypeScript and TSX itself. Remove `parsers` and move `extension` to `output.extension`.
-   * Removed in Kubb v6.
-   */
-  parsers?: DeprecatedParsers
   /**
    * Which local files and hosts the spec may make Kubb read. A `$ref` to a target the rules refuse
    * fails with `KUBB_ACCESS_REFUSED`. Unset, `kubb generate` reads every file and host.
@@ -710,21 +701,6 @@ export type KubbCommandLineContext = {
 export type KubbCommandEndContext = KubbCommandStartContext & CommandResult
 
 /**
- * @deprecated Use `KubbCommandStartContext` instead. Removed in Kubb v6.
- */
-export type KubbHookStartContext = KubbCommandStartContext
-
-/**
- * @deprecated Use `KubbCommandLineContext` instead. Removed in Kubb v6.
- */
-export type KubbHookLineContext = KubbCommandLineContext
-
-/**
- * @deprecated Use `KubbCommandEndContext` instead. Removed in Kubb v6.
- */
-export type KubbHookEndContext = KubbCommandEndContext
-
-/**
  * CLI options derived from command-line flags.
  */
 export type CLIOptions = {
@@ -772,11 +748,6 @@ export type BuildOutput = {
    * All files generated during this build.
    */
   files: Array<FileNode>
-  /**
-   * The plugin driver that ran this build, disposed: only `plugins` and `config` keep their values.
-   * @deprecated Read `files`, `input`, and `storage` instead. Kubb v6 removes this field.
-   */
-  driver: Driver
   /**
    * The parsed spec the build generated from, `null` when there was none to parse.
    */

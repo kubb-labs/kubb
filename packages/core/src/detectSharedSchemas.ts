@@ -8,12 +8,12 @@ import { host } from './host.ts'
 import { inputToAdapterSource, parseAdapterSource } from './input.ts'
 import type { KubbHooks, UserConfig } from './types.ts'
 
-// Skips the target a ref embeds, so recursive schemas serialize and only the ref itself is compared. Hashed, so
-// comparing many large specs holds one digest per schema, not its JSON. Vendor extensions are skipped too: a shared file
-// they change is still reported through `written`.
+// Hashed, so comparing many large specs holds one digest per schema, not its JSON. JSON leaves out the target of a ref, so
+// only the ref itself is compared. Vendor extensions are skipped too: a shared file they change is still reported through
+// `written`.
 function toShape(node: SchemaNode): string {
   const json = JSON.stringify(node, function (key, value) {
-    return (key === 'schema' && this.type === 'ref') || (key === 'extensions' && this.kind === 'Schema') ? undefined : value
+    return key === 'extensions' && this.kind === 'Schema' ? undefined : value
   })
   return hash('sha256', json)
 }

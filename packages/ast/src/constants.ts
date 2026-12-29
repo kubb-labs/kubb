@@ -27,6 +27,11 @@ export const nodeKinds = {
 } as const
 
 /**
+ * Key of the schema a ref node points at. A registered symbol, so every copy of `@kubb/ast` reads the same key.
+ */
+export const refTarget: unique symbol = Symbol.for('kubb.ast.refTarget')
+
+/**
  * Schema type discriminators used by all AST schema nodes.
  *
  * Each value is a stable discriminator across the AST (for example `schema.type === schemaTypes.object`).

@@ -27,8 +27,6 @@ export function rewriteNodes(
   kind: InlineTextKind = 'code',
 ): Array<CodeNode> | undefined {
   return nodes?.map((node): CodeNode => {
-    // Backward-compat: compiled plugins may still pass bare strings at runtime
-    if (typeof node === 'string') return rewrite(node, kind) as unknown as CodeNode
     if (node.kind === ast.node.kinds.break) return node
 
     const next = { ...node } as unknown as Record<string, unknown>

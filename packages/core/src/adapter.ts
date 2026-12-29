@@ -48,16 +48,6 @@ export type AdapterType<TName extends string = string, TOptions extends object =
 }
 
 /**
- * @deprecated Use `AdapterType`. Removed in Kubb v6.
- */
-export type AdapterFactoryOptions<
-  TName extends string = string,
-  TOptions extends object = object,
-  TResolvedOptions extends object = TOptions,
-  TDocument = unknown,
-> = AdapterType<TName, TOptions, TResolvedOptions, TDocument>
-
-/**
  * Converts input files or inline data into Kubb's universal AST `InputNode`.
  *
  * Adapters live between the spec format and the plugins. The built-in
@@ -83,7 +73,7 @@ export type Adapter<TOptions extends AdapterType = AdapterType> = {
    * Human-readable adapter identifier (e.g. `'oas'`, `'asyncapi'`).
    */
   name: TOptions['name']
-  meta?: ExtensionMeta<TOptions['name']>
+  meta: ExtensionMeta<TOptions['name']>
   /**
    * The options the adapter was created with, before `setup` applied defaults, as a plugin keeps its
    * own. Kubb Studio merges its overrides onto these, so a default derived from another option, such
@@ -97,21 +87,11 @@ export type Adapter<TOptions extends AdapterType = AdapterType> = {
    */
   macros?: ReadonlyArray<Macro>
   /**
-   * Parsed source document of the last `parse()` call. `null` before parsing.
-   * @deprecated Read `document` from the result of `parse`, or from the setup context in a plugin. Removed in Kubb v6.
-   */
-  document?: TOptions['document'] | null
-  /**
-   * The files and URLs the last `parse()` read.
-   * @deprecated Read `sources` from the result of `parse`. Removed in Kubb v6.
-   */
-  sources?: Array<string>
-  /**
    * Parse the source into a universal `InputNode`, returned with the document and sources of this call, so
    * two overlapping parses on one adapter each keep their own.
    *
    * An adapter that renames schemas (e.g. collision handling) must stamp `targetName` on
-   * every ref node pointing at a renamed schema, so `ast.ref.getName` and `resolver.imports`
+   * every ref node pointing at a renamed schema, so `ast.ref.getName` and the generated imports
    * resolve a `$ref` to the file that is actually generated. Refs that keep their pointer's
    * last segment need no stamp.
    *

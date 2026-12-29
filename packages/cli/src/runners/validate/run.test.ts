@@ -31,7 +31,7 @@ describe('runValidate', () => {
   it('validates input when @kubb/adapter-oas is available', async () => {
     const validate = vi.fn(async () => undefined)
     vi.doMock('@kubb/adapter-oas', () => ({
-      adapterOas: () => ({ name: 'oas', validate }),
+      adapterOas: () => ({ name: 'oas', meta: { name: 'oas' }, validate }),
     }))
     using logSpy = vi.spyOn(console, 'log').mockImplementation(() => undefined)
     using fetchSpy = vi.spyOn(globalThis, 'fetch')
@@ -85,7 +85,7 @@ describe('runValidate', () => {
       export default {
         root: ${JSON.stringify(cwd)},
         adapter: {
-          name: 'graphql', options: {},
+          name: 'graphql', meta: { name: 'graphql' }, options: {},
           parse() { throw new Error('Generation must not run') },
           async validate(input, options) {
             if (!options.throwOnError) throw new Error('Validation must throw on errors')
@@ -116,7 +116,7 @@ describe('runValidate', () => {
         root: ${JSON.stringify(cwd)},
         security: { net: { deny: ['example.com'] } },
         adapter: {
-          name: 'graphql', options: {},
+          name: 'graphql', meta: { name: 'graphql' }, options: {},
           async validate(input, options) {
             writeFileSync(${JSON.stringify(marker)}, String(options.harness?.allows('https://example.com/x')))
           },
@@ -144,6 +144,7 @@ describe('runValidate', () => {
   const failingAdapter = () => ({
     adapterOas: () => ({
       name: 'oas',
+      meta: { name: 'oas' },
       validate: async () => {
         throw new Error('API definition schema validation failed.')
       },
@@ -258,7 +259,7 @@ describe('runValidate', () => {
     ],
   ])('warns with %s when it skips a config that does not load', async (code, config) => {
     const validate = vi.fn(async () => undefined)
-    vi.doMock('@kubb/adapter-oas', () => ({ adapterOas: () => ({ name: 'oas', validate }) }))
+    vi.doMock('@kubb/adapter-oas', () => ({ adapterOas: () => ({ name: 'oas', meta: { name: 'oas' }, validate }) }))
     await writeFile(join(cwd, 'kubb.config.mjs'), config)
     using _log = vi.spyOn(console, 'log').mockImplementation(() => undefined)
     using warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)

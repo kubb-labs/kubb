@@ -18,10 +18,10 @@ export function convertNarrowedRef({ schema, name, parse, refs, isLegacy }: Conv
 /**
  * Converts a `$ref` schema into a `RefSchemaNode`.
  *
- * The resolved schema is stored in `node.schema`. Usage-site sibling fields
+ * `ast.ref.getTarget(node)` gives the resolved schema. Usage-site sibling fields
  * (description, readOnly, nullable, etc.) are stored directly on the ref node.
  * Use `ast.ref.mergeSchema(node)` in printers to get a merged view of both.
- * Circular refs are detected in `refs.resolveNode` and leave `schema` as `null`.
+ * Circular refs are detected in `refs.resolveNode` and have no target.
  */
 export function convertRef({ schema, name, nullable, defaultValue, definitions, parse, refs, renames }: ConvertContext): ast.SchemaNode {
   const refPath = schema.$ref

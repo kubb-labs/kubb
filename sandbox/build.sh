@@ -11,9 +11,9 @@ trap 'rm -rf "$stage"' EXIT
 
 # The Kubb release on the disk: the one this checkout holds, which a release has just published.
 KUBB_VERSION="${KUBB_VERSION:-$(node -p "require(process.argv[1]).version" "$here/../packages/kubb/package.json")}"
-NODE_VERSION="${NODE_VERSION:-22.23.5}"
+NODE_VERSION="${NODE_VERSION:-24.24.0}"
 # Of node-v$NODE_VERSION-linux-arm64-musl.tar.xz. Update it with NODE_VERSION.
-NODE_SHA256="${NODE_SHA256:-e1cde6c722b01ac26933b1f6eba6803e98dc1072aa9ceb83e713754038e2e1e8}"
+NODE_SHA256="${NODE_SHA256:-3f0a3885bf3c93db5500486815ea373998a29321d3db85dd87e332509deff91a}"
 # The Alpine release Unkernel's image is built from, so libgcc matches its musl.
 ALPINE_VERSION="${ALPINE_VERSION:-3.24}"
 # The `unkernel` catalog entry, which @kubb/sandbox restores the snapshot with too.

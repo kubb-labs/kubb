@@ -1,4 +1,4 @@
-tree: ce2402e46f5efea5b4130e88a50827ec55ee77c5e3103d564eba7a83cb9fa6e6
+tree: 7e3d6247545770c550568f674d7650e48dd0b5b65d12472ca997eddbbeda4c2c
 meta:
   auth:
     - credential:
@@ -134,8 +134,6 @@ schemas:
     exclusive:
       max: 100
       min: 0
-    exclusiveMaximum: 100
-    exclusiveMinimum: 0
     format: double
   FormatUuid:
     type: uuid
@@ -939,9 +937,7 @@ schemas:
     type: object
     additionalProperties: string
     max: 5
-    maxProperties: 5
     min: 1
-    minProperties: 1
   UnevaluatedAllOfBase:
     type: object
     properties:

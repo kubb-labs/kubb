@@ -3,10 +3,12 @@ import type { Macro, UserFileNode } from '@kubb/ast'
 import { Diagnostics, type ExtensionMeta, type ExtensionSetup, type KubbPluginSetupContext, type PluginType as CorePluginType } from '@kubb/core'
 import * as z from 'zod/mini'
 import { toDotPath } from 'zod/v4/core'
-import { readResolver, type RegisteredTemplate, registerMacros, registerPrinter, registerProvided, registerResolver, registerTemplates } from './composables.ts'
+import { readResolver, registerProvided, registerResolver } from './resolver/registry.ts'
 import type { Resolver } from './resolver/resolver.ts'
 import type { ResolverPatch } from './resolver/types.ts'
+import { slot } from './slot.ts'
 import type { PluginType, PrinterFactory, ProvideName, ResolverOf, Template } from './types.ts'
+import type { RegisteredTemplate } from './visitor.ts'
 
 // Kit skips an entry that is `false`, `null` or `undefined`, so a condition fits, such as `[handlers && handlersOperations]`.
 type Entry<T> = T | false | null | undefined
@@ -135,55 +137,32 @@ const partsSchema = z.looseObject(partShape)
 // Every part, in the order the docs and the messages list them.
 const partNames = Object.keys(partShape) as Array<PartName>
 
-function isPartName(key: string): key is PartName {
-  return Object.hasOwn(partShape, key)
-}
-
 const partList = `The parts are ${partNames.map((name) => `\`${name}\``).join(', ')}.`
 
-// Until v6, `setup` can also return the bare resolved options, and those can have an option named like a part.
-function isPluginParts(returned: unknown): returned is PluginParts {
-  return isRecord(returned) && ('options' in returned || 'templates' in returned) && Object.keys(returned).every(isPartName)
-}
-
 // TypeScript misses an unknown key in an inline `setup`, and in an untyped plugin also parts without `options` or `templates`.
-function warnUnreadParts({ plugin, returned }: { plugin: string; returned: unknown }): void {
-  if (!isRecord(returned)) return
+function shapeProblem(returned: unknown): string | undefined {
+  if (!isRecord(returned)) return 'it is not an object'
+  const unknown = Object.keys(returned).filter((key) => !Object.hasOwn(partShape, key))
+  if (unknown.length) return `\`${unknown.join('`, `')}\` is not a part`
+  if (!('options' in returned) && !('templates' in returned)) return 'it has no `options` or `templates`'
 
-  const keys = Object.keys(returned)
-  const unknown = keys.filter((key) => !isPartName(key))
-  const lacksOptions = keys.length > 0 && unknown.length === 0
-  const hasTemplate = [returned.templates].flat().some((template) => templateSchema.safeParse(template).success)
-  if (!lacksOptions && !isRecord(returned.options) && !hasTemplate) return
-
-  const [found, help] = lacksOptions
-    ? [
-        `\`${keys.join('`, `')}\` without \`options\` or \`templates\``,
-        'If they are parts, return `options: {}` beside them. If they are options, return them as `options`.',
-      ]
-    : [`\`${unknown.join('`, `')}\`, which is not a part`, partList]
-  Diagnostics.report({
-    code: Diagnostics.code.pluginWarning,
-    severity: 'warning',
-    plugin,
-    message: `\`setup\` of "${plugin}" returned ${found}, so Kubb reads the whole object as the plugin's options.`,
-    help,
-  })
+  return undefined
 }
 
-function assertParts({ plugin, parts }: { plugin: string; parts: PluginParts }): void {
+function toParts({ plugin, returned }: { plugin: string; returned: unknown }): PluginParts {
+  const shape = shapeProblem(returned)
   // Only the errors count. `registerParts` reads the parts from the returned object.
-  const { error } = partsSchema.safeParse(parts)
-  if (!error) return
+  const { error } = shape ? {} : partsSchema.safeParse(returned)
+  if (!shape && !error) return returned as PluginParts
 
-  const problems = error.issues.map(({ path, message }) => `\`${toDotPath(path)}\` must be ${message}`)
+  const problems = shape ? [shape] : (error?.issues ?? []).map(({ path, message }) => `\`${toDotPath(path)}\` must be ${message}`)
 
   throw new Diagnostics.Error({
     code: Diagnostics.code.invalidPluginOptions,
     severity: 'error',
     plugin,
     message: `\`setup\` of "${plugin}" returned an object that Kubb cannot use: ${problems.join(', ')}.`,
-    help: `${partList} If a value comes from an option in your config, correct it there.`,
+    help: `${partList} Return resolved options as \`options\`. If a value comes from an option in your config, correct it there.`,
   })
 }
 
@@ -192,30 +171,25 @@ function present<T>(entries: Entry<ReadonlyArray<Entry<T>>>): Array<T> {
 }
 
 /**
- * Registers what `setup` of a plugin returned. Returns `false` for anything else, such as the bare resolved options.
+ * Registers what `setup` of a plugin returned. Throws `KUBB_INVALID_PLUGIN_OPTIONS` for anything but {@link PluginParts}.
  */
-export function registerParts({ ctx, returned }: { ctx: KubbPluginSetupContext; returned: unknown }): boolean {
+export function registerParts({ ctx, returned }: { ctx: KubbPluginSetupContext; returned: unknown }): void {
   const plugin = ctx.plugin.name
-  if (!isPluginParts(returned)) {
-    warnUnreadParts({ plugin, returned })
-    return false
-  }
-
-  assertParts({ plugin, parts: returned })
-  const { options, resolver, macros, printer, templates, provides, files } = returned
+  const { options, resolver, macros, printer, templates, provides, files } = toParts({ plugin, returned })
 
   if (resolver) registerResolver({ ctx, resolver })
   for (const [name, provided] of Object.entries<Entry<ProvidedPart>>(provides || {})) {
     if (!provided) continue
     registerProvided({ ctx, name, resolver: () => provided.resolver(readResolver({ name: plugin, memo: ctx.memo }) as Resolver), priority: provided.priority })
   }
-  registerMacros({ ctx, macros: present(macros) })
-  if (printer) registerPrinter({ ctx, printer })
-  registerTemplates({ ctx, templates: present(templates).map(({ kind, render }) => ({ kind, render: render as RegisteredTemplate['render'] })) })
+  ctx.memo.set(slot.macros(plugin), present(macros))
+  if (printer) ctx.memo.set(slot.printer(plugin), printer)
+  ctx.memo.set(
+    slot.templates(plugin),
+    present(templates).map(({ kind, render }) => ({ name: `${plugin} ${kind} template`, kind, render: render as RegisteredTemplate['render'] })),
+  )
   for (const file of present(files)) ctx.injectFile(file)
   if (options) ctx.setOptions(options)
-
-  return true
 }
 
 /**
@@ -227,26 +201,18 @@ export type OptionsSetup<TOptions extends object = object, TResolvedOptions exte
 ) => { options: TResolvedOptions } | void
 
 /**
- * Turns the `setup` of an adapter, or of a deprecated parser, into the one core runs.
+ * Turns the `setup` of an adapter into the one core runs.
  */
-export function toCoreSetup({
-  kind,
-  meta: { name },
-  setup,
-}: {
-  kind: 'adapter' | 'parser'
-  meta: ExtensionMeta
-  setup: OptionsSetup | undefined
-}): ExtensionSetup {
-  return (options, kubb) => {
+export function toCoreSetup({ meta: { name }, setup }: { meta: ExtensionMeta; setup: OptionsSetup | undefined }): ExtensionSetup {
+  return (options, ctx) => {
     const returned: unknown = setup?.(options)
     if (returned === undefined || returned === null) return
-    if (isRecord(returned) && isRecord(returned.options) && Object.keys(returned).length === 1) return kubb.setOptions(returned.options)
+    if (isRecord(returned) && isRecord(returned.options) && Object.keys(returned).length === 1) return ctx.setOptions(returned.options)
 
     throw new Diagnostics.Error({
       code: Diagnostics.code.invalidPluginOptions,
       severity: 'error',
-      message: `\`setup\` of the ${kind} "${name}" returned something other than \`{ options }\`.`,
+      message: `\`setup\` of the adapter "${name}" returned something other than \`{ options }\`.`,
       help: 'Return the resolved options as `{ options }`, or return nothing to keep the options of the user.',
     })
   }

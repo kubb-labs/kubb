@@ -92,25 +92,25 @@ describe('createKubb', () => {
     })
   })
 
-  test('moves inline sources into the files that import them and does not write the virtual file', async () => {
-    const types = ast.factory.createFile({
+  test('moves inline files into the files that import them and does not write the virtual file', async () => {
+    const { createFile, createImport, createSource, createText, createType } = ast.factory
+    const types = createFile({
       path: '/gen/types/AddPet.ts',
       baseName: 'AddPet.ts',
-      sources: [
-        ast.factory.createSource({ name: 'AddPetBody', isTypeOnly: true, inline: { expression: '{ name: string }' }, nodes: [ast.factory.createText('')] }),
-      ],
+      inline: true,
+      sources: [createSource({ name: 'AddPetBody', space: 'type', nodes: [createType({ name: 'AddPetBody', nodes: [createText('{ name: string }')] })] })],
     })
-    const client = ast.factory.createFile({
+    const client = createFile({
       path: '/gen/clients/addPet.ts',
       baseName: 'addPet.ts',
       imports: [
-        ast.factory.createImport({ name: ['AddPetBody', 'AddPetStatus404', 'AddPetStatus500'], path: '/gen/types/AddPet.ts', root: '/gen/clients/addPet.ts' }),
-      ],
-      sources: [
-        ast.factory.createSource({
-          nodes: [ast.factory.createText('export function addPet(body: AddPetBody, status: AddPetStatus404 | AddPetStatus500) {}')],
+        createImport({
+          names: [{ name: 'AddPetBody' }, { name: 'AddPetStatus404' }, { name: 'AddPetStatus500' }],
+          path: '/gen/types/AddPet.ts',
+          root: '/gen/clients/addPet.ts',
         }),
       ],
+      sources: [createSource({ nodes: [createText('export function addPet(body: AddPetBody, status: AddPetStatus404 | AddPetStatus500) {}')] })],
     })
     const injector = defineExtension({
       kind: 'plugin',
@@ -137,26 +137,6 @@ describe('createKubb', () => {
     // Both missing names survive `Diagnostics.dedupe`, in one diagnostic.
     const inlineFailed = diagnostics.filter((diagnostic) => 'code' in diagnostic && diagnostic.code === Diagnostics.code.inlineFailed)
     expect(inlineFailed).toEqual([expect.objectContaining({ severity: 'error', message: expect.stringMatching(/AddPetStatus404[\s\S]*AddPetStatus500/) })])
-  })
-
-  test('builds a config that still sets the deprecated parsers, with a KUBB_DEPRECATED warning', async () => {
-    const [legacy] = await Array.fromAsync(Kubb.generate([{ ...makeConfig(), parsers: [] }]))
-
-    expect(legacy?.success).toBe(true)
-    expect(legacy?.diagnostics).toContainEqual(
-      expect.objectContaining({ code: Diagnostics.code.deprecated, severity: 'warning', message: expect.stringContaining('`parsers` is deprecated') }),
-    )
-  })
-
-  test('reads output.extension from a deprecated parser, and lets output.extension win', () => {
-    const parser = { kind: 'parser' as const, options: { extension: { '.ts': '.js' } as const } }
-
-    expect(createKubb({ ...makeConfig(), parsers: [parser] }).config.output.extension).toEqual({ '.ts': '.js' })
-    expect(createKubb({ ...makeConfig(), parsers: [parser], output: { ...makeConfig().output, extension: { '.ts': '.ts' } } }).config.output.extension).toEqual(
-      {
-        '.ts': '.ts',
-      },
-    )
   })
 
   it('fails the build when settle rejects with a warning', async () => {
@@ -243,24 +223,12 @@ describe('createKubb', () => {
     })
   })
 
-  it('returns a disposed driver from safeBuild that keeps only plugins and config', async () => {
-    const kubb = createKubb(config, { hooks: new Hookable<KubbHooks>() })
-    const { driver, files } = await kubb.safeBuild()
-
-    expect(files.length).toBeGreaterThan(0)
-    expect([...driver.plugins.keys()]).toStrictEqual(['plugin'])
-    expect(driver.config).toBe(kubb.config)
-    expect(driver.fileManager.files).toStrictEqual([])
-    expect(driver.input).toBeNull()
-    expect(() => kubb.driver).toThrow()
-  })
-
   it('fails with KUBB_INVALID_PLUGIN_OPTIONS naming the plugin and the filter for an invalid string pattern', async () => {
     const filtered = defineExtension({
       kind: 'plugin',
       meta: { name: 'plugin-filter' },
-      setup() {
-        this.setOptions({ exclude: [{ type: 'tag', pattern: '(' }] })
+      setup(_options, ctx) {
+        ctx.setOptions({ exclude: [{ type: 'tag', pattern: '(' }] })
       },
     })()
 
@@ -281,8 +249,8 @@ describe('createKubb', () => {
       kind: 'plugin',
       meta: { name: 'plugin-filter' },
       // A JavaScript config can pass a string where a filter object belongs.
-      setup() {
-        this.setOptions({ include: ['pet'] as unknown as Array<Filter> })
+      setup(_options, ctx) {
+        ctx.setOptions({ include: ['pet'] as unknown as Array<Filter> })
       },
     })()
 

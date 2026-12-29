@@ -1,5 +1,4 @@
-import { type Diagnostic, Diagnostics } from '@kubb/kit'
-import type { ast } from '@kubb/kit'
+import { ast, type Diagnostic, Diagnostics } from '@kubb/kit'
 import type { SchemaObject } from '@kubb/schema-json'
 import { describe, expect, it } from 'vitest'
 import { adapterOas } from './adapter.ts'
@@ -22,6 +21,10 @@ async function parseSchemas(schemas: Record<string, SchemaObject>): Promise<Reco
   return Object.fromEntries(input.schemas.map((schema) => [schema.name, schema]))
 }
 
+function propertyOf(node: ast.SchemaNode | undefined, name: string): ast.SchemaNode | undefined {
+  return node?.type === 'object' ? node.properties.find((property) => property.name === name)?.schema : undefined
+}
+
 describe('refs.resolve', () => {
   it('resolves a local $ref to its schema', async () => {
     const { Order } = await parseSchemas({ Order: { $ref: '#/components/schemas/Pet' } })
@@ -30,12 +33,13 @@ describe('refs.resolve', () => {
   })
 
   it.each([
-    { title: 'an empty ref', $ref: '', expected: { type: 'ref', ref: '', schema: null } },
+    { title: 'an empty ref', $ref: '', expected: { type: 'ref', ref: '' } },
     { title: 'a non-local (external) ref', $ref: 'https://example.com/schemas/Pet', expected: { type: 'unknown' } },
   ])('does not resolve $title', async ({ $ref, expected }) => {
     const { Order } = await parseSchemas({ Order: { type: 'object', properties: { pet: { $ref } } } })
 
     expect(Order).toMatchObject({ type: 'object', properties: [{ name: 'pet', schema: expected }] })
+    expect(ast.ref.getTarget(propertyOf(Order, 'pet'))).toBeUndefined()
   })
 
   it('reports a refNotFound diagnostic and falls back to unknown when the pointer cannot be resolved', async () => {
@@ -86,10 +90,8 @@ describe('refs.resolve', () => {
         }),
     )
 
-    expect(Order).toMatchObject({
-      type: 'object',
-      properties: [{ name: 'pet', schema: { type: 'ref', ref: '#/components/schemas/Never', schema: { type: 'never' } } }],
-    })
+    expect(Order).toMatchObject({ type: 'object', properties: [{ name: 'pet', schema: { type: 'ref', ref: '#/components/schemas/Never' } }] })
+    expect(ast.ref.getTarget(propertyOf(Order, 'pet'))).toMatchObject({ type: 'never' })
     expect(reported.filter((diagnostic) => diagnostic.code === 'KUBB_REF_NOT_FOUND')).toStrictEqual([])
   })
 
@@ -108,12 +110,8 @@ describe('refs.resolve', () => {
     const { node: input } = await adapterOas({ validate: false }).parse({ type: 'data', data: document })
     const Order = input.schemas.find((schema) => schema.name === 'Order')
 
-    expect(Order).toMatchObject({
-      properties: [
-        { name: 'tilde', schema: { type: 'ref', schema: { type: 'string' } } },
-        { name: 'slash', schema: { type: 'ref', schema: { type: 'number' } } },
-      ],
-    })
+    expect(ast.ref.getTarget(propertyOf(Order, 'tilde'))).toMatchObject({ type: 'string' })
+    expect(ast.ref.getTarget(propertyOf(Order, 'slash'))).toMatchObject({ type: 'number' })
     expect(input.operations.map((operation) => operation.path)).toStrictEqual(['/pets', '/alias'])
   })
 
@@ -128,18 +126,22 @@ describe('refs.resolve', () => {
 
 describe('refs.derefKeepingRef', () => {
   it.each([
-    { $ref: '#/components/schemas/Pet', expected: { name: 'Pet', schema: petNode } },
+    { $ref: '#/components/schemas/Pet', name: 'Pet', target: petNode },
     {
       $ref: '#/components/schemas/Order',
-      expected: { name: 'Order', schema: { type: 'object', properties: [{ name: 'pet', schema: { type: 'ref', name: 'Pet' } }] } },
+      name: 'Order',
+      target: { type: 'object', properties: [{ name: 'pet', schema: { type: 'ref', name: 'Pet' } }] },
     },
-  ])('resolves a $$ref body and keeps the ref identity on the node', async ({ $ref, expected }) => {
+  ])('resolves a $$ref body and keeps the ref identity on the node', async ({ $ref, name, target }) => {
     const document = buildDocument(
       { Order: { type: 'object', properties: { pet: { $ref: '#/components/schemas/Pet' } } } },
       { '/pets': { post: { requestBody: { content: { 'application/json': { schema: { $ref } } } }, responses: {} } } },
     )
     const { node: input } = await adapterOas({ validate: false }).parse({ type: 'data', data: document })
 
-    expect(input.operations[0]?.requestBody?.content?.[0]?.schema).toMatchObject({ type: 'ref', ref: $ref, ...expected })
+    const schema = input.operations[0]?.requestBody?.content?.[0]?.schema
+
+    expect(schema).toMatchObject({ type: 'ref', ref: $ref, name })
+    expect(ast.ref.getTarget(schema)).toMatchObject(target)
   })
 })

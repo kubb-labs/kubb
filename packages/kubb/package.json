@@ -49,8 +49,7 @@
   ],
   "type": "module",
   "sideEffects": false,
-  "main": "./dist/index.cjs",
-  "module": "./dist/index.js",
+  "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "typesVersions": {
     "*": {
@@ -62,28 +61,16 @@
   },
   "exports": {
     ".": {
-      "import": {
-        "types": "./dist/index.d.ts",
-        "default": "./dist/index.js"
-      },
-      "require": {
-        "types": "./dist/index.d.cts",
-        "default": "./dist/index.cjs"
-      }
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
     },
     "./astro": {
       "types": "./dist/astro.d.ts",
       "default": "./dist/astro.js"
     },
     "./config": {
-      "import": {
-        "types": "./dist/config.d.ts",
-        "default": "./dist/config.js"
-      },
-      "require": {
-        "types": "./dist/config.d.cts",
-        "default": "./dist/config.cjs"
-      }
+      "types": "./dist/config.d.ts",
+      "default": "./dist/config.js"
     },
     "./esbuild": {
       "types": "./dist/esbuild.d.ts",
@@ -94,44 +81,20 @@
       "default": "./dist/farm.js"
     },
     "./jsx": {
-      "import": {
-        "types": "./dist/jsx.d.ts",
-        "default": "./dist/jsx.js"
-      },
-      "require": {
-        "types": "./dist/jsx.d.cts",
-        "default": "./dist/jsx.cjs"
-      }
+      "types": "./dist/jsx.d.ts",
+      "default": "./dist/jsx.js"
     },
     "./jsx/jsx-dev-runtime": {
-      "import": {
-        "types": "./dist/jsx/jsx-dev-runtime.d.ts",
-        "default": "./dist/jsx/jsx-dev-runtime.js"
-      },
-      "require": {
-        "types": "./dist/jsx/jsx-dev-runtime.d.cts",
-        "default": "./dist/jsx/jsx-dev-runtime.cjs"
-      }
+      "types": "./dist/jsx/jsx-dev-runtime.d.ts",
+      "default": "./dist/jsx/jsx-dev-runtime.js"
     },
     "./jsx/jsx-runtime": {
-      "import": {
-        "types": "./dist/jsx/jsx-runtime.d.ts",
-        "default": "./dist/jsx/jsx-runtime.js"
-      },
-      "require": {
-        "types": "./dist/jsx/jsx-runtime.d.cts",
-        "default": "./dist/jsx/jsx-runtime.cjs"
-      }
+      "types": "./dist/jsx/jsx-runtime.d.ts",
+      "default": "./dist/jsx/jsx-runtime.js"
     },
     "./kit": {
-      "import": {
-        "types": "./dist/kit.d.ts",
-        "default": "./dist/kit.js"
-      },
-      "require": {
-        "types": "./dist/kit.d.cts",
-        "default": "./dist/kit.cjs"
-      }
+      "types": "./dist/kit.d.ts",
+      "default": "./dist/kit.js"
     },
     "./nuxt": {
       "types": "./dist/nuxt.d.ts",
@@ -194,6 +157,6 @@
   },
   "preferGlobal": true,
   "engines": {
-    "node": ">=22.22"
+    "node": "^24.11.0 || >=26.0.0"
   }
 }

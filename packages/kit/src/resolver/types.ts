@@ -47,29 +47,8 @@ export type ResolveFileOptions = ResolverFileParams & {
 }
 
 /**
- * Options for `resolver.imports`: the schema tree to scan (`node`) and where the generated files live (`root`, `output`, `group`).
- *
- * @deprecated `resolver.imports` is removed in Kubb v6.
- */
-export type ResolveImportsOptions = {
-  /** Schema tree scanned for `$ref` occurrences. Each ref contributes one import entry. */
-  node: SchemaNode
-  root: string
-  /** The plugin's `ctx.options.output` itself. With a copy or another object, every import points into that `output`. */
-  output: Output
-  group?: Group
-  /** Extension of the generated files the imports point at. @default '.ts' */
-  extname?: FileNode['extname']
-  /** Overrides how a referenced schema name becomes the imported identifier, for example to point enum refs at a suffixed type name. */
-  name?: (schemaName: string) => string
-  /** Also import the refs inside `conditionals`, `contains` and a string's `content`, for a plugin that prints those checks. @default false */
-  checks?: boolean
-}
-
-/**
  * The `file` field of a resolver: decides what a generated file is called and, optionally, where
- * it lives. This is how a resolver renames or relocates its files, replacing the older per-call
- * `resolveName` hook.
+ * it lives. This is how a resolver renames or relocates its files.
  *
  * @example Suffix every generated file
  * ```ts
@@ -130,7 +109,7 @@ export type ResolverBuildOptions = {
   pluginName: string
   name?: (name: string) => string
   file?: ResolverFile
-  /** The absolute `shared.path` and the shared schemas this build defines, set by the driver so `file` and `imports` place them under it. */
+  /** The absolute `shared.path` and the shared schemas this build defines, set by the driver so `file` places them under it. */
   shared?: { path: string; schemas: Array<string> }
 }
 
@@ -152,14 +131,12 @@ export type ResolveNameOptions = {
 export type ResolverPatch<T extends Resolver = Resolver> = {
   [K in keyof Omit<T, keyof Resolver>]?: T[K] extends (...args: Array<never>) => unknown ? T[K] : Partial<T[K]>
 } & {
-  /** @deprecated Import another file from the `printer.nodes` handler that prints its name, with `this.import`. Removed in Kubb v6. */
-  imports?: T['imports']
   name?: T['name']
   file?: ResolverFile
 } & ThisType<T>
 
-/** One resolver or patch. A list of them is deprecated: merge it with `Resolver.merge` instead. Removed in Kubb v6. */
-export type ResolverInput<T extends Resolver = Resolver> = ResolverPatch<T> | T | ReadonlyArray<ResolverPatch<T> | T>
+/** One resolver or patch. Merge a list of them with `Resolver.merge`. */
+export type ResolverInput<T extends Resolver = Resolver> = ResolverPatch<T> | T
 
 /**
  * Brand for a resolver's build options, owned by `@kubb/kit`. The key keeps its `@kubb/core` name for older copies.

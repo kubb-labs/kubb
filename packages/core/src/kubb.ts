@@ -2,7 +2,6 @@ import { relative, resolve } from 'node:path'
 import { configProblem, getElapsedMs, INVALID_CONFIG_HELP, isPathInside, toPosixPath, writesToDisk } from '@internals/utils'
 import type { FileNode, InputNode } from '@kubb/ast'
 import { host } from './host.ts'
-import { parsersExtension } from './deprecated.ts'
 import { type Diagnostic, type DiagnosticError, Diagnostics } from './diagnostics.ts'
 import type { Storage } from './storage.ts'
 import { detectSharedSchemas, type SharedSchemas } from './detectSharedSchemas.ts'
@@ -16,11 +15,6 @@ import { Hookable } from './hookable.ts'
 import { runOutputPasses, type RunOutputPassesOptions } from './output/runOutputPasses.ts'
 import { getOutputDir, getSharedDir } from './outputPaths.ts'
 
-function withParsersExtension({ output, parsers }: UserConfig): UserConfig['output'] {
-  const extension = output?.extension ?? parsersExtension(parsers)
-  return extension ? { ...output, extension } : output
-}
-
 function resolveConfig(userConfig: UserConfig): Config {
   return {
     ...userConfig,
@@ -29,8 +23,7 @@ function resolveConfig(userConfig: UserConfig): Config {
       format: false,
       lint: false,
       defaultBanner: 'simple',
-      // A deprecated `parsers` entry still carries its `extension`. `output.extension` wins.
-      ...withParsersExtension(userConfig),
+      ...userConfig.output,
     },
     storage: userConfig.storage ?? fsStorage(),
     plugins: userConfig.plugins ?? [],
@@ -146,11 +139,6 @@ export type KubbOptions = {
    */
   harness?: Harness
 }
-
-/**
- * @deprecated Use `KubbOptions` instead. Removed in Kubb v6.
- */
-export type CreateKubbOptions = KubbOptions
 
 export type GenerateConfigsOptions = Pick<KubbOptions, 'hooks' | 'signal' | 'harness'> &
   GenerateOptions & {
@@ -369,7 +357,6 @@ export class Kubb {
     return {
       diagnostics,
       files: driver.fileManager.files,
-      driver,
       storage,
       input: driver.input?.node ?? null,
       document: driver.input?.document ?? null,

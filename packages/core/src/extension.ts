@@ -1,10 +1,6 @@
-import type { FileNode } from '@kubb/ast'
 import { satisfies } from 'verkit'
 import { version as kubbVersion } from '../package.json'
-import { withContext } from './composables.ts'
 import { Diagnostics } from './diagnostics.ts'
-import type { AdapterFactory, AdapterType } from './adapter.ts'
-import { type AdapterDefinition, createAdapter, defineParser, type ParserBuildDefinition, type ParserDefinition, type ParserFactory } from './deprecated.ts'
 import type { Plugin, PluginDefinition, PluginFactory, PluginType, PluginName } from './plugin.ts'
 import type { Config } from './types.ts'
 
@@ -49,23 +45,21 @@ export type ExtensionMeta<TName extends string = string> = {
 }
 
 /**
- * An extension's identity: `meta`, a `name`, or both. `name` is deprecated in favor of `meta.name`.
+ * An extension's identity. Kubb reads `meta.name`, which `defineExtension` copies to `name`.
  */
-export type ExtensionNamed = { name?: string; meta?: ExtensionMeta }
+export type ExtensionNamed = { name?: string; meta: ExtensionMeta }
 
 /**
- * Returns `meta`, or `{ name }` for an extension that only sets the deprecated `name`. Throws `KUBB_INVALID_PLUGIN_OPTIONS` when it has neither.
+ * Returns the `meta` of an extension. Throws `KUBB_INVALID_PLUGIN_OPTIONS` when it has no `meta.name`.
  */
-export function resolveMeta(extension: ExtensionNamed): ExtensionMeta {
-  const { name, meta } = extension
-  if (meta) return meta
-  if (name) return { name }
+export function resolveMeta(extension: { meta?: ExtensionMeta }): ExtensionMeta {
+  if (extension.meta?.name) return extension.meta
 
   const keys = Object.keys(extension)
   throw new Diagnostics.Error({
     code: Diagnostics.code.invalidPluginOptions,
     severity: 'error',
-    message: `An extension has neither \`meta.name\` nor \`name\`. Received keys: ${keys.length ? keys.join(', ') : 'none'}.`,
+    message: `An extension has no \`meta.name\`. Received keys: ${keys.length ? keys.join(', ') : 'none'}.`,
     help: 'Set `meta: { name }` on the extension.',
     location: { kind: 'config' },
   })
@@ -135,7 +129,7 @@ export function checkDependencies({
 }: {
   name: string
   dependencies: Array<PluginName> | ExtensionDependencyRecord | undefined
-  plugins: ReadonlyMap<string, { meta?: ExtensionMeta }>
+  plugins: ReadonlyMap<string, { meta: ExtensionMeta }>
 }): void {
   if (!dependencies || Array.isArray(dependencies)) return
 
@@ -156,7 +150,7 @@ export function checkDependencies({
     }
 
     const range = dependency?.version
-    const version = target.meta?.version
+    const version = target.meta.version
     if (!range || !version || satisfies(version, range, { includePrerelease: true })) continue
 
     throw new Diagnostics.Error({
@@ -198,8 +192,7 @@ export function createExtensionFactory<TKind extends ExtensionKind, TOptions ext
 }
 
 /**
- * The context of the `setup` of an adapter: its `this`, its `kubb` argument, and what the
- * `setOptions()` and `useOptions()` composables read.
+ * What the `setup` of an adapter gets as its second argument.
  */
 export type ExtensionSetupContext<TOptions extends object = object, TResolvedOptions extends object = TOptions> = {
   /**
@@ -213,18 +206,15 @@ export type ExtensionSetupContext<TOptions extends object = object, TResolvedOpt
 }
 
 /**
- * The `setup` of an adapter. `setOptions` sets the resolved options. Returning them is deprecated and
- * stops working in Kubb v6.
+ * The `setup` of an adapter. `setOptions` sets the resolved options.
  */
 export type ExtensionSetup<TOptions extends object = object, TResolvedOptions extends object = TOptions> = (
-  this: ExtensionSetupContext<TOptions, TResolvedOptions>,
   options: TOptions,
-  kubb: ExtensionSetupContext<TOptions, TResolvedOptions>,
-) => TResolvedOptions | void
+  ctx: ExtensionSetupContext<TOptions, TResolvedOptions>,
+) => void
 
 /**
- * Runs the `setup` of an adapter, and returns the user's options with what `setOptions` set merged onto them,
- * or the options `setup` returned.
+ * Runs the `setup` of an adapter, and returns the user's options with what `setOptions` set merged onto them.
  *
  * @internal
  */
@@ -235,36 +225,15 @@ export function resolveOptions<TOptions extends object, TResolvedOptions extends
   options: TOptions
   setup: ExtensionSetup<TOptions, TResolvedOptions> | undefined
 }): TOptions | TResolvedOptions {
-  if (!setup) return options
-
   const resolved: { options: TOptions | TResolvedOptions } = { options }
-  const ctx: ExtensionSetupContext<TOptions, TResolvedOptions> = {
+  setup?.(options, {
     options,
     setOptions(next) {
       resolved.options = { ...resolved.options, ...next }
     },
-  }
-  // Returning the resolved options from `setup` is deprecated. Removed in Kubb v6.
-  const returned = withContext(ctx, () => setup.call(ctx, options, ctx))
+  })
 
-  return returned ?? resolved.options
-}
-
-/**
- * Builds the factory for a deprecated parser. The parser keeps the user's options, so `parsers` reads its `extension`,
- * and `parse` runs with the options its `setup` resolved, so `parserTs().parse(file)` still prints in tests.
- */
-function createParserFactory<TOptions extends object, TResolvedOptions extends object>(
-  definition: ParserDefinition<TOptions, TResolvedOptions>,
-): ParserFactory<TOptions> {
-  const { meta, setup, match, parse, print, copy } = definition
-  const create = (options: TOptions = {} as TOptions) => {
-    const resolved = resolveOptions({ options, setup }) as TResolvedOptions
-
-    return { name: meta.name, kind: 'parser' as const, meta, options, match, print, copy, parse: (file: FileNode) => parse(file, { options: resolved }) }
-  }
-
-  return Object.assign(create, { kind: 'parser' as const, meta })
+  return resolved.options
 }
 
 /**
@@ -275,43 +244,19 @@ function createParserFactory<TOptions extends object, TResolvedOptions extends o
  * defineExtension<PluginZod>({
  *   kind: 'plugin',
  *   meta: { name: 'plugin-zod' },
- *   setup({ output = { path: 'zod' } }) {
- *     this.setOptions({ output })
+ *   setup({ output = { path: 'zod' } }, ctx) {
+ *     ctx.setOptions({ output })
  *   },
  * })
  * ```
  */
 export function defineExtension<TFactory extends PluginType = PluginType>(definition: { kind: 'plugin' } & PluginDefinition<TFactory>): PluginFactory<TFactory>
-/**
- * @deprecated Define `match` and `parse` through `defineExtension` from `kubb/kit` instead of `build`. Removed in Kubb v6.
- */
-export function defineExtension<T extends AdapterType = AdapterType>(definition: { kind: 'adapter' } & AdapterDefinition<T>): AdapterFactory<T>
-/**
- * @deprecated Kubb prints TypeScript and TSX itself. A parser only passes its `extension` option to
- * `output.extension` when a config lists it in `parsers`. Removed in Kubb v6.
- */
-export function defineExtension<TOptions extends object = object, TResolvedOptions extends object = TOptions>(
-  definition: { kind: 'parser' } & (ParserDefinition<TOptions, TResolvedOptions> | ParserBuildDefinition<TOptions>),
-): ParserFactory<TOptions>
-export function defineExtension(
-  definition:
-    | ({ kind: 'plugin' } & PluginDefinition)
-    | ({ kind: 'adapter' } & AdapterDefinition)
-    | ({ kind: 'parser' } & (ParserDefinition | ParserBuildDefinition)),
-) {
-  switch (definition.kind) {
-    case 'plugin': {
-      const { meta, dependencies, enforce, hooks = {}, setup } = definition
-      // Keeps the raw options: Studio and config merging read them back.
-      return createExtensionFactory({
-        kind: 'plugin',
-        meta,
-        build: (options: object): Plugin => ({ name: meta.name, meta, options, dependencies, enforce, hooks, setup }),
-      })
-    }
-    case 'adapter':
-      return createAdapter(definition)
-    case 'parser':
-      return 'build' in definition ? defineParser(definition) : createParserFactory(definition)
-  }
+export function defineExtension(definition: { kind: 'plugin' } & PluginDefinition) {
+  const { meta, dependencies, enforce, hooks = {}, setup } = definition
+  // Keeps the raw options: Studio and config merging read them back.
+  return createExtensionFactory({
+    kind: 'plugin',
+    meta,
+    build: (options: object): Plugin => ({ name: meta.name, meta, options, dependencies, enforce, hooks, setup }),
+  })
 }

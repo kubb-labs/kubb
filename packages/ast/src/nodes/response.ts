@@ -97,7 +97,7 @@ export type ResponseInput = Pick<ResponseNode, 'statusCode'> &
   }
 
 /**
- * Creates a `ResponseNode`. A single legacy `schema` (with optional `mediaType`/`keysToOmit`)
+ * Creates a `ResponseNode`. A single `schema` (with optional `mediaType`/`keysToOmit`)
  * is normalized into one `content` entry.
  *
  * @example

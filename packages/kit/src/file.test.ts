@@ -1,9 +1,8 @@
 import { ast } from '@kubb/ast'
-import { type Config, Diagnostics, type Memo, withContext } from '@kubb/core'
+import { type Config, Diagnostics, type Memo } from '@kubb/core'
 import { describe, expect, it } from 'vitest'
-import { file } from './deprecated.ts'
 import { type FileContext, resolveFile, resolveLocation } from './file.ts'
-import { slot } from './composables.ts'
+import { slot } from './slot.ts'
 import { Resolver } from './resolver/resolver.ts'
 
 function createMemo(): Memo {
@@ -160,17 +159,5 @@ describe('file', () => {
     expect(() => resolveFile(createContext(), ast.factory.createSchema({ type: 'string' }))).toThrow(
       expect.objectContaining({ diagnostic: expect.objectContaining({ code: Diagnostics.code.pluginFailed }) }),
     )
-  })
-
-  it('reads the current context as a composable', () => {
-    const ctx = createContext()
-
-    expect(withContext(ctx as never, () => file(point))).toStrictEqual(resolveFile(ctx, point))
-  })
-
-  it('reports KUBB_NO_CONTEXT outside a generator', () => {
-    const call = () => withContext({ plugin: { name: 'plugin-zod' } } as never, () => file(point))
-
-    expect(call).toThrow(expect.objectContaining({ diagnostic: expect.objectContaining({ code: Diagnostics.code.noContext }) }))
   })
 })

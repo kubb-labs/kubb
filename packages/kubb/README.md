@@ -41,6 +41,8 @@ pnpm add -D kubb
 npm install -D kubb
 ```
 
+v6 is in beta. Try it with `npm install -D kubb@beta`, and read [Upgrade from v5 to v6](https://kubb.dev/docs/6.x/migrate/from-v5). Without `@beta`, you get v5.
+
 ## Quick start
 
 Run the setup wizard to create a `kubb.config.ts`:
@@ -70,9 +72,9 @@ Try [Studio's browser sandbox](https://kubb.studio/try), [connect a local projec
 - Read OpenAPI 2.0, 3.0, 3.1, and 3.2 through adapters like [`@kubb/adapter-oas`](https://npmx.dev/package/@kubb/adapter-oas), with output for Node.js and Bun.
 - Enable only the [plugins](https://github.com/kubb-labs/plugins) you need: `plugin-ts`, `plugin-axios`, `plugin-fetch`, `plugin-react-query`, `plugin-vue-query`, `plugin-swr`, `plugin-zod`, `plugin-faker`, `plugin-msw`, `plugin-cypress`, `plugin-redoc`, `plugin-mcp`.
 - Shape the output by grouping files by tag, including or excluding operations, and writing to disk, memory, or a custom storage backend.
-- Build your own plugins, templates, and adapters with the [`kubb/kit`](https://kubb.dev/docs/5.x/reference/kit) authoring toolkit, plus JSX components for the output.
+- Build your own plugins, templates, and adapters with the [`kubb/kit`](https://kubb.dev/docs/6.x/reference/kit) authoring toolkit, plus JSX components for the output.
 - Run generation in your bundler with `unplugin-kubb` for [Vite](https://github.com/vitejs/vite), [Nuxt](https://github.com/nuxt/nuxt), [Astro](https://github.com/withastro/astro), [webpack](https://github.com/webpack/webpack), and more.
-- Let AI coding agents such as Claude Code, Cursor, and Codex run `kubb generate`, which prints a short [plain report](https://kubb.dev/docs/5.x/reference/commands/generate#plain-output) with each changed file and problem.
+- Let AI coding agents such as Claude Code, Cursor, and Codex run `kubb generate`, which prints a short [plain report](https://kubb.dev/docs/6.x/reference/commands/generate#plain-output) with each changed file and problem.
 
 ## Supporting Kubb
 

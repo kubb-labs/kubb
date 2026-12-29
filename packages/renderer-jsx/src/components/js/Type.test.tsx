@@ -7,11 +7,9 @@ describe('Type', () => {
   it('keeps a name that starts with a lowercase letter', () => {
     const files = renderJsx(
       <File baseName="types.ts" path="src/types.ts">
-        <File.Source name="pet_owner" isExportable>
-          <Type export name="pet_owner">
-            {'string'}
-          </Type>
-        </File.Source>
+        <Type export name="pet_owner">
+          {'string'}
+        </Type>
       </File>,
     )
 

@@ -1,10 +1,8 @@
 import { createMockedAdapter } from '@kubb/core/mocks'
 import { describe, expect, it, vi } from 'vitest'
 import { version } from '../package.json'
-import { memo, setOptions, useKubb } from './composables.ts'
 import { checkCompatibility, checkDependencies, defineExtension, resolveMeta } from './extension.ts'
-import { definePlugin } from './plugin.ts'
-import type { KubbPluginSetupContext, PluginType } from './plugin.ts'
+import type { PluginType } from './plugin.ts'
 import { Diagnostics } from './diagnostics.ts'
 import { Hookable } from './hookable.ts'
 import { Driver } from './driver.ts'
@@ -35,13 +33,16 @@ async function setupDriver(plugins: Config['plugins'], hooks = new Hookable<Kubb
 }
 
 describe('resolveMeta', () => {
-  it('returns meta, or { name } for an extension that only sets name', () => {
+  it('returns the meta of an extension', () => {
     expect(resolveMeta({ meta: { name: 'plugin-a' } })).toEqual({ name: 'plugin-a' })
-    expect(resolveMeta({ name: 'plugin-b' })).toEqual({ name: 'plugin-b' })
   })
 
-  it('throws KUBB_INVALID_PLUGIN_OPTIONS when there is neither', () => {
-    expect(() => resolveMeta({})).toThrow(expect.objectContaining({ diagnostic: expect.objectContaining({ code: Diagnostics.code.invalidPluginOptions }) }))
+  it('throws KUBB_INVALID_PLUGIN_OPTIONS for an extension that only sets name', () => {
+    const extension = { name: 'plugin-b' }
+
+    expect(() => resolveMeta(extension as object)).toThrow(
+      expect.objectContaining({ diagnostic: expect.objectContaining({ code: Diagnostics.code.invalidPluginOptions }) }),
+    )
   })
 })
 
@@ -82,7 +83,7 @@ describe('checkCompatibility', () => {
 describe('checkDependencies', () => {
   const plugins = new Map([
     ['plugin-versioned', { meta: { name: 'plugin-versioned', version: '2.1.0' } }],
-    ['plugin-unversioned', {}],
+    ['plugin-unversioned', { meta: { name: 'plugin-unversioned' } }],
   ])
 
   it('ignores the array form, even for a missing plugin', () => {
@@ -114,8 +115,8 @@ describe('defineExtension plugin', () => {
     const factory = defineExtension<ObjectPlugin>({
       kind: 'plugin',
       meta,
-      setup(options) {
-        this.setOptions({ tag: options.tag ?? 'all' })
+      setup(options, ctx) {
+        ctx.setOptions({ tag: options.tag ?? 'all' })
       },
     })
     const plugin = factory({ tag: 'pets' })
@@ -131,10 +132,10 @@ describe('defineExtension plugin', () => {
     const plugin = defineExtension<ObjectPlugin>({
       kind: 'plugin',
       meta: { name: 'plugin-object' },
-      setup(options, kubb) {
+      setup(options, ctx) {
         order.push('setup')
-        expect(kubb.options).toBe(options)
-        kubb.setOptions({ tag: options.tag ?? 'all' })
+        expect(ctx.options).toBe(options)
+        ctx.setOptions({ tag: options.tag ?? 'all' })
       },
       hooks: {
         'kubb:plugin:setup'() {
@@ -155,8 +156,8 @@ describe('defineExtension plugin', () => {
     const plugin = defineExtension<ObjectPlugin>({
       kind: 'plugin',
       meta: { name: 'plugin-object' },
-      setup() {
-        memo.set('plugin-object:ready', true)
+      setup(_options, ctx) {
+        ctx.memo.set('plugin-object:ready', true)
       },
     })({ tag: 'pets' })
 
@@ -172,8 +173,8 @@ describe('defineExtension plugin', () => {
     const dependent = defineExtension({
       kind: 'plugin',
       meta: { name: 'plugin-dependent' },
-      setup() {
-        seen.push(this.requirePlugin('plugin-base').options)
+      setup(_options, ctx) {
+        seen.push(ctx.requirePlugin('plugin-base').options)
       },
     })()
 
@@ -182,37 +183,9 @@ describe('defineExtension plugin', () => {
     expect(seen).toStrictEqual([{ output: { path: 'base', mode: 'directory' }, exclude: [], override: [] }])
   })
 
-  it.each([
-    { name: 'a value', setup: () => ({ tag: 'all' }) },
-    { name: 'a promise', setup: async () => ({ tag: 'all' }) },
-  ])('still applies the options setup returns as $name', async ({ setup }) => {
-    const plugin = defineExtension<ObjectPlugin>({ kind: 'plugin', meta: { name: 'plugin-object' }, setup })()
-
-    const driver = await setupDriver([plugin])
-
-    expect(driver.plugins.get('plugin-object')?.options).toMatchObject({ tag: 'all', output: { path: '.', mode: 'directory' } })
-  })
-
-  it('rejects a returned value that is not the resolved options in the types', () => {
-    // @ts-expect-error `tag` is a string.
-    defineExtension<ObjectPlugin>({ kind: 'plugin', meta: { name: 'plugin-object' }, setup: () => ({ tag: 1 }) })
-  })
-
-  it('runs composables inside setup, also after an await', async () => {
-    const plugin = defineExtension<ObjectPlugin>({
-      kind: 'plugin',
-      meta: { name: 'plugin-object' },
-      async setup(options) {
-        await Promise.resolve()
-        memo.set('plugin-object:ready', true)
-        setOptions({ tag: useKubb<KubbPluginSetupContext<ObjectPlugin>>().options.tag ?? options.tag ?? 'all' })
-      },
-    })({ tag: 'pets' })
-
-    const driver = await setupDriver([plugin])
-
-    expect(driver.memo.get('plugin-object:ready')).toBe(true)
-    expect(driver.plugins.get('plugin-object')?.options).toMatchObject({ tag: 'pets' })
+  it('rejects options returned from setup in the types', () => {
+    // @ts-expect-error `setup` sets options with `ctx.setOptions`.
+    defineExtension<ObjectPlugin>({ kind: 'plugin', meta: { name: 'plugin-object' }, setup: () => ({ tag: 'all' }) })
   })
 
   it('orders plugins by a dependencies record, resolving the function form from the options', async () => {
@@ -237,14 +210,5 @@ describe('defineExtension plugin', () => {
       diagnostic: { code: Diagnostics.code.missingDependency, plugin: 'plugin-dependent' },
     })
     await expect(setupDriver([optional])).resolves.toBeInstanceOf(Driver)
-  })
-})
-
-describe('definePlugin', () => {
-  it('returns the same factory as defineExtension', () => {
-    const plugin = definePlugin({ meta: { name: 'plugin-text' } })
-
-    expect(plugin.kind).toBe('plugin')
-    expect(plugin().meta).toStrictEqual(defineExtension({ kind: 'plugin', meta: { name: 'plugin-text' } })().meta)
   })
 })

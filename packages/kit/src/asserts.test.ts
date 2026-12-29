@@ -1,7 +1,7 @@
 import { ast } from '@kubb/ast'
 import { Diagnostics } from '@kubb/core'
 import { describe, expect, it } from 'vitest'
-import { assertValidConfig, assertTree } from './asserts.ts'
+import { assertPluginOption, assertValidConfig, assertTree } from './asserts.ts'
 
 describe('assertValidConfig', () => {
   it('accepts a config with an output path and known tools', () => {
@@ -190,5 +190,29 @@ describe('assertTree', () => {
     const schemas = Array.from({ length: 23 }, () => makeSchema({ name: undefined }))
 
     expect(() => assertTree(createInput({ schemas }))).toThrow('- The schema at `schemas[19]` has no `name`.\n- and 3 more')
+  })
+})
+
+describe('assertPluginOption', () => {
+  it('accepts an allowed value', () => {
+    expect(() => assertPluginOption({ plugin: 'plugin-ts', option: 'syntaxType', value: 'interface', allowed: ['type', 'interface'] })).not.toThrow()
+  })
+
+  it.each([
+    ['bogus', '"bogus"'],
+    [undefined, 'undefined'],
+    [1, '1'],
+    [1n, '1'],
+  ])('throws KUBB_INVALID_PLUGIN_OPTIONS with the allowed values for %s', (value, shown) => {
+    expect(() => assertPluginOption({ plugin: 'plugin-ts', option: 'syntaxType', value, allowed: ['type', 'interface'] })).toThrow(
+      expect.objectContaining({
+        diagnostic: expect.objectContaining({
+          code: Diagnostics.code.invalidPluginOptions,
+          severity: 'error',
+          plugin: 'plugin-ts',
+          message: `Plugin "plugin-ts" option \`syntaxType\` is ${shown}, but it must be one of "type", "interface".`,
+        }),
+      }),
+    )
   })
 })

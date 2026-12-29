@@ -261,7 +261,6 @@ export function findSchema(
   {
     predicate,
     follow,
-    followRefs = false,
     cache,
   }: {
     predicate: (schema: SchemaNode) => boolean
@@ -271,22 +270,17 @@ export function findSchema(
      */
     follow?: ReadonlyArray<'ref'>
     /**
-     * @deprecated Use `follow: ['ref']`. Removed in Kubb v6.
-     */
-    followRefs?: boolean
-    /**
      * Remembers the match below each schema (`null` for none), so later calls skip the parts of the graph they share.
-     * Keep one cache per `predicate` and ref-following mode (`follow`, or the deprecated `followRefs`), for example one per build.
+     * Keep one cache per `predicate` and `follow` value, for example one per build.
      * In a cyclic graph, a cached call can return a different match than the first one in depth-first order.
      */
     cache?: WeakMap<SchemaNode, SchemaNode | null>
   },
 ): SchemaNode | undefined {
-  const followsRefs = followRefs || (follow?.includes('ref') ?? false)
   // When following refs, as in Tarjan's algorithm: the visit order of a schema still being walked, or for a finished
   // schema without a match the lowest visit order of an unfinished schema its subtree reached. Only a schema whose
   // subtree reached nothing visited before it has a final no-match; until then it waits in `pending`.
-  const state = followsRefs ? new Map<SchemaNode, number>() : undefined
+  const state = follow?.includes('ref') ? new Map<SchemaNode, number>() : undefined
   const pending: Array<SchemaNode> = []
   let order = 0
 

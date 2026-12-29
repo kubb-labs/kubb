@@ -15,14 +15,7 @@ export function narrowSchema<T extends SchemaNode['type']>(node: SchemaNode | un
 }
 
 /**
- * Narrows an `OperationNode` to an `HttpOperationNode` so `method` and `path` are present.
- *
- * @example
- * ```ts
- * if (ast.http.isOperation(node)) {
- *   console.log(node.method, node.path)
- * }
- * ```
+ * Whether an operation has a `method` and a `path`. Every operation does, so only a plugin that also supports Kubb v5 needs this check.
  */
 export function isHttpOperationNode(node: OperationNode): node is HttpOperationNode {
   return node.protocol === 'http' || (node.method !== undefined && node.path !== undefined)

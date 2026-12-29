@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { refTarget } from '../constants.ts'
 import { createProperty } from '../nodes/property.ts'
 import { createSchema } from '../nodes/schema.ts'
 import { getSchemaLiteralValues, inferDiscriminatorPropertyName, resolveSchemaProperties } from './schemaProperties.ts'
@@ -20,7 +21,7 @@ describe('resolveSchemaProperties', () => {
 
   it('terminates for circular resolved references', () => {
     const node = createSchema({ type: 'ref', name: 'Node' })
-    node.schema = node
+    node[refTarget] = node
 
     expect(resolveSchemaProperties({ node, propertyName: 'type' })).toStrictEqual([])
   })

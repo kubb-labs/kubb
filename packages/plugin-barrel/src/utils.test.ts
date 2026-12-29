@@ -9,7 +9,9 @@ function makeFile(filePath: string, names: Array<string> = [], isTypeOnly = fals
   return ast.factory.createFile({
     path: filePath,
     baseName: filePath.split('/').pop() as `${string}.${string}`,
-    sources: names.map((name) => ast.factory.createSource({ name, export: true, isTypeOnly, nodes: [ast.factory.createText(`export const ${name} = null`)] })),
+    sources: names.map((name) =>
+      ast.factory.createSource({ name, export: true, nodes: [ast.factory.createText(`export const ${name} = null`)], space: isTypeOnly ? 'type' : 'value' }),
+    ),
     imports: [],
     exports: [],
   })
@@ -18,6 +20,11 @@ function makeFile(filePath: string, names: Array<string> = [], isTypeOnly = fals
 const ROOT = '/workspace/src/gen/types'
 
 type CollisionRow = { scenario: string; barrelType: BarrelType; files: Array<ast.FileNode>; exportCount: number }
+
+// The names a barrel exports with `export * as Name`.
+function namespacesOf(file: ast.FileNode | undefined): Array<string> {
+  return (file?.exports ?? []).flatMap((item) => item.names.flatMap(({ name, alias }) => (name === '*' && alias ? [alias] : [])))
+}
 
 describe('getBarrelFiles', () => {
   it('returns one wildcard barrel for flat files and skips files outside the root', () => {
@@ -34,15 +41,7 @@ describe('getBarrelFiles', () => {
     file.sources[1] = { ...file.sources[1]!, default: true }
     const barrels = [...getBarrelFiles({ index: buildBarrelIndex({ outputPath: ROOT, files: [file] }), barrelType: 'named' })]
 
-    expect(barrels[0]!.exports[0]?.name).toStrictEqual(['Pet'])
-  })
-
-  it.each(['isIndexable', 'isExportable'] as const)('still lists a source marked with the deprecated %s', (flag) => {
-    const file = makeFile(`${ROOT}/pet.ts`, ['Pet'])
-    file.sources[0] = { ...file.sources[0]!, export: undefined, [flag]: true }
-    const barrels = [...getBarrelFiles({ index: buildBarrelIndex({ outputPath: ROOT, files: [file] }), barrelType: 'named' })]
-
-    expect(barrels[0]!.exports[0]?.name).toStrictEqual(['Pet'])
+    expect(barrels[0]!.exports[0]?.names).toMatchObject([{ name: 'Pet' }])
   })
 
   const collisions: Array<CollisionRow> = [
@@ -91,7 +90,7 @@ describe('getBarrelFiles', () => {
     expect(barrels.map((b) => b.path).sort()).toStrictEqual([`${ROOT}/index.ts`, `${ROOT}/pets/index.ts`, `${ROOT}/users/index.ts`])
 
     const petsBarrel = barrels.find((b) => b.path === `${ROOT}/pets/index.ts`)!
-    expect(petsBarrel.exports[0]?.name).toStrictEqual(['listPets'])
+    expect(petsBarrel.exports[0]?.names).toMatchObject([{ name: 'listPets' }])
 
     const rootBarrel = barrels.find((b) => b.path === `${ROOT}/index.ts`)!
     expect(rootBarrel.exports.map((e) => e.path)).toStrictEqual(['./pets/index.ts', './users/index.ts'])
@@ -135,7 +134,10 @@ describe('getBarrelFiles', () => {
     const barrels = [...getBarrelFiles({ index: buildBarrelIndex({ outputPath: ROOT, files }), barrelType: 'all', namespace: true })]
 
     expect(barrels.map((file) => file.path)).toStrictEqual([`${ROOT}/PetService/index.ts`, `${ROOT}/index.ts`])
-    expect(barrels[1]?.exports).toMatchObject([{ path: './PetService/index.ts' }, { path: './PetService/index.ts', name: 'PetService', asAlias: true }])
+    expect(barrels[1]?.exports).toMatchObject([
+      { path: './PetService/index.ts' },
+      { path: './PetService/index.ts', names: [{ name: '*', alias: 'PetService' }] },
+    ])
     expect(barrels[0]?.exports[0]?.path).toBe('./getPet.ts')
   })
 
@@ -148,7 +150,7 @@ describe('getBarrelFiles', () => {
     const files = [makeFile(`${ROOT}/${directory}/getPet.ts`, ['getPet'])]
     const barrels = [...getBarrelFiles({ index: buildBarrelIndex({ outputPath: ROOT, files }), barrelType: 'named', namespace: true })]
 
-    expect(barrels.at(-1)?.exports.find((item) => item.asAlias)?.name).toBe(name)
+    expect(namespacesOf(barrels.at(-1))).toStrictEqual([name])
   })
 
   it('reports namespaces whose normalized directory names collide', () => {
@@ -159,12 +161,7 @@ describe('getBarrelFiles', () => {
       () => [...getBarrelFiles({ index: buildBarrelIndex({ outputPath: ROOT, files }), barrelType: 'named', namespace: true })],
     )
 
-    expect(
-      barrels
-        .at(-1)
-        ?.exports.filter((item) => item.asAlias)
-        .map((item) => item.name),
-    ).toStrictEqual(['PetService'])
+    expect(namespacesOf(barrels.at(-1))).toStrictEqual(['PetService'])
     expect(diagnostics).toMatchObject([{ code: Diagnostics.code.barrelDuplicateExport, severity: 'error' }])
   })
 
@@ -176,7 +173,7 @@ describe('getBarrelFiles', () => {
       () => [...getBarrelFiles({ index: buildBarrelIndex({ outputPath: ROOT, files }), barrelType: 'named', namespace: true })],
     )
 
-    expect(barrels.at(-1)?.exports.some((item) => item.asAlias)).toBe(false)
+    expect(namespacesOf(barrels.at(-1))).toStrictEqual([])
     expect(diagnostics).toMatchObject([{ code: Diagnostics.code.barrelDuplicateExport, severity: 'error' }])
   })
 
@@ -188,8 +185,8 @@ describe('getBarrelFiles', () => {
 
     expect(barrels.map((file) => file.path)).not.toContain(`${ROOT}/hidden/index.ts`)
     expect(barrels.find((file) => file.path === `${ROOT}/PetService/index.ts`)?.exports).toMatchObject([{ path: './admin/index.ts' }])
-    expect(barrels.find((file) => file.path === `${ROOT}/PetService/index.ts`)?.exports.some((item) => item.asAlias)).toBe(false)
-    expect(barrels.at(-1)?.exports.find((item) => item.asAlias)?.name).toBe('PetService')
+    expect(namespacesOf(barrels.find((file) => file.path === `${ROOT}/PetService/index.ts`))).toStrictEqual([])
+    expect(namespacesOf(barrels.at(-1))).toStrictEqual(['PetService'])
   })
 
   it('derives a subtree barrel from a shared index via targetPath', () => {
@@ -199,6 +196,6 @@ describe('getBarrelFiles', () => {
 
     expect(barrels).toHaveLength(1)
     expect(barrels[0]!.path).toBe(`${ROOT}/pets/index.ts`)
-    expect(barrels[0]!.exports[0]?.name).toStrictEqual(['listPets'])
+    expect(barrels[0]!.exports[0]?.names).toMatchObject([{ name: 'listPets' }])
   })
 })

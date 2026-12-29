@@ -138,7 +138,7 @@ describe('bootstrap configuration group', () => {
   })
 
   it('reports a diagnostic thrown while the config file runs with its code', async () => {
-    // An extension with neither `meta.name` nor `name` throws KUBB_INVALID_PLUGIN_OPTIONS.
+    // An extension without `meta.name` throws KUBB_INVALID_PLUGIN_OPTIONS.
     const cause = (() => {
       try {
         resolveMeta({})
@@ -149,7 +149,7 @@ describe('bootstrap configuration group', () => {
 
     const lines = await bootstrap({ fail: new Error('Config failed loading', { cause }) })
 
-    expect(lines.some((line) => line.includes('error KUBB_INVALID_PLUGIN_OPTIONS') && line.includes('neither `meta.name` nor `name`'))).toBe(true)
+    expect(lines.some((line) => line.includes('error KUBB_INVALID_PLUGIN_OPTIONS') && line.includes('no `meta.name`'))).toBe(true)
     expect(lines.at(-1)).toBe('exit 1')
   })
 

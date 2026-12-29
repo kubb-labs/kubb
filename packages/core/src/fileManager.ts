@@ -2,7 +2,6 @@ import { hash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { inParallel, isPathInside, matchesStored, toError } from '@internals/utils'
 import { ast, type CodeNode, type FileNode } from '@kubb/ast'
-import type { RendererFactory } from './renderer.ts'
 import type { Storage } from './storage.ts'
 import * as typescript from './typescript/index.ts'
 import { Diagnostics } from './diagnostics.ts'
@@ -10,7 +9,6 @@ import type { Lockfile } from './lockfile.ts'
 import type { Hookable } from './hookable.ts'
 import type { Config, KubbFileProcessingUpdate, KubbHooks } from './types.ts'
 import { getOutputDir, getSharedDir } from './outputPaths.ts'
-import { type DeprecatedParsers, parsersExtension } from './deprecated.ts'
 
 function outputRoots(config: Config): Array<string> {
   const sharedDir = getSharedDir(config)
@@ -25,12 +23,6 @@ export type ParseOptions = {
    * The extension written on relative specifiers, per file extension. See `output.extension`.
    */
   extension?: typescript.ImportExtension
-  /**
-   * Parsers from `@kubb/parser-ts`. Only their `extension` option is read, and `extension` overrides it.
-   *
-   * @deprecated Pass `extension` instead. Removed in Kubb v6.
-   */
-  parsers?: DeprecatedParsers
 }
 
 export type WriteOptions = ParseOptions & {
@@ -205,41 +197,19 @@ export class FileManager {
   }
 
   /** Stores the files a template returned. Falsy is a no-op. */
-  async dispatch<TElement = unknown>({
+  dispatch({
     result,
-    renderer,
     pointer,
   }: {
-    result: TElement | FileNode | Array<FileNode> | undefined | null
-    /**
-     * Passed by a plugin that bundles `@kubb/kit` 5.45 or older, which renders its JSX here.
-     *
-     * @deprecated Pass files in `result`. Removed in Kubb v6.
-     */
-    renderer?: RendererFactory<TElement> | null
+    result: FileNode | Array<FileNode> | undefined | null
     /**
      * Pointer of the node the result was generated from, set on each source that carries none.
      */
     pointer?: string
-  }): Promise<void> {
+  }): void {
     if (!result) return
 
-    if (Array.isArray(result)) {
-      this.#defer(withPointer(result as Array<FileNode>, pointer))
-      return
-    }
-
-    if ((result as { kind?: unknown }).kind === ast.node.kinds.file) {
-      this.#defer(withPointer([result as FileNode], pointer))
-      return
-    }
-
-    if (!renderer) return
-
-    using instance = renderer()
-    await instance.render(result as TElement)
-
-    this.#defer(withPointer(instance.files, pointer))
+    this.#defer(withPointer(Array.isArray(result) ? result : [result], pointer))
   }
 
   /** Upserts without normalizing: the raw merge waits in `#pending` until the file is read. */
@@ -328,8 +298,7 @@ export class FileManager {
   /**
    * Converts a file's AST sources (or its `copy` source) into the final on-disk string.
    */
-  async parse(file: FileNode, { extension, parsers }: ParseOptions = {}): Promise<string> {
-    const options = { extension: extension ?? parsersExtension(parsers) }
+  async parse(file: FileNode, options: ParseOptions = {}): Promise<string> {
     if (file.copy) {
       return parseCopy(file, options)
     }

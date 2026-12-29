@@ -38,109 +38,48 @@
     "!/**/__snapshots__/**"
   ],
   "type": "module",
-  "main": "./dist/index.cjs",
-  "module": "./dist/index.js",
+  "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {
     ".": {
-      "import": {
-        "types": "./dist/index.d.ts",
-        "default": "./dist/index.js"
-      },
-      "require": {
-        "types": "./dist/index.d.cts",
-        "default": "./dist/index.cjs"
-      }
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
     },
     "./factory": {
-      "import": {
-        "types": "./dist/factory.d.ts",
-        "default": "./dist/factory.js"
-      },
-      "require": {
-        "types": "./dist/factory.d.cts",
-        "default": "./dist/factory.cjs"
-      }
+      "types": "./dist/factory.d.ts",
+      "default": "./dist/factory.js"
     },
     "./file": {
-      "import": {
-        "types": "./dist/file.d.ts",
-        "default": "./dist/file.js"
-      },
-      "require": {
-        "types": "./dist/file.d.cts",
-        "default": "./dist/file.cjs"
-      }
+      "types": "./dist/file.d.ts",
+      "default": "./dist/file.js"
     },
     "./graph": {
-      "import": {
-        "types": "./dist/graph.d.ts",
-        "default": "./dist/graph.js"
-      },
-      "require": {
-        "types": "./dist/graph.d.cts",
-        "default": "./dist/graph.cjs"
-      }
+      "types": "./dist/graph.d.ts",
+      "default": "./dist/graph.js"
     },
     "./http": {
-      "import": {
-        "types": "./dist/http.d.ts",
-        "default": "./dist/http.js"
-      },
-      "require": {
-        "types": "./dist/http.d.cts",
-        "default": "./dist/http.cjs"
-      }
+      "types": "./dist/http.d.ts",
+      "default": "./dist/http.js"
     },
     "./macro": {
-      "import": {
-        "types": "./dist/macro.d.ts",
-        "default": "./dist/macro.js"
-      },
-      "require": {
-        "types": "./dist/macro.d.cts",
-        "default": "./dist/macro.cjs"
-      }
+      "types": "./dist/macro.d.ts",
+      "default": "./dist/macro.js"
     },
     "./mediaType": {
-      "import": {
-        "types": "./dist/mediaType.d.ts",
-        "default": "./dist/mediaType.js"
-      },
-      "require": {
-        "types": "./dist/mediaType.d.cts",
-        "default": "./dist/mediaType.cjs"
-      }
+      "types": "./dist/mediaType.d.ts",
+      "default": "./dist/mediaType.js"
     },
     "./node": {
-      "import": {
-        "types": "./dist/node.d.ts",
-        "default": "./dist/node.js"
-      },
-      "require": {
-        "types": "./dist/node.d.cts",
-        "default": "./dist/node.cjs"
-      }
+      "types": "./dist/node.d.ts",
+      "default": "./dist/node.js"
     },
     "./ref": {
-      "import": {
-        "types": "./dist/ref.d.ts",
-        "default": "./dist/ref.js"
-      },
-      "require": {
-        "types": "./dist/ref.d.cts",
-        "default": "./dist/ref.cjs"
-      }
+      "types": "./dist/ref.d.ts",
+      "default": "./dist/ref.js"
     },
     "./schema": {
-      "import": {
-        "types": "./dist/schema.d.ts",
-        "default": "./dist/schema.js"
-      },
-      "require": {
-        "types": "./dist/schema.d.cts",
-        "default": "./dist/schema.cjs"
-      }
+      "types": "./dist/schema.d.ts",
+      "default": "./dist/schema.js"
     },
     "./package.json": "./package.json"
   },
@@ -158,6 +97,6 @@
     "@types/node": "catalog:"
   },
   "engines": {
-    "node": ">=22.22"
+    "node": "^24.11.0 || >=26.0.0"
   }
 }

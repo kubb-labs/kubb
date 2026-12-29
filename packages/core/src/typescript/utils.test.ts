@@ -1,6 +1,6 @@
 import { ast } from '@kubb/ast'
 import { describe, expect, it, vi } from 'vitest'
-import { print as printFragments, printExport, printImport, printSource } from './utils.ts'
+import { printExport, printImport, printSource } from './utils.ts'
 
 function print(...nodes: Array<ast.CodeNode>): string {
   return printSource(ast.factory.createSource({ nodes }))
@@ -223,86 +223,5 @@ describe('printExport', () => {
     },
   ])('returns $expected when $when', ({ node, expected }) => {
     expect(printExport(node)).toBe(expected)
-  })
-})
-
-describe('print', () => {
-  it('joins string fragments with a newline', () => {
-    expect(printFragments('type A = string', 'type B = number')).toBe('type A = string\ntype B = number')
-  })
-
-  it('asks for a TypeScript with the compiler API when it gets a compiler node and none is installed', () => {
-    expect(() => printFragments({ kind: 1 })).toThrow('needs `typescript` 5 or 6')
-    expect(() => printFragments({ kind: 1 })).toThrow(
-      expect.objectContaining({ name: 'DiagnosticError', diagnostic: expect.objectContaining({ code: 'KUBB_MODULE_NOT_FOUND' }) }),
-    )
-  })
-
-  it('keeps the load error of a TypeScript that is installed but broken', async () => {
-    vi.resetModules()
-    vi.doMock('node:module', async (importOriginal) => {
-      const original = await importOriginal<typeof import('node:module')>()
-      const broken = Object.assign(
-        () => {
-          throw new SyntaxError('Unexpected token in typescript.js')
-        },
-        { resolve: (name: string) => name },
-      )
-      return { ...original, createRequire: () => broken }
-    })
-    try {
-      const { print } = await import('./utils.ts')
-      expect(() => print({ kind: 1 })).toThrow(
-        expect.objectContaining({
-          message: expect.stringContaining('TypeScript failed to load: Unexpected token in typescript.js'),
-          cause: expect.any(SyntaxError),
-        }),
-      )
-    } finally {
-      vi.doUnmock('node:module')
-      vi.resetModules()
-    }
-  })
-
-  it('falls back to @typescript/typescript6 when loading typescript throws null', async () => {
-    vi.resetModules()
-    vi.doMock('node:module', async (importOriginal) => {
-      const original = await importOriginal<typeof import('node:module')>()
-      const typescript6 = {
-        createPrinter: () => ({ printList: () => 'type A = string' }),
-        createSourceFile: () => ({}),
-        factory: { createNodeArray: (nodes: unknown) => nodes },
-        NewLineKind: { LineFeed: 1 },
-        ScriptTarget: { ES2022: 9 },
-        ScriptKind: { TSX: 4 },
-        ListFormat: { MultiLine: 1 },
-      }
-      const load = Object.assign(
-        (name: string) => {
-          if (name === 'typescript') throw null
-          return typescript6
-        },
-        { resolve: (name: string) => name },
-      )
-      return { ...original, createRequire: () => load }
-    })
-    try {
-      const { print } = await import('./utils.ts')
-      using _warning = vi.spyOn(process, 'emitWarning').mockImplementation(() => {})
-
-      expect(print({ kind: 1 })).toBe('type A = string')
-    } finally {
-      vi.doUnmock('node:module')
-      vi.resetModules()
-    }
-  })
-
-  it('emits a deprecation warning when it gets a compiler node', () => {
-    const emitWarning = vi.spyOn(process, 'emitWarning').mockImplementation(() => {})
-
-    expect(() => printFragments({ kind: 1 })).toThrow()
-    expect(emitWarning).toHaveBeenCalledWith(expect.stringContaining('deprecated'), { type: 'DeprecationWarning', code: 'KUBB_PRINT_TS_NODE' })
-
-    emitWarning.mockRestore()
   })
 })

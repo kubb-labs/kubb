@@ -67,7 +67,7 @@ function childrenOf(host: HostElement): unknown {
 type CodeTag = 'kubb-function' | 'kubb-arrow-function' | 'kubb-const' | 'kubb-type'
 type CodeHost = Extract<HostElement, { type: CodeTag }>
 type CodeFactories = {
-  [K in CodeTag]: (props: Omit<JSX.IntrinsicElements[K], 'children' | 'inline'> & { nodes: Array<ast.CodeNode> }) => ast.CodeNode
+  [K in CodeTag]: (props: Omit<JSX.IntrinsicElements[K], 'children'> & { nodes: Array<ast.CodeNode> }) => ast.CodeNode
 }
 
 const codeFactories: CodeFactories = {
@@ -82,8 +82,7 @@ function isCodeHost(host: HostElement): host is CodeHost {
 }
 
 function createCodeNode<K extends CodeTag>(type: K, props: JSX.IntrinsicElements[K]): ast.CodeNode {
-  // `inline` describes the source block, not the code node.
-  const { children, inline: _inline, ...rest } = props
+  const { children, ...rest } = props
 
   return codeFactories[type]({ ...rest, nodes: collectCodeNodes(children) })
 }
@@ -151,16 +150,14 @@ function collectFileChildren(element: unknown): FileChildren {
     },
     (host) => {
       if (host.type === 'kubb-code') {
-        const { name, space, isTypeOnly, export: isExport, default: isDefault, inline, children } = host.props
+        const { name, space, export: isExport, default: isDefault, children } = host.props
         sources.push(
           ast.factory.createSource({
             name: name?.toString(),
-            ...(space ? { space } : {}),
             // Left unset when not given, so `getSpace` infers the space from the nodes.
-            ...(isTypeOnly != null ? { isTypeOnly } : {}),
+            ...(space ? { space } : {}),
             export: !!isExport,
             ...(isDefault ? { default: true } : {}),
-            ...(inline ? { inline } : {}),
             nodes: collectCodeNodes(children),
           }),
         )
@@ -169,40 +166,33 @@ function collectFileChildren(element: unknown): FileChildren {
 
       if (host.type === 'kubb-raw') {
         const { name, children } = host.props
-        sources.push(ast.factory.createSource({ name: name?.toString(), isTypeOnly: false, export: false, nodes: collectCodeNodes(children) }))
+        sources.push(ast.factory.createSource({ name: name?.toString(), space: 'value', export: false, nodes: collectCodeNodes(children) }))
         return
       }
 
       if (host.type === 'kubb-export') {
-        const { names, name, path, isTypeOnly, asAlias } = host.props
-        exports.push(names ? ast.factory.createExport({ names, path }) : ast.factory.createExport({ name, path, isTypeOnly: !!isTypeOnly, asAlias: !!asAlias }))
+        const { names, path } = host.props
+        exports.push(ast.factory.createExport({ names, path }))
         return
       }
 
       if (host.type === 'kubb-import') {
-        const { names, name, path, root, isTypeOnly, isNameSpace } = host.props
-        imports.push(
-          names
-            ? ast.factory.createImport({ names, path, root })
-            : ast.factory.createImport({ name, path, root, isTypeOnly: !!isTypeOnly, isNameSpace: !!isNameSpace }),
-        )
+        const { names, path, root } = host.props
+        imports.push(ast.factory.createImport({ names, path, root }))
         return
       }
 
       // A declaration directly under a file is its own source. `export` lists it in barrels.
       if (isCodeHost(host)) {
-        const { name, export: canExport, inline } = host.props
+        const { name, export: canExport } = host.props
         const isDefault = 'default' in host.props && !!host.props.default
-        const node = createCodeNode(host.type, host.props)
         sources.push(
           ast.factory.createSource({
             name,
-            ...(host.type === 'kubb-type' ? { isTypeOnly: true } : {}),
+            ...(host.type === 'kubb-type' ? { space: 'type' } : {}),
             export: !!canExport,
             ...(isDefault ? { default: true } : {}),
-            // An inline declaration lends its body to importing files in place of its name.
-            ...(inline && 'nodes' in node ? { inline: { expression: ast.node.getText(node.nodes) } } : {}),
-            nodes: [node],
+            nodes: [createCodeNode(host.type, host.props)],
           }),
         )
         return

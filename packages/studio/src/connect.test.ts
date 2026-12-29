@@ -56,7 +56,7 @@ const x = vi.hoisted(() => vi.fn())
 vi.mock('tinyexec', () => ({ x }))
 
 // Studio may add a plugin of its own, which the runner imports by package name.
-vi.mock('@kubb/plugin-ts', () => ({ pluginTs: (options: unknown) => ({ name: 'plugin-ts', options }) }))
+vi.mock('@kubb/plugin-ts', () => ({ pluginTs: (options: unknown) => ({ meta: { name: 'plugin-ts' }, options }) }))
 
 // Recorded but real, so a run's staging folder can be checked without faking the filesystem.
 vi.mock('node:fs/promises', async (importOriginal) => {

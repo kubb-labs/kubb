@@ -163,7 +163,7 @@ describe('kubb add', () => {
     expect(process.exitCode).toBe(1)
   })
 
-  it('offers the extensions the project has not installed, sorted by short id and searchable, and adds the picked ones', async () => {
+  it('offers the extensions that support the running Kubb and are not installed, sorted by short id and searchable, and adds the picked ones', async () => {
     using _stdin = stubStdinTTY(true)
     const adapterX = registryEntry({ name: 'adapter-x', version: '2.0.0', kind: extensionKinds.adapter })
     // A community extension, listed after the official ones.
@@ -176,7 +176,8 @@ describe('kubb add', () => {
       ...registryEntry({ name: 'plugin-barrel', version: '5.2.0', artifact: { package: '@kubb/plugin-barrel' } }),
       id: 'kubb-labs/plugin-barrel',
     }
-    stubFetch({ body: registryIndex([pluginZod, pluginW, adapterX, pluginX, pluginBarrel]) })
+    const pluginOld = registryEntry({ name: 'plugin-old', version: '1.0.0', manifest: { compatibility: { kubb: '^4.0.0' } } })
+    stubFetch({ body: registryIndex([pluginZod, pluginW, adapterX, pluginX, pluginBarrel, pluginOld]) })
     await writeFile(path.join(cwd, 'package.json'), JSON.stringify({ devDependencies: { '@acme/kubb-adapter-x': '^2.0.0' } }))
 
     await run({ ids: [], yes: false, install: false })
@@ -219,6 +220,16 @@ describe('kubb add', () => {
     await run({ ids: [], yes: false, install: true })
 
     expect(output.join('\n')).toContain('✓ No extensions to add')
+    expect(groupedPicker).not.toHaveBeenCalled()
+  })
+
+  it('says there is nothing to add when no other extension supports the running Kubb', async () => {
+    using _stdin = stubStdinTTY(true)
+    stubFetch({ body: registryIndex([registryEntry({ name: 'plugin-old', version: '1.0.0', manifest: { compatibility: { kubb: '^4.0.0' } } })]) })
+
+    await run({ ids: [], yes: false, install: true })
+
+    expect(output.join('\n')).toContain('No other extension supports your Kubb and Node.js versions.')
     expect(groupedPicker).not.toHaveBeenCalled()
   })
 
