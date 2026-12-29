@@ -1,5 +1,49 @@
 # Changelog
 
+## v5.45.3 — Dec 29, 2026
+
+### @kubb/cli
+
+#### Bug Fixes
+
+- Add the Kubb v6 way next to three v5 APIs, so a config, a script, or a plugin can switch before the upgrade:
+  
+  - `output.write: false` generates without writing to the project and returns each file with its printed `text`. It replaces `storage: memoryStorage()`.
+  - `generate({ throwOnError: true })` throws an `AggregateError` for a failed run. It replaces `build()`, and `generate()` replaces `safeBuild()`.
+  - `finalize` in what `setup` returns with `kubb/kit` adds files after every plugin ran, and `ctx.plugins` lists the plugins of the build. It replaces a `kubb:plugins:end` listener.
+  
+  `storage` and the storage factories, `build()`, `safeBuild()`, `setup()`, and `hooks` and `enforce` on a plugin are deprecated. They work until Kubb v6. See [Deprecations](https://kubb.dev/docs/5.x/reference/deprecations#ready-for-v6). ([#5138](https://github.com/kubb-labs/kubb/pull/5138), [`e892ce5`](https://github.com/kubb-labs/kubb/commit/e892ce59dcad000a05d105dea8d18e8b99353c6a))
+
+### @kubb/core
+
+#### Bug Fixes
+
+- Add the Kubb v6 way next to three v5 APIs, so a config, a script, or a plugin can switch before the upgrade:
+  
+  - `output.write: false` generates without writing to the project and returns each file with its printed `text`. It replaces `storage: memoryStorage()`.
+  - `generate({ throwOnError: true })` throws an `AggregateError` for a failed run. It replaces `build()`, and `generate()` replaces `safeBuild()`.
+  - `finalize` in what `setup` returns with `kubb/kit` adds files after every plugin ran, and `ctx.plugins` lists the plugins of the build. It replaces a `kubb:plugins:end` listener.
+  
+  `storage` and the storage factories, `build()`, `safeBuild()`, `setup()`, and `hooks` and `enforce` on a plugin are deprecated. They work until Kubb v6. See [Deprecations](https://kubb.dev/docs/5.x/reference/deprecations#ready-for-v6). ([#5138](https://github.com/kubb-labs/kubb/pull/5138), [`e892ce5`](https://github.com/kubb-labs/kubb/commit/e892ce59dcad000a05d105dea8d18e8b99353c6a))
+
+### @kubb/kit
+
+#### Bug Fixes
+
+- Add the Kubb v6 way next to three v5 APIs, so a config, a script, or a plugin can switch before the upgrade:
+  
+  - `output.write: false` generates without writing to the project and returns each file with its printed `text`. It replaces `storage: memoryStorage()`.
+  - `generate({ throwOnError: true })` throws an `AggregateError` for a failed run. It replaces `build()`, and `generate()` replaces `safeBuild()`.
+  - `finalize` in what `setup` returns with `kubb/kit` adds files after every plugin ran, and `ctx.plugins` lists the plugins of the build. It replaces a `kubb:plugins:end` listener.
+  
+  `storage` and the storage factories, `build()`, `safeBuild()`, `setup()`, and `hooks` and `enforce` on a plugin are deprecated. They work until Kubb v6. See [Deprecations](https://kubb.dev/docs/5.x/reference/deprecations#ready-for-v6). ([#5138](https://github.com/kubb-labs/kubb/pull/5138), [`e892ce5`](https://github.com/kubb-labs/kubb/commit/e892ce59dcad000a05d105dea8d18e8b99353c6a))
+
+### Contributors
+
+Thanks to everyone who contributed to this release:
+
+[@stijnvanhulle](https://github.com/stijnvanhulle)
+
 ## v5.45.2 — Dec 29, 2026
 
 ### @kubb/ast
