@@ -91,7 +91,7 @@ Kubb sorts plugins by `enforce` (`pre`, normal, `post`), then places each after 
 
 Kubb prints TypeScript and TSX itself. A `.ts`, `.js`, `.tsx`, or `.jsx` file gets its banner, imports, exports, and source nodes printed in that order, and [`output.extension`](/docs/5.x/reference/configuration#outputextension) sets the extension on its relative imports. Kubb writes any other file, such as JSON or Markdown, as its sources joined.
 
-::flow-diagram{preset="parsers"}
+::flow-diagram{preset="printing"}
 ::
 
 ## Storage {#storage}
