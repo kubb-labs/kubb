@@ -163,7 +163,7 @@ Add the `kubb-extension` topic to your public GitHub repository:
 gh repo edit --add-topic kubb-extension
 ```
 
-Each day, the registry opens one review pull request for a tagged folder that holds `kubb-extension.json` and `package.json` and isn't listed yet. A monorepo's other packages follow on the next days. The reviewer adds categories.
+Within 30 minutes, the registry lists each tagged folder that holds `kubb-extension.json` and `package.json` and isn't listed yet, with no pull request. Your id is `<owner>/<slug>`, and users can run `kubb add acme/kubb-plugin-example`. A version is listed only when its manifest and docs pass validation and it loads with install scripts off. If it fails, publish a fixed version, and the next run tries again.
 
 To pin a version, or when you can't set topics on the repository, open a [submission issue](https://github.com/kubb-labs/registry/issues/new?template=submit-extension.yml) instead and enter one of these in **Source**:
 
