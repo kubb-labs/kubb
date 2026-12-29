@@ -16,6 +16,8 @@ navigation:
 
 `kubb add` installs extensions at the version the registry pins and adds each plugin or parser to `kubb.config.ts`. For an adapter, it prints the code to add by hand. See [Extension commands](/docs/5.x/reference/commands#extension-commands).
 
+When the pinned version does not support your Kubb or Node.js version, `kubb add` installs the newest older release the registry lists that does. The plan says so in a `Version` line.
+
 ```shell [Usage]
 kubb add [ids...] [options]
 ```

@@ -2,7 +2,16 @@ import process from 'node:process'
 import { stripVTControlCharacters } from 'node:util'
 import { REGISTRY_ID_PATTERN } from '@internals/shared'
 import { getErrorMessage, isSecureUrl, toError } from '@internals/utils'
-import { checkCompatibility, Diagnostics, type ExtensionManifest, isRegistryEntry, type RegistryArtifact, type RegistryEntry } from '@kubb/core'
+import {
+  checkCompatibility,
+  Diagnostics,
+  type ExtensionManifest,
+  isRegistryEntry,
+  isRegistryRelease,
+  type RegistryArtifact,
+  type RegistryEntry,
+  type RegistryRelease,
+} from '@kubb/core'
 import { difference, isLessThan, isValid } from 'verkit'
 import { canProvide } from './capabilities.ts'
 import { cliHarness } from './harness.ts'
@@ -157,7 +166,10 @@ async function fetchJSON(url: string): Promise<{ status: number; body?: unknown 
   return { status: response.status, body: await response.json().catch(() => undefined) }
 }
 
-/** Fetches the registry index, leaving out entries that fail validation. */
+/**
+ * Fetches the registry index, leaving out entries that fail validation. Each entry pins the newest
+ * release the running Kubb and Node.js versions can use, see `toCompatibleRelease`.
+ */
 export async function fetchRegistryIndex({ registry }: { registry: string }): Promise<Array<RegistryEntry>> {
   const { status, body } = await fetchJSON(`${registry}/index.json`)
   const index = body as { version?: unknown; extensions?: unknown } | null | undefined
@@ -169,7 +181,36 @@ export async function fetchRegistryIndex({ registry }: { registry: string }): Pr
       help: 'Try again later, or check that `KUBB_REGISTRY` points at a Kubb registry.',
     })
   }
-  return index.extensions.filter(isRegistryEntry)
+  return index.extensions.filter(isRegistryEntry).map(toCompatibleRelease)
+}
+
+/**
+ * The entry pinned to the newest of its `releases` that the running Kubb and Node.js versions can
+ * use, with that release's `compatibility` in the manifest. The entry stays as it is when its own pin
+ * fits, when no release fits, or when it lists no releases. The rest of the manifest describes the
+ * newest version, so options can differ in an older one.
+ */
+export function toCompatibleRelease(entry: RegistryEntry): RegistryEntry {
+  if (!entry.releases?.length || !incompatibility(entry.manifest)) return entry
+  const release = entry.releases.find(
+    (candidate) => isRegistryRelease({ release: candidate, entry }) && !incompatibility({ ...entry.manifest, compatibility: candidate.compatibility }),
+  )
+  if (!release) return entry
+
+  return { ...entry, artifact: release.artifact, manifest: { ...entry.manifest, compatibility: release.compatibility } }
+}
+
+/**
+ * The newest release of an entry that `toCompatibleRelease` moved to an older one, and why it was
+ * skipped, such as `"plugin-zod" requires Kubb >=5.45.0, but 5.20.0 is running.`. `undefined` when the
+ * entry pins its newest release.
+ */
+export function skippedRelease(entry: RegistryEntry): { release: RegistryRelease; reason: string } | undefined {
+  const newest = entry.releases?.[0]
+  if (!newest || newest.artifact.version === entry.artifact.version) return undefined
+  const reason = incompatibility({ ...entry.manifest, compatibility: newest.compatibility })
+
+  return reason ? { release: newest, reason } : undefined
 }
 
 /** What the package manager installs: `<package>@<version>`, or a GitHub release's commit, so the install cannot move with the tag. */

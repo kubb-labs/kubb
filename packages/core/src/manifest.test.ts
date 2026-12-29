@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import * as z from 'zod/mini'
 import schema from '../schemas/kubb-extension.json'
-import { isExtensionManifest, isPackageName, isRegistryEntry, manifestProblems } from './manifest.ts'
+import { isExtensionManifest, isPackageName, isRegistryEntry, isRegistryRelease, manifestProblems } from './manifest.ts'
 import type { ExtensionManifest } from './manifest.ts'
 import { manifestSchema } from './manifestSchema.ts'
 
@@ -239,5 +239,45 @@ describe('isRegistryEntry', () => {
     ['an invalid manifest', { ...entry, manifest: { ...manifest, export: '' } }],
   ])('rejects %s', (_label, value) => {
     expect(isRegistryEntry(value)).toBe(false)
+  })
+})
+
+describe('isRegistryRelease', () => {
+  const entry = { artifact: { kind: 'npm' as const, package: '@kubb/plugin-zod', version: '5.5.0' } }
+  const release = {
+    artifact: { kind: 'npm', package: '@kubb/plugin-zod', version: '5.3.0' },
+    reviewedAt: '2026-10-12T20:00:00Z',
+    compatibility: { kubb: '>=5.0.0' },
+  }
+  const github = {
+    kind: 'github' as const,
+    package: '@acme/kubb-plugin-x',
+    version: '1.2.0',
+    owner: 'acme',
+    repo: 'kubb-plugin-x',
+    tag: 'v1.2.0',
+    commit: '0123456789abcdef0123456789abcdef01234567',
+  }
+
+  it('accepts an older pin of the same package', () => {
+    expect(isRegistryRelease({ release, entry })).toBe(true)
+    expect(isRegistryRelease({ release: { ...release, compatibility: undefined }, entry })).toBe(true)
+  })
+
+  it('accepts a GitHub release of the same repository', () => {
+    expect(isRegistryRelease({ release: { ...release, artifact: { ...github, version: '1.1.0', tag: 'v1.1.0' } }, entry: { artifact: github } })).toBe(true)
+  })
+
+  it.each([
+    ['another package', { ...release, artifact: { ...release.artifact, package: '@evil/plugin-zod' } }],
+    ['a version that is not semver', { ...release, artifact: { ...release.artifact, version: 'latest' } }],
+    ['a range that is not a string', { ...release, compatibility: { kubb: 5 } }],
+    ['a missing reviewedAt', { artifact: release.artifact }],
+  ])('rejects %s', (_label, value) => {
+    expect(isRegistryRelease({ release: value, entry })).toBe(false)
+  })
+
+  it('rejects a GitHub release of another repository', () => {
+    expect(isRegistryRelease({ release: { ...release, artifact: { ...github, repo: 'fork' } }, entry: { artifact: github } })).toBe(false)
   })
 })

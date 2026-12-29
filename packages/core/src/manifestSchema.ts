@@ -210,6 +210,15 @@ const artifact = z.discriminatedUnion('kind', [
 ])
 
 /**
+ * One of a registry entry's `releases`. `isRegistryRelease` also checks that it pins the entry's package.
+ */
+export const registryReleaseSchema = z.looseObject({
+  artifact,
+  reviewedAt: z.string(),
+  compatibility: z.optional(z.looseObject({ kubb: z.optional(z.string()), node: z.optional(z.string()) })),
+})
+
+/**
  * A registry entry without its `manifest`, which `isExtensionManifest` checks.
  */
 export const registryEntrySchema = z.looseObject({

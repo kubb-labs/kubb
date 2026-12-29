@@ -1,7 +1,18 @@
 import { Diagnostics, Harness, isRegistryEntry } from '@kubb/core'
+import type { RegistryEntry } from '@kubb/core'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { extensionOption, fetchRegistryIndex, inDependencyOrder, isOutdated, registryUrl, summarize, toRegistryId } from './registry.ts'
-import { registryEntry } from '../__tests__/registryFixture.ts'
+import {
+  extensionOption,
+  fetchRegistryIndex,
+  inDependencyOrder,
+  isOutdated,
+  registryUrl,
+  skippedRelease,
+  summarize,
+  toCompatibleRelease,
+  toRegistryId,
+} from './registry.ts'
+import { registryEntry, registryIndex, stubFetch } from '../__tests__/registryFixture.ts'
 
 afterEach(() => {
   delete process.env.KUBB_REGISTRY
@@ -120,5 +131,53 @@ describe('fetchRegistryIndex', () => {
     using _fetch = vi.spyOn(Harness.prototype, 'fetch').mockRejectedValue(refusal)
 
     await expect(fetchRegistryIndex({ registry: 'https://example.test' })).rejects.toBe(refusal)
+  })
+})
+
+describe('toCompatibleRelease', () => {
+  // Node.js ranges, since a canary Kubb build skips every Kubb range.
+  const fits = { node: '>=1' }
+  const tooNew = { node: '>=999' }
+  const release = (version: string, compatibility?: object) => ({
+    artifact: { kind: 'npm', package: '@acme/kubb-plugin-zod', version },
+    reviewedAt: '2026-10-12T20:00:00Z',
+    ...(compatibility && { compatibility }),
+  })
+  const base = registryEntry({ name: 'plugin-zod', version: '2.0.0', manifest: { compatibility: tooNew } }) as RegistryEntry
+  const withReleases = (releases: Array<object>) => ({ ...base, releases }) as RegistryEntry
+
+  it('pins the newest release that fits, with its compatibility', () => {
+    const entry = withReleases([release('2.0.0', tooNew), release('1.5.0', tooNew), release('1.2.0', fits), release('1.0.0')])
+    const picked = toCompatibleRelease(entry)
+
+    expect(picked.artifact.version).toBe('1.2.0')
+    expect(picked.manifest.compatibility).toStrictEqual(fits)
+    expect(skippedRelease(picked)).toStrictEqual({ release: entry.releases![0], reason: expect.stringContaining('requires Node.js >=999') })
+  })
+
+  it('reads a release without compatibility as fitting', () => {
+    expect(toCompatibleRelease(withReleases([release('2.0.0', tooNew), release('1.0.0')])).artifact.version).toBe('1.0.0')
+  })
+
+  it('keeps the pin when it fits, when nothing fits, or when there are no releases', () => {
+    const fitting = { ...withReleases([release('2.0.0', fits), release('1.0.0')]), manifest: { ...base.manifest, compatibility: fits } }
+    expect(toCompatibleRelease(fitting)).toBe(fitting)
+    const none = withReleases([release('2.0.0', tooNew), release('1.0.0', tooNew)])
+    expect(toCompatibleRelease(none)).toBe(none)
+    expect(skippedRelease(none)).toBeUndefined()
+    expect(toCompatibleRelease(base)).toBe(base)
+  })
+
+  it('skips a release of another package', () => {
+    const other = { ...release('1.0.0'), artifact: { kind: 'npm', package: '@evil/kubb-plugin-zod', version: '1.0.0' } }
+    expect(toCompatibleRelease(withReleases([release('2.0.0', tooNew), other])).artifact.package).toBe('@acme/kubb-plugin-zod')
+  })
+
+  it('applies to every entry fetchRegistryIndex returns', async () => {
+    stubFetch({ body: registryIndex([withReleases([release('2.0.0', tooNew), release('1.0.0', fits)])]) })
+
+    const [entry] = await fetchRegistryIndex({ registry: 'https://example.test' })
+
+    expect(entry?.artifact.version).toBe('1.0.0')
   })
 })

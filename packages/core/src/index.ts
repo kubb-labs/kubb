@@ -71,7 +71,7 @@ export type {
 } from './extension.ts'
 export { checkCompatibility, defineExtension, resolveMeta, resolveOptions } from './extension.ts'
 export { type InstalledPackage, readInstalledPackages } from './installedPackages.ts'
-export { isExtensionManifest, isPackageName, isRegistryEntry, manifestProblems } from './manifest.ts'
+export { isExtensionManifest, isPackageName, isRegistryEntry, isRegistryRelease, manifestProblems } from './manifest.ts'
 export type {
   ExtensionManifest,
   ExtensionManifestCapability,
@@ -82,6 +82,7 @@ export type {
   RegistryEntry,
   RegistryGuide,
   RegistryIndex,
+  RegistryRelease,
 } from './manifest.ts'
 export type { Memo, MemoKey, MemoValue } from './memo.ts'
 export type { InlineHook, InlineResult, Parser, ParserDefinition, ParserFactory } from './parser.ts'
