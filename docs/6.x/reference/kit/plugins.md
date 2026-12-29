@@ -21,7 +21,7 @@ Besides [`meta`](/docs/6.x/reference/kit/extensions#meta) and the [factory stati
 
 | Field          | Type                                                                       | Required | Description                                                                                   |
 | -------------- | -------------------------------------------------------------------------- | -------- | --------------------------------------------------------------------------------------------- |
-| `setup`        | `(options, kubb: KitSetupContext) => PossiblePromise<PluginParts \| void>` | No       | Returns the plugin's [parts](#plugin-parts). Runs once per build, before `kubb:plugin:setup`. |
+| `setup`        | `(options, kubb: KitSetupContext) => PossiblePromise<PluginParts \| void>` | No       | Returns the plugin's [parts](#plugin-parts). Runs once per build, in plugin order.            |
 | `dependencies` | [`ExtensionDependencies`](/docs/6.x/reference/kit/extensions#dependencies) | No       | Plugins this one builds on.                                                                   |
 | `enforce`      | `'pre' \| 'post'`                                                          | No       | Runs the plugin before or after others. Dependencies still run first.                         |
 | `hooks`        | `{ [hook]: handler }`                                                      | No       | Handlers for any [lifecycle hook](/docs/6.x/reference/kit/hooks).                             |
@@ -104,7 +104,7 @@ export const pluginExample = defineExtension({
 
 ## Setup context {#setup-context}
 
-`KitSetupContext` is the second argument of `setup` and the `ctx` of `kubb:plugin:setup`.
+`KitSetupContext` is the second argument of `setup`. It only reads the build. A plugin sets its options and adds its files by returning [parts](#plugin-parts).
 
 | Member                        | Signature                              | Purpose                                                                                                    |
 | ----------------------------- | -------------------------------------- | ---------------------------------------------------------------------------------------------------------- |

@@ -1,4 +1,6 @@
-import { Diagnostics, type KubbPluginSetupContext, type Memo, type PluginName } from '@kubb/core'
+import { memo as storeMemo } from '@internals/utils'
+import { Diagnostics, type KubbPluginSetupContext, type Memo, type Plugin, type PluginName, type PluginVisitContext } from '@kubb/core'
+import { readRecord } from '../record.ts'
 import { slot } from '../slot.ts'
 import type { ProvideName, ResolverFor } from '../types.ts'
 import { Resolver } from './resolver.ts'
@@ -16,50 +18,46 @@ export function providedResolver(name: string, memo: Memo): Resolver | undefined
   return provided.resolver
 }
 
-// Default resolvers `readResolver` handed out before the plugin set its own, so `registerResolver` can tell it replaces one in use.
-const defaultResolvers = new WeakSet<Resolver>()
+// The default resolver of each plugin without a record: a plugin not defined with kit, or one read before its `setup` ran.
+const defaultResolvers = new WeakMap<Plugin, Resolver>()
 
-/**
- * Returns the resolver a plugin keeps in memo, or for a provided name such as `'types'`, the resolver of its provider. Without one, it stores and returns a default resolver for
- * that plugin, so the build keeps one resolver per plugin.
- *
- * `requirePlugin` fails for a name that is neither provided nor a plugin in the config, so a typo does not silently get a
- * default resolver. A setup leaves it out, since the plugin or provider it names may not be set up yet.
- */
-export function readResolver<TName extends PluginName | ProvideName>({
-  name,
-  memo,
-  requirePlugin,
-}: {
-  name: TName
-  memo: Memo
-  requirePlugin?: (name: PluginName) => unknown
-}): ResolverFor<TName> {
-  const provided = providedResolver(name, memo)
-  if (provided) return provided as ResolverFor<TName>
-
-  const key = slot.resolver(name)
-  const stored = memo.get(key) as Resolver | undefined
-  // Also for a default a setup cached.
-  if (!stored || defaultResolvers.has(stored)) requirePlugin?.(name as PluginName)
-  if (stored) return stored as ResolverFor<TName>
-
-  const resolver = new Resolver({ pluginName: name, shared: memo.get('kubb:sharedSchemas') })
-  defaultResolvers.add(resolver)
-  memo.set(key, resolver)
-  return resolver as ResolverFor<TName>
+function defaultResolver({ plugin, memo }: { plugin: Plugin; memo: Memo }): Resolver {
+  return storeMemo(defaultResolvers, plugin, () => new Resolver({ pluginName: plugin.meta.name, shared: memo.get('kubb:sharedSchemas') }))
 }
 
 /**
- * Sets the resolver of the plugin being set up, merged over the default resolver.
+ * Returns the resolver a plugin returned from `setup`, or for a provided name such as `'types'`, the resolver of its
+ * provider. A plugin without one gets a default resolver, kept so the build has one resolver per plugin.
  *
- * Warns when {@link readResolver} already handed out a default resolver for this plugin, such as to a plugin set up
- * earlier: that copy does not follow this resolver, and its name reservations stay apart from it.
+ * A name that is neither provided nor a plugin in the config fails with `KUBB_PLUGIN_NOT_FOUND`, so a typo does not
+ * silently get a default resolver.
  */
-export function registerResolver({ ctx: { plugin, memo }, resolver }: { ctx: KubbPluginSetupContext; resolver: ResolverInput }): void {
-  const { name } = plugin
-  const current = memo.get(slot.resolver(name)) as Resolver | undefined
-  if (current && defaultResolvers.has(current)) {
+export function readResolver<TName extends PluginName | ProvideName>({
+  name,
+  ctx,
+}: {
+  name: TName
+  ctx: Pick<PluginVisitContext, 'memo' | 'requirePlugin'>
+}): ResolverFor<TName> {
+  const provided = providedResolver(name, ctx.memo)
+  if (provided) return provided as ResolverFor<TName>
+
+  const plugin: Plugin = ctx.requirePlugin(name as PluginName)
+  return (readRecord(plugin)?.resolver ?? defaultResolver({ plugin, memo: ctx.memo })) as ResolverFor<TName>
+}
+
+/**
+ * Builds the resolver of the plugin being set up: its own merged over the default resolver, or the default resolver.
+ *
+ * Warns when {@link readResolver} already handed out a default resolver for this plugin, such as to a hook that ran
+ * before its `setup`: that copy does not follow this resolver, and its name reservations stay apart from it.
+ */
+export function createResolver({ ctx, resolver }: { ctx: KubbPluginSetupContext; resolver: ResolverInput | undefined }): Resolver {
+  const { name } = ctx.plugin
+  const plugin: Plugin = ctx.requirePlugin(name)
+  if (!resolver) return defaultResolver({ plugin, memo: ctx.memo })
+
+  if (defaultResolvers.has(plugin)) {
     Diagnostics.report({
       code: Diagnostics.code.pluginWarning,
       severity: 'warning',
@@ -68,7 +66,8 @@ export function registerResolver({ ctx: { plugin, memo }, resolver }: { ctx: Kub
       help: `Read \`ctx.getResolver('${name}')\` in a template or a later hook, once "${name}" is set up.`,
     })
   }
-  memo.set(slot.resolver(name), Resolver.merge(new Resolver({ pluginName: name, shared: memo.get('kubb:sharedSchemas') }), resolver))
+
+  return Resolver.merge(new Resolver({ pluginName: name, shared: ctx.memo.get('kubb:sharedSchemas') }), resolver)
 }
 
 /**

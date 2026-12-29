@@ -64,7 +64,7 @@ describe('setup of a plugin', () => {
 
     expect(problems).toStrictEqual([])
     expect(seen).toStrictEqual([expect.stringMatching(/^Bpet macro printer on .*"exclude":\[\{"type":"tag","pattern":"store"\}\].*"label":"on"/)])
-    expect((readResolver({ name: 'shared-types' as never, memo: driver.memo }) as Resolver).name('Pet')).toBe('SharedBPet')
+    expect((readResolver({ name: 'shared-types' as never, ctx: driver }) as Resolver).name('Pet')).toBe('SharedBPet')
     expect(driver.fileManager.files.map((file) => file.path)).toStrictEqual(['gen/client.ts'])
   })
 

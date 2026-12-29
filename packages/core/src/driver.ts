@@ -1,9 +1,19 @@
-import { memo as storeMemo, toError } from '@internals/utils'
+import { isRecord, memo as storeMemo, toError } from '@internals/utils'
 import { ast, type FileNode, type InputMeta, type InputNode, type OperationNode, type SchemaNode } from '@kubb/ast'
 import { Diagnostics } from './diagnostics.ts'
 import type { Diagnostic, DiagnosticError, DiagnosticLocation, ProblemDiagnostic } from './diagnostics.ts'
 import type { PluginVisitContext } from './plugin.ts'
-import type { KubbPluginSetupContext, Plugin, PluginName, ResolvePluginOptions, Group, NormalizedPlugin, Output, PluginType } from './plugin.ts'
+import type {
+  KubbPluginSetupContext,
+  Plugin,
+  PluginName,
+  PluginSetupResult,
+  ResolvePluginOptions,
+  Group,
+  NormalizedPlugin,
+  Output,
+  PluginType,
+} from './plugin.ts'
 import { normalizeOutput } from './plugin.ts'
 import { checkCompatibility, checkDependencies, type ExtensionKind, resolveMeta } from './extension.ts'
 import { FileManager } from './fileManager.ts'
@@ -46,12 +56,6 @@ export type RequirePluginContext = {
   requiredBy?: string
 }
 
-const VISIT_HOOKS = ['kubb:plugin:visit:start', 'kubb:plugin:visit:schema', 'kubb:plugin:visit:operation', 'kubb:plugin:visit:end'] as const
-
-function hasVisitHooks(plugin: NormalizedPlugin): boolean {
-  return VISIT_HOOKS.some((name) => plugin.hooks?.[name])
-}
-
 /**
  * The options bag a `NormalizedPlugin` starts with before a plugin refines it: a directory output
  * at the plugin root and empty filter lists.
@@ -60,8 +64,7 @@ const defaultPluginOptions = (): NormalizedPlugin['options'] => ({ output: { pat
 
 /**
  * Fills in the `output`, `exclude`, and `override` a `NormalizedPlugin` needs from a plugin's raw
- * options, running `output` through `normalizeOutput`. Idempotent, so the driver can apply it after
- * `setOptions` has already run without disturbing an already-normalized bag.
+ * options, running `output` through `normalizeOutput`.
  */
 function normalizePluginOptions(rawOptions: Plugin['options'], pluginName: string): NormalizedPlugin['options'] {
   const options: NormalizedPlugin['options'] = { ...defaultPluginOptions(), ...(rawOptions ?? {}) }
@@ -115,6 +118,27 @@ function assertFilter({ filter, option, pluginName }: { filter: unknown; option:
       cause,
     })
   }
+}
+
+const setupResultKeys: ReadonlySet<string> = new Set(['options', 'files', 'visitor'] satisfies Array<keyof PluginSetupResult>)
+
+/**
+ * Checks what the `setup` of a plugin returned. A key Kubb does not read fails the run, so a wrong return is not
+ * skipped silently.
+ */
+function toSetupResult({ pluginName, returned }: { pluginName: string; returned: unknown }): PluginSetupResult {
+  if (returned === undefined || returned === null) return {}
+  const unknownKeys = isRecord(returned) ? Object.keys(returned).filter((key) => !setupResultKeys.has(key)) : undefined
+  if (unknownKeys?.length === 0) return returned as PluginSetupResult
+
+  const problem = unknownKeys ? `\`${unknownKeys.join('`, `')}\`, which Kubb does not read` : 'a value that is not an object'
+  throw new Diagnostics.Error({
+    code: Diagnostics.code.invalidPluginOptions,
+    severity: 'error',
+    plugin: pluginName,
+    message: `\`setup\` of "${pluginName}" returned ${problem}.`,
+    help: 'Return `{ options, files, visitor }` from `setup`, each one optional. Put the resolved options in `options`. Return nothing to keep the options of the user.',
+  })
 }
 
 type PluginRun = {
@@ -259,8 +283,8 @@ export class Driver {
           enforce: rawPlugin.enforce,
           hooks: rawPlugin.hooks,
           setup: rawPlugin.setup,
-          // `rawPlugin.options` is the user-supplied shape. The normalized `output`/`exclude`/`override`
-          // bag is filled in by the post-setup `normalizePluginOptions` pass, after `setOptions` runs.
+          // `rawPlugin.options` is the user-supplied shape. `setupPlugins` fills in the normalized
+          // `output`/`exclude`/`override` bag, once `setup` returned the resolved options.
           options: (rawPlugin.options ?? defaultPluginOptions()) as NormalizedPlugin['options'],
         }
         return normalizedPlugin
@@ -350,8 +374,7 @@ export class Driver {
   /**
    * Registers a plugin's lifecycle hooks on the shared `Hookable` as pass-through listeners that
    * external tooling can observe via `hooks.hook(...)`. The returned remover is tracked for
-   * `dispose`. `kubb:plugin:setup` is skipped here; `setupHooks` invokes it directly with a
-   * plugin-scoped context.
+   * `dispose`.
    *
    * Each listener gets the plugin's own visit context as its last argument, which `kubb/kit` passes on
    * as `ctx`. A listener that throws is attributed to its plugin. During a build its error is reported as that plugin's failure and the
@@ -364,27 +387,18 @@ export class Driver {
 
     if (!hooks) return
 
-    const {
-      'kubb:plugin:setup': _setup,
-      'kubb:plugin:visit:start': _start,
-      'kubb:plugin:visit:schema': _schema,
-      'kubb:plugin:visit:operation': _operation,
-      'kubb:plugin:visit:end': _end,
-      ...configHooks
-    } = hooks
-
     const ctx = this.getContext(plugin)
     const attribute = (error: unknown): undefined => {
       // An abort is the run being canceled, so it stops every listener.
       if (toError(error).name === 'AbortError') throw error
       const diagnostic = Diagnostics.fromExtension(error, { kind: 'plugin', extension: plugin })
-      // Inside a build the failure counts against this plugin only, as a visit hook failure does, so
+      // Inside a build the failure counts against this plugin only, as a failing visitor does, so
       // the other plugins still run and their files are still written. Outside a build it is thrown.
       if (Diagnostics.report(diagnostic)) return undefined
       throw new Diagnostics.Error(diagnostic)
     }
     const wrapped = Object.fromEntries(
-      Object.entries(configHooks).map(([name, hook]) => [
+      Object.entries(hooks).map(([name, hook]) => [
         name,
         hook &&
           ((...args: Array<unknown>) => {
@@ -396,43 +410,33 @@ export class Driver {
             }
           }),
       ]),
-    ) as typeof configHooks
+    ) as typeof hooks
 
     this.#unhooks.push(this.hooks.addHooks(wrapped))
   }
 
   /**
-   * Runs each plugin's `setup` and `kubb:plugin:setup` handler, in plugin order, with a context scoped to that
-   * plugin so `setOptions` targets its `NormalizedPlugin` entry. Called once from `run` before the plugin execution loop begins, so
-   * plugins can configure their options before `buildStart`.
+   * Runs each plugin's `setup`, in plugin order, and keeps what it returns: the resolved options and the visitor on the
+   * plugin, and the files in the file manager. Called once from `run`, before `kubb:build:start`.
    */
-  async setupHooks(): Promise<void> {
+  async setupPlugins(): Promise<void> {
     for (const plugin of this.plugins.values()) {
-      const setupHook = plugin.hooks?.['kubb:plugin:setup']
-      if (!plugin.setup && !setupHook) continue
-
+      this.options.signal?.throwIfAborted()
       const ctx: KubbPluginSetupContext = {
         config: this.config,
         document: this.input?.document ?? null,
         plugin: { name: plugin.name, meta: plugin.meta },
         options: plugin.options ?? {},
-        setOptions: (opts) => {
-          plugin.options = normalizePluginOptions({ ...plugin.options, ...opts }, plugin.name)
-        },
-        injectFile: (userFileNode) => {
-          this.fileManager.add(ast.factory.createFile(userFileNode))
-        },
         requirePlugin: ((name: string) => this.requirePlugin(name, { requiredBy: plugin.name })) as KubbPluginSetupContext['requirePlugin'],
         memo: this.memo,
       }
 
       try {
-        if (plugin.setup) {
-          await plugin.setup(ctx.options, ctx)
-          // Also when `setup` set nothing, so the hook and the next plugins read checked options with their defaults.
-          plugin.options = normalizePluginOptions(plugin.options, plugin.name)
-        }
-        await setupHook?.(ctx)
+        const { options, files = [], visitor } = toSetupResult({ pluginName: plugin.name, returned: await plugin.setup?.(ctx.options, ctx) })
+        // Also without a `setup`, so the next plugins and the walk read checked options with their defaults.
+        plugin.options = normalizePluginOptions({ ...plugin.options, ...options }, plugin.name)
+        plugin.visitor = visitor
+        this.fileManager.add(...files.map((file) => ast.factory.createFile(file)))
       } catch (caughtError) {
         // Attributed to the plugin, so the run summary counts it as a failed plugin.
         throw new Diagnostics.Error(Diagnostics.fromExtension(caughtError, { kind: 'plugin', extension: plugin }))
@@ -463,14 +467,7 @@ export class Driver {
           await this.#parseInput()
           // Kit's resolver reads the shared-schema data from memo, so it has to be there before setup.
           this.memo.set('kubb:sharedSchemas', this.#shared)
-          await this.setupHooks()
-
-          // Normalize each plugin's options once setup hooks have run, so the generate loop always
-          // sees a filled-in bag whether or not the plugin called `setOptions`.
-          for (const plugin of this.plugins.values()) {
-            this.options.signal?.throwIfAborted()
-            plugin.options = normalizePluginOptions(plugin.options, plugin.name)
-          }
+          await this.setupPlugins()
 
           if (this.adapter && this.input) {
             const { meta, schemas, operations } = this.input.node
@@ -496,7 +493,7 @@ export class Driver {
               continue
             }
 
-            if (hasVisitHooks(plugin)) {
+            if (plugin.visitor) {
               visitPlugins.push(run)
               continue
             }
@@ -504,7 +501,7 @@ export class Driver {
             diagnostics.push(...(await this.#finishPlugin(run)))
           }
 
-          // Walk every node through each plugin's visit hooks.
+          // Walk every node through each plugin's visitor.
           diagnostics.push(...(await this.#walk(visitPlugins)))
           this.#inlineFiles()
 
@@ -612,7 +609,7 @@ export class Driver {
   }
 
   /**
-   * Walks schemas and operations through every plugin's visit hooks. The walk is node-outer: each
+   * Walks schemas and operations through every plugin's visitor. The walk is node-outer: each
    * node goes to every plugin in dependency order, schemas before operations, so file output stays
    * deterministic across runs.
    *
@@ -636,38 +633,36 @@ export class Driver {
     const { schemas, operations } = this.input.node
     const states = entries.map((entry) => ({
       ...entry,
-      hooks: entry.plugin.hooks ?? {},
+      visitor: entry.plugin.visitor ?? {},
       error: null as Error | null,
-      // The node a hook crashed on, so the diagnostic can name it.
+      // The node the visitor crashed on, so the diagnostic can name it.
       crashSite: undefined as CrashSite | undefined,
     }))
 
     for (const state of states) {
       try {
-        await timeHook(state, () => state.hooks['kubb:plugin:visit:start']?.(state.context))
+        await timeHook(state, () => state.visitor.start?.(state.context))
       } catch (caughtError) {
         state.error = toError(caughtError)
       }
     }
 
-    const visit = async (node: SchemaNode | OperationNode, call: (state: (typeof states)[number]) => unknown) => {
+    for (const node of [...schemas, ...operations]) {
       for (const state of states) {
         if (state.error) continue
         try {
-          await timeHook(state, () => call(state))
+          await timeHook(state, () => state.visitor.visit?.(node, state.context))
         } catch (caughtError) {
           state.error = toError(caughtError)
           state.crashSite = getCrashSite(node)
         }
       }
     }
-    for (const node of schemas) await visit(node, (state) => state.hooks['kubb:plugin:visit:schema']?.(node, state.context))
-    for (const node of operations) await visit(node, (state) => state.hooks['kubb:plugin:visit:operation']?.(node, state.context))
 
     for (const state of states) {
       if (state.error) continue
       try {
-        await timeHook(state, () => state.hooks['kubb:plugin:visit:end']?.(state.context))
+        await timeHook(state, () => state.visitor.end?.(state.context))
       } catch (caughtError) {
         state.error = toError(caughtError)
       }

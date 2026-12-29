@@ -211,32 +211,6 @@ function makePlugin(name: string, rec: Recorder): TestPlugin {
   return { name, parts: { templates: recordingTemplates(name, rec) } }
 }
 
-test('runs the visit hooks of a kit plugin in order, each with the same context', async () => {
-  const seen: Array<string> = []
-  const contexts = new Set<unknown>()
-  const record = (hook: string, ctx: unknown) => {
-    seen.push(hook)
-    contexts.add(ctx)
-  }
-  const plugin: TestPlugin = {
-    name: 'a',
-    hooks: {
-      'kubb:plugin:visit:start': (ctx) => record('start', ctx),
-      'kubb:plugin:visit:schema': (_node, ctx) => record('schema', ctx),
-      'kubb:plugin:visit:operation': (_node, ctx) => record('operation', ctx),
-      'kubb:plugin:visit:end': (ctx) => record('end', ctx),
-    },
-  }
-  const driver = makeDriver(makeConfig({ adapter: inputAdapter(), plugins: [plugin] }))
-  await driver.setup()
-
-  const { diagnostics } = await driver.run()
-
-  expect(diagnostics.filter((diagnostic) => diagnostic.severity === 'error')).toStrictEqual([])
-  expect(seen).toStrictEqual(['start', 'schema', 'schema', 'operation', 'operation', 'end'])
-  expect(contexts.size).toBe(1)
-})
-
 describe('Driver template dispatch', () => {
   let rec: Recorder
   let driver: Driver
@@ -435,7 +409,7 @@ describe('Driver template dispatch', () => {
     await sharedDriver.run()
 
     const file = (pluginName: string, name: string) =>
-      readResolver({ name: pluginName, memo: sharedDriver.memo }).file({
+      readResolver({ name: pluginName, ctx: sharedDriver }).file({
         name,
         extname: '.ts',
         root: '/project/gen/animals',
@@ -456,35 +430,4 @@ describe('Driver template dispatch', () => {
     expect(resolver.name('pet')).toBe('petSchema')
     expect([resolver.extra.a(), resolver.extra.b()]).toStrictEqual(['a', 'B'])
   })
-})
-
-test('keeps one resolver for the walk when a visit hook replaces it in memo', async () => {
-  const seen: Array<Resolver> = []
-  const plugin: TestPlugin = {
-    name: 'swap',
-    parts: {
-      templates: [
-        {
-          kind: 'Schema',
-          render(_node, ctx) {
-            seen.push(ctx.resolver)
-            return []
-          },
-        },
-      ],
-    },
-    hooks: {
-      'kubb:plugin:visit:start'(ctx) {
-        ctx.memo.set('swap:resolver', new Resolver({ pluginName: 'swap' }))
-      },
-    },
-  }
-  const driver = makeDriver(makeConfig({ adapter: inputAdapter(), plugins: [plugin] }))
-  await driver.setup()
-
-  await driver.run()
-
-  expect(seen).toHaveLength(2)
-  expect(new Set(seen).size).toBe(1)
-  expect(seen[0]).not.toBe(readResolver({ name: 'swap', memo: driver.memo }))
 })

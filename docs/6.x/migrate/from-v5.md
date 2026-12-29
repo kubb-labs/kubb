@@ -124,6 +124,19 @@ Replace the [deprecated APIs](/docs/5.x/reference/deprecations) first. These cha
 - `JSON.stringify` leaves out the schema a ref points at. Read it with `ast.ref.getTarget(node)`.
 - `@kubb/core` no longer exports `useKubb`, `useConfig`, `useOptions`, and the other functions that find the running plugin. Read the build from [`ctx`](/docs/6.x/reference/kit/context).
 - `kubb/kit` no longer exports the types `PluginVisitContext` and `PluginVisitHooks`. Type `ctx` as `KitVisitContext`, which also has `getResolver`.
+- `setup` is the one place a plugin registers what it does. The second way to do each step is removed:
+
+  | Removed                                                                | Use instead                                                                                  |
+  | ---------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+  | The `kubb:plugin:setup` hook                                           | `setup`                                                                                      |
+  | `ctx.setOptions(options)` in `setup`                                   | `options` in what `setup` returns                                                            |
+  | `ctx.injectFile(file)` in `setup`                                      | `files: [file]` in what `setup` returns                                                      |
+  | The hooks `kubb:plugin:visit:schema` and `kubb:plugin:visit:operation` | A [template](/docs/6.x/reference/kit/templates) with `kind: 'Schema'` or `kind: 'Operation'` |
+  | The hook `kubb:plugin:visit:end`                                       | A template with `kind: 'Operations'`, or the `kubb:plugin:end` hook                          |
+  | The hook `kubb:plugin:visit:start`                                     | `setup`, or the `kubb:plugin:start` hook                                                     |
+  | A resolver another plugin kept in `ctx.memo`                           | `ctx.getResolver(name)`                                                                      |
+
+- A plugin defined with `defineExtension` from `@kubb/core`, without `kubb/kit`, returns `{ options, files, visitor }` from `setup`. Kubb calls `visitor.start(ctx)`, then `visitor.visit(node, ctx)` for every schema and operation, then `visitor.end(ctx)`. Any other key fails with [`KUBB_INVALID_PLUGIN_OPTIONS`](/docs/6.x/reference/diagnostics#kubb-invalid-plugin-options).
 - A plugin or adapter object you write by hand needs `meta: { name }`. A `name` on its own fails with [`KUBB_INVALID_PLUGIN_OPTIONS`](/docs/6.x/reference/diagnostics#kubb-invalid-plugin-options). `defineExtension` already requires `meta`.
 
 ### Support v5 and v6 {#support-v5-and-v6}
@@ -146,5 +159,6 @@ One release of a plugin can run on both versions, since every replacement works 
 ```
 
 - Write `^6.0.0-beta.0`, since `^6.0.0` leaves out the betas.
+- Return `options`, `files` and `templates` from `setup`, since both versions read them. A plugin written against `@kubb/core` alone needs `ctx.setOptions` on v5, which v6 removes, so define it with `kubb/kit` to support both.
 - Keep the `ast.http.isOperation(node)` check, since a v5 operation can lack a `method`.
 - Run your tests against both versions in CI.

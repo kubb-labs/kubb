@@ -18,7 +18,7 @@ Each build phase fires a `kubb:*` hook on one emitter, typed by `KubbHooks`, and
 
 ## Listening
 
-Add a listener before `build()` with `kubb.hooks.hook(name, handler)` on a [`createKubb`](/docs/6.x/reference/kit/engine#createkubb) instance. It returns a remover, and gets every hook except `kubb:plugin:setup` and the [visit hooks](#visit-hooks), which only a plugin's [`hooks`](/docs/6.x/reference/kit/plugins) map gets.
+Add a listener before `build()` with `kubb.hooks.hook(name, handler)` on a [`createKubb`](/docs/6.x/reference/kit/engine#createkubb) instance. It returns a remover.
 
 ```ts
 kubb.hooks.hook('kubb:plugin:end', ({ plugin, duration }) => {
@@ -50,7 +50,6 @@ Only `.generate()` fires these, not `.build()` or `.safeBuild()`, and only the C
 
 | Hook                                                       | Payload                                                                   | Fires                                                                                            |
 | ---------------------------------------------------------- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| `kubb:plugin:setup`                                        | [`KubbPluginSetupContext`](/docs/6.x/reference/kit/plugins#setup-context) | Once per plugin, after its `setup`, before `kubb:build:start`.                                   |
 | `kubb:build:start`                                         | `{ config, adapter, meta, nodeCounts, getPlugin, files, upsertFile }`     | When the AST is ready, before plugins run. Skipped when no adapter parsed input.                 |
 | `kubb:plugin:start`                                        | `{ plugin }`                                                              | Before a plugin's templates run.                                                                 |
 | `kubb:generate:schema`, `kubb:generate:operation`          | `(node, ctx)`                                                             | For each node the plugin keeps, after its templates of that kind.                                |
@@ -64,7 +63,7 @@ Only `.generate()` fires these, not `.build()` or `.safeBuild()`, and only the C
 
 `kubb:generate:*` fire only for a `kubb/kit` plugin with templates of that kind, when an adapter parsed input.
 
-The `duration` of `kubb:plugin:end` is the time the plugin spent in its `kubb:plugin:start` and [visit hooks](#visit-hooks), in milliseconds. Time in other plugins is not included.
+The `duration` of `kubb:plugin:end` is the time the plugin spent in its `kubb:plugin:start` hook and in [the walk](#the-walk), in milliseconds. Time in other plugins is not included.
 
 ## Output passes
 
@@ -96,25 +95,17 @@ These fire at any point.
 A plugin's `hooks` map gets the hooks from `kubb:setup:end` to `kubb:build:end`:
 
 - Kubb adds the listeners during setup and removes them when the build ends. They never get the `lifecycle` and `generation` hooks or the output passes.
-- Kubb calls the plugin's own `kubb:plugin:setup` directly.
 - Each listener gets the hook's payload, and then [`ctx`](/docs/6.x/reference/kit/context#hooks) as its last argument. A listener added with `kubb.hooks.hook()` gets only the payload.
 - When one throws, Kubb reports [`KUBB_PLUGIN_FAILED`](/docs/6.x/reference/diagnostics#kubb-plugin-failed) for its plugin, and the others still run and write files.
 - `.generate()` and the bundler plugins skip `kubb:lifecycle:start`.
 
-### Visit hooks {#visit-hooks}
+### The walk {#the-walk}
 
-A plugin's `hooks` map can also hold visit hooks, called for that plugin only while Kubb walks the input, never through `kubb.hooks`.
+Kubb walks the input once, schemas before operations. A plugin's [templates](/docs/6.x/reference/kit/templates) run inside that walk, and no hook stands for a node on its own.
 
-| Hook                          | Payload       | Fires                              |
-| ----------------------------- | ------------- | ---------------------------------- |
-| `kubb:plugin:visit:start`     | `(ctx)`       | Once, before the first schema.     |
-| `kubb:plugin:visit:schema`    | `(node, ctx)` | Per schema, before the operations. |
-| `kubb:plugin:visit:operation` | `(node, ctx)` | Per operation.                     |
-| `kubb:plugin:visit:end`       | `(ctx)`       | Once, after the last operation.    |
-
-- `ctx` is the template context without `resolver`, per-node `options`, `printer`, `file`, and `from`.
-- Each node reaches every plugin, in order, before the walk moves on. A `kubb/kit` plugin runs its templates first.
-- A throwing visit hook stops its plugin with `KUBB_PLUGIN_FAILED`, naming the node. Other plugins finish.
+- Each node reaches every plugin, in plugin order, before the walk moves on.
+- A template that throws stops its plugin with `KUBB_PLUGIN_FAILED`, naming the node. Other plugins finish.
+- To act on each node, write a template, or listen to `kubb:generate:*`.
 
 ### File hook payloads {#file-hook-payloads}
 

@@ -45,18 +45,21 @@ function makeFile(filePath: string, source: string) {
 }
 
 /**
- * A plugin whose visit hook emits one file per schema node, under `/gen/<plugin>/`.
+ * A plugin whose visitor emits one file per schema node, under `/gen/<plugin>/`.
  */
 function makeSchemaPlugin(name: string, onSchema?: (node: SchemaNode) => void): Plugin {
   return defineExtension({
     kind: 'plugin',
     meta: { name },
-    hooks: {
-      async 'kubb:plugin:visit:schema'(node, ctx) {
-        onSchema?.(node)
-        await ctx.dispatch({ result: [makeFile(`/gen/${name}/${node.name}.ts`, `export const ${name.replaceAll('-', '_')} = null`)], pointer: node.pointer })
+    setup: () => ({
+      visitor: {
+        async visit(node, ctx) {
+          if (node.kind !== 'Schema') return
+          onSchema?.(node)
+          await ctx.dispatch({ result: [makeFile(`/gen/${name}/${node.name}.ts`, `export const ${name.replaceAll('-', '_')} = null`)], pointer: node.pointer })
+        },
       },
-    },
+    }),
   })()
 }
 
@@ -74,11 +77,9 @@ describe('createKubb', () => {
   const plugin = defineExtension({
     kind: 'plugin',
     meta: { name: 'plugin' },
-    hooks: {
-      'kubb:plugin:setup'(ctx) {
-        pluginMocks.buildStart()
-        ctx.injectFile(file)
-      },
+    setup() {
+      pluginMocks.buildStart()
+      return { files: [file] }
     },
   })()
 
@@ -115,12 +116,7 @@ describe('createKubb', () => {
     const injector = defineExtension({
       kind: 'plugin',
       meta: { name: 'injector' },
-      hooks: {
-        'kubb:plugin:setup'(ctx) {
-          ctx.injectFile(types)
-          ctx.injectFile(client)
-        },
-      },
+      setup: () => ({ files: [types, client] }),
     })()
 
     const { files, diagnostics } = await createKubb(makeConfig({ plugins: [injector] as unknown as Array<Plugin> }), {
@@ -156,7 +152,7 @@ describe('createKubb', () => {
     const injector = defineExtension({
       kind: 'plugin',
       meta: { name: 'injector' },
-      hooks: { 'kubb:plugin:setup': (ctx) => ctx.injectFile({ path: '/gen/pet.ts', baseName: 'pet.ts', sources: [] }) },
+      setup: () => ({ files: [{ path: '/gen/pet.ts', baseName: 'pet.ts', sources: [] }] }),
     })()
     const config = makeConfig({ plugins: [injector] as unknown as Array<Plugin> })
 
@@ -227,9 +223,7 @@ describe('createKubb', () => {
     const filtered = defineExtension({
       kind: 'plugin',
       meta: { name: 'plugin-filter' },
-      setup(_options, ctx) {
-        ctx.setOptions({ exclude: [{ type: 'tag', pattern: '(' }] })
-      },
+      setup: () => ({ options: { exclude: [{ type: 'tag', pattern: '(' }] } }),
     })()
 
     const { diagnostics } = await createKubb(makeConfig({ ...config, plugins: [filtered] }), { hooks: new Hookable<KubbHooks>() }).safeBuild()
@@ -249,9 +243,7 @@ describe('createKubb', () => {
       kind: 'plugin',
       meta: { name: 'plugin-filter' },
       // A JavaScript config can pass a string where a filter object belongs.
-      setup(_options, ctx) {
-        ctx.setOptions({ include: ['pet'] as unknown as Array<Filter> })
-      },
+      setup: () => ({ options: { include: ['pet'] as unknown as Array<Filter> } }),
     })()
 
     const { diagnostics } = await createKubb(makeConfig({ ...config, plugins: [filtered] }), { hooks: new Hookable<KubbHooks>() }).safeBuild()
@@ -269,10 +261,8 @@ describe('createKubb', () => {
     const throwingSetup = defineExtension({
       kind: 'plugin',
       meta: { name: 'plugin-throws' },
-      hooks: {
-        'kubb:plugin:setup'() {
-          throw new Error('query.methods.some is not a function')
-        },
+      setup() {
+        throw new Error('query.methods.some is not a function')
       },
     })()
 
@@ -285,10 +275,8 @@ describe('createKubb', () => {
     const dependent = defineExtension({
       kind: 'plugin',
       meta: { name: 'plugin-dependent' },
-      hooks: {
-        'kubb:plugin:setup'(ctx) {
-          ctx.requirePlugin('plugin-missing')
-        },
+      setup(_options, ctx) {
+        ctx.requirePlugin('plugin-missing')
       },
     })()
 
@@ -497,15 +485,13 @@ describe('createKubb', () => {
       const plugin = defineExtension({
         kind: 'plugin',
         meta: { name: 'override-group-plugin' },
-        hooks: {
-          'kubb:plugin:setup'(ctx) {
-            ctx.setOptions({
-              output: { path: 'types' },
-              group: { type: 'tag' },
-              override: [{ type: 'schemaName', pattern: 'A', options: { output: { path: 'admin.ts' } } }],
-            } as never)
+        setup: () => ({
+          options: {
+            output: { path: 'types' },
+            group: { type: 'tag' },
+            override: [{ type: 'schemaName', pattern: 'A', options: { output: { path: 'admin.ts' } } }],
           },
-        },
+        }),
       })()
 
       const { diagnostics } = await createKubb(makeConfig({ plugins: [plugin as unknown as Plugin] }), { hooks: new Hookable<KubbHooks>() }).safeBuild()
@@ -720,11 +706,7 @@ describe('Kubb#generate', () => {
       const plugin = defineExtension({
         kind: 'plugin',
         meta: { name: 'plugin' },
-        hooks: {
-          'kubb:plugin:setup'(ctx) {
-            ctx.injectFile(makeFile(filePath, source))
-          },
-        },
+        setup: () => ({ files: [makeFile(filePath, source)] }),
       })()
 
       // Without an adapter: the mocked one does not list the files it read, so its inputs are never recorded.

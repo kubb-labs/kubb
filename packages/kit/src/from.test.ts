@@ -5,7 +5,6 @@ import type { FileContext } from './file.ts'
 import { type From, type FromResolver, resolveFrom } from './from.ts'
 import { readResolver, registerProvided } from './resolver/registry.ts'
 import { Resolver } from './resolver/resolver.ts'
-import { slot } from './slot.ts'
 
 function createMemo(): Memo {
   const store = new Map<string, unknown>()
@@ -66,6 +65,7 @@ function createContext(): FileContext {
     resolver: resolvers['plugin-zod'],
     options: { output: { path: 'zod', mode: 'directory' } },
     getResolver: (name: string) => resolvers[name]!,
+    getPlugin: (name: string) => plugins[name],
     requirePlugin: (name: string) => {
       if (!plugins[name]) throw new Error(`Plugin "${name}" not found`)
       return plugins[name]
@@ -149,12 +149,15 @@ describe('from', () => {
       },
     })
     const base = createContext()
-    base.memo.set(slot.templates('plugin-hooks'), [{ name: 'hooks', kind: 'Operation', render: () => null }])
+    const hooksPlugin = {
+      options: { output: { path: 'hooks', mode: 'directory' } },
+      visitor: { record: { templates: [{ name: 'hooks', kind: 'Operation', render: () => null }] } },
+    }
     const ctx = {
       ...base,
       getResolver: (name: string) => (name === 'plugin-hooks' ? hooks : base.getResolver(name as never)),
-      requirePlugin: (name: string) =>
-        name === 'plugin-hooks' ? { options: { output: { path: 'hooks', mode: 'directory' } } } : base.requirePlugin(name as never),
+      getPlugin: (name: string) => (name === 'plugin-hooks' ? hooksPlugin : base.getPlugin(name as never)),
+      requirePlugin: (name: string) => (name === 'plugin-hooks' ? hooksPlugin : base.requirePlugin(name as never)),
     } as unknown as FileContext
     const own = fromIn(ctx, 'plugin-hooks')
 
@@ -176,7 +179,7 @@ describe('from', () => {
 
     provideIn(ctx, 'plugin-zod', () => zodTypes, { priority: 1 })
     expect(fromIn(ctx, 'types').resolver.name('Point').import).toMatchObject({ path: '/root/src/gen/zod/point.ts' })
-    expect(readResolver({ name: 'types', memo: ctx.memo })).toBe(zodTypes)
+    expect(readResolver({ name: 'types', ctx })).toBe(zodTypes)
   })
 
   it('builds a provided resolver once and names its files with it', () => {
@@ -189,7 +192,7 @@ describe('from', () => {
     })
 
     expect(fromIn(ctx, 'types').resolver.name('Point').import).toMatchObject({ path: '/root/src/gen/zod/types.ts' })
-    expect(readResolver({ name: 'types', memo: ctx.memo })).toBe(readResolver({ name: 'types', memo: ctx.memo }))
+    expect(readResolver({ name: 'types', ctx })).toBe(readResolver({ name: 'types', ctx }))
     expect(calls).toBe(1)
   })
 

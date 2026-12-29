@@ -306,21 +306,10 @@ export type PluginType<
 }
 
 /**
- * Context passed to a plugin's `setup` and `kubb:plugin:setup` handlers, where it sets its options.
+ * What the `setup` of a plugin gets as its second argument. It only reads. A plugin sets its options, files and
+ * visitor by returning a {@link PluginSetupResult}.
  */
 export type KubbPluginSetupContext<TFactory extends PluginType = PluginType> = {
-  /**
-   * Sets the resolved options, merged onto the plugin's `options`.
-   * Call this in `setup` or `kubb:plugin:setup` to provide the options generators need.
-   */
-  setOptions(options: TFactory['resolvedOptions']): void
-  /**
-   * Inject a raw file into the build output, bypassing the generation pipeline.
-   *
-   * Pass `copy` with an absolute path to emit a real source file (a shipped template) into the
-   * generated folder, instead of building its content from `sources`.
-   */
-  injectFile(userFileNode: UserFileNode): void
   /** Returns a plugin this one needs, or fails the run with `KUBB_PLUGIN_NOT_FOUND` when the config lacks it. */
   requirePlugin<TName extends PluginName>(name: TName): Plugin<ResolvePluginOptions<TName>>
   /**
@@ -347,10 +336,10 @@ export type KubbPluginSetupContext<TFactory extends PluginType = PluginType> = {
 }
 
 /**
- * Context the driver passes to a plugin's visit hooks for the whole walk. `@kubb/kit` adds the
- * resolver and per-node options on top of it for generators.
+ * Context the driver passes to a plugin's visitor for the whole walk, and to its hooks as their last argument.
+ * `@kubb/kit` adds the resolver and per-node options on top of it for templates.
  *
- * The driver sets `adapter` before the walk, so hooks can read it without a null check.
+ * The driver sets `adapter` before the walk, so a visitor can read it without a null check.
  */
 export type PluginVisitContext<TOptions extends PluginType = PluginType> = {
   /** Stops cooperative generation work at the next safe checkpoint. */
@@ -420,19 +409,68 @@ export type PluginVisitContext<TOptions extends PluginType = PluginType> = {
 }
 
 /**
- * Hooks the driver calls for one plugin while it walks the input: `start`, then every schema, then
- * every operation, then `end`. They never reach the shared hooks bus.
+ * A node the driver hands to a {@link PluginVisitor}. An adapter for another format adds its node kinds here, and a
+ * visitor skips the kinds it does not know.
  */
-export type PluginVisitHooks<TFactory extends PluginType = PluginType> = {
-  'kubb:plugin:visit:start'?(ctx: PluginVisitContext<TFactory>): void | Promise<void>
-  'kubb:plugin:visit:schema'?(node: SchemaNode, ctx: PluginVisitContext<TFactory>): void | Promise<void>
-  'kubb:plugin:visit:operation'?(node: OperationNode, ctx: PluginVisitContext<TFactory>): void | Promise<void>
-  'kubb:plugin:visit:end'?(ctx: PluginVisitContext<TFactory>): void | Promise<void>
+export type PluginVisitNode = SchemaNode | OperationNode
+
+/**
+ * What a plugin does while the driver walks the input. The driver calls it for that plugin only: `start`, then `visit`
+ * for every schema and every operation, then `end`.
+ *
+ * @example
+ * ```ts
+ * const visitor: PluginVisitor = {
+ *   visit(node, ctx) {
+ *     if (node.kind === 'Schema') ctx.info(`Read ${node.name}`)
+ *   },
+ * }
+ * ```
+ */
+export type PluginVisitor = {
+  /**
+   * Runs once, before the first node. Every plugin starts before any plugin gets a node.
+   */
+  start?(ctx: PluginVisitContext): void | Promise<void>
+  /**
+   * Runs for each node. Read `node.kind` to tell a schema from an operation. Each node reaches every plugin, in plugin
+   * order, before the walk moves on.
+   */
+  visit?(node: PluginVisitNode, ctx: PluginVisitContext): void | Promise<void>
+  /**
+   * Runs once, after the last node.
+   */
+  end?(ctx: PluginVisitContext): void | Promise<void>
 }
 
 /**
- * A plugin object produced by `defineExtension`. Its lifecycle handlers live under a single
- * `hooks` property rather than flat methods.
+ * What the `setup` of a plugin returns. Every field is optional, and a `setup` that returns nothing keeps the user's
+ * options. Any other key fails the run with `KUBB_INVALID_PLUGIN_OPTIONS`.
+ *
+ * @example
+ * ```ts
+ * setup({ output = { path: 'docs' } }) {
+ *   return { options: { output }, files: [readme] }
+ * }
+ * ```
+ */
+export type PluginSetupResult<TResolvedOptions extends object = object> = {
+  /**
+   * The resolved options, merged onto the user's options.
+   */
+  options?: TResolvedOptions
+  /**
+   * Files to write as they are, outside the walk. Set `copy` to an absolute path to write a copy of that file.
+   */
+  files?: ReadonlyArray<UserFileNode>
+  /**
+   * Called while the driver walks the input. Without an adapter there is no input, so only `files` are written.
+   */
+  visitor?: PluginVisitor
+}
+
+/**
+ * A plugin object produced by `defineExtension`.
  */
 export type Plugin<TFactory extends PluginType = PluginType> = ExtensionNamed & {
   /**
@@ -455,28 +493,24 @@ export type Plugin<TFactory extends PluginType = PluginType> = ExtensionNamed & 
    */
   options?: TFactory['options']
   /**
-   * Lifecycle hook handlers for this plugin.
-   * Any hook from the global `KubbHooks` map can be subscribed to here.
+   * Listeners for the build's `kubb:*` hooks. Each one gets the hook's payload, then the plugin's visit context.
    */
-  hooks: {
-    [K in keyof KubbHooks as K extends 'kubb:plugin:setup' ? never : K]?: (...args: KubbHooks[K]) => void | Promise<void>
-  } & {
-    'kubb:plugin:setup'?(ctx: KubbPluginSetupContext<TFactory>): void | Promise<void>
-  } & PluginVisitHooks<TFactory>
+  hooks?: {
+    [K in keyof KubbHooks]?: (...args: KubbHooks[K]) => void | Promise<void>
+  }
   /**
-   * Runs before `kubb:plugin:setup`. Takes the user's options and sets the resolved options with `setOptions`.
-   * Without a call to `setOptions`, the plugin keeps the user's options.
+   * Runs once per build, in plugin order, before the walk. Takes the user's options and returns the plugin's
+   * {@link PluginSetupResult}: its resolved options, its files and its visitor.
    */
-  setup?(options: TFactory['options'], ctx: KubbPluginSetupContext<TFactory>): PossiblePromise<void>
+  setup?(options: TFactory['options'], ctx: KubbPluginSetupContext<TFactory>): PossiblePromise<PluginSetupResult<TFactory['resolvedOptions']> | void>
 }
 
 /**
  * The object passed to `defineExtension` with `kind: 'plugin'`.
  */
-export type PluginDefinition<TFactory extends PluginType = PluginType> = Pick<Plugin<TFactory>, 'dependencies' | 'enforce' | 'setup'> &
-  Partial<Pick<Plugin<TFactory>, 'hooks'>> & {
-    meta: ExtensionMeta<TFactory['name']>
-  }
+export type PluginDefinition<TFactory extends PluginType = PluginType> = Pick<Plugin<TFactory>, 'dependencies' | 'enforce' | 'hooks' | 'setup'> & {
+  meta: ExtensionMeta<TFactory['name']>
+}
 
 /**
  * The function `defineExtension` returns for a plugin. Call it with user options to get a `Plugin`.
@@ -499,6 +533,10 @@ export type NormalizedPlugin<TOptions extends PluginType = PluginType> = Plugin<
     exclude: Array<Filter>
     override: Array<Override<TOptions['resolvedOptions']>>
   }
+  /**
+   * The visitor its `setup` returned, kept for this build.
+   */
+  visitor?: PluginVisitor
 }
 
 export type KubbPluginStartContext = {

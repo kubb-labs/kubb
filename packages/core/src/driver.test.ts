@@ -5,7 +5,7 @@ import { type Diagnostic, Diagnostics } from './diagnostics.ts'
 import { Driver } from './driver.ts'
 import type { Config, KubbHooks } from './types.ts'
 import type { AdapterParseOptions } from './adapter.ts'
-import type { Plugin, PluginVisitContext } from './plugin.ts'
+import type { Plugin, PluginVisitContext, PluginVisitor } from './plugin.ts'
 import { memoryStorage } from './storages/memoryStorage.ts'
 import { createHarness, type Harness } from './harness/harness.ts'
 import { Hookable } from './hookable.ts'
@@ -257,26 +257,28 @@ describe('Driver harness', () => {
   })
 })
 
-describe('Driver visit hooks', () => {
+describe('Driver visitor', () => {
+  function withVisitor(name: string, visitor: PluginVisitor): Plugin {
+    return { meta: { name }, setup: () => ({ visitor }) }
+  }
+
   function visitPlugin(name: string, log: Array<string>, fail?: string): Plugin {
-    return {
-      meta: { name },
-      hooks: {
-        'kubb:plugin:visit:start'(ctx) {
-          log.push(`${ctx.plugin.name}:start`)
-        },
-        'kubb:plugin:visit:schema'(node) {
-          if (node.name === fail) throw new Error(`boom on ${fail}`)
-          log.push(`${name}:schema:${node.name}`)
-        },
-        'kubb:plugin:visit:operation'(node) {
-          log.push(`${name}:operation:${node.operationId}`)
-        },
-        'kubb:plugin:visit:end'() {
-          log.push(`${name}:end`)
-        },
+    return withVisitor(name, {
+      start(ctx) {
+        log.push(`${ctx.plugin.name}:start`)
       },
-    }
+      visit(node) {
+        if (node.kind === 'Operation') {
+          log.push(`${name}:operation:${node.operationId}`)
+          return
+        }
+        if (node.name === fail) throw new Error(`boom on ${fail}`)
+        log.push(`${name}:schema:${node.name}`)
+      },
+      end() {
+        log.push(`${name}:end`)
+      },
+    })
   }
 
   it('walks schemas before operations, node-outer in plugin order', async () => {
@@ -334,8 +336,12 @@ describe('Driver visit hooks', () => {
       vi.useRealTimers()
     })
 
-    // Only a hook moves the fake clock, so each duration is exact.
+    // Only a hook or a visitor moves the fake clock, so each duration is exact.
     const wait = async (ms: number) => void (await vi.advanceTimersByTimeAsync(ms))
+    const perKind =
+      ({ schema = 0, operation = 0 }: { schema?: number; operation?: number }): PluginVisitor['visit'] =>
+      (node) =>
+        wait(node.kind === 'Schema' ? schema : operation)
 
     async function runDurations(plugins: Array<Plugin>) {
       const ended: Array<[string, number]> = []
@@ -349,8 +355,8 @@ describe('Driver visit hooks', () => {
     }
 
     it('leaves the time another plugin waits per schema out of a plugin duration', async () => {
-      const slow: Plugin = { meta: { name: 'slow' }, hooks: { 'kubb:plugin:visit:schema': () => wait(20) } }
-      const fast: Plugin = { meta: { name: 'fast' }, hooks: { 'kubb:plugin:visit:schema': () => wait(1) } }
+      const slow = withVisitor('slow', { visit: perKind({ schema: 20 }) })
+      const fast = withVisitor('fast', { visit: perKind({ schema: 1 }) })
 
       const { ended, reported } = await runDurations([slow, fast])
 
@@ -361,17 +367,20 @@ describe('Driver visit hooks', () => {
       expect(reported).toStrictEqual(ended)
     })
 
-    it('adds up the start hook and every visit hook of the plugin', async () => {
-      const other: Plugin = { meta: { name: 'other' }, hooks: { 'kubb:plugin:visit:operation': () => wait(500) } }
+    it('adds up the start hook and every visitor call of the plugin', async () => {
+      const other = withVisitor('other', { visit: perKind({ operation: 500 }) })
       const every: Plugin = {
         meta: { name: 'every' },
         hooks: {
           'kubb:plugin:start': ({ plugin }) => (plugin.name === 'every' ? wait(1) : undefined),
-          'kubb:plugin:visit:start': () => wait(2),
-          'kubb:plugin:visit:schema': () => wait(4),
-          'kubb:plugin:visit:operation': () => wait(16),
-          'kubb:plugin:visit:end': () => wait(64),
         },
+        setup: () => ({
+          visitor: {
+            start: () => wait(2),
+            visit: perKind({ schema: 4, operation: 16 }),
+            end: () => wait(64),
+          },
+        }),
       }
 
       const { ended } = await runDurations([other, every])
@@ -383,16 +392,13 @@ describe('Driver visit hooks', () => {
     })
 
     it('keeps the time a plugin spent until it failed', async () => {
-      const failing: Plugin = {
-        meta: { name: 'failing' },
-        hooks: {
-          async 'kubb:plugin:visit:schema'() {
-            await wait(3)
-            throw new Error('boom')
-          },
+      const failing = withVisitor('failing', {
+        async visit() {
+          await wait(3)
+          throw new Error('boom')
         },
-      }
-      const other: Plugin = { meta: { name: 'other' }, hooks: { 'kubb:plugin:visit:schema': () => wait(20) } }
+      })
+      const other = withVisitor('other', { visit: perKind({ schema: 20 }) })
 
       const { ended, reported } = await runDurations([failing, other])
 
@@ -403,11 +409,8 @@ describe('Driver visit hooks', () => {
       expect(reported).toStrictEqual(ended)
     })
 
-    it('counts hooks that each take less than the reported precision', async () => {
-      const tiny: Plugin = {
-        meta: { name: 'tiny' },
-        hooks: { 'kubb:plugin:visit:schema': () => wait(0.004), 'kubb:plugin:visit:operation': () => wait(0.004) },
-      }
+    it('counts visitor calls that each take less than the reported precision', async () => {
+      const tiny = withVisitor('tiny', { visit: () => wait(0.004) })
 
       const { ended } = await runDurations([tiny])
 
@@ -418,12 +421,10 @@ describe('Driver visit hooks', () => {
   it('drops warnings whose code diagnostics.ignore lists, but keeps errors', async () => {
     const reporter: Plugin = {
       meta: { name: 'reporter' },
-      hooks: {
-        'kubb:plugin:setup'() {
-          Diagnostics.report({ code: Diagnostics.code.unsupportedFormat, severity: 'warning', message: 'decimal' })
-          Diagnostics.report({ code: Diagnostics.code.unsupportedFormat, severity: 'error', message: 'kept' })
-          Diagnostics.report({ code: Diagnostics.code.deprecated, severity: 'warning', message: 'other' })
-        },
+      setup() {
+        Diagnostics.report({ code: Diagnostics.code.unsupportedFormat, severity: 'warning', message: 'decimal' })
+        Diagnostics.report({ code: Diagnostics.code.unsupportedFormat, severity: 'error', message: 'kept' })
+        Diagnostics.report({ code: Diagnostics.code.deprecated, severity: 'warning', message: 'other' })
       },
     }
     const driver = makeDriver(makeConfig({ plugins: [reporter], diagnostics: { ignore: ['KUBB_UNSUPPORTED_FORMAT'] } }))
@@ -488,10 +489,14 @@ describe('Driver bus hooks', () => {
         'kubb:build:start'(...args: Array<unknown>) {
           contexts.push(args.at(-1))
         },
-        'kubb:plugin:visit:start'(ctx) {
-          contexts.push(ctx)
-        },
       },
+      setup: () => ({
+        visitor: {
+          start(ctx) {
+            contexts.push(ctx)
+          },
+        },
+      }),
     }
     const driver = makeDriver(makeConfig({ adapter: inputAdapter(), plugins: [plugin] }))
     await driver.setup()
@@ -502,21 +507,22 @@ describe('Driver bus hooks', () => {
     expect(contexts[0]).toBe(contexts[1])
   })
 
-  it('runs the visit hooks in order, each with the same context', async () => {
+  it('calls the visitor in order, each time with the same context', async () => {
     const seen: Array<string> = []
     const contexts = new Set<PluginVisitContext>()
-    const record = (hook: string, ctx: PluginVisitContext) => {
-      seen.push(hook)
+    const record = (call: string, ctx: PluginVisitContext) => {
+      seen.push(call)
       contexts.add(ctx)
     }
     const plugin: Plugin = {
       meta: { name: 'a' },
-      hooks: {
-        'kubb:plugin:visit:start': (ctx) => record('start', ctx),
-        'kubb:plugin:visit:schema': (_node, ctx) => record('schema', ctx),
-        'kubb:plugin:visit:operation': (_node, ctx) => record('operation', ctx),
-        'kubb:plugin:visit:end': (ctx) => record('end', ctx),
-      },
+      setup: () => ({
+        visitor: {
+          start: (ctx) => record('start', ctx),
+          visit: (node, ctx) => record(node.kind, ctx),
+          end: (ctx) => record('end', ctx),
+        },
+      }),
     }
     const driver = makeDriver(makeConfig({ adapter: inputAdapter(), plugins: [plugin] }))
     await driver.setup()
@@ -524,7 +530,7 @@ describe('Driver bus hooks', () => {
     const { diagnostics } = await driver.run()
 
     expect(diagnostics.filter((diagnostic) => diagnostic.severity === 'error')).toStrictEqual([])
-    expect(seen).toStrictEqual(['start', 'schema', 'schema', 'operation', 'operation', 'end'])
+    expect(seen).toStrictEqual(['start', 'Schema', 'Schema', 'Operation', 'Operation', 'end'])
     expect(contexts.size).toBe(1)
   })
 })
@@ -534,15 +540,13 @@ describe('Driver#memo', () => {
     const compute = vi.fn(() => 'shared')
     const makePlugin = (name: string): Plugin => ({
       meta: { name },
-      hooks: {
-        'kubb:plugin:setup'(ctx) {
-          expect(ctx.memo('test:names', compute)).toBe('shared')
-        },
+      setup(_options, ctx) {
+        expect(ctx.memo('test:names', compute)).toBe('shared')
       },
     })
     const driver = makeDriver(makeConfig({ plugins: [makePlugin('first'), makePlugin('second')] }))
     await driver.setup()
-    await driver.setupHooks()
+    await driver.setupPlugins()
     expect(compute).toHaveBeenCalledTimes(1)
 
     driver.dispose()

@@ -1,13 +1,14 @@
 import type { FileNode, OperationNode, SchemaNode } from '@kubb/ast'
 import { Diagnostics, type Filter, type Group, type Output, type Override, type PluginName } from '@kubb/core'
 import type { Resolver } from './resolver/resolver.ts'
+import { readRecord } from './record.ts'
 import { slot } from './slot.ts'
 import type { PrinterContext } from './types.ts'
-import type { RegisteredTemplate, Resolved, VisitState } from './visitor.ts'
+import type { Resolved, VisitState } from './visitor.ts'
 
 export type FileContext = Pick<
   PrinterContext,
-  'config' | 'meta' | 'memo' | 'schemas' | 'root' | 'resolver' | 'options' | 'getResolver' | 'requirePlugin' | 'plugin'
+  'config' | 'meta' | 'memo' | 'schemas' | 'root' | 'resolver' | 'options' | 'getResolver' | 'getPlugin' | 'requirePlugin' | 'plugin'
 >
 
 export type FileOptions = {
@@ -47,13 +48,27 @@ export type LocationOptions = {
   override?: Array<Override<LocationOptions>>
 }
 
-export type SchemaContext = Pick<FileContext, 'memo' | 'plugin' | 'schemas'>
+export type SchemaContext = Pick<FileContext, 'memo' | 'plugin' | 'schemas' | 'getPlugin'>
 
 /**
  * The document's schemas by name.
  */
 export function documentSchemas(ctx: Pick<SchemaContext, 'memo' | 'schemas'>): ReadonlyMap<string, SchemaNode> {
   return ctx.memo(slot.fromSchemas, () => new Map(ctx.schemas.flatMap((schema) => (schema.name ? [[schema.name, schema] as const] : []))))
+}
+
+function indexSchemas(schemas: VisitState['schemas']): NonNullable<VisitState['walked']> {
+  const document = new Map<SchemaNode | string, Resolved<SchemaNode>>()
+  const renamed = new Map<string, Resolved<SchemaNode>>()
+  for (const [node, resolved] of schemas) {
+    if (resolved instanceof Error) continue
+    const { name } = resolved.transformedNode
+    document.set(node, resolved)
+    if (node.name) document.set(node.name, resolved)
+    if (name) renamed.set(name, resolved)
+  }
+
+  return { document, renamed }
 }
 
 /**
@@ -73,22 +88,11 @@ export function walkedSchema({
   plugin: string
   schema: SchemaNode | string
 }): Resolved<SchemaNode> | null | undefined {
-  const state = ctx.memo.get(slot.visit(plugin)) as VisitState | undefined
+  const state = readRecord(ctx.getPlugin(plugin))?.state
   if (!state?.templates.Schema.length || state.failed) return undefined
 
-  const { document, renamed } = ctx.memo(slot.walkedSchemas(plugin), () => {
-    const document = new Map<SchemaNode | string, Resolved<SchemaNode>>()
-    const renamed = new Map<string, Resolved<SchemaNode>>()
-    for (const [node, resolved] of state.schemas) {
-      if (resolved instanceof Error) continue
-      const { name } = resolved.transformedNode
-      document.set(node, resolved)
-      if (node.name) document.set(node.name, resolved)
-      if (name) renamed.set(name, resolved)
-    }
-
-    return { document, renamed }
-  })
+  state.walked ??= indexSchemas(state.schemas)
+  const { document, renamed } = state.walked
   const name = typeof schema === 'string' ? schema : (schema.name ?? '')
   const byNode = typeof schema === 'string' ? undefined : document.get(schema)
   const byOwnName = plugin === ctx.plugin.name ? renamed.get(name) : undefined
@@ -193,7 +197,7 @@ function operationFile(
 
 // A plugin without schema templates writes no schema file for an operation file to clash with.
 function writesSchemaFiles(ctx: FileContext, pluginName: string): boolean {
-  const templates = ctx.memo.get(slot.templates(pluginName)) as Array<RegisteredTemplate> | undefined
+  const templates = readRecord(ctx.getPlugin(pluginName))?.templates
   return !templates?.length || templates.some((template) => template.kind === 'Schema')
 }
 

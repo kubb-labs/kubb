@@ -278,11 +278,17 @@ describe('adapterOas macros', () => {
       defineExtension({
         kind: 'plugin',
         meta: { name },
-        hooks: {
-          'kubb:plugin:visit:operation'(node) {
-            ids.push(node.operationId)
-          },
-        },
+        setup: () => ({
+          templates: [
+            defineTemplate({
+              kind: 'Operation',
+              render(node) {
+                ids.push(node.operationId)
+                return null
+              },
+            }),
+          ],
+        }),
       })(),
     )
     const { diagnostics } = await createKubb({ input: spec, output: { path: './gen' }, storage: memoryStorage(), adapter, plugins }).safeBuild()

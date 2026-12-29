@@ -375,7 +375,7 @@ Kubb has no type for a schema `format`, so it uses the base type. It reports eac
 
 ### KUBB_PERFORMANCE {#kubb-performance}
 
-The time a plugin spent in its `kubb:plugin:start` and [visit hooks](/docs/6.x/reference/kit/hooks#visit-hooks), which run its templates. Shown with `--verbose`. It leaves out the other plugins, `setup`, writing files, format, lint, and post-generate.
+The time a plugin spent in its `kubb:plugin:start` hook and in [the walk](/docs/6.x/reference/kit/hooks#the-walk), which runs its templates. Shown with `--verbose`. It leaves out the other plugins, `setup`, writing files, format, lint, and post-generate.
 
 **Fix:** None needed.
 
