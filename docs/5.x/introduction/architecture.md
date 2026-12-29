@@ -96,7 +96,7 @@ Kubb prints TypeScript and TSX itself. A `.ts`, `.js`, `.tsx`, or `.jsx` file ge
 
 ## Storage {#storage}
 
-Storage decides where files go and skips unchanged files.
+Storage decides where files go and skips unchanged files. It is [deprecated](/docs/5.x/reference/deprecations#ready-for-v6): Kubb v6 writes to disk, or returns the files with [`output.write: false`](/docs/5.x/reference/configuration#outputwrite).
 
 | Driver            | Writes to                                                                                           |
 | ----------------- | --------------------------------------------------------------------------------------------------- |

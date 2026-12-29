@@ -48,6 +48,35 @@ A parser made with `defineExtension({ kind: 'parser' })` or `defineParser` still
 | `KUBB_PARSER_FAILED`                      | Nothing                   |
 | `kind: 'parser'` in `kubb-extension.json` | `'plugin'` or `'adapter'` |
 
+## Ready for v6 {#ready-for-v6}
+
+Kubb 5.45.3 has the v6 way next to each of these, so a config, a script, or a plugin can switch before the upgrade.
+
+| Deprecated                                                     | Use instead                                                                                  |
+| -------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `storage` in the config, `fsStorage()`                         | Nothing. Kubb writes to disk.                                                                |
+| `memoryStorage()`                                              | [`output.write: false`](/docs/5.x/reference/configuration#outputwrite), then `file.text`     |
+| `defineStorage` and the `Storage` type                         | A script that sends each `file.text` where it has to go                                      |
+| `kubb.storage`, `storage` in the `kubb:generation:end` payload | `files` in the result of `generate()` and in the same payload                                |
+| `cacheStorage` and `resolveCacheDir` from `@kubb/core`         | Nothing. Only Studio used them.                                                              |
+| `kubb.build()`                                                 | `kubb.generate({ throwOnError: true })`                                                      |
+| `kubb.safeBuild()`                                             | `kubb.generate({ throwOnError: false })`, then check `success`                               |
+| `kubb.setup()`, `kubb.driver`, `BuildOutput`                   | `kubb.generate()` and its result                                                             |
+| `hooks` on a plugin, such as `kubb:plugins:end`                | Templates, and [`finalize`](/docs/5.x/reference/kit/plugins#finalize) from `setup`           |
+| `enforce: 'pre' \| 'post'` on a plugin                         | [`dependencies`](/docs/5.x/reference/kit/extensions#dependencies), or the order in `plugins` |
+
+```diff [build.ts]
+- import { memoryStorage } from 'kubb/kit'
+- const { files, storage } = await createKubb({ input, output: { path: './gen' }, storage: memoryStorage() }).build()
+- const source = await storage.readItem(files[0]!.path)
++ const { files } = await createKubb({ input, output: { path: './gen', write: false } }).generate({ throwOnError: true })
++ const source = files[0]!.text
+```
+
+- `generate()` returns a failed run as `success: false` in v5 and throws in v6. Pass `throwOnError` to get the same on both.
+- Unlike `build()` and `safeBuild()`, `generate()` runs `output.format`, `output.lint`, and `output.postGenerate`, writes [`kubb-lock.json`](/docs/5.x/reference/commands/generate#kubb-lock), and fires the [`kubb:generation:*` hooks](/docs/5.x/reference/kit/hooks#generation-run). `output.write: false` skips the passes and the lockfile.
+- A plugin made with `defineExtension` from `@kubb/core`, without `kubb/kit`, has no `finalize` in v5. It keeps its `hooks` until v6.
+
 ## @kubb/core {#kubb-core}
 
 | Deprecated                                                          | Use instead                                                                                     |
@@ -97,7 +126,7 @@ v6 types a template's `ctx.printer` as possibly `undefined`, as at runtime witho
 
 A plugin returns one object with its [parts](/docs/5.x/reference/kit/plugins#plugin-parts) from `setup`. The functions below are also deprecated as methods of the setup context, such as `this.addTemplate`, except `setOptions` and `injectFile`.
 
-Kubb reads a returned object as parts when it has `options` or `templates` and every key is the name of a part. If your resolved options look like that, wrap them: `{ options: resolvedOptions }`.
+Kubb reads a returned object as parts when it has `options`, `templates`, or `finalize` and every key is the name of a part. If your resolved options look like that, wrap them: `{ options: resolvedOptions }`.
 
 | Deprecated                                              | Return from `setup` instead                                                                              |
 | ------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |

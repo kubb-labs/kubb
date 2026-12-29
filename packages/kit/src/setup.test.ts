@@ -56,6 +56,10 @@ async function build(...plugins: Array<Plugin>) {
 const meta = { name: 'plugin-example' }
 const template = defineTemplate({ kind: 'Schema', render: () => null })
 
+function toFile(path: string) {
+  return ast.factory.createFile({ path, baseName: path.split('/').pop() as `${string}.${string}`, sources: [], imports: [], exports: [] })
+}
+
 describe('setup of a plugin', () => {
   it('registers every part it returns and skips the falsy ones, without a warning', async () => {
     const seen: Array<string> = []
@@ -119,7 +123,7 @@ describe('setup of a plugin', () => {
 
   it.each([
     [{ templates: [template], output: { path: 'example' }, resolvr: {} }, '`output`, `resolvr`, which is not a part'],
-    [{ resolver: {}, files: [] }, '`resolver`, `files` without `options` or `templates`'],
+    [{ resolver: {}, files: [] }, '`resolver`, `files` without `options`, `templates` or `finalize`'],
   ])('warns when it reads parts as the options, for %j', async (returned, reason) => {
     const { driver, problems } = await build(defineExtension({ kind: 'plugin', meta, setup: () => returned as never })())
 
@@ -127,6 +131,67 @@ describe('setup of a plugin', () => {
     expect(problems.map(({ code, message }) => [code, message])).toStrictEqual([
       ['KUBB_PLUGIN_WARNING', expect.stringContaining(`returned ${reason}, so Kubb reads the whole object`)],
     ])
+  })
+
+  it('runs finalize once after the walk, with the files and plugins of the build, and adds the files it returns', async () => {
+    const seen: Array<unknown> = []
+    const writer = defineExtension({
+      kind: 'plugin',
+      meta: { name: 'plugin-writer' },
+      setup: () => ({ templates: [defineTemplate({ kind: 'Schema', render: (node) => [toFile(`gen/${node.name}.ts`)] })] }),
+    })
+    const index = defineExtension({
+      kind: 'plugin',
+      meta,
+      hooks: {
+        'kubb:plugins:end': () => void seen.push('own listener'),
+      },
+      setup: () => ({
+        finalize(files, ctx) {
+          seen.push({ files: files.map((file) => file.path), plugins: ctx.plugins.map((plugin) => plugin.name), resolver: typeof ctx.getResolver })
+
+          return [toFile('gen/index.ts')]
+        },
+      }),
+    })
+
+    const { driver, problems } = await build(writer(), index())
+
+    expect(problems).toStrictEqual([])
+    expect(seen).toStrictEqual([{ files: ['gen/pet.ts'], plugins: ['plugin-writer', 'plugin-example'], resolver: 'function' }, 'own listener'])
+    expect(driver.fileManager.files.map((file) => file.path)).toStrictEqual(['gen/pet.ts', 'gen/index.ts'])
+  })
+
+  it('gives a later finalize the files an earlier one returned', async () => {
+    const seen: Array<string> = []
+    const first = defineExtension({ kind: 'plugin', meta: { name: 'plugin-first' }, setup: () => ({ finalize: () => [toFile('gen/first.ts')] }) })
+    const second = defineExtension({
+      kind: 'plugin',
+      meta: { name: 'plugin-second' },
+      setup: () => ({ finalize: (files) => void seen.push(...files.map((file) => file.path)) }),
+    })
+
+    await build(first(), second())
+
+    expect(seen).toStrictEqual(['gen/first.ts'])
+  })
+
+  it('reports a finalize that throws against its plugin and keeps the files of the others', async () => {
+    const failing = defineExtension({
+      kind: 'plugin',
+      meta,
+      setup: () => ({
+        finalize() {
+          throw new Error('no index')
+        },
+      }),
+    })
+    const other = defineExtension({ kind: 'plugin', meta: { name: 'plugin-other' }, setup: () => ({ finalize: () => [toFile('gen/other.ts')] }) })
+
+    const { driver, problems } = await build(failing(), other())
+
+    expect(problems).toMatchObject([{ code: 'KUBB_PLUGIN_FAILED', plugin: 'plugin-example', message: 'no index' }])
+    expect(driver.fileManager.files.map((file) => file.path)).toStrictEqual(['gen/other.ts'])
   })
 
   it('keeps options returned without `options`, also with an option named like a part', async () => {

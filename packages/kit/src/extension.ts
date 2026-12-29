@@ -16,7 +16,7 @@ import {
 import { type AdapterDefinition, createSpecAdapter } from './adapter/specAdapter.ts'
 import { slot, visitContextOf } from './composables.ts'
 import { addSetupMethods, type DefineBuildForm, type DeprecatedSetupMethods, reportResolverList, type ReturnedOptions } from './deprecated.ts'
-import { type OptionsSetup, type PluginParts, registerParts, toCoreSetup } from './setup.ts'
+import { type OptionsSetup, type PluginParts, registerParts, runFinalize, toCoreSetup } from './setup.ts'
 import type { KitVisitContext } from './types.ts'
 import { generatorVisitor, toKitVisitContext } from './visitor.ts'
 
@@ -52,6 +52,9 @@ type KitEventHooks<TContext> = {
  * Core's plugin definition, with a `setup` that returns {@link PluginParts}.
  */
 export type KitPluginDefinition<TFactory extends PluginType = PluginType> = Omit<PluginDefinition<TFactory>, 'setup' | 'hooks'> & {
+  /**
+   * @deprecated Return `templates` and `finalize` from `setup`. Removed in Kubb v6.
+   */
   hooks?: Pick<Plugin<TFactory>['hooks'], Extract<keyof KubbHooks, `kubb:generate:${string}`>> &
     KitEventHooks<KitVisitContext<TFactory>> &
     KitVisitHooks<KitVisitContext<TFactory>> & {
@@ -110,7 +113,8 @@ function defineAdapter(definition: AdapterDefinition): AdapterFactory {
 
 /**
  * Core's `defineExtension`. For `kind: 'plugin'`, `setup` returns {@link PluginParts}. Kit keeps the parts in memo and runs
- * the templates through the visit hooks, before any visit hooks the plugin defines itself.
+ * the templates through the visit hooks, before any visit hooks the plugin defines itself. It runs `finalize` on
+ * `kubb:plugins:end`.
  *
  * For `kind: 'adapter'`, `setup` returns only `{ options }`, and the adapter takes `match` and `parse`. Kit
  * reads the spec, and every adapter gets a `macros` option. Adapters are experimental and can change in a minor release.
@@ -136,6 +140,13 @@ export const defineExtension = ((definition: { kind: string } & Partial<KitPlugi
           await own.apply(this, args)
         }
       : kit
+  }
+
+  // `finalize` runs before the plugin's own listener, as kit's visitor runs before its visit hooks.
+  const pluginsEnd = hooks['kubb:plugins:end']
+  hooks['kubb:plugins:end'] = async function (this: unknown, ...args: Array<never>) {
+    await runFinalize(visitContextOf(args))
+    await pluginsEnd?.apply(this, args)
   }
 
   return define({

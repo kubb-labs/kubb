@@ -5,6 +5,8 @@
  *
  * Method names follow Node's filesystem vocabulary, so `readItem` reads like
  * `readFile` and `writeItem` like `writeFile`.
+ *
+ * @deprecated Kubb v6 writes to disk itself. For another backend, generate with `output.write: false` and send each `file.text` where it has to go. Removed in Kubb v6.
  */
 export type Storage = {
   /**
@@ -77,6 +79,8 @@ export type Storage = {
  *   }
  * })
  * ```
+ *
+ * @deprecated Kubb v6 writes to disk itself. For another backend, generate with `output.write: false` and send each `file.text` where it has to go. Removed in Kubb v6.
  */
 export function defineStorage<TOptions = Record<string, never>>(build: (options: TOptions) => Storage): (options?: TOptions) => Storage {
   return (options) => build((options ?? {}) as TOptions)

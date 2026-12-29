@@ -32,6 +32,8 @@ const toPath = (key: string) => resolve(host.cwd(), key)
  *   storage: fsStorage(),
  * })
  * ```
+ *
+ * @deprecated Kubb writes to disk by default, so leave `storage` out. Removed in Kubb v6.
  */
 export const fsStorage = defineStorage(() => ({
   name: 'fs',

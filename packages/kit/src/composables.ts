@@ -14,6 +14,7 @@ export const slot = {
   resolver: (name: string) => `${name}:resolver`,
   macros: (name: string) => `${name}:macros`,
   printer: (name: string) => `${name}:printer`,
+  finalize: (name: string) => `${name}:finalize`,
   visit: (name: string) => `${name}:visit`,
   walkedSchemas: (name: string) => `${name}:walkedSchemas`,
   provided: (name: string) => `kit:provide:${name}`,

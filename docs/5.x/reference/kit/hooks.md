@@ -40,7 +40,7 @@ Only `.generate()` fires these, not `.build()` or `.safeBuild()`, and only the C
 | `kubb:lifecycle:start`               | `{ version }`                                                      | CLI only, before the first config.                                      |
 | `kubb:generation:start`              | `{ config }`                                                       | Before setup.                                                           |
 | `kubb:setup:start`, `kubb:setup:end` | none                                                               | Around the driver and storage setup. `end` also fires when setup fails. |
-| `kubb:generation:end`                | `{ config, storage, status, diagnostics, filesCreated, hrStart }`  | After the output passes.                                                |
+| `kubb:generation:end`                | `{ config, files, status, diagnostics, filesCreated, hrStart }`    | After the output passes. Also has the deprecated `storage`.             |
 | `kubb:generation:summary`            | `{ duration, fileCount, failedPlugins, status, errors, warnings }` | Right after `kubb:generation:end`. `duration` is in milliseconds.       |
 | `kubb:lifecycle:end`                 | none                                                               | CLI only, after the last config.                                        |
 

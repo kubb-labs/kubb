@@ -117,6 +117,19 @@ export type Config<TInput = Input> = {
      */
     clean?: boolean
     /**
+     * Set to `false` to generate without writing to the project. The build then returns each file with
+     * its printed `text`, and skips `clean`, `format`, `lint`, `postGenerate`, and `kubb-lock.json`.
+     * Use it for a dry run, a test, or a host that places the files itself. It wins over `storage`.
+     *
+     * @default true
+     * @example
+     * ```ts
+     * const { files } = await createKubb({ input, output: { path: './src/gen', write: false } }).generate()
+     * const text = files.find((file) => file.baseName === 'pet.ts')?.text
+     * ```
+     */
+    write?: boolean
+    /**
      * Format the generated files after generation. `'auto'` runs the first formatter it finds
      * (oxfmt, biome, or prettier), a named tool forces that one, and `false` skips formatting.
      * `'bun'` runs `bun fmt` and needs Bun 1.4.4 or later.
@@ -218,6 +231,7 @@ export type Config<TInput = Input> = {
    * ```
    *
    * @see {@link Storage} interface for implementing custom backends.
+   * @deprecated Set `output.write: false` to keep the output in memory, and place the returned files yourself for another backend. Removed in Kubb v6.
    */
   storage: Storage
   /**
@@ -310,6 +324,7 @@ export type UserConfig<TInput = Input> = Omit<Config<TInput>, 'root' | 'plugins'
   /**
    * Storage backend that controls where and how generated files are persisted.
    * @default fsStorage()
+   * @deprecated Set `output.write: false` to keep the output in memory, and place the returned files yourself for another backend. Removed in Kubb v6.
    */
   storage?: Storage
 }
@@ -549,8 +564,18 @@ export type KubbGenerationEndContext = {
    *   const code = await storage.readItem(path)
    * }
    * ```
+   *
+   * @deprecated Read `files` instead. Removed in Kubb v6.
    */
   storage: Storage
+  /**
+   * The files this build generated. A written file is on disk at `file.path`. With `output.write: false`
+   * nothing is on disk, and each file carries its printed `text`.
+   *
+   * @example Read a generated file of a run that wrote nothing
+   * `const code = files.find((file) => file.path === '/src/gen/pet.ts')?.text`
+   */
+  files?: Array<GeneratedFile>
   /**
    * Diagnostics collected during the build: error/warning/info problems plus a
    * `performance` diagnostic per plugin. The end-of-run summary derives its failure counts
@@ -758,7 +783,23 @@ export type PossibleConfig<TCliOptions = undefined> =
   | ((...args: [TCliOptions] extends [undefined] ? [] : [TCliOptions]) => PossiblePromise<Config | Array<Config>>)
 
 /**
+ * A file a build generated. `text` is the source Kubb printed for it, set only when `output.write`
+ * is `false`: a written file is read from `path`, where a formatter may have rewritten it.
+ *
+ * @example
+ * ```ts
+ * const { files } = await createKubb({ ...config, output: { ...config.output, write: false } }).generate()
+ * for (const { path, text } of files) console.log(path, text?.length)
+ * ```
+ */
+export type GeneratedFile = FileNode & {
+  text?: string
+}
+
+/**
  * Full output produced by a successful or failed build.
+ *
+ * @deprecated Read the result of `kubb.generate()` instead. Removed in Kubb v6.
  */
 export type BuildOutput = {
   /**

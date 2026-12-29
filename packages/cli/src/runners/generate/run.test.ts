@@ -889,6 +889,16 @@ describe('check', () => {
     expect(readdirSync(root)).toStrictEqual([])
   })
 
+  it('exits 2 and writes nothing for a config that sets output.write to false', async () => {
+    const { config, root } = project()
+
+    const lines = await bootstrap({ configs: [{ ...config, output: { ...config.output, write: false } }], check: true })
+
+    expect(lines.some((line) => line.includes('--check compares files on disk, but this config sets `output.write` to `false`.'))).toBe(true)
+    expect(lines.at(-1)).toBe('exit 2')
+    expect(readdirSync(root)).toStrictEqual([])
+  })
+
   it('exits 2 when generation fails, and when --watch is passed too', async () => {
     const { config } = project()
     const failed = await bootstrap({ configs: [{ ...config, input: './missing.yaml' } as Config], check: true })

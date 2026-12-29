@@ -89,6 +89,15 @@ export class OutputCheck {
    */
   prepare(configs: ReadonlyArray<Config>): Array<Config> {
     return configs.map((config): CheckConfig => {
+      if (config.output.write === false) {
+        throw new Diagnostics.Error({
+          code: Diagnostics.code.invalidArgument,
+          severity: 'error',
+          message: '--check compares files on disk, but this config sets `output.write` to `false`.',
+          help: 'Run --check on a config that writes its output.',
+        })
+      }
+
       // A config without `storage` gets the fs storage from core.
       if (config.storage && !writesToDisk(config.storage)) {
         throw new Diagnostics.Error({

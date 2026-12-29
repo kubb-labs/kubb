@@ -412,6 +412,8 @@ export type PluginVisitContext<TOptions extends PluginType = PluginType> = {
   getPlugin<TName extends PluginName>(name: TName): Plugin<ResolvePluginOptions<TName>> | undefined
   /** Get a plugin by name, throws an error if not found. */
   requirePlugin<TName extends PluginName>(name: TName): Plugin<ResolvePluginOptions<TName>>
+  /** Every plugin of the build, in the order they run, each with its resolved options. */
+  plugins: ReadonlyArray<NormalizedPlugin>
   /** Add files only if they don't exist. */
   addFile: (...file: Array<FileNode>) => Promise<void>
   /** Merge sources into the same output file. */
@@ -495,6 +497,8 @@ export type Plugin<TFactory extends PluginType = PluginType> = ExtensionNamed & 
    * - `undefined` (default) runs in declaration order among normal plugins.
    *
    * Dependency constraints always take precedence over `enforce`.
+   *
+   * @deprecated Order plugins with `dependencies`, or by their place in `plugins`. Removed in Kubb v6.
    */
   enforce?: Enforce
   /**
@@ -504,6 +508,8 @@ export type Plugin<TFactory extends PluginType = PluginType> = ExtensionNamed & 
   /**
    * Lifecycle hook handlers for this plugin.
    * Any hook from the global `KubbHooks` map can be subscribed to here.
+   *
+   * @deprecated With `kubb/kit`, return `templates` and `finalize` from `setup`. Removed in Kubb v6.
    */
   hooks: {
     [K in keyof KubbHooks as K extends 'kubb:plugin:setup' ? never : K]?: (...args: KubbHooks[K]) => void | Promise<void>
@@ -524,6 +530,9 @@ export type Plugin<TFactory extends PluginType = PluginType> = ExtensionNamed & 
 export type PluginDefinition<TFactory extends PluginType = PluginType> = Pick<Plugin<TFactory>, 'dependencies' | 'enforce'> & {
   meta: ExtensionMeta<TFactory['name']>
   // `this` is declared here, not on `Plugin`, so code that calls `plugin.setup(options, ctx)` directly still type-checks.
+  /**
+   * @deprecated With `kubb/kit`, return `templates` and `finalize` from `setup`. Removed in Kubb v6.
+   */
   hooks?: Omit<Plugin<TFactory>['hooks'], 'kubb:plugin:setup'> & {
     'kubb:plugin:setup'?(this: KubbPluginSetupContext<TFactory>, ctx: KubbPluginSetupContext<TFactory>): void | Promise<void>
   }
