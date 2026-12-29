@@ -1,6 +1,6 @@
 import { createRenamer, type Renamer } from '@internals/utils'
 import { ast, type FileNode, type ImportNode, type SourceNode } from '@kubb/ast'
-import type { InlineResult } from './inlineFiles.ts'
+import type { InlineResult } from './fileInliner.ts'
 import { idOf, localName, withNames, type Definition, type Definitions, type Fragment } from './definitions.ts'
 import { namesIn, replaceIdentifiers, wrap } from './inline.ts'
 import { rewriteNodes } from './nodeText.ts'
@@ -13,7 +13,12 @@ export type RewriteFileOptions = {
 // A definition used in `from`, the file whose text is being written.
 type Use = { from: FileNode; definition: Definition }
 
-// The state of one rewrite: use counts, the names given out, and the declarations and imports added so far.
+/**
+ * Rewrites one file that imports from virtual files, in two passes. The first counts how often each definition is used and
+ * reserves every name in sight. The second writes each use: a path in place, a value as one local constant, and a type as
+ * one local type when it is used more than once, or in place otherwise. It holds the state of one rewrite: use counts, the
+ * names given out, and the declarations and imports added so far. Build one with {@link createFileRewriter}.
+ */
 class FileRewriter {
   readonly #file: FileNode
   readonly #definitions: Definitions
@@ -167,17 +172,15 @@ class FileRewriter {
 }
 
 /**
- * Rewrites one file that imports from virtual files, in two passes. The first counts how often each definition is used and
- * reserves every name in sight. The second writes each use: a path in place, a value as one local constant, and a type as
- * one local type when it is used more than once, or in place otherwise.
+ * Creates a {@link FileRewriter} for one file.
  *
  * @example
  * ```ts
- * const { file, problems } = rewriteFile({ file: clientFile, definitions })
+ * const { file, problems } = createFileRewriter({ file: clientFile, definitions }).rewrite()
  * ```
  */
-export function rewriteFile(options: RewriteFileOptions): { file: FileNode; problems: InlineResult['problems'] } {
-  return new FileRewriter(options).rewrite()
+export function createFileRewriter(options: RewriteFileOptions): FileRewriter {
+  return new FileRewriter(options)
 }
 
 // A renamer holding the names the file's imports and sources already bind, so a carried import or a local declaration

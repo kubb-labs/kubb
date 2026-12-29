@@ -71,8 +71,9 @@ async function parseCopy(file: FileNode, { extension }: ParseOptions): Promise<s
     })
   })
 
-  if (typescript.isPrintable(file)) {
-    return typescript.printFile(ast.factory.createFile(typescript.copyFile(file, content)), { extension })
+  const printer = typescript.createFilePrinter({ extension })
+  if (printer.isPrintable(file)) {
+    return printer.copy(file, content)
   }
 
   return [file.banner, content, file.footer]
@@ -325,11 +326,12 @@ export class FileManager {
       return parseCopy(file, options)
     }
 
-    if (!typescript.isPrintable(file)) {
+    const printer = typescript.createFilePrinter(options)
+    if (!printer.isPrintable(file)) {
       return joinSources(file)
     }
 
-    return typescript.printFile(file, options)
+    return printer.print(file)
   }
 
   /**

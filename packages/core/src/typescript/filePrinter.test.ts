@@ -1,8 +1,8 @@
 import { ast } from '@kubb/ast'
 import { describe, expect, it } from 'vitest'
-import { copyFile, findDeclarations, type ImportExtension, printFile } from './index.ts'
+import { createFilePrinter, findDeclarations, type ImportExtension } from './index.ts'
 
-describe('printFile', () => {
+describe('FilePrinter', () => {
   it('returns the declarations separated by blank lines when a source has several nodes', async () => {
     const file = ast.factory.createFile({
       baseName: 'test.ts',
@@ -32,7 +32,7 @@ describe('printFile', () => {
       exports: [],
     })
 
-    expect(printFile(file)).toBe(
+    expect(createFilePrinter().print(file)).toBe(
       [
         '/**',
         ' * @description A pet',
@@ -65,14 +65,14 @@ describe('printFile', () => {
       exports: [ast.factory.createExport({ names: [{ name: '*', alias: 'models' }], path: './models.ts' })],
     })
 
-    expect(printFile(file)).toBe(
+    expect(createFilePrinter().print(file)).toBe(
       ['// generated', '', "import { z } from 'zod'", "export * as models from './models'", '', 'export const schema = z.string()', '', '// end'].join('\n'),
     )
   })
 
   it('prints imports and exports built from names the same as ones built with the deprecated fields', async () => {
     const make = (imports: Array<ast.ImportNode>, exports: Array<ast.ExportNode>) =>
-      printFile(
+      createFilePrinter().print(
         ast.factory.createFile({
           baseName: 'index.ts',
           path: '/src/index.ts',
@@ -122,7 +122,7 @@ describe('printFile', () => {
     },
     { when: 'the source has no nodes', file: { sources: [ast.factory.createSource({})], imports: [] }, expected: '' },
   ])('returns $expected when $when', async ({ file, expected }) => {
-    expect(printFile(ast.factory.createFile({ baseName: 'test.ts', path: '/src/test.ts', exports: [], ...file }))).toBe(expected)
+    expect(createFilePrinter().print(ast.factory.createFile({ baseName: 'test.ts', path: '/src/test.ts', exports: [], ...file }))).toBe(expected)
   })
 
   it.each([
@@ -137,7 +137,7 @@ describe('printFile', () => {
       exports: [],
     })
 
-    expect(printFile(file, options)).toContain(`import { myCodec } from '${path}'`)
+    expect(createFilePrinter(options).print(file)).toContain(`import { myCodec } from '${path}'`)
   })
 
   it.each([
@@ -153,7 +153,7 @@ describe('printFile', () => {
     })
     const options = extension ? { extension: { '.ts': extension } } : {}
 
-    expect(printFile(file, options)).toBe(expected)
+    expect(createFilePrinter(options).print(file)).toBe(expected)
   })
 
   describe('find', () => {
@@ -189,7 +189,7 @@ describe('printFile', () => {
     ].join('\n')
 
     function copy(extension?: ImportExtension, source = template) {
-      return printFile(ast.factory.createFile(copyFile(file, source)), { extension })
+      return createFilePrinter({ extension }).copy(file, source)
     }
 
     it('prints the template imports and exports as nodes', () => {

@@ -84,7 +84,20 @@ export type {
   RegistryIndex,
 } from './manifest.ts'
 export type { Memo, MemoKey, MemoValue } from './memo.ts'
-export { findDeclarations, type ImportExtension, print, printFile, type TsNode } from './typescript/index.ts'
+export {
+  createFileInliner,
+  createFilePrinter,
+  FileInliner,
+  type FileInlinerOptions,
+  FilePrinter,
+  type FilePrinterOptions,
+  findDeclarations,
+  type ImportExtension,
+  type InlineResult,
+  type InlineTarget,
+  print,
+  type TsNode,
+} from './typescript/index.ts'
 export type {
   Exclude,
   Filter,

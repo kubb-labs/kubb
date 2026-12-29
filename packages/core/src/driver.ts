@@ -576,7 +576,7 @@ export class Driver {
    * (`kubb:plugins:end`) and the write see them.
    */
   #inlineFiles(): void {
-    const { files, virtualPaths, problems } = typescript.inline(this.fileManager.files)
+    const { files, virtualPaths, problems } = typescript.createFileInliner().inline(this.fileManager.files)
 
     if (virtualPaths.length === 0) return
 
