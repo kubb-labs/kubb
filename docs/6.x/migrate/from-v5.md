@@ -102,6 +102,7 @@ The runner ignores the old names of three variables, so the permission stays off
 Replace the [deprecated APIs](/docs/5.x/reference/deprecations) first. These changes come on top:
 
 - `setup` returns its [parts](/docs/6.x/reference/kit/plugins#plugin-parts) or nothing. Kubb fails with [`KUBB_INVALID_PLUGIN_OPTIONS`](/docs/6.x/reference/diagnostics#kubb-invalid-plugin-options) for any other object, where v5 read it as the options.
+- `this` no longer holds the build in `setup`, a hook, a template's `render`, and the printer factory. v5 shows no warning for it, so search your plugin for `this.` and read [`ctx`](/docs/6.x/reference/kit/context) instead.
 - `ctx.printer` has the type `Printer | undefined`, so check it before you use it.
 - Every `OperationNode` has a `method` and a `path`, so `ast.http.isOperation(node)` is always `true`.
 - `JSON.stringify` leaves out the schema a ref points at. Read it with `ast.ref.getTarget(node)`.

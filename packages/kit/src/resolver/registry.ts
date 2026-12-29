@@ -1,32 +1,8 @@
-import { ast, type FileNode, type Macro } from '@kubb/ast'
-import { Diagnostics, type KubbPluginSetupContext, type Memo, type PluginName, type PluginVisitContext } from '@kubb/core'
-import { Resolver } from './resolver/resolver.ts'
-import type { ResolverInput } from './resolver/types.ts'
-import type { TemplateContext, PrinterFactory, ProvideName, ResolverFor, TemplateKind, TemplateNode, TemplateResult } from './types.ts'
-
-/**
- * Every memo slot kit keeps. Per plugin under `<plugin>:<slot>`, `provided` for a shared name under `kit:provide:<name>`,
- * and the build-wide `fromSchemas` and `schemaPaths` (per file extension).
- */
-export const slot = {
-  templates: (name: string) => `${name}:templates`,
-  resolver: (name: string) => `${name}:resolver`,
-  macros: (name: string) => `${name}:macros`,
-  printer: (name: string) => `${name}:printer`,
-  visit: (name: string) => `${name}:visit`,
-  walkedSchemas: (name: string) => `${name}:walkedSchemas`,
-  provided: (name: string) => `kit:provide:${name}`,
-  fromSchemas: 'kit:from:schemas',
-  generatedPaths: 'kit:from:paths',
-  schemaPaths: (extname: string) => `file:schemaPaths:${extname}`,
-} as const
-
-/**
- * The plugin's own visit context, which core passes as the last argument of a hook.
- */
-export function visitContextOf(args: ReadonlyArray<unknown>): PluginVisitContext {
-  return args.at(-1) as PluginVisitContext
-}
+import { Diagnostics, type KubbPluginSetupContext, type Memo, type PluginName } from '@kubb/core'
+import { slot } from '../slot.ts'
+import type { ProvideName, ResolverFor } from '../types.ts'
+import { Resolver } from './resolver.ts'
+import type { ResolverInput } from './types.ts'
 
 type Provided = { priority: number; factory: () => Resolver; resolver?: Resolver }
 
@@ -74,36 +50,6 @@ export function readResolver<TName extends PluginName | ProvideName>({
   return resolver as ResolverFor<TName>
 }
 
-/** Whether a template returned files, rather than JSX or a value kit cannot write. */
-export function isFileResult(result: unknown): result is FileNode | Array<FileNode> {
-  return Array.isArray(result) || (result as { kind?: unknown } | null | undefined)?.kind === ast.node.kinds.file
-}
-
-/** A template as kit stores it, with the name diagnostics show. */
-export type RegisteredTemplate = {
-  name: string
-  kind: TemplateKind
-  render: (node: TemplateNode[TemplateKind], ctx: TemplateContext) => TemplateResult
-}
-
-function append<T>({ memo, key, items }: { memo: Memo; key: string; items: ReadonlyArray<T> }): void {
-  memo.set(key, [...((memo.get(key) as Array<T> | undefined) ?? []), ...items])
-}
-
-/**
- * Adds templates to the plugin being set up, each named after the plugin and its kind.
- */
-export function registerTemplates({
-  ctx: { plugin, memo },
-  templates,
-}: {
-  ctx: KubbPluginSetupContext
-  templates: ReadonlyArray<Omit<RegisteredTemplate, 'name'>>
-}): void {
-  const items = templates.map((template) => ({ ...template, name: `${plugin.name} ${template.kind} template` }))
-  append<RegisteredTemplate>({ memo, key: slot.templates(plugin.name), items })
-}
-
 /**
  * Sets the resolver of the plugin being set up, merged over the default resolver.
  *
@@ -123,13 +69,6 @@ export function registerResolver({ ctx: { plugin, memo }, resolver }: { ctx: Kub
     })
   }
   memo.set(slot.resolver(name), Resolver.merge(new Resolver({ pluginName: name, shared: memo.get('kubb:sharedSchemas') }), resolver))
-}
-
-/**
- * Adds macros to the plugin being set up.
- */
-export function registerMacros({ ctx: { plugin, memo }, macros }: { ctx: KubbPluginSetupContext; macros: ReadonlyArray<Macro> }): void {
-  append({ memo, key: slot.macros(plugin.name), items: macros })
 }
 
 /**
@@ -158,11 +97,4 @@ export function registerProvided({
   const key = slot.provided(name)
   const current = memo.get(key) as Provided | undefined
   if (!current || priority > current.priority) memo.set(key, { priority, factory: resolver })
-}
-
-/**
- * Sets the printer factory of the plugin being set up.
- */
-export function registerPrinter({ ctx: { plugin, memo }, printer }: { ctx: KubbPluginSetupContext; printer: PrinterFactory }): void {
-  memo.set(slot.printer(plugin.name), printer)
 }

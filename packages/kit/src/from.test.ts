@@ -3,8 +3,9 @@ import { type Config, Diagnostics, type KubbPluginSetupContext, type Memo } from
 import { describe, expect, it } from 'vitest'
 import type { FileContext } from './file.ts'
 import { type From, type FromResolver, resolveFrom } from './from.ts'
-import { readResolver, registerProvided, slot } from './composables.ts'
+import { readResolver, registerProvided } from './resolver/registry.ts'
 import { Resolver } from './resolver/resolver.ts'
+import { slot } from './slot.ts'
 
 function createMemo(): Memo {
   const store = new Map<string, unknown>()

@@ -3,14 +3,27 @@ import { ast, type FileNode, type Macro, type OperationNode, type SchemaNode } f
 import type { NormalizedPlugin, PluginVisitContext, PluginVisitHooks } from '@kubb/core'
 import { renderJsx } from '@kubb/renderer-jsx'
 import { isKubbElement } from '@kubb/renderer-jsx/jsx-runtime'
-import { isFileResult, readResolver, type RegisteredTemplate, slot } from './composables.ts'
 import { resolveFile } from './file.ts'
 import { resolveFrom } from './from.ts'
+import { readResolver } from './resolver/registry.ts'
 import { operationFilterTypes } from './resolver/resolveOptions.ts'
 import type { Resolver } from './resolver/resolver.ts'
-import type { KitVisitContext, TemplateContext, PrinterContext, PrinterFactory, TemplateKind, TemplateNode } from './types.ts'
+import { slot } from './slot.ts'
+import type { KitVisitContext, TemplateContext, PrinterContext, PrinterFactory, TemplateKind, TemplateNode, TemplateResult } from './types.ts'
 
 const NO_NAMES: ReadonlySet<string> = new Set()
+
+/** A template as kit stores it, with the name diagnostics show. */
+export type RegisteredTemplate = {
+  name: string
+  kind: TemplateKind
+  render: (node: TemplateNode[TemplateKind], ctx: TemplateContext) => TemplateResult
+}
+
+/** Whether a template returned files, rather than JSX or a value kit cannot write. */
+function isFileResult(result: unknown): result is FileNode | Array<FileNode> {
+  return Array.isArray(result) || (result as { kind?: unknown } | null | undefined)?.kind === ast.node.kinds.file
+}
 
 export type Resolved<TNode> = { transformedNode: TNode; options: NormalizedPlugin['options'] }
 

@@ -3,10 +3,12 @@ import type { Macro, UserFileNode } from '@kubb/ast'
 import { Diagnostics, type ExtensionMeta, type ExtensionSetup, type KubbPluginSetupContext, type PluginType as CorePluginType } from '@kubb/core'
 import * as z from 'zod/mini'
 import { toDotPath } from 'zod/v4/core'
-import { readResolver, type RegisteredTemplate, registerMacros, registerPrinter, registerProvided, registerResolver, registerTemplates } from './composables.ts'
+import { readResolver, registerProvided, registerResolver } from './resolver/registry.ts'
 import type { Resolver } from './resolver/resolver.ts'
 import type { ResolverPatch } from './resolver/types.ts'
+import { slot } from './slot.ts'
 import type { PluginType, PrinterFactory, ProvideName, ResolverOf, Template } from './types.ts'
+import type { RegisteredTemplate } from './visitor.ts'
 
 // Kit skips an entry that is `false`, `null` or `undefined`, so a condition fits, such as `[handlers && handlersOperations]`.
 type Entry<T> = T | false | null | undefined
@@ -180,9 +182,12 @@ export function registerParts({ ctx, returned }: { ctx: KubbPluginSetupContext; 
     if (!provided) continue
     registerProvided({ ctx, name, resolver: () => provided.resolver(readResolver({ name: plugin, memo: ctx.memo }) as Resolver), priority: provided.priority })
   }
-  registerMacros({ ctx, macros: present(macros) })
-  if (printer) registerPrinter({ ctx, printer })
-  registerTemplates({ ctx, templates: present(templates).map(({ kind, render }) => ({ kind, render: render as RegisteredTemplate['render'] })) })
+  ctx.memo.set(slot.macros(plugin), present(macros))
+  if (printer) ctx.memo.set(slot.printer(plugin), printer)
+  ctx.memo.set(
+    slot.templates(plugin),
+    present(templates).map(({ kind, render }) => ({ name: `${plugin} ${kind} template`, kind, render: render as RegisteredTemplate['render'] })),
+  )
   for (const file of present(files)) ctx.injectFile(file)
   if (options) ctx.setOptions(options)
 }

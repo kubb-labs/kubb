@@ -192,8 +192,6 @@ export class Driver {
 
   /**
    * Central file store for all generated files.
-   * Plugins should use `this.addFile()` / `this.upsertFile()` (via their context) to
-   * add files. This property gives direct read/write access when needed.
    */
   readonly fileManager = new FileManager()
   readonly plugins = new Map<string, NormalizedPlugin>()
@@ -358,10 +356,8 @@ export class Driver {
    * `dispose`. `kubb:plugin:setup` is skipped here; `setupHooks` invokes it directly with a
    * plugin-scoped context.
    *
-   * Each listener runs through `withContext`: an event fired inside a hook keeps that hook's context,
-   * an event the driver fires gets the plugin's own visit context. That own context also comes last in
-   * the arguments, for `kubb/kit` to pass as `ctx`. A listener that throws is
-   * attributed to its plugin. During a build its error is reported as that plugin's failure and the
+   * Each listener gets the plugin's own visit context as its last argument, which `kubb/kit` passes on
+   * as `ctx`. A listener that throws is attributed to its plugin. During a build its error is reported as that plugin's failure and the
    * build goes on, so one plugin's listener cannot stop the others' output from being written.
    *
    * @internal

@@ -2,7 +2,7 @@ import { ast } from '@kubb/ast'
 import { type Config, Diagnostics, type Memo } from '@kubb/core'
 import { describe, expect, it } from 'vitest'
 import { type FileContext, resolveFile, resolveLocation } from './file.ts'
-import { slot } from './composables.ts'
+import { slot } from './slot.ts'
 import { Resolver } from './resolver/resolver.ts'
 
 function createMemo(): Memo {
