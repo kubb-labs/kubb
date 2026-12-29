@@ -105,7 +105,7 @@ export type Config<TInput = Input> = {
      */
     clean?: boolean
     /**
-     * Set to `false` to generate without touching the disk. The build then returns each file with
+     * Set to `false` to generate without writing to the project. The build then returns each file with
      * its printed `text`, and skips `clean`, `format`, `lint`, `postGenerate`, and `kubb-lock.json`.
      * Use it for a dry run, a test, or a host that places the files itself.
      *

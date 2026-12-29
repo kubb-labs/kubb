@@ -262,6 +262,26 @@ describe('FileManager', () => {
       expect(readdirSync(dir)).toStrictEqual([])
     })
 
+    it('returns the files without text when it writes them', async () => {
+      const file = path.join(makeDir(), 'gen', 'a.ts')
+
+      const files = await new FileManager().write([makeFileWithSources(file, ['/* a */'])], {})
+
+      expect(files.map((generated) => Object.hasOwn(generated, 'text'))).toStrictEqual([false])
+      expect(readFileSync(file, 'utf8')).toBe('/* a */\n')
+    })
+
+    it('rejects when the run is canceled while a file prints and write is false', async () => {
+      const controller = new AbortController()
+      const manager = new FileManager()
+      vi.spyOn(manager, 'parse').mockImplementation(async () => {
+        controller.abort(new Error('canceled'))
+        return '/* a */'
+      })
+
+      await expect(manager.write([makeFileWithSources('a.ts', ['/* a */'])], { write: false, signal: controller.signal })).rejects.toThrow('canceled')
+    })
+
     it('reports a shared file another config of this run wrote differently, and not one it wrote the same', async () => {
       const reported: Array<Diagnostic> = []
       const shared = { path: '/common', written: new Map<string, string>() }

@@ -387,6 +387,43 @@ describe('createKubb', () => {
     expect(result.files.filter((file) => file.text !== undefined).map((file) => file.path)).toContainEqual(expect.stringMatching(/hello\/world\.json$/))
   })
 
+  it('keeps the printed text of each file when a kubb:build:end listener throws', async () => {
+    const hooks = new Hookable<KubbHooks>()
+    hooks.hook('kubb:build:end', () => {
+      throw new Error('listener crashed')
+    })
+
+    const result = await createKubb(config, { hooks }).generate()
+
+    expect(result.success).toBe(false)
+    expect(result.files.map((generated) => generated.text)).toStrictEqual(['{ "hello": "world" }'])
+  })
+
+  it('keeps no file text in the result or in kubb:generation:end when it writes to disk', async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'kubb-write-'))
+    const filePath = path.join(root, 'gen/pet.ts')
+    const writing = defineExtension({
+      kind: 'plugin',
+      meta: { name: 'plugin-writing' },
+      setup: () => ({ files: [makeFile(filePath, 'export const pet = 1')] }),
+    })()
+    const hooks = new Hookable<KubbHooks>()
+    const ended: Array<boolean> = []
+    hooks.hook('kubb:generation:end', ({ files }) => {
+      ended.push(...files.map((generated) => Object.hasOwn(generated, 'text')))
+    })
+
+    const result = await createKubb(makeConfig({ root, output: { path: './gen', write: true }, plugins: [writing] as unknown as Array<Plugin> }), {
+      hooks,
+    }).generate()
+    const written = fs.readFileSync(filePath, 'utf8')
+    fs.rmSync(root, { recursive: true, force: true })
+
+    expect(written).toBe('export const pet = 1\n')
+    expect(result.files.map((generated) => Object.hasOwn(generated, 'text'))).toStrictEqual([false])
+    expect(ended).toStrictEqual([false])
+  })
+
   it('emits kubb:setup:end after kubb:setup:start when setup fails', async () => {
     const hooks = new Hookable<KubbHooks>()
     const phases: Array<string> = []

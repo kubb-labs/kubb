@@ -141,7 +141,8 @@ async function writeChanged({ lockfile, file, source, signal, cleaned }: StoreOp
  * Stands in for {@link writeChanged} when `output.write` is `false`: touches no file, and the
  * returned file carries `source` as its `text`.
  */
-async function keepText({ file, source }: StoreOptions): Promise<StoredFile> {
+async function keepText({ file, source, signal }: StoreOptions): Promise<StoredFile> {
+  signal?.throwIfAborted()
   return { file: { ...file, text: source }, written: true, stored: null }
 }
 

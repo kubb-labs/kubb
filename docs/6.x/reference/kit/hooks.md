@@ -58,7 +58,7 @@ Only `.generate()` fires these, not `.build()` or `.safeBuild()`, and only the C
 | `kubb:plugins:end`                                         | `{ config, files, upsertFile }`                                           | After every plugin, before writing. Add aggregate files, such as barrels, here.                  |
 | `kubb:files:processing:start`, `kubb:files:processing:end` | `{ files }`, `{ files, unchanged }`                                       | Around writing. `unchanged` lists unchanged paths.                                               |
 | `kubb:files:processing:update`                             | `{ files }`                                                               | As files are written, with progress records (`{ processed, total, percentage, file, config }`).  |
-| `kubb:file:processed`                                      | `{ file, source, stored }`                                                | After each file is printed and written. See [File hook payloads](#file-hook-payloads).           |
+| `kubb:file:processed`                                      | `{ file, source, stored }`                                                | After each file is printed, written or not. See [File hook payloads](#file-hook-payloads).       |
 | `kubb:build:end`                                           | `{ files, config, outputDir }`                                            | After every file is written and the adapter has settled.                                         |
 
 `kubb:generate:*` fire only for a `kubb/kit` plugin with templates of that kind, when an adapter parsed input.
@@ -113,4 +113,6 @@ Kubb walks the input once, schemas before operations. A plugin's [templates](/do
 | --------------------------- | ----------------------------------------------------------------------------------------------- |
 | `file`                      | The `FileNode`.                                                                                 |
 | `source`                    | The printed text, before Kubb trims it for the file and before any output pass.                 |
-| `stored`                    | The file's previous content on disk, or `null` when missing or `output.clean` emptied it.       |
+| `stored`                    | The file's previous content on disk, or `null` when Kubb read none.                             |
+
+`kubb:file:processed` fires for every printed file, also for one Kubb did not write: a file that is unchanged, or any file when [`output.write`](/docs/6.x/reference/configuration#outputwrite) is `false`. `stored` is `null` when the file is missing, when `output.clean` emptied its folder, and for every file when `output.write` is `false`, since Kubb then reads no file.

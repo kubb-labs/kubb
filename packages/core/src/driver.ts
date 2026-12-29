@@ -486,6 +486,8 @@ export class Driver {
     return Diagnostics.scope(
       (diagnostic) => diagnostics.push(diagnostic),
       async () => {
+        // Kept outside the `try`, so a listener that throws after the write does not cost the printed `text`.
+        let generated: Array<GeneratedFile> | undefined
         try {
           this.options.signal?.throwIfAborted()
           const outputRoot = getOutputDir(config)
@@ -539,7 +541,7 @@ export class Driver {
           // single pass keeps the pipeline simpler.
           await this.#clean()
 
-          const files = await fileManager.write(fileManager.files, {
+          generated = await fileManager.write(fileManager.files, {
             write: config.output.write !== false,
             lockfile: this.options.lockfile,
             signal: this.options.signal,
@@ -552,11 +554,11 @@ export class Driver {
           const isSettled = await this.#settleAdapter()
           if (isSettled) await hooks.callHook('kubb:build:end', { files: this.fileManager.files, config, outputDir: outputRoot })
 
-          return { diagnostics: Diagnostics.dedupe(this.#withoutIgnored(diagnostics)), files }
+          return { diagnostics: Diagnostics.dedupe(this.#withoutIgnored(diagnostics)), files: generated }
         } catch (caughtError) {
           await this.#settleAdapter()
           diagnostics.push(Diagnostics.from(caughtError))
-          return { diagnostics: Diagnostics.dedupe(this.#withoutIgnored(diagnostics)), files: fileManager.files }
+          return { diagnostics: Diagnostics.dedupe(this.#withoutIgnored(diagnostics)), files: generated ?? fileManager.files }
         }
       },
     )

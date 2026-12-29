@@ -140,7 +140,7 @@ Replace `memoryStorage()` with [`output.write: false`](/docs/6.x/reference/confi
   }
   ```
 
-- With `output.write: false`, Kubb leaves the disk alone: no `output.clean`, no `kubb-lock.json`, and no formatter, linter, or `output.postGenerate`.
+- With `output.write: false`, Kubb writes nothing to the project: no `output.clean`, no `kubb-lock.json`, and no formatter, linter, or `output.postGenerate`.
 - `kubb generate --check` stops with exit code 2 for a config with `output.write: false`, since it compares the files on disk.
 
 ## Docker runner {#docker-runner}

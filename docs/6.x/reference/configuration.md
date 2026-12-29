@@ -150,12 +150,13 @@ Empties `output.path`, and the [`shared`](#shared) directory when set, before ge
 :::field{type="boolean"}
 Writes the generated files to disk. Default: `true`.
 
-With `false`, Kubb touches no file: it skips `output.clean` and [`kubb-lock.json`](/docs/6.x/reference/commands/generate#kubb-lock). It also skips `output.format`, `output.lint`, and `output.postGenerate` when set, and reports [`KUBB_OUTPUT_PASSES_SKIPPED`](/docs/6.x/reference/diagnostics#kubb-output-passes-skipped). Each file in the result of [`createKubb`](/docs/6.x/reference/kit/engine#buildoutput-fields) then carries its printed source as `text`, for a test or for code that sends the output somewhere else.
+With `false`, Kubb writes nothing to the project: it skips `output.clean` and [`kubb-lock.json`](/docs/6.x/reference/commands/generate#kubb-lock). It also skips `output.format`, `output.lint`, and `output.postGenerate` when set, and reports [`KUBB_OUTPUT_PASSES_SKIPPED`](/docs/6.x/reference/diagnostics#kubb-output-passes-skipped). Each file in the result of [`createKubb`](/docs/6.x/reference/kit/engine#buildoutput-fields) then carries its printed source as `text`, for a test or for code that sends the output somewhere else. A Git `input` is still checked out to the temporary folder of the operating system.
 
 ```typescript
 import { createKubb } from 'kubb'
+import { pluginTs } from '@kubb/plugin-ts'
 
-const { files } = await createKubb({ input: './petStore.yaml', output: { path: './gen', write: false } }).build()
+const { files } = await createKubb({ input: './petStore.yaml', output: { path: './gen', write: false }, plugins: [pluginTs()] }).build()
 
 console.log(files[0]?.text)
 ```
