@@ -34,8 +34,19 @@ services:
     # The paired credentials live here. Keep the volume and a restart reconnects, drop it and the
     # runner asks to be paired again. The kubb CLI keeps its own credentials per project under
     # ~/.kubb/projects, so the two never share an identity.
+    # `runner_data` holds the project, with the plugins Studio installs.
     volumes:
       - runner_kv:/home/kubb/.kubb/cache
+      - runner_data:/kubb/runner/data
+    # The runner writes only to the volumes above and to these two folders in memory. npm needs its cache to add a plugin.
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /home/kubb/.npm:uid=1000,gid=1000
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     restart: unless-stopped
     healthcheck: *healthcheck-node
     # Allow the runner to cancel work and close its connection before forced termination.
@@ -43,3 +54,4 @@ services:
 
 volumes:
   runner_kv:
+  runner_data:

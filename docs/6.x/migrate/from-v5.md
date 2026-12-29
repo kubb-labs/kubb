@@ -1,7 +1,7 @@
 ---
 layout: doc
 title: Migrate Kubb v5 to v6 - Node.js 24 and removed APIs
-description: Upgrade a Kubb v5 project or plugin to v6. Covers the Node.js 24 requirement, the ESM-only packages, the removed APIs, and plugins that support both versions.
+description: Upgrade a Kubb v5 project or plugin to v6. Covers the Node.js 24 requirement, the ESM-only packages, the removed options and APIs, and plugins that support both versions.
 outline:
   - 2
   - 3
@@ -17,18 +17,19 @@ navigation:
 
 Projects and plugins on Kubb v5. On v4, [upgrade to v5](/docs/5.x/migrate/from-v4) first.
 
-v6 changes six things:
+v6 changes seven things:
 
-| Change                        | Who has to act                                              |
-| ----------------------------- | ----------------------------------------------------------- |
-| Node.js 24.11 or later, or 26 | Every project, also in CI and Docker                        |
-| ESM only, no `.cjs` builds    | Tools that load a `.cjs` file of a Kubb package by its path |
-| Parsers removed               | Configs that set `parsers` or use `@kubb/parser-ts`         |
-| Storage removed               | Configs and tests that set `storage`                        |
-| One way to run from code      | Scripts and tests that call `createKubb`                    |
-| Deprecated v5 APIs removed    | Plugins, adapters, and configs with custom code             |
+| Change                        | Who has to act                                                               |
+| ----------------------------- | ---------------------------------------------------------------------------- |
+| Node.js 24.11 or later, or 26 | Every project, also in CI and Docker                                         |
+| ESM only, no `.cjs` builds    | Tools that load a `.cjs` file of a Kubb package by its path                  |
+| Parsers removed               | Configs that set `parsers` or use `@kubb/parser-ts`                          |
+| Storage removed               | Configs and tests that set `storage`                                         |
+| `security` option removed     | Configs that set `security`, Studio runners, and adapters that use `harness` |
+| One way to run from code      | Scripts and tests that call `createKubb`                                     |
+| Deprecated v5 APIs removed    | Plugins, adapters, and configs with custom code                              |
 
-A `kubb.config.ts` without `parsers`, `storage`, or custom code needs no change, and the generated code stays the same.
+A `kubb.config.ts` without `parsers`, `storage`, `security`, or custom code needs no change, and the generated code stays the same.
 
 > [!IMPORTANT]
 > v6 is in beta. npm serves it under the `beta` tag, and `npm install kubb` still installs v5.
@@ -143,6 +144,49 @@ Replace `memoryStorage()` with [`output.write: false`](/docs/6.x/reference/confi
 
 - With `output.write: false`, Kubb writes nothing to the project: no `output.clean`, no `kubb-lock.json`, and no formatter, linter, or `output.postGenerate`. Kubb still fetches a git input into a temporary folder.
 - `kubb generate --check` stops with exit code 2 for a config with `output.write: false`, since it compares the files on disk.
+
+## Security {#security}
+
+The `security` option is gone, and so are the rules a Kubb Studio runner applied to a spec. Kubb now reads the files and URLs a `$ref` names, with [two fixed limits](/docs/6.x/reference/security#refs): a spec at a URL reads no local file, and a spec in a git repository reads only the files of that repository.
+
+Remove `security` from the config:
+
+```diff [kubb.config.ts]
+  import { defineConfig } from 'kubb/config'
+
+  export default defineConfig({
+    input: './openapi.yaml',
+-   security: { read: { allow: ['../shared-schemas'] }, net: { deny: ['*.example.org'] } },
+  })
+```
+
+> [!WARNING]
+> v6 ignores a `security` option that is still in the config, without an error. A file or host it refused in v5 is then read. TypeScript reports the option in a `kubb.config.ts`.
+
+What to do instead depends on what the option did for you:
+
+| `security` in v5                                         | In v6                                                                                            |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `read.allow`, `read.extensions`, `net.allow`, or `true`  | Nothing. For a git `input`, move a file from outside the repository into it.                     |
+| `read.deny`, `net.deny`, `net.public: false`, or `false` | [Limit the process](/docs/6.x/how-to/recipes#security), with `node --permission` or a container. |
+| `net.proxy: true`                                        | Set `NODE_USE_ENV_PROXY=1` when you run Kubb. Node.js then uses `HTTP_PROXY` and `HTTPS_PROXY`.  |
+| `net.transport`                                          | Nothing. Kubb calls the global `fetch`, so a script can replace that.                            |
+
+Once `security` was set, v5 also refused secret files such as `.env`, and by default files outside the project and hosts that are not public. To keep that, [limit the process](/docs/6.x/how-to/recipes#security).
+
+### Self-hosted Studio runners {#security-runner}
+
+In v5, a generation on a runner refused secret files such as `.env`, files outside the project, and hosts that are not public, also without `security`. In v6 it reads what `kubb generate` reads. If you do not trust every spec it generates from, [limit its container](https://github.com/kubb-labs/kubb/tree/main/docker/runner#limit-the-container).
+
+### Adapters and scripts {#security-harness}
+
+These exports of `@kubb/core` and `kubb/kit` are removed, with nothing in their place:
+
+- `createHarness()` and the `Harness` class
+- `defaultSecurity`, `nodeTransport`, and `isPublicAddress`
+- The types `Security`, `SecurityRead`, `SecurityNet`, and `Transport`
+
+`createKubb` takes no `harness`, and an adapter's `parse` and `validate` get none. In an adapter, read a file with `node:fs` and a URL with `fetch`. When a source of `type: 'path'` has a `root`, [refuse a local file outside it](/docs/6.x/reference/kit/adapters#adapter-members).
 
 ## Run a build from code {#run-a-build-from-code}
 

@@ -41,7 +41,7 @@ afterEach(async () => {
   await Promise.all(cleanups.splice(0).map((cleanup) => cleanup()))
 })
 
-async function connect(overrides: Partial<ConnectRunnerOptions> = {}): Promise<RunnerApi> {
+async function connect({ managed, ...overrides }: Partial<ConnectRunnerOptions> & { managed?: boolean } = {}): Promise<RunnerApi> {
   const runners: Array<RunnerApi> = []
   const openRpc: OpenRpc = ({ runner }) => {
     runners.push(runner)
@@ -75,7 +75,7 @@ async function connect(overrides: Partial<ConnectRunnerOptions> = {}): Promise<R
     await done.catch(() => {})
   })
   await vi.waitFor(() => expect(runners).toHaveLength(1))
-  await runners[0]!.connect({ runner: { slug: 'managed' }, studioVersion: '1.0.0', managed: true })
+  await runners[0]!.connect({ runner: { slug: 'managed' }, studioVersion: '1.0.0', managed: managed ?? (overrides.runnerType ?? 'managed') === 'managed' })
 
   return runners[0]!
 }
@@ -111,6 +111,20 @@ describe('Runner.build', () => {
     await runner.build({ run: { id: 'run-1' }, idToken: 'id-token' }).result()
 
     expect(build.mock.calls[0]![0].configs[0]!.root).toBe(path.resolve('/project'))
+  })
+
+  // The Docker runner starts as `user`, and only Studio knows that it hosts the runner.
+  it.each([
+    ['a managed runner on public addresses only', {}, { publicOnly: true }],
+    ['a runner that only Studio calls managed on public addresses only', { runnerType: 'user' as const, managed: true }, { publicOnly: true }],
+    ['a project runner on any address', { runnerType: 'user' as const }, undefined],
+  ])('fetches the git input of %s', async (_label, options, git) => {
+    const { createBuild: build, loadBuild } = fakeBuild()
+    const runner = await connect({ loadBuild, ...options })
+
+    await runner.build({ run: { id: 'run-1' }, idToken: 'id-token' }).result()
+
+    expect(build.mock.calls[0]![0].git).toStrictEqual(git)
   })
 
   it('passes an exact version', async () => {

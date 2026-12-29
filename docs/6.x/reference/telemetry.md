@@ -29,8 +29,6 @@ Or set `DO_NOT_TRACK` ([Console Do Not Track](https://consoledonottrack.com/)) o
 DO_NOT_TRACK=1 kubb generate
 ```
 
-`DO_NOT_TRACK` and `KUBB_DISABLE_TELEMETRY` also make the [security rules](/docs/6.x/reference/security) deny the telemetry host. `net.proxy` and `net.transport` do not apply to the sender process.
-
 ## See what is sent
 
 Set `KUBB_TELEMETRY_DEBUG=1` to print the payload to stderr. Kubb then sends nothing.

@@ -2,10 +2,10 @@ import { existsSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { type Adapter, type Config, createHarness, Diagnostics, type Harness, type ExtensionKind, type Plugin, resolveMeta } from '@kubb/core'
+import { type Adapter, type Config, Diagnostics, type ExtensionKind, type Plugin, resolveMeta } from '@kubb/core'
 import { isAllowedPlugin, isOptionValue, isOutputKey, isOutputValue, isPlainObject, isSafeKey, toExportName, toPluginName } from '@internals/shared'
 import { getErrorMessage, isPathInside, toError } from '@internals/utils'
-import type { RunnerType, InstalledExtensions, JSONKubbConfig } from './protocol.ts'
+import type { InstalledExtensions, JSONKubbConfig } from './protocol.ts'
 
 /**
  * Turns the JSON config Studio sends back into live Kubb objects.
@@ -383,32 +383,6 @@ export function assertOutputPaths({
       plugin: name,
     })
   }
-}
-
-/**
- * The harness for a generation on each kind of runner. Studio may have sent the spec, so a managed runner reads no
- * local file but the git checkout it made itself. A project runner reads its `root` and the
- * folder of the file `input` in its own config, and what the `security` of that config opens. It trusts the
- * host of a URL `input`, as the CLI does.
- */
-export function runnerHarness({
-  runnerType,
-  root,
-  input,
-  security,
-  checkoutDir,
-}: {
-  runnerType: RunnerType
-  root: string
-  input?: Config['input']
-  security?: Config['security']
-  checkoutDir?: string
-}): Harness {
-  if (runnerType === 'managed') {
-    const harness = createHarness({ root, security: { ...security, read: false }, locked: true })
-    return checkoutDir ? harness.withFolder(checkoutDir) : harness
-  }
-  return createHarness({ root, input, security })
 }
 
 /**

@@ -1,10 +1,10 @@
-import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import * as jsYaml from 'js-yaml'
 import { describe, expect, it, vi } from 'vitest'
-import { createHarness, type Diagnostic, Diagnostics } from '@kubb/kit'
+import { type Diagnostic, Diagnostics } from '@kubb/kit'
 import { createBundler, getBaseUri, loadDocument as loadSpec } from './bundle.ts'
 
 vi.mock('js-yaml', async (importOriginal) => {
@@ -447,7 +447,7 @@ describe('createBundler with $self', () => {
   })
 })
 
-describe('createBundler without a harness', () => {
+describe('what a $ref may read', () => {
   const schema = 'type: object\nproperties:\n  token:\n    type: string\n'
 
   async function withSpecs(run: (dir: string) => Promise<void>) {
@@ -464,7 +464,7 @@ describe('createBundler without a harness', () => {
   const documentWith = (ref: string, extra: object = {}) =>
     ({ openapi: '3.1.0', info: { title: 'T', version: '1' }, paths: {}, components: { schemas: { Leak: { $ref: ref } } }, ...extra }) as unknown as Document
 
-  it('reads a ../ ref, as the CLI does', async () => {
+  it('reads a ../ ref from a local file', async () => {
     await withSpecs(async (dir) => {
       const bundled = await bundleDocument(path.join(dir, 'spec/openapi.yaml'), { document: documentWith('../outside.yaml') })
       expect(JSON.stringify(bundled)).toContain('token')
@@ -478,132 +478,46 @@ describe('createBundler without a harness', () => {
     })
   })
 
-  it('fetches a private ref, as the CLI does', async () => {
-    using fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response('{"type":"object"}', { status: 200 }))
-
-    await bundleDocument('/project/openapi.yaml', { document: documentWith('http://127.0.0.1:1/x.json') })
-
-    expect(fetchSpy).toHaveBeenCalledOnce()
-  })
-})
-
-describe('createBundler through a harness', () => {
-  const schema = 'type: object\nproperties:\n  token:\n    type: string\n'
-
-  async function withSpecs(run: (dir: string) => Promise<void>) {
-    const dir = await mkdtemp(path.join(tmpdir(), 'kubb-harness-'))
-    try {
-      await mkdir(path.join(dir, 'spec'))
-      await writeFile(path.join(dir, 'outside.yaml'), schema)
-      await writeFile(path.join(dir, 'spec/pet.yaml'), schema)
-      await writeFile(path.join(dir, 'spec/credentials.yaml'), schema)
-      await run(dir)
-    } finally {
-      await rm(dir, { recursive: true, force: true })
-    }
-  }
-  const documentWith = (ref: string) =>
-    ({ openapi: '3.1.0', info: { title: 'T', version: '1' }, paths: {}, components: { schemas: { Leak: { $ref: ref } } } }) as unknown as Document
-  const bundle = ({ dir, ref, read }: { dir: string; ref: string; read?: boolean }) =>
-    bundleDocument(path.join(dir, 'spec/openapi.yaml'), {
-      document: documentWith(ref),
-      harness: createHarness({ root: path.join(dir, 'spec'), security: { read } }),
-    })
-  const codeOf = (promise: Promise<unknown>) =>
-    promise.then(
-      () => undefined,
-      (error: unknown) => (error instanceof Diagnostics.Error ? error.diagnostic.code : undefined),
-    )
-
-  it('reads a ref inside the project', async () => {
+  it('reads a ref inside the git checkout of the input', async () => {
     await withSpecs(async (dir) => {
-      const bundled = await bundle({ dir, ref: './pet.yaml' })
+      const bundled = await bundleDocument(path.join(dir, 'spec/openapi.yaml'), { root: dir, document: documentWith('../outside.yaml') })
       expect(JSON.stringify(bundled)).toContain('token')
     })
   })
 
   it.each([
-    ['a file outside the project', '../outside.yaml'],
-    ['a secret file inside the project', './credentials.yaml'],
-  ])('refuses %s with KUBB_ACCESS_REFUSED', async (_title, ref) => {
+    ['a relative path', () => ({ ref: '../outside.yaml' })],
+    ['an absolute path', (dir: string) => ({ ref: path.join(dir, 'outside.yaml') })],
+    ['a file $self', (dir: string) => ({ ref: './outside.yaml', $self: pathToFileURL(path.join(dir, 'openapi.yaml')).href })],
+  ])('refuses a ref that leaves the git checkout through %s', async (_label, toRef) => {
     await withSpecs(async (dir) => {
-      await expect(codeOf(bundle({ dir, ref }))).resolves.toBe('KUBB_ACCESS_REFUSED')
+      const { ref, ...extra } = toRef(dir)
+      const root = path.join(dir, 'spec')
+      await expect(bundleDocument(path.join(root, 'openapi.yaml'), { root, document: documentWith(ref, extra) })).rejects.toMatchObject({
+        diagnostic: { code: 'KUBB_ACCESS_REFUSED' },
+      })
     })
   })
 
-  it('refuses a link inside the project that points outside it', async () => {
+  it('reports a refused and a missing file of a git checkout each with its own code', async () => {
     await withSpecs(async (dir) => {
-      await symlink(path.join(dir, 'outside.yaml'), path.join(dir, 'spec/link.yaml'))
-      await expect(codeOf(bundle({ dir, ref: './link.yaml' }))).resolves.toBe('KUBB_ACCESS_REFUSED')
-    })
-  })
-
-  it('refuses every local ref on a run that reads no file', async () => {
-    await withSpecs(async (dir) => {
-      await expect(codeOf(bundle({ dir, ref: './pet.yaml', read: false }))).resolves.toBe('KUBB_ACCESS_REFUSED')
-    })
-  })
-
-  it('reports a missing file inside the project as not found, not as refused', async () => {
-    await withSpecs(async (dir) => {
-      await expect(codeOf(bundle({ dir, ref: './missing.yaml' }))).resolves.toBe('KUBB_REF_NOT_FOUND')
-    })
-  })
-
-  it('reports a missing file as not found when a refused path is a prefix of it', async () => {
-    await withSpecs(async (dir) => {
-      const document = {
-        ...documentWith('../sp'),
-        components: { schemas: { Leak: { $ref: '../sp' }, Missing: { $ref: './missing.yaml' } } },
-      } as unknown as Document
+      const root = path.join(dir, 'spec')
+      const document = documentWith('', { components: { schemas: { Leak: { $ref: '../sp' }, Missing: { $ref: './missing.yaml' } } } })
       const reported: Array<Diagnostic> = []
       await Diagnostics.scope(
         (diagnostic) => reported.push(diagnostic),
-        () => bundleDocument(path.join(dir, 'spec/openapi.yaml'), { document, harness: createHarness({ root: path.join(dir, 'spec') }) }),
+        () => bundleDocument(path.join(root, 'openapi.yaml'), { root, document }),
       )
 
       expect(reported.map((diagnostic) => diagnostic.code)).toStrictEqual(['KUBB_ACCESS_REFUSED', 'KUBB_REF_NOT_FOUND'])
     })
   })
 
-  it('refuses a ref to a private address', async () => {
-    await withSpecs(async (dir) => {
-      await expect(codeOf(bundle({ dir, ref: 'http://169.254.169.254/latest/meta-data.yaml' }))).resolves.toBe('KUBB_ACCESS_REFUSED')
-    })
-  })
+  it('fetches a $ref from a private address', async () => {
+    using fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response('{"type":"object"}', { status: 200 }))
 
-  it('refuses a URL input on a private address', async () => {
-    const harness = createHarness({ root: tmpdir() })
+    await bundleDocument('/project/openapi.yaml', { document: documentWith('http://127.0.0.1:1/x.json') })
 
-    await expect(codeOf(bundleDocument('http://127.0.0.1:1/openapi.yaml', { harness }))).resolves.toBe('KUBB_ACCESS_REFUSED')
-  })
-
-  it('refuses a local ref from a URL input, even behind a file $self', async () => {
-    await withSpecs(async (dir) => {
-      const harness = createHarness({ root: path.join(dir, 'spec') })
-      const document = { ...documentWith('./pet.yaml'), $self: pathToFileURL(path.join(dir, 'spec/openapi.yaml')).href } as unknown as Document
-
-      await expect(bundleDocument('https://example.com/openapi.yaml', { document, harness })).rejects.toThrow(/Refused an external/)
-    })
-  })
-})
-
-describe('remote refs through a harness', () => {
-  const documentWith = (ref: string) =>
-    ({ openapi: '3.1.0', info: { title: 'T', version: '1' }, paths: {}, components: { schemas: { Leak: { $ref: ref } } } }) as unknown as Document
-
-  it('reads every URL through the transport of the harness, the input and its refs', async () => {
-    using globalSpy = vi.spyOn(globalThis, 'fetch')
-    const fetch = vi.fn(async (url: URL) =>
-      url.pathname.endsWith('openapi.json')
-        ? new Response(JSON.stringify(documentWith('https://specs.example.com/x.json')))
-        : new Response('{"type":"object"}'),
-    )
-    const harness = createHarness({ root: tmpdir(), security: { net: { transport: { guarded: true, fetch } } } })
-
-    await bundleDocument('https://specs.example.com/openapi.json', { harness })
-
-    expect(fetch.mock.calls.map(([url]) => url.href)).toStrictEqual(['https://specs.example.com/openapi.json', 'https://specs.example.com/x.json'])
-    expect(globalSpy).not.toHaveBeenCalled()
+    expect(fetchSpy).toHaveBeenCalledOnce()
   })
 })

@@ -1,5 +1,5 @@
 export { camelCase, capitalize, pascalCase, screamingSnakeCase, snakeCase } from './casing.ts'
-export { createDiagnosticError, getErrorChain, getErrorMessage, toError } from './errors.ts'
+export { createDiagnosticError, describeFetchFailure, getErrorChain, getErrorMessage, toError } from './errors.ts'
 export { isCIEnvironment } from './isCIEnvironment.ts'
 export { isRecord } from './isRecord.ts'
 export { escapePointerToken, namedMapKeys, readPointer, unescapePointerToken } from './jsonPointer.ts'
@@ -24,8 +24,6 @@ export {
   writeRaw,
 } from './fs.ts'
 export { isPublicAddress } from './publicAddress.ts'
-export type { DownloadOptions } from './download.ts'
-export { createPublicLookup, download, isNotPublicAddressError } from './download.ts'
 export { pickStrings } from './pickStrings.ts'
 export type { PossiblePromise } from './promise.ts'
 export { inParallel, memo, wait } from './promise.ts'

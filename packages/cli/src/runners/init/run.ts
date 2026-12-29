@@ -11,7 +11,7 @@ import { isHttpUrl, pluralize } from '../../ui/text.ts'
 import { isInteractiveRun, logIntro, logOutro } from '../../ui/intro.ts'
 import { logBlock, logError, logStep, logWarn } from '../../ui/log.ts'
 import { withSpinner } from '../../ui/spinner.ts'
-import { fetchRegistryIndex, incompatibility, installSpec, registryUrl } from '../../utils/registry.ts'
+import { fetchRegistryIndex, incompatibility, installSpec } from '../../utils/registry.ts'
 import { exitCodeOf } from '../../utils/exitCode.ts'
 import { createInstaller } from '../../packageManager/installer.ts'
 import { createPackageManager, type PackageManager } from '../../packageManager/packageManager.ts'
@@ -118,9 +118,7 @@ export async function run({ yes, input: inputFlag, output: outputFlag, plugins: 
 
   try {
     // Start the registry fetch now but await it only at the plugin step, so the first prompt never waits on the network
-    const registry = fetchRegistryIndex({ registry: registryUrl() }).then((entries) =>
-      entries.filter((entry) => entry.kind === 'plugin' && !incompatibility(entry.manifest)),
-    )
+    const registry = fetchRegistryIndex().then((entries) => entries.filter((entry) => entry.kind === 'plugin' && !incompatibility(entry.manifest)))
     registry.catch(() => {})
     const missingFor = async (plugins: Array<RegistryEntry>) =>
       missingPluginDependencies(

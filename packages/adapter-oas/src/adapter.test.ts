@@ -1,7 +1,7 @@
 import path from 'node:path'
 import { createKubb } from '@kubb/core'
-import { ast, createHarness, defineExtension, defineMacro, defineTemplate, type Diagnostic, Diagnostics } from '@kubb/kit'
-import { describe, expect, it, vi } from 'vitest'
+import { ast, defineExtension, defineMacro, defineTemplate, type Diagnostic, Diagnostics } from '@kubb/kit'
+import { describe, expect, it } from 'vitest'
 import { adapterOas } from './adapter.ts'
 
 const minimalSpec = {
@@ -31,36 +31,6 @@ const minimalSpec = {
 } as const
 
 describe('adapterOas.parse', () => {
-  it('does not reuse a parse that allowed the project for one that allows no local file', async () => {
-    const mocks = path.resolve(import.meta.dirname, '../mocks')
-    const withRef = { type: 'path', path: path.join(mocks, 'withExternalFileRef.yaml') } as const
-    const adapter = adapterOas({ validate: false })
-
-    await adapter.parse(withRef, { harness: createHarness({ root: mocks }) })
-
-    await expect(adapter.parse(withRef, { harness: createHarness({ root: mocks, security: { read: false }, locked: true }) })).rejects.toThrow(
-      /Refused the local file/,
-    )
-  })
-
-  it('reuses a cached parse only for the same harness', async () => {
-    const source = { type: 'path', path: 'https://specs.example.com/openapi.json' } as const
-    const serve = () => {
-      const fetch = vi.fn(async () => new Response(JSON.stringify(minimalSpec)))
-      return { fetch, harness: createHarness({ root: '/project', security: { net: { transport: { guarded: true, fetch } } } }) }
-    }
-    const first = serve()
-    const second = serve()
-    const adapter = adapterOas({ validate: false })
-
-    await adapter.parse(source, { harness: first.harness })
-    await adapter.parse(source, { harness: first.harness })
-    await adapter.parse(source, { harness: second.harness })
-
-    expect(first.fetch).toHaveBeenCalledOnce()
-    expect(second.fetch).toHaveBeenCalledOnce()
-  })
-
   it('gives two overlapping parses on one instance their own sources and document', async () => {
     const mocks = path.resolve(import.meta.dirname, '../mocks')
     const withRef = { type: 'path', path: path.join(mocks, 'withExternalFileRef.yaml') } as const

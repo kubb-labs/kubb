@@ -27,9 +27,9 @@ kubb validate <input> [options]
 
 ## Options
 
-| Flag                | Default | What it does                                                                                                      |
-| ------------------- | ------- | ----------------------------------------------------------------------------------------------------------------- |
-| `--config`, `-c`    |         | Path to the Kubb config. Without it, Kubb searches like [`kubb generate`](/docs/6.x/reference/commands/generate). |
+| Flag             | Default | What it does                                                                                                      |
+| ---------------- | ------- | ----------------------------------------------------------------------------------------------------------------- |
+| `--config`, `-c` |         | Path to the Kubb config. Without it, Kubb searches like [`kubb generate`](/docs/6.x/reference/commands/generate). |
 
 ## Examples
 
@@ -47,7 +47,7 @@ kubb validate ./schema.graphql --config ./kubb.config.ts
 | A `--config` file fails to load                                                 | None. The command stops.                      |
 
 > [!WARNING]
-> When a found config fails to load, Kubb prints the reason and validates without its adapter and [`security`](/docs/6.x/reference/security) limits. Pass the config with `--config` to stop instead.
+> When a found config fails to load, Kubb prints the reason and validates without its adapter. Pass the config with `--config` to stop instead.
 
 When `@kubb/adapter-oas` is needed but missing, Kubb prints the install command.
 

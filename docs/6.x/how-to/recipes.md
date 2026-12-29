@@ -149,18 +149,26 @@ Kubb runs `git` from the `PATH` with your credentials, so a private repository w
 
 ## Limit what a spec may read {#security}
 
-A spec can `$ref` other files and URLs, and by default `kubb generate` reads all of them. Set [`security`](/docs/6.x/reference/configuration#security) to one of these values. Then a `$ref` reads project files and public hosts, never a secret file such as `.env` or a key, on your machine, in CI, and on a self-hosted Studio runner.
+A spec can `$ref` other files and URLs, and `kubb generate` reads all of them. When you generate from a spec you do not trust, limit the process:
 
-| To                                              | Set `security` to                                                                         | Effect                                                                                                                           |
-| ----------------------------------------------- | ----------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| Share schemas from a folder next to the project | `{ read: { allow: ['../shared-schemas'] } }`                                              | Project files stay readable, since `allow` adds to the project folder.                                                           |
-| Read from an internal host                      | `{ net: { allow: ['specs.corp.internal'] } }`                                             | Reaches a listed host on a private address too. Write `host`, `*.host` for subdomains, or `host:port`, such as `localhost:3000`. |
-| Reach only the hosts you list                   | `{ net: { public: false, allow: ['specs.corp.internal', 'raw.githubusercontent.com'] } }` | `public: false` turns every other host off.                                                                                      |
-| Run CI without a network                        | `{ net: process.env.CI ? false : {} }`                                                    | No host on a CI runner. Elsewhere the built-in rules apply.                                                                      |
-| Refuse a folder or a host                       | `{ read: { deny: ['fixtures/private/**'] }, net: { deny: ['*.example.org'] } }`           | A deny wins over every allow.                                                                                                    |
-| Use the company proxy                           | `{ net: { proxy: true } }`                                                                | Requests go through `HTTP_PROXY` or `HTTPS_PROXY`. A host on `NO_PROXY` connects directly.                                       |
+| To limit        | Run Kubb                                                                                                      |
+| --------------- | ------------------------------------------------------------------------------------------------------------- |
+| Files           | With the [Node.js permission model](https://nodejs.org/api/permissions.html#permission-model), as shown below |
+| Files and hosts | In a container that holds only the project, with `--network none` or a firewall                               |
 
-A refused read fails with [`KUBB_ACCESS_REFUSED`](/docs/6.x/reference/diagnostics#kubb-access-refused), naming the file or host and the rule. [Security](/docs/6.x/reference/security) lists every setting.
+This command lets Kubb read and write only the project folder. A `$ref` to another folder fails with [`KUBB_REF_NOT_FOUND`](/docs/6.x/reference/diagnostics#kubb-ref-not-found):
+
+```shell [Terminal]
+node --permission --allow-fs-read=. --allow-fs-write=. node_modules/kubb/bin/kubb.js generate
+```
+
+- In a monorepo, add `--allow-fs-read=<folder>` for the root folder that holds `node_modules`.
+- Add `--allow-child-process` when Kubb runs a formatter, a linter, `output.postGenerate`, or `git`. Those commands get no limits.
+- Node.js 24 does not limit the network. Node.js 26 blocks it, so add `--allow-net` for a URL input.
+- A `$ref` can still read a secret file inside the project, such as `.env`.
+- Kubb cannot read the setting of `kubb telemetry disable` here. Set [`KUBB_DISABLE_TELEMETRY=1`](/docs/6.x/reference/telemetry) to keep telemetry off.
+
+[Security](/docs/6.x/reference/security) lists what a `$ref` may read without these limits.
 
 ## Watch mode, several specifications, and scripts
 

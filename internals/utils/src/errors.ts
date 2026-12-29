@@ -1,3 +1,5 @@
+import { redactUrls } from './url.ts'
+
 /**
  * Coerces an unknown thrown value to an `Error` instance.
  * Returns the value as-is when it is already an `Error`; otherwise wraps it with `String(value)`.
@@ -24,6 +26,24 @@ export function toError(value: unknown): Error {
  */
 export function getErrorMessage(value: unknown): string {
   return value instanceof Error ? value.message : String(value)
+}
+
+/**
+ * Node reports every connection failure as `TypeError: fetch failed` and keeps the useful part
+ * (`connect ECONNREFUSED 127.0.0.1:8000`) on `cause`, one level deeper again when a host resolves
+ * to several addresses and the attempts collect into an `AggregateError`.
+ *
+ * Node quotes a URL that holds credentials in full, so every URL in the result is redacted.
+ */
+export function describeFetchFailure(error: unknown): string {
+  if (error instanceof AggregateError && error.errors.length > 0) {
+    return describeFetchFailure(error.errors[0])
+  }
+  if (error instanceof Error && error.cause instanceof Error) {
+    return describeFetchFailure(error.cause) || redactUrls(error.message)
+  }
+
+  return redactUrls(getErrorMessage(error))
 }
 
 /**
