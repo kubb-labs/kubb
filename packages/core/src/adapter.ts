@@ -73,7 +73,7 @@ export type Adapter<TOptions extends AdapterType = AdapterType> = {
    * Human-readable adapter identifier (e.g. `'oas'`, `'asyncapi'`).
    */
   name: TOptions['name']
-  meta?: ExtensionMeta<TOptions['name']>
+  meta: ExtensionMeta<TOptions['name']>
   /**
    * The options the adapter was created with, before `setup` applied defaults, as a plugin keeps its
    * own. Kubb Studio merges its overrides onto these, so a default derived from another option, such

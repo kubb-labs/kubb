@@ -85,7 +85,7 @@ export function registerProvided({
   resolver: () => Resolver
   priority?: number
 }): void {
-  if (config.plugins.some((other) => other.name === name)) {
+  if (config.plugins.some((other) => other.meta.name === name)) {
     throw new Diagnostics.Error({
       code: Diagnostics.code.pluginFailed,
       severity: 'error',

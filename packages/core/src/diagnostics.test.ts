@@ -147,8 +147,8 @@ describe('Diagnostics.fromExtension', () => {
   })
 
   it('names an adapter or parser in the message, not in `plugin`, so it is not counted as a failed plugin', () => {
-    const adapter = Diagnostics.fromExtension(new Error('boom'), { kind: 'adapter', extension: { name: 'oas' } })
-    const parser = Diagnostics.fromExtension(new Error('boom'), { kind: 'parser', extension: { name: 'typescript' } })
+    const adapter = Diagnostics.fromExtension(new Error('boom'), { kind: 'adapter', extension: { meta: { name: 'oas' } } })
+    const parser = Diagnostics.fromExtension(new Error('boom'), { kind: 'parser', extension: { meta: { name: 'typescript' } } })
 
     expect(adapter).toMatchObject({ code: 'KUBB_ADAPTER_FAILED', message: 'adapter "oas" crashed: boom' })
     expect(parser).toMatchObject({ code: 'KUBB_PARSER_FAILED', message: 'parser "typescript" crashed: boom' })

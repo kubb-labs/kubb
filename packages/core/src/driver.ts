@@ -229,11 +229,11 @@ export class Driver {
     const { adapter, parsers } = this.config
     if (adapter) {
       assertExtension({ extension: adapter, kind: 'adapter', path: 'adapter' })
-      if (adapter.meta) checkCompatibility(adapter.meta, 'adapter')
+      checkCompatibility(resolveMeta(adapter), 'adapter')
     }
     for (const [index, parser] of parsers.entries()) {
       assertExtension({ extension: parser, kind: 'parser', path: `parsers[${index}]` })
-      if (parser.meta) checkCompatibility(parser.meta, 'parser')
+      checkCompatibility(resolveMeta(parser), 'parser')
     }
 
     // Plugins are keyed by name, so a second entry with the same name would silently replace the first.
@@ -241,9 +241,9 @@ export class Driver {
     const normalized = this.#sortPlugins(
       this.config.plugins.map((rawPlugin, index) => {
         assertExtension({ extension: rawPlugin, kind: 'plugin', path: `plugins[${index}]` })
-        if (rawPlugin.meta) checkCompatibility(rawPlugin.meta)
-
         const meta = resolveMeta(rawPlugin)
+        checkCompatibility(meta)
+
         if (names.has(meta.name)) {
           throw new Diagnostics.Error({
             code: Diagnostics.code.invalidPluginOptions,

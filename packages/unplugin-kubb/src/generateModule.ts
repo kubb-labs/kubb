@@ -86,7 +86,7 @@ export async function generateModule({
       output: { path: '.', barrel: false, format: false, lint: false },
       adapter,
       parsers: [parserTs()],
-      plugins: (config.plugins ?? []).filter((plugin) => plugin.name !== pluginBarrelName).map(toModulePlugin),
+      plugins: (config.plugins ?? []).filter((plugin) => plugin.meta?.name !== pluginBarrelName).map(toModulePlugin),
       storage,
     },
     { hooks },

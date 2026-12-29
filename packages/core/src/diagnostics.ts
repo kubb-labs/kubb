@@ -2,7 +2,7 @@ import { AsyncLocalStorage } from 'node:async_hooks'
 import { formatMs, getErrorChain, getErrorMessage, toError } from '@internals/utils'
 import { type DiagnosticCode, diagnosticCode, docsUrl, explain } from './diagnosticCatalog.ts'
 import { crashCodes, format, serialize } from './formatDiagnostic.ts'
-import type { ExtensionKind, ExtensionNamed } from './extension.ts'
+import type { ExtensionKind, ExtensionMeta } from './extension.ts'
 import type { KubbHooks } from './types.ts'
 import type { Hookable } from './hookable.ts'
 
@@ -350,9 +350,9 @@ export class Diagnostics {
    * kind's `*_FAILED` code and the extension's `meta.issues` link, so the user reports it to the
    * extension's maintainers instead of to Kubb.
    */
-  static fromExtension(error: unknown, { kind, extension }: { kind: ExtensionKind; extension: ExtensionNamed }): ProblemDiagnostic {
+  static fromExtension(error: unknown, { kind, extension }: { kind: ExtensionKind; extension: { meta: ExtensionMeta } }): ProblemDiagnostic {
     const diagnostic = Diagnostics.from(error)
-    const name = extension.meta?.name ?? extension.name
+    const { name, issues } = extension.meta
     // `plugin` feeds the failed-plugin count, so an adapter or parser is named in the message instead.
     const owner = kind === 'plugin' ? { plugin: diagnostic.plugin ?? name } : {}
     // An abort is the user canceling the run, not a crash.
@@ -362,7 +362,6 @@ export class Diagnostics {
       return { ...diagnostic, ...owner }
     }
 
-    const issues = extension.meta?.issues
     return {
       ...diagnostic,
       ...owner,

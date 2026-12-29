@@ -87,6 +87,6 @@ Every factory carries `kind` and `meta`, so a tool can read them without calling
 
 ### Hand-written extensions {#hand-written-extensions}
 
-A plugin, adapter, or parser object written by hand, not returned by a factory, needs a `meta`. An adapter also needs a `name`. Kubb checks `meta.compatibility` only when `meta` is set.
+A plugin, adapter, or parser object written by hand, not returned by a factory, needs a `meta` with a `name`. An adapter also needs a `name` of its own.
 
-- A plugin object with neither `meta` nor `name` fails with [`KUBB_INVALID_PLUGIN_OPTIONS`](/docs/6.x/reference/diagnostics#kubb-invalid-plugin-options).
+- An object without `meta.name` fails with [`KUBB_INVALID_PLUGIN_OPTIONS`](/docs/6.x/reference/diagnostics#kubb-invalid-plugin-options).

@@ -46,23 +46,21 @@ export type ExtensionMeta<TName extends string = string> = {
 }
 
 /**
- * An extension's identity: `meta`, a `name`, or both. `name` is deprecated in favor of `meta.name`.
+ * An extension's identity. Kubb reads `meta.name`, which `defineExtension` copies to `name`.
  */
-export type ExtensionNamed = { name?: string; meta?: ExtensionMeta }
+export type ExtensionNamed = { name?: string; meta: ExtensionMeta }
 
 /**
- * Returns `meta`, or `{ name }` for an extension that only sets the deprecated `name`. Throws `KUBB_INVALID_PLUGIN_OPTIONS` when it has neither.
+ * Returns the `meta` of an extension. Throws `KUBB_INVALID_PLUGIN_OPTIONS` when it has no `meta.name`.
  */
-export function resolveMeta(extension: ExtensionNamed): ExtensionMeta {
-  const { name, meta } = extension
-  if (meta) return meta
-  if (name) return { name }
+export function resolveMeta(extension: { meta?: ExtensionMeta }): ExtensionMeta {
+  if (extension.meta?.name) return extension.meta
 
   const keys = Object.keys(extension)
   throw new Diagnostics.Error({
     code: Diagnostics.code.invalidPluginOptions,
     severity: 'error',
-    message: `An extension has neither \`meta.name\` nor \`name\`. Received keys: ${keys.length ? keys.join(', ') : 'none'}.`,
+    message: `An extension has no \`meta.name\`. Received keys: ${keys.length ? keys.join(', ') : 'none'}.`,
     help: 'Set `meta: { name }` on the extension.',
     location: { kind: 'config' },
   })
@@ -132,7 +130,7 @@ export function checkDependencies({
 }: {
   name: string
   dependencies: Array<PluginName> | ExtensionDependencyRecord | undefined
-  plugins: ReadonlyMap<string, { meta?: ExtensionMeta }>
+  plugins: ReadonlyMap<string, { meta: ExtensionMeta }>
 }): void {
   if (!dependencies || Array.isArray(dependencies)) return
 
@@ -153,7 +151,7 @@ export function checkDependencies({
     }
 
     const range = dependency?.version
-    const version = target.meta?.version
+    const version = target.meta.version
     if (!range || !version || satisfies(version, range, { includePrerelease: true })) continue
 
     throw new Diagnostics.Error({

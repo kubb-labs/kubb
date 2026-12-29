@@ -178,7 +178,7 @@ The options of a plugin, or an extension in the config, cannot work as given:
 - A `plugins`, `parsers`, or `adapter` value that is not an extension, such as `pluginTs` instead of `pluginTs()`.
 - An object from an extension's `setup` that Kubb cannot use: a plugin's [part](/docs/6.x/reference/kit/plugins#plugin-parts) of the wrong type, or anything but `{ options }` from an adapter or a parser.
 - The same plugin twice, or a cycle in plugin `dependencies`.
-- An extension without `meta.name` or `name`.
+- An extension without `meta.name`.
 - A `@kubb/plugin-faker` `dateParser` that cannot format the adapter's `dateType: 'date'` values.
 
 **Fix:** Change what the message names. For file output, remove `group`, use `sdk.mode: 'flat'`, or write to a directory.

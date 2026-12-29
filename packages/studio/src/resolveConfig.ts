@@ -310,7 +310,7 @@ export async function mergePlugins({
   if (!activeDiskPlugins) return resolvePlugins({ plugins: activeStudioPlugins, extensions, root })
 
   const studioEntryByName = new Map(activeStudioPlugins.map((entry) => [pluginNameOf(entry.name), entry] as const))
-  const diskNames = new Set(activeDiskPlugins.map((plugin) => plugin.name))
+  const diskNames = new Set(activeDiskPlugins.map((plugin) => resolveMeta(plugin).name))
 
   // Each plugin is instantiated once, with its final options. Resolving the whole payload first
   // just to read the names would build every overlapping plugin twice and discard the first.
@@ -332,7 +332,7 @@ export async function mergePlugins({
         throw new Diagnostics.Error({
           code: Diagnostics.code.pluginNotFound,
           severity: 'error',
-          message: `Plugin "${diskPlugin.name}" is not an installed @kubb/plugin-* package or Kubb extension, so Studio cannot change its options. Edit it in the config file, or only enable or disable it from Studio.`,
+          message: `Plugin "${resolveMeta(diskPlugin).name}" is not an installed @kubb/plugin-* package or Kubb extension, so Studio cannot change its options. Edit it in the config file, or only enable or disable it from Studio.`,
           cause: toError(cause),
         })
       })
@@ -376,13 +376,14 @@ export function assertOutputPaths({
     const target = targetsOf(plugin).find((resolved) => !diskTargets.has(resolved) && !isPathInside(resolved, base))
     if (!target) continue
 
+    const { name } = resolveMeta(plugin)
     throw new Diagnostics.Error({
       code: Diagnostics.code.pathTraversal,
       severity: 'error',
-      message: `Plugin "${plugin.name}" would write to "${target}", outside the output folder "${base}". Studio can only set an output path inside it.`,
+      message: `Plugin "${name}" would write to "${target}", outside the output folder "${base}". Studio can only set an output path inside it.`,
       help: 'Choose an output path inside the output folder, or set this path in the config file.',
       location: { kind: 'config' },
-      plugin: plugin.name,
+      plugin: name,
     })
   }
 }

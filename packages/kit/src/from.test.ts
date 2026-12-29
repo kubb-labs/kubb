@@ -78,7 +78,7 @@ function fromIn(ctx: FileContext, plugin?: string): Omit<From, 'resolver'> & { r
 }
 
 function provideIn(ctx: FileContext, plugin: string, resolver: () => Resolver, { priority, name = 'types' }: { priority?: number; name?: string } = {}) {
-  const config = { plugins: [{ name: 'plugin-ts' }, { name: 'plugin-zod' }] }
+  const config = { plugins: [{ meta: { name: 'plugin-ts' } }, { meta: { name: 'plugin-zod' } }] }
   registerProvided({ ctx: { plugin: { name: plugin }, memo: ctx.memo, config } as unknown as KubbPluginSetupContext, name, resolver, priority })
 }
 

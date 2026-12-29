@@ -35,13 +35,16 @@ async function setupDriver(plugins: Config['plugins'], hooks = new Hookable<Kubb
 }
 
 describe('resolveMeta', () => {
-  it('returns meta, or { name } for an extension that only sets name', () => {
+  it('returns the meta of an extension', () => {
     expect(resolveMeta({ meta: { name: 'plugin-a' } })).toEqual({ name: 'plugin-a' })
-    expect(resolveMeta({ name: 'plugin-b' })).toEqual({ name: 'plugin-b' })
   })
 
-  it('throws KUBB_INVALID_PLUGIN_OPTIONS when there is neither', () => {
-    expect(() => resolveMeta({})).toThrow(expect.objectContaining({ diagnostic: expect.objectContaining({ code: Diagnostics.code.invalidPluginOptions }) }))
+  it('throws KUBB_INVALID_PLUGIN_OPTIONS for an extension that only sets name', () => {
+    const extension = { name: 'plugin-b' }
+
+    expect(() => resolveMeta(extension as object)).toThrow(
+      expect.objectContaining({ diagnostic: expect.objectContaining({ code: Diagnostics.code.invalidPluginOptions }) }),
+    )
   })
 })
 
@@ -82,7 +85,7 @@ describe('checkCompatibility', () => {
 describe('checkDependencies', () => {
   const plugins = new Map([
     ['plugin-versioned', { meta: { name: 'plugin-versioned', version: '2.1.0' } }],
-    ['plugin-unversioned', {}],
+    ['plugin-unversioned', { meta: { name: 'plugin-unversioned' } }],
   ])
 
   it('ignores the array form, even for a missing plugin', () => {

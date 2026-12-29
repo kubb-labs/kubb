@@ -13,8 +13,11 @@ export function createMockedAdapter<TOptions extends AdapterType = AdapterType>(
     parse?: Adapter<TOptions>['parse']
   } = {},
 ): Adapter<TOptions> {
+  const name = (options.name ?? 'oas') as TOptions['name']
+
   return {
-    name: (options.name ?? 'oas') as TOptions['name'],
+    name,
+    meta: { name },
     options: (options.resolvedOptions ?? {}) as TOptions['resolvedOptions'],
     parse: options.parse ?? (async () => ({ node: ast.factory.createInput(), document: null })),
     validate: async () => {},
@@ -34,6 +37,7 @@ export function createMockedPlugin<TOptions extends PluginType = PluginType>(par
 }): NormalizedPlugin<TOptions> {
   return {
     name: params.name,
+    meta: { name: params.name },
     options: params.options,
     dependencies: params.dependencies,
     hooks: {},

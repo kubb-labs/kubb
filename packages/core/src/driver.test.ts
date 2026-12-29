@@ -32,9 +32,9 @@ function makeDriver(config: Config, hooks = new Hookable<KubbHooks>()): Driver {
 
 describe('Driver#setup', () => {
   test('enforce: pre plugins run before normal and post plugins', async () => {
-    const prePlugin = { name: 'pre', enforce: 'pre' as const, hooks: {} }
-    const normalPlugin = { name: 'normal', hooks: {} }
-    const postPlugin = { name: 'post', enforce: 'post' as const, hooks: {} }
+    const prePlugin = { meta: { name: 'pre' }, enforce: 'pre' as const, hooks: {} }
+    const normalPlugin = { meta: { name: 'normal' }, hooks: {} }
+    const postPlugin = { meta: { name: 'post' }, enforce: 'post' as const, hooks: {} }
 
     // intentionally declared in reverse order to verify sorting
     const driver = makeDriver(makeConfig({ plugins: [postPlugin, normalPlugin, prePlugin] }))
@@ -46,8 +46,8 @@ describe('Driver#setup', () => {
   })
 
   test('setup rejects with a config diagnostic when plugin dependencies form a cycle', async () => {
-    const first = { name: 'first', dependencies: ['second'], hooks: {} }
-    const second = { name: 'second', dependencies: ['first'], hooks: {} }
+    const first = { meta: { name: 'first' }, dependencies: ['second'], hooks: {} }
+    const second = { meta: { name: 'second' }, dependencies: ['first'], hooks: {} }
 
     const driver = makeDriver(makeConfig({ plugins: [first, second] }))
 
@@ -62,8 +62,8 @@ describe('Driver#setup', () => {
       'a duplicate name',
       {
         plugins: [
-          { name: 'dup', hooks: {} },
-          { name: 'dup', hooks: {} },
+          { meta: { name: 'dup' }, hooks: {} },
+          { meta: { name: 'dup' }, hooks: {} },
         ],
       },
       'Plugin "dup" appears twice in `plugins`.',
@@ -87,8 +87,8 @@ describe('Driver#setup', () => {
     const pluginHook = vi.fn(() => void calls.push('plugin'))
     const postPluginHook = vi.fn(() => void calls.push('post-plugin'))
 
-    const plugin = { name: 'order-plugin', hooks: { 'kubb:plugin:start': pluginHook } } as unknown as Plugin
-    const postPlugin = { name: 'order-post-plugin', enforce: 'post' as const, hooks: { 'kubb:plugin:start': postPluginHook } } as unknown as Plugin
+    const plugin = { meta: { name: 'order-plugin' }, hooks: { 'kubb:plugin:start': pluginHook } } as unknown as Plugin
+    const postPlugin = { meta: { name: 'order-post-plugin' }, enforce: 'post' as const, hooks: { 'kubb:plugin:start': postPluginHook } } as unknown as Plugin
 
     const hooks = new Hookable<KubbHooks>()
     const driver = makeDriver(makeConfig({ plugins: [plugin, postPlugin] }), hooks)
@@ -113,7 +113,7 @@ describe('PluginVisitContext diagnostics', () => {
   let driver: Driver
 
   beforeEach(async () => {
-    driver = makeDriver(makeConfig({ plugins: [{ name: 'pluginA', hooks: {} }] }))
+    driver = makeDriver(makeConfig({ plugins: [{ meta: { name: 'pluginA' }, hooks: {} }] }))
     await driver.setup()
   })
 
@@ -223,7 +223,7 @@ describe('Driver#input', () => {
     ['null without an adapter', undefined, null],
   ])('gives setup %s', async (_label, adapter, expected) => {
     const setup = vi.fn()
-    const driver = makeDriver(makeConfig({ adapter, plugins: [{ name: 'reader', setup, hooks: {} }] }))
+    const driver = makeDriver(makeConfig({ adapter, plugins: [{ meta: { name: 'reader' }, setup, hooks: {} }] }))
     await driver.setup()
     await driver.run()
 
@@ -262,7 +262,7 @@ describe('Driver harness', () => {
 describe('Driver visit hooks', () => {
   function visitPlugin(name: string, log: Array<string>, fail?: string): Plugin {
     return {
-      name,
+      meta: { name },
       hooks: {
         'kubb:plugin:visit:start'(ctx) {
           log.push(`${ctx.plugin.name}:start`)
@@ -351,8 +351,8 @@ describe('Driver visit hooks', () => {
     }
 
     it('leaves the time another plugin waits per schema out of a plugin duration', async () => {
-      const slow: Plugin = { name: 'slow', hooks: { 'kubb:plugin:visit:schema': () => wait(20) } }
-      const fast: Plugin = { name: 'fast', hooks: { 'kubb:plugin:visit:schema': () => wait(1) } }
+      const slow: Plugin = { meta: { name: 'slow' }, hooks: { 'kubb:plugin:visit:schema': () => wait(20) } }
+      const fast: Plugin = { meta: { name: 'fast' }, hooks: { 'kubb:plugin:visit:schema': () => wait(1) } }
 
       const { ended, reported } = await runDurations([slow, fast])
 
@@ -364,9 +364,9 @@ describe('Driver visit hooks', () => {
     })
 
     it('adds up the start hook and every visit hook of the plugin', async () => {
-      const other: Plugin = { name: 'other', hooks: { 'kubb:plugin:visit:operation': () => wait(500) } }
+      const other: Plugin = { meta: { name: 'other' }, hooks: { 'kubb:plugin:visit:operation': () => wait(500) } }
       const every: Plugin = {
-        name: 'every',
+        meta: { name: 'every' },
         hooks: {
           'kubb:plugin:start': ({ plugin }) => (plugin.name === 'every' ? wait(1) : undefined),
           'kubb:plugin:visit:start': () => wait(2),
@@ -386,7 +386,7 @@ describe('Driver visit hooks', () => {
 
     it('keeps the time a plugin spent until it failed', async () => {
       const failing: Plugin = {
-        name: 'failing',
+        meta: { name: 'failing' },
         hooks: {
           async 'kubb:plugin:visit:schema'() {
             await wait(3)
@@ -394,7 +394,7 @@ describe('Driver visit hooks', () => {
           },
         },
       }
-      const other: Plugin = { name: 'other', hooks: { 'kubb:plugin:visit:schema': () => wait(20) } }
+      const other: Plugin = { meta: { name: 'other' }, hooks: { 'kubb:plugin:visit:schema': () => wait(20) } }
 
       const { ended, reported } = await runDurations([failing, other])
 
@@ -406,7 +406,10 @@ describe('Driver visit hooks', () => {
     })
 
     it('counts hooks that each take less than the reported precision', async () => {
-      const tiny: Plugin = { name: 'tiny', hooks: { 'kubb:plugin:visit:schema': () => wait(0.004), 'kubb:plugin:visit:operation': () => wait(0.004) } }
+      const tiny: Plugin = {
+        meta: { name: 'tiny' },
+        hooks: { 'kubb:plugin:visit:schema': () => wait(0.004), 'kubb:plugin:visit:operation': () => wait(0.004) },
+      }
 
       const { ended } = await runDurations([tiny])
 
@@ -416,7 +419,7 @@ describe('Driver visit hooks', () => {
 
   it('drops warnings whose code diagnostics.ignore lists, but keeps errors', async () => {
     const reporter: Plugin = {
-      name: 'reporter',
+      meta: { name: 'reporter' },
       hooks: {
         'kubb:plugin:setup'() {
           Diagnostics.report({ code: Diagnostics.code.unsupportedFormat, severity: 'warning', message: 'decimal' })
@@ -438,7 +441,7 @@ describe('Driver bus hooks', () => {
   it('passes each listener of a driver-fired event its own plugin context last', async () => {
     const seen: Array<string> = []
     const listener = (name: string): Plugin => ({
-      name,
+      meta: { name },
       hooks: {
         'kubb:build:start'(...args: Array<unknown>) {
           seen.push((args.at(-1) as PluginVisitContext).plugin.name)
@@ -456,7 +459,7 @@ describe('Driver bus hooks', () => {
   it('passes the own context to a listener of an event another plugin fires', async () => {
     const seen: Array<string> = []
     const emitter: Plugin = {
-      name: 'emitter',
+      meta: { name: 'emitter' },
       hooks: {
         async 'kubb:build:start'(...args: Array<unknown>) {
           await (args.at(-1) as PluginVisitContext).hooks.callHook('kubb:info', { message: 'hi' })
@@ -464,7 +467,7 @@ describe('Driver bus hooks', () => {
       },
     }
     const listener: Plugin = {
-      name: 'listener',
+      meta: { name: 'listener' },
       hooks: {
         'kubb:info'(...args: Array<unknown>) {
           seen.push((args.at(-1) as PluginVisitContext).plugin.name)
@@ -482,7 +485,7 @@ describe('Driver bus hooks', () => {
   it('shares one visit context between bus hooks and the walk', async () => {
     const contexts: Array<unknown> = []
     const plugin: Plugin = {
-      name: 'a',
+      meta: { name: 'a' },
       hooks: {
         'kubb:build:start'(...args: Array<unknown>) {
           contexts.push(args.at(-1))
@@ -509,7 +512,7 @@ describe('Driver bus hooks', () => {
       contexts.add(ctx)
     }
     const plugin: Plugin = {
-      name: 'a',
+      meta: { name: 'a' },
       hooks: {
         'kubb:plugin:visit:start': (ctx) => record('start', ctx),
         'kubb:plugin:visit:schema': (_node, ctx) => record('schema', ctx),
@@ -532,7 +535,7 @@ describe('Driver#memo', () => {
   it('shares a value between plugins for one build and forgets it on dispose', async () => {
     const compute = vi.fn(() => 'shared')
     const makePlugin = (name: string): Plugin => ({
-      name,
+      meta: { name },
       hooks: {
         'kubb:plugin:setup'(ctx) {
           expect(ctx.memo('test:names', compute)).toBe('shared')

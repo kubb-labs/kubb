@@ -122,7 +122,7 @@ describe('FileManager', () => {
       const file = makeFileWithSources('/src/foo.ts', ['const a = 1'])
       const mockParse = vi.fn().mockResolvedValue('// formatted\nconst a = 1')
       const parser = {
-        name: 'ts',
+        meta: { name: 'ts' },
         match: (item: FileNode) => item.extname === '.ts',
         parse: mockParse,
         print: vi.fn().mockReturnValue(''),
@@ -149,7 +149,7 @@ describe('FileManager', () => {
 
         const parse = vi.fn().mockReturnValue('SHOULD NOT RUN')
         const parser = {
-          name: 'ts',
+          meta: { name: 'ts' },
           match: (item: FileNode) => item.extname === '.ts',
           parse,
           print: vi.fn().mockReturnValue(''),
@@ -170,7 +170,7 @@ describe('FileManager', () => {
 
         const copy = vi.fn((file: FileNode, source: string) => ({ ...file, sources: [ast.factory.createSource({ nodes: [ast.factory.createText(source)] })] }))
         const parse = vi.fn().mockReturnValue('parsed')
-        const parser = { name: 'ts', match: (item: FileNode) => item.extname === '.ts', parse, copy, print: vi.fn() }
+        const parser = { meta: { name: 'ts' }, match: (item: FileNode) => item.extname === '.ts', parse, copy, print: vi.fn() }
         const file = ast.factory.createFile({ path: '/src/client.ts', baseName: 'client.ts', copy: template })
 
         expect(await new FileManager().parse(file, { parsers: [parser] })).toBe('parsed')
