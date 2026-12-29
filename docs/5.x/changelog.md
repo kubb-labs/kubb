@@ -25,6 +25,12 @@ outline: 2
 - A template that returns a `FileNode` gets a relative path for an import from `ctx.from()`, as JSX does. ([#5113](https://github.com/kubb-labs/kubb/pull/5113))
 - A generator with `renderer: null` that returns JSX writes its files. Before, it logged a warning and wrote nothing. ([#5113](https://github.com/kubb-labs/kubb/pull/5113))
 
+### @kubb/plugin-barrel
+
+#### Bug Fixes
+
+- A file that exports a value and a type of the same name no longer fails with [`KUBB_BARREL_DUPLICATE_EXPORT`](/docs/5.x/reference/diagnostics#kubb-barrel-duplicate-export). The barrel lists the name once. ([#5116](https://github.com/kubb-labs/kubb/pull/5116))
+
 ### @kubb/renderer-jsx
 
 #### Features
