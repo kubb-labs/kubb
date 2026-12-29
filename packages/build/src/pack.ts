@@ -2,8 +2,8 @@ import { join } from 'node:path'
 import process from 'node:process'
 import { gzipSync } from 'node:zlib'
 import { MAX_BUILD_BYTES } from '@internals/shared'
-import { getErrorMessage, mkdir, mkdtemp, read, rm, writeRaw } from '@internals/utils'
-import { Diagnostics, fsStorage } from '@kubb/core'
+import { getErrorMessage, listAllFiles, mkdir, mkdtemp, read, rm, writeRaw } from '@internals/utils'
+import { Diagnostics } from '@kubb/core'
 import type { InlineConfig } from 'tsdown'
 
 // `fixedExtension` emits the `.mjs`/`.cjs` the manifest names, whatever "type" the host's own package.json sets.
@@ -139,7 +139,7 @@ export async function pack({ files, packageInfo }: { files: BuildFiles; packageI
     )
     const entry = [...sources.keys()].filter((path) => /\.(?:[cm]?[jt]sx?)$/.test(path)).map((path) => join(root, path))
     if (entry.length) await compile({ entry, outDir: dist, dtsTsconfig })
-    const built = await fsStorage().readKeys(dist)
+    const built = await listAllFiles(dist)
     // Only `@kubb/plugin-barrel` produces a `dist/index.*` for `main`, `module`, and `exports['.']` to name.
     const hasBarrel = built.includes('index.mjs') && built.includes('index.cjs')
     const manifest = {

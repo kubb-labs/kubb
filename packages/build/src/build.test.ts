@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path'
 import process from 'node:process'
 import { gunzipSync } from 'node:zlib'
 import { type BuildUploadMetadata, hashOf } from '@internals/shared'
-import { defineExtension, resolveCacheDir } from '@kubb/core'
+import { defineExtension } from '@kubb/core'
 import { createMockedAdapter } from '@kubb/core/mocks'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createBuild } from './build.ts'
@@ -20,8 +20,7 @@ function projectConfig(options: Parameters<typeof makeConfig>[0] = {}) {
   return makeConfig({ ...options, projectRoot })
 }
 afterEach(async () => {
-  for (const root of projectRoots.splice(0))
-    await Promise.all([rm(root, { recursive: true, force: true }), rm(resolveCacheDir(root), { recursive: true, force: true })])
+  for (const root of projectRoots.splice(0)) await rm(root, { recursive: true, force: true })
 })
 
 describe('createBuild', () => {
@@ -112,7 +111,7 @@ describe('createBuild', () => {
     try {
       await createBuild({ ...options, studioUrl: 'https://studio.test', configs: [{ ...config, plugins: [...config.plugins, pluginX] }] }).publish()
     } finally {
-      await Promise.all([rm(projectRoot, { recursive: true, force: true }), rm(resolveCacheDir(projectRoot), { recursive: true, force: true })])
+      await rm(projectRoot, { recursive: true, force: true })
     }
 
     const body = fetchMock.mock.calls[0]![1]!.body as FormData
@@ -135,7 +134,7 @@ describe('createBuild', () => {
         configs: [{ ...config, output: { ...config.output, postGenerate: [rewrite] } }],
       }).publish()
     } finally {
-      await Promise.all([rm(projectRoot, { recursive: true, force: true }), rm(resolveCacheDir(projectRoot), { recursive: true, force: true })])
+      await rm(projectRoot, { recursive: true, force: true })
     }
 
     const body = fetchMock.mock.calls[0]![1]!.body as FormData
@@ -150,7 +149,7 @@ describe('createBuild', () => {
     try {
       await createBuild({ ...options, studioUrl: 'https://studio.test', configs }).publish()
     } finally {
-      await Promise.all([rm(projectRoot, { recursive: true, force: true }), rm(resolveCacheDir(projectRoot), { recursive: true, force: true })])
+      await rm(projectRoot, { recursive: true, force: true })
     }
 
     const body = fetchMock.mock.calls[0]![1]!.body as FormData
@@ -170,7 +169,7 @@ describe('createBuild', () => {
       await expect(createBuild({ ...options, studioUrl: 'https://studio.test', configs }).publish()).rejects.toThrow('Cannot read the spec')
       expect(existsSync(join(projectRoot, 'src/gen/order.ts'))).toBe(true)
     } finally {
-      await Promise.all([rm(projectRoot, { recursive: true, force: true }), rm(resolveCacheDir(projectRoot), { recursive: true, force: true })])
+      await rm(projectRoot, { recursive: true, force: true })
     }
 
     expect(fetchMock).not.toHaveBeenCalled()

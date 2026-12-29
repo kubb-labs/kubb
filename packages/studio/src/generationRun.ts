@@ -1,26 +1,22 @@
-import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { forEachChangedFile, hashOf } from '@internals/shared'
-import { getErrorMessage, isPathInside, mkdtemp, read, rm, toError } from '@internals/utils'
+import { getErrorMessage, isPathInside, listAllFiles, read, readIfExists, toError } from '@internals/utils'
 import {
   Diagnostics,
   checkoutGitInput,
   type Config,
   createLockfile,
   type FileChange,
-  fsStorage,
   getInputKind,
-  memoryStorage,
   type Hookable,
   type KubbHooks,
   type InputKind,
   type ProblemCode,
-  type Storage,
 } from '@kubb/core'
 import { RpcTarget } from 'capnweb'
 import { version as kubbVersion } from '../package.json'
 import { readInstalledExtensions } from './extensions.ts'
-import { generate, type GenerationStore } from './generations.ts'
+import { generate, type GenerationStore, type SourceFiles } from './generations.ts'
 import {
   RunnerMessage,
   type RunnerPermissions,
@@ -86,22 +82,17 @@ export class GenerationRunTarget<TResult = GenerateResult> extends RpcTarget imp
   }
 }
 
-// Paths stay relative to the project root, so inputs still resolve there.
-function stagingStorage({ root, directory }: { root: string; directory: string }): Storage {
-  const storage = fsStorage()
-  const target = (key: string) => {
-    if (!isPathInside(path.resolve(root, key), root)) throw new Error('Output path escapes the project root')
-    const relative = path.relative(root, path.resolve(root, key))
-    return path.join(directory, relative)
-  }
+/**
+ * The files of a run that wrote nothing, as `kubb generate` would have written them: trimmed, ending in one newline,
+ * and without the blank ones. Their hashes then match the files on disk after a run that writes.
+ */
+function asWritten(files: SourceFiles): SourceFiles {
   return {
-    // Named `fs`, since it writes to disk and Kubb runs the output passes only for that name.
-    name: 'fs',
-    readItem: (key) => storage.readItem(target(key)),
-    writeItem: (key, value) => storage.writeItem(target(key), value),
-    removeItem: (key) => storage.removeItem(target(key)),
-    readKeys: (base) => storage.readKeys(base ? target(base) : directory),
-    empty: (base) => (base ? storage.empty(target(base)) : Promise.resolve()),
+    ...files,
+    read: async (relative) => {
+      const text = (await files.read(relative))?.trim()
+      return text ? `${text}\n` : null
+    },
   }
 }
 
@@ -126,18 +117,12 @@ export async function runGeneration({
   const { options, session } = context
   const settled = Promise.withResolvers<void>()
   session.active = { runId: input.run.id, abort: () => controller.abort(new Error('Generation canceled')), settled: settled.promise }
-  let outputRoot: string | undefined
 
   try {
-    if (!mode.permissions.allowWrite && !input.dryRun) outputRoot = await mkdtemp(path.join(tmpdir(), 'kubb-output-'))
-    return await generateRun({ input, mode, root: options.root, outputRoot, signal: controller.signal, context })
+    return await generateRun({ input, mode, root: options.root, signal: controller.signal, context })
   } finally {
-    try {
-      if (outputRoot) await rm(outputRoot, { recursive: true, force: true })
-    } finally {
-      session.active = undefined
-      settled.resolve()
-    }
+    session.active = undefined
+    settled.resolve()
   }
 }
 
@@ -148,7 +133,6 @@ type RunOptions = {
   input: GenerateInput
   mode: GenerationMode
   root: string
-  outputRoot?: string
   signal: AbortSignal
   context: GenerationContext
 }
@@ -198,10 +182,10 @@ async function checkoutManagedInput({ run, studioInput, config }: { run: RunOpti
 }
 
 // The parsed input and its document are kept only for `readInput` and `readDocument`, which need `allowReadInput`.
-async function keepRun({ run, files }: { run: RunOptions; files: Awaited<ReturnType<typeof generate>> }) {
+async function keepRun({ run, config, files }: { run: RunOptions; config: Config; files: Awaited<ReturnType<typeof generate>> }) {
   const { input, mode, context } = run
   const runId = input.run.id
-  const output = await mode.generations.keep({ runId, files, maxSetMb: context.maxSetMb })
+  const output = await mode.generations.keep({ runId, files: config.output.write === false ? asWritten(files) : files, maxSetMb: context.maxSetMb })
   const inputBytes = await mode.generations.keepInput({ runId, input: mode.permissions.allowReadInput ? files.input : null, maxSetMb: context.maxSetMb })
   if (!output.paths.length && Object.keys(output.hashes).length) {
     await context.warn({ message: 'Kept only the hashes of this generation: its output is too large to keep' })
@@ -215,22 +199,22 @@ async function keepRun({ run, files }: { run: RunOptions; files: Awaited<ReturnT
   return output
 }
 
-async function hashFiles(files: Awaited<ReturnType<typeof generate>>): Promise<Record<string, string>> {
-  const entries = await Promise.all(
-    [...files.paths].map(async (relative) => [relative, await files.storage.readItem(path.resolve(files.root, relative))] as const),
-  )
+async function hashFiles(files: SourceFiles): Promise<Record<string, string>> {
+  const entries = await Promise.all([...files.paths].map(async (relative) => [relative, await files.read(relative)] as const))
   return Object.fromEntries(entries.flatMap(([relative, content]) => (content === null ? [] : [[relative, hashOf(content)]])))
 }
 
-function whereWritten(run: RunOptions): string {
-  if (run.input.dryRun) return 'dry run, nothing written'
-  if (run.mode.permissions.allowWrite) return 'written to disk'
-  return 'staged on disk'
+function whereWritten({ dryRun, written }: { dryRun: boolean; written: boolean }): string {
+  if (dryRun) return 'dry run, nothing written'
+  if (written) return 'written to disk'
+  return 'not written to the project'
 }
 
-function describeRun({ run, pluginCount, fromStudio }: { run: RunOptions; pluginCount: number; fromStudio: boolean }): string {
+function describeRun({ run, config, fromStudio }: { run: RunOptions; config: Config; fromStudio: boolean }): string {
+  const pluginCount = config.plugins.length
   const plugins = `${pluginCount} plugin${pluginCount === 1 ? '' : 's'}`
-  return `${plugins}, ${whereWritten(run)}${fromStudio ? ', from a Studio spec' : ''}`
+  const where = whereWritten({ dryRun: Boolean(run.input.dryRun), written: config.output.write !== false })
+  return `${plugins}, ${where}${fromStudio ? ', from a Studio spec' : ''}`
 }
 
 /**
@@ -245,16 +229,15 @@ async function diffWithDisk({
 }: {
   root: string
   config: Config
-  files: Awaited<ReturnType<typeof generate>>
+  files: SourceFiles
   signal: AbortSignal
 }): Promise<Array<FileChange>> {
-  const disk = fsStorage()
-  const lockfile = await createLockfile({ storage: disk, root })
+  const lockfile = await createLockfile({ root })
   const changes: Array<FileChange> = []
   await forEachChangedFile({
     paths: files.paths,
-    readAfter: (relative) => files.storage.readItem(path.resolve(root, relative)),
-    readBefore: (relative) => disk.readItem(path.resolve(root, relative)),
+    readAfter: (relative) => files.read(relative),
+    readBefore: (relative) => readIfExists(path.resolve(root, relative)),
     lockfile,
     onChange: ({ change }) => {
       changes.push(change)
@@ -262,12 +245,12 @@ async function diffWithDisk({
   })
   const outputDir = path.resolve(root, config.output.path)
   if (config.output.clean && isPathInside(outputDir, root)) {
-    for (const key of await disk.readKeys(outputDir)) {
+    for (const key of await listAllFiles(outputDir)) {
       signal.throwIfAborted()
       const relative = path.relative(root, path.resolve(outputDir, key)).replaceAll('\\', '/')
       // `output.clean` empties the whole folder, `node_modules` included, so each file left there counts as deleted.
       if (files.paths.has(relative)) continue
-      const lines = (await disk.readItem(path.resolve(outputDir, key)))?.trimEnd()
+      const lines = (await readIfExists(path.resolve(outputDir, key)))?.trimEnd()
       changes.push({ path: relative, status: 'deleted', additions: 0, deletions: lines ? lines.split('\n').length : 0 })
     }
   }
@@ -295,14 +278,14 @@ function toBuildConfig({
   checkout?: Checkout
   merged: Merged
 }): Config {
-  const { input, root, outputRoot } = run
+  const { input, mode, root } = run
+  const output = mergeOutput({ output: config.output, studio: input.config?.output })
   return {
     ...config,
     root,
     input: checkout?.path ?? studioInput ?? config.input,
-    output: mergeOutput({ output: config.output, studio: input.config?.output }),
-    // A dry run keeps the source Kubb printed, so `kubb-lock.json` matches it as `kubb generate --dry-run` does.
-    storage: input.dryRun ? memoryStorage() : outputRoot ? stagingStorage({ root, directory: outputRoot }) : fsStorage(),
+    // Only a run with `allowWrite` touches the project. A dry run and a run without it keep the text Kubb printed.
+    output: mode.permissions.allowWrite && !input.dryRun ? output : { ...output, write: false },
     plugins: plugins ?? config.plugins,
     adapter,
   }
@@ -370,8 +353,8 @@ async function generateRun(run: RunOptions): Promise<GenerateResult> {
   const files = await build({ run, configs, config, buildConfig, checkout })
   const changes = input.dryRun ? await diffWithDisk({ root, config: buildConfig, files, signal: run.signal }) : undefined
   // A dry run stays out of the kept generations, so the next run still diffs against what was written.
-  const output = input.dryRun ? { hashes: await hashFiles(files) } : await keepRun({ run, files })
-  await context.logCommand('generate', describeRun({ run, pluginCount: buildConfig.plugins.length, fromStudio: studioInput !== undefined }), input.requestedBy)
+  const output = input.dryRun ? { hashes: await hashFiles(files) } : await keepRun({ run, config: buildConfig, files })
+  await context.logCommand('generate', describeRun({ run, config: buildConfig, fromStudio: studioInput !== undefined }), input.requestedBy)
 
   return {
     status: 'success',

@@ -42,17 +42,17 @@ npm install @kubb/studio
 
 Every permission is off by default, and each covers one trust boundary:
 
-| Option            | What it grants                                                                                                                   |
-| ----------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| `allowWrite`      | Generated files are written to the project. Off means the runner writes them to a temporary folder and deletes it after the run. |
-| `allowExec`       | The formatter, the linter, and `output.postGenerate` run as child processes. They run only when `allowWrite` is on too.          |
-| `allowConfigEdit` | Studio may change plugin options in `kubb.config.ts`.                                                                            |
-| `allowAdd`        | Studio may install extensions with `kubb add`, which adds them to `kubb.config.ts`.                                              |
-| `allowUpdate`     | Studio may update installed extensions with `kubb update`. `kubb.config.ts` stays as it is.                                      |
-| `allowRemove`     | Studio may remove extensions with `kubb remove`, which removes them from `kubb.config.ts`.                                       |
-| `allowInputEdit`  | Studio may save the spec it sends and point `input` in `kubb.config.ts` at it.                                                   |
-| `allowRead`       | Studio may read existing output files and the files a generation produced.                                                       |
-| `allowReadInput`  | Studio may read back the parsed spec (the Kubb AST) and the OpenAPI document a run generated from.                               |
+| Option            | What it grants                                                                                                          |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `allowWrite`      | Generated files are written to the project. Off means a run writes nothing to the project.                              |
+| `allowExec`       | The formatter, the linter, and `output.postGenerate` run as child processes. They run only when `allowWrite` is on too. |
+| `allowConfigEdit` | Studio may change plugin options in `kubb.config.ts`.                                                                   |
+| `allowAdd`        | Studio may install extensions with `kubb add`, which adds them to `kubb.config.ts`.                                     |
+| `allowUpdate`     | Studio may update installed extensions with `kubb update`. `kubb.config.ts` stays as it is.                             |
+| `allowRemove`     | Studio may remove extensions with `kubb remove`, which removes them from `kubb.config.ts`.                              |
+| `allowInputEdit`  | Studio may save the spec it sends and point `input` in `kubb.config.ts` at it.                                          |
+| `allowRead`       | Studio may read existing output files and the files a generation produced.                                              |
+| `allowReadInput`  | Studio may read back the parsed spec (the Kubb AST) and the OpenAPI document a run generated from.                      |
 
 ## Serve a local peer
 

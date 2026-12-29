@@ -1,13 +1,13 @@
 import { gunzipSync } from 'node:zlib'
 import { ast } from '@kubb/ast'
-import { type Config, defineExtension, fsStorage, memoryStorage, type Plugin } from '@kubb/core'
+import { type Config, defineExtension, type Plugin } from '@kubb/core'
 import { createMockedAdapter } from '@kubb/core/mocks'
 
 const root = '/project'
 
 /**
  * A project whose one plugin injects `src/gen/pet.ts`, named `plugin-barrel` so a build can resolve its package.
- * It generates in memory unless `projectRoot` names a real folder.
+ * It writes nothing unless `projectRoot` names a real folder.
  */
 export function projectConfig({
   content = 'export const pet = 1',
@@ -30,10 +30,9 @@ export function projectConfig({
   return {
     root: projectRoot ?? root,
     input: 'https://example.com/openapi.json',
-    output: { path: 'src/gen', clean: false },
+    output: { path: 'src/gen', clean: false, write: Boolean(projectRoot) },
     adapter: createMockedAdapter(),
     plugins: [plugin],
-    storage: projectRoot ? fsStorage() : memoryStorage(),
   } as unknown as Config
 }
 

@@ -1,24 +1,13 @@
 import { createHash } from 'node:crypto'
 import { writeFile as writeFileCallback, writeFileSync } from 'node:fs'
-import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises'
 import { createServer, type IncomingHttpHeaders } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { Duplex, PassThrough } from 'node:stream'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import { ast } from '@kubb/ast'
-import {
-  type Adapter,
-  type AdapterParseOptions,
-  checkoutGitInput,
-  type Config,
-  defineExtension,
-  Diagnostics,
-  fsStorage,
-  Hookable,
-  type KubbHooks,
-  type Storage,
-} from '@kubb/core'
+import { type Adapter, type AdapterParseOptions, checkoutGitInput, type Config, defineExtension, Diagnostics, Hookable, type KubbHooks } from '@kubb/core'
 import { createMockedAdapter } from '@kubb/core/mocks'
 import { read } from '@internals/utils'
 import { RpcSession, type RpcStub } from 'capnweb'
@@ -44,6 +33,7 @@ import {
 } from './protocol.ts'
 import type { GenerationRun } from './protocol.ts'
 import { generateRunnerKey, getRunnerPublicKey, verifyRunnerSignature } from './runnerKey.ts'
+import type { CacheStorage } from './cacheStorage.ts'
 import { projectConfig, root } from './testing.ts'
 
 vi.mock('../package.json', () => ({ version: '5.0.0-test' }))
@@ -58,10 +48,10 @@ vi.mock('tinyexec', () => ({ x }))
 // Studio may add a plugin of its own, which the runner imports by package name.
 vi.mock('@kubb/plugin-ts', () => ({ pluginTs: (options: unknown) => ({ meta: { name: 'plugin-ts' }, options }) }))
 
-// Recorded but real, so a run's staging folder can be checked without faking the filesystem.
+// Recorded but real, so a test can make one removal fail.
 vi.mock('node:fs/promises', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:fs/promises')>()
-  return { ...actual, mkdtemp: vi.fn(actual.mkdtemp), rm: vi.fn(actual.rm) }
+  return { ...actual, rm: vi.fn(actual.rm) }
 })
 
 vi.mock('node:fs', async (importOriginal) => {
@@ -69,19 +59,17 @@ vi.mock('node:fs', async (importOriginal) => {
   return { ...actual, writeFile: vi.fn(actual.writeFile) }
 })
 
-// One shared in-memory store stands in for the project on disk, so a test can seed it and watch a run.
-const disk = vi.hoisted(() => ({
-  storage: undefined as Storage | undefined,
-  cache: undefined as Storage | undefined,
-}))
 vi.mock('@kubb/core', async (importOriginal) => {
   const core = await importOriginal<typeof import('@kubb/core')>()
-  return {
-    ...core,
-    checkoutGitInput: vi.fn(core.checkoutGitInput),
-    fsStorage: () => (disk.storage ??= core.memoryStorage()),
-    cacheStorage: vi.fn(() => (disk.cache ??= core.memoryStorage())),
-  }
+  return { ...core, checkoutGitInput: vi.fn(core.checkoutGitInput) }
+})
+
+// The kept generations live in memory, so a test never writes to `node_modules/.cache`.
+const kept = vi.hoisted(() => ({ cache: undefined as CacheStorage | undefined }))
+vi.mock('./cacheStorage.ts', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./cacheStorage.ts')>()
+  const testing = await import('./testing.ts')
+  return { ...actual, cacheStorage: () => (kept.cache ??= testing.memoryCache()) }
 })
 
 const studioUrl = 'https://studio.test'
@@ -94,9 +82,27 @@ afterEach(async () => {
 
 beforeEach(() => {
   vi.clearAllMocks()
-  disk.storage = undefined
-  disk.cache = undefined
+  kept.cache = undefined
 })
+
+async function seed({ projectRoot, files }: { projectRoot: string; files: Record<string, string> }): Promise<void> {
+  for (const [path, value] of Object.entries(files)) {
+    await mkdir(dirname(join(projectRoot, path)), { recursive: true })
+    await writeFile(join(projectRoot, path), value)
+  }
+}
+
+// A real project folder, for a test that reads or writes the output on disk.
+async function makeProject(files: Record<string, string> = {}): Promise<string> {
+  const projectRoot = await mkdtemp(join(tmpdir(), 'kubb-studio-project-'))
+  cleanups.push(() => rm(projectRoot, { recursive: true, force: true }))
+  await seed({ projectRoot, files })
+  return projectRoot
+}
+
+function inProject(projectRoot: string): Pick<ConnectRunnerOptions, 'root' | 'loadConfigs'> {
+  return { root: projectRoot, loadConfigs: async () => [projectConfig({ projectRoot })] }
+}
 
 type Socket = { runner: RunnerApi; token: string; ping: ReturnType<typeof vi.fn>; close: (code: number, reason?: string) => void; closedAt?: number }
 
@@ -906,14 +912,15 @@ describe('generation reports', () => {
   it('refuses an output path from Studio outside the output folder before anything is written', async () => {
     const { hooks, heard } = withHooks()
     const error = heard('kubb:error')
-    const { runner } = await connectStudio({ hooks, permissions: { allowWrite: true } })
-    const output = { path: '../../../home/alice/.ssh/authorized_keys' }
+    const projectRoot = await makeProject()
+    const { runner } = await connectStudio({ ...inProject(projectRoot), hooks, permissions: { allowWrite: true } })
+    const output = { path: '../../outside/authorized_keys' }
 
     await expect(
       runner.startGeneration({ run: { id: 'run-1' }, config: { plugins: [{ name: '@kubb/plugin-ts', options: { output } }] } }).result(),
-    ).rejects.toThrow('Plugin "plugin-ts" would write to "/home/alice/.ssh/authorized_keys", outside the output folder')
+    ).rejects.toThrow(`Plugin "plugin-ts" would write to "${resolve(projectRoot, 'outside/authorized_keys')}", outside the output folder`)
     expect(error).toHaveBeenCalledOnce()
-    expect(disk.storage).toBeUndefined()
+    expect(await readdir(projectRoot)).toStrictEqual([])
   })
 })
 
@@ -927,16 +934,15 @@ describe('a config array', () => {
       return (await runner.readFiles({ run: { id: runId }, paths: ['src/gen/pet.ts'], limit: 10 })).files['src/gen/pet.ts']
     }
 
-    await expect(content('run-1')).resolves.toBe('export const pet = 1')
-    await expect(content('run-2', 1)).resolves.toBe('export const admin = 1')
-    await expect(content('run-3', 'admin')).resolves.toBe('export const admin = 1')
+    await expect(content('run-1')).resolves.toBe('export const pet = 1\n')
+    await expect(content('run-2', 1)).resolves.toBe('export const admin = 1\n')
+    await expect(content('run-3', 'admin')).resolves.toBe('export const admin = 1\n')
   })
 
   it('refuses an entry the file does not have', async () => {
     const { runner } = await connectStudio({ loadConfigs: async () => configs() })
 
     await expect(runner.startGeneration({ run: { id: 'run-1' }, config: { config: 'billing' } }).result()).rejects.toThrow(RunnerMessage.CONFIG_ENTRY_NOT_FOUND)
-    expect(disk.storage).toBeUndefined()
   })
 })
 
@@ -958,8 +964,8 @@ describe('readFiles', () => {
     await run({ runner, runId: 'run-1' })
 
     await expect(runner.readFiles({ run: { id: 'run-1' }, paths: ['../../etc/passwd', 'src/gen/pet.ts'], limit: 10 })).resolves.toStrictEqual({
-      files: { 'src/gen/pet.ts': 'export const pet = 1' },
-      pages: { 'src/gen/pet.ts': { nextCursor: null, totalLines: 1 } },
+      files: { 'src/gen/pet.ts': 'export const pet = 1\n' },
+      pages: { 'src/gen/pet.ts': { nextCursor: null, totalLines: 2 } },
     })
   })
 
@@ -1095,16 +1101,31 @@ describe('readDocument', () => {
 })
 
 describe('kept generations', () => {
-  it('fingerprints every file in the run result, run on the project root', async () => {
+  it('fingerprints every file in the run result, and writes nothing to the project without allowWrite', async () => {
     const { hooks, heard } = withHooks()
     const command = heard('studio:command')
-    const { runner } = await connectStudio({ hooks, permissions: { allowRead: true } })
+    const projectRoot = await makeProject()
+    const { runner } = await connectStudio({ ...inProject(projectRoot), hooks, permissions: { allowRead: true } })
 
     const result = await run({ runner, runId: 'run-1', requestedBy: 'Stijn' })
 
     expect(result.hashes).toStrictEqual({ 'src/gen/pet.ts': expect.stringMatching(/^[0-9a-f]{16}$/) })
-    expect(vi.mocked(mkdtemp)).toHaveBeenCalledWith(expect.stringContaining('kubb-output-'))
-    expect(command).toHaveBeenCalledWith({ command: 'generate', info: '1 plugin, staged on disk', requestedBy: 'Stijn' })
+    expect(await readdir(projectRoot)).toStrictEqual([])
+    expect(command).toHaveBeenCalledWith({ command: 'generate', info: '1 plugin, not written to the project', requestedBy: 'Stijn' })
+  })
+
+  it('writes the output to the project with allowWrite, and fingerprints it the same as a run that wrote nothing', async () => {
+    const { hooks, heard } = withHooks()
+    const command = heard('studio:command')
+    const projectRoot = await makeProject()
+    const unwritten = await connectStudio({ ...inProject(await makeProject()), permissions: { allowRead: true } })
+    const { runner } = await connectStudio({ ...inProject(projectRoot), hooks, permissions: { allowRead: true, allowWrite: true } })
+
+    const result = await run({ runner, runId: 'run-1', requestedBy: 'Stijn' })
+
+    expect(await readFile(join(projectRoot, 'src/gen/pet.ts'), 'utf8')).toBe('export const pet = 1\n')
+    expect(result.hashes).toStrictEqual((await run({ runner: unwritten.runner, runId: 'run-1' })).hashes)
+    expect(command).toHaveBeenCalledWith({ command: 'generate', info: '1 plugin, written to disk', requestedBy: 'Stijn' })
   })
 
   it('reports the Kubb version and the installed Kubb packages of every run', async () => {
@@ -1120,21 +1141,17 @@ describe('kept generations', () => {
 describe('a dry run', () => {
   const sha256 = (text: string) => createHash('sha256').update(text).digest('hex')
 
-  async function seedDisk(files: Record<string, string>) {
-    for (const [path, value] of Object.entries(files)) await fsStorage().writeItem(`${root}/${path}`, value)
-  }
-
   it('writes nothing with allowWrite, and reports what it would change on disk', async () => {
-    await seedDisk({ 'src/gen/pet.ts': 'export const pet = 0\n' })
+    const projectRoot = await makeProject({ 'src/gen/pet.ts': 'export const pet = 0\n' })
     const { hooks, heard } = withHooks()
     const command = heard('studio:command')
-    const { runner } = await connectStudio({ hooks, permissions: { allowWrite: true, allowRead: true } })
+    const { runner } = await connectStudio({ ...inProject(projectRoot), hooks, permissions: { allowWrite: true, allowRead: true } })
 
     const result = await runner.startGeneration({ run: { id: 'run-1' }, config: {}, dryRun: true, requestedBy: 'Stijn' }).result()
 
     expect(result.changes).toStrictEqual([{ path: 'src/gen/pet.ts', status: 'modified', additions: 1, deletions: 1 }])
-    await expect(fsStorage().readItem(`${root}/src/gen/pet.ts`)).resolves.toBe('export const pet = 0\n')
-    expect(vi.mocked(mkdtemp)).not.toHaveBeenCalled()
+    expect(await readFile(join(projectRoot, 'src/gen/pet.ts'), 'utf8')).toBe('export const pet = 0\n')
+    expect(await readdir(projectRoot)).toStrictEqual(['src'])
     expect(command).toHaveBeenCalledWith({ command: 'generate', info: '1 plugin, dry run, nothing written', requestedBy: 'Stijn' })
   })
 
@@ -1157,12 +1174,16 @@ describe('a dry run', () => {
     hooks.hook('kubb:file:processed', ({ source: printed }) => {
       source = printed
     })
-    const { runner } = await connectStudio({ hooks, permissions: { allowWrite: true, allowRead: true } })
+    const projectRoot = await makeProject()
+    const { runner } = await connectStudio({ ...inProject(projectRoot), hooks, permissions: { allowWrite: true, allowRead: true } })
     await runner.startGeneration({ run: { id: 'run-1' }, config: {}, dryRun: true }).result()
     const formatted = 'export const pet = 1;\n'
-    await seedDisk({
-      'src/gen/pet.ts': formatted,
-      'kubb-lock.json': JSON.stringify({ lockfileVersion: 1, files: { 'src/gen/pet.ts': { source: sha256(source), output: sha256(formatted) } } }),
+    await seed({
+      projectRoot,
+      files: {
+        'src/gen/pet.ts': formatted,
+        'kubb-lock.json': JSON.stringify({ lockfileVersion: 1, files: { 'src/gen/pet.ts': { source: sha256(source), output: sha256(formatted) } } }),
+      },
     })
 
     const result = await runner.startGeneration({ run: { id: 'run-2' }, config: {}, dryRun: true }).result()
@@ -1172,10 +1193,14 @@ describe('a dry run', () => {
   })
 
   it('reports a new file as added and, with output.clean, a file it no longer generates as deleted', async () => {
-    await seedDisk({ 'src/gen/old.ts': 'export const old = 1\nexport const older = 2\n', 'src/gen/node_modules/pkg/index.js': 'module.exports = 1\n' })
+    const projectRoot = await makeProject({
+      'src/gen/old.ts': 'export const old = 1\nexport const older = 2\n',
+      'src/gen/node_modules/pkg/index.js': 'module.exports = 1\n',
+    })
     const { runner } = await connectStudio({
+      root: projectRoot,
       permissions: { allowWrite: true, allowRead: true },
-      loadConfigs: async () => [{ ...projectConfig(), output: { path: 'src/gen', clean: true } } as Config],
+      loadConfigs: async () => [{ ...projectConfig({ projectRoot }), output: { path: 'src/gen', clean: true } } as Config],
     })
 
     const result = await runner.startGeneration({ run: { id: 'run-1' }, config: {}, dryRun: true }).result()
@@ -1185,12 +1210,12 @@ describe('a dry run', () => {
       { path: 'src/gen/old.ts', status: 'deleted', additions: 0, deletions: 2 },
       { path: 'src/gen/pet.ts', status: 'added', additions: 1, deletions: 0 },
     ])
-    await expect(fsStorage().readItem(`${root}/src/gen/old.ts`)).resolves.toBe('export const old = 1\nexport const older = 2\n')
+    expect(await readFile(join(projectRoot, 'src/gen/old.ts'), 'utf8')).toBe('export const old = 1\nexport const older = 2\n')
   })
 
   it('reports no change when the file on disk already holds what Kubb generates', async () => {
-    await seedDisk({ 'src/gen/pet.ts': 'export const pet = 1\n' })
-    const { runner } = await connectStudio({ permissions: { allowWrite: true, allowRead: true } })
+    const projectRoot = await makeProject({ 'src/gen/pet.ts': 'export const pet = 1\n' })
+    const { runner } = await connectStudio({ ...inProject(projectRoot), permissions: { allowWrite: true, allowRead: true } })
 
     const result = await runner.startGeneration({ run: { id: 'run-1' }, config: {}, dryRun: true }).result()
 
@@ -1205,16 +1230,11 @@ describe('a dry run', () => {
 })
 
 describe('current disk output', () => {
-  async function seedDisk(files: Record<string, string>) {
-    const storage = fsStorage()
-    for (const [path, value] of Object.entries(files)) await storage.writeItem(`${root}/${path}`, value)
-  }
-
   it('opens the existing output without running the generator or changing the files', async () => {
-    await seedDisk({ 'src/gen/pet.ts': 'on disk\n', 'src/gen/empty.ts': '', 'src/other.ts': 'not output' })
+    const projectRoot = await makeProject({ 'src/gen/pet.ts': 'on disk\n', 'src/gen/empty.ts': '', 'src/other.ts': 'not output' })
     const { hooks, heard } = withHooks()
     const generationStarted = heard('kubb:build:start')
-    const { runner } = await connectStudio({ permissions: { allowRead: true }, hooks })
+    const { runner } = await connectStudio({ ...inProject(projectRoot), permissions: { allowRead: true }, hooks })
     const output = (await runner.connect(info)).config.configs[0]!.disk
 
     expect(output?.files.toSorted()).toStrictEqual(['src/gen/empty.ts', 'src/gen/pet.ts'])
@@ -1222,31 +1242,32 @@ describe('current disk output', () => {
       files: { 'src/gen/pet.ts': 'on disk\n', 'src/gen/empty.ts': '' },
     })
     expect(generationStarted).not.toHaveBeenCalled()
-    await expect(fsStorage().readItem(`${root}/src/gen/pet.ts`)).resolves.toBe('on disk\n')
+    expect(await readFile(join(projectRoot, 'src/gen/pet.ts'), 'utf8')).toBe('on disk\n')
   })
 
   it('keeps the initial output immutable after local edits', async () => {
-    await seedDisk({ 'src/gen/pet.ts': 'first' })
-    const { runner } = await connectStudio({ permissions: { allowRead: true } })
+    const projectRoot = await makeProject({ 'src/gen/pet.ts': 'first' })
+    const { runner } = await connectStudio({ ...inProject(projectRoot), permissions: { allowRead: true } })
     const output = (await runner.connect(info)).config.configs[0]!.disk
-    await seedDisk({ 'src/gen/pet.ts': 'second' })
+    await seed({ projectRoot, files: { 'src/gen/pet.ts': 'second' } })
     await expect(runner.readFiles({ run: { id: output!.run.id }, paths: ['src/gen/pet.ts'] })).resolves.toStrictEqual({
       files: { 'src/gen/pet.ts': 'first' },
     })
   })
 
   it('omits the disk output without read permission', async () => {
-    await seedDisk({ 'src/gen/pet.ts': 'private' })
-    const { runner } = await connectStudio()
+    const projectRoot = await makeProject({ 'src/gen/pet.ts': 'private' })
+    const { runner } = await connectStudio(inProject(projectRoot))
 
     expect((await runner.connect(info)).config.configs[0]!.disk).toBeUndefined()
   })
 
   it('does not list the project when the output path is the root', async () => {
-    await seedDisk({ 'src/gen/pet.ts': 'private' })
+    const projectRoot = await makeProject({ 'src/gen/pet.ts': 'private' })
     const { runner } = await connectStudio({
+      root: projectRoot,
       permissions: { allowRead: true },
-      loadConfigs: async () => [{ ...projectConfig(), output: { path: '.' } }],
+      loadConfigs: async () => [{ ...projectConfig({ projectRoot }), output: { path: '.' } }],
     })
 
     expect((await runner.connect(info)).config.configs[0]!.disk).toBeUndefined()
@@ -1525,16 +1546,20 @@ describe('saveConfig', () => {
   })
 })
 
-describe('staging cleanup', () => {
-  it('frees the generation slot when removing the staging directory fails', async () => {
-    const { runner } = await connectStudio()
-    const realRm = vi.mocked(rm).getMockImplementation()!
-    cleanups.push(async () => void vi.mocked(rm).mockImplementation(realRm))
-    vi.mocked(rm).mockImplementationOnce(async () => {
-      throw new Error('EBUSY')
+describe('checkout cleanup', () => {
+  it('frees the generation slot when removing the git checkout fails', async () => {
+    vi.mocked(checkoutGitInput).mockResolvedValueOnce({
+      path: '/checkout/openapi.yaml',
+      dir: '/checkout',
+      dispose: async () => {
+        throw new Error('EBUSY')
+      },
     })
+    const { runner } = await connectStudio({ connectInfo: { ...info, managed: true } })
 
-    await expect(run({ runner, runId: 'first' })).rejects.toThrow('EBUSY')
+    await expect(
+      runner.startGeneration({ run: { id: 'first' }, config: { input: 'git+https://example.com/api.git#main:openapi.yaml' } }).result(),
+    ).rejects.toThrow('EBUSY')
 
     await expect(run({ runner, runId: 'second' })).resolves.toMatchObject({ status: 'success' })
   })

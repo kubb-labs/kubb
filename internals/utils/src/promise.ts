@@ -127,7 +127,13 @@ export type InParallelOptions<TItem> = {
  *
  * @example
  * ```ts
- * await inParallel({ items: files, limit: 50, run: (file) => storage.writeItem(file.path, file.source) })
+ * await inParallel({
+ *   items: files,
+ *   limit: 50,
+ *   run: async (file) => {
+ *     await write(file.path, file.source)
+ *   },
+ * })
  * ```
  */
 export async function inParallel<TItem>({ items, limit, run }: InParallelOptions<TItem>): Promise<void> {

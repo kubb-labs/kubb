@@ -6,7 +6,6 @@ import { Driver } from './driver.ts'
 import type { Config, KubbHooks } from './types.ts'
 import type { AdapterParseOptions } from './adapter.ts'
 import type { Plugin, PluginVisitContext, PluginVisitor } from './plugin.ts'
-import { memoryStorage } from './storages/memoryStorage.ts'
 import { createHarness, type Harness } from './harness/harness.ts'
 import { Hookable } from './hookable.ts'
 import { checkoutGitInput } from './gitInput.ts'
@@ -17,10 +16,9 @@ function makeConfig(overrides: Partial<Config> = {}): Config {
   return {
     root: '.',
     input: './petStore.yaml',
-    output: { path: './gen' },
+    output: { path: './gen', write: false },
     adapter: createMockedAdapter(),
     plugins: [],
-    storage: memoryStorage(),
     ...overrides,
   }
 }

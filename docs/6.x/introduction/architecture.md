@@ -1,7 +1,7 @@
 ---
 layout: doc
-title: Kubb architecture - Adapters, AST, plugins, and storage
-description: Follow an API spec through Kubb's pipeline, from adapter to AST, plugins, printing, and storage, and see which extension point changes each stage.
+title: Kubb architecture - Adapters, AST, plugins, and output
+description: Follow an API spec through Kubb's pipeline, from adapter to AST, plugins, printing, and writing, and see which extension point changes each stage.
 outline:
   - 2
   - 3
@@ -24,7 +24,7 @@ Kubb runs your spec through one pipeline, and you can replace or extend each sta
 | [AST](#ast)           | Describes schemas and operations neutrally | Schema and operation nodes |
 | [Plugins](#plugins)   | Run templates that pick files to emit      | `FileNode`s                |
 | [Printing](#printing) | Prints each file's nodes                   | Source code                |
-| [Storage](#storage)   | Writes the files                           | Files on disk or in memory |
+| [Writing](#writing)   | Writes the files                           | Files on disk              |
 
 For `GET /pet/{petId}`, `plugin-ts` emits the `Pet` type and `plugin-axios` a `getPetById` function that imports it, as [Generate your first client](/docs/6.x/tutorials/quickstart) shows.
 
@@ -78,7 +78,7 @@ A macro rewrites AST nodes before templates see them, for every plugin when set 
 2. Each plugin's `setup` runs once, in [plugin order](#dependencies).
 3. Kubb walks the AST once, schemas first, passing each node through every plugin's macros and `include`, `exclude`, and `override` filters.
 4. Each plugin's `Operations` templates run, then `kubb:plugin:end` fires.
-5. After `kubb:plugins:end`, Kubb prints every file and storage writes it.
+5. After `kubb:plugins:end`, Kubb prints every file and writes it.
 6. Format, lint, and `postGenerate` run when configured.
 
 [Lifecycle hooks](/docs/6.x/reference/kit/hooks) lists every hook.
@@ -94,15 +94,11 @@ Kubb prints TypeScript and TSX itself. A `.ts`, `.js`, `.tsx`, or `.jsx` file ge
 ::flow-diagram{preset="printing"}
 ::
 
-## Storage {#storage}
+## Writing {#writing}
 
-Storage decides where files go and skips unchanged files.
+Kubb writes each printed file to disk and skips a file whose content did not change.
 
-| Driver            | Writes to                                                                                           |
-| ----------------- | --------------------------------------------------------------------------------------------------- |
-| `fsStorage()`     | Disk. The default.                                                                                  |
-| `memoryStorage()` | A `Map` in memory, for tests                                                                        |
-| Your own          | Any backend implementing the [Storage interface](/docs/6.x/reference/kit/storage#storage-interface) |
+Set [`output.write`](/docs/6.x/reference/configuration#outputwrite) to `false` to write nothing to the project. Each file in the result then holds its printed source as `text`, for a test or for code that sends the output somewhere else.
 
 ## Choose an extension {#choose-an-extension}
 
@@ -115,4 +111,3 @@ Use an existing [plugin](/extensions/kind/plugins) when one fits. Otherwise, bui
 | Macro     | Tag untagged operations          | [Macros](/docs/6.x/how-to/customize#macros)             |
 | Printer   | Print `date` schemas as `Date`   | [Printers](/docs/6.x/how-to/customize#printers)         |
 | Resolver  | Move model files into a folder   | [Resolvers](/docs/6.x/how-to/customize#resolvers)       |
-| Storage   | Write to a remote store          | [Storage](/docs/6.x/reference/kit/storage)              |

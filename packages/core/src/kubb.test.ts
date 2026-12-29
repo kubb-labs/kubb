@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
+import { write } from '@internals/utils'
 import { ast, type OperationNode, type SchemaNode } from '@kubb/ast'
 import { createMockedAdapter } from '@kubb/core/mocks'
 import { afterEach, describe, expect, it, test, vi } from 'vitest'
@@ -11,20 +12,24 @@ import { defineExtension } from './extension.ts'
 import type { Config, KubbHooks, UserConfig } from './types.ts'
 import type { Adapter } from './adapter.ts'
 import type { Filter, Plugin } from './plugin.ts'
-import { fsStorage } from './storages/fsStorage.ts'
-import { memoryStorage } from './storages/memoryStorage.ts'
 import { createHarness, type Harness } from './harness/harness.ts'
 import { Hookable } from './hookable.ts'
 
-function makeConfig(overrides: Partial<Config> = {}): Config {
+// Recorded but real, so a test can tell whether a rebuild wrote a file again.
+vi.mock('@internals/utils', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@internals/utils')>()
+  return { ...actual, write: vi.fn(actual.write) }
+})
+
+// Writes nothing unless a test sets `output.write`, so a build never lands in the repository.
+function makeConfig({ output, ...overrides }: Partial<Config> = {}): Config {
   return {
     root: '.',
     input: './petStore.yaml',
-    output: { path: './gen' },
     adapter: createMockedAdapter(),
     plugins: [],
-    storage: memoryStorage(),
     ...overrides,
+    output: { path: './gen', write: false, ...output },
   }
 }
 
@@ -61,6 +66,19 @@ function makeSchemaPlugin(name: string, onSchema?: (node: SchemaNode) => void): 
       },
     }),
   })()
+}
+
+const roots: Array<string> = []
+
+afterEach(() => {
+  for (const root of roots.splice(0)) fs.rmSync(root, { recursive: true, force: true })
+})
+
+function tempRoot(): string {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'kubb-generate-'))
+  roots.push(root)
+
+  return root
 }
 
 function makeSchemas(count: number, prefix = 'Schema'): Array<SchemaNode> {
@@ -302,21 +320,22 @@ describe('createKubb', () => {
   })
 
   it('keeps the previous output when output.clean is set and the run fails before writing', async () => {
-    const storage = memoryStorage()
-    const outputFile = path.resolve('.', 'gen', 'previous.ts')
-    await storage.writeItem(outputFile, 'export const previous = 1\n')
+    const root = tempRoot()
+    const outputFile = path.join(root, 'gen', 'previous.ts')
+    fs.mkdirSync(path.dirname(outputFile))
+    fs.writeFileSync(outputFile, 'export const previous = 1\n')
     const failingAdapter = createMockedAdapter({
       parse: async () => {
         throw new Error('The spec is not valid')
       },
     })
 
-    const result = await createKubb(makeConfig({ ...config, adapter: failingAdapter, storage, output: { path: './gen', clean: true } }), {
+    const result = await createKubb(makeConfig({ ...config, root, adapter: failingAdapter, output: { path: './gen', clean: true, write: true } }), {
       hooks: new Hookable<KubbHooks>(),
     }).generate()
 
     expect(result.success).toBe(false)
-    expect(await storage.readItem(outputFile)).toBe('export const previous = 1\n')
+    expect(fs.readFileSync(outputFile, 'utf8')).toBe('export const previous = 1\n')
   })
 
   it('returns a failed plugin as one error diagnostic naming the plugin from safeBuild', async () => {
@@ -359,7 +378,6 @@ describe('createKubb', () => {
   })
 
   it.each(['kubb:build:start', 'kubb:plugins:end'] as const)('still writes the other plugins files when a %s listener throws', async (event) => {
-    const storage = memoryStorage()
     const throwing = defineExtension({
       kind: 'plugin',
       meta: { name: 'plugin-throwing' },
@@ -370,7 +388,7 @@ describe('createKubb', () => {
       },
     })()
 
-    const result = await createKubb(makeConfig({ ...config, storage, plugins: [plugin, throwing] as unknown as Array<Plugin> }), {
+    const result = await createKubb(makeConfig({ ...config, plugins: [plugin, throwing] as unknown as Array<Plugin> }), {
       hooks: new Hookable<KubbHooks>(),
     }).generate()
 
@@ -378,7 +396,42 @@ describe('createKubb', () => {
     expect(result.diagnostics.filter(Diagnostics.isProblem).filter((diagnostic) => diagnostic.severity === 'error')).toStrictEqual([
       expect.objectContaining({ code: Diagnostics.code.pluginFailed, plugin: 'plugin-throwing', message: expect.stringContaining('listener crashed') }),
     ])
-    expect(await storage.readKeys()).toContainEqual(expect.stringMatching(/hello\/world\.json$/))
+    expect(result.files.filter((file) => file.text !== undefined).map((file) => file.path)).toContainEqual(expect.stringMatching(/hello\/world\.json$/))
+  })
+
+  it('keeps the printed text of each file when a kubb:build:end listener throws', async () => {
+    const hooks = new Hookable<KubbHooks>()
+    hooks.hook('kubb:build:end', () => {
+      throw new Error('listener crashed')
+    })
+
+    const result = await createKubb(config, { hooks }).generate()
+
+    expect(result.success).toBe(false)
+    expect(result.files.map((generated) => generated.text)).toStrictEqual(['{ "hello": "world" }'])
+  })
+
+  it('keeps no file text in the result or in kubb:generation:end when it writes to disk', async () => {
+    const root = tempRoot()
+    const filePath = path.join(root, 'gen/pet.ts')
+    const writing = defineExtension({
+      kind: 'plugin',
+      meta: { name: 'plugin-writing' },
+      setup: () => ({ files: [makeFile(filePath, 'export const pet = 1')] }),
+    })()
+    const hooks = new Hookable<KubbHooks>()
+    const ended: Array<boolean> = []
+    hooks.hook('kubb:generation:end', ({ files }) => {
+      ended.push(...files.map((generated) => Object.hasOwn(generated, 'text')))
+    })
+
+    const result = await createKubb(makeConfig({ root, output: { path: './gen', write: true }, plugins: [writing] as unknown as Array<Plugin> }), {
+      hooks,
+    }).generate()
+
+    expect(fs.readFileSync(filePath, 'utf8')).toBe('export const pet = 1\n')
+    expect(result.files.map((generated) => Object.hasOwn(generated, 'text'))).toStrictEqual([false])
+    expect(ended).toStrictEqual([false])
   })
 
   it('emits kubb:setup:end after kubb:setup:start when setup fails', async () => {
@@ -529,18 +582,6 @@ describe('Kubb#generate', () => {
     expect(output.document).toBe(document)
   })
 
-  const roots: Array<string> = []
-
-  afterEach(() => {
-    for (const root of roots.splice(0)) fs.rmSync(root, { recursive: true, force: true })
-  })
-
-  const tempRoot = () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'kubb-generate-'))
-    roots.push(root)
-    return root
-  }
-
   const failingAdapter = (): Adapter =>
     createMockedAdapter({
       parse: async () => {
@@ -583,7 +624,7 @@ describe('Kubb#generate', () => {
       if (endStatus) summary = ctx
     })
 
-    const result = await createKubb(makeConfig({ root: tempRoot(), storage: fsStorage() }), { hooks }).generate({
+    const result = await createKubb(makeConfig({ root: tempRoot(), output: { path: './gen', write: true } }), { hooks }).generate({
       processOutput: async () => [diagnostic],
     })
 
@@ -593,30 +634,29 @@ describe('Kubb#generate', () => {
     expect(summary).toStrictEqual({ duration: expect.any(Number), fileCount: 0, failedPlugins: 0, status: 'failed', errors: 1, warnings: 0 })
   })
 
-  it.each([['skips processOutput when the storage keeps the output in memory', memoryStorage, 0]])('%s', async (_name, storage, calls) => {
+  it('skips processOutput when output.write is false', async () => {
     hooks = new Hookable<KubbHooks>()
     const formatStarted = vi.fn()
     hooks.hook('kubb:format:start', formatStarted)
     const processOutput = vi.fn(async () => [])
 
-    const result = await createKubb(makeConfig({ root: tempRoot(), storage: storage(), output: { path: './gen', format: 'prettier' } }), { hooks }).generate({
+    const result = await createKubb(makeConfig({ root: tempRoot(), output: { path: './gen', write: false, format: 'prettier' } }), { hooks }).generate({
       processOutput,
     })
 
     expect(result.success).toBe(true)
-    expect(processOutput).toHaveBeenCalledTimes(calls)
+    expect(processOutput).not.toHaveBeenCalled()
     expect(formatStarted).not.toHaveBeenCalled()
     expect(result.diagnostics).toMatchObject([
-      { code: 'KUBB_OUTPUT_PASSES_SKIPPED', severity: 'warning', message: 'Skipped output.format because storage "memory" does not write to disk.' },
+      { code: 'KUBB_OUTPUT_PASSES_SKIPPED', severity: 'warning', message: 'Skipped output.format because `output.write` is `false`, so no file is on disk.' },
     ])
   })
 
-  it.each([['is named fs without the flag', { name: 'fs' }]])('runs processOutput when a custom storage %s', async (_name, overrides) => {
+  it('runs processOutput when the output is written', async () => {
     hooks = new Hookable<KubbHooks>()
     const processOutput = vi.fn(async () => [])
-    const storage = { ...memoryStorage(), ...overrides }
 
-    const result = await createKubb(makeConfig({ root: tempRoot(), storage, output: { path: './gen', format: 'prettier' } }), { hooks }).generate({
+    const result = await createKubb(makeConfig({ root: tempRoot(), output: { path: './gen', write: true, format: 'prettier' } }), { hooks }).generate({
       processOutput,
     })
 
@@ -700,7 +740,6 @@ describe('Kubb#generate', () => {
     fs.writeFileSync(path.join(root, 'package.json'), '{}')
 
     const filePath = path.join(root, 'gen', 'world.ts')
-    const storage = fsStorage()
 
     const config = (source = `export const hello = 'world'`) => {
       const plugin = defineExtension({
@@ -710,14 +749,13 @@ describe('Kubb#generate', () => {
       })()
 
       // Without an adapter: the mocked one does not list the files it read, so its inputs are never recorded.
-      return makeConfig({ root, output: { path: './gen', format, postGenerate }, storage, adapter: undefined, plugins: [plugin] })
+      return makeConfig({ root, output: { path: './gen', write: true, format, postGenerate }, adapter: undefined, plugins: [plugin] })
     }
     const generate = ({ source, processOutput = async () => [], force, lockfile }: ProjectBuild = {}) =>
       createKubb(config(source), { hooks: new Hookable<KubbHooks>() }).generate({ processOutput, force, lockfile })
 
     return {
       filePath,
-      storage,
       config,
       generate,
       read: () => fs.readFileSync(filePath, { encoding: 'utf-8' }),
@@ -742,11 +780,11 @@ describe('Kubb#generate', () => {
 
     // Long enough that a rewrite would move mtime, which is what the issue reports watchers seeing.
     await delay(10)
-    const writeItem = vi.spyOn(project.storage, 'writeItem')
+    vi.mocked(write).mockClear()
     await project.generate({ processOutput })
 
-    // The lockfile itself still goes through the storage, so scope this to the generated file.
-    expect(writeItem).not.toHaveBeenCalledWith(project.filePath, expect.anything())
+    // The lockfile is written through the same function, so scope this to the generated file.
+    expect(vi.mocked(write)).not.toHaveBeenCalledWith(project.filePath, expect.anything(), expect.anything())
     expect(project.mtime()).toBe(afterFirst)
     expect(project.read()).toBe(formatted)
   })
@@ -795,7 +833,7 @@ describe('Kubb#generate', () => {
   it('records no inputs for an adapter that does not list the files it read', async () => {
     const root = tempRoot()
     fs.writeFileSync(path.join(root, 'package.json'), '{}')
-    const config = makeConfig({ root, input: './openapi.yaml', output: { path: './gen' }, storage: fsStorage(), adapter: createMockedAdapter(), plugins: [] })
+    const config = makeConfig({ root, input: './openapi.yaml', output: { path: './gen', write: true }, adapter: createMockedAdapter(), plugins: [] })
 
     await createKubb(config, { hooks: new Hookable<KubbHooks>() }).generate()
 
@@ -917,9 +955,8 @@ describe('Kubb.generate', () => {
       ({
         root: '/project',
         input: './spec.json',
-        output: { path: './gen' },
+        output: { path: './gen', write: false },
         adapter: createMockedAdapter({ parse }),
-        storage: memoryStorage(),
       }) satisfies UserConfig
     const broken = config(async () => {
       throw new Error('Cannot read the spec')
@@ -938,7 +975,6 @@ describe('Kubb.generate', () => {
       input: './spec.json',
       shared: { path: './gen/common' },
       adapter: createMockedAdapter(),
-      storage: memoryStorage(),
     } as unknown as UserConfig
 
     const [result] = await Array.fromAsync(Kubb.generate([config]))

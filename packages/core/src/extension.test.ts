@@ -6,17 +6,15 @@ import type { PluginType } from './plugin.ts'
 import { Diagnostics } from './diagnostics.ts'
 import { Hookable } from './hookable.ts'
 import { Driver } from './driver.ts'
-import { memoryStorage } from './storages/memoryStorage.ts'
 import type { Config, KubbHooks } from './types.ts'
 
 function makeConfig(overrides: Partial<Config> = {}): Config {
   return {
     root: '.',
     input: './petStore.yaml',
-    output: { path: './gen' },
+    output: { path: './gen', write: false },
     adapter: createMockedAdapter(),
     plugins: [],
-    storage: memoryStorage(),
     ...overrides,
   }
 }

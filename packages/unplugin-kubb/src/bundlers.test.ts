@@ -4,7 +4,7 @@ import path from 'node:path'
 import { createCompiler, resolveConfig } from '@farmfe/core'
 import { ast } from '@kubb/ast'
 import { createMockedAdapter } from '@kubb/core/mocks'
-import { defineExtension, memoryStorage, type Storage, type UserConfig } from '@kubb/core'
+import { defineExtension, type UserConfig } from '@kubb/core'
 import { rspack } from '@rspack/core'
 import { build as esbuild } from 'esbuild'
 import { rolldown } from 'rolldown'
@@ -120,7 +120,7 @@ const bundlers: Array<Bundler> = [
   },
 ]
 
-function createConfig({ root, storage, fail = false }: { root: string; storage: Storage; fail?: boolean }): UserConfig {
+function createConfig({ root, fail = false }: { root: string; fail?: boolean }): UserConfig {
   const plugin = defineExtension({
     kind: 'plugin',
     meta: { name: 'plugin' },
@@ -145,7 +145,6 @@ function createConfig({ root, storage, fail = false }: { root: string; storage: 
     output: { path: './gen' },
     adapter: createMockedAdapter(),
     plugins: [plugin],
-    storage,
   }
 }
 
@@ -164,13 +163,10 @@ describe.each(bundlers)('$name', ({ build }) => {
   })
 
   test('generates the files during a build', async () => {
-    const storage = memoryStorage()
+    await build({ options: { config: createConfig({ root }) }, root, entry })
 
-    await build({ options: { config: createConfig({ root, storage }) }, root, entry })
-
-    const keys = await storage.readKeys()
-    expect(keys).toHaveLength(1)
-    expect(await storage.readItem(keys[0] ?? '')).toContain('export type Pet')
+    expect(await fs.readdir(path.join(root, 'gen'))).toStrictEqual(['pet.ts'])
+    expect(await fs.readFile(path.join(root, 'gen/pet.ts'), 'utf8')).toContain('export type Pet')
   })
 
   test('loads an imported spec as a module of every plugin output', async () => {
@@ -197,13 +193,13 @@ describe.each(bundlers)('$name', ({ build }) => {
     await fs.writeFile(path.join(root, 'pet.openapi.yaml'), 'openapi: 3.0.0\n')
     const importEntry = path.join(root, 'import-other.js')
     await fs.writeFile(importEntry, "export { a_PetValue } from './pet.openapi.yaml'\n")
-    const config: UserConfig = { ...createConfig({ root, storage: memoryStorage() }), input: './other.openapi.yaml' }
+    const config: UserConfig = { ...createConfig({ root }), input: './other.openapi.yaml' }
 
     await expect(build({ options: { config }, root, entry: importEntry })).rejects.toThrow('No Kubb config applies')
   })
 
   test('fails the build when generation fails', async () => {
-    const options = { config: createConfig({ root, storage: memoryStorage(), fail: true }) }
+    const options = { config: createConfig({ root, fail: true }) }
 
     await expect(build({ options, root, entry })).rejects.toThrow('[unplugin-kubb]')
   })

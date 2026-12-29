@@ -5,7 +5,6 @@ import process from 'node:process'
 import { afterEach, describe, expect, it } from 'vitest'
 import { createMockedAdapter } from '../mocks.ts'
 import { Hookable } from '../hookable.ts'
-import { memoryStorage } from '../storages/memoryStorage.ts'
 import type { Config, KubbHooks, KubbCommandStartContext } from '../types.ts'
 import type { Diagnostic } from '../diagnostics.ts'
 import { runOutputPasses } from './runOutputPasses.ts'
@@ -24,7 +23,6 @@ function makeConfig(output: Partial<Config['output']>): Config {
     output: { path: './gen', ...output },
     adapter: createMockedAdapter(),
     plugins: [],
-    storage: memoryStorage(),
   }
 }
 

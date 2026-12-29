@@ -1,5 +1,5 @@
 import { ast, type OperationNode, type SchemaNode } from '@kubb/ast'
-import { type Config, createKubb, Hookable, type KubbHooks, memoryStorage, type Plugin } from '@kubb/core'
+import { type Config, createKubb, Hookable, type KubbHooks, type Plugin } from '@kubb/core'
 import { createMockedAdapter } from '@kubb/core/mocks'
 import { describe, expect, it } from 'vitest'
 import { defineExtension } from './extension.ts'
@@ -10,10 +10,9 @@ async function build({ schemas = [], operations = [] }: { schemas?: Array<Schema
   const config: Config = {
     root: '.',
     input: './petStore.yaml',
-    output: { path: './gen' },
+    output: { path: './gen', write: false },
     adapter: createMockedAdapter({ parse: async () => ({ node: ast.factory.createInput({ schemas, operations }), document: null }) }),
     plugins,
-    storage: memoryStorage(),
   }
   await createKubb(config, { hooks: new Hookable<KubbHooks>() }).build()
 }

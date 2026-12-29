@@ -1,6 +1,5 @@
 import { relative, resolve } from 'node:path'
-import { inParallel, isPathInside, isRecord, toPosixPath } from '@internals/utils'
-import type { Storage } from './storage.ts'
+import { inParallel, isPathInside, isRecord, listAllFiles, readIfExists, toPosixPath, write } from '@internals/utils'
 import { FILE_CONCURRENCY } from './fileManager.ts'
 import { digest, type LockfileInputs } from './lockfileInputs.ts'
 
@@ -11,7 +10,7 @@ export const LOCKFILE_NAME = 'kubb-lock.json'
 
 /**
  * How one generated file looked on either side of the output passes: `source` is the hash of the
- * content Kubb handed to the storage, `output` the hash of what the storage held after the passes.
+ * content Kubb printed, `output` the hash of what the file held after the passes.
  */
 export type LockfileEntry = {
   source: string
@@ -27,7 +26,7 @@ export type LockfileObject = {
   files: Record<string, LockfileEntry>
 }
 
-export type LockfileOptions = { storage: Storage; root: string }
+export type LockfileOptions = { root: string }
 
 const isEntry = (value: unknown): value is LockfileEntry => isRecord(value) && typeof value.source === 'string' && typeof value.output === 'string'
 
@@ -46,10 +45,9 @@ function toLockfile(data: unknown): Pick<LockfileObject, 'files' | 'inputs'> | n
   return { files: pick({ record: data.files, isValid: isEntry }), inputs: pick({ record: data.inputs, isValid: isInputs }) }
 }
 
-// Through the storage, like the write, so a storage that stages its files reads the lockfile it staged.
-async function readLockfile({ storage, path }: { storage: Storage; path: string }): Promise<Pick<LockfileObject, 'files' | 'inputs'> | null> {
+async function readLockfile(path: string): Promise<Pick<LockfileObject, 'files' | 'inputs'> | null> {
   try {
-    const text = await storage.readItem(path)
+    const text = await readIfExists(path)
 
     return text === null ? null : toLockfile(JSON.parse(text))
   } catch {
@@ -67,16 +65,14 @@ export class Lockfile {
    * `false` when no `kubb-lock.json` could be read, so nothing a formatter changed can be recognized.
    */
   readonly exists: boolean
-  readonly #storage: Storage
   readonly #root: string
   readonly #entries: Record<string, LockfileEntry>
   readonly #inputs: Record<string, LockfileInputs>
   readonly #added = new Map<string, string>()
   readonly #matched = new Set<string>()
 
-  constructor({ storage, root, object }: LockfileOptions & { object: Pick<LockfileObject, 'files' | 'inputs'> | null }) {
+  constructor({ root, object }: LockfileOptions & { object: Pick<LockfileObject, 'files' | 'inputs'> | null }) {
     this.exists = object !== null
-    this.#storage = storage
     this.#root = root
     this.#entries = object?.files ?? {}
     this.#inputs = object?.inputs ?? {}
@@ -127,14 +123,14 @@ export class Lockfile {
       items: Object.entries(this.#entries),
       limit: FILE_CONCURRENCY,
       run: async ([key, entry]) => {
-        const stored = await this.#storage.readItem(resolve(this.#root, key))
+        const stored = await readIfExists(resolve(this.#root, key))
         if (stored === null || digest(stored) !== entry.output) stale.push(key)
       },
     })
     if (stale.length > 0) return false
     if (!cleanDir) return true
 
-    return (await this.#storage.readKeys(cleanDir)).every((name) => Object.hasOwn(this.#entries, this.#toKey(resolve(cleanDir, name))))
+    return (await listAllFiles(cleanDir)).every((name) => Object.hasOwn(this.#entries, this.#toKey(resolve(cleanDir, name))))
   }
 
   /**
@@ -154,7 +150,7 @@ export class Lockfile {
         limit: FILE_CONCURRENCY,
         run: async ([key, entry]) => {
           const path = resolve(this.#root, key)
-          const stored = await this.#storage.readItem(path)
+          const stored = await readIfExists(path)
           if (stored !== null && digest(stored) === entry.output) {
             next[key] = entry
             return
@@ -169,7 +165,7 @@ export class Lockfile {
         items: [...this.#added],
         limit: FILE_CONCURRENCY,
         run: async ([key, source]) => {
-          const stored = await this.#storage.readItem(key)
+          const stored = await readIfExists(key)
           if (stored !== null) next[this.#toKey(key)] = { source, output: digest(stored) }
         },
       })
@@ -185,24 +181,22 @@ export class Lockfile {
       if (options) delete inputs[options.name]
       if (options?.inputs) inputs[options.name] = options.inputs
       const object: LockfileObject = { lockfileVersion: LOCKFILE_VERSION, ...(Object.keys(inputs).length > 0 && { inputs }), files }
-      // Through the storage, so a run that stages its files stages the lockfile with them.
-      await this.#storage.writeItem(resolve(this.#root, LOCKFILE_NAME), `${JSON.stringify(object, null, 2)}\n`)
+      await write(resolve(this.#root, LOCKFILE_NAME), `${JSON.stringify(object, null, 2)}\n`)
     } catch {
-      /* the record is an optimization, so a storage failure here must not fail a finished build */
+      /* the record is an optimization, so a failed read or write here must not fail a finished build */
     }
   }
 }
 
 /**
  * Reads `kubb-lock.json` from `root` into a {@link Lockfile}, which starts empty when the file is
- * missing, unreadable, or from another version. `storage` holds the generated files, and the
- * lockfile is read from and written to it.
+ * missing, unreadable, or from another version.
  *
  * @example
  * ```ts
- * const lockfile = await createLockfile({ storage: config.storage, root: config.root })
+ * const lockfile = await createLockfile({ root: config.root })
  * ```
  */
-export async function createLockfile({ storage, root }: LockfileOptions): Promise<Lockfile> {
-  return new Lockfile({ storage, root, object: await readLockfile({ storage, path: resolve(root, LOCKFILE_NAME) }) })
+export async function createLockfile({ root }: LockfileOptions): Promise<Lockfile> {
+  return new Lockfile({ root, object: await readLockfile(resolve(root, LOCKFILE_NAME)) })
 }

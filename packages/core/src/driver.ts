@@ -1,4 +1,4 @@
-import { isRecord, memo as storeMemo, toError } from '@internals/utils'
+import { emptyDir, isRecord, memo as storeMemo, toError } from '@internals/utils'
 import { ast, type FileNode, type InputMeta, type InputNode, type OperationNode, type SchemaNode } from '@kubb/ast'
 import { Diagnostics } from './diagnostics.ts'
 import type { Diagnostic, DiagnosticError, DiagnosticLocation, ProblemDiagnostic } from './diagnostics.ts'
@@ -23,7 +23,7 @@ import type { Lockfile } from './lockfile.ts'
 import type { SharedSchemas } from './detectSharedSchemas.ts'
 import { inputToAdapterSource, parseAdapterSource } from './input.ts'
 
-import type { Config, KubbHooks } from './types.ts'
+import type { Config, GeneratedFile, KubbHooks } from './types.ts'
 import type { Adapter, AdapterSource } from './adapter.ts'
 import { type Harness, resolveHarness } from './harness/harness.ts'
 import type { Hookable } from './hookable.ts'
@@ -464,13 +464,20 @@ export class Driver {
     }
   }
 
+  // One folder at a time, since a shared folder can sit inside the output folder. A run that writes nothing empties nothing.
+  async #clean(): Promise<void> {
+    if (this.config.output.write === false) return
+    for (const cleanPath of this.options.cleanPaths ?? []) await emptyDir(cleanPath)
+  }
+
   /**
    * Runs the full plugin pipeline. Returns the diagnostics collected so far even
    * when an outer hook throws, since the orchestrator preserves partial state by capturing
    * the failure as a {@link Diagnostic} instead of propagating. Each plugin also
-   * contributes a `timing` diagnostic for the run summary.
+   * contributes a `timing` diagnostic for the run summary. `files` are the generated files,
+   * each with its printed `text` when `output.write` is `false`.
    */
-  async run(): Promise<{ diagnostics: Array<Diagnostic> }> {
+  async run(): Promise<{ diagnostics: Array<Diagnostic>; files: Array<GeneratedFile> }> {
     const { hooks, config, fileManager } = this
     const diagnostics: Array<Diagnostic> = []
 
@@ -479,6 +486,8 @@ export class Driver {
     return Diagnostics.scope(
       (diagnostic) => diagnostics.push(diagnostic),
       async () => {
+        // Kept outside the `try`, so a listener that throws after the write does not cost the printed `text`.
+        let generated: Array<GeneratedFile> | undefined
         try {
           this.options.signal?.throwIfAborted()
           const outputRoot = getOutputDir(config)
@@ -530,10 +539,10 @@ export class Driver {
           // Write every generated file once, after post-processing (barrel etc.) has had its
           // chance to add more. Writing mid-generation measured no faster in practice, so a
           // single pass keeps the pipeline simpler.
-          for (const cleanPath of this.options.cleanPaths ?? []) await config.storage.empty(cleanPath)
+          await this.#clean()
 
-          await fileManager.write(fileManager.files, {
-            storage: config.storage,
+          generated = await fileManager.write(fileManager.files, {
+            write: config.output.write !== false,
             lockfile: this.options.lockfile,
             signal: this.options.signal,
             cleaned: this.options.cleanPaths,
@@ -545,11 +554,11 @@ export class Driver {
           const isSettled = await this.#settleAdapter()
           if (isSettled) await hooks.callHook('kubb:build:end', { files: this.fileManager.files, config, outputDir: outputRoot })
 
-          return { diagnostics: Diagnostics.dedupe(this.#withoutIgnored(diagnostics)) }
+          return { diagnostics: Diagnostics.dedupe(this.#withoutIgnored(diagnostics)), files: generated }
         } catch (caughtError) {
           await this.#settleAdapter()
           diagnostics.push(Diagnostics.from(caughtError))
-          return { diagnostics: Diagnostics.dedupe(this.#withoutIgnored(diagnostics)) }
+          return { diagnostics: Diagnostics.dedupe(this.#withoutIgnored(diagnostics)), files: generated ?? fileManager.files }
         }
       },
     )

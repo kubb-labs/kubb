@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { createFileChangeTracker, diffFile, diffOutput, fingerprintFile, readOutputFiles, readOutputFingerprints } from './fileChanges.ts'
-import { type Config, Hookable, type KubbHooks, memoryStorage } from '@kubb/core'
+import { type Config, Hookable, type KubbHooks } from '@kubb/core'
 
 describe('diffOutput', () => {
   it('compares each generated file with disk, and lists the files `clean` would delete', async () => {
@@ -13,14 +13,16 @@ describe('diffOutput', () => {
       await writeFile(join(dir, 'gen/pet.ts'), 'a\nb\nc')
       await writeFile(join(dir, 'gen/tag.ts'), 'same')
       await writeFile(join(dir, 'gen/legacy.ts'), 'old')
-      const storage = memoryStorage()
-      await storage.writeItem(join(dir, 'gen/pet.ts'), 'a\nB\nc\nd')
-      await storage.writeItem(join(dir, 'gen/tag.ts'), 'same')
-      await storage.writeItem(join(dir, 'gen/toy.ts'), 'new')
-      const paths = new Set(['pet.ts', 'tag.ts', 'toy.ts'].map((name) => join(dir, 'gen', name)))
+      const generated = new Map([
+        [join(dir, 'gen/pet.ts'), 'a\nB\nc\nd'],
+        [join(dir, 'gen/tag.ts'), 'same'],
+        [join(dir, 'gen/toy.ts'), 'new'],
+      ])
+      const readAfter = async (filePath: string) => generated.get(filePath) ?? null
+      const paths = new Set(generated.keys())
 
       const previousFiles = await readOutputFiles(join(dir, 'gen'))
-      expect(await diffOutput({ storage, paths, clean: true, previousFiles })).toStrictEqual({
+      expect(await diffOutput({ readAfter, paths, clean: true, previousFiles })).toStrictEqual({
         files: [
           { path: join(dir, 'gen/pet.ts'), status: 'modified', additions: 2, deletions: 1 },
           { path: join(dir, 'gen/toy.ts'), status: 'added', additions: 1, deletions: 0 },
@@ -29,7 +31,7 @@ describe('diffOutput', () => {
         unchanged: 1,
         fromLockfile: 0,
       })
-      expect((await diffOutput({ storage, paths, clean: false, previousFiles })).files.map((file) => file.status)).toStrictEqual(['modified', 'added'])
+      expect((await diffOutput({ readAfter, paths, clean: false, previousFiles })).files.map((file) => file.status)).toStrictEqual(['modified', 'added'])
     } finally {
       await rm(dir, { recursive: true, force: true })
     }
@@ -79,8 +81,7 @@ describe('FileChangeTracker', () => {
     const root = await mkdtemp(join(tmpdir(), 'kubb-tracker-'))
     await mkdir(join(root, 'gen'))
     await writeFile(join(root, 'gen', 'old.ts'), 'export {}\n')
-    const storage = { name: 'fs', readItem: async () => null } as unknown as Config['storage']
-    const config = { root, output: { path: 'gen', clean: true }, storage } as Config
+    const config = { root, output: { path: 'gen', clean: true } } as Config
     const hooks = new Hookable<KubbHooks>()
     const tracker = createFileChangeTracker({ hooks, enabled: true })
     const pet = join(root, 'gen', 'pet.ts')
@@ -92,7 +93,7 @@ describe('FileChangeTracker', () => {
     const generation = tracker.take()
 
     expect(generation?.paths).toStrictEqual(new Set([pet]))
-    expect(await generation?.count({ config, storage })).toMatchObject({ added: 1, deleted: 1, additions: 3, deletions: 1 })
+    expect(await generation?.count({ config, files: [] })).toMatchObject({ added: 1, deleted: 1, additions: 3, deletions: 1 })
     expect(tracker.take()).toBeUndefined()
     await rm(root, { recursive: true, force: true })
   })

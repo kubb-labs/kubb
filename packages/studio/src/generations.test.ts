@@ -1,18 +1,17 @@
 import { ast } from '@kubb/ast'
-import { type Config, memoryStorage, type Plugin } from '@kubb/core'
+import type { Config, Plugin } from '@kubb/core'
 import { defineExtension, defineTemplate } from '@kubb/kit'
 import { createMockedAdapter } from '@kubb/core/mocks'
-import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { hashOf } from '@internals/shared'
 import { createGenerationStore, generate, listDisk, type GenerationStore, type SourceFiles } from './generations.ts'
+import { memoryCache } from './testing.ts'
 
 function sourceFiles(files: Record<string, string>): SourceFiles {
-  const storage = memoryStorage()
-  for (const [path, content] of Object.entries(files)) void storage.writeItem(`/project/${path}`, content)
-  return { storage, root: '/project', paths: new Set(Object.keys(files)) }
+  return { read: async (path) => files[path] ?? null, paths: new Set(Object.keys(files)) }
 }
 
 async function addRun({ store, runId, files }: { store: GenerationStore; runId: string; files: Record<string, string> }) {
@@ -25,7 +24,7 @@ describe('createGenerationStore', () => {
     const pet = ast.factory.createSchema({ type: 'object', name: 'Pet', properties: [] })
     const ref = ast.factory.createSchema({ type: 'ref', name: 'Pet', ref: '#/components/schemas/Pet', schema: pet })
     const input = ast.factory.createInput({ schemas: [pet, ast.factory.createSchema({ type: 'array', name: 'Pets', items: [ref] })] })
-    const store = createGenerationStore({ storage: memoryStorage(), maxCount: 4, maxMb: 10 })
+    const store = createGenerationStore({ storage: memoryCache(), maxCount: 4, maxMb: 10 })
 
     await store.keepInput({ runId: 'run-1', maxSetMb: 1, input })
     const kept = await store.readInput('run-1')
@@ -35,7 +34,7 @@ describe('createGenerationStore', () => {
   })
 
   it('keeps a document, and none when it is missing, circular, or over the size limit', async () => {
-    const store = createGenerationStore({ storage: memoryStorage(), maxCount: 4, maxMb: 10 })
+    const store = createGenerationStore({ storage: memoryCache(), maxCount: 4, maxMb: 10 })
     const document = { openapi: '3.1.0', info: { title: 'Pet store' } }
     const circular: Record<string, unknown> = {}
     circular.self = circular
@@ -49,7 +48,7 @@ describe('createGenerationStore', () => {
   })
 
   it('counts a kept input toward the size limit and drops it with its run', async () => {
-    const store = createGenerationStore({ storage: memoryStorage(), maxCount: 4, maxMb: 100 / (1024 * 1024) })
+    const store = createGenerationStore({ storage: memoryCache(), maxCount: 4, maxMb: 100 / (1024 * 1024) })
     const inputBytes = await store.keepInput({
       maxSetMb: 1,
       runId: 'run-1',
@@ -64,7 +63,7 @@ describe('createGenerationStore', () => {
   })
 
   it('removes the files of an entry an older runner indexed by jobId, and keeps the entries around a malformed one', async () => {
-    const storage = memoryStorage()
+    const storage = memoryCache()
     const older = createGenerationStore({ storage, maxCount: 4, maxMb: 10 })
     await addRun({ store: older, runId: 'old-1', files: { 'a.ts': 'one' } })
     await addRun({ store: older, runId: 'run-1', files: { 'b.ts': 'two' } })
@@ -83,7 +82,7 @@ describe('createGenerationStore', () => {
   })
 
   it('reads a generation back by its run id only, including after a restart', async () => {
-    const storage = memoryStorage()
+    const storage = memoryCache()
     await addRun({ store: createGenerationStore({ storage, maxCount: 4, maxMb: 10 }), runId: 'run-1', files: { 'a.ts': 'one' } })
 
     const restarted = createGenerationStore({ storage, maxCount: 4, maxMb: 10 })
@@ -95,7 +94,7 @@ describe('createGenerationStore', () => {
   })
 
   it('hashes the exact stored bytes, including leading and trailing whitespace', async () => {
-    const store = createGenerationStore({ storage: memoryStorage(), maxCount: 4, maxMb: 10 })
+    const store = createGenerationStore({ storage: memoryCache(), maxCount: 4, maxMb: 10 })
     const output = await store.keep({ runId: 'run-1', files: sourceFiles({ 'a.ts': '\nexport const a = 1' }), maxSetMb: 1 })
     const disk = await store.keep({ runId: 'run-2', files: sourceFiles({ 'a.ts': 'export const a = 1\n' }), maxSetMb: 1 })
 
@@ -104,7 +103,7 @@ describe('createGenerationStore', () => {
   })
 
   it('pages through a file split on any line ending until nextCursor is null', async () => {
-    const store = createGenerationStore({ storage: memoryStorage(), maxCount: 4, maxMb: 10 })
+    const store = createGenerationStore({ storage: memoryCache(), maxCount: 4, maxMb: 10 })
     await addRun({ store, runId: 'run-1', files: { 'a.ts': 'l0\r\nl1\rl2\nl3\nl4' } })
     const generation = (await store.get('run-1'))!
 
@@ -123,7 +122,7 @@ describe('createGenerationStore', () => {
   })
 
   it('keeps both of two generations added at the same time', async () => {
-    const store = createGenerationStore({ storage: memoryStorage(), maxCount: 8, maxMb: 10 })
+    const store = createGenerationStore({ storage: memoryCache(), maxCount: 8, maxMb: 10 })
     const [first, second] = await Promise.all(['run-1', 'run-2'].map((runId) => store.keep({ runId, files: sourceFiles({ 'a.ts': runId }), maxSetMb: 1 })))
 
     await Promise.all([store.add({ runId: 'run-1', output: first! }), store.add({ runId: 'run-2', output: second! })])
@@ -133,11 +132,11 @@ describe('createGenerationStore', () => {
   })
 
   it('keeps the index whole when an add lands while keepInitial reuses an entry', async () => {
-    const base = memoryStorage()
+    const base = memoryCache()
     let onEmpty: (() => void) | undefined
     const storage = {
       ...base,
-      async empty(prefix?: string) {
+      async empty(prefix: string) {
         const callback = onEmpty
         onEmpty = undefined
         callback?.()
@@ -160,11 +159,11 @@ describe('createGenerationStore', () => {
     expect(reused.runId).toBe(first.runId)
     // The later add wins, and the index still points at files that exist.
     expect((await store.get('run-b'))?.runId).toBe('run-b')
-    expect((await storage.readKeys()).some((key) => key.endsWith('b.ts'))).toBe(true)
+    expect(storage.keys().some((key) => key.endsWith('b.ts'))).toBe(true)
   })
 
   it('keeps an entry an add committed while a slower index read was still waiting', async () => {
-    const base = memoryStorage()
+    const base = memoryCache()
     const slow = Promise.withResolvers<void>()
     let first = true
     const storage = {
@@ -191,19 +190,19 @@ describe('createGenerationStore', () => {
   })
 
   it('drops the oldest past the count, and their files with them', async () => {
-    const storage = memoryStorage()
+    const storage = memoryCache()
     const store = createGenerationStore({ storage, maxCount: 2, maxMb: 10 })
     for (const runId of ['run-1', 'run-2', 'run-3']) await addRun({ store, runId, files: { 'a.ts': runId } })
 
     expect(await store.get('run-1')).toBeUndefined()
     expect((await store.get('run-3'))?.runId).toBe('run-3')
-    expect((await storage.readKeys()).filter((key) => key.endsWith('a.ts'))).toHaveLength(2)
+    expect(storage.keys().filter((key) => key.endsWith('a.ts'))).toHaveLength(2)
   })
 })
 
 describe('generate', () => {
   // Records where the build places each schema file.
-  function makeConfig(name: string, placed: Array<string>): Config {
+  function makeConfig({ root, name, placed }: { root: string; name: string; placed: Array<string> }): Config {
     const types = defineExtension({
       kind: 'plugin',
       meta: { name: 'types' },
@@ -225,26 +224,30 @@ describe('generate', () => {
     const schemas = [ast.factory.createSchema({ type: 'string', name: 'Name' }), ast.factory.createSchema({ type: 'string', name })]
 
     return {
-      root: '/project',
+      root,
       input: './spec.json',
       output: { path: `./gen/${name}`, clean: true },
       shared: { path: './gen/common' },
       adapter: createMockedAdapter({ parse: async () => ({ node: ast.factory.createInput({ schemas }), document: null }) }),
       plugins: [types],
-      storage: memoryStorage(),
     }
   }
 
   it('places a schema the other entries of the config file define too under shared.path, and keeps what they wrote there', async () => {
-    const placed: Array<string> = []
-    const animals = makeConfig('Animal', placed)
-    const fruits = makeConfig('Fruit', [])
-    await animals.storage.writeItem('/project/gen/common/types/fruit.ts', 'kept')
+    const root = await mkdtemp(path.join(tmpdir(), 'kubb-shared-path-'))
+    try {
+      const placed: Array<string> = []
+      const kept = path.join(root, 'gen/common/types/fruit.ts')
+      await mkdir(path.dirname(kept), { recursive: true })
+      await writeFile(kept, 'kept')
 
-    await generate({ configs: [animals, fruits], allowExec: false })
+      await generate({ configs: [makeConfig({ root, name: 'Animal', placed }), makeConfig({ root, name: 'Fruit', placed: [] })], allowExec: false })
 
-    expect(placed).toStrictEqual(['/project/gen/common/types/name.ts', '/project/gen/Animal/types/animal.ts'])
-    expect(await animals.storage.readItem('/project/gen/common/types/fruit.ts')).toBe('kept')
+      expect(placed).toStrictEqual([path.join(root, 'gen/common/types/name.ts'), path.join(root, 'gen/Animal/types/animal.ts')])
+      expect(await readFile(kept, 'utf8')).toBe('kept')
+    } finally {
+      await rm(root, { recursive: true, force: true })
+    }
   })
 })
 
@@ -266,7 +269,6 @@ describe('generate code index input positions', () => {
           locate: () => ({ start: 0, end: 1 }),
         }),
         plugins: [pet],
-        storage: memoryStorage(),
       })
 
       const inside = await generate({ configs: [config('./spec.yaml')], allowExec: false, codeIndex: true })

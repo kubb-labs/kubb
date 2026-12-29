@@ -65,9 +65,9 @@ export const pluginExample = defineExtension({
 
 ## What is in the box
 
-`defineExtension` wraps a plugin or an adapter into the shape the build engine expects. Set `kind` to `'plugin'` or `'adapter'`. `defineTemplate` and `createResolver` wrap a template or a resolver. `defineStorage` is the matching factory for a custom storage backend.
+`defineExtension` wraps a plugin or an adapter into the shape the build engine expects. Set `kind` to `'plugin'` or `'adapter'`. `defineTemplate` and `createResolver` wrap a template or a resolver.
 
-`ast.factory` holds the node builders a template calls to construct the file, schema, and operation nodes it returns. `Diagnostics` is the structured error a plugin throws to report a problem with a location and a fix suggestion, and `memoryStorage` and `fsStorage` are the built-in storage backends, useful in tests and custom configs.
+`ast.factory` holds the node builders a template calls to construct the file, schema, and operation nodes it returns. `Diagnostics` is the structured error a plugin throws to report a problem with a location and a fix suggestion.
 
 `macroDedupeUnion`, `macroDiscriminatorEnum`, and `macroEnumName` are the built-in macro presets. `macroDedupeUnion` is a macro. `macroDiscriminatorEnum({ … })` and `macroEnumName({ … })` take options and return one. Pass a macro to `ast.macro.apply`, or return it in the `macros` of a plugin's `setup`. Build a custom macro with `ast.defineMacro` instead.
 

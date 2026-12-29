@@ -1,8 +1,8 @@
-import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, rm, symlink, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import { afterAll, beforeAll, describe, expect, it, test } from 'vitest'
-import { isPathInside, isRealPathInside, listFiles, read, readIfExists, toPosixPath, write, writeRaw } from './fs.ts'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, test, vi } from 'vitest'
+import { emptyDir, isPathInside, isRealPathInside, listAllFiles, listFiles, read, readIfExists, toPosixPath, write, writeRaw } from './fs.ts'
 
 const rwTestDir = path.join(os.tmpdir(), 'kubb-test-read-write')
 const rwFilePath = path.join(rwTestDir, 'helloWorld.js')
@@ -84,6 +84,65 @@ describe('listFiles', () => {
     await writeRaw(path.join(directory, '.kubb', 'fetch.ts'), '')
     const files = await Array.fromAsync(listFiles(directory, { dot: true }))
     expect(files.toSorted()).toStrictEqual(['.hidden', '.kubb/fetch.ts', 'nested/output.ts'])
+  })
+})
+
+describe('listAllFiles', () => {
+  let directory: string
+
+  beforeEach(async () => {
+    directory = await mkdtemp(path.join(os.tmpdir(), 'kubb-test-list-all-'))
+  })
+
+  afterEach(async () => {
+    await rm(directory, { recursive: true, force: true })
+  })
+
+  it('lists hidden files too, since output.clean deletes them', async () => {
+    await writeRaw(path.join(directory, 'gen', 'pet.ts'), 'export {}')
+    await writeRaw(path.join(directory, 'gen', '.kubb', 'fetch.ts'), 'export {}')
+
+    expect((await listAllFiles(path.join(directory, 'gen'))).toSorted()).toStrictEqual(['.kubb/fetch.ts', 'pet.ts'])
+  })
+
+  it('returns an empty list for a directory that does not exist', async () => {
+    expect(await listAllFiles(path.join(directory, 'missing'))).toStrictEqual([])
+  })
+})
+
+describe('emptyDir', () => {
+  let directory: string
+
+  beforeEach(async () => {
+    directory = await mkdtemp(path.join(os.tmpdir(), 'kubb-test-empty-dir-'))
+  })
+
+  afterEach(async () => {
+    await rm(directory, { recursive: true, force: true })
+  })
+
+  it('moves the directory aside and deletes it in the background', async () => {
+    await writeRaw(path.join(directory, 'gen', 'a.ts'), 'const a = 1')
+
+    await emptyDir(path.join(directory, 'gen'))
+
+    expect(await readIfExists(path.join(directory, 'gen', 'a.ts'))).toBeNull()
+    await vi.waitFor(async () => expect(await readdir(directory)).toStrictEqual([]))
+  })
+
+  it('removes trash a previous run left behind', async () => {
+    await writeRaw(path.join(directory, '.gen.kubb-old-1-1', 'stale.ts'), 'const s = 1')
+    await writeRaw(path.join(directory, 'gen', 'a.ts'), 'const a = 1')
+
+    await emptyDir(path.join(directory, 'gen'))
+
+    await vi.waitFor(async () => expect(await readdir(directory)).toStrictEqual([]))
+  })
+
+  it('does nothing for a directory that does not exist', async () => {
+    await emptyDir(path.join(directory, 'missing'))
+
+    expect(await readdir(directory)).toStrictEqual([])
   })
 })
 

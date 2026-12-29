@@ -1,5 +1,5 @@
 import { existsSync, readFile, readFileSync, writeFile } from 'node:fs'
-import { access, glob as globNode, lstat, mkdir, readdir, realpath } from 'node:fs/promises'
+import { access, glob as globNode, lstat, mkdir, readdir, realpath, rename, rm } from 'node:fs/promises'
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { runtime } from './runtime.ts'
 
@@ -188,6 +188,45 @@ export async function* listFiles(directory: string, { dot = false }: { dot?: boo
 }
 
 /**
+ * Every regular file below `directory` as a relative POSIX path, hidden files included. Empty when the directory does
+ * not exist.
+ *
+ * @example
+ * ```ts
+ * await listAllFiles('./src/gen') // ['.kubb/fetch.ts', 'pet.ts']
+ * ```
+ */
+export function listAllFiles(directory: string): Promise<Array<string>> {
+  return Array.fromAsync(listFiles(directory, { dot: true })).catch(() => [])
+}
+
+/**
+ * Deletes `directory` and everything in it. The directory is renamed first, which is near instant, so the slow
+ * recursive delete of a large folder runs in the background instead of before the next write. Falls back to deleting
+ * in place when the rename fails (missing directory, Windows file locks).
+ *
+ * @example
+ * ```ts
+ * await emptyDir('./src/gen')
+ * ```
+ */
+export async function emptyDir(directory: string): Promise<void> {
+  const dir = resolve(directory)
+  const parent = dirname(dir)
+  const prefix = `.${basename(dir)}.kubb-old-`
+  try {
+    await rename(dir, join(parent, `${prefix}${process.pid}-${Date.now()}`))
+  } catch {
+    await rm(dir, { recursive: true, force: true })
+    return
+  }
+  // Deletes this run's trash plus any a killed or failed earlier run left behind, so a failed
+  // delete is retried next run instead of lingering.
+  const trash = (await readdir(parent)).filter((name) => name.startsWith(prefix))
+  void Promise.all(trash.map((name) => rm(join(parent, name), { recursive: true, force: true }))).catch(() => {})
+}
+
+/**
  * Converts a filesystem path to use POSIX (`/`) separators.
  *
  * Most of the codebase compares and composes paths as strings (prefix matching, joining for
@@ -256,11 +295,4 @@ async function realPath(target: string): Promise<string | undefined> {
 export async function isRealPathInside({ target, base }: { target: string; base: string }): Promise<boolean> {
   const [real, realBase] = await Promise.all([realPath(target), realPath(base)])
   return real !== undefined && realBase !== undefined && isPathInside(real, realBase)
-}
-
-/**
- * Whether `storage` writes to disk, which Kubb knows only for a storage named `'fs'`.
- */
-export function writesToDisk(storage: { name: string }): boolean {
-  return storage.name === 'fs'
 }

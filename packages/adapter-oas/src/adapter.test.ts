@@ -1,5 +1,5 @@
 import path from 'node:path'
-import { createKubb, memoryStorage } from '@kubb/core'
+import { createKubb } from '@kubb/core'
 import { ast, createHarness, defineExtension, defineMacro, defineTemplate, type Diagnostic, Diagnostics } from '@kubb/kit'
 import { describe, expect, it, vi } from 'vitest'
 import { adapterOas } from './adapter.ts'
@@ -291,7 +291,7 @@ describe('adapterOas macros', () => {
         }),
       })(),
     )
-    const { diagnostics } = await createKubb({ input: spec, output: { path: './gen' }, storage: memoryStorage(), adapter, plugins }).safeBuild()
+    const { diagnostics } = await createKubb({ input: spec, output: { path: './gen', write: false }, adapter, plugins }).safeBuild()
 
     expect(Diagnostics.hasError(diagnostics)).toBe(false)
     return seen
@@ -329,7 +329,7 @@ describe('adapterOas macros', () => {
     })()
     const adapter = adapterOas({ macros: [macroOperationIdCasing] })
 
-    const { diagnostics } = await createKubb({ input: spec, output: { path: './gen' }, storage: memoryStorage(), adapter, plugins: [plugin] }).safeBuild()
+    const { diagnostics } = await createKubb({ input: spec, output: { path: './gen', write: false }, adapter, plugins: [plugin] }).safeBuild()
 
     expect(Diagnostics.hasError(diagnostics)).toBe(false)
     expect(seen).toStrictEqual(['get_api-doc-documentNameSuffix', 'listPetsSuffix'])
