@@ -15,7 +15,7 @@ outline: 2
 
 #### Breaking Changes
 
-- Parsers are removed, and so is `@kubb/parser-ts`. Kubb prints `.ts`, `.js`, `.tsx` and `.jsx` files itself. Move `parserTs({ extension })` to [`output.extension`](/docs/5.x/reference/configuration#outputextension). A config that still sets `parsers` fails with `KUBB_INVALID_CONFIG`. See [Removed: parsers](/docs/5.x/reference/deprecations#removed-parsers). ([#5119](https://github.com/kubb-labs/kubb/pull/5119))
+- Kubb prints `.ts`, `.js`, `.tsx` and `.jsx` files itself, so parsers are deprecated. `parsers: [parserTs()]` and `@kubb/parser-ts` still work until Kubb v6: Kubb reads their `extension` as [`output.extension`](/docs/5.x/reference/configuration#outputextension) and reports `KUBB_DEPRECATED`. Custom parsers defined with `kind: 'parser'` no longer run. See [Deprecated: parsers](/docs/5.x/reference/deprecations#removed-parsers). ([#5119](https://github.com/kubb-labs/kubb/pull/5119))
 
 ## v5.45.1 — Dec 29, 2026
 
@@ -62,7 +62,7 @@ outline: 2
 - Add `assertTree(node)` to check the tree an adapter returns, such as for a ref to a missing schema. See [Test an adapter](/docs/5.x/reference/kit/adapters#test-an-adapter). ([#5073](https://github.com/kubb-labs/kubb/pull/5073))
 - Add `snapshotTree(node)` to turn that tree into a short object for a snapshot test. ([#5073](https://github.com/kubb-labs/kubb/pull/5073))
 - Write an adapter with only `match` and `parse` (experimental). Kubb reads the spec and bundles its `$ref`s. See [Adapter definition](/docs/5.x/reference/kit/adapters#adapter-definition). ([#5076](https://github.com/kubb-labs/kubb/pull/5076))
-- Define a parser with `setup`, `match`, `parse` and `print` directly on `defineExtension`, like a plugin and an adapter. This replaces `build` and `defineParser`: move what `build` returned to the definition. `match` replaces `extNames`. Parsers are now removed; see [Removed: parsers](/docs/5.x/reference/deprecations#removed-parsers). ([#5077](https://github.com/kubb-labs/kubb/pull/5077))
+- Define a parser with `setup`, `match`, `parse` and `print` directly on `defineExtension`, like a plugin and an adapter. This replaces `build` and `defineParser`: move what `build` returned to the definition. `match` replaces `extNames`. Parsers are now deprecated; see [Deprecated: parsers](/docs/5.x/reference/deprecations#removed-parsers). ([#5077](https://github.com/kubb-labs/kubb/pull/5077))
 - Add `defineStorage` and `definePrinter`, named like `defineExtension`. They replace `createStorage` and `createPrinter`, which still work until v6. ([#5077](https://github.com/kubb-labs/kubb/pull/5077))
 - Type an adapter with `AdapterType`, like `PluginType` for a plugin. It replaces `AdapterFactoryOptions`, which is deprecated. ([#5076](https://github.com/kubb-labs/kubb/pull/5076))
 - An adapter or a parser defined with `build`, `createAdapter` or `defineParser` still works until v6. Each build then reports one [`KUBB_DEPRECATED`](/docs/5.x/reference/diagnostics#kubb-deprecated) warning for it. See [Deprecations](/docs/5.x/reference/deprecations#kubb-core). ([#5104](https://github.com/kubb-labs/kubb/pull/5104))

@@ -10,6 +10,7 @@ import type { Lockfile } from './lockfile.ts'
 import type { Hookable } from './hookable.ts'
 import type { Config, KubbFileProcessingUpdate, KubbHooks } from './types.ts'
 import { getOutputDir, getSharedDir } from './outputPaths.ts'
+import { type DeprecatedParsers, parsersExtension } from './deprecated.ts'
 
 function outputRoots(config: Config): Array<string> {
   const sharedDir = getSharedDir(config)
@@ -24,6 +25,12 @@ export type ParseOptions = {
    * The extension written on relative specifiers, per file extension. See `output.extension`.
    */
   extension?: typescript.ImportExtension
+  /**
+   * Parsers from `@kubb/parser-ts`. Only their `extension` option is read, and `extension` overrides it.
+   *
+   * @deprecated Pass `extension` instead. Removed in Kubb v6.
+   */
+  parsers?: DeprecatedParsers
 }
 
 export type WriteOptions = ParseOptions & {
@@ -321,7 +328,8 @@ export class FileManager {
   /**
    * Converts a file's AST sources (or its `copy` source) into the final on-disk string.
    */
-  async parse(file: FileNode, options: ParseOptions = {}): Promise<string> {
+  async parse(file: FileNode, { extension, parsers }: ParseOptions = {}): Promise<string> {
+    const options = { extension: extension ?? parsersExtension(parsers) }
     if (file.copy) {
       return parseCopy(file, options)
     }

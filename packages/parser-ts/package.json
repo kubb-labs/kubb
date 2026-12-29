@@ -1,0 +1,79 @@
+{
+  "name": "@kubb/parser-ts",
+  "version": "5.45.1",
+  "description": "Deprecated. Kubb prints TypeScript and TSX itself. Kept so configs and tests that import parserTs keep working until Kubb v6.",
+  "keywords": [
+    "codegen",
+    "kubb",
+    "meta-framework",
+    "parser",
+    "tsx",
+    "typescript"
+  ],
+  "homepage": "https://kubb.dev/docs/5.x/reference/deprecations#removed-parsers",
+  "license": "MIT",
+  "author": "stijnvanhulle",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kubb-labs/kubb.git",
+    "directory": "packages/parser-ts"
+  },
+  "funding": [
+    {
+      "type": "github",
+      "url": "https://github.com/sponsors/stijnvanhulle"
+    },
+    {
+      "type": "opencollective",
+      "url": "https://opencollective.com/kubb"
+    },
+    {
+      "type": "custom",
+      "url": "https://kubb.dev/sponsors"
+    }
+  ],
+  "files": [
+    "dist",
+    "!/**/**.test.**",
+    "!/**/__tests__/**",
+    "!/**/__snapshots__/**"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
+    },
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
+  "scripts": {
+    "build": "tsdown",
+    "start": "tsdown --watch",
+    "typecheck": "tsc"
+  },
+  "devDependencies": {
+    "@kubb/ast": "workspace:*",
+    "@kubb/core": "workspace:*"
+  },
+  "peerDependencies": {
+    "@kubb/ast": "workspace:^",
+    "@kubb/core": "workspace:^"
+  },
+  "engines": {
+    "node": ">=22.22"
+  }
+}

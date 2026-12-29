@@ -126,6 +126,7 @@ export type {
   Output,
   OutputOptions,
   Override,
+  Parser,
   Plugin,
   PluginDefinition,
   PluginFactory,

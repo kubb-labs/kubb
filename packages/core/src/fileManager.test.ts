@@ -130,6 +130,19 @@ describe('FileManager', () => {
       expect(await manager.parse(file, { extension: { '.ts': '.js' } })).toBe("import { Pet } from './pet.js'\n\nconst a: Pet = {}")
     })
 
+    it('reads the extension of deprecated parsers, which extension overrides', async () => {
+      const file = ast.factory.createFile({
+        path: '/src/foo.ts',
+        baseName: 'foo.ts',
+        imports: [ast.factory.createImport({ names: [{ name: 'Pet' }], path: '/src/pet.ts', root: '/src/foo.ts' })],
+        sources: [ast.factory.createSource({ nodes: [ast.factory.createText('const a: Pet = {}')] })],
+      })
+      const parsers = new Map([['.ts', { options: { extension: { '.ts': '.ts' } as const } }]])
+
+      expect(await new FileManager().parse(file, { parsers })).toBe("import { Pet } from './pet.ts'\n\nconst a: Pet = {}")
+      expect(await new FileManager().parse(file, { parsers, extension: { '.ts': '' } })).toBe("import { Pet } from './pet'\n\nconst a: Pet = {}")
+    })
+
     describe('copy', () => {
       let dir: string | undefined
 

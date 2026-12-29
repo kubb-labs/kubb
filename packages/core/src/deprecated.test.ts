@@ -1,7 +1,7 @@
 import { ast } from '@kubb/ast'
 import { describe, expect, it } from 'vitest'
 import type { AdapterFactoryOptions } from './adapter.ts'
-import { createAdapter } from './deprecated.ts'
+import { createAdapter, parsersExtension } from './deprecated.ts'
 import { Diagnostics } from './diagnostics.ts'
 import { defineExtension } from './extension.ts'
 import { createKubb } from './kubb.ts'
@@ -88,5 +88,22 @@ describe('extensions defined with build', () => {
     })()
 
     await expect(adapter.parse({ type: 'data', data: '' })).resolves.toStrictEqual({ node, document: 'spec', sources: ['/spec.txt'] })
+  })
+})
+
+describe('parsersExtension', () => {
+  it('merges each parser extension in order, so a later parser wins', () => {
+    const parsers = [{ options: { extension: { '.ts': '.js' } as const } }, () => ({ options: { extension: { '.ts': '.ts', '.tsx': '.js' } as const } })]
+
+    expect(parsersExtension(parsers)).toEqual({ '.ts': '.ts', '.tsx': '.js' })
+  })
+
+  it('reads a Map of parsers', () => {
+    expect(parsersExtension(new Map([['.ts', { options: { extension: { '.ts': '.ts' } as const } }]]))).toEqual({ '.ts': '.ts' })
+  })
+
+  it('returns undefined when no parser sets an extension', () => {
+    expect(parsersExtension([{ kind: 'parser' }])).toBeUndefined()
+    expect(parsersExtension(undefined)).toBeUndefined()
   })
 })

@@ -5,7 +5,7 @@ import type { Diagnostic, DiagnosticError, DiagnosticLocation, ProblemDiagnostic
 import type { PluginVisitContext } from './plugin.ts'
 import type { KubbPluginSetupContext, Plugin, PluginName, ResolvePluginOptions, Group, NormalizedPlugin, Output, PluginType } from './plugin.ts'
 import { normalizeOutput } from './plugin.ts'
-import { reportBuildForm } from './deprecated.ts'
+import { reportBuildForm, reportParsers } from './deprecated.ts'
 import { checkCompatibility, checkDependencies, type ExtensionKind, resolveMeta } from './extension.ts'
 import { kubbContext, withContext } from './composables.ts'
 import { FileManager } from './fileManager.ts'
@@ -478,6 +478,7 @@ export class Driver {
         try {
           this.options.signal?.throwIfAborted()
           reportBuildForm(config)
+          reportParsers(config)
           const outputRoot = getOutputDir(config)
 
           // Parse the adapter source into `this.input`.

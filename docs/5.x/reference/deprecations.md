@@ -12,11 +12,11 @@ navigation:
 
 # Deprecations
 
-Kubb v6 removes these APIs. They still work in v5, except the resolver, macro and generator functions in `@kubb/core`, which throw [`KUBB_MOVED_TO_KIT`](/docs/5.x/reference/diagnostics#kubb-moved-to-kit). Three of them report a [`KUBB_DEPRECATED`](/docs/5.x/reference/diagnostics#kubb-deprecated) warning: an adapter defined with `build`, a list in a plugin's `resolver` option, and, in the Faker, TypeScript, Valibot, and Zod plugins, a `printer.nodes` handler that does not [import the schema](#schema-imports) it prints or a `resolver` that replaces `imports`.
+Kubb v6 removes these APIs. They still work in v5, except the resolver, macro and generator functions in `@kubb/core`, which throw [`KUBB_MOVED_TO_KIT`](/docs/5.x/reference/diagnostics#kubb-moved-to-kit). Four of them report a [`KUBB_DEPRECATED`](/docs/5.x/reference/diagnostics#kubb-deprecated) warning: a config that sets `parsers`, an adapter defined with `build`, a list in a plugin's `resolver` option, and, in the Faker, TypeScript, Valibot, and Zod plugins, a `printer.nodes` handler that does not [import the schema](#schema-imports) it prints or a `resolver` that replaces `imports`.
 
-## Removed: parsers {#removed-parsers}
+## Deprecated: parsers {#removed-parsers}
 
-Kubb prints TypeScript and TSX itself, so parsers and `@kubb/parser-ts` are gone. A config that still sets `parsers` fails with [`KUBB_INVALID_CONFIG`](/docs/5.x/reference/diagnostics#kubb-invalid-config).
+Kubb prints TypeScript and TSX itself, so it no longer needs parsers. `parsers: [parserTs()]` and `@kubb/parser-ts` still work until Kubb v6. Kubb reads only the `extension` option of each parser and reports a `KUBB_DEPRECATED` warning. `output.extension` wins when both are set.
 
 1. Remove `parsers` and the `@kubb/parser-ts` import from `kubb.config.ts`.
 2. Move the `extension` option of `parserTs` or `parserTsx` to [`output.extension`](/docs/5.x/reference/configuration#outputextension). One map covers both, so `parserTsx({ extension: { '.tsx': '.js' } })` becomes a `.tsx` key.
@@ -30,14 +30,22 @@ export default defineConfig({
 })
 ```
 
-| Removed                                                              | Use instead                                         |
-| -------------------------------------------------------------------- | --------------------------------------------------- |
-| `parsers`, `parserTs`, `parserTsx`, `@kubb/parser-ts`                | Nothing. Kubb prints `.ts`, `.js`, `.tsx`, `.jsx`.  |
-| `parserTs({ extension })`                                            | `output.extension`                                  |
-| `defineExtension({ kind: 'parser' })`, `defineParser`, `Parser` type | A plugin that emits `.ts` or `.tsx` files           |
-| `inlineFiles`, `ast.file.inline`, `InlineLanguage`                   | Nothing. Kubb inlines `.ts` and `.tsx` files itself |
-| `KUBB_PARSER_FAILED`                                                 | Nothing                                             |
-| `kind: 'parser'` in `kubb-extension.json`                            | `'plugin'` or `'adapter'`                           |
+| Deprecated                                            | Use instead                                         |
+| ----------------------------------------------------- | --------------------------------------------------- |
+| `parsers`, `parserTs`, `parserTsx`, `@kubb/parser-ts` | Nothing. Kubb prints `.ts`, `.js`, `.tsx`, `.jsx`.  |
+| `parserTs({ extension })`                             | `output.extension`                                  |
+| `parserTs().parse(file)` in tests                     | `createFilePrinter().print(file)` from `@kubb/core` |
+| `fileManager.parse(file, { parsers })`                | `fileManager.parse(file, { extension })`            |
+| `Parser` type                                         | Nothing                                             |
+
+These are removed already, because Kubb no longer calls a parser's `match` or `parse`:
+
+| Removed                                               | Use instead                                         |
+| ----------------------------------------------------- | --------------------------------------------------- |
+| `defineExtension({ kind: 'parser' })`, `defineParser` | A plugin that emits `.ts` or `.tsx` files           |
+| `inlineFiles`, `ast.file.inline`, `InlineLanguage`    | Nothing. Kubb inlines `.ts` and `.tsx` files itself |
+| `KUBB_PARSER_FAILED`                                  | Nothing                                             |
+| `kind: 'parser'` in `kubb-extension.json`             | `'plugin'` or `'adapter'`                           |
 
 ## @kubb/core {#kubb-core}
 

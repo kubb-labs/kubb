@@ -1,8 +1,9 @@
-import type { InputNode } from '@kubb/ast'
+import type { FileNode, InputNode } from '@kubb/ast'
 import type { Adapter, AdapterFactory, AdapterParseResult, AdapterType } from './adapter.ts'
 import { Diagnostics } from './diagnostics.ts'
 import type { ExtensionMeta } from './extension.ts'
 import type { Config } from './types.ts'
+import type { ImportExtension } from './typescript/index.ts'
 
 /**
  * The definition of an adapter before `match` and `parse`.
@@ -59,4 +60,50 @@ export function createAdapter<T extends AdapterType = AdapterType>({ meta, setup
   }
 
   return Object.assign(create, { kind: 'adapter' as const, meta })
+}
+
+/**
+ * A parser from `@kubb/parser-ts`, such as `parserTs()`. Kubb prints TypeScript and TSX itself and reads only its
+ * `extension` option.
+ *
+ * @deprecated Remove `parsers` from the config and move `extension` to `output.extension`. Removed in Kubb v6.
+ */
+export type Parser = {
+  name?: string
+  kind?: 'parser'
+  options?: { extension?: ImportExtension }
+  match?(file: FileNode): boolean
+  parse?(file: FileNode): string
+}
+
+/**
+ * The `parsers` config option. A `Map` is the form older test helpers pass to `FileManager.parse`.
+ *
+ * @deprecated Use `output.extension`. Removed in Kubb v6.
+ */
+export type DeprecatedParsers = ReadonlyArray<Parser | (() => Parser)> | ReadonlyMap<string, Parser>
+
+/**
+ * Merges the `extension` options of `parsers` in order, so a later parser wins on the same key.
+ * Returns `undefined` when no parser sets one.
+ */
+export function parsersExtension(parsers: DeprecatedParsers | undefined): ImportExtension | undefined {
+  const entries = [...(parsers?.values() ?? [])].flatMap((parser) =>
+    Object.entries((typeof parser === 'function' ? parser() : parser).options?.extension ?? {}),
+  )
+
+  return entries.length ? Object.fromEntries(entries) : undefined
+}
+
+/**
+ * Reports `KUBB_DEPRECATED` when the config sets `parsers`. Call it once per build.
+ */
+export function reportParsers({ parsers }: Pick<Config, 'parsers'>): void {
+  if (!parsers) return
+  Diagnostics.report({
+    code: Diagnostics.code.deprecated,
+    severity: 'warning',
+    message: '`parsers` is deprecated. Kubb prints TypeScript and TSX itself, and Kubb v6 removes `parsers`.',
+    help: "Remove `parsers` and its `@kubb/parser-ts` import from kubb.config.ts. To keep the `extension` option, move it to `output.extension`, such as `output: { extension: { '.ts': '.js' } }`.",
+  })
 }

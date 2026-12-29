@@ -518,6 +518,9 @@ importers:
       '@kubb/kit':
         specifier: workspace:*
         version: link:../kit
+      '@kubb/parser-ts':
+        specifier: workspace:*
+        version: link:../parser-ts
       '@kubb/plugin-barrel':
         specifier: workspace:*
         version: link:../plugin-barrel
@@ -564,6 +567,15 @@ importers:
       webpack:
         specifier: ^5.114.4
         version: 5.114.4(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.35)
+
+  packages/parser-ts:
+    devDependencies:
+      '@kubb/ast':
+        specifier: workspace:*
+        version: link:../ast
+      '@kubb/core':
+        specifier: workspace:*
+        version: link:../core
 
   packages/plugin-barrel:
     dependencies:

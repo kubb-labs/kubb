@@ -139,14 +139,24 @@ describe('createKubb', () => {
     expect(inlineFailed).toEqual([expect.objectContaining({ severity: 'error', message: expect.stringMatching(/AddPetStatus404[\s\S]*AddPetStatus500/) })])
   })
 
-  test('fails a config that still sets the removed parsers with KUBB_INVALID_CONFIG, and builds the next one', async () => {
-    const [legacy, next] = await Array.fromAsync(Kubb.generate([{ ...makeConfig(), parsers: [] } as never, makeConfig()]))
+  test('builds a config that still sets the deprecated parsers, with a KUBB_DEPRECATED warning', async () => {
+    const [legacy] = await Array.fromAsync(Kubb.generate([{ ...makeConfig(), parsers: [] }]))
 
-    expect(legacy?.success).toBe(false)
+    expect(legacy?.success).toBe(true)
     expect(legacy?.diagnostics).toContainEqual(
-      expect.objectContaining({ code: Diagnostics.code.invalidConfig, message: expect.stringContaining('`parsers` was removed') }),
+      expect.objectContaining({ code: Diagnostics.code.deprecated, severity: 'warning', message: expect.stringContaining('`parsers` is deprecated') }),
     )
-    expect(next?.success).toBe(true)
+  })
+
+  test('reads output.extension from a deprecated parser, and lets output.extension win', () => {
+    const parser = { kind: 'parser' as const, options: { extension: { '.ts': '.js' } as const } }
+
+    expect(createKubb({ ...makeConfig(), parsers: [parser] }).config.output.extension).toEqual({ '.ts': '.js' })
+    expect(createKubb({ ...makeConfig(), parsers: [parser], output: { ...makeConfig().output, extension: { '.ts': '.ts' } } }).config.output.extension).toEqual(
+      {
+        '.ts': '.ts',
+      },
+    )
   })
 
   it('fails the build when settle rejects with a warning', async () => {

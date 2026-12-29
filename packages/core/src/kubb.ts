@@ -2,6 +2,7 @@ import { relative, resolve } from 'node:path'
 import { configProblem, getElapsedMs, INVALID_CONFIG_HELP, isPathInside, toPosixPath, writesToDisk } from '@internals/utils'
 import type { FileNode, InputNode } from '@kubb/ast'
 import { host } from './host.ts'
+import { parsersExtension } from './deprecated.ts'
 import { type Diagnostic, type DiagnosticError, Diagnostics } from './diagnostics.ts'
 import type { Storage } from './storage.ts'
 import { detectSharedSchemas, type SharedSchemas } from './detectSharedSchemas.ts'
@@ -15,6 +16,11 @@ import { Hookable } from './hookable.ts'
 import { runOutputPasses, type RunOutputPassesOptions } from './output/runOutputPasses.ts'
 import { getOutputDir, getSharedDir } from './outputPaths.ts'
 
+function withParsersExtension({ output, parsers }: UserConfig): UserConfig['output'] {
+  const extension = output?.extension ?? parsersExtension(parsers)
+  return extension ? { ...output, extension } : output
+}
+
 function resolveConfig(userConfig: UserConfig): Config {
   return {
     ...userConfig,
@@ -23,24 +29,16 @@ function resolveConfig(userConfig: UserConfig): Config {
       format: false,
       lint: false,
       defaultBanner: 'simple',
-      ...userConfig.output,
+      // A deprecated `parsers` entry still carries its `extension`. `output.extension` wins.
+      ...withParsersExtension(userConfig),
     },
     storage: userConfig.storage ?? fsStorage(),
     plugins: userConfig.plugins ?? [],
   }
 }
 
-// The first problem that stops `config` from building. A removed option is checked first, so its own help shows.
+// The first problem that stops `config` from building.
 function findConfigError(config: Config): DiagnosticError | undefined {
-  if ('parsers' in config) {
-    return new Diagnostics.Error({
-      code: Diagnostics.code.invalidConfig,
-      severity: 'error',
-      message: '`parsers` was removed. Kubb prints TypeScript and TSX itself.',
-      help: "Remove `parsers` and its `@kubb/parser-ts` import from kubb.config.ts. To keep the `extension` option, move it to `output.extension`, such as `output: { extension: { '.ts': '.js' } }`.",
-      location: { kind: 'config' },
-    })
-  }
   const problem = configProblem(config.output)
   return problem ? invalidConfigError(problem) : undefined
 }
