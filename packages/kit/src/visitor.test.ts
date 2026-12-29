@@ -123,9 +123,27 @@ describe('createVisitor', () => {
 
   it('ignores a `record` that a plugin without kit puts on its own visitor', async () => {
     const own = { record: { state: {} }, visit() {} }
-    const { driver } = await build([{ meta: { name: 'plugin-core' }, setup: () => ({ visitor: own }) }])
+    const seen: Array<unknown> = []
+    const reader = defineExtension({
+      kind: 'plugin',
+      meta: { name: 'plugin-reader' },
+      setup: () => ({
+        templates: [
+          defineTemplate({
+            kind: 'Schema',
+            render(node, ctx) {
+              if (node.name === 'Pet') seen.push(ctx.from('plugin-core' as never).options('Pet'))
+              return []
+            },
+          }),
+        ],
+      }),
+    })
+    const { driver, diagnostics } = await build([{ meta: { name: 'plugin-core' }, setup: () => ({ visitor: own }) }, reader()])
 
-    expect(pluginRecords(driver.memo).has('plugin-core')).toBe(false)
+    expect(diagnostics.filter((diagnostic) => diagnostic.severity === 'error')).toStrictEqual([])
+    expect(seen).toHaveLength(1)
+    expect(pluginRecords(driver.memo).get('plugin-core')?.state).toBeUndefined()
     expect(readResolver({ name: 'plugin-core', ctx: driver }).name('Pet')).toBe('pet')
   })
 
