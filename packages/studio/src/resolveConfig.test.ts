@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { getErrorChain } from '@internals/utils'
-import { type Adapter, Diagnostics, type ExtensionManifest, type Plugin, type Security } from '@kubb/core'
+import { type Adapter, Diagnostics, type ExtensionManifest, type Plugin } from '@kubb/core'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ExtensionEntry, JSONKubbConfig } from './protocol.ts'
 import {
@@ -12,7 +12,6 @@ import {
   mergeOptions,
   mergeOutput,
   mergePlugins,
-  runnerHarness,
   resolvePlugins,
   toJSONOptions,
 } from './resolveConfig.ts'
@@ -342,59 +341,6 @@ describe('toJSONOptions', () => {
     const options = { output: { path: 'types' }, group: { type: 'tag', name: (group: string) => group }, pattern: /x/, big: 1n, macros: [() => 1] }
 
     expect(toJSONOptions(options)).toStrictEqual({ output: { path: 'types' }, group: { type: 'tag' }, pattern: {}, macros: [null] })
-  })
-})
-
-describe('runnerHarness', () => {
-  const project = { runnerType: 'user', root: '/project' } as const
-  const privateUrl = 'http://10.0.0.5/pet.yaml'
-  const hostAllowed: Security = { net: { allow: ['10.0.0.5'] } }
-  // A refusal has the code; an allowed path that does not exist fails as a missing file.
-  const reads = (harness: ReturnType<typeof runnerHarness>, file: string) =>
-    harness.read(file).then(
-      () => true,
-      (error: unknown) => !(error instanceof Diagnostics.Error),
-    )
-
-  it.each([
-    ['a project runner to its root', project, { '/project/pet.yaml': true, '/specs/pet.yaml': false }],
-    ['a project runner to the folder of its own file input too', { ...project, input: '../specs/openapi.yaml' }, { '/specs/pet.yaml': true }],
-    [
-      'a project runner whose config reads any folder to every file but a secret one',
-      { ...project, security: { read: true } },
-      { '/specs/pet.yaml': true, '/specs/.env': false },
-    ],
-    [
-      'a managed runner to no file, whatever the config allows',
-      { ...project, runnerType: 'managed', security: { read: true } },
-      { '/project/pet.yaml': false },
-    ],
-    [
-      'a managed runner to its checkout alone',
-      { ...project, runnerType: 'managed', checkoutDir: '/checkout' },
-      { '/checkout/pet.yaml': true, '/project/pet.yaml': false },
-    ],
-  ] as const)('limits %s', async (_label, options, expected) => {
-    const harness = runnerHarness(options)
-
-    for (const [file, allowed] of Object.entries(expected)) {
-      await expect(reads(harness, file), file).resolves.toBe(allowed)
-    }
-  })
-
-  it.each([
-    ['a project runner', project, false],
-    ['a project runner whose config allows the host', { ...project, security: hostAllowed }, true],
-    ['a managed runner, whatever the config allows', { ...project, runnerType: 'managed', security: { net: true } }, false],
-  ] as const)('reaches a private host on %s: %s', (_label, options, expected) => {
-    expect(runnerHarness(options).allows(privateUrl)).toBe(expected)
-  })
-
-  it('trusts the host of the URL input of a project runner, and no other host', () => {
-    const harness = runnerHarness({ ...project, input: 'http://10.0.0.5/openapi.yaml' })
-
-    expect(harness.allows('http://10.0.0.5/schemas/pet.yaml')).toBe(true)
-    expect(harness.allows('http://10.0.0.6/openapi.yaml')).toBe(false)
   })
 })
 

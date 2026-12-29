@@ -1,4 +1,4 @@
-import { Diagnostics, Harness, isRegistryEntry } from '@kubb/core'
+import { Diagnostics, isRegistryEntry } from '@kubb/core'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { extensionOption, fetchRegistryIndex, inDependencyOrder, isOutdated, registryUrl, summarize, toRegistryId } from './registry.ts'
 import { registryEntry } from '../__tests__/registryFixture.ts'
@@ -108,17 +108,29 @@ describe('isOutdated', () => {
 
 describe('fetchRegistryIndex', () => {
   it('reports a 200 whose body is not JSON as an invalid index, not as unreachable', async () => {
-    using _fetch = vi.spyOn(Harness.prototype, 'fetch').mockResolvedValue(new Response('<html>', { status: 200 }))
+    using _fetch = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('<html>', { status: 200 }))
 
     const error = await fetchRegistryIndex({ registry: 'https://example.test' }).catch((caught: unknown) => caught)
 
     expect(Diagnostics.from(error)).toMatchObject({ code: Diagnostics.code.inputRequestFailed, message: expect.stringContaining('sent an invalid index') })
   })
 
-  it('keeps a refusal by the security rules as it is', async () => {
-    const refusal = new Diagnostics.Error({ code: Diagnostics.code.accessRefused, severity: 'error', message: 'Refused https://example.test.' })
-    using _fetch = vi.spyOn(Harness.prototype, 'fetch').mockRejectedValue(refusal)
+  it('names the network failure behind a registry it cannot reach', async () => {
+    const cause = new Error('getaddrinfo ENOTFOUND example.test')
+    using _fetch = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('fetch failed', { cause }))
 
-    await expect(fetchRegistryIndex({ registry: 'https://example.test' })).rejects.toBe(refusal)
+    await expect(fetchRegistryIndex({ registry: 'https://example.test' })).rejects.toMatchObject({
+      message: 'Could not read https://example.test/index.json: getaddrinfo ENOTFOUND example.test',
+      diagnostic: { code: 'KUBB_INPUT_UNREACHABLE' },
+    })
+  })
+
+  // Node refuses such a URL itself, and quotes it in full.
+  it('keeps the credentials of a registry URL out of the message and the printed causes', async () => {
+    const error = await fetchRegistryIndex({ registry: 'https://user:hunter2@example.test' }).catch((caught: unknown) => caught)
+
+    expect(error).toMatchObject({ message: expect.stringMatching(/^Could not read https:\/\/example\.test\/index\.json: .*credentials/) })
+    expect((error as Error).message).not.toContain('hunter2')
+    expect(Diagnostics.format(Diagnostics.from(error)).join('\n')).not.toContain('hunter2')
   })
 })

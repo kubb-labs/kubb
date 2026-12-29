@@ -1,15 +1,17 @@
 import process from 'node:process'
 import { stripVTControlCharacters } from 'node:util'
 import { REGISTRY_ID_PATTERN } from '@internals/shared'
-import { getErrorMessage, isSecureUrl, toError } from '@internals/utils'
+import { describeFetchFailure, getErrorMessage, isSecureUrl, redactUrl, toError } from '@internals/utils'
 import { checkCompatibility, Diagnostics, type ExtensionManifest, isRegistryEntry, type RegistryArtifact, type RegistryEntry } from '@kubb/core'
 import { difference, isLessThan, isValid } from 'verkit'
 import { canProvide } from './capabilities.ts'
-import { cliHarness } from './harness.ts'
 
 const DEFAULT_REGISTRY = 'https://kubb.dev/registry'
 
 const SUMMARY_MAX_LENGTH = 64
+
+/** How long one registry request may take, so a server that stops answering does not hang the command. */
+const FETCH_TIMEOUT_MS = 60_000
 
 // The message ends up in console and CI logs, so a password in the URL must not.
 function withoutCredentials(value: string): string {
@@ -141,14 +143,12 @@ export function inDependencyOrder({
 async function fetchJSON(url: string): Promise<{ status: number; body?: unknown }> {
   let response: Response
   try {
-    response = await cliHarness({ trusted: [url] }).fetch(url, { headers: { accept: 'application/json' } })
+    response = await fetch(url, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) })
   } catch (cause) {
-    // A refusal by the security rules already says what to change.
-    if (cause instanceof Diagnostics.Error && cause.diagnostic.code === Diagnostics.code.accessRefused) throw cause
     throw new Diagnostics.Error({
       code: Diagnostics.code.inputUnreachable,
       severity: 'error',
-      message: `Could not read ${url}: ${getErrorMessage(cause)}`,
+      message: `Could not read ${redactUrl(url)}: ${describeFetchFailure(cause)}`,
       help: 'Check your network connection and that the registry is reachable.',
       cause: toError(cause),
     })

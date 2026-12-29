@@ -1,5 +1,5 @@
 import path from 'node:path'
-import { Hookable, type KubbHooks } from '@kubb/core'
+import { checkoutGitInput, Diagnostics, Hookable, type KubbHooks } from '@kubb/core'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { RunnerBuildOptions } from './buildRun.ts'
 import { type ConnectRunnerOptions, runConnection } from './connect.ts'
@@ -11,6 +11,10 @@ vi.mock('../package.json', () => ({ version: '5.0.0-test' }))
 
 const raw = vi.hoisted(() => vi.fn())
 vi.mock('ofetch', () => ({ ofetch: { raw } }))
+vi.mock('@kubb/core', async (importActual) => {
+  const core = await importActual<typeof import('@kubb/core')>()
+  return { ...core, checkoutGitInput: vi.fn(core.checkoutGitInput) }
+})
 
 const studioUrl = 'https://studio.test'
 const published = {
@@ -41,7 +45,7 @@ afterEach(async () => {
   await Promise.all(cleanups.splice(0).map((cleanup) => cleanup()))
 })
 
-async function connect(overrides: Partial<ConnectRunnerOptions> = {}): Promise<RunnerApi> {
+async function connect({ managed, ...overrides }: Partial<ConnectRunnerOptions> & { managed?: boolean } = {}): Promise<RunnerApi> {
   const runners: Array<RunnerApi> = []
   const openRpc: OpenRpc = ({ runner }) => {
     runners.push(runner)
@@ -75,7 +79,7 @@ async function connect(overrides: Partial<ConnectRunnerOptions> = {}): Promise<R
     await done.catch(() => {})
   })
   await vi.waitFor(() => expect(runners).toHaveLength(1))
-  await runners[0]!.connect({ runner: { slug: 'managed' }, studioVersion: '1.0.0', managed: true })
+  await runners[0]!.connect({ runner: { slug: 'managed' }, studioVersion: '1.0.0', managed: managed ?? (overrides.runnerType ?? 'managed') === 'managed' })
 
   return runners[0]!
 }
@@ -111,6 +115,106 @@ describe('Runner.build', () => {
     await runner.build({ run: { id: 'run-1' }, idToken: 'id-token' }).result()
 
     expect(build.mock.calls[0]![0].configs[0]!.root).toBe(path.resolve('/project'))
+  })
+
+  describe('what the spec may read', () => {
+    const run = { run: { id: 'run-1' }, idToken: 'id-token' }
+    const gitInput = 'git+https://example.com/api.git#main:specs/openapi.yaml'
+    const checkout = (dir: string, dispose = vi.fn(async () => {})) => ({ path: path.join(dir, 'specs/openapi.yaml'), dir, dispose })
+    // A refusal has the code; an allowed path that does not exist fails as a missing file.
+    const readsThrough = (options: RunnerBuildOptions, file: string) =>
+      options.harness!.read(file).then(
+        () => true,
+        (error: unknown) => !(error instanceof Diagnostics.Error),
+      )
+
+    it('limits a project runner to its root and the folder of each file input', async () => {
+      const { createBuild: build, loadBuild } = fakeBuild()
+      const runner = await connect({ loadBuild, runnerType: 'user', loadConfigs: async () => [{ ...projectConfig(), input: '../specs/openapi.yaml' }] })
+
+      await runner.build(run).result()
+
+      const options = build.mock.calls[0]![0]
+      await expect(readsThrough(options, '/project/pet.yaml')).resolves.toBe(true)
+      await expect(readsThrough(options, '/specs/pet.yaml')).resolves.toBe(true)
+      await expect(readsThrough(options, '/kubb-outside/pet.yaml')).resolves.toBe(false)
+      expect(options.harness!.allows('http://10.0.0.5/pet.yaml')).toBe(false)
+    })
+
+    // The Docker runner starts as `user`, and only Studio knows that it hosts the runner.
+    it('limits a runner that only Studio calls managed as a managed one', async () => {
+      const { createBuild: build, loadBuild } = fakeBuild()
+      vi.mocked(checkoutGitInput).mockResolvedValueOnce(checkout('/checkout-1'))
+      const runner = await connect({ loadBuild, runnerType: 'user', managed: true, loadConfigs: async () => [{ ...projectConfig(), input: gitInput }] })
+
+      await runner.build(run).result()
+
+      const options = build.mock.calls[0]![0]
+      expect(checkoutGitInput).toHaveBeenCalledWith(gitInput, expect.any(AbortSignal), { publicOnly: true })
+      await expect(readsThrough(options, '/checkout-1/specs/pet.yaml')).resolves.toBe(true)
+      await expect(readsThrough(options, '/project/pet.yaml')).resolves.toBe(false)
+    })
+
+    it('limits a managed runner to the git checkouts it makes on public addresses, and deletes them', async () => {
+      const { createBuild: build, loadBuild } = fakeBuild()
+      const first = checkout('/checkout-1')
+      const second = checkout('/checkout-2')
+      vi.mocked(checkoutGitInput).mockResolvedValueOnce(first).mockResolvedValueOnce(second)
+      const config = projectConfig()
+      const runner = await connect({ loadBuild, loadConfigs: async () => [{ ...config, input: gitInput }, config, { ...config, input: gitInput }] })
+
+      await runner.build(run).result()
+
+      const options = build.mock.calls[0]![0]
+      expect(checkoutGitInput).toHaveBeenCalledWith(gitInput, expect.any(AbortSignal), { publicOnly: true })
+      expect(options.configs.map(({ input }) => input)).toStrictEqual([first.path, config.input, second.path])
+      await expect(readsThrough(options, '/checkout-2/specs/pet.yaml')).resolves.toBe(true)
+      await expect(readsThrough(options, '/project/pet.yaml')).resolves.toBe(false)
+      expect(first.dispose).toHaveBeenCalledOnce()
+      expect(second.dispose).toHaveBeenCalledOnce()
+    })
+
+    it('fails the build with the reason and deletes the first checkout when a later one fails', async () => {
+      const { createBuild: build, loadBuild } = fakeBuild()
+      const first = checkout('/checkout-1')
+      vi.mocked(checkoutGitInput).mockResolvedValueOnce(first).mockRejectedValueOnce(new Error('git fetch failed'))
+      const config = { ...projectConfig(), input: gitInput }
+      const hooks = new Hookable<KubbHooks>()
+      const warn = vi.fn()
+      hooks.hook('studio:warn', warn)
+      const runner = await connect({ hooks, loadBuild, loadConfigs: async () => [config, config] })
+
+      await expect(runner.build(run).result()).rejects.toThrow('git fetch failed')
+
+      expect(warn).toHaveBeenCalledWith(expect.objectContaining({ message: 'git fetch failed' }))
+      expect(build).not.toHaveBeenCalled()
+      expect(first.dispose).toHaveBeenCalledOnce()
+    })
+
+    it('reports a build canceled during a checkout as canceled', async () => {
+      const { createBuild: build, loadBuild } = fakeBuild()
+      vi.mocked(checkoutGitInput).mockImplementationOnce(
+        (_input, signal) => new Promise((_resolve, reject) => signal!.addEventListener('abort', () => reject(new Error('git was killed')))),
+      )
+      const runner = await connect({ loadBuild, loadConfigs: async () => [{ ...projectConfig(), input: gitInput }] })
+
+      const started = runner.build(run)
+      await vi.waitFor(() => expect(checkoutGitInput).toHaveBeenCalled())
+      await started.cancel()
+
+      await expect(started.result()).rejects.toThrow('Build canceled')
+      expect(build).not.toHaveBeenCalled()
+    })
+
+    it('keeps a published build when deleting its checkout fails, and frees the slot for the next one', async () => {
+      const { loadBuild } = fakeBuild()
+      const dispose = vi.fn().mockRejectedValue(new Error('EBUSY'))
+      vi.mocked(checkoutGitInput).mockResolvedValueOnce(checkout('/checkout-1', dispose)).mockResolvedValueOnce(checkout('/checkout-2'))
+      const runner = await connect({ loadBuild, loadConfigs: async () => [{ ...projectConfig(), input: gitInput }] })
+
+      await expect(runner.build(run).result()).resolves.toEqual({ build: published })
+      await expect(runner.build({ ...run, run: { id: 'run-2' } }).result()).resolves.toEqual({ build: published })
+    })
   })
 
   it('passes an exact version', async () => {

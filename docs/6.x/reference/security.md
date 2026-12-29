@@ -1,7 +1,7 @@
 ---
 layout: doc
-title: Security - Which files and hosts Kubb may read
-description: Reference for the security option in kubb.config.ts. The read and net rules, the files Kubb always refuses, the trusted input, the proxy, and what a Kubb Studio runner allows.
+title: Security - Which files and hosts a Studio runner may read
+description: Reference for what a spec may read on a Kubb Studio runner. The folders and hosts a $ref may name, the secret files a runner always refuses, and how to limit Kubb outside Studio.
 outline:
   - 2
   - 3
@@ -13,76 +13,48 @@ navigation:
 
 # Security
 
-The [`security`](/docs/6.x/reference/configuration#security) option in `kubb.config.ts` sets which local files and hosts a spec's `$ref` may read. A refused file or host fails the run with [`KUBB_ACCESS_REFUSED`](/docs/6.x/reference/diagnostics#kubb-access-refused).
+A spec can `$ref` other files and URLs. On a [Kubb Studio](https://kubb.studio) runner, someone else may have picked the spec, so the runner limits which files and hosts it reads. The rules are fixed: they apply to every generation and every build, and no option opens or closes them.
 
-```ts [kubb.config.ts]
-import { defineConfig } from 'kubb/config'
+Everywhere else, Kubb reads each file and host the spec names. That covers `kubb generate`, `kubb validate`, `unplugin-kubb`, and a script. To limit those, see [Limit what a spec may read](/docs/6.x/how-to/recipes#security).
 
-export default defineConfig({
-  security: {
-    read: { allow: ['../shared-schemas'], deny: ['fixtures/private/**'] },
-    net: { allow: ['specs.corp.internal'], deny: ['*.example.org'] },
-  },
-})
-```
+A refused file or host fails the run with [`KUBB_ACCESS_REFUSED`](/docs/6.x/reference/diagnostics#kubb-access-refused). [Permissions](https://kubb.studio/docs/runners/permissions) covers what else Studio may do.
 
-The rules apply wherever Kubb runs, including CI. Without `security`, `kubb generate`, `kubb validate`, and `unplugin-kubb` read every file and host. See [Limit what a spec may read](/docs/6.x/how-to/recipes#security) for configs, and [Permissions](https://kubb.studio/docs/runners/permissions) for what Studio may do.
+## What a runner may read {#built-in}
 
-## The built-in rules {#built-in}
+| Part         | Self-hosted runner                                          | Hosted (managed) runner         |
+| ------------ | ----------------------------------------------------------- | ------------------------------- |
+| Files        | Inside the project, and in the folder of a file `input`     | The repository of a git `input` |
+| Secret files | [Always refused](#secret-files)                             | [Always refused](#secret-files) |
+| File endings | `.json`, `.yaml`, `.yml`, `.md`                             | `.json`, `.yaml`, `.yml`, `.md` |
+| Hosts        | Public hosts, and the host and port of a URL or git `input` | Public hosts                    |
 
-Once `security` is set, Kubb adds the configured rules to these:
+The project is the folder the runner starts in. With several configs in one file, the folder and the host of every `input` count for all of them.
 
-| Part         | Built-in rule                                      |
-| ------------ | -------------------------------------------------- |
-| Files        | Inside `root`, and in the folder of a file `input` |
-| Secret files | [Always refused](#secret-files)                    |
-| File endings | `.json`, `.yaml`, `.yml`, `.md`                    |
-| Hosts        | Public hosts only                                  |
+The table covers what a `$ref` names. Kubb always reads the `input` file of the runner's own config, on a hosted runner too.
 
-## `read` {#read}
+A link counts as the file it points at, so a link inside the project cannot reach a file outside it.
 
-`false` reads no local files, and `true` reads any folder and skips the ending check.
+## Hosts {#net}
 
-| Setting           | Default                         | What it does                                                      |
-| ----------------- | ------------------------------- | ----------------------------------------------------------------- |
-| `read.allow`      | `['.']`                         | Folders or globs a `$ref` file must be inside, relative to `root` |
-| `read.deny`       | [Secret files](#secret-files)   | Globs refused even inside `allow`                                 |
-| `read.extensions` | `.json`, `.yaml`, `.yml`, `.md` | Endings a `$ref` file must have                                   |
+A host is public when all its addresses are. A loopback, private, link-local, or cloud metadata address is not, so a runner refuses `localhost`.
 
-Entries add to the default. Globs take `*`, `**`, `?`, and unnested `{a,b}`, but no `[abc]` or `!` negation, and are case-sensitive. A `deny` pattern without a slash matches the file name in any folder.
-
-## `net` {#net}
-
-`false` reaches no host, and `true` reaches any.
-
-| Setting         | Default         | What it does                                                                    |
-| --------------- | --------------- | ------------------------------------------------------------------------------- |
-| `net.public`    | `true`          | Allows every host whose addresses are all public. `false` allows only `allow`   |
-| `net.allow`     | `[]`            | Hosts always allowed, private ones too: `host`, `*.host`, `host:port`, or an IP |
-| `net.deny`      | `[]`            | Hosts always refused, even when allowed                                         |
-| `net.proxy`     | `false`         | Sends requests through HTTP_PROXY or HTTPS_PROXY. See [Proxy](#proxy)           |
-| `net.transport` | `nodeTransport` | The code that opens the connection                                              |
-
-A host with a loopback, private, link-local, or cloud metadata address, such as `localhost`, is not public. Kubb follows up to 5 redirects, checks each, and refuses `https` to `http`.
+- The runner follows up to 5 redirects, checks each, and refuses one from `https` to `http`.
+- It refuses a `$ref` URL that holds a user name or password.
+- It connects directly and does not use `HTTP_PROXY` or `HTTPS_PROXY`.
 
 ## Secret files {#secret-files}
 
-Kubb always refuses these files, even with `read: true`:
+A runner refuses these files in any folder:
 
 - `.env`, `.env.*`, `.npmrc`, `.netrc`, `auth.json`, `token.json`, `kubeconfig*`, `secret.*`, `secrets.*`
-- `*.{crt,pem,key,p12,pfx,cer,der}`
-- `credentials*.{json,yaml,yml}`, `service-account*.json`
+- `*.crt`, `*.pem`, `*.key`, `*.p12`, `*.pfx`, `*.cer`, `*.der`
+- `credentials*` and `service-account*` files that end in `.json`, and `credentials*` files that end in `.yaml` or `.yml`
 - `*.tfstate`, `*.tfvars`, `*.tfvars.json`
 - Anything under `.git`, `.ssh`, `.aws`, `.kube`, `.gnupg`, `.docker`, or `.kubb`
 
-## The input {#input}
+## When a runner refuses a `$ref` {#fix-a-refusal}
 
-Kubb always reads `input`, the folder of a file input, and every URL on a URL input's host and port. A git input's host is allowed unless `net` refuses it.
+- Inline the schema, or serve it from a public URL.
+- On a self-hosted runner, move the file inside the project, or make the internal host the one `input` names.
 
-## Proxy {#proxy}
-
-With `net.proxy: true`, requests use HTTP_PROXY or HTTPS_PROXY, and Kubb checks only the hostname. NO_PROXY hosts connect directly, with the address check. An entry is `host`, `.host`, `*.host`, `host:port`, or `*`, not a range such as `10.0.0.0/8`.
-
-## Kubb Studio {#studio-and-mcp}
-
-A self-hosted runner applies the built-in rules, which `security` can open or close. A hosted runner reads only a git input's repository, and `security` can only close it: a deny list, `false`, and `net.public: false` apply, but `allow` and `true` do not.
+The rules cover what the spec reads, not your config, your plugins, or the commands they run. To limit those on a self-hosted runner, [limit its container](https://github.com/kubb-labs/kubb/tree/main/docker/runner#limit-the-container).

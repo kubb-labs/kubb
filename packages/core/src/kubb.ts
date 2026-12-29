@@ -1,5 +1,5 @@
 import { relative, resolve } from 'node:path'
-import { configProblem, getElapsedMs, INVALID_CONFIG_HELP, isPathInside, toPosixPath } from '@internals/utils'
+import { configProblem, getElapsedMs, INVALID_CONFIG_HELP, isPathInside, removedOptionProblem, toPosixPath } from '@internals/utils'
 import type { InputNode } from '@kubb/ast'
 import { host } from './host.ts'
 import { type Diagnostic, type DiagnosticError, Diagnostics } from './diagnostics.ts'
@@ -8,7 +8,7 @@ import { serializeConfig, hashInputs, outputToolPackages, type LockfileInputs } 
 import { Driver } from './driver.ts'
 import { createLockfile, type Lockfile } from './lockfile.ts'
 import type { Config, GeneratedFile, KubbGenerationEndContext, KubbHooks, UserConfig } from './types.ts'
-import type { Harness } from './harness/harness.ts'
+import type { Harness } from './harness.ts'
 import { Hookable } from './hookable.ts'
 import { runOutputPasses, type RunOutputPassesOptions } from './output/runOutputPasses.ts'
 import { getOutputDir, getSharedDir } from './outputPaths.ts'
@@ -30,16 +30,19 @@ function resolveConfig(userConfig: UserConfig): Config {
 
 // The first problem that stops `config` from building.
 function findConfigError(config: Config): DiagnosticError | undefined {
+  const removed = removedOptionProblem(config)
+  if (removed) return invalidConfigError(removed)
   const problem = configProblem(config.output)
-  return problem ? invalidConfigError(problem) : undefined
+
+  return problem ? invalidConfigError({ message: problem, help: INVALID_CONFIG_HELP }) : undefined
 }
 
-function invalidConfigError(message: string): DiagnosticError {
+function invalidConfigError({ message, help }: { message: string; help: string }): DiagnosticError {
   return new Diagnostics.Error({
     code: Diagnostics.code.invalidConfig,
     severity: 'error',
     message,
-    help: INVALID_CONFIG_HELP,
+    help,
     location: { kind: 'config' },
   })
 }
@@ -146,7 +149,7 @@ export type KubbOptions = {
    */
   signal?: AbortSignal
   /**
-   * What the input may make Kubb read. It wins over the config's `security`. Unset, a config without `security` reads any file and host.
+   * Decides what the input may make Kubb read. Unset, a `$ref` reads any file and host.
    */
   harness?: Harness
 }

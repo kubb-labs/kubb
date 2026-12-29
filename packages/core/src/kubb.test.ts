@@ -12,7 +12,7 @@ import { defineExtension } from './extension.ts'
 import type { Config, KubbHooks, UserConfig } from './types.ts'
 import type { Adapter } from './adapter.ts'
 import type { Filter, Plugin } from './plugin.ts'
-import { createHarness, type Harness } from './harness/harness.ts'
+import type { Harness } from './harness.ts'
 import { Hookable } from './hookable.ts'
 
 // Recorded but real, so a test can tell whether a rebuild wrote a file again.
@@ -980,18 +980,20 @@ describe('Kubb.generate', () => {
     await results.return()
   })
 
-  it('hands the adapter a harness built from the config when it sets security', async () => {
+  it('fails a config that still sets `security`, before it reads the spec', async () => {
     const parse = vi.fn(async () => ({ node: ast.factory.createInput(), document: null }))
-    const security = { net: { deny: ['example.com'] } }
+    const config = { ...makeConfig({ adapter: createMockedAdapter({ parse }) }), security: { net: false } }
 
-    await Array.fromAsync(Kubb.generate([makeConfig({ adapter: createMockedAdapter({ parse }), security })]))
+    const [result] = await Array.fromAsync(Kubb.generate([config]))
 
-    const harness = (parse.mock.calls[0] as unknown as [unknown, { harness?: Harness }])[1].harness
-    expect(harness?.allows('https://example.com/openapi.yaml')).toBe(false)
-    expect(harness?.allows('https://kubb.dev/openapi.yaml')).toBe(true)
+    expect(result).toMatchObject({ success: false })
+    expect(result!.diagnostics).toMatchObject([
+      { code: 'KUBB_INVALID_CONFIG', message: expect.stringContaining('no `security` option'), help: expect.stringContaining('from-v5#security') },
+    ])
+    expect(parse).not.toHaveBeenCalled()
   })
 
-  it('hands the adapter no harness when neither the config nor the host sets one', async () => {
+  it('hands the adapter no harness when the host passes none', async () => {
     const parse = vi.fn(async () => ({ node: ast.factory.createInput(), document: null }))
 
     await Array.fromAsync(Kubb.generate([makeConfig({ adapter: createMockedAdapter({ parse }) })]))
@@ -999,11 +1001,11 @@ describe('Kubb.generate', () => {
     expect(parse).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ harness: undefined }))
   })
 
-  it('prefers the harness of the host over the security of the config', async () => {
+  it('hands the adapter the harness of the host', async () => {
     const parse = vi.fn(async () => ({ node: ast.factory.createInput(), document: null }))
-    const harness = createHarness({ root: process.cwd(), security: { read: false }, locked: true })
+    const harness: Harness = { read: vi.fn(), fetch: vi.fn(), allows: () => false, withFolder: () => harness }
 
-    await Array.fromAsync(Kubb.generate([makeConfig({ adapter: createMockedAdapter({ parse }), security: { net: true } })], { harness }))
+    await Array.fromAsync(Kubb.generate([makeConfig({ adapter: createMockedAdapter({ parse }) })], { harness }))
 
     expect(parse).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ harness }))
   })

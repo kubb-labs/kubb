@@ -6,7 +6,7 @@ const checkout = vi.hoisted(() => ({ path: '/tmp/kubb-git/spec.yaml', dispose: v
 vi.mock('./gitInput.ts', async (importOriginal) => ({ ...(await importOriginal<object>()), checkoutGitInput: vi.fn(async () => checkout) }))
 
 import { detectSharedSchemas } from './detectSharedSchemas.ts'
-import { createHarness } from './harness/harness.ts'
+import type { Harness } from './harness.ts'
 import { Hookable } from './hookable.ts'
 import type { Config, KubbHooks } from './types.ts'
 
@@ -42,11 +42,19 @@ async function detect(configs: Array<Config>) {
 describe('detectSharedSchemas', () => {
   it('parses the specs through the harness of the run', async () => {
     const configs = [makeConfig([]), makeConfig([])]
-    const harness = createHarness({ root: '/project', security: { read: false }, locked: true })
+    const harness: Harness = { read: vi.fn(), fetch: vi.fn(), allows: () => false, withFolder: () => harness }
 
     await detectSharedSchemas({ configs, hooks: new Hookable<KubbHooks>(), harness })
 
     for (const config of configs) expect(config.adapter!.parse).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ harness }))
+  })
+
+  it('reads no spec of a config that still sets `security`, which fails its own build', async () => {
+    const closed = { ...makeConfig([string()]), security: { read: false } }
+
+    await detect([makeConfig([string()]), closed])
+
+    expect(closed.adapter!.parse).not.toHaveBeenCalled()
   })
 
   it('shares a schema that only some configs define, and lists on each config only the shared schemas it defines', async () => {

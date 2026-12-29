@@ -2,7 +2,6 @@ import dns from 'node:dns'
 import http from 'node:http'
 import https from 'node:https'
 import type net from 'node:net'
-import process from 'node:process'
 import { Readable, Transform } from 'node:stream'
 import { toError } from './errors.ts'
 import { isPublicAddress } from './publicAddress.ts'
@@ -51,31 +50,24 @@ export function createPublicLookup(blocked?: net.BlockList): net.LookupFunction 
 
 /**
  * `lookup` resolves the host, and is not asked for an IP address in the URL.
- * With `proxy`, the request goes through HTTP_PROXY or HTTPS_PROXY and `lookup` resolves the proxy.
  */
 export type DownloadOptions = {
   url: URL
   signal: AbortSignal
   lookup: net.LookupFunction
-  headers?: Headers
-  proxy?: boolean
 }
 
 class Download {
   readonly #url: URL
   readonly #signal: AbortSignal
   readonly #lookup: net.LookupFunction
-  readonly #headers: Headers | undefined
-  readonly #proxy: boolean
   #req: http.ClientRequest | undefined
   #body: Transform | undefined
 
-  constructor({ url, signal, lookup, headers, proxy = false }: DownloadOptions) {
+  constructor({ url, signal, lookup }: DownloadOptions) {
     this.#url = url
     this.#signal = signal
     this.#lookup = lookup
-    this.#headers = headers
-    this.#proxy = proxy
   }
 
   // After the headers, `req.destroy` and the `signal` option drop the body silently, so a cut body would read as complete.
@@ -101,15 +93,9 @@ class Download {
 
       // `http.request` throws at once for a header it rejects.
       try {
-        const secure = url.protocol === 'https:'
-        const send = secure ? https.request : http.request
+        const send = url.protocol === 'https:' ? https.request : http.request
         // `agent: false` keeps an env proxy (NODE_USE_ENV_PROXY) from connecting instead and skipping the lookup.
-        // `proxyEnv` is not yet in the Node types.
-        // Without NO_PROXY, so a host on that list cannot get a direct connection that skips the proxy.
-        const proxyOptions: http.AgentOptions & { proxyEnv: NodeJS.ProcessEnv } = { proxyEnv: { ...process.env, NO_PROXY: '', no_proxy: '' } }
-        const agent = this.#proxy ? new (secure ? https.Agent : http.Agent)(proxyOptions) : false
-        const headers = { ...Object.fromEntries(this.#headers ?? []), 'accept-encoding': 'identity' }
-        const req = send(url, { method: 'GET', agent, lookup: this.#lookup, headers }, (res) => {
+        const req = send(url, { method: 'GET', agent: false, lookup: this.#lookup, headers: { 'accept-encoding': 'identity' } }, (res) => {
           const status = res.statusCode ?? 0
           // `new Response` throws for these, outside this promise.
           if (status < 200 || status > 599) {

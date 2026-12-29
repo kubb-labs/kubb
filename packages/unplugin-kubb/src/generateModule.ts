@@ -69,6 +69,8 @@ export async function generateModule({
   const adapter = config.adapter ?? adapterOas()
   const { diagnostics, files, sources } = await createKubb(
     {
+      // v6 removed `security`. Core stops a config that still sets it, so it has to see the option.
+      ...('security' in config && { security: config.security }),
       root,
       input,
       output: { path: '.', write: false, barrel: false, format: false, lint: false },

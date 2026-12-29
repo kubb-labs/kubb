@@ -266,14 +266,6 @@ The project root that `input` and `output.path` resolve against. Default: the co
 [Diagnostic codes](/docs/6.x/reference/diagnostics) to hide, such as `diagnostics: { ignore: ['KUBB_UNSUPPORTED_FORMAT'] }`. `ignore` drops listed warnings and info from the terminal, the reports, and the `diagnostics` that `generate()` returns. Errors still show and fail the run. Default: none.
 :::
 
-### `security`
-
-:::field{type="{ read?: boolean | { allow?: Array<string>; deny?: Array<string>; extensions?: Array<string> }; net?: boolean | { public?: boolean; allow?: Array<string>; deny?: Array<string>; proxy?: boolean; transport?: Transport } }"}
-Limits which local files (`read`) and hosts (`net`) a `$ref` may read, such as `security: { read: { allow: ['../shared-schemas'] } }`. Once set, Kubb starts from the [built-in rules](/docs/6.x/reference/security#built-in): files inside `root`, public hosts only, and secret files such as `.env` always refused. A refused file or host fails the run with [`KUBB_ACCESS_REFUSED`](/docs/6.x/reference/diagnostics#kubb-access-refused). Default: none, so `kubb generate` reads every file and host.
-
-[Security](/docs/6.x/reference/security) lists every setting, and [Limit what a spec may read](/docs/6.x/how-to/recipes#security) has a config for each common case.
-:::
-
 ::
 
 ::studio-cta{source="configuration-reference"}
@@ -290,17 +282,14 @@ Limits which local files (`read`) and hosts (`net`) a `$ref` may read, such as `
 
 What a `$ref` may read depends on where Kubb runs:
 
-| Run                                                 | Local `$ref` files                              | `$ref` URLs          |
-| --------------------------------------------------- | ----------------------------------------------- | -------------------- |
-| `kubb generate` without [`security`](#security)     | Any file                                        | Any host             |
-| `kubb generate` with `security`                     | What the rules allow                            | What the rules allow |
-| A URL input                                         | None, so a fetched spec cannot read local files | As above             |
-| A self-hosted Kubb Studio runner without `security` | Files inside the project or the input's folder  | Public hosts only    |
-| A hosted (managed) Kubb Studio runner               | Files in the repository of a git input          | Public hosts only    |
+| Run                                                             | Local `$ref` files                              | `$ref` URLs                                |
+| --------------------------------------------------------------- | ----------------------------------------------- | ------------------------------------------ |
+| `kubb generate`, `kubb validate`, `unplugin-kubb`, and a script | Any file                                        | Any host                                   |
+| A URL input                                                     | None, so a fetched spec cannot read local files | As on the other rows                       |
+| A self-hosted Kubb Studio runner                                | Files inside the project or the input's folder  | Public hosts, and the host the input names |
+| A hosted (managed) Kubb Studio runner                           | Files in the repository of a git input          | Public hosts only                          |
 
-[Security](/docs/6.x/reference/security#net) defines a public host. Kubb checks each redirect against the same rules.
-
-To fix a refused `$ref`, move the file into the project, inline the schema, or, except on a hosted runner, allow its folder with `read` or its host with `net.allow` in [`security`](#security).
+[Security](/docs/6.x/reference/security) lists the rules of a runner and [how to fix a refused `$ref`](/docs/6.x/reference/security#fix-a-refusal). To limit `kubb generate`, see [Limit what a spec may read](/docs/6.x/how-to/recipes#security).
 
 ### kubb validate
 

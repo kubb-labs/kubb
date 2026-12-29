@@ -73,8 +73,8 @@ const diagnosticCatalog = {
     code: 'KUBB_ACCESS_REFUSED',
     title: 'Access refused',
     cause:
-      'The `security` rules of this run do not allow a local file or a host, most often one that a `$ref` points at. A secret file such as `.env` or a key is always refused. A file outside the project or a host that is not public is refused unless `security` allows it.',
-    fix: 'Inline the schema, or move it to a file inside the project that is not a secret file. When the message says a folder or host is not allowed, add it to `read.allow` or `net.allow`. A deny rule cannot be lifted this way.',
+      'A `$ref` points at a local file or a host this run may not read. A Kubb Studio runner refuses a secret file such as `.env`, a file outside the project, and a host that is not public. A URL `input` never reads a local file.',
+    fix: 'Inline the schema, or serve it from a public URL. On a self-hosted runner, you can also move the file inside the project.',
   },
   invalidServerVariable: {
     code: 'KUBB_INVALID_SERVER_VARIABLE',
@@ -197,8 +197,8 @@ const diagnosticCatalog = {
     code: 'KUBB_INVALID_CONFIG',
     title: 'Invalid config',
     cause:
-      'The config file does not export a config object or a non-empty array of them, the config has no `output.path`, or `output.format` or `output.lint` names a tool Kubb does not know, such as a typo in a JavaScript config.',
-    fix: "Export `defineConfig({ ... })`, or a function that returns one. Set `output.path` to the folder to generate into, and set `output.format` and `output.lint` to `'auto'`, `false`, or a tool the message lists.",
+      'The config file does not export a config object or a non-empty array of them, the config has no `output.path`, `output.format` or `output.lint` names a tool Kubb does not know, such as a typo in a JavaScript config, or the config still sets the removed `security` option.',
+    fix: "Export `defineConfig({ ... })`, or a function that returns one. Set `output.path` to the folder to generate into, and set `output.format` and `output.lint` to `'auto'`, `false`, or a tool the message lists. Remove `security`.",
   },
   invalidTree: {
     code: 'KUBB_INVALID_TREE',

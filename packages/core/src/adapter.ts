@@ -2,7 +2,7 @@ import type { PossiblePromise } from '@internals/utils'
 import type { InputNode, Macro } from '@kubb/ast'
 import type { ExtensionFactory, ExtensionMeta } from './extension.ts'
 import type { DiagnosticLocation } from './diagnostics.ts'
-import type { Harness } from './harness/harness.ts'
+import type { Harness } from './harness.ts'
 
 /**
  * Source data handed to an adapter's `parse` function. Mirrors the config
@@ -96,7 +96,7 @@ export type Adapter<TOptions extends AdapterType = AdapterType> = {
    * last segment need no stamp.
    *
    * With `harness`, read every `$ref` file with `harness.read` and every URL with `harness.fetch`, so the
-   * security rules of the run apply. Unset, a `$ref` reads any file and host.
+   * host decides what the spec may read. Unset, a `$ref` reads any file and host.
    */
   parse: (source: AdapterSource, options?: AdapterParseOptions) => PossiblePromise<AdapterParseResult<TOptions['document']>>
   /**

@@ -76,6 +76,14 @@ describe('generateModule', () => {
     expect(sources).toStrictEqual([path.join(root, 'missing.yaml')])
   })
 
+  test('stops for a config that still sets the removed security option', async () => {
+    const config = { output: { path: './gen' }, adapter: schemaAdapter, plugins: [createSchemaPlugin('a')], security: { net: false } }
+    const { text, errors } = await generateModule({ root: '/app/src', input: '/app/src/pet.openapi.yaml', config })
+
+    expect(text).toBe('')
+    expect(errors).toMatchObject([{ code: 'KUBB_INVALID_CONFIG', message: expect.stringContaining('`security`') }])
+  })
+
   test('returns no module and the errors of a failed build', async () => {
     const adapter = createMockedAdapter({
       async parse() {

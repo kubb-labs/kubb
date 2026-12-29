@@ -8,7 +8,7 @@ import { x } from 'tinyexec'
 import { Diagnostics } from './diagnostics.ts'
 import { host } from './host.ts'
 import type { DiagnosticError } from './diagnostics.ts'
-import type { Harness } from './harness/harness.ts'
+import type { Harness } from './harness.ts'
 
 /**
  * A git `input` split into its parts: `git+<repo>#<ref>:<path>`, where `<ref>:` is optional.
@@ -121,8 +121,8 @@ export function gitAuthEnv(env: NodeJS.ProcessEnv, { repo, authorization }: { re
  *
  * With `publicOnly`, the repository must be an https URL on public addresses, the fetch connects to
  * the addresses checked, and it does not follow a redirect. `authorization` adds that header to this
- * fetch only, through {@link gitAuthEnv}. With `harness`, an http or https repository on a host its `net`
- * rules refuse throws `KUBB_ACCESS_REFUSED` before anything is fetched.
+ * fetch only, through {@link gitAuthEnv}. With `harness`, an http or https repository on a host it
+ * does not allow throws `KUBB_ACCESS_REFUSED` before anything is fetched.
  */
 export async function checkoutGitInput(
   input: string,
@@ -134,8 +134,8 @@ export async function checkoutGitInput(
     throw new Diagnostics.Error({
       code: Diagnostics.code.accessRefused,
       severity: 'error',
-      message: `Refused the git repository ${redact(repo)}: the \`net\` rules of this run do not allow its host.`,
-      help: 'To allow the host, add it to `net.allow` in `security`.',
+      message: `Refused the git repository ${redact(repo)}: this run may not reach its host.`,
+      help: 'Use a repository on a public host.',
       location: { kind: 'config' },
     })
   }
@@ -173,6 +173,7 @@ export async function checkoutGitInput(
     }
   } catch (error) {
     await dispose()
+    signal?.throwIfAborted()
     if (Diagnostics.isError(error)) throw error
     throw gitError(`Cannot run \`git\` for ${label}: ${getErrorMessage(error)}`, error)
   }

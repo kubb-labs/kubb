@@ -462,6 +462,7 @@ class Runner extends RpcTarget implements RunnerApi {
       context: {
         options: this.#options,
         session: this.#session,
+        runnerType: this.#runnerType,
         permissions: this.#permissions,
         refuse: (refusal) => this.#refuse(refusal),
         logCommand: (...args) => this.#logCommand(...args),

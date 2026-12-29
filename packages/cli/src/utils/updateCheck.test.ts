@@ -1,7 +1,6 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { Harness } from '@kubb/core'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { getLatestVersion, UPDATE_CHECK_INTERVAL_MS } from './updateCheck.ts'
 
@@ -25,7 +24,7 @@ const store = (value: unknown) => {
   mkdirSync(join(home, 'cache'), { recursive: true })
   writeFileSync(storePath(), JSON.stringify(value))
 }
-const mockRegistry = (version = '9.0.0') => vi.spyOn(Harness.prototype, 'fetch').mockResolvedValue(Response.json({ version }))
+const mockRegistry = (version = '9.0.0') => vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ version }))
 
 beforeEach(() => {
   home = mkdtempSync(join(tmpdir(), 'kubb-update-check-'))
@@ -93,7 +92,7 @@ describe('getLatestVersion', () => {
   })
 
   it('stores the attempt when the registry does not answer, so the next run does not wait again', async () => {
-    const fetch = vi.spyOn(Harness.prototype, 'fetch').mockRejectedValue(new Error('offline'))
+    const fetch = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline'))
 
     expect(await getLatestVersion(new AbortController().signal)).toBeUndefined()
     expect(JSON.parse(readFileSync(storePath(), 'utf8'))).toStrictEqual({ checkedAt: NOW })
@@ -104,7 +103,7 @@ describe('getLatestVersion', () => {
   it('keeps the last known version when a request is cut off', async () => {
     store({ version: '8.1.0', checkedAt: NOW - UPDATE_CHECK_INTERVAL_MS })
     const controller = new AbortController()
-    vi.spyOn(Harness.prototype, 'fetch').mockImplementation(async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => {
       controller.abort()
       throw new Error('aborted')
     })
@@ -130,7 +129,7 @@ describe('getLatestVersion', () => {
   })
 
   it('ignores an error answer from the registry', async () => {
-    vi.spyOn(Harness.prototype, 'fetch').mockResolvedValue(Response.json({ error: 'Not found' }, { status: 404 }))
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ error: 'Not found' }, { status: 404 }))
 
     expect(await getLatestVersion(new AbortController().signal)).toBeUndefined()
   })

@@ -4,9 +4,9 @@ import { lstat, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { Diagnostics } from './diagnostics.ts'
-import { createHarness } from './harness/harness.ts'
+import type { Harness } from './harness.ts'
 import { checkoutGitInput, gitAuthEnv, parseGitInput, publicFetchConfig } from './gitInput.ts'
 
 describe('parseGitInput', () => {
@@ -71,6 +71,14 @@ describe('checkoutGitInput', () => {
     await expect(checkoutGitInput(`git+${repo}#missing:specs/openapi.yaml`)).rejects.toMatchObject({ diagnostic: { code: 'KUBB_GIT_INPUT_FAILED' } })
   })
 
+  it('throws the reason of a canceled run instead of a git failure', async () => {
+    const controller = new AbortController()
+    const checkout = checkoutGitInput(`git+${repo}#v1:specs/openapi.yaml`, controller.signal)
+    controller.abort(new Error('Build canceled'))
+
+    await expect(checkout).rejects.toThrow('Build canceled')
+  })
+
   it('reads a root-level file whose name starts with two dots', async () => {
     const checkout = await checkoutGitInput(`git+${repo}#v1:..openapi.yaml`)
 
@@ -90,12 +98,14 @@ describe('checkoutGitInput', () => {
     await expect(checkoutGitInput(`git+${repo}#v1:../outside.yaml`)).rejects.toMatchObject({ diagnostic: { code: 'KUBB_GIT_INPUT_FAILED' } })
   })
 
-  it('refuses a repository on a host the harness denies before it fetches', async () => {
-    const harness = createHarness({ root: tmpdir(), security: { net: { deny: ['git.example.com'] } } })
+  it('refuses a repository on a host the harness does not allow before it fetches', async () => {
+    const allows = vi.fn(() => false)
+    const harness: Harness = { read: vi.fn(), fetch: vi.fn(), allows, withFolder: () => harness }
 
     const checkout = checkoutGitInput('git+https://git.example.com/api.git#main:openapi.yaml', undefined, { harness })
 
     await expect(checkout).rejects.toMatchObject({ diagnostic: { code: 'KUBB_ACCESS_REFUSED' } })
+    expect(allows).toHaveBeenCalledWith('https://git.example.com/api.git')
   })
 
   it('refuses an authorization with a line break before it fetches', async () => {

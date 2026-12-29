@@ -74,12 +74,51 @@ services:
       - runner_kv:/home/kubb/.kubb/cache
       - runner_data:/kubb/runner/data
       - ./src:/kubb/runner/data/src
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /home/kubb/.npm:uid=1000,gid=1000
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     restart: unless-stopped
 
 volumes:
   runner_kv:
   runner_data:
 ```
+
+## Limit the container
+
+Studio picks the job, so limit what the container can do. The Compose file above sets these limits:
+
+| Setting                                      | Effect                                                                               |
+| -------------------------------------------- | ------------------------------------------------------------------------------------ |
+| `read_only: true`                            | The runner writes only to the volumes and the `tmpfs` folders.                       |
+| `tmpfs`                                      | Keeps temporary files and the npm cache in memory. `kubb add` needs both.            |
+| `cap_drop: ALL` and `no-new-privileges:true` | The runner and the commands it starts hold no root capabilities and cannot gain any. |
+
+With `docker run`, pass the same limits as flags:
+
+```bash
+docker run --rm --name kubb-runner \
+  -p 3000:3000 \
+  -v runner_kv:/home/kubb/.kubb/cache \
+  -v runner_data:/kubb/runner/data \
+  --read-only --tmpfs /tmp --tmpfs /home/kubb/.npm:uid=1000,gid=1000 \
+  --cap-drop ALL --security-opt no-new-privileges:true \
+  kubblabs/kubb-runner
+```
+
+The runner checks which files and hosts a spec may read, as
+[Security](https://kubb.dev/docs/6.x/reference/security) describes. That check does not cover your config,
+your plugins, or the commands they run. To limit those too, restrict the network of the container, for
+example with a firewall. The runner needs to reach these hosts:
+
+- Your Studio host and its `api.` subdomain, by default `kubb.studio` and `api.kubb.studio`.
+- The hosts of your spec.
+- `registry.npmjs.org` and `kubb.dev`, to add or update plugins.
 
 ## Environment variables
 

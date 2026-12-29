@@ -604,6 +604,24 @@ describe('a managed run', () => {
     await expect(readsThrough(harness, join(root, 'pet.yaml'))).resolves.toBe(false)
   })
 
+  it('lets a project runner reach the input of every config entry, which sharing schemas parses', async () => {
+    let harness: AdapterParseOptions['harness']
+    const parse = vi.fn(async (_source: unknown, options?: AdapterParseOptions) => {
+      harness = options?.harness
+      return { node: ast.factory.createInput({ operations: [], meta: { title: 'Pets' } }), document: null }
+    })
+    const loadConfigs = async () => [
+      { ...projectConfig(), adapter: createMockedAdapter({ parse }) },
+      { ...projectConfig(), name: 'stores', input: 'http://10.0.0.5:3001/openapi.json' },
+    ]
+    const { runner } = await connectStudio({ loadConfigs })
+
+    await runner.startGeneration({ run: { id: 'run-1' }, config: {} }).result()
+
+    expect(harness?.allows('http://10.0.0.5:3001/openapi.json')).toBe(true)
+    expect(harness?.allows('http://10.0.0.5/openapi.json')).toBe(false)
+  })
+
   it('checks a managed runner out of its config git input on public addresses only', async () => {
     const loadConfigs = async () => [{ ...projectConfig(), input: 'git+http://10.0.0.5:8080/api.git#main:openapi.yaml' }]
     const { runner } = await connectStudio({ loadConfigs, connectInfo: { ...info, managed: true } })

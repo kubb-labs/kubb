@@ -25,7 +25,7 @@ import { inputToAdapterSource, parseAdapterSource } from './input.ts'
 
 import type { Config, GeneratedFile, KubbHooks } from './types.ts'
 import type { Adapter, AdapterSource } from './adapter.ts'
-import { type Harness, resolveHarness } from './harness/harness.ts'
+import type { Harness } from './harness.ts'
 import type { Hookable } from './hookable.ts'
 import { getOutputDir, getSharedDir } from './outputPaths.ts'
 
@@ -386,7 +386,7 @@ export class Driver {
       adapter: this.adapter,
       source: this.#adapterSource,
       signal: this.options.signal,
-      harness: resolveHarness({ config: this.config, harness: this.options.harness }),
+      harness: this.options.harness,
     })
     this.input = { node, document, sources }
   }

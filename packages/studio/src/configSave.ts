@@ -6,7 +6,7 @@ import { getErrorMessage, isPublicAddress, isRealPathInside, read, toError, writ
 import { getInputKind, type Hookable, type InputKind, type KubbHooks } from '@kubb/core'
 import { editConfig } from '@internals/shared'
 import { readInstalledExtensions } from './extensions.ts'
-import { isFileInput, MANAGED_INPUT_KINDS } from './generationRun.ts'
+import { isFileInput, MANAGED_INPUT_KINDS } from './managedInput.ts'
 import {
   RunnerMessage,
   RunnerPermission,

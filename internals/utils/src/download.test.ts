@@ -182,41 +182,4 @@ describe('download', () => {
     expect(response.status).toBe(302)
     expect(response.headers.get('location')).toBe('http://example.com/')
   })
-
-  it('sends the request headers', async () => {
-    const url = await serve('127.0.0.1', (req, res) => res.end(req.headers.accept))
-
-    const response = await download({ url: new URL(url), signal: AbortSignal.timeout(5000), lookup, headers: new Headers({ accept: 'application/json' }) })
-
-    await expect(response.text()).resolves.toBe('application/json')
-  })
-
-  it('sends the request through HTTP_PROXY when proxy is set', async () => {
-    const proxy = await serve('127.0.0.1', (req, res) => res.end(`proxied ${req.url}`))
-    using _ = stubEnv({ HTTP_PROXY: proxy, http_proxy: proxy, NO_PROXY: '', no_proxy: '' })
-
-    const response = await download({ url: new URL('http://spec.test/openapi.yaml'), signal: AbortSignal.timeout(5000), lookup, proxy: true })
-
-    await expect(response.text()).resolves.toBe('proxied http://spec.test/openapi.yaml')
-  })
-
-  it('asks the proxy to open a tunnel for an https URL, and never resolves the target itself', async () => {
-    const tunnels: Array<string> = []
-    const resolved: Array<string> = []
-    const proxy = await serve('127.0.0.1', (_req, res) => res.end())
-    servers.at(-1)?.on('connect', (req, socket) => {
-      tunnels.push(req.url ?? '')
-      socket.end('HTTP/1.1 502 Bad Gateway\r\n\r\n')
-    })
-    using _ = stubEnv({ HTTPS_PROXY: proxy, https_proxy: proxy, NO_PROXY: '', no_proxy: '' })
-    const recording: net.LookupFunction = (hostname, options, callback) => {
-      resolved.push(hostname)
-      return lookup(hostname, options, callback)
-    }
-
-    const request = download({ url: new URL('https://spec.test/openapi.yaml'), signal: AbortSignal.timeout(5000), lookup: recording, proxy: true })
-
-    await expect(request).rejects.toThrow()
-    expect({ tunnels, resolved }).toStrictEqual({ tunnels: ['spec.test:443'], resolved: [] })
-  })
 })

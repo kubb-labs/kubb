@@ -1,8 +1,8 @@
-import { type Harness, resolveHarness } from './harness/harness.ts'
 import { hash } from 'node:crypto'
 import { resolve } from 'node:path'
-import { memo } from '@internals/utils'
+import { memo, removedOptionProblem } from '@internals/utils'
 import { ast, type InputNode, type SchemaNode } from '@kubb/ast'
+import type { Harness } from './harness.ts'
 import type { Hookable } from './hookable.ts'
 import { host } from './host.ts'
 import { inputToAdapterSource, parseAdapterSource } from './input.ts'
@@ -61,13 +61,15 @@ function dropUnsharedRefs({ sharedBy, refsBySpec }: { sharedBy: SharedBy; refsBy
   }
 }
 
-// `undefined` when the spec does not parse: the build parses it again and reports why it failed.
+// `undefined` for a spec that does not parse or a config that cannot build: the build reports why it failed.
 async function parseSpec({ config, root, harness }: Pick<GroupMember, 'config' | 'root'> & { harness?: Harness }): Promise<InputNode | undefined> {
+  if (removedOptionProblem(config)) return undefined
+
   try {
     const parsed = await parseAdapterSource({
       adapter: config.adapter!,
       source: inputToAdapterSource({ input: config.input, root }),
-      harness: resolveHarness({ config: { ...config, root }, harness }),
+      harness,
     })
     return parsed.node
   } catch {

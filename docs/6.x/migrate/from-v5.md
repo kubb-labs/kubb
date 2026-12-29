@@ -1,7 +1,7 @@
 ---
 layout: doc
 title: Migrate Kubb v5 to v6 - Node.js 24 and removed APIs
-description: Upgrade a Kubb v5 project or plugin to v6. Covers the Node.js 24 requirement, the ESM-only packages, the removed APIs, and plugins that support both versions.
+description: Upgrade a Kubb v5 project or plugin to v6. Covers the Node.js 24 requirement, the ESM-only packages, the removed options and APIs, and plugins that support both versions.
 outline:
   - 2
   - 3
@@ -17,7 +17,7 @@ navigation:
 
 Projects and plugins on Kubb v5. On v4, [upgrade to v5](/docs/5.x/migrate/from-v4) first.
 
-v6 changes six things:
+v6 changes seven things:
 
 | Change                        | Who has to act                                              |
 | ----------------------------- | ----------------------------------------------------------- |
@@ -25,10 +25,11 @@ v6 changes six things:
 | ESM only, no `.cjs` builds    | Tools that load a `.cjs` file of a Kubb package by its path |
 | Parsers removed               | Configs that set `parsers` or use `@kubb/parser-ts`         |
 | Storage removed               | Configs and tests that set `storage`                        |
+| `security` option removed     | Configs that set `security`, and self-hosted Studio runners |
 | One way to run from code      | Scripts and tests that call `createKubb`                    |
 | Deprecated v5 APIs removed    | Plugins, adapters, and configs with custom code             |
 
-A `kubb.config.ts` without `parsers`, `storage`, or custom code needs no change, and the generated code stays the same.
+A `kubb.config.ts` without `parsers`, `storage`, `security`, or custom code needs no change, and the generated code stays the same.
 
 > [!IMPORTANT]
 > v6 is in beta. npm serves it under the `beta` tag, and `npm install kubb` still installs v5.
@@ -143,6 +144,44 @@ Replace `memoryStorage()` with [`output.write: false`](/docs/6.x/reference/confi
 
 - With `output.write: false`, Kubb writes nothing to the project: no `output.clean`, no `kubb-lock.json`, and no formatter, linter, or `output.postGenerate`. Kubb still fetches a git input into a temporary folder.
 - `kubb generate --check` stops with exit code 2 for a config with `output.write: false`, since it compares the files on disk.
+
+## Security {#security}
+
+The `security` option is gone, and only a Kubb Studio runner limits what a `$ref` may read. Its [rules](/docs/6.x/reference/security) are the ones v5 starts from, and a config can no longer open or close them. `kubb generate`, `kubb validate`, and `unplugin-kubb` read every file and host, as v5 does without the option.
+
+Remove `security` from the config:
+
+```diff [kubb.config.ts]
+  export default defineConfig({
+    input: './openapi.yaml',
+-   security: { read: { allow: ['../shared-schemas'] }, net: { deny: ['*.example.org'] } },
+  })
+```
+
+> [!WARNING]
+> v6 stops with [`KUBB_INVALID_CONFIG`](/docs/6.x/reference/diagnostics#kubb-invalid-config) for a config that still sets `security`. Ignoring it would read the files and hosts it closed.
+
+What to do instead depends on what the option did for you:
+
+| `security` in v5                                                     | In v6                                                                                                                                                                                                                                   |
+| -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `read.allow`, `read.extensions`, `net.allow`, or `true`, for the CLI | Nothing. Kubb reads any file and host.                                                                                                                                                                                                  |
+| The same, for a self-hosted Studio runner                            | Move the files into the project, or serve them from a public host. The runner still reads the folder and the host that `input` names.                                                                                                   |
+| `read.deny`, `net.deny`, `net.public: false`, or `false`             | [Limit the process](/docs/6.x/how-to/recipes#security), with `node --permission` or a container. For a self-hosted Studio runner, [limit its container](https://github.com/kubb-labs/kubb/tree/main/docker/runner#limit-the-container). |
+| `net.proxy: true`                                                    | Set `NODE_USE_ENV_PROXY=1` when you run the CLI. Node.js then uses `HTTP_PROXY` and `HTTPS_PROXY`. A Studio runner connects directly.                                                                                                   |
+| `net.transport`                                                      | A script that passes its own [`harness`](/docs/6.x/reference/kit/engine#harness) to `createKubb`.                                                                                                                                       |
+
+A build that Studio starts now follows the rules of the runner too. In v5 it read every file and host unless the config set `security`, so check a self-hosted runner that builds from a spec with a `$ref` outside the project or to an internal host.
+
+These exports of `@kubb/core` and `kubb/kit` are removed:
+
+| Removed                                                          | Use instead                                                               |
+| ---------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| `createHarness()` and the `Harness` class                        | An object of the [`Harness`](/docs/6.x/reference/kit/engine#harness) type |
+| `defaultSecurity`, `nodeTransport`, `isPublicAddress`            | Nothing                                                                   |
+| The types `Security`, `SecurityRead`, `SecurityNet`, `Transport` | Nothing                                                                   |
+
+An adapter that calls `harness.read()` and `harness.fetch()` needs no change, unless it passes `headers` to `fetch()`. The new type takes only `signal`.
 
 ## Run a build from code {#run-a-build-from-code}
 

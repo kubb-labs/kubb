@@ -6,7 +6,7 @@ import { Driver } from './driver.ts'
 import type { Config, KubbHooks } from './types.ts'
 import type { AdapterParseOptions } from './adapter.ts'
 import type { Plugin, PluginVisitContext, PluginVisitor } from './plugin.ts'
-import { createHarness, type Harness } from './harness/harness.ts'
+import type { Harness } from './harness.ts'
 import { Hookable } from './hookable.ts'
 import { checkoutGitInput } from './gitInput.ts'
 
@@ -243,14 +243,14 @@ describe('Driver harness', () => {
   }
 
   it('lets the harness of a host read the git checkout folder', async () => {
-    const harness = await parseWith(createHarness({ root: '/project', security: { read: false }, locked: true }))
+    const scoped: Harness = { read: vi.fn(), fetch: vi.fn(), allows: () => true, withFolder: () => scoped }
+    const withFolder = vi.fn(() => scoped)
 
-    // A refusal is a diagnostic; an allowed file that does not exist fails as a missing file.
-    await expect(harness?.read('/checkout/specs/pet.yaml')).rejects.not.toBeInstanceOf(Diagnostics.Error)
-    await expect(harness?.read('/project/pet.yaml')).rejects.toBeInstanceOf(Diagnostics.Error)
+    await expect(parseWith({ ...scoped, withFolder })).resolves.toBe(scoped)
+    expect(withFolder).toHaveBeenCalledExactlyOnceWith('/checkout')
   })
 
-  it('passes no harness when neither the host nor the config sets one', async () => {
+  it('passes no harness when the host passes none', async () => {
     await expect(parseWith()).resolves.toBeUndefined()
   })
 })

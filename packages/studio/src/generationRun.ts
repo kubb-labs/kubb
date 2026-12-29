@@ -1,22 +1,13 @@
 import path from 'node:path'
 import { forEachChangedFile, hashOf } from '@internals/shared'
 import { getErrorMessage, isPathInside, listAllFiles, read, readIfExists, toError } from '@internals/utils'
-import {
-  Diagnostics,
-  checkoutGitInput,
-  type Config,
-  createLockfile,
-  type FileChange,
-  getInputKind,
-  type Hookable,
-  type KubbHooks,
-  type InputKind,
-  type ProblemCode,
-} from '@kubb/core'
+import { type Config, createLockfile, type FileChange, getInputKind, type Hookable, type KubbHooks, type ProblemCode } from '@kubb/core'
 import { RpcTarget } from 'capnweb'
 import { version as kubbVersion } from '../package.json'
 import { readInstalledExtensions } from './extensions.ts'
 import { generate, type GenerationStore, type SourceFiles } from './generations.ts'
+import { runnerHarness } from './harness/runnerHarness.ts'
+import { type Checkout, checkoutManagedInput, isFileInput, MANAGED_INPUT_KINDS } from './managedInput.ts'
 import {
   RunnerMessage,
   type RunnerPermissions,
@@ -27,18 +18,8 @@ import {
   type KubbEvent,
   type Run,
 } from './protocol.ts'
-import { assertOutputPaths, mergeAdapter, mergeOutput, mergePlugins, runnerHarness } from './resolveConfig.ts'
+import { assertOutputPaths, mergeAdapter, mergeOutput, mergePlugins } from './resolveConfig.ts'
 import { emit, type Session } from './session.ts'
-
-// What Studio may send a managed runner as its spec. Not `file` or `object`: a path would read the container's disk.
-export const MANAGED_INPUT_KINDS = new Set<InputKind>(['inline', 'url', 'git'])
-
-/**
- * Whether the adapter reads `input` from disk: a file, or a `url` that is not http(s), such as `C:\spec.yaml`.
- */
-export function isFileInput(input: string, kind = getInputKind(input)): boolean {
-  return kind === 'file' || (kind === 'url' && !/^https?:/i.test(input))
-}
 
 export type GenerationMode = { managed: boolean; runnerType: RunnerType; permissions: RunnerPermissions; generations: GenerationStore }
 
@@ -126,7 +107,6 @@ export async function runGeneration({
   }
 }
 
-type Checkout = Awaited<ReturnType<typeof checkoutGitInput>>
 type Merged = Awaited<ReturnType<typeof mergeStudioExtensions>>
 
 type RunOptions = {
@@ -169,16 +149,6 @@ function mergeStudioExtensions({
     await emit(options.hooks, 'kubb:error', { error: toError(error) })
     throw error
   })
-}
-
-// A managed runner checks out any git input itself, the config's too, so the fetch stays on public addresses.
-async function checkoutManagedInput({ run, studioInput, config }: { run: RunOptions; studioInput?: string; config: Config }): Promise<Checkout | undefined> {
-  const { input, mode, signal, context } = run
-  const managedInput = mode.managed ? (studioInput ?? config.input) : undefined
-  if (typeof managedInput !== 'string' || getInputKind(managedInput) !== 'git') return undefined
-  return checkoutGitInput(managedInput, signal, { publicOnly: true, authorization: input.gitAuth?.authorization }).catch((error: unknown) =>
-    context.refuse({ message: getErrorMessage(error), code: Diagnostics.code.gitInputFailed }),
-  )
 }
 
 // The parsed input and its document are kept only for `readInput` and `readDocument`, which need `allowReadInput`.
@@ -315,13 +285,12 @@ function build({
     // A dry run must not run a command in the project, so it skips the formatter, linter and post-generate commands.
     allowExec: mode.permissions.allowWrite && mode.permissions.allowExec && !input.dryRun,
     codeIndex: mode.permissions.allowReadInput,
-    // Built from the config on disk, so a spec Studio sent gains no trust from it.
+    // Built from the configs on disk, so a spec Studio sent gains no trust from it. Sharing parses every entry's spec.
     harness: runnerHarness({
       runnerType: mode.runnerType,
       root: context.options.root,
-      input: config.input,
-      security: config.security,
-      checkoutDir: checkout?.dir,
+      configs: configs.map((entry) => ({ root, input: entry.input })),
+      checkoutDirs: checkout && [checkout.dir],
     }),
   })
     .catch(async (error: unknown) => {
@@ -348,7 +317,14 @@ async function generateRun(run: RunOptions): Promise<GenerateResult> {
   const merged = await mergeStudioExtensions({ config, patch, extensions, root, options })
   await warnIgnoredSpec(run)
 
-  const checkout = await checkoutManagedInput({ run, studioInput, config })
+  const checkout = mode.managed
+    ? await checkoutManagedInput({
+        input: studioInput ?? config.input,
+        signal: run.signal,
+        authorization: input.gitAuth?.authorization,
+        refuse: context.refuse,
+      })
+    : undefined
   const buildConfig = toBuildConfig({ run, config, studioInput, checkout, merged })
   const files = await build({ run, configs, config, buildConfig, checkout })
   const changes = input.dryRun ? await diffWithDisk({ root, config: buildConfig, files, signal: run.signal }) : undefined

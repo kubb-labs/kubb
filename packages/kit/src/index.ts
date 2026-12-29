@@ -17,7 +17,7 @@ export { mergeAdjacentObjectsLazy } from './utils/mergeAdjacentSchemas.ts'
 export { childName, enumPropName } from './utils/names.ts'
 export { assertPluginOption, assertValidConfig, assertTree } from './asserts.ts'
 export { snapshotTree } from './snapshotTree.ts'
-export { createHarness, Diagnostics, Harness, Hookable, isExtensionManifest, manifestProblems } from '@kubb/core'
+export { Diagnostics, Hookable, isExtensionManifest, manifestProblems } from '@kubb/core'
 export { defineTemplate } from './template.ts'
 export type { FileOptions, FileTarget } from './file.ts'
 export { code } from './code.ts'
@@ -69,6 +69,7 @@ export type {
   ExtensionMeta,
   Filter,
   Group,
+  Harness,
   KubbHooks,
   KubbPluginEndContext,
   KubbPluginSetupContext,
@@ -83,6 +84,4 @@ export type {
   PluginFactory,
   PluginOptions,
   ResolvedPluginOptions,
-  Security,
-  Transport,
 } from '@kubb/core'

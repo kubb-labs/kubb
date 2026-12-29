@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path'
 import process from 'node:process'
 import { gunzipSync } from 'node:zlib'
 import { type BuildUploadMetadata, hashOf } from '@internals/shared'
-import { defineExtension } from '@kubb/core'
+import { defineExtension, type Harness } from '@kubb/core'
 import { createMockedAdapter } from '@kubb/core/mocks'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createBuild } from './build.ts'
@@ -139,6 +139,16 @@ describe('createBuild', () => {
 
     const body = fetchMock.mock.calls[0]![1]!.body as FormData
     expect((JSON.parse(String(body.get('metadata'))) as BuildUploadMetadata).hashes).toStrictEqual({ 'src/gen/pet.ts': hashOf('export const pet = 2') })
+  })
+
+  it('parses the spec through the harness of the caller', async () => {
+    const adapter = createMockedAdapter()
+    using parseSpy = vi.spyOn(adapter, 'parse')
+    const harness: Harness = { read: async () => '', fetch: async () => new Response(), allows: () => true, withFolder: () => harness }
+
+    await createBuild({ ...options, studioUrl: 'https://studio.test', configs: [{ ...projectConfig(), adapter }], harness }).generate()
+
+    expect(parseSpy).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ harness }))
   })
 
   it('packs the output of every config entry into the one package', async () => {

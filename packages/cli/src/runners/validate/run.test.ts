@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs'
 import process from 'node:process'
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -106,28 +107,31 @@ describe('runValidate', () => {
     expect(stripVTControlCharacters(log.mock.calls.flat().join('\n'))).toContain('Adapter  graphql')
   })
 
-  it('passes a harness to the adapter when the config sets security', async () => {
-    const marker = join(cwd, 'harness.txt')
+  it('fails a config that still sets `security`, before it reads the spec', async () => {
+    const marker = join(cwd, 'validated.txt')
     await writeFile(
       join(cwd, 'kubb.config.mjs'),
       `
       import { writeFileSync } from 'node:fs'
       export default {
         root: ${JSON.stringify(cwd)},
-        security: { net: { deny: ['example.com'] } },
+        security: { net: false },
         adapter: {
           name: 'graphql', meta: { name: 'graphql' }, options: {},
-          async validate(input, options) {
-            writeFileSync(${JSON.stringify(marker)}, String(options.harness?.allows('https://example.com/x')))
-          },
+          async validate() { writeFileSync(${JSON.stringify(marker)}, '') },
         },
       }
     `,
     )
-    using _log = vi.spyOn(console, 'log').mockImplementation(() => undefined)
+    using log = vi.spyOn(console, 'log').mockImplementation(() => undefined)
     const { run } = await import('./run.ts')
     await run({ input: 'schema.graphql' })
-    expect(await readFile(marker, 'utf8')).toBe('false')
+    const output = log.mock.calls.flat().join('\n')
+    expect(output).toContain('KUBB_INVALID_CONFIG')
+    expect(output).toContain('no `security` option')
+    expect(existsSync(marker)).toBe(false)
+    expect(process.exitCode).toBe(1)
+    process.exitCode = undefined
   })
 
   it('does not substitute OpenAPI when a config has no adapter', async () => {
@@ -270,7 +274,7 @@ describe('runValidate', () => {
     const text = warn.mock.calls.flat().join('\n')
     expect(text).toContain(`warning ${code}`)
     expect(text).toContain('broken https://example.com/config. Validating')
-    expect(text).toContain('`security` limits')
+    expect(text).toContain("without the config's adapter")
     expect(validate).toHaveBeenCalledOnce()
   })
 })
