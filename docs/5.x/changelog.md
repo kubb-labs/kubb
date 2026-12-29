@@ -9,6 +9,23 @@ outline: 2
 
 # Changelog
 
+## v5.45.3 — Dec 29, 2026
+
+### @kubb/core
+
+#### Features
+
+- Add `output.write: false` to generate without writing to your project. Each file in the result of `generate()` then has its printed source as `text`. It replaces `storage: memoryStorage()`. See [`output.write`](/docs/5.x/reference/configuration#outputwrite). ([#5138](https://github.com/kubb-labs/kubb/pull/5138))
+- Add `generate({ throwOnError: true })`, which throws an `AggregateError` when a run fails. It replaces `build()`, and `generate({ throwOnError: false })` replaces `safeBuild()`. Unlike those two, `generate()` also runs `output.format`, `output.lint` and `output.postGenerate`. ([#5138](https://github.com/kubb-labs/kubb/pull/5138))
+- `storage` and the storage factories, `build()`, `safeBuild()`, `setup()` of `createKubb()`, and `hooks` and `enforce` on a plugin are deprecated and work until v6. See [Ready for v6](/docs/5.x/reference/deprecations#ready-for-v6). ([#5138](https://github.com/kubb-labs/kubb/pull/5138))
+
+### @kubb/kit
+
+#### Features
+
+- Return `finalize` from the `setup` of a plugin to add files after every plugin ran, such as an index or a manifest. It replaces a `kubb:plugins:end` listener. See [`finalize`](/docs/5.x/reference/kit/plugins#finalize). ([#5138](https://github.com/kubb-labs/kubb/pull/5138))
+- Add `ctx.plugins`, which lists every plugin of the build. ([#5138](https://github.com/kubb-labs/kubb/pull/5138))
+
 ## v5.45.2 — Dec 29, 2026
 
 ### @kubb/core
