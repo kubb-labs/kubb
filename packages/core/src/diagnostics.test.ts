@@ -53,6 +53,15 @@ describe('Diagnostics.serialize', () => {
     })
   })
 
+  it('leaves the credentials out of a URL that a cause or its stack quotes', () => {
+    const cause = new TypeError('Cannot fetch https://user:hunter2@example.test/openapi.yaml')
+    const crash = problem({ code: 'KUBB_ADAPTER_FAILED', cause })
+
+    expect(Diagnostics.serialize(crash).causes).toStrictEqual(['TypeError: Cannot fetch https://example.test/openapi.yaml'])
+    expect(JSON.stringify(Diagnostics.serialize(crash))).not.toContain('hunter2')
+    expect(Diagnostics.format(crash, { verbose: true }).join('\n')).not.toContain('hunter2')
+  })
+
   it('falls back to the catalog fix when the diagnostic has no help, except for info', () => {
     expect(Diagnostics.serialize(problem()).help).toBe(Diagnostics.explain('KUBB_REF_NOT_FOUND').fix)
     expect(Diagnostics.serialize(problem({ code: 'KUBB_PLUGIN_INFO', severity: 'info' })).help).toBeUndefined()

@@ -1,38 +1,17 @@
-import process from 'node:process'
 import { stripVTControlCharacters } from 'node:util'
 import { REGISTRY_ID_PATTERN } from '@internals/shared'
-import { getErrorMessage, isSecureUrl, toError } from '@internals/utils'
+import { describeFetchFailure, getErrorMessage, toError } from '@internals/utils'
 import { checkCompatibility, Diagnostics, type ExtensionManifest, isRegistryEntry, type RegistryArtifact, type RegistryEntry } from '@kubb/core'
 import { difference, isLessThan, isValid } from 'verkit'
 import { canProvide } from './capabilities.ts'
-import { cliHarness } from './harness.ts'
 
-const DEFAULT_REGISTRY = 'https://kubb.dev/registry'
+/** Where Kubb lists its extensions. */
+export const REGISTRY_URL = 'https://kubb.dev/registry'
 
 const SUMMARY_MAX_LENGTH = 64
 
-// The message ends up in console and CI logs, so a password in the URL must not.
-function withoutCredentials(value: string): string {
-  if (!URL.canParse(value)) return '<not a URL>'
-  const url = new URL(value)
-  url.username = ''
-  url.password = ''
-  return url.href
-}
-
-/** The registry base URL: `KUBB_REGISTRY`, or kubb.dev. */
-export function registryUrl(): string {
-  const url = process.env.KUBB_REGISTRY || DEFAULT_REGISTRY
-  // The registry decides which packages get installed, so plain http is allowed only to this machine.
-  if (!URL.canParse(url) || !isSecureUrl(new URL(url)))
-    throw new Diagnostics.Error({
-      code: Diagnostics.code.insecureUrl,
-      severity: 'error',
-      message: `KUBB_REGISTRY must be an https URL, or http on localhost, got "${withoutCredentials(url)}".`,
-      help: 'Set `KUBB_REGISTRY` to an https URL, or unset it to use https://kubb.dev/registry.',
-    })
-  return url.replace(/\/+$/, '')
-}
+/** How long one registry request may take, so a server that stops answering does not hang the command. */
+const FETCH_TIMEOUT_MS = 60_000
 
 /**
  * Turns `owner/slug`, or a bare `slug` meaning `kubb-labs/<slug>`, into a registry id.
@@ -134,39 +113,33 @@ export function inDependencyOrder({
   return ordered
 }
 
-/**
- * GETs `url` as JSON. A non-2xx answer or a body that is not JSON returns no `body`.
- * A network error throws with the URL.
- */
-async function fetchJSON(url: string): Promise<{ status: number; body?: unknown }> {
+/** Fetches the registry index, leaving out entries that fail validation. */
+export async function fetchRegistryIndex(): Promise<Array<RegistryEntry>> {
   let response: Response
   try {
-    response = await cliHarness({ trusted: [url] }).fetch(url, { headers: { accept: 'application/json' } })
+    // The registry decides which packages get installed, so a redirect to another host or to plain http is an error.
+    response = await fetch(`${REGISTRY_URL}/index.json`, {
+      headers: { accept: 'application/json' },
+      redirect: 'error',
+      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+    })
   } catch (cause) {
-    // A refusal by the security rules already says what to change.
-    if (cause instanceof Diagnostics.Error && cause.diagnostic.code === Diagnostics.code.accessRefused) throw cause
     throw new Diagnostics.Error({
       code: Diagnostics.code.inputUnreachable,
       severity: 'error',
-      message: `Could not read ${url}: ${getErrorMessage(cause)}`,
+      message: `Could not read ${REGISTRY_URL}/index.json: ${describeFetchFailure(cause)}`,
       help: 'Check your network connection and that the registry is reachable.',
       cause: toError(cause),
     })
   }
-  if (!response.ok) return { status: response.status }
-  return { status: response.status, body: await response.json().catch(() => undefined) }
-}
 
-/** Fetches the registry index, leaving out entries that fail validation. */
-export async function fetchRegistryIndex({ registry }: { registry: string }): Promise<Array<RegistryEntry>> {
-  const { status, body } = await fetchJSON(`${registry}/index.json`)
-  const index = body as { version?: unknown; extensions?: unknown } | null | undefined
-  if (status !== 200 || index?.version !== 1 || !Array.isArray(index.extensions)) {
+  const index = (await response.json().catch(() => undefined)) as { version?: unknown; extensions?: unknown } | null | undefined
+  if (response.status !== 200 || index?.version !== 1 || !Array.isArray(index.extensions)) {
     throw new Diagnostics.Error({
       code: Diagnostics.code.inputRequestFailed,
       severity: 'error',
-      message: `The registry at ${registry} sent an invalid index (HTTP ${status}).`,
-      help: 'Try again later, or check that `KUBB_REGISTRY` points at a Kubb registry.',
+      message: `The registry at ${REGISTRY_URL} sent an invalid index (HTTP ${response.status}).`,
+      help: 'Try again later.',
     })
   }
   return index.extensions.filter(isRegistryEntry)

@@ -7,11 +7,10 @@ import { type Diagnostic, Diagnostics, type ProblemDiagnostic } from '@kubb/core
 import { getElapsedMs, getErrorChain, isCIEnvironment, runtime } from '@internals/utils'
 import { getAgentProfile } from 'gunshi/agent'
 import { version } from '../package.json'
-import { cliHarness, TELEMETRY_URL } from './utils/harness.ts'
 import { readTelemetrySettings } from './utils/telemetrySettings.ts'
 
 /** OpenTelemetry ingestion endpoint for anonymous usage telemetry. */
-const OTLP_ENDPOINT = TELEMETRY_URL
+const OTLP_ENDPOINT = 'https://otlp.kubb.dev'
 
 export type TelemetryCommand = 'generate' | 'studio' | 'validate'
 
@@ -87,10 +86,10 @@ export type OtlpPayload = {
 export type OtlpPayloadOptions = RunResult & { command: TelemetryCommand; duration: number }
 
 /**
- * Returns `true` when the security rules of this run refuse the telemetry host, which `DO_NOT_TRACK` and `KUBB_DISABLE_TELEMETRY` make them do.
+ * Returns `true` when `DO_NOT_TRACK` or `KUBB_DISABLE_TELEMETRY` turns telemetry off.
  */
 export function isDisabledByEnv(): boolean {
-  return !cliHarness().allows(OTLP_ENDPOINT)
+  return ['DO_NOT_TRACK', 'KUBB_DISABLE_TELEMETRY'].some((name) => ['1', 'true'].includes(process.env[name] ?? ''))
 }
 
 /**

@@ -31,9 +31,9 @@ To hide a warning or info code, list it in [`diagnostics.ignore`](/docs/6.x/refe
 
 ### KUBB_ACCESS_REFUSED {#kubb-access-refused}
 
-The `security` rules refuse a file or host requested by a `$ref`, a URL or git `input`, or the CLI. Secret files, such as `.env`, are always refused, and files outside the project or non-public hosts unless allowed.
+A `$ref` names a local file this `input` may not read. A spec at a URL reads no local file, and a spec in a git repository reads only the files of that repository.
 
-**Fix:** Move the file into the project, inline the schema, serve it publicly, or add it to `read.allow` or `net.allow` in [`security`](/docs/6.x/reference/security). A deny rule cannot be lifted.
+**Fix:** Inline the schema, or serve it from a URL. For a git `input`, you can also add the file to the repository. [Security](/docs/6.x/reference/security) lists what a `$ref` may read.
 
 ### KUBB_ADAPTER_FAILED {#kubb-adapter-failed}
 
@@ -133,7 +133,7 @@ A URL `input`, `$ref` URL, or the registry never answered, due to the cause the 
 
 ### KUBB_INSECURE_URL {#kubb-insecure-url}
 
-A URL that gets credentials or installs packages uses `http://` to another machine, or an IP address instead of a hostname.
+A URL that gets credentials uses `http://` to another machine, or an IP address instead of a hostname.
 
 **Fix:** Use `https://`. `http://` works only for `localhost`, `127.0.0.1`, or `[::1]`.
 
@@ -247,7 +247,7 @@ A `$ref` points at a missing definition, or an unreadable file or URL. Inside an
 
 The registry returned no usable list.
 
-**Fix:** Point `KUBB_REGISTRY` at a Kubb registry, or unset it.
+**Fix:** Try again later, and check that `https://kubb.dev/registry/index.json` opens on your network.
 
 ### KUBB_RENDER_FAILED {#kubb-render-failed}
 

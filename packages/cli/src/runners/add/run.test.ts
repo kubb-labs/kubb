@@ -2,7 +2,6 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { stripVTControlCharacters } from 'node:util'
-import { Harness } from '@kubb/core'
 import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
 import * as clack from '@clack/prompts'
 import { registryEntry, registryIndex, stubFetch, stubStdinTTY } from '../../__tests__/registryFixture.ts'
@@ -95,7 +94,7 @@ describe('kubb add', () => {
 
     await run({ ids: ['acme/plugin-x'], yes: true, install: true })
 
-    expect(vi.mocked(Harness.prototype.fetch).mock.calls.map(([url]) => url)).toStrictEqual(['https://kubb.dev/registry/index.json'])
+    expect(vi.mocked(fetch).mock.calls.map(([url]) => String(url))).toStrictEqual(['https://kubb.dev/registry/index.json'])
     // A manifest without runtimeDependencies, like most community plugins, gets one install.
     expect(install).toHaveBeenCalledOnce()
     expect(install).toHaveBeenCalledWith({
@@ -196,7 +195,7 @@ describe('kubb add', () => {
     ])
     const option = { value: 'lorem/plugin-w', label: '' }
     expect(['lorem/plugin-w', 'plugin w', 'w files', 'plugin-zod'].map((search) => prompt.filter!(search, option))).toStrictEqual([true, true, true, false])
-    expect(Harness.prototype.fetch).toHaveBeenCalledTimes(1)
+    expect(fetch).toHaveBeenCalledTimes(1)
     expect(await readFile(path.join(cwd, 'kubb.config.ts'), 'utf8')).toContain('plugins: [pluginX()]')
   })
 
@@ -241,7 +240,7 @@ describe('kubb add', () => {
     // plugin-zod runs second and sees the pluginTs() call plugin-ts just wrote, so it does not install plugin-ts again.
     expect(install.mock.calls.map(([options]) => options.packages)).toStrictEqual([['@acme/kubb-plugin-ts@5.0.0'], ['@acme/kubb-plugin-zod@5.2.0']])
     expect(await readFile(path.join(cwd, 'kubb.config.ts'), 'utf8')).toContain('plugins: [pluginTs(), pluginZod()]')
-    expect(Harness.prototype.fetch).toHaveBeenCalledTimes(1)
+    expect(fetch).toHaveBeenCalledTimes(1)
     expect(output.filter((line) => line.includes('Kubb Add'))).toHaveLength(1)
     expect(output.slice(output.findIndex((line) => line.includes('✓ Plugin ready')))).toContain('plugin-zod')
   })

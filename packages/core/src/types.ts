@@ -3,7 +3,6 @@ import type { FileNode, InputMeta } from '@kubb/ast'
 import type { Adapter } from './adapter.ts'
 import type { Diagnostic, ProblemCode, ProblemDiagnostic, UpdateDiagnostic } from './diagnostics.ts'
 import type { ImportExtension } from './typescript/index.ts'
-import type { Security } from './harness/types.ts'
 import type { ExtractRegistryKey, KubbPluginEndContext, KubbPluginStartContext, Plugin } from './plugin.ts'
 import type { CommandResult } from './output/runCommand.ts'
 
@@ -219,19 +218,6 @@ export type Config<TInput = Input> = {
    * ```
    */
   plugins: Array<Plugin>
-  /**
-   * Which local files and hosts the spec may make Kubb read. A `$ref` to a target the rules refuse
-   * fails with `KUBB_ACCESS_REFUSED`. Unset, `kubb generate` reads every file and host.
-   *
-   * @example
-   * ```ts
-   * security: {
-   *   read: { allow: ['../shared-schemas'] },
-   *   net: { allow: ['specs.corp.internal'] },
-   * }
-   * ```
-   */
-  security?: Security
   /**
    * Controls which diagnostics the build reports.
    */

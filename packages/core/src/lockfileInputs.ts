@@ -214,7 +214,8 @@ async function readPackageVersions({ root, tools }: { root: string; tools: Array
 // `null` when the file cannot be read, or changed after `since`.
 async function readSource({ file, since }: { file: string; since?: number }): Promise<string | null> {
   try {
-    if (since !== undefined && (await stat(file)).mtimeMs > since) return null
+    // `since` has no fraction of a millisecond, so a file saved just before it would look newer.
+    if (since !== undefined && Math.floor((await stat(file)).mtimeMs) > since) return null
 
     return await readIfExists(file)
   } catch {

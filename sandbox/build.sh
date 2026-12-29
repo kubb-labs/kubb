@@ -71,7 +71,7 @@ fetch "$alpine_repo/libgcc-$libgcc.apk" "$stage/downloads/libgcc.apk"
 tar -xzf "$stage/downloads/libgcc.apk" -C "$stage/root/lib" --strip-components=2 --warning=no-unknown-keyword usr/lib
 
 echo "The project with Kubb $KUBB_VERSION"
-cp "$here/project/package.json" "$here/project/kubb.config.mjs" "$here/project/runner.mjs" "$here/../docker/runner/data/openapi.yaml" "$stage/root/project/"
+cp "$here/project/package.json" "$here/project/kubb.config.mjs" "$here/project/registry.mjs" "$here/project/runner.mjs" "$here/../docker/runner/data/openapi.yaml" "$stage/root/project/"
 # The flags pick the arm64 musl build of every native package, whatever machine this runs on.
 npm install --prefix "$stage/root/project" --save-exact --omit=dev --os=linux --cpu=arm64 --libc=musl --no-audit --no-fund --ignore-scripts \
   "kubb@$KUBB_VERSION" "@kubb/studio@$KUBB_VERSION"

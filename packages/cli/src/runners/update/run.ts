@@ -19,7 +19,6 @@ import {
   incompatibility,
   installSpec,
   isOutdated,
-  registryUrl,
   toRegistryId,
   toShortId,
 } from '../../utils/registry.ts'
@@ -74,7 +73,7 @@ export async function run({ ids, dryRun, yes }: UpdateOptions): Promise<void> {
     const [entries, installed] = await withSpinner({
       step: 'registry',
       message: 'Checking the registry',
-      promise: Promise.all([fetchRegistryIndex({ registry: registryUrl() }), readInstalledPackages({ root: cwd })]),
+      promise: Promise.all([fetchRegistryIndex(), readInstalledPackages({ root: cwd })]),
     })
     const versions = new Map(installed.map((item) => [item.package, item.version]))
 

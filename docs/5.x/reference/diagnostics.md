@@ -259,7 +259,7 @@ A `$ref` points at a missing definition, or an unreadable file or URL. Inside an
 
 The registry returned no usable list.
 
-**Fix:** Point `KUBB_REGISTRY` at a Kubb registry, or unset it.
+**Fix:** Try again later, and check that `https://kubb.dev/registry/index.json` opens on your network.
 
 ### KUBB_RENDER_FAILED {#kubb-render-failed}
 

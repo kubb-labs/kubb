@@ -3,17 +3,7 @@ import { resolve } from 'node:path'
 import { styleText } from 'node:util'
 import { createEventSerializer, findConfigFile } from '@internals/shared'
 import { formatMs, getElapsedMs, redactUrl, redactUrls, toError } from '@internals/utils'
-import {
-  type Config,
-  checkoutGitInput,
-  createHarness,
-  type Diagnostic,
-  type DiagnosticPosition,
-  Diagnostics,
-  type ProblemDiagnostic,
-  getInputKind,
-  type Harness,
-} from '@kubb/core'
+import { type Config, checkoutGitInput, type Diagnostic, type DiagnosticPosition, Diagnostics, type ProblemDiagnostic, getInputKind } from '@kubb/core'
 import { locateDiagnostics } from '../../loggers/specFrame.ts'
 import { isRichOutput } from '../../utils/env.ts'
 import { trackRun } from '../../telemetry.ts'
@@ -31,23 +21,18 @@ export type ValidateOptions = {
   configPath?: string
 }
 
-type Target = { adapter: Config['adapter']; input: string; root: string; harness?: Harness }
+type Target = { adapter: Config['adapter']; input: string; root: string }
 
-// As in `kubb generate`, the security rules apply once the config sets `security`.
 function targetOf({ config, input }: { config: Config; input: string }): Target {
   const root = resolve(config.root || process.cwd())
-  const resolved = getInputKind(input) === 'file' ? resolve(root, input) : input
-  const { security } = config
-  const harness = security ? createHarness({ root, input: resolved, security }) : undefined
 
-  return { adapter: config.adapter, input: resolved, root, harness }
+  return { adapter: config.adapter, input: getInputKind(input) === 'file' ? resolve(root, input) : input, root }
 }
 
-async function validateTarget({ adapter, input, harness }: Target & { adapter: NonNullable<Target['adapter']> }): Promise<void> {
-  const checkout = getInputKind(input) === 'git' ? await checkoutGitInput(input, undefined, { harness }) : undefined
+async function validateTarget({ adapter, input }: { adapter: NonNullable<Target['adapter']>; input: string }): Promise<void> {
+  const checkout = getInputKind(input) === 'git' ? await checkoutGitInput(input) : undefined
   try {
-    const scoped = checkout ? harness?.withFolder(checkout.dir) : harness
-    await adapter.validate(checkout?.path ?? input, { throwOnError: true, harness: scoped }).catch((error: unknown) => {
+    await adapter.validate(checkout?.path ?? input, { throwOnError: true, root: checkout?.dir }).catch((error: unknown) => {
       throw new Diagnostics.Error(Diagnostics.fromExtension(error, { kind: 'adapter', extension: adapter }))
     })
   } finally {
@@ -63,7 +48,7 @@ function isMissingAdapter(error: unknown): boolean {
   return /(?:Cannot find|Cannot resolve|not found)[\s\S]*@kubb\/adapter-oas/.test(toError(error).message)
 }
 
-// Without the config, its adapter and its `security` limits do not apply, so the user has to know. On stderr, since stdout holds the result.
+// Without the config, its adapter does not apply, so the user has to know. On stderr, since stdout holds the result.
 function warnSkippedConfig(error: unknown): void {
   const { code, message, cause } = Diagnostics.from(error)
   const reason = redactUrls(cause ? `${message}: ${cause.message}` : message).replace(/\.$/, '')
@@ -71,7 +56,7 @@ function warnSkippedConfig(error: unknown): void {
   const diagnostic: ProblemDiagnostic = {
     code,
     severity: 'warning',
-    message: `${reason}. Validating with ${FALLBACK_ADAPTER}, without the config's adapter and \`security\` limits.`,
+    message: `${reason}. Validating with ${FALLBACK_ADAPTER}, without the config's adapter.`,
     help: 'Fix the config, or pass it with `--config` to stop when it does not load.',
   }
   emitDiagnostic({ diagnostic, position: undefined })
@@ -188,7 +173,7 @@ export async function run({ input, configPath }: ValidateOptions): Promise<void>
           severity: 'error',
           message: 'No adapter is configured. Set adapter in your Kubb config to validate this specification.',
         })
-      await validateTarget({ ...target, adapter: target.adapter })
+      await validateTarget({ adapter: target.adapter, input: target.input })
       emitRunEvent({ type: 'kubb:step:progress', data: { step: 'validate', completed: index + 1, items: [target.adapter.name] } })
     }
     emitRunEvent({ type: 'kubb:step:end', data: { step: 'validate' } })
