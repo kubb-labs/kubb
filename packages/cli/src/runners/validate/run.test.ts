@@ -209,46 +209,16 @@ describe('runValidate', () => {
     expect(String(log.mock.calls[0]?.[0])).toMatch(/^✓ kubb validate · spec\.yaml · oas · /)
   })
 
-  it('sends the validate step and the result as events, without the token in a URL input', async () => {
+  it('leaves the token of a URL input out of what it prints', async () => {
     vi.doMock('@kubb/adapter-oas', () => ({ adapterOas: () => ({ name: 'oas', validate: async () => undefined }) }))
     using log = vi.spyOn(console, 'log').mockImplementation(() => undefined)
-    const { withCommandRun } = await import('../../ui/commandRun.ts')
     const { run } = await import('./run.ts')
 
-    const commandRun = await withCommandRun({ command: 'validate' }, async (current) => {
-      await run({ input: 'https://example.com/openapi.yaml?token=secret' })
+    await run({ input: 'https://example.com/openapi.yaml?token=secret' })
 
-      return current
-    })
-
-    expect(commandRun.events.map(({ type, data }) => [type, data]).slice(1)).toStrictEqual([
-      ['kubb:step:start', { step: 'validate', label: 'Validating https://example.com/openapi.yaml', total: 1 }],
-      ['kubb:step:progress', { step: 'validate', completed: 1, items: ['oas'] }],
-      ['kubb:step:end', { step: 'validate' }],
-      ['kubb:result', { status: 'success', label: 'Validation passed', errors: 0, duration: expect.any(Number) }],
-    ])
-    expect(log.mock.calls.flat().join('\n')).not.toContain('secret')
-  })
-
-  it('sends a failed validation as a diagnostic event', async () => {
-    vi.doMock('@kubb/adapter-oas', failingAdapter)
-    using _log = vi.spyOn(console, 'log').mockImplementation(() => undefined)
-    const { withCommandRun } = await import('../../ui/commandRun.ts')
-    const { run } = await import('./run.ts')
-
-    const commandRun = await withCommandRun({ command: 'validate' }, async (current) => {
-      await run({ input: 'spec.yaml' })
-
-      return current
-    })
-    process.exitCode = undefined
-
-    expect(commandRun.events.find(({ type }) => type === 'kubb:diagnostic')?.data).toMatchObject({
-      code: 'KUBB_ADAPTER_FAILED',
-      severity: 'error',
-      message: 'adapter "oas" crashed: API definition schema validation failed.',
-    })
-    expect(commandRun.events.at(-1)?.data).toMatchObject({ status: 'failed', label: 'Validation failed', errors: 1 })
+    const printed = log.mock.calls.flat().join('\n')
+    expect(printed).toContain('https://example.com/openapi.yaml')
+    expect(printed).not.toContain('secret')
   })
 
   it.each([

@@ -35,20 +35,17 @@ kubb.hooks.hook('kubb:plugin:end', ({ plugin, duration }) => {
 
 ## Generation run
 
-`.generate()` fires these, and only the CLI fires `lifecycle`.
+`.generate()` fires these.
 
-| Hook                                 | Payload                                                            | Fires                                                             |
-| ------------------------------------ | ------------------------------------------------------------------ | ----------------------------------------------------------------- |
-| `kubb:lifecycle:start`               | `{ version }`                                                      | CLI only, before the first config.                                |
-| `kubb:generation:start`              | `{ config }`                                                       | Before setup.                                                     |
-| `kubb:setup:start`, `kubb:setup:end` | none                                                               | Around the driver setup. `end` also fires when setup fails.       |
-| `kubb:generation:end`                | `{ config, files, status, diagnostics, filesCreated, hrStart }`    | After the output passes.                                          |
-| `kubb:generation:summary`            | `{ duration, fileCount, failedPlugins, status, errors, warnings }` | Right after `kubb:generation:end`. `duration` is in milliseconds. |
-| `kubb:lifecycle:end`                 | none                                                               | CLI only, after the last config.                                  |
+| Hook                      | Payload                                                            | Fires                                                             |
+| ------------------------- | ------------------------------------------------------------------ | ----------------------------------------------------------------- |
+| `kubb:generation:start`   | `{ config }`                                                       | Before setup.                                                     |
+| `kubb:generation:end`     | `{ config, files, status, diagnostics, filesCreated, hrStart }`    | After the output passes.                                          |
+| `kubb:generation:summary` | `{ duration, fileCount, failedPlugins, status, errors, warnings }` | Right after `kubb:generation:end`. `duration` is in milliseconds. |
 
 ## Build pipeline
 
-`.generate()` fires these hooks after `kubb:setup:end` and before the output passes.
+`.generate()` fires these hooks after `kubb:generation:start` and before the output passes.
 
 | Hook                                                       | Payload                                               | Fires                                                                                           |
 | ---------------------------------------------------------- | ----------------------------------------------------- | ----------------------------------------------------------------------------------------------- |

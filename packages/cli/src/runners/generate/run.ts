@@ -461,9 +461,7 @@ export async function run({
     return
   }
 
-  installSummary({ hooks, logLevel, dryRun, outputCheck, lockfile })
-
-  await hooks.callHook('kubb:lifecycle:start', { version })
+  const summary = installSummary({ hooks, logLevel, dryRun, outputCheck, lockfile })
 
   if (!quiet) logOutro(`${pluralize(configs.length, 'config')} ready`)
 
@@ -477,7 +475,7 @@ export async function run({
     updateCheck.abort()
     await checkForUpdate({ hooks, latestVersion: await withTimeout({ promise: latestVersion, ms: UPDATE_WAIT_MS }) })
 
-    await hooks.callHook('kubb:lifecycle:end')
+    await summary.close()
     ended = true
     reportOutcome({ succeeded, failureExitCode, outputCheck })
 

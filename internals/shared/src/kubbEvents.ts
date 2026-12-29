@@ -1,9 +1,8 @@
 import type { KubbHooks } from '@kubb/core'
 
 /**
- * The Kubb lifecycle hooks a run publishes. The core registry remains extensible.
- * Adding a core hook does not publish it until it is listed here, serialized in `eventSerializer.ts`, and converted in
- * `toKubbEvent.ts`.
+ * The Kubb hooks a run publishes. The core registry remains extensible.
+ * Adding a core hook does not publish it until it is listed here and converted in `eventSerializer.ts`.
  */
 export const generationHookTypes = [
   'kubb:plugin:start',
@@ -21,8 +20,6 @@ export const generationHookTypes = [
   'kubb:generation:start',
   'kubb:generation:end',
   'kubb:generation:summary',
-  'kubb:lifecycle:start',
-  'kubb:lifecycle:end',
   'kubb:format:start',
   'kubb:format:end',
   'kubb:lint:start',
@@ -35,115 +32,9 @@ export const generationHookTypes = [
 ] as const satisfies ReadonlyArray<keyof KubbHooks>
 
 /**
- * One of the lifecycle hooks {@link generationHookTypes} publishes.
+ * One of the hooks {@link generationHookTypes} publishes.
  */
 export type GenerationHookType = (typeof generationHookTypes)[number]
-
-/**
- * The JSON-safe payload of each published hook. These are flattened on purpose: a core hook
- * context holds live objects (a `Config`, the generated files) that cannot cross the wire.
- */
-export type GenerationHookPayloads = {
-  'kubb:plugin:start': [ctx: { plugin: { name: string } }]
-  'kubb:plugin:end': [ctx: { plugin: { name: string }; duration: number; success: boolean }]
-  'kubb:build:start': [
-    ctx: {
-      config: { name?: string }
-      adapter: { name: string }
-      /**
-       * How many schemas and operations the spec holds. An older runner leaves it out.
-       */
-      nodeCounts?: { schemas: number; operations: number }
-      /**
-       * The spec's `info.title`.
-       */
-      title?: string
-      /**
-       * The config's input as the terminal shows it: a path relative to the root, or a URL. Left out for inline data.
-       */
-      input?: string
-    },
-  ]
-  'kubb:build:end': [ctx: { files: Array<{ path: string; name: string }>; outputDir: string }]
-  'kubb:files:processing:start': [ctx: { total: number }]
-  'kubb:files:processing:update': [
-    ctx: {
-      files: Array<{
-        file: string
-        processed: number
-        total: number
-        percentage: number
-      }>
-    },
-  ]
-  /**
-   * `unchanged` counts the files that already held the same content. An older runner leaves it out.
-   */
-  'kubb:files:processing:end': [ctx: { total: number; unchanged?: number }]
-  'kubb:info': [ctx: { message: string; info?: string }]
-  'kubb:success': [ctx: { message: string; info?: string }]
-  'kubb:warn': [ctx: { message: string; info?: string }]
-  'kubb:error': [ctx: { message: string; stack?: string }]
-  'kubb:diagnostic': [
-    ctx: {
-      code: string
-      message: string
-      severity: string
-      location?: { kind: string; pointer?: string; ref?: string }
-      help?: string
-      plugin?: string
-      stack?: string
-      /**
-       * Where the problem sits in the spec, with `file` relative to the project root. Left out for a URL, inline
-       * data, or a file outside the root.
-       */
-      position?: { file: string; line: number; column: number }
-      /**
-       * The kubb.dev page for the code. Left out for an uncoded problem, and by an older runner.
-       */
-      docsUrl?: string
-    },
-  ]
-  'kubb:generation:start': [ctx: { name?: string; plugins: number }]
-  /**
-   * A run finished. See `kubb:build:end` for files, `kubb:generation:summary` for the count, and
-   * `readFiles` for contents.
-   */
-  'kubb:generation:end': []
-  /**
-   * `errors` and `warnings` count the run's problems. An older runner leaves them out.
-   */
-  'kubb:generation:summary': [
-    ctx: { duration: number; fileCount: number; failedPlugins: number; status: 'success' | 'failed'; errors?: number; warnings?: number },
-  ]
-  'kubb:lifecycle:start': []
-  'kubb:lifecycle:end': []
-  'kubb:format:start': []
-  'kubb:format:end': []
-  'kubb:lint:start': []
-  'kubb:lint:end': []
-  'kubb:commands:start': []
-  'kubb:commands:end': []
-  /**
-   * `name` is the label of a named `output.postGenerate` command. Paths in `args` are relative to the project root.
-   */
-  'kubb:command:start': [ctx: { id?: string; command: string; name?: string; args?: Array<string> }]
-  'kubb:command:line': [ctx: { id: string; line: string }]
-  'kubb:command:end': [
-    ctx: {
-      id?: string
-      command: string
-      name?: string
-      args?: Array<string>
-      success: boolean
-      /**
-       * The exit code of a command that ran and failed.
-       */
-      exitCode?: number
-      error?: { message: string; stack?: string }
-    },
-  ]
-}
 
 /**
  * A step a run reports on. The result is not one: `kubb:result` ends the run. The list is open, so a reader shows a
@@ -207,11 +98,33 @@ export type KubbEventPayloads = {
    * A step ended. The parse step carries what it read, the plugins step the files it built, and the files step how
    * many it wrote and left unchanged.
    */
-  'kubb:step:end': { step: KubbStep } & Partial<
-    GenerationHookPayloads['kubb:build:start'][0] & GenerationHookPayloads['kubb:build:end'][0] & GenerationHookPayloads['kubb:files:processing:end'][0]
-  >
+  'kubb:step:end': {
+    step: KubbStep
+    config?: { name?: string }
+    adapter?: { name: string }
+    /**
+     * How many schemas and operations the spec holds. An older runner leaves it out.
+     */
+    nodeCounts?: { schemas: number; operations: number }
+    /**
+     * The spec's `info.title`.
+     */
+    title?: string
+    /**
+     * The config's input as the terminal shows it: a path relative to the root, or a URL. Left out for inline data.
+     */
+    input?: string
+    files?: Array<{ path: string; name: string }>
+    outputDir?: string
+    total?: number
+    /**
+     * How many files already held the same content. An older runner leaves it out.
+     */
+    unchanged?: number
+  }
   /**
-   * One plugin or one command started. A plugin names its `step`. A command runs in the step that is open.
+   * One plugin or one command started. A plugin names its `step`. A command runs in the step that is open. `name` is
+   * the plugin, or the label of a named `output.postGenerate` command. Paths in `args` are relative to the project root.
    */
   'kubb:action:start': { id?: string; kind: KubbActionKind; step?: KubbStep; name?: string; command?: string; args?: Array<string> }
   'kubb:action:output': { id: string; line: string }
@@ -234,7 +147,24 @@ export type KubbEventPayloads = {
    * `details` are the lines under the message, such as the packages a step installs.
    */
   'kubb:message': { level: 'info' | 'success' | 'warn' | 'error'; message: string; info?: string; stack?: string; details?: Array<string> }
-  'kubb:diagnostic': GenerationHookPayloads['kubb:diagnostic'][0]
+  'kubb:diagnostic': {
+    code: string
+    message: string
+    severity: string
+    location?: { kind: string; pointer?: string; ref?: string }
+    help?: string
+    plugin?: string
+    stack?: string
+    /**
+     * Where the problem sits in the spec, with `file` relative to the project root. Left out for a URL, inline
+     * data, or a file outside the root.
+     */
+    position?: { file: string; line: number; column: number }
+    /**
+     * The kubb.dev page for the code. Left out for an uncoded problem, and by an older runner.
+     */
+    docsUrl?: string
+  }
   /**
    * The run ended. `status` is an open list: read one you do not know as a warning. `label` is the outcome in words,
    * which a generation leaves to the reader, and `details` are the lines under it. `fileCount` and `failedPlugins`

@@ -13,7 +13,7 @@ describe('Generation event stream', () => {
     const reader = generation.stream.getReader()
     const reading = reader.read()
 
-    await hooks.callHook('kubb:setup:start')
+    await hooks.callHook('kubb:plugins:progress', { completed: 1, total: 2 })
     await hooks.callHook('kubb:error', { error: new Error('broken') })
     await generation.close()
 

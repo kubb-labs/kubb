@@ -47,13 +47,6 @@ class TimelineView {
     ctx.onRun('kubb:plugins:progress', (progress) => this.#showNodeProgress(progress))
   }
 
-  /**
-   * Whether a step is open that prints a line about no step in particular when it ends, so the line waits for it.
-   */
-  hasOpenStep(): boolean {
-    return this.#timeline.openStepKey !== null
-  }
-
   reset(): void {
     this.#printedCount = 0
     this.#nodeProgress = { completed: 0, total: 0, drawnAt: 0 }
