@@ -47,7 +47,7 @@ if (!result.success) {
 ```
 
 > [!NOTE]
-> An aborted `signal` rejects with its reason, whatever `throwOnError` is.
+> `throwOnError` covers a build that ends with errors. An aborted `signal` rejects with its reason whatever `throwOnError` is, and so does a `kubb:generation:start` or `kubb:generation:end` listener that throws.
 
 `createKubb` from `@kubb/core` skips the `defineConfig` defaults, including the adapter, so only it runs without one, in plugin-only mode. A config with an adapter without `input` stops with [`KUBB_INPUT_REQUIRED`](/docs/6.x/reference/diagnostics#kubb-input-required).
 
