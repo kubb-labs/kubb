@@ -85,7 +85,7 @@ export type PrinterFactory<TOptions extends PluginType = PluginType> = (ctx: Pri
  */
 export type TemplateContext<TOptions extends PluginType = PluginType> = PrinterContext<TOptions> & {
   /** The printer from the plugin's `printer` factory, or `undefined` without one. */
-  printer: Exclude<TOptions['printer'], undefined>
+  printer: TOptions['printer'] | undefined
   /**
    * The `<File>` props for the file the plugin writes `node` to, with the banner and footer from its `output`.
    *

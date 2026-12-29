@@ -29,7 +29,7 @@ Pass these options to `adapterOas()`. All are optional.
 
 #### validate
 
-`true` checks the spec while generating and reports each problem as a [`KUBB_INVALID_SPEC`](https://kubb.dev/docs/5.x/reference/diagnostics#kubb-invalid-spec) warning, without stopping the build. It is off by default because it slows down a large spec. [`kubb validate`](https://kubb.dev/docs/5.x/reference/commands/validate) lists every error.
+`true` checks the spec while generating and reports each problem as a [`KUBB_INVALID_SPEC`](https://kubb.dev/docs/6.x/reference/diagnostics#kubb-invalid-spec) warning, without stopping the build. It is off by default because it slows down a large spec. [`kubb validate`](https://kubb.dev/docs/6.x/reference/commands/validate) lists every error.
 
 |          |           |
 | -------- | --------- |
@@ -313,6 +313,6 @@ const macroUntagged = defineMacro({
 adapterOas({ macros: [macroUntagged] })
 ```
 
-Macros run after the other adapter options. A macro that renames an operation does not rename the named enums inside it, because the adapter names them first. Two operations it gives the same name are not reported as [`KUBB_DUPLICATE_OPERATION_ID`](https://kubb.dev/docs/5.x/reference/diagnostics#kubb-duplicate-operation-id).
+Macros run after the other adapter options. A macro that renames an operation does not rename the named enums inside it, because the adapter names them first. Two operations it gives the same name are not reported as [`KUBB_DUPLICATE_OPERATION_ID`](https://kubb.dev/docs/6.x/reference/diagnostics#kubb-duplicate-operation-id).
 
-See [Macros](https://kubb.dev/docs/5.x/how-to/customize#macros) for how to write one.
+See [Macros](https://kubb.dev/docs/6.x/how-to/customize#macros) for how to write one.

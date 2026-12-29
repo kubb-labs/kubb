@@ -1,0 +1,127 @@
+---
+layout: doc
+title: Migrate Kubb v5 to v6 - Node.js 24 and removed APIs
+description: Upgrade a Kubb v5 project or plugin to v6. Covers the Node.js 24 requirement, the ESM-only packages, the removed APIs, and plugins that support both versions.
+outline:
+  - 2
+  - 3
+order: 4
+navigation:
+  title: Upgrade to v6
+  icon: i-iconoir-transition-up
+---
+
+# Upgrade from v5 to v6
+
+## Who this is for
+
+Projects and plugins on Kubb v5. On v4, [upgrade to v5](/docs/5.x/migrate/from-v4) first.
+
+v6 changes three things:
+
+| Change                        | Who has to act                                              |
+| ----------------------------- | ----------------------------------------------------------- |
+| Node.js 24.11 or later, or 26 | Every project, also in CI and Docker                        |
+| ESM only, no `.cjs` builds    | Tools that load a `.cjs` file of a Kubb package by its path |
+| Deprecated v5 APIs removed    | Plugins, adapters, parsers, and configs with custom code    |
+
+A `kubb.config.ts` that uses no custom code needs no change, and the generated code stays the same.
+
+::steps{level="2"}
+
+## Update Node.js {#update-node}
+
+Use Node.js 24.11 or later, or 26, on your machine, in CI, and in Docker images. Node.js 22, 23, and 25 do not work.
+
+```diff [.github/workflows/ci.yml]
+  - uses: actions/setup-node@v5
+    with:
+-     node-version: 22
++     node-version: 24
+```
+
+## Clear the deprecations on v5 {#clear-the-deprecations}
+
+Update to the latest v5 and run `kubb generate`. Fix every [`KUBB_DEPRECATED`](/docs/5.x/reference/diagnostics#kubb-deprecated) warning that names an extension, since v6 no longer runs that code.
+
+[Deprecations](/docs/5.x/reference/deprecations) lists each removed API with its replacement. All replacements work in v5, so you can finish this step before you upgrade.
+
+## Update the packages {#update-the-packages}
+
+Update `kubb` and your plugins together, so no plugin brings its own v5 packages:
+
+::code-group{sync="package-manager"}
+
+```shell [pnpm]
+pnpm update --latest kubb "@kubb/*" unplugin-kubb
+```
+
+```shell [npm]
+npm install --save-dev kubb@latest @kubb/plugin-ts@latest
+```
+
+```shell [yarn]
+yarn up kubb "@kubb/*" unplugin-kubb
+```
+
+```shell [bun]
+bun update --latest kubb @kubb/plugin-ts
+```
+
+::
+
+With npm and Bun, list each `@kubb/plugin-*` package you use. A community plugin must support v6: check its page in the [extension registry](/extensions).
+
+## Verify the upgrade {#verify-the-upgrade}
+
+Run `kubb generate --check`. It fails when v6 writes a file differently than v5 did.
+
+::
+
+## ESM only {#esm-only}
+
+Each package has only an ESM build. `import` works as before, and Node.js 24 also loads it with `require('kubb')`. Loading a file by path does not work anymore, such as `kubb/dist/index.cjs`.
+
+`kubb.config.cts` and `kubb.config.cjs` still work.
+
+## Docker runner {#docker-runner}
+
+The runner ignores the old names of three variables, so the permission stays off until you rename it:
+
+| Removed                        | Use instead                    |
+| ------------------------------ | ------------------------------ |
+| `KUBB_RUNNER_ALLOW_INSTALL`    | `KUBB_RUNNER_ALLOW_ADD`        |
+| `KUBB_RUNNER_ALLOW_SAVE_INPUT` | `KUBB_RUNNER_ALLOW_INPUT_EDIT` |
+| `KUBB_RUNNER_ALLOW_READ_AST`   | `KUBB_RUNNER_ALLOW_READ_INPUT` |
+
+## Plugin authors {#plugin-authors}
+
+Replace the [deprecated APIs](/docs/5.x/reference/deprecations) first. These changes come on top:
+
+- `setup` returns its [parts](/docs/6.x/reference/kit/plugins#plugin-parts) or nothing. Kubb fails with [`KUBB_INVALID_PLUGIN_OPTIONS`](/docs/6.x/reference/diagnostics#kubb-invalid-plugin-options) for any other object, where v5 read it as the options.
+- `ctx.printer` has the type `Printer | undefined`, so check it before you use it.
+- Every `OperationNode` has a `method` and a `path`, so `ast.http.isOperation(node)` is always `true`.
+- `JSON.stringify` leaves out the schema a ref points at. Read it with `ast.ref.getTarget(node)`.
+- `@kubb/core` no longer exports `useKubb`, `useConfig`, `useOptions`, and the other functions that find the running plugin. Read the build from [`ctx`](/docs/6.x/reference/kit/context).
+
+### Support v5 and v6 {#support-v5-and-v6}
+
+One release of a plugin can run on both versions, since every replacement works from v5.45:
+
+1. List `kubb` as a peer dependency, and do not list `@kubb/kit` or `@kubb/ast` as a dependency. A plugin that brings its own `@kubb/kit` runs v5 code inside a v6 build.
+2. Import from `kubb/kit` and `kubb/jsx`, so the plugin uses the version the project installs.
+3. Set the same range in `kubb-extension.json`.
+
+```json [package.json]
+{
+  "engines": { "node": ">=22.22" },
+  "peerDependencies": { "kubb": "^5.45.0 || ^6.0.0" }
+}
+```
+
+```json [kubb-extension.json]
+{ "compatibility": { "kubb": "^5.45.0 || ^6.0.0", "node": ">=22.22" } }
+```
+
+- Keep the `ast.http.isOperation(node)` check, since a v5 operation can lack a `method`.
+- Run your tests against both versions in CI.

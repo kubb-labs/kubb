@@ -4,7 +4,7 @@ Which barrel setting applies to each plugin, when a plugin gets no barrel, and w
 
 ## Which barrel setting applies
 
-The Barrel plugin runs after every other plugin, so each barrel sees the final set of files. For each plugin, Kubb reads its `output.barrel` first, then the root [`output.barrel`](https://kubb.dev/docs/5.x/reference/configuration#outputbarrel), then `false`.
+The Barrel plugin runs after every other plugin, so each barrel sees the final set of files. For each plugin, Kubb reads its `output.barrel` first, then the root [`output.barrel`](https://kubb.dev/docs/6.x/reference/configuration#outputbarrel), then `false`.
 
 - The root `output.barrel` accepts only `type`, so it is always flat.
 - Passing your own `output` to a plugin replaces its default `barrel: { type: 'named' }`, so the plugin falls back to the root setting.
@@ -37,7 +37,7 @@ A plugin's barrels get its `output.banner` and `output.footer` only when the plu
 
 ## Namespaces for tag groups
 
-[`namespace`](https://kubb.dev/extensions/kubb-labs/plugin-barrel/options#namespace) exposes each immediate subfolder as a named namespace, next to its standalone exports. With tag [`group`](https://kubb.dev/docs/5.x/reference/plugin-options#group)s, each group becomes a named service.
+[`namespace`](https://kubb.dev/extensions/kubb-labs/plugin-barrel/options#namespace) exposes each immediate subfolder as a named namespace, next to its standalone exports. With tag [`group`](https://kubb.dev/docs/6.x/reference/plugin-options#group)s, each group becomes a named service.
 
 - A namespace takes the PascalCase folder name. A name that does not start with a letter gets an `_` prefix, and a name with no letters or digits becomes `_`.
 - An enabled root barrel forwards the namespaces too.

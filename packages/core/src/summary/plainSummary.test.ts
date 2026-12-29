@@ -61,7 +61,7 @@ describe('formatPlainSummary', () => {
     expect(text).toMatch(/^✗ kubb generate failed · 1 error · /)
     expect(text).toContain('error KUBB_REF_NOT_FOUND: Could not find a definition for #/components/schemas/Pet.')
     expect(text).toContain('  at: openapi.yaml:6:31')
-    expect(text).toContain('  docs: https://kubb.dev/docs/5.x/reference/diagnostics#kubb-ref-not-found')
+    expect(text).toContain(`  docs: ${Diagnostics.docsUrl('KUBB_REF_NOT_FOUND')}`)
     expect(text).toContain('next: fix the errors above, then run `kubb generate` again')
   })
 

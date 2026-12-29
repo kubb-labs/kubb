@@ -26,7 +26,7 @@ describe('Diagnostics.explain', () => {
   })
 
   it('has a section for every code on the diagnostics docs page', async () => {
-    const page = await readFile(new URL('../../../docs/5.x/reference/diagnostics.md', import.meta.url), 'utf8')
+    const page = await readFile(new URL('../../../docs/6.x/reference/diagnostics.md', import.meta.url), 'utf8')
     const missing = Object.values(Diagnostics.code).filter((code) => !page.includes(`### ${code} {#`))
 
     expect(missing).toEqual([])
@@ -226,13 +226,15 @@ describe('Diagnostics.format', () => {
   ]
 
   const render = (diagnostic: Diagnostic, options: DiagnosticFormatOptions) => stripVTControlCharacters(Diagnostics.format(diagnostic, options).join('\n'))
+  // The docs link follows the package major, so the snapshots leave the version out.
+  const maskMajor = (text: string) => text.replaceAll(/docs\/\d+\.x/g, 'docs/<major>.x')
 
   it.each(cases)('renders %s for an agent', (_label, diagnostic) => {
-    expect(render(diagnostic, { audience: 'agent' })).toMatchSnapshot()
+    expect(maskMajor(render(diagnostic, { audience: 'agent' }))).toMatchSnapshot()
   })
 
   it.each(cases)('renders %s for a human', (_label, diagnostic) => {
-    expect(render(diagnostic, { audience: 'human', width: 80 })).toMatchSnapshot()
+    expect(maskMajor(render(diagnostic, { audience: 'human', width: 80 }))).toMatchSnapshot()
   })
 
   it('shows the full stack to a human only when verbose', () => {

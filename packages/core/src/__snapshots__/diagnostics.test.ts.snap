@@ -4,7 +4,7 @@ exports[`Diagnostics.format > renders a coded problem with location and help for
 "✖ Could not find #/components/schemas/Owner                   KUBB_REF_NOT_FOUND
   at   #/components/schemas/Pet/properties/owner
   fix  Add the missing definition under components.schemas, or fix the $ref.
-  ↳ Learn more  kubb.dev/docs/5.x/reference/diagnostics#kubb-ref-not-found"
+  ↳ Learn more  kubb.dev/docs/<major>.x/reference/diagnostics#kubb-ref-not-found"
 `;
 
 exports[`Diagnostics.format > renders a coded problem with location and help for an agent 1`] = `
@@ -12,7 +12,7 @@ exports[`Diagnostics.format > renders a coded problem with location and help for
   at: #/components/schemas/Pet/properties/owner
   why: A \`$ref\` could not be resolved in the source document.
   fix: Add the missing definition under components.schemas, or fix the $ref.
-  docs: https://kubb.dev/docs/5.x/reference/diagnostics#kubb-ref-not-found"
+  docs: https://kubb.dev/docs/<major>.x/reference/diagnostics#kubb-ref-not-found"
 `;
 
 exports[`Diagnostics.format > renders a plugin crash with a cause chain for a human 1`] = `
@@ -22,7 +22,7 @@ exports[`Diagnostics.format > renders a plugin crash with a cause chain for a hu
   fix  Check the plugin options and the node at \`at:\`. If it is a bug, report it with the stack at \`report:\`.
   caused by  TypeError: node.schema is undefined
   report  https://github.com/acme/plugin-zod/issues
-  ↳ Learn more  kubb.dev/docs/5.x/reference/diagnostics#kubb-plugin-failed"
+  ↳ Learn more  kubb.dev/docs/<major>.x/reference/diagnostics#kubb-plugin-failed"
 `;
 
 exports[`Diagnostics.format > renders a plugin crash with a cause chain for an agent 1`] = `
@@ -34,7 +34,7 @@ exports[`Diagnostics.format > renders a plugin crash with a cause chain for an a
   stack:
     at print (zod.ts:12:3)
     at run (zod.ts:40:9)
-  docs: https://kubb.dev/docs/5.x/reference/diagnostics#kubb-plugin-failed
+  docs: https://kubb.dev/docs/<major>.x/reference/diagnostics#kubb-plugin-failed
   report: https://github.com/acme/plugin-zod/issues"
 `;
 
@@ -48,7 +48,7 @@ exports[`Diagnostics.format > renders a warning for an agent 1`] = `
   at: #/components/schemas/Order/properties/total
   why: A schema uses a \`format\` Kubb does not map to a specific type, so it falls back to the base type.
   fix: Use a format Kubb supports, or handle the custom format with a parser or plugin.
-  docs: https://kubb.dev/docs/5.x/reference/diagnostics#kubb-unsupported-format"
+  docs: https://kubb.dev/docs/<major>.x/reference/diagnostics#kubb-unsupported-format"
 `;
 
 exports[`Diagnostics.format > renders an unknown error for a human 1`] = `

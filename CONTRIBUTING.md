@@ -12,7 +12,7 @@ Read our [AI Contribution Policy](./AI_POLICY.md) before you use AI tools to con
 
 ## Prerequisites
 
-- Node.js 22.22 or newer
+- Node.js 24.11 or newer
 - pnpm 11 or newer. The repo pins a version in `packageManager`, so the easiest way to match it is `corepack enable` and let Corepack pick the right pnpm
 - Git
 
@@ -139,7 +139,7 @@ To approve a release:
 
 1. A maintainer with npm publish access and 2FA runs `npm stage approve` (or approves on npmjs.com) for each staged package.
 2. The same maintainer approves the `promote` job's environment review in the Actions tab.
-3. `promote` verifies the versions are live on npm, tags them, creates a GitHub Release, then triggers the Discord announcement. Add the release to `docs/5.x/changelog.md` by hand.
+3. `promote` verifies the versions are live on npm, tags them, creates a GitHub Release, then triggers the Discord announcement. Add the release to `docs/6.x/changelog.md` by hand.
 
 To reject a bad version instead, run `npm stage reject`. Nothing downstream fires.
 

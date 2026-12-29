@@ -257,7 +257,7 @@ describe('adapterOas macros', () => {
     },
   }
 
-  // The example in docs/5.x/how-to/customize.md.
+  // The example in docs/6.x/how-to/customize.md.
   const macroOperationIdCasing = defineMacro({
     name: 'operation-id-casing',
     operation(node) {
