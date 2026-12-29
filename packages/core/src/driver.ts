@@ -475,11 +475,14 @@ export class Driver {
             crashSite: undefined,
           }))
 
-          for (const { plugin } of runs) await hooks.callHook('kubb:plugin:start', { plugin })
+          // A listener that throws fails its own plugin, as a failing visitor does.
+          for (const state of runs) await runStep({ state, step: () => hooks.callHook('kubb:plugin:start', { plugin: state.plugin }) })
           await this.#walk(runs)
           this.#inlineFiles()
           this.options.signal?.throwIfAborted()
           for (const state of runs) await runStep({ state, step: () => this.#finalize(state) })
+          // `runStep` keeps a canceled `finalize` as that plugin's error, so check again before the output folder is emptied.
+          this.options.signal?.throwIfAborted()
           // Every plugin ends here, in plugin order, so its duration and success cover `finalize` too.
           for (const state of runs) diagnostics.push(...(await this.#finishPlugin(state)))
 

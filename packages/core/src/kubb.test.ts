@@ -353,6 +353,32 @@ describe('createKubb', () => {
     expect(fs.readFileSync(outputFile, 'utf8')).toBe('export const previous = 1\n')
   })
 
+  it('keeps the previous output when output.clean is set and a finalize is canceled', async () => {
+    const root = tempRoot()
+    const outputFile = path.join(root, 'gen', 'previous.ts')
+    fs.mkdirSync(path.dirname(outputFile))
+    fs.writeFileSync(outputFile, 'export const previous = 1\n')
+    const controller = new AbortController()
+    const canceling = defineExtension({
+      kind: 'plugin',
+      meta: { name: 'plugin-canceling' },
+      setup: () => ({
+        finalize() {
+          controller.abort(new Error('Canceled'))
+          controller.signal.throwIfAborted()
+        },
+      }),
+    })()
+
+    const promise = createKubb(makeConfig({ ...config, root, plugins: [canceling], output: { path: './gen', clean: true, write: true } }), {
+      hooks: new Hookable<KubbHooks>(),
+      signal: controller.signal,
+    }).generate()
+
+    await expect(promise).rejects.toThrow('Canceled')
+    expect(fs.readFileSync(outputFile, 'utf8')).toBe('export const previous = 1\n')
+  })
+
   it('returns a failed plugin as one error diagnostic naming the plugin', async () => {
     const errorPlugin = defineExtension({
       kind: 'plugin',
