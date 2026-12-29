@@ -41,6 +41,8 @@ pnpm add -D kubb
 npm install -D kubb
 ```
 
+v6 is in beta. Try it with `npm install -D kubb@beta`, and read [Upgrade from v5 to v6](https://kubb.dev/docs/6.x/migrate/from-v5). Without `@beta`, you get v5.
+
 ## Quick start
 
 Run the setup wizard to create a `kubb.config.ts`:

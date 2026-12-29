@@ -147,4 +147,12 @@ Every package here shares one version (the `fixed` group in `.changeset/config.j
 
 Manage `promote`'s environment reviewers under the repo's Settings > Environments > `npm-release-approval` on GitHub, separate from npm's own settings.
 
+### v6 beta
+
+`main` holds v6 in changesets' [pre mode](https://github.com/changesets/changesets/blob/main/docs/prereleases.md) (`.changeset/pre.json`). The "Version Packages" PR bumps to `6.0.0-beta.<n>`, and npm gets it under the `beta` tag, so `latest` stays on v5. A beta does not publish the runner image or the sandbox, and does not update Studio.
+
+To release v6 as stable, run `pnpm changeset pre exit`, commit it, and merge the next "Version Packages" PR.
+
+### Canary
+
 Canary is the exception: every push to `main` publishes a `0.0.0-canary-<timestamp>` under the `canary` tag directly, unstaged, so canary installs stay automatic.

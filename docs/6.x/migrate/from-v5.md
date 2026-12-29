@@ -27,6 +27,9 @@ v6 changes three things:
 
 A `kubb.config.ts` that uses no custom code needs no change, and the generated code stays the same.
 
+> [!IMPORTANT]
+> v6 is in beta. npm serves it under the `beta` tag, and `npm install kubb` still installs v5.
+
 ::steps{level="2"}
 
 ## Update Node.js {#update-node}
@@ -48,29 +51,29 @@ Update to the latest v5 and run `kubb generate`. Fix every [`KUBB_DEPRECATED`](/
 
 ## Update the packages {#update-the-packages}
 
-Update `kubb` and your plugins together, so no plugin brings its own v5 packages:
+Install the beta of `kubb` with the latest version of each plugin:
 
 ::code-group{sync="package-manager"}
 
 ```shell [pnpm]
-pnpm update --latest kubb "@kubb/*" unplugin-kubb
+pnpm add -D kubb@beta @kubb/adapter-oas@beta @kubb/plugin-ts@latest
 ```
 
 ```shell [npm]
-npm install --save-dev kubb@latest @kubb/plugin-ts@latest
+npm install --save-dev kubb@beta @kubb/adapter-oas@beta @kubb/plugin-ts@latest
 ```
 
 ```shell [yarn]
-yarn up kubb "@kubb/*" unplugin-kubb
+yarn add -D kubb@beta @kubb/adapter-oas@beta @kubb/plugin-ts@latest
 ```
 
 ```shell [bun]
-bun update --latest kubb @kubb/plugin-ts
+bun add -d kubb@beta @kubb/adapter-oas@beta @kubb/plugin-ts@latest
 ```
 
 ::
 
-With npm and Bun, list each `@kubb/plugin-*` package you use. A community plugin must support v6: check its page in the [extension registry](/extensions).
+List each `@kubb/plugin-*` package you use with `@latest`, and any other Kubb package, such as `unplugin-kubb`, with `@beta`. A community plugin must support v6: check its page in the [extension registry](/extensions).
 
 ## Verify the upgrade {#verify-the-upgrade}
 
@@ -115,13 +118,14 @@ One release of a plugin can run on both versions, since every replacement works 
 ```json [package.json]
 {
   "engines": { "node": ">=22.22" },
-  "peerDependencies": { "kubb": "^5.45.0 || ^6.0.0" }
+  "peerDependencies": { "kubb": "^5.45.0 || ^6.0.0-beta.0" }
 }
 ```
 
 ```json [kubb-extension.json]
-{ "compatibility": { "kubb": "^5.45.0 || ^6.0.0", "node": ">=22.22" } }
+{ "compatibility": { "kubb": "^5.45.0 || ^6.0.0-beta.0", "node": ">=22.22" } }
 ```
 
+- Write `^6.0.0-beta.0`, since `^6.0.0` leaves out the betas.
 - Keep the `ast.http.isOperation(node)` check, since a v5 operation can lack a `method`.
 - Run your tests against both versions in CI.

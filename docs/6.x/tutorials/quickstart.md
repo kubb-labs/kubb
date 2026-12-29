@@ -24,7 +24,7 @@ mkdir kubb-first-client
 cd kubb-first-client
 npm init -y
 npm pkg set type=module
-npm install -D kubb typescript @kubb/plugin-ts @kubb/plugin-axios
+npm install -D kubb@beta typescript @kubb/plugin-ts @kubb/plugin-axios
 npm install axios
 ```
 

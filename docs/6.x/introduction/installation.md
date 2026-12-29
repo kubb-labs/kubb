@@ -18,6 +18,9 @@ To learn with a sample spec first, follow [Generate your first client](/docs/6.x
 - [Node.js](https://nodejs.org/) 24.11 or later, or 26. Node.js 25 is not supported.
 - TypeScript 5 or later, including TypeScript 7, to type-check the generated code.
 
+> [!IMPORTANT]
+> v6 is in beta. Without `@beta`, these commands install v5.
+
 ## Set up with the wizard
 
 `kubb init` installs `kubb` and your chosen plugins, writes `kubb.config.ts`, adds a `generate` script if `package.json` has none, and runs Kubb once. It uses the package manager from `packageManager` or your lockfile, or npm.
@@ -25,19 +28,19 @@ To learn with a sample spec first, follow [Generate your first client](/docs/6.x
 ::code-group{sync="package-manager"}
 
 ```shell [pnpm]
-pnpm dlx kubb init
+pnpm dlx kubb@beta init
 ```
 
 ```shell [npm]
-npx kubb init
+npx kubb@beta init
 ```
 
 ```shell [yarn]
-yarn dlx kubb init
+yarn dlx kubb@beta init
 ```
 
 ```shell [bun]
-bunx kubb init
+bunx kubb@beta init
 ```
 
 ::
@@ -55,19 +58,19 @@ Install `kubb` and one [plugin](/extensions/kind/plugins) per output:
 :::code-group{sync="package-manager"}
 
 ```shell [pnpm]
-pnpm add -D kubb @kubb/plugin-ts typescript
+pnpm add -D kubb@beta @kubb/plugin-ts typescript
 ```
 
 ```shell [npm]
-npm install -D kubb @kubb/plugin-ts typescript
+npm install -D kubb@beta @kubb/plugin-ts typescript
 ```
 
 ```shell [yarn]
-yarn add -D kubb @kubb/plugin-ts typescript
+yarn add -D kubb@beta @kubb/plugin-ts typescript
 ```
 
 ```shell [bun]
-bun add -d kubb @kubb/plugin-ts typescript
+bun add -d kubb@beta @kubb/plugin-ts typescript
 ```
 
 :::
