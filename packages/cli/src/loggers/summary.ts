@@ -73,6 +73,8 @@ function withChanges({
 }
 
 class Summary {
+  /** Ends what the logger still has open, such as the group of a config that threw or the spinner of a Studio session. */
+  readonly close: () => Promise<void>
   readonly #logLevel: number
   readonly #outputCheck: SummaryOptions['outputCheck']
   // An array config often shares one root, so its `node_modules` is read once.
@@ -83,7 +85,8 @@ class Summary {
     this.#logLevel = logLevel
     this.#outputCheck = outputCheck
     const audience = writer.mode === 'rich' ? 'human' : 'agent'
-    const { renderSummary } = installLogger({ hooks, writer, logLevel })
+    const { renderSummary, close } = installLogger({ hooks, writer, logLevel })
+    this.close = close
     const trackChanges = logLevel > logLevelMap.silent
     // A check compares the output itself, so the tracker only collects the paths it generated.
     const tracker = createFileChangeTracker({ hooks, enabled: trackChanges && !outputCheck, dryRun, lockfile })
@@ -148,8 +151,9 @@ class Summary {
 
 /**
  * Installs the live logger and prints each config's summary through it when the config finishes: the rich layout for
- * a person at an interactive terminal, and the plain layout for CI, a pipe, or an AI coding agent.
+ * a person at an interactive terminal, and the plain layout for CI, a pipe, or an AI coding agent. Call `close` on
+ * the result when the command ends.
  */
-export function installSummary(options: SummaryOptions): void {
-  new Summary(options)
+export function installSummary(options: SummaryOptions): Pick<Summary, 'close'> {
+  return new Summary(options)
 }

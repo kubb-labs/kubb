@@ -21,8 +21,6 @@ export const generationHookTypes = [
   'kubb:generation:start',
   'kubb:generation:end',
   'kubb:generation:summary',
-  'kubb:lifecycle:start',
-  'kubb:lifecycle:end',
   'kubb:format:start',
   'kubb:format:end',
   'kubb:lint:start',
@@ -116,8 +114,6 @@ export type GenerationHookPayloads = {
   'kubb:generation:summary': [
     ctx: { duration: number; fileCount: number; failedPlugins: number; status: 'success' | 'failed'; errors?: number; warnings?: number },
   ]
-  'kubb:lifecycle:start': []
-  'kubb:lifecycle:end': []
   'kubb:format:start': []
   'kubb:format:end': []
   'kubb:lint:start': []

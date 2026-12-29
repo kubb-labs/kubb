@@ -35,15 +35,13 @@ kubb.hooks.hook('kubb:plugin:end', ({ plugin, duration }) => {
 
 ## Generation run
 
-`.generate()` fires these, and only the CLI fires `lifecycle`.
+`.generate()` fires these.
 
-| Hook                                 | Payload                                                            | Fires                                                             |
-| ------------------------------------ | ------------------------------------------------------------------ | ----------------------------------------------------------------- |
-| `kubb:lifecycle:start`               | `{ version }`                                                      | CLI only, before the first config.                                |
-| `kubb:generation:start`              | `{ config }`                                                       | Before setup.                                                     |
-| `kubb:generation:end`                | `{ config, files, status, diagnostics, filesCreated, hrStart }`    | After the output passes.                                          |
-| `kubb:generation:summary`            | `{ duration, fileCount, failedPlugins, status, errors, warnings }` | Right after `kubb:generation:end`. `duration` is in milliseconds. |
-| `kubb:lifecycle:end`                 | none                                                               | CLI only, after the last config.                                  |
+| Hook                      | Payload                                                            | Fires                                                             |
+| ------------------------- | ------------------------------------------------------------------ | ----------------------------------------------------------------- |
+| `kubb:generation:start`   | `{ config }`                                                       | Before setup.                                                     |
+| `kubb:generation:end`     | `{ config, files, status, diagnostics, filesCreated, hrStart }`    | After the output passes.                                          |
+| `kubb:generation:summary` | `{ duration, fileCount, failedPlugins, status, errors, warnings }` | Right after `kubb:generation:end`. `duration` is in milliseconds. |
 
 ## Build pipeline
 

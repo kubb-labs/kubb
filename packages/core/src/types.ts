@@ -377,8 +377,6 @@ declare global {
      * ```
      */
     interface KubbHooksRegistry {
-      'kubb:lifecycle:start': [ctx: KubbLifecycleStartContext]
-      'kubb:lifecycle:end': []
       'kubb:generation:start': [ctx: KubbGenerationStartContext]
       'kubb:generation:end': [ctx: KubbGenerationEndContext]
       'kubb:generation:summary': [ctx: KubbGenerationSummaryContext]
@@ -419,8 +417,8 @@ declare global {
  *
  * @example
  * ```ts
- * kubb.hooks.hook('kubb:lifecycle:start', () => {
- *   console.log('Starting Kubb generation')
+ * kubb.hooks.hook('kubb:generation:start', ({ config }) => {
+ *   console.log(`Generating ${config.name ?? 'kubb'}`)
  * })
  *
  * kubb.hooks.hook('kubb:plugin:end', ({ plugin, duration }) => {
@@ -487,13 +485,6 @@ export type KubbBuildEndContext = {
    * Absolute path to the output directory.
    */
   outputDir: string
-}
-
-export type KubbLifecycleStartContext = {
-  /**
-   * Current Kubb version string.
-   */
-  version: string
 }
 
 export type KubbGenerationStartContext = {

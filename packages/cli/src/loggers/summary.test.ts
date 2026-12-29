@@ -201,7 +201,7 @@ describe('installSummary', () => {
       await writeFile(pet, 'a\nb')
       const config = createKubb({ root, input: './openapi.yaml', output: { path: output } }).config
       const hooks = new Hookable<KubbHooks>()
-      installSummary({ hooks, logLevel: logLevel.info, writer: createPlainWriter((line) => writes.push(`${line}\n`)) })
+      const summary = installSummary({ hooks, logLevel: logLevel.info, writer: createPlainWriter((line) => writes.push(`${line}\n`)) })
       await hooks.callHook('kubb:generation:start', { config })
       await hooks.callHook('kubb:plugins:end', { config, files: [] })
       const files = await writeFiles({
@@ -212,7 +212,7 @@ describe('installSummary', () => {
         ],
       })
       await hooks.callHook('kubb:generation:end', { config, files, filesCreated: files.length, status: 'success', hrStart: process.hrtime() })
-      await hooks.callHook('kubb:lifecycle:end')
+      await summary.close()
       return writes.join('')
     }
 

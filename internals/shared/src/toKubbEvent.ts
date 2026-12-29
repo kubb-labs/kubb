@@ -44,12 +44,10 @@ const converters: Converters = {
   'kubb:generation:summary': ([ctx]) => ({ type: 'kubb:result', data: ctx }),
   // `kubb:generation:summary` follows it and ends the run.
   'kubb:generation:end': () => null,
-  'kubb:lifecycle:start': () => null,
-  'kubb:lifecycle:end': () => null,
 }
 
 /**
- * The event of one hook payload, or `null` for a hook that sends none, such as `kubb:lifecycle:start`.
+ * The event of one hook payload, or `null` for a hook that sends none, such as `kubb:generation:end`.
  *
  * @example
  * ```ts

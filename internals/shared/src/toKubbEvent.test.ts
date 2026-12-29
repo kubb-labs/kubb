@@ -38,7 +38,6 @@ describe('toKubbEvent', () => {
   })
 
   it('sends no event for a hook the other events cover', () => {
-    expect(toKubbEvent({ type: 'kubb:lifecycle:start', data: [] })).toBeNull()
     expect(toKubbEvent({ type: 'kubb:generation:end', data: [] })).toBeNull()
   })
 

@@ -142,8 +142,6 @@ function createSerializers({ debug = false, diagnosticPositions }: EventSerializ
     'kubb:generation:summary': ({ duration, fileCount, failedPlugins, status, errors, warnings }) => [
       { duration, fileCount, failedPlugins, status, errors, warnings },
     ],
-    'kubb:lifecycle:start': () => [],
-    'kubb:lifecycle:end': () => [],
     'kubb:format:start': () => [],
     'kubb:format:end': () => [],
     'kubb:lint:start': () => [],
@@ -189,7 +187,7 @@ class EventSerializer {
   }
 
   /**
-   * The event of one hook call, or `null` for a hook that sends none, such as `kubb:lifecycle:start`.
+   * The event of one hook call, or `null` for a hook that sends none, such as `kubb:generation:end`.
    */
   toEvent<TType extends GenerationHookType>({ type, args }: { type: TType; args: KubbHooks[TType] }): SerializedEvent | null {
     const event = toKubbEvent({ type, data: this.serialize({ type, args }) })
