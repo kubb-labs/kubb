@@ -382,8 +382,6 @@ declare global {
       'kubb:generation:start': [ctx: KubbGenerationStartContext]
       'kubb:generation:end': [ctx: KubbGenerationEndContext]
       'kubb:generation:summary': [ctx: KubbGenerationSummaryContext]
-      'kubb:setup:start': []
-      'kubb:setup:end': []
       'kubb:format:start': []
       'kubb:format:end': []
       'kubb:lint:start': []

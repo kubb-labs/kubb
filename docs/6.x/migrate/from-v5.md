@@ -165,7 +165,7 @@ Replace `memoryStorage()` with [`output.write: false`](/docs/6.x/reference/confi
 
 - In v5, `generate()` returned `success: false` for a failed run. It now throws an `AggregateError` of `Diagnostics.Error` entries, unless you pass `throwOnError: false`.
 - Unlike `build()` and `safeBuild()`, `generate()` runs `output.format`, `output.lint`, and `output.postGenerate`, and writes [`kubb-lock.json`](/docs/6.x/reference/commands/generate#kubb-lock). Pass `lockfile: false` to skip the lockfile.
-- `generate()` also fires the [`kubb:generation:*` and `kubb:setup:*` hooks](/docs/6.x/reference/kit/hooks#generation-run). A `kubb:generation:*` listener that throws rejects `generate()`, even with `throwOnError: false`.
+- `generate()` also fires the [`kubb:generation:*` hooks](/docs/6.x/reference/kit/hooks#generation-run). A `kubb:generation:*` listener that throws rejects `generate()`, even with `throwOnError: false`. The `kubb:setup:start` and `kubb:setup:end` hooks are removed.
 - A setup failure, such as a plugin that needs a newer Kubb, is now an error diagnostic of the run, like any other.
 - [`Kubb.generate(configs)`](/docs/6.x/reference/kit/engine#kubb-generate) still yields one result per config and does not throw for a failed config.
 - A [hook](/docs/6.x/reference/kit/hooks) listener reads the build and no longer adds to it. The payloads lost `upsertFile` and `getPlugin`, so add a file from a plugin's [`finalize`](/docs/6.x/reference/kit/plugins#finalize).

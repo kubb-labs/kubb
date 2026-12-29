@@ -123,8 +123,8 @@ async function reportSkippedPasses({ config, hooks }: { config: Config; hooks: H
   return [diagnostic]
 }
 
-function toFailedBuild(errors: Array<unknown>): BuildResult {
-  return { files: [], diagnostics: errors.map((error) => Diagnostics.from(error)), input: null, document: null }
+function toFailedBuild(error: unknown): BuildResult {
+  return { files: [], diagnostics: [Diagnostics.from(error)], input: null, document: null }
 }
 
 function toBuildError(diagnostics: Array<Diagnostic>): AggregateError {
@@ -333,29 +333,17 @@ export class Kubb {
     return driver
   }
 
-  // Sets up a driver, runs it, and releases it. `kubb:setup:end` fires even when setup failed, so a listener
-  // that opened a phase on start can close it. Every error becomes a diagnostic, so a listener's failure never
-  // hides the setup's, and the summary still gets a failed `kubb:generation:end` for this config.
+  // Sets up a driver, runs it, and releases it. An error becomes a diagnostic, so the summary still gets a failed
+  // `kubb:generation:end` for this config.
   async #build({ lockfile }: Pick<GenerateOptions, 'lockfile'>): Promise<BuildResult> {
-    const signal = this.#signal
     try {
-      await this.hooks.callHook('kubb:setup:start')
-      const failures: Array<unknown> = []
-      using driver = await this.#setup({ lockfile }).catch((error: unknown) => {
-        failures.push(error)
+      using driver = await this.#setup({ lockfile })
 
-        return null
-      })
-      await Promise.resolve(this.hooks.callHook('kubb:setup:end')).catch((error: unknown) => void failures.push(error))
-
-      if (driver && !failures.length) return await this.#run(driver)
-      if (signal?.aborted) throw failures[0]
-
-      return toFailedBuild(failures)
+      return await this.#run(driver)
     } catch (caughtError) {
-      if (signal?.aborted) throw caughtError
+      if (this.#signal?.aborted) throw caughtError
 
-      return toFailedBuild([caughtError])
+      return toFailedBuild(caughtError)
     }
   }
 

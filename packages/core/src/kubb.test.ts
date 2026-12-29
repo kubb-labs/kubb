@@ -450,31 +450,6 @@ describe('createKubb', () => {
     expect(ended).toStrictEqual([false])
   })
 
-  it('emits kubb:setup:end after kubb:setup:start when setup fails', async () => {
-    const hooks = new Hookable<KubbHooks>()
-    const phases: Array<string> = []
-    hooks.hook('kubb:setup:start', () => void phases.push('start'))
-    hooks.hook('kubb:setup:end', () => void phases.push('end'))
-
-    const result = await createKubb(makeConfig({ ...config, input: undefined as unknown as string }), { hooks }).generate({ throwOnError: false })
-
-    expect(result.success).toBe(false)
-    expect(phases).toStrictEqual(['start', 'end'])
-  })
-
-  it('keeps the setup diagnostic when a kubb:setup:end listener throws after a failed setup', async () => {
-    const hooks = new Hookable<KubbHooks>()
-    hooks.hook('kubb:setup:end', () => {
-      throw new Error('spinner crashed')
-    })
-
-    const result = await createKubb(makeConfig({ ...config, input: undefined as unknown as string }), { hooks }).generate({ throwOnError: false })
-
-    const problems = result.diagnostics.filter(Diagnostics.isProblem)
-    expect(problems.map((problem) => problem.code)).toContain(Diagnostics.code.inputRequired)
-    expect(problems.map((problem) => problem.message)).toContain('spinner crashed')
-  })
-
   it('runs finalize once per run when one instance generates twice', async () => {
     const finalize = vi.fn()
     const finalizing = defineExtension({ kind: 'plugin', meta: { name: 'plugin-finalizing' }, setup: () => ({ finalize }) })()
