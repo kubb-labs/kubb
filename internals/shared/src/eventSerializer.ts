@@ -2,14 +2,16 @@ import path from 'node:path'
 import { stripVTControlCharacters } from 'node:util'
 import { Diagnostics, getInputKind } from '@kubb/core'
 import type { Config, Diagnostic, DiagnosticPosition, KubbHooks } from '@kubb/core'
-import type { GenerationHookPayloads, GenerationHookType } from './kubbEvents.ts'
-import { toKubbEvent } from './toKubbEvent.ts'
-import type { SerializedEvent } from './kubbEvents.ts'
+import type { GenerationHookType, KubbStep, SerializedEvent } from './kubbEvents.ts'
 import { relativeStoragePath } from './generation.ts'
 import { getInputPath } from './specPosition.ts'
 
-// One serializer per published hook. A hook without one fails to compile.
-type Serializers = { [TType in GenerationHookType]: (...args: KubbHooks[TType]) => GenerationHookPayloads[TType] }
+// One converter per published hook. A hook without one fails to compile. `null` sends no event for a hook that says
+// nothing the other events do not.
+type Converters = { [TType in GenerationHookType]: (...args: KubbHooks[TType]) => SerializedEvent | null }
+
+const stepStart = (step: KubbStep) => (): SerializedEvent => ({ type: 'kubb:step:start', data: { step } })
+const stepEnd = (step: KubbStep) => (): SerializedEvent => ({ type: 'kubb:step:end', data: { step } })
 
 export type EventSerializerOptions = {
   /**
@@ -73,7 +75,7 @@ export function createRootPattern({ root, pathApi = path }: RootPatternOptions):
   return new RegExp(`(?<![\\w.-])${source}(?:([\\\\/])|(?![\\w-]|\\.\\w))`, windows ? 'gi' : 'g')
 }
 
-function createSerializers({ debug = false, diagnosticPositions }: EventSerializerOptions): Serializers {
+function createConverters({ debug = false, diagnosticPositions, kubbVersion, capabilities = [] }: EventSerializerOptions): Converters {
   const debugStack = (error: Error | undefined) => (debug && error?.stack ? stripVTControlCharacters(error.stack) : undefined)
   // The root of the generation in flight, set when it starts.
   let rootPattern: RegExp | undefined
@@ -83,45 +85,90 @@ function createSerializers({ debug = false, diagnosticPositions }: EventSerializ
   const relativeToRoot = (text: string) => (rootPattern ? text.replace(rootPattern, (_match, separator?: string) => (separator ? '' : '.')) : text)
   const cleanText = (text: string) => relativeToRoot(stripVTControlCharacters(text))
   const cleanArgs = (args: ReadonlyArray<string> | undefined) => (args ? args.map(relativeToRoot) : undefined)
+  const message =
+    (level: 'info' | 'success' | 'warn') =>
+    ({ message, info }: { message: string; info?: string }): SerializedEvent => ({ type: 'kubb:message', data: { level, message: cleanText(message), info } })
 
   return {
-    'kubb:plugin:start': ({ plugin }) => [{ plugin: { name: plugin.name } }],
-    'kubb:plugin:end': ({ plugin, duration, success }) => [{ plugin: { name: plugin.name }, duration, success }],
+    'kubb:generation:start': ({ config }) => {
+      setRoot(config.root)
+
+      return { type: 'kubb:start', data: { command: 'generate', name: config.name, plugins: config.plugins.length, kubbVersion, capabilities } }
+    },
     'kubb:build:start': ({ config, adapter, meta, nodeCounts }) => {
       setRoot(config.root)
       const input = formatInput(config)
 
-      return [
-        {
+      return {
+        type: 'kubb:step:end',
+        data: {
+          step: 'parse',
           config: { name: config.name },
           adapter: { name: adapter.name },
           nodeCounts,
           title: meta?.title && stripVTControlCharacters(meta.title),
           input: input && relativeToRoot(input),
         },
-      ]
+      }
     },
-    'kubb:build:end': ({ files, config, outputDir }) => [
-      { files: files.map((file) => ({ path: relativeStoragePath({ root: config.root, filePath: file.path }), name: file.name })), outputDir },
-    ],
-    'kubb:files:processing:start': ({ files }) => [{ total: files.length }],
-    'kubb:files:processing:update': ({ files }) => [
-      {
-        files: files.map(({ file, processed, total, percentage, config }) => ({
-          file: relativeStoragePath({ root: config.root, filePath: file.path }),
-          processed,
-          total,
-          percentage,
-        })),
+    'kubb:build:end': ({ files, config, outputDir }) => ({
+      type: 'kubb:step:end',
+      data: {
+        step: 'plugins',
+        files: files.map((file) => ({ path: relativeStoragePath({ root: config.root, filePath: file.path }), name: file.name })),
+        outputDir,
       },
-    ],
-    'kubb:files:processing:end': ({ files, unchanged }) => [{ total: files.length, unchanged: unchanged.length }],
-    'kubb:info': ({ message, info }) => [{ message: cleanText(message), info }],
-    'kubb:success': ({ message, info }) => [{ message: cleanText(message), info }],
-    'kubb:warn': ({ message, info }) => [{ message: cleanText(message), info }],
-    'kubb:error': ({ error }) => [{ message: cleanText(error.message), stack: debugStack(error) }],
-    'kubb:diagnostic': ({ diagnostic }) => [
-      {
+    }),
+    'kubb:plugin:start': ({ plugin }) => ({
+      type: 'kubb:action:start',
+      data: { id: `plugin:${plugin.name}`, kind: 'plugin', step: 'plugins', name: plugin.name },
+    }),
+    'kubb:plugin:end': ({ plugin, duration, success }) => ({
+      type: 'kubb:action:end',
+      data: { id: `plugin:${plugin.name}`, kind: 'plugin', step: 'plugins', name: plugin.name, duration, success },
+    }),
+    'kubb:files:processing:start': ({ files }) => ({ type: 'kubb:step:start', data: { step: 'files', total: files.length } }),
+    'kubb:files:processing:update': ({ files }) => ({
+      type: 'kubb:step:progress',
+      data: {
+        step: 'files',
+        completed: files.at(-1)?.processed,
+        total: files.at(-1)?.total,
+        items: files.map(({ file, config }) => relativeStoragePath({ root: config.root, filePath: file.path })),
+      },
+    }),
+    'kubb:files:processing:end': ({ files, unchanged }) => ({
+      type: 'kubb:step:end',
+      data: { step: 'files', total: files.length, unchanged: unchanged.length },
+    }),
+    'kubb:format:start': stepStart('format'),
+    'kubb:format:end': stepEnd('format'),
+    'kubb:lint:start': stepStart('lint'),
+    'kubb:lint:end': stepEnd('lint'),
+    'kubb:commands:start': stepStart('commands'),
+    'kubb:commands:end': stepEnd('commands'),
+    'kubb:command:start': ({ id, command, name, args }) => ({ type: 'kubb:action:start', data: { kind: 'command', id, command, name, args: cleanArgs(args) } }),
+    'kubb:command:line': ({ id, line }) => ({ type: 'kubb:action:output', data: { id, line: cleanText(line) } }),
+    'kubb:command:end': ({ id, command, name, args, success, error, ...result }) => ({
+      type: 'kubb:action:end',
+      data: {
+        kind: 'command',
+        id,
+        command,
+        name,
+        args: cleanArgs(args),
+        success,
+        exitCode: 'exitCode' in result ? result.exitCode : undefined,
+        error: error ? { message: cleanText(error.message), stack: debugStack(error) } : undefined,
+      },
+    }),
+    'kubb:info': message('info'),
+    'kubb:success': message('success'),
+    'kubb:warn': message('warn'),
+    'kubb:error': ({ error }) => ({ type: 'kubb:message', data: { level: 'error', message: cleanText(error.message), stack: debugStack(error) } }),
+    'kubb:diagnostic': ({ diagnostic }) => ({
+      type: 'kubb:diagnostic',
+      data: {
         code: diagnostic.code,
         message: cleanText(diagnostic.message),
         severity: diagnostic.severity,
@@ -132,35 +179,13 @@ function createSerializers({ debug = false, diagnosticPositions }: EventSerializ
         position: diagnosticPositions?.get(diagnostic),
         docsUrl: Diagnostics.isProblem(diagnostic) && diagnostic.code !== Diagnostics.code.unknown ? Diagnostics.docsUrl(diagnostic.code) : undefined,
       },
-    ],
-    'kubb:generation:start': ({ config }) => {
-      setRoot(config.root)
-
-      return [{ name: config.name, plugins: config.plugins.length }]
-    },
-    'kubb:generation:end': () => [],
-    'kubb:generation:summary': ({ duration, fileCount, failedPlugins, status, errors, warnings }) => [
-      { duration, fileCount, failedPlugins, status, errors, warnings },
-    ],
-    'kubb:format:start': () => [],
-    'kubb:format:end': () => [],
-    'kubb:lint:start': () => [],
-    'kubb:lint:end': () => [],
-    'kubb:commands:start': () => [],
-    'kubb:commands:end': () => [],
-    'kubb:command:start': ({ id, command, name, args }) => [{ id, command, name, args: cleanArgs(args) }],
-    'kubb:command:line': ({ id, line }) => [{ id, line: cleanText(line) }],
-    'kubb:command:end': ({ id, command, name, args, success, error, ...result }) => [
-      {
-        id,
-        command,
-        name,
-        args: cleanArgs(args),
-        success,
-        exitCode: 'exitCode' in result ? result.exitCode : undefined,
-        error: error ? { message: cleanText(error.message), stack: debugStack(error) } : undefined,
-      },
-    ],
+    }),
+    'kubb:generation:summary': ({ duration, fileCount, failedPlugins, status, errors, warnings }) => ({
+      type: 'kubb:result',
+      data: { duration, fileCount, failedPlugins, status, errors, warnings },
+    }),
+    // `kubb:generation:summary` follows it and ends the run.
+    'kubb:generation:end': () => null,
   }
 }
 
@@ -170,30 +195,18 @@ function createSerializers({ debug = false, diagnosticPositions }: EventSerializ
  * terminal escape codes stripped, and the project root is cut from the paths in messages and command arguments.
  */
 class EventSerializer {
-  readonly #serializers: Serializers
-  readonly #runner: { kubbVersion?: string; capabilities: Array<string> }
+  readonly #converters: Converters
 
   constructor(options: EventSerializerOptions) {
-    this.#serializers = createSerializers(options)
-    this.#runner = { kubbVersion: options.kubbVersion, capabilities: options.capabilities ?? [] }
+    this.#converters = createConverters(options)
   }
 
   /**
-   * The payload of one hook call, under the hook's own name. A `kubb:build:start` or `kubb:generation:start` also sets
-   * the project root the later payloads are made relative to.
-   */
-  serialize<TType extends GenerationHookType>({ type, args }: { type: TType; args: KubbHooks[TType] }): GenerationHookPayloads[TType] {
-    return this.#serializers[type](...args)
-  }
-
-  /**
-   * The event of one hook call, or `null` for a hook that sends none, such as `kubb:generation:end`.
+   * The event of one hook call, or `null` for a hook that sends none, such as `kubb:generation:end`. A
+   * `kubb:build:start` or `kubb:generation:start` also sets the project root the later events are made relative to.
    */
   toEvent<TType extends GenerationHookType>({ type, args }: { type: TType; args: KubbHooks[TType] }): SerializedEvent | null {
-    const event = toKubbEvent({ type, data: this.serialize({ type, args }) })
-    if (event?.type === 'kubb:start') return { type: event.type, data: { ...event.data, ...this.#runner } }
-
-    return event
+    return this.#converters[type](...args)
   }
 }
 
