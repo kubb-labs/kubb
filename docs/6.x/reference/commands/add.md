@@ -62,7 +62,7 @@ Before it asks, the CLI previews the required plugins, the packages, the missing
 
 Without ids, `kubb add` lists the registry extensions the project has not installed, official ones first, then community ones, each sorted by id. A row reads `plugin-zod · Zod schemas from your spec`, with `(community)` after an id outside `kubb-labs`.
 
-- Extensions that ship with `kubb` are left out. With nothing left, the summary says `No extensions to add`.
+- Extensions that ship with `kubb`, and those that do not support your Kubb or Node.js version, are left out. With nothing left, the summary says `No extensions to add`.
 - Typing filters on the id, display name, and description. A section title shows only while one of its extensions matches.
 - Tab picks, and Enter adds the picked ones in turn. Picking nothing ends with `Add canceled`.
 - The list needs a terminal. Without ids, `--yes` or a run outside a terminal, such as in CI, exits with code 2.

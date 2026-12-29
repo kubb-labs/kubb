@@ -130,7 +130,10 @@ function importsOf(source: string): Array<string> {
   return 'imports' in result ? result.imports : []
 }
 
-/** The ids picked from the registry extensions the project has not installed, less the ones that ship with `kubb`. */
+/**
+ * The ids picked from the registry extensions the project has not installed, less the ones that ship with `kubb` and
+ * the ones that do not support the running Kubb or Node.js version.
+ */
 async function pickToAdd({
   entries,
   cwd,
@@ -153,9 +156,12 @@ async function pickToAdd({
   const installed = await readInstalledPackages({ root: cwd })
   // The extensions that ship with `kubb` count as installed, as Kubb Studio counts them.
   const packages = new Set([...installed.map((item) => item.package), ...BUNDLED_PACKAGES])
-  const addable = entries.filter((entry) => !packages.has(entry.artifact.package))
+  const notInstalled = entries.filter((entry) => !packages.has(entry.artifact.package))
+  const addable = notInstalled.filter((entry) => !incompatibility(entry.manifest))
   if (!addable.length) {
-    summary('No extensions to add', 'success', ['  Every extension the registry lists is installed.'])
+    summary('No extensions to add', 'success', [
+      notInstalled.length ? '  No other extension supports your Kubb and Node.js versions.' : '  Every extension the registry lists is installed.',
+    ])
 
     return []
   }
@@ -174,7 +180,7 @@ function configFileFor({ manifest, foundConfig }: { manifest: ExtensionManifest;
       code: Diagnostics.code.incompatibleExtension,
       severity: 'error',
       message: problem,
-      help: 'Upgrade Kubb or Node.js to a version the extension supports.',
+      help: 'Use a Kubb and Node.js version the extension supports.',
     })
   if (manifest.kind === extensionKinds.adapter) return undefined
   if (!foundConfig)
