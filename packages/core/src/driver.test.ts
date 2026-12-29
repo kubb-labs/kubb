@@ -68,8 +68,8 @@ describe('Driver#setup', () => {
     [
       'a plugin with hook listeners',
       { plugins: [{ meta: { name: 'listener' }, hooks: { 'kubb:plugins:end'() {} } }] },
-      'Plugin "listener" has `hooks`, which Kubb no longer runs.',
-      'Return `finalize` from `setup` to add files after every plugin ran. To read build events, call `kubb.hooks.hook()` where you run the build.',
+      'Plugin "listener" has `hooks`, so it was built for Kubb 5.',
+      'Install a version of "listener" that supports Kubb 6. In your own plugin, move the listeners to `finalize`.',
     ],
   ])('setup rejects %s with KUBB_INVALID_PLUGIN_OPTIONS', async (_label, config, message, help) => {
     const driver = makeDriver(makeConfig(config as unknown as Partial<Config>))
