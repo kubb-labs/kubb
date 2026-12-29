@@ -107,6 +107,7 @@ Replace the [deprecated APIs](/docs/5.x/reference/deprecations) first. These cha
 - Every `OperationNode` has a `method` and a `path`, so `ast.http.isOperation(node)` is always `true`.
 - `JSON.stringify` leaves out the schema a ref points at. Read it with `ast.ref.getTarget(node)`.
 - `@kubb/core` no longer exports `useKubb`, `useConfig`, `useOptions`, and the other functions that find the running plugin. Read the build from [`ctx`](/docs/6.x/reference/kit/context).
+- `kubb/kit` no longer exports the types `PluginVisitContext` and `PluginVisitHooks`. Type `ctx` as `KitVisitContext`, which also has `getResolver`.
 
 ### Support v5 and v6 {#support-v5-and-v6}
 

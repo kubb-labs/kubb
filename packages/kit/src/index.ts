@@ -85,8 +85,6 @@ export type {
   PluginDefinition,
   PluginFactory,
   PluginOptions,
-  PluginVisitContext,
-  PluginVisitHooks,
   ResolvedPluginOptions,
   Security,
   Storage,
