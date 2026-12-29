@@ -172,6 +172,8 @@ What to do instead depends on what the option did for you:
 | `net.proxy: true`                                        | Set `NODE_USE_ENV_PROXY=1` when you run Kubb. Node.js then uses `HTTP_PROXY` and `HTTPS_PROXY`.  |
 | `net.transport`                                          | Nothing. Kubb calls the global `fetch`, so a script can replace that.                            |
 
+Once `security` was set, v5 also refused secret files such as `.env`, and by default files outside the project and hosts that are not public. To keep that, [limit the process](/docs/6.x/how-to/recipes#security).
+
 ### Self-hosted Studio runners {#security-runner}
 
 In v5, a generation on a runner refused secret files such as `.env`, files outside the project, and hosts that are not public, also without `security`. In v6 it reads what `kubb generate` reads. If you do not trust every spec it generates from, [limit its container](https://github.com/kubb-labs/kubb/tree/main/docker/runner#limit-the-container).
