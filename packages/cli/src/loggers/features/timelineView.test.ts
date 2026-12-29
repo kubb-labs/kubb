@@ -1,7 +1,7 @@
 import path from 'node:path'
 import { stripVTControlCharacters } from 'node:util'
 import { Hookable, type KubbHooks, logLevel } from '@kubb/core'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { createRichLines } from '../../__tests__/richLines.ts'
 import { createPlainWriter } from '../plainWriter.ts'
 import { installLogger } from './index.ts'
@@ -82,6 +82,8 @@ describe('createTimelineView', () => {
 
     it('shows how many nodes the plugins visited, with one draw per frame', async () => {
       const { hooks, read } = richLines(logLevel.info)
+      // Both events land in one redraw interval, however slow the test runs.
+      using _now = vi.spyOn(Date, 'now').mockReturnValue(1_000)
 
       await run(hooks, {
         async duringPlugins() {

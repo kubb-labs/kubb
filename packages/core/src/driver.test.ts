@@ -68,8 +68,8 @@ describe('Driver#setup', () => {
     [
       'a plugin with hook listeners',
       { plugins: [{ meta: { name: 'listener' }, hooks: { 'kubb:plugins:end'() {} } }] },
-      'Plugin "listener" has `hooks`, which Kubb no longer runs.',
-      'Return `finalize` from `setup` to add files after every plugin ran. To read build events, call `kubb.hooks.hook()` where you run the build.',
+      'Plugin "listener" has `hooks`, so it was built for Kubb 5.',
+      'Install a version of "listener" that supports Kubb 6. In your own plugin, move the listeners to `finalize`.',
     ],
   ])('setup rejects %s with KUBB_INVALID_PLUGIN_OPTIONS', async (_label, config, message, help) => {
     const driver = makeDriver(makeConfig(config as unknown as Partial<Config>))
@@ -303,6 +303,28 @@ describe('Driver visitor', () => {
       message: 'While generating schema "Store": boom on Store',
       location: { kind: 'schema', pointer: '#/components/schemas/Store' },
     })
+  })
+
+  it('fails only the plugin whose kubb:plugin:start listener throws', async () => {
+    const log: Array<string> = []
+    const ended: Array<[string, boolean]> = []
+    const hooks = new Hookable<KubbHooks>()
+    hooks.hook('kubb:plugin:start', ({ plugin }) => {
+      if (plugin.name === 'refused') throw new Error('no start')
+    })
+    hooks.hook('kubb:plugin:end', ({ plugin, success }) => void ended.push([plugin.name, success]))
+    const driver = makeDriver(makeConfig({ adapter: inputAdapter(), plugins: [visitPlugin('refused', log), visitPlugin('after', log)] }), hooks)
+    await driver.setup()
+
+    const { diagnostics } = await driver.run()
+
+    expect(log.filter((entry) => entry.startsWith('refused:'))).toStrictEqual([])
+    expect(log.filter((entry) => entry.startsWith('after:'))).toHaveLength(6)
+    expect(ended).toStrictEqual([
+      ['refused', false],
+      ['after', true],
+    ])
+    expect(diagnostics.filter((diagnostic) => diagnostic.severity === 'error')).toMatchObject([{ plugin: 'refused', message: 'no start' }])
   })
 
   describe('duration', () => {

@@ -290,13 +290,13 @@ export class Driver {
           })
         }
         names.add(meta.name)
-        // Kubb 5 ran these listeners. Ignoring them would drop what the plugin did in them without a word.
+        // Only a plugin built for Kubb 5 has listeners here. Ignoring them would drop what the plugin did in them without a word.
         if ('hooks' in rawPlugin && isRecord(rawPlugin.hooks) && Object.values(rawPlugin.hooks).some(Boolean)) {
           throw new Diagnostics.Error({
             code: Diagnostics.code.invalidPluginOptions,
             severity: 'error',
-            message: `Plugin "${meta.name}" has \`hooks\`, which Kubb no longer runs.`,
-            help: 'Return `finalize` from `setup` to add files after every plugin ran. To read build events, call `kubb.hooks.hook()` where you run the build.',
+            message: `Plugin "${meta.name}" has \`hooks\`, so it was built for Kubb 5.`,
+            help: `Install a version of "${meta.name}" that supports Kubb 6. In your own plugin, move the listeners to \`finalize\`.`,
             location: { kind: 'config' },
           })
         }
@@ -475,11 +475,14 @@ export class Driver {
             crashSite: undefined,
           }))
 
-          for (const { plugin } of runs) await hooks.callHook('kubb:plugin:start', { plugin })
+          // A listener that throws fails its own plugin, as a failing visitor does.
+          for (const state of runs) await runStep({ state, step: () => hooks.callHook('kubb:plugin:start', { plugin: state.plugin }) })
           await this.#walk(runs)
           this.#inlineFiles()
           this.options.signal?.throwIfAborted()
           for (const state of runs) await runStep({ state, step: () => this.#finalize(state) })
+          // `runStep` keeps a canceled `finalize` as that plugin's error, so check again before the output folder is emptied.
+          this.options.signal?.throwIfAborted()
           // Every plugin ends here, in plugin order, so its duration and success cover `finalize` too.
           for (const state of runs) diagnostics.push(...(await this.#finishPlugin(state)))
 
