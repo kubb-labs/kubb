@@ -55,7 +55,7 @@ const [file] = renderJsx(
 | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | [Core](#core)             | [`File`](#file), [`Code`](#code), [`Raw`](#raw), [`Origin`](#origin), [`File.Import`](#file-import), [`File.Export`](#file-export), [`Schema`](#schema) |
 | [JavaScript](#javascript) | [`Const`](#const), [`Function`](#function), [`Function.Arrow`](#function-arrow), [`Type`](#type)                                                        |
-| [JSX](#jsx)               | [`Jsx`](#jsx-component)                                                                                                                                 |
+| [JSX](#jsx-components)    | [`Jsx`](#jsx-component)                                                                                                                                 |
 
 Inside `Code`, `Raw`, or a [JavaScript component](#javascript), `<br />` adds a line break.
 
@@ -235,7 +235,7 @@ A type alias or an interface, with the children as the type. Barrels re-export i
 // export interface Pet { id: number }
 ```
 
-### JSX
+### JSX {#jsx-components}
 
 #### `Jsx` {#jsx-component}
 
