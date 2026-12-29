@@ -4,7 +4,6 @@ import type { ConfigEditOutcome } from '@internals/shared'
 import { getErrorMessage, pascalCase } from '@internals/utils'
 import { Diagnostics } from '@kubb/core'
 import type { RegistryEntry } from '@kubb/core'
-import { withCommandRun } from '../ui/commandRun.ts'
 import { isInteractiveRun, logIntro } from '../ui/intro.ts'
 import { logError } from '../ui/log.ts'
 import { createSummary } from '../ui/summary.ts'
@@ -142,8 +141,7 @@ export async function forEachId({
   let plannedSource: string | undefined
   for (const [index, id] of ids.entries()) {
     const options = { command, id, index, entries, plannedSource, summary, step }
-    // An id after the first prints a block and an outcome of its own, so it is also a run of its own.
-    const result = await (index > 0 ? withCommandRun({ command }, () => runId(options)) : runId(options))
+    const result = await runId(options)
     if (result === 'canceled') return
     plannedSource = result?.plannedSource ?? plannedSource
   }

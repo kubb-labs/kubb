@@ -1,9 +1,7 @@
-import { randomUUID } from 'node:crypto'
 import process from 'node:process'
 import * as clack from '@clack/prompts'
 import type { DryRunExtension } from '@gunshi/plugin-dryrun'
-import { formatMs, getElapsedMs, getErrorMessage } from '@internals/utils'
-import { emitRunEvent, toEventText } from '../ui/commandRun.ts'
+import { formatMs, getElapsedMs } from '@internals/utils'
 import { createSpinner, withSpinner } from '../ui/spinner.ts'
 import { pluralize } from '../ui/text.ts'
 import { isRichOutput } from '../utils/env.ts'
@@ -79,7 +77,6 @@ export class Installer {
 
   async uninstall({ packages, names }: Pick<InstallRequest, 'packages' | 'names'>): Promise<void> {
     await withSpinner({
-      step: 'uninstall',
       message: `Uninstalling ${names} with ${this.packageManager.name}`,
       promise: this.packageManager.uninstall({ packages }),
     })
@@ -88,23 +85,12 @@ export class Installer {
   async #track({ names, packages, run }: { names: string; packages: Array<string>; run: (onLine: (line: string) => void) => Promise<void> }): Promise<void> {
     const { name } = this.packageManager
     const dry = { message: `install ${pluralize(packages.length, 'package')} with ${name}` }
-    // The install is one action in the run's events, with each line the package manager writes.
-    const id = randomUUID()
-    const action = { id, kind: 'install', name: names, command: name }
     const guarded = async (onLine: (line: string) => void): Promise<void> => {
-      const report = (line: string) => {
-        emitRunEvent({ type: 'kubb:action:output', data: { id, line: toEventText(line) } })
-        onLine(line)
+      if (this.#dryRun) {
+        await this.#dryRun.run(() => run(onLine), dry)
+        return
       }
-      emitRunEvent({ type: 'kubb:action:start', data: action })
-      try {
-        if (this.#dryRun) await this.#dryRun.run(() => run(report), dry)
-        else await run(report)
-      } catch (error) {
-        emitRunEvent({ type: 'kubb:action:end', data: { ...action, success: false, error: { message: toEventText(getErrorMessage(error)) } } })
-        throw error
-      }
-      emitRunEvent({ type: 'kubb:action:end', data: { ...action, success: true } })
+      await run(onLine)
     }
 
     if (this.#plain) {
