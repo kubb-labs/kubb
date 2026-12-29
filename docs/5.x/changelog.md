@@ -9,6 +9,14 @@ outline: 2
 
 # Changelog
 
+## Unreleased
+
+### @kubb/core
+
+#### Breaking Changes
+
+- Parsers are removed, and so is `@kubb/parser-ts`. Kubb prints `.ts`, `.js`, `.tsx` and `.jsx` files itself. Move `parserTs({ extension })` to [`output.extension`](/docs/5.x/reference/configuration#outputextension). A config that still sets `parsers` fails with `KUBB_INVALID_CONFIG`. See [Removed: parsers](/docs/5.x/reference/deprecations#removed-parsers). ([#5119](https://github.com/kubb-labs/kubb/pull/5119))
+
 ## v5.45.1 — Dec 29, 2026
 
 ### @kubb/core
