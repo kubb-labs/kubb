@@ -274,7 +274,7 @@ describe('createTimeline', () => {
     const at = createClock()
     const events = run().slice(0, 10)
     const position = { file: 'bad.yaml', line: 336, column: 17 }
-    const docsUrl = 'https://kubb.dev/docs/5.x/reference/diagnostics#kubb-ref-not-found'
+    const docsUrl = 'https://kubb.dev/docs/6.x/reference/diagnostics#kubb-ref-not-found'
     events.push(
       at('kubb:diagnostic', [
         { code: 'KUBB_REF_NOT_FOUND', severity: 'error', message: 'Could not find a definition.', help: 'Fix the `$ref`.', position, docsUrl },

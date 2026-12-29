@@ -1,11 +1,10 @@
 # Kubb docs
 
-The hand-written Kubb core docs. [kubb.dev](https://kubb.dev) renders `6.x/` from the `v6` branch at `https://kubb.dev/docs/6.x/`, and `5.x/` from `main` at `https://kubb.dev/docs/5.x/`. A merged change goes live on the next kubb.dev deploy.
+The hand-written Kubb core docs. [kubb.dev](https://kubb.dev) renders `6.x/` from the `v6` branch at `https://kubb.dev/docs/6.x/`, so a merged change goes live on the next kubb.dev deploy. The v5 docs are in `5.x/` on `main`.
 
-| Folder | Holds                                                                                                                                                                                                                                                                    |
-| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `6.x/` | The v6 pages, one [Diátaxis](https://diataxis.fr) quadrant each: `tutorials/`, `how-to/`, `reference/`, and `introduction/` for explanation (`architecture.md` and `comparison.md`) and for `installation.md`, plus `migrate/`, `integrations/`, `ai/`, and `community/` |
-| `5.x/` | The v5 pages, in the same layout. Change them on `main`, not here                                                                                                                                                                                                        |
+| Folder | Holds                                                                                                                                                                                                                                                                      |
+| ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `6.x/` | The docs pages, one [Diátaxis](https://diataxis.fr) quadrant each: `tutorials/`, `how-to/`, `reference/`, and `introduction/` for explanation (`architecture.md` and `comparison.md`) and for `installation.md`, plus `migrate/`, `integrations/`, `ai/`, and `community/` |
 
 Docs for plugins, adapters, and parsers do not live here. Each extension ships them in its own package, in `packages/<name>/docs/` here or in [kubb-labs/plugins](https://github.com/kubb-labs/plugins). Link to an official extension as `/extensions/kubb-labs/<slug>`, such as `/extensions/kubb-labs/plugin-ts/options`. [Extension docs](6.x/reference/kit/extension-docs.md) has the full rules.
 
@@ -26,7 +25,7 @@ pnpm --filter kubb.dev dev
 
 ## Sidebar
 
-The sidebar of each version is built from the files in this folder. A page shows up when its frontmatter sets `order`, its position among the pages in the same folder. Add `navigation.title` when the sidebar label should differ from the page `title`:
+The `6.x` sidebar is built from the files in this folder. A page shows up when its frontmatter sets `order`, its position among the pages in the same folder. Add `navigation.title` when the sidebar label should differ from the page `title`:
 
 ```yaml
 ---

@@ -449,7 +449,7 @@ export class Diagnostics {
 
   /**
    * Builds the kubb.dev docs URL for a diagnostic code, e.g.
-   * `KUBB_REF_NOT_FOUND` → `https://kubb.dev/docs/5.x/reference/diagnostics#kubb-ref-not-found`.
+   * `KUBB_REF_NOT_FOUND` → `https://kubb.dev/docs/6.x/reference/diagnostics#kubb-ref-not-found`.
    */
   static docsUrl(code: string): string {
     return docsUrl(code)

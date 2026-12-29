@@ -155,7 +155,7 @@ v6 lives on the `v6` branch, and `main` holds v5. Open a pull request for v6 aga
 
 To release v6 as stable:
 
-1. Create a `v5` branch from `main` for later v5 fixes.
+1. Create a `v5` branch from `main` for later v5 fixes, and read the v5 docs from it in kubb.dev's `repos.yaml`.
 2. Run `pnpm changeset pre exit` on `v6` and commit it.
 3. Open a pull request from `v6` to `main` and squash it, then merge the next "Version Packages" PR.
 

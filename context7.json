@@ -4,7 +4,7 @@
   "public_key": "pk_E3UkJR9X5FvhME9wB1sCS",
   "projectTitle": "Kubb",
   "description": "Turn your API spec into type-safe code. Point Kubb at an OpenAPI specification and it generates TypeScript types, typed Axios or Fetch clients, TanStack Query and SWR hooks, Zod schemas, Faker mocks, and MSW handlers. This repository holds the docs, the core engine, CLI, authoring kit, OpenAPI adapter, parsers and renderers.",
-  "folders": ["docs/5.x", "packages"],
+  "folders": ["docs/6.x", "packages"],
   "excludeFiles": ["AGENTS.md", "CHANGELOG.md", "changelog.md"],
   "rules": [
     "Import `defineConfig` from `kubb/config`, not from `kubb`.",
@@ -13,7 +13,7 @@
     "Register `pluginAxios` or `pluginFetch` for an HTTP client, then point the query and MCP plugins at it with `client: 'axios' | 'fetch'`. `@kubb/plugin-client` is the bring-your-own-client plugin for a client module you write yourself, not a `client` value.",
     "`@kubb/plugin-solid-query` and `@kubb/plugin-svelte-query` were removed in v5 with no equivalent. The query plugins are `pluginReactQuery`, `pluginVueQuery` and `pluginSwr`.",
     "Passing your own `output` to a plugin replaces the plugin's default `output` wholesale. Repeat `barrel` inside it or you lose that plugin's barrel file.",
-    "The options every generator plugin shares (`output`, `group`, `include`, `exclude`, `override`, `resolver`, `macros`) are documented once at docs/5.x/reference/plugin-options.md.",
+    "The options every generator plugin shares (`output`, `group`, `include`, `exclude`, `override`, `resolver`, `macros`) are documented once at docs/6.x/reference/plugin-options.md.",
     "Each extension in `packages/` ships its overview and options in `packages/<name>/docs/`."
   ]
 }
