@@ -343,16 +343,21 @@ describe('shared schemas', () => {
     const readShared = (file: string) => (existsSync(shared(file)) ? readFileSync(shared(file), 'utf8') : null)
     mkdirSync(join(root, 'gen', 'common'), { recursive: true })
     writeFileSync(shared('stale.ts'), 'stale')
-    // Writes into the shared directory after the first config's clean, so a second clean would remove it.
+    // The first config writes this file after its clean, so a second clean would remove it.
     const writesShared = defineExtension({
       kind: 'plugin',
       meta: { name: 'writes-shared' },
-      hooks: {
-        'kubb:build:end'() {
-          mkdirSync(join(root, 'gen', 'common'), { recursive: true })
-          writeFileSync(shared('animals.ts'), 'animals')
-        },
-      },
+      setup: () => ({
+        files: [
+          ast.factory.createFile({
+            path: shared('animals.ts'),
+            baseName: 'animals.ts',
+            sources: [ast.factory.createSource({ nodes: [ast.factory.createText('animals')] })],
+            imports: [],
+            exports: [],
+          }),
+        ],
+      }),
     })()
     const configs = ['animals', 'fruits'].map(
       (name, index) =>
@@ -370,7 +375,7 @@ describe('shared schemas', () => {
       await bootstrap({ configs })
 
       expect(readShared('stale.ts')).toBe(expected)
-      expect(readShared('animals.ts')).toBe('animals')
+      expect(readShared('animals.ts')).toBe('animals\n')
     } finally {
       rmSync(root, { recursive: true, force: true })
     }
@@ -397,7 +402,7 @@ describe('telemetry', () => {
         },
         output: { path: `./gen/${name}`, write: false, format: false, lint: false },
         adapter: adapterOas(),
-        plugins: [defineExtension({ kind: 'plugin', meta: { name: `plugin-${name}` }, hooks: {} })()],
+        plugins: [defineExtension({ kind: 'plugin', meta: { name: `plugin-${name}` } })()],
       }) satisfies UserConfig as unknown as Config
 
     await bootstrap({ configs: [spec('pets', '#/components/schemas/Pet'), spec('shop', '#/components/schemas/Missing')] })
@@ -512,28 +517,26 @@ describe('check', () => {
   const writesFiles = defineExtension({
     kind: 'plugin',
     meta: { name: 'writes-files' },
-    hooks: {
-      async 'kubb:plugins:end'({ config, upsertFile }) {
-        for (const [name, source] of [
+    setup: (_options, { config }) => ({
+      files: (
+        [
           ['pet.ts', 'export const pet = {name:"cat",   tags:[1,2]}'],
           ['types/index.ts', 'export type Pet = {name:string}'],
           // Not under `output.path`: a check must compare this one too, not write it.
           ['../client.ts', 'export const client = 1'],
           // Named by its real path, not through `output.path`, the way a plugin with a hard-coded folder does.
           [join(config.root, 'src/gen/fixed.ts'), 'export const fixed = 1'],
-        ] as const) {
-          await upsertFile(
-            ast.factory.createFile({
-              path: resolve(config.root, config.output.path, name),
-              baseName: name.split('/').pop() as `${string}.ts`,
-              sources: [ast.factory.createSource({ nodes: [ast.factory.createText(source)] })],
-              imports: [],
-              exports: [],
-            }),
-          )
-        }
-      },
-    },
+        ] as const
+      ).map(([name, source]) =>
+        ast.factory.createFile({
+          path: resolve(config.root, config.output.path, name),
+          baseName: name.split('/').pop() as `${string}.ts`,
+          sources: [ast.factory.createSource({ nodes: [ast.factory.createText(source)] })],
+          imports: [],
+          exports: [],
+        }),
+      ),
+    }),
   })
 
   function project({ clean = false }: { clean?: boolean } = {}) {

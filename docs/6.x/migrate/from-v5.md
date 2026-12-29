@@ -168,6 +168,8 @@ Replace `memoryStorage()` with [`output.write: false`](/docs/6.x/reference/confi
 - `generate()` also fires the [`kubb:generation:*` and `kubb:setup:*` hooks](/docs/6.x/reference/kit/hooks#generation-run). A `kubb:generation:*` listener that throws rejects `generate()`, even with `throwOnError: false`.
 - A setup failure, such as a plugin that needs a newer Kubb, is now an error diagnostic of the run, like any other.
 - [`Kubb.generate(configs)`](/docs/6.x/reference/kit/engine#kubb-generate) still yields one result per config and does not throw for a failed config.
+- A [hook](/docs/6.x/reference/kit/hooks) listener reads the build and no longer adds to it. The payloads lost `upsertFile` and `getPlugin`, so add a file from a plugin's [`finalize`](/docs/6.x/reference/kit/plugins#finalize).
+- Every `kubb:plugin:end` now fires after the walk, in plugin order. `kubb:plugins:progress` reports the walk, and the `kubb:generate:*` hooks are removed.
 
 ## Docker runner {#docker-runner}
 
@@ -184,7 +186,7 @@ The runner ignores the old names of three variables, so the permission stays off
 Replace the [deprecated APIs](/docs/5.x/reference/deprecations) first. These changes come on top:
 
 - `setup` returns its [parts](/docs/6.x/reference/kit/plugins#plugin-parts) or nothing. Kubb fails with [`KUBB_INVALID_PLUGIN_OPTIONS`](/docs/6.x/reference/diagnostics#kubb-invalid-plugin-options) for any other object, where v5 read it as the options.
-- `this` no longer holds the build in `setup`, a hook, a template's `render`, and the printer factory. v5 shows no warning for it, so search your plugin for `this.` and read [`ctx`](/docs/6.x/reference/kit/context) instead.
+- `this` no longer holds the build in `setup`, a template's `render`, and the printer factory. v5 shows no warning for it, so search your plugin for `this.` and read [`ctx`](/docs/6.x/reference/kit/context) instead.
 - `ctx.printer` has the type `Printer | undefined`, so check it before you use it.
 - Every `OperationNode` has a `method` and a `path`, so `ast.http.isOperation(node)` is always `true`.
 - `JSON.stringify` leaves out the schema a ref points at. Read it with `ast.ref.getTarget(node)`.
@@ -198,27 +200,42 @@ Replace the [deprecated APIs](/docs/5.x/reference/deprecations) first. These cha
   | `ctx.setOptions(options)` in `setup`                                   | `options` in what `setup` returns                                                            |
   | `ctx.injectFile(file)` in `setup`                                      | `files: [file]` in what `setup` returns                                                      |
   | The hooks `kubb:plugin:visit:schema` and `kubb:plugin:visit:operation` | A [template](/docs/6.x/reference/kit/templates) with `kind: 'Schema'` or `kind: 'Operation'` |
-  | The hook `kubb:plugin:visit:end`                                       | A template with `kind: 'Operations'`, or the `kubb:plugin:end` hook                          |
-  | The hook `kubb:plugin:visit:start`                                     | `setup`, or the `kubb:plugin:start` hook                                                     |
+  | The hook `kubb:plugin:visit:end`                                       | A template with `kind: 'Operations'`, or `finalize`                                          |
+  | The hook `kubb:plugin:visit:start`                                     | `setup`                                                                                      |
   | A resolver another plugin kept in `ctx.memo`                           | `ctx.getResolver(name)`                                                                      |
 
-  A visit hook ran for its own plugin only. `kubb:plugin:start` and `kubb:plugin:end` fire once per plugin and reach every listener, so compare the plugin first:
+- A plugin no longer listens to hooks. Kubb fails with [`KUBB_INVALID_PLUGIN_OPTIONS`](/docs/6.x/reference/diagnostics#kubb-invalid-plugin-options) for a plugin that has a listener in `hooks`:
 
-  ```typescript [plugin-example.ts]
-  const hooks = {
-    'kubb:plugin:end'({ plugin }, ctx) {
-      if (plugin.name !== ctx.plugin.name) return
-      // ...
-    },
-  }
+  | Removed                                         | Use instead                                                                                  |
+  | ----------------------------------------------- | -------------------------------------------------------------------------------------------- |
+  | `hooks` on a plugin, such as `kubb:plugins:end` | [`finalize`](/docs/6.x/reference/kit/plugins#finalize) in what `setup` returns               |
+  | `upsertFile` in a hook payload                  | The files `finalize` returns                                                                 |
+  | `getPlugin` in the `kubb:build:start` payload   | `ctx.getPlugin(name)`, or `ctx.plugins` for all of them                                      |
+  | `ctx.hooks`                                     | `ctx.info()`, `ctx.warn()`, and `ctx.error()` to report                                      |
+  | The `kubb:generate:*` hooks                     | A [template](/docs/6.x/reference/kit/templates) of that kind                                 |
+  | `enforce: 'pre' \| 'post'` on a plugin          | [`dependencies`](/docs/6.x/reference/kit/extensions#dependencies), or the order in `plugins` |
+
+  ```diff [plugin-example.ts]
+  - hooks: {
+  -   async 'kubb:plugins:end'({ files, upsertFile }) {
+  -     await upsertFile(createIndexFile(files))
+  -   },
+  - },
+  + setup() {
+  +   return {
+  +     finalize: (files) => [createIndexFile(files)],
+  +   }
+  + },
   ```
 
-- A plugin defined with `defineExtension` from `@kubb/core`, without `kubb/kit`, returns `{ options, files, visitor }` from `setup`. Kubb calls `visitor.start(ctx)`, then `visitor.visit(node, ctx)` for every schema and operation, then `visitor.end(ctx)`. Any other key fails with [`KUBB_INVALID_PLUGIN_OPTIONS`](/docs/6.x/reference/diagnostics#kubb-invalid-plugin-options).
+  `finalize` needs Kubb 6, so a plugin that uses it cannot [support v5 and v6](#support-v5-and-v6) in one release.
+
+- A plugin defined with `defineExtension` from `@kubb/core`, without `kubb/kit`, returns `{ options, files, visitor, finalize }` from `setup`. Kubb calls `visitor.start(ctx)`, then `visitor.visit(node, ctx)` for every schema and operation, then `visitor.end(ctx)`. Any other key fails with [`KUBB_INVALID_PLUGIN_OPTIONS`](/docs/6.x/reference/diagnostics#kubb-invalid-plugin-options).
 - A plugin or adapter object you write by hand needs `meta: { name }`. A `name` on its own fails with [`KUBB_INVALID_PLUGIN_OPTIONS`](/docs/6.x/reference/diagnostics#kubb-invalid-plugin-options). `defineExtension` already requires `meta`.
 
 ### Support v5 and v6 {#support-v5-and-v6}
 
-One release of a plugin can run on both versions, since every replacement works from v5.45:
+One release of a plugin can run on both versions, since every replacement but `finalize` works from v5.45:
 
 1. List `kubb` as a peer dependency, and do not list `@kubb/kit` or `@kubb/ast` as a dependency. A plugin that brings its own `@kubb/kit` runs v5 code inside a v6 build.
 2. Import from `kubb/kit` and `kubb/jsx`, so the plugin uses the version the project installs.

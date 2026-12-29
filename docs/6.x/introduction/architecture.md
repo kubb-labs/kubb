@@ -77,15 +77,16 @@ A macro rewrites AST nodes before templates see them, for every plugin when set 
 1. The adapter parses the spec, and Kubb runs the adapter's macros on the result.
 2. Each plugin's `setup` runs once, in [plugin order](#dependencies).
 3. Kubb walks the AST once, schemas first, passing each node through every plugin's macros and `include`, `exclude`, and `override` filters.
-4. Each plugin's `Operations` templates run, then `kubb:plugin:end` fires.
-5. After `kubb:plugins:end`, Kubb prints every file and writes it.
-6. Format, lint, and `postGenerate` run when configured.
+4. Each plugin's `Operations` templates run.
+5. Each plugin's [`finalize`](/docs/6.x/reference/kit/plugins#finalize) adds its last files, such as barrels.
+6. Kubb prints every file and writes it.
+7. Format, lint, and `postGenerate` run when configured.
 
 [Lifecycle hooks](/docs/6.x/reference/kit/hooks) lists every hook.
 
 ### Dependencies and ordering {#dependencies}
 
-Kubb sorts plugins by `enforce` (`pre`, normal, `post`), then places each after its [dependencies](/docs/6.x/reference/kit/extensions#dependencies), which win over `enforce`. Ties keep their `plugins` order, and a cycle fails the build. `plugin-ts` runs before `plugin-axios`, which depends on it. `defineConfig` adds `plugin-barrel` with `enforce: 'post'`, so it runs last and sees every emitted file.
+Kubb runs plugins in their `plugins` order, and places each after its [dependencies](/docs/6.x/reference/kit/extensions#dependencies). A cycle fails the build. `plugin-ts` runs before `plugin-axios`, which depends on it. `plugin-barrel` writes its barrels in `finalize`, so it sees every file the templates wrote, wherever it stands in the list.
 
 ## Printing {#printing}
 

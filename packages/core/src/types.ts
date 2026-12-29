@@ -4,7 +4,7 @@ import type { Adapter } from './adapter.ts'
 import type { Diagnostic, ProblemCode, ProblemDiagnostic, UpdateDiagnostic } from './diagnostics.ts'
 import type { ImportExtension } from './typescript/index.ts'
 import type { Security } from './harness/types.ts'
-import type { ExtractRegistryKey, KubbPluginEndContext, KubbPluginStartContext, Plugin, PluginName, ResolvePluginOptions } from './plugin.ts'
+import type { ExtractRegistryKey, KubbPluginEndContext, KubbPluginStartContext, Plugin } from './plugin.ts'
 import type { CommandResult } from './output/runCommand.ts'
 
 /**
@@ -362,15 +362,15 @@ declare global {
 
     /**
      * Registry of hook names to their listener argument tuples.
-     * Augment this interface to add hook events without touching core types.
+     * A host augments this interface to add its own hook events without touching core types.
      *
      * @example
      * ```ts
-     * // packages/my-plugin/src/hooks.ts
+     * // packages/my-host/src/hooks.ts
      * declare global {
      *   namespace Kubb {
      *     interface KubbHooksRegistry {
-     *       'my-plugin:ready': [ctx: { count: number }]
+     *       'my-host:connected': [ctx: { url: string }]
      *     }
      *   }
      * }
@@ -404,6 +404,7 @@ declare global {
       'kubb:files:processing:end': [ctx: KubbFilesProcessingEndContext]
       'kubb:plugin:start': [ctx: KubbPluginStartContext]
       'kubb:plugin:end': [ctx: KubbPluginEndContext]
+      'kubb:plugins:progress': [ctx: KubbPluginsProgressContext]
       'kubb:build:start': [ctx: KubbBuildStartContext]
       'kubb:plugins:end': [ctx: KubbPluginsEndContext]
       'kubb:build:end': [ctx: KubbBuildEndContext]
@@ -415,9 +416,8 @@ declare global {
  * Lifecycle hooks emitted during Kubb code generation.
  * Attach listeners before calling `generate()` to observe and react to build progress.
  *
- * A package can add its own hook names to this type by augmenting
- * {@link Kubb.KubbHooksRegistry} instead of exporting a second, separate hook type. Studio's
- * connection and RPC hooks intentionally use its separate `StudioHooks` registry.
+ * A host adds its own hook names to this type by augmenting {@link Kubb.KubbHooksRegistry}, the way
+ * `@kubb/studio` adds its `studio:*` hooks. A plugin does not listen. It adds files with `finalize`.
  *
  * @example
  * ```ts
@@ -432,12 +432,10 @@ declare global {
  */
 export type KubbHooks = Kubb.KubbHooksRegistry
 
-/** The file access every file-carrying hook context shares: a lazy snapshot of the files so far, and a way to add more. */
+/** What every file-carrying hook context shares: the files of the build so far. */
 export type FilesContext = {
   /** Snapshot of all files accumulated so far, including those added by plugins that already ran. */
   readonly files: ReadonlyArray<FileNode>
-  /** Adds or merges one or more files into the file manager. */
-  upsertFile: (...files: Array<FileNode>) => void
 }
 
 export type KubbBuildStartContext = FilesContext & {
@@ -458,10 +456,17 @@ export type KubbBuildStartContext = FilesContext & {
    * How many schemas and operations the parsed document holds, the totals for a progress display.
    */
   nodeCounts: { schemas: number; operations: number }
+}
+
+export type KubbPluginsProgressContext = {
   /**
-   * Looks up a registered plugin by name, typed by the plugin registry.
+   * How many schemas and operations every plugin has visited so far.
    */
-  getPlugin<TName extends PluginName>(name: TName): Plugin<ResolvePluginOptions<TName>> | undefined
+  completed: number
+  /**
+   * How many schemas and operations the parsed document holds.
+   */
+  total: number
 }
 
 export type KubbPluginsEndContext = FilesContext & {

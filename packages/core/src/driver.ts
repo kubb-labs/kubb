@@ -120,7 +120,7 @@ function assertFilter({ filter, option, pluginName }: { filter: unknown; option:
   }
 }
 
-const setupResultKeys: ReadonlySet<string> = new Set(['options', 'files', 'visitor'] satisfies Array<keyof PluginSetupResult>)
+const setupResultKeys: ReadonlySet<string> = new Set(['options', 'files', 'visitor', 'finalize'] satisfies Array<keyof PluginSetupResult>)
 
 /**
  * Checks what the `setup` of a plugin returned. A key Kubb does not read fails the run, so a wrong return is not
@@ -137,7 +137,7 @@ function toSetupResult({ pluginName, returned }: { pluginName: string; returned:
     severity: 'error',
     plugin: pluginName,
     message: `\`setup\` of "${pluginName}" returned ${problem}.`,
-    help: 'Return `{ options, files, visitor }` from `setup`, each one optional. Put the resolved options in `options`. Return nothing to keep the options of the user.',
+    help: 'Return `{ options, files, visitor, finalize }` from `setup`, each one optional. Put the resolved options in `options`. Return nothing to keep the options of the user.',
   })
 }
 
@@ -145,13 +145,21 @@ type PluginRun = {
   plugin: NormalizedPlugin
   context: PluginVisitContext
   /**
-   * Milliseconds spent in the hooks of this plugin so far, unrounded.
+   * Milliseconds spent in this plugin so far, unrounded.
    */
   elapsedMs: number
+  /**
+   * What a step of this plugin threw. A failed plugin skips its remaining steps.
+   */
+  error: Error | null
+  /**
+   * The node the visitor crashed on, so the diagnostic can name it.
+   */
+  crashSite: CrashSite | undefined
 }
 
 /**
- * Runs one hook of a plugin and adds its time to `run.elapsedMs`, also when the hook throws. The walk
+ * Runs one step of a plugin and adds its time to `run.elapsedMs`, also when the step throws. The walk
  * takes turns between plugins, so one start time per plugin would count the other plugins too.
  */
 async function timeHook(run: Pick<PluginRun, 'elapsedMs'>, hook: () => unknown): Promise<void> {
@@ -198,17 +206,11 @@ function getCrashSite(node: SchemaNode | OperationNode): CrashSite {
   return { label, location: node.pointer ? { kind: 'operation', pointer: node.pointer } : undefined }
 }
 
-type WalkState = Pick<PluginRun, 'elapsedMs'> & {
-  error: Error | null
-  // The node the visitor crashed on, so the diagnostic can name it.
-  crashSite: CrashSite | undefined
-}
-
 /**
- * Runs one step of a plugin's visitor and times it. A plugin that failed earlier in the walk is skipped. A step that
- * throws sets `state.error`, and `state.crashSite` when it was visiting `node`.
+ * Runs one step of a plugin and times it. A plugin that failed in an earlier step is skipped. A step that throws sets
+ * `state.error`, and `state.crashSite` when it was visiting `node`.
  */
-async function runStep({ state, step, node }: { state: WalkState; step: () => unknown; node?: SchemaNode | OperationNode }): Promise<void> {
+async function runStep({ state, step, node }: { state: PluginRun; step: () => unknown; node?: SchemaNode | OperationNode }): Promise<void> {
   if (state.error) return
   try {
     await timeHook(state, step)
@@ -244,12 +246,6 @@ export class Driver {
   readonly memo: Memo = createMemo(this.#memo)
   readonly #contexts = new Map<NormalizedPlugin, PluginVisitContext>()
 
-  /**
-   * Removers for every listener the driver added (plugin, generator) so `dispose()` can detach
-   * them in one pass. External `hooks.hook(...)` listeners are not tracked.
-   */
-  readonly #unhooks: Array<() => void> = []
-
   constructor(config: Config, options: DriverOptions) {
     this.config = config
     this.options = options
@@ -264,10 +260,9 @@ export class Driver {
   }
 
   /**
-   * Checks the adapter's `meta.compatibility`, then normalizes and checks every configured plugin, orders them, and registers their lifecycle handlers.
-   * A plugin that another lists as a dependency runs first, then `enforce: 'pre'` before
-   * `'post'`. When the config has an adapter, the adapter source is resolved from the input
-   * so `run` can parse it later.
+   * Checks the adapter's `meta.compatibility`, then normalizes, checks and orders every configured plugin.
+   * A plugin that another lists as a dependency runs first. When the config has an adapter, the adapter
+   * source is resolved from the input so `run` can parse it later.
    */
   async setup() {
     this.options.signal?.throwIfAborted()
@@ -295,13 +290,21 @@ export class Driver {
           })
         }
         names.add(meta.name)
+        // Kubb 5 ran these listeners. Ignoring them would drop what the plugin did in them without a word.
+        if ('hooks' in rawPlugin && isRecord(rawPlugin.hooks) && Object.values(rawPlugin.hooks).some(Boolean)) {
+          throw new Diagnostics.Error({
+            code: Diagnostics.code.invalidPluginOptions,
+            severity: 'error',
+            message: `Plugin "${meta.name}" has \`hooks\`, which Kubb no longer runs.`,
+            help: 'Return `finalize` from `setup` to add files after every plugin ran. To read build events, call `kubb.hooks.hook()` where you run the build.',
+            location: { kind: 'config' },
+          })
+        }
         const normalizedPlugin: NormalizedPlugin = {
           name: meta.name,
           meta,
           dependencies:
             typeof rawPlugin.dependencies === 'function' ? rawPlugin.dependencies(rawPlugin.options ?? {}, { config: this.config }) : rawPlugin.dependencies,
-          enforce: rawPlugin.enforce,
-          hooks: rawPlugin.hooks,
           setup: rawPlugin.setup,
           // `rawPlugin.options` is the user-supplied shape. `setupPlugins` fills in the normalized
           // `output`/`exclude`/`override` bag, once `setup` returned the resolved options.
@@ -316,27 +319,25 @@ export class Driver {
       checkDependencies({ name: plugin.name, dependencies: plugin.dependencies, plugins: byName })
     }
 
-    // Resolved before any listener is added, so an invalid input cannot leave listeners on the shared hooks.
     if (this.config.adapter) {
       this.#adapterSource = inputToAdapterSource(this.config)
     }
 
     for (const plugin of normalized) {
-      this.#registerPlugin(plugin)
       this.plugins.set(plugin.name, plugin)
     }
   }
 
   /**
    * Orders plugins so every dependency runs before its dependents (Kahn's algorithm), with
-   * `enforce` (`'pre'` before normal before `'post'`) and declaration order as tiebreaks.
+   * declaration order as the tiebreak.
    * A pairwise `Array.sort` comparator cannot do this: dependency relations are not transitive
    * at the comparator level, so a chain where A depends on B and B depends on C could come out
    * wrong when A and C are never compared directly. Dependencies on plugins missing from the
    * config are ignored here and surface later through `requirePlugin`.
    */
   #sortPlugins(plugins: Array<NormalizedPlugin>): Array<NormalizedPlugin> {
-    const queue = [...plugins].sort((a, b) => ast.macro.compareOrder(a.enforce, b.enforce))
+    const queue = [...plugins]
     const names = new Set(queue.map((plugin) => plugin.name))
     const blockedBy = new Map(
       queue.map((plugin) => {
@@ -346,7 +347,7 @@ export class Driver {
     )
 
     // One plugin leaves `queue` per pass, so iterating once per plugin drains it. Each pass takes
-    // the lowest-index plugin with no remaining blockers, preserving enforce and declaration order.
+    // the lowest-index plugin with no remaining blockers, preserving declaration order.
     const sorted: Array<NormalizedPlugin> = []
     for (const _ of plugins) {
       const index = queue.findIndex((plugin) => blockedBy.get(plugin.name)?.size === 0)
@@ -392,52 +393,8 @@ export class Driver {
   }
 
   /**
-   * Registers a plugin's lifecycle hooks on the shared `Hookable` as pass-through listeners that
-   * external tooling can observe via `hooks.hook(...)`. The returned remover is tracked for
-   * `dispose`.
-   *
-   * Each listener gets the plugin's own visit context as its last argument, which `kubb/kit` passes on
-   * as `ctx`. A listener that throws is attributed to its plugin. During a build its error is reported as that plugin's failure and the
-   * build goes on, so one plugin's listener cannot stop the others' output from being written.
-   *
-   * @internal
-   */
-  #registerPlugin(plugin: NormalizedPlugin): void {
-    const { hooks } = plugin
-
-    if (!hooks) return
-
-    const ctx = this.getContext(plugin)
-    const attribute = (error: unknown): undefined => {
-      // An abort is the run being canceled, so it stops every listener.
-      if (toError(error).name === 'AbortError') throw error
-      const diagnostic = Diagnostics.fromExtension(error, { kind: 'plugin', extension: plugin })
-      // Inside a build the failure counts against this plugin only, as a failing visitor does, so
-      // the other plugins still run and their files are still written. Outside a build it is thrown.
-      if (Diagnostics.report(diagnostic)) return undefined
-      throw new Diagnostics.Error(diagnostic)
-    }
-    const wrapped = Object.fromEntries(
-      Object.entries(hooks).map(([name, hook]) => [
-        name,
-        hook &&
-          ((...args: Array<unknown>) => {
-            try {
-              const result = (hook as (...args: Array<unknown>) => unknown)(...args, ctx)
-              return result instanceof Promise ? result.catch(attribute) : result
-            } catch (error) {
-              return attribute(error)
-            }
-          }),
-      ]),
-    ) as typeof hooks
-
-    this.#unhooks.push(this.hooks.addHooks(wrapped))
-  }
-
-  /**
-   * Runs each plugin's `setup`, in plugin order, and keeps what it returns: the resolved options and the visitor on the
-   * plugin, and the files in the file manager. Called once from `run`, before `kubb:build:start`.
+   * Runs each plugin's `setup`, in plugin order, and keeps what it returns: the resolved options, the visitor and
+   * `finalize` on the plugin, and the files in the file manager. Called once from `run`, before `kubb:build:start`.
    */
   async setupPlugins(): Promise<void> {
     for (const plugin of this.plugins.values()) {
@@ -452,10 +409,11 @@ export class Driver {
       }
 
       try {
-        const { options, files = [], visitor } = toSetupResult({ pluginName: plugin.name, returned: await plugin.setup?.(ctx.options, ctx) })
+        const { options, files = [], visitor, finalize } = toSetupResult({ pluginName: plugin.name, returned: await plugin.setup?.(ctx.options, ctx) })
         // Also without a `setup`, so the next plugins and the walk read checked options with their defaults.
         plugin.options = normalizePluginOptions({ ...plugin.options, ...options }, plugin.name)
         plugin.visitor = visitor
+        plugin.finalize = finalize
         this.fileManager.add(...files.map((file) => ast.factory.createFile(file)))
       } catch (caughtError) {
         // Attributed to the plugin, so the run summary counts it as a failed plugin.
@@ -500,43 +458,34 @@ export class Driver {
 
           if (this.adapter && this.input) {
             const { meta, schemas, operations } = this.input.node
-            const buildStartContext = this.#withFiles({
+            await hooks.callHook('kubb:build:start', {
               config,
               adapter: this.adapter,
               meta,
               nodeCounts: { schemas: schemas.length, operations: operations.length },
-              getPlugin: this.getPlugin.bind(this),
+              files: this.fileManager.files,
             })
-            await hooks.callHook('kubb:build:start', buildStartContext)
           }
 
-          const visitPlugins: Array<PluginRun> = []
+          const runs = [...this.plugins.values()].map((plugin): PluginRun => ({
+            plugin,
+            context: this.getContext(plugin),
+            elapsedMs: 0,
+            error: null,
+            crashSite: undefined,
+          }))
 
-          for (const plugin of this.plugins.values()) {
-            const run: PluginRun = { plugin, context: this.getContext(plugin), elapsedMs: 0 }
-
-            try {
-              await timeHook(run, () => hooks.callHook('kubb:plugin:start', { plugin }))
-            } catch (caughtError) {
-              diagnostics.push(...(await this.#finishPlugin({ ...run, error: toError(caughtError) })))
-              continue
-            }
-
-            if (plugin.visitor) {
-              visitPlugins.push(run)
-              continue
-            }
-
-            diagnostics.push(...(await this.#finishPlugin(run)))
-          }
-
-          // Walk every node through each plugin's visitor.
-          diagnostics.push(...(await this.#walk(visitPlugins)))
+          for (const { plugin } of runs) await hooks.callHook('kubb:plugin:start', { plugin })
+          await this.#walk(runs)
           this.#inlineFiles()
+          this.options.signal?.throwIfAborted()
+          for (const state of runs) await runStep({ state, step: () => this.#finalize(state) })
+          // Every plugin ends here, in plugin order, so its duration and success cover `finalize` too.
+          for (const state of runs) diagnostics.push(...(await this.#finishPlugin(state)))
 
-          await hooks.callHook('kubb:plugins:end', this.#withFiles({ config }))
+          await hooks.callHook('kubb:plugins:end', { config, files: this.fileManager.files })
 
-          // Write every generated file once, after post-processing (barrel etc.) has had its
+          // Write every generated file once, after `finalize` (barrels etc.) has had its
           // chance to add more. Writing mid-generation measured no faster in practice, so a
           // single pass keeps the pipeline simpler.
           await this.#clean()
@@ -577,8 +526,8 @@ export class Driver {
   }
 
   /**
-   * Moves inline sources into the files that import them and drops the virtual files, before barrels
-   * (`kubb:plugins:end`) and the write see them.
+   * Moves inline sources into the files that import them and drops the virtual files, before `finalize`
+   * (barrels) and the write see them.
    */
   #inlineFiles(): void {
     const { files, virtualPaths, problems } = typescript.createFileInliner().inline(this.fileManager.files)
@@ -599,30 +548,24 @@ export class Driver {
   }
 
   /**
-   * Widens `extra` with the files present at emit time and a bound `upsertFile`, the shape every
-   * file-carrying hook context shares. Building it here in one place keeps the `files` and
-   * `upsertFile` keys from being dropped by a stray spread at the call site.
+   * Runs the plugin's `finalize` and merges the files it returns into the build.
    */
-  #withFiles<T extends object>(extra: T): T & { files: Array<FileNode>; upsertFile: (...files: Array<FileNode>) => Array<FileNode> } {
-    return {
-      ...extra,
-      files: this.fileManager.files,
-      upsertFile: (...files: Array<FileNode>) => this.fileManager.upsert(...files),
-    }
+  async #finalize({ plugin, context }: Pick<PluginRun, 'plugin' | 'context'>): Promise<void> {
+    const files = await plugin.finalize?.(this.fileManager.files, context)
+    if (files) this.fileManager.upsert(...files.map((file) => ast.factory.createFile(file)))
   }
 
-  async #finishPlugin({
-    plugin,
-    elapsedMs,
-    error,
-    crashSite,
-  }: Pick<PluginRun, 'plugin' | 'elapsedMs'> & {
-    error?: Error
-    crashSite?: CrashSite
-  }): Promise<Array<Diagnostic>> {
-    // Rounded here and not per hook call, so many short calls still add up.
+  async #finishPlugin({ plugin, elapsedMs, error, crashSite }: Pick<PluginRun, 'plugin' | 'elapsedMs' | 'error' | 'crashSite'>): Promise<Array<Diagnostic>> {
+    // Rounded here and not per step, so many short steps still add up.
     const duration = Math.round(elapsedMs * 100) / 100
-    await this.hooks.callHook('kubb:plugin:end', this.#withFiles({ plugin, duration, success: !error, ...(error ? { error } : {}), config: this.config }))
+    await this.hooks.callHook('kubb:plugin:end', {
+      plugin,
+      duration,
+      success: !error,
+      ...(error ? { error } : {}),
+      config: this.config,
+      files: this.fileManager.files,
+    })
 
     const timing = Diagnostics.performance({ plugin: plugin.name, duration })
     if (!error) return [timing]
@@ -642,57 +585,33 @@ export class Driver {
    * node goes to every plugin in dependency order, schemas before operations, so file output stays
    * deterministic across runs.
    *
-   * A failing plugin is dropped from the remaining walk and contributes an error diagnostic, without
-   * aborting the other plugins. `kubb:plugin:end` and each plugin's `timing` diagnostic fire in
-   * dependency order once the walk finishes, driving the CLI's `Plugins N/M` counter.
-   *
-   * When `this.input` is `null`, every entry still gets a `kubb:plugin:end` so post-plugin
-   * listeners (the barrel writer and friends) complete.
+   * A failing plugin is dropped from the remaining walk, without aborting the other plugins.
    */
-  async #walk(entries: Array<PluginRun>): Promise<Array<Diagnostic>> {
-    const diagnostics: Array<Diagnostic> = []
+  async #walk(runs: Array<PluginRun>): Promise<void> {
+    if (!this.input) return
 
-    if (entries.length === 0) return diagnostics
-
-    if (!this.input) {
-      for (const entry of entries) diagnostics.push(...(await this.#finishPlugin(entry)))
-      return diagnostics
-    }
+    const states = runs.filter((run) => run.plugin.visitor)
+    if (states.length === 0) return
 
     const { schemas, operations } = this.input.node
-    const states = entries.map((entry) => ({
-      ...entry,
-      visitor: entry.plugin.visitor ?? {},
-      error: null as Error | null,
-      crashSite: undefined as CrashSite | undefined,
-    }))
 
-    for (const state of states) await runStep({ state, step: () => state.visitor.start?.(state.context) })
+    for (const state of states) await runStep({ state, step: () => state.plugin.visitor?.start?.(state.context) })
 
-    for (const node of [...schemas, ...operations]) {
-      for (const state of states) await runStep({ state, node, step: () => state.visitor.visit?.(node, state.context) })
+    const nodes = [...schemas, ...operations]
+    for (const [index, node] of nodes.entries()) {
+      for (const state of states) await runStep({ state, node, step: () => state.plugin.visitor?.visit?.(node, state.context) })
+      await this.hooks.callHook('kubb:plugins:progress', { completed: index + 1, total: nodes.length })
     }
 
-    for (const state of states) await runStep({ state, step: () => state.visitor.end?.(state.context) })
-
-    // Close out every plugin in dependency order, so `kubb:plugin:end` and the timing diagnostics
-    // still count up in plugin order for the CLI's `Plugins N/M` line.
-    for (const { plugin, elapsedMs, error, crashSite } of states) {
-      diagnostics.push(...(await this.#finishPlugin({ plugin, elapsedMs, error: error ?? undefined, crashSite })))
-    }
-
-    return diagnostics
+    for (const state of states) await runStep({ state, step: () => state.plugin.visitor?.end?.(state.context) })
   }
 
   /**
-   * Removes every listener the driver added. Listeners attached directly to `hooks` from outside
-   * the driver survive. Called at the end of a build to prevent leaks across repeated builds.
+   * Releases what the build held. Called at the end of a build, so repeated builds do not leak.
    *
    * @internal
    */
   dispose(): void {
-    for (const unhook of this.#unhooks) unhook()
-    this.#unhooks.length = 0
     // Release the FileNode cache and parsed adapter graph so memory is reclaimed
     // between builds. The returned `files` array still references any
     // FileNodes the caller needs to inspect.
@@ -708,7 +627,7 @@ export class Driver {
   }
 
   /**
-   * Returns the plugin's visit context, created once per plugin and shared by its bus hooks and the walk.
+   * Returns the plugin's visit context, created once per plugin and shared by the walk and its `finalize`.
    */
   getContext<TOptions extends PluginType>(plugin: NormalizedPlugin<TOptions>): PluginVisitContext<TOptions> {
     const key = plugin as NormalizedPlugin
@@ -738,8 +657,10 @@ export class Driver {
       get root(): string {
         return getOutputDir(driver.config)
       },
-      hooks: driver.hooks,
       plugin,
+      get plugins(): Array<NormalizedPlugin> {
+        return [...driver.plugins.values()]
+      },
       getPlugin: driver.getPlugin.bind(driver),
       // Close over the owning plugin so a missing dependency error names who required it.
       requirePlugin: ((name: string) => driver.requirePlugin(name, { requiredBy: plugin.name })) as PluginVisitContext<TOptions>['requirePlugin'],

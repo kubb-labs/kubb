@@ -31,8 +31,8 @@ class TimelineView {
   #timeline: Timeline = createTimeline()
   // How many steps are printed, so each prints once.
   #printedCount = 0
-  // The spec's node total and the distinct nodes the plugins generated, for the plugins step's count.
-  #nodeProgress = { total: 0, visited: new Set<string>(), drawnAt: 0 }
+  // How many of the spec's nodes the plugins visited, for the plugins step's count.
+  #nodeProgress = { completed: 0, total: 0, drawnAt: 0 }
 
   constructor({ ctx, spinner }: TimelineViewOptions) {
     this.#ctx = ctx
@@ -44,11 +44,7 @@ class TimelineView {
     const serializer = createEventSerializer()
     for (const type of generationHookTypes) this.#recordEvent({ type, serializer })
 
-    ctx.onRun('kubb:build:start', ({ nodeCounts }) => {
-      this.#nodeProgress.total = nodeCounts.schemas + nodeCounts.operations
-    })
-    ctx.onRun('kubb:generate:schema', (node) => this.#countNode(`schema:${node.name}`))
-    ctx.onRun('kubb:generate:operation', (node) => this.#countNode(`operation:${node.operationId}`))
+    ctx.onRun('kubb:plugins:progress', (progress) => this.#showNodeProgress(progress))
   }
 
   /**
@@ -60,7 +56,7 @@ class TimelineView {
 
   reset(): void {
     this.#printedCount = 0
-    this.#nodeProgress = { total: 0, visited: new Set(), drawnAt: 0 }
+    this.#nodeProgress = { completed: 0, total: 0, drawnAt: 0 }
   }
 
   #recordEvent<TType extends GenerationHookType>({ type, serializer }: { type: TType; serializer: EventSerializer }): void {
@@ -90,15 +86,10 @@ class TimelineView {
 
   #showRunning({ key, label, detail }: Step): void {
     // Plugins all end after one shared node walk, so the node count is what moves while they run.
-    const count = key === 'plugins' && this.#nodeProgress.visited.size ? this.#formatNodeCount() : detail
+    const { completed, total } = this.#nodeProgress
+    const count = key === 'plugins' && completed ? `${completed}/${total} nodes` : detail
     const message = count ? `${label}  ${styleText('dim', count)}` : label
     if (!this.#spinner.message(this.#ctx.text(message))) this.#spinner.start(message)
-  }
-
-  #formatNodeCount(): string {
-    const { visited, total } = this.#nodeProgress
-
-    return total ? `${visited.size}/${total} nodes` : `${visited.size} nodes`
   }
 
   #printStep(step: Step): void {
@@ -123,10 +114,11 @@ class TimelineView {
       })
   }
 
-  #countNode(key: string): void {
+  #showNodeProgress({ completed, total }: { completed: number; total: number }): void {
     const nodes = this.#nodeProgress
     const now = Date.now()
-    nodes.visited.add(key)
+    nodes.completed = completed
+    nodes.total = total
     if (now - nodes.drawnAt < NODE_REDRAW_MS) return
 
     nodes.drawnAt = now

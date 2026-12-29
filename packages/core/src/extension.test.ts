@@ -120,7 +120,7 @@ describe('defineExtension plugin', () => {
 
     expect(factory.kind).toBe('plugin')
     expect(factory.meta).toBe(meta)
-    expect(plugin).toMatchObject({ name: 'plugin-object', meta, options: { tag: 'pets' }, hooks: {} })
+    expect(plugin).toMatchObject({ name: 'plugin-object', meta, options: { tag: 'pets' } })
     expect(factory().options).toStrictEqual({})
   })
 

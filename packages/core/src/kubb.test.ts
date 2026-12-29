@@ -357,10 +357,8 @@ describe('createKubb', () => {
     const errorPlugin = defineExtension({
       kind: 'plugin',
       meta: { name: 'errorPlugin' },
-      hooks: {
-        'kubb:plugin:start'() {
-          throw new Error('Installation failed')
-        },
+      setup() {
+        throw new Error('Installation failed')
       },
     })()
 
@@ -371,20 +369,19 @@ describe('createKubb', () => {
     const problems = diagnostics.filter(Diagnostics.isProblem)
     expect(problems).toHaveLength(1)
     expect(problems[0]).toMatchObject({ plugin: 'errorPlugin', severity: 'error' })
-    // Hookable wraps the error; the original message survives on the diagnostic or its cause
     expect(`${problems[0]?.message} ${problems[0]?.cause?.message ?? ''}`).toContain('Installation failed')
     expect(Diagnostics.hasError(diagnostics)).toBe(true)
   })
 
-  it('names the plugin whose kubb:plugins:end hook threw, instead of an unknown error', async () => {
+  it('names the plugin whose finalize threw, instead of an unknown error', async () => {
     const throwing = defineExtension({
       kind: 'plugin',
       meta: { name: 'plugin-barrel-like' },
-      hooks: {
-        'kubb:plugins:end'() {
+      setup: () => ({
+        finalize() {
           throw new Error('barrel crashed')
         },
-      },
+      }),
     })()
 
     const { diagnostics } = await createKubb(makeConfig({ ...config, plugins: [throwing] }), { hooks: new Hookable<KubbHooks>() }).generate({
@@ -396,15 +393,15 @@ describe('createKubb', () => {
     ])
   })
 
-  it.each(['kubb:build:start', 'kubb:plugins:end'] as const)('still writes the other plugins files when a %s listener throws', async (event) => {
+  it('still writes the files of the other plugins when a finalize throws', async () => {
     const throwing = defineExtension({
       kind: 'plugin',
       meta: { name: 'plugin-throwing' },
-      hooks: {
-        [event]() {
-          throw new Error('listener crashed')
+      setup: () => ({
+        finalize() {
+          throw new Error('finalize crashed')
         },
-      },
+      }),
     })()
 
     const result = await createKubb(makeConfig({ ...config, plugins: [plugin, throwing] as unknown as Array<Plugin> }), {
@@ -413,7 +410,7 @@ describe('createKubb', () => {
 
     expect(result.success).toBe(false)
     expect(result.diagnostics.filter(Diagnostics.isProblem).filter((diagnostic) => diagnostic.severity === 'error')).toStrictEqual([
-      expect.objectContaining({ code: Diagnostics.code.pluginFailed, plugin: 'plugin-throwing', message: expect.stringContaining('listener crashed') }),
+      expect.objectContaining({ code: Diagnostics.code.pluginFailed, plugin: 'plugin-throwing', message: expect.stringContaining('finalize crashed') }),
     ])
     expect(result.files.filter((file) => file.text !== undefined).map((file) => file.path)).toContainEqual(expect.stringMatching(/hello\/world\.json$/))
   })
@@ -478,26 +475,15 @@ describe('createKubb', () => {
     expect(problems.map((problem) => problem.message)).toContain('spinner crashed')
   })
 
-  it('leaves no plugin listener behind when setup fails on an invalid input', async () => {
-    const hooks = new Hookable<KubbHooks>()
-    const onBuildEnd = vi.fn()
-    const listener = defineExtension({ kind: 'plugin', meta: { name: 'plugin-listener' }, hooks: { 'kubb:build:end': onBuildEnd } })()
-
-    await createKubb(makeConfig({ ...config, input: undefined as unknown as string, plugins: [listener] }), { hooks }).generate({ throwOnError: false })
-    await hooks.callHook('kubb:build:end', {} as never)
-
-    expect(onBuildEnd).not.toHaveBeenCalled()
-  })
-
-  it('runs each plugin listener once per run when one instance generates twice', async () => {
-    const onPluginsEnd = vi.fn()
-    const listener = defineExtension({ kind: 'plugin', meta: { name: 'plugin-listener' }, hooks: { 'kubb:plugins:end': onPluginsEnd } })()
-    const kubb = createKubb(makeConfig({ ...config, plugins: [listener] }), { hooks: new Hookable<KubbHooks>() })
+  it('runs finalize once per run when one instance generates twice', async () => {
+    const finalize = vi.fn()
+    const finalizing = defineExtension({ kind: 'plugin', meta: { name: 'plugin-finalizing' }, setup: () => ({ finalize }) })()
+    const kubb = createKubb(makeConfig({ ...config, plugins: [finalizing] }), { hooks: new Hookable<KubbHooks>() })
 
     await kubb.generate()
     await kubb.generate()
 
-    expect(onPluginsEnd).toHaveBeenCalledTimes(2)
+    expect(finalize).toHaveBeenCalledTimes(2)
   })
 
   // Plugins generate sequentially, so `plugin:end` fires in declaration order; storage is written once at the end.

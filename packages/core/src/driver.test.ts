@@ -28,23 +28,26 @@ function makeDriver(config: Config, hooks = new Hookable<KubbHooks>()): Driver {
 }
 
 describe('Driver#setup', () => {
-  test('enforce: pre plugins run before normal and post plugins', async () => {
-    const prePlugin = { meta: { name: 'pre' }, enforce: 'pre' as const, hooks: {} }
-    const normalPlugin = { meta: { name: 'normal' }, hooks: {} }
-    const postPlugin = { meta: { name: 'post' }, enforce: 'post' as const, hooks: {} }
+  test('runs a dependency first and keeps the declared order otherwise', async () => {
+    const client = { meta: { name: 'client' }, dependencies: ['types'] }
+    const docs = { meta: { name: 'docs' } }
+    const types = { meta: { name: 'types' } }
 
-    // intentionally declared in reverse order to verify sorting
-    const driver = makeDriver(makeConfig({ plugins: [postPlugin, normalPlugin, prePlugin] }))
+    const driver = makeDriver(makeConfig({ plugins: [client, docs, types] }))
     await driver.setup()
-    const names = [...driver.plugins.keys()]
 
-    expect(names.indexOf('pre')).toBeLessThan(names.indexOf('normal'))
-    expect(names.indexOf('normal')).toBeLessThan(names.indexOf('post'))
+    expect([...driver.plugins.keys()]).toStrictEqual(['docs', 'types', 'client'])
+  })
+
+  test('accepts a plugin with an empty hooks map', async () => {
+    const driver = makeDriver(makeConfig({ plugins: [{ meta: { name: 'empty' }, hooks: {} }] as unknown as Array<Plugin> }))
+
+    await expect(driver.setup()).resolves.toBeUndefined()
   })
 
   test('setup rejects with a config diagnostic when plugin dependencies form a cycle', async () => {
-    const first = { meta: { name: 'first' }, dependencies: ['second'], hooks: {} }
-    const second = { meta: { name: 'second' }, dependencies: ['first'], hooks: {} }
+    const first = { meta: { name: 'first' }, dependencies: ['second'] }
+    const second = { meta: { name: 'second' }, dependencies: ['first'] }
 
     const driver = makeDriver(makeConfig({ plugins: [first, second] }))
 
@@ -57,13 +60,16 @@ describe('Driver#setup', () => {
     [
       'a duplicate name',
       {
-        plugins: [
-          { meta: { name: 'dup' }, hooks: {} },
-          { meta: { name: 'dup' }, hooks: {} },
-        ],
+        plugins: [{ meta: { name: 'dup' } }, { meta: { name: 'dup' } }],
       },
       'Plugin "dup" appears twice in `plugins`.',
       'Remove the duplicate, or merge its options.',
+    ],
+    [
+      'a plugin with hook listeners',
+      { plugins: [{ meta: { name: 'listener' }, hooks: { 'kubb:plugins:end'() {} } }] },
+      'Plugin "listener" has `hooks`, which Kubb no longer runs.',
+      'Return `finalize` from `setup` to add files after every plugin ran. To read build events, call `kubb.hooks.hook()` where you run the build.',
     ],
   ])('setup rejects %s with KUBB_INVALID_PLUGIN_OPTIONS', async (_label, config, message, help) => {
     const driver = makeDriver(makeConfig(config as unknown as Partial<Config>))
@@ -77,39 +83,13 @@ describe('Driver#setup', () => {
       ...(help ? { help } : {}),
     })
   })
-
-  test('plugin and post-plugin listeners fire in order, and dispose drops both for the next build', async () => {
-    const calls: Array<string> = []
-    const pluginHook = vi.fn(() => void calls.push('plugin'))
-    const postPluginHook = vi.fn(() => void calls.push('post-plugin'))
-
-    const plugin = { meta: { name: 'order-plugin' }, hooks: { 'kubb:plugin:start': pluginHook } } as unknown as Plugin
-    const postPlugin = { meta: { name: 'order-post-plugin' }, enforce: 'post' as const, hooks: { 'kubb:plugin:start': postPluginHook } } as unknown as Plugin
-
-    const hooks = new Hookable<KubbHooks>()
-    const driver = makeDriver(makeConfig({ plugins: [plugin, postPlugin] }), hooks)
-    await driver.setup()
-    await hooks.callHook('kubb:plugin:start', { plugin: plugin as never })
-
-    expect(calls).toStrictEqual(['plugin', 'post-plugin'])
-    expect(hooks.listenerCount('kubb:plugin:start')).toBe(2)
-
-    driver.dispose()
-
-    expect(hooks.listenerCount('kubb:plugin:start')).toBe(0)
-
-    await hooks.callHook('kubb:plugin:start', { plugin: plugin as never })
-
-    expect(pluginHook).toHaveBeenCalledTimes(1)
-    expect(postPluginHook).toHaveBeenCalledTimes(1)
-  })
 })
 
 describe('PluginVisitContext diagnostics', () => {
   let driver: Driver
 
   beforeEach(async () => {
-    driver = makeDriver(makeConfig({ plugins: [{ meta: { name: 'pluginA' }, hooks: {} }] }))
+    driver = makeDriver(makeConfig({ plugins: [{ meta: { name: 'pluginA' } }] }))
     await driver.setup()
   })
 
@@ -219,7 +199,7 @@ describe('Driver#input', () => {
     ['null without an adapter', undefined, null],
   ])('gives setup %s', async (_label, adapter, expected) => {
     const setup = vi.fn()
-    const driver = makeDriver(makeConfig({ adapter, plugins: [{ meta: { name: 'reader' }, setup, hooks: {} }] }))
+    const driver = makeDriver(makeConfig({ adapter, plugins: [{ meta: { name: 'reader' }, setup }] }))
     await driver.setup()
     await driver.run()
 
@@ -334,7 +314,7 @@ describe('Driver visitor', () => {
       vi.useRealTimers()
     })
 
-    // Only a hook or a visitor moves the fake clock, so each duration is exact.
+    // Only a step of a plugin moves the fake clock, so each duration is exact.
     const wait = async (ms: number) => void (await vi.advanceTimersByTimeAsync(ms))
     const perKind =
       ({ schema = 0, operation = 0 }: { schema?: number; operation?: number }): PluginVisitor['visit'] =>
@@ -365,19 +345,17 @@ describe('Driver visitor', () => {
       expect(reported).toStrictEqual(ended)
     })
 
-    it('adds up the start hook and every visitor call of the plugin', async () => {
+    it('adds up every visitor call and the finalize of the plugin', async () => {
       const other = withVisitor('other', { visit: perKind({ operation: 500 }) })
       const every: Plugin = {
         meta: { name: 'every' },
-        hooks: {
-          'kubb:plugin:start': ({ plugin }) => (plugin.name === 'every' ? wait(1) : undefined),
-        },
         setup: () => ({
           visitor: {
             start: () => wait(2),
             visit: perKind({ schema: 4, operation: 16 }),
             end: () => wait(64),
           },
+          finalize: () => wait(128),
         }),
       }
 
@@ -385,7 +363,7 @@ describe('Driver visitor', () => {
 
       expect(ended).toStrictEqual([
         ['other', 1000],
-        ['every', 1 + 2 + 2 * 4 + 2 * 16 + 64],
+        ['every', 2 + 2 * 4 + 2 * 16 + 64 + 128],
       ])
     })
 
@@ -434,77 +412,7 @@ describe('Driver visitor', () => {
   })
 })
 
-describe('Driver bus hooks', () => {
-  it('passes each listener of a driver-fired event its own plugin context last', async () => {
-    const seen: Array<string> = []
-    const listener = (name: string): Plugin => ({
-      meta: { name },
-      hooks: {
-        'kubb:build:start'(...args: Array<unknown>) {
-          seen.push((args.at(-1) as PluginVisitContext).plugin.name)
-        },
-      },
-    })
-    const driver = makeDriver(makeConfig({ plugins: [listener('a'), listener('b')] }))
-    await driver.setup()
-
-    await driver.run()
-
-    expect(seen).toStrictEqual(['a', 'b'])
-  })
-
-  it('passes the own context to a listener of an event another plugin fires', async () => {
-    const seen: Array<string> = []
-    const emitter: Plugin = {
-      meta: { name: 'emitter' },
-      hooks: {
-        async 'kubb:build:start'(...args: Array<unknown>) {
-          await (args.at(-1) as PluginVisitContext).hooks.callHook('kubb:info', { message: 'hi' })
-        },
-      },
-    }
-    const listener: Plugin = {
-      meta: { name: 'listener' },
-      hooks: {
-        'kubb:info'(...args: Array<unknown>) {
-          seen.push((args.at(-1) as PluginVisitContext).plugin.name)
-        },
-      },
-    }
-    const driver = makeDriver(makeConfig({ plugins: [emitter, listener] }))
-    await driver.setup()
-
-    await driver.run()
-
-    expect(seen).toStrictEqual(['listener'])
-  })
-
-  it('shares one visit context between bus hooks and the walk', async () => {
-    const contexts: Array<unknown> = []
-    const plugin: Plugin = {
-      meta: { name: 'a' },
-      hooks: {
-        'kubb:build:start'(...args: Array<unknown>) {
-          contexts.push(args.at(-1))
-        },
-      },
-      setup: () => ({
-        visitor: {
-          start(ctx) {
-            contexts.push(ctx)
-          },
-        },
-      }),
-    }
-    const driver = makeDriver(makeConfig({ adapter: inputAdapter(), plugins: [plugin] }))
-    await driver.setup()
-
-    await driver.run()
-
-    expect(contexts).toHaveLength(2)
-    expect(contexts[0]).toBe(contexts[1])
-  })
-
+describe('Driver walk', () => {
   it('calls the visitor in order, each time with the same context', async () => {
     const seen: Array<string> = []
     const contexts = new Set<PluginVisitContext>()
@@ -530,6 +438,125 @@ describe('Driver bus hooks', () => {
     expect(diagnostics.filter((diagnostic) => diagnostic.severity === 'error')).toStrictEqual([])
     expect(seen).toStrictEqual(['start', 'Schema', 'Schema', 'Operation', 'Operation', 'end'])
     expect(contexts.size).toBe(1)
+  })
+
+  it('fires kubb:plugins:progress after every plugin visited a node', async () => {
+    const hooks = new Hookable<KubbHooks>()
+    const progress: Array<string> = []
+    hooks.hook('kubb:plugins:progress', ({ completed, total }) => void progress.push(`${completed}/${total}`))
+    const driver = makeDriver(makeConfig({ adapter: inputAdapter(), plugins: [{ meta: { name: 'a' }, setup: () => ({ visitor: {} }) }] }), hooks)
+    await driver.setup()
+
+    await driver.run()
+
+    expect(progress).toStrictEqual(['1/4', '2/4', '3/4', '4/4'])
+  })
+})
+
+describe('Driver finalize', () => {
+  function file(name: string) {
+    return ast.factory.createFile({ baseName: `${name}.ts`, path: `/gen/${name}.ts`, sources: [], imports: [], exports: [] })
+  }
+
+  it('runs after the walk of every plugin, in plugin order, with the files so far', async () => {
+    const seen: Array<string> = []
+    const plugin = (name: string): Plugin => ({
+      meta: { name },
+      setup: () => ({
+        files: [file(name)],
+        visitor: { end: () => void seen.push(`${name}:end`) },
+        finalize(files) {
+          seen.push(`${name}:finalize:${files.map((item) => item.baseName).join(',')}`)
+
+          return [file(`${name}-index`)]
+        },
+      }),
+    })
+    const driver = makeDriver(makeConfig({ adapter: inputAdapter(), plugins: [plugin('a'), plugin('b')] }))
+    await driver.setup()
+
+    const { files } = await driver.run()
+
+    expect(seen).toStrictEqual(['a:end', 'b:end', 'a:finalize:a.ts,b.ts', 'b:finalize:a.ts,b.ts,a-index.ts'])
+    expect(files.map((item) => item.baseName)).toStrictEqual(['a.ts', 'b.ts', 'a-index.ts', 'b-index.ts'])
+  })
+
+  it('runs without an adapter and gets the plugin context', async () => {
+    const finalize = vi.fn()
+    const driver = makeDriver(makeConfig({ adapter: undefined, plugins: [{ meta: { name: 'a' }, setup: () => ({ finalize }) }, { meta: { name: 'b' } }] }))
+    await driver.setup()
+
+    await driver.run()
+
+    expect(finalize).toHaveBeenCalledTimes(1)
+    const ctx = finalize.mock.calls[0]?.[1] as PluginVisitContext
+    expect(ctx.plugin.name).toBe('a')
+    expect(ctx.plugins.map((plugin) => plugin.name)).toStrictEqual(['a', 'b'])
+  })
+
+  it('merges a returned file into the file with the same path', async () => {
+    const source = (name: string) => ast.factory.createSource({ name, nodes: [ast.factory.createText(`export const ${name} = 1`)] })
+    const plugin: Plugin = {
+      meta: { name: 'a' },
+      setup: () => ({
+        files: [{ ...file('index'), sources: [source('first')] }],
+        finalize: () => [{ ...file('index'), sources: [source('second')] }],
+      }),
+    }
+    const driver = makeDriver(makeConfig({ plugins: [plugin] }))
+    await driver.setup()
+
+    const { files } = await driver.run()
+
+    expect(files).toHaveLength(1)
+    expect(files[0]?.sources.map((item) => item.name)).toStrictEqual(['first', 'second'])
+  })
+
+  it('fails the plugin whose finalize throws and keeps the files of the others', async () => {
+    const failing: Plugin = {
+      meta: { name: 'failing' },
+      setup: () => ({
+        finalize() {
+          throw new Error('no index')
+        },
+      }),
+    }
+    const other: Plugin = { meta: { name: 'other' }, setup: () => ({ finalize: () => [file('other')] }) }
+    const hooks = new Hookable<KubbHooks>()
+    const ended: Array<[string, boolean]> = []
+    hooks.hook('kubb:plugin:end', ({ plugin, success }) => void ended.push([plugin.name, success]))
+    const driver = makeDriver(makeConfig({ plugins: [failing, other] }), hooks)
+    await driver.setup()
+
+    const { diagnostics, files } = await driver.run()
+
+    expect(diagnostics.filter((diagnostic) => diagnostic.severity === 'error')).toMatchObject([{ plugin: 'failing', message: 'no index' }])
+    expect(ended).toStrictEqual([
+      ['failing', false],
+      ['other', true],
+    ])
+    expect(files.map((item) => item.baseName)).toStrictEqual(['other.ts'])
+  })
+
+  it('skips the finalize of a plugin whose visitor failed', async () => {
+    const finalize = vi.fn()
+    const plugin: Plugin = {
+      meta: { name: 'a' },
+      setup: () => ({
+        visitor: {
+          start() {
+            throw new Error('no start')
+          },
+        },
+        finalize,
+      }),
+    }
+    const driver = makeDriver(makeConfig({ adapter: inputAdapter(), plugins: [plugin] }))
+    await driver.setup()
+
+    await driver.run()
+
+    expect(finalize).not.toHaveBeenCalled()
   })
 })
 

@@ -105,7 +105,7 @@ describe('createBuild', () => {
       JSON.stringify({ kind: 'plugin', name: 'plugin-x', export: 'pluginX', displayName: 'X', description: 'Generates X.' }),
     )
     const config = projectConfig({ projectRoot })
-    const pluginX = defineExtension({ kind: 'plugin', meta: { name: 'plugin-x' }, hooks: {} })()
+    const pluginX = defineExtension({ kind: 'plugin', meta: { name: 'plugin-x' } })()
     using fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ build: published }, { status: 201 }))
 
     try {

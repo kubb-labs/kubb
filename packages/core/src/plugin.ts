@@ -1,14 +1,13 @@
 import path from 'node:path'
 import type { LiteralUnion, PossiblePromise } from '@internals/utils'
-import type { Enforce, FileNode, HttpMethod, InputMeta, OperationNode, SchemaNode, UserFileNode } from '@kubb/ast'
+import type { FileNode, HttpMethod, InputMeta, OperationNode, SchemaNode, UserFileNode } from '@kubb/ast'
 import type { Adapter } from './adapter.ts'
 import type { ProblemDiagnostic } from './diagnostics.ts'
 import type { FileManager } from './fileManager.ts'
-import type { Hookable } from './hookable.ts'
 import type { ExtensionDependencies, ExtensionDependencyRecord, ExtensionFactory, ExtensionMeta, ExtensionNamed } from './extension.ts'
 import { Diagnostics } from './diagnostics.ts'
 import type { Memo } from './memo.ts'
-import type { Config, FilesContext, KubbHooks } from './types.ts'
+import type { Config, FilesContext } from './types.ts'
 
 /** Reads key `K` from a registry interface, or `{}` when no package has augmented it. @internal */
 export type ExtractRegistryKey<T, K extends PropertyKey> = K extends keyof T ? T[K] : {}
@@ -306,8 +305,8 @@ export type PluginType<
 }
 
 /**
- * What the `setup` of a plugin gets as its second argument. It only reads. A plugin sets its options, files and
- * visitor by returning a {@link PluginSetupResult}.
+ * What the `setup` of a plugin gets as its second argument. It only reads. A plugin sets its options, files,
+ * visitor and `finalize` by returning a {@link PluginSetupResult}.
  */
 export type KubbPluginSetupContext<TFactory extends PluginType = PluginType> = {
   /** Returns a plugin this one needs, or fails the run with `KUBB_PLUGIN_NOT_FOUND` when the config lacks it. */
@@ -336,7 +335,7 @@ export type KubbPluginSetupContext<TFactory extends PluginType = PluginType> = {
 }
 
 /**
- * Context the driver passes to a plugin's visitor for the whole walk, and to its hooks as their last argument.
+ * Context the driver passes to a plugin's visitor for the whole walk, and to its `finalize`.
  * `@kubb/kit` adds the resolver and per-node options on top of it for templates.
  *
  * The driver sets `adapter` before the walk, so a visitor can read it without a null check.
@@ -355,6 +354,8 @@ export type PluginVisitContext<TOptions extends PluginType = PluginType> = {
   getPlugin<TName extends PluginName>(name: TName): Plugin<ResolvePluginOptions<TName>> | undefined
   /** Get a plugin by name, throws an error if not found. */
   requirePlugin<TName extends PluginName>(name: TName): Plugin<ResolvePluginOptions<TName>>
+  /** Every plugin of the build, in the order they run, each with its resolved options. */
+  plugins: ReadonlyArray<NormalizedPlugin>
   /** Add files only if they don't exist. */
   addFile: (...file: Array<FileNode>) => Promise<void>
   /** Merge sources into the same output file. */
@@ -363,8 +364,6 @@ export type PluginVisitContext<TOptions extends PluginType = PluginType> = {
    * The file at `path` as the build holds it now, such as one an earlier plugin wrote.
    */
   getFile: (path: string) => FileNode | undefined
-  /** The build's hook bus. Emit or listen to any `KubbHooks` hook, for example to react to `kubb:build:end` from inside a generator. */
-  hooks: Hookable<KubbHooks>
   /** The current plugin instance. */
   plugin: Plugin<TOptions> & { name: string; meta: ExtensionMeta }
   /**
@@ -467,6 +466,20 @@ export type PluginSetupResult<TResolvedOptions extends object = object> = {
    * Called while the driver walks the input. Without an adapter there is no input, so only `files` are written.
    */
   visitor?: PluginVisitor
+  /**
+   * Runs once, after every plugin finished its walk and before the files are written, also without an adapter. Takes
+   * every file of the build and returns the files to add, such as an index of what the other plugins wrote. A returned
+   * file merges into a file that has the same path. Plugins finalize in plugin order, and a plugin that failed before
+   * does not finalize.
+   *
+   * @example
+   * ```ts
+   * finalize(files) {
+   *   return [createIndexFile(files)]
+   * }
+   * ```
+   */
+  finalize?(files: ReadonlyArray<FileNode>, ctx: PluginVisitContext): PossiblePromise<ReadonlyArray<UserFileNode> | void>
 }
 
 /**
@@ -479,28 +492,12 @@ export type Plugin<TFactory extends PluginType = PluginType> = ExtensionNamed & 
    */
   dependencies?: Array<PluginName> | ExtensionDependencies<TFactory['options']>
   /**
-   * Controls the execution order of this plugin relative to others.
-   *
-   * - `'pre'` runs before all normal plugins.
-   * - `'post'` runs after all normal plugins.
-   * - `undefined` (default) runs in declaration order among normal plugins.
-   *
-   * Dependency constraints always take precedence over `enforce`.
-   */
-  enforce?: Enforce
-  /**
    * The options passed by the user when calling the plugin factory.
    */
   options?: TFactory['options']
   /**
-   * Listeners for the build's `kubb:*` hooks. Each one gets the hook's payload, then the plugin's visit context.
-   */
-  hooks?: {
-    [K in keyof KubbHooks]?: (...args: KubbHooks[K]) => void | Promise<void>
-  }
-  /**
    * Runs once per build, in plugin order, before the walk. Takes the user's options and returns the plugin's
-   * {@link PluginSetupResult}: its resolved options, its files and its visitor.
+   * {@link PluginSetupResult}: its resolved options, its files, its visitor and its `finalize`.
    */
   setup?(options: TFactory['options'], ctx: KubbPluginSetupContext<TFactory>): PossiblePromise<PluginSetupResult<TFactory['resolvedOptions']> | void>
 }
@@ -508,7 +505,7 @@ export type Plugin<TFactory extends PluginType = PluginType> = ExtensionNamed & 
 /**
  * The object passed to `defineExtension` with `kind: 'plugin'`.
  */
-export type PluginDefinition<TFactory extends PluginType = PluginType> = Pick<Plugin<TFactory>, 'dependencies' | 'enforce' | 'hooks' | 'setup'> & {
+export type PluginDefinition<TFactory extends PluginType = PluginType> = Pick<Plugin<TFactory>, 'dependencies' | 'setup'> & {
   meta: ExtensionMeta<TFactory['name']>
 }
 
@@ -537,6 +534,10 @@ export type NormalizedPlugin<TOptions extends PluginType = PluginType> = Plugin<
    * The visitor its `setup` returned, kept for this build.
    */
   visitor?: PluginVisitor
+  /**
+   * The `finalize` its `setup` returned, kept for this build.
+   */
+  finalize?: PluginSetupResult['finalize']
 }
 
 export type KubbPluginStartContext = {

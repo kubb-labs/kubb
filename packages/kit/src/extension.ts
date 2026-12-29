@@ -4,22 +4,15 @@ import {
   type AdapterFactory,
   type AdapterType,
   defineExtension as coreDefineExtension,
-  type KubbHooks,
   type KubbPluginSetupContext,
-  type Plugin,
   type PluginDefinition,
   type PluginFactory,
   type PluginType,
-  type PluginVisitContext,
 } from '@kubb/core'
 import { type AdapterDefinition, createSpecAdapter } from './adapter/specAdapter.ts'
 import { type PluginParts, toPluginSetup } from './setup.ts'
-import type { KitVisitContext } from './types.ts'
-import { toKitVisitContext } from './visitor.ts'
 
 const define = coreDefineExtension as (definition: unknown) => unknown
-
-type AnyHook = (...args: Array<never>) => unknown
 
 /**
  * The setup context of a plugin defined with kit's `defineExtension`.
@@ -29,14 +22,7 @@ export type KitSetupContext<TFactory extends PluginType = PluginType> = KubbPlug
 /**
  * Core's plugin definition, with a `setup` that returns {@link PluginParts}.
  */
-export type KitPluginDefinition<TFactory extends PluginType = PluginType> = Omit<PluginDefinition<TFactory>, 'setup' | 'hooks'> & {
-  /**
-   * Listeners for the build's hooks. Each one gets the hook's payload, then `ctx` as its last argument. A
-   * `kubb:generate:*` hook already gets the template context from core.
-   */
-  hooks?: Pick<NonNullable<Plugin<TFactory>['hooks']>, Extract<keyof KubbHooks, `kubb:generate:${string}`>> & {
-    [TName in Exclude<keyof KubbHooks, `kubb:generate:${string}`>]?: (...args: [...KubbHooks[TName], ctx: KitVisitContext<TFactory>]) => void | Promise<void>
-  }
+export type KitPluginDefinition<TFactory extends PluginType = PluginType> = Omit<PluginDefinition<TFactory>, 'setup'> & {
   /**
    * Runs once per build, in plugin order. Takes the user's options and returns the plugin's {@link PluginParts}. Without
    * a return, the plugin keeps the user's options.
@@ -53,24 +39,6 @@ export type KitDefineExtension = (<TFactory extends PluginType = PluginType>(
   // The plugin form again: when no form fits, TypeScript explains only the last one. It returns a plain
   // `PluginFactory`, because TypeScript drops a form that is identical to an earlier one.
   (<TFactory extends PluginType = PluginType>(definition: { kind: 'plugin' } & KitPluginDefinition<TFactory>) => PluginFactory)
-
-// Core passes the plugin's visit context as the last argument of every hook.
-function addGetResolver(hooks: Record<string, unknown> = {}): Record<string, AnyHook | undefined> {
-  const entries = Object.entries(hooks as Record<string, AnyHook | undefined>).map(([name, hook]) => {
-    if (!hook) return [name, hook]
-
-    return [
-      name,
-      (...args: Array<never>) => {
-        toKitVisitContext(args.at(-1) as unknown as PluginVisitContext)
-
-        return hook(...args)
-      },
-    ]
-  })
-
-  return Object.fromEntries(entries)
-}
 
 type WithMacros = { macros?: ReadonlyArray<Macro> }
 
@@ -92,7 +60,6 @@ export const defineExtension = ((definition: { kind: string } & Partial<KitPlugi
 
   return define({
     ...definition,
-    hooks: addGetResolver(definition.hooks),
     async setup(options: object, ctx: KubbPluginSetupContext) {
       return toPluginSetup({ ctx, returned: await definition.setup?.(options, ctx) })
     },

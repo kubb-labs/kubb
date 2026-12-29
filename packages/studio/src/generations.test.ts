@@ -260,7 +260,7 @@ describe('generate code index input positions', () => {
       await writeFile(path.join(outside, 'spec.yaml'), 'secret: true\n')
       await symlink(outside, path.join(root, 'linked'), 'dir')
       const operations = [ast.factory.createOperation({ operationId: 'getPet', method: 'GET', path: '/pet', pointer: '#/paths/~1pet/get' })]
-      const pet = defineExtension({ kind: 'plugin', meta: { name: 'pet' }, hooks: {} })()
+      const pet = defineExtension({ kind: 'plugin', meta: { name: 'pet' } })()
       const config = (input: string): Config => ({
         root,
         input,

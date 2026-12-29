@@ -1,5 +1,5 @@
-import { isRecord } from '@internals/utils'
-import type { Macro, UserFileNode } from '@kubb/ast'
+import { isRecord, type PossiblePromise } from '@internals/utils'
+import type { FileNode, Macro, UserFileNode } from '@kubb/ast'
 import {
   Diagnostics,
   type ExtensionMeta,
@@ -14,8 +14,8 @@ import { type PluginRecord, pluginRecords } from './record.ts'
 import { createResolver, registerProvided } from './resolver/registry.ts'
 import type { Resolver } from './resolver/resolver.ts'
 import type { ResolverPatch } from './resolver/types.ts'
-import type { PluginType, PrinterFactory, ProvideName, ResolverOf, Template } from './types.ts'
-import { createVisitor, type RegisteredTemplate } from './visitor.ts'
+import type { KitVisitContext, PluginType, PrinterFactory, ProvideName, ResolverOf, Template } from './types.ts'
+import { createVisitor, type RegisteredTemplate, toKitVisitContext } from './visitor.ts'
 
 // Kit skips an entry that is `false`, `null` or `undefined`, so a condition fits, such as `[handlers && handlersOperations]`.
 type Entry<T> = T | false | null | undefined
@@ -75,13 +75,26 @@ type Parts<TFactory extends CorePluginType> = {
    * Files to add as they are, such as a runtime copied from a template with `copy`.
    */
   files?: Entry<ReadonlyArray<Entry<UserFileNode>>>
+  /**
+   * Runs once, after every plugin finished its walk and before the files are written. Takes every file of the build and
+   * returns the files to add, such as an index of what the other plugins wrote. A returned file merges into a file with
+   * the same path.
+   *
+   * @example
+   * ```ts
+   * finalize(files) {
+   *   return [createIndexFile(files)]
+   * }
+   * ```
+   */
+  finalize?: Entry<(files: ReadonlyArray<FileNode>, ctx: KitVisitContext<TFactory>) => PossiblePromise<ReadonlyArray<UserFileNode> | void>>
 }
 
 type PartName = keyof Parts<CorePluginType>
 
 /**
- * What `setup` of a plugin returns: its resolved options and everything it registers. Every part is optional, but `options`
- * or `templates` must be there. Without a return, the plugin keeps the user's options.
+ * What `setup` of a plugin returns: its resolved options and everything it registers. Every part is optional, but `options`,
+ * `templates` or `finalize` must be there. Without a return, the plugin keeps the user's options.
  *
  * @example
  * ```ts
@@ -96,7 +109,7 @@ type PartName = keyof Parts<CorePluginType>
  * ```
  */
 export type PluginParts<TFactory extends CorePluginType = CorePluginType> = Parts<TFactory> &
-  (Required<Pick<Parts<TFactory>, 'options'>> | Required<Pick<Parts<TFactory>, 'templates'>>)
+  (Required<Pick<Parts<TFactory>, 'options'>> | Required<Pick<Parts<TFactory>, 'templates'>> | Required<Pick<Parts<TFactory>, 'finalize'>>)
 
 function isSkipped(value: unknown): value is false | null | undefined {
   return value === false || value === null || value === undefined
@@ -137,6 +150,7 @@ const partShape = {
   templates: skippable(listSchema({ entry: templateSchema, expected: 'a list of templates' })),
   provides: skippable(z.record(z.string(), skippable(z.looseObject({ resolver: functionSchema }, 'an object with a `resolver` function')), 'an object')),
   files: skippable(listSchema({ entry: objectSchema('a file'), expected: 'a list of files' })),
+  finalize: skippable(functionSchema),
 } satisfies Record<PartName, z.ZodMiniType>
 
 const partsSchema = z.looseObject(partShape)
@@ -146,12 +160,12 @@ const partNames = Object.keys(partShape) as Array<PartName>
 
 const partList = `The parts are ${partNames.map((name) => `\`${name}\``).join(', ')}.`
 
-// TypeScript misses an unknown key in an inline `setup`, and in an untyped plugin also parts without `options` or `templates`.
+// TypeScript misses an unknown key in an inline `setup`, and in an untyped plugin also parts without `options`, `templates` or `finalize`.
 function shapeProblem(returned: unknown): string | undefined {
   if (!isRecord(returned)) return 'it is not an object'
   const unknown = Object.keys(returned).filter((key) => !Object.hasOwn(partShape, key))
   if (unknown.length) return `\`${unknown.join('`, `')}\` is not a part`
-  if (!('options' in returned) && !('templates' in returned)) return 'it has no `options` or `templates`'
+  if (!('options' in returned) && !('templates' in returned) && !('finalize' in returned)) return 'it has no `options`, `templates` or `finalize`'
 
   return undefined
 }
@@ -178,12 +192,12 @@ function present<T>(entries: Entry<ReadonlyArray<Entry<T>>>): Array<T> {
 }
 
 /**
- * Turns what `setup` of a plugin returned into what core runs: the resolved options, the files, and a visitor that runs
- * the templates. Throws `KUBB_INVALID_PLUGIN_OPTIONS` for anything but {@link PluginParts}.
+ * Turns what `setup` of a plugin returned into what core runs: the resolved options, the files, a visitor that runs
+ * the templates, and `finalize`. Throws `KUBB_INVALID_PLUGIN_OPTIONS` for anything but {@link PluginParts}.
  */
 export function toPluginSetup({ ctx, returned }: { ctx: KubbPluginSetupContext; returned: unknown }): PluginSetupResult {
   const plugin = ctx.plugin.name
-  const { options, resolver, macros, printer, templates, provides, files }: Parts<CorePluginType> = returned ? toParts({ plugin, returned }) : {}
+  const { options, resolver, macros, printer, templates, provides, files, finalize }: Parts<CorePluginType> = returned ? toParts({ plugin, returned }) : {}
   const record: PluginRecord = {
     resolver: createResolver({ ctx, resolver: resolver || undefined }),
     templates: present(templates).map(({ kind, render }) => ({ name: `${plugin} ${kind} template`, kind, render: render as RegisteredTemplate['render'] })),
@@ -194,7 +208,12 @@ export function toPluginSetup({ ctx, returned }: { ctx: KubbPluginSetupContext; 
     registerProvided({ ctx, name, resolver: () => provided.resolver(record.resolver), priority: provided.priority })
   }
 
-  return { options: options || undefined, files: present(files), visitor: createVisitor({ record, macros: present(macros), printer: printer || undefined }) }
+  return {
+    options: options || undefined,
+    files: present(files),
+    visitor: createVisitor({ record, macros: present(macros), printer: printer || undefined }),
+    finalize: finalize ? (buildFiles, visitContext) => finalize(buildFiles, toKitVisitContext(visitContext)) : undefined,
+  }
 }
 
 /**

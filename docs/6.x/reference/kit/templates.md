@@ -69,7 +69,7 @@ export const zodSchema = defineTemplate({
 | `ctx.meta`       | `InputMeta`                    | Document metadata: `title`, `version`, `baseURL`, `serverIndex`, `servers`, and the `auth` schemes.                         |
 | `ctx.schemas`    | `ReadonlyArray<SchemaNode>`    | Every schema in the spec, in adapter order. The OpenAPI adapter puts a referenced schema first, except in reference cycles. |
 | `ctx.operations` | `ReadonlyArray<OperationNode>` | Every operation in the spec, in adapter order.                                                                              |
-| `ctx.hooks`      | `Hookable<KubbHooks>`          | The build's [hook](/docs/6.x/reference/kit/hooks) emitter.                                                                  |
+| `ctx.plugins`    | `ReadonlyArray<Plugin>`        | Every plugin of the build, in plugin order, with its resolved options.                                                      |
 | `ctx.signal`     | `AbortSignal \| undefined`     | Stops generation at the next safe checkpoint.                                                                               |
 
 | Helper                                                              | Signature                                                  | Does                                                                                                                                                          |

@@ -222,7 +222,7 @@ function followSchemaNameRules(ctx: PluginVisitContext, state: VisitState): void
 }
 
 /**
- * Adds `getResolver` to a plugin's visit context, the one object every hook of that plugin gets.
+ * Adds `getResolver` to a plugin's visit context, the one object its `finalize` gets.
  */
 export function toKitVisitContext(ctx: PluginVisitContext): KitVisitContext {
   if ('getResolver' in ctx) return ctx as KitVisitContext
@@ -273,7 +273,7 @@ async function render(templates: Array<RegisteredTemplate>, node: TemplateNode[T
   }
 }
 
-async function visitSchema({ node, ctx, state }: { node: SchemaNode; ctx: PluginVisitContext; state: VisitState }): Promise<void> {
+async function visitSchema({ node, state }: { node: SchemaNode; state: VisitState }): Promise<void> {
   const resolved = state.schemas.get(node)
   if (resolved instanceof Error) throw resolved
   if (!resolved) return
@@ -281,7 +281,6 @@ async function visitSchema({ node, ctx, state }: { node: SchemaNode; ctx: Plugin
   const { transformedNode, options } = resolved
   const templateContext = withPrinter({ state, options })
   await render(state.templates.Schema, transformedNode, templateContext, transformedNode.pointer)
-  await ctx.hooks.callHook('kubb:generate:schema', transformedNode, templateContext)
 }
 
 async function visitOperation({ node, ctx, state }: { node: OperationNode; ctx: PluginVisitContext; state: VisitState }): Promise<void> {
@@ -298,7 +297,6 @@ async function visitOperation({ node, ctx, state }: { node: OperationNode; ctx: 
   const { transformedNode, options } = resolved
   const templateContext = withPrinter({ state, options })
   await render(state.templates.Operation, transformedNode, templateContext, transformedNode.pointer)
-  await ctx.hooks.callHook('kubb:generate:operation', transformedNode, templateContext)
 }
 
 /**
@@ -340,7 +338,7 @@ export function createVisitor({ record, macros, printer }: { record: PluginRecor
     async visit(node, ctx) {
       const { state } = record
       if (!state) return
-      if (node.kind === 'Schema') return visitSchema({ node, ctx, state })
+      if (node.kind === 'Schema') return visitSchema({ node, state })
       if (node.kind === 'Operation') return visitOperation({ node, ctx, state })
     },
     async end(ctx) {
@@ -349,7 +347,6 @@ export function createVisitor({ record, macros, printer }: { record: PluginRecor
 
       const templateContext = withPrinter({ state, options: pluginOptions(ctx) })
       await render(state.templates.Operations, ast.factory.createOperations({ operations: state.operations }), templateContext)
-      await ctx.hooks.callHook('kubb:generate:operations', state.operations, templateContext)
     },
   }
 }
