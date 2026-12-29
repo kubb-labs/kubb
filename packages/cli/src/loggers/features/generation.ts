@@ -2,13 +2,13 @@ import { styleText } from 'node:util'
 import type { SummaryRenderer } from '@kubb/core'
 import type { LogStatus } from '../types.ts'
 import { getInputPath } from '@internals/shared'
+import type { CommandOutput } from './commandOutput.ts'
 import type { LoggerContext } from './context.ts'
 import type { Printer } from './printer.ts'
-import type { LooseMessages } from './looseMessages.ts'
 import type { TimelineView } from './timelineView.ts'
 import type { Spinner } from './spinner.ts'
 
-export type GenerationOptions = { ctx: LoggerContext; spinner: Spinner; timelineView: TimelineView; looseMessages: LooseMessages; printer: Printer }
+export type GenerationOptions = { ctx: LoggerContext; spinner: Spinner; timelineView: TimelineView; commandOutput: CommandOutput; printer: Printer }
 
 /**
  * One config's run: the group it opens, the state every feature resets at its start, and the
@@ -83,17 +83,17 @@ class Generation {
 
   // What the plain summary leaves out, after its verdict: the warnings, then a failed command's own output.
   #writeNotes(): void {
-    const { ctx, printer, looseMessages } = this.#options
+    const { ctx, printer, commandOutput } = this.#options
     printer.flushNotes()
-    const output = looseMessages.takeFailedOutput()
+    const output = commandOutput.takeFailedOutput()
     if (output.length) ctx.writer.raw(output)
   }
 
   #reset(): void {
-    const { spinner, timelineView, looseMessages, printer } = this.#options
+    const { spinner, timelineView, commandOutput, printer } = this.#options
     spinner.reset()
     timelineView.reset()
-    looseMessages.reset()
+    commandOutput.reset()
     printer.reset()
   }
 

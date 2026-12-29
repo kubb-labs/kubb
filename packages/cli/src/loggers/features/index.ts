@@ -1,8 +1,8 @@
 import type { SummaryRenderer } from '@kubb/core'
+import { createCommandOutput } from './commandOutput.ts'
 import { createLoggerContext } from './context.ts'
 import type { LoggerContextOptions } from './context.ts'
 import { createGeneration } from './generation.ts'
-import { createLooseMessages } from './looseMessages.ts'
 import { createPrinter } from './printer.ts'
 import { createTimelineView } from './timelineView.ts'
 import { createSession } from './session.ts'
@@ -18,11 +18,10 @@ import { createSpinner } from './spinner.ts'
 export function installLogger(options: LoggerContextOptions): { renderSummary: SummaryRenderer; close: () => Promise<void> } {
   const ctx = createLoggerContext(options)
   const spinner = createSpinner(ctx)
-  // Before the features that ask it whether a step is open, so it reads each event first.
   const timelineView = createTimelineView({ ctx, spinner })
-  const looseMessages = createLooseMessages({ ctx, spinner, timelineView })
+  const commandOutput = createCommandOutput(ctx)
   const printer = createPrinter({ ctx, spinner })
   createSession({ ctx, spinner })
-  const generation = createGeneration({ ctx, spinner, timelineView, looseMessages, printer })
+  const generation = createGeneration({ ctx, spinner, timelineView, commandOutput, printer })
   return { renderSummary: generation.renderSummary, close: () => generation.close() }
 }
