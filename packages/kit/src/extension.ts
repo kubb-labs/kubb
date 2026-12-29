@@ -27,18 +27,16 @@ type AnyHook = (...args: Array<never>) => unknown
 export type KitSetupContext<TFactory extends PluginType = PluginType> = KubbPluginSetupContext<TFactory>
 
 /**
- * The hooks that get only event data in core, with `ctx` as their last argument. `kubb:generate:*` already gets the template
- * context.
- */
-type KitEventHooks<TContext> = {
-  [TName in Exclude<keyof KubbHooks, `kubb:generate:${string}`>]?: (...args: [...KubbHooks[TName], ctx: TContext]) => void | Promise<void>
-}
-
-/**
  * Core's plugin definition, with a `setup` that returns {@link PluginParts}.
  */
 export type KitPluginDefinition<TFactory extends PluginType = PluginType> = Omit<PluginDefinition<TFactory>, 'setup' | 'hooks'> & {
-  hooks?: Pick<NonNullable<Plugin<TFactory>['hooks']>, Extract<keyof KubbHooks, `kubb:generate:${string}`>> & KitEventHooks<KitVisitContext<TFactory>>
+  /**
+   * Listeners for the build's hooks. Each one gets the hook's payload, then `ctx` as its last argument. A
+   * `kubb:generate:*` hook already gets the template context from core.
+   */
+  hooks?: Pick<NonNullable<Plugin<TFactory>['hooks']>, Extract<keyof KubbHooks, `kubb:generate:${string}`>> & {
+    [TName in Exclude<keyof KubbHooks, `kubb:generate:${string}`>]?: (...args: [...KubbHooks[TName], ctx: KitVisitContext<TFactory>]) => void | Promise<void>
+  }
   /**
    * Runs once per build, in plugin order. Takes the user's options and returns the plugin's {@link PluginParts}. Without
    * a return, the plugin keeps the user's options.

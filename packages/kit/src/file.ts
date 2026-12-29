@@ -1,14 +1,14 @@
 import type { FileNode, OperationNode, SchemaNode } from '@kubb/ast'
 import { Diagnostics, type Filter, type Group, type Output, type Override, type PluginName } from '@kubb/core'
 import type { Resolver } from './resolver/resolver.ts'
-import { readRecord } from './record.ts'
+import { pluginRecords } from './record.ts'
 import { slot } from './slot.ts'
 import type { PrinterContext } from './types.ts'
 import type { Resolved, VisitState } from './visitor.ts'
 
 export type FileContext = Pick<
   PrinterContext,
-  'config' | 'meta' | 'memo' | 'schemas' | 'root' | 'resolver' | 'options' | 'getResolver' | 'getPlugin' | 'requirePlugin' | 'plugin'
+  'config' | 'meta' | 'memo' | 'schemas' | 'root' | 'resolver' | 'options' | 'getResolver' | 'requirePlugin' | 'plugin'
 >
 
 export type FileOptions = {
@@ -48,7 +48,7 @@ export type LocationOptions = {
   override?: Array<Override<LocationOptions>>
 }
 
-export type SchemaContext = Pick<FileContext, 'memo' | 'plugin' | 'schemas' | 'getPlugin'>
+export type SchemaContext = Pick<FileContext, 'memo' | 'plugin' | 'schemas'>
 
 /**
  * The document's schemas by name.
@@ -88,7 +88,7 @@ export function walkedSchema({
   plugin: string
   schema: SchemaNode | string
 }): Resolved<SchemaNode> | null | undefined {
-  const state = readRecord(ctx.getPlugin(plugin))?.state
+  const state = pluginRecords(ctx.memo).get(plugin)?.state
   if (!state?.templates.Schema.length || state.failed) return undefined
 
   state.walked ??= indexSchemas(state.schemas)
@@ -197,7 +197,7 @@ function operationFile(
 
 // A plugin without schema templates writes no schema file for an operation file to clash with.
 function writesSchemaFiles(ctx: FileContext, pluginName: string): boolean {
-  const templates = readRecord(ctx.getPlugin(pluginName))?.templates
+  const templates = pluginRecords(ctx.memo).get(pluginName)?.templates
   return !templates?.length || templates.some((template) => template.kind === 'Schema')
 }
 

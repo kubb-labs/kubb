@@ -10,7 +10,7 @@ import {
 } from '@kubb/core'
 import * as z from 'zod/mini'
 import { toDotPath } from 'zod/v4/core'
-import type { PluginRecord } from './record.ts'
+import { type PluginRecord, pluginRecords } from './record.ts'
 import { createResolver, registerProvided } from './resolver/registry.ts'
 import type { Resolver } from './resolver/resolver.ts'
 import type { ResolverPatch } from './resolver/types.ts'
@@ -186,16 +186,15 @@ export function toPluginSetup({ ctx, returned }: { ctx: KubbPluginSetupContext; 
   const { options, resolver, macros, printer, templates, provides, files }: Parts<CorePluginType> = returned ? toParts({ plugin, returned }) : {}
   const record: PluginRecord = {
     resolver: createResolver({ ctx, resolver: resolver || undefined }),
-    macros: present(macros),
-    printer: printer || undefined,
     templates: present(templates).map(({ kind, render }) => ({ name: `${plugin} ${kind} template`, kind, render: render as RegisteredTemplate['render'] })),
   }
+  pluginRecords(ctx.memo).set(plugin, record)
   for (const [name, provided] of Object.entries<Entry<ProvidedPart>>(provides || {})) {
     if (!provided) continue
     registerProvided({ ctx, name, resolver: () => provided.resolver(record.resolver), priority: provided.priority })
   }
 
-  return { options: options || undefined, files: present(files), visitor: createVisitor(record) }
+  return { options: options || undefined, files: present(files), visitor: createVisitor({ record, macros: present(macros), printer: printer || undefined }) }
 }
 
 /**

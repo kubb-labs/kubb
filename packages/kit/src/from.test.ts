@@ -3,6 +3,7 @@ import { type Config, Diagnostics, type KubbPluginSetupContext, type Memo } from
 import { describe, expect, it } from 'vitest'
 import type { FileContext } from './file.ts'
 import { type From, type FromResolver, resolveFrom } from './from.ts'
+import { pluginRecords } from './record.ts'
 import { readResolver, registerProvided } from './resolver/registry.ts'
 import { Resolver } from './resolver/resolver.ts'
 
@@ -65,7 +66,6 @@ function createContext(): FileContext {
     resolver: resolvers['plugin-zod'],
     options: { output: { path: 'zod', mode: 'directory' } },
     getResolver: (name: string) => resolvers[name]!,
-    getPlugin: (name: string) => plugins[name],
     requirePlugin: (name: string) => {
       if (!plugins[name]) throw new Error(`Plugin "${name}" not found`)
       return plugins[name]
@@ -149,15 +149,12 @@ describe('from', () => {
       },
     })
     const base = createContext()
-    const hooksPlugin = {
-      options: { output: { path: 'hooks', mode: 'directory' } },
-      visitor: { record: { templates: [{ name: 'hooks', kind: 'Operation', render: () => null }] } },
-    }
+    pluginRecords(base.memo).set('plugin-hooks', { resolver: hooks, templates: [{ name: 'hooks', kind: 'Operation', render: () => null }] })
     const ctx = {
       ...base,
       getResolver: (name: string) => (name === 'plugin-hooks' ? hooks : base.getResolver(name as never)),
-      getPlugin: (name: string) => (name === 'plugin-hooks' ? hooksPlugin : base.getPlugin(name as never)),
-      requirePlugin: (name: string) => (name === 'plugin-hooks' ? hooksPlugin : base.requirePlugin(name as never)),
+      requirePlugin: (name: string) =>
+        name === 'plugin-hooks' ? { options: { output: { path: 'hooks', mode: 'directory' } } } : base.requirePlugin(name as never),
     } as unknown as FileContext
     const own = fromIn(ctx, 'plugin-hooks')
 

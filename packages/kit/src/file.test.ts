@@ -2,6 +2,7 @@ import { ast } from '@kubb/ast'
 import { type Config, Diagnostics, type Memo } from '@kubb/core'
 import { describe, expect, it } from 'vitest'
 import { type FileContext, resolveFile, resolveLocation } from './file.ts'
+import { pluginRecords } from './record.ts'
 import { Resolver } from './resolver/resolver.ts'
 
 function createMemo(): Memo {
@@ -42,7 +43,6 @@ function createContext(overrides: Partial<FileContext> = {}): FileContext {
     resolver: new Resolver({ pluginName: 'plugin-zod' }),
     options: { output: { path: 'zod', mode: 'directory' }, group: undefined },
     getResolver: (name: string) => resolvers[name]!,
-    getPlugin: (name: string) => plugins[name],
     requirePlugin: (name: string) => {
       if (!plugins[name]) throw new Error(`Plugin "${name}" not found`)
       return plugins[name]
@@ -67,12 +67,9 @@ describe('file', () => {
   })
 
   it('keeps the operation name for a plugin without schema generators, by its plugin name rather than its resolver name', () => {
-    const fetchPlugin = { visitor: { record: { templates: [{ name: 'client', kind: 'Operation', render: () => null }] } } }
-    const ctx = createContext({
-      plugin: { name: 'plugin-fetch' } as FileContext['plugin'],
-      resolver: new Resolver({ pluginName: 'plugin-client' }),
-      getPlugin: (() => fetchPlugin) as unknown as FileContext['getPlugin'],
-    })
+    const resolver = new Resolver({ pluginName: 'plugin-client' })
+    const ctx = createContext({ plugin: { name: 'plugin-fetch' } as FileContext['plugin'], resolver })
+    pluginRecords(ctx.memo).set('plugin-fetch', { resolver, templates: [{ name: 'client', kind: 'Operation', render: () => null }] })
 
     expect(resolveFile(ctx, pointOperation).baseName).toBe('point.ts')
   })

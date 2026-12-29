@@ -136,6 +136,17 @@ Replace the [deprecated APIs](/docs/5.x/reference/deprecations) first. These cha
   | The hook `kubb:plugin:visit:start`                                     | `setup`, or the `kubb:plugin:start` hook                                                     |
   | A resolver another plugin kept in `ctx.memo`                           | `ctx.getResolver(name)`                                                                      |
 
+  A visit hook ran for its own plugin only. `kubb:plugin:start` and `kubb:plugin:end` fire once per plugin and reach every listener, so compare the plugin first:
+
+  ```typescript [plugin-example.ts]
+  const hooks = {
+    'kubb:plugin:end'({ plugin }, ctx) {
+      if (plugin.name !== ctx.plugin.name) return
+      // ...
+    },
+  }
+  ```
+
 - A plugin defined with `defineExtension` from `@kubb/core`, without `kubb/kit`, returns `{ options, files, visitor }` from `setup`. Kubb calls `visitor.start(ctx)`, then `visitor.visit(node, ctx)` for every schema and operation, then `visitor.end(ctx)`. Any other key fails with [`KUBB_INVALID_PLUGIN_OPTIONS`](/docs/6.x/reference/diagnostics#kubb-invalid-plugin-options).
 - A plugin or adapter object you write by hand needs `meta: { name }`. A `name` on its own fails with [`KUBB_INVALID_PLUGIN_OPTIONS`](/docs/6.x/reference/diagnostics#kubb-invalid-plugin-options). `defineExtension` already requires `meta`.
 

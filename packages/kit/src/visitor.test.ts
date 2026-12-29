@@ -4,7 +4,7 @@ import { createMockedAdapter } from '@kubb/core/mocks'
 import { describe, expect, it, vi } from 'vitest'
 import { Code, File, Schema } from '@kubb/renderer-jsx'
 import { jsx } from '@kubb/renderer-jsx/jsx-runtime'
-import { readRecord } from './record.ts'
+import { pluginRecords } from './record.ts'
 import { readResolver } from './resolver/registry.ts'
 import { definePrinter } from './printer.ts'
 import { defineTemplate } from './template.ts'
@@ -102,7 +102,7 @@ function errorsOf(diagnostics: Awaited<ReturnType<typeof build>>['diagnostics'])
 describe('createVisitor', () => {
   it('keeps what setup returns on the record of the plugin', async () => {
     const { driver } = await build([examplePlugin([])])
-    const record = readRecord(driver.plugins.get('plugin-example'))
+    const record = pluginRecords(driver.memo).get('plugin-example')
 
     expect(record?.templates.map(({ name, kind }) => `${name}:${kind}`)).toStrictEqual([
       'plugin-example Schema template:Schema',
@@ -116,9 +116,17 @@ describe('createVisitor', () => {
   it('gives a plugin that is not defined with kit one default resolver', async () => {
     const { driver } = await build([{ meta: { name: 'plugin-core' } }])
 
-    expect(readRecord(driver.plugins.get('plugin-core'))).toBeUndefined()
+    expect(pluginRecords(driver.memo).has('plugin-core')).toBe(false)
     expect(readResolver({ name: 'plugin-core', ctx: driver }).name('Pet')).toBe('pet')
     expect(readResolver({ name: 'plugin-core', ctx: driver })).toBe(readResolver({ name: 'plugin-core', ctx: driver }))
+  })
+
+  it('ignores a `record` that a plugin without kit puts on its own visitor', async () => {
+    const own = { record: { state: {} }, visit() {} }
+    const { driver } = await build([{ meta: { name: 'plugin-core' }, setup: () => ({ visitor: own }) }])
+
+    expect(pluginRecords(driver.memo).has('plugin-core')).toBe(false)
+    expect(readResolver({ name: 'plugin-core', ctx: driver }).name('Pet')).toBe('pet')
   })
 
   it('skips a node of a kind that has no template', async () => {
@@ -142,7 +150,7 @@ describe('createVisitor', () => {
 
     const { driver } = await build([plugin({ include: [{ type: 'schemaName', pattern: '^Pet$' }] })])
 
-    expect(readRecord(driver.plugins.get('plugin-void'))?.templates).toHaveLength(1)
+    expect(pluginRecords(driver.memo).get('plugin-void')?.templates).toHaveLength(1)
     expect(driver.plugins.get('plugin-void')?.options).toMatchObject({
       include: [{ type: 'schemaName', pattern: '^Pet$' }],
       output: { path: '.', mode: 'directory' },

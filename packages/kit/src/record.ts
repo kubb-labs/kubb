@@ -1,27 +1,22 @@
-import type { Macro } from '@kubb/ast'
-import type { Plugin } from '@kubb/core'
+import type { Memo } from '@kubb/core'
 import type { Resolver } from './resolver/resolver.ts'
-import type { PrinterFactory } from './types.ts'
+import { slot } from './slot.ts'
 import type { RegisteredTemplate, VisitState } from './visitor.ts'
 
 /**
- * What a plugin returned from `setup`, kept on its visitor for one build. Other plugins read it by plugin name, for the
- * resolver, the template kinds and the schemas the walk kept.
+ * What other plugins may read from one plugin during a build: its resolver, its templates, and what its walk kept.
  */
 export type PluginRecord = {
   resolver: Resolver
-  macros: Array<Macro>
   templates: Array<RegisteredTemplate>
-  printer: PrinterFactory | undefined
   // Set when the walk starts, for a plugin with templates.
   state?: VisitState
 }
 
 /**
- * The record of a plugin defined with kit's `defineExtension`, or `undefined` for any other plugin.
+ * The record of each plugin of this build, by plugin name. They sit in the build's memo, so every copy of kit that a
+ * plugin loads reads the same ones.
  */
-export function readRecord(plugin: Plugin | undefined): PluginRecord | undefined {
-  const { visitor } = (plugin ?? {}) as { visitor?: { record?: PluginRecord } }
-
-  return visitor?.record
+export function pluginRecords(memo: Memo): Map<string, PluginRecord> {
+  return memo(slot.records, () => new Map<string, PluginRecord>())
 }

@@ -302,12 +302,11 @@ async function visitOperation({ node, ctx, state }: { node: OperationNode; ctx: 
 }
 
 /**
- * The visitor core runs for a plugin: it applies the macros and filters of `record` and renders its templates. It keeps
- * `record`, so other plugins can read it through {@link readRecord}.
+ * The visitor core runs for a plugin: it applies the macros and filters and renders the templates of `record`. The walk
+ * state goes on `record`, where other plugins read it.
  */
-export function createVisitor(record: PluginRecord): PluginVisitor & { record: PluginRecord } {
+export function createVisitor({ record, macros, printer }: { record: PluginRecord; macros: Array<Macro>; printer: PrinterFactory | undefined }): PluginVisitor {
   return {
-    record,
     start(visitContext) {
       const ctx = toKitVisitContext(visitContext)
       const { resolver, templates } = record
@@ -317,14 +316,14 @@ export function createVisitor(record: PluginRecord): PluginVisitor & { record: P
 
       const state: VisitState = {
         context: { ...ctx, resolver },
-        macros: record.macros,
+        macros,
         templates: { Schema: ofKind('Schema'), Operation: ofKind('Operation'), Operations: ofKind('Operations') },
         schemas: new Map(),
         skipped: NO_NAMES,
         failed: false,
         operations: [],
         resolvedOperations: new Map(),
-        printerFactory: record.printer,
+        printerFactory: printer,
         printers: new WeakMap(),
       }
       record.state = state

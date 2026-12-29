@@ -1,6 +1,5 @@
-import { memo as storeMemo } from '@internals/utils'
-import { Diagnostics, type KubbPluginSetupContext, type Memo, type Plugin, type PluginName, type PluginVisitContext } from '@kubb/core'
-import { readRecord } from '../record.ts'
+import { Diagnostics, type KubbPluginSetupContext, type Memo, type PluginName, type PluginVisitContext } from '@kubb/core'
+import { pluginRecords } from '../record.ts'
 import { slot } from '../slot.ts'
 import type { ProvideName, ResolverFor } from '../types.ts'
 import { Resolver } from './resolver.ts'
@@ -18,11 +17,8 @@ export function providedResolver(name: string, memo: Memo): Resolver | undefined
   return provided.resolver
 }
 
-// The default resolver of each plugin without a record: a plugin not defined with kit, or one read before its `setup` ran.
-const defaultResolvers = new WeakMap<Plugin, Resolver>()
-
-function defaultResolver({ plugin, memo }: { plugin: Plugin; memo: Memo }): Resolver {
-  return storeMemo(defaultResolvers, plugin, () => new Resolver({ pluginName: plugin.meta.name, shared: memo.get('kubb:sharedSchemas') }))
+function defaultResolver({ name, memo }: { name: string; memo: Memo }): Resolver {
+  return new Resolver({ pluginName: name, shared: memo.get('kubb:sharedSchemas') })
 }
 
 /**
@@ -42,8 +38,15 @@ export function readResolver<TName extends PluginName | ProvideName>({
   const provided = providedResolver(name, ctx.memo)
   if (provided) return provided as ResolverFor<TName>
 
-  const plugin: Plugin = ctx.requirePlugin(name as PluginName)
-  return (readRecord(plugin)?.resolver ?? defaultResolver({ plugin, memo: ctx.memo })) as ResolverFor<TName>
+  ctx.requirePlugin(name as PluginName)
+  const records = pluginRecords(ctx.memo)
+  const record = records.get(name)
+  if (record) return record.resolver as ResolverFor<TName>
+
+  // A plugin not defined with kit, or one read before its `setup` ran, gets a record with the default resolver.
+  const resolver = defaultResolver({ name, memo: ctx.memo })
+  records.set(name, { resolver, templates: [] })
+  return resolver as ResolverFor<TName>
 }
 
 /**
@@ -54,10 +57,11 @@ export function readResolver<TName extends PluginName | ProvideName>({
  */
 export function createResolver({ ctx, resolver }: { ctx: KubbPluginSetupContext; resolver: ResolverInput | undefined }): Resolver {
   const { name } = ctx.plugin
-  const plugin: Plugin = ctx.requirePlugin(name)
-  if (!resolver) return defaultResolver({ plugin, memo: ctx.memo })
+  // Set only when a reader asked for this plugin's resolver before this `setup`.
+  const handedOut = pluginRecords(ctx.memo).get(name)?.resolver
+  if (!resolver) return handedOut ?? defaultResolver({ name, memo: ctx.memo })
 
-  if (defaultResolvers.has(plugin)) {
+  if (handedOut) {
     Diagnostics.report({
       code: Diagnostics.code.pluginWarning,
       severity: 'warning',
@@ -67,7 +71,7 @@ export function createResolver({ ctx, resolver }: { ctx: KubbPluginSetupContext;
     })
   }
 
-  return Resolver.merge(new Resolver({ pluginName: name, shared: ctx.memo.get('kubb:sharedSchemas') }), resolver)
+  return Resolver.merge(defaultResolver({ name, memo: ctx.memo }), resolver)
 }
 
 /**

@@ -198,6 +198,26 @@ function getCrashSite(node: SchemaNode | OperationNode): CrashSite {
   return { label, location: node.pointer ? { kind: 'operation', pointer: node.pointer } : undefined }
 }
 
+type WalkState = Pick<PluginRun, 'elapsedMs'> & {
+  error: Error | null
+  // The node the visitor crashed on, so the diagnostic can name it.
+  crashSite: CrashSite | undefined
+}
+
+/**
+ * Runs one step of a plugin's visitor and times it. A plugin that failed earlier in the walk is skipped. A step that
+ * throws sets `state.error`, and `state.crashSite` when it was visiting `node`.
+ */
+async function runStep({ state, step, node }: { state: WalkState; step: () => unknown; node?: SchemaNode | OperationNode }): Promise<void> {
+  if (state.error) return
+  try {
+    await timeHook(state, step)
+  } catch (caughtError) {
+    state.error = toError(caughtError)
+    if (node) state.crashSite = getCrashSite(node)
+  }
+}
+
 export class Driver {
   readonly config: Config
   readonly options: DriverOptions
@@ -635,38 +655,16 @@ export class Driver {
       ...entry,
       visitor: entry.plugin.visitor ?? {},
       error: null as Error | null,
-      // The node the visitor crashed on, so the diagnostic can name it.
       crashSite: undefined as CrashSite | undefined,
     }))
 
-    for (const state of states) {
-      try {
-        await timeHook(state, () => state.visitor.start?.(state.context))
-      } catch (caughtError) {
-        state.error = toError(caughtError)
-      }
-    }
+    for (const state of states) await runStep({ state, step: () => state.visitor.start?.(state.context) })
 
     for (const node of [...schemas, ...operations]) {
-      for (const state of states) {
-        if (state.error) continue
-        try {
-          await timeHook(state, () => state.visitor.visit?.(node, state.context))
-        } catch (caughtError) {
-          state.error = toError(caughtError)
-          state.crashSite = getCrashSite(node)
-        }
-      }
+      for (const state of states) await runStep({ state, node, step: () => state.visitor.visit?.(node, state.context) })
     }
 
-    for (const state of states) {
-      if (state.error) continue
-      try {
-        await timeHook(state, () => state.visitor.end?.(state.context))
-      } catch (caughtError) {
-        state.error = toError(caughtError)
-      }
-    }
+    for (const state of states) await runStep({ state, step: () => state.visitor.end?.(state.context) })
 
     // Close out every plugin in dependency order, so `kubb:plugin:end` and the timing diagnostics
     // still count up in plugin order for the CLI's `Plugins N/M` line.
