@@ -4,7 +4,7 @@ import { compatibility } from '../kubb-extension.json'
 import { version } from '../package.json'
 import { createInline } from './inlineFiles.ts'
 import { copy, parse, setup } from './parserTs.ts'
-import { findDeclarations, print } from './utils.ts'
+import { findDeclarations } from './utils.ts'
 
 function match(file: FileNode): boolean {
   return file.extname === '.tsx' || file.extname === '.jsx'
@@ -37,7 +37,6 @@ export const parserTsx = defineExtension({
   meta: { name: 'tsx', version, compatibility, issues: 'https://github.com/kubb-labs/kubb/issues' },
   setup,
   match,
-  print,
   inline: createInline({ lang: 'tsx', match }),
   parse,
   find: findDeclarations,

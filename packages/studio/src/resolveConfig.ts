@@ -416,7 +416,7 @@ export function runnerHarness({
 
 /**
  * Re-invokes the factory behind a disk adapter or parser with Studio's options merged over its own.
- * An instance carries live functions (`parse`, `print`, ...) that cannot survive JSON, so Studio's
+ * An instance carries live functions (`parse`, `match`, ...) that cannot survive JSON, so Studio's
  * options are a patch, not a replacement, and the factory is found from the disk instance itself: the
  * installed extension whose manifest names it, or the `@kubb/<kind>-<name>` package for a built-in
  * one. Throws when no factory resolves, as `mergePlugins` does, so an override Studio sent is never

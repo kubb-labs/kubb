@@ -6,7 +6,7 @@ import type { ExtensionFactory, ExtensionMeta, ExtensionNamed, ExtensionSetup } 
  * written to disk. Kubb ships with TypeScript and TSX parsers. Add your own
  * for new file types (JSON, Markdown, ...).
  */
-export type Parser<TMeta extends object = object, TNode = unknown, TOptions extends object = object> = ExtensionNamed & {
+export type Parser<TMeta extends object = object, TOptions extends object = object> = ExtensionNamed & {
   /**
    * The options passed to the parser factory.
    */
@@ -34,12 +34,6 @@ export type Parser<TMeta extends object = object, TNode = unknown, TOptions exte
    * Turn the content of a `copy` file into a file node that `parse` prints. Omit to copy the file verbatim.
    */
   copy?(file: FileNode<TMeta>, source: string): UserFileNode<TMeta>
-  /**
-   * Render compiler AST nodes for this parser's language into source text.
-   * Plugins call this to format the nodes they assemble before handing them
-   * back to the parser as `FileNode.sources`.
-   */
-  print(...nodes: Array<TNode>): string
   /**
    * Moves what this parser's files import from virtual files (marked `inline`, so never written) into them. Kubb calls it
    * once with every file of the run, if this parser prints at least one of them, and it returns the files it rewrote. Omit
@@ -75,12 +69,10 @@ export type InlineResult = {
  * The object passed to `defineExtension` with `kind: 'parser'`: the members of a `Parser`, where `parse` also gets the
  * options `setup` set.
  */
-export type ParserDefinition<
-  TOptions extends object = object,
-  TMeta extends object = object,
-  TNode = unknown,
-  TResolvedOptions extends object = TOptions,
-> = Omit<Parser<TMeta, TNode>, 'name' | 'meta' | 'options' | 'parse'> & {
+export type ParserDefinition<TOptions extends object = object, TMeta extends object = object, TResolvedOptions extends object = TOptions> = Omit<
+  Parser<TMeta>,
+  'name' | 'meta' | 'options' | 'parse'
+> & {
   meta: ExtensionMeta
   /**
    * Takes the user's options and sets the resolved options `parse` receives with `setOptions`. Without a call,
@@ -96,8 +88,4 @@ export type ParserDefinition<
 /**
  * The function `defineExtension` returns for a parser. Call it with user options to get a `Parser`.
  */
-export type ParserFactory<TOptions extends object = object, TMeta extends object = object, TNode = unknown> = ExtensionFactory<
-  'parser',
-  TOptions,
-  Parser<TMeta, TNode, TOptions>
->
+export type ParserFactory<TOptions extends object = object, TMeta extends object = object> = ExtensionFactory<'parser', TOptions, Parser<TMeta, TOptions>>

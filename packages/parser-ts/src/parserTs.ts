@@ -3,7 +3,7 @@ import { defineExtension, type ExtensionSetupContext } from '@kubb/core'
 import { compatibility } from '../kubb-extension.json'
 import { version } from '../package.json'
 import { createInline } from './inlineFiles.ts'
-import { findDeclarations, print, printExport, printImport, printSource, resolveOutputPath, splitModuleDeclarations } from './utils.ts'
+import { findDeclarations, printExport, printImport, printSource, resolveOutputPath, splitModuleDeclarations } from './utils.ts'
 
 const DEFAULT_EXTENSION: Record<ast.FileNode['extname'], ast.FileNode['extname'] | ''> = { '.ts': '' }
 
@@ -103,7 +103,6 @@ export const parserTs = defineExtension({
   meta: { name: 'typescript', version, compatibility, issues: 'https://github.com/kubb-labs/kubb/issues' },
   setup,
   match,
-  print,
   inline: createInline({ lang: 'ts', match }),
   parse,
   find: findDeclarations,

@@ -175,7 +175,7 @@ describe('parserTs', () => {
       'export const client = (options: Options) => axios.create({ ...defaults, ...options })',
     ].join('\n')
 
-    function copy(parser: Parser<object, string, ParserTsOptions>, source = template) {
+    function copy(parser: Parser<object, ParserTsOptions>, source = template) {
       return parser.parse(ast.factory.createFile(parser.copy!(file, source)))
     }
 

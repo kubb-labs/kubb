@@ -147,7 +147,6 @@ describe('createKubb', () => {
       meta: { name: 'own' },
       match: (file) => file.extname === '.ts',
       parse: () => '',
-      print: () => '',
       inline,
     })()
 
@@ -179,7 +178,6 @@ describe('createKubb', () => {
         meta: { name },
         match,
         parse: () => '',
-        print: () => '',
         inline: (files) => ({
           files: files.map((file) => ({ ...file, sources: [ast.factory.createSource({ nodes: [ast.factory.createText(name)] })] })),
           virtualPaths: ['/gen/virtual.ts'],
@@ -221,7 +219,6 @@ describe('createKubb', () => {
       meta: { name: 'own' },
       match: (file) => file.extname === '.ts',
       parse: () => '',
-      print: () => '',
       inline: crash,
     })()
     const injector = defineExtension({

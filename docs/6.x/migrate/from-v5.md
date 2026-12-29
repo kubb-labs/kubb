@@ -109,6 +109,7 @@ Replace the [deprecated APIs](/docs/5.x/reference/deprecations) first. These cha
 - `@kubb/core` no longer exports `useKubb`, `useConfig`, `useOptions`, and the other functions that find the running plugin. Read the build from [`ctx`](/docs/6.x/reference/kit/context).
 - `kubb/kit` no longer exports the types `PluginVisitContext` and `PluginVisitHooks`. Type `ctx` as `KitVisitContext`, which also has `getResolver`.
 - A plugin, adapter, or parser object you write by hand needs `meta: { name }`. A `name` on its own fails with [`KUBB_INVALID_PLUGIN_OPTIONS`](/docs/6.x/reference/diagnostics#kubb-invalid-plugin-options). `defineExtension` already requires `meta`.
+- A parser has no `print` member, and `defineExtension` and the `Parser` types no longer take the `TNode` type argument that typed it. Remove both. A parser that also supports v5 keeps `print` and builds with the v5 types, and v6 ignores the member.
 
 ### Support v5 and v6 {#support-v5-and-v6}
 

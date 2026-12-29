@@ -173,13 +173,6 @@ function withJSDoc({ jsDoc, declaration }: { jsDoc?: ast.JSDocNode | null; decla
 }
 
 /**
- * Joins printed code fragments with a newline.
- */
-export function print(...elements: Array<string>): string {
-  return elements.filter(Boolean).join('\n')
-}
-
-/**
  * Converts a {@link ast.JSDocNode} to a `/** … *\/` block, dropping blank comments.
  */
 function printJSDoc(jsDoc: ast.JSDocNode): string {

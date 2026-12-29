@@ -215,17 +215,14 @@ describe('defineExtension plugin', () => {
   })
 })
 
-const parserJson = defineExtension<{ pretty?: boolean }, object, string>({
+const parserJson = defineExtension<{ pretty?: boolean }>({
   kind: 'parser',
   meta: { name: 'json', version: '1.0.0' },
   setup({ pretty = false }, ctx) {
     ctx.setOptions({ pretty })
   },
   match: (file) => file.extname === '.json',
-  parse(_file, { options }) {
-    return this.print(options.pretty ? 'pretty' : 'compact')
-  },
-  print: (...nodes) => nodes.join('\n'),
+  parse: (_file, { options }) => (options.pretty ? 'pretty' : 'compact'),
 })
 
 describe('defineExtension parser', () => {
@@ -238,7 +235,7 @@ describe('defineExtension parser', () => {
     expect(parser.parse({} as never)).toBe('pretty')
     expect(parserJson().parse({} as never)).toBe('compact')
     expect(parser.options).toStrictEqual({ pretty: true })
-    expectTypeOf(parser).toEqualTypeOf<Parser<object, string, { pretty?: boolean }>>()
+    expectTypeOf(parser).toEqualTypeOf<Parser<object, { pretty?: boolean }>>()
   })
 
   it('passes the user options to parse when setup sets none', () => {
@@ -249,7 +246,6 @@ describe('defineExtension parser', () => {
       setup,
       match: (file) => file.extname === '.txt',
       parse: (_file, { options }: { options: { separator?: string } }) => options.separator ?? 'none',
-      print: (...nodes) => nodes.join('\n'),
     })({ separator: ', ' })
 
     expect(parser.parse({} as never)).toBe(', ')
@@ -262,7 +258,6 @@ describe('defineExtension parser', () => {
       meta: { name: 'future', compatibility: { kubb: '>=99' } },
       match: () => false,
       parse: () => '',
-      print: () => '',
     })
     const driver = new Driver(makeConfig({ parsers: [future()] }), { hooks: new Hookable<KubbHooks>() })
 

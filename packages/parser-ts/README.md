@@ -59,15 +59,13 @@ export default defineConfig({
 })
 ```
 
-`print(...fragments)` joins printed code strings with a newline.
-
 ## API
 
 ### `parserTs(options?)`
 
 Factory returning a parser instance for `.ts` and `.js` files. Pass to `defineConfig({ parsers: [...] })` to emit TypeScript source files. The optional `extension` map rewrites the extensions written in `import`/`export` statements and defaults to `{ '.ts': '' }`.
 
-The returned instance exposes `parse(file)` to serialize a `FileNode` to TypeScript source and `print(...fragments)` to join printed code strings.
+The returned instance exposes `parse(file)` to serialize a `FileNode` to TypeScript source.
 
 ### `parserTsx(options?)`
 

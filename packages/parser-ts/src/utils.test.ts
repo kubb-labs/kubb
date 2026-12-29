@@ -1,6 +1,6 @@
 import { ast } from '@kubb/ast'
 import { describe, expect, it, vi } from 'vitest'
-import { print as printFragments, printExport, printImport, printSource } from './utils.ts'
+import { printExport, printImport, printSource } from './utils.ts'
 
 function print(...nodes: Array<ast.CodeNode>): string {
   return printSource(ast.factory.createSource({ nodes }))
@@ -223,11 +223,5 @@ describe('printExport', () => {
     },
   ])('returns $expected when $when', ({ node, expected }) => {
     expect(printExport(node)).toBe(expected)
-  })
-})
-
-describe('print', () => {
-  it('joins string fragments with a newline', () => {
-    expect(printFragments('type A = string', 'type B = number')).toBe('type A = string\ntype B = number')
   })
 })

@@ -124,19 +124,18 @@ describe('defineExtension with match and parse', () => {
   })
 
   it.each(['adapter', 'parser'] as const)('fails when setup of the %s returns the options themselves', (kind) => {
-    const create = defineExtension({ kind, meta, match: () => true, setup: () => ({ prefix: 'on-' }), parse: () => ({}), print: () => '' } as never)
+    const create = defineExtension({ kind, meta, match: () => true, setup: () => ({ prefix: 'on-' }), parse: () => ({}) } as never)
 
     expect(() => create({})).toThrow(`\`setup\` of the ${kind} "events" returned something other than \`{ options }\`.`)
   })
 
   it('merges the options setup of a parser returns onto the user options', () => {
-    const parserText = defineExtension<Options & { indent?: number }, object, unknown, Required<Options>>({
+    const parserText = defineExtension<Options & { indent?: number }, object, Required<Options>>({
       kind: 'parser',
       meta: { name: 'text' },
       setup: ({ prefix = 'on-' }) => ({ options: { prefix } }),
       match: () => true,
       parse: (_file, { options }) => JSON.stringify(options),
-      print: () => '',
     })
 
     expect(parserText({ indent: 2 }).parse({} as never)).toBe('{"indent":2,"prefix":"on-"}')

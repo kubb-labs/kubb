@@ -66,12 +66,10 @@ export type KitPluginDefinition<TFactory extends PluginType = PluginType> = Omit
 /**
  * Core's parser definition, with a `setup` that returns the resolved options as `{ options }`.
  */
-export type ParserDefinition<
-  TOptions extends object = object,
-  TMeta extends object = object,
-  TNode = unknown,
-  TResolvedOptions extends object = TOptions,
-> = Omit<CoreParserDefinition<TOptions, TMeta, TNode, TResolvedOptions>, 'setup'> & {
+export type ParserDefinition<TOptions extends object = object, TMeta extends object = object, TResolvedOptions extends object = TOptions> = Omit<
+  CoreParserDefinition<TOptions, TMeta, TResolvedOptions>,
+  'setup'
+> & {
   /**
    * Takes the user's options and returns the resolved options `parse` receives as `{ options }`, merged onto the user's
    * options. Without a return, `parse` receives the user's options.
@@ -85,9 +83,9 @@ export type KitDefineExtension = (<TFactory extends PluginType = PluginType>(
   (<T extends AdapterType = AdapterType>(
     definition: { kind: 'adapter' } & AdapterDefinition<T>,
   ) => AdapterFactory<AdapterType<T['name'], T['options'] & WithMacros, T['resolvedOptions'], T['document']>>) &
-  (<TOptions extends object = object, TMeta extends object = object, TNode = unknown, TResolvedOptions extends object = TOptions>(
-    definition: { kind: 'parser' } & ParserDefinition<TOptions, TMeta, TNode, TResolvedOptions>,
-  ) => ParserFactory<TOptions, TMeta, TNode>) &
+  (<TOptions extends object = object, TMeta extends object = object, TResolvedOptions extends object = TOptions>(
+    definition: { kind: 'parser' } & ParserDefinition<TOptions, TMeta, TResolvedOptions>,
+  ) => ParserFactory<TOptions, TMeta>) &
   // The plugin form again: when no form fits, TypeScript explains only the last one. It returns a plain
   // `PluginFactory`, because TypeScript drops a form that is identical to an earlier one.
   (<TFactory extends PluginType = PluginType>(definition: { kind: 'plugin' } & KitPluginDefinition<TFactory>) => PluginFactory)

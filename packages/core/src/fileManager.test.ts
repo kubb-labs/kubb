@@ -125,7 +125,6 @@ describe('FileManager', () => {
         meta: { name: 'ts' },
         match: (item: FileNode) => item.extname === '.ts',
         parse: mockParse,
-        print: vi.fn().mockReturnValue(''),
       }
       const manager = new FileManager()
       const result = await manager.parse(file, { parsers: [parser] })
@@ -152,7 +151,6 @@ describe('FileManager', () => {
           meta: { name: 'ts' },
           match: (item: FileNode) => item.extname === '.ts',
           parse,
-          print: vi.fn().mockReturnValue(''),
         }
         const manager = new FileManager()
 
@@ -170,7 +168,7 @@ describe('FileManager', () => {
 
         const copy = vi.fn((file: FileNode, source: string) => ({ ...file, sources: [ast.factory.createSource({ nodes: [ast.factory.createText(source)] })] }))
         const parse = vi.fn().mockReturnValue('parsed')
-        const parser = { meta: { name: 'ts' }, match: (item: FileNode) => item.extname === '.ts', parse, copy, print: vi.fn() }
+        const parser = { meta: { name: 'ts' }, match: (item: FileNode) => item.extname === '.ts', parse, copy }
         const file = ast.factory.createFile({ path: '/src/client.ts', baseName: 'client.ts', copy: template })
 
         expect(await new FileManager().parse(file, { parsers: [parser] })).toBe('parsed')

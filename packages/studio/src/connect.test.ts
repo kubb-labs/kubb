@@ -253,7 +253,6 @@ describe('the handshake', () => {
       meta: { name: 'typescript' },
       match: (file) => file.extname === '.ts',
       parse: () => '',
-      print: () => '',
     })({ indent: 2, format: () => '' })
     const { runner } = await connectStudio({ loadConfigs: async () => [{ ...projectConfig(), parsers: [parser] }] })
 

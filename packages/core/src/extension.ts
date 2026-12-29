@@ -238,18 +238,18 @@ export function resolveOptions<TOptions extends object, TResolvedOptions extends
 }
 
 function createParser(definition: ParserDefinition, options: object): Parser {
-  const { meta, match, print, inline, copy, find } = definition
+  const { meta, match, inline, copy, find } = definition
   const resolvedOptions = resolveOptions({ options, setup: definition.setup })
 
-  return { name: meta.name, meta, options, match, print, inline, copy, find, parse: (file) => definition.parse(file, { options: resolvedOptions }) }
+  return { name: meta.name, meta, options, match, inline, copy, find, parse: (file) => definition.parse(file, { options: resolvedOptions }) }
 }
 
 /**
  * Defines a parser and returns a factory that takes the user's options.
  */
-export function defineExtension<TOptions extends object = object, TMeta extends object = object, TNode = unknown, TResolvedOptions extends object = TOptions>(
-  definition: { kind: 'parser' } & ParserDefinition<TOptions, TMeta, TNode, TResolvedOptions>,
-): ParserFactory<TOptions, TMeta, TNode>
+export function defineExtension<TOptions extends object = object, TMeta extends object = object, TResolvedOptions extends object = TOptions>(
+  definition: { kind: 'parser' } & ParserDefinition<TOptions, TMeta, TResolvedOptions>,
+): ParserFactory<TOptions, TMeta>
 /**
  * Defines a plugin and returns a factory that takes the user's options. Name plugins `plugin-<feature>`.
  *
