@@ -345,7 +345,7 @@ The spec fails OpenAPI schema validation, so output can be wrong. `kubb generate
 
 `output.format`, `output.lint`, or `output.postGenerate` is set, but [`output.write`](/docs/6.x/reference/configuration#outputwrite) is `false`, so no file is on disk for them. Kubb skips those passes and `kubb-lock.json`.
 
-**Fix:** Remove the passes, or run the tools yourself on the files you write from the result. Remove `output.write: false` to let Kubb write the files and run them.
+**Fix:** Remove the passes, or run the tools yourself on the files you write from the result. Remove `output.write: false` to let Kubb write the files and run the passes.
 
 ### KUBB_OUTSIDE_OUTPUT {#kubb-outside-output}
 

@@ -98,7 +98,7 @@ Kubb prints TypeScript and TSX itself. A `.ts`, `.js`, `.tsx`, or `.jsx` file ge
 
 Kubb writes each printed file to disk and skips a file whose content did not change.
 
-Set [`output.write`](/docs/6.x/reference/configuration#outputwrite) to `false` to write nothing. Each file in the result then carries its printed source as `text`, for a test, a preview, or your own code that sends the output somewhere else.
+Set [`output.write`](/docs/6.x/reference/configuration#outputwrite) to `false` to write nothing to the project. Each file in the result then holds its printed source as `text`, for a test or for code that sends the output somewhere else.
 
 ## Choose an extension {#choose-an-extension}
 

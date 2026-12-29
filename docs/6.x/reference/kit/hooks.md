@@ -115,4 +115,4 @@ Kubb walks the input once, schemas before operations. A plugin's [templates](/do
 | `source`                    | The printed text, before Kubb trims it for the file and before any output pass.                 |
 | `stored`                    | The file's previous content on disk, or `null` when Kubb read none.                             |
 
-`kubb:file:processed` fires for every printed file, also for one Kubb did not write: a file that is unchanged, or any file when [`output.write`](/docs/6.x/reference/configuration#outputwrite) is `false`. `stored` is `null` when the file is missing, when `output.clean` emptied its folder, and for every file when `output.write` is `false`, since Kubb then reads no file.
+`kubb:file:processed` fires for every printed file, including a file Kubb does not write: an unchanged file, or any file when [`output.write`](/docs/6.x/reference/configuration#outputwrite) is `false`. `stored` is `null` when the file is missing, when `output.clean` emptied its folder, and for every file when `output.write` is `false`, since Kubb then reads no file.
