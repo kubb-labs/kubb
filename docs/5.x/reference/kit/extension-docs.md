@@ -1,7 +1,7 @@
 ---
 layout: doc
 title: Extension docs - The docs folder kubb.dev renders
-description: 'Reference for the docs folder a Kubb plugin, adapter, or parser ships on npm: the files kubb.dev renders, titles, guide ids, and the Markdown.'
+description: 'Reference for the docs folder a Kubb plugin or adapter ships on npm: the files kubb.dev renders, titles, guide ids, and the Markdown.'
 outline:
   - 2
   - 3

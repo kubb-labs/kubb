@@ -76,7 +76,6 @@ export const crashCodes: ReadonlySet<DiagnosticCode> = new Set([
   diagnosticCode.internalError,
   diagnosticCode.pluginFailed,
   diagnosticCode.adapterFailed,
-  diagnosticCode.parserFailed,
 ])
 
 /**

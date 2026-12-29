@@ -92,8 +92,8 @@ async function readManifestTexts(manifests: Array<string>): Promise<Array<string
   return Promise.all(manifests.map((file) => readFile(file, 'utf8').catch(() => null)))
 }
 
-// The version in the text of a `package.json`, and whether the package depends on Kubb: then it is a plugin, an
-// adapter, or a parser, whatever its name.
+// The version in the text of a `package.json`, and whether the package depends on Kubb: then it is a plugin or an
+// adapter, whatever its name.
 function readManifest(text: string | null | undefined): { version?: string; dependsOnKubb: boolean } {
   try {
     const { version, dependencies, peerDependencies, optionalDependencies } = JSON.parse(text ?? '') as Record<string, unknown>

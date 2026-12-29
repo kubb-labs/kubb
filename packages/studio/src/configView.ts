@@ -57,9 +57,5 @@ export function toEntryView(config: Config, extensions: InstalledExtensions): Co
       name: toStudioName({ name: resolveMeta(config.adapter).name, extensions, kind: 'adapter' }),
       options: toJSONOptions(config.adapter.options),
     },
-    parsers: config.parsers.map((parser) => ({
-      name: toStudioName({ name: resolveMeta(parser).name, extensions, kind: 'parser' }),
-      options: toJSONOptions(parser.options),
-    })),
   }
 }

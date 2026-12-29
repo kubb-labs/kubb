@@ -6,7 +6,6 @@ import {
   camelCase as camel,
   type Config,
   type createAdapter,
-  type defineParser,
   Diagnostics,
   injectFile as coreInjectFile,
   type KubbContext,
@@ -18,7 +17,6 @@ import {
   type MemoValue,
   type NormalizedPlugin,
   pascalCase as pascal,
-  type ParserFactory,
   type PluginName,
   type PluginType as CorePluginType,
   type RendererFactory,
@@ -483,11 +481,10 @@ export type ReturnedOptions<TResolvedOptions> = TResolvedOptions & {
 }
 
 /**
- * An adapter or a parser defined with `build`.
+ * An adapter defined with `build`.
  *
  * @deprecated Put `match` and `parse` on the definition instead. Removed in Kubb v6.
  */
-export type DefineBuildForm = (<TOptions extends object = object, TMeta extends object = object, TNode = unknown>(
-  definition: { kind: 'parser' } & Parameters<typeof defineParser<TOptions, TMeta, TNode>>[0],
-) => ParserFactory<TOptions, TMeta, TNode>) &
-  (<T extends AdapterType = AdapterType>(definition: { kind: 'adapter' } & Parameters<typeof createAdapter<T>>[0]) => AdapterFactory<T>)
+export type DefineBuildForm = <T extends AdapterType = AdapterType>(
+  definition: { kind: 'adapter' } & Parameters<typeof createAdapter<T>>[0],
+) => AdapterFactory<T>

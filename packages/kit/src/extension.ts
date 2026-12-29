@@ -4,10 +4,9 @@ import {
   type AdapterFactory,
   type AdapterType,
   defineExtension as coreDefineExtension,
+  type ExtensionMeta,
   type KubbHooks,
   type KubbPluginSetupContext,
-  type ParserDefinition as CoreParserDefinition,
-  type ParserFactory,
   type Plugin,
   type PluginDefinition,
   type PluginFactory,
@@ -71,31 +70,12 @@ export type KitPluginDefinition<TFactory extends PluginType = PluginType> = Omit
   ): PossiblePromise<PluginParts<TFactory> | ReturnedOptions<TFactory['resolvedOptions']> | void>
 }
 
-/**
- * Core's parser definition, with a `setup` that returns the resolved options as `{ options }`.
- */
-export type ParserDefinition<
-  TOptions extends object = object,
-  TMeta extends object = object,
-  TNode = unknown,
-  TResolvedOptions extends object = TOptions,
-> = Omit<CoreParserDefinition<TOptions, TMeta, TNode, TResolvedOptions>, 'setup'> & {
-  /**
-   * Takes the user's options and returns the resolved options `parse` receives as `{ options }`, merged onto the user's
-   * options. Without a return, `parse` receives the user's options.
-   */
-  setup?: OptionsSetup<TOptions, TResolvedOptions>
-}
-
 export type KitDefineExtension = (<TFactory extends PluginType = PluginType>(
   definition: { kind: 'plugin' } & KitPluginDefinition<TFactory>,
 ) => PluginFactory<TFactory>) &
   (<T extends AdapterType = AdapterType>(
     definition: { kind: 'adapter' } & AdapterDefinition<T>,
   ) => AdapterFactory<AdapterType<T['name'], T['options'] & WithMacros, T['resolvedOptions'], T['document']>>) &
-  (<TOptions extends object = object, TMeta extends object = object, TNode = unknown, TResolvedOptions extends object = TOptions>(
-    definition: { kind: 'parser' } & ParserDefinition<TOptions, TMeta, TNode, TResolvedOptions>,
-  ) => ParserFactory<TOptions, TMeta, TNode>) &
   DefineBuildForm &
   // The plugin form again: when no form fits, TypeScript explains only the last one. It returns a plain
   // `PluginFactory`, because TypeScript drops a form that is identical to an earlier one.
@@ -132,15 +112,16 @@ function defineAdapter(definition: AdapterDefinition): AdapterFactory {
  * Core's `defineExtension`. For `kind: 'plugin'`, `setup` returns {@link PluginParts}. Kit keeps the parts in memo and runs
  * the templates through the visit hooks, before any visit hooks the plugin defines itself.
  *
- * For `kind: 'adapter'` and `kind: 'parser'`, `setup` returns only `{ options }`. An adapter takes `match` and `parse`. Kit
+ * For `kind: 'adapter'`, `setup` returns only `{ options }`, and the adapter takes `match` and `parse`. Kit
  * reads the spec, and every adapter gets a `macros` option. Adapters are experimental and can change in a minor release.
  */
 export const defineExtension = ((definition: { kind: string } & Partial<KitPluginDefinition>) => {
   if (definition.kind === 'adapter' && !('build' in definition)) return defineAdapter(definition as unknown as AdapterDefinition)
+  // A deprecated parser's `setup` returns `{ options }`, as an adapter's does.
   if (definition.kind === 'parser' && !('build' in definition)) {
-    const { meta, setup } = definition as unknown as ParserDefinition
+    const { meta, setup } = definition as unknown as { meta: ExtensionMeta; setup?: OptionsSetup }
 
-    return define({ ...definition, setup: toCoreSetup({ kind: 'parser', meta, setup }) })
+    return define({ ...definition, setup: toCoreSetup({ kind: 'parser', meta, setup }) } as never)
   }
   if (definition.kind !== 'plugin') return define(definition)
 

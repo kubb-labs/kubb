@@ -98,14 +98,12 @@ function readPlugins({ source, parsed, config }: { source: string; parsed: Parse
 
 function readConfigView({ source, parsed, config }: { source: string; parsed: ParsedConfig; config: ObjectExpression }): ConfigView {
   const [adapter] = findCalls(parsed.program, config, extensionKinds.adapter).map(toPluginView)
-  const parsers = findCalls(parsed.program, config, extensionKinds.parser).map(toPluginView)
   const output = getOutput(config)
 
   return {
     name: getConfigName(config),
     plugins: readPlugins({ source, parsed, config }),
     ...(adapter && { adapter }),
-    ...(parsers.length ? { parsers } : {}),
     ...(!('reason' in output) && { output: pickOutput(readObjectOptions(output.object)) }),
   }
 }

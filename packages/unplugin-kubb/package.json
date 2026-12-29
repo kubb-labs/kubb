@@ -1,6 +1,6 @@
 {
   "name": "unplugin-kubb",
-  "version": "5.45.1",
+  "version": "5.45.2",
   "description": "Integration of Kubb for Vite, webpack, Rollup, Rolldown, Rspack, esbuild, Farm, Nuxt, and Astro.",
   "keywords": [
     "astro",
@@ -113,7 +113,6 @@
     "@kubb/adapter-oas": "workspace:*",
     "@kubb/ast": "workspace:*",
     "@kubb/core": "workspace:*",
-    "@kubb/parser-ts": "workspace:*",
     "@kubb/plugin-barrel": "workspace:*",
     "jiti": "^2.7.0",
     "unplugin": "^3.8.0",

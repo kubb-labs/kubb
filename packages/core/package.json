@@ -1,6 +1,6 @@
 {
   "name": "@kubb/core",
-  "version": "5.45.1",
+  "version": "5.45.2",
   "description": "Core engine for Kubb. Provides the plugin driver, file manager and build orchestration used by every Kubb plugin.",
   "keywords": [
     "code-generator",
@@ -71,7 +71,8 @@
     "@kubb/ast": "workspace:*",
     "pretty-ms": "catalog:",
     "tinyexec": "catalog:",
-    "verkit": "^0.5.0"
+    "verkit": "^0.5.0",
+    "yuku": "^0.30.2"
   },
   "devDependencies": {
     "@internals/utils": "workspace:*",

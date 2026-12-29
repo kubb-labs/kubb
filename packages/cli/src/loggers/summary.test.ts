@@ -385,11 +385,11 @@ describe('plain output', () => {
     const { hooks, blocks } = installPlain()
 
     await hooks.callHook('kubb:generation:start', { config: plainConfig('first') })
-    await hooks.callHook('kubb:error', { error: new Error('parser crashed') })
+    await hooks.callHook('kubb:error', { error: new Error('plugin crashed') })
     await hooks.callHook('kubb:generation:start', { config: plainConfig('second') })
 
     expect(blocks).toHaveLength(1)
-    expect(blocks[0]).toMatch(/^✗ kubb generate failed\nconfig: first\n\nerror \w+: parser crashed/)
+    expect(blocks[0]).toMatch(/^✗ kubb generate failed\nconfig: first\n\nerror \w+: plugin crashed/)
   })
 
   it('prints the warnings of a build after its summary, without color', async () => {

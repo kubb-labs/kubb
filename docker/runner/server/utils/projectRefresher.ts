@@ -4,7 +4,7 @@ import path from 'node:path'
 import process from 'node:process'
 
 // Extensions are the user's to update, so a new image never moves them.
-const EXTENSION = /^@kubb\/(plugin|adapter|parser)-/
+const EXTENSION = /^@kubb\/(plugin|adapter)-/
 
 type Manifest = { dependencies?: Record<string, string> }
 type Lockfile = { packages?: Record<string, { version?: string }> }
@@ -24,7 +24,7 @@ function runInherited({ command, args, cwd }: RunOptions): void {
 
 /**
  * Keeps the project folder (a managed runner's volume) on the core packages of the image it runs in.
- * Plugins, adapters, and parsers stay at the versions the project has: the user updates those from
+ * Plugins and adapters stay at the versions the project has: the user updates those from
  * Studio with `kubb update`.
  */
 class ProjectRefresher {

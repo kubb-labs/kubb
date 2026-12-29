@@ -52,7 +52,6 @@
     "@internals/utils": "workspace:*",
     "@kubb/adapter-oas": "workspace:*",
     "@kubb/core": "workspace:*",
-    "@kubb/parser-ts": "workspace:*",
     "@kubb/plugin-barrel": "workspace:*",
     "@types/node": "catalog:",
     "jiti": "^2.7.0",
@@ -61,7 +60,6 @@
   "peerDependencies": {
     "@kubb/adapter-oas": "workspace:*",
     "@kubb/core": "workspace:*",
-    "@kubb/parser-ts": "workspace:*",
     "@kubb/plugin-barrel": "workspace:*",
     "jiti": "^2.7.0",
     "yuku": "^0.30.0"

@@ -56,12 +56,12 @@ export default defineConfig(({ watch }) => ({
 }))
 ```
 
-| Field       | Type                                           | Value                                                                                                                             |
-| ----------- | ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `input`     | `string \| undefined`                          | The [`kubb generate <input>`](/docs/5.x/reference/commands/generate#arguments) argument, which overrides [`config.input`](#input) |
-| `watch`     | `boolean \| undefined`                         | `true` in [watch mode](/docs/5.x/reference/commands/generate#watch-mode)                                                          |
-| `logLevel`  | `'silent' \| 'info' \| 'verbose' \| undefined` | The current [`--log-level`](/docs/5.x/reference/commands/generate#options)                                                        |
-| `config`    | `string \| undefined`                          | The [`--config`](/docs/5.x/reference/commands/generate#options) value, or `undefined`                                             |
+| Field      | Type                                           | Value                                                                                                                             |
+| ---------- | ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `input`    | `string \| undefined`                          | The [`kubb generate <input>`](/docs/5.x/reference/commands/generate#arguments) argument, which overrides [`config.input`](#input) |
+| `watch`    | `boolean \| undefined`                         | `true` in [watch mode](/docs/5.x/reference/commands/generate#watch-mode)                                                          |
+| `logLevel` | `'silent' \| 'info' \| 'verbose' \| undefined` | The current [`--log-level`](/docs/5.x/reference/commands/generate#options)                                                        |
+| `config`   | `string \| undefined`                          | The [`--config`](/docs/5.x/reference/commands/generate#options) value, or `undefined`                                             |
 
 ### Multiple configurations (array)
 
@@ -89,9 +89,9 @@ export default defineConfig([
 | `output.clean`, `output.barrel` | `false`                                                                |      |
 | `output.format`, `output.lint`  | `false`                                                                | Yes  |
 | `output.defaultBanner`          | `'simple'`                                                             | Yes  |
+| `output.extension`              | `{ '.ts': '' }`                                                        | Yes  |
 | `plugins`                       | `pluginBarrel()`, appended when missing                                |      |
 | `adapter`                       | `adapterOas()`                                                         |      |
-| `parsers`                       | `[parserTs(), parserTsx()]`                                            |      |
 | `storage`                       | `fsStorage()`                                                          | Yes  |
 | `root`                          | The config file's folder, or the folder above `.config/` or `configs/` | Yes  |
 
@@ -195,6 +195,22 @@ Adds the `Source`, `Title`, and `OpenAPI spec version` lines, such as `Source: p
 Writes no banner.
 :::
 
+#### `output.extension`
+
+:::field{type="Record<string, string>"}
+The extension written on relative `import` and `export` specifiers. Each key is the extension of a generated file, and its value is the extension its relative specifiers get. `''` drops it. Package specifiers and file names on disk never change. Default: `{ '.ts': '' }`.
+
+| Value                     | Writes                           | Use it when                                                                                   |
+| ------------------------- | -------------------------------- | --------------------------------------------------------------------------------------------- |
+| `{ '.ts': '' }` (default) | `import { api } from './api'`    | A bundler or `moduleResolution: 'bundler'` resolves the files.                                |
+| `{ '.ts': '.js' }`        | `import { api } from './api.js'` | You compile the output to ESM JavaScript.                                                     |
+| `{ '.ts': '.ts' }`        | `import { api } from './api.ts'` | Node.js runs the `.ts` files directly, or you compile with `rewriteRelativeImportExtensions`. |
+
+One map covers every file. Add a `.tsx` key for `.tsx` files, such as `{ '.ts': '.js', '.tsx': '.js' }`. Specifiers in a file whose extension has no key lose their extension, and a relative specifier without an extension stays unchanged.
+
+The map also applies to the templates a plugin copies into the output, such as the `.kubb/` files of [`@kubb/plugin-fetch`](/extensions/kubb-labs/plugin-fetch). In a copied template, Kubb rewrites the leading `import` and `export … from` statements. A side-effect import such as `import './setup.ts'`, an import with attributes, and every statement after one of them stay as written, so the template keeps its evaluation order.
+:::
+
 ### `shared`
 
 :::field{type="{ path: string }"}
@@ -219,12 +235,6 @@ The plugins to run, in dependency order. A missing required dependency fails wit
 
 :::field{type="Adapter"}
 Turns the input into Kubb's AST. For options, such as `adapterOas({ validate: true })`, install and import `@kubb/adapter-oas`, which `kubb` does not re-export. See the [adapter options](/extensions/kubb-labs/adapter-oas/options). Default: `adapterOas()`, the [OpenAPI adapter](/extensions/kubb-labs/adapter-oas) bundled with `kubb`.
-:::
-
-### `parsers`
-
-:::field{type="Array<Parser>"}
-Turn file nodes into source text, each for the files its `match` accepts. A passed list, such as `[parserTs(), parserTsx()]` from [`@kubb/parser-ts`](/extensions/kubb-labs/parser-ts), replaces the default. Default: `[parserTs(), parserTsx()]`, bundled with `kubb`.
 :::
 
 ### `storage`

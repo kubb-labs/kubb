@@ -1,5 +1,5 @@
-import { ast, type FileNode } from '@kubb/ast'
-import { type Adapter, Hookable, type KubbHooks, type Parser } from '@kubb/core'
+import { ast } from '@kubb/ast'
+import { type Adapter, Hookable, type KubbHooks } from '@kubb/core'
 import { describe, expect, it } from 'vitest'
 import { type CodeIndexer, createCodeIndexer } from './codeIndex.ts'
 
@@ -38,14 +38,6 @@ const input = createInput({
   meta: { title: 'Pets' },
 })
 
-// A stand-in for a parser's `find`: it finds `<name> =` after `type`, so any parser shape works here.
-const parsers = [
-  {
-    match: (file: FileNode) => file.extname === '.ts',
-    find: (text: string) => [...text.matchAll(/^export type (\w+) =/gm)].map((match) => ({ name: match[1]!, offset: match.index + 'export type '.length })),
-  } as unknown as Parser,
-]
-
 const petText = ['/** Generated */', '', '/**', ' * type Pet in a comment', ' */', 'export type Pet = { id: number }'].join('\n')
 
 const petFile = (path = 'src/gen/Pet.ts') =>
@@ -60,15 +52,11 @@ const petFile = (path = 'src/gen/Pet.ts') =>
 /** Runs an indexer the way a build does: the build starts, then Kubb writes each file. */
 async function index(
   files: Array<{ file: ReturnType<typeof createFile>; source: string }>,
-  {
-    placeDeclarations = true,
-    withParsers = parsers,
-    inputFile,
-  }: { placeDeclarations?: boolean; withParsers?: Array<Parser>; inputFile?: Parameters<CodeIndexer['build']>[0]['inputFile'] } = {},
+  { placeDeclarations = true, inputFile }: { placeDeclarations?: boolean; inputFile?: Parameters<CodeIndexer['build']>[0]['inputFile'] } = {},
 ) {
   const hooks = new Hookable<KubbHooks>()
   const indexer = createCodeIndexer({ hooks, placeDeclarations, relativePath: (root, filePath) => filePath.replace(`${root}/`, '') })
-  await hooks.callHook('kubb:build:start', { config: { root: '/project', parsers: withParsers } } as unknown as KubbHooks['kubb:build:start'][0])
+  await hooks.callHook('kubb:build:start', { config: { root: '/project' } } as unknown as KubbHooks['kubb:build:start'][0])
   for (const { file, source } of files) await hooks.callHook('kubb:file:processed', { file, source } as KubbHooks['kubb:file:processed'][0])
   indexer.close()
   return indexer.build({ input, inputFile })
@@ -160,7 +148,7 @@ describe('CodeIndexer', async () => {
     expect(declaration).toMatchObject({ line: 1, column: 13 })
   })
 
-  it('keeps a declaration without a position when no parser claims the file', async () => {
+  it('keeps a declaration without a position in a file Kubb does not print as TypeScript', async () => {
     const json = createFile({
       baseName: 'pet.json',
       path: 'src/gen/pet.json',
@@ -174,16 +162,8 @@ describe('CodeIndexer', async () => {
     ])
   })
 
-  it.each([
-    ['has no find', undefined],
-    [
-      'crashes in find',
-      () => {
-        throw new Error('boom')
-      },
-    ],
-  ])('places no declaration when the parser of the file %s', async (_label, find) => {
-    const { declarations } = await index(petFiles(), { withParsers: [{ match: (file: FileNode) => file.extname === '.ts', find } as unknown as Parser] })
+  it('places no declaration when the printed text does not parse', async () => {
+    const { declarations } = await index([{ file: petFile(), source: '{ "not": typescript' }])
 
     expect(declarations).toEqual([{ name: 'Pet', pointer: '#/components/schemas/Pet', path: 'src/gen/Pet.ts' }])
   })

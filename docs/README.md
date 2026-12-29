@@ -6,7 +6,7 @@ The hand-written Kubb core docs. [kubb.dev](https://kubb.dev) renders `5.x/` at 
 | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `5.x/` | The v5 pages, one [Diátaxis](https://diataxis.fr) quadrant each: `tutorials/`, `how-to/`, `reference/`, and `introduction/` for explanation (`architecture.md` and `comparison.md`) and for `installation.md`, plus `migrate/`, `integrations/`, `ai/`, and `community/` |
 
-Docs for plugins, adapters, and parsers do not live here. Each extension ships them in its own package, in `packages/<name>/docs/` here or in [kubb-labs/plugins](https://github.com/kubb-labs/plugins). Link to an official extension as `/extensions/kubb-labs/<slug>`, such as `/extensions/kubb-labs/plugin-ts/options`. [Extension docs](5.x/reference/kit/extension-docs.md) has the full rules.
+Docs for plugins and adapters do not live here. Each extension ships them in its own package, in `packages/<name>/docs/` here or in [kubb-labs/plugins](https://github.com/kubb-labs/plugins). Link to an official extension as `/extensions/kubb-labs/<slug>`, such as `/extensions/kubb-labs/plugin-ts/options`. [Extension docs](5.x/reference/kit/extension-docs.md) has the full rules.
 
 Blog posts live in [kubb-labs/platform](https://github.com/kubb-labs/platform) under `apps/kubb.dev/content/blog/`.
 
@@ -43,7 +43,7 @@ A folder gets its title, icon and position from a `.navigation.yml` file inside 
 - Write in active voice, present tense.
 - Keep paragraphs short, 2 to 3 sentences.
 - Explain before showing code.
-- Import `defineConfig` from `kubb/config` in every config example. An example that only defines a plugin, adapter, parser, generator, or resolver imports from `kubb/kit` instead.
+- Import `defineConfig` from `kubb/config` in every config example. An example that only defines a plugin, adapter, generator, or resolver imports from `kubb/kit` instead.
 - Put each page in one Diátaxis quadrant (tutorial, how-to, reference, explanation) and link to the owner page instead of repeating its content.
 - A topic folder holds pages of one quadrant or names the quadrant per page: `migrate/` holds how-to guides only, and `introduction/` holds the explanation pages plus `installation.md`, the one how-to guide a newcomer reads first.
 
@@ -64,7 +64,7 @@ Pages render with Nuxt Content and Nuxt UI's Markdown components. Reuse the same
 | Related guides and next steps                       | `::card-group` and `:::card`            | Set `title` and `to`. Add a short description in the body when the title alone does not say what the page covers.                                                                                                      |
 | Alternative code examples                           | `::code-group`                          | Label every fence. Use `sync="package-manager"` for package manager alternatives.                                                                                                                                      |
 | Alternative workflows                               | `::tabs` and `:::tabs-item`             | Give each item a `label`. Keep required instructions outside the tabs.                                                                                                                                                 |
-| Input and output of a pipeline step                 | `::flow-diagram`                        | Set `preset` to `adapter`, `macros`, or `parsers`. The component shows the code before and after the step side by side.                                                                                                |
+| Input and output of a pipeline step                 | `::flow-diagram`                        | Set `preset` to `adapter`, `macros`, or `printing`. The component shows the code before and after the step side by side.                                                                                                |
 | File and directory structures                       | ` ```tree ` fence                       | Always use it for a file structure. Draw the tree with `├──`, `└──`, and `│`, end a directory name with `/`, and put a comment two or more spaces after a name.                                                        |
 | Examples spanning multiple files                    | `::code-tree`                           | Label code fences with their file paths.                                                                                                                                                                               |
 | Optional long code examples                         | `::code-collapse`                       | Set a descriptive `name`. Keep setup and required examples visible.                                                                                                                                                    |

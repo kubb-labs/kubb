@@ -1,4 +1,4 @@
-import { getErrorMessage, memo, read, writeRaw } from '@internals/utils'
+import { getErrorMessage, read, writeRaw } from '@internals/utils'
 import {
   type CallExpression,
   type Expression,
@@ -73,7 +73,7 @@ function validateEdit(edit: ConfigEdit): string | undefined {
   if (kind !== undefined) {
     if (typeof kind !== 'string' || !KINDS.has(kind)) return `unknown kind ${JSON.stringify(kind)}`
     const takesKind = operation === ConfigEditOperation.ADD_PLUGIN || operation === ConfigEditOperation.REMOVE_EXTENSION
-    if (takesKind && kind === extensionKinds.adapter) return `${operation} takes a plugin or a parser, since a config has one adapter`
+    if (takesKind && kind === extensionKinds.adapter) return `${operation} takes a plugin, since a config has one adapter`
     if (!isOption && !takesKind) return `${operation} edits the plugins array, so it takes no kind`
   }
 
@@ -185,7 +185,7 @@ function editOption({
   extensions: InstalledExtensions
 }): EditResult {
   const kind = edit.kind ?? extensionKinds.plugin
-  // A package can ship several factories (`parserTs`, `parserTsx`), so prefer the export its manifest names.
+  // A package can ship several factories, so prefer the export its manifest names.
   const calls = findCalls(parsed.program, config, kind).filter((entry) => entry.packageName === edit.plugin)
   const exportName = extensions.get(edit.plugin)?.manifest.export ?? toExportName(edit.plugin)
   const call = (calls.find((entry) => entry.exportName === exportName) ?? calls[0])?.call
@@ -450,17 +450,7 @@ function addImport({
 export const DEFAULT_ADAPTER = '@kubb/adapter-oas'
 
 /**
- * The parsers `defineConfig` applies when a config sets no `parsers`, by import name. Adding a parser
- * to such a config writes these too, or the new array would replace them.
- */
-const DEFAULT_PARSERS = [
-  { importName: 'parserTs', packageName: '@kubb/parser-ts' },
-  { importName: 'parserTsx', packageName: '@kubb/parser-ts' },
-] as const
-
-/**
- * Adds a plugin to `plugins`, or with `kind: 'parser'` a parser to `parsers`. Replaying the same add
- * is a no-op, while an import name taken by another package is an error.
+ * Adds a plugin to `plugins`. Replaying the same add is a no-op, while an import name taken by another package is an error.
  */
 function addPlugin({
   source,
@@ -478,17 +468,13 @@ function addPlugin({
   extensions: InstalledExtensions
 }): EditResult {
   const kind = edit.kind ?? extensionKinds.plugin
-  const isParser = kind === extensionKinds.parser
   if (!isAllowedPlugin({ packageName: edit.plugin, extensions, kind })) {
-    return {
-      reason: isParser ? `"${edit.plugin}" is not an installed Kubb parser` : `"${edit.plugin}" is not a @kubb/plugin-* package or an installed Kubb plugin`,
-    }
+    return { reason: `"${edit.plugin}" is not a @kubb/plugin-* package or an installed Kubb plugin` }
   }
 
   const importName = extensions.get(edit.plugin)?.manifest.export ?? toExportName(edit.plugin)
   if (!IDENTIFIER_PATTERN.test(importName)) return { reason: `"${importName}" is not a valid import name` }
-  // A package can ship several parsers (`parserTs` and `parserTsx`), so a parser is matched by its export too.
-  if (findCalls(parsed.program, config, kind).some((entry) => entry.packageName === edit.plugin && (!isParser || entry.exportName === importName))) {
+  if (findCalls(parsed.program, config, kind).some((entry) => entry.packageName === edit.plugin)) {
     return { source }
   }
 
@@ -497,32 +483,16 @@ function addPlugin({
 
   const key = `${kind}s`
   const array = getValue(config, key)
-  if (array ? array.type !== nodeTypes.arrayExpression : !isParser) return { reason: `${key} is not an array literal` }
-  // A config without `parsers` runs the defaults, so the new array lists them before the added parser.
-  const defaults = isParser && !array ? DEFAULT_PARSERS.filter((parser) => parser.importName !== importName) : []
+  if (array?.type !== nodeTypes.arrayExpression) return { reason: `${key} is not an array literal` }
 
-  // The missing imports by package, so `parserTs` and `parserTsx` share one line.
-  const imports = getImports(parsed.program)
-  const missing = memo.create<string, Array<string>>()
-  for (const item of [...defaults, { importName, packageName: edit.plugin }]) {
-    const from = imports.get(item.importName)?.from
-    if (from && from !== item.packageName) return { reason: `${item.importName} is already imported from ${from}` }
-    if (!from) memo(missing, item.packageName, () => []).push(item.importName)
-  }
+  const from = getImports(parsed.program).get(importName)?.from
+  if (from && from !== edit.plugin) return { reason: `${importName} is already imported from ${from}` }
 
   // The array sits below the imports, so adding to it first leaves the import lines where they are.
   const call = `${importName}(${Object.keys(options).length ? printValue(options, quote) : ''})`
-  const next =
-    array?.type === nodeTypes.arrayExpression
-      ? appendItem(source, array, call)
-      : appendItem(source, config, `parsers: [${[...defaults.map((parser) => `${parser.importName}()`), call].join(', ')}]`)
+  const next = appendItem(source, array, call)
 
-  return {
-    source: [...missing].reduceRight(
-      (current, [moduleSpecifier, importNames]) => addImport({ source: current, parsed, importNames, moduleSpecifier, quote }),
-      next,
-    ),
-  }
+  return { source: from ? next : addImport({ source: next, parsed, importNames: [importName], moduleSpecifier: edit.plugin, quote }) }
 }
 
 /** One item per line, so a call can be commented out alone. Skipped when comments sit between items. */
@@ -647,7 +617,6 @@ function removeCall({ source, parsed, config, edit }: RemoveStep): EditResult | 
   const calls = findCalls(parsed.program, config, kind).filter((entry) => entry.packageName === edit.plugin)
   if (!calls[0] || array?.type !== nodeTypes.arrayExpression) return undefined
   const elements = array.elements.filter((element) => element !== null)
-  if (kind === extensionKinds.parser && elements.length === calls.length) return { reason: `${edit.plugin} is the last parser in the parsers array` }
   return { source: removeItem(source, array, elements.indexOf(calls[0].call)) }
 }
 
@@ -661,9 +630,8 @@ function removeNext(step: RemoveStep): EditResult | undefined {
 }
 
 /**
- * Removes every call of a plugin or parser package, and the block `disable-plugin` commented out,
- * then its unused imports. Removing what the config does not hold is a no-op. Refuses to empty
- * `parsers`, since a config with no parser cannot print files.
+ * Removes every call of a plugin package, and the block `disable-plugin` commented out, then its
+ * unused imports. Removing what the config does not hold is a no-op.
  */
 function removeExtension(source: string, edit: RemoveExtensionEdit): EditResult {
   let current = source

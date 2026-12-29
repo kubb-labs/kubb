@@ -1,7 +1,7 @@
 ---
 layout: doc
-title: Kubb architecture - Adapters, AST, plugins, and parsers
-description: Follow an API spec through Kubb's pipeline, from adapter to AST, plugins, parsers, and storage, and see which extension point changes each stage.
+title: Kubb architecture - Adapters, AST, plugins, and storage
+description: Follow an API spec through Kubb's pipeline, from adapter to AST, plugins, printing, and storage, and see which extension point changes each stage.
 outline:
   - 2
   - 3
@@ -18,13 +18,13 @@ Kubb runs your spec through one pipeline, and you can replace or extend each sta
 ::architecture-pipeline
 ::
 
-| Stage                | Job                                        | Output                     |
-| -------------------- | ------------------------------------------ | -------------------------- |
-| [Adapter](#adapters) | Reads the spec and resolves references     | An `InputNode`             |
-| [AST](#ast)          | Describes schemas and operations neutrally | Schema and operation nodes |
-| [Plugins](#plugins)  | Run templates that pick files to emit      | `FileNode`s                |
-| [Parsers](#parsers)  | Print each file's nodes                    | Source code                |
-| [Storage](#storage)  | Writes the files                           | Files on disk or in memory |
+| Stage                 | Job                                        | Output                     |
+| --------------------- | ------------------------------------------ | -------------------------- |
+| [Adapter](#adapters)  | Reads the spec and resolves references     | An `InputNode`             |
+| [AST](#ast)           | Describes schemas and operations neutrally | Schema and operation nodes |
+| [Plugins](#plugins)   | Run templates that pick files to emit      | `FileNode`s                |
+| [Printing](#printing) | Prints each file's nodes                   | Source code                |
+| [Storage](#storage)   | Writes the files                           | Files on disk or in memory |
 
 For `GET /pet/{petId}`, `plugin-ts` emits the `Pet` type and `plugin-axios` a `getPetById` function that imports it, as [Generate your first client](/docs/5.x/tutorials/quickstart) shows.
 
@@ -78,7 +78,7 @@ A macro rewrites AST nodes before templates see them, for every plugin when set 
 2. Each plugin's `setup` and `kubb:plugin:setup` run once, in [plugin order](#dependencies).
 3. Kubb walks the AST once, schemas first, passing each node through every plugin's macros and `include`, `exclude`, and `override` filters.
 4. Each plugin's `Operations` templates run, then `kubb:plugin:end` fires.
-5. After `kubb:plugins:end`, parsers and storage write all files.
+5. After `kubb:plugins:end`, Kubb prints every file and storage writes it.
 6. Format, lint, and `postGenerate` run when configured.
 
 [Lifecycle hooks](/docs/5.x/reference/kit/hooks) lists every hook.
@@ -87,11 +87,11 @@ A macro rewrites AST nodes before templates see them, for every plugin when set 
 
 Kubb sorts plugins by `enforce` (`pre`, normal, `post`), then places each after its [dependencies](/docs/5.x/reference/kit/extensions#dependencies), which win over `enforce`. Ties keep their `plugins` order, and a cycle fails the build. `plugin-ts` runs before `plugin-axios`, which depends on it. `defineConfig` adds `plugin-barrel` with `enforce: 'post'`, so it runs last and sees every emitted file.
 
-## Parsers {#parsers}
+## Printing {#printing}
 
-Each `FileNode` goes to the parser that claims its extension. Without a `parsers` option, `defineConfig` adds `parserTs` (`.ts`, `.js`) and `parserTsx` (`.tsx`, `.jsx`). The TypeScript parser prints a file's banner, imports, and source nodes. See [Parsers](/docs/5.x/reference/kit/parsers).
+Kubb prints TypeScript and TSX itself. A `.ts`, `.js`, `.tsx`, or `.jsx` file gets its banner, imports, exports, and source nodes printed in that order, and [`output.extension`](/docs/5.x/reference/configuration#outputextension) sets the extension on its relative imports. Kubb writes any other file, such as JSON or Markdown, as its sources joined.
 
-::flow-diagram{preset="parsers"}
+::flow-diagram{preset="printing"}
 ::
 
 ## Storage {#storage}
@@ -115,5 +115,4 @@ Use an existing [plugin](/extensions/kind/plugins) when one fits. Otherwise, bui
 | Macro     | Tag untagged operations          | [Macros](/docs/5.x/how-to/customize#macros)             |
 | Printer   | Print `date` schemas as `Date`   | [Printers](/docs/5.x/how-to/customize#printers)         |
 | Resolver  | Move model files into a folder   | [Resolvers](/docs/5.x/how-to/customize#resolvers)       |
-| Parser    | Emit a new file type             | [Parsers](/docs/5.x/reference/kit/parsers)              |
 | Storage   | Write to a remote store          | [Storage](/docs/5.x/reference/kit/storage)              |
