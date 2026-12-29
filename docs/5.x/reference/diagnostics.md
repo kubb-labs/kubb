@@ -137,6 +137,12 @@ A URL that gets credentials or installs packages uses `http://` to another machi
 
 **Fix:** Use `https://`. `http://` works only for `localhost`, `127.0.0.1`, or `[::1]`.
 
+### KUBB_INTEGRITY_MISMATCH {#kubb-integrity-mismatch}
+
+`kubb add`, `kubb update`, or `kubb init` refuses to install an extension: the project's package registry lists another tarball hash for that version than the one the Kubb extension registry reviewed.
+
+**Fix:** Check the registry your `.npmrc` or package manager config points at. A mirror or proxy may serve a changed package.
+
 ### KUBB_INTERNAL_ERROR {#kubb-internal-error}
 
 A bug in Kubb.

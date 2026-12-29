@@ -84,7 +84,13 @@ export type ExtensionManifest = {
 
 /** What `kubb add` installs: a reviewed npm version, or a GitHub release tag and the commit it points to. */
 export type RegistryArtifact =
-  | { kind: 'npm'; package: string; version: string }
+  | {
+      kind: 'npm'
+      package: string
+      version: string
+      /** The `sha512-<base64>` integrity of the tarball the registry reviewed. Older registries leave it out. */
+      integrity?: string
+    }
   | {
       kind: 'github'
       /** The `name` in the root `package.json`, so the package installs under this name. */

@@ -215,6 +215,7 @@ describe('isRegistryEntry', () => {
 
   it('accepts a pinned entry with a valid manifest of its kind', () => {
     expect(isRegistryEntry(entry)).toBe(true)
+    expect(isRegistryEntry({ ...entry, artifact: { ...entry.artifact, integrity: `sha512-${Buffer.alloc(64).toString('base64')}` } })).toBe(true)
   })
 
   it.each([
@@ -229,6 +230,7 @@ describe('isRegistryEntry', () => {
     ['an unknown type', { ...entry, type: 'verified' }],
     ['a package name that is a flag', { ...entry, artifact: { ...entry.artifact, package: '--registry=https://evil.test' } }],
     ['a version that is not semver', { ...entry, artifact: { ...entry.artifact, version: 'latest' } }],
+    ['an integrity that is not SHA-512', { ...entry, artifact: { ...entry.artifact, integrity: 'sha1-ZXZpbA==' } }],
     ['an unknown artifact kind', { ...entry, artifact: { ...entry.artifact, kind: 'git' } }],
     ['a GitHub owner that starts with a dash', { ...entry, artifact: { ...github, owner: '-acme' } }],
     ['a GitHub repo of ..', { ...entry, artifact: { ...github, repo: '..' } }],

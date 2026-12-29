@@ -321,6 +321,13 @@ const diagnosticCatalog = {
     cause: 'A URL that Kubb sends credentials to or installs packages from uses plain `http://` on a host that is not this machine, or has no usable hostname.',
     fix: 'Use an `https://` URL. Plain `http://` works only for `localhost`, `127.0.0.1`, or `[::1]`.',
   },
+  integrityMismatch: {
+    code: 'KUBB_INTEGRITY_MISMATCH',
+    title: 'Integrity mismatch',
+    cause:
+      'The package registry the project installs from lists another tarball hash for an extension version than the one the Kubb extension registry reviewed. A mirror or proxy may serve a changed package.',
+    fix: 'Check the registry in `.npmrc` or the package manager config. Install the extension from a registry that serves the reviewed tarball, or ask the mirror owner why the hash differs.',
+  },
   registryFailed: {
     code: 'KUBB_REGISTRY_FAILED',
     title: 'Registry failed',

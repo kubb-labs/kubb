@@ -195,7 +195,12 @@ const version = z.string().check(z.refine((value) => isValid(value)))
 
 // No field can reach a package manager as a flag or path, and a GitHub tag names the version.
 const artifact = z.discriminatedUnion('kind', [
-  z.looseObject({ kind: z.literal('npm'), package: packageNameSchema, version }),
+  z.looseObject({
+    kind: z.literal('npm'),
+    package: packageNameSchema,
+    version,
+    integrity: z.optional(z.string().check(z.regex(/^sha512-[A-Za-z0-9+/]+={0,2}$/))),
+  }),
   z
     .looseObject({
       kind: z.literal('github'),

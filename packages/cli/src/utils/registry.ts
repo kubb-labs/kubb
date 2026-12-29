@@ -172,6 +172,37 @@ export async function fetchRegistryIndex({ registry }: { registry: string }): Pr
   return index.extensions.filter(isRegistryEntry)
 }
 
+/**
+ * Checks each npm artifact against the integrity the project's registry lists for it, before the
+ * package manager installs it. Throws `KUBB_INTEGRITY_MISMATCH` when a hash differs, so a mirror
+ * cannot serve another tarball than the reviewed one; the package manager then checks the download
+ * against the same hash. Skips an artifact without `integrity`, which an older registry leaves out,
+ * and returns the specs whose hash could not be read, so the caller can warn.
+ */
+export async function verifyIntegrity({
+  artifacts,
+  lookup,
+}: {
+  artifacts: Array<RegistryArtifact>
+  /** Reads the hash from the project's registry, such as `PackageManager.integrity`. */
+  lookup: (spec: string) => Promise<string | undefined>
+}): Promise<{ unverified: Array<string> }> {
+  const pinned = artifacts.flatMap((artifact) =>
+    artifact.kind === 'npm' && typeof artifact.integrity === 'string' ? [{ spec: installSpec(artifact), integrity: artifact.integrity }] : [],
+  )
+  const listed = await Promise.all(pinned.map(({ spec }) => lookup(spec)))
+  const mismatch = pinned.find(({ integrity }, index) => listed[index] !== undefined && listed[index] !== integrity)
+  if (mismatch)
+    throw new Diagnostics.Error({
+      code: Diagnostics.code.integrityMismatch,
+      severity: 'error',
+      message: `The package registry lists another tarball for ${mismatch.spec} than the one the Kubb extension registry reviewed, so it was not installed.`,
+      help: 'Check the registry in your `.npmrc` or package manager config. A mirror or proxy may serve a changed package.',
+    })
+
+  return { unverified: pinned.filter((_, index) => listed[index] === undefined).map(({ spec }) => spec) }
+}
+
 /** What the package manager installs: `<package>@<version>`, or a GitHub release's commit, so the install cannot move with the tag. */
 export function installSpec(artifact: RegistryArtifact): string {
   return artifact.kind === 'github' ? `github:${artifact.owner}/${artifact.repo}#${artifact.commit}` : `${artifact.package}@${artifact.version}`

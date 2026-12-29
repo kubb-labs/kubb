@@ -1,6 +1,6 @@
 import { Diagnostics, Harness, isRegistryEntry } from '@kubb/core'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { extensionOption, fetchRegistryIndex, inDependencyOrder, isOutdated, registryUrl, summarize, toRegistryId } from './registry.ts'
+import { extensionOption, fetchRegistryIndex, inDependencyOrder, isOutdated, registryUrl, summarize, toRegistryId, verifyIntegrity } from './registry.ts'
 import { registryEntry } from '../__tests__/registryFixture.ts'
 
 afterEach(() => {
@@ -120,5 +120,32 @@ describe('fetchRegistryIndex', () => {
     using _fetch = vi.spyOn(Harness.prototype, 'fetch').mockRejectedValue(refusal)
 
     await expect(fetchRegistryIndex({ registry: 'https://example.test' })).rejects.toBe(refusal)
+  })
+})
+
+describe('verifyIntegrity', () => {
+  const hash = (fill: number) => `sha512-${Buffer.alloc(64, fill).toString('base64')}`
+  const zod = { kind: 'npm' as const, package: '@kubb/plugin-zod', version: '5.4.4', integrity: hash(1) }
+
+  it('passes when the project registry lists the pinned hash', async () => {
+    await expect(verifyIntegrity({ artifacts: [zod], lookup: async () => hash(1) })).resolves.toStrictEqual({ unverified: [] })
+  })
+
+  it('refuses a version whose hash differs', async () => {
+    const error = await verifyIntegrity({ artifacts: [zod], lookup: async () => hash(2) }).catch((caught: unknown) => caught)
+
+    expect(Diagnostics.from(error)).toMatchObject({ code: Diagnostics.code.integrityMismatch, message: expect.stringContaining('@kubb/plugin-zod@5.4.4') })
+  })
+
+  it('returns the versions whose hash could not be read', async () => {
+    await expect(verifyIntegrity({ artifacts: [zod], lookup: async () => undefined })).resolves.toStrictEqual({ unverified: ['@kubb/plugin-zod@5.4.4'] })
+  })
+
+  it('skips pins without a hash and GitHub pins, without a lookup', async () => {
+    const lookup = vi.fn(async () => hash(2))
+    const github = { kind: 'github' as const, package: '@acme/x', version: '1.0.0', owner: 'acme', repo: 'x', tag: 'v1.0.0', commit: '0'.repeat(40) }
+
+    await expect(verifyIntegrity({ artifacts: [{ ...zod, integrity: undefined }, github], lookup })).resolves.toStrictEqual({ unverified: [] })
+    expect(lookup).not.toHaveBeenCalled()
   })
 })

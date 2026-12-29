@@ -3,15 +3,27 @@ import * as clack from '@clack/prompts'
 import type { ConfigEditOutcome } from '@internals/shared'
 import { getErrorMessage, pascalCase } from '@internals/utils'
 import { Diagnostics } from '@kubb/core'
-import type { RegistryEntry } from '@kubb/core'
+import type { RegistryArtifact, RegistryEntry } from '@kubb/core'
 import { withCommandRun } from '../ui/commandRun.ts'
 import { isInteractiveRun, logIntro } from '../ui/intro.ts'
-import { logError } from '../ui/log.ts'
+import { logError, logWarn } from '../ui/log.ts'
 import { createSummary } from '../ui/summary.ts'
 import type { Summary } from '../ui/summary.ts'
 import { exitCode, exitCodeOf } from '../utils/exitCode.ts'
 import { groupedPicker } from '../ui/groupedPicker.ts'
-import { byShortId, closestIds, extensionOption, isCommunityId, isRegistryMatch, searchWords, summarize, toRegistryId, toShortId } from '../utils/registry.ts'
+import {
+  byShortId,
+  closestIds,
+  extensionOption,
+  isCommunityId,
+  isRegistryMatch,
+  searchWords,
+  summarize,
+  toRegistryId,
+  toShortId,
+  verifyIntegrity,
+} from '../utils/registry.ts'
+import type { PackageManager } from '../packageManager/packageManager.ts'
 
 /**
  * How one id ended: `canceled` stops the run, and a dry run hands on the config source it planned, since it wrote
@@ -181,4 +193,14 @@ export function failedEdit(outcomes: Array<ConfigEditOutcome>): string | undefin
   const failed = outcomes.find((outcome) => !outcome.applied)
 
   return failed && (failed.reason ?? 'the config file was not changed')
+}
+
+/**
+ * Checks the extensions about to be installed against the tarball hashes the Kubb registry reviewed.
+ * Throws `KUBB_INTEGRITY_MISMATCH` when the project's package registry lists another hash, and warns
+ * for each version whose hash it could not read, which then installs without the check.
+ */
+export async function checkTarballs({ packageManager, artifacts }: { packageManager: PackageManager; artifacts: Array<RegistryArtifact> }): Promise<void> {
+  const { unverified } = await verifyIntegrity({ artifacts, lookup: (spec) => packageManager.integrity(spec) })
+  for (const spec of unverified) logWarn(`Could not read the tarball hash of ${spec} from the package registry, so it installs without the integrity check.`)
 }

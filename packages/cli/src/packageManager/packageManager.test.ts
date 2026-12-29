@@ -99,3 +99,36 @@ describe('createPackageManager', () => {
     expect(await createPackageManager({ cwd: project, searchParents: true })).toMatchObject({ name: 'pnpm', cwd: project })
   })
 })
+
+describe('PackageManager.integrity', () => {
+  const integrity = `sha512-${Buffer.alloc(64, 1).toString('base64')}`
+  const output = (exitCode: number, stdout: string) => Promise.resolve({ exitCode, stdout, stderr: '' }) as unknown as ReturnType<typeof x>
+
+  it.each([
+    { agent: 'npm', args: ['view', 'zod@4.0.0', 'dist.integrity'], stdout: `${integrity}\n` },
+    { agent: 'pnpm', args: ['view', 'zod@4.0.0', 'dist.integrity'], stdout: `${integrity}\n` },
+    { agent: 'bun', args: ['info', 'zod@4.0.0', 'dist.integrity'], stdout: `${integrity}\n` },
+    { agent: 'yarn', args: ['info', 'zod@4.0.0', 'dist.integrity', '--json'], stdout: JSON.stringify({ type: 'inspect', data: integrity }) },
+    { agent: 'yarn@berry', args: ['npm', 'info', 'zod@4.0.0', '--fields', 'dist', '--json'], stdout: JSON.stringify({ name: 'zod', dist: { integrity } }) },
+  ] as const)('reads the hash with $agent', async ({ agent, args, stdout }) => {
+    vi.mocked(x).mockReturnValueOnce(output(0, stdout))
+    const packageManager = new PackageManager({ name: agent.startsWith('yarn') ? 'yarn' : (agent as 'npm' | 'pnpm' | 'bun'), agent, cwd: '/repo' })
+
+    await expect(packageManager.integrity('zod@4.0.0')).resolves.toBe(integrity)
+    expect(x).toHaveBeenLastCalledWith(agent.startsWith('yarn') ? 'yarn' : agent, args, expect.objectContaining({ throwOnError: false }))
+  })
+
+  it.each([
+    ['a failed command', output(1, integrity)],
+    ['a SHA-1 hash', output(0, 'sha1-ZXZpbA==')],
+    ['no output', output(0, '')],
+  ])('returns undefined for %s', async (_label, result) => {
+    vi.mocked(x).mockReturnValueOnce(result)
+    await expect(pnpm.integrity('zod@4.0.0')).resolves.toBeUndefined()
+  })
+
+  it('returns undefined when yarn prints no JSON', async () => {
+    vi.mocked(x).mockReturnValueOnce(output(0, 'not json'))
+    await expect(new PackageManager({ name: 'yarn', cwd: '/repo' }).integrity('zod@4.0.0')).resolves.toBeUndefined()
+  })
+})

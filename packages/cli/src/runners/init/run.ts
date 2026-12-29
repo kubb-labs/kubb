@@ -12,6 +12,7 @@ import { isInteractiveRun, logIntro, logOutro } from '../../ui/intro.ts'
 import { logBlock, logError, logStep, logWarn } from '../../ui/log.ts'
 import { withSpinner } from '../../ui/spinner.ts'
 import { fetchRegistryIndex, incompatibility, installSpec, registryUrl } from '../../utils/registry.ts'
+import { checkTarballs } from '../extensionCommand.ts'
 import { exitCodeOf } from '../../utils/exitCode.ts'
 import { createInstaller } from '../../packageManager/installer.ts'
 import { createPackageManager, type PackageManager } from '../../packageManager/packageManager.ts'
@@ -295,6 +296,7 @@ export async function run({ yes, input: inputFlag, output: outputFlag, plugins: 
     // Install `kubb` at the running CLI's version and each plugin at the version the registry pins
     const packagesToInstall = [`${KUBB_PACKAGE_NAME}@${version}`, ...choices.plugins.map((entry) => installSpec(entry.artifact))]
     const packageNames = [KUBB_PACKAGE_NAME, ...choices.plugins.map((entry) => entry.artifact.package)]
+    if (!dryRun.enabled) await checkTarballs({ packageManager, artifacts: choices.plugins.map((entry) => entry.artifact) })
     const installer = createInstaller({ packageManager, dryRun, plain: yes })
     await installer.install({ packages: packagesToInstall, names: yes ? packageNames.join(' ') : pluralize(packagesToInstall.length, 'package') })
     const runtimeLibraries = runtime ?? runtimeOf(choices.plugins)

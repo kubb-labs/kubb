@@ -24,6 +24,7 @@ import {
   toShortId,
 } from '../../utils/registry.ts'
 import { exitCode, exitCodeOf } from '../../utils/exitCode.ts'
+import { checkTarballs } from '../extensionCommand.ts'
 import { createInstaller } from '../../packageManager/installer.ts'
 import { createPackageManager } from '../../packageManager/packageManager.ts'
 import { installRuntimeDependencies, missingRuntimeDependencies, toRuntimeSpecs } from '../runtimeDependencies.ts'
@@ -167,7 +168,9 @@ export async function run({ ids, dryRun, yes }: UpdateOptions): Promise<void> {
       return
     }
 
-    const installer = createInstaller({ packageManager: await createPackageManager({ cwd }) })
+    const packageManager = await createPackageManager({ cwd })
+    await checkTarballs({ packageManager, artifacts: selected.map(({ artifact }) => artifact) })
+    const installer = createInstaller({ packageManager })
     const names = selected.map(({ artifact }) => artifact.package).join(', ')
     await installer.install({ packages: selected.map(({ artifact }) => installSpec(artifact)), names })
     installedPackages.push(...selected.map((entry) => entry.artifact.package))

@@ -38,6 +38,20 @@ const initCommands: Record<PackageManagerName, ReadonlyArray<string>> = { npm: [
 
 const OUTPUT_LINES = 20
 const RUN_TIMEOUT_MS = 5 * 60_000
+const INFO_TIMEOUT_MS = 60_000
+const INTEGRITY_PATTERN = /^sha512-[A-Za-z0-9+/]+={0,2}$/
+
+/**
+ * The command that prints one version's `dist.integrity` from the project's registry, and how to read
+ * it from the output. Each package manager reads its own registry and credentials, so Kubb never
+ * reads `.npmrc`.
+ */
+function integrityCommand(agent: Agent, spec: string): { args: Array<string>; read: (stdout: string) => unknown } {
+  if (agent === 'yarn@berry') return { args: ['npm', 'info', spec, '--fields', 'dist', '--json'], read: (stdout) => JSON.parse(stdout).dist?.integrity }
+  if (agent === 'yarn') return { args: ['info', spec, 'dist.integrity', '--json'], read: (stdout) => JSON.parse(stdout).data }
+  if (agent === 'bun') return { args: ['info', spec, 'dist.integrity'], read: (stdout) => stdout.trim() }
+  return { args: ['view', spec, 'dist.integrity'], read: (stdout) => stdout.trim() }
+}
 
 /**
  * A project's package manager, with the commands every Kubb command shares: install, uninstall,
@@ -73,6 +87,27 @@ export class PackageManager {
    */
   async install(options: InstallOptions): Promise<void> {
     await this.#run('add', this.#addArgs(options), options.onLine)
+  }
+
+  /**
+   * The `sha512-<base64>` integrity the project's registry lists for `spec`, such as
+   * `@kubb/plugin-zod@5.4.8`, read with the package manager's own info command. `undefined` when the
+   * command fails, times out, or prints no SHA-512 integrity.
+   */
+  async integrity(spec: string): Promise<string | undefined> {
+    const { args, read } = integrityCommand(this.agent, spec)
+    const result = await x(this.name, args, {
+      nodeOptions: { cwd: this.cwd, stdio: ['ignore', 'pipe', 'pipe'] },
+      timeout: INFO_TIMEOUT_MS,
+      throwOnError: false,
+    })
+    if (result.exitCode !== 0) return undefined
+    try {
+      const integrity = read(result.stdout)
+      return typeof integrity === 'string' && INTEGRITY_PATTERN.test(integrity) ? integrity : undefined
+    } catch {
+      return undefined
+    }
   }
 
   uninstall({ packages, onLine }: { packages: Array<string>; onLine?: (line: string) => void }): Promise<void> {
