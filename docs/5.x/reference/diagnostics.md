@@ -49,7 +49,7 @@ The adapter crashed while parsing the input. Errors it reports on purpose keep t
 
 ### KUBB_BARREL_DUPLICATE_EXPORT {#kubb-barrel-duplicate-export}
 
-Two files in one barrel folder export the same name. The barrel keeps the first, and the run fails. A type and a value may share a name.
+Two files in one barrel folder export the same name. The barrel keeps the first, and the run fails. A type and a value in one file may share a name.
 
 **Fix:** Rename one, change the [resolver](/docs/5.x/reference/plugin-options#resolver), or split the output folders.
 

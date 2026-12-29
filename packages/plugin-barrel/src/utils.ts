@@ -54,7 +54,7 @@ function getExportNames({ item, dirPath, ctx }: { item: ast.ExportNode; dirPath:
   const barrel = ctx.barrelFiles.get(itemPath)
   if (barrel) return barrel.exports.flatMap((item) => getExportNames({ item, dirPath: posix.dirname(barrel.path), ctx }))
 
-  return ctx.sourceFiles.get(itemPath)?.sources.flatMap((source) => source.name || []) ?? []
+  return [...new Set(ctx.sourceFiles.get(itemPath)?.sources.flatMap((source) => source.name || []))]
 }
 
 /**
@@ -106,12 +106,16 @@ const leafNamesCache = memo.create<ast.FileNode, LeafNames>({ weak: true })
 
 function getLeafNames(sourceFile: ast.FileNode): LeafNames {
   const { sources } = sourceFile
-  return memo(leafNamesCache, sourceFile, () => ({
-    hasSources: sources.length > 0,
-    hasExported: sources.some(isExported),
-    valueNames: exportedNames(sources, 'value'),
-    typeNames: exportedNames(sources, 'type'),
-  }))
+  return memo(leafNamesCache, sourceFile, () => {
+    const valueNames = exportedNames(sources, 'value')
+    return {
+      hasSources: sources.length > 0,
+      hasExported: sources.some(isExported),
+      valueNames,
+      // Re-exporting a value also re-exports the type of the same name.
+      typeNames: exportedNames(sources, 'type').filter((name) => !valueNames.includes(name)),
+    }
+  })
 }
 
 // A default export can't be re-exported by name.

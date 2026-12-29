@@ -67,6 +67,19 @@ describe('getBarrelFiles', () => {
     expect(diagnostics).toMatchObject([{ code: Diagnostics.code.barrelDuplicateExport, severity: 'error' }])
   })
 
+  it.each(['named', 'all'] as const)('lists a value and a type of the same name in one file once with type %s', (barrelType) => {
+    const diagnostics: Array<Diagnostic> = []
+    const file = makeFile(`${ROOT}/pet.ts`, ['petSchema'])
+    file.sources.push(...makeFile(`${ROOT}/pet.ts`, ['petSchema'], true).sources)
+    const barrels = Diagnostics.scope(
+      (diagnostic) => diagnostics.push(diagnostic),
+      () => [...getBarrelFiles({ index: buildBarrelIndex({ outputPath: ROOT, files: [file] }), barrelType })],
+    )
+
+    expect(barrels[0]?.exports).toHaveLength(1)
+    expect(diagnostics).toHaveLength(0)
+  })
+
   it('reports a collision once across related barrels', () => {
     const diagnostics: Array<Diagnostic> = []
     const index = buildBarrelIndex({ outputPath: ROOT, files: [makeFile(`${ROOT}/pets/a.ts`, ['Pet']), makeFile(`${ROOT}/pets/b.ts`, ['Pet'])] })
