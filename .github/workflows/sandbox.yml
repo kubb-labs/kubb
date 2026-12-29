@@ -83,7 +83,7 @@ jobs:
         run: echo "::warning title=Sandbox not uploaded::Set the SANDBOX_S3_BUCKET repository variable. sandbox/README.md lists the rest."
 
       - name: Upload
-        if: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && github.repository == 'kubb-labs/kubb' && vars.SANDBOX_S3_BUCKET != '' }}
+        if: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/v5' && github.repository == 'kubb-labs/kubb' && vars.SANDBOX_S3_BUCKET != '' }}
         working-directory: ${{ runner.temp }}/sandbox
         env:
           FOLDER: ${{ steps.version.outputs.version }}

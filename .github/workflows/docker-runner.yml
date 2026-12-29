@@ -3,9 +3,7 @@ name: Build and Publish Runner Docker Image
 on:
   push:
     branches:
-      - main
-      - alpha
-      - beta
+      - v5
     paths: &paths
       - 'docker/runner/Dockerfile'
       - 'docker/runner/package.json'
@@ -137,7 +135,7 @@ jobs:
           tags: |
             type=ref,event=branch
             type=sha,prefix={{branch}}-
-            type=raw,value=latest,enable={{is_default_branch}}
+            type=raw,value=latest
             type=raw,value=${{ env.TAG }},enable=${{ github.event_name == 'workflow_dispatch' }}
 
       - name: Build and push Docker image
