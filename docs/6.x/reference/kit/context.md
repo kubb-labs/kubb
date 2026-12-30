@@ -20,22 +20,24 @@ Kubb passes the build to plugin code as `ctx`: the config, the other plugins and
 | Code                                                                       | `ctx`                                                                     |
 | -------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
 | `setup`, as second argument                                                | The [setup context](/docs/6.x/reference/kit/plugins#setup-context)        |
-| [`finalize`](/docs/6.x/reference/kit/plugins#finalize), as second argument | The visit context                                                         |
+| [`finalize`](/docs/6.x/reference/kit/plugins#finalize), as second argument | The [template context](/docs/6.x/reference/kit/templates#templatecontext) |
 | Template `render`                                                          | The [template context](/docs/6.x/reference/kit/templates#templatecontext) |
-| The [printer factory](/docs/6.x/reference/kit/plugins#printer)             | The printer context                                                       |
+| The [printer factory](/docs/6.x/reference/kit/plugins#printer)             | The template context without `printer`                                    |
 
-A plugin has one visit context per build, with these members:
+After `setup`, a plugin has one context per build, the `TemplateContext`, with these members:
 
-| About       | Members                                                          |
-| ----------- | ---------------------------------------------------------------- |
-| Build       | `config`, `root`, `adapter`, `signal`, `memo`                    |
-| Input       | `meta`, `schemas`, `operations`                                  |
-| Plugins     | `plugin`, `plugins`, `getPlugin`, `requirePlugin`, `getResolver` |
-| Files       | `getFile`                                                        |
-| Diagnostics | `info`, `warn`, `error`                                          |
+| About       | Members                                                                  |
+| ----------- | ------------------------------------------------------------------------ |
+| Build       | `config`, `root`, `adapter`, `signal`, `memo`                            |
+| Input       | `meta`, `schemas`, `operations`                                          |
+| Plugins     | `plugin`, `plugins`, `getPlugin`, `requirePlugin`, `getResolver`, `from` |
+| Own plugin  | `resolver`, `options`, `printer`                                         |
+| Files       | `getFile`, `file`                                                        |
+| Diagnostics | `info`, `warn`, `error`                                                  |
 
-- The printer context adds `resolver`, per-node `options`, and `from`.
-- The template context adds `printer` and `file` to the printer context.
+- In `render`, `options` has the `override` rules of the node applied. In `finalize`, `options` are the plugin's options before those rules.
+- `finalize` gets the `FinalizeContext`. It is the `TemplateContext` with an `adapter` that can be `null`.
+- The printer factory gets the `PrinterContext`. It is the `TemplateContext` without `printer`.
 
 [`TemplateContext`](/docs/6.x/reference/kit/templates#templatecontext) describes each member.
 
@@ -47,9 +49,9 @@ A plugin has one visit context per build, with these members:
 A helper that reads the build takes `ctx`. Type only the members it uses, so every context that has them fits:
 
 ```typescript [typeName.ts]
-import type { ast, KitVisitContext } from 'kubb/kit'
+import type { ast, TemplateContext } from 'kubb/kit'
 
-type Options = { ctx: Pick<KitVisitContext, 'getResolver'>; node: ast.SchemaNode }
+type Options = { ctx: Pick<TemplateContext, 'getResolver'>; node: ast.SchemaNode }
 
 export function typeName({ ctx, node }: Options): string {
   return ctx.getResolver('plugin-ts').name(node.name ?? '')

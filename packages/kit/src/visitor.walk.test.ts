@@ -3,11 +3,10 @@ import type { Macro } from '@kubb/ast'
 import { type Config, type Plugin } from '@kubb/core'
 import { createMockedAdapter, Driver } from '@kubb/core/mocks'
 import { describe, expect, it, test, vi } from 'vitest'
-import { readResolver } from './resolver/registry.ts'
 import { defineExtension } from './extension.ts'
-import { Resolver } from './resolver/resolver.ts'
-import type { PluginParts } from './setup.ts'
-import type { Template, TemplateContext } from './types.ts'
+import { Resolver } from '@kubb/core'
+import type { PluginParts } from '@kubb/core'
+import type { Template, TemplateContext } from '@kubb/core'
 
 type TestPlugin = { name: string; options?: object; parts?: Partial<PluginParts> }
 
@@ -247,7 +246,7 @@ describe('Driver template rendering', () => {
     await sharedDriver.run()
 
     const file = (pluginName: string, name: string) =>
-      readResolver({ name: pluginName, ctx: sharedDriver }).file({
+      sharedDriver.getResolver(pluginName).file({
         name,
         extname: '.ts',
         root: '/project/gen/animals',

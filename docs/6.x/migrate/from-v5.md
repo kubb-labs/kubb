@@ -424,7 +424,7 @@ In the same file, Kubb v6 also ignores `media`, and `compatibility` takes only s
 | `this` in `setup`, `render`, and the printer factory      | [`ctx`](/docs/6.x/reference/kit/context). v5 shows no warning, so search for `this.`         |
 | `useKubb`, `useConfig`, `useOptions`                      | `ctx`                                                                                        |
 | A resolver another plugin kept in `ctx.memo`              | `ctx.getResolver(name)`                                                                      |
-| The types `PluginVisitContext` and `PluginVisitHooks`     | `KitVisitContext`                                                                            |
+| The types `PluginVisitContext` and `PluginVisitHooks`     | `TemplateContext`, or `FinalizeContext` in `finalize`                                        |
 | The paths of `@kubb/ast`, such as `@kubb/ast/http`        | The same name on `ast` from `kubb/kit`, such as `ast.http`                                   |
 | `isAggregation` in a `banner` or `footer` function        | Nothing. It was always `false`.                                                              |
 
@@ -440,8 +440,11 @@ In the same file, Kubb v6 also ignores `media`, and `compatibility` takes only s
 
 :::accordion-item{label="Plugins built on @kubb/core without kubb/kit"}
 
-- Return `{ options, files, visitor, finalize }` from `setup`. Any other key fails.
-- Kubb calls `visitor.start(ctx)`, `visitor.visit(node, ctx)` for every schema and operation, then `visitor.end(ctx)`.
+- `defineExtension` from `@kubb/core` takes the same `setup` as the one from `kubb/kit`. Return the [parts](/docs/6.x/reference/kit/plugins#plugin-parts) from `setup`. Any other key fails.
+- `visitor` is no longer a part. Move `visitor.visit` to [templates](/docs/6.x/reference/kit/templates) with `kind: 'Schema'` or `kind: 'Operation'`, and `visitor.end` to a template with `kind: 'Operations'`.
+- A template of such a plugin returns `FileNode`s. To return JSX, define the plugin with `kubb/kit`, or set `renderer` on the definition.
+- `@kubb/core` exports `Resolver`, `createResolver`, `PluginParts`, `Template`, and `TemplateContext`. `kubb/kit` exports them too.
+- The types `PluginSetupResult`, `PluginVisitor`, `PluginVisitNode`, and `PluginVisitContext` are removed. Use `PluginParts`, `Template`, `TemplateNode`, and `TemplateContext`.
 
 :::
 

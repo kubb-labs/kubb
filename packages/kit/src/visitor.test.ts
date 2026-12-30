@@ -4,13 +4,11 @@ import { createMockedAdapter, Driver } from '@kubb/core/mocks'
 import { describe, expect, it, vi } from 'vitest'
 import { Code, File, Schema } from '@kubb/renderer-jsx'
 import { jsx } from '@kubb/renderer-jsx/jsx-runtime'
-import { pluginRecords } from './record.ts'
-import { readResolver } from './resolver/registry.ts'
 import { definePrinter } from './printer.ts'
 import { defineTemplate } from './template.ts'
 import { defineExtension } from './extension.ts'
-import { Resolver } from './resolver/resolver.ts'
-import type { PrinterContext } from './types.ts'
+import { Resolver } from '@kubb/core'
+import type { PrinterContext } from '@kubb/core'
 
 const ref = (name: string) => ast.factory.createSchema({ type: 'ref', name, ref: `#/components/schemas/${name}` })
 
@@ -96,9 +94,9 @@ describe('createVisitor', () => {
   it('gives a plugin that is not defined with kit one default resolver', async () => {
     const { driver } = await build([{ meta: { name: 'plugin-core' } }])
 
-    expect(pluginRecords(driver.memo).has('plugin-core')).toBe(false)
-    expect(readResolver({ name: 'plugin-core', ctx: driver }).name('Pet')).toBe('pet')
-    expect(readResolver({ name: 'plugin-core', ctx: driver })).toBe(readResolver({ name: 'plugin-core', ctx: driver }))
+    expect(driver.plugins.get('plugin-core')?.templates).toStrictEqual([])
+    expect(driver.getResolver('plugin-core').name('Pet')).toBe('pet')
+    expect(driver.getResolver('plugin-core')).toBe(driver.getResolver('plugin-core'))
   })
 
   it('runs macros, the resolver and every template kind', async () => {
@@ -291,7 +289,7 @@ describe('createVisitor', () => {
 
     const { driver } = await build([plugin], { tags })
 
-    expect(setTags.mock.contexts).toContain(readResolver({ name: 'plugin-tags', ctx: driver }))
+    expect(setTags.mock.contexts).toContain(driver.getResolver('plugin-tags'))
     expect(setTags).toHaveBeenCalledWith(tags)
     setTags.mockRestore()
   })

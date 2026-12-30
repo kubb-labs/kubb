@@ -1,12 +1,17 @@
 import path from 'node:path'
 import type { LiteralUnion, PossiblePromise } from '@internals/utils'
-import type { FileNode, HttpMethod, InputMeta, OperationNode, SchemaNode, UserFileNode } from '@kubb/ast'
+import type { FileNode, HttpMethod, InputMeta, Macro, OperationNode, OperationsNode, SchemaNode } from '@kubb/ast'
 import type { Adapter } from './adapter.ts'
 import type { ProblemDiagnostic } from './diagnostics.ts'
 import type { ExtensionDependencies, ExtensionDependencyRecord, ExtensionFactory, ExtensionMeta, ExtensionNamed } from './extension.ts'
 import { Diagnostics } from './diagnostics.ts'
 import type { Memo } from './memo.ts'
 import type { Config } from './types.ts'
+import type { FileOptions, FileTarget } from './file.ts'
+import type { From, SourceOptions, SourceResolver } from './from.ts'
+import type { Resolver } from './resolver/resolver.ts'
+import type { PluginParts } from './setup.ts'
+import type { WalkState } from './templates.ts'
 
 /**
  * A plugin name as accepted by `getPlugin`/`requirePlugin`/`getResolver`. Registered names from
@@ -383,34 +388,64 @@ export interface ResolvedPluginOptions<TResolvedOptions> {
   group: Group | null
 }
 
+/**
+ * The type of a plugin: its name, its options, and the resolver and printer its templates receive.
+ *
+ * @example
+ * `export type PluginTs = PluginType<'plugin-ts', Options, ResolvedOptions, ResolverTs, PrinterTs>`
+ */
 export type PluginType<
-  /**
-   * Unique plugin name.
-   */
+  /** Unique plugin name. */
   TName extends string = string,
-  /**
-   * User-facing plugin options.
-   */
+  /** User-facing plugin options. */
   TOptions extends object = object,
-  /**
-   * Plugin options after defaults are applied.
-   */
+  /** Plugin options after defaults are applied. */
   TResolvedOptions extends object = TOptions,
+  /** Resolver that templates receive as `ctx.resolver`, the `resolver` that `setup` returns. Define it with `createResolver`. */
+  TResolver = Resolver,
+  /** Printer that templates receive as `ctx.printer`, built by the `printer` that `setup` returns. */
+  TPrinter = unknown,
 > = {
   name: TName
   options: TOptions
   resolvedOptions: TResolvedOptions
+  resolver: TResolver
+  printer?: TPrinter
 }
 
+// A plugin type whose resolver is not typed gets the default resolver.
+export type ResolverOf<T> = T extends { resolver: infer TResolver } ? (unknown extends TResolver ? Resolver : TResolver) : Resolver
+
 /**
- * What the `setup` of a plugin gets as its second argument. It only reads. A plugin sets its options, files,
- * visitor and `finalize` by returning a {@link PluginSetupResult}.
+ * A name in `Kubb.ProvideRegistry`, such as `'types'`. A plugin adds its own name to the registry.
+ *
+ * @example
+ * ```ts
+ * declare global {
+ *   namespace Kubb {
+ *     interface ProvideRegistry {
+ *       types: ResolverTs
+ *     }
+ *   }
+ * }
+ * ```
+ */
+export type ProvideName = keyof Kubb.ProvideRegistry
+
+/**
+ * The resolver a plugin name or a provided name reads.
+ */
+export type ResolverFor<TName> = TName extends ProvideName ? Extract<Kubb.ProvideRegistry[TName], Resolver> : ResolverOf<ResolvePluginOptions<TName>>
+
+/**
+ * What the `setup` of a plugin gets as its second argument. It only reads. A plugin sets its options, resolver,
+ * templates and `finalize` by returning {@link PluginParts}.
  */
 export type KubbPluginSetupContext<TFactory extends PluginType = PluginType> = {
   /** Returns a plugin this one needs, or fails the run with `KUBB_PLUGIN_NOT_FOUND` when the config lacks it. */
   requirePlugin<TName extends PluginName>(name: TName): Plugin<ResolvePluginOptions<TName>>
   /**
-   * Returns a value computed once per build and shared by every plugin, like `ctx.memo` in a generator.
+   * Returns a value computed once per build and shared by every plugin, like `ctx.memo` in a template.
    */
   memo: Memo
   /**
@@ -432,11 +467,21 @@ export type KubbPluginSetupContext<TFactory extends PluginType = PluginType> = {
   options: TFactory['options']
 }
 
+type Report = (message: string, options?: Partial<Pick<ProblemDiagnostic, 'code' | 'help' | 'location'>>) => void
+
 /**
- * Context the driver passes to a plugin's visitor for the whole walk, and to its `finalize`.
- * `@kubb/kit` adds the resolver and per-node options on top of it for templates.
+ * The one context a plugin gets after `setup`: the second argument of a template's `render`, of `finalize`, and, without
+ * `printer`, of the plugin's printer factory.
+ *
+ * @example
+ * ```ts
+ * // A helper that several templates share.
+ * function typePath(node: ast.OperationNode, ctx: TemplateContext): string {
+ *   return ctx.file(node, { plugin: 'plugin-ts' }).path
+ * }
+ * ```
  */
-export type PluginVisitContext<TOptions extends PluginType = PluginType> = {
+export type TemplateContext<TOptions extends PluginType = PluginType> = {
   /** Stops cooperative generation work at the next safe checkpoint. */
   signal?: AbortSignal
   /** The resolved Kubb config for this build, including `root`, `input`, `output`, and the full plugin list. */
@@ -466,7 +511,7 @@ export type PluginVisitContext<TOptions extends PluginType = PluginType> = {
    * @example
    * `ctx.warn('Enum has no values', { help: 'Add values to the enum.', location: { kind: 'schema', pointer: '#/components/schemas/Status' } })`
    */
-  warn: (message: string, options?: Partial<Pick<ProblemDiagnostic, 'code' | 'help' | 'location'>>) => void
+  warn: Report
   /**
    * Report an error. Collected as an `error` diagnostic attributed to the current
    * plugin, which fails the build. A `Diagnostics.Error` keeps its own code, help, and location.
@@ -477,11 +522,11 @@ export type PluginVisitContext<TOptions extends PluginType = PluginType> = {
    * Report an informational message. Collected as an `info` diagnostic attributed to
    * the current plugin. Pass `options` to set the `code`, the `help` text, or the source `location`.
    */
-  info: (message: string, options?: Partial<Pick<ProblemDiagnostic, 'code' | 'help' | 'location'>>) => void
+  info: Report
   /**
-   * The configured adapter, or `null` in the `finalize` of a config without one. The walk only runs with an adapter.
+   * The configured adapter. It is `null` only in the `finalize` of a config without one, where `finalize` types it so. The walk only runs with an adapter.
    */
-  adapter: Adapter | null
+  adapter: Adapter
   /**
    * Document metadata from the adapter: title, version, base URL, servers, and security schemes.
    * Derive schema indexes such as circular or enum names with `memo`.
@@ -497,83 +542,89 @@ export type PluginVisitContext<TOptions extends PluginType = PluginType> = {
    * node-derived work, such as `plugin-ts:imports:${node.operationId}`.
    */
   memo: Memo
-}
-
-/**
- * A node the driver hands to a {@link PluginVisitor}. An adapter for another format adds its own node kinds here instead
- * of changing `SchemaNode` or `OperationNode`, and a visitor skips the kinds it does not know.
- */
-export type PluginVisitNode = SchemaNode | OperationNode
-
-/**
- * What a plugin does while the driver walks the input. The driver calls it for that plugin only: `start`, then `visit`
- * for every schema and every operation, then `end`. The files a step returns are added to the build, and a file merges
- * into a file that has the same path.
- *
- * @example
- * ```ts
- * const visitor: PluginVisitor = {
- *   visit(node, ctx) {
- *     if (node.kind === 'Schema') ctx.info(`Read ${node.name}`)
- *   },
- * }
- * ```
- */
-export type PluginVisitor = {
   /**
-   * Runs once, before the first node. Every plugin starts before any plugin gets a node.
+   * Get a resolver by plugin name or provided name, typed via `Kubb.PluginRegistry` and `Kubb.ProvideRegistry`. A name that is
+   * neither fails with `KUBB_PLUGIN_NOT_FOUND`.
    */
-  start?(ctx: PluginVisitContext): PossiblePromise<ReadonlyArray<FileNode> | void>
+  getResolver<TName extends PluginName | ProvideName>(name: TName): ResolverFor<TName>
+  /** The current plugin's resolver: the one `setup` returned, or the default resolver. */
+  resolver: TOptions['resolver']
+  /** Resolved options after exclude/include/override filtering. In `finalize`, the plugin's options before those rules. */
+  options: TOptions['resolvedOptions']
   /**
-   * Runs for each node. Read `node.kind` to tell a schema from an operation. Each node reaches every plugin, in plugin
-   * order, before the walk moves on.
-   */
-  visit?(node: PluginVisitNode, ctx: PluginVisitContext): PossiblePromise<ReadonlyArray<FileNode> | void>
-  /**
-   * Runs once, after the last node.
-   */
-  end?(ctx: PluginVisitContext): PossiblePromise<ReadonlyArray<FileNode> | void>
-}
-
-/**
- * What the `setup` of a plugin returns. Every field is optional, and a `setup` that returns nothing keeps the user's
- * options. Any other key fails the run with `KUBB_INVALID_PLUGIN_OPTIONS`.
- *
- * @example
- * ```ts
- * setup({ output = { path: 'docs' } }) {
- *   return { options: { output }, files: [readme] }
- * }
- * ```
- */
-export type PluginSetupResult<TResolvedOptions extends object = object> = {
-  /**
-   * The resolved options, merged onto the user's options.
-   */
-  options?: TResolvedOptions
-  /**
-   * Files to write as they are, outside the walk. Set `copy` to an absolute path to write a copy of that file.
-   */
-  files?: ReadonlyArray<UserFileNode>
-  /**
-   * Called while the driver walks the input. Without an adapter there is no input, so only `files` are written.
-   */
-  visitor?: PluginVisitor
-  /**
-   * Runs once, after every plugin finished its walk and before the files are written, also without an adapter. Takes
-   * every file of the build and returns the files to add, such as an index of what the other plugins wrote. A returned
-   * file merges into a file that has the same path. Plugins finalize in plugin order, and a plugin that failed before
-   * does not finalize.
+   * Another plugin's resolver, whose name members return the name plus the import from that plugin's file.
+   * `source` is a plugin name, or a provided name such as `'types'` that reads the plugin that offers it in `provides`. Without `source`, it wraps the current plugin's resolver. A `source` that is neither fails with `KUBB_PLUGIN_NOT_FOUND`. The first argument of a name member picks the file:
+   * - an operation node: the plugin's file for that operation
+   * - a schema node, `{ name }` or a schema name: the plugin's file for that schema, when the document has that schema
+   *
+   * The plugin's resolver decides the file's name through `file.name`, so callers pass only the node.
+   * A node the plugin's `include` or `exclude` rules leave out gets no import.
+   *
+   * It keeps working after `render` returned, so a printer can call it in its handlers.
    *
    * @example
-   * ```ts
-   * finalize(files) {
-   *   return [createIndexFile(files)]
-   * }
-   * ```
+   * `ctx.from('plugin-ts').resolver.name('Pet') // { name: 'Pet', import: { names: [{ name: 'Pet' }], path } }`
    */
-  finalize?(files: ReadonlyArray<FileNode>, ctx: PluginVisitContext): PossiblePromise<ReadonlyArray<UserFileNode> | void>
+  from<TSource extends PluginName | ProvideName = never>(
+    source?: TSource,
+  ): From<SourceResolver<TSource, Extract<TOptions['resolver'], Resolver>>, SourceOptions<TSource, TOptions['resolvedOptions']>>
+  /** The printer from the plugin's `printer` factory, or `undefined` without one. */
+  printer: TOptions['printer'] | undefined
+  /**
+   * The `<File>` props for the file the plugin writes `node` to, with the banner and footer from its `output`.
+   *
+   * @example
+   * `<File {...ctx.file(node)}>…</File>`
+   */
+  file(node: SchemaNode | OperationNode, options?: FileOptions): FileTarget
 }
+
+/**
+ * What a printer factory receives: the {@link TemplateContext} before its `printer` is built.
+ */
+export type PrinterContext<TOptions extends PluginType = PluginType> = Omit<TemplateContext<TOptions>, 'printer'>
+
+/**
+ * Builds the plugin's printer from a `PrinterContext`. Return it as `printer` from `setup`.
+ *
+ * @example
+ * ```ts
+ * const printer: PrinterFactory<PluginExample> = (ctx) => printerExample({ strict: ctx.options.strict })
+ * ```
+ */
+export type PrinterFactory<TOptions extends PluginType = PluginType> = (ctx: PrinterContext<TOptions>) => Exclude<TOptions['printer'], undefined>
+
+/** The node kind a template writes files for: each schema, each operation, or all operations once. */
+export type TemplateKind = 'Schema' | 'Operation' | 'Operations'
+
+/** The node a template's `render` gets for each {@link TemplateKind}. */
+export type TemplateNode = { Schema: SchemaNode; Operation: OperationNode; Operations: OperationsNode }
+
+/** A renderer's element, a `FileNode`, `Array<FileNode>`, or `null` to skip the node. */
+export type TemplateResult<TElement = unknown> = PossiblePromise<TElement | FileNode | Array<FileNode> | undefined | null>
+
+/**
+ * Writes the files for one node kind. `kind` types the node `render` gets. Define one with `defineTemplate`.
+ *
+ * @example
+ * ```ts
+ * const templates: Array<Template<PluginExample>> = [schemaTemplate, operationTemplate]
+ * ```
+ */
+export type Template<TOptions extends PluginType = PluginType, TElement = unknown> = {
+  [K in TemplateKind]: TemplateOf<K, TOptions, TElement>
+}[TemplateKind]
+
+/** A {@link Template} of one kind. */
+export type TemplateOf<TKind extends TemplateKind, TOptions extends PluginType = PluginType, TElement = unknown> = {
+  kind: TKind
+  render(node: TemplateNode[TKind], ctx: TemplateContext<TOptions>): TemplateResult<TElement>
+}
+
+/**
+ * Turns what a template returned into files, such as JSX through `@kubb/renderer-jsx`. Returns anything else as it is.
+ */
+export type TemplateRenderer = (output: unknown) => unknown
 
 /**
  * A plugin object produced by `defineExtension`.
@@ -590,22 +641,38 @@ export type Plugin<TFactory extends PluginType = PluginType> = ExtensionNamed & 
   options?: TFactory['options']
   /**
    * Runs once per build, in plugin order, before the walk. Takes the user's options and returns the plugin's
-   * {@link PluginSetupResult}: its resolved options, its files, its visitor and its `finalize`.
+   * {@link PluginParts}, which the driver checks. Without a return, the plugin keeps the user's options.
    */
-  setup?(options: TFactory['options'], ctx: KubbPluginSetupContext<TFactory>): PossiblePromise<PluginSetupResult<TFactory['resolvedOptions']> | void>
+  setup?(options: TFactory['options'], ctx: KubbPluginSetupContext<TFactory>): PossiblePromise<unknown>
+  /**
+   * Renders what a template returned when it is not a file. `@kubb/kit` sets the JSX renderer here.
+   */
+  renderer?: TemplateRenderer
 }
 
 /**
  * The object passed to `defineExtension` with `kind: 'plugin'`.
  */
-export type PluginDefinition<TFactory extends PluginType = PluginType> = Pick<Plugin<TFactory>, 'dependencies' | 'setup'> & {
+export type PluginDefinition<TFactory extends PluginType = PluginType> = Pick<Plugin<TFactory>, 'dependencies' | 'renderer'> & {
   meta: ExtensionMeta<TFactory['name']>
+  /**
+   * Runs once per build, in plugin order. Takes the user's options and returns the plugin's {@link PluginParts}. Without
+   * a return, the plugin keeps the user's options.
+   */
+  setup?(options: TFactory['options'], ctx: KubbPluginSetupContext<TFactory>): PossiblePromise<PluginParts<TFactory> | void>
 }
 
 /**
  * The function `defineExtension` returns for a plugin. Call it with user options to get a `Plugin`.
  */
 export type PluginFactory<TFactory extends PluginType = PluginType> = ExtensionFactory<'plugin', TFactory['options'], Plugin<TFactory>, TFactory['name']>
+
+/** A template as the build stores it, with the name diagnostics show. */
+export type RegisteredTemplate = {
+  name: string
+  kind: TemplateKind
+  render: (node: TemplateNode[TemplateKind], ctx: TemplateContext) => TemplateResult
+}
 
 /**
  * Normalized plugin after setup, with runtime fields populated. Internal only. Plugins use the
@@ -624,11 +691,16 @@ export type NormalizedPlugin<TOptions extends PluginType = PluginType> = Plugin<
     override: Array<Override<TOptions['resolvedOptions']>>
   }
   /**
-   * The visitor its `setup` returned, kept for this build.
+   * The plugin's resolver: the one its `setup` returned over the default resolver. Set by `setup`, or by the first read.
    */
-  visitor?: PluginVisitor
-  /**
-   * The `finalize` its `setup` returned, kept for this build.
-   */
-  finalize?: PluginSetupResult['finalize']
+  resolver?: Resolver
+  /** What `setup` returned, kept for this build. */
+  templates?: Array<RegisteredTemplate>
+  macros?: Array<Macro>
+  printer?: PrinterFactory
+  finalize?: Exclude<PluginParts['finalize'], false | null | undefined>
+  /** One printer per options object, so one for the base options and one per matching override. */
+  printers?: WeakMap<object, unknown>
+  /** What the walk kept, set when the walk starts for a plugin with templates. */
+  walk?: WalkState
 }

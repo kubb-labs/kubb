@@ -35,7 +35,7 @@ navigation:
 | [JSX](/docs/6.x/reference/jsx)                           | `File`, `Code`, `Function`, `Type`                   |
 | [Engine](/docs/6.x/reference/kit/engine)                 | `createKubb`, `Diagnostics`                          |
 | [Hooks and events](/docs/6.x/reference/kit/hooks)        | `createRun`, `Run`, `eventName`                      |
-| [Context](/docs/6.x/reference/kit/context)               | `ctx`, `KitSetupContext`, `KitVisitContext`          |
+| [Context](/docs/6.x/reference/kit/context)               | `ctx`, `KubbPluginSetupContext`, `TemplateContext`   |
 | [Extension manifest](/docs/6.x/reference/kit/manifest)   | `kubb-extension.json`, `isExtensionManifest`         |
 | [Extension docs](/docs/6.x/reference/kit/extension-docs) | `docs/` folder                                       |
 

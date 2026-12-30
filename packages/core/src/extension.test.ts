@@ -152,7 +152,7 @@ describe('defineExtension plugin', () => {
       diagnostic: {
         code: Diagnostics.code.invalidPluginOptions,
         plugin: 'plugin-object',
-        message: '`setup` of "plugin-object" returned `tag`, which Kubb does not read.',
+        message: '`setup` of "plugin-object" returned an object that Kubb cannot use: `tag` is not a part.',
       },
     })
   })

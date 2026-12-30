@@ -1,19 +1,23 @@
 import { emptyDir, getInputPath, isRecord, memo as storeMemo, nextTurn, toError } from '@internals/utils'
-import { ast, type FileNode, type InputMeta, type InputNode, type OperationNode, type SchemaNode } from '@kubb/ast'
+import { ast, type InputMeta, type InputNode, type OperationNode, type SchemaNode } from '@kubb/ast'
 import { Diagnostics } from './diagnostics.ts'
 import type { Diagnostic, DiagnosticError, DiagnosticLocation, ProblemDiagnostic } from './diagnostics.ts'
-import type { PluginVisitContext } from './plugin.ts'
 import type {
   KubbPluginSetupContext,
   Plugin,
   PluginName,
-  PluginSetupResult,
+  ProvideName,
   ResolvePluginOptions,
+  ResolverFor,
   Group,
   NormalizedPlugin,
   Output,
   PluginType,
+  TemplateContext,
 } from './plugin.ts'
+import { type Build, createBuild, readResolver, registerProvided, setResolver } from './buildState.ts'
+import { present, type ProvidedPart, toParts } from './setup.ts'
+import { endWalk, startWalk, toTemplateContext, visitNode } from './templates.ts'
 import { normalizeOutput } from './plugin.ts'
 import { checkCompatibility, checkDependencies, type ExtensionKind, type ExtensionMeta, resolveMeta } from './extension.ts'
 import { FileManager } from './fileManager.ts'
@@ -139,30 +143,9 @@ function assertFilter({ filter, option, pluginName }: { filter: unknown; option:
   }
 }
 
-const setupResultKeys: ReadonlySet<string> = new Set(['options', 'files', 'visitor', 'finalize'] satisfies Array<keyof PluginSetupResult>)
-
-/**
- * Checks what the `setup` of a plugin returned. A key Kubb does not read fails the run, so a wrong return is not
- * skipped silently.
- */
-function toSetupResult({ pluginName, returned }: { pluginName: string; returned: unknown }): PluginSetupResult {
-  if (returned === undefined || returned === null) return {}
-  const unknownKeys = isRecord(returned) ? Object.keys(returned).filter((key) => !setupResultKeys.has(key)) : undefined
-  if (unknownKeys?.length === 0) return returned as PluginSetupResult
-
-  const problem = unknownKeys ? `\`${unknownKeys.join('`, `')}\`, which Kubb does not read` : 'a value that is not an object'
-  throw new Diagnostics.Error({
-    code: Diagnostics.code.invalidPluginOptions,
-    severity: 'error',
-    plugin: pluginName,
-    message: `\`setup\` of "${pluginName}" returned ${problem}.`,
-    help: 'Return `{ options, files, visitor, finalize }` from `setup`, each one optional. Put the resolved options in `options`. Return nothing to keep the options of the user.',
-  })
-}
-
 type PluginRun = {
   plugin: NormalizedPlugin
-  context: PluginVisitContext
+  context: TemplateContext
   /**
    * Milliseconds spent in this plugin so far, unrounded.
    */
@@ -172,7 +155,7 @@ type PluginRun = {
    */
   error: Error | null
   /**
-   * The node the visitor crashed on, so the diagnostic can name it.
+   * The node a template crashed on, so the diagnostic can name it.
    */
   crashSite: CrashSite | undefined
 }
@@ -278,13 +261,18 @@ export class Driver {
   readonly plugins = new Map<string, NormalizedPlugin>()
   readonly #memo = new Map<string, unknown>()
   readonly memo: Memo = createMemo(this.#memo)
-  readonly #contexts = new Map<NormalizedPlugin, PluginVisitContext>()
+  readonly #contexts = new Map<NormalizedPlugin, TemplateContext>()
+  /**
+   * What the plugins of this build share: the provided resolvers and the paths `ctx.from` named.
+   */
+  readonly #build: Build
 
   constructor(config: Config, options: DriverOptions = {}) {
     this.config = config
     this.options = options
     this.#run = options.run
     this.adapter = config.adapter ?? null
+    this.#build = createBuild({ config, plugins: this.plugins })
   }
 
   get #shared(): { path: string; schemas: Array<string>; written: Map<string, string> } | undefined {
@@ -344,6 +332,7 @@ export class Driver {
           dependencies:
             typeof rawPlugin.dependencies === 'function' ? rawPlugin.dependencies(rawPlugin.options ?? {}, { config: this.config }) : rawPlugin.dependencies,
           setup: rawPlugin.setup,
+          renderer: rawPlugin.renderer,
           // `rawPlugin.options` is the user-supplied shape. `setupPlugins` fills in the normalized
           // `output`/`exclude`/`override` bag, once `setup` returned the resolved options.
           options: (rawPlugin.options ?? defaultPluginOptions()) as NormalizedPlugin['options'],
@@ -427,8 +416,9 @@ export class Driver {
   }
 
   /**
-   * Runs each plugin's `setup`, in plugin order, and keeps what it returns: the resolved options, the visitor and
-   * `finalize` on the plugin, and the files in the file manager. Called once from `run`, before `kubb:plugins:start`.
+   * Runs each plugin's `setup`, in plugin order, and keeps what it returns on the plugin: the resolved options, the
+   * resolver, the templates, the macros, the printer and `finalize`. The files go to the file manager. Called once from
+   * `run`, before `kubb:plugins:start`.
    */
   async setupPlugins(): Promise<void> {
     for (const plugin of this.plugins.values()) {
@@ -443,12 +433,20 @@ export class Driver {
       }
 
       try {
-        const { options, files = [], visitor, finalize } = toSetupResult({ pluginName: plugin.name, returned: await plugin.setup?.(ctx.options, ctx) })
+        const { name } = plugin
+        const parts = toParts({ plugin: name, returned: await plugin.setup?.(ctx.options, ctx) })
+        const resolver = setResolver(this.#build, plugin, parts.resolver || undefined)
+        plugin.templates = present(parts.templates).map(({ kind, render }) => ({ name: `${name} ${kind} template`, kind, render: render as never }))
+        plugin.macros = present(parts.macros)
+        plugin.printer = parts.printer || undefined
+        plugin.finalize = parts.finalize || undefined
+        for (const [provideName, provided] of Object.entries<ProvidedPart | false | null | undefined>(parts.provides || {})) {
+          if (!provided) continue
+          registerProvided(this.#build, { plugin: name, name: provideName, resolver: () => provided.resolver(resolver), priority: provided.priority })
+        }
         // Also without a `setup`, so the next plugins and the walk read checked options with their defaults.
-        plugin.options = normalizePluginOptions({ ...plugin.options, ...options }, plugin.name)
-        plugin.visitor = visitor
-        plugin.finalize = finalize
-        this.fileManager.add(...files.map((file) => ast.factory.createFile(file)))
+        plugin.options = normalizePluginOptions({ ...plugin.options, ...parts.options }, name)
+        this.fileManager.add(...present(parts.files).map((file) => ast.factory.createFile(file)))
       } catch (caughtError) {
         // Attributed to the plugin, so the run summary counts it as a failed plugin.
         throw new Diagnostics.Error(Diagnostics.fromExtension(caughtError, { kind: 'plugin', extension: plugin }))
@@ -483,8 +481,8 @@ export class Driver {
 
           // Parse the adapter source into `this.input`.
           await this.#parseInput()
-          // Kit's resolver reads the shared-schema data from memo, so it has to be there before setup.
-          this.memo.set('kubb:sharedSchemas', this.#shared)
+          // A resolver reads the shared-schema data when it is built, so it has to be there before setup.
+          this.#build.shared = this.#shared
           await this.setupPlugins()
 
           if (this.adapter && this.input) {
@@ -626,7 +624,7 @@ export class Driver {
   }
 
   /**
-   * Walks schemas and operations through every plugin's visitor. The walk is node-outer: each
+   * Walks schemas and operations through every plugin's templates. The walk is node-outer: each
    * node goes to every plugin in dependency order, schemas before operations, so file output stays
    * deterministic across runs.
    *
@@ -635,16 +633,19 @@ export class Driver {
   async #walk(runs: Array<PluginRun>): Promise<void> {
     if (!this.input) return
 
-    const states = runs.filter((run) => run.plugin.visitor)
-    if (states.length === 0) return
-
+    const build = this.#build
     const { schemas, operations } = this.input.node
 
-    for (const state of states) await runStep({ state, step: async () => this.#collect(await state.plugin.visitor?.start?.(state.context)) })
+    // Every plugin starts, also one without templates, so its resolver knows the tags of the document.
+    for (const state of runs) await runStep({ state, step: () => startWalk(state.plugin, state.context) })
+    const states = runs.filter((run) => run.plugin.walk)
+    if (states.length === 0) return
 
     const nodes = [...schemas, ...operations]
     for (const [index, node] of nodes.entries()) {
-      for (const state of states) await runStep({ state, node, step: async () => this.#collect(await state.plugin.visitor?.visit?.(node, state.context)) })
+      for (const state of states) {
+        await runStep({ state, node, step: async () => this.fileManager.add(...(await visitNode(build, state.plugin, node, state.context))) })
+      }
       const completed = index + 1
       // One event per whole percent, since a spec can hold thousands of nodes and Studio keeps the newest 2,000 events.
       if (toPercent({ completed, total: nodes.length }) === toPercent({ completed: index, total: nodes.length })) continue
@@ -653,12 +654,9 @@ export class Driver {
       this.options.signal?.throwIfAborted()
     }
 
-    for (const state of states) await runStep({ state, step: async () => this.#collect(await state.plugin.visitor?.end?.(state.context)) })
-  }
-
-  /** Adds the files a visitor step returned to the build. */
-  #collect(files: ReadonlyArray<FileNode> | void): void {
-    if (files) this.fileManager.add(...files)
+    for (const state of states) {
+      await runStep({ state, step: async () => this.fileManager.add(...(await endWalk(build, state.plugin, state.context))) })
+    }
   }
 
   /**
@@ -682,11 +680,18 @@ export class Driver {
   }
 
   /**
-   * Returns the plugin's visit context, created once per plugin and shared by the walk and its `finalize`.
+   * Returns the plugin's template context, created once per plugin and shared by the walk and its `finalize`.
    */
-  getContext<TOptions extends PluginType>(plugin: NormalizedPlugin<TOptions>): PluginVisitContext<TOptions> {
+  getContext<TOptions extends PluginType>(plugin: NormalizedPlugin<TOptions>): TemplateContext<TOptions> {
     const key = plugin as NormalizedPlugin
-    return storeMemo(this.#contexts, key, () => this.#createContext(key)) as unknown as PluginVisitContext<TOptions>
+    return storeMemo(this.#contexts, key, () => this.#createContext(key)) as unknown as TemplateContext<TOptions>
+  }
+
+  /**
+   * Returns the resolver a plugin name or a provided name reads. A name that is neither fails with `KUBB_PLUGIN_NOT_FOUND`.
+   */
+  getResolver<TName extends PluginName | ProvideName>(name: TName): ResolverFor<TName> {
+    return readResolver(this.#build, name, (pluginName) => this.requirePlugin(pluginName))
   }
 
   /** Drops the non-error problems whose code `config.diagnostics.ignore` lists. */
@@ -696,7 +701,7 @@ export class Driver {
     return diagnostics.filter((diagnostic) => !Diagnostics.isProblem(diagnostic) || diagnostic.severity === 'error' || !ignore.has(diagnostic.code))
   }
 
-  #createContext<TOptions extends PluginType>(plugin: NormalizedPlugin<TOptions>): PluginVisitContext<TOptions> {
+  #createContext(plugin: NormalizedPlugin): TemplateContext {
     const driver = this
 
     // Collect into the active build only. `Kubb` sends each collected diagnostic once after the build, so an event
@@ -705,7 +710,7 @@ export class Driver {
       Diagnostics.report({ ...diagnostic, plugin: plugin.name })
     }
 
-    return {
+    return toTemplateContext(this.#build, plugin, {
       config: driver.config,
       signal: driver.options.signal,
       get root(): string {
@@ -717,7 +722,7 @@ export class Driver {
       },
       getPlugin: driver.getPlugin.bind(driver),
       // Close over the owning plugin so a missing dependency error names who required it.
-      requirePlugin: ((name: string) => driver.requirePlugin(name, { requiredBy: plugin.name })) as PluginVisitContext<TOptions>['requirePlugin'],
+      requirePlugin: ((name: string) => driver.requirePlugin(name, { requiredBy: plugin.name })) as TemplateContext['requirePlugin'],
       memo: driver.memo,
       getFile: (path: string) => driver.fileManager.get(path),
       get meta(): InputMeta {
@@ -729,8 +734,9 @@ export class Driver {
       get operations(): ReadonlyArray<OperationNode> {
         return driver.input?.node.operations ?? []
       },
-      get adapter(): Adapter | null {
-        return driver.adapter
+      get adapter(): Adapter {
+        // `null` only in the `finalize` of a config without an adapter, which types it so. The walk only runs with one.
+        return driver.adapter!
       },
       warn(message, options) {
         report({ code: Diagnostics.code.pluginWarning, severity: 'warning', message, ...options })
@@ -746,7 +752,7 @@ export class Driver {
       info(message, options) {
         report({ code: Diagnostics.code.pluginInfo, severity: 'info', message, ...options })
       },
-    }
+    })
   }
 
   getPlugin<TName extends PluginName>(pluginName: TName): Plugin<ResolvePluginOptions<TName>> | undefined

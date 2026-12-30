@@ -65,7 +65,9 @@ export const pluginExample = defineExtension({
 
 ## What is in the box
 
-`defineExtension` wraps a plugin or an adapter into the shape the build engine expects. Set `kind` to `'plugin'` or `'adapter'`. `defineTemplate` and `createResolver` wrap a template or a resolver.
+`defineExtension` wraps a plugin or an adapter into the shape the build engine expects. Set `kind` to `'plugin'` or `'adapter'`. For a plugin, it is the `defineExtension` of `@kubb/core` with JSX as what a template can return. `defineTemplate` wraps a template.
+
+`createResolver`, `Resolver`, and the plugin types, such as `PluginType`, `PluginParts`, `Template`, and `TemplateContext`, come from `@kubb/core`. `@kubb/kit` re-exports them, so one import covers a plugin.
 
 `ast.factory` holds the node builders a template calls to construct the file, schema, and operation nodes it returns. `Diagnostics` is the structured error a plugin throws to report a problem with a location and a fix suggestion.
 
@@ -77,7 +79,7 @@ Rounding out the package are the option and hook types every plugin, template, a
 
 ## Why a separate package from `@kubb/core`
 
-`@kubb/core` also runs the build engine: the plugin driver, the file manager, and the CLI summary. None of that is part of authoring a plugin. `@kubb/kit` keeps the two apart, the same way the surrounding `kubb/ast` and `kubb/jsx` subpaths separate the AST layer and JSX from the engine that drives them.
+`@kubb/core` holds the plugin contract and runs the build engine: the plugin driver, the template runtime, the file manager, and the CLI summary. `@kubb/kit` adds what an author calls on top of the contract: the JSX renderer, `defineTemplate`, the spec adapter, the macros, and the casing and text helpers. It keeps the two apart, the same way the surrounding `kubb/ast` and `kubb/jsx` subpaths separate the AST layer and JSX from the engine that drives them.
 
 ## Supporting Kubb
 

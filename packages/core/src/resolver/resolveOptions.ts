@@ -1,6 +1,6 @@
 import { memo } from '@internals/utils'
 import { ast, type Node, type OperationNode, type SchemaNode } from '@kubb/ast'
-import type { Filter, Override } from '@kubb/core'
+import type { Filter, Override } from '../plugin.ts'
 
 /** Filters and overrides applied to an operation or schema's options. */
 export type ResolveOptionsContext<TOptions> = {
@@ -63,7 +63,7 @@ function matchesSchema(node: SchemaNode, filter: Filter): boolean | null {
   return null
 }
 
-// One object per base options and matched override, so a caller can key a cache on it, such as kit's printer.
+// One object per base options and matched override, so a caller can key a cache on it, such as the printer.
 function applyOverride<TOptions>(options: TOptions, match: Override<TOptions> | undefined): TOptions {
   if (!match) return options
   const merge = () => ({ ...options, ...match.options })

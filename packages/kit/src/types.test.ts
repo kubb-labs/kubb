@@ -2,10 +2,10 @@ import type { FileNode, OperationNode, OperationsNode } from '@kubb/ast'
 import type { Adapter } from '@kubb/core'
 import { describe, expectTypeOf, it } from 'vitest'
 import type { defineExtension } from './extension.ts'
-import type { RefName } from './from.ts'
-import type { Resolver } from './resolver/resolver.ts'
+import type { RefName } from '@kubb/core'
+import type { Resolver } from '@kubb/core'
 import type { defineTemplate } from './template.ts'
-import type { TemplateContext, PluginType, PrinterContext, Template, TemplateNode } from './types.ts'
+import type { TemplateContext, PluginType, PrinterContext, Template, TemplateNode } from '@kubb/core'
 
 type Options = { output?: string }
 type MyResolver = Resolver & { custom(): string }

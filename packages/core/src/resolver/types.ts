@@ -1,5 +1,6 @@
 import type { FileNode, InputMeta, Node, OperationNode, SchemaNode } from '@kubb/ast'
-import type { Config, Group, Output } from '@kubb/core'
+import type { Group, Output } from '../plugin.ts'
+import type { Config } from '../types.ts'
 import type { ResolveOptionsContext } from './resolveOptions.ts'
 import type { Resolver } from './resolver.ts'
 
