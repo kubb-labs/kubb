@@ -1,5 +1,43 @@
 # Changelog
 
+## v5.45.6 — Dec 30, 2026
+
+### @kubb/cli
+
+#### Bug Fixes
+
+- Hide the query string and password of a spec URL in the `'full'` banner and the `kubb generate` output.
+  
+  ```diff
+  - * Source: openapi.yaml?token=abc
+  + * Source: openapi.yaml
+  ``` ([#5168](https://github.com/kubb-labs/kubb/pull/5168), [`2fbadbc`](https://github.com/kubb-labs/kubb/commit/2fbadbce21ab7779995f9d295dad0af8110510df))
+- Keep the user name and password of a URL out of error output. A spec URL with credentials, such as `https://user:password@example.com/openapi.yaml`, was printed in full when Node.js refused it. ([#5168](https://github.com/kubb-labs/kubb/pull/5168), [`2fbadbc`](https://github.com/kubb-labs/kubb/commit/2fbadbce21ab7779995f9d295dad0af8110510df))
+
+### @kubb/core
+
+#### Bug Fixes
+
+- Keep the user name and password of a URL out of error output. A spec URL with credentials, such as `https://user:password@example.com/openapi.yaml`, was printed in full when Node.js refused it. ([#5168](https://github.com/kubb-labs/kubb/pull/5168), [`2fbadbc`](https://github.com/kubb-labs/kubb/commit/2fbadbce21ab7779995f9d295dad0af8110510df))
+
+### @kubb/kit
+
+#### Bug Fixes
+
+- Hide the query string and password of a spec URL in the `'full'` banner and the `kubb generate` output.
+  
+  ```diff
+  - * Source: openapi.yaml?token=abc
+  + * Source: openapi.yaml
+  ``` ([#5168](https://github.com/kubb-labs/kubb/pull/5168), [`2fbadbc`](https://github.com/kubb-labs/kubb/commit/2fbadbce21ab7779995f9d295dad0af8110510df))
+- Keep the user name and password of a URL out of error output. A spec URL with credentials, such as `https://user:password@example.com/openapi.yaml`, was printed in full when Node.js refused it. ([#5168](https://github.com/kubb-labs/kubb/pull/5168), [`2fbadbc`](https://github.com/kubb-labs/kubb/commit/2fbadbce21ab7779995f9d295dad0af8110510df))
+
+### Contributors
+
+Thanks to everyone who contributed to this release:
+
+[@stijnvanhulle](https://github.com/stijnvanhulle)
+
 ## v5.45.5 — Dec 30, 2026
 
 ### @kubb/cli
