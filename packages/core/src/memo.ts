@@ -23,6 +23,11 @@ export type MemoValue<TKey extends string> = TKey extends string
 /**
  * The build memo. Call it to compute a value once, or use `get`, `set` and `has` to read and
  * replace a value directly.
+ *
+ * @example
+ * ```ts
+ * const byName = ctx.memo('plugin-example:schemas', () => new Map(ctx.schemas.map((schema) => [schema.name, schema])))
+ * ```
  */
 export type Memo = (<TKey extends MemoKey, TValue extends MemoValue<TKey>>(key: TKey, compute: () => TValue) => TValue) & {
   get<TKey extends MemoKey>(key: TKey): MemoValue<TKey> | undefined

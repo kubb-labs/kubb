@@ -141,3 +141,7 @@ export async function addGenerateScript(cwd: string): Promise<boolean> {
 export async function generateScript(cwd: string): Promise<string | undefined> {
   return (await readPackageJson(cwd)).scripts?.generate
 }
+
+export function isHttpUrl(value: string): boolean {
+  return /^https?:\/\//.test(value)
+}

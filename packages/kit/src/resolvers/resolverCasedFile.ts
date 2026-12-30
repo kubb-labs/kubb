@@ -2,7 +2,15 @@ import { memo } from '@internals/utils'
 import type { FileNode } from '@kubb/ast'
 import { defineResolver, toFilePath } from '../resolver/resolver.ts'
 
-/** A `file.baseName` rule that nests dotted names and cases the file name with `caseLast`. */
+/**
+ * A `file.baseName` rule that nests dotted names and cases the file name with `caseLast`.
+ *
+ * @example
+ * ```ts
+ * // Writes the schema `pet.petId` to `pet/PetId.ts`.
+ * const resolver = createResolver({ pluginName: 'plugin-example', ...resolverCasedFile(casing.pascal) })
+ * ```
+ */
 export function resolverCasedFile(caseLast: (part: string) => string) {
   return defineResolver({
     file: {

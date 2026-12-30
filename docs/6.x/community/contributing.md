@@ -35,7 +35,7 @@ Check open [issues](https://github.com/kubb-labs/kubb/issues) first, open one be
 | `packages/plugin-barrel/` | Barrel file plugin                                            |
 | `packages/renderer-jsx/`  | JSX runtime and components for templates                      |
 | `packages/cli/`           | The `kubb` CLI                                                |
-| `packages/studio/`        | Studio connection behind `kubb studio`                        |
+| `packages/studio/`        | `kubb studio` and its connection to Kubb Studio               |
 | `packages/unplugin-kubb/` | [Build tool integrations](/docs/6.x/integrations/build-tools) |
 
 ## Workflow

@@ -34,6 +34,10 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./cli": {
+      "types": "./dist/cli.d.ts",
+      "default": "./dist/cli.js"
+    },
     "./defaults": {
       "types": "./dist/defaults.d.ts",
       "default": "./dist/defaults.js"
@@ -46,18 +50,22 @@
     "typecheck": "tsc"
   },
   "devDependencies": {
+    "@clack/prompts": "^1.9.1",
     "@internals/utils": "workspace:*",
     "@kubb/adapter-oas": "workspace:*",
     "@kubb/core": "workspace:*",
     "@kubb/plugin-barrel": "workspace:*",
     "@types/node": "catalog:",
+    "gunshi": "^0.37.3",
     "jiti": "^2.7.0",
     "yuku": "^0.31.0"
   },
   "peerDependencies": {
+    "@clack/prompts": "^1.9.1",
     "@kubb/adapter-oas": "workspace:*",
     "@kubb/core": "workspace:*",
     "@kubb/plugin-barrel": "workspace:*",
+    "gunshi": "^0.37.3",
     "jiti": "^2.7.0",
     "yuku": "^0.31.0"
   },

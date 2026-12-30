@@ -1,9 +1,8 @@
 import process from 'node:process'
+import { exitCode, logWarn } from '@internals/shared/cli'
 import { getErrorMessage } from '@internals/utils'
 import type { ExtensionManifest } from '@kubb/core'
 import { isRangeSubset, isValid, normalizeRange, rangesIntersect, satisfies } from 'verkit'
-import { logWarn } from '../ui/log.ts'
-import { exitCode } from '../utils/exitCode.ts'
 import type { Installer } from '../packageManager/installer.ts'
 
 /**

@@ -1,5 +1,6 @@
 import { defineWithTypes } from 'gunshi'
-import { configArg, dryRunId, type DryRunExtensions, yesArg } from './shared.ts'
+import { configArg } from '@internals/shared/cli'
+import { dryRunId, type DryRunExtensions, yesArg } from './shared.ts'
 
 export const command = defineWithTypes<{ extensions: DryRunExtensions }>()({
   name: 'add',

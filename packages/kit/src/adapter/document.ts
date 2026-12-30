@@ -14,6 +14,12 @@ export type DocumentEntry<TValue = unknown> = DocumentTarget<TValue> & { key: st
 
 /**
  * The spec an adapter reads, with every `$ref` to another file already bundled in.
+ *
+ * @example
+ * ```ts
+ * document.entries('#/channels') // [{ key: 'pets', name: 'pets', pointer: '#/channels/pets', value: { … } }]
+ * document.resolve('#/components/schemas/Pet')?.value // the schema, with its own `$ref` followed
+ * ```
  */
 export type AdapterDocument<TDocument = unknown> = {
   /**

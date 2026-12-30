@@ -2,7 +2,21 @@ import type { OperationNode, ParameterNode } from '@kubb/ast'
 import { defineResolver } from '../resolver/resolver.ts'
 import { operationKey } from './operationKey.ts'
 
-/** Names an operation's parameters (`param.*`) through the plugin's top-level `name`. */
+/**
+ * Names an operation's parameters (`param.*`) through the plugin's top-level `name`.
+ *
+ * @example
+ * ```ts
+ * type ResolverExample = Resolver & typeof resolverOperationParams
+ *
+ * const resolver = createResolver<PluginType<'plugin-example', object, object, ResolverExample>>({
+ *   pluginName: 'plugin-example',
+ *   name: casing.pascal,
+ *   ...resolverOperationParams,
+ * })
+ * resolver.param.query(node) // 'ListPetsQuery'
+ * ```
+ */
 export const resolverOperationParams = defineResolver({
   param: {
     name(node: OperationNode, param: ParameterNode): string {

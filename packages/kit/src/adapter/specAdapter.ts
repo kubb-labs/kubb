@@ -9,6 +9,13 @@ import { locate } from './sourceLocator.ts'
 
 /**
  * What `parse` of an adapter gets.
+ *
+ * @example
+ * ```ts
+ * function toSchemas({ document }: AdapterContext) {
+ *   return document.entries('#/components/messages').map(({ key }) => ast.factory.createSchema({ type: 'object', name: key }))
+ * }
+ * ```
  */
 export type AdapterContext<T extends AdapterType = AdapterType> = {
   document: AdapterDocument<T['document']>
@@ -16,8 +23,8 @@ export type AdapterContext<T extends AdapterType = AdapterType> = {
 }
 
 /**
- * The object passed to `defineExtension` with `kind: 'adapter'`. It returns only the parts of the tree. Kit reads the file or URL, bundles its `$ref`s, finds the line of a
- * problem and caches the result.
+ * The object passed to `defineExtension` with `kind: 'adapter'`. It returns only the parts of the tree. Kit reads the
+ * file or URL, bundles its `$ref`s, finds the line of a problem and caches the result.
  *
  * @experimental It can change in a minor release.
  */

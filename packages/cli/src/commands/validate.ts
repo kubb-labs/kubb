@@ -1,5 +1,5 @@
 import { define } from 'gunshi'
-import { configArg } from './shared.ts'
+import { configArg } from '@internals/shared/cli'
 
 /** The runner is imported when the command runs, so listing `kubb --help` never loads `@kubb/adapter-oas`. */
 export const command = define({

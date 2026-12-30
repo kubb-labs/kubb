@@ -2,16 +2,14 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from 'node:os'
 import { join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import * as shared from '@internals/shared'
+import * as terminal from '@internals/shared/cli'
+import { usePlainOutput, useRichOutput } from '@internals/shared/mocks'
 import { adapterOas } from '@kubb/adapter-oas'
 import { ast } from '@kubb/ast'
 import { type Config, defineExtension, Diagnostics, Hookable, Kubb, type KubbHooks, type PostGenerateCommand, resolveMeta, type UserConfig } from '@kubb/core'
 import { afterAll, afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vitest'
-import * as config from '../../config.ts'
-import { createRichLines } from '../../__tests__/richLines.ts'
-import * as telemetry from '../../telemetry.ts'
-import * as log from '../../ui/log.ts'
 import * as mascot from '../../ui/mascot.ts'
-import * as env from '../../utils/env.ts'
 import * as outputCheck from './outputCheck.ts'
 import { generate, run } from './run.ts'
 import * as utils from './utils.ts'
@@ -25,24 +23,6 @@ beforeEach(() => {
 })
 afterEach(() => void vi.unstubAllEnvs())
 afterAll(() => rmSync(kubbHome, { recursive: true, force: true }))
-
-/** Runs as on an interactive terminal, drawn as lines on `console.log`, without colors. */
-function useRichOutput(): Disposable {
-  const spies = [
-    vi.spyOn(env, 'isRichOutput').mockReturnValue(true),
-    vi.spyOn(log, 'writer').mockImplementation(() => createRichLines((line) => console.log(line))),
-    vi.spyOn(process.stdout, 'write').mockImplementation(() => true),
-  ]
-  const { hasColors } = process.stdout
-  process.stdout.hasColors = () => false
-
-  return {
-    [Symbol.dispose]() {
-      for (const spy of spies) spy.mockRestore()
-      process.stdout.hasColors = hasColors
-    },
-  }
-}
 
 type BootstrapOptions = {
   /**
@@ -80,8 +60,7 @@ async function bootstrap({
   const lines: Array<string> = []
   // What reached stdout alone.
   const stdout: Array<string> = []
-  using _rich = rich ? useRichOutput() : vi.spyOn(env, 'isRichOutput').mockReturnValue(false)
-  using _tty = vi.spyOn(env, 'canUseTTY').mockReturnValue(false)
+  using _output = rich ? useRichOutput() : usePlainOutput()
   using _log = vi.spyOn(console, 'log').mockImplementation((line = '') => {
     lines.push(String(line))
     stdout.push(String(line))
@@ -93,7 +72,7 @@ async function bootstrap({
     throw new Error(`exit ${code}`)
   }) as never)
   using _configs = vi
-    .spyOn(config, 'loadConfigs')
+    .spyOn(shared, 'loadConfigs')
     .mockImplementation(() =>
       fail
         ? Promise.reject(fail instanceof Error ? fail : new Error('Config not defined'))
@@ -347,14 +326,14 @@ describe('shared schemas', () => {
 })
 
 /** The code of each diagnostic a run handed to telemetry. */
-function sentCodes(report: Mock<(result: telemetry.RunResult) => Promise<void>>): Array<string> {
+function sentCodes(report: Mock<(result: terminal.RunResult) => Promise<void>>): Array<string> {
   return report.mock.calls.flatMap(([result]) => (result.diagnostics ?? []).map((diagnostic) => diagnostic.code))
 }
 
 describe('telemetry', () => {
   it('sends one event for a run of several configs, failed when one of them failed', async () => {
-    const report = vi.fn(async (_result: telemetry.RunResult) => {})
-    using trackRun = vi.spyOn(telemetry, 'trackRun').mockReturnValue(report)
+    const report = vi.fn(async (_result: terminal.RunResult) => {})
+    using trackRun = vi.spyOn(terminal, 'trackRun').mockReturnValue(report)
     const spec = (name: string, ref: string) =>
       ({
         root: process.cwd(),
@@ -386,8 +365,8 @@ describe('telemetry', () => {
   })
 
   it('sends a failed event with the diagnostic when the config cannot load', async () => {
-    const report = vi.fn(async (_result: telemetry.RunResult) => {})
-    using trackRun = vi.spyOn(telemetry, 'trackRun').mockReturnValue(report)
+    const report = vi.fn(async (_result: terminal.RunResult) => {})
+    using trackRun = vi.spyOn(terminal, 'trackRun').mockReturnValue(report)
     const cause = new Diagnostics.Error({ code: Diagnostics.code.configFailed, severity: 'error', message: 'kubb.config.ts threw' })
 
     await bootstrap({ fail: new Error('Config failed loading', { cause }) })
@@ -410,8 +389,8 @@ describe('generate', () => {
   const invalid = () => config({ format: 'unknown' as never })
 
   it('sends one failed telemetry event when every config fails early', async () => {
-    const report = vi.fn(async (_result: telemetry.RunResult) => {})
-    using trackRun = vi.spyOn(telemetry, 'trackRun').mockReturnValue(report)
+    const report = vi.fn(async (_result: terminal.RunResult) => {})
+    using trackRun = vi.spyOn(terminal, 'trackRun').mockReturnValue(report)
 
     expect(
       await generate({ configs: [invalid(), invalid()], hooks: new Hookable<KubbHooks>(), summary: { push: async () => {}, close: async () => {} } }),
@@ -422,8 +401,8 @@ describe('generate', () => {
   })
 
   it('sends one failed telemetry event when the summary cannot be drawn', async () => {
-    const report = vi.fn(async (_result: telemetry.RunResult) => {})
-    using _trackRun = vi.spyOn(telemetry, 'trackRun').mockReturnValue(report)
+    const report = vi.fn(async (_result: terminal.RunResult) => {})
+    using _trackRun = vi.spyOn(terminal, 'trackRun').mockReturnValue(report)
     const push = async () => {
       throw new Error('Cannot draw')
     }
@@ -706,7 +685,7 @@ describe('check', () => {
 
     it('says it skipped the build in an interactive terminal', async () => {
       const { config } = await fromSpecFile()
-      using logStep = vi.spyOn(log, 'logStep')
+      using logStep = vi.spyOn(terminal, 'logStep')
 
       await bootstrap({ configs: [config()], rich: true })
 
@@ -761,10 +740,9 @@ describe('check', () => {
     const lines: Array<string> = []
     using _log = vi.spyOn(console, 'log').mockImplementation((line = '') => void lines.push(String(line)))
     using _error = vi.spyOn(console, 'error').mockImplementation(() => {})
-    using _rich = vi.spyOn(env, 'isRichOutput').mockReturnValue(false)
-    using _tty = vi.spyOn(env, 'canUseTTY').mockReturnValue(false)
+    using _output = usePlainOutput()
     using _fetch = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline'))
-    using _configs = vi.spyOn(config, 'loadConfigs').mockResolvedValue({ configs: [watched], configPath: join(target.root, 'kubb.config.ts') })
+    using _configs = vi.spyOn(shared, 'loadConfigs').mockResolvedValue({ configs: [watched], configPath: join(target.root, 'kubb.config.ts') })
     let settled = false
     const running = run({ logLevel: 'info', watch: true, lockfile: true }).finally(() => {
       settled = true
@@ -794,8 +772,8 @@ describe('check', () => {
     const spec = join(target.root, 'openapi.json')
     writeFileSync(spec, JSON.stringify(target.config.input))
     const watched = { ...target.config, input: spec } as Config
-    const report = vi.fn(async (_result: telemetry.RunResult) => {})
-    using trackRun = vi.spyOn(telemetry, 'trackRun').mockReturnValue(report)
+    const report = vi.fn(async (_result: terminal.RunResult) => {})
+    using trackRun = vi.spyOn(terminal, 'trackRun').mockReturnValue(report)
     let rebuilt: Promise<void> | undefined
     // The watcher fires one change right away, so the session builds twice.
     using _watcher = vi.spyOn(utils, 'startWatcher').mockImplementation(async (_paths, rebuild) => {
@@ -805,10 +783,9 @@ describe('check', () => {
     using _stdout = vi.spyOn(process.stdout, 'write').mockImplementation(() => true)
     using _log = vi.spyOn(console, 'log').mockImplementation(() => {})
     using _error = vi.spyOn(console, 'error').mockImplementation(() => {})
-    using _rich = vi.spyOn(env, 'isRichOutput').mockReturnValue(false)
-    using _tty = vi.spyOn(env, 'canUseTTY').mockReturnValue(false)
+    using _output = usePlainOutput()
     using _fetch = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline'))
-    using _configs = vi.spyOn(config, 'loadConfigs').mockResolvedValue({ configs: [watched], configPath: join(target.root, 'kubb.config.ts') })
+    using _configs = vi.spyOn(shared, 'loadConfigs').mockResolvedValue({ configs: [watched], configPath: join(target.root, 'kubb.config.ts') })
     const running = run({ logLevel: 'info', watch: true, lockfile: true })
 
     await vi.waitFor(() => expect(rebuilt).toBeDefined(), { timeout: 10_000 })

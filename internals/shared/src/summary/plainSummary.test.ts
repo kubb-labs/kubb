@@ -10,13 +10,30 @@ function result(overrides: Partial<GenerationResult>): GenerationResult {
 }
 
 describe('formatPlainSummary', () => {
+  it('lists the changed files under a headline with their number', () => {
+    const lines = formatPlainSummary(
+      result({
+        filesCreated: 3,
+        changedFiles: [
+          { path: 'src/gen/pet.ts', status: 'modified' },
+          { path: 'src/gen/tag.ts', status: 'added' },
+        ],
+      }),
+    )
+
+    expect(lines[0]).toMatch(/^✓ kubb generate · 2 files changed · \d/)
+    expect(lines).toContain('output: ./src/gen')
+    expect(lines).toContain('modified  src/gen/pet.ts')
+    expect(lines).toContain('added     src/gen/tag.ts')
+  })
+
   it.each([
     {
       name: 'a dry run',
       overrides: { dryRun: true, changedFiles: [{ path: 'a.ts', status: 'added' as const, additions: 1, deletions: 0 }] },
-      headline: /^◇ kubb generate --dry-run · 1 file would change · /,
+      headline: /^◇ kubb generate --dry-run · 1 file would change · \+1 -0 · /,
     },
-    { name: 'an up-to-date check', overrides: { check: { changed: false, files: [] }, dryRun: true }, headline: /^✓ kubb generate --check: up to date · / },
+    { name: 'an up-to-date check', overrides: { check: {}, changedFiles: [], dryRun: true }, headline: /^✓ kubb generate --check: up to date · / },
     {
       name: 'a run with warnings',
       overrides: { diagnostics: [{ code: 'KUBB_UNSUPPORTED_FORMAT', severity: 'warning' as const, message: 'unknown format' }], changedFiles: [] },
@@ -45,7 +62,7 @@ describe('formatPlainSummary', () => {
   })
 
   it('reports a check that found stale files with the command that updates them', () => {
-    const lines = formatPlainSummary(result({ check: { changed: true, files: [{ path: 'src/gen/pet.ts', status: 'modified', additions: 1, deletions: 1 }] } }))
+    const lines = formatPlainSummary(result({ check: {}, changedFiles: [{ path: 'src/gen/pet.ts', status: 'modified', additions: 1, deletions: 1 }] }))
 
     expect(lines[0]).toMatch(/^✗ kubb generate --check: 1 file out of date · /)
     expect(lines).toContain('modified  src/gen/pet.ts  +1 -1')
@@ -56,8 +73,6 @@ describe('formatPlainSummary', () => {
     const changedFiles = Array.from({ length: PLAIN_MAX_FILES + 5 }, (_, index) => ({
       path: `src/gen/file${String(index).padStart(3, '0')}.ts`,
       status: 'added' as const,
-      additions: 1,
-      deletions: 0,
     }))
     const lines = formatPlainSummary(result({ changedFiles }))
 
@@ -104,14 +119,14 @@ describe('formatPlainSummary', () => {
   })
 
   it('ends an up-to-date check without a next step', () => {
-    const lines = formatPlainSummary(result({ check: { changed: false, files: [] }, dryRun: true }))
+    const lines = formatPlainSummary(result({ check: {}, changedFiles: [], dryRun: true }))
 
     expect(lines.some((line) => line.startsWith('next:'))).toBe(false)
   })
 
   it('says why formatted files are out of date when the lockfile is off, above the next step', () => {
     const lines = formatPlainSummary(
-      result({ check: { changed: true, lockfile: 'disabled', files: [{ path: 'src/gen/pet.ts', status: 'modified', additions: 1, deletions: 1 }] } }),
+      result({ check: { lockfile: 'disabled' }, changedFiles: [{ path: 'src/gen/pet.ts', status: 'modified', additions: 1, deletions: 1 }] }),
     )
 
     expect(lines.slice(-2)).toStrictEqual([

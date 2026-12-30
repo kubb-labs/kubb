@@ -1,8 +1,8 @@
-import { createHash } from 'node:crypto'
+import { hash } from 'node:crypto'
 import { type Diagnostic, Diagnostics } from '@kubb/core'
 
 /** The content fingerprint Studio compares builds by. Runner generations and CI uploads must agree on it. */
-export const hashOf = (content: string) => createHash('sha1').update(content).digest('hex').slice(0, 16)
+export const hashOf = (content: string) => hash('sha1', content).slice(0, 16)
 
 /**
  * Folds error-severity diagnostics into one thrown error so logs name the failing plugin or pass. A failed git checkout

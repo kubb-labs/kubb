@@ -1,16 +1,12 @@
 import process from 'node:process'
 import { resolve } from 'node:path'
 import { styleText } from 'node:util'
-import { findConfigFile } from '@internals/shared'
-import { formatMs, getElapsedMs, redactUrl, redactUrls, toError } from '@internals/utils'
+import { findConfigFile, loadConfigs } from '@internals/shared'
+import { exitCodeOf, isRichOutput, locateDiagnostics, trackRun } from '@internals/shared/cli'
+import { formatMs, getElapsedMs, pluralize, redactUrl, redactUrls, toError } from '@internals/utils'
 import { type Config, checkoutGitInput, type Diagnostic, type DiagnosticPosition, Diagnostics, type ProblemDiagnostic, getInputKind } from '@kubb/core'
-import { locateDiagnostics } from '../../loggers/specFrame.ts'
-import { isRichOutput } from '../../utils/env.ts'
-import { trackRun } from '../../telemetry.ts'
-import { loadConfigs } from '../../config.ts'
-import { pluralize } from '../../ui/text.ts'
+import { version } from '../../../package.json'
 import { logCommandSummary } from '../../ui/summary.ts'
-import { exitCodeOf } from '../../utils/exitCode.ts'
 
 export type ValidateOptions = {
   /**
@@ -156,7 +152,7 @@ function printFailed({
 export async function run({ input, configPath }: ValidateOptions): Promise<void> {
   const hrStart = process.hrtime()
   const plain = !isRichOutput()
-  const report = trackRun({ command: 'validate', hrStart })
+  const report = trackRun({ command: 'validate', hrStart, version })
   let current: Target | undefined
 
   try {

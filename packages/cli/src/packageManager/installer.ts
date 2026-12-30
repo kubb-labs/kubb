@@ -1,10 +1,8 @@
 import process from 'node:process'
 import * as clack from '@clack/prompts'
 import type { DryRunExtension } from '@gunshi/plugin-dryrun'
-import { formatMs, getElapsedMs } from '@internals/utils'
-import { createSpinner, withSpinner } from '../ui/spinner.ts'
-import { pluralize } from '../ui/text.ts'
-import { isRichOutput } from '../utils/env.ts'
+import { createSpinner, isRichOutput, withSpinner } from '@internals/shared/cli'
+import { formatMs, getElapsedMs, pluralize } from '@internals/utils'
 import type { InstallMode, PackageManager } from './packageManager.ts'
 
 const LOG_LINES = 6

@@ -76,3 +76,10 @@ export function toPosition(starts: ReadonlyArray<number>, offset: number): { lin
   }
   return { line: low + 1, column: offset - starts[low]! + 1 }
 }
+
+/**
+ * Counts a noun, so a message never reads `1 files`.
+ */
+export function pluralize(count: number, noun: string): string {
+  return `${count} ${count === 1 ? noun : `${noun}s`}`
+}

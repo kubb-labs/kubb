@@ -29,8 +29,8 @@ describe('buildReport', () => {
     const report = buildReport({
       ...result,
       changedFiles: [
-        { path: '/tmp/src/gen/tag.ts', status: 'added', additions: 1, deletions: 0 },
-        { path: '/tmp/src/gen/pet.ts', status: 'modified', additions: 2, deletions: 1 },
+        { path: '/tmp/src/gen/tag.ts', status: 'added' },
+        { path: '/tmp/src/gen/pet.ts', status: 'modified' },
       ],
     })
 

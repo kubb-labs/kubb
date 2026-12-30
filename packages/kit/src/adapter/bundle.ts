@@ -195,7 +195,7 @@ async function loadInline({ data, root }: Extract<AdapterSource, { type: 'data' 
     typeof data === 'string'
       ? parseYaml(data, {
           origin: 'the inline `input` string',
-          help: 'Fix the syntax at the reported line. Kubb reads `input` as an inline spec, not a file path, because it starts with `{`, `[`, `openapi:`, or `swagger:`, or spans several lines.',
+          help: 'Fix the syntax at the reported line. Kubb reads `input` as an inline spec, not a file path, because it starts with `{`, `[`, or a YAML key such as `openapi: `, or spans several lines.',
         })
       : structuredClone(data as object)
   // The bundler returns the document as is when it has no external ref.

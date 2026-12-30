@@ -1,10 +1,7 @@
 import { styleText } from 'node:util'
 import dryrun from '@gunshi/plugin-dryrun'
-import { cli } from 'gunshi'
-import { isDisabled as isTelemetryDisabled } from './telemetry.ts'
-import { readTelemetrySettings, writeTelemetrySettings } from './utils/telemetrySettings.ts'
-import { isAgent } from './utils/env.ts'
-import { exitCode, exitCodeOf } from './utils/exitCode.ts'
+import { cli, type Command } from 'gunshi'
+import { exitCode, exitCodeOf, isAgent, isDisabled as isTelemetryDisabled, readTelemetrySettings, writeTelemetrySettings } from '@internals/shared/cli'
 import { version } from '../package.json'
 import { getBanner, wantsMascot } from './ui/mascot.ts'
 import { command as generateCommand } from './commands/generate.ts'
@@ -13,7 +10,7 @@ import { command as generateCommand } from './commands/generate.ts'
 const commandLoaders = {
   init: () => import('./commands/init.ts'),
   validate: () => import('./commands/validate.ts'),
-  studio: () => import('./commands/studio/index.ts'),
+  studio: () => import('./commands/studio.ts'),
   add: () => import('./commands/add.ts'),
   update: () => import('./commands/update.ts'),
   remove: () => import('./commands/remove.ts'),
@@ -42,9 +39,17 @@ export async function run(argv: Array<string> = process.argv.slice(2)): Promise<
   let names: Array<CommandName> = []
   if (Object.hasOwn(commandLoaders, name)) names = [name as CommandName]
   if (!names.length && argv.some((arg) => HELP_FLAGS.has(arg))) names = Object.keys(commandLoaders) as Array<CommandName>
-  const modules = Object.fromEntries(await Promise.all(names.map(async (key) => [key, await commandLoaders[key]()] as const)))
-  // Already loaded above, so this import only reads the module cache.
-  const args = name === 'studio' ? (await import('./commands/studio/index.ts')).routeStudioFlags(argv) : argv
+  const commands: Record<string, Command> = Object.fromEntries(
+    await Promise.all(names.map(async (key) => [key, (await commandLoaders[key]()).command] as const)),
+  )
+  let args = argv
+  if (name === 'studio') {
+    const { loadStudio } = await import('./commands/studio.ts')
+    const studio = await loadStudio()
+    if (!studio) return
+    commands.studio = studio.command
+    args = studio.routeStudioFlags(argv)
+  }
   const isQuietFlag = args.some((arg) => QUIET_FLAGS.has(arg))
   // `--json` owns stdout, so the header must not land there.
   const isJsonOutput = args.includes('--json')
@@ -65,7 +70,7 @@ export async function run(argv: Array<string> = process.argv.slice(2)): Promise<
 
   // gunshi rethrows the error after `onErrorCommand`, which already printed it, so `bin/kubb.js` must not print it again.
   let printedError: unknown
-  // Every subcommand imports its runner when it runs, so an optional peer (@kubb/adapter-oas, @kubb/studio) loads only then.
+  // Every subcommand imports its runner when it runs, so an optional peer such as @kubb/adapter-oas loads only then.
   await cli(args, generateCommand, {
     name: 'kubb',
     version,
@@ -74,7 +79,7 @@ export async function run(argv: Array<string> = process.argv.slice(2)): Promise<
     description: 'Generate code from an OpenAPI specification, manage Kubb extensions, or connect the project to Kubb Studio.',
     subCommands: {
       generate: generateCommand,
-      ...Object.fromEntries(Object.entries(modules).map(([key, module]) => [key, module.command])),
+      ...commands,
     },
     fallbackToEntry: true,
     // The mascot opens only the long-running commands; `generate` turns this off and plays its animated banner instead.

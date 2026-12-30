@@ -1,6 +1,6 @@
-import { ast } from '@kubb/ast'
+import { ast, type Node } from '@kubb/ast'
 import { describe, expect, it } from 'vitest'
-import { resolveOptions } from './resolveOptions.ts'
+import { type ResolveOptionsContext, resolveOptions } from './resolveOptions.ts'
 
 type Options = { output: string }
 
@@ -59,6 +59,17 @@ describe('resolveOptions', () => {
     expect(resolveOptions<Options>(schema, { options: fresh(), override: [{ type: 'schemaName', pattern: 'Pet', options: { output: 'b' } }] })).toStrictEqual({
       output: 'b',
     })
+  })
+
+  it('matches a node of another kind on the fields it has', () => {
+    const channel = { kind: 'Channel', tags: ['pets'] } as unknown as Node
+    const options = (rules: Omit<ResolveOptionsContext<Options>, 'options'>) => resolveOptions<Options>(channel, { options: fresh(), ...rules })
+
+    expect(options({ exclude: [{ type: 'tag', pattern: 'pets' }] })).toBeNull()
+    expect(options({ exclude: [{ type: 'path', pattern: '.*' }] })).toStrictEqual({ output: 'a' })
+    expect(options({ include: [{ type: 'tag', pattern: 'pets' }] })).toStrictEqual({ output: 'a' })
+    expect(options({ include: [{ type: 'method', pattern: '.*' }] })).toBeNull()
+    expect(options({ override: [{ type: 'tag', pattern: 'pets', options: { output: 'b' } }] })).toStrictEqual({ output: 'b' })
   })
 
   it('returns one merged object per base options and override', () => {

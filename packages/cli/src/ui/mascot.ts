@@ -1,7 +1,6 @@
 import { stripVTControlCharacters } from 'node:util'
-import { isRichOutput } from '../utils/env.ts'
-import { getIntro } from '../loggers/banner.ts'
-import { isInteractiveRun } from './intro.ts'
+import { isInteractiveRun, isRichOutput } from '@internals/shared/cli'
+import { getIntro } from './banner.ts'
 
 function bannerIntro(version: string, command: string): string {
   return getIntro({ title: 'Turn your API spec into type-safe code', description: `kubb ${command}`, version })

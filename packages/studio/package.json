@@ -40,11 +40,18 @@
     "!/**/__snapshots__/**"
   ],
   "type": "module",
-  "sideEffects": false,
+  "sideEffects": [
+    "./src/runnerEvents.ts",
+    "./src/studioDiagnostics.ts",
+    "./dist/studioDiagnostics-*.js"
+  ],
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "typesVersions": {
     "*": {
+      "cli": [
+        "./dist/cli.d.ts"
+      ],
       "protocol": [
         "./dist/protocol.d.ts"
       ]
@@ -54,6 +61,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./cli": {
+      "types": "./dist/cli.d.ts",
+      "default": "./dist/cli.js"
     },
     "./protocol": {
       "types": "./dist/protocol.d.ts",
@@ -71,10 +82,15 @@
     "typecheck": "tsc"
   },
   "dependencies": {
+    "@clack/prompts": "^1.9.1",
     "@kubb/ast": "workspace:*",
     "@kubb/core": "workspace:*",
+    "@napi-rs/keyring": "^2.1.3",
     "capnweb": "^0.13.1",
+    "gunshi": "^0.37.3",
+    "jiti": "^2.7.0",
     "ofetch": "^1.5.1",
+    "pretty-ms": "catalog:",
     "tinyexec": "catalog:",
     "yuku": "^0.31.0"
   },

@@ -1,6 +1,6 @@
 import { styleText } from 'node:util'
+import { logOutro } from '@internals/shared/cli'
 import { formatMs, getElapsedMs } from '@internals/utils'
-import { logOutro } from './intro.ts'
 
 export type SummaryStatus = 'success' | 'failed' | 'warning' | 'planned' | 'canceled'
 

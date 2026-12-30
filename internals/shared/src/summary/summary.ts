@@ -3,7 +3,7 @@ import process from 'node:process'
 import { styleText } from 'node:util'
 import { formatMs } from '@internals/utils'
 import { LOCKFILE_NAME } from '@kubb/core'
-import type { FileChanges } from './result.ts'
+import type { ChangedFile, FileChange } from './result.ts'
 import type { Report } from './report.ts'
 
 /**
@@ -24,18 +24,33 @@ export function plural(count: number, word: string): string {
   return `${count} ${count === 1 ? word : `${word}s`}`
 }
 
-function lineCounts({ additions, deletions }: Pick<FileChanges, 'additions' | 'deletions'>): string {
+/** The lines of all `files` together, or `undefined` for a run that did not count them. */
+export function countLines(files: ReadonlyArray<ChangedFile | FileChange>): Pick<FileChange, 'additions' | 'deletions'> | undefined {
+  const counted = files.filter((file) => 'additions' in file)
+  if (!counted.length) return undefined
+
+  return {
+    additions: counted.reduce((sum, file) => sum + file.additions, 0),
+    deletions: counted.reduce((sum, file) => sum + file.deletions, 0),
+  }
+}
+
+function lineCounts({ additions, deletions }: Pick<FileChange, 'additions' | 'deletions'>): string {
   return `${styleText(additions ? 'green' : 'dim', `+${additions}`)} ${styleText(deletions ? 'red' : 'dim', `−${deletions}`)}`
 }
 
 /**
  * One row per out-of-date file: its status, path, and line counts.
  */
-function fileRows({ check }: Report): Array<string> {
-  if (!check?.changed) return []
+function fileRows({ check, files }: Report): Array<string> {
+  if (!check || !files?.length) return []
   // A loop, not `Math.max(...)`: a first check can list thousands of files, and a spread that long can overflow the stack.
-  const pathWidth = check.files.reduce((width, file) => Math.max(width, file.path.length), 0)
-  const rows = check.files.map((file) => `  ${styleText(statusTones[file.status], file.status.padEnd(8))}  ${file.path.padEnd(pathWidth)}  ${lineCounts(file)}`)
+  const pathWidth = files.reduce((width, file) => Math.max(width, file.path.length), 0)
+  const rows = files.map((file) => {
+    const counts = 'additions' in file ? lineCounts(file) : ''
+
+    return `  ${styleText(statusTones[file.status], file.status.padEnd(8))}  ${file.path.padEnd(pathWidth)}  ${counts}`
+  })
 
   return [...rows, '']
 }
@@ -70,21 +85,21 @@ function failedVerdict({ counts, plugins }: Report): Verdict {
   return { text: joinParts('✗ Generation failed', counts.errors ? plural(counts.errors, 'error') : undefined, failed), tone: 'red' }
 }
 
-function checkVerdict(report: Report, check: NonNullable<Report['check']>): Verdict {
-  if (check.changed) return { text: joinParts(`✗ ${plural(check.files.length, 'file')} out of date`, unchangedText(report, 'up to date')), tone: 'red' }
+function checkVerdict(report: Report): Verdict {
+  if (report.files?.length) return { text: joinParts(`✗ ${plural(report.files.length, 'file')} out of date`, unchangedText(report, 'up to date')), tone: 'red' }
   const via = report.filesFromLockfile ? `${report.filesFromLockfile} via ${LOCKFILE_NAME}` : undefined
 
   return { text: joinParts(`✓ ${plural(report.filesCreated, 'file')} up to date`, via), tone: report.counts.warnings ? 'yellow' : 'green' }
 }
 
 function runVerdict(report: Report): Verdict {
-  const { dryRun, counts, filesCreated, fileChanges } = report
+  const { dryRun, counts, filesCreated, files } = report
   const tone = counts.warnings ? 'yellow' : 'green'
-  const changed = fileChanges ? fileChanges.added + fileChanges.modified + fileChanges.deleted : 0
+  const changed = files?.length ?? 0
   const unchanged = unchangedText(report, 'unchanged')
   if (dryRun)
     return { text: joinParts(changed ? `◇ Dry run: ${plural(changed, 'file')} would change` : '◇ Dry run: no files would change', unchanged), tone: 'cyan' }
-  if (!fileChanges) return { text: `✓ Generated ${plural(filesCreated, 'file')}`, tone }
+  if (!files) return { text: `✓ Generated ${plural(filesCreated, 'file')}`, tone }
 
   return { text: joinParts(changed ? `✓ Generated ${plural(changed, 'file')}` : '✓ Already up to date', unchanged), tone }
 }
@@ -92,24 +107,24 @@ function runVerdict(report: Report): Verdict {
 /** The verdict: one line that says what happened, with the file counts. It is the line a reader looks for, so it comes last. */
 function verdict(report: Report): Verdict {
   if (report.status === 'failed') return failedVerdict(report)
-  if (report.check) return checkVerdict(report, report.check)
+  if (report.check) return checkVerdict(report)
 
   return runVerdict(report)
 }
 
-/** `1 added · 1 modified · 1 deleted · +2 −2`, only the kinds of change that happened. */
-function changeLine({ fileChanges }: Report): string | undefined {
-  if (!fileChanges) return undefined
-  const kinds = (['added', 'modified', 'deleted'] as const).filter((kind) => fileChanges[kind] > 0)
-  if (!kinds.length) return undefined
+/** `1 added · 1 modified · 1 deleted`, only the kinds of change that happened. A run that writes nothing adds its lines, `+2 −2`. */
+function changeLine({ files = [] }: Report): string | undefined {
+  const kinds = (['added', 'modified', 'deleted'] as const).map((status) => ({ status, count: files.filter((file) => file.status === status).length }))
+  const parts = kinds.filter(({ count }) => count > 0).map(({ status, count }) => styleText(statusTones[status], `${count} ${status}`))
+  const lines = countLines(files)
 
-  return [...kinds.map((kind) => styleText(statusTones[kind], `${fileChanges[kind]} ${kind}`)), lineCounts(fileChanges)].join(separator)
+  return joinParts(...parts, lines && lineCounts(lines)) || undefined
 }
 
 /** What to run next, when the run left something to do. */
-function fixLine({ check, dryRun, status }: Report): string | undefined {
+function fixLine({ check, dryRun, files, status }: Report): string | undefined {
   if (status === 'failed') return undefined
-  if (check?.changed) return 'Run `kubb generate` to update them.'
+  if (check && files?.length) return 'Run `kubb generate` to update them.'
   if (dryRun && !check) return 'Nothing was written. Run `kubb generate` to write the files.'
 
   return undefined

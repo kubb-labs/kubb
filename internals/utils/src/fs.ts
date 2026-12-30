@@ -1,5 +1,5 @@
 import { existsSync, readFile, readFileSync, writeFile } from 'node:fs'
-import { access, glob as globNode, lstat, mkdir, readdir, realpath, rename, rm } from 'node:fs/promises'
+import { access, lstat, mkdir, readdir, realpath, rename, rm } from 'node:fs/promises'
 import { basename, dirname, isAbsolute, join, parse, relative, resolve, sep } from 'node:path'
 import { runtime } from './runtime.ts'
 
@@ -145,45 +145,18 @@ export async function writeRaw(path: string, content: string): Promise<void> {
 }
 
 /**
- * Lists regular files below `directory` as relative POSIX paths, excluding directories and symlinks. Hidden files,
- * and files in hidden folders, are left out unless `dot` is set.
- * Uses Bun.Glob under Bun because its Node glob compatibility API lacks directory-entry support.
- *
- * @example
- * for await (const path of listFiles('./src')) console.log(path)
- * @example
- * // Takes in `src/gen/.kubb/fetch.ts`
- * for await (const path of listFiles('./src/gen', { dot: true })) console.log(path)
- */
-export async function* listFiles(directory: string, { dot = false }: { dot?: boolean } = {}): AsyncGenerator<string> {
-  const cwd = resolve(directory)
-  if (dot) {
-    // Node's glob has no option to match hidden entries, and a recursive readdir does not follow symlinks.
-    for (const entry of await readdir(cwd, { recursive: true, withFileTypes: true })) {
-      if (entry.isFile()) yield toPosixPath(relative(cwd, join(entry.parentPath, entry.name)))
-    }
-    return
-  }
-  if (runtime.isBun) {
-    yield* new Bun.Glob('**/*').scan({ cwd, dot: false, onlyFiles: true, followSymlinks: false })
-    return
-  }
-  for await (const entry of globNode('**/*', { cwd, withFileTypes: true })) {
-    if (entry.isFile()) yield toPosixPath(relative(cwd, join(entry.parentPath, entry.name)))
-  }
-}
-
-/**
- * Every regular file below `directory` as a relative POSIX path, hidden files included. Empty when the directory does
- * not exist.
+ * Every regular file below `directory` as a relative POSIX path, hidden files included and symlinks left out. Empty
+ * when the directory does not exist.
  *
  * @example
  * ```ts
  * await listAllFiles('./src/gen') // ['.kubb/fetch.ts', 'pet.ts']
  * ```
  */
-export function listAllFiles(directory: string): Promise<Array<string>> {
-  return Array.fromAsync(listFiles(directory, { dot: true })).catch(() => [])
+export async function listAllFiles(directory: string): Promise<Array<string>> {
+  const entries = await readdir(directory, { recursive: true, withFileTypes: true }).catch(() => [])
+
+  return entries.filter((entry) => entry.isFile()).map((entry) => toPosixPath(relative(directory, join(entry.parentPath, entry.name))))
 }
 
 /**

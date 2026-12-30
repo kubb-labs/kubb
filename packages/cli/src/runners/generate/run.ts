@@ -2,23 +2,35 @@ import path from 'node:path'
 import process from 'node:process'
 import { setTimeout as delay } from 'node:timers/promises'
 import { styleText } from 'node:util'
-import { logLevel as logLevelMap } from '@internals/shared'
-import { formatMs, formatters, getElapsedMs, linters } from '@internals/utils'
+import { loadConfigs, logLevel as logLevelMap } from '@internals/shared'
+import {
+  createSpinner,
+  exitCode,
+  installSummary,
+  isRichOutput,
+  logError,
+  logInfo,
+  logIntro,
+  logOutro,
+  logSpacer,
+  logStep,
+  logTip,
+  logWarn,
+  nameProcess,
+  type Summary,
+  type TelemetryPlugin,
+  type TelemetryStep,
+  toTelemetryPlugins,
+  toTelemetryStep,
+  trackRun,
+} from '@internals/shared/cli'
+import { formatMs, formatters, getElapsedMs, linters, pluralize } from '@internals/utils'
 import { createRun, type Diagnostic, Hookable, type CLIOptions, type Config, Diagnostics, getInputKind, Kubb, LOCKFILE_NAME, type KubbHooks } from '@kubb/core'
 import { version } from '../../../package.json'
-import { type TelemetryPlugin, type TelemetryStep, toTelemetryPlugins, toTelemetryStep, trackRun } from '../../telemetry.ts'
-import { pluralize } from '../../ui/text.ts'
-import { installSummary, type Summary } from '../../loggers/summary.ts'
-import { logIntro, logOutro, logSpacer, logTip } from '../../ui/intro.ts'
-import { logError, logInfo, logStep, logWarn } from '../../ui/log.ts'
 import { getBanner } from '../../ui/mascot.ts'
-import { createSpinner } from '../../ui/spinner.ts'
-import { loadConfigs } from '../../config.ts'
 import { isOutdated } from '../../utils/registry.ts'
 import { getLatestVersion } from '../../utils/updateCheck.ts'
 import type { OutputCheck } from './outputCheck.ts'
-import { isRichOutput, nameProcess } from '../../utils/env.ts'
-import { exitCode } from '../../utils/exitCode.ts'
 import { startWatcher } from './utils.ts'
 
 /** The formatter names from `Config['output'].format`, without `'auto'` (detection, not a tool) and `false` (skip). */
@@ -110,7 +122,14 @@ export async function generate({ configs, hooks, summary, force, lockfile, track
   } finally {
     // Not awaited: a detached process sends the request, so it never delays the exit.
     if (track && configs.length) {
-      void trackRun({ command: 'generate', hrStart })({ plugins, filesCreated, nodeCounts, steps, diagnostics, status: succeeded ? 'success' : 'failed' })
+      void trackRun({ command: 'generate', hrStart, version })({
+        plugins,
+        filesCreated,
+        nodeCounts,
+        steps,
+        diagnostics,
+        status: succeeded ? 'success' : 'failed',
+      })
     }
   }
   return succeeded
@@ -354,7 +373,7 @@ async function loadGenerationConfigs({
   } catch (error) {
     if (!quiet) configSpinner.error('Config failed loading')
     // No config means no `generate`, so the failure is tracked here.
-    void trackRun({ command: 'generate', hrStart })({ status: 'failed', diagnostics: [Diagnostics.from(error)] })
+    void trackRun({ command: 'generate', hrStart, version })({ status: 'failed', diagnostics: [Diagnostics.from(error)] })
     if (plain && !silent) console.log('✗ kubb generate failed · the config did not load')
     // A diagnostic thrown while the config file runs, such as invalid extension options, sits in the cause chain.
     await reportOutsideBuild({ summary, value: error })
@@ -403,7 +422,7 @@ export async function run({
   const logLevel = logLevelMap[logLevelKey as keyof typeof logLevelMap] ?? logLevelMap.info
   const hooks = new Hookable<KubbHooks>()
 
-  const summary = installSummary({ hooks, logLevel, dryRun, outputCheck, lockfile })
+  const summary = installSummary({ hooks, logLevel, dryRun, outputCheck, lockfile, version })
 
   const { plain, silent, quiet } = outputMode({ logLevel })
 
