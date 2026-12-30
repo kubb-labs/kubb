@@ -92,25 +92,26 @@ Kubb v6 calls three hooks. Kubb 5 calls them too, so a listener can move before 
 
 The payloads lose the fields that Kubb v6 drops:
 
-| Deprecated                                                                                             | Use instead                                                                            |
-| ------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------- |
-| `meta` and `nodeCounts` of `kubb:build:start`                                                          | `input` in the result of `kubb.generate()`                                             |
-| `getPlugin` of `kubb:build:start`                                                                      | `config.plugins`                                                                       |
-| `files` of `kubb:build:start`                                                                          | `files` of `kubb:plugins:done`                                                         |
-| `upsertFile`                                                                                           | The files a plugin returns from [`finalize`](/docs/5.x/reference/kit/plugins#finalize) |
-| `source` of `kubb:file:processed`                                                                      | `file.text`                                                                            |
-| `stored` of `kubb:file:processed`                                                                      | The files on disk in `kubb:plugins:done`, before Kubb writes them                      |
-| `studioVersion` of `studio:connected`                                                                  | `versions.studio`                                                                      |
-| `organization`, `managed` and `challenge` of `studio:connected`                                        | Nothing                                                                                |
-| `debug` of `connectRunner()` and `serveRunner()` in `@kubb/studio`                                     | Nothing. Kubb v6 sends no error stacks.                                                |
-| `hooks` of `connectRunner()`, with `studio:connected`, `studio:disconnected` and `studio:reconnecting` | Nothing in v5. Kubb v6 returns `events` with the same names                            |
-| `studio:command`                                                                                       | Nothing in v5. Kubb v6 sends the event `studio:request:done` with a `status`           |
-| `studio:warn`, `studio:error`                                                                          | Nothing in v5. Kubb v6 sends the event `studio:message` with a `level`                 |
-| `kubb:generate:schema`, `kubb:generate:operation`, `kubb:generate:operations`                          | [`templates`](#plugin-setup) returned from `setup`                                     |
-| `ctx.hooks` in a plugin                                                                                | [`finalize`](/docs/5.x/reference/kit/plugins#finalize)                                 |
-| `addHooks()`, `removeHook()`, `removeAllHooks()` of `Hookable`                                         | `hook()`, which returns the function that removes its listener                         |
-| `listenerCount()` of `Hookable`                                                                        | Nothing                                                                                |
-| `hooks` of `Diagnostics.emit()`, `runCommand()`, `runOutputPasses()` and a `processOutput`             | Nothing in v5. Kubb v6 passes a `run`                                                  |
+| Deprecated                                                                                 | Use instead                                                                                  |
+| ------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------- |
+| `meta` and `nodeCounts` of `kubb:build:start`                                              | `input` in the result of `kubb.generate()`                                                   |
+| `getPlugin` of `kubb:build:start`                                                          | `config.plugins`                                                                             |
+| `files` of `kubb:build:start`                                                              | `files` of `kubb:plugins:done`                                                               |
+| `upsertFile`                                                                               | The files a plugin returns from [`finalize`](/docs/5.x/reference/kit/plugins#finalize)       |
+| `source` of `kubb:file:processed`                                                          | `file.text`                                                                                  |
+| `stored` of `kubb:file:processed`                                                          | The files on disk in `kubb:plugins:done`, before Kubb writes them                            |
+| `studioVersion` of `studio:connected`                                                      | `versions.studio`                                                                            |
+| `organization`, `managed` and `challenge` of `studio:connected`                            | Nothing                                                                                      |
+| `debug` of `connectRunner()` and `serveRunner()` in `@kubb/studio`                         | Nothing. Kubb v6 sends no error stacks.                                                      |
+| `studio:reconnecting`                                                                      | `retryDelayMs` of `studio:disconnected`                                                      |
+| `hooks` of `connectRunner()`, with `studio:connected` and `studio:disconnected`            | Nothing in v5. Kubb v6 returns `events` with the same names                                  |
+| `studio:command`                                                                           | Nothing in v5. Kubb v6 sends the event `studio:request:done` with a `message` and a `status` |
+| `studio:warn`, `studio:error`                                                              | Nothing in v5. Kubb v6 sends the event `studio:message` with a `level`                       |
+| `kubb:generate:schema`, `kubb:generate:operation`, `kubb:generate:operations`              | [`templates`](#plugin-setup) returned from `setup`                                           |
+| `ctx.hooks` in a plugin                                                                    | [`finalize`](/docs/5.x/reference/kit/plugins#finalize)                                       |
+| `addHooks()`, `removeHook()`, `removeAllHooks()` of `Hookable`                             | `hook()`, which returns the function that removes its listener                               |
+| `listenerCount()` of `Hookable`                                                            | Nothing                                                                                      |
+| `hooks` of `Diagnostics.emit()`, `runCommand()`, `runOutputPasses()` and a `processOutput` | Nothing in v5. Kubb v6 passes a `run`                                                        |
 
 ## @kubb/core {#kubb-core}
 

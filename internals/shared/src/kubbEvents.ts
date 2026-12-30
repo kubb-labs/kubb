@@ -205,8 +205,10 @@ export type KubbEventPayloads = {
    * value you do not know. Kubb v6 names it `kubb:run:start`.
    */
   'kubb:start': {
+    /** @deprecated Kubb v6 sends events of a generation only. Removed in Kubb v6. */
     command: KubbCommand
     name?: string
+    /** @deprecated Kubb v6 sends it as the `total` of `kubb:step:start` with `step: 'plugins'`. Removed in Kubb v6. */
     plugins?: number
     /** @deprecated Removed in Kubb v6. */
     kubbVersion?: string
@@ -262,11 +264,13 @@ export type KubbEventPayloads = {
     }
   }
   /**
-   * `details` are the lines under the message, such as the packages a step installs.
+   * `details` are the lines under the message, such as the packages a step installs. Kubb v6 sends only the levels
+   * `info` and `warn`. It sends an `error` as `kubb:diagnostic`, and `kubb:action:done` says what a `success` said.
    */
   'kubb:message': {
     level: 'info' | 'success' | 'warn' | 'error'
     message: string
+    /** @deprecated Kubb v6 puts it in `message`. Removed in Kubb v6. */
     info?: string
     /** @deprecated Removed in Kubb v6. */
     stack?: string
@@ -288,6 +292,7 @@ export type KubbEventPayloads = {
     /** @deprecated Removed in Kubb v6. */
     details?: Array<string>
     fileCount?: number
+    /** @deprecated Read `errors`. Removed in Kubb v6. */
     failedPlugins?: number
     errors?: number
     warnings?: number

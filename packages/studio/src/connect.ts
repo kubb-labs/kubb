@@ -135,17 +135,20 @@ declare global {
        */
       'studio:connected': [ctx: StudioConnectedContext]
       /**
+       * The connection ended. `retryDelayMs` is the wait before the next try, left out when Kubb does not connect again.
+       *
        * @deprecated Kubb v6 sends it as an event in `events` of `connectRunner()`. Removed in Kubb v6.
        */
-      'studio:disconnected': [ctx: { code: number; reason: string }]
+      'studio:disconnected': [ctx: { code: number; reason: string; retryDelayMs?: number }]
       /**
-       * @deprecated Kubb v6 sends it as an event in `events` of `connectRunner()`. Removed in Kubb v6.
+       * @deprecated Use `retryDelayMs` of `studio:disconnected`. Removed in Kubb v6.
        */
       'studio:reconnecting': [ctx: { delayMs: number }]
       /**
        * A finished command and what it did, such as `applied 2/3 edits to kubb.config.ts`.
        *
-       * @deprecated Kubb v6 sends the event `studio:request:done`, with `request` for `command` and a `status` for `failed`. Removed in Kubb v6.
+       * @deprecated Kubb v6 sends the event `studio:request:done`, with `request` for `command`, `message` for `info`, and a `status` for `failed`.
+       * Removed in Kubb v6.
        */
       'studio:command': [
         ctx: {
@@ -744,17 +747,20 @@ export async function runConnection({ options, openRpc }: { options: ConnectRunn
   while (!signal?.aborted) {
     const { code, reason, connected } = await runSession({ options: resolved, openRpc, url, instanceId })
     if (signal?.aborted) return
-    await emit(hooks, 'studio:disconnected', { code, reason })
+
+    // Each of Studio's own close codes is final: it refused this runner, another process took over, or someone stopped it.
+    const final = Object.values<number>(RunnerCloseCode).includes(code)
+    // Reset only once Studio called connect(), so a socket that opens and closes again backs off.
+    if (connected) attempt = 0
+    const retryDelayMs = final ? undefined : Math.round(Math.random() * Math.min(1_000 * 2 ** Math.min(attempt++, 16), maxRetryDelay))
+    await emit(hooks, 'studio:disconnected', { code, reason, retryDelayMs })
 
     if (code === RunnerCloseCode.UNAUTHORIZED) throw new InvalidRunnerTokenError(studioUrl)
     if (code === RunnerCloseCode.INCOMPATIBLE) throw new IncompatibleRunnerError({ studioUrl, detail: reason })
-    if (code === RunnerCloseCode.SUPERSEDED || code === RunnerCloseCode.STOPPED) return
+    if (retryDelayMs === undefined) return
 
-    // Reset only once Studio called connect(), so a socket that opens and closes again backs off.
-    if (connected) attempt = 0
-    const delayMs = Math.random() * Math.min(1_000 * 2 ** Math.min(attempt++, 16), maxRetryDelay)
-    await emit(hooks, 'studio:reconnecting', { delayMs })
-    await delay(delayMs, undefined, { signal }).catch(() => {})
+    await emit(hooks, 'studio:reconnecting', { delayMs: retryDelayMs })
+    await delay(retryDelayMs, undefined, { signal }).catch(() => {})
   }
 }
 

@@ -454,13 +454,13 @@ declare global {
       'kubb:command:line': [ctx: KubbCommandLineContext]
       /** @deprecated Kubb v6 sends this as an event of the run. Removed in Kubb v6. */
       'kubb:command:end': [ctx: KubbCommandEndContext]
-      /** @deprecated Kubb v6 sends this as an event of the run. Removed in Kubb v6. */
+      /** @deprecated Kubb v6 sends the event `kubb:message` with a `level`. Removed in Kubb v6. */
       'kubb:info': [ctx: KubbMessageContext]
-      /** @deprecated Kubb v6 sends this as an event of the run. Removed in Kubb v6. */
+      /** @deprecated Kubb v6 sends the event `kubb:diagnostic`, with the code `KUBB_UNKNOWN` for an error without one. Removed in Kubb v6. */
       'kubb:error': [ctx: KubbErrorContext]
-      /** @deprecated Kubb v6 sends this as an event of the run. Removed in Kubb v6. */
+      /** @deprecated Kubb v6 sends the event `kubb:action:done` with `status: 'success'`. Removed in Kubb v6. */
       'kubb:success': [ctx: KubbMessageContext]
-      /** @deprecated Kubb v6 sends this as an event of the run. Removed in Kubb v6. */
+      /** @deprecated Kubb v6 sends the event `kubb:message` with a `level`. Removed in Kubb v6. */
       'kubb:warn': [ctx: KubbMessageContext]
       /** @deprecated Kubb v6 sends this as an event of the run. Removed in Kubb v6. */
       'kubb:diagnostic': [ctx: KubbDiagnosticContext]
@@ -696,6 +696,8 @@ export type KubbMessageContext = {
   message: string
   /**
    * Optional supplementary detail.
+   *
+   * @deprecated Kubb v6 puts it in `message`. Removed in Kubb v6.
    */
   info?: string
 }
@@ -730,6 +732,9 @@ export type KubbDiagnosticContext = {
 export type KubbGenerationSummaryContext = {
   duration: number
   fileCount: number
+  /**
+   * @deprecated Read `errors`. Removed in Kubb v6.
+   */
   failedPlugins: number
   status: 'success' | 'failed'
   /**
