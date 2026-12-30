@@ -1,7 +1,7 @@
 import path from 'node:path'
 import { stripVTControlCharacters } from 'node:util'
 import { type BuildUploadMetadata, publicApiUrl, type PublishedBuild } from '@internals/shared'
-import { type Config, Diagnostics, type GitInputOptions, type Hookable, type KubbHooks } from '@kubb/core'
+import { type Config, Diagnostics, type GitInputOptions, type Hookable, type KubbHooks, type Run } from '@kubb/core'
 import { ofetch } from 'ofetch'
 import { withoutExec } from './generations.ts'
 import { type BuildInput, type BuildResult, RunnerMessage, RunnerPermission, type RunnerPermissions } from './protocol.ts'
@@ -17,6 +17,8 @@ export type RunnerBuildOptions = Omit<BuildUploadMetadata, 'hashes' | 'peerDepen
   apiKey: string
   configs: Array<Config>
   hooks?: Hookable<KubbHooks>
+  /** Receives the events of the generation. */
+  run?: Run
   signal?: AbortSignal
   git?: GitInputOptions
 }
@@ -80,15 +82,7 @@ function isValidInput(input: BuildInput): boolean {
  * Generates, packs and publishes one build for Studio. Marks the session active before its first `await`, so no
  * generation, install or save overlaps it. Without `allowExec` the formatter, the linter and `output.postGenerate` stay off.
  */
-export async function runBuild({
-  input,
-  controller,
-  context,
-}: {
-  input: BuildInput
-  controller: AbortController
-  context: BuildContext
-}): Promise<BuildResult> {
+export async function runBuild({ input, run, context }: { input: BuildInput; run: Run; context: BuildContext }): Promise<BuildResult> {
   const { session, options, managed, permissions } = context
   if (!input.run.id) return context.refuse({ message: RunnerMessage.RUN_REQUIRED })
   if (!isValidInput(input)) return context.refuse({ message: RunnerMessage.BUILD_REQUEST_INVALID })
@@ -99,8 +93,8 @@ export async function runBuild({
   if (session.saving) return context.refuse({ message: RunnerMessage.SAVE_IN_PROGRESS })
 
   const settled = Promise.withResolvers<void>()
-  session.active = { runId: input.run.id, abort: () => controller.abort(new Error('Build canceled')), settled: settled.promise }
-  const { signal } = controller
+  session.active = { runId: input.run.id, abort: () => run.cancel(new Error('Build canceled')), settled: settled.promise }
+  const { signal } = run
   try {
     // The Docker runner starts in /kubb/runner while the project lives in /kubb/runner/data, so `root: '.'` must not resolve from the cwd.
     const loaded = (await options.loadConfigs()).map((config) => ({ ...config, root: path.resolve(options.root, config.root ?? '.') }))
@@ -112,6 +106,7 @@ export async function runBuild({
       apiKey,
       configs,
       hooks: options.hooks,
+      run,
       signal,
       git: managed ? { publicOnly: true } : undefined,
       // Studio files a build of a run under the runner it asked, not under a CI runner this id names, so the id only has to be unique.

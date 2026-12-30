@@ -4,44 +4,51 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { ast } from '@kubb/ast'
 import { emptyDir, readIfExists, write as writeFileChanged } from '@internals/utils'
-import { Hookable, type Config, createKubb, Diagnostics, type GeneratedFile, type KubbHooks, logLevel, type ProblemDiagnostic } from '@kubb/core'
+import { Hookable, type Config, createKubb, Diagnostics, type KubbEvent, type KubbHooks, logLevel } from '@kubb/core'
+import type { RunnerEvent, StudioEvent, StudioEventPayloads } from '@kubb/studio'
 import { getAgentProfile } from 'gunshi/agent'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { createEventFeed, type EventFeed } from '../__tests__/eventFeed.ts'
 import { createRichLines } from '../__tests__/richLines.ts'
 import * as env from '../utils/env.ts'
 import * as versions from './versions.ts'
 import { installSummary } from './summary.ts'
 import { createPlainWriter } from './plainWriter.ts'
 
+type SendStudio = <TType extends keyof StudioEventPayloads>(type: TType, data: StudioEventPayloads[TType]) => Promise<void>
+
 vi.mock('gunshi/agent', () => ({ getAgentProfile: vi.fn(() => ({ isAgent: false })) }))
 
 /**
- * Writes the way `FileManager.write` does: one read of the file on disk, skipped under a folder that
- * was just cleaned, decides the write and goes out on `kubb:file:processed`. With `write: false` it
- * touches no file and returns each file with its text, as `output.write: false` does.
+ * Generates `entries` the way core does, and pushes the events into `push`. `FileManager.write` reads the file on disk
+ * once, skipped under a folder that was just cleaned, which decides the write and goes out on `kubb:file:processed`.
+ * With `output.write: false` it touches no file.
  */
-async function writeFiles({
+async function generateFiles({
   hooks,
-  write = true,
+  config,
+  push,
   entries,
-  cleaned,
 }: {
   hooks: Hookable<KubbHooks>
-  write?: boolean
+  config: Config
+  push: (event: KubbEvent) => Promise<void>
   entries: ReadonlyArray<readonly [path: string, source: string]>
-  cleaned?: string
-}): Promise<Array<GeneratedFile>> {
+}): Promise<void> {
+  const { path: output, clean, write = true } = config.output
+  const cleaned = write && clean
   const files = entries.map(([path]) => ast.factory.createFile({ path, baseName: 'example.ts' }))
-  const unchanged: Array<string> = []
-  await hooks.callHook('kubb:files:processing:start', { files })
+  const feed = createEventFeed(push)
+
+  await feed.start(config)
+  await hooks.callHook('kubb:plugins:end', { config, files })
+  if (cleaned) await emptyDir(output)
   for (const [index, [path, source]] of entries.entries()) {
-    const stored = !write || (cleaned && path.startsWith(`${cleaned}/`)) ? null : await readIfExists(path)
-    if (stored?.trim() === source.trim()) unchanged.push(path)
+    const stored = !write || (cleaned && path.startsWith(`${output}/`)) ? null : await readIfExists(path)
     if (write && stored?.trim() !== source.trim()) await writeFileChanged(path, source)
     await hooks.callHook('kubb:file:processed', { file: files[index]!, source, stored })
   }
-  await hooks.callHook('kubb:files:processing:end', { files, unchanged })
-  return write ? files : files.map((file, index) => ({ ...file, text: entries[index]![1] }))
+  await feed.end({ fileCount: files.length })
 }
 
 /** Runs one generation over `output` and returns the summary it printed. */
@@ -59,12 +66,8 @@ async function summarize({
   const config = createKubb({ root, input: './openapi.yaml', output: { path: output, clean } }).config
   const hooks = new Hookable<KubbHooks>()
   const lines: Array<string> = []
-  installSummary({ hooks, logLevel: logLevel.info, writer: createRichLines((line) => lines.push(line)) })
-  await hooks.callHook('kubb:generation:start', { config })
-  await hooks.callHook('kubb:plugins:end', { config, files: [] })
-  if (clean) await emptyDir(output)
-  const files = await writeFiles({ hooks, entries, cleaned: clean ? output : undefined })
-  await hooks.callHook('kubb:generation:end', { config, files, filesCreated: files.length, status: 'success', hrStart: process.hrtime() })
+  const summary = installSummary({ hooks, logLevel: logLevel.info, writer: createRichLines((line) => lines.push(line)) })
+  await generateFiles({ hooks, config, push: (event) => summary.push(event), entries })
   return stripVTControlCharacters(lines.join('\n'))
 }
 
@@ -90,27 +93,23 @@ describe('installSummary', () => {
       const config = createKubb({ root, input: './openapi.yaml', output: { path: output, clean: true, write: !dryRun } }).config
       const hooks = new Hookable<KubbHooks>()
       const lines: Array<string> = []
-      installSummary({
+      const summary = installSummary({
         hooks,
         logLevel: logLevel.info,
         dryRun,
         writer: createRichLines((line) => lines.push(line)),
       })
-      await hooks.callHook('kubb:generation:start', { config })
-      await hooks.callHook('kubb:plugins:end', { config, files: [] })
-      if (!dryRun) await emptyDir(output)
-      const files = await writeFiles({
+      await generateFiles({
         hooks,
-        write: !dryRun,
+        config,
+        push: (event) => summary.push(event),
         entries: [
           [pet, 'new'],
           [same, 'same'],
           [added, 'fresh'],
           [outside, 'after'],
         ],
-        cleaned: dryRun ? undefined : output,
       })
-      await hooks.callHook('kubb:generation:end', { config, files, filesCreated: files.length, status: 'success', hrStart: process.hrtime() })
       const text = stripVTControlCharacters(lines.join('\n'))
       // A deletion is a change too, so four files change.
       expect(text).toContain(dryRun ? '◇ Dry run: 4 files would change · 1 unchanged' : '✓ Generated 4 files · 1 unchanged')
@@ -166,17 +165,14 @@ describe('installSummary', () => {
     ['rich', createRichLines, true],
     ['plain', createPlainWriter, false],
   ] as const)('shows the write count while files are written, only in %s output', async (_mode, createWriter, shown) => {
-    const hooks = new Hookable<KubbHooks>()
     const lines: Array<string> = []
-    installSummary({ hooks, logLevel: logLevel.info, writer: createWriter((line) => lines.push(line)) })
+    const summary = installSummary({ hooks: new Hookable<KubbHooks>(), logLevel: logLevel.info, writer: createWriter((line) => lines.push(line)) })
     const config = createKubb({ root: '/tmp', input: './spec.yaml', output: { path: './gen', write: false } }).config
-    const files = (['a.ts', 'b.ts'] as const).map((name) => ast.factory.createFile({ path: `/tmp/gen/${name}`, baseName: name }))
-    await hooks.callHook('kubb:generation:start', { config })
-    await hooks.callHook('kubb:files:processing:start', { files })
-    await hooks.callHook('kubb:files:processing:update', {
-      files: files.map((file, index) => ({ file, config, processed: index + 1, total: 2, percentage: 50 * (index + 1) })),
-    })
-    await hooks.callHook('kubb:files:processing:end', { files, unchanged: [] })
+    const { start, send } = createEventFeed((event) => summary.push(event))
+    await start(config)
+    await send({ type: 'kubb:step:start', data: { step: 'files', total: 2 } })
+    await send({ type: 'kubb:step:progress', data: { step: 'files', completed: 2, total: 2, items: ['gen/a.ts', 'gen/b.ts'] } })
+    await send({ type: 'kubb:step:end', data: { step: 'files', total: 2, unchanged: 0 } })
 
     const text = stripVTControlCharacters(lines.join('\n'))
     expect(text.includes('Writing files  0/2')).toBe(shown)
@@ -202,16 +198,15 @@ describe('installSummary', () => {
       const config = createKubb({ root, input: './openapi.yaml', output: { path: output } }).config
       const hooks = new Hookable<KubbHooks>()
       const summary = installSummary({ hooks, logLevel: logLevel.info, writer: createPlainWriter((line) => writes.push(`${line}\n`)) })
-      await hooks.callHook('kubb:generation:start', { config })
-      await hooks.callHook('kubb:plugins:end', { config, files: [] })
-      const files = await writeFiles({
+      await generateFiles({
         hooks,
+        config,
+        push: (event) => summary.push(event),
         entries: [
           [pet, 'a\nB\nc'],
           [tag, 'tag'],
         ],
       })
-      await hooks.callHook('kubb:generation:end', { config, files, filesCreated: files.length, status: 'success', hrStart: process.hrtime() })
       await summary.close()
       return writes.join('')
     }
@@ -247,14 +242,14 @@ describe('installSummary', () => {
    * to the stream. Colors are stripped, since the stubbed terminal makes `styleText` emit them.
    */
   async function renderRun() {
-    const hooks = new Hookable<KubbHooks>()
     const lines: Array<string> = []
     using _log = vi.spyOn(console, 'log').mockImplementation((line = '') => void lines.push(stripVTControlCharacters(String(line))))
     const config = { name: 'petstore', root: '/tmp', output: { path: 'src/gen', write: false }, plugins: [] } as unknown as Config
 
-    installSummary({ hooks, logLevel: logLevel.info })
-    await hooks.callHook('kubb:generation:start', { config })
-    await hooks.callHook('kubb:generation:end', { config, files: [], filesCreated: 0, status: 'success', hrStart: process.hrtime() })
+    const summary = installSummary({ hooks: new Hookable<KubbHooks>(), logLevel: logLevel.info })
+    const { start, end } = createEventFeed((event) => summary.push(event))
+    await start(config)
+    await end()
 
     return lines
   }
@@ -270,15 +265,15 @@ describe('installSummary', () => {
   })
 
   it('prints the problems of a config that never ended before its group closes', async () => {
-    const hooks = new Hookable<KubbHooks>()
     const lines: Array<string> = []
     const writer = createRichLines((line) => lines.push(line))
-    installSummary({ hooks, logLevel: logLevel.info, writer })
+    const summary = installSummary({ hooks: new Hookable<KubbHooks>(), logLevel: logLevel.info, writer })
+    const { start, report } = createEventFeed((event) => summary.push(event))
     const config = (name: string) => ({ name, root: '/tmp', output: { path: 'src/gen', write: false }, plugins: [] }) as unknown as Config
 
-    await hooks.callHook('kubb:generation:start', { config: config('first') })
-    await hooks.callHook('kubb:diagnostic', { diagnostic: { code: 'KUBB_REF_NOT_FOUND', severity: 'error', message: 'missing Pet' } })
-    await hooks.callHook('kubb:generation:start', { config: config('second') })
+    await start(config('first'))
+    await report({ code: 'KUBB_REF_NOT_FOUND', severity: 'error', message: 'missing Pet' })
+    await start(config('second'))
 
     const problemAt = lines.findIndex((line) => line.includes('missing Pet'))
     expect(problemAt).toBeGreaterThan(-1)
@@ -293,34 +288,20 @@ describe('plain output', () => {
     return { name, root: '/tmp', output: { path: 'src/gen', write: false }, plugins: [] } as unknown as Config
   }
 
-  /** Installs the summary with the plain writer, and returns the blocks it printed. */
+  /** Installs the summary with the plain writer, and returns the feed of its events and the blocks it printed. */
   function installPlain() {
-    const hooks = new Hookable<KubbHooks>()
     const blocks: Array<string> = []
-    installSummary({ hooks, logLevel: logLevel.info, writer: createPlainWriter((block) => blocks.push(block)) })
+    const summary = installSummary({ hooks: new Hookable<KubbHooks>(), logLevel: logLevel.info, writer: createPlainWriter((block) => blocks.push(block)) })
 
-    return { hooks, blocks }
-  }
-
-  async function end({ hooks, config, diagnostics = [] }: { hooks: Hookable<KubbHooks>; config: Config; diagnostics?: Array<ProblemDiagnostic> }) {
-    await hooks.callHook('kubb:generation:end', {
-      config,
-      files: [],
-      diagnostics: [...diagnostics],
-      filesCreated: 0,
-      status: diagnostics.length ? 'failed' : 'success',
-      hrStart: process.hrtime(),
-    })
+    return { ...createEventFeed((event) => summary.push(event)), blocks }
   }
 
   it('prints only the summary, without the group, steps, or progress', async () => {
-    const { hooks, blocks } = installPlain()
-    const config = plainConfig('petstore')
+    const { start, send, end, blocks } = installPlain()
 
-    await hooks.callHook('kubb:generation:start', { config })
-    await hooks.callHook('kubb:plugins:end', { config, files: [] })
-    await hooks.callHook('kubb:info', { message: 'Auto-detected formatter' })
-    await end({ hooks, config })
+    await start(plainConfig('petstore'))
+    await send({ type: 'kubb:message', data: { level: 'info', message: 'Auto-detected formatter' } })
+    await end()
 
     expect(blocks).toHaveLength(1)
     expect(blocks[0]).toMatch(/^✓ kubb generate · /)
@@ -328,64 +309,48 @@ describe('plain output', () => {
   })
 
   it('prints a problem from inside a build once, in the summary after the headline', async () => {
-    const { hooks, blocks } = installPlain()
-    const config = plainConfig('petstore')
+    const { start, report, end, blocks } = installPlain()
 
-    await hooks.callHook('kubb:generation:start', { config })
-    await hooks.callHook('kubb:diagnostic', { diagnostic: problem })
-    await end({ hooks, config, diagnostics: [problem] })
+    await start(plainConfig('petstore'))
+    await report(problem)
+    await end({ errors: 1 })
 
     expect(blocks).toHaveLength(1)
     expect(blocks[0]).toMatch(/^✗ kubb generate failed · 1 error · /)
     expect(blocks[0]?.match(/error KUBB_REF_NOT_FOUND/g)).toHaveLength(1)
   })
 
-  it('prints an error the summary does not list after it, such as one a plugin emitted on its hooks', async () => {
-    const { hooks, blocks } = installPlain()
-    const config = plainConfig('petstore')
-
-    await hooks.callHook('kubb:generation:start', { config })
-    await hooks.callHook('kubb:error', { error: new Error('plugin failure') })
-    await end({ hooks, config })
-
-    expect(blocks).toHaveLength(2)
-    expect(blocks[0]).toMatch(/^✓ kubb generate · /)
-    expect(blocks[1]).toMatch(/^\nerror KUBB_UNKNOWN: plugin failure/)
-  })
-
   it.each([
     ['as its cause', Diagnostics.from(new Error('setup failed'))],
     ['wrapped', { ...Diagnostics.from(new Error('setup failed')), help: 'Check the setup.' }],
-  ])('prints an error the summary lists once when the hooks got it %s', async (_label, diagnostic) => {
-    const { hooks, blocks } = installPlain()
-    const config = plainConfig('petstore')
+  ])('prints an uncoded error once, in the summary, when the run got it %s', async (_label, diagnostic) => {
+    const { run, start, end, blocks } = installPlain()
 
-    await hooks.callHook('kubb:generation:start', { config })
-    await Diagnostics.emit(hooks, diagnostic)
-    await end({ hooks, config, diagnostics: [diagnostic] })
+    await start(plainConfig('petstore'))
+    await Diagnostics.emit(run, diagnostic)
+    await end({ errors: 1 })
 
     expect(blocks).toHaveLength(1)
     expect(blocks[0]?.match(/^error KUBB_UNKNOWN/gm)).toHaveLength(1)
   })
 
   it('prints a problem from a config that never ended under a failed verdict before the next config starts', async () => {
-    const { hooks, blocks } = installPlain()
+    const { run, start, blocks } = installPlain()
 
-    await hooks.callHook('kubb:generation:start', { config: plainConfig('first') })
-    await hooks.callHook('kubb:error', { error: new Error('plugin crashed') })
-    await hooks.callHook('kubb:generation:start', { config: plainConfig('second') })
+    await start(plainConfig('first'))
+    await Diagnostics.emit(run, new Error('plugin crashed'))
+    await start(plainConfig('second'))
 
     expect(blocks).toHaveLength(1)
     expect(blocks[0]).toMatch(/^✗ kubb generate failed\nconfig: first\n\nerror \w+: plugin crashed/)
   })
 
   it('prints the warnings of a build after its summary, without color', async () => {
-    const { hooks, blocks } = installPlain()
-    const config = plainConfig('petstore')
+    const { start, send, end, blocks } = installPlain()
 
-    await hooks.callHook('kubb:generation:start', { config })
-    await hooks.callHook('kubb:warn', { message: 'Prettier not found' })
-    await end({ hooks, config })
+    await start(plainConfig('petstore'))
+    await send({ type: 'kubb:message', data: { level: 'warn', message: 'Prettier not found' } })
+    await end()
 
     expect(blocks).toHaveLength(2)
     expect(blocks[0]).toMatch(/^✓ kubb generate · /)
@@ -393,49 +358,41 @@ describe('plain output', () => {
   })
 
   it('prints only the output of a failed command, after the summary', async () => {
-    const { hooks, blocks } = installPlain()
-    const config = plainConfig('petstore')
+    const { start, send, end, blocks } = installPlain()
+    const passed = { command: 'prettier', args: ['--write'], success: true, error: null } as const
+    const failed = { command: 'oxlint', args: [], success: false, error: new Error('exit 1'), stdout: '\nsrc/gen/pet.ts: unused import\n' } as const
 
-    await hooks.callHook('kubb:generation:start', { config })
-    await hooks.callHook('kubb:command:start', { id: '1', command: 'prettier', args: ['--write'] })
-    await hooks.callHook('kubb:command:end', { id: '1', command: 'prettier', args: ['--write'], success: true, error: null })
-    await hooks.callHook('kubb:command:start', { id: '2', command: 'oxlint' })
-    await hooks.callHook('kubb:command:end', {
-      id: '2',
-      command: 'oxlint',
-      success: false,
-      error: new Error('exit 1'),
-      stdout: '\nsrc/gen/pet.ts: unused import\n',
-    })
-    await end({ hooks, config })
+    await start(plainConfig('petstore'))
+    await send({ type: 'kubb:action:end', data: { kind: 'command', id: '1', command: 'prettier', args: ['--write'], success: true } }, passed)
+    await send({ type: 'kubb:action:end', data: { kind: 'command', id: '2', command: 'oxlint', args: [], success: false } }, failed)
+    await end()
 
     expect(blocks).toHaveLength(2)
     expect(blocks[1]).toBe('\noutput of `oxlint`:\n  src/gen/pet.ts: unused import')
   })
 
   it('prints a problem outside a build as it comes', async () => {
-    const { hooks, blocks } = installPlain()
+    const { report, blocks } = installPlain()
 
-    await hooks.callHook('kubb:diagnostic', { diagnostic: problem })
+    await report(problem)
 
     expect(blocks).toStrictEqual([expect.stringMatching(/^error KUBB_REF_NOT_FOUND: missing Pet/)])
   })
 
   it('leaves out the update notice', async () => {
-    const { hooks, blocks } = installPlain()
+    const { report, blocks } = installPlain()
 
-    await hooks.callHook('kubb:diagnostic', { diagnostic: Diagnostics.update({ currentVersion: '5.0.0', latestVersion: '5.1.0' }) })
+    await report(Diagnostics.update({ currentVersion: '5.0.0', latestVersion: '5.1.0' }))
 
     expect(blocks).toStrictEqual([])
   })
 
   it('separates the summaries of several configs with a blank line', async () => {
-    const { hooks, blocks } = installPlain()
+    const { start, end, blocks } = installPlain()
 
     for (const name of ['first', 'second']) {
-      const config = plainConfig(name)
-      await hooks.callHook('kubb:generation:start', { config })
-      await end({ hooks, config })
+      await start(plainConfig(name))
+      await end()
     }
 
     expect(blocks.map((block) => block.startsWith('\n'))).toStrictEqual([false, true])
@@ -444,36 +401,37 @@ describe('plain output', () => {
 
 describe('studio session events', () => {
   /**
-   * A `kubb studio` connection emits `studio:*` on the same emitter as its generations, so the
-   * loggers `kubb generate` installs render the whole command. Non-TTY here, so the plain writer
-   * answers and the output is plain text.
+   * The events of a `kubb studio` connection arrive in between the events of its generations, so the logger of
+   * `kubb generate` renders the whole command. Non-TTY here, so the plain writer answers and the output is plain text.
    */
-  async function render(emit: (hooks: Hookable<KubbHooks>) => Promise<void> | void, level: number = logLevel.info) {
+  async function render(feed: (feed: Pick<EventFeed, 'start' | 'end'> & { studio: SendStudio }) => Promise<void>, level: number = logLevel.info) {
     using _rich = vi.spyOn(env, 'isRichOutput').mockReturnValue(false)
-    const hooks = new Hookable<KubbHooks>()
     const lines: Array<string> = []
     using _log = vi.spyOn(console, 'log').mockImplementation((line) => void lines.push(String(line)))
 
-    installSummary({ hooks, logLevel: level })
-    await emit(hooks)
+    const summary = installSummary({ hooks: new Hookable<KubbHooks>(), logLevel: level })
+    const push = (event: RunnerEvent) => summary.push(event)
+    await feed({ ...createEventFeed(push), studio: (type, data) => push({ type, data, timestamp: 0 } as StudioEvent) })
 
     return lines
   }
 
+  const connected: StudioEventPayloads['studio:connected'] = {
+    url: 'http://localhost:3000',
+    versions: { studio: '5.1.0', kubb: '5.0.6', runner: '5.0.6' },
+    runner: { slug: 'brave-otter' },
+    studioVersion: '5.1.0',
+  }
+
   it('reports the connection, a command, a retry, a refused permission, and a takeover, in order', async () => {
     vi.useFakeTimers({ now: new Date(2026, 0, 1, 14, 5, 2) })
-    const lines = await render(async (hooks) => {
-      await hooks.callHook('studio:connected', {
-        url: 'http://localhost:3000',
-        versions: { studio: '5.1.0', kubb: '5.0.6', runner: '5.0.6' },
-        runner: { slug: 'brave-otter' },
-        studioVersion: '5.1.0',
-      })
-      await hooks.callHook('studio:command', { command: 'saveConfig', info: 'applied 2/3 edits to kubb.config.ts' })
-      await hooks.callHook('studio:reconnecting', { delayMs: 30_000 })
-      await hooks.callHook('studio:warn', { message: 'Ignored save: editing kubb.config.ts was not granted', permission: 'allowConfigEdit' })
-      await hooks.callHook('studio:disconnected', { code: 4002, reason: '' })
-      await hooks.callHook('studio:disconnected', { code: 4004, reason: '' })
+    const lines = await render(async ({ studio }) => {
+      await studio('studio:connected', connected)
+      await studio('studio:request:end', { command: 'saveConfig', info: 'applied 2/3 edits to kubb.config.ts' })
+      await studio('studio:reconnecting', { delayMs: 30_000 })
+      await studio('studio:message', { level: 'warn', message: 'Ignored save: editing kubb.config.ts was not granted', permission: 'allowConfigEdit' })
+      await studio('studio:disconnected', { code: 4002, reason: '' })
+      await studio('studio:disconnected', { code: 4004, reason: '' })
     })
 
     expect(lines).toStrictEqual([
@@ -488,29 +446,14 @@ describe('studio session events', () => {
   })
 
   it('logs a generate run with who asked, its file count and duration, and a failed one with its errors', async () => {
-    vi.useFakeTimers({ now: new Date(2026, 0, 1, 14, 9, 13) })
-    const lines = await render(async (hooks) => {
-      await hooks.callHook('studio:connected', {
-        url: 'http://localhost:3000',
-        versions: { studio: '5.1.0', kubb: '5.0.6', runner: '5.0.6' },
-        runner: { slug: 'brave-otter' },
-        studioVersion: '5.1.0',
-      })
-      const generation = {
-        config: { name: 'petstore', root: '/tmp', output: { path: 'src/gen' }, plugins: [{}] } as unknown as Config,
-        files: [],
-        hrStart: process.hrtime(),
-      }
-      await hooks.callHook('kubb:generation:end', { ...generation, diagnostics: [], filesCreated: 122, status: 'success' })
-      await hooks.callHook('studio:command', { command: 'generate', info: '3 plugins, in memory', requestedBy: 'Stijn' })
-      await hooks.callHook('kubb:generation:end', {
-        ...generation,
-        diagnostics: [{ code: 'KUBB_UNKNOWN', severity: 'error', message: 'Broken spec' }],
-        filesCreated: 0,
-        status: 'failed',
-      })
-      await hooks.callHook('studio:command', { command: 'generate', info: 'Broken spec', requestedBy: 'Ana', failed: true })
-      await hooks.callHook('studio:command', { command: 'saveConfig', info: 'applied 1/1 edits to kubb.config.ts', requestedBy: 'Stijn Van Hulle-Peeters' })
+    vi.useFakeTimers({ now: new Date(2026, 0, 1, 14, 9, 13), toFake: ['Date'] })
+    const lines = await render(async ({ studio, end }) => {
+      await studio('studio:connected', connected)
+      await end({ fileCount: 122 })
+      await studio('studio:request:end', { command: 'generate', info: '3 plugins, in memory', requestedBy: 'Stijn' })
+      await end({ errors: 1 })
+      await studio('studio:request:end', { command: 'generate', info: 'Broken spec', requestedBy: 'Ana', failed: true })
+      await studio('studio:request:end', { command: 'saveConfig', info: 'applied 1/1 edits to kubb.config.ts', requestedBy: 'Stijn Van Hulle-Peeters' })
     })
     vi.useRealTimers()
 
@@ -522,11 +465,11 @@ describe('studio session events', () => {
   it('prints each run in full before its line, and reads the versions again after a command', async () => {
     using readVersions = vi.spyOn(versions, 'readVersions').mockResolvedValue({ kubb: '5.0.6', packages: {} })
     const config = { name: 'petstore', root: '/tmp', output: { path: 'src/gen', write: false }, plugins: [{}] } as unknown as Config
-    const lines = await render(async (hooks) => {
+    const lines = await render(async ({ studio, start, end }) => {
       for (const info of ['first', 'second']) {
-        await hooks.callHook('kubb:generation:start', { config })
-        await hooks.callHook('kubb:generation:end', { config, files: [], diagnostics: [], filesCreated: 2, status: 'success' })
-        await hooks.callHook('studio:command', { command: 'generate', info })
+        await start(config)
+        await end({ fileCount: 2 })
+        await studio('studio:request:end', { command: 'generate', info })
       }
     })
 
@@ -537,11 +480,11 @@ describe('studio session events', () => {
   })
 
   it('drops everything but errors at silent', async () => {
-    const lines = await render(async (hooks) => {
-      await hooks.callHook('studio:disconnected', { code: 1006, reason: '' })
-      await hooks.callHook('studio:warn', { message: 'Ignored save' })
+    const lines = await render(async ({ studio }) => {
+      await studio('studio:disconnected', { code: 1006, reason: '' })
+      await studio('studio:message', { level: 'warn', message: 'Ignored save' })
       // A failure stays visible, or the command exits without saying why.
-      await hooks.callHook('studio:error', { error: new Error('token revoked') })
+      await studio('studio:message', { level: 'error', message: 'token revoked' })
     }, logLevel.silent)
 
     expect(lines).toStrictEqual(['✗ token revoked'])

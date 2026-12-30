@@ -3,9 +3,9 @@ import { hostname } from 'node:os'
 import { basename, dirname, join, resolve } from 'node:path'
 import process from 'node:process'
 import { styleText } from 'node:util'
-import { getConfigFolder } from '@internals/shared'
-import { formatMs, getElapsedMs, read, toError } from '@internals/utils'
-import { type Diagnostic, Diagnostics, Hookable, type KubbHooks, logLevel as logLevelMap } from '@kubb/core'
+import { createEventReader, getConfigFolder } from '@internals/shared'
+import { formatMs, read, toError } from '@internals/utils'
+import { createRun, type Diagnostic, Diagnostics, getEventSource, Hookable, type KubbEvent, type KubbHooks, logLevel as logLevelMap } from '@kubb/core'
 import type { BranchBuildChanges, BuildChanges, BuildUploadMetadata, PublishedBuild } from '@kubb/build'
 import { pluralize } from '../../ui/text.ts'
 import { createPlainWriter } from '../../loggers/plainWriter.ts'
@@ -163,16 +163,16 @@ const isSameProblem = (a: Diagnostic, b: Diagnostic) => a.code === b.code && a.m
 
 /**
  * The problems a run reports, so a failed `--json` run can print them for the pipeline that called it: coded ones from
- * `kubb:diagnostic`, and uncoded ones from `kubb:error` with their own stack.
+ * `kubb:diagnostic`, and uncoded ones from an error message with their own stack.
  */
 class BuildProblems {
   readonly #problems: Array<Diagnostic> = []
 
-  constructor(hooks: Hookable<KubbHooks>) {
-    hooks.hook('kubb:diagnostic', ({ diagnostic }) => {
-      if (Diagnostics.isProblem(diagnostic)) this.#add(diagnostic)
-    })
-    hooks.hook('kubb:error', ({ error }) => this.#add(Diagnostics.from(error)))
+  push(event: KubbEvent): void {
+    const diagnostic = event.type === 'kubb:diagnostic' && getEventSource(event)
+    const error = event.type === 'kubb:message' && getEventSource(event)
+    if (diagnostic) this.#add(diagnostic)
+    if (error) this.#add(Diagnostics.from(error))
   }
 
   /**
@@ -196,8 +196,8 @@ class BuildProblems {
   }
 }
 
-function createBuildProblems(hooks: Hookable<KubbHooks>): BuildProblems {
-  return new BuildProblems(hooks)
+function createBuildProblems(): BuildProblems {
+  return new BuildProblems()
 }
 
 /** The CI token in `KUBB_TOKEN`, which names the project the build goes to. */
@@ -237,7 +237,7 @@ export async function build(options: BuildOptions): Promise<void> {
   const write = options.json ? (line: string) => console.error(line) : (line: string) => console.log(line)
   const hooks = new Hookable<KubbHooks>()
   // The steps below are the CI log. The run's summary and warnings show with --log-level verbose, its errors always.
-  installSummary({
+  const summary = installSummary({
     hooks,
     logLevel: logLevel > logLevelMap.info ? logLevel : logLevelMap.silent,
     writer: createPlainWriter(write),
@@ -246,10 +246,16 @@ export async function build(options: BuildOptions): Promise<void> {
     if (logLevel > logLevelMap.silent) write(message)
   }
   const done = (message: string) => step(`✓ ${message}`)
-  const problems = createBuildProblems(hooks)
-
-  hooks.hook('kubb:generation:end', ({ filesCreated = 0, status, hrStart }) => {
-    if (status !== 'failed' && hrStart) done(`Generated ${pluralize(filesCreated, 'file')} in ${formatMs(getElapsedMs(hrStart))}`)
+  const problems = createBuildProblems()
+  const run = createRun({ debug: logLevel > logLevelMap.info })
+  const reader = createEventReader({
+    events: run.events,
+    handle: async (event) => {
+      problems.push(event)
+      await summary.push(event)
+      if (event.type !== 'kubb:result' || event.data.status === 'failed') return
+      done(`Generated ${pluralize(event.data.fileCount ?? 0, 'file')} in ${formatMs(event.data.duration)}`)
+    },
   })
 
   try {
@@ -265,6 +271,7 @@ export async function build(options: BuildOptions): Promise<void> {
       apiKey,
       configs,
       hooks,
+      run,
       id: ci.id,
       name: ci.name,
       ...version,
@@ -272,7 +279,9 @@ export async function build(options: BuildOptions): Promise<void> {
       baseId: ci.base?.id,
       repository: ci.repository,
       pullRequestNumber: ci.pullRequestNumber,
-    }).publish()
+    })
+      .publish()
+      .finally(() => reader.caughtUp())
     const result = toResult({ studioUrl: options.studioUrl, build: published, ci })
 
     done(`Packed ${[result.name, result.version].filter(Boolean).join('@') || 'the build'}`)

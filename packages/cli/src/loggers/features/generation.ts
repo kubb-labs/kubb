@@ -1,6 +1,5 @@
 import { styleText } from 'node:util'
-import type { SummaryRenderer } from '@kubb/core'
-import type { LogStatus } from '../types.ts'
+import { type Config, getEventSource, type KubbEvent, type SummaryRenderer } from '@kubb/core'
 import { getInputPath } from '@internals/utils'
 import type { CommandOutput } from './commandOutput.ts'
 import type { LoggerContext } from './context.ts'
@@ -23,40 +22,39 @@ class Generation {
 
   constructor(options: GenerationOptions) {
     this.#options = options
-    const { ctx, spinner, printer } = options
-    const { writer, silent, text, onRun } = ctx
+  }
 
-    onRun('kubb:generation:start', async ({ config }) => {
-      await this.close()
-      this.#name = config.name ?? ''
+  async push(event: KubbEvent): Promise<void> {
+    if (event.type === 'kubb:start') await this.#start(getEventSource(event))
+    if (event.type === 'kubb:result') await this.#end()
+  }
 
-      this.#inMemory = config.output.write === false
-      printer.setSpec(config)
+  async #start(config: Config | undefined): Promise<void> {
+    const { ctx, spinner, printer } = this.#options
+    const { writer, silent, text } = ctx
+    await this.close()
+    if (!config) return
+    this.#name = config.name ?? ''
+    this.#inMemory = config.output.write === false
+    printer.setSpec(config)
+    if (silent) return
 
-      if (silent) {
-        return
-      }
+    if (ctx.human) {
+      const input = getInputPath(config)
+      writer.group(text([styleText('bold', config.name ?? 'kubb'), input ? styleText('dim', input) : undefined].filter(Boolean).join(' ')))
+    }
+    ctx.groupOpen = true
+    printer.state.holding = true
 
-      if (ctx.human) {
-        const input = getInputPath(config)
-        writer.group(text([styleText('bold', config.name ?? 'kubb'), input ? styleText('dim', input) : undefined].filter(Boolean).join(' ')))
-      }
-      ctx.groupOpen = true
-      printer.state.holding = true
+    spinner.start('Parsing spec')
+  }
 
-      spinner.start('Parsing spec')
-    })
-
-    onRun('kubb:generation:end', async ({ diagnostics = [] }) => {
-      spinner.stop()
-      printer.state.diagnostics = diagnostics
-      // The plain summary lists the problems itself, so they wait for it. A summary that never renders leaves them to
-      // the next flush.
-      if (!ctx.human) {
-        return
-      }
-      await printer.flush()
-    })
+  async #end(): Promise<void> {
+    const { ctx, spinner, printer } = this.#options
+    spinner.stop()
+    // The plain summary lists the problems itself, so they wait for it. A summary that never renders leaves them to
+    // the next flush.
+    if (ctx.human) await printer.flush()
   }
 
   /**
@@ -65,7 +63,7 @@ class Generation {
    */
   async close(): Promise<void> {
     await this.#flushUnfinished()
-    this.#closeGroup('failed')
+    this.#closeGroup(styleText('red', '✗ Generation failed'))
     this.#reset()
   }
 
@@ -97,22 +95,17 @@ class Generation {
     printer.reset()
   }
 
-  // A run that throws before `kubb:generation:end` never reaches the summary, so `close` calls this too rather than
+  // A run that throws before its `kubb:result` never reaches the summary, so `close` calls this too rather than
   // leave a group without its closing line.
-  #closeGroup(status: LogStatus): void {
-    const { ctx, spinner, printer } = this.#options
+  #closeGroup(title: string): void {
+    const { ctx, spinner } = this.#options
     if (!ctx.groupOpen) {
       return
     }
     ctx.groupOpen = false
 
     spinner.stop()
-    if (!ctx.human) {
-      return
-    }
-    // A check builds in memory, so its group says so instead of claiming the generation succeeded before the verdict.
-    const done = this.#inMemory ? '✓ Built in memory' : '✓ Generation succeeded'
-    ctx.writer.groupEnd(status === 'failed' ? styleText('red', printer.failedTitle()) : styleText('green', done))
+    if (ctx.human) ctx.writer.groupEnd(title)
   }
 
   // An arrow function, because `printSummary` calls it without the instance.
@@ -122,7 +115,9 @@ class Generation {
       return
     }
 
-    this.#closeGroup(status)
+    // A check builds in memory, so its group says so instead of claiming the generation succeeded before the verdict.
+    const done = this.#inMemory ? '✓ Built in memory' : '✓ Generation succeeded'
+    this.#closeGroup(status === 'failed' ? styleText('red', printer.failedTitle()) : styleText('green', done))
     ctx.writer.diagnostic([...lines])
     if (!ctx.human) {
       printer.release()
@@ -130,6 +125,8 @@ class Generation {
     }
   }
 }
+
+export type { Generation }
 
 export function createGeneration(options: GenerationOptions): Generation {
   return new Generation(options)

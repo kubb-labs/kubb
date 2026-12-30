@@ -48,9 +48,9 @@ export {
   outputReader,
   type TrackedGeneration,
 } from './fileChanges.ts'
+export { createEventReader } from './eventReader.ts'
 export { generationFailure, hashOf } from './generation.ts'
-export { createEventSerializer, generationHookTypes } from './eventSerializer.ts'
-export type { EventSerializer, GenerationHookType, EventSerializerOptions } from './eventSerializer.ts'
+export { createResultRecorder } from './generationResult.ts'
 export { createTimeline } from './timeline.ts'
 export type { Step, StepKey, StepLine, Timeline } from './timeline.ts'
 export { defaultStudioUrl, publicApiUrl, secureUrl } from './studioUrl.ts'

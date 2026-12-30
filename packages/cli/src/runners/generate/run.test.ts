@@ -488,7 +488,7 @@ describe('generate', () => {
       adapter: adapterOas(),
       plugins: [],
     }) satisfies UserConfig as unknown as Config
-  // An unknown formatter fails the config before `kubb:generation:end`.
+  // An unknown formatter fails the config before its `kubb:start`.
   const invalid = () => config({ format: 'unknown' as never })
 
   it.each([
@@ -498,7 +498,7 @@ describe('generate', () => {
     const report = vi.fn(async (_result: telemetry.RunResult) => {})
     using trackRun = vi.spyOn(telemetry, 'trackRun').mockReturnValue(report)
 
-    expect(await generate({ configs: configs(), hooks: new Hookable<KubbHooks>() })).toBe(false)
+    expect(await generate({ configs: configs(), hooks: new Hookable<KubbHooks>(), push: async () => {} })).toBe(false)
     expect(trackRun).toHaveBeenCalledTimes(1)
     expect(report).toHaveBeenCalledWith(expect.objectContaining({ status: 'failed' }))
     expect(sentCodes(report).filter((code) => code === Diagnostics.code.invalidConfig)).toHaveLength(failures)

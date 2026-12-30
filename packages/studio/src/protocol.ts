@@ -40,7 +40,7 @@ export type JSONKubbConfig = {
   /**
    * The spec a 'managed' runner generates from: raw OpenAPI / Swagger content (YAML or JSON string), a URL, or a
    * `git+<repo>#<ref>:<path>` input, never a file path. Without one it falls back to its disk config.
-   * Any other runner always reads its spec from disk, so this is ignored with a `kubb:warn`.
+   * Any other runner always reads its spec from disk, so this is ignored with a warning in the run's events.
    */
   input?: string
   /**

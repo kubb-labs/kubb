@@ -1,14 +1,24 @@
 import path from 'node:path'
 import { forEachChangedFile, hashOf } from '@internals/shared'
 import { getErrorMessage, isPathInside, listAllFiles, read, readIfExists, toError } from '@internals/utils'
-import { type Config, createLockfile, type FileChange, getInputKind, type Hookable, type KubbHooks, type InputKind, type ProblemCode } from '@kubb/core'
+import {
+  type Config,
+  createLockfile,
+  type FileChange,
+  getInputKind,
+  type Hookable,
+  type KubbHooks,
+  type InputKind,
+  type ProblemCode,
+  type Run as EventRun,
+} from '@kubb/core'
 import { RpcTarget } from 'capnweb'
 import { version as kubbVersion } from '../package.json'
 import { readInstalledExtensions } from './extensions.ts'
 import { generate, type GenerationStore, type SourceFiles } from './generations.ts'
 import { RunnerMessage, type RunnerPermissions, type ConfigRef, type GenerateInput, type GenerateResult, type KubbEvent, type Run } from './protocol.ts'
 import { assertOutputPaths, mergeAdapter, mergeOutput, mergePlugins } from './resolveConfig.ts'
-import { emit, type Session } from './session.ts'
+import type { Session } from './session.ts'
 
 // What Studio may send a managed runner as its spec. Not `file` or `object`: a path would read the container's disk.
 export const MANAGED_INPUT_KINDS = new Set<InputKind>(['inline', 'url', 'git'])
@@ -28,7 +38,7 @@ export type GenerationContext = {
   maxSetMb: number
   // Studio shows the thrown message, and the host logs the same text.
   refuse: (input: { message: string; code?: ProblemCode }) => Promise<never>
-  warn: (warning: { message: string }) => Promise<void>
+  warn: (warning: { message: string }) => void
   logCommand: (command: 'generate', info: string, requestedBy?: string, failed?: boolean) => Promise<void>
 }
 
@@ -86,20 +96,20 @@ function pickConfig(configs: Array<Config>, ref: ConfigRef | undefined): Config 
 export async function runGeneration({
   input,
   mode,
-  controller,
+  run,
   context,
 }: {
   input: GenerateInput
   mode: GenerationMode
-  controller: AbortController
+  run: EventRun
   context: GenerationContext
 }): Promise<GenerateResult> {
   const { options, session } = context
   const settled = Promise.withResolvers<void>()
-  session.active = { runId: input.run.id, abort: () => controller.abort(new Error('Generation canceled')), settled: settled.promise }
+  session.active = { runId: input.run.id, abort: () => run.cancel(new Error('Generation canceled')), settled: settled.promise }
 
   try {
-    return await generateRun({ input, mode, root: options.root, signal: controller.signal, context })
+    return await generateRun({ input, mode, root: options.root, events: run, context })
   } finally {
     session.active = undefined
     settled.resolve()
@@ -112,7 +122,7 @@ type RunOptions = {
   input: GenerateInput
   mode: GenerationMode
   root: string
-  signal: AbortSignal
+  events: EventRun
   context: GenerationContext
 }
 
@@ -130,12 +140,14 @@ function mergeStudioExtensions({
   extensions,
   root,
   options,
+  events,
 }: {
   config: Config
   patch: GenerateInput['config']
   extensions: Awaited<ReturnType<typeof readInstalledExtensions>>
   root: string
   options: GenerationContext['options']
+  events: EventRun
 }) {
   return Promise.all([
     mergePlugins({ diskPlugins: config.plugins, studioPlugins: patch?.plugins, extensions, root: options.root }).then((merged) => {
@@ -143,10 +155,11 @@ function mergeStudioExtensions({
       return merged
     }),
     mergeAdapter({ diskAdapter: config.adapter, studioOptions: patch?.adapter, extensions, root: options.root }),
-  ]).catch(async (error: unknown) => {
+  ]).catch((caught: unknown) => {
     // Thrown before core runs, so nothing else reports it to the host.
-    await emit(options.hooks, 'kubb:error', { error: toError(error) })
-    throw error
+    const error = toError(caught)
+    events.emit({ type: 'kubb:message', data: { level: 'error', message: error.message, stack: error.stack } }, error)
+    throw caught
   })
 }
 
@@ -157,7 +170,7 @@ async function keepRun({ run, config, files }: { run: RunOptions; config: Config
   const output = await mode.generations.keep({ runId, files: config.output.write === false ? asWritten(files) : files, maxSetMb: context.maxSetMb })
   const inputBytes = await mode.generations.keepInput({ runId, input: mode.permissions.allowReadInput ? files.input : null, maxSetMb: context.maxSetMb })
   if (!output.paths.length && Object.keys(output.hashes).length) {
-    await context.warn({ message: 'Kept only the hashes of this generation: its output is too large to keep' })
+    context.warn({ message: 'Kept only the hashes of this generation: its output is too large to keep' })
   }
   const documentBytes = await mode.generations.keepDocument({
     runId,
@@ -226,12 +239,11 @@ async function diffWithDisk({
   return changes.sort((a, b) => Number(a.path > b.path) - Number(a.path < b.path))
 }
 
-// A `kubb:warn` rather than `studio:warn`, so the generation's event stream carries it to Studio too.
-async function warnIgnoredSpec({ input, mode, context }: RunOptions): Promise<void> {
+// A message of the run rather than a `studio:message`, so Studio gets it too.
+function warnIgnoredSpec({ input, mode, events }: RunOptions): void {
   if (!input.config?.input || mode.managed) return
-  await emit(context.options.hooks, 'kubb:warn', {
-    message: 'Ignored the spec from Studio: generating from a Studio spec is only available to a managed runner',
-  })
+  const message = 'Ignored the spec from Studio: generating from a Studio spec is only available to a managed runner'
+  events.emit({ type: 'kubb:message', data: { level: 'warn', message } })
 }
 
 function toBuildConfig({
@@ -259,14 +271,14 @@ function toBuildConfig({
 }
 
 function build({ run, configs, config, buildConfig }: { run: RunOptions; configs: Array<Config>; config: Config; buildConfig: Config }) {
-  const { input, mode, root, signal, context } = run
+  const { input, mode, root, events, context } = run
   // Sharing parses the other entries' specs, which a managed runner must not read from its own disk.
   const buildConfigs = mode.managed ? [buildConfig] : configs.map((entry) => (entry === config ? buildConfig : { ...entry, root }))
   return generate({
     configs: buildConfigs,
     only: buildConfigs.indexOf(buildConfig),
     hooks: context.options.hooks,
-    signal,
+    run: events,
     // A dry run must not run a command in the project, so it skips the formatter, linter and post-generate commands.
     allowExec: mode.permissions.allowWrite && mode.permissions.allowExec && !input.dryRun,
     codeIndex: mode.permissions.allowReadInput,
@@ -291,12 +303,12 @@ async function generateRun(run: RunOptions): Promise<GenerateResult> {
   const [configs, extensions] = await Promise.all([options.loadConfigs(), readInstalledExtensions({ root: options.root, source: read(options.configFile) })])
   const config = pickConfig(configs, patch?.config)
   if (!config) return context.refuse({ message: RunnerMessage.CONFIG_ENTRY_NOT_FOUND })
-  const merged = await mergeStudioExtensions({ config, patch, extensions, root, options })
-  await warnIgnoredSpec(run)
+  const merged = await mergeStudioExtensions({ config, patch, extensions, root, options, events: run.events })
+  warnIgnoredSpec(run)
 
   const buildConfig = toBuildConfig({ run, config, studioInput, merged })
   const files = await build({ run, configs, config, buildConfig })
-  const changes = input.dryRun ? await diffWithDisk({ root, config: buildConfig, files, signal: run.signal }) : undefined
+  const changes = input.dryRun ? await diffWithDisk({ root, config: buildConfig, files, signal: run.events.signal }) : undefined
   // A dry run stays out of the kept generations, so the next run still diffs against what was written.
   const output = input.dryRun ? { hashes: await hashFiles(files) } : await keepRun({ run, config: buildConfig, files })
   await context.logCommand('generate', describeRun({ run, config: buildConfig, fromStudio: studioInput !== undefined }), input.requestedBy)

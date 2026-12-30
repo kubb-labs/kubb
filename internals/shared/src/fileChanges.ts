@@ -3,7 +3,7 @@ import { readFile, readdir } from 'node:fs/promises'
 import { readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { inParallel, isPathInside, matchesStored, read, readIfExists } from '@internals/utils'
-import { type Config, createLockfile, type FileChange, type GeneratedFile, hasOutputPasses, type Hookable, type KubbHooks, type Lockfile } from '@kubb/core'
+import { type Config, createLockfile, type FileChange, hasOutputPasses, type Hookable, type KubbHooks, type Lockfile } from '@kubb/core'
 
 type Lines = Iterable<string | number>
 
@@ -185,12 +185,11 @@ export async function forEachChangedFile({
 }
 
 /**
- * Reads a generated file once its run ended: the text Kubb printed when the run wrote nothing (`output.write: false`),
- * else the file on disk, which a formatter may have rewritten.
+ * Reads a generated file once its run ended: from the `texts` Kubb printed when the run wrote nothing
+ * (`output.write: false`), else from the disk, where a formatter may have rewritten it.
  */
-export function outputReader({ config, files }: { config: Config; files: ReadonlyArray<GeneratedFile> }): (filePath: string) => Promise<string | null> {
-  if (config.output.write !== false) return (filePath) => readIfExists(filePath)
-  const texts = new Map(files.map((file) => [file.path, file.text ?? null]))
+export function outputReader(texts?: ReadonlyMap<string, string>): (filePath: string) => Promise<string | null> {
+  if (!texts) return (filePath) => readIfExists(filePath)
 
   return async (filePath) => texts.get(filePath) ?? null
 }
@@ -238,8 +237,9 @@ type LiveChanges = {
 
 type TrackedRun = {
   outputPath: string
-  filesUnchanged: number
   paths: Set<string>
+  // The printed text of each file, only for a run that writes nothing.
+  texts?: Map<string, string>
   // Read-back runs only: the whole output as it was before generation.
   previous?: Map<string, string>
   reading?: Promise<Map<string, string>>
@@ -261,10 +261,11 @@ async function countLiveRun({ live, paths }: { live: LiveChanges; paths: Set<str
 
 /** What a generation wrote, as {@link FileChangeTracker} hands it over when the generation ends. */
 export type TrackedGeneration = {
-  filesUnchanged: number
   paths: ReadonlySet<string>
-  /** The run's totals, or undefined when it was not counted. Call it in `kubb:generation:end`, once. */
-  count: (context: { config: Config; files: ReadonlyArray<GeneratedFile> }) => Promise<ChangeTally | undefined>
+  /** The printed text of each file by its path, only for a run that writes nothing (`output.write: false`). */
+  texts?: ReadonlyMap<string, string>
+  /** The run's totals, or undefined when it was not counted. Call it once. */
+  count: () => Promise<ChangeTally | undefined>
 }
 
 export type FileChangeTrackerOptions = {
@@ -278,76 +279,75 @@ export type FileChangeTrackerOptions = {
 }
 
 /**
- * Counts what each generation changes in its output, from the `KubbHooks` it emits. A run counts each file as it is
+ * Counts what each generation changes in its output, from the hooks core waits for. A run counts each file as it is
  * written. A dry run, or a run with output passes that rewrite files after the write, reads the output back at the end
- * instead. Call `take()` in `kubb:generation:end`: configs generate one at a time, so the last generation started is
- * the one that ends.
+ * instead. Call `take()` once the generation ended.
  */
 export class FileChangeTracker {
   readonly #enabled: boolean
   readonly #dryRun: boolean
   readonly #lockfile: boolean
-  #run: TrackedRun | undefined
+  readonly #runs = new WeakMap<Config, TrackedRun>()
+  // Configs generate one at a time, so a file belongs to the last generation started.
+  #current: TrackedRun | undefined
 
   constructor({ hooks, enabled, dryRun = false, lockfile = true }: FileChangeTrackerOptions) {
     this.#enabled = enabled
     this.#dryRun = dryRun
     this.#lockfile = lockfile
-    hooks.hook('kubb:generation:start', ({ config }) => this.#startGeneration(config))
-    hooks.hook('kubb:plugins:end', ({ config }) => this.#readBaseline(config))
-    hooks.hook('kubb:files:processing:start', ({ files }) => this.#readOutsideOutput(files))
+    hooks.hook('kubb:build:start', ({ config }) => void this.#start(config))
+    hooks.hook('kubb:plugins:end', ({ config, files }) => this.#readBaseline({ config, paths: files.map((file) => file.path) }))
     hooks.hook('kubb:file:processed', ({ file, source, stored = null }) => this.#countWrite({ path: file.path, source, stored }))
-    hooks.hook('kubb:files:processing:end', ({ files, unchanged }) => {
-      if (!this.#run) return
-      this.#run.filesUnchanged = unchanged.length
-      this.#run.paths = new Set(files.map((file) => file.path))
-    })
   }
 
-  take(): TrackedGeneration | undefined {
-    const current = this.#run
-    this.#run = undefined
-    if (!current) return undefined
+  /** What the generation of `config` wrote, or undefined when it failed before its plugins ended. */
+  take(config: Config): TrackedGeneration | undefined {
+    const run = this.#runs.get(config)
+    this.#runs.delete(config)
 
-    return { filesUnchanged: current.filesUnchanged, paths: current.paths, count: (context) => this.#count({ run: current, ...context }) }
+    return run && { paths: run.paths, texts: run.texts, count: () => this.#count({ run, config }) }
   }
 
-  #startGeneration(config: Config): void {
+  #start(config: Config): TrackedRun {
     const outputPath = resolve(config.root, config.output.path)
     const tracked = this.#enabled && (this.#dryRun || config.output.write !== false)
     // Output passes rewrite stored files and a dry run compares through the lockfile, so both read the output back.
     const live =
       tracked && !this.#dryRun && !hasOutputPasses(config) ? { tally: createChangeTally(), fingerprints: new Map(), processed: new Set<string>() } : undefined
-    this.#run = {
+    const run: TrackedRun = {
       outputPath,
-      filesUnchanged: 0,
       paths: new Set(),
+      texts: config.output.write === false ? new Map() : undefined,
       live,
       // Read while the plugins generate. `kubb:plugins:end` waits for it, so cleaning cannot erase the baseline first.
       reading: tracked && !live ? readOutputFiles(outputPath) : undefined,
     }
+    this.#runs.set(config, run)
+    this.#current = run
+
+    return run
   }
 
-  async #readBaseline(config: Config): Promise<void> {
-    const run = this.#run
-    if (!run) return
-    if (run.reading) run.previous = await run.reading
-    // The last moment the old files exist: `output.clean` empties the folder right after this hook.
+  // The last moment the old files exist: `output.clean` empties the folder right after this hook, and then the files are written.
+  async #readBaseline({ config, paths }: { config: Config; paths: ReadonlyArray<string> }): Promise<void> {
+    // A build without an input starts no plugins hook.
+    const run = this.#runs.get(config) ?? this.#start(config)
+    run.paths = new Set(paths)
     if (run.live && config.output.clean) run.live.fingerprints = await readOutputFingerprints(run.outputPath)
-  }
+    if (!run.reading) return
 
-  async #readOutsideOutput(files: ReadonlyArray<{ path: string }>): Promise<void> {
-    const run = this.#run
-    if (!run?.previous) return
-    for (const file of files) {
-      if (run.previous.has(file.path) || isPathInside(run.outputPath, file.path)) continue
-      const source = await readFile(file.path, 'utf8').catch(() => null)
-      if (source !== null) run.previous.set(file.path, source)
+    const previous = await run.reading
+    for (const path of paths) {
+      if (previous.has(path) || isPathInside(run.outputPath, path)) continue
+      const source = await readFile(path, 'utf8').catch(() => null)
+      if (source !== null) previous.set(path, source)
     }
+    run.previous = previous
   }
 
   #countWrite({ path, source, stored }: { path: string; source: string; stored: string | null }): void {
-    const live = this.#run?.live
+    const { live, texts } = this.#current ?? {}
+    texts?.set(path, source)
     // The write trims the source and skips a blank one, which leaves the file as it was.
     const next = source.trim()
     if (!live || !next) return
@@ -355,14 +355,14 @@ export class FileChangeTracker {
     tallyChange({ tally: live.tally, change: diffFile({ path, next, previous: stored ?? live.fingerprints.get(path) ?? null }) })
   }
 
-  async #count({ run, config, files }: { run: TrackedRun; config: Config; files: ReadonlyArray<GeneratedFile> }): Promise<ChangeTally | undefined> {
-    const { live, paths, previous } = run
+  async #count({ run, config }: { run: TrackedRun; config: Config }): Promise<ChangeTally | undefined> {
+    const { live, paths, texts, previous } = run
     if (live) return countLiveRun({ live, paths })
     if (!previous) return undefined
     // A dry run opens no lockfile of its own, so the one that describes the files on disk is read here.
     const lockfileOnDisk = this.#dryRun && this.#lockfile ? await createLockfile({ root: config.root }) : undefined
     const diff = await diffOutput({
-      readAfter: outputReader({ config, files }),
+      readAfter: outputReader(texts),
       paths,
       clean: Boolean(config.output.clean),
       lockfile: lockfileOnDisk,

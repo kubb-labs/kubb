@@ -3,7 +3,7 @@ import { randomBytes } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import os from 'node:os'
 import process from 'node:process'
-import { type Diagnostic, Diagnostics, type ProblemDiagnostic } from '@kubb/core'
+import { type Config, type Diagnostic, Diagnostics, getEventSource, type KubbEvent, type ProblemDiagnostic } from '@kubb/core'
 import { getElapsedMs, getErrorChain, isCIEnvironment, runtime } from '@internals/utils'
 import { getAgentProfile } from 'gunshi/agent'
 import { version } from '../package.json'
@@ -114,6 +114,68 @@ export function trackRun({ command, hrStart }: { command: TelemetryCommand; hrSt
       // Fail silently, telemetry must never break the run
     }
   }
+}
+
+// The steps of a run that start a tool, by the name telemetry sends for them.
+const TOOL_STEPS = new Map<string, TelemetryStep['name']>([
+  ['format', 'format'],
+  ['lint', 'lint'],
+  ['commands', 'post_generate'],
+])
+
+/** Adds the events of one `kubb generate` run up to the counts telemetry sends. */
+class RunRecorder {
+  readonly #plugins: Array<TelemetryPlugin> = []
+  readonly #nodeCounts = { operations: 0, schemas: 0 }
+  readonly #steps: Array<TelemetryStep> = []
+  #filesCreated = 0
+  // The steps run one command at a time, so one name and one start time are enough.
+  #step: TelemetryStep['name'] | undefined
+  #commandStart = 0
+
+  get recorded(): Required<Pick<RunResult, 'plugins' | 'filesCreated' | 'nodeCounts' | 'steps'>> {
+    return { plugins: this.#plugins, filesCreated: this.#filesCreated, nodeCounts: this.#nodeCounts, steps: this.#steps }
+  }
+
+  push(event: KubbEvent): void {
+    if (event.type === 'kubb:start') this.#addPlugins(getEventSource(event)?.plugins)
+    if (event.type === 'kubb:step:start') this.#step = TOOL_STEPS.get(event.data.step)
+    if (event.type === 'kubb:step:end') this.#addNodes(event.data.nodeCounts)
+    if (event.type === 'kubb:action:start') this.#commandStart = event.timestamp
+    if (event.type === 'kubb:action:end') this.#addCommand(event)
+    if (event.type === 'kubb:result') this.#filesCreated += event.data.fileCount ?? 0
+  }
+
+  #addNodes(nodeCounts = { operations: 0, schemas: 0 }): void {
+    this.#nodeCounts.operations += nodeCounts.operations
+    this.#nodeCounts.schemas += nodeCounts.schemas
+  }
+
+  #addPlugins(plugins: Config['plugins'] = []): void {
+    for (const plugin of plugins) {
+      if (plugin && typeof plugin === 'object') {
+        this.#plugins.push({ name: plugin.meta?.name ?? '', options: (plugin.options ?? {}) as Record<string, unknown> })
+      }
+    }
+  }
+
+  #addCommand({ data, timestamp }: KubbEvent & { type: 'kubb:action:end' }): void {
+    if (!this.#step || data.kind !== 'command') return
+
+    this.#steps.push({
+      name: this.#step,
+      tool: data.command,
+      duration: timestamp - this.#commandStart,
+      success: data.success,
+      exitCode: data.success ? 0 : data.exitCode,
+    })
+  }
+}
+
+export type { RunRecorder }
+
+export function createRunRecorder(): RunRecorder {
+  return new RunRecorder()
 }
 
 // An enum-like option value: one word of letters and digits, such as `asConst`, `camelcase` or `zod`.

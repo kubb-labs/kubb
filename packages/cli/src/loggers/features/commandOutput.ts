@@ -1,9 +1,9 @@
-import type { KubbHooks } from '@kubb/core'
+import { type FinishedCommand, getEventSource, type KubbEvent } from '@kubb/core'
 import type { LoggerContext } from './context.ts'
 
 // A command's display name: its `name`, or the command line it runs.
-function formatCommandLabel({ command, name, args }: { command: string; name?: string; args?: ReadonlyArray<string> }): string {
-  return name ?? (args?.length ? `${command} ${args.join(' ')}` : command)
+function formatCommandLabel({ command, name, args }: { command: string; name?: string; args: ReadonlyArray<string> }): string {
+  return name ?? (args.length ? `${command} ${args.join(' ')}` : command)
 }
 
 // Drops the blank lines a subprocess leaves at either end of its output, so its block does not open or close on an
@@ -18,7 +18,7 @@ function trimBlankLines(lines: ReadonlyArray<string>): Array<string> {
 }
 
 // Even when silent, surface a failed command's captured output. `stdout` and `stderr` only exist on a failed result.
-function printFailedOutput(result: KubbHooks['kubb:command:end'][0]): void {
+function printFailedOutput(result: FinishedCommand): void {
   if (result.success) {
     return
   }
@@ -28,7 +28,7 @@ function printFailedOutput(result: KubbHooks['kubb:command:end'][0]): void {
 }
 
 // A failed command's own output, under the command it came from, for the plain summary.
-function failedOutputLines(result: KubbHooks['kubb:command:end'][0]): Array<string> {
+function failedOutputLines(result: FinishedCommand): Array<string> {
   if (result.success) {
     return []
   }
@@ -46,24 +46,24 @@ function failedOutputLines(result: KubbHooks['kubb:command:end'][0]): Array<stri
  * holds it for the summary. The rich view shows it under the command's step.
  */
 class CommandOutput {
+  readonly #ctx: LoggerContext
   // A failed command's output, held until the plain summary prints.
   #failedOutput: Array<string> = []
 
   constructor(ctx: LoggerContext) {
-    if (ctx.human && !ctx.silent) {
+    this.#ctx = ctx
+  }
+
+  push(event: KubbEvent): void {
+    const { human, silent } = this.#ctx
+    const finished = event.type === 'kubb:action:end' && getEventSource(event)
+    if (!finished || (human && !silent)) return
+
+    if (silent) {
+      printFailedOutput(finished)
       return
     }
-
-    ctx.onRun('kubb:command:end', (result) => {
-      if (!result.id) {
-        return
-      }
-      if (ctx.silent) {
-        printFailedOutput(result)
-        return
-      }
-      this.#failedOutput.push(...failedOutputLines(result))
-    })
+    this.#failedOutput.push(...failedOutputLines(finished))
   }
 
   /**

@@ -31,7 +31,7 @@ export type ExtensionCommandContext = {
    * Why a command that touches the project cannot start right now, as a {@link RunnerMessage}.
    */
   busy: () => RunnerMessage | undefined
-  warn: (warning: { message: string; permission?: RunnerPermission }) => Promise<void>
+  warn: (warning: { message: string; permission?: RunnerPermission }) => void
   logCommand: (command: 'installExtension' | 'updateExtensions' | 'removeExtension', info: string, requestedBy?: string, failed?: boolean) => Promise<void>
   runKubb: (input: { bin: string; args: Array<string> }) => Promise<RunToolResult>
 }
@@ -130,7 +130,7 @@ async function checkCommand({
   const { root, kubbBin = findKubbBin(root) } = context
   const checked = firstRefusal({ validIds, grants, busy: context.busy(), kubbBin })
   if ('bin' in checked) return checked
-  await context.warn({ message: `Ignored ${label}: ${checked.reason}`, permission: checked.permission })
+  context.warn({ message: `Ignored ${label}: ${checked.reason}`, permission: checked.permission })
   return { refusal: checked }
 }
 

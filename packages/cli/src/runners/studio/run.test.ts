@@ -16,6 +16,8 @@ import {
   pairRunner,
   redeemPairingCode,
   renewRunnerToken,
+  type RunnerConnection,
+  type RunnerEvent,
 } from '@kubb/studio'
 import * as telemetry from '../../telemetry.ts'
 import * as env from '../../utils/env.ts'
@@ -367,11 +369,36 @@ function fakeTty() {
   }
 }
 
-const connected = {
-  url: options.studioUrl,
-  versions: { studio: '1.0.0', kubb: '5.0.0', runner: '0.0.0' },
-  runner: { slug: 'slug' },
-  studioVersion: '1.0.0',
+const connected: RunnerEvent = {
+  type: 'studio:connected',
+  data: {
+    url: options.studioUrl,
+    versions: { studio: '1.0.0', kubb: '5.0.0', runner: '0.0.0' },
+    runner: { slug: 'slug' },
+    studioVersion: '1.0.0',
+  },
+  timestamp: 0,
+}
+
+/**
+ * What `connectRunner` returns for a connection that sends the events `serve` yields, if any. `closed` settles the way
+ * `serve` ends, so one that throws is a refused connection.
+ */
+function connection(serve: () => AsyncGenerator<RunnerEvent, void> | Promise<void>): RunnerConnection {
+  const closed = Promise.withResolvers<void>()
+  closed.promise.catch(() => {})
+  async function* events() {
+    try {
+      const served = serve()
+      if (!(served instanceof Promise)) yield* served
+      await served
+      closed.resolve()
+    } catch (error) {
+      closed.reject(error)
+    }
+  }
+
+  return { events: events(), closed: closed.promise }
 }
 
 /**
@@ -382,14 +409,16 @@ const connected = {
 function mockConnection(...attempts: Array<'rejected' | 'connected then rejected'>) {
   const calls: Array<ConnectRunnerOptions> = []
 
-  vi.mocked(connectRunner).mockImplementation(async (connectOptions) => {
-    // The token as the socket would read it when it opens.
-    calls.push({ ...connectOptions, token: typeof connectOptions.token === 'function' ? await connectOptions.token() : connectOptions.token })
-    const attempt = attempts[calls.length - 1]
-    if (!attempt) return
-    if (attempt === 'connected then rejected') await connectOptions.hooks?.callHook('studio:connected', connected)
-    throw new InvalidRunnerTokenError(options.studioUrl)
-  })
+  vi.mocked(connectRunner).mockImplementation((connectOptions) =>
+    connection(async function* () {
+      // The token as the socket would read it when it opens.
+      calls.push({ ...connectOptions, token: typeof connectOptions.token === 'function' ? await connectOptions.token() : connectOptions.token })
+      const attempt = attempts[calls.length - 1]
+      if (!attempt) return
+      if (attempt === 'connected then rejected') yield connected
+      throw new InvalidRunnerTokenError(options.studioUrl)
+    }),
+  )
 
   return calls
 }
@@ -537,11 +566,13 @@ describe('connect', () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
     vi.mocked(renewRunnerToken).mockResolvedValueOnce({ token: 'refreshed-token' })
     let readToken: (() => string | Promise<string>) | undefined
-    vi.mocked(connectRunner).mockImplementation(async ({ token }) => {
-      readToken = token as () => string
-      expect(renewRunnerToken).not.toHaveBeenCalled()
-      await vi.advanceTimersByTimeAsync(24 * 60 * 60 * 1000)
-    })
+    vi.mocked(connectRunner).mockImplementation(({ token }) =>
+      connection(async () => {
+        readToken = token as () => string
+        expect(renewRunnerToken).not.toHaveBeenCalled()
+        await vi.advanceTimersByTimeAsync(24 * 60 * 60 * 1000)
+      }),
+    )
 
     try {
       await connect(options)
@@ -574,11 +605,13 @@ describe('connect', () => {
     using _log = vi.spyOn(console, 'log').mockImplementation((...args) => void lines.push(args.join(' ')))
     const states: Array<string> = []
 
-    vi.mocked(connectRunner).mockImplementation(async ({ hooks }) => {
-      await hooks?.callHook('studio:connected', connected)
-      await hooks?.callHook('studio:warn', { message: 'Ignored the spec from Studio' })
-      await hooks?.callHook('studio:command', { command: 'generate', info: '1 plugin, in memory' })
-    })
+    vi.mocked(connectRunner).mockImplementation(() =>
+      connection(async function* () {
+        yield connected
+        yield { type: 'studio:message', data: { level: 'warn', message: 'Ignored the spec from Studio' }, timestamp: 0 }
+        yield { type: 'studio:request:end', data: { command: 'generate', info: '1 plugin, in memory' }, timestamp: 0 }
+      }),
+    )
 
     await connect(options, { onState: (state) => void states.push(state) })
 
@@ -593,9 +626,11 @@ describe('connect', () => {
     using _project = stubProject({ stored: { ...credentials, projects: { [process.cwd()]: { allowRead: true, allowReadInput: true } } } })
     const lines: Array<string> = []
     using _log = vi.spyOn(console, 'log').mockImplementation((...args) => void lines.push(args.join(' ')))
-    vi.mocked(connectRunner).mockImplementation(async ({ hooks }) => {
-      await hooks?.callHook('studio:connected', connected)
-    })
+    vi.mocked(connectRunner).mockImplementation(() =>
+      connection(async function* () {
+        yield connected
+      }),
+    )
 
     await connect(options)
 
@@ -609,11 +644,13 @@ describe('connect', () => {
     using _tty = fakeTty()
     using _log = vi.spyOn(console, 'log').mockImplementation(() => {})
     using startWorker = vi.spyOn(background, 'startWorker').mockResolvedValue(undefined)
-    vi.mocked(connectRunner).mockImplementation(async ({ hooks, signal }) => {
-      await hooks?.callHook('studio:connected', connected)
-      process.stdin.emit('data', Buffer.from('b'))
-      expect(signal?.aborted).toBe(true)
-    })
+    vi.mocked(connectRunner).mockImplementation(({ signal }) =>
+      connection(async function* () {
+        yield connected
+        process.stdin.emit('data', Buffer.from('b'))
+        expect(signal?.aborted).toBe(true)
+      }),
+    )
 
     await connect(options)
 
@@ -625,11 +662,13 @@ describe('connect', () => {
     using _project = stubProject({ stored: credentials })
     using _tty = fakeTty()
     using _log = vi.spyOn(console, 'log').mockImplementation(() => {})
-    vi.mocked(connectRunner).mockImplementation(async ({ hooks, signal }) => {
-      await hooks?.callHook('studio:connected', connected)
-      process.stdin.emit('data', Buffer.from('\u0003'))
-      expect(signal?.aborted).toBe(true)
-    })
+    vi.mocked(connectRunner).mockImplementation(({ signal }) =>
+      connection(async function* () {
+        yield connected
+        process.stdin.emit('data', Buffer.from('\u0003'))
+        expect(signal?.aborted).toBe(true)
+      }),
+    )
 
     await connect(options)
 
@@ -643,10 +682,12 @@ describe('connect', () => {
   ] as const)('exits with code $code on $signal', async ({ signal: name, code }) => {
     using _project = stubProject({ stored: credentials })
     using _log = vi.spyOn(console, 'log').mockImplementation(() => {})
-    vi.mocked(connectRunner).mockImplementation(async ({ signal }) => {
-      process.emit(name)
-      expect(signal?.aborted).toBe(true)
-    })
+    vi.mocked(connectRunner).mockImplementation(({ signal }) =>
+      connection(async () => {
+        process.emit(name)
+        expect(signal?.aborted).toBe(true)
+      }),
+    )
 
     await connect(options)
 

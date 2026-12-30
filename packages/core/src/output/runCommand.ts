@@ -25,6 +25,11 @@ export type CommandResult =
       exitCode?: number
     }
 
+/**
+ * A command that ended, with what it was called with. It is the source of the command's `kubb:action:end` event.
+ */
+export type FinishedCommand = CommandResult & { command: string; name?: string; args: ReadonlyArray<string> }
+
 export type RunCommandOptions = {
   hooks: Hookable<KubbHooks>
   /**
@@ -142,19 +147,17 @@ export async function runCommand({ hooks, run, command, args = [], name, cwd = h
   const end = { id, command, name, args, ...result }
   await hooks.callHook('kubb:command:end', end)
   const { success, error } = result
-  run?.emit({
-    type: 'kubb:action:end',
-    data: {
-      kind: 'command',
-      id,
-      command,
-      name,
-      args: [...args],
-      success,
-      exitCode: 'exitCode' in result ? result.exitCode : undefined,
-      error: error ? { message: error.message, stack: error.stack } : undefined,
-    },
-  })
+  const data = {
+    kind: 'command',
+    id,
+    command,
+    name,
+    args: [...args],
+    success,
+    exitCode: 'exitCode' in result ? result.exitCode : undefined,
+    error: error ? { message: error.message, stack: error.stack } : undefined,
+  }
+  run?.emit({ type: 'kubb:action:end', data }, end)
 
   return result
 }

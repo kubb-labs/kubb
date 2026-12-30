@@ -1,6 +1,6 @@
 import { hostname } from 'node:os'
 import { stripVTControlCharacters } from 'node:util'
-import { Diagnostics } from '@kubb/core'
+import { Diagnostics, type Run } from '@kubb/core'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { PublishedBuild } from '@kubb/build'
 import type { BuildOptions } from './run.ts'
@@ -229,10 +229,8 @@ describe('build', () => {
   })
 
   it('prints the diagnostics as one JSON line when a --json run fails, then fails', async () => {
-    vi.mocked(publishBuild).mockImplementationOnce(async ({ hooks }) => {
-      await hooks?.callHook('kubb:diagnostic', {
-        diagnostic: { code: 'KUBB_INVALID_SPEC', severity: 'warning', message: 'Missing $ref pointer.' },
-      } as never)
+    vi.mocked(publishBuild).mockImplementationOnce(async ({ run }) => {
+      await Diagnostics.emit(run as Run, { code: 'KUBB_INVALID_SPEC', severity: 'warning', message: 'Missing $ref pointer.' })
       throw new Diagnostics.Error({
         code: Diagnostics.code.refNotFound,
         severity: 'error',
@@ -256,12 +254,11 @@ describe('build', () => {
     })
   })
 
-  it('leaves out the error that only restates the reported ones, and adds an uncoded problem from kubb:error once', async () => {
-    vi.mocked(publishBuild).mockImplementationOnce(async ({ hooks }) => {
-      await hooks?.callHook('kubb:diagnostic', {
-        diagnostic: { code: 'KUBB_REF_NOT_FOUND', severity: 'error', message: 'Could not find a definition for #/components/schemas/Missing.' },
-      } as never)
-      await hooks?.callHook('kubb:error', { error: new Error('plugin-ts crashed') })
+  it('leaves out the error that only restates the reported ones, and adds an uncoded problem once', async () => {
+    vi.mocked(publishBuild).mockImplementationOnce(async ({ run }) => {
+      const missing = 'Could not find a definition for #/components/schemas/Missing.'
+      await Diagnostics.emit(run as Run, { code: 'KUBB_REF_NOT_FOUND', severity: 'error', message: missing })
+      await Diagnostics.emit(run as Run, new Error('plugin-ts crashed'))
       throw new Error('Generation failed: 1 error: Could not find a definition for #/components/schemas/Missing.')
     })
 

@@ -17,23 +17,21 @@ export class CodeIndexer {
   readonly #placeDeclarations: boolean
   readonly #relativePath: CodeIndexerOptions['relativePath']
   readonly #declarations: Array<CodeDeclaration> = []
-  readonly #unhook: () => void
+  readonly #unhooks: Array<() => void>
   #root = '.'
 
   constructor({ hooks, placeDeclarations, relativePath }: CodeIndexerOptions) {
     this.#placeDeclarations = placeDeclarations
     this.#relativePath = relativePath
-    this.#unhook = hooks.addHooks({
-      'kubb:build:start': ({ config }) => {
-        this.#root = config.root
-      },
-      'kubb:file:processed': ({ file, source }) => this.#add(file, source),
-    })
+    this.#unhooks = [
+      hooks.hook('kubb:build:start', ({ config }) => void (this.#root = config.root)),
+      hooks.hook('kubb:file:processed', ({ file, source }) => this.#add(file, source)),
+    ]
   }
 
   /** Stops listening to the build. Safe to call twice. */
   close(): void {
-    this.#unhook()
+    for (const unhook of this.#unhooks) unhook()
   }
 
   /** The {@link CodeIndex} of the build. The adapter's `locate` places the keys in `inputFile`, the spec file. */

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { ConnectRunnerOptions } from '@kubb/studio'
+import type { ConnectRunnerOptions, RunnerConnection, RunnerEvent } from '@kubb/studio'
 import type * as loggerModule from './utils/logger.ts'
 import type { Credentials } from './utils/storage.ts'
 
@@ -51,11 +51,36 @@ vi.mock('./utils/storage.ts', () => ({
 }))
 
 const STUDIO_URL = 'https://studio.test'
-const connected = {
-  url: STUDIO_URL,
-  runner: { slug: 'brave-otter' },
-  studioVersion: '1.2.3',
-  versions: { studio: '1.2.3', runner: '2.0.0', kubb: '5.6.0' },
+const connected: RunnerEvent = {
+  type: 'studio:connected',
+  data: {
+    url: STUDIO_URL,
+    runner: { slug: 'brave-otter' },
+    studioVersion: '1.2.3',
+    versions: { studio: '1.2.3', runner: '2.0.0', kubb: '5.6.0' },
+  },
+  timestamp: 0,
+}
+
+/**
+ * What `connectRunner` returns for a connection that sends the events `serve` yields, if any. `closed` settles the way
+ * `serve` ends, so one that throws is a refused connection.
+ */
+function connection(serve: () => AsyncGenerator<RunnerEvent, void> | Promise<void>): RunnerConnection {
+  const closed = Promise.withResolvers<void>()
+  closed.promise.catch(() => {})
+  async function* events() {
+    try {
+      const served = serve()
+      if (!(served instanceof Promise)) yield* served
+      await served
+      closed.resolve()
+    } catch (error) {
+      closed.reject(error)
+    }
+  }
+
+  return { events: events(), closed: closed.promise }
 }
 
 /**
@@ -64,13 +89,15 @@ const connected = {
  */
 function mockConnection(...attempts: Array<'rejected' | 'connected then rejected'>): Array<ConnectRunnerOptions> {
   const calls: Array<ConnectRunnerOptions> = []
-  connectRunner.mockImplementation(async (options: ConnectRunnerOptions) => {
-    calls.push(options)
-    const attempt = attempts[calls.length - 1]
-    if (!attempt) return
-    if (attempt === 'connected then rejected') await options.hooks?.callHook('studio:connected', connected)
-    throw new InvalidRunnerTokenError('Runner token was revoked.')
-  })
+  connectRunner.mockImplementation((options: ConnectRunnerOptions) =>
+    connection(async function* () {
+      calls.push(options)
+      const attempt = attempts[calls.length - 1]
+      if (!attempt) return
+      if (attempt === 'connected then rejected') yield connected
+      throw new InvalidRunnerTokenError('Runner token was revoked.')
+    }),
+  )
   return calls
 }
 
@@ -217,12 +244,14 @@ describe('studio host', () => {
   it('reconnects with the stored token when another process refreshed the one it was rejected for', async () => {
     store.credentials = { studioUrl: STUDIO_URL, token: 'old-token', issuedAt: new Date().toISOString() }
     const calls: Array<ConnectRunnerOptions> = []
-    connectRunner.mockImplementation(async (options: ConnectRunnerOptions) => {
-      calls.push(options)
-      if (calls.length > 1) return
-      store.credentials = { studioUrl: STUDIO_URL, token: 'refreshed-token', issuedAt: new Date().toISOString() }
-      throw new InvalidRunnerTokenError('Runner token was revoked.')
-    })
+    connectRunner.mockImplementation((options: ConnectRunnerOptions) =>
+      connection(async () => {
+        calls.push(options)
+        if (calls.length > 1) return
+        store.credentials = { studioUrl: STUDIO_URL, token: 'refreshed-token', issuedAt: new Date().toISOString() }
+        throw new InvalidRunnerTokenError('Runner token was revoked.')
+      }),
+    )
 
     await runHost()
 
@@ -260,10 +289,13 @@ describe('studio host', () => {
 
   it('logs the connection lifecycle, and names the env var for a missing permission', async () => {
     store.credentials = { studioUrl: STUDIO_URL, token: 'stored-token', runnerSlug: 'brave-otter' }
-    connectRunner.mockImplementation(async ({ hooks }: ConnectRunnerOptions) => {
-      await hooks?.callHook('studio:connected', connected)
-      await hooks?.callHook('studio:warn', { message: 'Ignored save: editing kubb.config.ts was not granted', permission: 'allowConfigEdit' })
-    })
+    connectRunner.mockImplementation(() =>
+      connection(async function* () {
+        yield connected
+        const message = 'Ignored save: editing kubb.config.ts was not granted'
+        yield { type: 'studio:message', data: { level: 'warn', message, permission: 'allowConfigEdit' }, timestamp: 0 }
+      }),
+    )
 
     await runHost()
 
@@ -282,9 +314,11 @@ describe('studio host', () => {
   it('logs why the config failed loading, since Studio only shows a 503', async () => {
     store.credentials = { studioUrl: STUDIO_URL, token: 'stored-token' }
     loadConfigs.mockRejectedValueOnce(new Error("Config failed loading: Cannot find module '@kubb/plugin-axios'"))
-    connectRunner.mockImplementation(async (options: ConnectRunnerOptions) => {
-      await expect(options.loadConfigs()).rejects.toThrow('Config failed loading')
-    })
+    connectRunner.mockImplementation((options: ConnectRunnerOptions) =>
+      connection(async () => {
+        await expect(options.loadConfigs()).rejects.toThrow('Config failed loading')
+      }),
+    )
 
     await runHost()
 
@@ -296,7 +330,11 @@ describe('studio host', () => {
   it('logs why Studio rejected the token in full, with only the token masked', async () => {
     const token = 'stored-token-0123456789'
     store.credentials = { studioUrl: STUDIO_URL, token }
-    connectRunner.mockRejectedValueOnce(new InvalidRunnerTokenError(`Studio refused ${token}: the operation was aborted due to timeout`))
+    connectRunner.mockImplementationOnce(() =>
+      connection(async () => {
+        throw new InvalidRunnerTokenError(`Studio refused ${token}: the operation was aborted due to timeout`)
+      }),
+    )
 
     await runHost()
 

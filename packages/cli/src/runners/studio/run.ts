@@ -14,6 +14,8 @@ import {
   pairRunner,
   PairingCanceledError,
   redeemPairingCode,
+  type RunnerConnection,
+  type RunnerEvent,
 } from '@kubb/studio'
 import type { RunnerPermission } from '@kubb/studio/protocol'
 import { type studioPermissionArgs, toRunnerPermissions } from '../../commands/shared.ts'
@@ -322,6 +324,12 @@ function resolveConnectionPermissions(options: StudioOptions, credentials: Crede
 
 export type WorkerState = 'starting' | 'connected' | 'reconnecting' | 'authentication required' | 'stopped'
 
+/** Hands over each event of the connection in turn, then settles the way the connection ended. */
+async function follow({ runner, onEvent }: { runner: RunnerConnection; onEvent: (event: RunnerEvent) => Promise<void> }): Promise<void> {
+  for await (const event of runner.events) await onEvent(event)
+  await runner.closed
+}
+
 /** Runs the same project connection in the foreground or in a background worker. */
 export async function connect(
   options: StudioOptions,
@@ -333,7 +341,7 @@ export async function connect(
   } = {},
 ): Promise<void> {
   const shutdown = new AbortController()
-  const signal = context.signal ?? shutdown.signal
+  const signal = AbortSignal.any([shutdown.signal, context.signal ?? shutdown.signal])
   const stop = () => shutdown.abort()
   // Ctrl+C, SIGINT, and SIGTERM exit with 130 or 143, as in `kubb generate --watch`. `b` hands the session off and exits with 0.
   let interruptCode: number | undefined
@@ -345,10 +353,10 @@ export async function connect(
     interruptCode ??= exitCode.sigterm
     stop()
   }
-  const events = process as unknown as NodeJS.EventEmitter
+  const processEvents = process as unknown as NodeJS.EventEmitter
   if (!context.signal) {
-    events.once('SIGINT', onInterrupt)
-    events.once('SIGTERM', onTerminate)
+    processEvents.once('SIGINT', onInterrupt)
+    processEvents.once('SIGTERM', onTerminate)
   }
   let unwatch: (() => void) | undefined
   let refresher: TokenRefresher | undefined
@@ -376,7 +384,7 @@ export async function connect(
     })
 
     // The background worker writes to a log file, so it gets the plain logger rather than the
-    // animated one. The logger also covers the `studio:*` events and each generation run.
+    // animated one. The logger covers the connection and each generation run.
     const hooks = new Hookable<KubbHooks>()
     const summary = installSummary({
       hooks,
@@ -386,7 +394,7 @@ export async function connect(
     // `b` hands the session to the background worker; only a foreground run in a terminal listens.
     const listens = !context.onState && process.stdin.isTTY === true && canUseTTY()
     let background = false
-    hooks.hook('studio:connected', async () => {
+    const onConnected = async () => {
       pairedAgain = false
       recovered = false
       await context.onState?.('connected')
@@ -400,12 +408,16 @@ export async function connect(
       if (hinted || context.onState || options.logLevel === 'silent') return
       hinted = true
       logConnected({ runnerId: credentials.runnerId, permissions, listens })
-    })
-    hooks.hook('studio:reconnecting', () => context.onState?.('reconnecting'))
+    }
+    const onEvent = async (event: RunnerEvent) => {
+      await summary.push(event)
+      if (event.type === 'studio:connected') await onConnected()
+      if (event.type === 'studio:reconnecting') await context.onState?.('reconnecting')
+    }
 
     while (true) {
       try {
-        await connectRunner({
+        const runner = connectRunner({
           token: () => credentials.token,
           privateKey: credentials.privateKey,
           studioUrl: options.studioUrl,
@@ -420,6 +432,7 @@ export async function connect(
           hooks,
           signal,
         })
+        await follow({ runner, onEvent })
         break
       } catch (error) {
         if (!(error instanceof InvalidRunnerTokenError)) throw error
@@ -454,12 +467,14 @@ export async function connect(
   } catch (error) {
     if (!(error instanceof PairingCanceledError)) throw error
   } finally {
+    // Closes the connection when the events could not be printed.
+    stop()
     refresher?.stop()
     // A refreshed token is the only one Studio still accepts, so it reaches disk before the run ends.
     await refresher?.written()
     unwatch?.()
-    events.off('SIGINT', onInterrupt)
-    events.off('SIGTERM', onTerminate)
+    processEvents.off('SIGINT', onInterrupt)
+    processEvents.off('SIGTERM', onTerminate)
     if (interruptCode) process.exitCode = interruptCode
   }
 }

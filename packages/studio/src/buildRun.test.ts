@@ -5,6 +5,7 @@ import type { RunnerBuildOptions } from './buildRun.ts'
 import { type ConnectRunnerOptions, runConnection } from './connect.ts'
 import { type RunnerApi, RunnerMessage, type RunnerPermissions } from './protocol.ts'
 import type { OpenRpc } from './session.ts'
+import type { RunnerEvent } from './runnerEvents.ts'
 import { projectConfig } from './testing.ts'
 
 vi.mock('../package.json', () => ({ version: '5.0.0-test' }))
@@ -41,7 +42,9 @@ afterEach(async () => {
   await Promise.all(cleanups.splice(0).map((cleanup) => cleanup()))
 })
 
-async function connect({ managed, ...overrides }: Partial<ConnectRunnerOptions> & { managed?: boolean } = {}): Promise<RunnerApi> {
+type ConnectOptions = Partial<ConnectRunnerOptions> & { managed?: boolean; onEvent?: (event: RunnerEvent) => void }
+
+async function connect({ managed, onEvent = () => {}, ...overrides }: ConnectOptions = {}): Promise<RunnerApi> {
   const runners: Array<RunnerApi> = []
   const openRpc: OpenRpc = ({ runner }) => {
     runners.push(runner)
@@ -54,7 +57,7 @@ async function connect({ managed, ...overrides }: Partial<ConnectRunnerOptions> 
     }
   }
   const shutdown = new AbortController()
-  const done = runConnection({
+  const { events, closed } = runConnection({
     options: {
       token: 'token',
       studioUrl,
@@ -70,9 +73,12 @@ async function connect({ managed, ...overrides }: Partial<ConnectRunnerOptions> 
     },
     openRpc,
   })
+  void (async () => {
+    for await (const event of events) onEvent(event)
+  })()
   cleanups.push(async () => {
     shutdown.abort()
-    await done.catch(() => {})
+    await closed.catch(() => {})
   })
   await vi.waitFor(() => expect(runners).toHaveLength(1))
   await runners[0]!.connect({ runner: { slug: 'managed' }, studioVersion: '1.0.0', managed: managed ?? (overrides.runnerType ?? 'managed') === 'managed' })
@@ -215,20 +221,16 @@ describe('Runner.build', () => {
   it.each([
     ['publishes', undefined],
     ['fails', new Error('Upload failed')],
-  ])('keeps the ID token and the CI key out of every hook, event and error when the build %s', async (_name, failure) => {
-    const hooks = new Hookable<KubbHooks>()
-    const payloads: Array<unknown> = []
-    hooks.hook('studio:command', (ctx) => void payloads.push(ctx))
-    hooks.hook('studio:warn', (ctx) => void payloads.push(ctx))
-    hooks.hook('kubb:error', (ctx) => void payloads.push(ctx))
+  ])('keeps the ID token and the CI key out of every event and error when the build %s', async (_name, failure) => {
+    const heard: Array<RunnerEvent> = []
     const createBuild = vi.fn((options: RunnerBuildOptions) => ({
       publish: async () => {
-        await options.hooks?.callHook('kubb:info', { message: 'packing' })
+        options.run?.emit({ type: 'kubb:message', data: { level: 'info', message: 'packing' } })
         if (failure) throw failure
         return published
       },
     }))
-    const runner = await connect({ hooks, loadBuild: async () => ({ createBuild }) })
+    const runner = await connect({ onEvent: (event) => void heard.push(event), loadBuild: async () => ({ createBuild }) })
 
     const run = runner.build({ run: { id: 'run-1' }, idToken: 'id-token-secret', requestedBy: 'Ada' })
     const [events, outcome] = await Promise.all([
@@ -236,8 +238,9 @@ describe('Runner.build', () => {
       run.result().catch((error: Error) => error.message),
     ])
 
-    expect(payloads).toContainEqual(expect.objectContaining({ command: 'build', failed: failure ? true : undefined }))
-    const seen = JSON.stringify([payloads, events, outcome], (_key, value) => (value instanceof Error ? value.message : value))
+    expect(heard).toContainEqual(expect.objectContaining({ type: 'studio:request:end', data: expect.objectContaining({ command: 'build' }) }))
+    expect(heard).toContainEqual(expect.objectContaining({ type: 'kubb:message', data: { level: 'info', message: 'packing' } }))
+    const seen = JSON.stringify([heard, events, outcome], (_key, value) => (value instanceof Error ? value.message : value))
     expect(seen).not.toContain('id-token-secret')
     expect(seen).not.toContain('kubb_ci_run_key')
   })

@@ -86,15 +86,41 @@ describe('FileChangeTracker', () => {
     const tracker = createFileChangeTracker({ hooks, enabled: true })
     const pet = join(root, 'gen', 'pet.ts')
 
-    await hooks.callHook('kubb:generation:start', { config } as never)
-    await hooks.callHook('kubb:plugins:end', { config } as never)
+    await hooks.callHook('kubb:build:start', { config } as never)
+    await hooks.callHook('kubb:plugins:end', { config, files: [{ path: pet }] } as never)
     await hooks.callHook('kubb:file:processed', { file: { path: pet }, source: 'export type Pet = {\n  id: number\n}', stored: null } as never)
-    await hooks.callHook('kubb:files:processing:end', { files: [{ path: pet }], unchanged: [] } as never)
-    const generation = tracker.take()
+    const generation = tracker.take(config)
 
     expect(generation?.paths).toStrictEqual(new Set([pet]))
-    expect(await generation?.count({ config, files: [] })).toMatchObject({ added: 1, deleted: 1, additions: 3, deletions: 1 })
-    expect(tracker.take()).toBeUndefined()
+    expect(await generation?.count()).toMatchObject({ added: 1, deleted: 1, additions: 3, deletions: 1 })
+    expect(tracker.take(config)).toBeUndefined()
     await rm(root, { recursive: true, force: true })
+  })
+
+  it('reads a file outside the output folder before the run writes it, so its change is counted', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'kubb-tracker-'))
+    const config = { root, output: { path: 'gen', format: 'oxfmt' } } as Config
+    const hooks = new Hookable<KubbHooks>()
+    const tracker = createFileChangeTracker({ hooks, enabled: true })
+    const client = join(root, 'client.ts')
+    await writeFile(client, 'export const client = 1\n')
+
+    await hooks.callHook('kubb:build:start', { config } as never)
+    await hooks.callHook('kubb:plugins:end', { config, files: [{ path: client }] } as never)
+    await writeFile(client, 'export const client = 2\n')
+
+    expect(await tracker.take(config)?.count()).toMatchObject({ added: 0, modified: 1, additions: 1, deletions: 1 })
+    await rm(root, { recursive: true, force: true })
+  })
+
+  it('hands over the printed text of a run that writes nothing', async () => {
+    const config = { root: '/project', output: { path: 'gen', write: false } } as Config
+    const hooks = new Hookable<KubbHooks>()
+    const tracker = createFileChangeTracker({ hooks, enabled: true })
+
+    await hooks.callHook('kubb:plugins:end', { config, files: [{ path: '/project/gen/pet.ts' }] } as never)
+    await hooks.callHook('kubb:file:processed', { file: { path: '/project/gen/pet.ts' }, source: 'export {}', stored: null } as never)
+
+    expect(tracker.take(config)?.texts).toStrictEqual(new Map([['/project/gen/pet.ts', 'export {}']]))
   })
 })

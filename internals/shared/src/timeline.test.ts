@@ -1,11 +1,8 @@
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { Hookable, type KubbEventPayloads, type KubbEventType, runOutputPasses } from '@kubb/core'
-import type { Config, KubbHooks } from '@kubb/core'
+import { type Config, createRun, Hookable, type KubbEventPayloads, type KubbEventType, type KubbHooks, runOutputPasses } from '@kubb/core'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { createEventSerializer } from './eventSerializer.ts'
-import { generationHookTypes } from './eventSerializer.ts'
 import { createTimeline } from './timeline.ts'
 
 type TimelineEvent = Parameters<ReturnType<typeof createTimeline>['push']>[0]
@@ -19,7 +16,7 @@ function createClock(): At {
   return (type, data, ms = 0) => ({ type, data, timestamp: (clock += ms) }) as TimelineEvent
 }
 
-// What the serializer sends for a plugin of a generation.
+// What core sends for a plugin of a generation.
 function pluginAction(name: string) {
   return { id: `plugin:${name}`, kind: 'plugin', step: 'plugins', name }
 }
@@ -360,6 +357,40 @@ describe('createTimeline', () => {
     ])
   })
 
+  it('keeps the plugin count in the heading while the plugins report the nodes they visited', () => {
+    const at = createClock()
+    const events = [
+      at('kubb:start', { command: 'generate', plugins: 2 }),
+      at('kubb:action:start', pluginAction('plugin-ts')),
+      at('kubb:action:start', pluginAction('plugin-client')),
+      at('kubb:step:progress', { step: 'plugins', nodes: { completed: 4, total: 13 } }),
+      at('kubb:action:end', { ...pluginAction('plugin-ts'), duration: 5, success: true }, 5),
+      at('kubb:step:progress', { step: 'plugins', nodes: { completed: 13, total: 13 } }),
+    ]
+
+    const done = at('kubb:action:end', { ...pluginAction('plugin-client'), duration: 5, success: true })
+
+    expect(toSteps(events)[0]).toMatchObject({ label: 'Running plugins', detail: '1/2' })
+    expect(toSteps([...events, done])[0]).toMatchObject({ label: 'Ran 2 plugins' })
+  })
+
+  it('reads the recorded events of a v5 runner', async () => {
+    const recorded = await readFile(new URL('../../../packages/core/fixtures/v5-run.ndjson', import.meta.url), 'utf8')
+    const events = recorded
+      .trim()
+      .split('\n')
+      .map((line): TimelineEvent => JSON.parse(line))
+
+    expect(toSteps(events).map(({ status, label, detail }) => [status, label, detail])).toStrictEqual([
+      ['done', 'Parsed spec', 'Pet Store · 1 schema · 1 operation'],
+      ['done', 'Ran 2 plugins', undefined],
+      ['done', 'Wrote 3 files', undefined],
+      ['done', 'Formatted', 'oxfmt'],
+      ['failed', '1 of 2 post-generate commands failed', undefined],
+      ['failed', 'Generation failed', '1 error'],
+    ])
+  })
+
   it('files a warning after the last plugin under the result, not the plugins', () => {
     const at = createClock()
     const events = [
@@ -444,20 +475,13 @@ describe('createTimeline', () => {
 
     it('names the formatter core auto-detects and keeps the message core really sends', async () => {
       await writeFile(path.join(outputPath, 'pet.ts'), 'export const a = 1\n')
-      const hooks = new Hookable<KubbHooks>()
-      const serializer = createEventSerializer()
-      const events: Array<TimelineEvent> = []
-      for (const type of generationHookTypes) {
-        hooks.hook(type, (...args: Array<unknown>) => {
-          const event = serializer.toEvent({ type, args: args as KubbHooks[typeof type] })
-          if (event) events.push({ ...event, timestamp: 0 })
-        })
-      }
+      const run = createRun()
       // The repository installs oxfmt, so `auto` finds it from here.
       const config = { root: process.cwd(), output: { path: outputPath, format: 'auto' }, plugins: [] } as unknown as Config
 
-      await runOutputPasses({ config, outputPath, hooks })
-      const format = toSteps(events).find((step) => step.key === 'format')
+      await runOutputPasses({ config, outputPath, hooks: new Hookable<KubbHooks>(), run })
+      run.close()
+      const format = toSteps(await Array.fromAsync(run.events)).find((step) => step.key === 'format')
 
       expect(format?.detail).toBe('oxfmt')
       expect(format?.lines[0]?.text).toMatch(/^Auto-detected formatter/)

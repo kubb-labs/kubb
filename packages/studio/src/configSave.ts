@@ -2,8 +2,8 @@ import dns from 'node:dns/promises'
 import { readFile, rm, writeFile } from 'node:fs/promises'
 import net from 'node:net'
 import path from 'node:path'
-import { getErrorMessage, isPublicAddress, isRealPathInside, read, toError, writeRaw } from '@internals/utils'
-import { getInputKind, type Hookable, type InputKind, type KubbHooks } from '@kubb/core'
+import { getErrorMessage, isPublicAddress, isRealPathInside, read, writeRaw } from '@internals/utils'
+import { getInputKind, type InputKind } from '@kubb/core'
 import { editConfig } from '@internals/shared'
 import { readInstalledExtensions } from './extensions.ts'
 import { isFileInput, MANAGED_INPUT_KINDS } from './generationRun.ts'
@@ -16,7 +16,7 @@ import {
   type SaveConfigInput,
   type SaveResult,
 } from './protocol.ts'
-import { emit, type Session } from './session.ts'
+import type { Session } from './session.ts'
 
 type KeptEdit = (ConfigEdit & { document?: { fileName: string; text: string } }) | { reason: string }
 
@@ -27,7 +27,6 @@ export type ConfigSaveContext = {
   root: string
   configFile: string
   configPath: string
-  hooks: Hookable<KubbHooks>
   session: Session
   permissions: () => RunnerPermissions
   managed: () => boolean
@@ -35,7 +34,8 @@ export type ConfigSaveContext = {
    * Why a command that touches the project cannot start right now.
    */
   busy: () => RunnerMessage | undefined
-  warn: (warning: { message: string; permission?: RunnerPermission }) => Promise<void>
+  warn: (warning: { message: string; permission?: RunnerPermission }) => void
+  fail: (error: unknown) => void
   logCommand: (command: 'saveConfig', info: string, requestedBy?: string) => Promise<void>
 }
 
@@ -120,7 +120,7 @@ async function keepEdit({ edit: sent, context }: { edit: ConfigEdit; context: Co
   const edit = withoutDocument(sent)
   const { permission, message, label } = grantOf(edit)
   if (!context.permissions()[permission]) {
-    await context.warn({ message: `Ignored ${label}: ${message}`, permission })
+    context.warn({ message: `Ignored ${label}: ${message}`, permission })
     return { reason: message }
   }
   if (!isSetInputEdit(edit)) return edit
@@ -194,7 +194,7 @@ export async function saveConfig({ input, context }: { input: SaveConfigInput; c
 
   const edits = editsOf(input)
   if (!edits) {
-    await context.warn({ message: 'Ignored save: the message carried no edits' })
+    context.warn({ message: 'Ignored save: the message carried no edits' })
     return { outcomes: [], changed: false }
   }
 
@@ -202,7 +202,7 @@ export async function saveConfig({ input, context }: { input: SaveConfigInput; c
 
   const refused = refusedSave(edits, context.permissions())
   if (refused) {
-    await context.warn({ message: `Ignored save: ${refused.message}`, permission: refused.permission })
+    context.warn({ message: `Ignored save: ${refused.message}`, permission: refused.permission })
     return refuse(refused.message)
   }
 
@@ -240,7 +240,7 @@ export async function saveConfig({ input, context }: { input: SaveConfigInput; c
     return { outcomes, changed }
   } catch (error) {
     // Refuse every edit so Studio hears back instead of waiting.
-    await emit(context.hooks, 'studio:error', { error: toError(error) })
+    context.fail(error)
     return { ...refuse(getErrorMessage(error)), changed: error instanceof DocumentsLeftChanged }
   } finally {
     session.saving = false

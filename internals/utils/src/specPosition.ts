@@ -2,7 +2,7 @@ import { isRecord } from './isRecord.ts'
 import { memo } from './promise.ts'
 import { lineStarts, toPosition } from './text.ts'
 
-type Locator<TLocation> = {
+export type Locator<TLocation> = {
   locate?: (source: string, location: TLocation) => { start: number; end: number } | undefined
 }
 

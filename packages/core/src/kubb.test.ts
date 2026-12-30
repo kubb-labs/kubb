@@ -1045,6 +1045,16 @@ describe('Kubb.generate events', () => {
     expect(new Set(events.map(({ run }) => run.id)).size).toBe(1)
   })
 
+  it.each([
+    { input: './petStore.yaml', sent: './petStore.yaml' },
+    { input: path.resolve('/srv/app/specs/petStore.yaml'), sent: path.join('specs', 'petStore.yaml') },
+    { input: 'https://example.com/openapi.json?token=secret', sent: 'https://example.com/openapi.json' },
+  ])('sends the input $input relative to the root and without a query, which can hold a token', async ({ input, sent }) => {
+    const events = await readAll([makeConfig({ root: path.resolve('/srv/app'), input })])
+
+    expect(ofType({ events, type: 'kubb:step:end' })[0]?.data).toMatchObject({ step: 'parse', input: sent })
+  })
+
   it('sends one start and one result per config, in one run', async () => {
     const events = await readAll([twoPlugins({ name: 'one' }), twoPlugins({ name: 'two' })])
     const ends = events.filter(({ type }) => type === 'kubb:start' || type === 'kubb:result')

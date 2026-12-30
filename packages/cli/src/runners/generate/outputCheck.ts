@@ -1,6 +1,6 @@
 import { join, relative, resolve } from 'node:path'
 import { configProblem, INVALID_CONFIG_HELP, listFiles, read, toPosixPath } from '@internals/utils'
-import { type Config, createLockfile, Diagnostics, type FileChange, type GeneratedFile, type GenerationResult, hasOutputPasses } from '@kubb/core'
+import { type Config, createLockfile, Diagnostics, type FileChange, type GenerationResult, hasOutputPasses } from '@kubb/core'
 import { fingerprintFile, forEachChangedFile, outputReader } from '@internals/shared'
 
 export type Origin = { config: Config; root: string }
@@ -118,11 +118,12 @@ export class OutputCheck {
 
   async compare({
     config,
-    files,
+    texts,
     paths,
   }: {
     config: Config
-    files: ReadonlyArray<GeneratedFile>
+    /** The printed text of each generated file by its path. */
+    texts?: ReadonlyMap<string, string>
     paths: ReadonlySet<string>
   }): Promise<NonNullable<GenerationResult['check']> & { unchanged: number; fromLockfile: number }> {
     const origin = originOf(config)
@@ -134,7 +135,7 @@ export class OutputCheck {
     // One pass: each file is read from both sides, compared and dropped, so only the stale ones stay in memory.
     const { unchanged, fromLockfile } = await forEachChangedFile({
       paths,
-      readAfter: outputReader({ config, files }),
+      readAfter: outputReader(texts),
       readBefore: (filePath) => read(filePath).catch(() => null),
       lockfile,
       onChange: ({ change }) => {

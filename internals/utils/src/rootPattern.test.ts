@@ -11,6 +11,14 @@ describe('createRootPattern', () => {
     )
   })
 
+  it('leaves a path alone that only holds the root as a part of a longer name', () => {
+    const pattern = createRootPattern({ root: '/proj/app', pathApi: path.posix })
+
+    expect('/proj/application/x /home/proj/app /proj/app. /proj/app.bak'.replace(pattern!, (_match, separator?: string) => (separator ? '' : '.'))).toBe(
+      '/proj/application/x /home/proj/app .. /proj/app.bak',
+    )
+  })
+
   it('returns no pattern for a filesystem root, which would match every separator', () => {
     expect(createRootPattern({ root: '/', pathApi: path.posix })).toBeUndefined()
   })

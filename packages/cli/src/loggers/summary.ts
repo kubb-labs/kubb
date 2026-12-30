@@ -1,11 +1,18 @@
 import { resolve } from 'node:path'
-import process from 'node:process'
 import { getInputPath, memo } from '@internals/utils'
-import type { Config, Diagnostic, GenerationResult, Hookable, KubbGenerationEndContext, KubbHooks, Versions } from '@kubb/core'
+import type { Config, Diagnostic, GenerationResult, Hookable, KubbHooks, Versions } from '@kubb/core'
+import type { RunnerEvent } from '@kubb/studio'
 import { logLevel as logLevelMap, type PrintSummaryOptions, printSummary } from '@kubb/core'
-import { type ChangeTally, createChangeTally, createFileChangeTracker, type TrackedGeneration } from '@internals/shared'
+import {
+  type ChangeTally,
+  createChangeTally,
+  createFileChangeTracker,
+  createResultRecorder,
+  type FileChangeTracker,
+  type TrackedGeneration,
+} from '@internals/shared'
 import { writer as defaultWriter } from '../ui/log.ts'
-import { installLogger } from './features/index.ts'
+import { createLogger, type Logger } from './features/index.ts'
 import { locateDiagnostics } from './specFrame.ts'
 import { readVersions } from './versions.ts'
 import type { LoggerWriter } from './types.ts'
@@ -34,6 +41,7 @@ function tallyCheck({
 }
 
 export type SummaryOptions = {
+  /** The hooks of the build, which count the files it writes. */
   hooks: Hookable<KubbHooks>
   /** Output verbosity. Use the `logLevel` constants exported from `@kubb/core`. */
   logLevel: number
@@ -73,50 +81,60 @@ function withChanges({
 }
 
 class Summary {
-  /** Ends what the logger still has open, such as the group of a config that threw or the spinner of a Studio session. */
-  readonly close: () => Promise<void>
+  readonly #logger: Logger
+  readonly #recorder = createResultRecorder()
+  readonly #tracker: FileChangeTracker
   readonly #logLevel: number
+  readonly #audience: 'human' | 'agent'
+  // A check writes nothing to the output either.
+  readonly #writesNothing: boolean
   readonly #outputCheck: SummaryOptions['outputCheck']
   // An array config often shares one root, so its `node_modules` is read once.
-  readonly #positions: WeakMap<ReadonlyArray<Diagnostic>, ReturnType<typeof locateDiagnostics>> = memo.create({ weak: true })
   readonly #versions: Map<string, Promise<Versions | undefined>> = memo.create()
 
   constructor({ hooks, logLevel, writer = defaultWriter(), dryRun = false, outputCheck, lockfile = true }: SummaryOptions) {
+    this.#logger = createLogger({ writer, logLevel })
     this.#logLevel = logLevel
+    this.#audience = writer.mode === 'rich' ? 'human' : 'agent'
+    this.#writesNothing = dryRun || Boolean(outputCheck)
     this.#outputCheck = outputCheck
-    const audience = writer.mode === 'rich' ? 'human' : 'agent'
-    const { renderSummary, close } = installLogger({ hooks, writer, logLevel })
-    this.close = close
-    const trackChanges = logLevel > logLevelMap.silent
     // A check compares the output itself, so the tracker only collects the paths it generated.
-    const tracker = createFileChangeTracker({ hooks, enabled: trackChanges && !outputCheck, dryRun, lockfile })
-    // A Studio command can install a plugin, so the next run reads the versions again.
-    hooks.hook('studio:command', () => this.#versions.clear())
+    this.#tracker = createFileChangeTracker({ hooks, enabled: logLevel > logLevelMap.silent && !outputCheck, dryRun, lockfile })
+  }
 
+  /** Draws one event, and prints the summary of the config that a `kubb:result` ends. */
+  async push(event: RunnerEvent): Promise<void> {
+    // A Studio command can install a plugin, so the next run reads the versions again.
+    if (event.type === 'studio:request:end') this.#versions.clear()
+    const result = 'run' in event ? this.#recorder.push(event) : undefined
+    await this.#logger.push({ event, summarize: async () => result && this.#print(result) })
+  }
+
+  /** Ends what the logger still has open, such as the group of a config that threw or the spinner of a Studio session. */
+  close(): Promise<void> {
+    return this.#logger.close()
+  }
+
+  async #print({ config, ...recorded }: GenerationResult): Promise<void> {
+    const outputCheck = this.#outputCheck
+    const generation = this.#tracker.take(config)
     // The plain summary prints where a problem sits in the spec and the installed versions. The human summary draws its
     // own code frame through the logger.
-    const locates = audience === 'agent'
-    // A check reports on the config the user wrote, not on the copy prepared to write nothing.
-    const reportedConfig = (config: Config): Config => outputCheck?.original(config) ?? config
-    // A check writes nothing to the output either.
-    const writesNothing = dryRun || Boolean(outputCheck)
-
-    hooks.hook('kubb:generation:end', async ({ config, files, diagnostics = [], filesCreated = 0, status = 'success', hrStart = process.hrtime() }) => {
-      const current = tracker.take()
-      const result: GenerationResult = {
-        config: reportedConfig(config),
-        diagnostics,
-        diagnosticPositions: locates ? await this.#locate({ config, diagnostics }) : undefined,
-        // A failed read leaves the versions out rather than failing the summary.
-        versions: locates ? await this.#readVersions(resolve(config.root ?? '.')) : undefined,
-        filesCreated,
-        filesUnchanged: current?.filesUnchanged ?? 0,
-        dryRun: writesNothing,
-        status,
-        hrStart,
-      }
-      const counted = current && status !== 'failed' ? await this.#countChanges({ config, files, current }) : undefined
-      printSummary(withChanges({ result, counted }), { logLevel: this.#logLevel as PrintSummaryOptions['logLevel'], render: renderSummary, audience })
+    const locates = this.#audience === 'agent'
+    const result: GenerationResult = {
+      ...recorded,
+      // A check reports on the config the user wrote, not on the copy prepared to write nothing.
+      config: outputCheck?.original(config) ?? config,
+      diagnosticPositions: locates ? await locate({ config, diagnostics: recorded.diagnostics }) : undefined,
+      // A failed read leaves the versions out rather than failing the summary.
+      versions: locates ? await this.#readVersions(resolve(config.root ?? '.')) : undefined,
+      dryRun: this.#writesNothing,
+    }
+    const counted = generation && result.status !== 'failed' ? await this.#countChanges({ config, generation }) : undefined
+    printSummary(withChanges({ result, counted }), {
+      logLevel: this.#logLevel as PrintSummaryOptions['logLevel'],
+      render: this.#logger.renderSummary,
+      audience: this.#audience,
     })
   }
 
@@ -124,36 +142,36 @@ class Summary {
     return memo(this.#versions, root, () => readVersions(root).catch(() => undefined))
   }
 
-  /** Where each problem sits in the config's input, when that input is a local file. */
-  async #locate({ config, diagnostics }: { config: Config; diagnostics: ReadonlyArray<Diagnostic> }) {
-    const input = getInputPath(config)
-    return memo(this.#positions, diagnostics, () =>
-      locateDiagnostics({ adapter: config.adapter, input: input && resolve(config.root, input), root: resolve(config.root), diagnostics }),
-    )
-  }
-
   /** The run's totals: the check's comparison, or what the tracker counted. */
   async #countChanges({
     config,
-    files,
-    current,
-  }: Pick<KubbGenerationEndContext, 'config' | 'files'> & { current: TrackedGeneration }): Promise<
-    (ChangeTally & { check?: GenerationResult['check'] }) | undefined
-  > {
+    generation,
+  }: {
+    config: Config
+    generation: TrackedGeneration
+  }): Promise<(ChangeTally & { check?: GenerationResult['check'] }) | undefined> {
     const outputCheck = this.#outputCheck
-    if (outputCheck) {
-      const { unchanged, fromLockfile, ...check } = await outputCheck.compare({ config, files, paths: new Set(current.paths) })
-      return { ...tallyCheck({ files: check.files, unchanged, fromLockfile }), check }
-    }
-    return current.count({ config, files })
+    if (!outputCheck) return generation.count()
+
+    const { unchanged, fromLockfile, ...check } = await outputCheck.compare({ config, texts: generation.texts, paths: generation.paths })
+    return { ...tallyCheck({ files: check.files, unchanged, fromLockfile }), check }
   }
 }
 
+/** Where each problem sits in the config's input, when that input is a local file. */
+function locate({ config, diagnostics }: { config: Config; diagnostics: ReadonlyArray<Diagnostic> }) {
+  const input = getInputPath(config)
+
+  return locateDiagnostics({ adapter: config.adapter, input: input && resolve(config.root, input), root: resolve(config.root), diagnostics })
+}
+
+export type { Summary }
+
 /**
- * Installs the live logger and prints each config's summary through it when the config finishes: the rich layout for
+ * Draws the events pushed into it and prints each config's summary when the config finishes: the rich layout for
  * a person at an interactive terminal, and the plain layout for CI, a pipe, or an AI coding agent. Call `close` on
- * the result when the command ends.
+ * the result when the command ends. It counts the changed files through `hooks`, so pass the same ones to `Kubb.generate`.
  */
-export function installSummary(options: SummaryOptions): { close: () => Promise<void> } {
+export function installSummary(options: SummaryOptions): Summary {
   return new Summary(options)
 }

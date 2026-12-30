@@ -5,7 +5,7 @@ import process from 'node:process'
 import { inParallel, isPathInside, isRealPathInside, listAllFiles, readIfExists, relativeStoragePath } from '@internals/utils'
 import { generationFailure, hashOf } from '@internals/shared'
 import type { InputNode } from '@kubb/ast'
-import { type Config, getInputKind, type GitInputOptions, Hookable, Kubb, type KubbHooks } from '@kubb/core'
+import { type Config, getInputKind, type GitInputOptions, Hookable, Kubb, type KubbHooks, type Run } from '@kubb/core'
 import type { CacheStorage } from './cacheStorage.ts'
 import { createCodeIndexer } from './codeIndex.ts'
 import { type CodeIndex, type FilePage, type ReadFilesResult } from './protocol.ts'
@@ -79,7 +79,7 @@ export async function generate({
   configs,
   only = 0,
   hooks,
-  signal,
+  run,
   allowExec,
   git,
   codeIndex,
@@ -87,7 +87,7 @@ export async function generate({
   configs: Array<Config>
   only?: number
   hooks?: Hookable<KubbHooks>
-  signal?: AbortSignal
+  run?: Run
   allowExec: boolean
   git?: GitInputOptions
   /** Also build the {@link CodeIndex}. Off by default, so a generation that does not send it does no extra work. */
@@ -103,7 +103,7 @@ export async function generate({
     : undefined
   // With `only`, exactly one result is yielded.
   const result = (
-    await Array.fromAsync(Kubb.generate(configs.with(only, { ...config, output }), { hooks: buildHooks, signal, git, only })).finally(() => indexer?.close())
+    await Array.fromAsync(Kubb.generate(configs.with(only, { ...config, output }), { hooks: buildHooks, run, git, only })).finally(() => indexer?.close())
   )[0]!
   if (result.error) throw result.error
   if (!result.success) throw generationFailure(result.diagnostics)

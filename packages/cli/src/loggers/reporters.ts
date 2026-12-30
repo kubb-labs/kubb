@@ -16,7 +16,7 @@ const ANNOTATIONS = new Map([
   ['info', 'notice'],
 ])
 
-type Annotation = { severity: string; title: string; message: string; position?: { file: string; line: number; column: number } }
+export type Annotation = { severity: string; title: string; message: string; position?: { file: string; line: number; column: number } }
 
 // A message or a path can hold what a workflow command gives a meaning, so it is escaped as `@actions/core` does.
 const escapeData = (text: string) => text.replaceAll('%', '%25').replaceAll('\r', '%0D').replaceAll('\n', '%0A')

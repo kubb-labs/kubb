@@ -4,17 +4,21 @@ import { stripVTControlCharacters } from 'node:util'
 import { createEventQueue, createRootPattern, isRecord, redactUrls } from '@internals/utils'
 import type { Diagnostic } from './diagnostics.ts'
 import { isLossy, type KubbEvent, type SerializedEvent } from './kubbEvents.ts'
+import type { FinishedCommand } from './output/runCommand.ts'
 import type { Config } from './types.ts'
 
-type EventSources = {
+export type EventSources = {
   'kubb:start': Config
   'kubb:diagnostic': Diagnostic
   'kubb:message': Error
+  'kubb:action:end': FinishedCommand
 }
+
+export type EventSource = EventSources[keyof EventSources]
 
 const sourcesKey = Symbol.for('kubb.events.sources')
 
-type SourcesHost = typeof globalThis & { [sourcesKey]?: WeakMap<KubbEvent, Config | Diagnostic | Error> }
+type SourcesHost = typeof globalThis & { [sourcesKey]?: WeakMap<KubbEvent, EventSource> }
 
 // On `globalThis`, so a host reads the source of an event that another copy of `@kubb/core` emitted.
 const sources = ((globalThis as SourcesHost)[sourcesKey] ??= new WeakMap())
@@ -75,7 +79,7 @@ class Run {
    * @example
    * `run.emit({ type: 'kubb:message', data: { level: 'warn', message: 'Ignored the spec' } })`
    */
-  emit(event: SerializedEvent, source?: Config | Diagnostic | Error): void {
+  emit(event: SerializedEvent, source?: EventSource): void {
     if (this.#queue.closed) return
     if (event.type === 'kubb:start' && source && 'root' in source) this.#rootPattern = createRootPattern({ root: path.resolve(source.root) })
 
@@ -137,8 +141,8 @@ export function createRun(options: RunOptions = {}): Run {
 
 /**
  * The object an event was made from, in the process that emitted it: the `Config` of a `kubb:start`, the diagnostic of
- * a `kubb:diagnostic`, and the `Error` of a `kubb:message` with level `error`. A terminal prints a cause and a code
- * frame from it. `undefined` for an event read from JSON, which carries only plain data.
+ * a `kubb:diagnostic`, the `Error` of a `kubb:message` with level `error`, and the finished command of a
+ * `kubb:action:end`. A terminal prints a cause, a code frame, and a failed command's output from it. `undefined` for an event read from JSON, which carries only plain data.
  */
 export function getEventSource<TType extends keyof EventSources>(event: KubbEvent & { type: TType }): EventSources[TType] | undefined {
   return sources.get(event) as EventSources[TType] | undefined
