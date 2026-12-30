@@ -62,29 +62,34 @@ Use Node.js 24 or later on your machine, in CI, and in Docker images. Kubb stops
 
 ## Update the packages {#update-the-packages}
 
-Install the beta of `kubb` and of each plugin:
+Install the beta of `kubb` and the latest version of each plugin:
 
 ::code-group{sync="package-manager"}
 
 ```shell [pnpm]
-pnpm add -D kubb@beta @kubb/adapter-oas@beta @kubb/plugin-ts@beta
+pnpm add -D kubb@beta @kubb/adapter-oas@beta @kubb/plugin-ts@latest
 ```
 
 ```shell [npm]
-npm install --save-dev kubb@beta @kubb/adapter-oas@beta @kubb/plugin-ts@beta
+npm install --save-dev kubb@beta @kubb/adapter-oas@beta @kubb/plugin-ts@latest
 ```
 
 ```shell [yarn]
-yarn add -D kubb@beta @kubb/adapter-oas@beta @kubb/plugin-ts@beta
+yarn add -D kubb@beta @kubb/adapter-oas@beta @kubb/plugin-ts@latest
 ```
 
 ```shell [bun]
-bun add -d kubb@beta @kubb/adapter-oas@beta @kubb/plugin-ts@beta
+bun add -d kubb@beta @kubb/adapter-oas@beta @kubb/plugin-ts@latest
 ```
 
 ::
 
-List every other Kubb package you use with `@beta` too, such as `@kubb/plugin-zod` and `unplugin-kubb`. The `latest` plugins support only v5. A community plugin must support v6: check its page in the [extension registry](/extensions).
+The same release of an official plugin runs on v5 and v6, so update every plugin you use to `@latest`, such as `@kubb/plugin-zod`. Packages released together with `kubb` need `@beta`, such as `unplugin-kubb` and `@kubb/plugin-barrel`. A community plugin must support v6: check its page in the [extension registry](/extensions).
+
+Two setups need extra packages, in the same version as `kubb`:
+
+- **Yarn Plug'n'Play:** add `@kubb/ast`, `@kubb/kit`, and `@kubb/renderer-jsx`.
+- **A pnpm monorepo that has both v5 and v6:** add `@kubb/kit` and `@kubb/renderer-jsx` to each package that uses Kubb. Without them, the v5 packages generate no files.
 
 ## Verify the upgrade {#verify-the-upgrade}
 
