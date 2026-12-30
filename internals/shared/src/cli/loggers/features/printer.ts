@@ -26,17 +26,6 @@ export type PrinterState = {
   spec: { path: string; adapter: Adapter; source: Promise<string | undefined> } | undefined
 }
 
-/**
- * Turns an error without a diagnostic code into a `KUBB_UNKNOWN` diagnostic, so the output alone says what broke and
- * where. The name tells a `TypeError` from a plain `Error`.
- */
-function toUnknownProblem(error: Error): ProblemDiagnostic {
-  const message = error.name === 'Error' || Diagnostics.isError(error) ? error.message : `${error.name}: ${error.message}`
-  const help = Diagnostics.isError(error) ? error.diagnostic.help : undefined
-
-  return { code: Diagnostics.code.unknown, severity: 'error', message, help, cause: error }
-}
-
 /** A failed command's own output, under the command it came from, without the blank lines at either end. */
 function failedOutputLines({ command, name, args, ...result }: FinishedCommand): Array<string> {
   if (result.success) return []
@@ -69,9 +58,7 @@ export class Printer {
   }
 
   async push(event: KubbEvent): Promise<void> {
-    if (event.type === eventName.message && event.data.level === 'warn') this.#warn(event.data)
-    // Unguarded: a failure stays visible even at silent.
-    if (event.type === eventName.message && event.data.level === 'error') this.#fail(getEventSource(event) ?? new Error(event.data.message))
+    if (event.type === eventName.message && event.data.level === 'warn') this.#warn(event.data.message)
     const diagnostic = event.type === eventName.diagnostic && getEventSource(event)
     if (diagnostic) await this.#report(diagnostic)
     const command = event.type === eventName.actionDone && getEventSource(event)
@@ -88,43 +75,16 @@ export class Printer {
     if (!silent && !human) this.state.commandOutput.push(...failedOutputLines(command))
   }
 
-  #warn({ message, info }: { message: string; info?: string }): void {
-    const { logLevel, human, writer, line } = this.#ctx
+  #warn(message: string): void {
+    const { logLevel, human, writer, text } = this.#ctx
     if (logLevel < logLevelMap.warn) return
 
-    const formatted = line(styleText('yellow', '⚠'), message, logLevel >= logLevelMap.info ? info : undefined)
+    const formatted = text(`${styleText('yellow', '⚠')} ${message}`)
     if (!human && this.state.holding) {
       this.state.notes.push(formatted)
       return
     }
     writer.warn(formatted)
-  }
-
-  #fail(error: Error): void {
-    const { state } = this
-    const { writer, human, text } = this.#ctx
-    const problem = toUnknownProblem(error)
-    const { message } = problem
-    if (state.holding) state.diagnostics.push(problem)
-    // The plain summary lists the build's errors with the result. A person sees an error as soon as it happens.
-    if (!human && state.holding) {
-      state.problems.push(problem)
-      return
-    }
-    const [headline = '', ...details] = Diagnostics.format(problem, this.#formatOptions)
-
-    if (!human) {
-      writer.diagnostic([headline, ...details])
-      return
-    }
-
-    // The writer draws the error symbol, so the message goes in bare.
-    const drawn = this.#spinner.active
-    if (drawn) this.#spinner.stop(message, 'failed')
-    if (!drawn) writer.error(text(message))
-    if (details.length) {
-      writer.block(details.map(text))
-    }
   }
 
   async #report(diagnostic: Diagnostic): Promise<void> {

@@ -75,11 +75,6 @@ export type WriteOptions = {
    * Omitting this value reads the file before writing.
    */
   stored?: string | null
-  /**
-   * When `true`, re-reads the file immediately after writing and throws if the
-   * content does not match — useful for catching write failures on unreliable file systems.
-   */
-  sanity?: boolean
 }
 
 /**
@@ -101,7 +96,6 @@ export function matchesStored({ stored, source }: { stored: string; source: stri
  * the way prettier, biome, and oxfmt all do.
  * Skips the write when the trimmed content is empty, or when the file already holds that content.
  * Creates any missing parent directories automatically.
- * When `sanity` is `true`, re-reads the file after writing and throws if the content does not match.
  *
  * @example
  * ```ts
@@ -120,14 +114,6 @@ export async function write(path: string, data: string, options: WriteOptions = 
   if (matchesStored({ stored: stored ?? '', source: trimmed })) return null
 
   await writeRaw(resolved, content)
-
-  if (options.sanity) {
-    const savedData = await read(resolved)
-    if (savedData !== content) {
-      throw new Error(`Sanity check failed for ${path}\n\nData[${data.length}]:\n${data}\n\nSaved[${savedData.length}]:\n${savedData}\n`)
-    }
-    return savedData
-  }
 
   return content
 }

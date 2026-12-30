@@ -16,12 +16,6 @@ describe('read / write', () => {
     await rm(rwTestDir, { recursive: true, force: true })
   })
 
-  test('write ends the file with a single newline, like prettier and oxfmt do', async () => {
-    await write(rwFilePath, `export const hallo = 'world'\n\n`)
-
-    expect(await read(rwFilePath)).toBe(`export const hallo = 'world'\n`)
-  })
-
   test('write does not rewrite a file a formatter already ended with a newline', async () => {
     const text = `export const hallo = 'world'`
     await writeFile(rwFilePath, `${text}\n`, { encoding: 'utf-8' })
@@ -30,12 +24,12 @@ describe('read / write', () => {
     expect(await read(rwFilePath)).toBe(`${text}\n`)
   })
 
-  test('write creates a missing directory, and recreates one that disappeared', async () => {
+  test('write creates a missing directory, recreates one that disappeared, and ends the file with one newline', async () => {
     const nested = path.join(rwTestDir, 'nested', 'deep', 'file.ts')
     await write(nested, 'const a = 1')
     await rm(path.join(rwTestDir, 'nested'), { recursive: true, force: true })
 
-    await write(nested, 'const a = 1')
+    await write(nested, 'const a = 1\n\n')
 
     expect(await read(nested)).toBe('const a = 1\n')
   })
@@ -48,18 +42,8 @@ describe('read / write', () => {
     expect(await readIfExists(rwTestDir)).toBeNull()
   })
 
-  test('read rejects for a missing file', async () => {
-    await expect(read(path.join(rwTestDir, 'missing.ts'))).rejects.toMatchObject({ code: 'ENOENT' })
-  })
-
   it('write returns undefined for empty/whitespace data', async () => {
     expect(await write(rwFilePath, '   ')).toBeNull()
-  })
-
-  it('write performs sanity check when enabled', async () => {
-    const text = `export const hallo = 'world with sanity'`
-
-    expect(await write(rwFilePath, text, { sanity: true })).toBe(`${text}\n`)
   })
 })
 

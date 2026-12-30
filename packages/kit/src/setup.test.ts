@@ -120,7 +120,6 @@ describe('setup of a plugin', () => {
   it.each([
     [{ templates: [template], output: { path: 'example' }, resolvr: {} }, '`output`, `resolvr` is not a part'],
     [{ resolver: {}, files: [] }, 'it has no `options`, `templates` or `finalize`'],
-    [{ label: 'on' }, '`label` is not a part'],
     ['strict', 'it is not an object'],
   ])('fails when setup returns something other than parts, for %j', async (returned, reason) => {
     const { problems } = await build(defineExtension({ kind: 'plugin', meta, setup: () => returned as never })())

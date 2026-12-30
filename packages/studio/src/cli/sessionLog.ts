@@ -62,14 +62,13 @@ class SessionLog {
 
     if (event.type === eventName.studioConnected) this.#connected(event.data)
     if (event.type === eventName.studioRequestDone) this.#printRun(event.data)
-    if (event.type === eventName.studioReconnecting) this.#reconnecting(event.data)
   }
 
   // Reads an event of a generation, for the run line under it.
   #pushRun({ type, data }: KubbEvent): void {
     if (type === eventName.runStart && this.#ctx.session) this.#spinner.message(this.#ctx.text('Generating'))
     if (type === eventName.runDone) {
-      this.#run = { fileCount: data.fileCount ?? 0, ms: data.duration, errors: data.status === 'failed' ? data.errors : 0 }
+      this.#run = { fileCount: data.fileCount, ms: data.duration, errors: data.status === 'failed' ? data.errors : 0 }
     }
   }
 
@@ -82,7 +81,7 @@ class SessionLog {
     if (this.#ctx.logLevel >= logLevelMap.warn) this.#warn(data)
   }
 
-  #disconnected({ code, reason }: EventData<'studio:disconnected'>): void {
+  #disconnected({ code, reason, retryDelayMs }: EventData<'studio:disconnected'>): void {
     const { logLevel, writer, text } = this.#ctx
     if (logLevel < logLevelMap.warn) return
 
@@ -96,6 +95,7 @@ class SessionLog {
       return
     }
     writer.warn(text(`⚠ Kubb Studio ended the session (${reason || `code ${code}`})`))
+    if (retryDelayMs !== undefined) writer.info(text(styleText('dim', `Retrying connection to Kubb Studio in ${formatMs(retryDelayMs)}`)))
   }
 
   #warn({ message, permission }: EventData<'studio:message'>): void {
@@ -125,22 +125,17 @@ class SessionLog {
     this.#spinner.start('Ready for runs')
   }
 
-  #printRun({ request, info, requestedBy, status }: EventData<'studio:request:done'>): void {
+  #printRun({ request, message, requestedBy, status }: EventData<'studio:request:done'>): void {
     const run = this.#run
     this.#run = null
     this.#spinner.stop()
     const took = request === 'generate' && run ? `${pluralize(run.fileCount, 'file')} in ${formatMs(run.ms)} ` : ''
     const result =
       status === 'success'
-        ? `${styleText('green', '✓')} ${took}${styleText('dim', `(${info})`)}`
+        ? `${styleText('green', '✓')} ${took}${styleText('dim', `(${message})`)}`
         : `${styleText('red', '✖')} ${run?.errors ? pluralize(run.errors, 'error') : 'failed'}, see Studio`
     this.#ctx.writer.info(formatRunLine({ request, requestedBy, result }))
     this.#spinner.start('Ready for runs')
-  }
-
-  #reconnecting({ delayMs }: EventData<'studio:reconnecting'>): void {
-    this.#spinner.stop()
-    this.#ctx.writer.info(this.#ctx.text(styleText('dim', `Retrying connection to Kubb Studio in ${formatMs(delayMs)}`)))
   }
 }
 

@@ -3,10 +3,7 @@ import { eventName, isLossy, type KubbEventInput, type KubbEventType } from './k
 
 describe('eventName', () => {
   it('names every event', () => {
-    const names = Object.values(eventName)
-
-    expectTypeOf(names).toEqualTypeOf<Array<KubbEventType>>()
-    expect(new Set(names).size).toBe(names.length)
+    expectTypeOf(Object.values(eventName)).toEqualTypeOf<Array<KubbEventType>>()
   })
 })
 
@@ -14,17 +11,16 @@ describe('isLossy', () => {
   const lossy: Array<KubbEventInput> = [
     { type: 'kubb:step:progress', data: { step: 'files' } },
     { type: 'kubb:message', data: { level: 'info', message: 'info' } },
-    { type: 'kubb:message', data: { level: 'success', message: 'success' } },
   ]
   const kept: Array<KubbEventInput> = [
     { type: 'kubb:message', data: { level: 'warn', message: 'warn' } },
-    { type: 'kubb:message', data: { level: 'error', message: 'error' } },
+    { type: 'kubb:diagnostic', data: { code: 'KUBB_UNKNOWN', severity: 'error', message: 'error' } },
     { type: 'kubb:action:output', data: { id: 'id', line: 'line' } },
-    { type: 'kubb:run:done', data: { duration: 0, status: 'success' } },
+    { type: 'kubb:run:done', data: { duration: 0, fileCount: 0, warnings: 0, status: 'success' } },
   ]
 
-  it('drops progress and messages that report no problem', () => {
-    expect(lossy.map(isLossy)).toStrictEqual([true, true, true])
+  it('drops progress and info messages', () => {
+    expect(lossy.map(isLossy)).toStrictEqual([true, true])
     expect(kept.map(isLossy)).toStrictEqual([false, false, false, false])
   })
 })

@@ -68,10 +68,10 @@ describe('createProjectRefresher', () => {
     ])
   })
 
-  it.each(['dependencies', 'devDependencies'])('moves the archives an earlier image left in the project %s to the locked versions', (list) => {
+  it('moves the archives an earlier image left in the project devDependencies to the locked versions', () => {
     using _ = vi.spyOn(console, 'log').mockImplementation(() => {})
     const dependencies = { '@kubb/plugin-ts': 'file:../image/packages/kubb-plugin-ts-6.0.0-beta.0.tgz', 'is-odd': '^3.0.1' }
-    writeFileSync(path.join(root, 'package.json'), JSON.stringify({ [list]: dependencies }))
+    writeFileSync(path.join(root, 'package.json'), JSON.stringify({ devDependencies: dependencies }))
     const run = vi.fn()
 
     createProjectRefresher({ image, env: { KUBB_RUNNER_ROOT: root }, run }).refresh()

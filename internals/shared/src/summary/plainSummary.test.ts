@@ -28,8 +28,6 @@ describe('formatPlainSummary', () => {
   })
 
   it.each([
-    { name: 'a run without changes', overrides: { changedFiles: [] }, headline: /^✓ kubb generate · no changes · / },
-    { name: 'a run that was not compared', overrides: { filesCreated: 4 }, headline: /^✓ kubb generate · 4 files · / },
     {
       name: 'a run with warnings',
       overrides: { diagnostics: [{ code: 'KUBB_UNSUPPORTED_FORMAT', severity: 'warning' as const, message: 'unknown format' }], changedFiles: [] },

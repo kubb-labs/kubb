@@ -1,8 +1,9 @@
 import path from 'node:path'
 import { hashOf } from '@internals/shared'
-import { getErrorMessage, isPathInside, read, toError } from '@internals/utils'
+import { getErrorMessage, isPathInside, read } from '@internals/utils'
 import {
   type Config,
+  Diagnostics,
   eventName,
   getInputKind,
   hasOutputPasses,
@@ -168,8 +169,7 @@ function mergeStudioExtensions({
     mergeAdapter({ diskAdapter: config.adapter, studioOptions: patch?.adapter, extensions, root: options.root }),
   ]).catch((caught: unknown) => {
     // Thrown before core runs, so nothing else reports it to the host.
-    const error = toError(caught)
-    events.emit({ type: eventName.message, data: { level: 'error', message: error.message } }, error)
+    Diagnostics.emit(events, caught)
     throw caught
   })
 }
@@ -282,7 +282,7 @@ function build({ run, configs, config, buildConfig }: { run: RunOptions; configs
     git: mode.managed ? { publicOnly: true, authorization: input.gitAuth?.authorization } : undefined,
   }).catch(async (error: unknown) => {
     await mode.generations.drop(input.run.id)
-    await context.endRequest({ request: 'generate', info: getErrorMessage(error), requestedBy: input.requestedBy, status: 'failed' })
+    await context.endRequest({ request: 'generate', message: getErrorMessage(error), requestedBy: input.requestedBy, status: 'failed' })
     throw error
   })
 }
@@ -309,8 +309,8 @@ async function generateRun(run: RunOptions): Promise<GenerateResult> {
   run.events.signal.throwIfAborted()
   // A dry run stays out of the kept generations, so the next run still diffs against what was written.
   const output = input.dryRun ? { hashes: await hashFiles(files) } : await keepRun({ run, config: buildConfig, files })
-  const info = describeRun({ run, config: buildConfig, fromStudio: studioInput !== undefined })
-  await context.endRequest({ request: 'generate', info, requestedBy: input.requestedBy, status: 'success' })
+  const message = describeRun({ run, config: buildConfig, fromStudio: studioInput !== undefined })
+  await context.endRequest({ request: 'generate', message, requestedBy: input.requestedBy, status: 'success' })
 
   return {
     status: 'success',

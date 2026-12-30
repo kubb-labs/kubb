@@ -18,10 +18,7 @@ type Session = {
 /** Ends `config` the way core does, with the errors it found. */
 function end(run: Run, config: Config, { fileCount = 0, errors = [] }: { fileCount?: number; errors?: Array<Diagnostic> } = {}): void {
   const status = errors.length ? 'failed' : 'success'
-  run.emit(
-    { type: 'kubb:run:done', data: { duration: 12, status, fileCount, failedPlugins: 0, errors: errors.length, warnings: 0 } },
-    { config, diagnostics: errors },
-  )
+  run.emit({ type: 'kubb:run:done', data: { duration: 12, status, fileCount, errors: errors.length, warnings: 0 } }, { config, diagnostics: errors })
 }
 
 /** A config that writes nothing, so no test touches the disk. */
@@ -60,8 +57,8 @@ describe('createSessionLog', () => {
     vi.useFakeTimers({ now: new Date(2026, 0, 1, 14, 5, 2) })
     const lines = await render(async ({ studio }) => {
       await studio('studio:connected', connected)
-      await studio('studio:request:done', { request: 'saveConfig', info: 'applied 2/3 edits to kubb.config.ts', status: 'success' })
-      await studio('studio:reconnecting', { delayMs: 30_000 })
+      await studio('studio:request:done', { request: 'saveConfig', message: 'applied 2/3 edits to kubb.config.ts', status: 'success' })
+      await studio('studio:disconnected', { code: 1006, reason: '', retryDelayMs: 30_000 })
       await studio('studio:message', { level: 'warn', message: 'Ignored save: editing kubb.config.ts was not granted', permission: 'allowConfigEdit' })
       await studio('studio:disconnected', { code: 4002, reason: '' })
       await studio('studio:disconnected', { code: 4004, reason: '' })
@@ -70,6 +67,7 @@ describe('createSessionLog', () => {
     expect(lines).toStrictEqual([
       '✓ Connected to http://localhost:3000 · v5.0.6 · Studio v5.1.0',
       '14:05:02  saveConfig ✓ (applied 2/3 edits to kubb.config.ts)',
+      '⚠ Kubb Studio ended the session (code 1006)',
       'Retrying connection to Kubb Studio in 30s',
       '⚠ Ignored save: editing kubb.config.ts was not granted; pass --allow-config-edit to allow it',
       '⚠ Another process connected to Kubb Studio as this runner, so this one stopped',
@@ -83,12 +81,12 @@ describe('createSessionLog', () => {
     const lines = await render(async ({ studio, generate }) => {
       await studio('studio:connected', connected)
       await generate((run) => end(run, memoryConfig(), { fileCount: 122 }))
-      await studio('studio:request:done', { request: 'generate', info: '3 plugins, in memory', requestedBy: 'Stijn', status: 'success' })
+      await studio('studio:request:done', { request: 'generate', message: '3 plugins, in memory', requestedBy: 'Stijn', status: 'success' })
       await generate((run) => end(run, memoryConfig(), { errors: [Diagnostics.from(new Error('Broken spec'))] }))
-      await studio('studio:request:done', { request: 'generate', info: 'Broken spec', requestedBy: 'Ana', status: 'failed' })
+      await studio('studio:request:done', { request: 'generate', message: 'Broken spec', requestedBy: 'Ana', status: 'failed' })
       await studio('studio:request:done', {
         request: 'saveConfig',
-        info: 'applied 1/1 edits to kubb.config.ts',
+        message: 'applied 1/1 edits to kubb.config.ts',
         requestedBy: 'Stijn Van Hulle-Peeters',
         status: 'success',
       })
@@ -116,10 +114,10 @@ describe('createSessionLog', () => {
         for (const version of ['1.0.0', '2.0.0']) {
           await install(version)
           await generate((run) => {
-            run.emit({ type: 'kubb:run:start', data: { command: 'generate', name: config.name, plugins: config.plugins.length } }, config)
+            run.emit({ type: 'kubb:run:start', data: { name: config.name } }, config)
             end(run, config, { fileCount: 2 })
           })
-          await studio('studio:request:done', { request: 'generate', info: version, status: 'success' })
+          await studio('studio:request:done', { request: 'generate', message: version, status: 'success' })
         }
       })
 

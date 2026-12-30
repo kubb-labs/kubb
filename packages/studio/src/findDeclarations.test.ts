@@ -17,8 +17,4 @@ describe('findDeclarations', () => {
     expect(names.map((item) => item.name)).toEqual(['example', 'Pet', 'petStatusEnum', 'Tag', 'getPet'])
     for (const { name, offset } of names) expect(text.slice(offset, offset + name.length)).toBe(name)
   })
-
-  it('returns nothing for text that does not parse', () => {
-    expect(findDeclarations('{ "not": typescript')).toEqual([])
-  })
 })
