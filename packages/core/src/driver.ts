@@ -699,7 +699,8 @@ export class Driver {
       requirePlugin: ((name: string) => driver.requirePlugin(name, { requiredBy: plugin.name })) as PluginVisitContext<TOptions>['requirePlugin'],
       memo: driver.memo,
       addFile: async (...files: Array<FileNode>) => {
-        driver.fileManager.add(...files)
+        // `add` replaces a stored file, so leave out the ones the build already holds.
+        driver.fileManager.add(...files.filter((file) => !driver.fileManager.get(file.path)))
       },
       upsertFile: async (...files: Array<FileNode>) => {
         driver.fileManager.upsert(...files)

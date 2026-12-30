@@ -158,6 +158,23 @@ describe('PluginVisitContext diagnostics', () => {
     ])
   })
 
+  it('keeps a file that exists when ctx.addFile gets one at the same path', async () => {
+    const makeFile = (value: string) =>
+      ast.factory.createFile({
+        path: '/gen/pet.ts',
+        baseName: 'pet.ts',
+        sources: [ast.factory.createSource({ nodes: [ast.factory.createText(value)] })],
+        imports: [],
+        exports: [],
+      })
+    await context().addFile(makeFile('const first = 1'))
+
+    await context().addFile(makeFile('const second = 2'))
+
+    const sources = context().getFile('/gen/pet.ts')?.sources
+    expect(sources?.map((source) => ast.node.getText(source.nodes ?? []))).toStrictEqual(['const first = 1'])
+  })
+
   it('reads a file another plugin added after the context was created through ctx.getFile', async () => {
     const ctx = context()
     const file = ast.factory.createFile({ path: '/gen/pet.ts', baseName: 'pet.ts', sources: [], imports: [], exports: [] })
