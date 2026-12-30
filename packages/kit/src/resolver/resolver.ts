@@ -283,7 +283,6 @@ export class Resolver {
       filePath: file?.path ?? '',
       baseName: file?.baseName ?? '',
       isBarrel: file?.isBarrel ?? false,
-      isAggregation: file?.isAggregation ?? false,
     }
   }
 
