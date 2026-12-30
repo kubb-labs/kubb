@@ -14,13 +14,13 @@
 'unplugin-kubb': major
 ---
 
-Require Node.js 24.11 or later and ship every package as ESM only.
+Require Node.js 24 or later and ship every package as ESM only.
 
-- Node.js 22, 23, and 25 no longer work.
+- Node.js 22 and 23 no longer work.
 - The `.cjs` builds are gone. A CommonJS file can still `require('kubb')`, since Node.js 24 loads ESM with `require`.
-- To upgrade, move your project, CI, and Docker images to Node.js 24 or 26.
+- To upgrade, move your project, CI, and Docker images to Node.js 24 or later.
 
 ```diff [package.json]
 - "engines": { "node": ">=22.22" }
-+ "engines": { "node": "^24.11.0 || >=26.0.0" }
++ "engines": { "node": ">=24" }
 ```

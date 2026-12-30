@@ -128,6 +128,8 @@ export async function runCommand({ run, step, command, args = [], name, cwd = ho
     },
     { command, name, args, ...result },
   )
+  // A reader can cancel the run on this event, so it gets a turn before the caller starts the next command.
+  if (run) await nextTurn()
 
   return result
 }
