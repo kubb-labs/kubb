@@ -1,6 +1,5 @@
+import type { ValueOf } from '@internals/utils'
 import type { DiagnosticDoc } from '@kubb/core'
-
-type StudioDiagnosticCode = Extract<keyof Kubb.DiagnosticRegistry, `KUBB_STUDIO_${string}`>
 
 /**
  * The codes of Kubb Studio errors, like `Diagnostics.code` for the codes of core.
@@ -13,7 +12,7 @@ export const studioDiagnosticCode = {
   protocol: 'KUBB_STUDIO_PROTOCOL',
   refused: 'KUBB_STUDIO_REFUSED',
   workerFailed: 'KUBB_STUDIO_WORKER_FAILED',
-} as const satisfies Record<string, StudioDiagnosticCode>
+} as const
 
 /**
  * The title, cause, and fix of every {@link studioDiagnosticCode}. A host passes them to `Diagnostics.register`.
@@ -57,4 +56,10 @@ export const studioDiagnostics = {
     cause: 'The `kubb studio start` background worker could not start, stop, or be verified, or it is already running for this project.',
     fix: 'Check `worker.log` (`kubb studio start` prints its path). Run `kubb studio stop` before `kubb studio run`. Set `KUBB_STUDIO_CONTROL_PORT` when another program holds the worker port.',
   },
-} satisfies Record<StudioDiagnosticCode, DiagnosticDoc>
+} satisfies Record<ValueOf<typeof studioDiagnosticCode>, DiagnosticDoc>
+
+declare global {
+  namespace Kubb {
+    interface DiagnosticRegistry extends Record<ValueOf<typeof studioDiagnosticCode>, DiagnosticDoc> {}
+  }
+}

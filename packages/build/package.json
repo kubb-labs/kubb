@@ -68,7 +68,8 @@
   "devDependencies": {
     "@internals/shared": "workspace:*",
     "@internals/utils": "workspace:*",
-    "@kubb/ast": "workspace:*"
+    "@kubb/ast": "workspace:*",
+    "@kubb/studio": "workspace:*"
   },
   "engines": {
     "node": "^24.11.0 || >=26.0.0"

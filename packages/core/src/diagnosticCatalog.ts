@@ -1,4 +1,3 @@
-import type { ValueOf } from '@internals/utils'
 import { version } from '../package.json'
 import type { DiagnosticDoc } from './diagnostics.ts'
 
@@ -338,9 +337,9 @@ export const diagnosticCode = Object.fromEntries(Object.entries(diagnosticCatalo
 }
 
 /**
- * Union of the stable {@link diagnosticCode} values and the codes in `Kubb.DiagnosticRegistry`.
+ * Every code in `Kubb.DiagnosticRegistry`: the {@link diagnosticCode} values, and the codes other packages add.
  */
-export type DiagnosticCode = ValueOf<typeof diagnosticCode> | keyof Kubb.DiagnosticRegistry
+export type DiagnosticCode = keyof Kubb.DiagnosticRegistry
 
 /**
  * Docs major version, derived from the package version so the link tracks the published major.
@@ -350,7 +349,7 @@ const docsMajor = version.split('.')[0] ?? '5'
 const docsByCode = new Map<string, DiagnosticDoc>(Object.values(diagnosticCatalog).map(({ code, ...doc }) => [code, doc]))
 
 /** Adds the catalog entries of codes that another package owns. Backs `Diagnostics.register`. */
-export function register(docs: Partial<Record<keyof Kubb.DiagnosticRegistry, DiagnosticDoc>>): void {
+export function register(docs: Partial<Kubb.DiagnosticRegistry>): void {
   for (const [code, doc] of Object.entries<DiagnosticDoc>(docs)) docsByCode.set(code, doc)
 }
 

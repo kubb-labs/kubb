@@ -2,7 +2,7 @@ import { resolve } from 'node:path'
 import { generationFailure, toPackageName } from '@internals/shared'
 import { getErrorMessage, readIfExists, relativeStoragePath } from '@internals/utils'
 import { type Config, Diagnostics, type GitInputOptions, type Hookable, Kubb, type KubbHooks, readInstalledPackages, resolveMeta, type Run } from '@kubb/core'
-import type { BuildFiles } from './pack.ts'
+import { BUILD_FAILED, type BuildFiles } from './pack.ts'
 
 // Plugins whose output a build carries without depending on the plugin package.
 const BUNDLED_DEPENDENCIES = ['@kubb/plugin-barrel']
@@ -45,7 +45,7 @@ async function generateFiles({ configs, hooks, run, signal, git }: GenerateOptio
       const owner = sources.get(path)
       if (owner && owner !== source)
         throw new Diagnostics.Error({
-          code: 'KUBB_STUDIO_BUILD_FAILED',
+          code: BUILD_FAILED,
           severity: 'error',
           message: `Build has two generated files at "${path}": "${owner}" and "${source}"`,
           help: 'Give the config entries the same `root`, or output paths that do not overlap.',
