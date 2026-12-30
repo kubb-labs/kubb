@@ -1,7 +1,7 @@
 ---
 '@kubb/core': major
 '@kubb/kit': major
-'unplugin-kubb': patch
+'unplugin-kubb': major
 ---
 
 Replace every hook that only reported progress with an event of the run.
