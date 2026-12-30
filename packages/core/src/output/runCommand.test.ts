@@ -28,7 +28,7 @@ describe('runCommand', () => {
   })
 
   it('sends the start, each line, and the end of a command under one id', async () => {
-    const command = { command: node, args: ['-e', 'console.log("only")'], name: 'types' }
+    const command = { command: node, args: ['-e', 'console.log("only")'], name: 'types', step: 'commands' }
 
     const { result, events } = await execute(command)
 
@@ -37,7 +37,7 @@ describe('runCommand', () => {
     expect(events.map(({ type, data }) => ({ type, data }))).toStrictEqual([
       { type: 'kubb:action:start', data: { kind: 'command', id, ...command } },
       { type: 'kubb:action:output', data: { id, line: 'only' } },
-      { type: 'kubb:action:end', data: { kind: 'command', id, ...command, success: true } },
+      { type: 'kubb:action:end', data: { kind: 'command', id, ...command, success: true, duration: expect.any(Number) } },
     ])
     expect(new Set(events.map(({ data }) => 'id' in data && data.id)).size).toBe(1)
   })

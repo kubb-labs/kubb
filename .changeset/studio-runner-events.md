@@ -4,7 +4,8 @@
 
 Return `{ events, closed }` from `connectRunner()` and `serveRunner()`, with the build and the connection in one stream.
 
-- Rename `studio:command` to `studio:request:end`, and merge `studio:warn` and `studio:error` into `studio:message` with a `level`. They are events, not hooks.
+- Rename `studio:command` to `studio:request:end`. Its `command` is now `request`, and `failed` is now `success`.
+- Merge `studio:warn` and `studio:error` into `studio:message` with a `level`. They are events, not hooks.
 - Kubb Studio still reads the events of a Kubb 5 runner.
 - To upgrade, read `events` where you had a `studio:*` listener, and await `closed`.
 

@@ -24,23 +24,27 @@ export type StudioEventPayloads = {
    * A finished request of Studio. `info` says what it did, such as `applied 2/3 edits to kubb.config.ts`.
    */
   'studio:request:end': {
-    command: 'generate' | 'build' | 'saveConfig' | 'installExtension' | 'updateExtensions' | 'removeExtension' | 'readFiles' | 'readInput' | 'readDocument'
+    request: 'generate' | 'build' | 'saveConfig' | 'installExtension' | 'updateExtensions' | 'removeExtension' | 'readFiles' | 'readInput' | 'readDocument'
     info: string
     /**
-     * The Studio user who asked for the command, when Studio names one.
+     * The Studio user who sent the request, when Studio names one.
      */
     requestedBy?: string
     /**
-     * Set when the request failed. Only a generation or a build sends its problems first, as `kubb:diagnostic` or
-     * `kubb:message` events.
+     * Only a generation or a build that failed sends its problems first, as `kubb:diagnostic` or `kubb:message` events.
      */
-    failed?: boolean
+    success: boolean
   }
   /**
    * A refused or ignored request, with the missing permission so the host can add a remedy, or an error outside a run.
    */
   'studio:message': { level: 'warn' | 'error'; message: string; permission?: RunnerPermission }
 }
+
+/**
+ * Reports the end of a request of Studio to the host.
+ */
+export type EndRequest = (end: StudioEventPayloads['studio:request:end']) => Promise<void>
 
 /**
  * An event about the connection to Kubb Studio. It belongs to no run, so it carries no run id and no `seq`.

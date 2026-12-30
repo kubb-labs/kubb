@@ -71,7 +71,7 @@ function run({ commandFails = false } = {}): Array<TimelineEvent> {
           }),
           at('kubb:diagnostic', { code: 'KUBB_POST_GENERATE_FAILED', severity: 'error', message: 'Post-generate command failed', help: 'Check the tool.' }),
         ]
-      : [at('kubb:action:end', { kind: 'command', id: 'b', command: 'tsc', name: 'types', success: true })]),
+      : [at('kubb:action:end', { kind: 'command', id: 'b', step: 'commands', command: 'tsc', name: 'types', success: true, duration: 18 })]),
     at('kubb:step:end', { step: 'commands' }, 1),
     at('kubb:result', {
       duration: 176,
@@ -133,7 +133,7 @@ describe('createTimeline', () => {
         { level: 'output', text: 'Finished in 3ms', duration: undefined, verbose: undefined },
       ],
       commands: [
-        { level: 'success', text: 'types', duration: 20, verbose: undefined },
+        { level: 'success', text: 'types', duration: 18, verbose: undefined },
         { level: 'output', text: 'error TS1', duration: undefined, verbose: undefined },
       ],
       result: [],

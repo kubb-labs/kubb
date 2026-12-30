@@ -609,7 +609,7 @@ describe('connect', () => {
       connection(async function* () {
         yield connected
         yield { type: 'studio:message', data: { level: 'warn', message: 'Ignored the spec from Studio' }, timestamp: 0 }
-        yield { type: 'studio:request:end', data: { command: 'generate', info: '1 plugin, in memory' }, timestamp: 0 }
+        yield { type: 'studio:request:end', data: { request: 'generate', info: '1 plugin, in memory', success: true }, timestamp: 0 }
       }),
     )
 

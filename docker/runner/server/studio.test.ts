@@ -312,12 +312,12 @@ describe('studio host', () => {
     })
   })
 
-  it('logs a finished command and an error of a run without the query of a URL', async () => {
+  it('logs a finished request and an error of a run without the query of a URL', async () => {
     store.credentials = { studioUrl: STUDIO_URL, token: 'stored-token' }
     const url = 'https://kubb.dev/api.yaml?token=secret'
     connectRunner.mockImplementation(() =>
       connection(async function* () {
-        yield { type: 'studio:request:end', data: { command: 'readInput', info: `read ${url}` }, timestamp: 0 }
+        yield { type: 'studio:request:end', data: { request: 'readInput', info: `read ${url}`, success: true }, timestamp: 0 }
         const run = createRun()
         run.emit(
           { type: 'kubb:message', data: { level: 'error', message: 'Cannot read the spec' } },
@@ -331,9 +331,9 @@ describe('studio host', () => {
     await runHost()
 
     const runnerSlug = undefined
-    expect(logger.info).toHaveBeenCalledWith('runner:rpc', 'Studio command finished', {
+    expect(logger.info).toHaveBeenCalledWith('runner:rpc', 'Studio request finished', {
       runnerSlug,
-      command: 'readInput',
+      request: 'readInput',
       info: 'read https://kubb.dev/api.yaml',
     })
     expect(logger.error).toHaveBeenCalledWith('runner:rpc', 'Kubb error', { runnerSlug, message: 'Cannot read the spec: GET https://kubb.dev/api.yaml' })

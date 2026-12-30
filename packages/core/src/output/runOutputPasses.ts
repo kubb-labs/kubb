@@ -64,7 +64,7 @@ async function runToolPass({ pass, setting, targets, run, cwd, signal }: ToolPas
   // Nothing to run over when a directory was never written: the tool would fail on an
   // empty target (oxlint with --no-ignore reports "No files found to lint").
   for (const target of targets.filter((target) => existsSync(target))) {
-    const result = await runCommand({ run, command: tool.command, args: tool.args(target), cwd, signal })
+    const result = await runCommand({ run, step: pass.kind, command: tool.command, args: tool.args(target), cwd, signal })
     if (!result.success) return result.error
     const message = `${pass.verb} with ${styleText('dim', detected)} on ${styleText('dim', target)} successfully`
     run.emit({ type: 'kubb:message', data: { level: 'success', message } })
@@ -85,7 +85,7 @@ async function runPostGenerate({ config, run, signal, report }: PassContext & { 
       const [executable, ...args] = tokenize(command)
       if (!executable) continue
 
-      const result = await runCommand({ run, command: executable, args, name, cwd: config.root, signal })
+      const result = await runCommand({ run, step: 'commands', command: executable, args, name, cwd: config.root, signal })
       if (result.success) {
         const message = `${styleText('dim', name ?? command)} successfully executed`
         run.emit({ type: 'kubb:message', data: { level: 'success', message } })

@@ -1,18 +1,18 @@
-import type { SerializedEvent } from '@kubb/core'
+import type { KubbEventInput } from '@kubb/core'
 import { describe, expect, it } from 'vitest'
 import { createRunnerEvents } from './runnerEvents.ts'
 
 const MAX_QUEUED = 1_024
-const warning: SerializedEvent = { type: 'kubb:message', data: { level: 'warn', message: 'careful' } }
+const warning: KubbEventInput = { type: 'kubb:message', data: { level: 'warn', message: 'careful' } }
 
 describe('createRunnerEvents', () => {
   it('sends an event of the connection without a run and without the fields that have no value', async () => {
     const events = createRunnerEvents()
-    events.emit('studio:request:end', { command: 'generate', info: '1 plugin', requestedBy: undefined })
+    events.emit('studio:request:end', { request: 'generate', info: '1 plugin', requestedBy: undefined, success: true })
     events.close()
 
     expect(await Array.fromAsync(events.stream)).toStrictEqual([
-      { type: 'studio:request:end', data: { command: 'generate', info: '1 plugin' }, timestamp: expect.any(Number) },
+      { type: 'studio:request:end', data: { request: 'generate', info: '1 plugin', success: true }, timestamp: expect.any(Number) },
     ])
   })
 

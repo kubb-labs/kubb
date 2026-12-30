@@ -16,6 +16,7 @@ import {
   type SaveConfigInput,
   type SaveResult,
 } from './protocol.ts'
+import type { EndRequest } from './runnerEvents.ts'
 import type { Session } from './session.ts'
 
 type KeptEdit = (ConfigEdit & { document?: { fileName: string; text: string } }) | { reason: string }
@@ -36,7 +37,7 @@ export type ConfigSaveContext = {
   busy: () => RunnerMessage | undefined
   warn: (warning: { message: string; permission?: RunnerPermission }) => void
   fail: (error: unknown) => void
-  logCommand: (command: 'saveConfig', info: string, requestedBy?: string) => Promise<void>
+  endRequest: EndRequest
 }
 
 function isJson(text: string): boolean {
@@ -235,7 +236,8 @@ export async function saveConfig({ input, context }: { input: SaveConfigInput; c
     const { outcomes } = written
     const changed = written.changed || wroteDocument
     const applied = outcomes.filter((outcome) => outcome.applied).length
-    await context.logCommand('saveConfig', `applied ${applied}/${outcomes.length} edits to ${configPath}`, input.requestedBy)
+    const info = `applied ${applied}/${outcomes.length} edits to ${configPath}`
+    await context.endRequest({ request: 'saveConfig', info, requestedBy: input.requestedBy, success: true })
 
     return { outcomes, changed }
   } catch (error) {

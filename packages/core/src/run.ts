@@ -3,7 +3,7 @@ import path from 'node:path'
 import { stripVTControlCharacters } from 'node:util'
 import { createEventQueue, createRootPattern, isRecord, redactUrls } from '@internals/utils'
 import type { Diagnostic } from './diagnostics.ts'
-import { isLossy, type KubbEvent, type SerializedEvent } from './kubbEvents.ts'
+import { isLossy, type KubbEvent, type KubbEventInput } from './kubbEvents.ts'
 import type { FinishedCommand } from './output/runCommand.ts'
 import type { Config } from './types.ts'
 
@@ -86,12 +86,12 @@ class Run {
    * @example
    * `run.emit({ type: 'kubb:message', data: { level: 'warn', message: 'Ignored the spec' } })`
    */
-  emit(event: SerializedEvent, source?: EventSource): void {
+  emit(event: KubbEventInput, source?: EventSource): void {
     if (this.closed) return
     if (event.type === 'kubb:start' && source && 'root' in source) this.#rootPattern = createRootPattern({ root: path.resolve(source.root) })
 
     const { type, data } = event
-    const sent: KubbEvent = Object.assign({ seq: this.#seq++, run: { id: this.id }, timestamp: Date.now() }, this.#clean({ type, data } as SerializedEvent))
+    const sent: KubbEvent = Object.assign({ seq: this.#seq++, run: { id: this.id }, timestamp: Date.now() }, this.#clean({ type, data } as KubbEventInput))
     if (source) sources.set(sent, source)
     this.#queue.push(sent)
   }

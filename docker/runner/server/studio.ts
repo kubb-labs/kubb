@@ -181,8 +181,8 @@ class Runner {
     if (event.type === 'studio:reconnecting') logger.info('runner:connect', 'Retrying connection to Kubb Studio', { runnerSlug, ...event.data })
     if (event.type === 'studio:message') this.#logMessage(event.data)
     if (event.type === 'studio:request:end') {
-      const { command, info } = event.data
-      logger.info('runner:rpc', 'Studio command finished', { runnerSlug, command, info: redactUrls(info) })
+      const { request, info } = event.data
+      logger.info('runner:rpc', 'Studio request finished', { runnerSlug, request, info: redactUrls(info) })
     }
     const error = event.type === 'kubb:message' && getEventSource(event)
     if (error) {

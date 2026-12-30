@@ -72,13 +72,14 @@ export type KubbEventPayloads = {
     unchanged?: number
   }
   /**
-   * One plugin or one command started. A plugin names its `step`. A command runs in the step that is open. `name` is
-   * the plugin, or the label of a named `output.postGenerate` command. Paths in `args` are relative to the project root.
+   * One plugin or one command started, in `step`. An older runner leaves the `step` of a command out. `name` is the
+   * plugin, or the label of a named `output.postGenerate` command. Paths in `args` are relative to the project root.
    */
   'kubb:action:start': { id?: string; kind: KubbActionKind; step?: KubbStep; name?: string; command?: string; args?: Array<string> }
   'kubb:action:output': { id: string; line: string }
   /**
-   * `duration` is the plugin's own time in milliseconds. `exitCode` is set for a command that ran and failed.
+   * `duration` is the plugin's own time or the command's time, in milliseconds. An older runner leaves it out for a
+   * command. `exitCode` is set for a command that ran and failed.
    */
   'kubb:action:end': {
     id?: string
@@ -137,21 +138,21 @@ export type KubbEventPayloads = {
 export type KubbEventType = keyof KubbEventPayloads
 
 /**
- * A Kubb event before it gets its envelope: the name and the payload.
+ * What `run.emit()` takes: an event's name and payload, before the run adds the envelope.
  */
-export type SerializedEvent = { [TType in KubbEventType]: { type: TType; data: KubbEventPayloads[TType] } }[KubbEventType]
+export type KubbEventInput = { [TType in KubbEventType]: { type: TType; data: KubbEventPayloads[TType] } }[KubbEventType]
 
 /**
  * The envelope around one event: the run it belongs to, when it happened, and `seq`, its place in the run from 0. A gap
  * in `seq` is an event a full queue dropped. A Kubb 5 runner sends no `seq`.
  */
-export type KubbEvent = SerializedEvent & { seq?: number; run: { id: string }; timestamp: number }
+export type KubbEvent = KubbEventInput & { seq?: number; run: { id: string }; timestamp: number }
 
 /**
  * Whether a full queue may drop `event`: a progress update, or a message of level `info` or `success`. Every other
  * event has to arrive.
  */
-export function isLossy({ type, data }: SerializedEvent): boolean {
+export function isLossy({ type, data }: KubbEventInput): boolean {
   if (type === 'kubb:step:progress') return true
 
   return type === 'kubb:message' && (data.level === 'info' || data.level === 'success')

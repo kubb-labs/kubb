@@ -261,7 +261,7 @@ class Runner extends RpcTarget implements RunnerApi {
       throw new Diagnostics.Error({ code: Diagnostics.code.internalError, severity: 'error', message: 'Studio must call connect() before any other command' })
   }
 
-  async #logCommand(command: StudioEventPayloads['studio:request:end']['command'], info: string, requestedBy?: string, failed?: boolean): Promise<void> {
+  async #endRequest({ requestedBy, ...end }: StudioEventPayloads['studio:request:end']): Promise<void> {
     // Another member's display name is printed in this terminal, so it must not carry escape sequences.
     const name =
       typeof requestedBy === 'string'
@@ -271,7 +271,7 @@ class Runner extends RpcTarget implements RunnerApi {
         : undefined
     // The events of a run are relayed after they are sent, and the end of its request comes last.
     await nextTurn()
-    this.#events.emit('studio:request:end', { command, info, requestedBy: name, failed })
+    this.#events.emit('studio:request:end', { ...end, requestedBy: name })
   }
 
   connect(info: RunnerConnectInfo): Promise<ConnectMessagePayload> {
@@ -382,7 +382,7 @@ class Runner extends RpcTarget implements RunnerApi {
         maxSetMb: this.#limits.maxMb,
         refuse: (refusal) => this.#refuse(refusal),
         warn: (warning) => this.#warn(warning),
-        logCommand: (...args) => this.#logCommand(...args),
+        endRequest: (end) => this.#endRequest(end),
       },
     })
   }
@@ -403,7 +403,7 @@ class Runner extends RpcTarget implements RunnerApi {
         managed: this.#managed,
         permissions: this.#permissions,
         refuse: (refusal) => this.#refuse(refusal),
-        logCommand: (...args) => this.#logCommand(...args),
+        endRequest: (end) => this.#endRequest(end),
       },
     })
   }
@@ -423,7 +423,7 @@ class Runner extends RpcTarget implements RunnerApi {
         busy: () => this.#busy(),
         warn: (warning) => this.#warn(warning),
         fail: (error) => this.#events.emit('studio:message', { level: 'error', message: getErrorMessage(error) }),
-        logCommand: (...args) => this.#logCommand(...args),
+        endRequest: (end) => this.#endRequest(end),
       },
     })
   }
@@ -452,7 +452,7 @@ class Runner extends RpcTarget implements RunnerApi {
       permissions: this.#permissions,
       busy: () => this.#busy(),
       warn: (warning) => this.#warn(warning),
-      logCommand: (...args) => this.#logCommand(...args),
+      endRequest: (end) => this.#endRequest(end),
       runKubb: (args) => this.#runKubb(args),
     }
   }
@@ -498,7 +498,7 @@ class Runner extends RpcTarget implements RunnerApi {
     // A rerun can leave an earlier run's input on disk, so trust only what this run kept.
     const kept = generation.inputBytes ? await this.#generations.readInput(runId) : undefined
     if (!kept) return this.#refuse({ message: RunnerMessage.NO_INPUT })
-    await this.#logCommand('readInput', 'read the API input')
+    await this.#endRequest({ request: 'readInput', info: 'read the API input', success: true })
 
     return { input: kept }
   }
@@ -509,7 +509,7 @@ class Runner extends RpcTarget implements RunnerApi {
     if ((generation.documentBytes ?? 0) > MAX_DOCUMENT_BYTES) return this.#refuse({ message: RunnerMessage.DOCUMENT_TOO_LARGE })
     const kept = generation.documentBytes ? await this.#generations.readDocument(runId) : undefined
     if (!kept) return this.#refuse({ message: RunnerMessage.NO_DOCUMENT })
-    await this.#logCommand('readDocument', 'read the API document')
+    await this.#endRequest({ request: 'readDocument', info: 'read the API document', success: true })
 
     return { document: kept }
   }
@@ -531,7 +531,8 @@ class Runner extends RpcTarget implements RunnerApi {
 
     // Only paths the set holds are read, never an arbitrary path.
     const result = await this.#generations.read({ generation, paths, cursor: input.cursor, limit: input.limit })
-    await this.#logCommand('readFiles', `read ${Object.keys(result.files).length}/${paths.length} requested file${paths.length === 1 ? '' : 's'}`)
+    const info = `read ${Object.keys(result.files).length}/${paths.length} requested file${paths.length === 1 ? '' : 's'}`
+    await this.#endRequest({ request: 'readFiles', info, success: true })
 
     return result
   }

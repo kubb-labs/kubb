@@ -465,7 +465,7 @@ describe('studio session events', () => {
     vi.useFakeTimers({ now: new Date(2026, 0, 1, 14, 5, 2) })
     const lines = await render(async ({ studio }) => {
       await studio('studio:connected', connected)
-      await studio('studio:request:end', { command: 'saveConfig', info: 'applied 2/3 edits to kubb.config.ts' })
+      await studio('studio:request:end', { request: 'saveConfig', info: 'applied 2/3 edits to kubb.config.ts', success: true })
       await studio('studio:reconnecting', { delayMs: 30_000 })
       await studio('studio:message', { level: 'warn', message: 'Ignored save: editing kubb.config.ts was not granted', permission: 'allowConfigEdit' })
       await studio('studio:disconnected', { code: 4002, reason: '' })
@@ -488,10 +488,10 @@ describe('studio session events', () => {
     const lines = await render(async ({ studio, generate }) => {
       await studio('studio:connected', connected)
       await generate((run) => end(run, { fileCount: 122 }))
-      await studio('studio:request:end', { command: 'generate', info: '3 plugins, in memory', requestedBy: 'Stijn' })
+      await studio('studio:request:end', { request: 'generate', info: '3 plugins, in memory', requestedBy: 'Stijn', success: true })
       await generate((run) => end(run, { errors: 1 }))
-      await studio('studio:request:end', { command: 'generate', info: 'Broken spec', requestedBy: 'Ana', failed: true })
-      await studio('studio:request:end', { command: 'saveConfig', info: 'applied 1/1 edits to kubb.config.ts', requestedBy: 'Stijn Van Hulle-Peeters' })
+      await studio('studio:request:end', { request: 'generate', info: 'Broken spec', requestedBy: 'Ana', success: false })
+      await studio('studio:request:end', { request: 'saveConfig', info: 'applied 1/1 edits to kubb.config.ts', requestedBy: 'Stijn Van Hulle-Peeters', success: true })
     })
     vi.useRealTimers()
 
@@ -509,7 +509,7 @@ describe('studio session events', () => {
           start(run, config)
           end(run, { fileCount: 2 })
         })
-        await studio('studio:request:end', { command: 'generate', info })
+        await studio('studio:request:end', { request: 'generate', info, success: true })
       }
     })
 

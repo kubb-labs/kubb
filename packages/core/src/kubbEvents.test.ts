@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { isLossy, type SerializedEvent } from './kubbEvents.ts'
+import { isLossy, type KubbEventInput } from './kubbEvents.ts'
 
 describe('isLossy', () => {
-  const lossy: Array<SerializedEvent> = [
+  const lossy: Array<KubbEventInput> = [
     { type: 'kubb:step:progress', data: { step: 'files' } },
     { type: 'kubb:message', data: { level: 'info', message: 'info' } },
     { type: 'kubb:message', data: { level: 'success', message: 'success' } },
   ]
-  const kept: Array<SerializedEvent> = [
+  const kept: Array<KubbEventInput> = [
     { type: 'kubb:message', data: { level: 'warn', message: 'warn' } },
     { type: 'kubb:message', data: { level: 'error', message: 'error' } },
     { type: 'kubb:action:output', data: { id: 'id', line: 'line' } },

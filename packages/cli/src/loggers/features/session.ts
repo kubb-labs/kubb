@@ -8,10 +8,10 @@ import { pluralize } from '../../ui/text.ts'
 import { clock, type LoggerContext } from './context.ts'
 import type { Spinner } from './spinner.ts'
 
-/** One line of a Studio session's run log: the time, the command, who asked for it, and how it ended. */
-function formatRunLine({ command, result, requestedBy }: { command: string; result: string; requestedBy?: string }): string {
+/** One line of a Studio session's run log: the time, the request, who sent it, and how it ended. */
+function formatRunLine({ request, result, requestedBy }: { request: string; result: string; requestedBy?: string }): string {
   const by = requestedBy ? `${styleText('dim', `by ${requestedBy}`.padEnd(16))} ` : ''
-  return `${styleText('dim', clock())}  ${command.padEnd(10)} ${by}${result}`
+  return `${styleText('dim', clock())}  ${request.padEnd(10)} ${by}${result}`
 }
 
 export type SessionOptions = { ctx: LoggerContext; spinner: Spinner }
@@ -104,15 +104,15 @@ class Session {
     this.#spinner.start('Ready for runs')
   }
 
-  #printRun({ command, info, requestedBy, failed }: EventData<'studio:request:end'>): void {
+  #printRun({ request, info, requestedBy, success }: EventData<'studio:request:end'>): void {
     const run = this.#run
     this.#run = null
     this.#spinner.stop()
-    const took = command === 'generate' && run ? `${pluralize(run.fileCount, 'file')} in ${formatMs(run.ms)} ` : ''
-    const result = failed
-      ? `${styleText('red', '✖')} ${run?.errors ? pluralize(run.errors, 'error') : 'failed'}, see Studio`
-      : `${styleText('green', '✓')} ${took}${styleText('dim', `(${info})`)}`
-    this.#ctx.writer.info(formatRunLine({ command, requestedBy, result }))
+    const took = request === 'generate' && run ? `${pluralize(run.fileCount, 'file')} in ${formatMs(run.ms)} ` : ''
+    const result = success
+      ? `${styleText('green', '✓')} ${took}${styleText('dim', `(${info})`)}`
+      : `${styleText('red', '✖')} ${run?.errors ? pluralize(run.errors, 'error') : 'failed'}, see Studio`
+    this.#ctx.writer.info(formatRunLine({ request, requestedBy, result }))
     this.#spinner.start('Ready for runs')
   }
 

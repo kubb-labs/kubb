@@ -1,15 +1,15 @@
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import type { KubbEvent, SerializedEvent } from './kubbEvents.ts'
+import type { KubbEvent, KubbEventInput } from './kubbEvents.ts'
 import { createRun, getEventSource } from './run.ts'
 import type { Config } from './types.ts'
 
 const MAX_QUEUED = 1_024
-const warning = (message: string): SerializedEvent => ({ type: 'kubb:message', data: { level: 'warn', message } })
-const progress: SerializedEvent = { type: 'kubb:step:progress', data: { step: 'files', completed: 1, total: 2 } }
-const start: SerializedEvent = { type: 'kubb:start', data: { command: 'generate' } }
+const warning = (message: string): KubbEventInput => ({ type: 'kubb:message', data: { level: 'warn', message } })
+const progress: KubbEventInput = { type: 'kubb:step:progress', data: { step: 'files', completed: 1, total: 2 } }
+const start: KubbEventInput = { type: 'kubb:start', data: { command: 'generate' } }
 
-async function emitted({ events, source, debug }: { events: Array<SerializedEvent>; source?: Config; debug?: boolean }): Promise<Array<KubbEvent>> {
+async function emitted({ events, source, debug }: { events: Array<KubbEventInput>; source?: Config; debug?: boolean }): Promise<Array<KubbEvent>> {
   const run = createRun({ id: 'run-1', debug })
   for (const event of events) run.emit(event, source)
   run.close()
@@ -88,7 +88,7 @@ describe('createRun', () => {
   })
 
   it('sends an error stack only for a debug run', async () => {
-    const events: Array<SerializedEvent> = [
+    const events: Array<KubbEventInput> = [
       { type: 'kubb:message', data: { level: 'error', message: 'boom', stack: 'Error: boom\n    at https://user:secret@kubb.dev/x' } },
     ]
 

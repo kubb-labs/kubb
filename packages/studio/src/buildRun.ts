@@ -5,6 +5,7 @@ import { type Config, Diagnostics, type GitInputOptions, type Hookable, type Kub
 import { ofetch } from 'ofetch'
 import { withoutExec } from './generations.ts'
 import { type BuildInput, type BuildResult, RunnerMessage, RunnerPermission, type RunnerPermissions } from './protocol.ts'
+import type { EndRequest } from './runnerEvents.ts'
 import type { Session } from './session.ts'
 import { studioDiagnosticCode } from './studioDiagnostics.ts'
 
@@ -42,7 +43,7 @@ export type BuildContext = {
   managed: boolean
   permissions: RunnerPermissions
   refuse: (input: { message: string; permission?: RunnerPermission }) => Promise<never>
-  logCommand: (command: 'build', info: string, requestedBy?: string, failed?: boolean) => Promise<void>
+  endRequest: EndRequest
 }
 
 /** Swaps the ID token Studio signed for a build run for a CI key, the way a GitHub Actions run swaps its own ID token. */
@@ -116,11 +117,11 @@ export async function runBuild({ input, run, context }: { input: BuildInput; run
       ...(input.bump && { bump: input.bump }),
       ...(input.version && { version: input.version }),
     }).publish()
-    await context.logCommand('build', `published ${published.version ?? 'a build'}`, input.requestedBy)
+    await context.endRequest({ request: 'build', info: `published ${published.version ?? 'a build'}`, requestedBy: input.requestedBy, success: true })
 
     return { build: published }
   } catch (error) {
-    await context.logCommand('build', 'build failed', input.requestedBy, true)
+    await context.endRequest({ request: 'build', info: 'build failed', requestedBy: input.requestedBy, success: false })
     throw error
   } finally {
     session.active = undefined

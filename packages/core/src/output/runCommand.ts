@@ -1,10 +1,11 @@
 import { randomUUID } from 'node:crypto'
 import process from 'node:process'
 import { createInterface } from 'node:readline'
-import { nextTurn } from '@internals/utils'
+import { getElapsedMs, nextTurn } from '@internals/utils'
 import { x } from 'tinyexec'
 import type { Output, Result } from 'tinyexec'
 import { host } from '../host.ts'
+import type { KubbStep } from '../kubbEvents.ts'
 import { createClosedRun, type Run } from '../run.ts'
 
 /**
@@ -33,6 +34,10 @@ export type RunCommandOptions = {
    * Receives the command's `kubb:action:*` events.
    */
   run?: Run
+  /**
+   * The step of the run the command belongs to.
+   */
+  step?: KubbStep
   /** Executable to run, resolved on `PATH` and in every `node_modules/.bin` above `cwd`. */
   command: string
   args?: ReadonlyArray<string>
@@ -89,9 +94,19 @@ function toCommandResult({ output, commandLine }: { output: Output | null; comma
  * Spawns a command and sends its `kubb:action:start`, `kubb:action:output` and `kubb:action:end` events.
  * A failure returns `success: false` instead of throwing, so the caller reports it once.
  */
-export async function runCommand({ run = createClosedRun(), command, args = [], name, cwd = host.cwd(), signal }: RunCommandOptions): Promise<CommandResult> {
-  const id = randomUUID()
-  run.emit({ type: 'kubb:action:start', data: { kind: 'command', id, command, name, args: [...args] } })
+export async function runCommand({
+  run = createClosedRun(),
+  step,
+  command,
+  args = [],
+  name,
+  cwd = host.cwd(),
+  signal,
+}: RunCommandOptions): Promise<CommandResult> {
+  const hrStart = process.hrtime()
+  const action = { kind: 'command', id: randomUUID(), step, command, name, args: [...args] }
+  const { id } = action
+  run.emit({ type: 'kubb:action:start', data: action })
 
   const proc = x(command, [...args], {
     signal,
@@ -101,12 +116,9 @@ export async function runCommand({ run = createClosedRun(), command, args = [], 
   const result = await waitForCommand({ proc, run, id, commandLine: [command, ...args].join(' ') })
   const { success, error } = result
   const data = {
-    kind: 'command',
-    id,
-    command,
-    name,
-    args: [...args],
+    ...action,
     success,
+    duration: Math.round(getElapsedMs(hrStart)),
     exitCode: 'exitCode' in result ? result.exitCode : undefined,
     error: error ? { message: error.message, stack: error.stack } : undefined,
   }

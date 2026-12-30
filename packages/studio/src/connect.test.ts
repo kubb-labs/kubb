@@ -576,7 +576,7 @@ describe('installExtension', () => {
       expect.objectContaining({ nodeOptions: expect.objectContaining({ cwd: root }) }),
     )
     await expect(heard('studio:request:end')).resolves.toContainEqual(
-      expect.objectContaining({ command: 'installExtension', info: 'installed plugin-zod', requestedBy: 'Ada' }),
+      expect.objectContaining({ request: 'installExtension', info: 'installed plugin-zod', requestedBy: 'Ada', success: true }),
     )
   })
 
@@ -653,7 +653,7 @@ describe('installExtension', () => {
       expect.objectContaining({ nodeOptions: expect.objectContaining({ cwd: root }) }),
     )
     await expect(heard('studio:request:end')).resolves.toContainEqual(
-      expect.objectContaining({ command: 'updateExtensions', info: 'updated plugin-zod', requestedBy: 'Ada' }),
+      expect.objectContaining({ request: 'updateExtensions', info: 'updated plugin-zod', requestedBy: 'Ada', success: true }),
     )
   })
 
@@ -708,7 +708,7 @@ describe('installExtension', () => {
       expect.objectContaining({ nodeOptions: expect.objectContaining({ cwd: root }) }),
     )
     await expect(heard('studio:request:end')).resolves.toContainEqual(
-      expect.objectContaining({ command: 'removeExtension', info: 'removed plugin-zod', requestedBy: 'Ada' }),
+      expect.objectContaining({ request: 'removeExtension', info: 'removed plugin-zod', requestedBy: 'Ada', success: true }),
     )
   })
 
@@ -1021,9 +1021,10 @@ describe('kept generations', () => {
     expect(result.hashes).toStrictEqual({ 'src/gen/pet.ts': expect.stringMatching(/^[0-9a-f]{16}$/) })
     expect(await readdir(projectRoot)).toStrictEqual([])
     await expect(heard('studio:request:end')).resolves.toContainEqual({
-      command: 'generate',
+      request: 'generate',
       info: '1 plugin, not written to the project',
       requestedBy: 'Stijn',
+      success: true,
     })
   })
 
@@ -1036,7 +1037,12 @@ describe('kept generations', () => {
 
     expect(await readFile(join(projectRoot, 'src/gen/pet.ts'), 'utf8')).toBe('export const pet = 1\n')
     expect(result.hashes).toStrictEqual((await run({ runner: unwritten.runner, runId: 'run-1' })).hashes)
-    await expect(heard('studio:request:end')).resolves.toContainEqual({ command: 'generate', info: '1 plugin, written to disk', requestedBy: 'Stijn' })
+    await expect(heard('studio:request:end')).resolves.toContainEqual({
+      request: 'generate',
+      info: '1 plugin, written to disk',
+      requestedBy: 'Stijn',
+      success: true,
+    })
   })
 
   it('reports the Kubb version and the installed Kubb packages of every run', async () => {
@@ -1061,7 +1067,12 @@ describe('a dry run', () => {
     expect(result.changes).toStrictEqual([{ path: 'src/gen/pet.ts', status: 'modified', additions: 1, deletions: 1 }])
     expect(await readFile(join(projectRoot, 'src/gen/pet.ts'), 'utf8')).toBe('export const pet = 0\n')
     expect(await readdir(projectRoot)).toStrictEqual(['src'])
-    await expect(heard('studio:request:end')).resolves.toContainEqual({ command: 'generate', info: '1 plugin, dry run, nothing written', requestedBy: 'Stijn' })
+    await expect(heard('studio:request:end')).resolves.toContainEqual({
+      request: 'generate',
+      info: '1 plugin, dry run, nothing written',
+      requestedBy: 'Stijn',
+      success: true,
+    })
   })
 
   it('runs no formatter, linter or post-generate command, and stays out of the kept generations', async () => {
@@ -1390,7 +1401,7 @@ describe('saveConfig', () => {
 
     await runner.saveConfig({ edits: [], requestedBy: `\u001b[2J\u001b]0;pwned\u0007Eve\r${'x'.repeat(100)}` })
 
-    await expect(heard('studio:request:end')).resolves.toContainEqual(expect.objectContaining({ command: 'saveConfig', requestedBy: `Eve${'x'.repeat(61)}` }))
+    await expect(heard('studio:request:end')).resolves.toContainEqual(expect.objectContaining({ request: 'saveConfig', requestedBy: `Eve${'x'.repeat(61)}` }))
   })
 
   it('refuses a blank spec without writing a file', async () => {

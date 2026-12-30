@@ -1,6 +1,6 @@
 import path from 'node:path'
 import { stripVTControlCharacters } from 'node:util'
-import { type Config, createRun, Hookable, type KubbHooks, type SerializedEvent } from '@kubb/core'
+import { type Config, createRun, Hookable, type KubbHooks, type KubbEventInput } from '@kubb/core'
 import { describe, expect, it } from 'vitest'
 import { logLevel } from '@internals/shared'
 import { createRichLines } from '../../__tests__/richLines.ts'
@@ -11,7 +11,7 @@ const config = { root, name: 'petStore', input: './petStore.yaml', output: { pat
 const plugin = { kind: 'plugin', id: 'plugin:plugin-ts', step: 'plugins', name: 'plugin-ts' }
 
 /** The events of one run after its start, up to the end of the format step. */
-function runEvents({ betweenSteps, duringPlugins }: { betweenSteps?: SerializedEvent; duringPlugins?: SerializedEvent } = {}): Array<SerializedEvent> {
+function runEvents({ betweenSteps, duringPlugins }: { betweenSteps?: KubbEventInput; duringPlugins?: KubbEventInput } = {}): Array<KubbEventInput> {
   const command = { kind: 'command', id: 'a', command: 'oxfmt', args: [path.join(root, 'src', 'gen')] }
 
   return [
@@ -33,7 +33,7 @@ function runEvents({ betweenSteps, duringPlugins }: { betweenSteps?: SerializedE
 }
 
 /** The rich view of `events` as a person reads it, with the durations that change between runs replaced by `Nms`. */
-async function render(events: Array<SerializedEvent>, level: number = logLevel.info): Promise<Array<string>> {
+async function render(events: Array<KubbEventInput>, level: number = logLevel.info): Promise<Array<string>> {
   const lines: Array<string> = []
   const summary = installSummary({ hooks: new Hookable<KubbHooks>(), logLevel: level, writer: createRichLines((line) => lines.push(line)) })
   const run = createRun()

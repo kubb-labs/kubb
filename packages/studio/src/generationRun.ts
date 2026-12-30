@@ -8,6 +8,7 @@ import { readInstalledExtensions } from './extensions.ts'
 import { generate, type GenerationStore, type SourceFiles } from './generations.ts'
 import { RunnerMessage, type RunnerPermissions, type ConfigRef, type GenerateInput, type GenerateResult, type KubbEvent, type Run } from './protocol.ts'
 import { assertOutputPaths, mergeAdapter, mergeOutput, mergePlugins } from './resolveConfig.ts'
+import type { EndRequest } from './runnerEvents.ts'
 import type { Session } from './session.ts'
 
 // What Studio may send a managed runner as its spec. Not `file` or `object`: a path would read the container's disk.
@@ -29,7 +30,7 @@ export type GenerationContext = {
   // Studio shows the thrown message, and the host logs the same text.
   refuse: (input: { message: string; code?: ProblemCode }) => Promise<never>
   warn: (warning: { message: string }) => void
-  logCommand: (command: 'generate', info: string, requestedBy?: string, failed?: boolean) => Promise<void>
+  endRequest: EndRequest
 }
 
 export type GenerationRunTargetOptions<TResult = GenerateResult> = {
@@ -275,7 +276,7 @@ function build({ run, configs, config, buildConfig }: { run: RunOptions; configs
     git: mode.managed ? { publicOnly: true, authorization: input.gitAuth?.authorization } : undefined,
   }).catch(async (error: unknown) => {
     await mode.generations.drop(input.run.id)
-    await context.logCommand('generate', getErrorMessage(error), input.requestedBy, true)
+    await context.endRequest({ request: 'generate', info: getErrorMessage(error), requestedBy: input.requestedBy, success: false })
     throw error
   })
 }
@@ -301,7 +302,8 @@ async function generateRun(run: RunOptions): Promise<GenerateResult> {
   const changes = input.dryRun ? await diffWithDisk({ root, config: buildConfig, files, signal: run.events.signal }) : undefined
   // A dry run stays out of the kept generations, so the next run still diffs against what was written.
   const output = input.dryRun ? { hashes: await hashFiles(files) } : await keepRun({ run, config: buildConfig, files })
-  await context.logCommand('generate', describeRun({ run, config: buildConfig, fromStudio: studioInput !== undefined }), input.requestedBy)
+  const info = describeRun({ run, config: buildConfig, fromStudio: studioInput !== undefined })
+  await context.endRequest({ request: 'generate', info, requestedBy: input.requestedBy, success: true })
 
   return {
     status: 'success',

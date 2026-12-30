@@ -16,6 +16,7 @@ import {
   type UpdateExtensionsInput,
   type UpdateExtensionsResult,
 } from './protocol.ts'
+import type { EndRequest } from './runnerEvents.ts'
 import type { RunToolResult } from './runTool.ts'
 
 /** `owner/slug` or `slug`, as `kubb add` takes it. Checked before it becomes an argument. */
@@ -32,7 +33,7 @@ export type ExtensionCommandContext = {
    */
   busy: () => RunnerMessage | undefined
   warn: (warning: { message: string; permission?: RunnerPermission }) => void
-  logCommand: (command: 'installExtension' | 'updateExtensions' | 'removeExtension', info: string, requestedBy?: string, failed?: boolean) => Promise<void>
+  endRequest: EndRequest
   runKubb: (input: { bin: string; args: Array<string> }) => Promise<RunToolResult>
 }
 
@@ -191,7 +192,7 @@ export async function installExtension(input: InstallExtensionInput, context: Ex
   const librariesMissing = failed && onlyLibrariesMissing(stdout)
   const installed = !failed || librariesMissing
   const info = `${installed ? 'installed' : 'failed to install'} ${input.id}${librariesMissing ? ' without its runtime libraries' : ''}`
-  await context.logCommand('installExtension', info, input.requestedBy, failed)
+  await context.endRequest({ request: 'installExtension', info, requestedBy: input.requestedBy, success: !failed })
   return { installed, ...(failed && { reason: output }) }
 }
 
@@ -214,7 +215,7 @@ export async function updateExtensions(input: UpdateExtensionsInput, context: Ex
   const librariesMissing = failed && onlyLibrariesMissing(stdout)
   const updated = !failed || librariesMissing
   const info = `${updated ? 'updated' : 'failed to update'} ${ids.join(', ') || 'all extensions'}${librariesMissing ? ' without their runtime libraries' : ''}`
-  await context.logCommand('updateExtensions', info, input?.requestedBy, failed)
+  await context.endRequest({ request: 'updateExtensions', info, requestedBy: input?.requestedBy, success: !failed })
   return { updated, ...(failed && { reason: output }) }
 }
 
@@ -233,6 +234,7 @@ export async function removeExtension(input: RemoveExtensionInput, context: Exte
   if ('refusal' in checked) return { removed: false, ...checked.refusal }
 
   const { failed, output } = await context.runKubb({ bin: checked.bin, args: ['remove', input.id, '--yes', '--config', context.configFile] })
-  await context.logCommand('removeExtension', `${failed ? 'failed to remove' : 'removed'} ${input.id}`, input.requestedBy, failed)
+  const info = `${failed ? 'failed to remove' : 'removed'} ${input.id}`
+  await context.endRequest({ request: 'removeExtension', info, requestedBy: input.requestedBy, success: !failed })
   return failed ? { removed: false, reason: output } : { removed: true }
 }

@@ -223,14 +223,15 @@ class Timeline {
       if (this.#commandLines.has(data.id) || this.#openKey) this.#addLine({ line: { level: 'output', text: data.line, timestamp } })
     },
     'kubb:action:end': ({ data, timestamp }) => {
-      const { id, kind, success, exitCode, error } = data
+      const { id, kind, success, exitCode, error, duration } = data
       if (kind === 'plugin') return this.#endPlugin({ ctx: data, timestamp })
 
       const command = id ? this.#commandLines.get(id) : undefined
       if (!command) return
 
       const { line, step } = command
-      line.duration = timestamp - line.timestamp
+      // An older runner sends no `duration` for a command.
+      line.duration = duration ?? timestamp - line.timestamp
       line.level = success ? 'success' : 'error'
       if (success) return
 
