@@ -62,6 +62,9 @@ Fork pull requests get no ID token or secrets, so the action skips them.
 > [!IMPORTANT]
 > To let the action open the `chore: initialize Kubb` pull request, turn on **Allow GitHub Actions to create and approve pull requests** in GitHub under **Settings › Actions › General**.
 
+> [!TIP]
+> Only the `chore: initialize Kubb` pull request needs write access to the code. Once `kubb.config.ts` is on `main`, set `contents: read` and add `persist-credentials: false` under `with` of `actions/checkout`, so install scripts cannot push with the workflow's token.
+
 ### Use a CI token instead
 
 When the repository is not in Kubb Studio, store a [CI token](https://kubb.studio/docs/builds/publish-from-ci#prerequisites) as the secret `KUBB_TOKEN`. Pass it to the action and drop `id-token: write`:
