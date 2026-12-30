@@ -174,6 +174,14 @@ describe('summary output', () => {
     plugins: [],
   } satisfies UserConfig
 
+  it('prints a URL input without its password and query', async () => {
+    const input = 'https://user:secret@example.com/openapi.yaml?token=secret'
+    const lines = await bootstrap({ configs: [{ ...config, input } as unknown as Config], rich: true })
+
+    expect(lines).toContain('kubb https://example.com/openapi.yaml')
+    expect(lines.join('\n')).not.toContain('secret')
+  })
+
   it('reports KUBB_INVALID_CONFIG for a config without output.path', async () => {
     // A JavaScript config can leave out `output.path` without a type error.
     const withoutPath = { ...config, output: { format: false, lint: false } } as unknown as Config

@@ -1,6 +1,6 @@
 import { resolve } from 'node:path'
 import { styleText } from 'node:util'
-import { getInputPath, memo } from '@internals/utils'
+import { getInputPath, memo, redactUrl } from '@internals/utils'
 import { type Config, type Diagnostic, eventName, getEventSource, type Hookable, type KubbEvent, type KubbHooks } from '@kubb/core'
 import { createFileChangeTracker, type FileChangeTracker, type OutputChanges } from '../../fileChanges.ts'
 import { toGenerationResult } from '../../generationResult.ts'
@@ -121,7 +121,7 @@ class Summary {
     if (silent) return
 
     const input = getInputPath(config)
-    if (human) writer.group(text([styleText('bold', config.name ?? 'kubb'), input ? styleText('dim', input) : undefined].filter(Boolean).join(' ')))
+    if (human) writer.group(text([styleText('bold', config.name ?? 'kubb'), input ? styleText('dim', redactUrl(input)) : undefined].filter(Boolean).join(' ')))
     this.ctx.groupOpen = true
     this.#printer.state.holding = true
     this.spinner.start('Parsing spec')
