@@ -223,6 +223,8 @@ jobs:
           file: ./docker/runner/Dockerfile
           push: true
           pull: true
+          # The cache keeps the Node.js of an earlier `apk add`, so the `base` stage always installs again.
+          no-cache-filters: base
           tags: |
             ghcr.io/kubb-labs/kubb-runner:latest
             ghcr.io/kubb-labs/kubb-runner:main
