@@ -1,6 +1,6 @@
 import { hostname } from 'node:os'
 import { stripVTControlCharacters } from 'node:util'
-import { Diagnostics, type Run } from '@kubb/core'
+import { type Config, Diagnostics, type Run } from '@kubb/core'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { PublishedBuild } from '@kubb/build'
 import type { BuildOptions } from './run.ts'
@@ -252,6 +252,22 @@ describe('build', () => {
         }),
       ],
     })
+  })
+
+  it('prints the summary of a config before the next one can write over its files', async () => {
+    const config = { name: 'test', root: '/project', output: { path: './gen' }, plugins: [] } as unknown as Config
+    const printed: Array<string> = []
+    vi.mocked(publishBuild).mockImplementationOnce(async ({ run, hooks }) => {
+      run?.emit({ type: 'kubb:start', data: { command: 'generate' } }, config)
+      run?.emit({ type: 'kubb:result', data: { duration: 5, status: 'success', fileCount: 3 } })
+      await hooks?.callHook('kubb:plugins:start', { config, files: [] } as never)
+      printed.push(...vi.mocked(console.log).mock.calls.map(([line]) => String(line)))
+      return published
+    })
+
+    await build(baseOptions({ logLevel: 'verbose' }))
+
+    expect(printed).toContain('✓ Generated 3 files in 5ms')
   })
 
   it('leaves out the error that only restates the reported ones, and adds an uncoded problem once', async () => {

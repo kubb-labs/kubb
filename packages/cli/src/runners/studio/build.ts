@@ -257,6 +257,8 @@ export async function build(options: BuildOptions): Promise<void> {
       done(`Generated ${pluralize(event.data.fileCount ?? 0, 'file')} in ${formatMs(event.data.duration)}`)
     },
   })
+  // The next config can write over the files this one is compared with, so its summary comes first.
+  hooks.hook('kubb:plugins:start', () => reader.caughtUp())
 
   try {
     const apiKey = resolveToken()
