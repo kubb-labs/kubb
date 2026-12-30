@@ -2,7 +2,7 @@ import { resolve } from 'node:path'
 import { styleText } from 'node:util'
 import { getInputPath, memo, redactUrl } from '@internals/utils'
 import { type Config, type Diagnostic, eventName, getEventSource, type Hookable, type KubbEvent, type KubbHooks } from '@kubb/core'
-import { createFileChangeTracker, type FileChangeTracker, type OutputChanges, type TrackedGeneration } from '../../fileChanges.ts'
+import { createFileChangeTracker, type FileChangeTracker, type OutputChanges } from '../../fileChanges.ts'
 import { toGenerationResult } from '../../generationResult.ts'
 import { printSummary, type PrintSummaryOptions } from '../../summary/printSummary.ts'
 import { type GenerationResult, logLevel as logLevelMap, type Versions } from '../../summary/result.ts'
@@ -15,25 +15,6 @@ import { locateDiagnostics } from './specFrame.ts'
 import { readVersions } from './versions.ts'
 import type { LoggerWriter } from './types.ts'
 
-/**
- * What a run changed on disk, with what a check found out about the lockfile.
- */
-export type ComparedOutput = OutputChanges & Pick<GenerationResult, 'check'>
-
-/**
- * Compares the generated files with the output on disk, for `kubb generate --check`.
- */
-export type OutputComparer = {
-  /**
-   * What a run of `config` would change.
-   */
-  compare(output: Pick<TrackedGeneration, 'paths' | 'texts'> & { config: Config }): Promise<ComparedOutput>
-  /**
-   * The config as the user wrote it.
-   */
-  original(config: Config): Config
-}
-
 export type SummaryOptions = {
   /** The hooks of the build, which count the files it writes. */
   hooks: Hookable<KubbHooks>
@@ -42,32 +23,20 @@ export type SummaryOptions = {
   /** Overrides the terminal-based pick, such as the plain writer for `kubb studio build`. */
   writer?: LoggerWriter
   /**
-   * Labels the memory-backed generation as a preview rather than a completed write.
-   */
-  dryRun?: boolean
-  /**
-   * Compares the generated files with the output on disk for `--check`, at every log level.
-   */
-  outputCheck?: OutputComparer
-  /** Set to `false` to compare a dry run without `kubb-lock.json`. */
-  lockfile?: boolean
-  /**
    * The version of the running Kubb, for the versions a plain summary lists.
    */
   version: string
 }
 
 // The summary counts the files the run left as they were too.
-function withChanges({ result, compared }: { result: GenerationResult; compared: ComparedOutput | undefined }): GenerationResult {
+function withChanges({ result, compared }: { result: GenerationResult; compared: OutputChanges | undefined }): GenerationResult {
   if (!compared) return result
-  const { files, unchanged, fromLockfile, check } = compared
+  const { files, unchanged } = compared
   return {
     ...result,
     filesCreated: files.filter((file) => file.status !== 'deleted').length + unchanged,
     filesUnchanged: unchanged,
-    filesFromLockfile: fromLockfile,
     changedFiles: files,
-    check,
   }
 }
 
@@ -83,28 +52,23 @@ class Summary {
   readonly spinner: Spinner
   readonly #timelineView: TimelineView
   readonly #printer: Printer
-  readonly #tracker: FileChangeTracker
-  // A check writes nothing to the output either.
-  readonly #writesNothing: boolean
-  readonly #outputCheck: SummaryOptions['outputCheck']
+  // Unset for a silent run, which prints no counts.
+  readonly #tracker: FileChangeTracker | undefined
   readonly #version: string
   // An array config often shares one root, so its `node_modules` is read once.
   readonly #versions: Map<string, Promise<Versions | undefined>> = memo.create()
   // The running config's name, for the plain verdict of a config that ends without a summary.
   #name = ''
 
-  constructor({ hooks, logLevel, writer = defaultWriter(), dryRun = false, outputCheck, lockfile = true, version }: SummaryOptions) {
+  constructor({ hooks, logLevel, writer = defaultWriter(), version }: SummaryOptions) {
     const ctx = createLoggerContext({ writer, logLevel })
     const spinner = createSpinner(ctx)
     this.ctx = ctx
     this.spinner = spinner
     this.#timelineView = createTimelineView({ ctx, spinner })
     this.#printer = createPrinter({ ctx, spinner })
-    this.#writesNothing = dryRun || Boolean(outputCheck)
-    this.#outputCheck = outputCheck
     this.#version = version
-    // A check compares the output itself, so the tracker only collects the paths it generated.
-    this.#tracker = createFileChangeTracker({ hooks, enabled: logLevel > logLevelMap.silent && !outputCheck, dryRun, lockfile })
+    this.#tracker = logLevel > logLevelMap.silent ? createFileChangeTracker(hooks) : undefined
   }
 
   /** Draws one event, and prints the summary of the config that a `kubb:run:done` ends. */
@@ -181,17 +145,12 @@ class Summary {
 
   async #print({ config, ...generated }: GenerationResult): Promise<void> {
     const { human, logLevel } = this.ctx
-    const outputCheck = this.#outputCheck
-    const generation = this.#tracker.take(config)
     const result: GenerationResult = {
       ...generated,
-      // A check reports on the config the user wrote, not on the copy prepared to write nothing.
-      config: outputCheck?.original(config) ?? config,
-      dryRun: this.#writesNothing,
+      config,
       ...(await this.#plainDetails({ config, diagnostics: generated.diagnostics })),
     }
-    const compared = generation && result.status !== 'failed' ? await this.#compareOutput({ config, generation }) : undefined
-    // A check builds in memory, so its group says so instead of claiming the generation succeeded before the verdict.
+    const compared = result.status === 'failed' ? undefined : await this.#tracker?.changesOf(config)
     const passedTitle = config.output.write === false ? '✓ Built in memory' : '✓ Generation succeeded'
     printSummary(withChanges({ result, compared }), {
       logLevel: logLevel as PrintSummaryOptions['logLevel'],
@@ -225,13 +184,6 @@ class Summary {
       // A failed read leaves the versions out rather than failing the summary.
       versions: await memo(this.#versions, root, () => readVersions({ root, version: this.#version }).catch(() => undefined)),
     }
-  }
-
-  /** What the run changed: from the check, or else from the tracker. */
-  async #compareOutput({ config, generation }: { config: Config; generation: TrackedGeneration }): Promise<ComparedOutput | undefined> {
-    if (!this.#outputCheck) return generation.changes()
-
-    return this.#outputCheck.compare({ config, texts: generation.texts, paths: generation.paths })
   }
 }
 

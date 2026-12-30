@@ -45,10 +45,11 @@ describe('run', () => {
     expect(stderr.join('\n')).not.toContain('AggregateError')
   })
 
-  it('ends an unknown flag under --check with exit code 2, which --check keeps for failures', async () => {
-    await run(['generate', '--check', '--nope'])
+  it.each(['--check', '--force', '--no-lockfile'])('refuses %s of Kubb 5 on generate instead of writing the files', async (flag) => {
+    await run(['generate', flag])
 
     expect(process.exitCode).toBe(2)
+    expect(stderr.join('\n')).toContain('Run the command with --help to see its arguments.')
   })
 
   it('ends a missing positional argument with exit code 2', async () => {

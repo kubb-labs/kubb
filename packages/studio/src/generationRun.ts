@@ -1,12 +1,12 @@
 import path from 'node:path'
-import { diffWithDisk, type FileChange, hashOf } from '@internals/shared'
+import { hashOf } from '@internals/shared'
 import { getErrorMessage, isPathInside, read } from '@internals/utils'
 import {
   type Config,
-  createLockfile,
   Diagnostics,
   eventName,
   getInputKind,
+  hasOutputPasses,
   type Hookable,
   type KubbHooks,
   type InputKind,
@@ -15,9 +15,19 @@ import {
 } from '@kubb/core'
 import { RpcTarget } from 'capnweb'
 import { version as kubbVersion } from '../package.json'
+import { diffWithDisk } from './diffWithDisk.ts'
 import { readInstalledExtensions } from './extensions.ts'
 import { generate, type GenerationStore, type SourceFiles } from './generations.ts'
-import { RunnerMessage, type RunnerPermissions, type ConfigRef, type GenerateInput, type GenerateResult, type KubbEvent, type Run } from './protocol.ts'
+import {
+  RunnerMessage,
+  type RunnerPermissions,
+  type ConfigRef,
+  type FileChange,
+  type GenerateInput,
+  type GenerateResult,
+  type KubbEvent,
+  type Run,
+} from './protocol.ts'
 import { assertOutputPaths, mergeAdapter, mergeOutput, mergePlugins } from './resolveConfig.ts'
 import type { EndRequest } from './runnerEvents.ts'
 import type { Session } from './session.ts'
@@ -200,18 +210,30 @@ function describeRun({ run, config, fromStudio }: { run: RunOptions; config: Con
   return `${plugins}, ${where}${fromStudio ? ', from a Studio spec' : ''}`
 }
 
-/** What a dry run would change on disk. `output.clean` never makes it list a folder outside the root. */
-async function previewChanges({ root, config, files }: { root: string; config: Config; files: SourceFiles }): Promise<Array<FileChange>> {
+/**
+ * What a dry run would change on disk. `output.clean` never makes it list a folder outside the root. `ignoreFormatting`
+ * says whether a formatter ran over the files on disk.
+ */
+async function previewChanges({
+  root,
+  config,
+  files,
+  ignoreFormatting,
+}: {
+  root: string
+  config: Config
+  files: SourceFiles
+  ignoreFormatting: boolean
+}): Promise<Array<FileChange>> {
   const outputDir = path.resolve(root, config.output.path)
-  const { files: changes } = await diffWithDisk({
+
+  return diffWithDisk({
     root,
     cleanDir: config.output.clean && isPathInside(outputDir, root) ? outputDir : undefined,
     paths: files.paths,
     readGenerated: (relative) => files.read(relative),
-    lockfile: await createLockfile({ root }),
+    ignoreFormatting,
   })
-
-  return changes
 }
 
 // A message of the run rather than a `studio:message`, so Studio gets it too.
@@ -224,16 +246,17 @@ function warnIgnoredSpec({ input, mode, events }: RunOptions): void {
 function toBuildConfig({
   run,
   config,
+  output,
   studioInput,
   merged: [plugins, adapter],
 }: {
   run: RunOptions
   config: Config
+  output: Config['output']
   studioInput?: string
   merged: Merged
 }): Config {
   const { input, mode, root } = run
-  const output = mergeOutput({ output: config.output, studio: input.config?.output })
   return {
     ...config,
     root,
@@ -281,12 +304,13 @@ async function generateRun(run: RunOptions): Promise<GenerateResult> {
   const merged = await mergeStudioExtensions({ config, patch, extensions, root, options, events: run.events })
   warnIgnoredSpec(run)
 
-  const buildConfig = toBuildConfig({ run, config, studioInput, merged })
+  const output = mergeOutput({ output: config.output, studio: patch?.output })
+  const buildConfig = toBuildConfig({ run, config, output, studioInput, merged })
   const files = await build({ run, configs, config, buildConfig })
-  const changes = input.dryRun ? await previewChanges({ root, config: buildConfig, files }) : undefined
+  const changes = input.dryRun ? await previewChanges({ root, config: buildConfig, files, ignoreFormatting: hasOutputPasses({ output }) }) : undefined
   run.events.signal.throwIfAborted()
   // A dry run stays out of the kept generations, so the next run still diffs against what was written.
-  const output = input.dryRun ? { hashes: await hashFiles(files) } : await keepRun({ run, config: buildConfig, files })
+  const { hashes } = input.dryRun ? { hashes: await hashFiles(files) } : await keepRun({ run, config: buildConfig, files })
   const message = describeRun({ run, config: buildConfig, fromStudio: studioInput !== undefined })
   await context.endRequest({ request: 'generate', message, requestedBy: input.requestedBy, status: 'success' })
 
@@ -294,7 +318,7 @@ async function generateRun(run: RunOptions): Promise<GenerateResult> {
     status: 'success',
     files: [...files.paths],
     fileCount: files.paths.size,
-    hashes: output.hashes,
+    hashes,
     ...(files.codeIndex ? { codeIndex: files.codeIndex } : {}),
     ...(changes && { changes }),
     versions: { kubb: kubbVersion, packages: Object.fromEntries([...extensions.values()].map((extension) => [extension.package, extension.version])) },

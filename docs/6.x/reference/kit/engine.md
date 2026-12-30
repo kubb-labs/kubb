@@ -65,8 +65,6 @@ if (!result.success) {
 | --------------- | ---------- | -------------------------------------------------------------------------------------- |
 | `throwOnError`  | `boolean`  | `false` returns a failed run as `success: false` instead of throwing. Default: `true`. |
 | `processOutput` | `function` | Replaces the output passes.                                                            |
-| `force`         | `boolean`  | Runs `output.format` and `output.lint` even when no file changed.                      |
-| `lockfile`      | `boolean`  | `false` skips `kubb-lock.json`. Default: `true`.                                       |
 
 `.generate()` fails with [`KUBB_INVALID_CONFIG`](/docs/6.x/reference/diagnostics#kubb-invalid-config) for a config without `output.path` or with an unknown `output.format` or `output.lint` tool. `assertValidConfig(config)` from `kubb/kit` runs the same check.
 

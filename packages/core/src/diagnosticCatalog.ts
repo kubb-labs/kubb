@@ -243,7 +243,7 @@ const diagnosticCatalog = {
     code: 'KUBB_OUTPUT_PASSES_SKIPPED',
     title: 'Output passes skipped',
     cause:
-      '`output.format`, `output.lint`, or `output.postGenerate` is set, but `output.write` is `false`, so no file is on disk for them to run over. Kubb skips those passes and writes no `kubb-lock.json`.',
+      '`output.format`, `output.lint`, or `output.postGenerate` is set, but `output.write` is `false`, so no file is on disk for them to run over. Kubb skips those passes.',
     fix: 'Run the tools yourself on the files the build returns, or remove the options.',
   },
   barrelDuplicateExport: {

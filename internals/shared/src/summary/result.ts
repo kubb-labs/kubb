@@ -27,28 +27,6 @@ export type ChangedFile = {
 }
 
 /**
- * A changed file with the lines a run would add and delete. Only a run that writes nothing counts them: `--check`,
- * `--dry-run`, and a dry run from Kubb Studio.
- */
-export type FileChange = ChangedFile & {
-  additions: number
-  deletions: number
-}
-
-/**
- * One changed file as the plain summary prints it: the status, the path, and the line counts when it has them. Kubb
- * Studio prints the same rows.
- *
- * @example
- * `formatFileRow({ path: 'src/gen/pet.ts', status: 'modified', additions: 2, deletions: 1 }) // 'modified  src/gen/pet.ts  +2 -1'`
- */
-export function formatFileRow(file: ChangedFile | FileChange): string {
-  const row = `${file.status.padEnd(8)}  ${file.path}`
-
-  return 'additions' in file ? `${row}  +${file.additions} -${file.deletions}` : row
-}
-
-/**
  * The Kubb version and the installed version of each extension package, keyed by package name.
  *
  * @example
@@ -76,23 +54,10 @@ export type GenerationResult = {
    * Number of generated files whose content matches the previous output.
    */
   filesUnchanged?: number
-  /** Unchanged files that match only through `kubb-lock.json`, such as formatted files. */
-  filesFromLockfile?: number
   /**
    * The files that differ from the output before this run, when the host compared them.
    */
-  changedFiles?: Array<ChangedFile | FileChange>
-  /**
-   * The result previews generation without writing output.
-   */
-  dryRun?: boolean
-  /**
-   * Set by `kubb generate --check`, which finds the output out of date when `changedFiles` holds a file.
-   * `lockfile` says why formatted files cannot be compared: `missing`, or `disabled` by `--no-lockfile`.
-   */
-  check?: {
-    lockfile?: 'missing' | 'disabled'
-  }
+  changedFiles?: Array<ChangedFile>
   status: 'success' | 'failed'
   /**
    * Where each located diagnostic sits in the input file, when the host resolved it.

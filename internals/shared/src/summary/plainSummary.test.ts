@@ -29,12 +29,6 @@ describe('formatPlainSummary', () => {
 
   it.each([
     {
-      name: 'a dry run',
-      overrides: { dryRun: true, changedFiles: [{ path: 'a.ts', status: 'added' as const, additions: 1, deletions: 0 }] },
-      headline: /^◇ kubb generate --dry-run · 1 file would change · \+1 -0 · /,
-    },
-    { name: 'an up-to-date check', overrides: { check: {}, changedFiles: [], dryRun: true }, headline: /^✓ kubb generate --check: up to date · / },
-    {
       name: 'a run with warnings',
       overrides: { diagnostics: [{ code: 'KUBB_UNSUPPORTED_FORMAT', severity: 'warning' as const, message: 'unknown format' }], changedFiles: [] },
       headline: /^✓ kubb generate · no changes · 1 warning · /,
@@ -59,14 +53,6 @@ describe('formatPlainSummary', () => {
     expect(text).toContain('  at: openapi.yaml:6:31')
     expect(text).toContain(`  docs: ${Diagnostics.docsUrl('KUBB_REF_NOT_FOUND')}`)
     expect(text).toContain('next: fix the errors above, then run `kubb generate` again')
-  })
-
-  it('reports a check that found stale files with the command that updates them', () => {
-    const lines = formatPlainSummary(result({ check: {}, changedFiles: [{ path: 'src/gen/pet.ts', status: 'modified', additions: 1, deletions: 1 }] }))
-
-    expect(lines[0]).toMatch(/^✗ kubb generate --check: 1 file out of date · /)
-    expect(lines).toContain('modified  src/gen/pet.ts  +1 -1')
-    expect(lines.at(-1)).toBe('next: run `kubb generate` to update them')
   })
 
   it(`lists at most ${PLAIN_MAX_FILES} files and counts the rest`, () => {
@@ -116,22 +102,5 @@ describe('formatPlainSummary', () => {
 
     expect(lines.some((line) => line.includes('at c (kubb.config.ts:1:1)'))).toBe(true)
     expect(lines.some((line) => line.includes('at e (kubb.config.ts:1:1)'))).toBe(verbose)
-  })
-
-  it('ends an up-to-date check without a next step', () => {
-    const lines = formatPlainSummary(result({ check: {}, changedFiles: [], dryRun: true }))
-
-    expect(lines.some((line) => line.startsWith('next:'))).toBe(false)
-  })
-
-  it('says why formatted files are out of date when the lockfile is off, above the next step', () => {
-    const lines = formatPlainSummary(
-      result({ check: { lockfile: 'disabled' }, changedFiles: [{ path: 'src/gen/pet.ts', status: 'modified', additions: 1, deletions: 1 }] }),
-    )
-
-    expect(lines.slice(-2)).toStrictEqual([
-      'note: --no-lockfile is set, so a file that `output.format`, `output.lint`, or `output.postGenerate` changed shows as out of date. Remove it to compare through kubb-lock.json.',
-      'next: run `kubb generate` to update them',
-    ])
   })
 })

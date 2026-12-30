@@ -1,6 +1,5 @@
-import { defineWithTypes } from 'gunshi'
+import { define } from 'gunshi'
 import { configArg, logLevelArg } from '@internals/shared/cli'
-import { dryRunId, type DryRunExtensions } from './shared.ts'
 
 /**
  * Resolves the effective log level, letting the `--verbose` and `--silent` flags win over `--log-level`.
@@ -11,7 +10,7 @@ function resolveLogLevel({ verbose, silent, logLevel }: { verbose: boolean; sile
   return logLevel
 }
 
-export const command = defineWithTypes<{ extensions: DryRunExtensions }>()({
+export const command = define({
   name: 'generate',
   // The runner prints the mascot itself, so the shared header would print it twice.
   rendering: { header: null },
@@ -21,9 +20,7 @@ export const command = defineWithTypes<{ extensions: DryRunExtensions }>()({
     'kubb generate ./openapi.yaml      # generate from this spec instead of the config input',
     'kubb generate --config kubb.config.ts',
     'kubb generate --watch             # regenerate whenever the spec changes',
-    'kubb generate --dry-run           # preview the run without writing files',
-    'kubb generate --check             # exit 1 when the generated files on disk are out of date',
-    'kubb generate --no-lockfile       # generate without reading or writing kubb-lock.json',
+    'kubb generate --dry-run           # generate without writing files',
     'kubb studio                       # connect this project to Kubb Studio and generate from the browser',
     'kubb studio --allow-write         # let Studio write the generated files to disk',
     'kubb studio pair                  # pair this machine with Studio without connecting',
@@ -43,21 +40,10 @@ export const command = defineWithTypes<{ extensions: DryRunExtensions }>()({
       short: 'w',
       default: false,
     },
-    check: {
+    dryRun: {
       type: 'boolean',
-      description: 'Compare the output with the files on disk without writing. Exits 1 when they are out of date, 2 on a failure',
+      description: 'Generate without writing files',
       default: false,
-    },
-    force: {
-      type: 'boolean',
-      description: 'Generate even when kubb-lock.json says the output is up to date',
-      default: false,
-    },
-    lockfile: {
-      type: 'boolean',
-      description: 'Read and write kubb-lock.json. Pass --no-lockfile to generate without it',
-      negatable: true,
-      default: true,
     },
     verbose: {
       type: 'boolean',
@@ -71,20 +57,10 @@ export const command = defineWithTypes<{ extensions: DryRunExtensions }>()({
       default: false,
     },
   },
-  async run(ctx) {
-    const { values } = ctx
+  async run({ values }) {
     const logLevel = resolveLogLevel(values)
     const { run } = await import('../runners/generate/run.ts')
 
-    await run({
-      input: values.input,
-      configPath: values.config,
-      logLevel,
-      watch: values.watch,
-      dryRun: ctx.extensions[dryRunId].enabled,
-      check: values.check,
-      force: values.force,
-      lockfile: values.lockfile,
-    })
+    await run({ input: values.input, configPath: values.config, logLevel, watch: values.watch, dryRun: values.dryRun })
   },
 })

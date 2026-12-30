@@ -1,7 +1,7 @@
 import type { ValueOf } from '@internals/utils'
 import type { InputNode } from '@kubb/ast'
 import type { KubbEvent, KubbEventType } from '@kubb/core'
-import type { ConfigEdit, ConfigEditOutcome, ConfigFileView, ConfigRef, ExtensionEntry, FileChange, PublishedBuild } from '@internals/shared'
+import type { ConfigEdit, ConfigEditOutcome, ConfigFileView, ConfigRef, ExtensionEntry, PublishedBuild, ChangedFile } from '@internals/shared'
 
 // The CI build upload `@kubb/build` sends. Shared with it, so the wire types stay importable from here.
 export { MAX_BUILD_BYTES, type BranchBuildChanges, type BuildChanges, type BuildUploadMetadata, type PublishedBuild } from '@internals/shared'
@@ -73,7 +73,7 @@ export const kubbEventTypes = [
   'kubb:run:done',
 ] as const satisfies Array<KubbEventType>
 
-export { createTimeline, formatFileRow } from '@internals/shared'
+export { createTimeline } from '@internals/shared'
 export type { KubbActionKind, KubbEvent, KubbEventPayloads, KubbEventType, KubbStep } from '@kubb/core'
 export type { Step, StepKey, StepLine, Timeline } from '@internals/shared'
 
@@ -98,6 +98,24 @@ export type GenerateInput = {
 }
 
 /**
+ * A file a dry run would add, modify, or delete, with the lines it would add and delete.
+ */
+export type FileChange = ChangedFile & {
+  additions: number
+  deletions: number
+}
+
+/**
+ * A changed file as one row: the status, the path, and the line counts.
+ *
+ * @example
+ * `formatFileRow({ path: 'src/gen/pet.ts', status: 'modified', additions: 2, deletions: 1 }) // 'modified  src/gen/pet.ts  +2 -1'`
+ */
+export function formatFileRow({ status, path, additions, deletions }: FileChange): string {
+  return `${status.padEnd(8)}  ${path}  +${additions} -${deletions}`
+}
+
+/**
  * What a finished run produced.
  */
 export type GenerateResult = {
@@ -115,7 +133,7 @@ export type GenerateResult = {
   codeIndex?: CodeIndex
   /**
    * Sent only for a {@link GenerateInput.dryRun}: the files the run would add, modify or delete on disk, relative to the
-   * project root, with line counts as `kubb generate --dry-run` prints them.
+   * project root. A file that differs only in formatting is left out when a formatter runs over the output.
    */
   changes?: Array<FileChange>
   /** The Kubb release of the runner, and the version of each installed Kubb extension, as in `config.extensions`. */

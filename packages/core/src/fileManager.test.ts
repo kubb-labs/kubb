@@ -9,7 +9,6 @@ import { type Diagnostic, Diagnostics } from './diagnostics.ts'
 import { Hookable } from './hookable.ts'
 import type { Config, KubbHooks } from './types.ts'
 import { FileManager } from './fileManager.ts'
-import type { Lockfile } from './lockfile.ts'
 import { createRun } from './run.ts'
 
 // Recorded but real, so a test can count the reads of a write on a temp folder.
@@ -34,20 +33,6 @@ function makeFile(filePath: string, sourceValue?: string, extra?: Partial<ast.Us
     exports: [],
     ...extra,
   })
-}
-
-function stubLockfile({ upToDate }: { upToDate: boolean }): Pick<Lockfile, 'matches' | 'add'> & { tracked: Array<string> } {
-  const tracked: Array<string> = []
-
-  return {
-    tracked,
-    matches() {
-      return upToDate
-    },
-    add({ key }) {
-      tracked.push(key)
-    },
-  }
 }
 
 function makeFileWithSources(filePath: string, sources: Array<string> = []) {
@@ -180,7 +165,7 @@ describe('FileManager', () => {
       return end?.unchanged
     }
 
-    // With no lockfile in play, the bytes on disk decide. A file holding leading whitespace keeps it,
+    // The bytes on disk decide. A file holding leading whitespace keeps it,
     // so comparing against a trimmed source would rewrite every build.
     it('skips a file that holds a source with leading whitespace, verbatim', async () => {
       const file = path.join(makeDir(), 'a.ts')
@@ -284,21 +269,6 @@ describe('FileManager', () => {
         expect.objectContaining({ code: 'KUBB_OUTSIDE_OUTPUT', severity: 'warning', message: expect.stringContaining(`${outside}.`) }),
       ])
       expect(readFileSync(outside, 'utf8')).toContain('/* a */')
-    })
-
-    // Every generated file is tracked, so the lockfile lists it whether this run wrote it or not.
-    it.each([
-      ['writes', 'a file that is not on disk yet, whatever the lockfile says', null, '/* a.ts */\n'],
-      ['skips', 'a file the lockfile knows as up to date, and still tracks it', 'formatted', 'formatted'],
-    ])('%s %s', async (_verb, _name, stored, expected) => {
-      const file = path.join(makeDir(), 'a.ts')
-      if (stored !== null) seed(file, stored)
-      const lockfile = stubLockfile({ upToDate: true })
-
-      await new FileManager().write([makeFileWithSources(file, ['/* a.ts */'])], { lockfile })
-
-      expect(readFileSync(file, 'utf8')).toBe(expected)
-      expect(lockfile.tracked).toStrictEqual([file])
     })
 
     it('hands each parsed source to kubb:file:processed, including files that already held it', async () => {

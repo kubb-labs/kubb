@@ -5,8 +5,6 @@ export { camelCase, pascalCase } from '@internals/utils'
 export { createKubb, hasOutputPasses, Kubb } from './kubb.ts'
 export { checkoutGitInput, type GitInputOptions } from './gitInput.ts'
 export { getInputKind } from './input.ts'
-export { createLockfile, LOCKFILE_NAME, Lockfile } from './lockfile.ts'
-export type { LockfileOptions } from './lockfile.ts'
 
 export { Hookable } from './hookable.ts'
 export { createRun, getEventSource, type Run, type RunOptions } from './run.ts'

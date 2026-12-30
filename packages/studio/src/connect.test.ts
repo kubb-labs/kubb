@@ -7,7 +7,7 @@ import { Duplex, PassThrough } from 'node:stream'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { ast } from '@kubb/ast'
-import { type Adapter, type Config, defineExtension, Hookable, type KubbHooks } from '@kubb/core'
+import { type Adapter, type Config, defineExtension } from '@kubb/core'
 import { createMockedAdapter } from '@kubb/core/mocks'
 import { nextTurn, read } from '@internals/utils'
 import { RpcSession, type RpcStub } from 'capnweb'
@@ -951,8 +951,6 @@ describe('kept generations', () => {
 })
 
 describe('a dry run', () => {
-  const sha256 = (text: string) => createHash('sha256').update(text).digest('hex')
-
   it('writes nothing with allowWrite, and reports what it would change on disk', async () => {
     const projectRoot = await makeProject({ 'src/gen/pet.ts': 'export const pet = 0\n' })
     const { runner, heard } = await connectStudio({ ...inProject(projectRoot), permissions: { allowWrite: true, allowRead: true } })
@@ -983,28 +981,21 @@ describe('a dry run', () => {
     await expect(runner.readInput({ run: { id: 'run-1' } })).rejects.toThrow(RunnerMessage.GENERATION_GONE)
   })
 
-  it('reports no change for a file the formatter rewrote when kubb-lock.json records it', async () => {
-    const hooks = new Hookable<KubbHooks>()
-    let source = ''
-    hooks.hook('kubb:file:processed', ({ file }) => {
-      source = file.text
-    })
-    const projectRoot = await makeProject()
-    const { runner } = await connectStudio({ ...inProject(projectRoot), hooks, permissions: { allowWrite: true, allowRead: true } })
-    await runner.startGeneration({ run: { id: 'run-1' }, config: {}, dryRun: true }).result()
-    const formatted = 'export const pet = 1;\n'
-    await seed({
-      projectRoot,
-      files: {
-        'src/gen/pet.ts': formatted,
-        'kubb-lock.json': JSON.stringify({ lockfileVersion: 1, files: { 'src/gen/pet.ts': { source: sha256(source), output: sha256(formatted) } } }),
-      },
+  it.each([
+    ['leaves out', 'oxfmt', {}, []],
+    ['lists', false, {}, [{ path: 'src/gen/pet.ts', status: 'modified', additions: 1, deletions: 1 }]],
+    ['lists', 'oxfmt', { format: false }, [{ path: 'src/gen/pet.ts', status: 'modified', additions: 1, deletions: 1 }]],
+  ] as const)('%s a file that differs only in formatting when output.format is %s and Studio sends %o', async (_verb, format, output, changes) => {
+    const projectRoot = await makeProject({ 'src/gen/pet.ts': 'export const pet =  1;\n' })
+    const { runner } = await connectStudio({
+      ...inProject(projectRoot),
+      permissions: { allowRead: true },
+      loadConfigs: async () => [{ ...projectConfig({ projectRoot }), output: { path: 'src/gen', format } } as Config],
     })
 
-    const result = await runner.startGeneration({ run: { id: 'run-2' }, config: {}, dryRun: true }).result()
+    const result = await runner.startGeneration({ run: { id: 'run-1' }, config: { output }, dryRun: true }).result()
 
-    expect(source).not.toBe('')
-    expect(result.changes).toStrictEqual([])
+    expect(result.changes).toStrictEqual(changes)
   })
 
   it('reports a new file as added and, with output.clean, a file it no longer generates as deleted', async () => {

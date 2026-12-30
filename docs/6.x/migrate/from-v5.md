@@ -17,7 +17,7 @@ navigation:
 
 Projects and plugins on Kubb v5. On v4, [upgrade to v5](/docs/5.x/migrate/from-v4) first.
 
-v6 changes eight things:
+What v6 changes:
 
 | Change                        | Who has to act                                                               |
 | ----------------------------- | ---------------------------------------------------------------------------- |
@@ -25,6 +25,7 @@ v6 changes eight things:
 | ESM only, no `.cjs` builds    | Tools that load a `.cjs` file of a Kubb package by its path                  |
 | Parsers removed               | Configs that set `parsers` or use `@kubb/parser-ts`                          |
 | Storage removed               | Configs and tests that set `storage`                                         |
+| `kubb-lock.json` removed      | Projects that commit it, and CI jobs that run `kubb generate --check`        |
 | `security` option removed     | Configs that set `security`, Studio runners, and adapters that use `harness` |
 | One way to run from code      | Scripts and tests that call `createKubb`                                     |
 | Events replace most hooks     | Scripts that call `kubb.hooks.hook()`, and tools built on `@kubb/studio`     |
@@ -82,7 +83,7 @@ List every other Kubb package you use with `@beta` too, such as `@kubb/plugin-zo
 
 ## Verify the upgrade {#verify-the-upgrade}
 
-Run `kubb generate --check`. It fails when v6 writes a file differently than v5 did.
+Run `kubb generate`, then `git status`. It lists each file v6 writes differently than v5 did.
 
 ::
 
@@ -143,8 +144,33 @@ Replace `memoryStorage()` with [`output.write: false`](/docs/6.x/reference/confi
   }
   ```
 
-- With `output.write: false`, Kubb writes nothing to the project: no `output.clean`, no `kubb-lock.json`, and no formatter, linter, or `output.postGenerate`. Kubb still fetches a git input into a temporary folder.
-- `kubb generate --check` stops with exit code 2 for a config with `output.write: false`, since it compares the files on disk.
+- With `output.write: false`, Kubb writes nothing to the project: no `output.clean` and no formatter, linter, or `output.postGenerate`. Kubb still fetches a git input into a temporary folder.
+
+## Lockfile and `--check` {#lockfile}
+
+Kubb no longer reads or writes `kubb-lock.json`. Every `kubb generate` generates, formats, and lints. The flags that needed the file are gone, and Kubb stops with exit code 2 when you pass one.
+
+1. Delete `kubb-lock.json`, also from `.gitattributes`.
+2. In CI, replace `kubb generate --check` with a run and a git diff:
+
+   ```diff [.github/workflows/kubb-check.yml]
+   - - run: npx kubb generate --check
+   + - run: npx kubb generate
+   + - run: git add src/gen && git diff --cached --exit-code --stat
+   ```
+
+3. Remove the other flags and options:
+
+   | Removed                                                          | Use instead     |
+   | ---------------------------------------------------------------- | --------------- |
+   | `kubb generate --force` and `--no-lockfile`                      | `kubb generate` |
+   | `generate({ force })` and `generate({ lockfile })`               | `generate()`    |
+   | `Kubb.isUpToDate()`                                              | Nothing         |
+   | `createLockfile`, `Lockfile`, `LockfileOptions`, `LOCKFILE_NAME` | Nothing         |
+
+- `kubb generate --dry-run` builds in memory, as with `output.write: false`, and no longer lists the files that would change. To see them, run `kubb generate` and `git status`, or use the preview in Kubb Studio.
+- With `output.format`, `output.lint`, or `output.postGenerate`, every run now rewrites the generated files, also when the result is the same. A dev server that watches them may reload.
+- To skip a run when nothing changed, use the cache of your task runner, such as Turborepo or Nx. List everything a run reads as its inputs: the spec and the files it refers to, `kubb.config.ts` and the files it imports, and the config of your formatter and linter. Do not cache a run that reads a URL.
 
 ## Security {#security}
 
@@ -211,7 +237,7 @@ These exports of `@kubb/core` and `kubb/kit` are removed, with nothing in their 
 ```
 
 - In v5, `generate()` returned `success: false` for a failed run. It now throws an `AggregateError` of `Diagnostics.Error` entries, unless you pass `throwOnError: false`.
-- Unlike `build()` and `safeBuild()`, `generate()` runs `output.format`, `output.lint`, and `output.postGenerate`, and writes [`kubb-lock.json`](/docs/6.x/reference/commands/generate#kubb-lock). Pass `lockfile: false` to skip the lockfile.
+- Unlike `build()` and `safeBuild()`, `generate()` runs `output.format`, `output.lint`, and `output.postGenerate`, unless `output.write` is `false`.
 - A setup failure, such as a plugin that needs a newer Kubb, is now an error diagnostic of the run, like any other.
 - `@kubb/core` no longer exports `printSummary`, `logLevel`, `formatFileRow`, `kubbStorage`, `resolveKubbDir`, `findDeclarations`, and `createFileInliner`. Only Kubb's own CLI, Studio, and `unplugin-kubb` used them.
 - [`Kubb.generate(configs)`](/docs/6.x/reference/kit/engine#kubb-generate) still yields one result per config and does not throw for a failed config.
