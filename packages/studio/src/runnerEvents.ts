@@ -51,15 +51,9 @@ const studioEventNames = {
   studioMessage: 'studio:message',
 } as const satisfies Record<string, keyof StudioEventPayloads>
 
-type StudioEventNames = typeof studioEventNames
+export type StudioEventNames = typeof studioEventNames
 
 registerEventNames(studioEventNames)
-
-declare global {
-  namespace Kubb {
-    interface EventNameRegistry extends StudioEventNames {}
-  }
-}
 
 /**
  * Reports the end of a request of Studio to the host.

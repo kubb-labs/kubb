@@ -1,3 +1,4 @@
+import '../global.ts'
 import { define } from 'gunshi'
 import { command as listCommand } from './commands/list.ts'
 import { command as pairCommand } from './commands/pair.ts'

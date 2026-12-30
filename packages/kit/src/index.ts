@@ -1,3 +1,4 @@
+import './global.ts'
 export { ast } from '@kubb/ast'
 export * as casing from './casing.ts'
 export * as text from './text.ts'
