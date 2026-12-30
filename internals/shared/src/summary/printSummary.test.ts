@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
-import { type GenerationResult, logLevel } from '../generationResult.ts'
-import type { Config } from '../types.ts'
+import type { Config } from '@kubb/core'
+import { type GenerationResult, logLevel } from './result.ts'
 import { printSummary } from './printSummary.ts'
 
 const config = { name: 'petstore', root: process.cwd(), output: { path: 'src/gen' }, plugins: [{}] } as unknown as Config

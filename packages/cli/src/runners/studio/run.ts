@@ -4,7 +4,7 @@ import process from 'node:process'
 import { styleText } from 'node:util'
 import { copyToClipboard, isCIEnvironment, openInBrowser } from '@internals/utils'
 import type { CLIOptions, Config } from '@kubb/core'
-import { Diagnostics, Hookable, type KubbHooks, logLevel as logLevelMap } from '@kubb/core'
+import { Diagnostics, Hookable, type KubbHooks } from '@kubb/core'
 import {
   connectRunner,
   defaultStudioUrl,
@@ -18,6 +18,7 @@ import {
   type RunnerEvent,
 } from '@kubb/studio'
 import type { RunnerPermission } from '@kubb/studio/protocol'
+import { logLevel as logLevelMap } from '@internals/shared'
 import { type studioPermissionArgs, toRunnerPermissions } from '../../commands/shared.ts'
 import { trackRun } from '../../telemetry.ts'
 import { createPlainWriter } from '../../loggers/plainWriter.ts'

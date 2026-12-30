@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { GenerationResult } from '../generationResult.ts'
-import type { Config } from '../types.ts'
+import type { Config } from '@kubb/core'
+import type { GenerationResult } from './result.ts'
 import { buildReport } from './report.ts'
 import { formatSummary } from './summary.ts'
 

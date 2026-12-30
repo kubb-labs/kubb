@@ -1,5 +1,5 @@
 import { styleText } from 'node:util'
-import { logLevel as logLevelMap } from '@kubb/core'
+import { logLevel as logLevelMap } from '@internals/shared'
 import type { LoggerWriter } from '../types.ts'
 
 /**

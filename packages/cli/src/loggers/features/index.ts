@@ -1,5 +1,5 @@
-import type { SummaryRenderer } from '@kubb/core'
 import type { RunnerEvent } from '@kubb/studio'
+import type { SummaryRenderer } from '@internals/shared'
 import { type CommandOutput, createCommandOutput } from './commandOutput.ts'
 import { createLoggerContext, type LoggerContext, type LoggerContextOptions } from './context.ts'
 import { createGeneration, type Generation } from './generation.ts'

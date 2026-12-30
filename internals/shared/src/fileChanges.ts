@@ -3,7 +3,8 @@ import { readFile, readdir } from 'node:fs/promises'
 import { readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { inParallel, isPathInside, matchesStored, read, readIfExists } from '@internals/utils'
-import { type Config, createLockfile, type FileChange, hasOutputPasses, type Hookable, type KubbHooks, type Lockfile } from '@kubb/core'
+import { type Config, createLockfile, hasOutputPasses, type Hookable, type KubbHooks, type Lockfile } from '@kubb/core'
+import type { FileChange } from './summary/result.ts'
 
 type Lines = Iterable<string | number>
 

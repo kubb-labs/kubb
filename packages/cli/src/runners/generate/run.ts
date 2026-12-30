@@ -2,7 +2,7 @@ import path from 'node:path'
 import process from 'node:process'
 import { setTimeout as delay } from 'node:timers/promises'
 import { styleText } from 'node:util'
-import { createEventReader } from '@internals/shared'
+import { createEventReader, logLevel as logLevelMap } from '@internals/shared'
 import { formatMs, formatters, getElapsedMs, linters } from '@internals/utils'
 import {
   createRun,
@@ -16,7 +16,6 @@ import {
   LOCKFILE_NAME,
   type KubbEvent,
   type KubbHooks,
-  logLevel as logLevelMap,
   type Run,
 } from '@kubb/core'
 import { version } from '../../../package.json'

@@ -105,10 +105,6 @@ export type SerializedDiagnostic = {
   cause?: string
   location?: DiagnosticLocation
   /**
-   * Where `location` sits in the input file, when the host resolved it.
-   */
-  position?: DiagnosticPosition
-  /**
    * The diagnostic's `help`, or the catalog fix.
    */
   help?: string
@@ -133,7 +129,7 @@ export type SerializedDiagnostic = {
  * consumers, with the catalog `title`, `cause`, and fix, and the `cause` error as `causes` and
  * `stack`. Absent optional fields are omitted.
  */
-export function serialize(diagnostic: Diagnostic, { position }: { position?: DiagnosticPosition } = {}): SerializedDiagnostic {
+export function serialize(diagnostic: Diagnostic): SerializedDiagnostic {
   const problem = isProblem(diagnostic) ? diagnostic : undefined
   const doc = problem ? explain(problem.code) : undefined
   const help = problem ? getHelp(problem) : undefined
@@ -145,7 +141,6 @@ export function serialize(diagnostic: Diagnostic, { position }: { position?: Dia
     message: diagnostic.message,
     ...(doc ? { title: doc.title, cause: doc.cause } : {}),
     ...(problem?.location ? { location: problem.location } : {}),
-    ...(position ? { position: { file: position.file, line: position.line, column: position.column } } : {}),
     ...(help ? { help } : {}),
     ...(problem?.plugin ? { plugin: problem.plugin } : {}),
     ...(problem?.issues ? { issues: problem.issues } : {}),

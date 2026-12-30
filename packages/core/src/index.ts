@@ -2,13 +2,10 @@ export { DiagnosticError, Diagnostics } from './diagnostics.ts'
 export type { DiagnosticFormatOptions, DiagnosticPosition, SerializedDiagnostic } from './formatDiagnostic.ts'
 export { camelCase, pascalCase } from '@internals/utils'
 export { createKubb, hasOutputPasses, Kubb } from './kubb.ts'
-export { logLevel } from './generationResult.ts'
-export { type PrintSummaryOptions, printSummary } from './summary/printSummary.ts'
 export { checkoutGitInput, type GitInputOptions } from './gitInput.ts'
 export { getInputKind } from './input.ts'
 export { createLockfile, LOCKFILE_NAME, Lockfile } from './lockfile.ts'
 export type { LockfileOptions } from './lockfile.ts'
-export { kubbStorage, resolveKubbDir } from './kubbStorage.ts'
 
 export { Hookable } from './hookable.ts'
 export { createRun, getEventSource, type Run, type RunOptions } from './run.ts'
@@ -39,10 +36,6 @@ export type {
   UpdateDiagnostic,
 } from './diagnostics.ts'
 export type { KubbOptions, GenerateConfigsOptions, ConfigGenerateResult, GenerateOptions, GenerateResult, GenerateRun } from './kubb.ts'
-export type { FileChange, FileChanges, FileStatus, GenerationResult, Versions } from './generationResult.ts'
-export { formatFileRow } from './summary/plainSummary.ts'
-export type { SummaryRenderer } from './summary/summary.ts'
-export type { Report } from './summary/report.ts'
 export type { InputKind } from './input.ts'
 export type {
   ExtensionDependencies,
@@ -76,7 +69,6 @@ export {
   type FileInlinerOptions,
   FilePrinter,
   type FilePrinterOptions,
-  findDeclarations,
   type ImportExtension,
   type InlineResult,
   type InlineTarget,

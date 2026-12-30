@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import process from 'node:process'
-import { kubbStorage } from '@kubb/core'
+import { kubbStorage } from '@internals/shared'
 
 export type Credentials = {
   studioUrl: string

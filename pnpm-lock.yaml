@@ -288,6 +288,9 @@ importers:
         specifier: 1.6.0
         version: 1.6.0
     devDependencies:
+      '@internals/shared':
+        specifier: workspace:*
+        version: link:../../internals/shared
       tsdown:
         specifier: 'catalog:'
         version: 0.23.13(typescript@7.1.2)

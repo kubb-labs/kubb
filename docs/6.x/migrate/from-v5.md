@@ -211,6 +211,7 @@ These exports of `@kubb/core` and `kubb/kit` are removed, with nothing in their 
 - In v5, `generate()` returned `success: false` for a failed run. It now throws an `AggregateError` of `Diagnostics.Error` entries, unless you pass `throwOnError: false`.
 - Unlike `build()` and `safeBuild()`, `generate()` runs `output.format`, `output.lint`, and `output.postGenerate`, and writes [`kubb-lock.json`](/docs/6.x/reference/commands/generate#kubb-lock). Pass `lockfile: false` to skip the lockfile.
 - A setup failure, such as a plugin that needs a newer Kubb, is now an error diagnostic of the run, like any other.
+- `@kubb/core` no longer exports `printSummary`, `logLevel`, `formatFileRow`, `kubbStorage`, `resolveKubbDir`, and `findDeclarations`. Only Kubb's own CLI, Studio, and `unplugin-kubb` used them.
 - [`Kubb.generate(configs)`](/docs/6.x/reference/kit/engine#kubb-generate) still yields one result per config and does not throw for a failed config.
 
 ## Hooks {#hooks}

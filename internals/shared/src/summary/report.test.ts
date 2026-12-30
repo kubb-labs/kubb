@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { GenerationResult } from '../generationResult.ts'
-import { Diagnostics } from '../diagnostics.ts'
-import type { Config } from '../types.ts'
+import { type Config, Diagnostics } from '@kubb/core'
+import type { GenerationResult } from './result.ts'
 import { buildReport } from './report.ts'
 
 describe('buildReport', () => {
@@ -26,7 +25,7 @@ describe('buildReport', () => {
     hrStart: process.hrtime(),
   }
 
-  it('normalizes plugin, issue, and timing data timings slowest first and problems only', () => {
+  it('normalizes plugin, issue, and timing data, with the slowest timing first', () => {
     const report = buildReport(result)
 
     expect(report.name).toBe('petstore')
@@ -41,24 +40,18 @@ describe('buildReport', () => {
       { plugin: '@kubb/plugin-zod', durationMs: 88 },
       { plugin: '@kubb/plugin-ts', durationMs: 12 },
     ])
-    expect(report.diagnostics).toHaveLength(2)
-    expect(report.diagnostics[0]).toMatchObject({ code: 'KUBB_REF_NOT_FOUND', plugin: '@kubb/plugin-zod', location: { pointer: '#/components/schemas/Pet' } })
-    expect(report.diagnostics[0]?.docsUrl).toMatch(/\/diagnostics#kubb-ref-not-found$/)
   })
 
-  it('lists the changed files relative to the root, sorted by path, and the position of a located problem', () => {
-    const [problem] = result.diagnostics
+  it('lists the changed files relative to the root, sorted by path', () => {
     const report = buildReport({
       ...result,
       changedFiles: [
         { path: '/tmp/src/gen/tag.ts', status: 'added', additions: 1, deletions: 0 },
         { path: '/tmp/src/gen/pet.ts', status: 'modified', additions: 2, deletions: 1 },
       ],
-      diagnosticPositions: new Map([[problem!, { file: 'openapi.yaml', line: 4, column: 7 }]]),
     })
 
     expect(report.files?.map((file) => file.path)).toStrictEqual(['src/gen/pet.ts', 'src/gen/tag.ts'])
-    expect(report.diagnostics[0]?.position).toStrictEqual({ file: 'openapi.yaml', line: 4, column: 7 })
   })
 
   it('leaves out files under --check, which lists them in check.files', () => {

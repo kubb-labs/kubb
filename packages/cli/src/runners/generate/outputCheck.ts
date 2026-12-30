@@ -1,7 +1,7 @@
 import { join, relative, resolve } from 'node:path'
 import { configProblem, INVALID_CONFIG_HELP, listFiles, read, toPosixPath } from '@internals/utils'
-import { type Config, createLockfile, Diagnostics, type FileChange, type GenerationResult, hasOutputPasses } from '@kubb/core'
-import { fingerprintFile, forEachChangedFile, outputReader } from '@internals/shared'
+import { type Config, createLockfile, Diagnostics, hasOutputPasses } from '@kubb/core'
+import { type FileChange, fingerprintFile, forEachChangedFile, type GenerationResult, outputReader } from '@internals/shared'
 
 export type Origin = { config: Config; root: string }
 
