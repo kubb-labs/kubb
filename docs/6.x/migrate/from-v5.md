@@ -122,7 +122,8 @@ Kubb writes the barrel files itself, and `@kubb/plugin-barrel` is removed. There
   })
 ```
 
-- Remove `pluginBarrel()` from `plugins` and uninstall `@kubb/plugin-barrel`. The v5 package is not made for Kubb v6.
+- Kubb v6 skips a `pluginBarrel()` of Kubb v5 in `plugins`, so the same config runs on both versions while you migrate.
+- Once you are on Kubb v6, remove `pluginBarrel()` from `plugins` and uninstall `@kubb/plugin-barrel`.
 - `BarrelType`, `BarrelConfig`, and `PluginBarrelConfig` are exported from `@kubb/core`.
 - `Kubb.ConfigOptionsRegistry` and `Kubb.PluginOptionsRegistry` are removed, because `output.barrel` is part of the config and plugin types.
 

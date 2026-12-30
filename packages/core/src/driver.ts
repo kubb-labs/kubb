@@ -30,6 +30,11 @@ import type { Run } from './run.ts'
 import { eventName, type KubbEventInput } from './kubbEvents.ts'
 import { getOutputDir, getSharedDir } from './outputPaths.ts'
 
+/**
+ * Name of the `@kubb/plugin-barrel` plugin of Kubb 5.
+ */
+const BARREL_PLUGIN_NAME = 'plugin-barrel'
+
 export type DriverOptions = {
   /**
    * Receives the build's events, and holds the listeners the build waits for.
@@ -305,9 +310,12 @@ export class Driver {
     // Plugins are keyed by name, so a second entry with the same name would silently replace the first.
     const names = new Set<string>()
     const normalized = this.#sortPlugins(
-      this.config.plugins.map((rawPlugin, index) => {
+      this.config.plugins.flatMap((rawPlugin, index) => {
         assertExtension({ extension: rawPlugin, kind: 'plugin', path: `plugins[${index}]` })
         const meta = resolveMeta(rawPlugin)
+        // Core writes the barrels, so `pluginBarrel()` of Kubb 5 has nothing left to do. Skipping it keeps one config
+        // valid on Kubb 5 and Kubb 6.
+        if (meta.name === BARREL_PLUGIN_NAME) return []
         checkCompatibility(meta)
 
         if (names.has(meta.name)) {
@@ -340,7 +348,7 @@ export class Driver {
           // `output`/`exclude`/`override` bag, once `setup` returned the resolved options.
           options: (rawPlugin.options ?? defaultPluginOptions()) as NormalizedPlugin['options'],
         }
-        return normalizedPlugin
+        return [normalizedPlugin]
       }),
     )
 
