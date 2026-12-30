@@ -33,7 +33,7 @@ navigation:
 `meta` holds the extension's identity. Kubb reads four fields at runtime. Studio, the registry, and kubb.dev read the [manifest](/docs/6.x/reference/kit/manifest) instead.
 
 ```typescript [plugin-example.ts]
-meta: { name: 'plugin-example', version: '1.0.0', compatibility: { kubb: '>=6.0.0', node: '>=24.11' } },
+meta: { name: 'plugin-example', version: '1.0.0', compatibility: { kubb: '>=6.0.0', node: '>=24' } },
 ```
 
 | Field           | Type                               | Description                                                                                   |

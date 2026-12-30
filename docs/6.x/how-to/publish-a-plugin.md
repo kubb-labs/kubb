@@ -107,7 +107,7 @@ Create `kubb-extension.json` at the package root:
   "displayName": "Example",
   "description": "Writes a comment per operation.",
   "maintainers": [{ "name": "Acme", "github": "acme" }],
-  "compatibility": { "kubb": ">=6.0.0", "node": ">=24.11" }
+  "compatibility": { "kubb": ">=6.0.0", "node": ">=24" }
 }
 ```
 

@@ -75,7 +75,7 @@ Each event is an [OpenTelemetry OTLP](https://opentelemetry.io/docs/languages/sd
 | `kubb.file_count`                           | Files generated, `0` outside `kubb generate`                                         |
 | `kubb.operation_count`, `kubb.schema_count` | Operations and schemas in the input, for `kubb generate` with at least one of either |
 | `kubb.plugins`                              | The plugin names, when there are any, such as `"plugin-ts,plugin-zod"`               |
-| `kubb.plugin_options`                       | Per plugin, `name` and the options shape as JSON, such as `{"enumType":"asConst"}`   |
+| `kubb.plugin_options`                       | Per plugin, `name` and the options shape as JSON, such as `{"enumType":"string"}`    |
 | `kubb.error_codes`                          | The error codes, joined by a comma, when the run has errors                          |
 
 The resource attributes are `service.name: "kubb"`, `service.version`, and `telemetry.sdk.language: "nodejs"`. The request headers are `Kubb-Telemetry-Version: 1` and `Kubb-Telemetry-Source: kubb-cli`.
@@ -113,14 +113,12 @@ The span has one `kubb.step` event per format, lint, or `postGenerate` command:
 
 Kubb sends the shape of the options in `kubb.plugin_options`, not every value:
 
-| Option value                                                                      | Sent as                   |
-| --------------------------------------------------------------------------------- | ------------------------- |
-| A boolean or a number                                                             | The value                 |
-| One word of letters and digits, up to 32 characters, such as `asConst` or `types` | The value                 |
-| Any other string, such as `./gen`                                                 | `"string"`                |
-| Any string under a secret-like key, such as `token` or `apiKey`                   | `"string"`                |
-| An array or a function                                                            | `"array"` or `"function"` |
-| An object nested four or more levels                                              | `"object"`                |
+| Option value                           | Sent as                   |
+| -------------------------------------- | ------------------------- |
+| A boolean or a number                  | The value                 |
+| A string, such as `asConst` or `./gen` | `"string"`                |
+| An array or a function                 | `"array"` or `"function"` |
+| An object nested four or more levels   | `"object"`                |
 
 `kubb.diagnostic.location.pointer` keeps OpenAPI and JSON Schema keywords, and numbers up to four digits. Other segments become `*`, and a file or URL becomes `<file>`.
 
@@ -129,7 +127,6 @@ Kubb sends the shape of the options in `kubb.plugin_options`, not every value:
 >
 > - Plugin names, including those of your own plugins.
 > - Object keys in the plugin options, such as a file path used as a key.
-> - One-word strings in the plugin options, such as `output.path: 'types'`.
 > - In a pointer, a schema named after a keyword, such as `default`.
 
 ## What is not collected

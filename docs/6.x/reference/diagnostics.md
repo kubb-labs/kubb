@@ -90,8 +90,9 @@ A [git `input`](/docs/6.x/reference/configuration#input) is malformed, or `git` 
 - `git` is missing.
 - The repository or the ref does not exist.
 - The credentials were refused.
+- Kubb cannot create a temporary folder for the checkout.
 
-**Fix:** Use `git+<repo>#<ref>:<path>`. Run `git fetch --depth 1 <repo> <ref>` to see the error. A private repository needs a credential helper or SSH key.
+**Fix:** Use `git+<repo>#<ref>:<path>`. Run `git fetch --depth 1 <repo> <ref>` to see the error. A private repository needs a credential helper or SSH key. If Kubb cannot create the temporary folder, check that the folder in the message exists and is writable.
 
 ### KUBB_INCOMPATIBLE_DEPENDENCY {#kubb-incompatible-dependency}
 
@@ -120,16 +121,16 @@ A file imports a name from an all-inline file, which Kubb never writes, and Kubb
 
 ### KUBB_INPUT_NOT_FOUND {#kubb-input-not-found}
 
-Kubb cannot read the `input` file or the `kubb generate <path>` path. A URL reports `KUBB_INPUT_REQUEST_FAILED` or `KUBB_INPUT_UNREACHABLE` instead.
+Kubb cannot read the `input` file or the `kubb generate <path>` path, or it is a folder. A URL reports `KUBB_INPUT_REQUEST_FAILED` or `KUBB_INPUT_UNREACHABLE` instead.
 
-**Fix:** Check the file is readable. A relative path resolves against [`root`](/docs/6.x/reference/configuration#root).
+**Fix:** Check the file is readable. For a folder, point `input` at the spec inside it. A relative path resolves against [`root`](/docs/6.x/reference/configuration#root).
 
 ### KUBB_INPUT_REQUEST_FAILED {#kubb-input-request-failed}
 
 A URL `input` answers 4xx or 5xx. A `$ref` URL that fails reports [`KUBB_REF_NOT_FOUND`](#kubb-ref-not-found) instead. Commands also report this code:
 
 - Extension commands, for an invalid registry index.
-- Studio commands, for a failed Studio request.
+- Studio commands, for an error answer from Studio or a token refresh that times out. A `kubb studio push` that gets no answer reports [`KUBB_UNKNOWN`](#kubb-unknown).
 
 **Fix:** Open the URL. Kubb sends no credentials, so for 401 or 403, use a local copy.
 
@@ -173,11 +174,12 @@ The `input` has a syntax error, or the adapter cannot read it. The check runs ev
 
 ### KUBB_INVALID_CONFIG {#kubb-invalid-config}
 
-The config export, or one of its `output` options, is not valid:
+The config export, or one of its options, is not valid:
 
 - The export is not a config or a non-empty array of them, such as `null` from a function.
 - `output.path` is missing.
 - [`output.format`](/docs/6.x/reference/configuration#outputformat) or [`output.lint`](/docs/6.x/reference/configuration#outputlint) names an unknown tool.
+- The config sets `parsers`, `storage`, or `security`, which [v6 removed](/docs/6.x/migrate/from-v5).
 
 **Fix:** Export `defineConfig({ ... })` with `output.path`. Set `output.format` and `output.lint` to `'auto'`, `false`, or a listed tool.
 
@@ -267,9 +269,9 @@ A plugin that the run, `kubb init`, or Kubb Studio asks for is missing:
 
 ### KUBB_POST_GENERATE_FAILED {#kubb-post-generate-failed}
 
-An [`output.postGenerate`](/docs/6.x/reference/configuration#outputpostgenerate) command exited non-zero. Kubb still writes the files.
+An [`output.postGenerate`](/docs/6.x/reference/configuration#outputpostgenerate) command exited non-zero, or Node.js refused to start it. Kubb still writes the files.
 
-**Fix:** Run the command from the project root to see the error.
+**Fix:** Run the command from the project root to see the error. If you run Kubb with `node --permission`, add `--allow-child-process`.
 
 ### KUBB_REF_NOT_FOUND {#kubb-ref-not-found}
 
