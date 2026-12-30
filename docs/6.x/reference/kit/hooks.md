@@ -97,10 +97,6 @@ run.close()
 
 A reader never slows down or fails a build. Kubb keeps up to 1,024 events for it. When that is nearly full, Kubb drops progress and messages of level `info` and `success`. When other events fill it too, the `for await` loop over `events` throws, and the build goes on.
 
-### Schema {#schema}
-
-To read events in another language, use the JSON Schema of one event: `@kubb/core/schemas/kubb-event.json`.
-
 ## Hooks
 
 Add a listener before the build with `hook(name, handler)`. Kubb waits for it, and it returns a function that removes the listener:
