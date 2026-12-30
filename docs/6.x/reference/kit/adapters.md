@@ -20,7 +20,11 @@ An adapter turns a spec into the [`InputNode`](/docs/6.x/reference/kit/ast#node-
 
 ## Adapter definition {#adapter-definition}
 
-Write `match` and `parse`. Kubb reads the file or URL, bundles the `$ref`s to other files, caches the result, and finds the line of a problem.
+Write `match` and `parse`. Kubb does the rest:
+
+- Reads the file or URL, and bundles the `$ref`s to other files.
+- Caches the result.
+- Finds the line of a problem.
 
 > [!WARNING]
 > Adapters are experimental and can change in a minor release.
@@ -53,7 +57,7 @@ Gets `{ document, options }` and returns `schemas`, `operations` and `meta`, eac
 :::
 
 :::field{name="read" type="(text: string) => unknown"}
-Turns the text into data, for a format that is not YAML or JSON, such as GraphQL. Kubb then follows no `$ref` to another file and finds no line.
+Turns the text into data, for a format that is not YAML or JSON, such as GraphQL. Kubb then follows no `$ref` to another file, and finds no line.
 :::
 
 :::field{name="upgrade" type="(value: Record<string, unknown>) => PossiblePromise<TDocument>"}
@@ -61,11 +65,15 @@ Turns an older version of the spec into the one `parse` reads.
 :::
 
 :::field{name="setup" type="(options: TOptions) => { options: TResolvedOptions } | void"}
-Resolves the user's options, which also take a `macros` option that Kubb adds. Returns the options `parse` gets as `{ options }`, and Kubb merges them onto the user's options. Without a return, `parse` gets the user's options.
+Resolves the user's options, which also take a `macros` option that Kubb adds.
+
+- Return `{ options }`, and `parse` gets them merged onto the user's options.
+- Return nothing, and `parse` gets the user's options.
+
 :::
 
 :::field{name="validate" type="(context: { document, options, throwOnError? }) => Promise<void>"}
-Checks the document for [`kubb validate`](/docs/6.x/reference/commands/validate). Throws on a problem when `throwOnError` is set. Without `validate`, the command only checks that the spec parses and `match` accepts it.
+Checks the document for [`kubb validate`](/docs/6.x/reference/commands/validate), and throws on a problem when `throwOnError` is set. Without it, the command only checks that the spec parses and `match` accepts it.
 :::
 
 ::
@@ -74,14 +82,21 @@ Checks the document for [`kubb validate`](/docs/6.x/reference/commands/validate)
 
 `document.value` is the whole spec. Two methods read parts of it:
 
-| Method             | Returns                                                                                                                                                                                                                  |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `entries(pointer)` | The items of a map as `{ key, name, value, pointer }`, with every `$ref` followed. Empty without that map.                                                                                                               |
-| `resolve(ref)`     | The target of a `#/...` ref as `{ name, value, pointer }`. A ref without a target reports [`KUBB_REF_NOT_FOUND`](/docs/6.x/reference/diagnostics#kubb-ref-not-found) and returns `undefined`, or throws outside a build. |
+::field-group
+
+:::field{name="entries" type="(pointer) => Array<{ key, name, value, pointer }>"}
+The items of a map, with every `$ref` followed. Empty without that map. An item whose `$ref` has no target is left out, and reported as in `resolve`.
+:::
+
+:::field{name="resolve" type="(ref) => { name, value, pointer } | undefined"}
+The target of a `#/...` ref. A ref without a target reports [`KUBB_REF_NOT_FOUND`](/docs/6.x/reference/diagnostics#kubb-ref-not-found) and returns `undefined`. Outside a build, it throws.
+:::
+
+::
 
 ### Options {#options}
 
-Pass the types of the options and the spec through `AdapterType`: the name, the user's options, the resolved options, and the spec. `parse` then gets typed `options` and `document`.
+`AdapterType` takes the name, the user's options, the resolved options, and the spec. `parse` then gets typed `options` and `document`.
 
 ```typescript [adapterEvents.ts]
 import { ast, defineExtension, type AdapterType } from 'kubb/kit'
@@ -119,24 +134,52 @@ export default defineConfig({
 
 `adapterEvents()` returns an `Adapter`, an object with these members. For input that is not a file or URL, such as a database, write that object yourself.
 
-| Member     | Type                                                                                           | Required | Purpose                                                                                                                                                                                         |
-| ---------- | ---------------------------------------------------------------------------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `name`     | `string`                                                                                       | Yes      | Unique name, such as `'events'`.                                                                                                                                                                |
-| `options`  | `TOptions`                                                                                     | Yes      | The user's options, before defaults. Use `{}` without options.                                                                                                                                  |
-| `parse`    | `(source: AdapterSource, options?: { signal? }) => MaybePromise<{ node, document, sources? }>` | Yes      | Returns the AST `node`, the `document`, and the `sources` read. Throw a clear message on invalid input.                                                                                         |
-| `validate` | `(input: string, options?: { throwOnError?; root? }) => Promise<void>`                         | Yes      | Validates the document at a path or URL. Throws on invalid input when [`kubb validate`](/docs/6.x/reference/commands/validate) passes `throwOnError: true`. `root` works as in `AdapterSource`. |
-| `settle`   | `() => Promise<void>`                                                                          | No       | Awaits work `parse` left running, such as worker validation, before Kubb reports the build as done. A rejection fails the build.                                                                |
-| `locate`   | `(source: string, location: DiagnosticLocation) => { start; end } \| undefined`                | No       | Finds a diagnostic for a CLI code frame, as zero-based UTF-16 offsets, `end` exclusive.                                                                                                         |
-| `macros`   | `ReadonlyArray<Macro>`                                                                         | No       | [Macros](/docs/6.x/how-to/customize#macros) Kubb runs on the parsed `node`, before any plugin reads it. Return the user's `macros` option here, and do not apply it in `parse`.                 |
+::field-group
+
+:::field{name="name" type="string" required}
+Unique name, such as `'events'`.
+:::
+
+:::field{name="meta" type="ExtensionMeta" required}
+The [`meta`](/docs/6.x/reference/kit/extensions#meta), with the same `name`. Without `meta.name`, the build fails with [`KUBB_INVALID_PLUGIN_OPTIONS`](/docs/6.x/reference/diagnostics#kubb-invalid-plugin-options).
+:::
+
+:::field{name="options" type="TOptions" required}
+The user's options, before defaults, or `{}`.
+:::
+
+:::field{name="parse" type="(source: AdapterSource, options?: { signal? }) => PossiblePromise<{ node, document, sources? }>" required}
+Returns the AST `node`, the source `document` or `null`, and the `sources` it read. Throw a clear message on invalid input.
+:::
+
+:::field{name="validate" type="(input: string, options?: { throwOnError?; root? }) => Promise<void>" required}
+Validates the document at a path or URL. [`kubb validate`](/docs/6.x/reference/commands/validate) passes `throwOnError: true`: throw on invalid input then. `root` works as in `AdapterSource`.
+:::
+
+:::field{name="settle" type="() => Promise<void>"}
+Waits for work that `parse` left running, such as validation in a worker, before Kubb reports the build as done. A rejection fails the build.
+:::
+
+:::field{name="locate" type="(source: string, location: DiagnosticLocation) => { start; end } | undefined"}
+Finds a diagnostic for a CLI code frame, as zero-based UTF-16 offsets, `end` exclusive.
+:::
+
+:::field{name="macros" type="ReadonlyArray<Macro>"}
+[Macros](/docs/6.x/how-to/customize#macros) Kubb runs on the parsed `node`, before any plugin reads it. Return the user's `macros` option here, and do not apply it in `parse`.
+:::
+
+::
 
 `AdapterSource` is one of these:
 
-- `{ type: 'path'; path; root? }`: a file or URL. With `root`, the folder of a git checkout, refuse a `$ref` to a local file outside it.
-- `{ type: 'data'; data; root? }`: an inline spec, where relative `$ref`s resolve from `root`.
+| Source                          | Holds          | `root`                                                                   |
+| ------------------------------- | -------------- | ------------------------------------------------------------------------ |
+| `{ type: 'path'; path; root? }` | A file or URL  | The folder of a git checkout. Refuse a `$ref` to a local file outside it |
+| `{ type: 'data'; data; root? }` | An inline spec | The folder that relative `$ref`s resolve from                            |
 
 ## Test an adapter {#test-an-adapter}
 
-Two helpers test the `node` that calling the adapter's `parse` returns. A build runs neither.
+Two helpers test the `node` that `parse` returns. A build runs neither.
 
 ```typescript [adapterEvents.test.ts]
 import { assertTree, snapshotTree } from 'kubb/kit'
@@ -151,14 +194,14 @@ it('keeps the tree of the spec', async () => {
 })
 ```
 
-`assertTree` throws [`KUBB_INVALID_TREE`](/docs/6.x/reference/diagnostics#kubb-invalid-tree) with the first 20 problems when the tree breaks a rule:
+`assertTree` throws [`KUBB_INVALID_TREE`](/docs/6.x/reference/diagnostics#kubb-invalid-tree), with the first 20 problems, when the tree breaks a rule:
 
 - Every schema in `schemas` has a `name`, used once.
 - Every ref points at a schema in `schemas`.
 - An operation has each parameter once per location, and each response status once.
 - The tree is plain data without loops. Dates are allowed.
 
-`snapshotTree` returns a short plain object with `meta`, `schemas` and `operations`. This is the `schemas` part for a `Tree` that references itself, as YAML:
+`snapshotTree` returns a short plain object with `meta`, `schemas` and `operations`. A `Tree` that references itself gives this, as YAML:
 
 ```yaml
 schemas:
@@ -172,9 +215,24 @@ schemas:
           - $Tree
 ```
 
-- `$Tree` is a ref to `Tree`, and `parent?` is an optional property. A `?` in a name is written as `\?`, and a `\` as `\\`.
-- Left out: values that follow from the schema type or the property, each `kind` and `pointer`, the schema a ref embeds, and empty `parameters`, `content`, `tags` and `keysToOmit`.
-- Not visible in a snapshot: a missing schema `name` that its property implies, and the order of properties.
+- `$Tree` is a ref to `Tree`.
+- `parent?` is an optional property. A `?` in a name is written as `\?`, and a `\` as `\\`.
+
+::accordion
+
+:::accordion-item{label="What does a snapshot leave out?"}
+
+- Values that follow from the schema type or the property.
+- Each `kind` and `pointer`, and the schema a ref embeds.
+- Empty `parameters`, `content`, `tags` and `keysToOmit`.
+
+:::
+
+:::accordion-item{label="Which differences does a snapshot not show?"}
+A missing schema `name` that its property implies, and the order of properties.
+:::
+
+::
 
 ## Adapter naming {#adapter-naming}
 

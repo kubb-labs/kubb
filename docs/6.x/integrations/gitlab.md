@@ -21,11 +21,16 @@ GitLab CI runs your `kubb.config.ts` on each merge request, with or without Kubb
 
 ## With Kubb Studio
 
-A GitLab job runs `kubb studio build` on each merge request and protected branch, and needs the [prerequisites](https://kubb.studio/docs/builds/publish-from-ci#prerequisites) and a committed npm lockfile. [CI builds](https://kubb.studio/docs/builds/publish-from-ci#install-the-build) covers review and install.
+A GitLab job runs `kubb studio build` on each merge request and protected branch. It needs:
+
+- The [prerequisites](https://kubb.studio/docs/builds/publish-from-ci#prerequisites) of a CI build.
+- A committed npm lockfile.
+
+[CI builds](https://kubb.studio/docs/builds/publish-from-ci#install-the-build) covers review and install.
 
 ### Add the job
 
-1. In Kubb Studio, create a token for the project under **Settings › Integrations › CI**.
+1. In Kubb Studio, create a token for the project under **Settings › Organization › Integrations › CI**.
 2. In GitLab, store it under **Settings › CI/CD › Variables** as `KUBB_TOKEN`, masked and **Protected**.
 3. Add the job:
 
@@ -41,22 +46,35 @@ kubb-build:
     - if: $CI_COMMIT_BRANCH && $CI_COMMIT_REF_PROTECTED == "true" && $KUBB_TOKEN
 ```
 
-The second rule builds protected branches such as `main`, so merge requests have a build to compare with. Unprotected branches and forks get no `KUBB_TOKEN` and skip the job. Each GitLab and Studio project pair needs its own token.
-
-> [!IMPORTANT]
-> Merge request pipelines get no protected variables by default. In GitLab 18.1 or later, select **Allow merge request pipelines to access protected variables and runners** under **Settings › CI/CD › Variables**. The pipeline then gets `KUBB_TOKEN` when both branches are protected in one project and its user can merge into the target ([details](https://docs.gitlab.com/ci/pipelines/merge_request_pipelines/#control-access-to-protected-variables-and-runners)).
-
-> [!WARNING]
-> A merge request build is a [release](https://kubb.studio/docs/builds/publish-from-ci#build-versions) that becomes `latest`, and fails unless its version beats the last release. For a preview, pass a higher prerelease, such as `--package-version 1.2.1-mr.$CI_MERGE_REQUEST_IID.$CI_PIPELINE_IID`.
+- The second rule builds protected branches such as `main`, so merge requests have a build to compare with.
+- Unprotected branches and forks get no `KUBB_TOKEN` and skip the job.
+- Each GitLab and Studio project pair needs its own token.
 
 > [!WARNING]
 > Kubb names a branch build after its GitLab slug, so `release/1.0` and `release-1.0` share a build. Keep protected branch slugs distinct.
+
+### Give merge requests the token
+
+Merge request pipelines get no protected variables by default. In GitLab 18.1 or later, select **Allow merge request pipelines to access protected variables and runners** under **Settings › CI/CD › Variables**.
+
+> [!IMPORTANT]
+> The pipeline then gets `KUBB_TOKEN` under [two conditions](https://docs.gitlab.com/ci/pipelines/merge_request_pipelines/#control-access-to-protected-variables-and-runners):
+>
+> - Both branches are protected, in one project.
+> - The user who runs it can merge into the target branch.
+
+### Choose the version
+
+> [!WARNING]
+> A merge request build is a [release](https://kubb.studio/docs/builds/publish-from-ci#build-versions) that becomes `latest`, and fails unless its version beats the last release.
+
+For a preview, pass a higher prerelease, such as `--package-version 1.2.1-mr.$CI_MERGE_REQUEST_IID.$CI_PIPELINE_IID`.
 
 ### Post a merge request note
 
 The job can keep one note per merge request with the install command and changed files.
 
-1. Create a project access token with the `api` scope (which `CI_JOB_TOKEN` lacks), the Reporter role, and an expiry date.
+1. Create a project access token with the `api` scope, the Reporter role, and an expiry date. `CI_JOB_TOKEN` lacks that scope.
 2. Store it as `GITLAB_API_TOKEN`, masked and **Protected**.
 3. Save the build result and run the script:
 
@@ -128,6 +146,10 @@ kubb-check:
     - git add src/gen && git diff --cached --exit-code --stat
 ```
 
-The last command fails when the committed files differ from the new output, and lists them. Replace `src/gen` with your `output.path`. When the job fails, run `npx kubb generate` and commit the result.
+The last command fails when the committed files differ from the new output, and lists them.
 
-If you do not commit the generated files, replace that command with your own build, such as `npm run build`. [Check generated code in CI](/docs/6.x/how-to/recipes#check-generated-code-in-ci) covers `shared.path`, formatters, and linters.
+- Replace `src/gen` with your `output.path`.
+- When the job fails, run `npx kubb generate` and commit the result.
+- If you do not commit the generated files, replace that command with your own build, such as `npm run build`.
+
+[Check generated code in CI](/docs/6.x/how-to/recipes#check-generated-code-in-ci) covers `shared.path`, formatters, and linters.

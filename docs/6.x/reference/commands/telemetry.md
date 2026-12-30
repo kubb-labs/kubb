@@ -19,30 +19,34 @@ navigation:
 kubb telemetry [action]
 ```
 
-## Arguments
+## Actions
 
-| Argument   | What it does                                                    |
-| ---------- | --------------------------------------------------------------- |
-| `[action]` | `status`, `enable`, or `disable`. Without it, `status` is used. |
+Without an action, `kubb telemetry` runs `status`.
+
+| Action    | What it does        |
+| --------- | ------------------- |
+| `status`  | Shows the setting   |
+| `enable`  | Turns telemetry on  |
+| `disable` | Turns telemetry off |
 
 ## Examples
 
 ```shell [Terminal]
 kubb telemetry status
 kubb telemetry disable
-kubb telemetry enable
 ```
 
 ## Where the setting is stored
 
-The setting is one file per machine, `~/.kubb/telemetry.json`, or `telemetry.json` in `KUBB_HOME`. It applies to every project on the machine.
+The setting is one file per machine, `~/.kubb/telemetry.json`, or `telemetry.json` in `KUBB_HOME`.
 
-`DO_NOT_TRACK` and `KUBB_DISABLE_TELEMETRY` win over the stored setting: with one of them set, Kubb sends nothing after `kubb telemetry enable` too.
+> [!NOTE]
+> `DO_NOT_TRACK` and `KUBB_DISABLE_TELEMETRY` win over the stored setting. With one of them set, Kubb sends nothing, even after `kubb telemetry enable`.
 
 ## Exit codes
 
-| Code | Meaning                                          |
-| ---- | ------------------------------------------------ |
-| `0`  | The setting was shown or saved.                  |
-| `1`  | The setting could not be saved.                  |
-| `2`  | The action is not `status`, `enable`, `disable`. |
+| Code | When                                               |
+| ---- | -------------------------------------------------- |
+| `0`  | The setting was shown or saved                     |
+| `1`  | The setting could not be saved                     |
+| `2`  | The action is not `status`, `enable`, or `disable` |

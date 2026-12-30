@@ -28,7 +28,7 @@ An assistant that reads the current docs writes a `kubb.config.ts` for Kubb v6.
 
 ### Set up Context7
 
-Run the setup, pick your assistant, and choose MCP or the docs skill:
+Run the setup, choose the MCP server or the CLI with a docs skill, and pick your assistant:
 
 ```shell [Terminal]
 npx ctx7 setup

@@ -13,46 +13,48 @@ navigation:
 
 # kubb studio
 
-`kubb studio` connects a project to [Kubb Studio](https://kubb.studio) as a runner and publishes builds. The CLI generates locally and sends Studio progress, file paths, and what the [permissions](#permissions) allow. See [Connect a project to Kubb Studio](https://kubb.studio/docs/runners/connect-a-project) for a walkthrough.
+`kubb studio` connects a project to [Kubb Studio](https://kubb.studio) as a runner, and publishes builds.
+
+- Kubb generates on your machine.
+- Studio gets the progress, the file paths, the plugins and options of your config, and what the [permissions](#permissions) allow.
 
 ```shell [Usage]
 kubb studio [action] [options]
 ```
 
+> [!TIP]
+> New to Kubb Studio? Follow [Connect a project to Kubb Studio](https://kubb.studio/docs/runners/connect-a-project).
+
 ## Actions
 
 Without an action, `kubb studio` runs `run`.
 
-| Action        | What it does                                                                                       |
-| ------------- | -------------------------------------------------------------------------------------------------- |
-| `start`       | Pairs when needed, then connects in the [background](#background-connection), like `docker start`. |
-| `run`         | Like `start`, but stays in the terminal, like `docker run`.                                        |
-| `stop`        | Stops the background worker and keeps its pairing.                                                 |
-| `pair`        | Pairs again without connecting. Saved permissions carry over only for the same runner and URL.     |
-| `unpair`      | Stops the worker and forgets this project's token.                                                 |
-| `list`        | Lists every paired project on this machine.                                                        |
-| `permissions` | Changes saved permissions without pairing again. Needs an interactive terminal.                    |
-| `build`       | Generates, packs, and uploads a [build](#build), then exits.                                       |
-| `push`        | Sends an OpenAPI spec to a connected runner, which saves it and generates. See [Push](#push).      |
-
-## Options
-
-`start`, `run`, and `pair` take the connection and permission flags. `build` and `push` take `--config`, `--url`, `--log-level`, and their own flags. The other actions take none.
+| Action        | What it does                                                              | Flags                                                     |
+| ------------- | ------------------------------------------------------------------------- | --------------------------------------------------------- |
+| `start`       | Pairs if needed, and connects in the [background](#background-connection) | [Connection](#connection) and [permissions](#permissions) |
+| `run`         | Does the same, but stays in the terminal                                  | [Connection](#connection) and [permissions](#permissions) |
+| `stop`        | Stops the background worker, and keeps its pairing                        | None                                                      |
+| `pair`        | Pairs again, without connecting                                           | `--url`, `--no-open`, `--log-level`                       |
+| `unpair`      | Stops the worker, and forgets the project's token                         | None                                                      |
+| `list`        | Lists every paired project on this machine                                | None                                                      |
+| `permissions` | Changes the saved permissions, in an interactive terminal                 | None                                                      |
+| `build`       | Generates, packs, and uploads a build                                     | [Build](#build), `--config`, `--url`, `--log-level`       |
+| `push`        | Sends a spec to a connected runner                                        | [Push](#push), `--config`, `--url`, `--log-level`         |
 
 ### Connection
 
-| Flag                        | Default                                                        | What it does                                                         |
-| --------------------------- | -------------------------------------------------------------- | -------------------------------------------------------------------- |
-| `--attach`, `-a`            |                                                                | `start` only. Stays in this terminal.                                |
-| `--detach`, `-d`            |                                                                | `run` only. Starts the background worker.                            |
-| `--config`, `-c <path>`     |                                                                | Config file path, such as `./kubb.staging.ts`                        |
-| `--url <url>`               | The Studio the project paired with, else `https://kubb.studio` | Plain `http://` works only for `localhost`, `127.0.0.1`, or `[::1]`. |
-| `--no-open`                 |                                                                | Skips opening the approval page.                                     |
-| `--log-level`, `-l <level>` | `info`                                                         | `silent`, `info`, or `verbose`                                       |
+| Flag                        | Default                                     | What it does                                                                 |
+| --------------------------- | ------------------------------------------- | ---------------------------------------------------------------------------- |
+| `--attach`, `-a`            |                                             | `start` only: stays in this terminal                                         |
+| `--detach`, `-d`            |                                             | `run` only: starts the background worker                                     |
+| `--config`, `-c <path>`     |                                             | Config file, such as `./kubb.staging.ts`                                     |
+| `--url <url>`               | The paired Studio, or `https://kubb.studio` | Studio address. `http://` works only on `localhost`, `127.0.0.1`, or `[::1]` |
+| `--no-open`                 |                                             | Does not open the approval page                                              |
+| `--log-level`, `-l <level>` | `info`                                      | `silent`, `info`, or `verbose`                                               |
 
 ### Permissions {#permissions}
 
-Each `--allow-*` flag grants one permission and is off by default. [Permissions](https://kubb.studio/docs/runners/permissions) lists every flag and how to turn one off.
+Each `--allow-*` flag grants one permission. All of them are off by default. See the [list of permissions](https://kubb.studio/docs/runners/permissions).
 
 ## Examples
 
@@ -63,160 +65,243 @@ KUBB_TOKEN=<api-key> kubb studio push ./openapi.yaml --runner <runner>
 
 ## Pairing
 
-When the project has no pairing, `start` shows a pairing code and opens the approval page in Studio. Approve the code before it expires. The CLI copies it with `pbcopy`, `clip.exe`, `xclip`, or `wl-copy` when one is available, then asks which permissions to grant and connects.
+The first `start` in a project pairs it:
 
-- Permission prompts start unchecked, and the answers are saved per project folder.
-- Each run logs its time, command, requester, and result.
-- In an attached session, `b` moves the connection to the background worker.
-- In CI, the CLI refuses a browser pairing and needs stored credentials, a [pairing code](#pair-with-a-code), or [`build`](#build).
+1. The CLI shows a pairing code, copies it when it can, and opens the approval page.
+2. You approve the code in Studio before it expires.
+3. The CLI asks which permissions to grant, saves your answers for this folder, and connects.
+
+- In the terminal, press :kbd{value="B"} to move the connection to the background.
+- `pair` keeps the saved permissions only for the same runner and URL.
+- CI has no browser pairing. Use a [pairing code](#pair-with-a-code) or [`build`](#build).
 
 ### Pair with a code {#pair-with-a-code}
 
-A runner that an MCP client starts pairs without a person approving it. The [`kubb_start_runner`](https://kubb.studio/docs/ai/claude#tools) MCP tool returns a one-time code and this command:
+An MCP client pairs a runner without the approval page. The [`kubb_start_runner`](https://kubb.studio/docs/integrations/mcp#tools) MCP tool returns a code and this command:
 
 ```shell [Terminal]
 KUBB_STUDIO_PAIRING_CODE=kubb_pair_... npx kubb studio start --allow-write --allow-read --allow-read-input --allow-config-edit --allow-add --allow-remove --allow-update --allow-input-edit --no-open --url https://kubb.studio
 ```
 
-- `start` and `pair` read the code from `KUBB_STUDIO_PAIRING_CODE`, which keeps it out of the process list. The CLI never logs it.
-- A code works once and lasts 5 minutes. The CLI never resends it, even after a refusal.
-- No browser opens and no prompt asks. Only flags grant permissions. `--allow-write` alone can generate. The rest let the MCP client read the output and edit `kubb.config.ts` and its extensions. An install or update runs the package manager, install scripts included.
-- The token lasts an hour. The CLI refreshes it at a random point between 70 and 85 percent of that time.
-- Pairing again from the same person, MCP client, and project folder gets the same runner and a new token.
-- Once the worker starts, the CLI prints the runner ID for `kubb_generate`.
+- A code works once, for 5 minutes.
+- `start`, `run`, and `pair` read it from the environment variable, which keeps it out of the process list.
+- The CLI asks nothing, so only flags grant permissions. `--allow-write` is enough to generate.
+- The CLI prints the runner ID for the `kubb_generate` tool, and renews the token by itself.
 
-When Studio refuses the code, or later rejects the token, the CLI prints [`KUBB_STUDIO_REFUSED`](/docs/6.x/reference/diagnostics#kubb-studio-refused), forgets any token, and exits with code `1`:
+> [!WARNING]
+> `--allow-add` and `--allow-update` run your package manager, install scripts included.
 
-| Studio answers                   | Why                                                          | Fix                                                  |
-| -------------------------------- | ------------------------------------------------------------ | ---------------------------------------------------- |
-| `invalid_grant`, `expired_token` | The code is unknown, used, revoked, or older than 5 minutes. | Ask the MCP client for a new code.                   |
-| `access_denied`                  | The plan reached its MCP runner limit.                       | Remove an MCP runner in Studio, or upgrade the plan. |
+A refused code or token gives [`KUBB_STUDIO_REFUSED`](/docs/6.x/reference/diagnostics#kubb-studio-refused) and exit code `1`:
+
+| Studio answers                   | Why                                        | Fix                                                 |
+| -------------------------------- | ------------------------------------------ | --------------------------------------------------- |
+| `invalid_grant`, `expired_token` | The code is unknown, used, revoked, or old | Ask the MCP client for a new code                   |
+| `access_denied`                  | The plan reached its MCP runner limit      | Remove an MCP runner in Studio, or upgrade the plan |
 
 ## Background connection {#background-connection}
 
-Run `start` and `stop` inside the project folder. `start` prints the worker log path and returns while the worker connects. A worker is `starting`, `connected`, `reconnecting`, `authentication required`, or `stopped`. One worker owns a project, so stop it before `run`.
+`start` returns while the worker connects, and prints the path of the worker log. Run `start` and `stop` in the project folder.
 
-- The worker survives a closed terminal and retries temporary failures. Restart it after a crash or reboot.
-- At `authentication required`, run `kubb studio pair`, then `kubb studio start`.
-- To change the URL or config, or add permissions, restart the worker with new flags. Flags only add: to remove a permission, run `kubb studio permissions`, then restart without its flag.
-- The worker listens on a loopback port derived from the project folder. When that port is taken, set [`KUBB_STUDIO_CONTROL_PORT`](/docs/6.x/reference/commands#environment-variables).
-- Studio can stop a runner from the runner page, the `kubb_stop_runner` MCP tool, or `POST /api/runners/{id}/stop`. The runner keeps its pairing. This needs Kubb 5.34.0 or later.
+| To                                    | Do this                                                                              |
+| ------------------------------------- | ------------------------------------------------------------------------------------ |
+| Use `run`                             | Stop the worker first. A project has one connection.                                 |
+| Change the URL or config              | Restart the worker with the new flags                                                |
+| Add a permission                      | Restart the worker with its flag                                                     |
+| Remove a permission                   | Run `kubb studio permissions`, then restart without its flag                         |
+| Fix `authentication required`         | Run `kubb studio pair`, then `kubb studio start`                                     |
+| Connect again after a crash or reboot | Run `kubb studio start`                                                              |
+| Use another local port                | Set [`KUBB_STUDIO_CONTROL_PORT`](/docs/6.x/reference/commands#environment-variables) |
 
-`kubb studio list` shows one row per paired project, from any folder:
+- The worker survives a closed terminal, and retries temporary failures.
+- The CLI logs the time, command, requester, and result of each run.
+- A runner that you stop in Studio keeps its pairing.
+
+`kubb studio list` works from any folder. A `-` marks an unknown value:
 
 ```text [Output]
-PROJECT          RUNNER    ORG   STUDIO                   WORKER     PID    UPTIME
-~/code/petstore  runner-1  acme  https://studio.kubb.dev  connected  48213  2h 14m
+PROJECT          RUNNER    ORG   STUDIO               WORKER     PID    UPTIME
+~/code/petstore  runner-1  acme  https://kubb.studio  connected  48213  2h 14m
 ```
 
-A `-` marks an unknown value, such as the folder of a project paired before Kubb 5.35.0 without saved permissions.
+The worker is `starting`, `connected`, `reconnecting`, `authentication required`, or `stopped`.
 
 ## Build {#build}
 
-`build` generates like `kubb generate`, runs the formatter, the linter, and `output.postGenerate`, then uploads the package and exits. It signs in with the project's CI token in `KUBB_TOKEN`, locally too, and the build goes to that project. [Publish Kubb Studio builds from CI](https://kubb.studio/docs/builds/publish-from-ci) covers the setup.
+`build` generates, runs the formatter, the linter, and `output.postGenerate`, then uploads the package. [Publish builds from CI](https://kubb.studio/docs/builds/publish-from-ci) covers the setup.
 
 > [!IMPORTANT]
-> `build` compiles the package with `@kubb/build`. Add it with `npm i -D @kubb/build`, at the same version as `kubb`.
+> A build needs:
+>
+> - The project's CI token in `KUBB_TOKEN`, also on your machine.
+> - `@kubb/build` at the same version as `kubb`: `npm i -D @kubb/build`.
 
-| Flag                          | Default  | What it does                                                                                                             |
-| ----------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `--id <id>`                   | Detected | Stable [CI runner identity](#ci-runner-identity)                                                                         |
-| `--base-id <id>`              | Detected | Another CI runner's `--id` to also compare with, such as the base branch's                                               |
-| `--package-version <version>` |          | Exact version. It must be valid semver, new, and higher than the last release. A prerelease such as `2.0.0-beta.1` works |
-| `--bump <part>`               |          | `patch`, `minor`, or `major`: raises the last release                                                                    |
-| `--json`                      | `false`  | Prints the [result](#build-output) as one JSON object                                                                    |
+| Flag                          | Default  | What it does                                                             |
+| ----------------------------- | -------- | ------------------------------------------------------------------------ |
+| `--id <id>`                   | Detected | Stable [CI runner identity](#ci-runner-identity)                         |
+| `--base-id <id>`              | Detected | The `--id` of another CI runner to compare with, such as the base branch |
+| `--package-version <version>` |          | Exact version, new and higher than the last release                      |
+| `--bump <part>`               |          | Raises the last release: `patch`, `minor`, or `major`                    |
+| `--json`                      | `false`  | Prints the [result](#build-output) as JSON                               |
 
-Studio names the package after the project. Tarballs over 50 MB are refused. The version is the first of:
+### Package version {#package-version}
+
+Studio names the package after the project, and takes the first version it finds:
 
 1. `--package-version`.
 2. `--bump`.
-3. `version` in the nearest `package.json` at or above the config's folder. A project with date versions ignores it. When that version exists, the build fails.
+3. `version` in the nearest `package.json` at or above the config's folder. A project with date versions skips it.
 4. A patch bump of the last release, or the next date version.
 
-A pull request build gets a prerelease such as `1.0.29-pr.42.186` instead. When Studio refuses the version, such as `--bump` with date versions, `build` exits with its message.
+| Build                                     | Version                                          | Expires      |
+| ----------------------------------------- | ------------------------------------------------ | ------------ |
+| Release                                   | From the list above                              | Never        |
+| Prerelease                                | From `--package-version`, such as `2.0.0-beta.1` | After 7 days |
+| Pull request on GitHub Actions            | Always a prerelease, such as `1.0.29-pr.42.186`  | After 7 days |
+| Pull or merge request on another provider | A release, unless you pass a prerelease          | As above     |
+
+`build` fails when the version exists, is not higher than the last release, or when the tarball is over 50 MB.
 
 ### Build output {#build-output}
 
-`--json` prints `id`, `name`, `version`, `integrity`, `url`, `buildIdUrl`, `expiresAt`, and `runnerUrl`. `url` installs the latest release, or a pull request preview's own version, and `buildIdUrl` this build. Installing needs a separate `registry` API key.
+`--json` prints one object. Installing a build needs an [npm token](https://kubb.studio/docs/integrations/tokens).
 
-| Optional field     | Holds                                                                                                                                                                                                                                        |
-| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `versionUrl`       | The install URL of this version, when the build has a name and a version.                                                                                                                                                                    |
-| `number`, `webUrl` | The build number and its Studio page, shown in the summary when Studio sends them.                                                                                                                                                           |
-| `changes`          | The comparison with the previous build on the same pull request or branch: the `base` build and the paths in `added`, `modified`, and `deleted`.                                                                                             |
-| `branchChanges`    | The same, against the latest build of the `--base-id` runner, or of the pull or merge request's base branch. `branch` names that runner. `baseFound` is `false` when it does not exist yet, and `true` when it has no build of this package. |
+::collapsible{name="the fields of --json"}
 
-A failed run prints `{ "status": "failed", "diagnostics": [...] }` with each diagnostic's `code`, `severity`, `message`, `location`, `help`, and `docsUrl`, and exits with `1`.
+:::field-group
+
+::::field{name="id, name, version, integrity" type="string"}
+The build and its package.
+::::
+
+::::field{name="url" type="string"}
+Installs the latest release, or for a pull request preview, that version.
+::::
+
+::::field{name="buildIdUrl" type="string"}
+Installs this build.
+::::
+
+::::field{name="versionUrl" type="string"}
+Installs this version, when the build has a name and a version.
+::::
+
+::::field{name="expiresAt" type="string"}
+`9999-12-31T00:00:00.000Z` for a release, which never expires.
+::::
+
+::::field{name="runnerUrl, number, webUrl"}
+The runner page, the build number, and the build page. Studio can leave out the last two.
+::::
+
+::::field{name="changes" type="object"}
+The comparison with the previous build of the same pull request or branch: `base`, and the paths in `added`, `modified`, and `deleted`.
+::::
+
+::::field{name="branchChanges" type="object"}
+The same, against the `--base-id` runner or the base branch. `branch` names that runner. `baseFound` is `false` when it does not exist yet.
+::::
+
+:::
+
+::
+
+A failed run prints `{ "status": "failed", "diagnostics": [...] }`. Each diagnostic has a `code`, `severity`, and `message`, and can have a `title`, `cause`, `location`, `help`, and `docsUrl`. `push --json` does the same.
 
 ### CI runner identity {#ci-runner-identity}
 
-| Where                         | `--id`                                                        | `--base-id`                   |
-| ----------------------------- | ------------------------------------------------------------- | ----------------------------- |
-| GitHub Actions, GitLab CI     | Detected: one runner per branch and per pull or merge request | Detected                      |
-| Bitbucket Pipelines, CircleCI | Detected                                                      | Pass it                       |
-| Other CI providers            | Pass a stable one per branch or pull request                  | Pass the base branch's `--id` |
-| Outside CI                    | One per machine and config folder, named after both           | Pass it                       |
+The identity decides which builds Studio compares.
 
-- `--id` turns off `--base-id` detection, so pass both to get `branchChanges`.
-- A GitLab merge request build records the source branch's head commit.
-- A CI runner stays in the project it first built. A token for another project with the same `--id` fails with 409.
+| Where                         | `--id`                                             | `--base-id`                   |
+| ----------------------------- | -------------------------------------------------- | ----------------------------- |
+| GitHub Actions, GitLab CI     | Detected, one per branch and pull or merge request | Detected                      |
+| Bitbucket Pipelines, CircleCI | Detected                                           | Pass it                       |
+| Other CI providers            | Pass a stable one per branch or pull request       | Pass the base branch's `--id` |
+| Outside CI                    | One per machine and config folder                  | Pass it                       |
+
+- With your own `--id`, also pass `--base-id`, or the result has no `branchChanges`.
+- A CI runner stays in the project it first built. The token of another project fails with 409.
 
 ## Push {#push}
 
-`push [spec]` sends a spec file to a connected runner, which saves it, points its `kubb.config.ts` at it, and generates. Without a path, it sends the config's `input` file. Studio stores nothing.
+`push [spec]` sends a spec file to a connected runner. The runner saves it, points its `kubb.config.ts` at it, and generates. Without a path, it sends the `input` file of your config.
 
 > [!CAUTION]
-> A push overwrites the runner's spec file and the `input` line of its `kubb.config.ts`. The file is `openapi.yaml`, or `openapi.json` for JSON. A named entry, or an index above 0, writes `openapi-<entry>.yaml` or `.json`.
+> A push overwrites two things on the runner:
+>
+> - The spec file: `openapi.yaml` or `openapi.json`. A named entry, or an index above 0, writes `openapi-<entry>.yaml` or `.json`.
+> - The `input` line of `kubb.config.ts`.
 
-| Flag                | Default            | What it does                                                                 |
-| ------------------- | ------------------ | ---------------------------------------------------------------------------- |
-| `--runner <runner>` | `KUBB_RUNNER_ID`   | The runner that takes the spec, by ID or by slug such as `perky-rules-tease` |
-| `--entry <name>`    | The runner's first | The `defineConfig` entry to change and run, by name or index                 |
-| `--json`            | `false`            | Prints `id`, `status`, `queuePosition`, and `runnerUrl` as one JSON object   |
+| Flag                | Default            | What it does                                            |
+| ------------------- | ------------------ | ------------------------------------------------------- |
+| `--runner <runner>` | `KUBB_RUNNER_ID`   | Runner ID, or a slug such as `perky-rules-tease`        |
+| `--entry <name>`    | The runner's first | Name or index of the `defineConfig` entry to run        |
+| `--json`            | `false`            | Prints `id`, `status`, `queuePosition`, and `runnerUrl` |
 
-- `KUBB_TOKEN` must hold an organization `api` key with `runner:push`. A CI key does not work.
-- A CLI runner needs `--allow-input-edit`, and a Docker runner `KUBB_RUNNER_ALLOW_INPUT_EDIT=true`. A managed runner allows it already. Other runners fail with status 409, and an offline runner with 503.
-- Studio accepts only a file, not a URL or git repository.
-- `push` exits once the run is queued. A busy Docker or CLI runner saves the spec, and `push` retries the run for up to 5 minutes.
+A push needs:
+
+- An organization `api` key with `runner:push` in `KUBB_TOKEN`. A CI key does not work.
+- A runner that allows it: `--allow-input-edit` for the CLI, `KUBB_RUNNER_ALLOW_INPUT_EDIT=true` for Docker. A managed runner always does.
+- A file of up to 2 MB, not a URL or a git repository.
+
+| Status | The runner                                  |
+| ------ | ------------------------------------------- |
+| `404`  | Does not exist, or belongs to an MCP client |
+| `409`  | Does not allow a push                       |
+| `503`  | Is offline                                  |
+
+`push` exits once the run is queued. When the runner is busy, it retries for up to 5 minutes.
 
 ## Plugins in Studio {#plugins-in-studio}
 
-Studio builds its plugin list and option forms from [extension manifests](/docs/6.x/reference/kit/manifest). A third-party plugin needs no registry entry: install it, with a manifest that has `kind: "plugin"`, then reconnect.
+Studio reads its plugin list and option forms from [extension manifests](/docs/6.x/reference/kit/manifest). Every runner can run:
 
-| Runner                            | Plugins it can run                                                                    |
-| --------------------------------- | ------------------------------------------------------------------------------------- |
-| `kubb studio` on a local machine  | `@kubb/plugin-*` packages, and installed packages whose manifest has `kind: "plugin"` |
-| Docker runner and browser sandbox | Only the packages in their image, with no runtime installs                            |
+- `@kubb/plugin-*` packages.
+- Installed packages with `kind: "plugin"` in their manifest. A registry entry is not needed.
 
-The local runner refuses other packages before importing, and config edits follow the same rule. It calls the factory the manifest names in `export`. A registry plugin the runner cannot run shows as not installed, with a `kubb add <id>` hint.
+To add one, install it and reconnect. In the Docker runner, set `KUBB_RUNNER_ALLOW_ADD=true` and add it in Studio. In the browser sandbox, add it in Studio.
 
 ## Exit codes
 
-| Code         | When                                                                                                         |
-| ------------ | ------------------------------------------------------------------------------------------------------------ |
-| `0`          | The action succeeds, or `b` hands the connection to the background worker.                                   |
-| `1`          | The action fails.                                                                                            |
-| `2`          | A flag or environment variable is missing or invalid, such as an unset `KUBB_TOKEN` for `kubb studio build`. |
-| `130`, `143` | Ctrl+C, `SIGINT`, or `SIGTERM` disconnects a connection that runs in the terminal.                           |
+| Code         | When                                                              |
+| ------------ | ----------------------------------------------------------------- |
+| `0`          | The action worked, or the connection moved to the background      |
+| `1`          | The action failed                                                 |
+| `2`          | A flag or environment variable is missing or invalid              |
+| `130`, `143` | Ctrl+C, `SIGINT`, or `SIGTERM` ended a connection in the terminal |
 
 ## Less common cases {#less-common-cases}
 
-### Build upload {#studio-ci-builds}
+::accordion
 
-`build` uploads to the `--url` host with `api.` in front, such as `https://api.kubb.studio`, or to the same origin on `localhost`. The CLI waits until Studio stores the build, and fails when storing fails or after 5 minutes.
+:::accordion-item{label="Which host does build upload to?"}
+The `--url` host with `api.` in front, such as `https://api.kubb.studio`, or the same origin on `localhost`. The upload fails when Studio does not store the build within 5 minutes.
+:::
 
-### Studio runner {#studio-runner}
+:::accordion-item{label="What does the runner tell Studio about my extensions?"}
+Each extension with a valid `kubb-extension.json` from:
 
-On connect, the runner reports each extension with a valid `kubb-extension.json` from the `dependencies` and `devDependencies` in `package.json`, the packages `kubb.config.ts` imports, and the extensions bundled with `kubb`: `@kubb/adapter-oas` and `@kubb/plugin-barrel`.
+- `dependencies` and `devDependencies` in `package.json`.
+- The imports of `kubb.config.ts`.
+- The extensions bundled with `kubb`: `@kubb/adapter-oas` and `@kubb/plugin-barrel`.
 
-- The config's adapter gets a settings form from the `options` in its manifest. An extension without a manifest is listed without fields.
-- On generate, Studio's edits merge over the options in `kubb.config.ts`. A `null` value unsets an option for that run, so its default applies.
+An extension without a manifest shows without option fields.
+:::
 
-### Studio credentials {#studio-credentials}
+:::accordion-item{label="How do edits in Studio change my config?"}
+When you generate, Studio's edits merge over the options in `kubb.config.ts` for that run. A `null` value unsets an option, so its default applies.
+:::
 
-Credentials, worker state, and the worker log live in [`KUBB_HOME`](/docs/6.x/reference/commands#environment-variables), `~/.kubb` by default. A worker log that reaches 1 MiB moves to `worker.log.1`.
+:::accordion-item{label="Where does the CLI keep its credentials?"}
+In [`KUBB_HOME`](/docs/6.x/reference/commands#environment-variables), `~/.kubb` by default, with the worker state and log.
 
-- The CLI keeps one pairing per project: the folder of the Kubb config found like `kubb generate` does, or else the current folder.
+- There is one pairing per project: the folder of its Kubb config, or else the current folder.
 - A connected CLI renews its token daily, so it does not pair again.
-- Pairing also creates a key that never leaves the machine. It goes in the system keychain (macOS Keychain, Windows Credential Manager, or Secret Service on Linux), or next to the token when no keychain allows access, such as in CI or a container. `kubb studio pair` adds one to a project paired with an earlier release.
-- `stop` waits for a running generation to clean up. An interrupted run does not start again.
+- Pairing also creates a key that never leaves the machine.
+- That key goes in the system keychain, or next to the token when there is none, such as in CI.
+:::
+
+:::accordion-item{label="What happens to a running generation when I stop?"}
+`stop` waits for it to clean up. An interrupted run does not start again.
+:::
+
+::

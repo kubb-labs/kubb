@@ -18,16 +18,23 @@ kubb <command> [options]
 
 ## Commands
 
-| Command                                                             | What it does                                |
-| ------------------------------------------------------------------- | ------------------------------------------- |
-| [`kubb init`](/docs/6.x/reference/commands/init)                    | Set up a config and plugins, then generate. |
-| [`kubb generate [input]`](/docs/6.x/reference/commands/generate)    | Generate code from `kubb.config.ts`.        |
-| [`kubb validate <input>`](/docs/6.x/reference/commands/validate)    | Check a spec without generating.            |
-| [`kubb add [ids...]`](/docs/6.x/reference/commands/add)             | Install extensions from the registry.       |
-| [`kubb update [ids...]`](/docs/6.x/reference/commands/update)       | Update extensions to the pinned version.    |
-| [`kubb remove [ids...]`](/docs/6.x/reference/commands/remove)       | Remove plugins and uninstall them.          |
-| [`kubb studio [action]`](/docs/6.x/reference/commands/studio)       | Connect the project to Kubb Studio.         |
-| [`kubb telemetry [action]`](/docs/6.x/reference/commands/telemetry) | Show, enable, or disable telemetry.         |
+| Command                                                             | What it does                                 |
+| ------------------------------------------------------------------- | -------------------------------------------- |
+| [`kubb init`](/docs/6.x/reference/commands/init)                    | Sets up a config and plugins, then generates |
+| [`kubb generate [input]`](/docs/6.x/reference/commands/generate)    | Generates code from `kubb.config.ts`         |
+| [`kubb validate <input>`](/docs/6.x/reference/commands/validate)    | Checks a spec without generating             |
+| [`kubb add [ids...]`](/docs/6.x/reference/commands/add)             | Installs extensions from the registry        |
+| [`kubb update [ids...]`](/docs/6.x/reference/commands/update)       | Updates extensions to the pinned version     |
+| [`kubb remove [ids...]`](/docs/6.x/reference/commands/remove)       | Removes plugins and uninstalls them          |
+| [`kubb studio [action]`](/docs/6.x/reference/commands/studio)       | Connects the project to Kubb Studio          |
+| [`kubb telemetry [action]`](/docs/6.x/reference/commands/telemetry) | Shows, enables, or disables telemetry        |
+
+## Global flags
+
+| Flag        | Alias | What it does                                   |
+| ----------- | ----- | ---------------------------------------------- |
+| `--help`    | `-h`  | Prints help. `kubb --help` lists every command |
+| `--version` | `-v`  | Prints the CLI version                         |
 
 ## Extension commands {#extension-commands}
 
@@ -35,51 +42,64 @@ kubb <command> [options]
 
 ### Registry ids {#ids}
 
-An id is `<owner>/<slug>`, such as `acme/plugin-graphql`. A bare `<slug>` means `kubb-labs/<slug>`. Both parts are lowercase letters and digits joined by single hyphens. For an unknown id, `add` and `remove` print `No extension named <id>` and up to three close ids.
+An id is `<owner>/<slug>`, such as `acme/plugin-graphql`.
+
+- A bare `<slug>` means `kubb-labs/<slug>`.
+- Both parts are lowercase letters and digits, joined by single hyphens.
+- For an unknown id, `add` and `remove` suggest up to three close ids.
 
 ### Versions {#versions}
 
-An npm pin installs as `<package>@<version>`, a GitHub release pin as `github:<owner>/<repo>#<commit>`. `add` and `update` refuse extensions incompatible with the installed Kubb or Node.js.
+- An npm pin installs as `<package>@<version>`, a GitHub release pin as `github:<owner>/<repo>#<commit>`.
+- `add` refuses an extension that does not support the running Kubb or Node.js version. `update` skips it.
 
 ### Project files {#project-files}
 
-| What                 | Where the commands find it                                                                                                                                                                                                        |
-| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Installed extensions | `dependencies` and `devDependencies` in the current folder's `package.json`.                                                                                                                                                      |
-| Config file          | `--config`, or [the config search](/docs/6.x/reference/configuration#how-kubb-loads-a-config). With several entries, `add` and `remove` edit the first.                                                                           |
-| Package manager      | `npm`, `pnpm`, `yarn`, or `bun`, from `packageManager`, a lockfile, or the `npm` default. Extensions install as dev dependencies, [runtime libraries](/docs/6.x/reference/commands/add#add-runtime-dependencies) as dependencies. |
+| What                 | Where the commands find it                                                                    |
+| -------------------- | --------------------------------------------------------------------------------------------- |
+| Installed extensions | `dependencies` and `devDependencies` in the current folder's `package.json`                   |
+| Config file          | `--config`, or [the config search](/docs/6.x/reference/configuration#how-kubb-loads-a-config) |
+| Package manager      | `packageManager` in `package.json`, a lockfile, or else `npm`                                 |
 
-## Global flags
-
-| Flag        | Alias | What it does                                   |
-| ----------- | ----- | ---------------------------------------------- |
-| `--help`    | `-h`  | Print help. `kubb --help` lists every command. |
-| `--version` | `-v`  | Print the CLI version.                         |
+- The package manager is `npm`, `pnpm`, `yarn`, or `bun`.
+- With several config entries, `add` and `remove` edit the first.
+- Extensions install as dev dependencies, [runtime libraries](/docs/6.x/reference/commands/add#add-runtime-dependencies) as dependencies.
 
 ## Environment variables
 
-| Variable                         | Read by                       | What it does                                                                                                                            |
-| -------------------------------- | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| `KUBB_DISABLE_TELEMETRY`         | all                           | `1` or `true` turns off telemetry and its notice. `DO_NOT_TRACK` does the same.                                                         |
-| `KUBB_TELEMETRY_DEBUG`           | all                           | `1` or `true` prints the [telemetry](/docs/6.x/reference/telemetry#see-what-is-sent) payload to stderr and sends nothing.               |
-| `KUBB_DEBUG`                     | all                           | `1` or `true` adds source maps to stack traces. Slows startup.                                                                          |
-| `CI`                             | all                           | Any value but `false` or `0`, or a provider variable such as `GITHUB_ACTIONS`: plain output, no update check or Studio browser pairing. |
-| `KUBB_HOME`                      | all                           | Folder for update checks, the telemetry setting, and Studio credentials, state, and log. Default: `~/.kubb`.                            |
-| `KUBB_TOKEN`                     | `studio build`, `studio push` | CI token for `build`, or an organization API key with `runner:push` for `push`.                                                         |
-| `KUBB_RUNNER_ID`                 | `studio push`                 | Runner that takes the spec without `--runner`.                                                                                          |
-| `KUBB_BUILD_PATH`                | `studio`, `studio build`      | Folder whose `node_modules` holds `@kubb/build` when the project has none. The GitHub Action sets it.                                   |
-| `KUBB_STUDIO_PAIRING_CODE`       | `studio start`, `run`, `pair` | [Pairs without a browser](/docs/6.x/reference/commands/studio#pair-with-a-code), even in CI.                                            |
-| `KUBB_STUDIO_CONTROL_PORT`       | `studio start`                | Worker loopback port, 1024 to 65535. Default: derived from the project folder.                                                          |
-| `KUBB_RUNNER_MAX_GENERATIONS`    | `studio`                      | Recent generations kept for Studio. Default: `8`.                                                                                       |
-| `KUBB_RUNNER_MAX_GENERATIONS_MB` | `studio`                      | Their size cap in MB. Default: `100`.                                                                                                   |
+Every command reads these:
+
+| Variable                                 | Value                          | What it does                                                                                                   |
+| ---------------------------------------- | ------------------------------ | -------------------------------------------------------------------------------------------------------------- |
+| `KUBB_DISABLE_TELEMETRY`, `DO_NOT_TRACK` | `1` or `true`                  | Turns off telemetry and its notice                                                                             |
+| `KUBB_TELEMETRY_DEBUG`                   | `1` or `true`                  | Prints the [telemetry](/docs/6.x/reference/telemetry#see-what-is-sent) payload to stderr, and sends nothing    |
+| `KUBB_DEBUG`                             | `1` or `true`                  | Adds source maps to stack traces, and slows startup                                                            |
+| `CI`                                     | Any but `false` or `0`         | [Plain output](/docs/6.x/reference/commands/generate#plain-output), no update check, no Studio browser pairing |
+| `KUBB_HOME`                              | A folder, `~/.kubb` by default | Holds update checks, the telemetry setting, and Studio credentials, state, and log                             |
+
+A provider variable such as `GITHUB_ACTIONS` works like `CI`.
+
+[`kubb studio`](/docs/6.x/reference/commands/studio) also reads these:
+
+| Variable                         | Read by                 | What it does                                                                                |
+| -------------------------------- | ----------------------- | ------------------------------------------------------------------------------------------- |
+| `KUBB_TOKEN`                     | `build`, `push`         | CI token for `build`, organization API key with `runner:push` for `push`                    |
+| `KUBB_RUNNER_ID`                 | `push`                  | Runner that takes the spec without `--runner`                                               |
+| `KUBB_BUILD_PATH`                | `start`, `run`, `build` | Folder whose `node_modules` holds `@kubb/build` when the project has none                   |
+| `KUBB_STUDIO_PAIRING_CODE`       | `start`, `run`, `pair`  | [Pairs without a browser](/docs/6.x/reference/commands/studio#pair-with-a-code), even in CI |
+| `KUBB_STUDIO_CONTROL_PORT`       | `start`                 | Worker loopback port, 1024 to 65535. Default: derived from the project folder               |
+| `KUBB_RUNNER_MAX_GENERATIONS`    | `start`, `run`          | Recent generations kept for Studio. Default: `8`                                            |
+| `KUBB_RUNNER_MAX_GENERATIONS_MB` | `start`, `run`          | Their size cap in MB. Default: `100`                                                        |
+
+The GitHub Action sets `KUBB_BUILD_PATH` for you.
 
 ## Exit codes
 
-| Code  | When                                                                                                                                                   |
-| ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `0`   | Success.                                                                                                                                               |
-| `1`   | Failure.                                                                                                                                               |
-| `2`   | A flag, argument, or environment variable is missing or invalid. See [`KUBB_INVALID_ARGUMENT`](/docs/6.x/reference/diagnostics#kubb-invalid-argument). |
-| `3`   | `kubb add`, `kubb update`, or `kubb init` did its work, but a runtime library did not install.                                                         |
-| `130` | Ctrl+C or `SIGINT`.                                                                                                                                    |
-| `143` | `SIGTERM`.                                                                                                                                             |
+| Code  | When                                                                                                                     |
+| ----- | ------------------------------------------------------------------------------------------------------------------------ |
+| `0`   | The command worked, or a prompt was canceled                                                                             |
+| `1`   | The command failed                                                                                                       |
+| `2`   | A flag, argument, or environment variable is missing or [invalid](/docs/6.x/reference/diagnostics#kubb-invalid-argument) |
+| `3`   | `add`, `update`, or `init` did its work, but a runtime library did not install                                           |
+| `130` | Ctrl+C or `SIGINT`. At a prompt, Ctrl+C exits with `0`                                                                   |
+| `143` | `SIGTERM`                                                                                                                |

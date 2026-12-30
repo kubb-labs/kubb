@@ -25,14 +25,6 @@ A full-stack framework that uses Kubb for type-safe API calls.
 Built with Kubb's OpenAPI-to-MCP generation.
 :::
 
-:::card{title="ClickHouse with MooseStack" to="https://clickhouse.com/blog/clickhouse-powered-apis-in-react-app-moosestack#bridging-to-the-frontend"}
-Powers React-app APIs with Kubb.
-:::
-
-:::card{title="Fiveonefour" to="https://docs.fiveonefour.com/moose/apis/openapi-sdk"}
-Generates OpenAPI SDKs with Kubb.
-:::
-
 ::
 
 ## Articles and tutorials

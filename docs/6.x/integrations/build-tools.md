@@ -41,14 +41,21 @@ One config object, not an array or a function. Without it, the plugin loads `kub
 ## How the build runs Kubb
 
 - It applies the `defineConfig` [defaults](/docs/6.x/reference/configuration#defaults) and runs `output.format`, `lint`, and `postGenerate`.
-- It prints only the summary, not `json` or `file` reports.
+- It prints the summary of each config.
 - Watch rebuilds reuse the first output, so restart after changing the spec or config.
 - A Kubb failure fails the build.
 
 ## Import a spec as a module {#import-a-spec}
 
-Importing a config's `input` or any `*.openapi.yaml`/`.yml` file returns every plugin's output as one module, without files, even in the Vite dev server.
+Importing a spec returns every plugin's output as one module, without files, even in the Vite dev server. You can import:
 
-- It uses the config whose `input` is that spec, else the first config without `input`.
-- Code a plugin writes to a separate file, such as a client runtime, is excluded.
-- An `input` file loads whatever its name, such as `api.openapi.json`, but [openapi-import](/docs/6.x/integrations/openapi-import) cannot type a `.json` import.
+- A config's `input` file, whatever its name, such as `api.openapi.json`. [openapi-import](/docs/6.x/integrations/openapi-import) cannot type a `.json` import.
+- Any `*.openapi.yaml` or `*.openapi.yml` file.
+
+It uses the config whose `input` is that spec, or else the first config without `input`.
+
+> [!WARNING]
+> The import fails with:
+>
+> - A plugin whose code imports a separate file, such as the client runtime of `@kubb/plugin-axios`. The module leaves that file out. Set the plugin's `importPath` to a module that holds the runtime.
+> - `kubb/nuxt` in `nuxt dev`, and in `nuxt build` without `ssr: false`. It loads a spec only in the client build.
