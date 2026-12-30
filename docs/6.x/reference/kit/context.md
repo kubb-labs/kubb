@@ -24,13 +24,27 @@ Kubb passes the build to plugin code as `ctx`: the config, the other plugins and
 | Template `render`                                                          | The [template context](/docs/6.x/reference/kit/templates#templatecontext) |
 | The [printer factory](/docs/6.x/reference/kit/plugins#printer)             | The printer context                                                       |
 
-- The visit context holds `config`, `plugin`, `plugins`, `memo`, `requirePlugin`, `getResolver`, `upsertFile`, and the input's `schemas` and `operations`. A plugin has one per build.
-- The printer context adds `resolver`, per-node `options`, and `from` to the visit context.
+A plugin has one visit context per build, with these members:
+
+| About       | Members                                                          |
+| ----------- | ---------------------------------------------------------------- |
+| Build       | `config`, `root`, `adapter`, `signal`, `memo`                    |
+| Input       | `meta`, `schemas`, `operations`                                  |
+| Plugins     | `plugin`, `plugins`, `getPlugin`, `requirePlugin`, `getResolver` |
+| Files       | `getFile`, `addFile`, `upsertFile`, `dispatch`                   |
+| Diagnostics | `info`, `warn`, `error`                                          |
+
+- The printer context adds `resolver`, per-node `options`, and `from`.
 - The template context adds `printer` and `file` to the printer context.
+
+[`TemplateContext`](/docs/6.x/reference/kit/templates#templatecontext) describes each member.
+
+> [!NOTE]
+> Without an adapter, no template runs. `finalize` does, with `ctx.adapter` as `null`, and empty `ctx.schemas` and `ctx.operations`.
 
 ## Shared helpers {#shared-helpers}
 
-A helper that reads the build takes `ctx`. Type it with the members the helper uses, so every context that has them fits:
+A helper that reads the build takes `ctx`. Type only the members it uses, so every context that has them fits:
 
 ```typescript [typeName.ts]
 import type { ast, KitVisitContext } from 'kubb/kit'
@@ -47,5 +61,7 @@ export function typeName({ ctx, node }: Options): string {
 A template is a plain object, so a test calls its `render` with a `ctx` that has the members the template reads:
 
 ```typescript [typeSchema.test.ts]
-const files = await typeSchema.render(node, ctx)
+const output = await typeSchema.render(node, ctx)
 ```
+
+The test gets what `render` returned: the `FileNode`s, or a JSX element. [`renderJsx`](/docs/6.x/reference/jsx#renderjsx) turns an element into `FileNode`s.

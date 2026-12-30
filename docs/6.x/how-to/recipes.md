@@ -17,7 +17,11 @@ Each recipe edits the `kubb.config.ts` from [Installation](/docs/6.x/introductio
 
 ## Pick a stack
 
-Start from this config and fill `plugins` from the table:
+::tabs
+
+:::tabs-item{label="React"}
+
+Types, an Axios client, and [TanStack Query](https://tanstack.com/query) hooks:
 
 ```typescript [kubb.config.ts]
 import { defineConfig } from 'kubb/config'
@@ -32,23 +36,10 @@ export default defineConfig({
 })
 ```
 
-> [!WARNING]
-> With `clean: true`, Kubb removes `./src/gen` before it generates, so keep your own files elsewhere.
-
-| Stack                                                                                                                 | `plugins`                                                                                                                                                        | Runtime libraries                   |
-| --------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
-| React: types, an Axios client, and [TanStack Query](https://tanstack.com/query) hooks                                 | `pluginTs()`, `pluginAxios()`, `pluginReactQuery({ hooks: true })`                                                                                               | `axios react @tanstack/react-query` |
-| Vue: the same with composables                                                                                        | `pluginTs()`, `pluginAxios()`, `pluginVueQuery({ hooks: true })` from `@kubb/plugin-vue-query`                                                                   | `axios vue @tanstack/vue-query`     |
-| [Zod](https://zod.dev) validation and [MSW](https://mswjs.io) handlers with [Faker.js](https://fakerjs.dev) mock data | `pluginTs()`, `pluginZod()`, `pluginFaker()`, `pluginMsw({ parser: 'faker', handlers: true })` from `@kubb/plugin-zod`, `@kubb/plugin-faker`, `@kubb/plugin-msw` | `zod msw @faker-js/faker`           |
-
-Install the React stack, or the same `@kubb/plugin-*` packages for another stack. [`kubb add`](/docs/6.x/reference/commands/add) installs the [registry](/extensions)-pinned version and edits `kubb.config.ts`, so run [`npx kubb init`](/docs/6.x/reference/commands/init) first if you have no config.
-
-::code-group
+::::code-group
 
 ```shell [kubb]
-npx kubb add plugin-ts
-npx kubb add plugin-axios
-npx kubb add plugin-react-query
+npx kubb add plugin-ts plugin-axios plugin-react-query
 npm install axios react @tanstack/react-query
 ```
 
@@ -57,13 +48,88 @@ npm install -D kubb typescript @kubb/plugin-ts @kubb/plugin-axios @kubb/plugin-r
 npm install axios react @tanstack/react-query
 ```
 
+::::
+
+:::
+
+:::tabs-item{label="Vue"}
+
+Types, an Axios client, and [TanStack Query](https://tanstack.com/query) composables:
+
+```typescript [kubb.config.ts]
+import { defineConfig } from 'kubb/config'
+import { pluginTs } from '@kubb/plugin-ts'
+import { pluginAxios } from '@kubb/plugin-axios'
+import { pluginVueQuery } from '@kubb/plugin-vue-query'
+
+export default defineConfig({
+  input: './petStore.yaml',
+  output: { path: './src/gen', clean: true },
+  plugins: [pluginTs(), pluginAxios(), pluginVueQuery({ hooks: true })],
+})
+```
+
+::::code-group
+
+```shell [kubb]
+npx kubb add plugin-ts plugin-axios plugin-vue-query
+npm install axios vue @tanstack/vue-query
+```
+
+```shell [npm]
+npm install -D kubb typescript @kubb/plugin-ts @kubb/plugin-axios @kubb/plugin-vue-query
+npm install axios vue @tanstack/vue-query
+```
+
+::::
+
+:::
+
+:::tabs-item{label="Validation and mocks"}
+
+Types, [Zod](https://zod.dev) schemas, and [MSW](https://mswjs.io) handlers with [Faker.js](https://fakerjs.dev) mock data:
+
+```typescript [kubb.config.ts]
+import { defineConfig } from 'kubb/config'
+import { pluginTs } from '@kubb/plugin-ts'
+import { pluginZod } from '@kubb/plugin-zod'
+import { pluginFaker } from '@kubb/plugin-faker'
+import { pluginMsw } from '@kubb/plugin-msw'
+
+export default defineConfig({
+  input: './petStore.yaml',
+  output: { path: './src/gen', clean: true },
+  plugins: [pluginTs(), pluginZod(), pluginFaker(), pluginMsw({ parser: 'faker', handlers: true })],
+})
+```
+
+::::code-group
+
+```shell [kubb]
+npx kubb add plugin-ts plugin-zod plugin-faker plugin-msw
+npm install zod msw @faker-js/faker
+```
+
+```shell [npm]
+npm install -D kubb typescript @kubb/plugin-ts @kubb/plugin-zod @kubb/plugin-faker @kubb/plugin-msw
+npm install zod msw @faker-js/faker
+```
+
+::::
+
+:::
+
 ::
 
-For the global `fetch`, replace `pluginAxios` with [`pluginFetch`](/extensions/kubb-labs/plugin-fetch).
+> [!CAUTION]
+> With `clean: true`, Kubb empties `./src/gen` before it writes, so keep your own files elsewhere.
+
+- [`kubb add`](/docs/6.x/reference/commands/add) installs the version the [registry](/extensions) pins, and edits `kubb.config.ts`. Without a config, run [`npx kubb init`](/docs/6.x/reference/commands/init) first.
+- For the global `fetch`, replace `pluginAxios` with [`pluginFetch`](/extensions/kubb-labs/plugin-fetch).
 
 ## Format, lint, and run commands after generation
 
-`format` and `lint` take a tool name, or `'auto'` for the first one installed. Install the tools first, such as `npm install -D @biomejs/biome oxlint`. [`output.postGenerate`](/docs/6.x/reference/configuration#outputpostgenerate) then runs shell commands, here a `typecheck` script such as `"typecheck": "tsc --noEmit"`.
+Install the tools, such as `npm install -D @biomejs/biome oxlint`, and name them in `output`:
 
 ```typescript [kubb.config.ts]
 output: {
@@ -74,9 +140,12 @@ output: {
 },
 ```
 
+- `format` and `lint` take a tool name, or `'auto'` for the first one installed.
+- [`postGenerate`](/docs/6.x/reference/configuration#outputpostgenerate) then runs your own commands, here a `typecheck` script such as `"typecheck": "tsc --noEmit"`.
+
 ## Check generated code in CI
 
-When you commit the generated files, let CI generate them again and fail when git sees a difference:
+When you commit the generated files, let CI generate them again and fail on a difference:
 
 ::code-group
 
@@ -109,23 +178,33 @@ kubb-check:
 
 ::
 
-Replace `src/gen` with your `output.path`, and add [`shared.path`](/docs/6.x/reference/configuration#shared) when you set it. `git add` makes the diff list new files too. When the job fails, run `npx kubb generate` and commit the result.
+- Replace `src/gen` with your `output.path`, and add [`shared.path`](/docs/6.x/reference/configuration#shared) when you set it.
+- Keep `git add`, so the diff lists new files too.
+- The job runs your formatter and linter, so list them in `package.json`.
+- When the job fails, run `npx kubb generate` and commit the result.
 
-The job runs your formatter and linter, so list them in `package.json`. To see which generated files changed against the base branch, publish a [Studio build](https://kubb.studio/docs/builds/publish-from-ci) in the same pipeline.
+To see which generated files changed against the base branch, publish a [Studio build](https://kubb.studio/docs/builds/publish-from-ci) in the same pipeline.
 
 ## Keep generated diffs reviewable {#reviewable-diffs}
 
-Mark the output as generated so GitHub collapses it in pull requests, using `output.path` without the leading `./`:
+Mark the output as generated, so GitHub collapses it in pull requests. Use your `output.path` without the leading `./`:
 
 ```text [.gitattributes]
 src/gen/** linguist-generated=true
 ```
 
-For a large spec, add [`group: { type: 'tag' }`](/docs/6.x/reference/plugin-options#group) to each plugin so a change stays in one folder. For one file per plugin, give `output.path` an extension: `pluginTs({ output: { path: 'types.ts' } })`.
+| To                                           | Do this                                                                                 |
+| -------------------------------------------- | --------------------------------------------------------------------------------------- |
+| Keep a change in one folder, in a large spec | Add [`group: { type: 'tag' }`](/docs/6.x/reference/plugin-options#group) to each plugin |
+| Write one file per plugin                    | Give `output.path` an extension: `pluginTs({ output: { path: 'types.ts' } })`           |
 
 ## Add barrel files {#barrel-files}
 
-A barrel is an `index.ts` that re-exports a folder. `defineConfig` registers [`@kubb/plugin-barrel`](/extensions/kubb-labs/plugin-barrel), which writes no root barrel and a `{ type: 'named' }` barrel in each plugin folder by default. This config turns on the root barrel, writes `export *` barrels in every TypeScript subfolder, and leaves the Zod files out:
+A barrel is an `index.ts` that re-exports a folder. By default, [`@kubb/plugin-barrel`](/extensions/kubb-labs/plugin-barrel) writes a `{ type: 'named' }` barrel in each plugin folder, and none at the root. This config:
+
+- Turns on the root barrel.
+- Writes `export *` barrels for the TypeScript folder and its subfolders.
+- Leaves the Zod files out.
 
 ```typescript [kubb.config.ts]
 output: { path: './src/gen', barrel: { type: 'named' } },
@@ -136,48 +215,71 @@ plugins: [
 ```
 
 > [!IMPORTANT]
-> Your own `output` on a plugin replaces its default, barrel included, so set `barrel` in it or the plugin falls back to the root `output.barrel`. A plugin writes a barrel only when its `output.path` has no file extension.
+> Your own `output` on a plugin replaces its default, barrel included. Set `barrel` in it, or the plugin falls back to the root `output.barrel`.
 
-[`output.barrel`](/docs/6.x/reference/plugin-options#output-barrel) has each export style and the `nested` and `namespace` fields.
+A plugin that writes a single file, such as `types.ts`, gets no barrel. [`output.barrel`](/docs/6.x/reference/plugin-options#output-barrel) has each export style and the `nested` and `namespace` fields.
 
 ## Read the spec from a git repository
 
-For a spec in another repository, set `input` to `git+<repo>#<ref>:<path>`. Pin `<ref>` to a tag or commit so every run uses the same spec:
+Set `input` to `git+<repo>#<ref>:<path>`. Pin `<ref>` to a tag or commit, so every run uses the same spec:
 
 ```typescript [kubb.config.ts]
 input: 'git+https://github.com/org/api.git#v2.1.0:specs/openapi.yaml',
 ```
 
-Kubb runs `git` from the `PATH` with your credentials, so a private repository works with your credential helper or SSH key. In CI, give the job read access to it. [`input`](/docs/6.x/reference/configuration#input) has the full format.
+- Kubb runs `git` from the `PATH` with your credentials, so a private repository works with your credential helper or SSH key.
+- In CI, give the job read access to the repository.
+- [`input`](/docs/6.x/reference/configuration#input) has the full format.
 
 ## Limit what a spec may read {#security}
 
-A spec can `$ref` other files and URLs, and `kubb generate` reads all of them. When you generate from a spec you do not trust, limit the process:
+A spec can `$ref` other files and URLs, and `kubb generate` reads all of them. When you do not trust a spec, limit the process:
 
-| To limit        | Run Kubb                                                                                                      |
-| --------------- | ------------------------------------------------------------------------------------------------------------- |
-| Files           | With the [Node.js permission model](https://nodejs.org/api/permissions.html#permission-model), as shown below |
-| Files and hosts | In a container that holds only the project, with `--network none` or a firewall                               |
+::tabs
 
-This command lets Kubb read and write only the project folder. A `$ref` to another folder fails with [`KUBB_REF_NOT_FOUND`](/docs/6.x/reference/diagnostics#kubb-ref-not-found):
+:::tabs-item{label="Limit files"}
+
+Run Kubb with the [Node.js permission model](https://nodejs.org/api/permissions.html#permission-model). It then reads and writes only the project folder:
 
 ```shell [Terminal]
 node --permission --allow-fs-read=. --allow-fs-write=. node_modules/kubb/bin/kubb.js generate
 ```
 
-- In a monorepo, add `--allow-fs-read=<folder>` for the root folder that holds `node_modules`.
-- Add `--allow-child-process` when Kubb runs a formatter, a linter, `output.postGenerate`, or `git`. Those commands get no limits.
-- Node.js 24 does not limit the network. Node.js 26 blocks it, so add `--allow-net` for a URL input.
-- A `$ref` can still read a secret file inside the project, such as `.env`.
-- Kubb cannot read the setting of `kubb telemetry disable` here. Set [`KUBB_DISABLE_TELEMETRY=1`](/docs/6.x/reference/telemetry) to keep telemetry off.
+A `$ref` to another folder fails with [`KUBB_REF_NOT_FOUND`](/docs/6.x/reference/diagnostics#kubb-ref-not-found).
+
+| When you use                                           | Add                                                                                                               |
+| ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------- |
+| A monorepo                                             | `--allow-fs-read=<folder>` for the root folder that holds `node_modules`                                          |
+| A formatter, a linter, `output.postGenerate`, or `git` | `--allow-child-process`                                                                                           |
+| A git input                                            | Also read and write access to the temporary folder, such as `--allow-fs-read=/tmp --allow-fs-write=/tmp`          |
+| A URL input on Node.js 26                              | `--allow-net`                                                                                                     |
+| `kubb telemetry disable`                               | The variable [`KUBB_DISABLE_TELEMETRY=1`](/docs/6.x/reference/telemetry). Kubb cannot read the saved setting here |
+
+> [!WARNING]
+> These stay open:
+>
+> - A secret file inside the project, such as `.env`. A `$ref` can still read it.
+> - The network on Node.js 24. Node.js 26 blocks it.
+> - The commands Kubb starts with `--allow-child-process`. They get no limits.
+
+:::
+
+:::tabs-item{label="Limit files and hosts"}
+
+Run Kubb in a container that holds only the project, with `--network none` or a firewall.
+
+:::
+
+::
 
 [Security](/docs/6.x/reference/security) lists what a `$ref` may read without these limits.
 
 ## Watch mode, several specifications, and scripts
 
-| To                                         | Do this                                                                                                                                             |
-| ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Generate again when the local spec changes | Run `kubb generate --watch`. A URL or git input generates once. See [Watch mode details](/docs/6.x/reference/commands/generate#watch-mode-details). |
-| Generate from several specs in one run     | Pass an array to `defineConfig`, each entry with its own plugins and output directory. A `name` per entry tells them apart in the CLI output.       |
-| Drive Kubb from a script                   | Call [`createKubb`](/docs/6.x/reference/kit/engine#createkubb) to run builds or read diagnostics.                                                   |
-| Fail CI on an invalid spec                 | Run [`kubb validate`](/docs/6.x/reference/commands/validate) before `kubb generate`.                                                                |
+| To                                         | Do this                                                                                                                    |
+| ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------- |
+| Generate again when the local spec changes | Run [`kubb generate --watch`](/docs/6.x/reference/commands/generate#watch-mode-details). A URL or git input generates once |
+| Generate from several specs in one run     | Pass an array to `defineConfig`, each entry with its own plugins and output directory                                      |
+| Tell those specs apart in the CLI output   | Give each entry a `name`                                                                                                   |
+| Drive Kubb from a script                   | Call [`createKubb`](/docs/6.x/reference/kit/engine#createkubb) to run builds or read diagnostics                           |
+| Fail CI on an invalid spec                 | Run [`kubb validate`](/docs/6.x/reference/commands/validate) before `kubb generate`                                        |

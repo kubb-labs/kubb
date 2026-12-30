@@ -42,7 +42,9 @@ A folder gets its title, icon and position from a `.navigation.yml` file inside 
 ## Writing guidelines
 
 - Write in active voice, present tense.
-- Keep paragraphs short, 2 to 3 sentences.
+- Keep paragraphs short, 2 to 3 sentences. Turn separate facts into bullets, one fact each.
+- Keep a table cell to a phrase. When a cell needs a sentence, use `::field-group` instead of the table.
+- Fold rare cases and long reference data into `::accordion` or `::collapsible`. Keep headings outside them, and outside tabs, since a link to a heading does not open the component.
 - Explain before showing code.
 - Import `defineConfig` from `kubb/config` in every config example. An example that only defines a plugin, adapter, generator, or resolver imports from `kubb/kit` instead.
 - Put each page in one Diátaxis quadrant (tutorial, how-to, reference, explanation) and link to the owner page instead of repeating its content.

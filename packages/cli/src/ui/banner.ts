@@ -52,8 +52,13 @@ function sgr(layer: 38 | 48, pixel: string, trueColor: boolean): string {
 }
 
 /**
- * Draws each pair of stacked pixels as one half-block glyph: the upper pixel is the foreground of
- * `▀` and the lower one the background. Lines carry no trailing spaces.
+ * Draws each pair of stacked pixels as one terminal cell. Lines carry no trailing spaces.
+ *
+ * The background color fills a whole cell, but a font's half-block glyph does not always reach the
+ * cell's edge: Apple Terminal with extra line spacing leaves a gap above `▀`, and the lower
+ * pixel's color shows through it as a line. So a cell of one color is a space on that background,
+ * and a cell of two colors is `▄`, which sits on the cell's bottom edge, over the upper pixel's
+ * background.
  */
 function drawHead(): Array<string> {
   const rows = pixels()
@@ -68,7 +73,8 @@ function drawHead(): Array<string> {
       if (top === '.' && bottom === '.') line += ' '
       else if (bottom === '.') line += `\x1b[${sgr(38, top, trueColor)}m▀\x1b[0m`
       else if (top === '.') line += `\x1b[${sgr(38, bottom, trueColor)}m▄\x1b[0m`
-      else line += `\x1b[${sgr(38, top, trueColor)};${sgr(48, bottom, trueColor)}m▀\x1b[0m`
+      else if (top === bottom) line += `\x1b[${sgr(48, top, trueColor)}m \x1b[0m`
+      else line += `\x1b[${sgr(38, bottom, trueColor)};${sgr(48, top, trueColor)}m▄\x1b[0m`
     }
     lines.push(line.trimEnd())
   }

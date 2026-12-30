@@ -169,6 +169,27 @@ describe('runValidate', () => {
     expect(text).toContain('next: fix the spec, then run `kubb validate` again')
   })
 
+  it.each([
+    { reason: 'the config does not load', config: "throw new Error('broken')", next: 'fix the config' },
+    { reason: 'the config has no adapter', config: 'export default {}', next: 'fix the config' },
+    { reason: '@kubb/adapter-oas is missing', config: undefined, next: 'install `@kubb/adapter-oas`' },
+  ])('names the next step when $reason', async ({ config, next }) => {
+    vi.doMock('@kubb/adapter-oas', () => ({
+      adapterOas: () => {
+        throw new Error("Cannot find module '@kubb/adapter-oas'")
+      },
+    }))
+    const configPath = config && join(cwd, 'kubb.config.mjs')
+    if (configPath) await writeFile(configPath, config)
+    using log = vi.spyOn(console, 'log').mockImplementation(() => undefined)
+    const { run } = await import('./run.ts')
+
+    await run({ input: 'spec.yaml', configPath })
+
+    process.exitCode = undefined
+    expect(log.mock.calls.flat().join('\n')).toContain(`next: ${next}, then run \`kubb validate\` again`)
+  })
+
   it('sends the failure as a diagnostic with the telemetry event', async () => {
     vi.doMock('@kubb/adapter-oas', failingAdapter)
     using _log = vi.spyOn(console, 'log').mockImplementation(() => undefined)

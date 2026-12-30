@@ -15,13 +15,20 @@ Replace [openapi-typescript](https://openapi-ts.dev) ([GitHub](https://github.co
 
 ## Who this is for
 
-Projects that generate a `schema.d.ts` with openapi-typescript. It gets [no more updates, security fixes included](https://github.com/openapi-ts/openapi-typescript/issues/2874), and `openapi-fetch` and `openapi-react-query` are in [maintenance mode](https://github.com/openapi-ts/openapi-typescript/discussions/2559). Version 7.13.0 needs TypeScript 5 and fails on TypeScript 7, which Kubb supports.
+Projects that generate a `schema.d.ts` with openapi-typescript:
+
+- It gets [no more updates, security fixes included](https://github.com/openapi-ts/openapi-typescript/issues/2874).
+- `openapi-fetch` and `openapi-react-query` are in [maintenance mode](https://github.com/openapi-ts/openapi-typescript/discussions/2559).
+- Version 7.13.0 needs TypeScript 5 and fails on TypeScript 7, which Kubb supports.
+
+> [!IMPORTANT]
+> Kubb needs [Node.js 24.11 or later, but not 25](/docs/6.x/introduction/installation#prerequisites).
 
 ::steps{level="2"}
 
 ## Generate the types
 
-Create this config, which writes every type into `src/gen/types.ts`. `integerType: 'number'` keeps `int64` as `number` instead of Kubb's default `bigint`.
+Create a config that writes every type into `src/gen/types.ts`. `integerType: 'number'` keeps `int64` as `number` instead of Kubb's default `bigint`.
 
 ```typescript [kubb.config.ts]
 import { defineConfig } from 'kubb/config'
@@ -36,7 +43,7 @@ export default defineConfig({
 })
 ```
 
-Install the packages it imports. `kubb add` needs the config file, adds the plugin to `plugins`, and leaves one already there unchanged. With a package manager, add each import and plugin call yourself. Later steps add plugins the same way, such as `kubb add plugin-fetch`.
+Install the packages it imports:
 
 :::code-group{sync="package-manager"}
 
@@ -64,22 +71,29 @@ bun add -d kubb @kubb/adapter-oas @kubb/plugin-ts
 
 :::
 
-Change the `generate` script to `kubb generate` and run it. Keep `schema.d.ts` until the last step, since `openapi-fetch` reads it, and keep running openapi-typescript before `kubb generate` while you pause. Replace each type lookup with its [named type](#what-changes-in-generated-code) and run your type check.
+1. Change the `generate` script to `kubb generate` and run it.
+2. Replace each type lookup with its [named type](#what-changes-in-generated-code), then run your type check.
+3. Keep `schema.d.ts` until the last step, since `openapi-fetch` reads it. To pause, run openapi-typescript before `kubb generate`.
+
+> [!NOTE]
+> `kubb add` also adds the plugin to `kubb.config.ts`. With a package manager, do that yourself. Add plugins in later steps the same way, then run `kubb generate`.
 
 ## Replace openapi-fetch
 
-Add `@kubb/plugin-fetch`, which writes a function per operation:
+Add `@kubb/plugin-fetch`, which writes one function per operation:
 
 ```typescript [kubb.config.ts]
-pluginFetch({ baseURL: 'https://petstore.swagger.io/v2', throwOnErrorDefault: false }),
+pluginFetch({ baseURL: 'https://petstore3.swagger.io/api/v3', throwOnErrorDefault: false }),
 ```
 
-`throwOnErrorDefault: false` keeps the `openapi-fetch` behavior: an error status resolves with `error` set instead of throwing. Run `kubb generate` and replace each call:
+`throwOnErrorDefault: false` resolves an error status with `error` set instead of throwing, as in `openapi-fetch`.
+
+Replace each call:
 
 :::code-group
 
 ```typescript [openapi-fetch]
-const client = createClient<paths>({ baseUrl: 'https://petstore.swagger.io/v2' })
+const client = createClient<paths>({ baseUrl: 'https://petstore3.swagger.io/api/v3' })
 client.use({
   onRequest({ request }) {
     request.headers.set('Authorization', `Bearer ${token}`)
@@ -102,11 +116,19 @@ const { data, error, status } = await getPetById({ path: { petId: 1 } })
 
 :::
 
-Like the middleware, the interceptor sends the header on every request. To send a credential only to operations that declare a security scheme, set `auth: (scheme) => (scheme.type === 'apiKey' ? apiKey : token)` with `client.setConfig()`. [Configure requests](/extensions/kubb-labs/plugin-fetch/guides/configure-requests) covers both.
+- The [interceptor](/extensions/kubb-labs/plugin-fetch/guides/configure-requests) sends the header on every request, like the middleware.
+- To send a token only where the spec declares a security scheme, use `auth`:
+
+  ```typescript [client.ts]
+  client.setConfig({
+    auth: (scheme) => (scheme.type === 'apiKey' ? apiKey : token),
+  })
+  ```
 
 ## Replace openapi-react-query
 
-Add [`@kubb/plugin-react-query`](/extensions/kubb-labs/plugin-react-query) after `pluginFetch`. Run `kubb generate` and replace each call:
+1. Add [`@kubb/plugin-react-query`](/extensions/kubb-labs/plugin-react-query), which needs `@tanstack/react-query` 5.82 or later.
+2. Replace each call:
 
 :::code-group
 
@@ -140,12 +162,12 @@ Once nothing imports `schema.d.ts`, `openapi-fetch`, or `openapi-react-query`, d
 | `--enum`                    | [`enum: { type: 'enum' }`](/extensions/kubb-labs/plugin-ts/options#enumtype) on `pluginTs` |
 | `openapi-fetch`             | [`pluginFetch`](/extensions/kubb-labs/plugin-fetch)                                        |
 | `createClient({ baseUrl })` | `client.setConfig({ baseURL })`                                                            |
-| `client.use({ onRequest })` | `client.interceptors.request.use()`                                                        |
 | `openapi-react-query`       | [`pluginReactQuery`](/extensions/kubb-labs/plugin-react-query)                             |
 
 ## What changes in generated code
 
-A response type is named after its status, such as `GetPetByIdStatus200`. When the response has more than one media type, as `getPetById` has JSON and XML in the Petstore spec, each gets a suffix, such as `GetPetByIdStatus200Json`.
+- A response type is named after its status, such as `GetPetByIdStatus200`.
+- With JSON and XML bodies, that name is the union of `GetPetByIdStatus200Json` and `GetPetByIdStatus200Xml`.
 
 | openapi-typescript                                                              | Kubb                      |
 | ------------------------------------------------------------------------------- | ------------------------- |
@@ -155,4 +177,5 @@ A response type is named after its status, such as `GetPetByIdStatus200`. When t
 
 ## Known gaps
 
-Kubb writes no `paths` or `components` type to index by URL, method, or schema name. Code that builds types from those lookups needs the named type of each operation instead.
+- A failed query throws a [`ResponseError`](/extensions/kubb-labs/plugin-fetch/guides/error-handling) with the body in `error.data`. `openapi-react-query` throws the body itself.
+- Kubb writes no `paths` or `components` type. Code that indexes them needs each operation's named type.

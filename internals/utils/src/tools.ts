@@ -66,17 +66,29 @@ export const linters = {
   },
 } as const satisfies Record<string, ToolCommand>
 
-/**
- * How to fix a config that `configProblem` rejects.
- */
-export const INVALID_CONFIG_HELP =
-  "Set `output.path` to the folder to generate into, and `output.format` and `output.lint` to `'auto'`, `false`, or a listed tool."
+const OUTPUT_HELP = "Set `output.path` to the folder to generate into, and `output.format` and `output.lint` to `'auto'`, `false`, or a listed tool."
+
+/** What to do about each option of Kubb 5 that Kubb 6 removed. */
+const REMOVED_OPTIONS = {
+  security: 'Remove it. Kubb now reads the files and URLs a `$ref` names. To limit that, run Kubb with `node --permission` or in a container.',
+  parsers: 'Remove it, since Kubb prints TypeScript and TSX itself. Move an `extension` to `output.extension`.',
+  storage: 'Remove it, since Kubb writes the files itself. To place them yourself, set `output.write: false` and read the `text` of each file in the result.',
+}
+
+type ConfigProblem = { message: string; help: string }
 
 /**
- * The problem with `output` fields a JavaScript config can get wrong without a type error, or `undefined`.
+ * What a JavaScript config can get wrong without a type error, and how to fix it, or `undefined`.
  */
-export function configProblem(output: { path?: unknown; format?: unknown; lint?: unknown }): string | undefined {
-  if (typeof output.path !== 'string' || output.path === '') return '`output.path` is required: set it to the folder to generate into.'
+export function configProblem(config: { output: { path?: unknown; format?: unknown; lint?: unknown } }): ConfigProblem | undefined {
+  for (const [option, help] of Object.entries(REMOVED_OPTIONS)) {
+    if ((config as Record<string, unknown>)[option] !== undefined) return { message: `\`${option}\` is not an option in Kubb 6.`, help }
+  }
+
+  const { output } = config
+  if (typeof output.path !== 'string' || output.path === '') {
+    return { message: '`output.path` is required: set it to the folder to generate into.', help: OUTPUT_HELP }
+  }
   const tools = [
     ['output.format', output.format, Object.keys(formatters)],
     ['output.lint', output.lint, Object.keys(linters)],
@@ -84,7 +96,10 @@ export function configProblem(output: { path?: unknown; format?: unknown; lint?:
   for (const [option, value, known] of tools) {
     // Any falsy value turns the pass off, as `runOutputPasses` reads it.
     if (!value || value === 'auto' || (typeof value === 'string' && known.includes(value))) continue
-    return `\`${option}\` is "${String(value)}", which is not a known tool. Use 'auto', false, or one of: ${known.join(', ')}.`
+    return {
+      message: `\`${option}\` is "${String(value)}", which is not a known tool. Use 'auto', false, or one of: ${known.join(', ')}.`,
+      help: OUTPUT_HELP,
+    }
   }
   return undefined
 }

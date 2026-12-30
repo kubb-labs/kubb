@@ -7,6 +7,15 @@ export const studioConnectionArgs = {
   },
 } as const
 
+export const studioOpenArg = {
+  open: {
+    type: 'boolean',
+    description: 'Open the approval page in a browser while pairing',
+    default: true,
+    negatable: true,
+  },
+} as const
+
 /** The description of each `--allow-*` flag, keyed by the runner permission it grants. */
 const studioPermissionFlags = {
   allowRead: 'Read the source of files a generation produced. Asked for once per project when omitted',

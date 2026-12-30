@@ -1,8 +1,8 @@
 import { camelCase } from '@internals/utils'
 import type { InputMeta } from '@kubb/ast'
-import { describe, expect, it, test } from 'vitest'
+import { describe, expect, it, test, vi } from 'vitest'
 import { createResolver, Resolver, toFilePath } from './resolver.ts'
-import type { ResolvePathOptions } from './types.ts'
+import type { ResolvePathOptions, ResolverFile } from './types.ts'
 import type { Config } from '@kubb/core'
 
 type TestResolver = Resolver & {
@@ -289,6 +289,17 @@ describe('default.file', () => {
 
     expect(file).toMatchObject({ baseName: 'listPets.ts', path: '/root/types/listPets.ts', sources: [], imports: [], exports: [] })
   })
+
+  it.each([
+    ['file.baseName', { baseName: () => 'custom.ts' }],
+    ['file.path', { path: () => 'mocks/custom.ts' }],
+  ] satisfies Array<[string, ResolverFile]>)('ignores the %s override, which file follows', (_name, file) => {
+    const overridden = createResolver<TestPluginFactory>({ pluginName: 'test', file, greet: () => '', farewell: () => '' })
+    const options = { name: 'list pets', extname: '.ts', ...context } as const
+
+    expect(overridden.file(options).baseName).toBe('custom.ts')
+    expect(overridden.default.file(options).path).toBe('/root/types/listPets.ts')
+  })
 })
 
 describe('shared', () => {
@@ -372,6 +383,21 @@ describe('default.banner / default.footer user text', () => {
       expect(baseResolver.default[method](inputMeta, { config: mockConfig, output: { [method]: describeFile }, file })).toBe(expected)
     },
   )
+
+  it('passes every field of the document metadata to the function', () => {
+    const full: InputMeta = {
+      ...meta,
+      license: { name: 'MIT' },
+      contact: { email: 'api@example.com' },
+      tags: [{ name: 'pet' }],
+      extensions: { 'x-team': 'core' },
+    }
+    const banner = vi.fn(() => '')
+
+    baseResolver.default.banner(full, { config: mockConfig, output: { banner } })
+
+    expect(banner).toHaveBeenCalledWith({ ...full, filePath: '', baseName: '', isBarrel: false })
+  })
 })
 
 describe('toFilePath', () => {

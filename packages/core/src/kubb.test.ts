@@ -541,6 +541,15 @@ describe('Kubb#generate', () => {
     ])
   })
 
+  it.each(['security', 'parsers', 'storage'])('fails for the removed option %s, unless it is undefined', async (option) => {
+    const generate = (value: unknown) => createKubb({ ...makeConfig({ root: tempRoot() }), [option]: value }).generate({ throwOnError: false })
+
+    expect((await generate({})).diagnostics).toMatchObject([
+      { code: 'KUBB_INVALID_CONFIG', severity: 'error', message: `\`${option}\` is not an option in Kubb 6.`, help: expect.stringContaining('Remove it') },
+    ])
+    expect((await generate(undefined)).success).toBe(true)
+  })
+
   it('does not warn about skipped output passes when the code is ignored', async () => {
     const config = makeConfig({
       root: tempRoot(),

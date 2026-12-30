@@ -14,7 +14,7 @@ navigation:
 `kubb/astro` runs your `kubb.config.ts` once, before `astro build` continues. [Build tool plugins](/docs/6.x/integrations/build-tools) covers the `config` option and how the build runs Kubb.
 
 > [!IMPORTANT]
-> The integration adds the Vite plugin to Astro, so Kubb runs on `astro build` only. Run `kubb generate` before `astro dev`.
+> Kubb runs on `astro build` only, not in the dev server. Run `kubb generate` before `astro dev`.
 
 ::steps{level="2"}
 

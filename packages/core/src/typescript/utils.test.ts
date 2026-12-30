@@ -117,6 +117,18 @@ describe('ArrowFunction nodes', () => {
     })
     expect(print(node)).toBe(['const getPet = () => {', '  return fetch("/pets")', '}'].join('\n'))
   })
+
+  it('exports the const by name when default and export are set', () => {
+    const node = ast.factory.createArrowFunction({
+      name: 'double',
+      default: true,
+      export: true,
+      params: 'n: number',
+      singleLine: true,
+      nodes: [ast.factory.createText('n * 2')],
+    })
+    expect(print(node)).toBe(['const double = (n: number) => n * 2', 'export default double'].join('\n'))
+  })
 })
 
 describe('printSource', () => {

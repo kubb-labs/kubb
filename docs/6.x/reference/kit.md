@@ -13,11 +13,17 @@ navigation:
 
 # Kit API
 
-`kubb/kit` ships with `kubb` and holds the APIs for writing extensions. Import `createKubb` from `kubb`, the JSX components from `kubb/jsx`, and everything else from `kubb/kit`.
+`kubb/kit` ships with `kubb` and holds the APIs for writing extensions. Three things come from elsewhere:
+
+- `createKubb` from `kubb`.
+- The JSX components from `kubb/jsx`.
+- `Kubb`, `createRun`, and `eventName`, to follow a build, from `@kubb/core`.
 
 ## Parts of the kit
 
-An adapter reads the spec into the AST, templates turn it into files, a resolver names them, and Kubb prints them as TypeScript and writes them.
+1. An adapter reads the spec into the AST.
+2. Templates turn the AST into files, and a resolver names them.
+3. Kubb prints the files as TypeScript and writes them.
 
 | Part                                                     | Entry points                                         |
 | -------------------------------------------------------- | ---------------------------------------------------- |

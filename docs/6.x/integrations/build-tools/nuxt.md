@@ -11,10 +11,10 @@ navigation:
 
 # Generate code from your API spec with Nuxt
 
-`kubb/nuxt` runs your `kubb.config.ts` once, in the client build, which runs before the server build. [Build tool plugins](/docs/6.x/integrations/build-tools) covers the `config` option and how the build runs Kubb.
+`kubb/nuxt` runs your `kubb.config.ts` once, in the client build, before the server build. It works with the Vite, webpack, and Rspack builders. [Build tool plugins](/docs/6.x/integrations/build-tools) covers the `config` option and how the build runs Kubb.
 
 > [!IMPORTANT]
-> The module works with the Vite, webpack, and Rspack builders, and skips `nuxt dev`. Run `kubb generate` before you start the dev server.
+> The module skips `nuxt dev`. Run `kubb generate` before you start the dev server.
 
 ::steps{level="2"}
 
