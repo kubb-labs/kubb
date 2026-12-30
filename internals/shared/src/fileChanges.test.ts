@@ -88,7 +88,7 @@ describe('FileChangeTracker', () => {
 
     await hooks.callHook('kubb:plugins:start', { config } as never)
     await hooks.callHook('kubb:plugins:done', { config, files: [{ path: pet }] } as never)
-    await hooks.callHook('kubb:file:processed', { file: { path: pet }, source: 'export type Pet = {\n  id: number\n}' } as never)
+    await hooks.callHook('kubb:file:processed', { file: { path: pet, text: 'export type Pet = {\n  id: number\n}' } } as never)
     const generation = tracker.take(config)
 
     expect(generation?.paths).toStrictEqual(new Set([pet]))
@@ -112,7 +112,7 @@ describe('FileChangeTracker', () => {
     await hooks.callHook('kubb:plugins:start', { config } as never)
     await hooks.callHook('kubb:plugins:done', { config, files: [{ path: client }] } as never)
     await writeFile(client, 'export const client = 2\n')
-    await hooks.callHook('kubb:file:processed', { file: { path: client }, source: 'export const client = 2\n' } as never)
+    await hooks.callHook('kubb:file:processed', { file: { path: client, text: 'export const client = 2\n' } } as never)
 
     expect(await tracker.take(config)?.count()).toMatchObject({ added: 0, modified: 1, additions: 1, deletions: 1 })
     await rm(root, { recursive: true, force: true })
@@ -149,7 +149,7 @@ describe('FileChangeTracker', () => {
     const tracker = createFileChangeTracker({ hooks, enabled: true })
 
     await hooks.callHook('kubb:plugins:done', { config, files: [{ path: '/project/gen/pet.ts' }] } as never)
-    await hooks.callHook('kubb:file:processed', { file: { path: '/project/gen/pet.ts' }, source: 'export {}' } as never)
+    await hooks.callHook('kubb:file:processed', { file: { path: '/project/gen/pet.ts', text: 'export {}' } } as never)
 
     expect(tracker.take(config)?.texts).toStrictEqual(new Map([['/project/gen/pet.ts', 'export {}']]))
   })

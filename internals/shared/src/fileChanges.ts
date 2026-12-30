@@ -308,7 +308,7 @@ export class FileChangeTracker {
     this.#lockfile = lockfile
     hooks.hook('kubb:plugins:start', ({ config }) => this.#start(config))
     hooks.hook('kubb:plugins:done', ({ config, files }) => this.#readBaseline({ config, paths: files.map((file) => file.path) }))
-    hooks.hook('kubb:file:processed', ({ file, source }) => this.#countWrite({ path: file.path, source }))
+    hooks.hook('kubb:file:processed', ({ file }) => this.#countWrite(file))
   }
 
   /** What the generation of `config` wrote, or undefined when it failed before its plugins ended. */
@@ -362,11 +362,11 @@ export class FileChangeTracker {
     run.previous = previous
   }
 
-  #countWrite({ path, source }: { path: string; source: string }): void {
+  #countWrite({ path, text }: { path: string; text: string }): void {
     const { live, texts } = this.#current ?? {}
-    texts?.set(path, source)
-    // The write trims the source and skips a blank one, which leaves the file as it was.
-    const next = source.trim()
+    texts?.set(path, text)
+    // The write trims the text and skips a blank one, which leaves the file as it was.
+    const next = text.trim()
     if (!live || !next) return
     live.processed.add(path)
     tallyChange({ tally: live.tally, change: diffFile({ path, next, previous: live.fingerprints.get(path) ?? null }) })

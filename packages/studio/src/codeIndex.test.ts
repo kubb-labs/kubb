@@ -57,7 +57,7 @@ async function index(
   const hooks = new Hookable<KubbHooks>()
   const indexer = createCodeIndexer({ hooks, placeDeclarations, relativePath: (root, filePath) => filePath.replace(`${root}/`, '') })
   await hooks.callHook('kubb:plugins:start', { config: { root: '/project' } } as unknown as KubbHooks['kubb:plugins:start'][0])
-  for (const { file, source } of files) await hooks.callHook('kubb:file:processed', { file, source } as KubbHooks['kubb:file:processed'][0])
+  for (const { file, source } of files) await hooks.callHook('kubb:file:processed', { file: { ...file, text: source } })
   indexer.close()
   return indexer.build({ input, inputFile })
 }

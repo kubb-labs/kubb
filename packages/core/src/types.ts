@@ -446,10 +446,11 @@ export type KubbPluginsDoneContext = {
 }
 
 export type KubbFileProcessedContext = {
-  /** The file that was just printed. */
-  file: FileNode
-  /** The printed content, before the write trims it or an output pass such as a formatter rewrites it. */
-  source: string
+  /**
+   * The file that was just printed. `text` is the printed content, before the write trims it or an output pass such as a
+   * formatter rewrites it.
+   */
+  file: FileNode & { text: string }
 }
 
 /**

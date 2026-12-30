@@ -244,8 +244,8 @@ describe('FileManager', () => {
       const file = path.join(dir, 'gen', 'a.ts')
       const hooks = new Hookable<KubbHooks>()
       const processed: Array<string> = []
-      hooks.hook('kubb:file:processed', ({ source }) => {
-        processed.push(source)
+      hooks.hook('kubb:file:processed', ({ file: { text } }) => {
+        processed.push(text)
       })
 
       const files = await new FileManager().write([makeFileWithSources(file, ['/* a */']), makeFileWithSources(path.join(dir, 'empty.ts'))], {
@@ -345,8 +345,8 @@ describe('FileManager', () => {
       seed(path.join(dir, 'a.ts'), '/* a */')
       const hooks = new Hookable<KubbHooks>()
       const processed: Array<string> = []
-      hooks.hook('kubb:file:processed', ({ file, source }) => {
-        processed.push(`${file.baseName}:${source}`)
+      hooks.hook('kubb:file:processed', ({ file }) => {
+        processed.push(`${file.baseName}:${file.text}`)
       })
 
       await new FileManager().write([makeFileWithSources(path.join(dir, 'a.ts'), ['/* a */']), makeFileWithSources(path.join(dir, 'b.ts'), ['/* b */'])], {

@@ -76,7 +76,7 @@ async function generateFiles({
   for (const [index, [path, source]] of entries.entries()) {
     const stored = !write || (cleaned && path.startsWith(`${output}/`)) ? null : await readIfExists(path)
     if (write && stored?.trim() !== source.trim()) await writeFileChanged(path, source)
-    await hooks.callHook('kubb:file:processed', { file: files[index]!, source })
+    await hooks.callHook('kubb:file:processed', { file: { ...files[index]!, text: source } })
   }
   await pushRun({
     push,

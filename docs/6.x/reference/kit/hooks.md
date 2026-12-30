@@ -121,7 +121,7 @@ remove()
 | --------------------- | --------------------- | ------------------------------------------------------------------------------------------ |
 | `kubb:plugins:start`  | `{ config, adapter }` | When the AST is ready, before the plugins run. Skipped when no adapter parsed input.       |
 | `kubb:plugins:done`   | `{ config, files }`   | After every plugin, before Kubb empties the output folder and writes.                      |
-| `kubb:file:processed` | `{ file, source }`    | After each file is printed, written or not. See [File hook payloads](#file-hook-payloads). |
+| `kubb:file:processed` | `{ file }`            | After each file is printed, written or not. See [File hook payloads](#file-hook-payloads). |
 
 A listener reads the build and does not add to it. A listener that throws fails the build.
 
@@ -169,6 +169,6 @@ Kubb walks the input once, schemas before operations. A plugin's [templates](/do
 | `kubb:file:processed` field | Holds                                                                           |
 | --------------------------- | ------------------------------------------------------------------------------- |
 | `file`                      | The `FileNode`.                                                                 |
-| `source`                    | The printed text, before Kubb trims it for the file and before any output pass. |
+| `file.text`                 | The printed text, before Kubb trims it for the file and before any output pass. |
 
 `kubb:file:processed` fires for every printed file, including a file Kubb does not write: an unchanged file, or any file when [`output.write`](/docs/6.x/reference/configuration#outputwrite) is `false`.

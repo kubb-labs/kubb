@@ -330,7 +330,7 @@ export class FileManager {
    * memory rather than holding every source, while still overlapping each file's write with the
    * next file's parse. Files finish in whatever order they parse, so each finished file flushes the
    * run of finished files ahead of it as one `kubb:step:progress` event, keeping rows in input order.
-   * Each parsed source goes out once on the hook `kubb:file:processed`.
+   * Each parsed source goes out once on the hook `kubb:file:processed`, as the `text` of its file.
    *
    * A file that already holds its source is skipped, so a rebuild that generates identical output
    * writes nothing and leaves every mtime where it was. The `kubb:step:done` event counts the
@@ -373,7 +373,7 @@ export class FileManager {
           const { file: storedFile, written } = await store({ lockfile, file, source, signal, cleaned })
           generated[index] = storedFile
           if (!written) unchanged++
-          await hooks?.callHook('kubb:file:processed', { file, source })
+          await hooks?.callHook('kubb:file:processed', { file: { ...file, text: source } })
         }
         await progress?.(index)
       },
