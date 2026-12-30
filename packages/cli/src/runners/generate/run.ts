@@ -4,18 +4,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { styleText } from 'node:util'
 import { createEventReader, logLevel as logLevelMap } from '@internals/shared'
 import { formatMs, formatters, getElapsedMs, linters } from '@internals/utils'
-import {
-  createRun,
-  type Diagnostic,
-  Hookable,
-  type CLIOptions,
-  type Config,
-  Diagnostics,
-  getInputKind,
-  Kubb,
-  LOCKFILE_NAME,
-  type KubbHooks,
-} from '@kubb/core'
+import { createRun, type Diagnostic, Hookable, type CLIOptions, type Config, Diagnostics, getInputKind, Kubb, LOCKFILE_NAME, type KubbHooks } from '@kubb/core'
 import { version } from '../../../package.json'
 import { createRunRecorder, trackRun } from '../../telemetry.ts'
 import { pluralize } from '../../ui/text.ts'
