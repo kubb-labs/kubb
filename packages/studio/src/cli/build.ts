@@ -189,7 +189,7 @@ function resolveToken(): string {
     code: Diagnostics.code.invalidArgument,
     severity: 'error',
     message: 'A CI token for the project is required. Set KUBB_TOKEN.',
-    help: 'Create a token for the project in Kubb Studio, under Settings › Integrations › CI, and set it as KUBB_TOKEN.',
+    help: 'Create a token for the project in Kubb Studio, under Settings › Organization › Integrations › CI, and set it as KUBB_TOKEN.',
   })
 }
 
