@@ -789,9 +789,16 @@ export type KubbFilesProcessingUpdateContext = {
 }
 
 export type KubbFileProcessedContext = {
-  /** The file that was just parsed and handed to the storage. */
-  file: FileNode
-  /** The parsed content handed to the storage, before it trims the content or an output pass such as a formatter rewrites it. */
+  /**
+   * The file that was just parsed and handed to the storage. `text` is the parsed content, before the storage trims it or
+   * an output pass such as a formatter rewrites it.
+   */
+  file: FileNode & { text: string }
+  /**
+   * The same as `file.text`.
+   *
+   * @deprecated Read `file.text`. Removed in Kubb v6.
+   */
   source: string
   /**
    * What the storage held at `file.path` before the write, or `null` when the path was missing or `output.clean` emptied its folder.

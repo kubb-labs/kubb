@@ -1154,8 +1154,8 @@ describe('a dry run', () => {
   it('reports no change for a file the formatter rewrote when kubb-lock.json records it', async () => {
     const { hooks } = withHooks()
     let source = ''
-    hooks.hook('kubb:file:processed', ({ source: printed }) => {
-      source = printed
+    hooks.hook('kubb:file:processed', ({ file }) => {
+      source = file.text
     })
     const { runner } = await connectStudio({ hooks, permissions: { allowWrite: true, allowRead: true } })
     await runner.startGeneration({ run: { id: 'run-1' }, config: {}, dryRun: true }).result()

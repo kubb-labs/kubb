@@ -27,7 +27,7 @@ export class CodeIndexer {
       'kubb:build:start': ({ config }) => {
         this.#root = config.root
       },
-      'kubb:file:processed': ({ file, source }) => this.#add(file, source),
+      'kubb:file:processed': ({ file }) => this.#add(file),
     })
   }
 
@@ -46,9 +46,9 @@ export class CodeIndexer {
   }
 
   /** One declaration per source of `file` that names an input key, placed where Kubb finds its name in the printed TypeScript. */
-  #add(file: FileNode, text: string): void {
+  #add(file: KubbHooks['kubb:file:processed'][0]['file']): void {
     if (!file.sources.some((item) => item.pointer)) return
-    const positionOf = this.#placeDeclarations && isTypeScript(file) ? findPositions(text) : () => undefined
+    const positionOf = this.#placeDeclarations && isTypeScript(file) ? findPositions(file.text) : () => undefined
     const path = this.#relativePath(this.#root, file.path)
 
     for (const { name, pointer } of file.sources) {

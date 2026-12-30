@@ -125,5 +125,6 @@ A plugin's `hooks` map can also hold visit hooks, called for that plugin only wh
 | `kubb:file:processed` field | Holds                                                                                                                           |
 | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
 | `file`                      | The `FileNode`.                                                                                                                 |
-| `source`                    | The printed text, before the storage trims it and before any output pass.                                                       |
+| `file.text`                 | The printed text, before the storage trims it and before any output pass.                                                       |
+| `source`                    | The same text. Deprecated: Kubb v6 removes it.                                                                                  |
 | `stored`                    | The storage's previous content at that path, or `null` when empty or `output.clean` emptied it. Deprecated: Kubb v6 removes it. |

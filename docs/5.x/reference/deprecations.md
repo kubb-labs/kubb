@@ -98,6 +98,7 @@ The payloads lose the fields that Kubb v6 drops:
 | `getPlugin` of `kubb:build:start`                                                                      | `config.plugins`                                                                       |
 | `files` of `kubb:build:start`                                                                          | `files` of `kubb:plugins:done`                                                         |
 | `upsertFile`                                                                                           | The files a plugin returns from [`finalize`](/docs/5.x/reference/kit/plugins#finalize) |
+| `source` of `kubb:file:processed`                                                                      | `file.text`                                                                            |
 | `stored` of `kubb:file:processed`                                                                      | The files on disk in `kubb:plugins:done`, before Kubb writes them                      |
 | `studioVersion` of `studio:connected`                                                                  | `versions.studio`                                                                      |
 | `organization`, `managed` and `challenge` of `studio:connected`                                        | Nothing                                                                                |
