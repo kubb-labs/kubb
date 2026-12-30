@@ -79,7 +79,7 @@ bun add -d kubb@beta @kubb/adapter-oas@beta @kubb/plugin-ts@latest
 
 ::
 
-The same release of an official plugin runs on v5 and v6, so update every plugin you use to `@latest`, such as `@kubb/plugin-zod`. Install the other Kubb packages with `@beta`, such as `unplugin-kubb`. A community plugin must support v6: check its page in the [extension registry](/extensions).
+The same release of an official plugin runs on v5 and v6, so update every plugin you use to `@latest`, such as `@kubb/plugin-zod`. Packages released together with `kubb` need `@beta`, such as `unplugin-kubb` and `@kubb/plugin-barrel`. A community plugin must support v6: check its page in the [extension registry](/extensions).
 
 ## Verify the upgrade {#verify-the-upgrade}
 
