@@ -45,42 +45,6 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
-    "./factory": {
-      "types": "./dist/factory.d.ts",
-      "default": "./dist/factory.js"
-    },
-    "./file": {
-      "types": "./dist/file.d.ts",
-      "default": "./dist/file.js"
-    },
-    "./graph": {
-      "types": "./dist/graph.d.ts",
-      "default": "./dist/graph.js"
-    },
-    "./http": {
-      "types": "./dist/http.d.ts",
-      "default": "./dist/http.js"
-    },
-    "./macro": {
-      "types": "./dist/macro.d.ts",
-      "default": "./dist/macro.js"
-    },
-    "./mediaType": {
-      "types": "./dist/mediaType.d.ts",
-      "default": "./dist/mediaType.js"
-    },
-    "./node": {
-      "types": "./dist/node.d.ts",
-      "default": "./dist/node.js"
-    },
-    "./ref": {
-      "types": "./dist/ref.d.ts",
-      "default": "./dist/ref.js"
-    },
-    "./schema": {
-      "types": "./dist/schema.d.ts",
-      "default": "./dist/schema.js"
-    },
     "./package.json": "./package.json"
   },
   "publishConfig": {
