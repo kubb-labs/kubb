@@ -1,5 +1,5 @@
 import { stripVTControlCharacters, styleText } from 'node:util'
-import { getErrorChain } from '@internals/utils'
+import { getErrorChain, redactUrls } from '@internals/utils'
 import { type DiagnosticCode, diagnosticCode, docsUrl, explain } from './diagnosticCatalog.ts'
 import type { Diagnostic, DiagnosticLocation, DiagnosticSeverity, ProblemDiagnostic } from './diagnostics.ts'
 
@@ -12,11 +12,19 @@ function getHelp(problem: ProblemDiagnostic): string | undefined {
   return explain(problem.code).fix
 }
 
-/** The `cause` chain's messages, outermost first, minus those `message` already contains. */
+/** The `cause` chain's messages, outermost first, minus those `message` already contains. A cause can quote a URL with its password. */
 function getCauses(problem: ProblemDiagnostic): Array<string> {
   return getErrorChain(problem.cause)
-    .filter((error) => !problem.message.includes(error.message))
-    .map((error) => (error.name === 'Error' ? error.message : `${error.name}: ${error.message}`))
+    .map((error) => ({ name: error.name, message: redactUrls(error.message) }))
+    .filter(({ message }) => !problem.message.includes(message))
+    .map(({ name, message }) => (name === 'Error' ? message : `${name}: ${message}`))
+}
+
+/** The root cause's stack, which starts with its message. */
+function getRootStack(problem: ProblemDiagnostic): string | undefined {
+  const stack = getErrorChain(problem.cause).at(-1)?.stack
+
+  return stack && redactUrls(stack)
 }
 
 /**
@@ -132,7 +140,7 @@ export function serialize(diagnostic: Diagnostic, { position }: Pick<SerializedD
   const doc = problem ? explain(problem.code) : undefined
   const help = problem ? getHelp(problem) : undefined
   const causes = problem ? getCauses(problem) : []
-  const stack = problem && crashCodes.has(problem.code) ? getErrorChain(problem.cause).at(-1)?.stack : undefined
+  const stack = problem && crashCodes.has(problem.code) ? getRootStack(problem) : undefined
   return {
     code: diagnostic.code,
     severity: diagnostic.severity,
@@ -169,7 +177,7 @@ export function format(diagnostic: Diagnostic, { audience = 'agent', verbose = f
   const help = problem ? getHelp(problem) : undefined
   const causes = problem ? getCauses(problem) : []
   const crash = problem ? crashCodes.has(problem.code) : false
-  const stack = problem && (verbose || (!human && crash)) ? getErrorChain(problem.cause).at(-1)?.stack : undefined
+  const stack = problem && (verbose || (!human && crash)) ? getRootStack(problem) : undefined
   const frames = stack
     ?.split('\n')
     .slice(1, verbose ? undefined : 4)

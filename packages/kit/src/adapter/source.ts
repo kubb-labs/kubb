@@ -1,5 +1,5 @@
 import { access } from 'node:fs/promises'
-import { getErrorMessage, read, redactUrl, toError } from '@internals/utils'
+import { getErrorMessage, read, redactUrl, redactUrls, toError } from '@internals/utils'
 import { Diagnostics } from '@kubb/core'
 import { CORE_SCHEMA, constructFromEvents, parseEvents } from 'js-yaml'
 import { rememberEvents } from './sourceLocator.ts'
@@ -37,16 +37,18 @@ function withTimeout(signal: AbortSignal | undefined): AbortSignal {
  * Node reports every connection failure as `TypeError: fetch failed` and keeps the useful part
  * (`connect ECONNREFUSED 127.0.0.1:8000`) on `cause`, one level deeper again when a host resolves
  * to several addresses and the attempts collect into an `AggregateError`.
+ *
+ * Node quotes a URL that holds credentials in full, so every URL in the result is redacted.
  */
 function describeFetchFailure(error: unknown): string {
   if (error instanceof AggregateError && error.errors.length > 0) {
     return describeFetchFailure(error.errors[0])
   }
   if (error instanceof Error && error.cause instanceof Error) {
-    return describeFetchFailure(error.cause) || error.message
+    return describeFetchFailure(error.cause) || redactUrls(error.message)
   }
 
-  return getErrorMessage(error)
+  return redactUrls(getErrorMessage(error))
 }
 
 function helpForStatus(status: number): string {

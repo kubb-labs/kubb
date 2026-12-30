@@ -250,8 +250,8 @@ describe('summary output', () => {
     expect(lines.at(-1)).toBe('exit 1')
   })
 
-  it('prints a URL input without its query', async () => {
-    const input = 'https://example.com/openapi.yaml?token=secret'
+  it('prints a URL input without its password and query', async () => {
+    const input = 'https://user:secret@example.com/openapi.yaml?token=secret'
     const lines = await bootstrap({ configs: [{ ...config, input } as unknown as Config], rich: true })
 
     expect(lines).toContain('kubb https://example.com/openapi.yaml')
