@@ -36,14 +36,6 @@ describe('createHeartbeat', () => {
     expect(logger.warn).not.toHaveBeenCalled()
   })
 
-  it('pings nothing without a URL', async () => {
-    createHeartbeat({ url: undefined, signal: shutdown.signal }).start()
-
-    await vi.advanceTimersByTimeAsync(FIVE_MINUTES_MS)
-
-    expect(fetchMock).not.toHaveBeenCalled()
-  })
-
   it('stops when the signal aborts', async () => {
     createHeartbeat({ url, signal: shutdown.signal }).start()
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createLineSplitter, describeBootProgress, describeDownload } from './progress.ts'
+import { createLineSplitter, describeDownload } from './progress.ts'
 
 /** The color codes the runner's output carries, as Unkernel's `ANSI` matches them. */
 const ESCAPES = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, 'g')
@@ -19,14 +19,6 @@ describe('describeDownload', () => {
 
   it('waits for the end when the size is unknown', () => {
     expect(describeDownload({ what: 'the kernel', loaded: MB, total: 0, done: false, lastQuarter: -1 })).toBeUndefined()
-  })
-})
-
-describe('describeBootProgress', () => {
-  it('says when less memory was reserved than asked for', () => {
-    expect(describeBootProgress({ stage: 'memory', mib: 512, requestedMiB: 1024, failures: [], memory64: true })).toBe(
-      'Reserved 512 MiB of memory of the 1024 MiB asked for',
-    )
   })
 })
 

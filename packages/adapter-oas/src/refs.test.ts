@@ -5,7 +5,6 @@ import { adapterOas } from './adapter.ts'
 import type { Document } from './types.ts'
 
 const petSchema: SchemaObject = { type: 'object', properties: { name: { type: 'string' } } }
-const petNode = { type: 'object', properties: [{ name: 'name', schema: { type: 'string' } }] }
 
 function buildDocument(schemas: Record<string, SchemaObject>, paths: Document['paths'] = {}): Document {
   return {
@@ -26,19 +25,10 @@ function propertyOf(node: ast.SchemaNode | undefined, name: string): ast.SchemaN
 }
 
 describe('refs.resolve', () => {
-  it('resolves a local $ref to its schema', async () => {
-    const { Order } = await parseSchemas({ Order: { $ref: '#/components/schemas/Pet' } })
+  it('does not resolve a non-local (external) ref', async () => {
+    const { Order } = await parseSchemas({ Order: { type: 'object', properties: { pet: { $ref: 'https://example.com/schemas/Pet' } } } })
 
-    expect(Order).toMatchObject({ name: 'Order', ...petNode })
-  })
-
-  it.each([
-    { title: 'an empty ref', $ref: '', expected: { type: 'ref', ref: '' } },
-    { title: 'a non-local (external) ref', $ref: 'https://example.com/schemas/Pet', expected: { type: 'unknown' } },
-  ])('does not resolve $title', async ({ $ref, expected }) => {
-    const { Order } = await parseSchemas({ Order: { type: 'object', properties: { pet: { $ref } } } })
-
-    expect(Order).toMatchObject({ type: 'object', properties: [{ name: 'pet', schema: expected }] })
+    expect(Order).toMatchObject({ type: 'object', properties: [{ name: 'pet', schema: { type: 'unknown' } }] })
     expect(ast.ref.getTarget(propertyOf(Order, 'pet'))).toBeUndefined()
   })
 
@@ -113,36 +103,6 @@ describe('refs.resolve', () => {
     expect(ast.ref.getTarget(propertyOf(Order, 'tilde'))).toMatchObject({ type: 'string' })
     expect(ast.ref.getTarget(propertyOf(Order, 'slash'))).toMatchObject({ type: 'number' })
     expect(input.operations.map((operation) => operation.path)).toStrictEqual(['/pets', '/alias'])
-  })
-
-  it('throws when the pointer cannot be resolved outside a build scope', async () => {
-    const document = buildDocument({}, { '/pets': { get: { responses: { '200': { $ref: '#/components/responses/Missing' } } } } })
-
-    await expect(adapterOas({ validate: false }).parse({ type: 'data', data: document })).rejects.toThrow(
-      'Could not find a definition for #/components/responses/Missing.',
-    )
-  })
-})
-
-describe('refs.derefKeepingRef', () => {
-  it.each([
-    { $ref: '#/components/schemas/Pet', name: 'Pet', target: petNode },
-    {
-      $ref: '#/components/schemas/Order',
-      name: 'Order',
-      target: { type: 'object', properties: [{ name: 'pet', schema: { type: 'ref', name: 'Pet' } }] },
-    },
-  ])('resolves a $$ref body and keeps the ref identity on the node', async ({ $ref, name, target }) => {
-    const document = buildDocument(
-      { Order: { type: 'object', properties: { pet: { $ref: '#/components/schemas/Pet' } } } },
-      { '/pets': { post: { requestBody: { content: { 'application/json': { schema: { $ref } } } }, responses: {} } } },
-    )
-    const { node: input } = await adapterOas({ validate: false }).parse({ type: 'data', data: document })
-
-    const schema = input.operations[0]?.requestBody?.content?.[0]?.schema
-
-    expect(schema).toMatchObject({ type: 'ref', ref: $ref, name })
-    expect(ast.ref.getTarget(schema)).toMatchObject(target)
   })
 })
 

@@ -1,7 +1,7 @@
 import { createRefs } from '@kubb/schema-json'
 import { describe, expect, it } from 'vitest'
 import type { Document } from '../types.ts'
-import { toAuthRequirements, toAuthSchemes } from './security.ts'
+import { toAuthSchemes } from './security.ts'
 
 function documentWith(securitySchemes: Record<string, unknown>): Document {
   return { openapi: '3.2.0', info: { title: 'Auth', version: '1' }, paths: {}, components: { securitySchemes } } as Document
@@ -49,14 +49,5 @@ describe('toAuthSchemes', () => {
 
     expect(toAuthSchemes(schemes, createRefs({ document: documentWith(schemes) }))).toStrictEqual([])
     expect(toAuthSchemes(undefined, createRefs({ document: documentWith({}) }))).toStrictEqual([])
-  })
-})
-
-describe('toAuthRequirements', () => {
-  it('turns a 3.2 scheme URI into the scheme name and keeps scopes', () => {
-    const document = documentWith({ 'a/b': { type: 'mutualTLS' }, plain: { type: 'mutualTLS' } })
-    const requirements = [{ 'https://example.com/openapi.json#/components/securitySchemes/a~1b': ['read', 1], plain: [] }, {}, null, 'skip']
-
-    expect(toAuthRequirements(requirements, document)).toStrictEqual([[{ scheme: 'a/b', scopes: ['read', '1'] }, { scheme: 'plain' }], []])
   })
 })

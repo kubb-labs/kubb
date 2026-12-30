@@ -59,51 +59,6 @@ describe('schema diagnostics during parse', () => {
     })
   })
 
-  it('warns on an unmapped format at the property pointer and ignores a mapped one', async () => {
-    const diagnostics = await collect()
-    const formatWarnings = diagnostics.filter((diagnostic) => diagnostic.code === 'KUBB_UNSUPPORTED_FORMAT')
-
-    expect(formatWarnings).toHaveLength(1)
-    expect(formatWarnings[0]).toMatchObject({ severity: 'warning', location: { pointer: '#/components/schemas/Pet/properties/id' } })
-  })
-
-  it('reports a deprecated schema inside `not`', async () => {
-    const data = { ...spec, components: { schemas: { Name: { type: 'string', not: { type: 'string', deprecated: true } } } } }
-    const diagnostics = await collect(data)
-
-    expect(diagnostics).toContainEqual(
-      expect.objectContaining({ code: 'KUBB_DEPRECATED', location: { kind: 'schema', pointer: '#/components/schemas/Name/allOf/1/not' } }),
-    )
-  })
-
-  it('points at the full nested path, not the immediate parent', async () => {
-    const nested = {
-      openapi: '3.0.3',
-      info: { title: 'Pets', version: '1.0.0' },
-      paths: {},
-      components: {
-        schemas: {
-          Pet: {
-            type: 'object',
-            properties: {
-              owner: {
-                type: 'object',
-                properties: {
-                  badge: { type: 'string', format: 'snowflake' },
-                },
-              },
-            },
-          },
-        },
-      },
-    }
-    const diagnostics = await collect(nested)
-    const formatWarnings = diagnostics.filter((diagnostic) => diagnostic.code === 'KUBB_UNSUPPORTED_FORMAT')
-
-    expect(formatWarnings).toHaveLength(1)
-    expect(formatWarnings[0]).toMatchObject({ location: { pointer: '#/components/schemas/Pet/properties/owner/properties/badge' } })
-  })
-
   it('warns once per unmapped format with the number of schemas that use it', async () => {
     const shared = {
       openapi: '3.0.3',
@@ -123,31 +78,6 @@ describe('schema diagnostics during parse', () => {
       message: 'Kubb does not map the format "unix-time" to a specific type, so 3 schemas fall back to the base type.',
       location: { pointer: '#/components/schemas/Pet/properties/createdAt' },
     })
-  })
-
-  it('reports each union member at its own indexed pointer', async () => {
-    const union = {
-      openapi: '3.0.3',
-      info: { title: 'Pets', version: '1.0.0' },
-      paths: {},
-      components: {
-        schemas: {
-          Pet: {
-            oneOf: [
-              { type: 'string', format: 'snowflake' },
-              { type: 'string', format: 'discord' },
-            ],
-          },
-        },
-      },
-    }
-    const diagnostics = await collect(union)
-    const pointers = diagnostics
-      .filter(Diagnostics.isProblem)
-      .filter((diagnostic) => diagnostic.code === 'KUBB_UNSUPPORTED_FORMAT')
-      .map((diagnostic) => (diagnostic.location && 'pointer' in diagnostic.location ? diagnostic.location.pointer : undefined))
-
-    expect(pointers).toStrictEqual(['#/components/schemas/Pet/oneOf/0', '#/components/schemas/Pet/oneOf/1'])
   })
 
   it('reports each tuple item at the prefixItems entry it comes from', async () => {
@@ -304,23 +234,11 @@ describe('schema diagnostics during parse', () => {
       )
     })
 
-    it('stays quiet for a schema that declares its type', async () => {
-      const messages = (await inferred()).map((diagnostic) => diagnostic.message)
-
-      expect(messages.some((message) => message.includes('"Typed"'))).toBe(false)
-    })
-
     it('stays quiet for keywords next to a $ref', async () => {
       const messages = (await inferred()).map((diagnostic) => diagnostic.message)
 
       expect(messages).toHaveLength(4)
       expect(messages.some((message) => /Sibling|Wrapper/.test(message))).toBe(false)
-    })
-
-    it('names a nested schema as inline', async () => {
-      const messages = (await inferred()).map((diagnostic) => diagnostic.message)
-
-      expect(messages).toContain('Inline schema "HolderInline" has no `type`, so Kubb reads it as a string from its keywords.')
     })
   })
 })

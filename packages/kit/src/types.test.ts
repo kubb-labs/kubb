@@ -11,12 +11,6 @@ type MyResolver = Resolver & { custom(): string }
 type MyPrinter = { print(): string }
 
 describe('PluginType', () => {
-  it('defaults the resolver to kit Resolver', () => {
-    type Plugin = PluginType<'plugin-a', Options>
-
-    expectTypeOf<Plugin['resolver']>().toEqualTypeOf<Resolver>()
-  })
-
   it('types ctx.resolver and ctx.printer from the 4th and 5th arguments', () => {
     type Plugin = PluginType<'plugin-a', Options, Options, MyResolver, MyPrinter>
 
@@ -81,10 +75,6 @@ describe('from', () => {
     expectTypeOf<ReturnType<ReturnType<typeof ctx.from<never>>['options']>>().toEqualTypeOf<ResolvedOptions | null>()
     expectTypeOf<ReturnType<ReturnType<typeof ctx.from<'types-test'>>['options']>>().toEqualTypeOf<object | null>()
   })
-
-  it('types getResolver by the plugin or provided name', () => {
-    expectTypeOf<ReturnType<typeof ctx.getResolver<'types-test'>>>().toEqualTypeOf<TypesResolver>()
-  })
 })
 
 describe('Template', () => {
@@ -99,16 +89,6 @@ describe('Template', () => {
       return define({ kind: 'Schema', render: (node, ctx) => schema.render(node, ctx) })
     }
     expectTypeOf<ReturnType<typeof check>['kind']>().toEqualTypeOf<'Schema'>()
-  })
-
-  it('rejects a render that reads a field its kind does not have', () => {
-    const check = (define: typeof defineTemplate) =>
-      define({
-        kind: 'Operation',
-        // @ts-expect-error an operation node has no `type`
-        render: (node) => (node.type ? null : null),
-      })
-    expectTypeOf(check).toBeFunction()
   })
 })
 

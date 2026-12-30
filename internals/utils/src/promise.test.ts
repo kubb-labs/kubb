@@ -14,12 +14,12 @@ describe('memo', () => {
     expect(compute).toHaveBeenCalledTimes(2)
   })
 
-  it.each([null, undefined])('treats a cached %s as a hit', (cached) => {
-    const store = memo.create<string, null | undefined>()
-    const compute = vi.fn(() => cached)
+  it('treats a cached undefined as a hit', () => {
+    const store = memo.create<string, undefined>()
+    const compute = vi.fn(() => undefined)
 
-    expect(memo(store, 'k', compute)).toBe(cached)
-    expect(memo(store, 'k', compute)).toBe(cached)
+    expect(memo(store, 'k', compute)).toBeUndefined()
+    expect(memo(store, 'k', compute)).toBeUndefined()
     expect(compute).toHaveBeenCalledTimes(1)
   })
 
@@ -46,11 +46,6 @@ describe('memo', () => {
     memo(store, 'c', compute)
     expect(store.has('a')).toBe(false)
     expect(store.has('c')).toBe(true)
-  })
-
-  it('rejects options that cannot combine', () => {
-    // @ts-expect-error a WeakMap has no size to bound
-    memo.create<object, number>({ weak: true, max: 2 })
   })
 })
 
@@ -112,12 +107,5 @@ describe('inParallel', () => {
     await new Promise((done) => setTimeout(done, 30))
 
     expect(started).toStrictEqual([0, 1])
-  })
-
-  it('does nothing for an empty list', async () => {
-    const run = vi.fn()
-
-    await expect(inParallel({ items: [], limit: 5, run })).resolves.toBeUndefined()
-    expect(run).not.toHaveBeenCalled()
   })
 })

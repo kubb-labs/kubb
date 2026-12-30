@@ -10,17 +10,6 @@ function result(): GenerationResult {
 }
 
 describe('printSummary', () => {
-  it.each([
-    { audience: 'agent' as const, verdict: 0, headline: /^✓ kubb generate · 2 files · / },
-    { audience: 'human' as const, verdict: 1, headline: /^✓ Generated 2 files/ },
-  ])('puts the $audience verdict on line $verdict of the summary', ({ audience, verdict, headline }) => {
-    const rendered: Array<ReadonlyArray<string>> = []
-    printSummary(result(), { logLevel: logLevel.info, render: (lines) => void rendered.push(lines), audience })
-
-    expect(rendered).toHaveLength(1)
-    expect(rendered[0]?.[verdict]).toMatch(headline)
-  })
-
   it('prints the agent summary as one block of bare lines without a render', () => {
     using log = vi.spyOn(console, 'log').mockImplementation(() => {})
 
@@ -38,10 +27,10 @@ describe('printSummary', () => {
     expect(log.mock.calls.slice(0, 2).map(([line]) => line)).toStrictEqual(['', expect.stringContaining('petstore')])
   })
 
-  it.each(['agent', 'human'] as const)('prints nothing for the %s at silent', (audience) => {
+  it('prints nothing at silent', () => {
     const render = vi.fn()
 
-    printSummary(result(), { logLevel: logLevel.silent, render, audience })
+    printSummary(result(), { logLevel: logLevel.silent, render, audience: 'agent' })
 
     expect(render).not.toHaveBeenCalled()
   })

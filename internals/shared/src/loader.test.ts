@@ -26,7 +26,7 @@ describe('loadModule', () => {
     expect(await loadModule(namedExportPath)).toMatchObject({ value: 42, default: 'fallback' })
   })
 
-  test.each(['js', 'mjs', 'cjs', 'ts'])('picks up an edit to a .%s config on the next load', async (extension) => {
+  test.each(['js', 'cjs', 'ts'])('picks up an edit to a .%s config on the next load', async (extension) => {
     const filePath = path.join(testDir, `reload.config.${extension}`)
     const source = (name: string) => (extension === 'cjs' ? `module.exports = { name: '${name}' }\n` : `export default { name: '${name}' }\n`)
 

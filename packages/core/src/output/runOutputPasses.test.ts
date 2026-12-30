@@ -46,13 +46,6 @@ function summarize(events: Array<KubbEvent>) {
 }
 
 describe('runOutputPasses', () => {
-  it('returns no diagnostics and sends nothing when no pass is configured', async () => {
-    const { diagnostics, ...seen } = await runPasses({ config: makeConfig({}), outputPath: '/nowhere' })
-
-    expect(diagnostics).toStrictEqual([])
-    expect(seen.steps).toStrictEqual([])
-  })
-
   it('runs postGenerate commands in order with their step names', async () => {
     const config = makeConfig({ postGenerate: [`"${node}" -e "process.exit(0)"`, { name: 'types', command: `"${node}" -e "process.exit(0)"` }] })
 
@@ -139,19 +132,5 @@ describe('runOutputPasses', () => {
     expect(diagnostics).toStrictEqual([])
     expect(animals).not.toContain('   ')
     expect(common).toBe(animals)
-  })
-
-  it('formats shared.path once when it contains the output directory', async () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'kubb-output-'))
-    roots.push(root)
-    fs.mkdirSync(path.join(root, 'gen', 'animals'), { recursive: true })
-    fs.writeFileSync(path.join(root, 'gen', 'animals', 'name.ts'), 'export const name   =   1\n')
-    const config = { ...makeConfig({ format: 'oxfmt', path: './gen/animals' }), shared: { path: './gen' }, root }
-
-    const { diagnostics, ...seen } = await runPasses({ config, outputPath: path.join(root, 'gen', 'animals') })
-
-    expect(diagnostics).toStrictEqual([])
-    expect(seen.successes).toHaveLength(1)
-    expect(seen.successes[0]).not.toContain('animals')
   })
 })

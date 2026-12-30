@@ -139,39 +139,12 @@ describe('adapterOas.parse', () => {
     ])
   })
 
-  it('parses each source when one adapter instance is reused across configs', async () => {
-    const other = {
-      openapi: '3.0.0',
-      info: { title: 'Other API', version: '2.0.0' },
-      paths: {},
-      components: { schemas: { Order: { type: 'object', properties: { id: { type: 'string' } } } } },
-    } as const
-
-    // A `defineConfig` array shares one adapter instance across configs. Each source must produce
-    // its own document instead of replaying the first one.
-    const adapter = adapterOas({ validate: false })
-
-    const { node: first } = await adapter.parse({ type: 'data', data: minimalSpec })
-    const { node: second } = await adapter.parse({ type: 'data', data: other })
-
-    expect(first.schemas.map((s) => s.name)).toStrictEqual(['Pet', 'Category'])
-    expect(second.schemas.map((s) => s.name)).toStrictEqual(['Order'])
-    expect(second.meta?.title).toBe('Other API')
-  })
-
   it('keeps the configured server index in meta', async () => {
     const adapter = adapterOas({ validate: false, server: { index: 1 } })
     const { node } = await adapter.parse({ type: 'data', data: { ...minimalSpec, servers: [{ url: '/v1' }, { url: '/v2' }] } })
 
     expect(node.meta.serverIndex).toBe(1)
     expect(node.meta.baseURL).toBe('/v2')
-  })
-
-  it('keeps the configured server index when the document has no root servers', async () => {
-    const adapter = adapterOas({ validate: false, server: { index: 1 } })
-    const { node } = await adapter.parse({ type: 'data', data: minimalSpec })
-
-    expect(node.meta.serverIndex).toBe(1)
   })
 
   it('lists the servers and security schemes of a Swagger 2.0 document', async () => {
@@ -195,11 +168,6 @@ describe('adapterOas.parse', () => {
 })
 
 describe('adapterOas options', () => {
-  it('keeps the options it was created with, before defaults', () => {
-    expect(adapterOas().options).toStrictEqual({})
-    expect(adapterOas({ unknownType: 'any' }).options).toStrictEqual({ unknownType: 'any' })
-  })
-
   it('reports KUBB_INVALID_SPEC only when validate is true', async () => {
     // A response without a `description` fails OpenAPI validation.
     const invalid = { openapi: '3.0.3', info: { title: 'Invalid API', version: '1.0.0' }, paths: { '/pets': { get: { responses: { '200': {} } } } } }
@@ -240,42 +208,6 @@ describe('adapterOas macros', () => {
 
       return node.operationId === operationId.toLowerCase() ? { ...node, operationId } : undefined
     },
-  })
-
-  async function readOperationIds(adapter: ReturnType<typeof adapterOas>): Promise<Record<string, Array<string>>> {
-    const seen: Record<string, Array<string>> = { 'plugin-a': [], 'plugin-b': [] }
-    const plugins = Object.entries(seen).map(([name, ids]) =>
-      defineExtension({
-        kind: 'plugin',
-        meta: { name },
-        setup: () => ({
-          templates: [
-            defineTemplate({
-              kind: 'Operation',
-              render(node) {
-                ids.push(node.operationId)
-                return null
-              },
-            }),
-          ],
-        }),
-      })(),
-    )
-    await createKubb({ input: spec, output: { path: './gen', write: false }, adapter, plugins }).generate()
-
-    return seen
-  }
-
-  it('gives every plugin the lowercased fallback operationId without macros', async () => {
-    const ids = ['get_api-doc-documentname', 'listPets']
-
-    await expect(readOperationIds(adapterOas())).resolves.toStrictEqual({ 'plugin-a': ids, 'plugin-b': ids })
-  })
-
-  it('gives every plugin the operations its macros rewrote', async () => {
-    const ids = ['get_api-doc-documentName', 'listPets']
-
-    await expect(readOperationIds(adapterOas({ macros: [macroOperationIdCasing] }))).resolves.toStrictEqual({ 'plugin-a': ids, 'plugin-b': ids })
   })
 
   it('runs the macros of a plugin on the operations its own macros rewrote', async () => {

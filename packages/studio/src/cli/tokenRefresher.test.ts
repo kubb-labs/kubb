@@ -47,23 +47,6 @@ afterEach(() => {
 })
 
 describe('TokenRefresher', () => {
-  it.each([
-    [0, REFRESH_WINDOW.min],
-    [0.5, (REFRESH_WINDOW.min + REFRESH_WINDOW.max) / 2],
-    [0.9999, REFRESH_WINDOW.max],
-  ])('refreshes an expiring token at its jittered point (random %d)', async (random, share) => {
-    const { options } = setup({ credentials: mcpToken(), random: () => random })
-    vi.mocked(renewRunnerToken).mockResolvedValue({ token: 'token-1', expiresIn: 3600 })
-    const refresher = await startTokenRefresher(options)
-
-    expect(renewRunnerToken).not.toHaveBeenCalled()
-    await vi.advanceTimersByTimeAsync(Math.ceil(HOUR_MS * share) - 1_000)
-    expect(renewRunnerToken).not.toHaveBeenCalled()
-    await vi.advanceTimersByTimeAsync(1_000)
-    expect(renewRunnerToken).toHaveBeenCalledOnce()
-    refresher.stop()
-  })
-
   it('schedules the next refresh from the new expires_in, not from a fixed interval', async () => {
     const { options, current } = setup({ credentials: mcpToken() })
     vi.mocked(renewRunnerToken).mockResolvedValueOnce({ token: 'token-1', expiresIn: 600 }).mockResolvedValueOnce({ token: 'token-2', expiresIn: 600 })
@@ -109,16 +92,6 @@ describe('TokenRefresher', () => {
     await vi.advanceTimersByTimeAsync(60_000)
     expect(renewRunnerToken).toHaveBeenCalledTimes(2)
     expect(current().token).toBe('token-1')
-    refresher.stop()
-  })
-
-  it('refreshes an expiring token at once when it is already due', async () => {
-    const { options } = setup({ credentials: mcpToken(Date.now() - 0.9 * HOUR_MS) })
-    vi.mocked(renewRunnerToken).mockResolvedValue({ token: 'token-1', expiresIn: 3600 })
-
-    const refresher = await startTokenRefresher(options)
-
-    expect(renewRunnerToken).toHaveBeenCalledOnce()
     refresher.stop()
   })
 

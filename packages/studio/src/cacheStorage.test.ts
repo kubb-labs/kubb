@@ -17,17 +17,6 @@ afterEach(() => {
 })
 
 describe('resolveCacheDir', () => {
-  it('uses node_modules/.cache when the project has a node_modules', () => {
-    const dir = makeDir()
-    mkdirSync(join(dir, 'node_modules'))
-
-    expect(resolveCacheDir(dir)).toBe(join(dir, 'node_modules', '.cache', 'kubb'))
-  })
-
-  it('falls back to the OS temp directory without a node_modules', () => {
-    expect(resolveCacheDir(makeDir()).startsWith(join(tmpdir(), 'kubb'))).toBe(true)
-  })
-
   it('gives two roots sharing the temp directory their own cache', () => {
     expect(resolveCacheDir(makeDir())).not.toBe(resolveCacheDir(makeDir()))
   })

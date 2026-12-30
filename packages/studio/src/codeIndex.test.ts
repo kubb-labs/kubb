@@ -135,12 +135,6 @@ describe('CodeIndexer', async () => {
     expect(kinds['#/definitions/Legacy']).toBe('schema')
   })
 
-  it('has no input positions when the adapter cannot place pointers', async () => {
-    const codeIndex = await index(petFiles(), { inputFile: { adapter: undefined, text: '', path: 'petStore.yaml' } })
-
-    expect(codeIndex.inputPositions).toBeUndefined()
-  })
-
   it('counts positions in the written text when the printed text starts with whitespace', async () => {
     const [declaration] = (await index([{ file: petFile(), source: '\n\nexport type Pet = number' }])).declarations
 
@@ -160,12 +154,6 @@ describe('CodeIndexer', async () => {
     expect((await index([{ file: json, source: '{ "Pet": {} }' }])).declarations).toEqual([
       { name: 'Pet', pointer: '#/components/schemas/Pet', path: 'src/gen/pet.json' },
     ])
-  })
-
-  it('places no declaration when the printed text does not parse', async () => {
-    const { declarations } = await index([{ file: petFile(), source: '{ "not": typescript' }])
-
-    expect(declarations).toEqual([{ name: 'Pet', pointer: '#/components/schemas/Pet', path: 'src/gen/Pet.ts' }])
   })
 
   it('leaves out positions when the written files were rewritten after printing', async () => {

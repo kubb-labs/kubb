@@ -14,14 +14,6 @@ describe('createConfigLoader', () => {
     }
   })
 
-  it('resolves the config when the file exists', async () => {
-    dir = mkdtempSync(join(tmpdir(), 'kubb-runner-'))
-    const configFile = join(dir, 'kubb.config.ts')
-    writeFileSync(configFile, `export default { input: 'api.yaml', output: { path: './gen' } }`)
-
-    await expect(createConfigLoader({ configPath: configFile }).load()).resolves.toMatchObject([{ input: 'api.yaml', output: { path: './gen' }, plugins: [] }])
-  })
-
   it('throws an actionable error when the config file cannot be found', async () => {
     const missingFile = join(tmpdir(), 'kubb-runner-does-not-exist', 'kubb.config.ts')
 

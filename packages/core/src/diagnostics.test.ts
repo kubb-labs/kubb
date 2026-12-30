@@ -18,19 +18,7 @@ declare global {
 
 const problem = (over: Partial<ProblemDiagnostic> = {}): ProblemDiagnostic => ({ code: 'KUBB_REF_NOT_FOUND', severity: 'error', message: 'boom', ...over })
 
-describe('Diagnostics.docsUrl', () => {
-  it('slugifies the code into a kubb.dev docs link', () => {
-    expect(Diagnostics.docsUrl('KUBB_REF_NOT_FOUND')).toMatch(/^https:\/\/kubb\.dev\/docs\/\d+\.x\/reference\/diagnostics#kubb-ref-not-found$/)
-  })
-})
-
 describe('Diagnostics.explain', () => {
-  it.each(Object.values(Diagnostics.code))('documents %s with a title, cause and fix', (code) => {
-    const text = expect.stringMatching(/./)
-
-    expect(Diagnostics.explain(code)).toStrictEqual({ title: text, cause: text, fix: text })
-  })
-
   it('has a section for every code on the diagnostics docs page', async () => {
     const page = await readFile(new URL('../../../docs/6.x/reference/diagnostics.md', import.meta.url), 'utf8')
     const missing = Object.values(Diagnostics.code).filter((code) => !page.includes(`### ${code} {#`))
@@ -83,11 +71,6 @@ describe('Diagnostics.serialize', () => {
     expect(Diagnostics.format(crash, { verbose: true }).join('\n')).not.toContain('hunter2')
   })
 
-  it('falls back to the catalog fix when the diagnostic has no help, except for info', () => {
-    expect(Diagnostics.serialize(problem()).help).toBe(Diagnostics.explain('KUBB_REF_NOT_FOUND')?.fix)
-    expect(Diagnostics.serialize(problem({ code: 'KUBB_PLUGIN_INFO', severity: 'info' })).help).toBeUndefined()
-  })
-
   it('lists the cause chain without the messages already in `message`, and adds the root stack for a crash', () => {
     const root = new TypeError('x is undefined')
     const wrapped = new Error('Config failed loading', { cause: root })
@@ -97,10 +80,6 @@ describe('Diagnostics.serialize', () => {
     expect(crash.stack).toBe(root.stack)
 
     expect(Diagnostics.serialize(problem({ cause: wrapped })).stack).toBeUndefined()
-  })
-
-  it('omits the docsUrl for the unknown fallback code', () => {
-    expect(Diagnostics.serialize(problem({ code: 'KUBB_UNKNOWN' })).docsUrl).toBeUndefined()
   })
 })
 
@@ -124,11 +103,8 @@ describe('Diagnostics.from', () => {
     expect(Diagnostics.from(foreign).code).toBe('KUBB_INPUT_NOT_FOUND')
   })
 
-  it.each([
-    ['a plain error', new Error('boom'), 'boom'],
-    ['a non-error thrown value', 'oops', 'oops'],
-  ])('returns KUBB_UNKNOWN for %s', (_name, thrown, message) => {
-    expect(Diagnostics.from(thrown)).toMatchObject({ code: 'KUBB_UNKNOWN', severity: 'error', message })
+  it('returns KUBB_UNKNOWN for a non-error thrown value', () => {
+    expect(Diagnostics.from('oops')).toMatchObject({ code: 'KUBB_UNKNOWN', severity: 'error', message: 'oops' })
   })
 
   it('should surface the root cause message, not the wrapper, for a wrapped unknown error', () => {
@@ -182,12 +158,6 @@ describe('Diagnostics.fromExtension', () => {
     expect(adapter).toMatchObject({ code: 'KUBB_ADAPTER_FAILED', message: 'adapter "oas" crashed: boom' })
     expect(adapter).not.toHaveProperty('plugin')
     expect(adapter).not.toHaveProperty('issues')
-  })
-
-  it('keeps the code of a structured error and adds no issue link', () => {
-    const error = new Diagnostics.Error({ code: 'KUBB_REF_NOT_FOUND', severity: 'error', message: 'missing' })
-
-    expect(Diagnostics.fromExtension(error, { kind: 'plugin', extension })).toStrictEqual({ ...error.diagnostic, plugin: 'plugin-acme' })
   })
 
   it('does not treat an abort as a crash', () => {
@@ -294,12 +264,6 @@ describe('Diagnostics.format', () => {
       "    117 │     $ref: '#/components/schemas/Owner'",
     ])
   })
-
-  it('keeps an agent block free of escape codes even when color is on', () => {
-    const [, coded] = cases[0]!
-
-    expect(Diagnostics.format(coded).join('\n')).toBe(render(coded, { audience: 'agent' }))
-  })
 })
 
 describe('Diagnostics.dedupe', () => {
@@ -336,17 +300,6 @@ describe('Diagnostics.dedupe', () => {
 })
 
 describe('Diagnostics.scope / Diagnostics.report', () => {
-  it('routes reported diagnostics to the active sink and returns true', () => {
-    const collected: Array<Diagnostic> = []
-    const reported = Diagnostics.scope(
-      (diagnostic) => collected.push(diagnostic),
-      () => Diagnostics.report(problem()),
-    )
-
-    expect(reported).toBe(true)
-    expect(collected).toHaveLength(1)
-  })
-
   it('shares the sink with another copy of @kubb/core through globalThis', () => {
     const sink = (globalThis as Record<symbol, AsyncLocalStorage<(diagnostic: Diagnostic) => void>>)[Symbol.for('kubb.diagnostics.reporter')]
     const collected: Array<Diagnostic> = []

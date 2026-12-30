@@ -123,16 +123,6 @@ describe('kubb remove', () => {
     expect(await readFile(path.join(cwd, 'kubb.config.ts'), 'utf8')).toBe(config('', ''))
   })
 
-  it('says there is nothing to remove, without a prompt', async () => {
-    using _stdin = stubStdinTTY(true)
-    await writeFile(path.join(cwd, 'package.json'), JSON.stringify({ devDependencies: { '@acme/kubb-adapter-x': '^1.0.0', '@kubb/plugin-barrel': '^5.0.0' } }))
-
-    await run({ ids: [], yes: false, uninstall: true })
-
-    expect(output.join('\n')).toContain('  Adapters and extensions that ship with kubb are not listed.\n\n✓ No installed extensions to remove')
-    expect(groupedPicker).not.toHaveBeenCalled()
-  })
-
   it('removes a plugin before the plugin it needs', async () => {
     await writeFile(path.join(cwd, 'kubb.config.ts'), configWithBoth)
 

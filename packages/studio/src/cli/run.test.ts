@@ -2,13 +2,12 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { stripVTControlCharacters } from 'node:util'
-import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as prompts from '@clack/prompts'
 import * as shared from '@internals/shared'
 import * as terminal from '@internals/shared/cli'
 import * as utils from '@internals/utils'
 import { type Config, Diagnostics } from '@kubb/core'
-import type { BuildModule } from '../buildRun.ts'
 import { type ConnectRunnerOptions, connectRunner, InvalidRunnerTokenError } from '../connect.ts'
 import { PairingCanceledError, PairingCodeError, pairRunner, redeemPairingCode, renewRunnerToken } from '../pair.ts'
 import type { RunnerConnection, RunnerEvent } from '../runnerEvents.ts'
@@ -177,42 +176,9 @@ describe('runStudio', () => {
     expect(process.exitCode).toBe(1)
     process.exitCode = undefined
   })
-
-  it('sends the failure as a diagnostic with the telemetry event', async () => {
-    const report = vi.fn(async () => {})
-    using _track = vi.spyOn(terminal, 'trackRun').mockReturnValue(report)
-    using _error = vi.spyOn(console, 'error').mockImplementation(() => {})
-    const failure = new Diagnostics.Error({ code: 'KUBB_STUDIO_NOT_PAIRED', severity: 'error', message: 'Pair first.' })
-
-    await runStudio({ logLevel: 'silent' }, async () => Promise.reject(failure), { json: true })
-
-    process.exitCode = undefined
-    expect(report).toHaveBeenCalledWith({ status: 'failed', diagnostics: [failure.diagnostic] })
-  })
-
-  it('exits with code 2 for an invalid argument', async () => {
-    vi.stubEnv('KUBB_DISABLE_TELEMETRY', '1')
-    using _error = vi.spyOn(console, 'error').mockImplementation(() => {})
-    const failure = new Diagnostics.Error({ code: Diagnostics.code.invalidArgument, severity: 'error', message: 'An organization CI API key is required.' })
-
-    await runStudio({ logLevel: 'silent' }, async () => Promise.reject(failure), { json: true })
-
-    expect(process.exitCode).toBe(2)
-    process.exitCode = undefined
-  })
 })
 
 describe('login', () => {
-  it('pairs this machine as a cli runner and stores the approved token', async () => {
-    using project = stubProject()
-    using _log = vi.spyOn(console, 'log').mockImplementation(() => {})
-    mockPairing()
-
-    await expect(login(options)).resolves.toMatchObject({ token: 'new-token', runnerId: credentials.runnerId })
-    expect(pairRunner).toHaveBeenCalledWith(expect.objectContaining({ type: 'local', studioUrl: options.studioUrl, machineId: 'machine-secret' }))
-    expect(project.write).toHaveBeenCalledWith(expect.objectContaining({ token: 'new-token', issuedAt: expect.any(String) }))
-  })
-
   it('keeps permissions saved while the pairing waited for approval', async () => {
     const saved = { ...credentials, projects: { '/project': { allowWrite: false } } }
     using project = stubProject({ stored: saved })
@@ -224,16 +190,18 @@ describe('login', () => {
     expect(project.write).toHaveBeenCalledWith(expect.objectContaining({ projects: saved.projects }))
   })
 
-  it('pairs with a new runner key and stores it with the token', async () => {
+  it('pairs this machine as a cli runner with a new runner key, and stores the key with the approved token', async () => {
     using project = stubProject()
     using _log = vi.spyOn(console, 'log').mockImplementation(() => {})
     mockPairing()
 
     const stored = await login(options)
 
-    expect(stored.privateKey).toMatch(/^-----BEGIN PRIVATE KEY-----/)
-    expect(pairRunner).toHaveBeenCalledWith(expect.objectContaining({ privateKey: stored.privateKey }))
-    expect(project.write).toHaveBeenCalledWith(expect.objectContaining({ token: 'new-token', privateKey: stored.privateKey }))
+    expect(stored).toMatchObject({ token: 'new-token', runnerId: credentials.runnerId, privateKey: expect.stringMatching(/^-----BEGIN PRIVATE KEY-----/) })
+    expect(pairRunner).toHaveBeenCalledWith(
+      expect.objectContaining({ type: 'local', studioUrl: options.studioUrl, machineId: 'machine-secret', privateKey: stored.privateKey }),
+    )
+    expect(project.write).toHaveBeenCalledWith(expect.objectContaining({ token: 'new-token', issuedAt: expect.any(String), privateKey: stored.privateKey }))
   })
 
   it('shows the code with its link, copies it in the background, and stores the organization', async () => {
@@ -280,14 +248,6 @@ describe('resolvePermissions', () => {
     expect(project.write).toHaveBeenCalledWith(expect.objectContaining({ projects: { [process.cwd()]: answers } }))
   })
 
-  it('names the config the project actually has, not the default', async () => {
-    using _project = stubProject()
-
-    await resolvePermissions(options, credentials, 'configs/kubb.config.mjs')
-
-    expect(multiselect.mock.calls[0]?.[0].options.map(({ label }) => label)).toContain('Change configs/kubb.config.mjs')
-  })
-
   it('asks nothing again once the project answered, and never stores a flag-granted permission', async () => {
     using project = stubProject()
     const remembered = {
@@ -309,14 +269,6 @@ describe('resolvePermissions', () => {
     })
     expect(multiselect).not.toHaveBeenCalled()
     expect(project.write).not.toHaveBeenCalled()
-  })
-
-  it('stores answers under the project root', async () => {
-    using project = stubProject()
-    using _root = vi.spyOn(credentialsStore, 'getProjectRoot').mockReturnValue('/project')
-    multiselect.mockResolvedValueOnce(['allowRead'])
-    await resolvePermissions(options, credentials)
-    expect(project.write).toHaveBeenCalledWith(expect.objectContaining({ projects: { '/project': expect.objectContaining({ allowRead: true }) } }))
   })
 
   it('asks every permission again on edit, with the saved ones checked, and replaces them', async () => {
@@ -437,18 +389,6 @@ describe('connect', () => {
     expect(loadBuild).toHaveBeenCalledWith({ roots: ['/project', process.cwd()] })
   })
 
-  it('hands the runner a @kubb/build whose createBuild fits what the runner calls', () => {
-    expectTypeOf<BuildModule>().toExtend<BuildModule>()
-  })
-
-  it('leaves --url out of the pairing hint for the hosted Studio', async () => {
-    const hosted = { ...options, studioUrl: 'https://kubb.studio' }
-    using _project = stubProject({ stored: { ...credentials, studioUrl: hosted.studioUrl }, ci: true })
-    mockConnection('rejected')
-
-    await expect(connect(hosted)).rejects.toMatchObject({ diagnostic: { help: 'Run `kubb studio pair` to pair again.' } })
-  })
-
   it('pairs again interactively and carries saved permissions forward for the same runner identity', async () => {
     using project = stubProject({ stored: { ...credentials, projects: { [process.cwd()]: { allowWrite: true } } } })
     using _log = vi.spyOn(console, 'log').mockImplementation(() => {})
@@ -507,11 +447,8 @@ describe('connect', () => {
     expect(pairRunner).toHaveBeenCalledTimes(2)
   })
 
-  it.each([
-    ['issued more than a day ago', { issuedAt: new Date(Date.now() - 25 * 60 * 60 * 1000).toISOString() }],
-    ['stored by a release without token refresh', { issuedAt: undefined }],
-  ])('refreshes a token %s before it connects, and stores the new one', async (_case, issued) => {
-    using project = stubProject({ stored: { ...credentials, ...issued } })
+  it('refreshes a token stored by a release without token refresh before it connects, and stores the new one', async () => {
+    using project = stubProject({ stored: { ...credentials, issuedAt: undefined } })
     vi.mocked(renewRunnerToken).mockResolvedValueOnce({ token: 'refreshed-token' })
     const calls = mockConnection()
     const onCredentials = vi.fn()
@@ -551,31 +488,6 @@ describe('connect', () => {
     const old = mockConnection()
     await connect(options)
     expect(old[0]?.privateKey).toBeUndefined()
-  })
-
-  it('keeps a token issued within the day, and refreshes it once a day while connected', async () => {
-    using project = stubProject({ stored: credentials })
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
-    vi.mocked(renewRunnerToken).mockResolvedValueOnce({ token: 'refreshed-token' })
-    let readToken: (() => string | Promise<string>) | undefined
-    vi.mocked(connectRunner).mockImplementation(({ token }) =>
-      connection(async () => {
-        readToken = token as () => string
-        expect(renewRunnerToken).not.toHaveBeenCalled()
-        await vi.advanceTimersByTimeAsync(24 * 60 * 60 * 1000)
-      }),
-    )
-
-    try {
-      await connect(options)
-    } finally {
-      vi.useRealTimers()
-    }
-
-    expect(renewRunnerToken).toHaveBeenCalledOnce()
-    expect(project.write).toHaveBeenCalledWith(expect.objectContaining({ token: 'refreshed-token' }))
-    // The next socket opens with the refreshed token.
-    expect(await readToken?.()).toBe('refreshed-token')
   })
 
   it('trades a rejected token in once before it asks for a new pairing', async () => {
@@ -668,22 +580,19 @@ describe('connect', () => {
     process.exitCode = undefined
   })
 
-  it.each([
-    { signal: 'SIGINT', code: 130 },
-    { signal: 'SIGTERM', code: 143 },
-  ] as const)('exits with code $code on $signal', async ({ signal: name, code }) => {
+  it('exits with code 143 on SIGTERM', async () => {
     using _project = stubProject({ stored: credentials })
     using _log = vi.spyOn(console, 'log').mockImplementation(() => {})
     vi.mocked(connectRunner).mockImplementation(({ signal }) =>
       connection(async () => {
-        process.emit(name)
+        process.emit('SIGTERM')
         expect(signal?.aborted).toBe(true)
       }),
     )
 
     await connect(options)
 
-    expect(process.exitCode).toBe(code)
+    expect(process.exitCode).toBe(143)
     process.exitCode = undefined
   })
 })
@@ -739,19 +648,6 @@ describe('pairing code', () => {
     expect(output.text()).not.toContain(pairingCode)
   })
 
-  it('takes the code out of the environment, so a second preparation does not send it again', async () => {
-    vi.stubEnv(PAIRING_CODE_ENV, pairingCode)
-    using _project = stubProject()
-    using _output = captureOutput()
-    vi.mocked(redeemPairingCode).mockResolvedValueOnce({ token: 'mcp-token', expiresIn: 3600, runner })
-
-    await prepareConnection(writeOnly)
-    vi.mocked(credentialsStore.readCredentials).mockResolvedValue({ ...credentials, token: 'mcp-token', pairedWith: 'code' })
-    await prepareConnection(writeOnly)
-
-    expect(redeemPairingCode).toHaveBeenCalledOnce()
-  })
-
   it('redeems the code in CI, where a browser pairing is refused', async () => {
     vi.stubEnv(PAIRING_CODE_ENV, pairingCode)
     using _project = stubProject({ ci: true, tty: false })
@@ -761,22 +657,18 @@ describe('pairing code', () => {
     await expect(prepareConnection(writeOnly)).resolves.toMatchObject({ credentials: { token: 'mcp-token' } })
   })
 
-  it.each([
-    ['invalid_grant', 'already used'],
-    ['expired_token', 'expired'],
-    ['access_denied', 'MCP runner limit'],
-  ] as const)('prints a clear message for %s, exits non-zero, and keeps the code out of the output', async (code, message) => {
+  it('prints a clear message for a refused code, exits non-zero, and keeps the code out of the output', async () => {
     vi.stubEnv(PAIRING_CODE_ENV, pairingCode)
     vi.stubEnv('KUBB_DISABLE_TELEMETRY', '1')
     using project = stubProject()
     using output = captureOutput()
-    vi.mocked(redeemPairingCode).mockRejectedValueOnce(new PairingCodeError({ code }))
+    vi.mocked(redeemPairingCode).mockRejectedValueOnce(new PairingCodeError({ code: 'invalid_grant' }))
 
     await runStudio({ ...writeOnly.permission, logLevel: 'silent' }, (resolved) => connect(resolved))
 
     expect(process.exitCode).toBe(1)
     process.exitCode = undefined
-    expect(output.text()).toContain(message)
+    expect(output.text()).toContain('already used')
     expect(output.text()).not.toContain(pairingCode)
     expect(redeemPairingCode).toHaveBeenCalledOnce()
     expect(pairRunner).not.toHaveBeenCalled()

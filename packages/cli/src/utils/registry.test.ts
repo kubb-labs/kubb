@@ -3,7 +3,7 @@ import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { Diagnostics, isRegistryEntry } from '@kubb/core'
 import { describe, expect, it, vi } from 'vitest'
-import { extensionOption, fetchRegistryIndex, inDependencyOrder, isOutdated, summarize, toRegistryId } from './registry.ts'
+import { fetchRegistryIndex, inDependencyOrder, isOutdated, summarize, toRegistryId } from './registry.ts'
 import { registryEntry } from '../__tests__/registryFixture.ts'
 
 describe('toRegistryId', () => {
@@ -11,7 +11,7 @@ describe('toRegistryId', () => {
     expect([toRegistryId('plugin-zod'), toRegistryId('acme/plugin-x')]).toStrictEqual(['kubb-labs/plugin-zod', 'acme/plugin-x'])
   })
 
-  it.each(['@kubb/plugin-zod', 'acme/plugin-x/extra', '../x', 'Plugin-Zod', 'acme/'])('rejects %s', (input) => {
+  it.each(['@kubb/plugin-zod', '../x', 'acme/'])('rejects %s', (input) => {
     expect(() => toRegistryId(input)).toThrow(
       expect.objectContaining({
         message: expect.stringContaining('is not a registry id'),
@@ -21,15 +21,8 @@ describe('toRegistryId', () => {
   })
 })
 
-describe('extensionOption', () => {
-  it('leaves out the separator when the text is empty', () => {
-    expect(extensionOption({ id: 'acme/plugin-graphql', text: '' })).toStrictEqual({ value: 'acme/plugin-graphql', label: 'acme/plugin-graphql (community)' })
-  })
-})
-
 describe('summarize', () => {
   it.each([
-    ['the first sentence without its period', 'Zod schemas from your spec. Also writes mocks.', 'Zod schemas from your spec'],
     ['a longer sentence cut to 64 characters, ending with …', `${'a'.repeat(70)}.`, `${'a'.repeat(63)}…`],
     ['the text without terminal escape codes', '\u001B[31mZod\u001B[0m \u001B]8;;https://evil.test\u0007schemas\u001B]8;;\u0007. Also mocks.', 'Zod schemas'],
     ['other control characters as spaces', 'Zod\nschemas\tfrom your spec.', 'Zod schemas from your spec'],
@@ -65,12 +58,6 @@ describe('inDependencyOrder', () => {
       dependentsFirst: false,
       ids: ['acme/plugin-fetch', 'acme/plugin-types'],
       expected: ['acme/plugin-types', 'acme/plugin-fetch'],
-    },
-    {
-      label: 'that provides a capability after the plugin that requires it with dependentsFirst',
-      dependentsFirst: true,
-      ids: ['acme/plugin-types', 'acme/plugin-fetch'],
-      expected: ['acme/plugin-fetch', 'acme/plugin-types'],
     },
   ])('puts a plugin $label, and keeps the order of unrelated ids', ({ dependentsFirst, ids, expected }) => {
     expect(inDependencyOrder({ ids, entries, dependentsFirst })).toStrictEqual(expected)

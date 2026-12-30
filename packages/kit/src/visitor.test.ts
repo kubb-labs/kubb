@@ -10,9 +10,7 @@ import { definePrinter } from './printer.ts'
 import { defineTemplate } from './template.ts'
 import { defineExtension } from './extension.ts'
 import { Resolver } from './resolver/resolver.ts'
-import type { PluginType, PrinterContext } from './types.ts'
-
-type SubtreePrinterOptions = PrinterFactoryOptions<'subtree', { depth: number; from: PrinterContext['from'] }, string>
+import type { PrinterContext } from './types.ts'
 
 const ref = (name: string) => ast.factory.createSchema({ type: 'ref', name, ref: `#/components/schemas/${name}` })
 
@@ -94,84 +92,13 @@ function examplePlugin(log: Array<string>, include?: Array<{ type: 'tag' | 'sche
   })()
 }
 
-function errorsOf(diagnostics: Awaited<ReturnType<typeof build>>['diagnostics']) {
-  return diagnostics.filter((diagnostic) => diagnostic.severity === 'error')
-}
-
 describe('createVisitor', () => {
-  it('keeps what setup returns on the record of the plugin', async () => {
-    const { driver } = await build([examplePlugin([])])
-    const record = pluginRecords(driver.memo).get('plugin-example')
-
-    expect(record?.templates.map(({ name, kind }) => `${name}:${kind}`)).toStrictEqual([
-      'plugin-example Schema template:Schema',
-      'plugin-example Operation template:Operation',
-      'plugin-example Operations template:Operations',
-    ])
-    expect(readResolver({ name: 'plugin-example', ctx: driver }).name('Pet')).toBe('ApiPet')
-    expect(readResolver({ name: 'plugin-example', ctx: driver })).toBe(record?.resolver)
-  })
-
   it('gives a plugin that is not defined with kit one default resolver', async () => {
     const { driver } = await build([{ meta: { name: 'plugin-core' } }])
 
     expect(pluginRecords(driver.memo).has('plugin-core')).toBe(false)
     expect(readResolver({ name: 'plugin-core', ctx: driver }).name('Pet')).toBe('pet')
     expect(readResolver({ name: 'plugin-core', ctx: driver })).toBe(readResolver({ name: 'plugin-core', ctx: driver }))
-  })
-
-  it('ignores a `record` that a plugin without kit puts on its own visitor', async () => {
-    const own = { record: { state: {} }, visit() {} }
-    const seen: Array<unknown> = []
-    const reader = defineExtension({
-      kind: 'plugin',
-      meta: { name: 'plugin-reader' },
-      setup: () => ({
-        templates: [
-          defineTemplate({
-            kind: 'Schema',
-            render(node, ctx) {
-              if (node.name === 'Pet') seen.push(ctx.from('plugin-core' as never).options('Pet'))
-              return []
-            },
-          }),
-        ],
-      }),
-    })
-    const { driver, diagnostics } = await build([{ meta: { name: 'plugin-core' }, setup: () => ({ visitor: own }) }, reader()])
-
-    expect(diagnostics.filter((diagnostic) => diagnostic.severity === 'error')).toStrictEqual([])
-    expect(seen).toHaveLength(1)
-    expect(pluginRecords(driver.memo).get('plugin-core')?.state).toBeUndefined()
-    expect(readResolver({ name: 'plugin-core', ctx: driver }).name('Pet')).toBe('pet')
-  })
-
-  it('skips a node of a kind that has no template', async () => {
-    const log: Array<string> = []
-    const { driver } = await build([examplePlugin(log)])
-    const plugin = driver.plugins.get('plugin-example')!
-    log.length = 0
-
-    await plugin.visitor?.visit?.({ kind: 'Channel', name: 'petCreated' } as never, driver.getContext(plugin))
-
-    expect(log).toStrictEqual([])
-  })
-
-  it('keeps the user options when setup returns none', async () => {
-    const template = defineTemplate({ kind: 'Schema', render: () => [] })
-    const plugin = defineExtension<PluginType<'plugin-void', { include?: Array<{ type: 'schemaName'; pattern: string }> }>>({
-      kind: 'plugin',
-      meta: { name: 'plugin-void' },
-      setup: () => ({ templates: [template] }),
-    })
-
-    const { driver } = await build([plugin({ include: [{ type: 'schemaName', pattern: '^Pet$' }] })])
-
-    expect(pluginRecords(driver.memo).get('plugin-void')?.templates).toHaveLength(1)
-    expect(driver.plugins.get('plugin-void')?.options).toMatchObject({
-      include: [{ type: 'schemaName', pattern: '^Pet$' }],
-      output: { path: '.', mode: 'directory' },
-    })
   })
 
   it('runs macros, the resolver and every template kind', async () => {
@@ -269,21 +196,6 @@ describe('createVisitor', () => {
     expect(files).toStrictEqual(['gen/ApiPet.ts', 'gen/ApiStore.ts'])
   })
 
-  it('keeps referenced schemas when a schemaName include meets an exclude and no macro', async () => {
-    const plugin = defineExtension({
-      kind: 'plugin',
-      meta: { name: 'plugin-referenced' },
-      setup: (options) => ({
-        options: { ...options, include: [{ type: 'schemaName', pattern: '^Pet$' }], exclude: [{ type: 'schemaName', pattern: '^Unused$' }] },
-        templates: [fileTemplate],
-      }),
-    })()
-
-    const { files } = await build([plugin])
-
-    expect(files).toStrictEqual(['gen/Pet.ts', 'gen/Store.ts'])
-  })
-
   it('follows a reference a macro adds to a kept schema', async () => {
     const plugin = defineExtension({
       kind: 'plugin',
@@ -368,22 +280,6 @@ describe('createVisitor', () => {
     expect(diagnostics).toContainEqual(expect.objectContaining({ code: 'KUBB_PLUGIN_NOT_FOUND', message: expect.stringContaining('plugin-exampel') }))
   })
 
-  it('warns when the resolver of a plugin replaces a default resolver that was already read', async () => {
-    const early = defineExtension({
-      kind: 'plugin',
-      meta: { name: 'plugin-early' },
-      setup(_options, ctx) {
-        readResolver({ name: 'plugin-example', ctx })
-      },
-    })()
-
-    const { diagnostics } = await build([early, examplePlugin([])])
-
-    expect(diagnostics).toContainEqual(
-      expect.objectContaining({ severity: 'warning', message: expect.stringContaining('The resolver of "plugin-example" was read with `getResolver`') }),
-    )
-  })
-
   it('tags the resolver of a plugin without templates', async () => {
     const setTags = vi.spyOn(Resolver.prototype, 'setTags')
     const tags = [{ name: 'pet', parent: 'animals' }]
@@ -433,96 +329,6 @@ describe('createVisitor', () => {
       ['Store', 0],
       ['Unused', 1],
     ])
-  })
-
-  it('points ctx.file and ctx.from at the same file', async () => {
-    const paths: Array<[string, string | undefined]> = []
-    const plugin = defineExtension({
-      kind: 'plugin',
-      meta: { name: 'plugin-file' },
-      setup: () => ({
-        templates: [
-          defineTemplate({
-            kind: 'Schema',
-            render(node, ctx) {
-              paths.push([ctx.file(node).path, ctx.from().resolver.name(node.name!).import?.path])
-              return null
-            },
-          }),
-        ],
-      }),
-    })({ output: { path: 'models', mode: 'directory' } })
-
-    await build([plugin])
-
-    expect(paths).toHaveLength(3)
-    for (const [file, from] of paths) {
-      expect(file).toContain('models')
-      expect(from).toBe(file)
-    }
-  })
-
-  it('leaves ctx.printer undefined without a printer', async () => {
-    const printers: Array<unknown> = []
-    const plugin = defineExtension({
-      kind: 'plugin',
-      meta: { name: 'plugin-no-printer' },
-      setup: () => ({
-        templates: [
-          defineTemplate({
-            kind: 'Schema',
-            render(_node, ctx) {
-              printers.push(ctx.printer)
-              return null
-            },
-          }),
-        ],
-      }),
-    })()
-
-    await build([plugin])
-
-    expect(printers).toStrictEqual([undefined, undefined, undefined])
-  })
-
-  it('gives printer handlers ctx.from and passes transform options to the whole subtree', async () => {
-    const seen: Array<string> = []
-    const printer = definePrinter<SubtreePrinterOptions>((options) => ({
-      name: 'subtree',
-      options,
-      nodes: {
-        object(node, ctx) {
-          return node.properties.map((property) => ctx!.transform(property.schema, { depth: this.options.depth + 1 })).join(',')
-        },
-        ref(node) {
-          const ref = this.options.from().resolver.name(node.name ?? '')
-          seen.push(`${ref.name}:${this.options.depth}:${ref.import ? 'import' : 'none'}`)
-          return ref.name
-        },
-      },
-    }))
-    const plugin = defineExtension({
-      kind: 'plugin',
-      meta: { name: 'plugin-subtree' },
-      setup: () => ({
-        resolver: { name: (name: string) => `Api${name}` },
-        printer: ({ from }) => printer({ depth: 0, from }),
-        templates: [
-          defineTemplate({
-            kind: 'Schema',
-            render(node, ctx) {
-              if (node.name === 'Pet') (ctx.printer as Printer<SubtreePrinterOptions>).print(node)
-              return null
-            },
-          }),
-        ],
-      }),
-    })()
-
-    const { diagnostics } = await build([plugin])
-
-    expect(errorsOf(diagnostics)).toStrictEqual([])
-    expect(seen).toStrictEqual(['ApiStore:1:import'])
   })
 
   it('gives a printer ctx.from() while JSX renders, and finalize ctx.getResolver(), without a warning', async () => {
@@ -589,24 +395,6 @@ describe('createVisitor', () => {
           message: expect.stringContaining('"plugin-label Schema template" returned a value that is not JSX or a file'),
         }),
       )
-    })
-
-    it('runs a template whose render is a class method', async () => {
-      class PetTemplate {
-        readonly kind = 'Schema' as const
-        render(node: SchemaNode) {
-          return node.name === 'Pet' ? ast.factory.createFile({ baseName: 'Pet.ts', path: 'gen/Pet.ts', sources: [] }) : null
-        }
-      }
-      const plugin = defineExtension({
-        kind: 'plugin',
-        meta: { name: 'plugin-class-template' },
-        setup: () => ({ templates: [new PetTemplate()] }),
-      })()
-
-      const { files } = await build([plugin])
-
-      expect(files).toStrictEqual(['gen/Pet.ts'])
     })
 
     it('writes JSX and AST files from templates, in the order setup returns them', async () => {

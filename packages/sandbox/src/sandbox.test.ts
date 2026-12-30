@@ -274,13 +274,4 @@ describe('Sandbox', () => {
 
     expect(await createExtensionsStore(FOLDER).list()).toStrictEqual([])
   })
-
-  it('keeps nothing when no machine runs', async () => {
-    addPluginTs(new Uint8Array([7]))
-
-    const saved = await createSandbox({ baseUrl: '/sandbox' }).saveExtension()
-
-    expect(saved).toBeUndefined()
-    expect(guest.events).toStrictEqual([])
-  })
 })

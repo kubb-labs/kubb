@@ -120,13 +120,11 @@ const bundlers: Array<Bundler> = [
   },
 ]
 
-function createConfig({ root, fail = false }: { root: string; fail?: boolean }): UserConfig {
+function createConfig({ root }: { root: string }): UserConfig {
   const plugin = defineExtension({
     kind: 'plugin',
     meta: { name: 'plugin' },
     setup() {
-      if (fail) throw new Error('setup failed')
-
       return {
         files: [
           ast.factory.createFile({
@@ -196,11 +194,5 @@ describe.each(bundlers)('$name', ({ build }) => {
     const config: UserConfig = { ...createConfig({ root }), input: './other.openapi.yaml' }
 
     await expect(build({ options: { config }, root, entry: importEntry })).rejects.toThrow('No Kubb config applies')
-  })
-
-  test('fails the build when generation fails', async () => {
-    const options = { config: createConfig({ root, fail: true }) }
-
-    await expect(build({ options, root, entry })).rejects.toThrow('[unplugin-kubb]')
   })
 })

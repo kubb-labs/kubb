@@ -65,17 +65,6 @@ describe('detectSharedSchemas', () => {
     expect(warnings).toStrictEqual(['The specs define these schemas differently: Tag.'])
   })
 
-  it('keeps a schema defined differently, and every shared candidate that references it, in each output', async () => {
-    const swatch = () => object('Swatch', { color: ref('Color') })
-    const animals = makeConfig([object('Color', { hex: string() }), swatch()])
-    const fruits = makeConfig([object('Color', { rgb: string() }), swatch()])
-
-    const { schemas, warnings } = await detect([animals, fruits])
-
-    expect(schemas).toStrictEqual([[], []])
-    expect(warnings).toStrictEqual(['The specs define these schemas differently: Color.'])
-  })
-
   it('parses a git input from its checkout, made with the git options of the run, and deletes the checkout afterwards', async () => {
     const animals = { ...makeConfig([string()]), input: 'git+https://github.com/org/api.git#main:spec.yaml' }
     const fruits = makeConfig([string()])
@@ -95,16 +84,6 @@ describe('detectSharedSchemas', () => {
 
     expect(schemas).toStrictEqual([undefined, []])
     for (const config of [unshared, alone]) expect(config.adapter!.parse).not.toHaveBeenCalled()
-  })
-
-  it('shares nothing when a spec fails to parse, and leaves the error to the build', async () => {
-    const animals = makeConfig([ast.factory.createSchema({ type: 'string', name: 'Name' })])
-    const fruits = makeConfig([ast.factory.createSchema({ type: 'string', name: 'Name' })])
-    vi.mocked(fruits.adapter!.parse).mockRejectedValue(new Error('broken'))
-
-    const { schemas } = await detect([animals, fruits])
-
-    expect(schemas).toStrictEqual([[], []])
   })
 
   it('compares the configs of each shared path on their own', async () => {

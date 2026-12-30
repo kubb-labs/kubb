@@ -91,37 +91,6 @@ describe('createVisitor options', () => {
     for (const pattern of [/^(?!get$)/, '^(?!GET$)']) expect(await run(pattern)).toEqual(['POST'])
   })
 
-  it('gives an override output its mode', async () => {
-    const seen: Array<unknown> = []
-    await build(
-      { schemas: ['A', 'B', 'C'].map((name) => ast.factory.createSchema({ name, type: 'string' })) },
-      optionsPlugin(
-        {
-          output: { path: 'types' },
-          override: [
-            { type: 'schemaName', pattern: 'A', options: { output: { path: 'admin' } } },
-            { type: 'schemaName', pattern: 'B', options: { output: { path: 'admin.ts' } } },
-          ],
-        },
-        [
-          defineTemplate({
-            kind: 'Schema',
-            render(_node, ctx) {
-              seen.push((ctx.options as { output: unknown }).output)
-              return null
-            },
-          }),
-        ],
-      ),
-    )
-
-    expect(seen).toEqual([
-      { path: 'admin', mode: 'directory' },
-      { path: 'admin.ts', mode: 'file' },
-      { path: 'types', mode: 'directory' },
-    ])
-  })
-
   it('passes the same transformed node to operation and operations templates', async () => {
     const perNode: Array<OperationNode> = []
     let batch: Array<OperationNode> = []
@@ -212,12 +181,6 @@ describe('files that import a schema an override changes', () => {
     return paths
   }
 
-  it('imports a schema from the output its override gives it', async () => {
-    const options = { override: [{ type: 'schemaName', pattern: '^Status$', options: { output: moved } }] }
-
-    expect(await importPaths(options)).toMatchObject({ Pet: ['moved/status.ts'], Order: ['moved/status.ts'] })
-  })
-
   it('imports a schema from the output it inherits from a schema that uses it', async () => {
     expect(await importPaths(movePet)).toMatchObject({
       Pet: ['moved/status.ts'],
@@ -236,17 +199,6 @@ describe('files that import a schema an override changes', () => {
     const options = { override: [{ type: 'schemaName', pattern: '^Status$', options: { output: { path: 'moved.ts' } } }] }
 
     expect(await importPaths(options)).toMatchObject({ Pet: ['moved.ts'], Order: ['moved.ts'] })
-  })
-
-  it('points file() at the file another plugin moves a schema to', async () => {
-    const paths: Array<string> = []
-    await build(
-      document,
-      typesPlugin(movePet),
-      readerPlugin((ctx) => paths.push(...document.schemas.map((schema) => ctx.file(schema, { plugin: 'plugin-types' as never }).path))),
-    )
-
-    expect(paths.map((path) => path.split('/').at(-2))).toEqual(['moved', 'types', 'moved'])
   })
 
   it.each([

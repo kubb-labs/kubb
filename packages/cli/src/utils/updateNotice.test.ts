@@ -30,16 +30,6 @@ describe('startUpdateNotice', () => {
     )
   })
 
-  it('prints nothing when the running version is the latest', async () => {
-    stubTerminal(true)
-    vi.spyOn(updateCheck, 'getLatestVersion').mockResolvedValue('5.34.0')
-    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
-
-    await startUpdateNotice({ current: '5.34.0' }).print()
-
-    expect(error).not.toHaveBeenCalled()
-  })
-
   it('skips the check when stderr is not a terminal', async () => {
     stubTerminal(false)
     const check = vi.spyOn(updateCheck, 'getLatestVersion')

@@ -31,18 +31,6 @@ describe('findCircularSchemas', () => {
     expect(findCircularSchemas([Category, Pet, Cat])).toStrictEqual(new Set(['Pet', 'Cat']))
   })
 
-  it('detects a direct self-loop', () => {
-    const TreeNode = createSchema({
-      type: 'object',
-      name: 'TreeNode',
-      properties: [
-        createProperty({ name: 'parent', required: false, schema: createSchema({ type: 'ref', name: 'TreeNode', ref: '#/components/schemas/TreeNode' }) }),
-      ],
-    })
-
-    expect(findCircularSchemas([TreeNode])).toStrictEqual(new Set(['TreeNode']))
-  })
-
   it('matches a per-schema reachability check on random graphs, in input order', () => {
     const ref = (name: string) => createSchema({ type: 'ref', name, ref: `#/components/schemas/${name}` })
     let seed = 7

@@ -43,7 +43,7 @@ describe('runCommand', () => {
     expect(new Set(events.map(({ data }) => 'id' in data && data.id)).size).toBe(1)
   })
 
-  it('returns the captured output and success=false when the command exits non-zero', async () => {
+  it('sends each output line and returns the captured output and success=false when the command exits non-zero', async () => {
     const { result, events } = await execute({
       command: node,
       args: ['-e', 'process.stdout.write("out"); process.stderr.write("boom"); process.exit(1)'],
@@ -53,6 +53,8 @@ describe('runCommand', () => {
     expect(result).toMatchObject({ success: false, stdout: 'out', stderr: 'boom', exitCode: 1 })
     expect(result.error?.message).toBe(`\`${node} -e process.stdout.write("out"); process.stderr.write("boom"); process.exit(1)\` exited with code 1`)
     expect(end?.type === 'kubb:action:done' && getEventSource(end)).toMatchObject({ command: node, success: false, stderr: 'boom' })
+    const lines = events.filter(isOutput).map(({ data }) => data.line)
+    expect(lines.toSorted()).toStrictEqual(['boom', 'out'])
   })
 
   it('returns the spawn error promptly when the executable does not exist', async () => {
@@ -80,14 +82,6 @@ describe('runCommand', () => {
     expect(result.error?.name).toBe('AbortError')
     expect(Date.now() - started).toBeLessThan(5_000)
   }, 10_000)
-
-  it('sends each stdout and stderr line of a command that fails', async () => {
-    const { result, events } = await execute({ command: node, args: ['-e', 'console.log("first"); console.error("second"); process.exit(1)'] })
-
-    const lines = events.filter(isOutput).map(({ data }) => data.line)
-    expect(lines.toSorted()).toStrictEqual(['first', 'second'])
-    expect(result.success).toBe(false)
-  })
 
   it('sends every line of a command that prints more than a run queues', async () => {
     const run = createRun()

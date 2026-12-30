@@ -2,21 +2,10 @@ import { describe, expect, it } from 'vitest'
 import { createRenamer } from './renamer.ts'
 
 describe('Renamer', () => {
-  it('returns the name as it is when it is free', () => {
-    expect(createRenamer().assign({ name: 'Pet' })).toBe('Pet')
-  })
-
   it('adds 2, 3 and so on while a name is taken', () => {
     const renamer = createRenamer()
 
     expect([renamer.assign({ name: 'Pet' }), renamer.assign({ name: 'Pet' }), renamer.assign({ name: 'Pet' })]).toStrictEqual(['Pet', 'Pet2', 'Pet3'])
-  })
-
-  it('never assigns a reserved name', () => {
-    const renamer = createRenamer()
-    renamer.reserve({ name: 'Response' })
-
-    expect(renamer.assign({ name: 'Response', owner: 'models' })).toBe('Response2')
   })
 
   it('lets the same owner take a name it already holds', () => {

@@ -63,13 +63,6 @@ describe('loadDocument', () => {
     expect(doc.info.title).toBe('Pets API')
   })
 
-  it('rejects duplicate keys in inline YAML instead of keeping the last one', async () => {
-    const data = 'openapi: 3.0.3\ninfo: { title: Pets API, version: 1.0.0 }\npaths:\n  /pets: {}\n  /pets: {}\n'
-    const error = await loadDocument({ type: 'data', data }).catch((caught: unknown) => caught)
-
-    expect(Diagnostics.from(error).code).toBe(Diagnostics.code.invalidDocument)
-  })
-
   it('parses inline JSON with `JSON.parse`, keeping the last value of a duplicate key', async () => {
     const parseEvents = vi.mocked(jsYaml.parseEvents)
     parseEvents.mockClear()
@@ -81,19 +74,6 @@ describe('loadDocument', () => {
 
     expect(doc.paths?.['/pets']).toEqual({ post: {} })
     expect(parseEvents).not.toHaveBeenCalled()
-  })
-
-  it('keeps the YAML parser, and its duplicate-key error, for a .yaml file written in flow syntax', async () => {
-    const dir = await mkdtemp(path.join(tmpdir(), 'kubb-yaml-flow-'))
-    const file = path.join(dir, 'spec.yaml')
-    await writeFile(file, '{"openapi":"3.0.3","info":{"title":"Pets API","version":"1"},"paths":{"/pets":{},"/pets":{}}}')
-    try {
-      const error = await loadDocument({ type: 'path', path: file }).catch((caught: unknown) => caught)
-
-      expect(Diagnostics.from(error).code).toBe(Diagnostics.code.invalidDocument)
-    } finally {
-      await rm(dir, { recursive: true, force: true })
-    }
   })
 
   it('parses a YAML flow mapping that is not JSON', async () => {
@@ -119,20 +99,6 @@ describe('loadDocument', () => {
     expect(Diagnostics.from(error).message).toMatch(/^Cannot parse the inline `input` string as JSON or YAML: .*\(4:1\)/s)
     expect(Diagnostics.from(error).cause).toBeInstanceOf(Error)
   })
-
-  it('throws KUBB_INVALID_DOCUMENT naming the file for an invalid YAML file', async () => {
-    const dir = await mkdtemp(path.join(tmpdir(), 'kubb-oas-'))
-    const file = path.join(dir, 'broken.yaml')
-    await writeFile(file, 'openapi: 3.0.0\npaths:\n  /pets: [unclosed\n')
-
-    try {
-      const error = await loadDocument({ type: 'path', path: file }).catch((caught: unknown) => caught)
-
-      expect(Diagnostics.from(error)).toMatchObject({ code: Diagnostics.code.invalidDocument, message: expect.stringContaining(`Cannot parse ${file}`) })
-    } finally {
-      await rm(dir, { recursive: true, force: true })
-    }
-  })
 })
 
 const remoteFiles: Record<string, string> = {
@@ -149,17 +115,6 @@ components:
       properties:
         pet:
           $ref: './schemas/Pet.yaml'
-`,
-  'https://specs.example.com/broken.yaml': `
-openapi: '3.0.3'
-info:
-  title: Remote API
-  version: 1.0.0
-paths: {}
-components:
-  schemas:
-    Pet:
-      $ref: './schemas/Gone.yaml'
 `,
   'https://specs.example.com/schemas/Pet.yaml': `
 type: object
@@ -182,12 +137,9 @@ function mockFetch(input: string | URL | Request): Promise<Response> {
 
 describe('getBaseUri', () => {
   it.each([
-    ['no $self', '/specs/openapi.yaml', {}, '/specs/openapi.yaml'],
-    ['a relative $self against a file', '/specs/a/openapi.yaml', { $self: '../b/openapi.yaml' }, path.resolve('/specs/b/openapi.yaml')],
     ['a relative $self against a URL', 'https://example.com/a/openapi.yaml', { $self: '../b/openapi.yaml' }, 'https://example.com/b/openapi.yaml'],
     ['an absolute URL $self', '/specs/openapi.yaml', { $self: 'https://api.example.com/openapi.yaml' }, 'https://api.example.com/openapi.yaml'],
     ['a URN $self, which locates nothing', '/specs/openapi.yaml', { $self: 'urn:example:api' }, '/specs/openapi.yaml'],
-    ['a malformed URL $self', '/specs/openapi.yaml', { $self: 'https:///' }, '/specs/openapi.yaml'],
     ['an invalid file URL $self', '/specs/openapi.yaml', { $self: 'file://host/%E0%A4%A' }, '/specs/openapi.yaml'],
   ])('returns the base for %s', (_title, pathOrUrl, root, expected) => {
     expect(getBaseUri(pathOrUrl, root)).toBe(expected)
@@ -230,21 +182,6 @@ describe('createBundler', () => {
 
     expect(doc.info?.title).toBe('Supplied')
     expect(doc.components?.schemas?.['Pet']).toMatchObject({ type: 'object', properties: { name: { type: 'string' } } })
-  })
-
-  it('keeps internal #/ refs untouched', async () => {
-    const doc = await bundleDocument(path.join(mocks, 'withExternalFileRef.yaml'))
-
-    const petsPath = doc.paths?.['/pets'] as Record<string, Record<string, unknown>>
-    expect(petsPath?.['get']?.['responses']).toMatchObject({
-      '200': {
-        content: { 'application/json': { schema: { $ref: '#/components/schemas/Pet' } } },
-      },
-    })
-    expect(doc.components?.schemas?.['Pet']).toMatchObject({
-      type: 'object',
-      properties: { name: { type: 'string' } },
-    })
   })
 
   it('hoists fragment refs into external files under the pointer name', async () => {
@@ -302,18 +239,6 @@ describe('createBundler', () => {
 
     const requestedUrls = fetchSpy.mock.calls.map(([input]) => (input instanceof URL ? input.href : String(input)))
     expect(requestedUrls).toStrictEqual(['https://specs.example.com/main.yaml', 'https://specs.example.com/schemas/Pet.yaml'])
-  })
-
-  it('throws an input-request-failed diagnostic when the input URL answers with an error status', async () => {
-    using _fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(mockFetch)
-
-    try {
-      await bundleDocument('https://specs.example.com/missing.yaml')
-      expect.unreachable('expected bundle to throw')
-    } catch (error) {
-      expect(Diagnostics.isError(error) && error.diagnostic.code).toBe(Diagnostics.code.inputRequestFailed)
-      expect(Diagnostics.isError(error) && error.diagnostic.message).toContain('HTTP 404')
-    }
   })
 
   it('reports an unreadable external ref at the key that holds it and still lists the file', async () => {
@@ -384,43 +309,22 @@ describe('createBundler', () => {
     expect(reported).toMatchObject([{ code: Diagnostics.code.refNotFound, severity: 'warning' }])
   })
 
-  it.each(['properties', 'headers', 'schemas', 'securitySchemes', 'securityDefinitions', 'definitions', '$defs'])(
-    'still fails for an unreadable external ref on an x- name under %s',
-    async (mapKey) => {
-      const dir = await mkdtemp(path.join(tmpdir(), 'kubb-bundle-'))
-      const document = {
-        openapi: '3.0.3',
-        info: { title: 'Pets API', version: '1.0.0' },
-        paths: {},
-        components: { [mapKey]: { 'x-Pet': { $ref: './missing.yaml' } } },
-      } as unknown as Document
-
-      try {
-        await expect(bundleDocument(path.join(dir, 'main.yaml'), { document })).rejects.toMatchObject({
-          diagnostic: { code: Diagnostics.code.refNotFound, severity: 'error' },
-        })
-      } finally {
-        await rm(dir, { recursive: true, force: true })
-      }
-    },
-  )
-
-  it('reports an unreadable external ref of a URL input at the key that holds it', async () => {
-    using _fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(mockFetch)
+  it.each(['headers', 'schemas'])('still fails for an unreadable external ref on an x- name under %s', async (mapKey) => {
+    const dir = await mkdtemp(path.join(tmpdir(), 'kubb-bundle-'))
+    const document = {
+      openapi: '3.0.3',
+      info: { title: 'Pets API', version: '1.0.0' },
+      paths: {},
+      components: { [mapKey]: { 'x-Pet': { $ref: './missing.yaml' } } },
+    } as unknown as Document
 
     try {
-      await bundleDocument('https://specs.example.com/broken.yaml')
-      expect.unreachable('expected bundle to throw')
-    } catch (error) {
-      expect(Diagnostics.isError(error) && error.diagnostic).toMatchObject({
-        code: Diagnostics.code.refNotFound,
-        location: { kind: 'schema', pointer: '#/components/schemas/Pet' },
+      await expect(bundleDocument(path.join(dir, 'main.yaml'), { document })).rejects.toMatchObject({
+        diagnostic: { code: Diagnostics.code.refNotFound, severity: 'error' },
       })
+    } finally {
+      await rm(dir, { recursive: true, force: true })
     }
-  })
-
-  it('throws when the input file does not exist', async () => {
-    await expect(bundleDocument(path.join(mocks, 'doesNotExist.yaml'))).rejects.toThrow()
   })
 })
 

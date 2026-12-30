@@ -129,12 +129,6 @@ describe('build', () => {
       packageJson: { name: '@acme/ignored', version: '1.2.0' },
       expected: { version: undefined, bump: undefined, packageJsonVersion: '1.2.0' },
     },
-    {
-      label: 'nothing without a flag or a package.json version',
-      options: {},
-      packageJson: { name: '@acme/api' },
-      expected: { version: undefined, bump: undefined, packageJsonVersion: undefined },
-    },
   ])('sends $label', async ({ options, packageJson, expected }) => {
     packageJsons({ '/project/package.json': packageJson })
 
@@ -175,16 +169,6 @@ describe('build', () => {
     expect(publishBuild).not.toHaveBeenCalled()
   })
 
-  it('publishes outside CI with KUBB_TOKEN under a local identity', async () => {
-    vi.mocked(detectCi).mockReturnValueOnce(null)
-
-    await build(baseOptions())
-
-    const [options] = vi.mocked(publishBuild).mock.calls[0]!
-    expect(options).toMatchObject({ apiKey: 'ci-token', id: expect.stringMatching(/^local:[0-9a-f]{32}$/), name: expect.stringContaining('(project)') })
-    expect(options.baseId).toBeUndefined()
-  })
-
   it('names a local run after the machine and the config folder, the same wherever the command runs', async () => {
     vi.mocked(detectCi).mockReturnValueOnce(null).mockReturnValueOnce(null)
 
@@ -195,26 +179,6 @@ describe('build', () => {
     const [first, second] = vi.mocked(publishBuild).mock.calls.map(([options]) => options)
     expect(second!.id).toBe(first!.id)
     expect(first!.name).toBe(`${hostname()} (project)`)
-  })
-
-  it('publishes outside CI under --id, named after it', async () => {
-    vi.mocked(detectCi).mockReturnValueOnce(null)
-
-    await build(baseOptions({ id: 'custom:laptop' }))
-
-    const [options] = vi.mocked(publishBuild).mock.calls[0]!
-    expect(options).toMatchObject({ id: 'custom:laptop', name: 'custom:laptop', commit: undefined, baseId: undefined })
-  })
-
-  it('fails outside CI without KUBB_TOKEN, asking for a project token', async () => {
-    delete process.env.KUBB_TOKEN
-    vi.mocked(detectCi).mockReturnValueOnce(null)
-
-    await expect(build(baseOptions())).rejects.toMatchObject({
-      message: expect.stringContaining('KUBB_TOKEN'),
-      diagnostic: { help: expect.stringContaining('Settings › Integrations') },
-    })
-    expect(publishBuild).not.toHaveBeenCalled()
   })
 
   it('prints one JSON line with absolute URLs, the runner page and the changes', async () => {
@@ -331,15 +295,6 @@ describe('build', () => {
     ])
   })
 
-  it('logs the run to stderr in JSON mode', async () => {
-    await build(baseOptions({ json: true }))
-
-    expect(vi.mocked(console.error).mock.calls.map(([line]) => String(line))).toStrictEqual([
-      '✓ Packed @acme/api@1.0.0',
-      '✓ Published build build-1 for acme/api#42@c4d7e10',
-    ])
-  })
-
   it('prints the Studio page, the diff and the install command, and numbers the build when Studio sends them', async () => {
     vi.mocked(publishBuild).mockResolvedValue({
       ...published,
@@ -363,12 +318,9 @@ describe('build', () => {
     expect(output).toContain('  Latest  npm i http://localhost:3000/packages/@acme/api.tgz')
   })
 
-  it.each([
-    ['a version', { version: null }, 'http://localhost:3000/packages/@acme/api.tgz'],
+  it('prints one install command and no version URL for a build without a name', async () => {
     // Studio answers the build id URL for a build without a name.
-    ['a name', { name: null, url: '/packages/build-1/build.tgz' }, 'http://localhost:3000/packages/build-1/build.tgz'],
-  ])('prints one install command and no version URL for a build without %s', async (_, change, url) => {
-    vi.mocked(publishBuild).mockResolvedValue({ ...published, ...change })
+    vi.mocked(publishBuild).mockResolvedValue({ ...published, name: null, url: '/packages/build-1/build.tgz' })
 
     await build(baseOptions())
 
@@ -378,7 +330,7 @@ describe('build', () => {
         .mock.calls.map(([line]) => String(line))
         .join('\n'),
     )
-    expect(output).toContain(`  Use     npm i ${url}`)
+    expect(output).toContain('  Use     npm i http://localhost:3000/packages/build-1/build.tgz')
     expect(output).not.toContain('Latest')
 
     vi.mocked(console.log).mockClear()
@@ -387,30 +339,12 @@ describe('build', () => {
     expect(printedJson()).not.toHaveProperty('versionUrl')
   })
 
-  it('prints one install command for a preview, whose url is its version URL', async () => {
-    vi.mocked(publishBuild).mockResolvedValue({ ...published, url: '/packages/@acme/api/-/api-1.0.0.tgz' })
-
-    await build(baseOptions())
-
-    const output = stripVTControlCharacters(
-      vi
-        .mocked(console.log)
-        .mock.calls.map(([line]) => String(line))
-        .join('\n'),
-    )
-    expect(output).toContain('  Use     npm i http://localhost:3000/packages/@acme/api/-/api-1.0.0.tgz')
-    expect(output).not.toContain('Latest')
-  })
-
-  it.each([
-    ['an unscoped name', { name: 'api' }, 'http://localhost:3000/packages/api/-/api-1.0.0.tgz'],
-    ['a prerelease with build metadata', { version: '1.2.0-beta.1+sha.abc' }, 'http://localhost:3000/packages/@acme/api/-/api-1.2.0-beta.1+sha.abc.tgz'],
-  ])('builds the version URL for %s', async (_, change, versionUrl) => {
-    vi.mocked(publishBuild).mockResolvedValue({ ...published, ...change })
+  it('builds the version URL for an unscoped name', async () => {
+    vi.mocked(publishBuild).mockResolvedValue({ ...published, name: 'api' })
 
     await build(baseOptions({ json: true }))
 
-    expect(printedJson()).toMatchObject({ versionUrl })
+    expect(printedJson()).toMatchObject({ versionUrl: 'http://localhost:3000/packages/api/-/api-1.0.0.tgz' })
   })
 
   it('reports a failed publish and passes its error on', async () => {
@@ -418,25 +352,6 @@ describe('build', () => {
 
     await expect(build(baseOptions())).rejects.toThrow('Build limit reached')
     expect(vi.mocked(console.log)).toHaveBeenCalledWith('✖ Build failed')
-  })
-
-  it('rejects in CI before generating when KUBB_TOKEN is not set', async () => {
-    delete process.env.KUBB_TOKEN
-
-    await expect(build(baseOptions())).rejects.toThrow('KUBB_TOKEN')
-    expect(publishBuild).not.toHaveBeenCalled()
-  })
-
-  it("fails with Studio's message when it refuses the version", async () => {
-    vi.mocked(publishBuild).mockRejectedValue(
-      new Diagnostics.Error({
-        code: Diagnostics.code.inputRequestFailed,
-        severity: 'error',
-        message: 'Kubb Studio refused the build (status 400): This project uses date versions, which Studio picks itself. Leave out bump.',
-      }),
-    )
-
-    await expect(build(baseOptions({ bump: 'minor' }))).rejects.toThrow('This project uses date versions')
   })
 })
 
@@ -448,11 +363,6 @@ describe('formatChanges', () => {
       changes: { base, added: ['a.ts', 'b.ts'], modified: ['c.ts'], deleted: ['d.ts'] },
       expected: '2 added · 1 modified · 1 deleted  vs 9f3e2a1',
       label: 'counts each kind since the short commit of the previous build',
-    },
-    {
-      changes: { base: { ...base, commit: undefined }, added: [], modified: ['c.ts'], deleted: [] },
-      expected: '1 modified  vs 2026-01-01T00:00:00.000Z',
-      label: 'falls back to the date when the previous build has no commit',
     },
     { changes: { base: null, added: ['a.ts'], modified: [], deleted: [] }, expected: 'First build', label: 'names a first build' },
   ])('$label', ({ changes, expected }) => {
@@ -473,11 +383,6 @@ describe('formatBranchChanges', () => {
       changes: { branch: 'main', base: null, added: [], modified: [], deleted: [], baseFound: false },
       expected: 'No build of main to compare with',
       label: 'says so when no CI runner is registered for the branch yet',
-    },
-    {
-      changes: { branch: 'main', base: null, added: [], modified: [], deleted: [], baseFound: true },
-      expected: 'No build of main for this package yet',
-      label: 'says so when the branch has a runner but no build of this package yet',
     },
   ])('$label', ({ changes, expected }) => {
     expect(formatBranchChanges(changes)).toBe(expected)

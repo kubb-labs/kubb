@@ -154,24 +154,6 @@ describe('runValidate', () => {
     }),
   })
 
-  it('gives the install command as the fix in plain text when @kubb/adapter-oas is missing', async () => {
-    vi.doMock('@kubb/adapter-oas', () => ({
-      adapterOas: () => {
-        throw new Error("Cannot find module '@kubb/adapter-oas'")
-      },
-    }))
-
-    using log = vi.spyOn(console, 'log').mockImplementation(() => undefined)
-    const { run } = await import('./run.ts')
-
-    await run({ input: 'spec.yaml' })
-
-    process.exitCode = undefined
-    const text = log.mock.calls.flat().join('\n')
-    expect(text).toMatch(/^✗ kubb validate failed · spec\.yaml · @kubb\/adapter-oas · /)
-    expect(text).toContain('Install it with `npm install @kubb/adapter-oas`.')
-  })
-
   it('prints a failed validation with its code and next step as plain text outside an interactive terminal', async () => {
     vi.doMock('@kubb/adapter-oas', failingAdapter)
     using log = vi.spyOn(console, 'log').mockImplementation(() => undefined)

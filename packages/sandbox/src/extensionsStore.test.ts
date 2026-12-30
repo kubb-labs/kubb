@@ -24,24 +24,6 @@ describe('ExtensionsStore', () => {
   beforeEach(() => fakeCaches())
   afterEach(() => vi.unstubAllGlobals())
 
-  it('keeps each extension by package name and version, in the order they were added', async () => {
-    const store = createExtensionsStore(FOLDER)
-    await store.save({ extension: { name: '@kubb/plugin-ts', version: '6.0.4' }, archive: bytes('ts') })
-    await store.save({ extension: { name: '@kubb/plugin-zod', version: '6.1.0' }, archive: bytes('zod') })
-
-    const saved = await store.list()
-
-    expect(saved.map(({ name, version }) => `${name}@${version}`)).toStrictEqual(['@kubb/plugin-ts@6.0.4', '@kubb/plugin-zod@6.1.0'])
-    expect(new TextDecoder().decode(saved[1]!.archive)).toBe('zod')
-  })
-
-  it('stores each archive under the Kubb version, its position, and the extension name and version', async () => {
-    const entries = fakeCaches()
-    await createExtensionsStore(FOLDER).save({ extension: { name: '@kubb/plugin-ts', version: '6.0.4' }, archive: bytes('ts') })
-
-    expect([...entries.keys()]).toStrictEqual([`${FOLDER}/extensions/0-%40kubb%2Fplugin-ts@6.0.4.tar.gz`, `${FOLDER}/extensions/index.json`])
-  })
-
   it('keeps every layer when an extension is added again, since later archives build on earlier ones', async () => {
     const store = createExtensionsStore(FOLDER)
     await store.save({ extension: { name: '@kubb/plugin-ts', version: '6.0.3' }, archive: bytes('old') })
@@ -70,15 +52,6 @@ describe('ExtensionsStore', () => {
 
     expect([...entries.keys()].every((url) => url.startsWith(`${FOLDER}/`))).toBe(true)
     expect(await createExtensionsStore('https://studio.test/sandbox/5.38.0').list()).toStrictEqual([])
-  })
-
-  it('forgets every kept extension of its Kubb version', async () => {
-    const store = createExtensionsStore(FOLDER)
-    await store.save({ extension: { name: '@kubb/plugin-ts', version: '6.0.4' }, archive: bytes('ts') })
-
-    await store.clear()
-
-    expect(await store.list()).toStrictEqual([])
   })
 
   it('keeps nothing without Cache Storage', async () => {

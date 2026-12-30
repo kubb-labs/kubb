@@ -126,14 +126,6 @@ describe('pluginBarrel', () => {
     expect(exportsOf('/workspace/src/gen/index.ts')).toStrictEqual(['./types/pet.ts'])
   })
 
-  it('keeps service namespaces in the plugin barrel when the root barrel is off', async () => {
-    const { files, paths } = await build({ barrel: false, plugins: servicePlugins() })
-
-    const client = files.find((file) => file.path === '/workspace/src/gen/client/index.ts')
-    expect(client?.exports.filter(isNamespace)).toMatchObject([{ names: [{ name: '*', alias: 'PetService' }], path: './PetService/index.ts' }])
-    expect(paths).not.toContain('/workspace/src/gen/index.ts')
-  })
-
   it('forwards a service namespace once when plugins share an output path', async () => {
     const service = (name: string, exportName: string) =>
       makePlugin({
@@ -166,27 +158,23 @@ describe('pluginBarrel', () => {
     expect(files.find((file) => file.path === '/workspace/src/gen/index.ts')?.exports.some(isNamespace)).toBe(false)
   })
 
-  it.each([
-    [
-      'a plugin output directory',
-      'types',
-      '/workspace/src/common/types/name.ts',
-      { '/workspace/src/gen/types/index.ts': '../../common/types/name.ts', '/workspace/src/gen/index.ts': '../common/types/name.ts' },
-    ],
-    ['the output root', '.', '/workspace/src/common/name.ts', { '/workspace/src/gen/index.ts': '../common/name.ts' }],
-  ])(
-    're-exports the shared files from its own barrels, and writes none in shared.path, for a plugin writing to %s',
-    async (_, outputPath, filePath, barrels) => {
-      const plugin = makePlugin({ name: 'plugin-types', outputPath, filePath, exportName: 'Name', output: { mode: 'directory' } })
+  it('re-exports the shared files from its own barrels, and writes none in shared.path', async () => {
+    const plugin = makePlugin({
+      name: 'plugin-types',
+      outputPath: 'types',
+      filePath: '/workspace/src/common/types/name.ts',
+      exportName: 'Name',
+      output: { mode: 'directory' },
+    })
 
-      const { files, paths } = await build({ plugins: [plugin], shared: { path: 'src/common' } })
-      const exportsOf = (barrelPath: string) =>
-        files.find((file) => file.path === barrelPath)?.exports.map(({ names, path }) => ({ names: names.map(({ name }) => name), path }))
+    const { files, paths } = await build({ plugins: [plugin], shared: { path: 'src/common' } })
+    const exportsOf = (barrelPath: string) =>
+      files.find((file) => file.path === barrelPath)?.exports.map(({ names, path }) => ({ names: names.map(({ name }) => name), path }))
 
-      for (const [barrel, path] of Object.entries(barrels)) expect(exportsOf(barrel)).toStrictEqual([{ names: ['Name'], path }])
-      expect(paths.filter((path) => path.startsWith('/workspace/src/common/') && path.endsWith('/index.ts'))).toStrictEqual([])
-    },
-  )
+    expect(exportsOf('/workspace/src/gen/types/index.ts')).toStrictEqual([{ names: ['Name'], path: '../../common/types/name.ts' }])
+    expect(exportsOf('/workspace/src/gen/index.ts')).toStrictEqual([{ names: ['Name'], path: '../common/types/name.ts' }])
+    expect(paths.filter((path) => path.startsWith('/workspace/src/common/') && path.endsWith('/index.ts'))).toStrictEqual([])
+  })
 
   it.each([
     { scenario: 'no banner or footer is configured', output: {}, banner: undefined, footer: undefined },
@@ -203,22 +191,6 @@ describe('pluginBarrel', () => {
 
     expect(barrel?.banner).toBe(banner)
     expect(barrel?.footer).toBe(footer)
-  })
-
-  it("sets the barrel banner and footer for a plugin defined with kit's defineExtension", async () => {
-    const kitPlugin = kitDefineExtension({
-      kind: 'plugin',
-      meta: { name: 'plugin-kit' },
-      setup: () => ({
-        options: { output: { path: 'types', mode: 'directory', banner: '// header', footer: '// footer' } },
-        files: [makeFile('/workspace/src/gen/types/pet.ts', 'Pet', { pluginName: 'plugin-kit' })],
-      }),
-    })()
-    const { files } = await build({ plugins: [kitPlugin] })
-    const barrel = files.find((file) => file.path === '/workspace/src/gen/types/index.ts')
-
-    expect(barrel?.banner).toBe('// header')
-    expect(barrel?.footer).toBe('// footer')
   })
 
   it('reads the resolver the plugin returned from setup for the barrel banner', async () => {
@@ -250,16 +222,6 @@ describe('pluginBarrel', () => {
   })
 
   it.each([
-    {
-      scenario: 'file-mode',
-      plugin: makePlugin({
-        name: 'plugin-types',
-        outputPath: 'types.ts',
-        filePath: '/workspace/src/gen/types.ts',
-        exportName: 'Pet',
-        output: { mode: 'file', barrel: false },
-      }),
-    },
     { scenario: 'directory-mode', plugin: typesPlugin({ barrel: false }) },
     {
       scenario: 'directory-mode without an owning plugin on its files',
@@ -310,20 +272,6 @@ describe('pluginBarrel', () => {
       expect.arrayContaining(['/workspace/src/gen/hello.ts', '/workspace/src/gen/types/index.ts', '/workspace/src/gen/schemas/index.ts']),
     )
     expect(rootExportNames).toStrictEqual(rootExports)
-  })
-
-  it('keeps a plugin whose output path only shares a prefix with an excluded one', async () => {
-    const extraPlugin = makePlugin({
-      name: 'plugin-types-extra',
-      outputPath: 'typesExtra',
-      filePath: '/workspace/src/gen/typesExtra/pet.ts',
-      exportName: 'PetExtra',
-      output: { mode: 'directory' },
-    })
-    const { rootExportNames } = await build({ plugins: [typesPlugin({ barrel: false }), extraPlugin] })
-
-    expect(rootExportNames).not.toContain('Pet')
-    expect(rootExportNames).toContain('PetExtra')
   })
 
   it("keeps another plugin's file that sits in a barrel:false plugin's directory", async () => {

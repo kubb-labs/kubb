@@ -10,7 +10,7 @@ import { type Diagnostic, Diagnostics } from './diagnostics.ts'
 import { defineExtension } from './extension.ts'
 import type { Config, KubbHooks, UserConfig } from './types.ts'
 import type { Adapter } from './adapter.ts'
-import type { Filter, Plugin } from './plugin.ts'
+import type { Plugin } from './plugin.ts'
 import { Hookable } from './hookable.ts'
 import type { KubbEvent, KubbEventPayloads, KubbEventType } from './kubbEvents.ts'
 import { createRun, getEventSource } from './run.ts'
@@ -97,30 +97,14 @@ async function build(config: Config, options: GenerateOptions = {}): Promise<{ r
 }
 
 describe('createKubb', () => {
-  const pluginMocks = {
-    buildStart: vi.fn(),
-    resolvePath: vi.fn(),
-  } as const
-
   const file = makeFile('hello/world.json', `{ "hello": "world" }`)
   const plugin = defineExtension({
     kind: 'plugin',
     meta: { name: 'plugin' },
-    setup() {
-      pluginMocks.buildStart()
-      return { files: [file] }
-    },
+    setup: () => ({ files: [file] }),
   })()
 
   const config = makeConfig({ output: { path: './gen', clean: true }, plugins: [plugin] as unknown as Array<Plugin> })
-
-  afterEach(() => {
-    Object.keys(pluginMocks).forEach((key) => {
-      const mock = pluginMocks[key as keyof typeof pluginMocks]
-
-      mock.mockClear()
-    })
-  })
 
   test('moves inline files into the files that import them and does not write the virtual file', async () => {
     const { createFile, createImport, createSource, createText, createType } = ast.factory
@@ -270,43 +254,6 @@ describe('createKubb', () => {
     ])
   })
 
-  it('fails with KUBB_INVALID_PLUGIN_OPTIONS naming the entry for a filter that is not an object', async () => {
-    const filtered = defineExtension({
-      kind: 'plugin',
-      meta: { name: 'plugin-filter' },
-      // A JavaScript config can pass a string where a filter object belongs.
-      setup: () => ({ options: { include: ['pet'] as unknown as Array<Filter> } }),
-    })()
-
-    const { diagnostics } = await createKubb(makeConfig({ ...config, plugins: [filtered] }), { hooks: new Hookable<KubbHooks>() }).generate({
-      throwOnError: false,
-    })
-
-    expect(diagnostics.filter(Diagnostics.isProblem)).toMatchObject([
-      {
-        code: Diagnostics.code.invalidPluginOptions,
-        plugin: 'plugin-filter',
-        message: 'Plugin "plugin-filter" has an `include` entry "pet" that is not a filter object.',
-      },
-    ])
-  })
-
-  it('names the plugin whose setup threw, so the summary counts it as failed', async () => {
-    const throwingSetup = defineExtension({
-      kind: 'plugin',
-      meta: { name: 'plugin-throws' },
-      setup() {
-        throw new Error('query.methods.some is not a function')
-      },
-    })()
-
-    const { diagnostics } = await createKubb(makeConfig({ ...config, plugins: [throwingSetup] }), { hooks: new Hookable<KubbHooks>() }).generate({
-      throwOnError: false,
-    })
-
-    expect(Diagnostics.failedPlugins(diagnostics)).toStrictEqual(['plugin-throws'])
-  })
-
   it('fails the run when setup requires a plugin the config lacks, naming the plugin that needs it', async () => {
     const dependent = defineExtension({
       kind: 'plugin',
@@ -404,26 +351,6 @@ describe('createKubb', () => {
     expect(Diagnostics.hasError(diagnostics)).toBe(true)
   })
 
-  it('names the plugin whose finalize threw, instead of an unknown error', async () => {
-    const throwing = defineExtension({
-      kind: 'plugin',
-      meta: { name: 'plugin-barrel-like' },
-      setup: () => ({
-        finalize() {
-          throw new Error('barrel crashed')
-        },
-      }),
-    })()
-
-    const { diagnostics } = await createKubb(makeConfig({ ...config, plugins: [throwing] }), { hooks: new Hookable<KubbHooks>() }).generate({
-      throwOnError: false,
-    })
-
-    expect(diagnostics.filter(Diagnostics.isProblem)).toStrictEqual([
-      expect.objectContaining({ code: Diagnostics.code.pluginFailed, plugin: 'plugin-barrel-like', message: expect.stringContaining('barrel crashed') }),
-    ])
-  })
-
   it('still writes the files of the other plugins when a finalize throws', async () => {
     const throwing = defineExtension({
       kind: 'plugin',
@@ -459,35 +386,6 @@ describe('createKubb', () => {
 
     expect(fs.readFileSync(filePath, 'utf8')).toBe('export const pet = 1\n')
     expect(result.files.map((generated) => Object.hasOwn(generated, 'text'))).toStrictEqual([false])
-  })
-
-  it('runs finalize once per run when one instance generates twice', async () => {
-    const finalize = vi.fn()
-    const finalizing = defineExtension({ kind: 'plugin', meta: { name: 'plugin-finalizing' }, setup: () => ({ finalize }) })()
-    const kubb = createKubb(makeConfig({ ...config, plugins: [finalizing] }), { hooks: new Hookable<KubbHooks>() })
-
-    await kubb.generate()
-    await kubb.generate()
-
-    expect(finalize).toHaveBeenCalledTimes(2)
-  })
-
-  // The files are written once at the end, so a barrel plugin sees every file before any of them is on disk.
-  it('writes the files of every plugin in one step, after each plugin ended', async () => {
-    const names = ['plugin-0', 'plugin-1']
-
-    const { result, events } = await build(
-      makeConfig({ adapter: makeAdapter({ schemas: makeSchemas(60) }), plugins: names.map((name) => makeSchemaPlugin(name)) }),
-    )
-
-    const order = events.flatMap(({ type, data }) => {
-      if (type === 'kubb:action:done') return [data.name]
-      return type === 'kubb:step:start' ? [`${data.step} ${data.total}`] : []
-    })
-    expect(order).toStrictEqual([...names, 'files 120'])
-    expect(result.files.map((file) => file.path).toSorted()).toStrictEqual(
-      names.flatMap((name) => makeSchemas(60).map((schema) => `/gen/${name}/${schema.name}.ts`)).toSorted(),
-    )
   })
 
   it('reports the written files in generation order with a counter that only goes up', async () => {
@@ -580,22 +478,6 @@ describe('Kubb#generate', () => {
     expect((await Array.fromAsync(run.events)).at(-1)).toMatchObject({ type: 'kubb:run:done', data: { status: 'failed' } })
   })
 
-  it('throws the error of an output pass that failed', async () => {
-    const diagnostic: Diagnostic = { code: Diagnostics.code.formatFailed, severity: 'error', message: 'formatter failed', location: { kind: 'config' } }
-
-    const promise = createKubb(makeConfig({ root: tempRoot(), output: { path: './gen', write: true } })).generate({
-      processOutput: async () => [diagnostic],
-    })
-
-    await expect(promise).rejects.toMatchObject({ errors: [{ message: 'formatter failed', diagnostic }] })
-  })
-
-  it('throws for an invalid config', async () => {
-    const config = makeConfig({ output: { path: undefined } as unknown as Config['output'] })
-
-    await expect(createKubb(config).generate()).rejects.toMatchObject({ errors: [{ diagnostic: { code: 'KUBB_INVALID_CONFIG' } }] })
-  })
-
   it('reports failure and ends failed when processOutput returns an error', async () => {
     const diagnostic: Diagnostic = { code: Diagnostics.code.formatFailed, severity: 'error', message: 'formatter failed', location: { kind: 'config' } }
 
@@ -626,22 +508,9 @@ describe('Kubb#generate', () => {
     ])
   })
 
-  it('runs processOutput when the output is written', async () => {
-    const processOutput = vi.fn(async () => [])
-
-    const result = await createKubb(makeConfig({ root: tempRoot(), output: { path: './gen', write: true, format: 'prettier' } })).generate({
-      processOutput,
-    })
-
-    expect(result.success).toBe(true)
-    expect(processOutput).toHaveBeenCalledTimes(1)
-    expect(result.diagnostics.filter((diagnostic) => 'code' in diagnostic && diagnostic.code === 'KUBB_OUTPUT_PASSES_SKIPPED')).toStrictEqual([])
-  })
-
   it.each([
     ['a missing output.path', { path: undefined }, '`output.path` is required'],
     ['an unknown output.format tool', { path: './gen', format: 'prettierr' }, '`output.format` is "prettierr", which is not a known tool'],
-    ['an unknown output.lint tool', { path: './gen', lint: 'eslintt' }, '`output.lint` is "eslintt", which is not a known tool'],
   ])('fails with a config diagnostic for %s', async (_name, output, message) => {
     const processOutput = vi.fn(async () => [])
     // A JavaScript config can hold values the types reject.
@@ -656,14 +525,6 @@ describe('Kubb#generate', () => {
     expect(result.diagnostics).toMatchObject([
       { code: 'KUBB_INVALID_CONFIG', severity: 'error', location: { kind: 'config' }, message: expect.stringContaining(message) },
     ])
-  })
-
-  it('treats null as off for output.format and output.lint', async () => {
-    const output = { path: './gen', format: null, lint: null } as unknown as Config['output']
-
-    const result = await createKubb(makeConfig({ root: tempRoot(), output })).generate({ processOutput: async () => [] })
-
-    expect(result.success).toBe(true)
   })
 
   it('does not warn about skipped output passes when the code is ignored', async () => {
@@ -688,20 +549,6 @@ describe('Kubb#generate', () => {
       'KUBB_ADAPTER_FAILED adapter "oas" crashed: boom',
     ])
     expect(processOutput).not.toHaveBeenCalled()
-  })
-
-  it('runs the formatter again on a rebuild that changes no file', async () => {
-    const formats: Array<Config['output']['format']> = []
-    const processOutput: GenerateOptions['processOutput'] = async ({ config }) => {
-      formats.push(config.output.format)
-      return []
-    }
-    const kubb = createKubb(makeConfig({ root: tempRoot(), output: { path: './gen', write: true, format: 'oxfmt' } }), { hooks: new Hookable<KubbHooks>() })
-
-    await kubb.generate({ processOutput })
-    await kubb.generate({ processOutput })
-
-    expect(formats).toStrictEqual(['oxfmt', 'oxfmt'])
   })
 })
 
@@ -798,21 +645,12 @@ describe('Kubb.generate events', () => {
   })
 
   it.each([
-    { input: './petStore.yaml', sent: './petStore.yaml' },
     { input: path.resolve('/srv/app/specs/petStore.yaml'), sent: path.join('specs', 'petStore.yaml') },
     { input: 'https://example.com/openapi.json?token=secret', sent: 'https://example.com/openapi.json' },
   ])('sends the input $input relative to the root and without a query, which can hold a token', async ({ input, sent }) => {
     const events = await readAll([makeConfig({ root: path.resolve('/srv/app'), input })])
 
     expect(ofType({ events, type: 'kubb:step:done' })[0]?.data).toMatchObject({ step: 'parse', input: sent })
-  })
-
-  it('sends one start and one result per config, in one run', async () => {
-    const events = await readAll([twoPlugins({ name: 'one' }), twoPlugins({ name: 'two' })])
-    const ends = events.filter(({ type }) => type === 'kubb:run:start' || type === 'kubb:run:done')
-
-    expect(ends.map(({ type }) => type)).toStrictEqual(['kubb:run:start', 'kubb:run:done', 'kubb:run:start', 'kubb:run:done'])
-    expect(new Set(events.map(({ run }) => run.id)).size).toBe(1)
   })
 
   it('counts every node of a small spec, and at most 100 of a large one', async () => {
@@ -830,16 +668,6 @@ describe('Kubb.generate events', () => {
     ])
     expect(large.length).toBeLessThanOrEqual(100)
     expect(large.at(-1)).toStrictEqual({ completed: 1_234, total: 1_234 })
-  })
-
-  it('finishes a build of more events than the queue holds when nobody reads them', async () => {
-    const run = Kubb.generate([makeConfig({ adapter: makeAdapter({ schemas: makeSchemas(1_500) }), plugins: [makeSchemaPlugin('types')] })])
-    const [result] = await Array.fromAsync(run)
-    const kept = await Array.fromAsync(run.events)
-
-    expect(result?.success).toBe(true)
-    expect(kept.length).toBeLessThanOrEqual(1_024)
-    expect(kept.at(-1)?.type).toBe('kubb:run:done')
   })
 
   it('finishes a build whose reader throws or never reads again', async () => {

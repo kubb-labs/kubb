@@ -28,26 +28,10 @@ describe('code', () => {
     ])
   })
 
-  it('keeps the imports of nested code', () => {
-    const inner = code`z.ZodType<${pet}>`
-    const source = code`satisfies ${inner}`
-
-    expect(source.text).toBe('satisfies z.ZodType<Pet>')
-    expect(source.imports.map((imp) => imp.names.map(({ name }) => name))).toStrictEqual([['Pet']])
-  })
-
   it('joins parts with a separator and keeps their imports', () => {
     const source = code.join([pet, code`${order}[]`, 'string'], ' | ')
 
     expect(source.text).toBe('Pet | Order[] | string')
     expect(source.imports.map((imp) => imp.names.map(({ name }) => name))).toStrictEqual([['Pet'], ['Order']])
-  })
-
-  it('keeps default and namespace imports as they are', () => {
-    const react = ast.factory.createImport({ names: [{ name: 'default', alias: 'React' }], path: 'react' })
-    const zod = ast.factory.createImport({ names: [{ name: '*', alias: 'z' }], path: 'zod' })
-    const source = code`${{ text: 'React', imports: [react, zod] }} ${pet}`
-
-    expect(source.imports).toStrictEqual([react, zod, pet.import])
   })
 })

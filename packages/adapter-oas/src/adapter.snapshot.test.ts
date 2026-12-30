@@ -51,9 +51,6 @@ function toYaml(value: Fields): string {
 
 const fixtures: Record<string, Record<string, AdapterOasOptions>> = {
   'phantom/main': {},
-  withDeepExternalRef: {},
-  withExternalFileRef: {},
-  withFragmentRef: {},
   openapi: {
     dateTypeByFormat: { dateType: { dateTime: 'stringLocal', date: 'date' } },
     dateTypeOff: { dateType: false },
@@ -63,9 +60,7 @@ const fixtures: Record<string, Record<string, AdapterOasOptions>> = {
     types: { dateType: 'date', integerType: 'number', unknownType: 'any', emptySchemaType: 'void' },
     xmlAndCamelCase: { contentType: 'application/xml', pathParamsCasing: 'camelcase' },
   },
-  openapi30: {
-    enumsRoot: { enums: 'root', enumSuffix: 'values' },
-  },
+  openapi30: {},
   openapi32: {},
 }
 

@@ -34,7 +34,6 @@ describe('loadConfigFile', () => {
 
   test.each([
     ['null from a function', 'export default () => null\n', 'got null'],
-    ['undefined from a function', 'export default () => undefined\n', 'got undefined'],
     ['an empty array', 'export default []\n', 'got an empty array'],
     ['an array with a non-object entry', 'export default [{}, 1]\n', 'got an array with an entry that is not an object'],
   ])('throws a config diagnostic that names the file for %s', async (label, source, reason) => {

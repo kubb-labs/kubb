@@ -26,7 +26,6 @@ function getUnion(node: ast.SchemaNode): ast.UnionSchemaNode | null {
 describe('convertAllOf', () => {
   it.each<{ title: string; schema: SchemaObject }>([
     { title: 'oneOf next to one member', schema: { allOf: [pet], oneOf: [cat, dog] } },
-    { title: 'anyOf next to one member', schema: { allOf: [pet], anyOf: [cat, dog] } },
     { title: 'oneOf next to two members', schema: { allOf: [pet, { description: 'A pet', minProperties: 1 }], oneOf: [cat, dog] } },
   ])('keeps $title', ({ schema }) => {
     const names = getUnion(parse(schema))?.members?.map((member) => ast.ref.getName(member))

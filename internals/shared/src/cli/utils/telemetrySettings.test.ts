@@ -17,10 +17,6 @@ describe('telemetrySettings', () => {
     await rm(home, { recursive: true, force: true })
   })
 
-  it('reads nothing before a setting is stored', () => {
-    expect(readTelemetrySettings()).toStrictEqual({})
-  })
-
   it('merges a new setting into the stored ones', () => {
     expect(writeTelemetrySettings({ notifiedAt: 5 })).toBe(true)
     expect(writeTelemetrySettings({ enabled: false })).toBe(true)

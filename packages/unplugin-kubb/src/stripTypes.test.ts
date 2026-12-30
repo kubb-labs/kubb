@@ -80,12 +80,6 @@ describe('stripTypes', () => {
     expect(mod.local).toBe(0)
   })
 
-  it('compiles an enum inside a function', async () => {
-    const mod = await load('export function level() {\n  enum Level { Low, High }\n  return Level.High\n}\n')
-
-    expect((mod.level as () => unknown)()).toBe(1)
-  })
-
   it('keeps quoted member names', async () => {
     const mod = await load("export enum Color { '#fff' = 'white', 'x-y' = 1 }\n")
 

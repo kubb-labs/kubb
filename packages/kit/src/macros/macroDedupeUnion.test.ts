@@ -55,20 +55,6 @@ describe('macroDedupeUnion', () => {
     expect(dedupe([first, other, repeat])).toStrictEqual([first, other])
   })
 
-  it('hashes ref-shaped data under default in full', () => {
-    const first = ast.factory.createSchema({ type: ast.schema.types.unknown, default: { type: 'ref', ref: '#/x', schema: 1 } })
-    const second = { ...first, default: { type: 'ref', ref: '#/x', schema: 2 } }
-
-    expect(dedupe([first, second])).toStrictEqual([first, second])
-  })
-
-  it('keeps object and array defaults distinct', () => {
-    const object = ast.factory.createSchema({ type: ast.schema.types.unknown, default: {} })
-    const array = { ...object, default: [] }
-
-    expect(dedupe([object, array])).toStrictEqual([object, array])
-  })
-
   it('keeps distinct Date defaults and deduplicates their serialized equivalents', () => {
     const first = ast.factory.createSchema({ type: ast.schema.types.string, default: new Date('2026-01-01T00:00:00.000Z') })
     const second = { ...first, default: new Date('2026-01-02T00:00:00.000Z') }

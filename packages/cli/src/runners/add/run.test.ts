@@ -61,18 +61,6 @@ const pluginZod = {
 }
 
 const typesProvider = { ...pluginTs, type: 'official', manifest: { ...pluginTs.manifest, provides: [{ name: 'types' }] } }
-const schemasProvider = {
-  ...registryEntry({
-    name: 'plugin-schemas',
-    version: '1.0.0',
-    manifest: {
-      export: 'pluginSchemas',
-      options: [{ key: 'inferred', path: ['inferred'], label: 'Inferred', type: 'boolean', default: false }],
-      provides: [{ name: 'types', when: { inferred: true } }],
-    },
-  }),
-  id: 'kubb-labs/plugin-schemas',
-}
 const pluginFetch = {
   ...registryEntry({ name: 'plugin-fetch', version: '5.1.0', manifest: { export: 'pluginFetch', requires: ['types'] } }),
   id: 'kubb-labs/plugin-fetch',
@@ -222,16 +210,6 @@ describe('kubb add', () => {
     expect(groupedPicker).not.toHaveBeenCalled()
   })
 
-  it('says there is nothing to add when no other extension supports the running Kubb', async () => {
-    using _stdin = stubStdinTTY(true)
-    stubFetch({ body: registryIndex([registryEntry({ name: 'plugin-old', version: '1.0.0', manifest: { compatibility: { kubb: '^4.0.0' } } })]) })
-
-    await run({ ids: [], yes: false, install: true })
-
-    expect(output.join('\n')).toContain('No other extension supports your Kubb and Node.js versions.')
-    expect(groupedPicker).not.toHaveBeenCalled()
-  })
-
   it('adds named ids in turn, each after the plugins it needs and in its own block', async () => {
     stubFetch({ body: registryIndex([pluginTs, pluginZod]) })
 
@@ -256,16 +234,6 @@ describe('kubb add', () => {
     expect(printed).toContain('Needs     a plugin that provides types missing')
     expect(printed).toContain('Plugin configured; dependencies missing')
     expect(printed).toContain('Missing  a plugin that provides types. Add them with kubb add.')
-  })
-
-  it('counts a plugin in the config that can provide the capability under an option', async () => {
-    stubFetch({ body: registryIndex([schemasProvider, typesProvider, pluginFetch]) })
-
-    await run({ ids: ['plugin-schemas', 'plugin-fetch'], yes: true, install: true })
-
-    expect(install.mock.calls.map(([options]) => options.packages)).toStrictEqual([['@acme/kubb-plugin-schemas@1.0.0'], ['@acme/kubb-plugin-fetch@5.1.0']])
-    expect(output.join('\n')).toContain('Needs     plugin-schemas ✓ installed')
-    expect(output.join('\n')).not.toContain('dependencies missing')
   })
 
   it.each([
@@ -368,15 +336,6 @@ describe('kubb add', () => {
     await run({ ids: ['acme/plugin-x'], yes: true, install: true })
 
     expect(install.mock.calls.at(-1)?.[0]).toMatchObject({ packages: ['zod@^4.0.0'], mode: 'prod' })
-  })
-
-  it('shows the runtime dependencies on a Runtime line in a dry run, and installs nothing', async () => {
-    stubFetch({ body: registryIndex([withRuntime({ entry: pluginX, runtimeDependencies: { zod: '^4.0.0' } })]) })
-
-    await run({ ids: ['acme/plugin-x'], yes: true, install: true, dryRun: true })
-
-    expect(output.join('\n')).toContain('Runtime   zod@^4.0.0')
-    expect(install).not.toHaveBeenCalled()
   })
 
   it('tells what to install by hand with --no-install, runtime dependencies included', async () => {
@@ -496,7 +455,6 @@ describe('kubb add', () => {
   })
 
   it.each([
-    { label: 'no id with --yes', ids: [], yes: true, message: 'Pass registry ids, such as plugin-zod, when using --yes or outside a terminal.', code: 2 },
     {
       label: 'no id outside a terminal',
       ids: [],

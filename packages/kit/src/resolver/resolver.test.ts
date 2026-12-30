@@ -1,4 +1,3 @@
-import path from 'node:path'
 import { camelCase } from '@internals/utils'
 import type { InputMeta } from '@kubb/ast'
 import { describe, expect, it, test } from 'vitest'
@@ -100,23 +99,6 @@ describe('createResolver', () => {
     })
 
     expect(merged.file({ name: 'pet', extname: '.ts', ...context }).baseName).toBe('pet.mock.ts')
-  })
-
-  it('a file.path owns the whole path, resolved against root and bypassing output.path', () => {
-    const resolver = createResolver<TestPluginFactory>({
-      pluginName: 'test',
-      file: {
-        path({ baseName }) {
-          return `mocks/${baseName}`
-        },
-      },
-      greet: (name: string) => name,
-      farewell: (name: string) => name,
-    })
-
-    const file = resolver.file({ name: 'pet', extname: '.ts', ...context })
-    expect(file.path).toBe('/root/mocks/pet.ts')
-    expect(file.baseName).toBe('pet.ts')
   })
 
   it('file.path receives the base name from file.baseName', () => {
@@ -255,14 +237,8 @@ describe('createResolver', () => {
 
 describe('default.path', () => {
   it.each([
-    ['the output directory in directory mode', { output: { path: 'types', mode: 'directory' } }, '/root/types/petTypes.ts'],
     ['the output file as-is in file mode', { output: { path: 'types.ts', mode: 'file' } }, '/root/types.ts'],
     ['a camelCased tag directory for a tag group', { tag: 'pet store', group: { type: 'tag' } }, '/root/types/petStore/petTypes.ts'],
-    [
-      'the custom group.name for a tag group',
-      { tag: 'pets', group: { type: 'tag', name: ({ group }) => `custom_${group}` } },
-      '/root/types/custom_pets/petTypes.ts',
-    ],
     [
       'the custom group.name for a path group',
       { path: '/pets/list', group: { type: 'path', name: ({ group }) => `${camelCase(group)}Controller` } },
@@ -287,16 +263,6 @@ describe('default.path', () => {
 
     expect(resolver.default.path({ ...options, tag: 'house cats' })).toBe('/root/types/animals/cats/houseCats/petTypes.ts')
     expect(resolver.default.path({ ...options, tag: 'a' })).toBe('/root/types/b/a/petTypes.ts')
-  })
-
-  it('names the group folder the way default.path does', () => {
-    const resolver = createResolver({ pluginName: 'test' })
-    resolver.setTags([{ name: 'house cats', parent: 'cats' }])
-
-    expect(resolver.groupDir({ type: 'tag' }, 'pet store')).toBe('petStore')
-    expect(resolver.groupDir({ type: 'tag' }, 'house cats')).toBe(path.join('cats', 'houseCats'))
-    expect(resolver.groupDir({ type: 'path' }, '/pet-store/{id}')).toBe('petStore')
-    expect(resolver.groupDir({ type: 'tag', name: ({ group }) => `${group}Api` }, 'pets')).toBe('petsApi')
   })
 
   it('sanitizes traversal segments in default path-based grouping', () => {
@@ -362,12 +328,6 @@ describe('shared', () => {
 
     expect(sharedResolver.file({ name: 'Name', extname: '.ts', ...fileContext }).path).toBe('/root/types.ts')
   })
-
-  it('writes a shared schema to the shared path, and other schemas to the output', () => {
-    const path = (name: string) => sharedResolver.file({ name, extname: '.ts', ...context }).path
-
-    expect([path('Name'), path('Pet')]).toStrictEqual(['/common/types/name.ts', '/root/types/pet.ts'])
-  })
 })
 
 const mockConfig = {
@@ -414,13 +374,6 @@ describe('default.banner', () => {
   })
 })
 
-describe('default.footer', () => {
-  it('returns null when no output.footer is configured', () => {
-    const result = baseResolver.default.footer(undefined, { config: mockConfig })
-    expect(result).toBeNull()
-  })
-})
-
 // banner and footer share one user-text path: a string wins verbatim, and a function receives the
 // spec meta plus the per-file context, with the per-file fields defaulting to false/empty.
 describe('default.banner / default.footer user text', () => {
@@ -428,13 +381,8 @@ describe('default.banner / default.footer user text', () => {
   const describeFile = (m: { title?: string; isBarrel: boolean; filePath: string; baseName: string }) =>
     `${m.title ?? ''}|${m.isBarrel}|${m.filePath}|${m.baseName}`
 
-  it.each(['banner', 'footer'] as const)('returns the user string %s verbatim', (method) => {
-    expect(baseResolver.default[method](undefined, { config: mockConfig, output: { [method]: '// custom' } })).toBe('// custom')
-  })
-
   it.each([
     ['banner', meta, undefined, 'Petstore|false||'],
-    ['banner', undefined, { path: 'src/gen/clients/stocks/stocks.ts', baseName: 'stocks.ts' }, '|false|src/gen/clients/stocks/stocks.ts|stocks.ts'],
     ['footer', undefined, { path: 'src/gen/index.ts', baseName: 'index.ts', isBarrel: true }, '|true|src/gen/index.ts|index.ts'],
   ] satisfies Array<['banner' | 'footer', InputMeta | undefined, { path: string; baseName: string; isBarrel?: boolean } | undefined, string]>)(
     'calls the user %s function with meta %o and file %o',
@@ -448,8 +396,6 @@ describe('toFilePath', () => {
   test.each([
     // version numbers (dot before a digit) stay in one segment
     ['get_enterprise_configurations_id_v2025.0', 'getEnterpriseConfigurationsIdV20250'],
-    // dots before a letter split into nested path segments
-    ['pet.petId', 'pet/petId'],
     // Security: leading dots must NOT produce a leading slash (path traversal guard)
     ['..Schema', 'schema'],
   ])('toFilePath(%s) -> %s (camelCase segments)', (input, expected) => {

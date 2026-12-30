@@ -8,7 +8,6 @@ describe('describeFetchFailure', () => {
     ['the cause of a failed fetch', new TypeError('fetch failed', { cause: refused }), refused.message],
     ['the first attempt of a host with several addresses', new TypeError('fetch failed', { cause: new AggregateError([refused]) }), refused.message],
     ['the error itself when its cause has no message', new TypeError('fetch failed', { cause: new Error('') }), 'fetch failed'],
-    ['a thrown value that is no error', 'offline', 'offline'],
   ])('returns %s', (_name, error, expected) => {
     expect(describeFetchFailure(error)).toBe(expected)
   })

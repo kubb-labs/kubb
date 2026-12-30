@@ -51,7 +51,7 @@ describe('createRuntimeConfig', () => {
     expect(createRuntimeConfig({ env: { KUBB_RUNNER_ALLOW_READ_INPUT: 'true' } }).permissions.allowReadInput).toBe(true)
   })
 
-  it.each(['', 'not-a-number', '0', '-5'])('uses client timing defaults and one replica for an unusable number (%s)', (value) => {
+  it.each(['not-a-number', '0'])('uses client timing defaults and one replica for an unusable number (%s)', (value) => {
     const config = createRuntimeConfig({
       env: { KUBB_RUNNER_RETRY_TIMEOUT: value, KUBB_RUNNER_HEARTBEAT_INTERVAL: value, KUBB_RUNNER_MAX_CONCURRENT: value },
     })

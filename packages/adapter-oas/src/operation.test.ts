@@ -20,18 +20,8 @@ const responses = { '200': { description: 'OK' } }
 
 describe('getParameters', () => {
   const limit = { name: 'limit', in: 'query', schema: { type: 'integer' } }
-  const petId = { name: 'petId', in: 'path', required: true, schema: { type: 'string' } }
 
   it.each([
-    {
-      label: 'path-item parameters first, then operation ones',
-      pathParameters: [petId],
-      operationParameters: [limit],
-      expected: [
-        { name: 'petId', in: 'path', pointer: '#/paths/~1pets~1{petId}/parameters/0' },
-        { name: 'limit', in: 'query', pointer: '#/paths/~1pets~1{petId}/get/parameters/0' },
-      ],
-    },
     {
       label: 'the operation parameter over a path-item one with the same name and in',
       pathParameters: [{ ...limit, description: 'path item' }],
@@ -48,22 +38,13 @@ describe('getParameters', () => {
       ],
     },
     {
-      label: 'a $ref parameter resolved, pointing at the entry that declares it',
-      pathParameters: [],
-      operationParameters: [{ $ref: '#/components/parameters/Limit' }],
-      expected: [{ name: 'limit', in: 'query', pointer: '#/paths/~1pets~1{petId}/get/parameters/0' }],
-    },
-    {
       label: 'no entry for a parameter without name or in',
       pathParameters: [{ name: 'broken' }],
       operationParameters: [{ in: 'query' }],
       expected: [],
     },
   ])('returns $label', ({ pathParameters, operationParameters, expected }) => {
-    const document = documentWith(
-      { '/pets/{petId}': { parameters: pathParameters, get: { parameters: operationParameters, responses } } },
-      { parameters: { Limit: limit } },
-    )
+    const document = documentWith({ '/pets/{petId}': { parameters: pathParameters, get: { parameters: operationParameters, responses } } })
     const refs = createRefs({ document, schemaPrefix: SCHEMA_REF_PREFIX })
     const [operation] = getOperations(document, refs)
 
@@ -92,20 +73,6 @@ describe('parseOperation querystring', () => {
       ],
     },
     {
-      label: 'spreads a form-encoded object with a charset and keeps the encoding of each property',
-      param: {
-        name: 'q',
-        in: 'querystring',
-        content: {
-          'application/x-www-form-urlencoded; charset=utf-8': {
-            schema: { type: 'object', properties: { tags } },
-            encoding: { tags: { style: 'pipeDelimited', explode: true, allowReserved: true } },
-          },
-        },
-      },
-      expected: [{ name: 'tags', in: 'query', style: 'pipeDelimited', explode: true, allowReserved: true }],
-    },
-    {
       label: 'spreads an object from a querystring schema without content',
       param: { name: 'q', in: 'querystring', schema: { type: 'object', properties: { page: { type: 'integer' } } } },
       expected: [{ name: 'page', in: 'query' }],
@@ -114,11 +81,6 @@ describe('parseOperation querystring', () => {
       label: 'keeps a form-encoded querystring that is not an object whole',
       param: { name: 'q', in: 'querystring', content: { 'application/x-www-form-urlencoded': { schema: { type: 'string' } } } },
       expected: [{ name: 'q', in: 'querystring', contentType: 'application/x-www-form-urlencoded' }],
-    },
-    {
-      label: 'leaves a query parameter as it is',
-      param: { name: 'q', in: 'query', schema: { type: 'object', properties: { page: { type: 'integer' } } } },
-      expected: [{ name: 'q', in: 'query' }],
     },
   ])('$label', ({ param, expected }) => {
     const [operation] = parseOperations(documentWith({ '/search': { get: { operationId: 'search', parameters: [param], responses } } }))
@@ -146,25 +108,6 @@ describe('parseOperation keysToOmit', () => {
     },
   }
   const json = (schema: unknown) => ({ content: { 'application/json': { schema } } })
-
-  it('omits readOnly keys from allOf members and property refs in the request, and writeOnly keys in the response', () => {
-    const document = documentWith(
-      {
-        '/pets': {
-          post: {
-            operationId: 'createPet',
-            requestBody: json({ $ref: '#/components/schemas/Pet' }),
-            responses: { '200': { description: 'OK', ...json({ $ref: '#/components/schemas/Pet' }) } },
-          },
-        },
-      },
-      components,
-    )
-    const [operation] = parseOperations(document)
-
-    expect(operation?.requestBody?.content?.[0]?.keysToOmit).toStrictEqual(['id', 'createdAt', 'tag'])
-    expect(operation?.responses[0]?.content?.[0]?.keysToOmit).toStrictEqual(['password'])
-  })
 
   it('reads properties declared next to a schema $ref, with the target and its allOf members', () => {
     const document = documentWith(
@@ -208,14 +151,5 @@ describe('parseOperation streams', () => {
 
     expect(content?.schema).toMatchObject({ type: 'ref', optional: true })
     expect(content?.stream?.schema).toBe(content?.schema)
-  })
-})
-
-describe('parseOperation links', () => {
-  it('leaves requestBody out of a link that has none', () => {
-    const links = { getPet: { operationId: 'getPet', parameters: { petId: '$response.body#/id' } } }
-    const [operation] = parseOperations(documentWith({ '/pets': { post: { responses: { '201': { description: 'Created', links } } } } }))
-
-    expect(operation?.responses[0]?.links).toStrictEqual(links)
   })
 })

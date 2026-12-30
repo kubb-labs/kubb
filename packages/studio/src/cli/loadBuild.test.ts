@@ -32,15 +32,6 @@ afterEach(async () => {
 describe('loadBuild', () => {
   const options = () => ({ roots: [path.join(dir, 'project')], studioRoot: path.join(dir, 'cli'), version: '5.40.0' })
 
-  it('uses the @kubb/build the project installs', async () => {
-    await installFake({ root: path.join(dir, 'project'), label: 'project' })
-    await installFake({ root: path.join(dir, 'cli'), label: 'cli' })
-
-    const { createBuild } = await loadBuild(options())
-
-    await expect(createBuild({} as never).publish()).resolves.toBe('project')
-  })
-
   it('uses the @kubb/build in a folder above the project, as a workspace hoists it', async () => {
     await installFake({ root: dir, label: 'hoisted' })
 

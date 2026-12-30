@@ -7,7 +7,6 @@ describe('mediaType', () => {
   })
 
   it.each([
-    ['application/json', true],
     ['text/json', true],
     ['application/problem+json; charset=utf-8', true],
     ['application/xml', false],

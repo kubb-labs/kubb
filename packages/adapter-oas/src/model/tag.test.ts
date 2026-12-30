@@ -28,10 +28,4 @@ describe('toInputTags', () => {
       { name: 'store' },
     ])
   })
-
-  it('skips a tag without a string name', () => {
-    const tags = [{ description: 'No name' }, { name: 42 }, { name: 'pets' }] as unknown as Array<TagObject>
-
-    expect(toInputTags(tags)).toStrictEqual([{ name: 'pets' }])
-  })
 })

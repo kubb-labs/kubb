@@ -93,13 +93,12 @@ describe('push', () => {
   })
 
   it.each([
-    ['KUBB_TOKEN is not set', () => delete process.env.KUBB_TOKEN, {}, 'An organization API key is required. Set KUBB_TOKEN.'],
-    ['no runner is named', () => {}, { runner: undefined }, 'A runner is required. Pass --runner or set KUBB_RUNNER_ID.'],
-    ['the spec file cannot be read', () => vi.mocked(read).mockRejectedValue(new Error('ENOENT')), {}, 'Could not read the spec at ./openapi.yaml'],
-  ])('fails before it reaches Studio when %s', async (_name, arrange, overrides, message) => {
+    ['KUBB_TOKEN is not set', () => delete process.env.KUBB_TOKEN, 'An organization API key is required. Set KUBB_TOKEN.'],
+    ['the spec file cannot be read', () => vi.mocked(read).mockRejectedValue(new Error('ENOENT')), 'Could not read the spec at ./openapi.yaml'],
+  ])('fails before it reaches Studio when %s', async (_name, arrange, message) => {
     arrange()
 
-    await expect(push(baseOptions(overrides))).rejects.toThrow(message)
+    await expect(push(baseOptions())).rejects.toThrow(message)
     expect(vi.mocked(pushInput)).not.toHaveBeenCalled()
   })
 

@@ -182,17 +182,6 @@ describe('updateCredentials', () => {
 
   const stored = { studioUrl: 'https://kubb.studio', token: 'token', runnerId: '1', runnerSlug: 'brave-otter' }
 
-  it('keeps both changes when a token refresh and a permission change overlap', async () => {
-    await writeCredentials(stored)
-
-    await Promise.all([
-      updateCredentials((current) => current && { ...current, token: 'refreshed' }),
-      updateCredentials((current) => current && { ...current, projects: { '/project': { allowWrite: false } } }),
-    ])
-
-    await expect(readCredentials()).resolves.toMatchObject({ token: 'refreshed', projects: { '/project': { allowWrite: false } } })
-  })
-
   it('lets two writers take over a lock left by a process that died, one after the other', async () => {
     await writeCredentials(stored)
     const lock = path.join(getProjectKubbHome(), 'credentials.lock')

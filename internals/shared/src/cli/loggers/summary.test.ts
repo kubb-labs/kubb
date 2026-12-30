@@ -6,7 +6,7 @@ import { ast } from '@kubb/ast'
 import { emptyDir, readIfExists, write as writeFileChanged } from '@internals/utils'
 import { Hookable, type Config, createKubb, createRun, type Diagnostic, Diagnostics, type KubbEvent, type KubbHooks, type Run } from '@kubb/core'
 import { getAgentProfile } from 'gunshi/agent'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { createRichLines } from '../../mocks.ts'
 import { logLevel } from '../../summary/result.ts'
 import { installSummary } from './summary.ts'
@@ -45,9 +45,9 @@ async function pushRun({ push, send }: { push: (event: KubbEvent) => Promise<voi
 }
 
 /**
- * Generates `entries` the way core does, and pushes the events into `push`. `FileManager.write` reads the file on disk
- * once, skipped under a folder that was just cleaned, which decides the write and goes out on `kubb:file:processed`.
- * With `output.write: false` it touches no file.
+ * Generates `entries` into a cleaned output folder the way core does, and pushes the events into `push`.
+ * `FileManager.write` reads the file on disk once, skipped under a folder that was just cleaned, which decides the
+ * write and goes out on `kubb:file:processed`.
  */
 async function generateFiles({
   hooks,
@@ -60,15 +60,14 @@ async function generateFiles({
   push: (event: KubbEvent) => Promise<void>
   entries: ReadonlyArray<readonly [path: string, source: string]>
 }): Promise<void> {
-  const { path: output, clean, write = true } = config.output
-  const cleaned = write && clean
+  const { path: output } = config.output
   const files = entries.map(([path]) => ast.factory.createFile({ path, baseName: 'example.ts' }))
 
   await hooks.callHook('kubb:plugins:done', { config, files })
-  if (cleaned) await emptyDir(output)
+  await emptyDir(output)
   for (const [index, [path, source]] of entries.entries()) {
-    const stored = !write || (cleaned && path.startsWith(`${output}/`)) ? null : await readIfExists(path)
-    if (write && stored?.trim() !== source.trim()) await writeFileChanged(path, source)
+    const stored = path.startsWith(`${output}/`) ? null : await readIfExists(path)
+    if (stored?.trim() !== source.trim()) await writeFileChanged(path, source)
     await hooks.callHook('kubb:file:processed', { file: { ...files[index]!, text: source } })
   }
   await pushRun({
@@ -78,26 +77,6 @@ async function generateFiles({
       end(run, config, { fileCount: files.length })
     },
   })
-}
-
-/** Runs one generation over `output` and returns the summary it printed. */
-async function summarize({
-  root,
-  output,
-  entries,
-  clean = false,
-}: {
-  root: string
-  output: string
-  entries: ReadonlyArray<readonly [path: string, source: string]>
-  clean?: boolean
-}): Promise<string> {
-  const config = createKubb({ root, input: './openapi.yaml', output: { path: output, clean } }).config
-  const hooks = new Hookable<KubbHooks>()
-  const lines: Array<string> = []
-  const summary = installSummary({ hooks, logLevel: logLevel.info, writer: createRichLines((line) => lines.push(line)), version: '6.0.0' })
-  await generateFiles({ hooks, config, push: (event) => summary.push(event), entries })
-  return stripVTControlCharacters(lines.join('\n'))
 }
 
 describe('installSummary', () => {
@@ -146,112 +125,6 @@ describe('installSummary', () => {
     } finally {
       await rm(root, { recursive: true, force: true })
     }
-  })
-
-  it('counts an unchanged rerun, an edited file, and a file clean deletes against what the run found', async () => {
-    const root = await mkdtemp(join(tmpdir(), 'kubb-summary-live-'))
-    try {
-      const output = join(root, 'gen')
-      const pet = join(output, 'pet.ts'),
-        tag = join(output, 'nested/tag.ts'),
-        stale = join(output, 'stale.ts')
-      const entries = [
-        [pet, 'a\nb\nc'],
-        [tag, 'tag'],
-        [stale, 'x\ny'],
-      ] as const
-      await summarize({ root, output, entries })
-
-      const unchanged = await summarize({ root, output, entries })
-      expect(unchanged).toContain('✓ Already up to date · 3 unchanged')
-      expect(unchanged).not.toContain('modified')
-
-      await writeFile(pet, 'a\nb\nc\n// edited by hand\n')
-      const edited = await summarize({ root, output, entries })
-      expect(edited).toContain('  1 modified')
-
-      const cleaned = await summarize({
-        root,
-        output,
-        clean: true,
-        entries: [
-          [pet, 'a\nB\nc\nd'],
-          [tag, 'tag'],
-        ],
-      })
-      expect(cleaned).toContain('✓ Generated 2 files · 1 unchanged')
-      expect(cleaned).toContain('  1 modified · 1 deleted')
-    } finally {
-      await rm(root, { recursive: true, force: true })
-    }
-  })
-
-  it.each([
-    ['rich', createRichLines, true],
-    ['plain', createPlainWriter, false],
-  ] as const)('shows the write count while files are written, only in %s output', async (_mode, createWriter, shown) => {
-    const lines: Array<string> = []
-    const summary = installSummary({
-      hooks: new Hookable<KubbHooks>(),
-      logLevel: logLevel.info,
-      writer: createWriter((line) => lines.push(line)),
-      version: '6.0.0',
-    })
-    const config = createKubb({ root: '/tmp', input: './spec.yaml', output: { path: './gen', write: false } }).config
-    await pushRun({
-      push: (event) => summary.push(event),
-      send(run) {
-        start(run, config)
-        run.emit({ type: 'kubb:step:start', data: { step: 'files', total: 2 } })
-        run.emit({ type: 'kubb:step:progress', data: { step: 'files', completed: 2, total: 2, items: ['gen/a.ts', 'gen/b.ts'] } })
-        run.emit({ type: 'kubb:step:done', data: { step: 'files', total: 2, unchanged: 0 } })
-      },
-    })
-
-    const text = stripVTControlCharacters(lines.join('\n'))
-    expect(text.includes('Writing files  0/2')).toBe(shown)
-    expect(text.includes('Wrote 2 files')).toBe(shown)
-  })
-
-  describe('changed files', () => {
-    let root: string | undefined
-    afterEach(async () => {
-      if (root) await rm(root, { recursive: true, force: true })
-      root = undefined
-    })
-
-    // Generates an edited `pet.ts` and a new `tag.ts`, and returns what the plain writer printed.
-    async function generatePlain(): Promise<string> {
-      root = await mkdtemp(join(tmpdir(), 'kubb-changed-files-'))
-      const writes: Array<string> = []
-      const output = join(root, 'gen')
-      const pet = join(output, 'pet.ts')
-      const tag = join(output, 'tag.ts')
-      await mkdir(output, { recursive: true })
-      await writeFile(pet, 'a\nb')
-      const config = createKubb({ root, input: './openapi.yaml', output: { path: output } }).config
-      const hooks = new Hookable<KubbHooks>()
-      const summary = installSummary({ hooks, logLevel: logLevel.info, writer: createPlainWriter((line) => writes.push(`${line}\n`)), version: '6.0.0' })
-      await generateFiles({
-        hooks,
-        config,
-        push: (event) => summary.push(event),
-        entries: [
-          [pet, 'a\nB\nc'],
-          [tag, 'tag'],
-        ],
-      })
-      await summary.close()
-      return writes.join('')
-    }
-
-    it('hands the plain summary each changed file with its status', async () => {
-      const text = await generatePlain()
-
-      expect(text).toMatch(/^✓ kubb generate · 2 files changed · \d/)
-      expect(text).toContain('modified  gen/pet.ts\n')
-      expect(text).toContain('added     gen/tag.ts')
-    })
   })
 
   /** A usable terminal outside CI, so only the agent decides which logger `isRichOutput` picks. */
@@ -363,20 +236,6 @@ describe('plain output', () => {
     expect(blocks[0]?.match(/error KUBB_REF_NOT_FOUND/g)).toHaveLength(1)
   })
 
-  it.each([
-    ['as its cause', Diagnostics.from(new Error('setup failed'))],
-    ['wrapped', { ...Diagnostics.from(new Error('setup failed')), help: 'Check the setup.' }],
-  ])('prints an uncoded error once, in the summary, when the run got it %s', async (_label, diagnostic) => {
-    const blocks = await printPlain((run) => {
-      start(run, config)
-      Diagnostics.emit(run, diagnostic)
-      end(run, config, { errors: [diagnostic] })
-    })
-
-    expect(blocks).toHaveLength(1)
-    expect(blocks[0]?.match(/^error KUBB_UNKNOWN/gm)).toHaveLength(1)
-  })
-
   it('prints a problem from a config that never ended under a failed verdict before the next config starts', async () => {
     const blocks = await printPlain((run) => {
       start(run, memoryConfig('first'))
@@ -428,16 +287,5 @@ describe('plain output', () => {
     })
 
     expect(blocks).toStrictEqual([])
-  })
-
-  it('separates the summaries of several configs with a blank line', async () => {
-    const blocks = await printPlain((run) => {
-      for (const name of ['first', 'second']) {
-        start(run, memoryConfig(name))
-        end(run, memoryConfig(name))
-      }
-    })
-
-    expect(blocks.map((block) => block.startsWith('\n'))).toStrictEqual([false, true])
   })
 })

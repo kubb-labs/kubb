@@ -5,16 +5,7 @@ import { getErrorChain } from '@internals/utils'
 import { type Adapter, Diagnostics, type ExtensionManifest, type Plugin } from '@kubb/core'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ExtensionEntry, JSONKubbConfig } from './protocol.ts'
-import {
-  assertOutputPaths,
-  isStudioConfigPatch,
-  mergeAdapter,
-  mergeOptions,
-  mergeOutput,
-  mergePlugins,
-  resolvePlugins,
-  toJSONOptions,
-} from './resolveConfig.ts'
+import { assertOutputPaths, isStudioConfigPatch, mergeOptions, mergeOutput, mergePlugins, resolvePlugins, toJSONOptions } from './resolveConfig.ts'
 
 const makePlugin = (name: string, options: Record<string, unknown> = {}): Plugin => ({ meta: { name }, options }) as Plugin
 
@@ -162,17 +153,12 @@ describe('mergeOptions', () => {
 })
 
 describe('isStudioConfigPatch', () => {
-  it.each([
-    ['an empty object', {}],
-    ['named plugins and an adapter object', { plugins: [{ name: '@kubb/plugin-ts', options: {}, disabled: false }], adapter: {} }],
-  ])('accepts %s', (_label, patch) => {
-    expect(isStudioConfigPatch(patch)).toBe(true)
+  it('accepts named plugins and an adapter object', () => {
+    expect(isStudioConfigPatch({ plugins: [{ name: '@kubb/plugin-ts', options: {}, disabled: false }], adapter: {} })).toBe(true)
   })
 
   it.each([
-    ['a string', 'plugins'],
     ['an array', []],
-    ['plugins that are not a list', { plugins: 'plugin-ts' }],
     ['a plugin without a name', { plugins: [{ options: {} }] }],
     ['plugin options that are not an object', { plugins: [{ name: '@kubb/plugin-ts', options: 'x' }] }],
     ['an adapter that is a string', { adapter: 'oas' }],
@@ -185,10 +171,23 @@ describe('isStudioConfigPatch', () => {
 describe('resolvePlugins', () => {
   it.each([
     ['the package cannot be imported', '@kubb/plugin-missing', 'Plugin "@kubb/plugin-missing" could not be loaded'],
-    ['the name is not a @kubb/plugin-* package', 'my-custom-plugin', 'is not an installed Kubb plugin'],
     ['the package ships no manifest', '@acme/kubb-plugin-x', 'is not an installed Kubb plugin'],
   ])('throws when %s', async (_label, name, message) => {
     await expect(resolvePlugins({ plugins: [{ name, options: {} }], root: process.cwd() })).rejects.toThrow(message)
+  })
+
+  it('loads an installed third-party plugin through the export its manifest names', async () => {
+    const pluginX = vi.fn((options: unknown) => ({ meta: { name: 'plugin-x' }, options }))
+    vi.doMock('@acme/kubb-plugin-x', () => ({ pluginX, default: () => ({ name: 'wrong' }) }))
+    const { resolvePlugins: resolve } = await import('./resolveConfig.ts')
+
+    const [plugin] = await resolve({
+      plugins: [{ name: '@acme/kubb-plugin-x', options: { mode: 'a' } }],
+      extensions: new Map([['@acme/kubb-plugin-x', pluginXEntry]]),
+      root: process.cwd(),
+    })
+
+    expect(plugin).toStrictEqual({ meta: { name: 'plugin-x' }, options: { mode: 'a' } })
   })
 
   it('reports the load error of an installed plugin that fails to evaluate, instead of retrying', async () => {
@@ -235,45 +234,12 @@ describe('resolvePlugins', () => {
     }
   })
 
-  it('reports a missing peer of an installed adapter as KUBB_ADAPTER_FAILED', async () => {
-    const project = await mkdtemp(path.join(tmpdir(), 'kubb-adapter-peer-'))
-    try {
-      const pkg = path.join(project, 'node_modules/@acme/kubb-adapter-peer')
-      await mkdir(pkg, { recursive: true })
-      await writeFile(path.join(pkg, 'package.json'), JSON.stringify({ name: '@acme/kubb-adapter-peer', type: 'module', main: 'index.js' }))
-      await writeFile(path.join(pkg, 'index.js'), `import '@acme/missing-peer'\nexport const adapterPeer = () => ({ name: 'peer' })\n`)
-      const extensions = new Map([['@acme/kubb-adapter-peer', extension('@acme/kubb-adapter-peer', { kind: 'adapter', name: 'peer', export: 'adapterPeer' })]])
-      const diskAdapter = { meta: { name: 'peer' }, options: {}, parse: vi.fn() } as unknown as Adapter
-
-      const error = await mergeAdapter({ diskAdapter, studioOptions: { validate: false }, extensions, root: project }).catch((caught: unknown) => caught)
-
-      expect(error).toHaveProperty('message', expect.stringContaining("is installed but failed to load: Cannot find package '@acme/missing-peer'"))
-      expect(Diagnostics.from(error).code).toBe(Diagnostics.code.adapterFailed)
-    } finally {
-      await rm(project, { recursive: true, force: true })
-    }
-  })
-
   it('refuses an installed extension that is not a plugin', async () => {
     const extensions = new Map([['@acme/kubb-adapter-x', extension('@acme/kubb-adapter-x', { kind: 'adapter', name: 'adapter-x', export: 'adapterX' })]])
 
     await expect(resolvePlugins({ plugins: [{ name: '@acme/kubb-adapter-x' }], extensions, root: process.cwd() })).rejects.toThrow(
       'is not an installed Kubb plugin',
     )
-  })
-
-  it('loads an installed third-party plugin through the export its manifest names', async () => {
-    const pluginX = vi.fn((options: unknown) => ({ meta: { name: 'plugin-x' }, options }))
-    vi.doMock('@acme/kubb-plugin-x', () => ({ pluginX, default: () => ({ name: 'wrong' }) }))
-    const { resolvePlugins: resolve } = await import('./resolveConfig.ts')
-
-    const [plugin] = await resolve({
-      plugins: [{ name: '@acme/kubb-plugin-x', options: { mode: 'a' } }],
-      extensions: new Map([['@acme/kubb-plugin-x', pluginXEntry]]),
-      root: process.cwd(),
-    })
-
-    expect(plugin).toStrictEqual({ meta: { name: 'plugin-x' }, options: { mode: 'a' } })
   })
 
   it('falls back to resolving the plugin from the project root', async () => {

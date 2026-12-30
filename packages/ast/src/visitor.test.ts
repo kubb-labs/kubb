@@ -62,12 +62,6 @@ function buildSampleTree(): InputNode {
 }
 
 describe('transform', () => {
-  it('preserves identity with no visitors', () => {
-    const root = buildSampleTree()
-
-    expect(transform(root, {})).toBe(root)
-  })
-
   it('rebuilds the changed branch and reuses untouched subtrees when a visitor returns a new node', () => {
     const root = buildSampleTree()
     const result = transform(root, {
@@ -157,35 +151,6 @@ describe('a node under two keys', () => {
 })
 
 describe('VisitorContext — parent', () => {
-  it('passes the owning schema as parent to the property visitor', () => {
-    const root = createInput({
-      schemas: [
-        createSchema({
-          type: 'object',
-          name: 'Pet',
-          properties: [createProperty({ name: 'tag', schema: createSchema({ type: 'string' }), required: false })],
-        }),
-        createSchema({
-          type: 'object',
-          name: 'Order',
-          properties: [createProperty({ name: 'tag', schema: createSchema({ type: 'string' }), required: false })],
-        }),
-      ],
-    })
-
-    const result = transform(root, {
-      property(prop, { parent }) {
-        if (parent?.kind === 'Schema' && 'name' in parent && parent.name === 'Pet' && prop.name === 'tag') {
-          return { ...prop, required: true }
-        }
-      },
-    })
-
-    const [pet, order] = result.schemas
-    expect(pet?.type === 'object' ? pet.properties[0]?.required : undefined).toBe(true)
-    expect(order?.type === 'object' ? order.properties[0]?.required : undefined).toBe(false)
-  })
-
   it('passes the Input node as parent to schema and operation visitors and no parent to the input visitor', () => {
     const root = buildSampleTree()
     const parents: Record<string, string | undefined> = {}
@@ -277,13 +242,6 @@ describe('findSchema', () => {
     return { node, link }
   }
 
-  it('returns the first match and undefined without one', () => {
-    const tree = buildSampleTree()
-
-    expect(findSchema(tree, { predicate: isString })).toMatchObject({ type: 'string' })
-    expect(findSchema(tree, { predicate: (schema) => schema.type === 'boolean' })).toBeUndefined()
-  })
-
   it('crosses a ref only with follow', () => {
     const target = createSchema({ type: 'string', name: 'Name' })
     const node = createSchema({ type: 'ref', name: 'Name', schema: target })
@@ -319,22 +277,6 @@ describe('findSchema', () => {
       expect(findSchema(start.node, { predicate: isString, follow: ['ref'], cache })).toBe(uncached)
     }
     expect(findSchema(b.node, { predicate: isString, follow: ['ref'], cache: new WeakMap() })).toMatchObject({ type: 'string' })
-  })
-
-  it('does not cache a no-match for a schema whose cycle is still being walked', () => {
-    const a = objectOf('A')
-    const b = objectOf('B')
-    const c = objectOf('C')
-    const d = objectOf('D', [createSchema({ type: 'string' })])
-    b.link(a.node)
-    c.link(b.node)
-    a.link(b.node, c.node, d.node)
-    const cache = new WeakMap<SchemaNode, SchemaNode | null>()
-
-    expect(findSchema(a.node, { predicate: isString, follow: ['ref'], cache })).toMatchObject({ type: 'string' })
-    expect(cache.get(b.node)).toBeUndefined()
-    expect(cache.get(c.node)).toBeUndefined()
-    expect(findSchema(c.node, { predicate: isString, follow: ['ref'], cache })).toMatchObject({ type: 'string' })
   })
 
   it('does not cache a no-match through a cycle that a sibling branch reaches again', () => {

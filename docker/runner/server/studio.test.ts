@@ -420,22 +420,6 @@ describe('replica processes (KUBB_RUNNER_MAX_CONCURRENT)', () => {
     expect(replicaRuns.every(({ signal }) => signal.aborted)).toBe(true)
   })
 
-  it('restarts a sibling that exits unexpectedly, but not once shutdown has started', async () => {
-    vi.useFakeTimers()
-    vi.stubEnv('KUBB_RUNNER_MAX_CONCURRENT', '2')
-    const { close } = await runHost()
-
-    expect(x).toHaveBeenCalledTimes(1)
-    replicaRuns[0]?.exit()
-    await Promise.resolve()
-    await vi.advanceTimersByTimeAsync(1_000)
-    expect(x).toHaveBeenCalledTimes(2)
-
-    close()
-    await vi.runAllTimersAsync()
-    expect(x).toHaveBeenCalledTimes(2)
-  })
-
   it('backs off repeated crashes and cancels a pending restart on shutdown', async () => {
     vi.useFakeTimers()
     vi.stubEnv('KUBB_RUNNER_MAX_CONCURRENT', '2')

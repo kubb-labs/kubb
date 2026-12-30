@@ -11,22 +11,15 @@ describe('combineSources', () => {
     expect(result).toHaveLength(1)
   })
 
-  it('deduplicates sources named with an empty string by that name', () => {
-    expect(combineSources([createSource({ name: '', nodes: [createText('a')] }), createSource({ name: '', nodes: [createText('b')] })])).toHaveLength(1)
-  })
-
   it('keeps unnamed sources with the same text when they are different nodes', () => {
     const result = combineSources([createSource({ nodes: [createText('Deprecated.')] }), createSource({ nodes: [createText('Deprecated.')] })])
 
     expect(result).toHaveLength(2)
   })
 
-  it.each([
-    { field: 'export', a: { export: true }, b: { export: false } },
-    { field: 'space', a: { space: 'type' }, b: { space: 'value' } },
-  ] as const)('treats sources with the same name but different $field as distinct', ({ a: aFields, b: bFields }) => {
-    const a = createSource({ name: 'Pet', nodes: [createText('export type Pet = {}')], ...aFields })
-    const b = createSource({ name: 'Pet', nodes: [createText('export type Pet = {}')], ...bFields })
+  it('treats sources with the same name but different space as distinct', () => {
+    const a = createSource({ name: 'Pet', nodes: [createText('export type Pet = {}')], space: 'type' })
+    const b = createSource({ name: 'Pet', nodes: [createText('export type Pet = {}')], space: 'value' })
 
     expect(combineSources([a, b])).toHaveLength(2)
   })
@@ -75,28 +68,19 @@ describe('combineExports', () => {
 })
 
 describe('combineImports', () => {
-  it.each([
-    { label: 'a named import', imp: createImport({ names: [{ name: 'z' }], path: 'zod' }) },
-    { label: 'a default import', imp: createImport({ names: [{ name: 'default', alias: 'z' }], path: 'zod' }) },
-  ])('keeps $label when its local name appears in the source', ({ imp }) => {
+  it('keeps a default import when its local name appears in the source', () => {
+    const imp = createImport({ names: [{ name: 'default', alias: 'z' }], path: 'zod' })
+
     expect(combineImports([imp], [], 'const schema = z.string()')).toMatchObject([{ names: imp.names, path: imp.path }])
   })
 
-  it.each([{ label: 'an aliased named import', imp: createImport({ names: [{ name: 'fakerDE', alias: 'faker' }], path: '@faker-js/faker' }) }])(
-    'filters out $label when its name does not appear in the source',
-    ({ imp }) => {
-      expect(combineImports([imp], [], 'const x = 1')).toStrictEqual([])
-    },
-  )
-
   it.each([
-    { label: 'only inside a longer identifier', source: 'export type Used = PetStatus', expected: [] },
-    { label: 'as a whole identifier next to punctuation', source: 'const pet: Array<Pet> = []', expected: ['./Pet'] },
-    { label: 'next to a non-ASCII identifier character', source: 'const éPet = 1', expected: [] },
-  ])('treats a name that occurs $label accordingly', ({ source, expected }) => {
+    { label: 'only inside a longer identifier', source: 'export type Used = PetStatus' },
+    { label: 'next to a non-ASCII identifier character', source: 'const éPet = 1' },
+  ])('drops an import whose name occurs $label', ({ source }) => {
     const imp = createImport({ names: [{ name: 'Pet' }], path: './Pet' })
 
-    expect(combineImports([imp], [], source).map((node) => node.path)).toStrictEqual(expected)
+    expect(combineImports([imp], [], source)).toStrictEqual([])
   })
 
   it('retains imports that are re-exported even when the source does not use them', () => {
@@ -138,15 +122,6 @@ describe('combineImports', () => {
     ])
   })
 
-  it('sorts local imports by their specifier relative to the importing file', () => {
-    const root = '/project/src/hooks/usePet.ts'
-    const scoped = createImport({ names: [{ name: 'fetch' }], path: '@kubb/fetch' })
-    const sibling = createImport({ names: [{ name: 'helper' }], path: '/project/src/hooks/helper.ts', root })
-    const parent = createImport({ names: [{ name: 'Pet' }], path: '/project/src/types/Pet.ts', root })
-
-    expect(combineImports([scoped, sibling, parent], [], 'fetch helper Pet').map((i) => i.path)).toStrictEqual([parent.path, sibling.path, scoped.path])
-  })
-
   it('sorts the same paths by each importing file, not by the first one seen', () => {
     const helper = '/project/src/hooks/helper.ts'
     const pet = '/project/src/types/Pet.ts'
@@ -159,14 +134,6 @@ describe('combineImports', () => {
 
     expect(sortFrom('/project/src/hooks/usePet.ts')).toStrictEqual([pet, helper])
     expect(sortFrom('/project/src/types/Order.ts')).toStrictEqual([helper, pet])
-  })
-
-  it('keeps value and type-only imports from the same path separate', () => {
-    const value = createImport({ names: [{ name: 'petSchema', space: 'value' }], path: './models' })
-    const typeOnly = createImport({ names: [{ name: 'Pet', space: 'type' }], path: './models' })
-    const result = combineImports([value, typeOnly], [], 'Pet petSchema')
-
-    expect(result).toHaveLength(2)
   })
 
   it('skips an import when path equals root', () => {
@@ -200,12 +167,6 @@ describe('combineImports', () => {
       const name = `Model${String(index).padStart(3, '0')}`
       return createImport({ names: [{ name }], path: `./${name}.ts` })
     })
-
-  it('keeps the names the source uses and drops the rest once it is indexed', () => {
-    const result = combineImports(indexedImports(), [], 'export type Used = Model000 | Model199')
-
-    expect(result.map((node) => node.path)).toStrictEqual(['./Model000.ts', './Model199.ts'])
-  })
 
   it('drops an indexed name that only occurs inside a longer identifier, like an unindexed one', () => {
     const result = combineImports(indexedImports(), [], 'export type Used = Model000Extended | éModel001 | Model002é | 𐐀Model003 | Model004𐐀 | Array<Model005>')

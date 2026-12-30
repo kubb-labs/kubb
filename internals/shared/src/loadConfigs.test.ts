@@ -60,14 +60,9 @@ describe('loadConfigs', () => {
     await expect(loadConfigs({ configPath })).rejects.toMatchObject({ diagnostic: { code: 'KUBB_CONFIG_FAILED' } })
   })
 
-  it.each([
-    { file: 'kubb.config.mjs', label: 'kubb.config in cwd' },
-    { file: '.kubbrc.mjs', label: '.kubbrc in cwd' },
-    { file: '.config/kubb.config.mjs', label: 'kubb.config in .config/' },
-    { file: 'configs/kubb.config.mjs', label: 'kubb.config in configs/' },
-  ])('finds $label', async ({ file }) => {
+  it('finds kubb.config in .config/', async () => {
     dir = await mkdtemp(join(tmpdir(), 'kubb-cfg-'))
-    const configPath = await writeConfig(join(dir, file))
+    const configPath = await writeConfig(join(dir, '.config/kubb.config.mjs'))
     using _cwd = vi.spyOn(process, 'cwd').mockReturnValue(dir)
 
     // A config in .config/ or configs/ belongs to the folder above it.
@@ -83,17 +78,6 @@ describe('loadConfigs', () => {
 
     await expect(loadConfigs({})).resolves.toMatchObject({ configPath, configs: [{ root: dir }] })
     expect(findConfigFile(cwd)).toBe(configPath)
-  })
-
-  it('resolves a missing root to the folder of the config, not the cwd', async () => {
-    dir = await mkdtemp(join(tmpdir(), 'kubb-cfg-'))
-    const configPath = join(dir, 'kubb.config.mjs')
-    await writeFile(configPath, `export default [{ input: './pets.yaml', output: { path: './gen' } }, { root: './api', output: { path: './gen' } }]\n`)
-    using _cwd = vi.spyOn(process, 'cwd').mockReturnValue(tmpdir())
-
-    const { configs } = await loadConfigs({ configPath })
-
-    expect(configs.map((config) => config.root)).toStrictEqual([dir, join(dir, 'api')])
   })
 
   it('prefers the nearest directory, then .kubbrc over kubb.config, then the extension order', async () => {

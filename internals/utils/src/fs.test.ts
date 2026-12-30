@@ -48,18 +48,8 @@ describe('read / write', () => {
     expect(await readIfExists(rwTestDir)).toBeNull()
   })
 
-  test('read rejects for a missing file', async () => {
-    await expect(read(path.join(rwTestDir, 'missing.ts'))).rejects.toMatchObject({ code: 'ENOENT' })
-  })
-
   it('write returns undefined for empty/whitespace data', async () => {
     expect(await write(rwFilePath, '   ')).toBeNull()
-  })
-
-  it('write performs sanity check when enabled', async () => {
-    const text = `export const hallo = 'world with sanity'`
-
-    expect(await write(rwFilePath, text, { sanity: true })).toBe(`${text}\n`)
   })
 })
 

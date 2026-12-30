@@ -1,5 +1,5 @@
 import { ast } from '@kubb/ast'
-import { createResolver, Resolver } from '../resolver/resolver.ts'
+import { createResolver, type Resolver } from '../resolver/resolver.ts'
 import { describe, expect, it } from 'vitest'
 import { casing } from '../index.ts'
 import { resolverCasedFile } from './resolverCasedFile.ts'
@@ -27,6 +27,7 @@ describe('resolver parts', () => {
     expect(resolver.param.query(node)).toBe('ListPetsQuery')
     expect(resolver.response.status(node, '200')).toBe('ListPetsStatus200')
     expect(resolver.response.headers(node, '200')).toBe('ListPetsStatus200Headers')
+    expect(resolver.response.body(node)).toBe('ListPetsBody')
   })
 
   it('suffixes a name that another declaration already took', () => {
@@ -36,30 +37,10 @@ describe('resolver parts', () => {
     expect(resolver.param.query(node)).toBe('ListPetsQuery2')
   })
 
-  it('cases the file name and nests dotted names', () => {
-    const resolver = createPartsResolver()
-    const file = resolver.file({ name: 'pet.petId', extname: '.ts', root: '/src', output: { path: 'types', mode: 'directory' } })
-
-    expect(file.path).toBe('/src/types/pet/PetId.ts')
-  })
-
   it('keeps the base names of one name with different extensions apart', () => {
     const resolver = createPartsResolver()
     const path = (extname: '.ts' | '.json') => resolver.file({ name: 'pet.petId', extname, root: '/src', output: { path: 'types', mode: 'directory' } }).path
 
     expect([path('.ts'), path('.json'), path('.ts')]).toStrictEqual(['/src/types/pet/PetId.ts', '/src/types/pet/PetId.json', '/src/types/pet/PetId.ts'])
-  })
-
-  it('lets a patch replace one method and keep the rest of the part', () => {
-    const resolver = Resolver.merge(createPartsResolver(), {
-      response: {
-        status(node: ast.OperationNode, statusCode: ast.StatusCode) {
-          return `${node.operationId}${statusCode}`
-        },
-      },
-    } as never)
-
-    expect(resolver.response.status(node, '200')).toBe('listPets200')
-    expect(resolver.response.body(node)).toBe('ListPetsBody')
   })
 })

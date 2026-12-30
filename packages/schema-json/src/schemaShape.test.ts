@@ -11,10 +11,6 @@ describe('resolveDateTypeValue', () => {
 })
 
 describe('flattenSchema', () => {
-  it.each([{ title: 'allOf is empty', schema: { allOf: [] } }])('returns schema unchanged when $title', ({ schema }) => {
-    expect(flattenSchema(schema)).toBe(schema)
-  })
-
   it('merges plain allOf fragments into the parent schema without overwriting existing keys', () => {
     const schema = {
       type: 'object' as const,

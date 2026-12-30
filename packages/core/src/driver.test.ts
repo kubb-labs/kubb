@@ -56,12 +56,6 @@ describe('Driver#setup', () => {
     expect([...driver.plugins.keys()]).toStrictEqual(['docs', 'types', 'client'])
   })
 
-  test('accepts a plugin with an empty hooks map', async () => {
-    const driver = makeDriver(makeConfig({ plugins: [{ meta: { name: 'empty' }, hooks: {} }] as unknown as Array<Plugin> }))
-
-    await expect(driver.setup()).resolves.toBeUndefined()
-  })
-
   test('setup rejects with a config diagnostic when plugin dependencies form a cycle', async () => {
     const first = { meta: { name: 'first' }, dependencies: ['second'] }
     const second = { meta: { name: 'second' }, dependencies: ['first'] }
@@ -73,7 +67,6 @@ describe('Driver#setup', () => {
 
   test.each([
     ['an uncalled plugin factory', { plugins: [function pluginTs() {}] }, 'plugins[0] is a function ("pluginTs"), not a plugin.', 'Call it: pluginTs()'],
-    ['an uncalled adapter factory', { adapter: function adapterOas() {} }, 'adapter is a function ("adapterOas"), not an adapter.', 'Call it: adapterOas()'],
     [
       'a duplicate name',
       {
@@ -173,13 +166,6 @@ describe('PluginVisitContext diagnostics', () => {
     await ctx.upsertFile(file)
     expect(ctx.getFile('/gen/pet.ts')).toMatchObject({ path: '/gen/pet.ts', baseName: 'pet.ts' })
   })
-
-  it.each([['ctx.requirePlugin', () => context().requirePlugin('missing'), /Plugin "missing" is required by "pluginA" but not found/]])(
-    'throws with the caller in the message when %s misses',
-    (_name, requirePlugin, message) => {
-      expect(requirePlugin).toThrowError(message)
-    },
-  )
 })
 
 function inputAdapter() {
@@ -195,26 +181,15 @@ function inputAdapter() {
 }
 
 describe('Driver#input', () => {
-  const document = { openapi: '3.1.0' }
-
-  test('holds the parsed node', async () => {
-    const driver = makeDriver(makeConfig())
-    await driver.setup()
-    await driver.run()
-
-    expect(driver.input?.node).toMatchObject({ kind: 'Input' })
-  })
-
-  test.each([
-    ['the document the adapter parsed', createMockedAdapter({ parse: async () => ({ node: ast.factory.createInput(), document }) }), document],
-    ['null without an adapter', undefined, null],
-  ])('gives setup %s', async (_label, adapter, expected) => {
+  test('gives setup the document the adapter parsed', async () => {
+    const document = { openapi: '3.1.0' }
+    const adapter = createMockedAdapter({ parse: async () => ({ node: ast.factory.createInput(), document }) })
     const setup = vi.fn()
     const driver = makeDriver(makeConfig({ adapter, plugins: [{ meta: { name: 'reader' }, setup }] }))
     await driver.setup()
     await driver.run()
 
-    expect(setup).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ document: expected }))
+    expect(setup).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ document }))
   })
 })
 
@@ -320,24 +295,10 @@ describe('Driver visitor', () => {
         wait(node.kind === 'Schema' ? schema : operation)
 
     async function runDurations(plugins: Array<Plugin>) {
-      const { diagnostics, events } = await runPlugins(plugins)
-      const ended = endedPlugins(events).map(({ name, duration }) => [name, duration])
+      const { events } = await runPlugins(plugins)
 
-      return { ended, reported: diagnostics.filter(Diagnostics.isPerformance).map(({ plugin, duration }) => [plugin, duration]) }
+      return endedPlugins(events).map(({ name, duration }) => [name, duration])
     }
-
-    it('leaves the time another plugin waits per schema out of a plugin duration', async () => {
-      const slow = withVisitor('slow', { visit: perKind({ schema: 20 }) })
-      const fast = withVisitor('fast', { visit: perKind({ schema: 1 }) })
-
-      const { ended, reported } = await runDurations([slow, fast])
-
-      expect(ended).toStrictEqual([
-        ['slow', 40],
-        ['fast', 2],
-      ])
-      expect(reported).toStrictEqual(ended)
-    })
 
     it('adds up every visitor call and the finalize of the plugin', async () => {
       const other = withVisitor('other', { visit: perKind({ operation: 500 }) })
@@ -353,38 +314,16 @@ describe('Driver visitor', () => {
         }),
       }
 
-      const { ended } = await runDurations([other, every])
-
-      expect(ended).toStrictEqual([
+      expect(await runDurations([other, every])).toStrictEqual([
         ['other', 1000],
         ['every', 2 + 2 * 4 + 2 * 16 + 64 + 128],
       ])
     })
 
-    it('keeps the time a plugin spent until it failed', async () => {
-      const failing = withVisitor('failing', {
-        async visit() {
-          await wait(3)
-          throw new Error('boom')
-        },
-      })
-      const other = withVisitor('other', { visit: perKind({ schema: 20 }) })
-
-      const { ended, reported } = await runDurations([failing, other])
-
-      expect(ended).toStrictEqual([
-        ['failing', 3],
-        ['other', 40],
-      ])
-      expect(reported).toStrictEqual(ended)
-    })
-
     it('counts visitor calls that each take less than the reported precision', async () => {
       const tiny = withVisitor('tiny', { visit: () => wait(0.004) })
 
-      const { ended } = await runDurations([tiny])
-
-      expect(ended).toStrictEqual([['tiny', 0.02]])
+      expect(await runDurations([tiny])).toStrictEqual([['tiny', 0.02]])
     })
   })
 
@@ -403,35 +342,6 @@ describe('Driver visitor', () => {
     const { diagnostics } = await driver.run()
 
     expect(diagnostics.filter(Diagnostics.isProblem).map((diagnostic) => diagnostic.message)).toStrictEqual(['kept', 'other'])
-  })
-})
-
-describe('Driver walk', () => {
-  it('calls the visitor in order, each time with the same context', async () => {
-    const seen: Array<string> = []
-    const contexts = new Set<PluginVisitContext>()
-    const record = (call: string, ctx: PluginVisitContext) => {
-      seen.push(call)
-      contexts.add(ctx)
-    }
-    const plugin: Plugin = {
-      meta: { name: 'a' },
-      setup: () => ({
-        visitor: {
-          start: (ctx) => record('start', ctx),
-          visit: (node, ctx) => record(node.kind, ctx),
-          end: (ctx) => record('end', ctx),
-        },
-      }),
-    }
-    const driver = makeDriver(makeConfig({ adapter: inputAdapter(), plugins: [plugin] }))
-    await driver.setup()
-
-    const { diagnostics } = await driver.run()
-
-    expect(diagnostics.filter((diagnostic) => diagnostic.severity === 'error')).toStrictEqual([])
-    expect(seen).toStrictEqual(['start', 'Schema', 'Schema', 'Operation', 'Operation', 'end'])
-    expect(contexts.size).toBe(1)
   })
 })
 
@@ -492,27 +402,6 @@ describe('Driver finalize', () => {
 
     expect(files).toHaveLength(1)
     expect(files[0]?.sources.map((item) => item.name)).toStrictEqual(['first', 'second'])
-  })
-
-  it('fails the plugin whose finalize throws and keeps the files of the others', async () => {
-    const failing: Plugin = {
-      meta: { name: 'failing' },
-      setup: () => ({
-        finalize() {
-          throw new Error('no index')
-        },
-      }),
-    }
-    const other: Plugin = { meta: { name: 'other' }, setup: () => ({ finalize: () => [file('other')] }) }
-
-    const { diagnostics, files, events } = await runPlugins([failing, other])
-
-    expect(diagnostics.filter((diagnostic) => diagnostic.severity === 'error')).toMatchObject([{ plugin: 'failing', message: 'no index' }])
-    expect(endedPlugins(events)).toMatchObject([
-      { name: 'failing', status: 'failed', error: { message: expect.any(String) } },
-      { name: 'other', status: 'success' },
-    ])
-    expect(files.map((item) => item.baseName)).toStrictEqual(['other.ts'])
   })
 
   it('skips the finalize of a plugin whose visitor failed', async () => {

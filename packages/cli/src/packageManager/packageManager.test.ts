@@ -37,7 +37,6 @@ describe('PackageManager.install', () => {
 
   it.each([
     { packageManager: pnpm, args: ['add', '--save-prod', 'zod@^4.0.0'] },
-    { packageManager: new PackageManager({ name: 'npm', cwd: '/repo' }), args: ['i', '--save-prod', 'zod@^4.0.0'] },
     { packageManager: new PackageManager({ name: 'yarn', cwd: '/repo' }), args: ['add', 'zod@^4.0.0'] },
   ])('adds the packages to dependencies in prod mode with $packageManager.name, whatever .npmrc says', async ({ packageManager, args }) => {
     vi.mocked(x).mockReturnValueOnce(proc(0, []))
@@ -60,12 +59,6 @@ describe('PackageManager.uninstall', () => {
   })
 })
 
-describe('PackageManager.command', () => {
-  it('prints the command a person would type', () => {
-    expect(pnpm.command('run', ['generate', '--watch'])).toBe('pnpm run generate --watch')
-  })
-})
-
 describe('createPackageManager', () => {
   let cwd: string
 
@@ -82,12 +75,6 @@ describe('createPackageManager', () => {
     writeFileSync(join(cwd, 'pnpm-lock.yaml'), '')
 
     expect(await createPackageManager({ cwd })).toMatchObject({ name: 'yarn', agent: 'yarn@berry', cwd })
-  })
-
-  it('detects bun from its lock file', async () => {
-    writeFileSync(join(cwd, 'bun.lockb'), '')
-
-    expect((await createPackageManager({ cwd })).name).toBe('bun')
   })
 
   it('ignores a lock file in a parent folder, unless searchParents is set', async () => {

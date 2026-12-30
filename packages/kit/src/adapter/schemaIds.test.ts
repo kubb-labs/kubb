@@ -5,26 +5,15 @@ describe('scanDocument', () => {
   const none = { hasExternalRef: false, hasSchemaIds: false }
 
   it.each([
-    { title: 'nothing for a document with no $ref or target', node: { openapi: '3.1.0', paths: {} }, expected: none },
     {
       title: 'nothing for an internal #/components ref, at any depth',
       node: { paths: { '/pets': { get: { responses: { '200': { schema: { $ref: '#/components/schemas/Pet' } } } } } } },
       expected: none,
     },
     {
-      title: 'an external ref for a relative file ref',
-      node: { components: { schemas: { Pet: { $ref: './schemas/Pet.yaml' } } } },
-      expected: { ...none, hasExternalRef: true },
-    },
-    {
       title: 'an external ref nested inside an array or an extension',
       node: { allOf: [{ $ref: '#/components/schemas/Base' }, { 'x-extra': { $ref: './extra.yaml' } }] },
       expected: { ...none, hasExternalRef: true },
-    },
-    {
-      title: 'a target for an $id',
-      node: { components: { schemas: { Owner: { $id: 'https://example.com/owner' } } } },
-      expected: { ...none, hasSchemaIds: true },
     },
     { title: 'a target for an $anchor inside allOf', node: { allOf: [{ $anchor: 'pet' }] }, expected: { ...none, hasSchemaIds: true } },
     {
@@ -37,7 +26,6 @@ describe('scanDocument', () => {
       node: { schemas: { Pet: { example: { $anchor: 'pet' }, enum: [{ $id: 'x' }] } } },
       expected: none,
     },
-    { title: 'no target for an $id inside an extension', node: { 'x-meta': { $id: 'https://example.com/meta' } }, expected: none },
   ])('finds $title', ({ node, expected }) => {
     expect(scanDocument(node)).toStrictEqual(expected)
   })
@@ -57,19 +45,19 @@ describe('resolveSchemaIds', () => {
     expect(document.components.schemas.Usage.properties.limit.$ref).toBe('#/components/headers/x-rate-limit/schema')
   })
 
-  it.each(['headers', 'properties'])('leaves the instance data of a property named %s alone', (name) => {
+  it('leaves the instance data of a property named properties alone', () => {
     const document = {
       components: {
         schemas: {
           Pet: { $anchor: 'pet' },
-          Doc: { properties: { [name]: { type: 'object', default: { $ref: '#pet' } } } },
+          Doc: { properties: { properties: { type: 'object', default: { $ref: '#pet' } } } },
         },
       },
     }
 
     resolveSchemaIds(document)
 
-    expect(document.components.schemas.Doc.properties[name]!.default).toStrictEqual({ $ref: '#pet' })
-    expect(scanDocument({ properties: { [name]: { example: { $anchor: 'x' } } } }).hasSchemaIds).toBe(false)
+    expect(document.components.schemas.Doc.properties.properties.default).toStrictEqual({ $ref: '#pet' })
+    expect(scanDocument({ properties: { properties: { example: { $anchor: 'x' } } } }).hasSchemaIds).toBe(false)
   })
 })

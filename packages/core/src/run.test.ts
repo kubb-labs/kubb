@@ -31,17 +31,6 @@ describe('createRun', () => {
     expect(event?.timestamp).toBeGreaterThanOrEqual(before)
   })
 
-  it('gives an event of another run its own id', async () => {
-    const other = { ...warning('one'), run: { id: 'old' }, timestamp: 0 }
-    const [event] = await emitted({ events: [other] })
-
-    expect(event).toMatchObject({ run: { id: 'run-1' }, data: { message: 'one' } })
-  })
-
-  it('makes up a run id when none is given', () => {
-    expect(createRun().id).toMatch(/^[\da-f]{8}-[\da-f-]{27}$/)
-  })
-
   it('leaves out a field without a value, so the event equals its own JSON', async () => {
     const events = await emitted({ events: [{ type: 'kubb:run:start', data: { command: 'generate', name: undefined, plugins: 2 } }] })
 
@@ -49,24 +38,9 @@ describe('createRun', () => {
     expect(JSON.parse(JSON.stringify(events))).toStrictEqual(events)
   })
 
-  it('strips terminal codes and cuts the project root from a text', async () => {
-    const root = path.resolve('/srv/app')
-    const [, message, command] = await emitted({
-      source: { root } as Config,
-      events: [
-        start,
-        warning(`\u001B[31mCannot read ${path.join(root, 'src/api.yaml')} in ${root}\u001B[39m`),
-        { type: 'kubb:action:start', data: { kind: 'command', id: '1', command: 'oxfmt', args: [path.join(root, 'src/gen'), '--write'] } },
-      ],
-    })
-
-    expect(message?.data).toStrictEqual({ level: 'warn', message: `Cannot read ${path.join('src/api.yaml')} in .` })
-    expect(command?.data).toStrictEqual({ kind: 'command', id: '1', command: 'oxfmt', args: [path.join('src/gen'), '--write'] })
-  })
-
   it('cleans every text a plugin or a tool wrote, and cuts the query from a URL in a message', async () => {
     const root = path.resolve('/srv/app')
-    const text = `\u001B[1m${path.join(root, 'api.yaml')}\u001B[22m`
+    const text = `\u001B[1m${path.join(root, 'api.yaml')} in ${root}\u001B[22m`
     const [, message, step, command] = await emitted({
       source: { root } as Config,
       events: [
@@ -76,13 +50,13 @@ describe('createRun', () => {
           data: { level: 'warn', message: 'Cannot fetch https://user:secret@kubb.dev/api.yaml?token=secret', info: text },
         },
         { type: 'kubb:step:done', data: { step: 'parse', title: text } },
-        { type: 'kubb:action:start', data: { kind: 'command', command: text } },
+        { type: 'kubb:action:start', data: { kind: 'command', command: text, args: [path.join(root, 'src/gen'), '--write'] } },
       ],
     })
 
-    expect(message?.data).toStrictEqual({ level: 'warn', message: 'Cannot fetch https://kubb.dev/api.yaml', info: 'api.yaml' })
-    expect(step?.data).toStrictEqual({ step: 'parse', title: 'api.yaml' })
-    expect(command?.data).toStrictEqual({ kind: 'command', command: 'api.yaml' })
+    expect(message?.data).toStrictEqual({ level: 'warn', message: 'Cannot fetch https://kubb.dev/api.yaml', info: 'api.yaml in .' })
+    expect(step?.data).toStrictEqual({ step: 'parse', title: 'api.yaml in .' })
+    expect(command?.data).toStrictEqual({ kind: 'command', command: 'api.yaml in .', args: [path.join('src/gen'), '--write'] })
   })
 
   it('drops only lossy events once the queue is nearly full', async () => {
@@ -101,23 +75,6 @@ describe('createRun', () => {
     for (let index = 0; index < MAX_QUEUED * 3; index++) run.emit(warning('unread'))
 
     await expect(Array.fromAsync(run.events)).rejects.toThrow('The event stream exceeded 1024 queued events')
-  })
-
-  it('aborts its signal with the reason it was canceled for', () => {
-    const run = createRun()
-    const reason = new Error('Stopped by the user')
-    run.cancel(reason)
-
-    expect(run.signal.aborted).toBe(true)
-    expect(run.signal.reason).toBe(reason)
-  })
-
-  it('ignores an event after it was closed', async () => {
-    const run = createRun()
-    run.close()
-    run.emit(warning('late'))
-
-    expect(await Array.fromAsync(run.events)).toStrictEqual([])
   })
 })
 

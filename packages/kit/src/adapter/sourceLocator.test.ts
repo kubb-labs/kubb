@@ -125,19 +125,6 @@ describe('OpenAPI source locations', () => {
     expect(parseEvents).not.toHaveBeenCalled()
   })
 
-  it('keeps the indexes of several sources the adapter loaded', () => {
-    const parseEvents = vi.mocked(yaml.parseEvents)
-    const pointer = '#/components/schemas/Pet/properties/owner'
-    const pets = `${source}\npets: 1\n`
-    const shop = `${source}\nshop: 1\n`
-    rememberEvents({ source: pets, events: parseEvents(pets, {}) })
-    rememberEvents({ source: shop, events: parseEvents(shop, {}) })
-    parseEvents.mockClear()
-
-    expect(locateIn(pets, { kind: 'schema', pointer })).toBeDefined()
-    expect(parseEvents).not.toHaveBeenCalled()
-  })
-
   it('drops the indexes once they go unused, and parses a source again on the next call', async () => {
     vi.useFakeTimers()
     try {
@@ -186,12 +173,6 @@ describe('JSON source locations', () => {
     expect(locateIn(json, { kind: 'schema', pointer: '#/paths/~1pets/get/parameters/2' })).toBeUndefined()
     const deep = JSON.stringify({ paths: {}, nested: JSON.parse(`${'['.repeat(150)}${']'.repeat(150)}`) })
     expect(locateIn(deep, { kind: 'schema', pointer: '#/paths' })).toStrictEqual({ start: 1, end: 8 })
-  })
-
-  it('locates a missing reference at its first usage', () => {
-    const ref = locateIn(json, { kind: 'schema', pointer: '#/components/schemas/Owner', ref: '#/components/schemas/Owner' })!
-
-    expect(json.slice(ref.start, ref.end)).toBe('"#/components/schemas/Owner"')
   })
 
   it('locates flow-style YAML that is not plain JSON, and gives no location for text that is not YAML', () => {

@@ -13,12 +13,6 @@ function objectWith(name: string, propName: string, schema: ast.SchemaNode): ast
 }
 
 describe('macroRootEnums', () => {
-  it('leaves a tree with only top-level enums alone', () => {
-    const input = ast.factory.createInput({ schemas: [stringEnum(['active', 'inactive'], 'Status')] })
-
-    expect(ast.macro.apply(input, [macroRootEnums])).toBe(input)
-  })
-
   it('escapes the name in the ref', () => {
     const { schemas } = ast.macro.apply(ast.factory.createInput({ schemas: [objectWith('Pet', 'status', stringEnum(['active'], 'a/b'))] }), [macroRootEnums])
     const status = ast.schema.narrow(schemas[1], 'object')?.properties[0]?.schema

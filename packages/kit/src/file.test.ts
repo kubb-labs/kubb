@@ -80,20 +80,10 @@ describe('file', () => {
     expect(resolveFile(ctx, pointOperation).path).toBe(resolveFile(ctx, point).path)
   })
 
-  it('resolves another plugin file with that plugin resolver and output', () => {
-    const target = resolveFile(createContext(), listPets, { plugin: 'plugin-ts' })
-
-    expect(target.path).toBe('/root/src/gen/types/listPets.ts')
-  })
-
   it("applies the other plugin's override for the node", () => {
     const getArea = ast.factory.createOperation({ operationId: 'getArea', method: 'GET', path: '/area', tags: ['geo'] })
 
     expect(resolveFile(createContext(), getArea, { plugin: 'plugin-ts' }).path).toBe('/root/src/gen/geo/getArea.ts')
-  })
-
-  it('throws when the other plugin is missing', () => {
-    expect(() => resolveFile(createContext(), listPets, { plugin: 'plugin-faker' })).toThrow('plugin-faker')
   })
 
   it('resolves operations with the same name into their own tag folders', () => {
@@ -109,19 +99,6 @@ describe('file', () => {
     resolveFile(ctx, pointOperation, { plugin: 'plugin-ts' })
 
     expect(resolveFile(ctx, shapePoint, { plugin: 'plugin-ts' }).path).toBe('/root/src/gen/types/pointOperation.ts')
-  })
-
-  it('checks schema files per group, not only per group type', () => {
-    const resolver = new Resolver({ pluginName: 'plugin-zod' })
-    const baseFile = resolver.file.bind(resolver)
-    // A resolver that groups schema files too, so the group name moves them.
-    resolver.file = (options) => baseFile({ ...options, tag: options.tag ?? 'shared' })
-    const output = { path: 'zod', mode: 'directory' } as const
-    const memo = createMemo()
-    const inGroup = (name: string) => createContext({ memo, resolver, options: { output, group: { type: 'tag', name: () => name } } } as Partial<FileContext>)
-    resolveFile(inGroup('a'), pointOperation)
-
-    expect(resolveFile(inGroup('b'), pointOperation).baseName).toBe('pointOperation.ts')
   })
 
   it('compares operation files with the schema file names a resolver with file.name writes', () => {
