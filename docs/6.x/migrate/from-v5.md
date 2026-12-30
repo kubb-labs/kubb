@@ -222,12 +222,15 @@ A build now reports what it does as [events](/docs/6.x/reference/kit/hooks#event
 - const kubb = createKubb(config)
 - kubb.hooks.hook('kubb:plugin:end', ({ plugin, duration }) => console.log(plugin.name, duration))
 - await kubb.generate()
-+ const run = Kubb.generate([config])
++ import { Kubb } from '@kubb/core'
++ import { defineConfig } from 'kubb/config'
++
++ const run = Kubb.generate([defineConfig(config)])
 + const reporting = (async () => {
 +   for await (const { type, data } of run.events) {
 +     if (type === 'kubb:action:end' && data.kind === 'plugin') console.log(data.name, data.duration)
 +   }
-+ })()
++ })().catch(console.error)
 + for await (const { success } of run) if (!success) process.exitCode = 1
 + await reporting
 ```

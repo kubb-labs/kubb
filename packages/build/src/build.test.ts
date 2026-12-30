@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path'
 import process from 'node:process'
 import { gunzipSync } from 'node:zlib'
 import { type BuildUploadMetadata, hashOf } from '@internals/shared'
-import { defineExtension, Kubb } from '@kubb/core'
+import { createRun, defineExtension, Kubb } from '@kubb/core'
 import { createMockedAdapter } from '@kubb/core/mocks'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createBuild } from './build.ts'
@@ -148,6 +148,15 @@ describe('createBuild', () => {
     await createBuild({ ...options, studioUrl: 'https://studio.test', configs: [projectConfig()], git }).generate()
 
     expect(generateSpy).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ git }))
+  })
+
+  it('sends the events of the generation to the run of the caller', async () => {
+    const run = createRun()
+
+    await createBuild({ ...options, studioUrl: 'https://studio.test', configs: [projectConfig()], run }).generate()
+    run.close()
+
+    expect((await Array.fromAsync(run.events)).at(-1)?.type).toBe('kubb:result')
   })
 
   it('packs the output of every config entry into the one package', async () => {

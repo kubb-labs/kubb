@@ -1,11 +1,11 @@
 import path from 'node:path'
 import { stripVTControlCharacters } from 'node:util'
-import { type Config, type SerializedEvent } from '@kubb/core'
+import { type Config, Hookable, type KubbHooks, type SerializedEvent } from '@kubb/core'
 import { describe, expect, it } from 'vitest'
 import { logLevel } from '@internals/shared'
 import { createEventFeed, type EventFeed } from '../../__tests__/eventFeed.ts'
 import { createRichLines } from '../../__tests__/richLines.ts'
-import { createLogger } from './index.ts'
+import { installSummary } from '../summary.ts'
 
 const root = path.resolve('/projects/app')
 const config = { root, name: 'petStore', input: './petStore.yaml', output: { path: './src/gen' }, plugins: [{}] } as unknown as Config
@@ -35,8 +35,8 @@ async function run({ start, send }: EventFeed, { betweenSteps, duringPlugins }: 
 /** The rich view as a person reads it, with the durations that change between runs replaced by `Nms`. */
 function richLines(level: number) {
   const lines: Array<string> = []
-  const logger = createLogger({ logLevel: level, writer: createRichLines((line) => lines.push(line)) })
-  const feed = createEventFeed((event) => logger.push({ event, summarize: async () => {} }))
+  const summary = installSummary({ hooks: new Hookable<KubbHooks>(), logLevel: level, writer: createRichLines((line) => lines.push(line)) })
+  const feed = createEventFeed((event) => summary.push(event))
   const read = () =>
     lines.flatMap((line) => stripVTControlCharacters(line).split('\n')).map((line) => line.replace(/^\[\d\d:\d\d:\d\d\] /, '').replace(/\d+ms/g, 'Nms'))
   return { feed, read }

@@ -47,8 +47,14 @@ function startedBefore(duration: number): [number, number] {
   return [Number(start / 1_000_000_000n), Number(start % 1_000_000_000n)]
 }
 
-// The diagnostic behind an event. An uncoded problem travels as an error message, so its error is turned back into one.
-function toProblem(event: KubbEvent): Diagnostic | undefined {
+/**
+ * The diagnostic behind an event of a run in this process, or `undefined` for an event that reports no problem. An
+ * uncoded problem travels as an error message, so its error is turned back into one.
+ *
+ * @example
+ * `const problem = toProblem(event)`
+ */
+export function toProblem(event: KubbEvent): Diagnostic | undefined {
   if (event.type === 'kubb:diagnostic') return getEventSource(event)
   if (event.type !== 'kubb:message') return undefined
   const error = getEventSource(event)

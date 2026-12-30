@@ -45,41 +45,7 @@ export type RunCommandOptions = {
 
 const KILL_GRACE_MS = 2_000
 
-// A child can print far more lines at once than a run queues, so its readers get a turn in between.
-const LINES_PER_TURN = 256
-
-type LineRelayOptions = { proc: Result; run: Run; id: string }
-
-// Sends each line of the command's output, in order.
-class LineRelay {
-  readonly #run: Run
-  readonly #id: string
-  #count = 0
-  #queue: Promise<void> = Promise.resolve()
-
-  constructor({ proc, run, id }: LineRelayOptions) {
-    this.#run = run
-    this.#id = id
-    for (const input of [proc.process?.stdout, proc.process?.stderr]) {
-      if (!input) continue
-      createInterface({ input }).on('line', (line) => {
-        this.#queue = this.#relay({ previous: this.#queue, line })
-      })
-    }
-  }
-
-  async #relay({ previous, line }: { previous: Promise<void>; line: string }): Promise<void> {
-    await previous
-    this.#run.emit({ type: 'kubb:action:output', data: { id: this.#id, line } })
-    if (++this.#count % LINES_PER_TURN === 0) await nextTurn()
-  }
-
-  whenDrained(): Promise<void> {
-    return this.#queue
-  }
-}
-
-type WaitForCommandOptions = LineRelayOptions & { commandLine: string }
+type WaitForCommandOptions = { proc: Result; run: Run; id: string; commandLine: string }
 
 async function waitForCommand({ proc, run, id, commandLine }: WaitForCommandOptions): Promise<CommandResult> {
   let childError: Error | null = null
@@ -89,11 +55,21 @@ async function waitForCommand({ proc, run, id, commandLine }: WaitForCommandOpti
     // An abort only asks the child to stop; one that swallows SIGTERM would otherwise hang the run.
     killTimer = setTimeout(() => proc.kill('SIGKILL'), KILL_GRACE_MS).unref()
   })
+  let relayed = Promise.resolve()
   // A closed run drops every line, so a quiet build does not pay to read them.
-  const relay = run.closed ? undefined : new LineRelay({ proc, run, id })
+  for (const input of run.closed ? [] : [proc.process?.stdout, proc.process?.stderr]) {
+    if (!input) continue
+    createInterface({ input }).on('line', (line) => {
+      // A child can print more lines at once than a run queues, so its reader gets a turn after each one.
+      relayed = relayed.then(() => {
+        run.emit({ type: 'kubb:action:output', data: { id, line } })
+        return nextTurn()
+      })
+    })
+  }
   const output = await Promise.resolve(proc).catch(() => null)
   clearTimeout(killTimer)
-  await relay?.whenDrained()
+  await relayed
 
   if (childError) return { success: false, error: childError }
 

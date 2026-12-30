@@ -1,6 +1,8 @@
 ---
+'@kubb/build': major
 '@kubb/core': major
 '@kubb/kit': major
+'kubb': major
 'unplugin-kubb': major
 ---
 

@@ -396,8 +396,8 @@ declare global {
 
 /**
  * The hooks of a build. Core calls one and waits for its listeners, so a host can act before the build goes on. To
- * follow a build, read the events of its run instead: `Kubb.generate(configs).events`. A plugin does not listen. It
- * adds files with `finalize`.
+ * follow a build, read `events` of `Kubb.generate(configs)` while you loop over its results, which is what runs the
+ * build. A plugin does not listen. It adds files with `finalize`.
  *
  * A host adds its own hook names to this type by augmenting {@link Kubb.KubbHooksRegistry}.
  *

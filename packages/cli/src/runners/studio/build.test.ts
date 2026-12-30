@@ -1,6 +1,6 @@
 import { hostname } from 'node:os'
 import { stripVTControlCharacters } from 'node:util'
-import { type Config, Diagnostics, type Run } from '@kubb/core'
+import { type Config, Diagnostics, Kubb, type Run } from '@kubb/core'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { PublishedBuild } from '@kubb/build'
 import type { BuildOptions } from './run.ts'
@@ -254,20 +254,23 @@ describe('build', () => {
     })
   })
 
-  it('prints the summary of a config before the next one can write over its files', async () => {
-    const config = { name: 'test', root: '/project', output: { path: './gen' }, plugins: [] } as unknown as Config
-    const printed: Array<string> = []
+  it('prints the summary of a config before the next one can write over its files, without an adapter too', async () => {
+    const root = '/project'
+    const configs = ['first', 'second'].map((name) => ({ name, root, output: { path: './gen', write: false }, plugins: [] }) as unknown as Config)
+    const printed: Array<number> = []
     vi.mocked(publishBuild).mockImplementationOnce(async ({ run, hooks }) => {
-      run?.emit({ type: 'kubb:start', data: { command: 'generate' } }, config)
-      run?.emit({ type: 'kubb:result', data: { duration: 5, status: 'success', fileCount: 3 } })
-      await hooks?.callHook('kubb:plugins:start', { config, files: [] } as never)
-      printed.push(...vi.mocked(console.log).mock.calls.map(([line]) => String(line)))
+      // Core writes the files of a config after this hook.
+      hooks?.hook(
+        'kubb:plugins:end',
+        () => void printed.push(vi.mocked(console.log).mock.calls.filter(([line]) => String(line).startsWith('✓ Generated')).length),
+      )
+      for await (const { success } of Kubb.generate(configs, { run, hooks, lockfile: false })) expect(success).toBe(true)
       return published
     })
 
     await build(baseOptions({ logLevel: 'verbose' }))
 
-    expect(printed).toContain('✓ Generated 3 files in 5ms')
+    expect(printed).toStrictEqual([0, 1])
   })
 
   it('leaves out the error that only restates the reported ones, and adds an uncoded problem once', async () => {
