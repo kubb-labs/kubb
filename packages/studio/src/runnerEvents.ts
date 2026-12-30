@@ -2,7 +2,7 @@ import { createEventQueue } from '@internals/utils'
 import { isLossy, type KubbEvent, registerEventNames, type Run } from '@kubb/core'
 import type { RunnerConnectInfo, RunnerPermission } from './protocol.ts'
 
-export type StudioConnectedContext = RunnerConnectInfo & {
+export type StudioConnectedContext = Omit<RunnerConnectInfo, 'studioVersion'> & {
   url: string
   /**
    * The Studio, runtime, and host versions, so a host can show a mismatch.

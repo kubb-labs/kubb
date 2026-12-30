@@ -59,7 +59,6 @@ const connected: RunnerEvent = {
   data: {
     url: STUDIO_URL,
     runner: { slug: 'brave-otter' },
-    studioVersion: '1.2.3',
     versions: { studio: '1.2.3', runner: '2.0.0', kubb: '5.6.0' },
   },
   timestamp: 0,

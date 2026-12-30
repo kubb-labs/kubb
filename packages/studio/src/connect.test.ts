@@ -278,7 +278,7 @@ describe('the handshake', () => {
     await runner.connect(info)
 
     await expect(heard('studio:connected')).resolves.toStrictEqual([
-      { ...info, url: studioUrl, versions: { studio: '1.0.0', kubb: '5.0.0-test', runner: '2.0.0' } },
+      { runner: info.runner, organization: info.organization, url: studioUrl, versions: { studio: '1.0.0', kubb: '5.0.0-test', runner: '2.0.0' } },
     ])
   })
 

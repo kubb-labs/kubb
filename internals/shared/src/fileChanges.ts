@@ -38,15 +38,19 @@ function countLineChanges({ before, after }: { before: Lines; after: Lines }): P
   return { additions, deletions }
 }
 
+async function listFiles(folder: string): Promise<Array<string>> {
+  const entries = await readdir(folder, { recursive: true, withFileTypes: true }).catch(() => [])
+  return entries.filter((entry) => entry.isFile()).map((entry) => join(entry.parentPath, entry.name))
+}
+
 /**
  * Reads the output before generation, so cleaning cannot erase the diff baseline. It holds every file's text, so only
  * a dry run and a run with output passes use it.
  */
 export async function readOutputFiles(outputPath: string): Promise<Map<string, string>> {
-  const entries = await readdir(outputPath, { recursive: true, withFileTypes: true }).catch(() => [])
   const files = new Map<string, string>()
   await inParallel({
-    items: entries.filter((entry) => entry.isFile()).map((entry) => join(entry.parentPath, entry.name)),
+    items: await listFiles(outputPath),
     limit: 50,
     run: async (filePath) => {
       const source = await read(filePath).catch(() => null)
@@ -56,7 +60,7 @@ export async function readOutputFiles(outputPath: string): Promise<Map<string, s
   return files
 }
 
-/** Hashes of a file `output.clean` deleted, enough to tell whether its regenerated copy changed and by how many lines. */
+/** Hashes of a file as it was before the run, enough to tell whether its generated copy changed and by how many lines. */
 export type FileFingerprint = {
   length: number
   digest: string
@@ -74,18 +78,15 @@ export function fingerprintFile(text: string): FileFingerprint {
   return { length: trimmed.length, digest: hash('sha1', trimmed), lines, deletedLines: body ? lines.length + leading : 0 }
 }
 
-/** Fingerprints every file under the output folder right before `output.clean` empties it, one file at a time. */
-export async function readOutputFingerprints(outputPath: string): Promise<Map<string, FileFingerprint>> {
-  const entries = await readdir(outputPath, { recursive: true, withFileTypes: true }).catch(() => [])
+/** Fingerprints each file in `paths` that exists, one file at a time. */
+export function readFingerprints(paths: Iterable<string>): Map<string, FileFingerprint> {
   const fingerprints = new Map<string, FileFingerprint>()
-  for (const entry of entries) {
-    if (!entry.isFile()) continue
-    const filePath = join(entry.parentPath, entry.name)
+  for (const filePath of paths) {
     try {
       // Synchronous on purpose: one read at a time is several times faster here than a pool of `fs.promises` reads.
       fingerprints.set(filePath, fingerprintFile(readFileSync(filePath, 'utf8')))
     } catch {
-      /* unreadable, so it cannot be compared */
+      /* missing or unreadable, so it cannot be compared */
     }
   }
   return fingerprints
@@ -95,8 +96,8 @@ export async function readOutputFingerprints(outputPath: string): Promise<Map<st
 export type Unchanged = 'lockfile' | undefined
 
 /**
- * How one generated file differs from its copy before generation. `previous` is the stored text, the
- * {@link FileFingerprint} of a file `output.clean` deleted, or `null` for a new file.
+ * How one generated file differs from its copy before generation. `previous` is the text or the
+ * {@link FileFingerprint} of that copy, or `null` for a new file.
  */
 export function diffFile({
   path,
@@ -238,7 +239,7 @@ export async function diffOutput({
 
 type LiveChanges = {
   tally: ChangeTally
-  // The files `output.clean` is about to delete, the only trace of them once the folder is emptied.
+  // The files the run is about to write over or `output.clean` to delete, the only trace of what they held.
   fingerprints: Map<string, FileFingerprint>
   processed: Set<string>
 }
@@ -252,7 +253,7 @@ type TrackedRun = {
   // Read-back runs only: the whole output as it was before generation.
   previous?: Map<string, string>
   reading?: Promise<Map<string, string>>
-  // A run without output passes counts each file as it is written, against the stored text the write already read.
+  // A run without output passes counts each file as it is written.
   live?: LiveChanges
   totals?: Promise<ChangeTally | undefined>
 }
@@ -307,7 +308,7 @@ export class FileChangeTracker {
     this.#lockfile = lockfile
     hooks.hook('kubb:plugins:start', ({ config }) => this.#start(config))
     hooks.hook('kubb:plugins:done', ({ config, files }) => this.#readBaseline({ config, paths: files.map((file) => file.path) }))
-    hooks.hook('kubb:file:processed', ({ file, source, stored = null }) => this.#countWrite({ path: file.path, source, stored }))
+    hooks.hook('kubb:file:processed', ({ file, source }) => this.#countWrite({ path: file.path, source }))
   }
 
   /** What the generation of `config` wrote, or undefined when it failed before its plugins ended. */
@@ -346,7 +347,10 @@ export class FileChangeTracker {
     // A build without an input starts no plugins hook.
     const run = this.#runs.get(config) ?? (await this.#start(config))
     run.paths = new Set(paths)
-    if (run.live && config.output.clean) run.live.fingerprints = await readOutputFingerprints(run.outputPath)
+    if (run.live) {
+      const deleted = config.output.clean ? await listFiles(run.outputPath) : []
+      run.live.fingerprints = readFingerprints(new Set([...deleted, ...paths]))
+    }
     if (!run.reading) return
 
     const previous = await run.reading
@@ -358,14 +362,14 @@ export class FileChangeTracker {
     run.previous = previous
   }
 
-  #countWrite({ path, source, stored }: { path: string; source: string; stored: string | null }): void {
+  #countWrite({ path, source }: { path: string; source: string }): void {
     const { live, texts } = this.#current ?? {}
     texts?.set(path, source)
     // The write trims the source and skips a blank one, which leaves the file as it was.
     const next = source.trim()
     if (!live || !next) return
     live.processed.add(path)
-    tallyChange({ tally: live.tally, change: diffFile({ path, next, previous: stored ?? live.fingerprints.get(path) ?? null }) })
+    tallyChange({ tally: live.tally, change: diffFile({ path, next, previous: live.fingerprints.get(path) ?? null }) })
   }
 
   #count(run: TrackedRun): Promise<ChangeTally | undefined> {

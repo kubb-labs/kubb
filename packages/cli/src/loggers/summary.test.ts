@@ -73,7 +73,7 @@ async function generateFiles({
   for (const [index, [path, source]] of entries.entries()) {
     const stored = !write || (cleaned && path.startsWith(`${output}/`)) ? null : await readIfExists(path)
     if (write && stored?.trim() !== source.trim()) await writeFileChanged(path, source)
-    await hooks.callHook('kubb:file:processed', { file: files[index]!, source, stored })
+    await hooks.callHook('kubb:file:processed', { file: files[index]!, source })
   }
   await pushRun({
     push,
@@ -156,7 +156,7 @@ describe('installSummary', () => {
     }
   })
 
-  it('counts an unchanged rerun, an edited file, and a file clean deletes from the stored text the write reads', async () => {
+  it('counts an unchanged rerun, an edited file, and a file clean deletes against what the run found', async () => {
     const root = await mkdtemp(join(tmpdir(), 'kubb-summary-live-'))
     try {
       const output = join(root, 'gen')
@@ -464,7 +464,6 @@ describe('studio session events', () => {
     url: 'http://localhost:3000',
     versions: { studio: '5.1.0', kubb: '5.0.6', runner: '5.0.6' },
     runner: { slug: 'brave-otter' },
-    studioVersion: '5.1.0',
   }
 
   it('reports the connection, a command, a retry, a refused permission, and a takeover, in order', async () => {

@@ -375,7 +375,6 @@ const connected: RunnerEvent = {
     url: options.studioUrl,
     versions: { studio: '1.0.0', kubb: '5.0.0', runner: '0.0.0' },
     runner: { slug: 'slug' },
-    studioVersion: '1.0.0',
   },
   timestamp: 0,
 }

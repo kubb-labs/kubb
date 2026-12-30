@@ -450,8 +450,6 @@ export type KubbFileProcessedContext = {
   file: FileNode
   /** The printed content, before the write trims it or an output pass such as a formatter rewrites it. */
   source: string
-  /** What `file.path` held before the write. `null` when the path was missing, `output.clean` emptied its folder, or `output.write` is `false`. */
-  stored?: string | null
 }
 
 /**
