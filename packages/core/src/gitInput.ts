@@ -145,7 +145,10 @@ export async function checkoutGitInput(
 ): Promise<{ path: string; dir: string; dispose: () => Promise<void> }> {
   const { repo, ref, path } = parseGitInput(input)
   const authEnv = authorization ? gitAuthEnv(host.env(), { repo, authorization }) : {}
-  const dir = await mkdtemp(join(tmpdir(), 'kubb-git-'))
+  const label = `${redact(repo)}${ref ? ` at ${ref}` : ''}`
+  const dir = await mkdtemp(join(tmpdir(), 'kubb-git-')).catch((error: unknown) => {
+    throw gitError(`Cannot create a folder in ${tmpdir()} to fetch ${label}: ${getErrorMessage(error)}`, error)
+  })
   const dispose = () => rm(dir, { recursive: true, force: true })
   const specPath = resolve(dir, path)
 
@@ -155,7 +158,6 @@ export async function checkoutGitInput(
     throw gitError(`The spec path "${path}" in the git \`input\` points outside the repository.`)
   }
 
-  const label = `${redact(repo)}${ref ? ` at ${ref}` : ''}`
   // A prompt would hang the run, so git fails instead; credential helpers and SSH keys still work.
   const env = { ...host.env(), ...authEnv, GIT_TERMINAL_PROMPT: '0' }
 
