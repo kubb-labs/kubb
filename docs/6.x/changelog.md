@@ -11,6 +11,84 @@ outline: 2
 
 The [v5 changelog](/docs/5.x/changelog) holds the releases before v6.
 
+## v6.0.0-beta.2 — Dec 30, 2026
+
+Update with `npm install kubb@beta`.
+
+### kubb
+
+#### Features
+
+- Kubb and its packages run on every Node.js version from 24 on. Kubb stopped on Node.js 25 and on 24.0 to 24.10 before. See [Update Node.js](/docs/6.x/migrate/from-v5#update-node). ([#5188](https://github.com/kubb-labs/kubb/pull/5188))
+
+#### Bug Fixes
+
+- Report `KUBB_INVALID_CONFIG` for a `defineConfig()` that gets no config object, such as `defineConfig(() => undefined)`. ([#5187](https://github.com/kubb-labs/kubb/pull/5187))
+
+### @kubb/cli
+
+#### Breaking Changes
+
+- `kubb add`, `kubb update` and `kubb init` exit with code `3` when an extension is installed but one of its runtime libraries is not. The code was `1` before, the same as for a failed install. Update a script that checks for it. ([#5181](https://github.com/kubb-labs/kubb/pull/5181))
+
+#### Bug Fixes
+
+- Telemetry sends no string value of a plugin option. One-word values, such as `output.path: 'types'`, were sent as written before. This also applies to `@kubb/studio`. ([#5187](https://github.com/kubb-labs/kubb/pull/5187))
+- Exit with code `130` on Ctrl+C while a spinner shows, also in `kubb studio`. Kubb exited with `0` before, so a script read a canceled run as a finished one. ([#5187](https://github.com/kubb-labs/kubb/pull/5187))
+- `kubb init --dry-run` no longer changes a folder without a `package.json`. ([#5187](https://github.com/kubb-labs/kubb/pull/5187))
+- `kubb validate` prints the right next step when it cannot start, such as installing `@kubb/adapter-oas`. ([#5187](https://github.com/kubb-labs/kubb/pull/5187))
+- Fix the lines through the banner mascot in terminals with extra line spacing, such as Apple Terminal. ([#5186](https://github.com/kubb-labs/kubb/pull/5186))
+
+### @kubb/core
+
+#### Breaking Changes
+
+- A config that still sets `security`, `parsers` or `storage` stops with `KUBB_INVALID_CONFIG`. Kubb ignored these removed options before. Remove them as described in [Security](/docs/6.x/migrate/from-v5#security), [Parsers](/docs/6.x/migrate/from-v5#parsers) and [Storage](/docs/6.x/migrate/from-v5#storage). ([#5187](https://github.com/kubb-labs/kubb/pull/5187))
+- `Diagnostics.update()`, `Diagnostics.isUpdate()`, the `UpdateDiagnostic` type and the code `KUBB_UPDATE_AVAILABLE` are removed. Delete the code that checks for them. The CLI still prints the update notice. ([#5176](https://github.com/kubb-labs/kubb/pull/5176))
+
+#### Bug Fixes
+
+- Keep a file that exists when a template adds one at the same path with `ctx.addFile()`. The new file replaced it before. ([#5187](https://github.com/kubb-labs/kubb/pull/5187))
+- Print valid TypeScript for `<Function.Arrow export default>`. ([#5187](https://github.com/kubb-labs/kubb/pull/5187))
+- Report `KUBB_POST_GENERATE_FAILED`, `KUBB_FORMAT_FAILED` or `KUBB_LINT_FAILED` when Node.js refuses to start a command, and `KUBB_GIT_INPUT_FAILED` when Kubb cannot create the temporary folder for a git `input`. Under `--permission`, a refused `output.postGenerate` command or temporary folder names the missing flag. ([#5187](https://github.com/kubb-labs/kubb/pull/5187))
+- Name the plugin or adapter when its factory is in the config without a call. ([#5187](https://github.com/kubb-labs/kubb/pull/5187))
+
+### @kubb/kit
+
+#### Breaking Changes
+
+- `ctx.adapter` in a plugin's `finalize` has the type `Adapter | null`, since a config can have no adapter. Add a check where you read it, such as `ctx.adapter?.name`. ([#5187](https://github.com/kubb-labs/kubb/pull/5187))
+- `resolver.default.file()` ignores the `file.baseName` and `file.path` overrides of a resolver. Use `resolver.file()` for a file that follows them. ([#5187](https://github.com/kubb-labs/kubb/pull/5187))
+
+#### Bug Fixes
+
+- An empty `include` generates every operation, also when `exclude` or `override` is set. `include: []` next to an `exclude` left out all operations before. ([#5187](https://github.com/kubb-labs/kubb/pull/5187))
+- Pass every field of the document metadata to an `output.banner` or `output.footer` function. Fields such as `meta.license`, `meta.contact` and `meta.tags` were always `undefined` before. ([#5187](https://github.com/kubb-labs/kubb/pull/5187))
+- Report `KUBB_INPUT_NOT_FOUND` and say that the `input` is a folder when it points at one. ([#5187](https://github.com/kubb-labs/kubb/pull/5187))
+
+### @kubb/plugin-barrel
+
+#### Bug Fixes
+
+- Accept a file that exports a type and a value with the same name, and two files that each declare a private helper with the same name. Both failed with `KUBB_BARREL_DUPLICATE_EXPORT` before. ([#5187](https://github.com/kubb-labs/kubb/pull/5187))
+
+### @kubb/renderer-jsx
+
+#### Bug Fixes
+
+- `renderJsx` returns complete files, with `kind`, `id`, `name` and `extname` set, so a template can return `renderJsx(element)[0]`. ([#5187](https://github.com/kubb-labs/kubb/pull/5187))
+
+### @kubb/studio
+
+#### Breaking Changes
+
+- `kubb studio pair` refuses `--allow-*`, `--config` and `--attach`, which never had an effect. Pass `--allow-*` to `kubb studio start` or `kubb studio run`. ([#5187](https://github.com/kubb-labs/kubb/pull/5187))
+
+#### Bug Fixes
+
+- Print `Expires never` for a build that Kubb Studio keeps, such as a release. ([#5187](https://github.com/kubb-labs/kubb/pull/5187))
+- Say where to create a token when `KUBB_TOKEN` is missing: Settings › Organization › Integrations. ([#5187](https://github.com/kubb-labs/kubb/pull/5187))
+
 ## v6.0.0-beta.1 — Dec 30, 2026
 
 Update with `npm install kubb@beta`. Each breaking change links to its part of [Upgrade from v5 to v6](/docs/6.x/migrate/from-v5).
