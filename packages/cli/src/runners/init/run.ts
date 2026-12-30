@@ -131,7 +131,7 @@ export async function run({ yes, input: inputFlag, output: outputFlag, plugins: 
       const packageManager = await createPackageManager({ cwd })
       await withSpinner({
         message: `Initializing package.json with ${packageManager.name}`,
-        promise: packageManager.init(),
+        promise: dryRun.run(() => packageManager.init(), { message: 'create package.json' }),
         done: () => `Created package.json with ${packageManager.name}`,
         failed: 'Could not create package.json',
         plain: yes,
