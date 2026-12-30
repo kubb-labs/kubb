@@ -31,7 +31,8 @@ export type StudioEventPayloads = {
      */
     requestedBy?: string
     /**
-     * Set when a generation or a build failed. Its problems came before it, as `kubb:diagnostic` events.
+     * Set when the request failed. Only a generation or a build sends its problems first, as `kubb:diagnostic` or
+     * `kubb:message` events.
      */
     failed?: boolean
   }
