@@ -11,19 +11,22 @@ navigation:
 
 # Integrate Kubb with Studio, CI, and build tools
 
-Every integration runs the same `kubb.config.ts` in a different place.
+Every integration runs the same `kubb.config.ts` in a different place. Kubb Studio shows the output of `kubb studio` and CI builds. AI assistants work through `kubb generate` or Kubb Studio.
 
 ```mermaid
 flowchart LR
   config[kubb.config.ts]:::core
-  ai[AI assistants] --> cli
   config --> cli[kubb generate]
   config --> runner[kubb studio]
-  config --> ci[CI build]
+  config --> github[GitHub Actions]
+  config --> gitlab[GitLab CI]
   config --> build[Build tools]
   config --> ts[openapi-import]
   runner --> studio[Kubb Studio]
-  ci --> studio
+  github --> studio
+  gitlab --> studio
+  cli --> ai[AI assistants]
+  studio --> ai
 ```
 
 ## Pick an integration
@@ -34,8 +37,16 @@ flowchart LR
 Connect a local project and review generated files in the browser.
 :::
 
-:::card{title="CI builds" icon="i-iconoir-git-merge" to="https://kubb.studio/docs/builds/publish-from-ci"}
-Publish an installable package per pull request from GitHub Actions, GitLab CI, or any CI.
+:::card{title="GitHub Actions" icon="i-simple-icons-githubactions" to="/docs/6.x/integrations/github-actions"}
+Publish an installable package per pull request and list the changed files in a comment.
+:::
+
+:::card{title="GitLab CI" icon="i-simple-icons-gitlab" to="/docs/6.x/integrations/gitlab"}
+Publish an installable package per merge request and post the install command as a note.
+:::
+
+:::card{title="Other CI providers" icon="i-iconoir-git-merge" to="https://kubb.studio/docs/builds/publish-from-ci"}
+Run `kubb studio build` from any CI, then review and install the build.
 :::
 
 :::card{title="Build tools" icon="i-iconoir-hammer" to="/docs/6.x/integrations/build-tools"}

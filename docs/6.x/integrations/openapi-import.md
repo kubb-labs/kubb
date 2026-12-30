@@ -20,7 +20,7 @@ import { type Pet, petStatusEnum } from './petStore.openapi.yaml'
 As a [TypeScript content mapper](https://github.com/microsoft/typescript-go/pull/4712), it lets `tsc` and your editor type-check the output. Go to definition jumps to the spec key, and renaming a schema type renames it. Your [bundler](#load-the-spec-at-run-time) supplies the values at run time.
 
 > [!WARNING]
-> `openapi-import` is experimental. It needs TypeScript 7.1.0-beta or later with `--runExternalCode`.
+> `openapi-import` is experimental. It needs TypeScript 7.1 or later with `--runExternalCode`.
 
 ::steps{level="2"}
 
@@ -29,11 +29,11 @@ As a [TypeScript content mapper](https://github.com/microsoft/typescript-go/pull
 :::code-group{sync="package-manager"}
 
 ```shell [pnpm]
-pnpm add -D kubb openapi-import typescript@beta
+pnpm add -D kubb openapi-import typescript
 ```
 
 ```shell [npm]
-npm install -D kubb openapi-import typescript@beta
+npm install -D kubb openapi-import typescript
 ```
 
 :::
