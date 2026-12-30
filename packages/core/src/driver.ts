@@ -716,10 +716,8 @@ export class Driver {
         return driver.input?.node.operations ?? []
       },
       dispatch: (options) => driver.fileManager.dispatch(options),
-      get adapter(): Adapter {
-        // Generators only read `adapter` during AST hooks, which run after the
-        // adapter is set, so it is guaranteed defined at read time.
-        return driver.adapter!
+      get adapter(): Adapter | null {
+        return driver.adapter
       },
       warn(message, options) {
         report({ code: Diagnostics.code.pluginWarning, severity: 'warning', message, ...options })

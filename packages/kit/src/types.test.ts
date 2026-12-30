@@ -1,4 +1,5 @@
 import type { FileNode, OperationNode, OperationsNode } from '@kubb/ast'
+import type { Adapter } from '@kubb/core'
 import { describe, expectTypeOf, it } from 'vitest'
 import type { defineExtension } from './extension.ts'
 import type { RefName } from './from.ts'
@@ -16,6 +17,7 @@ describe('PluginType', () => {
 
     expectTypeOf<TemplateContext<Plugin>['resolver']>().toEqualTypeOf<MyResolver>()
     expectTypeOf<TemplateContext<Plugin>['printer']>().toEqualTypeOf<MyPrinter | undefined>()
+    expectTypeOf<TemplateContext<Plugin>['adapter']>().toEqualTypeOf<Adapter>()
   })
 })
 
@@ -101,6 +103,7 @@ describe('finalize of a plugin', () => {
         setup: () => ({
           finalize(files, ctx) {
             expectTypeOf(files).toEqualTypeOf<ReadonlyArray<FileNode>>()
+            expectTypeOf(ctx.adapter).toEqualTypeOf<Adapter | null>()
             expectTypeOf(ctx.getResolver('plugin-types-test')).toEqualTypeOf<TypesResolver>()
             expectTypeOf(ctx.getResolver('types-test')).toEqualTypeOf<TypesResolver>()
           },

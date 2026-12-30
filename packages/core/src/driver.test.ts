@@ -401,6 +401,7 @@ describe('Driver finalize', () => {
     const ctx = finalize.mock.calls[0]?.[1] as PluginVisitContext
     expect(ctx.plugin.name).toBe('a')
     expect(ctx.plugins.map((plugin) => plugin.name)).toStrictEqual(['a', 'b'])
+    expect(ctx.adapter).toBeNull()
   })
 
   it('merges a returned file into the file with the same path', async () => {

@@ -1,6 +1,6 @@
 import type { PossiblePromise } from '@internals/utils'
 import type { FileNode, OperationNode, OperationsNode, SchemaNode } from '@kubb/ast'
-import type { PluginType as CorePluginType, PluginName, PluginVisitContext, ResolvePluginOptions } from '@kubb/core'
+import type { Adapter, PluginType as CorePluginType, PluginName, PluginVisitContext, ResolvePluginOptions } from '@kubb/core'
 import type { FileOptions, FileTarget } from './file.ts'
 import type { From, SourceOptions, SourceResolver } from './from.ts'
 import type { Resolver } from './resolver/resolver.ts'
@@ -63,6 +63,8 @@ export type KitVisitContext<TOptions extends CorePluginType = CorePluginType> = 
  * ```
  */
 export type PrinterContext<TOptions extends PluginType = PluginType> = KitVisitContext<TOptions> & {
+  /** The adapter that parsed the input. */
+  adapter: Adapter
   /** The current plugin's resolver: the one `setup` returned, or the default resolver. */
   resolver: TOptions['resolver']
   /** Resolved options after exclude/include/override filtering. */

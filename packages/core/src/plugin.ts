@@ -376,8 +376,6 @@ export type KubbPluginSetupContext<TFactory extends PluginType = PluginType> = {
 /**
  * Context the driver passes to a plugin's visitor for the whole walk, and to its `finalize`.
  * `@kubb/kit` adds the resolver and per-node options on top of it for templates.
- *
- * The driver sets `adapter` before the walk, so a visitor can read it without a null check.
  */
 export type PluginVisitContext<TOptions extends PluginType = PluginType> = {
   /** Stops cooperative generation work at the next safe checkpoint. */
@@ -425,8 +423,10 @@ export type PluginVisitContext<TOptions extends PluginType = PluginType> = {
    * the current plugin. Pass `options` to set the `code`, the `help` text, or the source `location`.
    */
   info: (message: string, options?: Partial<Pick<ProblemDiagnostic, 'code' | 'help' | 'location'>>) => void
-  /** The configured adapter instance. */
-  adapter: Adapter
+  /**
+   * The configured adapter, or `null` in the `finalize` of a config without one. The walk only runs with an adapter.
+   */
+  adapter: Adapter | null
   /**
    * Document metadata from the adapter: title, version, base URL, servers, and security schemes.
    * Derive schema indexes such as circular or enum names with `memo`.
