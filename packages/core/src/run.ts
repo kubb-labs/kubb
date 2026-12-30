@@ -79,8 +79,7 @@ class Run {
     if (this.#queue.closed) return
     if (event.type === 'kubb:start' && source && 'root' in source) this.#rootPattern = createRootPattern({ root: path.resolve(source.root) })
 
-    const { type, data } = event
-    const sent = { seq: this.#seq++, run: { id: this.id }, timestamp: Date.now(), type, data: this.#clean(data) } as KubbEvent
+    const sent: KubbEvent = Object.assign({ seq: this.#seq++, run: { id: this.id }, timestamp: Date.now() }, this.#clean(event))
     if (source) sources.set(sent, source)
     this.#queue.push(sent)
   }
@@ -100,10 +99,10 @@ class Run {
   }
 
   // A field without a value is left out, so an event equals what its JSON reads back as.
-  #clean(data: Record<string, unknown>): Record<string, unknown> {
-    const entries = Object.entries(data).filter(([key, value]) => value !== undefined && (key !== 'stack' || this.#debug))
+  #clean<TValue extends object>(value: TValue): TValue {
+    const entries = Object.entries(value).filter(([key, field]) => field !== undefined && (key !== 'stack' || this.#debug))
 
-    return Object.fromEntries(entries.map(([key, value]) => [key, this.#cleanValue({ key, value })]))
+    return Object.fromEntries(entries.map(([key, field]) => [key, this.#cleanValue({ key, value: field })])) as TValue
   }
 
   #cleanValue({ key, value }: { key: string; value: unknown }): unknown {

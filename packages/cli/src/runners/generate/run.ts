@@ -4,6 +4,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { styleText } from 'node:util'
 import { formatMs, formatters, getElapsedMs, linters } from '@internals/utils'
 import {
+  createRun,
   type Diagnostic,
   Hookable,
   type CLIOptions,
@@ -12,12 +13,15 @@ import {
   getInputKind,
   Kubb,
   LOCKFILE_NAME,
+  type KubbEvent,
   type KubbHooks,
   logLevel as logLevelMap,
+  type Run,
 } from '@kubb/core'
 import { version } from '../../../package.json'
 import { type RunResult, type TelemetryStep, trackRun } from '../../telemetry.ts'
 import { pluralize } from '../../ui/text.ts'
+import { createReporter, type Reporter } from '../../loggers/reporters.ts'
 import { installSummary } from '../../loggers/summary.ts'
 import { logIntro, logOutro, logSpacer, logTip } from '../../ui/intro.ts'
 import { logError, logInfo, logStep, logWarn } from '../../ui/log.ts'
@@ -27,7 +31,7 @@ import { loadConfigs } from '../../config.ts'
 import { isOutdated } from '../../utils/registry.ts'
 import { getLatestVersion } from '../../utils/updateCheck.ts'
 import type { OutputCheck } from './outputCheck.ts'
-import { isRichOutput, nameProcess } from '../../utils/env.ts'
+import { isRichOutput, nameProcess, reserveStdout } from '../../utils/env.ts'
 import { exitCode } from '../../utils/exitCode.ts'
 import { startWatcher } from './utils.ts'
 
@@ -48,7 +52,18 @@ function toRunConfig({ config, input, dryRun }: { config: Config; input?: string
   }
 }
 
-export type GenerateOptions = {
+type EventReport = {
+  /**
+   * Gets each event of the run, for `--reporter json` and `--reporter github`.
+   */
+  report?: (event: KubbEvent) => void
+  /**
+   * Keeps the stack of an error in the events.
+   */
+  debug?: boolean
+}
+
+export type GenerateOptions = EventReport & {
   configs: Array<Config>
   hooks: Hookable<KubbHooks>
   force?: boolean
@@ -60,11 +75,25 @@ export type GenerateOptions = {
   track?: boolean
 }
 
+async function reportEvents({ events, report }: { events: AsyncIterable<KubbEvent>; report: (event: KubbEvent) => void }): Promise<void> {
+  for await (const event of events) report(event)
+}
+
+// Reports what happened outside a build, such as a config that did not load, as a run of its own.
+async function reportOutsideBuild({ report, debug, send }: EventReport & { send: (run: Run) => unknown }): Promise<void> {
+  if (!report) return
+
+  const run = createRun({ debug })
+  await send(run)
+  run.close()
+  await reportEvents({ events: run.events, report })
+}
+
 /**
  * Generates the configs and returns whether every build succeeded. Sends one telemetry event for the whole run,
  * with the plugins and files of every config that finished and the diagnostics of every config. Its status is `failed` when any config failed.
  */
-export async function generate({ configs, hooks, force, lockfile, track = true }: GenerateOptions): Promise<boolean> {
+export async function generate({ configs, hooks, report, debug, force, lockfile, track = true }: GenerateOptions): Promise<boolean> {
   const hrStart = process.hrtime()
   const results: Array<Required<Pick<RunResult, 'plugins' | 'filesCreated' | 'diagnostics' | 'status'>>> = []
   const untrack = hooks.hook('kubb:generation:end', ({ config, filesCreated = 0, status = 'success', diagnostics = [] }) => {
@@ -105,13 +134,20 @@ export async function generate({ configs, hooks, force, lockfile, track = true }
   // A config that fails before `kubb:generation:end`, such as an invalid config, is missing from `results`.
   const yielded: Array<Diagnostic> = []
   let succeeded = true
+  const run = createRun({ debug })
+  const reading = report && reportEvents({ events: run.events, report })
   try {
-    for await (const { success, error, diagnostics } of Kubb.generate(configs, { hooks, force, lockfile })) {
-      if (error) await Diagnostics.emit(hooks, error)
+    for await (const { success, error, diagnostics } of Kubb.generate(configs, { run, hooks, force, lockfile })) {
+      if (error) {
+        await Diagnostics.emit(hooks, error)
+        await Diagnostics.emit(run, error)
+      }
       yielded.push(...diagnostics)
       succeeded &&= success
     }
   } finally {
+    run.close()
+    await reading
     untrack()
     for (const unhook of unhooks) unhook()
     // Not awaited: a detached process sends the request, so it never delays the summary or the exit.
@@ -134,6 +170,11 @@ export type GenerateCommandOptions = {
   input?: string
   configPath?: string
   logLevel: string
+  /**
+   * What reads the run's events. `json` keeps stdout for them, so the log goes to stderr.
+   * @default 'default'
+   */
+  reporter?: Reporter
   watch: boolean
   dryRun?: boolean
   /**
@@ -173,6 +214,8 @@ async function checkForUpdate({ hooks, latestVersion }: { hooks: Hookable<KubbHo
 async function watch({
   configs,
   hooks,
+  report,
+  debug,
   quiet,
   plain,
   silent,
@@ -183,7 +226,7 @@ async function watch({
   const watchPaths = [...new Set(configs.flatMap(({ input }) => (typeof input === 'string' && getInputKind(input) === 'file' ? [input] : [])))]
   if (!watchPaths.length) {
     if (announces) logWarn('Watch mode only follows a local `input` file, so the configs are generated once.')
-    return generate({ configs, hooks, lockfile })
+    return generate({ configs, hooks, report, debug, lockfile })
   }
   nameProcess()
 
@@ -196,7 +239,7 @@ async function watch({
   const build = async () => {
     const hrStart = process.hrtime()
     // Every config builds again, since an edited spec can change what the configs share.
-    const succeeded = await generate({ configs, hooks, lockfile, track: !tracked })
+    const succeeded = await generate({ configs, hooks, report, debug, lockfile, track: !tracked })
     tracked = true
     if (!first && !quiet) logStep(`Rebuilt in ${formatMs(getElapsedMs(hrStart))}`)
 
@@ -220,7 +263,7 @@ async function watch({
         pending = false
         return build()
       })
-      .catch((error) => void Diagnostics.emit(hooks, error))
+      .catch((error) => reportCrash({ error, hooks, report, debug }))
     return queue
   }
   const { promise: ended, resolve: end } = Promise.withResolvers<number>()
@@ -313,6 +356,8 @@ async function isUpToDate(configs: ReadonlyArray<Config>): Promise<boolean> {
 async function generateOrSkip({
   configs,
   hooks,
+  report,
+  debug,
   quiet,
   force,
   lockfile,
@@ -322,41 +367,32 @@ async function generateOrSkip({
   silent,
 }: GenerateOptions & { quiet: boolean; watchMode: boolean; canSkip: boolean; plain: boolean; silent: boolean }): Promise<boolean> {
   if (canSkip && (await isUpToDate(configs))) {
+    const message = `${LOCKFILE_NAME} is up to date, generation is skipped. Use --force to generate anyway.`
     if (plain && !silent) console.log(`✓ kubb generate · up to date (${LOCKFILE_NAME}) · nothing generated. Pass --force to generate anyway.`)
-    else if (!quiet) logStep(`${LOCKFILE_NAME} is up to date, generation is skipped. Use --force to generate anyway.`)
+    else if (!quiet) logStep(message)
+    await reportOutsideBuild({ report, debug, send: (run) => run.emit({ type: 'kubb:message', data: { level: 'info', message } }) })
     return true
   }
 
-  return watchMode ? watch({ configs, hooks, quiet, plain, silent, lockfile }) : generate({ configs, hooks, force, lockfile })
+  return watchMode ? watch({ configs, hooks, report, debug, quiet, plain, silent, lockfile }) : generate({ configs, hooks, report, debug, force, lockfile })
 }
 
 /** Reports an error that ended the run. */
-async function reportCrash({
-  error,
-  hooks,
-  plain,
-  silent,
-  ended,
-}: {
-  error: unknown
-  hooks: Hookable<KubbHooks>
-  plain: boolean
-  silent: boolean
-  ended: boolean
-}): Promise<void> {
-  // Plain output leads with the verdict, so it comes before the problem rows.
-  if (plain && !silent && !ended) console.log('✗ kubb generate failed')
+async function reportCrash({ error, hooks, report, debug }: EventReport & { error: unknown; hooks: Hookable<KubbHooks> }): Promise<void> {
   await Diagnostics.emit(hooks, error)
+  await reportOutsideBuild({ report, debug, send: (run) => Diagnostics.emit(run, error) })
 }
 
 /** Reports a config that failed to load. The summary is not installed yet, so it is installed here to print it. */
 async function reportConfigFailure({
   error,
   hooks,
+  report,
+  debug,
   logLevel,
   quiet,
   plain,
-}: {
+}: EventReport & {
   error: unknown
   hooks: Hookable<KubbHooks>
   logLevel: number
@@ -366,7 +402,7 @@ async function reportConfigFailure({
   installSummary({ hooks, logLevel })
   if (plain && logLevel > logLevelMap.silent) console.log('✗ kubb generate failed · the config did not load')
   // A diagnostic thrown while the config file runs, such as invalid extension options, sits in the cause chain.
-  await Diagnostics.emit(hooks, error)
+  await reportCrash({ error, hooks, report, debug })
   if (!quiet) logOutro(styleText('red', '✗ Configuration failed'))
 }
 
@@ -379,10 +415,12 @@ async function loadGenerationConfigs({
   watchMode,
   logLevelKey,
   hooks,
+  report,
+  debug,
   logLevel,
   quiet,
   plain,
-}: {
+}: EventReport & {
   configPath?: string
   input?: string
   watchMode: boolean
@@ -407,7 +445,7 @@ async function loadGenerationConfigs({
     if (!quiet) configSpinner.error('Config failed loading')
     // No config means no `generate`, so the failure is tracked here.
     void trackRun({ command: 'generate', hrStart })({ status: 'failed', diagnostics: [Diagnostics.from(error)] })
-    await reportConfigFailure({ error, hooks, logLevel, quiet, plain })
+    await reportConfigFailure({ error, hooks, report, debug, logLevel, quiet, plain })
     return undefined
   }
 }
@@ -431,12 +469,15 @@ export async function run({
   input,
   configPath,
   logLevel: logLevelKey,
+  reporter = 'default',
   watch: watchMode,
   dryRun,
   check,
   force,
   lockfile,
 }: GenerateCommandOptions): Promise<void> {
+  using stdout = reporter === 'json' ? reserveStdout() : undefined
+  const report = createReporter({ reporter, write: stdout?.print ?? console.log })
   // Every exit below sets `process.exitCode` and returns instead of calling `exit()`, so the payload
   // piped to the telemetry process is flushed first.
   if (check && watchMode) {
@@ -450,11 +491,12 @@ export async function run({
   const updateCheck = new AbortController()
   const latestVersion = getLatestVersion(updateCheck.signal)
   const logLevel = logLevelMap[logLevelKey as keyof typeof logLevelMap] ?? logLevelMap.info
+  const debug = logLevel >= logLevelMap.verbose
   const hooks = new Hookable<KubbHooks>()
 
   const { plain, silent, quiet } = outputMode({ logLevel })
 
-  const configs = await loadGenerationConfigs({ configPath, input, watchMode, logLevelKey, hooks, logLevel, quiet, plain })
+  const configs = await loadGenerationConfigs({ configPath, input, watchMode, logLevelKey, hooks, report, debug, logLevel, quiet, plain })
   if (!configs) {
     updateCheck.abort()
     process.exitCode = failureExitCode
@@ -469,7 +511,7 @@ export async function run({
   try {
     const runConfigs = toRunConfigs({ configs, input, dryRun, outputCheck })
     const canSkip = ![force, watchMode, dryRun, outputCheck, !lockfile].some(Boolean)
-    const succeeded = await generateOrSkip({ configs: runConfigs, hooks, quiet, force, lockfile, watchMode, canSkip, plain, silent })
+    const succeeded = await generateOrSkip({ configs: runConfigs, hooks, report, debug, quiet, force, lockfile, watchMode, canSkip, plain, silent })
 
     // Aborting settles a request in flight at once; the timeout covers a cache read or write on a stalled disk.
     updateCheck.abort()
@@ -486,7 +528,9 @@ export async function run({
     }
   } catch (error) {
     updateCheck.abort()
-    await reportCrash({ error, hooks, plain, silent, ended })
+    // Plain output leads with the verdict, so it comes before the problem rows.
+    if (plain && !silent && !ended) console.log('✗ kubb generate failed')
+    await reportCrash({ error, hooks, report, debug })
     process.exitCode = failureExitCode
   }
 }

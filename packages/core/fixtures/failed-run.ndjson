@@ -1,0 +1,15 @@
+{"seq":0,"run":{"id":"id-0"},"timestamp":0,"type":"kubb:start","data":{"command":"generate","name":"petstore","plugins":2,"kubbVersion":"6.0.0","capabilities":[],"protocol":1}}
+{"seq":1,"run":{"id":"id-0"},"timestamp":0,"type":"kubb:step:end","data":{"step":"parse","config":{"name":"petstore"},"adapter":{"name":"oas"},"nodeCounts":{"schemas":2,"operations":0},"title":"Pet Store","input":"./openapi.yaml"}}
+{"seq":2,"run":{"id":"id-0"},"timestamp":0,"type":"kubb:action:start","data":{"id":"plugin:types","kind":"plugin","step":"plugins","name":"types"}}
+{"seq":3,"run":{"id":"id-0"},"timestamp":0,"type":"kubb:action:start","data":{"id":"plugin:zod","kind":"plugin","step":"plugins","name":"zod"}}
+{"seq":4,"run":{"id":"id-0"},"timestamp":0,"type":"kubb:step:progress","data":{"step":"plugins","nodes":{"completed":1,"total":2}}}
+{"seq":5,"run":{"id":"id-0"},"timestamp":0,"type":"kubb:step:progress","data":{"step":"plugins","nodes":{"completed":2,"total":2}}}
+{"seq":6,"run":{"id":"id-0"},"timestamp":0,"type":"kubb:action:end","data":{"id":"plugin:types","kind":"plugin","step":"plugins","name":"types","duration":0,"success":true}}
+{"seq":7,"run":{"id":"id-0"},"timestamp":0,"type":"kubb:action:end","data":{"id":"plugin:zod","kind":"plugin","step":"plugins","name":"zod","duration":0,"success":false}}
+{"seq":8,"run":{"id":"id-0"},"timestamp":0,"type":"kubb:step:start","data":{"step":"files","total":1}}
+{"seq":9,"run":{"id":"id-0"},"timestamp":0,"type":"kubb:step:progress","data":{"step":"files","completed":1,"total":1,"items":["gen/models.ts"]}}
+{"seq":10,"run":{"id":"id-0"},"timestamp":0,"type":"kubb:step:end","data":{"step":"files","total":1,"unchanged":0}}
+{"seq":11,"run":{"id":"id-0"},"timestamp":0,"type":"kubb:step:end","data":{"step":"plugins","files":[{"path":"gen/models.ts","name":"models"}],"outputDir":"/project/gen"}}
+{"seq":12,"run":{"id":"id-0"},"timestamp":0,"type":"kubb:diagnostic","data":{"code":"KUBB_DEPRECATED","message":"Pet is deprecated","severity":"warning","location":{"kind":"schema","pointer":"#/components/schemas/Pet"},"position":{"file":"openapi.yaml","line":4,"column":5},"docsUrl":"https://kubb.dev/docs/6.x/reference/diagnostics#kubb-deprecated"}}
+{"seq":13,"run":{"id":"id-0"},"timestamp":0,"type":"kubb:diagnostic","data":{"code":"KUBB_PLUGIN_FAILED","message":"While generating schema \"Pet\": Cannot print the schema","severity":"error","location":{"kind":"schema","pointer":"#/components/schemas/Pet"},"plugin":"zod","position":{"file":"openapi.yaml","line":4,"column":5},"docsUrl":"https://kubb.dev/docs/6.x/reference/diagnostics#kubb-plugin-failed"}}
+{"seq":14,"run":{"id":"id-0"},"timestamp":0,"type":"kubb:result","data":{"duration":0,"fileCount":1,"failedPlugins":1,"status":"failed","errors":1,"warnings":1}}

@@ -33,6 +33,7 @@
     }
   ],
   "files": [
+    "fixtures",
     "schemas",
     "dist",
     "!/**/**.test.**",
@@ -48,6 +49,7 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./fixtures/*": "./fixtures/*",
     "./schemas/*": "./schemas/*",
     "./package.json": "./package.json"
   },
