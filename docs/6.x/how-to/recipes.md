@@ -53,7 +53,7 @@ npm install axios react @tanstack/react-query
 ```
 
 ```shell [npm]
-npm install -D kubb typescript @kubb/plugin-ts @kubb/plugin-axios @kubb/plugin-react-query
+npm install -D kubb@beta typescript @kubb/plugin-ts@beta @kubb/plugin-axios@beta @kubb/plugin-react-query@beta
 npm install axios react @tanstack/react-query
 ```
 

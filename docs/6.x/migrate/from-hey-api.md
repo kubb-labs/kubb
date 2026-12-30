@@ -47,19 +47,19 @@ kubb add plugin-ts
 ```
 
 ```shell [pnpm]
-pnpm add -D kubb @kubb/adapter-oas @kubb/plugin-ts
+pnpm add -D kubb@beta @kubb/adapter-oas@beta @kubb/plugin-ts@beta
 ```
 
 ```shell [npm]
-npm install -D kubb @kubb/adapter-oas @kubb/plugin-ts
+npm install -D kubb@beta @kubb/adapter-oas@beta @kubb/plugin-ts@beta
 ```
 
 ```shell [yarn]
-yarn add -D kubb @kubb/adapter-oas @kubb/plugin-ts
+yarn add -D kubb@beta @kubb/adapter-oas@beta @kubb/plugin-ts@beta
 ```
 
 ```shell [bun]
-bun add -d kubb @kubb/adapter-oas @kubb/plugin-ts
+bun add -d kubb@beta @kubb/adapter-oas@beta @kubb/plugin-ts@beta
 ```
 
 :::

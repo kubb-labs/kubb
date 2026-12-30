@@ -19,7 +19,7 @@ To learn with a sample spec first, follow [Generate your first client](/docs/6.x
 - TypeScript 5 or later, including TypeScript 7, to type-check the generated code.
 
 > [!IMPORTANT]
-> v6 is in beta. Without `@beta`, these commands install v5.
+> v6 is in beta. Add `@beta` to `kubb` and to every `@kubb/*` package. Without it you get the v5 version, and v5 plugins do not run on v6.
 
 ## Set up with the wizard
 
@@ -58,19 +58,19 @@ Install `kubb` and one [plugin](/extensions/kind/plugins) per output:
 :::code-group{sync="package-manager"}
 
 ```shell [pnpm]
-pnpm add -D kubb@beta @kubb/plugin-ts typescript
+pnpm add -D kubb@beta @kubb/plugin-ts@beta typescript
 ```
 
 ```shell [npm]
-npm install -D kubb@beta @kubb/plugin-ts typescript
+npm install -D kubb@beta @kubb/plugin-ts@beta typescript
 ```
 
 ```shell [yarn]
-yarn add -D kubb@beta @kubb/plugin-ts typescript
+yarn add -D kubb@beta @kubb/plugin-ts@beta typescript
 ```
 
 ```shell [bun]
-bun add -d kubb@beta @kubb/plugin-ts typescript
+bun add -d kubb@beta @kubb/plugin-ts@beta typescript
 ```
 
 :::
