@@ -148,7 +148,7 @@ export function formatBranchChanges(changes: BranchBuildChanges & { branch: stri
   return changes.baseFound ? `No build of ${changes.branch} for this package yet` : `No build of ${changes.branch} to compare with`
 }
 
-function printSummary(result: BuildResult): void {
+function printSummary({ result, kept }: { result: BuildResult; kept: boolean | undefined }): void {
   const row = (label: string, value: string) => `  ${styleText('dim', label.padEnd(7))} ${value}`
 
   console.log(
@@ -159,7 +159,7 @@ function printSummary(result: BuildResult): void {
       ...(result.branchChanges ? [row('Branch', formatBranchChanges(result.branchChanges))] : []),
       row('Use', `npm i ${result.versionUrl ?? result.url}`),
       ...(result.versionUrl && result.versionUrl !== result.url ? [row('Latest', `npm i ${result.url}`)] : []),
-      row('Expires', result.expiresAt.slice(0, 10)),
+      row('Expires', kept ? 'never' : result.expiresAt.slice(0, 10)),
     ].join('\n'),
   )
 }
@@ -276,7 +276,7 @@ export async function build(options: BuildOptions): Promise<void> {
     done(`Published build ${result.number ? `#${result.number}` : result.id} for ${published.runner.name}${ci.commit ? `@${ci.commit.slice(0, 7)}` : ''}`)
 
     if (options.json) console.log(JSON.stringify(result))
-    else printSummary(result)
+    else printSummary({ result, kept: published.kept })
   } catch (error) {
     step('✖ Build failed')
     if (options.json) console.log(failureJson({ problems, error }))

@@ -319,6 +319,16 @@ describe('build', () => {
     expect(output).toContain('  Latest  npm i http://localhost:3000/packages/@acme/api.tgz')
   })
 
+  it('prints that a build Studio keeps never expires', async () => {
+    vi.mocked(publishBuild).mockResolvedValue({ ...published, expiresAt: '9999-12-31T00:00:00.000Z', kept: true })
+
+    await build(baseOptions())
+
+    const output = stripVTControlCharacters(vi.mocked(console.log).mock.calls.flat().join('\n'))
+    expect(output).toContain('Expires never')
+    expect(output).not.toContain('9999')
+  })
+
   it('prints one install command and no version URL for a build without a name', async () => {
     // Studio answers the build id URL for a build without a name.
     vi.mocked(publishBuild).mockResolvedValue({ ...published, name: null, url: '/packages/build-1/build.tgz' })
