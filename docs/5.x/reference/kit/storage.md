@@ -15,6 +15,9 @@ navigation:
 
 A storage backend decides where Kubb writes generated files. Set it with the config's [`storage`](/docs/5.x/reference/configuration#storage) field.
 
+> [!WARNING]
+> Storage is deprecated, and removed in Kubb v6. Use [`output.write: false`](/docs/5.x/reference/configuration#outputwrite) to keep the output in memory. See [Deprecations](/docs/5.x/reference/deprecations#ready-for-v6).
+
 ## Built-in backends
 
 | Backend from `kubb/kit` | `name`     | Writes                                                                 |
