@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { logLevel } from '@internals/shared'
 import { usePlainOutput } from '@internals/shared/mocks'
-import { type Config, createRun, type Diagnostic, Diagnostics, Hookable, type KubbHooks, type Run } from '@kubb/core'
+import { type Config, createRun, type Diagnostic, Diagnostics, type Run } from '@kubb/core'
 import { describe, expect, it, vi } from 'vitest'
 import type { StudioEvent, StudioEventPayloads } from '../runnerEvents.ts'
 import { SessionLog } from './sessionLog.ts'
@@ -31,7 +31,7 @@ async function render(send: (session: Session) => Promise<void>, level: number =
   using _output = usePlainOutput()
   const lines: Array<string> = []
   using _log = vi.spyOn(console, 'log').mockImplementation((line) => void lines.push(String(line)))
-  const log = new SessionLog({ hooks: new Hookable<KubbHooks>(), logLevel: level, version: '6.0.0' })
+  const log = new SessionLog({ logLevel: level, version: '6.0.0' })
 
   await send({
     studio: (type, data) => log.push({ type, data, timestamp: 0 } as StudioEvent),

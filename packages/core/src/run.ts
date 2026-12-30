@@ -1,11 +1,11 @@
 import { randomUUID } from 'node:crypto'
 import path from 'node:path'
 import { stripVTControlCharacters } from 'node:util'
-import { createRootPattern, EventQueue, isRecord, redactUrls } from '@internals/utils'
+import { createRootPattern, EventQueue, isRecord, redactUrls, toError } from '@internals/utils'
 import type { Diagnostic, ProblemDiagnostic } from './diagnostics.ts'
 import { eventName, isLossy, type KubbEvent, type KubbEventInput } from './kubbEvents.ts'
 import type { FinishedCommand } from './output/runCommand.ts'
-import type { Config } from './types.ts'
+import type { Config, KubbFileProcessedContext, KubbPluginsDoneContext, KubbPluginsStartContext } from './types.ts'
 
 export type EventSources = {
   'kubb:run:start': Config
@@ -26,6 +26,19 @@ const sources = ((globalThis as SourcesHost)[sourcesKey] ??= new WeakMap())
 // The fields that hold text a plugin, a tool, or a person wrote.
 const TEXT_FIELDS = new Set(['message', 'line', 'title', 'help', 'input', 'command', 'args'])
 
+/**
+ * The moments of a build that a host listens to with `run.on`, and what each listener gets. The build waits for the
+ * listeners, and they get the objects themselves, such as a file with its text, where an event of `run.events` is
+ * plain JSON that nobody waits for. A plugin does not listen. It adds files with `finalize`.
+ */
+export type RunListenerPayloads = {
+  'kubb:plugins:start': KubbPluginsStartContext
+  'kubb:plugins:done': KubbPluginsDoneContext
+  'kubb:file:processed': KubbFileProcessedContext
+}
+
+export type RunListener<TType extends keyof RunListenerPayloads> = (payload: RunListenerPayloads[TType]) => unknown
+
 export type RunOptions = {
   /**
    * The id every event of the run carries. A random UUID when it is left out.
@@ -37,6 +50,7 @@ class Run {
   readonly id: string
   readonly #queue = new EventQueue<KubbEvent>({ isLossy })
   readonly #controller = new AbortController()
+  readonly #listeners = new Map<string, Set<(payload: never) => unknown>>()
   #rootPattern: RegExp | undefined
 
   constructor({ id = randomUUID() }: RunOptions) {
@@ -79,6 +93,52 @@ class Run {
     const sent: KubbEvent = Object.assign({ run: { id: this.id }, timestamp: Date.now() }, this.#clean({ type, data } as KubbEventInput))
     if (source) sources.set(sent, source)
     this.#queue.push(sent)
+  }
+
+  /**
+   * Listens to a moment of the build, in this process. The build waits for `listener`, and a listener that throws
+   * fails the build. Returns a function that removes it.
+   *
+   * @example
+   * ```ts
+   * const off = run.on('kubb:plugins:done', ({ files }) => console.log(`Writing ${files.length} files`))
+   * ```
+   */
+  on<TType extends keyof RunListenerPayloads>(type: TType, listener: RunListener<TType>): () => void {
+    const listeners = this.#listeners.get(type) ?? new Set()
+    this.#listeners.set(type, listeners)
+    listeners.add(listener)
+
+    return () => void listeners.delete(listener)
+  }
+
+  /**
+   * Calls the listeners of `type` in the order they were added, and waits for each. Core calls it.
+   */
+  notify<TType extends keyof RunListenerPayloads>(type: TType, payload: RunListenerPayloads[TType]): Promise<void> | void {
+    const listeners = this.#listeners.get(type) as Set<RunListener<TType>> | undefined
+    if (!listeners?.size) return
+
+    return this.#notifyAll({ type, listeners: [...listeners], payload })
+  }
+
+  async #notifyAll<TType extends keyof RunListenerPayloads>({
+    type,
+    listeners,
+    payload,
+  }: {
+    type: TType
+    listeners: Array<RunListener<TType>>
+    payload: RunListenerPayloads[TType]
+  }): Promise<void> {
+    for (const listener of listeners) {
+      try {
+        await listener(payload)
+      } catch (error) {
+        // Only the name goes in the message: the payload can be a whole `Config`.
+        throw new Error(`Error in async listener for "${type}"`, { cause: toError(error) })
+      }
+    }
   }
 
   /**

@@ -13,7 +13,7 @@ import {
 } from '@internals/shared'
 import { createPlainWriter, installSummary } from '@internals/shared/cli'
 import { formatMs, pluralize, read, toError } from '@internals/utils'
-import { createRun, type Diagnostic, Diagnostics, eventName, getEventSource, Hookable, type KubbHooks } from '@kubb/core'
+import { createRun, type Diagnostic, Diagnostics, eventName, getEventSource } from '@kubb/core'
 import { version as kubbVersion } from '../../package.json'
 import { type CiContext, detectCi } from './ci.ts'
 import { loadBuild } from './loadBuild.ts'
@@ -215,10 +215,8 @@ async function resolveVersion({
 export async function build(options: BuildOptions): Promise<void> {
   const logLevel = logLevelMap[options.logLevel ?? 'info']
   const write = options.json ? (line: string) => console.error(line) : (line: string) => console.log(line)
-  const hooks = new Hookable<KubbHooks>()
   // The steps below are the CI log. The run's summary and warnings show with --log-level verbose, its errors always.
   const summary = installSummary({
-    hooks,
     logLevel: logLevel > logLevelMap.info ? logLevel : logLevelMap.silent,
     writer: createPlainWriter(write),
     version: kubbVersion,
@@ -229,6 +227,7 @@ export async function build(options: BuildOptions): Promise<void> {
   const done = (message: string) => step(`✓ ${message}`)
   const problems: Array<Diagnostic> = []
   const run = createRun()
+  summary.watch(run)
   const print = async () => {
     for await (const event of run.events) {
       const problem = event.type === eventName.diagnostic && getEventSource(event)
@@ -254,7 +253,6 @@ export async function build(options: BuildOptions): Promise<void> {
       studioUrl: options.studioUrl,
       apiKey,
       configs,
-      hooks,
       run,
       id: ci.id,
       name: ci.name,

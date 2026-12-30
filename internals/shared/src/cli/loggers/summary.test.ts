@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { ast } from '@kubb/ast'
 import { emptyDir, write as writeFileChanged } from '@internals/utils'
-import { Hookable, type Config, createKubb, createRun, type Diagnostic, Diagnostics, type KubbEvent, type KubbHooks, type Run } from '@kubb/core'
+import { type Config, createKubb, createRun, type Diagnostic, Diagnostics, type KubbEvent, type Run } from '@kubb/core'
 import { getAgentProfile } from 'gunshi/agent'
 import { describe, expect, it, vi } from 'vitest'
 import { createRichLines } from '../../mocks.ts'
@@ -49,12 +49,12 @@ async function pushRun({ push, send }: { push: (event: KubbEvent) => Promise<voi
  * and with `output.write: false` it touches no file.
  */
 async function generateFiles({
-  hooks,
+  watch,
   config,
   push,
   entries,
 }: {
-  hooks: Hookable<KubbHooks>
+  watch: (run: Run) => void
   config: Config
   push: (event: KubbEvent) => Promise<void>
   entries: ReadonlyArray<readonly [path: string, source: string]>
@@ -62,11 +62,13 @@ async function generateFiles({
   const { path: output, clean, write = true } = config.output
   const files = entries.map(([path]) => ast.factory.createFile({ path, baseName: 'example.ts' }))
 
-  await hooks.callHook('kubb:plugins:done', { config, files })
+  const build = createRun()
+  watch(build)
+  await build.notify('kubb:plugins:done', { config, files })
   if (write && clean) await emptyDir(output)
   for (const [index, [path, source]] of entries.entries()) {
     if (write) await writeFileChanged(path, source)
-    await hooks.callHook('kubb:file:processed', { file: { ...files[index]!, text: source } })
+    await build.notify('kubb:file:processed', { file: { ...files[index]!, text: source } })
   }
   await pushRun({
     push,
@@ -97,16 +99,14 @@ describe('installSummary', () => {
         ].map(([path, value]) => writeFile(path!, value!)),
       )
       const config = createKubb({ root, input: './openapi.yaml', output: { path: output, clean: true } }).config
-      const hooks = new Hookable<KubbHooks>()
       const lines: Array<string> = []
       const summary = installSummary({
-        hooks,
         version: '6.0.0',
         logLevel: logLevel.info,
         writer: createRichLines((line) => lines.push(line)),
       })
       await generateFiles({
-        hooks,
+        watch: (run) => summary.watch(run),
         config,
         push: (event) => summary.push(event),
         entries: [
@@ -150,7 +150,7 @@ describe('installSummary', () => {
     const lines: Array<string> = []
     using _log = vi.spyOn(console, 'log').mockImplementation((line = '') => void lines.push(stripVTControlCharacters(String(line))))
     const config = memoryConfig('petstore')
-    const summary = installSummary({ hooks: new Hookable<KubbHooks>(), logLevel: logLevel.info, version: '6.0.0' })
+    const summary = installSummary({ logLevel: logLevel.info, version: '6.0.0' })
     await pushRun({
       push: (event) => summary.push(event),
       send(run) {
@@ -175,7 +175,7 @@ describe('installSummary', () => {
   it('prints the problems of a config that never ended before its group closes', async () => {
     const lines: Array<string> = []
     const writer = createRichLines((line) => lines.push(line))
-    const summary = installSummary({ hooks: new Hookable<KubbHooks>(), logLevel: logLevel.info, writer, version: '6.0.0' })
+    const summary = installSummary({ logLevel: logLevel.info, writer, version: '6.0.0' })
 
     await pushRun({
       push: (event) => summary.push(event),
@@ -199,7 +199,6 @@ describe('plain output', () => {
   async function printPlain(send: (run: Run) => void): Promise<Array<string>> {
     const blocks: Array<string> = []
     const summary = installSummary({
-      hooks: new Hookable<KubbHooks>(),
       logLevel: logLevel.info,
       writer: createPlainWriter((block) => blocks.push(block)),
       version: '6.0.0',

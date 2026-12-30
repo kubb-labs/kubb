@@ -22,18 +22,16 @@ import { createMemo, type Memo } from './memo.ts'
 import type { SharedSchemas } from './detectSharedSchemas.ts'
 import { getInputKind, inputToAdapterSource, parseAdapterSource } from './input.ts'
 
-import type { Config, GeneratedFile, KubbHooks } from './types.ts'
+import type { Config, GeneratedFile } from './types.ts'
 import type { Adapter, AdapterSource } from './adapter.ts'
 import type { GitInputOptions } from './gitInput.ts'
-import type { Hookable } from './hookable.ts'
 import type { Run } from './run.ts'
 import { eventName, type KubbEventInput } from './kubbEvents.ts'
 import { getOutputDir, getSharedDir } from './outputPaths.ts'
 
 export type DriverOptions = {
-  hooks: Hookable<KubbHooks>
   /**
-   * Receives the build's events.
+   * Receives the build's events, and holds the listeners the build waits for.
    */
   run?: Run
   signal?: AbortSignal
@@ -276,7 +274,7 @@ export class Driver {
   readonly memo: Memo = createMemo(this.#memo)
   readonly #contexts = new Map<NormalizedPlugin, PluginVisitContext>()
 
-  constructor(config: Config, options: DriverOptions) {
+  constructor(config: Config, options: DriverOptions = {}) {
     this.config = config
     this.options = options
     this.#run = options.run
@@ -402,10 +400,6 @@ export class Driver {
     return sorted
   }
 
-  get hooks() {
-    return this.options.hooks
-  }
-
   /**
    * Parses the adapter source into `this.input`. Idempotent, so repeated calls from
    * `run` do not re-parse.
@@ -467,7 +461,7 @@ export class Driver {
    * each with its printed `text` when `output.write` is `false`.
    */
   async run(): Promise<{ diagnostics: Array<Diagnostic>; files: Array<GeneratedFile> }> {
-    const { hooks, config, fileManager } = this
+    const { config, fileManager } = this
     const diagnostics: Array<Diagnostic> = []
 
     // Make `diagnostics` the active sink so deep code (adapter parse, generators) can
@@ -496,7 +490,7 @@ export class Driver {
                 input: formatInput(config),
               },
             })
-            await hooks.callHook('kubb:plugins:start', { config, adapter: this.adapter })
+            await this.#run?.notify('kubb:plugins:start', { config, adapter: this.adapter })
           }
 
           const runs = [...this.plugins.values()].map((plugin): PluginRun => ({
@@ -523,7 +517,7 @@ export class Driver {
           for (const state of runs) diagnostics.push(...(await this.#finishPlugin(state)))
           if (runs.length) this.#emit({ type: eventName.stepDone, data: { step: 'plugins' } })
 
-          await hooks.callHook('kubb:plugins:done', { config, files: this.fileManager.files })
+          await this.#run?.notify('kubb:plugins:done', { config, files: this.fileManager.files })
 
           // Write every generated file once, after `finalize` (barrels etc.) has had its
           // chance to add more. Writing mid-generation measured no faster in practice, so a
@@ -535,7 +529,6 @@ export class Driver {
             signal: this.options.signal,
             cleaned: this.options.cleanPaths,
             shared: this.#shared,
-            hooks,
             run: this.#run,
             config,
           })

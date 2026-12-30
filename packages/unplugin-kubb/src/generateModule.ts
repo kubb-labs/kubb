@@ -1,7 +1,7 @@
 import { realpathSync } from 'node:fs'
 import path from 'node:path'
 import { adapterOas } from '@kubb/adapter-oas'
-import { createKubb, Diagnostics, type Hookable, type KubbHooks, type Output, type Plugin, type ProblemDiagnostic, type UserConfig } from '@kubb/core'
+import { createKubb, Diagnostics, type Output, type Plugin, type ProblemDiagnostic, type UserConfig } from '@kubb/core'
 import { pluginBarrelName } from '@kubb/plugin-barrel'
 
 // Every plugin writes to this one file, so Kubb merges their output and drops the imports between them.
@@ -58,25 +58,20 @@ export async function generateModule({
   root,
   input,
   config,
-  hooks,
 }: {
   /** Folder of the spec; relative imports in the module resolve from here. */
   root: string
   input: UserConfig['input']
   config: UserConfig
-  hooks?: Hookable<KubbHooks>
 }): Promise<{ text: string; errors: Array<ProblemDiagnostic>; sources: Array<string> }> {
   const adapter = config.adapter ?? adapterOas()
-  const { diagnostics, files, sources } = await createKubb(
-    {
-      root,
-      input,
-      output: { path: '.', write: false, barrel: false, format: false, lint: false },
-      adapter,
-      plugins: (config.plugins ?? []).filter((plugin) => plugin.meta?.name !== pluginBarrelName).map(toModulePlugin),
-    },
-    { hooks },
-  ).generate({ throwOnError: false })
+  const { diagnostics, files, sources } = await createKubb({
+    root,
+    input,
+    output: { path: '.', write: false, barrel: false, format: false, lint: false },
+    adapter,
+    plugins: (config.plugins ?? []).filter((plugin) => plugin.meta?.name !== pluginBarrelName).map(toModulePlugin),
+  }).generate({ throwOnError: false })
   const errors = Diagnostics.errors(diagnostics)
   // Files written elsewhere (a bundled client runtime) are left out; no output is an empty module.
   const modulePath = path.resolve(root, moduleFile)

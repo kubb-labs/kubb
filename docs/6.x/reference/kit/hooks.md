@@ -143,14 +143,14 @@ run.close()
 
 ## Hooks
 
-Add a listener before the build with `hook(name, handler)`, which returns a function that removes it. Kubb waits for the listener:
+Add a listener before the build with `kubb.on(name, listener)`, which returns a function that removes it. `run.on(name, listener)` does the same on a [run](#create-run). Kubb waits for the listener:
 
 ```typescript [build.ts]
 import { createKubb } from 'kubb'
 import config from './kubb.config.ts'
 
 const kubb = createKubb(config)
-const remove = kubb.hooks.hook('kubb:plugins:done', ({ files }) => {
+const remove = kubb.on('kubb:plugins:done', ({ files }) => {
   console.log(`Writing ${files.length} files`)
 })
 

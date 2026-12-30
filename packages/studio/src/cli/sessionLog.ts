@@ -1,7 +1,7 @@
 import { styleText } from 'node:util'
 import { clock, installSummary, type LoggerContext, type Spinner, type Summary, type SummaryOptions } from '@internals/shared/cli'
 import { formatMs, pluralize } from '@internals/utils'
-import { eventName, type KubbEvent } from '@kubb/core'
+import { eventName, type KubbEvent, type Run } from '@kubb/core'
 import { RunnerCloseCode } from '../protocol.ts'
 // Loading it adds the names of the Studio events to `eventName`.
 import '../runnerEvents.ts'
@@ -31,6 +31,13 @@ export class SessionLog {
     this.#summary = installSummary(options)
     this.#ctx = this.#summary.ctx
     this.#spinner = this.#summary.spinner
+  }
+
+  /**
+   * Counts the files a generation's run writes.
+   */
+  watch(run: Run): void {
+    this.#summary.watch(run)
   }
 
   /**

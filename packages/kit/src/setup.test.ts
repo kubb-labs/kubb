@@ -1,5 +1,5 @@
 import { ast } from '@kubb/ast'
-import { type Config, Diagnostics, Hookable, type KubbHooks, type Plugin } from '@kubb/core'
+import { type Config, Diagnostics, type Plugin } from '@kubb/core'
 import { createMockedAdapter, Driver } from '@kubb/core/mocks'
 import { describe, expect, it } from 'vitest'
 import { readResolver } from './resolver/registry.ts'
@@ -17,7 +17,7 @@ async function build(...plugins: Array<Plugin>) {
     adapter: createMockedAdapter({ parse: async () => ({ node: ast.factory.createInput({ schemas, operations: [], meta: {} }), document: null }) }),
     plugins,
   }
-  const driver = new Driver(config, { hooks: new Hookable<KubbHooks>() })
+  const driver = new Driver(config)
   await driver.setup()
   const { diagnostics } = await driver.run()
 

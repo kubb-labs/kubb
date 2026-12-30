@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { listAllFiles, readIfExists, toPosixPath } from '@internals/utils'
-import { type Config, hasOutputPasses, type Hookable, type KubbHooks } from '@kubb/core'
+import { type Config, hasOutputPasses, type Run } from '@kubb/core'
 import { hashOf } from './generation.ts'
 import type { ChangedFile } from './summary/result.ts'
 
@@ -73,7 +73,8 @@ async function compareWritten({ config, paths, before, written }: TrackedRun): P
 }
 
 /**
- * Finds what each generation changes in its output, from the hooks core waits for. Call `changesOf()` once the
+ * Finds what each generation changes in its output, from the listeners core waits for. Call `watch(run)` on
+ * each run before it builds, and `changesOf()` once the
  * generation ended. The next generation waits until this one is compared.
  */
 export class FileChangeTracker {
@@ -81,10 +82,11 @@ export class FileChangeTracker {
   // Configs generate one at a time, so a file belongs to the last generation started.
   #current: TrackedRun | undefined
 
-  constructor(hooks: Hookable<KubbHooks>) {
-    // The last moment the old files exist: `output.clean` empties the folder right after this hook, and then the files are written.
-    hooks.hook('kubb:plugins:done', ({ config, files }) => this.#start({ config, paths: new Set(files.map((file) => toPosixPath(file.path))) }))
-    hooks.hook('kubb:file:processed', ({ file }) => this.#addWrite({ path: toPosixPath(file.path), text: file.text }))
+  /** Follows the generations of `run`. */
+  watch(run: Run): void {
+    // The last moment the old files exist: `output.clean` empties the folder right after this, and then the files are written.
+    run.on('kubb:plugins:done', ({ config, files }) => this.#start({ config, paths: new Set(files.map((file) => toPosixPath(file.path))) }))
+    run.on('kubb:file:processed', ({ file }) => this.#addWrite({ path: toPosixPath(file.path), text: file.text }))
   }
 
   /** What the generation of `config` changed, or undefined when it wrote nothing or failed before its plugins ended. */

@@ -1,6 +1,6 @@
 import { ast, type FileNode, type OperationNode, type SchemaNode } from '@kubb/ast'
 import type { Macro } from '@kubb/ast'
-import { type Config, Hookable, type KubbHooks, type Plugin } from '@kubb/core'
+import { type Config, type Plugin } from '@kubb/core'
 import { createMockedAdapter, Driver } from '@kubb/core/mocks'
 import { describe, expect, it, test, vi } from 'vitest'
 import { readResolver } from './resolver/registry.ts'
@@ -28,7 +28,7 @@ function makeConfig({ plugins = [], ...overrides }: Partial<Omit<Config, 'plugin
 }
 
 function makeDriver(config: Config): Driver {
-  return new Driver(config, { hooks: new Hookable<KubbHooks>() })
+  return new Driver(config)
 }
 
 function fileNode(path: string): FileNode {
@@ -219,7 +219,7 @@ describe('Driver template dispatch', () => {
     ]
     const sharedDriver = new Driver(
       makeConfig({ root: '/project', adapter: inputAdapter(), plugins, output: { path: './gen/animals', write: false }, shared: { path: './gen/common' } }),
-      { hooks: new Hookable<KubbHooks>(), sharedSchemas: { names: ['Pet'], clean: false, written: new Map() } },
+      { sharedSchemas: { names: ['Pet'], clean: false, written: new Map() } },
     )
     await sharedDriver.setup()
     await sharedDriver.run()

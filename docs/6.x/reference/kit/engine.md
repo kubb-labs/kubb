@@ -21,12 +21,11 @@ navigation:
 function createKubb(userConfig: UserConfig, options?: KubbOptions): Kubb
 ```
 
-| Option   | Type                  | Does                                                                                                                              |
-| -------- | --------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `hooks`  | `Hookable<KubbHooks>` | Shares one [hook](/docs/6.x/reference/kit/hooks#hooks) emitter between builds                                                     |
-| `run`    | `Run`                 | Receives the [events](/docs/6.x/reference/kit/hooks#events). Make it with [`createRun`](/docs/6.x/reference/kit/hooks#create-run) |
-| `signal` | `AbortSignal`         | Stops the build at the next safe checkpoint                                                                                       |
-| `git`    | `GitInputOptions`     | How Kubb fetches a git `input`                                                                                                    |
+| Option   | Type              | Does                                                                                                                              |
+| -------- | ----------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `run`    | `Run`             | Receives the [events](/docs/6.x/reference/kit/hooks#events). Make it with [`createRun`](/docs/6.x/reference/kit/hooks#create-run) |
+| `signal` | `AbortSignal`     | Stops the build at the next safe checkpoint                                                                                       |
+| `git`    | `GitInputOptions` | How Kubb fetches a git `input`                                                                                                    |
 
 - `git.publicOnly: true` fetches over `https` and from public addresses only.
 - `git.authorization` sends that `Authorization` header.
@@ -68,7 +67,7 @@ Use `createKubb` from `@kubb/core`, which skips the `defineConfig` defaults, inc
 | Member        | Type                                    | Description                                                                     |
 | ------------- | --------------------------------------- | ------------------------------------------------------------------------------- |
 | `.generate()` | `(options?) => Promise<GenerateResult>` | Runs the build and the output passes, and sends their events to `run`, when set |
-| `.hooks`      | `Hookable<KubbHooks>`                   | Read-only hook emitter. Call `.hook(name, handler)` before `.generate()`        |
+| `.on()`       | `(name, listener) => () => void`        | Adds a [listener](/docs/6.x/reference/kit/hooks#hooks) before `.generate()`     |
 | `.config`     | `Config`                                | Read-only resolved config                                                       |
 
 `.generate()` options:
@@ -95,7 +94,7 @@ The static `Kubb.generate` from `@kubb/core` runs every config in a [`defineConf
 - A config that fails has `success: false`, and the others still run. `error` holds what it threw outside its diagnostics.
 - Only an aborted `signal` or a canceled run rejects.
 
-The second argument takes `hooks`, `signal`, `git`, `run`, and `processOutput`. `{ only: index }` builds one config.
+The second argument takes `signal`, `git`, `run`, and `processOutput`. Add listeners to `run` with `run.on()`. `{ only: index }` builds one config.
 
 The run it returns, not each result, also has `events`, [what happens while it builds](/docs/6.x/reference/kit/hooks#events), and `cancel()`, which stops it at the next safe checkpoint.
 

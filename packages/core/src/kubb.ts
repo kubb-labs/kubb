@@ -7,13 +7,12 @@ import type { DiagnosticPosition } from './formatDiagnostic.ts'
 import { type Diagnostic, type DiagnosticError, Diagnostics, type ProblemDiagnostic } from './diagnostics.ts'
 import { detectSharedSchemas, type SharedSchemas } from './detectSharedSchemas.ts'
 import { Driver } from './driver.ts'
-import type { Config, GeneratedFile, KubbHooks, UserConfig } from './types.ts'
+import type { Config, GeneratedFile, UserConfig } from './types.ts'
 import type { GitInputOptions } from './gitInput.ts'
 import { getInputKind } from './input.ts'
-import { Hookable } from './hookable.ts'
 import { runOutputPasses, type RunOutputPassesOptions } from './output/runOutputPasses.ts'
 import { getOutputDir, getSharedDir } from './outputPaths.ts'
-import { createRun, type Run } from './run.ts'
+import { createRun, type Run, type RunListener, type RunListenerPayloads } from './run.ts'
 import { eventName } from './kubbEvents.ts'
 
 function resolveConfig(userConfig: UserConfig): Config {
@@ -92,7 +91,7 @@ function locate({ spec, diagnostic }: { spec: Spec | undefined; diagnostic: Prob
 /**
  * Warns when output passes are configured but skipped because `output.write` is `false`.
  */
-function reportSkippedPasses({ config, run }: { config: Config; run: Run | undefined }): Array<Diagnostic> {
+function reportSkippedPasses({ config, run }: { config: Config; run: Run }): Array<Diagnostic> {
   const { format, lint, postGenerate } = config.output
   const skipped: Array<string> = []
   if (format) skipped.push('output.format')
@@ -123,10 +122,6 @@ function toBuildError(diagnostics: Array<Diagnostic>): AggregateError {
 
 export type KubbOptions = {
   /**
-   * Calls the listeners of the build's hooks, such as `kubb:plugins:start`. See {@link KubbHooks}.
-   */
-  hooks?: Hookable<KubbHooks>
-  /**
    * Stops the build at the next safe checkpoint.
    */
   signal?: AbortSignal
@@ -135,12 +130,13 @@ export type KubbOptions = {
    */
   git?: GitInputOptions
   /**
-   * The run that receives the events, from {@link createRun}. The host that made it reads `run.events` and closes it.
+   * The run that receives the events, from {@link createRun}. The host that made it reads `run.events`, listens with
+   * `run.on`, and closes it. Left out, the build makes its own, and `kubb.on` listens to it.
    */
   run?: Run
 }
 
-export type GenerateConfigsOptions = Pick<KubbOptions, 'hooks' | 'signal' | 'git' | 'run'> &
+export type GenerateConfigsOptions = Pick<KubbOptions, 'signal' | 'git' | 'run'> &
   Omit<GenerateOptions, 'throwOnError'> & {
     /**
      * Index of the one config to build. It is still compared with the others, but never empties the directory they share.
@@ -216,35 +212,47 @@ type RunEnd = { diagnostics: Array<Diagnostic>; fileCount: number; status: 'succ
 
 /**
  * Kubb code-generation instance bound to a single config entry. Resolves the user
- * config in the constructor, so `config` is available right away, and shares `hooks` across
- * runs. `generate()` is the one way to run it.
+ * config in the constructor, so `config` is available right away, and reports every
+ * build to one `run`. `generate()` is the one way to run it.
  *
  * `createKubb` takes a plain config object (the shape `defineConfig` produces),
  * not a fluent builder.
  *
- * Attach hook listeners to `.hooks` before calling `generate()`.
+ * Add listeners with `on` before calling `generate()`.
  *
  * @example
  * ```ts
  * const kubb = createKubb(userConfig)
- * kubb.hooks.hook('kubb:plugins:done', ({ files }) => console.log(`Writing ${files.length} files`))
+ * kubb.on('kubb:plugins:done', ({ files }) => console.log(`Writing ${files.length} files`))
  * const { files } = await kubb.generate()
  * ```
  */
 export class Kubb {
-  readonly hooks: Hookable<KubbHooks>
+  // The run every build of this instance reports to: `options.run`, or one of its own.
+  readonly #run: Run
   readonly config: Config
   readonly #signal: AbortSignal
   #sharedSchemas: SharedSchemas | undefined
   readonly #git: GitInputOptions | undefined
-  readonly #run: Run | undefined
 
   constructor(userConfig: UserConfig, options: KubbOptions = {}) {
     this.config = resolveConfig(userConfig)
-    this.hooks = options.hooks ?? new Hookable<KubbHooks>()
-    this.#run = options.run
-    this.#signal = AbortSignal.any([options.signal, options.run?.signal].filter((signal) => signal !== undefined))
+    this.#run = options.run ?? createRun()
+    this.#signal = AbortSignal.any([options.signal, this.#run.signal].filter((signal) => signal !== undefined))
     this.#git = options.git
+  }
+
+  /**
+   * Listens to a moment of the build, in this process. Same as `run.on`: the build waits for `listener`, and a
+   * listener that throws fails the build. Returns a function that removes it.
+   *
+   * @example
+   * ```ts
+   * const off = kubb.on('kubb:plugins:done', ({ files }) => console.log(`Writing ${files.length} files`))
+   * ```
+   */
+  on<TType extends keyof RunListenerPayloads>(type: TType, listener: RunListener<TType>): () => void {
+    return this.#run.on(type, listener)
   }
 
   /**
@@ -274,12 +282,12 @@ export class Kubb {
 
   static async *#generateConfigs(
     configs: Array<UserConfig>,
-    { hooks = new Hookable<KubbHooks>(), signal, git, run, ownsRun, only, processOutput }: GenerateConfigsOptions & { run: Run; ownsRun: boolean },
+    { signal, git, run, ownsRun, only, processOutput }: GenerateConfigsOptions & { run: Run; ownsRun: boolean },
   ): AsyncGenerator<ConfigGenerateResult, void, void> {
     try {
       const sharedByConfig = await detectSharedSchemas({ configs, run, git })
       for (const index of only === undefined ? configs.keys() : [only]) {
-        const kubb = new Kubb(configs[index]!, { hooks, signal, git, run })
+        const kubb = new Kubb(configs[index]!, { signal, git, run })
         const detected = sharedByConfig[index]
         // A config built on its own must not empty the directory the others share.
         kubb.#sharedSchemas = only === undefined ? detected : detected && { ...detected, clean: false }
@@ -304,7 +312,6 @@ export class Kubb {
     // The driver empties `cleanPaths` after the plugins run, right before it writes. A parse or plugin setup
     // failure leaves the previous output in place; a plugin error while generating still empties and writes.
     const driver = new Driver(config, {
-      hooks: this.hooks,
       signal,
       cleanPaths,
       sharedSchemas: this.#sharedSchemas,
@@ -351,7 +358,7 @@ export class Kubb {
    *
    * @example Read a failure instead of catching it
    * ```ts
-   * const result = await createKubb(config, { hooks }).generate({ throwOnError: false })
+   * const result = await createKubb(config).generate({ throwOnError: false })
    * if (!result.success) process.exitCode = 1
    * ```
    */
@@ -376,7 +383,7 @@ export class Kubb {
       return { success: false, files: [], diagnostics: [diagnostic], input: null, document: null }
     }
 
-    this.#run?.emit(
+    this.#run.emit(
       {
         type: eventName.runStart,
         data: { name: config.name },
@@ -409,7 +416,7 @@ export class Kubb {
   async #emitProblems(diagnostics: Array<Diagnostic>): Promise<void> {
     const problems = diagnostics.filter(Diagnostics.isProblem)
     // Read once, and only when a problem points into it and the event is sent.
-    const spec = this.#run && problems.some(({ location }) => location) ? await readSpec(this.config) : undefined
+    const spec = problems.some(({ location }) => location) ? await readSpec(this.config) : undefined
     for (const diagnostic of problems) {
       Diagnostics.emit(this.#run, diagnostic, { position: locate({ spec, diagnostic }) })
       await nextTurn()
@@ -421,7 +428,7 @@ export class Kubb {
     const { config } = this
     if (config.output.write === false) return reportSkippedPasses({ config, run: this.#run })
     const context = { config, outputPath: getOutputDir(config), signal: this.#signal }
-    if (processOutput) return processOutput({ ...context, run: this.#run ?? createRun() })
+    if (processOutput) return processOutput({ ...context, run: this.#run })
     return runOutputPasses({ ...context, run: this.#run })
   }
 
@@ -429,7 +436,7 @@ export class Kubb {
   #end({ diagnostics, fileCount, status, hrStart }: RunEnd): void {
     const { errors, warnings } = Diagnostics.count(diagnostics)
     const totals = { duration: Math.round(getElapsedMs(hrStart)), fileCount, warnings }
-    this.#run?.emit(
+    this.#run.emit(
       { type: eventName.runDone, data: status === 'failed' ? { ...totals, status, errors } : { ...totals, status } },
       { config: this.config, diagnostics },
     )

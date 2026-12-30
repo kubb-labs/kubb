@@ -1,18 +1,7 @@
 import path from 'node:path'
 import { hashOf } from '@internals/shared'
 import { getErrorMessage, isPathInside, read } from '@internals/utils'
-import {
-  type Config,
-  Diagnostics,
-  eventName,
-  getInputKind,
-  hasOutputPasses,
-  type Hookable,
-  type KubbHooks,
-  type InputKind,
-  type ProblemCode,
-  type Run as EventRun,
-} from '@kubb/core'
+import { type Config, Diagnostics, eventName, getInputKind, hasOutputPasses, type InputKind, type ProblemCode, type Run as EventRun } from '@kubb/core'
 import { RpcTarget } from 'capnweb'
 import { version as kubbVersion } from '../package.json'
 import { diffWithDisk } from './diffWithDisk.ts'
@@ -45,7 +34,7 @@ export function isFileInput(input: string, kind = getInputKind(input)): boolean 
 export type GenerationMode = { managed: boolean; permissions: RunnerPermissions; generations: GenerationStore }
 
 export type GenerationContext = {
-  options: { root: string; configFile: string; loadConfigs: () => Promise<Array<Config>>; hooks: Hookable<KubbHooks> }
+  options: { root: string; configFile: string; loadConfigs: () => Promise<Array<Config>> }
   session: Session
   maxSetMb: number
   // Studio shows the thrown message, and the host logs the same text.
@@ -275,7 +264,6 @@ function build({ run, configs, config, buildConfig }: { run: RunOptions; configs
   return generate({
     configs: buildConfigs,
     only: buildConfigs.indexOf(buildConfig),
-    hooks: context.options.hooks,
     run: events,
     // A dry run must not run a command in the project, so it skips the formatter, linter and post-generate commands.
     allowExec: mode.permissions.allowWrite && mode.permissions.allowExec && !input.dryRun,
