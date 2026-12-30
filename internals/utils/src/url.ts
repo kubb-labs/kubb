@@ -31,6 +31,6 @@ export function redactUrl(value: string): string {
 
 /** `text` with every URL in it passed through {@link redactUrl}, for an error message that may quote one. */
 export function redactUrls(text: string): string {
-  // Credentials can hold a quote, which ends the URL anywhere else.
-  return text.replace(/https?:\/\/(?:[^\s/?#@]*@)?[^\s"'`<>]+/gi, (url) => redactUrl(url))
+  // Credentials can hold a quote or an `@`, so they end at the last `@` before the path.
+  return text.replace(/https?:\/\/(?:[^\s/?#]*@)?[^\s"'`<>]+/gi, (url) => redactUrl(url))
 }
