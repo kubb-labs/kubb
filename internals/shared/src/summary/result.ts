@@ -14,40 +14,38 @@ export const logLevel = {
 } as const
 
 /**
- * How many files a run added, modified, and deleted, and how many lines it added and deleted across them.
- */
-export type FileChanges = {
-  added: number
-  modified: number
-  deleted: number
-  additions: number
-  deletions: number
-}
-
-/**
  * What a run did to one generated file.
  */
 export type FileStatus = 'added' | 'modified' | 'deleted'
 
 /**
- * One generated file a run added, modified, or deleted, with the lines it added and deleted.
+ * One generated file a run added, modified, or deleted.
  */
-export type FileChange = {
+export type ChangedFile = {
   path: string
   status: FileStatus
+}
+
+/**
+ * A changed file with the lines a run would add and delete. Only a run that writes nothing counts them: `--check`,
+ * `--dry-run`, and a dry run from Kubb Studio.
+ */
+export type FileChange = ChangedFile & {
   additions: number
   deletions: number
 }
 
 /**
- * One changed file as the plain summary prints it: the status, the path, and the line counts. Kubb Studio prints the
- * same rows.
+ * One changed file as the plain summary prints it: the status, the path, and the line counts when it has them. Kubb
+ * Studio prints the same rows.
  *
  * @example
  * `formatFileRow({ path: 'src/gen/pet.ts', status: 'modified', additions: 2, deletions: 1 }) // 'modified  src/gen/pet.ts  +2 -1'`
  */
-export function formatFileRow(file: FileChange): string {
-  return `${file.status.padEnd(8)}  ${file.path}  +${file.additions} -${file.deletions}`
+export function formatFileRow(file: ChangedFile | FileChange): string {
+  const row = `${file.status.padEnd(8)}  ${file.path}`
+
+  return 'additions' in file ? `${row}  +${file.additions} -${file.deletions}` : row
 }
 
 /**
@@ -81,26 +79,18 @@ export type GenerationResult = {
   /** Unchanged files that match only through `kubb-lock.json`, such as formatted files. */
   filesFromLockfile?: number
   /**
-   * Changes compared with the output before this run, when the host collected them.
-   * Line totals include added and deleted files.
+   * The files that differ from the output before this run, when the host compared them.
    */
-  fileChanges?: FileChanges
-  /**
-   * The files counted in `fileChanges`, when the host collected them. Unchanged files are left out.
-   */
-  changedFiles?: Array<FileChange>
+  changedFiles?: Array<ChangedFile | FileChange>
   /**
    * The result previews generation without writing output.
    */
   dryRun?: boolean
   /**
-   * Set by `kubb generate --check`. `changed` is `true` when the output on disk is out of date, and
-   * `files` lists what a run would change, with `path` relative to `config.root`.
+   * Set by `kubb generate --check`, which finds the output out of date when `changedFiles` holds a file.
    * `lockfile` says why formatted files cannot be compared: `missing`, or `disabled` by `--no-lockfile`.
    */
   check?: {
-    changed: boolean
-    files: Array<FileChange>
     lockfile?: 'missing' | 'disabled'
   }
   status: 'success' | 'failed'

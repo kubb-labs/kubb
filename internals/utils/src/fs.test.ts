@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, readdir, rm, symlink, writeFile } from 'node:fs/promise
 import os from 'node:os'
 import path from 'node:path'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, test, vi } from 'vitest'
-import { createRootPattern, emptyDir, isPathInside, isRealPathInside, listAllFiles, listFiles, read, readIfExists, toPosixPath, write, writeRaw } from './fs.ts'
+import { createRootPattern, emptyDir, isPathInside, isRealPathInside, listAllFiles, read, readIfExists, toPosixPath, write, writeRaw } from './fs.ts'
 
 const rwTestDir = path.join(os.tmpdir(), 'kubb-test-read-write')
 const rwFilePath = path.join(rwTestDir, 'helloWorld.js')
@@ -47,22 +47,6 @@ describe('read / write', () => {
   })
 })
 
-describe('listFiles', () => {
-  const directory = path.join(os.tmpdir(), 'kubb-test-list-files')
-  afterAll(async () => {
-    await rm(directory, { recursive: true, force: true })
-  })
-
-  test('returns relative file paths and excludes directories, hidden files, and symlinks', async () => {
-    await writeRaw(path.join(directory, 'nested', 'output.ts'), '')
-    await writeRaw(path.join(directory, '.hidden'), 'hidden')
-    await mkdir(path.join(directory, 'empty'))
-    await symlink(path.join(directory, 'nested', 'output.ts'), path.join(directory, 'link.ts'))
-    const files = await Array.fromAsync(listFiles(directory))
-    expect(files.toSorted()).toStrictEqual(['nested/output.ts'])
-  })
-})
-
 describe('listAllFiles', () => {
   let directory: string
 
@@ -74,9 +58,10 @@ describe('listAllFiles', () => {
     await rm(directory, { recursive: true, force: true })
   })
 
-  it('lists hidden files too, since output.clean deletes them', async () => {
+  it('lists hidden files too, since output.clean deletes them, and leaves out symlinks', async () => {
     await writeRaw(path.join(directory, 'gen', 'pet.ts'), 'export {}')
     await writeRaw(path.join(directory, 'gen', '.kubb', 'fetch.ts'), 'export {}')
+    await symlink(path.join(directory, 'gen', 'pet.ts'), path.join(directory, 'gen', 'link.ts'))
 
     expect((await listAllFiles(path.join(directory, 'gen'))).toSorted()).toStrictEqual(['.kubb/fetch.ts', 'pet.ts'])
   })

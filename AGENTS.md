@@ -44,11 +44,12 @@ When an extension's options change here, update its `docs/options.md` in the sam
 
 ## Kubb Studio
 
-`@kubb/studio` holds only the connection between Kubb Studio and a runner: `kubb studio`, MCP, and the Docker runner. That covers pairing, the socket and its wire types, the commands Studio calls on an agent, and the checks that must run where Kubb runs, such as permissions and output path limits.
+`@kubb/studio` holds only the connection between Kubb Studio and a runner: `kubb studio`, MCP, and the Docker runner. That covers the `kubb studio` commands, pairing, the socket and its wire types, the commands Studio calls on an agent, and the checks that must run where Kubb runs, such as permissions and output path limits.
 
 - Logic that turns what a runner sends into a Studio feature, such as diffs or code index lookups, belongs in [kubb-labs/platform](https://github.com/kubb-labs/platform). It ships with a Studio deploy and stays closed source.
 - The agent sends raw facts. Keep work on the agent only when it needs the user's machine: the config, the plugins, or the adapter.
-- CI builds live in `@kubb/build` (`packages/build`). Its `createBuild()` returns a build that generates, packs, and publishes, and brings the tsdown it packs with. `kubb studio build` loads it from the project. It is an optional peer of the CLI, so a project that publishes builds installs it.
+- The `kubb studio` commands live in `packages/studio/src/cli`. The CLI loads them from `@kubb/studio/cli` when someone runs `kubb studio`. Terminal output that other commands use too belongs in `@internals/shared/cli`.
+- CI builds live in `@kubb/build` (`packages/build`). Its `createBuild()` returns a build that generates, packs, and publishes, and brings the tsdown it packs with. `kubb studio build` loads it from the project, so a project that publishes builds installs it.
 - The Docker runner lives in `docker/runner/` and ships as `kubblabs/kubb-runner`. Its sample config starts with an empty plugin list.
 - The browser sandbox lives in `sandbox/`: the machine Studio restores in a tab with Unkernel. Its project also starts with an empty plugin list, and its runner lets Studio add extensions. [sandbox/README.md](sandbox/README.md) covers the build. `@kubb/sandbox` in `packages/sandbox` restores it in the page, from the folder of its own version. It calls `serveRunner` and `lineTransport` from `@kubb/studio`, so check `sandbox/project/runner.mjs` and `sandbox/client.mjs` when the runner API changes.
 - A stable release publishes the npm packages, the runner image, and the sandbox with the same Kubb version, in `release.yml`.

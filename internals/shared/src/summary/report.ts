@@ -1,6 +1,6 @@
 import { isAbsolute, relative, resolve } from 'node:path'
 import { Diagnostics } from '@kubb/core'
-import type { FileChange, GenerationResult } from './result.ts'
+import type { ChangedFile, FileChange, GenerationResult } from './result.ts'
 
 /**
  * One plugin's elapsed time, derived from a `performance` diagnostic.
@@ -39,12 +39,11 @@ export type Report = {
   filesUnchanged: number
   /** Unchanged files that match only through `kubb-lock.json`. */
   filesFromLockfile: number
-  fileChanges?: GenerationResult['fileChanges']
   /**
    * The added, modified, and deleted files, sorted by path, with `path` relative to `config.root`.
-   * Left out when the host did not count the changes, and with `--check`, which lists them in `check.files`.
+   * Left out when the host did not compare the output.
    */
-  files?: Array<FileChange>
+  files?: Array<ChangedFile | FileChange>
   dryRun?: boolean
   check?: GenerationResult['check']
   /**
@@ -65,7 +64,7 @@ export type Report = {
   timings: Array<ReportTiming>
 }
 
-function toReportFiles({ files, root }: { files: ReadonlyArray<FileChange>; root: string }): Array<FileChange> {
+function toReportFiles({ files, root }: { files: ReadonlyArray<ChangedFile | FileChange>; root: string }): Array<ChangedFile | FileChange> {
   return files.map((file) => ({ ...file, path: isAbsolute(file.path) ? relative(root, file.path) : file.path })).sort((a, b) => a.path.localeCompare(b.path))
 }
 
@@ -93,8 +92,7 @@ export function buildReport(result: GenerationResult): Report {
     filesCreated,
     filesUnchanged,
     filesFromLockfile,
-    fileChanges: result.fileChanges,
-    ...(result.changedFiles && !result.check ? { files: toReportFiles({ files: result.changedFiles, root: resolve(config.root ?? '.') }) } : {}),
+    ...(result.changedFiles ? { files: toReportFiles({ files: result.changedFiles, root: resolve(config.root ?? '.') }) } : {}),
     dryRun: result.dryRun,
     check: result.check,
     ...(result.versions ? { versions: result.versions } : {}),

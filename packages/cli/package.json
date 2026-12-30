@@ -68,7 +68,6 @@
     "@clack/prompts": "^1.9.1",
     "@gunshi/plugin-dryrun": "^0.37.3",
     "@kubb/core": "workspace:*",
-    "@napi-rs/keyring": "^2.1.3",
     "chokidar": "^6.0.1",
     "gunshi": "^0.37.3",
     "jiti": "^2.7.0",
@@ -82,19 +81,14 @@
     "@internals/shared": "workspace:*",
     "@internals/utils": "workspace:*",
     "@kubb/adapter-oas": "workspace:*",
-    "@kubb/build": "workspace:*",
     "@kubb/studio": "workspace:*"
   },
   "peerDependencies": {
     "@kubb/adapter-oas": "workspace:*",
-    "@kubb/build": "workspace:*",
     "@kubb/studio": "workspace:*"
   },
   "peerDependenciesMeta": {
     "@kubb/adapter-oas": {
-      "optional": true
-    },
-    "@kubb/build": {
       "optional": true
     },
     "@kubb/studio": {

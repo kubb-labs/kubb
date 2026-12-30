@@ -37,18 +37,18 @@
     { "file": "packages/unplugin-kubb/src/index.ts", "exports": ["unplugin", "default"] },
     // Each CLI command and runner file exports the same name by convention.
     { "file": "packages/cli/src/commands/**", "exports": ["command"] },
-    { "file": "packages/cli/src/runners/*/run.ts", "exports": ["run"] }
+    { "file": "packages/cli/src/runners/*/run.ts", "exports": ["run"] },
+    { "file": "packages/studio/src/cli/**", "exports": ["command", "runner"] }
   ],
   "workspaces": {
     "settings": {
       // The project's packages are installed with npm on the sandbox disk by build.sh, never here.
       "sandbox": { "ignoreDependencies": ["@kubb/studio", "kubb"] },
-      // `kubb studio build` loads @kubb/build at run time, from the project. The CLI imports only its types.
       // The bundled @internals/utils imports pretty-ms, which stays external in the build.
-      "packages/cli": { "ignoreDependencies": ["@kubb/build", "pretty-ms"] },
+      "packages/cli": { "ignoreDependencies": ["pretty-ms"] },
       "packages/core": { "ignoreDependencies": ["pretty-ms"] },
       // Tests stub these with vi.mock, so they are never installed here.
-      "packages/studio": { "ignoreDependencies": ["@kubb/plugin-react-query", "@kubb/plugin-ts", "@kubb/plugin-zod"] }
+      "packages/studio": { "ignoreDependencies": ["pretty-ms", "@kubb/plugin-react-query", "@kubb/plugin-ts", "@kubb/plugin-zod"] }
     }
   }
 }

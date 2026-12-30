@@ -11,11 +11,24 @@ import type { DiagnosticLocation } from './diagnostics.ts'
  *   file outside it is refused.
  * - `{ type: 'data' }`: raw string or parsed object provided inline. `root` is the folder that
  *   relative external `$ref`s in it resolve from.
+ *
+ * @example
+ * ```ts
+ * adapter.parse({ type: 'path', path: '/repo/openapi.yaml' })
+ * adapter.parse({ type: 'data', data: { openapi: '3.1.0' }, root: '/repo' })
+ * ```
  */
 export type AdapterSource = { type: 'path'; path: string; root?: string } | { type: 'data'; data: string | unknown; root?: string }
 
+/**
+ * What `adapter.parse` takes besides the source. `signal` stops it when the build is canceled.
+ */
 export type AdapterParseOptions = { signal?: AbortSignal }
 
+/**
+ * What `adapter.validate` takes besides the input. With `throwOnError`, it throws on a problem instead of reporting it.
+ * `root` is the folder a relative path in the input starts from.
+ */
 export type AdapterValidateOptions = { throwOnError?: boolean; root?: string }
 
 export type SourceRange = { start: number; end: number }
@@ -36,6 +49,11 @@ export type AdapterParseResult<TDocument = unknown> = {
  * - `TOptions`: user-facing options accepted by the adapter factory.
  * - `TResolvedOptions`: options after defaults are applied.
  * - `TDocument`: type of the parsed source document.
+ *
+ * @example
+ * ```ts
+ * type AdapterEvents = AdapterType<'events', { prefix?: string }, { prefix: string }, { asyncapi: string }>
+ * ```
  */
 export type AdapterType<TName extends string = string, TOptions extends object = object, TResolvedOptions extends object = TOptions, TDocument = unknown> = {
   name: TName

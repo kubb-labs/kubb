@@ -36,6 +36,11 @@ function groupedAccessor(name: string): string {
 
 /**
  * Static helpers for OpenAPI/Swagger paths: template syntax conversion, parameter extraction, and URL composition.
+ *
+ * @example
+ * ```ts
+ * Url.toPath('/pet/{petId}') // '/pet/:petId'
+ * ```
  */
 export class Url {
   /**

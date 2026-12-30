@@ -20,7 +20,20 @@ import {
 import { resolveOptions } from './resolveOptions.ts'
 import type { PluginType } from '../types.ts'
 
-/** Types a reusable resolver part, such as one namespace or a `file` rule, with `this` as the full resolver. */
+/**
+ * Types a reusable resolver part, such as one namespace or a `file` rule, with `this` as the full resolver.
+ *
+ * @example
+ * ```ts
+ * export const resolverHook = defineResolver({
+ *   hook: {
+ *     name(node: ast.OperationNode): string {
+ *       return this.name(`use ${node.operationId}`)
+ *     },
+ *   },
+ * })
+ * ```
+ */
 export function defineResolver<const T extends object>(part: T & ThisType<Resolver & T>): T {
   return part
 }
@@ -37,7 +50,15 @@ type NameNode = { name?: string; next: Map<string | undefined, NameNode> }
 
 const createNameNode = (): NameNode => ({ next: new Map() })
 
-/** Builds a nested file path from a dotted name. */
+/**
+ * Builds a nested file path from a dotted name.
+ *
+ * @example
+ * ```ts
+ * toFilePath('pet.petId') // 'pet/petId'
+ * toFilePath('pet.petId', casing.pascal) // 'pet/PetId'
+ * ```
+ */
 export function toFilePath(name: string, caseLast: (part: string) => string = camelCase): string {
   const parts = name.split(/\.(?=[a-zA-Z])/)
   return parts
@@ -65,7 +86,16 @@ function toBaseName({ name, extname }: Pick<ResolverFileParams, 'name' | 'extnam
   return `${toFilePath(name)}${extname}` as FileNode['baseName']
 }
 
-/** Base constraint for all plugin resolver objects. */
+/**
+ * Decides what a plugin's symbols and files are called. Build one with {@link createResolver}, and layer patches over it
+ * with `Resolver.merge`.
+ *
+ * @example
+ * ```ts
+ * const resolver = Resolver.merge(resolverExample, { name: (name) => casing.pascal(`api ${name}`) })
+ * resolver.name('pet') // 'ApiPet'
+ * ```
+ */
 export class Resolver {
   readonly pluginName: string
   /** The built-in machinery, untouched by `name`/`file` overrides and built once since the driver reads it per node. */
@@ -306,7 +336,7 @@ export class Resolver {
 
       if (source) lines.push(`* Source: ${source}`)
       if (title) lines.push(`* Title: ${title}`)
-      if (version) lines.push(`* OpenAPI spec version: ${version}`)
+      if (version) lines.push(`* Version: ${version}`)
     }
 
     return `${lines.join('\n')}\n*/\n`
@@ -334,7 +364,24 @@ export type ResolverOptions<T extends PluginType> = Omit<T['resolver'], keyof Re
   file?: ResolverFile
 } & ThisType<T['resolver']>
 
-/** Creates a plugin resolver, the object that decides what every generated symbol and file path is called. */
+/**
+ * Creates a plugin resolver, the object that decides what every generated symbol and file path is called.
+ *
+ * @example
+ * ```ts
+ * type ResolverExample = Resolver & { schema: { typeName(name: string): string } }
+ *
+ * export const resolverExample = createResolver<PluginType<'plugin-example', object, object, ResolverExample>>({
+ *   pluginName: 'plugin-example',
+ *   name: casing.pascal,
+ *   schema: {
+ *     typeName(name) {
+ *       return `${this.name(name)}Type`
+ *     },
+ *   },
+ * })
+ * ```
+ */
 export function createResolver<T extends PluginType>(options: ResolverOptions<T>): T['resolver'] {
   return new Resolver(options as unknown as ResolverBuildOptions) as T['resolver']
 }

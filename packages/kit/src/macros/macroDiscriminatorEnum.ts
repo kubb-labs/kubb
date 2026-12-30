@@ -11,6 +11,11 @@ export type MacroDiscriminatorEnumProps = {
 
 /**
  * Picks the enum primitive from the type of the first value.
+ *
+ * @example
+ * ```ts
+ * enumPrimitive([1, 2]) // 'number'
+ * ```
  */
 export function enumPrimitive(values: MacroDiscriminatorEnumProps['values']): 'string' | 'number' | 'boolean' {
   return typeof values[0] === 'number' ? 'number' : typeof values[0] === 'boolean' ? 'boolean' : 'string'

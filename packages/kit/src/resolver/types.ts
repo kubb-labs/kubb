@@ -29,7 +29,10 @@ export type ResolvePathOptions = ResolverPathParams & {
   group?: Group
 }
 
-/** The file request for `resolver.file` and `resolver.default.file`: the `name` and `extname` plus the optional `tag`/`path` that grouping keys off. */
+/**
+ * The file request for `resolver.file` and `resolver.default.file`: the `name` and `extname` plus the optional
+ * `tag`/`path` that grouping keys off.
+ */
 export type ResolverFileParams = {
   name: string
   extname: FileNode['extname']
@@ -39,7 +42,15 @@ export type ResolverFileParams = {
   path?: string
 }
 
-/** Options for `resolver.file` and `resolver.default.file`: the file request (`name`, `extname`, `tag`, `path`) plus where the output goes (`root`, `output`, `group`). */
+/**
+ * Options for `resolver.file` and `resolver.default.file`: the file request (`name`, `extname`, `tag`, `path`) plus where
+ * the output goes (`root`, `output`, `group`).
+ *
+ * @example
+ * ```ts
+ * ctx.resolver.file({ name: 'index', extname: '.ts', root: ctx.root, output: ctx.options.output })
+ * ```
+ */
 export type ResolveFileOptions = ResolverFileParams & {
   root: string
   output: Output
@@ -111,7 +122,16 @@ export type ResolverBuildOptions = {
   shared?: { path: string; schemas: Array<string> }
 }
 
-/** Reuse the declaration's key when resolving its references. */
+/**
+ * What {@link Resolver.resolveName} takes. Reuse the declaration's key when resolving its references.
+ *
+ * @example
+ * ```ts
+ * resolver.resolveName({ key: ['schema', 'Pet'], name: 'Pet' }) // 'Pet'
+ * resolver.resolveName({ key: ['schema', 'pet'], name: 'Pet' }) // 'Pet2'
+ * resolver.resolveName({ key: ['schema', 'Pet'], name: 'Pet' }) // 'Pet', the same declaration
+ * ```
+ */
 export type ResolveNameOptions = {
   key: string | ReadonlyArray<string | undefined>
   name: string
@@ -125,7 +145,19 @@ export type ResolveNameOptions = {
   scope?: 'name' | 'file'
 }
 
-/** Partial resolver fields accepted by `Resolver.merge` and the `resolver` that `setup` returns. Namespaces are partial, so a patch can replace one method and keep the rest. */
+/**
+ * Partial resolver fields accepted by `Resolver.merge` and the `resolver` that `setup` returns. Namespaces are partial, so
+ * a patch can replace one method and keep the rest.
+ *
+ * @example
+ * ```ts
+ * const patch: ResolverPatch = {
+ *   name(name) {
+ *     return `${this.default.name(name)}Schema`
+ *   },
+ * }
+ * ```
+ */
 export type ResolverPatch<T extends Resolver = Resolver> = {
   [K in keyof Omit<T, keyof Resolver>]?: T[K] extends (...args: Array<never>) => unknown ? T[K] : Partial<T[K]>
 } & {

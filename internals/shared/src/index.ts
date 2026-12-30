@@ -1,5 +1,6 @@
 export { MAX_BUILD_BYTES, type BranchBuildChanges, type BuildChanges, type BuildUploadMetadata, type PublishedBuild } from './build.ts'
 export { configFileCandidates, findConfigFile, getConfigFolder, loadConfigFile } from './config.ts'
+export { loadConfigs } from './loadConfigs.ts'
 export {
   BUNDLED_PACKAGES,
   CONFIG_EXTENSIONS,
@@ -38,16 +39,7 @@ export {
   type OptionValue,
   type PluginView,
 } from './editor/types.ts'
-export {
-  type ChangeTally,
-  createFileChangeTracker,
-  type FileChangeTracker,
-  fingerprintFile,
-  forEachChangedFile,
-  outputReader,
-  tallyChanges,
-  type TrackedGeneration,
-} from './fileChanges.ts'
+export { createFileChangeTracker, diffWithDisk, type FileChangeTracker, type OutputChanges, type TrackedGeneration } from './fileChanges.ts'
 export { generationFailure, hashOf } from './generation.ts'
 export { toGenerationResult } from './generationResult.ts'
 export { type FileChange, formatFileRow, type GenerationResult, logLevel, type Versions } from './summary/result.ts'

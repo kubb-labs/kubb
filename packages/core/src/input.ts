@@ -19,16 +19,17 @@ export type InputKind = 'file' | 'url' | 'git' | 'inline' | 'object'
 /**
  * Classifies an `input` value so callers branch on it once instead of repeating the checks.
  *
- * A non-string is a parsed spec (`object`). A string is `inline` when it holds OpenAPI content,
- * meaning it starts with `{` or `[`, spans multiple lines, or opens with a YAML `openapi:` or
- * `swagger:` key. Otherwise a string is `git` when it starts with `git+`, a `url` when it parses as
+ * A non-string is a parsed spec (`object`). A string is `inline` when it holds the spec itself,
+ * meaning it starts with `{` or `[`, spans multiple lines, or opens with a YAML key such as
+ * `openapi: 3.1.0`. Otherwise a string is `git` when it starts with `git+`, a `url` when it parses as
  * one, or a `file` path.
  */
 export function getInputKind(input: NonNullable<Input>): InputKind {
   if (typeof input !== 'string') return 'object'
 
   const trimmed = input.trimStart()
-  const isInline = trimmed.startsWith('{') || trimmed.startsWith('[') || input.includes('\n') || /^(openapi|swagger)\s*:/i.test(trimmed)
+  // A space after the colon tells a YAML key from a URL scheme and a Windows drive.
+  const isInline = trimmed.startsWith('{') || trimmed.startsWith('[') || input.includes('\n') || /^[\w-]+\s*:(\s|$)/.test(trimmed)
   if (isInline) return 'inline'
   if (gitInputRegExp.test(input)) return 'git'
 

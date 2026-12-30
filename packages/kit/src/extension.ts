@@ -16,6 +16,14 @@ const define = coreDefineExtension as (definition: unknown) => unknown
 
 /**
  * The setup context of a plugin defined with kit's `defineExtension`.
+ *
+ * @example
+ * ```ts
+ * setup(options, ctx: KitSetupContext) {
+ *   const hasTypes = ctx.config.plugins.some((plugin) => plugin.name === 'plugin-ts')
+ *   return { options, templates: [hasTypes && typedClient] }
+ * }
+ * ```
  */
 export type KitSetupContext<TFactory extends PluginType = PluginType> = KubbPluginSetupContext<TFactory>
 
@@ -54,6 +62,31 @@ function defineAdapter(definition: AdapterDefinition): AdapterFactory {
  *
  * For `kind: 'adapter'`, `setup` returns only `{ options }`, and the adapter takes `match` and `parse`. Kit
  * reads the spec, and every adapter gets a `macros` option. Adapters are experimental and can change in a minor release.
+ *
+ * @example A plugin
+ * ```ts
+ * export const pluginExample = defineExtension({
+ *   kind: 'plugin',
+ *   meta: { name: 'plugin-example', version: '1.0.0' },
+ *   setup: (options: { path?: string }) => ({
+ *     options: { output: { path: options.path ?? 'example' } },
+ *     templates: [schemaTemplate],
+ *   }),
+ * })
+ * ```
+ *
+ * @example An adapter
+ * ```ts
+ * export const adapterEvents = defineExtension({
+ *   kind: 'adapter',
+ *   meta: { name: 'events' },
+ *   match: (value) => 'asyncapi' in value,
+ *   parse({ document }) {
+ *     const messages = document.entries('#/components/messages')
+ *     return { schemas: messages.map(({ key, pointer }) => ast.factory.createSchema({ type: 'object', name: key, pointer })) }
+ *   },
+ * })
+ * ```
  */
 export const defineExtension = ((definition: { kind: string } & Partial<KitPluginDefinition>) => {
   if (definition.kind === 'adapter') return defineAdapter(definition as unknown as AdapterDefinition)

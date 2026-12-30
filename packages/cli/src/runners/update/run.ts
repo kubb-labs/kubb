@@ -2,15 +2,11 @@ import process from 'node:process'
 import { styleText } from 'node:util'
 import * as clack from '@clack/prompts'
 import { RUNTIME_LIBRARIES_MISSING } from '@internals/shared'
-import { getErrorMessage, pascalCase } from '@internals/utils'
+import { exitCode, exitCodeOf, formatTable, isInteractiveRun, logBlock, logError, logIntro, logStep, logWarn, withSpinner } from '@internals/shared/cli'
+import { getErrorMessage, pascalCase, pluralize } from '@internals/utils'
 import { readInstalledPackages } from '@kubb/core'
 import type { RegistryEntry } from '@kubb/core'
-import { pluralize } from '../../ui/text.ts'
-import { isInteractiveRun, logIntro } from '../../ui/intro.ts'
-import { logBlock, logError, logStep, logWarn } from '../../ui/log.ts'
-import { withSpinner } from '../../ui/spinner.ts'
 import { createSummary } from '../../ui/summary.ts'
-import { formatTable } from '../../ui/table.ts'
 import {
   bumpOf,
   byShortId,
@@ -22,7 +18,6 @@ import {
   toRegistryId,
   toShortId,
 } from '../../utils/registry.ts'
-import { exitCode, exitCodeOf } from '../../utils/exitCode.ts'
 import { createInstaller } from '../../packageManager/installer.ts'
 import { createPackageManager } from '../../packageManager/packageManager.ts'
 import { installRuntimeDependencies, missingRuntimeDependencies, toRuntimeSpecs } from '../runtimeDependencies.ts'
