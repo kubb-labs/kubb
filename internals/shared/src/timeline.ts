@@ -1,4 +1,4 @@
-import type { KubbEventPayloads, KubbEventType } from './kubbEvents.ts'
+import type { KubbEventPayloads, KubbEventType } from '@kubb/core'
 
 /**
  * A step of one run. The list is open: a runner can send a step this timeline has no label for.

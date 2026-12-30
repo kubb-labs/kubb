@@ -245,6 +245,13 @@ export function toPosixPath(filePath: string): string {
 }
 
 /**
+ * A generated file's path relative to `root`, with forward slashes. Events, Studio generations, and CI builds name files by it.
+ */
+export function relativeStoragePath({ root, filePath }: { root: string; filePath: string }): string {
+  return toPosixPath(isAbsolute(filePath) ? relative(resolve(root), filePath) : filePath)
+}
+
+/**
  * Resolves to `true` when `path` is `parent` itself or nested inside it. Both sides are resolved
  * to absolute paths first, so relative and `..`-containing inputs compare correctly.
  *

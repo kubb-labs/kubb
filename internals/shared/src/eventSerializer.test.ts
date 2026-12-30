@@ -1,7 +1,7 @@
 import path from 'node:path'
 import type { Config, KubbHooks } from '@kubb/core'
 import { describe, expect, it } from 'vitest'
-import { createEventSerializer, createRootPattern } from './eventSerializer.ts'
+import { createEventSerializer } from './eventSerializer.ts'
 
 const root = path.resolve('/projects/app')
 const config = { root, name: 'petStore', input: './petStore.yaml', plugins: [] } as unknown as Config
@@ -133,14 +133,6 @@ describe('createEventSerializer', () => {
     expect(serializer.toEvent({ type: 'kubb:info', args: [{ message: 'See https://kubb.dev/docs' }] })).toMatchObject({
       data: { message: 'See https://kubb.dev/docs' },
     })
-  })
-
-  it('matches a Windows root with either separator and in any letter case', () => {
-    const pattern = createRootPattern({ root: 'C:\\proj\\app', pathApi: path.win32 })
-
-    expect('C:\\proj\\app\\src c:/proj/app/gen C:\\proj\\application'.replace(pattern!, (_match, separator?: string) => (separator ? '' : '.'))).toBe(
-      'src gen C:\\proj\\application',
-    )
   })
 
   it('sends an absolute file input relative to the project root', () => {

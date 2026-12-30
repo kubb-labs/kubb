@@ -1,41 +1,3 @@
-import type { KubbHooks } from '@kubb/core'
-
-/**
- * The Kubb hooks a run publishes. The core registry remains extensible.
- * Adding a core hook does not publish it until it is listed here and converted in `eventSerializer.ts`.
- */
-export const generationHookTypes = [
-  'kubb:plugin:start',
-  'kubb:plugin:end',
-  'kubb:build:start',
-  'kubb:build:end',
-  'kubb:files:processing:start',
-  'kubb:files:processing:update',
-  'kubb:files:processing:end',
-  'kubb:info',
-  'kubb:success',
-  'kubb:warn',
-  'kubb:error',
-  'kubb:diagnostic',
-  'kubb:generation:start',
-  'kubb:generation:end',
-  'kubb:generation:summary',
-  'kubb:format:start',
-  'kubb:format:end',
-  'kubb:lint:start',
-  'kubb:lint:end',
-  'kubb:commands:start',
-  'kubb:commands:end',
-  'kubb:command:start',
-  'kubb:command:line',
-  'kubb:command:end',
-] as const satisfies ReadonlyArray<keyof KubbHooks>
-
-/**
- * One of the hooks {@link generationHookTypes} publishes.
- */
-export type GenerationHookType = (typeof generationHookTypes)[number]
-
 /**
  * A step a run reports on. The result is not one: `kubb:result` ends the run. The list is open, so a reader shows a
  * step it does not know under the `label` the step sends.
@@ -54,46 +16,33 @@ export type KubbCommand = 'generate' | 'validate' | 'add' | 'remove' | 'update' 
 export type KubbActionKind = 'plugin' | 'command' | (string & {})
 
 /**
- * The event names a run sends. A step or an action says which one it is about in its payload, so a new step needs no
- * new name.
- */
-export const kubbEventTypes = [
-  'kubb:start',
-  'kubb:step:start',
-  'kubb:step:progress',
-  'kubb:step:end',
-  'kubb:action:start',
-  'kubb:action:output',
-  'kubb:action:end',
-  'kubb:message',
-  'kubb:diagnostic',
-  'kubb:result',
-] as const
-
-/**
- * One of the event names in {@link kubbEventTypes}.
- */
-export type KubbEventType = (typeof kubbEventTypes)[number]
-
-/**
- * The JSON-safe payload of each event in {@link kubbEventTypes}: one object per event.
+ * The JSON-safe payload of each event a run sends: one object per event. A step or an action says which one it is
+ * about in its payload, so a new step needs no new name.
  */
 export type KubbEventPayloads = {
   /**
    * A run of `command` started. `plugins` counts the plugins a generation runs, and `kubbVersion` is the Kubb version
    * of the runner. `capabilities` names what the runner supports beside these events. It is an open list: skip a
-   * value you do not know.
+   * value you do not know. `protocol` is the version of this event format. A Kubb 5 runner leaves it out.
    */
-  'kubb:start': { command: KubbCommand; name?: string; plugins?: number; kubbVersion?: string; capabilities?: Array<string> }
+  'kubb:start': { command: KubbCommand; name?: string; plugins?: number; kubbVersion?: string; capabilities?: Array<string>; protocol?: number }
   /**
    * `label` is the heading of a step the reader has no label of its own for. `total` counts what the step works
    * through, such as the files to write.
    */
   'kubb:step:start': { step: KubbStep; label?: string; total?: number }
   /**
-   * How far a running step is. `items` names what it just finished, such as the files it wrote.
+   * How far a running step is. `items` names what it just finished, such as the files it wrote. `nodes` counts the
+   * schemas and operations that every plugin visited, which the plugins step reports in place of `completed` and
+   * `total`: those count plugins.
    */
-  'kubb:step:progress': { step: KubbStep; completed?: number; total?: number; items?: Array<string> }
+  'kubb:step:progress': {
+    step: KubbStep
+    completed?: number
+    total?: number
+    items?: Array<string>
+    nodes?: { completed: number; total: number }
+  }
   /**
    * A step ended. The parse step carries what it read, the plugins step the files it built, and the files step how
    * many it wrote and left unchanged.
@@ -183,12 +132,27 @@ export type KubbEventPayloads = {
 }
 
 /**
+ * One of the event names a run sends.
+ */
+export type KubbEventType = keyof KubbEventPayloads
+
+/**
  * A Kubb event before it gets its envelope: the name and the payload.
  */
 export type SerializedEvent = { [TType in KubbEventType]: { type: TType; data: KubbEventPayloads[TType] } }[KubbEventType]
 
 /**
- * The envelope around one event: the run it belongs to and when it happened. Cap'n Web streams preserve the order the runner emitted them in, so the
- * receiver replays a run by reading the stream straight through.
+ * The envelope around one event: the run it belongs to, when it happened, and `seq`, its place in the run from 0. A gap
+ * in `seq` is an event a full queue dropped. A Kubb 5 runner sends no `seq`.
  */
-export type KubbEvent = SerializedEvent & { run: { id: string }; timestamp: number }
+export type KubbEvent = SerializedEvent & { seq?: number; run: { id: string }; timestamp: number }
+
+/**
+ * Whether a full queue may drop `event`: a progress update, or a message of level `info` or `success`. Every other
+ * event has to arrive.
+ */
+export function isLossy({ type, data }: SerializedEvent): boolean {
+  if (type === 'kubb:step:progress') return true
+
+  return type === 'kubb:message' && (data.level === 'info' || data.level === 'success')
+}

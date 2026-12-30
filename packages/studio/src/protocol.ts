@@ -1,7 +1,7 @@
 import type { ValueOf } from '@internals/utils'
 import type { InputNode } from '@kubb/ast'
-import type { FileChange } from '@kubb/core'
-import type { ConfigEdit, ConfigEditOutcome, ConfigFileView, ConfigRef, ExtensionEntry, KubbEvent, PublishedBuild } from '@internals/shared'
+import type { FileChange, KubbEvent, KubbEventType } from '@kubb/core'
+import type { ConfigEdit, ConfigEditOutcome, ConfigFileView, ConfigRef, ExtensionEntry, PublishedBuild } from '@internals/shared'
 
 // The CI build upload `@kubb/build` sends. Shared with it, so the wire types stay importable from here.
 export { MAX_BUILD_BYTES, type BranchBuildChanges, type BuildChanges, type BuildUploadMetadata, type PublishedBuild } from '@internals/shared'
@@ -57,8 +57,25 @@ export type JSONKubbConfig = {
   config?: ConfigRef
 }
 
-export { createTimeline, kubbEventTypes } from '@internals/shared'
-export type { KubbEvent, KubbEventPayloads, KubbEventType, KubbActionKind, KubbCommand, KubbStep, Step, StepKey, StepLine, Timeline } from '@internals/shared'
+/**
+ * The event names a run sends, listed here so a browser reads them without loading `@kubb/core`.
+ */
+export const kubbEventTypes = [
+  'kubb:start',
+  'kubb:step:start',
+  'kubb:step:progress',
+  'kubb:step:end',
+  'kubb:action:start',
+  'kubb:action:output',
+  'kubb:action:end',
+  'kubb:message',
+  'kubb:diagnostic',
+  'kubb:result',
+] as const satisfies Array<KubbEventType>
+
+export { createTimeline } from '@internals/shared'
+export type { KubbActionKind, KubbCommand, KubbEvent, KubbEventPayloads, KubbEventType, KubbStep } from '@kubb/core'
+export type { Step, StepKey, StepLine, Timeline } from '@internals/shared'
 
 /**
  * Asks the runner to run one generation. `run.id` tags every event the run emits so a caller

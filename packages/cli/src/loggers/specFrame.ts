@@ -1,7 +1,6 @@
 import { relative } from 'node:path'
 import { styleText } from 'node:util'
-import { read } from '@internals/utils'
-import { positionInSpec } from '@internals/shared'
+import { positionInSpec, read } from '@internals/utils'
 import type { Adapter, Diagnostic, DiagnosticLocation, DiagnosticPosition, ProblemDiagnostic } from '@kubb/core'
 import { Diagnostics, getInputKind } from '@kubb/core'
 

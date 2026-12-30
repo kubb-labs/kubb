@@ -1,7 +1,7 @@
 import { styleText } from 'node:util'
 import type { SummaryRenderer } from '@kubb/core'
 import type { LogStatus } from '../types.ts'
-import { getInputPath } from '@internals/shared'
+import { getInputPath } from '@internals/utils'
 import type { CommandOutput } from './commandOutput.ts'
 import type { LoggerContext } from './context.ts'
 import type { Printer } from './printer.ts'

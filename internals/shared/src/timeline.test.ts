@@ -1,12 +1,11 @@
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { Hookable, runOutputPasses } from '@kubb/core'
+import { Hookable, type KubbEventPayloads, type KubbEventType, runOutputPasses } from '@kubb/core'
 import type { Config, KubbHooks } from '@kubb/core'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createEventSerializer } from './eventSerializer.ts'
-import { generationHookTypes } from './kubbEvents.ts'
-import type { KubbEventPayloads, KubbEventType } from './kubbEvents.ts'
+import { generationHookTypes } from './eventSerializer.ts'
 import { createTimeline } from './timeline.ts'
 
 type TimelineEvent = Parameters<ReturnType<typeof createTimeline>['push']>[0]

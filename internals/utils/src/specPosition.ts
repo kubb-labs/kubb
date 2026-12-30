@@ -1,5 +1,10 @@
-import { lineStarts, memo, toPosition } from '@internals/utils'
-import type { Adapter, Config, DiagnosticLocation } from '@kubb/core'
+import { isRecord } from './isRecord.ts'
+import { memo } from './promise.ts'
+import { lineStarts, toPosition } from './text.ts'
+
+type Locator<TLocation> = {
+  locate?: (source: string, location: TLocation) => { start: number; end: number } | undefined
+}
 
 // Diagnostics of one run share a source, so its line starts are indexed once. Splitting a large
 // spec per diagnostic made code frames the slowest part of a run.
@@ -12,14 +17,14 @@ const startsBySource = memo.create<string, Array<number>>({ max: 1 })
  * @example
  * `const position = positionInSpec({ adapter: config.adapter, source, location: diagnostic.location })`
  */
-export function positionInSpec({
+export function positionInSpec<TLocation>({
   adapter,
   source,
   location,
 }: {
-  adapter: Adapter
+  adapter: Locator<TLocation>
   source: string
-  location: DiagnosticLocation
+  location: TLocation
 }): { line: number; column: number; length: number; starts: Array<number> } | undefined {
   try {
     const range = adapter.locate?.(source, location)
@@ -38,8 +43,7 @@ export function positionInSpec({
  * @example
  * `getInputPath({ input: './openapi.yaml' }) // './openapi.yaml'`
  */
-export function getInputPath(config: Pick<Config, 'input'>): string | undefined {
-  const { input } = config
+export function getInputPath({ input }: { input?: unknown }): string | undefined {
   if (typeof input === 'string') return input
-  return typeof input?.path === 'string' ? input.path : undefined
+  return isRecord(input) && typeof input.path === 'string' ? input.path : undefined
 }

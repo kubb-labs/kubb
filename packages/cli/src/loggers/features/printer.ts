@@ -1,12 +1,11 @@
 import { relative, resolve } from 'node:path'
 import process from 'node:process'
 import { styleText } from 'node:util'
-import { read } from '@internals/utils'
+import { getInputPath, read } from '@internals/utils'
 import type { Adapter, Config, Diagnostic, DiagnosticFormatOptions, ProblemDiagnostic } from '@kubb/core'
 import { Diagnostics, getInputKind, logLevel as logLevelMap } from '@kubb/core'
 import { pluralize } from '../../ui/text.ts'
 import { locateInSpec } from '../specFrame.ts'
-import { getInputPath } from '@internals/shared'
 import type { LoggerContext } from './context.ts'
 import type { Spinner } from './spinner.ts'
 

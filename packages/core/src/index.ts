@@ -11,6 +11,8 @@ export type { LockfileOptions } from './lockfile.ts'
 export { kubbStorage, resolveKubbDir } from './kubbStorage.ts'
 
 export { Hookable } from './hookable.ts'
+export { isLossy } from './kubbEvents.ts'
+export type { KubbActionKind, KubbCommand, KubbEvent, KubbEventPayloads, KubbEventType, KubbStep, SerializedEvent } from './kubbEvents.ts'
 export { runCommand, type CommandResult, type RunCommandOptions } from './output/runCommand.ts'
 export { runOutputPasses, type RunOutputPassesOptions } from './output/runOutputPasses.ts'
 

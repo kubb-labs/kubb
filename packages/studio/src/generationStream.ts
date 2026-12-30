@@ -1,6 +1,6 @@
 import path from 'node:path'
-import { createEventSerializer, type EventSerializer, type GenerationHookType, generationHookTypes, getInputPath, positionInSpec } from '@internals/shared'
-import { read } from '@internals/utils'
+import { createEventSerializer, type EventSerializer, type GenerationHookType, generationHookTypes } from '@internals/shared'
+import { getInputPath, positionInSpec, read } from '@internals/utils'
 import { type Adapter, type Config, type Diagnostic, type DiagnosticPosition, getInputKind, type Hookable, type KubbHooks } from '@kubb/core'
 import { version as kubbVersion } from '../package.json'
 import type { KubbEvent } from './protocol.ts'

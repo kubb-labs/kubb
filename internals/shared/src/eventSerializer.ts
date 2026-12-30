@@ -1,11 +1,44 @@
 import path from 'node:path'
 import { stripVTControlCharacters } from 'node:util'
-import { redactUrls } from '@internals/utils'
+import { createRootPattern, getInputPath, redactUrls, relativeStoragePath } from '@internals/utils'
 import { Diagnostics, getInputKind } from '@kubb/core'
-import type { Config, Diagnostic, DiagnosticPosition, KubbHooks } from '@kubb/core'
-import type { GenerationHookType, KubbStep, SerializedEvent } from './kubbEvents.ts'
-import { relativeStoragePath } from './generation.ts'
-import { getInputPath } from './specPosition.ts'
+import type { Config, Diagnostic, DiagnosticPosition, KubbHooks, KubbStep, SerializedEvent } from '@kubb/core'
+
+/**
+ * The Kubb hooks a run publishes. The core registry remains extensible.
+ * Adding a core hook does not publish it until it is listed here and converted in `eventSerializer.ts`.
+ */
+export const generationHookTypes = [
+  'kubb:plugin:start',
+  'kubb:plugin:end',
+  'kubb:build:start',
+  'kubb:build:end',
+  'kubb:files:processing:start',
+  'kubb:files:processing:update',
+  'kubb:files:processing:end',
+  'kubb:info',
+  'kubb:success',
+  'kubb:warn',
+  'kubb:error',
+  'kubb:diagnostic',
+  'kubb:generation:start',
+  'kubb:generation:end',
+  'kubb:generation:summary',
+  'kubb:format:start',
+  'kubb:format:end',
+  'kubb:lint:start',
+  'kubb:lint:end',
+  'kubb:commands:start',
+  'kubb:commands:end',
+  'kubb:command:start',
+  'kubb:command:line',
+  'kubb:command:end',
+] as const satisfies ReadonlyArray<keyof KubbHooks>
+
+/**
+ * One of the hooks {@link generationHookTypes} publishes.
+ */
+export type GenerationHookType = (typeof generationHookTypes)[number]
 
 // One converter per published hook. A hook without one fails to compile. `null` sends no event for a hook that says
 // nothing the other events do not.
@@ -35,16 +68,6 @@ export type EventSerializerOptions = {
   capabilities?: Array<string>
 }
 
-export type RootPatternOptions = {
-  root: string
-  /**
-   * The path functions to read `root` with, such as `path.win32` for a Windows root.
-   *
-   * @default path
-   */
-  pathApi?: Pick<typeof path, 'parse' | 'sep'>
-}
-
 // The config's input as a log shows it: a file path as written, or a URL without its query. `undefined` for inline data.
 function formatInput(config: Config): string | undefined {
   const input = getInputPath(config)
@@ -57,23 +80,6 @@ function formatInput(config: Config): string | undefined {
   const { origin, pathname } = new URL(input)
 
   return `${origin}${pathname}`
-}
-
-/**
- * The pattern that finds the project root in a text, or `undefined` for a filesystem root, which would match every
- * separator. The root matches only as a whole path, so `/srv/app` leaves `/srv/application` and `/home/srv/app` alone.
- * A Windows root also matches with forward slashes and in another letter case, as tools print it. The capture group
- * holds the separator after the root, if there is one.
- */
-export function createRootPattern({ root, pathApi = path }: RootPatternOptions): RegExp | undefined {
-  if (pathApi.parse(root).root === root) return undefined
-
-  const windows = pathApi.sep === '\\'
-  const escaped = root.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-  const source = windows ? escaped.replaceAll('\\\\', '[\\\\/]') : escaped
-
-  // A dot after the root only blocks the match before a name, so the period that ends a sentence does not.
-  return new RegExp(`(?<![\\w.-])${source}(?:([\\\\/])|(?![\\w-]|\\.\\w))`, windows ? 'gi' : 'g')
 }
 
 function createConverters({ debug = false, diagnosticPositions, kubbVersion, capabilities = [] }: EventSerializerOptions): Converters {
