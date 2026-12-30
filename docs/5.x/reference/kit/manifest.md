@@ -181,6 +181,8 @@ Each entry is a Studio form field editing the value at `path` in the factory's o
 | `type`        | `'select' \| 'boolean' \| 'text' \| 'number' \| 'list'` | Yes               | The field type.                                                                                        |
 | `description` | `string`                                                | No                | Help text below the field.                                                                             |
 | `default`     | any JSON value                                          | No                | Runtime default, shown when unset. Studio never writes a value equal to it.                            |
+| `placeholder` | `string`                                                | No                | An example shown in an empty `text`, `number`, or `list` field. Defaults to the label.                 |
+| `multiline`   | `boolean`                                               | No, for `text`    | `true` for a value that can span several lines, such as a file banner.                                 |
 | `choices`     | `Array<{ label?: string; value: JSONValue }>`           | For `select`      | At least one. `null` leaves the option unset. A `default` must equal one.                              |
 | `trueValue`   | any JSON value                                          | No, for `boolean` | Written for `true`. Defaults to `true`.                                                                |
 | `falseValue`  | any JSON value                                          | No, for `boolean` | Written for `false`. Defaults to `false`.                                                              |

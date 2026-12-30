@@ -39,6 +39,12 @@ describe('isExtensionManifest', () => {
     expect(isExtensionManifest({ ...manifest, provides: [{ name: 'types', when: { inferred: true } }], requires: ['types'] })).toBe(true)
   })
 
+  it('accepts a placeholder and a multi-line text option', () => {
+    const option = { key: 'banner', path: ['output', 'banner'], label: 'Banner', type: 'text', placeholder: '/* eslint-disable */', multiline: true }
+
+    expect(isExtensionManifest({ ...manifest, options: [option] })).toBe(true)
+  })
+
   it('accepts runtime dependencies with semver ranges', () => {
     expect(
       isExtensionManifest({
@@ -64,6 +70,8 @@ describe('isExtensionManifest', () => {
     ['an icon that is not an HTTPS URL', { ...manifest, icon: { light: 'http://kubb.dev/icon.svg' } }],
     ['an option path that reaches a prototype', { ...manifest, options: [{ ...select, path: ['__proto__', 'polluted'] }] }],
     ['a choice without a value', { ...manifest, options: [{ ...select, choices: [{ label: 'Named' }] }] }],
+    ['a placeholder that is not a string', { ...manifest, options: [{ ...select, placeholder: 1 }] }],
+    ['a multiline that is not a boolean', { ...manifest, options: [{ ...select, multiline: 'yes' }] }],
     ['an option that fails manifestProblems', { ...manifest, options: [select, select] }],
   ])('rejects %s', (_label, value) => {
     expect(isExtensionManifest(value)).toBe(false)
