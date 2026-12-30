@@ -9,6 +9,14 @@ outline: 2
 
 # Changelog
 
+## v5.45.4 — Dec 30, 2026
+
+### @kubb/adapter-oas
+
+#### Bug Fixes
+
+- Follow a `$ref` that points at another `$ref`. Before, a parameter, request body, response, header or path item behind such an alias was left out of the generated code without a message. ([#5149](https://github.com/kubb-labs/kubb/pull/5149))
+
 ## v5.45.3 — Dec 29, 2026
 
 ### @kubb/core
