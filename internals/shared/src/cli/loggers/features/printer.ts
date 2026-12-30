@@ -76,8 +76,8 @@ export class Printer {
   }
 
   #warn(message: string): void {
-    const { logLevel, human, writer, text } = this.#ctx
-    if (logLevel < logLevelMap.warn) return
+    const { silent, human, writer, text } = this.#ctx
+    if (silent) return
 
     const formatted = text(`${styleText('yellow', '⚠')} ${message}`)
     if (!human && this.state.holding) {

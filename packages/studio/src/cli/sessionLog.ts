@@ -1,5 +1,4 @@
 import { styleText } from 'node:util'
-import { logLevel as logLevelMap } from '@internals/shared'
 import { clock, installSummary, type LoggerContext, type Spinner, type Summary, type SummaryOptions } from '@internals/shared/cli'
 import { formatMs, pluralize } from '@internals/utils'
 import { eventName, type KubbEvent } from '@kubb/core'
@@ -78,12 +77,12 @@ class SessionLog {
       this.#fail(data)
       return
     }
-    if (this.#ctx.logLevel >= logLevelMap.warn) this.#warn(data)
+    if (!this.#ctx.silent) this.#warn(data)
   }
 
   #disconnected({ code, reason, retryDelayMs }: EventData<'studio:disconnected'>): void {
-    const { logLevel, writer, text } = this.#ctx
-    if (logLevel < logLevelMap.warn) return
+    const { silent, writer, text } = this.#ctx
+    if (silent) return
 
     this.#spinner.stop()
     if (code === RunnerCloseCode.SUPERSEDED) {

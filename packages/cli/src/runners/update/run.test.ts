@@ -123,7 +123,7 @@ describe('kubb update', () => {
     expect(printed).toContain('Extensions updated; runtime libraries missing')
     expect(printed).toContain('Packages  1 installed with npm')
     expect(printed).toContain("Add zod@^4.0.0 to your app's dependencies.")
-    expect(process.exitCode).toBe(1)
+    expect(process.exitCode).toBe(3)
   })
 
   it('names the skipped id instead of the runtime libraries when both fail, so Studio reports a failed update', async () => {

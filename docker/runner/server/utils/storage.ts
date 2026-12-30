@@ -18,6 +18,10 @@ export type Credentials = {
    */
   issuedAt?: string
   /**
+   * When this token expires. Absent for a token without an expiry, which is refreshed daily.
+   */
+  expiresAt?: string
+  /**
    * The runner key made at pairing, which signs the connect challenge and every refresh. Absent for
    * a credential paired before keys existed, which Studio does not ask to sign.
    */

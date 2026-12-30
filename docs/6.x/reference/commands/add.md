@@ -79,7 +79,7 @@ Some plugins generate code that imports a library, such as `zod`, and list it in
 
 - A library the project already lists keeps its version. Kubb warns when it is outside the plugin's range.
 - When two plugins list one library, the narrower range wins, such as `^4.2.0` over `^4.0.0`. Partly overlapping ranges install what both allow. Without overlap, the plugin you asked for wins, with a warning.
-- When the library install fails, `kubb add` still configures the plugins, warns, and exits with code 1. The summary names the libraries to add by hand, as with `--no-install`.
+- When the library install fails, `kubb add` still configures the plugins, warns, and exits with code 3. The summary names the libraries to add by hand, as with `--no-install`.
 
 ## Config changes {#add-config}
 
@@ -100,6 +100,7 @@ An extension already in its array is left alone.
 | `0`  | The extensions are added, or a prompt was canceled.                                                                                                                                                |
 | `1`  | An id is not in the registry, the registry is unreadable, the extension does not support the Kubb or Node.js version, no config is found for a plugin, an install fails, or the config edit fails. |
 | `2`  | An id is not `owner/slug` or `slug` (nothing is added), no id is passed with `--yes` or outside a terminal, or a flag is unknown.                                                                  |
+| `3`  | The extensions are added, but a runtime library did not install.                                                                                                                                   |
 
 With several ids, a failing id sets the exit code, and later ids still run.
 

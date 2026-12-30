@@ -50,11 +50,12 @@ An extension is outdated when it is older than the pinned version, or listed in 
 
 ## Exit codes {#exit-codes}
 
-| Code | When                                                                                                                                                                                   |
-| ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `0`  | The updates are installed, nothing is outdated, or a prompt was canceled, even when the generation afterward fails.                                                                    |
-| `1`  | An id is not installed (other ids still update), a named update is incompatible, the registry is unreadable, or the install fails. A failed runtime library install keeps the updates. |
-| `2`  | An id is not `owner/slug` or `slug` (nothing updates), or a flag is unknown.                                                                                                           |
+| Code | When                                                                                                                               |
+| ---- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `0`  | The updates are installed, nothing is outdated, or a prompt was canceled, even when the generation afterward fails.                |
+| `1`  | An id is not installed (other ids still update), a named update is incompatible, the registry is unreadable, or the install fails. |
+| `2`  | An id is not `owner/slug` or `slug` (nothing updates), or a flag is unknown.                                                       |
+| `3`  | The updates are installed, but a runtime library did not install.                                                                  |
 
 ## Less common cases {#less-common-cases}
 

@@ -12,13 +12,12 @@ export {
   PairingDeniedError,
   PairingExpiredError,
   redeemPairingCode,
-  renewRunnerToken,
   type PairingCodeErrorCode,
   type PairingResult,
   type RedeemedPairing,
   type RedeemPairingCodeOptions,
-  type RenewedRunnerToken,
 } from './pair.ts'
 export { pushInput, type PushedRun, type PushInputOptions } from './push.ts'
 export { defaultStudioUrl, editConfig, editConfigFile } from '@internals/shared'
 export { studioDiagnostics } from './studioDiagnostics.ts'
+export { startTokenRefresher, type TokenRefresher } from './tokenRefresher.ts'

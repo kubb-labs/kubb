@@ -10,10 +10,11 @@ import {
   InvalidRunnerTokenError,
   pairRunner,
   PairingCanceledError,
-  renewRunnerToken,
   type RunnerEvent,
+  startTokenRefresher,
   type StudioConnectedContext,
   type StudioEventPayloads,
+  type TokenRefresher,
 } from '@kubb/studio'
 import runnerPackage from '../package.json' with { type: 'json' }
 import kubbPackage from 'kubb/package.json' with { type: 'json' }
@@ -32,9 +33,6 @@ const kubbVersion = kubbPackage.version
  */
 const MAX_PAIRING_ATTEMPTS = 5
 
-/** How often the runner trades its token for a new one, well inside Studio's 30-day default lifetime. */
-const REFRESH_EVERY_MS = 24 * 60 * 60 * 1000
-const REFRESH_TIMEOUT_MS = 15_000
 /** How long a replica waits for the first process to store the token it just refreshed. */
 const REFRESH_SETTLE_MS = 2_000
 
@@ -85,6 +83,7 @@ class Runner {
   #replicaIndex: number
   #store: CredentialStore = createCredentialStore()
   #credentials: Credentials | null = null
+  #refresher: TokenRefresher | undefined
   #runnerSlug: string | undefined
   // Cleared once a session connects, so a token rejected straight after its approval fails the run
   // instead of pairing in a loop.
@@ -100,18 +99,8 @@ class Runner {
     this.#replicaIndex = Number.parseInt(process.env[REPLICA_INDEX_ENV] ?? '0', 10)
   }
 
-  get #isPrimary(): boolean {
-    return this.#replicaIndex === 0
-  }
-
   get #isReplica(): boolean {
     return this.#replicaIndex > 0
-  }
-
-  // Only the first process refreshes: its replicas share the stored token, and two refreshes of
-  // one token cannot both succeed. A pre-issued token is Studio's to rotate.
-  get #canRefresh(): boolean {
-    return !this.#config.token && this.#isPrimary
   }
 
   get #current(): Credentials {
@@ -131,17 +120,12 @@ class Runner {
       this.#credentials = (await this.#store.read(this.#studioUrl)) ?? (await this.#fromEnv()) ?? (await this.#pairAgain())
       this.#runnerSlug = this.#credentials.runnerSlug
 
-      if (this.#canRefresh) {
-        await this.#refresh()
-        const timer = setInterval(() => void this.#refresh(), REFRESH_EVERY_MS)
-        timer.unref()
-        this.#signal.addEventListener('abort', () => clearInterval(timer), { once: true })
-      }
+      await this.#startRefresher()
 
       // Credentials are on storage now, so every replica below reconnects with them straight away
       // instead of racing this process to pair. Only the first process spawns: each one it starts
       // inherits KUBB_RUNNER_MAX_CONCURRENT=1, so replicas resolve 1 and spawn nothing further.
-      if (this.#isPrimary) {
+      if (!this.#isReplica) {
         this.#startReplicas()
       }
 
@@ -270,75 +254,51 @@ class Runner {
   }
 
   /**
-   * Trades a token older than a day for a new one and stores it, so a container that keeps running
-   * rotates its own token and never has to be approved again. Returns the credentials it was given
-   * when nothing was due. The open connection stays up: Studio moves it to the new token.
+   * Keeps the token fresh, so a container that keeps running never has to be approved again. The open connection
+   * stays up: Studio moves it to the new token.
    */
-  async #renew(credentials: Credentials, { force = false } = {}): Promise<Credentials> {
-    if (!force && credentials.issuedAt && Date.now() - Date.parse(credentials.issuedAt) < REFRESH_EVERY_MS) return credentials
+  async #startRefresher(): Promise<void> {
+    // Only the first process refreshes: its replicas share the stored token, and two refreshes of
+    // one token cannot both succeed. A pre-issued token is Studio's to rotate.
+    if (this.#config.token || this.#isReplica) return
 
-    const renewed = await renewRunnerToken({
-      studioUrl: credentials.studioUrl,
-      token: credentials.token,
-      machineId: await this.#store.getMachineId(),
-      privateKey: credentials.privateKey,
+    this.#refresher = await startTokenRefresher({
+      studioUrl: this.#studioUrl,
       signal: this.#signal,
-      timeout: REFRESH_TIMEOUT_MS,
+      warn: (message) => logger.warn('runner:reauth', maskToken({ message, token: this.#current.token }), { runnerSlug: this.#runnerSlug }),
+      getMachineId: () => this.#store.getMachineId(),
+      credentials: {
+        get: () => this.#current,
+        set: (refreshed) => {
+          this.#credentials = { ...this.#current, ...refreshed }
+          logger.info('runner:reauth', 'Refreshed the runner token', { runnerSlug: this.#runnerSlug })
+        },
+        save: () => this.#store.write(this.#current),
+      },
     })
-    // A Studio without the route, or a kind of runner whose token has no deadline.
-    if (!renewed) return credentials
-
-    const refreshed: Credentials = { ...credentials, token: renewed.token, issuedAt: new Date().toISOString() }
-    // The old token is already dead, so the new one is kept in memory even when storage fails.
-    await this.#store.write(refreshed).catch((error: Error) =>
-      logger.error('runner:reauth', 'Could not store the refreshed token', {
-        runnerSlug: credentials.runnerSlug,
-        message: maskToken({ message: error.message, token: refreshed.token }),
-      }),
-    )
-    logger.info('runner:reauth', 'Refreshed the runner token', { runnerSlug: credentials.runnerSlug })
-
-    return refreshed
+    // The replicas read the token from storage, so it has to be there before they start.
+    await this.#refresher.written()
   }
 
-  async #refresh(): Promise<void> {
-    this.#credentials = await this.#renew(this.#current).catch((error: Error) => {
-      if (!this.#signal.aborted) {
-        logger.warn('runner:reauth', 'Could not refresh the runner token', {
-          runnerSlug: this.#runnerSlug,
-          message: maskToken({ message: error.message, token: this.#current.token }),
-        })
-      }
-
-      return this.#current
-    })
-  }
-
-  async #recover(token: string): Promise<{ credentials: Credentials; refreshed: boolean } | null> {
-    // A replica gives the primary time to save its new token before checking storage.
-    if (this.#isReplica) await delay(REFRESH_SETTLE_MS, undefined, { signal: this.#signal }).catch(() => undefined)
-
-    const stored = await this.#store.read(this.#studioUrl)
-    if (stored && stored.token !== token) return { credentials: stored, refreshed: false }
-    if (!this.#canRefresh || this.#recovered) return null
-
-    // Studio accepts one more refresh on the replaced token if the first response was lost.
-    const refreshed = await this.#renew(this.#current, { force: true }).catch(() => this.#current)
-
-    return refreshed.token === token ? null : { credentials: refreshed, refreshed: true }
-  }
-
+  /** Looks for another token to reconnect with, and resolves whether there is one. */
   async #useReplacement(token: string): Promise<boolean> {
     // A refresh in this process may already have replaced the token.
     if (this.#current.token !== token) return true
 
-    const replacement = await this.#recover(token)
-    if (!replacement) return false
+    // A replica gives the primary time to save its new token before checking storage.
+    if (this.#isReplica) await delay(REFRESH_SETTLE_MS, undefined, { signal: this.#signal }).catch(() => undefined)
 
-    this.#recovered ||= replacement.refreshed
-    this.#credentials = replacement.credentials
+    const stored = await this.#store.read(this.#studioUrl)
+    if (stored && stored.token !== token) {
+      this.#credentials = stored
 
-    return true
+      return true
+    }
+    if (!this.#refresher || this.#recovered) return false
+    this.#recovered = true
+
+    // Studio accepts one more refresh on the replaced token if the first response was lost.
+    return this.#refresher.refresh({ force: true })
   }
 
   async #handleRejected({ token, error }: RejectedCredentials): Promise<void> {

@@ -67,8 +67,8 @@ export function toRuntimeSpecs(runtime: Map<string, string>): Array<string> {
 
 /**
  * Installs `runtime` into `dependencies`, so the libraries ship with the app. An empty `runtime` installs nothing.
- * A failed install warns, sets exit code 1, and returns false instead of throwing, so the command can finish
- * its other steps: the extensions are installed by then.
+ * A failed install warns, sets exit code 3 unless an earlier step failed, and returns false instead of throwing, so the
+ * command can finish its other steps: the extensions are installed by then.
  */
 export async function installRuntimeDependencies({
   runtime,
@@ -88,7 +88,7 @@ export async function installRuntimeDependencies({
     return true
   } catch (error) {
     logWarn(`Could not install ${specs.join(' ')}: ${getErrorMessage(error)}`)
-    process.exitCode = exitCode.failure
+    process.exitCode ||= exitCode.librariesMissing
 
     return false
   }

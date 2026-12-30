@@ -6,8 +6,8 @@ import type * as loggerModule from './utils/logger.ts'
 import type { Credentials } from './utils/storage.ts'
 
 const pairRunner = vi.fn()
-const renewRunnerToken = vi.fn()
 const connectRunner = vi.fn()
+const fetchMock = vi.fn<typeof fetch>()
 const { x } = vi.hoisted(() => ({ x: vi.fn() }))
 const logger = { info: vi.fn(), success: vi.fn(), warn: vi.fn(), error: vi.fn() }
 const loadConfigs = vi.fn()
@@ -36,7 +36,6 @@ vi.mock('@kubb/studio', async (importOriginal) => ({
   ...(await importOriginal<typeof studioModule>()),
   connectRunner,
   pairRunner,
-  renewRunnerToken,
   generateRunnerKey: () => 'runner-key',
   InvalidRunnerTokenError,
   PairingCanceledError,
@@ -139,8 +138,9 @@ beforeEach(() => {
   mockReplicaRuns()
   vi.stubEnv('KUBB_STUDIO_URL', STUDIO_URL)
   vi.stubEnv('KUBB_RUNNER_SECRET', 'e2e-secret')
-  // A Studio without the refresh route, so the host keeps the token it has.
-  renewRunnerToken.mockResolvedValue(null)
+  // A Studio that has nothing to refresh, so the host keeps the token it has.
+  fetchMock.mockImplementation(async () => Response.json({ error: 'unauthorized_client' }, { status: 400 }))
+  vi.stubGlobal('fetch', fetchMock)
 })
 
 describe('studio host', () => {
@@ -213,20 +213,21 @@ describe('studio host', () => {
   })
 
   it('refreshes a token issued over a day ago, proving the machine, and connects with the new one', async () => {
+    const { generateRunnerKey } = await vi.importActual<typeof studioModule>('@kubb/studio')
     store.credentials = {
       studioUrl: STUDIO_URL,
       token: 'old-token',
-      privateKey: 'runner-key',
+      privateKey: generateRunnerKey(),
       issuedAt: new Date(Date.now() - 25 * 60 * 60 * 1000).toISOString(),
     }
-    renewRunnerToken.mockResolvedValue({ token: 'new-token' })
+    fetchMock.mockImplementation(async () => Response.json({ token: 'new-token' }))
     const calls = mockConnection()
 
     await runHost()
 
-    expect(renewRunnerToken).toHaveBeenCalledWith(
-      expect.objectContaining({ studioUrl: STUDIO_URL, token: 'old-token', machineId: 'machine-id', privateKey: 'runner-key' }),
-    )
+    const [url, init] = fetchMock.mock.calls[0]!
+    expect(String(url)).toBe(`${STUDIO_URL}/api/device/token`)
+    expect(JSON.parse(String(init?.body))).toMatchObject({ refresh_token: 'old-token', machine_id: 'machine-id', signature: expect.any(String) })
     expect(calls[0]).toMatchObject({ token: 'new-token' })
     expect(Date.now() - Date.parse(store.credentials!.issuedAt!)).toBeLessThan(5_000)
     expect(store.credentials).toMatchObject({ token: 'new-token' })
@@ -239,7 +240,7 @@ describe('studio host', () => {
     store.credentials = undefined
     await runHost()
 
-    expect(renewRunnerToken).not.toHaveBeenCalled()
+    expect(fetchMock).not.toHaveBeenCalled()
   })
 
   it('reconnects with the stored token when another process refreshed the one it was rejected for', async () => {
@@ -262,7 +263,7 @@ describe('studio host', () => {
 
   it('trades a rejected token in before asking for a new approval, for a refresh whose answer was lost', async () => {
     store.credentials = { studioUrl: STUDIO_URL, token: 'replaced-token', issuedAt: new Date().toISOString() }
-    renewRunnerToken.mockResolvedValue({ token: 'recovered-token' })
+    fetchMock.mockImplementation(async () => Response.json({ token: 'recovered-token' }))
     const calls = mockConnection('rejected')
 
     await runHost()
@@ -370,18 +371,6 @@ describe('studio host', () => {
     expect(logger.warn).toHaveBeenCalledWith('runner:reauth', 'Studio rejected the token, requesting a new pairing code', {
       runnerSlug: undefined,
       message: 'Studio refused stored-t…6789: the operation was aborted due to timeout',
-    })
-  })
-
-  it('logs why a token refresh failed in full', async () => {
-    store.credentials = { studioUrl: STUDIO_URL, token: 'old-token', issuedAt: new Date(Date.now() - 25 * 60 * 60 * 1000).toISOString() }
-    renewRunnerToken.mockRejectedValue(new Error('The operation was aborted due to timeout'))
-
-    await runHost()
-
-    expect(logger.warn).toHaveBeenCalledWith('runner:reauth', 'Could not refresh the runner token', {
-      runnerSlug: undefined,
-      message: 'The operation was aborted due to timeout',
     })
   })
 

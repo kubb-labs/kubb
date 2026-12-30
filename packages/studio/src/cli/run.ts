@@ -27,6 +27,7 @@ import { PAIRING_CODE_PREFIX, pairRunner, PairingCanceledError, redeemPairingCod
 import type { RunnerPermission } from '../protocol.ts'
 import type { RunnerConnection, RunnerEvent } from '../runnerEvents.ts'
 import { generateRunnerKey } from '../runnerKey.ts'
+import { startTokenRefresher, type TokenRefresher } from '../tokenRefresher.ts'
 import '../studioDiagnostics.ts'
 import { type studioPermissionArgs, toRunnerPermissions } from './args.ts'
 import { clearCredentials, type Credentials, getCredentialsPath, getMachineId, readCredentials, readPairedStudioUrl, updateCredentials } from './credentials.ts'
@@ -34,7 +35,6 @@ import { loadBuild } from './loadBuild.ts'
 import { CTRL_C, createKeyListener } from './keys.ts'
 import { formatPermissionSummary, resolvePermissions } from './permissions.ts'
 import { createSessionLog } from './sessionLog.ts'
-import { startTokenRefresher, type TokenRefresher } from './tokenRefresher.ts'
 
 export type StudioOptions = {
   /**
@@ -375,12 +375,15 @@ export async function connect(
       studioUrl: options.studioUrl,
       signal,
       warn: (message) => options.logLevel !== 'silent' && console.log(styleText('yellow', message)),
+      getMachineId,
       credentials: {
         get: () => credentials,
-        set: (next) => {
-          credentials = next
+        set: (refreshed) => {
+          credentials = { ...credentials, ...refreshed }
           context.onCredentials?.(credentials)
         },
+        // Only the token changes on disk, so permissions saved since this run read the file are kept.
+        save: (refreshed, replaced) => updateCredentials((stored) => (stored && replaced.includes(stored.token) ? { ...stored, ...refreshed } : undefined)),
       },
     })
 
