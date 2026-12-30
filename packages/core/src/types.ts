@@ -506,7 +506,11 @@ declare global {
  */
 export type KubbHooks = Kubb.KubbHooksRegistry
 
-/** The file access every file-carrying hook context shares: a lazy snapshot of the files so far, and a way to add more. */
+/**
+ * The file access every file-carrying hook context shares: a lazy snapshot of the files so far, and a way to add more.
+ *
+ * @deprecated Read `files` of `kubb:plugins:done`, and return files from a plugin's `finalize`. Removed in Kubb v6.
+ */
 export type FilesContext = {
   /** Snapshot of all files accumulated so far, including those added by plugins that already ran. */
   readonly files: ReadonlyArray<FileNode>
@@ -589,6 +593,9 @@ export type KubbPluginsEndContext = FilesContext & {
   config: Config
 }
 
+/**
+ * @deprecated Read the result of `kubb.generate()`. Removed in Kubb v6.
+ */
 export type KubbBuildEndContext = {
   /**
    * All files generated during this build.
@@ -604,6 +611,9 @@ export type KubbBuildEndContext = {
   outputDir: string
 }
 
+/**
+ * @deprecated The payload of a hook that Kubb v6 replaces with an event. Removed in Kubb v6.
+ */
 export type KubbLifecycleStartContext = {
   /**
    * Current Kubb version string.
@@ -611,6 +621,9 @@ export type KubbLifecycleStartContext = {
   version: string
 }
 
+/**
+ * @deprecated The payload of a hook that Kubb v6 replaces with an event. Removed in Kubb v6.
+ */
 export type KubbGenerationStartContext = {
   /**
    * Resolved configuration for this generation run.
@@ -618,6 +631,9 @@ export type KubbGenerationStartContext = {
   config: Config
 }
 
+/**
+ * @deprecated Read the result of `kubb.generate()`. Removed in Kubb v6.
+ */
 export type KubbGenerationEndContext = {
   /**
    * Resolved configuration for this generation run.
@@ -668,7 +684,11 @@ export type KubbGenerationEndContext = {
   filesCreated?: number
 }
 
-/** A human-readable message with optional detail, as carried by `kubb:info`, `kubb:success`, and `kubb:warn`. */
+/**
+ * A human-readable message with optional detail, as carried by `kubb:info`, `kubb:success`, and `kubb:warn`.
+ *
+ * @deprecated The payload of a hook that Kubb v6 replaces with an event. Removed in Kubb v6.
+ */
 export type KubbMessageContext = {
   /**
    * Human-readable message.
@@ -680,6 +700,9 @@ export type KubbMessageContext = {
   info?: string
 }
 
+/**
+ * @deprecated The payload of a hook that Kubb v6 replaces with an event. Removed in Kubb v6.
+ */
 export type KubbErrorContext = {
   /**
    * The caught error.
@@ -691,6 +714,9 @@ export type KubbErrorContext = {
   meta?: Record<string, unknown>
 }
 
+/**
+ * @deprecated The payload of a hook that Kubb v6 replaces with an event. Removed in Kubb v6.
+ */
 export type KubbDiagnosticContext = {
   /**
    * The structured diagnostic to render: a build problem or a version-update notice.
@@ -698,6 +724,9 @@ export type KubbDiagnosticContext = {
   diagnostic: ProblemDiagnostic | UpdateDiagnostic
 }
 
+/**
+ * @deprecated Read the result of `kubb.generate()`. Removed in Kubb v6.
+ */
 export type KubbGenerationSummaryContext = {
   duration: number
   fileCount: number
@@ -713,6 +742,9 @@ export type KubbGenerationSummaryContext = {
   warnings: number
 }
 
+/**
+ * @deprecated The payload of a hook that Kubb v6 replaces with an event. Removed in Kubb v6.
+ */
 export type KubbFilesProcessingStartContext = {
   /**
    * Files about to be serialized and written.
@@ -720,6 +752,9 @@ export type KubbFilesProcessingStartContext = {
   files: Array<FileNode>
 }
 
+/**
+ * @deprecated Use `KubbFileProcessedContext` of `kubb:file:processed`. Removed in Kubb v6.
+ */
 export type KubbFileProcessingUpdate = {
   /**
    * Number of files processed so far in this batch.
@@ -743,6 +778,9 @@ export type KubbFileProcessingUpdate = {
   config: Config
 }
 
+/**
+ * @deprecated Use `KubbFileProcessedContext` of `kubb:file:processed`. Removed in Kubb v6.
+ */
 export type KubbFilesProcessingUpdateContext = {
   /**
    * All files processed in this flush chunk.
@@ -755,10 +793,17 @@ export type KubbFileProcessedContext = {
   file: FileNode
   /** The parsed content handed to the storage, before it trims the content or an output pass such as a formatter rewrites it. */
   source: string
-  /** What the storage held at `file.path` before the write, or `null` when the path was missing or `output.clean` emptied its folder. */
+  /**
+   * What the storage held at `file.path` before the write, or `null` when the path was missing or `output.clean` emptied its folder.
+   *
+   * @deprecated Read the files in `kubb:plugins:done`, before Kubb writes them. Removed in Kubb v6.
+   */
   stored?: string | null
 }
 
+/**
+ * @deprecated Read the result of `kubb.generate()`. Removed in Kubb v6.
+ */
 export type KubbFilesProcessingEndContext = {
   /**
    * All files that were serialized in this batch.
@@ -770,6 +815,9 @@ export type KubbFilesProcessingEndContext = {
   unchanged: Array<string>
 }
 
+/**
+ * @deprecated The payload of a hook that Kubb v6 replaces with an event. Removed in Kubb v6.
+ */
 export type KubbCommandStartContext = {
   /**
    * Optional identifier for correlating start/end hooks.
@@ -792,6 +840,8 @@ export type KubbCommandStartContext = {
 /**
  * Emitted for each line streamed from a command's stdout or stderr while it runs.
  * A logger correlates the line to its active UI element via `id`.
+ *
+ * @deprecated The payload of a hook that Kubb v6 replaces with an event. Removed in Kubb v6.
  */
 export type KubbCommandLineContext = {
   /**
@@ -804,6 +854,9 @@ export type KubbCommandLineContext = {
   line: string
 }
 
+/**
+ * @deprecated The payload of a hook that Kubb v6 replaces with an event. Removed in Kubb v6.
+ */
 export type KubbCommandEndContext = KubbCommandStartContext & CommandResult
 
 /**

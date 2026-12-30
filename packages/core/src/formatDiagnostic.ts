@@ -98,6 +98,8 @@ export type SerializedDiagnostic = {
   location?: DiagnosticLocation
   /**
    * Where `location` sits in the input file, when the host resolved it.
+   *
+   * @deprecated Kubb v6 leaves it to the host. Removed in Kubb v6.
    */
   position?: DiagnosticPosition
   /**
@@ -125,7 +127,7 @@ export type SerializedDiagnostic = {
  * consumers, with the catalog `title`, `cause`, and fix, and the `cause` error as `causes` and
  * `stack`. Absent optional fields are omitted.
  */
-export function serialize(diagnostic: Diagnostic, { position }: { position?: DiagnosticPosition } = {}): SerializedDiagnostic {
+export function serialize(diagnostic: Diagnostic, { position }: Pick<SerializedDiagnostic, 'position'> = {}): SerializedDiagnostic {
   const problem = isProblem(diagnostic) ? diagnostic : undefined
   const doc = problem ? explain(problem.code) : undefined
   const help = problem ? getHelp(problem) : undefined

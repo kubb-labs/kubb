@@ -24,6 +24,8 @@ function ensurePrivateDir(dir: string): string {
  *
  * @example
  * `resolveKubbDir('cache') // '/home/me/.kubb/cache'`
+ *
+ * @deprecated Only the CLI used it. Removed in Kubb v6.
  */
 export function resolveKubbDir(base = ''): string {
   const dir = resolve(host.env().KUBB_HOME ?? join(homedir(), '.kubb'), base)
@@ -44,6 +46,8 @@ export function resolveKubbDir(base = ''): string {
  * const storage = kubbStorage({ base: 'cache' })
  * await storage.setItem('machine-secret', secret)
  * ```
+ *
+ * @deprecated Only the CLI used it. Removed in Kubb v6.
  */
 export function kubbStorage({ base }: KubbStorageOptions = {}) {
   const dir = resolveKubbDir(base)

@@ -6,6 +6,8 @@ import type { Lang } from './inline.ts'
 
 /**
  * What {@link FileInliner.inline} returns.
+ *
+ * @deprecated A build puts inline files in place itself. Removed in Kubb v6.
  */
 export type InlineResult = {
   /**
@@ -24,12 +26,17 @@ export type InlineResult = {
 
 /**
  * One language the inliner reads, and the files it rewrites in that language.
+ *
+ * @deprecated A build puts inline files in place itself. Removed in Kubb v6.
  */
 export type InlineTarget = {
   lang: Lang
   match: (file: FileNode) => boolean
 }
 
+/**
+ * @deprecated A build puts inline files in place itself. Removed in Kubb v6.
+ */
 export type FileInlinerOptions = {
   /**
    * @default TypeScript for `.ts` and `.js` files, TSX for `.tsx` and `.jsx` files.
@@ -51,6 +58,8 @@ const DEFAULT_TARGETS: ReadonlyArray<InlineTarget> = [
  * ```ts
  * const { files, virtualPaths, problems } = createFileInliner().inline(fileManager.files)
  * ```
+ *
+ * @deprecated A build puts inline files in place itself. Removed in Kubb v6.
  */
 export class FileInliner {
   readonly #targets: ReadonlyArray<InlineTarget>
@@ -106,6 +115,8 @@ export class FileInliner {
 
 /**
  * Creates a {@link FileInliner}.
+ *
+ * @deprecated A build puts inline files in place itself. Removed in Kubb v6.
  */
 export function createFileInliner(options?: FileInlinerOptions): FileInliner {
   return new FileInliner(options)

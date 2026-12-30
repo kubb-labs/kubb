@@ -76,3 +76,13 @@ export function toPosition(starts: ReadonlyArray<number>, offset: number): { lin
   }
   return { line: low + 1, column: offset - starts[low]! + 1 }
 }
+
+/**
+ * One changed file as a line: the status, the path, and the line counts. The terminal and Kubb Studio print the same rows.
+ *
+ * @example
+ * `formatFileRow({ path: 'src/gen/pet.ts', status: 'modified', additions: 2, deletions: 1 }) // 'modified  src/gen/pet.ts  +2 -1'`
+ */
+export function formatFileRow({ path, status, additions, deletions }: { path: string; status: string; additions: number; deletions: number }): string {
+  return `${status.padEnd(8)}  ${path}  +${additions} -${deletions}`
+}

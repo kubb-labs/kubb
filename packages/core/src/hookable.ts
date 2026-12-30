@@ -69,6 +69,8 @@ export class Hookable<THooks extends { [K in keyof THooks]: Array<unknown> }> {
    * const unhook = hooks.addHooks({ build: onBuild, done: onDone })
    * unhook() // removes both
    * ```
+   *
+   * @deprecated Call `hook()` for each listener. Removed in Kubb v6.
    */
   addHooks(configHooks: Partial<{ [K in keyof THooks & string]: AsyncListener<THooks[K]> }>): () => void {
     const unhooks = (Object.keys(configHooks) as Array<keyof THooks & string>)
@@ -87,6 +89,8 @@ export class Hookable<THooks extends { [K in keyof THooks]: Array<unknown> }> {
    * ```ts
    * hooks.removeHook('build', handler)
    * ```
+   *
+   * @deprecated Call the function that `hook()` returns. Removed in Kubb v6.
    */
   removeHook<THookName extends keyof THooks & string>(hookName: THookName, handler: AsyncListener<THooks[THookName]>): void {
     this.#listeners.get(hookName)?.delete(handler as AsyncListener<Array<unknown>>)
@@ -100,6 +104,8 @@ export class Hookable<THooks extends { [K in keyof THooks]: Array<unknown> }> {
    * hooks.hook('build', handler)
    * hooks.listenerCount('build') // 1
    * ```
+   *
+   * @deprecated Removed in Kubb v6.
    */
   listenerCount<THookName extends keyof THooks & string>(hookName: THookName): number {
     return this.#listeners.get(hookName)?.size ?? 0
@@ -112,6 +118,8 @@ export class Hookable<THooks extends { [K in keyof THooks]: Array<unknown> }> {
    * ```ts
    * hooks.removeAllHooks()
    * ```
+   *
+   * @deprecated Call the functions that `hook()` returns. Removed in Kubb v6.
    */
   removeAllHooks(): void {
     this.#listeners.clear()

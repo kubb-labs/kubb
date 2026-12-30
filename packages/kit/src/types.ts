@@ -133,11 +133,23 @@ declare global {
      * They fire only when the config has an adapter, since without one no walk occurs. Each fires only for a plugin with generators of its kind.
      */
     interface KubbHooksRegistry {
-      /** Fires for each schema node the plugin keeps, after its `schema` generators ran. */
+      /**
+       * Fires for each schema node the plugin keeps, after its `schema` generators ran.
+       *
+       * @deprecated Return `templates` from `setup`. Removed in Kubb v6.
+       */
       'kubb:generate:schema': [node: SchemaNode, ctx: TemplateContext]
-      /** Fires for each operation node the plugin keeps, after its `operation` generators ran. */
+      /**
+       * Fires for each operation node the plugin keeps, after its `operation` generators ran.
+       *
+       * @deprecated Return `templates` from `setup`. Removed in Kubb v6.
+       */
       'kubb:generate:operation': [node: OperationNode, ctx: TemplateContext]
-      /** Fires once after the walk, after the `operations` generators ran with every kept operation. */
+      /**
+       * Fires once after the walk, after the `operations` generators ran with every kept operation.
+       *
+       * @deprecated Return `templates` from `setup`. Removed in Kubb v6.
+       */
       'kubb:generate:operations': [nodes: Array<OperationNode>, ctx: TemplateContext]
     }
     interface MemoRegistry {

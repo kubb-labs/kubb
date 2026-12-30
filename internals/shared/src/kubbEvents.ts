@@ -163,6 +163,8 @@ export type KubbStep = 'parse' | 'plugins' | 'files' | 'format' | 'lint' | 'comm
 /**
  * The command a run belongs to. The list is open, so a reader shows a command it does not know by the labels the run
  * sends. Kubb v6 sends only `generate`.
+ *
+ * @deprecated Kubb v6 sends only `generate`. Removed in Kubb v6.
  */
 export type KubbCommand = 'generate' | 'validate' | 'add' | 'remove' | 'update' | 'studio:push' | 'studio:build' | (string & {})
 
@@ -249,6 +251,7 @@ export type KubbEventPayloads = {
     command?: string
     /** @deprecated Read `args` of `kubb:action:start`. Removed in Kubb v6. */
     args?: Array<string>
+    /** @deprecated Kubb v6 sends a `status`, `success` or `failed`. Removed in Kubb v6. */
     success: boolean
     duration?: number
     exitCode?: number

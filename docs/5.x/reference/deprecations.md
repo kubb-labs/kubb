@@ -92,41 +92,56 @@ Kubb v6 calls three hooks. Kubb 5 calls them too, so a listener can move before 
 
 The payloads lose the fields that Kubb v6 drops:
 
-| Deprecated                                                         | Use instead                                                                            |
-| ------------------------------------------------------------------ | -------------------------------------------------------------------------------------- |
-| `meta` and `nodeCounts` of `kubb:build:start`                      | `input` in the result of `kubb.generate()`                                             |
-| `getPlugin` of `kubb:build:start`                                  | `config.plugins`                                                                       |
-| `files` of `kubb:build:start`                                      | `files` of `kubb:plugins:done`                                                         |
-| `upsertFile`                                                       | The files a plugin returns from [`finalize`](/docs/5.x/reference/kit/plugins#finalize) |
-| `debug` of `connectRunner()` and `serveRunner()` in `@kubb/studio` | Nothing. Kubb v6 sends no error stacks.                                                |
+| Deprecated                                                                                             | Use instead                                                                            |
+| ------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------- |
+| `meta` and `nodeCounts` of `kubb:build:start`                                                          | `input` in the result of `kubb.generate()`                                             |
+| `getPlugin` of `kubb:build:start`                                                                      | `config.plugins`                                                                       |
+| `files` of `kubb:build:start`                                                                          | `files` of `kubb:plugins:done`                                                         |
+| `upsertFile`                                                                                           | The files a plugin returns from [`finalize`](/docs/5.x/reference/kit/plugins#finalize) |
+| `stored` of `kubb:file:processed`                                                                      | The files on disk in `kubb:plugins:done`, before Kubb writes them                      |
+| `studioVersion` of `studio:connected`                                                                  | `versions.studio`                                                                      |
+| `debug` of `connectRunner()` and `serveRunner()` in `@kubb/studio`                                     | Nothing. Kubb v6 sends no error stacks.                                                |
+| `hooks` of `connectRunner()`, with `studio:connected`, `studio:disconnected` and `studio:reconnecting` | Nothing in v5. Kubb v6 returns `events` with the same names                            |
+| `studio:command`                                                                                       | Nothing in v5. Kubb v6 sends the event `studio:request:done` with a `status`           |
+| `studio:warn`, `studio:error`                                                                          | Nothing in v5. Kubb v6 sends the event `studio:message` with a `level`                 |
+| `kubb:generate:schema`, `kubb:generate:operation`, `kubb:generate:operations`                          | [`templates`](#plugin-setup) returned from `setup`                                     |
+| `ctx.hooks` in a plugin                                                                                | [`finalize`](/docs/5.x/reference/kit/plugins#finalize)                                 |
+| `addHooks()`, `removeHook()`, `removeAllHooks()` of `Hookable`                                         | `hook()`, which returns the function that removes its listener                         |
+| `listenerCount()` of `Hookable`                                                                        | Nothing                                                                                |
+| `hooks` of `Diagnostics.emit()`, `runCommand()`, `runOutputPasses()` and a `processOutput`             | Nothing in v5. Kubb v6 passes a `run`                                                  |
 
 ## @kubb/core {#kubb-core}
 
-| Deprecated                                                          | Use instead                                                                                     |
-| ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| `definePlugin`                                                      | `defineExtension` with `kind: 'plugin'`                                                         |
-| `createAdapter`, also from `kubb/kit`                               | `defineExtension` with `kind: 'adapter'`                                                        |
-| `build` of an adapter                                               | `match` and `parse` on the definition                                                           |
-| `createResolver`, `defineResolver`, `toFilePath`, `Resolver`        | The `kubb/kit` exports                                                                          |
-| `setResolver`, `setMacros`, `addMacro`                              | [`resolver` and `macros`](#plugin-setup) returned from `setup`                                  |
-| Options returned from a plugin's `setup`                            | `{ options }` returned from `setup` with `kubb/kit`, or `setOptions(options)` with `@kubb/core` |
-| `assertPluginOption`                                                | The `kubb/kit` export                                                                           |
-| `defineGenerator`, `addGenerator`                                   | `defineTemplate` from `kubb/kit`, returned in [`templates`](#plugin-setup)                      |
-| `BuildOutput.driver`                                                | `files`, `input`, `storage`, `kubb.config`                                                      |
-| `ctx.driver`                                                        | `schemas`, `getPlugin`, `memo`                                                                  |
-| `driver.getResolver(name)`                                          | `ctx.getResolver(name)` in a template or a hook                                                 |
-| `driver.inputNode`                                                  | `driver.input.node`                                                                             |
-| `adapter.document`, `adapter.sources` (last `parse()`)              | The `parse()` result, or a plugin's setup context for `document`                                |
-| `createStorage`, also from `kubb/kit`                               | `defineStorage`                                                                                 |
-| `defineRenderer`, `createRenderer`, `Renderer`, `RendererFactory`   | Return JSX or `FileNode`s from a [template](/docs/5.x/reference/kit/templates)                  |
-| `renderer` in `ctx.dispatch()`                                      | Files in `result`                                                                               |
-| `AdapterFactoryOptions`                                             | `AdapterType`                                                                                   |
-| `KubbDriver`                                                        | `Driver`                                                                                        |
-| `CreateKubbOptions`, also from `kubb`                               | `KubbOptions`                                                                                   |
-| `Exclude`, `Include`                                                | `Filter`                                                                                        |
-| `isAggregation` in a `banner` or `footer` function                  | Nothing. It is always `false`.                                                                  |
-| `runHook`, `HookResult`, `RunHookOptions`                           | `runCommand`, `CommandResult`, `RunCommandOptions`                                              |
-| `KubbHookStartContext`, `KubbHookLineContext`, `KubbHookEndContext` | `KubbCommandStartContext`, `KubbCommandLineContext`, `KubbCommandEndContext`                    |
+| Deprecated                                                                                                             | Use instead                                                                                     |
+| ---------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `definePlugin`                                                                                                         | `defineExtension` with `kind: 'plugin'`                                                         |
+| `createAdapter`, also from `kubb/kit`                                                                                  | `defineExtension` with `kind: 'adapter'`                                                        |
+| `build` of an adapter                                                                                                  | `match` and `parse` on the definition                                                           |
+| `createResolver`, `defineResolver`, `toFilePath`, `Resolver`                                                           | The `kubb/kit` exports                                                                          |
+| `setResolver`, `setMacros`, `addMacro`                                                                                 | [`resolver` and `macros`](#plugin-setup) returned from `setup`                                  |
+| Options returned from a plugin's `setup`                                                                               | `{ options }` returned from `setup` with `kubb/kit`, or `setOptions(options)` with `@kubb/core` |
+| `assertPluginOption`                                                                                                   | The `kubb/kit` export                                                                           |
+| `defineGenerator`, `addGenerator`                                                                                      | `defineTemplate` from `kubb/kit`, returned in [`templates`](#plugin-setup)                      |
+| `BuildOutput.driver`                                                                                                   | `files`, `input`, `storage`, `kubb.config`                                                      |
+| `ctx.driver`                                                                                                           | `schemas`, `getPlugin`, `memo`                                                                  |
+| `driver.getResolver(name)`                                                                                             | `ctx.getResolver(name)` in a template or a hook                                                 |
+| `driver.inputNode`                                                                                                     | `driver.input.node`                                                                             |
+| `adapter.document`, `adapter.sources` (last `parse()`)                                                                 | The `parse()` result, or a plugin's setup context for `document`                                |
+| `createStorage`, also from `kubb/kit`                                                                                  | `defineStorage`                                                                                 |
+| `defineRenderer`, `createRenderer`, `Renderer`, `RendererFactory`                                                      | Return JSX or `FileNode`s from a [template](/docs/5.x/reference/kit/templates)                  |
+| `renderer` in `ctx.dispatch()`                                                                                         | Files in `result`                                                                               |
+| `AdapterFactoryOptions`                                                                                                | `AdapterType`                                                                                   |
+| `KubbDriver`                                                                                                           | `Driver`                                                                                        |
+| `CreateKubbOptions`, also from `kubb`                                                                                  | `KubbOptions`                                                                                   |
+| `Exclude`, `Include`                                                                                                   | `Filter`                                                                                        |
+| `isAggregation` in a `banner` or `footer` function                                                                     | Nothing. It is always `false`.                                                                  |
+| `runHook`, `HookResult`, `RunHookOptions`                                                                              | `runCommand`, `CommandResult`, `RunCommandOptions`                                              |
+| `KubbHookStartContext`, `KubbHookLineContext`, `KubbHookEndContext`                                                    | `KubbCommandStartContext`, `KubbCommandLineContext`, `KubbCommandEndContext`                    |
+| `printSummary`, `GenerationResult`, `FileChange`, `FileChanges`, `FileStatus`, `Versions`, `Report`, `SummaryRenderer` | `files`, `diagnostics` and `success` in the result of `kubb.generate()`                         |
+| `formatFileRow`                                                                                                        | The `@kubb/studio/protocol` export                                                              |
+| `position` of `Diagnostics.serialize()`                                                                                | Nothing. The host finds the place in the file                                                   |
+| `createFileInliner`, `FileInliner`, `InlineResult`, `InlineTarget`                                                     | Nothing. A build puts inline files in place itself                                              |
+| `logLevel`, `kubbStorage`, `resolveKubbDir`, `findDeclarations`                                                        | Nothing. Only the CLI and Kubb Studio used them                                                 |
 
 The deprecated `kubb:hooks:start`, `kubb:hook:start`, `kubb:hook:line`, `kubb:hook:end`, and `kubb:hooks:end` events are removed. Listen to `kubb:commands:start`, `kubb:command:start`, `kubb:command:line`, `kubb:command:end`, and `kubb:commands:end`, which carry the same payloads.
 
@@ -259,43 +274,44 @@ A plugin that reuses one of these printers passes `from: ctx.from()` itself.
 
 ## @kubb/ast {#kubb-ast}
 
-| Deprecated                                                            | Use instead                                      |
-| --------------------------------------------------------------------- | ------------------------------------------------ |
-| `isBareRef`                                                           | `ast.ref.isAlias`                                |
-| `mergeRefWithSchema`                                                  | `ast.ref.mergeSchema`                            |
-| `refName`, `resolveRefName`                                           | `ast.ref.getName`                                |
-| `resolveRef`                                                          | `ast.ref.getSchema`                              |
-| `RefSchemaNode` `schema` (read)                                       | `ast.ref.getTarget`                              |
-| `collectImportedRefNames`                                             | `ast.graph.getImportedNames`                     |
-| `collectSchemaRefs`                                                   | `ast.graph.getRefNames`                          |
-| `collectUsedSchemaNames`                                              | `ast.graph.getUsedNames`                         |
-| `findCircularSchemas`                                                 | `ast.graph.getCircularNames`                     |
-| `getSchemaLiteralValues`                                              | `ast.schema.getLiterals`                         |
-| `inferDiscriminatorPropertyName`                                      | `ast.schema.inferDiscriminator`                  |
-| `resolveSchemaProperties`                                             | `ast.schema.findProperties`                      |
-| `optionality`                                                         | `ast.schema.applyOptionality`                    |
-| `schemaTypes`                                                         | `ast.schema.types`                               |
-| `findSchema`                                                          | `ast.schema.find`                                |
-| `narrowSchema`                                                        | `ast.schema.narrow`                              |
-| `ast.schema.isString`                                                 | `ast.schema.is(node, 'string')`                  |
-| `findSchema` `followRefs`                                             | `follow: ['ref']`                                |
-| `collect`, `collectSync`                                              | `ast.node.collect`                               |
-| `extractStringsFromNodes`                                             | `ast.node.getText`                               |
-| `nodeKinds`                                                           | `ast.node.kinds`                                 |
-| `transform`                                                           | `ast.node.transform`                             |
-| `isHttpOperationNode`                                                 | `ast.http.isOperation`                           |
-| `GenericOperationNode`, `createOperation` without `method` and `path` | `HttpOperationNode`, `createOperation` with both |
-| `compareEnforce`                                                      | `ast.macro.compareOrder`                         |
-| `applyMacros`                                                         | `ast.macro.apply`                                |
-| `createPrinter`                                                       | `definePrinter` from `kubb/kit`                  |
-| `defineMacro`                                                         | The `@kubb/kit` export                           |
-| `ImportNode`, `ExportNode` `name`                                     | `names`                                          |
-| `ImportNode`, `ExportNode` (per name), `SourceNode` `isTypeOnly`      | `space: 'type'`                                  |
-| `ImportNode` `isNameSpace`, `ExportNode` `asAlias`                    | `{ name: '*', alias }` in `names`                |
-| `SourceNode` `isExportable`, `isIndexable`                            | `export`                                         |
-| `SourceNode` `inline`                                                 | `inline` on the file                             |
-| `ObjectSchemaNode` `minProperties`, `maxProperties`                   | `min`, `max`                                     |
-| `NumberSchemaNode` `exclusiveMinimum`, `exclusiveMaximum`             | `exclusive.min`, `exclusive.max`                 |
+| Deprecated                                                                                          | Use instead                                      |
+| --------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| `@kubb/ast/factory`, `/file`, `/graph`, `/http`, `/macro`, `/mediaType`, `/node`, `/ref`, `/schema` | The same name on `ast`, such as `ast.http`       |
+| `isBareRef`                                                                                         | `ast.ref.isAlias`                                |
+| `mergeRefWithSchema`                                                                                | `ast.ref.mergeSchema`                            |
+| `refName`, `resolveRefName`                                                                         | `ast.ref.getName`                                |
+| `resolveRef`                                                                                        | `ast.ref.getSchema`                              |
+| `RefSchemaNode` `schema` (read)                                                                     | `ast.ref.getTarget`                              |
+| `collectImportedRefNames`                                                                           | `ast.graph.getImportedNames`                     |
+| `collectSchemaRefs`                                                                                 | `ast.graph.getRefNames`                          |
+| `collectUsedSchemaNames`                                                                            | `ast.graph.getUsedNames`                         |
+| `findCircularSchemas`                                                                               | `ast.graph.getCircularNames`                     |
+| `getSchemaLiteralValues`                                                                            | `ast.schema.getLiterals`                         |
+| `inferDiscriminatorPropertyName`                                                                    | `ast.schema.inferDiscriminator`                  |
+| `resolveSchemaProperties`                                                                           | `ast.schema.findProperties`                      |
+| `optionality`                                                                                       | `ast.schema.applyOptionality`                    |
+| `schemaTypes`                                                                                       | `ast.schema.types`                               |
+| `findSchema`                                                                                        | `ast.schema.find`                                |
+| `narrowSchema`                                                                                      | `ast.schema.narrow`                              |
+| `ast.schema.isString`                                                                               | `ast.schema.is(node, 'string')`                  |
+| `findSchema` `followRefs`                                                                           | `follow: ['ref']`                                |
+| `collect`, `collectSync`                                                                            | `ast.node.collect`                               |
+| `extractStringsFromNodes`                                                                           | `ast.node.getText`                               |
+| `nodeKinds`                                                                                         | `ast.node.kinds`                                 |
+| `transform`                                                                                         | `ast.node.transform`                             |
+| `isHttpOperationNode`                                                                               | `ast.http.isOperation`                           |
+| `GenericOperationNode`, `createOperation` without `method` and `path`                               | `HttpOperationNode`, `createOperation` with both |
+| `compareEnforce`                                                                                    | `ast.macro.compareOrder`                         |
+| `applyMacros`                                                                                       | `ast.macro.apply`                                |
+| `createPrinter`                                                                                     | `definePrinter` from `kubb/kit`                  |
+| `defineMacro`                                                                                       | The `@kubb/kit` export                           |
+| `ImportNode`, `ExportNode` `name`                                                                   | `names`                                          |
+| `ImportNode`, `ExportNode` (per name), `SourceNode` `isTypeOnly`                                    | `space: 'type'`                                  |
+| `ImportNode` `isNameSpace`, `ExportNode` `asAlias`                                                  | `{ name: '*', alias }` in `names`                |
+| `SourceNode` `isExportable`, `isIndexable`                                                          | `export`                                         |
+| `SourceNode` `inline`                                                                               | `inline` on the file                             |
+| `ObjectSchemaNode` `minProperties`, `maxProperties`                                                 | `min`, `max`                                     |
+| `NumberSchemaNode` `exclusiveMinimum`, `exclusiveMaximum`                                           | `exclusive.min`, `exclusive.max`                 |
 
 In v6 every operation has a `method` and a `path`, so a template can read them without the `ast.http.isOperation` check. Keep that check in v5.
 

@@ -8,6 +8,8 @@ import type { Report } from './report.ts'
 
 /**
  * Writes the summary through the host's output, or plain console lines by default.
+ *
+ * @deprecated Read `files`, `diagnostics` and `success` from the result of `kubb.generate()`. Removed in Kubb v6.
  */
 export type SummaryRenderer = (lines: ReadonlyArray<string>, meta: { title: string; status: 'success' | 'failed' }) => void
 

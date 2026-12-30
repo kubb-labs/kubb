@@ -122,8 +122,8 @@ A plugin's `hooks` map can also hold visit hooks, called for that plugin only wh
 
 ### File hook payloads {#file-hook-payloads}
 
-| `kubb:file:processed` field | Holds                                                                                           |
-| --------------------------- | ----------------------------------------------------------------------------------------------- |
-| `file`                      | The `FileNode`.                                                                                 |
-| `source`                    | The printed text, before the storage trims it and before any output pass.                       |
-| `stored`                    | The storage's previous content at that path, or `null` when empty or `output.clean` emptied it. |
+| `kubb:file:processed` field | Holds                                                                                                                           |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `file`                      | The `FileNode`.                                                                                                                 |
+| `source`                    | The printed text, before the storage trims it and before any output pass.                                                       |
+| `stored`                    | The storage's previous content at that path, or `null` when empty or `output.clean` emptied it. Deprecated: Kubb v6 removes it. |

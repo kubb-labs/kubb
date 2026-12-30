@@ -58,6 +58,7 @@ export type JSONKubbConfig = {
 }
 
 export { createTimeline, kubbEventTypes } from '@internals/shared'
+export { formatFileRow } from '@internals/utils'
 export type { KubbEvent, KubbEventPayloads, KubbEventType, KubbActionKind, KubbCommand, KubbStep, Step, StepKey, StepLine, Timeline } from '@internals/shared'
 
 /**

@@ -25,6 +25,9 @@ export type CommandResult =
     }
 
 export type RunCommandOptions = {
+  /**
+   * @deprecated Kubb v6 passes `run`, from `createRun()`, in its place.
+   */
   hooks: Hookable<KubbHooks>
   /** Executable to run, resolved on `PATH` and in every `node_modules/.bin` above `cwd`. */
   command: string

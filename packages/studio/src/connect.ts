@@ -100,8 +100,12 @@ export class IncompatibleRunnerError extends Diagnostics.Error {
   }
 }
 
-export type StudioConnectedContext = RunnerConnectInfo & {
+export type StudioConnectedContext = Omit<RunnerConnectInfo, 'studioVersion'> & {
   url: string
+  /**
+   * @deprecated Read `versions.studio`. Removed in Kubb v6.
+   */
+  studioVersion: string
   /**
    * The Studio, runtime, and host versions, so a host can show a mismatch.
    */
@@ -113,12 +117,22 @@ declare global {
     interface KubbHooksRegistry {
       /**
        * Fired after each handshake, including reconnects.
+       *
+       * @deprecated Kubb v6 sends it as an event in `events` of `connectRunner()`. Removed in Kubb v6.
        */
       'studio:connected': [ctx: StudioConnectedContext]
+      /**
+       * @deprecated Kubb v6 sends it as an event in `events` of `connectRunner()`. Removed in Kubb v6.
+       */
       'studio:disconnected': [ctx: { code: number; reason: string }]
+      /**
+       * @deprecated Kubb v6 sends it as an event in `events` of `connectRunner()`. Removed in Kubb v6.
+       */
       'studio:reconnecting': [ctx: { delayMs: number }]
       /**
        * A finished command and what it did, such as `applied 2/3 edits to kubb.config.ts`.
+       *
+       * @deprecated Kubb v6 sends the event `studio:request:done`, with `request` for `command` and a `status` for `failed`. Removed in Kubb v6.
        */
       'studio:command': [
         ctx: {
@@ -145,8 +159,13 @@ declare global {
       ]
       /**
        * A refused or ignored request, with the missing permission so the host can add a remedy.
+       *
+       * @deprecated Kubb v6 sends the event `studio:message` with a `level`. Removed in Kubb v6.
        */
       'studio:warn': [ctx: { message: string; permission?: RunnerPermission }]
+      /**
+       * @deprecated Kubb v6 sends the event `studio:message` with a `level`. Removed in Kubb v6.
+       */
       'studio:error': [ctx: { error: Error }]
     }
   }
@@ -196,6 +215,8 @@ export type ConnectRunnerOptions = {
   kubbBin?: string
   /**
    * Receives the `studio:*` hooks and the `kubb:*` hooks of every generation.
+   *
+   * @deprecated Kubb v6 returns `events` from `connectRunner()` in its place. Removed in Kubb v6.
    */
   hooks?: Hookable<KubbHooks>
   signal?: AbortSignal

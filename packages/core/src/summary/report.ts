@@ -15,6 +15,8 @@ export type ReportTiming = {
 
 /**
  * The normalized result of generating one config, which the CLI summary renders. Build it with {@link buildReport}.
+ *
+ * @deprecated Read `files`, `diagnostics` and `success` from the result of `kubb.generate()`. Removed in Kubb v6.
  */
 export type Report = {
   /**
