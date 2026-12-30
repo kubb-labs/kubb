@@ -27,7 +27,7 @@ import { getInputKind } from './input.ts'
 import { Hookable } from './hookable.ts'
 import { runOutputPasses, type RunOutputPassesOptions } from './output/runOutputPasses.ts'
 import { getOutputDir, getSharedDir } from './outputPaths.ts'
-import { createClosedRun, createRun, type Run } from './run.ts'
+import { createRun, type Run } from './run.ts'
 import { eventName } from './kubbEvents.ts'
 
 function resolveConfig(userConfig: UserConfig): Config {
@@ -144,7 +144,7 @@ function locate({ spec, diagnostic }: { spec: Spec | undefined; diagnostic: Prob
 /**
  * Warns when output passes are configured but skipped because `output.write` is `false`.
  */
-function reportSkippedPasses({ config, run }: { config: Config; run: Run }): Array<Diagnostic> {
+function reportSkippedPasses({ config, run }: { config: Config; run: Run | undefined }): Array<Diagnostic> {
   const { format, lint, postGenerate } = config.output
   const skipped: Array<string> = []
   if (format) skipped.push('output.format')
@@ -304,12 +304,12 @@ export class Kubb {
   readonly #signal: AbortSignal
   #sharedSchemas: SharedSchemas | undefined
   readonly #git: GitInputOptions | undefined
-  readonly #run: Run
+  readonly #run: Run | undefined
 
   constructor(userConfig: UserConfig, options: KubbOptions = {}) {
     this.config = resolveConfig(userConfig)
     this.hooks = options.hooks ?? new Hookable<KubbHooks>()
-    this.#run = options.run ?? createClosedRun()
+    this.#run = options.run
     this.#signal = AbortSignal.any([options.signal, options.run?.signal].filter((signal) => signal !== undefined))
     this.#git = options.git
   }
@@ -481,7 +481,7 @@ export class Kubb {
       return { success: false, files: [], diagnostics: [diagnostic], input: null, document: null }
     }
 
-    this.#run.emit(
+    this.#run?.emit(
       { type: eventName.start, data: { command: 'generate', name: config.name, plugins: config.plugins.length, kubbVersion, capabilities: [], protocol: 1 } },
       config,
     )
@@ -520,7 +520,7 @@ export class Kubb {
   async #emitProblems(diagnostics: Array<Diagnostic>): Promise<void> {
     const problems = diagnostics.filter(Diagnostics.isProblem)
     // Read once, and only when a problem points into it and the event is sent.
-    const spec = !this.#run.closed && problems.some(({ location }) => location) ? await readSpec(this.config) : undefined
+    const spec = this.#run && problems.some(({ location }) => location) ? await readSpec(this.config) : undefined
     for (const diagnostic of problems) {
       Diagnostics.emit(this.#run, diagnostic, { position: locate({ spec, diagnostic }) })
       await nextTurn()
@@ -528,15 +528,11 @@ export class Kubb {
   }
 
   // A run that writes nothing leaves `output.path` as an earlier run left it, so the passes would format stale files.
-  async #processOutput({
-    config,
-    processOutput = runOutputPasses,
-  }: {
-    config: Config
-    processOutput?: GenerateOptions['processOutput']
-  }): Promise<Array<Diagnostic>> {
+  async #processOutput({ config, processOutput }: { config: Config; processOutput?: GenerateOptions['processOutput'] }): Promise<Array<Diagnostic>> {
     if (this.config.output.write === false) return reportSkippedPasses({ config: this.config, run: this.#run })
-    return processOutput({ config, outputPath: getOutputDir(this.config), run: this.#run, signal: this.#signal })
+    const context = { config, outputPath: getOutputDir(this.config), signal: this.#signal }
+    if (processOutput) return processOutput({ ...context, run: this.#run ?? createRun() })
+    return runOutputPasses({ ...context, run: this.#run })
   }
 
   // `null` without a lockfile to record the inputs in, or when they cannot be compared.
@@ -570,7 +566,7 @@ export class Kubb {
     const { errors, warnings } = Diagnostics.count(diagnostics)
     const failedPlugins = Diagnostics.failedPlugins(diagnostics).length
     const duration = Math.round(getElapsedMs(hrStart))
-    this.#run.emit({ type: eventName.result, data: { duration, fileCount, failedPlugins, status, errors, warnings } }, { config: this.config, diagnostics })
+    this.#run?.emit({ type: eventName.result, data: { duration, fileCount, failedPlugins, status, errors, warnings } }, { config: this.config, diagnostics })
   }
 }
 

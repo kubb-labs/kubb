@@ -6,7 +6,7 @@ import { x } from 'tinyexec'
 import type { Output, Result } from 'tinyexec'
 import { host } from '../host.ts'
 import { eventName, type KubbStep } from '../kubbEvents.ts'
-import { createClosedRun, type Run } from '../run.ts'
+import type { Run } from '../run.ts'
 
 /**
  * Outcome of one spawned command.
@@ -50,7 +50,7 @@ export type RunCommandOptions = {
 
 const KILL_GRACE_MS = 2_000
 
-type WaitForCommandOptions = { proc: Result; run: Run; id: string; commandLine: string }
+type WaitForCommandOptions = { proc: Result; run: Run | undefined; id: string; commandLine: string }
 
 async function waitForCommand({ proc, run, id, commandLine }: WaitForCommandOptions): Promise<CommandResult> {
   let childError: Error | null = null
@@ -61,13 +61,13 @@ async function waitForCommand({ proc, run, id, commandLine }: WaitForCommandOpti
     killTimer = setTimeout(() => proc.kill('SIGKILL'), KILL_GRACE_MS).unref()
   })
   let relayed = Promise.resolve()
-  // A closed run drops every line, so a quiet build does not pay to read them.
-  for (const input of run.closed ? [] : [proc.process?.stdout, proc.process?.stderr]) {
+  // Without a run nobody reads the lines, so a quiet build does not pay for them.
+  for (const input of run ? [proc.process?.stdout, proc.process?.stderr] : []) {
     if (!input) continue
     createInterface({ input }).on('line', (line) => {
       // A child can print more lines at once than a run queues, so its reader gets a turn after each one.
       relayed = relayed.then(() => {
-        run.emit({ type: eventName.actionOutput, data: { id, line } })
+        run?.emit({ type: eventName.actionOutput, data: { id, line } })
         return nextTurn()
       })
     })
@@ -94,19 +94,11 @@ function toCommandResult({ output, commandLine }: { output: Output | null; comma
  * Spawns a command and sends its `kubb:action:start`, `kubb:action:output` and `kubb:action:end` events.
  * A failure returns `success: false` instead of throwing, so the caller reports it once.
  */
-export async function runCommand({
-  run = createClosedRun(),
-  step,
-  command,
-  args = [],
-  name,
-  cwd = host.cwd(),
-  signal,
-}: RunCommandOptions): Promise<CommandResult> {
+export async function runCommand({ run, step, command, args = [], name, cwd = host.cwd(), signal }: RunCommandOptions): Promise<CommandResult> {
   const hrStart = process.hrtime()
   const action = { kind: 'command', id: randomUUID(), step, command, name, args: [...args] }
   const { id } = action
-  run.emit({ type: eventName.actionStart, data: action })
+  run?.emit({ type: eventName.actionStart, data: action })
 
   const proc = x(command, [...args], {
     signal,
@@ -122,7 +114,7 @@ export async function runCommand({
     exitCode: 'exitCode' in result ? result.exitCode : undefined,
     error: error ? { message: error.message, stack: error.stack } : undefined,
   }
-  run.emit({ type: eventName.actionEnd, data }, { command, name, args, ...result })
+  run?.emit({ type: eventName.actionEnd, data }, { command, name, args, ...result })
 
   return result
 }

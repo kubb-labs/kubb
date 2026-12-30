@@ -67,13 +67,6 @@ class Run {
   }
 
   /**
-   * Whether the run takes no more events.
-   */
-  get closed(): boolean {
-    return this.#queue.closed
-  }
-
-  /**
    * Aborts once `cancel` is called.
    */
   get signal(): AbortSignal {
@@ -88,7 +81,6 @@ class Run {
    * `run.emit({ type: 'kubb:message', data: { level: 'warn', message: 'Ignored the spec' } })`
    */
   emit(event: KubbEventInput, source?: EventSource): void {
-    if (this.closed) return
     if (event.type === eventName.start && source && 'root' in source) this.#rootPattern = createRootPattern({ root: path.resolve(source.root) })
 
     const { type, data } = event
@@ -147,16 +139,6 @@ export type { Run }
  */
 export function createRun(options: RunOptions = {}): Run {
   return new Run(options)
-}
-
-/**
- * A run whose events nobody can read, so none are queued.
- */
-export function createClosedRun(): Run {
-  const run = createRun()
-  run.close()
-
-  return run
 }
 
 /**

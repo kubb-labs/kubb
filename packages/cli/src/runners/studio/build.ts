@@ -3,7 +3,7 @@ import { hostname } from 'node:os'
 import { basename, dirname, join, resolve } from 'node:path'
 import process from 'node:process'
 import { styleText } from 'node:util'
-import { createEventReader, getConfigFolder, logLevel as logLevelMap, toProblem } from '@internals/shared'
+import { getConfigFolder, logLevel as logLevelMap, toProblem } from '@internals/shared'
 import { formatMs, read, toError } from '@internals/utils'
 import { createRun, type Diagnostic, Diagnostics, eventName, Hookable, type KubbHooks } from '@kubb/core'
 import type { BranchBuildChanges, BuildChanges, BuildUploadMetadata, PublishedBuild } from '@kubb/build'
@@ -223,18 +223,18 @@ export async function build(options: BuildOptions): Promise<void> {
   const done = (message: string) => step(`✓ ${message}`)
   const problems: Array<Diagnostic> = []
   const run = createRun()
-  const reader = createEventReader({
-    events: run.events,
-    handle: async (event) => {
+  const print = async () => {
+    for await (const event of run.events) {
       const problem = toProblem(event)
       if (problem) problems.push(problem)
       await summary.push(event)
-      if (event.type !== eventName.result || event.data.status === 'failed') return
-      done(`Generated ${pluralize(event.data.fileCount ?? 0, 'file')} in ${formatMs(event.data.duration)}`)
-    },
-  })
-  // A config writes its files after this hook, maybe over those of the config before it, whose summary has to come first.
-  hooks.hook('kubb:plugins:end', () => reader.caughtUp())
+      if (event.type === eventName.result && event.data.status !== 'failed') {
+        done(`Generated ${pluralize(event.data.fileCount ?? 0, 'file')} in ${formatMs(event.data.duration)}`)
+      }
+    }
+  }
+  // Output that cannot be printed stops the build with its error.
+  const printed = print().catch((error: unknown) => run.cancel(error))
 
   try {
     const apiKey = resolveToken()
@@ -259,7 +259,11 @@ export async function build(options: BuildOptions): Promise<void> {
       pullRequestNumber: ci.pullRequestNumber,
     })
       .publish()
-      .finally(() => reader.caughtUp())
+      .finally(() => {
+        run.close()
+        return printed
+      })
+    run.signal.throwIfAborted()
     const result = toResult({ studioUrl: options.studioUrl, build: published, ci })
 
     done(`Packed ${[result.name, result.version].filter(Boolean).join('@') || 'the build'}`)

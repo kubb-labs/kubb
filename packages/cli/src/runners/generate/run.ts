@@ -2,7 +2,7 @@ import path from 'node:path'
 import process from 'node:process'
 import { setTimeout as delay } from 'node:timers/promises'
 import { styleText } from 'node:util'
-import { createEventReader, logLevel as logLevelMap } from '@internals/shared'
+import { logLevel as logLevelMap } from '@internals/shared'
 import { formatMs, formatters, getElapsedMs, linters } from '@internals/utils'
 import { createRun, type Diagnostic, Hookable, type CLIOptions, type Config, Diagnostics, getInputKind, Kubb, LOCKFILE_NAME, type KubbHooks } from '@kubb/core'
 import { version } from '../../../package.json'
@@ -77,15 +77,16 @@ export async function generate({ configs, hooks, summary, force, lockfile, track
   let filesCreated = 0
   let succeeded = true
   const run = createRun()
-  const reader = createEventReader({
-    events: run.events,
-    handle: async (event) => {
+  const draw = async () => {
+    for await (const event of run.events) {
       const step = toTelemetryStep(event)
       if (step) steps.push(step)
       await summary.push(event)
-    },
-  })
-  try {
+    }
+  }
+  // A terminal that cannot draw stops the build with its error.
+  const drawn = draw().catch((error: unknown) => run.cancel(error))
+  const build = async () => {
     for await (const result of Kubb.generate(configs, { run, hooks, force, lockfile })) {
       if (result.error) Diagnostics.emit(run, result.error)
       diagnostics.push(...result.diagnostics)
@@ -94,21 +95,23 @@ export async function generate({ configs, hooks, summary, force, lockfile, track
       nodeCounts.schemas += result.input?.schemas.length ?? 0
       filesCreated += result.files.length
       succeeded &&= result.success
-      // The next config can write over the files this one is compared with, so its summary comes first.
-      await reader.caughtUp()
     }
+  }
+  try {
+    await build().finally(() => {
+      run.close()
+      return drawn
+    })
+    run.signal.throwIfAborted()
   } catch (error) {
     succeeded = false
     diagnostics.push(Diagnostics.from(error))
     throw error
   } finally {
-    run.close()
-    // Not awaited: a detached process sends the request, so it never delays the summary or the exit.
+    // Not awaited: a detached process sends the request, so it never delays the exit.
     if (track && configs.length) {
       void trackRun({ command: 'generate', hrStart })({ plugins, filesCreated, nodeCounts, steps, diagnostics, status: succeeded ? 'success' : 'failed' })
     }
-    // Last, since a summary that could not be drawn rejects it again.
-    await reader.done
   }
   return succeeded
 }

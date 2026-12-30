@@ -32,13 +32,6 @@ class EventQueue<TItem> {
     )
   }
 
-  /**
-   * Whether the queue ended, so it drops what comes next.
-   */
-  get closed(): boolean {
-    return this.#closed
-  }
-
   push(item: TItem): void {
     if (this.#closed) return
     const free = this.#controller.desiredSize ?? 0

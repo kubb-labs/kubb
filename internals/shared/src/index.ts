@@ -48,7 +48,6 @@ export {
   tallyChanges,
   type TrackedGeneration,
 } from './fileChanges.ts'
-export { createEventReader } from './eventReader.ts'
 export { generationFailure, hashOf } from './generation.ts'
 export { toGenerationResult, toProblem } from './generationResult.ts'
 export { type FileChange, formatFileRow, type GenerationResult, logLevel, type Versions } from './summary/result.ts'

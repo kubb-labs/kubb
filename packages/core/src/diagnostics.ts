@@ -310,7 +310,9 @@ export class Diagnostics {
    * with the whole error, so every wrapper's message, its help, and the stack survive. To collect a diagnostic into
    * the build result from deep in a run, use {@link Diagnostics.report} instead.
    */
-  static emit(run: Run, value: ProblemDiagnostic | UpdateDiagnostic | unknown, { position }: { position?: DiagnosticPosition } = {}): void {
+  static emit(run: Run | undefined, value: ProblemDiagnostic | UpdateDiagnostic | unknown, { position }: { position?: DiagnosticPosition } = {}): void {
+    if (!run) return
+
     const thrown = value instanceof Error || typeof (value as Diagnostic | undefined)?.code !== 'string'
     const diagnostic = thrown ? Diagnostics.from(value) : (value as ProblemDiagnostic | UpdateDiagnostic)
     if (diagnostic.code !== diagnosticCode.unknown) {

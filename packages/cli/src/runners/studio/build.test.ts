@@ -1,6 +1,6 @@
 import { hostname } from 'node:os'
 import { stripVTControlCharacters } from 'node:util'
-import { type Config, Diagnostics, Kubb, type Run } from '@kubb/core'
+import { Diagnostics, type Run } from '@kubb/core'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { PublishedBuild } from '@kubb/build'
 import type { BuildOptions } from './run.ts'
@@ -252,25 +252,6 @@ describe('build', () => {
         }),
       ],
     })
-  })
-
-  it('prints the summary of a config before the next one can write over its files, without an adapter too', async () => {
-    const root = '/project'
-    const configs = ['first', 'second'].map((name) => ({ name, root, output: { path: './gen', write: false }, plugins: [] }) as unknown as Config)
-    const printed: Array<number> = []
-    vi.mocked(publishBuild).mockImplementationOnce(async ({ run, hooks }) => {
-      // Core writes the files of a config after this hook.
-      hooks?.hook(
-        'kubb:plugins:end',
-        () => void printed.push(vi.mocked(console.log).mock.calls.filter(([line]) => String(line).startsWith('✓ Generated')).length),
-      )
-      for await (const { success } of Kubb.generate(configs, { run, hooks, lockfile: false })) expect(success).toBe(true)
-      return published
-    })
-
-    await build(baseOptions({ logLevel: 'verbose' }))
-
-    expect(printed).toStrictEqual([0, 1])
   })
 
   it('leaves out the error that only restates the reported ones, and adds an uncoded problem once', async () => {

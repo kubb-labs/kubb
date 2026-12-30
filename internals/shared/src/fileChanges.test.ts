@@ -113,6 +113,31 @@ describe('FileChangeTracker', () => {
     await rm(root, { recursive: true, force: true })
   })
 
+  it.each([
+    ['as soon as it starts', ['kubb:plugins:start', 'kubb:plugins:end']],
+    ['without an input, so before it writes', ['kubb:plugins:end']],
+  ] as const)('counts a config before the next one writes the same file, %s', async (_label, names) => {
+    const root = await mkdtemp(join(tmpdir(), 'kubb-tracker-'))
+    const configs = ['first', 'second'].map((name) => ({ name, root, output: { path: 'gen', format: 'oxfmt' } }) as Config)
+    const hooks = new Hookable<KubbHooks>()
+    const tracker = createFileChangeTracker({ hooks, enabled: true })
+    const pet = join(root, 'gen', 'pet.ts')
+    await mkdir(join(root, 'gen'))
+
+    for (const [index, config] of configs.entries()) {
+      for (const name of names) await hooks.callHook(name, { config, files: [{ path: pet }] } as never)
+      await writeFile(pet, 'line\n'.repeat(index + 1))
+    }
+
+    // The terminal asks for the totals late, once the second config wrote its file too.
+    const totals = await Promise.all(configs.map((config) => tracker.take(config)?.count()))
+    expect(totals).toMatchObject([
+      { added: 1, additions: 1 },
+      { modified: 1, additions: 1 },
+    ])
+    await rm(root, { recursive: true, force: true })
+  })
+
   it('hands over the printed text of a run that writes nothing', async () => {
     const config = { root: '/project', output: { path: 'gen', write: false } } as Config
     const hooks = new Hookable<KubbHooks>()

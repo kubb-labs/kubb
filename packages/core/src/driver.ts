@@ -27,7 +27,7 @@ import type { Config, GeneratedFile, KubbHooks } from './types.ts'
 import type { Adapter, AdapterSource } from './adapter.ts'
 import type { GitInputOptions } from './gitInput.ts'
 import type { Hookable } from './hookable.ts'
-import { createClosedRun, type Run } from './run.ts'
+import type { Run } from './run.ts'
 import { eventName } from './kubbEvents.ts'
 import { getOutputDir, getSharedDir } from './outputPaths.ts'
 
@@ -245,7 +245,7 @@ async function runStep({ state, step, node }: { state: PluginRun; step: () => un
 export class Driver {
   readonly config: Config
   readonly options: DriverOptions
-  readonly #run: Run
+  readonly #run: Run | undefined
 
   /**
    * What the adapter parsed for this run: the `InputNode`, the source document it came from, and the files and URLs
@@ -272,7 +272,7 @@ export class Driver {
   constructor(config: Config, options: DriverOptions) {
     this.config = config
     this.options = options
-    this.#run = options.run ?? createClosedRun()
+    this.#run = options.run
     this.adapter = config.adapter ?? null
   }
 
@@ -481,7 +481,7 @@ export class Driver {
           if (this.adapter && this.input) {
             const { meta, schemas, operations } = this.input.node
             const nodeCounts = { schemas: schemas.length, operations: operations.length }
-            this.#run.emit({
+            this.#run?.emit({
               type: eventName.stepEnd,
               data: {
                 step: 'parse',
@@ -511,7 +511,7 @@ export class Driver {
 
           for (const { plugin } of runs) {
             const { name } = plugin
-            this.#run.emit({ type: eventName.actionStart, data: { id: `plugin:${name}`, kind: 'plugin', step: 'plugins', name } })
+            this.#run?.emit({ type: eventName.actionStart, data: { id: `plugin:${name}`, kind: 'plugin', step: 'plugins', name } })
             await nextTurn()
           }
           await this.#walk(runs)
@@ -544,7 +544,7 @@ export class Driver {
           const isSettled = await this.#settleAdapter()
           if (isSettled) {
             const { files } = this.fileManager
-            this.#run.emit({
+            this.#run?.emit({
               type: eventName.stepEnd,
               data: {
                 step: 'plugins',
@@ -610,7 +610,7 @@ export class Driver {
     // Rounded here and not per step, so many short steps still add up.
     const duration = Math.round(elapsedMs * 100) / 100
     const { name } = plugin
-    this.#run.emit({ type: eventName.actionEnd, data: { id: `plugin:${name}`, kind: 'plugin', step: 'plugins', name, duration, success: !error } })
+    this.#run?.emit({ type: eventName.actionEnd, data: { id: `plugin:${name}`, kind: 'plugin', step: 'plugins', name, duration, success: !error } })
     await nextTurn()
 
     const timing = Diagnostics.performance({ plugin: plugin.name, duration })
@@ -649,7 +649,7 @@ export class Driver {
       const completed = index + 1
       // One event per whole percent, since a spec can hold thousands of nodes and Studio keeps the newest 2,000 events.
       if (toPercent({ completed, total: nodes.length }) === toPercent({ completed: index, total: nodes.length })) continue
-      this.#run.emit({ type: eventName.stepProgress, data: { step: 'plugins', nodes: { completed, total: nodes.length } } })
+      this.#run?.emit({ type: eventName.stepProgress, data: { step: 'plugins', nodes: { completed, total: nodes.length } } })
       await nextTurn()
       this.options.signal?.throwIfAborted()
     }

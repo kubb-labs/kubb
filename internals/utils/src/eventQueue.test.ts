@@ -40,9 +40,8 @@ describe('createEventQueue', () => {
     const queue = createQueue()
     queue.push('a')
     for await (const _ of queue.stream) break
-    queue.push('b')
 
-    expect(queue.closed).toBe(true)
+    expect(() => queue.push('b')).not.toThrow()
   })
 
   it('rejects the reader with the error it fails with', async () => {

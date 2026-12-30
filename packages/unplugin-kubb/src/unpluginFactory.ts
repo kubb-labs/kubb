@@ -1,6 +1,6 @@
 import path from 'node:path'
 import { type Diagnostic, Diagnostics, eventName, Kubb, type KubbEvent, type ProblemDiagnostic, type UserConfig } from '@kubb/core'
-import { createEventReader, findConfigFile, loadConfigFile, logLevel, printSummary, toGenerationResult } from '@internals/shared'
+import { findConfigFile, loadConfigFile, logLevel, printSummary, toGenerationResult } from '@internals/shared'
 import { applyDefaults } from '@internals/shared/defaults'
 import type { UnpluginFactory } from 'unplugin'
 import { generateModule, resolveInput, selectConfig, toRealPath } from './generateModule.ts'
@@ -30,12 +30,14 @@ const toSpecFile = (id: string) => (id.startsWith('\0') && id.endsWith(jsonModul
  */
 export const unpluginFactory: UnpluginFactory<UnpluginKubbOptions | undefined, true> = (options, meta) => {
   const name = 'unplugin-kubb' as const
-  const report = (event: KubbEvent) => {
-    const result = toGenerationResult(event)
-    if (result) printSummary(result, { logLevel: logLevel.info })
-    // The summary only lists a build's diagnostics, so a warning raised outside one, such as schemas the configs define differently, prints here.
-    if (event.type === eventName.message && event.data.level === 'warn') {
-      console.warn(`[${name}] ${[event.data.message, event.data.info].filter(Boolean).join(' ')}`)
+  const report = async (events: AsyncIterable<KubbEvent>) => {
+    for await (const event of events) {
+      const result = toGenerationResult(event)
+      if (result) printSummary(result, { logLevel: logLevel.info })
+      // The summary only lists a build's diagnostics, so a warning raised outside one, such as schemas the configs define differently, prints here.
+      if (event.type === eventName.message && event.data.level === 'warn') {
+        console.warn(`[${name}] ${[event.data.message, event.data.info].filter(Boolean).join(' ')}`)
+      }
     }
   }
 
@@ -69,11 +71,11 @@ export const unpluginFactory: UnpluginFactory<UnpluginKubbOptions | undefined, t
     // Every config builds, so a failing one does not hide the others' output or errors. The first failure fails the host build.
     let failed: Array<Diagnostic> | undefined
     const run = Kubb.generate(configs)
-    const reader = createEventReader({ events: run.events, handle: report })
+    const reported = report(run.events).catch(console.error)
     for await (const { success, diagnostics } of run) {
       if (!success) failed ??= diagnostics
     }
-    await reader.done
+    await reported
     if (!failed) return
 
     const failedCount = Diagnostics.failedPlugins(failed).length
