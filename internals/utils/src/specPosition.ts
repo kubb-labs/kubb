@@ -1,4 +1,3 @@
-import { isRecord } from './isRecord.ts'
 import { memo } from './promise.ts'
 import { lineStarts, toPosition } from './text.ts'
 
@@ -37,13 +36,11 @@ export function positionInSpec<TLocation>({
 }
 
 /**
- * The path of a config's input: the string form, or its `path` field when the input is an object.
- * Returns `undefined` for an inline `data` input.
+ * The input of a config when it is a string: a path, a URL, or inline content. Returns `undefined` for a parsed spec.
  *
  * @example
  * `getInputPath({ input: './openapi.yaml' }) // './openapi.yaml'`
  */
 export function getInputPath({ input }: { input?: unknown }): string | undefined {
-  if (typeof input === 'string') return input
-  return isRecord(input) && typeof input.path === 'string' ? input.path : undefined
+  return typeof input === 'string' ? input : undefined
 }

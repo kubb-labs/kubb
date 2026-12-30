@@ -89,10 +89,11 @@ async function waitForCommand({ proc, run, id, commandLine }: WaitForCommandOpti
     // An abort only asks the child to stop; one that swallows SIGTERM would otherwise hang the run.
     killTimer = setTimeout(() => proc.kill('SIGKILL'), KILL_GRACE_MS).unref()
   })
-  const relay = new LineRelay({ proc, run, id })
+  // A closed run drops every line, so a quiet build does not pay to read them.
+  const relay = run.closed ? undefined : new LineRelay({ proc, run, id })
   const output = await Promise.resolve(proc).catch(() => null)
   clearTimeout(killTimer)
-  await relay.whenDrained()
+  await relay?.whenDrained()
 
   if (childError) return { success: false, error: childError }
 

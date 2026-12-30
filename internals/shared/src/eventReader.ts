@@ -18,7 +18,9 @@ class EventReader<TEvent> {
   constructor(options: EventReaderOptions<TEvent>) {
     this.done = this.#read(options)
     // The build goes on after a failure here, so whoever awaits `done` hears about it then.
-    this.done.catch(() => {})
+    this.done.catch(() => {
+      this.#turn = this.done
+    })
   }
 
   async #read({ events, handle }: EventReaderOptions<TEvent>): Promise<void> {
@@ -29,7 +31,7 @@ class EventReader<TEvent> {
   }
 
   /**
-   * Resolves once every event sent so far is handled.
+   * Resolves once every event sent so far is handled. Rejects like `done` when the stream or `handle` failed.
    */
   async caughtUp(): Promise<void> {
     let handled: Promise<void>

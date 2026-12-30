@@ -66,6 +66,13 @@ class Run {
   }
 
   /**
+   * Whether the run takes no more events.
+   */
+  get closed(): boolean {
+    return this.#queue.closed
+  }
+
+  /**
    * Aborts once `cancel` is called.
    */
   get signal(): AbortSignal {
@@ -80,10 +87,11 @@ class Run {
    * `run.emit({ type: 'kubb:message', data: { level: 'warn', message: 'Ignored the spec' } })`
    */
   emit(event: SerializedEvent, source?: EventSource): void {
-    if (this.#queue.closed) return
+    if (this.closed) return
     if (event.type === 'kubb:start' && source && 'root' in source) this.#rootPattern = createRootPattern({ root: path.resolve(source.root) })
 
-    const sent: KubbEvent = Object.assign({ seq: this.#seq++, run: { id: this.id }, timestamp: Date.now() }, this.#clean(event))
+    const { type, data } = event
+    const sent: KubbEvent = Object.assign({ seq: this.#seq++, run: { id: this.id }, timestamp: Date.now() }, this.#clean({ type, data } as SerializedEvent))
     if (source) sources.set(sent, source)
     this.#queue.push(sent)
   }

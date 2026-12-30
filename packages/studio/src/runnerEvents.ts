@@ -80,9 +80,14 @@ class RunRelay {
   }
 
   async #relay(forward: RunRelayOptions['forward']): Promise<void> {
-    for await (const event of this.run.events) {
-      this.#stream.push(event)
-      forward(event)
+    try {
+      for await (const event of this.run.events) {
+        this.#stream.push(event)
+        forward(event)
+      }
+    } catch (error) {
+      // The run dropped its events, so Studio's reader hears about it and the build goes on.
+      this.#stream.fail(error)
     }
   }
 

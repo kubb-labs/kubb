@@ -238,7 +238,8 @@ describe('Runner.build', () => {
       run.result().catch((error: Error) => error.message),
     ])
 
-    expect(heard).toContainEqual(expect.objectContaining({ type: 'studio:request:end', data: expect.objectContaining({ command: 'build' }) }))
+    const ended = heard.find((event) => event.type === 'studio:request:end')
+    expect(ended?.data).toEqual({ command: 'build', info: expect.any(String), requestedBy: 'Ada', failed: failure ? true : undefined })
     expect(heard).toContainEqual(expect.objectContaining({ type: 'kubb:message', data: { level: 'info', message: 'packing' } }))
     const seen = JSON.stringify([heard, events, outcome], (_key, value) => (value instanceof Error ? value.message : value))
     expect(seen).not.toContain('id-token-secret')

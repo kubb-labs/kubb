@@ -1,3 +1,4 @@
+import { inspect } from 'node:util'
 import { isCIEnvironment } from '@internals/utils'
 import { getAgentProfile } from 'gunshi/agent'
 
@@ -39,17 +40,22 @@ function ignoreClosedPipe(error: NodeJS.ErrnoException): void {
  * ```
  */
 export function reserveStdout(): Disposable & { print: (line: string) => void } {
-  const { log, info, debug } = console
+  const { log, info, debug, dir } = console
   stdoutReserved = true
   // Stays after the dispose, because the error of the last line comes after the run ended.
   process.stdout.off('error', ignoreClosedPipe).on('error', ignoreClosedPipe)
-  Object.assign(console, { log: console.error, info: console.error, debug: console.error })
+  Object.assign(console, {
+    log: console.error,
+    info: console.error,
+    debug: console.error,
+    dir: (...[value, options]: Parameters<typeof dir>) => console.error(inspect(value, { customInspect: false, ...options })),
+  })
 
   return {
     print: (line) => log(line),
     [Symbol.dispose]() {
       stdoutReserved = false
-      Object.assign(console, { log, info, debug })
+      Object.assign(console, { log, info, debug, dir })
     },
   }
 }

@@ -33,6 +33,13 @@ describe('createRun', () => {
     expect(first?.timestamp).toBeGreaterThanOrEqual(before)
   })
 
+  it('gives an event of another run its own id and place', async () => {
+    const other = { ...warning('one'), run: { id: 'old' }, seq: 99, timestamp: 0 }
+    const [event] = await emitted({ events: [other] })
+
+    expect(event).toMatchObject({ run: { id: 'run-1' }, seq: 0, data: { message: 'one' } })
+  })
+
   it('makes up a run id when none is given', () => {
     expect(createRun().id).toMatch(/^[\da-f]{8}-[\da-f-]{27}$/)
   })

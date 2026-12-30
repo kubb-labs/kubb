@@ -55,6 +55,16 @@ describe('createResultRecorder', () => {
     expect(results[0]?.diagnostics[0]).toBe(problem)
   })
 
+  it('times a config by its result when the events are read late', async () => {
+    const run = createRun()
+    run.emit({ type: 'kubb:start', data: { command: 'generate' } }, config)
+    run.emit({ type: 'kubb:result', data: { duration: 60_000, status: 'success' } })
+    run.close()
+    const [result] = await record(run.events)
+
+    expect(process.hrtime(result?.hrStart)[0]).toBe(60)
+  })
+
   it('returns nothing for events of another process, which carry no config', async () => {
     const run = createRun()
     await sendConfig({ run })

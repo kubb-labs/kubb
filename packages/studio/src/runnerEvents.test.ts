@@ -53,6 +53,15 @@ describe('createRunnerEvents', () => {
     await expect(reader.read()).rejects.toThrow('broken spec')
   })
 
+  it('fails only the stream of a run that sends too many events at once', async () => {
+    const relay = createRunnerEvents().startRun({ runId: 'run-1', debug: false })
+    for (let index = 0; index < MAX_QUEUED * 2; index++) relay.run.emit(warning)
+    await new Promise(setImmediate)
+
+    await expect(relay.close()).resolves.toBeUndefined()
+    await expect(Array.fromAsync(relay.stream)).rejects.toThrow('exceeded 1024 queued events')
+  })
+
   it('stops the build of a canceled run', () => {
     const relay = createRunnerEvents().startRun({ runId: 'run-1', debug: false })
     relay.cancel(new Error('Generation canceled'))

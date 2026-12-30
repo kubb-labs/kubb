@@ -62,6 +62,8 @@ To read them outside your own code, run [`kubb generate --reporter json`](/docs/
 | `kubb:diagnostic`    | `{ code, message, severity, location, position, help, plugin, docsUrl }`          | For each coded [diagnostic](/docs/6.x/reference/diagnostics). `position` is the file, line, and column in the spec. |
 | `kubb:result`        | `{ status, duration, fileCount, failedPlugins, errors, warnings }`                | Last for each config. `duration` is in milliseconds.                                                                |
 
+A config that Kubb refuses with [`KUBB_INVALID_CONFIG`](/docs/6.x/reference/diagnostics#kubb-invalid-config) sends only its `kubb:diagnostic`, without a `kubb:start` or `kubb:result`.
+
 A field without a value is left out. Skip an event, a step, or a field you do not know, since a later version can add one.
 
 ### Event envelope {#envelope}
@@ -74,7 +76,7 @@ A field without a value is left out. Skip an event, a step, or a field you do no
 | `seq`       | The place of the event in the run, from `0`. A gap means Kubb dropped an event. |
 | `timestamp` | When it was sent, in milliseconds since 1970.                                   |
 
-Paths are relative to the project root, except `outputDir`. A URL has no query. An error stack is left out, since it holds local paths.
+Paths are relative to the project root, except `outputDir`. The URL in `input` has no query. The `args` and the output of a command can hold one, so keep tokens out of them. An error stack is left out, since it holds local paths.
 
 ### `createRun` {#create-run}
 

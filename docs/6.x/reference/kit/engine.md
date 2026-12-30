@@ -76,7 +76,7 @@ The static `Kubb.generate` from `@kubb/core` runs `.generate()` for every config
 
 It builds and holds one config at a time and yields each `GenerateResult` with its `kubb` instance, for `for await`. A failing config has `success: false` and `error`, what it threw outside its diagnostics, and the others still run. Only an aborted `signal` or a canceled run rejects. Configs with the same [`shared`](/docs/6.x/reference/configuration#shared) path are compared first, and each build writes its shared schemas there. `{ only: index }` builds one config, still compared with the others, and never empties the shared directory.
 
-The result also has `events`, [what happens while it builds](/docs/6.x/reference/kit/hooks#events), and `cancel()`, which stops it at the next safe checkpoint.
+What `Kubb.generate` returns also has `events`, [what happens while it builds](/docs/6.x/reference/kit/hooks#events), and `cancel()`, which stops it at the next safe checkpoint. The results it yields have neither.
 
 ### `GenerateResult` fields {#generateresult-fields}
 

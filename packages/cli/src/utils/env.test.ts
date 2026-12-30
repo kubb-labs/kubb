@@ -65,18 +65,19 @@ describe('reserveStdout', () => {
     stdout.print('event')
     console.log('from a plugin')
     console.info('from the config')
+    console.dir({ from: 'a plugin' })
 
     expect(log.mock.calls).toStrictEqual([['event']])
-    expect(error.mock.calls).toStrictEqual([['from a plugin'], ['from the config']])
+    expect(error.mock.calls).toStrictEqual([['from a plugin'], ['from the config'], ["{ from: 'a plugin' }"]])
   })
 
   it('gives the console back once it is disposed', () => {
-    const { log } = console
+    const { log, dir } = console
     const stdout = reserveStdout()
 
     stdout[Symbol.dispose]()
 
-    expect(console.log).toBe(log)
+    expect(console).toMatchObject({ log, dir })
   })
 
   it('turns off rich output', () => {

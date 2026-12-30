@@ -1,7 +1,7 @@
 import process from 'node:process'
 import { type Config, type Diagnostic, Diagnostics, type GenerationResult, getEventSource, type KubbEvent } from '@kubb/core'
 
-type Recording = { config: Config; diagnostics: Array<Diagnostic>; filesUnchanged: number; hrStart: [number, number] }
+type Recording = { config: Config; diagnostics: Array<Diagnostic>; filesUnchanged: number }
 
 class ResultRecorder {
   #recording: Recording | undefined
@@ -12,7 +12,7 @@ class ResultRecorder {
   push(event: KubbEvent): GenerationResult | undefined {
     if (event.type === 'kubb:start') {
       const config = getEventSource(event)
-      this.#recording = config && { config, diagnostics: [], filesUnchanged: 0, hrStart: process.hrtime() }
+      this.#recording = config && { config, diagnostics: [], filesUnchanged: 0 }
     }
     if (!this.#recording) return undefined
     if (event.type !== 'kubb:result') {
@@ -23,7 +23,9 @@ class ResultRecorder {
     const recording = this.#recording
     this.#recording = undefined
 
-    return { ...recording, filesCreated: event.data.fileCount ?? 0, status: event.data.status === 'failed' ? 'failed' : 'success' }
+    const { duration, fileCount = 0, status } = event.data
+
+    return { ...recording, hrStart: startedBefore(duration), filesCreated: fileCount, status: status === 'failed' ? 'failed' : 'success' }
   }
 
   #record({ event, recording }: { event: KubbEvent; recording: Recording }): void {
@@ -35,6 +37,13 @@ class ResultRecorder {
     const problem = toProblem(event)
     if (problem) recording.diagnostics.push(problem)
   }
+}
+
+// The `process.hrtime` of `duration` milliseconds ago. A slow reader gets the events late, so it cannot time them itself.
+function startedBefore(duration: number): [number, number] {
+  const start = process.hrtime.bigint() - BigInt(Math.round(duration * 1e6))
+
+  return [Number(start / 1_000_000_000n), Number(start % 1_000_000_000n)]
 }
 
 // The diagnostic behind an event. An uncoded problem travels as an error message, so its error is turned back into one.
