@@ -2,7 +2,7 @@ import { camelCase } from '@internals/utils'
 import type { InputMeta } from '@kubb/ast'
 import { describe, expect, it, test } from 'vitest'
 import { createResolver, Resolver, toFilePath } from './resolver.ts'
-import type { ResolvePathOptions } from './types.ts'
+import type { ResolvePathOptions, ResolverFile } from './types.ts'
 import type { Config } from '@kubb/core'
 
 type TestResolver = Resolver & {
@@ -288,6 +288,17 @@ describe('default.file', () => {
     const file = resolver.default.file({ name: 'list pets', extname: '.ts', ...context })
 
     expect(file).toMatchObject({ baseName: 'listPets.ts', path: '/root/types/listPets.ts', sources: [], imports: [], exports: [] })
+  })
+
+  it.each([
+    ['file.baseName', { baseName: () => 'custom.ts' }],
+    ['file.path', { path: () => 'mocks/custom.ts' }],
+  ] satisfies Array<[string, ResolverFile]>)('ignores the %s override, which file follows', (_name, file) => {
+    const overridden = createResolver<TestPluginFactory>({ pluginName: 'test', file, greet: () => '', farewell: () => '' })
+    const options = { name: 'list pets', extname: '.ts', ...context } as const
+
+    expect(overridden.file(options).baseName).toBe('custom.ts')
+    expect(overridden.default.file(options).path).toBe('/root/types/listPets.ts')
   })
 })
 
