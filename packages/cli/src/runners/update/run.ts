@@ -1,7 +1,6 @@
 import process from 'node:process'
 import { styleText } from 'node:util'
 import * as clack from '@clack/prompts'
-import { RUNTIME_LIBRARIES_MISSING } from '@internals/shared'
 import { exitCode, exitCodeOf, formatTable, isInteractiveRun, logBlock, logError, logIntro, logStep, logWarn, withSpinner } from '@internals/shared/cli'
 import { getErrorMessage, pascalCase, pluralize } from '@internals/utils'
 import { readInstalledPackages } from '@kubb/core'
@@ -43,9 +42,8 @@ function noUpdatesTitle({ notUpdated, outdated }: { notUpdated: Array<string>; o
 
 /** The title of the closing summary: the first problem the user has to act on, or `Update complete`. */
 function summaryTitle({ namedFailed, runtimeFailed }: { namedFailed: boolean; runtimeFailed: boolean }): string {
-  // Checked before the runtime libraries, so Studio never reads a skipped named id as a successful update
   if (namedFailed) return 'Some extensions not updated'
-  if (runtimeFailed) return `Extensions updated; ${RUNTIME_LIBRARIES_MISSING}`
+  if (runtimeFailed) return 'Extensions updated; runtime libraries missing'
 
   return 'Update complete'
 }
@@ -54,7 +52,7 @@ function summaryTitle({ namedFailed, runtimeFailed }: { namedFailed: boolean; ru
  * Moves installed extensions to the version the registry pins. Shows each version change with its
  * bump, asks which to install with majors left out, and installs them. After the extensions, installs
  * the `runtimeDependencies` of the new versions that the project lacks as regular dependencies. When
- * that install fails, it warns and sets exit code 1. With `dryRun`, only lists the updates and installs nothing.
+ * only that install fails, it warns and sets exit code 3. With `dryRun`, only lists the updates and installs nothing.
  */
 export async function run({ ids, dryRun, yes }: UpdateOptions): Promise<void> {
   const cwd = process.cwd()

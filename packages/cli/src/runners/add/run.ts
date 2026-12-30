@@ -1,16 +1,7 @@
 import path from 'node:path'
 import process from 'node:process'
 import { styleText } from 'node:util'
-import {
-  BUNDLED_PACKAGES,
-  ConfigEditOperation,
-  extensionKinds,
-  editConfig,
-  editConfigFile,
-  findConfigFile,
-  readImports,
-  RUNTIME_LIBRARIES_MISSING,
-} from '@internals/shared'
+import { BUNDLED_PACKAGES, ConfigEditOperation, extensionKinds, editConfig, editConfigFile, findConfigFile, readImports } from '@internals/shared'
 import { exitCodeOf, isInteractiveRun, logBlock, logError, logIntro, logStep, logWarn, withSpinner } from '@internals/shared/cli'
 import { getErrorMessage, pascalCase, read } from '@internals/utils'
 import { Diagnostics, readInstalledPackages } from '@kubb/core'
@@ -368,10 +359,10 @@ function summaryTitle({
   install: boolean
 }): string {
   // An adapter is always added by hand, so its title still has to name runtime libraries that failed to install.
-  if (manual && adapter && runtimeFailed) return `${kind} needs configuration; ${RUNTIME_LIBRARIES_MISSING}`
+  if (manual && adapter && runtimeFailed) return `${kind} needs configuration; runtime libraries missing`
   if (manual) return `${kind} needs configuration`
   if (dependenciesMissing) return 'Plugin configured; dependencies missing'
-  if (runtimeFailed) return `${kind} configured; ${RUNTIME_LIBRARIES_MISSING}`
+  if (runtimeFailed) return `${kind} configured; runtime libraries missing`
   if (!configured) return `${kind} already configured`
 
   return install ? `${kind} ready` : `${kind} configured`
@@ -434,7 +425,7 @@ async function addEntry({ entry, plannedSource, summary, ...context }: AddContex
  * Installs registry extensions at their reviewed version, or the ones picked when `ids` is empty, and adds each
  * plugin to `kubb.config.ts`. An adapter is printed as a snippet instead. Runs the ids one at a time, each
  * after the plugins it needs. Refuses an extension outside the running Kubb or Node.js version. Then installs the
- * `runtimeDependencies` the project lacks, and sets exit code 1 when that fails. With `dryRun`, stops after each preview.
+ * `runtimeDependencies` the project lacks, and sets exit code 3 when only that fails. With `dryRun`, stops after each preview.
  */
 export async function run({ ids, configPath, yes, install, dryRun = false }: AddOptions): Promise<void> {
   const cwd = process.cwd()

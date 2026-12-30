@@ -68,8 +68,9 @@ Kubb installs `kubb` at the CLI version, each plugin at its registry pin, and mi
 
 ## Exit codes
 
-| Code | When                                                                                                                                                                                                                                            |
-| ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `0`  | Kubb is set up, or a prompt was canceled.                                                                                                                                                                                                       |
-| `1`  | The first generation or the runtime library install fails, and the setup stays. Or a plugin misses a dependency (with `--yes` or all three value flags), a plugin is unknown or unsupported, the registry cannot be read, or the install fails. |
-| `2`  | A flag is unknown or has an invalid value.                                                                                                                                                                                                      |
+| Code | When                                                                                                                                                                                                             |
+| ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `0`  | Kubb is set up, or a prompt was canceled.                                                                                                                                                                        |
+| `1`  | The first generation fails, and the setup stays. Or a plugin misses a dependency (with `--yes` or all three value flags), a plugin is unknown or unsupported, the registry cannot be read, or the install fails. |
+| `2`  | A flag is unknown or has an invalid value.                                                                                                                                                                       |
+| `3`  | Kubb is set up, but a runtime library did not install.                                                                                                                                                           |

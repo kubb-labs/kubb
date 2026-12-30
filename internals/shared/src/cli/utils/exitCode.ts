@@ -1,14 +1,5 @@
 import { Diagnostics } from '@kubb/core'
-
-/**
- * The exit codes every command shares. A signal exits with 128 plus its number, as the shell reports it.
- */
-export const exitCode = {
-  failure: 1,
-  usage: 2,
-  sigint: 130,
-  sigterm: 143,
-} as const satisfies Record<string, number>
+import { exitCode } from '../../constants.ts'
 
 /**
  * The exit code for an error that ended a command: `usage` for a missing or invalid argument, flag, or

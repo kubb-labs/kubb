@@ -6,11 +6,9 @@ import type { Config, Diagnostic, DiagnosticPosition } from '@kubb/core'
  * Higher numbers are more verbose.
  */
 export const logLevel = {
-  silent: Number.NEGATIVE_INFINITY,
-  error: 0,
-  warn: 1,
-  info: 3,
-  verbose: 4,
+  silent: 0,
+  info: 1,
+  verbose: 2,
 } as const
 
 /**

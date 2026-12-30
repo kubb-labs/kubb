@@ -18,8 +18,8 @@ export type RunToolResult = {
   failed: boolean
   /** The last lines of stdout and stderr, without stack frames, for a failure reason. */
   output: string
-  /** All of stdout, for a caller that reads the command's own outcome line, which `output` can cut off. */
-  stdout: string
+  /** Absent when the command did not run, or a signal ended it. */
+  exitCode?: number
 }
 
 /**
@@ -34,9 +34,9 @@ export async function runTool({ label, command, args, cwd, signal }: RunToolOpti
       nodeOptions: { cwd, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, NO_COLOR: '1', FORCE_COLOR: '0' } },
     })
     const lines = `${stdout}\n${stderr}`.split('\n').filter((line) => line.trim() && !/^\s+at /.test(line))
-    return { failed: exitCode !== 0, output: lines.slice(-OUTPUT_LINES).join('\n') || `${label} exited with ${exitCode ?? 'a signal'}`, stdout }
+    return { failed: exitCode !== 0, output: lines.slice(-OUTPUT_LINES).join('\n') || `${label} exited with ${exitCode ?? 'a signal'}`, exitCode }
   } catch (error) {
     // tinyexec still throws when the timeout hits or the process cannot start.
-    return { failed: true, output: `${label} did not run: ${getErrorMessage(error)}`, stdout: '' }
+    return { failed: true, output: `${label} did not run: ${getErrorMessage(error)}` }
   }
 }

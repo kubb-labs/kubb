@@ -373,7 +373,7 @@ describe('kubb add', () => {
     expect(printed).toContain('Could not install zod@^4.0.0: ERESOLVE could not resolve')
     expect(printed).toContain('Plugin configured; runtime libraries missing')
     expect(printed).toContain("Add zod@^4.0.0 to your app's dependencies.")
-    expect(process.exitCode).toBe(1)
+    expect(process.exitCode).toBe(3)
   })
 
   it('suggests the closest id for a typo and links the registry', async () => {
@@ -441,7 +441,7 @@ describe('kubb add', () => {
     const printed = output.join('\n')
     expect(printed).toContain(`import { adapterX } from '@acme/kubb-adapter-x'\n\nadapter: adapterX(),`)
     expect(printed).toContain('! Adapter needs configuration; runtime libraries missing')
-    expect(process.exitCode).toBe(1)
+    expect(process.exitCode).toBe(3)
   })
 
   it('refuses an extension that needs another Kubb version', async () => {

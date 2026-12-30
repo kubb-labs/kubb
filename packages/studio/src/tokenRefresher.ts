@@ -1,7 +1,6 @@
 import { toError } from '@internals/utils'
-import { InvalidRunnerTokenError } from '../connect.ts'
-import { type RenewedRunnerToken, renewRunnerToken } from '../pair.ts'
-import { type Credentials, getMachineId, updateCredentials } from './credentials.ts'
+import { InvalidRunnerTokenError } from './connect.ts'
+import { type RenewedRunnerToken, renewRunnerToken } from './pair.ts'
 
 const REFRESH_EVERY_MS = 24 * 60 * 60 * 1000
 
@@ -12,18 +11,34 @@ export const REFRESH_WINDOW = { min: 0.7, max: 0.85 } as const
 const RETRY_MIN_MS = 5_000
 const RETRY_MAX_MS = 60_000
 
+export type RefreshedToken = { token: string; issuedAt: string; expiresAt: string | undefined }
+
+export type TokenCredentials = Partial<RefreshedToken> & { token: string; privateKey?: string }
+
 export type TokenRefresherOptions = {
   studioUrl: string
   signal: AbortSignal
   warn: (message: string) => void
-  credentials: { get: () => Credentials; set: (credentials: Credentials) => void }
+  getMachineId: () => Promise<string>
+  /**
+   * The credentials of the host. `set` changes the ones in use, and `save` writes the new token to disk. `replaced`
+   * holds every token this refresher traded in, so a host whose processes share a file can leave another token alone.
+   */
+  credentials: {
+    get: () => TokenCredentials
+    set: (refreshed: RefreshedToken) => void
+    save: (refreshed: RefreshedToken, replaced: ReadonlyArray<string>) => Promise<unknown>
+  }
 }
 
-function getExpiresAt(credentials: Credentials): number | undefined {
+function getExpiresAt(credentials: TokenCredentials): number | undefined {
   const expiresAt = Date.parse(credentials.expiresAt ?? '')
   return Number.isFinite(expiresAt) ? expiresAt : undefined
 }
 
+/**
+ * Keeps the token of a paired runner fresh. Start one with {@link startTokenRefresher}.
+ */
 export class TokenRefresher {
   readonly #options: TokenRefresherOptions
   // The timer and a rejected token share one request: two refreshes of one token cannot both succeed.
@@ -33,12 +48,11 @@ export class TokenRefresher {
   #jitter: { token: string; share: number } | undefined
   // Writes run one after another, so a later token never lands under an earlier one.
   #writes: Promise<void> = Promise.resolve()
-  // The last token known to be on disk. A write whose predecessor failed to land replaces this one instead.
-  #onDisk: string
+  // Every token traded in, not only the last one: a write that failed leaves an older token on disk.
+  #replaced: Array<string> = []
 
   constructor(options: TokenRefresherOptions) {
     this.#options = options
-    this.#onDisk = options.credentials.get().token
   }
 
   refresh({ force = false } = {}): Promise<boolean> {
@@ -101,7 +115,7 @@ export class TokenRefresher {
     this.#timer.unref()
   }
 
-  #store({ replaced, renewed }: { replaced: string; renewed: RenewedRunnerToken }): void {
+  #store(renewed: RenewedRunnerToken): void {
     const { warn, credentials } = this.#options
     const issuedAt = Date.now()
     const refreshed = {
@@ -109,23 +123,21 @@ export class TokenRefresher {
       issuedAt: new Date(issuedAt).toISOString(),
       expiresAt: renewed.expiresIn === undefined ? undefined : new Date(issuedAt + renewed.expiresIn * 1000).toISOString(),
     }
-    credentials.set({ ...credentials.get(), ...refreshed })
+    this.#replaced.push(credentials.get().token)
+    credentials.set(refreshed)
     if (this.#timer) this.#schedule(this.#nextDelay())
     // Not awaited: a keychain prompt can hold the write past the new token's expiry, and renewal must go on meanwhile.
-    // Only the token changes on disk, so permissions saved since this run read the file are kept.
-    this.#writes = this.#writes.then(() =>
-      updateCredentials((stored) => (stored && [replaced, this.#onDisk].includes(stored.token) ? { ...stored, ...refreshed } : undefined)).then(
-        (written) => {
-          if (written) this.#onDisk = refreshed.token
-        },
+    this.#writes = this.#writes
+      .then(() => credentials.save(refreshed, this.#replaced))
+      .then(
+        () => undefined,
         (error: unknown) => warn(`Could not store the refreshed token: ${toError(error).message}`),
-      ),
-    )
+      )
   }
 
   // Resolves whether the token changed; a failure keeps the old one.
   async #refreshToken(force: boolean): Promise<boolean> {
-    const { studioUrl, signal, warn, credentials } = this.#options
+    const { studioUrl, signal, warn, getMachineId, credentials } = this.#options
     if (!force && Date.now() < this.#dueAt()) return false
     const replaced = credentials.get().token
     try {
@@ -138,7 +150,7 @@ export class TokenRefresher {
       })
       // A pairing that finished meanwhile owns the credentials now.
       if (!renewed || credentials.get().token !== replaced) return false
-      this.#store({ replaced, renewed })
+      this.#store(renewed)
       return true
     } catch (error) {
       if (!signal.aborted && !(error instanceof InvalidRunnerTokenError)) warn(`Could not refresh the runner token: ${toError(error).message}`)
@@ -147,7 +159,9 @@ export class TokenRefresher {
   }
 }
 
-/** Refreshes the token now when it is due, then each time it comes due until `stop`. */
+/**
+ * Refreshes the token now when it is due, then each time it comes due until `stop`.
+ */
 export async function startTokenRefresher(options: TokenRefresherOptions): Promise<TokenRefresher> {
   const refresher = new TokenRefresher(options)
   await refresher.refresh()

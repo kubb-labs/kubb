@@ -1,3 +1,4 @@
+export { exitCode } from '../constants.ts'
 export { configArg, logLevelArg } from './args.ts'
 export { clock, type LoggerContext } from './loggers/features/context.ts'
 export type { Spinner } from './loggers/features/spinner.ts'
@@ -21,6 +22,6 @@ export { logBlock, logError, logInfo, logStep, logWarn, writer } from './ui/log.
 export { createSpinner, withSpinner } from './ui/spinner.ts'
 export { formatTable, logTable } from './ui/table.ts'
 export { canUseTTY, isAgent, isRichOutput, nameProcess } from './utils/env.ts'
-export { exitCode, exitCodeOf } from './utils/exitCode.ts'
+export { exitCodeOf } from './utils/exitCode.ts'
 export { resolveKubbDir } from './utils/kubbDir.ts'
 export { readTelemetrySettings, writeTelemetrySettings } from './utils/telemetrySettings.ts'
