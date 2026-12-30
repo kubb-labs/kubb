@@ -17,14 +17,14 @@ Kubb passes the build to plugin code as `ctx`: the config, the other plugins and
 
 ## Where code runs {#where-code-runs}
 
-| Code                                                                                    | `ctx`                                                                     |
-| --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| `setup`, as second argument, and `kubb:plugin:setup`                                    | The [setup context](/docs/5.x/reference/kit/plugins#setup-context)        |
-| Other [hooks](/docs/5.x/reference/kit/hooks), such as `kubb:plugins:end`                | The visit context                                                         |
-| Template `render` and the `kubb:generate:*` events                                      | The [template context](/docs/5.x/reference/kit/templates#templatecontext) |
-| The [printer factory](/docs/5.x/reference/kit/plugins#printer)                          | The printer context                                                       |
+| Code                                                                                                     | `ctx`                                                                     |
+| -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| `setup`, as second argument, and `kubb:plugin:setup`                                                     | The [setup context](/docs/5.x/reference/kit/plugins#setup-context)        |
+| [`finalize`](/docs/5.x/reference/kit/plugins#finalize), and other [hooks](/docs/5.x/reference/kit/hooks) | The visit context                                                         |
+| Template `render` and the `kubb:generate:*` events                                                       | The [template context](/docs/5.x/reference/kit/templates#templatecontext) |
+| The [printer factory](/docs/5.x/reference/kit/plugins#printer)                                           | The printer context                                                       |
 
-- The visit context holds `config`, `plugin`, `memo`, `hooks`, `requirePlugin`, `getResolver`, `upsertFile`, and the other visit hook members. A plugin has one per build.
+- The visit context holds `config`, `plugin`, `plugins`, `memo`, `hooks`, `requirePlugin`, `getResolver`, `upsertFile`, and the other visit hook members. A plugin has one per build.
 - The printer context adds `resolver`, per-node `options`, and `from` to the visit context.
 - The template context adds `printer` and `file` to the printer context.
 
