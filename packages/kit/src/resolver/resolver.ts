@@ -305,13 +305,10 @@ export class Resolver {
     })
   }
 
-  /** Missing fields default to empty or `false` so the `BannerMeta` shape stays stable, even when a caller such as the barrel plugin has no document metadata. */
+  /** The per-file fields default to empty or `false`, so a banner function can read them for a caller that passes no file. */
   static #buildBannerMeta(meta: InputMeta | undefined, file: ResolveBannerFile | undefined): BannerMeta {
     return {
-      title: meta?.title,
-      description: meta?.description,
-      version: meta?.version,
-      baseURL: meta?.baseURL,
+      ...meta,
       filePath: file?.path ?? '',
       baseName: file?.baseName ?? '',
       isBarrel: file?.isBarrel ?? false,

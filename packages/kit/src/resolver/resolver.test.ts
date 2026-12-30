@@ -1,6 +1,6 @@
 import { camelCase } from '@internals/utils'
 import type { InputMeta } from '@kubb/ast'
-import { describe, expect, it, test } from 'vitest'
+import { describe, expect, it, test, vi } from 'vitest'
 import { createResolver, Resolver, toFilePath } from './resolver.ts'
 import type { ResolvePathOptions, ResolverFile } from './types.ts'
 import type { Config } from '@kubb/core'
@@ -383,6 +383,21 @@ describe('default.banner / default.footer user text', () => {
       expect(baseResolver.default[method](inputMeta, { config: mockConfig, output: { [method]: describeFile }, file })).toBe(expected)
     },
   )
+
+  it('passes every field of the document metadata to the function', () => {
+    const full: InputMeta = {
+      ...meta,
+      license: { name: 'MIT' },
+      contact: { email: 'api@example.com' },
+      tags: [{ name: 'pet' }],
+      extensions: { 'x-team': 'core' },
+    }
+    const banner = vi.fn(() => '')
+
+    baseResolver.default.banner(full, { config: mockConfig, output: { banner } })
+
+    expect(banner).toHaveBeenCalledWith({ ...full, filePath: '', baseName: '', isBarrel: false })
+  })
 })
 
 describe('toFilePath', () => {
