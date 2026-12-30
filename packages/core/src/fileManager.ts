@@ -330,7 +330,7 @@ export class FileManager {
    * memory rather than holding every source, while still overlapping each file's write with the
    * next file's parse. Files finish in whatever order they parse, so each finished file flushes the
    * run of finished files ahead of it as one `kubb:step:progress` event, keeping rows in input order.
-   * Each parsed source goes out once on the hook `kubb:file:processed`, next to what the file held before the write.
+   * Each parsed source goes out once on the hook `kubb:file:processed`.
    *
    * A file that already holds its source is skipped, so a rebuild that generates identical output
    * writes nothing and leaves every mtime where it was. The `kubb:step:done` event counts the

@@ -574,11 +574,11 @@ async function runSession({
   }
 
   void session.connected.promise.then(
-    ({ studioVersion, ...info }) => {
+    ({ runner, studioVersion }) => {
       clearTimeout(timer)
       // Connected, so a later failed connect() is Studio's retry, not a missed deadline.
       session.closeIfFailed = undefined
-      events.emit(eventName.studioConnected, { ...info, url: studioUrl, versions: { studio: studioVersion, kubb: kubbVersion, runner: version } })
+      events.emit(eventName.studioConnected, { url: studioUrl, runner, versions: { studio: studioVersion, kubb: kubbVersion, runner: version } })
       if (!session.closed) timer = setTimeout(heartbeat, heartbeatInterval)
     },
     () => {},
