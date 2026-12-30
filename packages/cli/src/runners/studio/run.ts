@@ -303,7 +303,7 @@ export async function prepareConnection(options: StudioOptions, signal?: AbortSi
     if (stored?.studioUrl === options.studioUrl) return stored
     if (isCIEnvironment()) {
       throw new Diagnostics.Error({
-        code: Diagnostics.code.studioNotPaired,
+        code: 'KUBB_STUDIO_NOT_PAIRED',
         severity: 'error',
         message: `Not paired with ${options.studioUrl}. In CI, run \`kubb studio build\` instead, or run \`kubb studio pair\` on a machine with a browser.`,
       })
@@ -492,7 +492,7 @@ async function assertNoBackgroundWorker(): Promise<void> {
   const { getWorkerStatus } = await import('./background.ts')
   if (!(await getWorkerStatus()).running) return
   throw new Diagnostics.Error({
-    code: Diagnostics.code.studioWorkerFailed,
+    code: 'KUBB_STUDIO_WORKER_FAILED',
     severity: 'error',
     message: 'This project is running in the background. Run `kubb studio stop` first.',
   })
@@ -504,7 +504,7 @@ function pairCommandFor(studioUrl: string): string {
 }
 
 function refused(message: string, help: string): Error {
-  return new Diagnostics.Error({ code: Diagnostics.code.studioRefused, severity: 'error', message, help })
+  return new Diagnostics.Error({ code: 'KUBB_STUDIO_REFUSED', severity: 'error', message, help })
 }
 
 /** Prints the runner ID, the project, and its permissions once, after the first connect. */

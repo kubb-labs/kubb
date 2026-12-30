@@ -1,4 +1,6 @@
 import { define } from 'gunshi'
+import { studioDiagnostics } from '@internals/shared'
+import { Diagnostics } from '@kubb/core'
 import { command as listCommand } from './list.ts'
 import { command as pairCommand } from './pair.ts'
 import { command as permissionsCommand } from './permissions.ts'
@@ -7,6 +9,9 @@ import { command as buildCommand } from './build.ts'
 import { command as startCommand, runCommand } from './start.ts'
 import { command as stopCommand } from './stop.ts'
 import { command as unpairCommand } from './unpair.ts'
+
+// Every `kubb studio` command loads this file, so the errors they print explain the Studio codes.
+Diagnostics.register(studioDiagnostics)
 
 export const command = define({
   ...runCommand,

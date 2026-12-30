@@ -346,6 +346,23 @@ declare global {
     }
 
     /**
+     * Registry of the diagnostic codes a package outside core owns, so a `Diagnostics.Error` accepts them.
+     * Pass their title, cause, and fix to `Diagnostics.register`.
+     *
+     * @example
+     * ```ts
+     * declare global {
+     *   namespace Kubb {
+     *     interface DiagnosticRegistry {
+     *       KUBB_STUDIO_REFUSED: DiagnosticDoc
+     *     }
+     *   }
+     * }
+     * ```
+     */
+    interface DiagnosticRegistry {}
+
+    /**
      * Registry of hook names to their listener argument tuples.
      * A host augments this interface to add its own hook events without touching core types.
      *

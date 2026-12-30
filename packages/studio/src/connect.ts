@@ -77,7 +77,7 @@ const MAX_REQUESTED_BY_LENGTH = 64
 export class InvalidRunnerTokenError extends Diagnostics.Error {
   constructor(studioUrl: string) {
     super({
-      code: Diagnostics.code.studioRefused,
+      code: 'KUBB_STUDIO_REFUSED',
       severity: 'error',
       message: `Kubb Studio rejected this runner's token. It expired or was revoked, or the runner was deleted in ${studioUrl}.`,
       help: 'Pair again with `kubb studio pair`.',
@@ -92,7 +92,7 @@ export class InvalidRunnerTokenError extends Diagnostics.Error {
 export class IncompatibleRunnerError extends Diagnostics.Error {
   constructor({ studioUrl, detail }: { studioUrl: string; detail?: string }) {
     super({
-      code: Diagnostics.code.studioIncompatible,
+      code: 'KUBB_STUDIO_INCOMPATIBLE',
       severity: 'error',
       message: `Kubb Studio at ${studioUrl} requires a newer runner${detail ? `: ${detail}` : ''}.`,
       help: 'Upgrade kubb or the Kubb runner image.',
@@ -245,7 +245,7 @@ class Runner extends RpcTarget implements RunnerApi {
   async #refuse({
     message,
     permission,
-    code = Diagnostics.code.studioCommandRefused,
+    code = 'KUBB_STUDIO_COMMAND_REFUSED',
   }: {
     message: string
     permission?: RunnerPermission

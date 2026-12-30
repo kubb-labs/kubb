@@ -58,7 +58,7 @@ async function exchangeIdToken({ studioUrl, idToken, signal }: { studioUrl: stri
   if (!ok || typeof _data?.token !== 'string') {
     const reason = typeof _data?.message === 'string' ? stripVTControlCharacters(_data.message).slice(0, MAX_MESSAGE_LENGTH) : ''
     throw new Diagnostics.Error({
-      code: Diagnostics.code.studioRefused,
+      code: 'KUBB_STUDIO_REFUSED',
       severity: 'error',
       message: `Kubb Studio did not give the build a CI key (status ${status})${reason ? `: ${reason}` : ''}`,
       help: 'Start the build again from Studio.',

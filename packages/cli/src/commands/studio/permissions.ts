@@ -17,7 +17,7 @@ export const command = studioCommand({
     const credentials = await readCredentials()
     if (!credentials)
       throw new Diagnostics.Error({
-        code: Diagnostics.code.studioNotPaired,
+        code: 'KUBB_STUDIO_NOT_PAIRED',
         severity: 'error',
         message: 'This project is not paired with Kubb Studio. Run `kubb studio start` or `kubb studio pair` first.',
       })

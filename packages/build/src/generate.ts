@@ -45,7 +45,7 @@ async function generateFiles({ configs, hooks, run, signal, git }: GenerateOptio
       const owner = sources.get(path)
       if (owner && owner !== source)
         throw new Diagnostics.Error({
-          code: Diagnostics.code.studioBuildFailed,
+          code: 'KUBB_STUDIO_BUILD_FAILED',
           severity: 'error',
           message: `Build has two generated files at "${path}": "${owner}" and "${source}"`,
           help: 'Give the config entries the same `root`, or output paths that do not overlap.',

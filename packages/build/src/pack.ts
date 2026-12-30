@@ -61,7 +61,7 @@ function splitEntryPath(path: string): { name: string; prefix: string } {
     if (Buffer.byteLength(prefix) <= 155 && Buffer.byteLength(name) <= 100) return { name, prefix }
   }
   throw new Diagnostics.Error({
-    code: Diagnostics.code.studioBuildFailed,
+    code: 'KUBB_STUDIO_BUILD_FAILED',
     severity: 'error',
     message: `Build file path is too long for a tar entry: ${path}`,
     help: 'Shorten the output path or the generated file names.',
@@ -98,7 +98,7 @@ async function compile({ entry, outDir, dtsTsconfig }: { entry: Array<string>; o
     await build({ ...BUILD_OPTIONS, config: false, cwd: process.cwd(), entry, outDir, dts: { tsconfig: dtsTsconfig } })
   } catch (error) {
     throw new Diagnostics.Error({
-      code: Diagnostics.code.studioBuildFailed,
+      code: 'KUBB_STUDIO_BUILD_FAILED',
       severity: 'error',
       message: `Could not compile the build's dist files: ${getErrorMessage(error)}`,
     })
@@ -117,7 +117,7 @@ export async function pack({ files, packageInfo }: { files: BuildFiles; packageI
     const owner = sources.get(path)?.name
     if (owner)
       throw new Diagnostics.Error({
-        code: Diagnostics.code.studioBuildFailed,
+        code: 'KUBB_STUDIO_BUILD_FAILED',
         severity: 'error',
         message: `Build has two generated files that sanitize to the same path "package/${path}": "${owner}" and "${name}"`,
         help: 'Rename one of the generated files, for example with a plugin resolver.',
@@ -164,7 +164,7 @@ export async function pack({ files, packageInfo }: { files: BuildFiles; packageI
     const tarball = gzipSync(Buffer.concat([...chunks, Buffer.alloc(1024)]))
     if (tarball.length > MAX_BUILD_BYTES) {
       throw new Diagnostics.Error({
-        code: Diagnostics.code.studioBuildFailed,
+        code: 'KUBB_STUDIO_BUILD_FAILED',
         severity: 'error',
         message: `The build is ${Math.ceil(tarball.length / 1024 / 1024)} MB, over the ${MAX_BUILD_BYTES / 1024 / 1024} MB limit`,
         help: 'Generate fewer files, for example with `include` or `exclude` on the plugins.',

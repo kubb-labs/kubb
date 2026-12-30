@@ -189,7 +189,7 @@ describe('runStudio', () => {
     const report = vi.fn(async () => {})
     using _track = vi.spyOn(telemetry, 'trackRun').mockReturnValue(report)
     using _error = vi.spyOn(console, 'error').mockImplementation(() => {})
-    const failure = new Diagnostics.Error({ code: Diagnostics.code.studioNotPaired, severity: 'error', message: 'Pair first.' })
+    const failure = new Diagnostics.Error({ code: 'KUBB_STUDIO_NOT_PAIRED', severity: 'error', message: 'Pair first.' })
 
     await runStudio({ logLevel: 'silent' }, async () => Promise.reject(failure), { json: true })
 

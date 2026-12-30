@@ -1,6 +1,6 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { formatMs, getErrorChain, getErrorMessage, toError } from '@internals/utils'
-import { type DiagnosticCode, diagnosticCode, docsUrl, explain } from './diagnosticCatalog.ts'
+import { type DiagnosticCode, diagnosticCode, docsUrl, explain, register } from './diagnosticCatalog.ts'
 import { crashCodes, type DiagnosticPosition, format, serialize } from './formatDiagnostic.ts'
 import type { ExtensionKind, ExtensionMeta } from './extension.ts'
 import type { KubbEventPayloads } from './kubbEvents.ts'
@@ -464,11 +464,20 @@ export class Diagnostics {
 
   /**
    * The catalog entry for a code: its title, cause, and fix. Mirrors the kubb.dev
-   * `/reference/diagnostics#<slug>` section.
+   * `/reference/diagnostics#<slug>` section. `undefined` for a code that is not registered.
    */
-  static explain(code: DiagnosticCode): DiagnosticDoc {
+  static explain(code: DiagnosticCode): DiagnosticDoc | undefined {
     return explain(code)
   }
+
+  /**
+   * Adds the catalog entries of the codes a package outside core owns, so {@link Diagnostics.format} and
+   * {@link Diagnostics.serialize} explain them. Type the codes in `Kubb.DiagnosticRegistry`.
+   *
+   * @example
+   * `Diagnostics.register({ KUBB_STUDIO_REFUSED: { title, cause, fix } })`
+   */
+  static register = register
 
   /**
    * Reduces a diagnostic to its JSON-safe fields plus a `docsUrl`, for machine-readable

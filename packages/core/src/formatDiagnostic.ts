@@ -9,7 +9,7 @@ const isProblem = (diagnostic: Diagnostic): diagnostic is ProblemDiagnostic => (
 /** A problem's `help`, or the catalog fix. `info` gets none: its catalog fix says no action is needed. */
 function getHelp(problem: ProblemDiagnostic): string | undefined {
   if (problem.help || problem.severity === 'info') return problem.help
-  return explain(problem.code).fix
+  return explain(problem.code)?.fix
 }
 
 /** The `cause` chain's messages, outermost first, minus those `message` already contains. A cause can quote a URL with its password. */
@@ -182,7 +182,7 @@ export function format(diagnostic: Diagnostic, { audience = 'agent', verbose = f
       if (value) details.push(`  ${label}: ${value}`)
     }
     row('at', at && pointer ? `${at} (${pointer})` : pointer)
-    if (problem && severity !== 'info') row('why', explain(problem.code).cause)
+    if (problem && severity !== 'info') row('why', explain(problem.code)?.cause)
     row('fix', help)
     for (const cause of causes) row('caused by', cause)
     if (frames?.length) details.push('  stack:', ...frames)
