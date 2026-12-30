@@ -7,6 +7,8 @@ import type { Server, Socket } from 'node:net'
 import path from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { Diagnostics } from '@kubb/core'
+// Adds `studioWorkerFailed` to `Diagnostics.code`.
+import '@kubb/studio'
 import { x } from 'tinyexec'
 import { getProjectKubbHome } from './credentials.ts'
 import type { PreparedConnection, StudioOptions, WorkerState } from './run.ts'
