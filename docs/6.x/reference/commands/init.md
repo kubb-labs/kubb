@@ -63,10 +63,7 @@ For a spec with another name or a deeper path, pass [`--input`](#options).
 | Which [plugins](/extensions/kind/plugins) to add | Registry plugins that support the Kubb and Node.js versions | `plugin-ts`                                 |
 | Output folder                                    | Any path                                                    | `./src/gen`                                 |
 
-The wizard names a missing plugin and asks again when a plugin you picked needs:
-
-- Another plugin, such as a client plugin for `plugin-react-query`.
-- A [`requires`](/docs/6.x/reference/kit/manifest#requires) capability that no picked plugin provides with default options.
+The wizard names a missing plugin and asks again when a plugin you picked needs another, such as a client plugin for `plugin-react-query`.
 
 ### Review the config
 

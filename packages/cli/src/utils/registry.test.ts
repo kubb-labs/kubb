@@ -36,8 +36,6 @@ describe('inDependencyOrder', () => {
     registryEntry({ name: 'plugin-ts', version: '1.0.0' }),
     registryEntry({ name: 'plugin-zod', version: '1.0.0', manifest: { dependencies: ['plugin-ts'] } }),
     registryEntry({ name: 'plugin-faker', version: '1.0.0' }),
-    registryEntry({ name: 'plugin-fetch', version: '1.0.0', manifest: { requires: ['types'] } }),
-    registryEntry({ name: 'plugin-types', version: '1.0.0', manifest: { provides: [{ name: 'types' }] } }),
   ].filter(isRegistryEntry)
 
   it.each([
@@ -52,12 +50,6 @@ describe('inDependencyOrder', () => {
       dependentsFirst: true,
       ids: ['acme/plugin-ts', 'acme/plugin-faker', 'acme/plugin-zod'],
       expected: ['acme/plugin-zod', 'acme/plugin-ts', 'acme/plugin-faker'],
-    },
-    {
-      label: 'that provides a capability before the plugin that requires it',
-      dependentsFirst: false,
-      ids: ['acme/plugin-fetch', 'acme/plugin-types'],
-      expected: ['acme/plugin-types', 'acme/plugin-fetch'],
     },
   ])('puts a plugin $label, and keeps the order of unrelated ids', ({ dependentsFirst, ids, expected }) => {
     expect(inDependencyOrder({ ids, entries, dependentsFirst })).toStrictEqual(expected)

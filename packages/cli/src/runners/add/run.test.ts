@@ -60,12 +60,6 @@ const pluginZod = {
   id: 'kubb-labs/plugin-zod',
 }
 
-const typesProvider = { ...pluginTs, type: 'official', manifest: { ...pluginTs.manifest, provides: [{ name: 'types' }] } }
-const pluginFetch = {
-  ...registryEntry({ name: 'plugin-fetch', version: '5.1.0', manifest: { export: 'pluginFetch', requires: ['types'] } }),
-  id: 'kubb-labs/plugin-fetch',
-}
-
 function withRuntime<TEntry extends { manifest: object }>({
   entry,
   runtimeDependencies,
@@ -221,52 +215,6 @@ describe('kubb add', () => {
     expect(fetch).toHaveBeenCalledTimes(1)
     expect(output.filter((line) => line.includes('Kubb Add'))).toHaveLength(1)
     expect(output.slice(output.findIndex((line) => line.includes('✓ Plugin ready')))).toContain('plugin-zod')
-  })
-
-  it('warns about a required capability no plugin in the config provides, and adds no provider', async () => {
-    stubFetch({ body: registryIndex([typesProvider, pluginFetch]) })
-
-    await run({ ids: ['plugin-fetch'], yes: true, install: true })
-
-    expect(install.mock.calls.map(([options]) => options.packages)).toStrictEqual([['@acme/kubb-plugin-fetch@5.1.0']])
-    expect(await readFile(path.join(cwd, 'kubb.config.ts'), 'utf8')).toContain('plugins: [pluginFetch()]')
-    const printed = output.join('\n')
-    expect(printed).toContain('Needs     a plugin that provides types missing')
-    expect(printed).toContain('Plugin configured; dependencies missing')
-    expect(printed).toContain('Missing  a plugin that provides types. Add them with kubb add.')
-  })
-
-  it.each([
-    { label: 'counts an installed plugin the config calls as the provider of a capability', called: true, packages: [['@acme/kubb-plugin-fetch@5.1.0']] },
-    { label: 'does not count an installed provider that the config does not call', called: false, packages: [['@acme/kubb-plugin-fetch@5.1.0']] },
-  ])('$label', async ({ called, packages }) => {
-    const dir = path.join(cwd, 'node_modules', 'plugin-private')
-    await mkdir(dir, { recursive: true })
-    await writeFile(path.join(cwd, 'package.json'), JSON.stringify({ devDependencies: { 'plugin-private': '1.0.0' } }))
-    await writeFile(path.join(dir, 'package.json'), JSON.stringify({ name: 'plugin-private', version: '1.0.0' }))
-    await writeFile(
-      path.join(dir, 'kubb-extension.json'),
-      JSON.stringify({
-        kind: 'plugin',
-        name: 'plugin-private',
-        export: 'pluginPrivate',
-        displayName: 'Private',
-        description: 'Types',
-        provides: [{ name: 'types' }],
-      }),
-    )
-    if (called)
-      await writeFile(
-        path.join(cwd, 'kubb.config.ts'),
-        `import { pluginPrivate } from 'plugin-private'\n${configSource.replace('plugins: []', 'plugins: [pluginPrivate()]')}`,
-      )
-    stubFetch({ body: registryIndex([typesProvider, pluginFetch]) })
-
-    await run({ ids: ['plugin-fetch'], yes: true, install: true })
-
-    expect(install.mock.calls.map(([options]) => options.packages)).toStrictEqual(packages)
-    expect(output.join('\n').includes('Needs     plugin-private ✓ installed')).toBe(called)
-    expect(output.join('\n').includes('a plugin that provides types missing')).toBe(!called)
   })
 
   it('keeps exit code 1 when one id fails, and still adds the ids after it', async () => {

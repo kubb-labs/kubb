@@ -21,11 +21,6 @@ const httpsUrl = z
   .check(z.regex(/^https:\/\//), z.url())
   .register(z.globalRegistry, { id: 'httpsUrl' })
 
-const capabilityName = z
-  .string()
-  .check(z.maxLength(64), z.regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/))
-  .register(z.globalRegistry, { id: 'capabilityName' })
-
 const jsonValue = z.custom<JSONValue>((value) => value !== undefined).register(z.globalRegistry, { id: 'jsonValue', description: 'Any JSON value.' })
 
 // Range characters and spaces, with no line break or tab, and no space or `|` at either end. It cannot form a URL or a
@@ -38,21 +33,6 @@ const maintainer = z.strictObject({
   github: z.optional(filledString).check(z.describe("GitHub username, e.g. 'stijnvanhulle'.")),
 })
 
-// `z.meta` adds the rules a refinement checks to the JSON Schema, since zod leaves a refinement out of it.
-const capability = z.strictObject({
-  name: capabilityName.check(z.describe("The capability's name, e.g. 'types'.")),
-  when: z.optional(
-    z.record(z.string(), jsonValue).check(
-      z.refine((value) => Object.keys(value).length > 0),
-      z.meta({
-        minProperties: 1,
-        description:
-          'The option values the capability depends on, by option key, e.g. { "inferred": true }. Every entry must hold, and an unset option counts as its default. Left out, the extension always provides the capability.',
-      }),
-    ),
-  ),
-})
-
 // Loose, so a field that a later Kubb adds does not make this version skip the manifest. `z.meta` lets editors flag a typo.
 const choice = z.looseObject({ label: z.optional(z.string()), value: jsonValue }).check(z.meta({ additionalProperties: false }))
 
@@ -63,6 +43,7 @@ const option = z
       .array(
         filledString.check(
           z.refine((segment) => !UNSAFE_KEYS.includes(segment)),
+          // Adds the rule to the JSON Schema, since zod leaves a refinement out of it.
           z.meta({ not: { enum: UNSAFE_KEYS } }),
         ),
       )
@@ -137,20 +118,6 @@ export const manifestSchema = z
       .check(
         z.describe(
           "Names of the extensions used when they are in the same config, or needed only for some option values, e.g. ['plugin-faker'] for plugin-msw's parser: 'faker'.",
-        ),
-      ),
-    provides: z
-      .optional(z.array(capability))
-      .check(
-        z.describe(
-          'What the extension gives the other extensions in the config, e.g. [{ "name": "types" }] for plugin-ts. Entries with the same name are alternatives: the extension provides the capability when the `when` of any one holds.',
-        ),
-      ),
-    requires: z
-      .optional(z.array(capabilityName))
-      .check(
-        z.describe(
-          "Names of the capabilities the extension needs from any other extension in the config, e.g. ['types']. Use it over dependencies when more than one extension can fill the need.",
         ),
       ),
     runtimeDependencies: z

@@ -379,6 +379,8 @@ These fail with [`KUBB_INVALID_PLUGIN_OPTIONS`](/docs/6.x/reference/diagnostics#
 - A `setup` that returns anything but its [parts](/docs/6.x/reference/kit/plugins#plugin-parts) or nothing. v5 read another object as the options.
 - A plugin or adapter object without `meta: { name }`. A `name` on its own is not enough.
 
+Kubb v6 ignores `provides` and `requires` in [`kubb-extension.json`](/docs/6.x/reference/kit/manifest). Put a plugin that must be in the config in `dependencies`. The [`provides`](/docs/6.x/reference/kit/plugins#provide) part of `setup` still works.
+
 ::accordion
 
 :::accordion-item{label="Replacements for the removed APIs"}

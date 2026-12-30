@@ -32,13 +32,6 @@ export type ExtensionManifestOption = {
   itemCase?: 'upper'
 }
 
-/** Something an extension gives the other extensions in a config, such as the operation types of `plugin-ts`. */
-export type ExtensionManifestCapability = {
-  name: string
-  /** Option values that must all hold, by option `key`, such as `{ "inferred": true }`. An unset option counts as its `default`. */
-  when?: Record<string, JSONValue>
-}
-
 /**
  * The `kubb-extension.json` file an extension package ships at its root. Studio, the kubb.dev
  * registry, and `kubb add` read it.
@@ -76,10 +69,6 @@ export type ExtensionManifest = {
   dependencies?: Array<string>
   /** Names of the extensions used when they are in the config, or needed only for some option values, such as `['plugin-faker']`. */
   optionalDependencies?: Array<string>
-  /** What the extension gives the others. Entries with the same `name` are alternatives: one whose `when` holds is enough. */
-  provides?: Array<ExtensionManifestCapability>
-  /** Names of the capabilities the extension needs from any other extension in the config, such as `['types']`. */
-  requires?: Array<string>
   /**
    * npm packages the generated code imports at runtime, with the semver range it supports, such as
    * `{ "zod": "^4.0.0" }`. `kubb add`, `kubb init`, and `kubb update` install the ones the project lacks as
@@ -162,8 +151,8 @@ export function isPackageName(name: unknown): name is string {
 
 /**
  * What is wrong with a well-formed manifest, beyond its shape: option keys are unique, a select has
- * choices, a select's default is one of its choice values, every `runtimeDependencies` value is a
- * semver range, not a tag such as `4next`, and every `when` key of a `provides` entry is an option. Empty when they pass.
+ * choices, a select's default is one of its choice values, and every `runtimeDependencies` value is a
+ * semver range, not a tag such as `4next`. Empty when they pass.
  * The registry runs it after the JSON Schema, so it refuses what the CLI would skip.
  *
  * @example
@@ -172,7 +161,7 @@ export function isPackageName(name: unknown): name is string {
  * // ['runtime dependency "zod" has "latest", which is not a semver range']
  * ```
  */
-export function manifestProblems({ options = [], runtimeDependencies = {}, provides = [] }: ExtensionManifest): Array<string> {
+export function manifestProblems({ options = [], runtimeDependencies = {} }: ExtensionManifest): Array<string> {
   const seen = new Set<string>()
   const optionProblems = options.flatMap((option) => {
     const problems = seen.has(option.key) ? [`option "${option.key}" is declared more than once`] : []
@@ -186,13 +175,7 @@ export function manifestProblems({ options = [], runtimeDependencies = {}, provi
     .filter(([, range]) => !isValidRange(range))
     .map(([name, range]) => `runtime dependency "${name}" has "${range}", which is not a semver range`)
 
-  const capabilityProblems = provides.flatMap((capability) =>
-    Object.keys(capability.when ?? {})
-      .filter((key) => !seen.has(key))
-      .map((key) => `capability "${capability.name}" depends on "${key}", which is not an option`),
-  )
-
-  return [...optionProblems, ...rangeProblems, ...capabilityProblems]
+  return [...optionProblems, ...rangeProblems]
 }
 
 /**

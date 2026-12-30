@@ -13,7 +13,6 @@ import { confirmEntry, failedEdit, forEachId, pickExtensions, toRegistryIds } fr
 import type { StepOptions, StepResult } from '../extensionCommand.ts'
 import { createInstaller } from '../../packageManager/installer.ts'
 import { createPackageManager } from '../../packageManager/packageManager.ts'
-import { canProvide } from '../../utils/capabilities.ts'
 import { installRuntimeDependencies, missingRuntimeDependencies, toRuntimeSpecs } from '../runtimeDependencies.ts'
 
 export type AddOptions = {
@@ -52,10 +51,7 @@ type AddPlan = {
   configName: string | undefined
   targets: Array<RegistryEntry>
   needs: Array<string>
-  /**
-   * The plugins `entry` needs that the config lacks, and `a plugin that provides <capability>` for each required
-   * capability no plugin in the config provides. `kubb add` warns about them and adds nothing for them.
-   */
+  /** The plugins `entry` needs that the config lacks. `kubb add` warns about them and adds nothing for them. */
   missing: Array<string>
   preview: ConfigPreview | undefined
   bundled: Array<string>
@@ -171,9 +167,7 @@ function configFileFor({ manifest, foundConfig }: { manifest: ExtensionManifest;
 }
 
 /**
- * What `manifest` needs from the config: each plugin in `dependencies`, and a plugin for each `requires` capability.
- * `present` holds the needs the config meets. A plugin the config calls that lists the capability under any option
- * values meets it, since the options in the config file are not read here.
+ * What `manifest` needs from the config: each plugin in `dependencies`. `present` holds the ones the config calls.
  */
 function readDependencies({
   manifest,
@@ -187,7 +181,6 @@ function readDependencies({
   configSource: string | undefined
 }): { present: Array<string>; missing: Array<string> } {
   const byName = new Map(entries.map((candidate) => [candidate.manifest.name, candidate.manifest]))
-  const known = [...byName.values(), ...installed.flatMap((item) => (item.manifest && !byName.has(item.manifest.name) ? item.manifest : []))]
   const called = (other: ExtensionManifest) => other.name !== manifest.name && !!configSource?.includes(`${other.export}(`)
   const present: Array<string> = []
   const missing: Array<string> = []
@@ -198,13 +191,8 @@ function readDependencies({
     if (inConfig) present.push(name)
     else missing.push(name)
   }
-  for (const name of manifest.requires ?? []) {
-    const provider = known.find((other) => canProvide({ manifest: other, name }) && called(other))
-    if (provider) present.push(provider.name)
-    else missing.push(`a plugin that provides ${name}`)
-  }
 
-  return { present: [...new Set(present)], missing }
+  return { present, missing }
 }
 
 /**

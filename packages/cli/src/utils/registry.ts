@@ -3,7 +3,6 @@ import { REGISTRY_ID_PATTERN } from '@internals/shared'
 import { describeFetchFailure, getErrorMessage, toError } from '@internals/utils'
 import { checkCompatibility, Diagnostics, type ExtensionManifest, isRegistryEntry, type RegistryArtifact, type RegistryEntry } from '@kubb/core'
 import { difference, isLessThan, isValid } from 'verkit'
-import { canProvide } from './capabilities.ts'
 
 /** Where Kubb lists its extensions. */
 export const REGISTRY_URL = 'https://kubb.dev/registry'
@@ -77,8 +76,7 @@ export function summarize(description: string): string {
 }
 
 /**
- * `ids` with each id after the ids it needs: the ones its manifest names in `dependencies`, and the ones that list a
- * capability it `requires`. `kubb add` uses it to add a plugin before the plugins that need it. With `dependentsFirst`,
+ * `ids` with each id after the ids its manifest names in `dependencies`. `kubb add` uses it to add a plugin before the plugins that need it. With `dependentsFirst`,
  * each id comes after the ids that need it instead, for `kubb remove`. Ids that do not depend on each other keep their order.
  */
 export function inDependencyOrder({
@@ -96,7 +94,7 @@ export function inDependencyOrder({
     const provider = manifests.get(other)
     if (!manifest || !provider) return false
 
-    return (manifest.dependencies?.includes(provider.name) ?? false) || (manifest.requires ?? []).some((name) => canProvide({ manifest: provider, name }))
+    return manifest.dependencies?.includes(provider.name) ?? false
   }
   const seen = new Set<string>()
   const ordered: Array<string> = []
