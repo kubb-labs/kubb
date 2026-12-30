@@ -11,7 +11,7 @@ import { cacheStorage } from './cacheStorage.ts'
 import { readConfigFileView, toEntryView } from './configView.ts'
 import { saveConfig } from './configSave.ts'
 import { signRunnerPayload } from './runnerKey.ts'
-import { studioDiagnosticCode } from './studioDiagnostics.ts'
+import './studioDiagnostics.ts'
 import { type ExtensionCommandContext, installExtension, readInstalledExtensions, removeExtension, updateExtensions } from './extensions.ts'
 import { type BuildModule, runBuild } from './buildRun.ts'
 import { type GenerationMode, GenerationRunTarget, runGeneration } from './generationRun.ts'
@@ -78,7 +78,7 @@ const MAX_REQUESTED_BY_LENGTH = 64
 export class InvalidRunnerTokenError extends Diagnostics.Error {
   constructor(studioUrl: string) {
     super({
-      code: studioDiagnosticCode.refused,
+      code: Diagnostics.code.studioRefused,
       severity: 'error',
       message: `Kubb Studio rejected this runner's token. It expired or was revoked, or the runner was deleted in ${studioUrl}.`,
       help: 'Pair again with `kubb studio pair`.',
@@ -93,7 +93,7 @@ export class InvalidRunnerTokenError extends Diagnostics.Error {
 export class IncompatibleRunnerError extends Diagnostics.Error {
   constructor({ studioUrl, detail }: { studioUrl: string; detail?: string }) {
     super({
-      code: studioDiagnosticCode.incompatible,
+      code: Diagnostics.code.studioIncompatible,
       severity: 'error',
       message: `Kubb Studio at ${studioUrl} requires a newer runner${detail ? `: ${detail}` : ''}.`,
       help: 'Upgrade kubb or the Kubb runner image.',
@@ -246,7 +246,7 @@ class Runner extends RpcTarget implements RunnerApi {
   async #refuse({
     message,
     permission,
-    code = studioDiagnosticCode.commandRefused,
+    code = Diagnostics.code.studioCommandRefused,
   }: {
     message: string
     permission?: RunnerPermission

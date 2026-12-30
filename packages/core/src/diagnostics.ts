@@ -473,11 +473,15 @@ export class Diagnostics {
   }
 
   /**
-   * Adds the catalog entries of the codes a package outside core owns, so {@link Diagnostics.format} and
-   * {@link Diagnostics.serialize} explain them. Type the codes in `Kubb.DiagnosticRegistry`.
+   * Adds the codes a package outside core owns to {@link Diagnostics.code}, with the texts that
+   * {@link Diagnostics.format} and {@link Diagnostics.serialize} explain them with. Type the codes in
+   * `Kubb.DiagnosticRegistry`.
    *
    * @example
-   * `Diagnostics.register({ KUBB_STUDIO_REFUSED: { title, cause, fix } })`
+   * ```ts
+   * Diagnostics.register({ studioRefused: { code: 'KUBB_STUDIO_REFUSED', title, cause, fix } })
+   * Diagnostics.code.studioRefused // 'KUBB_STUDIO_REFUSED'
+   * ```
    */
   static register = register
 

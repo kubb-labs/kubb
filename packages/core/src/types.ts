@@ -1,8 +1,8 @@
-import type { PossiblePromise, ValueOf } from '@internals/utils'
+import type { PossiblePromise } from '@internals/utils'
 import type { FileNode, InputMeta } from '@kubb/ast'
 import type { Adapter } from './adapter.ts'
-import type { diagnosticCode } from './diagnosticCatalog.ts'
-import type { DiagnosticDoc, ProblemCode } from './diagnostics.ts'
+import type { CoreDiagnosticCodes } from './diagnosticCatalog.ts'
+import type { ProblemCode } from './diagnostics.ts'
 import type { ImportExtension } from './typescript/index.ts'
 import type { ExtractRegistryKey, Plugin } from './plugin.ts'
 
@@ -347,8 +347,8 @@ declare global {
     }
 
     /**
-     * Registry of the codes a `Diagnostics.Error` accepts. Core adds the codes of `Diagnostics.code`.
-     * Another package augments it with its own codes, and passes their texts to `Diagnostics.register`.
+     * Registry of the names in `Diagnostics.code` and their codes, which a `Diagnostics.Error` accepts. Another package
+     * augments it with its own codes, and passes their texts to `Diagnostics.register`.
      *
      * @example
      * ```ts
@@ -356,13 +356,13 @@ declare global {
      * declare global {
      *   namespace Kubb {
      *     interface DiagnosticRegistry {
-     *       KUBB_STUDIO_REFUSED: DiagnosticDoc
+     *       studioRefused: 'KUBB_STUDIO_REFUSED'
      *     }
      *   }
      * }
      * ```
      */
-    interface DiagnosticRegistry extends Record<ValueOf<typeof diagnosticCode>, DiagnosticDoc> {}
+    interface DiagnosticRegistry extends CoreDiagnosticCodes {}
 
     /**
      * Registry of hook names to their listener argument tuples.

@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises'
 import { stripVTControlCharacters } from 'node:util'
 import { createDiagnosticError } from '@internals/utils'
 import { describe, expect, it } from 'vitest'
-import { type Diagnostic, type DiagnosticDoc, Diagnostics, type ProblemDiagnostic } from './diagnostics.ts'
+import { type Diagnostic, Diagnostics, type ProblemDiagnostic } from './diagnostics.ts'
 import type { DiagnosticFormatOptions } from './formatDiagnostic.ts'
 import type { KubbEvent } from './kubbEvents.ts'
 import { createRun, getEventSource } from './run.ts'
@@ -11,7 +11,7 @@ import { createRun, getEventSource } from './run.ts'
 declare global {
   namespace Kubb {
     interface DiagnosticRegistry {
-      KUBB_CORE_TEST: DiagnosticDoc
+      coreTest: 'KUBB_CORE_TEST'
     }
   }
 }
@@ -46,8 +46,9 @@ describe('Diagnostics.register', () => {
 
     expect(Diagnostics.format(diagnostic)).toStrictEqual(['error KUBB_CORE_TEST: boom', docs])
 
-    Diagnostics.register({ KUBB_CORE_TEST: { title: 'Test', cause: 'A test threw it.', fix: 'Ignore it.' } })
+    Diagnostics.register({ coreTest: { code: 'KUBB_CORE_TEST', title: 'Test', cause: 'A test threw it.', fix: 'Ignore it.' } })
 
+    expect(Diagnostics.code.coreTest).toBe('KUBB_CORE_TEST')
     expect(Diagnostics.format(diagnostic)).toStrictEqual(['error KUBB_CORE_TEST: boom', '  why: A test threw it.', '  fix: Ignore it.', docs])
     expect(Diagnostics.serialize(diagnostic)).toMatchObject({ title: 'Test', cause: 'A test threw it.', help: 'Ignore it.' })
   })

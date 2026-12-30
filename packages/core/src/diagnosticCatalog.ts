@@ -1,3 +1,4 @@
+import type { ValueOf } from '@internals/utils'
 import { version } from '../package.json'
 import type { DiagnosticDoc } from './diagnostics.ts'
 
@@ -326,32 +327,44 @@ const diagnosticCatalog = {
     cause: 'A newer Kubb version is published on npm than the one running.',
     fix: 'Update the `kubb` package with your package manager, then run `kubb update` for the extensions.',
   },
-} as const satisfies Record<string, { code: `KUBB_${string}`; title: string; cause: string; fix: string }>
+} as const satisfies Record<string, DiagnosticDoc & { code: `KUBB_${string}` }>
 
 /**
- * Stable codes Kubb attaches to a `Diagnostic`, derived from {@link diagnosticCatalog}. Reference
- * these instead of inlining the string at a throw site.
+ * The code of each entry in a catalog, by its name. Extends `Kubb.DiagnosticRegistry` with the codes of a package.
  */
-export const diagnosticCode = Object.fromEntries(Object.entries(diagnosticCatalog).map(([key, { code }]) => [key, code])) as {
-  readonly [K in keyof typeof diagnosticCatalog]: (typeof diagnosticCatalog)[K]['code']
-}
+export type DiagnosticCodes<TCatalog extends Record<string, { code: string }>> = { readonly [TName in keyof TCatalog]: TCatalog[TName]['code'] }
+
+export type CoreDiagnosticCodes = DiagnosticCodes<typeof diagnosticCatalog>
+
+const codes: Record<string, string> = {}
 
 /**
- * Every code in `Kubb.DiagnosticRegistry`: the {@link diagnosticCode} values, and the codes other packages add.
+ * Stable codes Kubb attaches to a `Diagnostic`, by name. Reference these instead of inlining the string at a throw
+ * site. {@link register} fills it, for core and for every package that adds its own codes.
  */
-export type DiagnosticCode = keyof Kubb.DiagnosticRegistry
+export const diagnosticCode = codes as Readonly<Kubb.DiagnosticRegistry>
+
+/**
+ * Every code in `Kubb.DiagnosticRegistry`: those of core, and those other packages add.
+ */
+export type DiagnosticCode = ValueOf<Kubb.DiagnosticRegistry>
 
 /**
  * Docs major version, derived from the package version so the link tracks the published major.
  */
 const docsMajor = version.split('.')[0] ?? '5'
 
-const docsByCode = new Map<string, DiagnosticDoc>(Object.values(diagnosticCatalog).map(({ code, ...doc }) => [code, doc]))
+const docsByCode = new Map<string, DiagnosticDoc>()
 
-/** Adds the catalog entries of codes that another package owns. Backs `Diagnostics.register`. */
-export function register(docs: Partial<Kubb.DiagnosticRegistry>): void {
-  for (const [code, doc] of Object.entries<DiagnosticDoc>(docs)) docsByCode.set(code, doc)
+/** Adds a catalog: each code to {@link diagnosticCode}, and its texts to {@link explain}. Backs `Diagnostics.register`. */
+export function register(catalog: { [TName in keyof Kubb.DiagnosticRegistry]?: DiagnosticDoc & { code: Kubb.DiagnosticRegistry[TName] } }): void {
+  for (const [name, { code, ...doc }] of Object.entries(catalog)) {
+    codes[name] = code
+    docsByCode.set(code, doc)
+  }
 }
+
+register(diagnosticCatalog)
 
 /** The kubb.dev docs URL for a diagnostic code. Backs `Diagnostics.docsUrl`. */
 export function docsUrl(code: string): string {

@@ -10,7 +10,6 @@ export const command = studioCommand({
   examples: 'kubb studio permissions',
   args: {},
   async action(options) {
-    const { studioDiagnosticCode } = await import('@kubb/studio')
     const { readCredentials } = await import('../../runners/studio/credentials.ts')
     const { resolvePermissions } = await import('../../runners/studio/permissions.ts')
     const { canUseTTY } = await import('../../utils/env.ts')
@@ -18,7 +17,7 @@ export const command = studioCommand({
     const credentials = await readCredentials()
     if (!credentials)
       throw new Diagnostics.Error({
-        code: studioDiagnosticCode.notPaired,
+        code: Diagnostics.code.studioNotPaired,
         severity: 'error',
         message: 'This project is not paired with Kubb Studio. Run `kubb studio start` or `kubb studio pair` first.',
       })

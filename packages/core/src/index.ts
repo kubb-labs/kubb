@@ -35,6 +35,7 @@ export type {
   ProblemDiagnostic,
   UpdateDiagnostic,
 } from './diagnostics.ts'
+export type { DiagnosticCodes } from './diagnosticCatalog.ts'
 export type { KubbOptions, GenerateConfigsOptions, ConfigGenerateResult, GenerateOptions, GenerateResult, GenerateRun } from './kubb.ts'
 export type { InputKind } from './input.ts'
 export type {
