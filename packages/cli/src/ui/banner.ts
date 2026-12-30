@@ -6,9 +6,9 @@ import { styleText } from 'node:util'
  * colors, so a terminal theme cannot repaint it.
  */
 const colors: Record<string, { rgb: [number, number, number]; code: number }> = {
-  /** Eyes. */
+  /** Outline and eyes. */
   k: { rgb: [8, 11, 23], code: 16 },
-  /** Highlight on the hood. */
+  /** Highlight on the hood and in the eyes. */
   W: { rgb: [255, 243, 206], code: 230 },
   /** Lit edge of the hood. */
   Y: { rgb: [255, 218, 102], code: 221 },
@@ -25,20 +25,22 @@ const colors: Record<string, { rgb: [number, number, number]; code: number }> = 
 }
 
 /**
- * Kubb's head after Kubb World at kubb.dev/game, one letter per pixel and `.` for none. Two rows
- * of pixels become one row of terminal cells, so the pixels stay square. It has no outline and is
- * only three cells tall: a terminal with extra line spacing shows its background between rows, and
- * a dark outline or more rows would add to those lines.
+ * Kubb's head as Kubb World draws it at kubb.dev/game, one letter per pixel and `.` for none. Two
+ * rows of pixels become one row of terminal cells, so the pixels stay square.
  */
 function pixels(): Array<string> {
   // prettier-ignore
   return [
-    '..WYOOO.',
-    '.YOOOOOO',
-    'OOOrPPPP',
-    'OOPkPPkP',
-    'ORPHPPPH',
-    '.RRPPPP.',
+    '.....kkkkk....',
+    '...kkWYYOOkk..',
+    '..kYOOOOOOOOk.',
+    '.kYOOOrkkkkkOk',
+    '.kOOOkPPPPPPkk',
+    'kOOOkPWkPPWkPk',
+    'kOORkPWkPPWkPk',
+    '.kORkPHPkkPPHk',
+    '..kRRkPPPPPPk.',
+    '...kkOkkkkkk..',
   ]
 }
 
@@ -50,8 +52,13 @@ function sgr(layer: 38 | 48, pixel: string, trueColor: boolean): string {
 }
 
 /**
- * Draws each pair of stacked pixels as one half-block glyph: the upper pixel is the foreground of
- * `▀` and the lower one the background. Lines carry no trailing spaces.
+ * Draws each pair of stacked pixels as one terminal cell. Lines carry no trailing spaces.
+ *
+ * The background color fills a whole cell, but a font's half-block glyph does not always reach the
+ * cell's edge: Apple Terminal with extra line spacing leaves a gap above `▀`, and the lower
+ * pixel's color shows through it as a line. So a cell of one color is a space on that background,
+ * and a cell of two colors is `▄`, which sits on the cell's bottom edge, over the upper pixel's
+ * background.
  */
 function drawHead(): Array<string> {
   const rows = pixels()
@@ -66,7 +73,8 @@ function drawHead(): Array<string> {
       if (top === '.' && bottom === '.') line += ' '
       else if (bottom === '.') line += `\x1b[${sgr(38, top, trueColor)}m▀\x1b[0m`
       else if (top === '.') line += `\x1b[${sgr(38, bottom, trueColor)}m▄\x1b[0m`
-      else line += `\x1b[${sgr(38, top, trueColor)};${sgr(48, bottom, trueColor)}m▀\x1b[0m`
+      else if (top === bottom) line += `\x1b[${sgr(48, top, trueColor)}m \x1b[0m`
+      else line += `\x1b[${sgr(38, bottom, trueColor)};${sgr(48, top, trueColor)}m▄\x1b[0m`
     }
     lines.push(line.trimEnd())
   }
@@ -103,8 +111,8 @@ export function getIntro({
 }): string {
   // The hoodie's fixed code, so the title is Kubb orange whatever the terminal theme does to `yellow`.
   const brand = (value: string, bold = false) => `\x1b[${bold ? '1;' : ''}38;5;${colors.O!.code}m${value}\x1b[0m`
-  // The head is three rows tall, one for each line of text.
-  const text = [brand(`KUBB v${version}`, true), styleText('gray', title), `${brand('➜')} ${styleText('white', description)}`]
+  // The head is five rows tall and the three lines of text sit beside its middle rows.
+  const text = ['', brand(`KUBB v${version}`, true), styleText('gray', title), `${brand('➜')} ${styleText('white', description)}`, '']
 
   return drawHead()
     .map((line, index) => (text[index] ? `  ${line}  ${text[index]}` : `  ${line}`))
