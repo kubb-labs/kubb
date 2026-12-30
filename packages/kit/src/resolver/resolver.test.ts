@@ -319,6 +319,11 @@ const mockConfig = {
 } as unknown as Config
 
 describe('default.banner', () => {
+  it('keeps the query of a URL input, which can hold a token, out of the source line', () => {
+    const result = baseResolver.default.banner(undefined, { config: { ...mockConfig, input: 'https://example.com/specs/petStore.yaml?sig=a/secret' } })
+    expect(result).toContain('* Source: petStore.yaml\n')
+  })
+
   it('returns simple banner when defaultBanner is "simple"', () => {
     const config = {
       ...mockConfig,

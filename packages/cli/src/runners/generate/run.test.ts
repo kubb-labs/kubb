@@ -174,6 +174,14 @@ describe('summary output', () => {
     plugins: [],
   } satisfies UserConfig
 
+  it('prints a URL input without its password and query', async () => {
+    const input = 'https://user:secret@example.com/openapi.yaml?token=secret'
+    const lines = await bootstrap({ configs: [{ ...config, input } as unknown as Config], rich: true })
+
+    expect(lines).toContain('kubb https://example.com/openapi.yaml')
+    expect(lines.join('\n')).not.toContain('secret')
+  })
+
   it('reports a failure for a config written without defineConfig', async () => {
     // `loadConfigs` hands the exported object through as a `Config`, without the defaults `defineConfig` adds.
     const lines = await bootstrap({ configs: [config as unknown as Config], rich: true })
