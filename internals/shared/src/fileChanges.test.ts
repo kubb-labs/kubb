@@ -86,7 +86,7 @@ describe('FileChangeTracker', () => {
     const tracker = createFileChangeTracker({ hooks, enabled: true })
     const pet = join(root, 'gen', 'pet.ts')
 
-    await hooks.callHook('kubb:build:start', { config } as never)
+    await hooks.callHook('kubb:plugins:start', { config } as never)
     await hooks.callHook('kubb:plugins:end', { config, files: [{ path: pet }] } as never)
     await hooks.callHook('kubb:file:processed', { file: { path: pet }, source: 'export type Pet = {\n  id: number\n}', stored: null } as never)
     const generation = tracker.take(config)
@@ -105,7 +105,7 @@ describe('FileChangeTracker', () => {
     const client = join(root, 'client.ts')
     await writeFile(client, 'export const client = 1\n')
 
-    await hooks.callHook('kubb:build:start', { config } as never)
+    await hooks.callHook('kubb:plugins:start', { config } as never)
     await hooks.callHook('kubb:plugins:end', { config, files: [{ path: client }] } as never)
     await writeFile(client, 'export const client = 2\n')
 

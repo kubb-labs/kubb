@@ -7,8 +7,8 @@ vi.mock('./gitInput.ts', async (importOriginal) => ({ ...(await importOriginal<o
 
 import { detectSharedSchemas } from './detectSharedSchemas.ts'
 import { checkoutGitInput } from './gitInput.ts'
-import { Hookable } from './hookable.ts'
-import type { Config, KubbHooks } from './types.ts'
+import { createRun } from './run.ts'
+import type { Config } from './types.ts'
 
 const ref = (name: string) => ast.factory.createSchema({ type: 'ref', name, ref: `#/components/schemas/${name}` })
 const object = (name: string, properties: Record<string, SchemaNode>) =>
@@ -30,12 +30,13 @@ function makeConfig(schemas: Array<SchemaNode>, shared: Config['shared'] = { pat
   }
 }
 
-// Collects the `kubb:warn` messages detection reports.
+// Collects the messages detection sends.
 async function detect(configs: Array<Config>) {
-  const hooks = new Hookable<KubbHooks>()
-  const warnings: Array<string> = []
-  hooks.hook('kubb:warn', ({ message }) => void warnings.push(message))
-  const result = await detectSharedSchemas({ configs, hooks })
+  const run = createRun()
+  const result = await detectSharedSchemas({ configs, run })
+  run.close()
+  const events = await Array.fromAsync(run.events)
+  const warnings = events.map((event) => event.type === 'kubb:message' && event.data.message)
   return { schemas: result.map((entry) => entry?.names), warnings, result }
 }
 
@@ -79,7 +80,7 @@ describe('detectSharedSchemas', () => {
     const animals = { ...makeConfig([string()]), input: 'git+https://github.com/org/api.git#main:spec.yaml' }
     const fruits = makeConfig([string()])
 
-    await detectSharedSchemas({ configs: [animals, fruits], hooks: new Hookable<KubbHooks>(), git: { publicOnly: true } })
+    await detectSharedSchemas({ configs: [animals, fruits], run: createRun(), git: { publicOnly: true } })
 
     expect(checkoutGitInput).toHaveBeenCalledWith(animals.input, undefined, { publicOnly: true })
     expect(animals.adapter!.parse).toHaveBeenCalledWith({ type: 'path', path: checkout.path, root: checkout.dir }, expect.anything())

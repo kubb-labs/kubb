@@ -30,8 +30,8 @@ describe('createResultRecorder', () => {
     await sendConfig({
       run,
       during: async () => {
-        await Diagnostics.emit(run, problem)
-        await Diagnostics.emit(run, crash)
+        Diagnostics.emit(run, problem)
+        Diagnostics.emit(run, crash)
         run.emit({ type: 'kubb:action:end', data: { kind: 'plugin', id: 'plugin:ts', step: 'plugins', name: 'plugin-ts', duration: 12, success: true } })
         run.emit({ type: 'kubb:step:end', data: { step: 'files', total: 3, unchanged: 2 } })
       },

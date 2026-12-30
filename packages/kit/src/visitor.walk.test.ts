@@ -2,7 +2,7 @@ import { ast, type FileNode, type OperationNode, type SchemaNode } from '@kubb/a
 import type { Macro } from '@kubb/ast'
 import { type Config, type ExtensionMeta, Hookable, type KubbHooks, type Plugin } from '@kubb/core'
 import { createMockedAdapter, Driver } from '@kubb/core/mocks'
-import { afterEach, beforeEach, describe, expect, it, test, vi } from 'vitest'
+import { beforeEach, describe, expect, it, test, vi } from 'vitest'
 import { readResolver } from './resolver/registry.ts'
 import { defineExtension } from './extension.ts'
 import { defineResolver, Resolver } from './resolver/resolver.ts'
@@ -27,8 +27,8 @@ function makeConfig({ plugins = [], ...overrides }: Partial<Omit<Config, 'plugin
   }
 }
 
-function makeDriver(config: Config, hooks = new Hookable<KubbHooks>()): Driver {
-  return new Driver(config, { hooks })
+function makeDriver(config: Config): Driver {
+  return new Driver(config, { hooks: new Hookable<KubbHooks>() })
 }
 
 function fileNode(path: string): FileNode {
@@ -213,17 +213,14 @@ function makePlugin(name: string, rec: Recorder): TestPlugin {
 describe('Driver template dispatch', () => {
   let rec: Recorder
   let driver: Driver
-  let hooks: Hookable<KubbHooks>
 
   const build = async () => {
     rec = { schema: [], operation: [], operations: [], pairs: [] }
-    hooks = new Hookable<KubbHooks>()
-    driver = makeDriver(makeConfig({ adapter: inputAdapter(), plugins: [makePlugin('pluginA', rec), makePlugin('pluginB', rec)] }), hooks)
+    driver = makeDriver(makeConfig({ adapter: inputAdapter(), plugins: [makePlugin('pluginA', rec), makePlugin('pluginB', rec)] }))
     await driver.setup()
   }
 
   beforeEach(build)
-  afterEach(() => hooks.removeAllHooks())
 
   it('walks each node once, fans it out to every plugin in order, and collects one file per template', async () => {
     await driver.run()
@@ -276,10 +273,7 @@ describe('Driver template dispatch', () => {
     rec = { schema: [], operation: [], operations: [], pairs: [] }
     const rename = (suffix: string): Macro => ({ name: suffix, schema: (node: SchemaNode) => ({ ...node, name: `${node.name}${suffix}` }) })
     const macroPlugin = (name: string, macros: Array<Macro>): TestPlugin => ({ name, parts: { macros, templates: recordingTemplates(name, rec) } })
-    driver = makeDriver(
-      makeConfig({ adapter: inputAdapter(), plugins: [macroPlugin('pluginA', [rename('-1'), rename('-2')]), macroPlugin('pluginB', [])] }),
-      hooks,
-    )
+    driver = makeDriver(makeConfig({ adapter: inputAdapter(), plugins: [macroPlugin('pluginA', [rename('-1'), rename('-2')]), macroPlugin('pluginB', [])] }))
     await driver.setup()
 
     await driver.run()

@@ -1,10 +1,9 @@
 import type { PossiblePromise } from '@internals/utils'
 import type { FileNode, InputMeta } from '@kubb/ast'
 import type { Adapter } from './adapter.ts'
-import type { Diagnostic, ProblemCode, ProblemDiagnostic, UpdateDiagnostic } from './diagnostics.ts'
+import type { ProblemCode } from './diagnostics.ts'
 import type { ImportExtension } from './typescript/index.ts'
-import type { ExtractRegistryKey, KubbPluginEndContext, KubbPluginStartContext, Plugin } from './plugin.ts'
-import type { CommandResult } from './output/runCommand.ts'
+import type { ExtractRegistryKey, Plugin } from './plugin.ts'
 
 /**
  * Source to generate from. Kubb detects what it was given:
@@ -363,52 +362,24 @@ declare global {
      * ```
      */
     interface KubbHooksRegistry {
-      'kubb:generation:start': [ctx: KubbGenerationStartContext]
-      'kubb:generation:end': [ctx: KubbGenerationEndContext]
-      'kubb:generation:summary': [ctx: KubbGenerationSummaryContext]
-      'kubb:format:start': []
-      'kubb:format:end': []
-      'kubb:lint:start': []
-      'kubb:lint:end': []
-      'kubb:commands:start': []
-      'kubb:commands:end': []
-      'kubb:command:start': [ctx: KubbCommandStartContext]
-      'kubb:command:line': [ctx: KubbCommandLineContext]
-      'kubb:command:end': [ctx: KubbCommandEndContext]
-      'kubb:info': [ctx: KubbMessageContext]
-      'kubb:error': [ctx: KubbErrorContext]
-      'kubb:success': [ctx: KubbMessageContext]
-      'kubb:warn': [ctx: KubbMessageContext]
-      'kubb:diagnostic': [ctx: KubbDiagnosticContext]
-      'kubb:files:processing:start': [ctx: KubbFilesProcessingStartContext]
-      'kubb:files:processing:update': [ctx: KubbFilesProcessingUpdateContext]
-      'kubb:file:processed': [ctx: KubbFileProcessedContext]
-      'kubb:files:processing:end': [ctx: KubbFilesProcessingEndContext]
-      'kubb:plugin:start': [ctx: KubbPluginStartContext]
-      'kubb:plugin:end': [ctx: KubbPluginEndContext]
-      'kubb:plugins:progress': [ctx: KubbPluginsProgressContext]
-      'kubb:build:start': [ctx: KubbBuildStartContext]
+      'kubb:plugins:start': [ctx: KubbPluginsStartContext]
       'kubb:plugins:end': [ctx: KubbPluginsEndContext]
-      'kubb:build:end': [ctx: KubbBuildEndContext]
+      'kubb:file:processed': [ctx: KubbFileProcessedContext]
     }
   }
 }
 
 /**
- * Lifecycle hooks emitted during Kubb code generation.
- * Attach listeners before calling `generate()` to observe and react to build progress.
+ * The hooks of a build. Core calls one and waits for its listeners, so a host can act before the build goes on. To
+ * follow a build, read the events of its run instead: `Kubb.generate(configs).events`. A plugin does not listen. It
+ * adds files with `finalize`.
  *
- * A host adds its own hook names to this type by augmenting {@link Kubb.KubbHooksRegistry}, the way
- * `@kubb/studio` adds its `studio:*` hooks. A plugin does not listen. It adds files with `finalize`.
+ * A host adds its own hook names to this type by augmenting {@link Kubb.KubbHooksRegistry}.
  *
  * @example
  * ```ts
- * kubb.hooks.hook('kubb:generation:start', ({ config }) => {
- *   console.log(`Generating ${config.name ?? 'kubb'}`)
- * })
- *
- * kubb.hooks.hook('kubb:plugin:end', ({ plugin, duration }) => {
- *   console.log(`${plugin.name} completed in ${duration}ms`)
+ * kubb.hooks.hook('kubb:plugins:start', ({ meta }) => {
+ *   console.log(`Generating ${meta?.title ?? 'the spec'}`)
  * })
  * ```
  */
@@ -420,7 +391,7 @@ export type FilesContext = {
   readonly files: ReadonlyArray<FileNode>
 }
 
-export type KubbBuildStartContext = FilesContext & {
+export type KubbPluginsStartContext = FilesContext & {
   /**
    * Resolved configuration for this build.
    */
@@ -440,159 +411,11 @@ export type KubbBuildStartContext = FilesContext & {
   nodeCounts: { schemas: number; operations: number }
 }
 
-export type KubbPluginsProgressContext = {
-  /**
-   * How many schemas and operations every plugin has visited so far.
-   */
-  completed: number
-  /**
-   * How many schemas and operations the parsed document holds.
-   */
-  total: number
-}
-
 export type KubbPluginsEndContext = FilesContext & {
   /**
    * Resolved configuration for this build.
    */
   config: Config
-}
-
-export type KubbBuildEndContext = {
-  /**
-   * All files generated during this build.
-   */
-  files: Array<FileNode>
-  /**
-   * Resolved configuration for this build.
-   */
-  config: Config
-  /**
-   * Absolute path to the output directory.
-   */
-  outputDir: string
-}
-
-export type KubbGenerationStartContext = {
-  /**
-   * Resolved configuration for this generation run.
-   */
-  config: Config
-}
-
-export type KubbGenerationEndContext = {
-  /**
-   * Resolved configuration for this generation run.
-   */
-  config: Config
-  /**
-   * The files this build generated. A written file is on disk at `file.path`. With `output.write: false`
-   * nothing is on disk, and each file carries its printed `text`.
-   *
-   * @example Read a generated file of a run that wrote nothing
-   * `const code = files.find((file) => file.path === '/src/gen/pet.ts')?.text`
-   */
-  files: Array<GeneratedFile>
-  /**
-   * Diagnostics collected during the build: error/warning/info problems plus a
-   * `performance` diagnostic per plugin. The end-of-run summary derives its failure counts
-   * and per-plugin timings from these. Set by the CLI runner, omitted by other callers.
-   */
-  diagnostics?: Array<Diagnostic>
-  /**
-   * `'success'` when all plugins completed without errors, `'failed'` otherwise.
-   */
-  status?: 'success' | 'failed'
-  /**
-   * High-resolution start time from `process.hrtime()`, used to compute the elapsed time.
-   */
-  hrStart?: [number, number]
-  /**
-   * Total number of files created during this run.
-   */
-  filesCreated?: number
-}
-
-/** A human-readable message with optional detail, as carried by `kubb:info`, `kubb:success`, and `kubb:warn`. */
-export type KubbMessageContext = {
-  /**
-   * Human-readable message.
-   */
-  message: string
-  /**
-   * Optional supplementary detail.
-   */
-  info?: string
-}
-
-export type KubbErrorContext = {
-  /**
-   * The caught error.
-   */
-  error: Error
-  /**
-   * Optional structured metadata for additional context.
-   */
-  meta?: Record<string, unknown>
-}
-
-export type KubbDiagnosticContext = {
-  /**
-   * The structured diagnostic to render: a build problem or a version-update notice.
-   */
-  diagnostic: ProblemDiagnostic | UpdateDiagnostic
-}
-
-export type KubbGenerationSummaryContext = {
-  duration: number
-  fileCount: number
-  failedPlugins: number
-  status: 'success' | 'failed'
-  /**
-   * How many error problems the run reported.
-   */
-  errors: number
-  /**
-   * How many warning problems the run reported.
-   */
-  warnings: number
-}
-
-export type KubbFilesProcessingStartContext = {
-  /**
-   * Files about to be serialized and written.
-   */
-  files: Array<FileNode>
-}
-
-export type KubbFileProcessingUpdate = {
-  /**
-   * Number of files processed so far in this batch.
-   */
-  processed: number
-  /**
-   * Total number of files in this batch.
-   */
-  total: number
-  /**
-   * Completion percentage, `0` to `100`.
-   */
-  percentage: number
-  /**
-   * The file that was just processed.
-   */
-  file: FileNode
-  /**
-   * Resolved configuration for this build.
-   */
-  config: Config
-}
-
-export type KubbFilesProcessingUpdateContext = {
-  /**
-   * All files processed in this flush chunk.
-   */
-  files: Array<KubbFileProcessingUpdate>
 }
 
 export type KubbFileProcessedContext = {
@@ -603,53 +426,6 @@ export type KubbFileProcessedContext = {
   /** What `file.path` held before the write. `null` when the path was missing, `output.clean` emptied its folder, or `output.write` is `false`. */
   stored?: string | null
 }
-
-export type KubbFilesProcessingEndContext = {
-  /**
-   * All files that were serialized in this batch.
-   */
-  files: Array<FileNode>
-  /**
-   * Paths of the files that already held the same content, so they were not written.
-   */
-  unchanged: Array<string>
-}
-
-export type KubbCommandStartContext = {
-  /**
-   * Optional identifier for correlating start/end hooks.
-   */
-  id?: string
-  /**
-   * The shell command that is about to run.
-   */
-  command: string
-  /**
-   * Optional label for the command, shown in the CLI output when set.
-   */
-  name?: string
-  /**
-   * Parsed argument list, when available.
-   */
-  args?: ReadonlyArray<string>
-}
-
-/**
- * Emitted for each line streamed from a command's stdout or stderr while it runs.
- * A logger correlates the line to its active UI element via `id`.
- */
-export type KubbCommandLineContext = {
-  /**
-   * Identifier matching the corresponding `kubb:command:start` event.
-   */
-  id: string
-  /**
-   * A single streamed stdout line, without its trailing newline.
-   */
-  line: string
-}
-
-export type KubbCommandEndContext = KubbCommandStartContext & CommandResult
 
 /**
  * CLI options derived from command-line flags.

@@ -140,9 +140,20 @@ export function createRun(options: RunOptions = {}): Run {
 }
 
 /**
+ * A run whose events nobody can read, so none are queued.
+ */
+export function createClosedRun(): Run {
+  const run = createRun()
+  run.close()
+
+  return run
+}
+
+/**
  * The object an event was made from, in the process that emitted it: the `Config` of a `kubb:start`, the diagnostic of
  * a `kubb:diagnostic`, the `Error` of a `kubb:message` with level `error`, and the finished command of a
- * `kubb:action:end`. A terminal prints a cause, a code frame, and a failed command's output from it. `undefined` for an event read from JSON, which carries only plain data.
+ * `kubb:action:end`. A terminal prints a cause, a code frame, and a failed command's output from it. `undefined` for an
+ * event read from JSON, which carries only plain data.
  */
 export function getEventSource<TType extends keyof EventSources>(event: KubbEvent & { type: TType }): EventSources[TType] | undefined {
   return sources.get(event) as EventSources[TType] | undefined

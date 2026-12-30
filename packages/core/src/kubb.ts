@@ -21,13 +21,13 @@ import { detectSharedSchemas, type SharedSchemas } from './detectSharedSchemas.t
 import { serializeConfig, hashInputs, outputToolPackages, type LockfileInputs } from './lockfileInputs.ts'
 import { Driver } from './driver.ts'
 import { createLockfile, type Lockfile } from './lockfile.ts'
-import type { Config, GeneratedFile, KubbGenerationEndContext, KubbHooks, UserConfig } from './types.ts'
+import type { Config, GeneratedFile, KubbHooks, UserConfig } from './types.ts'
 import type { GitInputOptions } from './gitInput.ts'
 import { getInputKind } from './input.ts'
 import { Hookable } from './hookable.ts'
 import { runOutputPasses, type RunOutputPassesOptions } from './output/runOutputPasses.ts'
 import { getOutputDir, getSharedDir } from './outputPaths.ts'
-import { createRun, type Run } from './run.ts'
+import { createClosedRun, createRun, type Run } from './run.ts'
 
 function resolveConfig(userConfig: UserConfig): Config {
   return {
@@ -143,7 +143,7 @@ function locate({ spec, diagnostic }: { spec: Spec | undefined; diagnostic: Prob
 /**
  * Warns when output passes are configured but skipped because `output.write` is `false`.
  */
-async function reportSkippedPasses({ config, hooks, run }: { config: Config; hooks: Hookable<KubbHooks>; run: Run }): Promise<Array<Diagnostic>> {
+function reportSkippedPasses({ config, run }: { config: Config; run: Run }): Array<Diagnostic> {
   const { format, lint, postGenerate } = config.output
   const skipped: Array<string> = []
   if (format) skipped.push('output.format')
@@ -157,17 +157,9 @@ async function reportSkippedPasses({ config, hooks, run }: { config: Config; hoo
     message: `Skipped ${skipped.join(', ')} because \`output.write\` is \`false\`, so no file is on disk.`,
     location: { kind: 'config' },
   }
-  await Diagnostics.emit(hooks, diagnostic)
-  await Diagnostics.emit(run, diagnostic)
+  Diagnostics.emit(run, diagnostic)
+
   return [diagnostic]
-}
-
-// A run whose events nobody can read, so none are queued.
-function createClosedRun(): Run {
-  const run = createRun()
-  run.close()
-
-  return run
 }
 
 async function* closeAfter({
@@ -203,7 +195,7 @@ function toBuildError(diagnostics: Array<Diagnostic>): AggregateError {
 
 export type KubbOptions = {
   /**
-   * Receives Kubb lifecycle hooks for the run.
+   * Calls the listeners of the build's hooks, such as `kubb:plugins:start`. See {@link KubbHooks}.
    */
   hooks?: Hookable<KubbHooks>
   /**
@@ -242,14 +234,13 @@ export type ConfigGenerateResult = GenerateResult & {
 }
 
 /**
- * Host hooks for a single {@link Kubb#generate} call. All optional. Progress narration rides the
- * `kubb:*` lifecycle hooks on `.hooks`, so hosts subscribe there rather than pass a callback.
+ * Options for a single {@link Kubb#generate} call. All optional. To follow the build, read the events of its run.
  */
 export type GenerateOptions = {
   /**
    * Replaces the output passes that run after an error-free build. The default,
    * {@link runOutputPasses}, formats, lints and runs `output.postGenerate` over the generated
-   * output and returns the diagnostics they emitted.
+   * output and returns the diagnostics they emitted. Send what your own passes do as events of `run`.
    */
   processOutput?: (context: RunOutputPassesOptions) => Promise<Array<Diagnostic>>
   /**
@@ -303,6 +294,8 @@ export type GenerateResult = {
 
 type BuildResult = Omit<GenerateResult, 'success'>
 
+type RunEnd = { diagnostics: Array<Diagnostic>; fileCount: number; status: 'success' | 'failed'; hrStart: [number, number] }
+
 /**
  * Kubb code-generation instance bound to a single config entry. Resolves the user
  * config in the constructor, so `config` is available right away, and shares `hooks` across
@@ -316,7 +309,7 @@ type BuildResult = Omit<GenerateResult, 'success'>
  * @example
  * ```ts
  * const kubb = createKubb(userConfig)
- * kubb.hooks.hook('kubb:plugin:end', ({ plugin, duration }) => console.log(plugin.name, duration))
+ * kubb.hooks.hook('kubb:plugins:end', ({ files }) => console.log(`Writing ${files.length} files`))
  * const { files } = await kubb.generate()
  * ```
  */
@@ -390,7 +383,7 @@ export class Kubb {
     configs: Array<UserConfig>,
     { hooks = new Hookable<KubbHooks>(), signal, git, run, only, processOutput, force, lockfile }: GenerateConfigsOptions & { run: Run },
   ): AsyncGenerator<ConfigGenerateResult, void, void> {
-    const sharedByConfig = await detectSharedSchemas({ configs, hooks, run, git })
+    const sharedByConfig = await detectSharedSchemas({ configs, run, git })
     for (const index of only === undefined ? configs.keys() : [only]) {
       const kubb = new Kubb(configs[index]!, { hooks, signal, git, run })
       const detected = sharedByConfig[index]
@@ -433,7 +426,7 @@ export class Kubb {
   }
 
   // Sets up a driver, runs it, and releases it. An error becomes a diagnostic, so the summary still gets a failed
-  // `kubb:generation:end` for this config.
+  // `kubb:result` for this config.
   async #build({ lockfile }: Pick<GenerateOptions, 'lockfile'>): Promise<BuildResult> {
     try {
       using driver = await this.#setup({ lockfile })
@@ -455,7 +448,7 @@ export class Kubb {
   }
 
   /**
-   * Runs one build and its output passes, and fires the `kubb:generation:*` hooks around them.
+   * Runs one build and its output passes, and sends `kubb:start` before them and `kubb:result` after them.
    * A failed run throws one `AggregateError`, whose `errors` hold a {@link Diagnostics.Error} per
    * error diagnostic. Set `throwOnError` to `false` to read the failure from the result instead,
    * as `success: false` with its `diagnostics`.
@@ -481,19 +474,17 @@ export class Kubb {
   async #generate(options: Omit<GenerateOptions, 'throwOnError'>): Promise<GenerateResult> {
     const signal = this.#signal
     signal.throwIfAborted()
-    const { hooks, config } = this
+    const { config } = this
     const hrStart = process.hrtime()
 
-    // Checked before `kubb:generation:start`, since its listeners, such as the CLI summary, read `output.path`.
+    // Checked before `kubb:start`, since its readers, such as the CLI summary, read `output.path`.
     const error = findConfigError(config)
     if (error) {
       const { diagnostic } = error
-      await Diagnostics.emit(hooks, diagnostic)
-      await Diagnostics.emit(this.#run, diagnostic)
+      Diagnostics.emit(this.#run, diagnostic)
       return { success: false, files: [], diagnostics: [diagnostic], input: null, document: null }
     }
 
-    await hooks.callHook('kubb:generation:start', { config })
     this.#run.emit(
       { type: 'kubb:start', data: { command: 'generate', name: config.name, plugins: config.plugins.length, kubbVersion, capabilities: [], protocol: 1 } },
       config,
@@ -508,7 +499,7 @@ export class Kubb {
     await this.#emitProblems(diagnostics)
 
     if (Diagnostics.hasError(diagnostics)) {
-      await this.#end({ config, files, diagnostics, filesCreated: files.length, status: 'failed', hrStart })
+      this.#end({ diagnostics, fileCount: files.length, status: 'failed', hrStart })
       return { success: false, files, diagnostics, input, document, sources }
     }
 
@@ -523,27 +514,19 @@ export class Kubb {
     // leaves files Kubb has to stay free to regenerate.
     if (!failed) await this.#lockfile?.write({ name: lockfileKey(config), inputs, cleaned: this.#cleanPaths })
 
-    await this.#end({
-      config,
-      files,
-      diagnostics: finalDiagnostics,
-      filesCreated: files.length,
-      status: failed ? 'failed' : 'success',
-      hrStart,
-    })
+    this.#end({ diagnostics: finalDiagnostics, fileCount: files.length, status: failed ? 'failed' : 'success', hrStart })
 
     return { success: !failed, files, diagnostics: finalDiagnostics, input, document, sources }
   }
 
-  // Surface every problem on the hooks. `performance` diagnostics feed the summary, not the
+  // Sends every problem as an event. `performance` diagnostics feed the summary, not the
   // log, so they are skipped.
   async #emitProblems(diagnostics: Array<Diagnostic>): Promise<void> {
     const problems = diagnostics.filter(Diagnostics.isProblem)
     // Read once, and only when a problem points into it.
     const spec = problems.some(({ location }) => location) ? await readSpec(this.config) : undefined
     for (const diagnostic of problems) {
-      await Diagnostics.emit(this.hooks, diagnostic)
-      await Diagnostics.emit(this.#run, diagnostic, { position: locate({ spec, diagnostic }) })
+      Diagnostics.emit(this.#run, diagnostic, { position: locate({ spec, diagnostic }) })
       await nextTurn()
     }
   }
@@ -556,9 +539,8 @@ export class Kubb {
     config: Config
     processOutput?: GenerateOptions['processOutput']
   }): Promise<Array<Diagnostic>> {
-    const { hooks } = this
-    if (this.config.output.write === false) return reportSkippedPasses({ config: this.config, hooks, run: this.#run })
-    return processOutput({ config, outputPath: getOutputDir(this.config), hooks, run: this.#run, signal: this.#signal })
+    if (this.config.output.write === false) return reportSkippedPasses({ config: this.config, run: this.#run })
+    return processOutput({ config, outputPath: getOutputDir(this.config), hooks: this.hooks, run: this.#run, signal: this.#signal })
   }
 
   // `null` without a lockfile to record the inputs in, or when they cannot be compared.
@@ -587,20 +569,11 @@ export class Kubb {
     return { ...config, output: { ...config.output, format: false, lint: false } }
   }
 
-  /** Ends a run: `kubb:generation:end`, then the totals on `kubb:generation:summary`. */
-  async #end(ctx: Required<KubbGenerationEndContext>): Promise<void> {
-    await this.hooks.callHook('kubb:generation:end', ctx)
-    const { errors, warnings } = Diagnostics.count(ctx.diagnostics)
-    const summary = {
-      duration: Math.round(getElapsedMs(ctx.hrStart)),
-      fileCount: ctx.filesCreated,
-      failedPlugins: Diagnostics.failedPlugins(ctx.diagnostics).length,
-      status: ctx.status,
-      errors,
-      warnings,
-    }
-    await this.hooks.callHook('kubb:generation:summary', summary)
-    this.#run.emit({ type: 'kubb:result', data: summary })
+  // Sends the totals of the run.
+  #end({ diagnostics, fileCount, status, hrStart }: RunEnd): void {
+    const { errors, warnings } = Diagnostics.count(diagnostics)
+    const failedPlugins = Diagnostics.failedPlugins(diagnostics).length
+    this.#run.emit({ type: 'kubb:result', data: { duration: Math.round(getElapsedMs(hrStart)), fileCount, failedPlugins, status, errors, warnings } })
   }
 }
 

@@ -24,7 +24,7 @@ export class CodeIndexer {
     this.#placeDeclarations = placeDeclarations
     this.#relativePath = relativePath
     this.#unhooks = [
-      hooks.hook('kubb:build:start', ({ config }) => void (this.#root = config.root)),
+      hooks.hook('kubb:plugins:start', ({ config }) => void (this.#root = config.root)),
       hooks.hook('kubb:file:processed', ({ file, source }) => this.#add(file, source)),
     ]
   }

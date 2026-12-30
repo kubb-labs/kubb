@@ -327,7 +327,7 @@ describe('plain output', () => {
     const { run, start, end, blocks } = installPlain()
 
     await start(plainConfig('petstore'))
-    await Diagnostics.emit(run, diagnostic)
+    Diagnostics.emit(run, diagnostic)
     await end({ errors: 1 })
 
     expect(blocks).toHaveLength(1)
@@ -338,7 +338,7 @@ describe('plain output', () => {
     const { run, start, blocks } = installPlain()
 
     await start(plainConfig('first'))
-    await Diagnostics.emit(run, new Error('plugin crashed'))
+    Diagnostics.emit(run, new Error('plugin crashed'))
     await start(plainConfig('second'))
 
     expect(blocks).toHaveLength(1)

@@ -3,13 +3,14 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { readIfExists } from '@internals/utils'
-import { ast } from '@kubb/ast'
+import { ast, type FileNode } from '@kubb/ast'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { type Diagnostic, Diagnostics } from './diagnostics.ts'
 import { Hookable } from './hookable.ts'
 import type { Config, KubbHooks } from './types.ts'
 import { FileManager } from './fileManager.ts'
 import type { Lockfile } from './lockfile.ts'
+import { createRun } from './run.ts'
 
 // Recorded but real, so a test can count the reads of a write on a temp folder.
 vi.mock('@internals/utils', async (importOriginal) => {
@@ -199,12 +200,14 @@ describe('FileManager', () => {
       writeFileSync(filePath, text)
     }
 
-    function collectUnchanged(hooks: Hookable<KubbHooks>): Array<Array<string>> {
-      const ends: Array<Array<string>> = []
-      hooks.hook('kubb:files:processing:end', ({ unchanged }) => {
-        ends.push(unchanged)
-      })
-      return ends
+    // Writes `files` and returns how many of them already held their source.
+    async function writeAndCount(files: Array<FileNode>): Promise<number | undefined> {
+      const run = createRun()
+      await new FileManager().write(files, { run })
+      run.close()
+      const [end] = (await Array.fromAsync(run.events)).flatMap(({ type, data }) => (type === 'kubb:step:end' ? [data] : []))
+
+      return end?.unchanged
     }
 
     // With no lockfile in play, the bytes on disk decide. A file holding leading whitespace keeps it,
@@ -212,12 +215,10 @@ describe('FileManager', () => {
     it('skips a file that holds a source with leading whitespace, verbatim', async () => {
       const file = path.join(makeDir(), 'a.ts')
       seed(file, '\n/* a.ts */')
-      const hooks = new Hookable<KubbHooks>()
-      const ends = collectUnchanged(hooks)
 
-      await new FileManager().write([makeFileWithSources(file, ['\n/* a.ts */'])], { hooks })
+      const unchanged = await writeAndCount([makeFileWithSources(file, ['\n/* a.ts */'])])
 
-      expect(ends).toStrictEqual([[file]])
+      expect(unchanged).toBe(1)
       expect(readFileSync(file, 'utf8')).toBe('\n/* a.ts */')
     })
 
@@ -225,17 +226,15 @@ describe('FileManager', () => {
       const root = path.join(makeDir(), 'gen')
       const a = path.join(root, 'a.ts')
       const b = path.join(root, 'nested', 'deep', 'b.ts')
-      const hooks = new Hookable<KubbHooks>()
-      const ends = collectUnchanged(hooks)
 
-      await new FileManager().write([makeFileWithSources(a, ['const a = 1']), makeFileWithSources(b, ['const b = 1'])], { hooks })
+      const first = await writeAndCount([makeFileWithSources(a, ['const a = 1']), makeFileWithSources(b, ['const b = 1'])])
       expect(readFileSync(a, 'utf8')).toBe('const a = 1\n')
       expect(readFileSync(b, 'utf8')).toBe('const b = 1\n')
 
       const mtime = statSync(a).mtimeMs
-      await new FileManager().write([makeFileWithSources(a, ['const a = 1']), makeFileWithSources(b, ['const b = 2'])], { hooks })
+      const second = await writeAndCount([makeFileWithSources(a, ['const a = 1']), makeFileWithSources(b, ['const b = 2'])])
 
-      expect(ends).toStrictEqual([[], [a]])
+      expect([first, second]).toStrictEqual([0, 1])
       expect(statSync(a).mtimeMs).toBe(mtime)
       expect(readFileSync(b, 'utf8')).toBe('const b = 2\n')
     })

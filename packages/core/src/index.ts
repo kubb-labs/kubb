@@ -84,9 +84,7 @@ export {
 export type {
   Filter,
   Group,
-  KubbPluginEndContext,
   KubbPluginSetupContext,
-  KubbPluginStartContext,
   NormalizedPlugin,
   Output,
   OutputMode,

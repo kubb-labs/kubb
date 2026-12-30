@@ -3,8 +3,6 @@ import { formatMs, getErrorChain, getErrorMessage, toError } from '@internals/ut
 import { type DiagnosticCode, diagnosticCode, docsUrl, explain } from './diagnosticCatalog.ts'
 import { crashCodes, type DiagnosticPosition, format, serialize } from './formatDiagnostic.ts'
 import type { ExtensionKind, ExtensionMeta } from './extension.ts'
-import type { KubbHooks } from './types.ts'
-import type { Hookable } from './hookable.ts'
 import type { KubbEventPayloads } from './kubbEvents.ts'
 import type { Run } from './run.ts'
 
@@ -123,7 +121,7 @@ export type PerformanceDiagnostic = {
    */
   plugin: string
   /**
-   * Milliseconds the plugin spent in its `kubb:plugin:start` hook and its visitor.
+   * Milliseconds the plugin spent in its visitor and its `finalize`.
    */
   duration: number
 }
@@ -295,7 +293,7 @@ export class Diagnostics {
    * Collects a diagnostic into the active build via the run-scoped sink, without throwing.
    * Returns `true` when a run consumed it, `false` when called outside a {@link Diagnostics.scope}
    * (so callers can fall back to throwing). Use a `warning`/`info` severity for non-fatal issues.
-   * For rendering a diagnostic live on the hook bus, use {@link Diagnostics.emit} instead.
+   * To send a diagnostic as an event right away, use {@link Diagnostics.emit} instead.
    */
   static report(diagnostic: Diagnostic): boolean {
     const sink = Diagnostics.#reporterStorage.getStore()
@@ -307,27 +305,22 @@ export class Diagnostics {
   }
 
   /**
-   * Emits a diagnostic, or any thrown value, on the run's hooks so the loggers render it live.
-   * A coded problem or an update goes to `kubb:diagnostic`. An uncoded one goes to `kubb:error`
-   * whole, so every wrapper's message, its help, and the stack survive. To collect a diagnostic into
+   * Sends a diagnostic, or any thrown value, as an event of `run`, so a reader shows it right away.
+   * A coded problem or an update is a `kubb:diagnostic`. An uncoded one is a `kubb:message` of level `error`
+   * with the whole error, so every wrapper's message, its help, and the stack survive. To collect a diagnostic into
    * the build result from deep in a run, use {@link Diagnostics.report} instead.
    */
-  static async emit(
-    target: Hookable<KubbHooks> | Run,
-    value: ProblemDiagnostic | UpdateDiagnostic | unknown,
-    { position }: { position?: DiagnosticPosition } = {},
-  ): Promise<void> {
+  static emit(run: Run, value: ProblemDiagnostic | UpdateDiagnostic | unknown, { position }: { position?: DiagnosticPosition } = {}): void {
     const thrown = value instanceof Error || typeof (value as Diagnostic | undefined)?.code !== 'string'
     const diagnostic = thrown ? Diagnostics.from(value) : (value as ProblemDiagnostic | UpdateDiagnostic)
     if (!isProblem(diagnostic) || diagnostic.code !== diagnosticCode.unknown) {
-      if ('callHook' in target) return target.callHook('kubb:diagnostic', { diagnostic })
-      return target.emit({ type: 'kubb:diagnostic', data: toEventData({ diagnostic, position }) }, diagnostic)
+      run.emit({ type: 'kubb:diagnostic', data: toEventData({ diagnostic, position }) }, diagnostic)
+      return
     }
     const { cause, help, message } = diagnostic
     const bare = cause && !help && cause.message === message
     const error = thrown ? toError(value) : bare ? cause : new Diagnostics.Error(diagnostic)
-    if ('callHook' in target) return target.callHook('kubb:error', { error })
-    target.emit({ type: 'kubb:message', data: { level: 'error', message: error.message, stack: error.stack } }, error)
+    run.emit({ type: 'kubb:message', data: { level: 'error', message: error.message, stack: error.stack } }, error)
   }
 
   /**

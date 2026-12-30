@@ -27,7 +27,7 @@ import type { Config, GeneratedFile, KubbHooks } from './types.ts'
 import type { Adapter, AdapterSource } from './adapter.ts'
 import type { GitInputOptions } from './gitInput.ts'
 import type { Hookable } from './hookable.ts'
-import type { Run } from './run.ts'
+import { createClosedRun, type Run } from './run.ts'
 import { getOutputDir, getSharedDir } from './outputPaths.ts'
 
 export type DriverOptions = {
@@ -244,6 +244,7 @@ async function runStep({ state, step, node }: { state: PluginRun; step: () => un
 export class Driver {
   readonly config: Config
   readonly options: DriverOptions
+  readonly #run: Run
 
   /**
    * What the adapter parsed for this run: the `InputNode`, the source document it came from, and the files and URLs
@@ -270,6 +271,7 @@ export class Driver {
   constructor(config: Config, options: DriverOptions) {
     this.config = config
     this.options = options
+    this.#run = options.run ?? createClosedRun()
     this.adapter = config.adapter ?? null
   }
 
@@ -415,7 +417,7 @@ export class Driver {
 
   /**
    * Runs each plugin's `setup`, in plugin order, and keeps what it returns: the resolved options, the visitor and
-   * `finalize` on the plugin, and the files in the file manager. Called once from `run`, before `kubb:build:start`.
+   * `finalize` on the plugin, and the files in the file manager. Called once from `run`, before `kubb:plugins:start`.
    */
   async setupPlugins(): Promise<void> {
     for (const plugin of this.plugins.values()) {
@@ -465,8 +467,6 @@ export class Driver {
     return Diagnostics.scope(
       (diagnostic) => diagnostics.push(diagnostic),
       async () => {
-        // Kept outside the `try`, so a listener that throws after the write does not cost the printed `text`.
-        let generated: Array<GeneratedFile> | undefined
         try {
           this.options.signal?.throwIfAborted()
           const outputRoot = getOutputDir(config)
@@ -480,7 +480,7 @@ export class Driver {
           if (this.adapter && this.input) {
             const { meta, schemas, operations } = this.input.node
             const nodeCounts = { schemas: schemas.length, operations: operations.length }
-            this.options.run?.emit({
+            this.#run.emit({
               type: 'kubb:step:end',
               data: {
                 step: 'parse',
@@ -491,7 +491,7 @@ export class Driver {
                 input: formatInput(config),
               },
             })
-            await hooks.callHook('kubb:build:start', {
+            await hooks.callHook('kubb:plugins:start', {
               config,
               adapter: this.adapter,
               meta,
@@ -508,11 +508,9 @@ export class Driver {
             crashSite: undefined,
           }))
 
-          // A listener that throws fails its own plugin, as a failing visitor does.
-          for (const state of runs) {
-            await runStep({ state, step: () => hooks.callHook('kubb:plugin:start', { plugin: state.plugin }) })
-            const { name } = state.plugin
-            this.options.run?.emit({ type: 'kubb:action:start', data: { id: `plugin:${name}`, kind: 'plugin', step: 'plugins', name } })
+          for (const { plugin } of runs) {
+            const { name } = plugin
+            this.#run.emit({ type: 'kubb:action:start', data: { id: `plugin:${name}`, kind: 'plugin', step: 'plugins', name } })
             await nextTurn()
           }
           await this.#walk(runs)
@@ -531,22 +529,21 @@ export class Driver {
           // single pass keeps the pipeline simpler.
           await this.#clean()
 
-          generated = await fileManager.write(fileManager.files, {
+          const generated = await fileManager.write(fileManager.files, {
             write: config.output.write !== false,
             lockfile: this.options.lockfile,
             signal: this.options.signal,
             cleaned: this.options.cleanPaths,
             shared: this.#shared,
             hooks,
-            run: this.options.run,
+            run: this.#run,
             config,
           })
 
           const isSettled = await this.#settleAdapter()
           if (isSettled) {
             const { files } = this.fileManager
-            await hooks.callHook('kubb:build:end', { files, config, outputDir: outputRoot })
-            this.options.run?.emit({
+            this.#run.emit({
               type: 'kubb:step:end',
               data: {
                 step: 'plugins',
@@ -560,7 +557,7 @@ export class Driver {
         } catch (caughtError) {
           await this.#settleAdapter()
           diagnostics.push(Diagnostics.from(caughtError))
-          return { diagnostics: Diagnostics.dedupe(this.#withoutIgnored(diagnostics)), files: generated ?? fileManager.files }
+          return { diagnostics: Diagnostics.dedupe(this.#withoutIgnored(diagnostics)), files: fileManager.files }
         }
       },
     )
@@ -611,16 +608,8 @@ export class Driver {
   async #finishPlugin({ plugin, elapsedMs, error, crashSite }: Pick<PluginRun, 'plugin' | 'elapsedMs' | 'error' | 'crashSite'>): Promise<Array<Diagnostic>> {
     // Rounded here and not per step, so many short steps still add up.
     const duration = Math.round(elapsedMs * 100) / 100
-    await this.hooks.callHook('kubb:plugin:end', {
-      plugin,
-      duration,
-      success: !error,
-      ...(error ? { error } : {}),
-      config: this.config,
-      files: this.fileManager.files,
-    })
     const { name } = plugin
-    this.options.run?.emit({ type: 'kubb:action:end', data: { id: `plugin:${name}`, kind: 'plugin', step: 'plugins', name, duration, success: !error } })
+    this.#run.emit({ type: 'kubb:action:end', data: { id: `plugin:${name}`, kind: 'plugin', step: 'plugins', name, duration, success: !error } })
     await nextTurn()
 
     const timing = Diagnostics.performance({ plugin: plugin.name, duration })
@@ -657,10 +646,9 @@ export class Driver {
     for (const [index, node] of nodes.entries()) {
       for (const state of states) await runStep({ state, node, step: () => state.plugin.visitor?.visit?.(node, state.context) })
       const completed = index + 1
-      await this.hooks.callHook('kubb:plugins:progress', { completed, total: nodes.length })
       // One event per whole percent, since a spec can hold thousands of nodes and Studio keeps the newest 2,000 events.
       if (toPercent({ completed, total: nodes.length }) === toPercent({ completed: index, total: nodes.length })) continue
-      this.options.run?.emit({ type: 'kubb:step:progress', data: { step: 'plugins', nodes: { completed, total: nodes.length } } })
+      this.#run.emit({ type: 'kubb:step:progress', data: { step: 'plugins', nodes: { completed, total: nodes.length } } })
       await nextTurn()
       this.options.signal?.throwIfAborted()
     }
@@ -707,8 +695,8 @@ export class Driver {
     const driver = this
 
     // Collect into the active build only. The host renders each collected diagnostic once after the
-    // build (the CLI via `Diagnostics.emit`, the Studio runner via its post-build loop), so emitting a live
-    // `kubb:error`/`kubb:warn`/`kubb:info` here would render it twice.
+    // build (the CLI via `Diagnostics.emit`, the Studio runner via its post-build loop), so sending it as an event
+    // here would render it twice.
     const report = (diagnostic: Omit<ProblemDiagnostic, 'plugin'>): void => {
       Diagnostics.report({ ...diagnostic, plugin: plugin.name })
     }

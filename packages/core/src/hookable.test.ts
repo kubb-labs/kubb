@@ -3,8 +3,6 @@ import { Hookable } from './hookable.ts'
 
 type TestHooks = {
   test: [string, number]
-  error: [Error]
-  single: [string]
 }
 
 describe('Hookable', () => {
@@ -23,18 +21,17 @@ describe('Hookable', () => {
     expect(second).not.toHaveBeenCalled()
   })
 
-  it('removes all listeners', async () => {
+  it('removes only the listener whose remover is called', async () => {
     const hooks = new Hookable<TestHooks>()
-    const handler1 = vi.fn()
-    const handler2 = vi.fn()
+    const removed = vi.fn()
+    const kept = vi.fn()
 
-    hooks.hook('test', handler1)
-    hooks.hook('single', handler2)
-    hooks.removeAllHooks()
+    const remove = hooks.hook('test', removed)
+    hooks.hook('test', kept)
+    remove()
     await hooks.callHook('test', 'hello', 42)
-    await hooks.callHook('single', 'world')
 
-    expect(handler1).not.toHaveBeenCalled()
-    expect(handler2).not.toHaveBeenCalled()
+    expect(removed).not.toHaveBeenCalled()
+    expect(kept).toHaveBeenCalledWith('hello', 42)
   })
 })

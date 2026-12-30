@@ -103,7 +103,7 @@ export async function generate({ configs, hooks, push, debug, force, lockfile, t
   })
   try {
     for await (const result of Kubb.generate(configs, { run, hooks, force, lockfile })) {
-      if (result.error) await Diagnostics.emit(run, result.error)
+      if (result.error) Diagnostics.emit(run, result.error)
       diagnostics.push(...result.diagnostics)
       succeeded &&= result.success
       // The next config can write over the files this one is compared with, so its summary comes first.

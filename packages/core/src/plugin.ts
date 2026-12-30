@@ -7,7 +7,7 @@ import type { FileManager } from './fileManager.ts'
 import type { ExtensionDependencies, ExtensionDependencyRecord, ExtensionFactory, ExtensionMeta, ExtensionNamed } from './extension.ts'
 import { Diagnostics } from './diagnostics.ts'
 import type { Memo } from './memo.ts'
-import type { Config, FilesContext } from './types.ts'
+import type { Config } from './types.ts'
 
 /** Reads key `K` from a registry interface, or `{}` when no package has augmented it. @internal */
 export type ExtractRegistryKey<T, K extends PropertyKey> = K extends keyof T ? T[K] : {}
@@ -538,16 +538,4 @@ export type NormalizedPlugin<TOptions extends PluginType = PluginType> = Plugin<
    * The `finalize` its `setup` returned, kept for this build.
    */
   finalize?: PluginSetupResult['finalize']
-}
-
-export type KubbPluginStartContext = {
-  plugin: NormalizedPlugin
-}
-
-export type KubbPluginEndContext = FilesContext & {
-  plugin: NormalizedPlugin
-  duration: number
-  success: boolean
-  error?: Error
-  config: Config
 }

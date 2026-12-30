@@ -295,7 +295,7 @@ export class FileChangeTracker {
     this.#enabled = enabled
     this.#dryRun = dryRun
     this.#lockfile = lockfile
-    hooks.hook('kubb:build:start', ({ config }) => void this.#start(config))
+    hooks.hook('kubb:plugins:start', ({ config }) => void this.#start(config))
     hooks.hook('kubb:plugins:end', ({ config, files }) => this.#readBaseline({ config, paths: files.map((file) => file.path) }))
     hooks.hook('kubb:file:processed', ({ file, source, stored = null }) => this.#countWrite({ path: file.path, source, stored }))
   }

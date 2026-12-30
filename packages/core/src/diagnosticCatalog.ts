@@ -360,7 +360,7 @@ const diagnosticCatalog = {
   performance: {
     code: 'KUBB_PERFORMANCE',
     title: 'Performance',
-    cause: 'Not a failure. Records the time a plugin spent in its `kubb:plugin:start` hook and its visitor.',
+    cause: 'Not a failure. Records the time a plugin spent in its visitor and its `finalize`.',
     fix: 'No action. This is an informational metric.',
   },
   updateAvailable: {
