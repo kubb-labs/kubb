@@ -1,5 +1,338 @@
 # Changelog
 
+## v6.0.0-beta.1 — Dec 30, 2026
+
+### @kubb/adapter-oas
+
+#### Bug Fixes
+
+- Generate the parameter, body, response, header, or path item behind a `$ref` that points at another `$ref`. ([#5143](https://github.com/kubb-labs/kubb/pull/5143), [`ea2369c`](https://github.com/kubb-labs/kubb/commit/ea2369c4d81a1bed0a7c4737aaec69f93e55bc5d))
+
+### @kubb/ast
+
+#### Breaking Changes
+
+- Remove the exports of `@kubb/core` that only Kubb itself used, and the subpaths of `@kubb/ast`.
+  
+  - Remove `printSummary`, `logLevel`, `formatFileRow`, `kubbStorage`, `resolveKubbDir`, `findDeclarations`, and `createFileInliner`.
+  - Add `Diagnostics.register()` for the codes of your own package.
+  - To upgrade, read `files`, `diagnostics`, and `success` from the result of `generate()`, and replace `@kubb/ast/http` with `ast.http`. See the [v5 to v6 guide](https://kubb.dev/docs/6.x/migrate/from-v5#run-a-build-from-code). ([#5143](https://github.com/kubb-labs/kubb/pull/5143), [`ea2369c`](https://github.com/kubb-labs/kubb/commit/ea2369c4d81a1bed0a7c4737aaec69f93e55bc5d))
+
+### @kubb/build
+
+#### Breaking Changes
+
+- Follow a build with events, which are plain JSON, and stop it with `cancel()`. They replace most hooks.
+  
+  - Add `events` and `cancel()` to `Kubb.generate(configs)`, and `createRun()` for a run of your own.
+  - Remove every `kubb:*` hook except `kubb:file:processed`, `kubb:plugins:start`, and `kubb:plugins:done`.
+  - To upgrade, read the event that replaces your hook. See the [v5 to v6 guide](https://kubb.dev/docs/6.x/migrate/from-v5#hooks).
+  
+  ```diff [generate.ts]
+  - kubb.hooks.hook('kubb:build:start', onStart)
+  - kubb.hooks.hook('kubb:plugins:end', onDone)
+  + kubb.hooks.hook('kubb:plugins:start', onStart)
+  + kubb.hooks.hook('kubb:plugins:done', onDone)
+  ``` ([#5136](https://github.com/kubb-labs/kubb/pull/5136), [`83682f2`](https://github.com/kubb-labs/kubb/commit/83682f27a9789a8b493986d49f1b7e953cbbb549))
+
+### @kubb/cli
+
+#### Breaking Changes
+
+- Remove `kubb-lock.json`. `kubb generate` generates, formats, and lints on every run.
+  
+  - Remove the `--check`, `--force`, and `--no-lockfile` flags, `Kubb.isUpToDate()`, and `createLockfile()`.
+  - Build in memory with `--dry-run`, and leave the line counts out of the run summary.
+  - To upgrade, delete `kubb-lock.json` and replace `--check` in CI. See the [v5 to v6 guide](https://kubb.dev/docs/6.x/migrate/from-v5#lockfile).
+  
+  ```diff [.github/workflows/kubb-check.yml]
+  - - run: npx kubb generate --check
+  + - run: npx kubb generate
+  + - run: git add src/gen && git diff --cached --exit-code --stat
+  ``` ([#5162](https://github.com/kubb-labs/kubb/pull/5162), [`4df086a`](https://github.com/kubb-labs/kubb/commit/4df086ab7a3d49654d25951e261814a5e7becedf))
+- Remove the `security` option. Kubb reads the files and URLs a `$ref` names, also on a Kubb Studio runner.
+  
+  - Refuse a `$ref` in a git `input` that points at a local file outside its repository.
+  - Install extensions from `kubb.dev` only, and ignore `KUBB_REGISTRY`.
+  - To upgrade, remove `security` from the config. v6 ignores it, so a file or host it refused is then read. See the [v5 to v6 guide](https://kubb.dev/docs/6.x/migrate/from-v5#security).
+  
+  ```diff [kubb.config.ts]
+  - security: { read: { allow: ['../shared-schemas'] } },
+  ``` ([#5137](https://github.com/kubb-labs/kubb/pull/5137), [`69e074a`](https://github.com/kubb-labs/kubb/commit/69e074a91a16710e4b8a05d40341c23477a84964))
+
+#### Bug Fixes
+
+- Hide the password and query string of a spec URL in errors, the terminal, and the `'full'` banner.
+  
+  ```diff
+  - * Source: openapi.yaml?token=abc
+  + * Source: openapi.yaml
+  ``` ([#5169](https://github.com/kubb-labs/kubb/pull/5169), [`d23df9c`](https://github.com/kubb-labs/kubb/commit/d23df9c237474a10913fd797fa622d82b82e0ee9))
+- Say why `kubb init` stops when no version of a plugin supports your Kubb or Node.js version. ([#5163](https://github.com/kubb-labs/kubb/pull/5163), [`20f36a7`](https://github.com/kubb-labs/kubb/commit/20f36a7e5ee69df2600b2115d1550d3f79b3561c))
+
+### @kubb/core
+
+#### Breaking Changes
+
+- Remove the exports of `@kubb/core` that only Kubb itself used, and the subpaths of `@kubb/ast`.
+  
+  - Remove `printSummary`, `logLevel`, `formatFileRow`, `kubbStorage`, `resolveKubbDir`, `findDeclarations`, and `createFileInliner`.
+  - Add `Diagnostics.register()` for the codes of your own package.
+  - To upgrade, read `files`, `diagnostics`, and `success` from the result of `generate()`, and replace `@kubb/ast/http` with `ast.http`. See the [v5 to v6 guide](https://kubb.dev/docs/6.x/migrate/from-v5#run-a-build-from-code). ([#5143](https://github.com/kubb-labs/kubb/pull/5143), [`ea2369c`](https://github.com/kubb-labs/kubb/commit/ea2369c4d81a1bed0a7c4737aaec69f93e55bc5d))
+- Run a build from code with `generate()` only. It throws when the run fails.
+  
+  - Remove `build()`, `safeBuild()`, `setup()`, `driver`, and `dispose()` from the `Kubb` instance.
+  - To upgrade, replace `build()` with `generate()`, and `safeBuild()` with `generate({ throwOnError: false })`. See the [v5 to v6 guide](https://kubb.dev/docs/6.x/migrate/from-v5#run-a-build-from-code).
+  
+  ```diff [generate.ts]
+  - const { files } = await createKubb(config).build()
+  + const { files } = await createKubb(config).generate()
+  ``` ([#5135](https://github.com/kubb-labs/kubb/pull/5135), [`06b408d`](https://github.com/kubb-labs/kubb/commit/06b408d6d9246b8d9939e7de3493d01f45914e12))
+- Follow a build with events, which are plain JSON, and stop it with `cancel()`. They replace most hooks.
+  
+  - Add `events` and `cancel()` to `Kubb.generate(configs)`, and `createRun()` for a run of your own.
+  - Remove every `kubb:*` hook except `kubb:file:processed`, `kubb:plugins:start`, and `kubb:plugins:done`.
+  - To upgrade, read the event that replaces your hook. See the [v5 to v6 guide](https://kubb.dev/docs/6.x/migrate/from-v5#hooks).
+  
+  ```diff [generate.ts]
+  - kubb.hooks.hook('kubb:build:start', onStart)
+  - kubb.hooks.hook('kubb:plugins:end', onDone)
+  + kubb.hooks.hook('kubb:plugins:start', onStart)
+  + kubb.hooks.hook('kubb:plugins:done', onDone)
+  ``` ([#5136](https://github.com/kubb-labs/kubb/pull/5136), [`83682f2`](https://github.com/kubb-labs/kubb/commit/83682f27a9789a8b493986d49f1b7e953cbbb549))
+- Replace the `storage` option with `output.write`. Kubb writes the generated files to disk itself.
+  
+  - Set `output.write: false` to write nothing. Each file in the result then holds its source as `text`.
+  - To upgrade, remove `storage: fsStorage()`, and replace `memoryStorage()` with `output.write: false`. See the [v5 to v6 guide](https://kubb.dev/docs/6.x/migrate/from-v5#storage).
+  
+  ```diff [plugin.test.ts]
+  - const { files, storage } = await createKubb({ ...config, storage: memoryStorage() }).build()
+  - const source = await storage.readItem(files[0]!.path)
+  + const { files } = await createKubb({ ...config, output: { path: './gen', write: false } }).generate()
+  + const source = files[0]?.text
+  ``` ([#5134](https://github.com/kubb-labs/kubb/pull/5134), [`2295ab1`](https://github.com/kubb-labs/kubb/commit/2295ab14f53c9bfb3cce08a0b6180e8a206c5e34))
+- Remove `kubb-lock.json`. `kubb generate` generates, formats, and lints on every run.
+  
+  - Remove the `--check`, `--force`, and `--no-lockfile` flags, `Kubb.isUpToDate()`, and `createLockfile()`.
+  - Build in memory with `--dry-run`, and leave the line counts out of the run summary.
+  - To upgrade, delete `kubb-lock.json` and replace `--check` in CI. See the [v5 to v6 guide](https://kubb.dev/docs/6.x/migrate/from-v5#lockfile).
+  
+  ```diff [.github/workflows/kubb-check.yml]
+  - - run: npx kubb generate --check
+  + - run: npx kubb generate
+  + - run: git add src/gen && git diff --cached --exit-code --stat
+  ``` ([#5162](https://github.com/kubb-labs/kubb/pull/5162), [`4df086a`](https://github.com/kubb-labs/kubb/commit/4df086ab7a3d49654d25951e261814a5e7becedf))
+- Remove the `security` option. Kubb reads the files and URLs a `$ref` names, also on a Kubb Studio runner.
+  
+  - Refuse a `$ref` in a git `input` that points at a local file outside its repository.
+  - Install extensions from `kubb.dev` only, and ignore `KUBB_REGISTRY`.
+  - To upgrade, remove `security` from the config. v6 ignores it, so a file or host it refused is then read. See the [v5 to v6 guide](https://kubb.dev/docs/6.x/migrate/from-v5#security).
+  
+  ```diff [kubb.config.ts]
+  - security: { read: { allow: ['../shared-schemas'] } },
+  ``` ([#5137](https://github.com/kubb-labs/kubb/pull/5137), [`69e074a`](https://github.com/kubb-labs/kubb/commit/69e074a91a16710e4b8a05d40341c23477a84964))
+- Return everything a plugin does from `setup`, with a new `finalize` part.
+  
+  - Add `finalize(files, ctx)`, which runs once after every plugin's templates and returns files to add, such as an index.
+  - Remove `hooks`, `enforce`, `ctx.setOptions`, `ctx.injectFile`, and `isAggregation` in a `banner` or `footer` function.
+  - To upgrade, move a `kubb:plugins:end` listener to `finalize`, and replace `enforce` with `dependencies`. See the [v5 to v6 guide](https://kubb.dev/docs/6.x/migrate/from-v5#plugin-authors).
+  
+  ```diff [plugin-example.ts]
+  - setup(options, ctx) { ctx.setOptions(options); ctx.injectFile(file) }
+  + setup: (options) => ({ options, files: [file] })
+  ``` ([#5136](https://github.com/kubb-labs/kubb/pull/5136), [`83682f2`](https://github.com/kubb-labs/kubb/commit/83682f27a9789a8b493986d49f1b7e953cbbb549))
+
+#### Features
+
+- Treat a spec of another format, such as AsyncAPI, the same as OpenAPI.
+  
+  - Read a one-line YAML `input` with any key, such as `asyncapi: 3.0.0`, as a spec.
+  - Match `include`, `exclude`, and `override` on any node that has the field, such as `tag` on a node with `tags`.
+  - Print `Version` in the `'full'` banner, which changes that line in every generated file.
+  
+  ```diff
+  - * OpenAPI spec version: 1.0.0
+  + * Version: 1.0.0
+  ``` ([#5161](https://github.com/kubb-labs/kubb/pull/5161), [`be3542b`](https://github.com/kubb-labs/kubb/commit/be3542bb904bce46416e1957089ee5b1ec7e750a))
+
+#### Bug Fixes
+
+- Hide the password and query string of a spec URL in errors, the terminal, and the `'full'` banner.
+  
+  ```diff
+  - * Source: openapi.yaml?token=abc
+  + * Source: openapi.yaml
+  ``` ([#5169](https://github.com/kubb-labs/kubb/pull/5169), [`d23df9c`](https://github.com/kubb-labs/kubb/commit/d23df9c237474a10913fd797fa622d82b82e0ee9))
+
+### @kubb/kit
+
+#### Breaking Changes
+
+- Follow a build with events, which are plain JSON, and stop it with `cancel()`. They replace most hooks.
+  
+  - Add `events` and `cancel()` to `Kubb.generate(configs)`, and `createRun()` for a run of your own.
+  - Remove every `kubb:*` hook except `kubb:file:processed`, `kubb:plugins:start`, and `kubb:plugins:done`.
+  - To upgrade, read the event that replaces your hook. See the [v5 to v6 guide](https://kubb.dev/docs/6.x/migrate/from-v5#hooks).
+  
+  ```diff [generate.ts]
+  - kubb.hooks.hook('kubb:build:start', onStart)
+  - kubb.hooks.hook('kubb:plugins:end', onDone)
+  + kubb.hooks.hook('kubb:plugins:start', onStart)
+  + kubb.hooks.hook('kubb:plugins:done', onDone)
+  ``` ([#5136](https://github.com/kubb-labs/kubb/pull/5136), [`83682f2`](https://github.com/kubb-labs/kubb/commit/83682f27a9789a8b493986d49f1b7e953cbbb549))
+- Replace the `storage` option with `output.write`. Kubb writes the generated files to disk itself.
+  
+  - Set `output.write: false` to write nothing. Each file in the result then holds its source as `text`.
+  - To upgrade, remove `storage: fsStorage()`, and replace `memoryStorage()` with `output.write: false`. See the [v5 to v6 guide](https://kubb.dev/docs/6.x/migrate/from-v5#storage).
+  
+  ```diff [plugin.test.ts]
+  - const { files, storage } = await createKubb({ ...config, storage: memoryStorage() }).build()
+  - const source = await storage.readItem(files[0]!.path)
+  + const { files } = await createKubb({ ...config, output: { path: './gen', write: false } }).generate()
+  + const source = files[0]?.text
+  ``` ([#5134](https://github.com/kubb-labs/kubb/pull/5134), [`2295ab1`](https://github.com/kubb-labs/kubb/commit/2295ab14f53c9bfb3cce08a0b6180e8a206c5e34))
+- Remove the `security` option. Kubb reads the files and URLs a `$ref` names, also on a Kubb Studio runner.
+  
+  - Refuse a `$ref` in a git `input` that points at a local file outside its repository.
+  - Install extensions from `kubb.dev` only, and ignore `KUBB_REGISTRY`.
+  - To upgrade, remove `security` from the config. v6 ignores it, so a file or host it refused is then read. See the [v5 to v6 guide](https://kubb.dev/docs/6.x/migrate/from-v5#security).
+  
+  ```diff [kubb.config.ts]
+  - security: { read: { allow: ['../shared-schemas'] } },
+  ``` ([#5137](https://github.com/kubb-labs/kubb/pull/5137), [`69e074a`](https://github.com/kubb-labs/kubb/commit/69e074a91a16710e4b8a05d40341c23477a84964))
+- Return everything a plugin does from `setup`, with a new `finalize` part.
+  
+  - Add `finalize(files, ctx)`, which runs once after every plugin's templates and returns files to add, such as an index.
+  - Remove `hooks`, `enforce`, `ctx.setOptions`, `ctx.injectFile`, and `isAggregation` in a `banner` or `footer` function.
+  - To upgrade, move a `kubb:plugins:end` listener to `finalize`, and replace `enforce` with `dependencies`. See the [v5 to v6 guide](https://kubb.dev/docs/6.x/migrate/from-v5#plugin-authors).
+  
+  ```diff [plugin-example.ts]
+  - setup(options, ctx) { ctx.setOptions(options); ctx.injectFile(file) }
+  + setup: (options) => ({ options, files: [file] })
+  ``` ([#5136](https://github.com/kubb-labs/kubb/pull/5136), [`83682f2`](https://github.com/kubb-labs/kubb/commit/83682f27a9789a8b493986d49f1b7e953cbbb549))
+
+#### Features
+
+- Treat a spec of another format, such as AsyncAPI, the same as OpenAPI.
+  
+  - Read a one-line YAML `input` with any key, such as `asyncapi: 3.0.0`, as a spec.
+  - Match `include`, `exclude`, and `override` on any node that has the field, such as `tag` on a node with `tags`.
+  - Print `Version` in the `'full'` banner, which changes that line in every generated file.
+  
+  ```diff
+  - * OpenAPI spec version: 1.0.0
+  + * Version: 1.0.0
+  ``` ([#5161](https://github.com/kubb-labs/kubb/pull/5161), [`be3542b`](https://github.com/kubb-labs/kubb/commit/be3542bb904bce46416e1957089ee5b1ec7e750a))
+
+#### Bug Fixes
+
+- Hide the password and query string of a spec URL in errors, the terminal, and the `'full'` banner.
+  
+  ```diff
+  - * Source: openapi.yaml?token=abc
+  + * Source: openapi.yaml
+  ``` ([#5169](https://github.com/kubb-labs/kubb/pull/5169), [`d23df9c`](https://github.com/kubb-labs/kubb/commit/d23df9c237474a10913fd797fa622d82b82e0ee9))
+
+### @kubb/schema-json
+
+#### Bug Fixes
+
+- Generate the parameter, body, response, header, or path item behind a `$ref` that points at another `$ref`. ([#5143](https://github.com/kubb-labs/kubb/pull/5143), [`ea2369c`](https://github.com/kubb-labs/kubb/commit/ea2369c4d81a1bed0a7c4737aaec69f93e55bc5d))
+
+### @kubb/studio
+
+#### Breaking Changes
+
+- Return `{ events, closed }` from `connectRunner()` and `serveRunner()`, with the build and the connection in one stream.
+  
+  - Rename `studio:command` to `studio:request:done`, and merge `studio:warn` and `studio:error` into `studio:message`.
+  - Merge `studio:reconnecting` into `studio:disconnected`, and remove the `debug` option.
+  - To upgrade, read `events` where you had a `studio:*` listener, and await `closed`. See the [v5 to v6 guide](https://kubb.dev/docs/6.x/migrate/from-v5#hooks).
+  
+  ```diff [runner.ts]
+  - await connectRunner({ ...options, hooks })
+  + const { events, closed } = connectRunner(options)
+  ``` ([#5143](https://github.com/kubb-labs/kubb/pull/5143), [`ea2369c`](https://github.com/kubb-labs/kubb/commit/ea2369c4d81a1bed0a7c4737aaec69f93e55bc5d))
+
+#### Bug Fixes
+
+- Hide the password and query string of a spec URL in errors, the terminal, and the `'full'` banner.
+  
+  ```diff
+  - * Source: openapi.yaml?token=abc
+  + * Source: openapi.yaml
+  ``` ([#5169](https://github.com/kubb-labs/kubb/pull/5169), [`d23df9c`](https://github.com/kubb-labs/kubb/commit/d23df9c237474a10913fd797fa622d82b82e0ee9))
+
+### kubb
+
+#### Breaking Changes
+
+- Run a build from code with `generate()` only. It throws when the run fails.
+  
+  - Remove `build()`, `safeBuild()`, `setup()`, `driver`, and `dispose()` from the `Kubb` instance.
+  - To upgrade, replace `build()` with `generate()`, and `safeBuild()` with `generate({ throwOnError: false })`. See the [v5 to v6 guide](https://kubb.dev/docs/6.x/migrate/from-v5#run-a-build-from-code).
+  
+  ```diff [generate.ts]
+  - const { files } = await createKubb(config).build()
+  + const { files } = await createKubb(config).generate()
+  ``` ([#5135](https://github.com/kubb-labs/kubb/pull/5135), [`06b408d`](https://github.com/kubb-labs/kubb/commit/06b408d6d9246b8d9939e7de3493d01f45914e12))
+- Follow a build with events, which are plain JSON, and stop it with `cancel()`. They replace most hooks.
+  
+  - Add `events` and `cancel()` to `Kubb.generate(configs)`, and `createRun()` for a run of your own.
+  - Remove every `kubb:*` hook except `kubb:file:processed`, `kubb:plugins:start`, and `kubb:plugins:done`.
+  - To upgrade, read the event that replaces your hook. See the [v5 to v6 guide](https://kubb.dev/docs/6.x/migrate/from-v5#hooks).
+  
+  ```diff [generate.ts]
+  - kubb.hooks.hook('kubb:build:start', onStart)
+  - kubb.hooks.hook('kubb:plugins:end', onDone)
+  + kubb.hooks.hook('kubb:plugins:start', onStart)
+  + kubb.hooks.hook('kubb:plugins:done', onDone)
+  ``` ([#5136](https://github.com/kubb-labs/kubb/pull/5136), [`83682f2`](https://github.com/kubb-labs/kubb/commit/83682f27a9789a8b493986d49f1b7e953cbbb549))
+- Remove `kubb-lock.json`. `kubb generate` generates, formats, and lints on every run.
+  
+  - Remove the `--check`, `--force`, and `--no-lockfile` flags, `Kubb.isUpToDate()`, and `createLockfile()`.
+  - Build in memory with `--dry-run`, and leave the line counts out of the run summary.
+  - To upgrade, delete `kubb-lock.json` and replace `--check` in CI. See the [v5 to v6 guide](https://kubb.dev/docs/6.x/migrate/from-v5#lockfile).
+  
+  ```diff [.github/workflows/kubb-check.yml]
+  - - run: npx kubb generate --check
+  + - run: npx kubb generate
+  + - run: git add src/gen && git diff --cached --exit-code --stat
+  ``` ([#5162](https://github.com/kubb-labs/kubb/pull/5162), [`4df086a`](https://github.com/kubb-labs/kubb/commit/4df086ab7a3d49654d25951e261814a5e7becedf))
+- Return everything a plugin does from `setup`, with a new `finalize` part.
+  
+  - Add `finalize(files, ctx)`, which runs once after every plugin's templates and returns files to add, such as an index.
+  - Remove `hooks`, `enforce`, `ctx.setOptions`, `ctx.injectFile`, and `isAggregation` in a `banner` or `footer` function.
+  - To upgrade, move a `kubb:plugins:end` listener to `finalize`, and replace `enforce` with `dependencies`. See the [v5 to v6 guide](https://kubb.dev/docs/6.x/migrate/from-v5#plugin-authors).
+  
+  ```diff [plugin-example.ts]
+  - setup(options, ctx) { ctx.setOptions(options); ctx.injectFile(file) }
+  + setup: (options) => ({ options, files: [file] })
+  ``` ([#5136](https://github.com/kubb-labs/kubb/pull/5136), [`83682f2`](https://github.com/kubb-labs/kubb/commit/83682f27a9789a8b493986d49f1b7e953cbbb549))
+
+### unplugin-kubb
+
+#### Breaking Changes
+
+- Follow a build with events, which are plain JSON, and stop it with `cancel()`. They replace most hooks.
+  
+  - Add `events` and `cancel()` to `Kubb.generate(configs)`, and `createRun()` for a run of your own.
+  - Remove every `kubb:*` hook except `kubb:file:processed`, `kubb:plugins:start`, and `kubb:plugins:done`.
+  - To upgrade, read the event that replaces your hook. See the [v5 to v6 guide](https://kubb.dev/docs/6.x/migrate/from-v5#hooks).
+  
+  ```diff [generate.ts]
+  - kubb.hooks.hook('kubb:build:start', onStart)
+  - kubb.hooks.hook('kubb:plugins:end', onDone)
+  + kubb.hooks.hook('kubb:plugins:start', onStart)
+  + kubb.hooks.hook('kubb:plugins:done', onDone)
+  ``` ([#5136](https://github.com/kubb-labs/kubb/pull/5136), [`83682f2`](https://github.com/kubb-labs/kubb/commit/83682f27a9789a8b493986d49f1b7e953cbbb549))
+
+### Contributors
+
+Thanks to everyone who contributed to this release:
+
+[@stijnvanhulle](https://github.com/stijnvanhulle)
+
 ## v6.0.0-beta.0 — Dec 29, 2026
 
 ### @kubb/adapter-oas
