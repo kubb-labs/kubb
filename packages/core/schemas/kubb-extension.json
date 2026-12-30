@@ -64,13 +64,6 @@
       ],
       "additionalProperties": false
     },
-    "media": {
-      "description": "Screenshots or videos, as HTTPS URLs.",
-      "type": "array",
-      "items": {
-        "$ref": "#/definitions/httpsUrl"
-      }
-    },
     "tags": {
       "description": "Search keywords.",
       "type": "array",

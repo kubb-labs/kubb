@@ -43,7 +43,7 @@ meta: { name: 'plugin-example', version: '1.0.0', compatibility: { kubb: '>=6.0.
 | `compatibility` | `{ kubb?: string; node?: string }` | Semver ranges for `@kubb/core` and Node.js. See [Compatibility checks](#compatibility-checks) |
 | `issues`        | `string`                           | Issue tracker URL, printed as the `report:` link when the extension crashes                   |
 
-- `meta` also accepts `displayName`, `description`, `category`, `icon`, `media`, `tags`, and `docs`, as in the [manifest](/docs/6.x/reference/kit/manifest#fields).
+- `meta` also accepts `displayName`, `description`, `category`, `icon`, `tags`, and `docs`, as in the [manifest](/docs/6.x/reference/kit/manifest#fields).
 - Import `version` from `package.json` and [`compatibility` from `kubb-extension.json`](/docs/6.x/reference/kit/manifest#import-compatibility-into-meta), so each lives in one file.
 
 ### Compatibility checks

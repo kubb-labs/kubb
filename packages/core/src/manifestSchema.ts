@@ -108,7 +108,6 @@ export const manifestSchema = z
         }),
       )
       .check(z.describe('Icon URLs per color scheme.')),
-    media: z.optional(z.array(httpsUrl)).check(z.describe('Screenshots or videos, as HTTPS URLs.')),
     tags: z.optional(z.array(z.string())).check(z.describe('Search keywords.')),
     docs: z.optional(httpsUrl).check(z.describe('Documentation URL.')),
     maintainers: z.optional(z.array(maintainer)).check(z.describe('People who maintain the extension, shown on its kubb.dev page.')),

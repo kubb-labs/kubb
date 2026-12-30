@@ -59,8 +59,6 @@ export type ExtensionManifest = {
   description: string
   category?: string
   icon?: { light: string; dark?: string }
-  /** HTTPS image or video URLs. */
-  media?: Array<string>
   tags?: Array<string>
   docs?: string
   /** People who maintain the extension, shown on its kubb.dev page. */
@@ -151,8 +149,8 @@ export function isPackageName(name: unknown): name is string {
 
 /**
  * What is wrong with a well-formed manifest, beyond its shape: option keys are unique, a select has
- * choices, a select's default is one of its choice values, and every `runtimeDependencies` value is a
- * semver range, not a tag such as `4next`. Empty when they pass.
+ * choices, a select's default is one of its choice values, and every `runtimeDependencies` and
+ * `compatibility` value is a semver range, not a tag such as `4next`. Empty when they pass.
  * The registry runs it after the JSON Schema, so it refuses what the CLI would skip.
  *
  * @example
@@ -161,7 +159,7 @@ export function isPackageName(name: unknown): name is string {
  * // ['runtime dependency "zod" has "latest", which is not a semver range']
  * ```
  */
-export function manifestProblems({ options = [], runtimeDependencies = {} }: ExtensionManifest): Array<string> {
+export function manifestProblems({ options = [], runtimeDependencies = {}, compatibility = {} }: ExtensionManifest): Array<string> {
   const seen = new Set<string>()
   const optionProblems = options.flatMap((option) => {
     const problems = seen.has(option.key) ? [`option "${option.key}" is declared more than once`] : []
@@ -174,8 +172,11 @@ export function manifestProblems({ options = [], runtimeDependencies = {} }: Ext
   const rangeProblems = Object.entries(runtimeDependencies)
     .filter(([, range]) => !isValidRange(range))
     .map(([name, range]) => `runtime dependency "${name}" has "${range}", which is not a semver range`)
+  const compatibilityProblems = Object.entries(compatibility)
+    .filter(([, range]) => !isValidRange(range))
+    .map(([key, range]) => `compatibility.${key} is "${range}", which is not a semver range`)
 
-  return [...optionProblems, ...rangeProblems]
+  return [...optionProblems, ...rangeProblems, ...compatibilityProblems]
 }
 
 /**

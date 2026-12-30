@@ -49,7 +49,6 @@ Generation reads the extension's [`meta`](/docs/6.x/reference/kit/extensions#met
 | `description` | `string`                                   | One sentence on what the extension does                                                        |
 | `category`    | `string`                                   | Filter category, such as `validation`. The registry uses the reviewer's pick                   |
 | `icon`        | `{ light: string; dark?: string }`         | Icons for light and dark backgrounds. Without one, Studio shows a generic icon                 |
-| `media`       | `Array<string>`                            | Screenshots or videos                                                                          |
 | `tags`        | `Array<string>`                            | Search keywords                                                                                |
 | `docs`        | `string`                                   | The documentation URL                                                                          |
 | `maintainers` | `Array<{ name: string; github?: string }>` | Shown on the kubb.dev page                                                                     |
@@ -99,6 +98,7 @@ npm packages the generated code imports, each with its supported semver range, s
 :::field{type="{ kubb?: string; node?: string }"}
 Semver ranges for `@kubb/core` and Node.js. Any other key, such as `nodejs`, makes the manifest invalid.
 
+- Only a range is valid, not a tag such as `latest`.
 - `kubb add`, `init`, and `update` check the ranges before they install.
 - At runtime, Kubb checks `meta.compatibility` instead, so [import the ranges from the manifest](#import-compatibility-into-meta).
 
@@ -172,7 +172,7 @@ export const pluginExample = defineExtension({
 
 ## Manifest validation {#manifest-validation}
 
-Kubb and the registry check the JSON Schema, and the rules above for `options` and `runtimeDependencies`. Kubb also checks the format of `name`.
+Kubb and the registry check the JSON Schema, and the rules above for `options`, `runtimeDependencies`, and `compatibility`. Kubb also checks the format of `name`.
 
 | Reader                                              | On failure                                                                           |
 | --------------------------------------------------- | ------------------------------------------------------------------------------------ |
@@ -184,4 +184,4 @@ To check a manifest in code, use `kubb/kit`:
 | Function                     | Does                                                               |
 | ---------------------------- | ------------------------------------------------------------------ |
 | `isExtensionManifest(value)` | Runs all of Kubb's checks                                          |
-| `manifestProblems(manifest)` | Lists the problems with those two fields in a well-formed manifest |
+| `manifestProblems(manifest)` | Lists the problems with those three fields in a well-formed manifest |

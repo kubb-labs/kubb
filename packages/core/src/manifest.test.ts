@@ -90,6 +90,12 @@ describe('manifestProblems', () => {
       'runtime dependency "zod" has "4next", which is not a semver range',
     ])
   })
+
+  it('reports a compatibility range that is not a semver range', () => {
+    expect(manifestProblems({ ...manifest, compatibility: { kubb: 'latest', node: '>=22' } } as ExtensionManifest)).toStrictEqual([
+      'compatibility.kubb is "latest", which is not a semver range',
+    ])
+  })
 })
 
 describe('schemas/kubb-extension.json', () => {
