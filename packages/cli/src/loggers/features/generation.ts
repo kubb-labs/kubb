@@ -2,6 +2,7 @@ import { styleText } from 'node:util'
 import type { SummaryRenderer } from '@kubb/core'
 import type { LogStatus } from '../types.ts'
 import { getInputPath } from '@internals/shared'
+import { redactUrl } from '@internals/utils'
 import type { CommandOutput } from './commandOutput.ts'
 import type { LoggerContext } from './context.ts'
 import type { Printer } from './printer.ts'
@@ -39,7 +40,7 @@ class Generation {
 
       if (ctx.human) {
         const input = getInputPath(config)
-        writer.group(text([styleText('bold', config.name ?? 'kubb'), input ? styleText('dim', input) : undefined].filter(Boolean).join(' ')))
+        writer.group(text([styleText('bold', config.name ?? 'kubb'), input ? styleText('dim', redactUrl(input)) : undefined].filter(Boolean).join(' ')))
       }
       ctx.groupOpen = true
       printer.state.holding = true
