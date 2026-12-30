@@ -28,6 +28,7 @@ import { Hookable } from './hookable.ts'
 import { runOutputPasses, type RunOutputPassesOptions } from './output/runOutputPasses.ts'
 import { getOutputDir, getSharedDir } from './outputPaths.ts'
 import { createClosedRun, createRun, type Run } from './run.ts'
+import { eventName } from './kubbEvents.ts'
 
 function resolveConfig(userConfig: UserConfig): Config {
   return {
@@ -481,7 +482,7 @@ export class Kubb {
     }
 
     this.#run.emit(
-      { type: 'kubb:start', data: { command: 'generate', name: config.name, plugins: config.plugins.length, kubbVersion, capabilities: [], protocol: 1 } },
+      { type: eventName.start, data: { command: 'generate', name: config.name, plugins: config.plugins.length, kubbVersion, capabilities: [], protocol: 1 } },
       config,
     )
     const startedAt = Date.now()
@@ -569,7 +570,7 @@ export class Kubb {
     const { errors, warnings } = Diagnostics.count(diagnostics)
     const failedPlugins = Diagnostics.failedPlugins(diagnostics).length
     const duration = Math.round(getElapsedMs(hrStart))
-    this.#run.emit({ type: 'kubb:result', data: { duration, fileCount, failedPlugins, status, errors, warnings } }, { config: this.config, diagnostics })
+    this.#run.emit({ type: eventName.result, data: { duration, fileCount, failedPlugins, status, errors, warnings } }, { config: this.config, diagnostics })
   }
 }
 

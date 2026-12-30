@@ -3,7 +3,7 @@ import process from 'node:process'
 import { styleText } from 'node:util'
 import { getInputPath, read } from '@internals/utils'
 import type { Adapter, Config, Diagnostic, DiagnosticFormatOptions, FinishedCommand, KubbEvent, ProblemDiagnostic } from '@kubb/core'
-import { Diagnostics, getEventSource, getInputKind } from '@kubb/core'
+import { Diagnostics, eventName, getEventSource, getInputKind } from '@kubb/core'
 import { logLevel as logLevelMap } from '@internals/shared'
 import { pluralize } from '../../ui/text.ts'
 import { locateInSpec } from '../specFrame.ts'
@@ -70,12 +70,12 @@ export class Printer {
   }
 
   async push(event: KubbEvent): Promise<void> {
-    if (event.type === 'kubb:message' && event.data.level === 'warn') this.#warn(event.data)
+    if (event.type === eventName.message && event.data.level === 'warn') this.#warn(event.data)
     // Unguarded: a failure stays visible even at silent.
-    if (event.type === 'kubb:message' && event.data.level === 'error') this.#fail(getEventSource(event) ?? new Error(event.data.message))
-    const diagnostic = event.type === 'kubb:diagnostic' && getEventSource(event)
+    if (event.type === eventName.message && event.data.level === 'error') this.#fail(getEventSource(event) ?? new Error(event.data.message))
+    const diagnostic = event.type === eventName.diagnostic && getEventSource(event)
     if (diagnostic) await this.#report(diagnostic)
-    const command = event.type === 'kubb:action:end' && getEventSource(event)
+    const command = event.type === eventName.actionEnd && getEventSource(event)
     if (command) this.#holdOutput(command)
   }
 

@@ -2,7 +2,7 @@ import { styleText } from 'node:util'
 import { createTimeline, logLevel as logLevelMap } from '@internals/shared'
 import type { Step, StepLine, Timeline } from '@internals/shared'
 import { formatMs } from '@internals/utils'
-import type { KubbEvent } from '@kubb/core'
+import { eventName, type KubbEvent } from '@kubb/core'
 import type { LoggerContext } from './context.ts'
 import type { Spinner } from './spinner.ts'
 
@@ -37,14 +37,14 @@ class TimelineView {
   push(event: KubbEvent): void {
     if (this.#ctx.silent || !this.#ctx.human) return
     // The timeline starts over with a new generation, and the terminal prints its steps from the first one.
-    if (event.type === 'kubb:start') {
+    if (event.type === eventName.start) {
       this.#printedCount = 0
       this.#nodes = undefined
     }
-    if (event.type === 'kubb:step:progress' && event.data.nodes) this.#nodes = event.data.nodes
+    if (event.type === eventName.stepProgress && event.data.nodes) this.#nodes = event.data.nodes
     this.#timeline.push(event)
     // The summary opens the config's group first, then starts the spinner on the parse step.
-    if (event.type !== 'kubb:start') this.#redraw()
+    if (event.type !== eventName.start) this.#redraw()
   }
 
   // Prints each step that ended since the last draw, then shows the one that runs on the spinner.

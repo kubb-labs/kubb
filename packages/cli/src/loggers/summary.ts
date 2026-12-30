@@ -1,7 +1,7 @@
 import { resolve } from 'node:path'
 import { styleText } from 'node:util'
 import { getInputPath, memo } from '@internals/utils'
-import { type Config, type Diagnostic, getEventSource, type Hookable, type KubbHooks } from '@kubb/core'
+import { type Config, type Diagnostic, eventName, getEventSource, type Hookable, type KubbHooks } from '@kubb/core'
 import type { RunnerEvent } from '@kubb/studio'
 import {
   type ChangeTally,
@@ -110,13 +110,13 @@ class Summary {
     }
     // A run of a Studio session is one line, which the session draws.
     const drawsRun = !this.#ctx.session
-    const ends = event.type === 'kubb:result'
+    const ends = event.type === eventName.result
     if (drawsRun && !ends) this.#timelineView.push(event)
     await this.#printer.push(event)
     this.#session.pushRun(event)
     if (!drawsRun) return
 
-    if (event.type === 'kubb:start') await this.#start(getEventSource(event))
+    if (event.type === eventName.start) await this.#start(getEventSource(event))
     if (!ends) return
     await this.#end(toGenerationResult(event))
     // A step that never ended closes with the result, under the summary.

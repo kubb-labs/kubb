@@ -3,7 +3,7 @@ import { formatMs, getErrorChain, getErrorMessage, toError } from '@internals/ut
 import { type DiagnosticCode, diagnosticCode, docsUrl, explain, register } from './diagnosticCatalog.ts'
 import { crashCodes, type DiagnosticPosition, format, serialize } from './formatDiagnostic.ts'
 import type { ExtensionKind, ExtensionMeta } from './extension.ts'
-import type { KubbEventPayloads } from './kubbEvents.ts'
+import { eventName, type KubbEventPayloads } from './kubbEvents.ts'
 import type { Run } from './run.ts'
 
 /**
@@ -314,13 +314,13 @@ export class Diagnostics {
     const thrown = value instanceof Error || typeof (value as Diagnostic | undefined)?.code !== 'string'
     const diagnostic = thrown ? Diagnostics.from(value) : (value as ProblemDiagnostic | UpdateDiagnostic)
     if (diagnostic.code !== diagnosticCode.unknown) {
-      run.emit({ type: 'kubb:diagnostic', data: toEventData({ diagnostic, position }) }, diagnostic)
+      run.emit({ type: eventName.diagnostic, data: toEventData({ diagnostic, position }) }, diagnostic)
       return
     }
     const { cause, help, message } = diagnostic
     const bare = cause && !help && cause.message === message
     const error = thrown ? toError(value) : bare ? cause : new Diagnostics.Error(diagnostic)
-    run.emit({ type: 'kubb:message', data: { level: 'error', message: error.message, stack: error.stack } }, error)
+    run.emit({ type: eventName.message, data: { level: 'error', message: error.message, stack: error.stack } }, error)
   }
 
   /**

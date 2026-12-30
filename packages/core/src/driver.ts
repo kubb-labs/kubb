@@ -28,6 +28,7 @@ import type { Adapter, AdapterSource } from './adapter.ts'
 import type { GitInputOptions } from './gitInput.ts'
 import type { Hookable } from './hookable.ts'
 import { createClosedRun, type Run } from './run.ts'
+import { eventName } from './kubbEvents.ts'
 import { getOutputDir, getSharedDir } from './outputPaths.ts'
 
 export type DriverOptions = {
@@ -481,7 +482,7 @@ export class Driver {
             const { meta, schemas, operations } = this.input.node
             const nodeCounts = { schemas: schemas.length, operations: operations.length }
             this.#run.emit({
-              type: 'kubb:step:end',
+              type: eventName.stepEnd,
               data: {
                 step: 'parse',
                 config: { name: config.name },
@@ -510,7 +511,7 @@ export class Driver {
 
           for (const { plugin } of runs) {
             const { name } = plugin
-            this.#run.emit({ type: 'kubb:action:start', data: { id: `plugin:${name}`, kind: 'plugin', step: 'plugins', name } })
+            this.#run.emit({ type: eventName.actionStart, data: { id: `plugin:${name}`, kind: 'plugin', step: 'plugins', name } })
             await nextTurn()
           }
           await this.#walk(runs)
@@ -544,7 +545,7 @@ export class Driver {
           if (isSettled) {
             const { files } = this.fileManager
             this.#run.emit({
-              type: 'kubb:step:end',
+              type: eventName.stepEnd,
               data: {
                 step: 'plugins',
                 files: files.map((file) => ({ path: relativeStoragePath({ root: config.root, filePath: file.path }), name: file.name })),
@@ -609,7 +610,7 @@ export class Driver {
     // Rounded here and not per step, so many short steps still add up.
     const duration = Math.round(elapsedMs * 100) / 100
     const { name } = plugin
-    this.#run.emit({ type: 'kubb:action:end', data: { id: `plugin:${name}`, kind: 'plugin', step: 'plugins', name, duration, success: !error } })
+    this.#run.emit({ type: eventName.actionEnd, data: { id: `plugin:${name}`, kind: 'plugin', step: 'plugins', name, duration, success: !error } })
     await nextTurn()
 
     const timing = Diagnostics.performance({ plugin: plugin.name, duration })
@@ -648,7 +649,7 @@ export class Driver {
       const completed = index + 1
       // One event per whole percent, since a spec can hold thousands of nodes and Studio keeps the newest 2,000 events.
       if (toPercent({ completed, total: nodes.length }) === toPercent({ completed: index, total: nodes.length })) continue
-      this.#run.emit({ type: 'kubb:step:progress', data: { step: 'plugins', nodes: { completed, total: nodes.length } } })
+      this.#run.emit({ type: eventName.stepProgress, data: { step: 'plugins', nodes: { completed, total: nodes.length } } })
       await nextTurn()
       this.options.signal?.throwIfAborted()
     }

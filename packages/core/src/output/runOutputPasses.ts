@@ -3,6 +3,7 @@ import { styleText } from 'node:util'
 import { detectTool, FORMATTER_PREFERENCE, formatters, isPathInside, LINTER_PREFERENCE, linters, type ToolCommand, tokenize } from '@internals/utils'
 import { Diagnostics } from '../diagnostics.ts'
 import { createClosedRun, type Run } from '../run.ts'
+import { eventName } from '../kubbEvents.ts'
 import type { Config } from '../types.ts'
 import type { Diagnostic, ProblemDiagnostic } from '../diagnostics.ts'
 import { runCommand } from './runCommand.ts'
@@ -50,12 +51,12 @@ async function runToolPass({ pass, setting, targets, run, cwd, signal }: ToolPas
   const detected = setting === 'auto' ? await detectTool(pass.preference, cwd) : setting
   if (!detected) {
     const message = `No ${pass.label} found (${pass.preference.join(', ')}). Skipping ${pass.verb.toLowerCase()}.`
-    run.emit({ type: 'kubb:message', data: { level: 'warn', message } })
+    run.emit({ type: eventName.message, data: { level: 'warn', message } })
     return null
   }
   if (setting === 'auto') {
     const message = `Auto-detected ${pass.label}: ${styleText('dim', detected)}`
-    run.emit({ type: 'kubb:message', data: { level: 'info', message } })
+    run.emit({ type: eventName.message, data: { level: 'info', message } })
   }
 
   const tool = pass.tools[detected]
@@ -67,7 +68,7 @@ async function runToolPass({ pass, setting, targets, run, cwd, signal }: ToolPas
     const result = await runCommand({ run, step: pass.kind, command: tool.command, args: tool.args(target), cwd, signal })
     if (!result.success) return result.error
     const message = `${pass.verb} with ${styleText('dim', detected)} on ${styleText('dim', target)} successfully`
-    run.emit({ type: 'kubb:message', data: { level: 'success', message } })
+    run.emit({ type: eventName.message, data: { level: 'success', message } })
   }
   return null
 }
@@ -78,7 +79,7 @@ async function runPostGenerate({ config, run, signal, report }: PassContext & { 
   const commands = config.output.postGenerate ?? []
   if (commands.length === 0) return
 
-  run.emit({ type: 'kubb:step:start', data: { step: 'commands' } })
+  run.emit({ type: eventName.stepStart, data: { step: 'commands' } })
   try {
     for (const entry of commands) {
       const { command, name } = typeof entry === 'string' ? { command: entry, name: undefined } : entry
@@ -88,14 +89,14 @@ async function runPostGenerate({ config, run, signal, report }: PassContext & { 
       const result = await runCommand({ run, step: 'commands', command: executable, args, name, cwd: config.root, signal })
       if (result.success) {
         const message = `${styleText('dim', name ?? command)} successfully executed`
-        run.emit({ type: 'kubb:message', data: { level: 'success', message } })
+        run.emit({ type: eventName.message, data: { level: 'success', message } })
       }
       if (!result.success) report({ code: Diagnostics.code.postGenerateFailed, label: 'Post-generate command', error: result.error })
       signal?.throwIfAborted()
     }
   } finally {
     // Sent on an abort too, so a reader that opened a step on start can close it.
-    run.emit({ type: 'kubb:step:end', data: { step: 'commands' } })
+    run.emit({ type: eventName.stepEnd, data: { step: 'commands' } })
   }
 }
 
@@ -135,10 +136,10 @@ export async function runOutputPasses({ config, outputPath, run = createClosedRu
     const setting = config.output[pass.kind]
     if (!setting) continue
 
-    run.emit({ type: 'kubb:step:start', data: { step: pass.kind } })
+    run.emit({ type: eventName.stepStart, data: { step: pass.kind } })
     const error = await runToolPass({ pass, setting, targets, run, cwd: config.root, signal })
     if (error) report({ code: pass.code, label: pass.label, error })
-    run.emit({ type: 'kubb:step:end', data: { step: pass.kind } })
+    run.emit({ type: eventName.stepEnd, data: { step: pass.kind } })
     signal?.throwIfAborted()
   }
 

@@ -1,4 +1,4 @@
-import { type Diagnostic, Diagnostics, getEventSource, type KubbEvent } from '@kubb/core'
+import { type Diagnostic, Diagnostics, eventName, getEventSource, type KubbEvent } from '@kubb/core'
 import type { GenerationResult } from './summary/result.ts'
 
 /**
@@ -12,7 +12,7 @@ import type { GenerationResult } from './summary/result.ts'
  * ```
  */
 export function toGenerationResult(event: KubbEvent): GenerationResult | undefined {
-  const source = event.type === 'kubb:result' && getEventSource(event)
+  const source = event.type === eventName.result && getEventSource(event)
   if (!source) return undefined
   const { duration, fileCount = 0, status } = event.data
 
@@ -27,8 +27,8 @@ export function toGenerationResult(event: KubbEvent): GenerationResult | undefin
  * `const problem = toProblem(event)`
  */
 export function toProblem(event: KubbEvent): Diagnostic | undefined {
-  if (event.type === 'kubb:diagnostic') return getEventSource(event)
-  if (event.type !== 'kubb:message') return undefined
+  if (event.type === eventName.diagnostic) return getEventSource(event)
+  if (event.type !== eventName.message) return undefined
   const error = getEventSource(event)
 
   return error && Diagnostics.from(error)

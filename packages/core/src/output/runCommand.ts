@@ -5,7 +5,7 @@ import { getElapsedMs, nextTurn } from '@internals/utils'
 import { x } from 'tinyexec'
 import type { Output, Result } from 'tinyexec'
 import { host } from '../host.ts'
-import type { KubbStep } from '../kubbEvents.ts'
+import { eventName, type KubbStep } from '../kubbEvents.ts'
 import { createClosedRun, type Run } from '../run.ts'
 
 /**
@@ -67,7 +67,7 @@ async function waitForCommand({ proc, run, id, commandLine }: WaitForCommandOpti
     createInterface({ input }).on('line', (line) => {
       // A child can print more lines at once than a run queues, so its reader gets a turn after each one.
       relayed = relayed.then(() => {
-        run.emit({ type: 'kubb:action:output', data: { id, line } })
+        run.emit({ type: eventName.actionOutput, data: { id, line } })
         return nextTurn()
       })
     })
@@ -106,7 +106,7 @@ export async function runCommand({
   const hrStart = process.hrtime()
   const action = { kind: 'command', id: randomUUID(), step, command, name, args: [...args] }
   const { id } = action
-  run.emit({ type: 'kubb:action:start', data: action })
+  run.emit({ type: eventName.actionStart, data: action })
 
   const proc = x(command, [...args], {
     signal,
@@ -122,7 +122,7 @@ export async function runCommand({
     exitCode: 'exitCode' in result ? result.exitCode : undefined,
     error: error ? { message: error.message, stack: error.stack } : undefined,
   }
-  run.emit({ type: 'kubb:action:end', data }, { command, name, args, ...result })
+  run.emit({ type: eventName.actionEnd, data }, { command, name, args, ...result })
 
   return result
 }

@@ -1,6 +1,6 @@
 import { styleText } from 'node:util'
 import { formatMs } from '@internals/utils'
-import { type KubbEvent } from '@kubb/core'
+import { eventName, type KubbEvent } from '@kubb/core'
 import type { RunnerEvent, StudioEvent } from '@kubb/studio'
 import { logLevel as logLevelMap } from '@internals/shared'
 import { toFlag } from '../../commands/shared.ts'
@@ -45,8 +45,8 @@ class Session {
 
   /** Reads an event of a generation, for the run line under it. */
   pushRun({ type, data }: KubbEvent): void {
-    if (type === 'kubb:start' && this.#ctx.session) this.#spinner.message(this.#ctx.text('Generating'))
-    if (type === 'kubb:result') {
+    if (type === eventName.start && this.#ctx.session) this.#spinner.message(this.#ctx.text('Generating'))
+    if (type === eventName.result) {
       this.#run = { fileCount: data.fileCount ?? 0, ms: data.duration, errors: data.status === 'failed' ? (data.errors ?? 0) : 0 }
     }
   }

@@ -1,5 +1,5 @@
 import path from 'node:path'
-import { type Diagnostic, Diagnostics, Kubb, type KubbEvent, type ProblemDiagnostic, type UserConfig } from '@kubb/core'
+import { type Diagnostic, Diagnostics, eventName, Kubb, type KubbEvent, type ProblemDiagnostic, type UserConfig } from '@kubb/core'
 import { createEventReader, findConfigFile, loadConfigFile, logLevel, printSummary, toGenerationResult } from '@internals/shared'
 import { applyDefaults } from '@internals/shared/defaults'
 import type { UnpluginFactory } from 'unplugin'
@@ -34,7 +34,7 @@ export const unpluginFactory: UnpluginFactory<UnpluginKubbOptions | undefined, t
     const result = toGenerationResult(event)
     if (result) printSummary(result, { logLevel: logLevel.info })
     // The summary only lists a build's diagnostics, so a warning raised outside one, such as schemas the configs define differently, prints here.
-    if (event.type === 'kubb:message' && event.data.level === 'warn') {
+    if (event.type === eventName.message && event.data.level === 'warn') {
       console.warn(`[${name}] ${[event.data.message, event.data.info].filter(Boolean).join(' ')}`)
     }
   }

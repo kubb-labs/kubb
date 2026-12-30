@@ -66,6 +66,8 @@ A config that Kubb refuses with [`KUBB_INVALID_CONFIG`](/docs/6.x/reference/diag
 
 A field without a value is left out. Skip an event, a step, or a field you do not know, since a later version can add one.
 
+Write the event name as a string, or take it from `eventName`, such as `eventName.stepEnd` for `kubb:step:end`. TypeScript checks both.
+
 ### Event envelope {#envelope}
 
 | Field       | Holds                                                                           |

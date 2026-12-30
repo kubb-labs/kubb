@@ -5,7 +5,7 @@ import process from 'node:process'
 import { styleText } from 'node:util'
 import { createEventReader, getConfigFolder, logLevel as logLevelMap, toProblem } from '@internals/shared'
 import { formatMs, read, toError } from '@internals/utils'
-import { createRun, type Diagnostic, Diagnostics, Hookable, type KubbHooks } from '@kubb/core'
+import { createRun, type Diagnostic, Diagnostics, eventName, Hookable, type KubbHooks } from '@kubb/core'
 import type { BranchBuildChanges, BuildChanges, BuildUploadMetadata, PublishedBuild } from '@kubb/build'
 import { pluralize } from '../../ui/text.ts'
 import { createPlainWriter } from '../../loggers/plainWriter.ts'
@@ -229,7 +229,7 @@ export async function build(options: BuildOptions): Promise<void> {
       const problem = toProblem(event)
       if (problem) problems.push(problem)
       await summary.push(event)
-      if (event.type !== 'kubb:result' || event.data.status === 'failed') return
+      if (event.type !== eventName.result || event.data.status === 'failed') return
       done(`Generated ${pluralize(event.data.fileCount ?? 0, 'file')} in ${formatMs(event.data.duration)}`)
     },
   })

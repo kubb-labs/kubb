@@ -2,7 +2,7 @@ import { hostname } from 'node:os'
 import process from 'node:process'
 import { setTimeout as delay } from 'node:timers/promises'
 import { x } from 'tinyexec'
-import { getEventSource } from '@kubb/core'
+import { eventName, getEventSource } from '@kubb/core'
 import {
   connectRunner,
   defaultStudioUrl,
@@ -184,7 +184,7 @@ class Runner {
       const { request, info } = event.data
       logger.info('runner:rpc', 'Studio request finished', { runnerSlug, request, info: redactUrls(info) })
     }
-    const error = event.type === 'kubb:message' && getEventSource(event)
+    const error = event.type === eventName.message && getEventSource(event)
     if (error) {
       const message = error.cause instanceof Error ? `${error.message}: ${error.cause.message}` : error.message
       logger.error('runner:rpc', 'Kubb error', { runnerSlug, message: redactUrls(message) })

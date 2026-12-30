@@ -1,7 +1,17 @@
 import path from 'node:path'
 import { type FileChange, forEachChangedFile, hashOf } from '@internals/shared'
 import { getErrorMessage, isPathInside, listAllFiles, read, readIfExists, toError } from '@internals/utils'
-import { type Config, createLockfile, getInputKind, type Hookable, type KubbHooks, type InputKind, type ProblemCode, type Run as EventRun } from '@kubb/core'
+import {
+  type Config,
+  createLockfile,
+  eventName,
+  getInputKind,
+  type Hookable,
+  type KubbHooks,
+  type InputKind,
+  type ProblemCode,
+  type Run as EventRun,
+} from '@kubb/core'
 import { RpcTarget } from 'capnweb'
 import { version as kubbVersion } from '../package.json'
 import { readInstalledExtensions } from './extensions.ts'
@@ -149,7 +159,7 @@ function mergeStudioExtensions({
   ]).catch((caught: unknown) => {
     // Thrown before core runs, so nothing else reports it to the host.
     const error = toError(caught)
-    events.emit({ type: 'kubb:message', data: { level: 'error', message: error.message, stack: error.stack } }, error)
+    events.emit({ type: eventName.message, data: { level: 'error', message: error.message, stack: error.stack } }, error)
     throw caught
   })
 }
@@ -234,7 +244,7 @@ async function diffWithDisk({
 function warnIgnoredSpec({ input, mode, events }: RunOptions): void {
   if (!input.config?.input || mode.managed) return
   const message = 'Ignored the spec from Studio: generating from a Studio spec is only available to a managed runner'
-  events.emit({ type: 'kubb:message', data: { level: 'warn', message } })
+  events.emit({ type: eventName.message, data: { level: 'warn', message } })
 }
 
 function toBuildConfig({

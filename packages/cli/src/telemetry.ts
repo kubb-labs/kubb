@@ -3,7 +3,7 @@ import { randomBytes } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import os from 'node:os'
 import process from 'node:process'
-import { type Config, type Diagnostic, Diagnostics, type KubbEvent, type ProblemDiagnostic } from '@kubb/core'
+import { type Config, type Diagnostic, Diagnostics, eventName, type KubbEvent, type ProblemDiagnostic } from '@kubb/core'
 import { getElapsedMs, getErrorChain, isCIEnvironment, runtime } from '@internals/utils'
 import { getAgentProfile } from 'gunshi/agent'
 import { version } from '../package.json'
@@ -134,7 +134,7 @@ export function toTelemetryPlugins(plugins: Config['plugins']): Array<TelemetryP
 
 /** The command that `event` ended in a formatter, linter or post-generate step, or `undefined` for any other event. */
 export function toTelemetryStep(event: KubbEvent): TelemetryStep | undefined {
-  if (event.type !== 'kubb:action:end') return undefined
+  if (event.type !== eventName.actionEnd) return undefined
   const { step = '', command, duration = 0, success, exitCode } = event.data
   const name = TOOL_STEPS.get(step)
 

@@ -7,6 +7,7 @@ import { Diagnostics } from './diagnostics.ts'
 import type { Lockfile } from './lockfile.ts'
 import type { Hookable } from './hookable.ts'
 import type { Run } from './run.ts'
+import { eventName } from './kubbEvents.ts'
 import type { Config, GeneratedFile, KubbHooks } from './types.ts'
 import { getOutputDir, getSharedDir } from './outputPaths.ts'
 
@@ -164,7 +165,7 @@ function createProgress({ files, config, run }: Required<Pick<WriteOptions, 'con
     while (finished[flushed]) flushed++
     if (flushed === start) return
     const items = files.slice(start, flushed).map((file) => relativeStoragePath({ root: config.root, filePath: file.path }))
-    run.emit({ type: 'kubb:step:progress', data: { step: 'files', completed: flushed, total: files.length, items } })
+    run.emit({ type: eventName.stepProgress, data: { step: 'files', completed: flushed, total: files.length, items } })
     // Printing in memory never waits for I/O, so a socket only sends the batch once the event loop gets a turn.
     await nextTurn()
   }
@@ -344,7 +345,7 @@ export class FileManager {
   ): Promise<Array<GeneratedFile>> {
     if (files.length === 0) return []
 
-    run?.emit({ type: 'kubb:step:start', data: { step: 'files', total: files.length } })
+    run?.emit({ type: eventName.stepStart, data: { step: 'files', total: files.length } })
     let unchanged = 0
     // Shared files this build generates differently from the config that wrote them first.
     const mismatched: Array<string> = []
@@ -379,7 +380,7 @@ export class FileManager {
       },
     })
 
-    run?.emit({ type: 'kubb:step:end', data: { step: 'files', total: files.length, unchanged } })
+    run?.emit({ type: eventName.stepEnd, data: { step: 'files', total: files.length, unchanged } })
 
     // A warning, not a refusal: plugins that write next to the output folder keep working.
     if (outside.length > 0) {

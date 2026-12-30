@@ -4,6 +4,7 @@ import { memo } from '@internals/utils'
 import { ast, type InputNode, type SchemaNode } from '@kubb/ast'
 import type { GitInputOptions } from './gitInput.ts'
 import type { Run } from './run.ts'
+import { eventName } from './kubbEvents.ts'
 import { host } from './host.ts'
 import { inputToAdapterSource, parseAdapterSource } from './input.ts'
 import type { UserConfig } from './types.ts'
@@ -179,7 +180,7 @@ export async function detectSharedSchemas({
   if (conflicts.size > 0) {
     const message = `The specs define these schemas differently: ${[...conflicts].join(', ')}.`
     const info = 'The largest group of specs that define one the same shares it. Every other spec keeps its own copy, with the schemas that reference it.'
-    run.emit({ type: 'kubb:message', data: { level: 'warn', message, info } })
+    run.emit({ type: eventName.message, data: { level: 'warn', message, info } })
   }
   return result
 }
