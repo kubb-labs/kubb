@@ -101,6 +101,7 @@ Kubb 5.45.3 has the v6 way next to each of these, so a config, a script, or a pl
 | `KubbDriver`                                                        | `Driver`                                                                                        |
 | `CreateKubbOptions`, also from `kubb`                               | `KubbOptions`                                                                                   |
 | `Exclude`, `Include`                                                | `Filter`                                                                                        |
+| `isAggregation` in a `banner` or `footer` function                  | Nothing. It is always `false`.                                                                  |
 | `runHook`, `HookResult`, `RunHookOptions`                           | `runCommand`, `CommandResult`, `RunCommandOptions`                                              |
 | `KubbHookStartContext`, `KubbHookLineContext`, `KubbHookEndContext` | `KubbCommandStartContext`, `KubbCommandLineContext`, `KubbCommandEndContext`                    |
 
