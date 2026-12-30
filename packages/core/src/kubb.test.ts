@@ -591,7 +591,7 @@ describe('Kubb#generate', () => {
 })
 
 describe('Kubb.generate', () => {
-  it('builds again from the same instance after a build released its driver', async () => {
+  it('builds again from the same instance after a build released its context', async () => {
     const kubb = createKubb(makeConfig({ adapter: makeAdapter({ schemas: makeSchemas(2) }), plugins: [makeSchemaPlugin('types')] }))
 
     const first = await kubb.generate()

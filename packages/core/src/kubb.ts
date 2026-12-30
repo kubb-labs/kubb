@@ -2,16 +2,16 @@ import { resolve } from 'node:path'
 import { configProblem, getElapsedMs, getInputPath, isPathInside, nextTurn, positionInSpec, read, relativeStoragePath } from '@internals/utils'
 import type { InputNode } from '@kubb/ast'
 import type { Adapter } from './adapter.ts'
+import { build, type BuildContext, type BuildOptions, createBuildContext } from './build.ts'
 import { host } from './host.ts'
 import type { DiagnosticPosition } from './formatDiagnostic.ts'
-import { type Diagnostic, type DiagnosticError, Diagnostics, type ProblemDiagnostic } from './diagnostics.ts'
-import { detectSharedSchemas, type SharedSchemas } from './detectSharedSchemas.ts'
-import { Driver } from './driver.ts'
+import { type Diagnostic, Diagnostics, type ProblemDiagnostic } from './diagnostics.ts'
+import { detectSharedSchemas } from './detectSharedSchemas.ts'
 import type { Config, GeneratedFile, UserConfig } from './types.ts'
 import type { GitInputOptions } from './gitInput.ts'
 import { getInputKind } from './input.ts'
 import { runOutputPasses } from './output/runOutputPasses.ts'
-import { getOutputDir, getSharedDir } from './outputPaths.ts'
+import { getOutputDir } from './outputPaths.ts'
 import { createRun, type Run, type RunListener, type RunListenerPayloads } from './run.ts'
 import { eventName } from './kubbEvents.ts'
 
@@ -28,34 +28,6 @@ function resolveConfig(userConfig: UserConfig): Config {
     },
     plugins: userConfig.plugins ?? [],
   }
-}
-
-// The first problem that stops `config` from building.
-function findConfigError(config: Config): DiagnosticError | undefined {
-  const problem = configProblem(config)
-  return problem && new Diagnostics.Error({ code: Diagnostics.code.invalidConfig, severity: 'error', ...problem, location: { kind: 'config' } })
-}
-
-// Throws `KUBB_CLEAN_ROOT` when a directory `output.clean` empties is the project root or a parent of it.
-function resolveCleanPaths({ config, cleanShared }: { config: Config; cleanShared: boolean }): Array<string> {
-  const dirsToClean: Array<[option: string, dir: string]> = []
-  const sharedDir = getSharedDir(config)
-  if (config.output.clean) dirsToClean.push(['output.path', getOutputDir(config)])
-  if (sharedDir && cleanShared) dirsToClean.push(['shared.path', sharedDir])
-
-  // clean only removes generated code. Refuse when the output resolves to the project root or
-  // an ancestor of it, otherwise the wipe would delete kubb.config and every source file.
-  for (const [option, dir] of dirsToClean) {
-    if (!isPathInside(config.root, dir)) continue
-    throw new Diagnostics.Error({
-      code: Diagnostics.code.cleanRoot,
-      severity: 'error',
-      message: `output.clean cannot delete "${dir}" because it is the project root or a parent of it.`,
-      help: `Point \`${option}\` at a subdirectory such as \`./src/gen\` so clean only removes generated code.`,
-      location: { kind: 'config' },
-    })
-  }
-  return dirsToClean.map(([, dir]) => dir)
 }
 
 /**
@@ -108,10 +80,6 @@ function reportSkippedPasses({ config, run }: { config: Config; run: Run }): Arr
   Diagnostics.emit(run, diagnostic)
 
   return [diagnostic]
-}
-
-function toFailedBuild(error: unknown): BuildResult {
-  return { files: [], diagnostics: [Diagnostics.from(error)], input: null, document: null }
 }
 
 function toBuildError(diagnostics: Array<Diagnostic>): AggregateError {
@@ -199,19 +167,9 @@ export type GenerateResult = {
   sources?: Array<string>
 }
 
-type BuildResult = Omit<GenerateResult, 'success'>
-
-type RunEnd = { diagnostics: Array<Diagnostic>; fileCount: number; status: 'success' | 'failed'; hrStart: [number, number] }
-
 /**
- * Kubb code-generation instance bound to a single config entry. Resolves the user
- * config in the constructor, so `config` is available right away, and reports every
- * build to one `run`. `generate()` is the one way to run it.
- *
- * `createKubb` takes a plain config object (the shape `defineConfig` produces),
- * not a fluent builder.
- *
- * Add listeners with `on` before calling `generate()`.
+ * A Kubb code generator bound to one config entry, as `createKubb` returns it. `config` is the resolved config, and
+ * every `generate()` call reports to one run, so add listeners with `on` before the first one.
  *
  * @example
  * ```ts
@@ -220,21 +178,8 @@ type RunEnd = { diagnostics: Array<Diagnostic>; fileCount: number; status: 'succ
  * const { files } = await kubb.generate()
  * ```
  */
-export class Kubb {
-  // The run every build of this instance reports to: `options.run`, or one of its own.
-  readonly #run: Run
+export type Kubb = {
   readonly config: Config
-  readonly #signal: AbortSignal
-  #sharedSchemas: SharedSchemas | undefined
-  readonly #git: GitInputOptions | undefined
-
-  constructor(userConfig: UserConfig, options: KubbOptions = {}) {
-    this.config = resolveConfig(userConfig)
-    this.#run = options.run ?? createRun()
-    this.#signal = AbortSignal.any([options.signal, this.#run.signal].filter((signal) => signal !== undefined))
-    this.#git = options.git
-  }
-
   /**
    * Listens to a moment of the build, in this process. Same as `run.on`: the build waits for `listener`, and a
    * listener that throws fails the build. Returns a function that removes it.
@@ -244,100 +189,7 @@ export class Kubb {
    * const off = kubb.on('kubb:plugins:done', ({ files }) => console.log(`Writing ${files.length} files`))
    * ```
    */
-  on<TType extends keyof RunListenerPayloads>(type: TType, listener: RunListener<TType>): () => void {
-    return this.#run.on(type, listener)
-  }
-
-  /**
-   * Generates every config of a `defineConfig([...])` array in order and yields each result as its config finishes, so
-   * memory holds one config at a time. A config that fails does not stop the others. Only a canceled run or an aborted
-   * `signal` rejects. `events` on what it returns reports the run as it goes, and `cancel()` stops it.
-   *
-   * @example
-   * ```ts
-   * for await (const { success } of Kubb.generate(configs)) if (!success) process.exitCode = 1
-   * ```
-   *
-   * @example Read the events of the run
-   * ```ts
-   * const run = Kubb.generate(configs)
-   * const reading = report(run.events).catch(console.error)
-   * for await (const { success } of run) if (!success) process.exitCode = 1
-   * await reading
-   * ```
-   */
-  static generate(configs: Array<UserConfig>, options: GenerateConfigsOptions = {}): GenerateRun {
-    const run = options.run ?? createRun()
-    const results = Kubb.#generateConfigs(configs, { ...options, run, ownsRun: !options.run })
-
-    return Object.assign(results, { events: run.events, cancel: (reason?: unknown) => run.cancel(reason) })
-  }
-
-  static async *#generateConfigs(
-    configs: Array<UserConfig>,
-    { signal, git, run, ownsRun, only }: GenerateConfigsOptions & { run: Run; ownsRun: boolean },
-  ): AsyncGenerator<ConfigGenerateResult, void, void> {
-    try {
-      const sharedByConfig = await detectSharedSchemas({ configs, run, git })
-      for (const index of only === undefined ? configs.keys() : [only]) {
-        const kubb = new Kubb(configs[index]!, { signal, git, run })
-        const detected = sharedByConfig[index]
-        // A config built on its own must not empty the directory the others share.
-        kubb.#sharedSchemas = only === undefined ? detected : detected && { ...detected, clean: false }
-        try {
-          yield { ...(await kubb.generate({ throwOnError: false })), kubb }
-        } catch (error) {
-          if (kubb.#signal.aborted) throw error
-          yield { success: false, files: [], diagnostics: [Diagnostics.from(error)], input: null, document: null, kubb, error }
-        }
-      }
-    } finally {
-      if (ownsRun) run.close()
-    }
-  }
-
-  async #setup(): Promise<Driver> {
-    const signal = this.#signal
-    signal.throwIfAborted()
-    const config = this.config
-    const cleanPaths = resolveCleanPaths({ config, cleanShared: Boolean(this.#sharedSchemas?.clean) })
-
-    // The driver empties `cleanPaths` after the plugins run, right before it writes. A parse or plugin setup
-    // failure leaves the previous output in place; a plugin error while generating still empties and writes.
-    const driver = new Driver(config, {
-      signal,
-      cleanPaths,
-      sharedSchemas: this.#sharedSchemas,
-      git: this.#git,
-      run: this.#run,
-    })
-    await driver.setup()
-
-    return driver
-  }
-
-  // Sets up a driver, runs it, and releases it. An error becomes a diagnostic, so the summary still gets a failed
-  // `kubb:run:done` for this config.
-  async #build(): Promise<BuildResult> {
-    try {
-      using driver = await this.#setup()
-
-      return await this.#drive(driver)
-    } catch (caughtError) {
-      if (this.#signal.aborted) throw caughtError
-
-      return toFailedBuild(caughtError)
-    }
-  }
-
-  async #drive(driver: Driver): Promise<BuildResult> {
-    this.#signal.throwIfAborted()
-    const { diagnostics, files } = await driver.run()
-    const input = driver.input
-
-    return { diagnostics, files, input: input?.node ?? null, document: input?.document ?? null, sources: input?.sources }
-  }
-
+  on<TType extends keyof RunListenerPayloads>(type: TType, listener: RunListener<TType>): () => void
   /**
    * Runs one build and its output passes, and sends `kubb:run:start` before them and `kubb:run:done` after them.
    * A failed run throws one `AggregateError`, whose `errors` hold a {@link Diagnostics.Error} per
@@ -355,88 +207,29 @@ export class Kubb {
    * if (!result.success) process.exitCode = 1
    * ```
    */
-  async generate({ throwOnError = true }: GenerateOptions = {}): Promise<GenerateResult> {
-    const result = await this.#generate()
-    if (throwOnError && !result.success) throw toBuildError(result.diagnostics)
+  generate(options?: GenerateOptions): Promise<GenerateResult>
+}
 
-    return result
-  }
+function bindConfig(userConfig: UserConfig, options: BuildOptions): Kubb {
+  const config = resolveConfig(userConfig)
+  // The run every build of this instance reports to: `options.run`, or one of its own.
+  const run = options.run ?? createRun()
 
-  async #generate(): Promise<GenerateResult> {
-    const signal = this.#signal
-    signal.throwIfAborted()
-    const { config } = this
-    const hrStart = process.hrtime()
+  return {
+    config,
+    on: (type, listener) => run.on(type, listener),
+    async generate({ throwOnError = true } = {}) {
+      const result = await generateConfig(createBuildContext(config, { ...options, run }), run)
+      if (throwOnError && !result.success) throw toBuildError(result.diagnostics)
 
-    // Checked before `kubb:run:start`, since its readers, such as the CLI summary, read `output.path`.
-    const error = findConfigError(config)
-    if (error) {
-      const { diagnostic } = error
-      Diagnostics.emit(this.#run, diagnostic)
-      return { success: false, files: [], diagnostics: [diagnostic], input: null, document: null }
-    }
-
-    this.#run.emit(
-      {
-        type: eventName.runStart,
-        data: { name: config.name },
-      },
-      config,
-    )
-
-    const { files, diagnostics, input, document, sources } = await this.#build()
-    signal.throwIfAborted()
-
-    await this.#emitProblems(diagnostics)
-
-    if (Diagnostics.hasError(diagnostics)) {
-      this.#end({ diagnostics, fileCount: files.length, status: 'failed', hrStart })
-      return { success: false, files, diagnostics, input, document, sources }
-    }
-
-    const outputDiagnostics = await this.#processOutput()
-
-    const finalDiagnostics = [...diagnostics, ...outputDiagnostics]
-    const failed = Diagnostics.hasError(outputDiagnostics)
-
-    this.#end({ diagnostics: finalDiagnostics, fileCount: files.length, status: failed ? 'failed' : 'success', hrStart })
-
-    return { success: !failed, files, diagnostics: finalDiagnostics, input, document, sources }
-  }
-
-  // Sends every problem as an event. `performance` diagnostics feed the summary, not the
-  // log, so they are skipped.
-  async #emitProblems(diagnostics: Array<Diagnostic>): Promise<void> {
-    const problems = diagnostics.filter(Diagnostics.isProblem)
-    // Read once, and only when a problem points into it and the event is sent.
-    const spec = problems.some(({ location }) => location) ? await readSpec(this.config) : undefined
-    for (const diagnostic of problems) {
-      Diagnostics.emit(this.#run, diagnostic, { position: locate({ spec, diagnostic }) })
-      await nextTurn()
-    }
-  }
-
-  // A run that writes nothing leaves `output.path` as an earlier run left it, so the passes would format stale files.
-  async #processOutput(): Promise<Array<Diagnostic>> {
-    const { config } = this
-    if (config.output.write === false) return reportSkippedPasses({ config, run: this.#run })
-    return runOutputPasses({ config, outputPath: getOutputDir(config), signal: this.#signal, run: this.#run })
-  }
-
-  // Sends the totals of the run.
-  #end({ diagnostics, fileCount, status, hrStart }: RunEnd): void {
-    const { errors, warnings } = Diagnostics.count(diagnostics)
-    const totals = { duration: Math.round(getElapsedMs(hrStart)), fileCount, warnings }
-    this.#run.emit(
-      { type: eventName.runDone, data: status === 'failed' ? { ...totals, status, errors } : { ...totals, status } },
-      { config: this.config, diagnostics },
-    )
+      return result
+    },
   }
 }
 
 /**
- * Constructs a {@link Kubb} build orchestrator from a user config. Equivalent
- * to `new Kubb(userConfig, options)` and the canonical public entry point.
+ * Binds a user config to a {@link Kubb} generator. Takes a plain config object (the shape `defineConfig` produces),
+ * not a fluent builder.
  *
  * @example
  * ```ts
@@ -454,6 +247,114 @@ export class Kubb {
  * await kubb.generate()
  * ```
  */
-export function createKubb(userConfig: UserConfig, options: KubbOptions = {}): Kubb {
-  return new Kubb(userConfig, options)
+export function createKubb(userConfig: UserConfig, { signal, git, run }: KubbOptions = {}): Kubb {
+  return bindConfig(userConfig, { signal, git, run })
+}
+
+/**
+ * Generates every config of a `defineConfig([...])` array in order and yields each result as its config finishes, so
+ * memory holds one config at a time. A config that fails does not stop the others. Only a canceled run or an aborted
+ * `signal` rejects. `events` on what it returns reports the run as it goes, and `cancel()` stops it.
+ *
+ * @example
+ * ```ts
+ * for await (const { success } of Kubb.generate(configs)) if (!success) process.exitCode = 1
+ * ```
+ *
+ * @example Read the events of the run
+ * ```ts
+ * const run = Kubb.generate(configs)
+ * const reading = report(run.events).catch(console.error)
+ * for await (const { success } of run) if (!success) process.exitCode = 1
+ * await reading
+ * ```
+ */
+function generateConfigs(configs: Array<UserConfig>, options: GenerateConfigsOptions = {}): GenerateRun {
+  const { signal, git, only } = options
+  const run = options.run ?? createRun()
+
+  async function* results(): AsyncGenerator<ConfigGenerateResult, void, void> {
+    try {
+      const sharedByConfig = await detectSharedSchemas({ configs, run, git })
+      for (const index of only === undefined ? configs.keys() : [only]) {
+        const detected = sharedByConfig[index]
+        // A config built on its own must not empty the directory the others share.
+        const sharedSchemas = only === undefined ? detected : detected && { ...detected, clean: false }
+        const kubb = bindConfig(configs[index]!, { signal, git, run, sharedSchemas })
+        try {
+          yield { ...(await kubb.generate({ throwOnError: false })), kubb }
+        } catch (error) {
+          if (signal?.aborted || run.signal.aborted) throw error
+          yield { success: false, files: [], diagnostics: [Diagnostics.from(error)], input: null, document: null, kubb, error }
+        }
+      }
+    } finally {
+      if (!options.run) run.close()
+    }
+  }
+
+  return Object.assign(results(), { events: run.events, cancel: (reason?: unknown) => run.cancel(reason) })
+}
+
+/**
+ * The entry for a whole `kubb.config.ts`. See {@link generateConfigs}.
+ */
+export const Kubb = { generate: generateConfigs }
+
+/**
+ * One config from `kubb:run:start` to `kubb:run:done`: checks the config, builds it, sends its problems, then runs
+ * the output passes over what an error-free build wrote.
+ */
+async function generateConfig(context: BuildContext, run: Run): Promise<GenerateResult> {
+  const { config, signal } = context
+  signal.throwIfAborted()
+  const hrStart = process.hrtime()
+
+  // Checked before `kubb:run:start`, since its readers, such as the CLI summary, read `output.path`.
+  const problem = configProblem(config)
+  if (problem) {
+    const diagnostic: Diagnostic = { code: Diagnostics.code.invalidConfig, severity: 'error', ...problem, location: { kind: 'config' } }
+    Diagnostics.emit(run, diagnostic)
+    return { success: false, files: [], diagnostics: [diagnostic], input: null, document: null }
+  }
+
+  run.emit({ type: eventName.runStart, data: { name: config.name } }, config)
+
+  const { files, diagnostics, input, document, sources } = await build(context)
+  signal.throwIfAborted()
+
+  await emitProblems({ config, run, diagnostics })
+
+  // A failed build writes nothing new, so the passes would format what an earlier run left.
+  const outputDiagnostics = Diagnostics.hasError(diagnostics) ? [] : await processOutputPasses({ config, run, signal })
+  const finalDiagnostics = [...diagnostics, ...outputDiagnostics]
+  const success = !Diagnostics.hasError(finalDiagnostics)
+
+  // The totals of the run.
+  const { errors, warnings } = Diagnostics.count(finalDiagnostics)
+  const totals = { duration: Math.round(getElapsedMs(hrStart)), fileCount: files.length, warnings }
+  run.emit(
+    { type: eventName.runDone, data: success ? { ...totals, status: 'success' } : { ...totals, status: 'failed', errors } },
+    { config, diagnostics: finalDiagnostics },
+  )
+
+  return { success, files, diagnostics: finalDiagnostics, input, document, sources }
+}
+
+// Sends every problem as an event. `performance` diagnostics feed the summary, not the
+// log, so they are skipped.
+async function emitProblems({ config, run, diagnostics }: { config: Config; run: Run; diagnostics: Array<Diagnostic> }): Promise<void> {
+  const problems = diagnostics.filter(Diagnostics.isProblem)
+  // Read once, and only when a problem points into it and the event is sent.
+  const spec = problems.some(({ location }) => location) ? await readSpec(config) : undefined
+  for (const diagnostic of problems) {
+    Diagnostics.emit(run, diagnostic, { position: locate({ spec, diagnostic }) })
+    await nextTurn()
+  }
+}
+
+// A run that writes nothing leaves `output.path` as an earlier run left it, so the passes would format stale files.
+async function processOutputPasses({ config, run, signal }: { config: Config; run: Run; signal: AbortSignal }): Promise<Array<Diagnostic>> {
+  if (config.output.write === false) return reportSkippedPasses({ config, run })
+  return runOutputPasses({ config, outputPath: getOutputDir(config), signal, run })
 }

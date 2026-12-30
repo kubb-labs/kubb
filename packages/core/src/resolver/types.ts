@@ -119,7 +119,7 @@ export type ResolverBuildOptions = {
   pluginName: string
   name?: (name: string) => string
   file?: ResolverFile
-  /** The absolute `shared.path` and the shared schemas this build defines, set by the driver so `file` places them under it. */
+  /** The absolute `shared.path` and the shared schemas this build defines, set by `createBuildContext` so `file` places them under it. */
   shared?: { path: string; schemas: Array<string> }
 }
 

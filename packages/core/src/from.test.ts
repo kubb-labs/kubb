@@ -1,6 +1,6 @@
 import { ast } from '@kubb/ast'
 import { describe, expect, it } from 'vitest'
-import { type Build, createBuild, readResolver as readResolverIn, registerProvided } from './buildState.ts'
+import { type BuildState, createBuildState, readResolver as readResolverIn, registerProvided } from './buildState.ts'
 import { Diagnostics } from './diagnostics.ts'
 import type { FileContext } from './file.ts'
 import { type From, type FromResolver, resolveFrom } from './from.ts'
@@ -8,7 +8,7 @@ import type { NormalizedPlugin } from './plugin.ts'
 import type { Config } from './types.ts'
 import { Resolver } from './resolver/resolver.ts'
 
-type TestContext = FileContext & { build: Build }
+type TestContext = FileContext & { build: BuildState }
 
 const buildConfig = { plugins: [{ meta: { name: 'plugin-ts' } }, { meta: { name: 'plugin-zod' } }] } as unknown as Config
 const point = ast.factory.createSchema({ type: 'object', name: 'Point', properties: [] })
@@ -50,7 +50,7 @@ function createContext(): TestContext {
   return {
     config: { input: 'petStore.yaml', output: { path: 'src/gen' } } as unknown as Config,
     meta: {},
-    build: createBuild({ config: buildConfig, plugins: new Map<string, NormalizedPlugin>() }),
+    build: createBuildState({ config: buildConfig, plugins: new Map<string, NormalizedPlugin>() }),
     schemas: [point],
     root: '/root/src/gen',
     plugin: { name: 'plugin-zod' },

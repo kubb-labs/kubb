@@ -1,6 +1,6 @@
 import { ast, type OperationNode, type Printer, type PrinterFactoryOptions, type SchemaNode } from '@kubb/ast'
 import { type Config, type Plugin } from '@kubb/core'
-import { createMockedAdapter, Driver } from '@kubb/core/mocks'
+import { createBuildContext, createMockedAdapter, readResolver, resolve, runPasses } from '@kubb/core/mocks'
 import { describe, expect, it, vi } from 'vitest'
 import { Code, File, Schema } from '@kubb/renderer-jsx'
 import { jsx } from '@kubb/renderer-jsx/jsx-runtime'
@@ -44,10 +44,10 @@ async function build(plugins: Array<Plugin>, meta?: Parameters<typeof adapter>[0
     adapter: adapter(meta),
     plugins,
   }
-  const driver = new Driver(config)
-  await driver.setup()
-  const { diagnostics } = await driver.run()
-  return { driver, diagnostics, files: driver.fileManager.files.map((file) => file.path).sort() }
+  const buildContext = createBuildContext(config)
+  resolve(buildContext)
+  const { diagnostics } = await runPasses(buildContext)
+  return { buildContext, diagnostics, files: buildContext.fileManager.files.map((file) => file.path).sort() }
 }
 
 const fileTemplate = defineTemplate({
@@ -92,11 +92,11 @@ function examplePlugin(log: Array<string>, include?: Array<{ type: 'tag' | 'sche
 
 describe('createVisitor', () => {
   it('gives a plugin that is not defined with kit one default resolver', async () => {
-    const { driver } = await build([{ meta: { name: 'plugin-core' } }])
+    const { buildContext } = await build([{ meta: { name: 'plugin-core' } }])
 
-    expect(driver.plugins.get('plugin-core')?.templates).toStrictEqual([])
-    expect(driver.getResolver('plugin-core').name('Pet')).toBe('pet')
-    expect(driver.getResolver('plugin-core')).toBe(driver.getResolver('plugin-core'))
+    expect(buildContext.plugins.get('plugin-core')?.templates).toStrictEqual([])
+    expect(readResolver(buildContext, 'plugin-core', buildContext.requirePlugin).name('Pet')).toBe('pet')
+    expect(readResolver(buildContext, 'plugin-core', buildContext.requirePlugin)).toBe(readResolver(buildContext, 'plugin-core', buildContext.requirePlugin))
   })
 
   it('runs macros, the resolver and every template kind', async () => {
@@ -287,9 +287,9 @@ describe('createVisitor', () => {
       setup: () => ({ options: {}, resolver: { name: (name: string) => name } }),
     })()
 
-    const { driver } = await build([plugin], { tags })
+    const { buildContext } = await build([plugin], { tags })
 
-    expect(setTags.mock.contexts).toContain(driver.getResolver('plugin-tags'))
+    expect(setTags.mock.contexts).toContain(readResolver(buildContext, 'plugin-tags', buildContext.requirePlugin))
     expect(setTags).toHaveBeenCalledWith(tags)
     setTags.mockRestore()
   })
@@ -368,8 +368,8 @@ describe('createVisitor', () => {
       }),
     })()
 
-    const { diagnostics, driver } = await build([plugin])
-    const pet = driver.fileManager.files.find((file) => file.path.endsWith('pet.ts'))
+    const { diagnostics, buildContext } = await build([plugin])
+    const pet = buildContext.fileManager.files.find((file) => file.path.endsWith('pet.ts'))
 
     expect(diagnostics.filter((diagnostic) => diagnostic.severity !== 'info')).toStrictEqual([])
     expect(seen).toStrictEqual([expect.stringMatching(/^Pet: ApiStore from .*gen\/store\.ts$/), 'ApiEnd3'])
@@ -454,8 +454,8 @@ describe('createVisitor', () => {
       }),
     })()
 
-    const { driver } = await build([plugin])
-    const pet = driver.fileManager.files.find((file) => file.path.endsWith('pet.ts'))
+    const { buildContext } = await build([plugin])
+    const pet = buildContext.fileManager.files.find((file) => file.path.endsWith('pet.ts'))
 
     expect(pet?.imports.map(({ path, root }) => ({ path, root }))).toStrictEqual([
       { path: expect.stringMatching(/store\.ts$/), root: pet?.path },

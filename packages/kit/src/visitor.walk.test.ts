@@ -1,7 +1,7 @@
 import { ast, type FileNode, type OperationNode, type SchemaNode } from '@kubb/ast'
 import type { Macro } from '@kubb/ast'
 import { type Config, type Plugin } from '@kubb/core'
-import { createMockedAdapter, Driver } from '@kubb/core/mocks'
+import { type BuildContext, createBuildContext, createMockedAdapter, readResolver, resolve, runPasses } from '@kubb/core/mocks'
 import { describe, expect, it, test, vi } from 'vitest'
 import { defineExtension } from './extension.ts'
 import { Resolver } from '@kubb/core'
@@ -26,8 +26,8 @@ function makeConfig({ plugins = [], ...overrides }: Partial<Omit<Config, 'plugin
   }
 }
 
-function makeDriver(config: Config): Driver {
-  return new Driver(config)
+function makeBuildContext(config: Config): BuildContext {
+  return createBuildContext(config)
 }
 
 function fileNode(path: string): FileNode {
@@ -59,13 +59,13 @@ test.each([false, true])('reserves component names only for schema-generating pl
   }
 
   for (let run = 0; run < 2; run++) {
-    const driver = makeDriver(makeConfig({ adapter: inputAdapter(), plugins: [plugin] }))
+    const buildContext = makeBuildContext(makeConfig({ adapter: inputAdapter(), plugins: [plugin] }))
     try {
-      await driver.setup()
-      const { diagnostics } = await driver.run()
+      resolve(buildContext)
+      const { diagnostics } = await runPasses(buildContext)
       expect(diagnostics.filter((diagnostic) => diagnostic.severity === 'error')).toEqual([])
     } finally {
-      driver.dispose()
+      buildContext.dispose()
     }
   }
   expect(names).toEqual(Array.from({ length: generatesSchemas ? 8 : 4 }, () => (generatesSchemas ? 'ApiStore2' : 'ApiStore')))
@@ -118,16 +118,16 @@ test.each([
       ],
     },
   }
-  const driver = makeDriver(makeConfig({ adapter: inputAdapter(), plugins: [plugin] }))
+  const buildContext = makeBuildContext(makeConfig({ adapter: inputAdapter(), plugins: [plugin] }))
   try {
-    await driver.setup()
-    const { diagnostics } = await driver.run()
+    resolve(buildContext)
+    const { diagnostics } = await runPasses(buildContext)
     expect(diagnostics.filter((diagnostic) => diagnostic.severity === 'error')).toEqual([])
     expect(emittedSchemas).toEqual(schemas)
     expect(new Set(inlineNames)).toEqual(new Set([expected]))
     expect(schemaMacro.mock.calls.map(([node]) => node.name)).toEqual(['Pet', 'Store'])
   } finally {
-    driver.dispose()
+    buildContext.dispose()
   }
 })
 
@@ -146,16 +146,16 @@ test('preserves earlier schema output when preparation of a later schema fails',
       templates: [{ kind: 'Schema', render: (node) => fileNode(`${node.name}.ts`) }],
     },
   }
-  const driver = makeDriver(makeConfig({ adapter: inputAdapter(), plugins: [plugin] }))
+  const buildContext = makeBuildContext(makeConfig({ adapter: inputAdapter(), plugins: [plugin] }))
   try {
-    await driver.setup()
-    const { diagnostics } = await driver.run()
-    expect(driver.fileManager.files.map((file) => file.baseName)).toEqual(['Pet.ts'])
+    resolve(buildContext)
+    const { diagnostics } = await runPasses(buildContext)
+    expect(buildContext.fileManager.files.map((file) => file.baseName)).toEqual(['Pet.ts'])
     expect(diagnostics.filter((diagnostic) => diagnostic.severity === 'error')).toMatchObject([
       { message: 'While generating schema "Store": Cannot prepare Store' },
     ])
   } finally {
-    driver.dispose()
+    buildContext.dispose()
   }
 })
 
@@ -167,21 +167,21 @@ test('links each source without a pointer to the node its file was generated fro
     sources: [source('Pet'), source('PetStatus', '#/components/schemas/Pet/properties/status')],
   })
   const plugin: TestPlugin = { name: 'pointers', parts: { templates: [{ kind: 'Schema', render: (node) => (node.name === 'Pet' ? file : null) }] } }
-  const driver = makeDriver(makeConfig({ adapter: inputAdapter(), plugins: [plugin] }))
+  const buildContext = makeBuildContext(makeConfig({ adapter: inputAdapter(), plugins: [plugin] }))
   try {
-    await driver.setup()
-    await driver.run()
-    expect(driver.fileManager.get('/out/Pet.ts')?.sources.map(({ pointer }) => pointer)).toStrictEqual([
+    resolve(buildContext)
+    await runPasses(buildContext)
+    expect(buildContext.fileManager.get('/out/Pet.ts')?.sources.map(({ pointer }) => pointer)).toStrictEqual([
       '#/components/schemas/Pet',
       '#/components/schemas/Pet/properties/status',
     ])
     expect(file.sources[0]?.pointer).toBeUndefined()
   } finally {
-    driver.dispose()
+    buildContext.dispose()
   }
 })
 
-describe('Driver template rendering', () => {
+describe('build template rendering', () => {
   it('runs added macros in order, isolated per plugin, before the templates see a node', async () => {
     const seen: Array<{ plugin: string; name: string | null | undefined }> = []
     const rename = (suffix: string): Macro => ({ name: suffix, schema: (node: SchemaNode) => ({ ...node, name: `${node.name}${suffix}` }) })
@@ -193,12 +193,12 @@ describe('Driver template rendering', () => {
       },
     }
     const macroPlugin = (name: string, macros: Array<Macro>): TestPlugin => ({ name, parts: { macros, templates: [record] } })
-    const driver = makeDriver(
+    const buildContext = makeBuildContext(
       makeConfig({ adapter: inputAdapter(), plugins: [macroPlugin('pluginA', [rename('-1'), rename('-2')]), macroPlugin('pluginB', [])] }),
     )
-    await driver.setup()
+    resolve(buildContext)
 
-    await driver.run()
+    await runPasses(buildContext)
 
     expect(seen.filter((entry) => entry.name?.startsWith('Pet'))).toStrictEqual([
       { plugin: 'pluginA', name: 'Pet-1-2' },
@@ -221,10 +221,10 @@ describe('Driver template rendering', () => {
         ],
       },
     }
-    const boomDriver = makeDriver(makeConfig({ adapter: inputAdapter(), plugins: [boomPlugin] }))
-    await boomDriver.setup()
+    const boomContext = makeBuildContext(makeConfig({ adapter: inputAdapter(), plugins: [boomPlugin] }))
+    resolve(boomContext)
 
-    const { diagnostics } = await boomDriver.run()
+    const { diagnostics } = await runPasses(boomContext)
 
     expect(diagnostics.find((diagnostic) => diagnostic.severity === 'error')).toMatchObject({
       code: 'KUBB_PLUGIN_FAILED',
@@ -238,19 +238,19 @@ describe('Driver template rendering', () => {
       { name: 'types', options: { output: { path: 'types' } } },
       { name: 'zod', options: { output: { path: 'zod' } }, parts: { resolver: { name: (name: string) => `${name}Schema` } } },
     ]
-    const sharedDriver = new Driver(
+    const sharedContext = createBuildContext(
       makeConfig({ root: '/project', adapter: inputAdapter(), plugins, output: { path: './gen/animals', write: false }, shared: { path: './gen/common' } }),
       { sharedSchemas: { names: ['Pet'], clean: false, written: new Map() } },
     )
-    await sharedDriver.setup()
-    await sharedDriver.run()
+    resolve(sharedContext)
+    await runPasses(sharedContext)
 
     const file = (pluginName: string, name: string) =>
-      sharedDriver.getResolver(pluginName).file({
+      readResolver(sharedContext, pluginName, sharedContext.requirePlugin).file({
         name,
         extname: '.ts',
         root: '/project/gen/animals',
-        output: sharedDriver.plugins.get(pluginName)!.options.output,
+        output: sharedContext.plugins.get(pluginName)!.options.output,
       }).path
     expect(file('types', 'Pet')).toBe('/project/gen/common/types/pet.ts')
     expect(file('zod', 'Pet')).toBe('/project/gen/common/zod/pet.ts')

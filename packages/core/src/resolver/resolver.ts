@@ -107,7 +107,7 @@ type FileRules = {
  */
 export class Resolver {
   readonly pluginName: string
-  /** The built-in machinery, untouched by `name`/`file` overrides and built once since the driver reads it per node. */
+  /** The built-in machinery, untouched by `name`/`file` overrides and built once since the walk reads it per node. */
   readonly default: ResolverDefault
   /**
    * How this plugin names a node's file, from `options.file.name`, so readers in other plugins find the same file.

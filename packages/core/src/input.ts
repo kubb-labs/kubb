@@ -68,7 +68,7 @@ function isLegacyInput(input: unknown): boolean {
  * A parsed object and inline content become `{ type: 'data' }` with `config.root` as the folder
  * their relative `$ref`s resolve from; a URL or git input is kept
  * verbatim and a local path is resolved against `config.root`, all as `{ type: 'path' }`. The
- * driver checks out a git input before the adapter parses it.
+ * build checks out a git input before the adapter parses it.
  */
 export function inputToAdapterSource(config: Pick<Config, 'input' | 'root'>): AdapterSource {
   const input = config.input

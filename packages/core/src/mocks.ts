@@ -2,7 +2,8 @@ import { ast } from '@kubb/ast'
 import type { Adapter, AdapterType } from './adapter.ts'
 import type { NormalizedPlugin, PluginType } from './plugin.ts'
 
-export { Driver } from './driver.ts'
+export { type BuildContext, createBuildContext, resolve, runPasses, setupPlugins } from './build.ts'
+export { readResolver } from './buildState.ts'
 
 /**
  * Creates a minimal `Adapter` mock for unit tests.

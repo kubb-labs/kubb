@@ -79,7 +79,7 @@ Rounding out the package are the option and hook types every plugin, template, a
 
 ## Why a separate package from `@kubb/core`
 
-`@kubb/core` holds the plugin contract and runs the build engine: the plugin driver, the template runtime, the file manager, and the CLI summary. `@kubb/kit` adds what an author calls on top of the contract: the JSX renderer, `defineTemplate`, the spec adapter, the macros, and the casing and text helpers. It keeps the two apart, the same way the surrounding `kubb/ast` and `kubb/jsx` subpaths separate the AST layer and JSX from the engine that drives them.
+`@kubb/core` holds the plugin contract and runs the build engine: the build pipeline, the template runtime, the file manager, and the CLI summary. `@kubb/kit` adds what an author calls on top of the contract: the JSX renderer, `defineTemplate`, the spec adapter, the macros, and the casing and text helpers. It keeps the two apart, the same way the surrounding `kubb/ast` and `kubb/jsx` subpaths separate the AST layer and JSX from the engine that drives them.
 
 ## Supporting Kubb
 

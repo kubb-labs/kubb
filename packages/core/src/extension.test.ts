@@ -4,7 +4,7 @@ import { version } from '../package.json'
 import { checkCompatibility, checkDependencies, defineExtension, resolveMeta } from './extension.ts'
 import type { PluginType } from './plugin.ts'
 import { Diagnostics } from './diagnostics.ts'
-import { Driver } from './driver.ts'
+import { type BuildContext, createBuildContext, resolve, setupPlugins } from './build.ts'
 import type { Config } from './types.ts'
 
 function makeConfig(overrides: Partial<Config> = {}): Config {
@@ -19,13 +19,13 @@ function makeConfig(overrides: Partial<Config> = {}): Config {
 }
 
 /**
- * A driver whose plugins are already set up, so what `setup` returned can be observed without a full build.
+ * A build context whose plugins are already set up, so what `setup` returned can be observed without a full build.
  */
-async function setupDriver(plugins: Config['plugins']): Promise<Driver> {
-  const driver = new Driver(makeConfig({ plugins }))
-  await driver.setup()
-  await driver.setupPlugins()
-  return driver
+async function setupBuildContext(plugins: Config['plugins']): Promise<BuildContext> {
+  const buildContext = createBuildContext(makeConfig({ plugins }))
+  resolve(buildContext)
+  await setupPlugins(buildContext)
+  return buildContext
 }
 
 describe('resolveMeta', () => {
@@ -117,8 +117,8 @@ describe('defineExtension plugin', () => {
       },
     })()
 
-    const driver = await setupDriver([plugin])
-    const normalized = driver.plugins.get('plugin-object')
+    const buildContext = await setupBuildContext([plugin])
+    const normalized = buildContext.plugins.get('plugin-object')
 
     expect(normalized?.options).toMatchObject({ tag: 'all', output: { path: '.', mode: 'directory' }, exclude: [], override: [] })
     expect(plugin.options).toStrictEqual({})
@@ -135,7 +135,7 @@ describe('defineExtension plugin', () => {
       },
     })()
 
-    await setupDriver([base, dependent])
+    await setupBuildContext([base, dependent])
 
     expect(seen).toStrictEqual([{ output: { path: 'base', mode: 'directory' }, exclude: [], override: [] }])
   })
@@ -148,7 +148,7 @@ describe('defineExtension plugin', () => {
       setup: () => ({ tag: 'all' }),
     })()
 
-    await expect(setupDriver([plugin])).rejects.toMatchObject({
+    await expect(setupBuildContext([plugin])).rejects.toMatchObject({
       diagnostic: {
         code: Diagnostics.code.invalidPluginOptions,
         plugin: 'plugin-object',
@@ -165,19 +165,19 @@ describe('defineExtension plugin', () => {
       dependencies: (options) => ({ [options.tag ?? 'plugin-none']: {} }),
     })({ tag: 'plugin-base' })
 
-    const driver = await setupDriver([dependent, base])
+    const buildContext = await setupBuildContext([dependent, base])
 
-    expect([...driver.plugins.keys()]).toStrictEqual(['plugin-base', 'plugin-object'])
-    expect(driver.plugins.get('plugin-object')?.dependencies).toStrictEqual({ 'plugin-base': {} })
+    expect([...buildContext.plugins.keys()]).toStrictEqual(['plugin-base', 'plugin-object'])
+    expect(buildContext.plugins.get('plugin-object')?.dependencies).toStrictEqual({ 'plugin-base': {} })
   })
 
   it('throws KUBB_MISSING_DEPENDENCY for a missing required dependency and skips an optional one', async () => {
     const required = defineExtension({ kind: 'plugin', meta: { name: 'plugin-dependent' }, dependencies: { 'plugin-missing': {} } })()
     const optional = defineExtension({ kind: 'plugin', meta: { name: 'plugin-dependent' }, dependencies: { 'plugin-missing': { optional: true } } })()
 
-    await expect(setupDriver([required])).rejects.toMatchObject({
+    await expect(setupBuildContext([required])).rejects.toMatchObject({
       diagnostic: { code: Diagnostics.code.missingDependency, plugin: 'plugin-dependent' },
     })
-    await expect(setupDriver([optional])).resolves.toBeInstanceOf(Driver)
+    await expect(setupBuildContext([optional])).resolves.toHaveProperty('plugins')
   })
 })

@@ -2,7 +2,7 @@ import { ast, type OperationNode, type SchemaNode } from '@kubb/ast'
 import { createMockedAdapter } from '@kubb/core/mocks'
 import { afterEach, beforeEach, describe, expect, it, test, vi } from 'vitest'
 import { type Diagnostic, Diagnostics } from './diagnostics.ts'
-import { Driver } from './driver.ts'
+import { type BuildContext, createBuildContext, createTemplateContext, resolve, runPasses, setupPlugins } from './build.ts'
 import type { Config } from './types.ts'
 import type { Plugin, Template, TemplateContext } from './plugin.ts'
 import type { PluginParts } from './setup.ts'
@@ -23,18 +23,18 @@ function makeConfig(overrides: Partial<Config> = {}): Config {
   }
 }
 
-function makeDriver(config: Config, run?: Run): Driver {
-  return new Driver(config, { run })
+function makeBuildContext(config: Config, run?: Run): BuildContext {
+  return createBuildContext(config, { run })
 }
 
 /**
- * Runs a driver over `plugins` and returns its diagnostics and files with the events it sent.
+ * Runs a build over `plugins` and returns its diagnostics and files with the events it sent.
  */
 async function runPlugins(plugins: Array<Plugin>) {
   const run = createRun()
-  const driver = makeDriver(makeConfig({ adapter: inputAdapter(), plugins }), run)
-  await driver.setup()
-  const result = await driver.run()
+  const buildContext = makeBuildContext(makeConfig({ adapter: inputAdapter(), plugins }), run)
+  resolve(buildContext)
+  const result = await runPasses(buildContext)
   run.close()
 
   return { ...result, events: await Array.fromAsync(run.events) }
@@ -44,25 +44,25 @@ function endedPlugins(events: Array<KubbEvent>) {
   return events.flatMap(({ type, data }) => (type === 'kubb:action:done' && data.kind === 'plugin' ? [data] : []))
 }
 
-describe('Driver#setup', () => {
+describe('resolve', () => {
   test('runs a dependency first and keeps the declared order otherwise', async () => {
     const client = { meta: { name: 'client' }, dependencies: ['types'] }
     const docs = { meta: { name: 'docs' } }
     const types = { meta: { name: 'types' } }
 
-    const driver = makeDriver(makeConfig({ plugins: [client, docs, types] }))
-    await driver.setup()
+    const buildContext = makeBuildContext(makeConfig({ plugins: [client, docs, types] }))
+    resolve(buildContext)
 
-    expect([...driver.plugins.keys()]).toStrictEqual(['docs', 'types', 'client'])
+    expect([...buildContext.plugins.keys()]).toStrictEqual(['docs', 'types', 'client'])
   })
 
   test('setup rejects with a config diagnostic when plugin dependencies form a cycle', async () => {
     const first = { meta: { name: 'first' }, dependencies: ['second'] }
     const second = { meta: { name: 'second' }, dependencies: ['first'] }
 
-    const driver = makeDriver(makeConfig({ plugins: [first, second] }))
+    const buildContext = makeBuildContext(makeConfig({ plugins: [first, second] }))
 
-    await expect(driver.setup()).rejects.toThrow('Plugin dependencies form a cycle')
+    expect(() => resolve(buildContext)).toThrow('Plugin dependencies form a cycle')
   })
 
   test.each([
@@ -88,9 +88,15 @@ describe('Driver#setup', () => {
       'Install a version of "listener" that supports Kubb 6. In your own plugin, move the listeners to `finalize`.',
     ],
   ])('setup rejects %s with KUBB_INVALID_PLUGIN_OPTIONS', async (_label, config, message, help) => {
-    const driver = makeDriver(makeConfig(config as unknown as Partial<Config>))
+    const buildContext = makeBuildContext(makeConfig(config as unknown as Partial<Config>))
 
-    const error = await driver.setup().catch((caught: unknown) => caught)
+    const error = (() => {
+      try {
+        resolve(buildContext)
+      } catch (caught) {
+        return caught
+      }
+    })()
 
     expect(Diagnostics.from(error)).toMatchObject({
       code: Diagnostics.code.invalidPluginOptions,
@@ -100,26 +106,26 @@ describe('Driver#setup', () => {
     })
   })
 
-  it('skips the `pluginBarrel()` of Kubb 5, which has `hooks` and an older version', async () => {
+  it('skips the `pluginBarrel()` of Kubb 5, which has `hooks` and an older version', () => {
     const pluginBarrel = { meta: { name: 'plugin-barrel', version: '5.45.6' }, hooks: { 'kubb:plugins:end'() {} } }
-    const driver = makeDriver(makeConfig({ plugins: [pluginBarrel, { meta: { name: 'pluginA' } }] as unknown as Config['plugins'] }))
+    const buildContext = makeBuildContext(makeConfig({ plugins: [pluginBarrel, { meta: { name: 'pluginA' } }] as unknown as Config['plugins'] }))
 
-    await driver.setup()
+    resolve(buildContext)
 
-    expect([...driver.plugins.keys()]).toStrictEqual(['pluginA'])
+    expect([...buildContext.plugins.keys()]).toStrictEqual(['pluginA'])
   })
 })
 
 describe('TemplateContext diagnostics', () => {
-  let driver: Driver
+  let buildContext: BuildContext
 
   beforeEach(async () => {
-    driver = makeDriver(makeConfig({ plugins: [{ meta: { name: 'pluginA' } }] }))
-    await driver.setup()
+    buildContext = makeBuildContext(makeConfig({ plugins: [{ meta: { name: 'pluginA' } }] }))
+    resolve(buildContext)
   })
 
   function context() {
-    return driver.getContext(driver.plugins.get('pluginA')!)
+    return createTemplateContext(buildContext, buildContext.plugins.get('pluginA')!)
   }
 
   function collect(fn: (ctx: TemplateContext) => void): Array<Diagnostic> {
@@ -180,7 +186,7 @@ describe('TemplateContext diagnostics', () => {
     const file = ast.factory.createFile({ path: '/gen/pet.ts', baseName: 'pet.ts', sources: [], imports: [], exports: [] })
 
     expect(ctx.getFile('/gen/pet.ts')).toBeUndefined()
-    driver.fileManager.add(file)
+    buildContext.fileManager.add(file)
     expect(ctx.getFile('/gen/pet.ts')).toMatchObject({ path: '/gen/pet.ts', baseName: 'pet.ts' })
   })
 })
@@ -197,32 +203,32 @@ function inputAdapter() {
   return createMockedAdapter({ parse: async () => ({ node: ast.factory.createInput({ schemas, operations }), document: null }) })
 }
 
-describe('Driver#input', () => {
+describe('build input', () => {
   test('gives setup the document the adapter parsed', async () => {
     const document = { openapi: '3.1.0' }
     const adapter = createMockedAdapter({ parse: async () => ({ node: ast.factory.createInput(), document }) })
     const setup = vi.fn()
-    const driver = makeDriver(makeConfig({ adapter, plugins: [{ meta: { name: 'reader' }, setup }] }))
-    await driver.setup()
-    await driver.run()
+    const buildContext = makeBuildContext(makeConfig({ adapter, plugins: [{ meta: { name: 'reader' }, setup }] }))
+    resolve(buildContext)
+    await runPasses(buildContext)
 
     expect(setup).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ document }))
   })
 })
 
-describe('Driver git input', () => {
+describe('build git input', () => {
   it('checks out with the git options of the host and hands the adapter the checkout folder', async () => {
     const dispose = vi.fn(async () => {})
     vi.mocked(checkoutGitInput).mockResolvedValueOnce({ path: '/checkout/specs/openapi.yaml', dir: '/checkout', dispose })
     const parse = vi.fn(async () => ({ node: ast.factory.createInput({ operations: [], meta: { title: 'Pets' } }), document: null }))
     const input = 'git+https://example.com/api.git#main:specs/openapi.yaml'
     const git = { publicOnly: true, authorization: 'Basic dGVzdA==' }
-    const driver = new Driver(makeConfig({ input, adapter: createMockedAdapter({ parse }) }), { git })
+    const buildContext = createBuildContext(makeConfig({ input, adapter: createMockedAdapter({ parse }) }), { git })
 
-    await driver.setup()
-    await driver.run()
+    resolve(buildContext)
+    await runPasses(buildContext)
 
-    expect(checkoutGitInput).toHaveBeenCalledExactlyOnceWith(input, undefined, git)
+    expect(checkoutGitInput).toHaveBeenCalledExactlyOnceWith(input, expect.any(AbortSignal), git)
     expect(parse).toHaveBeenCalledWith({ type: 'path', path: '/checkout/specs/openapi.yaml', root: '/checkout' }, expect.anything())
     expect(dispose).toHaveBeenCalledOnce()
   })
@@ -240,7 +246,7 @@ function walkTemplates({ visit, end }: Walk): Array<Template> {
   ]
 }
 
-describe('Driver walk', () => {
+describe('build walk', () => {
   function withVisitor(name: string, walk: Walk, parts: Partial<PluginParts> = {}): Plugin {
     return { meta: { name }, setup: () => ({ ...parts, templates: walkTemplates(walk) }) }
   }
@@ -263,10 +269,10 @@ describe('Driver walk', () => {
 
   it('walks schemas before operations, node-outer in plugin order', async () => {
     const log: Array<string> = []
-    const driver = makeDriver(makeConfig({ adapter: inputAdapter(), plugins: [visitPlugin('visitA', log), visitPlugin('visitB', log)] }))
-    await driver.setup()
+    const buildContext = makeBuildContext(makeConfig({ adapter: inputAdapter(), plugins: [visitPlugin('visitA', log), visitPlugin('visitB', log)] }))
+    resolve(buildContext)
 
-    await driver.run()
+    await runPasses(buildContext)
 
     expect(log).toStrictEqual([
       'visitA:schema:Pet',
@@ -350,16 +356,16 @@ describe('Driver walk', () => {
         Diagnostics.report({ code: Diagnostics.code.deprecated, severity: 'warning', message: 'other' })
       },
     }
-    const driver = makeDriver(makeConfig({ plugins: [reporter], diagnostics: { ignore: ['KUBB_UNSUPPORTED_FORMAT'] } }))
-    await driver.setup()
+    const buildContext = makeBuildContext(makeConfig({ plugins: [reporter], diagnostics: { ignore: ['KUBB_UNSUPPORTED_FORMAT'] } }))
+    resolve(buildContext)
 
-    const { diagnostics } = await driver.run()
+    const { diagnostics } = await runPasses(buildContext)
 
     expect(diagnostics.filter(Diagnostics.isProblem).map((diagnostic) => diagnostic.message)).toStrictEqual(['kept', 'other'])
   })
 })
 
-describe('Driver finalize', () => {
+describe('build finalize', () => {
   function file(name: string) {
     return ast.factory.createFile({ baseName: `${name}.ts`, path: `/gen/${name}.ts`, sources: [], imports: [], exports: [] })
   }
@@ -378,10 +384,10 @@ describe('Driver finalize', () => {
         },
       }),
     })
-    const driver = makeDriver(makeConfig({ adapter: inputAdapter(), plugins: [plugin('a'), plugin('b')] }))
-    await driver.setup()
+    const buildContext = makeBuildContext(makeConfig({ adapter: inputAdapter(), plugins: [plugin('a'), plugin('b')] }))
+    resolve(buildContext)
 
-    const { files } = await driver.run()
+    const { files } = await runPasses(buildContext)
 
     expect(seen).toStrictEqual(['a:end', 'b:end', 'a:finalize:a.ts,b.ts', 'b:finalize:a.ts,b.ts,a-index.ts'])
     expect(files.map((item) => item.baseName)).toStrictEqual(['a.ts', 'b.ts', 'a-index.ts', 'b-index.ts'])
@@ -389,10 +395,12 @@ describe('Driver finalize', () => {
 
   it('runs without an adapter and gets the plugin context', async () => {
     const finalize = vi.fn()
-    const driver = makeDriver(makeConfig({ adapter: undefined, plugins: [{ meta: { name: 'a' }, setup: () => ({ finalize }) }, { meta: { name: 'b' } }] }))
-    await driver.setup()
+    const buildContext = makeBuildContext(
+      makeConfig({ adapter: undefined, plugins: [{ meta: { name: 'a' }, setup: () => ({ finalize }) }, { meta: { name: 'b' } }] }),
+    )
+    resolve(buildContext)
 
-    await driver.run()
+    await runPasses(buildContext)
 
     expect(finalize).toHaveBeenCalledTimes(1)
     const ctx = finalize.mock.calls[0]?.[1] as TemplateContext
@@ -410,10 +418,10 @@ describe('Driver finalize', () => {
         finalize: () => [{ ...file('index'), sources: [source('second')] }],
       }),
     }
-    const driver = makeDriver(makeConfig({ plugins: [plugin] }))
-    await driver.setup()
+    const buildContext = makeBuildContext(makeConfig({ plugins: [plugin] }))
+    resolve(buildContext)
 
-    const { files } = await driver.run()
+    const { files } = await runPasses(buildContext)
 
     expect(files).toHaveLength(1)
     expect(files[0]?.sources.map((item) => item.name)).toStrictEqual(['first', 'second'])
@@ -432,16 +440,16 @@ describe('Driver finalize', () => {
         finalize,
       }),
     }
-    const driver = makeDriver(makeConfig({ adapter: inputAdapter(), plugins: [plugin] }))
-    await driver.setup()
+    const buildContext = makeBuildContext(makeConfig({ adapter: inputAdapter(), plugins: [plugin] }))
+    resolve(buildContext)
 
-    await driver.run()
+    await runPasses(buildContext)
 
     expect(finalize).not.toHaveBeenCalled()
   })
 })
 
-describe('Driver#memo', () => {
+describe('build memo', () => {
   it('shares a value between plugins for one build and forgets it on dispose', async () => {
     const compute = vi.fn(() => 'shared')
     const makePlugin = (name: string): Plugin => ({
@@ -450,13 +458,13 @@ describe('Driver#memo', () => {
         expect(ctx.memo('test:names', compute)).toBe('shared')
       },
     })
-    const driver = makeDriver(makeConfig({ plugins: [makePlugin('first'), makePlugin('second')] }))
-    await driver.setup()
-    await driver.setupPlugins()
+    const buildContext = makeBuildContext(makeConfig({ plugins: [makePlugin('first'), makePlugin('second')] }))
+    resolve(buildContext)
+    await setupPlugins(buildContext)
     expect(compute).toHaveBeenCalledTimes(1)
 
-    driver.dispose()
+    buildContext.dispose()
 
-    expect(driver.memo.has('test:names')).toBe(false)
+    expect(buildContext.memo.has('test:names')).toBe(false)
   })
 })

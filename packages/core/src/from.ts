@@ -1,5 +1,5 @@
 import { ast, type ImportNode, type OperationNode, type SchemaNode } from '@kubb/ast'
-import { type Build, providedResolver } from './buildState.ts'
+import { type BuildState, providedResolver } from './buildState.ts'
 import { documentSchemas, type FileContext, type LocationOptions, resolveLocation, resolvePluginOptions, walkedSchema } from './file.ts'
 import type { PluginName, ProvideName, ResolvePluginOptions, ResolverFor } from './plugin.ts'
 import { isNamespace, type Resolver } from './resolver/resolver.ts'
@@ -83,13 +83,13 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 }
 
 // The current plugin names its own schemas as they are after its macros, and another plugin's as they are in the document.
-function toSchema({ build, ctx, plugin, name }: { build: Build; ctx: FileContext; plugin: string; name: string }): SchemaNode | null {
+function toSchema({ build, ctx, plugin, name }: { build: BuildState; ctx: FileContext; plugin: string; name: string }): SchemaNode | null {
   const own = plugin === ctx.plugin.name ? walkedSchema({ build, ctx, plugin, schema: name }) : undefined
 
   return own?.transformedNode ?? documentSchemas(build, ctx).get(name) ?? null
 }
 
-function toNode({ build, ctx, plugin, arg }: { build: Build; ctx: FileContext; plugin: string; arg: unknown }): SchemaNode | OperationNode | null {
+function toNode({ build, ctx, plugin, arg }: { build: BuildState; ctx: FileContext; plugin: string; arg: unknown }): SchemaNode | OperationNode | null {
   if (typeof arg === 'string') return toSchema({ build, ctx, plugin, name: arg })
   if (!isNamespace(arg)) return null
   if (arg.kind === 'Operation') return arg as unknown as OperationNode
@@ -100,7 +100,7 @@ function toNode({ build, ctx, plugin, arg }: { build: Build; ctx: FileContext; p
  * The function behind `ctx.from`.
  */
 export function resolveFrom<TSource extends PluginName | ProvideName = never>(
-  build: Build,
+  build: BuildState,
   ctx: FileContext,
   source?: TSource,
 ): From<SourceResolver<TSource>, SourceOptions<TSource>> {
