@@ -5,6 +5,15 @@ import { uniqueName } from './text.ts'
  */
 export type RenamerEmits = (candidate: string) => string | ReadonlyArray<string>
 
+/**
+ * What {@link Renamer.assign} takes.
+ *
+ * @example
+ * ```ts
+ * // An enum claims its value and its type.
+ * renamer.assign({ name: 'petStatus', emits: (name) => [name, `${name}Key`] })
+ * ```
+ */
 export type RenamerAssignOptions = {
   /**
    * The name to start from. A number is added when it is taken, as in `Options2`.
@@ -82,6 +91,13 @@ export class Renamer {
 
 /**
  * Creates an empty renamer.
+ *
+ * @example
+ * ```ts
+ * const renamer = createRenamer()
+ * renamer.assign({ name: 'Pet' }) // 'Pet'
+ * renamer.assign({ name: 'Pet' }) // 'Pet2'
+ * ```
  */
 export function createRenamer(): Renamer {
   return new Renamer()

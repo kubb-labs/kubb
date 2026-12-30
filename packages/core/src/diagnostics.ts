@@ -240,6 +240,21 @@ export class DiagnosticError extends Error {
  * `Diagnostics.scope` activates it for a run, so anything inside that run (the
  * adapter parse, a generator) reports through `Diagnostics.report` and lands
  * in the same run.
+ *
+ * @example Stop the build with a coded problem
+ * ```ts
+ * throw new Diagnostics.Error({
+ *   code: Diagnostics.code.invalidPluginOptions,
+ *   severity: 'error',
+ *   message: '`enumType` must be `literal` or `const`.',
+ *   help: 'Correct `enumType` in your `kubb.config.ts`.',
+ * })
+ * ```
+ *
+ * @example Report a problem and continue
+ * ```ts
+ * Diagnostics.report({ code: Diagnostics.code.unsupportedFormat, severity: 'warning', message: 'Unknown format `money`.' })
+ * ```
  */
 export class Diagnostics {
   // A plugin that loads another copy of `@kubb/core` (the project's own, beside a host such as the

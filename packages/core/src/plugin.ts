@@ -55,6 +55,16 @@ export type OutputMode = 'directory' | 'file'
 /**
  * Output configuration shared by every plugin. Each plugin extends this with
  * its own keys via the `Kubb.PluginOptionsRegistry.output` interface merge.
+ *
+ * @example One file per schema or operation
+ * ```ts
+ * const output: Output = { path: 'types', banner: '// Generated, do not edit.' }
+ * ```
+ *
+ * @example A single file
+ * ```ts
+ * const output: Output = { path: 'types.ts' }
+ * ```
  */
 export type Output = {
   /**
@@ -94,6 +104,11 @@ export type Output = {
 /**
  * Groups generated files into subdirectories based on an OpenAPI tag or path
  * segment.
+ *
+ * @example
+ * ```ts
+ * const group: Group = { type: 'tag', name: ({ group }) => `${group}Controller` }
+ * ```
  */
 export type Group = {
   /**
@@ -233,6 +248,14 @@ export type ByExtension = {
  * Pattern filter for include, exclude, and override rules. Matches operations or schemas
  * by tag, operationId, path, method, content type, schema name, or vendor extension.
  * A node of another kind matches on the fields it has, so `tag` matches any node with `tags`.
+ *
+ * @example
+ * ```ts
+ * const exclude: Array<Filter> = [
+ *   { type: 'tag', pattern: 'internal' },
+ *   { type: 'path', pattern: /^\/admin/ },
+ * ]
+ * ```
  */
 export type Filter = ByTag | ByOperationId | ByPath | ByMethod | ByContentType | BySchemaName | ByExtension
 
@@ -263,7 +286,16 @@ export type Override<TOptions> = Filter & {
   options: Omit<Partial<TOptions>, 'override'>
 }
 
-/** Options every generator plugin accepts. `TResolvedOptions` is the options object an `override` entry can set. */
+/**
+ * Options every generator plugin accepts. `TResolvedOptions` is the options object an `override` entry can set.
+ *
+ * @example
+ * ```ts
+ * export type Options = PluginOptions<ResolvedOptions> & {
+ *   enumType?: 'literal' | 'const'
+ * }
+ * ```
+ */
 export type PluginOptions<TResolvedOptions> = OutputOptions & {
   /** Skip operations matching at least one entry in the list. */
   exclude?: Array<Filter>
@@ -273,7 +305,17 @@ export type PluginOptions<TResolvedOptions> = OutputOptions & {
   override?: Array<Override<TResolvedOptions>>
 }
 
-/** The `PluginOptions` keys after a plugin applies its defaults. An interface, so a plugin's `ResolvedOptions` can pass itself as `TResolvedOptions`. */
+/**
+ * The `PluginOptions` keys after a plugin applies its defaults. An interface, so a plugin's `ResolvedOptions` can pass
+ * itself as `TResolvedOptions`.
+ *
+ * @example
+ * ```ts
+ * export interface ResolvedOptions extends ResolvedPluginOptions<ResolvedOptions> {
+ *   enumType: 'literal' | 'const'
+ * }
+ * ```
+ */
 export interface ResolvedPluginOptions<TResolvedOptions> {
   output: Output
   exclude: Array<Filter>

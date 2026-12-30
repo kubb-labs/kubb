@@ -31,14 +31,19 @@ export type PluginType<
 export type ResolverOf<T> = T extends { resolver: infer TResolver } ? (unknown extends TResolver ? Resolver : TResolver) : Resolver
 
 /**
-
  * The resolver a plugin name or a provided name reads.
-
  */
 export type ResolverFor<TName> = TName extends ProvideName ? Extract<Kubb.ProvideRegistry[TName], Resolver> : ResolverOf<ResolvePluginOptions<TName>>
 
 /**
  * The context `finalize` of a plugin gets: core's visit context plus `getResolver`.
+ *
+ * @example
+ * ```ts
+ * finalize(files, ctx: KitVisitContext) {
+ *   if (!files.length) ctx.warn('No plugin wrote a file.')
+ * }
+ * ```
  */
 export type KitVisitContext<TOptions extends CorePluginType = CorePluginType> = PluginVisitContext<TOptions> & {
   /**
@@ -50,6 +55,12 @@ export type KitVisitContext<TOptions extends CorePluginType = CorePluginType> = 
 
 /**
  * Context a printer factory receives: the visit context plus the plugin's resolver, its resolved options and `from`.
+ *
+ * @example
+ * ```ts
+ * const refName = (ctx: PrinterContext, name: string) => ctx.from('plugin-ts').resolver.name(name)
+ * refName(ctx, 'Pet') // { name: 'Pet', import: { name: ['Pet'], path } }
+ * ```
  */
 export type PrinterContext<TOptions extends PluginType = PluginType> = KitVisitContext<TOptions> & {
   /** The current plugin's resolver: the one `setup` returned, or the default resolver. */
@@ -77,11 +88,24 @@ export type PrinterContext<TOptions extends PluginType = PluginType> = KitVisitC
 
 /**
  * Builds the plugin's printer from a `PrinterContext`. Return it as `printer` from `setup`.
+ *
+ * @example
+ * ```ts
+ * const printer: PrinterFactory<PluginExample> = (ctx) => printerExample({ strict: ctx.options.strict })
+ * ```
  */
 export type PrinterFactory<TOptions extends PluginType = PluginType> = (ctx: PrinterContext<TOptions>) => Exclude<TOptions['printer'], undefined>
 
 /**
  * The context `render` gets as its second argument: the printer context plus the built printer and `file`.
+ *
+ * @example
+ * ```ts
+ * // A helper that several templates share.
+ * function typePath(node: ast.OperationNode, ctx: TemplateContext): string {
+ *   return ctx.file(node, { plugin: 'plugin-ts' }).path
+ * }
+ * ```
  */
 export type TemplateContext<TOptions extends PluginType = PluginType> = PrinterContext<TOptions> & {
   /** The printer from the plugin's `printer` factory, or `undefined` without one. */
@@ -104,7 +128,14 @@ export type TemplateNode = { Schema: SchemaNode; Operation: OperationNode; Opera
 /** JSX, a `FileNode`, `Array<FileNode>`, or `null` to skip the node. */
 export type TemplateResult<TElement = unknown> = PossiblePromise<TElement | FileNode | Array<FileNode> | undefined | null>
 
-/** Writes the files for one node kind. `kind` types the node `render` gets. */
+/**
+ * Writes the files for one node kind. `kind` types the node `render` gets. Define one with `defineTemplate`.
+ *
+ * @example
+ * ```ts
+ * const templates: Array<Template<PluginExample>> = [schemaTemplate, operationTemplate]
+ * ```
+ */
 export type Template<TOptions extends PluginType = PluginType, TElement = unknown> = {
   [K in TemplateKind]: TemplateOf<K, TOptions, TElement>
 }[TemplateKind]
@@ -116,9 +147,18 @@ export type TemplateOf<TKind extends TemplateKind, TOptions extends PluginType =
 }
 
 /**
-
- * A name in `Kubb.ProvideRegistry`, such as `'types'`.
-
+ * A name in `Kubb.ProvideRegistry`, such as `'types'`. A plugin adds its own name to the registry.
+ *
+ * @example
+ * ```ts
+ * declare global {
+ *   namespace Kubb {
+ *     interface ProvideRegistry {
+ *       types: ResolverTs
+ *     }
+ *   }
+ * }
+ * ```
  */
 export type ProvideName = keyof Kubb.ProvideRegistry
 

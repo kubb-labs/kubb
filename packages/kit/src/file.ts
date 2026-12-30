@@ -11,6 +11,14 @@ export type FileContext = Pick<
   'config' | 'meta' | 'memo' | 'schemas' | 'root' | 'resolver' | 'options' | 'getResolver' | 'requirePlugin' | 'plugin'
 >
 
+/**
+ * What `ctx.file(node, options)` takes to write another file than the node's default one.
+ *
+ * @example
+ * ```ts
+ * ctx.file(node, { name: `${node.operationId}Mock`, extname: '.tsx' })
+ * ```
+ */
 export type FileOptions = {
   /**
    * The name before the resolver applies its casing.

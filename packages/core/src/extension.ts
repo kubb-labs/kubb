@@ -12,6 +12,16 @@ export type ExtensionKind = 'plugin' | 'adapter'
 /**
  * Identity and registry data for an extension. Kubb reads `name` and `compatibility` at runtime.
  * Studio, the kubb.dev registry, and the docs read the rest.
+ *
+ * @example
+ * ```ts
+ * const meta: ExtensionMeta = {
+ *   name: 'plugin-example',
+ *   version: '1.0.0',
+ *   description: 'Generates an example for each schema.',
+ *   compatibility: { kubb: '^6.0.0' },
+ * }
+ * ```
  */
 export type ExtensionMeta<TName extends string = string> = {
   /**
@@ -82,6 +92,19 @@ export type ExtensionDependency = {
 
 /**
  * Plugins an extension builds on, keyed by name, or a function that picks them from the user's options.
+ *
+ * @example
+ * ```ts
+ * const dependencies: ExtensionDependencies = {
+ *   'plugin-ts': { version: '^6.0.0' },
+ *   'plugin-faker': { optional: true },
+ * }
+ * ```
+ *
+ * @example
+ * ```ts
+ * const dependencies: ExtensionDependencies<{ mocks?: boolean }> = ({ mocks }) => (mocks ? { 'plugin-faker': {} } : {})
+ * ```
  */
 export type ExtensionDependencies<TOptions = object> =
   | ExtensionDependencyRecord

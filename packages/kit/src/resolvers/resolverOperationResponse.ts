@@ -2,7 +2,21 @@ import type { OperationNode, StatusCode } from '@kubb/ast'
 import { defineResolver } from '../resolver/resolver.ts'
 import { operationKey } from './operationKey.ts'
 
-/** Names an operation's responses (`response.*`) through the plugin's top-level `name`. */
+/**
+ * Names an operation's responses (`response.*`) through the plugin's top-level `name`.
+ *
+ * @example
+ * ```ts
+ * type ResolverExample = Resolver & typeof resolverOperationResponse
+ *
+ * const resolver = createResolver<PluginType<'plugin-example', object, object, ResolverExample>>({
+ *   pluginName: 'plugin-example',
+ *   name: casing.pascal,
+ *   ...resolverOperationResponse,
+ * })
+ * resolver.response.status(node, '200') // 'ListPetsStatus200'
+ * ```
+ */
 export const resolverOperationResponse = defineResolver({
   response: {
     status(node: OperationNode, statusCode: StatusCode): string {

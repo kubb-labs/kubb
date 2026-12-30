@@ -42,6 +42,18 @@ export type ExtensionManifestCapability = {
 /**
  * The `kubb-extension.json` file an extension package ships at its root. Studio, the kubb.dev
  * registry, and `kubb add` read it.
+ *
+ * @example
+ * ```ts
+ * const manifest: ExtensionManifest = {
+ *   kind: 'plugin',
+ *   name: 'plugin-example',
+ *   export: 'pluginExample',
+ *   displayName: 'Example',
+ *   description: 'Generates an example for each schema.',
+ *   options: [{ key: 'strict', path: ['strict'], label: 'Strict', type: 'boolean', default: true }],
+ * }
+ * ```
  */
 export type ExtensionManifest = {
   $schema?: string
@@ -151,8 +163,14 @@ export function isPackageName(name: unknown): name is string {
 /**
  * What is wrong with a well-formed manifest, beyond its shape: option keys are unique, a select has
  * choices, a select's default is one of its choice values, every `runtimeDependencies` value is a
- * semver range, not a tag such as `4next`, and every `when` key of a `provides` entry is an option. Empty when they pass. The registry runs it after the JSON
- * Schema, so it refuses what the CLI would skip.
+ * semver range, not a tag such as `4next`, and every `when` key of a `provides` entry is an option. Empty when they pass.
+ * The registry runs it after the JSON Schema, so it refuses what the CLI would skip.
+ *
+ * @example
+ * ```ts
+ * manifestProblems({ ...manifest, runtimeDependencies: { zod: 'latest' } })
+ * // ['runtime dependency "zod" has "latest", which is not a semver range']
+ * ```
  */
 export function manifestProblems({ options = [], runtimeDependencies = {}, provides = [] }: ExtensionManifest): Array<string> {
   const seen = new Set<string>()
@@ -181,6 +199,12 @@ export function manifestProblems({ options = [], runtimeDependencies = {}, provi
  * Checks a parsed `kubb-extension.json` or a registry response before Kubb or Studio uses it: every
  * field's shape (including option paths that cannot reach a prototype), and `manifestProblems`. A
  * malformed manifest is skipped instead of trusted.
+ *
+ * @example
+ * ```ts
+ * const manifest: unknown = JSON.parse(await readFile('kubb-extension.json', 'utf8'))
+ * if (!isExtensionManifest(manifest)) throw new Error('kubb-extension.json is not valid')
+ * ```
  */
 export function isExtensionManifest(value: unknown): value is ExtensionManifest {
   return manifestSchema.safeParse(value).success && manifestProblems(value as ExtensionManifest).length === 0
