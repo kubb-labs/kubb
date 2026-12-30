@@ -141,6 +141,13 @@ describe('assertInputExists', () => {
 
     expect(Diagnostics.isError(error) && error.diagnostic.cause).toMatchObject({ code: 'ENOENT' })
   })
+
+  it('says that the input is a folder', async () => {
+    await expect(assertInputExists(import.meta.dirname)).rejects.toMatchObject({
+      message: `The \`input\` is a folder, not a file: ${import.meta.dirname}`,
+      diagnostic: { code: 'KUBB_INPUT_NOT_FOUND' },
+    })
+  })
 })
 
 describe('Kubb Studio S3 input', () => {
