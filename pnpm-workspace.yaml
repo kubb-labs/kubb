@@ -12,12 +12,12 @@ allowBuilds:
 catalog:
   "@types/node": 26.6.12
   "@vitest/coverage-v8": ^5.1.2
-  js-yaml: ^5.6.1
+  js-yaml: ^5.6.2
   oxfmt: ^0.85.0
   oxlint: ^1.100.0
   pretty-ms: ^10.0.0
   "tinyexec": ^1.6.0
-  tsdown: ^0.23.12
+  tsdown: ^0.23.13
   typescript: ^7.1.2
   # @kubb/sandbox restores the snapshot that sandbox/ builds, and that needs the same version.
   unkernel: 0.3.0-261211-8c60aa6
