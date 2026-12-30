@@ -81,6 +81,11 @@ bun add -d kubb@beta @kubb/adapter-oas@beta @kubb/plugin-ts@latest
 
 The same release of an official plugin runs on v5 and v6, so update every plugin you use to `@latest`, such as `@kubb/plugin-zod`. Packages released together with `kubb` need `@beta`, such as `unplugin-kubb` and `@kubb/plugin-barrel`. A community plugin must support v6: check its page in the [extension registry](/extensions).
 
+Two setups need extra packages, in the same version as `kubb`:
+
+- **Yarn Plug'n'Play:** add `@kubb/ast`, `@kubb/kit`, and `@kubb/renderer-jsx`.
+- **A pnpm monorepo that has both v5 and v6:** add `@kubb/kit` and `@kubb/renderer-jsx` to each package that uses Kubb. Without them, the v5 packages generate no files.
+
 ## Verify the upgrade {#verify-the-upgrade}
 
 Run `kubb generate`, then `git status`. It lists each file v6 writes differently than v5 did.
