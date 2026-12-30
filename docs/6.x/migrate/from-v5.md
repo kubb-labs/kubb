@@ -31,7 +31,7 @@ What v6 changes:
 | Events replace most hooks     | Scripts that call `kubb.hooks.hook()`, and tools built on `@kubb/studio`     |
 | Deprecated v5 APIs removed    | Plugins, adapters, and configs with custom code                              |
 
-A `kubb.config.ts` without `parsers`, `storage`, `security`, or custom code needs no change, and the generated code stays the same.
+A `kubb.config.ts` without `parsers`, `storage`, `security`, or custom code needs no change, and the generated code stays the same. With `output.defaultBanner: 'full'`, the top of each file says `Version:` instead of `OpenAPI spec version:`.
 
 > [!IMPORTANT]
 > v6 is in beta. npm serves it under the `beta` tag, and `npm install kubb` still installs v5.
@@ -201,6 +201,8 @@ What to do instead depends on what the option did for you:
 
 Once `security` was set, v5 also refused secret files such as `.env`, and by default files outside the project and hosts that are not public. To keep that, [limit the process](/docs/6.x/how-to/recipes#security).
 
+`KUBB_REGISTRY` has no effect in v6. `kubb init`, `add`, and `update` read the registry at `kubb.dev`.
+
 ### Self-hosted Studio runners {#security-runner}
 
 In v5, a generation on a runner refused secret files such as `.env`, files outside the project, and hosts that are not public, also without `security`. In v6 it reads what `kubb generate` reads. If you do not trust every spec it generates from, [limit its container](https://github.com/kubb-labs/kubb/tree/main/docker/runner#limit-the-container).
@@ -237,7 +239,7 @@ These exports of `@kubb/core` and `kubb/kit` are removed, with nothing in their 
 - In v5, `generate()` returned `success: false` for a failed run. It now throws an `AggregateError` of `Diagnostics.Error` entries, unless you pass `throwOnError: false`.
 - Unlike `build()` and `safeBuild()`, `generate()` runs `output.format`, `output.lint`, and `output.postGenerate`, unless `output.write` is `false`.
 - A setup failure, such as a plugin that needs a newer Kubb, is now an error diagnostic of the run, like any other.
-- `@kubb/core` no longer exports `printSummary`, `logLevel`, `formatFileRow`, `kubbStorage`, `resolveKubbDir`, and `findDeclarations`. Only Kubb's own CLI, Studio, and `unplugin-kubb` used them.
+- `@kubb/core` no longer exports `printSummary`, `logLevel`, `formatFileRow`, `kubbStorage`, `resolveKubbDir`, `findDeclarations`, and `createFileInliner`. Only Kubb's own CLI, Studio, and `unplugin-kubb` used them.
 - [`Kubb.generate(configs)`](/docs/6.x/reference/kit/engine#kubb-generate) still yields one result per config and does not throw for a failed config.
 
 ## Hooks {#hooks}

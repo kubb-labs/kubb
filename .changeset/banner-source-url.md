@@ -1,10 +1,11 @@
 ---
+'@kubb/core': patch
 '@kubb/kit': patch
 '@kubb/cli': patch
 '@kubb/studio': patch
 ---
 
-Hide the query string and password of a spec URL in the `'full'` banner and the terminal output.
+Hide the password and query string of a spec URL in errors, the terminal, and the `'full'` banner.
 
 ```diff
 - * Source: openapi.yaml?token=abc
