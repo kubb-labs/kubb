@@ -45,8 +45,8 @@ describe('run', () => {
     expect(stderr.join('\n')).not.toContain('AggregateError')
   })
 
-  it('refuses --dry-run of Kubb 5 on generate instead of writing the files', async () => {
-    await run(['generate', '--dry-run'])
+  it('refuses --check of Kubb 5 on generate instead of writing the files', async () => {
+    await run(['generate', '--check'])
 
     expect(process.exitCode).toBe(2)
     expect(stderr.join('\n')).toContain('Run the command with --help to see its arguments.')

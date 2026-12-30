@@ -128,6 +128,11 @@ export type GenerateCommandOptions = {
   configPath?: string
   logLevel: string
   watch: boolean
+  /**
+   * Builds as with `output.write: false`, so nothing is written.
+   * @default false
+   */
+  dryRun?: boolean
 }
 
 /** Upper bound in milliseconds for the update check's cache read or write once generation is done. */
@@ -286,7 +291,7 @@ function outputMode({ logLevel }: { logLevel: number }) {
  * Runs the full Kubb generation lifecycle for the given CLI options.
  * Loads configs, installs the summary, calls `generate` for each config entry, and prints an update notice when a newer version is known.
  */
-export async function run({ input, configPath, logLevel: logLevelKey, watch: watchMode }: GenerateCommandOptions): Promise<void> {
+export async function run({ input, configPath, logLevel: logLevelKey, watch: watchMode, dryRun = false }: GenerateCommandOptions): Promise<void> {
   // Every exit below sets `process.exitCode` and returns instead of calling `exit()`, so the payload
   // piped to the telemetry process is flushed first.
   // Started first: the notice prints at the end only when the stored answer or the registry is there by then.
@@ -310,7 +315,12 @@ export async function run({ input, configPath, logLevel: logLevelKey, watch: wat
 
   let ended = false
   try {
-    const runConfigs = configs.map((config) => ({ ...config, input: input ?? config.input }))
+    const runConfigs = configs.map((config) => ({
+      ...config,
+      input: input ?? config.input,
+      // Without the output passes, so a dry run does not warn that it skips them.
+      output: dryRun ? { ...config.output, write: false, format: false as const, lint: false as const, postGenerate: [] } : config.output,
+    }))
     const options = { configs: runConfigs, hooks, summary }
     const succeeded = await (watchMode ? watch({ ...options, quiet, plain, silent }) : generate(options))
 

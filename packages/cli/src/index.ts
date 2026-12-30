@@ -19,7 +19,7 @@ const commandLoaders = {
 
 type CommandName = keyof typeof commandLoaders
 
-/** The commands that take `--dry-run`. Any other command refuses the flag instead of running for real. */
+/** The commands that get `--dry-run` from the plugin. `generate` has its own, and any other command refuses the flag instead of running for real. */
 const DRY_RUN_COMMANDS = new Set<string>(['add', 'init', 'remove', 'update'] satisfies Array<CommandName>)
 
 /** Flags that print the root help, which lists every subcommand. */

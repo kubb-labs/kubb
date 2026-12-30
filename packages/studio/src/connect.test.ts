@@ -925,7 +925,10 @@ describe('a dry run', () => {
     await expect(runner.readInput({ run: { id: 'run-1' } })).rejects.toThrow(RunnerMessage.GENERATION_GONE)
   })
 
-  it('leaves out a file that differs only in formatting when output.format is set', async () => {
+  it.each([
+    ['leaves out', {}, []],
+    ['lists', { format: false }, [{ path: 'src/gen/pet.ts', status: 'modified', additions: 1, deletions: 1 }]],
+  ] as const)('%s a file that differs only in formatting when output.format is set and Studio sends %o', async (_verb, output, changes) => {
     const projectRoot = await makeProject({ 'src/gen/pet.ts': 'export const pet =  1;\n' })
     const { runner } = await connectStudio({
       ...inProject(projectRoot),
@@ -933,9 +936,9 @@ describe('a dry run', () => {
       loadConfigs: async () => [{ ...projectConfig({ projectRoot }), output: { path: 'src/gen', format: 'oxfmt' } } as Config],
     })
 
-    const result = await runner.startGeneration({ run: { id: 'run-1' }, config: {}, dryRun: true }).result()
+    const result = await runner.startGeneration({ run: { id: 'run-1' }, config: { output }, dryRun: true }).result()
 
-    expect(result.changes).toStrictEqual([])
+    expect(result.changes).toStrictEqual(changes)
   })
 
   it('reports a new file as added and, with output.clean, a file it no longer generates as deleted', async () => {

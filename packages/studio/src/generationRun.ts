@@ -246,16 +246,17 @@ function warnIgnoredSpec({ input, mode, events }: RunOptions): void {
 function toBuildConfig({
   run,
   config,
+  output,
   studioInput,
   merged: [plugins, adapter],
 }: {
   run: RunOptions
   config: Config
+  output: Config['output']
   studioInput?: string
   merged: Merged
 }): Config {
   const { input, mode, root } = run
-  const output = mergeOutput({ output: config.output, studio: input.config?.output })
   return {
     ...config,
     root,
@@ -303,12 +304,13 @@ async function generateRun(run: RunOptions): Promise<GenerateResult> {
   const merged = await mergeStudioExtensions({ config, patch, extensions, root, options, events: run.events })
   warnIgnoredSpec(run)
 
-  const buildConfig = toBuildConfig({ run, config, studioInput, merged })
+  const output = mergeOutput({ output: config.output, studio: patch?.output })
+  const buildConfig = toBuildConfig({ run, config, output, studioInput, merged })
   const files = await build({ run, configs, config, buildConfig })
-  const changes = input.dryRun ? await previewChanges({ root, config: buildConfig, files, ignoreFormatting: hasOutputPasses(config) }) : undefined
+  const changes = input.dryRun ? await previewChanges({ root, config: buildConfig, files, ignoreFormatting: hasOutputPasses({ output }) }) : undefined
   run.events.signal.throwIfAborted()
   // A dry run stays out of the kept generations, so the next run still diffs against what was written.
-  const output = input.dryRun ? { hashes: await hashFiles(files) } : await keepRun({ run, config: buildConfig, files })
+  const { hashes } = input.dryRun ? { hashes: await hashFiles(files) } : await keepRun({ run, config: buildConfig, files })
   const message = describeRun({ run, config: buildConfig, fromStudio: studioInput !== undefined })
   await context.endRequest({ request: 'generate', message, requestedBy: input.requestedBy, status: 'success' })
 
@@ -316,7 +318,7 @@ async function generateRun(run: RunOptions): Promise<GenerateResult> {
     status: 'success',
     files: [...files.paths],
     fileCount: files.paths.size,
-    hashes: output.hashes,
+    hashes,
     ...(files.codeIndex ? { codeIndex: files.codeIndex } : {}),
     ...(changes && { changes }),
     versions: { kubb: kubbVersion, packages: Object.fromEntries([...extensions.values()].map((extension) => [extension.package, extension.version])) },

@@ -109,7 +109,7 @@ kubb-check:
 
 ::
 
-Replace `src/gen` with your `output.path`. `git add` makes the diff list new files too. When the job fails, run `npx kubb generate` and commit the result.
+Replace `src/gen` with your `output.path`, and add [`shared.path`](/docs/6.x/reference/configuration#shared) when you set it. `git add` makes the diff list new files too. When the job fails, run `npx kubb generate` and commit the result.
 
 The job runs your formatter and linter, so list them in `package.json`. To see which generated files changed against the base branch, publish a [Studio build](https://kubb.studio/docs/builds/publish-from-ci) in the same pipeline.
 
