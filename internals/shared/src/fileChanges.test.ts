@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { type Config, Hookable, type KubbHooks } from '@kubb/core'
-import { createFileChangeTracker } from './fileChanges.ts'
+import { FileChangeTracker } from './fileChanges.ts'
 
 let root: string
 
@@ -27,7 +27,7 @@ describe('FileChangeTracker', () => {
   /** A tracker, and `run`, which sends the hooks of one generation and writes its files in between, the way core does. */
   function track() {
     const hooks = new Hookable<KubbHooks>()
-    const tracker = createFileChangeTracker(hooks)
+    const tracker = new FileChangeTracker(hooks)
     async function run({ config, files, format = (source) => source }: { config: Config; files: Record<string, string>; format?: (source: string) => string }) {
       await hooks.callHook('kubb:plugins:done', { config, files: Object.keys(files).map((path) => ({ path: join(root, path) })) } as never)
       if (config.output.clean) await rm(join(root, 'gen'), { recursive: true, force: true })

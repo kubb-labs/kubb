@@ -46,11 +46,11 @@ function createTask(title: string): Task {
 /**
  * Runs a {@link PackageManager} the way every Kubb command shows it: the install log while it runs, the time it took
  * when it ends, one `Installed` line with `plain`, and nothing at all on a dry run. A failed install keeps the output,
- * reports the failure and rethrows. Make one with {@link createInstaller}.
+ * reports the failure and rethrows. Make one with `new Installer()`.
  *
  * @example
  * ```ts
- * const installer = createInstaller({ packageManager, dryRun })
+ * const installer = new Installer({ packageManager, dryRun })
  * await installer.install({ packages: ['@kubb/plugin-zod@5.4.8'], names: '@kubb/plugin-zod' })
  * ```
  */
@@ -106,8 +106,4 @@ export class Installer {
     }
     task.success(`Installed ${names} with ${name} in ${formatMs(getElapsedMs(start))}`)
   }
-}
-
-export function createInstaller(options: InstallerOptions): Installer {
-  return new Installer(options)
 }

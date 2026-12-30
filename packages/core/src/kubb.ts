@@ -116,10 +116,7 @@ function toFailedBuild(error: unknown): BuildResult {
 }
 
 function toBuildError(diagnostics: Array<Diagnostic>): AggregateError {
-  const errors = diagnostics
-    .filter(Diagnostics.isProblem)
-    .filter((diagnostic) => diagnostic.severity === 'error')
-    .map((diagnostic) => new Diagnostics.Error(diagnostic))
+  const errors = Diagnostics.errors(diagnostics).map((diagnostic) => new Diagnostics.Error(diagnostic))
 
   return new AggregateError(errors, `Build failed with ${errors.length} ${errors.length === 1 ? 'error' : 'errors'}`)
 }

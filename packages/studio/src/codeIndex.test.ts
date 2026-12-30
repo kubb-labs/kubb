@@ -1,7 +1,7 @@
 import { ast } from '@kubb/ast'
 import { type Adapter, Hookable, type KubbHooks } from '@kubb/core'
 import { describe, expect, it } from 'vitest'
-import { type CodeIndexer, createCodeIndexer } from './codeIndex.ts'
+import { CodeIndexer } from './codeIndex.ts'
 
 const { createContent, createFile, createInput, createOperation, createResponse, createSchema, createSource, createText } = ast.factory
 
@@ -55,7 +55,7 @@ async function index(
   { placeDeclarations = true, inputFile }: { placeDeclarations?: boolean; inputFile?: Parameters<CodeIndexer['build']>[0]['inputFile'] } = {},
 ) {
   const hooks = new Hookable<KubbHooks>()
-  const indexer = createCodeIndexer({ hooks, placeDeclarations, relativePath: (root, filePath) => filePath.replace(`${root}/`, '') })
+  const indexer = new CodeIndexer({ hooks, placeDeclarations, relativePath: (root, filePath) => filePath.replace(`${root}/`, '') })
   await hooks.callHook('kubb:plugins:start', { config: { root: '/project' } } as unknown as KubbHooks['kubb:plugins:start'][0])
   for (const { file, source } of files) await hooks.callHook('kubb:file:processed', { file: { ...file, text: source } })
   indexer.close()

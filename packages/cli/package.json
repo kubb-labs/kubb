@@ -52,6 +52,7 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./bin/kubb.js": "./bin/kubb.js",
     "./package.json": "./package.json"
   },
   "publishConfig": {

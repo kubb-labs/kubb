@@ -47,7 +47,7 @@ async function render(events: Array<KubbEventInput>, level: number = logLevel.in
   return lines.flatMap((line) => stripVTControlCharacters(line).split('\n')).map((line) => line.replace(/^\[\d\d:\d\d:\d\d\] /, '').replace(/\d+ms/g, 'Nms'))
 }
 
-describe('createTimelineView', () => {
+describe('TimelineView', () => {
   it('ends each step on its heading, with one line per plugin and command', async () => {
     const lines = await render(runEvents())
 

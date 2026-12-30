@@ -11,7 +11,7 @@ import type { Summary } from '../../ui/summary.ts'
 import { fetchRegistryIndex, incompatibility, inDependencyOrder, installSpec, REGISTRY_URL, summarize } from '../../utils/registry.ts'
 import { confirmEntry, failedEdit, forEachId, pickExtensions, toRegistryIds } from '../extensionCommand.ts'
 import type { StepOptions, StepResult } from '../extensionCommand.ts'
-import { createInstaller } from '../../packageManager/installer.ts'
+import { Installer } from '../../packageManager/installer.ts'
 import { createPackageManager } from '../../packageManager/packageManager.ts'
 import { installRuntimeDependencies, missingRuntimeDependencies, toRuntimeSpecs } from '../runtimeDependencies.ts'
 
@@ -294,7 +294,7 @@ function finishDryRun({ plan, configSource, summary }: { plan: AddPlan; configSo
 async function installTargets({ plan, install, cwd }: { plan: AddPlan; install: boolean; cwd: string }): Promise<{ packages: string; runtimeFailed: boolean }> {
   if (!install) return { packages: 'installation skipped (--no-install)', runtimeFailed: false }
   const { targets, specs, bundled, runtime } = plan
-  const installer = createInstaller({ packageManager: await createPackageManager({ cwd }) })
+  const installer = new Installer({ packageManager: await createPackageManager({ cwd }) })
   const names = [...targets.filter((target) => specs.includes(installSpec(target.artifact))).map((target) => target.artifact.package), ...bundled]
   await installer.install({ packages: specs, names: names.join(', ') })
   const runtimeFailed = !(await installRuntimeDependencies({ runtime, installer }))

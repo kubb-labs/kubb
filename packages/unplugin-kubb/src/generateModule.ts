@@ -77,7 +77,7 @@ export async function generateModule({
     },
     { hooks },
   ).generate({ throwOnError: false })
-  const errors = diagnostics.filter(Diagnostics.isProblem).filter((diagnostic) => diagnostic.severity === 'error')
+  const errors = Diagnostics.errors(diagnostics)
   // Files written elsewhere (a bundled client runtime) are left out; no output is an empty module.
   const modulePath = path.resolve(root, moduleFile)
   const text = errors.length ? '' : (files.find((file) => file.path === modulePath)?.text ?? '')

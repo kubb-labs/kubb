@@ -1,13 +1,13 @@
 import { createRun, type KubbEventInput } from '@kubb/core'
 import { describe, expect, it } from 'vitest'
-import { createRunnerEvents } from './runnerEvents.ts'
+import { RunnerEvents } from './runnerEvents.ts'
 
 const MAX_QUEUED = 1_024
 const warning: KubbEventInput = { type: 'kubb:message', data: { level: 'warn', message: 'careful' } }
 
-describe('createRunnerEvents', () => {
+describe('RunnerEvents', () => {
   it('sends the events of a run to Studio and to the host', async () => {
-    const events = createRunnerEvents()
+    const events = new RunnerEvents()
     const run = createRun({ id: 'run-1' })
     const stream = events.relay({ run, result: Promise.resolve() })
     run.emit(warning)
@@ -21,7 +21,7 @@ describe('createRunnerEvents', () => {
 
   it('keeps sending a run to Studio when the host reads nothing', async () => {
     const run = createRun()
-    const reading = Array.fromAsync(createRunnerEvents().relay({ run, result: Promise.resolve() }))
+    const reading = Array.fromAsync(new RunnerEvents().relay({ run, result: Promise.resolve() }))
     for (let index = 0; index < MAX_QUEUED * 2; index++) {
       run.emit(warning)
       if (index % 100 === 0) await new Promise(setImmediate)
@@ -33,9 +33,7 @@ describe('createRunnerEvents', () => {
 
   it('rejects the stream of a run that ends with an error, after the events before it', async () => {
     const run = createRun()
-    const reader = createRunnerEvents()
-      .relay({ run, result: Promise.reject(new Error('broken spec')) })
-      .getReader()
+    const reader = new RunnerEvents().relay({ run, result: Promise.reject(new Error('broken spec')) }).getReader()
     const reading = reader.read()
     run.emit(warning)
     run.close()
@@ -46,7 +44,7 @@ describe('createRunnerEvents', () => {
 
   it('ends the stream of a canceled run at once, while the build still stops', async () => {
     const run = createRun()
-    const reading = createRunnerEvents()
+    const reading = new RunnerEvents()
       .relay({ run, result: new Promise(() => {}) })
       .getReader()
       .read()

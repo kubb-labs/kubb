@@ -71,7 +71,3 @@ export class Spinner {
     return true
   }
 }
-
-export function createSpinner(ctx: LoggerContext): Spinner {
-  return new Spinner(ctx)
-}

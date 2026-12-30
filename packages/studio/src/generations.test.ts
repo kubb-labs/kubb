@@ -6,7 +6,7 @@ import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promis
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { createGenerationStore, generate, listDisk, type GenerationStore, type SourceFiles } from './generations.ts'
+import { generate, GenerationStore, listDisk, type SourceFiles } from './generations.ts'
 import { memoryCache } from './testing.ts'
 
 function sourceFiles(files: Record<string, string>): SourceFiles {
@@ -18,12 +18,12 @@ async function addRun({ store, runId, files }: { store: GenerationStore; runId: 
   await store.add({ runId, output })
 }
 
-describe('createGenerationStore', () => {
+describe('GenerationStore', () => {
   it('keeps the name of a ref schema but not the copy of its target', async () => {
     const pet = ast.factory.createSchema({ type: 'object', name: 'Pet', properties: [] })
     const ref = ast.factory.createSchema({ type: 'ref', name: 'Pet', ref: '#/components/schemas/Pet', schema: pet })
     const input = ast.factory.createInput({ schemas: [pet, ast.factory.createSchema({ type: 'array', name: 'Pets', items: [ref] })] })
-    const store = createGenerationStore({ storage: memoryCache(), maxCount: 4, maxMb: 10 })
+    const store = new GenerationStore({ storage: memoryCache(), maxCount: 4, maxMb: 10 })
 
     await store.keepInput({ runId: 'run-1', maxSetMb: 1, input })
     const kept = await store.readInput('run-1')
@@ -33,7 +33,7 @@ describe('createGenerationStore', () => {
   })
 
   it('keeps a document, and none when it is missing, circular, or over the size limit', async () => {
-    const store = createGenerationStore({ storage: memoryCache(), maxCount: 4, maxMb: 10 })
+    const store = new GenerationStore({ storage: memoryCache(), maxCount: 4, maxMb: 10 })
     const document = { openapi: '3.1.0', info: { title: 'Pet store' } }
     const circular: Record<string, unknown> = {}
     circular.self = circular
@@ -47,7 +47,7 @@ describe('createGenerationStore', () => {
   })
 
   it('counts a kept input toward the size limit and drops it with its run', async () => {
-    const store = createGenerationStore({ storage: memoryCache(), maxCount: 4, maxMb: 100 / (1024 * 1024) })
+    const store = new GenerationStore({ storage: memoryCache(), maxCount: 4, maxMb: 100 / (1024 * 1024) })
     const inputBytes = await store.keepInput({
       maxSetMb: 1,
       runId: 'run-1',
@@ -63,7 +63,7 @@ describe('createGenerationStore', () => {
 
   it('removes the files of an entry an older runner indexed by jobId, and keeps the entries around a malformed one', async () => {
     const storage = memoryCache()
-    const older = createGenerationStore({ storage, maxCount: 4, maxMb: 10 })
+    const older = new GenerationStore({ storage, maxCount: 4, maxMb: 10 })
     await addRun({ store: older, runId: 'old-1', files: { 'a.ts': 'one' } })
     await addRun({ store: older, runId: 'run-1', files: { 'b.ts': 'two' } })
     const index = JSON.parse((await storage.readItem('studio/generations.json'))!) as Array<{ runId: string }>
@@ -71,7 +71,7 @@ describe('createGenerationStore', () => {
     await storage.writeItem('studio/generations.json', JSON.stringify([null, ...stored]))
     const old = (await older.get('old-1'))!
 
-    const upgraded = createGenerationStore({ storage, maxCount: 4, maxMb: 10 })
+    const upgraded = new GenerationStore({ storage, maxCount: 4, maxMb: 10 })
 
     expect(await upgraded.get('old-1')).toBeUndefined()
     expect((await upgraded.get('run-1'))?.runId).toBe('run-1')
@@ -81,7 +81,7 @@ describe('createGenerationStore', () => {
   })
 
   it('pages through a file split on any line ending until nextCursor is null', async () => {
-    const store = createGenerationStore({ storage: memoryCache(), maxCount: 4, maxMb: 10 })
+    const store = new GenerationStore({ storage: memoryCache(), maxCount: 4, maxMb: 10 })
     await addRun({ store, runId: 'run-1', files: { 'a.ts': 'l0\r\nl1\rl2\nl3\nl4' } })
     const generation = (await store.get('run-1'))!
 
@@ -100,7 +100,7 @@ describe('createGenerationStore', () => {
   })
 
   it('keeps both of two generations added at the same time', async () => {
-    const store = createGenerationStore({ storage: memoryCache(), maxCount: 8, maxMb: 10 })
+    const store = new GenerationStore({ storage: memoryCache(), maxCount: 8, maxMb: 10 })
     const [first, second] = await Promise.all(['run-1', 'run-2'].map((runId) => store.keep({ runId, files: sourceFiles({ 'a.ts': runId }), maxSetMb: 1 })))
 
     await Promise.all([store.add({ runId: 'run-1', output: first! }), store.add({ runId: 'run-2', output: second! })])
@@ -121,7 +121,7 @@ describe('createGenerationStore', () => {
         await base.empty(prefix)
       },
     }
-    const store = createGenerationStore({ storage, maxCount: 1, maxMb: 10 })
+    const store = new GenerationStore({ storage, maxCount: 1, maxMb: 10 })
     const files = sourceFiles({ 'a.ts': 'same' })
     const first = await store.keepInitial(files)
     const other = await store.keep({ runId: 'run-b', files: sourceFiles({ 'b.ts': 'other' }), maxSetMb: 1 })
@@ -156,7 +156,7 @@ describe('createGenerationStore', () => {
         return value
       },
     }
-    const store = createGenerationStore({ storage, maxCount: 8, maxMb: 10 })
+    const store = new GenerationStore({ storage, maxCount: 8, maxMb: 10 })
     const output = await store.keep({ runId: 'run-1', files: sourceFiles({ 'a.ts': 'one' }), maxSetMb: 1 })
 
     const reading = store.get('run-1')
@@ -169,7 +169,7 @@ describe('createGenerationStore', () => {
 
   it('drops the oldest past the count, and their files with them', async () => {
     const storage = memoryCache()
-    const store = createGenerationStore({ storage, maxCount: 2, maxMb: 10 })
+    const store = new GenerationStore({ storage, maxCount: 2, maxMb: 10 })
     for (const runId of ['run-1', 'run-2', 'run-3']) await addRun({ store, runId, files: { 'a.ts': runId } })
 
     expect(await store.get('run-1')).toBeUndefined()

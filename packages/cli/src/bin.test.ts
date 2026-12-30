@@ -14,7 +14,7 @@ function checkNode(bin: string, version: string, runtime: { bun?: string; deno?:
   return exit.mock.calls.length ? (error.mock.calls[0]?.[0] as string) : undefined
 }
 
-describe.each(['../bin/kubb.js', '../../kubb/bin/kubb.js'])('%s', (bin) => {
+describe.each(['../bin/kubb.js'])('%s', (bin) => {
   it.each(['22.24.0', '23.11.1', '24.0.0', '25.0.0', '26.15.1', '26.16.0', '27.0.0'])('checks Node.js %s like `engines`', (version) => {
     const message = checkNode(bin, version)
 

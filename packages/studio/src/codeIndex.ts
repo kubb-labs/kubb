@@ -56,10 +56,6 @@ export class CodeIndexer {
   }
 }
 
-export function createCodeIndexer(options: CodeIndexerOptions): CodeIndexer {
-  return new CodeIndexer(options)
-}
-
 /** For the adapter's `locate`: an operation when the pointer is one of the input's operations or sits under one; a schema otherwise. */
 function createKindOf(operations: ReadonlyArray<InputOperation>): (pointer: string) => 'schema' | 'operation' {
   const pointers = new Set(operations.map((operation) => operation.pointer))
