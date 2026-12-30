@@ -86,6 +86,26 @@ describe('getBarrelFiles', () => {
     expect(barrels.at(-1)?.exports.map(({ names }) => names)).toStrictEqual(exports)
   })
 
+  it('accepts a private declaration with one name in two files for type all', () => {
+    const diagnostics: Array<Diagnostic> = []
+    const withHelper = (path: string, name: string) => ({
+      ...makeFile(path),
+      sources: [
+        ast.factory.createSource({ name: 'helper', nodes: [ast.factory.createText('const helper = 1')] }),
+        ast.factory.createSource({ name, export: true, nodes: [ast.factory.createText(`export const ${name} = helper`)] }),
+      ],
+    })
+    const files = [withHelper(`${ROOT}/pets/cat.ts`, 'cat'), withHelper(`${ROOT}/pets/dog.ts`, 'dog')]
+
+    const barrels = Diagnostics.scope(
+      (diagnostic) => diagnostics.push(diagnostic),
+      () => getBarrelFiles({ index: buildBarrelIndex({ outputPath: ROOT, files }), barrelType: 'all' }),
+    )
+
+    expect(diagnostics).toStrictEqual([])
+    expect(barrels.at(-1)?.exports.map(({ path }) => path)).toStrictEqual(['./pets/cat.ts', './pets/dog.ts'])
+  })
+
   it('reports a collision once across related barrels', () => {
     const diagnostics: Array<Diagnostic> = []
     const index = buildBarrelIndex({ outputPath: ROOT, files: [makeFile(`${ROOT}/pets/a.ts`, ['Pet']), makeFile(`${ROOT}/pets/b.ts`, ['Pet'])] })

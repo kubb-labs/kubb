@@ -54,7 +54,7 @@ function getExportNames({ item, dirPath, ctx }: { item: ast.ExportNode; dirPath:
   const barrel = ctx.barrelFiles.get(itemPath)
   if (barrel) return barrel.exports.flatMap((item) => getExportNames({ item, dirPath: posix.dirname(barrel.path), ctx }))
 
-  return ctx.sourceFiles.get(itemPath)?.sources.flatMap((source) => source.name || []) ?? []
+  return ctx.sourceFiles.get(itemPath)?.sources.flatMap((source) => (isExported(source) && source.name) || []) ?? []
 }
 
 /**
