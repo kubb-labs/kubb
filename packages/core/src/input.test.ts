@@ -26,7 +26,8 @@ describe('getInputKind', () => {
     ['a git repository', 'git+https://github.com/org/api.git#main:openapi.yaml', 'git'],
     ['inline JSON content', '{ "openapi": "3.1.0" }', 'inline'],
     ['multi-line YAML content', 'openapi: 3.1.0\ninfo:\n  title: Pets', 'inline'],
-    ['a single-line YAML document marker', 'swagger: "2.0"', 'inline'],
+    ['a single-line YAML key', 'swagger: "2.0"', 'inline'],
+    ['a YAML key of another format', 'asyncapi: 3.0.0', 'inline'],
     ['a parsed spec', { openapi: '3.1.0' }, 'object'],
   ])('returns %s as %s', (_name, input, expected) => {
     expect(getInputKind(input)).toBe(expected)

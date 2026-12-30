@@ -409,8 +409,7 @@ describe('default.banner', () => {
     const result = baseResolver.default.banner(meta, {
       config: mockConfig,
     })
-    expect(result).toContain('Pet API')
-    expect(result).toContain('2.0.0')
+    expect(result).toContain('* Title: Pet API\n* Version: 2.0.0\n')
     expect(result).not.toContain('A very long description')
   })
 })

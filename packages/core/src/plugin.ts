@@ -232,6 +232,7 @@ export type ByExtension = {
 /**
  * Pattern filter for include, exclude, and override rules. Matches operations or schemas
  * by tag, operationId, path, method, content type, schema name, or vendor extension.
+ * A node of another kind matches on the fields it has, so `tag` matches any node with `tags`.
  */
 export type Filter = ByTag | ByOperationId | ByPath | ByMethod | ByContentType | BySchemaName | ByExtension
 
@@ -404,8 +405,8 @@ export type PluginVisitContext<TOptions extends PluginType = PluginType> = {
 }
 
 /**
- * A node the driver hands to a {@link PluginVisitor}. An adapter for another format adds its node kinds here, and a
- * visitor skips the kinds it does not know.
+ * A node the driver hands to a {@link PluginVisitor}. An adapter for another format adds its own node kinds here instead
+ * of changing `SchemaNode` or `OperationNode`, and a visitor skips the kinds it does not know.
  */
 export type PluginVisitNode = SchemaNode | OperationNode
 

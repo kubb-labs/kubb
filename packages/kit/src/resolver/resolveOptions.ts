@@ -31,16 +31,19 @@ function testMethod(method: string, pattern: string | RegExp): boolean {
   return method.match(new RegExp(pattern.source, `${pattern.flags}i`)) !== null
 }
 
+// What the filters read. A node without the field never matches, so a new node kind needs no code here.
+type FilterFields = Pick<Node, 'kind'> & Partial<Pick<OperationNode, 'tags' | 'operationId' | 'path' | 'method' | 'requestBody' | 'extensions'>>
+
 // Every filter type with a `pattern` that matches operations, so a new one cannot miss its matcher.
-const operationMatchers: Record<Exclude<Filter['type'], 'schemaName' | 'extension'>, (node: OperationNode, pattern: string | RegExp) => boolean> = {
-  tag: (node, pattern) => node.tags.some((tag) => testPattern(tag, pattern)),
-  operationId: (node, pattern) => testPattern(node.operationId, pattern),
+const operationMatchers: Record<Exclude<Filter['type'], 'schemaName' | 'extension'>, (node: FilterFields, pattern: string | RegExp) => boolean> = {
+  tag: (node, pattern) => node.tags?.some((tag) => testPattern(tag, pattern)) ?? false,
+  operationId: (node, pattern) => node.operationId !== undefined && testPattern(node.operationId, pattern),
   path: (node, pattern) => node.path !== undefined && testPattern(node.path, pattern),
   method: (node, pattern) => node.method !== undefined && testMethod(node.method, pattern),
   contentType: (node, pattern) => node.requestBody?.content?.some((c) => testPattern(c.contentType, pattern)) ?? false,
 }
 
-function matchesExtension({ extensions }: OperationNode, { key, value }: Extract<Filter, { type: 'extension' }>): boolean {
+function matchesExtension({ extensions }: FilterFields, { key, value }: Extract<Filter, { type: 'extension' }>): boolean {
   return extensions !== undefined && Object.hasOwn(extensions, key) && (value === undefined || extensions[key] === value)
 }
 
@@ -49,7 +52,7 @@ function matchesExtension({ extensions }: OperationNode, { key, value }: Extract
  */
 export const operationFilterTypes: ReadonlySet<Filter['type']> = new Set([...(Object.keys(operationMatchers) as Array<Filter['type']>), 'extension'])
 
-function matchesOperation(node: OperationNode, filter: Filter): boolean {
+function matchesNode(node: FilterFields, filter: Filter): boolean {
   if (filter.type === 'extension') return matchesExtension(node, filter)
   if (filter.type === 'schemaName') return false
   return operationMatchers[filter.type](node, filter.pattern)
@@ -73,13 +76,13 @@ function applyOverride<TOptions>(options: TOptions, match: Override<TOptions> | 
   ) as TOptions
 }
 
-function operationOptions<TOptions>(node: OperationNode, { options, exclude = [], include, override = [] }: ResolveOptionsContext<TOptions>): TOptions | null {
-  if (exclude.some((filter) => matchesOperation(node, filter))) return null
-  if (include && !include.some((filter) => matchesOperation(node, filter))) return null
+function nodeOptions<TOptions>(node: FilterFields, { options, exclude = [], include, override = [] }: ResolveOptionsContext<TOptions>): TOptions | null {
+  if (exclude.some((filter) => matchesNode(node, filter))) return null
+  if (include && !include.some((filter) => matchesNode(node, filter))) return null
 
   return applyOverride(
     options,
-    override.find((filter) => matchesOperation(node, filter)),
+    override.find((filter) => matchesNode(node, filter)),
   )
 }
 
@@ -95,9 +98,8 @@ function schemaOptions<TOptions>(node: SchemaNode, { options, exclude = [], incl
 }
 
 function computeOptions<TOptions>(node: Node, context: ResolveOptionsContext<TOptions>): TOptions | null {
-  if (node.kind === ast.node.kinds.operation) return operationOptions(node, context)
   if (node.kind === ast.node.kinds.schema) return schemaOptions(node, context)
-  return context.options
+  return nodeOptions(node, context)
 }
 
 /** Returns `null` for filtered nodes. */

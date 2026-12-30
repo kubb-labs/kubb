@@ -306,7 +306,7 @@ export class Resolver {
 
       if (source) lines.push(`* Source: ${source}`)
       if (title) lines.push(`* Title: ${title}`)
-      if (version) lines.push(`* OpenAPI spec version: ${version}`)
+      if (version) lines.push(`* Version: ${version}`)
     }
 
     return `${lines.join('\n')}\n*/\n`
