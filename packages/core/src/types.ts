@@ -1,7 +1,7 @@
 import type { PossiblePromise } from '@internals/utils'
 import type { FileNode, InputMeta } from '@kubb/ast'
 import type { Adapter } from './adapter.ts'
-import type { ProblemCode } from './diagnostics.ts'
+import type { DiagnosticDoc, ProblemCode } from './diagnostics.ts'
 import type { ImportExtension } from './typescript/index.ts'
 import type { ExtractRegistryKey, Plugin } from './plugin.ts'
 
@@ -354,13 +354,21 @@ declare global {
      * declare global {
      *   namespace Kubb {
      *     interface DiagnosticRegistry {
-     *       KUBB_STUDIO_REFUSED: DiagnosticDoc
+     *       KUBB_MY_HOST_FAILED: DiagnosticDoc
      *     }
      *   }
      * }
      * ```
      */
-    interface DiagnosticRegistry {}
+    interface DiagnosticRegistry {
+      KUBB_STUDIO_BUILD_FAILED: DiagnosticDoc
+      KUBB_STUDIO_COMMAND_REFUSED: DiagnosticDoc
+      KUBB_STUDIO_INCOMPATIBLE: DiagnosticDoc
+      KUBB_STUDIO_NOT_PAIRED: DiagnosticDoc
+      KUBB_STUDIO_PROTOCOL: DiagnosticDoc
+      KUBB_STUDIO_REFUSED: DiagnosticDoc
+      KUBB_STUDIO_WORKER_FAILED: DiagnosticDoc
+    }
 
     /**
      * Registry of hook names to their listener argument tuples.

@@ -6,6 +6,7 @@ import { ofetch } from 'ofetch'
 import { withoutExec } from './generations.ts'
 import { type BuildInput, type BuildResult, RunnerMessage, RunnerPermission, type RunnerPermissions } from './protocol.ts'
 import type { Session } from './session.ts'
+import { studioDiagnosticCode } from './studioDiagnostics.ts'
 
 const EXCHANGE_TIMEOUT_MS = 30_000
 const MAX_MESSAGE_LENGTH = 200
@@ -58,7 +59,7 @@ async function exchangeIdToken({ studioUrl, idToken, signal }: { studioUrl: stri
   if (!ok || typeof _data?.token !== 'string') {
     const reason = typeof _data?.message === 'string' ? stripVTControlCharacters(_data.message).slice(0, MAX_MESSAGE_LENGTH) : ''
     throw new Diagnostics.Error({
-      code: 'KUBB_STUDIO_REFUSED',
+      code: studioDiagnosticCode.refused,
       severity: 'error',
       message: `Kubb Studio did not give the build a CI key (status ${status})${reason ? `: ${reason}` : ''}`,
       help: 'Start the build again from Studio.',
