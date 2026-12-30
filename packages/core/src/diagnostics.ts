@@ -65,15 +65,14 @@ export type DiagnosticLocation =
  * What a diagnostic carries.
  * - `problem` is a build issue shown to the user, and the only kind rendered as a problem.
  * - `performance` records a plugin's elapsed time.
- * - `update` is a version notice.
  */
-export type DiagnosticKind = 'problem' | 'performance' | 'update'
+export type DiagnosticKind = 'problem' | 'performance'
 
 /**
  * Codes that describe a build problem: every {@link DiagnosticCode} except the
- * `performance` and `updateAvailable` codes, which ride on their own variants.
+ * `performance` code, which rides on its own variant.
  */
-export type ProblemCode = Exclude<DiagnosticCode, typeof diagnosticCode.performance | typeof diagnosticCode.updateAvailable>
+export type ProblemCode = Exclude<DiagnosticCode, typeof diagnosticCode.performance>
 
 /**
  * A build problem collected during a run, gathered into the result instead of
@@ -127,30 +126,11 @@ export type PerformanceDiagnostic = {
 }
 
 /**
- * A notice that a newer Kubb version is available on npm, built with {@link Diagnostics.update}.
- * It renders like any info diagnostic.
- */
-export type UpdateDiagnostic = {
-  kind: 'update'
-  code: typeof diagnosticCode.updateAvailable
-  severity: 'info'
-  message: string
-  /**
-   * The running Kubb version.
-   */
-  currentVersion: string
-  /**
-   * The newest version published on npm.
-   */
-  latestVersion: string
-}
-
-/**
  * A structured record collected during a build, discriminated on `kind`: a
- * {@link ProblemDiagnostic} for an issue, a {@link PerformanceDiagnostic} for a per-plugin
- * timing, or an {@link UpdateDiagnostic} for a version notice.
+ * {@link ProblemDiagnostic} for an issue, or a {@link PerformanceDiagnostic} for a per-plugin
+ * timing.
  */
-export type Diagnostic = ProblemDiagnostic | PerformanceDiagnostic | UpdateDiagnostic
+export type Diagnostic = ProblemDiagnostic | PerformanceDiagnostic
 
 /**
  * Builds a type guard that narrows a {@link Diagnostic} to the variant for `kind`. A diagnostic
@@ -182,18 +162,6 @@ const isProblem = isKind<ProblemDiagnostic>('problem')
  */
 const isPerformance = isKind<PerformanceDiagnostic>('performance')
 
-/**
- * Returns `true` when the diagnostic is a version-update {@link UpdateDiagnostic}.
- *
- * @example
- * ```ts
- * if (isUpdate(diagnostic)) {
- *   console.log(diagnostic.latestVersion)
- * }
- * ```
- */
-const isUpdate = isKind<UpdateDiagnostic>('update')
-
 const failedCode = {
   plugin: diagnosticCode.pluginFailed,
   adapter: diagnosticCode.adapterFailed,
@@ -203,11 +171,8 @@ const reporterKey = Symbol.for('kubb.diagnostics.reporter')
 
 type ReporterHost = typeof globalThis & { [reporterKey]?: AsyncLocalStorage<(diagnostic: Diagnostic) => void> }
 
-function toEventData({ diagnostic, position }: { diagnostic: Diagnostic; position?: DiagnosticPosition }): KubbEventPayloads['kubb:diagnostic'] {
-  const { code, message, severity } = diagnostic
-  if (!isProblem(diagnostic)) return { code, message, severity }
-
-  const { location, help, plugin, issues } = diagnostic
+function toEventData({ problem, position }: { problem: ProblemDiagnostic; position?: DiagnosticPosition }): KubbEventPayloads['kubb:diagnostic'] {
+  const { code, message, severity, location, help, plugin, issues } = problem
   return { code, message, severity, location, help, plugin, issues, position, docsUrl: code === diagnosticCode.unknown ? undefined : docsUrl(code) }
 }
 
@@ -284,11 +249,6 @@ export class Diagnostics {
   static isProblem = isProblem
 
   /**
-   * Type guard for a version-update {@link UpdateDiagnostic}.
-   */
-  static isUpdate = isUpdate
-
-  /**
    * Type guard for a per-plugin {@link PerformanceDiagnostic}.
    */
   static isPerformance = isPerformance
@@ -332,16 +292,16 @@ export class Diagnostics {
   }
 
   /**
-   * Sends a diagnostic, or any thrown value, as a `kubb:diagnostic` of `run`, so a reader shows it right away.
+   * Sends a problem, or any thrown value, as a `kubb:diagnostic` of `run`, so a reader shows it right away.
    * A thrown value without a code gets `KUBB_UNKNOWN`. To collect a diagnostic into the build result from deep in a
    * run, use {@link Diagnostics.report} instead.
    */
-  static emit(run: Run | undefined, value: ProblemDiagnostic | UpdateDiagnostic | unknown, { position }: { position?: DiagnosticPosition } = {}): void {
+  static emit(run: Run | undefined, value: ProblemDiagnostic | unknown, { position }: { position?: DiagnosticPosition } = {}): void {
     if (!run) return
 
     const thrown = value instanceof Error || typeof (value as Diagnostic | undefined)?.code !== 'string'
-    const diagnostic = thrown ? fromThrown(value) : (value as ProblemDiagnostic | UpdateDiagnostic)
-    run.emit({ type: eventName.diagnostic, data: toEventData({ diagnostic, position }) }, diagnostic)
+    const problem = thrown ? fromThrown(value) : (value as ProblemDiagnostic)
+    run.emit({ type: eventName.diagnostic, data: toEventData({ problem, position }) }, problem)
   }
 
   /**
@@ -415,20 +375,6 @@ export class Diagnostics {
   }
 
   /**
-   * Builds the version-update notice shown when a newer Kubb is published on npm.
-   */
-  static update({ currentVersion, latestVersion }: { currentVersion: string; latestVersion: string }): UpdateDiagnostic {
-    return {
-      kind: 'update',
-      code: diagnosticCode.updateAvailable,
-      severity: 'info',
-      message: `Update available: v${currentVersion} → v${latestVersion}. Update the \`kubb\` package, then run \`kubb update\`.`,
-      currentVersion,
-      latestVersion,
-    }
-  }
-
-  /**
    * True when any diagnostic is an error, the severity that fails a build. Non-error
    * diagnostics are ignored.
    */
@@ -445,8 +391,8 @@ export class Diagnostics {
   }
 
   /**
-   * Counts `problem` diagnostics by severity for the run summary. `performance` and
-   * `update` diagnostics are ignored.
+   * Counts `problem` diagnostics by severity for the run summary. `performance`
+   * diagnostics are ignored.
    */
   static count(diagnostics: ReadonlyArray<Diagnostic>): { errors: number; warnings: number; infos: number } {
     const counts = { errors: 0, warnings: 0, infos: 0 }

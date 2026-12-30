@@ -2,14 +2,14 @@ import { randomUUID } from 'node:crypto'
 import path from 'node:path'
 import { stripVTControlCharacters } from 'node:util'
 import { createEventQueue, createRootPattern, isRecord, redactUrls } from '@internals/utils'
-import type { Diagnostic } from './diagnostics.ts'
+import type { Diagnostic, ProblemDiagnostic } from './diagnostics.ts'
 import { eventName, isLossy, type KubbEvent, type KubbEventInput } from './kubbEvents.ts'
 import type { FinishedCommand } from './output/runCommand.ts'
 import type { Config } from './types.ts'
 
 export type EventSources = {
   'kubb:run:start': Config
-  'kubb:diagnostic': Diagnostic
+  'kubb:diagnostic': ProblemDiagnostic
   'kubb:action:done': FinishedCommand
   'kubb:run:done': { config: Config; diagnostics: Array<Diagnostic> }
 }

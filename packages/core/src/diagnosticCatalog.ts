@@ -321,12 +321,6 @@ const diagnosticCatalog = {
     cause: 'Not a failure. Records the time a plugin spent in its visitor and its `finalize`.',
     fix: 'No action. This is an informational metric.',
   },
-  updateAvailable: {
-    code: 'KUBB_UPDATE_AVAILABLE',
-    title: 'Update available',
-    cause: 'A newer Kubb version is published on npm than the one running.',
-    fix: 'Update the `kubb` package with your package manager, then run `kubb update` for the extensions.',
-  },
 } as const satisfies Record<string, DiagnosticDoc & { code: `KUBB_${string}` }>
 
 /**

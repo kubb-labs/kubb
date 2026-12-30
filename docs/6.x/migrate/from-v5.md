@@ -240,6 +240,7 @@ These exports of `@kubb/core` and `kubb/kit` are removed, with nothing in their 
 - Unlike `build()` and `safeBuild()`, `generate()` runs `output.format`, `output.lint`, and `output.postGenerate`, unless `output.write` is `false`.
 - A setup failure, such as a plugin that needs a newer Kubb, is now an error diagnostic of the run, like any other.
 - `@kubb/core` no longer exports `printSummary`, `logLevel`, `formatFileRow`, `kubbStorage`, `resolveKubbDir`, `findDeclarations`, and `createFileInliner`. Only Kubb's own CLI, Studio, and `unplugin-kubb` used them.
+- `Diagnostics.update()`, `Diagnostics.isUpdate()`, the `UpdateDiagnostic` type, and the code `KUBB_UPDATE_AVAILABLE` are removed. The CLI prints the update notice itself.
 - [`Kubb.generate(configs)`](/docs/6.x/reference/kit/engine#kubb-generate) still yields one result per config and does not throw for a failed config.
 
 ## Hooks {#hooks}

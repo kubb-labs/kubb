@@ -143,7 +143,7 @@ const CI_VARIABLES = [
 describe('update notice', () => {
   afterEach(() => rmSync(join(kubbHome, 'cache'), { recursive: true, force: true }))
 
-  it('prints the notice from a fresh stored check without asking the registry', async () => {
+  it('prints the notice from a fresh stored check without asking the registry, and never in plain output', async () => {
     for (const name of CI_VARIABLES) vi.stubEnv(name, '')
     mkdirSync(join(kubbHome, 'cache'), { recursive: true })
     writeFileSync(join(kubbHome, 'cache', 'update-check.json'), JSON.stringify({ version: '99.0.0', checkedAt: Date.now() }))
@@ -152,6 +152,7 @@ describe('update notice', () => {
 
     expect(lines.some((line) => line.includes('v99.0.0'))).toBe(true)
     expect(lines.fetchCalls).toBe(0)
+    expect((await bootstrap()).some((line) => line.includes('v99.0.0'))).toBe(false)
   })
 })
 
