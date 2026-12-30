@@ -1,3 +1,4 @@
+import './global.ts'
 export { DiagnosticError, Diagnostics } from './diagnostics.ts'
 export type { DiagnosticFormatOptions, DiagnosticPosition, SerializedDiagnostic } from './formatDiagnostic.ts'
 export { camelCase, pascalCase } from '@internals/utils'

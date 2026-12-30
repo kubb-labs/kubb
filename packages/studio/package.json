@@ -40,11 +40,6 @@
     "!/**/__snapshots__/**"
   ],
   "type": "module",
-  "sideEffects": [
-    "./src/runnerEvents.ts",
-    "./src/studioDiagnostics.ts",
-    "./dist/studioDiagnostics-*.js"
-  ],
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "typesVersions": {

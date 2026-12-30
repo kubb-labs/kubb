@@ -1,4 +1,4 @@
-import { type DiagnosticCodes, type DiagnosticDoc, Diagnostics } from '@kubb/core'
+import { type DiagnosticDoc, Diagnostics } from '@kubb/core'
 
 /**
  * The codes of Kubb Studio errors with their title, cause, and fix. Loading `@kubb/studio` adds them to
@@ -52,9 +52,3 @@ export const studioDiagnostics = {
 } as const satisfies Record<string, DiagnosticDoc & { code: `KUBB_STUDIO_${string}` }>
 
 Diagnostics.register(studioDiagnostics)
-
-declare global {
-  namespace Kubb {
-    interface DiagnosticRegistry extends DiagnosticCodes<typeof studioDiagnostics> {}
-  }
-}
