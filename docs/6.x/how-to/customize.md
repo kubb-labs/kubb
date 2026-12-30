@@ -22,7 +22,7 @@ Change what a plugin generates without forking it, in one of three ways:
 Macros run before the resolver, so when a macro renames a node, the generated names, paths, and files follow.
 
 > [!TIP]
-> An override gets its context as `this` and as its second argument. In an arrow function, read the second argument and assert it with `!`, since it is typed as optional: `(node, ctx) => ctx!.base(node)`.
+> Write an override as a regular function to read its context from `this`. A macro callback and a printer handler also get the context as their second argument, so an arrow function works there. In a printer handler, assert it with `!`, since it is typed as optional: `(node, ctx) => ctx!.base(node)`.
 
 ## Rename symbols and files {#resolvers}
 
@@ -36,7 +36,7 @@ A resolver names every symbol and file a plugin writes. Pass only the methods yo
 | `query.keyName(node)`               | A query key, such as `getPetByIdQueryKey`      | `@kubb/plugin-react-query`, `@kubb/plugin-vue-query`, `@kubb/plugin-swr`            |
 | `response.status(node, statusCode)` | A response name, such as `GetPetByIdStatus200` | `@kubb/plugin-ts`, `@kubb/plugin-zod`, `@kubb/plugin-valibot`, `@kubb/plugin-faker` |
 
-Each plugin's options page lists its own namespaces. [Resolver overrides](/docs/6.x/reference/kit/resolvers#resolver-overrides) has the signatures, and [`resolver`](/docs/6.x/reference/plugin-options#resolver) the shared members.
+`@kubb/plugin-redoc` and `@kubb/plugin-barrel` have no `resolver` option. Each plugin's options page lists its own namespaces. [Resolver overrides](/docs/6.x/reference/kit/resolvers#resolver-overrides) has the signatures, and [`resolver`](/docs/6.x/reference/plugin-options#resolver) the shared members.
 
 ::code-group
 
@@ -150,7 +150,6 @@ import { ast, defineMacro } from 'kubb/kit'
 
 export function macroRenameSchema({ from, to }: { from: string; to: string }) {
   return defineMacro({
-    // Kubb skips an unchanged build, and only sees new arguments through the name.
     name: `rename-schema-${from}-${to}`,
     schema(node) {
       const refNode = ast.schema.narrow(node, 'ref')
@@ -201,7 +200,9 @@ export const macroOperationIdCasing = defineMacro({
 
 Register it on the adapter, so every plugin uses the same names. Named enums inside an operation keep the lowercased name, because the adapter names them before macros run.
 
-The macro skips a path whose parameters [`pathParamsCasing`](/extensions/kubb-labs/adapter-oas/options#pathparamscasing) renamed. Paths such as `/fooBar` and `/foo-bar` get the same name without a warning. It also rewrites an `operationId` you declared, when that equals the lowercased one.
+- The macro skips a path whose parameters [`pathParamsCasing`](/extensions/kubb-labs/adapter-oas/options#pathparamscasing) renamed.
+- Paths such as `/fooBar` and `/foo-bar` get the same name without a warning. Kubb writes both operations to one file and numbers the second one, such as `getFooBar2`.
+- The macro also rewrites an `operationId` you declared, when that equals the lowercased one.
 
 ### Use the built-in macros
 
@@ -257,4 +258,4 @@ pluginZod({
 
 - A handler that prints a name from another file adds the import with [`this.import`](/docs/6.x/reference/kit/ast#printer-handlers-and-context).
 - In `@kubb/plugin-ts`, `this.transform(node)` and `this.base(node)` return strings, so `ts.factory` cannot take their output. Build the type as a string.
-- In `@kubb/plugin-zod`, `this.options.direction` is `'decode'` for response schemas and `'encode'` for request bodies and parameters. Type the handlers as `PrinterZodNodes` to read it. [Encode custom types](/extensions/kubb-labs/plugin-zod/guides/customization#encode-custom-types) shows an example.
+- In `@kubb/plugin-zod`, `this.options.direction` is `'decode'` for response schemas and `'encode'` for request bodies and parameters. When you define the handlers in their own variable, type it as `PrinterZodNodes` so `this` has types. [Encode custom types](/extensions/kubb-labs/plugin-zod/guides/customization#encode-custom-types) shows an example.

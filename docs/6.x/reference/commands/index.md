@@ -39,7 +39,8 @@ An id is `<owner>/<slug>`, such as `acme/plugin-graphql`. A bare `<slug>` means 
 
 ### Versions {#versions}
 
-An npm pin installs as `<package>@<version>`, a GitHub release pin as `github:<owner>/<repo>#<commit>`. `add` and `update` refuse extensions incompatible with the installed Kubb or Node.js.
+- An npm pin installs as `<package>@<version>`, a GitHub release pin as `github:<owner>/<repo>#<commit>`.
+- `add` refuses an extension that does not support the running Kubb or Node.js version. `update` skips it.
 
 ### Project files {#project-files}
 
@@ -77,9 +78,9 @@ An npm pin installs as `<package>@<version>`, a GitHub release pin as `github:<o
 
 | Code  | When                                                                                                                                                   |
 | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `0`   | Success.                                                                                                                                               |
+| `0`   | Success, or a prompt was canceled.                                                                                                                     |
 | `1`   | Failure.                                                                                                                                               |
 | `2`   | A flag, argument, or environment variable is missing or invalid. See [`KUBB_INVALID_ARGUMENT`](/docs/6.x/reference/diagnostics#kubb-invalid-argument). |
 | `3`   | `kubb add`, `kubb update`, or `kubb init` did its work, but a runtime library did not install.                                                         |
-| `130` | Ctrl+C or `SIGINT`.                                                                                                                                    |
+| `130` | Ctrl+C or `SIGINT`, except at a prompt, where Ctrl+C exits with `0`.                                                                                   |
 | `143` | `SIGTERM`.                                                                                                                                             |

@@ -24,9 +24,20 @@ Kubb passes the build to plugin code as `ctx`: the config, the other plugins and
 | Template `render`                                                          | The [template context](/docs/6.x/reference/kit/templates#templatecontext) |
 | The [printer factory](/docs/6.x/reference/kit/plugins#printer)             | The printer context                                                       |
 
-- The visit context holds `config`, `plugin`, `plugins`, `memo`, `requirePlugin`, `getResolver`, `upsertFile`, and the input's `schemas` and `operations`. A plugin has one per build.
+The visit context holds these members. A plugin has one per build:
+
+- The build: `config`, `root`, `adapter`, `signal`, and `memo`.
+- The input: `meta`, `schemas`, and `operations`.
+- The plugins: `plugin`, `plugins`, `getPlugin`, `requirePlugin`, and `getResolver`.
+- The files: `getFile`, `addFile`, `upsertFile`, and `dispatch`.
+- Diagnostics: `info`, `warn`, and `error`.
+
+The other two build on it, and [`TemplateContext`](/docs/6.x/reference/kit/templates#templatecontext) describes each member:
+
 - The printer context adds `resolver`, per-node `options`, and `from` to the visit context.
 - The template context adds `printer` and `file` to the printer context.
+
+In a config without an adapter, no template runs. `finalize` does, with `ctx.adapter` set to `null` and with empty `ctx.schemas` and `ctx.operations`.
 
 ## Shared helpers {#shared-helpers}
 
@@ -47,5 +58,7 @@ export function typeName({ ctx, node }: Options): string {
 A template is a plain object, so a test calls its `render` with a `ctx` that has the members the template reads:
 
 ```typescript [typeSchema.test.ts]
-const files = await typeSchema.render(node, ctx)
+const output = await typeSchema.render(node, ctx)
 ```
+
+The test gets what `render` returned: the `FileNode`s, or a JSX element. [`renderJsx`](/docs/6.x/reference/jsx#renderjsx) turns an element into `FileNode`s.

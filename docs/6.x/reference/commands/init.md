@@ -54,7 +54,7 @@ Kubb finds the package manager as in [Project files](/docs/6.x/reference/command
 | Which [plugins](/extensions/kind/plugins) to add | Registry plugins that support the Kubb and Node.js versions | `plugin-ts`                                 |
 | Output folder                                    | Any path                                                    | `./src/gen`                                 |
 
-The spec question shows the first spec's version and operation count.
+Before the questions, Kubb prints the first spec it found with its version and operation count, and how many more it found.
 
 ### Review the config
 

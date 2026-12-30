@@ -33,7 +33,7 @@ export default defineConfig({
 ```
 
 > [!WARNING]
-> With `clean: true`, Kubb removes `./src/gen` before it generates, so keep your own files elsewhere.
+> With `clean: true`, Kubb empties `./src/gen` before it writes, so keep your own files elsewhere.
 
 | Stack                                                                                                                 | `plugins`                                                                                                                                                        | Runtime libraries                   |
 | --------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
@@ -63,7 +63,7 @@ For the global `fetch`, replace `pluginAxios` with [`pluginFetch`](/extensions/k
 
 ## Format, lint, and run commands after generation
 
-`format` and `lint` take a tool name, or `'auto'` for the first one installed. Install the tools first, such as `npm install -D @biomejs/biome oxlint`. [`output.postGenerate`](/docs/6.x/reference/configuration#outputpostgenerate) then runs shell commands, here a `typecheck` script such as `"typecheck": "tsc --noEmit"`.
+`format` and `lint` take a tool name, or `'auto'` for the first one installed. Install the tools first, such as `npm install -D @biomejs/biome oxlint`. [`output.postGenerate`](/docs/6.x/reference/configuration#outputpostgenerate) then runs your own commands, here a `typecheck` script such as `"typecheck": "tsc --noEmit"`.
 
 ```typescript [kubb.config.ts]
 output: {
@@ -125,7 +125,7 @@ For a large spec, add [`group: { type: 'tag' }`](/docs/6.x/reference/plugin-opti
 
 ## Add barrel files {#barrel-files}
 
-A barrel is an `index.ts` that re-exports a folder. `defineConfig` registers [`@kubb/plugin-barrel`](/extensions/kubb-labs/plugin-barrel), which writes no root barrel and a `{ type: 'named' }` barrel in each plugin folder by default. This config turns on the root barrel, writes `export *` barrels in every TypeScript subfolder, and leaves the Zod files out:
+A barrel is an `index.ts` that re-exports a folder. `defineConfig` registers [`@kubb/plugin-barrel`](/extensions/kubb-labs/plugin-barrel), which writes no root barrel and a `{ type: 'named' }` barrel in each plugin folder by default. This config turns on the root barrel, writes `export *` barrels for the TypeScript folder and its subfolders, and leaves the Zod files out:
 
 ```typescript [kubb.config.ts]
 output: { path: './src/gen', barrel: { type: 'named' } },
@@ -136,7 +136,7 @@ plugins: [
 ```
 
 > [!IMPORTANT]
-> Your own `output` on a plugin replaces its default, barrel included, so set `barrel` in it or the plugin falls back to the root `output.barrel`. A plugin writes a barrel only when its `output.path` has no file extension.
+> Your own `output` on a plugin replaces its default, barrel included, so set `barrel` in it or the plugin falls back to the root `output.barrel`. A plugin that writes a single file, such as `types.ts`, gets no barrel.
 
 [`output.barrel`](/docs/6.x/reference/plugin-options#output-barrel) has each export style and the `nested` and `namespace` fields.
 
@@ -167,6 +167,7 @@ node --permission --allow-fs-read=. --allow-fs-write=. node_modules/kubb/bin/kub
 
 - In a monorepo, add `--allow-fs-read=<folder>` for the root folder that holds `node_modules`.
 - Add `--allow-child-process` when Kubb runs a formatter, a linter, `output.postGenerate`, or `git`. Those commands get no limits.
+- For a git input, also add `--allow-fs-read` and `--allow-fs-write` for the temporary folder, such as `--allow-fs-read=/tmp --allow-fs-write=/tmp`.
 - Node.js 24 does not limit the network. Node.js 26 blocks it, so add `--allow-net` for a URL input.
 - A `$ref` can still read a secret file inside the project, such as `.env`.
 - Kubb cannot read the setting of `kubb telemetry disable` here. Set [`KUBB_DISABLE_TELEMETRY=1`](/docs/6.x/reference/telemetry) to keep telemetry off.

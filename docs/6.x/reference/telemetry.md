@@ -45,7 +45,7 @@ A detached process sends the event, so the CLI exits without waiting. The reques
 | --------------- | -------------------------------------------------------------------------------- |
 | `kubb generate` | Per run, after every config or a failed config load. `--watch`: first build only |
 | `kubb validate` | When validation finishes or fails                                                |
-| `kubb studio`   | When the command finishes or fails                                               |
+| `kubb studio`   | When the command finishes or fails. `kubb studio list` sends none                |
 
 The first command on a machine prints a notice to stderr, except with `--json` or under an AI coding agent, which still send. Kubb stores that it printed the notice in `~/.kubb/telemetry.json` and stays quiet after. `--help`, `-h`, `--version`, `-v`, and `kubb telemetry` print no notice and send no event.
 
@@ -58,7 +58,7 @@ Each event is an [OpenTelemetry OTLP](https://opentelemetry.io/docs/languages/sd
 | `kubb.command`                                                              | The command, such as `"generate"`                                                                   |
 | `kubb.status`                                                               | `"success"` or `"failure"`                                                                          |
 | `process.runtime.name`                                                      | `"node"`, `"bun"`, or `"deno"`                                                                      |
-| `process.runtime.version`                                                   | The runtime major version, such as `"22"`                                                           |
+| `process.runtime.version`                                                   | The runtime major version, such as `"24"`                                                           |
 | `os.type`                                                                   | Such as `"linux"`, `"darwin"`, or `"windows"`                                                       |
 | `host.arch`                                                                 | The CPU architecture, such as `"amd64"` or `"arm64"`                                                |
 | `process.interactive`                                                       | Whether stdin is a terminal, usually a person typing                                                |
@@ -95,7 +95,7 @@ An event with a count above 1 takes its location, pointer, and error fields from
 The resource attributes are `service.name: "kubb"`, `service.version`, and `telemetry.sdk.language: "nodejs"`. The request headers are `Kubb-Telemetry-Version: 1` and `Kubb-Telemetry-Source: kubb-cli`.
 
 > [!WARNING]
-> `kubb.plugin_options` holds the options' shape. Booleans, numbers, and enum-like strings (one word of letters and digits, up to 32 characters, such as `asConst`) keep their value. Other values become their type name, so `output.path` becomes `"string"`, an array `"array"`, a function `"function"`, and an object nested four or more levels `"object"`. A string under a secret-like key, such as `token` or `apiKey`, is always `"string"`.
+> `kubb.plugin_options` holds the options' shape. Booleans, numbers, and enum-like strings (one word of letters and digits, up to 32 characters, such as `asConst`) keep their value. So does a one-word path or name, such as `output.path: 'types'`. Other values become their type name, so `./gen` becomes `"string"`, an array `"array"`, a function `"function"`, and an object nested four or more levels `"object"`. A string under a secret-like key, such as `token` or `apiKey`, is always `"string"`.
 
 > [!WARNING]
 > `kubb.diagnostic.location.pointer` keeps OpenAPI and JSON Schema keywords and numbers up to four digits. Other segments become `*`, and a file or URL becomes `<file>`. A schema named after a keyword, such as `default`, is kept.
@@ -108,6 +108,9 @@ The resource attributes are `service.name: "kubb"`, `service.version`, and `tele
 - Diagnostic and error messages, or stack traces
 - A user, machine, or project identifier
 
-Object keys in `kubb.plugin_options` are the exception: they are sent as written, such as file paths used as keys.
+Two values that you choose are sent as written:
 
-Telemetry reads no credential files. It reads `~/.kubb/telemetry.json` for the `kubb telemetry` setting. It checks whether `/.dockerenv` exists. It reads environment variables only to detect CI, the package manager, an AI agent, debug mode, and the opt-out. A `postGenerate` command is never sent, only the name of a known tool.
+- Plugin names, in `kubb.plugins` and `kubb.plugin_options`, including those of your own plugins.
+- Object keys and one-word strings in `kubb.plugin_options`, such as a file path used as a key.
+
+Telemetry reads no credential files. It reads `~/.kubb/telemetry.json`, or `telemetry.json` in `KUBB_HOME`, for the `kubb telemetry` setting. It checks whether `/.dockerenv` exists. It reads environment variables only to find that folder and to detect CI, the package manager, an AI agent, debug mode, and the opt-out. A `postGenerate` command is never sent, only the name of a known tool.

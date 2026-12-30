@@ -30,7 +30,7 @@ navigation:
 
 ## `meta` {#meta}
 
-`meta` holds the extension's identity. Kubb reads `name` and `compatibility` at runtime, and Studio, the registry, and kubb.dev read the rest.
+`meta` holds the extension's identity. Kubb reads the four fields below at runtime. Studio, the registry, and kubb.dev read the [manifest](/docs/6.x/reference/kit/manifest) instead.
 
 ```typescript [plugin-example.ts]
 meta: { name: 'plugin-example', version: '1.0.0', compatibility: { kubb: '>=6.0.0', node: '>=24.11' } },
@@ -43,11 +43,14 @@ meta: { name: 'plugin-example', version: '1.0.0', compatibility: { kubb: '>=6.0.
 | `compatibility` | `{ kubb?: string; node?: string }` | Semver ranges for `@kubb/core` and Node.js. See [Compatibility checks](#compatibility-checks). |
 | `issues`        | `string`                           | Issue tracker URL. Kubb prints it as the `report:` link when the extension crashes.            |
 
-`displayName`, `description`, `category`, `icon`, `media`, `tags`, and `docs` match the [manifest fields](/docs/6.x/reference/kit/manifest#fields). Import `version` from `package.json` and `compatibility` from `kubb-extension.json`, so each lives in one file, as [Import `compatibility` into `meta`](/docs/6.x/reference/kit/manifest#import-compatibility-into-meta) shows.
+`meta` also accepts `displayName`, `description`, `category`, `icon`, `media`, `tags`, and `docs`, which match the [manifest fields](/docs/6.x/reference/kit/manifest#fields). Import `version` from `package.json` and `compatibility` from `kubb-extension.json`, so each lives in one file, as [Import `compatibility` into `meta`](/docs/6.x/reference/kit/manifest#import-compatibility-into-meta) shows.
 
 ### Compatibility checks
 
-Before any plugin runs, Kubb checks each extension's `meta.compatibility` against the running `@kubb/core` and Node.js. A mismatch fails with [`KUBB_INCOMPATIBLE_EXTENSION`](/docs/6.x/reference/diagnostics#kubb-incompatible-extension). `kubb add` checks the ranges before it installs. Prereleases compare like releases, and a canary build (`0.0.0-canary-*`) skips the `kubb` range.
+Before any plugin runs, Kubb checks each extension's `meta.compatibility` against the running `@kubb/core` and Node.js. A mismatch fails with [`KUBB_INCOMPATIBLE_EXTENSION`](/docs/6.x/reference/diagnostics#kubb-incompatible-extension). `kubb add` checks the manifest's ranges before it installs.
+
+- A prerelease is lower than its release, so `>=6.0.0` rejects `6.0.0-beta.1`.
+- A canary build (`0.0.0-canary-*`) skips the `kubb` range.
 
 ## `dependencies` {#dependencies}
 

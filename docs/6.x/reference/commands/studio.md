@@ -13,7 +13,7 @@ navigation:
 
 # kubb studio
 
-`kubb studio` connects a project to [Kubb Studio](https://kubb.studio) as a runner and publishes builds. The CLI generates locally and sends Studio progress, file paths, and what the [permissions](#permissions) allow. See [Connect a project to Kubb Studio](https://kubb.studio/docs/runners/connect-a-project) for a walkthrough.
+`kubb studio` connects a project to [Kubb Studio](https://kubb.studio) as a runner and publishes builds. The CLI generates locally. It sends Studio the progress, the file paths, the plugins and options of your config, and what the [permissions](#permissions) allow. See [Connect a project to Kubb Studio](https://kubb.studio/docs/runners/connect-a-project) for a walkthrough.
 
 ```shell [Usage]
 kubb studio [action] [options]
@@ -37,7 +37,7 @@ Without an action, `kubb studio` runs `run`.
 
 ## Options
 
-`start`, `run`, and `pair` take the connection and permission flags. `build` and `push` take `--config`, `--url`, `--log-level`, and their own flags. The other actions take none.
+`start` and `run` take the connection and permission flags. `pair` uses only `--url`, `--no-open`, and `--log-level`. `build` and `push` take `--config`, `--url`, `--log-level`, and their own flags. The other actions take none.
 
 ### Connection
 
@@ -72,20 +72,20 @@ When the project has no pairing, `start` shows a pairing code and opens the appr
 
 ### Pair with a code {#pair-with-a-code}
 
-A runner that an MCP client starts pairs without a person approving it. The [`kubb_start_runner`](https://kubb.studio/docs/ai/claude#tools) MCP tool returns a one-time code and this command:
+A runner that an MCP client starts pairs without a person approving it. The [`kubb_start_runner`](https://kubb.studio/docs/integrations/mcp#tools) MCP tool returns a one-time code and this command:
 
 ```shell [Terminal]
 KUBB_STUDIO_PAIRING_CODE=kubb_pair_... npx kubb studio start --allow-write --allow-read --allow-read-input --allow-config-edit --allow-add --allow-remove --allow-update --allow-input-edit --no-open --url https://kubb.studio
 ```
 
-- `start` and `pair` read the code from `KUBB_STUDIO_PAIRING_CODE`, which keeps it out of the process list. The CLI never logs it.
+- `start`, `run`, and `pair` read the code from `KUBB_STUDIO_PAIRING_CODE`, which keeps it out of the process list. The CLI never logs it.
 - A code works once and lasts 5 minutes. The CLI never resends it, even after a refusal.
 - No browser opens and no prompt asks. Only flags grant permissions. `--allow-write` alone can generate. The rest let the MCP client read the output and edit `kubb.config.ts` and its extensions. An install or update runs the package manager, install scripts included.
 - The token lasts an hour. The CLI refreshes it at a random point between 70 and 85 percent of that time.
 - Pairing again from the same person, MCP client, and project folder gets the same runner and a new token.
 - Once the worker starts, the CLI prints the runner ID for `kubb_generate`.
 
-When Studio refuses the code, or later rejects the token, the CLI prints [`KUBB_STUDIO_REFUSED`](/docs/6.x/reference/diagnostics#kubb-studio-refused), forgets any token, and exits with code `1`:
+When Studio refuses the code, or later rejects the token, the CLI prints [`KUBB_STUDIO_REFUSED`](/docs/6.x/reference/diagnostics#kubb-studio-refused) and exits with code `1`. It also forgets a rejected token. A background worker writes the message to its log.
 
 | Studio answers                   | Why                                                          | Fix                                                  |
 | -------------------------------- | ------------------------------------------------------------ | ---------------------------------------------------- |
@@ -100,13 +100,13 @@ Run `start` and `stop` inside the project folder. `start` prints the worker log 
 - At `authentication required`, run `kubb studio pair`, then `kubb studio start`.
 - To change the URL or config, or add permissions, restart the worker with new flags. Flags only add: to remove a permission, run `kubb studio permissions`, then restart without its flag.
 - The worker listens on a loopback port derived from the project folder. When that port is taken, set [`KUBB_STUDIO_CONTROL_PORT`](/docs/6.x/reference/commands#environment-variables).
-- Studio can stop a runner from the runner page, the `kubb_stop_runner` MCP tool, or `POST /api/runners/{id}/stop`. The runner keeps its pairing. This needs Kubb 5.34.0 or later.
+- Studio can stop a runner from the runner page. The `kubb_stop_runner` MCP tool stops only a runner that the same MCP client paired. The runner keeps its pairing.
 
 `kubb studio list` shows one row per paired project, from any folder:
 
 ```text [Output]
-PROJECT          RUNNER    ORG   STUDIO                   WORKER     PID    UPTIME
-~/code/petstore  runner-1  acme  https://studio.kubb.dev  connected  48213  2h 14m
+PROJECT          RUNNER    ORG   STUDIO               WORKER     PID    UPTIME
+~/code/petstore  runner-1  acme  https://kubb.studio  connected  48213  2h 14m
 ```
 
 A `-` marks an unknown value, such as the folder of a project paired before Kubb 5.35.0 without saved permissions.
@@ -130,14 +130,14 @@ Studio names the package after the project. Tarballs over 50 MB are refused. The
 
 1. `--package-version`.
 2. `--bump`.
-3. `version` in the nearest `package.json` at or above the config's folder. A project with date versions ignores it. When that version exists, the build fails.
+3. `version` in the nearest `package.json` at or above the config's folder. A project with date versions ignores it. The build fails when that version exists or is not higher than the last release.
 4. A patch bump of the last release, or the next date version.
 
-A pull request build gets a prerelease such as `1.0.29-pr.42.186` instead. When Studio refuses the version, such as `--bump` with date versions, `build` exits with its message.
+A pull request build on GitHub Actions gets a prerelease such as `1.0.29-pr.42.186` instead, and ignores `--package-version` and `--bump`. On another provider, a merge or pull request build is a release unless you pass a prerelease to `--package-version`. When Studio refuses the version, such as `--bump` with date versions, `build` exits with its message.
 
 ### Build output {#build-output}
 
-`--json` prints `id`, `name`, `version`, `integrity`, `url`, `buildIdUrl`, `expiresAt`, and `runnerUrl`. `url` installs the latest release, or a pull request preview's own version, and `buildIdUrl` this build. Installing needs a separate `registry` API key.
+`--json` prints `id`, `name`, `version`, `integrity`, `url`, `buildIdUrl`, `expiresAt`, and `runnerUrl`. `url` installs the latest release, or a pull request preview's own version, and `buildIdUrl` this build. A preview, which is a pull request build or a prerelease, expires after seven days. A release never expires, so its `expiresAt` is `9999-12-31T00:00:00.000Z`. Installing needs a separate [npm token](https://kubb.studio/docs/integrations/tokens).
 
 | Optional field     | Holds                                                                                                                                                                                                                                        |
 | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -146,7 +146,7 @@ A pull request build gets a prerelease such as `1.0.29-pr.42.186` instead. When 
 | `changes`          | The comparison with the previous build on the same pull request or branch: the `base` build and the paths in `added`, `modified`, and `deleted`.                                                                                             |
 | `branchChanges`    | The same, against the latest build of the `--base-id` runner, or of the pull or merge request's base branch. `branch` names that runner. `baseFound` is `false` when it does not exist yet, and `true` when it has no build of this package. |
 
-A failed run prints `{ "status": "failed", "diagnostics": [...] }` with each diagnostic's `code`, `severity`, `message`, `location`, `help`, and `docsUrl`, and exits with `1`.
+A failed run prints `{ "status": "failed", "diagnostics": [...] }` and exits with `1`, or with `2` for a missing token or an invalid flag. Each diagnostic has a `code`, `severity`, and `message`, and can have a `title`, `cause`, `location`, `help`, and `docsUrl`. `push --json` prints a failure the same way.
 
 ### CI runner identity {#ci-runner-identity}
 
@@ -175,20 +175,21 @@ A failed run prints `{ "status": "failed", "diagnostics": [...] }` with each dia
 | `--json`            | `false`            | Prints `id`, `status`, `queuePosition`, and `runnerUrl` as one JSON object   |
 
 - `KUBB_TOKEN` must hold an organization `api` key with `runner:push`. A CI key does not work.
-- A CLI runner needs `--allow-input-edit`, and a Docker runner `KUBB_RUNNER_ALLOW_INPUT_EDIT=true`. A managed runner allows it already. Other runners fail with status 409, and an offline runner with 503.
-- Studio accepts only a file, not a URL or git repository.
+- A CLI runner needs `--allow-input-edit`, and a Docker runner `KUBB_RUNNER_ALLOW_INPUT_EDIT=true`. A managed runner allows it already. A runner that does not allow it fails with status 409, an unknown or MCP runner with 404, and an offline runner with 503.
+- Studio accepts only a file of up to 2 MB, not a URL or git repository.
 - `push` exits once the run is queued. A busy Docker or CLI runner saves the spec, and `push` retries the run for up to 5 minutes.
 
 ## Plugins in Studio {#plugins-in-studio}
 
 Studio builds its plugin list and option forms from [extension manifests](/docs/6.x/reference/kit/manifest). A third-party plugin needs no registry entry: install it, with a manifest that has `kind: "plugin"`, then reconnect.
 
-| Runner                            | Plugins it can run                                                                    |
-| --------------------------------- | ------------------------------------------------------------------------------------- |
-| `kubb studio` on a local machine  | `@kubb/plugin-*` packages, and installed packages whose manifest has `kind: "plugin"` |
-| Docker runner and browser sandbox | Only the packages in their image, with no runtime installs                            |
+| Runner                           | Plugins it can run                                                                    |
+| -------------------------------- | ------------------------------------------------------------------------------------- |
+| `kubb studio` on a local machine | `@kubb/plugin-*` packages, and installed packages whose manifest has `kind: "plugin"` |
+| Docker runner                    | The same, from its image or added in Studio with `KUBB_RUNNER_ALLOW_ADD=true`         |
+| Browser sandbox                  | The same, from its image or added in Studio                                           |
 
-The local runner refuses other packages before importing, and config edits follow the same rule. It calls the factory the manifest names in `export`. A registry plugin the runner cannot run shows as not installed, with a `kubb add <id>` hint.
+Every runner refuses other packages before importing, and config edits follow the same rule. It calls the factory the manifest names in `export`. A registry plugin the runner cannot run shows as not installed, with a `kubb add <id>` hint.
 
 ## Exit codes
 

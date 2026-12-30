@@ -1,7 +1,7 @@
 ---
 layout: doc
 title: Kubb architecture - Adapters, AST, plugins, and output
-description: Follow an API spec through Kubb's pipeline, from adapter to AST, plugins, printing, and writing, and see which extension point changes each stage.
+description: Follow an API spec through Kubb's pipeline, from adapter to AST, plugins, printing, and writing, and see which extension point to use.
 outline:
   - 2
   - 3
@@ -13,7 +13,7 @@ navigation:
 
 # Architecture
 
-Kubb runs your spec through one pipeline, and you can replace or extend each stage.
+Kubb runs your spec through one pipeline. You choose the adapter and the plugins, and Kubb prints and writes the files they emit.
 
 ::architecture-pipeline
 ::
@@ -57,8 +57,8 @@ A template turns AST nodes of one kind into files. `render` returns [JSX](/docs/
 
 | `kind`       | `render` runs                                          |
 | ------------ | ------------------------------------------------------ |
-| `Schema`     | Once per schema node                                   |
-| `Operation`  | Once per operation node                                |
+| `Schema`     | Once per schema of the spec that its filters keep      |
+| `Operation`  | Once per operation that its filters keep               |
 | `Operations` | Once per plugin, with every operation its filters keep |
 
 ### Resolvers {#resolvers}
@@ -76,11 +76,11 @@ A macro rewrites AST nodes before templates see them, for every plugin when set 
 
 1. The adapter parses the spec, and Kubb runs the adapter's macros on the result.
 2. Each plugin's `setup` runs once, in [plugin order](#dependencies).
-3. Kubb walks the AST once, schemas first, passing each node through every plugin's macros and `include`, `exclude`, and `override` filters.
+3. Kubb walks the AST once, schemas first. Each node goes through every plugin: its macros, its `include`, `exclude`, and `override` filters, then its `Schema` or `Operation` templates.
 4. Each plugin's `Operations` templates run.
 5. Each plugin's [`finalize`](/docs/6.x/reference/kit/plugins#finalize) adds its last files, such as barrels.
 6. Kubb prints every file and writes it.
-7. Format, lint, and `postGenerate` run when configured.
+7. Format, lint, and `postGenerate` run when configured, unless the build has an error.
 
 [Hooks and events](/docs/6.x/reference/kit/hooks) lists what Kubb sends and calls at each step.
 
@@ -90,7 +90,7 @@ Kubb runs plugins in their `plugins` order, and places each after its [dependenc
 
 ## Printing {#printing}
 
-Kubb prints TypeScript and TSX itself. A `.ts`, `.js`, `.tsx`, or `.jsx` file gets its banner, imports, exports, and source nodes printed in that order, and [`output.extension`](/docs/6.x/reference/configuration#outputextension) sets the extension on its relative imports. Kubb writes any other file, such as JSON or Markdown, as its sources joined.
+Kubb prints TypeScript and TSX itself. A `.ts`, `.js`, `.tsx`, or `.jsx` file gets its banner, imports, exports, source nodes, and footer printed in that order, and [`output.extension`](/docs/6.x/reference/configuration#outputextension) sets the extension on its relative imports. Kubb writes any other file, such as JSON or Markdown, as its sources joined.
 
 ::flow-diagram{preset="printing"}
 ::

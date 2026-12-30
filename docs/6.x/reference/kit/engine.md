@@ -56,15 +56,15 @@ if (!result.success) {
 
 | Member              | Type                                    | Description                                                                                             |
 | ------------------- | --------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| `.generate()`       | `(options?) => Promise<GenerateResult>` | Runs the build and the output passes, and sends their events.                                           |
+| `.generate()`       | `(options?) => Promise<GenerateResult>` | Runs the build and the output passes, and sends their events to the `run` option, when set.             |
 | `.hooks`, `.config` | `Hookable<KubbHooks>`, `Config`         | Read-only. The hook emitter (call `.hook(name, handler)` before `.generate()`) and the resolved config. |
 
 `.generate()` options:
 
-| Option          | Type       | Does                                                                                   |
-| --------------- | ---------- | -------------------------------------------------------------------------------------- |
-| `throwOnError`  | `boolean`  | `false` returns a failed run as `success: false` instead of throwing. Default: `true`. |
-| `processOutput` | `function` | Replaces the output passes.                                                            |
+| Option          | Type       | Does                                                                                                                                                                            |
+| --------------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `throwOnError`  | `boolean`  | `false` returns a failed run as `success: false` instead of throwing. Default: `true`.                                                                                          |
+| `processOutput` | `function` | Replaces the output passes. Gets `{ config, outputPath, signal, run }` and returns a promise of diagnostics. Not called after a failed build or when `output.write` is `false`. |
 
 `.generate()` fails with [`KUBB_INVALID_CONFIG`](/docs/6.x/reference/diagnostics#kubb-invalid-config) for a config without `output.path` or with an unknown `output.format` or `output.lint` tool. `assertValidConfig(config)` from `kubb/kit` runs the same check.
 
@@ -89,7 +89,7 @@ What `Kubb.generate` returns also has `events`, [what happens while it builds](/
 
 ## `Diagnostics` {#diagnostics}
 
-`Diagnostics` from `kubb/kit` creates and narrows build problems. A problem has a `code`, a `severity` (`error`, `warning`, or `info`), a `message`, and the `plugin` that produced it, and optionally a `location`, `help`, `issues` URL, and the thrown error as `cause`. [Diagnostics](/docs/6.x/reference/diagnostics) lists every code.
+`Diagnostics` from `kubb/kit` creates and narrows build problems. A problem has a `code`, a `severity` (`error`, `warning`, or `info`), and a `message`. It can also have the `plugin` that produced it, a `location`, `help`, an `issues` URL, and the thrown error as `cause`. [Diagnostics](/docs/6.x/reference/diagnostics) lists every code.
 
 | Member                                   | Does                                                                                                                                |
 | ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |

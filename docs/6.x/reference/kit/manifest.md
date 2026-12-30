@@ -30,7 +30,7 @@ navigation:
 
 ## Fields
 
-Readers ignore unknown keys at the top level, in an option and in a choice, and every URL must use HTTPS.
+Every URL must use HTTPS. Kubb and Studio ignore an unknown key at the top level, in an option, and in a choice. The registry accepts one only at the top level.
 
 ::field-group
 
@@ -109,7 +109,7 @@ Shown on the kubb.dev page.
 ### `dependencies`
 
 :::field{type="Array<string>"}
-Extensions that must be in the same config, such as `["plugin-ts"]`, checked by `kubb init` and listed on kubb.dev. At runtime, Kubb checks the plugin's own [`dependencies`](/docs/6.x/reference/kit/extensions#dependencies).
+Extensions that must be in the same config, such as `["plugin-ts"]`. `kubb init` reports a missing one, `kubb add` and Studio warn about it, and kubb.dev lists them. At runtime, Kubb checks the plugin's own [`dependencies`](/docs/6.x/reference/kit/extensions#dependencies).
 :::
 
 ### `optionalDependencies`
@@ -146,7 +146,11 @@ npm packages the generated code imports, with the semver range each supports, su
 ### `compatibility`
 
 :::field{type="{ kubb?: string; node?: string }"}
-Semver ranges for `@kubb/core` and Node.js. Any other key, such as a typo like `nodejs`, makes the manifest invalid. `kubb add` and `kubb update` check them before installing, and Kubb checks them at runtime through `meta.compatibility`, so [import them from the manifest](#import-compatibility-into-meta).
+Semver ranges for `@kubb/core` and Node.js. Any other key, such as a typo like `nodejs`, makes the manifest invalid.
+
+- `kubb add`, `init`, and `update` check the ranges before installing.
+- At runtime, Kubb checks `meta.compatibility` instead, so [import the ranges from the manifest](#import-compatibility-into-meta).
+
 :::
 
 ### `role`
@@ -180,7 +184,7 @@ Each entry is a Studio form field editing the value at `path` in the factory's o
 | `label`       | `string`                                                | Yes               | The field label.                                                                                       |
 | `type`        | `'select' \| 'boolean' \| 'text' \| 'number' \| 'list'` | Yes               | The field type.                                                                                        |
 | `description` | `string`                                                | No                | Help text below the field.                                                                             |
-| `default`     | any JSON value                                          | No                | Runtime default, shown when unset. Studio never writes a value equal to it.                            |
+| `default`     | any JSON value                                          | No                | Runtime default, shown when unset. Studio leaves out a plugin value equal to it, except in `output`.   |
 | `choices`     | `Array<{ label?: string; value: JSONValue }>`           | For `select`      | At least one. `null` leaves the option unset. A `default` must equal one.                              |
 | `trueValue`   | any JSON value                                          | No, for `boolean` | Written for `true`. Defaults to `true`.                                                                |
 | `falseValue`  | any JSON value                                          | No, for `boolean` | Written for `false`. Defaults to `false`.                                                              |

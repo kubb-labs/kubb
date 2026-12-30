@@ -63,6 +63,8 @@ export default defineConfig(({ watch }) => ({
 | `logLevel` | `'silent' \| 'info' \| 'verbose' \| undefined` | The current [`--log-level`](/docs/6.x/reference/commands/generate#options)                                                        |
 | `config`   | `string \| undefined`                          | The [`--config`](/docs/6.x/reference/commands/generate#options) value, or `undefined`                                             |
 
+A [build tool integration](/docs/6.x/integrations/build-tools) sets none of these fields, so `watch` is `undefined` in a dev server.
+
 ### Multiple configurations (array)
 
 An array, or a function that returns one, generates from several specs in one run, and [`shared`](#shared) generates their common schemas once. Kubb stops with `KUBB_INVALID_CONFIG` when the export, or what its function returns, is not a config object or a non-empty array.
@@ -102,7 +104,7 @@ export default defineConfig([
 ### `name`
 
 :::field{type="string"}
-The run heading before the input, such as `petStore ./petStore.yaml`. Default: none, shown as `kubb`.
+The run heading before the input, such as `petStore ./petStore.yaml`. CI and piped output show a `config: petStore` line instead. Default: none, shown as `kubb` in the heading.
 :::
 
 ### `input`
@@ -110,13 +112,13 @@ The run heading before the input, such as `petStore ./petStore.yaml`. Default: n
 :::field{type="string | Record<string, unknown>"}
 The spec to read. Required when an adapter is set, which `defineConfig` does by default. Default: none. Kubb detects the kind:
 
-| Value                                                                                       | Read as                                  |
-| ------------------------------------------------------------------------------------------- | ---------------------------------------- |
-| An object                                                                                   | A parsed spec                            |
-| A string starting with `{` or `[`, spanning lines, or opening with a YAML key                | Inline JSON or YAML                      |
-| A string starting with `git+`                                                               | A file in a git repository               |
-| A URL string                                                                                | A remote spec                            |
-| Any other string                                                                            | A file path, relative to [`root`](#root) |
+| Value                                                                         | Read as                                  |
+| ----------------------------------------------------------------------------- | ---------------------------------------- |
+| An object                                                                     | A parsed spec                            |
+| A string starting with `{` or `[`, spanning lines, or opening with a YAML key | Inline JSON or YAML                      |
+| A string starting with `git+`                                                 | A file in a git repository               |
+| A URL string                                                                  | A remote spec                            |
+| Any other string                                                              | A file path, relative to [`root`](#root) |
 
 A git input has the form `git+<repo>#<ref>:<path>`:
 
@@ -139,10 +141,10 @@ The folder for generated files, absolute or relative to `root`. Plugin output pa
 #### `output.clean`
 
 :::field{type="boolean"}
-Empties `output.path`, and the [`shared`](#shared) directory when set, before generating. Default: `false`.
+Empties `output.path`, and the [`shared`](#shared) directory when set, right before Kubb writes the new files. A run that cannot read the spec keeps the old files. Default: `false`.
 
 > [!WARNING]
-> Use `clean: true` only on a generated-code folder. Kubb stops with [`KUBB_CLEAN_ROOT`](/docs/6.x/reference/diagnostics#kubb-clean-root) when `output.path` is the project root or a parent of it.
+> Use `clean: true` only on a generated-code folder. Kubb stops with [`KUBB_CLEAN_ROOT`](/docs/6.x/reference/diagnostics#kubb-clean-root) when `output.path` or `shared.path` is the project root or a parent of it.
 :::
 
 #### `output.write`
@@ -197,7 +199,7 @@ The root `index.ts` at `output.path`, with the values of the plugin-level [`outp
 #### `output.defaultBanner`
 
 :::field{type="'simple' | 'full' | false"}
-The notice at the top of each generated file. A plugin's [`output.banner`](/docs/6.x/reference/plugin-options#output-banner) replaces it. Default: `'simple'`.
+The notice at the top of each generated file, except barrels and the runtime files in `.kubb/`. A plugin's [`output.banner`](/docs/6.x/reference/plugin-options#output-banner) replaces it. Default: `'simple'`.
 :::
 
 :::field{name="'simple'"}
@@ -245,7 +247,7 @@ When `animals.json` and `fruits.json` in the [array example](#multiple-configura
 ### `plugins`
 
 :::field{type="Array<Plugin>"}
-The plugins to run, in dependency order. A missing required dependency fails with [`KUBB_MISSING_DEPENDENCY`](/docs/6.x/reference/diagnostics#kubb-missing-dependency). See [Shared plugin options](/docs/6.x/reference/plugin-options). Default: `[]`, with `pluginBarrel()` appended when missing.
+The plugins to run, in any order, since Kubb runs a plugin after the ones it depends on. A missing required dependency fails with [`KUBB_MISSING_DEPENDENCY`](/docs/6.x/reference/diagnostics#kubb-missing-dependency). See [Shared plugin options](/docs/6.x/reference/plugin-options). Default: `[]`, with `pluginBarrel()` appended when missing.
 :::
 
 ### `adapter`

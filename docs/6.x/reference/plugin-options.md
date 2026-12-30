@@ -32,7 +32,7 @@ How the plugin lays out its files. Default: `'file'` when `output.path` has an e
 :::
 
 :::field{name="output.footer" type="string | ((meta: BannerMeta) => string)"}
-Text at the bottom of every generated file, with the same values as [`output.banner`](#output-banner). Pair `banner: '/* eslint-disable */'` with `footer: '/* eslint-enable */'` to scope a lint disable to each file. Default: none.
+Text at the bottom of the same files as [`output.banner`](#output-banner), with the same values. Pair `banner: '/* eslint-disable */'` with `footer: '/* eslint-enable */'` to scope a lint disable to each file. Default: none.
 :::
 
 ::
@@ -90,18 +90,19 @@ See [`@kubb/plugin-barrel` options](/extensions/kubb-labs/plugin-barrel/options)
 ::field-group
 
 :::field{type="string | ((meta: BannerMeta) => string)"}
-Text at the top of every generated file, barrels included, such as a license header or `'use server'`. A function returns each file's banner, or `''` for none. Default: the root [`output.defaultBanner`](/docs/6.x/reference/configuration#outputdefaultbanner).
+Text at the top of every file the plugin generates, its barrels included, such as a license header or `'use server'`. The root barrel and the runtime files in `.kubb/` do not get it. A function returns each file's banner, or `''` for none. Default: the root [`output.defaultBanner`](/docs/6.x/reference/configuration#outputdefaultbanner).
 :::
 
 ::
 
-`BannerMeta` holds the `InputMeta` fields, such as `title` and `version`, plus:
+`BannerMeta` has these fields:
 
-| Field      | Value                           |
-| ---------- | ------------------------------- |
-| `filePath` | The full output path            |
-| `baseName` | The file name, such as `pet.ts` |
-| `isBarrel` | `true` for an `index.ts` barrel |
+| Field                                        | Value                                          |
+| -------------------------------------------- | ---------------------------------------------- |
+| `title`, `description`, `version`, `baseURL` | The values from the spec. Not set on a barrel. |
+| `filePath`                                   | The full output path                           |
+| `baseName`                                   | The file name, such as `pet.ts`                |
+| `isBarrel`                                   | `true` for an `index.ts` barrel                |
 
 ```typescript
 banner: (meta) => (meta.isBarrel ? '' : "'use server'")
@@ -112,7 +113,7 @@ banner: (meta) => (meta.isBarrel ? '' : "'use server'")
 ::field-group
 
 :::field{type="{ type: 'tag' | 'path', name?: (context: { group: string }) => string }"}
-Puts each operation's files in a `{output.path}/{groupName}/` subfolder, such as `src/gen/types/pet/` for `group: { type: 'tag' }`. Default: no grouping.
+Puts each operation's files in a `{output.path}/{groupName}/` subfolder, such as `src/gen/clients/pet/` for `group: { type: 'tag' }` on `@kubb/plugin-axios`. Schema files are not grouped. Default: no grouping.
 :::
 
 :::field{name="group.type" type="'tag' | 'path'" required}
@@ -120,7 +121,11 @@ What sets each operation's group.
 :::
 
 :::field{name="group.name" type="(context: { group: string }) => string"}
-Turns the group value into the folder name, also the aggregation file suffix. ``({ group }) => `${group}Api` `` writes `petApi/`. Default: the value in camelCase, so `pet store` becomes `petStore`.
+Turns the group value into the folder name. Default: the tag or the first path segment in camelCase, so `pet store` becomes `petStore`.
+
+- For `'tag'`, `group` is the tag as the spec writes it. ``({ group }) => `${group}Api` `` writes `petApi/`.
+- For `'path'`, `group` is the full URL path, such as `/pet/{petId}`. ``({ group }) => `${group.split('/')[1]}Api` `` writes `petApi/`.
+- With the `sdk` option of a client plugin, the class file of each tag takes the folder name too, such as `petApi/petApi.ts`.
 :::
 
 ::
@@ -205,14 +210,18 @@ Gives matching operations or schemas other plugin options. Entries match as in [
 > `options` merges shallowly over the plugin options, so an object option such as `enum` replaces the plugin's value whole. Give it every field.
 
 ```typescript [kubb.config.ts]
-import { pluginTs } from '@kubb/plugin-ts'
+import { pluginAxios } from '@kubb/plugin-axios'
 
-pluginTs({
+pluginAxios({
   override: [{ type: 'tag', pattern: 'admin', options: { output: { path: 'admin' } } }],
 })
 ```
 
-`Override` is `Filter & { options }`, and `options` takes any plugin option except `override`. An `output` there without `mode` reads it from `output.path`.
+`Override` is `Filter & { options }`:
+
+- `options` takes the plugin options that can differ per operation or schema, such as `output` and `group`.
+- `include`, `exclude`, `resolver`, and `macros` apply to the whole plugin, so they do nothing in `options`.
+- An `output` without `mode` gets its mode from `output.path`.
 
 ## resolver {#resolver}
 
@@ -247,7 +256,9 @@ Rewrite AST nodes before the plugin prints them, without forking its templates. 
 
 ::
 
-Macros run in order, each on the previous output, after the [adapter's `macros`](/extensions/kubb-labs/adapter-oas/options#macros). `@kubb/plugin-fetch`, `@kubb/plugin-axios`, and `@kubb/plugin-client` run their built-in macros first. Filters match the rewritten node, so `include` can keep operations a macro tagged.
+- Macros run in order, each on the previous output, after the [adapter's `macros`](/extensions/kubb-labs/adapter-oas/options#macros). A macro with `enforce: 'pre'` runs before the others, and one with `enforce: 'post'` runs after them.
+- `@kubb/plugin-fetch`, `@kubb/plugin-axios`, `@kubb/plugin-ky`, and `@kubb/plugin-client` run their built-in macros first.
+- Filters match the rewritten node, so `include` can keep operations a macro tagged.
 
 See [Macros](/docs/6.x/how-to/customize#macros) for a walkthrough, and [`ast.macro`](/docs/6.x/reference/kit/ast#macros) for callbacks and built-in macros.
 
@@ -258,10 +269,11 @@ See [Macros](/docs/6.x/how-to/customize#macros) for a walkthrough, and [`ast.mac
 Schemas follow these rules when filters mix operation and `schemaName` entries:
 
 - Only `schemaName` entries filter schemas by name.
-- A `schemaName` entry in `include` also keeps every schema the matched schemas reference, directly or indirectly, so the imports resolve. Add a schema to `exclude` to leave it out.
-- A `schemaName` entry in `exclude` also drops the schemas only the excluded schemas reference.
+- A `schemaName` entry in `include` also keeps every schema the matched schemas reference, directly or indirectly, so the imports resolve.
+- A `schemaName` entry in `exclude` also drops the schemas only the excluded schemas reference. A file that uses an excluded schema still imports it, so exclude what uses it too.
 - A `schemaName` entry in `override` also applies to the schemas the matched schemas reference, unless they match an `override` entry themselves.
 - An `include` with operation entries and no `schemaName` entry keeps only the schemas those operations use.
+- An `include` with operation and `schemaName` entries keeps only the schemas the `schemaName` entries keep. Add an entry for each schema the operations use, or their imports do not resolve.
 - An `include` with only `schemaName` entries generates no operations.
 
 ### Group folders {#group-folders}
@@ -272,4 +284,4 @@ The resolver's `groupDir(group, value)` picks each file's folder. See [Built-in 
 | --------------------- | ------------------------------------------------------------------------------------------------ |
 | A custom `group.name` | What `group.name` returns. It wins over `type`.                                                  |
 | `type: 'tag'`         | The camelCased tag, inside the folders of its OpenAPI 3.2 `parent` tags, such as `animals/cats/` |
-| `type: 'path'`        | The first path segment                                                                           |
+| `type: 'path'`        | The first path segment in camelCase                                                              |

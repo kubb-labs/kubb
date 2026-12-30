@@ -54,7 +54,7 @@ Each event is plain JSON, so `JSON.stringify(event)` is all another process need
 | `kubb:run:start`     | `{ name }`                                                                       | Once per config, before setup.                                                                                                                                                                                                   |
 | `kubb:step:start`    | `{ step, total }`                                                                | When a step begins: `plugins`, `files`, `format`, `lint`, or `commands`, the `postGenerate` commands. `total` counts the plugins to run or the files to write.                                                                   |
 | `kubb:step:progress` | `{ step, completed, total, items, nodes }`                                       | While `plugins` walks the spec, with the visited `nodes`, and as `files` are written, with their paths in `items`.                                                                                                               |
-| `kubb:step:done`     | `{ step, title, input, adapter, nodeCounts, total, unchanged }`                  | When a step ends. `parse` sends no `kubb:step:start`. `total` and `unchanged` count the written files.                                                                                                                           |
+| `kubb:step:done`     | `{ step, title, input, adapter, nodeCounts, total, unchanged }`                  | When a step ends. `parse` sends no `kubb:step:start`. For `files`, `total` counts every file of the build, and `unchanged` those that already held the same content.                                                             |
 | `kubb:action:start`  | `{ id, kind, step, name, command, args }`                                        | Before a plugin or a command. `kind` is `plugin` or `command`.                                                                                                                                                                   |
 | `kubb:action:output` | `{ id, line }`                                                                   | For each output line of a command.                                                                                                                                                                                               |
 | `kubb:action:done`   | `{ id, kind, step, name, command, duration, status }`                            | After a plugin or a command. `duration` is its own time in milliseconds. A failed one adds `error` and the `exitCode` of a command.                                                                                              |
@@ -117,11 +117,11 @@ await kubb.generate()
 remove()
 ```
 
-| Hook                  | Payload               | Called                                                                                     |
-| --------------------- | --------------------- | ------------------------------------------------------------------------------------------ |
-| `kubb:plugins:start`  | `{ config, adapter }` | When the AST is ready, before the plugins run. Skipped when no adapter parsed input.       |
-| `kubb:plugins:done`   | `{ config, files }`   | After every plugin, before Kubb empties the output folder and writes.                      |
-| `kubb:file:processed` | `{ file }`            | After each file is printed, written or not. See [File hook payloads](#file-hook-payloads). |
+| Hook                  | Payload               | Called                                                                                                                  |
+| --------------------- | --------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `kubb:plugins:start`  | `{ config, adapter }` | When the AST is ready, after every plugin's `setup` and before any template runs. Skipped when no adapter parsed input. |
+| `kubb:plugins:done`   | `{ config, files }`   | After every plugin, before `output.clean` empties the output folder and Kubb writes.                                    |
+| `kubb:file:processed` | `{ file }`            | After a file is printed, and written when its content changed. See [File hook payloads](#file-hook-payloads).           |
 
 A listener reads the build and does not add to it. A listener that throws fails the build.
 
@@ -143,11 +143,14 @@ kubb:action:done     one per plugin, after every finalize
 kubb:step:done       plugins
   hook kubb:plugins:done
 kubb:step:start      files
-  hook kubb:file:processed, one per file
+  hook kubb:file:processed, one per printed file
 kubb:step:progress   files
 kubb:step:done       files
 kubb:diagnostic      one per problem of the build
 kubb:step:start      format, then lint, then commands
+kubb:action:start    one per command
+kubb:action:output   one per line the command prints
+kubb:action:done     one per command
 kubb:step:done       each after its own commands
 kubb:run:done
 ```
@@ -172,4 +175,4 @@ Kubb walks the input once, schemas before operations. A plugin's [templates](/do
 | `file`                      | The `FileNode`.                                                                 |
 | `file.text`                 | The printed text, before Kubb trims it for the file and before any output pass. |
 
-`kubb:file:processed` fires for every printed file, including a file Kubb does not write: an unchanged file, or any file when [`output.write`](/docs/6.x/reference/configuration#outputwrite) is `false`.
+Kubb calls `kubb:file:processed` for every file with text, also for one it does not write: an unchanged file, or any file when [`output.write`](/docs/6.x/reference/configuration#outputwrite) is `false`. A file that prints as empty text gets no call.

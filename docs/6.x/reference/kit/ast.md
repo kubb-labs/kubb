@@ -37,17 +37,17 @@ flowchart TD
 
 A template returns `FileNode`s, a second tree with `sources`, `imports`, and `exports`. Each `SourceNode` holds code nodes: `Text`, `Const`, `Type`, `Function`, `ArrowFunction`, `Jsx`, and `Break`.
 
-Input, operation, schema, parameter, request body, response, and content nodes keep vendor extensions (`x-*` keys) in `extensions`.
+Operation, schema, parameter, request body, response, and content nodes keep vendor extensions (`x-*` keys) in `extensions`. The `InputNode` keeps those of the document root in `meta.extensions`.
 
 ### Schema types
 
 A `SchemaNode` narrows by its `type`. `ast.schema.types` lists every value.
 
-| Family     | Types                                                                                         | Notes                                                                              |
-| ---------- | --------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| Structural | `object`, `array`, `tuple`, `union`, `intersection`, `enum`, `not`                            |                                                                                    |
-| Scalar     | `string`, `number`, `integer`, `bigint`, `boolean`, `null`, `any`, `unknown`, `void`, `never` | `integer` prints as `number`.                                                      |
-| Special    | `ref`, `date`, `datetime`, `time`, `uuid`, `email`, `url`, `ipv4`, `ipv6`, `blob`             | `blob` is binary data, with `contentMediaType` and `contentEncoding` in `content`. |
+| Family     | Types                                                                                         | Notes                                                                          |
+| ---------- | --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| Structural | `object`, `array`, `tuple`, `union`, `intersection`, `enum`, `not`                            |                                                                                |
+| Scalar     | `string`, `number`, `integer`, `bigint`, `boolean`, `null`, `any`, `unknown`, `void`, `never` | `integer` prints as `number` in TypeScript.                                    |
+| Special    | `ref`, `date`, `datetime`, `time`, `uuid`, `email`, `url`, `ipv4`, `ipv6`, `blob`             | `blob` is binary data. Its `content` holds the `mediaType` and the `encoding`. |
 
 ## `ast.factory` {#factory-functions}
 
@@ -159,6 +159,14 @@ const dateSchema = ast.schema.find(root, { follow: ['ref'], predicate: (schema) 
 ```typescript [ref.ts]
 import { ast } from 'kubb/kit'
 
+const petRef = ast.factory.createSchema({
+  type: 'ref',
+  name: 'Pet',
+  ref: '#/components/schemas/Pet',
+  description: 'The owner pet',
+  schema: ast.factory.createSchema({ type: 'object', name: 'Pet', properties: [] }),
+})
+
 ast.ref.isAlias(petRef) // false, the ref adds a description
 ast.ref.mergeSchema(petRef).description // 'The owner pet', from the ref
 ```
@@ -167,12 +175,12 @@ ast.ref.mergeSchema(petRef).description // 'The owner pet', from the ref
 
 `ast.graph` finds unused schemas to drop and circular ones to wrap in a lazy getter.
 
-| Helper                       | Returns                                                                                                                |
-| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `ast.graph.getRefNames`      | Every schema name a node refers to, at any depth                                                                       |
-| `ast.graph.getImportedNames` | The names a schema references. `{ checks: true }` adds refs inside `conditionals`, `contains`, and `content`.          |
-| `ast.graph.getUsedNames`     | The schema names operations reach, also through other schemas                                                          |
-| `ast.graph.getCircularNames` | The schemas in a circular chain                                                                                        |
+| Helper                       | Returns                                                                                                                                      |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ast.graph.getRefNames`      | Every schema name a node refers to, at any depth                                                                                             |
+| `ast.graph.getImportedNames` | The names a schema references with a `$ref` pointer in `ref`. `{ checks: true }` adds refs inside `conditionals`, `contains`, and `content`. |
+| `ast.graph.getUsedNames`     | The schema names operations reach, also through other schemas                                                                                |
+| `ast.graph.getCircularNames` | The schemas in a circular chain                                                                                                              |
 
 ## `ast.file` {#ast-file}
 
@@ -185,11 +193,11 @@ ast.ref.mergeSchema(petRef).description // 'The owner pet', from the ref
 
 ## `ast.mediaType` and `ast.http` {#ast-media-type}
 
-| Helper                  | Returns                                                                                |
-| ----------------------- | -------------------------------------------------------------------------------------- |
-| `ast.mediaType.getBase` | The lowercase media type without parameters, from a media type string or content entry |
-| `ast.mediaType.isJson`  | Whether it is `application/json`, `text/json`, or `+json`                              |
-| `ast.http.isOperation`  | Whether an operation is HTTP, narrowing it to have `method` and `path`                 |
+| Helper                  | Returns                                                                                                                         |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `ast.mediaType.getBase` | The lowercase media type without parameters, from a media type string or content entry                                          |
+| `ast.mediaType.isJson`  | Whether it is `application/json`, `text/json`, or `+json`                                                                       |
+| `ast.http.isOperation`  | Whether an operation has a `method` and a `path`. In Kubb 6 every one does, so only a plugin that also supports Kubb 5 needs it |
 
 ## Printers {#printers}
 
@@ -218,7 +226,7 @@ A handler, and the root `print` override, gets the context as `this` and as an o
 | `this.parent`                    | The schema whose handler called `this.transform`, `undefined` at the root |
 | `this.import(node)`              | Declares an import, as an `ast.factory.createImport()` node               |
 
-Options passed to `this.transform` or `this.base` apply over `this.options` to that child only.
+Options passed to `this.transform` or `this.base` apply over `this.options` for that child and everything nested in it, not for its siblings.
 
 The handler that prints a name from another file also imports it. Take `from` of the [printer factory](/docs/6.x/reference/kit/plugins#printer) as an option, and pass each `name.import` to `this.import`. This works for the plugin's own schemas and for another plugin's names. The printer then needs no `resolver` option, and a test passes its own `from`.
 
@@ -235,5 +243,7 @@ A `cache` passed to `ast.schema.find` reuses answers across schemas. Keep one pe
 import { ast } from 'kubb/kit'
 
 const dateCache = new WeakMap<ast.SchemaNode, ast.SchemaNode | null>()
+const schema = ast.factory.createSchema({ type: 'array', items: [ast.factory.createSchema({ type: 'date', representation: 'string' })] })
+
 ast.schema.find(schema, { follow: ['ref'], cache: dateCache, predicate: (node) => node.type === 'date' })
 ```

@@ -15,7 +15,7 @@ To learn with a sample spec first, follow [Generate your first client](/docs/6.x
 
 ## Prerequisites
 
-- [Node.js](https://nodejs.org/) 24.11 or later, or 26. Node.js 25 is not supported.
+- [Node.js](https://nodejs.org/) 24.11 or later, or 26 and later. Node.js 25 is not supported.
 - TypeScript 5 or later, including TypeScript 7, to type-check the generated code.
 
 > [!IMPORTANT]
@@ -94,8 +94,8 @@ Run `npx kubb generate` or `pnpm exec kubb generate`. Kubb writes to `output.pat
 
 Manage [registry](/extensions) extensions once `kubb.config.ts` exists:
 
-| Command                                                         | What it does                                                             |
-| --------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| [`kubb add plugin-zod`](/docs/6.x/reference/commands/add)       | Installs the plugin at its pinned version and adds it to the config      |
-| [`kubb update`](/docs/6.x/reference/commands/update)            | Moves extensions to pinned versions, regenerates, and summarizes changes |
-| [`kubb remove plugin-zod`](/docs/6.x/reference/commands/remove) | Removes and uninstalls the plugin                                        |
+| Command                                                         | What it does                                                                 |
+| --------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| [`kubb add plugin-zod`](/docs/6.x/reference/commands/add)       | Installs the plugin at its pinned version and adds it to the config          |
+| [`kubb update`](/docs/6.x/reference/commands/update)            | Moves extensions to their pinned versions. Run `npx kubb generate` afterward |
+| [`kubb remove plugin-zod`](/docs/6.x/reference/commands/remove) | Removes and uninstalls the plugin                                            |

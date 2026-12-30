@@ -48,22 +48,25 @@ Before it asks, the CLI previews the required plugins, the packages, the missing
 
 ```text [Output]
 ◇  Plugin plugin-mcp v5.9.5 · Generates a Model Context Protocol server from your OpenAPI spe…
-│  Needs     plugin-zod + adding
-│  Installs  @kubb/plugin-zod@5.13.5  @kubb/plugin-mcp@5.9.5
-│  Runtime   zod@^4.2.0  @modelcontextprotocol/server@^2.0.0
+│
+│  Needs     plugin-ts ✓ installed  plugin-zod missing
+│  Installs  @kubb/plugin-mcp@5.9.5
+│  Runtime   @modelcontextprotocol/server@^2.0.0  zod@^4.2.0
 │  Config    kubb.config.ts
-│    + import { pluginZod } from '@kubb/plugin-zod'
 │    + import { pluginMcp } from '@kubb/plugin-mcp'
-│    + plugins: [pluginTs(), pluginZod(), pluginMcp()],
+│    + plugins: [pluginTs(), pluginMcp()],
+│
 ◆  Add it?
+│  ● Yes / ○ No
+└
 ```
 
 ## Pick extensions {#add-search}
 
-Without ids, `kubb add` lists the registry extensions the project has not installed, official ones first, then community ones, each sorted by id. A row reads `plugin-zod · Zod schemas from your spec`, with `(community)` after an id outside `kubb-labs`.
+Without ids, `kubb add` lists the registry extensions the project has not installed, official ones first, then community ones, each sorted by id. A row shows the id and the start of the description, such as `plugin-zod · Generates Zod v4 schemas from your OpenAPI spec so you validate…`, with `(community)` after an id outside `kubb-labs`.
 
 - Extensions that ship with `kubb`, and those that do not support your Kubb or Node.js version, are left out. With nothing left, the summary says `No extensions to add`.
-- Typing filters on the id, display name, and description. A section title shows only while one of its extensions matches.
+- Typing filters on the id, package name, display name, and description. A section title shows only while one of its extensions matches.
 - Tab picks, and Enter adds the picked ones in turn. Picking nothing ends with `Add canceled`.
 - The list needs a terminal. Without ids, `--yes` or a run outside a terminal, such as in CI, exits with code 2.
 
@@ -78,7 +81,8 @@ When something is missing, the summary says `Plugin configured; dependencies mis
 Some plugins generate code that imports a library, such as `zod`, and list it in their manifest's [`runtimeDependencies`](/docs/6.x/reference/kit/manifest#runtimedependencies). After the plugins install, `kubb add` installs each listed library the project's `dependencies` and `devDependencies` lack, as a regular dependency, because the app ships it.
 
 - A library the project already lists keeps its version. Kubb warns when it is outside the plugin's range.
-- When two plugins list one library, the narrower range wins, such as `^4.2.0` over `^4.0.0`. Partly overlapping ranges install what both allow. Without overlap, the plugin you asked for wins, with a warning.
+- With several ids, each plugin installs on its own. A library the first plugin installs keeps its version for the next one.
+- `kubb init` and `kubb update` install several plugins at once. When two of them list one library, the narrower range wins, such as `^4.2.0` over `^4.0.0`. Partly overlapping ranges install what both allow. Without overlap, the range of the later plugin wins, with a warning.
 - When the library install fails, `kubb add` still configures the plugins, warns, and exits with code 3. The summary names the libraries to add by hand, as with `--no-install`.
 
 ## Config changes {#add-config}
@@ -106,7 +110,7 @@ With several ids, a failing id sets the exit code, and later ids still run.
 
 ## Less common cases {#less-common-cases}
 
-The summary lists the packages, the added calls, the next step, and the options page. Adapters say `Adapter` instead of `Plugin`, except in `Plugin configured; dependencies missing`.
+The summary lists the packages, the added calls, the next step, and the options page.
 
 | Summary title                                            | When                                                                       |
 | -------------------------------------------------------- | -------------------------------------------------------------------------- |
@@ -114,6 +118,7 @@ The summary lists the packages, the added calls, the next step, and the options 
 | `Plugin configured`                                      | Configured with `--no-install`.                                            |
 | `Plugin already configured`                              | Already in the config.                                                     |
 | `Plugin needs configuration`                             | Installed, but the snippet must be added by hand.                          |
+| `Adapter needs configuration`                            | An adapter's snippet is always added by hand.                              |
 | `Plugin configured; dependencies missing`                | A required plugin, or a provider of a required capability, is missing.     |
 | `Plugin configured; runtime libraries missing`           | Configured, but the runtime library install failed.                        |
 | `Adapter needs configuration; runtime libraries missing` | The snippet must be added by hand, and the runtime library install failed. |

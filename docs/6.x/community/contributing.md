@@ -17,11 +17,11 @@ Check open [issues](https://github.com/kubb-labs/kubb/issues) first, open one be
 
 ## What lives where
 
-| Repository                                                  | Holds                                           |
-| ----------------------------------------------------------- | ----------------------------------------------- |
-| [kubb-labs/kubb](https://github.com/kubb-labs/kubb)         | Core `kubb` and `@kubb/*` packages, `docs/`     |
-| [kubb-labs/plugins](https://github.com/kubb-labs/plugins)   | Official `@kubb/plugin-*` packages, `examples/` |
-| [kubb-labs/platform](https://github.com/kubb-labs/platform) | kubb.dev, its blog, and Kubb Studio             |
+| Repository                                                | Holds                                           |
+| --------------------------------------------------------- | ----------------------------------------------- |
+| [kubb-labs/kubb](https://github.com/kubb-labs/kubb)       | Core `kubb` and `@kubb/*` packages, `docs/`     |
+| [kubb-labs/plugins](https://github.com/kubb-labs/plugins) | Official `@kubb/plugin-*` packages, `examples/` |
+| `kubb-labs/platform` (private)                            | kubb.dev, its blog, and Kubb Studio             |
 
 ### Kubb core {#kubb-core}
 
@@ -32,15 +32,19 @@ Check open [issues](https://github.com/kubb-labs/kubb/issues) first, open one be
 | `packages/kit/`           | Toolkit behind `kubb/kit`                                     |
 | `packages/ast/`           | Universal AST and visitors                                    |
 | `packages/adapter-oas/`   | OpenAPI 2.0 and 3.x adapter                                   |
+| `packages/schema-json/`   | JSON Schema converter                                         |
 | `packages/plugin-barrel/` | Barrel file plugin                                            |
 | `packages/renderer-jsx/`  | JSX runtime and components for templates                      |
 | `packages/cli/`           | The `kubb` CLI                                                |
 | `packages/studio/`        | `kubb studio` and its connection to Kubb Studio               |
+| `packages/build/`         | Packages the output for `kubb studio build`                   |
+| `packages/sandbox/`       | Kubb Studio's browser sandbox                                 |
 | `packages/unplugin-kubb/` | [Build tool integrations](/docs/6.x/integrations/build-tools) |
+| `docker/runner/`          | The self-hosted Docker runner                                 |
 
 ## Workflow
 
-You need Node.js 24.11 or later, pnpm 11 or later (`corepack enable` gets the pinned version), and Git.
+You need Node.js 24.11 or later (not 25), pnpm 11 or later (`corepack enable` gets the pinned version), and Git.
 
 ::steps{level="3"}
 
@@ -79,7 +83,7 @@ Target `main`, or `v5` for a fix that only v5 needs. Fill in the template, and l
 
 ## Quality gates
 
-Run these before you push. CI runs them on code changes.
+Run these before you push. CI runs them on code changes, except `pnpm format` and `pnpm generate` on a pull request from a fork.
 
 | Command                   | Checks                             | CI job                                       |
 | ------------------------- | ---------------------------------- | -------------------------------------------- |

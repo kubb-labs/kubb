@@ -17,7 +17,7 @@ navigation:
 
 ## Install Kubb and your plugins
 
-Follow [Installation](/docs/6.x/introduction/installation), and add `@rollup/plugin-typescript`, `tslib`, and `typescript` as dev dependencies to compile `src/index.ts` and `rollup.config.ts`.
+Follow [Installation](/docs/6.x/introduction/installation), and add `@rollup/plugin-typescript`, `tslib`, and `typescript@6` as dev dependencies to compile `src/index.ts`. `@rollup/plugin-typescript` 12 fails to load with TypeScript 7.
 
 ## Add Kubb to `rollup.config.ts`
 
@@ -32,10 +32,8 @@ export default {
 }
 ```
 
-Add `rollup.config.ts` to `include` in `tsconfig.json`, such as `"include": ["src/**/*", "rollup.config.ts"]`, so the TypeScript plugin compiles it.
-
 ## Run the build
 
-Run `rollup -c rollup.config.ts --configPlugin typescript`. `--configPlugin typescript` compiles the config, since Rollup loads only `.js`, `.mjs`, and `.cjs` configs by default.
+Run `rollup -c`. It finds `rollup.config.ts`, and Node.js runs its TypeScript.
 
 ::

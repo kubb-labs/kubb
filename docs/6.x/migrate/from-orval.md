@@ -15,13 +15,15 @@ Replace one [orval](https://orval.dev) ([GitHub](https://github.com/orval-labs/o
 
 ## Who this is for
 
-Projects that generate a fetch client, React Query hooks, Zod schemas, or MSW mocks into `src/api` with orval, such as a `tags-split` config with `client: 'react-query'`, `httpClient: 'fetch'`, and `mock: true`.
+Projects that generate a fetch client, React Query hooks, Zod schemas, or MSW mocks into `src/api` with orval. The examples use its `tags-split` mode.
+
+Kubb needs [Node.js 24.11 or later, or 26 and later](/docs/6.x/introduction/installation#prerequisites).
 
 ::steps{level="2"}
 
 ## Generate the types
 
-Create this config, which writes every type into `src/gen/types.ts`. `integerType: 'number'` keeps `int64` as `number` like orval, instead of Kubb's default `bigint`.
+Create a config that writes every type into `src/gen/types.ts`. `integerType: 'number'` keeps `int64` as `number` like orval, instead of Kubb's default `bigint`.
 
 ```typescript [kubb.config.ts]
 import { defineConfig } from 'kubb/config'
@@ -36,7 +38,7 @@ export default defineConfig({
 })
 ```
 
-Install the packages it imports. `kubb add` needs the config file, adds the plugin to `plugins`, and leaves one already there unchanged. With a package manager, add each import and plugin call yourself. Later steps add plugins the same way, such as `kubb add plugin-fetch`.
+Install the packages it imports:
 
 :::code-group{sync="package-manager"}
 
@@ -64,7 +66,9 @@ bun add -d kubb @kubb/adapter-oas @kubb/plugin-ts
 
 :::
 
-Change the `generate` script from `orval` to `kubb generate` and run it. Keep `src/api` until the last step, or run `orval && kubb generate` while you pause. Replace the model imports and run your type check:
+1. Change the `generate` script from `orval` to `kubb generate` and run it.
+2. Replace the model imports as below, then run your type check.
+3. Keep `src/api` until the last step. To pause, run `orval && kubb generate`.
 
 :::code-group
 
@@ -82,15 +86,21 @@ const status: PetStatusEnumKey = petStatusEnum.available
 
 :::
 
+> [!NOTE]
+> `kubb add` also writes a plugin's missing import and call to `kubb.config.ts`. With a package manager, add them yourself. Add plugins in later steps the same way, then run `kubb generate`.
+
 ## Replace the client
 
-Add `@kubb/plugin-fetch`, which writes one function per operation and needs no client package. Set `baseURL` to your API's URL:
+Add `@kubb/plugin-fetch`. It writes one function per operation and needs no client package:
 
 ```typescript [kubb.config.ts]
 pluginFetch({ baseURL: 'https://petstore3.swagger.io/api/v3', throwOnErrorDefault: false }),
 ```
 
-`throwOnErrorDefault: false` keeps the behavior of orval's fetch client: an error status resolves instead of throwing. Kubb puts the error body in `error`, not `data`, and leaves `data` undefined. Run `kubb generate` and replace each call:
+- `baseURL`: your API's URL.
+- `throwOnErrorDefault: false`: an error status resolves instead of throwing, as in orval's fetch client. The body is in `error`, and `data` is undefined.
+
+Replace each call:
 
 :::code-group
 
@@ -113,11 +123,14 @@ const { data, error, status } = await getPetById({ path: { petId: 1 } })
 
 :::
 
-The interceptor sends the header on every request, like a custom `mutator`. To send a credential only to operations that declare a security scheme, set `auth: (scheme) => (scheme.type === 'apiKey' ? apiKey : token)` with `client.setConfig()`. [Configure requests](/extensions/kubb-labs/plugin-fetch/guides/configure-requests) covers both.
+- The [interceptor](/extensions/kubb-labs/plugin-fetch/guides/configure-requests) sends the header on every request, like a custom `mutator`.
+- To send a token only where the spec declares a security scheme, call `client.setConfig({ auth: (scheme) => (scheme.type === 'apiKey' ? apiKey : token) })`.
 
 ## Replace the query hooks
 
-Add [`@kubb/plugin-react-query`](/extensions/kubb-labs/plugin-react-query) after `pluginFetch` with `hooks: true`, which writes hooks such as `useGetPetById`. Without it, the plugin writes only the query and mutation options and keys. Run `kubb generate` and replace each hook. A hook's `data` holds the response body, not `{ data, status, headers }`:
+Add [`@kubb/plugin-react-query`](/extensions/kubb-labs/plugin-react-query), which needs `@tanstack/react-query` 5.82 or later. Set `hooks: true` on it, or it writes only the query and mutation options and keys.
+
+Replace each hook. A hook's `data` holds the response body, not `{ data, status, headers }`:
 
 :::code-group
 
@@ -138,22 +151,31 @@ useAddPet().mutate({ body: { name: 'Rex', photoUrls: [] } })
 :::
 
 > [!WARNING]
-> An error status goes to the hook's `error` and `onError`, whatever `throwOnErrorDefault` says. orval resolves it as `data`, so move any `status` check on `data` to the error handler.
+> orval resolves an error status as `data`. Kubb sends it to the hook's `error` and `onError`, whatever `throwOnErrorDefault` says, so move `status` checks there.
 
 ## Replace the Zod schemas
 
-Upgrade `zod` to v4 if the app is on Zod 3, then add [`@kubb/plugin-zod`](/extensions/kubb-labs/plugin-zod). orval inlines the model in each operation schema, while Kubb writes one schema per model, such as `petSchema` in `./gen/zod/petSchema`, that the operation schemas refer to. Run `kubb generate` and replace each import, such as `GetPetByIdParams` with `getPetByIdPathSchema` from `./gen/zod/getPetByIdSchema`.
+1. Upgrade Zod 3 to Zod 4.
+2. Add [`@kubb/plugin-zod`](/extensions/kubb-labs/plugin-zod).
+3. Replace each import with its [Kubb name](#what-changes-in-generated-code). Operation schemas refer to one schema per model, where orval inlines the model in each.
 
 ## Replace the mocks
 
-The generated code needs MSW 3 and `@faker-js/faker` 10, so upgrade older versions first. Add [`@kubb/plugin-faker`](/extensions/kubb-labs/plugin-faker) and [`@kubb/plugin-msw`](/extensions/kubb-labs/plugin-msw). `parser: 'faker'` makes a handler return generated data like orval's mocks, and `handlers: true` exports every handler as one list:
+> [!IMPORTANT]
+> Upgrade to MSW 3 and `@faker-js/faker` 10 first. The generated code needs them.
+
+Add [`@kubb/plugin-faker`](/extensions/kubb-labs/plugin-faker) and [`@kubb/plugin-msw`](/extensions/kubb-labs/plugin-msw), which [Mock API responses](/extensions/kubb-labs/plugin-msw/guides/mock-api) covers:
 
 ```typescript [kubb.config.ts]
 pluginFaker(),
 pluginMsw({ baseURL: 'https://petstore3.swagger.io/api/v3', parser: 'faker', handlers: true }),
 ```
 
-Run `kubb generate` and replace the handlers and the mock data:
+- `baseURL`: the URL the handlers match. orval's handlers match any host.
+- `parser: 'faker'`: a handler returns generated data, like orval's mocks.
+- `handlers: true`: exports every handler as one list.
+
+Replace the handlers and the mock data:
 
 :::code-group
 
@@ -173,8 +195,6 @@ const pet = createPet({ name: 'Rex' })
 
 :::
 
-[Mock API responses](/extensions/kubb-labs/plugin-msw/guides/mock-api) has more.
-
 ## Remove orval
 
 Once nothing imports from `src/api`, delete it and `orval.config.ts`, and uninstall `orval`.
@@ -183,33 +203,32 @@ Once nothing imports from `src/api`, delete it and `orval.config.ts`, and uninst
 
 ## Option mapping
 
-| orval                   | Kubb                                                                                                                                                                |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `output.schemas`        | [`pluginTs`](/extensions/kubb-labs/plugin-ts)                                                                                                                       |
-| `httpClient: 'fetch'`   | [`pluginFetch`](/extensions/kubb-labs/plugin-fetch)                                                                                                                 |
-| `httpClient: 'axios'`   | [`pluginAxios`](/extensions/kubb-labs/plugin-axios)                                                                                                                 |
-| `output.baseUrl`        | [`baseURL`](/extensions/kubb-labs/plugin-fetch/options#baseurl) on `pluginFetch`                                                                                    |
-| `mode: 'tags-split'`    | [`group: { type: 'tag' }`](/docs/6.x/reference/plugin-options#group) on each plugin. It needs directory output, so remove the `output` option from `pluginTs` first |
-| A custom `mutator`      | `client.setConfig()` and `client.interceptors`                                                                                                                      |
-| `client: 'react-query'` | [`pluginReactQuery({ hooks: true })`](/extensions/kubb-labs/plugin-react-query/options#hooks)                                                                       |
-| `client: 'zod'`         | [`pluginZod`](/extensions/kubb-labs/plugin-zod)                                                                                                                     |
-| `mock: true`            | [`pluginMsw`](/extensions/kubb-labs/plugin-msw) and [`pluginFaker`](/extensions/kubb-labs/plugin-faker)                                                             |
+| orval                   | Kubb                                                                                                    |
+| ----------------------- | ------------------------------------------------------------------------------------------------------- |
+| `output.schemas`        | [`pluginTs`](/extensions/kubb-labs/plugin-ts)                                                           |
+| `httpClient: 'fetch'`   | [`pluginFetch`](/extensions/kubb-labs/plugin-fetch)                                                     |
+| `httpClient: 'axios'`   | [`pluginAxios`](/extensions/kubb-labs/plugin-axios)                                                     |
+| `output.baseUrl`        | [`baseURL`](/extensions/kubb-labs/plugin-fetch/options#baseurl) on `pluginFetch`                        |
+| `mode: 'tags-split'`    | [`group: { type: 'tag' }`](/docs/6.x/reference/plugin-options#group) on each plugin                     |
+| A custom `mutator`      | `client.setConfig()` and `client.interceptors`                                                          |
+| `client: 'react-query'` | [`pluginReactQuery({ hooks: true })`](/extensions/kubb-labs/plugin-react-query/options#hooks)           |
+| `client: 'zod'`         | [`pluginZod`](/extensions/kubb-labs/plugin-zod)                                                         |
+| `mock: true`            | [`pluginMsw`](/extensions/kubb-labs/plugin-msw) and [`pluginFaker`](/extensions/kubb-labs/plugin-faker) |
+
+`group` needs directory output, so remove the `output` option from `pluginTs` first.
 
 ## What changes in generated code
 
 Operations take one object with `path`, `query`, and `body` groups instead of positional arguments.
 
-| orval                         | Kubb                                   |
-| ----------------------------- | -------------------------------------- |
-| `Pet` from `./api/model`      | `Pet` from `./gen/types`               |
-| `PetStatus`                   | `petStatusEnum` and `PetStatusEnumKey` |
-| `getPetById(1)`               | `getPetById({ path: { petId: 1 } })`   |
-| `mutate({ data: pet })`       | `mutate({ body: pet })`                |
-| `GetPetByIdResponse` (Zod)    | `petSchema`                            |
-| `getGetPetByIdMockHandler()`  | `getPetByIdHandler()`                  |
-| `getPetMock()`                | `handlers`                             |
-| `getGetPetByIdResponseMock()` | `createPet()`                          |
+| orval                      | Kubb                                                     |
+| -------------------------- | -------------------------------------------------------- |
+| `Pet` from `./api/model`   | `Pet` from `./gen/types`                                 |
+| `PetStatus`                | `petStatusEnum` and `PetStatusEnumKey`                   |
+| `GetPetByIdParams` (Zod)   | `getPetByIdPathSchema` from `./gen/zod/getPetByIdSchema` |
+| `GetPetByIdResponse` (Zod) | `petSchema` from `./gen/zod/petSchema`                   |
 
 ## Known gaps
 
-`handlers` holds every operation, where orval writes one list per tag.
+- **Mock lists**: `handlers` holds every operation, where orval writes one list per tag.
+- **Status checks**: with a `default` response, as on `getPetById`, `status === 200` does not narrow `data`. `getPetById(...).unwrap()` returns the success body and rejects on an error.

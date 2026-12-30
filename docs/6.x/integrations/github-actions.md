@@ -55,7 +55,7 @@ jobs:
       - uses: kubb-labs/action@v0
 ```
 
-The `push` trigger builds `main`, so pull requests have a build to compare with. The workflow Kubb Studio adds leaves it out, so add it there too. Each build of `main` is a [release](https://kubb.studio/docs/builds/publish-from-ci#build-versions) and fails when its version already exists. A pull request build is a preview that expires after seven days.
+The `push` trigger builds `main`, so pull requests have a build to compare with. The workflow Kubb Studio adds leaves it out, so add it there too. Each build of `main` is a [release](https://kubb.studio/docs/builds/publish-from-ci#build-versions) and fails when its version already exists or is not higher than the last release. A pull request build is a preview that expires after seven days.
 
 Fork pull requests get no ID token or secrets, so the action skips them.
 
@@ -63,7 +63,7 @@ Fork pull requests get no ID token or secrets, so the action skips them.
 > To let the action open the `chore: initialize Kubb` pull request, turn on **Allow GitHub Actions to create and approve pull requests** in GitHub under **Settings › Actions › General**.
 
 > [!TIP]
-> Only the `chore: initialize Kubb` pull request needs write access to the code. Once `kubb.config.ts` is on `main`, set `contents: read` and add `persist-credentials: false` under `with` of `actions/checkout`, so install scripts cannot push with the workflow's token.
+> `actions/checkout` stores the workflow's token in the Git configuration, where install scripts can read it. Only the `chore: initialize Kubb` pull request needs that token there. Once `kubb.config.ts` is on `main`, set `contents: read` and add `persist-credentials: false` under `with` of `actions/checkout`.
 
 ### Use a CI token instead
 

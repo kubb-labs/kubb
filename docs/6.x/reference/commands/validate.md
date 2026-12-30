@@ -21,9 +21,9 @@ kubb validate <input> [options]
 
 ## Arguments
 
-| Argument  | What it does                                                                                           |
-| --------- | ------------------------------------------------------------------------------------------------------ |
-| `<input>` | Required. Path, URL, or git input of the spec. See [`input`](/docs/6.x/reference/configuration#input). |
+| Argument  | What it does                                                                                                                                                                                                                                     |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `<input>` | Required. Path, URL, or git input of the spec. See [`input`](/docs/6.x/reference/configuration#input). A relative path resolves from the config's [`root`](/docs/6.x/reference/configuration#root), or from the current folder without a config. |
 
 ## Options
 
@@ -53,12 +53,12 @@ When `@kubb/adapter-oas` is needed but missing, Kubb prints the install command.
 
 ## Output {#output}
 
-Outside an interactive terminal, Kubb prints [plain output](/docs/6.x/reference/commands/generate#plain-output): a `✓ kubb validate` or `✗ kubb validate failed` line, then `at:`, `why:`, `fix:`, and `docs:` rows per problem.
+In CI, in a pipe, or when an AI coding agent runs it, Kubb prints [plain output](/docs/6.x/reference/commands/generate#plain-output): a `✓ kubb validate` or `✗ kubb validate failed` line, then `at:`, `why:`, `fix:`, and `docs:` rows per problem.
 
 ## Exit codes
 
-| Code | When                                                                                                                    |
-| ---- | ----------------------------------------------------------------------------------------------------------------------- |
-| `0`  | The spec is valid.                                                                                                      |
-| `1`  | The spec is invalid, the `--config` file fails to load, a config entry has no adapter, or the adapter is not installed. |
-| `2`  | The input argument is missing, or a flag is unknown or has an invalid value.                                            |
+| Code | When                                                                                                                                      |
+| ---- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `0`  | The spec is valid.                                                                                                                        |
+| `1`  | The spec is invalid or cannot be read, the `--config` file fails to load, a config entry has no adapter, or the adapter is not installed. |
+| `2`  | The input argument is missing, or a flag is unknown or has an invalid value.                                                              |

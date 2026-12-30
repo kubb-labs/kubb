@@ -35,7 +35,7 @@ export const resolver = createResolver<PluginType<'plugin-example', object, obje
 })
 ```
 
-Other plugins read it with `ctx.getResolver(name)`, in a template, the printer factory, or a hook after setup:
+Other plugins read it with `ctx.getResolver(name)`, in a template, the printer factory, or [`finalize`](/docs/6.x/reference/kit/plugins#finalize):
 
 - Without a stored resolver, it stores and returns the plugin's default.
 - A name that is neither a plugin in the config nor provided throws `KUBB_PLUGIN_NOT_FOUND`.
@@ -90,7 +90,7 @@ type ResolverPatch = {
   name?: (name: string) => string
   file?: {
     name?: (node: SchemaNode | OperationNode, exportName?: string) => string | undefined
-    baseName?: (params: { name: string; extname: string }) => string
+    baseName?: (params: { name: string; extname: string }) => `${string}.${string}`
     path?: (params: { baseName: string; output: Output }) => string
   }
   // plugin-specific namespaces, such as query.keyName or schema.typeName

@@ -15,7 +15,7 @@ A GitLab job runs `kubb studio build` on each merge request and protected branch
 
 ## Add the job
 
-1. In Kubb Studio, create a token for the project under **Settings › Integrations › CI**.
+1. In Kubb Studio, create a token for the project under **Settings › Organization › Integrations › CI**.
 2. In GitLab, store it under **Settings › CI/CD › Variables** as `KUBB_TOKEN`, masked and **Protected**.
 3. Add the job:
 

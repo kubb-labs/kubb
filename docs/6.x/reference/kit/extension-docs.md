@@ -23,7 +23,7 @@ An extension's `docs/` folder, next to the [extension manifest](/docs/6.x/refere
 | `docs/options.md`     | `/options`                              | No       |
 | `docs/guides/<id>.md` | `/guides/<id>`                          | No       |
 
-Other files are ignored, and a file over 256 KiB is skipped and reported.
+Without `docs/options.md`, kubb.dev builds the options page from the manifest's [`options`](/docs/6.x/reference/kit/manifest#option-entries). Other files are ignored, and a file over 256 KiB is skipped and reported.
 
 ## Title and description
 

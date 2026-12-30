@@ -18,7 +18,10 @@ navigation:
 A template returns the JSX, and kit turns it into files. For a file JSX does not cover, return a `FileNode` built with `ast.factory`.
 
 > [!WARNING]
-> Kubb JSX does not use React. Components run once as plain functions, so hooks, suspense, and class components do not work. An `async` component or an element from another JSX runtime, such as React, fails the build with [`KUBB_RENDER_FAILED`](/docs/6.x/reference/diagnostics#kubb-render-failed).
+> Kubb JSX does not use React. Components run once as plain functions, so hooks, suspense, and class components do not work.
+>
+> - An `async` component, or an element from another JSX runtime inside a Kubb element, fails the build with [`KUBB_RENDER_FAILED`](/docs/6.x/reference/diagnostics#kubb-render-failed).
+> - A template that returns an element from another JSX runtime, such as React, writes nothing. Kubb only warns with [`KUBB_PLUGIN_WARNING`](/docs/6.x/reference/diagnostics#kubb-plugin-warning), so check the [setup](#setup) when files are missing.
 
 ## Setup
 
@@ -57,7 +60,7 @@ const [file] = renderJsx(
 | [JavaScript](#javascript) | [`Const`](#const), [`Function`](#function), [`Function.Arrow`](#function-arrow), [`Type`](#type)                                                        |
 | [JSX](#jsx-components)    | [`Jsx`](#jsx-component)                                                                                                                                 |
 
-Inside `Code`, `Raw`, or a [JavaScript component](#javascript), `<br />` adds a line break.
+Inside `Code`, `Raw`, or a [JavaScript component](#javascript), `<br />` adds one blank line between two blocks. At the start, at the end, or repeated, it adds nothing more.
 
 ### Choose a component {#choose-a-component}
 
@@ -89,12 +92,12 @@ With `baseName` and `path`, `File` declares a generated file. Without them, it r
 
 A declaration already printed as text, in any language, such as a schema from a printer.
 
-| Prop       | Type                | Description                                                                                                          |
-| ---------- | ------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `name`     | `string`            | The declared name, for barrels and deduplication                                                                     |
-| `export?`  | `boolean`           | Lists the declaration in barrels. The text still needs its own `export`.                                             |
-| `default?` | `boolean`           | Marks the declaration as the default export, which barrels skip                                                      |
-| `space?`   | `'type' \| 'value'` | Whether the declaration is a type or a value. Defaults to `'value'`. Imports and barrels of a `'type'` print `type`. |
+| Prop       | Type                | Description                                                                                                                                                                    |
+| ---------- | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `name`     | `string`            | The declared name, for barrels and deduplication                                                                                                                               |
+| `export?`  | `boolean`           | Lists the declaration in barrels. The text still needs its own `export`.                                                                                                       |
+| `default?` | `boolean`           | Marks the declaration as the default export, which barrels skip                                                                                                                |
+| `space?`   | `'type' \| 'value'` | Whether the declaration is a type or a value. Defaults to `'value'`, or to `'type'` when the first child is a [`Type`](#type). Imports and barrels of a `'type'` print `type`. |
 
 ```tsx
 <Code name="petSchema" export>
@@ -130,11 +133,11 @@ Records the input location of its sources for go to definition, such as in opena
 
 An import at the top of the enclosing `File`.
 
-| Prop    | Type                                                                 | Description                                                                                                                                   |
-| ------- | -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `names` | `Array<{ name: string; alias?: string; space?: 'type' \| 'value' }>` | `name` in the module, `'default'` for its default export, or `'*'` for the whole module. `alias` is the local name. Without `space`, a value. |
-| `path`  | `string`                                                             | The module to import from                                                                                                                     |
-| `root?` | `string \| null`                                                     | The file path the import is relative to                                                                                                       |
+| Prop    | Type                                                                 | Description                                                                                                                                                                     |
+| ------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `names` | `Array<{ name: string; alias?: string; space?: 'type' \| 'value' }>` | `name` in the module, `'default'` for its default export, or `'*'` for the whole module. `alias` is the local name, which `'default'` and `'*'` need. Without `space`, a value. |
+| `path`  | `string`                                                             | The module to import from                                                                                                                                                       |
+| `root?` | `string \| null`                                                     | The file path the import is relative to. Without it, only paths from [`ctx.from`](/docs/6.x/reference/kit/templates#from) become relative.                                      |
 
 ```tsx
 <File.Import names={[{ name: '*', alias: 'z', space: 'value' }]} path="zod" />
@@ -143,6 +146,12 @@ An import at the top of the enclosing `File`.
 <File.Import names={[{ name: 'Pet', space: 'type' }]} root={target.path} path={types.path} />
 // import type { Pet } from './models/Pet'
 ```
+
+Kubb leaves out:
+
+- A name the file's sources do not use.
+- An import without names, such as a side-effect import. Write it in a [`Raw`](#raw) block instead.
+- `'default'` or `'*'` without an `alias`.
 
 #### `File.Export` {#file-export}
 
@@ -177,7 +186,7 @@ Prints `node`, adds the printer's imports, and calls `children` with the code. I
 
 These emit TypeScript. Each takes `name: string`, `export?: boolean | null`, and `JSDoc?: { comments?: Array<string | undefined> } | null` for a JSDoc block.
 
-Directly in a `File`, each is a source block named after `name`, and `export` adds it to barrels unless `default`. In an [`inline` file](#inline-sources), importing files use its body in place of its name.
+Directly in a `File`, each is a source block named after `name`, and `export` adds it to barrels unless `default`. An [`inline` file](#inline-sources) gives its `Const` and `Type` declarations to the files that import them.
 
 #### `Const` {#const}
 
@@ -249,9 +258,11 @@ Embeds one plain JSX string as is, fragments included, such as a component body 
 
 ### Inline sources {#inline-sources}
 
-A `File` with `copy` or `inline` is not printed:
+Kubb does not print the sources of a `File` with `copy` or `inline`:
 
-- `copy` is an absolute path to copy into the output. A `.ts` or `.tsx` template gets its leading relative imports rewritten to [`output.extension`](/docs/6.x/reference/configuration#outputextension). A side-effect import such as `import './setup.ts'`, and everything after it, stays as written. Its sources count for barrels but are not printed.
+- `copy` is an absolute path to copy into the output, between `banner` and `footer`. The sources only tell barrels what the file exports.
+  - In a `.ts`, `.tsx`, `.js`, or `.jsx` output file, relative imports and `export … from` paths follow [`output.extension`](/docs/6.x/reference/configuration#outputextension). Kubb moves them to the top. A side-effect import such as `import './setup.ts'`, or an import with attributes, stays in place, and so does everything after it.
+  - Any other file keeps its content as written.
 - `inline` means Kubb never writes the file. A file that imports from it gets the `Const` or `Type` and the imports its body needs. A type used once, or a bare name, goes in place of the name. Anything else becomes one local declaration, numbered on a clash, such as `Response2`. Importing a `Function` or printed `Code` reports [`KUBB_INLINE_FAILED`](/docs/6.x/reference/diagnostics#kubb-inline-failed), because neither has a body.
 
 Kubb inlines before barrels run, and only `.ts`, `.js`, `.tsx`, and `.jsx` files absorb inline sources.

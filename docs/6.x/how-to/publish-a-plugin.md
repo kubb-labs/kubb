@@ -74,6 +74,9 @@ Add these `package.json` fields, with a package name you own, and a TypeScript b
 - `kubb` or `@kubb/core` is a peer dependency, not bundled. To support v5 too, see [Support v5 and v6](/docs/6.x/migrate/from-v5#support-v5-and-v6).
 - A `preinstall`, `install`, or `postinstall` script needs an explanation in the overview.
 
+> [!NOTE]
+> With pnpm, `tsc` stops with `TS2883`, since the project cannot resolve the types of `@kubb/core`. Annotate the factory with the `PluginFactory` type from `kubb/kit`: `export const pluginExample: PluginFactory = defineExtension({ ... })`.
+
 ## Add the manifest
 
 Create `kubb-extension.json` at the package root. It tells the registry, `kubb add`, and Studio which factory to call:
@@ -125,7 +128,7 @@ npm pack --dry-run
 npm pack
 ```
 
-`prepack` builds and tests first. The list should hold `dist/`, `kubb-extension.json`, `docs/`, and `package.json`, without fixtures, tests, or generated clients.
+`prepack` builds and tests first. The list should hold `dist/`, `kubb-extension.json`, `docs/`, `package.json`, the README, and the license, without fixtures, tests, or generated clients.
 
 ## Publish a version
 
@@ -163,16 +166,16 @@ Open a [submission issue](https://github.com/kubb-labs/registry/issues/new?templ
 | --------------------------------------------- | ------------------------------------------------------------------ |
 | An npm package, pinning `latest` or a version | `kubb-plugin-example`, `kubb-plugin-example@1.0.0`, or its npm URL |
 | An npm package's folder in a GitHub monorepo  | `https://github.com/acme/kubb-plugins/tree/main/packages/example`  |
-| A GitHub release                              | `https://github.com/acme/kubb-plugin-example/tree/v1.0.0`          |
+| A GitHub release of a package not on npm      | `https://github.com/acme/kubb-plugin-example/tree/v1.0.0`          |
 
 In **Categories**, tick each that fits. The first is the main one.
 
-Within minutes, a workflow opens a review pull request and links it on your issue. If it reports a problem, fix it and edit the issue. Your id is `<owner>/<slug>`.
+Within minutes, a workflow opens a review pull request and links it on your issue. If it reports a problem, fix it and edit the issue. Your id is `<owner>/<slug>`: the GitHub owner in lowercase, and the package name without its scope. That name takes only lowercase letters and digits joined by single hyphens.
 
-Checks [validate the record and the docs](/docs/6.x/reference/kit/manifest#manifest-validation) and load your extension with install scripts off, then a maintainer reviews it against [`REVIEW.md`](https://github.com/kubb-labs/registry/blob/main/REVIEW.md). For changes, publish a fixed version and reply in the pull request, since editing the issue no longer resubmits. Within minutes of the merge, users run `kubb add acme/kubb-plugin-example`.
+Checks [validate the record and the docs](/docs/6.x/reference/kit/manifest#manifest-validation) and load your extension with install scripts off, calling the factory without options. Then a maintainer reviews it against [`REVIEW.md`](https://github.com/kubb-labs/registry/blob/main/REVIEW.md). For changes, publish a fixed version and reply in the pull request, since editing the issue no longer resubmits. Within minutes of the merge, users run `kubb add acme/kubb-plugin-example`.
 
 ::
 
 ## Release a new version
 
-`kubb add` keeps the pinned version until a Monday workflow moves the pin to the latest npm version or GitHub release, with the same review. After the merge, users get it with [`kubb update`](/docs/6.x/reference/commands/update).
+`kubb add` keeps the pinned version until a Monday workflow opens a pull request that moves the pin to npm `latest` or the latest GitHub release, with the same review. After the merge, users get it with [`kubb update`](/docs/6.x/reference/commands/update).

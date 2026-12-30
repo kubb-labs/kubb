@@ -28,6 +28,8 @@ Update with `npm install kubb@beta`. Each breaking change links to its part of [
 
 - `kubb-lock.json` is removed, and so are the `--check`, `--force` and `--no-lockfile` flags. `kubb generate` now generates, formats and lints on every run. Delete the file, and replace `--check` in CI with a run and a git diff. See [Lockfile and `--check`](/docs/6.x/migrate/from-v5#lockfile). ([#5162](https://github.com/kubb-labs/kubb/pull/5162))
 - `kubb generate --dry-run` no longer lists the files that would change. To see them, run `kubb generate` and `git status`. ([#5162](https://github.com/kubb-labs/kubb/pull/5162))
+- `kubb generate` no longer counts the lines a run adds and deletes, such as `+312 −47`. It still lists the added, modified and deleted files. ([#5161](https://github.com/kubb-labs/kubb/pull/5161), [#5162](https://github.com/kubb-labs/kubb/pull/5162))
+- The `kubb studio` commands moved to `@kubb/studio`, and `kubb` installs it for you. With only `@kubb/cli`, `kubb studio` prints how to install it. ([#5161](https://github.com/kubb-labs/kubb/pull/5161))
 - `kubb init`, `kubb add` and `kubb update` read the registry at `kubb.dev` only. `KUBB_REGISTRY` has no effect. ([#5137](https://github.com/kubb-labs/kubb/pull/5137))
 
 #### Bug Fixes
@@ -41,6 +43,8 @@ Update with `npm install kubb@beta`. Each breaking change links to its part of [
 
 - The `security` option is removed. Kubb ignores one that is still in your config, so it then reads a file or host that the option refused in v5. A spec in a git repository can still refer to URLs, but not to local files outside that repository. See [Security](/docs/6.x/migrate/from-v5#security). ([#5137](https://github.com/kubb-labs/kubb/pull/5137))
 - The `storage` option is replaced by [`output.write`](/docs/6.x/reference/configuration#outputwrite). Remove `fsStorage()`, and replace `memoryStorage()` with `output.write: false`, which puts the source of each file in `file.text`. See [Storage](/docs/6.x/migrate/from-v5#storage). ([#5134](https://github.com/kubb-labs/kubb/pull/5134))
+- `Hookable` has only `hook()`, which returns the function that removes its listener, and `callHook()`. `addHooks`, `removeHook`, `removeAllHooks` and `listenerCount` are removed. See [Hooks](/docs/6.x/migrate/from-v5#hooks). ([#5143](https://github.com/kubb-labs/kubb/pull/5143))
+- Exports that only other Kubb packages used are removed, such as `printSummary`, `logLevel` and `kubbStorage`. See [Run a build from code](/docs/6.x/migrate/from-v5#run-a-build-from-code). ([#5143](https://github.com/kubb-labs/kubb/pull/5143))
 
 #### Features
 
@@ -56,7 +60,7 @@ Update with `npm install kubb@beta`. Each breaking change links to its part of [
 
 #### Breaking Changes
 
-- A plugin returns everything it does from `setup`. `hooks`, `enforce`, `ctx.setOptions` and `ctx.injectFile` are removed, and so is `isAggregation` in a `banner` or `footer` function. Move a `kubb:plugins:end` listener to [`finalize`](/docs/6.x/reference/kit/plugins#finalize), and replace `enforce` with `dependencies`. See [Plugin authors](/docs/6.x/migrate/from-v5#plugin-authors). ([#5136](https://github.com/kubb-labs/kubb/pull/5136))
+- A plugin returns everything it does from `setup`. `hooks`, `enforce`, `ctx.setOptions` and `ctx.injectFile` are removed, and so is `isAggregation` in a `banner` or `footer` function. Move a `kubb:plugins:end` listener to [`finalize`](/docs/6.x/reference/kit/plugins#finalize), and replace `enforce` with `dependencies`. See [Plugin authors](/docs/6.x/migrate/from-v5#plugin-authors). ([#5132](https://github.com/kubb-labs/kubb/pull/5132), [#5136](https://github.com/kubb-labs/kubb/pull/5136), [#5143](https://github.com/kubb-labs/kubb/pull/5143))
 
 ### @kubb/ast
 
@@ -75,6 +79,7 @@ Update with `npm install kubb@beta`. Each breaking change links to its part of [
 #### Breaking Changes
 
 - `connectRunner()` and `serveRunner()` return `{ events, closed }` in place of a promise. Read `events` where you had a `studio:*` listener, and await `closed`. See [Hooks](/docs/6.x/migrate/from-v5#hooks). ([#5143](https://github.com/kubb-labs/kubb/pull/5143))
+- `studio:command` is now `studio:request:done`, `studio:warn` and `studio:error` are `studio:message` with a `level`, and `studio:reconnecting` is part of `studio:disconnected`. ([#5143](https://github.com/kubb-labs/kubb/pull/5143))
 
 ## v6.0.0-beta.0 — Dec 29, 2026
 
@@ -84,7 +89,7 @@ The first beta of v6. Install it with `npm install kubb@beta` and follow [Upgrad
 
 #### Breaking Changes
 
-- Kubb needs Node.js 24.11 or later, or 26. See [Update Node.js](/docs/6.x/migrate/from-v5#update-node). ([#5120](https://github.com/kubb-labs/kubb/pull/5120))
+- Kubb needs Node.js 24.11 or later, or 26 and later. See [Update Node.js](/docs/6.x/migrate/from-v5#update-node). ([#5120](https://github.com/kubb-labs/kubb/pull/5120))
 - Every package is ESM only. `require('kubb')` still works, since Node.js 24 loads ESM with `require`. See [ESM only](/docs/6.x/migrate/from-v5#esm-only). ([#5120](https://github.com/kubb-labs/kubb/pull/5120))
 
 ### @kubb/cli

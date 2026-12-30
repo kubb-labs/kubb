@@ -32,17 +32,17 @@ function defineTemplate<TOptions extends PluginType = PluginType, TElement = unk
 | `'Operation'`  | An `OperationNode`                                            | Once per operation the plugin keeps | Clients, hooks, handlers     |
 | `'Operations'` | An `OperationsNode`, with the kept operations in `operations` | Once, after every operation         | Index or aggregate files     |
 
-`render` returns `Output`: JSX, a `FileNode`, `Array<FileNode>`, `null`, `undefined`, or a promise of one of them.
+`render` returns JSX, a `FileNode`, `Array<FileNode>`, `null`, `undefined`, or a promise of one of them.
 
 - Return `null` to write nothing for a node.
-- Kit stores a `FileNode` as is. Build one with [`ast.factory`](/docs/6.x/reference/kit/ast#factory-functions) and name it with `ctx.resolver.file({ name, extname, root: ctx.root, output: ctx.options.output })`.
+- Kit adds a `FileNode` to the build. Create one with [`ast.factory`](/docs/6.x/reference/kit/ast#factory-functions) and name it with `ctx.resolver.file({ name, extname, root: ctx.root, output: ctx.options.output })`.
 - To write files directly, call `ctx.upsertFile()` and return nothing.
 - Kit turns [JSX](/docs/6.x/reference/jsx) into files.
 - Templates of one kind run in the order `setup` lists them. A template is a plain value, so a plugin can list another plugin's template or call its `render`.
 
 ```tsx [zodSchema.tsx]
 import { defineTemplate } from 'kubb/kit'
-import { File } from '@kubb/renderer-jsx'
+import { File } from 'kubb/jsx'
 
 export const zodSchema = defineTemplate({
   kind: 'Schema',
@@ -61,7 +61,7 @@ export const zodSchema = defineTemplate({
 | ---------------- | ------------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
 | `ctx.config`     | `Config`                       | The resolved config.                                                                                                        |
 | `ctx.root`       | `string`                       | Absolute path of the root output folder, the same for every plugin.                                                         |
-| `ctx.options`    | `TResolvedOptions`             | The node's options after `exclude`, `include`, and `override`. In `operations()`, the plugin's options.                     |
+| `ctx.options`    | `TResolvedOptions`             | The node's options after `exclude`, `include`, and `override`. In an `'Operations'` template, the plugin's options.         |
 | `ctx.plugin`     | `Plugin`                       | The current plugin.                                                                                                         |
 | `ctx.resolver`   | `Resolver`                     | The current plugin's [resolver](/docs/6.x/reference/kit/resolvers).                                                         |
 | `ctx.printer`    | `Printer \| undefined`         | The printer from the plugin's [`printer`](/docs/6.x/reference/kit/plugins#printer) factory, or `undefined` without one.     |
@@ -76,7 +76,7 @@ export const zodSchema = defineTemplate({
 | ------------------------------------------------------------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `ctx.addFile()`, `ctx.upsertFile()`                                 | `(...files: Array<FileNode>) => Promise<void>`             | Add files. `addFile` skips existing ones, and `upsertFile` merges their sources and imports into them.                                                        |
 | `ctx.getFile()`                                                     | `(path: string) => FileNode \| undefined`                  | The file at `path` as the build holds it now.                                                                                                                 |
-| `ctx.dispatch()`                                                    | `({ result, pointer? }) => Promise<void>`                  | Adds the files a template returned.                                                                                                                           |
+| `ctx.dispatch()`                                                    | `({ result, pointer? }) => void`                           | Adds the files a template returned.                                                                                                                           |
 | `ctx.getPlugin()`                                                   | `(name: string) => Plugin \| undefined`                    | A plugin by name.                                                                                                                                             |
 | `ctx.requirePlugin()`                                               | `(name: string) => Plugin`                                 | A plugin by name. Throws if it is missing.                                                                                                                    |
 | `ctx.getResolver()`                                                 | `(name: string) => Resolver`                               | Another plugin's resolver.                                                                                                                                    |
@@ -132,11 +132,12 @@ const enumOptions = ctx.from('plugin-ts').options('PetStatus')?.enum
 
 - Placeholders take `ctx.from` names, other `code` results, strings, and numbers. `null`, `undefined`, and `false` print nothing, so `${cond && name}` works for a boolean `cond`.
 - `code.join(parts, separator)` joins parts and keeps their imports.
-- Imports come in order of use, and `<File>` merges those that share a path. Their paths are absolute. JSX writes them relative to its `<File>`. For a `FileNode` you return yourself, set the written file's path as the `root` of each import.
+- Imports come in order of use, and `<File>` merges those that share a path.
+- Import paths are absolute. In a file that `render` returns, as JSX or as a `FileNode`, Kubb writes them relative to that file. In a file you add with `ctx.addFile()` or `ctx.upsertFile()`, set the written file's path as the `root` of each import.
 
 ```tsx [zodSchema.tsx]
 import { ast, code } from 'kubb/kit'
-import { File } from '@kubb/renderer-jsx'
+import { File } from 'kubb/jsx'
 
 // in render(node, ctx)
 const source = code`export const ${node.name}Schema = z.object({}) satisfies z.ZodType<${ctx.from('plugin-ts').resolver.name(node.name)}>`
@@ -163,7 +164,9 @@ return (
 import { ast } from 'kubb/kit'
 
 // in render(node, ctx)
-const schemas = ctx.memo(`my-plugin:schemas:${node.operationId}`, () => ast.node.collect<ast.SchemaNode>(node, { depth: 'shallow', schema: (schema) => schema }))
+const schemas = ctx.memo(`my-plugin:schemas:${node.operationId}`, () =>
+  ast.node.collect<ast.SchemaNode>(node, { depth: 'shallow', schema: (schema) => schema }),
+)
 ```
 
 > [!WARNING]

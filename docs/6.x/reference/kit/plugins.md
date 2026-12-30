@@ -21,7 +21,7 @@ Besides [`meta`](/docs/6.x/reference/kit/extensions#meta) and the [factory stati
 
 | Field          | Type                                                                       | Required | Description                                                                        |
 | -------------- | -------------------------------------------------------------------------- | -------- | ---------------------------------------------------------------------------------- |
-| `setup`        | `(options, kubb: KitSetupContext) => PossiblePromise<PluginParts \| void>` | No       | Returns the plugin's [parts](#plugin-parts). Runs once per build, in plugin order. |
+| `setup`        | `(options, ctx: KitSetupContext) => PossiblePromise<PluginParts \| void>`  | No       | Returns the plugin's [parts](#plugin-parts). Runs once per build, in plugin order. |
 | `dependencies` | [`ExtensionDependencies`](/docs/6.x/reference/kit/extensions#dependencies) | No       | Plugins this one builds on. Kubb runs them first.                                  |
 
 ```typescript [plugin-example.ts]
@@ -144,7 +144,7 @@ export const pluginExample = defineExtension({
 
 ## Shared option types {#shared-option-types}
 
-`PluginOptions` (what users pass, all optional) and `ResolvedPluginOptions` (what `setup` returns as `options`, with `include` and `exclude` possibly `undefined` and `group` possibly `null`) type the [options every plugin shares](/docs/6.x/reference/plugin-options): `output`, `group`, `include`, `exclude`, and `override`. Intersect them with the plugin's keys. The type argument is what an `override` entry can set.
+`PluginOptions` (what users pass, all optional) and `ResolvedPluginOptions` (what `setup` returns as `options`, with `include` possibly `undefined` and `group` possibly `null`) type the [options every plugin shares](/docs/6.x/reference/plugin-options): `output`, `group`, `include`, `exclude`, and `override`. Intersect them with the plugin's keys. The type argument is what an `override` entry can set.
 
 ```typescript [types.ts]
 import type { PluginOptions, ResolvedPluginOptions } from 'kubb/kit'
