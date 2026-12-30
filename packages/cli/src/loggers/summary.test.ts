@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { ast } from '@kubb/ast'
 import { emptyDir, readIfExists, write as writeFileChanged } from '@internals/utils'
-import { Hookable, type Config, createKubb, createRun, Diagnostics, type KubbEvent, type KubbHooks, type Run } from '@kubb/core'
+import { Hookable, type Config, createKubb, createRun, type Diagnostic, Diagnostics, type KubbEvent, type KubbHooks, type Run } from '@kubb/core'
 import type { RunnerEvent, StudioEvent, StudioEventPayloads } from '@kubb/studio'
 import { getAgentProfile } from 'gunshi/agent'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -24,9 +24,18 @@ function start(run: Run, config: Config): void {
   run.emit({ type: 'kubb:start', data: { command: 'generate', name: config.name, plugins: config.plugins.length } }, config)
 }
 
-/** Ends the config that started last. */
-function end(run: Run, { fileCount = 0, errors = 0 }: { fileCount?: number; errors?: number } = {}): void {
-  run.emit({ type: 'kubb:result', data: { duration: 12, status: errors ? 'failed' : 'success', fileCount, failedPlugins: 0, errors, warnings: 0 } })
+/** Ends `config` the way core does, with the errors it found. */
+function end(run: Run, config: Config, { fileCount = 0, errors = [] }: { fileCount?: number; errors?: Array<Diagnostic> } = {}): void {
+  const status = errors.length ? 'failed' : 'success'
+  run.emit(
+    { type: 'kubb:result', data: { duration: 12, status, fileCount, failedPlugins: 0, errors: errors.length, warnings: 0 } },
+    { config, diagnostics: errors },
+  )
+}
+
+/** A config that writes nothing, so no test touches the disk. */
+function memoryConfig(name: string): Config {
+  return { name, root: '/tmp', output: { path: 'src/gen', write: false }, plugins: [] } as unknown as Config
 }
 
 /** Hands `push` the events that `send` writes into a run, one at a time. */
@@ -68,7 +77,7 @@ async function generateFiles({
     push,
     send(run) {
       start(run, config)
-      end(run, { fileCount: files.length })
+      end(run, config, { fileCount: files.length })
     },
   })
 }
@@ -270,14 +279,13 @@ describe('installSummary', () => {
   async function renderRun() {
     const lines: Array<string> = []
     using _log = vi.spyOn(console, 'log').mockImplementation((line = '') => void lines.push(stripVTControlCharacters(String(line))))
-    const config = { name: 'petstore', root: '/tmp', output: { path: 'src/gen', write: false }, plugins: [] } as unknown as Config
-
+    const config = memoryConfig('petstore')
     const summary = installSummary({ hooks: new Hookable<KubbHooks>(), logLevel: logLevel.info })
     await pushRun({
       push: (event) => summary.push(event),
       send(run) {
         start(run, config)
-        end(run)
+        end(run, config)
       },
     })
 
@@ -298,14 +306,13 @@ describe('installSummary', () => {
     const lines: Array<string> = []
     const writer = createRichLines((line) => lines.push(line))
     const summary = installSummary({ hooks: new Hookable<KubbHooks>(), logLevel: logLevel.info, writer })
-    const config = (name: string) => ({ name, root: '/tmp', output: { path: 'src/gen', write: false }, plugins: [] }) as unknown as Config
 
     await pushRun({
       push: (event) => summary.push(event),
       send(run) {
-        start(run, config('first'))
+        start(run, memoryConfig('first'))
         Diagnostics.emit(run, { code: 'KUBB_REF_NOT_FOUND', severity: 'error', message: 'missing Pet' })
-        start(run, config('second'))
+        start(run, memoryConfig('second'))
       },
     })
 
@@ -316,11 +323,8 @@ describe('installSummary', () => {
 })
 
 describe('plain output', () => {
+  const config = memoryConfig('petstore')
   const problem = { code: 'KUBB_REF_NOT_FOUND', severity: 'error', message: 'missing Pet' } as const
-
-  function plainConfig(name: string): Config {
-    return { name, root: '/tmp', output: { path: 'src/gen', write: false }, plugins: [] } as unknown as Config
-  }
 
   /** The blocks the plain writer prints for the events that `send` writes into a run. */
   async function printPlain(send: (run: Run) => void): Promise<Array<string>> {
@@ -333,9 +337,9 @@ describe('plain output', () => {
 
   it('prints only the summary, without the group, steps, or progress', async () => {
     const blocks = await printPlain((run) => {
-      start(run, plainConfig('petstore'))
+      start(run, config)
       run.emit({ type: 'kubb:message', data: { level: 'info', message: 'Auto-detected formatter' } })
-      end(run)
+      end(run, config)
     })
 
     expect(blocks).toHaveLength(1)
@@ -345,9 +349,9 @@ describe('plain output', () => {
 
   it('prints a problem from inside a build once, in the summary after the headline', async () => {
     const blocks = await printPlain((run) => {
-      start(run, plainConfig('petstore'))
+      start(run, config)
       Diagnostics.emit(run, problem)
-      end(run, { errors: 1 })
+      end(run, config, { errors: [problem] })
     })
 
     expect(blocks).toHaveLength(1)
@@ -360,9 +364,9 @@ describe('plain output', () => {
     ['wrapped', { ...Diagnostics.from(new Error('setup failed')), help: 'Check the setup.' }],
   ])('prints an uncoded error once, in the summary, when the run got it %s', async (_label, diagnostic) => {
     const blocks = await printPlain((run) => {
-      start(run, plainConfig('petstore'))
+      start(run, config)
       Diagnostics.emit(run, diagnostic)
-      end(run, { errors: 1 })
+      end(run, config, { errors: [diagnostic] })
     })
 
     expect(blocks).toHaveLength(1)
@@ -371,9 +375,9 @@ describe('plain output', () => {
 
   it('prints a problem from a config that never ended under a failed verdict before the next config starts', async () => {
     const blocks = await printPlain((run) => {
-      start(run, plainConfig('first'))
+      start(run, memoryConfig('first'))
       Diagnostics.emit(run, new Error('plugin crashed'))
-      start(run, plainConfig('second'))
+      start(run, memoryConfig('second'))
     })
 
     expect(blocks).toHaveLength(1)
@@ -382,9 +386,9 @@ describe('plain output', () => {
 
   it('prints the warnings of a build after its summary, without color', async () => {
     const blocks = await printPlain((run) => {
-      start(run, plainConfig('petstore'))
+      start(run, config)
       run.emit({ type: 'kubb:message', data: { level: 'warn', message: 'Prettier not found' } })
-      end(run)
+      end(run, config)
     })
 
     expect(blocks).toHaveLength(2)
@@ -396,10 +400,10 @@ describe('plain output', () => {
     const passed = { command: 'prettier', args: ['--write'], success: true, error: null } as const
     const failed = { command: 'oxlint', args: [], success: false, error: new Error('exit 1'), stdout: '\nsrc/gen/pet.ts: unused import\n' } as const
     const blocks = await printPlain((run) => {
-      start(run, plainConfig('petstore'))
+      start(run, config)
       run.emit({ type: 'kubb:action:end', data: { kind: 'command', id: '1', command: 'prettier', args: ['--write'], success: true } }, passed)
       run.emit({ type: 'kubb:action:end', data: { kind: 'command', id: '2', command: 'oxlint', args: [], success: false } }, failed)
-      end(run)
+      end(run, config)
     })
 
     expect(blocks).toHaveLength(2)
@@ -425,8 +429,8 @@ describe('plain output', () => {
   it('separates the summaries of several configs with a blank line', async () => {
     const blocks = await printPlain((run) => {
       for (const name of ['first', 'second']) {
-        start(run, plainConfig(name))
-        end(run)
+        start(run, memoryConfig(name))
+        end(run, memoryConfig(name))
       }
     })
 
@@ -487,9 +491,9 @@ describe('studio session events', () => {
     vi.useFakeTimers({ now: new Date(2026, 0, 1, 14, 9, 13), toFake: ['Date'] })
     const lines = await render(async ({ studio, generate }) => {
       await studio('studio:connected', connected)
-      await generate((run) => end(run, { fileCount: 122 }))
+      await generate((run) => end(run, memoryConfig('petstore'), { fileCount: 122 }))
       await studio('studio:request:end', { request: 'generate', info: '3 plugins, in memory', requestedBy: 'Stijn', success: true })
-      await generate((run) => end(run, { errors: 1 }))
+      await generate((run) => end(run, memoryConfig('petstore'), { errors: [Diagnostics.from(new Error('Broken spec'))] }))
       await studio('studio:request:end', { request: 'generate', info: 'Broken spec', requestedBy: 'Ana', success: false })
       await studio('studio:request:end', { request: 'saveConfig', info: 'applied 1/1 edits to kubb.config.ts', requestedBy: 'Stijn Van Hulle-Peeters', success: true })
     })
@@ -507,7 +511,7 @@ describe('studio session events', () => {
       for (const info of ['first', 'second']) {
         await generate((run) => {
           start(run, config)
-          end(run, { fileCount: 2 })
+          end(run, config, { fileCount: 2 })
         })
         await studio('studio:request:end', { request: 'generate', info, success: true })
       }

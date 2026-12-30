@@ -5,13 +5,13 @@ import type { RunnerEvent } from '@kubb/studio'
 import {
   type ChangeTally,
   createFileChangeTracker,
-  createResultRecorder,
   type FileChangeTracker,
   type GenerationResult,
   logLevel as logLevelMap,
   printSummary,
   type PrintSummaryOptions,
   tallyChanges,
+  toGenerationResult,
   type TrackedGeneration,
   type Versions,
 } from '@internals/shared'
@@ -80,7 +80,6 @@ class Summary {
   readonly #printer: Printer
   readonly #session: Session
   readonly #generation: Generation
-  readonly #recorder = createResultRecorder()
   readonly #tracker: FileChangeTracker
   // A check writes nothing to the output either.
   readonly #writesNothing: boolean
@@ -111,7 +110,7 @@ class Summary {
       this.#session.push(event)
       return
     }
-    const result = this.#recorder.push(event)
+    const result = toGenerationResult(event)
     // A run of a Studio session is one line, which the session draws.
     const drawsRun = !this.#ctx.session
     const ends = event.type === 'kubb:result'

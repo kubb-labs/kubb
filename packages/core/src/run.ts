@@ -12,6 +12,7 @@ export type EventSources = {
   'kubb:diagnostic': Diagnostic
   'kubb:message': Error
   'kubb:action:end': FinishedCommand
+  'kubb:result': { config: Config; diagnostics: Array<Diagnostic> }
 }
 
 export type EventSource = EventSources[keyof EventSources]
@@ -160,9 +161,9 @@ export function createClosedRun(): Run {
 
 /**
  * The object an event was made from, in the process that emitted it: the `Config` of a `kubb:start`, the diagnostic of
- * a `kubb:diagnostic`, the `Error` of a `kubb:message` with level `error`, and the finished command of a
- * `kubb:action:end`. A terminal prints a cause, a code frame, and a failed command's output from it. `undefined` for an
- * event read from JSON, which carries only plain data.
+ * a `kubb:diagnostic`, the `Error` of a `kubb:message` with level `error`, the finished command of a `kubb:action:end`,
+ * and the config of a `kubb:result` with all its diagnostics. A terminal prints a cause, a code frame, and a failed
+ * command's output from it. `undefined` for an event read from JSON, which carries only plain data.
  */
 export function getEventSource<TType extends keyof EventSources>(event: KubbEvent & { type: TType }): EventSources[TType] | undefined {
   return sources.get(event) as EventSources[TType] | undefined

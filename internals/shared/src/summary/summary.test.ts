@@ -10,7 +10,7 @@ function summary(overrides: Partial<GenerationResult> = {}): Array<string> {
     diagnostics: [],
     filesCreated: 4,
     status: 'success',
-    hrStart: process.hrtime(),
+    duration: 12,
     ...overrides,
   }
 
@@ -46,7 +46,7 @@ describe('formatSummary', () => {
       diagnostics: [{ code: 'KUBB_REF_NOT_FOUND', severity: 'error', message: 'missing Pet', plugin: 'plugin-ts' }],
       filesCreated: 0,
       status: 'failed',
-      hrStart: process.hrtime(),
+      duration: 12,
     })
     const lines = formatSummary({ ...report, plugins: { ...report.plugins, failed: ['plugin-ts'] } }, { showTimings: false })
 

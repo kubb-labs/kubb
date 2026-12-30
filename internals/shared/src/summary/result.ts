@@ -113,7 +113,7 @@ export type GenerationResult = {
    */
   versions?: Versions
   /**
-   * `process.hrtime()` snapshot taken when this config started generating.
+   * Milliseconds the config took to generate.
    */
-  hrStart: [number, number]
+  duration: number
 }

@@ -1,5 +1,4 @@
 import { isAbsolute, relative, resolve } from 'node:path'
-import { getElapsedMs } from '@internals/utils'
 import { Diagnostics } from '@kubb/core'
 import type { FileChange, GenerationResult } from './result.ts'
 
@@ -75,7 +74,7 @@ function toReportFiles({ files, root }: { files: ReadonlyArray<FileChange>; root
  * and issue counts and the per-plugin timings (slowest first) from the diagnostics.
  */
 export function buildReport(result: GenerationResult): Report {
-  const { config, diagnostics, filesCreated, filesUnchanged = 0, filesFromLockfile = 0, status, hrStart } = result
+  const { config, diagnostics, filesCreated, filesUnchanged = 0, filesFromLockfile = 0, status, duration } = result
 
   const failed = Diagnostics.failedPlugins(diagnostics)
   const total = config.plugins?.length ?? 0
@@ -99,7 +98,7 @@ export function buildReport(result: GenerationResult): Report {
     dryRun: result.dryRun,
     check: result.check,
     ...(result.versions ? { versions: result.versions } : {}),
-    durationMs: getElapsedMs(hrStart),
+    durationMs: duration,
     output: resolve(config.root, config.output.path),
     timings,
   }

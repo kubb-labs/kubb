@@ -6,7 +6,7 @@ import { PLAIN_MAX_DIAGNOSTICS, PLAIN_MAX_FILES, formatPlainSummary } from './pl
 const config = { name: '', root: process.cwd(), output: { path: 'src/gen' }, plugins: [{}] } as unknown as Config
 
 function result(overrides: Partial<GenerationResult>): GenerationResult {
-  return { config, diagnostics: [], filesCreated: 0, status: 'success', hrStart: process.hrtime(), ...overrides }
+  return { config, diagnostics: [], filesCreated: 0, status: 'success', duration: 12, ...overrides }
 }
 
 describe('formatPlainSummary', () => {

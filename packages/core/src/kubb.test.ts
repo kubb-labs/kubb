@@ -14,7 +14,7 @@ import type { Adapter } from './adapter.ts'
 import type { Filter, Plugin } from './plugin.ts'
 import { Hookable } from './hookable.ts'
 import type { KubbEvent, KubbEventPayloads, KubbEventType } from './kubbEvents.ts'
-import { createRun } from './run.ts'
+import { createRun, getEventSource } from './run.ts'
 
 // Recorded but real, so a test can tell whether a rebuild wrote a file again.
 vi.mock('@internals/utils', async (importOriginal) => {
@@ -619,10 +619,12 @@ describe('Kubb#generate', () => {
 
     expect(result.success).toBe(false)
     expect(result.diagnostics).toContain(diagnostic)
-    expect(events.at(-1)).toMatchObject({
+    const end = events.at(-1)
+    expect(end).toMatchObject({
       type: 'kubb:result',
       data: { duration: expect.any(Number), fileCount: 0, failedPlugins: 0, status: 'failed', errors: 1, warnings: 0 },
     })
+    expect(end?.type === 'kubb:result' && getEventSource(end)?.diagnostics).toStrictEqual(result.diagnostics)
   })
 
   it('skips processOutput when output.write is false', async () => {

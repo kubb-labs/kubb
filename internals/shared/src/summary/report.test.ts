@@ -22,7 +22,7 @@ describe('buildReport', () => {
     filesCreated: 3,
     filesUnchanged: 1,
     status: 'failed',
-    hrStart: process.hrtime(),
+    duration: 12,
   }
 
   it('normalizes plugin, issue, and timing data, with the slowest timing first', () => {

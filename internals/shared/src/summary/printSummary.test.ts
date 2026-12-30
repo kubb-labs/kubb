@@ -6,7 +6,7 @@ import { printSummary } from './printSummary.ts'
 const config = { name: 'petstore', root: process.cwd(), output: { path: 'src/gen' }, plugins: [{}] } as unknown as Config
 
 function result(): GenerationResult {
-  return { config, diagnostics: [], filesCreated: 2, status: 'success', hrStart: process.hrtime() }
+  return { config, diagnostics: [], filesCreated: 2, status: 'success', duration: 12 }
 }
 
 describe('printSummary', () => {
