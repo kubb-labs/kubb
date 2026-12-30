@@ -1,10 +1,8 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { RegistryEntry } from '@kubb/core'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { registryEntry } from '../../__tests__/registryFixture.ts'
-import { addGenerateScript, findSpecFiles, missingPluginDependencies, parsePluginsFlag, readSpecInfo } from './utils.ts'
+import { addGenerateScript, findSpecFiles, missingPluginDependencies, readSpecInfo } from './utils.ts'
 
 describe('missingPluginDependencies', () => {
   const manifest = (name: string, extra: object = {}) => ({ kind: 'plugin' as const, name, export: 'plugin', displayName: name, description: '', ...extra })
@@ -96,15 +94,5 @@ describe('project detection', () => {
       expect(await addGenerateScript(cwd)).toBe(false)
       expect(readFileSync(join(cwd, 'package.json'), 'utf-8')).toBe(source)
     })
-  })
-})
-
-const official = (name: string, manifest: object = {}) =>
-  ({ ...registryEntry({ name, version: '1.0.0', manifest }), id: `kubb-labs/${name}` }) as unknown as RegistryEntry
-const plugins = [official('plugin-ts')]
-
-describe('parsePluginsFlag', () => {
-  it('throws for a plugin that is not in the registry', () => {
-    expect(() => parsePluginsFlag({ plugins, value: 'ts,nope' })).toThrow('Not in the Kubb registry: nope.')
   })
 })

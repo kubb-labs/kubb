@@ -21,13 +21,13 @@ npx kubb init [options]
 
 ## Options
 
-| Flag                    | Default | What it does                                                                                                                                                   |
-| ----------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--yes`, `-y`           | `false` | Skip every prompt and the review, and use the defaults. Overwrites an existing `kubb.config.ts`.                                                               |
-| `--input`, `-i <path>`  |         | Spec path or URL. Skips the spec question.                                                                                                                     |
-| `--output`, `-o <path>` |         | Output folder. Skips the output question.                                                                                                                      |
-| `--plugins <ids>`       |         | Comma-separated [registry ids](/docs/6.x/reference/commands#ids) or short names, such as `ts,zod`. Skips the plugin question. An unknown id stops `kubb init`. |
-| `--dry-run`             | `false` | Run the wizard without installing, writing, or generating.                                                                                                     |
+| Flag                    | Default | What it does                                                                                                                                                                  |
+| ----------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--yes`, `-y`           | `false` | Skip every prompt and the review, and use the defaults. Overwrites an existing `kubb.config.ts`.                                                                              |
+| `--input`, `-i <path>`  |         | Spec path or URL. Skips the spec question.                                                                                                                                    |
+| `--output`, `-o <path>` |         | Output folder. Skips the output question.                                                                                                                                     |
+| `--plugins <ids>`       |         | Comma-separated [registry ids](/docs/6.x/reference/commands#ids) or short names, such as `ts,zod`. Skips the plugin question. An unknown or unsupported id stops `kubb init`. |
+| `--dry-run`             | `false` | Run the wizard without installing, writing, or generating.                                                                                                                    |
 
 All three value flags also skip the review. Without `--yes`, Kubb asks before it overwrites `kubb.config.ts`.
 
@@ -68,8 +68,8 @@ Kubb installs `kubb` at the CLI version, each plugin at its registry pin, and mi
 
 ## Exit codes
 
-| Code | When                                                                                                                                                                                                                                     |
-| ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `0`  | Kubb is set up, or a prompt was canceled.                                                                                                                                                                                                |
-| `1`  | The first generation or the runtime library install fails, and the setup stays. Or a plugin misses a dependency (with `--yes` or all three value flags), a `--plugins` id is unknown, the registry cannot be read, or the install fails. |
-| `2`  | A flag is unknown or has an invalid value.                                                                                                                                                                                               |
+| Code | When                                                                                                                                                                                                                                            |
+| ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `0`  | Kubb is set up, or a prompt was canceled.                                                                                                                                                                                                       |
+| `1`  | The first generation or the runtime library install fails, and the setup stays. Or a plugin misses a dependency (with `--yes` or all three value flags), a plugin is unknown or unsupported, the registry cannot be read, or the install fails. |
+| `2`  | A flag is unknown or has an invalid value.                                                                                                                                                                                                      |

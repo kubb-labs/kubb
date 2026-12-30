@@ -25,9 +25,9 @@ describe('maskToken', () => {
 })
 
 describe('redactUrls', () => {
-  it('drops the query string and fragment of every URL in a message', () => {
+  it('drops the credentials, query string, and fragment of every URL in a message', () => {
     const message =
-      'Cannot parse https://bucket.s3.amazonaws.com/openapi.yaml?X-Amz-Signature=abc&X-Amz-Credential=key#top as JSON or YAML, nor https://u:p@example.com/a?sig=1'
+      "Cannot parse https://bucket.s3.amazonaws.com/openapi.yaml?X-Amz-Signature=abc&X-Amz-Credential=key#top as JSON or YAML, nor https://user:s@c'ret@example.com/a?sig=1"
 
     expect(redactUrls(message)).toBe('Cannot parse https://bucket.s3.amazonaws.com/openapi.yaml as JSON or YAML, nor https://example.com/a')
   })

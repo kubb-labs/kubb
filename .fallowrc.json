@@ -2,9 +2,22 @@
   "$schema": "./node_modules/fallow/schema.json",
   "rules": {
     // Off by default: an exported signature that uses a type its file does not export.
-    "private-type-leaks": "warn",
+    "private-type-leak": "warn",
     // A pull request that adds an import cycle fails.
-    "circular-dependencies": "error"
+    "circular-dependency": "error",
+    // Fallow 4 only warns on these by default. They fail a pull request.
+    "duplicate-export": "error",
+    "dynamic-segment-name-conflict": "error",
+    "high-cognitive-complexity": "error",
+    "high-crap-score": "error",
+    "high-cyclomatic-complexity": "error",
+    "misconfigured-dependency-override": "error",
+    "route-collision": "error",
+    "unresolved-catalog-reference": "error",
+    "unresolved-import": "error",
+    "unused-class-member": "error",
+    "unused-enum-member": "error",
+    "unused-file": "error"
   },
   "entry": [
     // Changesets loads the changelog by path.

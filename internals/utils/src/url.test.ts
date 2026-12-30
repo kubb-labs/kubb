@@ -21,7 +21,7 @@ describe('redactUrl', () => {
 describe('redactUrls', () => {
   it.each([
     ["Cannot read 'https://user:secret@example.com/a.yaml?token=abc'.", "Cannot read 'https://example.com/a.yaml'."],
-    ["broken https://user:sec'ret@example.com/config?token=abc", 'broken https://example.com/config'],
+    ["broken https://user:s@c'ret@example.com/config?token=abc", 'broken https://example.com/config'],
     ['"https://example.com/a.yaml", owned by dev@example.com', '"https://example.com/a.yaml", owned by dev@example.com'],
   ])('redacts the URLs in %s', (text, expected) => {
     expect(redactUrls(text)).toBe(expected)

@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { ast } from '@kubb/ast'
-import { emptyDir, readIfExists, write as writeFileChanged } from '@internals/utils'
+import { emptyDir, write as writeFileChanged } from '@internals/utils'
 import { Hookable, type Config, createKubb, createRun, type Diagnostic, Diagnostics, type KubbEvent, type KubbHooks, type Run } from '@kubb/core'
 import { getAgentProfile } from 'gunshi/agent'
 import { describe, expect, it, vi } from 'vitest'
@@ -45,9 +45,8 @@ async function pushRun({ push, send }: { push: (event: KubbEvent) => Promise<voi
 }
 
 /**
- * Generates `entries` into a cleaned output folder the way core does, and pushes the events into `push`.
- * `FileManager.write` reads the file on disk once, skipped under a folder that was just cleaned, which decides the
- * write and goes out on `kubb:file:processed`.
+ * Generates `entries` the way core does, and pushes the events into `push`. It leaves a file with the same text alone,
+ * and with `output.write: false` it touches no file.
  */
 async function generateFiles({
   hooks,
@@ -60,14 +59,13 @@ async function generateFiles({
   push: (event: KubbEvent) => Promise<void>
   entries: ReadonlyArray<readonly [path: string, source: string]>
 }): Promise<void> {
-  const { path: output } = config.output
+  const { path: output, clean, write = true } = config.output
   const files = entries.map(([path]) => ast.factory.createFile({ path, baseName: 'example.ts' }))
 
   await hooks.callHook('kubb:plugins:done', { config, files })
-  await emptyDir(output)
+  if (write && clean) await emptyDir(output)
   for (const [index, [path, source]] of entries.entries()) {
-    const stored = path.startsWith(`${output}/`) ? null : await readIfExists(path)
-    if (stored?.trim() !== source.trim()) await writeFileChanged(path, source)
+    if (write) await writeFileChanged(path, source)
     await hooks.callHook('kubb:file:processed', { file: { ...files[index]!, text: source } })
   }
   await pushRun({
