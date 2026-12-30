@@ -100,8 +100,21 @@ export class IncompatibleRunnerError extends Diagnostics.Error {
   }
 }
 
-export type StudioConnectedContext = Omit<RunnerConnectInfo, 'studioVersion'> & {
+export type StudioConnectedContext = {
   url: string
+  runner: RunnerConnectInfo['runner']
+  /**
+   * @deprecated Nothing replaces it. Removed in Kubb v6.
+   */
+  organization?: RunnerConnectInfo['organization']
+  /**
+   * @deprecated Nothing replaces it. Removed in Kubb v6.
+   */
+  managed?: boolean
+  /**
+   * @deprecated Kubb signs it for you. Removed in Kubb v6.
+   */
+  challenge?: string
   /**
    * @deprecated Read `versions.studio`. Removed in Kubb v6.
    */

@@ -100,6 +100,7 @@ The payloads lose the fields that Kubb v6 drops:
 | `upsertFile`                                                                                           | The files a plugin returns from [`finalize`](/docs/5.x/reference/kit/plugins#finalize) |
 | `stored` of `kubb:file:processed`                                                                      | The files on disk in `kubb:plugins:done`, before Kubb writes them                      |
 | `studioVersion` of `studio:connected`                                                                  | `versions.studio`                                                                      |
+| `organization`, `managed` and `challenge` of `studio:connected`                                        | Nothing                                                                                |
 | `debug` of `connectRunner()` and `serveRunner()` in `@kubb/studio`                                     | Nothing. Kubb v6 sends no error stacks.                                                |
 | `hooks` of `connectRunner()`, with `studio:connected`, `studio:disconnected` and `studio:reconnecting` | Nothing in v5. Kubb v6 returns `events` with the same names                            |
 | `studio:command`                                                                                       | Nothing in v5. Kubb v6 sends the event `studio:request:done` with a `status`           |
