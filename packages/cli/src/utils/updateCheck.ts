@@ -1,6 +1,8 @@
+import { readFile, writeFile } from 'node:fs/promises'
+import path from 'node:path'
 import { isCIEnvironment } from '@internals/utils'
 import { isValid } from 'verkit'
-import { kubbStorage } from '@internals/shared'
+import { resolveKubbDir } from './kubbDir.ts'
 
 /** NPM registry endpoint used to check for @kubb/cli updates. */
 const KUBB_NPM_PACKAGE_URL = 'https://registry.npmjs.org/@kubb/cli/latest' as const
@@ -10,8 +12,6 @@ const UPDATE_CHECK_TIMEOUT_MS = 3_000
 
 /** How long a stored registry answer stays fresh. */
 export const UPDATE_CHECK_INTERVAL_MS = 24 * 60 * 60 * 1_000
-
-const STORE_KEY = 'update-check.json'
 
 type StoredCheck = {
   /** `undefined` after an attempt that got no answer, so an offline machine waits for the registry once per interval. */
@@ -23,6 +23,26 @@ function isStoredCheck(value: unknown): value is StoredCheck {
   const check = value as Partial<StoredCheck> | null
   const version = check?.version
   return (version === undefined || (typeof version === 'string' && isValid(version))) && typeof check?.checkedAt === 'number'
+}
+
+const getStorePath = () => path.join(resolveKubbDir('cache'), 'update-check.json')
+
+/** The stored answer. `undefined` when the file is missing or unreadable. */
+async function readStoredCheck(): Promise<StoredCheck | undefined> {
+  try {
+    const stored: unknown = JSON.parse(await readFile(getStorePath(), 'utf8'))
+    return isStoredCheck(stored) ? stored : undefined
+  } catch {
+    return undefined
+  }
+}
+
+async function storeCheck(version: string | undefined): Promise<void> {
+  try {
+    await writeFile(getStorePath(), JSON.stringify({ version, checkedAt: Date.now() }))
+  } catch {
+    // Without the file, the next run asks the registry again.
+  }
 }
 
 // A timestamp in the future, from a clock set back, counts as stale so it cannot hide updates.
@@ -51,22 +71,15 @@ async function fetchLatestVersion(signal: AbortSignal): Promise<string | undefin
 export async function getLatestVersion(signal: AbortSignal): Promise<string | undefined> {
   if (isCIEnvironment()) return undefined
 
-  const storage = (() => {
-    try {
-      return kubbStorage({ base: 'cache' })
-    } catch {
-      return undefined
-    }
-  })()
-  const stored = await storage?.getItem(STORE_KEY).catch(() => null)
-  if (isStoredCheck(stored) && isFresh(stored.checkedAt)) return stored.version
+  const stored = await readStoredCheck()
+  if (stored && isFresh(stored.checkedAt)) return stored.version
 
   // The caller may abort while the cache is read, and a request after that is wasted.
   if (signal.aborted) return undefined
   // Recorded before the request, since a caller that stops waiting aborts it and a write after that may never happen.
   // The last known version stays, so a cut-off request does not hide a known update.
-  await storage?.setItem(STORE_KEY, { version: isStoredCheck(stored) ? stored.version : undefined, checkedAt: Date.now() }).catch(() => undefined)
+  await storeCheck(stored?.version)
   const latest = await fetchLatestVersion(signal)
-  if (latest) await storage?.setItem(STORE_KEY, { version: latest, checkedAt: Date.now() }).catch(() => undefined)
+  if (latest) await storeCheck(latest)
   return latest
 }

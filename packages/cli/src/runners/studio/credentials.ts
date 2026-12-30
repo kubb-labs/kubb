@@ -3,8 +3,9 @@ import { mkdir, readFile, rename, rm, stat, utimes, writeFile } from 'node:fs/pr
 import path from 'node:path'
 import process from 'node:process'
 import { setTimeout as sleep } from 'node:timers/promises'
-import { findConfigFile, getConfigFolder, kubbStorage, resolveKubbDir } from '@internals/shared'
+import { findConfigFile, getConfigFolder } from '@internals/shared'
 import type { RunnerPermission } from '@kubb/studio/protocol'
+import { resolveKubbDir } from '../../utils/kubbDir.ts'
 
 /**
  * The folder that identifies a Studio project: the folder of the Kubb config that `findConfigFile`
@@ -16,8 +17,6 @@ export function getProjectRoot(cwd = process.cwd()): string {
   return file ? getConfigFolder(file) : path.resolve(cwd)
 }
 
-const projectBase = (project = getProjectRoot()) => path.join('projects', hash('sha256', project))
-
 /**
  * Root for the credential and machine identity of the current project, inside `KUBB_HOME`.
  *
@@ -25,10 +24,8 @@ const projectBase = (project = getProjectRoot()) => path.join('projects', hash('
  * persisted token or machine secret.
  */
 export function getProjectKubbHome(project = getProjectRoot()): string {
-  return resolveKubbDir(projectBase(project))
+  return resolveKubbDir(path.join('projects', hash('sha256', project)))
 }
-
-const projectStorage = () => kubbStorage({ base: projectBase() })
 
 const CREDENTIALS_FILENAME = 'credentials.json'
 
@@ -80,14 +77,23 @@ export type Credentials = {
 }
 
 /**
+ * Reads the credential file in `home` as it is, without the keychain. Null when it is missing or unreadable.
+ */
+export async function readCredentialFile(home = getProjectKubbHome()): Promise<Partial<Credentials> | null> {
+  try {
+    return JSON.parse(await readFile(path.join(home, CREDENTIALS_FILENAME), 'utf8')) as Partial<Credentials> | null
+  } catch {
+    return null
+  }
+}
+
+/**
  * Reads the stored credential, or null when this machine has not paired yet or the file is
  * unreadable or corrupt. A bad file is treated as "not paired" so `kubb studio pair` can
  * overwrite it rather than the CLI dying on it.
  */
 export async function readCredentials(): Promise<Credentials | null> {
-  const stored = await projectStorage()
-    .getItem<Credentials>(CREDENTIALS_FILENAME)
-    .catch(() => null)
+  const stored = (await readCredentialFile()) as Credentials | null
   // A credential saved before the runner rename has no `runnerId`, so the project pairs again.
   if (typeof stored?.token !== 'string' || stored.token === '' || typeof stored.runnerId !== 'string') return null
   if (stored.privateKey) return stored
@@ -103,9 +109,7 @@ export async function readCredentials(): Promise<Credentials | null> {
  * The Studio this project paired with, read without the keychain, so a command can default to it.
  */
 export async function readPairedStudioUrl(): Promise<string | undefined> {
-  const stored = await projectStorage()
-    .getItem<Partial<Credentials>>(CREDENTIALS_FILENAME)
-    .catch(() => null)
+  const stored = await readCredentialFile()
   return typeof stored?.studioUrl === 'string' && stored.studioUrl ? stored.studioUrl : undefined
 }
 
@@ -133,7 +137,7 @@ function storeKey(privateKey: string | undefined): Promise<boolean> {
 
 function writeCredentialFile({ privateKey, ...credentials }: Credentials, inKeychain: boolean): Promise<void> {
   const stored = { ...credentials, project: getProjectRoot() }
-  return projectStorage().setItem(CREDENTIALS_FILENAME, inKeychain ? stored : { ...stored, privateKey })
+  return writeFile(getCredentialsPath(), JSON.stringify(inKeychain ? stored : { ...stored, privateKey }))
 }
 
 /**
@@ -244,7 +248,7 @@ export function clearCredentials(token?: string): Promise<void> {
   return withLock(async (assertOwner) => {
     if (token && (await readCredentials())?.token !== token) return
     await assertOwner()
-    await projectStorage().removeItem(CREDENTIALS_FILENAME)
+    await rm(getCredentialsPath(), { force: true })
     await keychainEntry()
       .then((entry) => entry?.deletePassword())
       .catch(() => undefined)
@@ -257,12 +261,12 @@ export function clearCredentials(token?: string): Promise<void> {
  * apart from the credential, which {@link clearCredentials} deletes.
  */
 export async function getMachineId(): Promise<string> {
-  const storage = projectStorage()
-  const stored = await storage.getItem('machine-secret').catch(() => null)
-  if (typeof stored === 'string' && stored.trim()) return stored.trim()
+  const file = path.join(getProjectKubbHome(), 'machine-secret')
+  const stored = await readFile(file, 'utf8').catch(() => '')
+  if (stored.trim()) return stored.trim()
 
   const secret = randomBytes(32).toString('hex')
-  await storage.setItem('machine-secret', secret)
+  await writeFile(file, secret)
 
   return secret
 }

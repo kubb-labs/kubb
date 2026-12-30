@@ -4,13 +4,13 @@ import { homedir } from 'node:os'
 import path from 'node:path'
 import process from 'node:process'
 import { getErrorMessage, isPathInside } from '@internals/utils'
-import { kubbStorage, resolveKubbDir } from '@internals/shared'
 import { logOutro } from '../../ui/intro.ts'
 import { logError } from '../../ui/log.ts'
 import { logTable } from '../../ui/table.ts'
 import { exitCodeOf } from '../../utils/exitCode.ts'
+import { resolveKubbDir } from '../../utils/kubbDir.ts'
 import { getWorkerStatus, type WorkerStatus } from './background.ts'
-import type { Credentials } from './credentials.ts'
+import { readCredentialFile } from './credentials.ts'
 
 export type StudioProjectRow = {
   /**
@@ -46,9 +46,8 @@ export async function listStudioProjects(): Promise<Array<StudioProjectRow>> {
     folders
       .filter((folder) => folder.isDirectory())
       .map(async ({ name }): Promise<StudioProjectRow | null> => {
-        const stored = await kubbStorage({ base: path.join('projects', name) })
-          .getItem<Partial<Credentials>>('credentials.json')
-          .catch(() => null)
+        const home = path.join(root, name)
+        const stored = await readCredentialFile(home)
         if (typeof stored?.token !== 'string' || !stored.token || typeof stored.runnerId !== 'string' || typeof stored.studioUrl !== 'string') return null
 
         // An older credential has no `project`, but its saved permissions are keyed by the project folder.
@@ -58,7 +57,7 @@ export async function listStudioProjects(): Promise<Array<StudioProjectRow>> {
           runnerId: stored.runnerId,
           organizationSlug: stored.organizationSlug,
           studioUrl: stored.studioUrl,
-          worker: await getWorkerStatus(path.join(root, name)),
+          worker: await getWorkerStatus(home),
         }
       }),
   )
