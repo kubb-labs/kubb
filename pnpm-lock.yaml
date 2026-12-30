@@ -316,8 +316,8 @@ importers:
         specifier: ^2.7.0
         version: 2.7.0
       yuku:
-        specifier: ^0.30.2
-        version: 0.30.2
+        specifier: ^0.31.0
+        version: 0.31.0
 
   internals/utils:
     devDependencies:
@@ -432,8 +432,8 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0
       yuku:
-        specifier: ^0.30.2
-        version: 0.30.2
+        specifier: ^0.31.0
+        version: 0.31.0
     devDependencies:
       '@internals/shared':
         specifier: workspace:*
@@ -466,8 +466,8 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0
       yuku:
-        specifier: ^0.30.2
-        version: 0.30.2
+        specifier: ^0.31.0
+        version: 0.31.0
     devDependencies:
       '@internals/utils':
         specifier: workspace:*
@@ -631,8 +631,8 @@ importers:
         specifier: 'catalog:'
         version: 1.6.0
       yuku:
-        specifier: ^0.30.2
-        version: 0.30.2
+        specifier: ^0.31.0
+        version: 0.31.0
     devDependencies:
       '@internals/shared':
         specifier: workspace:*
@@ -671,8 +671,8 @@ importers:
         specifier: ^3.8.0
         version: 3.8.0(@farmfe/core@2.0.2(@types/node@26.6.12)(jiti@2.7.0)(lightningcss@1.33.0)(supports-color@8.1.1)(terser@5.51.4)(yaml@2.9.1))(@rspack/core@2.3.7)(esbuild@0.28.2)(rolldown@1.6.0)(rollup@5.2.1)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))(webpack@5.114.4(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.35))
       yuku:
-        specifier: ^0.30.2
-        version: 0.30.2
+        specifier: ^0.31.0
+        version: 0.31.0
     devDependencies:
       '@farmfe/core':
         specifier: ^2.0.2
@@ -2561,8 +2561,18 @@ packages:
     cpu: [arm64]
     os: [darwin]
 
+  '@yuku-toolchain/darwin-arm64@0.31.0':
+    resolution: {integrity: sha512-g42UaZYOw5dzgP8qvl42/0tJ807iAzOm4g1S3Xsl2fOhjTAtAt2YteEcW/QP4XRFG5cV8xmZAJdyEndMyYdqxw==}
+    cpu: [arm64]
+    os: [darwin]
+
   '@yuku-toolchain/darwin-x64@0.30.2':
     resolution: {integrity: sha512-9rYAZjbKd0gPAI8nlEme03kKRfj7FcyeZVSpiEhFFipJlYD1vXekeHXvctzhTpAw9Hxz5WshKZrW9e/cwTEmNA==}
+    cpu: [x64]
+    os: [darwin]
+
+  '@yuku-toolchain/darwin-x64@0.31.0':
+    resolution: {integrity: sha512-FmffOExnjuUuazv1yd70O3JOw7gUXUoQZaFq1jv6LAotND0r2J7Po75Z1jA4uJvIYlG/MAOwA6uD8bf6diNcuA==}
     cpu: [x64]
     os: [darwin]
 
@@ -2571,8 +2581,18 @@ packages:
     cpu: [arm64]
     os: [linux]
 
+  '@yuku-toolchain/linux-arm64@0.31.0':
+    resolution: {integrity: sha512-vzUFG1RkD34BtyHJ0oy6RZyZCPV2NaLqyl1L+pD4c6vH2Yy12P8uvXbRwVn+QhIUaE0vsM01S6Rr2GToBfyrXA==}
+    cpu: [arm64]
+    os: [linux]
+
   '@yuku-toolchain/linux-x64@0.30.2':
     resolution: {integrity: sha512-eBetIcKNwdauAAmTSX7NBvwip1xNHWRmtRUMZLJENYdtN/fTO9rjzcBj32gvgmRGN+H4U9CexafALqsIgLlznw==}
+    cpu: [x64]
+    os: [linux]
+
+  '@yuku-toolchain/linux-x64@0.31.0':
+    resolution: {integrity: sha512-EEcqKJ32qWOfWyo7GZzRCczHolZRf7jI5Se6fMBxiaivqemN7dGw9rgQ+2bSDrL2PP9VBkzFyAeOEwBMSuDINg==}
     cpu: [x64]
     os: [linux]
 
@@ -2581,8 +2601,18 @@ packages:
     cpu: [arm64]
     os: [win32]
 
+  '@yuku-toolchain/win32-arm64@0.31.0':
+    resolution: {integrity: sha512-Izo5jU7k32YITEBcGr6s2HlHDzjlT/TmEYEnDojoqNcnxjQit9hkT7UxHFmE2BgraIp3GbRKEh/jRyhjd/D0Kw==}
+    cpu: [arm64]
+    os: [win32]
+
   '@yuku-toolchain/win32-x64@0.30.2':
     resolution: {integrity: sha512-VFgy7LafoNyz55BG+7CK0fHTaplhimu4my0GZOKmHFO6p/J0t4KXPwh2dxUKgKsobzrUTANxzGCzyXLYyXjw7A==}
+    cpu: [x64]
+    os: [win32]
+
+  '@yuku-toolchain/win32-x64@0.31.0':
+    resolution: {integrity: sha512-98XP7O+EuCthmJMH2jkeViSpfy/WZAYb8MuUfn79lb/yGjerFDrPCDxEYm62500Ks7ESSdojyy4ftwRvf8mqug==}
     cpu: [x64]
     os: [win32]
 
@@ -3876,6 +3906,15 @@ packages:
     engines: {node: '>=16.4.0'}
     peerDependencies:
       '@yuku-toolchain/wasm': 0.30.2
+    peerDependenciesMeta:
+      '@yuku-toolchain/wasm':
+        optional: true
+
+  yuku@0.31.0:
+    resolution: {integrity: sha512-CgC0h2rQRz34ppQvGe10rxv6Lp/UR/Q4XY/3f/qL9QBRE/x3SmkQkmRBx1bj3Cufqj4YZ5CV+MAIv665b0Mw4Q==}
+    engines: {node: '>=16.4.0'}
+    peerDependencies:
+      '@yuku-toolchain/wasm': 0.31.0
     peerDependenciesMeta:
       '@yuku-toolchain/wasm':
         optional: true
@@ -5218,19 +5257,37 @@ snapshots:
   '@yuku-toolchain/darwin-arm64@0.30.2':
     optional: true
 
+  '@yuku-toolchain/darwin-arm64@0.31.0':
+    optional: true
+
   '@yuku-toolchain/darwin-x64@0.30.2':
+    optional: true
+
+  '@yuku-toolchain/darwin-x64@0.31.0':
     optional: true
 
   '@yuku-toolchain/linux-arm64@0.30.2':
     optional: true
 
+  '@yuku-toolchain/linux-arm64@0.31.0':
+    optional: true
+
   '@yuku-toolchain/linux-x64@0.30.2':
+    optional: true
+
+  '@yuku-toolchain/linux-x64@0.31.0':
     optional: true
 
   '@yuku-toolchain/win32-arm64@0.30.2':
     optional: true
 
+  '@yuku-toolchain/win32-arm64@0.31.0':
+    optional: true
+
   '@yuku-toolchain/win32-x64@0.30.2':
+    optional: true
+
+  '@yuku-toolchain/win32-x64@0.31.0':
     optional: true
 
   acorn@8.19.2: {}
@@ -6372,6 +6429,15 @@ snapshots:
       '@yuku-toolchain/linux-x64': 0.30.2
       '@yuku-toolchain/win32-arm64': 0.30.2
       '@yuku-toolchain/win32-x64': 0.30.2
+
+  yuku@0.31.0:
+    optionalDependencies:
+      '@yuku-toolchain/darwin-arm64': 0.31.0
+      '@yuku-toolchain/darwin-x64': 0.31.0
+      '@yuku-toolchain/linux-arm64': 0.31.0
+      '@yuku-toolchain/linux-x64': 0.31.0
+      '@yuku-toolchain/win32-arm64': 0.31.0
+      '@yuku-toolchain/win32-x64': 0.31.0
 
   zod-validation-error@1.5.0(zod@3.25.76):
     dependencies:
