@@ -7,17 +7,7 @@ import { getErrorMessage, pascalCase, pluralize } from '@internals/utils'
 import { readInstalledPackages } from '@kubb/core'
 import type { RegistryEntry } from '@kubb/core'
 import { createSummary } from '../../ui/summary.ts'
-import {
-  bumpOf,
-  byShortId,
-  extensionOption,
-  fetchRegistryIndex,
-  incompatibility,
-  installSpec,
-  isOutdated,
-  toRegistryId,
-  toShortId,
-} from '../../utils/registry.ts'
+import { bumpOf, byShortId, extensionOption, fetchExtensions, incompatibility, installSpec, isOutdated, toRegistryId, toShortId } from '../../utils/registry.ts'
 import { createInstaller } from '../../packageManager/installer.ts'
 import { createPackageManager } from '../../packageManager/packageManager.ts'
 import { installRuntimeDependencies, missingRuntimeDependencies, toRuntimeSpecs } from '../runtimeDependencies.ts'
@@ -67,7 +57,7 @@ export async function run({ ids, dryRun, yes }: UpdateOptions): Promise<void> {
     const wanted = new Set(ids.map(toRegistryId))
     const [entries, installed] = await withSpinner({
       message: 'Checking the registry',
-      promise: Promise.all([fetchRegistryIndex(), readInstalledPackages({ root: cwd })]),
+      promise: Promise.all([fetchExtensions(), readInstalledPackages({ root: cwd })]),
     })
     const versions = new Map(installed.map((item) => [item.package, item.version]))
 

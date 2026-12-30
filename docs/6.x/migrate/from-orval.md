@@ -41,7 +41,7 @@ Install the packages it imports. `kubb add` needs the config file, adds the plug
 :::code-group{sync="package-manager"}
 
 ```shell [kubb]
-npm install -D kubb
+npm install -D kubb@beta
 kubb add adapter-oas
 kubb add plugin-ts
 ```

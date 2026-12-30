@@ -17,7 +17,7 @@ import { Diagnostics, readInstalledPackages } from '@kubb/core'
 import type { ExtensionManifest, InstalledPackage, RegistryDetail, RegistryEntry } from '@kubb/core'
 import { createSummary } from '../../ui/summary.ts'
 import type { Summary } from '../../ui/summary.ts'
-import { fetchRegistryIndex, incompatibility, inDependencyOrder, installSpec, REGISTRY_URL, summarize } from '../../utils/registry.ts'
+import { fetchExtensions, incompatibility, inDependencyOrder, installSpec, REGISTRY_URL, summarize } from '../../utils/registry.ts'
 import { confirmEntry, failedEdit, forEachId, pickExtensions, toRegistryIds } from '../extensionCommand.ts'
 import type { StepOptions, StepResult } from '../extensionCommand.ts'
 import { createInstaller } from '../../packageManager/installer.ts'
@@ -443,7 +443,7 @@ export async function run({ ids, configPath, yes, install, dryRun = false }: Add
 
   try {
     const named = toRegistryIds({ command: 'add', ids, yes })
-    const entries = await withSpinner({ message: 'Reading the registry', promise: fetchRegistryIndex() })
+    const entries = await withSpinner({ message: 'Reading the registry', promise: fetchExtensions() })
     const picked = named.length ? named : await pickToAdd({ entries, cwd, summary })
     const foundConfig = configPath ? path.resolve(configPath) : findConfigFile(cwd)
     const context: AddContext = { entries, foundConfig, cwd, yes, install, dryRun, declined: new Set() }

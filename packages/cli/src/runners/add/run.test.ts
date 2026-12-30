@@ -183,7 +183,7 @@ describe('kubb add', () => {
     ])
     const option = { value: 'lorem/plugin-w', label: '' }
     expect(['lorem/plugin-w', 'plugin w', 'w files', 'plugin-zod'].map((search) => prompt.filter!(search, option))).toStrictEqual([true, true, true, false])
-    expect(fetch).toHaveBeenCalledTimes(1)
+    expect(vi.mocked(fetch).mock.calls.filter(([url]) => String(url).startsWith('https://kubb.dev/'))).toHaveLength(1)
     expect(await readFile(path.join(cwd, 'kubb.config.ts'), 'utf8')).toContain('plugins: [pluginX()]')
   })
 

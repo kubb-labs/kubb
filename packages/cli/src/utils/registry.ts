@@ -1,12 +1,15 @@
 import { stripVTControlCharacters } from 'node:util'
-import { REGISTRY_ID_PATTERN } from '@internals/shared'
+import { BUNDLED_PACKAGES, REGISTRY_ID_PATTERN } from '@internals/shared'
 import { describeFetchFailure, getErrorMessage, toError } from '@internals/utils'
 import { checkCompatibility, Diagnostics, type ExtensionManifest, isRegistryEntry, type RegistryArtifact, type RegistryEntry } from '@kubb/core'
-import { difference, isLessThan, isValid } from 'verkit'
+import { difference, getPrerelease, isLessThan, isValid } from 'verkit'
+import { version } from '../../package.json'
 import { canProvide } from './capabilities.ts'
 
 /** Where Kubb lists its extensions. */
 export const REGISTRY_URL = 'https://kubb.dev/registry'
+
+const NPM_REGISTRY_URL = 'https://registry.npmjs.org'
 
 const SUMMARY_MAX_LENGTH = 64
 
@@ -143,6 +146,44 @@ export async function fetchRegistryIndex(): Promise<Array<RegistryEntry>> {
     })
   }
   return index.extensions.filter(isRegistryEntry)
+}
+
+/** The version of `name` that npm lists under `tag`, and the Kubb versions it supports. `undefined` when npm has none or does not answer. */
+async function fetchPublished({ name, tag }: { name: string; tag: string }): Promise<{ version: string; kubb: string } | undefined> {
+  try {
+    const response = await fetch(`${NPM_REGISTRY_URL}/${name}/${tag}`, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) })
+    if (!response.ok) return undefined
+    const published = (await response.json()) as { version?: unknown; dependencies?: Record<string, unknown> }
+    const kubb = published.dependencies?.['@kubb/kit']
+    return typeof published.version === 'string' && isValid(published.version) && typeof kubb === 'string' ? { version: published.version, kubb } : undefined
+  } catch {
+    return undefined
+  }
+}
+
+/**
+ * The registry's extensions at the versions to install. The registry pins stable versions only, so on a Kubb prerelease
+ * such as `6.0.0-beta.1`, each `@kubb/*` extension moves to its npm version under the same tag, here `beta`. It keeps
+ * its pin when that version is older or does not support the running Kubb.
+ */
+export async function fetchExtensions(kubbVersion: string = version): Promise<Array<RegistryEntry>> {
+  const entries = await fetchRegistryIndex()
+  const tag = getPrerelease(kubbVersion)?.[0]
+  if (typeof tag !== 'string') return entries
+
+  return Promise.all(
+    entries.map(async (entry) => {
+      const { artifact, manifest } = entry
+      // Only the Kubb team can publish under `@kubb` on npm, so the version needs no registry review.
+      if (artifact.kind !== 'npm' || !artifact.package.startsWith('@kubb/')) return entry
+      // An extension that ships with `kubb` has the version of `kubb`, and the tag can already point to a newer one.
+      const published = await fetchPublished({ name: artifact.package, tag: BUNDLED_PACKAGES.includes(artifact.package) ? kubbVersion : tag })
+      if (!published || !isOutdated({ installed: artifact.version, latest: published.version })) return entry
+
+      const next = { ...manifest, compatibility: { ...manifest.compatibility, kubb: published.kubb } }
+      return incompatibility(next) ? entry : { ...entry, artifact: { ...artifact, version: published.version }, manifest: next }
+    }),
+  )
 }
 
 /** What the package manager installs: `<package>@<version>`, or a GitHub release's commit, so the install cannot move with the tag. */

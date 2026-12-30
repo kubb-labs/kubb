@@ -3,8 +3,8 @@ import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { Diagnostics, isRegistryEntry } from '@kubb/core'
 import { describe, expect, it, vi } from 'vitest'
-import { fetchRegistryIndex, inDependencyOrder, isOutdated, summarize, toRegistryId } from './registry.ts'
-import { registryEntry } from '../__tests__/registryFixture.ts'
+import { fetchExtensions, fetchRegistryIndex, inDependencyOrder, isOutdated, summarize, toRegistryId } from './registry.ts'
+import { registryEntry, registryIndex } from '../__tests__/registryFixture.ts'
 
 describe('toRegistryId', () => {
   it('reads a bare slug as an official extension', () => {
@@ -110,5 +110,67 @@ describe('fetchRegistryIndex', () => {
       diagnostic: { code: 'KUBB_INPUT_UNREACHABLE' },
     })
     expect(requested).toStrictEqual(['/index.json'])
+  })
+})
+
+describe('fetchExtensions', () => {
+  const supported = { '@kubb/kit': '>=5.0.0' }
+  const pinned = (name: string) =>
+    registryEntry({ name, version: '6.0.17', manifest: { compatibility: { kubb: '^5.45.2', node: '>=22' } }, artifact: { package: `@kubb/${name}` } })
+
+  /** Answers the registry index with `entry`, and npm with the `published` version of each `<package>/<tag>`. */
+  function stubRegistries({ entry, published }: { entry: object; published: Record<string, object> }) {
+    return vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
+      const name = String(url).replace('https://registry.npmjs.org/', '')
+      if (name === 'https://kubb.dev/registry/index.json') return Response.json(registryIndex([entry]))
+
+      return published[name] ? Response.json(published[name]) : new Response('"Not Found"', { status: 404 })
+    })
+  }
+
+  it('moves an official extension to its npm version under the tag of the running Kubb prerelease', async () => {
+    const entry = pinned('plugin-ts')
+    using _fetch = stubRegistries({ entry, published: { '@kubb/plugin-ts/beta': { version: '7.0.0-beta.2', dependencies: supported } } })
+
+    expect(await fetchExtensions('6.0.0-beta.1')).toStrictEqual([
+      {
+        ...entry,
+        artifact: { ...entry.artifact, version: '7.0.0-beta.2' },
+        manifest: { ...entry.manifest, compatibility: { kubb: '>=5.0.0', node: '>=22' } },
+      },
+    ])
+  })
+
+  it('gives an extension that ships with `kubb` the version of the running Kubb, not a newer beta', async () => {
+    using _fetch = stubRegistries({
+      entry: pinned('adapter-oas'),
+      published: {
+        '@kubb/adapter-oas/7.0.0-beta.1': { version: '7.0.0-beta.1', dependencies: supported },
+        '@kubb/adapter-oas/beta': { version: '7.0.0-beta.2', dependencies: supported },
+      },
+    })
+
+    expect(await fetchExtensions('7.0.0-beta.1')).toMatchObject([{ artifact: { version: '7.0.0-beta.1' } }])
+  })
+
+  it.each([
+    { label: 'is older', published: { version: '5.0.0-beta.109', dependencies: supported } },
+    { label: 'does not support the running Kubb', published: { version: '7.0.0-beta.2', dependencies: { '@kubb/kit': '>=99' } } },
+    { label: 'does not say which Kubb it supports', published: { version: '7.0.0-beta.2' } },
+  ])('keeps the pinned version when the npm version $label', async ({ published }) => {
+    const entry = pinned('plugin-ts')
+    using _fetch = stubRegistries({ entry, published: { '@kubb/plugin-ts/beta': published } })
+
+    expect(await fetchExtensions('6.0.0-beta.1')).toStrictEqual([entry])
+  })
+
+  it.each([
+    { label: 'a stable Kubb', entry: pinned('plugin-ts'), kubbVersion: '6.0.0' },
+    { label: 'a community extension', entry: registryEntry({ name: 'plugin-x', version: '1.0.0' }), kubbVersion: '6.0.0-beta.1' },
+  ])('keeps the pinned version of $label without asking npm', async ({ entry, kubbVersion }) => {
+    using fetch = stubRegistries({ entry, published: {} })
+
+    expect(await fetchExtensions(kubbVersion)).toStrictEqual([entry])
+    expect(fetch).toHaveBeenCalledOnce()
   })
 })

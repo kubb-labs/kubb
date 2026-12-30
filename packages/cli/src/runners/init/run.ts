@@ -7,7 +7,7 @@ import { ConfigEditOperation, editConfig, generateConfigFile, initDefaults, KUBB
 import { exitCodeOf, isInteractiveRun, logBlock, logError, logIntro, logOutro, logStep, logWarn, withSpinner } from '@internals/shared/cli'
 import { exists, formatMs, getElapsedMs, pluralize, write } from '@internals/utils'
 import { createKubb, Diagnostics, readInstalledPackages, type RegistryEntry } from '@kubb/core'
-import { fetchRegistryIndex, incompatibility, installSpec } from '../../utils/registry.ts'
+import { fetchExtensions, incompatibility, installSpec } from '../../utils/registry.ts'
 import { createInstaller } from '../../packageManager/installer.ts'
 import { createPackageManager, type PackageManager } from '../../packageManager/packageManager.ts'
 import { installRuntimeDependencies, missingRuntimeDependencies, toRuntimeSpecs } from '../runtimeDependencies.ts'
@@ -113,7 +113,7 @@ export async function run({ yes, input: inputFlag, output: outputFlag, plugins: 
 
   try {
     // Start the registry fetch now but await it only at the plugin step, so the first prompt never waits on the network
-    const registry = fetchRegistryIndex().then((entries) => entries.filter((entry) => entry.kind === 'plugin'))
+    const registry = fetchExtensions().then((entries) => entries.filter((entry) => entry.kind === 'plugin'))
     registry.catch(() => {})
     const supportedPlugins = async () => (await registry).filter((entry) => !incompatibility(entry.manifest))
     const missingFor = async (plugins: Array<RegistryEntry>) =>

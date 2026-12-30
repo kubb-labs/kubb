@@ -41,6 +41,8 @@ An id is `<owner>/<slug>`, such as `acme/plugin-graphql`. A bare `<slug>` means 
 
 An npm pin installs as `<package>@<version>`, a GitHub release pin as `github:<owner>/<repo>#<commit>`. `add` and `update` refuse extensions incompatible with the installed Kubb or Node.js.
 
+The registry pins stable versions. On a Kubb prerelease, such as `6.0.0-beta.1`, `init`, `add`, and `update` install each `@kubb/*` extension from the npm tag with the same name, here `beta`. They use the pin when that version is older or does not support your Kubb.
+
 ### Project files {#project-files}
 
 | What                 | Where the commands find it                                                                                                                                                                                                        |
