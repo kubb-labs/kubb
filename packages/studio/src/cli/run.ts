@@ -280,9 +280,9 @@ export async function loadProjectConfigs(options: Pick<StudioOptions, 'configPat
     })
   }
 
-  // `loadConfigs` resolves this to an absolute path. Relativized here, once, so the permission
-  // prompt and the path Studio receives over the wire both show the project-relative form instead
-  // of leaking the local filesystem layout.
+  // `loadConfigs` resolves this to an absolute path. Relativized here, once, so the permission prompt
+  // and Studio both show the project-relative form. Studio gets the absolute project root on its own,
+  // for the links that open a file in a local editor.
   return { configPath: path.relative(process.cwd(), configPath) || configPath, configs }
 }
 
