@@ -168,7 +168,7 @@ Kubb no longer reads or writes `kubb-lock.json`. Every `kubb generate` generates
    | `Kubb.isUpToDate()`                                              | Nothing         |
    | `createLockfile`, `Lockfile`, `LockfileOptions`, `LOCKFILE_NAME` | Nothing         |
 
-- `kubb generate --dry-run` builds in memory, as with `output.write: false`, and no longer lists the files that would change. To see them, run `kubb generate` and `git diff`, or use the preview in Kubb Studio.
+- `kubb generate --dry-run` builds in memory, as with `output.write: false`, and no longer lists the files that would change. To see them, run `kubb generate` and `git status`, or use the preview in Kubb Studio.
 - With `output.format`, `output.lint`, or `output.postGenerate`, every run now rewrites the generated files, also when the result is the same. A dev server that watches them may reload.
 - To skip a run when nothing changed, use the cache of your task runner, such as Turborepo or Nx. List everything a run reads as its inputs: the spec and the files it refers to, `kubb.config.ts` and the files it imports, and the config of your formatter and linter. Do not cache a run that reads a URL.
 
