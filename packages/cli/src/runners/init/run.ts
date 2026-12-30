@@ -103,7 +103,7 @@ function generateCommand({ packageManager, script, watch }: { packageManager: Pa
  * output folder, shows the config for review, then installs, writes `kubb.config.ts`, adds a
  * `generate` script, and runs the first generation. After Kubb and the plugins, it installs the
  * `runtimeDependencies` the project lacks as regular dependencies. When that install fails, it warns,
- * keeps the setup, and sets exit code 1.
+ * keeps the setup, and sets exit code 3. A first generation that fails sets exit code 1.
  * Pass `yes: true` to skip all prompts and print one line per step.
  */
 export async function run({ yes, input: inputFlag, output: outputFlag, plugins: pluginsFlag, dryRun }: InitOptions): Promise<void> {
