@@ -68,7 +68,6 @@ Use `createKubb` from `@kubb/core`, which skips the `defineConfig` defaults, inc
 | ------------- | --------------------------------------- | ------------------------------------------------------------------------------- |
 | `.generate()` | `(options?) => Promise<GenerateResult>` | Runs the build and the output passes, and sends their events to `run`, when set |
 | `.on()`       | `(name, listener) => () => void`        | Adds a [listener](/docs/6.x/reference/kit/hooks#hooks) before `.generate()`     |
-| `.run`        | `Run`                                   | The run of this instance, which sends the events                                |
 | `.config`     | `Config`                                | Read-only resolved config                                                       |
 
 `.generate()` options:
