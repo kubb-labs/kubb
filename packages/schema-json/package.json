@@ -1,6 +1,6 @@
 {
   "name": "@kubb/schema-json",
-  "version": "6.0.0-beta.0",
+  "version": "6.0.0-beta.1",
   "description": "Experimental. Converts JSON Schema, and the schemas of an OpenAPI document, into Kubb AST schema nodes.",
   "keywords": [
     "ast",
