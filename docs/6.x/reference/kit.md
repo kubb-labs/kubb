@@ -28,7 +28,7 @@ An adapter reads the spec into the AST, templates turn it into files, a resolver
 | [AST](/docs/6.x/reference/kit/ast)                       | `ast`, `definePrinter`, `defineMacro`                |
 | [JSX](/docs/6.x/reference/jsx)                           | `File`, `Code`, `Function`, `Type`                   |
 | [Engine](/docs/6.x/reference/kit/engine)                 | `createKubb`, `Diagnostics`                          |
-| [Lifecycle hooks](/docs/6.x/reference/kit/hooks)         | `KubbHooks`, `Hookable`                              |
+| [Hooks and events](/docs/6.x/reference/kit/hooks)        | `KubbHooks`, `Hookable`                              |
 | [Context](/docs/6.x/reference/kit/context)               | `ctx`, `KitSetupContext`, `KitVisitContext`          |
 | [Extension manifest](/docs/6.x/reference/kit/manifest)   | `kubb-extension.json`, `isExtensionManifest`         |
 | [Extension docs](/docs/6.x/reference/kit/extension-docs) | `docs/` folder                                       |
