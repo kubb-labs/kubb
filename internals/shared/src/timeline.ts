@@ -118,11 +118,11 @@ const STEP_LABELS = {
 
 type RunDonePayload = KubbEventPayloads['kubb:run:done']
 
-function problemCounts({ errors, warnings }: RunDonePayload): string | undefined {
+function problemCounts({ errors, warnings }: { errors?: number; warnings?: number }): string | undefined {
   return joinDetail(!!errors && pluralize(errors, 'error'), !!warnings && pluralize(warnings, 'warning'))
 }
 
-function failedResult(result: RunDonePayload): StepLabel {
+function failedResult(result: RunDonePayload & { status: 'failed' }): StepLabel {
   const { failedPlugins } = result
 
   return { label: 'Generation failed', detail: problemCounts(result) ?? (failedPlugins ? `${pluralize(failedPlugins, 'plugin')} failed` : undefined) }
@@ -215,20 +215,18 @@ class Timeline {
       if (this.#commandLines.has(data.id) || this.#openKey) this.#addLine({ line: { level: 'output', text: data.line, timestamp } })
     },
     'kubb:action:done': ({ data, timestamp }) => {
-      const { id, kind, success, exitCode, error, duration } = data
-      if (kind === 'plugin') return this.#endPlugin({ ctx: data, timestamp })
+      if (data.kind === 'plugin') return this.#endPlugin({ ctx: data, timestamp })
 
-      const command = id ? this.#commandLines.get(id) : undefined
+      const command = data.id ? this.#commandLines.get(data.id) : undefined
       if (!command) return
 
       const { line, step } = command
-      // An older runner sends no `duration` for a command.
-      line.duration = duration ?? timestamp - line.timestamp
-      line.level = success ? 'success' : 'error'
-      if (success) return
+      line.duration = data.duration ?? timestamp - line.timestamp
+      line.level = data.status === 'success' ? 'success' : 'error'
+      if (data.status === 'success') return
 
       line.verbose = undefined
-      line.detail = exitCode === undefined ? error?.message : `exit code ${exitCode}`
+      line.detail = data.exitCode === undefined ? data.error.message : `exit code ${data.exitCode}`
       step?.failedNames.push(line.text)
     },
     'kubb:message': ({ data, timestamp }) => {
@@ -311,11 +309,11 @@ class Timeline {
   }
 
   #endPlugin({ ctx, timestamp }: { ctx: ActionDonePayload; timestamp: number }): void {
-    const { step = 'plugins', name = '', duration = 0, success } = ctx
+    const { step = 'plugins', name = '', duration = 0, status } = ctx
     const plugins = this.#ensureStep({ key: step, timestamp })
     plugins.completed++
-    if (!success) plugins.failedNames.push(name)
-    plugins.lines.push({ level: success ? 'success' : 'error', text: name, duration: Math.round(duration), timestamp })
+    if (status === 'failed') plugins.failedNames.push(name)
+    plugins.lines.push({ level: status === 'success' ? 'success' : 'error', text: name, duration: Math.round(duration), timestamp })
     // Lines after the last plugin belong to the result.
     if (plugins.completed < plugins.total) return
 
@@ -372,9 +370,9 @@ class Timeline {
     const summary = this.#summary
     if (!summary) return { key, status: 'running', label: 'Finishing', lines }
 
-    const { status, duration, warnings } = summary
+    const { duration, warnings } = summary
     const step = { key, duration, lines }
-    if (status === 'failed') return { ...step, status: 'failed', ...failedResult(summary) }
+    if (summary.status === 'failed') return { ...step, status: 'failed', ...failedResult(summary) }
 
     return { ...step, status: warnings || problem === 'warn' ? 'warning' : 'done', ...passedResult(summary) }
   }

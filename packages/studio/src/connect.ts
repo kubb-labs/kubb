@@ -487,7 +487,7 @@ class Runner extends RpcTarget implements RunnerApi {
     // A rerun can leave an earlier run's input on disk, so trust only what this run kept.
     const kept = generation.inputBytes ? await this.#generations.readInput(runId) : undefined
     if (!kept) return this.#refuse({ message: RunnerMessage.NO_INPUT })
-    await this.#endRequest({ request: 'readInput', info: 'read the API input', success: true })
+    await this.#endRequest({ request: 'readInput', info: 'read the API input', status: 'success' })
 
     return { input: kept }
   }
@@ -498,7 +498,7 @@ class Runner extends RpcTarget implements RunnerApi {
     if ((generation.documentBytes ?? 0) > MAX_DOCUMENT_BYTES) return this.#refuse({ message: RunnerMessage.DOCUMENT_TOO_LARGE })
     const kept = generation.documentBytes ? await this.#generations.readDocument(runId) : undefined
     if (!kept) return this.#refuse({ message: RunnerMessage.NO_DOCUMENT })
-    await this.#endRequest({ request: 'readDocument', info: 'read the API document', success: true })
+    await this.#endRequest({ request: 'readDocument', info: 'read the API document', status: 'success' })
 
     return { document: kept }
   }
@@ -521,7 +521,7 @@ class Runner extends RpcTarget implements RunnerApi {
     // Only paths the set holds are read, never an arbitrary path.
     const result = await this.#generations.read({ generation, paths, cursor: input.cursor, limit: input.limit })
     const info = `read ${Object.keys(result.files).length}/${paths.length} requested file${paths.length === 1 ? '' : 's'}`
-    await this.#endRequest({ request: 'readFiles', info, success: true })
+    await this.#endRequest({ request: 'readFiles', info, status: 'success' })
 
     return result
   }
@@ -574,11 +574,11 @@ async function runSession({
   }
 
   void session.connected.promise.then(
-    (info) => {
+    ({ runner, studioVersion }) => {
       clearTimeout(timer)
       // Connected, so a later failed connect() is Studio's retry, not a missed deadline.
       session.closeIfFailed = undefined
-      events.emit(eventName.studioConnected, { ...info, url: studioUrl, versions: { studio: info.studioVersion, kubb: kubbVersion, runner: version } })
+      events.emit(eventName.studioConnected, { url: studioUrl, runner, versions: { studio: studioVersion, kubb: kubbVersion, runner: version } })
       if (!session.closed) timer = setTimeout(heartbeat, heartbeatInterval)
     },
     () => {},

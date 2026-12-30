@@ -264,7 +264,7 @@ A build now reports what it does as [events](/docs/6.x/reference/kit/hooks#event
 
 | v5 hook                                                                | In v6                                                                                               |
 | ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| `kubb:file:processed`                                                  | The same hook                                                                                       |
+| `kubb:file:processed`                                                  | The same hook, with only `file`                                                                     |
 | `kubb:build:start`                                                     | The hook `kubb:plugins:start`                                                                       |
 | `kubb:plugins:end`                                                     | The hook `kubb:plugins:done`                                                                        |
 | `kubb:lifecycle:start`, `kubb:generation:start`, `kubb:setup:start`    | The event `kubb:run:start`                                                                          |
@@ -279,10 +279,11 @@ A build now reports what it does as [events](/docs/6.x/reference/kit/hooks#event
 | `kubb:generation:end`, `kubb:generation:summary`, `kubb:lifecycle:end` | The event `kubb:run:done`, and the files in the result of `generate()`                              |
 
 - A listener reads the build and no longer adds to it. The payloads lost `upsertFile` and `getPlugin`, so add a file from a plugin's [`finalize`](/docs/6.x/reference/kit/plugins#finalize).
+- `kubb:file:processed` passes only `file`. Read `file.text` in place of `source`. To compare with the old content, which was in `stored`, read the files in `kubb:plugins:done`, which runs before the write.
 - `kubb:plugins:start` passes only `config` and `adapter`. The title and the counts of the spec are in the event `kubb:step:done` with `step: 'parse'`.
 - `Hookable` no longer has `addHooks`, `listenerCount`, `removeHook`, and `removeAllHooks`. `hook()` still returns the function that removes its listener.
 - `Diagnostics.emit` takes the run in place of the hooks: `Diagnostics.emit(run, diagnostic)`, with a run from [`createRun`](/docs/6.x/reference/kit/hooks#create-run). `runCommand` and `runOutputPasses` take `run` in place of `hooks` too, and so does a `processOutput` of your own.
-- `connectRunner()` and `serveRunner()` from `@kubb/studio` return `{ events, closed }` in place of a promise, so await `closed`. `studio:command` is now the event `studio:request:done`, with `request` in place of `command` and `success` in place of `failed`, and `studio:warn` and `studio:error` are the event `studio:message` with a `level`. The `debug` option is removed: an event has no error stack.
+- `connectRunner()` and `serveRunner()` from `@kubb/studio` return `{ events, closed }` in place of a promise, so await `closed`. `studio:command` is now the event `studio:request:done`, with `request` in place of `command` and a `status` in place of `failed`, and `studio:warn` and `studio:error` are the event `studio:message` with a `level`. The `debug` option is removed: an event has no error stack.
 
 ## Docker runner {#docker-runner}
 

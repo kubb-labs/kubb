@@ -273,12 +273,12 @@ describe('the handshake', () => {
     expect(config.configs[0]!.input).toBe('git+https://example.com/api.git?depth=1#main:specs/openapi.yaml')
   })
 
-  it('announces the connection once per socket, with what Studio sent', async () => {
+  it('announces the connection once per socket, without the challenge Studio sent', async () => {
     const { runner, heard } = await connectStudio()
-    await runner.connect(info)
+    await runner.connect({ ...info, managed: true, challenge: 'c2lnbi1tZS1wbGVhc2Utc3R1ZGlv' })
 
     await expect(heard('studio:connected')).resolves.toStrictEqual([
-      { ...info, url: studioUrl, versions: { studio: '1.0.0', kubb: '5.0.0-test', runner: '2.0.0' } },
+      { url: studioUrl, runner: info.runner, versions: { studio: '1.0.0', kubb: '5.0.0-test', runner: '2.0.0' } },
     ])
   })
 
@@ -576,7 +576,7 @@ describe('installExtension', () => {
       expect.objectContaining({ nodeOptions: expect.objectContaining({ cwd: root }) }),
     )
     await expect(heard('studio:request:done')).resolves.toContainEqual(
-      expect.objectContaining({ request: 'installExtension', info: 'installed plugin-zod', requestedBy: 'Ada', success: true }),
+      expect.objectContaining({ request: 'installExtension', info: 'installed plugin-zod', requestedBy: 'Ada', status: 'success' }),
     )
   })
 
@@ -653,7 +653,7 @@ describe('installExtension', () => {
       expect.objectContaining({ nodeOptions: expect.objectContaining({ cwd: root }) }),
     )
     await expect(heard('studio:request:done')).resolves.toContainEqual(
-      expect.objectContaining({ request: 'updateExtensions', info: 'updated plugin-zod', requestedBy: 'Ada', success: true }),
+      expect.objectContaining({ request: 'updateExtensions', info: 'updated plugin-zod', requestedBy: 'Ada', status: 'success' }),
     )
   })
 
@@ -708,7 +708,7 @@ describe('installExtension', () => {
       expect.objectContaining({ nodeOptions: expect.objectContaining({ cwd: root }) }),
     )
     await expect(heard('studio:request:done')).resolves.toContainEqual(
-      expect.objectContaining({ request: 'removeExtension', info: 'removed plugin-zod', requestedBy: 'Ada', success: true }),
+      expect.objectContaining({ request: 'removeExtension', info: 'removed plugin-zod', requestedBy: 'Ada', status: 'success' }),
     )
   })
 
@@ -1024,7 +1024,7 @@ describe('kept generations', () => {
       request: 'generate',
       info: '1 plugin, not written to the project',
       requestedBy: 'Stijn',
-      success: true,
+      status: 'success',
     })
   })
 
@@ -1041,7 +1041,7 @@ describe('kept generations', () => {
       request: 'generate',
       info: '1 plugin, written to disk',
       requestedBy: 'Stijn',
-      success: true,
+      status: 'success',
     })
   })
 
@@ -1069,7 +1069,7 @@ describe('a dry run', () => {
       request: 'generate',
       info: '1 plugin, dry run, nothing written',
       requestedBy: 'Stijn',
-      success: true,
+      status: 'success',
     })
   })
 

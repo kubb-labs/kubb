@@ -1,9 +1,10 @@
 import { createEventQueue } from '@internals/utils'
 import { isLossy, type KubbEvent, registerEventNames, type Run } from '@kubb/core'
-import type { RunnerConnectInfo, RunnerPermission } from './protocol.ts'
+import type { RunnerPermission } from './protocol.ts'
 
-export type StudioConnectedContext = RunnerConnectInfo & {
+export type StudioConnectedContext = {
   url: string
+  runner: { slug: string }
   /**
    * The Studio, runtime, and host versions, so a host can show a mismatch.
    */
@@ -33,7 +34,7 @@ export type StudioEventPayloads = {
     /**
      * Only a generation or a build that failed sends its problems first, as `kubb:diagnostic` or `kubb:message` events.
      */
-    success: boolean
+    status: 'success' | 'failed'
   }
   /**
    * A refused or ignored request, with the missing permission so the host can add a remedy, or an error outside a run.
