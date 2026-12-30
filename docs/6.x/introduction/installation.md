@@ -15,7 +15,7 @@ To learn with a sample spec first, follow [Generate your first client](/docs/6.x
 
 ## Prerequisites
 
-- [Node.js](https://nodejs.org/) 24 or later.
+- [Node.js](https://nodejs.org/) 24 or later. On Node.js 26, use 26.15.1 or later: Kubb does not run on 26.0.0 to 26.15.0, which have CVE-2026-143945.
 - TypeScript 5 or later, including TypeScript 7, to type-check the generated code.
 
 > [!IMPORTANT]
