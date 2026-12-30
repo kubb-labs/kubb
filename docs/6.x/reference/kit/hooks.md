@@ -38,7 +38,7 @@ async function report() {
   }
 }
 
-const reporting = report()
+const reporting = report().catch(console.error)
 for await (const { success } of run) if (!success) process.exitCode = 1
 await reporting
 ```
@@ -54,7 +54,7 @@ Each event is plain JSON, so `JSON.stringify(event)` is all another process need
 | `kubb:start`         | `{ command, name, plugins, kubbVersion, capabilities, protocol }`                 | Once per config, before setup.                                                                                      |
 | `kubb:step:start`    | `{ step, label, total }`                                                          | When a step begins: `files`, `format`, `lint`, or `commands`, the `postGenerate` commands.                          |
 | `kubb:step:progress` | `{ step, completed, total, items, nodes }`                                        | While `plugins` walks the spec, with the visited `nodes`, and as `files` are written, with their paths in `items`.  |
-| `kubb:step:end`      | `{ step, title, input, adapter, nodeCounts, files, outputDir, total, unchanged }` | When a step ends. `parse` and `plugins` send only this one.                                                         |
+| `kubb:step:end`      | `{ step, title, input, adapter, nodeCounts, files, outputDir, total, unchanged }` | When a step ends. `parse` and `plugins` send no `kubb:step:start`.                                                  |
 | `kubb:action:start`  | `{ id, kind, step, name, command, args }`                                         | Before a plugin or a command. `kind` is `plugin` or `command`.                                                      |
 | `kubb:action:output` | `{ id, line }`                                                                    | For each output line of a command.                                                                                  |
 | `kubb:action:end`    | `{ id, kind, step, name, command, args, success, duration, exitCode, error }`     | After a plugin or a command. `duration` is a plugin's own time in milliseconds.                                     |
@@ -76,7 +76,7 @@ A field without a value is left out. Skip an event, a step, or a field you do no
 | `seq`       | The place of the event in the run, from `0`. A gap means Kubb dropped an event. |
 | `timestamp` | When it was sent, in milliseconds since 1970.                                   |
 
-Paths are relative to the project root, except `outputDir`. The URL in `input` has no query. The `args` and the output of a command can hold one, so keep tokens out of them. An error stack is left out, since it holds local paths.
+Paths are relative to the project root, except `outputDir` and an `input` outside the root, which is sent as the config writes it. The URL in `input` has no query. The `args` and the output of a command can hold one, so keep tokens out of them. An error stack is left out, since it holds local paths.
 
 ### `createRun` {#create-run}
 
@@ -84,11 +84,12 @@ Make the run yourself to set its id or to send your own events between those of 
 
 ```typescript [build.ts]
 import { createRun, Kubb } from '@kubb/core'
+import config from './kubb.config.ts'
 
 const run = createRun({ id: 'run-1' })
 run.emit({ type: 'kubb:message', data: { level: 'info', message: 'Reading the spec' } })
 
-for await (const { success } of Kubb.generate(configs, { run })) console.log(success)
+for await (const { success } of Kubb.generate([config], { run })) console.log(success)
 run.close()
 ```
 

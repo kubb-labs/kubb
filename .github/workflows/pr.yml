@@ -157,6 +157,7 @@ jobs:
           sed -Ei "s/^(  ('@kubb\/[a-z-]+'|kubb): ).*/\1^6.0.0-beta.0/" pnpm-workspace.yaml
           sed -Ei 's/^(    "kubb": )"[^"]+"/\1"^6.0.0-beta.0"/' packages/*/kubb-extension.json
           sed -Ei 's/^#(overrides:|  .+: link:)/\1/' pnpm-workspace.yaml
+          grep -q '^overrides:' pnpm-workspace.yaml
           pnpm install --no-frozen-lockfile
 
       - name: Test the plugins

@@ -11,7 +11,7 @@ Add `events` and `cancel()` to `Kubb.generate(configs)`, so your code can follow
 
 ```ts [generate.ts]
 const run = Kubb.generate(configs)
-const reporting = report(run.events)
+const reporting = report(run.events).catch(console.error)
 for await (const { success } of run) if (!success) process.exitCode = 1
 await reporting
 ```
