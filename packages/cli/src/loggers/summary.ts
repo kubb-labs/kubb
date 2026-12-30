@@ -1,15 +1,19 @@
 import { resolve } from 'node:path'
 import { getInputPath, memo } from '@internals/utils'
-import type { Config, Diagnostic, GenerationResult, Hookable, KubbHooks, Versions } from '@kubb/core'
+import type { Config, Diagnostic, Hookable, KubbHooks } from '@kubb/core'
 import type { RunnerEvent } from '@kubb/studio'
-import { logLevel as logLevelMap, type PrintSummaryOptions, printSummary } from '@kubb/core'
 import {
   type ChangeTally,
   createChangeTally,
   createFileChangeTracker,
   createResultRecorder,
   type FileChangeTracker,
+  type GenerationResult,
+  logLevel as logLevelMap,
+  printSummary,
+  type PrintSummaryOptions,
   type TrackedGeneration,
+  type Versions,
 } from '@internals/shared'
 import { writer as defaultWriter } from '../ui/log.ts'
 import { type CommandOutput, createCommandOutput } from './features/commandOutput.ts'
@@ -49,7 +53,7 @@ function tallyCheck({
 export type SummaryOptions = {
   /** The hooks of the build, which count the files it writes. */
   hooks: Hookable<KubbHooks>
-  /** Output verbosity. Use the `logLevel` constants exported from `@kubb/core`. */
+  /** Output verbosity. Use the {@link logLevelMap} constants. */
   logLevel: number
   /** Overrides the terminal-based pick, such as the plain writer for `kubb studio build`. */
   writer?: LoggerWriter

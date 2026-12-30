@@ -1,7 +1,7 @@
 import { styleText } from 'node:util'
 import type { ValueOf } from '@internals/utils'
-import { type GenerationResult, logLevel as logLevelMap } from '../generationResult.ts'
-import type { DiagnosticFormatOptions } from '../formatDiagnostic.ts'
+import type { DiagnosticFormatOptions } from '@kubb/core'
+import { type GenerationResult, logLevel as logLevelMap } from './result.ts'
 import { formatPlainSummary } from './plainSummary.ts'
 import { buildReport } from './report.ts'
 import { formatSummary, type SummaryRenderer } from './summary.ts'
@@ -27,7 +27,7 @@ const plainRenderer: SummaryRenderer = (lines) => {
 
 export type PrintSummaryOptions = {
   /**
-   * Output verbosity. Use the `logLevel` constants exported from `@kubb/core`. Prints nothing at `silent`, and adds the
+   * Output verbosity. Use the {@link logLevelMap} constants. Prints nothing at `silent`, and adds the
    * per-plugin timings, and every stack frame in plain output, at `verbose`.
    */
   logLevel: ValueOf<typeof logLevelMap>

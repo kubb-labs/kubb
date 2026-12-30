@@ -20,3 +20,4 @@ export {
 } from './pair.ts'
 export { pushInput, type PushedRun, type PushInputOptions } from './push.ts'
 export { defaultStudioUrl, editConfig, editConfigFile } from '@internals/shared'
+export { studioDiagnosticCode, studioDiagnostics } from './studioDiagnostics.ts'

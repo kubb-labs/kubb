@@ -1,9 +1,9 @@
 import { isAbsolute, relative } from 'node:path'
+import process from 'node:process'
 import { styleText } from 'node:util'
 import { formatMs } from '@internals/utils'
-import { host } from '../host.ts'
-import type { FileChanges } from '../generationResult.ts'
-import { LOCKFILE_NAME } from '../lockfile.ts'
+import { LOCKFILE_NAME } from '@kubb/core'
+import type { FileChanges } from './result.ts'
 import type { Report } from './report.ts'
 
 /**
@@ -132,7 +132,7 @@ function pluginText({ plugins }: Report): string {
  * `displayPath('/app/src/gen') // './src/gen', run from /app`
  */
 export function displayPath(path: string): string {
-  const fromCwd = relative(host.cwd(), path)
+  const fromCwd = relative(process.cwd(), path)
   return fromCwd.startsWith('..') || isAbsolute(fromCwd) ? path : `./${fromCwd}`
 }
 

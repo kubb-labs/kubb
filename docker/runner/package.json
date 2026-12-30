@@ -43,6 +43,7 @@
     "tinyexec": "1.6.0"
   },
   "devDependencies": {
+    "@internals/shared": "workspace:*",
     "tsdown": "catalog:",
     "vite": "^8.4.6"
   },

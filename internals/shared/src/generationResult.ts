@@ -1,5 +1,6 @@
 import process from 'node:process'
-import { type Config, type Diagnostic, Diagnostics, type GenerationResult, getEventSource, type KubbEvent } from '@kubb/core'
+import { type Config, type Diagnostic, Diagnostics, getEventSource, type KubbEvent } from '@kubb/core'
+import type { GenerationResult } from './summary/result.ts'
 
 type Recording = { config: Config; diagnostics: Array<Diagnostic>; filesUnchanged: number }
 

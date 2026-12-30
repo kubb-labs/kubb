@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import path from 'node:path'
-import { resolveKubbDir } from '@kubb/core'
+import { resolveKubbDir } from '@internals/shared'
 
 /** What `kubb telemetry` and the first-run notice store for this machine, in `~/.kubb/telemetry.json` (or `KUBB_HOME`). */
 export type TelemetrySettings = {

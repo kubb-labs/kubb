@@ -3,10 +3,18 @@ import { readFile } from 'node:fs/promises'
 import { stripVTControlCharacters } from 'node:util'
 import { createDiagnosticError } from '@internals/utils'
 import { describe, expect, it } from 'vitest'
-import { type Diagnostic, Diagnostics, type ProblemDiagnostic } from './diagnostics.ts'
+import { type Diagnostic, type DiagnosticDoc, Diagnostics, type ProblemDiagnostic } from './diagnostics.ts'
 import type { DiagnosticFormatOptions } from './formatDiagnostic.ts'
 import type { KubbEvent } from './kubbEvents.ts'
 import { createRun, getEventSource } from './run.ts'
+
+declare global {
+  namespace Kubb {
+    interface DiagnosticRegistry {
+      KUBB_CORE_TEST: DiagnosticDoc
+    }
+  }
+}
 
 const problem = (over: Partial<ProblemDiagnostic> = {}): ProblemDiagnostic => ({ code: 'KUBB_REF_NOT_FOUND', severity: 'error', message: 'boom', ...over })
 
@@ -18,11 +26,9 @@ describe('Diagnostics.docsUrl', () => {
 
 describe('Diagnostics.explain', () => {
   it.each(Object.values(Diagnostics.code))('documents %s with a title, cause and fix', (code) => {
-    const doc = Diagnostics.explain(code)
+    const text = expect.stringMatching(/./)
 
-    expect(doc.title).toBeTruthy()
-    expect(doc.cause).toBeTruthy()
-    expect(doc.fix).toBeTruthy()
+    expect(Diagnostics.explain(code)).toStrictEqual({ title: text, cause: text, fix: text })
   })
 
   it('has a section for every code on the diagnostics docs page', async () => {
@@ -30,6 +36,20 @@ describe('Diagnostics.explain', () => {
     const missing = Object.values(Diagnostics.code).filter((code) => !page.includes(`### ${code} {#`))
 
     expect(missing).toEqual([])
+  })
+})
+
+describe('Diagnostics.register', () => {
+  it('explains the code of another package once it is registered, and prints it without a reason before', () => {
+    const diagnostic = problem({ code: 'KUBB_CORE_TEST' })
+    const docs = `  docs: ${Diagnostics.docsUrl('KUBB_CORE_TEST')}`
+
+    expect(Diagnostics.format(diagnostic)).toStrictEqual(['error KUBB_CORE_TEST: boom', docs])
+
+    Diagnostics.register({ KUBB_CORE_TEST: { title: 'Test', cause: 'A test threw it.', fix: 'Ignore it.' } })
+
+    expect(Diagnostics.format(diagnostic)).toStrictEqual(['error KUBB_CORE_TEST: boom', '  why: A test threw it.', '  fix: Ignore it.', docs])
+    expect(Diagnostics.serialize(diagnostic)).toMatchObject({ title: 'Test', cause: 'A test threw it.', help: 'Ignore it.' })
   })
 })
 
@@ -43,8 +63,8 @@ describe('Diagnostics.serialize', () => {
       code: 'KUBB_REF_NOT_FOUND',
       severity: 'error',
       message: 'boom',
-      title: Diagnostics.explain('KUBB_REF_NOT_FOUND').title,
-      cause: Diagnostics.explain('KUBB_REF_NOT_FOUND').cause,
+      title: Diagnostics.explain('KUBB_REF_NOT_FOUND')?.title,
+      cause: Diagnostics.explain('KUBB_REF_NOT_FOUND')?.cause,
       help: 'fix it',
       plugin: '@kubb/plugin-zod',
       location: { kind: 'schema', pointer: '#/components/schemas/Pet' },
@@ -63,7 +83,7 @@ describe('Diagnostics.serialize', () => {
   })
 
   it('falls back to the catalog fix when the diagnostic has no help, except for info', () => {
-    expect(Diagnostics.serialize(problem()).help).toBe(Diagnostics.explain('KUBB_REF_NOT_FOUND').fix)
+    expect(Diagnostics.serialize(problem()).help).toBe(Diagnostics.explain('KUBB_REF_NOT_FOUND')?.fix)
     expect(Diagnostics.serialize(problem({ code: 'KUBB_PLUGIN_INFO', severity: 'info' })).help).toBeUndefined()
   })
 

@@ -1,5 +1,6 @@
-import type { ValueOf } from '@internals/utils'
 import { version } from '../package.json'
+import type { DiagnosticDoc } from './diagnostics.ts'
+
 /**
  * Every diagnostic code with its docs entry: a short title, what triggers it, and how to resolve
  * it. The source of truth for {@link diagnosticCode}, and the kubb.dev `/reference/diagnostics`
@@ -262,13 +263,6 @@ const diagnosticCatalog = {
     cause: 'Kubb hit a state it does not expect. This is a bug in Kubb, not in your config.',
     fix: 'Rerun with `--verbose` to get the stack. Then report it at https://github.com/kubb-labs/kubb/issues with the spec and config that trigger it.',
   },
-  studioRefused: {
-    code: 'KUBB_STUDIO_REFUSED',
-    title: 'Kubb Studio refused the runner',
-    cause:
-      'Kubb Studio did not accept the pairing code or the runner token. A code works once and for 5 minutes, and a token stops working once it expires or is revoked.',
-    fix: 'A runner an MCP client paired needs a new code from the `kubb_start_runner` tool. Any other runner pairs again with `kubb studio pair`.',
-  },
   configNotFound: {
     code: 'KUBB_CONFIG_NOT_FOUND',
     title: 'Config not found',
@@ -320,43 +314,6 @@ const diagnosticCatalog = {
       'A JSX template returned something Kubb cannot turn into files: loose text outside `<Code>` or `<Raw>`, a Promise from an `async` component, or an element from another JSX runtime such as React.',
     fix: 'Keep components synchronous and return Kubb elements. Set `jsxImportSource` to `kubb/jsx` (or `@kubb/renderer-jsx` without the `kubb` package), and wrap text in `<Code>` or `<Raw>`.',
   },
-  studioBuildFailed: {
-    code: 'KUBB_STUDIO_BUILD_FAILED',
-    title: 'Studio build failed',
-    cause:
-      '`kubb studio build` could not package the generated files: the package is over the size limit, two files map to the same path, a path is too long, or the `dist` build failed.',
-    fix: 'Follow the fix in the message. Generate fewer files with `include` or `exclude`, or rename the files that clash.',
-  },
-  studioNotPaired: {
-    code: 'KUBB_STUDIO_NOT_PAIRED',
-    title: 'Not paired with Kubb Studio',
-    cause: 'This machine holds no runner token for the Kubb Studio URL, and it cannot pair here, for example in CI.',
-    fix: 'Run `kubb studio pair` on a machine with a browser. In CI, use `kubb studio build` or set `KUBB_STUDIO_PAIRING_CODE`.',
-  },
-  studioWorkerFailed: {
-    code: 'KUBB_STUDIO_WORKER_FAILED',
-    title: 'Studio background worker failed',
-    cause: 'The `kubb studio start` background worker could not start, stop, or be verified, or it is already running for this project.',
-    fix: 'Check `worker.log` (`kubb studio start` prints its path). Run `kubb studio stop` before `kubb studio run`. Set `KUBB_STUDIO_CONTROL_PORT` when another program holds the worker port.',
-  },
-  studioProtocol: {
-    code: 'KUBB_STUDIO_PROTOCOL',
-    title: 'Unexpected Kubb Studio response',
-    cause: 'Kubb Studio answered a pairing or token request without the fields the runner needs.',
-    fix: 'Try again later. If it keeps failing, check the Kubb Studio status and update `@kubb/cli`.',
-  },
-  studioIncompatible: {
-    code: 'KUBB_STUDIO_INCOMPATIBLE',
-    title: 'Runner too old for Kubb Studio',
-    cause: 'Kubb Studio closed the connection because it needs a newer runner protocol than this Kubb version speaks.',
-    fix: 'Upgrade `kubb` in the project, or pull the latest `kubblabs/kubb-runner` image, then connect again.',
-  },
-  studioCommandRefused: {
-    code: 'KUBB_STUDIO_COMMAND_REFUSED',
-    title: 'Studio command refused',
-    cause: 'The runner refused a command from Kubb Studio: a permission is missing, another command is running, or the request is invalid.',
-    fix: 'Read the message. Grant a missing permission with `kubb studio permissions`, or wait for the running command to finish.',
-  },
   performance: {
     code: 'KUBB_PERFORMANCE',
     title: 'Performance',
@@ -380,16 +337,21 @@ export const diagnosticCode = Object.fromEntries(Object.entries(diagnosticCatalo
 }
 
 /**
- * Union of the stable {@link diagnosticCode} values.
+ * Every code in `Kubb.DiagnosticRegistry`: the {@link diagnosticCode} values, and the codes other packages add.
  */
-export type DiagnosticCode = ValueOf<typeof diagnosticCode>
+export type DiagnosticCode = keyof Kubb.DiagnosticRegistry
 
 /**
  * Docs major version, derived from the package version so the link tracks the published major.
  */
 const docsMajor = version.split('.')[0] ?? '5'
 
-const docsByCode = new Map<DiagnosticCode, ValueOf<typeof diagnosticCatalog>>(Object.values(diagnosticCatalog).map((doc) => [doc.code, doc]))
+const docsByCode = new Map<string, DiagnosticDoc>(Object.values(diagnosticCatalog).map(({ code, ...doc }) => [code, doc]))
+
+/** Adds the catalog entries of codes that another package owns. Backs `Diagnostics.register`. */
+export function register(docs: Partial<Kubb.DiagnosticRegistry>): void {
+  for (const [code, doc] of Object.entries<DiagnosticDoc>(docs)) docsByCode.set(code, doc)
+}
 
 /** The kubb.dev docs URL for a diagnostic code. Backs `Diagnostics.docsUrl`. */
 export function docsUrl(code: string): string {
@@ -398,6 +360,6 @@ export function docsUrl(code: string): string {
 }
 
 /** The catalog entry for a code. Backs `Diagnostics.explain`. */
-export function explain(code: DiagnosticCode): ValueOf<typeof diagnosticCatalog> {
-  return docsByCode.get(code)!
+export function explain(code: DiagnosticCode): DiagnosticDoc | undefined {
+  return docsByCode.get(code)
 }

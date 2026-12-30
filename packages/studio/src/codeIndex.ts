@@ -1,6 +1,7 @@
 import { lineStarts, toPosition } from '@internals/utils'
 import { ast, type FileNode, type InputNode, type OperationNode } from '@kubb/ast'
-import { type Adapter, findDeclarations, type Hookable, type KubbHooks } from '@kubb/core'
+import type { Adapter, Hookable, KubbHooks } from '@kubb/core'
+import { findDeclarations } from './findDeclarations.ts'
 import type { CodeDeclaration, CodeIndex, InputOperation, InputPositions } from './protocol.ts'
 
 export type CodeIndexerOptions = {

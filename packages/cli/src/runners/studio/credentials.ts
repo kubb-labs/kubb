@@ -3,8 +3,7 @@ import { mkdir, readFile, rename, rm, stat, utimes, writeFile } from 'node:fs/pr
 import path from 'node:path'
 import process from 'node:process'
 import { setTimeout as sleep } from 'node:timers/promises'
-import { findConfigFile, getConfigFolder } from '@internals/shared'
-import { kubbStorage, resolveKubbDir } from '@kubb/core'
+import { findConfigFile, getConfigFolder, kubbStorage, resolveKubbDir } from '@internals/shared'
 import type { RunnerPermission } from '@kubb/studio/protocol'
 
 /**

@@ -1,7 +1,8 @@
-import type { PossiblePromise } from '@internals/utils'
+import type { PossiblePromise, ValueOf } from '@internals/utils'
 import type { FileNode, InputMeta } from '@kubb/ast'
 import type { Adapter } from './adapter.ts'
-import type { ProblemCode } from './diagnostics.ts'
+import type { diagnosticCode } from './diagnosticCatalog.ts'
+import type { DiagnosticDoc, ProblemCode } from './diagnostics.ts'
 import type { ImportExtension } from './typescript/index.ts'
 import type { ExtractRegistryKey, Plugin } from './plugin.ts'
 
@@ -344,6 +345,24 @@ declare global {
        */
       'kubb:sharedSchemas': { path: string; schemas: Array<string>; written: Map<string, string> } | undefined
     }
+
+    /**
+     * Registry of the codes a `Diagnostics.Error` accepts. Core adds the codes of `Diagnostics.code`.
+     * Another package augments it with its own codes, and passes their texts to `Diagnostics.register`.
+     *
+     * @example
+     * ```ts
+     * // packages/studio/src/studioDiagnostics.ts
+     * declare global {
+     *   namespace Kubb {
+     *     interface DiagnosticRegistry {
+     *       KUBB_STUDIO_REFUSED: DiagnosticDoc
+     *     }
+     *   }
+     * }
+     * ```
+     */
+    interface DiagnosticRegistry extends Record<ValueOf<typeof diagnosticCode>, DiagnosticDoc> {}
 
     /**
      * Registry of hook names to their listener argument tuples.

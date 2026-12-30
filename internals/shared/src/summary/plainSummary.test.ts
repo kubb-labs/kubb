@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import type { GenerationResult } from '../generationResult.ts'
-import { type Diagnostic, Diagnostics } from '../diagnostics.ts'
-import type { Config } from '../types.ts'
-import { PLAIN_MAX_DIAGNOSTICS, PLAIN_MAX_FILES, formatFileRow, formatPlainSummary } from './plainSummary.ts'
+import { type Config, type Diagnostic, Diagnostics } from '@kubb/core'
+import { formatFileRow, type GenerationResult } from './result.ts'
+import { PLAIN_MAX_DIAGNOSTICS, PLAIN_MAX_FILES, formatPlainSummary } from './plainSummary.ts'
 
 const config = { name: '', root: process.cwd(), output: { path: 'src/gen' }, plugins: [{}] } as unknown as Config
 

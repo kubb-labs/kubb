@@ -1,6 +1,6 @@
 import { formatMs } from '@internals/utils'
-import type { FileChange, GenerationResult } from '../generationResult.ts'
-import { Diagnostics } from '../diagnostics.ts'
+import { Diagnostics } from '@kubb/core'
+import { type FileChange, formatFileRow, type GenerationResult } from './result.ts'
 import { buildReport, type Report } from './report.ts'
 import { displayPath, lockfileNote, plural } from './summary.ts'
 
@@ -40,17 +40,6 @@ function headline(report: Report): string {
   }
   const verb = dryRun ? '◇ kubb generate --dry-run' : '✓ kubb generate'
   return [verb, ...changeParts(report), ...issueParts(report), time].join(' · ')
-}
-
-/**
- * One changed file as the plain summary prints it: the status, the path, and the line counts. Kubb Studio prints the
- * same rows.
- *
- * @example
- * `formatFileRow({ path: 'src/gen/pet.ts', status: 'modified', additions: 2, deletions: 1 }) // 'modified  src/gen/pet.ts  +2 -1'`
- */
-export function formatFileRow(file: FileChange): string {
-  return `${file.status.padEnd(8)}  ${file.path}  +${file.additions} -${file.deletions}`
 }
 
 function fileLines(report: Report): Array<string> {
