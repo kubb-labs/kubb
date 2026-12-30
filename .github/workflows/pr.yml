@@ -122,6 +122,46 @@ jobs:
         if: ${{ !cancelled() }}
         run: bun packages/cli/bin/kubb.js --version
 
+  # Runs the tests of the published plugins against this build, since they use most of what `@kubb/core` and `@kubb/kit` export.
+  plugins:
+    name: Plugins
+    timeout-minutes: 15
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    needs: build
+    steps:
+      - name: Check out code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - *setup
+
+      - *build
+
+      - name: Check out the plugins
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: kubb-labs/plugins
+          path: plugins
+          persist-credentials: false
+
+      # The first two `sed` commands come from the plugins' `release-v6` job. The last one turns on the overrides, which
+      # link to `../kubb`, so the plugins move next to this repository.
+      - name: Link the plugins to this build
+        run: |
+          mv plugins ../plugins
+          cd ../plugins
+          sed -Ei "s/^(  ('@kubb\/[a-z-]+'|kubb): ).*/\1^6.0.0-beta.0/" pnpm-workspace.yaml
+          sed -Ei 's/^(    "kubb": )"[^"]+"/\1"^6.0.0-beta.0"/' packages/*/kubb-extension.json
+          sed -Ei 's/^#(overrides:|  .+: link:)/\1/' pnpm-workspace.yaml
+          pnpm install --no-frozen-lockfile
+
+      - name: Test the plugins
+        run: pnpm --dir ../plugins test
+
   linting:
     name: Linting
     timeout-minutes: 15
