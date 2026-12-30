@@ -88,6 +88,24 @@ describe('runCommand', () => {
     expect(result.success).toBe(false)
   })
 
+  it('sends every line of a command that prints more than a run queues', async () => {
+    const run = createRun()
+    const lines: Array<string> = []
+    const reading = (async () => {
+      for await (const event of run.events) {
+        if (isOutput(event)) lines.push(event.data.line)
+        // A reader that draws a line takes longer than the command does to print one.
+        for (let turn = 0; turn < 20; turn++) await Promise.resolve()
+      }
+    })()
+
+    await runCommand({ run, command: node, args: ['-e', 'for (let line = 0; line < 5000; line++) console.log(line)'] })
+    run.close()
+    await reading
+
+    expect(lines).toStrictEqual(Array.from({ length: 5000 }, (_, line) => String(line)))
+  })
+
   it.skipIf(process.platform === 'win32')('finds a tool that only exists in node_modules/.bin above the working directory', async () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'kubb-hook-bin-'))
     roots.push(root)

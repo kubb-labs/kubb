@@ -694,9 +694,8 @@ export class Driver {
   #createContext<TOptions extends PluginType>(plugin: NormalizedPlugin<TOptions>): PluginVisitContext<TOptions> {
     const driver = this
 
-    // Collect into the active build only. The host renders each collected diagnostic once after the
-    // build (the CLI via `Diagnostics.emit`, the Studio runner via its post-build loop), so sending it as an event
-    // here would render it twice.
+    // Collect into the active build only. `Kubb` sends each collected diagnostic once after the build, so an event
+    // here would show it twice.
     const report = (diagnostic: Omit<ProblemDiagnostic, 'plugin'>): void => {
       Diagnostics.report({ ...diagnostic, plugin: plugin.name })
     }

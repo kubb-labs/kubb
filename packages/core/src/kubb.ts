@@ -162,24 +162,6 @@ function reportSkippedPasses({ config, run }: { config: Config; run: Run }): Arr
   return [diagnostic]
 }
 
-async function* closeAfter({
-  run,
-  results,
-}: {
-  run: Run
-  results: AsyncGenerator<ConfigGenerateResult, void, void>
-}): AsyncGenerator<ConfigGenerateResult, void, void> {
-  try {
-    yield* results
-  } finally {
-    run.close()
-  }
-}
-
-function toGenerateRun({ run, results }: { run: Run; results: AsyncGenerator<ConfigGenerateResult, void, void> }): GenerateRun {
-  return Object.assign(results, { events: run.events, cancel: (reason?: unknown) => run.cancel(reason) })
-}
-
 function toFailedBuild(error: unknown): BuildResult {
   return { files: [], diagnostics: [Diagnostics.from(error)], input: null, document: null }
 }
@@ -242,7 +224,7 @@ export type GenerateOptions = {
    * {@link runOutputPasses}, formats, lints and runs `output.postGenerate` over the generated
    * output and returns the diagnostics they emitted. Send what your own passes do as events of `run`.
    */
-  processOutput?: (context: RunOutputPassesOptions) => Promise<Array<Diagnostic>>
+  processOutput?: (context: RunOutputPassesOptions & { run: Run }) => Promise<Array<Diagnostic>>
   /**
    * Runs `output.format` and `output.lint` even when the build left every file as it was.
    */
@@ -356,7 +338,7 @@ export class Kubb {
   /**
    * Generates every config of a `defineConfig([...])` array in order and yields each result as its config finishes, so
    * memory holds one config at a time. A config that fails does not stop the others. Only a canceled run or an aborted
-   * `signal` rejects. `events` on the result reports the run as it goes, and `cancel()` stops it.
+   * `signal` rejects. `events` on what it returns reports the run as it goes, and `cancel()` stops it.
    *
    * @example
    * ```ts
@@ -366,35 +348,48 @@ export class Kubb {
    * @example Read the events of the run
    * ```ts
    * const run = Kubb.generate(configs)
-   * const reading = report(run.events)
+   * const reading = report(run.events).catch(console.error)
    * for await (const { success } of run) if (!success) process.exitCode = 1
    * await reading
    * ```
    */
-  static generate(configs: Array<UserConfig>, { run, ...options }: GenerateConfigsOptions = {}): GenerateRun {
-    if (run) return toGenerateRun({ run, results: Kubb.#generateConfigs(configs, { ...options, run }) })
+  static generate(configs: Array<UserConfig>, options: GenerateConfigsOptions = {}): GenerateRun {
+    const run = options.run ?? createRun()
+    const results = Kubb.#generateConfigs(configs, { ...options, run, ownsRun: !options.run })
 
-    const ownRun = createRun()
-    const results = Kubb.#generateConfigs(configs, { ...options, run: ownRun })
-    return toGenerateRun({ run: ownRun, results: closeAfter({ run: ownRun, results }) })
+    return Object.assign(results, { events: run.events, cancel: (reason?: unknown) => run.cancel(reason) })
   }
 
   static async *#generateConfigs(
     configs: Array<UserConfig>,
-    { hooks = new Hookable<KubbHooks>(), signal, git, run, only, processOutput, force, lockfile }: GenerateConfigsOptions & { run: Run },
+    {
+      hooks = new Hookable<KubbHooks>(),
+      signal,
+      git,
+      run,
+      ownsRun,
+      only,
+      processOutput,
+      force,
+      lockfile,
+    }: GenerateConfigsOptions & { run: Run; ownsRun: boolean },
   ): AsyncGenerator<ConfigGenerateResult, void, void> {
-    const sharedByConfig = await detectSharedSchemas({ configs, run, git })
-    for (const index of only === undefined ? configs.keys() : [only]) {
-      const kubb = new Kubb(configs[index]!, { hooks, signal, git, run })
-      const detected = sharedByConfig[index]
-      // A config built on its own must not empty the directory the others share.
-      kubb.#sharedSchemas = only === undefined ? detected : detected && { ...detected, clean: false }
-      try {
-        yield { ...(await kubb.generate({ processOutput, force, lockfile, throwOnError: false })), kubb }
-      } catch (error) {
-        if (signal?.aborted || run.signal.aborted) throw error
-        yield { success: false, files: [], diagnostics: [Diagnostics.from(error)], input: null, document: null, kubb, error }
+    try {
+      const sharedByConfig = await detectSharedSchemas({ configs, run, git })
+      for (const index of only === undefined ? configs.keys() : [only]) {
+        const kubb = new Kubb(configs[index]!, { hooks, signal, git, run })
+        const detected = sharedByConfig[index]
+        // A config built on its own must not empty the directory the others share.
+        kubb.#sharedSchemas = only === undefined ? detected : detected && { ...detected, clean: false }
+        try {
+          yield { ...(await kubb.generate({ processOutput, force, lockfile, throwOnError: false })), kubb }
+        } catch (error) {
+          if (signal?.aborted || run.signal.aborted) throw error
+          yield { success: false, files: [], diagnostics: [Diagnostics.from(error)], input: null, document: null, kubb, error }
+        }
       }
+    } finally {
+      if (ownsRun) run.close()
     }
   }
 
@@ -523,8 +518,8 @@ export class Kubb {
   // log, so they are skipped.
   async #emitProblems(diagnostics: Array<Diagnostic>): Promise<void> {
     const problems = diagnostics.filter(Diagnostics.isProblem)
-    // Read once, and only when a problem points into it.
-    const spec = problems.some(({ location }) => location) ? await readSpec(this.config) : undefined
+    // Read once, and only when a problem points into it and the event is sent.
+    const spec = !this.#run.closed && problems.some(({ location }) => location) ? await readSpec(this.config) : undefined
     for (const diagnostic of problems) {
       Diagnostics.emit(this.#run, diagnostic, { position: locate({ spec, diagnostic }) })
       await nextTurn()

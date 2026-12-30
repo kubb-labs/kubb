@@ -66,6 +66,27 @@ describe('createRun', () => {
     expect(command?.data).toStrictEqual({ kind: 'command', id: '1', command: 'oxfmt', args: [path.join('src/gen'), '--write'] })
   })
 
+  it('cleans every text a plugin or a tool wrote, and cuts the query from a URL in a message', async () => {
+    const root = path.resolve('/srv/app')
+    const text = `\u001B[1m${path.join(root, 'api.yaml')}\u001B[22m`
+    const [, message, step, command] = await emitted({
+      source: { root } as Config,
+      events: [
+        start,
+        {
+          type: 'kubb:message',
+          data: { level: 'warn', message: 'Cannot fetch https://user:secret@kubb.dev/api.yaml?token=secret', info: text, details: [text] },
+        },
+        { type: 'kubb:step:start', data: { step: 'files', label: text } },
+        { type: 'kubb:action:start', data: { kind: 'command', command: text } },
+      ],
+    })
+
+    expect(message?.data).toStrictEqual({ level: 'warn', message: 'Cannot fetch https://kubb.dev/api.yaml', info: 'api.yaml', details: ['api.yaml'] })
+    expect(step?.data).toStrictEqual({ step: 'files', label: 'api.yaml' })
+    expect(command?.data).toStrictEqual({ kind: 'command', command: 'api.yaml' })
+  })
+
   it('sends an error stack only for a debug run', async () => {
     const events: Array<SerializedEvent> = [
       { type: 'kubb:message', data: { level: 'error', message: 'boom', stack: 'Error: boom\n    at https://user:secret@kubb.dev/x' } },

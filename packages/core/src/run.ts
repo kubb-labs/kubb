@@ -24,7 +24,7 @@ type SourcesHost = typeof globalThis & { [sourcesKey]?: WeakMap<KubbEvent, Event
 const sources = ((globalThis as SourcesHost)[sourcesKey] ??= new WeakMap())
 
 // The fields that hold text a plugin, a tool, or a person wrote.
-const TEXT_FIELDS = new Set(['message', 'line', 'title', 'help', 'input', 'args'])
+const TEXT_FIELDS = new Set(['message', 'info', 'details', 'label', 'line', 'title', 'help', 'input', 'command', 'args'])
 
 export type RunOptions = {
   /**
@@ -124,7 +124,8 @@ class Run {
     if (key === 'stack') return redactUrls(stripVTControlCharacters(value))
     if (!TEXT_FIELDS.has(key)) return value
 
-    const text = stripVTControlCharacters(value)
+    const plain = stripVTControlCharacters(value)
+    const text = key === 'message' ? redactUrls(plain) : plain
     return this.#rootPattern ? text.replace(this.#rootPattern, (_match, separator?: string) => (separator ? '' : '.')) : text
   }
 }
