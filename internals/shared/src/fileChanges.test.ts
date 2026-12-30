@@ -87,7 +87,7 @@ describe('FileChangeTracker', () => {
     const pet = join(root, 'gen', 'pet.ts')
 
     await hooks.callHook('kubb:plugins:start', { config } as never)
-    await hooks.callHook('kubb:plugins:end', { config, files: [{ path: pet }] } as never)
+    await hooks.callHook('kubb:plugins:done', { config, files: [{ path: pet }] } as never)
     await hooks.callHook('kubb:file:processed', { file: { path: pet }, source: 'export type Pet = {\n  id: number\n}', stored: null } as never)
     const generation = tracker.take(config)
 
@@ -106,7 +106,7 @@ describe('FileChangeTracker', () => {
     await writeFile(client, 'export const client = 1\n')
 
     await hooks.callHook('kubb:plugins:start', { config } as never)
-    await hooks.callHook('kubb:plugins:end', { config, files: [{ path: client }] } as never)
+    await hooks.callHook('kubb:plugins:done', { config, files: [{ path: client }] } as never)
     await writeFile(client, 'export const client = 2\n')
 
     expect(await tracker.take(config)?.count()).toMatchObject({ added: 0, modified: 1, additions: 1, deletions: 1 })
@@ -114,8 +114,8 @@ describe('FileChangeTracker', () => {
   })
 
   it.each([
-    ['as soon as it starts', ['kubb:plugins:start', 'kubb:plugins:end']],
-    ['without an input, so before it writes', ['kubb:plugins:end']],
+    ['as soon as it starts', ['kubb:plugins:start', 'kubb:plugins:done']],
+    ['without an input, so before it writes', ['kubb:plugins:done']],
   ] as const)('counts a config before the next one writes the same file, %s', async (_label, names) => {
     const root = await mkdtemp(join(tmpdir(), 'kubb-tracker-'))
     const configs = ['first', 'second'].map((name) => ({ name, root, output: { path: 'gen', format: 'oxfmt' } }) as Config)
@@ -143,7 +143,7 @@ describe('FileChangeTracker', () => {
     const hooks = new Hookable<KubbHooks>()
     const tracker = createFileChangeTracker({ hooks, enabled: true })
 
-    await hooks.callHook('kubb:plugins:end', { config, files: [{ path: '/project/gen/pet.ts' }] } as never)
+    await hooks.callHook('kubb:plugins:done', { config, files: [{ path: '/project/gen/pet.ts' }] } as never)
     await hooks.callHook('kubb:file:processed', { file: { path: '/project/gen/pet.ts' }, source: 'export {}', stored: null } as never)
 
     expect(tracker.take(config)?.texts).toStrictEqual(new Map([['/project/gen/pet.ts', 'export {}']]))

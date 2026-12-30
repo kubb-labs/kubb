@@ -38,7 +38,7 @@ async function runPasses({ run = createRun(), ...options }: RunOutputPassesOptio
 
 function summarize(events: Array<KubbEvent>) {
   return {
-    steps: events.flatMap(({ type, data }) => (type === 'kubb:step:start' || type === 'kubb:step:end' ? [`${type} ${data.step}`] : [])),
+    steps: events.flatMap(({ type, data }) => (type === 'kubb:step:start' || type === 'kubb:step:done' ? [`${type} ${data.step}`] : [])),
     commands: events.flatMap(({ type, data }) => (type === 'kubb:action:start' ? [{ command: data.command, name: data.name }] : [])),
     successes: events.flatMap(({ type, data }) => (type === 'kubb:message' && data.level === 'success' ? [data.message] : [])),
     codes: events.flatMap(({ type, data }) => (type === 'kubb:diagnostic' ? [data.code] : [])),
@@ -59,7 +59,7 @@ describe('runOutputPasses', () => {
     const { diagnostics, ...seen } = await runPasses({ config, outputPath: '/nowhere' })
 
     expect(diagnostics).toStrictEqual([])
-    expect(seen.steps).toStrictEqual(['kubb:step:start commands', 'kubb:step:end commands'])
+    expect(seen.steps).toStrictEqual(['kubb:step:start commands', 'kubb:step:done commands'])
     expect(seen.commands).toStrictEqual([
       { command: node, name: undefined },
       { command: node, name: 'types' },
@@ -75,7 +75,7 @@ describe('runOutputPasses', () => {
       const events: Array<KubbEvent> = []
       for await (const event of run.events) {
         events.push(event)
-        if (event.type === 'kubb:action:end') run.cancel()
+        if (event.type === 'kubb:action:done') run.cancel()
       }
       return summarize(events)
     })()
@@ -84,7 +84,7 @@ describe('runOutputPasses', () => {
     run.close()
 
     const { steps, commands } = await reading
-    expect(steps).toStrictEqual(['kubb:step:start commands', 'kubb:step:end commands'])
+    expect(steps).toStrictEqual(['kubb:step:start commands', 'kubb:step:done commands'])
     expect(commands).toHaveLength(1)
   })
 
@@ -104,7 +104,7 @@ describe('runOutputPasses', () => {
     const { diagnostics, ...seen } = await runPasses({ config: makeConfig({ format: 'oxfmt' }), outputPath: path.join(os.tmpdir(), 'kubb-missing-output') })
 
     expect(diagnostics).toStrictEqual([])
-    expect(seen.steps).toStrictEqual(['kubb:step:start format', 'kubb:step:end format'])
+    expect(seen.steps).toStrictEqual(['kubb:step:start format', 'kubb:step:done format'])
     expect(seen.commands).toStrictEqual([])
   })
 

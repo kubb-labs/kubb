@@ -306,7 +306,7 @@ export class FileChangeTracker {
     this.#dryRun = dryRun
     this.#lockfile = lockfile
     hooks.hook('kubb:plugins:start', ({ config }) => this.#start(config))
-    hooks.hook('kubb:plugins:end', ({ config, files }) => this.#readBaseline({ config, paths: files.map((file) => file.path) }))
+    hooks.hook('kubb:plugins:done', ({ config, files }) => this.#readBaseline({ config, paths: files.map((file) => file.path) }))
     hooks.hook('kubb:file:processed', ({ file, source, stored = null }) => this.#countWrite({ path: file.path, source, stored }))
   }
 
@@ -332,7 +332,7 @@ export class FileChangeTracker {
       paths: new Set(),
       texts: config.output.write === false ? new Map() : undefined,
       live,
-      // Read while the plugins generate. `kubb:plugins:end` waits for it, so cleaning cannot erase the baseline first.
+      // Read while the plugins generate. `kubb:plugins:done` waits for it, so cleaning cannot erase the baseline first.
       reading: tracked && !live ? readOutputFiles(outputPath) : undefined,
     }
     this.#runs.set(config, run)

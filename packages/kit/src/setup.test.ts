@@ -85,7 +85,7 @@ describe('setup of a plugin', () => {
   })
 
   it('fails for a plugin of Kubb 5 with hook listeners, instead of dropping them', async () => {
-    const definition = { kind: 'plugin', meta, hooks: { 'kubb:plugins:end'() {} } } as const
+    const definition = { kind: 'plugin', meta, hooks: { 'kubb:plugins:done'() {} } } as const
     const plugin = defineExtension(definition)
 
     const error = await build(plugin()).catch((caught: unknown) => caught)

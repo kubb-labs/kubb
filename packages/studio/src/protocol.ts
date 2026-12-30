@@ -61,20 +61,20 @@ export type JSONKubbConfig = {
  * The event names a run sends, listed here so a browser reads them without loading `@kubb/core`.
  */
 export const kubbEventTypes = [
-  'kubb:start',
+  'kubb:run:start',
   'kubb:step:start',
   'kubb:step:progress',
-  'kubb:step:end',
+  'kubb:step:done',
   'kubb:action:start',
   'kubb:action:output',
-  'kubb:action:end',
+  'kubb:action:done',
   'kubb:message',
   'kubb:diagnostic',
-  'kubb:result',
+  'kubb:run:done',
 ] as const satisfies Array<KubbEventType>
 
 export { createTimeline, formatFileRow } from '@internals/shared'
-export type { KubbActionKind, KubbCommand, KubbEvent, KubbEventPayloads, KubbEventType, KubbStep } from '@kubb/core'
+export type { KubbActionKind, KubbEvent, KubbEventPayloads, KubbEventType, KubbStep } from '@kubb/core'
 export type { Step, StepKey, StepLine, Timeline } from '@internals/shared'
 
 /**

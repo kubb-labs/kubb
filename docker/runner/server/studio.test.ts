@@ -318,7 +318,7 @@ describe('studio host', () => {
     const url = 'https://kubb.dev/api.yaml?token=secret'
     connectRunner.mockImplementation(() =>
       connection(async function* () {
-        yield { type: 'studio:request:end', data: { request: 'readInput', info: `read ${url}`, success: true }, timestamp: 0 }
+        yield { type: 'studio:request:done', data: { request: 'readInput', info: `read ${url}`, success: true }, timestamp: 0 }
         const run = createRun()
         run.emit(
           { type: 'kubb:message', data: { level: 'error', message: 'Cannot read the spec' } },

@@ -23,14 +23,14 @@ vi.mock('gunshi/agent', () => ({ getAgentProfile: vi.fn(() => ({ isAgent: false 
 
 /** Starts `config` the way core does. */
 function start(run: Run, config: Config): void {
-  run.emit({ type: 'kubb:start', data: { command: 'generate', name: config.name, plugins: config.plugins.length } }, config)
+  run.emit({ type: 'kubb:run:start', data: { command: 'generate', name: config.name, plugins: config.plugins.length } }, config)
 }
 
 /** Ends `config` the way core does, with the errors it found. */
 function end(run: Run, config: Config, { fileCount = 0, errors = [] }: { fileCount?: number; errors?: Array<Diagnostic> } = {}): void {
   const status = errors.length ? 'failed' : 'success'
   run.emit(
-    { type: 'kubb:result', data: { duration: 12, status, fileCount, failedPlugins: 0, errors: errors.length, warnings: 0 } },
+    { type: 'kubb:run:done', data: { duration: 12, status, fileCount, failedPlugins: 0, errors: errors.length, warnings: 0 } },
     { config, diagnostics: errors },
   )
 }
@@ -68,7 +68,7 @@ async function generateFiles({
   const cleaned = write && clean
   const files = entries.map(([path]) => ast.factory.createFile({ path, baseName: 'example.ts' }))
 
-  await hooks.callHook('kubb:plugins:end', { config, files })
+  await hooks.callHook('kubb:plugins:done', { config, files })
   if (cleaned) await emptyDir(output)
   for (const [index, [path, source]] of entries.entries()) {
     const stored = !write || (cleaned && path.startsWith(`${output}/`)) ? null : await readIfExists(path)
@@ -207,7 +207,7 @@ describe('installSummary', () => {
         start(run, config)
         run.emit({ type: 'kubb:step:start', data: { step: 'files', total: 2 } })
         run.emit({ type: 'kubb:step:progress', data: { step: 'files', completed: 2, total: 2, items: ['gen/a.ts', 'gen/b.ts'] } })
-        run.emit({ type: 'kubb:step:end', data: { step: 'files', total: 2, unchanged: 0 } })
+        run.emit({ type: 'kubb:step:done', data: { step: 'files', total: 2, unchanged: 0 } })
       },
     })
 
@@ -403,8 +403,8 @@ describe('plain output', () => {
     const failed = { command: 'oxlint', args: [], success: false, error: new Error('exit 1'), stdout: '\nsrc/gen/pet.ts: unused import\n' } as const
     const blocks = await printPlain((run) => {
       start(run, config)
-      run.emit({ type: 'kubb:action:end', data: { kind: 'command', id: '1', command: 'prettier', args: ['--write'], success: true } }, passed)
-      run.emit({ type: 'kubb:action:end', data: { kind: 'command', id: '2', command: 'oxlint', args: [], success: false } }, failed)
+      run.emit({ type: 'kubb:action:done', data: { kind: 'command', id: '1', command: 'prettier', success: true } }, passed)
+      run.emit({ type: 'kubb:action:done', data: { kind: 'command', id: '2', command: 'oxlint', success: false } }, failed)
       end(run, config)
     })
 
@@ -471,7 +471,7 @@ describe('studio session events', () => {
     vi.useFakeTimers({ now: new Date(2026, 0, 1, 14, 5, 2) })
     const lines = await render(async ({ studio }) => {
       await studio('studio:connected', connected)
-      await studio('studio:request:end', { request: 'saveConfig', info: 'applied 2/3 edits to kubb.config.ts', success: true })
+      await studio('studio:request:done', { request: 'saveConfig', info: 'applied 2/3 edits to kubb.config.ts', success: true })
       await studio('studio:reconnecting', { delayMs: 30_000 })
       await studio('studio:message', { level: 'warn', message: 'Ignored save: editing kubb.config.ts was not granted', permission: 'allowConfigEdit' })
       await studio('studio:disconnected', { code: 4002, reason: '' })
@@ -494,10 +494,10 @@ describe('studio session events', () => {
     const lines = await render(async ({ studio, generate }) => {
       await studio('studio:connected', connected)
       await generate((run) => end(run, memoryConfig('petstore'), { fileCount: 122 }))
-      await studio('studio:request:end', { request: 'generate', info: '3 plugins, in memory', requestedBy: 'Stijn', success: true })
+      await studio('studio:request:done', { request: 'generate', info: '3 plugins, in memory', requestedBy: 'Stijn', success: true })
       await generate((run) => end(run, memoryConfig('petstore'), { errors: [Diagnostics.from(new Error('Broken spec'))] }))
-      await studio('studio:request:end', { request: 'generate', info: 'Broken spec', requestedBy: 'Ana', success: false })
-      await studio('studio:request:end', {
+      await studio('studio:request:done', { request: 'generate', info: 'Broken spec', requestedBy: 'Ana', success: false })
+      await studio('studio:request:done', {
         request: 'saveConfig',
         info: 'applied 1/1 edits to kubb.config.ts',
         requestedBy: 'Stijn Van Hulle-Peeters',
@@ -520,7 +520,7 @@ describe('studio session events', () => {
           start(run, config)
           end(run, config, { fileCount: 2 })
         })
-        await studio('studio:request:end', { request: 'generate', info, success: true })
+        await studio('studio:request:done', { request: 'generate', info, success: true })
       }
     })
 

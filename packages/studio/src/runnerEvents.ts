@@ -23,7 +23,7 @@ export type StudioEventPayloads = {
   /**
    * A finished request of Studio. `info` says what it did, such as `applied 2/3 edits to kubb.config.ts`.
    */
-  'studio:request:end': {
+  'studio:request:done': {
     request: 'generate' | 'build' | 'saveConfig' | 'installExtension' | 'updateExtensions' | 'removeExtension' | 'readFiles' | 'readInput' | 'readDocument'
     info: string
     /**
@@ -45,7 +45,7 @@ const studioEventNames = {
   studioConnected: 'studio:connected',
   studioDisconnected: 'studio:disconnected',
   studioReconnecting: 'studio:reconnecting',
-  studioRequestEnd: 'studio:request:end',
+  studioRequestDone: 'studio:request:done',
   studioMessage: 'studio:message',
 } as const satisfies Record<string, keyof StudioEventPayloads>
 
@@ -62,10 +62,10 @@ declare global {
 /**
  * Reports the end of a request of Studio to the host.
  */
-export type EndRequest = (end: StudioEventPayloads['studio:request:end']) => Promise<void>
+export type EndRequest = (end: StudioEventPayloads['studio:request:done']) => Promise<void>
 
 /**
- * An event about the connection to Kubb Studio. It belongs to no run, so it carries no run id and no `seq`.
+ * An event about the connection to Kubb Studio. It belongs to no run, so it carries no run id.
  */
 export type StudioEvent = {
   [TType in keyof StudioEventPayloads]: { type: TType; data: StudioEventPayloads[TType]; timestamp: number }

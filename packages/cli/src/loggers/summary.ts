@@ -100,23 +100,23 @@ class Summary {
     this.#tracker = createFileChangeTracker({ hooks, enabled: logLevel > logLevelMap.silent && !outputCheck, dryRun, lockfile })
   }
 
-  /** Draws one event, and prints the summary of the config that a `kubb:result` ends. */
+  /** Draws one event, and prints the summary of the config that a `kubb:run:done` ends. */
   async push(event: RunnerEvent): Promise<void> {
     if (!('run' in event)) {
       // A Studio request can install a plugin, so the next run reads the versions again.
-      if (event.type === eventName.studioRequestEnd) this.#versions.clear()
+      if (event.type === eventName.studioRequestDone) this.#versions.clear()
       this.#session.push(event)
       return
     }
     // A run of a Studio session is one line, which the session draws.
     const drawsRun = !this.#ctx.session
-    const ends = event.type === eventName.result
+    const ends = event.type === eventName.runDone
     if (drawsRun && !ends) this.#timelineView.push(event)
     await this.#printer.push(event)
     this.#session.pushRun(event)
     if (!drawsRun) return
 
-    if (event.type === eventName.start) await this.#start(getEventSource(event))
+    if (event.type === eventName.runStart) await this.#start(getEventSource(event))
     if (!ends) return
     await this.#end(toGenerationResult(event))
     // A step that never ended closes with the result, under the summary.

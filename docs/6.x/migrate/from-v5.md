@@ -228,32 +228,34 @@ A build now reports what it does as [events](/docs/6.x/reference/kit/hooks#event
 + const run = Kubb.generate([defineConfig(config)])
 + const reporting = (async () => {
 +   for await (const { type, data } of run.events) {
-+     if (type === 'kubb:action:end' && data.kind === 'plugin') console.log(data.name, data.duration)
++     if (type === 'kubb:action:done' && data.kind === 'plugin') console.log(data.name, data.duration)
 +   }
 + })().catch(console.error)
 + for await (const { success } of run) if (!success) process.exitCode = 1
 + await reporting
 ```
 
-| v5 hook                                                                | In v6                                                                                              |
-| ---------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| `kubb:plugins:end`, `kubb:file:processed`                              | The same hook                                                                                      |
-| `kubb:build:start`                                                     | The hook `kubb:plugins:start`                                                                      |
-| `kubb:lifecycle:start`, `kubb:generation:start`, `kubb:setup:start`    | The event `kubb:start`                                                                             |
-| `kubb:setup:end`                                                       | The event `kubb:step:end` with `step: 'parse'`                                                     |
-| `kubb:plugin:start`, `kubb:plugin:end`                                 | The events `kubb:action:start` and `kubb:action:end` with `kind: 'plugin'`                         |
-| `kubb:files:processing:start`, `:update`, and `:end`                   | The events `kubb:step:start`, `kubb:step:progress`, and `kubb:step:end` with `step: 'files'`       |
-| `kubb:build:end`                                                       | The event `kubb:step:end` with `step: 'plugins'`                                                   |
-| `kubb:format:*`, `kubb:lint:*`, `kubb:commands:*`                      | The events `kubb:step:start` and `kubb:step:end` with `step: 'format'`, `'lint'`, or `'commands'`  |
-| `kubb:command:start`, `:line`, and `:end`                              | The events `kubb:action:start`, `kubb:action:output`, and `kubb:action:end` with `kind: 'command'` |
-| `kubb:info`, `kubb:success`, `kubb:warn`, `kubb:error`                 | The event `kubb:message` with a `level`                                                            |
-| `kubb:diagnostic`                                                      | The event `kubb:diagnostic`                                                                        |
-| `kubb:generation:end`, `kubb:generation:summary`, `kubb:lifecycle:end` | The event `kubb:result`, and the files in the result of `generate()`                               |
+| v5 hook                                                                | In v6                                                                                               |
+| ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `kubb:file:processed`                                                  | The same hook                                                                                       |
+| `kubb:build:start`                                                     | The hook `kubb:plugins:start`                                                                       |
+| `kubb:plugins:end`                                                     | The hook `kubb:plugins:done`                                                                        |
+| `kubb:lifecycle:start`, `kubb:generation:start`, `kubb:setup:start`    | The event `kubb:run:start`                                                                          |
+| `kubb:setup:end`                                                       | The event `kubb:step:done` with `step: 'parse'`                                                     |
+| `kubb:plugin:start`, `kubb:plugin:end`                                 | The events `kubb:action:start` and `kubb:action:done` with `kind: 'plugin'`                         |
+| `kubb:files:processing:start`, `:update`, and `:end`                   | The events `kubb:step:start`, `kubb:step:progress`, and `kubb:step:done` with `step: 'files'`       |
+| `kubb:build:end`                                                       | The event `kubb:step:done` with `step: 'plugins'`                                                   |
+| `kubb:format:*`, `kubb:lint:*`, `kubb:commands:*`                      | The events `kubb:step:start` and `kubb:step:done` with `step: 'format'`, `'lint'`, or `'commands'`  |
+| `kubb:command:start`, `:line`, and `:end`                              | The events `kubb:action:start`, `kubb:action:output`, and `kubb:action:done` with `kind: 'command'` |
+| `kubb:info`, `kubb:success`, `kubb:warn`, `kubb:error`                 | The event `kubb:message` with a `level`                                                             |
+| `kubb:diagnostic`                                                      | The event `kubb:diagnostic`                                                                         |
+| `kubb:generation:end`, `kubb:generation:summary`, `kubb:lifecycle:end` | The event `kubb:run:done`, and the files in the result of `generate()`                              |
 
 - A listener reads the build and no longer adds to it. The payloads lost `upsertFile` and `getPlugin`, so add a file from a plugin's [`finalize`](/docs/6.x/reference/kit/plugins#finalize).
+- `kubb:plugins:start` passes only `config` and `adapter`. The title and the counts of the spec are in the event `kubb:step:done` with `step: 'parse'`.
 - `Hookable` no longer has `addHooks`, `listenerCount`, `removeHook`, and `removeAllHooks`. `hook()` still returns the function that removes its listener.
 - `Diagnostics.emit` takes the run in place of the hooks: `Diagnostics.emit(run, diagnostic)`, with a run from [`createRun`](/docs/6.x/reference/kit/hooks#create-run). `runCommand` and `runOutputPasses` take `run` in place of `hooks` too, and so does a `processOutput` of your own.
-- `connectRunner()` and `serveRunner()` from `@kubb/studio` return `{ events, closed }` in place of a promise, so await `closed`. `studio:command` is now the event `studio:request:end`, with `request` in place of `command` and `success` in place of `failed`, and `studio:warn` and `studio:error` are the event `studio:message` with a `level`.
+- `connectRunner()` and `serveRunner()` from `@kubb/studio` return `{ events, closed }` in place of a promise, so await `closed`. `studio:command` is now the event `studio:request:done`, with `request` in place of `command` and `success` in place of `failed`, and `studio:warn` and `studio:error` are the event `studio:message` with a `level`. The `debug` option is removed: an event has no error stack.
 
 ## Docker runner {#docker-runner}
 

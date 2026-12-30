@@ -12,7 +12,6 @@ import {
   toPosixPath,
 } from '@internals/utils'
 import type { InputNode } from '@kubb/ast'
-import { version as kubbVersion } from '../package.json'
 import type { Adapter } from './adapter.ts'
 import { host } from './host.ts'
 import type { DiagnosticPosition } from './formatDiagnostic.ts'
@@ -292,7 +291,7 @@ type RunEnd = { diagnostics: Array<Diagnostic>; fileCount: number; status: 'succ
  * @example
  * ```ts
  * const kubb = createKubb(userConfig)
- * kubb.hooks.hook('kubb:plugins:end', ({ files }) => console.log(`Writing ${files.length} files`))
+ * kubb.hooks.hook('kubb:plugins:done', ({ files }) => console.log(`Writing ${files.length} files`))
  * const { files } = await kubb.generate()
  * ```
  */
@@ -422,7 +421,7 @@ export class Kubb {
   }
 
   // Sets up a driver, runs it, and releases it. An error becomes a diagnostic, so the summary still gets a failed
-  // `kubb:result` for this config.
+  // `kubb:run:done` for this config.
   async #build({ lockfile }: Pick<GenerateOptions, 'lockfile'>): Promise<BuildResult> {
     try {
       using driver = await this.#setup({ lockfile })
@@ -444,7 +443,7 @@ export class Kubb {
   }
 
   /**
-   * Runs one build and its output passes, and sends `kubb:start` before them and `kubb:result` after them.
+   * Runs one build and its output passes, and sends `kubb:run:start` before them and `kubb:run:done` after them.
    * A failed run throws one `AggregateError`, whose `errors` hold a {@link Diagnostics.Error} per
    * error diagnostic. Set `throwOnError` to `false` to read the failure from the result instead,
    * as `success: false` with its `diagnostics`.
@@ -473,7 +472,7 @@ export class Kubb {
     const { config } = this
     const hrStart = process.hrtime()
 
-    // Checked before `kubb:start`, since its readers, such as the CLI summary, read `output.path`.
+    // Checked before `kubb:run:start`, since its readers, such as the CLI summary, read `output.path`.
     const error = findConfigError(config)
     if (error) {
       const { diagnostic } = error
@@ -482,7 +481,10 @@ export class Kubb {
     }
 
     this.#run?.emit(
-      { type: eventName.start, data: { command: 'generate', name: config.name, plugins: config.plugins.length, kubbVersion, capabilities: [], protocol: 1 } },
+      {
+        type: eventName.runStart,
+        data: { command: 'generate', name: config.name, plugins: config.plugins.length },
+      },
       config,
     )
     const startedAt = Date.now()
@@ -566,7 +568,7 @@ export class Kubb {
     const { errors, warnings } = Diagnostics.count(diagnostics)
     const failedPlugins = Diagnostics.failedPlugins(diagnostics).length
     const duration = Math.round(getElapsedMs(hrStart))
-    this.#run?.emit({ type: eventName.result, data: { duration, fileCount, failedPlugins, status, errors, warnings } }, { config: this.config, diagnostics })
+    this.#run?.emit({ type: eventName.runDone, data: { duration, fileCount, failedPlugins, status, errors, warnings } }, { config: this.config, diagnostics })
   }
 }
 

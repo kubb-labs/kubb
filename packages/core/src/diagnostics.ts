@@ -207,8 +207,8 @@ function toEventData({ diagnostic, position }: { diagnostic: Diagnostic; positio
   const { code, message, severity } = diagnostic
   if (!isProblem(diagnostic)) return { code, message, severity }
 
-  const { location, help, plugin, cause } = diagnostic
-  return { code, message, severity, location, help, plugin, stack: cause?.stack, position, docsUrl: docsUrl(code) }
+  const { location, help, plugin } = diagnostic
+  return { code, message, severity, location, help, plugin, position, docsUrl: docsUrl(code) }
 }
 
 const countKey = { error: 'errors', warning: 'warnings', info: 'infos' } as const satisfies Record<DiagnosticSeverity, string>
@@ -307,7 +307,7 @@ export class Diagnostics {
   /**
    * Sends a diagnostic, or any thrown value, as an event of `run`, so a reader shows it right away.
    * A coded problem or an update is a `kubb:diagnostic`. An uncoded one is a `kubb:message` of level `error`
-   * with the whole error, so every wrapper's message, its help, and the stack survive. To collect a diagnostic into
+   * with the whole error as its source, so every wrapper's message, its help, and the stack survive. To collect a diagnostic into
    * the build result from deep in a run, use {@link Diagnostics.report} instead.
    */
   static emit(run: Run | undefined, value: ProblemDiagnostic | UpdateDiagnostic | unknown, { position }: { position?: DiagnosticPosition } = {}): void {
@@ -322,7 +322,7 @@ export class Diagnostics {
     const { cause, help, message } = diagnostic
     const bare = cause && !help && cause.message === message
     const error = thrown ? toError(value) : bare ? cause : new Diagnostics.Error(diagnostic)
-    run.emit({ type: eventName.message, data: { level: 'error', message: error.message, stack: error.stack } }, error)
+    run.emit({ type: eventName.message, data: { level: 'error', message: error.message } }, error)
   }
 
   /**

@@ -10,18 +10,18 @@ describe('eventName', () => {
     const studio = Object.values(eventName).filter((name) => name.startsWith('studio:'))
 
     expectTypeOf<Exclude<(typeof eventName)[keyof typeof eventName], KubbEventType>>().toEqualTypeOf<keyof StudioEventPayloads>()
-    expect(studio).toStrictEqual(['studio:connected', 'studio:disconnected', 'studio:reconnecting', 'studio:request:end', 'studio:message'])
+    expect(studio).toStrictEqual(['studio:connected', 'studio:disconnected', 'studio:reconnecting', 'studio:request:done', 'studio:message'])
   })
 })
 
 describe('createRunnerEvents', () => {
   it('sends an event of the connection without a run and without the fields that have no value', async () => {
     const events = createRunnerEvents()
-    events.emit('studio:request:end', { request: 'generate', info: '1 plugin', requestedBy: undefined, success: true })
+    events.emit('studio:request:done', { request: 'generate', info: '1 plugin', requestedBy: undefined, success: true })
     events.close()
 
     expect(await Array.fromAsync(events.stream)).toStrictEqual([
-      { type: 'studio:request:end', data: { request: 'generate', info: '1 plugin', success: true }, timestamp: expect.any(Number) },
+      { type: 'studio:request:done', data: { request: 'generate', info: '1 plugin', success: true }, timestamp: expect.any(Number) },
     ])
   })
 
@@ -34,7 +34,7 @@ describe('createRunnerEvents', () => {
     const studio = await Array.fromAsync(stream)
     events.close()
 
-    expect(studio).toMatchObject([{ ...warning, run: { id: 'run-1' }, seq: 0 }])
+    expect(studio).toMatchObject([{ ...warning, run: { id: 'run-1' } }])
     expect(await Array.fromAsync(events.stream)).toStrictEqual(studio)
   })
 

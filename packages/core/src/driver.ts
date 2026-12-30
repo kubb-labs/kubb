@@ -1,4 +1,4 @@
-import { emptyDir, getInputPath, isRecord, memo as storeMemo, nextTurn, relativeStoragePath, toError } from '@internals/utils'
+import { emptyDir, getInputPath, isRecord, memo as storeMemo, nextTurn, toError } from '@internals/utils'
 import { ast, type FileNode, type InputMeta, type InputNode, type OperationNode, type SchemaNode } from '@kubb/ast'
 import { Diagnostics } from './diagnostics.ts'
 import type { Diagnostic, DiagnosticError, DiagnosticLocation, ProblemDiagnostic } from './diagnostics.ts'
@@ -470,7 +470,6 @@ export class Driver {
       async () => {
         try {
           this.options.signal?.throwIfAborted()
-          const outputRoot = getOutputDir(config)
 
           // Parse the adapter source into `this.input`.
           await this.#parseInput()
@@ -480,25 +479,17 @@ export class Driver {
 
           if (this.adapter && this.input) {
             const { meta, schemas, operations } = this.input.node
-            const nodeCounts = { schemas: schemas.length, operations: operations.length }
             this.#run?.emit({
-              type: eventName.stepEnd,
+              type: eventName.stepDone,
               data: {
                 step: 'parse',
-                config: { name: config.name },
                 adapter: { name: this.adapter.name },
-                nodeCounts,
+                nodeCounts: { schemas: schemas.length, operations: operations.length },
                 title: meta?.title,
                 input: formatInput(config),
               },
             })
-            await hooks.callHook('kubb:plugins:start', {
-              config,
-              adapter: this.adapter,
-              meta,
-              nodeCounts,
-              files: this.fileManager.files,
-            })
+            await hooks.callHook('kubb:plugins:start', { config, adapter: this.adapter })
           }
 
           const runs = [...this.plugins.values()].map((plugin): PluginRun => ({
@@ -523,7 +514,7 @@ export class Driver {
           // Every plugin ends here, in plugin order, so its duration and success cover `finalize` too.
           for (const state of runs) diagnostics.push(...(await this.#finishPlugin(state)))
 
-          await hooks.callHook('kubb:plugins:end', { config, files: this.fileManager.files })
+          await hooks.callHook('kubb:plugins:done', { config, files: this.fileManager.files })
 
           // Write every generated file once, after `finalize` (barrels etc.) has had its
           // chance to add more. Writing mid-generation measured no faster in practice, so a
@@ -542,17 +533,7 @@ export class Driver {
           })
 
           const isSettled = await this.#settleAdapter()
-          if (isSettled) {
-            const { files } = this.fileManager
-            this.#run?.emit({
-              type: eventName.stepEnd,
-              data: {
-                step: 'plugins',
-                files: files.map((file) => ({ path: relativeStoragePath({ root: config.root, filePath: file.path }), name: file.name })),
-                outputDir: outputRoot,
-              },
-            })
-          }
+          if (isSettled) this.#run?.emit({ type: eventName.stepDone, data: { step: 'plugins' } })
 
           return { diagnostics: Diagnostics.dedupe(this.#withoutIgnored(diagnostics)), files: generated }
         } catch (caughtError) {
@@ -610,7 +591,7 @@ export class Driver {
     // Rounded here and not per step, so many short steps still add up.
     const duration = Math.round(elapsedMs * 100) / 100
     const { name } = plugin
-    this.#run?.emit({ type: eventName.actionEnd, data: { id: `plugin:${name}`, kind: 'plugin', step: 'plugins', name, duration, success: !error } })
+    this.#run?.emit({ type: eventName.actionDone, data: { id: `plugin:${name}`, kind: 'plugin', step: 'plugins', name, duration, success: !error } })
     await nextTurn()
 
     const timing = Diagnostics.performance({ plugin: plugin.name, duration })

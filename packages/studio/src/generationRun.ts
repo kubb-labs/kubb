@@ -159,7 +159,7 @@ function mergeStudioExtensions({
   ]).catch((caught: unknown) => {
     // Thrown before core runs, so nothing else reports it to the host.
     const error = toError(caught)
-    events.emit({ type: eventName.message, data: { level: 'error', message: error.message, stack: error.stack } }, error)
+    events.emit({ type: eventName.message, data: { level: 'error', message: error.message } }, error)
     throw caught
   })
 }

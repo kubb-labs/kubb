@@ -159,11 +159,6 @@ export type ConnectRunnerOptions = {
    * @default 30000
    */
   heartbeatInterval?: number
-  /**
-   * Sends error stacks with generation events. Stacks show local paths.
-   * @default false
-   */
-  debug?: boolean
 }
 
 type ResolvedConnectRunnerOptions = Required<Omit<ConnectRunnerOptions, 'signal' | 'kubbBin' | 'privateKey' | 'loadBuild'>> & {
@@ -179,7 +174,7 @@ type HostOptions = Omit<ResolvedConnectRunnerOptions, 'token' | 'studioUrl' | 'm
 
 export type ServeRunnerOptions = Pick<
   ConnectRunnerOptions,
-  'configPath' | 'loadConfigs' | 'version' | 'root' | 'permissions' | 'runnerType' | 'kubbBin' | 'hooks' | 'signal' | 'debug'
+  'configPath' | 'loadConfigs' | 'version' | 'root' | 'permissions' | 'runnerType' | 'kubbBin' | 'hooks' | 'signal'
 > & {
   /** Carries the commands of the one peer this runner serves, such as {@link lineTransport} over a pipe. */
   transport: RpcTransport
@@ -261,7 +256,7 @@ class Runner extends RpcTarget implements RunnerApi {
       throw new Diagnostics.Error({ code: Diagnostics.code.internalError, severity: 'error', message: 'Studio must call connect() before any other command' })
   }
 
-  async #endRequest({ requestedBy, ...end }: StudioEventPayloads['studio:request:end']): Promise<void> {
+  async #endRequest({ requestedBy, ...end }: StudioEventPayloads['studio:request:done']): Promise<void> {
     // Another member's display name is printed in this terminal, so it must not carry escape sequences.
     const name =
       typeof requestedBy === 'string'
@@ -271,7 +266,7 @@ class Runner extends RpcTarget implements RunnerApi {
         : undefined
     // The events of a run are relayed after they are sent, and the end of its request comes last.
     await nextTurn()
-    this.#events.emit(eventName.studioRequestEnd, { ...end, requestedBy: name })
+    this.#events.emit(eventName.studioRequestDone, { ...end, requestedBy: name })
   }
 
   connect(info: RunnerConnectInfo): Promise<ConnectMessagePayload> {
@@ -342,7 +337,7 @@ class Runner extends RpcTarget implements RunnerApi {
     work: (run: Run) => Promise<TResult>
   }): GenerationRunTarget<TResult> {
     // A request that names no run gets an empty id, which the run refuses.
-    const run = createRun({ id: runIdOf(input) ?? '', debug: this.#options.debug })
+    const run = createRun({ id: runIdOf(input) ?? '' })
     const result = work(run).finally(() => run.close())
     // A disconnect can reject this after the remote caller disappeared.
     void result.catch(() => {})
@@ -635,7 +630,6 @@ function resolveConnectOptions(options: ConnectRunnerOptions): ResolvedConnectRu
     hooks: options.hooks ?? new Hookable<KubbHooks>(),
     maxRetryDelay: options.maxRetryDelay ?? MAX_RETRY_DELAY_MS,
     heartbeatInterval: Math.min(Math.max(options.heartbeatInterval ?? HEARTBEAT_INTERVAL_MS, MIN_HEARTBEAT_INTERVAL_MS), MAX_HEARTBEAT_INTERVAL_MS),
-    debug: options.debug ?? false,
   }
 }
 
@@ -730,7 +724,6 @@ async function servePeer({ options: { transport, signal, ...options }, events }:
       runnerType: options.runnerType ?? 'user',
       configFile: path.resolve(root, options.configPath),
       permissions: { ...NO_PERMISSIONS, ...options.permissions },
-      debug: options.debug ?? false,
     },
   })
   const peer = new RpcSession(transport, runner).getRemoteMain()

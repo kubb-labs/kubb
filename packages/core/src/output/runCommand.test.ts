@@ -28,16 +28,17 @@ describe('runCommand', () => {
   })
 
   it('sends the start, each line, and the end of a command under one id', async () => {
-    const command = { command: node, args: ['-e', 'console.log("only")'], name: 'types', step: 'commands' }
+    const command = { command: node, name: 'types', step: 'commands' }
+    const args = ['-e', 'console.log("only")']
 
-    const { result, events } = await execute(command)
+    const { result, events } = await execute({ ...command, args })
 
     const id = expect.any(String)
     expect(result).toStrictEqual({ success: true, error: null })
     expect(events.map(({ type, data }) => ({ type, data }))).toStrictEqual([
-      { type: 'kubb:action:start', data: { kind: 'command', id, ...command } },
+      { type: 'kubb:action:start', data: { kind: 'command', id, ...command, args } },
       { type: 'kubb:action:output', data: { id, line: 'only' } },
-      { type: 'kubb:action:end', data: { kind: 'command', id, ...command, success: true, duration: expect.any(Number) } },
+      { type: 'kubb:action:done', data: { kind: 'command', id, ...command, success: true, duration: expect.any(Number) } },
     ])
     expect(new Set(events.map(({ data }) => 'id' in data && data.id)).size).toBe(1)
   })
@@ -51,7 +52,7 @@ describe('runCommand', () => {
     const end = events.at(-1)
     expect(result).toMatchObject({ success: false, stdout: 'out', stderr: 'boom', exitCode: 1 })
     expect(result.error?.message).toBe(`\`${node} -e process.stdout.write("out"); process.stderr.write("boom"); process.exit(1)\` exited with code 1`)
-    expect(end?.type === 'kubb:action:end' && getEventSource(end)).toMatchObject({ command: node, success: false, stderr: 'boom' })
+    expect(end?.type === 'kubb:action:done' && getEventSource(end)).toMatchObject({ command: node, success: false, stderr: 'boom' })
   })
 
   it('returns the spawn error promptly when the executable does not exist', async () => {

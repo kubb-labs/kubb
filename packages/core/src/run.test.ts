@@ -7,10 +7,10 @@ import type { Config } from './types.ts'
 const MAX_QUEUED = 1_024
 const warning = (message: string): KubbEventInput => ({ type: 'kubb:message', data: { level: 'warn', message } })
 const progress: KubbEventInput = { type: 'kubb:step:progress', data: { step: 'files', completed: 1, total: 2 } }
-const start: KubbEventInput = { type: 'kubb:start', data: { command: 'generate' } }
+const start: KubbEventInput = { type: 'kubb:run:start', data: { command: 'generate' } }
 
-async function emitted({ events, source, debug }: { events: Array<KubbEventInput>; source?: Config; debug?: boolean }): Promise<Array<KubbEvent>> {
-  const run = createRun({ id: 'run-1', debug })
+async function emitted({ events, source }: { events: Array<KubbEventInput>; source?: Config }): Promise<Array<KubbEvent>> {
+  const run = createRun({ id: 'run-1' })
   for (const event of events) run.emit(event, source)
   run.close()
 
@@ -18,26 +18,24 @@ async function emitted({ events, source, debug }: { events: Array<KubbEventInput
 }
 
 describe('createRun', () => {
-  it('sends each event with the run id, its place in the run, and the time', async () => {
+  it('sends each event with the run id and the time', async () => {
     const before = Date.now()
-    const [first, second] = await emitted({ events: [warning('one'), warning('two')] })
+    const [event] = await emitted({ events: [warning('one')] })
 
-    expect(first).toStrictEqual({
-      seq: 0,
+    expect(event).toStrictEqual({
       run: { id: 'run-1' },
       timestamp: expect.any(Number),
       type: 'kubb:message',
       data: { level: 'warn', message: 'one' },
     })
-    expect(second?.seq).toBe(1)
-    expect(first?.timestamp).toBeGreaterThanOrEqual(before)
+    expect(event?.timestamp).toBeGreaterThanOrEqual(before)
   })
 
-  it('gives an event of another run its own id and place', async () => {
-    const other = { ...warning('one'), run: { id: 'old' }, seq: 99, timestamp: 0 }
+  it('gives an event of another run its own id', async () => {
+    const other = { ...warning('one'), run: { id: 'old' }, timestamp: 0 }
     const [event] = await emitted({ events: [other] })
 
-    expect(event).toMatchObject({ run: { id: 'run-1' }, seq: 0, data: { message: 'one' } })
+    expect(event).toMatchObject({ run: { id: 'run-1' }, data: { message: 'one' } })
   })
 
   it('makes up a run id when none is given', () => {
@@ -45,9 +43,9 @@ describe('createRun', () => {
   })
 
   it('leaves out a field without a value, so the event equals its own JSON', async () => {
-    const events = await emitted({ events: [{ type: 'kubb:start', data: { command: 'generate', name: undefined, plugins: 2, capabilities: [] } }] })
+    const events = await emitted({ events: [{ type: 'kubb:run:start', data: { command: 'generate', name: undefined, plugins: 2 } }] })
 
-    expect(events[0]?.data).toStrictEqual({ command: 'generate', plugins: 2, capabilities: [] })
+    expect(events[0]?.data).toStrictEqual({ command: 'generate', plugins: 2 })
     expect(JSON.parse(JSON.stringify(events))).toStrictEqual(events)
   })
 
@@ -75,28 +73,19 @@ describe('createRun', () => {
         start,
         {
           type: 'kubb:message',
-          data: { level: 'warn', message: 'Cannot fetch https://user:secret@kubb.dev/api.yaml?token=secret', info: text, details: [text] },
+          data: { level: 'warn', message: 'Cannot fetch https://user:secret@kubb.dev/api.yaml?token=secret', info: text },
         },
-        { type: 'kubb:step:start', data: { step: 'files', label: text } },
+        { type: 'kubb:step:done', data: { step: 'parse', title: text } },
         { type: 'kubb:action:start', data: { kind: 'command', command: text } },
       ],
     })
 
-    expect(message?.data).toStrictEqual({ level: 'warn', message: 'Cannot fetch https://kubb.dev/api.yaml', info: 'api.yaml', details: ['api.yaml'] })
-    expect(step?.data).toStrictEqual({ step: 'files', label: 'api.yaml' })
+    expect(message?.data).toStrictEqual({ level: 'warn', message: 'Cannot fetch https://kubb.dev/api.yaml', info: 'api.yaml' })
+    expect(step?.data).toStrictEqual({ step: 'parse', title: 'api.yaml' })
     expect(command?.data).toStrictEqual({ kind: 'command', command: 'api.yaml' })
   })
 
-  it('sends an error stack only for a debug run', async () => {
-    const events: Array<KubbEventInput> = [
-      { type: 'kubb:message', data: { level: 'error', message: 'boom', stack: 'Error: boom\n    at https://user:secret@kubb.dev/x' } },
-    ]
-
-    expect((await emitted({ events }))[0]?.data).toStrictEqual({ level: 'error', message: 'boom' })
-    expect((await emitted({ events, debug: true }))[0]?.data).toMatchObject({ stack: expect.not.stringContaining('secret') })
-  })
-
-  it('drops only lossy events once the queue is nearly full, which leaves a gap in seq', async () => {
+  it('drops only lossy events once the queue is nearly full', async () => {
     const run = createRun()
     for (let index = 0; index < MAX_QUEUED; index++) run.emit(progress)
     run.emit(warning('kept'))
@@ -104,7 +93,7 @@ describe('createRun', () => {
     const events = await Array.fromAsync(run.events)
 
     expect(events.length).toBeLessThan(MAX_QUEUED)
-    expect(events.at(-1)).toMatchObject({ seq: MAX_QUEUED, data: { message: 'kept' } })
+    expect(events.at(-1)).toMatchObject({ data: { message: 'kept' } })
   })
 
   it('fails the reader, not the sender, once the queue is full', async () => {
@@ -136,7 +125,7 @@ describe('getEventSource', () => {
   it('returns the object an event was made from, and nothing for an event read from JSON', async () => {
     const source = { root: path.resolve('/srv/app') } as Config
     const [event] = await emitted({ events: [start], source })
-    if (event?.type !== 'kubb:start') throw new Error('Expected kubb:start')
+    if (event?.type !== 'kubb:run:start') throw new Error('Expected kubb:run:start')
 
     expect(getEventSource(event)).toBe(source)
     expect(getEventSource(JSON.parse(JSON.stringify(event)))).toBeUndefined()

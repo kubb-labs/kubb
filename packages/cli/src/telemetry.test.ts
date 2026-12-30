@@ -73,9 +73,9 @@ describe('toTelemetryPlugins', () => {
 })
 
 describe('toTelemetryStep', () => {
-  const end = (data: Partial<KubbEventPayloads['kubb:action:end']>) =>
+  const end = (data: Partial<KubbEventPayloads['kubb:action:done']>) =>
     toTelemetryStep({
-      type: 'kubb:action:end',
+      type: 'kubb:action:done',
       data: { kind: 'command', step: 'format', command: 'oxfmt', success: true, duration: 5, ...data },
       run: { id: 'run-1' },
       timestamp: 0,

@@ -41,7 +41,7 @@ async function runPlugins(plugins: Array<Plugin>) {
 }
 
 function endedPlugins(events: Array<KubbEvent>) {
-  return events.flatMap(({ type, data }) => (type === 'kubb:action:end' && data.kind === 'plugin' ? [data] : []))
+  return events.flatMap(({ type, data }) => (type === 'kubb:action:done' && data.kind === 'plugin' ? [data] : []))
 }
 
 describe('Driver#setup', () => {
@@ -84,7 +84,7 @@ describe('Driver#setup', () => {
     ],
     [
       'a plugin with hook listeners',
-      { plugins: [{ meta: { name: 'listener' }, hooks: { 'kubb:plugins:end'() {} } }] },
+      { plugins: [{ meta: { name: 'listener' }, hooks: { 'kubb:plugins:done'() {} } }] },
       'Plugin "listener" has `hooks`, so it was built for Kubb 5.',
       'Install a version of "listener" that supports Kubb 6. In your own plugin, move the listeners to `finalize`.',
     ],

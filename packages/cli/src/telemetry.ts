@@ -134,7 +134,7 @@ export function toTelemetryPlugins(plugins: Config['plugins']): Array<TelemetryP
 
 /** The command that `event` ended in a formatter, linter or post-generate step, or `undefined` for any other event. */
 export function toTelemetryStep(event: KubbEvent): TelemetryStep | undefined {
-  if (event.type !== eventName.actionEnd) return undefined
+  if (event.type !== eventName.actionDone) return undefined
   const { step = '', command, duration = 0, success, exitCode } = event.data
   const name = TOOL_STEPS.get(step)
 

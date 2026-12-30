@@ -15,20 +15,20 @@ function runEvents({ betweenSteps, duringPlugins }: { betweenSteps?: KubbEventIn
   const command = { kind: 'command', id: 'a', command: 'oxfmt', args: [path.join(root, 'src', 'gen')] }
 
   return [
-    { type: 'kubb:step:end', data: { step: 'parse', adapter: { name: 'oas' }, title: 'Pet Store', nodeCounts: { schemas: 6, operations: 7 } } },
+    { type: 'kubb:step:done', data: { step: 'parse', adapter: { name: 'oas' }, title: 'Pet Store', nodeCounts: { schemas: 6, operations: 7 } } },
     { type: 'kubb:action:start', data: plugin },
     ...(duringPlugins ? [duringPlugins] : []),
-    { type: 'kubb:action:end', data: { ...plugin, duration: 12, success: true } },
+    { type: 'kubb:action:done', data: { ...plugin, duration: 12, success: true } },
     { type: 'kubb:step:start', data: { step: 'files', total: 1 } },
     ...(betweenSteps ? [betweenSteps] : []),
     { type: 'kubb:step:progress', data: { step: 'files', completed: 1, total: 1, items: [path.join('src', 'gen', 'pet.ts')] } },
-    { type: 'kubb:step:end', data: { step: 'files', total: 1, unchanged: 0 } },
+    { type: 'kubb:step:done', data: { step: 'files', total: 1, unchanged: 0 } },
     { type: 'kubb:step:start', data: { step: 'format' } },
     { type: 'kubb:message', data: { level: 'info', message: 'Auto-detected formatter: oxfmt' } },
     { type: 'kubb:action:start', data: command },
     { type: 'kubb:action:output', data: { id: 'a', line: 'Finished in 3ms' } },
-    { type: 'kubb:action:end', data: { ...command, success: true } },
-    { type: 'kubb:step:end', data: { step: 'format' } },
+    { type: 'kubb:action:done', data: { ...command, success: true } },
+    { type: 'kubb:step:done', data: { step: 'format' } },
   ]
 }
 
@@ -37,7 +37,7 @@ async function render(events: Array<KubbEventInput>, level: number = logLevel.in
   const lines: Array<string> = []
   const summary = installSummary({ hooks: new Hookable<KubbHooks>(), logLevel: level, writer: createRichLines((line) => lines.push(line)) })
   const run = createRun()
-  run.emit({ type: 'kubb:start', data: { command: 'generate', name: config.name, plugins: config.plugins.length } }, config)
+  run.emit({ type: 'kubb:run:start', data: { command: 'generate', name: config.name, plugins: config.plugins.length } }, config)
   for (const event of events) run.emit(event)
   run.close()
   for await (const event of run.events) await summary.push(event)
@@ -75,7 +75,7 @@ describe('createTimelineView', () => {
   })
 
   it('fails the parse step under the summary when the run ends in it', async () => {
-    const lines = await render([{ type: 'kubb:result', data: { duration: 12, status: 'failed', errors: 1 } }])
+    const lines = await render([{ type: 'kubb:run:done', data: { duration: 12, status: 'failed', errors: 1 } }])
 
     expect(lines.at(-1)).toBe('✗ Parsing spec failed')
   })

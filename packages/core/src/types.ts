@@ -1,5 +1,5 @@
 import type { PossiblePromise } from '@internals/utils'
-import type { FileNode, InputMeta } from '@kubb/ast'
+import type { FileNode } from '@kubb/ast'
 import type { Adapter } from './adapter.ts'
 import type { CoreDiagnosticCodes } from './diagnosticCatalog.ts'
 import type { RunEventNames } from './kubbEvents.ts'
@@ -401,7 +401,7 @@ declare global {
      */
     interface KubbHooksRegistry {
       'kubb:plugins:start': [ctx: KubbPluginsStartContext]
-      'kubb:plugins:end': [ctx: KubbPluginsEndContext]
+      'kubb:plugins:done': [ctx: KubbPluginsDoneContext]
       'kubb:file:processed': [ctx: KubbFileProcessedContext]
     }
   }
@@ -416,20 +416,14 @@ declare global {
  *
  * @example
  * ```ts
- * kubb.hooks.hook('kubb:plugins:start', ({ meta }) => {
- *   console.log(`Generating ${meta?.title ?? 'the spec'}`)
+ * kubb.hooks.hook('kubb:plugins:done', ({ files }) => {
+ *   console.log(`Writing ${files.length} files`)
  * })
  * ```
  */
 export type KubbHooks = Kubb.KubbHooksRegistry
 
-/** What every file-carrying hook context shares: the files of the build so far. */
-export type FilesContext = {
-  /** Snapshot of all files accumulated so far, including those added by plugins that already ran. */
-  readonly files: ReadonlyArray<FileNode>
-}
-
-export type KubbPluginsStartContext = FilesContext & {
+export type KubbPluginsStartContext = {
   /**
    * Resolved configuration for this build.
    */
@@ -438,22 +432,17 @@ export type KubbPluginsStartContext = FilesContext & {
    * Adapter that parsed the input into the universal AST.
    */
   adapter: Adapter
-  /**
-   * Metadata about the parsed document (title, version, base URL, circular schema names, enum names).
-   * To observe individual schemas and operations, use a plugin's visitor.
-   */
-  meta: InputMeta | undefined
-  /**
-   * How many schemas and operations the parsed document holds, the totals for a progress display.
-   */
-  nodeCounts: { schemas: number; operations: number }
 }
 
-export type KubbPluginsEndContext = FilesContext & {
+export type KubbPluginsDoneContext = {
   /**
    * Resolved configuration for this build.
    */
   config: Config
+  /**
+   * Every file of the build, with those the plugins added in `finalize`.
+   */
+  readonly files: ReadonlyArray<FileNode>
 }
 
 export type KubbFileProcessedContext = {

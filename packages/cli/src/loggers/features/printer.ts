@@ -75,7 +75,7 @@ export class Printer {
     if (event.type === eventName.message && event.data.level === 'error') this.#fail(getEventSource(event) ?? new Error(event.data.message))
     const diagnostic = event.type === eventName.diagnostic && getEventSource(event)
     if (diagnostic) await this.#report(diagnostic)
-    const command = event.type === eventName.actionEnd && getEventSource(event)
+    const command = event.type === eventName.actionDone && getEventSource(event)
     if (command) this.#holdOutput(command)
   }
 

@@ -205,7 +205,7 @@ describe('FileManager', () => {
       const run = createRun()
       await new FileManager().write(files, { run })
       run.close()
-      const [end] = (await Array.fromAsync(run.events)).flatMap(({ type, data }) => (type === 'kubb:step:end' ? [data] : []))
+      const [end] = (await Array.fromAsync(run.events)).flatMap(({ type, data }) => (type === 'kubb:step:done' ? [data] : []))
 
       return end?.unchanged
     }

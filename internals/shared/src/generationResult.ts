@@ -2,7 +2,7 @@ import { type Diagnostic, Diagnostics, eventName, getEventSource, type KubbEvent
 import type { GenerationResult } from './summary/result.ts'
 
 /**
- * The result of a config, from the `kubb:result` of a run in this process. `undefined` for any other event, and for one
+ * The result of a config, from the `kubb:run:done` of a run in this process. `undefined` for any other event, and for one
  * read from JSON.
  *
  * @example
@@ -12,7 +12,7 @@ import type { GenerationResult } from './summary/result.ts'
  * ```
  */
 export function toGenerationResult(event: KubbEvent): GenerationResult | undefined {
-  const source = event.type === eventName.result && getEventSource(event)
+  const source = event.type === eventName.runDone && getEventSource(event)
   if (!source) return undefined
   const { duration, fileCount = 0, status } = event.data
 

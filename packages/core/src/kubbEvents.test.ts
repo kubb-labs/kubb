@@ -20,7 +20,7 @@ describe('isLossy', () => {
     { type: 'kubb:message', data: { level: 'warn', message: 'warn' } },
     { type: 'kubb:message', data: { level: 'error', message: 'error' } },
     { type: 'kubb:action:output', data: { id: 'id', line: 'line' } },
-    { type: 'kubb:result', data: { duration: 0, status: 'success' } },
+    { type: 'kubb:run:done', data: { duration: 0, status: 'success' } },
   ]
 
   it('drops progress and messages that report no problem', () => {

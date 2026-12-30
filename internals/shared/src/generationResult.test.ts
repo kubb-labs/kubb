@@ -7,8 +7,8 @@ const problem: Diagnostic = { code: 'KUBB_REF_NOT_FOUND', severity: 'error', mes
 
 async function sendConfig(): Promise<Array<KubbEvent>> {
   const run = createRun()
-  run.emit({ type: 'kubb:start', data: { command: 'generate', name: 'pets', plugins: 0 } }, config)
-  run.emit({ type: 'kubb:result', data: { duration: 5, status: 'failed', fileCount: 3, errors: 1 } }, { config, diagnostics: [problem] })
+  run.emit({ type: 'kubb:run:start', data: { command: 'generate', name: 'pets', plugins: 0 } }, config)
+  run.emit({ type: 'kubb:run:done', data: { duration: 5, status: 'failed', fileCount: 3, errors: 1 } }, { config, diagnostics: [problem] })
   run.close()
 
   return Array.fromAsync(run.events)

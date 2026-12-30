@@ -25,7 +25,7 @@ export type CommandResult =
     }
 
 /**
- * A command that ended, with what it was called with. It is the source of the command's `kubb:action:end` event.
+ * A command that ended, with what it was called with. It is the source of the command's `kubb:action:done` event.
  */
 export type FinishedCommand = CommandResult & { command: string; name?: string; args: ReadonlyArray<string> }
 
@@ -91,14 +91,14 @@ function toCommandResult({ output, commandLine }: { output: Output | null; comma
 }
 
 /**
- * Spawns a command and sends its `kubb:action:start`, `kubb:action:output` and `kubb:action:end` events.
+ * Spawns a command and sends its `kubb:action:start`, `kubb:action:output` and `kubb:action:done` events.
  * A failure returns `success: false` instead of throwing, so the caller reports it once.
  */
 export async function runCommand({ run, step, command, args = [], name, cwd = host.cwd(), signal }: RunCommandOptions): Promise<CommandResult> {
   const hrStart = process.hrtime()
-  const action = { kind: 'command', id: randomUUID(), step, command, name, args: [...args] }
+  const action = { kind: 'command', id: randomUUID(), step, command, name }
   const { id } = action
-  run?.emit({ type: eventName.actionStart, data: action })
+  run?.emit({ type: eventName.actionStart, data: { ...action, args: [...args] } })
 
   const proc = x(command, [...args], {
     signal,
@@ -112,9 +112,9 @@ export async function runCommand({ run, step, command, args = [], name, cwd = ho
     success,
     duration: Math.round(getElapsedMs(hrStart)),
     exitCode: 'exitCode' in result ? result.exitCode : undefined,
-    error: error ? { message: error.message, stack: error.stack } : undefined,
+    error: error ? { message: error.message } : undefined,
   }
-  run?.emit({ type: eventName.actionEnd, data }, { command, name, args, ...result })
+  run?.emit({ type: eventName.actionDone, data }, { command, name, args, ...result })
 
   return result
 }

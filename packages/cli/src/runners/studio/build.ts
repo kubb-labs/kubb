@@ -228,7 +228,7 @@ export async function build(options: BuildOptions): Promise<void> {
       const problem = toProblem(event)
       if (problem) problems.push(problem)
       await summary.push(event)
-      if (event.type === eventName.result && event.data.status !== 'failed') {
+      if (event.type === eventName.runDone && event.data.status !== 'failed') {
         done(`Generated ${pluralize(event.data.fileCount ?? 0, 'file')} in ${formatMs(event.data.duration)}`)
       }
     }

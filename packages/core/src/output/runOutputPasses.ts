@@ -96,7 +96,7 @@ async function runPostGenerate({ config, run, signal, report }: PassContext & { 
     }
   } finally {
     // Sent on an abort too, so a reader that opened a step on start can close it.
-    run?.emit({ type: eventName.stepEnd, data: { step: 'commands' } })
+    run?.emit({ type: eventName.stepDone, data: { step: 'commands' } })
   }
 }
 
@@ -139,7 +139,7 @@ export async function runOutputPasses({ config, outputPath, run, signal }: RunOu
     run?.emit({ type: eventName.stepStart, data: { step: pass.kind } })
     const error = await runToolPass({ pass, setting, targets, run, cwd: config.root, signal })
     if (error) report({ code: pass.code, label: pass.label, error })
-    run?.emit({ type: eventName.stepEnd, data: { step: pass.kind } })
+    run?.emit({ type: eventName.stepDone, data: { step: pass.kind } })
     signal?.throwIfAborted()
   }
 

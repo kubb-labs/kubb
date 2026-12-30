@@ -25,7 +25,7 @@ type EventData<TType extends RunnerEvent['type']> = (RunnerEvent & { type: TType
 class Session {
   readonly #ctx: LoggerContext
   readonly #spinner: Spinner
-  // The last generation's outcome, for the run line that `studio:request:end` prints after it.
+  // The last generation's outcome, for the run line that `studio:request:done` prints after it.
   #run: { fileCount: number; ms: number; errors: number } | null = null
 
   constructor({ ctx, spinner }: SessionOptions) {
@@ -39,14 +39,14 @@ class Session {
     if (this.#ctx.silent) return
 
     if (event.type === eventName.studioConnected) this.#connected(event.data)
-    if (event.type === eventName.studioRequestEnd) this.#printRun(event.data)
+    if (event.type === eventName.studioRequestDone) this.#printRun(event.data)
     if (event.type === eventName.studioReconnecting) this.#reconnecting(event.data)
   }
 
   /** Reads an event of a generation, for the run line under it. */
   pushRun({ type, data }: KubbEvent): void {
-    if (type === eventName.start && this.#ctx.session) this.#spinner.message(this.#ctx.text('Generating'))
-    if (type === eventName.result) {
+    if (type === eventName.runStart && this.#ctx.session) this.#spinner.message(this.#ctx.text('Generating'))
+    if (type === eventName.runDone) {
       this.#run = { fileCount: data.fileCount ?? 0, ms: data.duration, errors: data.status === 'failed' ? (data.errors ?? 0) : 0 }
     }
   }
@@ -104,7 +104,7 @@ class Session {
     this.#spinner.start('Ready for runs')
   }
 
-  #printRun({ request, info, requestedBy, success }: EventData<'studio:request:end'>): void {
+  #printRun({ request, info, requestedBy, success }: EventData<'studio:request:done'>): void {
     const run = this.#run
     this.#run = null
     this.#spinner.stop()

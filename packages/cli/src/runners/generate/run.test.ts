@@ -432,7 +432,7 @@ describe('generate', () => {
       adapter: adapterOas(),
       plugins: [],
     }) satisfies UserConfig as unknown as Config
-  // An unknown formatter fails the config before its `kubb:start`.
+  // An unknown formatter fails the config before its `kubb:run:start`.
   const invalid = () => config({ format: 'unknown' as never })
 
   it.each([

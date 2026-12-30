@@ -8,11 +8,11 @@ import type { FinishedCommand } from './output/runCommand.ts'
 import type { Config } from './types.ts'
 
 export type EventSources = {
-  'kubb:start': Config
+  'kubb:run:start': Config
   'kubb:diagnostic': Diagnostic
   'kubb:message': Error
-  'kubb:action:end': FinishedCommand
-  'kubb:result': { config: Config; diagnostics: Array<Diagnostic> }
+  'kubb:action:done': FinishedCommand
+  'kubb:run:done': { config: Config; diagnostics: Array<Diagnostic> }
 }
 
 export type EventSource = EventSources[keyof EventSources]
@@ -25,30 +25,23 @@ type SourcesHost = typeof globalThis & { [sourcesKey]?: WeakMap<KubbEvent, Event
 const sources = ((globalThis as SourcesHost)[sourcesKey] ??= new WeakMap())
 
 // The fields that hold text a plugin, a tool, or a person wrote.
-const TEXT_FIELDS = new Set(['message', 'info', 'details', 'label', 'line', 'title', 'help', 'input', 'command', 'args'])
+const TEXT_FIELDS = new Set(['message', 'info', 'line', 'title', 'help', 'input', 'command', 'args'])
 
 export type RunOptions = {
   /**
    * The id every event of the run carries. A random UUID when it is left out.
    */
   id?: string
-  /**
-   * Keeps error stacks in the events. They hold local paths and source lines, so they stay out by default.
-   */
-  debug?: boolean
 }
 
 class Run {
   readonly id: string
-  readonly #debug: boolean
   readonly #queue = createEventQueue<KubbEvent>({ isLossy })
   readonly #controller = new AbortController()
-  #seq = 0
   #rootPattern: RegExp | undefined
 
-  constructor({ id = randomUUID(), debug = false }: RunOptions) {
+  constructor({ id = randomUUID() }: RunOptions) {
     this.id = id
-    this.#debug = debug
   }
 
   /**
@@ -58,7 +51,7 @@ class Run {
    * @example
    * ```ts
    * for await (const event of run.events) {
-   *   if (event.type === eventName.stepEnd) console.log(event.data.step)
+   *   if (event.type === eventName.stepDone) console.log(event.data.step)
    * }
    * ```
    */
@@ -81,10 +74,10 @@ class Run {
    * `run.emit({ type: eventName.message, data: { level: 'warn', message: 'Ignored the spec' } })`
    */
   emit(event: KubbEventInput, source?: EventSource): void {
-    if (event.type === eventName.start && source && 'root' in source) this.#rootPattern = createRootPattern({ root: path.resolve(source.root) })
+    if (event.type === eventName.runStart && source && 'root' in source) this.#rootPattern = createRootPattern({ root: path.resolve(source.root) })
 
     const { type, data } = event
-    const sent: KubbEvent = Object.assign({ seq: this.#seq++, run: { id: this.id }, timestamp: Date.now() }, this.#clean({ type, data } as KubbEventInput))
+    const sent: KubbEvent = Object.assign({ run: { id: this.id }, timestamp: Date.now() }, this.#clean({ type, data } as KubbEventInput))
     if (source) sources.set(sent, source)
     this.#queue.push(sent)
   }
@@ -105,7 +98,7 @@ class Run {
 
   // A field without a value is left out, so an event equals what its JSON reads back as.
   #clean<TValue extends object>(value: TValue): TValue {
-    const entries = Object.entries(value).filter(([key, field]) => field !== undefined && (key !== 'stack' || this.#debug))
+    const entries = Object.entries(value).filter(([, field]) => field !== undefined)
 
     return Object.fromEntries(entries.map(([key, field]) => [key, this.#cleanValue({ key, value: field })])) as TValue
   }
@@ -114,7 +107,6 @@ class Run {
     if (Array.isArray(value)) return value.map((item) => this.#cleanValue({ key, value: item }))
     if (isRecord(value)) return this.#clean(value)
     if (typeof value !== 'string') return value
-    if (key === 'stack') return redactUrls(stripVTControlCharacters(value))
     if (!TEXT_FIELDS.has(key)) return value
 
     const plain = stripVTControlCharacters(value)
@@ -142,9 +134,9 @@ export function createRun(options: RunOptions = {}): Run {
 }
 
 /**
- * The object an event was made from, in the process that emitted it: the `Config` of a `kubb:start`, the diagnostic of
- * a `kubb:diagnostic`, the `Error` of a `kubb:message` with level `error`, the finished command of a `kubb:action:end`,
- * and the config of a `kubb:result` with all its diagnostics. A terminal prints a cause, a code frame, and a failed
+ * The object an event was made from, in the process that emitted it: the `Config` of a `kubb:run:start`, the diagnostic of
+ * a `kubb:diagnostic`, the `Error` of a `kubb:message` with level `error`, the finished command of a `kubb:action:done`,
+ * and the config of a `kubb:run:done` with all its diagnostics. A terminal prints a cause, a code frame, and a failed
  * command's output from it. `undefined` for an event read from JSON, which carries only plain data.
  */
 export function getEventSource<TType extends keyof EventSources>(event: KubbEvent & { type: TType }): EventSources[TType] | undefined {

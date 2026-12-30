@@ -427,7 +427,6 @@ export async function connect(
           root: process.cwd(),
           runnerType: 'local',
           permissions,
-          debug: options.logLevel === 'verbose',
           loadConfigs: async () => (await loadProjectConfigs(options)).configs,
           loadBuild: () => loadBuild({ roots: [path.dirname(path.resolve(configPath)), process.cwd()] }),
           hooks,

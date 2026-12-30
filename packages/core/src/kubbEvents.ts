@@ -1,14 +1,8 @@
 /**
- * A step a run reports on. The result is not one: `kubb:result` ends the run. The list is open, so a reader shows a
- * step it does not know under the `label` the step sends.
+ * A step a run reports on. The result is not one: `kubb:run:done` ends the run. The list is open, so a reader shows a
+ * step it does not know under its name.
  */
 export type KubbStep = 'parse' | 'plugins' | 'files' | 'format' | 'lint' | 'commands' | (string & {})
-
-/**
- * The command a run belongs to. The list is open, so a reader shows a command it does not know by the labels the run
- * sends.
- */
-export type KubbCommand = 'generate' | 'validate' | 'add' | 'remove' | 'update' | 'studio:push' | 'studio:build' | (string & {})
 
 /**
  * What an action is. The list is open, so a reader shows a kind it does not know as a plain line.
@@ -21,16 +15,13 @@ export type KubbActionKind = 'plugin' | 'command' | (string & {})
  */
 export type KubbEventPayloads = {
   /**
-   * A run of `command` started. `plugins` counts the plugins a generation runs, and `kubbVersion` is the Kubb version
-   * of the runner. `capabilities` names what the runner supports beside these events. It is an open list: skip a
-   * value you do not know. `protocol` is the version of this event format. A Kubb 5 runner leaves it out.
+   * The generation of one config started. `name` is the config's name, and `plugins` counts its plugins.
    */
-  'kubb:start': { command: KubbCommand; name?: string; plugins?: number; kubbVersion?: string; capabilities?: Array<string>; protocol?: number }
+  'kubb:run:start': { command: 'generate'; name?: string; plugins?: number }
   /**
-   * `label` is the heading of a step the reader has no label of its own for. `total` counts what the step works
-   * through, such as the files to write.
+   * `total` counts what the step works through, such as the files to write.
    */
-  'kubb:step:start': { step: KubbStep; label?: string; total?: number }
+  'kubb:step:start': { step: KubbStep; total?: number }
   /**
    * How far a running step is. `items` names what it just finished, such as the files it wrote. `nodes` counts the
    * schemas and operations that every plugin visited, which the plugins step reports in place of `completed` and
@@ -44,12 +35,10 @@ export type KubbEventPayloads = {
     nodes?: { completed: number; total: number }
   }
   /**
-   * A step ended. The parse step carries what it read, the plugins step the files it built, and the files step how
-   * many it wrote and left unchanged.
+   * A step ended. The parse step carries what it read, and the files step how many files it wrote and left unchanged.
    */
-  'kubb:step:end': {
+  'kubb:step:done': {
     step: KubbStep
-    config?: { name?: string }
     adapter?: { name: string }
     /**
      * How many schemas and operations the spec holds. An older runner leaves it out.
@@ -63,8 +52,6 @@ export type KubbEventPayloads = {
      * The config's input as the terminal shows it: a path relative to the root, or a URL. Left out for inline data.
      */
     input?: string
-    files?: Array<{ path: string; name: string }>
-    outputDir?: string
     total?: number
     /**
      * How many files already held the same content. An older runner leaves it out.
@@ -81,22 +68,18 @@ export type KubbEventPayloads = {
    * `duration` is the plugin's own time or the command's time, in milliseconds. An older runner leaves it out for a
    * command. `exitCode` is set for a command that ran and failed.
    */
-  'kubb:action:end': {
+  'kubb:action:done': {
     id?: string
     kind: KubbActionKind
     step?: KubbStep
     name?: string
     command?: string
-    args?: Array<string>
     success: boolean
     duration?: number
     exitCode?: number
-    error?: { message: string; stack?: string }
+    error?: { message: string }
   }
-  /**
-   * `details` are the lines under the message, such as the packages a step installs.
-   */
-  'kubb:message': { level: 'info' | 'success' | 'warn' | 'error'; message: string; info?: string; stack?: string; details?: Array<string> }
+  'kubb:message': { level: 'info' | 'success' | 'warn' | 'error'; message: string; info?: string }
   'kubb:diagnostic': {
     code: string
     message: string
@@ -104,7 +87,6 @@ export type KubbEventPayloads = {
     location?: { kind: string; pointer?: string; ref?: string }
     help?: string
     plugin?: string
-    stack?: string
     /**
      * Where the problem sits in the spec, with `file` relative to the project root. Left out for a URL, inline
      * data, or a file outside the root.
@@ -116,15 +98,11 @@ export type KubbEventPayloads = {
     docsUrl?: string
   }
   /**
-   * The run ended. `status` is an open list: read one you do not know as a warning. `label` is the outcome in words,
-   * which a generation leaves to the reader, and `details` are the lines under it. `fileCount` and `failedPlugins`
-   * come from a generation, and `errors` and `warnings` count the run's problems.
+   * The generation ended. `errors` and `warnings` count its problems.
    */
-  'kubb:result': {
+  'kubb:run:done': {
     duration: number
-    status: 'success' | 'failed' | 'warning' | 'planned' | 'canceled' | (string & {})
-    label?: string
-    details?: Array<string>
+    status: 'success' | 'failed'
     fileCount?: number
     failedPlugins?: number
     errors?: number
@@ -138,16 +116,16 @@ export type KubbEventPayloads = {
 export type KubbEventType = keyof KubbEventPayloads
 
 const names = {
-  start: 'kubb:start',
+  runStart: 'kubb:run:start',
   stepStart: 'kubb:step:start',
   stepProgress: 'kubb:step:progress',
-  stepEnd: 'kubb:step:end',
+  stepDone: 'kubb:step:done',
   actionStart: 'kubb:action:start',
   actionOutput: 'kubb:action:output',
-  actionEnd: 'kubb:action:end',
+  actionDone: 'kubb:action:done',
   message: 'kubb:message',
   diagnostic: 'kubb:diagnostic',
-  result: 'kubb:result',
+  runDone: 'kubb:run:done',
 } as const satisfies Record<string, KubbEventType>
 
 export type RunEventNames = typeof names
@@ -157,7 +135,7 @@ export type RunEventNames = typeof names
  * such as `eventName.studioConnected` once `@kubb/studio` is loaded.
  *
  * @example
- * `if (event.type === eventName.stepEnd) console.log(event.data.step)`
+ * `if (event.type === eventName.stepDone) console.log(event.data.step)`
  */
 export const eventName = names as Readonly<Kubb.EventNameRegistry>
 
@@ -177,10 +155,9 @@ export function registerEventNames(added: Partial<Kubb.EventNameRegistry>): void
 export type KubbEventInput = { [TType in KubbEventType]: { type: TType; data: KubbEventPayloads[TType] } }[KubbEventType]
 
 /**
- * The envelope around one event: the run it belongs to, when it happened, and `seq`, its place in the run from 0. A gap
- * in `seq` is an event a full queue dropped. A Kubb 5 runner sends no `seq`.
+ * The envelope around one event: the run it belongs to, and when it happened.
  */
-export type KubbEvent = KubbEventInput & { seq?: number; run: { id: string }; timestamp: number }
+export type KubbEvent = KubbEventInput & { run: { id: string }; timestamp: number }
 
 /**
  * Whether a full queue may drop `event`: a progress update, or a message of level `info` or `success`. Every other

@@ -334,7 +334,7 @@ export class FileManager {
    * Each parsed source goes out once on the hook `kubb:file:processed`, next to what the file held before the write.
    *
    * A file that already holds its source is skipped, so a rebuild that generates identical output
-   * writes nothing and leaves every mtime where it was. The `kubb:step:end` event counts the
+   * writes nothing and leaves every mtime where it was. The `kubb:step:done` event counts the
    * skipped files as `unchanged`.
    *
    * With `write: false` nothing touches the disk, and each returned file carries its printed source as `text`.
@@ -380,7 +380,7 @@ export class FileManager {
       },
     })
 
-    run?.emit({ type: eventName.stepEnd, data: { step: 'files', total: files.length, unchanged } })
+    run?.emit({ type: eventName.stepDone, data: { step: 'files', total: files.length, unchanged } })
 
     // A warning, not a refusal: plugins that write next to the output folder keep working.
     if (outside.length > 0) {

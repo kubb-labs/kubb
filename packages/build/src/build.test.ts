@@ -156,7 +156,7 @@ describe('createBuild', () => {
     await createBuild({ ...options, studioUrl: 'https://studio.test', configs: [projectConfig()], run }).generate()
     run.close()
 
-    expect((await Array.fromAsync(run.events)).at(-1)?.type).toBe('kubb:result')
+    expect((await Array.fromAsync(run.events)).at(-1)?.type).toBe('kubb:run:done')
   })
 
   it('packs the output of every config entry into the one package', async () => {
