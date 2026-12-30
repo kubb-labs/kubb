@@ -15,7 +15,6 @@ navigation:
 
 Every plugin that writes files takes these options. Its options page lists only its defaults for them. Two plugins differ:
 
-- `@kubb/plugin-barrel` takes none, and reads [`output.barrel`](#output-barrel).
 - `@kubb/plugin-redoc` takes only `output.path`.
 
 ## output {#output}
@@ -86,7 +85,7 @@ Writes no barrel for this plugin and leaves its files out of the root barrel.
 
 ::
 
-See [`@kubb/plugin-barrel` options](/extensions/kubb-labs/plugin-barrel/options) for `nested` and `namespace`, and [Barrel rules](/extensions/kubb-labs/plugin-barrel/guides/barrel-rules) for the fallback to the root `output.barrel`.
+See [Barrel files](/docs/6.x/reference/barrels) for `nested` and `namespace`, and for the fallback to the root `output.barrel`.
 
 ### output.banner {#output-banner}
 

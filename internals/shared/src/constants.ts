@@ -21,7 +21,7 @@ export const exitCode = {
  * Extensions `kubb` ships at its own version, so they count as installed without being a direct
  * dependency. `constants.test.ts` checks it against the `kubb` package's dependencies.
  */
-export const BUNDLED_PACKAGES: ReadonlyArray<string> = ['@kubb/adapter-oas', '@kubb/plugin-barrel']
+export const BUNDLED_PACKAGES: ReadonlyArray<string> = ['@kubb/adapter-oas']
 
 export const initDefaults = {
   inputPath: './openapi.yaml',

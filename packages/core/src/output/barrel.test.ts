@@ -1,8 +1,10 @@
-import { ast, defineExtension as kitDefineExtension } from '@kubb/kit'
-import { createKubb, defineExtension, Diagnostics } from '@kubb/core'
-import type { Config, Plugin } from '@kubb/core'
+import { ast } from '@kubb/ast'
 import { describe, expect, it } from 'vitest'
-import { pluginBarrel } from './plugin.ts'
+import { Diagnostics } from '../diagnostics.ts'
+import { defineExtension } from '../extension.ts'
+import { createKubb } from '../kubb.ts'
+import type { Plugin } from '../plugin.ts'
+import type { Config } from '../types.ts'
 
 function makeFile(filePath: string, name: string, meta?: Record<string, unknown>) {
   return ast.factory.createFile({
@@ -71,7 +73,7 @@ async function build({
     root: '/workspace',
     output: { path: 'src/gen', write: false, barrel },
     shared,
-    plugins: [...plugins, pluginBarrel()] as unknown as Array<Plugin>,
+    plugins: plugins as unknown as Array<Plugin>,
   } satisfies Config
 
   const { files, diagnostics } = await createKubb(config).generate()
@@ -85,7 +87,7 @@ async function build({
 
 const isNamespace = (item: ast.ExportNode) => item.names.some((name) => name.name === '*' && !!name.alias)
 
-describe('pluginBarrel', () => {
+describe('createBarrels', () => {
   const servicePlugins = () => [
     makePlugin({
       name: 'plugin-fetch',
@@ -112,14 +114,16 @@ describe('pluginBarrel', () => {
     expect(root?.exports.filter(isNamespace)).toMatchObject([{ names: [{ name: '*', alias: 'PetService' }], path: './client/PetService/index.ts' }])
   })
 
-  it('includes the files of a plugin listed after it', async () => {
-    const config = {
-      root: '/workspace',
-      output: { path: 'src/gen', write: false, barrel: { type: 'named' } },
-      plugins: [pluginBarrel(), typesPlugin()] as unknown as Array<Plugin>,
-    } satisfies Config
-
-    const { files } = await createKubb(config).generate()
+  it('includes the files a plugin adds in finalize', async () => {
+    const late = defineExtension({
+      kind: 'plugin',
+      meta: { name: 'plugin-late' },
+      setup: () => ({
+        options: { output: { path: 'types', mode: 'directory' } },
+        finalize: () => [makeFile('/workspace/src/gen/types/pet.ts', 'Pet', { pluginName: 'plugin-late' })],
+      }),
+    })()
+    const { files } = await build({ plugins: [late] })
 
     const exportsOf = (path: string) => files.find((file) => file.path === path)?.exports.map((item) => item.path)
     expect(exportsOf('/workspace/src/gen/types/index.ts')).toStrictEqual(['./pet.ts'])
@@ -191,22 +195,6 @@ describe('pluginBarrel', () => {
 
     expect(barrel?.banner).toBe(banner)
     expect(barrel?.footer).toBe(footer)
-  })
-
-  it('reads the resolver the plugin returned from setup for the barrel banner', async () => {
-    const kitPlugin = kitDefineExtension({
-      kind: 'plugin',
-      meta: { name: 'plugin-kit' },
-      setup: () => ({
-        options: { output: { path: 'types', mode: 'directory', banner: '// header' } },
-        resolver: { name: (name: string) => `${name}Type` },
-        files: [makeFile('/workspace/src/gen/types/pet.ts', 'Pet', { pluginName: 'plugin-kit' })],
-      }),
-    })()
-    const { files, diagnostics } = await build({ plugins: [kitPlugin] })
-
-    expect(diagnostics.filter((diagnostic) => diagnostic.severity === 'warning')).toStrictEqual([])
-    expect(files.find((file) => file.path === '/workspace/src/gen/types/index.ts')?.banner).toBe('// header')
   })
 
   it("skips the per-plugin barrel for output.mode 'file' and re-exports the single file from the root barrel", async () => {

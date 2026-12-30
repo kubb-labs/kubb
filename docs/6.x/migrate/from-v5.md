@@ -84,7 +84,7 @@ bun add -d kubb@beta @kubb/adapter-oas@beta @kubb/plugin-ts@latest
 
 ::
 
-The same release of an official plugin runs on v5 and v6, so update every plugin you use to `@latest`, such as `@kubb/plugin-zod`. Packages released together with `kubb` need `@beta`, such as `unplugin-kubb` and `@kubb/plugin-barrel`. A community plugin must support v6: check its page in the [extension registry](/extensions).
+The same release of an official plugin runs on v5 and v6, so update every plugin you use to `@latest`, such as `@kubb/plugin-zod`. Packages released together with `kubb` need `@beta`, such as `unplugin-kubb`. A community plugin must support v6: check its page in the [extension registry](/extensions).
 
 On `6.0.0-beta.2` or earlier, npm users run one more command. Without it, `kubb generate` can fail with `Cannot find module '@kubb/renderer-jsx'`:
 
@@ -107,6 +107,24 @@ A monorepo can upgrade one package at a time, but some package managers then giv
 Run `kubb generate`, then `git status`. It lists each file v6 writes differently than v5 did.
 
 ::
+
+## Barrel files {#barrel-files}
+
+Kubb writes the barrel files itself, so `@kubb/plugin-barrel` is no longer needed. `output.barrel` on `defineConfig` and on each plugin works as before. See [Barrel files](/docs/6.x/reference/barrels).
+
+```diff [kubb.config.ts]
+- import { pluginBarrel } from '@kubb/plugin-barrel'
+
+  export default defineConfig({
+    output: { path: './src/gen', barrel: { type: 'named' } },
+-   plugins: [pluginTs(), pluginBarrel()],
++   plugins: [pluginTs()],
+  })
+```
+
+- `pluginBarrel()` still exists and does nothing. It is deprecated: remove it and uninstall the package.
+- `BarrelType`, `BarrelConfig`, and `PluginBarrelConfig` are exported from `@kubb/core`.
+- `Kubb.ConfigOptionsRegistry` and `Kubb.PluginOptionsRegistry` are removed, because `output.barrel` is part of the config and plugin types.
 
 ## ESM only {#esm-only}
 

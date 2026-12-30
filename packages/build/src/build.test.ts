@@ -95,7 +95,7 @@ describe('createBuild', () => {
       repository: 'acme/api',
       pullRequestNumber: 2,
       hashes: { 'src/gen/pet.ts': hashOf('export const pet = 1\n') },
-      peerDependencies: { '@kubb/plugin-barrel': expect.any(String) },
+      peerDependencies: { '@kubb/plugin-fixture': '1.0.0' },
     })
     expect(readManifest(Buffer.from(await (body.get('tarball') as Blob).arrayBuffer()))).toMatchObject({ name: 'kubb-build', version: '0.0.0' })
   })
@@ -122,7 +122,7 @@ describe('createBuild', () => {
 
     const body = fetchMock.mock.calls[0]![1]!.body as FormData
     expect((JSON.parse(String(body.get('metadata'))) as BuildUploadMetadata).peerDependencies).toStrictEqual({
-      '@kubb/plugin-barrel': expect.any(String),
+      '@kubb/plugin-fixture': '1.0.0',
       '@acme/kubb-plugin-x': '1.2.3',
     })
   })

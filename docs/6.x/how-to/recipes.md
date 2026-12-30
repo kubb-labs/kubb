@@ -200,7 +200,7 @@ src/gen/** linguist-generated=true
 
 ## Add barrel files {#barrel-files}
 
-A barrel is an `index.ts` that re-exports a folder. By default, [`@kubb/plugin-barrel`](/extensions/kubb-labs/plugin-barrel) writes a `{ type: 'named' }` barrel in each plugin folder, and none at the root. This config:
+A barrel is an `index.ts` that re-exports a folder. By default, [Kubb](/docs/6.x/reference/barrels) writes a `{ type: 'named' }` barrel in each plugin folder, and none at the root. This config:
 
 - Turns on the root barrel.
 - Writes `export *` barrels for the TypeScript folder and its subfolders.

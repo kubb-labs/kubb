@@ -282,7 +282,7 @@ Each extension with a valid `kubb-extension.json` from:
 
 - `dependencies` and `devDependencies` in `package.json`.
 - The imports of `kubb.config.ts`.
-- The extensions bundled with `kubb`: `@kubb/adapter-oas` and `@kubb/plugin-barrel`.
+- The extension bundled with `kubb`: `@kubb/adapter-oas`.
 
 An extension without a manifest shows without option fields.
 :::

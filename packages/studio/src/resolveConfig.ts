@@ -316,7 +316,7 @@ export async function mergePlugins({
       if (!studioEntry) return diskPlugin
 
       // Disk as base, studio overrides, then re-instantiate so the plugin's closures reference the
-      // merged values. A plugin that never sets `options` (e.g. `@kubb/plugin-barrel`) leaves
+      // merged values. A plugin that never sets `options` (one without options) leaves
       // `diskPlugin.options` undefined.
       const diskOptions = (diskPlugin.options as Record<string, unknown>) ?? {}
       const options = mergeOptions(diskOptions, (studioEntry.options as Record<string, unknown>) ?? {})

@@ -4,9 +4,6 @@ import { getErrorMessage, readIfExists, relativeStoragePath } from '@internals/u
 import { type Config, Diagnostics, type GitInputOptions, Kubb, readInstalledPackages, resolveMeta, type Run } from '@kubb/core'
 import { BUILD_FAILED, type BuildFiles } from './pack.ts'
 
-// Plugins whose output a build carries without depending on the plugin package.
-const BUNDLED_DEPENDENCIES = ['@kubb/plugin-barrel']
-
 export type GenerateOptions = {
   /** Every entry of the project's Kubb config, generated like `kubb generate`: formatter, linter, and `output.postGenerate` included. */
   configs: Array<Config>
@@ -89,7 +86,7 @@ async function resolvePeerDependencies(configs: Array<Config>): Promise<Record<s
   const packageOf = (name: string) => installed.find(({ manifest }) => manifest?.kind === 'plugin' && manifest.name === name)?.package ?? toPackageName(name)
   const names = [...new Set(pluginNames.map(packageOf))]
   const peerDependencies = Object.fromEntries(installed.flatMap(({ package: name, version }) => (names.includes(name) && version ? [[name, version]] : [])))
-  const missing = names.filter((name) => !(name in peerDependencies) && !BUNDLED_DEPENDENCIES.includes(name))
+  const missing = names.filter((name) => !(name in peerDependencies))
   if (missing.length)
     throw new Diagnostics.Error({
       code: Diagnostics.code.missingDependency,

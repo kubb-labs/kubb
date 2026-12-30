@@ -1,7 +1,6 @@
 import path from 'node:path'
 import { adapterOas } from '@kubb/adapter-oas'
 import type { UserConfig } from '@kubb/core'
-import { pluginBarrel } from '@kubb/plugin-barrel'
 import { describe, expect, test } from 'vitest'
 import { createSchemaPlugin, schemaAdapter } from './__mocks__/schemaPlugin.ts'
 import { generateModule, selectConfig } from './generateModule.ts'
@@ -11,7 +10,7 @@ describe('generateModule', () => {
     const config: UserConfig = {
       output: { path: './gen' },
       adapter: schemaAdapter,
-      plugins: [createSchemaPlugin('a'), createSchemaPlugin('b', 'a'), pluginBarrel()],
+      plugins: [createSchemaPlugin('a'), createSchemaPlugin('b', 'a')],
     }
     const { text, errors } = await generateModule({ root: '/app/src', input: '/app/src/pet.openapi.yaml', config })
 

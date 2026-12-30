@@ -44,10 +44,6 @@ component_management:
       name: '@kubb/kit'
       paths:
         - packages/kit/**
-    - component_id: plugin-barrel
-      name: '@kubb/plugin-barrel'
-      paths:
-        - packages/plugin-barrel/**
     - component_id: renderer-jsx
       name: '@kubb/renderer-jsx'
       paths:

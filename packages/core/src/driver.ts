@@ -17,6 +17,7 @@ import type {
 import { normalizeOutput } from './plugin.ts'
 import { checkCompatibility, checkDependencies, type ExtensionKind, type ExtensionMeta, resolveMeta } from './extension.ts'
 import { FileManager } from './fileManager.ts'
+import { createBarrels } from './output/barrel.ts'
 import * as typescript from './typescript/index.ts'
 import { createMemo, type Memo } from './memo.ts'
 import type { SharedSchemas } from './detectSharedSchemas.ts'
@@ -515,11 +516,13 @@ export class Driver {
           this.options.signal?.throwIfAborted()
           // Every plugin ends here, in plugin order, so its duration and success cover `finalize` too.
           for (const state of runs) diagnostics.push(...(await this.#finishPlugin(state)))
+          // Barrels see the files of every plugin, those added in `finalize` too.
+          fileManager.add(...createBarrels({ files: fileManager.files, config, plugins: runs.map((state) => state.plugin) }))
           if (runs.length) this.#emit({ type: eventName.stepDone, data: { step: 'plugins' } })
 
           await this.#run?.notify('kubb:plugins:done', { config, files: this.fileManager.files })
 
-          // Write every generated file once, after `finalize` (barrels etc.) has had its
+          // Write every generated file once, after `finalize` and the barrels have had their
           // chance to add more. Writing mid-generation measured no faster in practice, so a
           // single pass keeps the pipeline simpler.
           await this.#clean()

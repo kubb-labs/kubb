@@ -1,7 +1,7 @@
 {
   "name": "@kubb/plugin-barrel",
   "version": "6.0.0-beta.2",
-  "description": "Barrel-file plugin for Kubb. Automatically generates index.ts re-export files per plugin output directory.",
+  "description": "Deprecated. Barrel files are built into Kubb: set output.barrel in the config. This package only exports a no-op pluginBarrel().",
   "keywords": [
     "barrel",
     "codegen",
@@ -34,8 +34,6 @@
   ],
   "files": [
     "dist",
-    "kubb-extension.json",
-    "docs",
     "*.d.ts",
     "!/**/**.test.**",
     "!/**/__tests__/**",
@@ -50,7 +48,6 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
-    "./kubb-extension.json": "./kubb-extension.json",
     "./package.json": "./package.json"
   },
   "publishConfig": {
@@ -63,11 +60,7 @@
     "typecheck": "tsc"
   },
   "dependencies": {
-    "@kubb/core": "workspace:^",
-    "@kubb/kit": "workspace:*"
-  },
-  "devDependencies": {
-    "@internals/utils": "workspace:*"
+    "@kubb/core": "workspace:^"
   },
   "engines": {
     "node": ">=24"

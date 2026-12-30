@@ -152,13 +152,8 @@ describe('kubb add', () => {
       ...registryEntry({ name: 'plugin-w', version: '1.0.0', manifest: { displayName: 'Plugin W', description: 'Reads W files.' } }),
       id: 'lorem/plugin-w',
     }
-    // Ships with `kubb`, so it counts as installed.
-    const pluginBarrel = {
-      ...registryEntry({ name: 'plugin-barrel', version: '5.2.0', artifact: { package: '@kubb/plugin-barrel' } }),
-      id: 'kubb-labs/plugin-barrel',
-    }
     const pluginOld = registryEntry({ name: 'plugin-old', version: '1.0.0', manifest: { compatibility: { kubb: '^4.0.0' } } })
-    stubFetch({ body: registryIndex([pluginZod, pluginW, adapterX, pluginX, pluginBarrel, pluginOld]) })
+    stubFetch({ body: registryIndex([pluginZod, pluginW, adapterX, pluginX, pluginOld]) })
     await writeFile(path.join(cwd, 'package.json'), JSON.stringify({ devDependencies: { '@acme/kubb-adapter-x': '^2.0.0' } }))
 
     await run({ ids: [], yes: false, install: false })

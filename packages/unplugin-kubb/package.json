@@ -113,7 +113,6 @@
     "@kubb/adapter-oas": "workspace:*",
     "@kubb/ast": "workspace:*",
     "@kubb/core": "workspace:*",
-    "@kubb/plugin-barrel": "workspace:*",
     "jiti": "^2.7.0",
     "unplugin": "^3.8.0",
     "yuku": "^0.31.0"

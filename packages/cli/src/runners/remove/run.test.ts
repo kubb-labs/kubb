@@ -100,7 +100,6 @@ describe('kubb remove', () => {
       '@acme/kubb-plugin-y': '^1.0.0',
       '@acme/kubb-plugin-x': '^1.2.0',
       '@acme/kubb-adapter-x': '^1.0.0',
-      '@kubb/plugin-barrel': '^5.0.0',
       'left-pad': '^1.0.0',
     }
     await writeFile(path.join(cwd, 'package.json'), JSON.stringify({ devDependencies }))
