@@ -130,7 +130,7 @@ Kubb cannot read the `input` file or the `kubb generate <path>` path, or it is a
 A URL `input` answers 4xx or 5xx. A `$ref` URL that fails reports [`KUBB_REF_NOT_FOUND`](#kubb-ref-not-found) instead. Commands also report this code:
 
 - Extension commands, for an invalid registry index.
-- Studio commands, for an error answer from Studio or a token refresh that times out. A `kubb studio push` that gets no answer reports [`KUBB_UNKNOWN`](#kubb-unknown).
+- Studio commands, for an error answer from Studio, a `kubb studio push` that gets no answer, or a token refresh that times out.
 
 **Fix:** Open the URL. Kubb sends no credentials, so for 401 or 403, use a local copy.
 

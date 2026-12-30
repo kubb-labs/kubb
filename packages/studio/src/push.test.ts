@@ -1,3 +1,4 @@
+import { Diagnostics } from '@kubb/core'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { pushInput } from './push.ts'
 
@@ -70,5 +71,40 @@ describe('pushInput', () => {
     using _ = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({}, { status: 202 }))
 
     await expect(pushInput(options)).rejects.toThrow('Kubb Studio returned no run (status 202)')
+  })
+
+  it('reports a push that Studio does not answer in time', async () => {
+    const timeout = new AbortController()
+    using _timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(timeout.signal)
+    using _ = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => {
+      timeout.abort(new DOMException('The operation was aborted due to timeout', 'TimeoutError'))
+      throw timeout.signal.reason
+    })
+
+    await expect(pushInput(options)).rejects.toMatchObject({
+      diagnostic: { code: 'KUBB_INPUT_REQUEST_FAILED', message: 'Kubb Studio did not answer the push within 60 seconds' },
+    })
+  })
+
+  it('names the cause when Studio cannot be reached', async () => {
+    using fetchMock = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('fetch failed', { cause: new Error('connect ECONNREFUSED 127.0.0.1:443') }))
+
+    await expect(pushInput(options)).rejects.toMatchObject({
+      diagnostic: { code: 'KUBB_INPUT_REQUEST_FAILED', message: 'Could not reach Kubb Studio to push the spec: connect ECONNREFUSED 127.0.0.1:443' },
+    })
+    expect(fetchMock).toHaveBeenCalledOnce()
+  })
+
+  it('does not report a push that the caller canceled as a Studio failure', async () => {
+    const caller = new AbortController()
+    using _ = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => {
+      caller.abort()
+      throw caller.signal.reason
+    })
+
+    const error = await pushInput({ ...options, signal: caller.signal }).catch((error: unknown) => error)
+
+    expect(Diagnostics.isError(error)).toBe(false)
+    expect(error).toHaveProperty('cause.name', 'AbortError')
   })
 })
