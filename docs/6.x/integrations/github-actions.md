@@ -1,7 +1,7 @@
 ---
 layout: doc
-title: Publish Kubb builds with GitHub Actions
-description: Add kubb-labs/action to publish an installable package of your generated code on each pull request and list the changed files in a comment.
+title: Run Kubb in GitHub Actions
+description: Run Kubb on each pull request with GitHub Actions. Publish an installable package with Kubb Studio, or check the generated code without it.
 outline: [2, 3]
 order: 3
 navigation:
@@ -9,11 +9,21 @@ navigation:
   icon: i-simple-icons-githubactions
 ---
 
-# Publish Kubb builds with GitHub Actions
+# Run Kubb in GitHub Actions
+
+GitHub Actions runs your `kubb.config.ts` on each pull request, with or without Kubb Studio:
+
+|        | With Kubb Studio                                                                     | Without Kubb Studio                                 |
+| ------ | ------------------------------------------------------------------------------------ | --------------------------------------------------- |
+| Runs   | `kubb studio build`, through [kubb-labs/action](https://github.com/kubb-labs/action) | `kubb generate`                                     |
+| Result | An installable package, and a comment with the changed files                         | A failed job when the committed code is out of date |
+| Needs  | A Kubb Studio project                                                                | Kubb in `package.json`, no token                    |
+
+## With Kubb Studio
 
 [kubb-labs/action](https://github.com/kubb-labs/action) runs `kubb studio build` on each pull request, publishes the package to Kubb Studio, and comments the install command and the changed files. It installs the `@kubb/build` that matches your Kubb version.
 
-## Add the workflow
+### Add the workflow
 
 Let Kubb Studio add the workflow, so you store no token:
 
@@ -52,7 +62,7 @@ Fork pull requests get no ID token or secrets, so the action skips them.
 > [!IMPORTANT]
 > To let the action open the `chore: initialize Kubb` pull request, turn on **Allow GitHub Actions to create and approve pull requests** in GitHub under **Settings › Actions › General**.
 
-## Use a CI token instead
+### Use a CI token instead
 
 When the repository is not in Kubb Studio, store a [CI token](https://kubb.studio/docs/builds/publish-from-ci#prerequisites) as the secret `KUBB_TOKEN`. Pass it to the action and drop `id-token: write`:
 
@@ -62,8 +72,33 @@ When the repository is not in Kubb Studio, store a [CI token](https://kubb.studi
     token: ${{ secrets.KUBB_TOKEN }}
 ```
 
-## Next steps
+### Next steps
 
 - [Install a build](https://kubb.studio/docs/builds/publish-from-ci#install-the-build) by name from Kubb Studio's npm registry.
 - [Download release builds](https://kubb.studio/docs/builds/github-actions#download-release-builds) to publish them to npm or copy them to S3.
 - Look up the action's inputs and outputs in the [action reference](https://kubb.studio/docs/builds/github-action-reference).
+
+## Without Kubb Studio
+
+This workflow generates the code again and compares it with the files you committed:
+
+```yaml [.github/workflows/kubb-check.yml]
+on:
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npx kubb generate
+      - run: git add src/gen && git diff --cached --exit-code --stat
+```
+
+The last step fails when the committed files differ from the new output, and lists them. Replace `src/gen` with your `output.path`. When the job fails, run `npx kubb generate` and commit the result.
+
+If you do not commit the generated files, replace that step with your own build, such as `npm run build`. [Check generated code in CI](/docs/6.x/how-to/recipes#check-generated-code-in-ci) covers `shared.path`, formatters, and linters.

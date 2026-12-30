@@ -11,23 +11,7 @@ navigation:
 
 # Integrate Kubb with Studio, CI, and build tools
 
-Every integration runs the same `kubb.config.ts` in a different place. Kubb Studio shows the output of `kubb studio` and CI builds. AI assistants work through `kubb generate` or Kubb Studio.
-
-```mermaid
-flowchart LR
-  config[kubb.config.ts]:::core
-  config --> cli[kubb generate]
-  config --> runner[kubb studio]
-  config --> github[GitHub Actions]
-  config --> gitlab[GitLab CI]
-  config --> build[Build tools]
-  config --> ts[openapi-import]
-  runner --> studio[Kubb Studio]
-  github --> studio
-  gitlab --> studio
-  cli --> ai[AI assistants]
-  studio --> ai
-```
+Every integration runs the same `kubb.config.ts` in a different place.
 
 ## Pick an integration
 
@@ -38,11 +22,11 @@ Connect a local project and review generated files in the browser.
 :::
 
 :::card{title="GitHub Actions" icon="i-simple-icons-githubactions" to="/docs/6.x/integrations/github-actions"}
-Publish an installable package per pull request and list the changed files in a comment.
+Publish a package per pull request with Kubb Studio, or check the generated code without it.
 :::
 
 :::card{title="GitLab CI" icon="i-simple-icons-gitlab" to="/docs/6.x/integrations/gitlab"}
-Publish an installable package per merge request and post the install command as a note.
+Publish a package per merge request with Kubb Studio, or check the generated code without it.
 :::
 
 :::card{title="Other CI providers" icon="i-iconoir-git-merge" to="https://kubb.studio/docs/builds/publish-from-ci"}

@@ -11,23 +11,7 @@ navigation:
 
 # Integrate Kubb with Studio, CI, and build tools
 
-Every integration runs the same `kubb.config.ts` in a different place. Kubb Studio shows the output of `kubb studio` and CI builds. AI assistants work through `kubb generate` or Kubb Studio.
-
-```mermaid
-flowchart LR
-  config[kubb.config.ts]:::core
-  config --> cli[kubb generate]
-  config --> runner[kubb studio]
-  config --> github[GitHub Actions]
-  config --> gitlab[GitLab CI]
-  config --> build[Build tools]
-  config --> ts[openapi-import]
-  runner --> studio[Kubb Studio]
-  github --> studio
-  gitlab --> studio
-  cli --> ai[AI assistants]
-  studio --> ai
-```
+Every integration runs the same `kubb.config.ts` in a different place.
 
 ## Pick an integration
 

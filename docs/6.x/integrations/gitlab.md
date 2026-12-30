@@ -1,7 +1,7 @@
 ---
 layout: doc
-title: Publish Kubb builds with GitLab CI
-description: Add a GitLab CI job that runs kubb studio build on each merge request and posts the install command as a merge request note.
+title: Run Kubb in GitLab CI
+description: Run Kubb on each merge request with GitLab CI. Publish an installable package with Kubb Studio, or check the generated code without it.
 outline: [2, 3]
 order: 4
 navigation:
@@ -9,11 +9,21 @@ navigation:
   icon: i-simple-icons-gitlab
 ---
 
-# Publish Kubb builds with GitLab CI
+# Run Kubb in GitLab CI
+
+GitLab CI runs your `kubb.config.ts` on each merge request, with or without Kubb Studio:
+
+|        | With Kubb Studio                                                    | Without Kubb Studio                                 |
+| ------ | ------------------------------------------------------------------- | --------------------------------------------------- |
+| Runs   | `kubb studio build`                                                 | `kubb generate`                                     |
+| Result | An installable package, and an optional note with the changed files | A failed job when the committed code is out of date |
+| Needs  | A Kubb Studio project                                               | Kubb in `package.json`, no token                    |
+
+## With Kubb Studio
 
 A GitLab job runs `kubb studio build` on each merge request and protected branch, and needs the [prerequisites](https://kubb.studio/docs/builds/publish-from-ci#prerequisites) and a committed npm lockfile. [CI builds](https://kubb.studio/docs/builds/publish-from-ci#install-the-build) covers review and install.
 
-## Add the job
+### Add the job
 
 1. In Kubb Studio, create a token for the project under **Settings › Integrations › CI**.
 2. In GitLab, store it under **Settings › CI/CD › Variables** as `KUBB_TOKEN`, masked and **Protected**.
@@ -42,7 +52,7 @@ The second rule builds protected branches such as `main`, so merge requests have
 > [!WARNING]
 > Kubb names a branch build after its GitLab slug, so `release/1.0` and `release-1.0` share a build. Keep protected branch slugs distinct.
 
-## Post a merge request note
+### Post a merge request note
 
 The job can keep one note per merge request with the install command and changed files.
 
@@ -102,3 +112,22 @@ if (!response.ok) throw new Error(`GitLab answered ${response.status}`)
 ```
 
 ::
+
+## Without Kubb Studio
+
+This job generates the code again and compares it with the files you committed:
+
+```yaml [.gitlab-ci.yml]
+kubb-check:
+  image: node:24
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+  script:
+    - npm ci
+    - npx kubb generate
+    - git add src/gen && git diff --cached --exit-code --stat
+```
+
+The last command fails when the committed files differ from the new output, and lists them. Replace `src/gen` with your `output.path`. When the job fails, run `npx kubb generate` and commit the result.
+
+If you do not commit the generated files, replace that command with your own build, such as `npm run build`. [Check generated code in CI](/docs/6.x/how-to/recipes#check-generated-code-in-ci) covers `shared.path`, formatters, and linters.
