@@ -31,7 +31,7 @@ A plugin has one visit context per build, with these members:
 | Build       | `config`, `root`, `adapter`, `signal`, `memo`                    |
 | Input       | `meta`, `schemas`, `operations`                                  |
 | Plugins     | `plugin`, `plugins`, `getPlugin`, `requirePlugin`, `getResolver` |
-| Files       | `getFile`, `addFile`, `upsertFile`, `dispatch`                   |
+| Files       | `getFile`                                                        |
 | Diagnostics | `info`, `warn`, `error`                                          |
 
 - The printer context adds `resolver`, per-node `options`, and `from`.

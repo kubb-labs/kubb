@@ -3,7 +3,6 @@ import type { LiteralUnion, PossiblePromise } from '@internals/utils'
 import type { FileNode, HttpMethod, InputMeta, OperationNode, SchemaNode, UserFileNode } from '@kubb/ast'
 import type { Adapter } from './adapter.ts'
 import type { ProblemDiagnostic } from './diagnostics.ts'
-import type { FileManager } from './fileManager.ts'
 import type { ExtensionDependencies, ExtensionDependencyRecord, ExtensionFactory, ExtensionMeta, ExtensionNamed } from './extension.ts'
 import { Diagnostics } from './diagnostics.ts'
 import type { Memo } from './memo.ts'
@@ -393,10 +392,6 @@ export type PluginVisitContext<TOptions extends PluginType = PluginType> = {
   requirePlugin<TName extends PluginName>(name: TName): Plugin<ResolvePluginOptions<TName>>
   /** Every plugin of the build, in the order they run, each with its resolved options. */
   plugins: ReadonlyArray<NormalizedPlugin>
-  /** Add files only if they don't exist. */
-  addFile: (...file: Array<FileNode>) => Promise<void>
-  /** Merge sources into the same output file. */
-  upsertFile: (...file: Array<FileNode>) => Promise<void>
   /**
    * The file at `path` as the build holds it now, such as one an earlier plugin wrote.
    */
@@ -436,8 +431,6 @@ export type PluginVisitContext<TOptions extends PluginType = PluginType> = {
   schemas: ReadonlyArray<SchemaNode>
   /** Every operation in the spec, in the order the adapter returns them. Empty before the adapter parses the input. */
   operations: ReadonlyArray<OperationNode>
-  /** Adds the files a template returned to the build. A `pointer` is set on each source that carries none. */
-  dispatch: FileManager['dispatch']
   /**
    * Cache for the whole build, shared by every plugin, where `resolver.memo` is one plugin. Prefix a
    * key with the plugin name unless every plugin wants the same value, and name the node for
@@ -454,7 +447,8 @@ export type PluginVisitNode = SchemaNode | OperationNode
 
 /**
  * What a plugin does while the driver walks the input. The driver calls it for that plugin only: `start`, then `visit`
- * for every schema and every operation, then `end`.
+ * for every schema and every operation, then `end`. The files a step returns are added to the build, and a file merges
+ * into a file that has the same path.
  *
  * @example
  * ```ts
@@ -469,16 +463,16 @@ export type PluginVisitor = {
   /**
    * Runs once, before the first node. Every plugin starts before any plugin gets a node.
    */
-  start?(ctx: PluginVisitContext): void | Promise<void>
+  start?(ctx: PluginVisitContext): PossiblePromise<ReadonlyArray<FileNode> | void>
   /**
    * Runs for each node. Read `node.kind` to tell a schema from an operation. Each node reaches every plugin, in plugin
    * order, before the walk moves on.
    */
-  visit?(node: PluginVisitNode, ctx: PluginVisitContext): void | Promise<void>
+  visit?(node: PluginVisitNode, ctx: PluginVisitContext): PossiblePromise<ReadonlyArray<FileNode> | void>
   /**
    * Runs once, after the last node.
    */
-  end?(ctx: PluginVisitContext): void | Promise<void>
+  end?(ctx: PluginVisitContext): PossiblePromise<ReadonlyArray<FileNode> | void>
 }
 
 /**

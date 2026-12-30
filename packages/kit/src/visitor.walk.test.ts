@@ -160,7 +160,29 @@ test('preserves earlier schema output when preparation of a later schema fails',
   }
 })
 
-describe('Driver template dispatch', () => {
+test('links each source without a pointer to the node its file was generated from, and leaves the template result unchanged', async () => {
+  const source = (name: string, pointer?: string) => ast.factory.createSource({ name, pointer, nodes: [] })
+  const file = ast.factory.createFile({
+    baseName: 'Pet.ts',
+    path: '/out/Pet.ts',
+    sources: [source('Pet'), source('PetStatus', '#/components/schemas/Pet/properties/status')],
+  })
+  const plugin: TestPlugin = { name: 'pointers', parts: { templates: [{ kind: 'Schema', render: (node) => (node.name === 'Pet' ? file : null) }] } }
+  const driver = makeDriver(makeConfig({ adapter: inputAdapter(), plugins: [plugin] }))
+  try {
+    await driver.setup()
+    await driver.run()
+    expect(driver.fileManager.get('/out/Pet.ts')?.sources.map(({ pointer }) => pointer)).toStrictEqual([
+      '#/components/schemas/Pet',
+      '#/components/schemas/Pet/properties/status',
+    ])
+    expect(file.sources[0]?.pointer).toBeUndefined()
+  } finally {
+    driver.dispose()
+  }
+})
+
+describe('Driver template rendering', () => {
   it('runs added macros in order, isolated per plugin, before the templates see a node', async () => {
     const seen: Array<{ plugin: string; name: string | null | undefined }> = []
     const rename = (suffix: string): Macro => ({ name: suffix, schema: (node: SchemaNode) => ({ ...node, name: `${node.name}${suffix}` }) })

@@ -10,7 +10,7 @@ import { Driver } from './driver.ts'
 import type { Config, GeneratedFile, UserConfig } from './types.ts'
 import type { GitInputOptions } from './gitInput.ts'
 import { getInputKind } from './input.ts'
-import { runOutputPasses, type RunOutputPassesOptions } from './output/runOutputPasses.ts'
+import { runOutputPasses } from './output/runOutputPasses.ts'
 import { getOutputDir, getSharedDir } from './outputPaths.ts'
 import { createRun, type Run, type RunListener, type RunListenerPayloads } from './run.ts'
 import { eventName } from './kubbEvents.ts'
@@ -136,13 +136,12 @@ export type KubbOptions = {
   run?: Run
 }
 
-export type GenerateConfigsOptions = Pick<KubbOptions, 'signal' | 'git' | 'run'> &
-  Omit<GenerateOptions, 'throwOnError'> & {
-    /**
-     * Index of the one config to build. It is still compared with the others, but never empties the directory they share.
-     */
-    only?: number
-  }
+export type GenerateConfigsOptions = Pick<KubbOptions, 'signal' | 'git' | 'run'> & {
+  /**
+   * Index of the one config to build. It is still compared with the others, but never empties the directory they share.
+   */
+  only?: number
+}
 
 /**
  * What {@link Kubb.generate} returns: one result per config in a `for await` loop, plus the events of the run.
@@ -161,12 +160,6 @@ export type ConfigGenerateResult = GenerateResult & {
  * Options for a single {@link Kubb#generate} call. All optional. To follow the build, read the events of its run.
  */
 export type GenerateOptions = {
-  /**
-   * Replaces the output passes that run after an error-free build. The default,
-   * {@link runOutputPasses}, formats, lints and runs `output.postGenerate` over the generated
-   * output and returns the diagnostics they emitted. Send what your own passes do as events of `run`.
-   */
-  processOutput?: (context: RunOutputPassesOptions & { run: Run }) => Promise<Array<Diagnostic>>
   /**
    * Set to `false` to get a failed run back as a result with `success: false`, instead of a thrown error.
    *
@@ -284,7 +277,7 @@ export class Kubb {
 
   static async *#generateConfigs(
     configs: Array<UserConfig>,
-    { signal, git, run, ownsRun, only, processOutput }: GenerateConfigsOptions & { run: Run; ownsRun: boolean },
+    { signal, git, run, ownsRun, only }: GenerateConfigsOptions & { run: Run; ownsRun: boolean },
   ): AsyncGenerator<ConfigGenerateResult, void, void> {
     try {
       const sharedByConfig = await detectSharedSchemas({ configs, run, git })
@@ -294,7 +287,7 @@ export class Kubb {
         // A config built on its own must not empty the directory the others share.
         kubb.#sharedSchemas = only === undefined ? detected : detected && { ...detected, clean: false }
         try {
-          yield { ...(await kubb.generate({ processOutput, throwOnError: false })), kubb }
+          yield { ...(await kubb.generate({ throwOnError: false })), kubb }
         } catch (error) {
           if (kubb.#signal.aborted) throw error
           yield { success: false, files: [], diagnostics: [Diagnostics.from(error)], input: null, document: null, kubb, error }
@@ -364,14 +357,14 @@ export class Kubb {
    * if (!result.success) process.exitCode = 1
    * ```
    */
-  async generate({ throwOnError = true, ...options }: GenerateOptions = {}): Promise<GenerateResult> {
-    const result = await this.#generate(options)
+  async generate({ throwOnError = true }: GenerateOptions = {}): Promise<GenerateResult> {
+    const result = await this.#generate()
     if (throwOnError && !result.success) throw toBuildError(result.diagnostics)
 
     return result
   }
 
-  async #generate(options: Omit<GenerateOptions, 'throwOnError'>): Promise<GenerateResult> {
+  async #generate(): Promise<GenerateResult> {
     const signal = this.#signal
     signal.throwIfAborted()
     const { config } = this
@@ -403,7 +396,7 @@ export class Kubb {
       return { success: false, files, diagnostics, input, document, sources }
     }
 
-    const outputDiagnostics = await this.#processOutput(options)
+    const outputDiagnostics = await this.#processOutput()
 
     const finalDiagnostics = [...diagnostics, ...outputDiagnostics]
     const failed = Diagnostics.hasError(outputDiagnostics)
@@ -426,12 +419,10 @@ export class Kubb {
   }
 
   // A run that writes nothing leaves `output.path` as an earlier run left it, so the passes would format stale files.
-  async #processOutput({ processOutput }: Pick<GenerateOptions, 'processOutput'>): Promise<Array<Diagnostic>> {
+  async #processOutput(): Promise<Array<Diagnostic>> {
     const { config } = this
     if (config.output.write === false) return reportSkippedPasses({ config, run: this.run })
-    const context = { config, outputPath: getOutputDir(config), signal: this.#signal }
-    if (processOutput) return processOutput({ ...context, run: this.run })
-    return runOutputPasses({ ...context, run: this.run })
+    return runOutputPasses({ config, outputPath: getOutputDir(config), signal: this.#signal, run: this.run })
   }
 
   // Sends the totals of the run.
