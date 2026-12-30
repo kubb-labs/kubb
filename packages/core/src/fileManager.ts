@@ -81,20 +81,24 @@ async function parseCopy(file: FileNode, { extension }: ParseOptions): Promise<s
     .join('\n')
 }
 
-function mergeFile<TMeta extends object = object>(a: FileNode<TMeta>, b: FileNode<TMeta>): FileNode<TMeta> {
+/**
+ * Joins the files written to one path, oldest first, into the input of `createFile`. The last file sets the
+ * banner and footer, so a barrel (whose banner the barrel plugin resolves last) wins over a generated file.
+ * A verbatim-copy file cannot be merged with rendered content, so the last `copy` wins.
+ */
+function mergeFiles(parts: ReadonlyArray<FileNode>): FileNode {
+  const first = parts[0]!
+  if (parts.length === 1) return first
+  const last = parts.at(-1)!
   return {
-    ...a,
-    // Incoming file (b) takes precedence for banner/footer so a barrel file (whose
-    // banner/footer the barrel plugin resolves last) wins over a plugin-generated
-    // file at the same path.
-    banner: b.banner,
-    footer: b.footer,
-    // A verbatim-copy file cannot be merged with rendered content; the incoming `copy` wins.
-    copy: b.copy ?? a.copy,
-    inline: b.inline ?? a.inline,
-    sources: [...a.sources, ...b.sources],
-    imports: [...a.imports, ...b.imports],
-    exports: [...a.exports, ...b.exports],
+    ...first,
+    banner: last.banner,
+    footer: last.footer,
+    copy: parts.findLast((part) => part.copy != null)?.copy,
+    inline: parts.findLast((part) => part.inline != null)?.inline,
+    sources: parts.flatMap((part) => part.sources),
+    imports: parts.flatMap((part) => part.imports),
+    exports: parts.flatMap((part) => part.exports),
   }
 }
 
@@ -154,12 +158,6 @@ function createProgress({ files, config, run }: Required<Pick<WriteOptions, 'con
   }
 }
 
-/** Links each source without a pointer to the node its file was generated from. */
-function withPointer(files: ReadonlyArray<FileNode>, pointer: string | undefined): ReadonlyArray<FileNode> {
-  if (!pointer) return files
-  return files.map((file) => ({ ...file, sources: file.sources.map((source) => (source.pointer ? source : { ...source, pointer })) }))
-}
-
 /**
  * In-memory file store for generated files, and the writer that prints them to disk. Files
  * sharing a `path` are merged (sources/imports/exports concatenated). The `files` getter is
@@ -168,109 +166,53 @@ function withPointer(files: ReadonlyArray<FileNode>, pointer: string | undefined
  * @example
  * ```ts
  * const manager = new FileManager()
- * manager.upsert(myFile)
+ * manager.add(myFile)
  * manager.files // sorted view
  * await manager.write(manager.files, { run })
  * ```
  */
 export class FileManager {
-  readonly #cache = new Map<string, FileNode>()
-  // Paths whose cached entry is a raw merge that `createFile` has not normalized yet. Generator
-  // results land here so a plugin writing every schema into one file (`output.mode: 'file'`)
+  // Per path, either the file `createFile` normalized or the parts added since, oldest first. Parts are merged and
+  // normalized on the next read, so a plugin writing every schema into one file (`output.mode: 'file'`)
   // normalizes that file once, not once per schema over everything merged so far.
-  readonly #pending = new Set<string>()
+  readonly #entries = new Map<string, FileNode | Array<FileNode>>()
   // Cached sorted view, rebuilt lazily on the next `files` read. Nulled (not mutated) on every
   // write so callers holding a prior reference keep their snapshot, `dispose()` included.
   #sorted: Array<FileNode> | null = null
-  // Files `#defer` built with `mergeFile`, which only `#cache` references, so they are safe to extend.
-  readonly #merges = new WeakSet<FileNode>()
 
-  add(...files: Array<FileNode>): Array<FileNode> {
-    return this.#store(files, false)
-  }
-
-  upsert(...files: Array<FileNode>): Array<FileNode> {
-    return this.#store(files, true)
-  }
-
-  /** Stores the files a template returned. Falsy is a no-op. */
-  dispatch({
-    result,
-    pointer,
-  }: {
-    result: FileNode | Array<FileNode> | undefined | null
-    /**
-     * Pointer of the node the result was generated from, set on each source that carries none.
-     */
-    pointer?: string
-  }): void {
-    if (!result) return
-
-    this.#defer(withPointer(Array.isArray(result) ? result : [result], pointer))
-  }
-
-  /** Upserts without normalizing: the raw merge waits in `#pending` until the file is read. */
-  #defer(files: ReadonlyArray<FileNode>): void {
+  /**
+   * Adds files to the build. A file merges into what its `path` already holds.
+   */
+  add(...files: ReadonlyArray<FileNode>): void {
     for (const file of files) {
-      this.#pending.add(file.path)
-      const existing = this.#cache.get(file.path)
-      if (!existing) {
-        this.#cache.set(file.path, file)
-        continue
-      }
-      if (!this.#merges.has(existing)) {
-        const merged = mergeFile(existing, file)
-        this.#merges.add(merged)
-        this.#cache.set(file.path, merged)
-        continue
-      }
-      existing.banner = file.banner
-      existing.footer = file.footer
-      existing.copy = file.copy ?? existing.copy
-      existing.inline = file.inline ?? existing.inline
-      existing.sources.push(...file.sources)
-      existing.imports.push(...file.imports)
-      existing.exports.push(...file.exports)
+      const entry = this.#entries.get(file.path)
+      if (Array.isArray(entry)) entry.push(file)
+      else this.#entries.set(file.path, entry ? [entry, file] : [file])
     }
     if (files.length > 0) this.#sorted = null
   }
 
-  /** Normalizes the pending raw merges, so every entry in `#cache` is a `createFile` result. */
-  #flush(): void {
-    for (const path of this.#pending) {
-      this.#cache.set(path, ast.factory.createFile(this.#cache.get(path)!))
-    }
-    this.#pending.clear()
-  }
-
-  #store(files: ReadonlyArray<FileNode>, mergeExisting: boolean): Array<FileNode> {
-    this.#flush()
-    // Same-path files in one batch always merge; an existing file only on upsert.
-    const batch = new Set<string>()
-    const resolved = files.map((file) => {
-      const existing = this.#cache.get(file.path)
-      const merged = ast.factory.createFile(existing && (mergeExisting || batch.has(file.path)) ? mergeFile(existing, file) : file)
-      this.#cache.set(merged.path, merged)
-      batch.add(merged.path)
-      return merged
-    })
-    if (resolved.length > 0) this.#sorted = null
-    return resolved
+  /**
+   * Puts each file in place of what its `path` holds. The path keeps its position in `files`.
+   */
+  replace(...files: ReadonlyArray<FileNode>): void {
+    for (const file of files) this.#entries.set(file.path, [file])
+    if (files.length > 0) this.#sorted = null
   }
 
   get(path: string): FileNode | undefined {
-    this.#flush()
-    return this.#cache.get(path)
+    const entry = this.#entries.get(path)
+    if (!Array.isArray(entry)) return entry
+    const file = ast.factory.createFile(mergeFiles(entry))
+    this.#entries.set(path, file)
+    return file
   }
 
   /**
    * Removes the files at `paths`, so they are neither listed nor written.
    */
   delete(...paths: Array<string>): void {
-    for (const path of paths) {
-      this.#cache.delete(path)
-      this.#pending.delete(path)
-    }
+    for (const path of paths) this.#entries.delete(path)
     if (paths.length > 0) this.#sorted = null
   }
 
@@ -278,8 +220,7 @@ export class FileManager {
    * Releases all stored files. Called by the core at the end of a build.
    */
   dispose(): void {
-    this.#cache.clear()
-    this.#pending.clear()
+    this.#entries.clear()
     this.#sorted = null
   }
 
@@ -288,8 +229,7 @@ export class FileManager {
    * last within a length bucket). Returns a cached view, do not mutate.
    */
   get files(): Array<FileNode> {
-    this.#flush()
-    return (this.#sorted ??= [...this.#cache.values()].sort(compareFiles))
+    return (this.#sorted ??= Array.from(this.#entries.keys(), (path) => this.get(path)!).sort(compareFiles))
   }
 
   /**

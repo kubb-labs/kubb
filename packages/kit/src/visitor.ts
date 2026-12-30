@@ -245,16 +245,30 @@ function withPrinter({ state, options }: { state: VisitState; options: Normalize
   return templateContext
 }
 
-// Writes each import of a file that `ctx.from` named relative to the file that has the import.
-function withImportRoots(files: Array<FileNode>, generatedPaths: ReadonlySet<string> | undefined): Array<FileNode> {
-  if (!generatedPaths?.size) return files
+// Writes each import of a file that `ctx.from` named relative to the file that has the import, and links each source
+// without a pointer to the node its file was generated from.
+function toBuildFiles(
+  files: Array<FileNode>,
+  { generatedPaths, pointer }: { generatedPaths: ReadonlySet<string> | undefined; pointer: string | undefined },
+): Array<FileNode> {
+  if (!generatedPaths?.size && !pointer) return files
   return files.map((file) => ({
     ...file,
-    imports: file.imports?.map((node) => (!node.root && generatedPaths.has(node.path) ? { ...node, root: file.path } : node)),
+    imports: generatedPaths?.size
+      ? file.imports?.map((node) => (!node.root && generatedPaths.has(node.path) ? { ...node, root: file.path } : node))
+      : file.imports,
+    sources: pointer ? file.sources.map((source) => (source.pointer ? source : { ...source, pointer })) : file.sources,
   }))
 }
 
-async function render(templates: Array<RegisteredTemplate>, node: TemplateNode[TemplateKind], ctx: TemplateContext, pointer?: string): Promise<void> {
+/** Renders the templates for `node` and returns their files, which the driver adds to the build. */
+async function render(
+  templates: Array<RegisteredTemplate>,
+  node: TemplateNode[TemplateKind],
+  ctx: TemplateContext,
+  pointer?: string,
+): Promise<Array<FileNode>> {
+  const files: Array<FileNode> = []
   for (const template of templates) {
     const output = await template.render(node, ctx)
     const result = isKubbElement(output) ? renderJsx(output) : output
@@ -269,21 +283,22 @@ async function render(templates: Array<RegisteredTemplate>, node: TemplateNode[T
 
     // Read after `renderJsx`, since a printer handler can call `ctx.from` while the JSX renders.
     const generatedPaths = ctx.memo.get(slot.generatedPaths) as ReadonlySet<string> | undefined
-    ctx.dispatch({ result: withImportRoots(Array.isArray(result) ? result : [result], generatedPaths), pointer })
+    files.push(...toBuildFiles(Array.isArray(result) ? result : [result], { generatedPaths, pointer }))
   }
+  return files
 }
 
-async function visitSchema({ node, state }: { node: SchemaNode; state: VisitState }): Promise<void> {
+async function visitSchema({ node, state }: { node: SchemaNode; state: VisitState }): Promise<Array<FileNode> | void> {
   const resolved = state.schemas.get(node)
   if (resolved instanceof Error) throw resolved
   if (!resolved) return
 
   const { transformedNode, options } = resolved
   const templateContext = withPrinter({ state, options })
-  await render(state.templates.Schema, transformedNode, templateContext, transformedNode.pointer)
+  return render(state.templates.Schema, transformedNode, templateContext, transformedNode.pointer)
 }
 
-async function visitOperation({ node, ctx, state }: { node: OperationNode; ctx: PluginVisitContext; state: VisitState }): Promise<void> {
+async function visitOperation({ node, ctx, state }: { node: OperationNode; ctx: PluginVisitContext; state: VisitState }): Promise<Array<FileNode> | void> {
   const pruned = state.resolvedOperations.get(node)
   // A macro that failed while pruning schemas is reported here, even when no operation template runs.
   if (pruned instanceof Error) throw pruned
@@ -296,7 +311,7 @@ async function visitOperation({ node, ctx, state }: { node: OperationNode; ctx: 
 
   const { transformedNode, options } = resolved
   const templateContext = withPrinter({ state, options })
-  await render(state.templates.Operation, transformedNode, templateContext, transformedNode.pointer)
+  return render(state.templates.Operation, transformedNode, templateContext, transformedNode.pointer)
 }
 
 /**
@@ -347,7 +362,7 @@ export function createVisitor({ record, macros, printer }: { record: PluginRecor
       if (!state?.templates.Operations.length) return
 
       const templateContext = withPrinter({ state, options: pluginOptions(ctx) })
-      await render(state.templates.Operations, ast.factory.createOperations({ operations: state.operations }), templateContext)
+      return render(state.templates.Operations, ast.factory.createOperations({ operations: state.operations }), templateContext)
     },
   }
 }

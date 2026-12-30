@@ -41,7 +41,6 @@ function defineTemplate<TOptions extends PluginType = PluginType, TElement = unk
 | `null` or `undefined`                 | Writes nothing for the node |
 
 - Create a `FileNode` with [`ast.factory`](/docs/6.x/reference/kit/ast#factory-functions). Name it with `ctx.resolver.file({ name, extname, root: ctx.root, output: ctx.options.output })`.
-- To write files directly, call `ctx.upsertFile()` and return nothing.
 - Templates of one kind run in the order `setup` lists them.
 - A template is a plain value, so a plugin can list another plugin's template or call its `render`.
 
@@ -84,10 +83,7 @@ Next to [`ctx.file`](#file), [`ctx.from`](#from), and [`ctx.memo`](#memo), the c
 
 | Helper                                    | Signature                                                  | Does                                                              |
 | ----------------------------------------- | ---------------------------------------------------------- | ----------------------------------------------------------------- |
-| `ctx.addFile()`                           | `(...files: Array<FileNode>) => Promise<void>`             | Adds files, and skips existing ones                               |
-| `ctx.upsertFile()`                        | `(...files: Array<FileNode>) => Promise<void>`             | Adds files, and merges sources and imports into existing ones     |
 | `ctx.getFile()`                           | `(path: string) => FileNode \| undefined`                  | Returns the file at `path` as the build holds it now              |
-| `ctx.dispatch()`                          | `({ result, pointer? }) => void`                           | Adds the files a template returned                                |
 | `ctx.getPlugin()`                         | `(name: string) => Plugin \| undefined`                    | Returns a plugin by name                                          |
 | `ctx.requirePlugin()`                     | `(name: string) => Plugin`                                 | Does the same, and throws if it is missing                        |
 | `ctx.getResolver()`                       | `(name: string) => Resolver`                               | Returns another plugin's resolver                                 |
@@ -185,10 +181,7 @@ const enumOptions = ctx.from('plugin-ts').options('PetStatus')?.enum
 - `code.join(parts, separator)` joins parts and keeps their imports.
 - `<File>` merges imports that share a path.
 
-Import paths are absolute. Kubb writes the imports of `ctx.from` names relative to a file that `render` returns, as JSX or as a `FileNode`. Set the written file's path as the import's `root` for:
-
-- Any other import with an absolute path.
-- Every import in a file you add with `ctx.addFile()` or `ctx.upsertFile()`.
+Import paths are absolute. Kubb writes the imports of `ctx.from` names relative to a file that `render` returns, as JSX or as a `FileNode`. Set the written file's path as the import's `root` for any other import with an absolute path.
 
 ```tsx [zodSchema.tsx]
 import { ast, code } from 'kubb/kit'

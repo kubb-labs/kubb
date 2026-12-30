@@ -564,7 +564,7 @@ export class Driver {
 
     if (virtualPaths.length === 0) return
 
-    this.fileManager.add(...files)
+    this.fileManager.replace(...files)
     this.fileManager.delete(...virtualPaths)
     // One diagnostic lists every problem, so the summary shows them together.
     if (problems.length > 0) {
@@ -582,7 +582,7 @@ export class Driver {
    */
   async #finalize({ plugin, context }: Pick<PluginRun, 'plugin' | 'context'>): Promise<void> {
     const files = await plugin.finalize?.(this.fileManager.files, context)
-    if (files) this.fileManager.upsert(...files.map((file) => ast.factory.createFile(file)))
+    if (files) this.fileManager.add(...files.map((file) => ast.factory.createFile(file)))
   }
 
   async #finishPlugin({ plugin, elapsedMs, error, crashSite }: Pick<PluginRun, 'plugin' | 'elapsedMs' | 'error' | 'crashSite'>): Promise<Array<Diagnostic>> {
@@ -629,11 +629,11 @@ export class Driver {
 
     const { schemas, operations } = this.input.node
 
-    for (const state of states) await runStep({ state, step: () => state.plugin.visitor?.start?.(state.context) })
+    for (const state of states) await runStep({ state, step: async () => this.#collect(await state.plugin.visitor?.start?.(state.context)) })
 
     const nodes = [...schemas, ...operations]
     for (const [index, node] of nodes.entries()) {
-      for (const state of states) await runStep({ state, node, step: () => state.plugin.visitor?.visit?.(node, state.context) })
+      for (const state of states) await runStep({ state, node, step: async () => this.#collect(await state.plugin.visitor?.visit?.(node, state.context)) })
       const completed = index + 1
       // One event per whole percent, since a spec can hold thousands of nodes and Studio keeps the newest 2,000 events.
       if (toPercent({ completed, total: nodes.length }) === toPercent({ completed: index, total: nodes.length })) continue
@@ -642,7 +642,12 @@ export class Driver {
       this.options.signal?.throwIfAborted()
     }
 
-    for (const state of states) await runStep({ state, step: () => state.plugin.visitor?.end?.(state.context) })
+    for (const state of states) await runStep({ state, step: async () => this.#collect(await state.plugin.visitor?.end?.(state.context)) })
+  }
+
+  /** Adds the files a visitor step returned to the build. */
+  #collect(files: ReadonlyArray<FileNode> | void): void {
+    if (files) this.fileManager.add(...files)
   }
 
   /**
@@ -703,13 +708,6 @@ export class Driver {
       // Close over the owning plugin so a missing dependency error names who required it.
       requirePlugin: ((name: string) => driver.requirePlugin(name, { requiredBy: plugin.name })) as PluginVisitContext<TOptions>['requirePlugin'],
       memo: driver.memo,
-      addFile: async (...files: Array<FileNode>) => {
-        // `add` replaces a stored file, so leave out the ones the build already holds.
-        driver.fileManager.add(...files.filter((file) => !driver.fileManager.get(file.path)))
-      },
-      upsertFile: async (...files: Array<FileNode>) => {
-        driver.fileManager.upsert(...files)
-      },
       getFile: (path: string) => driver.fileManager.get(path),
       get meta(): InputMeta {
         return driver.input?.node.meta ?? {}
@@ -720,7 +718,6 @@ export class Driver {
       get operations(): ReadonlyArray<OperationNode> {
         return driver.input?.node.operations ?? []
       },
-      dispatch: (options) => driver.fileManager.dispatch(options),
       get adapter(): Adapter | null {
         return driver.adapter
       },

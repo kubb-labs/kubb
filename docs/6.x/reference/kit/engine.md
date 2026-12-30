@@ -78,10 +78,6 @@ Use `createKubb` from `@kubb/core`, which skips the `defineConfig` defaults, inc
 `false` returns a failed run as `success: false` instead of throwing. Default: `true`.
 :::
 
-:::field{name="processOutput" type="function"}
-Replaces the output passes. It gets `{ config, outputPath, signal, run }`, and returns a promise of diagnostics. It does not run after a failed build, or when `output.write` is `false`.
-:::
-
 ::
 
 A config without `output.path`, or with an unknown `output.format` or `output.lint` tool, fails with [`KUBB_INVALID_CONFIG`](/docs/6.x/reference/diagnostics#kubb-invalid-config). `assertValidConfig(config)` from `kubb/kit` runs the same check.
@@ -94,7 +90,7 @@ The static `Kubb.generate` from `@kubb/core` runs every config in a [`defineConf
 - A config that fails has `success: false`, and the others still run. `error` holds what it threw outside its diagnostics.
 - Only an aborted `signal` or a canceled run rejects.
 
-The second argument takes `signal`, `git`, `run`, and `processOutput`. Add listeners to `run` with `run.on()`. `{ only: index }` builds one config.
+The second argument takes `signal`, `git`, and `run`. Add listeners to `run` with `run.on()`. `{ only: index }` builds one config.
 
 The run it returns, not each result, also has `events`, [what happens while it builds](/docs/6.x/reference/kit/hooks#events), and `cancel()`, which stops it at the next safe checkpoint.
 

@@ -294,7 +294,7 @@ export type GetBarrelFilesParams = {
  * @example
  * ```ts
  * const index = buildBarrelIndex({ outputPath, files })
- * getBarrelFiles({ index, targetPath, barrelType }).forEach((file) => upsertFile(file))
+ * const barrels = getBarrelFiles({ index, targetPath, barrelType })
  * ```
  */
 export function getBarrelFiles({

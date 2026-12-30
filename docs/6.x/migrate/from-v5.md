@@ -334,7 +334,8 @@ Three [listeners](/docs/6.x/reference/kit/hooks#hooks) are left, for code that a
 
 - `Hookable`, `KubbHooks`, `kubb.hooks`, and the `hooks` option of `createKubb`, `Kubb.generate`, `createBuild`, and `connectRunner` are removed. Use [`run.on()`](/docs/6.x/reference/kit/hooks#hooks).
 - `connectRunner()` and `serveRunner()` take `onRun`, called with each run before it starts.
-- `Diagnostics.emit(run, diagnostic)`, `runCommand`, `runOutputPasses`, and your own `processOutput` take a [`run`](/docs/6.x/reference/kit/hooks#create-run) in place of `hooks`.
+- `Diagnostics.emit(run, diagnostic)`, `runCommand`, and `runOutputPasses` take a [`run`](/docs/6.x/reference/kit/hooks#create-run) in place of `hooks`.
+- The `processOutput` option of `generate()` is removed. Kubb always runs its own output passes.
 
 :::
 
@@ -372,6 +373,8 @@ Replace the [deprecated APIs](/docs/5.x/reference/deprecations) first. Then move
 +   }
 + },
 ```
+
+`ctx.addFile()`, `ctx.upsertFile()`, and `ctx.dispatch()` are removed. Return the files from a template's `render`, or from `finalize`.
 
 > [!WARNING]
 > Kubb ignores `enforce` on a plugin without an error, so the plugin order can change. Use [`dependencies`](/docs/6.x/reference/kit/extensions#dependencies), or the order in `plugins`.

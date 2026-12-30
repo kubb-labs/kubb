@@ -13,6 +13,13 @@ import type { Adapter } from './adapter.ts'
 import type { Filter, Plugin } from './plugin.ts'
 import type { KubbEvent, KubbEventPayloads, KubbEventType } from './kubbEvents.ts'
 import { createRun, getEventSource } from './run.ts'
+import { runOutputPasses } from './output/runOutputPasses.ts'
+
+// The real passes still run, and a test can stand in for them or check that the build skipped them.
+vi.mock('./output/runOutputPasses.ts', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./output/runOutputPasses.ts')>()
+  return { ...actual, runOutputPasses: vi.fn(actual.runOutputPasses) }
+})
 
 // Writes nothing unless a test sets `output.write`, so a build never lands in the repository.
 function makeConfig({ output, ...overrides }: Partial<Config> = {}): Config {
@@ -51,10 +58,10 @@ function makeSchemaPlugin(name: string, onSchema?: (node: SchemaNode) => void): 
     meta: { name },
     setup: () => ({
       visitor: {
-        async visit(node, ctx) {
+        async visit(node) {
           if (node.kind !== 'Schema') return
           onSchema?.(node)
-          await ctx.dispatch({ result: [makeFile(`/gen/${name}/${node.name}.ts`, `export const ${name.replaceAll('-', '_')} = null`)], pointer: node.pointer })
+          return [makeFile(`/gen/${name}/${node.name}.ts`, `export const ${name.replaceAll('-', '_')} = null`)]
         },
       },
     }),
@@ -499,12 +506,11 @@ describe('Kubb#generate', () => {
     expect((await Array.fromAsync(run.events)).at(-1)).toMatchObject({ type: 'kubb:run:done', data: { status: 'failed' } })
   })
 
-  it('reports failure and ends failed when processOutput returns an error', async () => {
+  it('reports failure and ends failed when the output passes return an error', async () => {
     const diagnostic: Diagnostic = { code: Diagnostics.code.formatFailed, severity: 'error', message: 'formatter failed', location: { kind: 'config' } }
+    vi.mocked(runOutputPasses).mockResolvedValueOnce([diagnostic])
 
-    const { result, events } = await build(makeConfig({ root: tempRoot(), output: { path: './gen', write: true } }), {
-      processOutput: async () => [diagnostic],
-    })
+    const { result, events } = await build(makeConfig({ root: tempRoot(), output: { path: './gen', write: true } }))
 
     expect(result.success).toBe(false)
     expect(result.diagnostics).toContain(diagnostic)
@@ -516,13 +522,13 @@ describe('Kubb#generate', () => {
     expect(end?.type === 'kubb:run:done' && getEventSource(end)?.diagnostics).toStrictEqual(result.diagnostics)
   })
 
-  it('skips processOutput when output.write is false', async () => {
-    const processOutput = vi.fn(async () => [])
+  it('skips the output passes when output.write is false', async () => {
+    vi.mocked(runOutputPasses).mockClear()
 
-    const { result, events } = await build(makeConfig({ root: tempRoot(), output: { path: './gen', write: false, format: 'prettier' } }), { processOutput })
+    const { result, events } = await build(makeConfig({ root: tempRoot(), output: { path: './gen', write: false, format: 'prettier' } }))
 
     expect(result.success).toBe(true)
-    expect(processOutput).not.toHaveBeenCalled()
+    expect(runOutputPasses).not.toHaveBeenCalled()
     expect(ofType({ events, type: 'kubb:step:start' })).toStrictEqual([])
     expect(result.diagnostics).toMatchObject([
       { code: 'KUBB_OUTPUT_PASSES_SKIPPED', severity: 'warning', message: 'Skipped output.format because `output.write` is `false`, so no file is on disk.' },
@@ -533,14 +539,14 @@ describe('Kubb#generate', () => {
     ['a missing output.path', { path: undefined }, '`output.path` is required'],
     ['an unknown output.format tool', { path: './gen', format: 'prettierr' }, '`output.format` is "prettierr", which is not a known tool'],
   ])('fails with a config diagnostic for %s', async (_name, output, message) => {
-    const processOutput = vi.fn(async () => [])
+    vi.mocked(runOutputPasses).mockClear()
     // A JavaScript config can hold values the types reject.
     const config = makeConfig({ root: tempRoot(), output: output as unknown as Config['output'] })
 
-    const { result, events } = await build(config, { processOutput })
+    const { result, events } = await build(config)
 
     expect(result.success).toBe(false)
-    expect(processOutput).not.toHaveBeenCalled()
+    expect(runOutputPasses).not.toHaveBeenCalled()
     // A reader of `kubb:run:start` takes `output.path` from its config, so an invalid config never sends one.
     expect(events.map(({ type }) => type)).toStrictEqual(['kubb:diagnostic'])
     expect(result.diagnostics).toMatchObject([
@@ -569,16 +575,16 @@ describe('Kubb#generate', () => {
     expect(result.diagnostics).toStrictEqual([])
   })
 
-  it('reports an adapter crash as KUBB_ADAPTER_FAILED and stops without running processOutput', async () => {
-    const processOutput = vi.fn(async () => [])
+  it('reports an adapter crash as KUBB_ADAPTER_FAILED and stops without running the output passes', async () => {
+    vi.mocked(runOutputPasses).mockClear()
 
-    const { result, events } = await build(makeConfig({ adapter: failingAdapter() }), { processOutput })
+    const { result, events } = await build(makeConfig({ adapter: failingAdapter() }))
 
     expect(result.success).toBe(false)
     expect(ofType({ events, type: 'kubb:diagnostic' }).map(({ data }) => `${data.code} ${data.message}`)).toStrictEqual([
       'KUBB_ADAPTER_FAILED adapter "oas" crashed: boom',
     ])
-    expect(processOutput).not.toHaveBeenCalled()
+    expect(runOutputPasses).not.toHaveBeenCalled()
   })
 })
 

@@ -44,13 +44,11 @@ describe('FileManager', () => {
       expect(manager.files).toHaveLength(1)
       expect(manager.files[0]?.sources).toHaveLength(2)
     })
-  })
 
-  describe('upsert', () => {
     it('takes the banner of the incoming file, so a barrel can clear a plugin banner', () => {
       const manager = new FileManager()
       manager.add(makeFile('/src/index.ts', undefined, { banner: "'use server'" }))
-      manager.upsert(makeFile('/src/index.ts', 'const x = 1', { banner: undefined }))
+      manager.add(makeFile('/src/index.ts', 'const x = 1', { banner: undefined }))
       expect(manager.files[0]?.banner).toBeUndefined()
     })
   })
@@ -290,33 +288,13 @@ describe('FileManager', () => {
   })
 })
 
-describe('FileManager#dispatch', () => {
-  it('links each source without a pointer to the node it was generated from', () => {
-    const fileManager = new FileManager()
-    const file = ast.factory.createFile({
-      baseName: 'pet.ts',
-      path: '/out/pet.ts',
-      sources: [
-        ast.factory.createSource({ name: 'Pet', nodes: [] }),
-        ast.factory.createSource({ name: 'PetStatus', pointer: '#/components/schemas/Pet/properties/status', nodes: [] }),
-      ],
-    })
-
-    fileManager.dispatch({ result: file, pointer: '#/components/schemas/Pet' })
-
-    expect(fileManager.files[0]?.sources.map((source) => source.pointer)).toStrictEqual([
-      '#/components/schemas/Pet',
-      '#/components/schemas/Pet/properties/status',
-    ])
-    expect(file.sources[0]?.pointer).toBeUndefined()
-  })
-
+describe('FileManager#add', () => {
   it('merges the fragments of one file once, when the files are read, and leaves each fragment unchanged', () => {
     const fileManager = new FileManager()
     const fragments = ['a', 'b', 'c'].map((value) => makeFile('index.ts', value))
     const createFile = vi.spyOn(ast.factory, 'createFile')
 
-    for (const fragment of fragments) fileManager.dispatch({ result: [fragment] })
+    for (const fragment of fragments) fileManager.add(fragment)
     expect(createFile).not.toHaveBeenCalled()
 
     const [file] = fileManager.files
@@ -324,6 +302,18 @@ describe('FileManager#dispatch', () => {
     expect(file?.sources.map((source) => source.nodes?.map((node) => ('value' in node ? node.value : '')).join(''))).toStrictEqual(['a', 'b', 'c'])
     expect(fragments.map((fragment) => fragment.sources.length)).toStrictEqual([1, 1, 1])
     createFile.mockRestore()
+  })
+
+  it('merges into a file that was read before, and keeps the last copy and inline', () => {
+    const fileManager = new FileManager()
+    fileManager.add(makeFile('index.ts', 'a', { copy: '/templates/a.ts', inline: true }))
+    expect(fileManager.get('index.ts')?.sources).toHaveLength(1)
+
+    fileManager.add(makeFile('index.ts', 'b'), makeFile('index.ts', 'c', { copy: '/templates/c.ts' }))
+
+    expect(fileManager.files).toHaveLength(1)
+    expect(fileManager.get('index.ts')).toMatchObject({ copy: '/templates/c.ts', inline: true })
+    expect(fileManager.get('index.ts')?.sources).toHaveLength(3)
   })
 
   it('drops an import used only by a duplicate source the file does not keep', () => {
@@ -335,21 +325,26 @@ describe('FileManager#dispatch', () => {
         imports: imports.map((item) => ast.factory.createImport({ names: item.name.map((name) => ({ name })), path: item.path })),
         exports: [],
       })
-    const fragments = [
+    const fileManager = new FileManager()
+
+    fileManager.add(
       fragment('Pet', 'type Pet = A', [{ name: ['A'], path: './a.ts' }]),
       fragment('Pet', 'type Pet = B', [{ name: ['B'], path: './b.ts' }]),
       fragment('Order', 'type Order = string', []),
-    ]
-    const dispatched = new FileManager()
-    const upserted = new FileManager()
+    )
 
-    for (const item of fragments) {
-      dispatched.dispatch({ result: [item] })
-      upserted.upsert(item)
-    }
+    expect(fileManager.files[0]?.imports.map((item) => item.path)).toStrictEqual(['./a.ts'])
+  })
+})
 
-    for (const manager of [dispatched, upserted]) {
-      expect(manager.files[0]?.imports.map((item) => item.path)).toStrictEqual(['./a.ts'])
-    }
+describe('FileManager#replace', () => {
+  it('puts a file in place of what its path holds, at the position of the path', () => {
+    const fileManager = new FileManager()
+    fileManager.add(makeFile('/src/a.ts', 'a'), makeFile('/src/b.ts', 'b'))
+
+    fileManager.replace(makeFile('/src/a.ts', 'rewritten'))
+
+    expect(fileManager.files.map((file) => file.path)).toStrictEqual(['/src/a.ts', '/src/b.ts'])
+    expect(fileManager.get('/src/a.ts')?.sources).toHaveLength(1)
   })
 })
