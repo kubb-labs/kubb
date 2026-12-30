@@ -495,7 +495,12 @@ describe('studio session events', () => {
       await studio('studio:request:end', { request: 'generate', info: '3 plugins, in memory', requestedBy: 'Stijn', success: true })
       await generate((run) => end(run, memoryConfig('petstore'), { errors: [Diagnostics.from(new Error('Broken spec'))] }))
       await studio('studio:request:end', { request: 'generate', info: 'Broken spec', requestedBy: 'Ana', success: false })
-      await studio('studio:request:end', { request: 'saveConfig', info: 'applied 1/1 edits to kubb.config.ts', requestedBy: 'Stijn Van Hulle-Peeters', success: true })
+      await studio('studio:request:end', {
+        request: 'saveConfig',
+        info: 'applied 1/1 edits to kubb.config.ts',
+        requestedBy: 'Stijn Van Hulle-Peeters',
+        success: true,
+      })
     })
     vi.useRealTimers()
 

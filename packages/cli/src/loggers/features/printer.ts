@@ -2,7 +2,7 @@ import { relative, resolve } from 'node:path'
 import process from 'node:process'
 import { styleText } from 'node:util'
 import { getInputPath, read } from '@internals/utils'
-import type { Adapter, Config, Diagnostic, DiagnosticFormatOptions, KubbEvent, ProblemDiagnostic } from '@kubb/core'
+import type { Adapter, Config, Diagnostic, DiagnosticFormatOptions, FinishedCommand, KubbEvent, ProblemDiagnostic } from '@kubb/core'
 import { Diagnostics, getEventSource, getInputKind } from '@kubb/core'
 import { logLevel as logLevelMap } from '@internals/shared'
 import { pluralize } from '../../ui/text.ts'
@@ -19,6 +19,8 @@ export type PrinterState = {
   problems: Array<ProblemDiagnostic>
   /** Warnings held back in plain output, printed after the summary. */
   notes: Array<string>
+  /** What a failed command wrote, held back in plain output and printed after the notes. */
+  commandOutput: Array<string>
   /** Every problem of the running config, for the closing verdict. */
   diagnostics: Array<ProblemDiagnostic>
   /** A local-file input, which a located diagnostic points into; `load` parses it once, on the first such diagnostic. */
@@ -36,9 +38,21 @@ function toUnknownProblem(error: Error): ProblemDiagnostic {
   return { code: Diagnostics.code.unknown, severity: 'error', message, help, cause: error }
 }
 
+/** A failed command's own output, under the command it came from, without the blank lines at either end. */
+function failedOutputLines({ command, name, args, ...result }: FinishedCommand): Array<string> {
+  if (result.success) return []
+  const output = [result.stdout, result.stderr]
+    .filter(Boolean)
+    .join('\n')
+    .replace(/^\s*\n/, '')
+    .trimEnd()
+
+  return output ? [`output of \`${name ?? [command, ...args].join(' ')}\`:`, ...output.split('\n').map((line) => `  ${line}`)] : []
+}
+
 /** Warnings, errors and diagnostics: printed as they come, or held until the build ends, by plugin for a person and in the summary for plain output. */
 export class Printer {
-  readonly state: PrinterState = { holding: false, problems: [], notes: [], diagnostics: [], spec: undefined }
+  readonly state: PrinterState = { holding: false, problems: [], notes: [], commandOutput: [], diagnostics: [], spec: undefined }
   readonly #ctx: LoggerContext
   readonly #spinner: Spinner
   readonly #formatOptions: DiagnosticFormatOptions
@@ -61,6 +75,18 @@ export class Printer {
     if (event.type === 'kubb:message' && event.data.level === 'error') this.#fail(getEventSource(event) ?? new Error(event.data.message))
     const diagnostic = event.type === 'kubb:diagnostic' && getEventSource(event)
     if (diagnostic) await this.#report(diagnostic)
+    const command = event.type === 'kubb:action:end' && getEventSource(event)
+    if (command) this.#holdOutput(command)
+  }
+
+  // Silent output prints it at once. The rich view shows it under the command's step.
+  #holdOutput(command: FinishedCommand): void {
+    const { silent, human } = this.#ctx
+    if (silent && !command.success) {
+      if (command.stdout) console.log(command.stdout)
+      if (command.stderr) console.error(command.stderr)
+    }
+    if (!silent && !human) this.state.commandOutput.push(...failedOutputLines(command))
   }
 
   #warn({ message, info }: { message: string; info?: string }): void {
@@ -202,10 +228,11 @@ export class Printer {
     Object.assign(this.state, { holding: false, problems: [] })
   }
 
-  /** Prints the warnings held back for plain output as one block. */
+  /** Prints what the plain summary leaves out, after its verdict: the warnings, then a failed command's own output. */
   flushNotes(): void {
-    const notes = this.state.notes.splice(0)
-    if (notes.length) this.#ctx.writer.warn(notes.join('\n'))
+    const { notes, commandOutput } = this.state
+    if (notes.length) this.#ctx.writer.warn(notes.splice(0).join('\n'))
+    if (commandOutput.length) this.#ctx.writer.raw(commandOutput.splice(0))
   }
 
   /** `✖ Failed  1 error · 1 warning  in plugin-ts` once the build ended, or `✗ Generation failed` for a run that stopped early. */
@@ -220,7 +247,7 @@ export class Printer {
   }
 
   reset(): void {
-    Object.assign(this.state, { holding: false, problems: [], notes: [], diagnostics: [], spec: undefined })
+    Object.assign(this.state, { holding: false, problems: [], notes: [], commandOutput: [], diagnostics: [], spec: undefined })
   }
 }
 

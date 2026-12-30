@@ -37,16 +37,14 @@ class TimelineView {
   push(event: KubbEvent): void {
     if (this.#ctx.silent || !this.#ctx.human) return
     // The timeline starts over with a new generation, and the terminal prints its steps from the first one.
-    if (event.type === 'kubb:start') this.reset()
+    if (event.type === 'kubb:start') {
+      this.#printedCount = 0
+      this.#nodes = undefined
+    }
     if (event.type === 'kubb:step:progress' && event.data.nodes) this.#nodes = event.data.nodes
     this.#timeline.push(event)
-    // The generation feature opens the config's group first, then starts the spinner on the parse step.
+    // The summary opens the config's group first, then starts the spinner on the parse step.
     if (event.type !== 'kubb:start') this.#redraw()
-  }
-
-  reset(): void {
-    this.#printedCount = 0
-    this.#nodes = undefined
   }
 
   // Prints each step that ended since the last draw, then shows the one that runs on the spinner.

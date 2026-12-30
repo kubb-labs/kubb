@@ -1,6 +1,7 @@
 import { resolve } from 'node:path'
+import { styleText } from 'node:util'
 import { getInputPath, memo } from '@internals/utils'
-import type { Config, Diagnostic, Hookable, KubbHooks } from '@kubb/core'
+import { type Config, type Diagnostic, getEventSource, type Hookable, type KubbHooks } from '@kubb/core'
 import type { RunnerEvent } from '@kubb/studio'
 import {
   type ChangeTally,
@@ -16,12 +17,10 @@ import {
   type Versions,
 } from '@internals/shared'
 import { writer as defaultWriter } from '../ui/log.ts'
-import { type CommandOutput, createCommandOutput } from './features/commandOutput.ts'
 import { createLoggerContext, type LoggerContext } from './features/context.ts'
-import { createGeneration, type Generation } from './features/generation.ts'
 import { createPrinter, type Printer } from './features/printer.ts'
 import { createSession, type Session } from './features/session.ts'
-import { createSpinner } from './features/spinner.ts'
+import { createSpinner, type Spinner } from './features/spinner.ts'
 import { createTimelineView, type TimelineView } from './features/timelineView.ts'
 import { locateDiagnostics } from './specFrame.ts'
 import { readVersions } from './versions.ts'
@@ -69,33 +68,32 @@ function withChanges({
 }
 
 /**
- * Draws a run's events with a {@link LoggerWriter}. Each feature handles one concern. The rich writer gets one group
- * per config and one step per step of the run, worded by the timeline that Kubb Studio shows too. Both get the
- * summary, the plain one only that.
+ * Draws a run's events with a {@link LoggerWriter}. The rich writer gets one group per config and one step per step of
+ * the run, worded by the timeline that Kubb Studio shows too. Both get the summary, the plain one only that.
  */
 class Summary {
   readonly #ctx: LoggerContext
+  readonly #spinner: Spinner
   readonly #timelineView: TimelineView
-  readonly #commandOutput: CommandOutput
   readonly #printer: Printer
   readonly #session: Session
-  readonly #generation: Generation
   readonly #tracker: FileChangeTracker
   // A check writes nothing to the output either.
   readonly #writesNothing: boolean
   readonly #outputCheck: SummaryOptions['outputCheck']
   // An array config often shares one root, so its `node_modules` is read once.
   readonly #versions: Map<string, Promise<Versions | undefined>> = memo.create()
+  // The running config's name, for the plain verdict of a config that ends without a summary.
+  #name = ''
 
   constructor({ hooks, logLevel, writer = defaultWriter(), dryRun = false, outputCheck, lockfile = true }: SummaryOptions) {
     const ctx = createLoggerContext({ writer, logLevel })
     const spinner = createSpinner(ctx)
     this.#ctx = ctx
+    this.#spinner = spinner
     this.#timelineView = createTimelineView({ ctx, spinner })
-    this.#commandOutput = createCommandOutput(ctx)
     this.#printer = createPrinter({ ctx, spinner })
     this.#session = createSession({ ctx, spinner })
-    this.#generation = createGeneration({ ctx, spinner, timelineView: this.#timelineView, commandOutput: this.#commandOutput, printer: this.#printer })
     this.#writesNothing = dryRun || Boolean(outputCheck)
     this.#outputCheck = outputCheck
     // A check compares the output itself, so the tracker only collects the paths it generated.
@@ -105,23 +103,24 @@ class Summary {
   /** Draws one event, and prints the summary of the config that a `kubb:result` ends. */
   async push(event: RunnerEvent): Promise<void> {
     if (!('run' in event)) {
-      // A Studio command can install a plugin, so the next run reads the versions again.
+      // A Studio request can install a plugin, so the next run reads the versions again.
       if (event.type === 'studio:request:end') this.#versions.clear()
       this.#session.push(event)
       return
     }
-    const result = toGenerationResult(event)
     // A run of a Studio session is one line, which the session draws.
     const drawsRun = !this.#ctx.session
     const ends = event.type === 'kubb:result'
     if (drawsRun && !ends) this.#timelineView.push(event)
-    this.#commandOutput.push(event)
     await this.#printer.push(event)
     this.#session.pushRun(event)
-    if (drawsRun) await this.#generation.push(event)
-    if (result) await this.#print(result)
+    if (!drawsRun) return
+
+    if (event.type === 'kubb:start') await this.#start(getEventSource(event))
+    if (!ends) return
+    await this.#end(toGenerationResult(event))
     // A step that never ended closes with the result, under the summary.
-    if (drawsRun && ends) this.#timelineView.push(event)
+    this.#timelineView.push(event)
   }
 
   /** Whether a config started and its summary did not print yet. */
@@ -129,32 +128,85 @@ class Summary {
     return this.#ctx.groupOpen
   }
 
-  /** Ends what is still open, such as the group of a config that threw or the spinner of a Studio session. */
-  close(): Promise<void> {
-    return this.#generation.close()
+  /**
+   * Ends what is still open, such as the spinner of a Studio session. A config that threw before its end has no
+   * summary, so the problems it held print before its group closes. Plain output leads with the verdict, so there they
+   * go under a failed headline.
+   */
+  async close(): Promise<void> {
+    await this.#printer.flush(['✗ kubb generate failed', ...(this.#name ? [`config: ${this.#name}`] : [])])
+    this.#printer.flushNotes()
+    this.#closeGroup(styleText('red', '✗ Generation failed'))
+    this.#spinner.stop()
+    this.#printer.reset()
   }
 
-  async #print({ config, ...recorded }: GenerationResult): Promise<void> {
+  async #start(config: Config | undefined): Promise<void> {
+    const { writer, silent, human, text } = this.#ctx
+    await this.close()
+    if (!config) return
+    this.#name = config.name ?? ''
+    this.#printer.setSpec(config)
+    if (silent) return
+
+    const input = getInputPath(config)
+    if (human) writer.group(text([styleText('bold', config.name ?? 'kubb'), input ? styleText('dim', input) : undefined].filter(Boolean).join(' ')))
+    this.#ctx.groupOpen = true
+    this.#printer.state.holding = true
+    this.#spinner.start('Parsing spec')
+  }
+
+  async #end(result: GenerationResult | undefined): Promise<void> {
+    this.#spinner.stop()
+    // The plain summary lists the problems itself, so they wait for it. A summary that never renders leaves them to
+    // the next flush.
+    if (this.#ctx.human) await this.#printer.flush()
+    if (result) await this.#print(result)
+  }
+
+  #closeGroup(title: string): void {
+    const { groupOpen, human, writer } = this.#ctx
+    if (!groupOpen) return
+    this.#ctx.groupOpen = false
+    this.#spinner.stop()
+    if (human) writer.groupEnd(title)
+  }
+
+  async #print({ config, ...generated }: GenerationResult): Promise<void> {
+    const { human, logLevel } = this.#ctx
     const outputCheck = this.#outputCheck
     const generation = this.#tracker.take(config)
-    // The plain summary prints where a problem sits in the spec and the installed versions. The printer draws the code
-    // frame of the human one.
-    const locates = !this.#ctx.human
     const result: GenerationResult = {
-      ...recorded,
+      ...generated,
       // A check reports on the config the user wrote, not on the copy prepared to write nothing.
       config: outputCheck?.original(config) ?? config,
-      diagnosticPositions: locates ? await locate({ config, diagnostics: recorded.diagnostics }) : undefined,
+      // The plain summary prints where a problem sits in the spec and the installed versions. The printer draws the
+      // code frame of the human one.
+      diagnosticPositions: human ? undefined : await locate({ config, diagnostics: generated.diagnostics }),
       // A failed read leaves the versions out rather than failing the summary.
-      versions: locates ? await this.#readVersions(resolve(config.root ?? '.')) : undefined,
+      versions: human ? undefined : await this.#readVersions(resolve(config.root ?? '.')),
       dryRun: this.#writesNothing,
     }
     const counted = generation && result.status !== 'failed' ? await this.#countChanges({ config, generation }) : undefined
+    // A check builds in memory, so its group says so instead of claiming the generation succeeded before the verdict.
+    const passedTitle = config.output.write === false ? '✓ Built in memory' : '✓ Generation succeeded'
     printSummary(withChanges({ result, counted }), {
-      logLevel: this.#ctx.logLevel as PrintSummaryOptions['logLevel'],
-      render: this.#generation.renderSummary,
-      audience: this.#ctx.human ? 'human' : 'agent',
+      logLevel: logLevel as PrintSummaryOptions['logLevel'],
+      render: (lines, { status }) =>
+        this.#draw({ lines, title: status === 'failed' ? styleText('red', this.#printer.failedTitle()) : styleText('green', passedTitle) }),
+      audience: human ? 'human' : 'agent',
     })
+  }
+
+  // Closes the config's group on `title` and draws its summary.
+  #draw({ lines, title }: { lines: ReadonlyArray<string>; title: string }): void {
+    const { groupOpen, human, writer } = this.#ctx
+    if (!groupOpen) return
+    this.#closeGroup(title)
+    writer.diagnostic([...lines])
+    if (human) return
+    this.#printer.release()
+    this.#printer.flushNotes()
   }
 
   #readVersions(root: string): Promise<Versions | undefined> {
