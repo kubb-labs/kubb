@@ -12,7 +12,7 @@ import type { Summary } from '../../ui/summary.ts'
 import { fetchRegistryIndex, inDependencyOrder } from '../../utils/registry.ts'
 import { confirmEntry, failedEdit, forEachId, pickExtensions, toRegistryIds } from '../extensionCommand.ts'
 import type { StepOptions, StepResult } from '../extensionCommand.ts'
-import { createInstaller } from '../../packageManager/installer.ts'
+import { Installer } from '../../packageManager/installer.ts'
 import { createPackageManager } from '../../packageManager/packageManager.ts'
 
 export type RemoveOptions = {
@@ -185,7 +185,7 @@ async function applyRemove({
     if (reason !== undefined) return fail({ summary, title: `Could not edit ${configName}`, lines: [`  ${reason}`] })
     logStep(`${manifest.export}() removed from ${configName}`)
   }
-  const installer = createInstaller({ packageManager: await createPackageManager({ cwd }) })
+  const installer = new Installer({ packageManager: await createPackageManager({ cwd }) })
   if (uninstalls) await installer.uninstall({ packages: [artifact.package], names: artifact.package })
 
   summary(`${kind} removed`, 'success', [

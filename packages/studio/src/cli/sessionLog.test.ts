@@ -6,7 +6,7 @@ import { usePlainOutput } from '@internals/shared/mocks'
 import { type Config, createRun, type Diagnostic, Diagnostics, Hookable, type KubbHooks, type Run } from '@kubb/core'
 import { describe, expect, it, vi } from 'vitest'
 import type { StudioEvent, StudioEventPayloads } from '../runnerEvents.ts'
-import { createSessionLog } from './sessionLog.ts'
+import { SessionLog } from './sessionLog.ts'
 
 type Session = {
   /** Sends one event of the connection. */
@@ -31,7 +31,7 @@ async function render(send: (session: Session) => Promise<void>, level: number =
   using _output = usePlainOutput()
   const lines: Array<string> = []
   using _log = vi.spyOn(console, 'log').mockImplementation((line) => void lines.push(String(line)))
-  const log = createSessionLog({ hooks: new Hookable<KubbHooks>(), logLevel: level, version: '6.0.0' })
+  const log = new SessionLog({ hooks: new Hookable<KubbHooks>(), logLevel: level, version: '6.0.0' })
 
   await send({
     studio: (type, data) => log.push({ type, data, timestamp: 0 } as StudioEvent),
@@ -52,7 +52,7 @@ const connected: StudioEventPayloads['studio:connected'] = {
   runner: { slug: 'brave-otter' },
 }
 
-describe('createSessionLog', () => {
+describe('SessionLog', () => {
   it('reports the connection, a command, a retry, a refused permission, and a takeover, in order', async () => {
     vi.useFakeTimers({ now: new Date(2026, 0, 1, 14, 5, 2) })
     const lines = await render(async ({ studio }) => {

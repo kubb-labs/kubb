@@ -34,7 +34,7 @@ import { clearCredentials, type Credentials, getCredentialsPath, getMachineId, r
 import { loadBuild } from './loadBuild.ts'
 import { CTRL_C, createKeyListener } from './keys.ts'
 import { formatPermissionSummary, resolvePermissions } from './permissions.ts'
-import { createSessionLog } from './sessionLog.ts'
+import { SessionLog } from './sessionLog.ts'
 
 export type StudioOptions = {
   /**
@@ -390,7 +390,7 @@ export async function connect(
     // The background worker writes to a log file, so it gets the plain logger rather than the
     // animated one. The logger covers the connection and each generation run.
     const hooks = new Hookable<KubbHooks>()
-    const log = createSessionLog({
+    const log = new SessionLog({
       hooks,
       version: options.version,
       logLevel: logLevelMap[options.logLevel ?? 'info'],

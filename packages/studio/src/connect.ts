@@ -15,7 +15,7 @@ import './studioDiagnostics.ts'
 import { type ExtensionCommandContext, installExtension, readInstalledExtensions, removeExtension, updateExtensions } from './extensions.ts'
 import { type BuildModule, runBuild } from './buildRun.ts'
 import { type GenerationMode, GenerationRunTarget, runGeneration } from './generationRun.ts'
-import { createGenerationStore, type GenerationStore, listDisk, resolveGenerationLimits } from './generations.ts'
+import { GenerationStore, listDisk, resolveGenerationLimits } from './generations.ts'
 import {
   SOCKET_PATH,
   type RunnerApi,
@@ -54,7 +54,7 @@ import {
   type UpdateExtensionsInput,
   type UpdateExtensionsResult,
 } from './protocol.ts'
-import { createRunnerEvents, type RunnerConnection, type RunnerEvents, type StudioEventPayloads } from './runnerEvents.ts'
+import { type RunnerConnection, RunnerEvents, type StudioEventPayloads } from './runnerEvents.ts'
 import { runTool } from './runTool.ts'
 import { isStudioConfigPatch } from './resolveConfig.ts'
 import { createWebSocketRpc, type OpenRpc, type Session } from './session.ts'
@@ -225,7 +225,7 @@ class Runner extends RpcTarget implements RunnerApi {
 
   // Kept in the project cache, so a generation survives a reconnect.
   get #generations(): GenerationStore {
-    this.#store ??= createGenerationStore({
+    this.#store ??= new GenerationStore({
       storage: cacheStorage({ root: this.#options.root }),
       maxCount: this.#limits.maxCount,
       maxMb: this.#limits.maxMb,
@@ -668,7 +668,7 @@ async function keepConnected({ options, events, openRpc }: ConnectionOptions): P
 
 // Starts `serve` and hands its events to the host, which end when it does.
 function openConnection(serve: (events: RunnerEvents) => Promise<void>): RunnerConnection {
-  const events = createRunnerEvents()
+  const events = new RunnerEvents()
   const closed = serve(events).finally(() => events.close())
   // A host can read `events` to the end before it awaits `closed`.
   closed.catch(() => {})

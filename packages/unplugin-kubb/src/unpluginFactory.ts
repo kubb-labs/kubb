@@ -77,7 +77,7 @@ export const unpluginFactory: UnpluginFactory<UnpluginKubbOptions | undefined, t
     if (!failed) return
 
     const failedCount = Diagnostics.failedPlugins(failed).length
-    const firstError = failed.filter(Diagnostics.isProblem).find((diagnostic) => diagnostic.severity === 'error')
+    const firstError = Diagnostics.errors(failed)[0]
     throw fail(firstError, failedCount > 0 ? `Build Error with ${failedCount} failed plugins` : (firstError?.message ?? 'Build failed'))
   }
 

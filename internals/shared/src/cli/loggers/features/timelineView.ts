@@ -20,7 +20,7 @@ export type TimelineViewOptions = { ctx: LoggerContext; spinner: Spinner }
  * Draws the run as the steps Kubb Studio shows too. The spinner shows the step that runs, and a step prints its heading
  * and lines once it ends, both from the shared {@link Timeline}. Only the rich view draws steps.
  */
-class TimelineView {
+export class TimelineView {
   readonly #ctx: LoggerContext
   readonly #spinner: Spinner
   readonly #timeline: Timeline = createTimeline()
@@ -92,15 +92,9 @@ class TimelineView {
   }
 }
 
-export type { TimelineView }
-
 // `Parsed spec  Pet Store · 6 schemas · 7 operations · 44ms`, with all but the label dimmed.
 function formatHeading({ label, detail, duration }: Step): string {
   const suffix = [detail, duration === undefined ? undefined : formatMs(duration)].filter(Boolean).join(' · ')
 
   return suffix ? `${label}  ${styleText('dim', suffix)}` : label
-}
-
-export function createTimelineView(options: TimelineViewOptions): TimelineView {
-  return new TimelineView(options)
 }

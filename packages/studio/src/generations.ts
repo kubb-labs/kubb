@@ -7,7 +7,7 @@ import { generationFailure, hashOf } from '@internals/shared'
 import type { InputNode } from '@kubb/ast'
 import { type Config, getInputKind, type GitInputOptions, Hookable, Kubb, type KubbHooks, type Run } from '@kubb/core'
 import type { CacheStorage } from './cacheStorage.ts'
-import { createCodeIndexer } from './codeIndex.ts'
+import { CodeIndexer } from './codeIndex.ts'
 import { type CodeIndex, type FilePage, type ReadFilesResult } from './protocol.ts'
 
 const READ_CONCURRENCY = 50
@@ -99,7 +99,7 @@ export async function generate({
   const rewritten = Boolean(output.format || output.lint || output.postGenerate?.length)
   const buildHooks = hooks ?? new Hookable<KubbHooks>()
   const indexer = codeIndex
-    ? createCodeIndexer({ hooks: buildHooks, placeDeclarations: !rewritten, relativePath: (root, filePath) => relativeStoragePath({ root, filePath }) })
+    ? new CodeIndexer({ hooks: buildHooks, placeDeclarations: !rewritten, relativePath: (root, filePath) => relativeStoragePath({ root, filePath }) })
     : undefined
   // With `only`, exactly one result is yielded.
   const result = (
@@ -207,7 +207,7 @@ function parseIndex(stored: string | null): { kept: Array<KeptGeneration>; stale
  *
  * @example
  * ```ts
- * const store = createGenerationStore({ storage: cacheStorage({ root }), maxCount: 8, maxMb: 100 })
+ * const store = new GenerationStore({ storage: cacheStorage({ root }), maxCount: 8, maxMb: 100 })
  * ```
  */
 export class GenerationStore {
@@ -408,8 +408,4 @@ export class GenerationStore {
     })
     return limit === undefined ? { files } : { files, pages }
   }
-}
-
-export function createGenerationStore(options: GenerationStoreOptions): GenerationStore {
-  return new GenerationStore(options)
 }

@@ -20,7 +20,7 @@ type EventData<TType extends RunnerEvent['type']> = (RunnerEvent & { type: TType
  * A `kubb studio` session. Its events arrive in between the events of its generations, so it draws the connection and one
  * run line per command around the summary of `kubb generate`.
  */
-class SessionLog {
+export class SessionLog {
   readonly #summary: Summary
   readonly #ctx: LoggerContext
   readonly #spinner: Spinner
@@ -136,8 +136,4 @@ class SessionLog {
     this.#ctx.writer.info(formatRunLine({ request, requestedBy, result }))
     this.#spinner.start('Ready for runs')
   }
-}
-
-export function createSessionLog(options: SummaryOptions): SessionLog {
-  return new SessionLog(options)
 }

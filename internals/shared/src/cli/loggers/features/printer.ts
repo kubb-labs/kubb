@@ -199,7 +199,3 @@ export class Printer {
     Object.assign(this.state, { holding: false, problems: [], notes: [], commandOutput: [], diagnostics: [], spec: undefined })
   }
 }
-
-export function createPrinter(options: PrinterOptions): Printer {
-  return new Printer(options)
-}

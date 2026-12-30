@@ -119,7 +119,3 @@ export class FileChangeTracker {
     return (run.changes ??= compareWritten(run))
   }
 }
-
-export function createFileChangeTracker(hooks: Hookable<KubbHooks>): FileChangeTracker {
-  return new FileChangeTracker(hooks)
-}

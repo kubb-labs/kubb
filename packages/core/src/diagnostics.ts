@@ -383,6 +383,13 @@ export class Diagnostics {
   }
 
   /**
+   * The problems that fail a build: every `problem` diagnostic with the `error` severity, in the order they were reported.
+   */
+  static errors(diagnostics: ReadonlyArray<Diagnostic>): Array<ProblemDiagnostic> {
+    return diagnostics.filter(Diagnostics.isProblem).filter((diagnostic) => diagnostic.severity === 'error')
+  }
+
+  /**
    * Names of the plugins that failed, deduped, derived from the error diagnostics
    * that carry a `plugin`.
    */

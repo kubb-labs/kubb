@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import path from 'node:path'
 import { stripVTControlCharacters } from 'node:util'
-import { createEventQueue, createRootPattern, isRecord, redactUrls } from '@internals/utils'
+import { createRootPattern, EventQueue, isRecord, redactUrls } from '@internals/utils'
 import type { Diagnostic, ProblemDiagnostic } from './diagnostics.ts'
 import { eventName, isLossy, type KubbEvent, type KubbEventInput } from './kubbEvents.ts'
 import type { FinishedCommand } from './output/runCommand.ts'
@@ -35,7 +35,7 @@ export type RunOptions = {
 
 class Run {
   readonly id: string
-  readonly #queue = createEventQueue<KubbEvent>({ isLossy })
+  readonly #queue = new EventQueue<KubbEvent>({ isLossy })
   readonly #controller = new AbortController()
   #rootPattern: RegExp | undefined
 

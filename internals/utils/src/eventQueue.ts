@@ -8,7 +8,19 @@ export type EventQueueOptions<TItem> = {
   isLossy: (item: TItem) => boolean
 }
 
-class EventQueue<TItem> {
+/**
+ * A queue of at most 1,024 items between a sender that never waits and one reader. The last 64 places are kept
+ * for items that `isLossy` refuses to drop. An item that finds the queue full fails the stream, never the sender.
+ *
+ * @example
+ * ```ts
+ * const queue = new EventQueue<string>({ isLossy: (line) => !line })
+ * queue.push('first')
+ * queue.close()
+ * for await (const line of queue.stream) console.log(line)
+ * ```
+ */
+export class EventQueue<TItem> {
   /**
    * The queued items, for one reader. It ends once `close` is called and the queue is read.
    */
@@ -57,22 +69,4 @@ class EventQueue<TItem> {
     this.#closed = true
     this.#controller.error(error)
   }
-}
-
-export type { EventQueue }
-
-/**
- * Creates a queue of at most 1,024 items between a sender that never waits and one reader. The last 64 places are kept
- * for items that `isLossy` refuses to drop. An item that finds the queue full fails the stream, never the sender.
- *
- * @example
- * ```ts
- * const queue = createEventQueue<string>({ isLossy: (line) => !line })
- * queue.push('first')
- * queue.close()
- * for await (const line of queue.stream) console.log(line)
- * ```
- */
-export function createEventQueue<TItem>(options: EventQueueOptions<TItem>): EventQueue<TItem> {
-  return new EventQueue(options)
 }

@@ -17,7 +17,7 @@ import {
   toRegistryId,
   toShortId,
 } from '../../utils/registry.ts'
-import { createInstaller } from '../../packageManager/installer.ts'
+import { Installer } from '../../packageManager/installer.ts'
 import { createPackageManager } from '../../packageManager/packageManager.ts'
 import { installRuntimeDependencies, missingRuntimeDependencies, toRuntimeSpecs } from '../runtimeDependencies.ts'
 
@@ -158,7 +158,7 @@ export async function run({ ids, dryRun, yes }: UpdateOptions): Promise<void> {
       return
     }
 
-    const installer = createInstaller({ packageManager: await createPackageManager({ cwd }) })
+    const installer = new Installer({ packageManager: await createPackageManager({ cwd }) })
     const names = selected.map(({ artifact }) => artifact.package).join(', ')
     await installer.install({ packages: selected.map(({ artifact }) => installSpec(artifact)), names })
     installedPackages.push(...selected.map((entry) => entry.artifact.package))

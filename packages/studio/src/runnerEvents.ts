@@ -1,4 +1,4 @@
-import { createEventQueue } from '@internals/utils'
+import { EventQueue } from '@internals/utils'
 import { isLossy, type KubbEvent, registerEventNames, type Run } from '@kubb/core'
 import type { RunnerPermission } from './protocol.ts'
 
@@ -78,8 +78,20 @@ export type RunnerEvent = KubbEvent | StudioEvent
  */
 export type RunnerConnection = { events: AsyncIterable<RunnerEvent>; closed: Promise<void> }
 
-class RunnerEvents {
-  readonly #queue = createEventQueue<RunnerEvent>({ isLossy: (event) => 'run' in event && isLossy(event) })
+/**
+ * The events of one connection, for its host. A host that never reads them costs no more than one full queue.
+ *
+ * @example
+ * ```ts
+ * import { eventName } from '@kubb/core'
+ *
+ * const events = new RunnerEvents()
+ * events.emit(eventName.studioDisconnected, { code: 1006, reason: '', retryDelayMs: 500 })
+ * const stream = events.relay({ run, result })
+ * ```
+ */
+export class RunnerEvents {
+  readonly #queue = new EventQueue<RunnerEvent>({ isLossy: (event) => 'run' in event && isLossy(event) })
 
   get stream(): ReadableStream<RunnerEvent> {
     return this.#queue.stream
@@ -96,7 +108,7 @@ class RunnerEvents {
    * other or the build down. The stream rejects when `result` does, and ends at once when the run is canceled.
    */
   relay({ run, result }: { run: Run; result: Promise<unknown> }): ReadableStream<KubbEvent> {
-    const studio = createEventQueue<KubbEvent>({ isLossy })
+    const studio = new EventQueue<KubbEvent>({ isLossy })
     const relayed = async () => {
       for await (const event of run.events) {
         studio.push(event)
@@ -116,22 +128,4 @@ class RunnerEvents {
   close(): void {
     this.#queue.close()
   }
-}
-
-export type { RunnerEvents }
-
-/**
- * The events of one connection, for its host. A host that never reads them costs no more than one full queue.
- *
- * @example
- * ```ts
- * import { eventName } from '@kubb/core'
- *
- * const events = createRunnerEvents()
- * events.emit(eventName.studioDisconnected, { code: 1006, reason: '', retryDelayMs: 500 })
- * const stream = events.relay({ run, result })
- * ```
- */
-export function createRunnerEvents(): RunnerEvents {
-  return new RunnerEvents()
 }

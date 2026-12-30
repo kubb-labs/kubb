@@ -2,15 +2,15 @@ import { resolve } from 'node:path'
 import { styleText } from 'node:util'
 import { getInputPath, memo, redactUrl } from '@internals/utils'
 import { type Config, type Diagnostic, eventName, getEventSource, type Hookable, type KubbEvent, type KubbHooks } from '@kubb/core'
-import { createFileChangeTracker, type FileChangeTracker, type OutputChanges } from '../../fileChanges.ts'
+import { FileChangeTracker, type OutputChanges } from '../../fileChanges.ts'
 import { toGenerationResult } from '../../generationResult.ts'
 import { printSummary, type PrintSummaryOptions } from '../../summary/printSummary.ts'
 import { type GenerationResult, logLevel as logLevelMap, type Versions } from '../../summary/result.ts'
 import { writer as defaultWriter } from '../ui/log.ts'
 import { createLoggerContext, type LoggerContext } from './features/context.ts'
-import { createPrinter, type Printer } from './features/printer.ts'
-import { createSpinner, type Spinner } from './features/spinner.ts'
-import { createTimelineView, type TimelineView } from './features/timelineView.ts'
+import { Printer } from './features/printer.ts'
+import { Spinner } from './features/spinner.ts'
+import { TimelineView } from './features/timelineView.ts'
 import { locateDiagnostics } from './specFrame.ts'
 import { readVersions } from './versions.ts'
 import type { LoggerWriter } from './types.ts'
@@ -62,13 +62,13 @@ class Summary {
 
   constructor({ hooks, logLevel, writer = defaultWriter(), version }: SummaryOptions) {
     const ctx = createLoggerContext({ writer, logLevel })
-    const spinner = createSpinner(ctx)
+    const spinner = new Spinner(ctx)
     this.ctx = ctx
     this.spinner = spinner
-    this.#timelineView = createTimelineView({ ctx, spinner })
-    this.#printer = createPrinter({ ctx, spinner })
+    this.#timelineView = new TimelineView({ ctx, spinner })
+    this.#printer = new Printer({ ctx, spinner })
     this.#version = version
-    this.#tracker = logLevel > logLevelMap.silent ? createFileChangeTracker(hooks) : undefined
+    this.#tracker = logLevel > logLevelMap.silent ? new FileChangeTracker(hooks) : undefined
   }
 
   /** Draws one event, and prints the summary of the config that a `kubb:run:done` ends. */

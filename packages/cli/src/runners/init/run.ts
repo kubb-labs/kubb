@@ -8,7 +8,7 @@ import { exitCodeOf, isInteractiveRun, logBlock, logError, logIntro, logOutro, l
 import { exists, formatMs, getElapsedMs, pluralize, write } from '@internals/utils'
 import { createKubb, Diagnostics, readInstalledPackages, type RegistryEntry } from '@kubb/core'
 import { fetchRegistryIndex, incompatibility, installSpec } from '../../utils/registry.ts'
-import { createInstaller } from '../../packageManager/installer.ts'
+import { Installer } from '../../packageManager/installer.ts'
 import { createPackageManager, type PackageManager } from '../../packageManager/packageManager.ts'
 import { installRuntimeDependencies, missingRuntimeDependencies, toRuntimeSpecs } from '../runtimeDependencies.ts'
 import { addGenerateScript, findSpecFiles, generateScript, isHttpUrl, missingPluginDependencies, readSpecInfo, resolvePlugins } from './utils.ts'
@@ -79,7 +79,7 @@ async function firstRun(configPath: string): Promise<number> {
   for (const config of configs) {
     const result = await createKubb(config).generate({ throwOnError: false })
     if (!result.success) {
-      const errors = result.diagnostics.filter(Diagnostics.isProblem).filter((diagnostic) => diagnostic.severity === 'error')
+      const errors = Diagnostics.errors(result.diagnostics)
       // Keep the first error's code so the failure reports and groups like a `kubb generate` failure.
       throw new Diagnostics.Error({
         code: errors[0]?.code ?? Diagnostics.code.unknown,
@@ -284,7 +284,7 @@ export async function run({ yes, input: inputFlag, output: outputFlag, plugins: 
     // Install `kubb` at the running CLI's version and each plugin at the version the registry pins
     const packagesToInstall = [`${KUBB_PACKAGE_NAME}@${version}`, ...choices.plugins.map((entry) => installSpec(entry.artifact))]
     const packageNames = [KUBB_PACKAGE_NAME, ...choices.plugins.map((entry) => entry.artifact.package)]
-    const installer = createInstaller({ packageManager, dryRun, plain: yes })
+    const installer = new Installer({ packageManager, dryRun, plain: yes })
     await installer.install({ packages: packagesToInstall, names: yes ? packageNames.join(' ') : pluralize(packagesToInstall.length, 'package') })
     const runtimeLibraries = runtime ?? runtimeOf(choices.plugins)
     const runtimeFailed = !(await installRuntimeDependencies({

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createInstaller } from './installer.ts'
+import { Installer } from './installer.ts'
 import type { PackageManager } from './packageManager.ts'
 
 afterEach(() => {
@@ -13,7 +13,7 @@ function fakePackageManager(install: PackageManager['install']): PackageManager 
 describe('Installer.install', () => {
   it('prints one line for a plain install that succeeded', async () => {
     using log = vi.spyOn(console, 'log').mockImplementation(() => {})
-    const installer = createInstaller({
+    const installer = new Installer({
       packageManager: fakePackageManager(async ({ onLine }) => onLine?.('Done')),
       plain: true,
     })
@@ -26,7 +26,7 @@ describe('Installer.install', () => {
   it('rethrows the error of a failed install', async () => {
     vi.spyOn(console, 'log').mockImplementation(() => {})
     vi.spyOn(console, 'error').mockImplementation(() => {})
-    const installer = createInstaller({
+    const installer = new Installer({
       packageManager: fakePackageManager(async () => {
         throw new Error('\u001B[31mERR_PNPM_FETCH_404\u001B[39m')
       }),

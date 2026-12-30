@@ -9,7 +9,7 @@ export const hashOf = (content: string) => hash('sha1', content).slice(0, 16)
  * keeps its own diagnostic, since Studio reads the code to tell that the repository could not be read.
  */
 export function generationFailure(diagnostics: ReadonlyArray<Diagnostic>): Error {
-  const errors = diagnostics.filter(Diagnostics.isProblem).filter((diagnostic) => diagnostic.severity === 'error')
+  const errors = Diagnostics.errors(diagnostics)
   const gitFailure = errors.find(({ code }) => code === Diagnostics.code.gitInputFailed)
   if (gitFailure) return new Diagnostics.Error(gitFailure)
 
