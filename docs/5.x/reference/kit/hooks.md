@@ -16,13 +16,15 @@ navigation:
 
 Each build phase fires a `kubb:*` hook on one emitter, typed by `KubbHooks`, and Kubb awaits each handler. [Architecture](/docs/5.x/introduction/architecture#lifecycle) explains the lifecycle.
 
+Kubb v6 keeps `kubb:plugins:start`, `kubb:plugins:done`, and `kubb:file:processed`, and [removes the others](/docs/5.x/reference/deprecations#hooks).
+
 ## Listening
 
 Add a listener before `build()` with `kubb.hooks.hook(name, handler)` on a [`createKubb`](/docs/5.x/reference/kit/engine#createkubb) instance. It returns a remover, and gets every hook except `kubb:plugin:setup` and the [visit hooks](#visit-hooks), which only a plugin's [`hooks`](/docs/5.x/reference/kit/plugins) map gets.
 
 ```ts
-kubb.hooks.hook('kubb:plugin:end', ({ plugin, duration }) => {
-  console.log(`${plugin.name} finished in ${duration}ms`)
+kubb.hooks.hook('kubb:plugins:done', ({ files }) => {
+  console.log(`Writing ${files.length} files`)
 })
 ```
 
@@ -48,19 +50,21 @@ Only `.generate()` fires these, not `.build()` or `.safeBuild()`, and only the C
 
 `.generate()`, `.build()`, and `.safeBuild()` all fire these hooks.
 
-| Hook                                                       | Payload                                                                   | Fires                                                                                            |
-| ---------------------------------------------------------- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| `kubb:plugin:setup`                                        | [`KubbPluginSetupContext`](/docs/5.x/reference/kit/plugins#setup-context) | Once per plugin, after its `setup`, before `kubb:build:start`.                                   |
-| `kubb:build:start`                                         | `{ config, adapter, meta, nodeCounts, getPlugin, files, upsertFile }`     | When the AST is ready, before plugins run. Skipped when no adapter parsed input.                 |
-| `kubb:plugin:start`                                        | `{ plugin }`                                                              | Before a plugin's templates run.                                                                 |
-| `kubb:generate:schema`, `kubb:generate:operation`          | `(node, ctx)`                                                             | For each node the plugin keeps, after its templates of that kind.                                |
-| `kubb:generate:operations`                                 | `(nodes, ctx)`                                                            | Once, with every kept operation, after the `Operations` templates.                               |
-| `kubb:plugin:end`                                          | `{ plugin, duration, success, error, config, files, upsertFile }`         | After a plugin finishes.                                                                         |
-| `kubb:plugins:end`                                         | `{ config, files, upsertFile }`                                           | After every plugin, before storage. Add aggregate files, such as barrels, here.                  |
-| `kubb:files:processing:start`, `kubb:files:processing:end` | `{ files }`, `{ files, unchanged }`                                       | Around writing. `unchanged` lists unchanged paths.                                               |
-| `kubb:files:processing:update`                             | `{ files }`                                                               | As files are written, with progress records (`{ processed, total, percentage, file, config }`).  |
-| `kubb:file:processed`                                      | `{ file, source, stored }`                                                | After each file is printed and handed to storage. See [File hook payloads](#file-hook-payloads). |
-| `kubb:build:end`                                           | `{ files, config, outputDir }`                                            | After every file is written and the adapter has settled.                                         |
+| Hook                                                       | Payload                                                                   | Fires                                                                                                              |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `kubb:plugin:setup`                                        | [`KubbPluginSetupContext`](/docs/5.x/reference/kit/plugins#setup-context) | Once per plugin, after its `setup`, before `kubb:build:start`.                                                     |
+| `kubb:build:start`                                         | `{ config, adapter, meta, nodeCounts, getPlugin, files, upsertFile }`     | When the AST is ready, before plugins run. Skipped when no adapter parsed input.                                   |
+| `kubb:plugins:start`                                       | `{ config, adapter }`                                                     | Right after `kubb:build:start`. Kubb v6 calls it too.                                                              |
+| `kubb:plugin:start`                                        | `{ plugin }`                                                              | Before a plugin's templates run.                                                                                   |
+| `kubb:generate:schema`, `kubb:generate:operation`          | `(node, ctx)`                                                             | For each node the plugin keeps, after its templates of that kind.                                                  |
+| `kubb:generate:operations`                                 | `(nodes, ctx)`                                                            | Once, with every kept operation, after the `Operations` templates.                                                 |
+| `kubb:plugin:end`                                          | `{ plugin, duration, success, error, config, files, upsertFile }`         | After a plugin finishes.                                                                                           |
+| `kubb:plugins:end`                                         | `{ config, files, upsertFile }`                                           | After every plugin, before storage. Add files from [`finalize`](/docs/5.x/reference/kit/plugins#finalize) instead. |
+| `kubb:plugins:done`                                        | `{ config, files }`                                                       | Right after `kubb:plugins:end`, with the files its listeners added. Kubb v6 calls it too.                          |
+| `kubb:files:processing:start`, `kubb:files:processing:end` | `{ files }`, `{ files, unchanged }`                                       | Around writing. `unchanged` lists unchanged paths.                                                                 |
+| `kubb:files:processing:update`                             | `{ files }`                                                               | As files are written, with progress records (`{ processed, total, percentage, file, config }`).                    |
+| `kubb:file:processed`                                      | `{ file, source, stored }`                                                | After each file is printed and handed to storage. See [File hook payloads](#file-hook-payloads).                   |
+| `kubb:build:end`                                           | `{ files, config, outputDir }`                                            | After every file is written and the adapter has settled.                                                           |
 
 `kubb:generate:*` fire only for a `kubb/kit` plugin with templates of that kind, when an adapter parsed input.
 

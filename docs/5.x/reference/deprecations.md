@@ -12,7 +12,7 @@ navigation:
 
 # Deprecations
 
-Kubb v6 removes these APIs. They still work in v5, except the resolver, macro and generator functions in `@kubb/core`, which throw [`KUBB_MOVED_TO_KIT`](/docs/5.x/reference/diagnostics#kubb-moved-to-kit). Four of them report a [`KUBB_DEPRECATED`](/docs/5.x/reference/diagnostics#kubb-deprecated) warning: a config that sets `parsers`, an adapter defined with `build`, a list in a plugin's `resolver` option, and, in the Faker, TypeScript, Valibot, and Zod plugins, a `printer.nodes` handler that does not [import the schema](#schema-imports) it prints or a `resolver` that replaces `imports`.
+Kubb v6 removes these APIs. They still work in v5, except the resolver, macro and generator functions in `@kubb/core`, which throw [`KUBB_MOVED_TO_KIT`](/docs/5.x/reference/diagnostics#kubb-moved-to-kit). Five of them report a [`KUBB_DEPRECATED`](/docs/5.x/reference/diagnostics#kubb-deprecated) warning: a config that sets `parsers`, an adapter defined with `build`, a `kubb/kit` plugin that sets `hooks`, a list in a plugin's `resolver` option, and, in the Faker, TypeScript, Valibot, and Zod plugins, a `printer.nodes` handler that does not [import the schema](#schema-imports) it prints or a `resolver` that replaces `imports`.
 
 ## Deprecated: parsers {#removed-parsers}
 
@@ -76,6 +76,29 @@ Kubb 5.45.3 has the v6 way next to each of these, so a config, a script, or a pl
 - `generate()` returns a failed run as `success: false` in v5 and throws in v6. Pass `throwOnError` to get the same on both.
 - Unlike `build()` and `safeBuild()`, `generate()` runs `output.format`, `output.lint`, and `output.postGenerate`, writes [`kubb-lock.json`](/docs/5.x/reference/commands/generate#kubb-lock), and fires the [`kubb:generation:*` hooks](/docs/5.x/reference/kit/hooks#generation-run). `output.write: false` skips the passes and the lockfile.
 - A plugin made with `defineExtension` from `@kubb/core`, without `kubb/kit`, has no `finalize` in v5. It keeps its `hooks` until v6.
+
+## Hooks {#hooks}
+
+Kubb v6 calls three hooks. Kubb 5 calls them too, so a listener can move before the upgrade.
+
+| Deprecated                                                                                      | Use instead                                                                                 |
+| ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `kubb:build:start`                                                                              | `kubb:plugins:start`                                                                        |
+| `kubb:plugins:end`                                                                              | `kubb:plugins:done`, or [`finalize`](/docs/5.x/reference/kit/plugins#finalize) to add files |
+| `kubb:files:processing:update`                                                                  | `kubb:file:processed`                                                                       |
+| `kubb:build:end`, `kubb:files:processing:end`, `kubb:generation:end`, `kubb:generation:summary` | The result of `kubb.generate()`                                                             |
+| `kubb:plugin:setup`                                                                             | A plugin's [`setup`](/docs/5.x/reference/kit/plugins)                                       |
+| Every other `kubb:*` hook                                                                       | Nothing in v5. Kubb v6 sends progress as [events](/docs/6.x/reference/kit/hooks#events)     |
+
+The payloads lose the fields that Kubb v6 drops:
+
+| Deprecated                                                         | Use instead                                                                            |
+| ------------------------------------------------------------------ | -------------------------------------------------------------------------------------- |
+| `meta` and `nodeCounts` of `kubb:build:start`                      | `input` in the result of `kubb.generate()`                                             |
+| `getPlugin` of `kubb:build:start`                                  | `config.plugins`                                                                       |
+| `files` of `kubb:build:start`                                      | `files` of `kubb:plugins:done`                                                         |
+| `upsertFile`                                                       | The files a plugin returns from [`finalize`](/docs/5.x/reference/kit/plugins#finalize) |
+| `debug` of `connectRunner()` and `serveRunner()` in `@kubb/studio` | Nothing. Kubb v6 sends no error stacks.                                                |
 
 ## @kubb/core {#kubb-core}
 

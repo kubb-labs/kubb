@@ -48,6 +48,7 @@ export type GenerationHookPayloads = {
   'kubb:plugin:end': [ctx: { plugin: { name: string }; duration: number; success: boolean }]
   'kubb:build:start': [
     ctx: {
+      /** @deprecated Removed in Kubb v6. */
       config: { name?: string }
       adapter: { name: string }
       /**
@@ -64,7 +65,14 @@ export type GenerationHookPayloads = {
       input?: string
     },
   ]
-  'kubb:build:end': [ctx: { files: Array<{ path: string; name: string }>; outputDir: string }]
+  'kubb:build:end': [
+    ctx: {
+      /** @deprecated Read `files` in the result of the run. Removed in Kubb v6. */
+      files: Array<{ path: string; name: string }>
+      /** @deprecated Removed in Kubb v6. */
+      outputDir: string
+    },
+  ]
   'kubb:files:processing:start': [ctx: { total: number }]
   'kubb:files:processing:update': [
     ctx: {
@@ -92,6 +100,7 @@ export type GenerationHookPayloads = {
       location?: { kind: string; pointer?: string; ref?: string }
       help?: string
       plugin?: string
+      /** @deprecated Removed in Kubb v6. */
       stack?: string
       /**
        * Where the problem sits in the spec, with `file` relative to the project root. Left out for a URL, inline
@@ -153,7 +162,7 @@ export type KubbStep = 'parse' | 'plugins' | 'files' | 'format' | 'lint' | 'comm
 
 /**
  * The command a run belongs to. The list is open, so a reader shows a command it does not know by the labels the run
- * sends.
+ * sends. Kubb v6 sends only `generate`.
  */
 export type KubbCommand = 'generate' | 'validate' | 'add' | 'remove' | 'update' | 'studio:push' | 'studio:build' | (string & {})
 
@@ -191,21 +200,34 @@ export type KubbEventPayloads = {
   /**
    * A run of `command` started. `plugins` counts the plugins a generation runs, and `kubbVersion` is the Kubb version
    * of the runner. `capabilities` names what the runner supports beside these events. It is an open list: skip a
-   * value you do not know.
+   * value you do not know. Kubb v6 names it `kubb:run:start`.
    */
-  'kubb:start': { command: KubbCommand; name?: string; plugins?: number; kubbVersion?: string; capabilities?: Array<string> }
+  'kubb:start': {
+    command: KubbCommand
+    name?: string
+    plugins?: number
+    /** @deprecated Removed in Kubb v6. */
+    kubbVersion?: string
+    /** @deprecated Removed in Kubb v6. */
+    capabilities?: Array<string>
+  }
   /**
    * `label` is the heading of a step the reader has no label of its own for. `total` counts what the step works
    * through, such as the files to write.
    */
-  'kubb:step:start': { step: KubbStep; label?: string; total?: number }
+  'kubb:step:start': {
+    step: KubbStep
+    /** @deprecated Removed in Kubb v6. */
+    label?: string
+    total?: number
+  }
   /**
    * How far a running step is. `items` names what it just finished, such as the files it wrote.
    */
   'kubb:step:progress': { step: KubbStep; completed?: number; total?: number; items?: Array<string> }
   /**
    * A step ended. The parse step carries what it read, the plugins step the files it built, and the files step how
-   * many it wrote and left unchanged.
+   * many it wrote and left unchanged. Kubb v6 names it `kubb:step:done`.
    */
   'kubb:step:end': { step: KubbStep } & Partial<
     GenerationHookPayloads['kubb:build:start'][0] & GenerationHookPayloads['kubb:build:end'][0] & GenerationHookPayloads['kubb:files:processing:end'][0]
@@ -216,7 +238,8 @@ export type KubbEventPayloads = {
   'kubb:action:start': { id?: string; kind: KubbActionKind; step?: KubbStep; name?: string; command?: string; args?: Array<string> }
   'kubb:action:output': { id: string; line: string }
   /**
-   * `duration` is the plugin's own time in milliseconds. `exitCode` is set for a command that ran and failed.
+   * `duration` is the plugin's own time in milliseconds. `exitCode` is set for a command that ran and failed. Kubb v6
+   * names it `kubb:action:done`.
    */
   'kubb:action:end': {
     id?: string
@@ -224,26 +247,42 @@ export type KubbEventPayloads = {
     step?: KubbStep
     name?: string
     command?: string
+    /** @deprecated Read `args` of `kubb:action:start`. Removed in Kubb v6. */
     args?: Array<string>
     success: boolean
     duration?: number
     exitCode?: number
-    error?: { message: string; stack?: string }
+    error?: {
+      message: string
+      /** @deprecated Removed in Kubb v6. */
+      stack?: string
+    }
   }
   /**
    * `details` are the lines under the message, such as the packages a step installs.
    */
-  'kubb:message': { level: 'info' | 'success' | 'warn' | 'error'; message: string; info?: string; stack?: string; details?: Array<string> }
+  'kubb:message': {
+    level: 'info' | 'success' | 'warn' | 'error'
+    message: string
+    info?: string
+    /** @deprecated Removed in Kubb v6. */
+    stack?: string
+    /** @deprecated Removed in Kubb v6. */
+    details?: Array<string>
+  }
   'kubb:diagnostic': GenerationHookPayloads['kubb:diagnostic'][0]
   /**
    * The run ended. `status` is an open list: read one you do not know as a warning. `label` is the outcome in words,
    * which a generation leaves to the reader, and `details` are the lines under it. `fileCount` and `failedPlugins`
-   * come from a generation, and `errors` and `warnings` count the run's problems.
+   * come from a generation, and `errors` and `warnings` count the run's problems. Kubb v6 names it `kubb:run:done` and
+   * sends only `success` and `failed`.
    */
   'kubb:result': {
     duration: number
     status: 'success' | 'failed' | 'warning' | 'planned' | 'canceled' | (string & {})
+    /** @deprecated Removed in Kubb v6. */
     label?: string
+    /** @deprecated Removed in Kubb v6. */
     details?: Array<string>
     fileCount?: number
     failedPlugins?: number

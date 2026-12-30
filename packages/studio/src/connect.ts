@@ -212,6 +212,7 @@ export type ConnectRunnerOptions = {
   /**
    * Sends error stacks with generation events. Stacks show local paths.
    * @default false
+   * @deprecated Kubb v6 sends no error stacks. Removed in Kubb v6.
    */
   debug?: boolean
 }
