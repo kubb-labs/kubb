@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { ast } from '@kubb/ast'
-import { emptyDir, readIfExists, write as writeFileChanged } from '@internals/utils'
+import { emptyDir, write as writeFileChanged } from '@internals/utils'
 import { Hookable, type Config, createKubb, createRun, type Diagnostic, Diagnostics, type KubbEvent, type KubbHooks, type Run } from '@kubb/core'
 // Loading it adds the names of its events to `eventName`, as in `kubb studio`.
 import '@kubb/studio'
@@ -52,9 +52,8 @@ async function pushRun({ push, send }: { push: (event: KubbEvent) => Promise<voi
 }
 
 /**
- * Generates `entries` the way core does, and pushes the events into `push`. `FileManager.write` reads the file on disk
- * once, skipped under a folder that was just cleaned, which decides the write and goes out on `kubb:file:processed`.
- * With `output.write: false` it touches no file.
+ * Generates `entries` the way core does, and pushes the events into `push`. It leaves a file with the same text alone,
+ * and with `output.write: false` it touches no file.
  */
 async function generateFiles({
   hooks,
@@ -68,14 +67,12 @@ async function generateFiles({
   entries: ReadonlyArray<readonly [path: string, source: string]>
 }): Promise<void> {
   const { path: output, clean, write = true } = config.output
-  const cleaned = write && clean
   const files = entries.map(([path]) => ast.factory.createFile({ path, baseName: 'example.ts' }))
 
   await hooks.callHook('kubb:plugins:done', { config, files })
-  if (cleaned) await emptyDir(output)
+  if (write && clean) await emptyDir(output)
   for (const [index, [path, source]] of entries.entries()) {
-    const stored = !write || (cleaned && path.startsWith(`${output}/`)) ? null : await readIfExists(path)
-    if (write && stored?.trim() !== source.trim()) await writeFileChanged(path, source)
+    if (write) await writeFileChanged(path, source)
     await hooks.callHook('kubb:file:processed', { file: { ...files[index]!, text: source } })
   }
   await pushRun({
