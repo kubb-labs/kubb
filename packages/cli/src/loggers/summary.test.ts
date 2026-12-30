@@ -4,12 +4,11 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { ast } from '@kubb/ast'
 import { emptyDir, readIfExists, write as writeFileChanged } from '@internals/utils'
-import { Hookable, type Config, createKubb, Diagnostics, type KubbEvent, type KubbHooks } from '@kubb/core'
+import { Hookable, type Config, createKubb, createRun, Diagnostics, type KubbEvent, type KubbHooks, type Run } from '@kubb/core'
 import type { RunnerEvent, StudioEvent, StudioEventPayloads } from '@kubb/studio'
 import { getAgentProfile } from 'gunshi/agent'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { logLevel } from '@internals/shared'
-import { createEventFeed, type EventFeed } from '../__tests__/eventFeed.ts'
 import { createRichLines } from '../__tests__/richLines.ts'
 import * as env from '../utils/env.ts'
 import * as versions from './versions.ts'
@@ -19,6 +18,24 @@ import { createPlainWriter } from './plainWriter.ts'
 type SendStudio = <TType extends keyof StudioEventPayloads>(type: TType, data: StudioEventPayloads[TType]) => Promise<void>
 
 vi.mock('gunshi/agent', () => ({ getAgentProfile: vi.fn(() => ({ isAgent: false })) }))
+
+/** Starts `config` the way core does. */
+function start(run: Run, config: Config): void {
+  run.emit({ type: 'kubb:start', data: { command: 'generate', name: config.name, plugins: config.plugins.length } }, config)
+}
+
+/** Ends the config that started last. */
+function end(run: Run, { fileCount = 0, errors = 0 }: { fileCount?: number; errors?: number } = {}): void {
+  run.emit({ type: 'kubb:result', data: { duration: 12, status: errors ? 'failed' : 'success', fileCount, failedPlugins: 0, errors, warnings: 0 } })
+}
+
+/** Hands `push` the events that `send` writes into a run, one at a time. */
+async function pushRun({ push, send }: { push: (event: KubbEvent) => Promise<void>; send: (run: Run) => void }): Promise<void> {
+  const run = createRun()
+  send(run)
+  run.close()
+  for await (const event of run.events) await push(event)
+}
 
 /**
  * Generates `entries` the way core does, and pushes the events into `push`. `FileManager.write` reads the file on disk
@@ -39,9 +56,7 @@ async function generateFiles({
   const { path: output, clean, write = true } = config.output
   const cleaned = write && clean
   const files = entries.map(([path]) => ast.factory.createFile({ path, baseName: 'example.ts' }))
-  const feed = createEventFeed(push)
 
-  await feed.start(config)
   await hooks.callHook('kubb:plugins:end', { config, files })
   if (cleaned) await emptyDir(output)
   for (const [index, [path, source]] of entries.entries()) {
@@ -49,7 +64,13 @@ async function generateFiles({
     if (write && stored?.trim() !== source.trim()) await writeFileChanged(path, source)
     await hooks.callHook('kubb:file:processed', { file: files[index]!, source, stored })
   }
-  await feed.end({ fileCount: files.length })
+  await pushRun({
+    push,
+    send(run) {
+      start(run, config)
+      end(run, { fileCount: files.length })
+    },
+  })
 }
 
 /** Runs one generation over `output` and returns the summary it printed. */
@@ -169,11 +190,15 @@ describe('installSummary', () => {
     const lines: Array<string> = []
     const summary = installSummary({ hooks: new Hookable<KubbHooks>(), logLevel: logLevel.info, writer: createWriter((line) => lines.push(line)) })
     const config = createKubb({ root: '/tmp', input: './spec.yaml', output: { path: './gen', write: false } }).config
-    const { start, send } = createEventFeed((event) => summary.push(event))
-    await start(config)
-    await send({ type: 'kubb:step:start', data: { step: 'files', total: 2 } })
-    await send({ type: 'kubb:step:progress', data: { step: 'files', completed: 2, total: 2, items: ['gen/a.ts', 'gen/b.ts'] } })
-    await send({ type: 'kubb:step:end', data: { step: 'files', total: 2, unchanged: 0 } })
+    await pushRun({
+      push: (event) => summary.push(event),
+      send(run) {
+        start(run, config)
+        run.emit({ type: 'kubb:step:start', data: { step: 'files', total: 2 } })
+        run.emit({ type: 'kubb:step:progress', data: { step: 'files', completed: 2, total: 2, items: ['gen/a.ts', 'gen/b.ts'] } })
+        run.emit({ type: 'kubb:step:end', data: { step: 'files', total: 2, unchanged: 0 } })
+      },
+    })
 
     const text = stripVTControlCharacters(lines.join('\n'))
     expect(text.includes('Writing files  0/2')).toBe(shown)
@@ -248,9 +273,13 @@ describe('installSummary', () => {
     const config = { name: 'petstore', root: '/tmp', output: { path: 'src/gen', write: false }, plugins: [] } as unknown as Config
 
     const summary = installSummary({ hooks: new Hookable<KubbHooks>(), logLevel: logLevel.info })
-    const { start, end } = createEventFeed((event) => summary.push(event))
-    await start(config)
-    await end()
+    await pushRun({
+      push: (event) => summary.push(event),
+      send(run) {
+        start(run, config)
+        end(run)
+      },
+    })
 
     return lines
   }
@@ -269,12 +298,16 @@ describe('installSummary', () => {
     const lines: Array<string> = []
     const writer = createRichLines((line) => lines.push(line))
     const summary = installSummary({ hooks: new Hookable<KubbHooks>(), logLevel: logLevel.info, writer })
-    const { start, report } = createEventFeed((event) => summary.push(event))
     const config = (name: string) => ({ name, root: '/tmp', output: { path: 'src/gen', write: false }, plugins: [] }) as unknown as Config
 
-    await start(config('first'))
-    await report({ code: 'KUBB_REF_NOT_FOUND', severity: 'error', message: 'missing Pet' })
-    await start(config('second'))
+    await pushRun({
+      push: (event) => summary.push(event),
+      send(run) {
+        start(run, config('first'))
+        Diagnostics.emit(run, { code: 'KUBB_REF_NOT_FOUND', severity: 'error', message: 'missing Pet' })
+        start(run, config('second'))
+      },
+    })
 
     const problemAt = lines.findIndex((line) => line.includes('missing Pet'))
     expect(problemAt).toBeGreaterThan(-1)
@@ -289,20 +322,21 @@ describe('plain output', () => {
     return { name, root: '/tmp', output: { path: 'src/gen', write: false }, plugins: [] } as unknown as Config
   }
 
-  /** Installs the summary with the plain writer, and returns the feed of its events and the blocks it printed. */
-  function installPlain() {
+  /** The blocks the plain writer prints for the events that `send` writes into a run. */
+  async function printPlain(send: (run: Run) => void): Promise<Array<string>> {
     const blocks: Array<string> = []
     const summary = installSummary({ hooks: new Hookable<KubbHooks>(), logLevel: logLevel.info, writer: createPlainWriter((block) => blocks.push(block)) })
+    await pushRun({ push: (event) => summary.push(event), send })
 
-    return { ...createEventFeed((event) => summary.push(event)), blocks }
+    return blocks
   }
 
   it('prints only the summary, without the group, steps, or progress', async () => {
-    const { start, send, end, blocks } = installPlain()
-
-    await start(plainConfig('petstore'))
-    await send({ type: 'kubb:message', data: { level: 'info', message: 'Auto-detected formatter' } })
-    await end()
+    const blocks = await printPlain((run) => {
+      start(run, plainConfig('petstore'))
+      run.emit({ type: 'kubb:message', data: { level: 'info', message: 'Auto-detected formatter' } })
+      end(run)
+    })
 
     expect(blocks).toHaveLength(1)
     expect(blocks[0]).toMatch(/^✓ kubb generate · /)
@@ -310,11 +344,11 @@ describe('plain output', () => {
   })
 
   it('prints a problem from inside a build once, in the summary after the headline', async () => {
-    const { start, report, end, blocks } = installPlain()
-
-    await start(plainConfig('petstore'))
-    await report(problem)
-    await end({ errors: 1 })
+    const blocks = await printPlain((run) => {
+      start(run, plainConfig('petstore'))
+      Diagnostics.emit(run, problem)
+      end(run, { errors: 1 })
+    })
 
     expect(blocks).toHaveLength(1)
     expect(blocks[0]).toMatch(/^✗ kubb generate failed · 1 error · /)
@@ -325,33 +359,33 @@ describe('plain output', () => {
     ['as its cause', Diagnostics.from(new Error('setup failed'))],
     ['wrapped', { ...Diagnostics.from(new Error('setup failed')), help: 'Check the setup.' }],
   ])('prints an uncoded error once, in the summary, when the run got it %s', async (_label, diagnostic) => {
-    const { run, start, end, blocks } = installPlain()
-
-    await start(plainConfig('petstore'))
-    Diagnostics.emit(run, diagnostic)
-    await end({ errors: 1 })
+    const blocks = await printPlain((run) => {
+      start(run, plainConfig('petstore'))
+      Diagnostics.emit(run, diagnostic)
+      end(run, { errors: 1 })
+    })
 
     expect(blocks).toHaveLength(1)
     expect(blocks[0]?.match(/^error KUBB_UNKNOWN/gm)).toHaveLength(1)
   })
 
   it('prints a problem from a config that never ended under a failed verdict before the next config starts', async () => {
-    const { run, start, blocks } = installPlain()
-
-    await start(plainConfig('first'))
-    Diagnostics.emit(run, new Error('plugin crashed'))
-    await start(plainConfig('second'))
+    const blocks = await printPlain((run) => {
+      start(run, plainConfig('first'))
+      Diagnostics.emit(run, new Error('plugin crashed'))
+      start(run, plainConfig('second'))
+    })
 
     expect(blocks).toHaveLength(1)
     expect(blocks[0]).toMatch(/^✗ kubb generate failed\nconfig: first\n\nerror \w+: plugin crashed/)
   })
 
   it('prints the warnings of a build after its summary, without color', async () => {
-    const { start, send, end, blocks } = installPlain()
-
-    await start(plainConfig('petstore'))
-    await send({ type: 'kubb:message', data: { level: 'warn', message: 'Prettier not found' } })
-    await end()
+    const blocks = await printPlain((run) => {
+      start(run, plainConfig('petstore'))
+      run.emit({ type: 'kubb:message', data: { level: 'warn', message: 'Prettier not found' } })
+      end(run)
+    })
 
     expect(blocks).toHaveLength(2)
     expect(blocks[0]).toMatch(/^✓ kubb generate · /)
@@ -359,42 +393,42 @@ describe('plain output', () => {
   })
 
   it('prints only the output of a failed command, after the summary', async () => {
-    const { start, send, end, blocks } = installPlain()
     const passed = { command: 'prettier', args: ['--write'], success: true, error: null } as const
     const failed = { command: 'oxlint', args: [], success: false, error: new Error('exit 1'), stdout: '\nsrc/gen/pet.ts: unused import\n' } as const
-
-    await start(plainConfig('petstore'))
-    await send({ type: 'kubb:action:end', data: { kind: 'command', id: '1', command: 'prettier', args: ['--write'], success: true } }, passed)
-    await send({ type: 'kubb:action:end', data: { kind: 'command', id: '2', command: 'oxlint', args: [], success: false } }, failed)
-    await end()
+    const blocks = await printPlain((run) => {
+      start(run, plainConfig('petstore'))
+      run.emit({ type: 'kubb:action:end', data: { kind: 'command', id: '1', command: 'prettier', args: ['--write'], success: true } }, passed)
+      run.emit({ type: 'kubb:action:end', data: { kind: 'command', id: '2', command: 'oxlint', args: [], success: false } }, failed)
+      end(run)
+    })
 
     expect(blocks).toHaveLength(2)
     expect(blocks[1]).toBe('\noutput of `oxlint`:\n  src/gen/pet.ts: unused import')
   })
 
   it('prints a problem outside a build as it comes', async () => {
-    const { report, blocks } = installPlain()
-
-    await report(problem)
+    const blocks = await printPlain((run) => {
+      Diagnostics.emit(run, problem)
+    })
 
     expect(blocks).toStrictEqual([expect.stringMatching(/^error KUBB_REF_NOT_FOUND: missing Pet/)])
   })
 
   it('leaves out the update notice', async () => {
-    const { report, blocks } = installPlain()
-
-    await report(Diagnostics.update({ currentVersion: '5.0.0', latestVersion: '5.1.0' }))
+    const blocks = await printPlain((run) => {
+      Diagnostics.emit(run, Diagnostics.update({ currentVersion: '5.0.0', latestVersion: '5.1.0' }))
+    })
 
     expect(blocks).toStrictEqual([])
   })
 
   it('separates the summaries of several configs with a blank line', async () => {
-    const { start, end, blocks } = installPlain()
-
-    for (const name of ['first', 'second']) {
-      await start(plainConfig(name))
-      await end()
-    }
+    const blocks = await printPlain((run) => {
+      for (const name of ['first', 'second']) {
+        start(run, plainConfig(name))
+        end(run)
+      }
+    })
 
     expect(blocks.map((block) => block.startsWith('\n'))).toStrictEqual([false, true])
   })
@@ -405,14 +439,17 @@ describe('studio session events', () => {
    * The events of a `kubb studio` connection arrive in between the events of its generations, so the logger of
    * `kubb generate` renders the whole command. Non-TTY here, so the plain writer answers and the output is plain text.
    */
-  async function render(feed: (feed: Pick<EventFeed, 'start' | 'end'> & { studio: SendStudio }) => Promise<void>, level: number = logLevel.info) {
+  async function render(
+    feed: (feed: { generate: (send: (run: Run) => void) => Promise<void>; studio: SendStudio }) => Promise<void>,
+    level: number = logLevel.info,
+  ) {
     using _rich = vi.spyOn(env, 'isRichOutput').mockReturnValue(false)
     const lines: Array<string> = []
     using _log = vi.spyOn(console, 'log').mockImplementation((line) => void lines.push(String(line)))
 
     const summary = installSummary({ hooks: new Hookable<KubbHooks>(), logLevel: level })
     const push = (event: RunnerEvent) => summary.push(event)
-    await feed({ ...createEventFeed(push), studio: (type, data) => push({ type, data, timestamp: 0 } as StudioEvent) })
+    await feed({ generate: (send) => pushRun({ push, send }), studio: (type, data) => push({ type, data, timestamp: 0 } as StudioEvent) })
 
     return lines
   }
@@ -448,11 +485,11 @@ describe('studio session events', () => {
 
   it('logs a generate run with who asked, its file count and duration, and a failed one with its errors', async () => {
     vi.useFakeTimers({ now: new Date(2026, 0, 1, 14, 9, 13), toFake: ['Date'] })
-    const lines = await render(async ({ studio, end }) => {
+    const lines = await render(async ({ studio, generate }) => {
       await studio('studio:connected', connected)
-      await end({ fileCount: 122 })
+      await generate((run) => end(run, { fileCount: 122 }))
       await studio('studio:request:end', { command: 'generate', info: '3 plugins, in memory', requestedBy: 'Stijn' })
-      await end({ errors: 1 })
+      await generate((run) => end(run, { errors: 1 }))
       await studio('studio:request:end', { command: 'generate', info: 'Broken spec', requestedBy: 'Ana', failed: true })
       await studio('studio:request:end', { command: 'saveConfig', info: 'applied 1/1 edits to kubb.config.ts', requestedBy: 'Stijn Van Hulle-Peeters' })
     })
@@ -466,10 +503,12 @@ describe('studio session events', () => {
   it('prints each run in full before its line, and reads the versions again after a command', async () => {
     using readVersions = vi.spyOn(versions, 'readVersions').mockResolvedValue({ kubb: '5.0.6', packages: {} })
     const config = { name: 'petstore', root: '/tmp', output: { path: 'src/gen', write: false }, plugins: [{}] } as unknown as Config
-    const lines = await render(async ({ studio, start, end }) => {
+    const lines = await render(async ({ studio, generate }) => {
       for (const info of ['first', 'second']) {
-        await start(config)
-        await end({ fileCount: 2 })
+        await generate((run) => {
+          start(run, config)
+          end(run, { fileCount: 2 })
+        })
         await studio('studio:request:end', { command: 'generate', info })
       }
     })
