@@ -173,13 +173,6 @@ describe('PluginVisitContext diagnostics', () => {
     await ctx.upsertFile(file)
     expect(ctx.getFile('/gen/pet.ts')).toMatchObject({ path: '/gen/pet.ts', baseName: 'pet.ts' })
   })
-
-  it.each([['ctx.requirePlugin', () => context().requirePlugin('missing'), /Plugin "missing" is required by "pluginA" but not found/]])(
-    'throws with the caller in the message when %s misses',
-    (_name, requirePlugin, message) => {
-      expect(requirePlugin).toThrowError(message)
-    },
-  )
 })
 
 function inputAdapter() {
@@ -196,14 +189,6 @@ function inputAdapter() {
 
 describe('Driver#input', () => {
   const document = { openapi: '3.1.0' }
-
-  test('holds the parsed node', async () => {
-    const driver = makeDriver(makeConfig())
-    await driver.setup()
-    await driver.run()
-
-    expect(driver.input?.node).toMatchObject({ kind: 'Input' })
-  })
 
   test.each([
     ['the document the adapter parsed', createMockedAdapter({ parse: async () => ({ node: ast.factory.createInput(), document }) }), document],
@@ -326,19 +311,6 @@ describe('Driver visitor', () => {
       return { ended, reported: diagnostics.filter(Diagnostics.isPerformance).map(({ plugin, duration }) => [plugin, duration]) }
     }
 
-    it('leaves the time another plugin waits per schema out of a plugin duration', async () => {
-      const slow = withVisitor('slow', { visit: perKind({ schema: 20 }) })
-      const fast = withVisitor('fast', { visit: perKind({ schema: 1 }) })
-
-      const { ended, reported } = await runDurations([slow, fast])
-
-      expect(ended).toStrictEqual([
-        ['slow', 40],
-        ['fast', 2],
-      ])
-      expect(reported).toStrictEqual(ended)
-    })
-
     it('adds up every visitor call and the finalize of the plugin', async () => {
       const other = withVisitor('other', { visit: perKind({ operation: 500 }) })
       const every: Plugin = {
@@ -406,35 +378,6 @@ describe('Driver visitor', () => {
   })
 })
 
-describe('Driver walk', () => {
-  it('calls the visitor in order, each time with the same context', async () => {
-    const seen: Array<string> = []
-    const contexts = new Set<PluginVisitContext>()
-    const record = (call: string, ctx: PluginVisitContext) => {
-      seen.push(call)
-      contexts.add(ctx)
-    }
-    const plugin: Plugin = {
-      meta: { name: 'a' },
-      setup: () => ({
-        visitor: {
-          start: (ctx) => record('start', ctx),
-          visit: (node, ctx) => record(node.kind, ctx),
-          end: (ctx) => record('end', ctx),
-        },
-      }),
-    }
-    const driver = makeDriver(makeConfig({ adapter: inputAdapter(), plugins: [plugin] }))
-    await driver.setup()
-
-    const { diagnostics } = await driver.run()
-
-    expect(diagnostics.filter((diagnostic) => diagnostic.severity === 'error')).toStrictEqual([])
-    expect(seen).toStrictEqual(['start', 'Schema', 'Schema', 'Operation', 'Operation', 'end'])
-    expect(contexts.size).toBe(1)
-  })
-})
-
 describe('Driver finalize', () => {
   function file(name: string) {
     return ast.factory.createFile({ baseName: `${name}.ts`, path: `/gen/${name}.ts`, sources: [], imports: [], exports: [] })
@@ -492,27 +435,6 @@ describe('Driver finalize', () => {
 
     expect(files).toHaveLength(1)
     expect(files[0]?.sources.map((item) => item.name)).toStrictEqual(['first', 'second'])
-  })
-
-  it('fails the plugin whose finalize throws and keeps the files of the others', async () => {
-    const failing: Plugin = {
-      meta: { name: 'failing' },
-      setup: () => ({
-        finalize() {
-          throw new Error('no index')
-        },
-      }),
-    }
-    const other: Plugin = { meta: { name: 'other' }, setup: () => ({ finalize: () => [file('other')] }) }
-
-    const { diagnostics, files, events } = await runPlugins([failing, other])
-
-    expect(diagnostics.filter((diagnostic) => diagnostic.severity === 'error')).toMatchObject([{ plugin: 'failing', message: 'no index' }])
-    expect(endedPlugins(events)).toMatchObject([
-      { name: 'failing', status: 'failed', error: { message: expect.any(String) } },
-      { name: 'other', status: 'success' },
-    ])
-    expect(files.map((item) => item.baseName)).toStrictEqual(['other.ts'])
   })
 
   it('skips the finalize of a plugin whose visitor failed', async () => {

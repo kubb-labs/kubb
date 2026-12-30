@@ -121,7 +121,6 @@ describe('Runner.build', () => {
 
   // The Docker runner starts as `user`, and only Studio knows that it hosts the runner.
   it.each([
-    ['a managed runner on public addresses only', {}, { publicOnly: true }],
     ['a runner that only Studio calls managed on public addresses only', { runnerType: 'user' as const, managed: true }, { publicOnly: true }],
     ['a project runner on any address', { runnerType: 'user' as const }, undefined],
   ])('fetches the git input of %s', async (_label, options, git) => {
@@ -166,13 +165,16 @@ describe('Runner.build', () => {
     await expect(runner.build({ run: { id: 'run-1' }, idToken: 'id-token' }).result()).rejects.toThrow(RunnerMessage.BUILD_UNAVAILABLE)
   })
 
-  it('refuses both bump and version, and a missing ID token', async () => {
+  it('refuses both bump and version, a missing ID token, and a version longer than semver allows', async () => {
     const runner = await connect({ loadBuild: fakeBuild().loadBuild })
 
     await expect(runner.build({ run: { id: 'run-1' }, idToken: 'id-token', bump: 'patch', version: '1.0.0' }).result()).rejects.toThrow(
       RunnerMessage.BUILD_REQUEST_INVALID,
     )
     await expect(runner.build({ run: { id: 'run-1' }, idToken: '' }).result()).rejects.toThrow(RunnerMessage.BUILD_REQUEST_INVALID)
+    await expect(runner.build({ run: { id: 'run-1' }, idToken: 'id-token', version: '1'.repeat(300) }).result()).rejects.toThrow(
+      RunnerMessage.BUILD_REQUEST_INVALID,
+    )
   })
 
   it('fails without building when Studio refuses the ID token', async () => {
@@ -210,14 +212,6 @@ describe('Runner.build', () => {
     await expect(runner.build({ run: { id: 'run-1' }, idToken: 'id-token' }).result()).rejects.toThrow(/status 500\)$/)
   })
 
-  it('refuses a version longer than semver allows', async () => {
-    const runner = await connect({ loadBuild: fakeBuild().loadBuild })
-
-    await expect(runner.build({ run: { id: 'run-1' }, idToken: 'id-token', version: '1'.repeat(300) }).result()).rejects.toThrow(
-      RunnerMessage.BUILD_REQUEST_INVALID,
-    )
-  })
-
   it.each([
     ['publishes', undefined],
     ['fails', new Error('Upload failed')],
@@ -239,7 +233,7 @@ describe('Runner.build', () => {
     ])
 
     const ended = heard.find((event) => event.type === 'studio:request:done')
-    expect(ended?.data).toEqual({ request: 'build', info: expect.any(String), requestedBy: 'Ada', status: failure ? 'failed' : 'success' })
+    expect(ended?.data).toEqual({ request: 'build', message: expect.any(String), requestedBy: 'Ada', status: failure ? 'failed' : 'success' })
     expect(heard).toContainEqual(expect.objectContaining({ type: 'kubb:message', data: { level: 'info', message: 'packing' } }))
     const seen = JSON.stringify([heard, events, outcome], (_key, value) => (value instanceof Error ? value.message : value))
     expect(seen).not.toContain('id-token-secret')

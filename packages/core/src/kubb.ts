@@ -483,7 +483,7 @@ export class Kubb {
     this.#run?.emit(
       {
         type: eventName.runStart,
-        data: { command: 'generate', name: config.name, plugins: config.plugins.length },
+        data: { name: config.name },
       },
       config,
     )
@@ -567,9 +567,8 @@ export class Kubb {
   #end({ diagnostics, fileCount, status, hrStart }: RunEnd): void {
     const { errors, warnings } = Diagnostics.count(diagnostics)
     const totals = { duration: Math.round(getElapsedMs(hrStart)), fileCount, warnings }
-    const failedPlugins = Diagnostics.failedPlugins(diagnostics).length
     this.#run?.emit(
-      { type: eventName.runDone, data: status === 'failed' ? { ...totals, status, errors, failedPlugins } : { ...totals, status } },
+      { type: eventName.runDone, data: status === 'failed' ? { ...totals, status, errors } : { ...totals, status } },
       { config: this.config, diagnostics },
     )
   }

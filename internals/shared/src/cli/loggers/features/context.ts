@@ -18,8 +18,6 @@ export type LoggerContext = {
   groupOpen: boolean
   /** Prefixes a `[HH:MM:SS]` timestamp at verbose and above. */
   text: (message: string) => string
-  /** `✓ message info`, with the info dimmed. */
-  line: (symbol: string, message: string, info?: string) => string
 }
 
 export type LoggerContextOptions = { writer: LoggerWriter; logLevel: number }
@@ -35,7 +33,6 @@ export function createLoggerContext({ writer, logLevel }: LoggerContextOptions):
     session: false,
     groupOpen: false,
     text,
-    line: (symbol, message, info) => text([symbol, message, info && styleText('dim', info)].filter(Boolean).join(' ')),
   }
 }
 

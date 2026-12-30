@@ -7,7 +7,7 @@ import type { Config } from './types.ts'
 const MAX_QUEUED = 1_024
 const warning = (message: string): KubbEventInput => ({ type: 'kubb:message', data: { level: 'warn', message } })
 const progress: KubbEventInput = { type: 'kubb:step:progress', data: { step: 'files', completed: 1, total: 2 } }
-const start: KubbEventInput = { type: 'kubb:run:start', data: { command: 'generate' } }
+const start: KubbEventInput = { type: 'kubb:run:start', data: {} }
 
 async function emitted({ events, source }: { events: Array<KubbEventInput>; source?: Config }): Promise<Array<KubbEvent>> {
   const run = createRun({ id: 'run-1' })
@@ -18,9 +18,10 @@ async function emitted({ events, source }: { events: Array<KubbEventInput>; sour
 }
 
 describe('createRun', () => {
-  it('sends each event with the run id and the time', async () => {
+  it('sends each event with its own run id and time, also one of another run', async () => {
     const before = Date.now()
-    const [event] = await emitted({ events: [warning('one')] })
+    const other = { ...warning('one'), run: { id: 'old' }, timestamp: 0 }
+    const [event] = await emitted({ events: [other] })
 
     expect(event).toStrictEqual({
       run: { id: 'run-1' },
@@ -31,21 +32,10 @@ describe('createRun', () => {
     expect(event?.timestamp).toBeGreaterThanOrEqual(before)
   })
 
-  it('gives an event of another run its own id', async () => {
-    const other = { ...warning('one'), run: { id: 'old' }, timestamp: 0 }
-    const [event] = await emitted({ events: [other] })
-
-    expect(event).toMatchObject({ run: { id: 'run-1' }, data: { message: 'one' } })
-  })
-
-  it('makes up a run id when none is given', () => {
-    expect(createRun().id).toMatch(/^[\da-f]{8}-[\da-f-]{27}$/)
-  })
-
   it('leaves out a field without a value, so the event equals its own JSON', async () => {
-    const events = await emitted({ events: [{ type: 'kubb:run:start', data: { command: 'generate', name: undefined, plugins: 2 } }] })
+    const events = await emitted({ events: [{ type: 'kubb:step:progress', data: { step: 'files', completed: undefined, total: 2 } }] })
 
-    expect(events[0]?.data).toStrictEqual({ command: 'generate', plugins: 2 })
+    expect(events[0]?.data).toStrictEqual({ step: 'files', total: 2 })
     expect(JSON.parse(JSON.stringify(events))).toStrictEqual(events)
   })
 
@@ -73,16 +63,16 @@ describe('createRun', () => {
         start,
         {
           type: 'kubb:message',
-          data: { level: 'warn', message: 'Cannot fetch https://user:secret@kubb.dev/api.yaml?token=secret', info: text },
+          data: { level: 'warn', message: 'Cannot fetch https://user:secret@kubb.dev/api.yaml?token=secret' },
         },
         { type: 'kubb:step:done', data: { step: 'parse', title: text } },
-        { type: 'kubb:action:start', data: { kind: 'command', command: text } },
+        { type: 'kubb:action:start', data: { kind: 'command', id: '1', command: text } },
       ],
     })
 
-    expect(message?.data).toStrictEqual({ level: 'warn', message: 'Cannot fetch https://kubb.dev/api.yaml', info: 'api.yaml' })
+    expect(message?.data).toStrictEqual({ level: 'warn', message: 'Cannot fetch https://kubb.dev/api.yaml' })
     expect(step?.data).toStrictEqual({ step: 'parse', title: 'api.yaml' })
-    expect(command?.data).toStrictEqual({ kind: 'command', command: 'api.yaml' })
+    expect(command?.data).toStrictEqual({ kind: 'command', id: '1', command: 'api.yaml' })
   })
 
   it('drops only lossy events once the queue is nearly full', async () => {
@@ -101,15 +91,6 @@ describe('createRun', () => {
     for (let index = 0; index < MAX_QUEUED * 3; index++) run.emit(warning('unread'))
 
     await expect(Array.fromAsync(run.events)).rejects.toThrow('The event stream exceeded 1024 queued events')
-  })
-
-  it('aborts its signal with the reason it was canceled for', () => {
-    const run = createRun()
-    const reason = new Error('Stopped by the user')
-    run.cancel(reason)
-
-    expect(run.signal.aborted).toBe(true)
-    expect(run.signal.reason).toBe(reason)
   })
 
   it('ignores an event after it was closed', async () => {

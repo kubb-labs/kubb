@@ -207,8 +207,8 @@ function toEventData({ diagnostic, position }: { diagnostic: Diagnostic; positio
   const { code, message, severity } = diagnostic
   if (!isProblem(diagnostic)) return { code, message, severity }
 
-  const { location, help, plugin } = diagnostic
-  return { code, message, severity, location, help, plugin, position, docsUrl: docsUrl(code) }
+  const { location, help, plugin, issues } = diagnostic
+  return { code, message, severity, location, help, plugin, issues, position, docsUrl: code === diagnosticCode.unknown ? undefined : docsUrl(code) }
 }
 
 const countKey = { error: 'errors', warning: 'warnings', info: 'infos' } as const satisfies Record<DiagnosticSeverity, string>
@@ -230,6 +230,18 @@ export class DiagnosticError extends Error {
     this.name = 'DiagnosticError'
     this.diagnostic = diagnostic
   }
+}
+
+// An uncoded error keeps its own message, where `Diagnostics.from` takes the one of its root cause. The name tells a
+// `TypeError` from a plain `Error`.
+function fromThrown(value: unknown): ProblemDiagnostic {
+  const problem = Diagnostics.from(value)
+  if (problem.code !== diagnosticCode.unknown) return problem
+
+  const error = toError(value)
+  const own = Diagnostics.isError(error) ? error.diagnostic : { message: error.name === 'Error' ? error.message : `${error.name}: ${error.message}` }
+
+  return { ...problem, ...own, cause: error }
 }
 
 /**
@@ -320,24 +332,16 @@ export class Diagnostics {
   }
 
   /**
-   * Sends a diagnostic, or any thrown value, as an event of `run`, so a reader shows it right away.
-   * A coded problem or an update is a `kubb:diagnostic`. An uncoded one is a `kubb:message` of level `error`
-   * with the whole error as its source, so every wrapper's message, its help, and the stack survive. To collect a diagnostic into
-   * the build result from deep in a run, use {@link Diagnostics.report} instead.
+   * Sends a diagnostic, or any thrown value, as a `kubb:diagnostic` of `run`, so a reader shows it right away.
+   * A thrown value without a code gets `KUBB_UNKNOWN`. To collect a diagnostic into the build result from deep in a
+   * run, use {@link Diagnostics.report} instead.
    */
   static emit(run: Run | undefined, value: ProblemDiagnostic | UpdateDiagnostic | unknown, { position }: { position?: DiagnosticPosition } = {}): void {
     if (!run) return
 
     const thrown = value instanceof Error || typeof (value as Diagnostic | undefined)?.code !== 'string'
-    const diagnostic = thrown ? Diagnostics.from(value) : (value as ProblemDiagnostic | UpdateDiagnostic)
-    if (diagnostic.code !== diagnosticCode.unknown) {
-      run.emit({ type: eventName.diagnostic, data: toEventData({ diagnostic, position }) }, diagnostic)
-      return
-    }
-    const { cause, help, message } = diagnostic
-    const bare = cause && !help && cause.message === message
-    const error = thrown ? toError(value) : bare ? cause : new Diagnostics.Error(diagnostic)
-    run.emit({ type: eventName.message, data: { level: 'error', message: error.message } }, error)
+    const diagnostic = thrown ? fromThrown(value) : (value as ProblemDiagnostic | UpdateDiagnostic)
+    run.emit({ type: eventName.diagnostic, data: toEventData({ diagnostic, position }) }, diagnostic)
   }
 
   /**

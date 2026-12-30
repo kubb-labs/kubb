@@ -487,7 +487,7 @@ class Runner extends RpcTarget implements RunnerApi {
     // A rerun can leave an earlier run's input on disk, so trust only what this run kept.
     const kept = generation.inputBytes ? await this.#generations.readInput(runId) : undefined
     if (!kept) return this.#refuse({ message: RunnerMessage.NO_INPUT })
-    await this.#endRequest({ request: 'readInput', info: 'read the API input', status: 'success' })
+    await this.#endRequest({ request: 'readInput', message: 'read the API input', status: 'success' })
 
     return { input: kept }
   }
@@ -498,7 +498,7 @@ class Runner extends RpcTarget implements RunnerApi {
     if ((generation.documentBytes ?? 0) > MAX_DOCUMENT_BYTES) return this.#refuse({ message: RunnerMessage.DOCUMENT_TOO_LARGE })
     const kept = generation.documentBytes ? await this.#generations.readDocument(runId) : undefined
     if (!kept) return this.#refuse({ message: RunnerMessage.NO_DOCUMENT })
-    await this.#endRequest({ request: 'readDocument', info: 'read the API document', status: 'success' })
+    await this.#endRequest({ request: 'readDocument', message: 'read the API document', status: 'success' })
 
     return { document: kept }
   }
@@ -520,8 +520,8 @@ class Runner extends RpcTarget implements RunnerApi {
 
     // Only paths the set holds are read, never an arbitrary path.
     const result = await this.#generations.read({ generation, paths, cursor: input.cursor, limit: input.limit })
-    const info = `read ${Object.keys(result.files).length}/${paths.length} requested file${paths.length === 1 ? '' : 's'}`
-    await this.#endRequest({ request: 'readFiles', info, status: 'success' })
+    const message = `read ${Object.keys(result.files).length}/${paths.length} requested file${paths.length === 1 ? '' : 's'}`
+    await this.#endRequest({ request: 'readFiles', message, status: 'success' })
 
     return result
   }
@@ -652,16 +652,17 @@ async function keepConnected({ options, events, openRpc }: ConnectionOptions): P
   while (!signal?.aborted) {
     const { code, reason, connected } = await runSession({ options: resolved, events, openRpc, url, instanceId })
     if (signal?.aborted) return
-    events.emit(eventName.studioDisconnected, { code, reason })
 
-    assertAccepted({ code, reason, studioUrl })
-    if (code === RunnerCloseCode.SUPERSEDED || code === RunnerCloseCode.STOPPED) return
-
+    // Each of Studio's own close codes is final: it refused this runner, another process took over, or someone stopped it.
+    const final = Object.values<number>(RunnerCloseCode).includes(code)
     // Reset only once Studio called connect(), so a socket that opens and closes again backs off.
     if (connected) attempt = 0
-    const delayMs = Math.random() * Math.min(1_000 * 2 ** Math.min(attempt++, 16), maxRetryDelay)
-    events.emit(eventName.studioReconnecting, { delayMs })
-    await delay(delayMs, undefined, { signal }).catch(() => {})
+    const retryDelayMs = final ? undefined : Math.round(Math.random() * Math.min(1_000 * 2 ** Math.min(attempt++, 16), maxRetryDelay))
+    events.emit(eventName.studioDisconnected, { code, reason, retryDelayMs })
+    assertAccepted({ code, reason, studioUrl })
+    if (retryDelayMs === undefined) return
+
+    await delay(retryDelayMs, undefined, { signal }).catch(() => {})
   }
 }
 

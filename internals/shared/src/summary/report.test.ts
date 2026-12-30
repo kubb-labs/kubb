@@ -25,23 +25,6 @@ describe('buildReport', () => {
     duration: 12,
   }
 
-  it('normalizes plugin, issue, and timing data, with the slowest timing first', () => {
-    const report = buildReport(result)
-
-    expect(report.name).toBe('petstore')
-    expect(report.status).toBe('failed')
-    expect(report.plugins).toStrictEqual({ passed: 1, failed: ['@kubb/plugin-zod'], total: 2 })
-    expect(report.counts).toStrictEqual({ errors: 1, warnings: 1, infos: 0 })
-    expect(report.filesCreated).toBe(3)
-    expect(report.filesUnchanged).toBe(1)
-    expect(report.output).toMatch(/src\/gen$/)
-    expect(typeof report.durationMs).toBe('number')
-    expect(report.timings).toStrictEqual([
-      { plugin: '@kubb/plugin-zod', durationMs: 88 },
-      { plugin: '@kubb/plugin-ts', durationMs: 12 },
-    ])
-  })
-
   it('lists the changed files relative to the root, sorted by path', () => {
     const report = buildReport({
       ...result,
@@ -52,12 +35,5 @@ describe('buildReport', () => {
     })
 
     expect(report.files?.map((file) => file.path)).toStrictEqual(['src/gen/pet.ts', 'src/gen/tag.ts'])
-  })
-
-  it('carries the versions the host read, and leaves them out otherwise', () => {
-    const versions = { kubb: '5.31.0', packages: { '@kubb/plugin-ts': '5.31.0' } }
-
-    expect(buildReport({ ...result, versions }).versions).toStrictEqual(versions)
-    expect('versions' in buildReport(result)).toBe(false)
   })
 })

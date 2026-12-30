@@ -10,11 +10,10 @@ import {
   getConfigFolder,
   logLevel as logLevelMap,
   type PublishedBuild,
-  toProblem,
 } from '@internals/shared'
 import { createPlainWriter, installSummary } from '@internals/shared/cli'
 import { formatMs, pluralize, read, toError } from '@internals/utils'
-import { createRun, type Diagnostic, Diagnostics, eventName, Hookable, type KubbHooks } from '@kubb/core'
+import { createRun, type Diagnostic, Diagnostics, eventName, getEventSource, Hookable, type KubbHooks } from '@kubb/core'
 import { version as kubbVersion } from '../../package.json'
 import { type CiContext, detectCi } from './ci.ts'
 import { loadBuild } from './loadBuild.ts'
@@ -232,11 +231,11 @@ export async function build(options: BuildOptions): Promise<void> {
   const run = createRun()
   const print = async () => {
     for await (const event of run.events) {
-      const problem = toProblem(event)
+      const problem = event.type === eventName.diagnostic && getEventSource(event)
       if (problem) problems.push(problem)
       await summary.push(event)
       if (event.type === eventName.runDone && event.data.status !== 'failed') {
-        done(`Generated ${pluralize(event.data.fileCount ?? 0, 'file')} in ${formatMs(event.data.duration)}`)
+        done(`Generated ${pluralize(event.data.fileCount, 'file')} in ${formatMs(event.data.duration)}`)
       }
     }
   }

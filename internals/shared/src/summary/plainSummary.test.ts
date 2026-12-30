@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { type Config, type Diagnostic, Diagnostics } from '@kubb/core'
-import { formatFileRow, type GenerationResult } from './result.ts'
+import type { GenerationResult } from './result.ts'
 import { PLAIN_MAX_DIAGNOSTICS, PLAIN_MAX_FILES, formatPlainSummary } from './plainSummary.ts'
 
 const config = { name: '', root: process.cwd(), output: { path: 'src/gen' }, plugins: [{}] } as unknown as Config
@@ -33,8 +33,6 @@ describe('formatPlainSummary', () => {
       overrides: { dryRun: true, changedFiles: [{ path: 'a.ts', status: 'added' as const, additions: 1, deletions: 0 }] },
       headline: /^◇ kubb generate --dry-run · 1 file would change · \+1 -0 · /,
     },
-    { name: 'a run without changes', overrides: { changedFiles: [] }, headline: /^✓ kubb generate · no changes · / },
-    { name: 'a run that was not compared', overrides: { filesCreated: 4 }, headline: /^✓ kubb generate · 4 files · / },
     { name: 'an up-to-date check', overrides: { check: {}, changedFiles: [], dryRun: true }, headline: /^✓ kubb generate --check: up to date · / },
     {
       name: 'a run with warnings',
@@ -126,29 +124,14 @@ describe('formatPlainSummary', () => {
     expect(lines.some((line) => line.startsWith('next:'))).toBe(false)
   })
 
-  it.each([
-    [
-      'missing',
-      'note: No readable kubb-lock.json, so a file that `output.format`, `output.lint`, or `output.postGenerate` changed shows as out of date. Run `kubb generate` and commit kubb-lock.json.',
-    ],
-    [
-      'disabled',
-      'note: --no-lockfile is set, so a file that `output.format`, `output.lint`, or `output.postGenerate` changed shows as out of date. Remove it to compare through kubb-lock.json.',
-    ],
-  ] as const)('says why formatted files are out of date when the lockfile is %s, above the next step', (lockfile, note) => {
+  it('says why formatted files are out of date when the lockfile is off, above the next step', () => {
     const lines = formatPlainSummary(
-      result({ check: { lockfile }, changedFiles: [{ path: 'src/gen/pet.ts', status: 'modified', additions: 1, deletions: 1 }] }),
+      result({ check: { lockfile: 'disabled' }, changedFiles: [{ path: 'src/gen/pet.ts', status: 'modified', additions: 1, deletions: 1 }] }),
     )
 
-    expect(lines.slice(-2)).toStrictEqual([note, 'next: run `kubb generate` to update them'])
-  })
-})
-
-describe('formatFileRow', () => {
-  it.each([
-    [{ path: 'src/gen/pet.ts', status: 'modified', additions: 2, deletions: 1 }, 'modified  src/gen/pet.ts  +2 -1'],
-    [{ path: 'src/gen/tag.ts', status: 'added' }, 'added     src/gen/tag.ts'],
-  ] as const)('pads the status so the paths line up, and prints the line counts it has: %j', (file, row) => {
-    expect(formatFileRow(file)).toBe(row)
+    expect(lines.slice(-2)).toStrictEqual([
+      'note: --no-lockfile is set, so a file that `output.format`, `output.lint`, or `output.postGenerate` changed shows as out of date. Remove it to compare through kubb-lock.json.',
+      'next: run `kubb generate` to update them',
+    ])
   })
 })

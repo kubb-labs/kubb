@@ -148,7 +148,7 @@ export function toTelemetryPlugins(plugins: Config['plugins']): Array<TelemetryP
 export function toTelemetryStep(event: KubbEvent): TelemetryStep | undefined {
   if (event.type !== eventName.actionDone) return undefined
   const { data } = event
-  const { step = '', command, duration = 0 } = data
+  const { step = '', command, duration } = data
   const name = TOOL_STEPS.get(step)
 
   return name && { name, tool: command, duration, success: data.status === 'success', exitCode: data.status === 'success' ? 0 : data.exitCode }

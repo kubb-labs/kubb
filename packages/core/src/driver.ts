@@ -500,6 +500,7 @@ export class Driver {
             crashSite: undefined,
           }))
 
+          if (runs.length) this.#run?.emit({ type: eventName.stepStart, data: { step: 'plugins', total: runs.length } })
           for (const { plugin } of runs) {
             const { name } = plugin
             this.#run?.emit({ type: eventName.actionStart, data: { id: `plugin:${name}`, kind: 'plugin', step: 'plugins', name } })
@@ -513,6 +514,7 @@ export class Driver {
           this.options.signal?.throwIfAborted()
           // Every plugin ends here, in plugin order, so its duration and success cover `finalize` too.
           for (const state of runs) diagnostics.push(...(await this.#finishPlugin(state)))
+          if (runs.length) this.#run?.emit({ type: eventName.stepDone, data: { step: 'plugins' } })
 
           await hooks.callHook('kubb:plugins:done', { config, files: this.fileManager.files })
 
@@ -532,8 +534,7 @@ export class Driver {
             config,
           })
 
-          const isSettled = await this.#settleAdapter()
-          if (isSettled) this.#run?.emit({ type: eventName.stepDone, data: { step: 'plugins' } })
+          await this.#settleAdapter()
 
           return { diagnostics: Diagnostics.dedupe(this.#withoutIgnored(diagnostics)), files: generated }
         } catch (caughtError) {
@@ -545,15 +546,13 @@ export class Driver {
     )
   }
 
-  // Reports a rejection, always as an error, and returns `false` instead of throwing, since a failed build settles the adapter too.
-  async #settleAdapter(): Promise<boolean> {
-    if (!this.adapter?.settle) return true
+  // Reports a rejection, always as an error, instead of throwing, since a failed build settles the adapter too.
+  async #settleAdapter(): Promise<void> {
+    if (!this.adapter?.settle) return
     try {
       await this.adapter.settle()
-      return true
     } catch (error) {
       Diagnostics.report({ ...Diagnostics.fromExtension(error, { kind: 'adapter', extension: this.adapter }), severity: 'error' })
-      return false
     }
   }
 
