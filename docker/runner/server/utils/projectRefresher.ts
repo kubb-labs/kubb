@@ -6,16 +6,27 @@ import process from 'node:process'
 // Extensions are the user's to update, so a new image never moves them.
 const EXTENSION = /^@kubb\/(plugin|adapter)-/
 
+// A prerelease image installs packed archives, which its package.json lists as `file:packages/<name>.tgz`.
+const ARCHIVE = /^file:.*packages\/[^/]+\.tgz$/
+
 type Manifest = { dependencies?: Record<string, string> }
 type Lockfile = { packages?: Record<string, { version?: string }> }
 export type RunOptions = { command: string; args: Array<string>; cwd: string }
 
 export type ProjectRefresherOptions = {
-  /** The folder holding the `package.json` and `package-lock.json` the image installed. */
+  /** The folder holding the `package.json` and `package-lock.json` the image installed, and its `packages/` archives. */
   image: string
   env?: { KUBB_RUNNER_ROOT?: string }
   /** Runs the package manager. Tests pass their own. */
   run?: (options: RunOptions) => void
+}
+
+function readDependencies(folder: string): Record<string, string> {
+  const file = path.join(folder, 'package.json')
+  if (!existsSync(file)) return {}
+  const { dependencies = {} }: Manifest = JSON.parse(readFileSync(file, 'utf8'))
+
+  return dependencies
 }
 
 function runInherited({ command, args, cwd }: RunOptions): void {
@@ -57,14 +68,21 @@ class ProjectRefresher {
     }
   }
 
-  // The exact versions the image installed, so the project matches the image the build checked.
+  // The exact packages the image installed, so the project matches the image the build checked. An archive in the
+  // project came from an earlier image and not from the user, so this image replaces it too.
   #corePackages(lock: string): Array<string> {
-    const { dependencies = {} }: Manifest = JSON.parse(readFileSync(path.join(this.#image, 'package.json'), 'utf8'))
+    const dependencies = readDependencies(this.#image)
     const { packages = {} }: Lockfile = JSON.parse(lock)
+    const archived = Object.entries(readDependencies(this.#root)).flatMap(([name, spec]) => (ARCHIVE.test(spec) ? [name] : []))
+    const names = Object.keys(dependencies).filter((name) => !EXTENSION.test(name) || ARCHIVE.test(dependencies[name] ?? ''))
 
-    return Object.keys(dependencies)
-      .filter((name) => !EXTENSION.test(name))
-      .map((name) => `${name}@${packages[`node_modules/${name}`]?.version ?? dependencies[name]}`)
+    return [...new Set([...names, ...archived])].flatMap((name) => {
+      const spec = dependencies[name] ?? ''
+      if (ARCHIVE.test(spec)) return [path.join(this.#image, spec.slice('file:'.length))]
+      const version = packages[`node_modules/${name}`]?.version ?? spec
+
+      return version ? [`${name}@${version}`] : []
+    })
   }
 }
 
