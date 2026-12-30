@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { createProperty } from './nodes/property.ts'
-import { createSchema } from './nodes/schema.ts'
+import { createProperty } from '../nodes/property.ts'
+import { createSchema } from '../nodes/schema.ts'
 import { applyMacros, type Macro } from './macro.ts'
 
 describe('applyMacros', () => {

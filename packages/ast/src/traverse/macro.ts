@@ -1,4 +1,4 @@
-import type { Node } from './nodes/index.ts'
+import type { Node } from '../nodes/index.ts'
 import type { Visitor, VisitorContext, VisitorDepth, VisitorKey } from './visitor.ts'
 import { transform, visitorKeys } from './visitor.ts'
 

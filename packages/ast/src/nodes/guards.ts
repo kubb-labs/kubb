@@ -1,5 +1,5 @@
-import type { HttpOperationNode, OperationNode } from './nodes/operation.ts'
-import type { SchemaNode, SchemaNodeByType } from './nodes/schema.ts'
+import type { HttpOperationNode, OperationNode } from './operation.ts'
+import type { SchemaNode, SchemaNodeByType } from './schema.ts'
 
 /**
  * Narrows a `SchemaNode` to the variant that matches `type`.

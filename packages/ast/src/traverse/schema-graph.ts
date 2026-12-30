@@ -1,10 +1,10 @@
 import { memo } from '@internals/utils'
-import { nodeKinds } from '../node-kinds.ts'
+import { nodeKinds } from '../nodes/node-kinds.ts'
 import type { Node } from '../nodes/index.ts'
 import type { OperationNode } from '../nodes/operation.ts'
 import type { SchemaNode } from '../nodes/schema.ts'
-import { collect, visitChildNodes } from '../visitor.ts'
-import { resolveRefName } from '../ref/refs.ts'
+import { collect, visitChildNodes } from './visitor.ts'
+import { resolveRefName } from '../schema/refs.ts'
 
 type RefEntry = { name: string; hasPointer: boolean }
 

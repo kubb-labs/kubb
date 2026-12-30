@@ -1,7 +1,8 @@
 import { hash } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
-import { createText } from './code.ts'
-import { createFile, createImport, createSource } from './file.ts'
+import { createText } from '../nodes/code.ts'
+import { createImport, createSource } from '../nodes/file.ts'
+import { createFile } from './create-file.ts'
 
 describe('createFile', () => {
   it('gives every file of one path the SHA-256 of that path as id', () => {

@@ -1,1 +1,1 @@
-export { getName, getTarget, isBareRef as isAlias, mergeSchema, resolveRef as getSchema } from '../ref/refs.ts'
+export { getName, getTarget, isBareRef as isAlias, mergeSchema, resolveRef as getSchema } from '../schema/refs.ts'

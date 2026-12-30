@@ -1,6 +1,6 @@
 import { memo } from '@internals/utils'
-import { refTarget } from '../node-kinds.ts'
-import { narrowSchema } from '../guards.ts'
+import { refTarget } from '../nodes/node-kinds.ts'
+import { narrowSchema } from '../nodes/guards.ts'
 import { createSchema, type RefSchemaNode, type SchemaNode } from '../nodes/schema.ts'
 
 /**

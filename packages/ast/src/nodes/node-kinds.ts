@@ -1,4 +1,4 @@
-import type { SchemaType } from './nodes/schema.ts'
+import type { SchemaType } from './schema.ts'
 
 /**
  * Node kind discriminators used by every AST node (for example `node.kind === nodeKinds.text`).

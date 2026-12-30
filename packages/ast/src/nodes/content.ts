@@ -1,4 +1,4 @@
-import { nodeKinds } from '../node-kinds.ts'
+import { nodeKinds } from './node-kinds.ts'
 import { type BaseNode, nodeFactory } from './base.ts'
 import type { ParameterStyle } from './parameter.ts'
 import type { SchemaNode } from './schema.ts'

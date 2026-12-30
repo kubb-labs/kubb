@@ -1,1 +1,1 @@
-export { applyMacros as apply, compareMacroOrder as compareOrder } from '../macro.ts'
+export { applyMacros as apply, compareMacroOrder as compareOrder } from '../traverse/macro.ts'

@@ -3,4 +3,4 @@ export {
   collectSchemaRefs as getRefNames,
   collectUsedSchemaNames as getUsedNames,
   findCircularSchemas as getCircularNames,
-} from '../schema/schema-graph.ts'
+} from '../traverse/schema-graph.ts'
