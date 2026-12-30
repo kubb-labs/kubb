@@ -78,12 +78,11 @@
     "start": "tsdown --watch ./src",
     "typecheck": "tsc"
   },
-  "devDependencies": {
-    "@internals/utils": "workspace:*",
-    "@kubb/ast": "workspace:*"
-  },
-  "peerDependencies": {
+  "dependencies": {
     "@kubb/ast": "workspace:^"
+  },
+  "devDependencies": {
+    "@internals/utils": "workspace:*"
   },
   "engines": {
     "node": ">=24"
