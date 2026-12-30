@@ -32,7 +32,7 @@ const diagnosticCatalog = {
     code: 'KUBB_INPUT_UNREACHABLE',
     title: 'Input unreachable',
     cause:
-      'A URL set as `input` (or reached through a `$ref`) never answered, so the request failed before a status came back. A refused connection, an unknown host, an expired certificate, and a timeout all land here.',
+      'A URL set as `input`, or the extension registry, never answered, so the request failed before a status came back. A refused connection, an unknown host, an expired certificate, and a timeout all land here.',
     fix: 'Check that the host is running and reachable from this machine. For a local server, start it and confirm the port matches the one in `input`.',
   },
   gitInputFailed: {
@@ -168,7 +168,7 @@ const diagnosticCatalog = {
   deprecated: {
     code: 'KUBB_DEPRECATED',
     title: 'Deprecated',
-    cause: 'A referenced schema is marked `deprecated`.',
+    cause: 'The spec marks a schema or property as `deprecated`.',
     fix: 'Move off the deprecated schema. To hide the message, add `KUBB_DEPRECATED` to `diagnostics.ignore` in kubb.config.ts.',
   },
   adapterRequired: {
@@ -275,8 +275,8 @@ const diagnosticCatalog = {
   configFailed: {
     code: 'KUBB_CONFIG_FAILED',
     title: 'Config failed to load',
-    cause: 'The config file threw while it was loaded, or exports no configuration.',
-    fix: 'Fix the error the config file throws, shown under `caused by:`, and check that it exports a config or a list of configs.',
+    cause: 'The config file threw while it was loaded, or the path passed with `--config` does not exist.',
+    fix: 'Fix the error the config file throws, shown under `caused by:`, or correct the `--config` path.',
   },
   configEditFailed: {
     code: 'KUBB_CONFIG_EDIT_FAILED',
@@ -300,14 +300,14 @@ const diagnosticCatalog = {
   registryFailed: {
     code: 'KUBB_REGISTRY_FAILED',
     title: 'Registry failed',
-    cause: 'The extension registry answered with no usable list of extensions.',
+    cause: '`kubb add` without an id found no extensions in the registry.',
     fix: 'Try again later, and check that https://kubb.dev/registry/index.json opens on your network.',
   },
   moduleNotFound: {
     code: 'KUBB_MODULE_NOT_FOUND',
     title: 'Module not found',
-    cause: 'A package that Kubb or an extension loads at run time is not installed, or is installed in a version that does not work.',
-    fix: 'Install the package the message names in the project, then run Kubb again. The `caused by:` line shows the load error.',
+    cause: 'Kubb Studio changes the options of an adapter whose package is not installed in the project.',
+    fix: 'Install the package the message names in the project, or change the adapter options in the config file.',
   },
   renderFailed: {
     code: 'KUBB_RENDER_FAILED',
