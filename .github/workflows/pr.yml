@@ -276,7 +276,7 @@ jobs:
       # Fails the job when the pull request adds a finding. Older findings do not fail it.
       # The action runs the `fallow` version pinned in the root package.json, so bump it there.
       - name: Audit changed code
-        uses: fallow-rs/fallow@24e8f4ba29795d510fa75364f3ed530817eb8e83 # v3.59.1
+        uses: fallow-rs/fallow@79cb25b6b597cb95599d61d7afc10c332c29ffbb # v4.1.0
         with:
           command: audit
           comment: true

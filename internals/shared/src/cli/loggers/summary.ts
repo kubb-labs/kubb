@@ -187,12 +187,8 @@ class Summary {
       ...generated,
       // A check reports on the config the user wrote, not on the copy prepared to write nothing.
       config: outputCheck?.original(config) ?? config,
-      // The plain summary prints where a problem sits in the spec and the installed versions. The printer draws the
-      // code frame of the human one.
-      diagnosticPositions: human ? undefined : await locate({ config, diagnostics: generated.diagnostics }),
-      // A failed read leaves the versions out rather than failing the summary.
-      versions: human ? undefined : await this.#readVersions(resolve(config.root ?? '.')),
       dryRun: this.#writesNothing,
+      ...(await this.#plainDetails({ config, diagnostics: generated.diagnostics })),
     }
     const compared = generation && result.status !== 'failed' ? await this.#compareOutput({ config, generation }) : undefined
     // A check builds in memory, so its group says so instead of claiming the generation succeeded before the verdict.
@@ -216,8 +212,19 @@ class Summary {
     this.#printer.flushNotes()
   }
 
-  #readVersions(root: string): Promise<Versions | undefined> {
-    return memo(this.#versions, root, () => readVersions({ root, version: this.#version }).catch(() => undefined))
+  /** What only the plain summary prints. The printer draws the code frame of a problem in the human one. */
+  async #plainDetails({
+    config,
+    diagnostics,
+  }: Pick<GenerationResult, 'config' | 'diagnostics'>): Promise<Pick<GenerationResult, 'diagnosticPositions' | 'versions'>> {
+    if (this.ctx.human) return {}
+    const root = resolve(config.root ?? '.')
+
+    return {
+      diagnosticPositions: await locate({ config, diagnostics }),
+      // A failed read leaves the versions out rather than failing the summary.
+      versions: await memo(this.#versions, root, () => readVersions({ root, version: this.#version }).catch(() => undefined)),
+    }
   }
 
   /** What the run changed: from the check, or else from the tracker. */

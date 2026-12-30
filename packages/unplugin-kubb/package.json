@@ -116,7 +116,7 @@
     "@kubb/plugin-barrel": "workspace:*",
     "jiti": "^2.7.0",
     "unplugin": "^3.8.0",
-    "yuku": "^0.30.2"
+    "yuku": "^0.31.0"
   },
   "devDependencies": {
     "@farmfe/core": "^2.0.2",

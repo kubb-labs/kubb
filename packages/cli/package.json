@@ -64,8 +64,8 @@
     "typecheck": "tsc"
   },
   "dependencies": {
-    "@clack/core": "^1.6.0",
-    "@clack/prompts": "^1.9.0",
+    "@clack/core": "^1.6.1",
+    "@clack/prompts": "^1.9.1",
     "@gunshi/plugin-dryrun": "^0.37.3",
     "@kubb/core": "workspace:*",
     "chokidar": "^6.0.1",
@@ -75,7 +75,7 @@
     "pretty-ms": "catalog:",
     "tinyexec": "catalog:",
     "verkit": "^0.5.0",
-    "yuku": "^0.30.2"
+    "yuku": "^0.31.0"
   },
   "devDependencies": {
     "@internals/shared": "workspace:*",

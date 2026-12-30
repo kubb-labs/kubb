@@ -60,11 +60,12 @@ export function maskToken({ message, token }: { message: string; token: string |
 }
 
 /**
- * Drops the query string and fragment from every http(s) URL in `text`. A presigned input URL carries its
+ * Drops the credentials, query string, and fragment from every http(s) URL in `text`. A presigned input URL carries its
  * signature in the query string, so a message that names the input must not reach the log whole.
  */
 export function redactUrls(text: string): string {
-  return text.replace(/https?:\/\/[^\s"'`<>]+/gi, (match) => {
+  // Credentials can hold a quote or an `@`, so they end at the last `@` before the path.
+  return text.replace(/https?:\/\/(?:[^\s/?#]*@)?[^\s"'`<>]+/gi, (match) => {
     if (!URL.canParse(match)) return match
     const url = new URL(match)
     url.username = ''

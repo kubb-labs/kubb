@@ -125,6 +125,19 @@ describe('kubb init', () => {
     expect(process.exitCode).toBe(1)
   })
 
+  it.each([
+    { label: 'the default plugin does not support this Kubb version', plugins: undefined, expected: '"plugin-ts" requires Kubb >=99' },
+    { label: 'a plugin is not in the registry', plugins: 'zod,nope', expected: 'Not in the Kubb registry: nope.' },
+  ])('says why and installs nothing when $label', async ({ plugins, expected }) => {
+    stubFetch({ body: registryIndex([official('plugin-ts', { compatibility: { kubb: '>=99' } }), official('plugin-zod', { export: 'pluginZod' })]) })
+
+    await run({ yes: true, plugins, dryRun: off })
+
+    expect(output.join('\n')).toContain(expected)
+    expect(install).not.toHaveBeenCalled()
+    expect(process.exitCode).toBe(1)
+  })
+
   it('uses the found spec and writes nothing in a dry run', async () => {
     await run({ yes: true, dryRun: on })
 
