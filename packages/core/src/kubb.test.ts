@@ -1040,21 +1040,24 @@ describe('Kubb.generate events', () => {
     expect(readBefore[0]).toBeGreaterThan(5)
   })
 
-  it('stops the build when the run is canceled, and ends its events', async () => {
+  it.each(['cancel()', 'signal'])('stops the build and ends its events when stopped with %s', async (stopWith) => {
     const reason = new Error('Stopped by the user')
     const visited: Array<string | null | undefined> = []
-    const run = Kubb.generate([
+    const controller = new AbortController()
+    const configs = [
       makeConfig({
         adapter: makeAdapter({ schemas: makeSchemas(5) }),
         plugins: [
           makeSchemaPlugin('types', ({ name }) => {
             visited.push(name)
-            run.cancel(reason)
+            if (stopWith === 'signal') controller.abort(reason)
+            else run.cancel(reason)
           }),
         ],
       }),
       twoPlugins(),
-    ])
+    ]
+    const run = Kubb.generate(configs, { signal: controller.signal })
     const reading = Array.fromAsync(run.events)
 
     await expect(Array.fromAsync(run)).rejects.toBe(reason)

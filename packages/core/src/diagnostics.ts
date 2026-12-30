@@ -313,7 +313,7 @@ export class Diagnostics {
   static emit(run: Run, value: ProblemDiagnostic | UpdateDiagnostic | unknown, { position }: { position?: DiagnosticPosition } = {}): void {
     const thrown = value instanceof Error || typeof (value as Diagnostic | undefined)?.code !== 'string'
     const diagnostic = thrown ? Diagnostics.from(value) : (value as ProblemDiagnostic | UpdateDiagnostic)
-    if (!isProblem(diagnostic) || diagnostic.code !== diagnosticCode.unknown) {
+    if (diagnostic.code !== diagnosticCode.unknown) {
       run.emit({ type: 'kubb:diagnostic', data: toEventData({ diagnostic, position }) }, diagnostic)
       return
     }

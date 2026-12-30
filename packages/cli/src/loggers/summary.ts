@@ -134,7 +134,7 @@ class Summary {
     const drawsRun = !this.#ctx.session
     const ends = event.type === 'kubb:result'
     if (drawsRun && !ends) this.#timelineView.push(event)
-    if (drawsRun) this.#commandOutput.push(event)
+    this.#commandOutput.push(event)
     await this.#printer.push(event)
     this.#session.pushRun(event)
     if (drawsRun) await this.#generation.push(event)

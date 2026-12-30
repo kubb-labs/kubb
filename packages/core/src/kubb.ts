@@ -384,7 +384,7 @@ export class Kubb {
         try {
           yield { ...(await kubb.generate({ processOutput, force, lockfile, throwOnError: false })), kubb }
         } catch (error) {
-          if (signal?.aborted || run.signal.aborted) throw error
+          if (kubb.#signal.aborted) throw error
           yield { success: false, files: [], diagnostics: [Diagnostics.from(error)], input: null, document: null, kubb, error }
         }
       }
