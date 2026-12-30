@@ -3,7 +3,7 @@ import { dryRunId, type DryRunExtensions, yesArg } from './shared.ts'
 
 export const command = defineWithTypes<{ extensions: DryRunExtensions }>()({
   name: 'update',
-  description: 'Update installed extensions, regenerate, and summarize file changes.',
+  description: 'Update installed extensions to the versions the Kubb registry pins.',
   examples: ['kubb update', 'kubb update --dry-run', 'kubb update plugin-zod plugin-ts --yes'].join('\n'),
   args: {
     ids: {
