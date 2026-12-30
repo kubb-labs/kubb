@@ -190,7 +190,8 @@ export async function run({ input, configPath }: ValidateOptions): Promise<void>
       printFailed({ error, diagnostic, position: positions.get(diagnostic), input, adapterName, missingAdapter, hrStart })
       return
     }
-    printPlainResult({ status: 'failed', input, adapters: adapterName ? [adapterName] : [], hrStart, diagnostics: [diagnostic], positions })
+    const nextStep = failureNextStep({ current, missingAdapter })
+    printPlainResult({ status: 'failed', input, adapters: adapterName ? [adapterName] : [], hrStart, diagnostics: [diagnostic], positions, nextStep })
   }
 }
 
@@ -207,6 +208,13 @@ function describeFailure({ error, current }: { error: unknown; current: Target |
   return { diagnostic, adapterName: current?.adapter?.name, missingAdapter }
 }
 
+/** What to fix before the next run: the spec once an adapter read it, otherwise what kept Kubb from getting that far. */
+function failureNextStep({ current, missingAdapter }: { current: Target | undefined; missingAdapter: boolean }): string {
+  if (missingAdapter) return `install \`${FALLBACK_ADAPTER}\``
+
+  return current?.adapter ? 'fix the spec' : 'fix the config'
+}
+
 /** Prints the result as plain text on stdout, for CI, a pipe, or an AI coding agent. */
 function printPlainResult({
   status,
@@ -215,6 +223,7 @@ function printPlainResult({
   hrStart,
   diagnostics,
   positions,
+  nextStep,
 }: {
   status: 'success' | 'failed'
   input: string
@@ -222,6 +231,7 @@ function printPlainResult({
   hrStart: [number, number]
   diagnostics: Array<Diagnostic>
   positions?: ReadonlyMap<Diagnostic, DiagnosticPosition>
+  nextStep?: string
 }): void {
   const durationMs = getElapsedMs(hrStart)
   const head = status === 'success' ? '✓ kubb validate' : '✗ kubb validate failed'
@@ -229,6 +239,6 @@ function printPlainResult({
   for (const diagnostic of diagnostics) {
     lines.push('', ...Diagnostics.format(diagnostic, { audience: 'agent', position: positions?.get(diagnostic) }))
   }
-  if (status === 'failed') lines.push('', 'next: fix the spec, then run `kubb validate` again')
+  if (nextStep) lines.push('', `next: ${nextStep}, then run \`kubb validate\` again`)
   console.log(lines.join('\n'))
 }
