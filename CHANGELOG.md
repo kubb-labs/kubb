@@ -1,5 +1,25 @@
 # Changelog
 
+## v5.45.4 — Dec 30, 2026
+
+### @kubb/adapter-oas
+
+#### Bug Fixes
+
+- Follow a `$ref` that points at another `$ref`. A parameter, request body, response, header, or path item behind such an alias was left out of the generated code without a message. ([#5149](https://github.com/kubb-labs/kubb/pull/5149), [`13051aa`](https://github.com/kubb-labs/kubb/commit/13051aaf6442ba6b634307390789cb125dba3b79))
+
+### @kubb/schema-json
+
+#### Bug Fixes
+
+- Follow a `$ref` that points at another `$ref`. A parameter, request body, response, header, or path item behind such an alias was left out of the generated code without a message. ([#5149](https://github.com/kubb-labs/kubb/pull/5149), [`13051aa`](https://github.com/kubb-labs/kubb/commit/13051aaf6442ba6b634307390789cb125dba3b79))
+
+### Contributors
+
+Thanks to everyone who contributed to this release:
+
+[@stijnvanhulle](https://github.com/stijnvanhulle)
+
 ## v5.45.3 — Dec 29, 2026
 
 ### @kubb/cli
