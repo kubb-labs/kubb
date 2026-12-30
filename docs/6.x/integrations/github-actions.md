@@ -21,18 +21,36 @@ GitHub Actions runs your `kubb.config.ts` on each pull request, with or without 
 
 ## With Kubb Studio
 
-[kubb-labs/action](https://github.com/kubb-labs/action) runs `kubb studio build` on each pull request, publishes the package to Kubb Studio, and comments the install command and the changed files. It installs the `@kubb/build` that matches your Kubb version.
+On each pull request, [kubb-labs/action](https://github.com/kubb-labs/action):
+
+- Installs the `@kubb/build` that matches your Kubb version, and runs `kubb studio build`.
+- Publishes the package to Kubb Studio.
+- Comments the install command and the changed files.
 
 ### Add the workflow
 
-Let Kubb Studio add the workflow, so you store no token:
+Kubb Studio can add the workflow for you. Both ways store no token.
+
+::tabs
+
+:::tabs-item{label="Let Kubb Studio add it"}
 
 1. In Kubb Studio, open **Settings › Organization › Integrations › GitHub** and connect the repository's GitHub account.
 2. Choose **Add repository**, pick the repository, and choose **Open pull request**.
 3. Merge that pull request. It adds `.github/workflows/kubb.yml`, which builds each pull request.
-4. Without a `kubb.config.ts`, the first run opens a second pull request, `chore: initialize Kubb`. Merge that one too.
+4. In that file, add a `push` trigger under `on`, which Kubb Studio leaves out:
 
-To write the file yourself, pick the repository under **Repository** in the project's **Edit** dialog in Kubb Studio, then add:
+```yaml [.github/workflows/kubb.yml]
+push:
+  branches: [main]
+```
+
+:::
+
+:::tabs-item{label="Write it yourself"}
+
+1. In Kubb Studio, open the project's **Edit** dialog and pick the repository under **Repository**.
+2. Add the workflow:
 
 ```yaml [.github/workflows/kubb.yml]
 on:
@@ -55,19 +73,37 @@ jobs:
       - uses: kubb-labs/action@v0
 ```
 
-The `push` trigger builds `main`, so pull requests have a build to compare with. The workflow Kubb Studio adds leaves it out, so add it there too. Each build of `main` is a [release](https://kubb.studio/docs/builds/publish-from-ci#build-versions) and fails when its version already exists or is not higher than the last release. A pull request build is a preview that expires after seven days.
+:::
 
-Fork pull requests get no ID token or secrets, so the action skips them.
+::
+
+| Event                    | What the action does                                                                                                    |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------- |
+| Pull request             | Publishes a preview that expires after seven days                                                                       |
+| Pull request from a fork | Nothing. Forks get no ID token or secrets                                                                               |
+| Push to `main`           | Publishes a [release](https://kubb.studio/docs/builds/publish-from-ci#build-versions), which pull requests compare with |
+
+A release build fails when its version already exists or is not higher than the last release.
+
+### Start without a config
+
+Without a `kubb.config.ts`, the first run opens a second pull request, `chore: initialize Kubb`. Merge that one too.
 
 > [!IMPORTANT]
-> To let the action open the `chore: initialize Kubb` pull request, turn on **Allow GitHub Actions to create and approve pull requests** in GitHub under **Settings › Actions › General**.
+> To let the action open that pull request, turn on **Allow GitHub Actions to create and approve pull requests** in GitHub under **Settings › Actions › General**.
 
-> [!TIP]
-> `actions/checkout` stores the workflow's token in the Git configuration, where install scripts can read it. Only the `chore: initialize Kubb` pull request needs that token there. Once `kubb.config.ts` is on `main`, set `contents: read` and add `persist-credentials: false` under `with` of `actions/checkout`.
+`actions/checkout` stores the workflow's token in the Git configuration, where install scripts can read it. Only that pull request needs the token there, so once `kubb.config.ts` is on `main`:
+
+- Set `contents: read`.
+- Add `persist-credentials: false` under `with` of `actions/checkout`.
 
 ### Use a CI token instead
 
-When the repository is not in Kubb Studio, store a [CI token](https://kubb.studio/docs/builds/publish-from-ci#prerequisites) as the secret `KUBB_TOKEN`. Pass it to the action and drop `id-token: write`:
+When the repository is not in Kubb Studio:
+
+1. Store a [CI token](https://kubb.studio/docs/builds/publish-from-ci#prerequisites) as the secret `KUBB_TOKEN`.
+2. Drop `id-token: write` from the workflow.
+3. Pass the token to the action:
 
 ```yaml [.github/workflows/kubb.yml]
 - uses: kubb-labs/action@v0
@@ -79,7 +115,7 @@ When the repository is not in Kubb Studio, store a [CI token](https://kubb.studi
 
 - [Install a build](https://kubb.studio/docs/builds/publish-from-ci#install-the-build) by name from Kubb Studio's npm registry.
 - [Download release builds](https://kubb.studio/docs/builds/github-actions#download-release-builds) to publish them to npm or copy them to S3.
-- Look up the action's inputs and outputs in the [action reference](https://kubb.studio/docs/builds/github-action-reference).
+- [Look up the action's inputs and outputs](https://kubb.studio/docs/builds/github-action-reference).
 
 ## Without Kubb Studio
 
@@ -102,6 +138,10 @@ jobs:
       - run: git add src/gen && git diff --cached --exit-code --stat
 ```
 
-The last step fails when the committed files differ from the new output, and lists them. Replace `src/gen` with your `output.path`. When the job fails, run `npx kubb generate` and commit the result.
+The last step fails when the committed files differ from the new output, and lists them.
 
-If you do not commit the generated files, replace that step with your own build, such as `npm run build`. [Check generated code in CI](/docs/6.x/how-to/recipes#check-generated-code-in-ci) covers `shared.path`, formatters, and linters.
+- Replace `src/gen` with your `output.path`.
+- When the job fails, run `npx kubb generate` and commit the result.
+- If you do not commit the generated files, replace that step with your own build, such as `npm run build`.
+
+[Check generated code in CI](/docs/6.x/how-to/recipes#check-generated-code-in-ci) covers `shared.path`, formatters, and linters.

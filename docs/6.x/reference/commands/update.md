@@ -14,24 +14,33 @@ navigation:
 
 # kubb update
 
-`kubb update` moves installed extensions to their pinned registry version. Run `kubb generate` afterward to regenerate. It never changes `kubb.config.ts` and never downgrades. See [Extension commands](/docs/6.x/reference/commands#extension-commands).
+`kubb update` moves installed extensions to the version the registry pins.
 
 ```shell [Usage]
 kubb update [ids...] [options]
 ```
 
+- It never changes `kubb.config.ts`, and never downgrades.
+- Run `kubb generate` afterward to regenerate.
+
+[Extension commands](/docs/6.x/reference/commands#extension-commands) covers ids, versions, and project files.
+
 ## Arguments
 
-| Argument   | What it does                                                                                                                         |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `[ids...]` | The [registry ids](/docs/6.x/reference/commands#ids) to update. Without ids, it checks every installed extension the registry lists. |
+::field-group
+
+:::field{name="[ids...]" type="string"}
+The [registry ids](/docs/6.x/reference/commands#ids) to update. Without ids, it checks every installed extension the registry lists.
+:::
+
+::
 
 ## Options {#options}
 
-| Flag          | Default | What it does                                                               |
-| ------------- | ------- | -------------------------------------------------------------------------- |
-| `--yes`, `-y` | `false` | Skip the prompts. Installs every update except majors that were not named. |
-| `--dry-run`   | `false` | List the updates, then stop.                                               |
+| Flag          | Default | What it does                                                                     |
+| ------------- | ------- | -------------------------------------------------------------------------------- |
+| `--yes`, `-y` | `false` | Skips the prompts, and installs the updates that [start selected](#update-scope) |
+| `--dry-run`   | `false` | Lists the updates, then stops                                                    |
 
 ## Examples
 
@@ -42,30 +51,27 @@ kubb update plugin-zod plugin-ts --yes   # two extensions, no prompt
 
 ## Which extensions it updates {#update-scope}
 
-An extension is outdated when it is older than the pinned version, or listed in `package.json` but not installed. Kubb skips an update that does not support the Kubb or Node.js version and prints `Skipped <id>: <reason>`.
+An extension is outdated when it is:
 
-- The picker sorts rows by id, such as `plugin-zod · 5.2.0 → 6.0.0 · major`, and marks extensions outside `kubb-labs` with `(community)`.
-- Minor and patch updates start selected. A major starts unselected unless its id was named.
-- After the extensions, it installs the [runtime libraries](/docs/6.x/reference/commands/add#add-runtime-dependencies) the new versions list and the project lacks.
+- Older than the pinned version.
+- Listed in `package.json`, but not installed.
+
+| Update                                        | In the list              | With `--yes`             |
+| --------------------------------------------- | ------------------------ | ------------------------ |
+| Minor or patch                                | Selected                 | Installed                |
+| Major, and you named its id                   | Selected                 | Installed                |
+| Major, without its id                         | Not selected             | Left out                 |
+| Does not support your Kubb or Node.js version | Skipped, with the reason | Skipped, with the reason |
+
+After the extensions, it installs the [runtime libraries](/docs/6.x/reference/commands/add#add-runtime-dependencies) that the new versions list and the project lacks.
 
 ## Exit codes {#exit-codes}
 
-| Code | When                                                                                                                               |
-| ---- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `0`  | The updates are installed, nothing is outdated, or a prompt was canceled.                                                          |
-| `1`  | An id is not installed (other ids still update), a named update is incompatible, the registry is unreadable, or the install fails. |
-| `2`  | An id is not `owner/slug` or `slug` (nothing updates), or a flag is unknown.                                                       |
-| `3`  | The updates are installed, but a runtime library did not install.                                                                  |
+| Code | When                                                                                                   |
+| ---- | ------------------------------------------------------------------------------------------------------ |
+| `0`  | The updates are installed, nothing is outdated, or a prompt was canceled                               |
+| `1`  | A named extension is not installed or not compatible, the registry is unreadable, or the install fails |
+| `2`  | An id is malformed (nothing updates), or a flag is unknown                                             |
+| `3`  | The updates are installed, but a runtime library did not install                                       |
 
-## Less common cases {#less-common-cases}
-
-The summary lists installed and skipped packages. Its title marks exceptions:
-
-| Summary title                                   | When                                                                                                                                        |
-| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Some extensions not updated`                   | A named id is incompatible, or matched nothing installed. For the second, Kubb also prints `<id> is not installed, or not in the registry.` |
-| `Already up to date`                            | Nothing is outdated.                                                                                                                        |
-| `No compatible updates available`               | No update supports the Kubb or Node.js version.                                                                                             |
-| `No installed extensions to update`             | The registry lists none of the installed packages, or none of the named ids is installed.                                                   |
-| `No updates installed`                          | Nothing was selected, or `--yes` found only majors that were not named.                                                                     |
-| `Extensions updated; runtime libraries missing` | The runtime library install failed. It names the libraries to add.                                                                          |
+When one id is not installed, the other ids still update.

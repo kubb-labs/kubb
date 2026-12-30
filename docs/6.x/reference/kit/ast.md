@@ -13,7 +13,7 @@ navigation:
 
 # AST and node builders
 
-`ast` from `kubb/kit` holds the AST API in one namespace, like `ts.factory` for TypeScript: `ast.factory` builds nodes, `ast.node` walks them, and each other group covers one subject. [Architecture](/docs/6.x/introduction/architecture#ast) explains why the AST exists.
+`ast` from `kubb/kit` holds the AST API in one namespace. [Architecture](/docs/6.x/introduction/architecture#ast) explains why the AST exists.
 
 ## Node tree {#node-tree}
 
@@ -37,21 +37,27 @@ flowchart TD
 
 A template returns `FileNode`s, a second tree with `sources`, `imports`, and `exports`. Each `SourceNode` holds code nodes: `Text`, `Const`, `Type`, `Function`, `ArrowFunction`, `Jsx`, and `Break`.
 
-Operation, schema, parameter, request body, response, and content nodes keep vendor extensions (`x-*` keys) in `extensions`. The `InputNode` keeps those of the document root in `meta.extensions`.
+Vendor extensions (`x-*` keys) are in:
+
+- `extensions` of operation, schema, parameter, request body, response, and content nodes.
+- `meta.extensions` of the `InputNode`, for the document root.
 
 ### Schema types
 
-A `SchemaNode` narrows by its `type`. `ast.schema.types` lists every value.
+A `SchemaNode` narrows by its `type`:
 
-| Family     | Types                                                                                         | Notes                                                                          |
-| ---------- | --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| Structural | `object`, `array`, `tuple`, `union`, `intersection`, `enum`, `not`                            |                                                                                |
-| Scalar     | `string`, `number`, `integer`, `bigint`, `boolean`, `null`, `any`, `unknown`, `void`, `never` | `integer` prints as `number` in TypeScript.                                    |
-| Special    | `ref`, `date`, `datetime`, `time`, `uuid`, `email`, `url`, `ipv4`, `ipv6`, `blob`             | `blob` is binary data. Its `content` holds the `mediaType` and the `encoding`. |
+| Family     | Types                                                                                         |
+| ---------- | --------------------------------------------------------------------------------------------- |
+| Structural | `object`, `array`, `tuple`, `union`, `intersection`, `enum`, `not`                            |
+| Scalar     | `string`, `number`, `integer`, `bigint`, `boolean`, `null`, `any`, `unknown`, `void`, `never` |
+| Special    | `ref`, `date`, `datetime`, `time`, `uuid`, `email`, `url`, `ipv4`, `ipv6`, `blob`             |
+
+- `integer` prints as `number` in TypeScript.
+- `blob` is binary data. Its `content` holds the `mediaType` and the `encoding`.
 
 ## `ast.factory` {#factory-functions}
 
-`ast.factory` builds typed nodes with defaults filled in, instead of object literals.
+`ast.factory` builds typed nodes with defaults filled in.
 
 | Tree       | Factories                                                                                                                                                         |
 | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -77,10 +83,10 @@ ast.factory.createSchema({ type: 'string', format: 'email' })
 | `ast.node.kinds`     | Every node `kind`, such as `'Schema'`       |
 | `ast.node.getText`   | Code node text, joined by newlines          |
 
-| `transform` and `collect` option | Effect                                                                                                          |
-| -------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `depth: 'shallow'`               | Skips nested schemas.                                                                                           |
-| `parent`                         | The parent the subtree root sees, such as the `InputNode` holding a schema. Nested nodes get their real parent. |
+`transform` and `collect` take two options:
+
+- `depth: 'shallow'` skips nested schemas.
+- `parent` is what the root of the tree sees as its parent, such as the `InputNode`. Nested nodes get their real parent.
 
 ```typescript [node.ts]
 import { ast } from 'kubb/kit'
@@ -95,7 +101,7 @@ const strict = ast.node.transform(root, {
 
 ## `ast.macro` {#macros}
 
-A macro is a named transform that rewrites nodes before printing. `defineMacro` returns it typed as a `Macro`, and [Macros](/docs/6.x/how-to/customize#macros) shows how to register one.
+A macro is a named transform that rewrites nodes before printing. Define one with `defineMacro`, and [register it](/docs/6.x/how-to/customize#macros).
 
 | Helper                   | Returns                                                                |
 | ------------------------ | ---------------------------------------------------------------------- |
@@ -110,7 +116,12 @@ A macro is a named transform that rewrites nodes before printing. `defineMacro` 
 
 ### Macro options and callbacks {#macro-options-and-callbacks}
 
-A macro has the callbacks of an [`ast.node`](#visitors) visitor. `match` returning `false` skips a node. Each callback gets the visitor context, with the node's `parent`, as `this` and as its second argument, and returns a replacement node, or `undefined` or `null` to keep the original. The `input` callback runs only for the macros of an adapter, since a plugin gets one schema or operation at a time.
+A macro has the callbacks of an [`ast.node`](#visitors) visitor:
+
+- `match` skips a node when it returns `false`.
+- A callback returns a replacement node, or `undefined` or `null` to keep the original.
+- Each callback gets the visitor context, with the node's `parent`, as `this` and as its second argument.
+- `input` runs only for the macros of an adapter, since a plugin gets one schema or operation at a time.
 
 ```typescript [Type definition]
 type Macro = {
@@ -125,17 +136,17 @@ type Macro = {
 
 ## `ast.schema` {#ast-schema}
 
-| Helper                          | Returns                                                                                                                                                                                                            |
-| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `ast.schema.types`              | Every schema `type`, such as `'string'`                                                                                                                                                                            |
-| `ast.schema.narrow`             | The schema typed as a given `type`, or `null`                                                                                                                                                                      |
-| `ast.schema.find`               | The first matching schema. `follow: ['ref']` also searches resolved refs. See [Schema search cache](#schema-search-cache).                                                                                         |
-| `ast.schema.applyOptionality`   | Marks the schema `optional` if not required, `nullish` if also nullable                                                                                                                                            |
-| `ast.schema.findProperties`     | The named properties on an object, resolved ref, or intersection, not a union                                                                                                                                      |
-| `ast.schema.getLiterals`        | The literals an enum, resolved ref, or literal union allows                                                                                                                                                        |
-| `ast.schema.inferDiscriminator` | The property each member pins to its own literal                                                                                                                                                                   |
-| `ast.schema.getEmbeddedJson`    | The schema of JSON inside a string (`contentMediaType` with `contentSchema`)                                                                                                                                       |
-| `ast.schema.is`                 | Whether a schema is `binary`, `string`, `text`, `scalar`, `const`, `enumLike`, or `untyped`. `follow: ['ref']` jumps to resolved targets and `['array']` matches when some item does, repeating until a ref cycle. |
+| Helper                          | Returns                                                                       |
+| ------------------------------- | ----------------------------------------------------------------------------- |
+| `ast.schema.types`              | Every schema `type`, such as `'string'`                                       |
+| `ast.schema.narrow`             | The schema typed as a given `type`, or `null`                                 |
+| `ast.schema.find`               | The first matching schema                                                     |
+| `ast.schema.is`                 | Whether a schema is of a kind, such as `binary`                               |
+| `ast.schema.applyOptionality`   | Marks the schema `optional` if not required, `nullish` if also nullable       |
+| `ast.schema.findProperties`     | The named properties on an object, resolved ref, or intersection, not a union |
+| `ast.schema.getLiterals`        | The literals an enum, resolved ref, or literal union allows                   |
+| `ast.schema.inferDiscriminator` | The property each member pins to its own literal                              |
+| `ast.schema.getEmbeddedJson`    | The schema of JSON inside a string (`contentMediaType` with `contentSchema`)  |
 
 ```typescript twoslash [schema.ts]
 import { ast } from 'kubb/kit'
@@ -143,6 +154,28 @@ import { ast } from 'kubb/kit'
 const root = ast.factory.createInput({ schemas: [], operations: [] })
 const dateSchema = ast.schema.find(root, { follow: ['ref'], predicate: (schema) => schema.type === 'date' })
 ```
+
+- `follow: ['ref']` in `find` also searches resolved refs.
+- `is` takes `binary`, `string`, `text`, `scalar`, `const`, `enumLike`, or `untyped`.
+- `follow: ['ref']` in `is` jumps to resolved targets, and `['array']` matches when some item does. Both repeat until a ref cycle.
+
+::accordion
+
+:::accordion-item{label="How do I reuse the answers of ast.schema.find?"}
+Pass a `cache`. Keep one per predicate and `follow` value:
+
+```typescript [find-cache.ts]
+import { ast } from 'kubb/kit'
+
+const dateCache = new WeakMap<ast.SchemaNode, ast.SchemaNode | null>()
+const schema = ast.factory.createSchema({ type: 'array', items: [ast.factory.createSchema({ type: 'date', representation: 'string' })] })
+
+ast.schema.find(schema, { follow: ['ref'], cache: dateCache, predicate: (node) => node.type === 'date' })
+```
+
+:::
+
+::
 
 ## `ast.ref` {#ast-ref}
 
@@ -175,12 +208,14 @@ ast.ref.mergeSchema(petRef).description // 'The owner pet', from the ref
 
 `ast.graph` finds unused schemas to drop and circular ones to wrap in a lazy getter.
 
-| Helper                       | Returns                                                                                                                                      |
-| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ast.graph.getRefNames`      | Every schema name a node refers to, at any depth                                                                                             |
-| `ast.graph.getImportedNames` | The names a schema references with a `$ref` pointer in `ref`. `{ checks: true }` adds refs inside `conditionals`, `contains`, and `content`. |
-| `ast.graph.getUsedNames`     | The schema names operations reach, also through other schemas                                                                                |
-| `ast.graph.getCircularNames` | The schemas in a circular chain                                                                                                              |
+| Helper                       | Returns                                                       |
+| ---------------------------- | ------------------------------------------------------------- |
+| `ast.graph.getRefNames`      | Every schema name a node refers to, at any depth              |
+| `ast.graph.getImportedNames` | The names a schema references with a `$ref` pointer in `ref`  |
+| `ast.graph.getUsedNames`     | The schema names operations reach, also through other schemas |
+| `ast.graph.getCircularNames` | The schemas in a circular chain                               |
+
+`getImportedNames` with `{ checks: true }` adds the refs inside `conditionals`, `contains`, and `content`.
 
 ## `ast.file` {#ast-file}
 
@@ -193,15 +228,20 @@ ast.ref.mergeSchema(petRef).description // 'The owner pet', from the ref
 
 ## `ast.mediaType` and `ast.http` {#ast-media-type}
 
-| Helper                  | Returns                                                                                                                         |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `ast.mediaType.getBase` | The lowercase media type without parameters, from a media type string or content entry                                          |
-| `ast.mediaType.isJson`  | Whether it is `application/json`, `text/json`, or `+json`                                                                       |
-| `ast.http.isOperation`  | Whether an operation has a `method` and a `path`. In Kubb 6 every one does, so only a plugin that also supports Kubb 5 needs it |
+| Helper                  | Returns                                                                                |
+| ----------------------- | -------------------------------------------------------------------------------------- |
+| `ast.mediaType.getBase` | The lowercase media type without parameters, from a media type string or content entry |
+| `ast.mediaType.isJson`  | Whether it is `application/json`, `text/json`, or `+json`                              |
+| `ast.http.isOperation`  | Whether an operation has a `method` and a `path`                                       |
+
+In Kubb 6 every operation has both. Only a plugin that also supports Kubb 5 needs `ast.http.isOperation`.
 
 ## Printers {#printers}
 
-`definePrinter` from `kubb/kit` returns a factory from printer options to a `Printer`. Its `overrides` map replaces the handlers of single schema types, and the `printer.nodes` option of the TypeScript, Zod, Valibot, and Faker plugins fills it, as [Printers](/docs/6.x/how-to/customize#printers) and [Import a custom codec](/extensions/kubb-labs/plugin-zod/guides/customization#import-a-custom-codec) show.
+`definePrinter` from `kubb/kit` returns a factory from printer options to a `Printer`.
+
+- Its `overrides` map replaces the handlers of single schema types.
+- The `printer.nodes` option of the TypeScript, Zod, Valibot, and Faker plugins fills that map. See [Printers](/docs/6.x/how-to/customize#printers) and [Import a custom codec](/extensions/kubb-labs/plugin-zod/guides/customization#import-a-custom-codec).
 
 > [!WARNING]
 > Pass overrides through `overrides`. Overrides spread into `nodes` hide the original handler from `this.base`.
@@ -216,7 +256,7 @@ type PrinterNodes = Partial<{
 }>
 ```
 
-A handler, and the root `print` override, gets the context as `this` and as an optional second argument for arrow functions: `array: (node, ctx) => ctx!.transform(node.items[0])`. That argument types `options` as `object`, so read typed options from `this.options`.
+A handler, and the root `print` override, gets the context as `this`:
 
 | `this` member                    | Does                                                                      |
 | -------------------------------- | ------------------------------------------------------------------------- |
@@ -226,24 +266,14 @@ A handler, and the root `print` override, gets the context as `this` and as an o
 | `this.parent`                    | The schema whose handler called `this.transform`, `undefined` at the root |
 | `this.import(node)`              | Declares an import, as an `ast.factory.createImport()` node               |
 
-Options passed to `this.transform` or `this.base` apply over `this.options` for that child and everything nested in it, not for its siblings.
+- Options passed to `this.transform` or `this.base` apply over `this.options` for that child and everything in it.
+- An arrow function gets the context as its optional second argument: `array: (node, ctx) => ctx!.transform(node.items[0])`.
+- That argument types `options` as `object`, so read typed options from `this.options`.
 
-The handler that prints a name from another file also imports it. Take `from` of the [printer factory](/docs/6.x/reference/kit/plugins#printer) as an option, and pass each `name.import` to `this.import`. This works for the plugin's own schemas and for another plugin's names. The printer then needs no `resolver` option, and a test passes its own `from`.
+The handler that prints a name from another file also imports it. This works for the plugin's own schemas and for another plugin's names:
+
+1. Take `from` of the [printer factory](/docs/6.x/reference/kit/plugins#printer) as an option.
+2. Pass each `name.import` to `this.import`.
 
 > [!IMPORTANT]
 > [`<Schema>`](/docs/6.x/reference/jsx#schema) and the built-in templates write those imports. A template that calls `printer.print()` itself must also call `printer.drainImports()`.
-
-## Less common cases {#less-common-cases}
-
-### Schema search cache {#schema-search-cache}
-
-A `cache` passed to `ast.schema.find` reuses answers across schemas. Keep one per predicate and `follow` value.
-
-```typescript [find-cache.ts]
-import { ast } from 'kubb/kit'
-
-const dateCache = new WeakMap<ast.SchemaNode, ast.SchemaNode | null>()
-const schema = ast.factory.createSchema({ type: 'array', items: [ast.factory.createSchema({ type: 'date', representation: 'string' })] })
-
-ast.schema.find(schema, { follow: ['ref'], cache: dateCache, predicate: (node) => node.type === 'date' })
-```

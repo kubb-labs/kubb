@@ -21,7 +21,8 @@ Projects that generate a `schema.d.ts` with openapi-typescript:
 - `openapi-fetch` and `openapi-react-query` are in [maintenance mode](https://github.com/openapi-ts/openapi-typescript/discussions/2559).
 - Version 7.13.0 needs TypeScript 5 and fails on TypeScript 7, which Kubb supports.
 
-Kubb needs [Node.js 24.11 or later, but not 25](/docs/6.x/introduction/installation#prerequisites).
+> [!IMPORTANT]
+> Kubb needs [Node.js 24.11 or later, but not 25](/docs/6.x/introduction/installation#prerequisites).
 
 ::steps{level="2"}
 
@@ -75,11 +76,11 @@ bun add -d kubb @kubb/adapter-oas @kubb/plugin-ts
 3. Keep `schema.d.ts` until the last step, since `openapi-fetch` reads it. To pause, run openapi-typescript before `kubb generate`.
 
 > [!NOTE]
-> `kubb add` also writes a plugin's missing import and call to `kubb.config.ts`. With a package manager, add them yourself. Add plugins in later steps the same way, then run `kubb generate`.
+> `kubb add` also adds the plugin to `kubb.config.ts`. With a package manager, do that yourself. Add plugins in later steps the same way, then run `kubb generate`.
 
 ## Replace openapi-fetch
 
-Add `@kubb/plugin-fetch`. It writes one function per operation and needs no client package:
+Add `@kubb/plugin-fetch`, which writes one function per operation:
 
 ```typescript [kubb.config.ts]
 pluginFetch({ baseURL: 'https://petstore3.swagger.io/api/v3', throwOnErrorDefault: false }),
@@ -116,11 +117,18 @@ const { data, error, status } = await getPetById({ path: { petId: 1 } })
 :::
 
 - The [interceptor](/extensions/kubb-labs/plugin-fetch/guides/configure-requests) sends the header on every request, like the middleware.
-- To send a token only where the spec declares a security scheme, call `client.setConfig({ auth: (scheme) => (scheme.type === 'apiKey' ? apiKey : token) })`.
+- To send a token only where the spec declares a security scheme, use `auth`:
+
+  ```typescript [client.ts]
+  client.setConfig({
+    auth: (scheme) => (scheme.type === 'apiKey' ? apiKey : token),
+  })
+  ```
 
 ## Replace openapi-react-query
 
-Add [`@kubb/plugin-react-query`](/extensions/kubb-labs/plugin-react-query), which needs `@tanstack/react-query` 5.82 or later. Replace each call:
+1. Add [`@kubb/plugin-react-query`](/extensions/kubb-labs/plugin-react-query), which needs `@tanstack/react-query` 5.82 or later.
+2. Replace each call:
 
 :::code-group
 
@@ -169,5 +177,5 @@ Once nothing imports `schema.d.ts`, `openapi-fetch`, or `openapi-react-query`, d
 
 ## Known gaps
 
-- **Errors**: a failed query throws the error body in `openapi-react-query`. Kubb throws a [`ResponseError`](/extensions/kubb-labs/plugin-fetch/guides/error-handling) with the body in `error.data`.
-- **Lookup types**: Kubb writes no `paths` or `components` type. Code that indexes them needs each operation's named type.
+- A failed query throws a [`ResponseError`](/extensions/kubb-labs/plugin-fetch/guides/error-handling) with the body in `error.data`. `openapi-react-query` throws the body itself.
+- Kubb writes no `paths` or `components` type. Code that indexes them needs each operation's named type.

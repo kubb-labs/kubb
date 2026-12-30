@@ -13,47 +13,37 @@ navigation:
 
 # Architecture
 
-Kubb runs your spec through one pipeline. You choose the adapter and the plugins, and Kubb prints and writes the files they emit.
+Kubb runs your spec through one pipeline: an [adapter](#adapters) reads it into an [AST](#ast), [plugins](#plugins) turn that into files, and Kubb [prints](#printing) and [writes](#writing) them.
 
 ::architecture-pipeline
 ::
-
-| Stage                 | Job                                        | Output                     |
-| --------------------- | ------------------------------------------ | -------------------------- |
-| [Adapter](#adapters)  | Reads the spec and resolves references     | An `InputNode`             |
-| [AST](#ast)           | Describes schemas and operations neutrally | Schema and operation nodes |
-| [Plugins](#plugins)   | Run templates that pick files to emit      | `FileNode`s                |
-| [Printing](#printing) | Prints each file's nodes                   | Source code                |
-| [Writing](#writing)   | Writes the files                           | Files on disk              |
 
 For `GET /pet/{petId}`, `plugin-ts` emits the `Pet` type and `plugin-axios` a `getPetById` function that imports it, as [Generate your first client](/docs/6.x/tutorials/quickstart) shows.
 
 ## Adapters {#adapters}
 
-An adapter handles format specifics: references, nullability, discriminators, and formats. The default is the [OpenAPI adapter](/extensions/kubb-labs/adapter-oas), and a [custom adapter](/docs/6.x/reference/kit/adapters) maps another format to the same AST.
+An adapter handles the specifics of a spec format, such as references and discriminators. The default is the [OpenAPI adapter](/extensions/kubb-labs/adapter-oas), and a [custom adapter](/docs/6.x/reference/kit/adapters) maps another format to the same AST.
 
 ::flow-diagram{preset="adapter"}
 ::
 
 ## AST {#ast}
 
-Plugins share the adapter's AST, so none resolves references itself. An `InputNode` holds the schemas and the operations, whose parameters, bodies, and responses link to schema nodes.
+Every plugin reads the same AST. See [AST and node builders](/docs/6.x/reference/kit/ast).
 
 ::ast-tree
 ::
 
-Every node has a `kind`, and schema nodes also have a `type`. See [AST and node builders](/docs/6.x/reference/kit/ast).
-
 ## Plugins {#plugins}
 
-Each plugin owns one output. [`defineExtension({ kind: 'plugin' })`](/docs/6.x/reference/kit/plugins) returns the factory you call in `kubb.config.ts`, and its `setup` registers templates, a resolver, and macros.
+Each plugin owns one output. [`defineExtension({ kind: 'plugin' })`](/docs/6.x/reference/kit/plugins) returns the factory you call in `kubb.config.ts`, and its `setup` registers these parts:
 
 ::plugin-anatomy
 ::
 
 ### Templates {#templates}
 
-A template turns AST nodes of one kind into files. `render` returns [JSX](/docs/6.x/reference/jsx) or `FileNode`s. See [Templates](/docs/6.x/reference/kit/templates).
+A [template](/docs/6.x/reference/kit/templates) handles one kind of node. Its `render` returns [JSX](/docs/6.x/reference/jsx) or `FileNode`s.
 
 | `kind`       | `render` runs                                          |
 | ------------ | ------------------------------------------------------ |
@@ -63,11 +53,12 @@ A template turns AST nodes of one kind into files. `render` returns [JSX](/docs/
 
 ### Resolvers {#resolvers}
 
-A resolver decides identifiers, file names, and paths. Dependent plugins read it, so renamed types still import correctly. See [Resolvers](/docs/6.x/how-to/customize#resolvers).
+A [resolver](/docs/6.x/how-to/customize#resolvers) decides identifiers, file names, and paths. Dependent plugins read it, so renamed types still import correctly.
 
 ### Macros and printers {#macros}
 
-A macro rewrites AST nodes before templates see them, for every plugin when set on the adapter, or for one plugin. A printer turns a schema node into code for one target, such as a Zod expression. See [Macros](/docs/6.x/how-to/customize#macros) and [Printers](/docs/6.x/how-to/customize#printers).
+- A [macro](/docs/6.x/how-to/customize#macros) rewrites AST nodes before templates see them. On the adapter, it applies to every plugin. On a plugin, only to that one.
+- A [printer](/docs/6.x/how-to/customize#printers) turns a schema node into code for one target, such as a Zod expression.
 
 ### Lifecycle {#lifecycle}
 
@@ -86,20 +77,23 @@ A macro rewrites AST nodes before templates see them, for every plugin when set 
 
 ### Dependencies and ordering {#dependencies}
 
-Kubb runs plugins in their `plugins` order, and places each after its [dependencies](/docs/6.x/reference/kit/extensions#dependencies). A cycle fails the build. `plugin-ts` runs before `plugin-axios`, which depends on it. `plugin-barrel` writes its barrels in `finalize`, so it sees every file the templates wrote, wherever it stands in the list.
+- Kubb runs plugins in their `plugins` order, and places each after its [dependencies](/docs/6.x/reference/kit/extensions#dependencies). `plugin-axios` depends on `plugin-ts`, so `plugin-ts` runs first.
+- A cycle fails the build.
+- `plugin-barrel` writes its barrels in `finalize`, so it sees every file the templates wrote, wherever it stands in the list.
 
 ## Printing {#printing}
 
-Kubb prints TypeScript and TSX itself. A `.ts`, `.js`, `.tsx`, or `.jsx` file gets its banner, imports, exports, source nodes, and footer printed in that order, and [`output.extension`](/docs/6.x/reference/configuration#outputextension) sets the extension on its relative imports. Kubb writes any other file, such as JSON or Markdown, as its sources joined.
+- Kubb prints a `.ts`, `.js`, `.tsx`, or `.jsx` file in this order: banner, imports, exports, source nodes, footer.
+- [`output.extension`](/docs/6.x/reference/configuration#outputextension) sets the extension on its relative imports.
+- Any other file, such as JSON or Markdown, is its sources joined.
 
 ::flow-diagram{preset="printing"}
 ::
 
 ## Writing {#writing}
 
-Kubb writes each printed file to disk and skips a file whose content did not change.
-
-Set [`output.write`](/docs/6.x/reference/configuration#outputwrite) to `false` to write nothing to the project. Each file in the result then holds its printed source as `text`, for a test or for code that sends the output somewhere else.
+- Kubb skips a file whose content did not change.
+- With [`output.write: false`](/docs/6.x/reference/configuration#outputwrite), it writes nothing to the project. The result then holds each file's source as `text`, for a test or a script.
 
 ## Choose an extension {#choose-an-extension}
 

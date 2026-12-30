@@ -20,7 +20,7 @@ Kubb tells the code that runs a build what happens in two ways:
 | An [event](#events) | Follow the build: show progress, log, or send it on | No                 |
 | A [hook](#hooks)    | Do something before the build goes on               | Yes                |
 
-A plugin uses neither. It writes files from [templates](/docs/6.x/reference/kit/templates), and adds files after every plugin ran with [`finalize`](/docs/6.x/reference/kit/plugins#finalize).
+A plugin uses neither. It writes files with [templates](/docs/6.x/reference/kit/templates) and [`finalize`](/docs/6.x/reference/kit/plugins#finalize).
 
 ## Events
 
@@ -43,47 +43,89 @@ for await (const { success } of run) if (!success) process.exitCode = 1
 await reporting
 ```
 
-The build runs while you loop over `run`, so read `run.events` beside that loop and not in place of it.
+> [!IMPORTANT]
+> The build runs while you loop over `run`. Read `run.events` beside that loop, not in place of it.
 
-Each event is plain JSON, so `JSON.stringify(event)` is all another process needs to read it.
+- Skip an event, a step, or a field you do not know. A later version can add one.
+- A field without a value is left out.
+- To compare `event.type`, use a name from `eventName`, such as `eventName.stepDone` for `kubb:step:done`.
 
 ### Event types
 
-| Event                | `data`                                                                           | Sent                                                                                                                                                                                                                             |
-| -------------------- | -------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `kubb:run:start`     | `{ name }`                                                                       | Once per config, before setup.                                                                                                                                                                                                   |
-| `kubb:step:start`    | `{ step, total }`                                                                | When a step begins: `plugins`, `files`, `format`, `lint`, or `commands`, the `postGenerate` commands. `total` counts the plugins to run or the files to write.                                                                   |
-| `kubb:step:progress` | `{ step, completed, total, items, nodes }`                                       | While `plugins` walks the spec, with the visited `nodes`, and as `files` are written, with their paths in `items`.                                                                                                               |
-| `kubb:step:done`     | `{ step, title, input, adapter, nodeCounts, total, unchanged }`                  | When a step ends. `parse` sends no `kubb:step:start`. For `files`, `total` counts every file of the build, and `unchanged` those that already held the same content.                                                             |
-| `kubb:action:start`  | `{ id, kind, step, name, command, args }`                                        | Before a plugin or a command. `kind` is `plugin` or `command`.                                                                                                                                                                   |
-| `kubb:action:output` | `{ id, line }`                                                                   | For each output line of a command.                                                                                                                                                                                               |
-| `kubb:action:done`   | `{ id, kind, step, name, command, duration, status }`                            | After a plugin or a command. `duration` is its own time in milliseconds. A failed one adds `error` and the `exitCode` of a command.                                                                                              |
-| `kubb:message`       | `{ level, message }`                                                             | For a note of level `info`, or a warning of level `warn`.                                                                                                                                                                        |
-| `kubb:diagnostic`    | `{ code, message, severity, location, position, help, plugin, issues, docsUrl }` | For each problem, with its [code](/docs/6.x/reference/diagnostics), such as `KUBB_UNKNOWN` for an unexpected error. `position` is the file, line, and column in the spec. `issues` is where to report the crash of an extension. |
-| `kubb:run:done`      | `{ duration, fileCount, warnings, status }`                                      | Last for each config. `duration` is in milliseconds. A failed one adds the count `errors`.                                                                                                                                       |
+Each event below shows the shape of its `data`. Several events share these fields:
 
-A config that Kubb refuses with [`KUBB_INVALID_CONFIG`](/docs/6.x/reference/diagnostics#kubb-invalid-config) sends only its `kubb:diagnostic`, without a `kubb:run:start` or `kubb:run:done`.
+- `step` is `parse`, `plugins`, `files`, `format`, `lint`, or `commands`, the `postGenerate` commands.
+- `kind` is `plugin` or `command`.
+- `duration` is in milliseconds.
+- `status` is `success` or `failed`. Check it first, and TypeScript knows the fields that only a failed event has.
 
-The `status` of a done event is `success` or `failed`. Check it first, and TypeScript knows the fields that only a failed one has.
+::field-group
 
-A field without a value is left out. Skip an event, a step, or a field you do not know, since a later version can add one.
+:::field{name="kubb:run:start" type="{ name }"}
+Once per config, before setup.
+:::
 
-Compare `event.type` with a name from `eventName`, such as `eventName.stepDone` for `kubb:step:done`. A package adds the names of its own events with `registerEventNames()` and types them in `Kubb.EventNameRegistry`. `@kubb/studio` adds `eventName.studioConnected` and three more this way.
+:::field{name="kubb:step:start" type="{ step, total }"}
+When a step begins, except `parse`. `total` counts the plugins to run or the files to write.
+:::
+
+:::field{name="kubb:step:progress" type="{ step, completed, total, items, nodes }"}
+While `plugins` walks the spec, with the count of visited `nodes`, and as `files` are written, with their paths in `items`.
+:::
+
+:::field{name="kubb:step:done" type="{ step, title, input, adapter, nodeCounts, total, unchanged }"}
+When a step ends. For `files`, `total` counts every file of the build, and `unchanged` those that already held the same content.
+:::
+
+:::field{name="kubb:action:start" type="{ id, kind, step, name, command, args }"}
+Before a plugin or a command.
+:::
+
+:::field{name="kubb:action:output" type="{ id, line }"}
+For each output line of a command.
+:::
+
+:::field{name="kubb:action:done" type="{ id, kind, step, name, command, duration, status }"}
+After a plugin or a command, with its own time in `duration`. A failed one adds `error`, and a failed command its `exitCode`.
+:::
+
+:::field{name="kubb:message" type="{ level, message }"}
+For a note of level `info`, or a warning of level `warn`.
+:::
+
+:::field{name="kubb:diagnostic" type="{ code, message, severity, location, position, help, plugin, issues, docsUrl }"}
+For each problem:
+
+- `code` is a [diagnostic code](/docs/6.x/reference/diagnostics), such as `KUBB_UNKNOWN` for an unexpected error.
+- `position` is the file, line, and column in the spec.
+- `issues` is where to report the crash of an extension.
+:::
+
+:::field{name="kubb:run:done" type="{ duration, fileCount, warnings, status }"}
+Last for each config. A failed one adds the count `errors`.
+:::
+
+::
 
 ### Event envelope {#envelope}
 
 | Field       | Holds                                                            |
 | ----------- | ---------------------------------------------------------------- |
 | `type`      | The name of the event.                                           |
-| `data`      | The payload from the table above.                                |
+| `data`      | The payload of its type, listed above.                           |
 | `run`       | `{ id }`, the same for every config of one `Kubb.generate` call. |
 | `timestamp` | When it was sent, in milliseconds since 1970.                    |
 
-Paths are relative to the project root, except an `input` outside the root, which is sent as the config writes it. The URL in `input` has no query. The `args` and the output of a command can hold one, so keep tokens out of them. An event has no error stack, since that holds local paths.
+- Paths are relative to the project root. An `input` outside the root is sent as the config writes it.
+- The URL in `input` has no query.
+- An event has no error stack, since that holds local paths.
+
+> [!WARNING]
+> The `args` and the output of a command can hold a URL query. Keep tokens out of them.
 
 ### `createRun` {#create-run}
 
-Make the run yourself to set its id or to send your own events between those of the build. `cancel()` stops the build at its next checkpoint, and `close()` ends `events`:
+Make the run yourself to set its id, or to send your own events between those of the build:
 
 ```typescript [build.ts]
 import { createRun, eventName, Kubb } from '@kubb/core'
@@ -96,13 +138,12 @@ for await (const { success } of Kubb.generate([config], { run })) console.log(su
 run.close()
 ```
 
-### A slow reader {#slow-reader}
-
-A reader never slows down or fails a build. Kubb keeps up to 1,024 events for it. When that is nearly full, Kubb drops progress and messages of level `info`. When other events fill it too, the `for await` loop over `events` throws, and the build goes on.
+- `run.cancel()` stops the build at its next checkpoint.
+- `run.close()` ends `events`.
 
 ## Hooks
 
-Add a listener before the build with `hook(name, handler)`. Kubb waits for it, and it returns a function that removes the listener:
+Add a listener before the build with `hook(name, handler)`, which returns a function that removes it. Kubb waits for the listener:
 
 ```typescript [build.ts]
 import { createKubb } from 'kubb'
@@ -117,13 +158,17 @@ await kubb.generate()
 remove()
 ```
 
-| Hook                  | Payload               | Called                                                                                                                  |
-| --------------------- | --------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `kubb:plugins:start`  | `{ config, adapter }` | When the AST is ready, after every plugin's `setup` and before any template runs. Skipped when no adapter parsed input. |
-| `kubb:plugins:done`   | `{ config, files }`   | After every plugin, before `output.clean` empties the output folder and Kubb writes.                                    |
-| `kubb:file:processed` | `{ file }`            | After a file is printed, and written when its content changed. See [File hook payloads](#file-hook-payloads).           |
+| Hook                  | Payload               | Called                                                             |
+| --------------------- | --------------------- | ------------------------------------------------------------------ |
+| `kubb:plugins:start`  | `{ config, adapter }` | After parsing and every plugin's `setup`, before any template runs |
+| `kubb:plugins:done`   | `{ config, files }`   | After every plugin, before `output.clean` and the first write      |
+| `kubb:file:processed` | `{ file }`            | After a file is printed, and written when its content changed      |
 
-A listener reads the build and does not add to it. A listener that throws fails the build.
+- A listener reads the build and does not add to it.
+- A listener that throws fails the build.
+- Kubb skips `kubb:plugins:start` when no adapter parsed input.
+- Kubb calls `kubb:file:processed` for every file with text, also for one it does not write: an unchanged file, or any file when [`output.write`](/docs/6.x/reference/configuration#outputwrite) is `false`.
+- Its `file` is the `FileNode`, and `file.text` the printed text, before Kubb trims it and before any output pass.
 
 ## Order {#order}
 
@@ -157,22 +202,32 @@ kubb:run:done
 
 The last steps run only after an error-free build that wrote its files, and only for a pass set in `output.format`, `output.lint`, or `output.postGenerate`.
 
-## Less common cases {#less-common-cases}
+## The walk {#the-walk}
 
-### The walk {#the-walk}
+Kubb walks the input once, schemas before operations. A plugin's [templates](/docs/6.x/reference/kit/templates) run inside that walk.
 
-Kubb walks the input once, schemas before operations. A plugin's [templates](/docs/6.x/reference/kit/templates) run inside that walk, and no hook stands for a node on its own.
-
+- No hook stands for a node on its own. To act on each node, write a template.
 - Each node reaches every plugin, in plugin order, before the walk moves on.
 - A template that throws stops its plugin with `KUBB_PLUGIN_FAILED`, naming the node. Other plugins finish.
-- To act on each node, write a template.
 - A walk sends at most 100 `kubb:step:progress` events, however large the spec is.
 
-### File hook payloads {#file-hook-payloads}
+## Less common cases {#less-common-cases}
 
-| `kubb:file:processed` field | Holds                                                                           |
-| --------------------------- | ------------------------------------------------------------------------------- |
-| `file`                      | The `FileNode`.                                                                 |
-| `file.text`                 | The printed text, before Kubb trims it for the file and before any output pass. |
+::accordion
 
-Kubb calls `kubb:file:processed` for every file with text, also for one it does not write: an unchanged file, or any file when [`output.write`](/docs/6.x/reference/configuration#outputwrite) is `false`. A file that prints as empty text gets no call.
+:::accordion-item{label="What happens when my reader is slow?"}
+A reader never slows down or fails a build. Kubb keeps up to 1,024 events for it:
+
+- When that is nearly full, Kubb drops progress and messages of level `info`.
+- When other events fill it too, the `for await` loop over `events` throws, and the build goes on.
+:::
+
+:::accordion-item{label="Which events does an invalid config send?"}
+Only its `kubb:diagnostic`, without a `kubb:run:start` or `kubb:run:done`. This is a config that Kubb refuses with [`KUBB_INVALID_CONFIG`](/docs/6.x/reference/diagnostics#kubb-invalid-config).
+:::
+
+:::accordion-item{label="How does a package add its own event names?"}
+It adds them with `registerEventNames()`, and types them in `Kubb.EventNameRegistry`. `@kubb/studio` adds `eventName.studioConnected` and three more this way.
+:::
+
+::

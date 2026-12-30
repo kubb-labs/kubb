@@ -17,7 +17,7 @@ navigation:
 
 Projects and plugins on Kubb v5. On v4, [upgrade to v5](/docs/5.x/migrate/from-v4) first.
 
-Every project needs [Node.js 24.11 or later, but not 25](#update-node). Look for what else you use:
+Every project needs [Node.js 24.11 or later, but not 25](#update-node). Look for what else you use. The last three rows are only for code that calls or extends Kubb.
 
 | You use                                         | In v6                                   | Read                                            |
 | ----------------------------------------------- | --------------------------------------- | ----------------------------------------------- |
@@ -26,12 +26,14 @@ Every project needs [Node.js 24.11 or later, but not 25](#update-node). Look for
 | `storage`                                       | Fails, **no error** for your own object | [Storage](#storage)                             |
 | `kubb-lock.json`, `--check`, `--force`          | The flags fail                          | [Lockfile](#lockfile)                           |
 | `security` or `KUBB_REGISTRY`                   | **No error**, ignored                   | [Security](#security)                           |
+| The Docker runner                               | **No error**, old variables ignored     | [Docker runner](#docker-runner)                 |
 | `createKubb` in a script or test                | `build()` and `safeBuild()` fail        | [Run a build from code](#run-a-build-from-code) |
 | `kubb.hooks.hook()` or `@kubb/studio`           | **No error**, most hooks never run      | [Hooks](#hooks)                                 |
-| The Docker runner                               | **No error**, old variables ignored     | [Docker runner](#docker-runner)                 |
 | Your own plugin, adapter, or code in the config | Removed APIs fail                       | [Plugin authors](#plugin-authors)               |
 
 None of these? Your config needs no change, and the generated code stays the same. Only the banner of `output.defaultBanner: 'full'` says `Version:` instead of `OpenAPI spec version:`.
+
+Otherwise, type-check your config. Only TypeScript reports `parsers`, `security`, and a `storage` object of your own.
 
 > [!IMPORTANT]
 > v6 is in beta. npm serves it under the `beta` tag, and `npm install kubb` still installs v5.
@@ -94,7 +96,10 @@ Run `kubb generate`, then `git status`. It lists each file v6 writes differently
 
 ## Parsers {#parsers}
 
-Kubb prints `.ts`, `.js`, `.tsx`, and `.jsx` files itself, and writes any other file as its sources. Uninstall `@kubb/parser-ts`, and move `extension` to [`output.extension`](/docs/6.x/reference/configuration#outputextension):
+Kubb now prints the files itself.
+
+1. Uninstall `@kubb/parser-ts`.
+2. Move `extension` to [`output.extension`](/docs/6.x/reference/configuration#outputextension):
 
 ```diff [kubb.config.ts]
 - import { parserTs } from '@kubb/parser-ts'
@@ -104,15 +109,24 @@ Kubb prints `.ts`, `.js`, `.tsx`, and `.jsx` files itself, and writes any other 
 ```
 
 > [!WARNING]
-> Kubb ignores `parsers` without an error, so the generated imports lose an extension such as `.js`. Only TypeScript reports the option.
+> Kubb ignores `parsers` without an error, so the generated imports lose an extension such as `.js`.
+
+::collapsible{name="changes for custom parsers, printers, and tests"}
 
 - A custom parser has no replacement, and `defineExtension` no longer takes `kind: 'parser'`.
-- In a test, replace `parserTs().parse(file)` with `createFilePrinter().print(file)` from `@kubb/core`.
 - In a [`printer`](/docs/6.x/how-to/customize) handler, return a string instead of a TypeScript compiler node.
+- In a test, replace `parserTs().parse(file)` with `createFilePrinter().print(file)` from `@kubb/core`.
+
+::
 
 ## Storage {#storage}
 
-Kubb writes the files to disk itself. Remove `storage: fsStorage()`, the old default, since a config that still calls it does not load. Replace `memoryStorage()` with [`output.write: false`](/docs/6.x/reference/configuration#outputwrite):
+| In v5                                                    | In v6                                                                          |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| `storage: fsStorage()`, the old default                  | Remove it. A config that still calls it does not load.                         |
+| `memoryStorage()`                                        | [`output.write: false`](/docs/6.x/reference/configuration#outputwrite)         |
+| `defineStorage`, `createStorage`, and the `Storage` type | `output.write: false` in a script that uploads each `file.text`, such as to S3 |
+| `kubb.storage`, or `storage` in a result or hook payload | `files` in the result of `generate()`                                          |
 
 ```diff [plugin.test.ts]
 - import { memoryStorage } from 'kubb/kit'
@@ -123,11 +137,9 @@ Kubb writes the files to disk itself. Remove `storage: fsStorage()`, the old def
 ```
 
 > [!WARNING]
-> Kubb ignores a `storage` object of your own without an error, and writes to disk. Only TypeScript reports the option.
+> Kubb ignores a `storage` object of your own without an error, and writes to disk.
 
-- To store files elsewhere, such as in S3, use `output.write: false` in a script and upload each `file.text`. That replaces `defineStorage`, `createStorage`, and the `Storage` type.
-- `output.write: false` also skips `output.clean`, the formatter, the linter, and `output.postGenerate`.
-- Read `files` from the result of `generate()` in place of `kubb.storage`, or `storage` in a result or hook payload.
+`output.write: false` also skips `output.clean`, the formatter, the linter, and `output.postGenerate`.
 
 ## Lockfile and `--check` {#lockfile}
 
@@ -142,34 +154,54 @@ Kubb has no `kubb-lock.json` anymore, so every `kubb generate` generates, format
    + - run: git add src/gen && git diff --cached --exit-code --stat
    ```
 
-3. Remove `--force`, `--no-lockfile`, `generate({ force, lockfile })`, `Kubb.isUpToDate()`, and `createLockfile`. Nothing replaces them, and Kubb stops with exit code 2 on a removed flag.
+3. Remove `--force` and `--no-lockfile`. In code, remove `generate({ force, lockfile })`, `Kubb.isUpToDate()`, and `createLockfile`. Nothing replaces them.
 
+- Kubb stops with exit code 2 on a removed flag.
 - `--dry-run` no longer lists the files that would change. Run `kubb generate` and `git status`, or use the preview in Kubb Studio.
-- With `output.clean`, or a formatter, linter, or command that changes the files, every run rewrites them. A dev server that watches them may reload.
-- To skip a run, use the cache of a task runner such as Turborepo. Its inputs are the spec, `kubb.config.ts`, the files both refer to, the formatter and linter configs, and the environment variables your config reads. Do not cache a run that reads a URL.
+
+::accordion
+
+:::accordion-item{label="Skip a run when nothing changed"}
+Use the cache of a task runner such as Turborepo, but not for a run that reads a URL. Its inputs are:
+
+- The spec and `kubb.config.ts`, and the files both refer to.
+- The formatter and linter configs.
+- The environment variables your config reads.
+:::
+
+:::accordion-item{label="Dev server reloads after a run"}
+With `output.clean`, or a formatter, linter, or command that changes the files, every run rewrites them. A dev server that watches them may reload.
+:::
+
+::
 
 ## Security {#security}
 
-Remove the `security` option. Kubb now reads the files and URLs a `$ref` names, with [two fixed limits](/docs/6.x/reference/security#refs): a spec at a URL reads no local file, and a spec in a git repository reads only the files of that repository.
+Remove the `security` option. Kubb now reads the files and URLs a `$ref` names, with [two fixed limits](/docs/6.x/reference/security#refs):
+
+- A spec at a URL reads no local file.
+- A spec in a git repository reads only the files of that repository.
 
 > [!WARNING]
-> Kubb ignores `security` without an error, and reads a file or host it refused in v5. Only TypeScript reports the option.
+> Kubb ignores `security` without an error, and reads a file or host it refused in v5.
 
-| `security` in v5                                         | In v6                                                                                            |
-| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| `read.allow`, `read.extensions`, `net.allow`, or `true`  | Nothing. For a git `input`, move a file from outside the repository into it.                     |
-| `read.deny`, `net.deny`, `net.public: false`, or `false` | [Limit the process](/docs/6.x/how-to/recipes#security), with `node --permission` or a container. |
-| `net.proxy: true`                                        | Set `NODE_USE_ENV_PROXY=1`. Node.js then uses `HTTP_PROXY` and `HTTPS_PROXY`.                    |
-| `net.transport`                                          | Nothing. Kubb calls the global `fetch`, so a script can replace that.                            |
+| `security` in v5                                         | In v6                                                                                           |
+| -------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `read.allow`, `read.extensions`, `net.allow`, or `true`  | Nothing. For a git `input`, move a file from outside the repository into it.                    |
+| `read.deny`, `net.deny`, `net.public: false`, or `false` | [Limit the process](/docs/6.x/how-to/recipes#security), with `node --permission` or a container |
+| `net.proxy: true`                                        | `NODE_USE_ENV_PROXY=1`. Node.js then uses `HTTP_PROXY` and `HTTPS_PROXY`.                       |
+| `net.transport`                                          | Nothing. Kubb calls the global `fetch`, which a script can replace.                             |
 
-- Once `security` was set, v5 also refused secret files such as `.env`, and by default files outside the project and hosts that are not public. Limit the process to keep that. A `$ref` can still read a secret file inside the project.
-- `KUBB_REGISTRY` has no effect. `kubb init`, `add`, and `update` read the registry at `kubb.dev`.
+Once `security` was set, v5 also refused these. A self-hosted Studio runner refused them without `security` too:
 
-### Self-hosted Studio runners {#security-runner}
+- Secret files such as `.env`.
+- By default, files outside the project and hosts that are not public.
 
-In v5, a runner refused secret files, files outside the project, and hosts that are not public, also without `security`. In v6 it reads what `kubb generate` reads. If you do not trust every spec, [limit its container](https://github.com/kubb-labs/kubb/tree/main/docker/runner#limit-the-container).
+To keep that, limit the process. If you do not trust every spec that a runner gets, [limit its container](https://github.com/kubb-labs/kubb/tree/main/docker/runner#limit-the-container). A `$ref` can still read a secret file inside the project.
 
-### Adapters and scripts {#security-harness}
+`KUBB_REGISTRY` has no effect. `kubb init`, `add`, and `update` read the registry at `kubb.dev`.
+
+::collapsible{name="security changes for adapters and scripts"}
 
 `createKubb`, `parse`, and `validate` get no `harness`. In an adapter:
 
@@ -177,6 +209,21 @@ In v5, a runner refused secret files, files outside the project, and hosts that 
 - When a source of `type: 'path'` has a `root`, [refuse a local file outside it](/docs/6.x/reference/kit/adapters#adapter-members).
 
 These exports have no replacement: `createHarness`, `Harness`, `defaultSecurity`, `nodeTransport`, `isPublicAddress`, `Security`, `SecurityRead`, `SecurityNet`, and `Transport`.
+
+::
+
+## Docker runner {#docker-runner}
+
+> [!WARNING]
+> The runner ignores three old variable names without an error. The permission is off until you rename the variable.
+
+| Removed                        | Use instead                    |
+| ------------------------------ | ------------------------------ |
+| `KUBB_RUNNER_ALLOW_INSTALL`    | `KUBB_RUNNER_ALLOW_ADD`        |
+| `KUBB_RUNNER_ALLOW_SAVE_INPUT` | `KUBB_RUNNER_ALLOW_INPUT_EDIT` |
+| `KUBB_RUNNER_ALLOW_READ_AST`   | `KUBB_RUNNER_ALLOW_READ_INPUT` |
+
+The runner also reads files and hosts it refused in v5. See [Security](#security).
 
 ## Run a build from code {#run-a-build-from-code}
 
@@ -193,7 +240,7 @@ These exports have no replacement: `createHarness`, `Harness`, `defaultSecurity`
 | ----------------------------------------------- | -------------------------------------------------------------- |
 | `kubb.build()`                                  | `kubb.generate()`                                              |
 | `kubb.safeBuild()`                              | `kubb.generate({ throwOnError: false })`, then check `success` |
-| `kubb.setup()`, `kubb.driver`, `kubb.dispose()` | Nothing. `generate()` sets up the build and releases it.       |
+| `kubb.setup()`, `kubb.driver`, `kubb.dispose()` | Nothing. `generate()` does this.                               |
 | `Driver` from `@kubb/core`                      | `createKubb(config).generate()`, also in a test                |
 | The `BuildOutput` type                          | `GenerateResult`                                               |
 
@@ -203,7 +250,7 @@ These exports have no replacement: `createHarness`, `Harness`, `defaultSecurity`
 
 ::collapsible{name="other exports removed from @kubb/core"}
 
-These have no replacement, since only Kubb itself used them:
+These have no replacement:
 
 - `printSummary`, `logLevel`, `formatFileRow`, `kubbStorage`, `resolveKubbDir`, `findDeclarations`, and `createFileInliner`.
 - `cacheStorage`, `resolveCacheDir`, `Lockfile`, `LockfileOptions`, and `LOCKFILE_NAME`.
@@ -236,17 +283,21 @@ A build now sends [events](/docs/6.x/reference/kit/hooks#events), plain JSON obj
 > [!WARNING]
 > `kubb.hooks.hook()` accepts the name of a removed hook without an error, and never calls the listener.
 
-Three [hooks](/docs/6.x/reference/kit/hooks#hooks) are left, for code that acts before the build goes on. Kubb 5.45.5 calls them too, so you can move a listener before you upgrade.
+Three [hooks](/docs/6.x/reference/kit/hooks#hooks) are left, for code that acts before the build goes on. The others are now events. Kubb 5.45.5 calls the three too, so you can move a listener before you upgrade.
 
-| v5 hook               | v6 hook               | Payload in v6                                                                                      |
-| --------------------- | --------------------- | -------------------------------------------------------------------------------------------------- |
-| `kubb:build:start`    | `kubb:plugins:start`  | `config` and `adapter`. The event `kubb:step:done` of step `parse` has the title and counts.       |
-| `kubb:plugins:end`    | `kubb:plugins:done`   | `config` and `files`, before the write.                                                            |
-| `kubb:file:processed` | `kubb:file:processed` | `file`. Read `file.text` for `source`. For `stored`, read the file on disk in `kubb:plugins:done`. |
+| v5 hook               | v6 hook               | Payload in v6                          |
+| --------------------- | --------------------- | -------------------------------------- |
+| `kubb:build:start`    | `kubb:plugins:start`  | `config` and `adapter`                 |
+| `kubb:plugins:end`    | `kubb:plugins:done`   | `config` and `files`, before the write |
+| `kubb:file:processed` | `kubb:file:processed` | `file`                                 |
 
-Every other hook is now an event.
+- The title and counts of `kubb:build:start` are in the event `kubb:step:done` of step `parse`.
+- In `kubb:file:processed`, read `file.text` for `source`. For `stored`, read the file on disk in `kubb:plugins:done`.
+- A listener no longer adds files. Use a plugin's [`finalize`](/docs/6.x/reference/kit/plugins#finalize).
 
-::collapsible{name="the event for each v5 hook"}
+::accordion
+
+:::accordion-item{label="The event for each v5 hook"}
 
 | v5 hook                                                                | v6 event                                                           |
 | ---------------------------------------------------------------------- | ------------------------------------------------------------------ |
@@ -262,36 +313,32 @@ Every other hook is now an event.
 | `kubb:diagnostic`, `kubb:error`                                        | `kubb:diagnostic`                                                  |
 | `kubb:generation:end`, `kubb:generation:summary`, `kubb:lifecycle:end` | `kubb:run:done`. The files are in the result of `generate()`.      |
 
-::
+:::
 
-- A listener no longer adds files. Use a plugin's [`finalize`](/docs/6.x/reference/kit/plugins#finalize).
+:::accordion-item{label="Hookable, and functions that took hooks"}
+
 - `Hookable` has only `hook()`, which returns the function that removes its listener, and `callHook()`.
 - `Diagnostics.emit(run, diagnostic)`, `runCommand`, `runOutputPasses`, and your own `processOutput` take a [`run`](/docs/6.x/reference/kit/hooks#create-run) in place of `hooks`.
 
-::collapsible{name="changes in @kubb/studio"}
+:::
+
+:::accordion-item{label="Changes in @kubb/studio"}
 
 `connectRunner()` and `serveRunner()` return `{ events, closed }` in place of a promise. Read `events`, and await `closed`.
 
-| v5                            | v6                                                                                                              |
-| ----------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `studio:command`              | `studio:request:done`, with `request` for `command`, `message` for `info`, and `status` for `failed`            |
-| `studio:warn`, `studio:error` | `studio:message` with a `level`                                                                                 |
-| `studio:reconnecting`         | `retryDelayMs` of `studio:disconnected`                                                                         |
-| `studio:connected`            | The same name, with `versions.studio` for `studioVersion`. `organization`, `managed`, and `challenge` are gone. |
-| The `debug` option            | Nothing. An event has no error stack.                                                                           |
+| v5                            | v6                                                                                                   |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `studio:command`              | `studio:request:done`, with `request` for `command`, `message` for `info`, and `status` for `failed` |
+| `studio:warn`, `studio:error` | `studio:message` with a `level`                                                                      |
+| `studio:reconnecting`         | `retryDelayMs` of `studio:disconnected`                                                              |
+| `studio:connected`            | The same name, with `versions.studio` for `studioVersion`                                            |
+| The `debug` option            | Nothing. An event has no error stack.                                                                |
+
+`studio:connected` no longer has `organization`, `managed`, and `challenge`.
+
+:::
 
 ::
-
-## Docker runner {#docker-runner}
-
-> [!WARNING]
-> The runner ignores three old variable names without an error. The permission is off until you rename the variable.
-
-| Removed                        | Use instead                    |
-| ------------------------------ | ------------------------------ |
-| `KUBB_RUNNER_ALLOW_INSTALL`    | `KUBB_RUNNER_ALLOW_ADD`        |
-| `KUBB_RUNNER_ALLOW_SAVE_INPUT` | `KUBB_RUNNER_ALLOW_INPUT_EDIT` |
-| `KUBB_RUNNER_ALLOW_READ_AST`   | `KUBB_RUNNER_ALLOW_READ_INPUT` |
 
 ## Plugin authors {#plugin-authors}
 
@@ -319,6 +366,10 @@ These fail with [`KUBB_INVALID_PLUGIN_OPTIONS`](/docs/6.x/reference/diagnostics#
 - A `setup` that returns anything but its [parts](/docs/6.x/reference/kit/plugins#plugin-parts) or nothing. v5 read another object as the options.
 - A plugin or adapter object without `meta: { name }`. A `name` on its own is not enough.
 
+::accordion
+
+:::accordion-item{label="Replacements for the removed APIs"}
+
 | Removed                                                   | Use instead                                                                                  |
 | --------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
 | `kubb:plugin:setup`, `kubb:plugin:visit:start`            | `setup`                                                                                      |
@@ -335,13 +386,22 @@ These fail with [`KUBB_INVALID_PLUGIN_OPTIONS`](/docs/6.x/reference/diagnostics#
 | The paths of `@kubb/ast`, such as `@kubb/ast/http`        | The same name on `ast` from `kubb/kit`, such as `ast.http`                                   |
 | `isAggregation` in a `banner` or `footer` function        | Nothing. It was always `false`.                                                              |
 
+:::
+
+:::accordion-item{label="Changes in ctx and the AST"}
+
 - `ctx.printer` can be `undefined`, so check it before you use it.
 - Every `OperationNode` has a `method` and a `path`, so `ast.http.isOperation(node)` is always `true`.
 - `JSON.stringify` leaves out the schema a ref points at. Read it with `ast.ref.getTarget(node)`.
 
-::collapsible{name="plugins built on @kubb/core alone"}
+:::
 
-A plugin defined with `@kubb/core`, without `kubb/kit`, returns `{ options, files, visitor, finalize }` from `setup`. Any other key fails. Kubb calls `visitor.start(ctx)`, `visitor.visit(node, ctx)` for every schema and operation, then `visitor.end(ctx)`.
+:::accordion-item{label="Plugins built on @kubb/core without kubb/kit"}
+
+- Return `{ options, files, visitor, finalize }` from `setup`. Any other key fails.
+- Kubb calls `visitor.start(ctx)`, `visitor.visit(node, ctx)` for every schema and operation, then `visitor.end(ctx)`.
+
+:::
 
 ::
 

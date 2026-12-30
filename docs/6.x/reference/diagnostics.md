@@ -13,13 +13,13 @@ navigation:
 
 # Diagnostics
 
-A Kubb diagnostic names the problem, its place in the spec, the fix, and a stable code that links to its entry here. The [plain output](/docs/6.x/reference/commands/generate#plain-output) for CI, pipes, and AI agents also names a reporting plugin in brackets.
+A Kubb diagnostic names the problem, its place in the spec, the fix, and a stable code that links to its entry here. The [plain output](/docs/6.x/reference/commands/generate#plain-output) also names the plugin that reports it, in brackets.
 
-| Severity | Effect                                            |
-| -------- | ------------------------------------------------- |
-| Error    | Fails the run. `kubb generate` exits with code 1. |
-| Warning  | Reported. The run continues.                      |
-| Info     | Advisory. Never fails the run.                    |
+| Severity | Effect                                               |
+| -------- | ---------------------------------------------------- |
+| Error    | Fails the run, and `kubb generate` exits with code 1 |
+| Warning  | The run continues                                    |
+| Info     | Advisory, never fails the run                        |
 
 To hide a warning or info code, list it in [`diagnostics.ignore`](/docs/6.x/reference/configuration#diagnostics). Errors cannot be hidden.
 
@@ -85,7 +85,11 @@ The [`output.format`](/docs/6.x/reference/configuration#outputformat) tool faile
 
 ### KUBB_GIT_INPUT_FAILED {#kubb-git-input-failed}
 
-A [git `input`](/docs/6.x/reference/configuration#input) is malformed, `git` is missing, the repository or ref does not exist, or the credentials were refused.
+A [git `input`](/docs/6.x/reference/configuration#input) is malformed, or `git` cannot fetch it:
+
+- `git` is missing.
+- The repository or the ref does not exist.
+- The credentials were refused.
 
 **Fix:** Use `git+<repo>#<ref>:<path>`. Run `git fetch --depth 1 <repo> <ref>` to see the error. A private repository needs a credential helper or SSH key.
 
@@ -122,7 +126,10 @@ Kubb cannot read the `input` file or the `kubb generate <path>` path. A URL repo
 
 ### KUBB_INPUT_REQUEST_FAILED {#kubb-input-request-failed}
 
-A URL `input` answers 4xx or 5xx. A `$ref` URL that fails reports [`KUBB_REF_NOT_FOUND`](#kubb-ref-not-found) instead. Extension commands report this code for an invalid registry index, and Studio commands for a failed Studio request.
+A URL `input` answers 4xx or 5xx. A `$ref` URL that fails reports [`KUBB_REF_NOT_FOUND`](#kubb-ref-not-found) instead. Commands also report this code:
+
+- Extension commands, for an invalid registry index.
+- Studio commands, for a failed Studio request.
 
 **Fix:** Open the URL. Kubb sends no credentials, so for 401 or 403, use a local copy.
 
@@ -158,13 +165,19 @@ A flag, argument, or environment variable is missing or unusable. The command ex
 
 ### KUBB_INVALID_DOCUMENT {#kubb-invalid-document}
 
-The `input` has a syntax error, or the adapter cannot read it. `adapterOas` needs an `openapi` or `swagger` field, and a document it can upgrade to OpenAPI 3.1. The check runs even with validation off.
+The `input` has a syntax error, or the adapter cannot read it. The check runs even with validation off.
+
+`adapterOas` needs an `openapi` or `swagger` field, and a document it can upgrade to OpenAPI 3.1.
 
 **Fix:** Fix the syntax at the reported line. Point `input` at the spec itself, not an HTML page or wrapper. `adapterOas` reads Swagger 2.0 and OpenAPI 3.0 to 3.2. For another spec, set its `adapter`.
 
 ### KUBB_INVALID_CONFIG {#kubb-invalid-config}
 
-The config export is not a config or a non-empty array of them, such as `null` from a function, `output.path` is missing, or [`output.format`](/docs/6.x/reference/configuration#outputformat) or [`output.lint`](/docs/6.x/reference/configuration#outputlint) names an unknown tool.
+The config export, or one of its `output` options, is not valid:
+
+- The export is not a config or a non-empty array of them, such as `null` from a function.
+- `output.path` is missing.
+- [`output.format`](/docs/6.x/reference/configuration#outputformat) or [`output.lint`](/docs/6.x/reference/configuration#outputlint) names an unknown tool.
 
 **Fix:** Export `defineConfig({ ... })` with `output.path`. Set `output.format` and `output.lint` to `'auto'`, `false`, or a listed tool.
 
@@ -183,7 +196,8 @@ The options of a plugin, or an extension in the config, cannot work as given:
 - A value the plugin does not accept.
 - An `include`, `exclude`, or `override` entry that is not a filter object, or has an invalid `pattern` regular expression.
 - A `plugins` or `adapter` value that is not an extension, such as `pluginTs` instead of `pluginTs()`.
-- An object from an extension's `setup` that Kubb cannot use: a plugin's [part](/docs/6.x/reference/kit/plugins#plugin-parts) with an unknown name or the wrong type, or anything but `{ options }` from an adapter.
+- A plugin's `setup` that returns a [part](/docs/6.x/reference/kit/plugins#plugin-parts) with an unknown name or the wrong type.
+- An adapter's `setup` that returns anything but `{ options }`.
 - A plugin with `hooks`, which was built for Kubb 5. Install a version that supports Kubb 6.
 - A list as `resolver`. Merge it into one with `Resolver.merge(...list)`.
 - Several client plugins without a `client` option on the plugin that calls them.
@@ -242,9 +256,14 @@ A plugin threw, with the error as the cause, or called `ctx.error`. Authors can 
 
 ### KUBB_PLUGIN_NOT_FOUND {#kubb-plugin-not-found}
 
-A required plugin is not in the config, [`getResolver`](/docs/6.x/reference/kit/resolvers) gets an unknown name, `kubb init --plugins` gets an id the registry does not list, or Kubb Studio sends a plugin that is not installed.
+A plugin that the run, `kubb init`, or Kubb Studio asks for is missing:
 
-**Fix:** Add the plugin to `plugins` in any order, remove the plugin needing it, or fix the name. Do not add `@kubb/plugin-oas`: the built-in adapter reads OpenAPI.
+- A required plugin is not in the config.
+- [`getResolver`](/docs/6.x/reference/kit/resolvers) gets an unknown name.
+- `kubb init --plugins` gets an id the registry does not list.
+- Kubb Studio sends a plugin that is not installed.
+
+**Fix:** Add the plugin to `plugins` in any order, remove the plugin that needs it, or fix the name. Do not add `@kubb/plugin-oas`: the built-in adapter reads OpenAPI.
 
 ### KUBB_POST_GENERATE_FAILED {#kubb-post-generate-failed}
 
@@ -254,7 +273,7 @@ An [`output.postGenerate`](/docs/6.x/reference/configuration#outputpostgenerate)
 
 ### KUBB_REF_NOT_FOUND {#kubb-ref-not-found}
 
-A `$ref` points at a missing definition, or an unreadable file or URL. Inside an `x-` extension it is a warning, and a refused local file reports `KUBB_ACCESS_REFUSED`. See [External `$ref` files](/docs/6.x/reference/configuration#external-refs).
+A `$ref` points at a missing definition, or an unreadable file or URL. Inside an `x-` extension, it is a warning. A refused local file reports `KUBB_ACCESS_REFUSED`. See [External `$ref` files](/docs/6.x/reference/configuration#external-refs).
 
 **Fix:** Add the definition or file, or fix the `$ref`, then run [`kubb validate`](/docs/6.x/reference/commands/validate).
 
@@ -272,7 +291,12 @@ A JSX template returned bare text, a Promise from an `async` component, or a Rea
 
 ### KUBB_STUDIO_BUILD_FAILED {#kubb-studio-build-failed}
 
-[`kubb studio build`](/docs/6.x/reference/commands/studio) could not package the output: it is too large, two files map to the same path, a path is too long, or the `dist` build failed.
+[`kubb studio build`](/docs/6.x/reference/commands/studio) could not package the output:
+
+- The output is too large.
+- Two files map to the same path.
+- A path is too long.
+- The `dist` build failed.
 
 **Fix:** Follow the message, such as fewer files with `include` or `exclude`.
 
@@ -350,13 +374,13 @@ The spec fails OpenAPI schema validation, so output can be wrong. `kubb generate
 
 It is an error when a `pattern` is not a valid JavaScript regular expression and a plugin such as `@kubb/plugin-zod` prints it.
 
-**Fix:** Run [`kubb validate`](/docs/6.x/reference/commands/validate), which lists every problem as an error and exits with code 1, or set `validate: false`. Rewrite a `pattern` in JavaScript syntax.
+**Fix:** Run [`kubb validate`](/docs/6.x/reference/commands/validate), which lists every problem as an error and exits with code 1. Or set `validate: false`. Rewrite a `pattern` in JavaScript syntax.
 
 ### KUBB_OUTPUT_PASSES_SKIPPED {#kubb-output-passes-skipped}
 
-`output.format`, `output.lint`, or `output.postGenerate` is set, but [`output.write`](/docs/6.x/reference/configuration#outputwrite) is `false`, so no file is on disk for them. Kubb skips those passes.
+[`output.write`](/docs/6.x/reference/configuration#outputwrite) is `false`, so no file is on disk for the `output.format`, `output.lint`, or `output.postGenerate` you set. Kubb skips them.
 
-**Fix:** Remove the passes, or run the tools yourself on the files you write from the result. Remove `output.write: false` to let Kubb write the files and run the passes.
+**Fix:** Remove those options, or run the tools on the files you write from the result. To let Kubb write the files and run the tools, remove `output.write: false`.
 
 ### KUBB_OUTSIDE_OUTPUT {#kubb-outside-output}
 
@@ -398,7 +422,7 @@ A plugin reports this code as a warning when a `printer.nodes` handler prints a 
 
 ### KUBB_PERFORMANCE {#kubb-performance}
 
-The time a plugin spent in [the walk](/docs/6.x/reference/kit/hooks#the-walk), which runs its templates, and in its `finalize`. Shown with `--verbose`. It leaves out the other plugins, `setup`, writing files, format, lint, and post-generate.
+The time a plugin spent in [the walk](/docs/6.x/reference/kit/hooks#the-walk), which runs its templates, and in its `finalize`. `--verbose` shows it. The time of `setup`, writing files, format, lint, and post-generate is not in it.
 
 **Fix:** None needed.
 
@@ -412,4 +436,7 @@ A plugin called `ctx.info`, shown in the summary. Authors can set a `code`, `hel
 
 At most once every 24 hours, even when npm does not answer, Kubb checks npm for a newer version and caches the answer in `KUBB_HOME` (default `~/.kubb`).
 
-`kubb generate` shows the new version in a box after the run. Other commands print `Update available: v6.0.0 → v6.1.0. Update the kubb package, then run kubb update.` to stderr, as do `kubb --version` and `kubb --help`. CI, detected from variables such as `CI` or `GITHUB_ACTIONS`, skips the check. The notice stays off outside a terminal, for an AI agent, and with `--json`.
+- `kubb generate` shows the new version in a box after the run.
+- Other commands, `kubb --version`, and `kubb --help` print a line that starts with `Update available:` to stderr.
+- CI, detected from variables such as `CI` or `GITHUB_ACTIONS`, skips the check.
+- The notice stays off outside a terminal, for an AI agent, and with `--json`.

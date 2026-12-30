@@ -13,7 +13,9 @@ navigation:
 
 # Contributing
 
-Check open [issues](https://github.com/kubb-labs/kubb/issues) first, open one before an opinion-driven change, and ask on [Discord](https://discord.gg/shfBFeczrm) when stuck. Each repository's `CONTRIBUTING.md` has the full rules: [kubb](https://github.com/kubb-labs/kubb/blob/main/CONTRIBUTING.md) and [plugins](https://github.com/kubb-labs/plugins/blob/main/CONTRIBUTING.md).
+- Check open [issues](https://github.com/kubb-labs/kubb/issues) first, and open one before an opinion-driven change.
+- Read the full rules in `CONTRIBUTING.md` of [kubb](https://github.com/kubb-labs/kubb/blob/main/CONTRIBUTING.md) or [plugins](https://github.com/kubb-labs/plugins/blob/main/CONTRIBUTING.md).
+- Ask on [Discord](https://discord.gg/shfBFeczrm) when stuck.
 
 ## What lives where
 
@@ -23,7 +25,7 @@ Check open [issues](https://github.com/kubb-labs/kubb/issues) first, open one be
 | [kubb-labs/plugins](https://github.com/kubb-labs/plugins) | Official `@kubb/plugin-*` packages, `examples/` |
 | `kubb-labs/platform` (private)                            | kubb.dev, its blog, and Kubb Studio             |
 
-### Kubb core {#kubb-core}
+::collapsible{name="the folders of kubb-labs/kubb"}
 
 | Path                      | Holds                                                         |
 | ------------------------- | ------------------------------------------------------------- |
@@ -42,9 +44,15 @@ Check open [issues](https://github.com/kubb-labs/kubb/issues) first, open one be
 | `packages/unplugin-kubb/` | [Build tool integrations](/docs/6.x/integrations/build-tools) |
 | `docker/runner/`          | The self-hosted Docker runner                                 |
 
+::
+
 ## Workflow
 
-You need Node.js 24.11 or later (not 25), pnpm 11 or later (`corepack enable` gets the pinned version), and Git.
+You need:
+
+- Node.js 24.11 or later, but not 25.
+- pnpm 11 or later. `corepack enable` gets the pinned version.
+- Git.
 
 ::steps{level="3"}
 
@@ -73,11 +81,13 @@ Put tests next to their source.
 
 ### Add a changeset {#commits-and-changesets}
 
-Run `pnpm changeset` when the change ships in a published package, including its `docs/` folder. Changes to `docs/6.x`, CI, and tests need none. Write [Conventional Commits](https://www.conventionalcommits.org/), such as `feat:`.
+- Run `pnpm changeset` when the change ships in a published package, including its `docs/` folder. Changes to `docs/6.x`, CI, and tests need none.
+- Write [Conventional Commits](https://www.conventionalcommits.org/), such as `feat:`.
 
 ### Open a pull request {#opening-a-pull-request}
 
-Target `main`, or `v5` for a fix that only v5 needs. Fill in the template, and link the issue.
+1. Target `main`, or `v5` for a fix that only v5 needs.
+2. Fill in the template, and link the issue.
 
 ::
 
@@ -97,7 +107,12 @@ Run these before you push. CI runs them on code changes, except `pnpm format` an
 
 ## Write a plugin {#kubb-plugins}
 
-| Kind      | Where                                        | How                                                                                                                                                                                                               |
-| --------- | -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Community | Your repository, on npm under a name you own | [Create](/docs/6.x/tutorials/creating-plugins) and [publish](/docs/6.x/how-to/publish-a-plugin) it, copying [`plugin-axios`](https://github.com/kubb-labs/plugins/tree/main/packages/plugin-axios)                |
-| Official  | `@kubb/plugin-<name>` in kubb-labs/plugins   | [Open an issue](https://github.com/kubb-labs/plugins/issues/new/choose) to agree on scope and name, then follow [Adding a plugin](https://github.com/kubb-labs/plugins/blob/main/CONTRIBUTING.md#adding-a-plugin) |
+**A community plugin** lives in your repository, on npm under a name you own:
+
+1. Copy [`plugin-axios`](https://github.com/kubb-labs/plugins/tree/main/packages/plugin-axios).
+2. [Create](/docs/6.x/tutorials/creating-plugins) and [publish](/docs/6.x/how-to/publish-a-plugin) it.
+
+**An official plugin** is `@kubb/plugin-<name>` in kubb-labs/plugins:
+
+1. [Open an issue](https://github.com/kubb-labs/plugins/issues/new/choose) to agree on scope and name.
+2. Follow [Adding a plugin](https://github.com/kubb-labs/plugins/blob/main/CONTRIBUTING.md#adding-a-plugin).

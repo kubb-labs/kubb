@@ -24,24 +24,27 @@ Kubb passes the build to plugin code as `ctx`: the config, the other plugins and
 | Template `render`                                                          | The [template context](/docs/6.x/reference/kit/templates#templatecontext) |
 | The [printer factory](/docs/6.x/reference/kit/plugins#printer)             | The printer context                                                       |
 
-The visit context holds these members. A plugin has one per build:
+A plugin has one visit context per build, with these members:
 
-- The build: `config`, `root`, `adapter`, `signal`, and `memo`.
-- The input: `meta`, `schemas`, and `operations`.
-- The plugins: `plugin`, `plugins`, `getPlugin`, `requirePlugin`, and `getResolver`.
-- The files: `getFile`, `addFile`, `upsertFile`, and `dispatch`.
-- Diagnostics: `info`, `warn`, and `error`.
+| About       | Members                                                          |
+| ----------- | ---------------------------------------------------------------- |
+| Build       | `config`, `root`, `adapter`, `signal`, `memo`                    |
+| Input       | `meta`, `schemas`, `operations`                                  |
+| Plugins     | `plugin`, `plugins`, `getPlugin`, `requirePlugin`, `getResolver` |
+| Files       | `getFile`, `addFile`, `upsertFile`, `dispatch`                   |
+| Diagnostics | `info`, `warn`, `error`                                          |
 
-The other two build on it, and [`TemplateContext`](/docs/6.x/reference/kit/templates#templatecontext) describes each member:
-
-- The printer context adds `resolver`, per-node `options`, and `from` to the visit context.
+- The printer context adds `resolver`, per-node `options`, and `from`.
 - The template context adds `printer` and `file` to the printer context.
 
-In a config without an adapter, no template runs. `finalize` does, with `ctx.adapter` set to `null` and with empty `ctx.schemas` and `ctx.operations`.
+[`TemplateContext`](/docs/6.x/reference/kit/templates#templatecontext) describes each member.
+
+> [!NOTE]
+> Without an adapter, no template runs. `finalize` does, with `ctx.adapter` as `null`, and empty `ctx.schemas` and `ctx.operations`.
 
 ## Shared helpers {#shared-helpers}
 
-A helper that reads the build takes `ctx`. Type it with the members the helper uses, so every context that has them fits:
+A helper that reads the build takes `ctx`. Type only the members it uses, so every context that has them fits:
 
 ```typescript [typeName.ts]
 import type { ast, KitVisitContext } from 'kubb/kit'

@@ -15,9 +15,10 @@ Replace one [orval](https://orval.dev) ([GitHub](https://github.com/orval-labs/o
 
 ## Who this is for
 
-Projects that generate a fetch client, React Query hooks, Zod schemas, or MSW mocks into `src/api` with orval. The examples use its `tags-split` mode.
+Projects that use orval to generate a fetch client, React Query hooks, Zod schemas, or MSW mocks. The examples use its `tags-split` mode and write to `src/api`.
 
-Kubb needs [Node.js 24.11 or later, but not 25](/docs/6.x/introduction/installation#prerequisites).
+> [!IMPORTANT]
+> Kubb needs [Node.js 24.11 or later, but not 25](/docs/6.x/introduction/installation#prerequisites).
 
 ::steps{level="2"}
 
@@ -87,18 +88,18 @@ const status: PetStatusEnumKey = petStatusEnum.available
 :::
 
 > [!NOTE]
-> `kubb add` also writes a plugin's missing import and call to `kubb.config.ts`. With a package manager, add them yourself. Add plugins in later steps the same way, then run `kubb generate`.
+> `kubb add` also adds the plugin to `kubb.config.ts`. With a package manager, do that yourself. Add plugins in later steps the same way, then run `kubb generate`.
 
 ## Replace the client
 
-Add `@kubb/plugin-fetch`. It writes one function per operation and needs no client package:
+Add `@kubb/plugin-fetch`, which writes one function per operation:
 
 ```typescript [kubb.config.ts]
 pluginFetch({ baseURL: 'https://petstore3.swagger.io/api/v3', throwOnErrorDefault: false }),
 ```
 
 - `baseURL`: your API's URL.
-- `throwOnErrorDefault: false`: an error status resolves instead of throwing, as in orval's fetch client. The body is in `error`, and `data` is undefined.
+- `throwOnErrorDefault: false`: an error status resolves instead of throwing, as in orval's fetch client, with the body in `error` and no `data`.
 
 Replace each call:
 
@@ -124,13 +125,19 @@ const { data, error, status } = await getPetById({ path: { petId: 1 } })
 :::
 
 - The [interceptor](/extensions/kubb-labs/plugin-fetch/guides/configure-requests) sends the header on every request, like a custom `mutator`.
-- To send a token only where the spec declares a security scheme, call `client.setConfig({ auth: (scheme) => (scheme.type === 'apiKey' ? apiKey : token) })`.
+- To send a token only where the spec declares a security scheme, use `auth`:
+
+  ```typescript [client.ts]
+  client.setConfig({
+    auth: (scheme) => (scheme.type === 'apiKey' ? apiKey : token),
+  })
+  ```
 
 ## Replace the query hooks
 
-Add [`@kubb/plugin-react-query`](/extensions/kubb-labs/plugin-react-query), which needs `@tanstack/react-query` 5.82 or later. Set `hooks: true` on it, or it writes only the query and mutation options and keys.
-
-Replace each hook. A hook's `data` holds the response body, not `{ data, status, headers }`:
+1. Add [`@kubb/plugin-react-query`](/extensions/kubb-labs/plugin-react-query), which needs `@tanstack/react-query` 5.82 or later.
+2. Set `hooks: true` on it. Without it, Kubb writes only the query and mutation options and keys.
+3. Replace each hook. The `data` of a Kubb hook holds the response body, not `{ data, status, headers }`:
 
 :::code-group
 
@@ -157,7 +164,9 @@ useAddPet().mutate({ body: { name: 'Rex', photoUrls: [] } })
 
 1. Upgrade Zod 3 to Zod 4.
 2. Add [`@kubb/plugin-zod`](/extensions/kubb-labs/plugin-zod).
-3. Replace each import with its [Kubb name](#what-changes-in-generated-code). Operation schemas refer to one schema per model, where orval inlines the model in each.
+3. Replace each import with its [Kubb name](#what-changes-in-generated-code).
+
+Operation schemas refer to one schema per model, where orval inlines the model.
 
 ## Replace the mocks
 
@@ -230,5 +239,5 @@ Operations take one object with `path`, `query`, and `body` groups instead of po
 
 ## Known gaps
 
-- **Mock lists**: `handlers` holds every operation, where orval writes one list per tag.
-- **Status checks**: with a `default` response, as on `getPetById`, `status === 200` does not narrow `data`. `getPetById(...).unwrap()` returns the success body and rejects on an error.
+- `handlers` holds every operation, where orval writes one list per tag.
+- When an operation has a `default` response, as `getPetById` does, `status === 200` does not narrow `data`. Call `getPetById(...).unwrap()`, which returns the success body and rejects on an error.

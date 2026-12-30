@@ -15,9 +15,12 @@ Replace one [HeyAPI](https://heyapi.dev) ([GitHub](https://github.com/hey-api/he
 
 ## Who this is for
 
-Projects that generate code into `src/client` with the `typescript`, `sdk`, `client-fetch`, `@tanstack/react-query`, or `zod` plugin of `@hey-api/openapi-ts`. Version 0.99.0 fails on TypeScript 7, which Kubb supports.
+Projects that use the `typescript`, `sdk`, `client-fetch`, `@tanstack/react-query`, or `zod` plugin of `@hey-api/openapi-ts`. The examples write to `src/client`.
 
-Kubb needs [Node.js 24.11 or later, but not 25](/docs/6.x/introduction/installation#prerequisites).
+Version 0.99.0 fails on TypeScript 7, which Kubb supports.
+
+> [!IMPORTANT]
+> Kubb needs [Node.js 24.11 or later, but not 25](/docs/6.x/introduction/installation#prerequisites).
 
 ::steps{level="2"}
 
@@ -71,11 +74,11 @@ bun add -d kubb @kubb/adapter-oas @kubb/plugin-ts
 3. Keep `src/client` until the last step. To pause, run `openapi-ts && kubb generate`.
 
 > [!NOTE]
-> `kubb add` also writes a plugin's missing import and call to `kubb.config.ts`. With a package manager, add them yourself. Add plugins in later steps the same way, then run `kubb generate`.
+> `kubb add` also adds the plugin to `kubb.config.ts`. With a package manager, do that yourself. Add plugins in later steps the same way, then run `kubb generate`.
 
 ## Replace the SDK and client
 
-Add `@kubb/plugin-fetch`. It writes one function per operation and needs no client package:
+Add `@kubb/plugin-fetch`, which writes one function per operation:
 
 ```typescript [kubb.config.ts]
 pluginFetch({ baseURL: 'https://petstore3.swagger.io/api/v3', throwOnErrorDefault: false }),
@@ -117,7 +120,8 @@ const { data, error, status } = await getPetById({ path: { petId: 1 } })
 
 ## Replace TanStack Query
 
-Add [`@kubb/plugin-react-query`](/extensions/kubb-labs/plugin-react-query), which needs `@tanstack/react-query` 5.82 or later. Rename the options imports. Their arguments stay the same:
+1. Add [`@kubb/plugin-react-query`](/extensions/kubb-labs/plugin-react-query), which needs `@tanstack/react-query` 5.82 or later.
+2. Rename the options imports. Their arguments stay the same:
 
 :::code-group
 
@@ -137,7 +141,7 @@ import { getPetByIdQueryOptions } from './gen/hooks/useGetPetById'
 1. Upgrade Zod 3 to Zod 4.
 2. Add [`@kubb/plugin-zod`](/extensions/kubb-labs/plugin-zod).
 3. Replace each import with its [Kubb name](#what-changes-in-generated-code). Kubb writes one file per schema, such as `./gen/zod/petSchema`.
-4. If `@hey-api/sdk` has `validator: true`, set `validator: { request: 'zod', params: 'zod', response: 'zod' }` on `pluginFetch`.
+4. If `@hey-api/sdk` has `validator: true`, set this on `pluginFetch`: `validator: { request: 'zod', params: 'zod', response: 'zod' }`.
 
 ## Remove HeyAPI
 
@@ -175,5 +179,9 @@ Once nothing imports from `src/client`, delete it and `openapi-ts.config.ts`, an
 
 ## Known gaps
 
-- **Errors**: a failed query, or a call with `throwOnError: true`, throws the error body in HeyAPI. Kubb throws a [`ResponseError`](/extensions/kubb-labs/plugin-fetch/guides/error-handling) with the body in `error.data`.
-- **Several security schemes on an operation**: HeyAPI sends the token to each. Kubb sends the first requirement whose schemes all get a token, so return one per scheme: `auth: (scheme) => (scheme.type === 'apiKey' ? apiKey : token)`.
+| When                                                    | HeyAPI                  | Kubb                                                                                                               |
+| ------------------------------------------------------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| A query fails, or a call with `throwOnError: true` does | Throws the error body   | Throws a [`ResponseError`](/extensions/kubb-labs/plugin-fetch/guides/error-handling) with the body in `error.data` |
+| An operation has several security schemes               | Sends the token to each | Sends the first requirement whose schemes all get a token                                                          |
+
+For several schemes, return one token per scheme: `auth: (scheme) => (scheme.type === 'apiKey' ? apiKey : token)`.

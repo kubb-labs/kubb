@@ -21,15 +21,19 @@ npx kubb init [options]
 
 ## Options
 
-| Flag                    | Default | What it does                                                                                                                                                                  |
-| ----------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--yes`, `-y`           | `false` | Skip every prompt and the review, and use the defaults. Overwrites an existing `kubb.config.ts`.                                                                              |
-| `--input`, `-i <path>`  |         | Spec path or URL. Skips the spec question.                                                                                                                                    |
-| `--output`, `-o <path>` |         | Output folder. Skips the output question.                                                                                                                                     |
-| `--plugins <ids>`       |         | Comma-separated [registry ids](/docs/6.x/reference/commands#ids) or short names, such as `ts,zod`. Skips the plugin question. An unknown or unsupported id stops `kubb init`. |
-| `--dry-run`             | `false` | Run the wizard without installing, writing, or generating.                                                                                                                    |
+| Flag                    | Default | What it does                                               |
+| ----------------------- | ------- | ---------------------------------------------------------- |
+| `--yes`, `-y`           | `false` | Uses the defaults, without prompts or a review             |
+| `--input`, `-i <path>`  |         | Spec path or URL                                           |
+| `--output`, `-o <path>` |         | Output folder                                              |
+| `--plugins <ids>`       |         | Comma-separated plugins, such as `ts,zod`                  |
+| `--dry-run`             | `false` | Runs the wizard without installing, writing, or generating |
 
-All three value flags also skip the review. Without `--yes`, Kubb asks before it overwrites `kubb.config.ts`.
+- `--plugins` takes [registry ids](/docs/6.x/reference/commands#ids) or short names. An unknown or unsupported id stops `kubb init`.
+- `--input`, `--output`, and `--plugins` each skip their question. All three together also skip the review.
+
+> [!CAUTION]
+> `--yes` overwrites an existing `kubb.config.ts`. Without it, Kubb asks first.
 
 ## Examples
 
@@ -44,7 +48,12 @@ npx kubb init --yes --input ./openapi.yaml --plugins ts,zod --output src/api
 
 ### Detect the project
 
-Kubb finds the package manager as in [Project files](/docs/6.x/reference/commands#project-files) and offers to create a missing `package.json`. It looks for `openapi*` or `swagger*` files (`.yaml`, `.yml`, or `.json`) up to three folders deep, skipping `node_modules`, `dist`, `build`, `coverage`, and hidden folders. For a spec with another name or a deeper path, pass [`--input`](#options).
+- Finds the package manager as in [Project files](/docs/6.x/reference/commands#project-files).
+- Offers to create a missing `package.json`.
+- Looks for `openapi*` or `swagger*` files (`.yaml`, `.yml`, or `.json`) up to three folders deep.
+- Skips `node_modules`, `dist`, `build`, `coverage`, and hidden folders.
+
+For a spec with another name or a deeper path, pass [`--input`](#options).
 
 ### Ask three questions
 
@@ -54,23 +63,37 @@ Kubb finds the package manager as in [Project files](/docs/6.x/reference/command
 | Which [plugins](/extensions/kind/plugins) to add | Registry plugins that support the Kubb and Node.js versions | `plugin-ts`                                 |
 | Output folder                                    | Any path                                                    | `./src/gen`                                 |
 
-Before the questions, Kubb prints the first spec it found with its version and operation count, and how many more it found.
+The wizard names a missing plugin and asks again when a plugin you picked needs:
+
+- Another plugin, such as a client plugin for `plugin-react-query`.
+- A [`requires`](/docs/6.x/reference/kit/manifest#requires) capability that no picked plugin provides with default options.
 
 ### Review the config
 
-When a picked plugin needs another, such as a client plugin for `plugin-react-query`, or a [`requires`](/docs/6.x/reference/kit/manifest#requires) capability no picked plugin provides with default options, the wizard names it and asks again. It then shows `kubb.config.ts`, the packages to install, and the missing runtime libraries. **Change a choice** answers the prompts again.
+The review shows `kubb.config.ts`, the packages to install, and the missing runtime libraries. **Change a choice** asks the questions again.
 
 ### Install, write, and generate
 
-Kubb installs `kubb` at the CLI version, each plugin at its registry pin, and missing [runtime libraries](/docs/6.x/reference/commands/add#add-runtime-dependencies) as regular dependencies. It writes `kubb.config.ts`, adds a `"generate": "kubb generate"` script when `package.json` has none, and generates.
+1. Installs `kubb` at the CLI version, and each plugin at its registry pin.
+2. Installs missing [runtime libraries](/docs/6.x/reference/commands/add#add-runtime-dependencies) as regular dependencies.
+3. Writes `kubb.config.ts`.
+4. Adds a `"generate": "kubb generate"` script when `package.json` has none.
+5. Generates.
 
 ::
 
 ## Exit codes
 
-| Code | When                                                                                                                                                                                                             |
-| ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `0`  | Kubb is set up, or a prompt was canceled.                                                                                                                                                                        |
-| `1`  | The first generation fails, and the setup stays. Or a plugin misses a dependency (with `--yes` or all three value flags), a plugin is unknown or unsupported, the registry cannot be read, or the install fails. |
-| `2`  | A flag is unknown or has an invalid value.                                                                                                                                                                       |
-| `3`  | Kubb is set up, but a runtime library did not install.                                                                                                                                                           |
+| Code | When                                                  |
+| ---- | ----------------------------------------------------- |
+| `0`  | Kubb is set up, or a prompt was canceled              |
+| `1`  | The setup or the first generation fails               |
+| `2`  | A flag is unknown or has an invalid value             |
+| `3`  | Kubb is set up, but a runtime library did not install |
+
+Code `1` means one of these:
+
+- The first generation fails. The setup stays.
+- A plugin misses a dependency, with `--yes` or all three value flags.
+- A plugin is unknown or unsupported.
+- The registry cannot be read, or the install fails.

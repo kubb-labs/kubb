@@ -17,7 +17,11 @@ navigation:
 import { type Pet, petStatusEnum } from './petStore.openapi.yaml'
 ```
 
-As a [TypeScript content mapper](https://github.com/microsoft/typescript-go/pull/4712), it lets `tsc` and your editor type-check the output. Go to definition jumps to the spec key, and renaming a schema type renames it. Your [bundler](#load-the-spec-at-run-time) supplies the values at run time.
+It is a [TypeScript content mapper](https://github.com/microsoft/typescript-go/pull/4712):
+
+- `tsc` and your editor type-check the output.
+- Go to definition jumps to the spec key, and renaming a schema type renames it.
+- Your [bundler](#load-the-spec-at-run-time) supplies the values at run time.
 
 > [!WARNING]
 > `openapi-import` is experimental. It needs TypeScript 7.1 or later with `--runExternalCode`.
@@ -64,7 +68,8 @@ node node_modules/typescript/bin/tsc --noEmit --runExternalCode
 
 :::
 
-With npm, a bare `tsc` runs TypeScript 6. VS Code passes `--runExternalCode` only in trusted workspaces.
+- With npm, a bare `tsc` runs TypeScript 6.
+- VS Code passes `--runExternalCode` only in trusted workspaces.
 
 ::
 
@@ -81,14 +86,17 @@ import { defineConfig } from 'kubb/config'
 export default defineConfig({ output: { path: './src/gen' }, plugins: [pluginTs()] })
 ```
 
-- Put the config beside `tsconfig.json` or above it, and add its path to `include`, such as `../kubb.config.ts`. It reloads on change.
+- Put the config beside `tsconfig.json` or above it. It reloads on change.
+- Add its path to `include`, such as `../kubb.config.ts`.
 - With several configs, a spec picks one as [a build tool import](/docs/6.x/integrations/build-tools#import-a-spec) does.
 
 ## Load the spec at run time
 
-TypeScript does not emit the spec as JavaScript, so values such as `petStatusEnum` need a bundler. Add `kubb()` from any [build tool](/docs/6.x/integrations/build-tools), such as `kubb/vite`, without a `config` option, so it reads the same `kubb.config.ts` as `tsc`.
+TypeScript does not emit the spec as JavaScript, so values such as `petStatusEnum` need a bundler. Add `kubb()` from any [build tool](/docs/6.x/integrations/build-tools), such as `kubb/vite`. Leave out its `config` option, so it reads the same `kubb.config.ts` as `tsc`.
 
-- The bundler needs a `kubb.config.ts`, or the import fails with `Config is not set`, though `tsc` falls back to `@kubb/plugin-ts`.
+> [!IMPORTANT]
+> The bundler needs a `kubb.config.ts`, though `tsc` works without one. Otherwise the import fails with `Config is not set`.
+
 - A config with an `input` also writes files at build time. Leave `input` out to only import specs.
 - The bundler reads `kubb.config.ts` once, so restart it after changes.
 

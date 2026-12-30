@@ -17,7 +17,10 @@ navigation:
 
 ## Install Kubb and your plugins
 
-Follow [Installation](/docs/6.x/introduction/installation), and add `@rollup/plugin-typescript`, `tslib`, and `typescript@6` as dev dependencies to compile `src/index.ts`. `@rollup/plugin-typescript` 12 fails to load with TypeScript 7.
+Follow [Installation](/docs/6.x/introduction/installation). To compile `src/index.ts`, also add these dev dependencies:
+
+- `@rollup/plugin-typescript` and `tslib`.
+- `typescript@6`, because `@rollup/plugin-typescript` 12 fails to load with TypeScript 7.
 
 ## Add Kubb to `rollup.config.ts`
 
