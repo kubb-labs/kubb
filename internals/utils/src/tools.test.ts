@@ -47,7 +47,7 @@ describe('detectTool', () => {
 
 describe('bun', () => {
   it('is a known tool that `auto` never picks', () => {
-    expect(configProblem({ path: './src/gen', format: 'bun', lint: 'bun' })).toBeUndefined()
+    expect(configProblem({ output: { path: './src/gen', format: 'bun', lint: 'bun' } })).toBeUndefined()
     expect(FORMATTER_PREFERENCE).not.toContain('bun')
     expect(LINTER_PREFERENCE).not.toContain('bun')
   })
