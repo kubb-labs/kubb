@@ -6,7 +6,7 @@ import { createEventReader, logLevel as logLevelMap } from '@internals/shared'
 import { formatMs, formatters, getElapsedMs, linters } from '@internals/utils'
 import { createRun, type Diagnostic, Hookable, type CLIOptions, type Config, Diagnostics, getInputKind, Kubb, LOCKFILE_NAME, type KubbHooks } from '@kubb/core'
 import { version } from '../../../package.json'
-import { createRunRecorder, trackRun } from '../../telemetry.ts'
+import { type TelemetryPlugin, type TelemetryStep, toTelemetryPlugins, toTelemetryStep, trackRun } from '../../telemetry.ts'
 import { pluralize } from '../../ui/text.ts'
 import { installSummary, type Summary } from '../../loggers/summary.ts'
 import { logIntro, logOutro, logSpacer, logTip } from '../../ui/intro.ts'
@@ -66,18 +66,22 @@ async function reportOutsideBuild({ summary, value }: Pick<GenerateOptions, 'sum
 
 /**
  * Generates the configs and returns whether every build succeeded. Sends one telemetry event for the whole run,
- * with the plugins and files of every config that started and the diagnostics of every config. Its status is `failed` when any config failed.
+ * with the plugins, files and diagnostics of every config. Its status is `failed` when any config failed.
  */
 export async function generate({ configs, hooks, summary, force, lockfile, track = true }: GenerateOptions): Promise<boolean> {
   const hrStart = process.hrtime()
-  const recorder = createRunRecorder()
   const diagnostics: Array<Diagnostic> = []
+  const plugins: Array<TelemetryPlugin> = []
+  const steps: Array<TelemetryStep> = []
+  const nodeCounts = { operations: 0, schemas: 0 }
+  let filesCreated = 0
   let succeeded = true
   const run = createRun()
   const reader = createEventReader({
     events: run.events,
     handle: async (event) => {
-      recorder.push(event)
+      const step = toTelemetryStep(event)
+      if (step) steps.push(step)
       await summary.push(event)
     },
   })
@@ -85,6 +89,10 @@ export async function generate({ configs, hooks, summary, force, lockfile, track
     for await (const result of Kubb.generate(configs, { run, hooks, force, lockfile })) {
       if (result.error) Diagnostics.emit(run, result.error)
       diagnostics.push(...result.diagnostics)
+      plugins.push(...toTelemetryPlugins(result.kubb.config.plugins))
+      nodeCounts.operations += result.input?.operations.length ?? 0
+      nodeCounts.schemas += result.input?.schemas.length ?? 0
+      filesCreated += result.files.length
       succeeded &&= result.success
       // The next config can write over the files this one is compared with, so its summary comes first.
       await reader.caughtUp()
@@ -97,7 +105,7 @@ export async function generate({ configs, hooks, summary, force, lockfile, track
     run.close()
     // Not awaited: a detached process sends the request, so it never delays the summary or the exit.
     if (track && configs.length) {
-      void trackRun({ command: 'generate', hrStart })({ ...recorder.recorded, diagnostics, status: succeeded ? 'success' : 'failed' })
+      void trackRun({ command: 'generate', hrStart })({ plugins, filesCreated, nodeCounts, steps, diagnostics, status: succeeded ? 'success' : 'failed' })
     }
     // Last, since a summary that could not be drawn rejects it again.
     await reader.done

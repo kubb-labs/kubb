@@ -403,6 +403,9 @@ describe('telemetry', () => {
       expect.objectContaining({
         status: 'failed',
         plugins: [expect.objectContaining({ name: 'plugin-pets' }), expect.objectContaining({ name: 'plugin-shop' })],
+        filesCreated: 0,
+        nodeCounts: { schemas: 2, operations: 0 },
+        steps: [],
       }),
     )
     expect(sentCodes(report).filter((code) => code === Diagnostics.code.refNotFound)).toHaveLength(1)

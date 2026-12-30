@@ -2,18 +2,19 @@ import { spawn } from 'node:child_process'
 import { EventEmitter } from 'node:events'
 import process from 'node:process'
 import { runInNewContext } from 'node:vm'
-import { type Config, createRun, Diagnostics } from '@kubb/core'
+import { type Config, Diagnostics, type KubbEventPayloads } from '@kubb/core'
 import { getAgentProfile } from 'gunshi/agent'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   buildOtlpPayload,
-  createRunRecorder,
   getPackageManager,
   isDisabled,
   SENDER_SCRIPT,
   sendTelemetry,
   toOptionShape,
   toPointerShape,
+  toTelemetryPlugins,
+  toTelemetryStep,
   trackRun,
 } from './telemetry.ts'
 import type { OtlpPayloadOptions } from './telemetry.ts'
@@ -62,37 +63,37 @@ describe('isDisabled', () => {
   })
 })
 
-describe('createRunRecorder', () => {
-  it('adds up the plugins, nodes, files, and output commands of every config', async () => {
-    const run = createRun()
-    const recorder = createRunRecorder()
-    const config = { root: '/project', plugins: [{ meta: { name: 'plugin-ts' }, options: { enumType: 'asConst' } }] } as unknown as Config
-    for (const step of ['format', 'commands']) {
-      run.emit({ type: 'kubb:start', data: { command: 'generate' } }, config)
-      run.emit({ type: 'kubb:step:end', data: { step: 'parse', nodeCounts: { schemas: 2, operations: 3 } } })
-      run.emit({ type: 'kubb:action:end', data: { kind: 'plugin', step: 'plugins', name: 'plugin-ts', success: true } })
-      run.emit({ type: 'kubb:step:start', data: { step } })
-      run.emit({ type: 'kubb:action:start', data: { kind: 'command', command: 'oxfmt' } })
-      run.emit({
-        type: 'kubb:action:end',
-        data: { kind: 'command', command: 'oxfmt', success: step === 'format', exitCode: step === 'format' ? undefined : 1 },
-      })
-      run.emit({ type: 'kubb:result', data: { duration: 1, status: 'success', fileCount: 4 } })
-    }
-    run.close()
-    for await (const event of run.events) recorder.push(event)
+describe('toTelemetryPlugins', () => {
+  it('reads the name and options of each plugin, and skips a value that is no plugin', () => {
+    const plugin = { meta: { name: 'plugin-ts' }, options: { enumType: 'asConst' } }
 
-    const plugin = { name: 'plugin-ts', options: { enumType: 'asConst' } }
-    const duration = expect.any(Number)
-    expect(recorder.recorded).toStrictEqual({
-      plugins: [plugin, plugin],
-      filesCreated: 8,
-      nodeCounts: { schemas: 4, operations: 6 },
-      steps: [
-        { name: 'format', tool: 'oxfmt', duration, success: true, exitCode: 0 },
-        { name: 'post_generate', tool: 'oxfmt', duration, success: false, exitCode: 1 },
-      ],
+    expect(toTelemetryPlugins([plugin, null] as unknown as Config['plugins'])).toStrictEqual([{ name: 'plugin-ts', options: { enumType: 'asConst' } }])
+    expect(toTelemetryPlugins({} as Config['plugins'])).toStrictEqual([])
+  })
+})
+
+describe('toTelemetryStep', () => {
+  const end = (data: Partial<KubbEventPayloads['kubb:action:end']>) =>
+    toTelemetryStep({
+      type: 'kubb:action:end',
+      data: { kind: 'command', step: 'format', command: 'oxfmt', success: true, duration: 5, ...data },
+      run: { id: 'run-1' },
+      timestamp: 0,
     })
+
+  it('reads a command of a formatter, linter or post-generate step', () => {
+    expect(end({})).toStrictEqual({ name: 'format', tool: 'oxfmt', duration: 5, success: true, exitCode: 0 })
+    expect(end({ step: 'commands', success: false, exitCode: 1 })).toStrictEqual({
+      name: 'post_generate',
+      tool: 'oxfmt',
+      duration: 5,
+      success: false,
+      exitCode: 1,
+    })
+  })
+
+  it('skips a plugin', () => {
+    expect(end({ kind: 'plugin', step: 'plugins', command: undefined, name: 'plugin-ts' })).toBeUndefined()
   })
 })
 
