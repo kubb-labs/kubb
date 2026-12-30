@@ -9,7 +9,7 @@ const EXTENSION = /^@kubb\/(plugin|adapter)-/
 // A prerelease image installs packed archives, which its package.json lists as `file:packages/<name>.tgz`.
 const ARCHIVE = /^file:.*packages\/[^/]+\.tgz$/
 
-type Manifest = { dependencies?: Record<string, string> }
+type Manifest = { dependencies?: Record<string, string>; devDependencies?: Record<string, string> }
 type Lockfile = { packages?: Record<string, { version?: string }> }
 export type RunOptions = { command: string; args: Array<string>; cwd: string }
 
@@ -24,9 +24,9 @@ export type ProjectRefresherOptions = {
 function readDependencies(folder: string): Record<string, string> {
   const file = path.join(folder, 'package.json')
   if (!existsSync(file)) return {}
-  const { dependencies = {} }: Manifest = JSON.parse(readFileSync(file, 'utf8'))
+  const { dependencies, devDependencies }: Manifest = JSON.parse(readFileSync(file, 'utf8'))
 
-  return dependencies
+  return { ...devDependencies, ...dependencies }
 }
 
 function runInherited({ command, args, cwd }: RunOptions): void {
