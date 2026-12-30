@@ -51,7 +51,6 @@ export {
 export { createEventReader } from './eventReader.ts'
 export { generationFailure, hashOf } from './generation.ts'
 export { createResultRecorder, toProblem } from './generationResult.ts'
-export { kubbStorage, resolveKubbDir } from './kubbStorage.ts'
 export { type FileChange, formatFileRow, type GenerationResult, logLevel, type Versions } from './summary/result.ts'
 export { type PrintSummaryOptions, printSummary } from './summary/printSummary.ts'
 export type { SummaryRenderer } from './summary/summary.ts'

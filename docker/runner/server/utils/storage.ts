@@ -1,6 +1,9 @@
 import { randomBytes } from 'node:crypto'
+import { chmodSync, mkdirSync } from 'node:fs'
+import { readFile, rm, writeFile } from 'node:fs/promises'
+import { homedir, tmpdir } from 'node:os'
+import path from 'node:path'
 import process from 'node:process'
-import { kubbStorage } from '@internals/shared'
 
 export type Credentials = {
   studioUrl: string
@@ -21,13 +24,34 @@ export type Credentials = {
   privateKey?: string
 }
 
+function openPrivateDir(dir: string): string {
+  mkdirSync(dir, { recursive: true, mode: 0o700 })
+  chmodSync(dir, 0o700)
+
+  return dir
+}
+
+/**
+ * Opens `~/.kubb/cache` (or `KUBB_HOME`) for its owner only, since it holds the token. Falls back to
+ * a temp folder when a mounted volume is not writable.
+ */
+function openStorageDir(): string {
+  try {
+    return openPrivateDir(path.resolve(process.env.KUBB_HOME ?? path.join(homedir(), '.kubb'), 'cache'))
+  } catch {
+    return openPrivateDir(path.join(tmpdir(), 'kubb-runner'))
+  }
+}
+
 /**
  * Keeps the credentials this runner paired with and its machine secret in `~/.kubb/cache`
  * (`/home/kubb` in the image, set in the Dockerfile). The Docker volume keeps the folder across
  * restarts. A runner that loses it pairs again from scratch.
  */
 class CredentialStore {
-  #storage = kubbStorage({ base: 'cache' })
+  #dir = openStorageDir()
+  #credentialsPath = path.join(this.#dir, 'studio-credentials')
+  #secretPath = path.join(this.#dir, 'machine-secret')
 
   /**
    * Reads the stored credentials, or null when there are none for this Studio. A credential is only
@@ -35,17 +59,19 @@ class CredentialStore {
    * sending one instance's token to another.
    */
   async read(studioUrl: string): Promise<Credentials | null> {
-    const stored = await this.#storage.getItem<Credentials>('studio-credentials').catch(() => null)
+    const stored = await readFile(this.#credentialsPath, 'utf8')
+      .then((json) => JSON.parse(json) as Credentials | null)
+      .catch(() => null)
 
     return typeof stored?.token === 'string' && stored.token !== '' && stored.studioUrl === studioUrl ? stored : null
   }
 
   write(credentials: Credentials): Promise<void> {
-    return this.#storage.setItem('studio-credentials', credentials)
+    return writeFile(this.#credentialsPath, JSON.stringify(credentials))
   }
 
   clear(): Promise<void> {
-    return this.#storage.removeItem('studio-credentials')
+    return rm(this.#credentialsPath, { force: true })
   }
 
   /**
@@ -55,11 +81,11 @@ class CredentialStore {
   async getMachineId(): Promise<string> {
     if (process.env.KUBB_RUNNER_SECRET) return process.env.KUBB_RUNNER_SECRET
 
-    const stored = await this.#storage.getItem('machine-secret').catch(() => null)
-    if (typeof stored === 'string' && stored.trim()) return stored.trim()
+    const stored = await readFile(this.#secretPath, 'utf8').catch(() => '')
+    if (stored.trim()) return stored.trim()
 
     const secret = randomBytes(32).toString('hex')
-    await this.#storage.setItem('machine-secret', secret)
+    await writeFile(this.#secretPath, secret)
 
     return secret
   }

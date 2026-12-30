@@ -1,4 +1,4 @@
-import { mkdtemp, rm, stat } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -33,6 +33,29 @@ describe('runner storage', () => {
 
     await store.clear()
     await expect(store.read('https://studio.test')).resolves.toBeNull()
+  })
+
+  it('reads the files an earlier runner left on the volume', async () => {
+    const cache = path.join(home, '.kubb', 'cache')
+    await mkdir(cache, { recursive: true })
+    await writeFile(path.join(cache, 'studio-credentials'), '{"studioUrl":"https://studio.test","token":"token"}')
+    await writeFile(path.join(cache, 'machine-secret'), 'abc123')
+    const { createCredentialStore } = await import('./storage.ts')
+    const store = createCredentialStore()
+
+    await expect(store.read('https://studio.test')).resolves.toStrictEqual({ studioUrl: 'https://studio.test', token: 'token' })
+    await expect(store.getMachineId()).resolves.toBe('abc123')
+  })
+
+  it('keeps credentials in a temp folder when the volume is not writable', async () => {
+    await writeFile(path.join(home, '.kubb'), '')
+    vi.stubEnv('TMPDIR', home)
+    const { createCredentialStore } = await import('./storage.ts')
+    const store = createCredentialStore()
+
+    await store.write({ studioUrl: 'https://studio.test', token: 'token' })
+
+    await expect(readFile(path.join(home, 'kubb-runner', 'studio-credentials'), 'utf8')).resolves.toBe('{"studioUrl":"https://studio.test","token":"token"}')
   })
 
   it('uses KUBB_RUNNER_SECRET as the machine id, or keeps a generated one on the volume', async () => {

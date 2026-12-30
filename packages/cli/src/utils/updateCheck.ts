@@ -1,6 +1,6 @@
 import { isCIEnvironment } from '@internals/utils'
 import { isValid } from 'verkit'
-import { kubbStorage } from '@internals/shared'
+import { kubbStorage } from './kubbStorage.ts'
 
 /** NPM registry endpoint used to check for @kubb/cli updates. */
 const KUBB_NPM_PACKAGE_URL = 'https://registry.npmjs.org/@kubb/cli/latest' as const

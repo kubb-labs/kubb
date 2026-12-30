@@ -3,8 +3,9 @@ import { mkdir, readFile, rename, rm, stat, utimes, writeFile } from 'node:fs/pr
 import path from 'node:path'
 import process from 'node:process'
 import { setTimeout as sleep } from 'node:timers/promises'
-import { findConfigFile, getConfigFolder, kubbStorage, resolveKubbDir } from '@internals/shared'
+import { findConfigFile, getConfigFolder } from '@internals/shared'
 import type { RunnerPermission } from '@kubb/studio/protocol'
+import { kubbStorage, resolveKubbDir } from '../../utils/kubbStorage.ts'
 
 /**
  * The folder that identifies a Studio project: the folder of the Kubb config that `findConfigFile`

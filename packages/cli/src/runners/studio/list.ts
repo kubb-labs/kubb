@@ -4,13 +4,13 @@ import { homedir } from 'node:os'
 import path from 'node:path'
 import process from 'node:process'
 import { getErrorMessage, isPathInside } from '@internals/utils'
-import { kubbStorage, resolveKubbDir } from '@internals/shared'
 import { logOutro } from '../../ui/intro.ts'
 import { logError } from '../../ui/log.ts'
 import { logTable } from '../../ui/table.ts'
 import { exitCodeOf } from '../../utils/exitCode.ts'
 import { getWorkerStatus, type WorkerStatus } from './background.ts'
 import type { Credentials } from './credentials.ts'
+import { kubbStorage, resolveKubbDir } from '../../utils/kubbStorage.ts'
 
 export type StudioProjectRow = {
   /**
