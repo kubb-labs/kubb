@@ -65,7 +65,8 @@
       "additionalProperties": false
     },
     "media": {
-      "description": "Screenshots or videos, as HTTPS URLs.",
+      "deprecated": true,
+      "description": "Screenshots or videos, as HTTPS URLs. Kubb v6 ignores this field.",
       "type": "array",
       "items": {
         "$ref": "#/definitions/httpsUrl"
@@ -128,7 +129,8 @@
       }
     },
     "provides": {
-      "description": "What the extension gives the other extensions in the config, e.g. [{ \"name\": \"types\" }] for plugin-ts. Entries with the same name are alternatives: the extension provides the capability when the `when` of any one holds.",
+      "deprecated": true,
+      "description": "What the extension gives the other extensions in the config, e.g. [{ \"name\": \"types\" }] for plugin-ts. Entries with the same name are alternatives: the extension provides the capability when the `when` of any one holds. Kubb v6 ignores this field.",
       "type": "array",
       "items": {
         "type": "object",
@@ -160,7 +162,8 @@
       }
     },
     "requires": {
-      "description": "Names of the capabilities the extension needs from any other extension in the config, e.g. ['types']. Use it over dependencies when more than one extension can fill the need.",
+      "deprecated": true,
+      "description": "Names of the capabilities the extension needs from any other extension in the config, e.g. ['types']. Kubb v6 ignores this field. Use dependencies for an extension that must be in the config, and optionalDependencies when any one of several is enough.",
       "type": "array",
       "items": {
         "$ref": "#/definitions/capabilityName"

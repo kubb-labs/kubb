@@ -131,7 +131,7 @@ export const manifestSchema = z
         }),
       )
       .check(z.describe('Icon URLs per color scheme.')),
-    media: z.optional(z.array(httpsUrl)).check(z.describe('Screenshots or videos, as HTTPS URLs.')),
+    media: z.optional(z.array(httpsUrl)).check(z.meta({ deprecated: true, description: 'Screenshots or videos, as HTTPS URLs. Kubb v6 ignores this field.' })),
     tags: z.optional(z.array(z.string())).check(z.describe('Search keywords.')),
     docs: z.optional(httpsUrl).check(z.describe('Documentation URL.')),
     maintainers: z.optional(z.array(maintainer)).check(z.describe('People who maintain the extension, shown on its kubb.dev page.')),
@@ -143,20 +143,20 @@ export const manifestSchema = z
           "Names of the extensions used when they are in the same config, or needed only for some option values, e.g. ['plugin-faker'] for plugin-msw's parser: 'faker'.",
         ),
       ),
-    provides: z
-      .optional(z.array(capability))
-      .check(
-        z.describe(
-          'What the extension gives the other extensions in the config, e.g. [{ "name": "types" }] for plugin-ts. Entries with the same name are alternatives: the extension provides the capability when the `when` of any one holds.',
-        ),
-      ),
-    requires: z
-      .optional(z.array(capabilityName))
-      .check(
-        z.describe(
-          "Names of the capabilities the extension needs from any other extension in the config, e.g. ['types']. Use it over dependencies when more than one extension can fill the need.",
-        ),
-      ),
+    provides: z.optional(z.array(capability)).check(
+      z.meta({
+        deprecated: true,
+        description:
+          'What the extension gives the other extensions in the config, e.g. [{ "name": "types" }] for plugin-ts. Entries with the same name are alternatives: the extension provides the capability when the `when` of any one holds. Kubb v6 ignores this field.',
+      }),
+    ),
+    requires: z.optional(z.array(capabilityName)).check(
+      z.meta({
+        deprecated: true,
+        description:
+          "Names of the capabilities the extension needs from any other extension in the config, e.g. ['types']. Kubb v6 ignores this field. Use dependencies for an extension that must be in the config, and optionalDependencies when any one of several is enough.",
+      }),
+    ),
     runtimeDependencies: z
       .optional(runtimeDependencies)
       .check(

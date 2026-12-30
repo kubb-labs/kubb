@@ -85,6 +85,8 @@ Icons for light and dark backgrounds. Without one, Studio shows a generic icon.
 ### `media`
 
 :::field{type="Array<string>"}
+Deprecated. Kubb v6 ignores it.
+
 Screenshots or videos.
 :::
 
@@ -121,6 +123,8 @@ The runtime `dependencies` marked `optional: true` or picked from options, such 
 ### `provides`
 
 :::field{type="Array<{ name: string; when?: Record<string, JSONValue> }>"}
+Deprecated. Kubb v6 ignores it.
+
 Capabilities for other extensions, such as `types` from `@kubb/plugin-ts` for client and query plugins. Names use lowercase letters, digits, and single hyphens, start with a letter, and have at most 64 characters.
 
 `when` lists option values, by `key`, that must all hold, an unset option counting as its `default`. It cannot be empty, and each key must be an `options` entry, or Kubb skips the extension. Same-`name` entries are alternatives.
@@ -134,7 +138,9 @@ Capabilities for other extensions, such as `types` from `@kubb/plugin-ts` for cl
 ### `requires`
 
 :::field{type="Array<string>"}
-Capabilities the extension needs from any other extension, such as `["types"]`. Use it over `dependencies` when more than one extension can fill the need. Each name follows the same format as in `provides`. `kubb init` reports a capability that no chosen plugin provides by default, `kubb add` warns when no plugin in the config provides it, and Studio warns when no enabled extension does.
+Deprecated. Kubb v6 ignores it. Use `dependencies` for an extension that must be in the config, and `optionalDependencies` when any one of several is enough.
+
+Capabilities the extension needs from any other extension, such as `["types"]`. Each name follows the same format as in `provides`. `kubb init` reports a capability that no chosen plugin provides by default, `kubb add` warns when no plugin in the config provides it, and Studio warns when no enabled extension does.
 :::
 
 ### `runtimeDependencies`

@@ -58,7 +58,11 @@ export type ExtensionManifest = {
   description: string
   category?: string
   icon?: { light: string; dark?: string }
-  /** HTTPS image or video URLs. */
+  /**
+   * HTTPS image or video URLs.
+   *
+   * @deprecated Kubb v6 ignores this field.
+   */
   media?: Array<string>
   tags?: Array<string>
   docs?: string
@@ -68,9 +72,18 @@ export type ExtensionManifest = {
   dependencies?: Array<string>
   /** Names of the extensions used when they are in the config, or needed only for some option values, such as `['plugin-faker']`. */
   optionalDependencies?: Array<string>
-  /** What the extension gives the others. Entries with the same `name` are alternatives: one whose `when` holds is enough. */
+  /**
+   * What the extension gives the others. Entries with the same `name` are alternatives: one whose `when` holds is enough.
+   *
+   * @deprecated Kubb v6 ignores this field.
+   */
   provides?: Array<ExtensionManifestCapability>
-  /** Names of the capabilities the extension needs from any other extension in the config, such as `['types']`. */
+  /**
+   * Names of the capabilities the extension needs from any other extension in the config, such as `['types']`.
+   *
+   * @deprecated Kubb v6 ignores this field. Use `dependencies` for an extension that must be in the config, and
+   * `optionalDependencies` when any one of several is enough.
+   */
   requires?: Array<string>
   /**
    * npm packages the generated code imports at runtime, with the semver range it supports, such as

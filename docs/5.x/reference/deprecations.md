@@ -64,6 +64,8 @@ Kubb 5.45.3 has the v6 way next to each of these, so a config, a script, or a pl
 | `kubb.setup()`, `kubb.driver`, `BuildOutput`                   | `kubb.generate()` and its result                                                             |
 | `hooks` on a plugin, such as `kubb:plugins:end`                | Templates, and [`finalize`](/docs/5.x/reference/kit/plugins#finalize) from `setup`           |
 | `enforce: 'pre' \| 'post'` on a plugin                         | [`dependencies`](/docs/5.x/reference/kit/extensions#dependencies), or the order in `plugins` |
+| `provides` and `requires` in `kubb-extension.json`             | [`dependencies` or `optionalDependencies`](/docs/5.x/reference/kit/manifest#requires)        |
+| `media` in `kubb-extension.json`                               | Nothing. Kubb and Studio never showed it.                                                    |
 
 ```diff [build.ts]
 - import { memoryStorage } from 'kubb/kit'
