@@ -1,5 +1,5 @@
 import { defaultStudioUrl, isPlainObject, publicApiUrl } from '@internals/shared'
-import { retryAfterMs, wait } from '@internals/utils'
+import { describeFetchFailure, retryAfterMs, wait } from '@internals/utils'
 import { Diagnostics } from '@kubb/core'
 import { ofetch } from 'ofetch'
 
@@ -91,14 +91,31 @@ async function sendPush({
 }): Promise<{ run: PushedRun } | { retryAfterMs: number; refusal: Error }> {
   const timeout = AbortSignal.timeout(PUSH_TIMEOUT_MS)
   // A redirect would forward the API key and the spec to wherever it points.
-  const { ok, status, headers, _data } = await ofetch.raw<{ run?: unknown; message?: string; data?: { upgradeUrl?: string } }>(url.href, {
-    method: 'POST',
-    headers: { 'x-api-key': apiKey },
-    body,
-    redirect: 'error',
-    signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
-    ignoreResponseError: true,
-  })
+  const { ok, status, headers, _data } = await ofetch
+    .raw<{ run?: unknown; message?: string; data?: { upgradeUrl?: string } }>(url.href, {
+      method: 'POST',
+      headers: { 'x-api-key': apiKey },
+      body,
+      redirect: 'error',
+      signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+      ignoreResponseError: true,
+    })
+    .catch((error: unknown) => {
+      if (signal?.aborted) throw error
+      if (timeout.aborted)
+        throw new Diagnostics.Error({
+          code: Diagnostics.code.inputRequestFailed,
+          severity: 'error',
+          message: `Kubb Studio did not answer the push within ${PUSH_TIMEOUT_MS / 1_000} seconds`,
+          help: 'The runner may already have the spec. Check it in Studio before you push again.',
+        })
+      throw new Diagnostics.Error({
+        code: Diagnostics.code.inputRequestFailed,
+        severity: 'error',
+        message: `Could not reach Kubb Studio to push the spec: ${describeFetchFailure(error)}`,
+        help: 'Check the network and the Studio URL, then push again.',
+      })
+    })
   if (ok) {
     if (isPushedRun(_data?.run)) return { run: _data.run }
     throw new Diagnostics.Error({
