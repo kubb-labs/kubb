@@ -173,3 +173,13 @@ export function wait({ ms, signal }: { ms: number; signal?: AbortSignal }): Prom
     signal?.addEventListener('abort', abort, { once: true })
   })
 }
+
+/**
+ * Lets the event loop take a turn, so sockets, timers, and other readers run before a long task goes on.
+ *
+ * @example
+ * `await nextTurn()`
+ */
+export function nextTurn(): Promise<void> {
+  return new Promise((resolve) => setImmediate(resolve))
+}

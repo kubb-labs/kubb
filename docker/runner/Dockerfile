@@ -19,6 +19,7 @@ COPY data ./
 RUN npm ci --no-audit --no-fund \
     && find node_modules -type f \( -name '*.map' -o -iname 'README*' -o -iname 'CHANGELOG*' \) -delete \
     && mkdir -p /tmp/image && cp package.json package-lock.json /tmp/image/ \
+    && if [ -d packages ]; then cp -r packages /tmp/image/; fi \
     && cp package-lock.json node_modules/.kubb-image
 # This is HOME in the final image, kept apart from the app's own WORKDIR so mounting a real ~/.kubb
 # over it never touches the app's code or data.

@@ -1,6 +1,7 @@
 import { lineStarts, toPosition } from '@internals/utils'
 import { ast, type FileNode, type InputNode, type OperationNode } from '@kubb/ast'
-import { type Adapter, findDeclarations, type Hookable, type KubbHooks } from '@kubb/core'
+import type { Adapter, Hookable, KubbHooks } from '@kubb/core'
+import { findDeclarations } from './findDeclarations.ts'
 import type { CodeDeclaration, CodeIndex, InputOperation, InputPositions } from './protocol.ts'
 
 export type CodeIndexerOptions = {
@@ -17,23 +18,21 @@ export class CodeIndexer {
   readonly #placeDeclarations: boolean
   readonly #relativePath: CodeIndexerOptions['relativePath']
   readonly #declarations: Array<CodeDeclaration> = []
-  readonly #unhook: () => void
+  readonly #unhooks: Array<() => void>
   #root = '.'
 
   constructor({ hooks, placeDeclarations, relativePath }: CodeIndexerOptions) {
     this.#placeDeclarations = placeDeclarations
     this.#relativePath = relativePath
-    this.#unhook = hooks.addHooks({
-      'kubb:build:start': ({ config }) => {
-        this.#root = config.root
-      },
-      'kubb:file:processed': ({ file, source }) => this.#add(file, source),
-    })
+    this.#unhooks = [
+      hooks.hook('kubb:plugins:start', ({ config }) => void (this.#root = config.root)),
+      hooks.hook('kubb:file:processed', ({ file }) => this.#add(file)),
+    ]
   }
 
   /** Stops listening to the build. Safe to call twice. */
   close(): void {
-    this.#unhook()
+    for (const unhook of this.#unhooks) unhook()
   }
 
   /** The {@link CodeIndex} of the build. The adapter's `locate` places the keys in `inputFile`, the spec file. */
@@ -46,9 +45,9 @@ export class CodeIndexer {
   }
 
   /** One declaration per source of `file` that names an input key, placed where Kubb finds its name in the printed TypeScript. */
-  #add(file: FileNode, text: string): void {
+  #add(file: KubbHooks['kubb:file:processed'][0]['file']): void {
     if (!file.sources.some((item) => item.pointer)) return
-    const positionOf = this.#placeDeclarations && isTypeScript(file) ? findPositions(text) : () => undefined
+    const positionOf = this.#placeDeclarations && isTypeScript(file) ? findPositions(file.text) : () => undefined
     const path = this.#relativePath(this.#root, file.path)
 
     for (const { name, pointer } of file.sources) {

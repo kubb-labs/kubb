@@ -1,12 +1,14 @@
 import { hash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
-import { inParallel, isPathInside, matchesStored, readIfExists, toError, write } from '@internals/utils'
+import { inParallel, isPathInside, matchesStored, nextTurn, readIfExists, relativeStoragePath, toError, write } from '@internals/utils'
 import { ast, type CodeNode, type FileNode } from '@kubb/ast'
 import * as typescript from './typescript/index.ts'
 import { Diagnostics } from './diagnostics.ts'
 import type { Lockfile } from './lockfile.ts'
 import type { Hookable } from './hookable.ts'
-import type { Config, GeneratedFile, KubbFileProcessingUpdate, KubbHooks } from './types.ts'
+import type { Run } from './run.ts'
+import { eventName } from './kubbEvents.ts'
+import type { Config, GeneratedFile, KubbHooks } from './types.ts'
 import { getOutputDir, getSharedDir } from './outputPaths.ts'
 
 function outputRoots(config: Config): Array<string> {
@@ -47,10 +49,14 @@ export type WriteOptions = ParseOptions & {
    */
   shared?: { path: string; written: Map<string, string> }
   /**
-   * Receives `kubb:files:processing:start`, `:update` (in input order, as files finish) and `:end` for the write. `config` fills the update rows.
+   * Called with `kubb:file:processed` for each printed file.
    */
   hooks?: Hookable<KubbHooks>
   config?: Config
+  /**
+   * Receives the files step as events. `config` names the root their paths are relative to.
+   */
+  run?: Run
 }
 
 function joinSources(file: FileNode): string {
@@ -116,12 +122,11 @@ function compareFiles(a: FileNode, b: FileNode): number {
 
 type StoreOptions = Pick<WriteOptions, 'lockfile' | 'signal' | 'cleaned'> & { file: FileNode; source: string }
 
-type StoredFile = { file: GeneratedFile; written: boolean; stored: string | null }
+type StoredFile = { file: GeneratedFile; written: boolean }
 
 /**
  * Writes `source` to `file.path` unless the file already holds it, either verbatim or, per the
- * lockfile, as what the output passes make of it. `written` is `false` when skipped, and `stored`
- * is what the file held before the write.
+ * lockfile, as what the output passes make of it. `written` is `false` when skipped.
  */
 async function writeChanged({ lockfile, file, source, signal, cleaned }: StoreOptions): Promise<StoredFile> {
   const stored = cleaned?.some((dir) => isPathInside(file.path, dir)) ? null : await readIfExists(file.path)
@@ -129,11 +134,11 @@ async function writeChanged({ lockfile, file, source, signal, cleaned }: StoreOp
   lockfile?.add({ key: file.path, source })
   // Asked for every stored file, so the lockfile knows when every file is already up to date.
   if (stored !== null && (lockfile?.matches({ key: file.path, source, disk: stored }) || matchesStored({ stored, source }))) {
-    return { file, written: false, stored }
+    return { file, written: false }
   }
   signal?.throwIfAborted()
   await write(file.path, source, { stored })
-  return { file, written: true, stored }
+  return { file, written: true }
 }
 
 /**
@@ -141,7 +146,7 @@ async function writeChanged({ lockfile, file, source, signal, cleaned }: StoreOp
  * returned file carries `source` as its `text`.
  */
 async function keepText({ file, source }: StoreOptions): Promise<StoredFile> {
-  return { file: { ...file, text: source }, written: true, stored: null }
+  return { file: { ...file, text: source }, written: true }
 }
 
 // The first three paths, for a warning that would otherwise list every file.
@@ -150,18 +155,18 @@ function firstPaths(paths: Array<string>): string {
 }
 
 /** Reports finished files in input order: each finished file flushes the run of finished files ahead of it as one update. */
-function createProgress(files: Array<FileNode>, config: Config, hooks: Hookable<KubbHooks>): (index: number) => Promise<void> {
+function createProgress({ files, config, run }: Required<Pick<WriteOptions, 'config' | 'run'>> & { files: Array<FileNode> }): (index: number) => Promise<void> {
   const finished: Array<boolean> = []
   let flushed = 0
   return async (index) => {
     finished[index] = true
-    // Rows leave `source` out: buffering it would hold every generated file in memory.
-    const updates: Array<KubbFileProcessingUpdate> = []
-    while (finished[flushed]) {
-      flushed++
-      updates.push({ file: files[flushed - 1]!, processed: flushed, total: files.length, percentage: (flushed / files.length) * 100, config })
-    }
-    if (updates.length) await hooks.callHook('kubb:files:processing:update', { files: updates })
+    const start = flushed
+    while (finished[flushed]) flushed++
+    if (flushed === start) return
+    const items = files.slice(start, flushed).map((file) => relativeStoragePath({ root: config.root, filePath: file.path }))
+    run.emit({ type: eventName.stepProgress, data: { step: 'files', completed: flushed, total: files.length, items } })
+    // Printing in memory never waits for I/O, so a socket only sends the batch once the event loop gets a turn.
+    await nextTurn()
   }
 }
 
@@ -286,7 +291,7 @@ export class FileManager {
   }
 
   /**
-   * Releases all stored files. Called by the core after `kubb:build:end`.
+   * Releases all stored files. Called by the core at the end of a build.
    */
   dispose(): void {
     this.#cache.clear()
@@ -324,26 +329,26 @@ export class FileManager {
    * at once; a spec with thousands of files keeps at most {@link FILE_CONCURRENCY} parsed sources in
    * memory rather than holding every source, while still overlapping each file's write with the
    * next file's parse. Files finish in whatever order they parse, so each finished file flushes the
-   * run of finished files ahead of it as one `kubb:files:processing:update`, keeping rows in input order.
-   * Each parsed source goes out once on `kubb:file:processed`, next to what the file held before the write.
+   * run of finished files ahead of it as one `kubb:step:progress` event, keeping rows in input order.
+   * Each parsed source goes out once on the hook `kubb:file:processed`, as the `text` of its file.
    *
    * A file that already holds its source is skipped, so a rebuild that generates identical output
-   * writes nothing and leaves every mtime where it was. `kubb:files:processing:end` lists the
-   * skipped paths as `unchanged`.
+   * writes nothing and leaves every mtime where it was. The `kubb:step:done` event counts the
+   * skipped files as `unchanged`.
    *
    * With `write: false` nothing touches the disk, and each returned file carries its printed source as `text`.
    */
   async write(
     files: Array<FileNode>,
-    { write: writesToDisk, extension, lockfile, signal, hooks, config, cleaned, shared }: WriteOptions,
+    { write: writesToDisk, extension, lockfile, signal, hooks, run, config, cleaned, shared }: WriteOptions,
   ): Promise<Array<GeneratedFile>> {
     if (files.length === 0) return []
 
-    await hooks?.callHook('kubb:files:processing:start', { files })
-    const unchanged: Array<string> = []
+    run?.emit({ type: eventName.stepStart, data: { step: 'files', total: files.length } })
+    let unchanged = 0
     // Shared files this build generates differently from the config that wrote them first.
     const mismatched: Array<string> = []
-    const progress = hooks && config ? createProgress(files, config, hooks) : undefined
+    const progress = run && config ? createProgress({ files, config, run }) : undefined
     const roots = config ? outputRoots(config) : []
     const outside: Array<string> = []
     const generated: Array<GeneratedFile> = [...files]
@@ -365,16 +370,16 @@ export class FileManager {
             if (first !== undefined && first !== digest) mismatched.push(file.path)
           }
           if (roots.length > 0 && !roots.some((root) => isPathInside(file.path, root))) outside.push(file.path)
-          const { file: storedFile, written, stored } = await store({ lockfile, file, source, signal, cleaned })
+          const { file: storedFile, written } = await store({ lockfile, file, source, signal, cleaned })
           generated[index] = storedFile
-          if (!written) unchanged.push(file.path)
-          await hooks?.callHook('kubb:file:processed', { file, source, stored })
+          if (!written) unchanged++
+          await hooks?.callHook('kubb:file:processed', { file: { ...file, text: source } })
         }
         await progress?.(index)
       },
     })
 
-    await hooks?.callHook('kubb:files:processing:end', { files, unchanged })
+    run?.emit({ type: eventName.stepDone, data: { step: 'files', total: files.length, unchanged } })
 
     // A warning, not a refusal: plugins that write next to the output folder keep working.
     if (outside.length > 0) {

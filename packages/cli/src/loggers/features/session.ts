@@ -1,109 +1,124 @@
-import process from 'node:process'
 import { styleText } from 'node:util'
-import { formatMs, getElapsedMs } from '@internals/utils'
-import { Diagnostics, logLevel as logLevelMap } from '@kubb/core'
+import { formatMs } from '@internals/utils'
+import { eventName, type KubbEvent } from '@kubb/core'
+import type { RunnerEvent, StudioEvent } from '@kubb/studio'
+import { logLevel as logLevelMap } from '@internals/shared'
 import { toFlag } from '../../commands/shared.ts'
 import { pluralize } from '../../ui/text.ts'
 import { clock, type LoggerContext } from './context.ts'
 import type { Spinner } from './spinner.ts'
 
-/** One line of a Studio session's run log: the time, the command, who asked for it, and how it ended. */
-function formatRunLine({ command, result, requestedBy }: { command: string; result: string; requestedBy?: string }): string {
+/** One line of a Studio session's run log: the time, the request, who sent it, and how it ended. */
+function formatRunLine({ request, result, requestedBy }: { request: string; result: string; requestedBy?: string }): string {
   const by = requestedBy ? `${styleText('dim', `by ${requestedBy}`.padEnd(16))} ` : ''
-  return `${styleText('dim', clock())}  ${command.padEnd(10)} ${by}${result}`
+  return `${styleText('dim', clock())}  ${request.padEnd(10)} ${by}${result}`
 }
 
 export type SessionOptions = { ctx: LoggerContext; spinner: Spinner }
 
+type EventData<TType extends RunnerEvent['type']> = (RunnerEvent & { type: TType })['data']
+
 /**
- * A `kubb studio` session. It emits these on the same emitter as its generations, so one logger
- * renders the whole command: the connection, then one run line per command.
+ * A `kubb studio` session. Its events arrive in between the events of its generations, so one logger renders the whole
+ * command: the connection, then one run line per command.
  */
 class Session {
-  // The last generation's outcome, for the run line `studio:command` prints after it.
+  readonly #ctx: LoggerContext
+  readonly #spinner: Spinner
+  // The last generation's outcome, for the run line that `studio:request:done` prints after it.
   #run: { fileCount: number; ms: number; errors: number } | null = null
 
   constructor({ ctx, spinner }: SessionOptions) {
-    const { writer, silent, human, logLevel, text, hooks } = ctx
+    this.#ctx = ctx
+    this.#spinner = spinner
+  }
 
-    hooks.hook('studio:disconnected', ({ code, reason }) => {
-      if (logLevel < logLevelMap.warn) {
-        return
-      }
+  push(event: StudioEvent): void {
+    if (event.type === eventName.studioMessage) this.#message(event.data)
+    if (event.type === eventName.studioDisconnected) this.#disconnected(event.data)
+    if (this.#ctx.silent) return
 
-      spinner.stop()
-      // 4002 and 4004 are `RunnerCloseCode.SUPERSEDED` and `STOPPED`, spelled out because `@kubb/studio` is an optional peer.
-      if (code === 4002) {
-        writer.warn(text('⚠ Another process connected to Kubb Studio as this runner, so this one stopped'))
-        return
-      }
-      if (code === 4004) {
-        writer.warn(text('⚠ Stopped from Kubb Studio. The pairing stays, so `kubb studio start` connects again'))
-        return
-      }
-      writer.warn(text(`⚠ Kubb Studio ended the session (${reason || `code ${code}`})`))
-    })
+    if (event.type === eventName.studioConnected) this.#connected(event.data)
+    if (event.type === eventName.studioRequestDone) this.#printRun(event.data)
+  }
 
-    hooks.hook('studio:warn', ({ message, permission }) => {
-      if (logLevel < logLevelMap.warn) {
-        return
-      }
-      const remedy = permission ? `; pass ${toFlag(permission)} to allow it` : ''
-      // A warning drawn under a running spinner leaves a stale spinner frame above it, so it pauses the spinner like a run line does.
-      const paused = spinner.active
-      spinner.stop()
-      writer.warn(text(`⚠ ${message}${remedy}`))
-      if (paused) spinner.start('Ready for runs')
-    })
+  /** Reads an event of a generation, for the run line under it. */
+  pushRun({ type, data }: KubbEvent): void {
+    if (type === eventName.runStart && this.#ctx.session) this.#spinner.message(this.#ctx.text('Generating'))
+    if (type === eventName.runDone) {
+      this.#run = { fileCount: data.fileCount, ms: data.duration, errors: data.status === 'failed' ? data.errors : 0 }
+    }
+  }
 
-    // Unguarded, like `kubb:error`: a failure stays visible even at silent.
-    hooks.hook('studio:error', ({ error }) => {
-      if (spinner.active) {
-        spinner.stop(error.message, 'failed')
-        return
-      }
-      writer.error(text(error.message))
-    })
-
-    if (silent) {
+  #message(data: EventData<'studio:message'>): void {
+    // A failure stays visible even at silent.
+    if (data.level === 'error') {
+      this.#fail(data)
       return
     }
+    if (this.#ctx.logLevel >= logLevelMap.warn) this.#warn(data)
+  }
 
-    hooks.hook('studio:connected', ({ url, versions: { studio, kubb, runner } }) => {
-      ctx.session = human
-      spinner.stop()
-      // The runtime version shows only when it differs from the host's.
-      const versions = [`v${runner}`, kubb !== runner ? `runtime v${kubb}` : undefined, `Studio v${studio}`].filter(Boolean).join(' · ')
-      writer.success(text(`✓ Connected to ${styleText('cyan', url)} ${styleText('dim', `· ${versions}`)}`))
-      spinner.start('Ready for runs')
-    })
+  #disconnected({ code, reason, retryDelayMs }: EventData<'studio:disconnected'>): void {
+    const { logLevel, writer, text } = this.#ctx
+    if (logLevel < logLevelMap.warn) return
 
-    hooks.hook('kubb:generation:start', () => {
-      if (ctx.session) spinner.message(text('Generating'))
-    })
+    this.#spinner.stop()
+    // 4002 and 4004 are `RunnerCloseCode.SUPERSEDED` and `STOPPED`, spelled out because `@kubb/studio` is an optional peer.
+    if (code === 4002) {
+      writer.warn(text('⚠ Another process connected to Kubb Studio as this runner, so this one stopped'))
+      return
+    }
+    if (code === 4004) {
+      writer.warn(text('⚠ Stopped from Kubb Studio. The pairing stays, so `kubb studio start` connects again'))
+      return
+    }
+    writer.warn(text(`⚠ Kubb Studio ended the session (${reason || `code ${code}`})`))
+    if (retryDelayMs !== undefined) writer.info(text(styleText('dim', `Retrying connection to Kubb Studio in ${formatMs(retryDelayMs)}`)))
+  }
 
-    hooks.hook('kubb:generation:end', ({ diagnostics = [], filesCreated = 0, status, hrStart = process.hrtime() }) => {
-      this.#run = { fileCount: filesCreated, ms: getElapsedMs(hrStart), errors: status === 'failed' ? Diagnostics.count(diagnostics).errors : 0 }
-    })
+  #warn({ message, permission }: EventData<'studio:message'>): void {
+    const remedy = permission ? `; pass ${toFlag(permission)} to allow it` : ''
+    // A warning drawn under a running spinner leaves a stale spinner frame above it, so it pauses the spinner like a run line does.
+    const paused = this.#spinner.active
+    this.#spinner.stop()
+    this.#ctx.writer.warn(this.#ctx.text(`⚠ ${message}${remedy}`))
+    if (paused) this.#spinner.start('Ready for runs')
+  }
 
-    hooks.hook('studio:command', ({ command, info, requestedBy, failed }) => {
-      spinner.stop()
-      const run = this.#run
-      const took = command === 'generate' && run ? `${pluralize(run.fileCount, 'file')} in ${formatMs(run.ms)} ` : ''
-      const result = failed
-        ? `${styleText('red', '✖')} ${run?.errors ? pluralize(run.errors, 'error') : 'failed'}, see Studio`
-        : `${styleText('green', '✓')} ${took}${styleText('dim', `(${info})`)}`
-      writer.info(formatRunLine({ command, requestedBy, result }))
-      this.#run = null
-      spinner.start('Ready for runs')
-    })
+  #fail({ message }: EventData<'studio:message'>): void {
+    if (this.#spinner.active) {
+      this.#spinner.stop(message, 'failed')
+      return
+    }
+    this.#ctx.writer.error(this.#ctx.text(message))
+  }
 
-    hooks.hook('studio:reconnecting', ({ delayMs }) => {
-      spinner.stop()
-      writer.info(text(styleText('dim', `Retrying connection to Kubb Studio in ${formatMs(delayMs)}`)))
-    })
+  #connected({ url, versions: { studio, kubb, runner } }: EventData<'studio:connected'>): void {
+    const { human, writer, text } = this.#ctx
+    this.#ctx.session = human
+    this.#spinner.stop()
+    // The runtime version shows only when it differs from the host's.
+    const versions = [`v${runner}`, kubb !== runner ? `runtime v${kubb}` : undefined, `Studio v${studio}`].filter(Boolean).join(' · ')
+    writer.success(text(`✓ Connected to ${styleText('cyan', url)} ${styleText('dim', `· ${versions}`)}`))
+    this.#spinner.start('Ready for runs')
+  }
+
+  #printRun({ request, message, requestedBy, status }: EventData<'studio:request:done'>): void {
+    const run = this.#run
+    this.#run = null
+    this.#spinner.stop()
+    const took = request === 'generate' && run ? `${pluralize(run.fileCount, 'file')} in ${formatMs(run.ms)} ` : ''
+    const result =
+      status === 'success'
+        ? `${styleText('green', '✓')} ${took}${styleText('dim', `(${message})`)}`
+        : `${styleText('red', '✖')} ${run?.errors ? pluralize(run.errors, 'error') : 'failed'}, see Studio`
+    this.#ctx.writer.info(formatRunLine({ request, requestedBy, result }))
+    this.#spinner.start('Ready for runs')
   }
 }
+
+export type { Session }
 
 export function createSession(options: SessionOptions): Session {
   return new Session(options)

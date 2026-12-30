@@ -1,9 +1,20 @@
 ---
+'@kubb/build': major
 '@kubb/core': major
+'@kubb/kit': major
+'kubb': major
+'unplugin-kubb': major
 ---
 
-Remove four hooks that only framed other hooks.
+Replace every hook that only reported progress with an event of the run.
 
-- Remove `kubb:setup:start` and `kubb:setup:end`. `kubb:generation:start` fires before setup, and `kubb:build:start` fires after it.
-- Remove `kubb:lifecycle:start`, `kubb:lifecycle:end`, and the `KubbLifecycleStartContext` type. Only the CLI fired them.
-- To upgrade, move a listener to `kubb:generation:start` or `kubb:generation:end`. See the [v5 to v6 guide](https://kubb.dev/docs/6.x/migrate/from-v5#run-a-build-from-code).
+- Rename `kubb:build:start` to `kubb:plugins:start` and `kubb:plugins:end` to `kubb:plugins:done`, and keep `kubb:file:processed`. Every other `kubb:*` hook is removed, with its context type.
+- Pass only `config` and `adapter` to `kubb:plugins:start`, and only `file` to `kubb:file:processed`, with the printed text in `file.text`.
+- Remove `addHooks`, `listenerCount`, `removeHook` and `removeAllHooks` from `Hookable`. `hook()` returns the function that removes its listener.
+- Pass the run to `Diagnostics.emit()`, `runCommand()` and `runOutputPasses()` in place of the hooks.
+- To upgrade, read the event that replaces your hook. See the [v5 to v6 guide](https://kubb.dev/docs/6.x/migrate/from-v5#hooks).
+
+```diff [generate.ts]
+- kubb.hooks.hook('kubb:plugins:end', onDone)
++ kubb.hooks.hook('kubb:plugins:done', onDone)
+```

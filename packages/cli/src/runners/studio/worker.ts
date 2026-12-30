@@ -40,7 +40,8 @@ if (!('existing' in control)) {
       },
       onState: async (state) => {
         log(state)
-        await control.state(state)
+        // The connection goes on when its state cannot be saved.
+        await control.state(state).catch(log)
       },
     }).catch((error: unknown) => {
       log(error instanceof Error ? error.message : 'Connection failed')

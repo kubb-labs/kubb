@@ -1,9 +1,6 @@
 import { isAbsolute, relative, resolve } from 'node:path'
-import { getElapsedMs } from '@internals/utils'
-import type { FileChange, GenerationResult } from '../generationResult.ts'
-import { Diagnostics } from '../diagnostics.ts'
-import type { SerializedDiagnostic } from '../formatDiagnostic.ts'
-import { getOutputDir } from '../outputPaths.ts'
+import { Diagnostics } from '@kubb/core'
+import type { FileChange, GenerationResult } from './result.ts'
 
 /**
  * One plugin's elapsed time, derived from a `performance` diagnostic.
@@ -66,10 +63,6 @@ export type Report = {
    * Per-plugin durations, slowest first.
    */
   timings: Array<ReportTiming>
-  /**
-   * The build problems, serialized to their JSON-safe fields plus a `docsUrl`.
-   */
-  diagnostics: Array<SerializedDiagnostic>
 }
 
 function toReportFiles({ files, root }: { files: ReadonlyArray<FileChange>; root: string }): Array<FileChange> {
@@ -77,17 +70,15 @@ function toReportFiles({ files, root }: { files: ReadonlyArray<FileChange>; root
 }
 
 /**
- * Builds the normalized {@link Report} for one config from its {@link GenerationResult}. Splits the
- * diagnostics into problems and per-plugin timings (slowest first) and derives the plugin and issue
- * counts.
+ * Builds the normalized {@link Report} for one config from its {@link GenerationResult}. Derives the plugin
+ * and issue counts and the per-plugin timings (slowest first) from the diagnostics.
  */
 export function buildReport(result: GenerationResult): Report {
-  const { config, diagnostics, filesCreated, filesUnchanged = 0, filesFromLockfile = 0, status, hrStart } = result
+  const { config, diagnostics, filesCreated, filesUnchanged = 0, filesFromLockfile = 0, status, duration } = result
 
   const failed = Diagnostics.failedPlugins(diagnostics)
   const total = config.plugins?.length ?? 0
   const counts = Diagnostics.count(diagnostics)
-  const problems = diagnostics.filter(Diagnostics.isProblem)
   const timings = diagnostics
     .filter(Diagnostics.isPerformance)
     .sort((a, b) => b.duration - a.duration)
@@ -107,9 +98,8 @@ export function buildReport(result: GenerationResult): Report {
     dryRun: result.dryRun,
     check: result.check,
     ...(result.versions ? { versions: result.versions } : {}),
-    durationMs: getElapsedMs(hrStart),
-    output: getOutputDir(config),
+    durationMs: duration,
+    output: resolve(config.root, config.output.path),
     timings,
-    diagnostics: problems.map((diagnostic) => Diagnostics.serialize(diagnostic, { position: result.diagnosticPositions?.get(diagnostic) })),
   }
 }

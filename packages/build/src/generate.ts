@@ -1,8 +1,8 @@
 import { resolve } from 'node:path'
-import { generationFailure, relativeStoragePath, toPackageName } from '@internals/shared'
-import { getErrorMessage, readIfExists } from '@internals/utils'
-import { type Config, Diagnostics, type GitInputOptions, type Hookable, Kubb, type KubbHooks, readInstalledPackages, resolveMeta } from '@kubb/core'
-import type { BuildFiles } from './pack.ts'
+import { generationFailure, toPackageName } from '@internals/shared'
+import { getErrorMessage, readIfExists, relativeStoragePath } from '@internals/utils'
+import { type Config, Diagnostics, type GitInputOptions, type Hookable, Kubb, type KubbHooks, readInstalledPackages, resolveMeta, type Run } from '@kubb/core'
+import { BUILD_FAILED, type BuildFiles } from './pack.ts'
 
 // Plugins whose output a build carries without depending on the plugin package.
 const BUNDLED_DEPENDENCIES = ['@kubb/plugin-barrel']
@@ -11,6 +11,7 @@ export type GenerateOptions = {
   /** Every entry of the project's Kubb config, generated like `kubb generate`: formatter, linter, and `output.postGenerate` included. */
   configs: Array<Config>
   hooks?: Hookable<KubbHooks>
+  run?: Run
   signal?: AbortSignal
   git?: GitInputOptions
 }
@@ -23,7 +24,7 @@ export type GeneratedBuild = {
 }
 
 /** Reads back what each config wrote, keyed by its path relative to the config `root`. */
-async function generateFiles({ configs, hooks, signal, git }: GenerateOptions): Promise<BuildFiles> {
+async function generateFiles({ configs, hooks, run, signal, git }: GenerateOptions): Promise<BuildFiles> {
   // A build packs what is on disk after the formatter and linter ran, so every entry writes.
   const buildConfigs = configs.map((config) => ({ ...config, output: { ...config.output, write: true } }))
   const failures: Array<unknown> = []
@@ -31,7 +32,7 @@ async function generateFiles({ configs, hooks, signal, git }: GenerateOptions): 
   const sources = new Map<string, string>()
 
   // A failing entry does not stop the others, like `kubb generate`, so one run reports every failure.
-  for await (const { success, error, diagnostics, files, kubb } of Kubb.generate(buildConfigs, { hooks, signal, git })) {
+  for await (const { success, error, diagnostics, files, kubb } of Kubb.generate(buildConfigs, { hooks, run, signal, git })) {
     if (!success) {
       failures.push(error ?? generationFailure(diagnostics))
       continue
@@ -44,7 +45,7 @@ async function generateFiles({ configs, hooks, signal, git }: GenerateOptions): 
       const owner = sources.get(path)
       if (owner && owner !== source)
         throw new Diagnostics.Error({
-          code: Diagnostics.code.studioBuildFailed,
+          code: BUILD_FAILED,
           severity: 'error',
           message: `Build has two generated files at "${path}": "${owner}" and "${source}"`,
           help: 'Give the config entries the same `root`, or output paths that do not overlap.',

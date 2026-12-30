@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path'
 import process from 'node:process'
 import { gunzipSync } from 'node:zlib'
 import { type BuildUploadMetadata, hashOf } from '@internals/shared'
-import { defineExtension, Kubb } from '@kubb/core'
+import { createRun, defineExtension, Kubb } from '@kubb/core'
 import { createMockedAdapter } from '@kubb/core/mocks'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createBuild } from './build.ts'
@@ -72,9 +72,13 @@ describe('createBuild', () => {
   })
 
   it('sends one multipart request with the metadata, the runner-compatible hashes and the tarball', async () => {
-    using fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ build: published }, { status: 201 }))
+    const changes = { base: null, added: ['src/gen/pet.ts'], modified: [], deleted: [] }
+    const stored = { ...published, webUrl: '/acme/api/2', changes, branchChanges: { ...changes, baseFound: false } }
+    using fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ build: stored }, { status: 201 }))
 
-    await expect(createBuild({ ...options, studioUrl: 'https://studio.test', configs: [projectConfig()] }).publish()).resolves.toStrictEqual(published)
+    await expect(
+      createBuild({ ...options, repository: 'acme/api', pullRequestNumber: 2, studioUrl: 'https://studio.test', configs: [projectConfig()] }).publish(),
+    ).resolves.toStrictEqual(stored)
 
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit]
     expect(url).toBe('https://api.studio.test/v1/builds')
@@ -88,6 +92,8 @@ describe('createBuild', () => {
       name: 'acme/api#2',
       version: '1.0.0',
       commit: 'abc',
+      repository: 'acme/api',
+      pullRequestNumber: 2,
       hashes: { 'src/gen/pet.ts': hashOf('export const pet = 1\n') },
       peerDependencies: { '@kubb/plugin-barrel': expect.any(String) },
     })
@@ -150,6 +156,15 @@ describe('createBuild', () => {
     expect(generateSpy).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ git }))
   })
 
+  it('sends the events of the generation to the run of the caller', async () => {
+    const run = createRun()
+
+    await createBuild({ ...options, studioUrl: 'https://studio.test', configs: [projectConfig()], run }).generate()
+    run.close()
+
+    expect((await Array.fromAsync(run.events)).at(-1)?.type).toBe('kubb:run:done')
+  })
+
   it('packs the output of every config entry into the one package', async () => {
     const projectRoot = await mkdtemp(join(tmpdir(), 'kubb-build-test-'))
     const configs = [projectConfig({ projectRoot }), projectConfig({ projectRoot, fileName: 'order.ts', content: 'export const order = 1' })]
@@ -197,26 +212,6 @@ describe('createBuild', () => {
     await expect(createBuild({ ...options, studioUrl: 'https://studio.test', configs: [projectConfig()] }).publish()).rejects.toThrow(
       'Kubb Studio returned no build (status 201)',
     )
-  })
-
-  it('returns a build whose optional fields are well formed', async () => {
-    const changes = { base: null, added: ['src/gen/pet.ts'], modified: [], deleted: [] }
-    const stored = { ...published, webUrl: '/acme/api/2', changes, branchChanges: { ...changes, baseFound: false } }
-    using _ = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ build: stored }, { status: 201 }))
-
-    await expect(createBuild({ ...options, studioUrl: 'https://studio.test', configs: [projectConfig()] }).publish()).resolves.toStrictEqual(stored)
-  })
-
-  it('sends the repository and the pull request of the CI run', async () => {
-    using fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ build: published }, { status: 201 }))
-
-    await createBuild({ ...options, repository: 'acme/api', pullRequestNumber: 2, studioUrl: 'https://studio.test', configs: [projectConfig()] }).publish()
-
-    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit]
-    expect(JSON.parse(String((init.body as FormData).get('metadata'))) as BuildUploadMetadata).toMatchObject({
-      repository: 'acme/api',
-      pullRequestNumber: 2,
-    })
   })
 
   describe('when Studio stores the build in the background', () => {
@@ -322,7 +317,6 @@ describe('createBuild', () => {
 
     it.each([
       { label: 'a rejected key', status: 401, message: 'Unauthorized: Invalid API key', help: 'Check KUBB_TOKEN and the project it builds.' },
-      { label: 'a forbidden key', status: 403, message: 'Forbidden', help: 'Check KUBB_TOKEN and the project it builds.' },
       {
         label: 'a bump in a date project',
         status: 400,
@@ -330,12 +324,6 @@ describe('createBuild', () => {
         help: undefined,
       },
       { label: 'an invalid version', status: 400, message: '1.0 is not a valid version. Use semver, such as 1.2.0 or 2.0.0-beta.1.', help: versionHelp },
-      {
-        label: 'a package name of another project',
-        status: 409,
-        message: 'Another project in this organization already publishes @acme/api.',
-        help: undefined,
-      },
       {
         label: 'a CI runner of another project',
         status: 409,

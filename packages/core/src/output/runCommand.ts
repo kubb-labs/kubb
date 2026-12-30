@@ -1,15 +1,15 @@
 import { randomUUID } from 'node:crypto'
 import process from 'node:process'
 import { createInterface } from 'node:readline'
-import { toError } from '@internals/utils'
+import { getElapsedMs, nextTurn } from '@internals/utils'
 import { x } from 'tinyexec'
 import type { Output, Result } from 'tinyexec'
 import { host } from '../host.ts'
-import type { Hookable } from '../hookable.ts'
-import type { KubbHooks } from '../types.ts'
+import { eventName, type KubbStep } from '../kubbEvents.ts'
+import type { Run } from '../run.ts'
 
 /**
- * Outcome of one spawned command, also carried by the `kubb:command:end` event it emits.
+ * Outcome of one spawned command.
  */
 export type CommandResult =
   | { success: true; error: null }
@@ -24,8 +24,20 @@ export type CommandResult =
       exitCode?: number
     }
 
+/**
+ * A command that ended, with what it was called with. It is the source of the command's `kubb:action:done` event.
+ */
+export type FinishedCommand = CommandResult & { command: string; name?: string; args: ReadonlyArray<string> }
+
 export type RunCommandOptions = {
-  hooks: Hookable<KubbHooks>
+  /**
+   * Receives the command's `kubb:action:*` events.
+   */
+  run?: Run
+  /**
+   * The step of the run the command belongs to.
+   */
+  step?: KubbStep
   /** Executable to run, resolved on `PATH` and in every `node_modules/.bin` above `cwd`. */
   command: string
   args?: ReadonlyArray<string>
@@ -38,58 +50,9 @@ export type RunCommandOptions = {
 
 const KILL_GRACE_MS = 2_000
 
-type LineRelayOptions = { proc: Result; hooks: Hookable<KubbHooks>; id: string }
+type WaitForCommandOptions = { proc: Result; run: Run | undefined; id: string; commandLine: string }
 
-// Each line fires `kubb:command:line`, in order.
-class LineRelay {
-  readonly #hooks: Hookable<KubbHooks>
-  readonly #id: string
-  #queue: Promise<void> = Promise.resolve()
-  #error: Error | null = null
-
-  constructor({ proc, hooks, id }: LineRelayOptions) {
-    this.#hooks = hooks
-    this.#id = id
-    for (const input of [proc.process?.stdout, proc.process?.stderr]) {
-      if (!input) continue
-      createInterface({ input }).on('line', (line) => {
-        this.#queue = this.#relay({ previous: this.#queue, line })
-      })
-    }
-  }
-
-  async #relay({ previous, line }: { previous: Promise<void>; line: string }): Promise<void> {
-    await previous
-    try {
-      await this.#hooks.callHook('kubb:command:line', { id: this.#id, line })
-    } catch (error) {
-      this.#recordError(error)
-    }
-  }
-
-  #recordError(error: unknown): void {
-    this.#error ??= toError(error)
-  }
-
-  get error(): Error | null {
-    return this.#error
-  }
-
-  whenDrained(): Promise<void> {
-    return this.#queue
-  }
-}
-
-// Lines are only read when a logger listens, so a quiet host does not pay to iterate them.
-function createLineRelay({ proc, hooks, id }: LineRelayOptions): LineRelay | undefined {
-  if (hooks.listenerCount('kubb:command:line') === 0) return undefined
-
-  return new LineRelay({ proc, hooks, id })
-}
-
-type WaitForCommandOptions = LineRelayOptions & { commandLine: string }
-
-async function waitForCommand({ proc, hooks, id, commandLine }: WaitForCommandOptions): Promise<CommandResult> {
+async function waitForCommand({ proc, run, id, commandLine }: WaitForCommandOptions): Promise<CommandResult> {
   let childError: Error | null = null
   let killTimer: NodeJS.Timeout | undefined
   proc.process?.once('error', (error) => {
@@ -97,13 +60,23 @@ async function waitForCommand({ proc, hooks, id, commandLine }: WaitForCommandOp
     // An abort only asks the child to stop; one that swallows SIGTERM would otherwise hang the run.
     killTimer = setTimeout(() => proc.kill('SIGKILL'), KILL_GRACE_MS).unref()
   })
-  const relay = createLineRelay({ proc, hooks, id })
+  let relayed = Promise.resolve()
+  // Without a run nobody reads the lines, so a quiet build does not pay for them.
+  for (const input of run ? [proc.process?.stdout, proc.process?.stderr] : []) {
+    if (!input) continue
+    createInterface({ input }).on('line', (line) => {
+      // A child can print more lines at once than a run queues, so its reader gets a turn after each one.
+      relayed = relayed.then(() => {
+        run?.emit({ type: eventName.actionOutput, data: { id, line } })
+        return nextTurn()
+      })
+    })
+  }
   const output = await Promise.resolve(proc).catch(() => null)
   clearTimeout(killTimer)
-  await relay?.whenDrained()
+  await relayed
 
-  const error = childError ?? relay?.error
-  if (error) return { success: false, error }
+  if (childError) return { success: false, error: childError }
 
   return toCommandResult({ output, commandLine })
 }
@@ -118,22 +91,31 @@ function toCommandResult({ output, commandLine }: { output: Output | null; comma
 }
 
 /**
- * Spawns a command and announces it through `kubb:command:start`, `kubb:command:line` and `kubb:command:end`.
+ * Spawns a command and sends its `kubb:action:start`, `kubb:action:output` and `kubb:action:done` events.
  * A failure returns `success: false` instead of throwing, so the caller reports it once.
  */
-export async function runCommand({ hooks, command, args = [], name, cwd = host.cwd(), signal }: RunCommandOptions): Promise<CommandResult> {
-  const id = randomUUID()
-  const start = { id, command, name, args }
-  await hooks.callHook('kubb:command:start', start)
+export async function runCommand({ run, step, command, args = [], name, cwd = host.cwd(), signal }: RunCommandOptions): Promise<CommandResult> {
+  const hrStart = process.hrtime()
+  const action = { kind: 'command', id: randomUUID(), step, command, name }
+  const { id } = action
+  run?.emit({ type: eventName.actionStart, data: { ...action, args: [...args] } })
 
   const proc = x(command, [...args], {
     signal,
     throwOnError: false,
     nodeOptions: { cwd, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], detached: process.platform !== 'win32' },
   })
-  const result = await waitForCommand({ proc, hooks, id, commandLine: [command, ...args].join(' ') })
-  const end = { id, command, name, args, ...result }
-  await hooks.callHook('kubb:command:end', end)
+  const result = await waitForCommand({ proc, run, id, commandLine: [command, ...args].join(' ') })
+  const ended = { ...action, duration: Math.round(getElapsedMs(hrStart)) }
+  run?.emit(
+    {
+      type: eventName.actionDone,
+      data: result.success
+        ? { ...ended, status: 'success' }
+        : { ...ended, status: 'failed', error: { message: result.error.message }, exitCode: result.exitCode },
+    },
+    { command, name, args, ...result },
+  )
 
   return result
 }

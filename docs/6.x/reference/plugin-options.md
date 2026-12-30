@@ -97,15 +97,14 @@ Text at the top of every generated file, barrels included, such as a license hea
 
 `BannerMeta` holds the `InputMeta` fields, such as `title` and `version`, plus:
 
-| Field           | Value                                    |
-| --------------- | ---------------------------------------- |
-| `filePath`      | The full output path                     |
-| `baseName`      | The file name, such as `pet.ts`          |
-| `isBarrel`      | `true` for an `index.ts` barrel          |
-| `isAggregation` | `true` for a group `[dir]/[dir].ts` file |
+| Field      | Value                           |
+| ---------- | ------------------------------- |
+| `filePath` | The full output path            |
+| `baseName` | The file name, such as `pet.ts` |
+| `isBarrel` | `true` for an `index.ts` barrel |
 
 ```typescript
-banner: (meta) => (meta.isBarrel || meta.isAggregation ? '' : "'use server'")
+banner: (meta) => (meta.isBarrel ? '' : "'use server'")
 ```
 
 ## group {#group}

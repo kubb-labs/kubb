@@ -1,5 +1,5 @@
-import { readInstalledPackages, type Versions } from '@kubb/core'
-import { BUNDLED_PACKAGES } from '@internals/shared'
+import { readInstalledPackages } from '@kubb/core'
+import { BUNDLED_PACKAGES, type Versions } from '@internals/shared'
 import { version } from '../../package.json'
 
 /**

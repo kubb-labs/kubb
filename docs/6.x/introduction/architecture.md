@@ -82,7 +82,7 @@ A macro rewrites AST nodes before templates see them, for every plugin when set 
 6. Kubb prints every file and writes it.
 7. Format, lint, and `postGenerate` run when configured.
 
-[Lifecycle hooks](/docs/6.x/reference/kit/hooks) lists every hook.
+[Hooks and events](/docs/6.x/reference/kit/hooks) lists what Kubb sends and calls at each step.
 
 ### Dependencies and ordering {#dependencies}
 

@@ -3,9 +3,9 @@ import { hostname } from 'node:os'
 import { basename, dirname, join, resolve } from 'node:path'
 import process from 'node:process'
 import { styleText } from 'node:util'
-import { getConfigFolder } from '@internals/shared'
-import { formatMs, getElapsedMs, read, toError } from '@internals/utils'
-import { type Diagnostic, Diagnostics, Hookable, type KubbHooks, logLevel as logLevelMap } from '@kubb/core'
+import { getConfigFolder, logLevel as logLevelMap } from '@internals/shared'
+import { formatMs, read, toError } from '@internals/utils'
+import { createRun, type Diagnostic, Diagnostics, eventName, getEventSource, Hookable, type KubbHooks } from '@kubb/core'
 import type { BranchBuildChanges, BuildChanges, BuildUploadMetadata, PublishedBuild } from '@kubb/build'
 import { pluralize } from '../../ui/text.ts'
 import { createPlainWriter } from '../../loggers/plainWriter.ts'
@@ -162,42 +162,17 @@ function printSummary(result: BuildResult): void {
 const isSameProblem = (a: Diagnostic, b: Diagnostic) => a.code === b.code && a.message === b.message
 
 /**
- * The problems a run reports, so a failed `--json` run can print them for the pipeline that called it: coded ones from
- * `kubb:diagnostic`, and uncoded ones from `kubb:error` with their own stack.
+ * The one JSON line a failed `--json` run prints for the pipeline that called it: every problem the run reported, then
+ * each error it stopped on that is not one of them. An uncoded error is left out when the run reported an error already,
+ * since it only restates them, as `Generation failed: 1 error: …` does.
  */
-class BuildProblems {
-  readonly #problems: Array<Diagnostic> = []
+function failureJson({ problems, error }: { problems: ReadonlyArray<Diagnostic>; error: unknown }): string {
+  const reported = problems.some((problem) => problem.severity === 'error')
+  const thrown = (error instanceof AggregateError ? error.errors : [error]).map((cause) => Diagnostics.from(cause))
+  const stoppedOn = thrown.filter((diagnostic) => !(reported && diagnostic.code === Diagnostics.code.unknown))
+  const diagnostics = [...problems, ...stoppedOn].filter((diagnostic, index, all) => all.findIndex((other) => isSameProblem(other, diagnostic)) === index)
 
-  constructor(hooks: Hookable<KubbHooks>) {
-    hooks.hook('kubb:diagnostic', ({ diagnostic }) => {
-      if (Diagnostics.isProblem(diagnostic)) this.#add(diagnostic)
-    })
-    hooks.hook('kubb:error', ({ error }) => this.#add(Diagnostics.from(error)))
-  }
-
-  /**
-   * The one JSON line a failed `--json` run prints: every problem the run reported, then each error it stopped on that
-   * is not one of them. An uncoded error is left out when the run reported an error already, since it only restates
-   * them, as `Generation failed: 1 error: …` does.
-   */
-  failureJson(error: unknown): string {
-    const reported = this.#problems.some((problem) => problem.severity === 'error')
-    const thrown = (error instanceof AggregateError ? error.errors : [error]).map((cause) => Diagnostics.from(cause))
-    const stoppedOn = thrown.filter(
-      (diagnostic) => !this.#problems.some((problem) => isSameProblem(problem, diagnostic)) && !(reported && diagnostic.code === Diagnostics.code.unknown),
-    )
-    const diagnostics = [...this.#problems, ...stoppedOn]
-
-    return JSON.stringify({ status: 'failed', diagnostics: diagnostics.map((diagnostic) => Diagnostics.serialize(diagnostic)) })
-  }
-
-  #add(diagnostic: Diagnostic): void {
-    if (!this.#problems.some((problem) => isSameProblem(problem, diagnostic))) this.#problems.push(diagnostic)
-  }
-}
-
-function createBuildProblems(hooks: Hookable<KubbHooks>): BuildProblems {
-  return new BuildProblems(hooks)
+  return JSON.stringify({ status: 'failed', diagnostics: diagnostics.map((diagnostic) => Diagnostics.serialize(diagnostic)) })
 }
 
 /** The CI token in `KUBB_TOKEN`, which names the project the build goes to. */
@@ -237,7 +212,7 @@ export async function build(options: BuildOptions): Promise<void> {
   const write = options.json ? (line: string) => console.error(line) : (line: string) => console.log(line)
   const hooks = new Hookable<KubbHooks>()
   // The steps below are the CI log. The run's summary and warnings show with --log-level verbose, its errors always.
-  installSummary({
+  const summary = installSummary({
     hooks,
     logLevel: logLevel > logLevelMap.info ? logLevel : logLevelMap.silent,
     writer: createPlainWriter(write),
@@ -246,11 +221,20 @@ export async function build(options: BuildOptions): Promise<void> {
     if (logLevel > logLevelMap.silent) write(message)
   }
   const done = (message: string) => step(`✓ ${message}`)
-  const problems = createBuildProblems(hooks)
-
-  hooks.hook('kubb:generation:end', ({ filesCreated = 0, status, hrStart }) => {
-    if (status !== 'failed' && hrStart) done(`Generated ${pluralize(filesCreated, 'file')} in ${formatMs(getElapsedMs(hrStart))}`)
-  })
+  const problems: Array<Diagnostic> = []
+  const run = createRun()
+  const print = async () => {
+    for await (const event of run.events) {
+      const problem = event.type === eventName.diagnostic && getEventSource(event)
+      if (problem) problems.push(problem)
+      await summary.push(event)
+      if (event.type === eventName.runDone && event.data.status !== 'failed') {
+        done(`Generated ${pluralize(event.data.fileCount, 'file')} in ${formatMs(event.data.duration)}`)
+      }
+    }
+  }
+  // Output that cannot be printed stops the build with its error.
+  const printed = print().catch((error: unknown) => run.cancel(error))
 
   try {
     const apiKey = resolveToken()
@@ -265,6 +249,7 @@ export async function build(options: BuildOptions): Promise<void> {
       apiKey,
       configs,
       hooks,
+      run,
       id: ci.id,
       name: ci.name,
       ...version,
@@ -272,7 +257,13 @@ export async function build(options: BuildOptions): Promise<void> {
       baseId: ci.base?.id,
       repository: ci.repository,
       pullRequestNumber: ci.pullRequestNumber,
-    }).publish()
+    })
+      .publish()
+      .finally(() => {
+        run.close()
+        return printed
+      })
+    run.signal.throwIfAborted()
     const result = toResult({ studioUrl: options.studioUrl, build: published, ci })
 
     done(`Packed ${[result.name, result.version].filter(Boolean).join('@') || 'the build'}`)
@@ -282,7 +273,7 @@ export async function build(options: BuildOptions): Promise<void> {
     else printSummary(result)
   } catch (error) {
     step('✖ Build failed')
-    if (options.json) console.log(problems.failureJson(error))
+    if (options.json) console.log(failureJson({ problems, error }))
     throw error
   }
 }

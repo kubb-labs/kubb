@@ -23,7 +23,8 @@ function createKubb(userConfig: UserConfig, options?: KubbOptions): Kubb
 
 | Option   | Type                  | Does                                                                                                                                                       |
 | -------- | --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `hooks`  | `Hookable<KubbHooks>` | Shares one [hook](/docs/6.x/reference/kit/hooks) emitter between builds.                                                                                   |
+| `hooks`  | `Hookable<KubbHooks>` | Shares one [hook](/docs/6.x/reference/kit/hooks#hooks) emitter between builds.                                                                             |
+| `run`    | `Run`                 | Receives the [events](/docs/6.x/reference/kit/hooks#events) of the build. Make it with [`createRun`](/docs/6.x/reference/kit/hooks#create-run).            |
 | `signal` | `AbortSignal`         | Stops the build at the next safe checkpoint.                                                                                                               |
 | `git`    | `GitInputOptions`     | How Kubb fetches a git `input`. `publicOnly: true` fetches over `https` and from public addresses only. `authorization` sends that `Authorization` header. |
 
@@ -47,7 +48,7 @@ if (!result.success) {
 ```
 
 > [!NOTE]
-> An aborted `signal` and a `kubb:generation:*` listener that throws reject `generate()`, whatever `throwOnError` is.
+> An aborted `signal` or a canceled run rejects `generate()`, whatever `throwOnError` is.
 
 `createKubb` from `@kubb/core` skips the `defineConfig` defaults, including the adapter, so only it runs without one, in plugin-only mode. A config with an adapter without `input` stops with [`KUBB_INPUT_REQUIRED`](/docs/6.x/reference/diagnostics#kubb-input-required).
 
@@ -55,7 +56,7 @@ if (!result.success) {
 
 | Member              | Type                                    | Description                                                                                             |
 | ------------------- | --------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| `.generate()`       | `(options?) => Promise<GenerateResult>` | Runs the `kubb:generation:*` hooks, the build, and the output passes.                |
+| `.generate()`       | `(options?) => Promise<GenerateResult>` | Runs the build and the output passes, and sends their events.                                           |
 | `.hooks`, `.config` | `Hookable<KubbHooks>`, `Config`         | Read-only. The hook emitter (call `.hook(name, handler)` before `.generate()`) and the resolved config. |
 
 `.generate()` options:
@@ -71,9 +72,11 @@ if (!result.success) {
 
 ### `Kubb.generate(configs)` {#kubb-generate}
 
-The static `Kubb.generate` from `@kubb/core` runs `.generate()` for every config in a [`defineConfig([...])` array](/docs/6.x/reference/configuration#multiple-configurations-array), as `kubb generate` does. Its second argument takes `hooks`, `signal`, `git`, `only`, and the `.generate()` options except `throwOnError`.
+The static `Kubb.generate` from `@kubb/core` runs `.generate()` for every config in a [`defineConfig([...])` array](/docs/6.x/reference/configuration#multiple-configurations-array), as `kubb generate` does. Its second argument takes `hooks`, `signal`, `git`, `run`, `only`, and the `.generate()` options except `throwOnError`.
 
-It builds and holds one config at a time and yields each `GenerateResult` with its `kubb` instance, for `for await`. A failing config has `success: false` and `error`, what it threw outside its diagnostics, and the others still run. Only an aborted `signal` rejects. Configs with the same [`shared`](/docs/6.x/reference/configuration#shared) path are compared first, and each build writes its shared schemas there. `{ only: index }` builds one config, still compared with the others, and never empties the shared directory.
+It builds and holds one config at a time and yields each `GenerateResult` with its `kubb` instance, for `for await`. A failing config has `success: false` and `error`, what it threw outside its diagnostics, and the others still run. Only an aborted `signal` or a canceled run rejects. Configs with the same [`shared`](/docs/6.x/reference/configuration#shared) path are compared first, and each build writes its shared schemas there. `{ only: index }` builds one config, still compared with the others, and never empties the shared directory.
+
+What `Kubb.generate` returns also has `events`, [what happens while it builds](/docs/6.x/reference/kit/hooks#events), and `cancel()`, which stops it at the next safe checkpoint. The results it yields have neither.
 
 ### `GenerateResult` fields {#generateresult-fields}
 
@@ -98,7 +101,8 @@ It builds and holds one config at a time and yields each `GenerateResult` with i
 | `Diagnostics.hasError`                               | `true` when any diagnostic has `severity: 'error'`.                                                                                               |
 | `Diagnostics.isProblem`, `isPerformance`, `isUpdate` | Narrow to the `problem` kind, the `performance` kind with a per-plugin `duration` in milliseconds, or the `update` kind for a newer Kubb version. |
 | `Diagnostics.count`                                  | Counts errors, warnings, and infos.                                                                                                               |
-| `Diagnostics.explain`, `docsUrl`                     | Return a code's catalog entry (`title`, `cause`, and `fix`) or its kubb.dev URL.                                                                  |
+| `Diagnostics.explain`, `docsUrl`                     | Return a code's `title`, `cause`, and `fix` (`undefined` for a code that is not registered), or its kubb.dev URL.                                 |
+| `Diagnostics.register`                               | Adds your own codes to `Diagnostics.code`, each with a `code`, `title`, `cause`, and `fix`. Type them in `Kubb.DiagnosticRegistry`.               |
 
 Throw a `Diagnostics.Error` instead of an `Error` to give a stable code, severity, and location:
 

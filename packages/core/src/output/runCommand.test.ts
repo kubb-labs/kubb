@@ -3,107 +3,68 @@ import os from 'node:os'
 import path from 'node:path'
 import process from 'node:process'
 import { afterEach, describe, expect, it } from 'vitest'
-import { Hookable } from '../hookable.ts'
-import type { KubbCommandEndContext, KubbCommandStartContext, KubbHooks } from '../types.ts'
-import { runCommand } from './runCommand.ts'
+import type { KubbEvent } from '../kubbEvents.ts'
+import { createRun, getEventSource } from '../run.ts'
+import { type CommandResult, runCommand, type RunCommandOptions } from './runCommand.ts'
 
 const node = process.execPath
 
+async function execute(options: Omit<RunCommandOptions, 'run'>): Promise<{ result: CommandResult; events: Array<KubbEvent> }> {
+  const run = createRun()
+  const result = await runCommand({ run, ...options })
+  run.close()
+
+  return { result, events: await Array.fromAsync(run.events) }
+}
+
+function isOutput(event: KubbEvent): event is KubbEvent & { type: 'kubb:action:output' } {
+  return event.type === 'kubb:action:output'
+}
+
 describe('runCommand', () => {
-  it('announces the command under kubb:command:start, kubb:command:line, and kubb:command:end', async () => {
-    const hooks = new Hookable<KubbHooks>()
-    const events: Array<string> = []
-    const starts: Array<KubbCommandStartContext> = []
-    const ends: Array<KubbCommandEndContext> = []
-    for (const name of ['kubb:command:start', 'kubb:command:line', 'kubb:command:end'] as const) {
-      hooks.hook(name, () => {
-        events.push(name)
-      })
-    }
-    hooks.hook('kubb:command:start', (ctx) => {
-      starts.push(ctx)
-    })
-    hooks.hook('kubb:command:end', (ctx) => {
-      ends.push(ctx)
-    })
-
-    const result = await runCommand({ hooks, command: node, args: ['-e', 'console.log("only")'], name: 'types' })
-
-    expect(result).toStrictEqual({ success: true, error: null })
-    expect(events).toStrictEqual(['kubb:command:start', 'kubb:command:line', 'kubb:command:end'])
-    expect(ends).toStrictEqual([{ ...starts[0], success: true, error: null }])
-  })
-
-  it('streams lines when only a kubb:command:line listener is attached', async () => {
-    const hooks = new Hookable<KubbHooks>()
-    const lines: Array<string> = []
-    hooks.hook('kubb:command:line', ({ line }) => {
-      lines.push(line)
-    })
-
-    await runCommand({ hooks, command: node, args: ['-e', 'console.log("first")'] })
-
-    expect(lines).toStrictEqual(['first'])
-  })
-
-  it('reports the error when a kubb:command:line listener rejects', async () => {
-    const hooks = new Hookable<KubbHooks>()
-    hooks.hook('kubb:command:line', () => {
-      throw new Error('listener failed')
-    })
-
-    const result = await runCommand({ hooks, command: node, args: ['-e', 'console.log("first")'] })
-
-    expect(result.success).toBe(false)
-    expect(result.error?.message).toBe('Error in async listener for "kubb:command:line"')
-  })
-
   const roots: Array<string> = []
   afterEach(() => {
     for (const root of roots.splice(0)) fs.rmSync(root, { recursive: true, force: true })
   })
 
-  it('returns success and announces the command when it exits 0', async () => {
-    const hooks = new Hookable<KubbHooks>()
-    const starts: Array<KubbCommandStartContext> = []
-    const ends: Array<KubbCommandEndContext> = []
-    hooks.hook('kubb:command:start', (ctx) => {
-      starts.push(ctx)
-    })
-    hooks.hook('kubb:command:end', (ctx) => {
-      ends.push(ctx)
-    })
+  it('sends the start, each line, and the end of a command under one id', async () => {
+    const command = { command: node, name: 'types', step: 'commands' }
+    const args = ['-e', 'console.log("only")']
 
-    const result = await runCommand({ hooks, command: node, args: ['-e', 'process.exit(0)'], name: 'types' })
+    const { result, events } = await execute({ ...command, args })
 
+    const id = expect.any(String)
     expect(result).toStrictEqual({ success: true, error: null })
-    expect(starts).toStrictEqual([{ id: expect.any(String), command: node, name: 'types', args: ['-e', 'process.exit(0)'] }])
-    expect(ends).toStrictEqual([{ ...starts[0], success: true, error: null }])
+    expect(events.map(({ type, data }) => ({ type, data }))).toStrictEqual([
+      { type: 'kubb:action:start', data: { kind: 'command', id, ...command, args } },
+      { type: 'kubb:action:output', data: { id, line: 'only' } },
+      { type: 'kubb:action:done', data: { kind: 'command', id, ...command, status: 'success', duration: expect.any(Number) } },
+    ])
+    expect(new Set(events.map(({ data }) => 'id' in data && data.id)).size).toBe(1)
   })
 
   it('returns the captured output and success=false when the command exits non-zero', async () => {
-    const hooks = new Hookable<KubbHooks>()
-    const ends: Array<KubbCommandEndContext> = []
-    hooks.hook('kubb:command:end', (ctx) => {
-      ends.push(ctx)
-    })
-
-    const result = await runCommand({
-      hooks,
+    const { result, events } = await execute({
       command: node,
       args: ['-e', 'process.stdout.write("out"); process.stderr.write("boom"); process.exit(1)'],
     })
 
+    const end = events.at(-1)
     expect(result).toMatchObject({ success: false, stdout: 'out', stderr: 'boom', exitCode: 1 })
+    expect(
+      events
+        .filter(isOutput)
+        .map(({ data }) => data.line)
+        .toSorted(),
+    ).toStrictEqual(['boom', 'out'])
     expect(result.error?.message).toBe(`\`${node} -e process.stdout.write("out"); process.stderr.write("boom"); process.exit(1)\` exited with code 1`)
-    expect(ends[0]).toMatchObject({ success: false, stderr: 'boom' })
+    expect(end?.type === 'kubb:action:done' && getEventSource(end)).toMatchObject({ command: node, success: false, stderr: 'boom' })
   })
 
   it('returns the spawn error promptly when the executable does not exist', async () => {
-    const hooks = new Hookable<KubbHooks>()
     const started = Date.now()
 
-    const result = await runCommand({ hooks, command: 'kubb-no-such-tool-for-tests' })
+    const { result } = await execute({ command: 'kubb-no-such-tool-for-tests' })
 
     expect(result.success).toBe(false)
     expect(result.error?.message).toContain('ENOENT')
@@ -111,13 +72,11 @@ describe('runCommand', () => {
   })
 
   it('returns the abort error within the grace period when the child ignores SIGTERM', async () => {
-    const hooks = new Hookable<KubbHooks>()
     const controller = new AbortController()
     const started = Date.now()
     setTimeout(() => controller.abort(), 200)
 
-    const result = await runCommand({
-      hooks,
+    const { result } = await execute({
       command: node,
       args: ['-e', 'process.on("SIGTERM", () => {}); setTimeout(() => {}, 10_000)'],
       signal: controller.signal,
@@ -128,22 +87,22 @@ describe('runCommand', () => {
     expect(Date.now() - started).toBeLessThan(5_000)
   }, 10_000)
 
-  it('streams each stdout and stderr line through kubb:command:line when a listener is attached', async () => {
-    const hooks = new Hookable<KubbHooks>()
+  it('sends every line of a command that prints more than a run queues', async () => {
+    const run = createRun()
     const lines: Array<string> = []
-    let id = ''
-    hooks.hook('kubb:command:start', (ctx) => {
-      id = ctx.id ?? ''
-    })
-    hooks.hook('kubb:command:line', (ctx) => {
-      lines.push(`${ctx.id}:${ctx.line}`)
-    })
+    const reading = (async () => {
+      for await (const event of run.events) {
+        if (isOutput(event)) lines.push(event.data.line)
+        // A reader that draws a line takes longer than the command does to print one.
+        for (let turn = 0; turn < 20; turn++) await Promise.resolve()
+      }
+    })()
 
-    const result = await runCommand({ hooks, command: node, args: ['-e', 'console.log("first"); console.error("second"); process.exit(1)'] })
+    await runCommand({ run, command: node, args: ['-e', 'for (let line = 0; line < 5000; line++) console.log(line)'] })
+    run.close()
+    await reading
 
-    expect(id).not.toBe('')
-    expect([...lines].sort()).toStrictEqual([`${id}:first`, `${id}:second`])
-    expect(result.success).toBe(false)
+    expect(lines).toStrictEqual(Array.from({ length: 5000 }, (_, line) => String(line)))
   })
 
   it.skipIf(process.platform === 'win32')('finds a tool that only exists in node_modules/.bin above the working directory', async () => {
@@ -154,15 +113,10 @@ describe('runCommand', () => {
     fs.mkdirSync(binDir, { recursive: true })
     fs.mkdirSync(cwd)
     fs.writeFileSync(path.join(binDir, 'kubb-local-tool-for-tests'), '#!/bin/sh\necho local\n', { mode: 0o755 })
-    const hooks = new Hookable<KubbHooks>()
-    const lines: Array<string> = []
-    hooks.hook('kubb:command:line', ({ line }) => {
-      lines.push(line)
-    })
 
-    const result = await runCommand({ hooks, command: 'kubb-local-tool-for-tests', cwd })
+    const { result, events } = await execute({ command: 'kubb-local-tool-for-tests', cwd })
 
     expect(result).toStrictEqual({ success: true, error: null })
-    expect(lines).toStrictEqual(['local'])
+    expect(events.filter(isOutput).map(({ data }) => data.line)).toStrictEqual(['local'])
   })
 })

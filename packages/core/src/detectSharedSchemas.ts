@@ -3,10 +3,11 @@ import { resolve } from 'node:path'
 import { memo } from '@internals/utils'
 import { ast, type InputNode, type SchemaNode } from '@kubb/ast'
 import type { GitInputOptions } from './gitInput.ts'
-import type { Hookable } from './hookable.ts'
+import type { Run } from './run.ts'
+import { eventName } from './kubbEvents.ts'
 import { host } from './host.ts'
 import { inputToAdapterSource, parseAdapterSource } from './input.ts'
-import type { KubbHooks, UserConfig } from './types.ts'
+import type { UserConfig } from './types.ts'
 
 // Hashed, so comparing many large specs holds one digest per schema, not its JSON. JSON leaves out the target of a ref, so
 // only the ref itself is compared. Vendor extensions are skipped too: a shared file they change is still reported through
@@ -141,18 +142,18 @@ async function detectGroup({
  * `Kubb.generate` hands to its build, and `undefined` for a config without `shared`. Configs are compared per shared directory. A
  * schema is shared by the largest group of two or more configs that define it identically, the first group on a tie. A
  * config shares it only when it also shares every schema it references. Schemas the configs define differently are
- * reported as `kubb:warn`. When any config of a shared directory sets `output.clean`, the first one empties it,
+ * reported as a warning. When any config of a shared directory sets `output.clean`, the first one empties it,
  * unless a spec of that directory fails to parse.
  *
  * Each build parses its spec again, so memory holds one parsed spec at a time.
  */
 export async function detectSharedSchemas({
   configs,
-  hooks,
+  run,
   git,
 }: {
   configs: Array<UserConfig>
-  hooks: Hookable<KubbHooks>
+  run: Run
   git?: GitInputOptions
 }): Promise<Array<SharedSchemas | undefined>> {
   const groups = new Map<string, Array<GroupMember>>()
@@ -177,10 +178,10 @@ export async function detectSharedSchemas({
   }
 
   if (conflicts.size > 0) {
-    await hooks.callHook('kubb:warn', {
-      message: `The specs define these schemas differently: ${[...conflicts].join(', ')}.`,
-      info: 'The largest group of specs that define one the same shares it. Every other spec keeps its own copy, with the schemas that reference it.',
-    })
+    const message =
+      `The specs define these schemas differently: ${[...conflicts].join(', ')}. The largest group of specs that define one the same shares it. ` +
+      'Every other spec keeps its own copy, with the schemas that reference it.'
+    run.emit({ type: eventName.message, data: { level: 'warn', message } })
   }
   return result
 }

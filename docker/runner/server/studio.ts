@@ -2,8 +2,19 @@ import { hostname } from 'node:os'
 import process from 'node:process'
 import { setTimeout as delay } from 'node:timers/promises'
 import { x } from 'tinyexec'
-import { Hookable, type KubbHooks } from '@kubb/core'
-import { connectRunner, defaultStudioUrl, generateRunnerKey, InvalidRunnerTokenError, pairRunner, PairingCanceledError, renewRunnerToken } from '@kubb/studio'
+import { Diagnostics, eventName, getEventSource } from '@kubb/core'
+import {
+  connectRunner,
+  defaultStudioUrl,
+  generateRunnerKey,
+  InvalidRunnerTokenError,
+  pairRunner,
+  PairingCanceledError,
+  renewRunnerToken,
+  type RunnerEvent,
+  type StudioConnectedContext,
+  type StudioEventPayloads,
+} from '@kubb/studio'
 import runnerPackage from '../package.json' with { type: 'json' }
 import kubbPackage from 'kubb/package.json' with { type: 'json' }
 import { type ConfigLoader, createConfigLoader } from './utils/configLoader.ts'
@@ -73,7 +84,6 @@ class Runner {
   #studioUrl: string
   #replicaIndex: number
   #store: CredentialStore = createCredentialStore()
-  #hooks = new Hookable<KubbHooks>()
   #credentials: Credentials | null = null
   #runnerSlug: string | undefined
   // Cleared once a session connects, so a token rejected straight after its approval fails the run
@@ -88,7 +98,6 @@ class Runner {
     this.#configLoader = createConfigLoader({ configPath: this.#config.resolvedConfigPath })
     this.#studioUrl = this.#config.studioUrl ?? defaultStudioUrl
     this.#replicaIndex = Number.parseInt(process.env[REPLICA_INDEX_ENV] ?? '0', 10)
-    this.#registerHooks()
   }
 
   get #isPrimary(): boolean {
@@ -164,44 +173,45 @@ class Runner {
     }
   }
 
-  #registerHooks(): void {
-    const hooks = this.#hooks
+  #logEvent(event: RunnerEvent): void {
+    const runnerSlug = this.#runnerSlug
 
-    hooks.hook('studio:connected', ({ runner, versions }) => {
-      this.#runnerSlug = runner.slug
-      this.#freshlyPaired = false
-      this.#recovered = false
-      logger.success('runner:connect', 'Connected to Kubb Studio', {
-        runnerSlug: this.#runnerSlug,
-        studioVersion: versions.studio,
-        runnerVersion: versions.runner,
-        kubbVersion: versions.kubb,
-      })
+    if (event.type === eventName.studioConnected) this.#logConnected(event.data)
+    if (event.type === eventName.studioDisconnected) logger.warn('runner:connect', 'Disconnected from Kubb Studio', { runnerSlug, ...event.data })
+    if (event.type === eventName.studioMessage) this.#logMessage(event.data)
+    if (event.type === eventName.studioRequestDone) {
+      const { request, message } = event.data
+      logger.info('runner:rpc', 'Studio request finished', { runnerSlug, request, message: redactUrls(message) })
+    }
+    const problem = event.type === eventName.diagnostic && event.data.severity === 'error' && getEventSource(event)
+    if (problem) {
+      const { code, message, causes = [] } = Diagnostics.serialize(problem)
+      logger.error('runner:rpc', 'Kubb error', { runnerSlug, code, message: redactUrls([message, ...causes].join(': ')) })
+    }
+  }
+
+  #logConnected({ runner, versions }: StudioConnectedContext): void {
+    this.#runnerSlug = runner.slug
+    this.#freshlyPaired = false
+    this.#recovered = false
+    logger.success('runner:connect', 'Connected to Kubb Studio', {
+      runnerSlug: this.#runnerSlug,
+      studioVersion: versions.studio,
+      runnerVersion: versions.runner,
+      kubbVersion: versions.kubb,
     })
-    hooks.hook('studio:disconnected', ({ code, reason }) =>
-      logger.warn('runner:connect', 'Disconnected from Kubb Studio', { runnerSlug: this.#runnerSlug, code, reason }),
-    )
-    hooks.hook('studio:reconnecting', ({ delayMs }) =>
-      logger.info('runner:connect', 'Retrying connection to Kubb Studio', { runnerSlug: this.#runnerSlug, delayMs }),
-    )
-    hooks.hook('studio:warn', ({ message, permission }) =>
-      logger.warn('runner:connect', 'Kubb Studio warning', {
-        runnerSlug: this.#runnerSlug,
-        message: permission ? `${message}; set ${permissionEnv(permission)}=true to allow it` : message,
-      }),
-    )
-    hooks.hook('studio:error', ({ error }) =>
-      logger.error('runner:connect', 'Kubb Studio connection error', { runnerSlug: this.#runnerSlug, message: error.message }),
-    )
-    hooks.hook('studio:command', ({ command, info }) =>
-      logger.info('runner:rpc', 'Studio command finished', { runnerSlug: this.#runnerSlug, command, info: info && redactUrls(info) }),
-    )
-    hooks.hook('kubb:error', ({ error }) =>
-      logger.error('runner:rpc', 'Kubb error', {
-        runnerSlug: this.#runnerSlug,
-        message: redactUrls(error.cause instanceof Error ? `${error.message}: ${error.cause.message}` : error.message),
-      }),
-    )
+  }
+
+  #logMessage({ level, message, permission }: StudioEventPayloads['studio:message']): void {
+    const runnerSlug = this.#runnerSlug
+    if (level === 'error') {
+      logger.error('runner:connect', 'Kubb Studio connection error', { runnerSlug, message })
+      return
+    }
+    logger.warn('runner:connect', 'Kubb Studio warning', {
+      runnerSlug,
+      message: permission ? `${message}; set ${permissionEnv(permission)}=true to allow it` : message,
+    })
   }
 
   /**
@@ -362,7 +372,7 @@ class Runner {
       const { token, privateKey } = this.#current
 
       try {
-        await connectRunner({
+        const runner = connectRunner({
           token,
           privateKey,
           studioUrl: this.#studioUrl,
@@ -379,9 +389,10 @@ class Runner {
           permissions: this.#config.permissions,
           maxRetryDelay,
           heartbeatInterval,
-          hooks: this.#hooks,
           signal: this.#signal,
         })
+        for await (const event of runner.events) this.#logEvent(event)
+        await runner.closed
 
         return
       } catch (error) {

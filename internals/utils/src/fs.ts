@@ -1,6 +1,6 @@
 import { existsSync, readFile, readFileSync, writeFile } from 'node:fs'
 import { access, glob as globNode, lstat, mkdir, readdir, realpath, rename, rm } from 'node:fs/promises'
-import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
+import { basename, dirname, isAbsolute, join, parse, relative, resolve, sep } from 'node:path'
 import { runtime } from './runtime.ts'
 
 export { existsSync } from 'node:fs'
@@ -75,11 +75,6 @@ export type WriteOptions = {
    * Omitting this value reads the file before writing.
    */
   stored?: string | null
-  /**
-   * When `true`, re-reads the file immediately after writing and throws if the
-   * content does not match — useful for catching write failures on unreliable file systems.
-   */
-  sanity?: boolean
 }
 
 /**
@@ -101,7 +96,6 @@ export function matchesStored({ stored, source }: { stored: string; source: stri
  * the way prettier, biome, and oxfmt all do.
  * Skips the write when the trimmed content is empty, or when the file already holds that content.
  * Creates any missing parent directories automatically.
- * When `sanity` is `true`, re-reads the file after writing and throws if the content does not match.
  *
  * @example
  * ```ts
@@ -120,14 +114,6 @@ export async function write(path: string, data: string, options: WriteOptions = 
   if (matchesStored({ stored: stored ?? '', source: trimmed })) return null
 
   await writeRaw(resolved, content)
-
-  if (options.sanity) {
-    const savedData = await read(resolved)
-    if (savedData !== content) {
-      throw new Error(`Sanity check failed for ${path}\n\nData[${data.length}]:\n${data}\n\nSaved[${savedData.length}]:\n${savedData}\n`)
-    }
-    return savedData
-  }
 
   return content
 }
@@ -242,6 +228,40 @@ export async function emptyDir(directory: string): Promise<void> {
  */
 export function toPosixPath(filePath: string): string {
   return filePath.replaceAll('\\', '/')
+}
+
+/**
+ * A generated file's path relative to `root`, with forward slashes. Events, Studio generations, and CI builds name files by it.
+ */
+export function relativeStoragePath({ root, filePath }: { root: string; filePath: string }): string {
+  return toPosixPath(isAbsolute(filePath) ? relative(resolve(root), filePath) : filePath)
+}
+
+export type RootPatternOptions = {
+  root: string
+  /**
+   * The path functions to read `root` with, such as `path.win32` for a Windows root.
+   *
+   * @default the functions of this platform
+   */
+  pathApi?: { parse: typeof parse; sep: string }
+}
+
+/**
+ * The pattern that finds the project root in a text, or `undefined` for a filesystem root, which would match every
+ * separator. The root matches only as a whole path, so `/srv/app` leaves `/srv/application` and `/home/srv/app` alone.
+ * A Windows root also matches with forward slashes and in another letter case, as tools print it. The capture group
+ * holds the separator after the root, if there is one.
+ */
+export function createRootPattern({ root, pathApi = { parse, sep } }: RootPatternOptions): RegExp | undefined {
+  if (pathApi.parse(root).root === root) return undefined
+
+  const windows = pathApi.sep === '\\'
+  const escaped = root.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const source = windows ? escaped.replaceAll('\\\\', '[\\\\/]') : escaped
+
+  // A dot after the root only blocks the match before a name, so the period that ends a sentence does not.
+  return new RegExp(`(?<![\\w.-])${source}(?:([\\\\/])|(?![\\w-]|\\.\\w))`, windows ? 'gi' : 'g')
 }
 
 /**

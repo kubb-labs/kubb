@@ -3,17 +3,17 @@ import path from 'node:path'
 import process from 'node:process'
 import { setTimeout as delay } from 'node:timers/promises'
 import { stripVTControlCharacters } from 'node:util'
-import { getErrorMessage, read } from '@internals/utils'
-import { Diagnostics, type Config, Hookable, type KubbHooks, type ProblemCode } from '@kubb/core'
+import { getErrorMessage, nextTurn, read } from '@internals/utils'
+import { type Config, createRun, Diagnostics, eventName, Hookable, type KubbHooks, type ProblemCode, type Run } from '@kubb/core'
 import { RpcSession, RpcTarget, type RpcTransport } from 'capnweb'
 import { version as kubbVersion } from '../package.json'
 import { cacheStorage } from './cacheStorage.ts'
 import { readConfigFileView, toEntryView } from './configView.ts'
 import { saveConfig } from './configSave.ts'
 import { signRunnerPayload } from './runnerKey.ts'
+import './studioDiagnostics.ts'
 import { type ExtensionCommandContext, installExtension, readInstalledExtensions, removeExtension, updateExtensions } from './extensions.ts'
 import { type BuildModule, runBuild } from './buildRun.ts'
-import { createGenerationStream } from './generationStream.ts'
 import { type GenerationMode, GenerationRunTarget, runGeneration } from './generationRun.ts'
 import { createGenerationStore, type GenerationStore, listDisk, resolveGenerationLimits } from './generations.ts'
 import {
@@ -54,9 +54,10 @@ import {
   type UpdateExtensionsInput,
   type UpdateExtensionsResult,
 } from './protocol.ts'
+import { createRunnerEvents, type RunnerConnection, type RunnerEvents, type StudioEventPayloads } from './runnerEvents.ts'
 import { runTool } from './runTool.ts'
 import { isStudioConfigPatch } from './resolveConfig.ts'
-import { createWebSocketRpc, emit, type OpenRpc, type Session } from './session.ts'
+import { createWebSocketRpc, type OpenRpc, type Session } from './session.ts'
 import { defaultStudioUrl, secureUrl } from '@internals/shared'
 
 const HEARTBEAT_INTERVAL_MS = 30_000
@@ -98,58 +99,6 @@ export class IncompatibleRunnerError extends Diagnostics.Error {
       help: 'Upgrade kubb or the Kubb runner image.',
     })
     this.name = 'IncompatibleRunnerError'
-  }
-}
-
-export type StudioConnectedContext = RunnerConnectInfo & {
-  url: string
-  /**
-   * The Studio, runtime, and host versions, so a host can show a mismatch.
-   */
-  versions: { studio: string; kubb: string; runner: string }
-}
-
-declare global {
-  namespace Kubb {
-    interface KubbHooksRegistry {
-      /**
-       * Fired after each handshake, including reconnects.
-       */
-      'studio:connected': [ctx: StudioConnectedContext]
-      'studio:disconnected': [ctx: { code: number; reason: string }]
-      'studio:reconnecting': [ctx: { delayMs: number }]
-      /**
-       * A finished command and what it did, such as `applied 2/3 edits to kubb.config.ts`.
-       */
-      'studio:command': [
-        ctx: {
-          command:
-            | 'generate'
-            | 'build'
-            | 'saveConfig'
-            | 'installExtension'
-            | 'updateExtensions'
-            | 'removeExtension'
-            | 'readFiles'
-            | 'readInput'
-            | 'readDocument'
-          info: string
-          /**
-           * The Studio user who asked for the command, when Studio names one.
-           */
-          requestedBy?: string
-          /**
-           * Set when a generation failed. Its diagnostics went out through `kubb:generation:end`.
-           */
-          failed?: boolean
-        },
-      ]
-      /**
-       * A refused or ignored request, with the missing permission so the host can add a remedy.
-       */
-      'studio:warn': [ctx: { message: string; permission?: RunnerPermission }]
-      'studio:error': [ctx: { error: Error }]
-    }
   }
 }
 
@@ -196,7 +145,7 @@ export type ConnectRunnerOptions = {
   /** The CLI entry `installExtension` runs `kubb add` with. Found through the project's `kubb` or `@kubb/cli` dependency when omitted. */
   kubbBin?: string
   /**
-   * Receives the `studio:*` hooks and the `kubb:*` hooks of every generation.
+   * The hooks every generation calls. `events` on the returned connection reports what happens.
    */
   hooks?: Hookable<KubbHooks>
   signal?: AbortSignal
@@ -210,11 +159,6 @@ export type ConnectRunnerOptions = {
    * @default 30000
    */
   heartbeatInterval?: number
-  /**
-   * Sends error stacks with generation events. Stacks show local paths.
-   * @default false
-   */
-  debug?: boolean
 }
 
 type ResolvedConnectRunnerOptions = Required<Omit<ConnectRunnerOptions, 'signal' | 'kubbBin' | 'privateKey' | 'loadBuild'>> & {
@@ -230,7 +174,7 @@ type HostOptions = Omit<ResolvedConnectRunnerOptions, 'token' | 'studioUrl' | 'm
 
 export type ServeRunnerOptions = Pick<
   ConnectRunnerOptions,
-  'configPath' | 'loadConfigs' | 'version' | 'root' | 'permissions' | 'runnerType' | 'kubbBin' | 'hooks' | 'signal' | 'debug'
+  'configPath' | 'loadConfigs' | 'version' | 'root' | 'permissions' | 'runnerType' | 'kubbBin' | 'hooks' | 'signal'
 > & {
   /** Carries the commands of the one peer this runner serves, such as {@link lineTransport} over a pipe. */
   transport: RpcTransport
@@ -254,19 +198,21 @@ function isValidPage({ cursor, limit }: Pick<ReadFilesInput, 'cursor' | 'limit'>
   return Number.isSafeInteger(limit) && limit >= 1 && limit <= MAX_PAGE_LINES
 }
 
-type RunnerOptions = { options: HostOptions; session: Session }
+type RunnerOptions = { options: HostOptions; session: Session; events: RunnerEvents }
 
 // Cap'n Web exposes only prototype methods, so the public methods are exactly `RunnerApi`.
 class Runner extends RpcTarget implements RunnerApi {
   readonly #options: HostOptions
   readonly #session: Session
+  readonly #events: RunnerEvents
   readonly #limits = resolveGenerationLimits()
   #store: GenerationStore | undefined
 
-  constructor({ options, session }: RunnerOptions) {
+  constructor({ options, session, events }: RunnerOptions) {
     super()
     this.#options = options
     this.#session = session
+    this.#events = events
   }
 
   get #managed(): boolean {
@@ -287,8 +233,8 @@ class Runner extends RpcTarget implements RunnerApi {
     return this.#store
   }
 
-  #warn({ message, permission }: { message: string; permission?: RunnerPermission }): Promise<void> {
-    return emit(this.#options.hooks, 'studio:warn', { message, permission })
+  #warn({ message, permission }: { message: string; permission?: RunnerPermission }): void {
+    this.#events.emit(eventName.studioMessage, { level: 'warn', message, permission })
   }
 
   // Studio shows the thrown message, and the host logs the same text.
@@ -301,7 +247,7 @@ class Runner extends RpcTarget implements RunnerApi {
     permission?: RunnerPermission
     code?: ProblemCode
   }): Promise<never> {
-    await this.#warn({ message, permission })
+    this.#warn({ message, permission })
     throw new Diagnostics.Error({ code, severity: 'error', message })
   }
 
@@ -310,7 +256,7 @@ class Runner extends RpcTarget implements RunnerApi {
       throw new Diagnostics.Error({ code: Diagnostics.code.internalError, severity: 'error', message: 'Studio must call connect() before any other command' })
   }
 
-  #logCommand(command: KubbHooks['studio:command'][0]['command'], info: string, requestedBy?: string, failed?: boolean): Promise<void> {
+  async #endRequest({ requestedBy, ...end }: StudioEventPayloads['studio:request:done']): Promise<void> {
     // Another member's display name is printed in this terminal, so it must not carry escape sequences.
     const name =
       typeof requestedBy === 'string'
@@ -318,7 +264,9 @@ class Runner extends RpcTarget implements RunnerApi {
             .replace(/\p{Cc}/gu, '')
             .slice(0, MAX_REQUESTED_BY_LENGTH)
         : undefined
-    return emit(this.#options.hooks, 'studio:command', { command, info, requestedBy: name, failed })
+    // The events of a run are relayed after they are sent, and the end of its request comes last.
+    await nextTurn()
+    this.#events.emit(eventName.studioRequestDone, { ...end, requestedBy: name })
   }
 
   connect(info: RunnerConnectInfo): Promise<ConnectMessagePayload> {
@@ -342,8 +290,8 @@ class Runner extends RpcTarget implements RunnerApi {
     // Studio could call, running the user's config code in this process.
     const entries: Array<ConfigEntryView> = []
     for (const config of configs) {
-      const disk = await this.#readDiskOutput(config).catch(async (error: unknown) => {
-        await this.#warn({ message: `Could not read the output directory: ${getErrorMessage(error)}` })
+      const disk = await this.#readDiskOutput(config).catch((error: unknown) => {
+        this.#warn({ message: `Could not read the output directory: ${getErrorMessage(error)}` })
         return undefined
       })
       entries.push({ ...toEntryView(config, extensions), ...(disk && { disk }) })
@@ -375,44 +323,29 @@ class Runner extends RpcTarget implements RunnerApi {
   }
 
   startGeneration(input: GenerateInput): GenerationRun {
-    return this.#track({ input, canceled: 'Generation canceled', run: (run, controller) => this.#runGeneration({ ...input, run }, controller) })
+    return this.#track({ input, canceled: 'Generation canceled', work: (run) => this.#runGeneration({ ...input, run: { id: run.id } }, run) })
   }
 
-  /** Streams the hook events of one run while `run` works, and closes the stream when it settles. */
+  /** Streams the events of one run while `work` fills it, and closes the run when that settles. */
   #track<TResult>({
     input,
     canceled,
-    run,
+    work,
   }: {
     input: { run?: { id?: unknown } | null }
     canceled: string
-    run: (run: { id: string }, controller: AbortController) => Promise<TResult>
+    work: (run: Run) => Promise<TResult>
   }): GenerationRunTarget<TResult> {
     // A request that names no run gets an empty id, which the run refuses.
-    const runId = runIdOf(input) ?? ''
-    const stream = createGenerationStream({ hooks: this.#options.hooks, runId, debug: this.#options.debug })
-    const controller = new AbortController()
-    const result = run({ id: runId }, controller).then(
-      (value) => stream.close().then(() => value),
-      (error: unknown) => {
-        stream.fail(error)
-        throw error
-      },
-    )
+    const run = createRun({ id: runIdOf(input) ?? '' })
+    const result = work(run).finally(() => run.close())
     // A disconnect can reject this after the remote caller disappeared.
     void result.catch(() => {})
 
-    return new GenerationRunTarget({
-      stream: stream.stream,
-      result,
-      stop: () => {
-        controller.abort(new Error(canceled))
-        stream.fail()
-      },
-    })
+    return new GenerationRunTarget({ stream: this.#events.relay({ run, result }), result, stop: () => run.cancel(new Error(canceled)) })
   }
 
-  async #runGeneration(input: GenerateInput, controller: AbortController): Promise<GenerateResult> {
+  async #runGeneration(input: GenerateInput, run: Run): Promise<GenerateResult> {
     this.#assertConnected()
     // Checked before the first `await`, so two calls in the same tick can't both pass.
     if (this.#session.closed) throw new Diagnostics.Error({ code: Diagnostics.code.internalError, severity: 'error', message: 'Connection is closed' })
@@ -431,55 +364,55 @@ class Runner extends RpcTarget implements RunnerApi {
     return runGeneration({
       input,
       mode,
-      controller,
+      run,
       context: {
         options: this.#options,
         session: this.#session,
         maxSetMb: this.#limits.maxMb,
         refuse: (refusal) => this.#refuse(refusal),
         warn: (warning) => this.#warn(warning),
-        logCommand: (...args) => this.#logCommand(...args),
+        endRequest: (end) => this.#endRequest(end),
       },
     })
   }
 
   build(input: BuildInput): BuildRun {
-    return this.#track({ input, canceled: 'Build canceled', run: (run, controller) => this.#runBuild({ ...input, run }, controller) })
+    return this.#track({ input, canceled: 'Build canceled', work: (run) => this.#runBuild({ ...input, run: { id: run.id } }, run) })
   }
 
-  async #runBuild(input: BuildInput, controller: AbortController): Promise<BuildResult> {
+  async #runBuild(input: BuildInput, run: Run): Promise<BuildResult> {
     this.#assertConnected()
     if (this.#session.closed) throw new Diagnostics.Error({ code: Diagnostics.code.internalError, severity: 'error', message: 'Connection is closed' })
     return runBuild({
       input,
-      controller,
+      run,
       context: {
         options: this.#options,
         session: this.#session,
         managed: this.#managed,
         permissions: this.#permissions,
         refuse: (refusal) => this.#refuse(refusal),
-        logCommand: (...args) => this.#logCommand(...args),
+        endRequest: (end) => this.#endRequest(end),
       },
     })
   }
 
   async saveConfig(input: SaveConfigInput): Promise<SaveResult> {
     this.#assertConnected()
-    const { root, configFile, configPath, hooks } = this.#options
+    const { root, configFile, configPath } = this.#options
     return saveConfig({
       input,
       context: {
         root,
         configFile,
         configPath,
-        hooks,
         session: this.#session,
         permissions: () => this.#permissions,
         managed: () => this.#managed,
         busy: () => this.#busy(),
         warn: (warning) => this.#warn(warning),
-        logCommand: (...args) => this.#logCommand(...args),
+        fail: (error) => this.#events.emit(eventName.studioMessage, { level: 'error', message: getErrorMessage(error) }),
+        endRequest: (end) => this.#endRequest(end),
       },
     })
   }
@@ -508,7 +441,7 @@ class Runner extends RpcTarget implements RunnerApi {
       permissions: this.#permissions,
       busy: () => this.#busy(),
       warn: (warning) => this.#warn(warning),
-      logCommand: (...args) => this.#logCommand(...args),
+      endRequest: (end) => this.#endRequest(end),
       runKubb: (args) => this.#runKubb(args),
     }
   }
@@ -554,7 +487,7 @@ class Runner extends RpcTarget implements RunnerApi {
     // A rerun can leave an earlier run's input on disk, so trust only what this run kept.
     const kept = generation.inputBytes ? await this.#generations.readInput(runId) : undefined
     if (!kept) return this.#refuse({ message: RunnerMessage.NO_INPUT })
-    await this.#logCommand('readInput', 'read the API input')
+    await this.#endRequest({ request: 'readInput', message: 'read the API input', status: 'success' })
 
     return { input: kept }
   }
@@ -565,7 +498,7 @@ class Runner extends RpcTarget implements RunnerApi {
     if ((generation.documentBytes ?? 0) > MAX_DOCUMENT_BYTES) return this.#refuse({ message: RunnerMessage.DOCUMENT_TOO_LARGE })
     const kept = generation.documentBytes ? await this.#generations.readDocument(runId) : undefined
     if (!kept) return this.#refuse({ message: RunnerMessage.NO_DOCUMENT })
-    await this.#logCommand('readDocument', 'read the API document')
+    await this.#endRequest({ request: 'readDocument', message: 'read the API document', status: 'success' })
 
     return { document: kept }
   }
@@ -587,18 +520,31 @@ class Runner extends RpcTarget implements RunnerApi {
 
     // Only paths the set holds are read, never an arbitrary path.
     const result = await this.#generations.read({ generation, paths, cursor: input.cursor, limit: input.limit })
-    await this.#logCommand('readFiles', `read ${Object.keys(result.files).length}/${paths.length} requested file${paths.length === 1 ? '' : 's'}`)
+    const message = `read ${Object.keys(result.files).length}/${paths.length} requested file${paths.length === 1 ? '' : 's'}`
+    await this.#endRequest({ request: 'readFiles', message, status: 'success' })
 
     return result
   }
 }
 
-async function runSession({ options, openRpc, url, instanceId }: { options: ResolvedConnectRunnerOptions; openRpc: OpenRpc; url: URL; instanceId: string }) {
-  const { hooks, signal, heartbeatInterval, studioUrl, version } = options
+async function runSession({
+  options,
+  events,
+  openRpc,
+  url,
+  instanceId,
+}: {
+  options: ResolvedConnectRunnerOptions
+  events: RunnerEvents
+  openRpc: OpenRpc
+  url: URL
+  instanceId: string
+}) {
+  const { signal, heartbeatInterval, studioUrl, version } = options
   const token = typeof options.token === 'function' ? await options.token() : options.token
   if (signal?.aborted) return { code: 1000, reason: '', connected: false }
   const session: Session = { connected: Promise.withResolvers(), closed: false }
-  const runner = new Runner({ options, session })
+  const runner = new Runner({ options, session, events })
   const rpc = openRpc({ url, token, instanceId, runner })
   signal?.addEventListener('abort', rpc.close, { once: true })
   // Cleared by the heartbeat once Studio calls connect(), which can take a while to load the config.
@@ -628,11 +574,11 @@ async function runSession({ options, openRpc, url, instanceId }: { options: Reso
   }
 
   void session.connected.promise.then(
-    async (info) => {
+    ({ runner, studioVersion }) => {
       clearTimeout(timer)
       // Connected, so a later failed connect() is Studio's retry, not a missed deadline.
       session.closeIfFailed = undefined
-      await emit(hooks, 'studio:connected', { ...info, url: studioUrl, versions: { studio: info.studioVersion, kubb: kubbVersion, runner: version } })
+      events.emit(eventName.studioConnected, { url: studioUrl, runner, versions: { studio: studioVersion, kubb: kubbVersion, runner: version } })
       if (!session.closed) timer = setTimeout(heartbeat, heartbeatInterval)
     },
     () => {},
@@ -641,22 +587,19 @@ async function runSession({ options, openRpc, url, instanceId }: { options: Reso
   const close = await rpc.closed
   clearTimeout(timer)
   signal?.removeEventListener('abort', rpc.close)
-  await endSession({ session, hooks })
+  await endSession({ session, events })
 
   return { ...close, connected: session.info !== undefined }
 }
 
-async function endSession({ session, hooks }: { session: Session; hooks: Hookable<KubbHooks> }): Promise<void> {
+async function endSession({ session, events }: { session: Session; events: RunnerEvents }): Promise<void> {
   session.closed = true
   session.connected.reject(new Error('The socket closed before Studio called connect()'))
-  // Captured and aborted before the warning, so a slow listener neither keeps the run going nor
-  // sees it finish and clear `session.active` first.
-  const active = session.active
-  if (active) {
-    active.abort()
-    await emit(hooks, 'studio:warn', { message: 'Canceled the running generation: the connection to Kubb Studio closed' })
+  if (session.active) {
+    session.active.abort()
+    events.emit(eventName.studioMessage, { level: 'warn', message: 'Canceled the running generation: the connection to Kubb Studio closed' })
   }
-  await active?.settled
+  await session.active?.settled
   session.install?.abort()
   await session.install?.settled
 }
@@ -687,52 +630,74 @@ function resolveConnectOptions(options: ConnectRunnerOptions): ResolvedConnectRu
     hooks: options.hooks ?? new Hookable<KubbHooks>(),
     maxRetryDelay: options.maxRetryDelay ?? MAX_RETRY_DELAY_MS,
     heartbeatInterval: Math.min(Math.max(options.heartbeatInterval ?? HEARTBEAT_INTERVAL_MS, MIN_HEARTBEAT_INTERVAL_MS), MAX_HEARTBEAT_INTERVAL_MS),
-    debug: options.debug ?? false,
   }
 }
 
-/**
- * The connection loop with a swappable transport. {@link connectRunner} passes a real WebSocket.
- */
-export async function runConnection({ options, openRpc }: { options: ConnectRunnerOptions; openRpc: OpenRpc }): Promise<void> {
+export type ConnectionOptions = { options: ConnectRunnerOptions; events: RunnerEvents; openRpc: OpenRpc }
+
+// Throws when Studio closed the socket because it refuses this runner, which no reconnect fixes.
+function assertAccepted({ code, reason, studioUrl }: { code: number; reason: string; studioUrl: string }): void {
+  if (code === RunnerCloseCode.UNAUTHORIZED) throw new InvalidRunnerTokenError(studioUrl)
+  if (code === RunnerCloseCode.INCOMPATIBLE) throw new IncompatibleRunnerError({ studioUrl, detail: reason })
+}
+
+async function keepConnected({ options, events, openRpc }: ConnectionOptions): Promise<void> {
   const resolved = resolveConnectOptions(options)
-  const { studioUrl, hooks, signal, maxRetryDelay } = resolved
+  const { studioUrl, signal, maxRetryDelay } = resolved
   const url = secureUrl({ studioUrl, path: SOCKET_PATH, socket: true })
   // One per call, so a reconnect is the same process to Studio and a restart is a new one.
   const instanceId = randomUUID()
   let attempt = 0
 
   while (!signal?.aborted) {
-    const { code, reason, connected } = await runSession({ options: resolved, openRpc, url, instanceId })
+    const { code, reason, connected } = await runSession({ options: resolved, events, openRpc, url, instanceId })
     if (signal?.aborted) return
-    await emit(hooks, 'studio:disconnected', { code, reason })
 
-    if (code === RunnerCloseCode.UNAUTHORIZED) throw new InvalidRunnerTokenError(studioUrl)
-    if (code === RunnerCloseCode.INCOMPATIBLE) throw new IncompatibleRunnerError({ studioUrl, detail: reason })
-    if (code === RunnerCloseCode.SUPERSEDED || code === RunnerCloseCode.STOPPED) return
-
+    // Each of Studio's own close codes is final: it refused this runner, another process took over, or someone stopped it.
+    const final = Object.values<number>(RunnerCloseCode).includes(code)
     // Reset only once Studio called connect(), so a socket that opens and closes again backs off.
     if (connected) attempt = 0
-    const delayMs = Math.random() * Math.min(1_000 * 2 ** Math.min(attempt++, 16), maxRetryDelay)
-    await emit(hooks, 'studio:reconnecting', { delayMs })
-    await delay(delayMs, undefined, { signal }).catch(() => {})
+    const retryDelayMs = final ? undefined : Math.round(Math.random() * Math.min(1_000 * 2 ** Math.min(attempt++, 16), maxRetryDelay))
+    events.emit(eventName.studioDisconnected, { code, reason, retryDelayMs })
+    assertAccepted({ code, reason, studioUrl })
+    if (retryDelayMs === undefined) return
+
+    await delay(retryDelayMs, undefined, { signal }).catch(() => {})
   }
+}
+
+// Starts `serve` and hands its events to the host, which end when it does.
+function openConnection(serve: (events: RunnerEvents) => Promise<void>): RunnerConnection {
+  const events = createRunnerEvents()
+  const closed = serve(events).finally(() => events.close())
+  // A host can read `events` to the end before it awaits `closed`.
+  closed.catch(() => {})
+
+  return { events: events.stream, closed }
+}
+
+/**
+ * The connection loop with a swappable transport. {@link connectRunner} passes a real WebSocket.
+ */
+export function runConnection({ options, openRpc }: Omit<ConnectionOptions, 'events'>): RunnerConnection {
+  return openConnection((events) => keepConnected({ options, events, openRpc }))
 }
 
 /**
  * Connects this project to Kubb Studio and serves its commands until `signal` aborts. Reconnects
- * with jittered backoff, and resolves when another process of the runner takes over or someone stops it from Studio. Rejects with
- * {@link InvalidRunnerTokenError} so the host can pair again, or {@link IncompatibleRunnerError}.
+ * with jittered backoff. `closed` resolves when another process of the runner takes over or someone stops it from Studio,
+ * and rejects with {@link InvalidRunnerTokenError} so the host can pair again, or {@link IncompatibleRunnerError}.
  *
  * @example
  * ```ts
- * const hooks = new Hookable<KubbHooks>()
- * hooks.hook('studio:connected', ({ runner }) => console.log(`Connected as ${runner.slug}`))
- *
- * await connectRunner({ token, configPath: 'kubb.config.ts', loadConfigs, version: '1.0.0', hooks, signal })
+ * const runner = connectRunner({ token, configPath: 'kubb.config.ts', loadConfigs, version: '1.0.0', signal })
+ * for await (const event of runner.events) {
+ *   if (event.type === eventName.studioConnected) console.log(`Connected as ${event.data.runner.slug}`)
+ * }
+ * await runner.closed
  * ```
  */
-export function connectRunner(options: ConnectRunnerOptions): Promise<void> {
+export function connectRunner(options: ConnectRunnerOptions): RunnerConnection {
   return runConnection({ options, openRpc: createWebSocketRpc })
 }
 
@@ -740,23 +705,26 @@ export function connectRunner(options: ConnectRunnerOptions): Promise<void> {
  * Serves this project's runner commands to one peer over `transport` until it closes or `signal` aborts, with no
  * pairing, token, heartbeat or reconnect. The peer calls `connect()` first, as Studio does.
  */
-export async function serveRunner({ transport, signal, ...options }: ServeRunnerOptions): Promise<void> {
+export function serveRunner(options: ServeRunnerOptions): RunnerConnection {
+  return openConnection((events) => servePeer({ options, events }))
+}
+
+async function servePeer({ options: { transport, signal, ...options }, events }: { options: ServeRunnerOptions; events: RunnerEvents }): Promise<void> {
   if (signal?.aborted) return
   const root = options.root ?? process.cwd()
-  const hooks = options.hooks ?? new Hookable<KubbHooks>()
   const session: Session = { connected: Promise.withResolvers(), closed: false }
   // Nothing here waits for the handshake, so its rejection when the peer leaves first is expected.
   session.connected.promise.catch(() => {})
   const runner = new Runner({
     session,
+    events,
     options: {
       ...options,
       root,
-      hooks,
+      hooks: options.hooks ?? new Hookable<KubbHooks>(),
       runnerType: options.runnerType ?? 'user',
       configFile: path.resolve(root, options.configPath),
       permissions: { ...NO_PERMISSIONS, ...options.permissions },
-      debug: options.debug ?? false,
     },
   })
   const peer = new RpcSession(transport, runner).getRemoteMain()
@@ -768,5 +736,5 @@ export async function serveRunner({ transport, signal, ...options }: ServeRunner
 
   await closed.promise
   signal?.removeEventListener('abort', stop)
-  await endSession({ session, hooks })
+  await endSession({ session, events })
 }

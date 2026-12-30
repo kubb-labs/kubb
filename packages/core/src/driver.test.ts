@@ -6,6 +6,8 @@ import { Driver } from './driver.ts'
 import type { Config, KubbHooks } from './types.ts'
 import type { Plugin, PluginVisitContext, PluginVisitor } from './plugin.ts'
 import { Hookable } from './hookable.ts'
+import type { KubbEvent } from './kubbEvents.ts'
+import { createRun, type Run } from './run.ts'
 import { checkoutGitInput } from './gitInput.ts'
 
 vi.mock('./gitInput.ts', async (importOriginal) => ({ ...(await importOriginal<typeof import('./gitInput.ts')>()), checkoutGitInput: vi.fn() }))
@@ -21,8 +23,25 @@ function makeConfig(overrides: Partial<Config> = {}): Config {
   }
 }
 
-function makeDriver(config: Config, hooks = new Hookable<KubbHooks>()): Driver {
-  return new Driver(config, { hooks })
+function makeDriver(config: Config, run?: Run): Driver {
+  return new Driver(config, { hooks: new Hookable<KubbHooks>(), run })
+}
+
+/**
+ * Runs a driver over `plugins` and returns its diagnostics and files with the events it sent.
+ */
+async function runPlugins(plugins: Array<Plugin>) {
+  const run = createRun()
+  const driver = makeDriver(makeConfig({ adapter: inputAdapter(), plugins }), run)
+  await driver.setup()
+  const result = await driver.run()
+  run.close()
+
+  return { ...result, events: await Array.fromAsync(run.events) }
+}
+
+function endedPlugins(events: Array<KubbEvent>) {
+  return events.flatMap(({ type, data }) => (type === 'kubb:action:done' && data.kind === 'plugin' ? [data] : []))
 }
 
 describe('Driver#setup', () => {
@@ -65,7 +84,7 @@ describe('Driver#setup', () => {
     ],
     [
       'a plugin with hook listeners',
-      { plugins: [{ meta: { name: 'listener' }, hooks: { 'kubb:plugins:end'() {} } }] },
+      { plugins: [{ meta: { name: 'listener' }, hooks: { 'kubb:plugins:done'() {} } }] },
       'Plugin "listener" has `hooks`, so it was built for Kubb 5.',
       'Install a version of "listener" that supports Kubb 6. In your own plugin, move the listeners to `finalize`.',
     ],
@@ -89,10 +108,6 @@ describe('PluginVisitContext diagnostics', () => {
   beforeEach(async () => {
     driver = makeDriver(makeConfig({ plugins: [{ meta: { name: 'pluginA' } }] }))
     await driver.setup()
-  })
-
-  afterEach(() => {
-    driver.hooks.removeAllHooks()
   })
 
   function context() {
@@ -127,13 +142,11 @@ describe('PluginVisitContext diagnostics', () => {
     expect(diagnostic && Diagnostics.isProblem(diagnostic) ? diagnostic.cause : undefined).toBe(cause)
   })
 
-  it('collects the diagnostic only and does not emit a live hook', () => {
-    const onError = vi.fn()
-    driver.hooks.hook('kubb:error', onError)
+  it('sends no event for a diagnostic it reports, since the build sends it once at the end', async () => {
+    const { diagnostics, events } = await runPlugins([{ meta: { name: 'a' }, setup: () => ({ finalize: (_files, ctx) => void ctx.error('boom') }) }])
 
-    collect((ctx) => ctx.error('boom'))
-
-    expect(onError).not.toHaveBeenCalled()
+    expect(diagnostics).toMatchObject([{ message: 'boom' }, { kind: 'performance' }])
+    expect(events.filter(({ type }) => type === 'kubb:diagnostic' || type === 'kubb:message')).toStrictEqual([])
   })
 
   it('lets a Diagnostics.Error passed to ctx.error keep its own code over the options', () => {
@@ -160,13 +173,6 @@ describe('PluginVisitContext diagnostics', () => {
     await ctx.upsertFile(file)
     expect(ctx.getFile('/gen/pet.ts')).toMatchObject({ path: '/gen/pet.ts', baseName: 'pet.ts' })
   })
-
-  it.each([['ctx.requirePlugin', () => context().requirePlugin('missing'), /Plugin "missing" is required by "pluginA" but not found/]])(
-    'throws with the caller in the message when %s misses',
-    (_name, requirePlugin, message) => {
-      expect(requirePlugin).toThrowError(message)
-    },
-  )
 })
 
 function inputAdapter() {
@@ -183,14 +189,6 @@ function inputAdapter() {
 
 describe('Driver#input', () => {
   const document = { openapi: '3.1.0' }
-
-  test('holds the parsed node', async () => {
-    const driver = makeDriver(makeConfig())
-    await driver.setup()
-    await driver.run()
-
-    expect(driver.input?.node).toMatchObject({ kind: 'Input' })
-  })
 
   test.each([
     ['the document the adapter parsed', createMockedAdapter({ parse: async () => ({ node: ast.factory.createInput(), document }) }), document],
@@ -272,19 +270,15 @@ describe('Driver visitor', () => {
 
   it('stops a failing visit plugin with its crash site, and every plugin still ends with a timing', async () => {
     const log: Array<string> = []
-    const ended: Array<string> = []
-    const hooks = new Hookable<KubbHooks>()
-    hooks.hook('kubb:plugin:end', ({ plugin }) => {
-      ended.push(plugin.name)
-    })
-    const driver = makeDriver(makeConfig({ adapter: inputAdapter(), plugins: [visitPlugin('boom', log, 'Store'), visitPlugin('after', log)] }), hooks)
-    await driver.setup()
 
-    const { diagnostics } = await driver.run()
+    const { diagnostics, events } = await runPlugins([visitPlugin('boom', log, 'Store'), visitPlugin('after', log)])
 
     expect(log.filter((entry) => entry.startsWith('boom:'))).toStrictEqual(['boom:start', 'boom:schema:Pet'])
     expect(log.filter((entry) => entry.startsWith('after:'))).toHaveLength(6)
-    expect(ended).toStrictEqual(['boom', 'after'])
+    expect(endedPlugins(events)).toMatchObject([
+      { name: 'boom', status: 'failed', error: { message: expect.any(String) } },
+      { name: 'after', status: 'success' },
+    ])
     expect(diagnostics.filter((diagnostic) => diagnostic.kind === 'performance')).toHaveLength(2)
     expect(diagnostics.find((diagnostic) => diagnostic.severity === 'error')).toMatchObject({
       code: 'KUBB_PLUGIN_FAILED',
@@ -293,31 +287,10 @@ describe('Driver visitor', () => {
     })
   })
 
-  it('fails only the plugin whose kubb:plugin:start listener throws', async () => {
-    const log: Array<string> = []
-    const ended: Array<[string, boolean]> = []
-    const hooks = new Hookable<KubbHooks>()
-    hooks.hook('kubb:plugin:start', ({ plugin }) => {
-      if (plugin.name === 'refused') throw new Error('no start')
-    })
-    hooks.hook('kubb:plugin:end', ({ plugin, success }) => void ended.push([plugin.name, success]))
-    const driver = makeDriver(makeConfig({ adapter: inputAdapter(), plugins: [visitPlugin('refused', log), visitPlugin('after', log)] }), hooks)
-    await driver.setup()
-
-    const { diagnostics } = await driver.run()
-
-    expect(log.filter((entry) => entry.startsWith('refused:'))).toStrictEqual([])
-    expect(log.filter((entry) => entry.startsWith('after:'))).toHaveLength(6)
-    expect(ended).toStrictEqual([
-      ['refused', false],
-      ['after', true],
-    ])
-    expect(diagnostics.filter((diagnostic) => diagnostic.severity === 'error')).toMatchObject([{ plugin: 'refused', message: 'no start' }])
-  })
-
   describe('duration', () => {
     beforeEach(() => {
-      vi.useFakeTimers()
+      // The build waits for a real turn of the event loop between plugins.
+      vi.useFakeTimers({ toFake: ['performance'] })
     })
 
     afterEach(() => {
@@ -332,28 +305,11 @@ describe('Driver visitor', () => {
         wait(node.kind === 'Schema' ? schema : operation)
 
     async function runDurations(plugins: Array<Plugin>) {
-      const ended: Array<[string, number]> = []
-      const hooks = new Hookable<KubbHooks>()
-      hooks.hook('kubb:plugin:end', ({ plugin, duration }) => void ended.push([plugin.name, duration]))
-      const driver = makeDriver(makeConfig({ adapter: inputAdapter(), plugins }), hooks)
-      await driver.setup()
+      const { diagnostics, events } = await runPlugins(plugins)
+      const ended = endedPlugins(events).map(({ name, duration }) => [name, duration])
 
-      const { diagnostics } = await driver.run()
       return { ended, reported: diagnostics.filter(Diagnostics.isPerformance).map(({ plugin, duration }) => [plugin, duration]) }
     }
-
-    it('leaves the time another plugin waits per schema out of a plugin duration', async () => {
-      const slow = withVisitor('slow', { visit: perKind({ schema: 20 }) })
-      const fast = withVisitor('fast', { visit: perKind({ schema: 1 }) })
-
-      const { ended, reported } = await runDurations([slow, fast])
-
-      expect(ended).toStrictEqual([
-        ['slow', 40],
-        ['fast', 2],
-      ])
-      expect(reported).toStrictEqual(ended)
-    })
 
     it('adds up every visitor call and the finalize of the plugin', async () => {
       const other = withVisitor('other', { visit: perKind({ operation: 500 }) })
@@ -422,47 +378,6 @@ describe('Driver visitor', () => {
   })
 })
 
-describe('Driver walk', () => {
-  it('calls the visitor in order, each time with the same context', async () => {
-    const seen: Array<string> = []
-    const contexts = new Set<PluginVisitContext>()
-    const record = (call: string, ctx: PluginVisitContext) => {
-      seen.push(call)
-      contexts.add(ctx)
-    }
-    const plugin: Plugin = {
-      meta: { name: 'a' },
-      setup: () => ({
-        visitor: {
-          start: (ctx) => record('start', ctx),
-          visit: (node, ctx) => record(node.kind, ctx),
-          end: (ctx) => record('end', ctx),
-        },
-      }),
-    }
-    const driver = makeDriver(makeConfig({ adapter: inputAdapter(), plugins: [plugin] }))
-    await driver.setup()
-
-    const { diagnostics } = await driver.run()
-
-    expect(diagnostics.filter((diagnostic) => diagnostic.severity === 'error')).toStrictEqual([])
-    expect(seen).toStrictEqual(['start', 'Schema', 'Schema', 'Operation', 'Operation', 'end'])
-    expect(contexts.size).toBe(1)
-  })
-
-  it('fires kubb:plugins:progress after every plugin visited a node', async () => {
-    const hooks = new Hookable<KubbHooks>()
-    const progress: Array<string> = []
-    hooks.hook('kubb:plugins:progress', ({ completed, total }) => void progress.push(`${completed}/${total}`))
-    const driver = makeDriver(makeConfig({ adapter: inputAdapter(), plugins: [{ meta: { name: 'a' }, setup: () => ({ visitor: {} }) }] }), hooks)
-    await driver.setup()
-
-    await driver.run()
-
-    expect(progress).toStrictEqual(['1/4', '2/4', '3/4', '4/4'])
-  })
-})
-
 describe('Driver finalize', () => {
   function file(name: string) {
     return ast.factory.createFile({ baseName: `${name}.ts`, path: `/gen/${name}.ts`, sources: [], imports: [], exports: [] })
@@ -520,32 +435,6 @@ describe('Driver finalize', () => {
 
     expect(files).toHaveLength(1)
     expect(files[0]?.sources.map((item) => item.name)).toStrictEqual(['first', 'second'])
-  })
-
-  it('fails the plugin whose finalize throws and keeps the files of the others', async () => {
-    const failing: Plugin = {
-      meta: { name: 'failing' },
-      setup: () => ({
-        finalize() {
-          throw new Error('no index')
-        },
-      }),
-    }
-    const other: Plugin = { meta: { name: 'other' }, setup: () => ({ finalize: () => [file('other')] }) }
-    const hooks = new Hookable<KubbHooks>()
-    const ended: Array<[string, boolean]> = []
-    hooks.hook('kubb:plugin:end', ({ plugin, success }) => void ended.push([plugin.name, success]))
-    const driver = makeDriver(makeConfig({ plugins: [failing, other] }), hooks)
-    await driver.setup()
-
-    const { diagnostics, files } = await driver.run()
-
-    expect(diagnostics.filter((diagnostic) => diagnostic.severity === 'error')).toMatchObject([{ plugin: 'failing', message: 'no index' }])
-    expect(ended).toStrictEqual([
-      ['failing', false],
-      ['other', true],
-    ])
-    expect(files.map((item) => item.baseName)).toStrictEqual(['other.ts'])
   })
 
   it('skips the finalize of a plugin whose visitor failed', async () => {

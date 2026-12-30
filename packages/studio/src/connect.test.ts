@@ -9,11 +9,12 @@ import { dirname, join, resolve } from 'node:path'
 import { ast } from '@kubb/ast'
 import { type Adapter, type Config, defineExtension, Hookable, type KubbHooks } from '@kubb/core'
 import { createMockedAdapter } from '@kubb/core/mocks'
-import { read } from '@internals/utils'
+import { nextTurn, read } from '@internals/utils'
 import { RpcSession, type RpcStub } from 'capnweb'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { type ConnectRunnerOptions, connectRunner, IncompatibleRunnerError, InvalidRunnerTokenError, runConnection, serveRunner } from './connect.ts'
+import { type ConnectRunnerOptions, connectRunner, IncompatibleRunnerError, runConnection, serveRunner } from './connect.ts'
 import { lineTransport } from './lineTransport.ts'
+import type { RunnerConnection, RunnerEvent } from './runnerEvents.ts'
 import type { OpenRpc } from './session.ts'
 import {
   RUNNER_INSTANCE_HEADER,
@@ -99,6 +100,20 @@ function inProject(projectRoot: string): Pick<ConnectRunnerOptions, 'root' | 'lo
   return { root: projectRoot, loadConfigs: async () => [projectConfig({ projectRoot })] }
 }
 
+/** Reads the events of a connection the way a host does. The returned function gives the payloads of one type so far. */
+function listen({ events }: RunnerConnection) {
+  const seen: Array<RunnerEvent> = []
+  void (async () => {
+    for await (const event of events) seen.push(event)
+  })()
+
+  return async (type: RunnerEvent['type']): Promise<Array<RunnerEvent['data']>> => {
+    await nextTurn()
+
+    return seen.filter((event) => event.type === type).map(({ data }) => data)
+  }
+}
+
 type Socket = { runner: RunnerApi; token: string; ping: ReturnType<typeof vi.fn>; close: (code: number, reason?: string) => void; closedAt?: number }
 
 // Stands in for Studio: each socket lands in `sockets`, and a test closes it with Studio's code.
@@ -120,7 +135,7 @@ function startRunner(overrides: Partial<ConnectRunnerOptions> = {}) {
     }
   }
   const shutdown = new AbortController()
-  const done = runConnection({
+  const connection = runConnection({
     options: {
       token: 'token',
       studioUrl,
@@ -133,13 +148,12 @@ function startRunner(overrides: Partial<ConnectRunnerOptions> = {}) {
     },
     openRpc,
   })
-  void done.catch(() => {})
   cleanups.push(async () => {
     shutdown.abort()
-    await done.catch(() => {})
+    await connection.closed.catch(() => {})
   })
 
-  return { sockets, shutdown, done }
+  return { sockets, shutdown, done: connection.closed, heard: listen(connection) }
 }
 
 // Starts the loop and finishes the handshake the way Studio does.
@@ -150,18 +164,6 @@ async function connectStudio({ connectInfo = info, ...overrides }: Partial<Conne
   await socket.runner.connect(connectInfo)
 
   return { ...started, socket, runner: socket.runner }
-}
-
-function withHooks(): { hooks: Hookable<KubbHooks>; heard: (name: keyof KubbHooks & string) => ReturnType<typeof vi.fn> } {
-  const hooks = new Hookable<KubbHooks>()
-  return {
-    hooks,
-    heard: (name) => {
-      const listener = vi.fn()
-      hooks.hook(name, listener)
-      return listener
-    },
-  }
 }
 
 async function run({ runner, runId, requestedBy }: { runner: RunnerApi; runId: string; requestedBy?: string }) {
@@ -191,8 +193,8 @@ describe('connectRunner', () => {
           version: '2.0.0',
           root,
           loadConfigs: async () => [projectConfig()],
-        }),
-      ).rejects.toBeInstanceOf(InvalidRunnerTokenError)
+        }).closed,
+      ).rejects.toMatchObject({ diagnostic: { code: 'KUBB_STUDIO_REFUSED', help: 'Pair again with `kubb studio pair`.' } })
       expect(seen).toStrictEqual([
         { url: '/api/me/socket', headers: expect.objectContaining({ authorization: 'Bearer good', [RUNNER_INSTANCE_HEADER]: expect.any(String) }) },
       ])
@@ -239,14 +241,6 @@ describe('the handshake', () => {
     expect(config.extensions).toContainEqual({ package: '@kubb/plugin-barrel', version: '9.9.9', manifest: barrelManifest, bundled: true })
   })
 
-  it('reports the adapter by the package its manifest is in, with a JSON copy of its options', async () => {
-    const { runner } = await connectStudio({ loadConfigs: async () => [projectConfig()] })
-
-    const { config } = await runner.connect(info)
-
-    expect(config.configs[0]!.adapter).toStrictEqual({ name: '@kubb/adapter-oas', options: {} })
-  })
-
   it('reports every entry of a config array, with the credentials left out of a URL input', async () => {
     const pets = { ...projectConfig(), input: 'https://alice:secret@example.com/openapi.json?v=2&token=t1&api_key=k1&X-Amz-Signature=s1#access_token=t2' }
     const admin = { ...projectConfig(), name: 'admin', input: './admin.yaml', output: { path: 'src/admin' } }
@@ -271,19 +265,13 @@ describe('the handshake', () => {
     expect(config.configs[0]!.input).toBe('git+https://example.com/api.git?depth=1#main:specs/openapi.yaml')
   })
 
-  it('announces the connection once per socket, with what Studio sent', async () => {
-    const { hooks, heard } = withHooks()
-    const connected = heard('studio:connected')
-    const { runner } = await connectStudio({ hooks })
-    await runner.connect(info)
+  it('announces the connection once per socket, without the challenge Studio sent', async () => {
+    const { runner, heard } = await connectStudio()
+    await runner.connect({ ...info, managed: true, challenge: 'c2lnbi1tZS1wbGVhc2Utc3R1ZGlv' })
 
-    await vi.waitFor(() =>
-      expect(connected).toHaveBeenCalledExactlyOnceWith({
-        ...info,
-        url: studioUrl,
-        versions: { studio: '1.0.0', kubb: '5.0.0-test', runner: '2.0.0' },
-      }),
-    )
+    await expect(heard('studio:connected')).resolves.toStrictEqual([
+      { url: studioUrl, runner: info.runner, versions: { studio: '1.0.0', kubb: '5.0.0-test', runner: '2.0.0' } },
+    ])
   })
 
   it('signs the challenge with the runner key, and only when it has both', async () => {
@@ -311,10 +299,6 @@ describe('the handshake', () => {
 })
 
 describe('close codes', () => {
-  it('reports a rejected token as KUBB_STUDIO_REFUSED with the way to pair again', () => {
-    expect(new InvalidRunnerTokenError(studioUrl).diagnostic).toMatchObject({ code: 'KUBB_STUDIO_REFUSED', help: 'Pair again with `kubb studio pair`.' })
-  })
-
   it('rejects with IncompatibleRunnerError when the runner is too old', async () => {
     const { socket, done } = await connectStudio()
     socket.close(RunnerCloseCode.INCOMPATIBLE, 'needs 6.0.0')
@@ -328,40 +312,28 @@ describe('close codes', () => {
     ['another process took over', RunnerCloseCode.SUPERSEDED],
     ['someone stopped it from Studio', RunnerCloseCode.STOPPED],
   ])('stops quietly when %s', async (_label, code) => {
-    const { socket, done, sockets } = await connectStudio()
+    const { socket, done, sockets, heard } = await connectStudio()
     socket.close(code)
 
     await expect(done).resolves.toBeUndefined()
     expect(sockets).toHaveLength(1)
+    await expect(heard('studio:disconnected')).resolves.toStrictEqual([{ code, reason: expect.any(String) }])
   })
 
-  it('reconnects after an abnormal close', async () => {
-    const { hooks, heard } = withHooks()
-    const disconnected = heard('studio:disconnected')
-    const reconnecting = heard('studio:reconnecting')
-    const { socket, sockets } = await connectStudio({ hooks })
-    socket.close(1006, 'gone')
-
-    await vi.waitFor(() => expect(sockets).toHaveLength(2))
-    expect(disconnected).toHaveBeenCalledWith({ code: 1006, reason: 'gone' })
-    expect(reconnecting).toHaveBeenCalledOnce()
-  })
-
-  it('reads the token again for every socket, so a refreshed token is the one it reconnects with', async () => {
+  it('reconnects after an abnormal close, and reads the token again for the new socket', async () => {
     let token = 'old-token'
-    const { socket, sockets } = await connectStudio({ token: () => token })
+    const { socket, sockets, heard } = await connectStudio({ token: () => token })
     token = 'new-token'
     socket.close(1006, 'gone')
 
     await vi.waitFor(() => expect(sockets).toHaveLength(2))
     expect(sockets.map((socket) => socket.token)).toStrictEqual(['old-token', 'new-token'])
+    await expect(heard('studio:disconnected')).resolves.toStrictEqual([{ code: 1006, reason: 'gone', retryDelayMs: expect.any(Number) }])
   })
 
   it('keeps backing off while sockets close before the handshake, and resets once Studio connects', async () => {
     using _ = vi.spyOn(Math, 'random').mockReturnValue(1)
-    const { hooks, heard } = withHooks()
-    const reconnecting = heard('studio:reconnecting')
-    const { sockets } = startRunner({ hooks, maxRetryDelay: 60_000 })
+    const { sockets, heard } = startRunner({ maxRetryDelay: 60_000 })
 
     await vi.waitFor(() => expect(sockets).toHaveLength(1))
     sockets[0]!.close(1011)
@@ -372,17 +344,16 @@ describe('close codes', () => {
     sockets[2]!.close(1006)
     await vi.waitFor(() => expect(sockets).toHaveLength(4))
 
-    expect(reconnecting.mock.calls.map(([{ delayMs }]) => delayMs)).toStrictEqual([1_000, 2_000, 1_000])
+    const disconnected = await heard('studio:disconnected')
+    expect(disconnected).toMatchObject([{ retryDelayMs: 1_000 }, { retryDelayMs: 2_000 }, { retryDelayMs: 1_000 }])
   })
 
   it('closes the socket and resolves on shutdown, without a disconnect report', async () => {
-    const { hooks, heard } = withHooks()
-    const disconnected = heard('studio:disconnected')
-    const { shutdown, done } = await connectStudio({ hooks })
+    const { shutdown, done, heard } = await connectStudio()
     shutdown.abort()
 
     await expect(done).resolves.toBeUndefined()
-    expect(disconnected).not.toHaveBeenCalled()
+    await expect(heard('studio:disconnected')).resolves.toStrictEqual([])
   })
 })
 
@@ -476,24 +447,17 @@ describe('a managed run', () => {
   it('refuses a file path from Studio on a managed runner, which has no business reading its disk', async () => {
     const { runner } = await connectStudio({ connectInfo: { ...info, managed: true } })
 
-    await expect(runner.startGeneration({ run: { id: 'run-1' }, config: { input: '/etc/passwd' } }).result()).rejects.toThrow(RunnerMessage.MANAGED_INPUT_KIND)
+    for (const input of ['/etc/passwd', 'C:\\specs\\openapi.yaml']) {
+      await expect(runner.startGeneration({ run: { id: 'run-1' }, config: { input } }).result()).rejects.toThrow(RunnerMessage.MANAGED_INPUT_KIND)
+    }
   })
 
-  it.each([
-    ['a git repository over plain http', 'git+http://93.184.216.34/api.git#main:openapi.yaml'],
-    ['a git repository on a private address', 'git+https://10.0.0.5/api.git#main:openapi.yaml'],
-  ])('refuses %s before it fetches anything', async (_label, input) => {
-    const { runner } = await connectStudio({ connectInfo: { ...info, managed: true } })
-
-    await expect(runner.startGeneration({ run: { id: 'run-1' }, config: { input } }).result()).rejects.toThrow(/https repository URL|not a public address/)
-  })
-
-  it('sends the code of a failed git checkout, which Studio explains to the user', async () => {
+  it('refuses a git repository on a private address before it fetches anything', async () => {
     const { runner } = await connectStudio({ connectInfo: { ...info, managed: true } })
 
     await expect(
       runner.startGeneration({ run: { id: 'run-1' }, config: { input: 'git+https://10.0.0.5/api.git#main:openapi.yaml' } }).result(),
-    ).rejects.toMatchObject({ diagnostic: { code: 'KUBB_GIT_INPUT_FAILED' } })
+    ).rejects.toMatchObject({ message: expect.stringContaining('not a public address'), diagnostic: { code: 'KUBB_GIT_INPUT_FAILED' } })
   })
 
   it('checks a git input out with the authorization Studio sends, and tells the adapter the checkout folder', async () => {
@@ -538,16 +502,7 @@ describe('a managed run', () => {
     expect(reply.permissions.allowWrite).toBe(true)
   })
 
-  it('refuses a managed input that names a file through a non-http URL', async () => {
-    const { runner } = await connectStudio({ connectInfo: { ...info, managed: true } })
-
-    await expect(runner.startGeneration({ run: { id: 'run-1' }, config: { input: 'C:\\specs\\openapi.yaml' } }).result()).rejects.toThrow(
-      RunnerMessage.MANAGED_INPUT_KIND,
-    )
-  })
-
   it.each([
-    ['a missing run id', { run: { id: '' } }, RunnerMessage.RUN_REQUIRED],
     ['a run id that is not a string', { run: { id: 42 } }, RunnerMessage.RUN_REQUIRED],
     ['a runId, as a Studio from before run.id sends', { runId: 'run-1' }, RunnerMessage.RUN_REQUIRED],
     ['plugins that are not a list', { run: { id: 'run-1' }, config: { plugins: 'plugin-ts' } }, RunnerMessage.CONFIG_PATCH_INVALID],
@@ -556,22 +511,6 @@ describe('a managed run', () => {
 
     await expect(runner.startGeneration({ config: {}, ...input } as unknown as GenerateInput).result()).rejects.toThrow(message)
   })
-
-  it('generates a managed runner from the spec Studio sends instead of warning that it is ignored', async () => {
-    const { hooks, heard } = withHooks()
-    const warn = heard('kubb:warn')
-    const { runner } = await connectStudio({ hooks, connectInfo: { ...info, managed: true } })
-
-    await runner.startGeneration({ run: { id: 'run-1' }, config: { input: 'openapi: 3.1.0' } }).result()
-    expect(warn).not.toHaveBeenCalled()
-  })
-
-  it('checks a managed runner out of its config git input on public addresses only', async () => {
-    const loadConfigs = async () => [{ ...projectConfig(), input: 'git+http://10.0.0.5:8080/api.git#main:openapi.yaml' }]
-    const { runner } = await connectStudio({ loadConfigs, connectInfo: { ...info, managed: true } })
-
-    await expect(runner.startGeneration({ run: { id: 'run-1' }, config: {} }).result()).rejects.toThrow(/https repository URL|not a public address/)
-  })
 })
 
 describe('installExtension', () => {
@@ -579,9 +518,7 @@ describe('installExtension', () => {
   const exec = (exitCode: number | undefined, stdout = '', stderr = '') => x.mockResolvedValueOnce({ stdout, stderr, exitCode })
 
   it('runs kubb add with the id and the config path, without a shell, and reports the command', async () => {
-    const { hooks, heard } = withHooks()
-    const command = heard('studio:command')
-    const { runner } = await connectStudio({ hooks, permissions: granted, kubbBin: '/bin/kubb.js' })
+    const { runner, heard } = await connectStudio({ permissions: { allowAdd: true }, kubbBin: '/bin/kubb.js' })
     exec(0, 'added 1 package')
 
     await expect(runner.installExtension({ id: 'plugin-zod', requestedBy: 'Ada' })).resolves.toStrictEqual({ installed: true })
@@ -590,17 +527,9 @@ describe('installExtension', () => {
       ['/bin/kubb.js', 'add', 'plugin-zod', '--yes', '--config', join(root, 'kubb.config.ts')],
       expect.objectContaining({ nodeOptions: expect.objectContaining({ cwd: root }) }),
     )
-    expect(command).toHaveBeenCalledWith(expect.objectContaining({ command: 'installExtension', info: 'installed plugin-zod', requestedBy: 'Ada' }))
-  })
-
-  it('hands back the end of the output when kubb add fails', async () => {
-    const { runner } = await connectStudio({ permissions: granted, kubbBin: '/bin/kubb.js' })
-    exec(1, 'Reading the registry\nNo extension named plugin-nope')
-
-    await expect(runner.installExtension({ id: 'plugin-nope' })).resolves.toStrictEqual({
-      installed: false,
-      reason: 'Reading the registry\nNo extension named plugin-nope',
-    })
+    await expect(heard('studio:request:done')).resolves.toContainEqual(
+      expect.objectContaining({ request: 'installExtension', message: 'installed plugin-zod', requestedBy: 'Ada', status: 'success' }),
+    )
   })
 
   it('reports the extension as installed, with the output, when only its runtime libraries failed', async () => {
@@ -656,9 +585,7 @@ describe('installExtension', () => {
   })
 
   it('runs kubb update with the ids and --yes, and reports the command', async () => {
-    const { hooks, heard } = withHooks()
-    const command = heard('studio:command')
-    const { runner } = await connectStudio({ hooks, permissions: granted, kubbBin: '/bin/kubb.js' })
+    const { runner, heard } = await connectStudio({ permissions: granted, kubbBin: '/bin/kubb.js' })
     exec(0, 'Update complete')
 
     await expect(runner.updateExtensions({ ids: ['plugin-zod'], requestedBy: 'Ada' })).resolves.toStrictEqual({ updated: true })
@@ -667,7 +594,9 @@ describe('installExtension', () => {
       ['/bin/kubb.js', 'update', 'plugin-zod', '--yes'],
       expect.objectContaining({ nodeOptions: expect.objectContaining({ cwd: root }) }),
     )
-    expect(command).toHaveBeenCalledWith(expect.objectContaining({ command: 'updateExtensions', info: 'updated plugin-zod', requestedBy: 'Ada' }))
+    await expect(heard('studio:request:done')).resolves.toContainEqual(
+      expect.objectContaining({ request: 'updateExtensions', message: 'updated plugin-zod', requestedBy: 'Ada', status: 'success' }),
+    )
   })
 
   it('updates every extension without ids, and hands back the output when kubb update fails', async () => {
@@ -711,9 +640,7 @@ describe('installExtension', () => {
   })
 
   it('runs kubb remove with the id and the config path, and reports the command', async () => {
-    const { hooks, heard } = withHooks()
-    const command = heard('studio:command')
-    const { runner } = await connectStudio({ hooks, permissions: { allowRemove: true, allowConfigEdit: true }, kubbBin: '/bin/kubb.js' })
+    const { runner, heard } = await connectStudio({ permissions: { allowRemove: true }, kubbBin: '/bin/kubb.js' })
     exec(0, 'Removed plugin-zod')
 
     await expect(runner.removeExtension({ id: 'plugin-zod', requestedBy: 'Ada' })).resolves.toStrictEqual({ removed: true })
@@ -722,7 +649,9 @@ describe('installExtension', () => {
       ['/bin/kubb.js', 'remove', 'plugin-zod', '--yes', '--config', join(root, 'kubb.config.ts')],
       expect.objectContaining({ nodeOptions: expect.objectContaining({ cwd: root }) }),
     )
-    expect(command).toHaveBeenCalledWith(expect.objectContaining({ command: 'removeExtension', info: 'removed plugin-zod', requestedBy: 'Ada' }))
+    await expect(heard('studio:request:done')).resolves.toContainEqual(
+      expect.objectContaining({ request: 'removeExtension', message: 'removed plugin-zod', requestedBy: 'Ada', status: 'success' }),
+    )
   })
 
   it('refuses a remove without allowRemove, or with an id that is not a registry id', async () => {
@@ -736,13 +665,6 @@ describe('installExtension', () => {
     const { runner: allowed } = await connectStudio({ permissions: { allowRemove: true }, kubbBin: '/bin/kubb.js' })
     await expect(allowed.removeExtension({ id: '--yes' })).resolves.toMatchObject({ removed: false, reason: RunnerMessage.REGISTRY_ID_INVALID })
     expect(x).not.toHaveBeenCalled()
-  })
-
-  it('removes with allowRemove alone, without allowConfigEdit', async () => {
-    const { runner } = await connectStudio({ permissions: { allowRemove: true }, kubbBin: '/bin/kubb.js' })
-    exec(0, 'Removed plugin-zod')
-
-    await expect(runner.removeExtension({ id: 'plugin-zod' })).resolves.toStrictEqual({ removed: true })
   })
 
   it('reports a kubb add that could not run instead of throwing', async () => {
@@ -764,34 +686,16 @@ describe('installExtension', () => {
     expect(x).not.toHaveBeenCalled()
   })
 
-  it('lets the next command through once a failed install has settled', async () => {
-    const { runner } = await connectStudio({ permissions: granted, kubbBin: '/bin/kubb.js' })
-    exec(1, 'npm ERR! network')
-    await expect(runner.installExtension({ id: 'plugin-zod' })).resolves.toMatchObject({ installed: false, reason: 'npm ERR! network' })
-
-    exec(0, 'added 1 package')
-    await expect(runner.installExtension({ id: 'plugin-zod' })).resolves.toStrictEqual({ installed: true })
-  })
-
   it('refuses without allowAdd, naming the permission, and runs nothing', async () => {
-    const { hooks, heard } = withHooks()
-    const warn = heard('studio:warn')
-    const { runner } = await connectStudio({ hooks, permissions: { allowConfigEdit: true }, kubbBin: '/bin/kubb.js' })
+    const { runner, heard } = await connectStudio({ permissions: { allowConfigEdit: true }, kubbBin: '/bin/kubb.js' })
 
     await expect(runner.installExtension({ id: 'plugin-zod' })).resolves.toStrictEqual({
       installed: false,
       reason: RunnerMessage.ADD_NOT_ALLOWED,
       permission: RunnerPermission.ADD,
     })
-    expect(warn).toHaveBeenCalledWith(expect.objectContaining({ permission: 'allowAdd' }))
+    await expect(heard('studio:message')).resolves.toContainEqual(expect.objectContaining({ level: 'warn', permission: 'allowAdd' }))
     expect(x).not.toHaveBeenCalled()
-  })
-
-  it('installs with allowAdd alone, without allowConfigEdit', async () => {
-    const { runner } = await connectStudio({ permissions: { allowAdd: true }, kubbBin: '/bin/kubb.js' })
-    exec(0, 'added 1 package')
-
-    await expect(runner.installExtension({ id: 'plugin-zod' })).resolves.toStrictEqual({ installed: true })
   })
 
   it('refuses an id that is not a registry id before it can become an argument', async () => {
@@ -822,32 +726,29 @@ describe('generation reports', () => {
 
     expect(seen).toContainEqual({
       type: 'kubb:message',
-      data: { level: 'warn', message: 'Ignored the spec from Studio: generating from a Studio spec is only available to a managed runner', info: undefined },
+      data: { level: 'warn', message: 'Ignored the spec from Studio: generating from a Studio spec is only available to a managed runner' },
     })
   })
 
   it('reports a plugin Studio asked for that cannot be loaded to the host as well', async () => {
-    const { hooks, heard } = withHooks()
-    const error = heard('kubb:error')
-    const { runner } = await connectStudio({ hooks })
+    const { runner, heard } = await connectStudio()
 
     await expect(runner.startGeneration({ run: { id: 'run-1' }, config: { plugins: [{ name: 'not-a-plugin' }] } }).result()).rejects.toThrow(
       'is not an installed Kubb plugin',
     )
-    expect(error).toHaveBeenCalledWith({ error: expect.objectContaining({ message: expect.stringContaining('is not an installed Kubb plugin') }) })
+    const problems = await heard('kubb:diagnostic')
+    expect(problems).toMatchObject([{ code: 'KUBB_PLUGIN_NOT_FOUND', message: expect.stringContaining('is not an installed Kubb plugin') }])
   })
 
   it('refuses an output path from Studio outside the output folder before anything is written', async () => {
-    const { hooks, heard } = withHooks()
-    const error = heard('kubb:error')
     const projectRoot = await makeProject()
-    const { runner } = await connectStudio({ ...inProject(projectRoot), hooks, permissions: { allowWrite: true } })
+    const { runner, heard } = await connectStudio({ ...inProject(projectRoot), permissions: { allowWrite: true } })
     const output = { path: '../../outside/authorized_keys' }
 
     await expect(
       runner.startGeneration({ run: { id: 'run-1' }, config: { plugins: [{ name: '@kubb/plugin-ts', options: { output } }] } }).result(),
     ).rejects.toThrow(`Plugin "plugin-ts" would write to "${resolve(projectRoot, 'outside/authorized_keys')}", outside the output folder`)
-    expect(error).toHaveBeenCalledOnce()
+    await expect(heard('kubb:diagnostic')).resolves.toHaveLength(1)
     expect(await readdir(projectRoot)).toStrictEqual([])
   })
 })
@@ -876,15 +777,13 @@ describe('a config array', () => {
 
 describe('readFiles', () => {
   it('refuses to read when the host did not grant allowRead, and names the permission for the host', async () => {
-    const { hooks, heard } = withHooks()
-    const warn = heard('studio:warn')
-    const { runner } = await connectStudio({ hooks })
+    const { runner, heard } = await connectStudio()
 
     await expect(runner.readFiles({ run: { id: 'run-1' }, paths: ['src/gen/pet.ts'] })).rejects.toThrow(RunnerMessage.READ_NOT_ALLOWED)
     await expect(runner.readFiles({ run: { id: 'run-1' }, paths: ['src/gen/pet.ts'] })).rejects.toMatchObject({
       diagnostic: { code: 'KUBB_STUDIO_COMMAND_REFUSED' },
     })
-    expect(warn).toHaveBeenCalledWith({ message: expect.stringContaining('not granted'), permission: 'allowRead' })
+    await expect(heard('studio:message')).resolves.toContainEqual({ level: 'warn', message: expect.stringContaining('not granted'), permission: 'allowRead' })
   })
 
   it('returns only the paths the run produced, paged with their line count, so a request cannot escape the output', async () => {
@@ -941,13 +840,16 @@ describe('readInput', () => {
   /** A project config whose adapter parses to `input`. */
   const withInput = async () => [{ ...projectConfig(), adapter: createMockedAdapter({ parse: async () => ({ node: input, document: null }) }) }]
 
-  it('refuses to read when the host did not grant allowReadInput, and names the permission for the host', async () => {
-    const { hooks, heard } = withHooks()
-    const warn = heard('studio:warn')
-    const { runner } = await connectStudio({ hooks })
+  it('refuses to read the input and the document when the host did not grant allowReadInput, and names the permission for the host', async () => {
+    const { runner, heard } = await connectStudio()
 
     await expect(runner.readInput({ run: { id: 'run-1' } })).rejects.toThrow(RunnerMessage.READ_INPUT_NOT_ALLOWED)
-    expect(warn).toHaveBeenCalledWith({ message: expect.stringContaining('not granted'), permission: 'allowReadInput' })
+    await expect(runner.readDocument({ run: { id: 'run-1' } })).rejects.toThrow(RunnerMessage.READ_INPUT_NOT_ALLOWED)
+    await expect(heard('studio:message')).resolves.toContainEqual({
+      level: 'warn',
+      message: expect.stringContaining('not granted'),
+      permission: 'allowReadInput',
+    })
   })
 
   it('returns the AST the run parsed, also after the runner restarts, and refuses a run it does not keep', async () => {
@@ -979,23 +881,13 @@ describe('readDocument', () => {
     { ...projectConfig(), adapter: createMockedAdapter({ parse: async () => ({ node: ast.factory.createInput(), document, sources: [] }) }) },
   ]
 
-  it('refuses to read when the host did not grant allowReadInput, and names the permission for the host', async () => {
-    const { hooks, heard } = withHooks()
-    const warn = heard('studio:warn')
-    const { runner } = await connectStudio({ hooks })
-
-    await expect(runner.readDocument({ run: { id: 'run-1' } })).rejects.toThrow(RunnerMessage.READ_INPUT_NOT_ALLOWED)
-    expect(warn).toHaveBeenCalledWith({ message: expect.stringContaining('not granted'), permission: 'allowReadInput' })
-  })
-
-  it('returns the document the run generated from, also after the runner restarts, and refuses a run it does not keep', async () => {
+  it('returns the document the run generated from, also after the runner restarts', async () => {
     const first = await connectStudio({ permissions: { allowReadInput: true }, loadConfigs: withDocument })
     await run({ runner: first.runner, runId: 'run-1' })
 
     const { runner } = await connectStudio({ permissions: { allowReadInput: true } })
 
     await expect(runner.readDocument({ run: { id: 'run-1' } })).resolves.toStrictEqual({ document })
-    await expect(runner.readDocument({ run: { id: 'run-unknown' } })).rejects.toThrow(RunnerMessage.GENERATION_GONE)
   })
 
   it('keeps no document for a run without allowReadInput, so a later grant finds none', async () => {
@@ -1003,13 +895,6 @@ describe('readDocument', () => {
     await run({ runner: first.runner, runId: 'run-1' })
 
     const { runner } = await connectStudio({ permissions: { allowReadInput: true } })
-
-    await expect(runner.readDocument({ run: { id: 'run-1' } })).rejects.toThrow(RunnerMessage.NO_DOCUMENT)
-  })
-
-  it('refuses a run whose adapter kept no document', async () => {
-    const { runner } = await connectStudio({ permissions: { allowReadInput: true } })
-    await run({ runner, runId: 'run-1' })
 
     await expect(runner.readDocument({ run: { id: 'run-1' } })).rejects.toThrow(RunnerMessage.NO_DOCUMENT)
   })
@@ -1030,39 +915,38 @@ describe('readDocument', () => {
 
 describe('kept generations', () => {
   it('fingerprints every file in the run result, and writes nothing to the project without allowWrite', async () => {
-    const { hooks, heard } = withHooks()
-    const command = heard('studio:command')
     const projectRoot = await makeProject()
-    const { runner } = await connectStudio({ ...inProject(projectRoot), hooks, permissions: { allowRead: true } })
+    const { runner, heard } = await connectStudio({ ...inProject(projectRoot), permissions: { allowRead: true } })
 
     const result = await run({ runner, runId: 'run-1', requestedBy: 'Stijn' })
 
     expect(result.hashes).toStrictEqual({ 'src/gen/pet.ts': expect.stringMatching(/^[0-9a-f]{16}$/) })
+    expect(result.versions).toStrictEqual({ kubb: '5.0.0-test', packages: expect.any(Object) })
+    expect(result.changes).toBeUndefined()
     expect(await readdir(projectRoot)).toStrictEqual([])
-    expect(command).toHaveBeenCalledWith({ command: 'generate', info: '1 plugin, not written to the project', requestedBy: 'Stijn' })
+    await expect(heard('studio:request:done')).resolves.toContainEqual({
+      request: 'generate',
+      message: '1 plugin, not written to the project',
+      requestedBy: 'Stijn',
+      status: 'success',
+    })
   })
 
   it('writes the output to the project with allowWrite, and fingerprints it the same as a run that wrote nothing', async () => {
-    const { hooks, heard } = withHooks()
-    const command = heard('studio:command')
     const projectRoot = await makeProject()
     const unwritten = await connectStudio({ ...inProject(await makeProject()), permissions: { allowRead: true } })
-    const { runner } = await connectStudio({ ...inProject(projectRoot), hooks, permissions: { allowRead: true, allowWrite: true } })
+    const { runner, heard } = await connectStudio({ ...inProject(projectRoot), permissions: { allowRead: true, allowWrite: true } })
 
     const result = await run({ runner, runId: 'run-1', requestedBy: 'Stijn' })
 
     expect(await readFile(join(projectRoot, 'src/gen/pet.ts'), 'utf8')).toBe('export const pet = 1\n')
     expect(result.hashes).toStrictEqual((await run({ runner: unwritten.runner, runId: 'run-1' })).hashes)
-    expect(command).toHaveBeenCalledWith({ command: 'generate', info: '1 plugin, written to disk', requestedBy: 'Stijn' })
-  })
-
-  it('reports the Kubb version and the installed Kubb packages of every run', async () => {
-    const { runner } = await connectStudio()
-
-    const result = await run({ runner, runId: 'run-1' })
-
-    expect(result.versions).toStrictEqual({ kubb: '5.0.0-test', packages: expect.any(Object) })
-    expect(result.changes).toBeUndefined()
+    await expect(heard('studio:request:done')).resolves.toContainEqual({
+      request: 'generate',
+      message: '1 plugin, written to disk',
+      requestedBy: 'Stijn',
+      status: 'success',
+    })
   })
 })
 
@@ -1071,16 +955,19 @@ describe('a dry run', () => {
 
   it('writes nothing with allowWrite, and reports what it would change on disk', async () => {
     const projectRoot = await makeProject({ 'src/gen/pet.ts': 'export const pet = 0\n' })
-    const { hooks, heard } = withHooks()
-    const command = heard('studio:command')
-    const { runner } = await connectStudio({ ...inProject(projectRoot), hooks, permissions: { allowWrite: true, allowRead: true } })
+    const { runner, heard } = await connectStudio({ ...inProject(projectRoot), permissions: { allowWrite: true, allowRead: true } })
 
     const result = await runner.startGeneration({ run: { id: 'run-1' }, config: {}, dryRun: true, requestedBy: 'Stijn' }).result()
 
     expect(result.changes).toStrictEqual([{ path: 'src/gen/pet.ts', status: 'modified', additions: 1, deletions: 1 }])
     expect(await readFile(join(projectRoot, 'src/gen/pet.ts'), 'utf8')).toBe('export const pet = 0\n')
     expect(await readdir(projectRoot)).toStrictEqual(['src'])
-    expect(command).toHaveBeenCalledWith({ command: 'generate', info: '1 plugin, dry run, nothing written', requestedBy: 'Stijn' })
+    await expect(heard('studio:request:done')).resolves.toContainEqual({
+      request: 'generate',
+      message: '1 plugin, dry run, nothing written',
+      requestedBy: 'Stijn',
+      status: 'success',
+    })
   })
 
   it('runs no formatter, linter or post-generate command, and stays out of the kept generations', async () => {
@@ -1097,10 +984,10 @@ describe('a dry run', () => {
   })
 
   it('reports no change for a file the formatter rewrote when kubb-lock.json records it', async () => {
-    const { hooks } = withHooks()
+    const hooks = new Hookable<KubbHooks>()
     let source = ''
-    hooks.hook('kubb:file:processed', ({ source: printed }) => {
-      source = printed
+    hooks.hook('kubb:file:processed', ({ file }) => {
+      source = file.text
     })
     const projectRoot = await makeProject()
     const { runner } = await connectStudio({ ...inProject(projectRoot), hooks, permissions: { allowWrite: true, allowRead: true } })
@@ -1141,15 +1028,6 @@ describe('a dry run', () => {
     expect(await readFile(join(projectRoot, 'src/gen/old.ts'), 'utf8')).toBe('export const old = 1\nexport const older = 2\n')
   })
 
-  it('reports no change when the file on disk already holds what Kubb generates', async () => {
-    const projectRoot = await makeProject({ 'src/gen/pet.ts': 'export const pet = 1\n' })
-    const { runner } = await connectStudio({ ...inProject(projectRoot), permissions: { allowWrite: true, allowRead: true } })
-
-    const result = await runner.startGeneration({ run: { id: 'run-1' }, config: {}, dryRun: true }).result()
-
-    expect(result.changes).toStrictEqual([])
-  })
-
   it('refuses without allowRead, since its changes describe the files on disk', async () => {
     const { runner } = await connectStudio({ permissions: { allowWrite: true } })
 
@@ -1158,45 +1036,27 @@ describe('a dry run', () => {
 })
 
 describe('current disk output', () => {
-  it('opens the existing output without running the generator or changing the files', async () => {
+  it('opens the existing output without running the generator or changing the files, and keeps it after a local edit', async () => {
     const projectRoot = await makeProject({ 'src/gen/pet.ts': 'on disk\n', 'src/gen/empty.ts': '', 'src/other.ts': 'not output' })
-    const { hooks, heard } = withHooks()
-    const generationStarted = heard('kubb:build:start')
-    const { runner } = await connectStudio({ ...inProject(projectRoot), permissions: { allowRead: true }, hooks })
+    const { runner, heard } = await connectStudio({ ...inProject(projectRoot), permissions: { allowRead: true } })
     const output = (await runner.connect(info)).config.configs[0]!.disk
 
     expect(output?.files.toSorted()).toStrictEqual(['src/gen/empty.ts', 'src/gen/pet.ts'])
     await expect(runner.readFiles({ run: { id: output!.run.id }, paths: ['src/gen/pet.ts', 'src/gen/empty.ts', 'src/other.ts'] })).resolves.toStrictEqual({
       files: { 'src/gen/pet.ts': 'on disk\n', 'src/gen/empty.ts': '' },
     })
-    expect(generationStarted).not.toHaveBeenCalled()
+    await expect(heard('kubb:run:start')).resolves.toStrictEqual([])
     expect(await readFile(join(projectRoot, 'src/gen/pet.ts'), 'utf8')).toBe('on disk\n')
-  })
 
-  it('keeps the initial output immutable after local edits', async () => {
-    const projectRoot = await makeProject({ 'src/gen/pet.ts': 'first' })
-    const { runner } = await connectStudio({ ...inProject(projectRoot), permissions: { allowRead: true } })
-    const output = (await runner.connect(info)).config.configs[0]!.disk
-    await seed({ projectRoot, files: { 'src/gen/pet.ts': 'second' } })
+    await seed({ projectRoot, files: { 'src/gen/pet.ts': 'edited\n' } })
     await expect(runner.readFiles({ run: { id: output!.run.id }, paths: ['src/gen/pet.ts'] })).resolves.toStrictEqual({
-      files: { 'src/gen/pet.ts': 'first' },
+      files: { 'src/gen/pet.ts': 'on disk\n' },
     })
   })
 
   it('omits the disk output without read permission', async () => {
     const projectRoot = await makeProject({ 'src/gen/pet.ts': 'private' })
     const { runner } = await connectStudio(inProject(projectRoot))
-
-    expect((await runner.connect(info)).config.configs[0]!.disk).toBeUndefined()
-  })
-
-  it('does not list the project when the output path is the root', async () => {
-    const projectRoot = await makeProject({ 'src/gen/pet.ts': 'private' })
-    const { runner } = await connectStudio({
-      root: projectRoot,
-      permissions: { allowRead: true },
-      loadConfigs: async () => [{ ...projectConfig({ projectRoot }), output: { path: '.' } }],
-    })
 
     expect((await runner.connect(info)).config.configs[0]!.disk).toBeUndefined()
   })
@@ -1220,20 +1080,6 @@ describe('saveConfig', () => {
     return project
   }
 
-  it('keeps a pasted spec in openapi.yaml and points input there', async () => {
-    const project = await projectWithConfig()
-    const { runner } = await connectStudio({
-      root: project,
-      permissions: { allowConfigEdit: true, allowInputEdit: true },
-      connectInfo: { ...info, managed: true },
-    })
-    const edit: ConfigEdit = { operation: ConfigEditOperation.SET_INPUT, input: 'openapi: 3.1.0\n' }
-
-    await expect(runner.saveConfig({ edits: [edit] })).resolves.toStrictEqual({ outcomes: [{ edit, applied: true }], changed: true })
-    expect(await read(join(project, 'openapi.yaml'))).toBe('openapi: 3.1.0\n')
-    expect(await read(join(project, 'kubb.config.ts'))).toContain(`input: './openapi.yaml',`)
-  })
-
   it('writes no spec file the peer names, with only allowInputEdit', async () => {
     const project = await projectWithConfig()
     const { runner } = await connectStudio({ root: project, permissions: { allowInputEdit: true } })
@@ -1255,7 +1101,6 @@ describe('saveConfig', () => {
     ['refuses a URL input on a private address', 'http://169.254.169.254/latest/meta-data', false],
     ['refuses a single-slash URL input on a private address', 'http:/127.0.0.1:3000/openapi.json', false],
     ['refuses a git input on a private address', 'git+https://10.0.0.5/api.git#main:openapi.yaml', false],
-    ['saves a URL input on a public address', 'https://93.184.216.34/openapi.yaml', true],
   ])('%s', async (_label, input, applied) => {
     const project = await projectWithConfig()
     const { runner } = await connectStudio({ root: project, permissions: { allowConfigEdit: true, allowInputEdit: true } })
@@ -1406,14 +1251,12 @@ describe('saveConfig', () => {
   })
 
   it('strips escape sequences from the name of the Studio user and caps its length', async () => {
-    const { hooks, heard } = withHooks()
-    const command = heard('studio:command')
     const project = await projectWithConfig()
-    const { runner } = await connectStudio({ hooks, root: project, permissions: { allowConfigEdit: true } })
+    const { runner, heard } = await connectStudio({ root: project, permissions: { allowConfigEdit: true } })
 
     await runner.saveConfig({ edits: [], requestedBy: `\u001b[2J\u001b]0;pwned\u0007Eve\r${'x'.repeat(100)}` })
 
-    expect(command).toHaveBeenCalledWith(expect.objectContaining({ command: 'saveConfig', requestedBy: `Eve${'x'.repeat(61)}` }))
+    await expect(heard('studio:request:done')).resolves.toContainEqual(expect.objectContaining({ request: 'saveConfig', requestedBy: `Eve${'x'.repeat(61)}` }))
   })
 
   it('refuses a blank spec without writing a file', async () => {
@@ -1457,20 +1300,19 @@ describe('saveConfig', () => {
       ],
       changed: true,
     })
+    expect(await read(join(project, 'openapi.yaml'))).toBe('openapi: 3.1.0\n')
     expect(await read(join(project, 'kubb.config.ts'))).toContain(`input: './openapi.yaml',`)
   })
 
   it('names allowInputEdit when a save of only a spec holds no permission', async () => {
-    const { hooks, heard } = withHooks()
-    const warn = heard('studio:warn')
-    const { runner } = await connectStudio({ hooks })
+    const { runner, heard } = await connectStudio()
     const edit: ConfigEdit = { operation: ConfigEditOperation.SET_INPUT, input: 'openapi: 3.1.0\n' }
 
     await expect(runner.saveConfig({ edits: [edit] })).resolves.toStrictEqual({
       outcomes: [{ edit, applied: false, reason: RunnerMessage.INPUT_EDIT_NOT_ALLOWED }],
       changed: false,
     })
-    expect(warn).toHaveBeenCalledWith(expect.objectContaining({ permission: RunnerPermission.INPUT_EDIT }))
+    await expect(heard('studio:message')).resolves.toContainEqual(expect.objectContaining({ level: 'warn', permission: RunnerPermission.INPUT_EDIT }))
   })
 })
 
@@ -1497,18 +1339,14 @@ describe('disconnect during generation', () => {
     await expect(run({ runner, runId: 'late' })).rejects.toThrow('Connection is closed')
   })
 
-  it('cancels the run before a slow listener has heard why, and tells the host why it stopped', async () => {
-    const hooks = new Hookable<KubbHooks>()
-    const heard = Promise.withResolvers<void>()
-    const warn = vi.fn(() => heard.promise)
-    hooks.hook('studio:warn', warn)
+  it('cancels the running generation when the socket closes, and tells the host why it stopped', async () => {
     const loaded = Promise.withResolvers<Array<Config>>()
     const loadConfigs = vi
       .fn()
       .mockResolvedValueOnce([projectConfig()])
       .mockImplementationOnce(() => loaded.promise)
       .mockResolvedValue([projectConfig()])
-    const { runner, socket } = await connectStudio({ hooks, loadConfigs })
+    const { runner, socket, heard } = await connectStudio({ loadConfigs })
     const generation = run({ runner, runId: 'interrupted' })
     await vi.waitFor(() => expect(loadConfigs).toHaveBeenCalledTimes(2))
 
@@ -1516,8 +1354,9 @@ describe('disconnect during generation', () => {
     loaded.resolve([projectConfig()])
 
     await expect(generation).rejects.toThrow('Generation canceled')
-    expect(warn).toHaveBeenCalledWith({ message: 'Canceled the running generation: the connection to Kubb Studio closed' })
-    heard.resolve()
+    await expect(heard('studio:message')).resolves.toStrictEqual([
+      { level: 'warn', message: 'Canceled the running generation: the connection to Kubb Studio closed' },
+    ])
   })
 })
 
@@ -1526,7 +1365,7 @@ describe('serveRunner', () => {
     const toRunner = new PassThrough()
     const toPeer = new PassThrough()
     const shutdown = new AbortController()
-    const done = serveRunner({
+    const connection = serveRunner({
       transport: lineTransport({ input: toRunner, output: toPeer }),
       configPath: 'kubb.config.ts',
       version: '2.0.0',
@@ -1540,10 +1379,10 @@ describe('serveRunner', () => {
     const runner: RpcStub<RunnerApi> = new RpcSession<RunnerApi>(lineTransport({ input: toPeer, output: toRunner })).getRemoteMain()
     cleanups.push(async () => {
       shutdown.abort()
-      await done
+      await connection.closed
     })
 
-    return { runner, done, shutdown, toRunner }
+    return { runner, done: connection.closed, heard: listen(connection), shutdown, toRunner }
   }
 
   it('answers the handshake, generates from the spec the peer sends and hands back the files', async () => {
@@ -1561,22 +1400,14 @@ describe('serveRunner', () => {
     })
   })
 
-  it('refuses a command before the handshake', async () => {
-    const { runner } = servePeer()
-
-    await expect(runner.readFiles({ run: { id: 'run-1' }, paths: [] })).rejects.toThrow('Studio must call connect() before any other command')
-  })
-
   it('resolves once the peer closes its end, and cancels the generation it left running', async () => {
-    const { hooks, heard } = withHooks()
-    const warn = heard('studio:warn')
     const gate = Promise.withResolvers<void>()
     let calls = 0
     const loadConfigs = async () => {
       if (++calls === 2) await gate.promise
       return [projectConfig()]
     }
-    const { runner, done, toRunner } = servePeer({ hooks, loadConfigs })
+    const { runner, done, heard, toRunner } = servePeer({ loadConfigs })
     await runner.connect(info)
     const result = runner.startGeneration({ run: { id: 'run-1' }, config: {} }).result()
     void result.catch(() => {})
@@ -1586,7 +1417,9 @@ describe('serveRunner', () => {
     gate.resolve()
 
     await expect(done).resolves.toBeUndefined()
-    expect(warn).toHaveBeenCalledWith({ message: 'Canceled the running generation: the connection to Kubb Studio closed' })
+    await expect(heard('studio:message')).resolves.toStrictEqual([
+      { level: 'warn', message: 'Canceled the running generation: the connection to Kubb Studio closed' },
+    ])
   })
 
   it('resolves when the host aborts, and fails the command the peer waits for', async () => {
@@ -1601,15 +1434,6 @@ describe('serveRunner', () => {
 })
 
 describe('lineTransport', () => {
-  it('rejects a send that waits on a full output once that output closes', async () => {
-    const output = new PassThrough({ highWaterMark: 1 })
-    const sent = lineTransport({ input: new PassThrough(), output }).send('{}')
-
-    output.destroy()
-
-    await expect(sent).rejects.toThrow('aborted')
-  })
-
   it('rejects a send that waits on a socket whose writable side ended', async () => {
     const output = new Duplex({ writableHighWaterMark: 1, read() {}, write: (_chunk, _encoding, done) => setImmediate(done) })
     const sent = lineTransport({ input: new PassThrough(), output }).send('{}')

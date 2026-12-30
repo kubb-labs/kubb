@@ -12,12 +12,12 @@ export async function readConfigFileView({
 }: {
   source: Promise<string>
   configFile: string
-  warn: (warning: { message: string }) => Promise<void>
+  warn: (warning: { message: string }) => void
 }): Promise<ConfigFileView | undefined> {
   try {
     return readConfig(await source)
   } catch (error) {
-    await warn({ message: `Could not read ${configFile}: ${getErrorMessage(error)}` })
+    warn({ message: `Could not read ${configFile}: ${getErrorMessage(error)}` })
     return undefined
   }
 }

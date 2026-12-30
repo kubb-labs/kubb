@@ -392,6 +392,9 @@ importers:
       '@kubb/ast':
         specifier: workspace:*
         version: link:../ast
+      '@kubb/studio':
+        specifier: workspace:*
+        version: link:../studio
 
   packages/cli:
     dependencies:

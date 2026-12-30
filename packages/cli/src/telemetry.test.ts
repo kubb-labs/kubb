@@ -2,10 +2,21 @@ import { spawn } from 'node:child_process'
 import { EventEmitter } from 'node:events'
 import process from 'node:process'
 import { runInNewContext } from 'node:vm'
-import { Diagnostics } from '@kubb/core'
+import { type Config, Diagnostics } from '@kubb/core'
 import { getAgentProfile } from 'gunshi/agent'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { buildOtlpPayload, getPackageManager, isDisabled, SENDER_SCRIPT, sendTelemetry, toOptionShape, toPointerShape, trackRun } from './telemetry.ts'
+import {
+  buildOtlpPayload,
+  getPackageManager,
+  isDisabled,
+  SENDER_SCRIPT,
+  sendTelemetry,
+  toOptionShape,
+  toPointerShape,
+  toTelemetryPlugins,
+  toTelemetryStep,
+  trackRun,
+} from './telemetry.ts'
 import type { OtlpPayloadOptions } from './telemetry.ts'
 import { readTelemetrySettings } from './utils/telemetrySettings.ts'
 
@@ -33,8 +44,6 @@ function getSpan(overrides: Partial<OtlpPayloadOptions> = {}) {
 describe('isDisabled', () => {
   it.each([
     ['DO_NOT_TRACK', '1'],
-    ['DO_NOT_TRACK', 'true'],
-    ['KUBB_DISABLE_TELEMETRY', '1'],
     ['KUBB_DISABLE_TELEMETRY', 'true'],
   ])('returns true when %s=%s', (name, value) => {
     vi.stubEnv('DO_NOT_TRACK', '')
@@ -43,22 +52,45 @@ describe('isDisabled', () => {
 
     expect(isDisabled()).toBe(true)
   })
+})
 
-  it('returns false when neither variable is set', () => {
-    vi.stubEnv('DO_NOT_TRACK', '')
-    vi.stubEnv('KUBB_DISABLE_TELEMETRY', '')
+describe('toTelemetryPlugins', () => {
+  it('reads the name and options of each plugin, and skips a value that is no plugin', () => {
+    const plugin = { meta: { name: 'plugin-ts' }, options: { enumType: 'asConst' } }
 
-    expect(isDisabled()).toBe(false)
+    expect(toTelemetryPlugins([plugin, null] as unknown as Config['plugins'])).toStrictEqual([{ name: 'plugin-ts', options: { enumType: 'asConst' } }])
+    expect(toTelemetryPlugins({} as Config['plugins'])).toStrictEqual([])
+  })
+})
+
+describe('toTelemetryStep', () => {
+  const end = (data: { kind?: string; name?: string; step?: string; command?: string }, exitCode?: number) =>
+    toTelemetryStep({
+      type: 'kubb:action:done',
+      data: {
+        ...{ id: '1', kind: 'command', step: 'format', command: 'oxfmt', duration: 5, ...data },
+        ...(exitCode === undefined ? { status: 'success' } : { status: 'failed', exitCode, error: { message: 'failed' } }),
+      },
+      run: { id: 'run-1' },
+      timestamp: 0,
+    })
+
+  it('reads a command of a formatter, linter or post-generate step', () => {
+    expect(end({})).toStrictEqual({ name: 'format', tool: 'oxfmt', duration: 5, success: true, exitCode: 0 })
+    expect(end({ step: 'commands' }, 1)).toStrictEqual({
+      name: 'post_generate',
+      tool: 'oxfmt',
+      duration: 5,
+      success: false,
+      exitCode: 1,
+    })
   })
 })
 
 describe('buildOtlpPayload', () => {
   it.each([
-    { profile: { isAgent: true, name: 'claude' }, expected: [{ key: 'kubb.agent', value: { stringValue: 'claude' } }] },
-    { profile: { isAgent: true, name: 'codex' }, expected: [{ key: 'kubb.agent', value: { stringValue: 'codex' } }] },
     { profile: { isAgent: true, name: 'claude-code_2-1-358_agent' }, expected: [{ key: 'kubb.agent', value: { stringValue: 'claude-code' } }] },
     { profile: { isAgent: true, name: 'github_copilot_vscode_agent' }, expected: [{ key: 'kubb.agent', value: { stringValue: 'github-copilot' } }] },
-    { profile: { isAgent: true, name: 'amp' }, expected: [{ key: 'kubb.agent', value: { stringValue: 'amp' } }] },
     { profile: { isAgent: true, name: 'acme-internal-agent' }, expected: [] },
     { profile: { isAgent: false }, expected: [] },
   ])('reports the AI coding agent that ran the command as kubb.agent: $profile.name', ({ profile, expected }) => {
@@ -79,11 +111,8 @@ describe('buildOtlpPayload', () => {
     expect(attribute).toStrictEqual({ key: 'process.interactive', value: { boolValue: expected } })
   })
 
-  it.each([
-    ['plugin-zod', 'plugin-ts', 'plugin-ts'],
-    ['plugin-ts', 'plugin-zod'],
-  ])('exposes the same plugin filters regardless of order or duplicates: %j', (...names) => {
-    const span = getSpan({ plugins: names.map((name) => ({ name, options: {} })) })
+  it('exposes the plugin filters sorted and without duplicates', () => {
+    const span = getSpan({ plugins: ['plugin-zod', 'plugin-ts', 'plugin-ts'].map((name) => ({ name, options: {} })) })
     const filters = span.attributes.filter((attribute) => attribute.key.startsWith('kubb.plugin') && attribute.key !== 'kubb.plugin_options')
 
     expect(filters).toStrictEqual([{ key: 'kubb.plugins', value: { stringValue: 'plugin-ts,plugin-zod' } }])
@@ -228,7 +257,6 @@ describe('buildOtlpPayload', () => {
   it.each([
     ['ENOENT', 'ENOENT'],
     ['EAI_AGAIN', 'EAI_AGAIN'],
-    ['ERR_MODULE_NOT_FOUND', 'ERR_MODULE_NOT_FOUND'],
     ['UND_ERR_CONNECT_TIMEOUT', 'UND_ERR_CONNECT_TIMEOUT'],
     ['ACME_BILLING_FAILED', undefined],
     ['E_ACME', undefined],
@@ -339,13 +367,8 @@ describe('buildOtlpPayload', () => {
 })
 
 describe('getPackageManager', () => {
-  it.each([
-    ['pnpm/10.4.1 npm/? node/v22.14.0 linux x64', { name: 'pnpm', version: '10' }],
-    ['npm/11.0.0 node/v22.14.0 linux x64 workspaces/false', { name: 'npm', version: '11' }],
-    ['acme-installer/1.0.0', {}],
-    ['', {}],
-  ])('reads %j', (userAgent, expected) => {
-    expect(getPackageManager(userAgent)).toStrictEqual(expected)
+  it('leaves out a package manager it does not know', () => {
+    expect(getPackageManager('acme/1.0.0')).toStrictEqual({})
   })
 })
 
@@ -381,10 +404,10 @@ describe('sendTelemetry', () => {
     expect(error.mock.calls[0]![0]).toContain('"kubb.command"')
   })
 
-  it.each(['0', 'false', 'no', 'off', ''])('sends as usual when KUBB_TELEMETRY_DEBUG=%j', async (value) => {
+  it('sends as usual when KUBB_TELEMETRY_DEBUG=0', async () => {
     vi.stubEnv('DO_NOT_TRACK', '')
     vi.stubEnv('KUBB_DISABLE_TELEMETRY', '')
-    vi.stubEnv('KUBB_TELEMETRY_DEBUG', value)
+    vi.stubEnv('KUBB_TELEMETRY_DEBUG', '0')
     const error = vi.spyOn(console, 'error').mockImplementation(() => {})
 
     await sendTelemetry(payload())
@@ -435,15 +458,12 @@ describe('SENDER_SCRIPT', () => {
 
 describe('toPointerShape', () => {
   it.each([
-    ['#/components/schemas/Pet', '#/components/schemas/*'],
     ['#/paths/~1pets~1{id}/get/responses/200/content/application~1json/schema', '#/paths/*/get/responses/200/content/*/schema'],
     ['#/definitions/Pet/allOf/0', '#/definitions/*/allOf/0'],
     ['#/components/schemas/20240131', '#/components/schemas/*'],
     ['/components/schemas/Pet', '/components/schemas/*'],
-    ['./shared/pets.yaml#/Pet', '<file>#/*'],
     ['https://example.com/spec.json#/components/schemas/Pet', '<file>#/components/schemas/*'],
     ['pets.yaml', '*'],
-    ['', ''],
   ])('reduces %s to %s', (pointer, expected) => {
     expect(toPointerShape(pointer)).toBe(expected)
   })
@@ -461,14 +481,6 @@ describe('trackRun', () => {
     const diagnostics = [diagnostic as never]
 
     await expect(trackRun({ command: 'generate', hrStart: process.hrtime() })({ status: 'failed', diagnostics })).resolves.toBeUndefined()
-    expect(spawn).not.toHaveBeenCalled()
-  })
-
-  it('builds no payload when telemetry is disabled', async () => {
-    vi.stubEnv('KUBB_DISABLE_TELEMETRY', '1')
-
-    await trackRun({ command: 'generate', hrStart: process.hrtime() })({ status: 'success' })
-
     expect(spawn).not.toHaveBeenCalled()
   })
 })

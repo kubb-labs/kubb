@@ -93,8 +93,6 @@ export type ResolveBannerFile = {
   baseName: string
   /** `true` for `index.ts` re-export barrels. */
   isBarrel?: boolean
-  /** `true` for group `[dir]/[dir].ts` aggregation files. */
-  isAggregation?: boolean
 }
 
 /** Context passed to `resolver.default.banner` and `resolver.default.footer`. */

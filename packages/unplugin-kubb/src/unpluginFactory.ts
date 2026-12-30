@@ -1,6 +1,6 @@
 import path from 'node:path'
-import { type Diagnostic, Diagnostics, Hookable, Kubb, type KubbHooks, logLevel, type ProblemDiagnostic, printSummary, type UserConfig } from '@kubb/core'
-import { findConfigFile, loadConfigFile } from '@internals/shared'
+import { type Diagnostic, Diagnostics, eventName, Kubb, type KubbEvent, type ProblemDiagnostic, type UserConfig } from '@kubb/core'
+import { findConfigFile, loadConfigFile, logLevel, printSummary, toGenerationResult } from '@internals/shared'
 import { applyDefaults } from '@internals/shared/defaults'
 import type { UnpluginFactory } from 'unplugin'
 import { generateModule, resolveInput, selectConfig, toRealPath } from './generateModule.ts'
@@ -30,13 +30,14 @@ const toSpecFile = (id: string) => (id.startsWith('\0') && id.endsWith(jsonModul
  */
 export const unpluginFactory: UnpluginFactory<UnpluginKubbOptions | undefined, true> = (options, meta) => {
   const name = 'unplugin-kubb' as const
-  const hooks = new Hookable<KubbHooks>()
-  hooks.hook('kubb:generation:end', ({ config, diagnostics = [], filesCreated = 0, status = 'success', hrStart = process.hrtime() }) =>
-    printSummary({ config, diagnostics, filesCreated, status, hrStart }, { logLevel: logLevel.info }),
-  )
-
-  // The summary only lists a build's diagnostics, so a warning raised outside one, such as schemas the configs define differently, prints here.
-  hooks.hook('kubb:warn', ({ message, info }) => console.warn(`[${name}] ${[message, info].filter(Boolean).join(' ')}`))
+  const report = async (events: AsyncIterable<KubbEvent>) => {
+    for await (const event of events) {
+      const result = toGenerationResult(event)
+      if (result) printSummary(result, { logLevel: logLevel.info })
+      // The summary only lists a build's diagnostics, so a warning raised outside one, such as schemas the configs define differently, prints here.
+      if (event.type === eventName.message && event.data.level === 'warn') console.warn(`[${name}] ${event.data.message}`)
+    }
+  }
 
   // Throw: webpack, Rspack, esbuild, and Farm contexts have no `this.error`. Keep the problem's code,
   // help and location, so the bundler shows the same diagnostic.
@@ -67,9 +68,12 @@ export const unpluginFactory: UnpluginFactory<UnpluginKubbOptions | undefined, t
     const configs = (await loadConfigsOnce()).filter((config) => config.input).map(applyDefaults)
     // Every config builds, so a failing one does not hide the others' output or errors. The first failure fails the host build.
     let failed: Array<Diagnostic> | undefined
-    for await (const { success, diagnostics } of Kubb.generate(configs, { hooks })) {
+    const run = Kubb.generate(configs)
+    const reported = report(run.events).catch(console.error)
+    for await (const { success, diagnostics } of run) {
       if (!success) failed ??= diagnostics
     }
+    await reported
     if (!failed) return
 
     const failedCount = Diagnostics.failedPlugins(failed).length

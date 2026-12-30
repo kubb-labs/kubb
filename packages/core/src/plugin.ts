@@ -7,7 +7,7 @@ import type { FileManager } from './fileManager.ts'
 import type { ExtensionDependencies, ExtensionDependencyRecord, ExtensionFactory, ExtensionMeta, ExtensionNamed } from './extension.ts'
 import { Diagnostics } from './diagnostics.ts'
 import type { Memo } from './memo.ts'
-import type { Config, FilesContext } from './types.ts'
+import type { Config } from './types.ts'
 
 /** Reads key `K` from a registry interface, or `{}` when no package has augmented it. @internal */
 export type ExtractRegistryKey<T, K extends PropertyKey> = K extends keyof T ? T[K] : {}
@@ -27,8 +27,8 @@ export type ResolvePluginOptions<TName> = TName extends keyof Kubb.PluginRegistr
 /**
  * Document metadata extended with per-file context, passed to a `banner`/`footer` function.
  *
- * @example Skip a directive on re-export files
- * `banner: (meta) => (meta.isBarrel || meta.isAggregation) ? '' : "'use server'"`
+ * @example Skip a directive on barrels
+ * `banner: (meta) => meta.isBarrel ? '' : "'use server'"`
  */
 export type BannerMeta = InputMeta & {
   /**
@@ -43,10 +43,6 @@ export type BannerMeta = InputMeta & {
    * `true` for `index.ts` re-export barrels.
    */
   isBarrel: boolean
-  /**
-   * `true` for group `[dir]/[dir].ts` aggregation files.
-   */
-  isAggregation: boolean
 }
 
 /**
@@ -79,13 +75,13 @@ export type Output = {
    * Text prepended to every generated file. Useful for license headers,
    * lint disables, or `@ts-nocheck` directives.
    *
-   * A string is applied to every file (including barrel and aggregation re-export files).
+   * A string is applied to every file (including barrels).
    * Pass a function to compute the banner from the file's `BannerMeta` document metadata
-   * plus per-file context (`isBarrel`, `isAggregation`, `filePath`, `baseName`), so you can
+   * plus per-file context (`isBarrel`, `filePath`, `baseName`), so you can
    * skip the banner on specific files.
    *
-   * @example Add a directive to source files but not re-export files
-   * `banner: (meta) => (meta.isBarrel || meta.isAggregation) ? '' : "'use server'"`
+   * @example Add a directive to source files but not to barrels
+   * `banner: (meta) => meta.isBarrel ? '' : "'use server'"`
    */
   banner?: string | ((meta: BannerMeta) => string)
   /**
@@ -538,16 +534,4 @@ export type NormalizedPlugin<TOptions extends PluginType = PluginType> = Plugin<
    * The `finalize` its `setup` returned, kept for this build.
    */
   finalize?: PluginSetupResult['finalize']
-}
-
-export type KubbPluginStartContext = {
-  plugin: NormalizedPlugin
-}
-
-export type KubbPluginEndContext = FilesContext & {
-  plugin: NormalizedPlugin
-  duration: number
-  success: boolean
-  error?: Error
-  config: Config
 }

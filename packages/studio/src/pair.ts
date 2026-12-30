@@ -7,6 +7,7 @@ import { getRunnerPublicKey, getTokenRefreshPayload, signRunnerPayload } from '.
 import { InvalidRunnerTokenError } from './connect.ts'
 import { RunnerSignatureContext, type TokenRefreshProof } from './protocol.ts'
 import { defaultStudioUrl, secureUrl } from '@internals/shared'
+import './studioDiagnostics.ts'
 
 const DEVICE_CODE_PATH = '/api/device/code'
 const DEVICE_TOKEN_PATH = '/api/device/token'
