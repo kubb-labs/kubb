@@ -1,5 +1,317 @@
 # Changelog
 
+## v6.0.0-beta.2 — Dec 30, 2026
+
+### @kubb/adapter-oas
+
+#### Bug Fixes
+
+- Correct the JSDoc that editors show for `@kubb/kit`, `@kubb/core` and `defineConfig`. ([#5187](https://github.com/kubb-labs/kubb/pull/5187), [`437ecb8`](https://github.com/kubb-labs/kubb/commit/437ecb86285ee3e3c7e0ee8407d2a6280475ee31))
+  
+  - `ctx.from(...).resolver.name()` shows the real shape of `import`: `{ names: [{ name }], path }`.
+  - `code` no longer asks for a `root` on the imports of a file that a template returns.
+  - `group.name` says that `type: 'path'` passes the full URL path.
+- Run on every Node.js version from 24 on. Kubb stopped on Node.js 25, and on 24.0 to 24.10. ([#5188](https://github.com/kubb-labs/kubb/pull/5188), [`7bfe5c4`](https://github.com/kubb-labs/kubb/commit/7bfe5c49c250fa1608313403fa8dc19a5c369eab))
+  
+  ```diff [package.json]
+  - "engines": { "node": "^24.11.0 || >=26.0.0" }
+  + "engines": { "node": ">=24" }
+  ```
+
+### @kubb/ast
+
+#### Bug Fixes
+
+- Run on every Node.js version from 24 on. Kubb stopped on Node.js 25, and on 24.0 to 24.10. ([#5188](https://github.com/kubb-labs/kubb/pull/5188), [`7bfe5c4`](https://github.com/kubb-labs/kubb/commit/7bfe5c49c250fa1608313403fa8dc19a5c369eab))
+  
+  ```diff [package.json]
+  - "engines": { "node": "^24.11.0 || >=26.0.0" }
+  + "engines": { "node": ">=24" }
+  ```
+
+### @kubb/build
+
+#### Bug Fixes
+
+- Run on every Node.js version from 24 on. Kubb stopped on Node.js 25, and on 24.0 to 24.10. ([#5188](https://github.com/kubb-labs/kubb/pull/5188), [`7bfe5c4`](https://github.com/kubb-labs/kubb/commit/7bfe5c49c250fa1608313403fa8dc19a5c369eab))
+  
+  ```diff [package.json]
+  - "engines": { "node": "^24.11.0 || >=26.0.0" }
+  + "engines": { "node": ">=24" }
+  ```
+
+### @kubb/cli
+
+#### Features
+
+- Exit with code `3` when an extension is installed but one of its runtime libraries is not. ([#5181](https://github.com/kubb-labs/kubb/pull/5181), [`1090dc5`](https://github.com/kubb-labs/kubb/commit/1090dc578f48750d2eb614697bf6ef981289d86d))
+  
+  - `kubb add`, `kubb update`, and `kubb init` used code `1`, the same as for a failed install.
+
+#### Bug Fixes
+
+- Fix the lines through the mascot in the CLI banner in terminals with extra line spacing, such as Apple Terminal. The mascot keeps its size. ([#5186](https://github.com/kubb-labs/kubb/pull/5186), [`5e32fa7`](https://github.com/kubb-labs/kubb/commit/5e32fa760a8fe66b8fcd8d4db7e0a21800476f53))
+- Run on every Node.js version from 24 on. Kubb stopped on Node.js 25, and on 24.0 to 24.10. ([#5188](https://github.com/kubb-labs/kubb/pull/5188), [`7bfe5c4`](https://github.com/kubb-labs/kubb/commit/7bfe5c49c250fa1608313403fa8dc19a5c369eab))
+  
+  ```diff [package.json]
+  - "engines": { "node": "^24.11.0 || >=26.0.0" }
+  + "engines": { "node": ">=24" }
+  ```
+- Leave a folder without a `package.json` as it is when you run `kubb init --dry-run`. ([#5187](https://github.com/kubb-labs/kubb/pull/5187), [`437ecb8`](https://github.com/kubb-labs/kubb/commit/437ecb86285ee3e3c7e0ee8407d2a6280475ee31))
+- Exit with `130` on Ctrl+C while a spinner shows. ([#5187](https://github.com/kubb-labs/kubb/pull/5187), [`437ecb8`](https://github.com/kubb-labs/kubb/commit/437ecb86285ee3e3c7e0ee8407d2a6280475ee31))
+  
+  - A script no longer reads a canceled run as a finished one. Kubb exited with `0` before.
+- Send no string value of a plugin option in telemetry. Each one is now `"string"`. ([#5187](https://github.com/kubb-labs/kubb/pull/5187), [`437ecb8`](https://github.com/kubb-labs/kubb/commit/437ecb86285ee3e3c7e0ee8407d2a6280475ee31))
+  
+  - One-word values, such as `output.path: 'types'`, were sent as written, so a name you chose could leave your machine.
+- Drop "regenerate" from the `kubb update --help` description, since the command only installs. Run `kubb generate` after it. ([#5187](https://github.com/kubb-labs/kubb/pull/5187), [`437ecb8`](https://github.com/kubb-labs/kubb/commit/437ecb86285ee3e3c7e0ee8407d2a6280475ee31))
+- Print the right next step when `kubb validate` cannot start. ([#5187](https://github.com/kubb-labs/kubb/pull/5187), [`437ecb8`](https://github.com/kubb-labs/kubb/commit/437ecb86285ee3e3c7e0ee8407d2a6280475ee31))
+  
+  ```diff
+  - next: fix the spec, then run `kubb validate` again
+  + next: fix the config, then run `kubb validate` again
+  ```
+  
+  - Without `@kubb/adapter-oas`, it says to install that package.
+
+### @kubb/core
+
+#### Breaking Changes
+
+- Remove the update notice from the diagnostics. Only the CLI used it, and it still prints the notice. ([#5176](https://github.com/kubb-labs/kubb/pull/5176), [`4a77271`](https://github.com/kubb-labs/kubb/commit/4a77271bc33e09f81d1cb05ea12904ec0b401cfd))
+  
+  - Remove `Diagnostics.update()`, `Diagnostics.isUpdate()`, the `UpdateDiagnostic` type, and `KUBB_UPDATE_AVAILABLE`.
+  - To upgrade, delete the code that checks for them.
+
+#### Bug Fixes
+
+- Keep a file that exists when a template adds one at the same path with `ctx.addFile()`. ([#5187](https://github.com/kubb-labs/kubb/pull/5187), [`437ecb8`](https://github.com/kubb-labs/kubb/commit/437ecb86285ee3e3c7e0ee8407d2a6280475ee31))
+  
+  - The new file replaced it before, so code from an earlier plugin got lost.
+- Start no further command after a run is canceled between two `output.postGenerate` commands. ([#5188](https://github.com/kubb-labs/kubb/pull/5188), [`7bfe5c4`](https://github.com/kubb-labs/kubb/commit/7bfe5c49c250fa1608313403fa8dc19a5c369eab))
+  
+  - On Node.js 24.0 to 24.11 and 25, the next command still started, and was then stopped.
+- Print valid TypeScript for `<Function.Arrow export default>`. ([#5187](https://github.com/kubb-labs/kubb/pull/5187), [`437ecb8`](https://github.com/kubb-labs/kubb/commit/437ecb86285ee3e3c7e0ee8407d2a6280475ee31))
+  
+  ```diff
+  - export default const double = (n: number) => n * 2
+  + const double = (n: number) => n * 2
+  + export default double
+  ```
+- Match the `why:` line of five diagnostics to what raises them. ([#5187](https://github.com/kubb-labs/kubb/pull/5187), [`437ecb8`](https://github.com/kubb-labs/kubb/commit/437ecb86285ee3e3c7e0ee8407d2a6280475ee31))
+  
+  - `KUBB_CONFIG_FAILED` names a `--config` path that does not exist.
+  - `KUBB_INPUT_UNREACHABLE` names the extension registry. A `$ref` URL that fails reports `KUBB_REF_NOT_FOUND`.
+  - `KUBB_DEPRECATED`, `KUBB_MODULE_NOT_FOUND` and `KUBB_REGISTRY_FAILED` describe their real trigger.
+- Report `KUBB_GIT_INPUT_FAILED` when Kubb cannot create the temporary folder for a git `input`. ([#5187](https://github.com/kubb-labs/kubb/pull/5187), [`437ecb8`](https://github.com/kubb-labs/kubb/commit/437ecb86285ee3e3c7e0ee8407d2a6280475ee31))
+  
+  - Under `--permission`, the message names the folder and the missing `--allow-fs-write` flag. It was a `KUBB_UNKNOWN` before.
+- Correct the JSDoc that editors show for `@kubb/kit`, `@kubb/core` and `defineConfig`. ([#5187](https://github.com/kubb-labs/kubb/pull/5187), [`437ecb8`](https://github.com/kubb-labs/kubb/commit/437ecb86285ee3e3c7e0ee8407d2a6280475ee31))
+  
+  - `ctx.from(...).resolver.name()` shows the real shape of `import`: `{ names: [{ name }], path }`.
+  - `code` no longer asks for a `root` on the imports of a file that a template returns.
+  - `group.name` says that `type: 'path'` passes the full URL path.
+- Cover a package that is not installed in the `why:` line of `KUBB_MISSING_DEPENDENCY`. ([#5187](https://github.com/kubb-labs/kubb/pull/5187), [`437ecb8`](https://github.com/kubb-labs/kubb/commit/437ecb86285ee3e3c7e0ee8407d2a6280475ee31))
+  
+  - A missing `@kubb/build` or `@kubb/studio` blamed the `dependencies` of a plugin before.
+- Run on every Node.js version from 24 on. Kubb stopped on Node.js 25, and on 24.0 to 24.10. ([#5188](https://github.com/kubb-labs/kubb/pull/5188), [`7bfe5c4`](https://github.com/kubb-labs/kubb/commit/7bfe5c49c250fa1608313403fa8dc19a5c369eab))
+  
+  ```diff [package.json]
+  - "engines": { "node": "^24.11.0 || >=26.0.0" }
+  + "engines": { "node": ">=24" }
+  ```
+- Report `KUBB_POST_GENERATE_FAILED` when Node.js refuses to start an `output.postGenerate` command. ([#5187](https://github.com/kubb-labs/kubb/pull/5187), [`437ecb8`](https://github.com/kubb-labs/kubb/commit/437ecb86285ee3e3c7e0ee8407d2a6280475ee31))
+  
+  - Under `--permission`, the message names the missing `--allow-child-process` flag. It was a `KUBB_UNKNOWN` before.
+  - A refused formatter or linter reports `KUBB_FORMAT_FAILED` or `KUBB_LINT_FAILED`.
+- Stop with `KUBB_INVALID_CONFIG` for a config that still sets `security`, `parsers`, or `storage`, which Kubb 6 removed. ([#5187](https://github.com/kubb-labs/kubb/pull/5187), [`437ecb8`](https://github.com/kubb-labs/kubb/commit/437ecb86285ee3e3c7e0ee8407d2a6280475ee31))
+  
+  - Kubb ignored them before. Without `security`, it read files and hosts that Kubb 5 refused.
+  
+  ```diff
+  export default defineConfig({
+    input: './petStore.yaml',
+    output: { path: './src/gen' },
+  - security: { net: { public: false } },
+  })
+  ```
+- Name Kubb Studio and the extension registry in the `why:` line of `KUBB_INPUT_REQUEST_FAILED`. ([#5187](https://github.com/kubb-labs/kubb/pull/5187), [`437ecb8`](https://github.com/kubb-labs/kubb/commit/437ecb86285ee3e3c7e0ee8407d2a6280475ee31))
+  
+  - A refused `kubb studio push` or `kubb studio build` blamed a URL set as `input` before.
+  - The line now also covers a request that times out.
+- Name the plugin or adapter when its factory is in the config without a call. ([#5187](https://github.com/kubb-labs/kubb/pull/5187), [`437ecb8`](https://github.com/kubb-labs/kubb/commit/437ecb86285ee3e3c7e0ee8407d2a6280475ee31))
+  
+  ```diff
+  - plugins[0] is a function ("pluginName"), not a plugin.
+  + plugins[0] is the factory of "plugin-zod", not a plugin.
+  ```
+- Type `ctx.adapter` in a plugin's `finalize` as `Adapter | null`, since a config can have no adapter. ([#5187](https://github.com/kubb-labs/kubb/pull/5187), [`437ecb8`](https://github.com/kubb-labs/kubb/commit/437ecb86285ee3e3c7e0ee8407d2a6280475ee31))
+  
+  - Templates and printers keep a `ctx.adapter` that is always set.
+  - A `finalize` that reads it needs a check, such as `ctx.adapter?.name`.
+
+### @kubb/kit
+
+#### Bug Fixes
+
+- Correct the JSDoc that editors show for `@kubb/kit`, `@kubb/core` and `defineConfig`. ([#5187](https://github.com/kubb-labs/kubb/pull/5187), [`437ecb8`](https://github.com/kubb-labs/kubb/commit/437ecb86285ee3e3c7e0ee8407d2a6280475ee31))
+  
+  - `ctx.from(...).resolver.name()` shows the real shape of `import`: `{ names: [{ name }], path }`.
+  - `code` no longer asks for a `root` on the imports of a file that a template returns.
+  - `group.name` says that `type: 'path'` passes the full URL path.
+- Run on every Node.js version from 24 on. Kubb stopped on Node.js 25, and on 24.0 to 24.10. ([#5188](https://github.com/kubb-labs/kubb/pull/5188), [`7bfe5c4`](https://github.com/kubb-labs/kubb/commit/7bfe5c49c250fa1608313403fa8dc19a5c369eab))
+  
+  ```diff [package.json]
+  - "engines": { "node": "^24.11.0 || >=26.0.0" }
+  + "engines": { "node": ">=24" }
+  ```
+- Stop with `KUBB_INVALID_CONFIG` for a config that still sets `security`, `parsers`, or `storage`, which Kubb 6 removed. ([#5187](https://github.com/kubb-labs/kubb/pull/5187), [`437ecb8`](https://github.com/kubb-labs/kubb/commit/437ecb86285ee3e3c7e0ee8407d2a6280475ee31))
+  
+  - Kubb ignored them before. Without `security`, it read files and hosts that Kubb 5 refused.
+  
+  ```diff
+  export default defineConfig({
+    input: './petStore.yaml',
+    output: { path: './src/gen' },
+  - security: { net: { public: false } },
+  })
+  ```
+- Type `ctx.adapter` in a plugin's `finalize` as `Adapter | null`, since a config can have no adapter. ([#5187](https://github.com/kubb-labs/kubb/pull/5187), [`437ecb8`](https://github.com/kubb-labs/kubb/commit/437ecb86285ee3e3c7e0ee8407d2a6280475ee31))
+  
+  - Templates and printers keep a `ctx.adapter` that is always set.
+  - A `finalize` that reads it needs a check, such as `ctx.adapter?.name`.
+- Pass every field of the document metadata to an `output.banner` or `output.footer` function. ([#5187](https://github.com/kubb-labs/kubb/pull/5187), [`437ecb8`](https://github.com/kubb-labs/kubb/commit/437ecb86285ee3e3c7e0ee8407d2a6280475ee31))
+  
+  - `meta.license`, `meta.contact`, `meta.tags` and the other `BannerMeta` fields were always `undefined` before.
+- Generate every operation for an empty `include`, also when `exclude` or `override` is set. ([#5187](https://github.com/kubb-labs/kubb/pull/5187), [`437ecb8`](https://github.com/kubb-labs/kubb/commit/437ecb86285ee3e3c7e0ee8407d2a6280475ee31))
+  
+  - `include: []` next to a non-empty `exclude` left out all operations.
+- Say that the `input` is a folder when it points at one. ([#5187](https://github.com/kubb-labs/kubb/pull/5187), [`437ecb8`](https://github.com/kubb-labs/kubb/commit/437ecb86285ee3e3c7e0ee8407d2a6280475ee31))
+  
+  ```diff
+  - KUBB_ADAPTER_FAILED: adapter "oas" crashed: EISDIR: illegal operation on a directory, read
+  + KUBB_INPUT_NOT_FOUND: The `input` is a folder, not a file: /app/specs
+  ```
+- Make `resolver.default.file()` ignore the `file.baseName` and `file.path` overrides of a resolver. ([#5187](https://github.com/kubb-labs/kubb/pull/5187), [`437ecb8`](https://github.com/kubb-labs/kubb/commit/437ecb86285ee3e3c7e0ee8407d2a6280475ee31))
+  
+  - Use `resolver.file()` for a file that follows the overrides.
+
+### @kubb/plugin-barrel
+
+#### Bug Fixes
+
+- Correct the JSDoc that editors show for `@kubb/kit`, `@kubb/core` and `defineConfig`. ([#5187](https://github.com/kubb-labs/kubb/pull/5187), [`437ecb8`](https://github.com/kubb-labs/kubb/commit/437ecb86285ee3e3c7e0ee8407d2a6280475ee31))
+  
+  - `ctx.from(...).resolver.name()` shows the real shape of `import`: `{ names: [{ name }], path }`.
+  - `code` no longer asks for a `root` on the imports of a file that a template returns.
+  - `group.name` says that `type: 'path'` passes the full URL path.
+- Run on every Node.js version from 24 on. Kubb stopped on Node.js 25, and on 24.0 to 24.10. ([#5188](https://github.com/kubb-labs/kubb/pull/5188), [`7bfe5c4`](https://github.com/kubb-labs/kubb/commit/7bfe5c49c250fa1608313403fa8dc19a5c369eab))
+  
+  ```diff [package.json]
+  - "engines": { "node": "^24.11.0 || >=26.0.0" }
+  + "engines": { "node": ">=24" }
+  ```
+- Accept two files that each declare a private helper with the same name in a `type: 'all'` barrel. ([#5187](https://github.com/kubb-labs/kubb/pull/5187), [`437ecb8`](https://github.com/kubb-labs/kubb/commit/437ecb86285ee3e3c7e0ee8407d2a6280475ee31))
+  
+  - The build failed with `KUBB_BARREL_DUPLICATE_EXPORT`, although neither file exports the helper.
+- Accept a file that exports a type and a value with the same name. It failed with `KUBB_BARREL_DUPLICATE_EXPORT` before. ([#5187](https://github.com/kubb-labs/kubb/pull/5187), [`437ecb8`](https://github.com/kubb-labs/kubb/commit/437ecb86285ee3e3c7e0ee8407d2a6280475ee31))
+  
+  - The `named` barrel re-exports the name once, which carries both.
+  
+  ```ts
+  export { Pet } from './pet.ts'
+  ```
+
+### @kubb/renderer-jsx
+
+#### Bug Fixes
+
+- Run on every Node.js version from 24 on. Kubb stopped on Node.js 25, and on 24.0 to 24.10. ([#5188](https://github.com/kubb-labs/kubb/pull/5188), [`7bfe5c4`](https://github.com/kubb-labs/kubb/commit/7bfe5c49c250fa1608313403fa8dc19a5c369eab))
+  
+  ```diff [package.json]
+  - "engines": { "node": "^24.11.0 || >=26.0.0" }
+  + "engines": { "node": ">=24" }
+  ```
+- Return complete `FileNode`s from `renderJsx`, with `kind`, `id`, `name` and `extname` set. ([#5187](https://github.com/kubb-labs/kubb/pull/5187), [`437ecb8`](https://github.com/kubb-labs/kubb/commit/437ecb86285ee3e3c7e0ee8407d2a6280475ee31))
+  
+  - `file.name` was `undefined` before, although its type is `string`.
+  - A template can return `renderJsx(element)[0]`. Kubb refused that file before.
+
+### @kubb/schema-json
+
+#### Bug Fixes
+
+- Run on every Node.js version from 24 on. Kubb stopped on Node.js 25, and on 24.0 to 24.10. ([#5188](https://github.com/kubb-labs/kubb/pull/5188), [`7bfe5c4`](https://github.com/kubb-labs/kubb/commit/7bfe5c49c250fa1608313403fa8dc19a5c369eab))
+  
+  ```diff [package.json]
+  - "engines": { "node": "^24.11.0 || >=26.0.0" }
+  + "engines": { "node": ">=24" }
+  ```
+
+### @kubb/studio
+
+#### Bug Fixes
+
+- Run on every Node.js version from 24 on. Kubb stopped on Node.js 25, and on 24.0 to 24.10. ([#5188](https://github.com/kubb-labs/kubb/pull/5188), [`7bfe5c4`](https://github.com/kubb-labs/kubb/commit/7bfe5c49c250fa1608313403fa8dc19a5c369eab))
+  
+  ```diff [package.json]
+  - "engines": { "node": "^24.11.0 || >=26.0.0" }
+  + "engines": { "node": ">=24" }
+  ```
+- Exit with `130` on Ctrl+C while a spinner shows. ([#5187](https://github.com/kubb-labs/kubb/pull/5187), [`437ecb8`](https://github.com/kubb-labs/kubb/commit/437ecb86285ee3e3c7e0ee8407d2a6280475ee31))
+  
+  - A script no longer reads a canceled run as a finished one. Kubb exited with `0` before.
+- Send no string value of a plugin option in telemetry. Each one is now `"string"`. ([#5187](https://github.com/kubb-labs/kubb/pull/5187), [`437ecb8`](https://github.com/kubb-labs/kubb/commit/437ecb86285ee3e3c7e0ee8407d2a6280475ee31))
+  
+  - One-word values, such as `output.path: 'types'`, were sent as written, so a name you chose could leave your machine.
+- Print `Expires never` for a build that Kubb Studio keeps, such as a release. ([#5187](https://github.com/kubb-labs/kubb/pull/5187), [`437ecb8`](https://github.com/kubb-labs/kubb/commit/437ecb86285ee3e3c7e0ee8407d2a6280475ee31))
+  
+  ```diff
+  -  Expires 9999-12-31
+  +  Expires never
+  ```
+- Remove the flags of `kubb studio pair` that never had an effect: `--allow-*`, `--config` and `--attach`. ([#5187](https://github.com/kubb-labs/kubb/pull/5187), [`437ecb8`](https://github.com/kubb-labs/kubb/commit/437ecb86285ee3e3c7e0ee8407d2a6280475ee31))
+  
+  - `pair` takes `--url`, `--no-open` and `--log-level`, and refuses any other flag.
+  - Pass `--allow-*` to `kubb studio start` or `kubb studio run`, which grant the permissions.
+- Point to where Kubb Studio creates a CI or API token when `KUBB_TOKEN` is missing: Settings › Organization › Integrations. ([#5187](https://github.com/kubb-labs/kubb/pull/5187), [`437ecb8`](https://github.com/kubb-labs/kubb/commit/437ecb86285ee3e3c7e0ee8407d2a6280475ee31))
+
+### kubb
+
+#### Bug Fixes
+
+- Correct the JSDoc that editors show for `@kubb/kit`, `@kubb/core` and `defineConfig`. ([#5187](https://github.com/kubb-labs/kubb/pull/5187), [`437ecb8`](https://github.com/kubb-labs/kubb/commit/437ecb86285ee3e3c7e0ee8407d2a6280475ee31))
+  
+  - `ctx.from(...).resolver.name()` shows the real shape of `import`: `{ names: [{ name }], path }`.
+  - `code` no longer asks for a `root` on the imports of a file that a template returns.
+  - `group.name` says that `type: 'path'` passes the full URL path.
+- Run on every Node.js version from 24 on. Kubb stopped on Node.js 25, and on 24.0 to 24.10. ([#5188](https://github.com/kubb-labs/kubb/pull/5188), [`7bfe5c4`](https://github.com/kubb-labs/kubb/commit/7bfe5c49c250fa1608313403fa8dc19a5c369eab))
+  
+  ```diff [package.json]
+  - "engines": { "node": "^24.11.0 || >=26.0.0" }
+  + "engines": { "node": ">=24" }
+  ```
+- Report `KUBB_INVALID_CONFIG` for a `defineConfig()` that gets no config object. ([#5187](https://github.com/kubb-labs/kubb/pull/5187), [`437ecb8`](https://github.com/kubb-labs/kubb/commit/437ecb86285ee3e3c7e0ee8407d2a6280475ee31))
+  
+  - `defineConfig(() => undefined)` and `defineConfig([null])` failed with `KUBB_CONFIG_FAILED` and a `TypeError`.
+
+### unplugin-kubb
+
+#### Bug Fixes
+
+- Run on every Node.js version from 24 on. Kubb stopped on Node.js 25, and on 24.0 to 24.10. ([#5188](https://github.com/kubb-labs/kubb/pull/5188), [`7bfe5c4`](https://github.com/kubb-labs/kubb/commit/7bfe5c49c250fa1608313403fa8dc19a5c369eab))
+  
+  ```diff [package.json]
+  - "engines": { "node": "^24.11.0 || >=26.0.0" }
+  + "engines": { "node": ">=24" }
+  ```
+
+### Contributors
+
+Thanks to everyone who contributed to this release:
+
+[@stijnvanhulle](https://github.com/stijnvanhulle)
+
 ## v6.0.0-beta.1 — Dec 30, 2026
 
 ### @kubb/adapter-oas
