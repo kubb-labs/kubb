@@ -86,10 +86,21 @@ bun add -d kubb@beta @kubb/adapter-oas@beta @kubb/plugin-ts@latest
 
 The same release of an official plugin runs on v5 and v6, so update every plugin you use to `@latest`, such as `@kubb/plugin-zod`. Packages released together with `kubb` need `@beta`, such as `unplugin-kubb` and `@kubb/plugin-barrel`. A community plugin must support v6: check its page in the [extension registry](/extensions).
 
-Two setups need extra packages, in the same version as `kubb`:
+On `6.0.0-beta.2` or earlier, npm users run one more command. Without it, `kubb generate` can fail with `Cannot find module '@kubb/renderer-jsx'`:
 
-- **Yarn Plug'n'Play:** add `@kubb/ast`, `@kubb/kit`, and `@kubb/renderer-jsx`.
-- **A pnpm monorepo that has both v5 and v6:** add `@kubb/kit` and `@kubb/renderer-jsx` to each package that uses Kubb. Without them, the v5 packages generate no files.
+```shell
+npm dedupe
+```
+
+With Yarn Plug'n'Play, add `@kubb/kit` and `@kubb/renderer-jsx` in the same version as `kubb`. On `6.0.0-beta.2` or earlier, also add `@kubb/ast`.
+
+### Monorepos with both v5 and v6 {#monorepos-with-both-versions}
+
+A monorepo can upgrade one package at a time, but some package managers then give a plugin the wrong Kubb version. `kubb generate` fails in one of the packages, or generates no files without an error.
+
+- **pnpm and Bun:** add `@kubb/kit` and `@kubb/renderer-jsx` to each package that uses Kubb, in the same version as its `kubb`. Bun also needs isolated installs, the default for a new monorepo.
+- **npm and Yarn 1:** upgrade all packages at the same time.
+- **Yarn 4 with `nodeLinker: node-modules`:** nothing to do.
 
 ## Verify the upgrade {#verify-the-upgrade}
 

@@ -582,13 +582,14 @@ importers:
         version: link:../../internals/utils
 
   packages/renderer-jsx:
+    dependencies:
+      '@kubb/ast':
+        specifier: workspace:^
+        version: link:../ast
     devDependencies:
       '@internals/utils':
         specifier: workspace:*
         version: link:../../internals/utils
-      '@kubb/ast':
-        specifier: workspace:*
-        version: link:../ast
 
   packages/sandbox:
     dependencies:
