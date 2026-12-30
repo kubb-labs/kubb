@@ -87,10 +87,7 @@ Without ids, `kubb add` lists the registry extensions the project has not instal
 
 ## Required plugins {#add-required-plugins}
 
-`kubb add` adds only the ids you pass. The `Needs` line of the preview lists what the plugin needs in your config:
-
-- Each plugin in the `dependencies` of its manifest.
-- A plugin for each [`requires`](/docs/6.x/reference/kit/manifest#requires) capability. One that provides it under any option counts.
+`kubb add` adds only the ids you pass. The `Needs` line of the preview lists each plugin in the [`dependencies`](/docs/6.x/reference/kit/manifest#dependencies) of its manifest.
 
 `✓ installed` means that the config calls the plugin. For one that is `missing`, pass both ids, such as `kubb add plugin-ts plugin-zod`.
 

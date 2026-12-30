@@ -86,10 +86,7 @@ function fail({ summary, title, lines }: { summary: Summary; title: string; line
   process.exitCode = 1
 }
 
-/**
- * The registry extensions that run in the config `source` and list `entry` in their `dependencies`. A plugin that only
- * `requires` a capability `entry` provides does not count.
- */
+/** The registry extensions that run in the config `source` and list `entry` in their `dependencies`. */
 function dependentsOf({ entry, entries, source }: { entry: RegistryEntry; entries: Array<RegistryEntry>; source: string }): Array<RegistryEntry> {
   // Only calls that run count: a plugin Studio switched off is a comment, as in Studio's own check.
   const view = readConfig(source)

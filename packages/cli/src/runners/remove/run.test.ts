@@ -175,19 +175,6 @@ describe('kubb remove', () => {
     expect(process.exitCode).toBe(1)
   })
 
-  it('removes the only provider of a capability a plugin in the config requires', async () => {
-    const pluginA = registryEntry({ name: 'plugin-a', version: '1.0.0', manifest: { export: 'pluginA', provides: [{ name: 'types' }] } })
-    const pluginC = registryEntry({ name: 'plugin-c', version: '1.0.0', manifest: { export: 'pluginC', requires: ['types'] } })
-    stubFetch({ body: registryIndex([pluginA, pluginC]) })
-    const imports = `import { pluginA } from '@acme/kubb-plugin-a'\nimport { pluginC } from '@acme/kubb-plugin-c'\n`
-    await writeFile(path.join(cwd, 'kubb.config.ts'), config('pluginA(), pluginC()', imports))
-
-    await run({ ids: ['acme/plugin-a'], yes: true, uninstall: false })
-
-    expect(await readFile(path.join(cwd, 'kubb.config.ts'), 'utf8')).not.toContain('pluginA()')
-    expect(process.exitCode).toBeUndefined()
-  })
-
   it('removes a plugin that only a switched-off plugin needs', async () => {
     await writeFile(
       path.join(cwd, 'kubb.config.ts'),

@@ -49,7 +49,6 @@ Generation reads the extension's [`meta`](/docs/6.x/reference/kit/extensions#met
 | `description` | `string`                                   | One sentence on what the extension does                                                        |
 | `category`    | `string`                                   | Filter category, such as `validation`. The registry uses the reviewer's pick                   |
 | `icon`        | `{ light: string; dark?: string }`         | Icons for light and dark backgrounds. Without one, Studio shows a generic icon                 |
-| `media`       | `Array<string>`                            | Screenshots or videos                                                                          |
 | `tags`        | `Array<string>`                            | Search keywords                                                                                |
 | `docs`        | `string`                                   | The documentation URL                                                                          |
 | `maintainers` | `Array<{ name: string; github?: string }>` | Shown on the kubb.dev page                                                                     |
@@ -61,7 +60,7 @@ Generation reads the extension's [`meta`](/docs/6.x/reference/kit/extensions#met
 - Every URL must use HTTPS.
 - Kubb and Studio ignore an unknown key at the top level, in an option, and in a choice. The registry accepts one only at the top level.
 
-These fields say what the extension needs and what it gives to others. All of them are optional.
+These fields say what the extension needs and which part it plays. All of them are optional.
 
 ::field-group
 
@@ -79,33 +78,8 @@ Extensions that must be in the same config, such as `["plugin-ts"]`.
 
 :::field{type="Array<string>"}
 The runtime `dependencies` that are `optional: true` or depend on an option, such as `["plugin-faker"]` for `parser: 'faker'` in `@kubb/plugin-msw`. `kubb init` does not require them.
-:::
 
-### `provides`
-
-:::field{type="Array<{ name: string; when?: Record<string, JSONValue> }>"}
-Capabilities for other extensions, such as `types` from `@kubb/plugin-ts` for client and query plugins.
-
-```json
-"provides": [{ "name": "types", "when": { "inferred": true } }]
-```
-
-- `name`: at most 64 lowercase letters, digits, and single hyphens, with a letter first.
-- `when`: option values, by `key`, that must all hold. An unset option counts as its `default`.
-- `when` cannot be empty, and each key must be an `options` entry.
-- Entries with the same `name` are alternatives.
-
-:::
-
-### `requires`
-
-:::field{type="Array<string>"}
-Capabilities the extension needs, such as `["types"]`, named as in `provides`. Use it over `dependencies` when more than one extension can fill the need.
-
-- `kubb init` reports one that no chosen plugin provides by default.
-- `kubb add` warns when no plugin in the config provides it.
-- Studio warns when no enabled extension does.
-
+When any one of several plugins is enough, such as `plugin-ts` or `plugin-zod` for operation types, list them all here. Without one, `kubb generate` fails when your plugin reads it with [`ctx.from`](/docs/6.x/reference/kit/templates#from).
 :::
 
 ### `runtimeDependencies`
@@ -124,6 +98,7 @@ npm packages the generated code imports, each with its supported semver range, s
 :::field{type="{ kubb?: string; node?: string }"}
 Semver ranges for `@kubb/core` and Node.js. Any other key, such as `nodejs`, makes the manifest invalid.
 
+- Only a range is valid, not a tag such as `latest`.
 - `kubb add`, `init`, and `update` check the ranges before they install.
 - At runtime, Kubb checks `meta.compatibility` instead, so [import the ranges from the manifest](#import-compatibility-into-meta).
 
@@ -197,7 +172,7 @@ export const pluginExample = defineExtension({
 
 ## Manifest validation {#manifest-validation}
 
-Kubb and the registry check the JSON Schema, and the rules above for `options`, `runtimeDependencies`, and `provides`. Kubb also checks the format of `name`.
+Kubb and the registry check the JSON Schema, and the rules above for `options`, `runtimeDependencies`, and `compatibility`. Kubb also checks the format of `name`.
 
 | Reader                                              | On failure                                                                           |
 | --------------------------------------------------- | ------------------------------------------------------------------------------------ |
@@ -206,7 +181,7 @@ Kubb and the registry check the JSON Schema, and the rules above for `options`, 
 
 To check a manifest in code, use `kubb/kit`:
 
-| Function                     | Does                                                                 |
-| ---------------------------- | -------------------------------------------------------------------- |
-| `isExtensionManifest(value)` | Runs all of Kubb's checks                                            |
+| Function                     | Does                                                               |
+| ---------------------------- | ------------------------------------------------------------------ |
+| `isExtensionManifest(value)` | Runs all of Kubb's checks                                          |
 | `manifestProblems(manifest)` | Lists the problems with those three fields in a well-formed manifest |

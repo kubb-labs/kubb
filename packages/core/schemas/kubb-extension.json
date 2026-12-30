@@ -64,13 +64,6 @@
       ],
       "additionalProperties": false
     },
-    "media": {
-      "description": "Screenshots or videos, as HTTPS URLs.",
-      "type": "array",
-      "items": {
-        "$ref": "#/definitions/httpsUrl"
-      }
-    },
     "tags": {
       "description": "Search keywords.",
       "type": "array",
@@ -125,45 +118,6 @@
         "type": "string",
         "maxLength": 214,
         "pattern": "^(?:@[a-z0-9~][a-z0-9._~-]*\\/)?[a-z0-9~][a-z0-9._~-]*$"
-      }
-    },
-    "provides": {
-      "description": "What the extension gives the other extensions in the config, e.g. [{ \"name\": \"types\" }] for plugin-ts. Entries with the same name are alternatives: the extension provides the capability when the `when` of any one holds.",
-      "type": "array",
-      "items": {
-        "type": "object",
-        "properties": {
-          "name": {
-            "description": "The capability's name, e.g. 'types'.",
-            "allOf": [
-              {
-                "$ref": "#/definitions/capabilityName"
-              }
-            ]
-          },
-          "when": {
-            "type": "object",
-            "propertyNames": {
-              "type": "string"
-            },
-            "additionalProperties": {
-              "$ref": "#/definitions/jsonValue"
-            },
-            "minProperties": 1,
-            "description": "The option values the capability depends on, by option key, e.g. { \"inferred\": true }. Every entry must hold, and an unset option counts as its default. Left out, the extension always provides the capability."
-          }
-        },
-        "required": [
-          "name"
-        ],
-        "additionalProperties": false
-      }
-    },
-    "requires": {
-      "description": "Names of the capabilities the extension needs from any other extension in the config, e.g. ['types']. Use it over dependencies when more than one extension can fill the need.",
-      "type": "array",
-      "items": {
-        "$ref": "#/definitions/capabilityName"
       }
     },
     "runtimeDependencies": {
@@ -232,14 +186,6 @@
       "type": "string",
       "format": "uri",
       "pattern": "^https:\\/\\/"
-    },
-    "capabilityName": {
-      "type": "string",
-      "maxLength": 64,
-      "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
-    },
-    "jsonValue": {
-      "description": "Any JSON value."
     },
     "option": {
       "type": "object",
@@ -373,6 +319,9 @@
           }
         }
       ]
+    },
+    "jsonValue": {
+      "description": "Any JSON value."
     }
   }
 }

@@ -81,9 +81,6 @@ The generated files stay on disk. With [`output.clean`](/docs/6.x/reference/conf
 | The adapter                            | A config needs one. Change it by hand |
 | An extension another plugin depends on | Remove that plugin first              |
 
-> [!WARNING]
-> A plugin that only [`requires`](/docs/6.x/reference/kit/manifest#requires) a capability does not block removing the plugin that provides it. Check that another plugin in the config still provides it.
-
 ## Exit codes {#exit-codes}
 
 | Code | When                                                                                               |

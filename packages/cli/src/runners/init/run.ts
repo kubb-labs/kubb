@@ -116,11 +116,7 @@ export async function run({ yes, input: inputFlag, output: outputFlag, plugins: 
     const registry = fetchRegistryIndex().then((entries) => entries.filter((entry) => entry.kind === 'plugin'))
     registry.catch(() => {})
     const supportedPlugins = async () => (await registry).filter((entry) => !incompatibility(entry.manifest))
-    const missingFor = async (plugins: Array<RegistryEntry>) =>
-      missingPluginDependencies(
-        plugins.map((entry) => entry.manifest),
-        (await supportedPlugins()).map((entry) => entry.manifest),
-      )
+    const missingFor = (plugins: Array<RegistryEntry>) => missingPluginDependencies(plugins.map((entry) => entry.manifest))
 
     if (!(await exists(path.join(cwd, 'package.json')))) {
       if (!yes) {
@@ -240,7 +236,7 @@ export async function run({ yes, input: inputFlag, output: outputFlag, plugins: 
               : unwrap(await clack.text({ message: 'Output folder', placeholder: choices.outputPath, defaultValue: choices.outputPath })),
         }
         firstPass = false
-        const missing = await missingFor(choices.plugins)
+        const missing = missingFor(choices.plugins)
         if (missing.length) {
           logWarn(`${missing.join('\n')}\nAdd the missing plugins.`)
           continue
@@ -270,7 +266,7 @@ export async function run({ yes, input: inputFlag, output: outputFlag, plugins: 
     }
 
     // Check the selection against the plugins' manifests before installing anything
-    const missing = await missingFor(choices.plugins)
+    const missing = missingFor(choices.plugins)
     if (missing.length) {
       throw new Diagnostics.Error({
         code: Diagnostics.code.missingDependency,

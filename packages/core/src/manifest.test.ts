@@ -35,16 +35,8 @@ describe('isExtensionManifest', () => {
     expect(isExtensionManifest({ ...manifest, theme: 'dark', options: [option] })).toBe(true)
   })
 
-  it('accepts capabilities an extension provides and requires', () => {
-    const inferred = { key: 'inferred', path: ['inferred'], label: 'Inferred', type: 'boolean' }
-    expect(
-      isExtensionManifest({
-        ...manifest,
-        options: [inferred],
-        provides: [{ name: 'types', when: { inferred: true } }, { name: 'schemas' }],
-        requires: ['types'],
-      }),
-    ).toBe(true)
+  it('accepts the `provides` and `requires` fields of a v5 manifest, and ignores them', () => {
+    expect(isExtensionManifest({ ...manifest, provides: [{ name: 'types', when: { inferred: true } }], requires: ['types'] })).toBe(true)
   })
 
   it('accepts runtime dependencies with semver ranges', () => {
@@ -61,8 +53,6 @@ describe('isExtensionManifest', () => {
     ['an export that is not an identifier', { ...manifest, export: 'x } from "y"' }],
     ['an unknown compatibility key', { ...manifest, compatibility: { kubbb: '>=5' } }],
     ['a dependency that is not an extension name', { ...manifest, dependencies: ['../plugin-ts'] }],
-    ['a capability with an empty condition', { ...manifest, provides: [{ name: 'types', when: {} }] }],
-    ['a required capability that is not a name', { ...manifest, requires: ['Operation Types'] }],
     ['runtime dependencies that are a list', { ...manifest, runtimeDependencies: ['zod'] }],
     ['a runtime dependency that is not a package name', { ...manifest, runtimeDependencies: { '--registry=evil': '^1.0.0' } }],
     ['a runtime dependency with an npm alias', { ...manifest, runtimeDependencies: { zod: 'npm:evil@1.0.0' } }],
@@ -100,12 +90,10 @@ describe('manifestProblems', () => {
       'runtime dependency "zod" has "4next", which is not a semver range',
     ])
   })
-})
 
-describe('manifestProblems for capabilities', () => {
-  it('reports a condition on an option the manifest does not declare', () => {
-    expect(manifestProblems({ ...manifest, provides: [{ name: 'types', when: { inferred: true } }] } as ExtensionManifest)).toStrictEqual([
-      'capability "types" depends on "inferred", which is not an option',
+  it('reports a compatibility range that is not a semver range', () => {
+    expect(manifestProblems({ ...manifest, compatibility: { kubb: 'latest', node: '>=22' } } as ExtensionManifest)).toStrictEqual([
+      'compatibility.kubb is "latest", which is not a semver range',
     ])
   })
 })
