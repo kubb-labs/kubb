@@ -30,8 +30,8 @@ export type ResolvePluginOptions<TName> = TName extends keyof Kubb.PluginRegistr
 /**
  * Document metadata extended with per-file context, passed to a `banner`/`footer` function.
  *
- * @example Skip a directive on re-export files
- * `banner: (meta) => (meta.isBarrel || meta.isAggregation) ? '' : "'use server'"`
+ * @example Skip a directive on barrels
+ * `banner: (meta) => meta.isBarrel ? '' : "'use server'"`
  */
 export type BannerMeta = InputMeta & {
   /**
@@ -47,7 +47,9 @@ export type BannerMeta = InputMeta & {
    */
   isBarrel: boolean
   /**
-   * `true` for group `[dir]/[dir].ts` aggregation files.
+   * Always `false`.
+   *
+   * @deprecated Check `isBarrel`, `filePath`, or `baseName`. Removed in Kubb v6.
    */
   isAggregation: boolean
 }
@@ -82,13 +84,13 @@ export type Output = {
    * Text prepended to every generated file. Useful for license headers,
    * lint disables, or `@ts-nocheck` directives.
    *
-   * A string is applied to every file (including barrel and aggregation re-export files).
+   * A string is applied to every file (including barrels).
    * Pass a function to compute the banner from the file's `BannerMeta` document metadata
-   * plus per-file context (`isBarrel`, `isAggregation`, `filePath`, `baseName`), so you can
+   * plus per-file context (`isBarrel`, `filePath`, `baseName`), so you can
    * skip the banner on specific files.
    *
-   * @example Add a directive to source files but not re-export files
-   * `banner: (meta) => (meta.isBarrel || meta.isAggregation) ? '' : "'use server'"`
+   * @example Add a directive to source files but not to barrels
+   * `banner: (meta) => meta.isBarrel ? '' : "'use server'"`
    */
   banner?: string | ((meta: BannerMeta) => string)
   /**

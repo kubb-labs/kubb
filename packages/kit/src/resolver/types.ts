@@ -114,7 +114,7 @@ export type ResolveBannerFile = {
   baseName: string
   /** `true` for `index.ts` re-export barrels. */
   isBarrel?: boolean
-  /** `true` for group `[dir]/[dir].ts` aggregation files. */
+  /** @deprecated Kubb never sets it. Removed in Kubb v6. */
   isAggregation?: boolean
 }
 
