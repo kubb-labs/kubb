@@ -128,15 +128,18 @@ Each entry is a Studio form field. It edits the value at `path` in the factory's
 | `type`        | `'select' \| 'boolean' \| 'text' \| 'number' \| 'list'` | The field type                                    |
 | `description` | `string`                                                | Help text below the field                         |
 | `default`     | any JSON value                                          | Runtime default, shown when the option is unset   |
+| `placeholder` | `string`                                                | An example shown in an empty field                |
 
 - `key`, `path`, `label`, and `type` are required.
 - `path` cannot contain `__proto__`, `constructor`, or `prototype`.
 - Studio leaves out a plugin value that equals its `default`, except in `output`.
+- `placeholder` works with `text`, `number`, and `list`, such as `https://api.example.com` for a base URL. Without one, Studio shows the label. A `list` with a `default` shows the default instead.
 
 Some fields work with one `type` only:
 
 | `type`    | Field        | Type                                          | Description                                                   |
 | --------- | ------------ | --------------------------------------------- | ------------------------------------------------------------- |
+| `text`    | `multiline`  | `boolean`                                     | `true` when the value can span lines, such as a file banner   |
 | `select`  | `choices`    | `Array<{ label?: string; value: JSONValue }>` | Required, at least one. `null` leaves the option unset        |
 | `boolean` | `trueValue`  | any JSON value                                | Written for `true`. Defaults to `true`                        |
 | `boolean` | `falseValue` | any JSON value                                | Written for `false`. Defaults to `false`                      |

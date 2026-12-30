@@ -52,6 +52,10 @@ const option = z
     description: z.optional(z.string()).check(z.describe('Help text shown under the field.')),
     type: z.enum(['select', 'boolean', 'text', 'number', 'list']).check(z.describe('Field type.')),
     default: z.optional(jsonValue).check(z.describe("The plugin's runtime default, shown when unset. A value equal to it is not written.")),
+    placeholder: z
+      .optional(z.string())
+      .check(z.describe("Text, number, and list only. Example shown while the field is empty, e.g. 'https://api.example.com'. Defaults to the label.")),
+    multiline: z.optional(z.boolean()).check(z.describe('Text only. The value can span several lines, e.g. a file banner.')),
     choices: z.optional(z.array(choice)).check(z.describe("Select only. A choice with value null means 'leave unset'.")),
     trueValue: z.optional(jsonValue).check(z.describe('Boolean only. Value written for true. Defaults to true.')),
     falseValue: z.optional(jsonValue).check(z.describe('Boolean only. Value written for false. Defaults to false.')),
