@@ -16,7 +16,7 @@ import { exitCodeOf } from '../../utils/exitCode.ts'
 import { createInstaller } from '../../packageManager/installer.ts'
 import { createPackageManager, type PackageManager } from '../../packageManager/packageManager.ts'
 import { installRuntimeDependencies, missingRuntimeDependencies, toRuntimeSpecs } from '../runtimeDependencies.ts'
-import { addGenerateScript, findPlugin, findSpecFiles, generateScript, missingPluginDependencies, parsePluginsFlag, readSpecInfo } from './utils.ts'
+import { addGenerateScript, findSpecFiles, generateScript, missingPluginDependencies, readSpecInfo, resolvePlugins } from './utils.ts'
 import { version } from '../../../package.json'
 
 function cancelAndExit(message = 'Operation canceled.'): never {
@@ -118,12 +118,13 @@ export async function run({ yes, input: inputFlag, output: outputFlag, plugins: 
 
   try {
     // Start the registry fetch now but await it only at the plugin step, so the first prompt never waits on the network
-    const registry = fetchRegistryIndex().then((entries) => entries.filter((entry) => entry.kind === 'plugin' && !incompatibility(entry.manifest)))
+    const registry = fetchRegistryIndex().then((entries) => entries.filter((entry) => entry.kind === 'plugin'))
     registry.catch(() => {})
+    const supportedPlugins = async () => (await registry).filter((entry) => !incompatibility(entry.manifest))
     const missingFor = async (plugins: Array<RegistryEntry>) =>
       missingPluginDependencies(
         plugins.map((entry) => entry.manifest),
-        (await registry).map((entry) => entry.manifest),
+        (await supportedPlugins()).map((entry) => entry.manifest),
       )
 
     if (!(await exists(path.join(cwd, 'package.json')))) {
@@ -163,18 +164,17 @@ export async function run({ yes, input: inputFlag, output: outputFlag, plugins: 
     }
 
     // `--plugins` and `--yes` need the registry before any prompt; the interactive path reads it at the plugin step
-    const plugins = pluginsFlag || yes ? await registry : undefined
-    const defaultPlugins = (entries: Array<RegistryEntry>) => initDefaults.plugins.flatMap((id) => findPlugin({ plugins: entries, id }) ?? [])
-
-    const flagPlugins = pluginsFlag && plugins ? parsePluginsFlag({ plugins, value: pluginsFlag }) : undefined
+    const flagIds = (pluginsFlag ?? '')
+      .split(',')
+      .map((id) => id.trim())
+      .filter(Boolean)
+    const flagPlugins = flagIds.length ? resolvePlugins({ plugins: await registry, ids: flagIds }) : undefined
+    const defaultPlugins = async () => resolvePlugins({ plugins: await registry, ids: initDefaults.plugins })
 
     let choices: Choices = {
       inputPath: inputFlag ?? specs[0] ?? initDefaults.inputPath,
       outputPath: outputFlag ?? initDefaults.outputPath,
-      plugins: flagPlugins ?? (plugins ? defaultPlugins(plugins) : []),
-    }
-    if (yes && !choices.plugins.length) {
-      throw new Error('The registry has no default plugin. Pass --plugins to choose one.')
+      plugins: flagPlugins ?? (yes ? await defaultPlugins() : []),
     }
 
     async function askInput(current: string): Promise<string> {
@@ -210,8 +210,8 @@ export async function run({ yes, input: inputFlag, output: outputFlag, plugins: 
     }
 
     async function askPlugins(previous: Array<RegistryEntry>): Promise<Array<RegistryEntry>> {
-      const plugins = await registry
-      const current = previous.length ? previous : defaultPlugins(plugins)
+      const current = previous.length ? previous : await defaultPlugins()
+      const plugins = await supportedPlugins()
       const width = Math.max(...plugins.map((entry) => entry.manifest.displayName.length))
       const nameWidth = Math.max(...plugins.map((entry) => entry.manifest.name.length))
       const values = unwrap(
@@ -229,7 +229,7 @@ export async function run({ yes, input: inputFlag, output: outputFlag, plugins: 
     }
 
     // Flags for all three choices leave nothing to ask or review, as before the review step existed
-    const answered = yes || Boolean(inputFlag && outputFlag && pluginsFlag)
+    const answered = yes || Boolean(inputFlag && outputFlag && flagPlugins)
     // The runtime libraries of the reviewed choices, so their warnings print once per review
     let runtime: Map<string, string> | undefined
     if (!answered) {
