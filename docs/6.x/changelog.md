@@ -89,7 +89,7 @@ The first beta of v6. Install it with `npm install kubb@beta` and follow [Upgrad
 
 #### Breaking Changes
 
-- Kubb needs Node.js 24.11 or later, or 26 and later. See [Update Node.js](/docs/6.x/migrate/from-v5#update-node). ([#5120](https://github.com/kubb-labs/kubb/pull/5120))
+- Kubb needs Node.js 24.11 or later, but not 25. See [Update Node.js](/docs/6.x/migrate/from-v5#update-node). ([#5120](https://github.com/kubb-labs/kubb/pull/5120))
 - Every package is ESM only. `require('kubb')` still works, since Node.js 24 loads ESM with `require`. See [ESM only](/docs/6.x/migrate/from-v5#esm-only). ([#5120](https://github.com/kubb-labs/kubb/pull/5120))
 
 ### @kubb/cli

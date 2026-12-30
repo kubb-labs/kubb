@@ -17,7 +17,7 @@ navigation:
 
 Projects and plugins on Kubb v5. On v4, [upgrade to v5](/docs/5.x/migrate/from-v4) first.
 
-Every project needs [Node.js 24.11 or later](#update-node). Look for what else you use:
+Every project needs [Node.js 24.11 or later, but not 25](#update-node). Look for what else you use:
 
 | You use                                         | In v6                                   | Read                                            |
 | ----------------------------------------------- | --------------------------------------- | ----------------------------------------------- |
@@ -40,7 +40,7 @@ None of these? Your config needs no change, and the generated code stays the sam
 
 ## Update Node.js {#update-node}
 
-Use Node.js 24.11 or later, or 26 and later, on your machine, in CI, and in Docker images. Kubb stops with an error on any other version, such as 22 or 25.
+Use Node.js 24.11 or later, but not 25, on your machine, in CI, and in Docker images. Kubb stops with an error on any other version, such as 22 or 25.
 
 ```diff [.github/workflows/ci.yml]
   - uses: actions/setup-node@v5
@@ -146,7 +146,7 @@ Kubb has no `kubb-lock.json` anymore, so every `kubb generate` generates, format
 
 - `--dry-run` no longer lists the files that would change. Run `kubb generate` and `git status`, or use the preview in Kubb Studio.
 - With `output.clean`, or a formatter, linter, or command that changes the files, every run rewrites them. A dev server that watches them may reload.
-- To skip a run, use the cache of a task runner such as Turborepo. Its inputs are the spec, `kubb.config.ts`, the files both refer to, and the formatter and linter configs. Do not cache a run that reads a URL.
+- To skip a run, use the cache of a task runner such as Turborepo. Its inputs are the spec, `kubb.config.ts`, the files both refer to, the formatter and linter configs, and the environment variables your config reads. Do not cache a run that reads a URL.
 
 ## Security {#security}
 

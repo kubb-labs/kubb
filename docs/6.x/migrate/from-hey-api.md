@@ -17,7 +17,7 @@ Replace one [HeyAPI](https://heyapi.dev) ([GitHub](https://github.com/hey-api/he
 
 Projects that generate code into `src/client` with the `typescript`, `sdk`, `client-fetch`, `@tanstack/react-query`, or `zod` plugin of `@hey-api/openapi-ts`. Version 0.99.0 fails on TypeScript 7, which Kubb supports.
 
-Kubb needs [Node.js 24.11 or later, or 26 and later](/docs/6.x/introduction/installation#prerequisites).
+Kubb needs [Node.js 24.11 or later, but not 25](/docs/6.x/introduction/installation#prerequisites).
 
 ::steps{level="2"}
 

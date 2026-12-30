@@ -26,7 +26,7 @@ Run `kubb telemetry disable`, or set `DO_NOT_TRACK=1` or `KUBB_DISABLE_TELEMETRY
 :::
 
 :::accordion-item{label="Which Node.js version do I need?"}
-Node.js 24.11 or later, or 26. Node.js 25 is not supported. Kubb is ESM only. See [Installation](/docs/6.x/introduction/installation#prerequisites).
+Node.js 24.11 or later, but not 25. Kubb is ESM only. See [Installation](/docs/6.x/introduction/installation#prerequisites).
 :::
 
 :::accordion-item{label="Does Kubb work with TypeScript 7?"}

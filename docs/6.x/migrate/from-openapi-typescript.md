@@ -21,7 +21,7 @@ Projects that generate a `schema.d.ts` with openapi-typescript:
 - `openapi-fetch` and `openapi-react-query` are in [maintenance mode](https://github.com/openapi-ts/openapi-typescript/discussions/2559).
 - Version 7.13.0 needs TypeScript 5 and fails on TypeScript 7, which Kubb supports.
 
-Kubb needs [Node.js 24.11 or later, or 26 and later](/docs/6.x/introduction/installation#prerequisites).
+Kubb needs [Node.js 24.11 or later, but not 25](/docs/6.x/introduction/installation#prerequisites).
 
 ::steps{level="2"}
 

@@ -15,7 +15,7 @@ To learn with a sample spec first, follow [Generate your first client](/docs/6.x
 
 ## Prerequisites
 
-- [Node.js](https://nodejs.org/) 24.11 or later, or 26 and later. Node.js 25 is not supported.
+- [Node.js](https://nodejs.org/) 24.11 or later, but not 25.
 - TypeScript 5 or later, including TypeScript 7, to type-check the generated code.
 
 > [!IMPORTANT]

@@ -133,7 +133,8 @@ const enumOptions = ctx.from('plugin-ts').options('PetStatus')?.enum
 - Placeholders take `ctx.from` names, other `code` results, strings, and numbers. `null`, `undefined`, and `false` print nothing, so `${cond && name}` works for a boolean `cond`.
 - `code.join(parts, separator)` joins parts and keeps their imports.
 - Imports come in order of use, and `<File>` merges those that share a path.
-- Import paths are absolute. In a file that `render` returns, as JSX or as a `FileNode`, Kubb writes them relative to that file. In a file you add with `ctx.addFile()` or `ctx.upsertFile()`, set the written file's path as the `root` of each import.
+- Import paths are absolute. In a file that `render` returns, as JSX or as a `FileNode`, Kubb writes the imports of `ctx.from` names relative to that file.
+- Set the written file's path as the `root` of any other import with an absolute path, and of every import in a file you add with `ctx.addFile()` or `ctx.upsertFile()`.
 
 ```tsx [zodSchema.tsx]
 import { ast, code } from 'kubb/kit'

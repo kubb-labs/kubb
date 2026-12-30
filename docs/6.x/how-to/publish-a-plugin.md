@@ -75,7 +75,7 @@ Add these `package.json` fields, with a package name you own, and a TypeScript b
 - A `preinstall`, `install`, or `postinstall` script needs an explanation in the overview.
 
 > [!NOTE]
-> With pnpm, `tsc` stops with `TS2883`, since the project cannot resolve the types of `@kubb/core`. Annotate the factory with the `PluginFactory` type from `kubb/kit`: `export const pluginExample: PluginFactory = defineExtension({ ... })`.
+> With pnpm, `tsc` stops with `TS2883`, since the project cannot resolve the types of `@kubb/core`. Annotate the factory with the `PluginFactory` type from `kubb/kit`: `export const pluginExample: PluginFactory = defineExtension({ ... })`. For a plugin with options, pass its type, as in `PluginFactory<PluginExample>`, or callers lose the check on those options.
 
 ## Add the manifest
 
