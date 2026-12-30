@@ -1,3 +1,4 @@
+import { pluralize } from '@internals/utils'
 import type { KubbEventPayloads, KubbEventType } from '@kubb/core'
 
 /**
@@ -77,10 +78,6 @@ const SEVERITY_LEVELS = new Map<string, StepLine['level']>([
   ['warning', 'warn'],
 ])
 
-function pluralize({ count, noun }: { count: number; noun: string }): string {
-  return `${count} ${noun}${count === 1 ? '' : 's'}`
-}
-
 function joinDetail(...parts: Array<string | false | undefined>): string | undefined {
   return parts.filter(Boolean).join(' · ') || undefined
 }
@@ -98,19 +95,19 @@ const STEP_LABELS = {
   parse: (_state, status) => ({ label: statusLabel({ status, running: 'Parsing spec', done: 'Parsed spec' }) }),
   plugins: ({ completed, total, failedNames }, status) => {
     if (status === 'running') return { label: 'Running plugins', detail: `${completed}/${total}` }
-    if (failedNames.length) return { label: `${failedNames.length} of ${pluralize({ count: total, noun: 'plugin' })} failed`, detail: failedNames.join(', ') }
+    if (failedNames.length) return { label: `${failedNames.length} of ${pluralize(total, 'plugin')} failed`, detail: failedNames.join(', ') }
 
-    return { label: `Ran ${pluralize({ count: completed, noun: 'plugin' })}` }
+    return { label: `Ran ${pluralize(completed, 'plugin')}` }
   },
   files: ({ completed, total }, status) => {
     if (status === 'running') return { label: 'Writing files', detail: `${completed}/${total}` }
 
-    return { label: statusLabel({ status, running: 'Writing files', done: `Wrote ${pluralize({ count: completed, noun: 'file' })}` }) }
+    return { label: statusLabel({ status, running: 'Writing files', done: `Wrote ${pluralize(completed, 'file')}` }) }
   },
   format: (_state, status) => ({ label: statusLabel({ status, running: 'Formatting', done: 'Formatted' }) }),
   lint: (_state, status) => ({ label: statusLabel({ status, running: 'Linting', done: 'Linted' }) }),
   commands: ({ total, failedNames }, status) => {
-    const commands = pluralize({ count: total, noun: 'post-generate command' })
+    const commands = pluralize(total, 'post-generate command')
     if (status === 'running') return { label: 'Running post-generate commands' }
     if (status !== 'failed') return { label: `Ran ${commands}` }
     if (total > 1) return { label: `${failedNames.length || 1} of ${commands} failed` }
@@ -122,22 +119,19 @@ const STEP_LABELS = {
 type RunDonePayload = KubbEventPayloads['kubb:run:done']
 
 function problemCounts({ errors, warnings }: RunDonePayload): string | undefined {
-  return joinDetail(!!errors && pluralize({ count: errors, noun: 'error' }), !!warnings && pluralize({ count: warnings, noun: 'warning' }))
+  return joinDetail(!!errors && pluralize(errors, 'error'), !!warnings && pluralize(warnings, 'warning'))
 }
 
 function failedResult(result: RunDonePayload): StepLabel {
   const { failedPlugins } = result
 
-  return {
-    label: 'Generation failed',
-    detail: problemCounts(result) ?? (failedPlugins ? `${pluralize({ count: failedPlugins, noun: 'plugin' })} failed` : undefined),
-  }
+  return { label: 'Generation failed', detail: problemCounts(result) ?? (failedPlugins ? `${pluralize(failedPlugins, 'plugin')} failed` : undefined) }
 }
 
 function passedResult(result: RunDonePayload): StepLabel {
   const { fileCount = 0 } = result
 
-  return { label: `Generated ${pluralize({ count: fileCount, noun: 'file' })}`, detail: problemCounts(result) }
+  return { label: `Generated ${pluralize(fileCount, 'file')}`, detail: problemCounts(result) }
 }
 
 // A step without a label here, which a newer runner can send, shows its key.
@@ -308,7 +302,7 @@ class Timeline {
   #readStepDone({ state, ctx, timestamp }: { state: StepState; ctx: StepDonePayload; timestamp: number }): void {
     const { adapter, nodeCounts, title, input, total, unchanged } = ctx
     if (adapter) {
-      const counts = nodeCounts && [pluralize({ count: nodeCounts.schemas, noun: 'schema' }), pluralize({ count: nodeCounts.operations, noun: 'operation' })]
+      const counts = nodeCounts && [pluralize(nodeCounts.schemas, 'schema'), pluralize(nodeCounts.operations, 'operation')]
       state.detail = joinDetail(title, ...(counts ?? []))
       state.lines.push({ level: 'info', text: joinDetail(input, `adapter ${adapter.name}`)!, verbose: true, timestamp })
     }

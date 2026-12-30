@@ -1,5 +1,6 @@
 export { MAX_BUILD_BYTES, type BranchBuildChanges, type BuildChanges, type BuildUploadMetadata, type PublishedBuild } from './build.ts'
 export { configFileCandidates, findConfigFile, getConfigFolder, loadConfigFile } from './config.ts'
+export { loadConfigs } from './loadConfigs.ts'
 export {
   BUNDLED_PACKAGES,
   CONFIG_EXTENSIONS,

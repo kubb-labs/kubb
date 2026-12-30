@@ -11,16 +11,13 @@ import {
   readImports,
   RUNTIME_LIBRARIES_MISSING,
 } from '@internals/shared'
+import { exitCodeOf, isInteractiveRun, logBlock, logError, logIntro, logStep, logWarn, withSpinner } from '@internals/shared/cli'
 import { getErrorMessage, pascalCase, read } from '@internals/utils'
 import { Diagnostics, readInstalledPackages } from '@kubb/core'
 import type { ExtensionManifest, InstalledPackage, RegistryDetail, RegistryEntry } from '@kubb/core'
-import { isInteractiveRun, logIntro } from '../../ui/intro.ts'
-import { logBlock, logError, logStep, logWarn } from '../../ui/log.ts'
-import { withSpinner } from '../../ui/spinner.ts'
 import { createSummary } from '../../ui/summary.ts'
 import type { Summary } from '../../ui/summary.ts'
 import { fetchRegistryIndex, incompatibility, inDependencyOrder, installSpec, REGISTRY_URL, summarize } from '../../utils/registry.ts'
-import { exitCodeOf } from '../../utils/exitCode.ts'
 import { confirmEntry, failedEdit, forEachId, pickExtensions, toRegistryIds } from '../extensionCommand.ts'
 import type { StepOptions, StepResult } from '../extensionCommand.ts'
 import { createInstaller } from '../../packageManager/installer.ts'

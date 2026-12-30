@@ -25,9 +25,9 @@ describe('runValidate', () => {
 
   // The `cli` summary a person at an interactive terminal gets. Outside one, such as here, `cli` prints plain text.
   async function richOutput() {
-    const env = await import('../../utils/env.ts')
+    const terminal = await import('@internals/shared/cli')
 
-    return vi.spyOn(env, 'isRichOutput').mockReturnValue(true)
+    return vi.spyOn(terminal, 'isRichOutput').mockReturnValue(true)
   }
 
   it('validates input when @kubb/adapter-oas is available', async () => {
@@ -191,8 +191,8 @@ describe('runValidate', () => {
     vi.doMock('@kubb/adapter-oas', failingAdapter)
     using _log = vi.spyOn(console, 'log').mockImplementation(() => undefined)
     const report = vi.fn(async () => {})
-    const telemetry = await import('../../telemetry.ts')
-    using _track = vi.spyOn(telemetry, 'trackRun').mockReturnValue(report)
+    const terminal = await import('@internals/shared/cli')
+    using _track = vi.spyOn(terminal, 'trackRun').mockReturnValue(report)
     const { run } = await import('./run.ts')
 
     await run({ input: 'spec.yaml' })

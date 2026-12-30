@@ -1,9 +1,10 @@
 import { resolve } from 'node:path'
 import { configProblem, INVALID_CONFIG_HELP } from '@internals/utils'
 import { type Config, createLockfile, Diagnostics, hasOutputPasses } from '@kubb/core'
-import { diffWithDisk, type GenerationResult, type OutputChanges } from '@internals/shared'
+import { diffWithDisk } from '@internals/shared'
+import type { ComparedOutput, OutputComparer } from '@internals/shared/cli'
 
-export type Origin = { config: Config; root: string }
+type Origin = { config: Config; root: string }
 
 // Core copies a symbol key when it resolves the config, so the origin survives.
 const originKey = Symbol('kubb.check.origin')
@@ -22,7 +23,7 @@ export type OutputCheckOptions = {
  * records that this exact source came out of the output passes as the text on disk. `kubb generate`
  * writes that record, so the check gives the same answer on a fresh checkout.
  */
-export class OutputCheck {
+export class OutputCheck implements OutputComparer {
   readonly #lockfile: boolean
   #changed = false
 
@@ -85,7 +86,7 @@ export class OutputCheck {
     /** The printed text of each generated file by its path. */
     texts?: ReadonlyMap<string, string>
     paths: ReadonlySet<string>
-  }): Promise<OutputChanges & Required<Pick<GenerationResult, 'check'>>> {
+  }): Promise<ComparedOutput> {
     const { config: original, root } = originOf(config)
     const lockfile = this.#lockfile ? await createLockfile({ root }) : undefined
     const changes = await diffWithDisk({

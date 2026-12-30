@@ -1,8 +1,8 @@
 import { readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
+import { resolveKubbDir } from '@internals/shared/cli'
 import { isCIEnvironment } from '@internals/utils'
 import { isValid } from 'verkit'
-import { resolveKubbDir } from './kubbDir.ts'
 
 /** NPM registry endpoint used to check for @kubb/cli updates. */
 const KUBB_NPM_PACKAGE_URL = 'https://registry.npmjs.org/@kubb/cli/latest' as const

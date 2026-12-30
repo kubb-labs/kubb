@@ -1,5 +1,6 @@
 import { defineWithTypes } from 'gunshi'
-import { configArg, dryRunId, type DryRunExtensions, logLevelArg } from './shared.ts'
+import { configArg, logLevelArg } from '@internals/shared/cli'
+import { dryRunId, type DryRunExtensions } from './shared.ts'
 
 /**
  * Resolves the effective log level, letting the `--verbose` and `--silent` flags win over `--log-level`.

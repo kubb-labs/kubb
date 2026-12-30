@@ -1,7 +1,5 @@
 import { define } from 'gunshi'
-import { isDebug, isDisabledByEnv } from '../telemetry.ts'
-import { exitCode } from '../utils/exitCode.ts'
-import { readTelemetrySettings, writeTelemetrySettings } from '../utils/telemetrySettings.ts'
+import { exitCode, isDebug, isDisabledByEnv, readTelemetrySettings, writeTelemetrySettings } from '@internals/shared/cli'
 
 const ACTIONS = ['status', 'enable', 'disable'] as const
 type Action = (typeof ACTIONS)[number]

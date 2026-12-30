@@ -203,7 +203,7 @@ The [`output.lint`](/docs/6.x/reference/configuration#outputlint) tool failed. K
 
 ### KUBB_MISSING_DEPENDENCY {#kubb-missing-dependency}
 
-A plugin's required `dependencies` entry is missing from the config. `kubb init` also reports it for an unchosen dependency, and `kubb studio build` for a missing plugin package or `@kubb/build`.
+A plugin's required `dependencies` entry is missing from the config. `kubb init` also reports it for an unchosen dependency, `kubb studio` for a missing `@kubb/studio`, and `kubb studio build` for a missing plugin package or `@kubb/build`.
 
 **Fix:** Install the package the message names, and add a missing plugin to `plugins`.
 

@@ -1,7 +1,7 @@
 import process from 'node:process'
 import { setTimeout as delay } from 'node:timers/promises'
 import { styleText } from 'node:util'
-import { isAgent } from './env.ts'
+import { isAgent } from '@internals/shared/cli'
 import { isOutdated } from './registry.ts'
 import { getLatestVersion } from './updateCheck.ts'
 

@@ -1,6 +1,6 @@
 import { stripVTControlCharacters } from 'node:util'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import * as env from './env.ts'
+import * as terminal from '@internals/shared/cli'
 import * as updateCheck from './updateCheck.ts'
 import { startUpdateNotice } from './updateNotice.ts'
 
@@ -14,7 +14,7 @@ afterEach(() => {
 function stubTerminal(isTTY: boolean) {
   Object.defineProperty(process.stderr, 'isTTY', { value: isTTY, configurable: true })
   // The tests themselves may run under an AI coding agent.
-  vi.spyOn(env, 'isAgent').mockReturnValue(false)
+  vi.spyOn(terminal, 'isAgent').mockReturnValue(false)
 }
 
 describe('startUpdateNotice', () => {
