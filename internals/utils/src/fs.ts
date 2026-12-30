@@ -1,6 +1,6 @@
 import { existsSync, readFile, readFileSync, writeFile } from 'node:fs'
 import { access, glob as globNode, lstat, mkdir, readdir, realpath, rename, rm } from 'node:fs/promises'
-import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
+import { basename, dirname, isAbsolute, join, parse, relative, resolve, sep } from 'node:path'
 import { runtime } from './runtime.ts'
 
 export { existsSync } from 'node:fs'
@@ -249,6 +249,33 @@ export function toPosixPath(filePath: string): string {
  */
 export function relativeStoragePath({ root, filePath }: { root: string; filePath: string }): string {
   return toPosixPath(isAbsolute(filePath) ? relative(resolve(root), filePath) : filePath)
+}
+
+export type RootPatternOptions = {
+  root: string
+  /**
+   * The path functions to read `root` with, such as `path.win32` for a Windows root.
+   *
+   * @default the functions of this platform
+   */
+  pathApi?: { parse: typeof parse; sep: string }
+}
+
+/**
+ * The pattern that finds the project root in a text, or `undefined` for a filesystem root, which would match every
+ * separator. The root matches only as a whole path, so `/srv/app` leaves `/srv/application` and `/home/srv/app` alone.
+ * A Windows root also matches with forward slashes and in another letter case, as tools print it. The capture group
+ * holds the separator after the root, if there is one.
+ */
+export function createRootPattern({ root, pathApi = { parse, sep } }: RootPatternOptions): RegExp | undefined {
+  if (pathApi.parse(root).root === root) return undefined
+
+  const windows = pathApi.sep === '\\'
+  const escaped = root.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const source = windows ? escaped.replaceAll('\\\\', '[\\\\/]') : escaped
+
+  // A dot after the root only blocks the match before a name, so the period that ends a sentence does not.
+  return new RegExp(`(?<![\\w.-])${source}(?:([\\\\/])|(?![\\w-]|\\.\\w))`, windows ? 'gi' : 'g')
 }
 
 /**

@@ -7,6 +7,7 @@ export { escapePointerToken, namedMapKeys, readPointer, unescapePointerToken } f
 export { copyToClipboard } from './copyToClipboard.ts'
 export { openInBrowser } from './openInBrowser.ts'
 export {
+  createRootPattern,
   emptyDir,
   exists,
   existsSync,
@@ -36,7 +37,6 @@ export { configProblem, detectTool, formatters, INVALID_CONFIG_HELP, linters, to
 export { formatMs, getElapsedMs } from './time.ts'
 export type { RenamerAssignOptions, RenamerEmits } from './renamer.ts'
 export { createRenamer, Renamer } from './renamer.ts'
-export { createRootPattern } from './rootPattern.ts'
 export { runtime } from './runtime.ts'
 export { getInputPath, positionInSpec } from './specPosition.ts'
 export { dedent, indent, lineStarts, toPosition, uniqueName, unquote } from './text.ts'
