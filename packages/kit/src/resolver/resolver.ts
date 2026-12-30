@@ -86,6 +86,12 @@ function toBaseName({ name, extname }: Pick<ResolverFileParams, 'name' | 'extnam
   return `${toFilePath(name)}${extname}` as FileNode['baseName']
 }
 
+type FileRules = {
+  baseName: (params: Pick<ResolverFileParams, 'name' | 'extname'>) => FileNode['baseName']
+  // Replaces the built-in `output.path`/`group` layout.
+  path?: (params: ResolverFilePathParams) => string
+}
+
 /**
  * Decides what a plugin's symbols and files are called. Build one with {@link createResolver}, and layer patches over it
  * with `Resolver.merge`.
@@ -110,25 +116,20 @@ export class Resolver {
   #fileNames = { renamer: createRenamer(), strings: memo.create<string, string>(), arrays: createNameNode() }
   #outputDirs = memo.create<Output, Map<string, string>>({ weak: true })
   #tagParents = new Map<string, string>()
-  // Base-name builder from `options.file.baseName`, bound to the resolver so it can reach `this`.
-  // Defaults to `toBaseName` when a resolver sets no `file.baseName`.
-  #baseName: (params: Pick<ResolverFileParams, 'name' | 'extname'>) => FileNode['baseName']
-  // Full-path override from `options.file.path`, bound to the resolver. Absent by default, in which
-  // case the built-in `output.path`/`group` layout is used.
-  #filePath: ((params: ResolverFilePathParams) => string) | undefined
+  // `options.file.baseName` and `options.file.path`, bound to the resolver so they can reach `this`.
+  #fileRules: FileRules
 
   constructor(options: ResolverBuildOptions) {
     this.pluginName = options.pluginName
     this.#options = options
-    this.#baseName = options.file?.baseName ? options.file.baseName.bind(this) : toBaseName
-    this.#filePath = options.file?.path ? options.file.path.bind(this) : undefined
+    this.#fileRules = { baseName: options.file?.baseName?.bind(this) ?? toBaseName, path: options.file?.path?.bind(this) }
     const fileName = options.file?.name
     this.fileName = (node, exportName) => fileName?.call(this, node, exportName)
     this.default = {
       name: camelCase,
       options: resolveOptions,
       path: this.#resolvePath.bind(this),
-      file: this.#resolveFile.bind(this),
+      file: (fileOptions) => this.#resolveFile({ options: fileOptions, rules: { baseName: toBaseName } }),
       banner: this.#resolveBanner.bind(this),
       footer: this.#resolveFooter.bind(this),
     }
@@ -173,7 +174,7 @@ export class Resolver {
   }
 
   file(options: ResolveFileOptions): FileNode {
-    return this.#resolveFile(options)
+    return this.#resolveFile({ options, rules: this.#fileRules })
   }
 
   /**
@@ -276,20 +277,21 @@ export class Resolver {
   }
 
   /** The absolute path `#resolveFile` places a file at. */
-  #resolveFilePath({ name, extname, tag, path: groupPath, root: outputRoot, output, group }: ResolveFileOptions): string {
+  #resolveFilePath({ options, rules }: { options: ResolveFileOptions; rules: FileRules }): string {
+    const { name, extname, tag, path: groupPath, root: outputRoot, output, group } = options
     // A shared schema's file and every import of it move under `shared.path`. Operation files carry a `tag` or `path`, so they stay.
     // A file-mode plugin or a custom `file.path` writes outside the plugin layout, so it shares none.
     const shared = this.#options.shared
-    const root = shared && output.mode === 'directory' && !this.#filePath && !tag && !groupPath && shared.schemas.includes(name) ? shared.path : outputRoot
-    const baseName = this.#baseName({ name, extname })
-    return this.#filePath
-      ? this.#resolveOverridePath(this.#filePath({ baseName, output }), root)
+    const root = shared && output.mode === 'directory' && !rules.path && !tag && !groupPath && shared.schemas.includes(name) ? shared.path : outputRoot
+    const baseName = rules.baseName({ name, extname })
+    return rules.path
+      ? this.#resolveOverridePath(rules.path({ baseName, output }), root)
       : this.#resolvePath({ baseName, tag, path: groupPath, root, output, group })
   }
 
   /** Builds a `FileNode`. */
-  #resolveFile(options: ResolveFileOptions): FileNode {
-    const filePath = this.#resolveFilePath(options)
+  #resolveFile({ options, rules }: { options: ResolveFileOptions; rules: FileRules }): FileNode {
+    const filePath = this.#resolveFilePath({ options, rules })
 
     return ast.factory.createFile({
       path: filePath,
@@ -303,13 +305,10 @@ export class Resolver {
     })
   }
 
-  /** Missing fields default to empty or `false` so the `BannerMeta` shape stays stable, even when a caller such as the barrel plugin has no document metadata. */
+  /** The per-file fields default to empty or `false`, so a banner function can read them for a caller that passes no file. */
   static #buildBannerMeta(meta: InputMeta | undefined, file: ResolveBannerFile | undefined): BannerMeta {
     return {
-      title: meta?.title,
-      description: meta?.description,
-      version: meta?.version,
-      baseURL: meta?.baseURL,
+      ...meta,
       filePath: file?.path ?? '',
       baseName: file?.baseName ?? '',
       isBarrel: file?.isBarrel ?? false,

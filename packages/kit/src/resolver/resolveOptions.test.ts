@@ -48,6 +48,10 @@ describe('resolveOptions', () => {
     })
   })
 
+  it('keeps the operations exclude does not match when include is empty', () => {
+    expect(resolveOptions<Options>(operation, { options: fresh(), include: [], exclude: [{ type: 'tag', pattern: 'store' }] })).toStrictEqual({ output: 'a' })
+  })
+
   it('applies only schemaName filters to a schema', () => {
     const unnamed = ast.factory.createSchema({ type: 'string' })
 

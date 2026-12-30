@@ -7,7 +7,8 @@ import type { RefName } from './from.ts'
 export type Code = {
   readonly text: string
   /**
-   * Absolute paths without a `root`. Pass the importing file's path as `root` when you render them.
+   * Their paths are absolute. In a file that a template returns, Kubb writes them relative to that file. For a file you add
+   * another way, such as with `ctx.addFile`, set the path of that file as `root` on each import.
    */
   readonly imports: ReadonlyArray<ImportNode>
 }

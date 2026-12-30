@@ -42,7 +42,7 @@
   },
   "packageManager": "pnpm@12.31.0",
   "engines": {
-    "node": "^24.11.0 || >=26.0.0",
+    "node": ">=24",
     "pnpm": ">=11.0.0"
   },
   "namespace": "@kubb"

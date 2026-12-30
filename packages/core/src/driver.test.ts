@@ -68,6 +68,12 @@ describe('Driver#setup', () => {
   test.each([
     ['an uncalled plugin factory', { plugins: [function pluginTs() {}] }, 'plugins[0] is a function ("pluginTs"), not a plugin.', 'Call it: pluginTs()'],
     [
+      'an uncalled factory of defineExtension',
+      { plugins: [Object.assign(() => ({}), { kind: 'plugin', meta: { name: 'plugin-zod' } })] },
+      'plugins[0] is the factory of "plugin-zod", not a plugin.',
+      'Call the factory, such as `pluginTs()`.',
+    ],
+    [
       'a duplicate name',
       {
         plugins: [{ meta: { name: 'dup' } }, { meta: { name: 'dup' } }],
@@ -156,6 +162,23 @@ describe('PluginVisitContext diagnostics', () => {
     expect(collect((ctx) => ctx.warn('Enum has no values', { help: 'Add values.', location }))).toMatchObject([
       { code: Diagnostics.code.pluginWarning, severity: 'warning', message: 'Enum has no values', help: 'Add values.', location },
     ])
+  })
+
+  it('keeps a file that exists when ctx.addFile gets one at the same path', async () => {
+    const makeFile = (value: string) =>
+      ast.factory.createFile({
+        path: '/gen/pet.ts',
+        baseName: 'pet.ts',
+        sources: [ast.factory.createSource({ nodes: [ast.factory.createText(value)] })],
+        imports: [],
+        exports: [],
+      })
+    await context().addFile(makeFile('const first = 1'))
+
+    await context().addFile(makeFile('const second = 2'))
+
+    const sources = context().getFile('/gen/pet.ts')?.sources
+    expect(sources?.map((source) => ast.node.getText(source.nodes ?? []))).toStrictEqual(['const first = 1'])
   })
 
   it('reads a file another plugin added after the context was created through ctx.getFile', async () => {
@@ -384,6 +407,7 @@ describe('Driver finalize', () => {
     const ctx = finalize.mock.calls[0]?.[1] as PluginVisitContext
     expect(ctx.plugin.name).toBe('a')
     expect(ctx.plugins.map((plugin) => plugin.name)).toStrictEqual(['a', 'b'])
+    expect(ctx.adapter).toBeNull()
   })
 
   it('merges a returned file into the file with the same path', async () => {

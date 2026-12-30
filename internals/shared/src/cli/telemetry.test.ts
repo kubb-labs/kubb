@@ -106,8 +106,8 @@ describe('buildOtlpPayload', () => {
     expect(filters).toStrictEqual([{ key: 'kubb.plugins', value: { stringValue: 'plugin-ts,plugin-zod' } }])
   })
 
-  it('sends the shape of the plugin options with enum-like values, without usedEnumNames', () => {
-    const plugins = [{ name: 'plugin-ts', options: { output: { path: 'types' }, enumType: 'asConst', usedEnumNames: ['Pet'] } }]
+  it('sends the shape of the plugin options without the strings a user wrote, or usedEnumNames', () => {
+    const plugins = [{ name: 'plugin-ts', options: { output: { path: 'AcmeSecretProject' }, enumType: 'asConst', usedEnumNames: ['Pet'] } }]
     const span = getSpan({ plugins })
 
     expect(span.attributes.find((attribute) => attribute.key === 'kubb.plugin_options')?.value).toStrictEqual({
@@ -117,7 +117,7 @@ describe('buildOtlpPayload', () => {
             kvlistValue: {
               values: [
                 { key: 'name', value: { stringValue: 'plugin-ts' } },
-                { key: 'options', value: { stringValue: '{"output":{"path":"types"},"enumType":"asConst"}' } },
+                { key: 'options', value: { stringValue: '{"output":{"path":"string"},"enumType":"string"}' } },
               ],
             },
           },
@@ -127,7 +127,7 @@ describe('buildOtlpPayload', () => {
     expect(plugins[0]!.options.usedEnumNames).toStrictEqual(['Pet'])
   })
 
-  it('keeps booleans, numbers and enum-like strings, and replaces secrets, paths, URLs, functions, BigInt and cycles with their type', () => {
+  it('keeps booleans and numbers, and replaces strings, functions, BigInt and cycles with their type', () => {
     const cyclic: Record<string, unknown> = { name: 'loop' }
     cyclic.self = cyclic
 
@@ -151,12 +151,12 @@ describe('buildOtlpPayload', () => {
       apiKey: 'string',
       banner: 'string',
       output: { path: 'string', clean: true },
-      paramsCasing: 'camelcase',
+      paramsCasing: 'string',
       retries: 3,
       include: 'array',
       transform: 'function',
       big: 'bigint',
-      cyclic: { name: 'loop', self: { name: 'loop', self: { name: 'loop', self: 'object' } } },
+      cyclic: { name: 'string', self: { name: 'string', self: { name: 'string', self: 'object' } } },
     })
   })
 

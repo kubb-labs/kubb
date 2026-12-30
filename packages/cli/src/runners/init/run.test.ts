@@ -147,6 +147,16 @@ describe('kubb init', () => {
     expect(process.exitCode).toBeUndefined()
   })
 
+  it('creates no package.json in a dry run', async () => {
+    await rm(path.join(cwd, 'package.json'))
+    const init = vi.spyOn(PackageManager.prototype, 'init').mockResolvedValue()
+
+    await run({ yes: true, plugins: 'ts', dryRun: on })
+
+    expect(init).not.toHaveBeenCalled()
+    expect(process.exitCode).toBeUndefined()
+  })
+
   it('goes back to the choices when the review asks to change one', async () => {
     vi.mocked(clack.select)
       .mockResolvedValueOnce('./openapi.yaml')

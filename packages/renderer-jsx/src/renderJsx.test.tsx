@@ -203,10 +203,14 @@ describe('Code as a source', () => {
 })
 
 describe('File copy', () => {
-  it('returns a file node carrying the copy path when copy is set', () => {
+  it('returns a complete FileNode carrying the copy path when copy is set', () => {
     const files = renderJsx(<File baseName="client.ts" path="src/gen/.kubb/client.ts" copy="/abs/templates/client.ts" />)
 
     expect(files[0]).toStrictEqual({
+      kind: 'File',
+      id: expect.stringMatching(/^[0-9a-f]{64}$/),
+      name: 'client',
+      extname: '.ts',
       baseName: 'client.ts',
       path: 'src/gen/.kubb/client.ts',
       meta: {},

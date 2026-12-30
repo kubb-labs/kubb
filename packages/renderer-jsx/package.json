@@ -86,6 +86,6 @@
     "@kubb/ast": "workspace:^"
   },
   "engines": {
-    "node": "^24.11.0 || >=26.0.0"
+    "node": ">=24"
   }
 }

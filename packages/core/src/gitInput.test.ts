@@ -67,6 +67,19 @@ describe('checkoutGitInput', () => {
     await expect(checkoutGitInput(`git+${repo}#missing:specs/openapi.yaml`)).rejects.toMatchObject({ diagnostic: { code: 'KUBB_GIT_INPUT_FAILED' } })
   })
 
+  it('throws KUBB_GIT_INPUT_FAILED with the folder when it cannot write the checkout', async () => {
+    vi.stubEnv('TMPDIR', join(root, 'missing'))
+
+    const error = await checkoutGitInput(`git+${repo}#v1:specs/openapi.yaml`)
+      .catch((caught: unknown) => caught)
+      .finally(() => vi.unstubAllEnvs())
+
+    expect(error).toMatchObject({
+      message: expect.stringContaining(`Cannot create a folder in ${join(root, 'missing')}`),
+      diagnostic: { code: 'KUBB_GIT_INPUT_FAILED' },
+    })
+  })
+
   it('throws the reason of a canceled run instead of a git failure', async () => {
     const controller = new AbortController()
     const checkout = checkoutGitInput(`git+${repo}#v1:specs/openapi.yaml`, controller.signal)

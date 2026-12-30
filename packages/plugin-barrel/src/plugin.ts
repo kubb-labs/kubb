@@ -199,7 +199,7 @@ function createBarrels(files: ReadonlyArray<ast.FileNode>, ctx: KitVisitContext)
  *
  * @example
  * ```ts
- * import { defineConfig } from 'kubb'
+ * import { defineConfig } from 'kubb/config'
  * import { pluginBarrel } from '@kubb/plugin-barrel'
  * import { pluginTs } from '@kubb/plugin-ts'
  * import { pluginZod } from '@kubb/plugin-zod'

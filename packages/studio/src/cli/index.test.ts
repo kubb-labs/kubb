@@ -1,5 +1,6 @@
 import { cli, define, parseArgs, resolveArgs } from 'gunshi'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { command as pairCommand } from './commands/pair.ts'
 import { command as startCommand } from './commands/start.ts'
 import { command as pushCommand } from './commands/push.ts'
 import { command as buildCommand } from './commands/build.ts'
@@ -60,6 +61,12 @@ describe('studio start flags', () => {
     expect(startCommand.args).not.toHaveProperty('token')
     expect(buildCommand.args).not.toHaveProperty('token')
     expect(pushCommand.args).not.toHaveProperty('token')
+  })
+})
+
+describe('studio pair flags', () => {
+  it('offers only the flags that pairing reads', () => {
+    expect(Object.keys(pairCommand.args!).toSorted()).toStrictEqual(['logLevel', 'open', 'url'])
   })
 })
 

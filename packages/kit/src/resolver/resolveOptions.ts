@@ -78,7 +78,7 @@ function applyOverride<TOptions>(options: TOptions, match: Override<TOptions> | 
 
 function nodeOptions<TOptions>(node: FilterFields, { options, exclude = [], include, override = [] }: ResolveOptionsContext<TOptions>): TOptions | null {
   if (exclude.some((filter) => matchesNode(node, filter))) return null
-  if (include && !include.some((filter) => matchesNode(node, filter))) return null
+  if (include?.length && !include.some((filter) => matchesNode(node, filter))) return null
 
   return applyOverride(
     options,

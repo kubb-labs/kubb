@@ -58,7 +58,10 @@ export type PublishedBuild = {
   /** The build's sequence number on its CI runner, shown as `#182`. Absent from a Studio that does not send it. */
   number?: number
   createdAt: string
+  /** When Studio removes the build. A far future date on a build it keeps. */
   expiresAt: string
+  /** Whether Studio keeps the build, as it does a release. Absent from a Studio that does not send it. */
+  kept?: boolean
   /** What changed since the previous build of this package on the same CI runner. */
   changes?: BuildChanges
   /** What differs from the latest build of the CI runner `baseId` names. Absent without a base. */

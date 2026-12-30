@@ -239,7 +239,7 @@ export type Config<TInput = Input> = {
  *
  * `UserConfig` is what you pass to `defineConfig()`. It has optional `root`, `plugins`, and `adapter`
  * fields (which fall back to sensible defaults). All other Config options are available, including `output`, `input`,
- * and `hooks`.
+ * and `diagnostics`.
  *
  * @example
  * ```ts
