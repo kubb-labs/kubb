@@ -12,7 +12,7 @@ import type { GitInputOptions } from './gitInput.ts'
 import { getInputKind } from './input.ts'
 import { runOutputPasses, type RunOutputPassesOptions } from './output/runOutputPasses.ts'
 import { getOutputDir, getSharedDir } from './outputPaths.ts'
-import { createRun, type Run } from './run.ts'
+import { createRun, type Run, type RunListener, type RunListenerPayloads } from './run.ts'
 import { eventName } from './kubbEvents.ts'
 
 function resolveConfig(userConfig: UserConfig): Config {
@@ -218,12 +218,12 @@ type RunEnd = { diagnostics: Array<Diagnostic>; fileCount: number; status: 'succ
  * `createKubb` takes a plain config object (the shape `defineConfig` produces),
  * not a fluent builder.
  *
- * Add listeners with `run.on` before calling `generate()`.
+ * Add listeners with `on` before calling `generate()`.
  *
  * @example
  * ```ts
  * const kubb = createKubb(userConfig)
- * kubb.run.on('kubb:plugins:done', ({ files }) => console.log(`Writing ${files.length} files`))
+ * kubb.on('kubb:plugins:done', ({ files }) => console.log(`Writing ${files.length} files`))
  * const { files } = await kubb.generate()
  * ```
  */
@@ -242,6 +242,19 @@ export class Kubb {
     this.run = options.run ?? createRun()
     this.#signal = AbortSignal.any([options.signal, this.run.signal].filter((signal) => signal !== undefined))
     this.#git = options.git
+  }
+
+  /**
+   * Listens to a moment of the build, in this process. Same as `run.on`: the build waits for `listener`, and a
+   * listener that throws fails the build. Returns a function that removes it.
+   *
+   * @example
+   * ```ts
+   * const off = kubb.on('kubb:plugins:done', ({ files }) => console.log(`Writing ${files.length} files`))
+   * ```
+   */
+  on<TType extends keyof RunListenerPayloads>(type: TType, listener: RunListener<TType>): () => void {
+    return this.run.on(type, listener)
   }
 
   /**

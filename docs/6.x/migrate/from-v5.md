@@ -293,11 +293,11 @@ A build now sends [events](/docs/6.x/reference/kit/hooks#events), plain JSON obj
 + await reporting
 ```
 
-Three [listeners](/docs/6.x/reference/kit/hooks#hooks) are left, for code that acts before the build goes on. Add them with `run.on()`, which replaces `kubb.hooks.hook()`. The others are now events.
+Three [listeners](/docs/6.x/reference/kit/hooks#hooks) are left, for code that acts before the build goes on. Add them with `kubb.on()`, which replaces `kubb.hooks.hook()`. Code that holds only a run calls `run.on()`. The others are now events.
 
 ```diff [generate.ts]
 - kubb.hooks.hook('kubb:plugins:done', ({ files }) => console.log(files.length))
-+ kubb.run.on('kubb:plugins:done', ({ files }) => console.log(files.length))
++ kubb.on('kubb:plugins:done', ({ files }) => console.log(files.length))
 ```
 
 | v5 hook               | v6 hook               | Payload in v6                          |

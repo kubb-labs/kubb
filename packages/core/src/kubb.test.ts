@@ -105,6 +105,20 @@ describe('createKubb', () => {
 
   const config = makeConfig({ output: { path: './gen', clean: true }, plugins: [plugin] as unknown as Array<Plugin> })
 
+  test('calls a listener added with kubb.on, and not after it is removed', async () => {
+    const kubb = createKubb(config)
+    const listener = vi.fn()
+    const remove = kubb.on('kubb:plugins:done', listener)
+
+    await kubb.generate()
+    expect(listener).toHaveBeenCalledTimes(1)
+    expect(listener.mock.calls[0]![0].files.length).toBeGreaterThan(0)
+
+    remove()
+    await kubb.generate()
+    expect(listener).toHaveBeenCalledTimes(1)
+  })
+
   test('moves inline files into the files that import them and does not write the virtual file', async () => {
     const { createFile, createImport, createSource, createText, createType } = ast.factory
     const types = createFile({
