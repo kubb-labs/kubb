@@ -66,8 +66,9 @@ function makeBarrel(dirPath: string, exports: Array<ast.ExportNode>, ctx: WalkCo
   const uniqueExports = exports.flatMap((item) => {
     const itemPath = posix.join(dirPath, item.path)
     // A wildcard export carries no names, so collisions are checked against its source file.
-    const names = getExportNames({ item, dirPath, ctx })
-    const uniqueNames = names.filter((name) => {
+    // One module can hold a type and a value with the same name, so its names are deduplicated first.
+    const names = new Set(getExportNames({ item, dirPath, ctx }))
+    const uniqueNames = [...names].filter((name) => {
       const first = owners.get(name)
       if (!first) {
         owners.set(name, item.path)
@@ -106,12 +107,18 @@ const leafNamesCache = memo.create<ast.FileNode, LeafNames>({ weak: true })
 
 function getLeafNames(sourceFile: ast.FileNode): LeafNames {
   const { sources } = sourceFile
-  return memo(leafNamesCache, sourceFile, () => ({
-    hasSources: sources.length > 0,
-    hasExported: sources.some(isExported),
-    valueNames: exportedNames(sources, 'value'),
-    typeNames: exportedNames(sources, 'type'),
-  }))
+  return memo(leafNamesCache, sourceFile, () => {
+    const valueNames = exportedNames(sources, 'value')
+    const values = new Set(valueNames)
+
+    return {
+      hasSources: sources.length > 0,
+      hasExported: sources.some(isExported),
+      valueNames,
+      // A value export also re-exports the type with its name.
+      typeNames: exportedNames(sources, 'type').filter((name) => !values.has(name)),
+    }
+  })
 }
 
 // A default export can't be re-exported by name.

@@ -65,6 +65,27 @@ describe('getBarrelFiles', () => {
     expect(diagnostics).toMatchObject([{ code: Diagnostics.code.barrelDuplicateExport, severity: 'error' }])
   })
 
+  it.each([
+    { barrelType: 'named', nested: false, exports: [[{ name: 'Pet', space: 'value' }]] },
+    { barrelType: 'all', nested: false, exports: [[{ name: '*', space: 'value' }]] },
+    { barrelType: 'named', nested: true, exports: [[{ name: '*', space: 'value' }]] },
+  ] as const)('exports a type and a value with one name in one file once (type $barrelType, nested $nested)', ({ barrelType, nested, exports }) => {
+    const diagnostics: Array<Diagnostic> = []
+    const source = (code: string, space: ast.Space) => ast.factory.createSource({ name: 'Pet', export: true, space, nodes: [ast.factory.createText(code)] })
+    const file = {
+      ...makeFile(`${ROOT}/pets/pet.ts`),
+      sources: [source('export const Pet = 1', 'value'), source('export type Pet = typeof Pet', 'type')],
+    }
+
+    const barrels = Diagnostics.scope(
+      (diagnostic) => diagnostics.push(diagnostic),
+      () => getBarrelFiles({ index: buildBarrelIndex({ outputPath: ROOT, files: [file] }), barrelType, nested }),
+    )
+
+    expect(diagnostics).toStrictEqual([])
+    expect(barrels.at(-1)?.exports.map(({ names }) => names)).toStrictEqual(exports)
+  })
+
   it('reports a collision once across related barrels', () => {
     const diagnostics: Array<Diagnostic> = []
     const index = buildBarrelIndex({ outputPath: ROOT, files: [makeFile(`${ROOT}/pets/a.ts`, ['Pet']), makeFile(`${ROOT}/pets/b.ts`, ['Pet'])] })
