@@ -1,6 +1,9 @@
 ---
+'@kubb/adapter-oas': patch
 '@kubb/core': patch
 '@kubb/kit': patch
+'@kubb/plugin-barrel': patch
+'kubb': patch
 ---
 
 Correct the JSDoc that editors show for `@kubb/kit`, `@kubb/core` and `defineConfig`.

@@ -37,7 +37,7 @@ function normalizeConfig<TInput>(config: ConfigResult<TInput>): ConfigResult<TIn
  *
  * @example
  * ```ts
- * import { defineConfig } from 'kubb'
+ * import { defineConfig } from 'kubb/config'
  * import { pluginTs } from '@kubb/plugin-ts'
  *
  * export default defineConfig({
@@ -49,7 +49,7 @@ function normalizeConfig<TInput>(config: ConfigResult<TInput>): ConfigResult<TIn
  *
  * @example Function form with CLI options
  * ```ts
- * import { defineConfig } from 'kubb'
+ * import { defineConfig } from 'kubb/config'
  *
  * export default defineConfig(({ input }) => ({
  *   input: input ?? './petStore.yaml',

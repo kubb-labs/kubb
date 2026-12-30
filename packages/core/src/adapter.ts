@@ -71,7 +71,7 @@ export type AdapterType<TName extends string = string, TOptions extends object =
  *
  * @example
  * ```ts
- * import { defineConfig } from 'kubb'
+ * import { defineConfig } from 'kubb/config'
  * import { adapterOas } from '@kubb/adapter-oas'
  * import { pluginTs } from '@kubb/plugin-ts'
  *
