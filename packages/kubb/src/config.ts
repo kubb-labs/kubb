@@ -1,4 +1,4 @@
-import type { PossiblePromise } from '@internals/utils'
+import { isRecord, type PossiblePromise } from '@internals/utils'
 import type { CLIOptions, UserConfig } from '@kubb/core'
 import { applyDefaults } from '@internals/shared/defaults'
 
@@ -7,12 +7,17 @@ export type { BarrelType } from '@kubb/plugin-barrel'
 type ConfigResult<TInput> = UserConfig<TInput> | Array<UserConfig<TInput>>
 type ConfigFunction<TInput, TResult extends ConfigResult<TInput>> = (cli: CLIOptions) => PossiblePromise<TResult>
 
+// A JavaScript config can hold anything, such as `null`. The config loader reports a value that is not an object.
+function withDefaults<TInput>(config: UserConfig<TInput>): UserConfig<TInput> {
+  return isRecord(config) ? applyDefaults(config) : config
+}
+
 function normalizeConfig<TInput>(config: ConfigResult<TInput>): ConfigResult<TInput> {
   if (Array.isArray(config)) {
-    return config.map(applyDefaults)
+    return config.map(withDefaults)
   }
 
-  return applyDefaults(config)
+  return withDefaults(config)
 }
 
 /**
