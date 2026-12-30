@@ -1,5 +1,62 @@
 # Changelog
 
+## v5.45.5 — Dec 30, 2026
+
+### @kubb/cli
+
+#### Bug Fixes
+
+- Keep the password and query string of a URL out of error output when the password holds a quote and an `@`. ([#5167](https://github.com/kubb-labs/kubb/pull/5167), [`0f0d1fb`](https://github.com/kubb-labs/kubb/commit/0f0d1fb49c92c01d6e9e60c0bed058d1b287b302))
+
+### @kubb/core
+
+#### Bug Fixes
+
+- Deprecate `isAggregation` in the argument of a `banner` or `footer` function. It is always `false`, and Kubb v6 removes it. ([#5153](https://github.com/kubb-labs/kubb/pull/5153), [`5cbff6a`](https://github.com/kubb-labs/kubb/commit/5cbff6aa391c8c29a8cf82fc577ae87f19ac6477))
+- Keep the password and query string of a URL out of error output when the password holds a quote and an `@`. ([#5167](https://github.com/kubb-labs/kubb/pull/5167), [`0f0d1fb`](https://github.com/kubb-labs/kubb/commit/0f0d1fb49c92c01d6e9e60c0bed058d1b287b302))
+- Add the hooks `kubb:plugins:start` and `kubb:plugins:done`, and deprecate the hooks Kubb v6 removes.
+  
+  - A `kubb/kit` plugin that sets `hooks` reports `KUBB_DEPRECATED`, because v6 refuses it.
+  - `stored`, `addHooks()`, `printSummary()` and every other hook API that v6 removes shows a hint in the editor.
+  - `kubb:file:processed` passes the printed text as `file.text`, and `formatFileRow` is exported from `@kubb/studio/protocol`.
+  - `studio:disconnected` passes `retryDelayMs`, which replaces `studio:reconnecting`. ([#5158](https://github.com/kubb-labs/kubb/pull/5158), [`8f7fddf`](https://github.com/kubb-labs/kubb/commit/8f7fddf2f00dcb9a0a95b49e32fe58438c664c9a))
+
+### @kubb/kit
+
+#### Bug Fixes
+
+- Deprecate `isAggregation` in the argument of a `banner` or `footer` function. It is always `false`, and Kubb v6 removes it. ([#5153](https://github.com/kubb-labs/kubb/pull/5153), [`5cbff6a`](https://github.com/kubb-labs/kubb/commit/5cbff6aa391c8c29a8cf82fc577ae87f19ac6477))
+- Keep the password and query string of a URL out of error output when the password holds a quote and an `@`. ([#5167](https://github.com/kubb-labs/kubb/pull/5167), [`0f0d1fb`](https://github.com/kubb-labs/kubb/commit/0f0d1fb49c92c01d6e9e60c0bed058d1b287b302))
+- Add the hooks `kubb:plugins:start` and `kubb:plugins:done`, and deprecate the hooks Kubb v6 removes.
+  
+  - A `kubb/kit` plugin that sets `hooks` reports `KUBB_DEPRECATED`, because v6 refuses it.
+  - `stored`, `addHooks()`, `printSummary()` and every other hook API that v6 removes shows a hint in the editor.
+  - `kubb:file:processed` passes the printed text as `file.text`, and `formatFileRow` is exported from `@kubb/studio/protocol`.
+  - `studio:disconnected` passes `retryDelayMs`, which replaces `studio:reconnecting`. ([#5158](https://github.com/kubb-labs/kubb/pull/5158), [`8f7fddf`](https://github.com/kubb-labs/kubb/commit/8f7fddf2f00dcb9a0a95b49e32fe58438c664c9a))
+
+### @kubb/studio
+
+#### Bug Fixes
+
+- Add the hooks `kubb:plugins:start` and `kubb:plugins:done`, and deprecate the hooks Kubb v6 removes.
+  
+  - A `kubb/kit` plugin that sets `hooks` reports `KUBB_DEPRECATED`, because v6 refuses it.
+  - `stored`, `addHooks()`, `printSummary()` and every other hook API that v6 removes shows a hint in the editor.
+  - `kubb:file:processed` passes the printed text as `file.text`, and `formatFileRow` is exported from `@kubb/studio/protocol`.
+  - `studio:disconnected` passes `retryDelayMs`, which replaces `studio:reconnecting`. ([#5158](https://github.com/kubb-labs/kubb/pull/5158), [`8f7fddf`](https://github.com/kubb-labs/kubb/commit/8f7fddf2f00dcb9a0a95b49e32fe58438c664c9a))
+
+### kubb
+
+#### Bug Fixes
+
+- Fix the type error on `output.barrel` in a plugin that imports only `kubb/kit`. ([#5153](https://github.com/kubb-labs/kubb/pull/5153), [`5cbff6a`](https://github.com/kubb-labs/kubb/commit/5cbff6aa391c8c29a8cf82fc577ae87f19ac6477))
+
+### Contributors
+
+Thanks to everyone who contributed to this release:
+
+[@stijnvanhulle](https://github.com/stijnvanhulle)
+
 ## v5.45.4 — Dec 30, 2026
 
 ### @kubb/adapter-oas
