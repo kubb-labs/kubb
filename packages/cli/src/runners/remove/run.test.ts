@@ -220,7 +220,7 @@ describe('kubb remove', () => {
     expect(process.exitCode).toBe(1)
   })
 
-  it('removes a plugin that ships with kubb from the config and keeps it installed', async () => {
+  it('removes a plugin that is not installed from the config, without an uninstall', async () => {
     await writeFile(
       path.join(cwd, 'kubb.config.ts'),
       `import { pluginBarrel } from '@kubb/plugin-barrel'\nimport { pluginX } from '@acme/kubb-plugin-x'\n\nexport default defineConfig({\n  plugins: [pluginBarrel(), pluginX()],\n})\n`,

@@ -562,12 +562,6 @@ importers:
         specifier: ^5.114.4
         version: 5.114.4(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.35)
 
-  packages/plugin-barrel:
-    dependencies:
-      '@kubb/core':
-        specifier: workspace:^
-        version: link:../core
-
   packages/renderer-jsx:
     dependencies:
       '@kubb/ast':

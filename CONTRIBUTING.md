@@ -48,7 +48,6 @@ kubb/
 │   ├── adapter-oas/         # OpenAPI/Swagger adapter (OAS to AST)
 │   ├── schema-json/         # JSON Schema converter (schemas to AST), experimental
 │   ├── renderer-jsx/        # JSX runtime and components for templates
-│   ├── plugin-barrel/       # Deprecated no-op shim, barrels are built into core
 │   ├── unplugin-kubb/       # Bundler integration (Vite, Nuxt, Astro, webpack)
 │   ├── cli/                 # Command-line interface (kubb init, kubb generate)
 │   └── kubb/                # Main package, re-exports the public APIs

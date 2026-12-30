@@ -442,7 +442,7 @@ function planBarrels({ config, plugins }: BarrelInput): BarrelPlan {
   }
 }
 
-type BarrelInput = {
+export type BarrelInput = {
   config: Config
   /** Every plugin of the build, in plugin order. */
   plugins: ReadonlyArray<NormalizedPlugin>

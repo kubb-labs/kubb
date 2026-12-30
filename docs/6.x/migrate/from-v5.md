@@ -110,7 +110,7 @@ Run `kubb generate`, then `git status`. It lists each file v6 writes differently
 
 ## Barrel files {#barrel-files}
 
-Kubb writes the barrel files itself, so `@kubb/plugin-barrel` is no longer needed. `output.barrel` on `defineConfig` and on each plugin works as before. See [Barrel files](/docs/6.x/reference/barrels).
+Kubb writes the barrel files itself, and `@kubb/plugin-barrel` is removed. There is no v6 release of it. `output.barrel` on `defineConfig` and on each plugin works as before. See [Barrel files](/docs/6.x/reference/barrels).
 
 ```diff [kubb.config.ts]
 - import { pluginBarrel } from '@kubb/plugin-barrel'
@@ -122,7 +122,7 @@ Kubb writes the barrel files itself, so `@kubb/plugin-barrel` is no longer neede
   })
 ```
 
-- `pluginBarrel()` still exists and does nothing. It is deprecated: remove it and uninstall the package.
+- Remove `pluginBarrel()` from `plugins` and uninstall `@kubb/plugin-barrel`. The v5 package is not made for Kubb v6.
 - `BarrelType`, `BarrelConfig`, and `PluginBarrelConfig` are exported from `@kubb/core`.
 - `Kubb.ConfigOptionsRegistry` and `Kubb.PluginOptionsRegistry` are removed, because `output.barrel` is part of the config and plugin types.
 
