@@ -36,7 +36,7 @@ describe('getBanner', () => {
     using _tty = fakeTerminal({ hasColors: (count: number) => count <= 256, columns: 200 })
     const banner = getBanner('5.0.0', 'generate')
     // Only the head uses code 230, the highlight; the title also uses the hoodie's 208.
-    expect(banner).toContain('48;5;230')
+    expect(banner).toContain('38;5;230')
     expect(banner).not.toContain('38;2;')
   })
 })

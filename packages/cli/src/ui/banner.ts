@@ -6,9 +6,9 @@ import { styleText } from 'node:util'
  * colors, so a terminal theme cannot repaint it.
  */
 const colors: Record<string, { rgb: [number, number, number]; code: number }> = {
-  /** Outline and eyes. */
+  /** Eyes. */
   k: { rgb: [8, 11, 23], code: 16 },
-  /** Highlight on the hood and in the eyes. */
+  /** Highlight on the hood. */
   W: { rgb: [255, 243, 206], code: 230 },
   /** Lit edge of the hood. */
   Y: { rgb: [255, 218, 102], code: 221 },
@@ -25,22 +25,20 @@ const colors: Record<string, { rgb: [number, number, number]; code: number }> = 
 }
 
 /**
- * Kubb's head as Kubb World draws it at kubb.dev/game, one letter per pixel and `.` for none. Two
- * rows of pixels become one row of terminal cells, so the pixels stay square.
+ * Kubb's head after Kubb World at kubb.dev/game, one letter per pixel and `.` for none. Two rows
+ * of pixels become one row of terminal cells, so the pixels stay square. It has no outline and is
+ * only three cells tall: a terminal with extra line spacing shows its background between rows, and
+ * a dark outline or more rows would add to those lines.
  */
 function pixels(): Array<string> {
   // prettier-ignore
   return [
-    '.....kkkkk....',
-    '...kkWYYOOkk..',
-    '..kYOOOOOOOOk.',
-    '.kYOOOrkkkkkOk',
-    '.kOOOkPPPPPPkk',
-    'kOOOkPWkPPWkPk',
-    'kOORkPWkPPWkPk',
-    '.kORkPHPkkPPHk',
-    '..kRRkPPPPPPk.',
-    '...kkOkkkkkk..',
+    '..WYOOO.',
+    '.YOOOOOO',
+    'OOOrPPPP',
+    'OOPkPPkP',
+    'ORPHPPPH',
+    '.RRPPPP.',
   ]
 }
 
@@ -105,8 +103,8 @@ export function getIntro({
 }): string {
   // The hoodie's fixed code, so the title is Kubb orange whatever the terminal theme does to `yellow`.
   const brand = (value: string, bold = false) => `\x1b[${bold ? '1;' : ''}38;5;${colors.O!.code}m${value}\x1b[0m`
-  // The head is five rows tall and the three lines of text sit beside its middle rows.
-  const text = ['', brand(`KUBB v${version}`, true), styleText('gray', title), `${brand('➜')} ${styleText('white', description)}`, '']
+  // The head is three rows tall, one for each line of text.
+  const text = [brand(`KUBB v${version}`, true), styleText('gray', title), `${brand('➜')} ${styleText('white', description)}`]
 
   return drawHead()
     .map((line, index) => (text[index] ? `  ${line}  ${text[index]}` : `  ${line}`))
