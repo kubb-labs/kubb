@@ -4,7 +4,6 @@ import type { Config, Diagnostic, Hookable, KubbHooks } from '@kubb/core'
 import type { RunnerEvent } from '@kubb/studio'
 import {
   type ChangeTally,
-  createChangeTally,
   createFileChangeTracker,
   createResultRecorder,
   type FileChangeTracker,
@@ -12,6 +11,7 @@ import {
   logLevel as logLevelMap,
   printSummary,
   type PrintSummaryOptions,
+  tallyChanges,
   type TrackedGeneration,
   type Versions,
 } from '@internals/shared'
@@ -27,28 +27,6 @@ import { locateDiagnostics } from './specFrame.ts'
 import { readVersions } from './versions.ts'
 import type { LoggerWriter } from './types.ts'
 import type { OutputCheck } from '../runners/generate/outputCheck.ts'
-
-/** The totals of a check, from the files it found out of date. */
-function tallyCheck({
-  files,
-  unchanged,
-  fromLockfile,
-}: {
-  files: NonNullable<GenerationResult['check']>['files']
-  unchanged: number
-  fromLockfile: number
-}): ChangeTally {
-  const tally = createChangeTally()
-  tally.unchanged = unchanged
-  tally.fromLockfile = fromLockfile
-  for (const file of files) {
-    tally[file.status]++
-    tally.additions += file.additions
-    tally.deletions += file.deletions
-    tally.files.push(file)
-  }
-  return tally
-}
 
 export type SummaryOptions = {
   /** The hooks of the build, which count the files it writes. */
@@ -196,7 +174,7 @@ class Summary {
     if (!outputCheck) return generation.count()
 
     const { unchanged, fromLockfile, ...check } = await outputCheck.compare({ config, texts: generation.texts, paths: generation.paths })
-    return { ...tallyCheck({ files: check.files, unchanged, fromLockfile }), check }
+    return { ...tallyChanges({ files: check.files, unchanged, fromLockfile }), check }
   }
 }
 

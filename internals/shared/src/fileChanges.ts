@@ -145,8 +145,15 @@ function tallyChange({ tally, change }: { tally: ChangeTally; change: FileChange
   tally.files.push(change)
 }
 
-export function createChangeTally(): ChangeTally {
+function createChangeTally(): ChangeTally {
   return { files: [], added: 0, modified: 0, deleted: 0, additions: 0, deletions: 0, unchanged: 0, fromLockfile: 0 }
+}
+
+/** The totals of a comparison with the output on disk. */
+export function tallyChanges({ files, unchanged, fromLockfile }: Pick<ChangeTally, 'files' | 'unchanged' | 'fromLockfile'>): ChangeTally {
+  const tally = { ...createChangeTally(), unchanged, fromLockfile }
+  for (const change of files) tallyChange({ tally, change })
+  return tally
 }
 
 /**
@@ -369,11 +376,7 @@ export class FileChangeTracker {
       lockfile: lockfileOnDisk,
       previousFiles: previous,
     })
-    const tally = createChangeTally()
-    tally.unchanged = diff.unchanged
-    tally.fromLockfile = diff.fromLockfile
-    for (const change of diff.files) tallyChange({ tally, change })
-    return tally
+    return tallyChanges(diff)
   }
 }
 

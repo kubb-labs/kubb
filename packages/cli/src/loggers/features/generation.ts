@@ -90,7 +90,7 @@ class Generation {
 
   #reset(): void {
     const { spinner, timelineView, commandOutput, printer } = this.#options
-    spinner.reset()
+    spinner.stop()
     timelineView.reset()
     commandOutput.reset()
     printer.reset()

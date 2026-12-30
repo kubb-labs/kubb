@@ -40,12 +40,12 @@ export {
 } from './editor/types.ts'
 export {
   type ChangeTally,
-  createChangeTally,
   createFileChangeTracker,
   type FileChangeTracker,
   fingerprintFile,
   forEachChangedFile,
   outputReader,
+  tallyChanges,
   type TrackedGeneration,
 } from './fileChanges.ts'
 export { createEventReader } from './eventReader.ts'

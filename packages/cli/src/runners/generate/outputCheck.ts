@@ -57,7 +57,6 @@ export type OutputCheckOptions = {
 export class OutputCheck {
   readonly #lockfile: boolean
   #changed = false
-  #missingLockfile = false
 
   constructor({ lockfile = true }: OutputCheckOptions = {}) {
     this.#lockfile = lockfile
@@ -65,13 +64,6 @@ export class OutputCheck {
 
   get changed(): boolean {
     return this.#changed
-  }
-
-  /**
-   * `true` once a config that formats or lints its output has no `kubb-lock.json` to compare with.
-   */
-  get missingLockfile(): boolean {
-    return this.#missingLockfile
   }
 
   /**
@@ -129,7 +121,6 @@ export class OutputCheck {
     const origin = originOf(config)
     const lockfile = this.#lockfile ? await createLockfile({ root: origin.root }) : undefined
     const noLockfile = !lockfile?.exists && hasOutputPasses(origin.config)
-    this.#missingLockfile ||= noLockfile
     const stale: Array<FileChange> = []
 
     // One pass: each file is read from both sides, compared and dropped, so only the stale ones stay in memory.

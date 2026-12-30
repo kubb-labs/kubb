@@ -70,10 +70,6 @@ export class Spinner {
     this.#spinner.message(line)
     return true
   }
-
-  reset(): void {
-    this.stop()
-  }
 }
 
 export function createSpinner(ctx: LoggerContext): Spinner {
