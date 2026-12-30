@@ -54,3 +54,26 @@ describe('refs.resolveNode', () => {
     expect(refs.resolveNode('#/$defs/Missing', () => node)).toBeNull()
   })
 })
+
+describe('refs.deref', () => {
+  const responses = {
+    Alias: { $ref: '#/responses/Pets' },
+    Pets: { description: 'Every pet' },
+    Broken: { $ref: '#/responses/Missing' },
+    Loop: { $ref: '#/responses/Back' },
+    Back: { $ref: '#/responses/Loop' },
+  }
+  const refs = createRefs({ document: { responses } })
+
+  it('follows a $ref that points at another $ref', () => {
+    expect(refs.deref({ $ref: '#/responses/Alias' })).toBe(responses.Pets)
+  })
+
+  it('names the $ref in the chain that has no target', () => {
+    expect(() => refs.deref({ $ref: '#/responses/Broken' })).toThrow('Could not find a definition for #/responses/Missing.')
+  })
+
+  it('returns null for a loop', () => {
+    expect(refs.deref({ $ref: '#/responses/Loop' })).toBeNull()
+  })
+})
