@@ -1,3 +1,5 @@
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { gunzipSync } from 'node:zlib'
 import { ast } from '@kubb/ast'
 import { type Config, defineExtension, type Plugin } from '@kubb/core'
@@ -6,8 +8,8 @@ import { createMockedAdapter } from '@kubb/core/mocks'
 const root = '/project'
 
 /**
- * A project whose one plugin injects `src/gen/pet.ts`, named `plugin-barrel` so a build can resolve its package.
- * It writes nothing unless `projectRoot` names a real folder.
+ * A project whose one plugin injects `src/gen/pet.ts`. With `projectRoot`, a real folder, it also installs the
+ * package of the plugin there, so a build can resolve its version. It writes nothing without one.
  */
 export function projectConfig({
   content = 'export const pet = 1',
@@ -23,9 +25,15 @@ export function projectConfig({
   })
   const plugin: Plugin = defineExtension({
     kind: 'plugin',
-    meta: { name: 'plugin-barrel' },
+    meta: { name: 'plugin-fixture' },
     setup: () => ({ files: [file] }),
   })()
+
+  if (projectRoot) {
+    const dir = join(projectRoot, 'node_modules/@kubb/plugin-fixture')
+    mkdirSync(dir, { recursive: true })
+    writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: '@kubb/plugin-fixture', version: '1.0.0' }))
+  }
 
   return {
     root: projectRoot ?? root,

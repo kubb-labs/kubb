@@ -84,7 +84,7 @@ pluginReactQuery({
 | `query.keyName(node)`               | A query key, such as `getPetByIdQueryKey`      | `@kubb/plugin-react-query`, `@kubb/plugin-vue-query`, `@kubb/plugin-swr`            |
 | `response.status(node, statusCode)` | A response name, such as `GetPetByIdStatus200` | `@kubb/plugin-ts`, `@kubb/plugin-zod`, `@kubb/plugin-valibot`, `@kubb/plugin-faker` |
 
-- `@kubb/plugin-redoc` and `@kubb/plugin-barrel` have no `resolver` option.
+- `@kubb/plugin-redoc` has no `resolver` option.
 - Each plugin's options page lists its own namespaces.
 - [Resolver overrides](/docs/6.x/reference/kit/resolvers#resolver-overrides) has the signatures.
 

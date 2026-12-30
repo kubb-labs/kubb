@@ -1,6 +1,5 @@
 import type { CLIOptions, UserConfig } from '@kubb/core'
 import { createMockedAdapter, createMockedPlugin } from '@kubb/core/mocks'
-import { pluginBarrel, pluginBarrelName } from '@kubb/plugin-barrel'
 import { describe, expect, expectTypeOf, test } from 'vitest'
 import { createKubb } from './kubb.ts'
 import { defineConfig } from './config.ts'
@@ -23,14 +22,10 @@ async function settle(config: ConfigShape): Promise<Array<UserConfig>> {
 }
 
 describe('defineConfig', () => {
-  test('does not append pluginBarrel when already in plugins list', () => {
-    expect(resolve({ plugins: [pluginBarrel()] }).plugins?.map((plugin) => plugin.name)).toStrictEqual([pluginBarrelName])
-  })
-
-  test('appends pluginBarrel after a custom plugin and defaults output.barrel to false', () => {
+  test('keeps the plugins as they are and defaults output.barrel to false', () => {
     const resolved = resolve({ plugins: [createMockedPlugin({ name: 'custom', options: {} })] })
 
-    expect(resolved.plugins?.map((plugin) => plugin.name)).toStrictEqual(['custom', pluginBarrelName])
+    expect(resolved.plugins?.map((plugin) => plugin.name)).toStrictEqual(['custom'])
     expect(resolved.output.barrel).toBe(false)
   })
 
@@ -61,7 +56,7 @@ describe('defineConfig', () => {
       // The config loader resolves `root` from the config's folder, so `defineConfig` leaves it unset.
       expect(resolved.root).toBeUndefined()
       expect(resolved.adapter?.name).toBe('oas')
-      expect(resolved.plugins?.map((plugin) => plugin.name)).toStrictEqual([pluginBarrelName])
+      expect(resolved.plugins).toBeUndefined()
       expect(resolved.output).toStrictEqual({ path: './gen', barrel: false, format: false, lint: false })
     }
   })
@@ -95,6 +90,6 @@ describe('createKubb', () => {
     const kubb = createKubb({ ...minimal })
 
     expect(kubb.config.adapter?.name).toBe('oas')
-    expect(kubb.config.plugins.map((plugin) => plugin.name)).toStrictEqual([pluginBarrelName])
+    expect(kubb.config.plugins).toStrictEqual([])
   })
 })

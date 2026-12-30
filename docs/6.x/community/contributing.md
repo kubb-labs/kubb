@@ -35,7 +35,6 @@ navigation:
 | `packages/ast/`           | Universal AST and visitors                                    |
 | `packages/adapter-oas/`   | OpenAPI 2.0 and 3.x adapter                                   |
 | `packages/schema-json/`   | JSON Schema converter                                         |
-| `packages/plugin-barrel/` | Barrel file plugin                                            |
 | `packages/renderer-jsx/`  | JSX runtime and components for templates                      |
 | `packages/cli/`           | The `kubb` CLI                                                |
 | `packages/studio/`        | `kubb studio` and its connection to Kubb Studio               |

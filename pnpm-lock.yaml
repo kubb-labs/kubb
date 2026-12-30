@@ -309,9 +309,6 @@ importers:
       '@kubb/core':
         specifier: workspace:*
         version: link:../../packages/core
-      '@kubb/plugin-barrel':
-        specifier: workspace:*
-        version: link:../../packages/plugin-barrel
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.12
@@ -521,9 +518,6 @@ importers:
       '@kubb/kit':
         specifier: workspace:*
         version: link:../kit
-      '@kubb/plugin-barrel':
-        specifier: workspace:*
-        version: link:../plugin-barrel
       '@kubb/renderer-jsx':
         specifier: workspace:*
         version: link:../renderer-jsx
@@ -567,19 +561,6 @@ importers:
       webpack:
         specifier: ^5.114.4
         version: 5.114.4(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.35)
-
-  packages/plugin-barrel:
-    dependencies:
-      '@kubb/core':
-        specifier: workspace:^
-        version: link:../core
-      '@kubb/kit':
-        specifier: workspace:*
-        version: link:../kit
-    devDependencies:
-      '@internals/utils':
-        specifier: workspace:*
-        version: link:../../internals/utils
 
   packages/renderer-jsx:
     dependencies:
@@ -680,9 +661,6 @@ importers:
       '@kubb/core':
         specifier: workspace:*
         version: link:../core
-      '@kubb/plugin-barrel':
-        specifier: workspace:*
-        version: link:../plugin-barrel
       jiti:
         specifier: ^2.7.0
         version: 2.7.0

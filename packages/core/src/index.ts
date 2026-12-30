@@ -82,5 +82,8 @@ export type {
   ResolvedPluginOptions,
   ResolvePluginOptions,
   BannerMeta,
+  BarrelConfig,
+  BarrelType,
+  PluginBarrelConfig,
 } from './plugin.ts'
 export * from './types.ts'

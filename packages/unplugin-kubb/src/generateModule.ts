@@ -2,7 +2,6 @@ import { realpathSync } from 'node:fs'
 import path from 'node:path'
 import { adapterOas } from '@kubb/adapter-oas'
 import { createKubb, Diagnostics, type Output, type Plugin, type ProblemDiagnostic, type UserConfig } from '@kubb/core'
-import { pluginBarrelName } from '@kubb/plugin-barrel'
 
 // Every plugin writes to this one file, so Kubb merges their output and drops the imports between them.
 const moduleFile = 'index.ts'
@@ -70,7 +69,7 @@ export async function generateModule({
     input,
     output: { path: '.', write: false, barrel: false, format: false, lint: false },
     adapter,
-    plugins: (config.plugins ?? []).filter((plugin) => plugin.meta?.name !== pluginBarrelName).map(toModulePlugin),
+    plugins: (config.plugins ?? []).map(toModulePlugin),
   }).generate({ throwOnError: false })
   const errors = Diagnostics.errors(diagnostics)
   // Files written elsewhere (a bundled client runtime) are left out; no output is an empty module.

@@ -144,7 +144,7 @@ export async function pack({ files, packageInfo }: { files: BuildFiles; packageI
     const entry = [...sources.keys()].filter((path) => /\.(?:[cm]?[jt]sx?)$/.test(path)).map((path) => join(root, path))
     if (entry.length) await compile({ entry, outDir: dist, dtsTsconfig })
     const built = await listAllFiles(dist)
-    // Only `@kubb/plugin-barrel` produces a `dist/index.*` for `main`, `module`, and `exports['.']` to name.
+    // Only a root barrel produces a `dist/index.*` for `main`, `module`, and `exports['.']` to name.
     const hasBarrel = built.includes('index.mjs') && built.includes('index.cjs')
     const manifest = {
       ...packageInfo,

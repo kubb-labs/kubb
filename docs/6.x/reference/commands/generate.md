@@ -83,7 +83,7 @@ Plain output is text without a banner, spinner, color, step lines, or update not
 ```text [Plain output]
 ✗ kubb generate failed · 1 error · 19ms
 output: ./src/gen
-versions: kubb 6.0.0, @kubb/adapter-oas 6.0.0, @kubb/plugin-barrel 6.0.0, @kubb/plugin-ts 6.0.17
+versions: kubb 6.0.0, @kubb/adapter-oas 6.0.0, @kubb/plugin-ts 6.0.17
 
 error KUBB_REF_NOT_FOUND: Could not find a definition for #/components/schemas/Pet.
   at: openapi.yaml:14:15 (#/components/schemas/Pet)

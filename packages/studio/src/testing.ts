@@ -6,7 +6,7 @@ import type { CacheStorage } from './cacheStorage.ts'
 export const root = '/project'
 
 /**
- * A project whose one plugin injects `src/gen/pet.ts`, named `plugin-barrel` so a build can resolve its package.
+ * A project whose one plugin, `plugin-fixture`, injects `src/gen/pet.ts`.
  * It writes nothing unless `projectRoot` names a real folder.
  */
 export function projectConfig({
@@ -23,7 +23,7 @@ export function projectConfig({
   })
   const plugin: Plugin = defineExtension({
     kind: 'plugin',
-    meta: { name: 'plugin-barrel' },
+    meta: { name: 'plugin-fixture' },
     setup: () => ({ files: [file] }),
   })()
 

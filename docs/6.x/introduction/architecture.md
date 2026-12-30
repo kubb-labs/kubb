@@ -79,7 +79,7 @@ A [resolver](/docs/6.x/how-to/customize#resolvers) decides identifiers, file nam
 
 - Kubb runs plugins in their `plugins` order, and places each after its [dependencies](/docs/6.x/reference/kit/extensions#dependencies). `plugin-axios` depends on `plugin-ts`, so `plugin-ts` runs first.
 - A cycle fails the build.
-- `plugin-barrel` writes its barrels in `finalize`, so it sees every file the templates wrote, wherever it stands in the list.
+- Kubb writes the barrels after the `finalize` of every plugin, so they include every file the plugins wrote.
 
 ## Printing {#printing}
 

@@ -123,7 +123,7 @@ jobs:
             cd /kubb/runner/data
             test ! -d node_modules/@kubb/plugin-ts
             test -f node_modules/@kubb/build/package.json
-            node --input-type=module -e "import config from \"./kubb.config.ts\"; if (config.plugins.some(({ name }) => name !== \"plugin-barrel\")) process.exit(1)"
+            node --input-type=module -e "import config from \"./kubb.config.ts\"; if (config.plugins.length) process.exit(1)"
             node node_modules/kubb/bin/kubb.js generate
           '
           docker run --detach --name runner --publish 3000:3000 --env KUBB_STUDIO_URL=http://127.0.0.1:9 --env KUBB_RUNNER_TOKEN=smoke kubb-runner:smoke

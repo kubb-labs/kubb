@@ -97,7 +97,7 @@ With several ids, a failing id sets the exit code, and later ids still run.
 
 :::accordion-item{label="When does a package stay installed?"}
 
-- `@kubb/plugin-barrel` ships with `kubb`, so it leaves the config but stays installed.
+- `@kubb/adapter-oas` ships with `kubb`, so it leaves the config but stays installed.
 - Another config entry still imports the package.
 
 :::

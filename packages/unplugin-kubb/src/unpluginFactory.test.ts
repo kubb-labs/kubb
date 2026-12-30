@@ -54,6 +54,8 @@ describe('unpluginFactory', () => {
           throw new Error('Cannot read the file set as `input`')
         },
       }),
+      // No plugin is added by default, so the config brings the one the summary counts as not run.
+      plugins: [defineExtension({ kind: 'plugin', meta: { name: 'plugin' }, setup: () => undefined })()],
     } satisfies UserConfig
     const pluginOptions = getPluginOptions(unpluginFactory({ config }, viteMeta))
 

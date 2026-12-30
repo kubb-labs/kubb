@@ -1,9 +1,9 @@
-import { ast } from '@kubb/kit'
-import { Diagnostics } from '@kubb/core'
-import type { Diagnostic } from '@kubb/core'
+import { ast } from '@kubb/ast'
 import { describe, expect, it } from 'vitest'
-import { buildBarrelIndex, getBarrelFiles } from './utils.ts'
-import type { BarrelType } from './types.ts'
+import { Diagnostics } from '../diagnostics.ts'
+import type { Diagnostic } from '../diagnostics.ts'
+import type { BarrelType } from '../plugin.ts'
+import { buildBarrelIndex, getBarrelFiles } from './barrel.ts'
 
 function makeFile(filePath: string, names: Array<string> = [], isTypeOnly = false) {
   return ast.factory.createFile({

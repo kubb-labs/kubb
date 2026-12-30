@@ -2,7 +2,7 @@ import { isRecord, type PossiblePromise } from '@internals/utils'
 import type { CLIOptions, UserConfig } from '@kubb/core'
 import { applyDefaults } from '@internals/shared/defaults'
 
-export type { BarrelType } from '@kubb/plugin-barrel'
+export type { BarrelType } from '@kubb/core'
 
 type ConfigResult<TInput> = UserConfig<TInput> | Array<UserConfig<TInput>>
 type ConfigFunction<TInput, TResult extends ConfigResult<TInput>> = (cli: CLIOptions) => PossiblePromise<TResult>
@@ -21,8 +21,7 @@ function normalizeConfig<TInput>(config: ConfigResult<TInput>): ConfigResult<TIn
 }
 
 /**
- * Defines a Kubb build configuration and fills in defaults for any omitted fields: the OpenAPI adapter,
- * `pluginBarrel()`, and `output.barrel`,
+ * Defines a Kubb build configuration and fills in defaults for any omitted fields: the OpenAPI adapter, and `output.barrel`,
  * `output.format` and `output.lint` set to `false`.
  *
  * Accepts a config object, an array of configs, a Promise resolving to one,

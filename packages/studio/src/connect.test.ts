@@ -223,11 +223,11 @@ describe('the handshake', () => {
     await writeFile(join(projectRoot, 'package.json'), JSON.stringify({ devDependencies: { '@acme/plugin-x': '^1.0.0' } }))
     await writeFile(join(packageDir, 'package.json'), JSON.stringify({ name: '@acme/plugin-x', version: '1.2.3' }))
     await writeFile(join(packageDir, 'kubb-extension.json'), JSON.stringify(manifest))
-    const barrelManifest = { kind: 'plugin', name: 'plugin-barrel', export: 'pluginBarrel', displayName: 'Barrel', description: 'Writes barrels.' }
-    const barrelDir = join(projectRoot, 'node_modules/@kubb/plugin-barrel')
-    await mkdir(barrelDir, { recursive: true })
-    await writeFile(join(barrelDir, 'package.json'), JSON.stringify({ name: '@kubb/plugin-barrel', version: '9.9.9' }))
-    await writeFile(join(barrelDir, 'kubb-extension.json'), JSON.stringify(barrelManifest))
+    const bundledManifest = { kind: 'adapter', name: 'adapter-oas', export: 'adapterOas', displayName: 'OAS', description: 'Reads OpenAPI.' }
+    const bundledDir = join(projectRoot, 'node_modules/@kubb/adapter-oas')
+    await mkdir(bundledDir, { recursive: true })
+    await writeFile(join(bundledDir, 'package.json'), JSON.stringify({ name: '@kubb/adapter-oas', version: '9.9.9' }))
+    await writeFile(join(bundledDir, 'kubb-extension.json'), JSON.stringify(bundledManifest))
     const plugin = defineExtension({ kind: 'plugin', meta: { name: 'plugin-x' } })()
     const { runner } = await connectStudio({ root: projectRoot, loadConfigs: async () => [{ ...projectConfig({ projectRoot }), plugins: [plugin] }] })
 
@@ -237,7 +237,7 @@ describe('the handshake', () => {
     // `pnpm test` puts the workspace on NODE_PATH, so Kubb's own extensions may resolve here too.
     expect(config.extensions).toContainEqual({ package: '@acme/plugin-x', version: '1.2.3', manifest })
     // A package that ships with kubb is marked, so Studio offers no `kubb update` for it.
-    expect(config.extensions).toContainEqual({ package: '@kubb/plugin-barrel', version: '9.9.9', manifest: barrelManifest, bundled: true })
+    expect(config.extensions).toContainEqual({ package: '@kubb/adapter-oas', version: '9.9.9', manifest: bundledManifest, bundled: true })
   })
 
   it('reports every entry of a config array, with the credentials left out of a URL input', async () => {
@@ -247,7 +247,7 @@ describe('the handshake', () => {
 
     const { config } = await runner.connect(info)
 
-    const plugins = [{ name: '@kubb/plugin-barrel', options: {} }]
+    const plugins = [{ name: 'plugin-fixture', options: {} }]
     const adapter = { name: '@kubb/adapter-oas', options: {} }
     expect(config.configs).toStrictEqual([
       { input: 'https://example.com/openapi.json?v=2', output: 'src/gen', outputOptions: { clean: false }, plugins, adapter },

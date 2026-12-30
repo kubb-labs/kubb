@@ -136,7 +136,7 @@ export const pluginManifest = defineExtension({
 
 - A returned file merges into a file with the same path.
 - Plugins finalize in plugin order, so a later plugin sees the files an earlier one returned.
-- `pluginBarrel()` is last by default, so the barrels include the files that other plugins return.
+- Kubb writes the barrels after every plugin, so the barrels include the files that the plugins return.
 - `finalize` also runs for a config without an adapter.
 - When it throws, Kubb reports [`KUBB_PLUGIN_FAILED`](/docs/6.x/reference/diagnostics#kubb-plugin-failed) for its plugin. The other plugins still write their files.
 

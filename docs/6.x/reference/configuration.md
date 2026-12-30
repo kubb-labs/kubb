@@ -95,7 +95,7 @@ Kubb stops with [`KUBB_INVALID_CONFIG`](/docs/6.x/reference/diagnostics#kubb-inv
 | `output.format`, `output.lint`  | `false`                                                                | Yes  |
 | `output.defaultBanner`          | `'simple'`                                                             | Yes  |
 | `output.extension`              | `{ '.ts': '' }`                                                        | Yes  |
-| `plugins`                       | `pluginBarrel()`, appended when missing                                |      |
+| `plugins`                       | `[]`                                                                   |      |
 | `adapter`                       | `adapterOas()`                                                         |      |
 | `root`                          | The config file's folder, or the folder above `.config/` or `configs/` | Yes  |
 
@@ -227,7 +227,7 @@ postGenerate: [{ name: 'types', command: 'npm run typecheck' }, 'biome check --w
 #### `output.barrel`
 
 :::field{type="{ type: 'all' | 'named' } | false"}
-The root `index.ts` at `output.path`, with the values of the plugin-level [`output.barrel`](/docs/6.x/reference/plugin-options#output-barrel). A plugin without its own `output.barrel` inherits it. Default: `false`, no root `index.ts`. See [Add barrel files](/docs/6.x/how-to/recipes#barrel-files).
+The root `index.ts` at `output.path`, with the values of the plugin-level [`output.barrel`](/docs/6.x/reference/plugin-options#output-barrel). A plugin without its own `output.barrel` inherits it. Default: `false`, no root `index.ts`. See [Barrel files](/docs/6.x/reference/barrels) and [Add barrel files](/docs/6.x/how-to/recipes#barrel-files).
 :::
 
 #### `output.defaultBanner`
@@ -287,7 +287,7 @@ When both specs of the [array example](#multiple-configurations-array) define `N
 ### `plugins`
 
 :::field{type="Array<Plugin>"}
-The plugins to run, in any order. Kubb runs a plugin after the ones it depends on, and stops with [`KUBB_MISSING_DEPENDENCY`](/docs/6.x/reference/diagnostics#kubb-missing-dependency) when a required one is missing. See [Shared plugin options](/docs/6.x/reference/plugin-options). Default: `[]`, with `pluginBarrel()` appended when missing.
+The plugins to run, in any order. Kubb runs a plugin after the ones it depends on, and stops with [`KUBB_MISSING_DEPENDENCY`](/docs/6.x/reference/diagnostics#kubb-missing-dependency) when a required one is missing. See [Shared plugin options](/docs/6.x/reference/plugin-options). Default: `[]`.
 :::
 
 ### `adapter`

@@ -1,3 +1,4 @@
+import { resolve } from 'node:path'
 import { ast } from '@kubb/ast'
 import { type Config, Diagnostics, type Plugin } from '@kubb/core'
 import { createMockedAdapter, Driver } from '@kubb/core/mocks'
@@ -82,6 +83,31 @@ describe('setup of a plugin', () => {
 
     expect(problems).toStrictEqual([])
     expect(driver.fileManager.files).toMatchObject([{ baseName: 'index.ts', meta: { count: 0 } }])
+  })
+
+  it('gives the barrel of a plugin with its own resolver the banner of the plugin, without a warning', async () => {
+    const file = ast.factory.createFile({
+      path: resolve('gen/types/pet.ts'),
+      baseName: 'pet.ts',
+      meta: { pluginName: meta.name },
+      sources: [ast.factory.createSource({ name: 'Pet', export: true, nodes: [ast.factory.createText('export const Pet = null')] })],
+      imports: [],
+      exports: [],
+    })
+    const plugin = defineExtension({
+      kind: 'plugin',
+      meta,
+      setup: () => ({
+        options: { output: { path: 'types', mode: 'directory', banner: '// header', barrel: { type: 'named' } } },
+        resolver: { name: (name: string) => `${name}Type` },
+        files: [file],
+      }),
+    })()
+
+    const { driver, problems } = await build(plugin)
+
+    expect(problems).toStrictEqual([])
+    expect(driver.fileManager.files.find((item) => item.baseName === 'index.ts')).toMatchObject({ banner: '// header', exports: [{ path: './pet.ts' }] })
   })
 
   it('fails for a plugin of Kubb 5 with hook listeners, instead of dropping them', async () => {

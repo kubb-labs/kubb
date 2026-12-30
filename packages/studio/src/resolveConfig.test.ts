@@ -18,7 +18,6 @@ const pluginXEntry = extension('@acme/kubb-plugin-x', { kind: 'plugin', name: 'p
 // `mergePlugins` resolves through a real `import()`, so the packages it names are stubbed rather
 // than the resolver: after the merge they are the same module.
 vi.mock('@kubb/plugin-zod', () => ({ pluginZod: (options: unknown) => ({ meta: { name: 'plugin-zod' }, options }) }))
-vi.mock('@kubb/plugin-barrel', () => ({ pluginBarrel: (options: unknown) => ({ meta: { name: 'plugin-barrel' }, options }) }))
 vi.mock('@kubb/plugin-react-query', () => ({ pluginReactQuery: (options: unknown) => ({ meta: { name: 'plugin-react-query' }, options }) }))
 vi.mock('@kubb/plugin-ts', () => ({ pluginTs: (options: unknown) => ({ meta: { name: 'plugin-ts' }, options }) }))
 

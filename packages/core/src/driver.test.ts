@@ -98,6 +98,15 @@ describe('Driver#setup', () => {
       ...(help ? { help } : {}),
     })
   })
+
+  it('skips the `pluginBarrel()` of Kubb 5, which has `hooks` and an older version', async () => {
+    const pluginBarrel = { meta: { name: 'plugin-barrel', version: '5.45.6' }, hooks: { 'kubb:plugins:end'() {} } }
+    const driver = makeDriver(makeConfig({ plugins: [pluginBarrel, { meta: { name: 'pluginA' } }] as unknown as Config['plugins'] }))
+
+    await driver.setup()
+
+    expect([...driver.plugins.keys()]).toStrictEqual(['pluginA'])
+  })
 })
 
 describe('PluginVisitContext diagnostics', () => {

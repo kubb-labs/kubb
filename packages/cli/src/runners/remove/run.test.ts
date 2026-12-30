@@ -100,7 +100,6 @@ describe('kubb remove', () => {
       '@acme/kubb-plugin-y': '^1.0.0',
       '@acme/kubb-plugin-x': '^1.2.0',
       '@acme/kubb-adapter-x': '^1.0.0',
-      '@kubb/plugin-barrel': '^5.0.0',
       'left-pad': '^1.0.0',
     }
     await writeFile(path.join(cwd, 'package.json'), JSON.stringify({ devDependencies }))
@@ -221,7 +220,7 @@ describe('kubb remove', () => {
     expect(process.exitCode).toBe(1)
   })
 
-  it('removes a plugin that ships with kubb from the config and keeps it installed', async () => {
+  it('removes a plugin that is not installed from the config, without an uninstall', async () => {
     await writeFile(
       path.join(cwd, 'kubb.config.ts'),
       `import { pluginBarrel } from '@kubb/plugin-barrel'\nimport { pluginX } from '@acme/kubb-plugin-x'\n\nexport default defineConfig({\n  plugins: [pluginBarrel(), pluginX()],\n})\n`,

@@ -3,7 +3,7 @@ import type { FileNode } from '@kubb/ast'
 import type { Adapter } from './adapter.ts'
 import type { ProblemCode } from './diagnostics.ts'
 import type { ImportExtension } from './typescript/index.ts'
-import type { ExtractRegistryKey, Plugin } from './plugin.ts'
+import type { BarrelConfig, Plugin } from './plugin.ts'
 
 /**
  * Source to generate from. Kubb detects what it was given:
@@ -184,7 +184,15 @@ export type Config<TInput = Input> = {
      * ```
      */
     extension?: ImportExtension
-  } & ExtractRegistryKey<Kubb.ConfigOptionsRegistry, 'output'>
+    /**
+     * Barrel configuration for the root barrel file at `config.output.path/index.ts`.
+     * Set to `{ type: 'named' | 'all' }` to opt into a root barrel. Individual plugins can
+     * override this via their own `output.barrel`.
+     *
+     * @default false
+     */
+    barrel?: BarrelConfig | false
+  }
   /**
    * Schemas that several configs of a `defineConfig([...])` array define identically, written once to a shared directory.
    * Give every config that shares the directory the same `path`.

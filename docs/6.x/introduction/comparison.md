@@ -64,7 +64,7 @@ Checked in December 2026 against orval 8.57.0, HeyAPI 0.99.0, and openapi-typesc
 | [Cypress E2E tests](/extensions/kubb-labs/plugin-cypress)          |       ✅       |       🛑       |       🛑       |       🛑       |
 | [MCP server](/extensions/kubb-labs/plugin-mcp)                     |       ✅       |       ✅       |       🛑       |       🛑       |
 | [Redoc API documentation](/extensions/kubb-labs/plugin-redoc)      |       ✅       |       🛑       |       🛑       |       🛑       |
-| [Barrel index files](/extensions/kubb-labs/plugin-barrel)          |       ✅       |       ✅       |       ✅       |       🛑       |
+| [Barrel index files](/docs/6.x/reference/barrels)                  |       ✅       |       ✅       |       ✅       |       🛑       |
 
 1. openapi-typescript 7 reads 3.0 and 3.1 only. Convert 2.0 first, or use version 5.
 2. See [OpenAPI 3.2 features](#openapi-3-2-features).
