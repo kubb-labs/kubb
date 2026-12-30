@@ -312,14 +312,14 @@ Replace the [deprecated APIs](/docs/5.x/reference/deprecations) first. These cha
   + },
   ```
 
-  `finalize` needs Kubb 6, so a plugin that uses it cannot [support v5 and v6](#support-v5-and-v6) in one release.
+  Kubb 5 has `finalize` from v5.45.3, so one release can still [support v5 and v6](#support-v5-and-v6).
 
 - A plugin defined with `defineExtension` from `@kubb/core`, without `kubb/kit`, returns `{ options, files, visitor, finalize }` from `setup`. Kubb calls `visitor.start(ctx)`, then `visitor.visit(node, ctx)` for every schema and operation, then `visitor.end(ctx)`. Any other key fails with [`KUBB_INVALID_PLUGIN_OPTIONS`](/docs/6.x/reference/diagnostics#kubb-invalid-plugin-options).
 - A plugin or adapter object you write by hand needs `meta: { name }`. A `name` on its own fails with [`KUBB_INVALID_PLUGIN_OPTIONS`](/docs/6.x/reference/diagnostics#kubb-invalid-plugin-options). `defineExtension` already requires `meta`.
 
 ### Support v5 and v6 {#support-v5-and-v6}
 
-One release of a plugin can run on both versions, since every replacement but `finalize` works from v5.45:
+One release of a plugin can run on both versions, since every replacement works from v5.45, and `finalize` from v5.45.3:
 
 1. List `kubb` as a peer dependency, and do not list `@kubb/kit` or `@kubb/ast` as a dependency. A plugin that brings its own `@kubb/kit` runs v5 code inside a v6 build.
 2. Import from `kubb/kit` and `kubb/jsx`, so the plugin uses the version the project installs.
@@ -337,6 +337,7 @@ One release of a plugin can run on both versions, since every replacement but `f
 ```
 
 - Write `^6.0.0-beta.0`, since `^6.0.0` leaves out the betas.
+- Write `^5.45.3 || ^6.0.0-beta.1` for a plugin with `finalize`, which `6.0.0-beta.0` does not have.
 - Return `options`, `files` and `templates` from `setup`, since both versions read them. A plugin written against `@kubb/core` alone needs `ctx.setOptions` on v5, which v6 removes, so define it with `kubb/kit` to support both.
 - Keep the `ast.http.isOperation(node)` check, since a v5 operation can lack a `method`.
 - Run your tests against both versions in CI.
