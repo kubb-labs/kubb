@@ -55,15 +55,15 @@ In an interactive terminal, Kubb shows a live view and ends with the [run summar
 In an interactive terminal, Kubb ends with warnings, the next step, and a summary:
 
 ```text [Summary]
-✓ Generated 18 files · 54 unchanged (12 via kubb-lock.json)
-  14 added · 3 modified · 1 deleted · +312 −47
+✓ Generated 18 files · 54 unchanged
+  14 added · 3 modified · 1 deleted
   Finished in 466ms · ./src/gen · 4 plugins
 ```
 
-- `unchanged` counts files whose content did not change, also when `output.clean` rewrites the folder. `via kubb-lock.json` counts those that match only through [`kubb-lock.json`](#kubb-lock), such as formatted files.
+- `unchanged` counts files whose content did not change, also when `output.clean` rewrites the folder.
 - `added`, `modified`, and `deleted` compare with the disk before the run. Only kinds that happened appear, and a config with `output.write: false` leaves the line out.
-- `+312 −47` counts lines by content, so a line moved inside a file counts as neither.
 - With `--dry-run`, the verdict starts with `◇ Dry run:`, counts the files that would change, and ends with "Nothing was written."
+- `--dry-run` and `--check` also count lines, as in `+312 −47`. A line moved inside a file counts as neither. `(12 via kubb-lock.json)` counts the unchanged files that match only through [`kubb-lock.json`](#kubb-lock), such as formatted files.
 
 ### Plain output {#plain-output}
 
@@ -80,7 +80,7 @@ error KUBB_REF_NOT_FOUND: Could not find a definition for #/components/schemas/P
 ```
 
 - A failed run also prints a `versions:` line, a `why:` row per problem, and a `next:` step. A config that fails before its summary prints its `config:` name.
-- A successful run starts with `✓ kubb generate · 3 files changed · +11 -7 · 412ms`, then one line per file, such as `modified  src/gen/types/Pet.ts  +8 -5`, then warnings and failed formatter or linter output.
+- A successful run starts with `✓ kubb generate · 3 files changed · 412ms`, then one line per file, such as `modified  src/gen/types/Pet.ts`, then warnings and failed formatter or linter output.
 - A `--check` without a readable `kubb-lock.json`, or with `--no-lockfile`, adds a `note:` on why formatted files show as out of date.
 - An AI agent gets plain output even in a terminal. Kubb detects one from variables such as `AI_AGENT`, `CLAUDECODE`, `CURSOR_AGENT`, or `CODEX_SANDBOX`. Unset them for the live view: `env -u CLAUDECODE kubb generate`.
 
@@ -112,7 +112,7 @@ error KUBB_REF_NOT_FOUND: Could not find a definition for #/components/schemas/P
 
 A file is up to date when it holds the generated text, or when [`kubb-lock.json`](#kubb-lock) lists it with hashes matching the generated text and the disk. The check needs the lockfile only with `output.format`, `output.lint`, or `output.postGenerate`.
 
-- A `deleted` file is one Kubb no longer generates, shown only with [`output.clean`](/docs/6.x/reference/configuration#outputclean).
+- A `deleted` file is one Kubb no longer generates, hidden files included, shown only with [`output.clean`](/docs/6.x/reference/configuration#outputclean).
 - Warnings, such as a missing `kubb-lock.json`, come before the verdict. In plain output, the first line holds it: `✗ kubb generate --check: 3 files out of date · 412ms`.
 - It cannot run with `--watch`. With `--dry-run`, it behaves like `--check` alone.
 - The config must not set [`output.write`](/docs/6.x/reference/configuration#outputwrite) to `false`.

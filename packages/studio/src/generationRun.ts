@@ -1,6 +1,6 @@
 import path from 'node:path'
-import { type FileChange, forEachChangedFile, hashOf } from '@internals/shared'
-import { getErrorMessage, isPathInside, listAllFiles, read, readIfExists, toError } from '@internals/utils'
+import { diffWithDisk, type FileChange, hashOf } from '@internals/shared'
+import { getErrorMessage, isPathInside, read, toError } from '@internals/utils'
 import {
   type Config,
   createLockfile,
@@ -200,44 +200,18 @@ function describeRun({ run, config, fromStudio }: { run: RunOptions; config: Con
   return `${plugins}, ${where}${fromStudio ? ', from a Studio spec' : ''}`
 }
 
-/**
- * What a dry run would change on disk: each generated file against its copy in the project, and with `output.clean`
- * each file of the output directory the run no longer generates.
- */
-async function diffWithDisk({
-  root,
-  config,
-  files,
-  signal,
-}: {
-  root: string
-  config: Config
-  files: SourceFiles
-  signal: AbortSignal
-}): Promise<Array<FileChange>> {
-  const lockfile = await createLockfile({ root })
-  const changes: Array<FileChange> = []
-  await forEachChangedFile({
-    paths: files.paths,
-    readAfter: (relative) => files.read(relative),
-    readBefore: (relative) => readIfExists(path.resolve(root, relative)),
-    lockfile,
-    onChange: ({ change }) => {
-      changes.push(change)
-    },
-  })
+/** What a dry run would change on disk. `output.clean` never makes it list a folder outside the root. */
+async function previewChanges({ root, config, files }: { root: string; config: Config; files: SourceFiles }): Promise<Array<FileChange>> {
   const outputDir = path.resolve(root, config.output.path)
-  if (config.output.clean && isPathInside(outputDir, root)) {
-    for (const key of await listAllFiles(outputDir)) {
-      signal.throwIfAborted()
-      const relative = path.relative(root, path.resolve(outputDir, key)).replaceAll('\\', '/')
-      // `output.clean` empties the whole folder, `node_modules` included, so each file left there counts as deleted.
-      if (files.paths.has(relative)) continue
-      const lines = (await readIfExists(path.resolve(outputDir, key)))?.trimEnd()
-      changes.push({ path: relative, status: 'deleted', additions: 0, deletions: lines ? lines.split('\n').length : 0 })
-    }
-  }
-  return changes.sort((a, b) => Number(a.path > b.path) - Number(a.path < b.path))
+  const { files: changes } = await diffWithDisk({
+    root,
+    cleanDir: config.output.clean && isPathInside(outputDir, root) ? outputDir : undefined,
+    paths: files.paths,
+    readGenerated: (relative) => files.read(relative),
+    lockfile: await createLockfile({ root }),
+  })
+
+  return changes
 }
 
 // A message of the run rather than a `studio:message`, so Studio gets it too.
@@ -309,7 +283,8 @@ async function generateRun(run: RunOptions): Promise<GenerateResult> {
 
   const buildConfig = toBuildConfig({ run, config, studioInput, merged })
   const files = await build({ run, configs, config, buildConfig })
-  const changes = input.dryRun ? await diffWithDisk({ root, config: buildConfig, files, signal: run.events.signal }) : undefined
+  const changes = input.dryRun ? await previewChanges({ root, config: buildConfig, files }) : undefined
+  run.events.signal.throwIfAborted()
   // A dry run stays out of the kept generations, so the next run still diffs against what was written.
   const output = input.dryRun ? { hashes: await hashFiles(files) } : await keepRun({ run, config: buildConfig, files })
   const info = describeRun({ run, config: buildConfig, fromStudio: studioInput !== undefined })

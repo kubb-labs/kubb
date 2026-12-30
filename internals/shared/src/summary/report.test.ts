@@ -46,20 +46,12 @@ describe('buildReport', () => {
     const report = buildReport({
       ...result,
       changedFiles: [
-        { path: '/tmp/src/gen/tag.ts', status: 'added', additions: 1, deletions: 0 },
-        { path: '/tmp/src/gen/pet.ts', status: 'modified', additions: 2, deletions: 1 },
+        { path: '/tmp/src/gen/tag.ts', status: 'added' },
+        { path: '/tmp/src/gen/pet.ts', status: 'modified' },
       ],
     })
 
     expect(report.files?.map((file) => file.path)).toStrictEqual(['src/gen/pet.ts', 'src/gen/tag.ts'])
-  })
-
-  it('leaves out files under --check, which lists them in check.files', () => {
-    const changed = { path: '/tmp/src/gen/pet.ts', status: 'modified' as const, additions: 1, deletions: 1 }
-    const report = buildReport({ ...result, changedFiles: [changed], check: { changed: true, files: [{ ...changed, path: 'src/gen/pet.ts' }] } })
-
-    expect('files' in report).toBe(false)
-    expect(report.check?.files).toHaveLength(1)
   })
 
   it('carries the versions the host read, and leaves them out otherwise', () => {

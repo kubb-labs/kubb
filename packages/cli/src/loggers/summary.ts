@@ -4,14 +4,13 @@ import { getInputPath, memo } from '@internals/utils'
 import { type Config, type Diagnostic, eventName, getEventSource, type Hookable, type KubbHooks } from '@kubb/core'
 import type { RunnerEvent } from '@kubb/studio'
 import {
-  type ChangeTally,
   createFileChangeTracker,
   type FileChangeTracker,
   type GenerationResult,
   logLevel as logLevelMap,
+  type OutputChanges,
   printSummary,
   type PrintSummaryOptions,
-  tallyChanges,
   toGenerationResult,
   type TrackedGeneration,
   type Versions,
@@ -42,26 +41,21 @@ export type SummaryOptions = {
    * Compares the generated files with the output on disk for `--check`, at every log level.
    */
   outputCheck?: Pick<OutputCheck, 'compare' | 'original'>
-  /** Set to `false` to count the changes of a dry run without `kubb-lock.json`. */
+  /** Set to `false` to compare a dry run without `kubb-lock.json`. */
   lockfile?: boolean
 }
 
-// The summary shows the counted changes, including files the run left as they were.
-function withChanges({
-  result,
-  counted,
-}: {
-  result: GenerationResult
-  counted: (ChangeTally & { check?: GenerationResult['check'] }) | undefined
-}): GenerationResult {
-  if (!counted) return { ...result }
-  const { unchanged, fromLockfile, check, files, ...changes } = counted
+type ComparedOutput = OutputChanges & Pick<GenerationResult, 'check'>
+
+// The summary counts the files the run left as they were too.
+function withChanges({ result, compared }: { result: GenerationResult; compared: ComparedOutput | undefined }): GenerationResult {
+  if (!compared) return result
+  const { files, unchanged, fromLockfile, check } = compared
   return {
     ...result,
-    filesCreated: changes.added + changes.modified + unchanged,
+    filesCreated: files.filter((file) => file.status !== 'deleted').length + unchanged,
     filesUnchanged: unchanged,
     filesFromLockfile: fromLockfile,
-    fileChanges: changes,
     changedFiles: files,
     check,
   }
@@ -187,10 +181,10 @@ class Summary {
       versions: human ? undefined : await this.#readVersions(resolve(config.root ?? '.')),
       dryRun: this.#writesNothing,
     }
-    const counted = generation && result.status !== 'failed' ? await this.#countChanges({ config, generation }) : undefined
+    const compared = generation && result.status !== 'failed' ? await this.#compareOutput({ config, generation }) : undefined
     // A check builds in memory, so its group says so instead of claiming the generation succeeded before the verdict.
     const passedTitle = config.output.write === false ? '✓ Built in memory' : '✓ Generation succeeded'
-    printSummary(withChanges({ result, counted }), {
+    printSummary(withChanges({ result, compared }), {
       logLevel: logLevel as PrintSummaryOptions['logLevel'],
       render: (lines, { status }) =>
         this.#draw({ lines, title: status === 'failed' ? styleText('red', this.#printer.failedTitle()) : styleText('green', passedTitle) }),
@@ -213,19 +207,11 @@ class Summary {
     return memo(this.#versions, root, () => readVersions(root).catch(() => undefined))
   }
 
-  /** The run's totals: the check's comparison, or what the tracker counted. */
-  async #countChanges({
-    config,
-    generation,
-  }: {
-    config: Config
-    generation: TrackedGeneration
-  }): Promise<(ChangeTally & { check?: GenerationResult['check'] }) | undefined> {
-    const outputCheck = this.#outputCheck
-    if (!outputCheck) return generation.count()
+  /** What the run changed: from the check, or else from the tracker. */
+  async #compareOutput({ config, generation }: { config: Config; generation: TrackedGeneration }): Promise<ComparedOutput | undefined> {
+    if (!this.#outputCheck) return generation.changes()
 
-    const { unchanged, fromLockfile, ...check } = await outputCheck.compare({ config, texts: generation.texts, paths: generation.paths })
-    return { ...tallyChanges({ files: check.files, unchanged, fromLockfile }), check }
+    return this.#outputCheck.compare({ config, texts: generation.texts, paths: generation.paths })
   }
 }
 

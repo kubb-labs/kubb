@@ -14,7 +14,6 @@ export {
   isPathInside,
   isRealPathInside,
   listAllFiles,
-  listFiles,
   matchesStored,
   mkdir,
   mkdtemp,

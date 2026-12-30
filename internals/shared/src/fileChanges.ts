@@ -1,34 +1,18 @@
-import { hash } from 'node:crypto'
-import { readFile, readdir } from 'node:fs/promises'
-import { readFileSync } from 'node:fs'
-import { join, resolve } from 'node:path'
-import { inParallel, isPathInside, matchesStored, read, readIfExists } from '@internals/utils'
+import { resolve } from 'node:path'
+import { inParallel, listAllFiles, matchesStored, readIfExists, relativeStoragePath, toPosixPath } from '@internals/utils'
 import { type Config, createLockfile, hasOutputPasses, type Hookable, type KubbHooks, type Lockfile } from '@kubb/core'
-import type { FileChange } from './summary/result.ts'
-
-type Lines = Iterable<string | number>
+import { hashOf } from './generation.ts'
+import type { ChangedFile, FileChange } from './summary/result.ts'
 
 function splitLines(text: string): Array<string> {
   return text ? text.split('\n') : []
 }
 
-// An index loop over UTF-16 code units: this runs over every line of the old output on each clean run, and `for…of`
-// with `codePointAt` takes about twice as long. Both sides of a diff are hashed in the same run, so code units suffice.
-function hashLine(line: string): number {
-  let hash = 0x811c9dc5
-  for (let i = 0; i < line.length; i++) hash = Math.imul(hash ^ line.charCodeAt(i), 0x01000193)
-  return hash
-}
-
-function hashLines(text: string): Int32Array {
-  return Int32Array.from(splitLines(text), hashLine)
-}
-
 /** The lines `after` adds and deletes, counted as a multiset: cheap, and close enough for a summary. A moved line counts as neither. */
-function countLineChanges({ before, after }: { before: Lines; after: Lines }): Pick<FileChange, 'additions' | 'deletions'> {
-  const remaining = new Map<string | number, number>()
-  for (const line of before) remaining.set(line, (remaining.get(line) ?? 0) + 1)
-  const additions = [...after].filter((line) => {
+function countLineChanges({ before, after }: { before: string; after: string }): Pick<FileChange, 'additions' | 'deletions'> {
+  const remaining = new Map<string, number>()
+  for (const line of splitLines(before.trim())) remaining.set(line, (remaining.get(line) ?? 0) + 1)
+  const additions = splitLines(after.trim()).filter((line) => {
     const count = remaining.get(line) ?? 0
     if (count === 0) return true
     remaining.set(line, count - 1)
@@ -39,234 +23,132 @@ function countLineChanges({ before, after }: { before: Lines; after: Lines }): P
 }
 
 /**
- * Reads the output before generation, so cleaning cannot erase the diff baseline. It holds every file's text, so only
- * a dry run and a run with output passes use it.
+ * What a run changed in its output, or would change.
  */
-export async function readOutputFiles(outputPath: string): Promise<Map<string, string>> {
-  const entries = await readdir(outputPath, { recursive: true, withFileTypes: true }).catch(() => [])
-  const files = new Map<string, string>()
-  await inParallel({
-    items: entries.filter((entry) => entry.isFile()).map((entry) => join(entry.parentPath, entry.name)),
-    limit: 50,
-    run: async (filePath) => {
-      const source = await read(filePath).catch(() => null)
-      if (source !== null) files.set(filePath, source)
-    },
-  })
-  return files
-}
-
-/** Hashes of a file `output.clean` deleted, enough to tell whether its regenerated copy changed and by how many lines. */
-export type FileFingerprint = {
-  length: number
-  digest: string
-  lines: Int32Array
-  deletedLines: number
-}
-
-export function fingerprintFile(text: string): FileFingerprint {
-  const body = text.trimEnd()
-  const trimmed = body.trimStart()
-  // A deleted file also counts the blank lines above its first line, which trimming drops.
-  const leading = body.slice(0, body.length - trimmed.length).split('\n').length - 1
-  const lines = hashLines(trimmed)
-
-  return { length: trimmed.length, digest: hash('sha1', trimmed), lines, deletedLines: body ? lines.length + leading : 0 }
-}
-
-/** Fingerprints every file under the output folder right before `output.clean` empties it, one file at a time. */
-export async function readOutputFingerprints(outputPath: string): Promise<Map<string, FileFingerprint>> {
-  const entries = await readdir(outputPath, { recursive: true, withFileTypes: true }).catch(() => [])
-  const fingerprints = new Map<string, FileFingerprint>()
-  for (const entry of entries) {
-    if (!entry.isFile()) continue
-    const filePath = join(entry.parentPath, entry.name)
-    try {
-      // Synchronous on purpose: one read at a time is several times faster here than a pool of `fs.promises` reads.
-      fingerprints.set(filePath, fingerprintFile(readFileSync(filePath, 'utf8')))
-    } catch {
-      /* unreadable, so it cannot be compared */
-    }
-  }
-  return fingerprints
-}
-
-/** An unchanged file: `'lockfile'` when only `kubb-lock.json` matched it, `undefined` when the text is the same. */
-export type Unchanged = 'lockfile' | undefined
-
-/**
- * How one generated file differs from its copy before generation. `previous` is the stored text, the
- * {@link FileFingerprint} of a file `output.clean` deleted, or `null` for a new file.
- */
-export function diffFile({
-  path,
-  next,
-  previous,
-  lockfile,
-}: {
-  path: string
-  next: string
-  previous: string | FileFingerprint | null
-  lockfile?: Pick<Lockfile, 'matches'>
-}): FileChange | Unchanged {
-  if (previous === null) return { path, status: 'added', additions: splitLines(next.trimEnd()).length, deletions: 0 }
-  if (typeof previous !== 'string') {
-    const trimmed = next.trim()
-    if (trimmed.length === previous.length && hash('sha1', trimmed) === previous.digest) return undefined
-    return { path, status: 'modified', ...countLineChanges({ before: previous.lines, after: hashLines(trimmed) }) }
-  }
-  if (matchesStored({ stored: previous, source: next })) return undefined
-  if (lockfile?.matches({ key: path, source: next, disk: previous })) return 'lockfile'
-  return { path, status: 'modified', ...countLineChanges({ before: splitLines(previous.trim()), after: splitLines(next.trim()) }) }
-}
-
-/** The totals the summary prints, and how many unchanged files only `kubb-lock.json` recognized. */
-export type ChangeTally = {
-  /** The changed files, in the order they were counted. */
-  files: Array<FileChange>
-  added: number
-  modified: number
-  deleted: number
-  additions: number
-  deletions: number
+export type OutputChanges<TFile extends ChangedFile = ChangedFile> = {
+  files: Array<TFile>
   unchanged: number
+  /**
+   * The unchanged files that only `kubb-lock.json` matched, such as formatted files.
+   */
   fromLockfile: number
 }
 
-function tallyChange({ tally, change }: { tally: ChangeTally; change: FileChange | Unchanged }): void {
-  if (change === undefined || change === 'lockfile') {
-    tally.unchanged++
-    if (change === 'lockfile') tally.fromLockfile++
-    return
-  }
-  tally[change.status]++
-  tally.additions += change.additions
-  tally.deletions += change.deletions
-  tally.files.push(change)
-}
-
-function createChangeTally(): ChangeTally {
-  return { files: [], added: 0, modified: 0, deleted: 0, additions: 0, deletions: 0, unchanged: 0, fromLockfile: 0 }
-}
-
-/** The totals of a comparison with the output on disk. */
-export function tallyChanges({ files, unchanged, fromLockfile }: Pick<ChangeTally, 'files' | 'unchanged' | 'fromLockfile'>): ChangeTally {
-  const tally = { ...createChangeTally(), unchanged, fromLockfile }
-  for (const change of files) tallyChange({ tally, change })
-  return tally
+export type DiffWithDiskOptions = {
+  root: string
+  /**
+   * The folder `output.clean` empties. Its files that are not in `paths` count as deleted. Leave it out for a config
+   * that does not clean.
+   */
+  cleanDir?: string
+  /**
+   * The generated files, absolute or relative to `root`.
+   */
+  paths: ReadonlySet<string>
+  /**
+   * Reads the generated text of one of `paths`, or `null` when it has none.
+   */
+  readGenerated: (path: string) => Promise<string | null> | string | null
+  lockfile?: Pick<Lockfile, 'matches'>
 }
 
 /**
- * Compares each generated file in `paths` with its copy from before generation, 50 at a time. Shared by `--dry-run`
- * and `--check`.
+ * Compares the files a run generated without writing them with the files on disk, and counts the lines that differ.
+ * `--check`, `--dry-run`, and a dry run from Kubb Studio report the result. Each file is read and dropped again, so
+ * only the changes stay in memory. The `path` of a change is relative to `root`, with forward slashes.
+ *
+ * @example
+ * ```ts
+ * const { files, unchanged } = await diffWithDisk({ root, paths, readGenerated: (path) => texts.get(path) ?? null })
+ * ```
  */
-export async function forEachChangedFile({
-  paths,
-  readAfter,
-  readBefore,
-  lockfile,
-  onChange,
-}: {
-  paths: ReadonlySet<string>
-  readAfter: (path: string) => Promise<string | null>
-  readBefore: (path: string) => Promise<string | null>
-  lockfile?: Pick<Lockfile, 'matches'>
-  onChange: (changed: { change: FileChange; index: number }) => void
-}): Promise<{ unchanged: number; fromLockfile: number }> {
-  const counts = { unchanged: 0, fromLockfile: 0 }
+export async function diffWithDisk({ root, cleanDir, paths, readGenerated, lockfile }: DiffWithDiskOptions): Promise<OutputChanges<FileChange>> {
+  const changes: OutputChanges<FileChange> = { files: [], unchanged: 0, fromLockfile: 0 }
+  // On Windows some plugins record a path with `/` and others with `\`.
+  const toFilePath = (path: string) => resolve(root, toPosixPath(path))
+  const toRelative = (filePath: string) => relativeStoragePath({ root, filePath })
+
   await inParallel({
     items: [...paths],
     limit: 50,
-    run: async (filePath, index) => {
-      const [after, before] = await Promise.all([readAfter(filePath), readBefore(filePath)])
-      if (after === null) return
-      const change = diffFile({ path: filePath, next: after, previous: before, lockfile })
-      if (change === undefined || change === 'lockfile') {
-        counts.unchanged++
-        if (change === 'lockfile') counts.fromLockfile++
+    run: async (path) => {
+      const generated = await readGenerated(path)
+      if (generated === null) return
+      const filePath = toFilePath(path)
+      const stored = await readIfExists(filePath)
+      if (stored === null) {
+        changes.files.push({ path: toRelative(filePath), status: 'added', additions: splitLines(generated.trimEnd()).length, deletions: 0 })
         return
       }
-      onChange({ change, index })
+      if (matchesStored({ stored, source: generated })) {
+        changes.unchanged++
+        return
+      }
+      if (lockfile?.matches({ key: filePath, source: generated, disk: stored })) {
+        changes.unchanged++
+        changes.fromLockfile++
+        return
+      }
+      changes.files.push({ path: toRelative(filePath), status: 'modified', ...countLineChanges({ before: stored, after: generated }) })
     },
   })
-  return counts
-}
 
-/**
- * Reads a generated file once its run ended: from the `texts` Kubb printed when the run wrote nothing
- * (`output.write: false`), else from the disk, where a formatter may have rewritten it.
- */
-export function outputReader(texts?: ReadonlyMap<string, string>): (filePath: string) => Promise<string | null> {
-  if (!texts) return (filePath) => readIfExists(filePath)
-
-  return async (filePath) => texts.get(filePath) ?? null
-}
-
-/** Compares generated output with the files captured before generation, and with `clean` the files it would delete. */
-export async function diffOutput({
-  readAfter,
-  paths,
-  clean,
-  lockfile,
-  previousFiles,
-}: {
-  readAfter: (filePath: string) => Promise<string | null>
-  paths: ReadonlySet<string>
-  clean: boolean
-  lockfile?: Pick<Lockfile, 'matches'>
-  previousFiles: ReadonlyMap<string, string>
-}): Promise<{ files: Array<FileChange>; unchanged: number; fromLockfile: number }> {
-  const changes: Array<FileChange> = []
-  const { unchanged, fromLockfile } = await forEachChangedFile({
-    paths,
-    readAfter,
-    readBefore: async (filePath) => previousFiles.get(filePath) ?? null,
-    lockfile,
-    onChange: ({ change, index }) => {
-      changes[index] = change
-    },
-  })
-  const files = changes.filter(Boolean)
-  if (clean) {
-    for (const [filePath, source] of previousFiles) {
-      if (!paths.has(filePath)) files.push({ path: filePath, status: 'deleted', additions: 0, deletions: splitLines(source.trimEnd()).length })
+  if (cleanDir) {
+    const generated = new Set([...paths].map(toFilePath))
+    for (const name of await listAllFiles(cleanDir)) {
+      const filePath = resolve(cleanDir, name)
+      if (generated.has(filePath)) continue
+      const stored = (await readIfExists(filePath)) ?? ''
+      changes.files.push({ path: toRelative(filePath), status: 'deleted', additions: 0, deletions: splitLines(stored.trimEnd()).length })
     }
   }
+  changes.files.sort((a, b) => a.path.localeCompare(b.path))
 
-  return { files, unchanged, fromLockfile }
-}
-
-type LiveChanges = {
-  tally: ChangeTally
-  // The files `output.clean` is about to delete, the only trace of them once the folder is emptied.
-  fingerprints: Map<string, FileFingerprint>
-  processed: Set<string>
+  return changes
 }
 
 type TrackedRun = {
   config: Config
-  outputPath: string
-  paths: Set<string>
+  paths: ReadonlySet<string>
   // The printed text of each file, only for a run that writes nothing.
   texts?: Map<string, string>
-  // Read-back runs only: the whole output as it was before generation.
-  previous?: Map<string, string>
-  reading?: Promise<Map<string, string>>
-  // A run without output passes counts each file as it is written, against the stored text the write already read.
-  live?: LiveChanges
-  totals?: Promise<ChangeTally | undefined>
+  // Hashes of the files from before the run and of what the run wrote, by path.
+  before: Map<string, string>
+  written: Map<string, string>
+  changes?: Promise<OutputChanges | undefined>
 }
 
-async function countLiveRun({ live, paths }: { live: LiveChanges; paths: Set<string> }): Promise<ChangeTally> {
-  const { tally, fingerprints, processed } = live
-  for (const [filePath, fingerprint] of fingerprints) {
-    if (!paths.has(filePath)) tallyChange({ tally, change: { path: filePath, status: 'deleted', additions: 0, deletions: fingerprint.deletedLines } })
+/** Hashes the text without the whitespace around it, which a write leaves out of its comparison too. */
+const hashText = (text: string) => hashOf(text.trim())
+
+async function readHash(path: string): Promise<string | undefined> {
+  const stored = await readIfExists(path)
+
+  return stored === null ? undefined : hashText(stored)
+}
+
+/** How a file changed, from its hash before and after the run. A side without the file is undefined. */
+function toStatus({ previous, next }: { previous?: string; next?: string }): OutputChanges['files'][number]['status'] {
+  if (next === undefined) return 'deleted'
+
+  return previous === undefined ? 'added' : 'modified'
+}
+
+/** Compares what the run wrote with the hashes from before it. A file that a formatter may have rewritten is read back. */
+async function compareWritten({ config, paths, before, written }: TrackedRun): Promise<OutputChanges> {
+  const changes: OutputChanges = { files: [], unchanged: 0, fromLockfile: 0 }
+  const after = hasOutputPasses(config) ? undefined : written
+  for (const path of new Set([...before.keys(), ...paths])) {
+    const previous = before.get(path)
+    const next = after?.get(path) ?? (await readHash(path))
+    if (previous !== next) {
+      changes.files.push({ path, status: toStatus({ previous, next }) })
+      continue
+    }
+    if (next !== undefined) changes.unchanged++
   }
-  // A blank file left whatever was on disk in place, so a file that is there counts as unchanged.
-  for (const filePath of paths.difference(processed)) {
-    if ((await readIfExists(filePath)) !== null) tally.unchanged++
-  }
-  return tally
+
+  return changes
 }
 
 /** What a generation wrote, as {@link FileChangeTracker} hands it over when the generation ends. */
@@ -274,24 +156,23 @@ export type TrackedGeneration = {
   paths: ReadonlySet<string>
   /** The printed text of each file by its path, only for a run that writes nothing (`output.write: false`). */
   texts?: ReadonlyMap<string, string>
-  /** The run's totals, or undefined when it was not counted. */
-  count: () => Promise<ChangeTally | undefined>
+  /** The files the run changed, or undefined when the tracker did not compare them. */
+  changes: () => Promise<OutputChanges | undefined>
 }
 
 export type FileChangeTrackerOptions = {
   hooks: Hookable<KubbHooks>
-  /** Whether to count a generation's changes. A run that counts nothing still reports its paths. */
+  /** Whether to find what a generation changes. One that is not compared still reports its paths. */
   enabled: boolean
-  /** A dry run writes nothing, so it compares through the lockfile on disk. */
+  /** A dry run writes nothing, so it compares with the files on disk, through their lockfile. */
   dryRun?: boolean
-  /** Set to `false` to count the changes of a dry run without `kubb-lock.json`. */
+  /** Set to `false` to compare a dry run without `kubb-lock.json`. */
   lockfile?: boolean
 }
 
 /**
- * Counts what each generation changes in its output, from the hooks core waits for. A run counts each file as it is
- * written. A dry run, or a run with output passes that rewrite files after the write, reads the output back at the end
- * instead. Call `take()` once the generation ended. The next generation waits until this one is counted.
+ * Finds what each generation changes in its output, from the hooks core waits for. Call `take()` once the generation
+ * ended. The next generation waits until this one is compared.
  */
 export class FileChangeTracker {
   readonly #enabled: boolean
@@ -305,9 +186,9 @@ export class FileChangeTracker {
     this.#enabled = enabled
     this.#dryRun = dryRun
     this.#lockfile = lockfile
-    hooks.hook('kubb:plugins:start', ({ config }) => this.#start(config))
-    hooks.hook('kubb:plugins:done', ({ config, files }) => this.#readBaseline({ config, paths: files.map((file) => file.path) }))
-    hooks.hook('kubb:file:processed', ({ file, source, stored = null }) => this.#countWrite({ path: file.path, source, stored }))
+    // The last moment the old files exist: `output.clean` empties the folder right after this hook, and then the files are written.
+    hooks.hook('kubb:plugins:done', ({ config, files }) => this.#start({ config, paths: new Set(files.map((file) => toPosixPath(file.path))) }))
+    hooks.hook('kubb:file:processed', ({ file, source, stored = null }) => this.#addWrite({ path: toPosixPath(file.path), source, stored }))
   }
 
   /** What the generation of `config` wrote, or undefined when it failed before its plugins ended. */
@@ -315,76 +196,57 @@ export class FileChangeTracker {
     const run = this.#runs.get(config)
     this.#runs.delete(config)
 
-    return run && { paths: run.paths, texts: run.texts, count: () => this.#count(run) }
+    return run && { paths: run.paths, texts: run.texts, changes: () => this.#compare(run) }
   }
 
-  async #start(config: Config): Promise<TrackedRun> {
-    // This generation can write over the files of the one before it. A failed count is for whoever asks for the totals.
-    if (this.#current) await this.#count(this.#current).catch(() => {})
-    const outputPath = resolve(config.root, config.output.path)
-    const tracked = this.#enabled && (this.#dryRun || config.output.write !== false)
-    // Output passes rewrite stored files and a dry run compares through the lockfile, so both read the output back.
-    const live =
-      tracked && !this.#dryRun && !hasOutputPasses(config) ? { tally: createChangeTally(), fingerprints: new Map(), processed: new Set<string>() } : undefined
-    const run: TrackedRun = {
-      config,
-      outputPath,
-      paths: new Set(),
-      texts: config.output.write === false ? new Map() : undefined,
-      live,
-      // Read while the plugins generate. `kubb:plugins:done` waits for it, so cleaning cannot erase the baseline first.
-      reading: tracked && !live ? readOutputFiles(outputPath) : undefined,
-    }
+  async #start({ config, paths }: Pick<TrackedRun, 'config' | 'paths'>): Promise<void> {
+    // This generation can write over the files of the one before it. A failed comparison is for whoever asks for it.
+    if (this.#current) await this.#compare(this.#current).catch(() => {})
+    const run: TrackedRun = { config, paths, texts: config.output.write === false ? new Map() : undefined, before: new Map(), written: new Map() }
     this.#runs.set(config, run)
     this.#current = run
+    if (!this.#enabled || run.texts || !config.output.clean) return
 
-    return run
-  }
-
-  // The last moment the old files exist: `output.clean` empties the folder right after this hook, and then the files are written.
-  async #readBaseline({ config, paths }: { config: Config; paths: ReadonlyArray<string> }): Promise<void> {
-    // A build without an input starts no plugins hook.
-    const run = this.#runs.get(config) ?? (await this.#start(config))
-    run.paths = new Set(paths)
-    if (run.live && config.output.clean) run.live.fingerprints = await readOutputFingerprints(run.outputPath)
-    if (!run.reading) return
-
-    const previous = await run.reading
-    for (const path of paths) {
-      if (previous.has(path) || isPathInside(run.outputPath, path)) continue
-      const source = await readFile(path, 'utf8').catch(() => null)
-      if (source !== null) previous.set(path, source)
+    // Cleaning can empty `shared.path` as well, so the files about to be written are read wherever they are.
+    const outputPath = resolve(config.root, config.output.path)
+    const old = (await listAllFiles(outputPath)).map((name) => toPosixPath(resolve(outputPath, name)))
+    for (const path of new Set([...old, ...paths])) {
+      const stored = await readIfExists(path)
+      if (stored !== null) run.before.set(path, hashText(stored))
     }
-    run.previous = previous
   }
 
-  #countWrite({ path, source, stored }: { path: string; source: string; stored: string | null }): void {
-    const { live, texts } = this.#current ?? {}
-    texts?.set(path, source)
-    // The write trims the source and skips a blank one, which leaves the file as it was.
-    const next = source.trim()
-    if (!live || !next) return
-    live.processed.add(path)
-    tallyChange({ tally: live.tally, change: diffFile({ path, next, previous: stored ?? live.fingerprints.get(path) ?? null }) })
+  #addWrite({ path, source, stored }: { path: string; source: string; stored: string | null }): void {
+    const run = this.#current
+    if (!run) return
+    if (run.texts) {
+      run.texts.set(path, source)
+      return
+    }
+    if (!this.#enabled) return
+    if (stored !== null) run.before.set(path, hashText(stored))
+    // The write skips a blank source, which leaves the file as it was.
+    if (source.trim()) run.written.set(path, hashText(source))
   }
 
-  #count(run: TrackedRun): Promise<ChangeTally | undefined> {
-    return (run.totals ??= this.#compare(run))
+  #compare(run: TrackedRun): Promise<OutputChanges | undefined> {
+    return (run.changes ??= this.#diff(run))
   }
 
-  async #compare({ config, live, paths, texts, previous }: TrackedRun): Promise<ChangeTally | undefined> {
-    if (live) return countLiveRun({ live, paths })
-    if (!previous) return undefined
-    // A dry run opens no lockfile of its own, so the one that describes the files on disk is read here.
-    const lockfileOnDisk = this.#dryRun && this.#lockfile ? await createLockfile({ root: config.root }) : undefined
-    const diff = await diffOutput({
-      readAfter: outputReader(texts),
+  async #diff(run: TrackedRun): Promise<OutputChanges | undefined> {
+    const { config, paths, texts } = run
+    if (!this.#enabled) return undefined
+    if (!texts) return compareWritten(run)
+    if (!this.#dryRun) return undefined
+
+    return diffWithDisk({
+      root: config.root,
+      cleanDir: config.output.clean ? resolve(config.root, config.output.path) : undefined,
       paths,
-      clean: Boolean(config.output.clean),
-      lockfile: lockfileOnDisk,
-      previousFiles: previous,
+      readGenerated: (path) => texts.get(path) ?? null,
+      // A dry run opens no lockfile of its own, so the one that describes the files on disk is read here.
+      lockfile: this.#lockfile ? await createLockfile({ root: config.root }) : undefined,
     })
-    return tallyChanges(diff)
   }
 }
 

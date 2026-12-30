@@ -1,151 +1,136 @@
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import { describe, expect, it } from 'vitest'
-import { createFileChangeTracker, diffFile, diffOutput, fingerprintFile, readOutputFiles, readOutputFingerprints } from './fileChanges.ts'
+import { dirname, join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { type Config, Hookable, type KubbHooks } from '@kubb/core'
+import { createFileChangeTracker, diffWithDisk } from './fileChanges.ts'
 
-describe('diffOutput', () => {
+let root: string
+
+beforeEach(async () => {
+  root = await mkdtemp(join(tmpdir(), 'kubb-file-changes-'))
+})
+
+afterEach(async () => {
+  await rm(root, { recursive: true, force: true })
+})
+
+/** Writes `files` below the root, keyed by relative path. */
+async function seed(files: Record<string, string>): Promise<void> {
+  for (const [path, text] of Object.entries(files)) {
+    await mkdir(dirname(join(root, path)), { recursive: true })
+    await writeFile(join(root, path), text)
+  }
+}
+
+/** Compares `generated`, keyed by absolute path, with the files below the root. */
+function diff({ generated, clean = false }: { generated: Record<string, string>; clean?: boolean }) {
+  return diffWithDisk({
+    root,
+    cleanDir: clean ? join(root, 'gen') : undefined,
+    paths: new Set(Object.keys(generated)),
+    readGenerated: (path) => generated[path] ?? null,
+  })
+}
+
+describe('diffWithDisk', () => {
   it('compares each generated file with disk, and lists the files `clean` would delete', async () => {
-    const dir = await mkdtemp(join(tmpdir(), 'kubb-dry-run-'))
-    try {
-      await mkdir(join(dir, 'gen'))
-      await writeFile(join(dir, 'gen/pet.ts'), 'a\nb\nc')
-      await writeFile(join(dir, 'gen/tag.ts'), 'same')
-      await writeFile(join(dir, 'gen/legacy.ts'), 'old')
-      const generated = new Map([
-        [join(dir, 'gen/pet.ts'), 'a\nB\nc\nd'],
-        [join(dir, 'gen/tag.ts'), 'same'],
-        [join(dir, 'gen/toy.ts'), 'new'],
-      ])
-      const readAfter = async (filePath: string) => generated.get(filePath) ?? null
-      const paths = new Set(generated.keys())
+    await seed({ 'gen/pet.ts': 'a\nb\nc', 'gen/tag.ts': 'same', 'gen/legacy.ts': 'old\n', 'gen/.kubb/fetch.ts': '\n\nd' })
+    const generated = { [join(root, 'gen/pet.ts')]: 'a\nB\nc\nd', [join(root, 'gen/tag.ts')]: 'same', [join(root, 'gen/toy.ts')]: 'new' }
 
-      const previousFiles = await readOutputFiles(join(dir, 'gen'))
-      expect(await diffOutput({ readAfter, paths, clean: true, previousFiles })).toStrictEqual({
-        files: [
-          { path: join(dir, 'gen/pet.ts'), status: 'modified', additions: 2, deletions: 1 },
-          { path: join(dir, 'gen/toy.ts'), status: 'added', additions: 1, deletions: 0 },
-          { path: join(dir, 'gen/legacy.ts'), status: 'deleted', additions: 0, deletions: 1 },
-        ],
-        unchanged: 1,
-        fromLockfile: 0,
-      })
-      expect((await diffOutput({ readAfter, paths, clean: false, previousFiles })).files.map((file) => file.status)).toStrictEqual(['modified', 'added'])
-    } finally {
-      await rm(dir, { recursive: true, force: true })
-    }
+    expect(await diff({ generated, clean: true })).toStrictEqual({
+      files: [
+        { path: 'gen/.kubb/fetch.ts', status: 'deleted', additions: 0, deletions: 3 },
+        { path: 'gen/legacy.ts', status: 'deleted', additions: 0, deletions: 1 },
+        { path: 'gen/pet.ts', status: 'modified', additions: 2, deletions: 1 },
+        { path: 'gen/toy.ts', status: 'added', additions: 1, deletions: 0 },
+      ],
+      unchanged: 1,
+      fromLockfile: 0,
+    })
+    expect((await diff({ generated })).files.map((file) => file.status)).toStrictEqual(['modified', 'added'])
   })
-})
 
-describe('diffFile', () => {
-  it.each([
-    ['a modified file', 'a\nb\nc', 'a\nB\nc\nd'],
-    ['a file with surrounding blank lines', '\n\n  a\nb\n\n', 'a\nb\nc'],
-    ['an unchanged file', 'a\nb\n', '\na\nb'],
-    ['an edit that keeps the length', 'a\nb\nc', 'a\nc\nb'],
-    ['non-ASCII lines', 'é\n🐶\nb', 'é\n🐱\nb'],
-  ])('gives the same change against a fingerprint as against the text, for %s', (_label, stored, next) => {
-    const path = '/gen/pet.ts'
+  it('matches a generated path whatever separator a plugin recorded it with', async () => {
+    await seed({ 'gen/index.ts': 'export {}\n', 'gen/pet.ts': 'export {}\n', 'gen/extra.ts': 'export {}\n' })
+    // The barrel plugin records POSIX paths, other plugins the native form.
+    const generated = { [join(root, 'gen/index.ts').replaceAll('\\', '/')]: 'export {}', [join(root, 'gen/pet.ts').replaceAll('/', '\\')]: 'export {}' }
 
-    expect(diffFile({ path, next, previous: fingerprintFile(stored) })).toStrictEqual(diffFile({ path, next, previous: stored }))
-  })
-})
+    const { files, unchanged } = await diff({ generated, clean: true })
 
-describe('readOutputFingerprints', () => {
-  it('fingerprints every file below the folder and counts the lines a deletion removes, blank lines above the first included', async () => {
-    const dir = await mkdtemp(join(tmpdir(), 'kubb-fingerprints-'))
-    try {
-      await mkdir(join(dir, 'gen/nested'), { recursive: true })
-      await writeFile(join(dir, 'gen/pet.ts'), 'a\nb\nc\n')
-      await writeFile(join(dir, 'gen/nested/tag.ts'), '\n\nd')
-      await writeFile(join(dir, 'gen/blank.ts'), '  \n')
-      const fingerprints = await readOutputFingerprints(join(dir, 'gen'))
-
-      expect(new Map([...fingerprints].map(([path, fingerprint]) => [path, fingerprint.deletedLines]))).toStrictEqual(
-        new Map([
-          [join(dir, 'gen/pet.ts'), 3],
-          [join(dir, 'gen/nested/tag.ts'), 3],
-          [join(dir, 'gen/blank.ts'), 0],
-        ]),
-      )
-      expect(await readOutputFingerprints(join(dir, 'missing'))).toStrictEqual(new Map())
-    } finally {
-      await rm(dir, { recursive: true, force: true })
-    }
+    expect(files.map((file) => file.path)).toStrictEqual(['gen/extra.ts'])
+    expect(unchanged).toBe(2)
   })
 })
 
 describe('FileChangeTracker', () => {
-  it('counts each file as the run writes it, and a file only the old output had as deleted', async () => {
-    const root = await mkdtemp(join(tmpdir(), 'kubb-tracker-'))
-    await mkdir(join(root, 'gen'))
-    await writeFile(join(root, 'gen', 'old.ts'), 'export {}\n')
-    const config = { root, output: { path: 'gen', clean: true } } as Config
+  /** A tracker, and `run`, which sends the hooks of one generation and writes its files in between, the way core does. */
+  function track() {
     const hooks = new Hookable<KubbHooks>()
     const tracker = createFileChangeTracker({ hooks, enabled: true })
-    const pet = join(root, 'gen', 'pet.ts')
-
-    await hooks.callHook('kubb:plugins:start', { config } as never)
-    await hooks.callHook('kubb:plugins:done', { config, files: [{ path: pet }] } as never)
-    await hooks.callHook('kubb:file:processed', { file: { path: pet }, source: 'export type Pet = {\n  id: number\n}', stored: null } as never)
-    const generation = tracker.take(config)
-
-    expect(generation?.paths).toStrictEqual(new Set([pet]))
-    expect(await generation?.count()).toMatchObject({ added: 1, deleted: 1, additions: 3, deletions: 1 })
-    expect(tracker.take(config)).toBeUndefined()
-    await rm(root, { recursive: true, force: true })
-  })
-
-  it('reads a file outside the output folder before the run writes it, so its change is counted', async () => {
-    const root = await mkdtemp(join(tmpdir(), 'kubb-tracker-'))
-    const config = { root, output: { path: 'gen', format: 'oxfmt' } } as Config
-    const hooks = new Hookable<KubbHooks>()
-    const tracker = createFileChangeTracker({ hooks, enabled: true })
-    const client = join(root, 'client.ts')
-    await writeFile(client, 'export const client = 1\n')
-
-    await hooks.callHook('kubb:plugins:start', { config } as never)
-    await hooks.callHook('kubb:plugins:done', { config, files: [{ path: client }] } as never)
-    await writeFile(client, 'export const client = 2\n')
-
-    expect(await tracker.take(config)?.count()).toMatchObject({ added: 0, modified: 1, additions: 1, deletions: 1 })
-    await rm(root, { recursive: true, force: true })
-  })
-
-  it.each([
-    ['as soon as it starts', ['kubb:plugins:start', 'kubb:plugins:done']],
-    ['without an input, so before it writes', ['kubb:plugins:done']],
-  ] as const)('counts a config before the next one writes the same file, %s', async (_label, names) => {
-    const root = await mkdtemp(join(tmpdir(), 'kubb-tracker-'))
-    const configs = ['first', 'second'].map((name) => ({ name, root, output: { path: 'gen', format: 'oxfmt' } }) as Config)
-    const hooks = new Hookable<KubbHooks>()
-    const tracker = createFileChangeTracker({ hooks, enabled: true })
-    const pet = join(root, 'gen', 'pet.ts')
-    await mkdir(join(root, 'gen'))
-
-    for (const [index, config] of configs.entries()) {
-      for (const name of names) await hooks.callHook(name, { config, files: [{ path: pet }] } as never)
-      await writeFile(pet, 'line\n'.repeat(index + 1))
+    async function run({ config, files, format = (source) => source }: { config: Config; files: Record<string, string>; format?: (source: string) => string }) {
+      await hooks.callHook('kubb:plugins:done', { config, files: Object.keys(files).map((path) => ({ path: join(root, path) })) } as never)
+      if (config.output.clean) await rm(join(root, 'gen'), { recursive: true, force: true })
+      for (const [path, source] of Object.entries(files)) {
+        await hooks.callHook('kubb:file:processed', { file: { path: join(root, path) }, source, stored: null } as never)
+        await seed({ [path]: format(source) })
+      }
     }
 
-    // The terminal asks for the totals late, once the second config wrote its file too.
-    const totals = await Promise.all(configs.map((config) => tracker.take(config)?.count()))
-    expect(totals).toMatchObject([
-      { added: 1, additions: 1 },
-      { modified: 1, additions: 1 },
-    ])
-    await rm(root, { recursive: true, force: true })
+    return { tracker, run }
+  }
+
+  it('lists the files a cleaned run adds, changes, and deletes, and counts the rest as unchanged', async () => {
+    await seed({ 'gen/old.ts': 'export {}\n', 'gen/pet.ts': 'a\n', 'gen/tag.ts': 'tag\n' })
+    const config = { root, output: { path: 'gen', clean: true } } as Config
+    const { tracker, run } = track()
+
+    await run({ config, files: { 'gen/pet.ts': 'b', 'gen/tag.ts': 'tag', 'gen/toy.ts': 'toy' } })
+    const generation = tracker.take(config)
+
+    expect(await generation?.changes()).toStrictEqual({
+      files: [
+        { path: join(root, 'gen/old.ts'), status: 'deleted' },
+        { path: join(root, 'gen/pet.ts'), status: 'modified' },
+        { path: join(root, 'gen/toy.ts'), status: 'added' },
+      ],
+      unchanged: 1,
+      fromLockfile: 0,
+    })
+    expect(tracker.take(config)).toBeUndefined()
+  })
+
+  it('compares what a formatter left on disk, also for a file outside the output folder', async () => {
+    await seed({ 'gen/pet.ts': 'pet;\n', 'client.ts': 'client = 1;\n' })
+    const config = { root, output: { path: 'gen', clean: true, format: 'oxfmt' } } as Config
+    const { tracker, run } = track()
+
+    await run({ config, files: { 'gen/pet.ts': 'pet', 'client.ts': 'client = 2' }, format: (source) => `${source};\n` })
+
+    expect(await tracker.take(config)?.changes()).toStrictEqual({
+      files: [{ path: join(root, 'client.ts'), status: 'modified' }],
+      unchanged: 1,
+      fromLockfile: 0,
+    })
+  })
+
+  it('compares a config before the next one writes the same file', async () => {
+    const configs = ['first', 'second'].map((name) => ({ name, root, output: { path: 'gen', clean: true, format: 'oxfmt' } }) as Config)
+    const { tracker, run } = track()
+
+    for (const config of configs) await run({ config, files: { 'gen/pet.ts': config.name! } })
+
+    // The terminal asks for the changes late, once the second config wrote its file too.
+    const changes = await Promise.all(configs.map((config) => tracker.take(config)?.changes()))
+    expect(changes.map((change) => change?.files.map((file) => file.status))).toStrictEqual([['added'], ['modified']])
   })
 
   it('hands over the printed text of a run that writes nothing', async () => {
-    const config = { root: '/project', output: { path: 'gen', write: false } } as Config
-    const hooks = new Hookable<KubbHooks>()
-    const tracker = createFileChangeTracker({ hooks, enabled: true })
+    const config = { root, output: { path: 'gen', write: false } } as Config
+    const { tracker, run } = track()
 
-    await hooks.callHook('kubb:plugins:done', { config, files: [{ path: '/project/gen/pet.ts' }] } as never)
-    await hooks.callHook('kubb:file:processed', { file: { path: '/project/gen/pet.ts' }, source: 'export {}', stored: null } as never)
+    await run({ config, files: { 'gen/pet.ts': 'export {}' } })
 
-    expect(tracker.take(config)?.texts).toStrictEqual(new Map([['/project/gen/pet.ts', 'export {}']]))
+    expect(tracker.take(config)?.texts).toStrictEqual(new Map([[join(root, 'gen/pet.ts'), 'export {}']]))
   })
 })

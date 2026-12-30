@@ -146,7 +146,8 @@ describe('installSummary', () => {
       const text = stripVTControlCharacters(lines.join('\n'))
       // A deletion is a change too, so four files change.
       expect(text).toContain(dryRun ? '◇ Dry run: 4 files would change · 1 unchanged' : '✓ Generated 4 files · 1 unchanged')
-      expect(text).toContain('1 added · 2 modified · 1 deleted · +3 −3')
+      expect(text).toContain('  1 added · 2 modified · 1 deleted')
+      expect(text.includes('+3 −3')).toBe(dryRun)
       if (dryRun) {
         expect(text).toContain('Nothing was written.')
         expect(await readFile(stale, 'utf8')).toBe('gone')
@@ -176,7 +177,7 @@ describe('installSummary', () => {
 
       await writeFile(pet, 'a\nb\nc\n// edited by hand\n')
       const edited = await summarize({ root, output, entries })
-      expect(edited).toContain('  1 modified · +0 −1')
+      expect(edited).toContain('  1 modified')
 
       const cleaned = await summarize({
         root,
@@ -188,7 +189,7 @@ describe('installSummary', () => {
         ],
       })
       expect(cleaned).toContain('✓ Generated 2 files · 1 unchanged')
-      expect(cleaned).toContain('  1 modified · 1 deleted · +2 −3')
+      expect(cleaned).toContain('  1 modified · 1 deleted')
     } finally {
       await rm(root, { recursive: true, force: true })
     }
@@ -248,12 +249,12 @@ describe('installSummary', () => {
       return writes.join('')
     }
 
-    it('hands the plain summary each changed file with its status and line counts', async () => {
+    it('hands the plain summary each changed file with its status', async () => {
       const text = await generatePlain()
 
-      expect(text).toMatch(/^✓ kubb generate · 2 files changed · \+3 -1/)
-      expect(text).toContain('modified  gen/pet.ts  +2 -1')
-      expect(text).toContain('added     gen/tag.ts  +1 -0')
+      expect(text).toMatch(/^✓ kubb generate · 2 files changed · \d/)
+      expect(text).toContain('modified  gen/pet.ts\n')
+      expect(text).toContain('added     gen/tag.ts')
     })
   })
 
