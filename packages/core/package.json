@@ -65,7 +65,7 @@
     "pretty-ms": "catalog:",
     "tinyexec": "catalog:",
     "verkit": "^0.5.0",
-    "yuku": "^0.30.2"
+    "yuku": "^0.31.0"
   },
   "devDependencies": {
     "@internals/utils": "workspace:*",
