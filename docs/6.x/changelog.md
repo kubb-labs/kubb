@@ -51,6 +51,7 @@ Update with `npm install kubb@beta`.
 - Keep a file that exists when a template adds one at the same path with `ctx.addFile()`. The new file replaced it before. ([#5187](https://github.com/kubb-labs/kubb/pull/5187))
 - Print valid TypeScript for `<Function.Arrow export default>`. ([#5187](https://github.com/kubb-labs/kubb/pull/5187))
 - Report `KUBB_POST_GENERATE_FAILED`, `KUBB_FORMAT_FAILED` or `KUBB_LINT_FAILED` when Node.js refuses to start a command, and `KUBB_GIT_INPUT_FAILED` when Kubb cannot create the temporary folder for a git `input`. Under `--permission`, a refused `output.postGenerate` command or temporary folder names the missing flag. ([#5187](https://github.com/kubb-labs/kubb/pull/5187))
+- Start no further `output.postGenerate` command after a run is canceled between two of them. ([#5188](https://github.com/kubb-labs/kubb/pull/5188))
 - Name the plugin or adapter when its factory is in the config without a call. ([#5187](https://github.com/kubb-labs/kubb/pull/5187))
 
 ### @kubb/kit
@@ -62,7 +63,7 @@ Update with `npm install kubb@beta`.
 
 #### Bug Fixes
 
-- An empty `include` generates every operation, also when `exclude` or `override` is set. `include: []` next to an `exclude` left out all operations before. ([#5187](https://github.com/kubb-labs/kubb/pull/5187))
+- An empty `include` generates every operation that `exclude` does not match. `include: []` next to an `exclude` left out all operations before. ([#5187](https://github.com/kubb-labs/kubb/pull/5187))
 - Pass every field of the document metadata to an `output.banner` or `output.footer` function. Fields such as `meta.license`, `meta.contact` and `meta.tags` were always `undefined` before. ([#5187](https://github.com/kubb-labs/kubb/pull/5187))
 - Report `KUBB_INPUT_NOT_FOUND` and say that the `input` is a folder when it points at one. ([#5187](https://github.com/kubb-labs/kubb/pull/5187))
 
