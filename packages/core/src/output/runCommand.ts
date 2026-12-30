@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import process from 'node:process'
 import { createInterface } from 'node:readline'
-import { getElapsedMs, nextTurn } from '@internals/utils'
+import { getElapsedMs, nextTurn, toError } from '@internals/utils'
 import { x } from 'tinyexec'
 import type { Output, Result } from 'tinyexec'
 import { host } from '../host.ts'
@@ -49,6 +49,15 @@ export type RunCommandOptions = {
 }
 
 const KILL_GRACE_MS = 2_000
+
+// `spawn` throws, instead of failing the child, when Node.js refuses the call, such as under `--permission` without `--allow-child-process`.
+function trySpawn(spawn: () => Result): Result | Error {
+  try {
+    return spawn()
+  } catch (error) {
+    return toError(error)
+  }
+}
 
 type WaitForCommandOptions = { proc: Result; run: Run | undefined; id: string; commandLine: string }
 
@@ -100,12 +109,15 @@ export async function runCommand({ run, step, command, args = [], name, cwd = ho
   const { id } = action
   run?.emit({ type: eventName.actionStart, data: { ...action, args: [...args] } })
 
-  const proc = x(command, [...args], {
-    signal,
-    throwOnError: false,
-    nodeOptions: { cwd, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], detached: process.platform !== 'win32' },
-  })
-  const result = await waitForCommand({ proc, run, id, commandLine: [command, ...args].join(' ') })
+  const proc = trySpawn(() =>
+    x(command, [...args], {
+      signal,
+      throwOnError: false,
+      nodeOptions: { cwd, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], detached: process.platform !== 'win32' },
+    }),
+  )
+  const result: CommandResult =
+    proc instanceof Error ? { success: false, error: proc } : await waitForCommand({ proc, run, id, commandLine: [command, ...args].join(' ') })
   const ended = { ...action, duration: Math.round(getElapsedMs(hrStart)) }
   run?.emit(
     {
