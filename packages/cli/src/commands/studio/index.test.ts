@@ -10,6 +10,7 @@ const runStudio = vi.hoisted(() => vi.fn((_values: unknown, action: (options: un
 const login = vi.hoisted(() => vi.fn())
 const connect = vi.hoisted(() => vi.fn())
 const startWorker = vi.hoisted(() => vi.fn())
+const stopWorker = vi.hoisted(() => vi.fn())
 const clearCredentials = vi.hoisted(() => vi.fn())
 
 vi.mock('../../runners/studio/run.ts', () => ({
@@ -20,7 +21,7 @@ vi.mock('../../runners/studio/run.ts', () => ({
   redeemPairing: vi.fn(),
   takePairingCode: () => undefined,
 }))
-vi.mock('../../runners/studio/background.ts', () => ({ startWorker, stopWorker: vi.fn() }))
+vi.mock('../../runners/studio/background.ts', () => ({ startWorker, stopWorker }))
 vi.mock('../../runners/studio/credentials.ts', () => ({ clearCredentials }))
 
 describe('routeStudioFlags', () => {
@@ -112,6 +113,13 @@ describe('studio subcommands', () => {
 
     expect(clearCredentials).toHaveBeenCalledOnce()
     expect(login).not.toHaveBeenCalled()
+  })
+
+  it('stops the background worker through the runner that prints a failure for kubb studio stop', async () => {
+    await runKubb(['studio', 'stop'])
+
+    expect(runStudio).toHaveBeenCalledOnce()
+    expect(stopWorker).toHaveBeenCalledOnce()
   })
 
   it.each([[['start']], [['run', '--detach']], [['run', '-d']]])('starts the background worker for kubb studio %j', async (args) => {
