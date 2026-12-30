@@ -317,7 +317,8 @@ describe('Driver visitor', () => {
 
   describe('duration', () => {
     beforeEach(() => {
-      vi.useFakeTimers()
+      // The build waits for a real turn of the event loop between plugins.
+      vi.useFakeTimers({ toFake: ['performance'] })
     })
 
     afterEach(() => {

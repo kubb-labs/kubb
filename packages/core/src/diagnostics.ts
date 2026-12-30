@@ -1,10 +1,12 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { formatMs, getErrorChain, getErrorMessage, toError } from '@internals/utils'
 import { type DiagnosticCode, diagnosticCode, docsUrl, explain } from './diagnosticCatalog.ts'
-import { crashCodes, format, serialize } from './formatDiagnostic.ts'
+import { crashCodes, type DiagnosticPosition, format, serialize } from './formatDiagnostic.ts'
 import type { ExtensionKind, ExtensionMeta } from './extension.ts'
 import type { KubbHooks } from './types.ts'
 import type { Hookable } from './hookable.ts'
+import type { KubbEventPayloads } from './kubbEvents.ts'
+import type { Run } from './run.ts'
 
 /**
  * How serious a diagnostic is. `error` fails the build, `warning` and `info`
@@ -203,6 +205,14 @@ const reporterKey = Symbol.for('kubb.diagnostics.reporter')
 
 type ReporterHost = typeof globalThis & { [reporterKey]?: AsyncLocalStorage<(diagnostic: Diagnostic) => void> }
 
+function toEventData({ diagnostic, position }: { diagnostic: Diagnostic; position?: DiagnosticPosition }): KubbEventPayloads['kubb:diagnostic'] {
+  const { code, message, severity } = diagnostic
+  if (!isProblem(diagnostic)) return { code, message, severity }
+
+  const { location, help, plugin, cause } = diagnostic
+  return { code, message, severity, location, help, plugin, stack: cause?.stack, position, docsUrl: docsUrl(code) }
+}
+
 const countKey = { error: 'errors', warning: 'warnings', info: 'infos' } as const satisfies Record<DiagnosticSeverity, string>
 
 /**
@@ -302,16 +312,22 @@ export class Diagnostics {
    * whole, so every wrapper's message, its help, and the stack survive. To collect a diagnostic into
    * the build result from deep in a run, use {@link Diagnostics.report} instead.
    */
-  static async emit(hooks: Hookable<KubbHooks>, value: ProblemDiagnostic | UpdateDiagnostic | unknown): Promise<void> {
+  static async emit(
+    target: Hookable<KubbHooks> | Run,
+    value: ProblemDiagnostic | UpdateDiagnostic | unknown,
+    { position }: { position?: DiagnosticPosition } = {},
+  ): Promise<void> {
     const thrown = value instanceof Error || typeof (value as Diagnostic | undefined)?.code !== 'string'
     const diagnostic = thrown ? Diagnostics.from(value) : (value as ProblemDiagnostic | UpdateDiagnostic)
     if (!isProblem(diagnostic) || diagnostic.code !== diagnosticCode.unknown) {
-      await hooks.callHook('kubb:diagnostic', { diagnostic })
-      return
+      if ('callHook' in target) return target.callHook('kubb:diagnostic', { diagnostic })
+      return target.emit({ type: 'kubb:diagnostic', data: toEventData({ diagnostic, position }) }, diagnostic)
     }
     const { cause, help, message } = diagnostic
     const bare = cause && !help && cause.message === message
-    await hooks.callHook('kubb:error', { error: thrown ? toError(value) : bare ? cause : new Diagnostics.Error(diagnostic) })
+    const error = thrown ? toError(value) : bare ? cause : new Diagnostics.Error(diagnostic)
+    if ('callHook' in target) return target.callHook('kubb:error', { error })
+    target.emit({ type: 'kubb:message', data: { level: 'error', message: error.message, stack: error.stack } }, error)
   }
 
   /**

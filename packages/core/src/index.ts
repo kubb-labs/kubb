@@ -11,6 +11,7 @@ export type { LockfileOptions } from './lockfile.ts'
 export { kubbStorage, resolveKubbDir } from './kubbStorage.ts'
 
 export { Hookable } from './hookable.ts'
+export { createRun, getEventSource, type Run, type RunOptions } from './run.ts'
 export { isLossy } from './kubbEvents.ts'
 export type { KubbActionKind, KubbCommand, KubbEvent, KubbEventPayloads, KubbEventType, KubbStep, SerializedEvent } from './kubbEvents.ts'
 export { runCommand, type CommandResult, type RunCommandOptions } from './output/runCommand.ts'
@@ -37,7 +38,7 @@ export type {
   ProblemDiagnostic,
   UpdateDiagnostic,
 } from './diagnostics.ts'
-export type { KubbOptions, GenerateConfigsOptions, ConfigGenerateResult, GenerateOptions, GenerateResult } from './kubb.ts'
+export type { KubbOptions, GenerateConfigsOptions, ConfigGenerateResult, GenerateOptions, GenerateResult, GenerateRun } from './kubb.ts'
 export type { FileChange, FileChanges, FileStatus, GenerationResult, Versions } from './generationResult.ts'
 export { formatFileRow } from './summary/plainSummary.ts'
 export type { SummaryRenderer } from './summary/summary.ts'

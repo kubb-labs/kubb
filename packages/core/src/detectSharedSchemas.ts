@@ -4,6 +4,7 @@ import { memo } from '@internals/utils'
 import { ast, type InputNode, type SchemaNode } from '@kubb/ast'
 import type { GitInputOptions } from './gitInput.ts'
 import type { Hookable } from './hookable.ts'
+import type { Run } from './run.ts'
 import { host } from './host.ts'
 import { inputToAdapterSource, parseAdapterSource } from './input.ts'
 import type { KubbHooks, UserConfig } from './types.ts'
@@ -149,10 +150,12 @@ async function detectGroup({
 export async function detectSharedSchemas({
   configs,
   hooks,
+  run,
   git,
 }: {
   configs: Array<UserConfig>
   hooks: Hookable<KubbHooks>
+  run?: Run
   git?: GitInputOptions
 }): Promise<Array<SharedSchemas | undefined>> {
   const groups = new Map<string, Array<GroupMember>>()
@@ -177,10 +180,10 @@ export async function detectSharedSchemas({
   }
 
   if (conflicts.size > 0) {
-    await hooks.callHook('kubb:warn', {
-      message: `The specs define these schemas differently: ${[...conflicts].join(', ')}.`,
-      info: 'The largest group of specs that define one the same shares it. Every other spec keeps its own copy, with the schemas that reference it.',
-    })
+    const message = `The specs define these schemas differently: ${[...conflicts].join(', ')}.`
+    const info = 'The largest group of specs that define one the same shares it. Every other spec keeps its own copy, with the schemas that reference it.'
+    await hooks.callHook('kubb:warn', { message, info })
+    run?.emit({ type: 'kubb:message', data: { level: 'warn', message, info } })
   }
   return result
 }

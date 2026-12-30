@@ -1,17 +1,33 @@
 import { relative, resolve } from 'node:path'
-import { configProblem, getElapsedMs, INVALID_CONFIG_HELP, isPathInside, toPosixPath } from '@internals/utils'
+import {
+  configProblem,
+  getElapsedMs,
+  getInputPath,
+  INVALID_CONFIG_HELP,
+  isPathInside,
+  nextTurn,
+  positionInSpec,
+  read,
+  relativeStoragePath,
+  toPosixPath,
+} from '@internals/utils'
 import type { InputNode } from '@kubb/ast'
+import { version as kubbVersion } from '../package.json'
+import type { Adapter } from './adapter.ts'
 import { host } from './host.ts'
-import { type Diagnostic, type DiagnosticError, Diagnostics } from './diagnostics.ts'
+import type { DiagnosticPosition } from './formatDiagnostic.ts'
+import { type Diagnostic, type DiagnosticError, Diagnostics, type ProblemDiagnostic } from './diagnostics.ts'
 import { detectSharedSchemas, type SharedSchemas } from './detectSharedSchemas.ts'
 import { serializeConfig, hashInputs, outputToolPackages, type LockfileInputs } from './lockfileInputs.ts'
 import { Driver } from './driver.ts'
 import { createLockfile, type Lockfile } from './lockfile.ts'
 import type { Config, GeneratedFile, KubbGenerationEndContext, KubbHooks, UserConfig } from './types.ts'
 import type { GitInputOptions } from './gitInput.ts'
+import { getInputKind } from './input.ts'
 import { Hookable } from './hookable.ts'
 import { runOutputPasses, type RunOutputPassesOptions } from './output/runOutputPasses.ts'
 import { getOutputDir, getSharedDir } from './outputPaths.ts'
+import { createRun, type Run } from './run.ts'
 
 function resolveConfig(userConfig: UserConfig): Config {
   return {
@@ -102,10 +118,32 @@ export function hasOutputPasses({ output }: Pick<Config, 'output'>): boolean {
   return output.write !== false && Boolean(output.format || output.lint || output.postGenerate?.length)
 }
 
+type Spec = { adapter: Adapter; source: string; file: string }
+
+// The local spec file of `config`, with its path relative to `config.root`. `undefined` for a URL, inline data, an
+// adapter that cannot locate, or a file outside the root, whose path stays on this machine.
+async function readSpec(config: Config): Promise<Spec | undefined> {
+  const input = getInputPath(config)
+  if (!input || !config.adapter?.locate || getInputKind(input) !== 'file') return undefined
+
+  const absolute = resolve(config.root, input)
+  if (!isPathInside(absolute, config.root)) return undefined
+
+  const source = await read(absolute).catch(() => undefined)
+  return source === undefined ? undefined : { adapter: config.adapter, source, file: relativeStoragePath({ root: config.root, filePath: absolute }) }
+}
+
+function locate({ spec, diagnostic }: { spec: Spec | undefined; diagnostic: ProblemDiagnostic }): DiagnosticPosition | undefined {
+  if (!spec || !diagnostic.location) return undefined
+
+  const position = positionInSpec({ adapter: spec.adapter, source: spec.source, location: diagnostic.location })
+  return position && { file: spec.file, line: position.line, column: position.column }
+}
+
 /**
  * Warns when output passes are configured but skipped because `output.write` is `false`.
  */
-async function reportSkippedPasses({ config, hooks }: { config: Config; hooks: Hookable<KubbHooks> }): Promise<Array<Diagnostic>> {
+async function reportSkippedPasses({ config, hooks, run }: { config: Config; hooks: Hookable<KubbHooks>; run: Run }): Promise<Array<Diagnostic>> {
   const { format, lint, postGenerate } = config.output
   const skipped: Array<string> = []
   if (format) skipped.push('output.format')
@@ -120,7 +158,34 @@ async function reportSkippedPasses({ config, hooks }: { config: Config; hooks: H
     location: { kind: 'config' },
   }
   await Diagnostics.emit(hooks, diagnostic)
+  await Diagnostics.emit(run, diagnostic)
   return [diagnostic]
+}
+
+// A run whose events nobody can read, so none are queued.
+function createClosedRun(): Run {
+  const run = createRun()
+  run.close()
+
+  return run
+}
+
+async function* closeAfter({
+  run,
+  results,
+}: {
+  run: Run
+  results: AsyncGenerator<ConfigGenerateResult, void, void>
+}): AsyncGenerator<ConfigGenerateResult, void, void> {
+  try {
+    yield* results
+  } finally {
+    run.close()
+  }
+}
+
+function toGenerateRun({ run, results }: { run: Run; results: AsyncGenerator<ConfigGenerateResult, void, void> }): GenerateRun {
+  return Object.assign(results, { events: run.events, cancel: (reason?: unknown) => run.cancel(reason) })
 }
 
 function toFailedBuild(error: unknown): BuildResult {
@@ -149,15 +214,24 @@ export type KubbOptions = {
    * How Kubb fetches a git `input`. Unset, it uses your own git credentials and reaches any host.
    */
   git?: GitInputOptions
+  /**
+   * The run that receives the events, from {@link createRun}. The host that made it reads `run.events` and closes it.
+   */
+  run?: Run
 }
 
-export type GenerateConfigsOptions = Pick<KubbOptions, 'hooks' | 'signal' | 'git'> &
+export type GenerateConfigsOptions = Pick<KubbOptions, 'hooks' | 'signal' | 'git' | 'run'> &
   Omit<GenerateOptions, 'throwOnError'> & {
     /**
      * Index of the one config to build. It is still compared with the others, but never empties the directory they share.
      */
     only?: number
   }
+
+/**
+ * What {@link Kubb.generate} returns: one result per config in a `for await` loop, plus the events of the run.
+ */
+export type GenerateRun = AsyncGenerator<ConfigGenerateResult, void, void> & Pick<Run, 'events' | 'cancel'>
 
 export type ConfigGenerateResult = GenerateResult & {
   kubb: Kubb
@@ -251,14 +325,16 @@ export class Kubb {
   readonly config: Config
   #lockfile: Lockfile | null = null
   #cleanPaths: Array<string> = []
-  readonly #signal: AbortSignal | undefined
+  readonly #signal: AbortSignal
   #sharedSchemas: SharedSchemas | undefined
   readonly #git: GitInputOptions | undefined
+  readonly #run: Run
 
   constructor(userConfig: UserConfig, options: KubbOptions = {}) {
     this.config = resolveConfig(userConfig)
     this.hooks = options.hooks ?? new Hookable<KubbHooks>()
-    this.#signal = options.signal
+    this.#run = options.run ?? createClosedRun()
+    this.#signal = AbortSignal.any([options.signal, options.run?.signal].filter((signal) => signal !== undefined))
     this.#git = options.git
   }
 
@@ -286,22 +362,44 @@ export class Kubb {
 
   /**
    * Generates every config of a `defineConfig([...])` array in order and yields each result as its config finishes, so
-   * memory holds one config at a time. A config that fails does not stop the others. Only an aborted `signal` rejects.
+   * memory holds one config at a time. A config that fails does not stop the others. Only a canceled run or an aborted
+   * `signal` rejects. `events` on the result reports the run as it goes, and `cancel()` stops it.
+   *
+   * @example
+   * ```ts
+   * for await (const { success } of Kubb.generate(configs)) if (!success) process.exitCode = 1
+   * ```
+   *
+   * @example Read the events of the run
+   * ```ts
+   * const run = Kubb.generate(configs)
+   * const reading = report(run.events)
+   * for await (const { success } of run) if (!success) process.exitCode = 1
+   * await reading
+   * ```
    */
-  static async *generate(
+  static generate(configs: Array<UserConfig>, { run, ...options }: GenerateConfigsOptions = {}): GenerateRun {
+    if (run) return toGenerateRun({ run, results: Kubb.#generateConfigs(configs, { ...options, run }) })
+
+    const ownRun = createRun()
+    const results = Kubb.#generateConfigs(configs, { ...options, run: ownRun })
+    return toGenerateRun({ run: ownRun, results: closeAfter({ run: ownRun, results }) })
+  }
+
+  static async *#generateConfigs(
     configs: Array<UserConfig>,
-    { hooks = new Hookable<KubbHooks>(), signal, git, only, processOutput, force, lockfile }: GenerateConfigsOptions = {},
+    { hooks = new Hookable<KubbHooks>(), signal, git, run, only, processOutput, force, lockfile }: GenerateConfigsOptions & { run: Run },
   ): AsyncGenerator<ConfigGenerateResult, void, void> {
-    const sharedByConfig = await detectSharedSchemas({ configs, hooks, git })
+    const sharedByConfig = await detectSharedSchemas({ configs, hooks, run, git })
     for (const index of only === undefined ? configs.keys() : [only]) {
-      const kubb = new Kubb(configs[index]!, { hooks, signal, git })
+      const kubb = new Kubb(configs[index]!, { hooks, signal, git, run })
       const detected = sharedByConfig[index]
       // A config built on its own must not empty the directory the others share.
       kubb.#sharedSchemas = only === undefined ? detected : detected && { ...detected, clean: false }
       try {
         yield { ...(await kubb.generate({ processOutput, force, lockfile, throwOnError: false })), kubb }
       } catch (error) {
-        if (signal?.aborted) throw error
+        if (signal?.aborted || run.signal.aborted) throw error
         yield { success: false, files: [], diagnostics: [Diagnostics.from(error)], input: null, document: null, kubb, error }
       }
     }
@@ -309,7 +407,7 @@ export class Kubb {
 
   async #setup({ lockfile: usesLockfile }: Pick<GenerateOptions, 'lockfile'>): Promise<Driver> {
     const signal = this.#signal
-    signal?.throwIfAborted()
+    signal.throwIfAborted()
     const config = this.config
     const lockfile = await openLockfile({ config, enabled: usesLockfile })
 
@@ -324,6 +422,7 @@ export class Kubb {
       cleanPaths,
       sharedSchemas: this.#sharedSchemas,
       git: this.#git,
+      run: this.#run,
     })
     await driver.setup()
 
@@ -339,16 +438,16 @@ export class Kubb {
     try {
       using driver = await this.#setup({ lockfile })
 
-      return await this.#run(driver)
+      return await this.#drive(driver)
     } catch (caughtError) {
-      if (this.#signal?.aborted) throw caughtError
+      if (this.#signal.aborted) throw caughtError
 
       return toFailedBuild(caughtError)
     }
   }
 
-  async #run(driver: Driver): Promise<BuildResult> {
-    this.#signal?.throwIfAborted()
+  async #drive(driver: Driver): Promise<BuildResult> {
+    this.#signal.throwIfAborted()
     const { diagnostics, files } = await driver.run()
     const input = driver.input
 
@@ -381,7 +480,7 @@ export class Kubb {
 
   async #generate(options: Omit<GenerateOptions, 'throwOnError'>): Promise<GenerateResult> {
     const signal = this.#signal
-    signal?.throwIfAborted()
+    signal.throwIfAborted()
     const { hooks, config } = this
     const hrStart = process.hrtime()
 
@@ -390,16 +489,21 @@ export class Kubb {
     if (error) {
       const { diagnostic } = error
       await Diagnostics.emit(hooks, diagnostic)
+      await Diagnostics.emit(this.#run, diagnostic)
       return { success: false, files: [], diagnostics: [diagnostic], input: null, document: null }
     }
 
     await hooks.callHook('kubb:generation:start', { config })
+    this.#run.emit(
+      { type: 'kubb:start', data: { command: 'generate', name: config.name, plugins: config.plugins.length, kubbVersion, capabilities: [], protocol: 1 } },
+      config,
+    )
     const startedAt = Date.now()
     // Serialized before the build, so the text equals what `isUpToDate` serializes on the next run.
     const configText = serializeConfig(config)
 
     const { files, diagnostics, input, document, sources } = await this.#build({ lockfile: options.lockfile })
-    signal?.throwIfAborted()
+    signal.throwIfAborted()
 
     await this.#emitProblems(diagnostics)
 
@@ -434,8 +538,13 @@ export class Kubb {
   // Surface every problem on the hooks. `performance` diagnostics feed the summary, not the
   // log, so they are skipped.
   async #emitProblems(diagnostics: Array<Diagnostic>): Promise<void> {
-    for (const diagnostic of diagnostics) {
-      if (Diagnostics.isProblem(diagnostic)) await Diagnostics.emit(this.hooks, diagnostic)
+    const problems = diagnostics.filter(Diagnostics.isProblem)
+    // Read once, and only when a problem points into it.
+    const spec = problems.some(({ location }) => location) ? await readSpec(this.config) : undefined
+    for (const diagnostic of problems) {
+      await Diagnostics.emit(this.hooks, diagnostic)
+      await Diagnostics.emit(this.#run, diagnostic, { position: locate({ spec, diagnostic }) })
+      await nextTurn()
     }
   }
 
@@ -448,8 +557,8 @@ export class Kubb {
     processOutput?: GenerateOptions['processOutput']
   }): Promise<Array<Diagnostic>> {
     const { hooks } = this
-    if (this.config.output.write === false) return reportSkippedPasses({ config: this.config, hooks })
-    return processOutput({ config, outputPath: getOutputDir(this.config), hooks, signal: this.#signal })
+    if (this.config.output.write === false) return reportSkippedPasses({ config: this.config, hooks, run: this.#run })
+    return processOutput({ config, outputPath: getOutputDir(this.config), hooks, run: this.#run, signal: this.#signal })
   }
 
   // `null` without a lockfile to record the inputs in, or when they cannot be compared.
@@ -482,14 +591,16 @@ export class Kubb {
   async #end(ctx: Required<KubbGenerationEndContext>): Promise<void> {
     await this.hooks.callHook('kubb:generation:end', ctx)
     const { errors, warnings } = Diagnostics.count(ctx.diagnostics)
-    await this.hooks.callHook('kubb:generation:summary', {
+    const summary = {
       duration: Math.round(getElapsedMs(ctx.hrStart)),
       fileCount: ctx.filesCreated,
       failedPlugins: Diagnostics.failedPlugins(ctx.diagnostics).length,
       status: ctx.status,
       errors,
       warnings,
-    })
+    }
+    await this.hooks.callHook('kubb:generation:summary', summary)
+    this.#run.emit({ type: 'kubb:result', data: summary })
   }
 }
 

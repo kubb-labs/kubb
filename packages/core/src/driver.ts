@@ -1,4 +1,4 @@
-import { emptyDir, isRecord, memo as storeMemo, toError } from '@internals/utils'
+import { emptyDir, getInputPath, isRecord, memo as storeMemo, nextTurn, relativeStoragePath, toError } from '@internals/utils'
 import { ast, type FileNode, type InputMeta, type InputNode, type OperationNode, type SchemaNode } from '@kubb/ast'
 import { Diagnostics } from './diagnostics.ts'
 import type { Diagnostic, DiagnosticError, DiagnosticLocation, ProblemDiagnostic } from './diagnostics.ts'
@@ -21,16 +21,21 @@ import * as typescript from './typescript/index.ts'
 import { createMemo, type Memo } from './memo.ts'
 import type { Lockfile } from './lockfile.ts'
 import type { SharedSchemas } from './detectSharedSchemas.ts'
-import { inputToAdapterSource, parseAdapterSource } from './input.ts'
+import { getInputKind, inputToAdapterSource, parseAdapterSource } from './input.ts'
 
 import type { Config, GeneratedFile, KubbHooks } from './types.ts'
 import type { Adapter, AdapterSource } from './adapter.ts'
 import type { GitInputOptions } from './gitInput.ts'
 import type { Hookable } from './hookable.ts'
+import type { Run } from './run.ts'
 import { getOutputDir, getSharedDir } from './outputPaths.ts'
 
 export type DriverOptions = {
   hooks: Hookable<KubbHooks>
+  /**
+   * Receives the build's events.
+   */
+  run?: Run
   signal?: AbortSignal
   git?: GitInputOptions
   /**
@@ -46,6 +51,20 @@ export type DriverOptions = {
    * What `detectSharedSchemas` worked out for this config.
    */
   sharedSchemas?: SharedSchemas
+}
+
+// The config's input as a log shows it: a file path as written, or a URL without its query, which can hold a token.
+function formatInput(config: Config): string | undefined {
+  const input = getInputPath(config)
+  if (!input) return undefined
+
+  const kind = getInputKind(input)
+  if (kind === 'file') return input
+  if (kind !== 'url' || !URL.canParse(input)) return undefined
+
+  const { origin, pathname } = new URL(input)
+
+  return `${origin}${pathname}`
 }
 
 export type RequirePluginContext = {
@@ -190,6 +209,8 @@ function assertExtension({ extension, kind, path }: { extension: unknown; kind: 
     location: { kind: 'config' },
   })
 }
+
+const toPercent = ({ completed, total }: { completed: number; total: number }) => Math.floor((completed * 100) / total)
 
 type CrashSite = { label: string; location?: DiagnosticLocation }
 
@@ -458,11 +479,23 @@ export class Driver {
 
           if (this.adapter && this.input) {
             const { meta, schemas, operations } = this.input.node
+            const nodeCounts = { schemas: schemas.length, operations: operations.length }
+            this.options.run?.emit({
+              type: 'kubb:step:end',
+              data: {
+                step: 'parse',
+                config: { name: config.name },
+                adapter: { name: this.adapter.name },
+                nodeCounts,
+                title: meta?.title,
+                input: formatInput(config),
+              },
+            })
             await hooks.callHook('kubb:build:start', {
               config,
               adapter: this.adapter,
               meta,
-              nodeCounts: { schemas: schemas.length, operations: operations.length },
+              nodeCounts,
               files: this.fileManager.files,
             })
           }
@@ -476,7 +509,12 @@ export class Driver {
           }))
 
           // A listener that throws fails its own plugin, as a failing visitor does.
-          for (const state of runs) await runStep({ state, step: () => hooks.callHook('kubb:plugin:start', { plugin: state.plugin }) })
+          for (const state of runs) {
+            await runStep({ state, step: () => hooks.callHook('kubb:plugin:start', { plugin: state.plugin }) })
+            const { name } = state.plugin
+            this.options.run?.emit({ type: 'kubb:action:start', data: { id: `plugin:${name}`, kind: 'plugin', step: 'plugins', name } })
+            await nextTurn()
+          }
           await this.#walk(runs)
           this.#inlineFiles()
           this.options.signal?.throwIfAborted()
@@ -500,11 +538,23 @@ export class Driver {
             cleaned: this.options.cleanPaths,
             shared: this.#shared,
             hooks,
+            run: this.options.run,
             config,
           })
 
           const isSettled = await this.#settleAdapter()
-          if (isSettled) await hooks.callHook('kubb:build:end', { files: this.fileManager.files, config, outputDir: outputRoot })
+          if (isSettled) {
+            const { files } = this.fileManager
+            await hooks.callHook('kubb:build:end', { files, config, outputDir: outputRoot })
+            this.options.run?.emit({
+              type: 'kubb:step:end',
+              data: {
+                step: 'plugins',
+                files: files.map((file) => ({ path: relativeStoragePath({ root: config.root, filePath: file.path }), name: file.name })),
+                outputDir: outputRoot,
+              },
+            })
+          }
 
           return { diagnostics: Diagnostics.dedupe(this.#withoutIgnored(diagnostics)), files: generated }
         } catch (caughtError) {
@@ -569,6 +619,9 @@ export class Driver {
       config: this.config,
       files: this.fileManager.files,
     })
+    const { name } = plugin
+    this.options.run?.emit({ type: 'kubb:action:end', data: { id: `plugin:${name}`, kind: 'plugin', step: 'plugins', name, duration, success: !error } })
+    await nextTurn()
 
     const timing = Diagnostics.performance({ plugin: plugin.name, duration })
     if (!error) return [timing]
@@ -603,7 +656,13 @@ export class Driver {
     const nodes = [...schemas, ...operations]
     for (const [index, node] of nodes.entries()) {
       for (const state of states) await runStep({ state, node, step: () => state.plugin.visitor?.visit?.(node, state.context) })
-      await this.hooks.callHook('kubb:plugins:progress', { completed: index + 1, total: nodes.length })
+      const completed = index + 1
+      await this.hooks.callHook('kubb:plugins:progress', { completed, total: nodes.length })
+      // One event per whole percent, since a spec can hold thousands of nodes and Studio keeps the newest 2,000 events.
+      if (toPercent({ completed, total: nodes.length }) === toPercent({ completed: index, total: nodes.length })) continue
+      this.options.run?.emit({ type: 'kubb:step:progress', data: { step: 'plugins', nodes: { completed, total: nodes.length } } })
+      await nextTurn()
+      this.options.signal?.throwIfAborted()
     }
 
     for (const state of states) await runStep({ state, step: () => state.plugin.visitor?.end?.(state.context) })

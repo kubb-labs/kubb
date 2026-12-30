@@ -1,11 +1,12 @@
 import { hash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
-import { inParallel, isPathInside, matchesStored, readIfExists, toError, write } from '@internals/utils'
+import { inParallel, isPathInside, matchesStored, nextTurn, readIfExists, relativeStoragePath, toError, write } from '@internals/utils'
 import { ast, type CodeNode, type FileNode } from '@kubb/ast'
 import * as typescript from './typescript/index.ts'
 import { Diagnostics } from './diagnostics.ts'
 import type { Lockfile } from './lockfile.ts'
 import type { Hookable } from './hookable.ts'
+import type { Run } from './run.ts'
 import type { Config, GeneratedFile, KubbFileProcessingUpdate, KubbHooks } from './types.ts'
 import { getOutputDir, getSharedDir } from './outputPaths.ts'
 
@@ -51,6 +52,10 @@ export type WriteOptions = ParseOptions & {
    */
   hooks?: Hookable<KubbHooks>
   config?: Config
+  /**
+   * Receives the files step as events. `config` names the root their paths are relative to.
+   */
+  run?: Run
 }
 
 function joinSources(file: FileNode): string {
@@ -150,7 +155,12 @@ function firstPaths(paths: Array<string>): string {
 }
 
 /** Reports finished files in input order: each finished file flushes the run of finished files ahead of it as one update. */
-function createProgress(files: Array<FileNode>, config: Config, hooks: Hookable<KubbHooks>): (index: number) => Promise<void> {
+function createProgress({
+  files,
+  config,
+  hooks,
+  run,
+}: Required<Pick<WriteOptions, 'config' | 'hooks'>> & Pick<WriteOptions, 'run'> & { files: Array<FileNode> }): (index: number) => Promise<void> {
   const finished: Array<boolean> = []
   let flushed = 0
   return async (index) => {
@@ -161,7 +171,12 @@ function createProgress(files: Array<FileNode>, config: Config, hooks: Hookable<
       flushed++
       updates.push({ file: files[flushed - 1]!, processed: flushed, total: files.length, percentage: (flushed / files.length) * 100, config })
     }
-    if (updates.length) await hooks.callHook('kubb:files:processing:update', { files: updates })
+    if (!updates.length) return
+    await hooks.callHook('kubb:files:processing:update', { files: updates })
+    const items = updates.map(({ file }) => relativeStoragePath({ root: config.root, filePath: file.path }))
+    run?.emit({ type: 'kubb:step:progress', data: { step: 'files', completed: flushed, total: files.length, items } })
+    // Printing in memory never waits for I/O, so a socket only sends the batch once the event loop gets a turn.
+    await nextTurn()
   }
 }
 
@@ -335,15 +350,16 @@ export class FileManager {
    */
   async write(
     files: Array<FileNode>,
-    { write: writesToDisk, extension, lockfile, signal, hooks, config, cleaned, shared }: WriteOptions,
+    { write: writesToDisk, extension, lockfile, signal, hooks, run, config, cleaned, shared }: WriteOptions,
   ): Promise<Array<GeneratedFile>> {
     if (files.length === 0) return []
 
     await hooks?.callHook('kubb:files:processing:start', { files })
+    run?.emit({ type: 'kubb:step:start', data: { step: 'files', total: files.length } })
     const unchanged: Array<string> = []
     // Shared files this build generates differently from the config that wrote them first.
     const mismatched: Array<string> = []
-    const progress = hooks && config ? createProgress(files, config, hooks) : undefined
+    const progress = hooks && config ? createProgress({ files, config, hooks, run }) : undefined
     const roots = config ? outputRoots(config) : []
     const outside: Array<string> = []
     const generated: Array<GeneratedFile> = [...files]
@@ -375,6 +391,7 @@ export class FileManager {
     })
 
     await hooks?.callHook('kubb:files:processing:end', { files, unchanged })
+    run?.emit({ type: 'kubb:step:end', data: { step: 'files', total: files.length, unchanged: unchanged.length } })
 
     // A warning, not a refusal: plugins that write next to the output folder keep working.
     if (outside.length > 0) {
