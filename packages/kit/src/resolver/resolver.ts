@@ -1,5 +1,5 @@
 import path from 'node:path'
-import { createRenamer, memo } from '@internals/utils'
+import { createRenamer, memo, redactUrl } from '@internals/utils'
 import { camelCase } from '@kubb/core'
 import { ast, type FileNode, type ImportNode, type InputMeta, type OperationNode, type SchemaNode } from '@kubb/ast'
 import { type BannerMeta, type Config, Diagnostics, getInputKind, type Group, type MemoKey, type MemoValue, type Output } from '@kubb/core'
@@ -331,7 +331,8 @@ export class Resolver {
 
     if (config.output.defaultBanner !== 'simple') {
       const input = config.input
-      const source = typeof input === 'string' ? (getInputKind(input) === 'inline' ? 'text content' : path.basename(input)) : input ? 'text content' : ''
+      const source =
+        typeof input === 'string' ? (getInputKind(input) === 'inline' ? 'text content' : path.basename(redactUrl(input))) : input ? 'text content' : ''
 
       if (source) lines.push(`* Source: ${source}`)
       if (title) lines.push(`* Title: ${title}`)

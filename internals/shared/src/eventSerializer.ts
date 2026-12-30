@@ -1,5 +1,6 @@
 import path from 'node:path'
 import { stripVTControlCharacters } from 'node:util'
+import { redactUrls } from '@internals/utils'
 import { Diagnostics, getInputKind } from '@kubb/core'
 import type { Config, Diagnostic, DiagnosticPosition, KubbHooks } from '@kubb/core'
 import type { GenerationHookPayloads, GenerationHookType } from './kubbEvents.ts'
@@ -74,7 +75,7 @@ export function createRootPattern({ root, pathApi = path }: RootPatternOptions):
 }
 
 function createSerializers({ debug = false, diagnosticPositions }: EventSerializerOptions): Serializers {
-  const debugStack = (error: Error | undefined) => (debug && error?.stack ? stripVTControlCharacters(error.stack) : undefined)
+  const debugStack = (error: Error | undefined) => (debug && error?.stack ? redactUrls(stripVTControlCharacters(error.stack)) : undefined)
   // The root of the generation in flight, set when it starts.
   let rootPattern: RegExp | undefined
   const setRoot = (root: string) => {
