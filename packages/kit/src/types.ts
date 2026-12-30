@@ -59,7 +59,7 @@ export type KitVisitContext<TOptions extends CorePluginType = CorePluginType> = 
  * @example
  * ```ts
  * const refName = (ctx: PrinterContext, name: string) => ctx.from('plugin-ts').resolver.name(name)
- * refName(ctx, 'Pet') // { name: 'Pet', import: { name: ['Pet'], path } }
+ * refName(ctx, 'Pet') // { name: 'Pet', import: { names: [{ name: 'Pet' }], path } }
  * ```
  */
 export type PrinterContext<TOptions extends PluginType = PluginType> = KitVisitContext<TOptions> & {
@@ -81,7 +81,7 @@ export type PrinterContext<TOptions extends PluginType = PluginType> = KitVisitC
    * It keeps working after the factory returned, so a printer can call it in its handlers.
    *
    * @example
-   * `ctx.from('plugin-ts').resolver.name('Pet') // { name: 'Pet', import: { name: ['Pet'], path } }`
+   * `ctx.from('plugin-ts').resolver.name('Pet') // { name: 'Pet', import: { names: [{ name: 'Pet' }], path } }`
    */
   from<TSource extends PluginName | ProvideName = never>(
     source?: TSource,
