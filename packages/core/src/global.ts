@@ -1,6 +1,5 @@
 import type { CoreDiagnosticCodes } from './diagnosticCatalog.ts'
 import type { RunEventNames } from './kubbEvents.ts'
-import type { KubbFileProcessedContext, KubbPluginsDoneContext, KubbPluginsStartContext } from './types.ts'
 
 declare global {
   namespace Kubb {
@@ -113,27 +112,5 @@ declare global {
      * ```
      */
     interface EventNameRegistry extends RunEventNames {}
-
-    /**
-     * Registry of hook names to their listener argument tuples.
-     * A host augments this interface to add its own hook events without touching core types.
-     *
-     * @example
-     * ```ts
-     * // packages/my-host/src/hooks.ts
-     * declare global {
-     *   namespace Kubb {
-     *     interface KubbHooksRegistry {
-     *       'my-host:connected': [ctx: { url: string }]
-     *     }
-     *   }
-     * }
-     * ```
-     */
-    interface KubbHooksRegistry {
-      'kubb:plugins:start': [ctx: KubbPluginsStartContext]
-      'kubb:plugins:done': [ctx: KubbPluginsDoneContext]
-      'kubb:file:processed': [ctx: KubbFileProcessedContext]
-    }
   }
 }

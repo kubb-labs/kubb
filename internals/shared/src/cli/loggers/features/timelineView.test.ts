@@ -1,6 +1,6 @@
 import path from 'node:path'
 import { stripVTControlCharacters } from 'node:util'
-import { type Config, createRun, Hookable, type KubbHooks, type KubbEventInput } from '@kubb/core'
+import { type Config, createRun, type KubbEventInput } from '@kubb/core'
 import { describe, expect, it } from 'vitest'
 import { logLevel } from '../../../summary/result.ts'
 import { createRichLines } from '../../../mocks.ts'
@@ -37,7 +37,7 @@ function runEvents({ betweenSteps, duringPlugins }: { betweenSteps?: KubbEventIn
 /** The rich view of `events` as a person reads it, with the durations that change between runs replaced by `Nms`. */
 async function render(events: Array<KubbEventInput>, level: number = logLevel.info): Promise<Array<string>> {
   const lines: Array<string> = []
-  const summary = installSummary({ hooks: new Hookable<KubbHooks>(), logLevel: level, writer: createRichLines((line) => lines.push(line)), version: '6.0.0' })
+  const summary = installSummary({ logLevel: level, writer: createRichLines((line) => lines.push(line)), version: '6.0.0' })
   const run = createRun()
   run.emit({ type: 'kubb:run:start', data: { name: config.name } }, config)
   for (const event of events) run.emit(event)

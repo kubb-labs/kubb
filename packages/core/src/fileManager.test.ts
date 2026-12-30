@@ -5,8 +5,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { ast, type FileNode } from '@kubb/ast'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { type Diagnostic, Diagnostics } from './diagnostics.ts'
-import { Hookable } from './hookable.ts'
-import type { Config, KubbHooks } from './types.ts'
+import type { Config } from './types.ts'
 import { FileManager } from './fileManager.ts'
 import { createRun } from './run.ts'
 
@@ -181,15 +180,15 @@ describe('FileManager', () => {
     it('returns each file with its printed text and touches no file when write is false', async () => {
       const dir = makeDir()
       const file = path.join(dir, 'gen', 'a.ts')
-      const hooks = new Hookable<KubbHooks>()
+      const run = createRun()
       const processed: Array<string> = []
-      hooks.hook('kubb:file:processed', ({ file: { text } }) => {
+      run.on('kubb:file:processed', ({ file: { text } }) => {
         processed.push(text)
       })
 
       const files = await new FileManager().write([makeFileWithSources(file, ['/* a */']), makeFileWithSources(path.join(dir, 'empty.ts'))], {
         write: false,
-        hooks,
+        run,
       })
 
       expect(files.map(({ path: filePath, text }) => ({ path: filePath, text }))).toStrictEqual([
@@ -255,14 +254,14 @@ describe('FileManager', () => {
     it('hands each parsed source to kubb:file:processed, including files that already held it', async () => {
       const dir = makeDir()
       seed(path.join(dir, 'a.ts'), '/* a */')
-      const hooks = new Hookable<KubbHooks>()
+      const run = createRun()
       const processed: Array<string> = []
-      hooks.hook('kubb:file:processed', ({ file }) => {
+      run.on('kubb:file:processed', ({ file }) => {
         processed.push(`${file.baseName}:${file.text}`)
       })
 
       await new FileManager().write([makeFileWithSources(path.join(dir, 'a.ts'), ['/* a */']), makeFileWithSources(path.join(dir, 'b.ts'), ['/* b */'])], {
-        hooks,
+        run,
       })
 
       expect(processed.toSorted()).toStrictEqual(['a.ts:/* a */', 'b.ts:/* b */'])
@@ -272,15 +271,15 @@ describe('FileManager', () => {
       // Blocks every file for the duration of the test so the in-flight count can be observed.
       const block = new Promise<void>(() => {})
       const started: Array<string> = []
-      const hooks = new Hookable<KubbHooks>()
-      hooks.hook('kubb:file:processed', async ({ file }) => {
+      const run = createRun()
+      run.on('kubb:file:processed', async ({ file }) => {
         started.push(file.path)
         await block
       })
       const manager = new FileManager()
       const files = Array.from({ length: 200 }, (_, index) => makeFileWithSources(`f${index}.ts`, [`/* ${index} */`]))
 
-      manager.write(files, { write: false, hooks }).catch(() => {})
+      manager.write(files, { write: false, run }).catch(() => {})
       await delay(20)
 
       // Unbounded `Promise.all(files.map(...))` would have started all 200 files. The pool keeps

@@ -7,7 +7,7 @@ import * as terminal from '@internals/shared/cli'
 import { usePlainOutput, useRichOutput } from '@internals/shared/mocks'
 import { adapterOas } from '@kubb/adapter-oas'
 import { ast } from '@kubb/ast'
-import { type Config, defineExtension, Diagnostics, Hookable, Kubb, type KubbHooks, type PostGenerateCommand, resolveMeta, type UserConfig } from '@kubb/core'
+import { type Config, defineExtension, Diagnostics, Kubb, type PostGenerateCommand, resolveMeta, type UserConfig } from '@kubb/core'
 import { afterAll, afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vitest'
 import * as mascot from '../../ui/mascot.ts'
 import { generate, run } from './run.ts'
@@ -363,9 +363,7 @@ describe('generate', () => {
     const report = vi.fn(async (_result: terminal.RunResult) => {})
     using trackRun = vi.spyOn(terminal, 'trackRun').mockReturnValue(report)
 
-    expect(await generate({ configs: [invalid, config()], hooks: new Hookable<KubbHooks>(), summary: { push: async () => {}, close: async () => {} } })).toBe(
-      false,
-    )
+    expect(await generate({ configs: [invalid, config()], summary: { push: async () => {}, close: async () => {}, watch: () => {} } })).toBe(false)
     expect(trackRun).toHaveBeenCalledTimes(1)
     expect(report).toHaveBeenCalledWith(expect.objectContaining({ status: 'failed' }))
     expect(sentCodes(report).filter((code) => code === Diagnostics.code.invalidConfig)).toHaveLength(1)
@@ -378,7 +376,7 @@ describe('generate', () => {
       throw new Error('Cannot draw')
     }
 
-    await expect(generate({ configs: [config()], hooks: new Hookable<KubbHooks>(), summary: { push, close: async () => {} } })).rejects.toThrow('Cannot draw')
+    await expect(generate({ configs: [config()], summary: { push, close: async () => {}, watch: () => {} } })).rejects.toThrow('Cannot draw')
     expect(report).toHaveBeenCalledTimes(1)
     expect(report).toHaveBeenCalledWith(expect.objectContaining({ status: 'failed', diagnostics: [expect.objectContaining({ message: 'Cannot draw' })] }))
   })

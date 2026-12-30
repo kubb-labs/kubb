@@ -1,5 +1,5 @@
 import { ast, type OperationNode, type Printer, type PrinterFactoryOptions, type SchemaNode } from '@kubb/ast'
-import { type Config, Hookable, type KubbHooks, type Plugin } from '@kubb/core'
+import { type Config, type Plugin } from '@kubb/core'
 import { createMockedAdapter, Driver } from '@kubb/core/mocks'
 import { describe, expect, it, vi } from 'vitest'
 import { Code, File, Schema } from '@kubb/renderer-jsx'
@@ -46,7 +46,7 @@ async function build(plugins: Array<Plugin>, meta?: Parameters<typeof adapter>[0
     adapter: adapter(meta),
     plugins,
   }
-  const driver = new Driver(config, { hooks: new Hookable<KubbHooks>() })
+  const driver = new Driver(config)
   await driver.setup()
   const { diagnostics } = await driver.run()
   return { driver, diagnostics, files: driver.fileManager.files.map((file) => file.path).sort() }

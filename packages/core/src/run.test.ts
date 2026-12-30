@@ -1,5 +1,5 @@
 import path from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { KubbEvent, KubbEventInput } from './kubbEvents.ts'
 import { createRun, getEventSource } from './run.ts'
 import type { Config } from './types.ts'
@@ -88,5 +88,36 @@ describe('getEventSource', () => {
     expect(getEventSource(event)).toBe(source)
     expect(getEventSource(JSON.parse(JSON.stringify(event)))).toBeUndefined()
     expect(JSON.stringify(event)).not.toContain('root')
+  })
+})
+
+describe('on', () => {
+  const payload = { config: { root: '/srv/app' } as Config, files: [] }
+
+  it('wraps a rejecting listener with the name and stops calling later listeners', async () => {
+    const run = createRun()
+    const cause = new Error('listener failed')
+    const second = vi.fn()
+    run.on('kubb:plugins:done', () => {
+      throw cause
+    })
+    run.on('kubb:plugins:done', second)
+
+    await expect(run.notify('kubb:plugins:done', payload)).rejects.toMatchObject({ message: 'Error in async listener for "kubb:plugins:done"', cause })
+    expect(second).not.toHaveBeenCalled()
+  })
+
+  it('removes only the listener whose remover is called', async () => {
+    const run = createRun()
+    const removed = vi.fn()
+    const kept = vi.fn()
+    const remove = run.on('kubb:plugins:done', removed)
+    run.on('kubb:plugins:done', kept)
+    remove()
+
+    await run.notify('kubb:plugins:done', payload)
+
+    expect(removed).not.toHaveBeenCalled()
+    expect(kept).toHaveBeenCalledWith(payload)
   })
 })

@@ -1,12 +1,12 @@
 import { lineStarts, toPosition } from '@internals/utils'
 import { ast, type FileNode, type InputNode, type OperationNode } from '@kubb/ast'
-import type { Adapter, Hookable, KubbHooks } from '@kubb/core'
+import type { Adapter, Run, RunListenerPayloads } from '@kubb/core'
 import { findDeclarations } from './findDeclarations.ts'
 import type { CodeDeclaration, CodeIndex, InputOperation, InputPositions } from './protocol.ts'
 
 export type CodeIndexerOptions = {
-  /** The hooks of the build to index. */
-  hooks: Hookable<KubbHooks>
+  /** The run of the build to index. */
+  run: Run
   /** `false` when the written files will not match what Kubb printed, such as after a formatter. */
   placeDeclarations: boolean
   /** Turns a written path into one relative to the project root. */
@@ -18,21 +18,18 @@ export class CodeIndexer {
   readonly #placeDeclarations: boolean
   readonly #relativePath: CodeIndexerOptions['relativePath']
   readonly #declarations: Array<CodeDeclaration> = []
-  readonly #unhooks: Array<() => void>
+  readonly #offs: Array<() => void>
   #root = '.'
 
-  constructor({ hooks, placeDeclarations, relativePath }: CodeIndexerOptions) {
+  constructor({ run, placeDeclarations, relativePath }: CodeIndexerOptions) {
     this.#placeDeclarations = placeDeclarations
     this.#relativePath = relativePath
-    this.#unhooks = [
-      hooks.hook('kubb:plugins:start', ({ config }) => void (this.#root = config.root)),
-      hooks.hook('kubb:file:processed', ({ file }) => this.#add(file)),
-    ]
+    this.#offs = [run.on('kubb:plugins:start', ({ config }) => void (this.#root = config.root)), run.on('kubb:file:processed', ({ file }) => this.#add(file))]
   }
 
   /** Stops listening to the build. Safe to call twice. */
   close(): void {
-    for (const unhook of this.#unhooks) unhook()
+    for (const off of this.#offs) off()
   }
 
   /** The {@link CodeIndex} of the build. The adapter's `locate` places the keys in `inputFile`, the spec file. */
@@ -45,7 +42,7 @@ export class CodeIndexer {
   }
 
   /** One declaration per source of `file` that names an input key, placed where Kubb finds its name in the printed TypeScript. */
-  #add(file: KubbHooks['kubb:file:processed'][0]['file']): void {
+  #add(file: RunListenerPayloads['kubb:file:processed']['file']): void {
     if (!file.sources.some((item) => item.pointer)) return
     const positionOf = this.#placeDeclarations && isTypeScript(file) ? findPositions(file.text) : () => undefined
     const path = this.#relativePath(this.#root, file.path)

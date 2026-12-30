@@ -4,10 +4,9 @@ import { inParallel, isPathInside, matchesStored, nextTurn, readIfExists, relati
 import { ast, type CodeNode, type FileNode } from '@kubb/ast'
 import * as typescript from './typescript/index.ts'
 import { Diagnostics } from './diagnostics.ts'
-import type { Hookable } from './hookable.ts'
 import type { Run } from './run.ts'
 import { eventName } from './kubbEvents.ts'
-import type { Config, GeneratedFile, KubbHooks } from './types.ts'
+import type { Config, GeneratedFile } from './types.ts'
 import { getOutputDir, getSharedDir } from './outputPaths.ts'
 
 function outputRoots(config: Config): Array<string> {
@@ -42,13 +41,10 @@ export type WriteOptions = ParseOptions & {
    * The absolute `shared.path` with a digest of what every config of this run wrote under it, keyed by file path.
    */
   shared?: { path: string; written: Map<string, string> }
-  /**
-   * Called with `kubb:file:processed` for each printed file.
-   */
-  hooks?: Hookable<KubbHooks>
   config?: Config
   /**
-   * Receives the files step as events. `config` names the root their paths are relative to.
+   * Receives the files step as events, and each printed file on `kubb:file:processed`. `config` names the root the
+   * paths of the events are relative to.
    */
   run?: Run
 }
@@ -174,7 +170,7 @@ function withPointer(files: ReadonlyArray<FileNode>, pointer: string | undefined
  * const manager = new FileManager()
  * manager.upsert(myFile)
  * manager.files // sorted view
- * await manager.write(manager.files, { hooks })
+ * await manager.write(manager.files, { run })
  * ```
  */
 export class FileManager {
@@ -318,7 +314,7 @@ export class FileManager {
    * memory rather than holding every source, while still overlapping each file's write with the
    * next file's parse. Files finish in whatever order they parse, so each finished file flushes the
    * run of finished files ahead of it as one `kubb:step:progress` event, keeping rows in input order.
-   * Each parsed source goes out once on the hook `kubb:file:processed`, as the `text` of its file.
+   * Each parsed source goes out once to the listeners of `kubb:file:processed`, as the `text` of its file.
    *
    * A file that already holds its source is skipped, so a rebuild that generates identical output
    * writes nothing and leaves every mtime where it was. The `kubb:step:done` event counts the
@@ -326,10 +322,7 @@ export class FileManager {
    *
    * With `write: false` nothing touches the disk, and each returned file carries its printed source as `text`.
    */
-  async write(
-    files: Array<FileNode>,
-    { write: writesToDisk, extension, signal, hooks, run, config, cleaned, shared }: WriteOptions,
-  ): Promise<Array<GeneratedFile>> {
+  async write(files: Array<FileNode>, { write: writesToDisk, extension, signal, run, config, cleaned, shared }: WriteOptions): Promise<Array<GeneratedFile>> {
     if (files.length === 0) return []
 
     run?.emit({ type: eventName.stepStart, data: { step: 'files', total: files.length } })
@@ -361,7 +354,7 @@ export class FileManager {
           const { file: storedFile, written } = await store({ file, source, signal, cleaned })
           generated[index] = storedFile
           if (!written) unchanged++
-          await hooks?.callHook('kubb:file:processed', { file: { ...file, text: source } })
+          await run?.notify('kubb:file:processed', { file: { ...file, text: source } })
         }
         await progress?.(index)
       },

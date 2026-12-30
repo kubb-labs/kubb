@@ -4,7 +4,7 @@ import process from 'node:process'
 import { setTimeout as delay } from 'node:timers/promises'
 import { stripVTControlCharacters } from 'node:util'
 import { getErrorMessage, nextTurn, read } from '@internals/utils'
-import { type Config, createRun, Diagnostics, eventName, Hookable, type KubbHooks, type ProblemCode, type Run } from '@kubb/core'
+import { type Config, createRun, Diagnostics, eventName, type ProblemCode, type Run } from '@kubb/core'
 import { RpcSession, RpcTarget, type RpcTransport } from 'capnweb'
 import { version as kubbVersion } from '../package.json'
 import { cacheStorage } from './cacheStorage.ts'
@@ -145,9 +145,10 @@ export type ConnectRunnerOptions = {
   /** The CLI entry `installExtension` runs `kubb add` with. Found through the project's `kubb` or `@kubb/cli` dependency when omitted. */
   kubbBin?: string
   /**
-   * The hooks every generation calls. `events` on the returned connection reports what happens.
+   * Called with the run of every generation and build before it starts, to add listeners with `run.on`. `events` on the
+   * returned connection reports what happens.
    */
-  hooks?: Hookable<KubbHooks>
+  onRun?: (run: Run) => void
   signal?: AbortSignal
   /**
    * Longest wait between reconnect attempts, in milliseconds.
@@ -161,8 +162,9 @@ export type ConnectRunnerOptions = {
   heartbeatInterval?: number
 }
 
-type ResolvedConnectRunnerOptions = Required<Omit<ConnectRunnerOptions, 'signal' | 'kubbBin' | 'privateKey' | 'loadBuild'>> & {
+type ResolvedConnectRunnerOptions = Required<Omit<ConnectRunnerOptions, 'signal' | 'kubbBin' | 'privateKey' | 'loadBuild' | 'onRun'>> & {
   signal?: AbortSignal
+  onRun?: (run: Run) => void
   kubbBin?: string
   loadBuild?: () => Promise<BuildModule>
   privateKey?: string
@@ -174,7 +176,7 @@ type HostOptions = Omit<ResolvedConnectRunnerOptions, 'token' | 'studioUrl' | 'm
 
 export type ServeRunnerOptions = Pick<
   ConnectRunnerOptions,
-  'configPath' | 'loadConfigs' | 'version' | 'root' | 'permissions' | 'runnerType' | 'kubbBin' | 'hooks' | 'signal'
+  'configPath' | 'loadConfigs' | 'version' | 'root' | 'permissions' | 'runnerType' | 'kubbBin' | 'onRun' | 'signal'
 > & {
   /** Carries the commands of the one peer this runner serves, such as {@link lineTransport} over a pipe. */
   transport: RpcTransport
@@ -338,6 +340,7 @@ class Runner extends RpcTarget implements RunnerApi {
   }): GenerationRunTarget<TResult> {
     // A request that names no run gets an empty id, which the run refuses.
     const run = createRun({ id: runIdOf(input) ?? '' })
+    this.#options.onRun?.(run)
     const result = work(run).finally(() => run.close())
     // A disconnect can reject this after the remote caller disappeared.
     void result.catch(() => {})
@@ -627,7 +630,6 @@ function resolveConnectOptions(options: ConnectRunnerOptions): ResolvedConnectRu
     runnerType: options.runnerType ?? 'user',
     configFile: path.resolve(root, options.configPath),
     permissions: { ...NO_PERMISSIONS, ...options.permissions },
-    hooks: options.hooks ?? new Hookable<KubbHooks>(),
     maxRetryDelay: options.maxRetryDelay ?? MAX_RETRY_DELAY_MS,
     heartbeatInterval: Math.min(Math.max(options.heartbeatInterval ?? HEARTBEAT_INTERVAL_MS, MIN_HEARTBEAT_INTERVAL_MS), MAX_HEARTBEAT_INTERVAL_MS),
   }
@@ -721,7 +723,6 @@ async function servePeer({ options: { transport, signal, ...options }, events }:
     options: {
       ...options,
       root,
-      hooks: options.hooks ?? new Hookable<KubbHooks>(),
       runnerType: options.runnerType ?? 'user',
       configFile: path.resolve(root, options.configPath),
       permissions: { ...NO_PERMISSIONS, ...options.permissions },

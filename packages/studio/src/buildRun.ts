@@ -1,7 +1,7 @@
 import path from 'node:path'
 import { stripVTControlCharacters } from 'node:util'
 import { type BuildUploadMetadata, publicApiUrl, type PublishedBuild } from '@internals/shared'
-import { type Config, Diagnostics, type GitInputOptions, type Hookable, type KubbHooks, type Run } from '@kubb/core'
+import { type Config, Diagnostics, type GitInputOptions, type Run } from '@kubb/core'
 import { ofetch } from 'ofetch'
 import { withoutExec } from './generations.ts'
 import { type BuildInput, type BuildResult, RunnerMessage, RunnerPermission, type RunnerPermissions } from './protocol.ts'
@@ -18,7 +18,6 @@ export type RunnerBuildOptions = Omit<BuildUploadMetadata, 'hashes' | 'peerDepen
   studioUrl?: string
   apiKey: string
   configs: Array<Config>
-  hooks?: Hookable<KubbHooks>
   /** Receives the events of the generation. */
   run?: Run
   signal?: AbortSignal
@@ -37,7 +36,6 @@ export type BuildContext = {
     root: string
     loadConfigs: () => Promise<Array<Config>>
     loadBuild?: () => Promise<BuildModule>
-    hooks: Hookable<KubbHooks>
   }
   session: Session
   managed: boolean
@@ -107,7 +105,6 @@ export async function runBuild({ input, run, context }: { input: BuildInput; run
       studioUrl: options.studioUrl,
       apiKey,
       configs,
-      hooks: options.hooks,
       run,
       signal,
       git: managed ? { publicOnly: true } : undefined,

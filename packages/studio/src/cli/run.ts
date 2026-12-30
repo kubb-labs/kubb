@@ -20,7 +20,7 @@ import {
 } from '@internals/shared/cli'
 import { copyToClipboard, isCIEnvironment, openInBrowser } from '@internals/utils'
 import type { CLIOptions, Config } from '@kubb/core'
-import { Diagnostics, eventName, Hookable, type KubbHooks } from '@kubb/core'
+import { Diagnostics, eventName } from '@kubb/core'
 import { version } from '../../package.json'
 import { connectRunner, InvalidRunnerTokenError } from '../connect.ts'
 import { PAIRING_CODE_PREFIX, pairRunner, PairingCanceledError, redeemPairingCode } from '../pair.ts'
@@ -389,9 +389,7 @@ export async function connect(
 
     // The background worker writes to a log file, so it gets the plain logger rather than the
     // animated one. The logger covers the connection and each generation run.
-    const hooks = new Hookable<KubbHooks>()
     const log = new SessionLog({
-      hooks,
       version: options.version,
       logLevel: logLevelMap[options.logLevel ?? 'info'],
       ...(context.onState ? { writer: createPlainWriter((line) => console.log(line)) } : {}),
@@ -433,7 +431,7 @@ export async function connect(
           permissions,
           loadConfigs: async () => (await loadProjectConfigs(options)).configs,
           loadBuild: () => loadBuild({ roots: [path.dirname(path.resolve(configPath)), process.cwd()] }),
-          hooks,
+          onRun: (run) => log.watch(run),
           signal,
         })
         await follow({ runner, onEvent })

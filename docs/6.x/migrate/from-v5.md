@@ -28,7 +28,7 @@ Every project needs [Node.js 24 or later](#update-node). Look for what else you 
 | `security` or `KUBB_REGISTRY`                   | `security` fails, **no error** for the variable | [Security](#security)                           |
 | The Docker runner                               | **No error**, old variables ignored             | [Docker runner](#docker-runner)                 |
 | `createKubb` in a script or test                | `build()` and `safeBuild()` fail                | [Run a build from code](#run-a-build-from-code) |
-| `kubb.hooks.hook()` or `@kubb/studio`           | **No error**, most hooks never run              | [Hooks](#hooks)                                 |
+| `kubb.hooks.hook()` or `@kubb/studio`           | **Type error**, `kubb.hooks` is removed         | [Hooks](#hooks)                                 |
 | Your own plugin, adapter, or code in the config | Removed APIs fail                               | [Plugin authors](#plugin-authors)               |
 
 None of these? Your config needs no change, and the generated code stays the same. Only the banner of `output.defaultBanner: 'full'` says `Version:` instead of `OpenAPI spec version:`.
@@ -293,10 +293,12 @@ A build now sends [events](/docs/6.x/reference/kit/hooks#events), plain JSON obj
 + await reporting
 ```
 
-> [!WARNING]
-> `kubb.hooks.hook()` accepts the name of a removed hook without an error, and never calls the listener.
+Three [listeners](/docs/6.x/reference/kit/hooks#hooks) are left, for code that acts before the build goes on. Add them with `run.on()`, which replaces `kubb.hooks.hook()`. The others are now events.
 
-Three [hooks](/docs/6.x/reference/kit/hooks#hooks) are left, for code that acts before the build goes on. The others are now events. Kubb 5.45.5 calls the three too, so you can move a listener before you upgrade.
+```diff [generate.ts]
+- kubb.hooks.hook('kubb:plugins:done', ({ files }) => console.log(files.length))
++ kubb.run.on('kubb:plugins:done', ({ files }) => console.log(files.length))
+```
 
 | v5 hook               | v6 hook               | Payload in v6                          |
 | --------------------- | --------------------- | -------------------------------------- |
@@ -330,7 +332,8 @@ Three [hooks](/docs/6.x/reference/kit/hooks#hooks) are left, for code that acts 
 
 :::accordion-item{label="Hookable, and functions that took hooks"}
 
-- `Hookable` has only `hook()`, which returns the function that removes its listener, and `callHook()`.
+- `Hookable`, `KubbHooks`, `kubb.hooks`, and the `hooks` option of `createKubb`, `Kubb.generate`, `createBuild`, and `connectRunner` are removed. Use [`run.on()`](/docs/6.x/reference/kit/hooks#hooks).
+- `connectRunner()` and `serveRunner()` take `onRun`, called with each run before it starts.
 - `Diagnostics.emit(run, diagnostic)`, `runCommand`, `runOutputPasses`, and your own `processOutput` take a [`run`](/docs/6.x/reference/kit/hooks#create-run) in place of `hooks`.
 
 :::

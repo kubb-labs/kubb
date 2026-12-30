@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { type Config, Hookable, type KubbHooks } from '@kubb/core'
+import { type Config, createRun } from '@kubb/core'
 import { FileChangeTracker } from './fileChanges.ts'
 
 let root: string
@@ -24,15 +24,17 @@ async function seed(files: Record<string, string>): Promise<void> {
 }
 
 describe('FileChangeTracker', () => {
-  /** A tracker, and `run`, which sends the hooks of one generation and writes its files in between, the way core does. */
+  /** A tracker, and `run`, which calls the listeners of one generation and writes its files in between, the way core does. */
   function track() {
-    const hooks = new Hookable<KubbHooks>()
-    const tracker = new FileChangeTracker(hooks)
+    const tracker = new FileChangeTracker()
     async function run({ config, files, format = (source) => source }: { config: Config; files: Record<string, string>; format?: (source: string) => string }) {
-      await hooks.callHook('kubb:plugins:done', { config, files: Object.keys(files).map((path) => ({ path: join(root, path) })) } as never)
+      // One run per generation, the way the CLI builds.
+      const build = createRun()
+      tracker.watch(build)
+      await build.notify('kubb:plugins:done', { config, files: Object.keys(files).map((path) => ({ path: join(root, path) })) } as never)
       if (config.output.clean) await rm(join(root, 'gen'), { recursive: true, force: true })
       for (const [path, source] of Object.entries(files)) {
-        await hooks.callHook('kubb:file:processed', { file: { path: join(root, path), text: source } } as never)
+        await build.notify('kubb:file:processed', { file: { path: join(root, path), text: source } } as never)
         await seed({ [path]: format(source) })
       }
     }

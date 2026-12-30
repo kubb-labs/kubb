@@ -1,5 +1,4 @@
 import path from 'node:path'
-import { Hookable, type KubbHooks } from '@kubb/core'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { RunnerBuildOptions } from './buildRun.ts'
 import { type ConnectRunnerOptions, runConnection } from './connect.ts'
@@ -67,7 +66,6 @@ async function connect({ managed, onEvent = () => {}, ...overrides }: ConnectOpt
       runnerType: 'managed',
       permissions: { allowWrite: true, allowExec: true } satisfies Partial<RunnerPermissions>,
       loadConfigs: async () => [projectConfig()],
-      hooks: new Hookable<KubbHooks>(),
       signal: shutdown.signal,
       ...overrides,
     },

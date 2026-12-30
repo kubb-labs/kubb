@@ -26,7 +26,7 @@ import {
   writer,
 } from '@internals/shared/cli'
 import { formatMs, formatters, getElapsedMs, linters, pluralize } from '@internals/utils'
-import { createRun, type Diagnostic, Hookable, type CLIOptions, type Config, Diagnostics, getInputKind, Kubb, type KubbHooks } from '@kubb/core'
+import { createRun, type Diagnostic, type CLIOptions, type Config, Diagnostics, getInputKind, Kubb } from '@kubb/core'
 import { version } from '../../../package.json'
 import { getBanner } from '../../ui/mascot.ts'
 import { isOutdated } from '../../utils/registry.ts'
@@ -43,11 +43,10 @@ linters satisfies Record<LinterName, unknown>
 
 export type GenerateOptions = {
   configs: Array<Config>
-  hooks: Hookable<KubbHooks>
   /**
    * Draws the run. It gets each event, one at a time.
    */
-  summary: Pick<Summary, 'push' | 'close'>
+  summary: Pick<Summary, 'push' | 'close' | 'watch'>
   /**
    * Sends the telemetry event for this run. Watch mode sets it on the first build only, so a session sends one.
    * @default true
@@ -69,7 +68,7 @@ async function reportOutsideBuild({ summary, value }: Pick<GenerateOptions, 'sum
  * Generates the configs and returns whether every build succeeded. Sends one telemetry event for the whole run,
  * with the plugins, files and diagnostics of every config. Its status is `failed` when any config failed.
  */
-export async function generate({ configs, hooks, summary, track = true }: GenerateOptions): Promise<boolean> {
+export async function generate({ configs, summary, track = true }: GenerateOptions): Promise<boolean> {
   const hrStart = process.hrtime()
   const diagnostics: Array<Diagnostic> = []
   const plugins: Array<TelemetryPlugin> = []
@@ -78,6 +77,7 @@ export async function generate({ configs, hooks, summary, track = true }: Genera
   let filesCreated = 0
   let succeeded = true
   const run = createRun()
+  summary.watch(run)
   const draw = async () => {
     for await (const event of run.events) {
       const step = toTelemetryStep(event)
@@ -88,7 +88,7 @@ export async function generate({ configs, hooks, summary, track = true }: Genera
   // A terminal that cannot draw stops the build with its error.
   const drawn = draw().catch((error: unknown) => run.cancel(error))
   const build = async () => {
-    for await (const result of Kubb.generate(configs, { run, hooks })) {
+    for await (const result of Kubb.generate(configs, { run })) {
       if (result.error) Diagnostics.emit(run, result.error)
       diagnostics.push(...result.diagnostics)
       plugins.push(...toTelemetryPlugins(result.kubb.config.plugins))
@@ -159,20 +159,13 @@ async function printUpdateNotice(latestVersion: Promise<string | undefined>): Pr
  * watching ends, on Ctrl+C (`SIGINT`) or `SIGTERM`, so the caller ends the lifecycle once. A signal sets the exit code to 130 or 143. Returns whether the build succeeded
  * when there is no file to watch.
  */
-async function watch({
-  configs,
-  hooks,
-  summary,
-  quiet,
-  plain,
-  silent,
-}: GenerateOptions & { quiet: boolean; plain: boolean; silent: boolean }): Promise<boolean> {
+async function watch({ configs, summary, quiet, plain, silent }: GenerateOptions & { quiet: boolean; plain: boolean; silent: boolean }): Promise<boolean> {
   // Plain output also says whether the run watches.
   const announces = !quiet || (plain && !silent)
   const watchPaths = [...new Set(configs.flatMap(({ input }) => (typeof input === 'string' && getInputKind(input) === 'file' ? [input] : [])))]
   if (!watchPaths.length) {
     if (announces) logWarn('Watch mode only follows a local `input` file, so the configs are generated once.')
-    return generate({ configs, hooks, summary })
+    return generate({ configs, summary })
   }
   nameProcess()
 
@@ -180,12 +173,11 @@ async function watch({
   const label = styleText('yellow', `Watching ${watched}`)
   let first = true
   // Don't removeAll() between builds, that would drop the logger and lifecycle listeners.
-  // A run adds no listeners of its own, so re-running generate() on the same hooks emitter is safe.
   let tracked = false
   const build = async () => {
     const hrStart = process.hrtime()
     // Every config builds again, since an edited spec can change what the configs share.
-    const succeeded = await generate({ configs, hooks, summary, track: !tracked })
+    const succeeded = await generate({ configs, summary, track: !tracked })
     tracked = true
     if (!first && !quiet) logStep(`Rebuilt in ${formatMs(getElapsedMs(hrStart))}`)
 
@@ -303,9 +295,7 @@ export async function run({ input, configPath, logLevel: logLevelKey, watch: wat
   // a person who can act on it, so CI and an agent skip the check.
   const updateCheck = new AbortController()
   const latestVersion = quiet ? undefined : getLatestVersion(updateCheck.signal)
-  const hooks = new Hookable<KubbHooks>()
-
-  const summary = installSummary({ hooks, logLevel, version })
+  const summary = installSummary({ logLevel, version })
 
   const configs = await loadGenerationConfigs({ configPath, input, watchMode, logLevelKey, summary, quiet, plain, silent })
   if (!configs) {
@@ -324,7 +314,7 @@ export async function run({ input, configPath, logLevel: logLevelKey, watch: wat
       // Without the output passes, so a dry run does not warn that it skips them.
       output: dryRun ? { ...config.output, write: false, format: false as const, lint: false as const, postGenerate: [] } : config.output,
     }))
-    const options = { configs: runConfigs, hooks, summary }
+    const options = { configs: runConfigs, summary }
     const succeeded = await (watchMode ? watch({ ...options, quiet, plain, silent }) : generate(options))
 
     // Aborting settles a request in flight at once; the timeout covers a cache read or write on a stalled disk.

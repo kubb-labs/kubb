@@ -1,7 +1,7 @@
 import { resolve } from 'node:path'
 import { styleText } from 'node:util'
 import { getInputPath, memo, redactUrl } from '@internals/utils'
-import { type Config, type Diagnostic, eventName, getEventSource, type Hookable, type KubbEvent, type KubbHooks } from '@kubb/core'
+import { type Config, type Diagnostic, eventName, getEventSource, type KubbEvent, type Run } from '@kubb/core'
 import { FileChangeTracker, type OutputChanges } from '../../fileChanges.ts'
 import { toGenerationResult } from '../../generationResult.ts'
 import { printSummary, type PrintSummaryOptions } from '../../summary/printSummary.ts'
@@ -16,8 +16,6 @@ import { readVersions } from './versions.ts'
 import type { LoggerWriter } from './types.ts'
 
 export type SummaryOptions = {
-  /** The hooks of the build, which count the files it writes. */
-  hooks: Hookable<KubbHooks>
   /** Output verbosity. Use the {@link logLevelMap} constants. */
   logLevel: number
   /** Overrides the terminal-based pick, such as the plain writer for `kubb studio build`. */
@@ -60,7 +58,7 @@ class Summary {
   // The running config's name, for the plain verdict of a config that ends without a summary.
   #name = ''
 
-  constructor({ hooks, logLevel, writer = defaultWriter(), version }: SummaryOptions) {
+  constructor({ logLevel, writer = defaultWriter(), version }: SummaryOptions) {
     const ctx = createLoggerContext({ writer, logLevel })
     const spinner = new Spinner(ctx)
     this.ctx = ctx
@@ -68,7 +66,12 @@ class Summary {
     this.#timelineView = new TimelineView({ ctx, spinner })
     this.#printer = new Printer({ ctx, spinner })
     this.#version = version
-    this.#tracker = logLevel > logLevelMap.silent ? new FileChangeTracker(hooks) : undefined
+    this.#tracker = logLevel > logLevelMap.silent ? new FileChangeTracker() : undefined
+  }
+
+  /** Counts the files `run` writes. Call it on each run before it builds, next to reading its events into `push`. */
+  watch(run: Run): void {
+    this.#tracker?.watch(run)
   }
 
   /** Draws one event, and prints the summary of the config that a `kubb:run:done` ends. */
@@ -199,7 +202,7 @@ export type { Summary }
 /**
  * Draws the events pushed into it and prints each config's summary when the config finishes: the rich layout for
  * a person at an interactive terminal, and the plain layout for CI, a pipe, or an AI coding agent. Call `close` on
- * the result when the command ends. It counts the changed files through `hooks`, so pass the same ones to `Kubb.generate`.
+ * the result when the command ends. It counts the changed files of each run passed to `watch`.
  */
 export function installSummary(options: SummaryOptions): Summary {
   return new Summary(options)

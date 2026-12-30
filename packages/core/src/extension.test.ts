@@ -4,9 +4,8 @@ import { version } from '../package.json'
 import { checkCompatibility, checkDependencies, defineExtension, resolveMeta } from './extension.ts'
 import type { PluginType } from './plugin.ts'
 import { Diagnostics } from './diagnostics.ts'
-import { Hookable } from './hookable.ts'
 import { Driver } from './driver.ts'
-import type { Config, KubbHooks } from './types.ts'
+import type { Config } from './types.ts'
 
 function makeConfig(overrides: Partial<Config> = {}): Config {
   return {
@@ -22,8 +21,8 @@ function makeConfig(overrides: Partial<Config> = {}): Config {
 /**
  * A driver whose plugins are already set up, so what `setup` returned can be observed without a full build.
  */
-async function setupDriver(plugins: Config['plugins'], hooks = new Hookable<KubbHooks>()): Promise<Driver> {
-  const driver = new Driver(makeConfig({ plugins }), { hooks })
+async function setupDriver(plugins: Config['plugins']): Promise<Driver> {
+  const driver = new Driver(makeConfig({ plugins }))
   await driver.setup()
   await driver.setupPlugins()
   return driver

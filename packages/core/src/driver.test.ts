@@ -3,9 +3,8 @@ import { createMockedAdapter } from '@kubb/core/mocks'
 import { afterEach, beforeEach, describe, expect, it, test, vi } from 'vitest'
 import { type Diagnostic, Diagnostics } from './diagnostics.ts'
 import { Driver } from './driver.ts'
-import type { Config, KubbHooks } from './types.ts'
+import type { Config } from './types.ts'
 import type { Plugin, PluginVisitContext, PluginVisitor } from './plugin.ts'
-import { Hookable } from './hookable.ts'
 import type { KubbEvent } from './kubbEvents.ts'
 import { createRun, type Run } from './run.ts'
 import { checkoutGitInput } from './gitInput.ts'
@@ -24,7 +23,7 @@ function makeConfig(overrides: Partial<Config> = {}): Config {
 }
 
 function makeDriver(config: Config, run?: Run): Driver {
-  return new Driver(config, { hooks: new Hookable<KubbHooks>(), run })
+  return new Driver(config, { run })
 }
 
 /**
@@ -223,7 +222,7 @@ describe('Driver git input', () => {
     const parse = vi.fn(async () => ({ node: ast.factory.createInput({ operations: [], meta: { title: 'Pets' } }), document: null }))
     const input = 'git+https://example.com/api.git#main:specs/openapi.yaml'
     const git = { publicOnly: true, authorization: 'Basic dGVzdA==' }
-    const driver = new Driver(makeConfig({ input, adapter: createMockedAdapter({ parse }) }), { hooks: new Hookable<KubbHooks>(), git })
+    const driver = new Driver(makeConfig({ input, adapter: createMockedAdapter({ parse }) }), { git })
 
     await driver.setup()
     await driver.run()

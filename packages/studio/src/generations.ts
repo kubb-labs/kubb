@@ -5,7 +5,7 @@ import process from 'node:process'
 import { inParallel, isPathInside, isRealPathInside, listAllFiles, readIfExists, relativeStoragePath } from '@internals/utils'
 import { generationFailure, hashOf } from '@internals/shared'
 import type { InputNode } from '@kubb/ast'
-import { type Config, getInputKind, type GitInputOptions, Hookable, Kubb, type KubbHooks, type Run } from '@kubb/core'
+import { type Config, createRun, getInputKind, type GitInputOptions, Kubb, type Run } from '@kubb/core'
 import type { CacheStorage } from './cacheStorage.ts'
 import { CodeIndexer } from './codeIndex.ts'
 import { type CodeIndex, type FilePage, type ReadFilesResult } from './protocol.ts'
@@ -78,15 +78,13 @@ export function withoutExec(config: Config): Config {
 export async function generate({
   configs,
   only = 0,
-  hooks,
-  run,
+  run = createRun(),
   allowExec,
   git,
   codeIndex,
 }: {
   configs: Array<Config>
   only?: number
-  hooks?: Hookable<KubbHooks>
   run?: Run
   allowExec: boolean
   git?: GitInputOptions
@@ -97,14 +95,11 @@ export async function generate({
   const { output } = allowExec ? config : withoutExec(config)
   // A formatter, a linter, or a post-generate command can move code after Kubb printed it.
   const rewritten = Boolean(output.format || output.lint || output.postGenerate?.length)
-  const buildHooks = hooks ?? new Hookable<KubbHooks>()
   const indexer = codeIndex
-    ? new CodeIndexer({ hooks: buildHooks, placeDeclarations: !rewritten, relativePath: (root, filePath) => relativeStoragePath({ root, filePath }) })
+    ? new CodeIndexer({ run, placeDeclarations: !rewritten, relativePath: (root, filePath) => relativeStoragePath({ root, filePath }) })
     : undefined
   // With `only`, exactly one result is yielded.
-  const result = (
-    await Array.fromAsync(Kubb.generate(configs.with(only, { ...config, output }), { hooks: buildHooks, run, git, only })).finally(() => indexer?.close())
-  )[0]!
+  const result = (await Array.fromAsync(Kubb.generate(configs.with(only, { ...config, output }), { run, git, only })).finally(() => indexer?.close()))[0]!
   if (result.error) throw result.error
   if (!result.success) throw generationFailure(result.diagnostics)
 
