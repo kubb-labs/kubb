@@ -95,7 +95,7 @@ The static `Kubb.generate` from `@kubb/core` runs every config in a [`defineConf
 - A config that fails has `success: false`, and the others still run. `error` holds what it threw outside its diagnostics.
 - Only an aborted `signal` or a canceled run rejects.
 
-The second argument takes `hooks`, `signal`, `git`, `run`, and `processOutput`. `{ only: index }` builds one config.
+The second argument takes `signal`, `git`, `run`, and `processOutput`. Add listeners to `run` with `run.on()`. `{ only: index }` builds one config.
 
 The run it returns, not each result, also has `events`, [what happens while it builds](/docs/6.x/reference/kit/hooks#events), and `cancel()`, which stops it at the next safe checkpoint.
 
