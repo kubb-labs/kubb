@@ -68,6 +68,12 @@ describe('Driver#setup', () => {
   test.each([
     ['an uncalled plugin factory', { plugins: [function pluginTs() {}] }, 'plugins[0] is a function ("pluginTs"), not a plugin.', 'Call it: pluginTs()'],
     [
+      'an uncalled factory of defineExtension',
+      { plugins: [Object.assign(() => ({}), { kind: 'plugin', meta: { name: 'plugin-zod' } })] },
+      'plugins[0] is the factory of "plugin-zod", not a plugin.',
+      'Call the factory, such as `pluginTs()`.',
+    ],
+    [
       'a duplicate name',
       {
         plugins: [{ meta: { name: 'dup' } }, { meta: { name: 'dup' } }],

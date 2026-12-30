@@ -15,7 +15,7 @@ import type {
   PluginType,
 } from './plugin.ts'
 import { normalizeOutput } from './plugin.ts'
-import { checkCompatibility, checkDependencies, type ExtensionKind, resolveMeta } from './extension.ts'
+import { checkCompatibility, checkDependencies, type ExtensionKind, type ExtensionMeta, resolveMeta } from './extension.ts'
 import { FileManager } from './fileManager.ts'
 import * as typescript from './typescript/index.ts'
 import { createMemo, type Memo } from './memo.ts'
@@ -195,8 +195,20 @@ const exampleFactory: Record<ExtensionKind, string> = { plugin: 'pluginTs()', ad
 function assertExtension({ extension, kind, path }: { extension: unknown; kind: ExtensionKind; path: string }): void {
   if (typeof extension === 'object' && extension !== null) return
 
-  const name = typeof extension === 'function' ? extension.name || `${kind}Name` : undefined
   const expected = kind === 'adapter' ? 'an adapter' : `a ${kind}`
+  // A factory of `defineExtension` has an internal function name, so the user knows it by the name in its `meta`.
+  const factory = typeof extension === 'function' ? (extension as { meta?: ExtensionMeta }).meta?.name : undefined
+  if (factory) {
+    throw new Diagnostics.Error({
+      code: Diagnostics.code.invalidPluginOptions,
+      severity: 'error',
+      message: `${path} is the factory of "${factory}", not ${expected}.`,
+      help: `Call the factory, such as \`${exampleFactory[kind]}\`.`,
+      location: { kind: 'config' },
+    })
+  }
+
+  const name = typeof extension === 'function' ? extension.name || `${kind}Name` : undefined
   throw new Diagnostics.Error({
     code: Diagnostics.code.invalidPluginOptions,
     severity: 'error',
