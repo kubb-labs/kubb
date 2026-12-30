@@ -33,7 +33,7 @@ Generation reads the extension's [`meta`](/docs/6.x/reference/kit/extensions#met
   "displayName": "Example",
   "description": "Writes a comment with the HTTP method and path of every operation.",
   "maintainers": [{ "name": "Acme", "github": "acme" }],
-  "compatibility": { "kubb": ">=6.0.0", "node": ">=24.11" }
+  "compatibility": { "kubb": ">=6.0.0", "node": ">=24" }
 }
 ```
 

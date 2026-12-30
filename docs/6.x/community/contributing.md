@@ -50,7 +50,7 @@ navigation:
 
 You need:
 
-- Node.js 24.11 or later, but not 25.
+- Node.js 24 or later.
 - pnpm 11 or later. `corepack enable` gets the pinned version.
 - Git.
 

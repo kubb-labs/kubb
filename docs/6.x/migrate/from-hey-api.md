@@ -20,7 +20,7 @@ Projects that use the `typescript`, `sdk`, `client-fetch`, `@tanstack/react-quer
 Version 0.99.0 fails on TypeScript 7, which Kubb supports.
 
 > [!IMPORTANT]
-> Kubb needs [Node.js 24.11 or later, but not 25](/docs/6.x/introduction/installation#prerequisites).
+> Kubb needs [Node.js 24 or later](/docs/6.x/introduction/installation#prerequisites).
 
 ::steps{level="2"}
 

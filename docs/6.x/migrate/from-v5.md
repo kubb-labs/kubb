@@ -17,7 +17,7 @@ navigation:
 
 Projects and plugins on Kubb v5. On v4, [upgrade to v5](/docs/5.x/migrate/from-v4) first.
 
-Every project needs [Node.js 24.11 or later, but not 25](#update-node). Look for what else you use. The last three rows are only for code that calls or extends Kubb.
+Every project needs [Node.js 24 or later](#update-node). Look for what else you use. The last three rows are only for code that calls or extends Kubb.
 
 | You use                                         | In v6                                           | Read                                            |
 | ----------------------------------------------- | ----------------------------------------------- | ----------------------------------------------- |
@@ -42,7 +42,7 @@ Otherwise, type-check your config and code, then run `kubb generate`. A config t
 
 ## Update Node.js {#update-node}
 
-Use Node.js 24.11 or later, but not 25, on your machine, in CI, and in Docker images. Kubb stops with an error on any other version, such as 22 or 25.
+Use Node.js 24 or later on your machine, in CI, and in Docker images. Kubb stops with an error on an older version, such as 22.
 
 ```diff [.github/workflows/ci.yml]
   - uses: actions/setup-node@v5

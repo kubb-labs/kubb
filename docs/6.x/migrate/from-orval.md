@@ -18,7 +18,7 @@ Replace one [orval](https://orval.dev) ([GitHub](https://github.com/orval-labs/o
 Projects that use orval to generate a fetch client, React Query hooks, Zod schemas, or MSW mocks. The examples use its `tags-split` mode and write to `src/api`.
 
 > [!IMPORTANT]
-> Kubb needs [Node.js 24.11 or later, but not 25](/docs/6.x/introduction/installation#prerequisites).
+> Kubb needs [Node.js 24 or later](/docs/6.x/introduction/installation#prerequisites).
 
 ::steps{level="2"}
 
