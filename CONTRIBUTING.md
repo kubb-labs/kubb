@@ -12,7 +12,7 @@ Read our [AI Contribution Policy](./AI_POLICY.md) before you use AI tools to con
 
 ## Prerequisites
 
-- Node.js 24 or newer
+- Node.js 24 (24.11 or later), or 26 and later. Kubb also runs on 25, but its build tools do not support that version
 - pnpm 11 or newer. The repo pins a version in `packageManager`, so the easiest way to match it is `corepack enable` and let Corepack pick the right pnpm
 - Git
 

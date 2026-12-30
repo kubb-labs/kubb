@@ -50,7 +50,7 @@ navigation:
 
 You need:
 
-- Node.js 24 or later.
+- Node.js 24 (24.11 or later), or 26 and later. Kubb also runs on 25, but its build tools do not support that version.
 - pnpm 11 or later. `corepack enable` gets the pinned version.
 - Git.
 

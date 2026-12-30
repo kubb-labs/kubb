@@ -33,7 +33,10 @@ Every project needs [Node.js 24 or later](#update-node). Look for what else you 
 
 None of these? Your config needs no change, and the generated code stays the same. Only the banner of `output.defaultBanner: 'full'` says `Version:` instead of `OpenAPI spec version:`.
 
-Otherwise, type-check your config and code, then run `kubb generate`. A config that still sets `parsers`, `storage`, or `security` stops with [`KUBB_INVALID_CONFIG`](/docs/6.x/reference/diagnostics#kubb-invalid-config) before Kubb reads the spec.
+Otherwise, type-check your config and code, then run `kubb generate`. Kubb stops before it reads the spec when the config still has:
+
+- `parsers`, `storage`, or `security`, with [`KUBB_INVALID_CONFIG`](/docs/6.x/reference/diagnostics#kubb-invalid-config).
+- A call to `fsStorage()` or `memoryStorage()`, with [`KUBB_CONFIG_FAILED`](/docs/6.x/reference/diagnostics#kubb-config-failed).
 
 > [!IMPORTANT]
 > v6 is in beta. npm serves it under the `beta` tag, and `npm install kubb` still installs v5.

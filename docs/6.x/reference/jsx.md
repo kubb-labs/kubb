@@ -232,7 +232,7 @@ A function declaration, with the children as the body.
 
 #### `Function.Arrow` {#function-arrow}
 
-An arrow function in a `const`. It takes every `Function` prop, plus `singleLine?: boolean | null` for an expression body without braces. With `default`, it prints `export default <name>` on its own line.
+An arrow function in a `const`. It takes every `Function` prop, plus `singleLine?: boolean | null` for an expression body without braces. With `export` and `default`, it prints `export default <name>` on its own line.
 
 ```tsx
 <Function.Arrow export name="double" params="n: number" returnType="number" singleLine>{`n * 2`}</Function.Arrow>
