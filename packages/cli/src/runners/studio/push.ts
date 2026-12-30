@@ -2,11 +2,12 @@ import path from 'node:path'
 import process from 'node:process'
 import { styleText } from 'node:util'
 import { read } from '@internals/utils'
-import { type Config, Diagnostics, logLevel as logLevelMap } from '@kubb/core'
+import { type Config, Diagnostics } from '@kubb/core'
 import { pushInput } from '@kubb/studio'
 import { loadProjectConfigs, runStudio, type StudioOptions } from './run.ts'
 import type { command } from '../../commands/studio/push.ts'
 import type { CommandRunner } from 'gunshi'
+import { logLevel as logLevelMap } from '@internals/shared'
 
 export type PushOptions = Pick<StudioOptions, 'configPath' | 'studioUrl' | 'logLevel'> & {
   /** Path to the OpenAPI document to push. Falls back to the `input` of the project's Kubb config. */

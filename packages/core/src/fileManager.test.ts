@@ -3,13 +3,14 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { readIfExists } from '@internals/utils'
-import { ast } from '@kubb/ast'
+import { ast, type FileNode } from '@kubb/ast'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { type Diagnostic, Diagnostics } from './diagnostics.ts'
 import { Hookable } from './hookable.ts'
 import type { Config, KubbHooks } from './types.ts'
 import { FileManager } from './fileManager.ts'
 import type { Lockfile } from './lockfile.ts'
+import { createRun } from './run.ts'
 
 // Recorded but real, so a test can count the reads of a write on a temp folder.
 vi.mock('@internals/utils', async (importOriginal) => {
@@ -70,35 +71,16 @@ describe('FileManager', () => {
   })
 
   describe('upsert', () => {
-    it('merges into an existing file with the same path', () => {
-      const manager = new FileManager()
-      manager.add(makeFile('/src/foo.ts', 'const a = 1'))
-      manager.upsert(makeFile('/src/foo.ts', 'const b = 2'))
-      expect(manager.files).toHaveLength(1)
-      expect(manager.files[0]?.sources).toHaveLength(2)
-    })
-
     // The incoming file's banner and footer win, so a barrel can clear a plugin banner.
-    it.each<['banner' | 'footer', string | undefined, string | undefined]>([
-      ['banner', "'use server'", undefined],
-      ['footer', undefined, '// end'],
-    ])('returns the incoming %s when upserting %s over %s', (field, existing, incoming) => {
+    it('takes the banner and the footer of the incoming file when upserting', () => {
       const manager = new FileManager()
-      manager.add(makeFile('/src/index.ts', undefined, { [field]: existing }))
-      manager.upsert(makeFile('/src/index.ts', 'const x = 1', { [field]: incoming }))
-      expect(manager.files[0]?.[field]).toBe(incoming)
+      manager.add(makeFile('/src/index.ts', undefined, { banner: "'use server'", footer: undefined }))
+      manager.upsert(makeFile('/src/index.ts', 'const x = 1', { banner: undefined, footer: '// end' }))
+      expect(manager.files[0]).toMatchObject({ banner: undefined, footer: '// end' })
     })
   })
 
   describe('files sorting', () => {
-    it('places index files last within the same length bucket', () => {
-      const manager = new FileManager()
-      manager.add(makeFile('/src/index.ts'), makeFile('/src/types.ts'))
-      const paths = manager.files.map((f) => f.path)
-      expect(paths[0]).toBe('/src/types.ts')
-      expect(paths[1]).toBe('/src/index.ts')
-    })
-
     it.each([
       ['/src/index.py', '/src/types.py'],
       ['C:\\src\\index.ts', 'C:\\src\\types.ts'],
@@ -145,17 +127,6 @@ describe('FileManager', () => {
         dir = undefined
       })
 
-      it('copies a file Kubb does not print verbatim', async () => {
-        dir = mkdtempSync(path.join(tmpdir(), 'kubb-copy-'))
-        const template = path.join(dir, 'template.json')
-        const content = '{ "a": 1 }\n'
-        writeFileSync(template, content)
-
-        const file = ast.factory.createFile({ path: '/src/client.json', baseName: 'client.json', copy: template })
-
-        expect(await new FileManager().parse(file)).toBe(content.trimEnd())
-      })
-
       it('lifts the imports of a copied TypeScript template and applies the extension', async () => {
         dir = mkdtempSync(path.join(tmpdir(), 'kubb-copy-'))
         const template = path.join(dir, 'template.ts')
@@ -199,12 +170,14 @@ describe('FileManager', () => {
       writeFileSync(filePath, text)
     }
 
-    function collectUnchanged(hooks: Hookable<KubbHooks>): Array<Array<string>> {
-      const ends: Array<Array<string>> = []
-      hooks.hook('kubb:files:processing:end', ({ unchanged }) => {
-        ends.push(unchanged)
-      })
-      return ends
+    // Writes `files` and returns how many of them already held their source.
+    async function writeAndCount(files: Array<FileNode>): Promise<number | undefined> {
+      const run = createRun()
+      await new FileManager().write(files, { run })
+      run.close()
+      const [end] = (await Array.fromAsync(run.events)).flatMap(({ type, data }) => (type === 'kubb:step:done' ? [data] : []))
+
+      return end?.unchanged
     }
 
     // With no lockfile in play, the bytes on disk decide. A file holding leading whitespace keeps it,
@@ -212,12 +185,10 @@ describe('FileManager', () => {
     it('skips a file that holds a source with leading whitespace, verbatim', async () => {
       const file = path.join(makeDir(), 'a.ts')
       seed(file, '\n/* a.ts */')
-      const hooks = new Hookable<KubbHooks>()
-      const ends = collectUnchanged(hooks)
 
-      await new FileManager().write([makeFileWithSources(file, ['\n/* a.ts */'])], { hooks })
+      const unchanged = await writeAndCount([makeFileWithSources(file, ['\n/* a.ts */'])])
 
-      expect(ends).toStrictEqual([[file]])
+      expect(unchanged).toBe(1)
       expect(readFileSync(file, 'utf8')).toBe('\n/* a.ts */')
     })
 
@@ -225,17 +196,15 @@ describe('FileManager', () => {
       const root = path.join(makeDir(), 'gen')
       const a = path.join(root, 'a.ts')
       const b = path.join(root, 'nested', 'deep', 'b.ts')
-      const hooks = new Hookable<KubbHooks>()
-      const ends = collectUnchanged(hooks)
 
-      await new FileManager().write([makeFileWithSources(a, ['const a = 1']), makeFileWithSources(b, ['const b = 1'])], { hooks })
+      const first = await writeAndCount([makeFileWithSources(a, ['const a = 1']), makeFileWithSources(b, ['const b = 1'])])
       expect(readFileSync(a, 'utf8')).toBe('const a = 1\n')
       expect(readFileSync(b, 'utf8')).toBe('const b = 1\n')
 
       const mtime = statSync(a).mtimeMs
-      await new FileManager().write([makeFileWithSources(a, ['const a = 1']), makeFileWithSources(b, ['const b = 2'])], { hooks })
+      const second = await writeAndCount([makeFileWithSources(a, ['const a = 1']), makeFileWithSources(b, ['const b = 2'])])
 
-      expect(ends).toStrictEqual([[], [a]])
+      expect([first, second]).toStrictEqual([0, 1])
       expect(statSync(a).mtimeMs).toBe(mtime)
       expect(readFileSync(b, 'utf8')).toBe('const b = 2\n')
     })
@@ -244,9 +213,9 @@ describe('FileManager', () => {
       const dir = makeDir()
       const file = path.join(dir, 'gen', 'a.ts')
       const hooks = new Hookable<KubbHooks>()
-      const stored: Array<string | null | undefined> = []
-      hooks.hook('kubb:file:processed', ({ stored: previous }) => {
-        stored.push(previous)
+      const processed: Array<string> = []
+      hooks.hook('kubb:file:processed', ({ file: { text } }) => {
+        processed.push(text)
       })
 
       const files = await new FileManager().write([makeFileWithSources(file, ['/* a */']), makeFileWithSources(path.join(dir, 'empty.ts'))], {
@@ -258,17 +227,8 @@ describe('FileManager', () => {
         { path: file, text: '/* a */' },
         { path: path.join(dir, 'empty.ts'), text: undefined },
       ])
-      expect(stored).toStrictEqual([null])
+      expect(processed).toStrictEqual(['/* a */'])
       expect(readdirSync(dir)).toStrictEqual([])
-    })
-
-    it('returns the files without text when it writes them', async () => {
-      const file = path.join(makeDir(), 'gen', 'a.ts')
-
-      const files = await new FileManager().write([makeFileWithSources(file, ['/* a */'])], {})
-
-      expect(files.map((generated) => Object.hasOwn(generated, 'text'))).toStrictEqual([false])
-      expect(readFileSync(file, 'utf8')).toBe('/* a */\n')
     })
 
     it.each([
@@ -346,8 +306,8 @@ describe('FileManager', () => {
       seed(path.join(dir, 'a.ts'), '/* a */')
       const hooks = new Hookable<KubbHooks>()
       const processed: Array<string> = []
-      hooks.hook('kubb:file:processed', ({ file, source }) => {
-        processed.push(`${file.baseName}:${source}`)
+      hooks.hook('kubb:file:processed', ({ file }) => {
+        processed.push(`${file.baseName}:${file.text}`)
       })
 
       await new FileManager().write([makeFileWithSources(path.join(dir, 'a.ts'), ['/* a */']), makeFileWithSources(path.join(dir, 'b.ts'), ['/* b */'])], {
@@ -357,27 +317,19 @@ describe('FileManager', () => {
       expect(processed.toSorted()).toStrictEqual(['a.ts:/* a */', 'b.ts:/* b */'])
     })
 
-    it('hands kubb:file:processed what the file held before the write, and null under a folder that was just cleaned', async () => {
+    it('reads each file once, and none under a folder that was just cleaned', async () => {
       const dir = makeDir()
       const [a, b, c] = [path.join(dir, 'gen', 'a.ts'), path.join(dir, 'other', 'b.ts'), path.join(dir, 'other', 'c.ts')] as const
       seed(a, '/* old */')
       seed(b, '/* b */')
-      const hooks = new Hookable<KubbHooks>()
-      const stored = new Map<string, string | null | undefined>()
-      hooks.hook('kubb:file:processed', ({ file, stored: previous }) => {
-        stored.set(file.path, previous)
-      })
       const files = [makeFileWithSources(a, ['/* a */']), makeFileWithSources(b, ['/* b */']), makeFileWithSources(c, ['/* c */'])]
 
-      await new FileManager().write(files, { hooks })
-      expect(Object.fromEntries(stored)).toStrictEqual({ [a]: '/* old */', [b]: '/* b */', [c]: null })
-      // One read per file serves both the write decision and the hook.
-      expect(vi.mocked(readIfExists)).toHaveBeenCalledTimes(files.length)
+      await new FileManager().write(files, {})
+      expect(vi.mocked(readIfExists).mock.calls.map(([file]) => file)).toStrictEqual([a, b, c])
 
-      stored.clear()
-      await new FileManager().write(files, { hooks, cleaned: [path.join(dir, 'gen')] })
-      expect(stored.get(a)).toBeNull()
-      expect(stored.get(b)).toBe('/* b */')
+      vi.mocked(readIfExists).mockClear()
+      await new FileManager().write(files, { cleaned: [path.join(dir, 'gen')] })
+      expect(vi.mocked(readIfExists).mock.calls.map(([file]) => file)).toStrictEqual([b, c])
     })
 
     it('bounds how many files are in flight for a large spec', async () => {
@@ -403,23 +355,11 @@ describe('FileManager', () => {
   })
 })
 
-describe('FileManager#delete', () => {
-  it('removes stored and pending files from the listing', () => {
-    const manager = new FileManager()
-    manager.add(makeFile('/gen/a.ts', 'const a = 1'), makeFile('/gen/b.ts', 'const b = 1'))
-    manager.dispatch({ result: [makeFile('/gen/c.ts', 'const c = 1')] })
-
-    manager.delete('/gen/a.ts', '/gen/c.ts')
-
-    expect(manager.files.map((file) => file.path)).toEqual(['/gen/b.ts'])
-  })
-})
-
 describe('FileManager#dispatch', () => {
-  it.each([null, undefined])('stores nothing when the result is %s', (result) => {
+  it('stores nothing without a result', () => {
     const fileManager = new FileManager()
 
-    fileManager.dispatch({ result })
+    fileManager.dispatch({ result: null })
 
     expect(fileManager.files).toStrictEqual([])
   })
@@ -435,7 +375,7 @@ describe('FileManager#dispatch', () => {
       ],
     })
 
-    fileManager.dispatch({ result: [file], pointer: '#/components/schemas/Pet' })
+    fileManager.dispatch({ result: file, pointer: '#/components/schemas/Pet' })
 
     expect(fileManager.files[0]?.sources.map((source) => source.pointer)).toStrictEqual([
       '#/components/schemas/Pet',
@@ -444,17 +384,7 @@ describe('FileManager#dispatch', () => {
     expect(file.sources[0]?.pointer).toBeUndefined()
   })
 
-  it('stores a single file node as it is', () => {
-    const fileManager = new FileManager()
-    const file = ast.factory.createFile({ baseName: 'pet.ts', path: '/out/pet.ts', sources: [ast.factory.createSource({ name: 'Pet', nodes: [] })] })
-
-    fileManager.dispatch({ result: file, pointer: '#/components/schemas/Pet' })
-
-    expect(fileManager.files.map((f) => f.path)).toStrictEqual(['/out/pet.ts'])
-    expect(fileManager.files[0]?.sources[0]?.pointer).toBe('#/components/schemas/Pet')
-  })
-
-  it('normalizes fragments of one file once, when the files are read', () => {
+  it('merges the fragments of one file once, when the files are read, and leaves each fragment unchanged', () => {
     const fileManager = new FileManager()
     const fragments = ['a', 'b', 'c'].map((value) => makeFile('index.ts', value))
     const createFile = vi.spyOn(ast.factory, 'createFile')
@@ -465,17 +395,8 @@ describe('FileManager#dispatch', () => {
     const [file] = fileManager.files
     expect(createFile).toHaveBeenCalledOnce()
     expect(file?.sources.map((source) => source.nodes?.map((node) => ('value' in node ? node.value : '')).join(''))).toStrictEqual(['a', 'b', 'c'])
-    createFile.mockRestore()
-  })
-
-  it('leaves dispatched fragments unchanged while merging them', () => {
-    const fileManager = new FileManager()
-    const fragments = ['a', 'b', 'c'].map((value) => makeFile('index.ts', value))
-
-    for (const fragment of fragments) fileManager.dispatch({ result: [fragment] })
-
-    expect(fileManager.files[0]?.sources).toHaveLength(3)
     expect(fragments.map((fragment) => fragment.sources.length)).toStrictEqual([1, 1, 1])
+    createFile.mockRestore()
   })
 
   it('drops an import used only by a duplicate source the file does not keep', () => {

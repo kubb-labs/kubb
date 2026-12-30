@@ -1,6 +1,4 @@
-import type { Config } from './types.ts'
-import type { Diagnostic } from './diagnostics.ts'
-import type { DiagnosticPosition } from './formatDiagnostic.ts'
+import type { Config, Diagnostic, DiagnosticPosition } from '@kubb/core'
 
 /**
  * Numeric log-level thresholds used internally to compare verbosity.
@@ -39,6 +37,17 @@ export type FileChange = {
   status: FileStatus
   additions: number
   deletions: number
+}
+
+/**
+ * One changed file as the plain summary prints it: the status, the path, and the line counts. Kubb Studio prints the
+ * same rows.
+ *
+ * @example
+ * `formatFileRow({ path: 'src/gen/pet.ts', status: 'modified', additions: 2, deletions: 1 }) // 'modified  src/gen/pet.ts  +2 -1'`
+ */
+export function formatFileRow(file: FileChange): string {
+  return `${file.status.padEnd(8)}  ${file.path}  +${file.additions} -${file.deletions}`
 }
 
 /**
@@ -104,7 +113,7 @@ export type GenerationResult = {
    */
   versions?: Versions
   /**
-   * `process.hrtime()` snapshot taken when this config started generating.
+   * Milliseconds the config took to generate.
    */
-  hrStart: [number, number]
+  duration: number
 }

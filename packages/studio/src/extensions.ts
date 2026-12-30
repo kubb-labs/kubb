@@ -16,6 +16,7 @@ import {
   type UpdateExtensionsInput,
   type UpdateExtensionsResult,
 } from './protocol.ts'
+import type { EndRequest } from './runnerEvents.ts'
 import type { RunToolResult } from './runTool.ts'
 
 /** `owner/slug` or `slug`, as `kubb add` takes it. Checked before it becomes an argument. */
@@ -31,8 +32,8 @@ export type ExtensionCommandContext = {
    * Why a command that touches the project cannot start right now, as a {@link RunnerMessage}.
    */
   busy: () => RunnerMessage | undefined
-  warn: (warning: { message: string; permission?: RunnerPermission }) => Promise<void>
-  logCommand: (command: 'installExtension' | 'updateExtensions' | 'removeExtension', info: string, requestedBy?: string, failed?: boolean) => Promise<void>
+  warn: (warning: { message: string; permission?: RunnerPermission }) => void
+  endRequest: EndRequest
   runKubb: (input: { bin: string; args: Array<string> }) => Promise<RunToolResult>
 }
 
@@ -130,7 +131,7 @@ async function checkCommand({
   const { root, kubbBin = findKubbBin(root) } = context
   const checked = firstRefusal({ validIds, grants, busy: context.busy(), kubbBin })
   if ('bin' in checked) return checked
-  await context.warn({ message: `Ignored ${label}: ${checked.reason}`, permission: checked.permission })
+  context.warn({ message: `Ignored ${label}: ${checked.reason}`, permission: checked.permission })
   return { refusal: checked }
 }
 
@@ -190,8 +191,8 @@ export async function installExtension(input: InstallExtensionInput, context: Ex
   // `kubb add` exits with 1 when only the runtime libraries fail, after it installed and configured the extension.
   const librariesMissing = failed && onlyLibrariesMissing(stdout)
   const installed = !failed || librariesMissing
-  const info = `${installed ? 'installed' : 'failed to install'} ${input.id}${librariesMissing ? ' without its runtime libraries' : ''}`
-  await context.logCommand('installExtension', info, input.requestedBy, failed)
+  const message = `${installed ? 'installed' : 'failed to install'} ${input.id}${librariesMissing ? ' without its runtime libraries' : ''}`
+  await context.endRequest({ request: 'installExtension', message, requestedBy: input.requestedBy, status: failed ? 'failed' : 'success' })
   return { installed, ...(failed && { reason: output }) }
 }
 
@@ -213,8 +214,8 @@ export async function updateExtensions(input: UpdateExtensionsInput, context: Ex
   // `kubb update` exits with 1 when only the runtime libraries fail, after it installed the new versions.
   const librariesMissing = failed && onlyLibrariesMissing(stdout)
   const updated = !failed || librariesMissing
-  const info = `${updated ? 'updated' : 'failed to update'} ${ids.join(', ') || 'all extensions'}${librariesMissing ? ' without their runtime libraries' : ''}`
-  await context.logCommand('updateExtensions', info, input?.requestedBy, failed)
+  const message = `${updated ? 'updated' : 'failed to update'} ${ids.join(', ') || 'all extensions'}${librariesMissing ? ' without their runtime libraries' : ''}`
+  await context.endRequest({ request: 'updateExtensions', message, requestedBy: input?.requestedBy, status: failed ? 'failed' : 'success' })
   return { updated, ...(failed && { reason: output }) }
 }
 
@@ -233,6 +234,7 @@ export async function removeExtension(input: RemoveExtensionInput, context: Exte
   if ('refusal' in checked) return { removed: false, ...checked.refusal }
 
   const { failed, output } = await context.runKubb({ bin: checked.bin, args: ['remove', input.id, '--yes', '--config', context.configFile] })
-  await context.logCommand('removeExtension', `${failed ? 'failed to remove' : 'removed'} ${input.id}`, input.requestedBy, failed)
+  const message = `${failed ? 'failed to remove' : 'removed'} ${input.id}`
+  await context.endRequest({ request: 'removeExtension', message, requestedBy: input.requestedBy, status: failed ? 'failed' : 'success' })
   return failed ? { removed: false, reason: output } : { removed: true }
 }

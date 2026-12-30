@@ -57,18 +57,19 @@ Every permission is off by default, and each covers one trust boundary:
 ## Serve a local peer
 
 `serveRunner` needs no pairing or token. `lineTransport` sends one JSON message per line, here over stdin and stdout,
-and ends `output` when the session ends:
+and ends `output` when the session ends. `events` has what the runner does, for a log of your own:
 
 ```ts
 import { lineTransport, serveRunner } from '@kubb/studio'
 
-await serveRunner({
+const { closed } = serveRunner({
   transport: lineTransport({ input: process.stdin, output: process.stdout }),
   configPath: 'kubb.config.ts',
   loadConfigs,
   version: '1.0.0',
   runnerType: 'managed',
 })
+await closed
 ```
 
 ## Supporting Kubb

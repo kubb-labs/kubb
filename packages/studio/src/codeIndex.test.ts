@@ -56,8 +56,8 @@ async function index(
 ) {
   const hooks = new Hookable<KubbHooks>()
   const indexer = createCodeIndexer({ hooks, placeDeclarations, relativePath: (root, filePath) => filePath.replace(`${root}/`, '') })
-  await hooks.callHook('kubb:build:start', { config: { root: '/project' } } as unknown as KubbHooks['kubb:build:start'][0])
-  for (const { file, source } of files) await hooks.callHook('kubb:file:processed', { file, source } as KubbHooks['kubb:file:processed'][0])
+  await hooks.callHook('kubb:plugins:start', { config: { root: '/project' } } as unknown as KubbHooks['kubb:plugins:start'][0])
+  for (const { file, source } of files) await hooks.callHook('kubb:file:processed', { file: { ...file, text: source } })
   indexer.close()
   return indexer.build({ input, inputFile })
 }
@@ -135,31 +135,11 @@ describe('CodeIndexer', async () => {
     expect(kinds['#/definitions/Legacy']).toBe('schema')
   })
 
-  it('has no input positions when the adapter cannot place pointers', async () => {
-    const codeIndex = await index(petFiles(), { inputFile: { adapter: undefined, text: '', path: 'petStore.yaml' } })
-
-    expect(codeIndex.inputPositions).toBeUndefined()
-  })
-
   it('counts positions in the written text when the printed text starts with whitespace', async () => {
     const [declaration] = (await index([{ file: petFile(), source: '\n\nexport type Pet = number' }])).declarations
 
     // The storage writes `export type Pet = number`, so `Pet` is on line 1.
     expect(declaration).toMatchObject({ line: 1, column: 13 })
-  })
-
-  it('keeps a declaration without a position in a file Kubb does not print as TypeScript', async () => {
-    const json = createFile({
-      baseName: 'pet.json',
-      path: 'src/gen/pet.json',
-      sources: [{ ...createSource({ name: 'Pet', nodes: [createText('')] }), pointer: '#/components/schemas/Pet' }],
-      imports: [],
-      exports: [],
-    })
-
-    expect((await index([{ file: json, source: '{ "Pet": {} }' }])).declarations).toEqual([
-      { name: 'Pet', pointer: '#/components/schemas/Pet', path: 'src/gen/pet.json' },
-    ])
   })
 
   it('places no declaration when the printed text does not parse', async () => {

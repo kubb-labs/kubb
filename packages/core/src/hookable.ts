@@ -56,64 +56,10 @@ export class Hookable<THooks extends { [K in keyof THooks]: Array<unknown> }> {
    * ```
    */
   hook<THookName extends keyof THooks & string>(hookName: THookName, handler: AsyncListener<THooks[THookName]>): () => void {
-    memo(this.#listeners, hookName, () => new Set()).add(handler as AsyncListener<Array<unknown>>)
-    return () => this.removeHook(hookName, handler)
-  }
+    const listeners = memo(this.#listeners, hookName, () => new Set())
+    const listener = handler as AsyncListener<Array<unknown>>
+    listeners.add(listener)
 
-  /**
-   * Registers every handler in `configHooks` at once and returns a function that removes them
-   * all. Undefined entries are skipped, so a partial hook object registers only its present keys.
-   *
-   * @example
-   * ```ts
-   * const unhook = hooks.addHooks({ build: onBuild, done: onDone })
-   * unhook() // removes both
-   * ```
-   */
-  addHooks(configHooks: Partial<{ [K in keyof THooks & string]: AsyncListener<THooks[K]> }>): () => void {
-    const unhooks = (Object.keys(configHooks) as Array<keyof THooks & string>)
-      .filter((name) => configHooks[name])
-      .map((name) => this.hook(name, configHooks[name]!))
-
-    return () => {
-      for (const unhook of unhooks) unhook()
-    }
-  }
-
-  /**
-   * Removes a previously registered listener.
-   *
-   * @example
-   * ```ts
-   * hooks.removeHook('build', handler)
-   * ```
-   */
-  removeHook<THookName extends keyof THooks & string>(hookName: THookName, handler: AsyncListener<THooks[THookName]>): void {
-    this.#listeners.get(hookName)?.delete(handler as AsyncListener<Array<unknown>>)
-  }
-
-  /**
-   * Returns the number of listeners registered for `hookName`.
-   *
-   * @example
-   * ```ts
-   * hooks.hook('build', handler)
-   * hooks.listenerCount('build') // 1
-   * ```
-   */
-  listenerCount<THookName extends keyof THooks & string>(hookName: THookName): number {
-    return this.#listeners.get(hookName)?.size ?? 0
-  }
-
-  /**
-   * Removes all listeners from every hook channel.
-   *
-   * @example
-   * ```ts
-   * hooks.removeAllHooks()
-   * ```
-   */
-  removeAllHooks(): void {
-    this.#listeners.clear()
+    return () => void listeners.delete(listener)
   }
 }

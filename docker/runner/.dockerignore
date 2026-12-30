@@ -6,5 +6,7 @@
 !data/.npmrc
 !data/package.json
 !data/package-lock.json
+!data/packages/
+!data/packages/**
 !data/kubb.config.ts
 !data/openapi.yaml

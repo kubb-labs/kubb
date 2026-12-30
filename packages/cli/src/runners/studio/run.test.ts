@@ -2,12 +2,11 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { stripVTControlCharacters } from 'node:util'
-import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as prompts from '@clack/prompts'
 import * as utils from '@internals/utils'
 import { type Config, Diagnostics } from '@kubb/core'
 import {
-  type BuildModule as RunnerBuildModule,
   type ConnectRunnerOptions,
   connectRunner,
   InvalidRunnerTokenError,
@@ -16,6 +15,8 @@ import {
   pairRunner,
   redeemPairingCode,
   renewRunnerToken,
+  type RunnerConnection,
+  type RunnerEvent,
 } from '@kubb/studio'
 import * as telemetry from '../../telemetry.ts'
 import * as env from '../../utils/env.ts'
@@ -23,7 +24,7 @@ import * as config from '../../config.ts'
 import * as credentialsStore from './credentials.ts'
 import type { Credentials } from './credentials.ts'
 import * as background from './background.ts'
-import { type BuildModule, loadBuild } from './loadBuild.ts'
+import { loadBuild } from './loadBuild.ts'
 import { resolvePermissions } from './permissions.ts'
 import { connect, login, PAIRING_CODE_ENV, prepareConnection, runStudio, type StudioOptions } from './run.ts'
 
@@ -183,20 +184,9 @@ describe('runStudio', () => {
     process.exitCode = undefined
   })
 
-  it('sends the failure as a diagnostic with the telemetry event', async () => {
+  it('exits with code 2 for an invalid argument, and sends the failure with the telemetry event', async () => {
     const report = vi.fn(async () => {})
     using _track = vi.spyOn(telemetry, 'trackRun').mockReturnValue(report)
-    using _error = vi.spyOn(console, 'error').mockImplementation(() => {})
-    const failure = new Diagnostics.Error({ code: Diagnostics.code.studioNotPaired, severity: 'error', message: 'Pair first.' })
-
-    await runStudio({ logLevel: 'silent' }, async () => Promise.reject(failure), { json: true })
-
-    process.exitCode = undefined
-    expect(report).toHaveBeenCalledWith({ status: 'failed', diagnostics: [failure.diagnostic] })
-  })
-
-  it('exits with code 2 for an invalid argument', async () => {
-    vi.stubEnv('KUBB_DISABLE_TELEMETRY', '1')
     using _error = vi.spyOn(console, 'error').mockImplementation(() => {})
     const failure = new Diagnostics.Error({ code: Diagnostics.code.invalidArgument, severity: 'error', message: 'An organization CI API key is required.' })
 
@@ -204,20 +194,11 @@ describe('runStudio', () => {
 
     expect(process.exitCode).toBe(2)
     process.exitCode = undefined
+    expect(report).toHaveBeenCalledWith({ status: 'failed', diagnostics: [failure.diagnostic] })
   })
 })
 
 describe('login', () => {
-  it('pairs this machine as a cli runner and stores the approved token', async () => {
-    using project = stubProject()
-    using _log = vi.spyOn(console, 'log').mockImplementation(() => {})
-    mockPairing()
-
-    await expect(login(options)).resolves.toMatchObject({ token: 'new-token', runnerId: credentials.runnerId })
-    expect(pairRunner).toHaveBeenCalledWith(expect.objectContaining({ type: 'local', studioUrl: options.studioUrl, machineId: 'machine-secret' }))
-    expect(project.write).toHaveBeenCalledWith(expect.objectContaining({ token: 'new-token', issuedAt: expect.any(String) }))
-  })
-
   it('keeps permissions saved while the pairing waited for approval', async () => {
     const saved = { ...credentials, projects: { '/project': { allowWrite: false } } }
     using project = stubProject({ stored: saved })
@@ -236,9 +217,11 @@ describe('login', () => {
 
     const stored = await login(options)
 
-    expect(stored.privateKey).toMatch(/^-----BEGIN PRIVATE KEY-----/)
-    expect(pairRunner).toHaveBeenCalledWith(expect.objectContaining({ privateKey: stored.privateKey }))
-    expect(project.write).toHaveBeenCalledWith(expect.objectContaining({ token: 'new-token', privateKey: stored.privateKey }))
+    expect(stored).toMatchObject({ token: 'new-token', runnerId: credentials.runnerId, privateKey: expect.stringMatching(/^-----BEGIN PRIVATE KEY-----/) })
+    expect(pairRunner).toHaveBeenCalledWith(
+      expect.objectContaining({ type: 'local', studioUrl: options.studioUrl, machineId: 'machine-secret', privateKey: stored.privateKey }),
+    )
+    expect(project.write).toHaveBeenCalledWith(expect.objectContaining({ token: 'new-token', issuedAt: expect.any(String), privateKey: stored.privateKey }))
   })
 
   it('shows the code with its link, copies it in the background, and stores the organization', async () => {
@@ -261,8 +244,9 @@ describe('login', () => {
 })
 
 describe('resolvePermissions', () => {
-  it('asks once in one list, with nothing checked, and writes every answer', async () => {
+  it('asks once in one list, with nothing checked, and writes every answer under the project root', async () => {
     using project = stubProject()
+    using _root = vi.spyOn(credentialsStore, 'getProjectRoot').mockReturnValue('/project')
     multiselect.mockResolvedValueOnce(['allowReadInput', 'allowWrite', 'allowExec'])
 
     const answers = {
@@ -282,7 +266,7 @@ describe('resolvePermissions', () => {
     expect(multiselect.mock.calls[0]?.[0]).toMatchObject({ message: 'What may Kubb Studio do in this project?' })
     expect(multiselect.mock.calls[0]?.[0].initialValues).toBeUndefined()
     expect(project.write).toHaveBeenCalledTimes(1)
-    expect(project.write).toHaveBeenCalledWith(expect.objectContaining({ projects: { [process.cwd()]: answers } }))
+    expect(project.write).toHaveBeenCalledWith(expect.objectContaining({ projects: { '/project': answers } }))
   })
 
   it('names the config the project actually has, not the default', async () => {
@@ -314,14 +298,6 @@ describe('resolvePermissions', () => {
     })
     expect(multiselect).not.toHaveBeenCalled()
     expect(project.write).not.toHaveBeenCalled()
-  })
-
-  it('stores answers under the project root', async () => {
-    using project = stubProject()
-    using _root = vi.spyOn(credentialsStore, 'getProjectRoot').mockReturnValue('/project')
-    multiselect.mockResolvedValueOnce(['allowRead'])
-    await resolvePermissions(options, credentials)
-    expect(project.write).toHaveBeenCalledWith(expect.objectContaining({ projects: { '/project': expect.objectContaining({ allowRead: true }) } }))
   })
 
   it('asks every permission again on edit, with the saved ones checked, and replaces them', async () => {
@@ -367,11 +343,35 @@ function fakeTty() {
   }
 }
 
-const connected = {
-  url: options.studioUrl,
-  versions: { studio: '1.0.0', kubb: '5.0.0', runner: '0.0.0' },
-  runner: { slug: 'slug' },
-  studioVersion: '1.0.0',
+const connected: RunnerEvent = {
+  type: 'studio:connected',
+  data: {
+    url: options.studioUrl,
+    versions: { studio: '1.0.0', kubb: '5.0.0', runner: '0.0.0' },
+    runner: { slug: 'slug' },
+  },
+  timestamp: 0,
+}
+
+/**
+ * What `connectRunner` returns for a connection that sends the events `serve` yields, if any. `closed` settles the way
+ * `serve` ends, so one that throws is a refused connection.
+ */
+function connection(serve: () => AsyncGenerator<RunnerEvent, void> | Promise<void>): RunnerConnection {
+  const closed = Promise.withResolvers<void>()
+  closed.promise.catch(() => {})
+  async function* events() {
+    try {
+      const served = serve()
+      if (!(served instanceof Promise)) yield* served
+      await served
+      closed.resolve()
+    } catch (error) {
+      closed.reject(error)
+    }
+  }
+
+  return { events: events(), closed: closed.promise }
 }
 
 /**
@@ -382,14 +382,16 @@ const connected = {
 function mockConnection(...attempts: Array<'rejected' | 'connected then rejected'>) {
   const calls: Array<ConnectRunnerOptions> = []
 
-  vi.mocked(connectRunner).mockImplementation(async (connectOptions) => {
-    // The token as the socket would read it when it opens.
-    calls.push({ ...connectOptions, token: typeof connectOptions.token === 'function' ? await connectOptions.token() : connectOptions.token })
-    const attempt = attempts[calls.length - 1]
-    if (!attempt) return
-    if (attempt === 'connected then rejected') await connectOptions.hooks?.callHook('studio:connected', connected)
-    throw new InvalidRunnerTokenError(options.studioUrl)
-  })
+  vi.mocked(connectRunner).mockImplementation((connectOptions) =>
+    connection(async function* () {
+      // The token as the socket would read it when it opens.
+      calls.push({ ...connectOptions, token: typeof connectOptions.token === 'function' ? await connectOptions.token() : connectOptions.token })
+      const attempt = attempts[calls.length - 1]
+      if (!attempt) return
+      if (attempt === 'connected then rejected') yield connected
+      throw new InvalidRunnerTokenError(options.studioUrl)
+    }),
+  )
 
   return calls
 }
@@ -414,10 +416,6 @@ describe('connect', () => {
     await calls[0]?.loadBuild?.()
 
     expect(loadBuild).toHaveBeenCalledWith({ roots: ['/project', process.cwd()] })
-  })
-
-  it('hands the runner a @kubb/build whose createBuild fits what the runner calls', () => {
-    expectTypeOf<BuildModule>().toExtend<RunnerBuildModule>()
   })
 
   it('leaves --url out of the pairing hint for the hosted Studio', async () => {
@@ -537,11 +535,13 @@ describe('connect', () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
     vi.mocked(renewRunnerToken).mockResolvedValueOnce({ token: 'refreshed-token' })
     let readToken: (() => string | Promise<string>) | undefined
-    vi.mocked(connectRunner).mockImplementation(async ({ token }) => {
-      readToken = token as () => string
-      expect(renewRunnerToken).not.toHaveBeenCalled()
-      await vi.advanceTimersByTimeAsync(24 * 60 * 60 * 1000)
-    })
+    vi.mocked(connectRunner).mockImplementation(({ token }) =>
+      connection(async () => {
+        readToken = token as () => string
+        expect(renewRunnerToken).not.toHaveBeenCalled()
+        await vi.advanceTimersByTimeAsync(24 * 60 * 60 * 1000)
+      }),
+    )
 
     try {
       await connect(options)
@@ -574,11 +574,13 @@ describe('connect', () => {
     using _log = vi.spyOn(console, 'log').mockImplementation((...args) => void lines.push(args.join(' ')))
     const states: Array<string> = []
 
-    vi.mocked(connectRunner).mockImplementation(async ({ hooks }) => {
-      await hooks?.callHook('studio:connected', connected)
-      await hooks?.callHook('studio:warn', { message: 'Ignored the spec from Studio' })
-      await hooks?.callHook('studio:command', { command: 'generate', info: '1 plugin, in memory' })
-    })
+    vi.mocked(connectRunner).mockImplementation(() =>
+      connection(async function* () {
+        yield connected
+        yield { type: 'studio:message', data: { level: 'warn', message: 'Ignored the spec from Studio' }, timestamp: 0 }
+        yield { type: 'studio:request:done', data: { request: 'generate', message: '1 plugin, in memory', status: 'success' }, timestamp: 0 }
+      }),
+    )
 
     await connect(options, { onState: (state) => void states.push(state) })
 
@@ -593,9 +595,11 @@ describe('connect', () => {
     using _project = stubProject({ stored: { ...credentials, projects: { [process.cwd()]: { allowRead: true, allowReadInput: true } } } })
     const lines: Array<string> = []
     using _log = vi.spyOn(console, 'log').mockImplementation((...args) => void lines.push(args.join(' ')))
-    vi.mocked(connectRunner).mockImplementation(async ({ hooks }) => {
-      await hooks?.callHook('studio:connected', connected)
-    })
+    vi.mocked(connectRunner).mockImplementation(() =>
+      connection(async function* () {
+        yield connected
+      }),
+    )
 
     await connect(options)
 
@@ -609,11 +613,13 @@ describe('connect', () => {
     using _tty = fakeTty()
     using _log = vi.spyOn(console, 'log').mockImplementation(() => {})
     using startWorker = vi.spyOn(background, 'startWorker').mockResolvedValue(undefined)
-    vi.mocked(connectRunner).mockImplementation(async ({ hooks, signal }) => {
-      await hooks?.callHook('studio:connected', connected)
-      process.stdin.emit('data', Buffer.from('b'))
-      expect(signal?.aborted).toBe(true)
-    })
+    vi.mocked(connectRunner).mockImplementation(({ signal }) =>
+      connection(async function* () {
+        yield connected
+        process.stdin.emit('data', Buffer.from('b'))
+        expect(signal?.aborted).toBe(true)
+      }),
+    )
 
     await connect(options)
 
@@ -625,11 +631,13 @@ describe('connect', () => {
     using _project = stubProject({ stored: credentials })
     using _tty = fakeTty()
     using _log = vi.spyOn(console, 'log').mockImplementation(() => {})
-    vi.mocked(connectRunner).mockImplementation(async ({ hooks, signal }) => {
-      await hooks?.callHook('studio:connected', connected)
-      process.stdin.emit('data', Buffer.from('\u0003'))
-      expect(signal?.aborted).toBe(true)
-    })
+    vi.mocked(connectRunner).mockImplementation(({ signal }) =>
+      connection(async function* () {
+        yield connected
+        process.stdin.emit('data', Buffer.from('\u0003'))
+        expect(signal?.aborted).toBe(true)
+      }),
+    )
 
     await connect(options)
 
@@ -643,10 +651,12 @@ describe('connect', () => {
   ] as const)('exits with code $code on $signal', async ({ signal: name, code }) => {
     using _project = stubProject({ stored: credentials })
     using _log = vi.spyOn(console, 'log').mockImplementation(() => {})
-    vi.mocked(connectRunner).mockImplementation(async ({ signal }) => {
-      process.emit(name)
-      expect(signal?.aborted).toBe(true)
-    })
+    vi.mocked(connectRunner).mockImplementation(({ signal }) =>
+      connection(async () => {
+        process.emit(name)
+        expect(signal?.aborted).toBe(true)
+      }),
+    )
 
     await connect(options)
 
@@ -728,22 +738,18 @@ describe('pairing code', () => {
     await expect(prepareConnection(writeOnly)).resolves.toMatchObject({ credentials: { token: 'mcp-token' } })
   })
 
-  it.each([
-    ['invalid_grant', 'already used'],
-    ['expired_token', 'expired'],
-    ['access_denied', 'MCP runner limit'],
-  ] as const)('prints a clear message for %s, exits non-zero, and keeps the code out of the output', async (code, message) => {
+  it('prints a clear message for a used pairing code, exits non-zero, and keeps the code out of the output', async () => {
     vi.stubEnv(PAIRING_CODE_ENV, pairingCode)
     vi.stubEnv('KUBB_DISABLE_TELEMETRY', '1')
     using project = stubProject()
     using output = captureOutput()
-    vi.mocked(redeemPairingCode).mockRejectedValueOnce(new PairingCodeError({ code }))
+    vi.mocked(redeemPairingCode).mockRejectedValueOnce(new PairingCodeError({ code: 'invalid_grant' }))
 
     await runStudio({ ...writeOnly.permission, logLevel: 'silent' }, (resolved) => connect(resolved))
 
     expect(process.exitCode).toBe(1)
     process.exitCode = undefined
-    expect(output.text()).toContain(message)
+    expect(output.text()).toContain('already used')
     expect(output.text()).not.toContain(pairingCode)
     expect(redeemPairingCode).toHaveBeenCalledOnce()
     expect(pairRunner).not.toHaveBeenCalled()

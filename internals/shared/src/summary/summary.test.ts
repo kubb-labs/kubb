@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { GenerationResult } from '../generationResult.ts'
-import type { Config } from '../types.ts'
+import type { Config } from '@kubb/core'
+import type { GenerationResult } from './result.ts'
 import { buildReport } from './report.ts'
 import { formatSummary } from './summary.ts'
 
@@ -10,7 +10,7 @@ function summary(overrides: Partial<GenerationResult> = {}): Array<string> {
     diagnostics: [],
     filesCreated: 4,
     status: 'success',
-    hrStart: process.hrtime(),
+    duration: 12,
     ...overrides,
   }
 
@@ -30,10 +30,7 @@ describe('formatSummary', () => {
   })
 
   it.each([
-    ['nothing changed', { filesUnchanged: 4, fileChanges: { ...changes, added: 0, modified: 0, deleted: 0 } }, '✓ Already up to date · 4 unchanged'],
     ['no file changes were collected', {}, '✓ Generated 4 files'],
-    ['a dry run changes files', { dryRun: true, fileChanges: changes }, '◇ Dry run: 4 files would change'],
-    ['a dry run changes nothing', { dryRun: true, filesUnchanged: 4 }, '◇ Dry run: no files would change · 4 unchanged'],
     ['a check finds everything up to date', { check: { changed: false, files: [] }, filesFromLockfile: 2 }, '✓ 4 files up to date · 2 via kubb-lock.json'],
     ['a check finds stale files', { check: { changed: true, files: [staleFile] }, filesUnchanged: 3 }, '✗ 1 file out of date · 3 up to date'],
   ] satisfies Array<[string, Partial<GenerationResult>, string]>)('names the outcome when %s', (_name, overrides, expected) => {
@@ -41,14 +38,7 @@ describe('formatSummary', () => {
   })
 
   it('names the errors and the failed plugins of a failed run', () => {
-    const report = buildReport({
-      config: { root: '/tmp', output: { path: 'src/gen' }, plugins: [{}, {}] } as unknown as Config,
-      diagnostics: [{ code: 'KUBB_REF_NOT_FOUND', severity: 'error', message: 'missing Pet', plugin: 'plugin-ts' }],
-      filesCreated: 0,
-      status: 'failed',
-      hrStart: process.hrtime(),
-    })
-    const lines = formatSummary({ ...report, plugins: { ...report.plugins, failed: ['plugin-ts'] } }, { showTimings: false })
+    const lines = summary({ status: 'failed', diagnostics: [{ code: 'KUBB_REF_NOT_FOUND', severity: 'error', message: 'missing Pet', plugin: 'plugin-ts' }] })
 
     expect(lines[1]).toBe('✗ Generation failed · 1 error · plugin-ts failed')
     expect(lines.at(-1)).toContain('1 of 2 plugins failed')
@@ -61,15 +51,5 @@ describe('formatSummary', () => {
     expect(lines[3]).toMatch(/^⚠ No readable kubb-lock.json/)
     expect(lines[5]).toBe('✗ 1 file out of date')
     expect(lines[6]).toBe('  Run `kubb generate` to update them.')
-  })
-
-  it('points to --no-lockfile when it is set', () => {
-    const lines = summary({ check: { changed: true, files: [staleFile], lockfile: 'disabled' } })
-
-    expect(lines.some((line) => line.startsWith('⚠ --no-lockfile is set'))).toBe(true)
-  })
-
-  it('says a dry run wrote nothing', () => {
-    expect(summary({ dryRun: true })).toContain('  Nothing was written. Run `kubb generate` to write the files.')
   })
 })

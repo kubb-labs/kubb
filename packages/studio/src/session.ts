@@ -1,4 +1,3 @@
-import type { Hookable, KubbHooks } from '@kubb/core'
 import { newWebSocketRpcSession, type RpcStub } from 'capnweb'
 import { RUNNER_INSTANCE_HEADER, type RunnerApi, type RunnerConnectInfo, type StudioApi } from './protocol.ts'
 
@@ -21,11 +20,6 @@ export type Session = {
   active?: { runId: string; abort: () => void; settled: Promise<void> }
   install?: { abort: () => void; settled: Promise<void> }
   saving?: boolean
-}
-
-// A throwing host listener must not break the connection.
-export function emit<TName extends keyof KubbHooks & string>(hooks: Hookable<KubbHooks>, name: TName, ...args: KubbHooks[TName]): Promise<void> {
-  return Promise.resolve(hooks.callHook(name, ...args)).catch(() => {})
 }
 
 class WebSocketRpc implements Rpc {

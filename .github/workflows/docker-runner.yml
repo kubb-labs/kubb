@@ -75,11 +75,21 @@ jobs:
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
 
       - name: Update runner runtime pins
+        if: steps.channel.outputs.stable == 'true'
         working-directory: docker/runner/data
         run: |
           VERSION=$(npm view kubb@latest version)
           npm install --package-lock-only --save-exact --no-audit --no-fund --ignore-scripts \
             "kubb@$VERSION" "@kubb/core@$VERSION" "@kubb/renderer-jsx@$VERSION" "@kubb/studio@$VERSION" "@kubb/build@$VERSION"
+
+      # In pre mode the server can need exports that no version on npm has yet, so the image runs the packages of this checkout.
+      - name: Pack the packages of this checkout
+        if: steps.channel.outputs.stable == 'false'
+        run: |
+          pnpm build
+          pnpm --recursive --filter 'kubb...' --filter @kubb/build --filter '!./internals/**' pack --pack-destination "$PWD/docker/runner/data/packages"
+          cd docker/runner/data
+          npm install --package-lock-only --save-exact --no-audit --no-fund --ignore-scripts ./packages/*.tgz
 
       - name: Build Runner
         run: pnpm --filter kubb.runner build

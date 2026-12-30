@@ -17,7 +17,7 @@ navigation:
 
 Projects and plugins on Kubb v5. On v4, [upgrade to v5](/docs/5.x/migrate/from-v4) first.
 
-v6 changes seven things:
+v6 changes eight things:
 
 | Change                        | Who has to act                                                               |
 | ----------------------------- | ---------------------------------------------------------------------------- |
@@ -27,6 +27,7 @@ v6 changes seven things:
 | Storage removed               | Configs and tests that set `storage`                                         |
 | `security` option removed     | Configs that set `security`, Studio runners, and adapters that use `harness` |
 | One way to run from code      | Scripts and tests that call `createKubb`                                     |
+| Events replace most hooks     | Scripts that call `kubb.hooks.hook()`, and tools built on `@kubb/studio`     |
 | Deprecated v5 APIs removed    | Plugins, adapters, and configs with custom code                              |
 
 A `kubb.config.ts` without `parsers`, `storage`, `security`, or custom code needs no change, and the generated code stays the same.
@@ -126,7 +127,7 @@ Replace `memoryStorage()` with [`output.write: false`](/docs/6.x/reference/confi
 | `memoryStorage()`                                                      | `output.write: false`, then `file.text`                 |
 | `defineStorage` and the `Storage` type                                 | A script that sends each `file.text` where it has to go |
 | `storage` in the result of `build()` and `safeBuild()`, `kubb.storage` | `files` in the result of `generate()`                   |
-| `storage` in the `kubb:generation:end` payload                         | `files` in the same payload                             |
+| `storage` in the `kubb:generation:end` payload                         | `files` in the result of `generate()`                   |
 | `cacheStorage` and `resolveCacheDir` from `@kubb/core`                 | Nothing. Only Studio used them.                         |
 
 - A custom backend, such as one that uploads to S3, has no replacement in the config. Run the build from a script with `output.write: false`, and upload each file:
@@ -209,11 +210,55 @@ These exports of `@kubb/core` and `kubb/kit` are removed, with nothing in their 
 
 - In v5, `generate()` returned `success: false` for a failed run. It now throws an `AggregateError` of `Diagnostics.Error` entries, unless you pass `throwOnError: false`.
 - Unlike `build()` and `safeBuild()`, `generate()` runs `output.format`, `output.lint`, and `output.postGenerate`, and writes [`kubb-lock.json`](/docs/6.x/reference/commands/generate#kubb-lock). Pass `lockfile: false` to skip the lockfile.
-- `generate()` also fires the [`kubb:generation:*` hooks](/docs/6.x/reference/kit/hooks#generation-run). A `kubb:generation:*` listener that throws rejects `generate()`, even with `throwOnError: false`. The `kubb:setup:start`, `kubb:setup:end`, `kubb:lifecycle:start`, and `kubb:lifecycle:end` hooks are removed.
 - A setup failure, such as a plugin that needs a newer Kubb, is now an error diagnostic of the run, like any other.
+- `@kubb/core` no longer exports `printSummary`, `logLevel`, `formatFileRow`, `kubbStorage`, `resolveKubbDir`, and `findDeclarations`. Only Kubb's own CLI, Studio, and `unplugin-kubb` used them.
 - [`Kubb.generate(configs)`](/docs/6.x/reference/kit/engine#kubb-generate) still yields one result per config and does not throw for a failed config.
-- A [hook](/docs/6.x/reference/kit/hooks) listener reads the build and no longer adds to it. The payloads lost `upsertFile` and `getPlugin`, so add a file from a plugin's [`finalize`](/docs/6.x/reference/kit/plugins#finalize).
-- Every `kubb:plugin:end` now fires after the walk, in plugin order. `kubb:plugins:progress` reports the walk, and the `kubb:generate:*` hooks are removed.
+
+## Hooks {#hooks}
+
+A build now reports what it does as [events](/docs/6.x/reference/kit/hooks#events), plain JSON objects you read with `for await`. Three [hooks](/docs/6.x/reference/kit/hooks#hooks) are left, for code that has to act before the build goes on:
+
+```diff [generate.ts]
+- const kubb = createKubb(config)
+- kubb.hooks.hook('kubb:plugin:end', ({ plugin, duration }) => console.log(plugin.name, duration))
+- await kubb.generate()
++ import { Kubb } from '@kubb/core'
++ import { defineConfig } from 'kubb/config'
++
++ const run = Kubb.generate([defineConfig(config)])
++ const reporting = (async () => {
++   for await (const { type, data } of run.events) {
++     if (type === 'kubb:action:done' && data.kind === 'plugin') console.log(data.name, data.duration)
++   }
++ })().catch(console.error)
++ for await (const { success } of run) if (!success) process.exitCode = 1
++ await reporting
+```
+
+| v5 hook                                                                | In v6                                                                                               |
+| ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `kubb:file:processed`                                                  | The same hook, with only `file`                                                                     |
+| `kubb:build:start`                                                     | The hook `kubb:plugins:start`                                                                       |
+| `kubb:plugins:end`                                                     | The hook `kubb:plugins:done`                                                                        |
+| `kubb:lifecycle:start`, `kubb:generation:start`, `kubb:setup:start`    | The event `kubb:run:start`                                                                          |
+| `kubb:setup:end`                                                       | The event `kubb:step:done` with `step: 'parse'`                                                     |
+| `kubb:plugin:start`, `kubb:plugin:end`                                 | The events `kubb:action:start` and `kubb:action:done` with `kind: 'plugin'`                         |
+| `kubb:files:processing:start`, `:update`, and `:end`                   | The events `kubb:step:start`, `kubb:step:progress`, and `kubb:step:done` with `step: 'files'`       |
+| `kubb:build:end`                                                       | The event `kubb:step:done` with `step: 'files'`                                                     |
+| `kubb:format:*`, `kubb:lint:*`, `kubb:commands:*`                      | The events `kubb:step:start` and `kubb:step:done` with `step: 'format'`, `'lint'`, or `'commands'`  |
+| `kubb:command:start`, `:line`, and `:end`                              | The events `kubb:action:start`, `kubb:action:output`, and `kubb:action:done` with `kind: 'command'` |
+| `kubb:info`, `kubb:warn`                                               | The event `kubb:message` with a `level`                                                             |
+| `kubb:success`                                                         | The event `kubb:action:done` with `status: 'success'`                                               |
+| `kubb:diagnostic`, `kubb:error`                                        | The event `kubb:diagnostic`                                                                         |
+| `kubb:generation:end`, `kubb:generation:summary`, `kubb:lifecycle:end` | The event `kubb:run:done`, and the files in the result of `generate()`                              |
+
+- A listener reads the build and no longer adds to it. The payloads lost `upsertFile` and `getPlugin`, so add a file from a plugin's [`finalize`](/docs/6.x/reference/kit/plugins#finalize).
+- `kubb:file:processed` passes only `file`. Read `file.text` in place of `source`. To compare with the old content, which was in `stored`, read the files in `kubb:plugins:done`, which runs before the write.
+- `kubb:plugins:start` passes only `config` and `adapter`. The title and the counts of the spec are in the event `kubb:step:done` with `step: 'parse'`.
+- `kubb:message` has no `info`: its `message` holds the whole text.
+- `Hookable` no longer has `addHooks`, `listenerCount`, `removeHook`, and `removeAllHooks`. `hook()` still returns the function that removes its listener.
+- `Diagnostics.emit` takes the run in place of the hooks: `Diagnostics.emit(run, diagnostic)`, with a run from [`createRun`](/docs/6.x/reference/kit/hooks#create-run). `runCommand` and `runOutputPasses` take `run` in place of `hooks` too, and so does a `processOutput` of your own.
+- `connectRunner()` and `serveRunner()` from `@kubb/studio` return `{ events, closed }` in place of a promise, so await `closed`. `studio:command` is now the event `studio:request:done`, with `request` in place of `command`, `message` in place of `info`, and a `status` in place of `failed`, and `studio:warn` and `studio:error` are the event `studio:message` with a `level`. `studio:reconnecting` is part of `studio:disconnected`, which has a `retryDelayMs` when Kubb connects again. The `debug` option is removed: an event has no error stack.
 
 ## Docker runner {#docker-runner}
 
@@ -235,6 +280,7 @@ Replace the [deprecated APIs](/docs/5.x/reference/deprecations) first. These cha
 - Every `OperationNode` has a `method` and a `path`, so `ast.http.isOperation(node)` is always `true`.
 - `JSON.stringify` leaves out the schema a ref points at. Read it with `ast.ref.getTarget(node)`.
 - `@kubb/core` no longer exports `useKubb`, `useConfig`, `useOptions`, and the other functions that find the running plugin. Read the build from [`ctx`](/docs/6.x/reference/kit/context).
+- `@kubb/ast` has one entry point. Replace an import from a path such as `@kubb/ast/http` with `ast.http` from `kubb/kit`.
 - `kubb/kit` no longer exports the types `PluginVisitContext` and `PluginVisitHooks`. Type `ctx` as `KitVisitContext`, which also has `getResolver`.
 - `setup` is the one place a plugin registers what it does. The second way to do each step is removed:
 

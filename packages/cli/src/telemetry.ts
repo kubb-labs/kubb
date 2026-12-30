@@ -3,7 +3,7 @@ import { randomBytes } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import os from 'node:os'
 import process from 'node:process'
-import { type Diagnostic, Diagnostics, type ProblemDiagnostic } from '@kubb/core'
+import { type Config, type Diagnostic, Diagnostics, eventName, type KubbEvent, type ProblemDiagnostic } from '@kubb/core'
 import { getElapsedMs, getErrorChain, isCIEnvironment, runtime } from '@internals/utils'
 import { getAgentProfile } from 'gunshi/agent'
 import { version } from '../package.json'
@@ -114,6 +114,32 @@ export function trackRun({ command, hrStart }: { command: TelemetryCommand; hrSt
       // Fail silently, telemetry must never break the run
     }
   }
+}
+
+// The steps of a run that start a tool, by the name telemetry sends for them.
+const TOOL_STEPS = new Map<string, TelemetryStep['name']>([
+  ['format', 'format'],
+  ['lint', 'lint'],
+  ['commands', 'post_generate'],
+])
+
+/** The plugins of a config, as telemetry reads them. A config that Kubb refuses can hold anything here, which must not break the run. */
+export function toTelemetryPlugins(plugins: Config['plugins']): Array<TelemetryPlugin> {
+  if (!Array.isArray(plugins)) return []
+
+  return plugins
+    .filter((plugin) => plugin && typeof plugin === 'object')
+    .map(({ meta, options }) => ({ name: meta?.name ?? '', options: (options ?? {}) as Record<string, unknown> }))
+}
+
+/** The command that `event` ended in a formatter, linter or post-generate step, or `undefined` for any other event. */
+export function toTelemetryStep(event: KubbEvent): TelemetryStep | undefined {
+  if (event.type !== eventName.actionDone) return undefined
+  const { data } = event
+  const { step = '', command, duration } = data
+  const name = TOOL_STEPS.get(step)
+
+  return name && { name, tool: command, duration, success: data.status === 'success', exitCode: data.status === 'success' ? 0 : data.exitCode }
 }
 
 // An enum-like option value: one word of letters and digits, such as `asConst`, `camelcase` or `zod`.

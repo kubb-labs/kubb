@@ -1,12 +1,12 @@
 import { relative, resolve } from 'node:path'
 import process from 'node:process'
 import { styleText } from 'node:util'
-import { read } from '@internals/utils'
-import type { Adapter, Config, Diagnostic, DiagnosticFormatOptions, ProblemDiagnostic } from '@kubb/core'
-import { Diagnostics, getInputKind, logLevel as logLevelMap } from '@kubb/core'
+import { getInputPath, read } from '@internals/utils'
+import type { Adapter, Config, Diagnostic, DiagnosticFormatOptions, FinishedCommand, KubbEvent, ProblemDiagnostic } from '@kubb/core'
+import { Diagnostics, eventName, getEventSource, getInputKind } from '@kubb/core'
+import { logLevel as logLevelMap } from '@internals/shared'
 import { pluralize } from '../../ui/text.ts'
 import { locateInSpec } from '../specFrame.ts'
-import { getInputPath } from '@internals/shared'
 import type { LoggerContext } from './context.ts'
 import type { Spinner } from './spinner.ts'
 
@@ -19,112 +19,101 @@ export type PrinterState = {
   problems: Array<ProblemDiagnostic>
   /** Warnings held back in plain output, printed after the summary. */
   notes: Array<string>
-  /** The finished config's diagnostics, for the closing verdict. */
-  diagnostics: Array<Diagnostic>
+  /** What a failed command wrote, held back in plain output and printed after the notes. */
+  commandOutput: Array<string>
+  /** Every problem of the running config, for the closing verdict. */
+  diagnostics: Array<ProblemDiagnostic>
   /** A local-file input, which a located diagnostic points into; `load` parses it once, on the first such diagnostic. */
   spec: { path: string; adapter: Adapter; source: Promise<string | undefined> } | undefined
 }
 
-/**
- * Turns an error without a diagnostic code into a `KUBB_UNKNOWN` diagnostic, so the output alone says what broke and
- * where. The name tells a `TypeError` from a plain `Error`.
- */
-function toUnknownProblem(error: Error): ProblemDiagnostic {
-  const message = error.name === 'Error' || Diagnostics.isError(error) ? error.message : `${error.name}: ${error.message}`
-  const help = Diagnostics.isError(error) ? error.diagnostic.help : undefined
+/** A failed command's own output, under the command it came from, without the blank lines at either end. */
+function failedOutputLines({ command, name, args, ...result }: FinishedCommand): Array<string> {
+  if (result.success) return []
+  const output = [result.stdout, result.stderr]
+    .filter(Boolean)
+    .join('\n')
+    .replace(/^\s*\n/, '')
+    .trimEnd()
 
-  return { code: Diagnostics.code.unknown, severity: 'error', message, help, cause: error }
+  return output ? [`output of \`${name ?? [command, ...args].join(' ')}\`:`, ...output.split('\n').map((line) => `  ${line}`)] : []
 }
 
 /** Warnings, errors and diagnostics: printed as they come, or held until the build ends, by plugin for a person and in the summary for plain output. */
 export class Printer {
-  readonly state: PrinterState = { holding: false, problems: [], notes: [], diagnostics: [], spec: undefined }
+  readonly state: PrinterState = { holding: false, problems: [], notes: [], commandOutput: [], diagnostics: [], spec: undefined }
   readonly #ctx: LoggerContext
+  readonly #spinner: Spinner
   readonly #formatOptions: DiagnosticFormatOptions
 
   constructor({ ctx, spinner }: PrinterOptions) {
     this.#ctx = ctx
-    const { writer, silent, human, logLevel, text, line, hooks } = ctx
-    const audience = human ? 'human' : 'agent'
-    const { state } = this
-    const formatOptions: DiagnosticFormatOptions = {
+    this.#spinner = spinner
+    const audience = ctx.human ? 'human' : 'agent'
+    this.#formatOptions = {
       audience,
-      verbose: logLevel >= logLevelMap.verbose,
+      verbose: ctx.logLevel >= logLevelMap.verbose,
       // The code lines up at the right edge, inside the group indent and the human view's per-problem indent.
       width: Math.min(process.stdout.columns || 80, 100) - (audience === 'human' ? 4 : 2),
     }
-    this.#formatOptions = formatOptions
+  }
 
-    hooks.hook('kubb:warn', ({ message, info }) => {
-      if (logLevel < logLevelMap.warn) {
-        return
-      }
+  async push(event: KubbEvent): Promise<void> {
+    if (event.type === eventName.message && event.data.level === 'warn') this.#warn(event.data.message)
+    const diagnostic = event.type === eventName.diagnostic && getEventSource(event)
+    if (diagnostic) await this.#report(diagnostic)
+    const command = event.type === eventName.actionDone && getEventSource(event)
+    if (command) this.#holdOutput(command)
+  }
 
-      const formatted = line(styleText('yellow', '⚠'), message, logLevel >= logLevelMap.info ? info : undefined)
-      if (!human && state.holding) {
-        state.notes.push(formatted)
-        return
-      }
-      writer.warn(formatted)
-    })
+  // Silent output prints it at once. The rich view shows it under the command's step.
+  #holdOutput(command: FinishedCommand): void {
+    const { silent, human } = this.#ctx
+    if (silent && !command.success) {
+      if (command.stdout) console.log(command.stdout)
+      if (command.stderr) console.error(command.stderr)
+    }
+    if (!silent && !human) this.state.commandOutput.push(...failedOutputLines(command))
+  }
 
-    // Unguarded: a failure stays visible even at silent.
-    hooks.hook('kubb:error', ({ error }) => {
-      const problem = toUnknownProblem(error)
-      const { message } = problem
-      // The plain summary lists the build's errors with the result. A person sees an error as soon as it happens.
-      if (!human && state.holding) {
-        state.problems.push(problem)
-        return
-      }
-      const [headline = '', ...details] = Diagnostics.format(problem, formatOptions)
+  #warn(message: string): void {
+    const { logLevel, human, writer, text } = this.#ctx
+    if (logLevel < logLevelMap.warn) return
 
-      if (!human) {
-        writer.diagnostic([headline, ...details])
-        return
-      }
+    const formatted = text(`${styleText('yellow', '⚠')} ${message}`)
+    if (!human && this.state.holding) {
+      this.state.notes.push(formatted)
+      return
+    }
+    writer.warn(formatted)
+  }
 
-      // The writer draws the error symbol, so the message goes in bare.
-      const drawn = spinner.active
-      if (drawn) spinner.stop(message, 'failed')
-      if (!drawn) writer.error(text(message))
-      if (details.length) {
-        writer.block(details.map(text))
-      }
-    })
-
-    hooks.hook('kubb:diagnostic', async ({ diagnostic }) => {
-      // Silent still surfaces errors so failures stay visible. It drops warnings and info.
-      if (silent && diagnostic.severity !== 'error') {
-        return
-      }
-      // A Studio run's problems show in Studio; its run line counts the errors.
-      if (ctx.session && !Diagnostics.isUpdate(diagnostic)) {
-        return
-      }
-
-      // A held problem prints nothing yet, so the step that is running keeps its line and ends on its own heading.
-      if (state.holding && !Diagnostics.isUpdate(diagnostic)) {
-        state.problems.push(diagnostic)
-        return
-      }
-
-      spinner.stop()
-
+  async #report(diagnostic: Diagnostic): Promise<void> {
+    const { state } = this
+    const { writer, silent, human, session } = this.#ctx
+    // Silent still surfaces errors so failures stay visible. It drops warnings and info.
+    if (silent && diagnostic.severity !== 'error') return
+    if (Diagnostics.isUpdate(diagnostic)) {
       // The update notice is for a person who can act on it, not for CI or an agent.
-      if (Diagnostics.isUpdate(diagnostic)) {
-        if (!human) {
-          return
-        }
-        writer.update(
-          [`\`v${diagnostic.currentVersion}\` → \`v${diagnostic.latestVersion}\``, 'Update the `kubb` package, then run `kubb update`'],
-          'Update available for `Kubb`',
-        )
-        return
-      }
+      if (!human) return
+      this.#spinner.stop()
+      writer.update(
+        [`\`v${diagnostic.currentVersion}\` → \`v${diagnostic.latestVersion}\``, 'Update the `kubb` package, then run `kubb update`'],
+        'Update available for `Kubb`',
+      )
+      return
+    }
+    // A Studio run's problems show in Studio; its run line counts the errors.
+    if (session || !Diagnostics.isProblem(diagnostic)) return
+    // A held problem prints nothing yet, so the step that is running keeps its line and ends on its own heading.
+    if (state.holding) {
+      state.diagnostics.push(diagnostic)
+      state.problems.push(diagnostic)
+      return
+    }
 
-      await this.#writeProblems([diagnostic])
-    })
+    this.#spinner.stop()
+    await this.#writeProblems([diagnostic])
   }
 
   // Format options for one problem, with its line and column in a local spec when its pointer resolves there.
@@ -194,26 +183,16 @@ export class Printer {
     return this.#writeProblems(this.state.problems.splice(0), headline)
   }
 
-  /**
-   * Prints the held problems the plain summary leaves out, such as an error emitted with `kubb:error`, and prints
-   * the next ones as they come. A problem is listed when it, or the error it was thrown as, is in the config's diagnostics.
-   */
+  /** Drops the held problems, which the plain summary listed, and prints the next ones as they come. */
   release(): void {
-    const { diagnostics, problems } = this.state
-    const listed = new Set<unknown>(diagnostics)
-    for (const diagnostic of diagnostics) if (Diagnostics.isProblem(diagnostic) && diagnostic.cause) listed.add(diagnostic.cause)
     Object.assign(this.state, { holding: false, problems: [] })
-    for (const problem of problems) {
-      const { cause } = problem
-      if (listed.has(problem) || listed.has(cause) || (Diagnostics.isError(cause) && listed.has(cause.diagnostic))) continue
-      this.#ctx.writer.diagnostic(Diagnostics.format(problem, this.#formatOptions))
-    }
   }
 
-  /** Prints the warnings held back for plain output as one block. */
+  /** Prints what the plain summary leaves out, after its verdict: the warnings, then a failed command's own output. */
   flushNotes(): void {
-    const notes = this.state.notes.splice(0)
-    if (notes.length) this.#ctx.writer.warn(notes.join('\n'))
+    const { notes, commandOutput } = this.state
+    if (notes.length) this.#ctx.writer.warn(notes.splice(0).join('\n'))
+    if (commandOutput.length) this.#ctx.writer.raw(commandOutput.splice(0))
   }
 
   /** `✖ Failed  1 error · 1 warning  in plugin-ts` once the build ended, or `✗ Generation failed` for a run that stopped early. */
@@ -228,7 +207,7 @@ export class Printer {
   }
 
   reset(): void {
-    Object.assign(this.state, { holding: false, problems: [], notes: [], diagnostics: [], spec: undefined })
+    Object.assign(this.state, { holding: false, problems: [], notes: [], commandOutput: [], diagnostics: [], spec: undefined })
   }
 }
 

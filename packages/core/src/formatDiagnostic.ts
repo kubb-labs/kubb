@@ -9,7 +9,7 @@ const isProblem = (diagnostic: Diagnostic): diagnostic is ProblemDiagnostic => (
 /** A problem's `help`, or the catalog fix. `info` gets none: its catalog fix says no action is needed. */
 function getHelp(problem: ProblemDiagnostic): string | undefined {
   if (problem.help || problem.severity === 'info') return problem.help
-  return explain(problem.code).fix
+  return explain(problem.code)?.fix
 }
 
 /** The `cause` chain's messages, outermost first, minus those `message` already contains. A cause can quote a URL with its password. */
@@ -105,10 +105,6 @@ export type SerializedDiagnostic = {
   cause?: string
   location?: DiagnosticLocation
   /**
-   * Where `location` sits in the input file, when the host resolved it.
-   */
-  position?: DiagnosticPosition
-  /**
    * The diagnostic's `help`, or the catalog fix.
    */
   help?: string
@@ -133,7 +129,7 @@ export type SerializedDiagnostic = {
  * consumers, with the catalog `title`, `cause`, and fix, and the `cause` error as `causes` and
  * `stack`. Absent optional fields are omitted.
  */
-export function serialize(diagnostic: Diagnostic, { position }: { position?: DiagnosticPosition } = {}): SerializedDiagnostic {
+export function serialize(diagnostic: Diagnostic): SerializedDiagnostic {
   const problem = isProblem(diagnostic) ? diagnostic : undefined
   const doc = problem ? explain(problem.code) : undefined
   const help = problem ? getHelp(problem) : undefined
@@ -145,7 +141,6 @@ export function serialize(diagnostic: Diagnostic, { position }: { position?: Dia
     message: diagnostic.message,
     ...(doc ? { title: doc.title, cause: doc.cause } : {}),
     ...(problem?.location ? { location: problem.location } : {}),
-    ...(position ? { position: { file: position.file, line: position.line, column: position.column } } : {}),
     ...(help ? { help } : {}),
     ...(problem?.plugin ? { plugin: problem.plugin } : {}),
     ...(problem?.issues ? { issues: problem.issues } : {}),
@@ -187,7 +182,7 @@ export function format(diagnostic: Diagnostic, { audience = 'agent', verbose = f
       if (value) details.push(`  ${label}: ${value}`)
     }
     row('at', at && pointer ? `${at} (${pointer})` : pointer)
-    if (problem && severity !== 'info') row('why', explain(problem.code).cause)
+    if (problem && severity !== 'info') row('why', explain(problem.code)?.cause)
     row('fix', help)
     for (const cause of causes) row('caused by', cause)
     if (frames?.length) details.push('  stack:', ...frames)

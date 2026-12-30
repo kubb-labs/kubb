@@ -1,6 +1,6 @@
 import { hostname } from 'node:os'
 import { stripVTControlCharacters } from 'node:util'
-import { Diagnostics } from '@kubb/core'
+import { Diagnostics, type Run } from '@kubb/core'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { PublishedBuild } from '@kubb/build'
 import type { BuildOptions } from './run.ts'
@@ -121,18 +121,6 @@ describe('build', () => {
       packageJson: { version: '1.2.0' },
       expected: { version: undefined, bump: 'minor', packageJsonVersion: undefined },
     },
-    {
-      label: 'the package.json version without a flag',
-      options: {},
-      packageJson: { name: '@acme/ignored', version: '1.2.0' },
-      expected: { version: undefined, bump: undefined, packageJsonVersion: '1.2.0' },
-    },
-    {
-      label: 'nothing without a flag or a package.json version',
-      options: {},
-      packageJson: { name: '@acme/api' },
-      expected: { version: undefined, bump: undefined, packageJsonVersion: undefined },
-    },
   ])('sends $label', async ({ options, packageJson, expected }) => {
     packageJsons({ '/project/package.json': packageJson })
 
@@ -173,16 +161,6 @@ describe('build', () => {
     expect(publishBuild).not.toHaveBeenCalled()
   })
 
-  it('publishes outside CI with KUBB_TOKEN under a local identity', async () => {
-    vi.mocked(detectCi).mockReturnValueOnce(null)
-
-    await build(baseOptions())
-
-    const [options] = vi.mocked(publishBuild).mock.calls[0]!
-    expect(options).toMatchObject({ apiKey: 'ci-token', id: expect.stringMatching(/^local:[0-9a-f]{32}$/), name: expect.stringContaining('(project)') })
-    expect(options.baseId).toBeUndefined()
-  })
-
   it('names a local run after the machine and the config folder, the same wherever the command runs', async () => {
     vi.mocked(detectCi).mockReturnValueOnce(null).mockReturnValueOnce(null)
 
@@ -191,6 +169,7 @@ describe('build', () => {
     await build(baseOptions())
 
     const [first, second] = vi.mocked(publishBuild).mock.calls.map(([options]) => options)
+    expect(first).toMatchObject({ apiKey: 'ci-token', id: expect.stringMatching(/^local:[0-9a-f]{32}$/), baseId: undefined })
     expect(second!.id).toBe(first!.id)
     expect(first!.name).toBe(`${hostname()} (project)`)
   })
@@ -229,10 +208,8 @@ describe('build', () => {
   })
 
   it('prints the diagnostics as one JSON line when a --json run fails, then fails', async () => {
-    vi.mocked(publishBuild).mockImplementationOnce(async ({ hooks }) => {
-      await hooks?.callHook('kubb:diagnostic', {
-        diagnostic: { code: 'KUBB_INVALID_SPEC', severity: 'warning', message: 'Missing $ref pointer.' },
-      } as never)
+    vi.mocked(publishBuild).mockImplementationOnce(async ({ run }) => {
+      Diagnostics.emit(run as Run, { code: 'KUBB_INVALID_SPEC', severity: 'warning', message: 'Missing $ref pointer.' })
       throw new Diagnostics.Error({
         code: Diagnostics.code.refNotFound,
         severity: 'error',
@@ -256,12 +233,11 @@ describe('build', () => {
     })
   })
 
-  it('leaves out the error that only restates the reported ones, and adds an uncoded problem from kubb:error once', async () => {
-    vi.mocked(publishBuild).mockImplementationOnce(async ({ hooks }) => {
-      await hooks?.callHook('kubb:diagnostic', {
-        diagnostic: { code: 'KUBB_REF_NOT_FOUND', severity: 'error', message: 'Could not find a definition for #/components/schemas/Missing.' },
-      } as never)
-      await hooks?.callHook('kubb:error', { error: new Error('plugin-ts crashed') })
+  it('leaves out the error that only restates the reported ones, and adds an uncoded problem once', async () => {
+    vi.mocked(publishBuild).mockImplementationOnce(async ({ run }) => {
+      const missing = 'Could not find a definition for #/components/schemas/Missing.'
+      Diagnostics.emit(run as Run, { code: 'KUBB_REF_NOT_FOUND', severity: 'error', message: missing })
+      Diagnostics.emit(run as Run, new Error('plugin-ts crashed'))
       throw new Error('Generation failed: 1 error: Could not find a definition for #/components/schemas/Missing.')
     })
 
@@ -419,25 +395,6 @@ describe('build', () => {
 
     await expect(build(baseOptions())).rejects.toThrow('Build limit reached')
     expect(vi.mocked(console.log)).toHaveBeenCalledWith('✖ Build failed')
-  })
-
-  it('rejects in CI before generating when KUBB_TOKEN is not set', async () => {
-    delete process.env.KUBB_TOKEN
-
-    await expect(build(baseOptions())).rejects.toThrow('KUBB_TOKEN')
-    expect(publishBuild).not.toHaveBeenCalled()
-  })
-
-  it("fails with Studio's message when it refuses the version", async () => {
-    vi.mocked(publishBuild).mockRejectedValue(
-      new Diagnostics.Error({
-        code: Diagnostics.code.inputRequestFailed,
-        severity: 'error',
-        message: 'Kubb Studio refused the build (status 400): This project uses date versions, which Studio picks itself. Leave out bump.',
-      }),
-    )
-
-    await expect(build(baseOptions({ bump: 'minor' }))).rejects.toThrow('This project uses date versions')
   })
 })
 

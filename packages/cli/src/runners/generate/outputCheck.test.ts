@@ -1,8 +1,9 @@
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { Config, FileChange } from '@kubb/core'
+import type { Config } from '@kubb/core'
 import { afterEach, describe, expect, it } from 'vitest'
+import type { FileChange } from '@internals/shared'
 import { addDeletedFiles } from './outputCheck.ts'
 
 describe('addDeletedFiles', () => {

@@ -88,7 +88,7 @@ it('reclaims stale state without signaling its PID and retains login-required st
   const listener = createServer((socket) => socket.once('data', () => socket.end('{}')))
   await new Promise<void>((resolve) => listener.listen(record.port, '127.0.0.1', resolve))
   try {
-    await expect(stopWorker()).rejects.toThrow('Cannot verify')
+    await expect(stopWorker()).rejects.toMatchObject({ diagnostic: { code: 'KUBB_STUDIO_WORKER_FAILED' } })
   } finally {
     await new Promise<void>((resolve) => listener.close(() => resolve()))
   }

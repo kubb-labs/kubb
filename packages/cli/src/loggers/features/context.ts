@@ -1,13 +1,12 @@
 import { styleText } from 'node:util'
-import { type Hookable, type KubbHooks, logLevel as logLevelMap } from '@kubb/core'
+import { logLevel as logLevelMap } from '@internals/shared'
 import type { LoggerWriter } from '../types.ts'
 
 /**
- * What `installLogger` shares with its features: the writer, the verbosity flags, and the two
- * run-wide flags a feature flips for the others to read.
+ * What the logger shares with its features: the writer, the verbosity flags, and the two run-wide
+ * flags a feature flips for the others to read.
  */
 export type LoggerContext = {
-  hooks: Hookable<KubbHooks>
   writer: LoggerWriter
   logLevel: number
   silent: boolean
@@ -19,18 +18,14 @@ export type LoggerContext = {
   groupOpen: boolean
   /** Prefixes a `[HH:MM:SS]` timestamp at verbose and above. */
   text: (message: string) => string
-  /** `✓ message info`, with the info dimmed. */
-  line: (symbol: string, message: string, info?: string) => string
-  /** Registers a per-run hook. In a Studio session the run line stands for the whole run, so these stay quiet. */
-  onRun: <Name extends keyof KubbHooks & string>(name: Name, fn: (...args: KubbHooks[Name]) => unknown) => () => void
 }
 
-export type LoggerContextOptions = { hooks: Hookable<KubbHooks>; writer: LoggerWriter; logLevel: number }
+export type LoggerContextOptions = { writer: LoggerWriter; logLevel: number }
 
-export function createLoggerContext({ hooks, writer, logLevel }: LoggerContextOptions): LoggerContext {
+export function createLoggerContext({ writer, logLevel }: LoggerContextOptions): LoggerContext {
   const text = (message: string) => (logLevel >= logLevelMap.verbose ? `${styleText('dim', `[${clock()}]`)} ${message}` : message)
-  const ctx: LoggerContext = {
-    hooks,
+
+  return {
     writer,
     logLevel,
     silent: logLevel <= logLevelMap.silent,
@@ -38,12 +33,7 @@ export function createLoggerContext({ hooks, writer, logLevel }: LoggerContextOp
     session: false,
     groupOpen: false,
     text,
-    line: (symbol, message, info) => text([symbol, message, info && styleText('dim', info)].filter(Boolean).join(' ')),
-    onRun(name, fn) {
-      return hooks.hook(name, (...args) => (ctx.session ? undefined : fn(...args)))
-    },
   }
-  return ctx
 }
 
 /** `HH:MM:SS` in 24-hour time. */

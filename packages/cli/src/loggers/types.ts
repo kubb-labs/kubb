@@ -19,7 +19,7 @@ export type WriterSpinner = {
  * A step with a known number of items to work through.
  */
 /**
- * How one logger draws. `installLogger` decides what a run says and in what order, and a writer how
+ * How one logger draws. `installSummary` decides what a run says and in what order, and a writer how
  * each line looks. The rich writer gets the live view, the plain one each config's summary.
  */
 export type LoggerWriter = {

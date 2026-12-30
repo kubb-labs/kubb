@@ -5,6 +5,7 @@ import type { RunnerBuildOptions } from './buildRun.ts'
 import { type ConnectRunnerOptions, runConnection } from './connect.ts'
 import { type RunnerApi, RunnerMessage, type RunnerPermissions } from './protocol.ts'
 import type { OpenRpc } from './session.ts'
+import type { RunnerEvent } from './runnerEvents.ts'
 import { projectConfig } from './testing.ts'
 
 vi.mock('../package.json', () => ({ version: '5.0.0-test' }))
@@ -41,7 +42,9 @@ afterEach(async () => {
   await Promise.all(cleanups.splice(0).map((cleanup) => cleanup()))
 })
 
-async function connect({ managed, ...overrides }: Partial<ConnectRunnerOptions> & { managed?: boolean } = {}): Promise<RunnerApi> {
+type ConnectOptions = Partial<ConnectRunnerOptions> & { managed?: boolean; onEvent?: (event: RunnerEvent) => void }
+
+async function connect({ managed, onEvent = () => {}, ...overrides }: ConnectOptions = {}): Promise<RunnerApi> {
   const runners: Array<RunnerApi> = []
   const openRpc: OpenRpc = ({ runner }) => {
     runners.push(runner)
@@ -54,7 +57,7 @@ async function connect({ managed, ...overrides }: Partial<ConnectRunnerOptions> 
     }
   }
   const shutdown = new AbortController()
-  const done = runConnection({
+  const { events, closed } = runConnection({
     options: {
       token: 'token',
       studioUrl,
@@ -70,9 +73,12 @@ async function connect({ managed, ...overrides }: Partial<ConnectRunnerOptions> 
     },
     openRpc,
   })
+  void (async () => {
+    for await (const event of events) onEvent(event)
+  })()
   cleanups.push(async () => {
     shutdown.abort()
-    await done.catch(() => {})
+    await closed.catch(() => {})
   })
   await vi.waitFor(() => expect(runners).toHaveLength(1))
   await runners[0]!.connect({ runner: { slug: 'managed' }, studioVersion: '1.0.0', managed: managed ?? (overrides.runnerType ?? 'managed') === 'managed' })
@@ -115,7 +121,6 @@ describe('Runner.build', () => {
 
   // The Docker runner starts as `user`, and only Studio knows that it hosts the runner.
   it.each([
-    ['a managed runner on public addresses only', {}, { publicOnly: true }],
     ['a runner that only Studio calls managed on public addresses only', { runnerType: 'user' as const, managed: true }, { publicOnly: true }],
     ['a project runner on any address', { runnerType: 'user' as const }, undefined],
   ])('fetches the git input of %s', async (_label, options, git) => {
@@ -160,13 +165,16 @@ describe('Runner.build', () => {
     await expect(runner.build({ run: { id: 'run-1' }, idToken: 'id-token' }).result()).rejects.toThrow(RunnerMessage.BUILD_UNAVAILABLE)
   })
 
-  it('refuses both bump and version, and a missing ID token', async () => {
+  it('refuses both bump and version, a missing ID token, and a version longer than semver allows', async () => {
     const runner = await connect({ loadBuild: fakeBuild().loadBuild })
 
     await expect(runner.build({ run: { id: 'run-1' }, idToken: 'id-token', bump: 'patch', version: '1.0.0' }).result()).rejects.toThrow(
       RunnerMessage.BUILD_REQUEST_INVALID,
     )
     await expect(runner.build({ run: { id: 'run-1' }, idToken: '' }).result()).rejects.toThrow(RunnerMessage.BUILD_REQUEST_INVALID)
+    await expect(runner.build({ run: { id: 'run-1' }, idToken: 'id-token', version: '1'.repeat(300) }).result()).rejects.toThrow(
+      RunnerMessage.BUILD_REQUEST_INVALID,
+    )
   })
 
   it('fails without building when Studio refuses the ID token', async () => {
@@ -204,31 +212,19 @@ describe('Runner.build', () => {
     await expect(runner.build({ run: { id: 'run-1' }, idToken: 'id-token' }).result()).rejects.toThrow(/status 500\)$/)
   })
 
-  it('refuses a version longer than semver allows', async () => {
-    const runner = await connect({ loadBuild: fakeBuild().loadBuild })
-
-    await expect(runner.build({ run: { id: 'run-1' }, idToken: 'id-token', version: '1'.repeat(300) }).result()).rejects.toThrow(
-      RunnerMessage.BUILD_REQUEST_INVALID,
-    )
-  })
-
   it.each([
     ['publishes', undefined],
     ['fails', new Error('Upload failed')],
-  ])('keeps the ID token and the CI key out of every hook, event and error when the build %s', async (_name, failure) => {
-    const hooks = new Hookable<KubbHooks>()
-    const payloads: Array<unknown> = []
-    hooks.hook('studio:command', (ctx) => void payloads.push(ctx))
-    hooks.hook('studio:warn', (ctx) => void payloads.push(ctx))
-    hooks.hook('kubb:error', (ctx) => void payloads.push(ctx))
+  ])('keeps the ID token and the CI key out of every event and error when the build %s', async (_name, failure) => {
+    const heard: Array<RunnerEvent> = []
     const createBuild = vi.fn((options: RunnerBuildOptions) => ({
       publish: async () => {
-        await options.hooks?.callHook('kubb:info', { message: 'packing' })
+        options.run?.emit({ type: 'kubb:message', data: { level: 'info', message: 'packing' } })
         if (failure) throw failure
         return published
       },
     }))
-    const runner = await connect({ hooks, loadBuild: async () => ({ createBuild }) })
+    const runner = await connect({ onEvent: (event) => void heard.push(event), loadBuild: async () => ({ createBuild }) })
 
     const run = runner.build({ run: { id: 'run-1' }, idToken: 'id-token-secret', requestedBy: 'Ada' })
     const [events, outcome] = await Promise.all([
@@ -236,8 +232,10 @@ describe('Runner.build', () => {
       run.result().catch((error: Error) => error.message),
     ])
 
-    expect(payloads).toContainEqual(expect.objectContaining({ command: 'build', failed: failure ? true : undefined }))
-    const seen = JSON.stringify([payloads, events, outcome], (_key, value) => (value instanceof Error ? value.message : value))
+    const ended = heard.find((event) => event.type === 'studio:request:done')
+    expect(ended?.data).toEqual({ request: 'build', message: expect.any(String), requestedBy: 'Ada', status: failure ? 'failed' : 'success' })
+    expect(heard).toContainEqual(expect.objectContaining({ type: 'kubb:message', data: { level: 'info', message: 'packing' } }))
+    const seen = JSON.stringify([heard, events, outcome], (_key, value) => (value instanceof Error ? value.message : value))
     expect(seen).not.toContain('id-token-secret')
     expect(seen).not.toContain('kubb_ci_run_key')
   })

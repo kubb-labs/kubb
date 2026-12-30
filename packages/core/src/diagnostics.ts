@@ -1,10 +1,10 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { formatMs, getErrorChain, getErrorMessage, toError } from '@internals/utils'
-import { type DiagnosticCode, diagnosticCode, docsUrl, explain } from './diagnosticCatalog.ts'
-import { crashCodes, format, serialize } from './formatDiagnostic.ts'
+import { type DiagnosticCode, diagnosticCode, docsUrl, explain, register } from './diagnosticCatalog.ts'
+import { crashCodes, type DiagnosticPosition, format, serialize } from './formatDiagnostic.ts'
 import type { ExtensionKind, ExtensionMeta } from './extension.ts'
-import type { KubbHooks } from './types.ts'
-import type { Hookable } from './hookable.ts'
+import { eventName, type KubbEventPayloads } from './kubbEvents.ts'
+import type { Run } from './run.ts'
 
 /**
  * How serious a diagnostic is. `error` fails the build, `warning` and `info`
@@ -121,7 +121,7 @@ export type PerformanceDiagnostic = {
    */
   plugin: string
   /**
-   * Milliseconds the plugin spent in its `kubb:plugin:start` hook and its visitor.
+   * Milliseconds the plugin spent in its visitor and its `finalize`.
    */
   duration: number
 }
@@ -203,6 +203,14 @@ const reporterKey = Symbol.for('kubb.diagnostics.reporter')
 
 type ReporterHost = typeof globalThis & { [reporterKey]?: AsyncLocalStorage<(diagnostic: Diagnostic) => void> }
 
+function toEventData({ diagnostic, position }: { diagnostic: Diagnostic; position?: DiagnosticPosition }): KubbEventPayloads['kubb:diagnostic'] {
+  const { code, message, severity } = diagnostic
+  if (!isProblem(diagnostic)) return { code, message, severity }
+
+  const { location, help, plugin, issues } = diagnostic
+  return { code, message, severity, location, help, plugin, issues, position, docsUrl: code === diagnosticCode.unknown ? undefined : docsUrl(code) }
+}
+
 const countKey = { error: 'errors', warning: 'warnings', info: 'infos' } as const satisfies Record<DiagnosticSeverity, string>
 
 /**
@@ -222,6 +230,18 @@ export class DiagnosticError extends Error {
     this.name = 'DiagnosticError'
     this.diagnostic = diagnostic
   }
+}
+
+// An uncoded error keeps its own message, where `Diagnostics.from` takes the one of its root cause. The name tells a
+// `TypeError` from a plain `Error`.
+function fromThrown(value: unknown): ProblemDiagnostic {
+  const problem = Diagnostics.from(value)
+  if (problem.code !== diagnosticCode.unknown) return problem
+
+  const error = toError(value)
+  const own = Diagnostics.isError(error) ? error.diagnostic : { message: error.name === 'Error' ? error.message : `${error.name}: ${error.message}` }
+
+  return { ...problem, ...own, cause: error }
 }
 
 /**
@@ -285,7 +305,7 @@ export class Diagnostics {
    * Collects a diagnostic into the active build via the run-scoped sink, without throwing.
    * Returns `true` when a run consumed it, `false` when called outside a {@link Diagnostics.scope}
    * (so callers can fall back to throwing). Use a `warning`/`info` severity for non-fatal issues.
-   * For rendering a diagnostic live on the hook bus, use {@link Diagnostics.emit} instead.
+   * To send a diagnostic as an event right away, use {@link Diagnostics.emit} instead.
    */
   static report(diagnostic: Diagnostic): boolean {
     const sink = Diagnostics.#reporterStorage.getStore()
@@ -297,21 +317,16 @@ export class Diagnostics {
   }
 
   /**
-   * Emits a diagnostic, or any thrown value, on the run's hooks so the loggers render it live.
-   * A coded problem or an update goes to `kubb:diagnostic`. An uncoded one goes to `kubb:error`
-   * whole, so every wrapper's message, its help, and the stack survive. To collect a diagnostic into
-   * the build result from deep in a run, use {@link Diagnostics.report} instead.
+   * Sends a diagnostic, or any thrown value, as a `kubb:diagnostic` of `run`, so a reader shows it right away.
+   * A thrown value without a code gets `KUBB_UNKNOWN`. To collect a diagnostic into the build result from deep in a
+   * run, use {@link Diagnostics.report} instead.
    */
-  static async emit(hooks: Hookable<KubbHooks>, value: ProblemDiagnostic | UpdateDiagnostic | unknown): Promise<void> {
+  static emit(run: Run | undefined, value: ProblemDiagnostic | UpdateDiagnostic | unknown, { position }: { position?: DiagnosticPosition } = {}): void {
+    if (!run) return
+
     const thrown = value instanceof Error || typeof (value as Diagnostic | undefined)?.code !== 'string'
-    const diagnostic = thrown ? Diagnostics.from(value) : (value as ProblemDiagnostic | UpdateDiagnostic)
-    if (!isProblem(diagnostic) || diagnostic.code !== diagnosticCode.unknown) {
-      await hooks.callHook('kubb:diagnostic', { diagnostic })
-      return
-    }
-    const { cause, help, message } = diagnostic
-    const bare = cause && !help && cause.message === message
-    await hooks.callHook('kubb:error', { error: thrown ? toError(value) : bare ? cause : new Diagnostics.Error(diagnostic) })
+    const diagnostic = thrown ? fromThrown(value) : (value as ProblemDiagnostic | UpdateDiagnostic)
+    run.emit({ type: eventName.diagnostic, data: toEventData({ diagnostic, position }) }, diagnostic)
   }
 
   /**
@@ -455,11 +470,24 @@ export class Diagnostics {
 
   /**
    * The catalog entry for a code: its title, cause, and fix. Mirrors the kubb.dev
-   * `/reference/diagnostics#<slug>` section.
+   * `/reference/diagnostics#<slug>` section. `undefined` for a code that is not registered.
    */
-  static explain(code: DiagnosticCode): DiagnosticDoc {
+  static explain(code: DiagnosticCode): DiagnosticDoc | undefined {
     return explain(code)
   }
+
+  /**
+   * Adds the codes a package outside core owns to {@link Diagnostics.code}, with the texts that
+   * {@link Diagnostics.format} and {@link Diagnostics.serialize} explain them with. Type the codes in
+   * `Kubb.DiagnosticRegistry`.
+   *
+   * @example
+   * ```ts
+   * Diagnostics.register({ studioRefused: { code: 'KUBB_STUDIO_REFUSED', title, cause, fix } })
+   * Diagnostics.code.studioRefused // 'KUBB_STUDIO_REFUSED'
+   * ```
+   */
+  static register = register
 
   /**
    * Reduces a diagnostic to its JSON-safe fields plus a `docsUrl`, for machine-readable

@@ -1,14 +1,10 @@
 import { styleText } from 'node:util'
-import { createEventSerializer, createTimeline, generationHookTypes } from '@internals/shared'
-import type { EventSerializer, GenerationHookType, Step, StepLine, Timeline } from '@internals/shared'
+import { createTimeline, logLevel as logLevelMap } from '@internals/shared'
+import type { Step, StepLine, Timeline } from '@internals/shared'
 import { formatMs } from '@internals/utils'
-import { logLevel as logLevelMap } from '@kubb/core'
-import type { KubbHooks } from '@kubb/core'
+import { eventName, type KubbEvent } from '@kubb/core'
 import type { LoggerContext } from './context.ts'
 import type { Spinner } from './spinner.ts'
-
-// Milliseconds between redraws of the node count, about clack's spinner frame rate.
-const NODE_REDRAW_MS = 80
 
 const LEVEL_SYMBOLS = {
   info: '',
@@ -22,45 +18,33 @@ export type TimelineViewOptions = { ctx: LoggerContext; spinner: Spinner }
 
 /**
  * Draws the run as the steps Kubb Studio shows too. The spinner shows the step that runs, and a step prints its heading
- * and lines once it ends, both from the shared {@link Timeline}. Only the rich view draws steps: elsewhere a
- * `kubb:command:line` listener would also make each command stream its output.
+ * and lines once it ends, both from the shared {@link Timeline}. Only the rich view draws steps.
  */
 class TimelineView {
   readonly #ctx: LoggerContext
   readonly #spinner: Spinner
-  #timeline: Timeline = createTimeline()
+  readonly #timeline: Timeline = createTimeline()
   // How many steps are printed, so each prints once.
   #printedCount = 0
   // How many of the spec's nodes the plugins visited, for the plugins step's count.
-  #nodeProgress = { completed: 0, total: 0, drawnAt: 0 }
+  #nodes: { completed: number; total: number } | undefined
 
   constructor({ ctx, spinner }: TimelineViewOptions) {
     this.#ctx = ctx
     this.#spinner = spinner
-    if (ctx.silent || !ctx.human) {
-      return
+  }
+
+  push(event: KubbEvent): void {
+    if (this.#ctx.silent || !this.#ctx.human) return
+    // The timeline starts over with a new generation, and the terminal prints its steps from the first one.
+    if (event.type === eventName.runStart) {
+      this.#printedCount = 0
+      this.#nodes = undefined
     }
-
-    const serializer = createEventSerializer()
-    for (const type of generationHookTypes) this.#recordEvent({ type, serializer })
-
-    ctx.onRun('kubb:plugins:progress', (progress) => this.#showNodeProgress(progress))
-  }
-
-  reset(): void {
-    this.#printedCount = 0
-    this.#nodeProgress = { completed: 0, total: 0, drawnAt: 0 }
-  }
-
-  #recordEvent<TType extends GenerationHookType>({ type, serializer }: { type: TType; serializer: EventSerializer }): void {
-    this.#ctx.onRun(type, (...args: KubbHooks[TType]) => {
-      // A new generation starts the timeline over, and the terminal prints its steps from the first one.
-      if (type === 'kubb:generation:start') this.reset()
-      const event = serializer.toEvent({ type, args })
-      if (event) this.#timeline.push({ ...event, timestamp: Date.now() })
-      // The generation feature opens the config's group first, then starts the spinner on the parse step.
-      if (type !== 'kubb:generation:start') this.#redraw()
-    })
+    if (event.type === eventName.stepProgress && event.data.nodes) this.#nodes = event.data.nodes
+    this.#timeline.push(event)
+    // The summary opens the config's group first, then starts the spinner on the parse step.
+    if (event.type !== eventName.runStart) this.#redraw()
   }
 
   // Prints each step that ended since the last draw, then shows the one that runs on the spinner.
@@ -79,8 +63,8 @@ class TimelineView {
 
   #showRunning({ key, label, detail }: Step): void {
     // Plugins all end after one shared node walk, so the node count is what moves while they run.
-    const { completed, total } = this.#nodeProgress
-    const count = key === 'plugins' && completed ? `${completed}/${total} nodes` : detail
+    const nodes = key === 'plugins' && this.#nodes
+    const count = nodes ? `${nodes.completed}/${nodes.total} nodes` : detail
     const message = count ? `${label}  ${styleText('dim', count)}` : label
     if (!this.#spinner.message(this.#ctx.text(message))) this.#spinner.start(message)
   }
@@ -105,17 +89,6 @@ class TimelineView {
         // A command's own output keeps no time prefix: the time would be when the step ended, not when it was written.
         return line.level === 'output' ? row : this.#ctx.text(row)
       })
-  }
-
-  #showNodeProgress({ completed, total }: { completed: number; total: number }): void {
-    const nodes = this.#nodeProgress
-    const now = Date.now()
-    nodes.completed = completed
-    nodes.total = total
-    if (now - nodes.drawnAt < NODE_REDRAW_MS) return
-
-    nodes.drawnAt = now
-    this.#redraw()
   }
 }
 
