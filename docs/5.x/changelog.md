@@ -9,6 +9,40 @@ outline: 2
 
 # Changelog
 
+## v5.45.5 — Dec 30, 2026
+
+### @kubb/core
+
+#### Features
+
+- Add the hooks `kubb:plugins:start` and `kubb:plugins:done`. Use them in place of `kubb:build:start` and `kubb:plugins:end`, which v6 removes. ([#5158](https://github.com/kubb-labs/kubb/pull/5158))
+- `kubb:file:processed` passes the printed text as `file.text`. It replaces `source`. ([#5158](https://github.com/kubb-labs/kubb/pull/5158))
+- All hooks except these three are deprecated and work until v6, and so are `addHooks()` and `printSummary()`. Your editor shows a hint where you use one. ([#5158](https://github.com/kubb-labs/kubb/pull/5158))
+- `isAggregation` in a `banner` or `footer` function is deprecated. It is always `false`, and v6 removes it. See [Deprecations](/docs/5.x/reference/deprecations#kubb-core). ([#5153](https://github.com/kubb-labs/kubb/pull/5153))
+
+### @kubb/kit
+
+#### Features
+
+- A plugin that sets `hooks` reports a [`KUBB_DEPRECATED`](/docs/5.x/reference/diagnostics#kubb-deprecated) warning, because v6 refuses it. The hooks still run in v5. To add files after every plugin ran, return [`finalize`](/docs/5.x/reference/kit/plugins#finalize) from `setup`. ([#5158](https://github.com/kubb-labs/kubb/pull/5158))
+
+#### Bug Fixes
+
+- Fix the type error on `output.barrel` in a plugin that imports only `kubb/kit`. ([#5153](https://github.com/kubb-labs/kubb/pull/5153))
+
+### @kubb/cli
+
+#### Bug Fixes
+
+- Keep the password and query string of a URL out of error output when the password holds a quote and an `@`. ([#5167](https://github.com/kubb-labs/kubb/pull/5167))
+
+### @kubb/studio
+
+#### Features
+
+- `studio:disconnected` passes `retryDelayMs`, the wait before the next try. It replaces `studio:reconnecting`, which is deprecated. ([#5158](https://github.com/kubb-labs/kubb/pull/5158))
+- Export `formatFileRow` from `@kubb/studio/protocol`. The export of `@kubb/core` is deprecated. ([#5158](https://github.com/kubb-labs/kubb/pull/5158))
+
 ## v5.45.4 — Dec 30, 2026
 
 ### @kubb/adapter-oas
