@@ -1,4 +1,4 @@
-import { nodeKinds } from '../constants.ts'
+import { nodeKinds } from '../node-kinds.ts'
 import type { BaseNode } from './base.ts'
 import type { OperationNode } from './operation.ts'
 import type { SchemaNode } from './schema.ts'

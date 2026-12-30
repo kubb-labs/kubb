@@ -1,5 +1,5 @@
 import type { ValueOf } from '@internals/utils'
-import type { nodeKinds } from '../constants.ts'
+import type { nodeKinds } from '../node-kinds.ts'
 
 /**
  * `kind` values used by AST nodes.

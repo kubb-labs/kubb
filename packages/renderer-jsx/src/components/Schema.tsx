@@ -1,5 +1,5 @@
 import type { ast } from '@kubb/ast'
-import type { KubbReactElement, KubbReactNode } from '../types.ts'
+import type { KubbReactElement, KubbReactNode } from '../kubb-react-element.ts'
 import { File } from './File.tsx'
 
 export type SchemaProps<TOutput> = {

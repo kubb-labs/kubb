@@ -1,8 +1,8 @@
 import { ast } from '@kubb/kit'
 import { describe, expect, it } from 'vitest'
 import { createRefs } from '../refs.ts'
-import { createSchemaParser } from '../schemaParser.ts'
-import type { SchemaObject } from '../types.ts'
+import { createSchemaParser } from '../schema-parser.ts'
+import type { SchemaObject } from '../schema-object.ts'
 
 function parserFor(schemas: Record<string, SchemaObject>) {
   const refs = createRefs({ document: { components: { schemas } }, schemaPrefix: '#/components/schemas/' })

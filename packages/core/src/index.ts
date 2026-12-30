@@ -1,16 +1,16 @@
 import './global.ts'
-export { DiagnosticError, Diagnostics } from './diagnostics.ts'
-export type { DiagnosticFormatOptions, DiagnosticPosition, SerializedDiagnostic } from './formatDiagnostic.ts'
+export { DiagnosticError, Diagnostics } from './diagnostics/diagnostics.ts'
+export type { DiagnosticFormatOptions, DiagnosticPosition, SerializedDiagnostic } from './diagnostics/format-diagnostic.ts'
 export { camelCase, pascalCase } from '@internals/utils'
 export { createKubb, hasOutputPasses, Kubb } from './kubb.ts'
-export { checkoutGitInput, type GitInputOptions } from './gitInput.ts'
-export { getInputKind } from './input.ts'
+export { checkoutGitInput, type GitInputOptions } from './input/git-input.ts'
+export { getInputKind } from './input/input.ts'
 
-export { createRun, getEventSource, type Run, type RunListener, type RunListenerPayloads, type RunOptions } from './run.ts'
-export { eventName, isLossy, registerEventNames } from './kubbEvents.ts'
-export type { KubbActionKind, KubbEvent, KubbEventPayloads, KubbEventType, KubbStep, KubbEventInput } from './kubbEvents.ts'
-export { runCommand, type CommandResult, type FinishedCommand, type RunCommandOptions } from './output/runCommand.ts'
-export { runOutputPasses, type RunOutputPassesOptions } from './output/runOutputPasses.ts'
+export { createRun, getEventSource, type Run, type RunListener, type RunListenerPayloads, type RunOptions } from './generate/create-run.ts'
+export { eventName, isLossy, registerEventNames } from './generate/events.ts'
+export type { KubbActionKind, KubbEvent, KubbEventPayloads, KubbEventType, KubbStep, KubbEventInput } from './generate/events.ts'
+export { runCommand, type CommandResult, type FinishedCommand, type RunCommandOptions } from './output/run-command.ts'
+export { runOutputPasses, type RunOutputPassesOptions } from './output/run-output-passes.ts'
 
 export type {
   Adapter,
@@ -21,7 +21,7 @@ export type {
   AdapterType,
   AdapterValidateOptions,
   SourceRange,
-} from './adapter.ts'
+} from './plugin/adapter.ts'
 export type {
   Diagnostic,
   DiagnosticDoc,
@@ -31,10 +31,10 @@ export type {
   PerformanceDiagnostic,
   ProblemCode,
   ProblemDiagnostic,
-} from './diagnostics.ts'
-export type { DiagnosticCodes } from './diagnosticCatalog.ts'
+} from './diagnostics/diagnostics.ts'
+export type { DiagnosticCodes } from './diagnostics/diagnostic-catalog.ts'
 export type { KubbOptions, GenerateConfigsOptions, ConfigGenerateResult, GenerateOptions, GenerateResult, GenerateRun } from './kubb.ts'
-export type { InputKind } from './input.ts'
+export type { InputKind } from './input/input.ts'
 export type {
   ExtensionDependencies,
   ExtensionDependency,
@@ -44,10 +44,10 @@ export type {
   ExtensionMeta,
   ExtensionSetup,
   ExtensionSetupContext,
-} from './extension.ts'
-export { checkCompatibility, defineExtension, resolveMeta, resolveOptions } from './extension.ts'
-export { type InstalledPackage, readInstalledPackages } from './installedPackages.ts'
-export { isExtensionManifest, isPackageName, isRegistryEntry, manifestProblems } from './manifest.ts'
+} from './plugin/extension.ts'
+export { checkCompatibility, defineExtension, resolveMeta, resolveOptions } from './plugin/extension.ts'
+export { type InstalledPackage, readInstalledPackages } from './manifest/installed-packages.ts'
+export { isExtensionManifest, isPackageName, isRegistryEntry, manifestProblems } from './manifest/manifest.ts'
 export type {
   ExtensionManifest,
   ExtensionManifestOption,
@@ -57,8 +57,8 @@ export type {
   RegistryEntry,
   RegistryGuide,
   RegistryIndex,
-} from './manifest.ts'
-export type { Memo, MemoKey, MemoValue } from './memo.ts'
+} from './manifest/manifest.ts'
+export type { Memo, MemoKey, MemoValue } from './generate/memo.ts'
 export { createFilePrinter, FilePrinter, type FilePrinterOptions, type ImportExtension } from './typescript/index.ts'
 export type {
   Filter,
@@ -93,12 +93,12 @@ export type {
   TemplateOf,
   TemplateRenderer,
   TemplateResult,
-} from './plugin.ts'
-export type { FinalizeContext, PluginParts } from './setup.ts'
-export type { FileOptions, FileTarget } from './file.ts'
-export type { From, FromResolver, RefName } from './from.ts'
+} from './plugin/plugin.ts'
+export type { FinalizeContext, PluginParts } from './plugin/plugin-setup.ts'
+export type { FileOptions, FileTarget } from './file/file.ts'
+export type { From, FromResolver, RefName } from './file/resolve-from.ts'
 export { createResolver, defineResolver, Resolver, toFilePath } from './resolver/resolver.ts'
-export type { ResolveOptionsContext } from './resolver/resolveOptions.ts'
+export type { ResolveOptionsContext } from './resolver/resolve-options.ts'
 export type {
   ResolveBannerContext,
   ResolveBannerFile,
@@ -113,5 +113,5 @@ export type {
   ResolverInput,
   ResolverPatch,
   ResolverPathParams,
-} from './resolver/types.ts'
-export * from './types.ts'
+} from './resolver/resolver-options.ts'
+export * from './config/config.ts'

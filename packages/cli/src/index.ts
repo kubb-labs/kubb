@@ -4,17 +4,17 @@ import { cli, type Command } from 'gunshi'
 import { exitCode, exitCodeOf, isAgent, isDisabled as isTelemetryDisabled, readTelemetrySettings, writeTelemetrySettings } from '@internals/shared/cli'
 import { version } from '../package.json'
 import { getBanner, wantsMascot } from './ui/mascot.ts'
-import { command as generateCommand } from './commands/generate.ts'
+import { command as generateCommand } from './commands/generate/generate.ts'
 
 /** The subcommands besides `generate`, imported only when the run needs them, so `kubb generate` never loads their code. */
 const commandLoaders = {
-  init: () => import('./commands/init.ts'),
-  validate: () => import('./commands/validate.ts'),
-  studio: () => import('./commands/studio.ts'),
-  add: () => import('./commands/add.ts'),
-  update: () => import('./commands/update.ts'),
-  remove: () => import('./commands/remove.ts'),
-  telemetry: () => import('./commands/telemetry.ts'),
+  init: () => import('./commands/init/init.ts'),
+  validate: () => import('./commands/validate/validate.ts'),
+  studio: () => import('./commands/studio/studio.ts'),
+  add: () => import('./commands/add/add.ts'),
+  update: () => import('./commands/update/update.ts'),
+  remove: () => import('./commands/remove/remove.ts'),
+  telemetry: () => import('./commands/telemetry/telemetry.ts'),
 } as const
 
 type CommandName = keyof typeof commandLoaders
@@ -47,7 +47,7 @@ export async function run(argv: Array<string> = process.argv.slice(2)): Promise<
   )
   let args = argv
   if (name === 'studio') {
-    const { loadStudio } = await import('./commands/studio.ts')
+    const { loadStudio } = await import('./commands/studio/studio.ts')
     const studio = await loadStudio()
     if (!studio) return
     commands.studio = studio.command
@@ -69,7 +69,7 @@ export async function run(argv: Array<string> = process.argv.slice(2)): Promise<
   // `generate` prints its own update notice.
   const printsOnly = args.some((arg) => PRINT_FLAGS.has(arg))
   const wantsUpdateNotice = !isJsonOutput && (printsOnly || Object.hasOwn(commandLoaders, name))
-  const updateNotice = wantsUpdateNotice ? (await import('./utils/updateNotice.ts')).startUpdateNotice({ current: version }) : undefined
+  const updateNotice = wantsUpdateNotice ? (await import('./update/update-notice.ts')).startUpdateNotice({ current: version }) : undefined
 
   // gunshi rethrows the error after `onErrorCommand`, which already printed it, so `bin/kubb.js` must not print it again.
   let printedError: unknown

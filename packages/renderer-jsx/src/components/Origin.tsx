@@ -1,4 +1,4 @@
-import type { KubbReactElement, KubbReactNode } from '../types.ts'
+import type { KubbReactElement, KubbReactNode } from '../kubb-react-element.ts'
 
 export type OriginProps = {
   /**

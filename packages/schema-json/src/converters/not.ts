@@ -1,8 +1,8 @@
 import { ast } from '@kubb/kit'
-import type { SchemaObject } from '../types.ts'
-import { createNode } from '../node.ts'
-import type { ConvertContext } from '../parseSchema.ts'
-import { resolveUnionMembers } from './siblingProperties.ts'
+import type { SchemaObject } from '../schema-object.ts'
+import { createNode } from '../create-node.ts'
+import type { ConvertContext } from '../schema-rules.ts'
+import { resolveUnionMembers } from './sibling-properties.ts'
 
 /**
  * `not`, `contains` and the `if`/`then`/`else` branches check a value and are not its type, so a subschema without a

@@ -1,0 +1,119 @@
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import process from 'node:process'
+import { afterEach, describe, expect, it } from 'vitest'
+import { createMockedAdapter } from '../testing.ts'
+import type { KubbEvent } from '../generate/events.ts'
+import { createRun } from '../generate/create-run.ts'
+import type { Config } from '../config/config.ts'
+import { runOutputPasses, type RunOutputPassesOptions } from './run-output-passes.ts'
+
+const node = process.execPath
+const roots: Array<string> = []
+
+afterEach(() => {
+  for (const root of roots.splice(0)) fs.rmSync(root, { recursive: true, force: true })
+})
+
+function makeConfig(output: Partial<Config['output']>): Config {
+  return {
+    root: process.cwd(),
+    input: './petStore.yaml',
+    output: { path: './gen', ...output },
+    adapter: createMockedAdapter(),
+    plugins: [],
+  }
+}
+
+/**
+ * Runs the passes and returns their diagnostics with what the events of the run said.
+ */
+async function runPasses({ run = createRun(), ...options }: RunOutputPassesOptions) {
+  const diagnostics = await runOutputPasses({ ...options, run })
+  run.close()
+
+  return { diagnostics, ...summarize(await Array.fromAsync(run.events)) }
+}
+
+function summarize(events: Array<KubbEvent>) {
+  return {
+    steps: events.flatMap(({ type, data }) => (type === 'kubb:step:start' || type === 'kubb:step:done' ? [`${type} ${data.step}`] : [])),
+    commands: events.flatMap(({ type, data }) => (type === 'kubb:action:start' ? [{ command: data.command, name: data.name }] : [])),
+    finished: events.flatMap(({ type, data }) => (type === 'kubb:action:done' && data.status === 'success' ? [data.name ?? data.command] : [])),
+    codes: events.flatMap(({ type, data }) => (type === 'kubb:diagnostic' ? [data.code] : [])),
+  }
+}
+
+describe('runOutputPasses', () => {
+  it('runs postGenerate commands in order with their step names', async () => {
+    const config = makeConfig({ postGenerate: [`"${node}" -e "process.exit(0)"`, { name: 'types', command: `"${node}" -e "process.exit(0)"` }] })
+
+    const { diagnostics, ...seen } = await runPasses({ config, outputPath: '/nowhere' })
+
+    expect(diagnostics).toStrictEqual([])
+    expect(seen.steps).toStrictEqual(['kubb:step:start commands', 'kubb:step:done commands'])
+    expect(seen.commands).toStrictEqual([
+      { command: node, name: undefined },
+      { command: node, name: 'types' },
+    ])
+    expect(seen.finished).toStrictEqual([node, 'types'])
+  })
+
+  it('still ends the commands step when the run is canceled between commands', async () => {
+    const run = createRun()
+    const config = makeConfig({ postGenerate: [`"${node}" -e "process.exit(0)"`, `"${node}" -e "process.exit(0)"`] })
+    const reading = (async () => {
+      const events: Array<KubbEvent> = []
+      for await (const event of run.events) {
+        events.push(event)
+        if (event.type === 'kubb:action:done') run.cancel()
+      }
+      return summarize(events)
+    })()
+
+    await expect(runPasses({ config, outputPath: '/nowhere', run, signal: run.signal })).rejects.toThrow('aborted')
+    run.close()
+
+    const { steps, commands } = await reading
+    expect(steps).toStrictEqual(['kubb:step:start commands', 'kubb:step:done commands'])
+    expect(commands).toHaveLength(1)
+  })
+
+  it('reports a failing postGenerate command as a coded diagnostic and keeps going', async () => {
+    const config = makeConfig({ postGenerate: [`"${node}" -e "process.exit(1)"`, { name: 'after', command: `"${node}" -e "process.exit(0)"` }] })
+
+    const { diagnostics, ...seen } = await runPasses({ config, outputPath: '/nowhere' })
+
+    expect(diagnostics).toHaveLength(1)
+    expect(diagnostics[0]).toMatchObject({ code: 'KUBB_POST_GENERATE_FAILED', severity: 'error', location: { kind: 'config' } })
+    expect(diagnostics[0]?.message).toContain('Post-generate command failed')
+    expect(seen.codes).toStrictEqual(['KUBB_POST_GENERATE_FAILED'])
+    expect(seen.commands.map(({ name }) => name)).toStrictEqual([undefined, 'after'])
+  })
+
+  it('announces the format pass but runs no tool when the output directory does not exist', async () => {
+    const { diagnostics, ...seen } = await runPasses({ config: makeConfig({ format: 'oxfmt' }), outputPath: path.join(os.tmpdir(), 'kubb-missing-output') })
+
+    expect(diagnostics).toStrictEqual([])
+    expect(seen.steps).toStrictEqual(['kubb:step:start format', 'kubb:step:done format'])
+    expect(seen.commands).toStrictEqual([])
+  })
+
+  it('also formats shared.path when it sits outside the output directory', async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'kubb-output-'))
+    roots.push(root)
+    for (const dir of ['animals', 'common']) {
+      fs.mkdirSync(path.join(root, 'gen', dir), { recursive: true })
+      fs.writeFileSync(path.join(root, 'gen', dir, 'name.ts'), 'export const name   =   1\n')
+    }
+    const config = { ...makeConfig({ format: 'oxfmt', path: './gen/animals' }), shared: { path: './gen/common' }, root }
+
+    const { diagnostics } = await runPasses({ config, outputPath: path.join(root, 'gen', 'animals') })
+
+    const [animals, common] = ['animals', 'common'].map((dir) => fs.readFileSync(path.join(root, 'gen', dir, 'name.ts'), 'utf8'))
+    expect(diagnostics).toStrictEqual([])
+    expect(animals).not.toContain('   ')
+    expect(common).toBe(animals)
+  })
+})

@@ -3,7 +3,7 @@ import process from 'node:process'
 import { findConfigFile } from '@internals/shared'
 import { canUseTTY } from '@internals/shared/cli'
 import { Diagnostics } from '@kubb/core'
-import { studioCommand } from './studioCommand.ts'
+import { studioCommand } from './studio-command.ts'
 
 export const command = studioCommand({
   name: 'permissions',

@@ -2,8 +2,14 @@ import { escapePointerToken } from '@internals/utils'
 import { pascalCase } from '@kubb/core'
 import { Diagnostics } from '@kubb/kit'
 import type { Refs } from '@kubb/schema-json'
-import { SUPPORTED_METHODS } from '../constants.ts'
-import type { Document, OperationObject, PathItemObject } from '../types.ts'
+import type { Document, OperationObject, PathItemObject } from './document.ts'
+
+/**
+ * HTTP methods that count as operations on an OpenAPI path item. Other keys
+ * (`parameters`, `summary`, `$ref`, vendor extensions) are skipped when iterating operations.
+ * `query` is the OpenAPI 3.2 field for the HTTP QUERY method (RFC 10008).
+ */
+export const SUPPORTED_METHODS: ReadonlySet<string> = new Set(['get', 'put', 'post', 'delete', 'options', 'head', 'patch', 'trace', 'query'])
 
 /**
  * A single OpenAPI operation: its path, method, raw operation object and resolved path item.

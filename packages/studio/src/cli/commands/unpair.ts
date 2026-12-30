@@ -1,4 +1,4 @@
-import { studioCommand } from './studioCommand.ts'
+import { studioCommand } from './studio-command.ts'
 
 export const command = studioCommand({
   name: 'unpair',

@@ -1,6 +1,6 @@
 import { createRefs } from '@kubb/schema-json'
 import { describe, expect, it } from 'vitest'
-import type { Document } from '../types.ts'
+import type { Document } from './document.ts'
 import { getSchemas } from './components.ts'
 
 function readSchemas(document: Document, options: Parameters<typeof getSchemas>[1] = {}) {

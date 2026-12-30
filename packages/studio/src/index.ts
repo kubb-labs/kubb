@@ -1,9 +1,16 @@
 import './global.ts'
-export { generateRunnerKey, getRunnerPublicKey, getTokenRefreshPayload, signRunnerPayload, verifyRunnerSignature } from './runnerKey.ts'
-export { connectRunner, IncompatibleRunnerError, InvalidRunnerTokenError, serveRunner, type ConnectRunnerOptions, type ServeRunnerOptions } from './connect.ts'
-export type { RunnerConnection, RunnerEvent, StudioConnectedContext, StudioEvent, StudioEventPayloads } from './runnerEvents.ts'
-export type { BuildModule, RunnerBuildOptions } from './buildRun.ts'
-export { lineTransport } from './lineTransport.ts'
+export { generateRunnerKey, getRunnerPublicKey, getTokenRefreshPayload, signRunnerPayload, verifyRunnerSignature } from './runner/runner-key.ts'
+export {
+  connectRunner,
+  IncompatibleRunnerError,
+  InvalidRunnerTokenError,
+  serveRunner,
+  type ConnectRunnerOptions,
+  type ServeRunnerOptions,
+} from './runner/connect-runner.ts'
+export type { RunnerConnection, RunnerEvent, StudioConnectedContext, StudioEvent, StudioEventPayloads } from './runner/runner-events.ts'
+export type { BuildModule, RunnerBuildOptions } from './generation/run-build.ts'
+export { lineTransport } from './runner/line-transport.ts'
 export {
   pairRunner,
   PAIRING_CODE_PREFIX,
@@ -16,8 +23,8 @@ export {
   type PairingResult,
   type RedeemedPairing,
   type RedeemPairingCodeOptions,
-} from './pair.ts'
-export { pushInput, type PushedRun, type PushInputOptions } from './push.ts'
+} from './pairing/pairing.ts'
+export { pushInput, type PushedRun, type PushInputOptions } from './generation/push-input.ts'
 export { defaultStudioUrl, editConfig, editConfigFile } from '@internals/shared'
-export { studioDiagnostics } from './studioDiagnostics.ts'
-export { startTokenRefresher, type TokenRefresher } from './tokenRefresher.ts'
+export { studioDiagnostics } from './generation/studio-diagnostics.ts'
+export { startTokenRefresher, type TokenRefresher } from './pairing/token-refresher.ts'

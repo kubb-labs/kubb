@@ -8,10 +8,10 @@ import {
   type VariableDeclaration,
   nodeTypes,
   parseSource,
-} from './ast.ts'
+} from './source-nodes.ts'
 import { findEscapingOutputPath, isAllowedPlugin, isOptionValue, isOutputKey, isOutputValue, isSafeKey, toExportName } from './rules.ts'
 import { appendItem, getPosition, IDENTIFIER_PATTERN, printKey, printValue, quotes, type Quote, removeItem, replaceText, wrapPath } from './text.ts'
-import { type ConfigEdit, ConfigEditOperation, type ConfigEditOutcome, extensionKinds, type InstalledExtensions, type OptionValue } from './types.ts'
+import { type ConfigEdit, ConfigEditOperation, type ConfigEditOutcome, extensionKinds, type InstalledExtensions, type OptionValue } from './config-edit.ts'
 import type { DisabledBlock, ParsedConfig } from './find.ts'
 import {
   detectQuote,
@@ -446,7 +446,7 @@ function addImport({
   return lines.join('\n')
 }
 
-/** The adapter `defineConfig` applies when a config sets no `adapter`, as `applyDefaults` in `../defaults.ts` does. */
+/** The adapter `defineConfig` applies when a config sets no `adapter`, as `applyDefaults` in `../config/apply-defaults.ts` does. */
 export const DEFAULT_ADAPTER = '@kubb/adapter-oas'
 
 /**

@@ -4,7 +4,7 @@ import { escapePointerToken, isPathInside, memo, namedMapKeys, redactUrl, redact
 import { Diagnostics } from '@kubb/core'
 import type { AdapterParseOptions, AdapterSource, Diagnostic } from '@kubb/core'
 import { bundle } from 'api-ref-bundler'
-import { resolveSchemaIds, scanDocument } from './schemaIds.ts'
+import { resolveSchemaIds, scanDocument } from './schema-ids.ts'
 import { assertInputExists, loadSource, parseYaml, readSource, toParseError, urlRegExp } from './source.ts'
 
 type Refusal = InstanceType<typeof Diagnostics.Error>['diagnostic']

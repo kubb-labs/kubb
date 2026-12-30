@@ -1,9 +1,9 @@
 import { memo, readPointer } from '@internals/utils'
 import { type Diagnostic, Diagnostics } from '@kubb/kit'
 import type { ast } from '@kubb/kit'
-import type { ParseFn } from './parseSchema.ts'
-import { isReference } from './schema.ts'
-import type { SchemaObject } from './types.ts'
+import type { ParseFn } from './schema-rules.ts'
+import { isReference } from './schema-checks.ts'
+import type { SchemaObject } from './schema-object.ts'
 
 /**
  * The document a `$ref` points into, and where it keeps its named schemas.

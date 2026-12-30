@@ -4,7 +4,7 @@ import { canUseTTY } from '@internals/shared/cli'
 import { isCIEnvironment } from '@internals/utils'
 import { RunnerPermission } from '../protocol.ts'
 import { type Credentials, getProjectRoot, updateCredentials } from './credentials.ts'
-import type { StudioOptions } from './run.ts'
+import type { StudioOptions } from './run-studio.ts'
 
 /**
  * What each permission is asked as, in the order the list shows them.

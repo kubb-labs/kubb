@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { TagObject } from '../types.ts'
+import type { TagObject } from './document.ts'
 import { toInputTags } from './tag.ts'
 
 describe('toInputTags', () => {

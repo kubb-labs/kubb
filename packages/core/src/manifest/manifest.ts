@@ -1,0 +1,209 @@
+import { isRecord } from '@internals/utils'
+import { isValidRange } from 'verkit'
+import type { ExtensionKind } from '../plugin/extension.ts'
+import { manifestSchema, packageNameSchema, registryEntrySchema } from './manifest-schema.ts'
+
+/** A value that survives `JSON.stringify` and `JSON.parse` unchanged. */
+export type JSONValue = string | number | boolean | null | Array<JSONValue> | { [key: string]: JSONValue }
+
+/**
+ * One form field Studio renders for an extension. It edits the value at `path` in the options
+ * object the user passes to the factory.
+ */
+export type ExtensionManifestOption = {
+  /** Stable UI key, unique within the manifest. */
+  key: string
+  /** Where the value lives, such as `['output', 'path']`. */
+  path: Array<string>
+  label: string
+  description?: string
+  type: 'select' | 'boolean' | 'text' | 'number' | 'list'
+  /** The extension's runtime default, shown when the option is unset. */
+  default?: JSONValue
+  /** For `text`, `number`, and `list`: an example shown while the field is empty, such as `https://api.example.com`. */
+  placeholder?: string
+  /** For `text`: the value can span several lines, such as a file banner. */
+  multiline?: boolean
+  /** For `select`. A choice with value `null` leaves the option unset. */
+  choices?: Array<{ label?: string; value: JSONValue }>
+  /** For `boolean`: the value written for `true`, `true` when unset. */
+  trueValue?: JSONValue
+  /** For `boolean`: the value written for `false`, `false` when unset. */
+  falseValue?: JSONValue
+  /** For `list`: template for each entry, where every `"$item"` string is replaced by the entry. */
+  item?: JSONValue
+  /** For `list`: upper-case each entry before writing it. */
+  itemCase?: 'upper'
+}
+
+/**
+ * The `kubb-extension.json` file an extension package ships at its root. Studio, the kubb.dev
+ * registry, and `kubb add` read it.
+ *
+ * @example
+ * ```ts
+ * const manifest: ExtensionManifest = {
+ *   kind: 'plugin',
+ *   name: 'plugin-example',
+ *   export: 'pluginExample',
+ *   displayName: 'Example',
+ *   description: 'Generates an example for each schema.',
+ *   options: [{ key: 'strict', path: ['strict'], label: 'Strict', type: 'boolean', default: true }],
+ * }
+ * ```
+ */
+export type ExtensionManifest = {
+  $schema?: string
+  kind: ExtensionKind
+  /** Equals the extension's `meta.name`. */
+  name: string
+  /** The factory export users call in `kubb.config.ts`, such as `pluginZod`. */
+  export: string
+  displayName: string
+  description: string
+  category?: string
+  icon?: { light: string; dark?: string }
+  tags?: Array<string>
+  docs?: string
+  /** People who maintain the extension, shown on its kubb.dev page. */
+  maintainers?: Array<{ name: string; github?: string }>
+  /** Names of the extensions that must be in the same config, such as `['plugin-ts']`. */
+  dependencies?: Array<string>
+  /** Names of the extensions used when they are in the config, or needed only for some option values, such as `['plugin-faker']`. */
+  optionalDependencies?: Array<string>
+  /**
+   * npm packages the generated code imports at runtime, with the semver range it supports, such as
+   * `{ "zod": "^4.0.0" }`. `kubb add`, `kubb init`, and `kubb update` install the ones the project lacks as
+   * regular dependencies.
+   */
+  runtimeDependencies?: Record<string, string>
+  compatibility?: { kubb?: string; node?: string }
+  /** Plugins only: `client` ships the HTTP client runtime, `consumer` calls one but ships none. */
+  role?: 'client' | 'consumer'
+  /** The extension is in beta: it works, but its options and output can still change in a minor release. */
+  beta?: boolean
+  options?: Array<ExtensionManifestOption>
+}
+
+/** What `kubb add` installs: a reviewed npm version, or a GitHub release tag and the commit it points to. */
+export type RegistryArtifact =
+  | { kind: 'npm'; package: string; version: string }
+  | {
+      kind: 'github'
+      /** The `name` in the root `package.json`, so the package installs under this name. */
+      package: string
+      /** The release version, equal to `tag` without a leading `v`. */
+      version: string
+      owner: string
+      repo: string
+      tag: string
+      /** The full commit SHA the tag points to. */
+      commit: string
+    }
+
+/** One extension in a registry's `index.json`. */
+export type RegistryEntry = {
+  /** `<owner>/<slug>`, such as `kubb-labs/plugin-zod`. */
+  id: string
+  kind: ExtensionKind
+  type: 'official' | 'community'
+  artifact: RegistryArtifact
+  repository?: { url: string }
+  manifest: ExtensionManifest
+  stats?: { downloads?: number; weekly?: number; stars?: number }
+  submittedAt: string
+  publishedAt: string
+  reviewedAt: string
+}
+
+/** The registry's `index.json`. */
+export type RegistryIndex = { version: 1; generatedAt: string; extensions: Array<RegistryEntry> }
+
+/** One `docs/guides/<id>.md`: `id` is the file name, `title` its `#` heading, `description` the first paragraph. */
+export type RegistryGuide = {
+  id: string
+  title: string
+  description: string
+  content: string
+}
+
+/** The registry's `<owner>/<slug>.json`: an entry plus the Markdown docs its pinned version ships. */
+export type RegistryDetail = RegistryEntry & { overview: string | null; options?: string | null; guides?: Array<RegistryGuide> }
+
+/** Serializes with sorted object keys, so equal JSON values give equal strings whatever their key order. */
+const canonicalJSON = (value: unknown) =>
+  JSON.stringify(value, (_key, item: unknown) =>
+    isRecord(item)
+      ? Object.fromEntries(
+          Object.keys(item)
+            .sort()
+            .map((key) => [key, item[key]]),
+        )
+      : item,
+  )
+
+/**
+ * Whether `name` is a valid npm package name, such as `@kubb/plugin-ts`. Rejects paths, URLs,
+ * `node:` specifiers, and names that start with `-`, so the result is safe to pass to `import()` or
+ * a package manager.
+ */
+export function isPackageName(name: unknown): name is string {
+  return packageNameSchema.safeParse(name).success
+}
+
+/**
+ * What is wrong with a well-formed manifest, beyond its shape: option keys are unique, a select has
+ * choices, a select's default is one of its choice values, and every `runtimeDependencies` and
+ * `compatibility` value is a semver range, not a tag such as `4next`. Empty when they pass.
+ * The registry runs it after the JSON Schema, so it refuses what the CLI would skip.
+ *
+ * @example
+ * ```ts
+ * manifestProblems({ ...manifest, runtimeDependencies: { zod: 'latest' } })
+ * // ['runtime dependency "zod" has "latest", which is not a semver range']
+ * ```
+ */
+export function manifestProblems({ options = [], runtimeDependencies = {}, compatibility = {} }: ExtensionManifest): Array<string> {
+  const seen = new Set<string>()
+  const optionProblems = options.flatMap((option) => {
+    const problems = seen.has(option.key) ? [`option "${option.key}" is declared more than once`] : []
+    seen.add(option.key)
+    if (option.type !== 'select') return problems
+    if (!option.choices?.length) return [...problems, `option "${option.key}" is a select without choices`]
+    const knownDefault = !('default' in option) || option.choices.some((choice) => canonicalJSON(choice.value) === canonicalJSON(option.default))
+    return knownDefault ? problems : [...problems, `option "${option.key}" has a default that is not one of its choices`]
+  })
+  const rangeProblems = Object.entries(runtimeDependencies)
+    .filter(([, range]) => !isValidRange(range))
+    .map(([name, range]) => `runtime dependency "${name}" has "${range}", which is not a semver range`)
+  const compatibilityProblems = Object.entries(compatibility)
+    .filter(([, range]) => !isValidRange(range))
+    .map(([key, range]) => `compatibility.${key} is "${range}", which is not a semver range`)
+
+  return [...optionProblems, ...rangeProblems, ...compatibilityProblems]
+}
+
+/**
+ * Checks a parsed `kubb-extension.json` or a registry response before Kubb or Studio uses it: every
+ * field's shape (including option paths that cannot reach a prototype), and `manifestProblems`. A
+ * malformed manifest is skipped instead of trusted.
+ *
+ * @example
+ * ```ts
+ * const manifest: unknown = JSON.parse(await readFile('kubb-extension.json', 'utf8'))
+ * if (!isExtensionManifest(manifest)) throw new Error('kubb-extension.json is not valid')
+ * ```
+ */
+export function isExtensionManifest(value: unknown): value is ExtensionManifest {
+  return manifestSchema.safeParse(value).success && manifestProblems(value as ExtensionManifest).length === 0
+}
+
+/**
+ * Checks one entry of a registry's `index.json` or `<owner>/<slug>.json`: a full `<owner>/<slug>` id,
+ * an npm or GitHub artifact pinned to a valid version, and a valid manifest of the entry's kind.
+ */
+export function isRegistryEntry(value: unknown): value is RegistryEntry {
+  const { success, data } = registryEntrySchema.safeParse(value)
+
+  return success && isExtensionManifest(data.manifest) && data.manifest.kind === data.kind
+}

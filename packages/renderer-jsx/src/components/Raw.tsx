@@ -1,4 +1,4 @@
-import type { Key, KubbReactElement, KubbReactNode } from '../types.ts'
+import type { Key, KubbReactElement, KubbReactNode } from '../kubb-react-element.ts'
 
 export type RawProps = {
   key?: Key

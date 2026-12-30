@@ -1,6 +1,6 @@
 import { createRefs } from '@kubb/schema-json'
 import { describe, expect, it } from 'vitest'
-import type { Document } from '../types.ts'
+import type { Document } from './document.ts'
 import { toAuthSchemes } from './security.ts'
 
 function documentWith(securitySchemes: Record<string, unknown>): Document {

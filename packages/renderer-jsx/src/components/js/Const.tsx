@@ -1,5 +1,5 @@
 import type { ast } from '@kubb/ast'
-import type { Key, KubbReactElement, KubbReactNode } from '../../types.ts'
+import type { Key, KubbReactElement, KubbReactNode } from '../../kubb-react-element.ts'
 
 export type ConstProps = Omit<ast.ConstNode, 'kind' | 'nodes'> & {
   key?: Key

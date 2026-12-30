@@ -1,8 +1,19 @@
 import { createRenamer, escapePointerToken, memo } from '@internals/utils'
 import { pascalCase } from '@kubb/core'
 import { isReference, type Refs, type SchemaObject } from '@kubb/schema-json'
-import { SCHEMA_REF_PREFIX } from '../constants.ts'
-import type { ContentType, Document } from '../types.ts'
+import type { ContentType, Document } from './document.ts'
+
+/**
+ * JSON-Pointer prefix for schemas declared under `components.schemas` in an OpenAPI document.
+ *
+ * Used when building or parsing `$ref` strings.
+ *
+ * @example
+ * ```ts
+ * `${SCHEMA_REF_PREFIX}Pet` // '#/components/schemas/Pet'
+ * ```
+ */
+export const SCHEMA_REF_PREFIX = '#/components/schemas/' as const
 
 /**
  * The three component sections Kubb reads schemas from.

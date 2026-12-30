@@ -1,8 +1,8 @@
-import { nodeKinds } from '../constants.ts'
+import { nodeKinds } from '../node-kinds.ts'
 import type { BaseNode } from './base.ts'
 import type { AuthRequirement, ExternalDocs, InputServer } from './input.ts'
 import type { ParameterNode } from './parameter.ts'
-import { createRequestBody, type RequestBodyNode } from './requestBody.ts'
+import { createRequestBody, type RequestBodyNode } from './request-body.ts'
 import type { ResponseNode } from './response.ts'
 
 /**

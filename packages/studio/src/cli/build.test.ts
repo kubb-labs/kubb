@@ -3,8 +3,8 @@ import { stripVTControlCharacters } from 'node:util'
 import type { PublishedBuild } from '@internals/shared'
 import { Diagnostics, type Run } from '@kubb/core'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { RunnerBuildOptions } from '../buildRun.ts'
-import type { BuildOptions } from './run.ts'
+import type { RunnerBuildOptions } from '../generation/run-build.ts'
+import type { BuildOptions } from './run-studio.ts'
 
 vi.mock('@internals/shared', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@internals/shared')>()),
@@ -23,7 +23,7 @@ vi.mock('@internals/utils', async (importOriginal) => ({
 const { publishBuild } = vi.hoisted(() => ({
   publishBuild: vi.fn<(options: RunnerBuildOptions) => Promise<PublishedBuild>>(),
 }))
-vi.mock('./loadBuild.ts', () => ({
+vi.mock('./load-build.ts', () => ({
   loadBuild: vi.fn(async () => ({ createBuild: (options: RunnerBuildOptions) => ({ publish: () => publishBuild(options) }) })),
 }))
 

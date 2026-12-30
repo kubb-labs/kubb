@@ -19,10 +19,10 @@ import {
   parseSource,
   propertyKinds,
   unaryOperators,
-} from './ast.ts'
+} from './source-nodes.ts'
 import { isSafeKey } from './rules.ts'
 import { getPosition, quotes, type Quote } from './text.ts'
-import { type ConfigRef, extensionKinds, type OptionValue } from './types.ts'
+import { type ConfigRef, extensionKinds, type OptionValue } from './config-edit.ts'
 
 /** The marker `disable-plugin` writes, with the block's line count so `enable-plugin` restores exactly those lines. */
 const DISABLED_MARKER_PATTERN = /^kubb:disabled ((?:@[\w.~-]+\/)?[\w.~-]+)\s+(\d+)$/

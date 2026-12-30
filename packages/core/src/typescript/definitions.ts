@@ -1,6 +1,6 @@
 import { ast, type ConstNode, type FileNode, type ImportNode, type ModuleName, type SourceNode, type Space, type TypeNode } from '@kubb/ast'
-import { namesIn, referencesIn, wrap, type Lang } from './inline.ts'
-import type { InlineTextKind } from './nodeText.ts'
+import { namesIn, referencesIn, wrap, type Lang } from './identifiers.ts'
+import type { InlineTextKind } from './rewrite-nodes.ts'
 
 /**
  * A name a virtual file declares. `id` is its module and exported name. `problem` is set when a use of it cannot be inlined.

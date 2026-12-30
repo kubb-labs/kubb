@@ -1,10 +1,10 @@
 import { ast, childName, enumPropName, macroDiscriminatorEnum, macroEnumName } from '@kubb/kit'
-import { isDiscriminator, isNullable } from '../schema.ts'
+import { isDiscriminator, isNullable } from '../schema-checks.ts'
 import { getMappingKeys, includeOwnName } from '../discriminator/mapping.ts'
 import { propertyTypeOf, typedKeys } from '../discriminator/property.ts'
-import type { SchemaObject } from '../types.ts'
-import { createNode } from '../node.ts'
-import type { ConvertContext } from '../parseSchema.ts'
+import type { SchemaObject } from '../schema-object.ts'
+import { createNode } from '../create-node.ts'
+import type { ConvertContext } from '../schema-rules.ts'
 import { acceptAnyValue } from './not.ts'
 
 function getContains(schema: SchemaObject, parse: ConvertContext['parse']): Pick<ast.ArraySchemaNode, 'contains'> {

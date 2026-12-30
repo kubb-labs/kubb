@@ -1,0 +1,183 @@
+import { createMockedAdapter } from '@kubb/core/mocks'
+import { describe, expect, it, vi } from 'vitest'
+import { version } from '../../package.json'
+import { checkCompatibility, checkDependencies, defineExtension, resolveMeta } from './extension.ts'
+import type { PluginType } from './plugin.ts'
+import { Diagnostics } from '../diagnostics/diagnostics.ts'
+import { type BuildContext, createBuildContext, resolve, setupPlugins } from '../generate/build.ts'
+import type { Config } from '../config/config.ts'
+
+function makeConfig(overrides: Partial<Config> = {}): Config {
+  return {
+    root: '.',
+    input: './petStore.yaml',
+    output: { path: './gen', write: false },
+    adapter: createMockedAdapter(),
+    plugins: [],
+    ...overrides,
+  }
+}
+
+/**
+ * A build context whose plugins are already set up, so what `setup` returned can be observed without a full build.
+ */
+async function setupBuildContext(plugins: Config['plugins']): Promise<BuildContext> {
+  const buildContext = createBuildContext(makeConfig({ plugins }))
+  resolve(buildContext)
+  await setupPlugins(buildContext)
+  return buildContext
+}
+
+describe('resolveMeta', () => {
+  it('throws KUBB_INVALID_PLUGIN_OPTIONS for an extension that only sets name', () => {
+    const extension = { name: 'plugin-b' }
+
+    expect(() => resolveMeta(extension as object)).toThrow(
+      expect.objectContaining({ diagnostic: expect.objectContaining({ code: Diagnostics.code.invalidPluginOptions }) }),
+    )
+  })
+})
+
+describe('checkCompatibility', () => {
+  it('passes when no range is set or the running versions match', () => {
+    expect(() => checkCompatibility({ name: 'plugin-a' })).not.toThrow()
+    expect(() => checkCompatibility({ name: 'plugin-a', compatibility: { kubb: `>=${version}`, node: '>=18' } })).not.toThrow()
+  })
+
+  it('skips the Kubb range on a canary build', async () => {
+    vi.resetModules()
+    vi.doMock('../../package.json', () => ({ version: '0.0.0-canary-20261024172631' }))
+    const { checkCompatibility: checkCanary } = await import('./extension.ts')
+
+    expect(() => checkCanary({ name: 'plugin-a', compatibility: { kubb: '>=5.8.3' } })).not.toThrow()
+    vi.doUnmock('../../package.json')
+  })
+
+  it('throws KUBB_INCOMPATIBLE_EXTENSION for a Node.js range the running process does not satisfy', () => {
+    expect(() => checkCompatibility({ name: 'plugin-a', compatibility: { node: '<1' } })).toThrow(
+      expect.objectContaining({ diagnostic: expect.objectContaining({ code: Diagnostics.code.incompatibleExtension }) }),
+    )
+  })
+})
+
+describe('checkDependencies', () => {
+  const plugins = new Map([
+    ['plugin-versioned', { meta: { name: 'plugin-versioned', version: '2.1.0' } }],
+    ['plugin-unversioned', { meta: { name: 'plugin-unversioned' } }],
+  ])
+
+  it('ignores the array form, even for a missing plugin', () => {
+    expect(() => checkDependencies({ name: 'plugin-a', dependencies: ['plugin-missing'], plugins })).not.toThrow()
+  })
+
+  it('passes for an in-range version, an unversioned dependency, and a missing optional one', () => {
+    const dependencies = {
+      'plugin-versioned': { version: '^2.0.0' },
+      'plugin-unversioned': { version: '^9.0.0' },
+      'plugin-missing': { optional: true },
+    }
+
+    expect(() => checkDependencies({ name: 'plugin-a', dependencies, plugins })).not.toThrow()
+  })
+
+  it('throws KUBB_INCOMPATIBLE_DEPENDENCY for an out-of-range version, also when optional', () => {
+    expect(() => checkDependencies({ name: 'plugin-a', dependencies: { 'plugin-versioned': { version: '^3.0.0', optional: true } }, plugins })).toThrow(
+      expect.objectContaining({ diagnostic: expect.objectContaining({ code: Diagnostics.code.incompatibleDependency, plugin: 'plugin-a' }) }),
+    )
+  })
+})
+
+describe('defineExtension plugin', () => {
+  type ObjectPlugin = PluginType<'plugin-object', { tag?: string }, { tag: string }>
+
+  it('returns a factory with kind and meta statics that keeps the raw options on the plugin', () => {
+    const meta = { name: 'plugin-object', version: '1.0.0' } as const
+    const factory = defineExtension<ObjectPlugin>({
+      kind: 'plugin',
+      meta,
+      setup(options) {
+        return { options: { tag: options.tag ?? 'all' } }
+      },
+    })
+    const plugin = factory({ tag: 'pets' })
+
+    expect(factory.kind).toBe('plugin')
+    expect(factory.meta).toBe(meta)
+    expect(plugin).toMatchObject({ name: 'plugin-object', meta, options: { tag: 'pets' } })
+    expect(factory().options).toStrictEqual({})
+  })
+
+  it('stores the options setup returns as the resolved options', async () => {
+    const plugin = defineExtension<ObjectPlugin>({
+      kind: 'plugin',
+      meta: { name: 'plugin-object' },
+      setup(options, ctx) {
+        expect(ctx.options).toBe(options)
+        return { options: { tag: options.tag ?? 'all' } }
+      },
+    })()
+
+    const buildContext = await setupBuildContext([plugin])
+    const normalized = buildContext.plugins.get('plugin-object')
+
+    expect(normalized?.options).toMatchObject({ tag: 'all', output: { path: '.', mode: 'directory' }, exclude: [], override: [] })
+    expect(plugin.options).toStrictEqual({})
+  })
+
+  it('fills in the options before the next setup when setup returns nothing', async () => {
+    const seen: Array<unknown> = []
+    const base = defineExtension({ kind: 'plugin', meta: { name: 'plugin-base' }, setup() {} })({ output: { path: 'base' } })
+    const dependent = defineExtension({
+      kind: 'plugin',
+      meta: { name: 'plugin-dependent' },
+      setup(_options, ctx) {
+        seen.push(ctx.requirePlugin('plugin-base').options)
+      },
+    })()
+
+    await setupBuildContext([base, dependent])
+
+    expect(seen).toStrictEqual([{ output: { path: 'base', mode: 'directory' }, exclude: [], override: [] }])
+  })
+
+  it('fails when setup returns a key Kubb does not read', async () => {
+    const plugin = defineExtension<ObjectPlugin>({
+      kind: 'plugin',
+      meta: { name: 'plugin-object' },
+      // @ts-expect-error Resolved options go in `options`.
+      setup: () => ({ tag: 'all' }),
+    })()
+
+    await expect(setupBuildContext([plugin])).rejects.toMatchObject({
+      diagnostic: {
+        code: Diagnostics.code.invalidPluginOptions,
+        plugin: 'plugin-object',
+        message: '`setup` of "plugin-object" returned an object that Kubb cannot use: `tag` is not a part.',
+      },
+    })
+  })
+
+  it('orders plugins by a dependencies record, resolving the function form from the options', async () => {
+    const base = defineExtension({ kind: 'plugin', meta: { name: 'plugin-base' } })()
+    const dependent = defineExtension<ObjectPlugin>({
+      kind: 'plugin',
+      meta: { name: 'plugin-object' },
+      dependencies: (options) => ({ [options.tag ?? 'plugin-none']: {} }),
+    })({ tag: 'plugin-base' })
+
+    const buildContext = await setupBuildContext([dependent, base])
+
+    expect([...buildContext.plugins.keys()]).toStrictEqual(['plugin-base', 'plugin-object'])
+    expect(buildContext.plugins.get('plugin-object')?.dependencies).toStrictEqual({ 'plugin-base': {} })
+  })
+
+  it('throws KUBB_MISSING_DEPENDENCY for a missing required dependency and skips an optional one', async () => {
+    const required = defineExtension({ kind: 'plugin', meta: { name: 'plugin-dependent' }, dependencies: { 'plugin-missing': {} } })()
+    const optional = defineExtension({ kind: 'plugin', meta: { name: 'plugin-dependent' }, dependencies: { 'plugin-missing': { optional: true } } })()
+
+    await expect(setupBuildContext([required])).rejects.toMatchObject({
+      diagnostic: { code: Diagnostics.code.missingDependency, plugin: 'plugin-dependent' },
+    })
+    await expect(setupBuildContext([optional])).resolves.toHaveProperty('plugins')
+  })
+})

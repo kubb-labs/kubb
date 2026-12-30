@@ -1,12 +1,12 @@
 import { hash } from 'node:crypto'
 import path from 'node:path'
 import { memo } from '@internals/utils'
-import { nodeKinds } from '../constants.ts'
-import { combineExports, combineImports, combineSources } from '../utils/combineFileMembers.ts'
-import { getNodeText } from '../utils/nodeText.ts'
+import { nodeKinds } from '../node-kinds.ts'
+import { combineExports, combineImports, combineSources } from '../file/combine-file-members.ts'
+import { getNodeText } from '../file/node-text.ts'
 import { type BaseNode, nodeFactory } from './base.ts'
 import type { CodeNode } from './code.ts'
-import { createExport, createImport } from './importExport.ts'
+import { createExport, createImport } from './import-export.ts'
 
 export { createExport, createImport }
 

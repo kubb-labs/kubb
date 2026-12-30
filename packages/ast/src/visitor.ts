@@ -1,4 +1,4 @@
-import { nodeKinds } from './constants.ts'
+import { nodeKinds } from './node-kinds.ts'
 import type { Node } from './nodes/index.ts'
 import type { InputNode } from './nodes/input.ts'
 import type { NodeKind } from './nodes/base.ts'
@@ -7,8 +7,8 @@ import type { ParameterNode } from './nodes/parameter.ts'
 import type { PropertyNode } from './nodes/property.ts'
 import type { ResponseNode } from './nodes/response.ts'
 import type { SchemaNode } from './nodes/schema.ts'
-import { getEmbeddedJson } from './schema/embeddedJson.ts'
-import { getTarget } from './utils/refs.ts'
+import { getEmbeddedJson } from './schema/embedded-json.ts'
+import { getTarget } from './ref/refs.ts'
 import { isRecord } from '@internals/utils'
 
 /**

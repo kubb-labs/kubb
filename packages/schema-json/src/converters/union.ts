@@ -1,13 +1,13 @@
 import { ast, macroDedupeUnion } from '@kubb/kit'
-import { isDiscriminator, isReference } from '../schema.ts'
-import type { SchemaObject } from '../types.ts'
+import { isDiscriminator, isReference } from '../schema-checks.ts'
+import type { SchemaObject } from '../schema-object.ts'
 import { getDefaultMappingRef } from '../discriminator/mapping.ts'
 import { propertyTypeOf } from '../discriminator/property.ts'
-import { narrowUnionMembers } from '../discriminator/unionMembers.ts'
-import { createNode } from '../node.ts'
-import type { ConvertContext } from '../parseSchema.ts'
-import { convertAnnotatedEnum } from './annotatedEnum.ts'
-import { resolveUnionMembers } from './siblingProperties.ts'
+import { narrowUnionMembers } from '../discriminator/union-members.ts'
+import { createNode } from '../create-node.ts'
+import type { ConvertContext } from '../schema-rules.ts'
+import { convertAnnotatedEnum } from './annotated-enum.ts'
+import { resolveUnionMembers } from './sibling-properties.ts'
 
 const scalarTypes = new Set(['string', 'number', 'integer', 'boolean'])
 

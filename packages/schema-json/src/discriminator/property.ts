@@ -1,6 +1,6 @@
-import { isReference } from '../schema.ts'
+import { isReference } from '../schema-checks.ts'
 import type { Refs } from '../refs.ts'
-import type { ReferenceObject, SchemaObject } from '../types.ts'
+import type { ReferenceObject, SchemaObject } from '../schema-object.ts'
 
 export type DiscriminatorValue = string | number | boolean
 

@@ -1,7 +1,7 @@
 import { createRefs } from '@kubb/schema-json'
 import { describe, expect, it } from 'vitest'
-import { SCHEMA_REF_PREFIX } from '../constants.ts'
-import type { Document } from '../types.ts'
+import { SCHEMA_REF_PREFIX } from './components.ts'
+import type { Document } from './document.ts'
 import { getOperationId, getOperations, type Operation } from './operations.ts'
 
 function listOperations(document: Document) {

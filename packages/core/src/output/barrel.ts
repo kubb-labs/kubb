@@ -1,9 +1,9 @@
 import path, { extname, posix } from 'node:path'
 import { isPathInside, memo, pascalCase, toPosixPath } from '@internals/utils'
 import { ast } from '@kubb/ast'
-import { Diagnostics } from '../diagnostics.ts'
-import type { BannerMeta, BarrelType, NormalizedPlugin, PluginBarrelConfig } from '../plugin.ts'
-import type { Config } from '../types.ts'
+import { Diagnostics } from '../diagnostics/diagnostics.ts'
+import type { BannerMeta, BarrelType, NormalizedPlugin, PluginBarrelConfig } from '../plugin/plugin.ts'
+import type { Config } from '../config/config.ts'
 
 const SOURCE_EXTENSIONS = new Set(['.ts', '.tsx', '.js', '.jsx'])
 const BARREL_SUFFIX = `/index.ts`

@@ -1,0 +1,410 @@
+import { hash } from 'node:crypto'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { setTimeout as delay } from 'node:timers/promises'
+import { generateRunnerKey, getRunnerPublicKey, getTokenRefreshPayload, verifyRunnerSignature } from '../runner/runner-key.ts'
+import { InvalidRunnerTokenError } from '../runner/connect-runner.ts'
+import { RunnerSignatureContext } from '../protocol.ts'
+import {
+  pairRunner,
+  PairingCanceledError,
+  PairingDeniedError,
+  PairingCodeError,
+  PairingExpiredError,
+  pollForPairingToken,
+  redeemPairingCode,
+  renewRunnerToken,
+  startPairing,
+  type PairingSession,
+} from './pairing.ts'
+
+vi.mock('node:timers/promises', () => ({
+  setTimeout: vi.fn(async () => {}),
+}))
+
+const delayMock = vi.mocked(delay)
+
+const fetchMock = vi.fn()
+
+const session: PairingSession = {
+  device_code: 'device',
+  user_code: 'ABCD-EFGH',
+  verification_uri: 'https://kubb.studio/pair',
+  verification_uri_complete: 'https://kubb.studio/pair?user_code=ABCD-EFGH',
+  expires_in: 60,
+  interval: 1,
+}
+
+const createMockResponse = (data: unknown, status = 200) =>
+  new Response(data === undefined ? null : JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json' } })
+
+beforeEach(() => {
+  fetchMock.mockReset()
+  vi.useFakeTimers()
+  vi.stubGlobal('fetch', fetchMock)
+})
+
+afterEach(() => {
+  vi.useRealTimers()
+})
+
+describe('pollForPairingToken', () => {
+  it('returns the token once Studio approves', async () => {
+    const result = {
+      token: 'runner-token',
+      runner: { id: '1', slug: 'brave-otter', name: 'demo' },
+    }
+    fetchMock.mockResolvedValueOnce(createMockResponse({ error: 'authorization_pending' }, 400)).mockResolvedValueOnce(createMockResponse(result))
+
+    const promise = pollForPairingToken({ studioUrl: 'https://studio.test', session })
+    await vi.runAllTimersAsync()
+
+    await expect(promise).resolves.toEqual(result)
+  })
+
+  it('throws the empty pairing response error on an approval with a runner without a slug', async () => {
+    fetchMock.mockResolvedValueOnce(createMockResponse({ token: 'runner-token', runner: { id: '1', name: 'demo' } }))
+
+    const promise = pollForPairingToken({ studioUrl: 'https://studio.test', session })
+    promise.catch(() => {})
+    await vi.runAllTimersAsync()
+
+    await expect(promise).rejects.toThrow('Kubb Studio returned an empty pairing response, pair again')
+  })
+
+  it("surfaces Studio's error_description on access_denied", async () => {
+    fetchMock.mockResolvedValueOnce(createMockResponse({ error: 'access_denied', error_description: 'runner limit reached' }, 403))
+
+    const promise = pollForPairingToken({ studioUrl: 'https://studio.test', session })
+    promise.catch(() => {})
+    await vi.runAllTimersAsync()
+
+    await expect(promise).rejects.toThrow('runner limit reached.')
+    await expect(promise).rejects.toBeInstanceOf(PairingDeniedError)
+    await expect(promise).rejects.toMatchObject({ diagnostic: { code: 'KUBB_STUDIO_REFUSED', severity: 'error' } })
+  })
+
+  it('keeps the default message when Studio sends a blank error_description', async () => {
+    fetchMock.mockResolvedValueOnce(createMockResponse({ error: 'expired_token', error_description: '  ' }, 400))
+
+    const promise = pollForPairingToken({ studioUrl: 'https://studio.test', session })
+    promise.catch(() => {})
+    await vi.runAllTimersAsync()
+
+    await expect(promise).rejects.toThrow('The pairing code expired before anyone approved it.')
+    await expect(promise).rejects.toMatchObject({ diagnostic: { code: 'KUBB_STUDIO_REFUSED' } })
+  })
+
+  it('throws PairingExpiredError on invalid_grant', async () => {
+    fetchMock.mockResolvedValueOnce(createMockResponse({ error: 'invalid_grant' }, 400))
+
+    const promise = pollForPairingToken({ studioUrl: 'https://studio.test', session })
+    promise.catch(() => {})
+    await vi.runAllTimersAsync()
+
+    await expect(promise).rejects.toBeInstanceOf(PairingExpiredError)
+    // A stable code, so the CLI does not report an expired code as an unknown Kubb bug.
+    await expect(promise).rejects.toMatchObject({ diagnostic: { code: 'KUBB_STUDIO_REFUSED', severity: 'error' } })
+  })
+
+  it.each([
+    ['Studio is briefly unreachable', new Error('socket hang up'), 'socket hang up'],
+    [
+      'a proxy answers a deploy with a 5xx page instead of JSON',
+      new Response('<html>Bad Gateway</html>', { status: 502 }),
+      'Kubb Studio answered with status 502',
+    ],
+  ])('keeps polling when %s, and reports the miss through onRetry', async (_case, first, message) => {
+    const onRetry = vi.fn()
+    const result = { token: 'runner-token', runner: { id: '1', slug: 'brave-otter', name: 'demo' } }
+    fetchMock
+      .mockImplementationOnce(() => (first instanceof Error ? Promise.reject(first) : Promise.resolve(first)))
+      .mockResolvedValueOnce(createMockResponse(result))
+
+    const promise = pollForPairingToken({ studioUrl: 'https://studio.test', session, onRetry })
+    await vi.runAllTimersAsync()
+
+    await expect(promise).resolves.toEqual(result)
+    expect(onRetry).toHaveBeenCalledWith(expect.objectContaining({ message: expect.stringContaining(message) }))
+  })
+
+  it('rejects with PairingCanceledError when the signal aborts during the wait between polls', async () => {
+    const controller = new AbortController()
+    delayMock.mockImplementationOnce(() => {
+      controller.abort()
+      return Promise.reject(new Error('The operation was aborted'))
+    })
+
+    const promise = pollForPairingToken({ studioUrl: 'https://studio.test', session, signal: controller.signal })
+    promise.catch(() => {})
+    await vi.runAllTimersAsync()
+
+    await expect(promise).rejects.toBeInstanceOf(PairingCanceledError)
+  })
+})
+
+describe('startPairing', () => {
+  it.each([
+    ['local', { client_id: 'kubb-cli' }],
+    ['user', { client_id: 'kubb-runner', runner_kind: 'user' }],
+  ] as const)('sends the client id, the runner kind and the hashed machine id for a %s machine', async (type, client) => {
+    fetchMock.mockResolvedValueOnce(createMockResponse(session))
+
+    await startPairing({ studioUrl: 'https://studio.test', type, name: 'my-project', hostname: 'my-host', machineId: 'secret' })
+
+    expect(String(fetchMock.mock.calls[0]![0])).toBe('https://studio.test/api/device/code')
+    expect(JSON.parse(String(fetchMock.mock.calls[0]![1].body))).toStrictEqual({
+      ...client,
+      name: 'my-project',
+      hostname: 'my-host',
+      machine_token: hash('sha256', 'secret'),
+    })
+  })
+
+  it('sends the public half of the runner key, and never the key itself', async () => {
+    fetchMock.mockResolvedValueOnce(createMockResponse(session))
+    const privateKey = generateRunnerKey()
+
+    await startPairing({ studioUrl: 'https://studio.test', type: 'local', name: 'my-project', hostname: 'my-host', machineId: 'secret', privateKey })
+
+    const body = String(fetchMock.mock.calls[0]![1].body)
+    expect(JSON.parse(body)).toMatchObject({ public_key: getRunnerPublicKey(privateKey) })
+    expect(body).not.toContain('PRIVATE KEY')
+  })
+
+  it('rejects a response without a pairing code', async () => {
+    fetchMock.mockResolvedValueOnce(new Response('<html></html>', { status: 200 }))
+
+    await expect(
+      startPairing({ studioUrl: 'https://studio.test', type: 'local', name: 'my-project', hostname: 'my-host', machineId: 'secret' }),
+    ).rejects.toThrow('Kubb Studio returned no pairing code')
+  })
+})
+
+describe('pairRunner', () => {
+  const result = { token: 'runner-token', runner: { id: '1', slug: 'brave-otter', name: 'demo' } }
+  const options = { studioUrl: 'https://studio.test', type: 'user', name: 'kubb-runner on box', hostname: 'box', machineId: 'secret' } as const
+
+  it('asks for a fresh code when one expires, up to maxAttempts', async () => {
+    const onCode = vi.fn()
+    fetchMock
+      .mockResolvedValueOnce(createMockResponse(session))
+      .mockResolvedValueOnce(createMockResponse({ error: 'expired_token' }, 400))
+      .mockResolvedValueOnce(createMockResponse({ ...session, user_code: 'WXYZ-1234' }))
+      .mockResolvedValueOnce(createMockResponse(result))
+
+    const promise = pairRunner({ ...options, onCode, maxAttempts: 2 })
+    await vi.runAllTimersAsync()
+
+    await expect(promise).resolves.toEqual(result)
+    expect(onCode).toHaveBeenNthCalledWith(2, expect.objectContaining({ user_code: 'WXYZ-1234' }), 2)
+  })
+
+  it('never asks for a new code after a denial', async () => {
+    fetchMock.mockResolvedValueOnce(createMockResponse(session)).mockResolvedValueOnce(createMockResponse({ error: 'access_denied' }, 403))
+
+    const promise = pairRunner({ ...options, onCode: vi.fn(), maxAttempts: 5 })
+    promise.catch(() => {})
+    await vi.runAllTimersAsync()
+
+    await expect(promise).rejects.toBeInstanceOf(PairingDeniedError)
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('renewRunnerToken', () => {
+  const options = { studioUrl: 'https://studio.test', token: 'old-token', machineId: 'secret' }
+
+  it('trades the token and the machine secret for a new token with the refresh_token grant', async () => {
+    fetchMock.mockResolvedValueOnce(createMockResponse({ token: 'new-token' }))
+
+    await expect(renewRunnerToken(options)).resolves.toEqual({ token: 'new-token' })
+    const [url, init] = fetchMock.mock.calls[0]!
+    expect(String(url)).toBe('https://studio.test/api/device/token')
+    expect(new Headers(init.headers).get('authorization')).toBeNull()
+    expect(JSON.parse(String(init.body))).toStrictEqual({ grant_type: 'refresh_token', refresh_token: 'old-token', machine_id: 'secret' })
+  })
+
+  it('adds a signature over the time and the token when the runner holds a key', async () => {
+    fetchMock.mockResolvedValueOnce(createMockResponse({ token: 'new-token' }))
+    const privateKey = generateRunnerKey()
+
+    await renewRunnerToken({ ...options, privateKey })
+
+    const body = JSON.parse(String(fetchMock.mock.calls[0]![1].body)) as { signed_at: number; signature: string }
+    expect(body).toStrictEqual({
+      grant_type: 'refresh_token',
+      refresh_token: 'old-token',
+      machine_id: 'secret',
+      signed_at: Date.now(),
+      signature: expect.any(String),
+    })
+    const payload = getTokenRefreshPayload({ token: 'old-token', signedAt: body.signed_at })
+    const publicKey = getRunnerPublicKey(privateKey)
+    expect(verifyRunnerSignature({ publicKey, context: RunnerSignatureContext.TOKEN_REFRESH, payload, signature: body.signature })).toBe(true)
+  })
+
+  it('returns null for a runner kind that does not refresh, so the host keeps its token', async () => {
+    fetchMock.mockResolvedValueOnce(createMockResponse({ error: 'unauthorized_client' }, 400))
+
+    await expect(renewRunnerToken(options)).resolves.toBeNull()
+    expect(fetchMock).toHaveBeenCalledOnce()
+  })
+
+  it('rejects with InvalidRunnerTokenError when Studio refuses the grant', async () => {
+    fetchMock.mockResolvedValueOnce(createMockResponse({ error: 'invalid_grant' }, 400))
+
+    await expect(renewRunnerToken(options)).rejects.toBeInstanceOf(InvalidRunnerTokenError)
+    expect(fetchMock).toHaveBeenCalledOnce()
+  })
+
+  it.each([
+    ['a server error', createMockResponse({}, 500), 'status 500'],
+    ['an answer without a token', createMockResponse({}), 'without a token'],
+  ])('rejects on %s', async (_case, response, message) => {
+    fetchMock.mockResolvedValueOnce(response)
+
+    await expect(renewRunnerToken(options)).rejects.toThrow(message)
+  })
+
+  it('gives up once the timeout passes', async () => {
+    vi.useRealTimers()
+    fetchMock.mockImplementationOnce(
+      (_url, init: RequestInit) => new Promise((_resolve, reject) => init.signal?.addEventListener('abort', () => reject(init.signal?.reason))),
+    )
+
+    await expect(renewRunnerToken({ ...options, timeout: 20 })).rejects.toThrow('did not answer the token refresh within 20 ms')
+  })
+})
+
+describe('renewRunnerToken expires_in', () => {
+  const options = { studioUrl: 'https://studio.test', token: 'old-token', machineId: 'secret' }
+
+  it('resolves the lifetime of an expiring token', async () => {
+    fetchMock.mockResolvedValueOnce(createMockResponse({ token: 'new-token', expires_in: 3600 }))
+
+    await expect(renewRunnerToken(options)).resolves.toStrictEqual({ token: 'new-token', expiresIn: 3600 })
+  })
+
+  it.each([0, 'soon'])('leaves out an expires_in of %j', async (expiresIn) => {
+    fetchMock.mockResolvedValueOnce(createMockResponse({ token: 'new-token', expires_in: expiresIn }))
+
+    await expect(renewRunnerToken(options)).resolves.toEqual({ token: 'new-token' })
+  })
+})
+
+describe('redeemPairingCode', () => {
+  const pairingCode = `kubb_pair_${'a'.repeat(43)}`
+  const privateKey = generateRunnerKey()
+  const options = { studioUrl: 'https://studio.test', pairingCode, name: 'my-project', machineId: 'secret', privateKey }
+  const runner = { id: 'runner-1', slug: 'brave-otter', name: 'my-project' }
+
+  it('sends the code, the hashed machine secret, the name and the raw public key, and resolves the token at once', async () => {
+    fetchMock.mockResolvedValueOnce(createMockResponse({ token: 'runner-token', expires_in: 3600, runner }))
+
+    await expect(redeemPairingCode(options)).resolves.toStrictEqual({ token: 'runner-token', expiresIn: 3600, runner })
+    expect(fetchMock).toHaveBeenCalledOnce()
+    const [url, init] = fetchMock.mock.calls[0]!
+    expect(String(url)).toBe('https://studio.test/api/device/token')
+    expect(init.method).toBe('POST')
+    expect(init.redirect).toBe('error')
+    const body = JSON.parse(String(init.body)) as { public_key: string }
+    expect(body).toStrictEqual({
+      pairing_code: pairingCode,
+      machine_token: hash('sha256', 'secret'),
+      name: 'my-project',
+      public_key: getRunnerPublicKey(privateKey),
+    })
+    expect(body.public_key).toMatch(/^[A-Za-z0-9_-]{43}$/)
+  })
+
+  it('resolves the organization Studio names', async () => {
+    fetchMock.mockResolvedValueOnce(createMockResponse({ token: 'runner-token', expires_in: 3600, runner, organization: { slug: 'kubb-labs' } }))
+
+    await expect(redeemPairingCode(options)).resolves.toStrictEqual({
+      token: 'runner-token',
+      expiresIn: 3600,
+      runner,
+      organization: { slug: 'kubb-labs' },
+    })
+  })
+
+  it.each([
+    ['invalid_grant', 400, undefined, 'unknown, already used, or its connection was revoked', 'Ask the MCP client for a new code.'],
+    [
+      'access_denied',
+      403,
+      'The Free plan allows 5 MCP runners.',
+      'The Free plan allows 5 MCP runners.',
+      'Remove an MCP runner in Studio, or upgrade the plan.',
+    ],
+  ])('throws PairingCodeError on %s (%i, %j) and does not send the code again', async (error, status, description, message, help) => {
+    fetchMock.mockResolvedValue(createMockResponse({ error, error_description: description }, status))
+
+    const promise = redeemPairingCode(options)
+
+    await expect(promise).rejects.toBeInstanceOf(PairingCodeError)
+    await expect(promise).rejects.toMatchObject({ code: error })
+    await expect(promise).rejects.toThrow(message)
+    await expect(promise).rejects.toMatchObject({ diagnostic: { code: 'KUBB_STUDIO_REFUSED', help } })
+    expect(fetchMock).toHaveBeenCalledOnce()
+  })
+
+  it.each([
+    ['a server error', createMockResponse({}, 502), 'status 502'],
+    ['an answer without a token', createMockResponse({ runner }), 'status 200'],
+    ['an answer without expires_in', createMockResponse({ token: 'runner-token', runner }), 'status 200'],
+  ])('rejects on %s without retrying', async (_case, response, message) => {
+    fetchMock.mockResolvedValue(response)
+
+    await expect(redeemPairingCode(options)).rejects.toThrow(message)
+    expect(fetchMock).toHaveBeenCalledOnce()
+  })
+
+  it('keeps the code out of an error_description that echoes it', async () => {
+    fetchMock.mockResolvedValueOnce(createMockResponse({ error: 'invalid_grant', error_description: `Unknown code ${pairingCode}` }, 400))
+    fetchMock.mockResolvedValueOnce(createMockResponse({ error: 'server_error', error_description: `Could not redeem ${pairingCode}` }, 500))
+
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const error = (await redeemPairingCode(options).catch((error: unknown) => error)) as Error
+      expect(error.message).toContain('[redacted]')
+      expect(error.message).not.toContain(pairingCode)
+    }
+  })
+
+  it('keeps the code out of the error when Studio cannot be reached', async () => {
+    fetchMock.mockRejectedValue(new TypeError(`fetch failed for ${pairingCode}`))
+
+    const error = (await redeemPairingCode(options).catch((error: unknown) => error)) as Error
+
+    expect(error.message).toContain('Could not reach Kubb Studio')
+    expect(error.message).not.toContain(pairingCode)
+    expect(fetchMock).toHaveBeenCalledOnce()
+  })
+
+  it('rejects with PairingCanceledError when the signal aborts', async () => {
+    const controller = new AbortController()
+    fetchMock.mockImplementationOnce(async () => {
+      controller.abort()
+      throw new DOMException('aborted', 'AbortError')
+    })
+
+    await expect(redeemPairingCode({ ...options, signal: controller.signal })).rejects.toBeInstanceOf(PairingCanceledError)
+  })
+})
+
+describe('redirects', () => {
+  it('refuses a redirect on the pairing requests and the token refresh, which carry secrets', async () => {
+    fetchMock
+      .mockResolvedValueOnce(createMockResponse(session))
+      .mockResolvedValueOnce(createMockResponse({ token: 'runner-token', runner: { id: '1', slug: 'brave-otter', name: 'demo' } }))
+      .mockResolvedValueOnce(createMockResponse({ token: 'new-token' }))
+
+    await startPairing({ studioUrl: 'https://studio.test', type: 'local', name: 'my-project', hostname: 'my-host', machineId: 'secret' })
+    const poll = pollForPairingToken({ studioUrl: 'https://studio.test', session })
+    await vi.runAllTimersAsync()
+    await poll
+    await renewRunnerToken({ studioUrl: 'https://studio.test', token: 'old-token', machineId: 'secret' })
+
+    expect(fetchMock.mock.calls.map(([, init]) => init.redirect)).toStrictEqual(['error', 'error', 'error'])
+  })
+})

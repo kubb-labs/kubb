@@ -5,7 +5,7 @@ import { assertTree, ast, snapshotTree } from '@kubb/kit'
 import { COLLECTION_STYLE, dump, visit } from 'js-yaml'
 import { describe, expect, it } from 'vitest'
 import { adapterOas } from './adapter.ts'
-import type { AdapterOasOptions } from './types.ts'
+import type { AdapterOasOptions } from './adapter-options.ts'
 
 type Fields = Record<string, unknown>
 
