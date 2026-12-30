@@ -232,6 +232,13 @@ export class DiagnosticError extends Error {
   }
 }
 
+// The cause itself, unless the diagnostic adds a message or a help of its own.
+function toUncodedError(diagnostic: ProblemDiagnostic): Error {
+  const { cause, help, message } = diagnostic
+
+  return cause && !help && cause.message === message ? cause : new DiagnosticError(diagnostic)
+}
+
 /**
  * Static helpers for working with {@link Diagnostic}s, plus the run-scoped sink
  * that lets deep code report a diagnostic without threading a callback.
@@ -319,9 +326,7 @@ export class Diagnostics {
       run.emit({ type: eventName.diagnostic, data: toEventData({ diagnostic, position }) }, diagnostic)
       return
     }
-    const { cause, help, message } = diagnostic
-    const bare = cause && !help && cause.message === message
-    const error = thrown ? toError(value) : bare ? cause : new Diagnostics.Error(diagnostic)
+    const error = thrown ? toError(value) : toUncodedError(diagnostic)
     run.emit({ type: eventName.message, data: { level: 'error', message: error.message } }, error)
   }
 

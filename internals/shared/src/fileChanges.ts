@@ -323,18 +323,13 @@ export class FileChangeTracker {
     // This generation can write over the files of the one before it. A failed count is for whoever asks for the totals.
     if (this.#current) await this.#count(this.#current).catch(() => {})
     const outputPath = resolve(config.root, config.output.path)
-    const tracked = this.#enabled && (this.#dryRun || config.output.write !== false)
-    // Output passes rewrite stored files and a dry run compares through the lockfile, so both read the output back.
-    const live =
-      tracked && !this.#dryRun && !hasOutputPasses(config) ? { tally: createChangeTally(), fingerprints: new Map(), processed: new Set<string>() } : undefined
-    const run: TrackedRun = {
-      config,
-      outputPath,
-      paths: new Set(),
-      texts: config.output.write === false ? new Map() : undefined,
-      live,
-      // Read while the plugins generate. `kubb:plugins:done` waits for it, so cleaning cannot erase the baseline first.
-      reading: tracked && !live ? readOutputFiles(outputPath) : undefined,
+    const writes = config.output.write !== false
+    const run: TrackedRun = { config, outputPath, paths: new Set(), texts: writes ? undefined : new Map() }
+    if (this.#enabled && (this.#dryRun || writes)) {
+      // Output passes rewrite stored files and a dry run compares through the lockfile, so both read the output back. That
+      // happens while the plugins generate. `kubb:plugins:done` waits for it, so cleaning cannot erase the baseline first.
+      if (this.#dryRun || hasOutputPasses(config)) run.reading = readOutputFiles(outputPath)
+      else run.live = { tally: createChangeTally(), fingerprints: new Map(), processed: new Set() }
     }
     this.#runs.set(config, run)
     this.#current = run

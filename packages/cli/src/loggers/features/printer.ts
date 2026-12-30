@@ -70,13 +70,18 @@ export class Printer {
   }
 
   async push(event: KubbEvent): Promise<void> {
-    if (event.type === eventName.message && event.data.level === 'warn') this.#warn(event.data)
-    // Unguarded: a failure stays visible even at silent.
-    if (event.type === eventName.message && event.data.level === 'error') this.#fail(getEventSource(event) ?? new Error(event.data.message))
+    if (event.type === eventName.message) this.#message(event)
     const diagnostic = event.type === eventName.diagnostic && getEventSource(event)
     if (diagnostic) await this.#report(diagnostic)
     const command = event.type === eventName.actionDone && getEventSource(event)
     if (command) this.#holdOutput(command)
+  }
+
+  #message(event: KubbEvent & { type: 'kubb:message' }): void {
+    const { level, message } = event.data
+    if (level === 'warn') this.#warn(event.data)
+    // Unguarded: a failure stays visible even at silent.
+    if (level === 'error') this.#fail(getEventSource(event) ?? new Error(message))
   }
 
   // Silent output prints it at once. The rich view shows it under the command's step.
