@@ -52,14 +52,14 @@
     "@kubb/plugin-barrel": "workspace:*",
     "@types/node": "catalog:",
     "jiti": "^2.7.0",
-    "yuku": "^0.30.2"
+    "yuku": "^0.31.0"
   },
   "peerDependencies": {
     "@kubb/adapter-oas": "workspace:*",
     "@kubb/core": "workspace:*",
     "@kubb/plugin-barrel": "workspace:*",
     "jiti": "^2.7.0",
-    "yuku": "^0.30.0"
+    "yuku": "^0.31.0"
   },
   "engines": {
     "node": "^24.11.0 || >=26.0.0"
