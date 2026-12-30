@@ -12,7 +12,13 @@ import {
   type TrackedGeneration,
 } from '@internals/shared'
 import { writer as defaultWriter } from '../ui/log.ts'
-import { createLogger, type Logger } from './features/index.ts'
+import { type CommandOutput, createCommandOutput } from './features/commandOutput.ts'
+import { createLoggerContext, type LoggerContext } from './features/context.ts'
+import { createGeneration, type Generation } from './features/generation.ts'
+import { createPrinter, type Printer } from './features/printer.ts'
+import { createSession, type Session } from './features/session.ts'
+import { createSpinner } from './features/spinner.ts'
+import { createTimelineView, type TimelineView } from './features/timelineView.ts'
 import { locateDiagnostics } from './specFrame.ts'
 import { readVersions } from './versions.ts'
 import type { LoggerWriter } from './types.ts'
@@ -80,12 +86,20 @@ function withChanges({
   }
 }
 
+/**
+ * Draws a run's events with a {@link LoggerWriter}. Each feature handles one concern. The rich writer gets one group
+ * per config and one step per step of the run, worded by the timeline that Kubb Studio shows too. Both get the
+ * summary, the plain one only that.
+ */
 class Summary {
-  readonly #logger: Logger
+  readonly #ctx: LoggerContext
+  readonly #timelineView: TimelineView
+  readonly #commandOutput: CommandOutput
+  readonly #printer: Printer
+  readonly #session: Session
+  readonly #generation: Generation
   readonly #recorder = createResultRecorder()
   readonly #tracker: FileChangeTracker
-  readonly #logLevel: number
-  readonly #audience: 'human' | 'agent'
   // A check writes nothing to the output either.
   readonly #writesNothing: boolean
   readonly #outputCheck: SummaryOptions['outputCheck']
@@ -93,9 +107,14 @@ class Summary {
   readonly #versions: Map<string, Promise<Versions | undefined>> = memo.create()
 
   constructor({ hooks, logLevel, writer = defaultWriter(), dryRun = false, outputCheck, lockfile = true }: SummaryOptions) {
-    this.#logger = createLogger({ writer, logLevel })
-    this.#logLevel = logLevel
-    this.#audience = writer.mode === 'rich' ? 'human' : 'agent'
+    const ctx = createLoggerContext({ writer, logLevel })
+    const spinner = createSpinner(ctx)
+    this.#ctx = ctx
+    this.#timelineView = createTimelineView({ ctx, spinner })
+    this.#commandOutput = createCommandOutput(ctx)
+    this.#printer = createPrinter({ ctx, spinner })
+    this.#session = createSession({ ctx, spinner })
+    this.#generation = createGeneration({ ctx, spinner, timelineView: this.#timelineView, commandOutput: this.#commandOutput, printer: this.#printer })
     this.#writesNothing = dryRun || Boolean(outputCheck)
     this.#outputCheck = outputCheck
     // A check compares the output itself, so the tracker only collects the paths it generated.
@@ -104,23 +123,42 @@ class Summary {
 
   /** Draws one event, and prints the summary of the config that a `kubb:result` ends. */
   async push(event: RunnerEvent): Promise<void> {
-    // A Studio command can install a plugin, so the next run reads the versions again.
-    if (event.type === 'studio:request:end') this.#versions.clear()
-    const result = 'run' in event ? this.#recorder.push(event) : undefined
-    await this.#logger.push({ event, summarize: async () => result && this.#print(result) })
+    if (!('run' in event)) {
+      // A Studio command can install a plugin, so the next run reads the versions again.
+      if (event.type === 'studio:request:end') this.#versions.clear()
+      this.#session.push(event)
+      return
+    }
+    const result = this.#recorder.push(event)
+    // A run of a Studio session is one line, which the session draws.
+    const drawsRun = !this.#ctx.session
+    const ends = event.type === 'kubb:result'
+    if (drawsRun && !ends) this.#timelineView.push(event)
+    if (drawsRun) this.#commandOutput.push(event)
+    await this.#printer.push(event)
+    this.#session.pushRun(event)
+    if (drawsRun) await this.#generation.push(event)
+    if (result) await this.#print(result)
+    // A step that never ended closes with the result, under the summary.
+    if (drawsRun && ends) this.#timelineView.push(event)
   }
 
-  /** Ends what the logger still has open, such as the group of a config that threw or the spinner of a Studio session. */
+  /** Whether a config started and its summary did not print yet. */
+  get open(): boolean {
+    return this.#ctx.groupOpen
+  }
+
+  /** Ends what is still open, such as the group of a config that threw or the spinner of a Studio session. */
   close(): Promise<void> {
-    return this.#logger.close()
+    return this.#generation.close()
   }
 
   async #print({ config, ...recorded }: GenerationResult): Promise<void> {
     const outputCheck = this.#outputCheck
     const generation = this.#tracker.take(config)
-    // The plain summary prints where a problem sits in the spec and the installed versions. The human summary draws its
-    // own code frame through the logger.
-    const locates = this.#audience === 'agent'
+    // The plain summary prints where a problem sits in the spec and the installed versions. The printer draws the code
+    // frame of the human one.
+    const locates = !this.#ctx.human
     const result: GenerationResult = {
       ...recorded,
       // A check reports on the config the user wrote, not on the copy prepared to write nothing.
@@ -132,9 +170,9 @@ class Summary {
     }
     const counted = generation && result.status !== 'failed' ? await this.#countChanges({ config, generation }) : undefined
     printSummary(withChanges({ result, counted }), {
-      logLevel: this.#logLevel as PrintSummaryOptions['logLevel'],
-      render: this.#logger.renderSummary,
-      audience: this.#audience,
+      logLevel: this.#ctx.logLevel as PrintSummaryOptions['logLevel'],
+      render: this.#generation.renderSummary,
+      audience: this.#ctx.human ? 'human' : 'agent',
     })
   }
 

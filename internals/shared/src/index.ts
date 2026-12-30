@@ -50,7 +50,7 @@ export {
 } from './fileChanges.ts'
 export { createEventReader } from './eventReader.ts'
 export { generationFailure, hashOf } from './generation.ts'
-export { createResultRecorder } from './generationResult.ts'
+export { createResultRecorder, toProblem } from './generationResult.ts'
 export { createTimeline } from './timeline.ts'
 export type { Step, StepKey, StepLine, Timeline } from './timeline.ts'
 export { defaultStudioUrl, publicApiUrl, secureUrl } from './studioUrl.ts'

@@ -14,15 +14,13 @@ import {
   getInputKind,
   Kubb,
   LOCKFILE_NAME,
-  type KubbEvent,
   type KubbHooks,
   logLevel as logLevelMap,
-  type Run,
 } from '@kubb/core'
 import { version } from '../../../package.json'
 import { createRunRecorder, trackRun } from '../../telemetry.ts'
 import { pluralize } from '../../ui/text.ts'
-import { installSummary } from '../../loggers/summary.ts'
+import { installSummary, type Summary } from '../../loggers/summary.ts'
 import { logIntro, logOutro, logSpacer, logTip } from '../../ui/intro.ts'
 import { logError, logInfo, logStep, logWarn } from '../../ui/log.ts'
 import { getBanner } from '../../ui/mascot.ts'
@@ -52,20 +50,13 @@ function toRunConfig({ config, input, dryRun }: { config: Config; input?: string
   }
 }
 
-export type EventSink = {
-  /**
-   * Gets each event of the run, one at a time.
-   */
-  push: (event: KubbEvent) => Promise<void>
-  /**
-   * Keeps the stack of an error in the events.
-   */
-  debug?: boolean
-}
-
-export type GenerateOptions = EventSink & {
+export type GenerateOptions = {
   configs: Array<Config>
   hooks: Hookable<KubbHooks>
+  /**
+   * Draws the run. It gets each event, one at a time.
+   */
+  summary: Pick<Summary, 'push' | 'close'>
   force?: boolean
   lockfile?: boolean
   /**
@@ -75,29 +66,31 @@ export type GenerateOptions = EventSink & {
   track?: boolean
 }
 
-// Sends what happened outside a build, such as a config that did not load, as a run of its own.
-async function sendOutsideBuild({ push, debug, send }: EventSink & { send: (run: Run) => unknown }): Promise<void> {
-  const run = createRun({ debug })
-  await send(run)
+// Shows what happened outside a build, such as a config that did not load. A config that threw is still open and holds
+// it back, so closing prints it.
+async function reportOutsideBuild({ summary, value }: Pick<GenerateOptions, 'summary'> & { value: unknown }): Promise<void> {
+  const run = createRun()
+  Diagnostics.emit(run, value)
   run.close()
-  for await (const event of run.events) await push(event)
+  for await (const event of run.events) await summary.push(event)
+  await summary.close()
 }
 
 /**
  * Generates the configs and returns whether every build succeeded. Sends one telemetry event for the whole run,
  * with the plugins and files of every config that started and the diagnostics of every config. Its status is `failed` when any config failed.
  */
-export async function generate({ configs, hooks, push, debug, force, lockfile, track = true }: GenerateOptions): Promise<boolean> {
+export async function generate({ configs, hooks, summary, force, lockfile, track = true }: GenerateOptions): Promise<boolean> {
   const hrStart = process.hrtime()
   const recorder = createRunRecorder()
   const diagnostics: Array<Diagnostic> = []
   let succeeded = true
-  const run = createRun({ debug })
+  const run = createRun()
   const reader = createEventReader({
     events: run.events,
     handle: async (event) => {
       recorder.push(event)
-      await push(event)
+      await summary.push(event)
     },
   })
   try {
@@ -108,13 +101,18 @@ export async function generate({ configs, hooks, push, debug, force, lockfile, t
       // The next config can write over the files this one is compared with, so its summary comes first.
       await reader.caughtUp()
     }
+  } catch (error) {
+    succeeded = false
+    diagnostics.push(Diagnostics.from(error))
+    throw error
   } finally {
     run.close()
-    await reader.done
     // Not awaited: a detached process sends the request, so it never delays the summary or the exit.
     if (track && configs.length) {
       void trackRun({ command: 'generate', hrStart })({ ...recorder.recorded, diagnostics, status: succeeded ? 'success' : 'failed' })
     }
+    // Last, since a summary that could not be drawn rejects it again.
+    await reader.done
   }
   return succeeded
 }
@@ -148,9 +146,9 @@ function withTimeout<T>({ promise, ms }: { promise: Promise<T>; ms: number }): P
   return Promise.race([promise, timeout]).finally(() => timer.abort())
 }
 
-async function checkForUpdate({ push, latestVersion }: Pick<EventSink, 'push'> & { latestVersion: string | undefined }): Promise<void> {
+async function checkForUpdate({ summary, latestVersion }: Pick<GenerateOptions, 'summary'> & { latestVersion: string | undefined }): Promise<void> {
   if (latestVersion && isOutdated({ installed: version, latest: latestVersion })) {
-    await sendOutsideBuild({ push, send: (run) => Diagnostics.emit(run, Diagnostics.update({ currentVersion: version, latestVersion })) })
+    await reportOutsideBuild({ summary, value: Diagnostics.update({ currentVersion: version, latestVersion }) })
   }
 }
 
@@ -162,8 +160,7 @@ async function checkForUpdate({ push, latestVersion }: Pick<EventSink, 'push'> &
 async function watch({
   configs,
   hooks,
-  push,
-  debug,
+  summary,
   quiet,
   plain,
   silent,
@@ -174,7 +171,7 @@ async function watch({
   const watchPaths = [...new Set(configs.flatMap(({ input }) => (typeof input === 'string' && getInputKind(input) === 'file' ? [input] : [])))]
   if (!watchPaths.length) {
     if (announces) logWarn('Watch mode only follows a local `input` file, so the configs are generated once.')
-    return generate({ configs, hooks, push, debug, lockfile })
+    return generate({ configs, hooks, summary, lockfile })
   }
   nameProcess()
 
@@ -187,7 +184,7 @@ async function watch({
   const build = async () => {
     const hrStart = process.hrtime()
     // Every config builds again, since an edited spec can change what the configs share.
-    const succeeded = await generate({ configs, hooks, push, debug, lockfile, track: !tracked })
+    const succeeded = await generate({ configs, hooks, summary, lockfile, track: !tracked })
     tracked = true
     if (!first && !quiet) logStep(`Rebuilt in ${formatMs(getElapsedMs(hrStart))}`)
 
@@ -211,7 +208,7 @@ async function watch({
         pending = false
         return build()
       })
-      .catch((error) => reportCrash({ error, push, debug }))
+      .catch((error) => reportOutsideBuild({ summary, value: error }))
     return queue
   }
   const { promise: ended, resolve: end } = Promise.withResolvers<number>()
@@ -304,8 +301,7 @@ async function isUpToDate(configs: ReadonlyArray<Config>): Promise<boolean> {
 async function generateOrSkip({
   configs,
   hooks,
-  push,
-  debug,
+  summary,
   quiet,
   force,
   lockfile,
@@ -320,28 +316,22 @@ async function generateOrSkip({
     return true
   }
 
-  return watchMode ? watch({ configs, hooks, push, debug, quiet, plain, silent, lockfile }) : generate({ configs, hooks, push, debug, force, lockfile })
-}
-
-/** Reports an error that ended the run. */
-function reportCrash({ error, push, debug }: EventSink & { error: unknown }): Promise<void> {
-  return sendOutsideBuild({ push, debug, send: (run) => Diagnostics.emit(run, error) })
+  return watchMode ? watch({ configs, hooks, summary, quiet, plain, silent, lockfile }) : generate({ configs, hooks, summary, force, lockfile })
 }
 
 /**
- * Loads the configs after printing the banner. A failure is reported through `push`, and the result is `undefined`.
+ * Loads the configs after printing the banner. A failure is shown through `summary`, and the result is `undefined`.
  */
 async function loadGenerationConfigs({
   configPath,
   input,
   watchMode,
   logLevelKey,
-  push,
-  debug,
+  summary,
   quiet,
   plain,
   silent,
-}: EventSink & {
+}: Pick<GenerateOptions, 'summary'> & {
   configPath?: string
   input?: string
   watchMode: boolean
@@ -368,7 +358,7 @@ async function loadGenerationConfigs({
     void trackRun({ command: 'generate', hrStart })({ status: 'failed', diagnostics: [Diagnostics.from(error)] })
     if (plain && !silent) console.log('✗ kubb generate failed · the config did not load')
     // A diagnostic thrown while the config file runs, such as invalid extension options, sits in the cause chain.
-    await reportCrash({ error, push, debug })
+    await reportOutsideBuild({ summary, value: error })
     if (!quiet) logOutro(styleText('red', '✗ Configuration failed'))
     return undefined
   }
@@ -412,15 +402,13 @@ export async function run({
   const updateCheck = new AbortController()
   const latestVersion = getLatestVersion(updateCheck.signal)
   const logLevel = logLevelMap[logLevelKey as keyof typeof logLevelMap] ?? logLevelMap.info
-  const debug = logLevel >= logLevelMap.verbose
   const hooks = new Hookable<KubbHooks>()
 
   const summary = installSummary({ hooks, logLevel, dryRun, outputCheck, lockfile })
-  const push = (event: KubbEvent) => summary.push(event)
 
   const { plain, silent, quiet } = outputMode({ logLevel })
 
-  const configs = await loadGenerationConfigs({ configPath, input, watchMode, logLevelKey, push, debug, quiet, plain, silent })
+  const configs = await loadGenerationConfigs({ configPath, input, watchMode, logLevelKey, summary, quiet, plain, silent })
   if (!configs) {
     updateCheck.abort()
     process.exitCode = failureExitCode
@@ -433,11 +421,11 @@ export async function run({
   try {
     const runConfigs = toRunConfigs({ configs, input, dryRun, outputCheck })
     const canSkip = ![force, watchMode, dryRun, outputCheck, !lockfile].some(Boolean)
-    const succeeded = await generateOrSkip({ configs: runConfigs, hooks, push, debug, quiet, force, lockfile, watchMode, canSkip, plain, silent })
+    const succeeded = await generateOrSkip({ configs: runConfigs, hooks, summary, quiet, force, lockfile, watchMode, canSkip, plain, silent })
 
     // Aborting settles a request in flight at once; the timeout covers a cache read or write on a stalled disk.
     updateCheck.abort()
-    await checkForUpdate({ push, latestVersion: await withTimeout({ promise: latestVersion, ms: UPDATE_WAIT_MS }) })
+    await checkForUpdate({ summary, latestVersion: await withTimeout({ promise: latestVersion, ms: UPDATE_WAIT_MS }) })
 
     await summary.close()
     ended = true
@@ -450,9 +438,9 @@ export async function run({
     }
   } catch (error) {
     updateCheck.abort()
-    // Plain output leads with the verdict, so it comes before the problem rows.
-    if (plain && !silent && !ended) console.log('✗ kubb generate failed')
-    await reportCrash({ error, push, debug })
+    // Plain output leads with the verdict, so it comes before the problem rows. A config that is still open prints its own.
+    if (plain && !silent && !ended && !summary.open) console.log('✗ kubb generate failed')
+    await reportOutsideBuild({ summary, value: error })
     process.exitCode = failureExitCode
   }
 }

@@ -2,10 +2,20 @@ import { spawn } from 'node:child_process'
 import { EventEmitter } from 'node:events'
 import process from 'node:process'
 import { runInNewContext } from 'node:vm'
-import { Diagnostics } from '@kubb/core'
+import { type Config, createRun, Diagnostics } from '@kubb/core'
 import { getAgentProfile } from 'gunshi/agent'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { buildOtlpPayload, getPackageManager, isDisabled, SENDER_SCRIPT, sendTelemetry, toOptionShape, toPointerShape, trackRun } from './telemetry.ts'
+import {
+  buildOtlpPayload,
+  createRunRecorder,
+  getPackageManager,
+  isDisabled,
+  SENDER_SCRIPT,
+  sendTelemetry,
+  toOptionShape,
+  toPointerShape,
+  trackRun,
+} from './telemetry.ts'
 import type { OtlpPayloadOptions } from './telemetry.ts'
 import { readTelemetrySettings } from './utils/telemetrySettings.ts'
 
@@ -49,6 +59,40 @@ describe('isDisabled', () => {
     vi.stubEnv('KUBB_DISABLE_TELEMETRY', '')
 
     expect(isDisabled()).toBe(false)
+  })
+})
+
+describe('createRunRecorder', () => {
+  it('adds up the plugins, nodes, files, and output commands of every config', async () => {
+    const run = createRun()
+    const recorder = createRunRecorder()
+    const config = { root: '/project', plugins: [{ meta: { name: 'plugin-ts' }, options: { enumType: 'asConst' } }] } as unknown as Config
+    for (const step of ['format', 'commands']) {
+      run.emit({ type: 'kubb:start', data: { command: 'generate' } }, config)
+      run.emit({ type: 'kubb:step:end', data: { step: 'parse', nodeCounts: { schemas: 2, operations: 3 } } })
+      run.emit({ type: 'kubb:action:end', data: { kind: 'plugin', step: 'plugins', name: 'plugin-ts', success: true } })
+      run.emit({ type: 'kubb:step:start', data: { step } })
+      run.emit({ type: 'kubb:action:start', data: { kind: 'command', command: 'oxfmt' } })
+      run.emit({
+        type: 'kubb:action:end',
+        data: { kind: 'command', command: 'oxfmt', success: step === 'format', exitCode: step === 'format' ? undefined : 1 },
+      })
+      run.emit({ type: 'kubb:result', data: { duration: 1, status: 'success', fileCount: 4 } })
+    }
+    run.close()
+    for await (const event of run.events) recorder.push(event)
+
+    const plugin = { name: 'plugin-ts', options: { enumType: 'asConst' } }
+    const duration = expect.any(Number)
+    expect(recorder.recorded).toStrictEqual({
+      plugins: [plugin, plugin],
+      filesCreated: 8,
+      nodeCounts: { schemas: 4, operations: 6 },
+      steps: [
+        { name: 'format', tool: 'oxfmt', duration, success: true, exitCode: 0 },
+        { name: 'post_generate', tool: 'oxfmt', duration, success: false, exitCode: 1 },
+      ],
+    })
   })
 })
 

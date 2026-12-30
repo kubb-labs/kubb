@@ -12,6 +12,7 @@ import * as telemetry from '../../telemetry.ts'
 import * as log from '../../ui/log.ts'
 import * as mascot from '../../ui/mascot.ts'
 import * as env from '../../utils/env.ts'
+import * as outputCheck from './outputCheck.ts'
 import { generate, run } from './run.ts'
 import * as utils from './utils.ts'
 
@@ -438,10 +439,22 @@ describe('generate', () => {
     const report = vi.fn(async (_result: telemetry.RunResult) => {})
     using trackRun = vi.spyOn(telemetry, 'trackRun').mockReturnValue(report)
 
-    expect(await generate({ configs: configs(), hooks: new Hookable<KubbHooks>(), push: async () => {} })).toBe(false)
+    expect(await generate({ configs: configs(), hooks: new Hookable<KubbHooks>(), summary: { push: async () => {}, close: async () => {} } })).toBe(false)
     expect(trackRun).toHaveBeenCalledTimes(1)
     expect(report).toHaveBeenCalledWith(expect.objectContaining({ status: 'failed' }))
     expect(sentCodes(report).filter((code) => code === Diagnostics.code.invalidConfig)).toHaveLength(failures)
+  })
+
+  it('sends one failed telemetry event when the summary cannot be drawn', async () => {
+    const report = vi.fn(async (_result: telemetry.RunResult) => {})
+    using _trackRun = vi.spyOn(telemetry, 'trackRun').mockReturnValue(report)
+    const push = async () => {
+      throw new Error('Cannot draw')
+    }
+
+    await expect(generate({ configs: [config()], hooks: new Hookable<KubbHooks>(), summary: { push, close: async () => {} } })).rejects.toThrow('Cannot draw')
+    expect(report).toHaveBeenCalledTimes(1)
+    expect(report).toHaveBeenCalledWith(expect.objectContaining({ status: 'failed', diagnostics: [expect.objectContaining({ message: 'Cannot draw' })] }))
   })
 })
 
@@ -599,6 +612,22 @@ describe('check', () => {
     expect(lines.some((line) => line.includes('added     src/gen/types/index.ts  +1 −0'))).toBe(true)
     expect(lines.at(-1)).toBe('exit 1')
     expect(snapshot()).toStrictEqual(before)
+  })
+
+  it.each([
+    [true, '✗ Generation failed'],
+    [false, '✗ kubb generate failed'],
+  ])('prints why the check itself failed, under one failed headline (rich: %s)', async (rich, headline) => {
+    const { config } = await generated()
+    const check = outputCheck.createOutputCheck()
+    using _compare = vi.spyOn(check, 'compare').mockRejectedValue(new Error('Cannot read the output folder'))
+    using _create = vi.spyOn(outputCheck, 'createOutputCheck').mockReturnValue(check)
+
+    const lines = await bootstrap({ configs: [config], check: true, rich })
+
+    expect(lines.filter((line) => line.includes(headline))).toHaveLength(1)
+    expect(lines.filter((line) => line.includes('Cannot read the output folder'))).toHaveLength(1)
+    expect(lines.at(-1)).toBe('exit 2')
   })
 
   it('lists a file only on disk as deleted when output.clean is on, and ignores it otherwise', async () => {
