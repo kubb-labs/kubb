@@ -114,19 +114,17 @@ npx kubb generate
 ```typescript [src/plugin.test.ts]
 import { expect, it } from 'vitest'
 import { createKubb } from 'kubb'
-import { memoryStorage } from 'kubb/kit'
 import { pluginExample } from './plugin'
 
 it('emits an operation comment', async () => {
-  const { files, storage } = await createKubb({
+  const { files } = await createKubb({
     input: './petStore.yaml',
-    output: { path: './gen' },
-    storage: memoryStorage(),
+    output: { path: './gen', write: false },
     plugins: [pluginExample()],
-  }).build()
+  }).generate({ throwOnError: true })
 
   const file = files.find((file) => file.baseName === 'listPets.ts')
-  expect(await storage.readItem(file!.path)).toContain('/pets')
+  expect(file?.text).toContain('/pets')
 })
 ```
 

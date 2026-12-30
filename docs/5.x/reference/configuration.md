@@ -87,6 +87,7 @@ export default defineConfig([
 | ------------------------------- | ---------------------------------------------------------------------- | ---- |
 | `input`, `output.path`          | None. Required (`input` only with an adapter).                         |      |
 | `output.clean`, `output.barrel` | `false`                                                                |      |
+| `output.write`                  | `true`                                                                 | Yes  |
 | `output.format`, `output.lint`  | `false`                                                                | Yes  |
 | `output.defaultBanner`          | `'simple'`                                                             | Yes  |
 | `output.extension`              | `{ '.ts': '' }`                                                        | Yes  |
@@ -143,6 +144,23 @@ Empties `output.path`, and the [`shared`](#shared) directory when set, before ge
 
 > [!WARNING]
 > Use `clean: true` only on a generated-code folder. Kubb stops with [`KUBB_CLEAN_ROOT`](/docs/5.x/reference/diagnostics#kubb-clean-root) when `output.path` is the project root or a parent of it.
+:::
+
+#### `output.write`
+
+:::field{type="boolean"}
+Writes the generated files to disk. Default: `true`. Needs Kubb 5.45.3 or later.
+
+With `false`, Kubb writes nothing to the project: it skips `output.clean` and [`kubb-lock.json`](/docs/5.x/reference/commands/generate#kubb-lock). It also skips `output.format`, `output.lint`, and `output.postGenerate` when set, and reports [`KUBB_OUTPUT_PASSES_SKIPPED`](/docs/5.x/reference/diagnostics#kubb-output-passes-skipped). Each file in the result of [`generate()`](/docs/5.x/reference/kit/engine#createkubb) then holds its printed source as `text`. It wins over [`storage`](#storage).
+
+```typescript
+import { createKubb } from 'kubb'
+import { pluginTs } from '@kubb/plugin-ts'
+
+const { files } = await createKubb({ input: './petStore.yaml', output: { path: './gen', write: false }, plugins: [pluginTs()] }).generate()
+
+const text = files.find((file) => file.baseName === 'Pet.ts')?.text
+```
 :::
 
 #### `output.format`
@@ -241,6 +259,9 @@ Turns the input into Kubb's AST. For options, such as `adapterOas({ validate: tr
 
 :::field{type="Storage"}
 Where generated files go, such as `memoryStorage()` from `kubb/kit`. See [Storage](/docs/5.x/introduction/architecture#storage) for a custom backend. Default: `fsStorage()`, which writes to disk.
+
+> [!WARNING]
+> Deprecated, and removed in Kubb v6. Replace `memoryStorage()` with [`output.write: false`](#outputwrite). See [Deprecations](/docs/5.x/reference/deprecations#ready-for-v6).
 :::
 
 ### `root`

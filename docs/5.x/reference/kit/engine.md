@@ -29,33 +29,35 @@ function createKubb(userConfig: UserConfig, options?: KubbOptions): Kubb
 
 ```typescript [build.ts]
 import { createKubb } from 'kubb'
-import { Diagnostics } from 'kubb/kit'
 import { pluginTs } from '@kubb/plugin-ts'
 
 const kubb = createKubb({ input: './petStore.yaml', output: { path: './gen' }, plugins: [pluginTs()] })
-const { files, diagnostics } = await kubb.safeBuild()
+const { success, files } = await kubb.generate({ throwOnError: false })
 
-if (Diagnostics.hasError(diagnostics)) process.exit(1)
+if (!success) process.exit(1)
 ```
 
 > [!WARNING]
-> `safeBuild()` does not throw when the pipeline fails, so check `Diagnostics.hasError` before using the files. Setup can still reject, such as when a plugin's `dependencies` callback throws or the signal aborts, so wrap it in `try`/`catch`.
+> `generate()` returns a failed run with `success: false`, so check it before using the files. With `throwOnError: true` it throws an `AggregateError` with one `Diagnostics.Error` per error instead. Kubb v6 throws by default, so pass `throwOnError` when the code has to behave the same on both.
 
 `createKubb` from `@kubb/core` skips the `defineConfig` defaults, including the adapter, so only it runs without one, in plugin-only mode. A config with an adapter without `input` stops with [`KUBB_INPUT_REQUIRED`](/docs/5.x/reference/diagnostics#kubb-input-required).
 
 ### `Kubb` instance members
 
-| Member                          | Type                                       | Description                                                                                                                                                                               |
-| ------------------------------- | ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `.safeBuild()`                  | `() => Promise<BuildOutput>`               | Runs the pipeline, collecting problems in `diagnostics`.                                                                                                                                  |
-| `.build()`                      | `() => Promise<BuildOutput>`               | Runs `safeBuild()`, then throws an `AggregateError` of every error diagnostic.                                                                                                            |
-| `.generate()`                   | `(options?) => Promise<GenerateResult>`    | Runs the `kubb:generation:*` and `kubb:setup:*` hooks, `safeBuild()`, and the output passes. Returns `{ success, files, diagnostics, input, document }` without throwing on build errors. |
-| `.setup()`                      | `(options?) => Promise<void>`              | Sets up the driver and storage when a build method needs it. `{ lockfile: false }` skips `kubb-lock.json`.                                                                                |
-| `.dispose()`                    | `() => void`                               | Releases the driver, like `using kubb = createKubb(config)`.                                                                                                                              |
-| `.hooks`, `.config`, `.storage` | `Hookable<KubbHooks>`, `Config`, `Storage` | Read-only. The hook emitter (call `.hook(name, handler)` before a build), the resolved config, and the [storage](/docs/5.x/reference/kit/storage) backend, keyed by absolute path.        |
-| `.driver`                       | driver handle                              | The plugin driver from `setup()` to build end. Throws outside it.                                                                                                                         |
+| Member              | Type                                    | Description                                                                                                                                                   |
+| ------------------- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `.generate()`       | `(options?) => Promise<GenerateResult>` | Runs the `kubb:generation:*` and `kubb:setup:*` hooks, the build, and the output passes. Returns `{ success, files, diagnostics, input, document, sources }`. |
+| `.dispose()`        | `() => void`                            | Releases the driver, like `using kubb = createKubb(config)`.                                                                                                  |
+| `.hooks`, `.config` | `Hookable<KubbHooks>`, `Config`         | Read-only. The hook emitter (call `.hook(name, handler)` before a build) and the resolved config.                                                             |
+| `.safeBuild()`      | `() => Promise<BuildOutput>`            | Deprecated. Runs the pipeline, collecting problems in `diagnostics`.                                                                                          |
+| `.build()`          | `() => Promise<BuildOutput>`            | Deprecated. Runs `safeBuild()`, then throws an `AggregateError` of every error diagnostic.                                                                    |
+| `.setup()`          | `(options?) => Promise<void>`           | Deprecated. Sets up the driver and storage when a build method needs it. `{ lockfile: false }` skips `kubb-lock.json`.                                        |
+| `.storage`          | `Storage`                               | Deprecated. The [storage](/docs/5.x/reference/kit/storage) backend, keyed by absolute path.                                                                   |
+| `.driver`           | driver handle                           | Deprecated. The plugin driver from `setup()` to build end. Throws outside it.                                                                                 |
 
-`.generate()` options: `processOutput` replaces the output passes, `force` runs `output.format` and `output.lint` even when no file changed, and `lockfile: false` skips `kubb-lock.json`. `.setup()` and `.generate()` run `assertValidConfig(config)` from `kubb/kit`, which throws [`KUBB_INVALID_CONFIG`](/docs/5.x/reference/diagnostics#kubb-invalid-config) for a config without `output.path` or with an unknown `output.format` or `output.lint` tool.
+[Deprecations](/docs/5.x/reference/deprecations#ready-for-v6) has the replacement for each deprecated member.
+
+`.generate()` options: `throwOnError: true` throws for a failed run, `processOutput` replaces the output passes, `force` runs `output.format` and `output.lint` even when no file changed, and `lockfile: false` skips `kubb-lock.json`. With [`output.write: false`](/docs/5.x/reference/configuration#outputwrite), each file in `files` has its printed source as `text`. `.generate()` runs `assertValidConfig(config)` from `kubb/kit`, which throws [`KUBB_INVALID_CONFIG`](/docs/5.x/reference/diagnostics#kubb-invalid-config) for a config without `output.path` or with an unknown `output.format` or `output.lint` tool.
 
 ### `Kubb.generate(configs)` {#kubb-generate}
 
@@ -64,6 +66,8 @@ The static `Kubb.generate` from `@kubb/core` runs `.generate()` for every config
 It builds and holds one config at a time and yields each `GenerateResult` with its `kubb` instance, for `for await`. A failing config has `success: false` and `error`, what it threw outside its diagnostics, and the others still run. Only an aborted `signal` rejects. Configs with the same [`shared`](/docs/5.x/reference/configuration#shared) path are compared first, and each build writes its shared schemas there. `{ only: index }` builds one config, still compared with the others, and never empties the shared directory.
 
 ### `BuildOutput` fields {#buildoutput-fields}
+
+The deprecated `.build()` and `.safeBuild()` return a `BuildOutput`:
 
 | Field              | Type                         | Description                                                                             |
 | ------------------ | ---------------------------- | --------------------------------------------------------------------------------------- |
