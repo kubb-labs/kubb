@@ -652,16 +652,17 @@ async function keepConnected({ options, events, openRpc }: ConnectionOptions): P
   while (!signal?.aborted) {
     const { code, reason, connected } = await runSession({ options: resolved, events, openRpc, url, instanceId })
     if (signal?.aborted) return
-    events.emit(eventName.studioDisconnected, { code, reason })
 
-    assertAccepted({ code, reason, studioUrl })
-    if (code === RunnerCloseCode.SUPERSEDED || code === RunnerCloseCode.STOPPED) return
-
+    // Each of Studio's own close codes is final: it refused this runner, another process took over, or someone stopped it.
+    const final = Object.values<number>(RunnerCloseCode).includes(code)
     // Reset only once Studio called connect(), so a socket that opens and closes again backs off.
     if (connected) attempt = 0
-    const delayMs = Math.random() * Math.min(1_000 * 2 ** Math.min(attempt++, 16), maxRetryDelay)
-    events.emit(eventName.studioReconnecting, { delayMs })
-    await delay(delayMs, undefined, { signal }).catch(() => {})
+    const retryDelayMs = final ? undefined : Math.round(Math.random() * Math.min(1_000 * 2 ** Math.min(attempt++, 16), maxRetryDelay))
+    events.emit(eventName.studioDisconnected, { code, reason, retryDelayMs })
+    assertAccepted({ code, reason, studioUrl })
+    if (retryDelayMs === undefined) return
+
+    await delay(retryDelayMs, undefined, { signal }).catch(() => {})
   }
 }
 

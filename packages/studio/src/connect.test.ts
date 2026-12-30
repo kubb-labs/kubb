@@ -324,11 +324,12 @@ describe('close codes', () => {
     ['another process took over', RunnerCloseCode.SUPERSEDED],
     ['someone stopped it from Studio', RunnerCloseCode.STOPPED],
   ])('stops quietly when %s', async (_label, code) => {
-    const { socket, done, sockets } = await connectStudio()
+    const { socket, done, sockets, heard } = await connectStudio()
     socket.close(code)
 
     await expect(done).resolves.toBeUndefined()
     expect(sockets).toHaveLength(1)
+    await expect(heard('studio:disconnected')).resolves.toStrictEqual([{ code, reason: expect.any(String) }])
   })
 
   it('reconnects after an abnormal close', async () => {
@@ -336,8 +337,7 @@ describe('close codes', () => {
     socket.close(1006, 'gone')
 
     await vi.waitFor(() => expect(sockets).toHaveLength(2))
-    await expect(heard('studio:disconnected')).resolves.toStrictEqual([{ code: 1006, reason: 'gone' }])
-    await expect(heard('studio:reconnecting')).resolves.toHaveLength(1)
+    await expect(heard('studio:disconnected')).resolves.toStrictEqual([{ code: 1006, reason: 'gone', retryDelayMs: expect.any(Number) }])
   })
 
   it('reads the token again for every socket, so a refreshed token is the one it reconnects with', async () => {
@@ -363,7 +363,8 @@ describe('close codes', () => {
     sockets[2]!.close(1006)
     await vi.waitFor(() => expect(sockets).toHaveLength(4))
 
-    await expect(heard('studio:reconnecting')).resolves.toStrictEqual([{ delayMs: 1_000 }, { delayMs: 2_000 }, { delayMs: 1_000 }])
+    const disconnected = await heard('studio:disconnected')
+    expect(disconnected).toMatchObject([{ retryDelayMs: 1_000 }, { retryDelayMs: 2_000 }, { retryDelayMs: 1_000 }])
   })
 
   it('closes the socket and resolves on shutdown, without a disconnect report', async () => {
@@ -817,7 +818,8 @@ describe('generation reports', () => {
     await expect(runner.startGeneration({ run: { id: 'run-1' }, config: { plugins: [{ name: 'not-a-plugin' }] } }).result()).rejects.toThrow(
       'is not an installed Kubb plugin',
     )
-    await expect(heard('kubb:message')).resolves.toStrictEqual([{ level: 'error', message: expect.stringContaining('is not an installed Kubb plugin') }])
+    const problems = await heard('kubb:diagnostic')
+    expect(problems).toMatchObject([{ code: 'KUBB_PLUGIN_NOT_FOUND', message: expect.stringContaining('is not an installed Kubb plugin') }])
   })
 
   it('refuses an output path from Studio outside the output folder before anything is written', async () => {
@@ -828,7 +830,7 @@ describe('generation reports', () => {
     await expect(
       runner.startGeneration({ run: { id: 'run-1' }, config: { plugins: [{ name: '@kubb/plugin-ts', options: { output } }] } }).result(),
     ).rejects.toThrow(`Plugin "plugin-ts" would write to "${resolve(projectRoot, 'outside/authorized_keys')}", outside the output folder`)
-    await expect(heard('kubb:message')).resolves.toHaveLength(1)
+    await expect(heard('kubb:diagnostic')).resolves.toHaveLength(1)
     expect(await readdir(projectRoot)).toStrictEqual([])
   })
 })

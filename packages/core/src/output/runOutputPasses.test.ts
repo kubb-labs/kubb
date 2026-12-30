@@ -40,7 +40,7 @@ function summarize(events: Array<KubbEvent>) {
   return {
     steps: events.flatMap(({ type, data }) => (type === 'kubb:step:start' || type === 'kubb:step:done' ? [`${type} ${data.step}`] : [])),
     commands: events.flatMap(({ type, data }) => (type === 'kubb:action:start' ? [{ command: data.command, name: data.name }] : [])),
-    successes: events.flatMap(({ type, data }) => (type === 'kubb:message' && data.level === 'success' ? [data.message] : [])),
+    finished: events.flatMap(({ type, data }) => (type === 'kubb:action:done' && data.status === 'success' ? [data.name ?? data.command] : [])),
     codes: events.flatMap(({ type, data }) => (type === 'kubb:diagnostic' ? [data.code] : [])),
   }
 }
@@ -64,8 +64,7 @@ describe('runOutputPasses', () => {
       { command: node, name: undefined },
       { command: node, name: 'types' },
     ])
-    expect(seen.successes).toHaveLength(2)
-    expect(seen.successes[1]).toContain('types')
+    expect(seen.finished).toStrictEqual([node, 'types'])
   })
 
   it('still ends the commands step when the run is canceled between commands', async () => {
@@ -118,9 +117,7 @@ describe('runOutputPasses', () => {
     const { diagnostics, ...seen } = await runPasses({ config: makeConfig({ format: 'oxfmt' }), outputPath })
 
     expect(diagnostics).toStrictEqual([])
-    expect(seen.commands.map(({ command }) => command)).toStrictEqual(['oxfmt'])
-    expect(seen.successes).toHaveLength(1)
-    expect(seen.successes[0]).toContain('Formatting')
+    expect(seen.finished).toStrictEqual(['oxfmt'])
     expect(fs.readFileSync(path.join(outputPath, 'pet.ts'), 'utf8')).toBe('export const pet = { id: 1 }\n')
   })
 
@@ -145,13 +142,13 @@ describe('runOutputPasses', () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'kubb-output-'))
     roots.push(root)
     fs.mkdirSync(path.join(root, 'gen', 'animals'), { recursive: true })
-    fs.writeFileSync(path.join(root, 'gen', 'animals', 'name.ts'), 'export const name   =   1\n')
+    fs.writeFileSync(path.join(root, 'gen', 'name.ts'), 'export const name   =   1\n')
     const config = { ...makeConfig({ format: 'oxfmt', path: './gen/animals' }), shared: { path: './gen' }, root }
 
     const { diagnostics, ...seen } = await runPasses({ config, outputPath: path.join(root, 'gen', 'animals') })
 
     expect(diagnostics).toStrictEqual([])
-    expect(seen.successes).toHaveLength(1)
-    expect(seen.successes[0]).not.toContain('animals')
+    expect(seen.finished).toStrictEqual(['oxfmt'])
+    expect(fs.readFileSync(path.join(root, 'gen', 'name.ts'), 'utf8')).toBe('export const name = 1;\n')
   })
 })

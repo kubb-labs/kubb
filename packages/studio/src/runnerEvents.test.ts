@@ -10,7 +10,7 @@ describe('eventName', () => {
     const studio = Object.values(eventName).filter((name) => name.startsWith('studio:'))
 
     expectTypeOf<Exclude<(typeof eventName)[keyof typeof eventName], KubbEventType>>().toEqualTypeOf<keyof StudioEventPayloads>()
-    expect(studio).toStrictEqual(['studio:connected', 'studio:disconnected', 'studio:reconnecting', 'studio:request:done', 'studio:message'])
+    expect(studio).toStrictEqual(['studio:connected', 'studio:disconnected', 'studio:request:done', 'studio:message'])
   })
 })
 

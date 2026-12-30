@@ -1,9 +1,10 @@
 import path from 'node:path'
 import { type FileChange, forEachChangedFile, hashOf } from '@internals/shared'
-import { getErrorMessage, isPathInside, listAllFiles, read, readIfExists, toError } from '@internals/utils'
+import { getErrorMessage, isPathInside, listAllFiles, read, readIfExists } from '@internals/utils'
 import {
   type Config,
   createLockfile,
+  Diagnostics,
   eventName,
   getInputKind,
   type Hookable,
@@ -158,8 +159,7 @@ function mergeStudioExtensions({
     mergeAdapter({ diskAdapter: config.adapter, studioOptions: patch?.adapter, extensions, root: options.root }),
   ]).catch((caught: unknown) => {
     // Thrown before core runs, so nothing else reports it to the host.
-    const error = toError(caught)
-    events.emit({ type: eventName.message, data: { level: 'error', message: error.message } }, error)
+    Diagnostics.emit(events, caught)
     throw caught
   })
 }

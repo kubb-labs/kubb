@@ -236,14 +236,12 @@ class Timeline {
       step?.failedNames.push(line.text)
     },
     'kubb:message': ({ data, timestamp }) => {
-      const { level, message, info } = data
-      // A format, lint, or commands step and its commands already say that they finished.
-      if (level === 'success' && (this.#openKey === 'format' || this.#openKey === 'lint' || this.#openKey === 'commands')) return
-      // An error shows without its `info`, which the terminal prints with the problem itself.
-      const line: StepLine = level === 'error' ? { level, text: message, timestamp } : { level, text: message, detail: info, timestamp }
-      if (level === 'error' || level === 'warn') line.isProblem = true
+      const { message, info } = data
+      // A Kubb 5 runner also sends `error`, and a `success` that its finished command already says.
+      const level = data.level as StepLine['level']
+      if (level === 'success') return
 
-      this.#addLine({ line })
+      this.#addLine({ line: { level, text: message, detail: info, timestamp, ...(level !== 'info' && { isProblem: true }) } })
     },
     'kubb:diagnostic': ({ data, timestamp }) => {
       const { code, message, severity, plugin } = data

@@ -34,7 +34,7 @@ function run({ commandFails = false } = {}): Array<TimelineEvent> {
   const at = createClock()
 
   return [
-    at('kubb:run:start', { command: 'generate', name: 'petStore', plugins: 2 }),
+    at('kubb:run:start', { name: 'petStore', plugins: 2 }),
     at(
       'kubb:step:done',
       { step: 'parse', adapter: { name: 'oas' }, nodeCounts: { schemas: 6, operations: 1 }, title: 'Pet Store', input: './petStore.yaml' },
@@ -53,7 +53,6 @@ function run({ commandFails = false } = {}): Array<TimelineEvent> {
     at('kubb:action:start', { kind: 'command', id: 'a', command: 'oxfmt', args: ['src/gen'] }),
     at('kubb:action:output', { id: 'a', line: 'Finished in 3ms' }, 50),
     at('kubb:action:done', { kind: 'command', id: 'a', command: 'oxfmt', status: 'success' }, 10),
-    at('kubb:message', { level: 'success', message: 'Formatting with oxfmt on src/gen successfully' }),
     at('kubb:step:done', { step: 'format' }),
     at('kubb:step:start', { step: 'commands' }),
     at('kubb:action:start', { kind: 'command', id: 'b', command: 'tsc', name: 'types', args: ['--noEmit'] }),
@@ -172,7 +171,7 @@ describe('createTimeline', () => {
   it('shows a step it has no label for under its name, where it started', () => {
     const at = createClock()
     const events = [
-      at('kubb:run:start', { command: 'generate', plugins: 0 }),
+      at('kubb:run:start', { plugins: 0 }),
       at('kubb:step:done', { step: 'parse', adapter: { name: 'oas' } }, 5),
       at('kubb:step:start', { step: 'typecheck', total: 4 }),
       at('kubb:step:progress', { step: 'typecheck', completed: 1 }, 2),
@@ -192,7 +191,7 @@ describe('createTimeline', () => {
   it('reads the total a step sends with its progress', () => {
     const at = createClock()
     const events = [
-      at('kubb:run:start', { command: 'generate' }),
+      at('kubb:run:start', {}),
       at('kubb:step:start', { step: 'validate' }),
       at('kubb:step:progress', { step: 'validate', completed: 2, total: 5 }),
     ]
@@ -204,7 +203,7 @@ describe('createTimeline', () => {
     const at = createClock()
     const plugin = { kind: 'plugin', step: 'custom-plugins', name: 'plugin-ts' }
     const events = [
-      at('kubb:run:start', { command: 'generate' }),
+      at('kubb:run:start', {}),
       at('kubb:step:start', { step: 'custom-plugins', total: 2 }),
       at('kubb:action:start', plugin),
       at('kubb:action:done', { ...plugin, status: 'success', duration: 3 }, 3),
@@ -216,7 +215,7 @@ describe('createTimeline', () => {
   it('shows an action of a kind it does not know as a line in the open step', () => {
     const at = createClock()
     const events = [
-      at('kubb:run:start', { command: 'generate', plugins: 0 }),
+      at('kubb:run:start', { plugins: 0 }),
       at('kubb:step:start', { step: 'lint' }),
       at('kubb:action:start', { id: '1', kind: 'rule', name: 'no-unused' }),
       at('kubb:action:done', { id: '1', kind: 'rule', name: 'no-unused', status: 'success' }, 4),
@@ -259,7 +258,7 @@ describe('createTimeline', () => {
   describe('the plugins step', () => {
     function pluginsRun(at: At): Array<TimelineEvent> {
       return [
-        at('kubb:run:start', { command: 'generate', plugins: 2 }),
+        at('kubb:run:start', { plugins: 2 }),
         at('kubb:step:done', { step: 'parse', adapter: { name: 'oas' } }),
         at('kubb:action:start', pluginAction('plugin-ts')),
         at('kubb:action:start', pluginAction('plugin-zod')),
@@ -291,7 +290,7 @@ describe('createTimeline', () => {
     it('keeps running between two plugins that run one after the other', () => {
       const at = createClock()
       const timeline = createTimeline()
-      timeline.push(at('kubb:run:start', { command: 'generate', plugins: 2 }))
+      timeline.push(at('kubb:run:start', { plugins: 2 }))
       timeline.push(at('kubb:step:done', { step: 'parse', adapter: { name: 'oas' } }))
       timeline.push(at('kubb:action:start', pluginAction('plugin-ts')))
       timeline.push(at('kubb:action:done', { ...pluginAction('plugin-ts'), duration: 5, status: 'success' }, 5))
@@ -303,7 +302,7 @@ describe('createTimeline', () => {
   it('keeps today’s wording for a runner that does not send the newer fields', () => {
     const at = createClock()
     const events = [
-      at('kubb:run:start', { command: 'generate', plugins: 0 }),
+      at('kubb:run:start', { plugins: 0 }),
       at('kubb:step:done', { step: 'parse', adapter: { name: 'oas' } }, 10),
       at('kubb:step:start', { step: 'files', total: 3 }),
       at('kubb:step:done', { step: 'files', total: 3 }, 4),
@@ -320,7 +319,7 @@ describe('createTimeline', () => {
   it('keeps the plugin count in the heading while the plugins report the nodes they visited', () => {
     const at = createClock()
     const events = [
-      at('kubb:run:start', { command: 'generate', plugins: 2 }),
+      at('kubb:run:start', { plugins: 2 }),
       at('kubb:action:start', pluginAction('plugin-ts')),
       at('kubb:action:start', pluginAction('plugin-client')),
       at('kubb:step:progress', { step: 'plugins', nodes: { completed: 4, total: 13 } }),
@@ -336,8 +335,9 @@ describe('createTimeline', () => {
 
   it('reads the events of a v5 runner', () => {
     const at = createClock()
-    // What Kubb 5.45.3 sends, under the names of v6. The payloads hold fields that v6 no longer has.
-    const start = { command: 'generate' as const, name: 'petstore', plugins: 2, kubbVersion: '5.45.3', capabilities: [] }
+    // What Kubb 5.45.3 sends, under the names of v6. The payloads hold fields and a level that v6 no longer has.
+    const success = 'success' as 'info'
+    const start = { command: 'generate', name: 'petstore', plugins: 2, kubbVersion: '5.45.3', capabilities: [] }
     const parsed = {
       step: 'parse',
       config: { name: 'petstore' },
@@ -365,13 +365,13 @@ describe('createTimeline', () => {
       at('kubb:action:start', format),
       at('kubb:action:output', { id: 'a', line: 'Finished in 2ms on 3 files using 4 threads.' }),
       at('kubb:action:done', { ...format, status: 'success' }),
-      at('kubb:message', { level: 'success', message: 'Formatting with oxfmt on src/gen successfully' }),
+      at('kubb:message', { level: success, message: 'Formatting with oxfmt on src/gen successfully' }),
       at('kubb:step:done', { step: 'format' }),
       at('kubb:step:start', { step: 'commands' }),
       at('kubb:action:start', hello),
       at('kubb:action:output', { id: 'b', line: 'one' }),
       at('kubb:action:done', { ...hello, status: 'success' }),
-      at('kubb:message', { level: 'success', message: 'hello successfully executed' }),
+      at('kubb:message', { level: success, message: 'hello successfully executed' }),
       at('kubb:action:start', fail),
       at('kubb:action:output', { id: 'c', line: 'nope' }),
       at('kubb:action:done', { ...fail, status: 'failed', exitCode: 3, error: { message: '`node fail.mjs` exited with code 3' } }),
@@ -398,7 +398,7 @@ describe('createTimeline', () => {
   it('files a warning after the last plugin under the result, not the plugins', () => {
     const at = createClock()
     const events = [
-      at('kubb:run:start', { command: 'generate', plugins: 1 }),
+      at('kubb:run:start', { plugins: 1 }),
       at('kubb:step:done', { step: 'parse', adapter: { name: 'oas' } }),
       at('kubb:action:start', pluginAction('plugin-ts')),
       at('kubb:action:done', { ...pluginAction('plugin-ts'), duration: 5, status: 'success' }, 5),
@@ -414,14 +414,14 @@ describe('createTimeline', () => {
 
   it('names the open step, so the terminal holds a line back while it runs', () => {
     const at = createClock()
-    const timeline = createTimeline([at('kubb:run:start', { command: 'generate', plugins: 2 }), at('kubb:action:start', pluginAction('plugin-ts'))])
+    const timeline = createTimeline([at('kubb:run:start', { plugins: 2 }), at('kubb:action:start', pluginAction('plugin-ts'))])
 
     expect(timeline.openStepKey).toBe('plugins')
   })
 
   it('opens the next step when it starts', () => {
     const at = createClock()
-    const timeline = createTimeline([at('kubb:run:start', { command: 'generate', plugins: 2 }), at('kubb:action:start', pluginAction('plugin-ts'))])
+    const timeline = createTimeline([at('kubb:run:start', { plugins: 2 }), at('kubb:action:start', pluginAction('plugin-ts'))])
     timeline.push(at('kubb:step:start', { step: 'files', total: 1 }))
 
     expect(timeline.openStepKey).toBe('files')
@@ -430,7 +430,7 @@ describe('createTimeline', () => {
   it('has no open step after the last plugin', () => {
     const at = createClock()
     const timeline = createTimeline([
-      at('kubb:run:start', { command: 'generate', plugins: 1 }),
+      at('kubb:run:start', { plugins: 1 }),
       at('kubb:action:start', pluginAction('plugin-ts')),
       at('kubb:action:done', { ...pluginAction('plugin-ts'), duration: 5, status: 'success' }, 5),
     ])
@@ -441,7 +441,7 @@ describe('createTimeline', () => {
   it('keeps a command without an id as a line, without mixing it up with another command', () => {
     const at = createClock()
     const events = [
-      at('kubb:run:start', { command: 'generate', plugins: 0 }),
+      at('kubb:run:start', { plugins: 0 }),
       at('kubb:step:start', { step: 'commands' }),
       at('kubb:action:start', { kind: 'command', command: 'tsc' }),
       at('kubb:action:done', { kind: 'command', command: 'tsc', status: 'failed', error: { message: 'failed' } }, 3),
@@ -456,7 +456,7 @@ describe('createTimeline', () => {
   it('warns on a format step when no formatter was found, with the reason under it', () => {
     const at = createClock()
     const events = [
-      at('kubb:run:start', { command: 'generate', plugins: 0 }),
+      at('kubb:run:start', { plugins: 0 }),
       at('kubb:step:start', { step: 'format' }),
       at('kubb:message', { level: 'warn', message: 'No formatter found (oxfmt, biome, prettier). Skipping formatting.' }),
       at('kubb:step:done', { step: 'format' }, 1),

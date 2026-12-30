@@ -17,7 +17,7 @@ export type KubbEventPayloads = {
   /**
    * The generation of one config started. `name` is the config's name, and `plugins` counts its plugins.
    */
-  'kubb:run:start': { command: 'generate'; name?: string; plugins?: number }
+  'kubb:run:start': { name?: string; plugins?: number }
   /**
    * `total` counts what the step works through, such as the files to write.
    */
@@ -72,7 +72,10 @@ export type KubbEventPayloads = {
     | { status: 'success' }
     | { status: 'failed'; error: { message: string }; exitCode?: number }
   )
-  'kubb:message': { level: 'info' | 'success' | 'warn' | 'error'; message: string; info?: string }
+  'kubb:message': { level: 'info' | 'warn'; message: string; info?: string }
+  /**
+   * Every problem, whether it has a code or not. A thrown error without one, such as a crash, has the code `KUBB_UNKNOWN`.
+   */
   'kubb:diagnostic': {
     code: string
     message: string
@@ -149,11 +152,10 @@ export type KubbEventInput = { [TType in KubbEventType]: { type: TType; data: Ku
 export type KubbEvent = KubbEventInput & { run: { id: string }; timestamp: number }
 
 /**
- * Whether a full queue may drop `event`: a progress update, or a message of level `info` or `success`. Every other
- * event has to arrive.
+ * Whether a full queue may drop `event`: a progress update, or a message of level `info`. Every other event has to arrive.
  */
 export function isLossy({ type, data }: KubbEventInput): boolean {
   if (type === eventName.stepProgress) return true
 
-  return type === eventName.message && (data.level === 'info' || data.level === 'success')
+  return type === eventName.message && data.level === 'info'
 }

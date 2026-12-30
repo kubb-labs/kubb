@@ -413,7 +413,7 @@ export async function connect(
     const onEvent = async (event: RunnerEvent) => {
       await summary.push(event)
       if (event.type === eventName.studioConnected) await onConnected()
-      if (event.type === eventName.studioReconnecting) await context.onState?.('reconnecting')
+      if (event.type === eventName.studioDisconnected && event.data.retryDelayMs !== undefined) await context.onState?.('reconnecting')
     }
 
     while (true) {

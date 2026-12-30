@@ -37,7 +37,7 @@ async function render(events: Array<KubbEventInput>, level: number = logLevel.in
   const lines: Array<string> = []
   const summary = installSummary({ hooks: new Hookable<KubbHooks>(), logLevel: level, writer: createRichLines((line) => lines.push(line)) })
   const run = createRun()
-  run.emit({ type: 'kubb:run:start', data: { command: 'generate', name: config.name, plugins: config.plugins.length } }, config)
+  run.emit({ type: 'kubb:run:start', data: { name: config.name, plugins: config.plugins.length } }, config)
   for (const event of events) run.emit(event)
   run.close()
   for await (const event of run.events) await summary.push(event)

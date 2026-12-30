@@ -2,7 +2,7 @@ import { hostname } from 'node:os'
 import process from 'node:process'
 import { setTimeout as delay } from 'node:timers/promises'
 import { x } from 'tinyexec'
-import { eventName, getEventSource } from '@kubb/core'
+import { Diagnostics, eventName, getEventSource } from '@kubb/core'
 import {
   connectRunner,
   defaultStudioUrl,
@@ -178,16 +178,15 @@ class Runner {
 
     if (event.type === eventName.studioConnected) this.#logConnected(event.data)
     if (event.type === eventName.studioDisconnected) logger.warn('runner:connect', 'Disconnected from Kubb Studio', { runnerSlug, ...event.data })
-    if (event.type === eventName.studioReconnecting) logger.info('runner:connect', 'Retrying connection to Kubb Studio', { runnerSlug, ...event.data })
     if (event.type === eventName.studioMessage) this.#logMessage(event.data)
     if (event.type === eventName.studioRequestDone) {
       const { request, info } = event.data
       logger.info('runner:rpc', 'Studio request finished', { runnerSlug, request, info: redactUrls(info) })
     }
-    const error = event.type === eventName.message && getEventSource(event)
-    if (error) {
-      const message = error.cause instanceof Error ? `${error.message}: ${error.cause.message}` : error.message
-      logger.error('runner:rpc', 'Kubb error', { runnerSlug, message: redactUrls(message) })
+    const problem = event.type === eventName.diagnostic && event.data.severity === 'error' && getEventSource(event)
+    if (problem) {
+      const { code, message, causes = [] } = Diagnostics.serialize(problem)
+      logger.error('runner:rpc', 'Kubb error', { runnerSlug, code, message: redactUrls([message, ...causes].join(': ')) })
     }
   }
 

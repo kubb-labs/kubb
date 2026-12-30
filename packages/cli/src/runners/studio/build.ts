@@ -3,9 +3,9 @@ import { hostname } from 'node:os'
 import { basename, dirname, join, resolve } from 'node:path'
 import process from 'node:process'
 import { styleText } from 'node:util'
-import { getConfigFolder, logLevel as logLevelMap, toProblem } from '@internals/shared'
+import { getConfigFolder, logLevel as logLevelMap } from '@internals/shared'
 import { formatMs, read, toError } from '@internals/utils'
-import { createRun, type Diagnostic, Diagnostics, eventName, Hookable, type KubbHooks } from '@kubb/core'
+import { createRun, type Diagnostic, Diagnostics, eventName, getEventSource, Hookable, type KubbHooks } from '@kubb/core'
 import type { BranchBuildChanges, BuildChanges, BuildUploadMetadata, PublishedBuild } from '@kubb/build'
 import { pluralize } from '../../ui/text.ts'
 import { createPlainWriter } from '../../loggers/plainWriter.ts'
@@ -225,7 +225,7 @@ export async function build(options: BuildOptions): Promise<void> {
   const run = createRun()
   const print = async () => {
     for await (const event of run.events) {
-      const problem = toProblem(event)
+      const problem = event.type === eventName.diagnostic && getEventSource(event)
       if (problem) problems.push(problem)
       await summary.push(event)
       if (event.type === eventName.runDone && event.data.status !== 'failed') {

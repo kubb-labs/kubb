@@ -23,7 +23,7 @@ vi.mock('gunshi/agent', () => ({ getAgentProfile: vi.fn(() => ({ isAgent: false 
 
 /** Starts `config` the way core does. */
 function start(run: Run, config: Config): void {
-  run.emit({ type: 'kubb:run:start', data: { command: 'generate', name: config.name, plugins: config.plugins.length } }, config)
+  run.emit({ type: 'kubb:run:start', data: { name: config.name, plugins: config.plugins.length } }, config)
 }
 
 /** Ends `config` the way core does, with the errors it found. */
@@ -474,7 +474,7 @@ describe('studio session events', () => {
     const lines = await render(async ({ studio }) => {
       await studio('studio:connected', connected)
       await studio('studio:request:done', { request: 'saveConfig', info: 'applied 2/3 edits to kubb.config.ts', status: 'success' })
-      await studio('studio:reconnecting', { delayMs: 30_000 })
+      await studio('studio:disconnected', { code: 1006, reason: '', retryDelayMs: 30_000 })
       await studio('studio:message', { level: 'warn', message: 'Ignored save: editing kubb.config.ts was not granted', permission: 'allowConfigEdit' })
       await studio('studio:disconnected', { code: 4002, reason: '' })
       await studio('studio:disconnected', { code: 4004, reason: '' })
@@ -483,6 +483,7 @@ describe('studio session events', () => {
     expect(lines).toStrictEqual([
       '✓ Connected to http://localhost:3000 · v5.0.6 · Studio v5.1.0',
       '14:05:02  saveConfig ✓ (applied 2/3 edits to kubb.config.ts)',
+      '⚠ Kubb Studio ended the session (code 1006)',
       'Retrying connection to Kubb Studio in 30s',
       '⚠ Ignored save: editing kubb.config.ts was not granted; pass --allow-config-edit to allow it',
       '⚠ Another process connected to Kubb Studio as this runner, so this one stopped',

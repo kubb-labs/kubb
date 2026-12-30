@@ -7,7 +7,7 @@ import type { Config } from './types.ts'
 const MAX_QUEUED = 1_024
 const warning = (message: string): KubbEventInput => ({ type: 'kubb:message', data: { level: 'warn', message } })
 const progress: KubbEventInput = { type: 'kubb:step:progress', data: { step: 'files', completed: 1, total: 2 } }
-const start: KubbEventInput = { type: 'kubb:run:start', data: { command: 'generate' } }
+const start: KubbEventInput = { type: 'kubb:run:start', data: {} }
 
 async function emitted({ events, source }: { events: Array<KubbEventInput>; source?: Config }): Promise<Array<KubbEvent>> {
   const run = createRun({ id: 'run-1' })
@@ -43,9 +43,9 @@ describe('createRun', () => {
   })
 
   it('leaves out a field without a value, so the event equals its own JSON', async () => {
-    const events = await emitted({ events: [{ type: 'kubb:run:start', data: { command: 'generate', name: undefined, plugins: 2 } }] })
+    const events = await emitted({ events: [{ type: 'kubb:run:start', data: { name: undefined, plugins: 2 } }] })
 
-    expect(events[0]?.data).toStrictEqual({ command: 'generate', plugins: 2 })
+    expect(events[0]?.data).toStrictEqual({ plugins: 2 })
     expect(JSON.parse(JSON.stringify(events))).toStrictEqual(events)
   })
 

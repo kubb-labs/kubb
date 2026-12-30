@@ -49,7 +49,7 @@ export {
   type TrackedGeneration,
 } from './fileChanges.ts'
 export { generationFailure, hashOf } from './generation.ts'
-export { toGenerationResult, toProblem } from './generationResult.ts'
+export { toGenerationResult } from './generationResult.ts'
 export { type FileChange, formatFileRow, type GenerationResult, logLevel, type Versions } from './summary/result.ts'
 export { type PrintSummaryOptions, printSummary } from './summary/printSummary.ts'
 export type { SummaryRenderer } from './summary/summary.ts'

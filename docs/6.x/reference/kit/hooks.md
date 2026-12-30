@@ -49,18 +49,18 @@ Each event is plain JSON, so `JSON.stringify(event)` is all another process need
 
 ### Event types
 
-| Event                | `data`                                                                   | Sent                                                                                                                                |
-| -------------------- | ------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `kubb:run:start`     | `{ command, name, plugins }`                                             | Once per config, before setup. `command` is `generate`.                                                                             |
-| `kubb:step:start`    | `{ step, total }`                                                        | When a step begins: `files`, `format`, `lint`, or `commands`, the `postGenerate` commands.                                          |
-| `kubb:step:progress` | `{ step, completed, total, items, nodes }`                               | While `plugins` walks the spec, with the visited `nodes`, and as `files` are written, with their paths in `items`.                  |
-| `kubb:step:done`     | `{ step, title, input, adapter, nodeCounts, total, unchanged }`          | When a step ends. `parse` and `plugins` send no `kubb:step:start`. `total` and `unchanged` count the written files.                 |
-| `kubb:action:start`  | `{ id, kind, step, name, command, args }`                                | Before a plugin or a command. `kind` is `plugin` or `command`.                                                                      |
-| `kubb:action:output` | `{ id, line }`                                                           | For each output line of a command.                                                                                                  |
-| `kubb:action:done`   | `{ id, kind, step, name, command, duration, status }`                    | After a plugin or a command. `duration` is its own time in milliseconds. A failed one adds `error` and the `exitCode` of a command. |
-| `kubb:message`       | `{ level, message, info }`                                               | For a text of level `info`, `success`, `warn`, or `error`.                                                                          |
-| `kubb:diagnostic`    | `{ code, message, severity, location, position, help, plugin, docsUrl }` | For each coded [diagnostic](/docs/6.x/reference/diagnostics). `position` is the file, line, and column in the spec.                 |
-| `kubb:run:done`      | `{ duration, fileCount, warnings, status }`                              | Last for each config. `duration` is in milliseconds. A failed one adds `errors` and `failedPlugins`, two counts.                    |
+| Event                | `data`                                                                   | Sent                                                                                                                                                                      |
+| -------------------- | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `kubb:run:start`     | `{ name, plugins }`                                                      | Once per config, before setup. `plugins` counts its plugins.                                                                                                              |
+| `kubb:step:start`    | `{ step, total }`                                                        | When a step begins: `files`, `format`, `lint`, or `commands`, the `postGenerate` commands.                                                                                |
+| `kubb:step:progress` | `{ step, completed, total, items, nodes }`                               | While `plugins` walks the spec, with the visited `nodes`, and as `files` are written, with their paths in `items`.                                                        |
+| `kubb:step:done`     | `{ step, title, input, adapter, nodeCounts, total, unchanged }`          | When a step ends. `parse` and `plugins` send no `kubb:step:start`. `total` and `unchanged` count the written files.                                                       |
+| `kubb:action:start`  | `{ id, kind, step, name, command, args }`                                | Before a plugin or a command. `kind` is `plugin` or `command`.                                                                                                            |
+| `kubb:action:output` | `{ id, line }`                                                           | For each output line of a command.                                                                                                                                        |
+| `kubb:action:done`   | `{ id, kind, step, name, command, duration, status }`                    | After a plugin or a command. `duration` is its own time in milliseconds. A failed one adds `error` and the `exitCode` of a command.                                       |
+| `kubb:message`       | `{ level, message, info }`                                               | For a note of level `info`, or a warning of level `warn`.                                                                                                                 |
+| `kubb:diagnostic`    | `{ code, message, severity, location, position, help, plugin, docsUrl }` | For each problem, with its [code](/docs/6.x/reference/diagnostics), such as `KUBB_UNKNOWN` for an unexpected error. `position` is the file, line, and column in the spec. |
+| `kubb:run:done`      | `{ duration, fileCount, warnings, status }`                              | Last for each config. `duration` is in milliseconds. A failed one adds `errors` and `failedPlugins`, two counts.                                                          |
 
 A config that Kubb refuses with [`KUBB_INVALID_CONFIG`](/docs/6.x/reference/diagnostics#kubb-invalid-config) sends only its `kubb:diagnostic`, without a `kubb:run:start` or `kubb:run:done`.
 
@@ -68,7 +68,7 @@ The `status` of a done event is `success` or `failed`. Check it first, and TypeS
 
 A field without a value is left out. Skip an event, a step, or a field you do not know, since a later version can add one.
 
-Compare `event.type` with a name from `eventName`, such as `eventName.stepDone` for `kubb:step:done`. A package adds the names of its own events with `registerEventNames()` and types them in `Kubb.EventNameRegistry`. `@kubb/studio` adds `eventName.studioConnected` and four more this way.
+Compare `event.type` with a name from `eventName`, such as `eventName.stepDone` for `kubb:step:done`. A package adds the names of its own events with `registerEventNames()` and types them in `Kubb.EventNameRegistry`. `@kubb/studio` adds `eventName.studioConnected` and three more this way.
 
 ### Event envelope {#envelope}
 
@@ -98,7 +98,7 @@ run.close()
 
 ### A slow reader {#slow-reader}
 
-A reader never slows down or fails a build. Kubb keeps up to 1,024 events for it. When that is nearly full, Kubb drops progress and messages of level `info` and `success`. When other events fill it too, the `for await` loop over `events` throws, and the build goes on.
+A reader never slows down or fails a build. Kubb keeps up to 1,024 events for it. When that is nearly full, Kubb drops progress and messages of level `info`. When other events fill it too, the `for await` loop over `events` throws, and the build goes on.
 
 ## Hooks
 

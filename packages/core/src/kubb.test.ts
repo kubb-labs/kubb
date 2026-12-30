@@ -962,7 +962,7 @@ describe('Kubb.generate events', () => {
       ['kubb:step:done', 'plugins', undefined],
       ['kubb:run:done', undefined, undefined],
     ])
-    expect(events[0]?.data).toMatchObject({ command: 'generate', plugins: 2 })
+    expect(events[0]?.data).toMatchObject({ plugins: 2 })
     expect(new Set(events.map(({ run }) => run.id)).size).toBe(1)
   })
 

@@ -67,8 +67,6 @@ async function runToolPass({ pass, setting, targets, run, cwd, signal }: ToolPas
   for (const target of targets.filter((target) => existsSync(target))) {
     const result = await runCommand({ run, step: pass.kind, command: tool.command, args: tool.args(target), cwd, signal })
     if (!result.success) return result.error
-    const message = `${pass.verb} with ${styleText('dim', detected)} on ${styleText('dim', target)} successfully`
-    run?.emit({ type: eventName.message, data: { level: 'success', message } })
   }
   return null
 }
@@ -87,10 +85,6 @@ async function runPostGenerate({ config, run, signal, report }: PassContext & { 
       if (!executable) continue
 
       const result = await runCommand({ run, step: 'commands', command: executable, args, name, cwd: config.root, signal })
-      if (result.success) {
-        const message = `${styleText('dim', name ?? command)} successfully executed`
-        run?.emit({ type: eventName.message, data: { level: 'success', message } })
-      }
       if (!result.success) report({ code: Diagnostics.code.postGenerateFailed, label: 'Post-generate command', error: result.error })
       signal?.throwIfAborted()
     }

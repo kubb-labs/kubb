@@ -483,7 +483,7 @@ export class Kubb {
     this.#run?.emit(
       {
         type: eventName.runStart,
-        data: { command: 'generate', name: config.name, plugins: config.plugins.length },
+        data: { name: config.name, plugins: config.plugins.length },
       },
       config,
     )
