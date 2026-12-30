@@ -71,6 +71,10 @@ const option = z
     description: z.optional(z.string()).check(z.describe('Help text shown under the field.')),
     type: z.enum(['select', 'boolean', 'text', 'number', 'list']).check(z.describe('Field type.')),
     default: z.optional(jsonValue).check(z.describe("The plugin's runtime default, shown when unset. A value equal to it is not written.")),
+    placeholder: z
+      .optional(z.string())
+      .check(z.describe("Text, number, and list only. Example shown while the field is empty, e.g. 'https://api.example.com'. Defaults to the label.")),
+    multiline: z.optional(z.boolean()).check(z.describe('Text only. The value can span several lines, e.g. a file banner.')),
     choices: z.optional(z.array(choice)).check(z.describe("Select only. A choice with value null means 'leave unset'.")),
     trueValue: z.optional(jsonValue).check(z.describe('Boolean only. Value written for true. Defaults to true.')),
     falseValue: z.optional(jsonValue).check(z.describe('Boolean only. Value written for false. Defaults to false.')),
@@ -127,7 +131,7 @@ export const manifestSchema = z
         }),
       )
       .check(z.describe('Icon URLs per color scheme.')),
-    media: z.optional(z.array(httpsUrl)).check(z.describe('Screenshots or videos, as HTTPS URLs.')),
+    media: z.optional(z.array(httpsUrl)).check(z.meta({ deprecated: true, description: 'Screenshots or videos, as HTTPS URLs. Kubb v6 ignores this field.' })),
     tags: z.optional(z.array(z.string())).check(z.describe('Search keywords.')),
     docs: z.optional(httpsUrl).check(z.describe('Documentation URL.')),
     maintainers: z.optional(z.array(maintainer)).check(z.describe('People who maintain the extension, shown on its kubb.dev page.')),
@@ -139,20 +143,20 @@ export const manifestSchema = z
           "Names of the extensions used when they are in the same config, or needed only for some option values, e.g. ['plugin-faker'] for plugin-msw's parser: 'faker'.",
         ),
       ),
-    provides: z
-      .optional(z.array(capability))
-      .check(
-        z.describe(
-          'What the extension gives the other extensions in the config, e.g. [{ "name": "types" }] for plugin-ts. Entries with the same name are alternatives: the extension provides the capability when the `when` of any one holds.',
-        ),
-      ),
-    requires: z
-      .optional(z.array(capabilityName))
-      .check(
-        z.describe(
-          "Names of the capabilities the extension needs from any other extension in the config, e.g. ['types']. Use it over dependencies when more than one extension can fill the need.",
-        ),
-      ),
+    provides: z.optional(z.array(capability)).check(
+      z.meta({
+        deprecated: true,
+        description:
+          'What the extension gives the other extensions in the config, e.g. [{ "name": "types" }] for plugin-ts. Entries with the same name are alternatives: the extension provides the capability when the `when` of any one holds. Kubb v6 ignores this field.',
+      }),
+    ),
+    requires: z.optional(z.array(capabilityName)).check(
+      z.meta({
+        deprecated: true,
+        description:
+          "Names of the capabilities the extension needs from any other extension in the config, e.g. ['types']. Kubb v6 ignores this field. Use dependencies for an extension that must be in the config, and optionalDependencies when any one of several is enough.",
+      }),
+    ),
     runtimeDependencies: z
       .optional(runtimeDependencies)
       .check(

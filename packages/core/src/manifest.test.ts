@@ -62,6 +62,12 @@ describe('isExtensionManifest', () => {
     ).toBe(true)
   })
 
+  it('accepts a placeholder and a multi-line text option', () => {
+    const option = { key: 'banner', path: ['output', 'banner'], label: 'Banner', type: 'text', placeholder: '/* eslint-disable */', multiline: true }
+
+    expect(isExtensionManifest({ ...manifest, options: [option] })).toBe(true)
+  })
+
   it('accepts runtime dependencies with semver ranges', () => {
     expect(
       isExtensionManifest({ ...manifest, runtimeDependencies: { zod: '^4.0.0', '@tanstack/vue-query': '^5.41.0', vue: '>=3.3.0', axios: '^1.7.0 || ^2.0.0' } }),
@@ -120,6 +126,8 @@ describe('isExtensionManifest', () => {
     ['an option of an unknown type', { ...manifest, options: [{ ...select, type: 'color' }] }],
     ['an option path that reaches a prototype', { ...manifest, options: [{ ...select, path: ['__proto__', 'polluted'] }] }],
     ['a choice without a value', { ...manifest, options: [{ ...select, choices: [{ label: 'Named' }] }] }],
+    ['a placeholder that is not a string', { ...manifest, options: [{ ...select, placeholder: 1 }] }],
+    ['a multiline that is not a boolean', { ...manifest, options: [{ ...select, multiline: 'yes' }] }],
     ['an option that fails manifestProblems', { ...manifest, options: [select, select] }],
   ])('rejects %s', (_label, value) => {
     expect(isExtensionManifest(value)).toBe(false)
