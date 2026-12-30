@@ -19,21 +19,21 @@ Projects and plugins on Kubb v5. On v4, [upgrade to v5](/docs/5.x/migrate/from-v
 
 Every project needs [Node.js 24.11 or later, but not 25](#update-node). Look for what else you use. The last three rows are only for code that calls or extends Kubb.
 
-| You use                                         | In v6                                   | Read                                            |
-| ----------------------------------------------- | --------------------------------------- | ----------------------------------------------- |
-| The path of a `.cjs` file in a Kubb package     | Fails                                   | [ESM only](#esm-only)                           |
-| `parsers` or `@kubb/parser-ts`                  | **No error**, ignored                   | [Parsers](#parsers)                             |
-| `storage`                                       | Fails, **no error** for your own object | [Storage](#storage)                             |
-| `kubb-lock.json`, `--check`, `--force`          | The flags fail                          | [Lockfile](#lockfile)                           |
-| `security` or `KUBB_REGISTRY`                   | **No error**, ignored                   | [Security](#security)                           |
-| The Docker runner                               | **No error**, old variables ignored     | [Docker runner](#docker-runner)                 |
-| `createKubb` in a script or test                | `build()` and `safeBuild()` fail        | [Run a build from code](#run-a-build-from-code) |
-| `kubb.hooks.hook()` or `@kubb/studio`           | **No error**, most hooks never run      | [Hooks](#hooks)                                 |
-| Your own plugin, adapter, or code in the config | Removed APIs fail                       | [Plugin authors](#plugin-authors)               |
+| You use                                         | In v6                                           | Read                                            |
+| ----------------------------------------------- | ----------------------------------------------- | ----------------------------------------------- |
+| The path of a `.cjs` file in a Kubb package     | Fails                                           | [ESM only](#esm-only)                           |
+| `parsers` or `@kubb/parser-ts`                  | `parsers` fails                                 | [Parsers](#parsers)                             |
+| `storage`                                       | Fails                                           | [Storage](#storage)                             |
+| `kubb-lock.json`, `--check`, `--force`          | The flags fail                                  | [Lockfile](#lockfile)                           |
+| `security` or `KUBB_REGISTRY`                   | `security` fails, **no error** for the variable | [Security](#security)                           |
+| The Docker runner                               | **No error**, old variables ignored             | [Docker runner](#docker-runner)                 |
+| `createKubb` in a script or test                | `build()` and `safeBuild()` fail                | [Run a build from code](#run-a-build-from-code) |
+| `kubb.hooks.hook()` or `@kubb/studio`           | **No error**, most hooks never run              | [Hooks](#hooks)                                 |
+| Your own plugin, adapter, or code in the config | Removed APIs fail                               | [Plugin authors](#plugin-authors)               |
 
 None of these? Your config needs no change, and the generated code stays the same. Only the banner of `output.defaultBanner: 'full'` says `Version:` instead of `OpenAPI spec version:`.
 
-Otherwise, type-check your config. Only TypeScript reports `parsers`, `security`, and a `storage` object of your own.
+Otherwise, type-check your config and code, then run `kubb generate`. A config that still sets `parsers`, `storage`, or `security` stops with [`KUBB_INVALID_CONFIG`](/docs/6.x/reference/diagnostics#kubb-invalid-config) before Kubb reads the spec.
 
 > [!IMPORTANT]
 > v6 is in beta. npm serves it under the `beta` tag, and `npm install kubb` still installs v5.
@@ -108,9 +108,6 @@ Kubb now prints the files itself.
 + output: { path: './src/gen', extension: { '.ts': '.js' } },
 ```
 
-> [!WARNING]
-> Kubb ignores `parsers` without an error, so the generated imports lose an extension such as `.js`.
-
 ::collapsible{name="changes for custom parsers, printers, and tests"}
 
 - A custom parser has no replacement, and `defineExtension` no longer takes `kind: 'parser'`.
@@ -135,9 +132,6 @@ Kubb now prints the files itself.
 + const { files } = await createKubb({ input, output: { path: './gen', write: false } }).generate()
 + const source = files[0]?.text
 ```
-
-> [!WARNING]
-> Kubb ignores a `storage` object of your own without an error, and writes to disk.
 
 `output.write: false` also skips `output.clean`, the formatter, the linter, and `output.postGenerate`.
 
@@ -183,7 +177,7 @@ Remove the `security` option. Kubb now reads the files and URLs a `$ref` names, 
 - A spec in a git repository reads only the files of that repository.
 
 > [!WARNING]
-> Kubb ignores `security` without an error, and reads a file or host it refused in v5.
+> Without `security`, Kubb reads files and hosts that it refused in v5.
 
 | `security` in v5                                         | In v6                                                                                           |
 | -------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |

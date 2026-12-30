@@ -148,7 +148,7 @@ The folder for generated files, absolute or relative to `root`. Plugin output pa
 Empties `output.path`, and the [`shared`](#shared) directory when set, right before Kubb writes the new files. A run that cannot read the spec keeps the old files. Default: `false`.
 
 > [!CAUTION]
-> Use `clean: true` only on a folder of generated code. Kubb stops with [`KUBB_CLEAN_ROOT`](/docs/6.x/reference/diagnostics#kubb-clean-root) when `output.path` or `shared.path` is the project root or a parent of it.
+> Use `clean: true` only on a folder of generated code. Kubb stops with [`KUBB_CLEAN_ROOT`](/docs/6.x/reference/diagnostics#kubb-clean-root) when `output.path` or `shared.path` is the project root or a parent of it, also with `output.write: false`.
 :::
 
 #### `output.write`

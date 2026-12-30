@@ -103,12 +103,13 @@ Text at the top of every file the plugin generates, such as a license header or 
 
 `BannerMeta` has these fields:
 
-| Field                                        | Value                                          |
-| -------------------------------------------- | ---------------------------------------------- |
-| `title`, `description`, `version`, `baseURL` | The values from the spec. Not set on a barrel. |
-| `filePath`                                   | The full output path                           |
-| `baseName`                                   | The file name, such as `pet.ts`                |
-| `isBarrel`                                   | `true` for an `index.ts` barrel                |
+| Field                                                          | Value                                          |
+| -------------------------------------------------------------- | ---------------------------------------------- |
+| `title`, `description`, `version`, `baseURL`                   | The values from the spec. Not set on a barrel. |
+| `license`, `contact`, `tags`, `extensions`, and other metadata | The same                                       |
+| `filePath`                                                     | The full output path                           |
+| `baseName`                                                     | The file name, such as `pet.ts`                |
+| `isBarrel`                                                     | `true` for an `index.ts` barrel                |
 
 ```typescript
 banner: (meta) => (meta.isBarrel ? '' : "'use server'")
@@ -161,7 +162,7 @@ The first URL path segment, such as `pet` for `/pet/{petId}`.
 ::field-group
 
 :::field{type="Array<Filter>"}
-Generates only the operations and schemas that match an entry, such as `include: [{ type: 'tag', pattern: 'pet' }]`. Default: everything.
+Generates only the operations and schemas that match an entry, such as `include: [{ type: 'tag', pattern: 'pet' }]`. Default: everything, also for an empty list.
 :::
 
 ::
