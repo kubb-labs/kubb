@@ -1,17 +1,12 @@
 import { configArg, logLevelArg } from '@internals/shared/cli'
-import { studioConnectionArgs, studioPermissionArgs } from '../args.ts'
+import { studioConnectionArgs, studioOpenArg, studioPermissionArgs } from '../args.ts'
 import { studioCommand } from './studioCommand.ts'
 
 const connectionArgs = {
   ...configArg,
   ...studioConnectionArgs,
   ...studioPermissionArgs,
-  open: {
-    type: 'boolean',
-    description: 'Open the approval page in a browser while pairing',
-    default: true,
-    negatable: true,
-  },
+  ...studioOpenArg,
   ...logLevelArg,
 } as const
 
