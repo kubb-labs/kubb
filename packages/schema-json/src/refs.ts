@@ -116,26 +116,28 @@ export class Refs {
   }
 
   /**
-   * Resolves a `$ref` value without mutating anything: when `value` holds a `$ref`, returns the
-   * resolved target. Returns `null` when the value is empty, cannot be resolved, or is still a
-   * `$ref` after resolving (e.g. a document with no component registry). A non-`$ref` value is
-   * returned as-is.
+   * Returns the target of a `$ref` value, following a `$ref` that points at another one, such as a response that is an
+   * alias. Returns `null` when the value is empty, or when its refs have no target or form a loop. A value without a
+   * `$ref` is returned as is.
    */
   deref<T = unknown>(value: unknown): T | null {
-    if (!isReference(value)) {
-      return value ? (value as T) : null
+    const seen = new Set<string>()
+    let current = value
+    while (isReference(current)) {
+      if (seen.has(current.$ref)) return null
+      seen.add(current.$ref)
+      current = this.resolve(current.$ref)
     }
 
-    const resolved = this.resolve<T>(value.$ref)
-    return resolved && !isReference(resolved) ? resolved : null
+    return current ? (current as T) : null
   }
 
   /**
-   * Resolves a `$ref` object but keeps the `$ref` field on the result; other values pass through.
+   * Merges the target of a `$ref` value into it, and keeps its own `$ref`. Other values pass through.
    */
   derefKeepingRef<T = unknown>(value?: T): T {
     if (isReference(value)) {
-      return { ...value, ...this.resolve(value.$ref), $ref: value.$ref }
+      return { ...value, ...this.deref<object>(value), $ref: value.$ref }
     }
 
     return value as T

@@ -143,3 +143,39 @@ describe('refs.derefKeepingRef', () => {
     expect(input.operations[0]?.requestBody?.content?.[0]?.schema).toMatchObject({ type: 'ref', ref: $ref, ...expected })
   })
 })
+
+describe('refs.deref', () => {
+  // With `alias`, each `$ref` points at a component that is a `$ref` itself.
+  function petsDocument({ alias }: { alias: boolean }): Document {
+    const $ref = (group: string) => ({ $ref: `#/components/${group}/${alias ? 'Alias' : 'Pets'}` })
+    const component = (group: string, value: unknown) => ({ Alias: { $ref: `#/components/${group}/Pets` }, Pets: value })
+    const content = { 'application/json': { schema: { $ref: '#/components/schemas/Pet' } } }
+
+    return {
+      openapi: '3.1.0',
+      info: { title: '', version: '' },
+      paths: {
+        '/pets': {
+          post: { operationId: 'addPets', parameters: [$ref('parameters')], requestBody: $ref('requestBodies'), responses: { 200: $ref('responses') } },
+        },
+        '/shared': $ref('pathItems'),
+      },
+      components: {
+        schemas: { Pet: petSchema },
+        parameters: component('parameters', { name: 'limit', in: 'query', schema: { type: 'integer' } }),
+        requestBodies: component('requestBodies', { content }),
+        responses: component('responses', { description: 'Every pet', headers: { 'x-total': $ref('headers') }, content }),
+        headers: component('headers', { schema: { type: 'integer' } }),
+        pathItems: component('pathItems', { get: { operationId: 'shared', responses: { 204: { description: 'Nothing' } } } }),
+      },
+    } as Document
+  }
+
+  it('reads a component that is an alias like the component it points at', async () => {
+    const parse = (alias: boolean) => adapterOas({ validate: false }).parse({ type: 'data', data: petsDocument({ alias }) })
+    const [aliased, direct] = await Promise.all([parse(true), parse(false)])
+
+    expect(aliased.node.operations.map(({ operationId }) => operationId)).toStrictEqual(['addPets', 'shared'])
+    expect(aliased.node.operations).toStrictEqual(direct.node.operations)
+  })
+})
