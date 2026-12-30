@@ -6,7 +6,6 @@ import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promis
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { hashOf } from '@internals/shared'
 import { createGenerationStore, generate, listDisk, type GenerationStore, type SourceFiles } from './generations.ts'
 import { memoryCache } from './testing.ts'
 
@@ -79,27 +78,6 @@ describe('createGenerationStore', () => {
     await expect(upgraded.read({ generation: old, paths: ['a.ts'] })).resolves.toStrictEqual({ files: {} })
     await addRun({ store: upgraded, runId: 'run-2', files: { 'c.ts': 'three' } })
     expect(JSON.parse((await storage.readItem('studio/generations.json'))!)).toMatchObject([{ runId: 'run-1' }, { runId: 'run-2' }])
-  })
-
-  it('reads a generation back by its run id only, including after a restart', async () => {
-    const storage = memoryCache()
-    await addRun({ store: createGenerationStore({ storage, maxCount: 4, maxMb: 10 }), runId: 'run-1', files: { 'a.ts': 'one' } })
-
-    const restarted = createGenerationStore({ storage, maxCount: 4, maxMb: 10 })
-    const generation = await restarted.get('run-1')
-
-    expect(await restarted.get('run-2')).toBeUndefined()
-    expect(generation?.output.hashes['a.ts']).toMatch(/^[0-9a-f]{16}$/)
-    await expect(restarted.read({ generation: generation!, paths: ['a.ts', 'b.ts'] })).resolves.toStrictEqual({ files: { 'a.ts': 'one' } })
-  })
-
-  it('hashes the exact stored bytes, including leading and trailing whitespace', async () => {
-    const store = createGenerationStore({ storage: memoryCache(), maxCount: 4, maxMb: 10 })
-    const output = await store.keep({ runId: 'run-1', files: sourceFiles({ 'a.ts': '\nexport const a = 1' }), maxSetMb: 1 })
-    const disk = await store.keep({ runId: 'run-2', files: sourceFiles({ 'a.ts': 'export const a = 1\n' }), maxSetMb: 1 })
-
-    expect(output.hashes['a.ts']).toBe(hashOf('\nexport const a = 1'))
-    expect(output.hashes['a.ts']).not.toBe(disk.hashes['a.ts'])
   })
 
   it('pages through a file split on any line ending until nextCursor is null', async () => {

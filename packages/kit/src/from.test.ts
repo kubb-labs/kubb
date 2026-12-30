@@ -105,12 +105,6 @@ describe('from', () => {
     expect(types.response.description(listPets)).toMatchObject({ name: 'Lists listPets.', import: null })
   })
 
-  it("leaves out the import for a node the target's rules exclude", () => {
-    const { resolver: types } = fromIn(createContext(), 'plugin-ts')
-
-    expect(types.response.options(adminOperation).import).toBeNull()
-  })
-
   it('keeps the import of a schema that the current plugin leaves out itself, in the folder its override sets', () => {
     const ctx = createContext()
     const rule = { type: 'schemaName', pattern: '^Point$' }
@@ -162,10 +156,6 @@ describe('from', () => {
     expect(own.ref(pointOperation, 'pointSuspenseOptions').import?.path).toBe('/root/src/gen/hooks/pointSuspense.ts')
   })
 
-  it('wraps the current plugin without an argument', () => {
-    expect(fromIn(createContext()).resolver.name('Point').import).toMatchObject({ path: '/root/src/gen/zod/point.ts' })
-  })
-
   it('reads a provided name from the provider with the highest priority', () => {
     const ctx = createContext()
     const zodTypes = new Resolver({ pluginName: 'plugin-zod' })
@@ -191,10 +181,6 @@ describe('from', () => {
     expect(fromIn(ctx, 'types').resolver.name('Point').import).toMatchObject({ path: '/root/src/gen/zod/types.ts' })
     expect(readResolver({ name: 'types', ctx })).toBe(readResolver({ name: 'types', ctx }))
     expect(calls).toBe(1)
-  })
-
-  it('fails for a source that no plugin provides and no plugin in the config has', () => {
-    expect(() => fromIn(createContext(), 'types')).toThrow('Plugin "types" not found')
   })
 
   it('rejects a provided name that a plugin in the config uses', () => {

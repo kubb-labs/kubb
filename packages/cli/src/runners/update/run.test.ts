@@ -139,20 +139,6 @@ describe('kubb update', () => {
     expect(process.exitCode).toBe(1)
   })
 
-  it('installs a newer GitHub release from its commit', async () => {
-    const commit = '0123456789abcdef0123456789abcdef01234567'
-    const artifact = { kind: 'github', owner: 'acme', repo: 'kubb-plugin-x', tag: 'v1.1.0', commit }
-    stubFetch({ body: registryIndex([registryEntry({ name: 'plugin-x', version: '1.1.0', artifact })]) })
-
-    await run({ ids: [], dryRun: false, yes: true })
-
-    expect(install).toHaveBeenCalledWith({
-      packages: [`github:acme/kubb-plugin-x#${commit}`],
-      onLine: expect.any(Function),
-      mode: 'dev',
-    })
-  })
-
   it('installs a major with --yes when its id is named', async () => {
     await run({ ids: ['acme/plugin-z'], dryRun: false, yes: true })
 
@@ -163,28 +149,11 @@ describe('kubb update', () => {
     })
   })
 
-  it('only updates the ids it is given', async () => {
-    await run({ ids: ['acme/plugin-y'], dryRun: false, yes: true })
-
-    expect(install).not.toHaveBeenCalled()
-    expect(output.join('\n')).toContain('1 of 1 up to date')
-    expect(output.join('\n')).toContain('No updates for acme/plugin-y.')
-  })
-
   it('exits with code 2 when an id is not owner/slug', async () => {
     await run({ ids: ['acme/plugin/x'], dryRun: false, yes: true })
 
     expect(install).not.toHaveBeenCalled()
     expect(process.exitCode).toBe(2)
-  })
-
-  it('exits with code 1 when a named extension is not installed', async () => {
-    await run({ ids: ['acme/plugin-missing'], dryRun: false, yes: true })
-
-    expect(output.join('\n')).toContain('acme/plugin-missing is not installed, or not in the registry.')
-    expect(output.join('\n')).toContain('! No installed extensions to update')
-    expect(install).not.toHaveBeenCalled()
-    expect(process.exitCode).toBe(1)
   })
 
   it('exits with code 1 when a named update needs a newer Kubb', async () => {

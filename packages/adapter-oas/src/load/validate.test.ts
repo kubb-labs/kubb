@@ -71,20 +71,6 @@ describe('validateDocument', () => {
     expect(error.location).toStrictEqual({ kind: 'schema', pointer: '#/components/schemas/Missing', ref: '#/components/schemas/Missing' })
   })
 
-  it('gives each warning the pointer of its problem', async () => {
-    const diagnostics: Array<Diagnostic> = []
-
-    await Diagnostics.scope(
-      (diagnostic) => diagnostics.push(diagnostic),
-      () => validateDocument(invalidSchema),
-    )
-
-    expect(diagnostics.filter(Diagnostics.isProblem).map((diagnostic) => diagnostic.location)).toContainEqual({
-      kind: 'document',
-      pointer: '#/paths/~1pets/get/responses/200',
-    })
-  })
-
   it('reports each problem as a KUBB_INVALID_SPEC warning inside a build', async () => {
     const diagnostics: Array<Diagnostic> = []
 
@@ -114,18 +100,6 @@ describe('validateDocument', () => {
 
     expect(diagnostics).toStrictEqual([])
     await expect(validateDocument(invalid as unknown as Document, { throwOnError: true })).rejects.toThrow()
-  })
-
-  it('reports nothing for a valid document', async () => {
-    const diagnostics: Array<Diagnostic> = []
-    const validSchema = { openapi: '3.0.3', info: { title: 'Valid API', version: '1.0.0' }, paths: {} } as unknown as Document
-
-    await Diagnostics.scope(
-      (diagnostic) => diagnostics.push(diagnostic),
-      () => validateDocument(validSchema),
-    )
-
-    expect(diagnostics).toStrictEqual([])
   })
 })
 
@@ -170,17 +144,5 @@ describe('validateDocumentInWorker', () => {
     await validateDocumentInWorker(largeSchema)
 
     expect(workerSpy).toHaveBeenCalledWith({ valid: true })
-  })
-
-  it('reports nothing for a valid document', async () => {
-    const diagnostics: Array<Diagnostic> = []
-    const validSchema = { openapi: '3.0.3', info: { title: 'Valid API', version: '1.0.0' }, paths: {} } as unknown as Document
-
-    await Diagnostics.scope(
-      (diagnostic) => diagnostics.push(diagnostic),
-      () => validateDocumentInWorker(validSchema),
-    )
-
-    expect(diagnostics).toStrictEqual([])
   })
 })

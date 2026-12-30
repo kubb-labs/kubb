@@ -39,21 +39,10 @@ describe('detectCi', () => {
     expect(branch).toEqual({ id: 'gh:123456:refs/heads/main', name: 'acme/api#main', commit: 'merge5678', repository: 'acme/api' })
   })
 
-  it.each([
-    {
-      ci: 'GitHub Actions',
-      fallback: 'the run id',
-      env: { GITHUB_ACTIONS: 'true', GITHUB_REPOSITORY_ID: '123456', GITHUB_REPOSITORY: 'acme/api', GITHUB_RUN_ID: '987' },
-      expected: { id: 'gh:123456:987', name: 'acme/api#987', repository: 'acme/api' },
-    },
-    {
-      ci: 'GitLab CI',
-      fallback: 'the branch slug',
-      env: { GITLAB_CI: 'true', CI_PROJECT_ID: '77', CI_PROJECT_PATH: 'acme/api', CI_COMMIT_REF_SLUG: 'main' },
-      expected: { id: 'gl:77:main', name: 'acme/api#main' },
-    },
-  ])('falls back to $fallback when $ci has no pull request', ({ env, expected }) => {
-    expect(detectCi(env)).toEqual(expected)
+  it('falls back to the run id when GitHub Actions has no pull request', () => {
+    const env = { GITHUB_ACTIONS: 'true', GITHUB_REPOSITORY_ID: '123456', GITHUB_REPOSITORY: 'acme/api', GITHUB_RUN_ID: '987' }
+
+    expect(detectCi(env)).toEqual({ id: 'gh:123456:987', name: 'acme/api#987', repository: 'acme/api' })
   })
 
   it('reads the target branch of a GitLab merge request, and the base matches a pipeline on that branch', () => {

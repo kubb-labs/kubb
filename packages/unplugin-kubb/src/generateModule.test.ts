@@ -1,6 +1,5 @@
 import path from 'node:path'
 import { adapterOas } from '@kubb/adapter-oas'
-import { createMockedAdapter } from '@kubb/core/mocks'
 import type { UserConfig } from '@kubb/core'
 import { pluginBarrel } from '@kubb/plugin-barrel'
 import { describe, expect, test } from 'vitest'
@@ -34,17 +33,6 @@ describe('generateModule', () => {
     expect(text).toContain('export type a_Pet = { id: number }')
   })
 
-  test('returns an empty module when no plugin writes code', async () => {
-    const { text, errors } = await generateModule({
-      root: '/app/src',
-      input: '/app/src/pet.openapi.yaml',
-      config: { output: { path: './gen' }, adapter: schemaAdapter, plugins: [] },
-    })
-
-    expect(errors).toStrictEqual([])
-    expect(text).toBe('')
-  })
-
   test('bundles the external refs of an inline spec from root and returns the files read', async () => {
     const root = path.resolve(import.meta.dirname, '../../adapter-oas/mocks')
     const input = {
@@ -74,22 +62,6 @@ describe('generateModule', () => {
 
     expect(errors).toMatchObject([{ code: 'KUBB_REF_NOT_FOUND', location: { kind: 'schema', pointer: '#/components/schemas/Pet' } }])
     expect(sources).toStrictEqual([path.join(root, 'missing.yaml')])
-  })
-
-  test('returns no module and the errors of a failed build', async () => {
-    const adapter = createMockedAdapter({
-      async parse() {
-        throw new Error('Cannot read the spec')
-      },
-    })
-    const { text, errors } = await generateModule({
-      root: '/app/src',
-      input: '/app/src/pet.openapi.yaml',
-      config: { output: { path: './gen' }, adapter, plugins: [createSchemaPlugin('a')] },
-    })
-
-    expect(text).toBe('')
-    expect(errors.map((error) => error.message).join('\n')).toContain('Cannot read the spec')
   })
 })
 

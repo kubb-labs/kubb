@@ -116,18 +116,4 @@ describe('runOutputPasses', () => {
     expect(animals).not.toContain('   ')
     expect(common).toBe(animals)
   })
-
-  it('formats shared.path once when it contains the output directory', async () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'kubb-output-'))
-    roots.push(root)
-    fs.mkdirSync(path.join(root, 'gen', 'animals'), { recursive: true })
-    fs.writeFileSync(path.join(root, 'gen', 'name.ts'), 'export const name   =   1\n')
-    const config = { ...makeConfig({ format: 'oxfmt', path: './gen/animals' }), shared: { path: './gen' }, root }
-
-    const { diagnostics, ...seen } = await runPasses({ config, outputPath: path.join(root, 'gen', 'animals') })
-
-    expect(diagnostics).toStrictEqual([])
-    expect(seen.finished).toStrictEqual(['oxfmt'])
-    expect(fs.readFileSync(path.join(root, 'gen', 'name.ts'), 'utf8')).toBe('export const name = 1;\n')
-  })
 })

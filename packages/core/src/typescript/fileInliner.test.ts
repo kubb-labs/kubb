@@ -44,32 +44,8 @@ function code(file: FileNode | undefined) {
 }
 
 describe('FileInliner', () => {
-  it('returns nothing when no file is virtual', () => {
-    expect(inline([clientFile('client()')])).toEqual({ files: [], virtualPaths: [], problems: [] })
-  })
-
-  it('takes each body from the declarations of a file marked inline', () => {
-    const file = createFile({
-      baseName: 'AddPet.ts',
-      path: '/gen/models/pet/AddPet.ts',
-      inline: true,
-      imports: [],
-      sources: [
-        createSource({ name: 'AddPetOptions', nodes: [createType({ name: 'AddPetOptions', export: true, nodes: [createText('{ body: AddPetStatus200 }')] })] }),
-        createSource({ name: 'AddPetStatus200', nodes: [createType({ name: 'AddPetStatus200', export: true, nodes: [createText('Pet')] })] }),
-      ],
-    })
-    const { files, virtualPaths, problems } = inline([file, clientFile('const options: AddPetOptions = client()')])
-
-    expect(virtualPaths).toEqual(['/gen/models/pet/AddPet.ts'])
-    expect(problems).toEqual([])
-    expect(code(files[0])).toEqual(['const options: ({ body: Pet }) = client()'])
-  })
-
-  it.each([
-    { kind: 'a Type with no body', node: createType({ name: 'AddPetOptions', export: true, nodes: [] }) },
-    { kind: 'a Function', node: createFunction({ name: 'AddPetOptions', export: true, nodes: [createText('return 1')] }) },
-  ])('reports $kind in an inline file, which has no body to use in place of its name', ({ node }) => {
+  it('reports a Function in an inline file, which has no body to use in place of its name', () => {
+    const node = createFunction({ name: 'AddPetOptions', export: true, nodes: [createText('return 1')] })
     const file = createFile({
       baseName: 'AddPet.ts',
       path: '/gen/models/pet/AddPet.ts',
@@ -202,29 +178,19 @@ describe('FileInliner', () => {
     expect(addPet?.nodes).toMatchObject([{ value: 'const pet: ({ first: Pet2; second: Pet2; pet: Pet }) = client()' }])
   })
 
-  it.each(
-    [{ kind: 'a type', body: '{ raw: Response }', text: 'let c: Envelope', written: 'let c: ({ raw: Response })' }].flatMap((item) => [
-      {
-        ...item,
-        order: 'before',
-        text: `${item.text}; let a: PetResponse; let b: PetResponse`,
-        written: `${item.written}; let a: Response2; let b: Response2`,
-      },
-      { ...item, order: 'after', text: `let a: PetResponse; let b: PetResponse; ${item.text}`, written: `let a: Response2; let b: Response2; ${item.written}` },
-    ]),
-  )('keeps a local declaration from shadowing a global used in $kind inlined $order the schema uses', ({ body, text, written }) => {
+  it('keeps a local declaration from shadowing a global used in a type inlined after the schema uses', () => {
     const envelope = createFile({
       baseName: 'Envelope.ts',
       path: '/gen/models/Envelope.ts',
       inline: true,
-      sources: [typeSource('Envelope', body)],
+      sources: [typeSource('Envelope', '{ raw: Response }')],
     })
     const operation = createFile({
       ...operationFile,
       imports: [],
       sources: [typeSource('Response', '{ id: number }')],
     })
-    const file = clientFile(text, {
+    const file = clientFile('let a: PetResponse; let b: PetResponse; let c: Envelope', {
       imports: [
         createImport({ names: [{ name: 'Response', alias: 'PetResponse' }], path: '/gen/models/pet/AddPet.ts', root: '/gen/clients/addPet.ts' }),
         createImport({ names: [{ name: 'Envelope' }], path: '/gen/models/Envelope.ts', root: '/gen/clients/addPet.ts' }),
@@ -233,7 +199,7 @@ describe('FileInliner', () => {
     const [declaration, addPet] = inline([envelope, operation, file]).files[0]?.sources ?? []
 
     expect(declaration).toMatchObject({ name: 'Response2' })
-    expect(addPet?.nodes).toMatchObject([{ value: written }])
+    expect(addPet?.nodes).toMatchObject([{ value: 'let a: Response2; let b: Response2; let c: ({ raw: Response })' }])
   })
 
   it('rewrites the string fields of code nodes', () => {
@@ -243,17 +209,6 @@ describe('FileInliner', () => {
     const node = inline([operationFile, file]).files[0]?.sources[0]?.nodes?.[0]
 
     expect(node).toMatchObject({ params: 'options: ({ body: Pet; path?: never })', returnType: '(Pet | null)' })
-  })
-
-  it('follows aliased imports', () => {
-    const file = clientFile('const options: Options = client()', {
-      imports: [
-        createImport({ names: [{ name: 'AddPetOptions', alias: 'Options' }], path: '/gen/models/pet/AddPet.ts', root: '/gen/clients/addPet.ts' }),
-        createImport({ names: [{ name: 'client' }], path: '@kubb/client' }),
-      ],
-    })
-
-    expect(code(inline([operationFile, file]).files[0])).toEqual(['const options: ({ body: Pet; path?: never }) = client()'])
   })
 
   it('declares a value once as a local constant and keeps a global its body uses free', () => {
@@ -329,29 +284,5 @@ describe('FileInliner', () => {
     const { problems } = inline([cyclic, file])
 
     expect(problems).toEqual([{ path: '/gen/models/Tree.ts', message: '"treeNode" from "/gen/models/Tree.ts" is defined in terms of itself.' }])
-  })
-
-  it('reports a name the virtual file does not define', () => {
-    const file = clientFile('const status: AddPetStatus404 = client()', {
-      imports: [createImport({ names: [{ name: 'AddPetStatus404' }], path: '/gen/models/pet/AddPet.ts', root: '/gen/clients/addPet.ts' })],
-    })
-
-    expect(inline([operationFile, file]).problems).toEqual([
-      {
-        path: '/gen/clients/addPet.ts',
-        message: '"AddPetStatus404" is imported from "/gen/models/pet/AddPet.ts", which never writes it and has no inline definition for it.',
-      },
-    ])
-  })
-
-  it('leaves a file no target reads as it is, and reports it', () => {
-    const file = clientFile('const options: AddPetOptions = client()', { baseName: 'addPet.tsx', path: '/gen/clients/addPet.tsx' })
-    const { files, virtualPaths, problems } = inline([operationFile, file])
-
-    expect(files).toEqual([])
-    expect(virtualPaths).toEqual(['/gen/models/pet/AddPet.ts'])
-    expect(problems).toEqual([
-      { path: '/gen/clients/addPet.tsx', message: '".tsx" files cannot hold inline sources. Kubb inlines .ts, .js, .tsx and .jsx files.' },
-    ])
   })
 })

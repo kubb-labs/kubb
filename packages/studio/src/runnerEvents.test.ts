@@ -6,6 +6,19 @@ const MAX_QUEUED = 1_024
 const warning: KubbEventInput = { type: 'kubb:message', data: { level: 'warn', message: 'careful' } }
 
 describe('createRunnerEvents', () => {
+  it('sends the events of a run to Studio and to the host', async () => {
+    const events = createRunnerEvents()
+    const run = createRun({ id: 'run-1' })
+    const stream = events.relay({ run, result: Promise.resolve() })
+    run.emit(warning)
+    run.close()
+    const studio = await Array.fromAsync(stream)
+    events.close()
+
+    expect(studio).toMatchObject([{ ...warning, run: { id: 'run-1' } }])
+    expect(await Array.fromAsync(events.stream)).toStrictEqual(studio)
+  })
+
   it('keeps sending a run to Studio when the host reads nothing', async () => {
     const run = createRun()
     const reading = Array.fromAsync(createRunnerEvents().relay({ run, result: Promise.resolve() }))

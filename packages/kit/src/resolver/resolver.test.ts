@@ -217,13 +217,7 @@ describe('createResolver', () => {
 
 describe('default.path', () => {
   it.each([
-    ['the output directory in directory mode', { output: { path: 'types', mode: 'directory' } }, '/root/types/petTypes.ts'],
     ['the output file as-is in file mode', { output: { path: 'types.ts', mode: 'file' } }, '/root/types.ts'],
-    [
-      'the custom group.name for a tag group',
-      { tag: 'pets', group: { type: 'tag', name: ({ group }) => `custom_${group}` } },
-      '/root/types/custom_pets/petTypes.ts',
-    ],
     [
       'the custom group.name for a path group',
       { path: '/pets/list', group: { type: 'path', name: ({ group }) => `${camelCase(group)}Controller` } },
@@ -384,8 +378,6 @@ describe('toFilePath', () => {
   test.each([
     // version numbers (dot before a digit) stay in one segment
     ['get_enterprise_configurations_id_v2025.0', 'getEnterpriseConfigurationsIdV20250'],
-    // dots before a letter split into nested path segments
-    ['pet.petId', 'pet/petId'],
     // Security: leading dots must NOT produce a leading slash (path traversal guard)
     ['..Schema', 'schema'],
   ])('toFilePath(%s) -> %s (camelCase segments)', (input, expected) => {

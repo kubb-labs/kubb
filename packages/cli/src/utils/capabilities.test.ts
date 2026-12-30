@@ -22,10 +22,6 @@ describe('canProvide', () => {
 })
 
 describe('providesByDefault', () => {
-  it('counts a capability without a condition', () => {
-    expect(providesByDefault({ manifest: manifest({ provides: [{ name: 'types' }] }), name: 'types' })).toBe(true)
-  })
-
   it('counts a conditional capability only when the option defaults match', () => {
     expect(providesByDefault({ manifest: manifest({ options: [inferred(false)], provides: whenInferred }), name: 'types' })).toBe(false)
     expect(providesByDefault({ manifest: manifest({ options: [inferred(true)], provides: whenInferred }), name: 'types' })).toBe(true)

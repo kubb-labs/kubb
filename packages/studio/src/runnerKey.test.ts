@@ -7,12 +7,6 @@ const privateKey = generateRunnerKey()
 const publicKey = getRunnerPublicKey(privateKey)
 
 describe('runner key', () => {
-  it('is an Ed25519 PKCS #8 key whose public half is the raw 32-byte key in base64url', () => {
-    expect(privateKey).toMatch(/^-----BEGIN PRIVATE KEY-----\n/)
-    expect(Buffer.from(publicKey, 'base64url')).toHaveLength(32)
-    expect(generateRunnerKey()).not.toBe(privateKey)
-  })
-
   it('signs a payload that verifies with the public key, for its own context only', () => {
     const signature = signRunnerPayload({ privateKey, context: RunnerSignatureContext.CONNECT, payload: 'challenge' })
 

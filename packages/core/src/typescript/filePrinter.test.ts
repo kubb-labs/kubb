@@ -1,6 +1,6 @@
 import { ast } from '@kubb/ast'
 import { describe, expect, it } from 'vitest'
-import { createFilePrinter, type ImportExtension } from './index.ts'
+import { createFilePrinter } from './index.ts'
 
 describe('FilePrinter', () => {
   it('returns the declarations separated by blank lines when a source has several nodes', async () => {
@@ -98,27 +98,17 @@ describe('FilePrinter', () => {
     `)
   })
 
-  it.each([{ when: 'the source has no nodes', file: { sources: [ast.factory.createSource({})], imports: [] }, expected: '' }])(
-    'returns $expected when $when',
-    async ({ file, expected }) => {
-      expect(createFilePrinter().print(ast.factory.createFile({ baseName: 'test.ts', path: '/src/test.ts', exports: [], ...file }))).toBe(expected)
-    },
-  )
+  it('keeps a package specifier that ends in .js as-is when an extension is set', async () => {
+    const file = ast.factory.createFile({
+      baseName: 'test.ts',
+      path: '/src/nested/test.ts',
+      sources: [ast.factory.createSource({ name: 'schema', export: true, nodes: [ast.factory.createText('export const schema = myCodec.uint64()')] })],
+      imports: [ast.factory.createImport({ names: [{ name: 'myCodec' }], path: '@modelcontextprotocol/sdk/server/mcp.js' })],
+      exports: [],
+    })
 
-  it.each([{ path: '@modelcontextprotocol/sdk/server/mcp.js', options: { extension: { '.ts': '.ts' } } }] as const)(
-    'keeps the package specifier $path as-is when extension is $options.extension',
-    async ({ path, options }) => {
-      const file = ast.factory.createFile({
-        baseName: 'test.ts',
-        path: '/src/nested/test.ts',
-        sources: [ast.factory.createSource({ name: 'schema', export: true, nodes: [ast.factory.createText('export const schema = myCodec.uint64()')] })],
-        imports: [ast.factory.createImport({ names: [{ name: 'myCodec' }], path })],
-        exports: [],
-      })
-
-      expect(createFilePrinter(options).print(file)).toContain(`import { myCodec } from '${path}'`)
-    },
-  )
+    expect(createFilePrinter({ extension: { '.ts': '.ts' } }).print(file)).toContain("import { myCodec } from '@modelcontextprotocol/sdk/server/mcp.js'")
+  })
 
   describe('copy', () => {
     const file = ast.factory.createFile({ baseName: 'client.ts', path: '/src/client.ts', copy: '/templates/client.ts' })
@@ -130,8 +120,8 @@ describe('FilePrinter', () => {
       'export const client = (options: Options) => axios.create({ ...defaults, ...options })',
     ].join('\n')
 
-    function copy(extension?: ImportExtension, source = template) {
-      return createFilePrinter({ extension }).copy(file, source)
+    function copy(source = template) {
+      return createFilePrinter().copy(file, source)
     }
 
     it('prints the template imports and exports as nodes', () => {
@@ -148,7 +138,7 @@ describe('FilePrinter', () => {
     })
 
     it('keeps quoted import names', () => {
-      expect(copy(undefined, ["import { 'a-b' as ab } from './a.ts'", 'ab()'].join('\n'))).toBe(["import { 'a-b' as ab } from './a'", '', 'ab()'].join('\n'))
+      expect(copy(["import { 'a-b' as ab } from './a.ts'", 'ab()'].join('\n'))).toBe(["import { 'a-b' as ab } from './a'", '', 'ab()'].join('\n'))
     })
 
     it.each([
@@ -157,7 +147,7 @@ describe('FilePrinter', () => {
     ])('keeps the source as written for %s', (_, lines) => {
       const source = lines.join('\n')
 
-      expect(copy(undefined, source)).toBe(source)
+      expect(copy(source)).toBe(source)
     })
 
     it.each([
@@ -176,7 +166,7 @@ describe('FilePrinter', () => {
       ['an export star with an alias', ["export * as a from './a.ts'", 'b()'], ["export * as a from './a'", '', 'b()']],
       ['an import below other code, as TypeScript hoists it', ['a()', "import { b } from './b.ts'"], ['a()', '', "import { b } from './b'"]],
     ])('lifts %s', (_, lines, expected) => {
-      expect(copy(undefined, lines.join('\n'))).toBe(expected.join('\n'))
+      expect(copy(lines.join('\n'))).toBe(expected.join('\n'))
     })
 
     it.each([
@@ -186,13 +176,13 @@ describe('FilePrinter', () => {
     ])('keeps the source as written for %s', (_, lines) => {
       const source = lines.join('\n')
 
-      expect(copy(undefined, source)).toBe(source)
+      expect(copy(source)).toBe(source)
     })
 
     it.each(['#!/usr/bin/env node', "'use client'"])('keeps %s above the lifted imports', (header) => {
       const source = [header, "import { api } from './api.ts'", 'api()'].join('\n')
 
-      expect(copy(undefined, source)).toBe([header, "import { api } from './api'", 'api()'].join('\n\n'))
+      expect(copy(source)).toBe([header, "import { api } from './api'", 'api()'].join('\n\n'))
     })
   })
 })

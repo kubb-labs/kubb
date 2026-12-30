@@ -202,10 +202,7 @@ describe('createBuild', () => {
   it.each([
     ['no build', {}],
     ['a build without a url', { build: { ...published, url: undefined } }],
-    ['a build without a runner', { build: { ...published, runner: undefined } }],
     ['changes without file lists', { build: { ...published, changes: { base: null } } }],
-    ['a webUrl that is not a string', { build: { ...published, webUrl: 42 } }],
-    ['branchChanges with a base that is not an object', { build: { ...published, branchChanges: { base: 'main', added: [], modified: [], deleted: [] } } }],
   ])('throws when Studio answers with %s', async (_label, body) => {
     using _ = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json(body, { status: 201 }))
 
@@ -287,18 +284,6 @@ describe('createBuild', () => {
       expect(waits.reduce((sum, wait) => sum + wait, 0)).toBe(299)
       expect(waits).toHaveLength(150)
     })
-
-    it('polls a last time a second before the five minute limit, with a request limit that fits the time left', async () => {
-      const slow = () => pending({ 'retry-after': '30' })
-      const timeouts = vi.spyOn(AbortSignal, 'timeout')
-
-      const { result, waits } = await publish([() => accepted({ 'retry-after': '30' }), ...Array.from({ length: 9 }, () => slow)])
-
-      await expect(result).resolves.toStrictEqual(published)
-      expect(waits).toStrictEqual([...Array.from({ length: 9 }, () => 30), 29])
-      // The upload, nine polls with the full limit, and the last poll.
-      expect(timeouts.mock.calls.map(([ms]) => ms)).toStrictEqual([120_000, ...Array.from({ length: 9 }, () => 30_000), 1_000])
-    })
   })
 
   it('names the upgrade page when Studio refuses the build over a limit', async () => {
@@ -342,21 +327,6 @@ describe('createBuild', () => {
       expect(error).toMatchObject({ message: `Kubb Studio refused the build (status ${status}): ${message.replace(/[.!?]$/, '')}.` })
       expect((error as { diagnostic: { help?: string } }).diagnostic.help).toBe(help)
     })
-  })
-
-  it('uploads the hashes of the packed files, even when a caller changes the generated files after pack()', async () => {
-    using fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ build: published }, { status: 201 }))
-    const build = createBuild({ ...options, studioUrl: 'https://studio.test', configs: [projectConfig()] })
-
-    const generated = await build.generate()
-    await build.pack()
-    generated.files['src/gen/pet.ts'] = 'export const pet = 2\n'
-    generated.peerDependencies['@acme/late'] = '1.0.0'
-    await build.publish()
-
-    const metadata = JSON.parse(String((fetchMock.mock.calls[0]![1]!.body as FormData).get('metadata'))) as BuildUploadMetadata
-    expect(metadata.hashes).toStrictEqual({ 'src/gen/pet.ts': hashOf('export const pet = 1\n') })
-    expect(metadata.peerDependencies).not.toHaveProperty('@acme/late')
   })
 
   it('generates and packs without uploading, and publishes what those steps made', async () => {

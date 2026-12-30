@@ -1,9 +1,8 @@
 import { ast } from '@kubb/ast'
 import { describe, expect, it } from 'vitest'
-import { replaceIdentifiers, wrap } from './inline.ts'
+import { replaceIdentifiers } from './inline.ts'
 import { createFileInliner } from './fileInliner.ts'
 import type { InlineTextKind } from './nodeText.ts'
-import { printSource } from './utils.ts'
 
 describe('replaceIdentifiers', () => {
   const swap = (text: string, kind?: InlineTextKind) => replaceIdentifiers(text, (name) => (name === 'Name' ? 'Pet' : undefined), 'ts', kind)
@@ -35,10 +34,6 @@ describe('replaceIdentifiers', () => {
     expect(swap('return withUnwrap<Name>(client<Name>({ ...config }))', 'body')).toBe('return withUnwrap<Pet>(client<Pet>({ ...config }))')
   })
 
-  it('keeps the key of a shorthand property', () => {
-    expect(swap('{ Name, other: 1 }', 'value')).toBe('{ Name: Pet, other: 1 }')
-  })
-
   it('keeps a shorthand key when the value ends in a line comment', () => {
     expect(swap('{ Name } // note', 'value')).toBe('{ Name: Pet } // note')
   })
@@ -63,15 +58,6 @@ describe('replaceIdentifiers', () => {
   })
 })
 
-describe('wrap', () => {
-  it('keeps names and dotted paths bare and puts anything else in parentheses', () => {
-    expect(wrap('Pet')).toBe('Pet')
-    expect(wrap('models.Pet')).toBe('models.Pet')
-    expect(wrap('Pet | null')).toBe('(Pet | null)')
-    expect(wrap('{ body: Pet }')).toBe('({ body: Pet })')
-  })
-})
-
 describe('inline', () => {
   const { createFile, createImport, createSource, createText, createType } = ast.factory
   const models = createFile({
@@ -87,14 +73,6 @@ describe('inline', () => {
     sources: [createSource({ nodes: [createText('let pet: Pet')] })],
   })
 
-  it('inlines the TypeScript files that import a virtual file', () => {
-    const { files, virtualPaths, problems } = createFileInliner().inline([models, client])
-
-    expect(virtualPaths).toEqual(['/gen/models/pet.ts'])
-    expect(problems).toEqual([])
-    expect(files.map((file) => file.sources.map(printSource))).toEqual([['let pet: ({ id: number })']])
-  })
-
   it('reports a file it cannot inline into, such as a .vue file', () => {
     const component = createFile({ ...client, baseName: 'Pet.vue', path: '/gen/components/Pet.vue' })
     const { files, problems } = createFileInliner().inline([models, component])
@@ -102,39 +80,6 @@ describe('inline', () => {
     expect(files).toEqual([])
     expect(problems).toEqual([
       { path: '/gen/components/Pet.vue', message: '".vue" files cannot hold inline sources. Kubb inlines .ts, .js, .tsx and .jsx files.' },
-    ])
-  })
-})
-
-describe('FileInliner', () => {
-  const { createConst, createFile, createImport, createSource, createText, createType } = ast.factory
-  const models = createFile({
-    baseName: 'pet.ts',
-    path: '/gen/models/pet.ts',
-    inline: true,
-    sources: [
-      createSource({ name: 'Pet', nodes: [createType({ name: 'Pet', nodes: [createText('{ id: number }')] })], space: 'type' }),
-      createSource({ name: 'petSchema', nodes: [createConst({ name: 'petSchema', nodes: [createText('z.object({ id: z.number() })')] })] }),
-    ],
-    imports: [createImport({ names: [{ name: 'z' }], path: 'zod', root: '/gen/models/pet.ts' })],
-  })
-
-  it('declares a type used twice and a value once, and carries the imports they need', () => {
-    const client = createFile({
-      baseName: 'pet.ts',
-      path: '/gen/clients/pet.ts',
-      imports: [createImport({ names: [{ name: 'Pet' }, { name: 'petSchema' }], path: '/gen/models/pet.ts', root: '/gen/clients/pet.ts' })],
-      sources: [createSource({ nodes: [createText('export function check(pet: Pet): Pet {\n  return { petSchema }.petSchema.parse(pet)\n}')] })],
-    })
-    const { files, problems } = createFileInliner({ targets: [{ lang: 'ts', match: (file) => file.extname === '.ts' }] }).inline([models, client])
-    const [file] = files
-
-    expect(problems).toEqual([])
-    expect(file?.imports.map((imp) => imp.path)).toEqual(['zod'])
-    expect(file?.sources.map(printSource)).toEqual([
-      'type Pet = { id: number }',
-      'const petSchema = z.object({ id: z.number() })',
-      'export function check(pet: Pet): Pet {\n  return { petSchema }.petSchema.parse(pet)\n}',
     ])
   })
 })

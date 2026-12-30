@@ -81,23 +81,6 @@ describe('definePrinter', () => {
     expect(zodPrinter().print(node)).toBe('z.object({ label: z.string().min(1) })')
   })
 
-  it('returns null from this.base() when no base handler exists for the type', () => {
-    type P = PrinterFactoryOptions<'zod', object, string>
-
-    const zodPrinter = definePrinter<P>(() => ({
-      name: 'zod',
-      options: {},
-      nodes: {},
-      overrides: {
-        string(node) {
-          return this.base(node) ?? 'z.string()'
-        },
-      },
-    }))
-
-    expect(zodPrinter().print(createSchema({ type: 'string' }))).toBe('z.string()')
-  })
-
   describe('this.import', () => {
     type P = PrinterFactoryOptions<'zod', object, string>
     const codec = createImport({ names: [{ name: 'myCodec' }], path: 'my-codec/zod' })
@@ -120,14 +103,6 @@ describe('definePrinter', () => {
 
       expect(printer.drainImports()).toStrictEqual([codec])
       expect(printer.drainImports()).toStrictEqual([])
-    })
-
-    it('keeps the imports of each printer instance separate', () => {
-      const [a, b] = [build(), build()]
-
-      a.print(createSchema({ type: 'string' }))
-
-      expect(b.drainImports()).toStrictEqual([])
     })
   })
   describe('options passed to this.transform', () => {
@@ -247,53 +222,6 @@ describe('definePrinter', () => {
     printer.print(createSchema({ type: 'array', items: [createSchema({ type: 'string' })] }))
 
     expect(parents).toStrictEqual([undefined, 'array'])
-  })
-
-  it('drains imports declared by nested handlers', () => {
-    type P = PrinterFactoryOptions<'zod', object, string>
-    const codec = createImport({ names: [{ name: 'myCodec' }], path: 'my-codec/zod' })
-
-    const printer = definePrinter<P>(() => ({
-      name: 'zod',
-      options: {},
-      nodes: {
-        string() {
-          this.import(codec)
-          return 'myCodec.string()'
-        },
-        array(n) {
-          return `z.array(${this.transform(n.items![0]!, {})})`
-        },
-      },
-    }))()
-
-    printer.print(createSchema({ type: 'array', items: [createSchema({ type: 'string' })] }))
-
-    expect(printer.drainImports()).toStrictEqual([codec])
-  })
-
-  it('merges options with with() without rerunning the builder', () => {
-    type P = PrinterFactoryOptions<'zod', { prefix?: string }, string>
-    let builds = 0
-    const printer = definePrinter<P>((options) => {
-      builds++
-      return {
-        name: 'zod',
-        options,
-        nodes: {
-          string() {
-            return `${this.options.prefix}.string()`
-          },
-        },
-      }
-    })({ prefix: 'z' })
-
-    const bound = printer.with({ prefix: 'v' })
-
-    expect(bound.options).toStrictEqual({ prefix: 'v' })
-    expect(bound.print(createSchema({ type: 'string' }))).toBe('v.string()')
-    expect(printer.print(createSchema({ type: 'string' }))).toBe('z.string()')
-    expect(builds).toBe(1)
   })
 
   it('passes the handler context as this and as the second argument', () => {

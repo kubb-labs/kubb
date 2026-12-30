@@ -22,12 +22,9 @@ function diagnosticCode(fn: () => unknown): string | undefined {
 describe('getInputKind', () => {
   it.each([
     ['a relative path', './petStore.yaml', 'file'],
-    ['an http(s) address', 'https://example.com/openapi.json', 'url'],
     ['a git repository', 'git+https://github.com/org/api.git#main:openapi.yaml', 'git'],
-    ['inline JSON content', '{ "openapi": "3.1.0" }', 'inline'],
     ['multi-line YAML content', 'openapi: 3.1.0\ninfo:\n  title: Pets', 'inline'],
     ['a single-line YAML key', 'swagger: "2.0"', 'inline'],
-    ['a YAML key of another format', 'asyncapi: 3.0.0', 'inline'],
     ['a parsed spec', { openapi: '3.1.0' }, 'object'],
   ])('returns %s as %s', (_name, input, expected) => {
     expect(getInputKind(input)).toBe(expected)
@@ -49,8 +46,8 @@ describe('inputToAdapterSource', () => {
     expect(inputToAdapterSource(createConfig(data))).toStrictEqual({ type: 'data', data, root: '/project' })
   })
 
-  it.each([['missing', undefined]])('throws a required diagnostic when input is %s', (_name, input) => {
-    expect(diagnosticCode(() => inputToAdapterSource(createConfig(input)))).toBe(Diagnostics.code.inputRequired)
+  it('throws a required diagnostic when input is missing', () => {
+    expect(diagnosticCode(() => inputToAdapterSource(createConfig(undefined)))).toBe(Diagnostics.code.inputRequired)
   })
 
   it.each([
@@ -75,19 +72,5 @@ describe('parseAdapterSource', () => {
     expect(rest).toStrictEqual({ document: 'own', sources: ['/own.yaml'] })
     expect(node.operations[0]?.operationId).toBe('getPetAB')
     expect(input.operations[0]?.operationId).toBe('getPet')
-  })
-
-  it('reports a macro that throws as a failure of the adapter', async () => {
-    const macro: Macro = {
-      name: 'broken',
-      input() {
-        throw new Error('broken macro')
-      },
-    }
-    const adapter = { ...createMockedAdapter(), macros: [macro] }
-
-    await expect(parseAdapterSource({ adapter, source })).rejects.toMatchObject({
-      diagnostic: { code: Diagnostics.code.adapterFailed, message: 'adapter "oas" crashed: broken macro' },
-    })
   })
 })

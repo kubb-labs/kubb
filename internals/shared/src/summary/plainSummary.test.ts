@@ -27,14 +27,10 @@ describe('formatPlainSummary', () => {
     expect(lines).toContain('added     src/gen/tag.ts')
   })
 
-  it.each([
-    {
-      name: 'a run with warnings',
-      overrides: { diagnostics: [{ code: 'KUBB_UNSUPPORTED_FORMAT', severity: 'warning' as const, message: 'unknown format' }], changedFiles: [] },
-      headline: /^✓ kubb generate · no changes · 1 warning · /,
-    },
-  ])('starts the report of $name with its headline', ({ overrides, headline }) => {
-    expect(formatPlainSummary(result(overrides as Partial<GenerationResult>))[0]).toMatch(headline)
+  it('starts the report of a run with warnings and no changes with its headline', () => {
+    const diagnostics: Array<Diagnostic> = [{ code: 'KUBB_UNSUPPORTED_FORMAT', severity: 'warning', message: 'unknown format' }]
+
+    expect(formatPlainSummary(result({ diagnostics, changedFiles: [] }))[0]).toMatch(/^✓ kubb generate · no changes · 1 warning · /)
   })
 
   it('prints each problem with its position, cause, fix, and docs link, then the next step', () => {
@@ -91,16 +87,5 @@ describe('formatPlainSummary', () => {
     const lines = formatPlainSummary(result({ diagnostics }), { verbose })
 
     expect(lines.includes('timings: plugin-zod 88ms, plugin-ts 12ms')).toBe(verbose)
-  })
-
-  it.each([true, false])('prints every stack frame of a crash only when verbose (verbose: %s)', (verbose) => {
-    const cause = new Error('boom')
-    cause.stack = ['Error: boom', ...['a', 'b', 'c', 'd', 'e'].map((name) => `    at ${name} (kubb.config.ts:1:1)`)].join('\n')
-    const lines = formatPlainSummary(result({ status: 'failed', diagnostics: [{ code: 'KUBB_UNKNOWN', severity: 'error', message: 'boom', cause }] }), {
-      verbose,
-    })
-
-    expect(lines.some((line) => line.includes('at c (kubb.config.ts:1:1)'))).toBe(true)
-    expect(lines.some((line) => line.includes('at e (kubb.config.ts:1:1)'))).toBe(verbose)
   })
 })

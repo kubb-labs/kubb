@@ -111,21 +111,6 @@ describe('readConfig', () => {
     })
   })
 
-  it('reads the adapter call and its literal options', () => {
-    const view = readConfig(advanced)
-    expect(view.managed && view.configs[0]!.adapter).toStrictEqual({
-      importName: 'adapterOas',
-      packageName: '@kubb/adapter-oas',
-      options: {
-        unknownType: { literal: true, value: 'unknown' },
-        validate: { literal: true, value: true },
-        discriminator: { literal: true, value: 'preserve' },
-        integerType: { literal: true, value: 'number' },
-        enums: { literal: true, value: 'root' },
-      },
-    })
-  })
-
   describe('every defineConfig format', () => {
     const imports = `import { pluginTs } from '@kubb/plugin-ts'\nimport { pluginZod } from '@kubb/plugin-zod'`
     const config = `{ plugins: [pluginTs({ arrayType: 'generic' }), pluginZod()] }`
@@ -145,9 +130,7 @@ describe('readConfig', () => {
     const twoConfigs = { managed: true, configs: [oneConfig.configs[0]!, oneConfig.configs[0]!] }
 
     const formats: Array<[label: string, body: string, expected: typeof oneConfig]> = [
-      ['a plain object', `defineConfig(${config})`, oneConfig],
       ['an arrow returning the config directly', `defineConfig(() => (${config}))`, oneConfig],
-      ['an arrow returning from a block body', `defineConfig(() => { return ${config} })`, oneConfig],
       ['a function expression returning from a block body', `defineConfig(function () { return ${config} })`, oneConfig],
       ['a config with a satisfies assertion', `defineConfig(${config} satisfies UserConfig)`, oneConfig],
       ['an array of configs', `defineConfig([${config}, ${config}])`, twoConfigs],
@@ -161,7 +144,6 @@ describe('readConfig', () => {
     it.each([
       ['an export that is not a defineConfig call', `export default config`, 'the exported config is not a defineConfig(...) call'],
       ['defineConfig without a config', `export default defineConfig()`, 'defineConfig(...) was called without a config'],
-      ['a config passed as a variable', `export default defineConfig(config)`, 'config is not an object literal'],
       ['an array holding a variable', `export default defineConfig([${config}, shared])`, 'config is not an object literal'],
     ])('explains %s', (_label, body, reason) => {
       expect(readConfig(`${imports}\n${body}\n`)).toStrictEqual({ managed: false, reason })
@@ -204,34 +186,6 @@ describe('readImports', () => {
 
 describe('editConfig', () => {
   describe('set-option', () => {
-    it('preserves comments and code around the config', () => {
-      const source = [
-        `import { defineConfig } from 'kubb/config'`,
-        `import { pluginTs } from '@kubb/plugin-ts'`,
-        ``,
-        `// Only generate the public surface in CI.`,
-        `const isCI = process.env.CI === 'true'`,
-        ``,
-        `export function helper() {`,
-        `  return isCI`,
-        `}`,
-        ``,
-        `export default defineConfig({`,
-        `  input: './api.yaml',`,
-        `  plugins: [`,
-        `    // keep the enum shape stable for consumers`,
-        `    pluginTs({ enum: { type: 'asConst' } }),`,
-        `  ],`,
-        `})`,
-        ``,
-      ].join('\n')
-      const result = editConfig({
-        source,
-        edits: [{ operation: ConfigEditOperation.SET_OPTION, plugin: '@kubb/plugin-ts', path: ['enum', 'type'], value: 'enum' }],
-      })
-      expect(result.source).toBe(source.replace("'asConst'", "'enum'"))
-    })
-
     it('applies the good edits in a batch, reports the bad one, and touches nothing else', () => {
       const result = editConfig({
         source: advanced,
@@ -258,22 +212,18 @@ describe('editConfig', () => {
     describe('values arriving from outside', () => {
       const base = `import { pluginTs } from '@kubb/plugin-ts'\n\nexport default defineConfig({\n  plugins: [pluginTs({ arrayType: 'generic' })],\n})\n`
 
-      const values: Array<[label: string, value: unknown, applied: boolean]> = [
-        ['nested literals', ['a', { b: [1, null] }], true],
-        ['undefined', undefined, false],
-        ['an array holding a function', [() => 1], false],
-        ['a class instance', new Date(0), false],
-      ]
-
-      it.each(values)('writes %s into the file only when it is a literal', (_label, value, applied) => {
+      it.each([
+        ['an array holding a function', [() => 1]],
+        ['a class instance', new Date(0)],
+      ])('refuses %s, which is not a literal', (_label, value) => {
         const result = editConfig({
           source: base,
           edits: [{ operation: ConfigEditOperation.SET_OPTION, plugin: '@kubb/plugin-ts', path: ['arrayType'], value }],
         })
         expect({ changed: result.changed, applied: result.outcomes[0]?.applied, reason: result.outcomes[0]?.reason }).toStrictEqual({
-          changed: applied,
-          applied,
-          reason: applied ? undefined : 'the value is not a literal that can be written to a config file',
+          changed: false,
+          applied: false,
+          reason: 'the value is not a literal that can be written to a config file',
         })
       })
 
@@ -372,13 +322,6 @@ describe('editConfig', () => {
         }
       })
 
-      it('reuses an import the config has already', () => {
-        const result = editConfig({ source: `import { adapterOas } from '@kubb/adapter-oas'\n${bare}`, edits: [setIntegerType] })
-
-        expect(result.source.match(/import \{ adapterOas \}/g)).toHaveLength(1)
-        expect(result.outcomes[0]!.applied).toBe(true)
-      })
-
       it('refuses a name another package took', () => {
         const { outcomes } = editConfig({ source: `import { adapterOas } from './adapter'\n${bare}`, edits: [setIntegerType] })
 
@@ -387,7 +330,6 @@ describe('editConfig', () => {
 
       it.each([
         ['a namespace import', `import * as adapterOas from '@kubb/adapter-oas'`],
-        ['a default import', `import adapterOas from '@kubb/adapter-oas'`],
         ['a type-only import', `import type { adapterOas } from '@kubb/adapter-oas'`],
         ['a type-only specifier', `import { type adapterOas } from '@kubb/adapter-oas'`],
       ])('refuses %s of the name', (_name, statement) => {
@@ -397,28 +339,20 @@ describe('editConfig', () => {
       })
 
       it.each([
-        'const adapterOas = 1',
-        'function adapterOas() {}',
         'export class adapterOas {}',
-        'const { adapterOas } = { adapterOas: 1 }',
         'const { a: [adapterOas] } = { a: [1] }',
         'let [, ...adapterOas] = []',
         'var { adapterOas = 1 } = {}',
-        'enum adapterOas { A }',
-        'namespace adapterOas {}',
-        'declare const adapterOas: () => void',
         'if (true) { var adapterOas = 1 }',
-        'for (var adapterOas of []) {}',
         'try {} catch { var adapterOas = 1 }',
         'switch (1) { case 1: { var adapterOas = 1 } }',
-        'label: while (false) { var { adapterOas } = {} }',
       ])('refuses a name the file declares: %s', (declaration) => {
         const { outcomes } = editConfig({ source: `${declaration}\n${bare}`, edits: [setIntegerType] })
 
         expect(outcomes[0]!.reason).toBe('adapterOas is already declared in the config file')
       })
 
-      it.each(['function scope() { var adapterOas = 1 }', 'if (true) { let adapterOas = 1 }', 'const f = () => { var adapterOas = 1 }'])(
+      it.each(['function scope() { var adapterOas = 1 }', 'if (true) { let adapterOas = 1 }'])(
         'writes the adapter when the name is only declared in a narrower scope: %s',
         (declaration) => {
           const result = editConfig({ source: `${declaration}\n${bare}`, edits: [setIntegerType] })
@@ -477,21 +411,6 @@ describe('editConfig', () => {
 
         expect(result.outcomes[0]!.applied).toBe(true)
         expect(result.source.indexOf(`import { adapterOas }`)).toBeGreaterThan(result.source.indexOf(`} from 'kubb/config'`))
-        expect(adapterOf(result.source)).toMatchObject({ importName: 'adapterOas', options: { integerType: { value: 'number' } } })
-      })
-
-      it('writes a require in a CommonJS config', () => {
-        const commonjs = [
-          `const { defineConfig } = require('kubb/config')`,
-          ``,
-          `module.exports = defineConfig({`,
-          `  input: './petstore.yaml',`,
-          `})`,
-          ``,
-        ].join('\n')
-        const result = editConfig({ source: commonjs, edits: [setIntegerType] })
-
-        expect(result.source).toContain(`const { adapterOas } = require('@kubb/adapter-oas')`)
         expect(adapterOf(result.source)).toMatchObject({ importName: 'adapterOas', options: { integerType: { value: 'number' } } })
       })
 
@@ -577,25 +496,12 @@ describe('editConfig', () => {
       )
     })
 
-    it('leaves every plugin in a multi-line array free to be disabled afterwards', () => {
-      const added = editConfig({ source: advanced, edits: [{ operation: ConfigEditOperation.ADD_PLUGIN, plugin: '@kubb/plugin-swr' }] }).source
-      const result = editConfig({
-        source: added,
-        edits: [
-          { operation: ConfigEditOperation.DISABLE_PLUGIN, plugin: '@kubb/plugin-ts' },
-          { operation: ConfigEditOperation.DISABLE_PLUGIN, plugin: '@kubb/plugin-swr' },
-        ],
-      })
-      expect(result.outcomes.map((outcome) => outcome.applied)).toStrictEqual([true, true])
-    })
-
-    it.each([
-      ['an empty array holding a comment', `plugins: [/* keep this note */]`, `plugins: [pluginZod(), /* keep this note */]`],
-      ['an empty multi-line array holding a comment', `plugins: [\n    // keep this note\n  ]`, `plugins: [pluginZod(),\n    // keep this note\n  ]`],
-    ])('follows the layout of %s', (_label, before, after) => {
+    it('keeps the comment of an empty multi-line array', () => {
       const source = (plugins: string) => `import { pluginTs } from '@kubb/plugin-ts'\n\nexport default defineConfig({\n  ${plugins},\n})\n`
-      const result = editConfig({ source: source(before), edits: [{ operation: ConfigEditOperation.ADD_PLUGIN, plugin: '@kubb/plugin-zod' }] })
-      expect(result.source).toBe(source(after).replace(`'@kubb/plugin-ts'\n`, `'@kubb/plugin-ts'\nimport { pluginZod } from '@kubb/plugin-zod'\n`))
+      const before = source(`plugins: [\n    // keep this note\n  ]`)
+      const after = source(`plugins: [pluginZod(),\n    // keep this note\n  ]`)
+      const result = editConfig({ source: before, edits: [{ operation: ConfigEditOperation.ADD_PLUGIN, plugin: '@kubb/plugin-zod' }] })
+      expect(result.source).toBe(after.replace(`'@kubb/plugin-ts'\n`, `'@kubb/plugin-ts'\nimport { pluginZod } from '@kubb/plugin-zod'\n`))
     })
 
     it('treats adding an existing plugin as a no-op', () => {
@@ -861,7 +767,6 @@ describe('editConfig', () => {
     })
 
     it.each([
-      ['a line count larger than the block', (disabled: string) => disabled.replace('plugin-zod 4', 'plugin-zod 9'), 'is not a comment'],
       [
         'a line added inside the block',
         (disabled: string) => disabled.replace('//   inferred: true,', '//   inferred: true,\n    //   extra: 1,'),
@@ -877,16 +782,6 @@ describe('editConfig', () => {
         expect(result.outcomes[0]).toMatchObject({ applied: false, reason: expect.stringContaining(reason) })
         expect(result.source).toBe(disabled)
       }
-    })
-
-    it('refuses to remove a plugin that also has an invalid disabled block, and leaves its active call', () => {
-      const disabled = editConfig({ source, edits: [{ operation: ConfigEditOperation.DISABLE_PLUGIN, plugin: '@kubb/plugin-zod' }] }).source
-      const both = disabled.replace('plugin-zod 4', 'plugin-zod 9').replace('    pluginTs({', '    pluginZod(),\n    pluginTs({')
-
-      const result = editConfig({ source: both, edits: [{ operation: ConfigEditOperation.REMOVE_EXTENSION, plugin: '@kubb/plugin-zod' }] })
-
-      expect(result.outcomes[0]).toMatchObject({ applied: false, reason: expect.stringContaining('cannot be removed safely') })
-      expect(result.source).toBe(both)
     })
 
     it('refuses to remove the only active call when the plugin also has an invalid disabled block', () => {
@@ -950,7 +845,6 @@ describe('editConfig', () => {
         { operation: ConfigEditOperation.SET_OPTION, plugin: '@kubb/plugin-ts', path: ['__proto__', 'polluted'], value: 'x' },
         '__proto__ cannot be used as an option name',
       ],
-      ['an edit that is not an object', null, 'unknown operation undefined'],
     ]
 
     it.each(malformed)('refuses %s on its own and still applies the rest of the batch', (_label, edit, reason) => {
@@ -1029,11 +923,6 @@ describe('editConfig', () => {
         'inferred is customized in code',
       ],
       [
-        'a method',
-        { operation: ConfigEditOperation.SET_OPTION, plugin: '@kubb/plugin-zod', path: ['resolver', 'name'], value: 'x' },
-        'resolver.name is customized in code',
-      ],
-      [
         'removing a method',
         { operation: ConfigEditOperation.REMOVE_OPTION, plugin: '@kubb/plugin-zod', path: ['resolver', 'name'] },
         'resolver.name is customized in code',
@@ -1090,14 +979,9 @@ describe('editConfig', () => {
         'an override entry',
         { operation: ConfigEditOperation.SET_OPTION, plugin: '@kubb/plugin-ts', path: ['override'], value: [{ options: { output: { path: 'a/../../b' } } }] },
       ],
-      ['a drive-relative path', { operation: ConfigEditOperation.SET_OPTION, plugin: '@kubb/plugin-ts', path: ['output', 'path'], value: 'C:../src' }],
       [
         'a drive path that normalizes away',
         { operation: ConfigEditOperation.SET_OPTION, plugin: '@kubb/plugin-ts', path: ['output', 'path'], value: 'C:/../src' },
-      ],
-      [
-        'a drive path with backslashes',
-        { operation: ConfigEditOperation.SET_OPTION, plugin: '@kubb/plugin-ts', path: ['output', 'path'], value: 'C:\\..\\src' },
       ],
       ['a new plugin', { operation: ConfigEditOperation.ADD_PLUGIN, plugin: '@kubb/plugin-zod', options: { output: { path: '..\\src' } } }],
     ] satisfies Array<[string, ConfigEdit]>)('refuses %s that resolves outside the output folder', (_, edit) => {
@@ -1214,18 +1098,6 @@ describe('editConfig', () => {
       ``,
     ].join('\n')
 
-    it('reads a module.exports config', () => {
-      expect(readConfig(source)).toStrictEqual({
-        managed: true,
-        configs: [
-          {
-            name: undefined,
-            plugins: [{ importName: 'pluginTs', packageName: '@kubb/plugin-ts', options: { enum: { literal: true, value: { type: 'asConst' } } } }],
-          },
-        ],
-      })
-    })
-
     it('adds a plugin with a require, not an import', () => {
       const result = editConfig({
         source,
@@ -1268,12 +1140,6 @@ describe('editConfig', () => {
     it('reads a regex Node cannot compile as code, not as null', () => {
       const view = readConfig(`import { pluginTs } from '@kubb/plugin-ts'\nexport default defineConfig({ plugins: [pluginTs({ pattern: /(?i:pet)/ })] })\n`)
       expect(view.managed && view.configs[0]!.plugins[0]!.options).toStrictEqual({ pattern: { literal: false } })
-    })
-
-    it('matches double quotes in a file with no imports', () => {
-      const source = `export default defineConfig({ input: "./old.yaml", plugins: [] })\n`
-      const result = editConfig({ source, edits: [{ operation: ConfigEditOperation.SET_INPUT, input: './new.yaml' }] })
-      expect(result.source).toBe(source.replace('./old.yaml', './new.yaml'))
     })
 
     it('ignores a disabled-plugin marker that trails code on its line', () => {

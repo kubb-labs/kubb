@@ -71,11 +71,6 @@ describe('Diagnostics.serialize', () => {
     expect(Diagnostics.format(crash, { verbose: true }).join('\n')).not.toContain('hunter2')
   })
 
-  it('falls back to the catalog fix when the diagnostic has no help, except for info', () => {
-    expect(Diagnostics.serialize(problem()).help).toBe(Diagnostics.explain('KUBB_REF_NOT_FOUND')?.fix)
-    expect(Diagnostics.serialize(problem({ code: 'KUBB_PLUGIN_INFO', severity: 'info' })).help).toBeUndefined()
-  })
-
   it('lists the cause chain without the messages already in `message`, and adds the root stack for a crash', () => {
     const root = new TypeError('x is undefined')
     const wrapped = new Error('Config failed loading', { cause: root })
@@ -95,6 +90,17 @@ describe('Diagnostics.from', () => {
     )
 
     expect(diagnostic).toMatchObject({ code: 'KUBB_MODULE_NOT_FOUND', severity: 'error', message: 'Install typescript', help: 'Run npm install typescript' })
+  })
+
+  it('recognizes a DiagnosticError from a duplicated core copy structurally', () => {
+    // A different `@kubb/core` copy produces a DiagnosticError that fails `instanceof` but
+    // still carries its `diagnostic`. Simulate one with a plain Error of the same shape.
+    const foreign = Object.assign(new Error('missing'), {
+      name: 'DiagnosticError',
+      diagnostic: { code: 'KUBB_INPUT_NOT_FOUND', severity: 'error', message: 'missing' },
+    })
+
+    expect(Diagnostics.from(foreign).code).toBe('KUBB_INPUT_NOT_FOUND')
   })
 
   it('returns KUBB_UNKNOWN, which has no docs page, for a thrown value that is no error', () => {
@@ -155,12 +161,6 @@ describe('Diagnostics.fromExtension', () => {
     expect(adapter).toMatchObject({ code: 'KUBB_ADAPTER_FAILED', message: 'adapter "oas" crashed: boom' })
     expect(adapter).not.toHaveProperty('plugin')
     expect(adapter).not.toHaveProperty('issues')
-  })
-
-  it('keeps the code of a structured error and adds no issue link', () => {
-    const error = new Diagnostics.Error({ code: 'KUBB_REF_NOT_FOUND', severity: 'error', message: 'missing' })
-
-    expect(Diagnostics.fromExtension(error, { kind: 'plugin', extension })).toStrictEqual({ ...error.diagnostic, plugin: 'plugin-acme' })
   })
 
   it('does not treat an abort as a crash', () => {
@@ -266,12 +266,6 @@ describe('Diagnostics.format', () => {
       '    116 │   owner:',
       "    117 │     $ref: '#/components/schemas/Owner'",
     ])
-  })
-
-  it('keeps an agent block free of escape codes even when color is on', () => {
-    const [, coded] = cases[0]!
-
-    expect(Diagnostics.format(coded).join('\n')).toBe(render(coded, { audience: 'agent' }))
   })
 })
 

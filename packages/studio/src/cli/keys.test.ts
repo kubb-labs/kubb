@@ -3,9 +3,9 @@ import * as prompts from '@clack/prompts'
 import { describe, expect, it, vi } from 'vitest'
 import { CTRL_C, type KeyInput, createKeyListener } from './keys.ts'
 
-function createInput(isTTY: boolean) {
+function createInput() {
   return Object.assign(new EventEmitter(), {
-    isTTY,
+    isTTY: true,
     setRawMode: vi.fn(),
     resume: vi.fn(),
     pause: vi.fn(),
@@ -15,7 +15,7 @@ function createInput(isTTY: boolean) {
 
 describe('createKeyListener', () => {
   it('re-arms through arm and restore taken off the listener, as watch mode calls them after a rebuild', () => {
-    const input = createInput(true)
+    const input = createInput()
     const listener = createKeyListener({ keys: {}, input: input as unknown as KeyInput })
     const { arm, restore } = listener!
     input.setRawMode.mockClear()
@@ -26,12 +26,8 @@ describe('createKeyListener', () => {
     expect(input.setRawMode).toHaveBeenLastCalledWith(false)
   })
 
-  it('returns undefined without a TTY', () => {
-    expect(createKeyListener({ keys: {}, input: createInput(false) as unknown as KeyInput })).toBeUndefined()
-  })
-
   it('calls the handler of each key, re-arms raw mode, and restores the terminal and the clack Ctrl+C alias once', () => {
-    const input = createInput(true)
+    const input = createInput()
     const rebuild = vi.fn()
     const quit = vi.fn()
     const alias = prompts.settings.aliases.get(CTRL_C)

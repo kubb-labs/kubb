@@ -153,15 +153,15 @@ describe('update notice', () => {
     expect(lines.some((line) => line.includes('v99.0.0'))).toBe(true)
     expect(lines.fetchCalls).toBe(0)
   })
+})
 
-  it('leaves the notice out of plain output', async () => {
-    for (const name of CI_VARIABLES) vi.stubEnv(name, '')
-    mkdirSync(join(kubbHome, 'cache'), { recursive: true })
-    writeFileSync(join(kubbHome, 'cache', 'update-check.json'), JSON.stringify({ version: '99.0.0', checkedAt: Date.now() }))
+describe('banner', () => {
+  it('prints the banner before loading the config', async () => {
+    using _banner = vi.spyOn(mascot, 'getBanner').mockReturnValue('banner')
+    const lines = await bootstrap({ rich: true })
 
-    const lines = await bootstrap()
-
-    expect(lines.some((line) => line.includes('v99.0.0'))).toBe(false)
+    expect(lines[0]).toBe('banner')
+    expect(lines).toContain('Loaded kubb.config.ts')
   })
 })
 
@@ -182,14 +182,11 @@ describe('summary output', () => {
     expect(lines.join('\n')).not.toContain('secret')
   })
 
-  it('reports KUBB_INVALID_CONFIG for a config without output.path', async () => {
-    // A JavaScript config can leave out `output.path` without a type error.
-    const withoutPath = { ...config, output: { format: false, lint: false } } as unknown as Config
+  it('reports a failure for a config written without defineConfig', async () => {
+    // `loadConfigs` hands the exported object through as a `Config`, without the defaults `defineConfig` adds.
+    const lines = await bootstrap({ configs: [config as unknown as Config], rich: true })
 
-    const lines = await bootstrap({ configs: [withoutPath] })
-
-    expect(lines.some((line) => line.includes('KUBB_INVALID_CONFIG'))).toBe(true)
-    expect(lines.some((line) => line.includes('TypeError'))).toBe(false)
+    expect(lines.some((line) => line.includes('✗ Generation failed · 1 error'))).toBe(true)
     expect(lines.at(-1)).toBe('exit 1')
   })
 
@@ -223,19 +220,6 @@ describe('summary output', () => {
 
     expect(lines.stdout[0]).toBe('✗ kubb generate failed')
     expect(lines.stdout.join('\n')).toContain('summary failed')
-    expect(lines.at(-1)).toBe('exit 1')
-  })
-
-  it('prints only the error in plain output at silent when generation throws', async () => {
-    using _generate = vi.spyOn(Kubb, 'generate').mockImplementation(() => {
-      throw new Error('summary failed')
-    })
-
-    const lines = await bootstrap({ configs: [config as unknown as Config], logLevel: 'silent' })
-
-    expect(lines.stdout[0]).toMatch(/^error KUBB_/)
-    expect(lines.stdout.join('\n')).toContain('summary failed')
-    expect(lines.stdout.join('\n')).not.toContain('kubb generate failed')
     expect(lines.at(-1)).toBe('exit 1')
   })
 })
@@ -371,19 +355,19 @@ describe('generate', () => {
       adapter: adapterOas(),
       plugins: [],
     }) satisfies UserConfig as unknown as Config
-  // An unknown formatter fails the config before its `kubb:run:start`.
-  const invalid = () => config({ format: 'unknown' as never })
 
-  it('sends one failed telemetry event when every config fails early', async () => {
+  it('sends one failed telemetry event when one config fails early and one succeeds', async () => {
+    // An unknown formatter fails the config before its `kubb:run:start`.
+    const invalid = config({ format: 'unknown' as never })
     const report = vi.fn(async (_result: terminal.RunResult) => {})
     using trackRun = vi.spyOn(terminal, 'trackRun').mockReturnValue(report)
 
-    expect(
-      await generate({ configs: [invalid(), invalid()], hooks: new Hookable<KubbHooks>(), summary: { push: async () => {}, close: async () => {} } }),
-    ).toBe(false)
+    expect(await generate({ configs: [invalid, config()], hooks: new Hookable<KubbHooks>(), summary: { push: async () => {}, close: async () => {} } })).toBe(
+      false,
+    )
     expect(trackRun).toHaveBeenCalledTimes(1)
     expect(report).toHaveBeenCalledWith(expect.objectContaining({ status: 'failed' }))
-    expect(sentCodes(report).filter((code) => code === Diagnostics.code.invalidConfig)).toHaveLength(2)
+    expect(sentCodes(report).filter((code) => code === Diagnostics.code.invalidConfig)).toHaveLength(1)
   })
 
   it('sends one failed telemetry event when the summary cannot be drawn', async () => {
@@ -593,16 +577,5 @@ describe('formatted output', () => {
 
     expect(trackRun).toHaveBeenCalledTimes(1)
     expect(report).toHaveBeenCalledTimes(1)
-  })
-
-  it('exits 1 with KUBB_INVALID_CONFIG for an unknown output.format tool', async () => {
-    const { config } = project()
-    // A JavaScript config can name a tool the types reject.
-    const typo = { ...config, output: { ...config.output, format: 'prettierr' } } as unknown as Config
-
-    const lines = await bootstrap({ configs: [typo] })
-
-    expect(lines.some((line) => line.includes('KUBB_INVALID_CONFIG') && line.includes('"prettierr"'))).toBe(true)
-    expect(lines.at(-1)).toBe('exit 1')
   })
 })

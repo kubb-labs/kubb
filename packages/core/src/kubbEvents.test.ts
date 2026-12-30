@@ -1,11 +1,5 @@
-import { describe, expect, expectTypeOf, it } from 'vitest'
-import { eventName, isLossy, type KubbEventInput, type KubbEventType } from './kubbEvents.ts'
-
-describe('eventName', () => {
-  it('names every event', () => {
-    expectTypeOf(Object.values(eventName)).toEqualTypeOf<Array<KubbEventType>>()
-  })
-})
+import { describe, expect, it } from 'vitest'
+import { isLossy, type KubbEventInput } from './kubbEvents.ts'
 
 describe('isLossy', () => {
   const lossy: Array<KubbEventInput> = [

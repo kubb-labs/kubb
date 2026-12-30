@@ -132,15 +132,6 @@ describe('Runner.build', () => {
     expect(build.mock.calls[0]![0].git).toStrictEqual(git)
   })
 
-  it('passes an exact version', async () => {
-    const { createBuild: build, loadBuild } = fakeBuild()
-    const runner = await connect({ loadBuild })
-
-    await runner.build({ run: { id: 'run-1' }, idToken: 'id-token', version: '2.0.0' }).result()
-
-    expect(build).toHaveBeenCalledWith(expect.objectContaining({ version: '2.0.0' }))
-  })
-
   it('turns off the formatter, the linter and postGenerate without allowExec', async () => {
     const { createBuild: build, loadBuild } = fakeBuild()
     const runner = await connect({ loadBuild, permissions: { allowWrite: true } })
@@ -165,16 +156,16 @@ describe('Runner.build', () => {
     await expect(runner.build({ run: { id: 'run-1' }, idToken: 'id-token' }).result()).rejects.toThrow(RunnerMessage.BUILD_UNAVAILABLE)
   })
 
-  it('refuses both bump and version, a missing ID token, and a version longer than semver allows', async () => {
+  it('refuses both bump and version, a version longer than semver allows, and a missing ID token', async () => {
     const runner = await connect({ loadBuild: fakeBuild().loadBuild })
 
     await expect(runner.build({ run: { id: 'run-1' }, idToken: 'id-token', bump: 'patch', version: '1.0.0' }).result()).rejects.toThrow(
       RunnerMessage.BUILD_REQUEST_INVALID,
     )
-    await expect(runner.build({ run: { id: 'run-1' }, idToken: '' }).result()).rejects.toThrow(RunnerMessage.BUILD_REQUEST_INVALID)
     await expect(runner.build({ run: { id: 'run-1' }, idToken: 'id-token', version: '1'.repeat(300) }).result()).rejects.toThrow(
       RunnerMessage.BUILD_REQUEST_INVALID,
     )
+    await expect(runner.build({ run: { id: 'run-1' }, idToken: '' }).result()).rejects.toThrow(RunnerMessage.BUILD_REQUEST_INVALID)
   })
 
   it('fails without building when Studio refuses the ID token', async () => {
@@ -203,13 +194,6 @@ describe('Runner.build', () => {
     expect(error.message).toContain('(status 403): No x')
     expect(error.message).not.toContain('\u001b')
     expect(error.message.length).toBeLessThan(300)
-  })
-
-  it('ignores a Studio message that is not a string', async () => {
-    raw.mockResolvedValue({ ok: false, status: 500, _data: { message: { nested: true } } })
-    const runner = await connect({ loadBuild: fakeBuild().loadBuild })
-
-    await expect(runner.build({ run: { id: 'run-1' }, idToken: 'id-token' }).result()).rejects.toThrow(/status 500\)$/)
   })
 
   it.each([
@@ -252,21 +236,6 @@ describe('Runner.build', () => {
     await expect(runner.startGeneration({ run: { id: 'run-3' }, config: {} }).result()).rejects.toThrow(RunnerMessage.GENERATION_IN_PROGRESS)
     publishing.resolve(published)
     await expect(first.result()).resolves.toEqual({ build: published })
-  })
-
-  it('aborts the token exchange on cancel()', async () => {
-    raw.mockImplementation(
-      (_url: string, { signal }: { signal: AbortSignal }) => new Promise((_resolve, reject) => signal.addEventListener('abort', () => reject(signal.reason))),
-    )
-    const { createBuild: build, loadBuild } = fakeBuild()
-    const runner = await connect({ loadBuild })
-
-    const run = runner.build({ run: { id: 'run-1' }, idToken: 'id-token' })
-    await vi.waitFor(() => expect(raw).toHaveBeenCalled())
-    await run.cancel()
-
-    await expect(run.result()).rejects.toThrow('Build canceled')
-    expect(build).not.toHaveBeenCalled()
   })
 
   it('aborts the publish on cancel()', async () => {

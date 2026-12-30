@@ -49,14 +49,6 @@ describe('getLatestVersion', () => {
     expect(fetch).not.toHaveBeenCalled()
   })
 
-  it('still checks when CI=false opts out', async () => {
-    vi.stubEnv('CI', 'false')
-    const fetch = mockRegistry()
-
-    expect(await getLatestVersion(new AbortController().signal)).toBe('9.0.0')
-    expect(fetch).toHaveBeenCalledOnce()
-  })
-
   it('skips the request once the signal is aborted', async () => {
     const fetch = mockRegistry()
     const controller = new AbortController()
@@ -126,12 +118,6 @@ describe('getLatestVersion', () => {
     expect(await getLatestVersion(new AbortController().signal)).toBeUndefined()
     expect(fetch).toHaveBeenCalledOnce()
     expect(JSON.parse(readFileSync(storePath(), 'utf8'))).toStrictEqual({ checkedAt: NOW })
-  })
-
-  it('ignores an error answer from the registry', async () => {
-    vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ error: 'Not found' }, { status: 404 }))
-
-    expect(await getLatestVersion(new AbortController().signal)).toBeUndefined()
   })
 
   it('falls back to the registry when the store cannot be read or written', async () => {

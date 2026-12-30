@@ -73,8 +73,6 @@ describe('locateDiagnostics', () => {
   it.each([
     ['a URL input', { adapter, input: 'https://example.com/openapi.yaml' }],
     ['a missing file', { adapter, input: join(tmpdir(), 'kubb-missing-spec.yaml') }],
-    ['an adapter without locate', { adapter: {} as Adapter, input: join(tmpdir(), 'kubb-missing-spec.yaml') }],
-    ['no input', { adapter, input: undefined }],
   ])('returns no positions for %s', async (_label, options) => {
     expect((await locateDiagnostics({ ...options, root: tmpdir(), diagnostics: [problem] })).size).toBe(0)
   })

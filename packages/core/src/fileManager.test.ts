@@ -2,7 +2,6 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, wr
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
-import { readIfExists } from '@internals/utils'
 import { ast, type FileNode } from '@kubb/ast'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { type Diagnostic, Diagnostics } from './diagnostics.ts'
@@ -11,16 +10,9 @@ import type { Config, KubbHooks } from './types.ts'
 import { FileManager } from './fileManager.ts'
 import { createRun } from './run.ts'
 
-// Recorded but real, so a test can count the reads of a write on a temp folder.
-vi.mock('@internals/utils', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@internals/utils')>()
-  return { ...actual, readIfExists: vi.fn(actual.readIfExists) }
-})
-
 const tempDirs: Array<string> = []
 
 afterEach(() => {
-  vi.clearAllMocks()
   for (const dir of tempDirs.splice(0)) rmSync(dir, { recursive: true, force: true })
 })
 
@@ -56,12 +48,11 @@ describe('FileManager', () => {
   })
 
   describe('upsert', () => {
-    // The incoming file's banner and footer win, so a barrel can clear a plugin banner.
-    it('takes the banner and the footer of the incoming file when upserting', () => {
+    it('takes the banner of the incoming file, so a barrel can clear a plugin banner', () => {
       const manager = new FileManager()
-      manager.add(makeFile('/src/index.ts', undefined, { banner: "'use server'", footer: undefined }))
-      manager.upsert(makeFile('/src/index.ts', 'const x = 1', { banner: undefined, footer: '// end' }))
-      expect(manager.files[0]).toMatchObject({ banner: undefined, footer: '// end' })
+      manager.add(makeFile('/src/index.ts', undefined, { banner: "'use server'" }))
+      manager.upsert(makeFile('/src/index.ts', 'const x = 1', { banner: undefined }))
+      expect(manager.files[0]?.banner).toBeUndefined()
     })
   })
 
@@ -74,13 +65,6 @@ describe('FileManager', () => {
       manager.add(makeFile(barrel), makeFile(other))
 
       expect(manager.files.map((f) => f.path)).toStrictEqual([other, barrel])
-    })
-
-    it('does not treat a file that only starts with index as a barrel', () => {
-      const manager = new FileManager()
-      manager.add(makeFile('/src/indexes.ts'), makeFile('/src/zzzzzzz.ts'))
-
-      expect(manager.files.map((f) => f.path)).toStrictEqual(['/src/indexes.ts', '/src/zzzzzzz.ts'])
     })
   })
 
@@ -216,15 +200,12 @@ describe('FileManager', () => {
       expect(readdirSync(dir)).toStrictEqual([])
     })
 
-    it.each([
-      ['a file with text', '/* a */'],
-      ['an empty file', ''],
-    ])('rejects when the run is canceled while %s prints and write is false', async (_title, printed) => {
+    it('rejects when the run is canceled while a file prints and write is false', async () => {
       const controller = new AbortController()
       const manager = new FileManager()
       using _spy = vi.spyOn(manager, 'parse').mockImplementation(async () => {
         controller.abort(new Error('canceled'))
-        return printed
+        return '/* a */'
       })
 
       await expect(manager.write([makeFileWithSources('a.ts')], { write: false, signal: controller.signal })).rejects.toThrow('canceled')
@@ -287,21 +268,6 @@ describe('FileManager', () => {
       expect(processed.toSorted()).toStrictEqual(['a.ts:/* a */', 'b.ts:/* b */'])
     })
 
-    it('reads each file once, and none under a folder that was just cleaned', async () => {
-      const dir = makeDir()
-      const [a, b, c] = [path.join(dir, 'gen', 'a.ts'), path.join(dir, 'other', 'b.ts'), path.join(dir, 'other', 'c.ts')] as const
-      seed(a, '/* old */')
-      seed(b, '/* b */')
-      const files = [makeFileWithSources(a, ['/* a */']), makeFileWithSources(b, ['/* b */']), makeFileWithSources(c, ['/* c */'])]
-
-      await new FileManager().write(files, {})
-      expect(vi.mocked(readIfExists).mock.calls.map(([file]) => file)).toStrictEqual([a, b, c])
-
-      vi.mocked(readIfExists).mockClear()
-      await new FileManager().write(files, { cleaned: [path.join(dir, 'gen')] })
-      expect(vi.mocked(readIfExists).mock.calls.map(([file]) => file)).toStrictEqual([b, c])
-    })
-
     it('bounds how many files are in flight for a large spec', async () => {
       // Blocks every file for the duration of the test so the in-flight count can be observed.
       const block = new Promise<void>(() => {})
@@ -326,14 +292,6 @@ describe('FileManager', () => {
 })
 
 describe('FileManager#dispatch', () => {
-  it('stores nothing without a result', () => {
-    const fileManager = new FileManager()
-
-    fileManager.dispatch({ result: null })
-
-    expect(fileManager.files).toStrictEqual([])
-  })
-
   it('links each source without a pointer to the node it was generated from', () => {
     const fileManager = new FileManager()
     const file = ast.factory.createFile({

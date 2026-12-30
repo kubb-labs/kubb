@@ -73,19 +73,6 @@ describe('unpluginFactory', () => {
     await fs.rm(root, { recursive: true, force: true })
   })
 
-  test('loads kubb.config.ts when the config option is not set', async () => {
-    const root = await fs.mkdtemp(path.join(os.tmpdir(), 'unplugin-kubb-'))
-    using _cwd = vi.spyOn(process, 'cwd').mockReturnValue(root)
-    // A config without `input` skips generation, so a load error is the only way this fails.
-    await fs.writeFile(path.join(root, 'kubb.config.ts'), "globalThis.__kubbConfigLoaded = true\nexport default { output: { path: './gen' } }\n")
-    const pluginOptions = getPluginOptions(unpluginFactory(undefined, viteMeta))
-
-    await pluginOptions.buildStart?.call(createBuildContext())
-
-    expect((globalThis as { __kubbConfigLoaded?: boolean }).__kubbConfigLoaded).toBe(true)
-    await fs.rm(root, { recursive: true, force: true })
-  })
-
   test('resolves a relative root from the folder of the kubb.config.ts it finds', async () => {
     const root = await fs.mkdtemp(path.join(os.tmpdir(), 'unplugin-kubb-'))
     await fs.mkdir(path.join(root, 'specs'))

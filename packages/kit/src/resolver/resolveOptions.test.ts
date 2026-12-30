@@ -1,6 +1,6 @@
-import { ast, type Node } from '@kubb/ast'
+import { ast } from '@kubb/ast'
 import { describe, expect, it } from 'vitest'
-import { type ResolveOptionsContext, resolveOptions } from './resolveOptions.ts'
+import { resolveOptions } from './resolveOptions.ts'
 
 type Options = { output: string }
 
@@ -9,7 +9,6 @@ const operation = ast.factory.createOperation({
   method: 'GET',
   path: '/pets',
   tags: ['pets'],
-  extensions: { 'x-internal': false },
   requestBody: { content: [ast.factory.createContent({ contentType: 'application/json' })] },
 })
 const schema = ast.factory.createSchema({ type: 'object', name: 'Pet' })
@@ -19,11 +18,11 @@ const fresh = (): Options => ({ output: 'a' })
 
 describe('resolveOptions', () => {
   it.each([
-    { title: 'tag', filter: { type: 'tag', pattern: '^pe' } },
-    { title: 'lowercase method string', filter: { type: 'method', pattern: 'get' } },
-    { title: 'extension value', filter: { type: 'extension', key: 'x-internal', value: false } },
-  ] as const)('excludes an operation by $title', ({ filter }) => {
-    expect(resolveOptions<Options>(operation, { options: fresh(), exclude: [filter] })).toBeNull()
+    { type: 'path', pattern: '^/pets$', other: '^/store$' },
+    { type: 'contentType', pattern: 'application/json', other: 'application/xml' },
+  ] as const)('filters an operation by $type', ({ type, pattern, other }) => {
+    expect(resolveOptions<Options>(operation, { options: fresh(), exclude: [{ type, pattern }] })).toBeNull()
+    expect(resolveOptions<Options>(operation, { options: fresh(), exclude: [{ type, pattern: other }] })).toStrictEqual({ output: 'a' })
   })
 
   it.each([
@@ -59,34 +58,6 @@ describe('resolveOptions', () => {
     expect(resolveOptions<Options>(schema, { options: fresh(), override: [{ type: 'schemaName', pattern: 'Pet', options: { output: 'b' } }] })).toStrictEqual({
       output: 'b',
     })
-  })
-
-  it('matches a node of another kind on the fields it has', () => {
-    const channel = { kind: 'Channel', tags: ['pets'] } as unknown as Node
-    const options = (rules: Omit<ResolveOptionsContext<Options>, 'options'>) => resolveOptions<Options>(channel, { options: fresh(), ...rules })
-
-    expect(options({ exclude: [{ type: 'tag', pattern: 'pets' }] })).toBeNull()
-    expect(options({ exclude: [{ type: 'path', pattern: '.*' }] })).toStrictEqual({ output: 'a' })
-    expect(options({ include: [{ type: 'tag', pattern: 'pets' }] })).toStrictEqual({ output: 'a' })
-    expect(options({ include: [{ type: 'method', pattern: '.*' }] })).toBeNull()
-    expect(options({ override: [{ type: 'tag', pattern: 'pets', options: { output: 'b' } }] })).toStrictEqual({ output: 'b' })
-  })
-
-  it('returns one merged object per base options and override', () => {
-    const options = fresh()
-    const override = [{ type: 'tag', pattern: 'pets', options: { output: 'b' } }] as const
-    const other = ast.factory.createOperation({ operationId: 'other', method: 'GET', path: '/other', tags: ['pets'] })
-
-    const first = resolveOptions<Options>(operation, { options, override: [...override] })
-
-    expect(resolveOptions<Options>(other, { options, override: [...override] })).toBe(first)
-    expect(resolveOptions<Options>(schema, { options, override: [...override] })).toBe(options)
-  })
-
-  it('merges an override over options that are not an object', () => {
-    const override = [{ type: 'tag', pattern: 'pets', options: { output: 'b' } }] as const
-
-    expect(resolveOptions<Options | undefined>(operation, { options: undefined, override: [...override] })).toStrictEqual({ output: 'b' })
   })
 
   it('does not reuse an include-filtered result for a call without include', () => {

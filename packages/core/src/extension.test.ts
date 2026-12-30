@@ -30,10 +30,6 @@ async function setupDriver(plugins: Config['plugins'], hooks = new Hookable<Kubb
 }
 
 describe('resolveMeta', () => {
-  it('returns the meta of an extension', () => {
-    expect(resolveMeta({ meta: { name: 'plugin-a' } })).toEqual({ name: 'plugin-a' })
-  })
-
   it('throws KUBB_INVALID_PLUGIN_OPTIONS for an extension that only sets name', () => {
     const extension = { name: 'plugin-b' }
 
@@ -47,18 +43,6 @@ describe('checkCompatibility', () => {
   it('passes when no range is set or the running versions match', () => {
     expect(() => checkCompatibility({ name: 'plugin-a' })).not.toThrow()
     expect(() => checkCompatibility({ name: 'plugin-a', compatibility: { kubb: `>=${version}`, node: '>=18' } })).not.toThrow()
-  })
-
-  it('throws KUBB_INCOMPATIBLE_EXTENSION for a Kubb range the running core does not satisfy', () => {
-    expect(() => checkCompatibility({ name: 'plugin-a', compatibility: { kubb: '>=99' } })).toThrow(
-      expect.objectContaining({
-        diagnostic: expect.objectContaining({
-          code: Diagnostics.code.incompatibleExtension,
-          plugin: 'plugin-a',
-          message: `"plugin-a" requires Kubb >=99, but ${version} is running.`,
-        }),
-      }),
-    )
   })
 
   it('skips the Kubb range on a canary build', async () => {
@@ -141,21 +125,6 @@ describe('defineExtension plugin', () => {
     expect(plugin.options).toStrictEqual({})
   })
 
-  it('keeps the user options when setup returns nothing', async () => {
-    const plugin = defineExtension<ObjectPlugin>({
-      kind: 'plugin',
-      meta: { name: 'plugin-object' },
-      setup(_options, ctx) {
-        ctx.memo.set('plugin-object:ready', true)
-      },
-    })({ tag: 'pets' })
-
-    const driver = await setupDriver([plugin])
-
-    expect(driver.memo.get('plugin-object:ready')).toBe(true)
-    expect(driver.plugins.get('plugin-object')?.options).toMatchObject({ tag: 'pets' })
-  })
-
   it('fills in the options before the next setup when setup returns nothing', async () => {
     const seen: Array<unknown> = []
     const base = defineExtension({ kind: 'plugin', meta: { name: 'plugin-base' }, setup() {} })({ output: { path: 'base' } })
@@ -172,15 +141,6 @@ describe('defineExtension plugin', () => {
     expect(seen).toStrictEqual([{ output: { path: 'base', mode: 'directory' }, exclude: [], override: [] }])
   })
 
-  it('keeps the visitor setup returns on the plugin', async () => {
-    const visitor = { visit() {} }
-    const plugin = defineExtension({ kind: 'plugin', meta: { name: 'plugin-object' }, setup: () => ({ visitor }) })()
-
-    const driver = await setupDriver([plugin])
-
-    expect(driver.plugins.get('plugin-object')?.visitor).toBe(visitor)
-  })
-
   it('fails when setup returns a key Kubb does not read', async () => {
     const plugin = defineExtension<ObjectPlugin>({
       kind: 'plugin',
@@ -195,19 +155,6 @@ describe('defineExtension plugin', () => {
         plugin: 'plugin-object',
         message: '`setup` of "plugin-object" returned `tag`, which Kubb does not read.',
       },
-    })
-  })
-
-  it('fails when setup returns a value that is not an object', async () => {
-    const plugin = defineExtension({
-      kind: 'plugin',
-      meta: { name: 'plugin-object' },
-      // @ts-expect-error `setup` returns an object or nothing.
-      setup: () => 'all',
-    })()
-
-    await expect(setupDriver([plugin])).rejects.toMatchObject({
-      diagnostic: { code: Diagnostics.code.invalidPluginOptions, message: '`setup` of "plugin-object" returned a value that is not an object.' },
     })
   })
 

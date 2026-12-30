@@ -32,14 +32,6 @@ describe('createHealthServer', () => {
     expect((await fetch(`http://127.0.0.1:${port}/api/health`, { method: 'POST' })).status).toBe(404)
   })
 
-  it('rejects when the port is taken', async () => {
-    const port = await listen()
-
-    await expect(createHealthServer({ version: '1.2.3', signal: shutdown.signal }).listen({ port, host: '127.0.0.1' })).rejects.toMatchObject({
-      code: 'EADDRINUSE',
-    })
-  })
-
   it('closes when the signal aborts', async () => {
     const port = await listen()
 

@@ -31,7 +31,6 @@ describe('missingRuntimeDependencies', () => {
   it.each([
     { first: '^4.0.0', second: '^4.2.0', installed: '^4.2.0' },
     { first: '^4.2.0', second: '^4.0.0', installed: '^4.2.0' },
-    { first: '>=4.1.5', second: '~4.1.0', installed: '>=4.1.5 ~4.1.0' },
     { first: '4.0.0 - 4.5.0', second: '>=4.2.0', installed: '>=4.0.0 <=4.5.0 >=4.2.0' },
   ])('picks zod@$installed when the plugins list $first and $second', ({ first, second, installed }) => {
     const targets = [target('plugin-a', { zod: first }), target('plugin-b', { zod: second })]

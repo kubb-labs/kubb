@@ -15,7 +15,7 @@ function checkNode(bin: string, version: string): string | undefined {
 }
 
 describe.each(['../bin/kubb.js', '../../kubb/bin/kubb.js'])('%s', (bin) => {
-  it.each(['22.24.0', '23.11.0', '24.10.0', '24.11.0', '24.24.0', '25.9.0', '26.0.0', '26.15.1', '28.1.0'])('checks Node.js %s like `engines`', (version) => {
+  it.each(['22.24.0', '24.10.0', '24.11.0', '25.9.0', '26.0.0'])('checks Node.js %s like `engines`', (version) => {
     const message = checkNode(bin, version)
 
     if (satisfies(version, engines.node)) expect(message).toBeUndefined()

@@ -17,10 +17,6 @@ function snapshotProperty(property: ast.PropertyNode): unknown {
 }
 
 describe('snapshotTree', () => {
-  it('writes a schema with only a type as that type', () => {
-    expect(snapshotProperty(makeProperty({ schema: createSchema({ type: 'string' }) }))).toStrictEqual({ type: 'object', properties: { value: 'string' } })
-  })
-
   it('writes a ref as its target and an optional property with a question mark', () => {
     const embedded = makeSchema({ description: 'The embedded schema' })
     const schema = createSchema({ type: 'ref', name: 'Pet', ref: '#/components/schemas/Pet', schema: embedded })

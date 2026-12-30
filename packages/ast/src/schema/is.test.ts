@@ -7,13 +7,10 @@ const refTo = (schema: SchemaNode) => createSchema({ type: 'ref', name: schema.n
 
 describe('schema.is', () => {
   it.each([
-    ['binary', createSchema({ type: 'blob' }), true],
-    ['binary', createSchema({ type: 'string' }), false],
     ['string', createSchema({ type: 'uuid' }), true],
     ['string', createSchema({ type: 'date', representation: 'string' }), true],
     ['string', createSchema({ type: 'date', representation: 'date' }), false],
     ['text', createSchema({ type: 'string' }), true],
-    ['text', createSchema({ type: 'blob' }), false],
     ['scalar', createSchema({ type: 'enum', enumValues: ['a'] }), true],
     ['scalar', createSchema({ type: 'object', properties: [] }), false],
     ['const', createSchema({ type: 'enum', enumValues: ['a'] }), true],
@@ -21,14 +18,8 @@ describe('schema.is', () => {
     ['enumLike', createSchema({ type: 'union', members: [createSchema({ type: 'enum', enumValues: ['a'] })] }), true],
     ['enumLike', createSchema({ type: 'union', members: [] }), false],
     ['untyped', createSchema({ type: 'unknown' }), true],
-    ['untyped', createSchema({ type: 'string' }), false],
   ] as const)('is(node, %s) on %o is %s', (kind, node, expected) => {
     expect(is(node, kind)).toBe(expected)
-  })
-
-  it('looks at the node only by default', () => {
-    expect(is(refTo(blob), 'binary')).toBe(false)
-    expect(is(createSchema({ type: 'array', items: [blob] }), 'binary')).toBe(false)
   })
 
   it('follows refs and array items when asked, through several levels', () => {

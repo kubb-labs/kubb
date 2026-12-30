@@ -43,7 +43,7 @@ describe('runCommand', () => {
     expect(new Set(events.map(({ data }) => 'id' in data && data.id)).size).toBe(1)
   })
 
-  it('returns the captured output and success=false when the command exits non-zero', async () => {
+  it('sends each output line and returns the captured output and success=false when the command exits non-zero', async () => {
     const { result, events } = await execute({
       command: node,
       args: ['-e', 'process.stdout.write("out"); process.stderr.write("boom"); process.exit(1)'],
@@ -59,6 +59,8 @@ describe('runCommand', () => {
     ).toStrictEqual(['boom', 'out'])
     expect(result.error?.message).toBe(`\`${node} -e process.stdout.write("out"); process.stderr.write("boom"); process.exit(1)\` exited with code 1`)
     expect(end?.type === 'kubb:action:done' && getEventSource(end)).toMatchObject({ command: node, success: false, stderr: 'boom' })
+    const lines = events.filter(isOutput).map(({ data }) => data.line)
+    expect(lines.toSorted()).toStrictEqual(['boom', 'out'])
   })
 
   it('returns the spawn error promptly when the executable does not exist', async () => {

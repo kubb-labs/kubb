@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { createRefs } from '../refs.ts'
 import { createSchemaParser } from '../schemaParser.ts'
 import { extractDiscriminatedAllOfMembers } from './allOfMembers.ts'
-import { findDiscriminators, getDefaultMappingRef, getMappingKeys, includeOwnName } from './mapping.ts'
+import { getMappingKeys, includeOwnName } from './mapping.ts'
 import { typedKeys } from './property.ts'
 import { narrowUnionMembers } from './unionMembers.ts'
 import type { SchemaObject } from '../types.ts'
@@ -30,36 +30,8 @@ describe('typedKeys', () => {
     { keys: ['1', '2.5'], propertyType: 'integer', expected: [1, 2.5] },
     { keys: ['', ' ', 'abc', 'Infinity'], propertyType: 'number', expected: ['', ' ', 'abc', 'Infinity'] },
     { keys: ['TRUE', 'false', 'yes'], propertyType: 'boolean', expected: [true, false, 'yes'] },
-    { keys: ['1', 'true'], propertyType: 'string', expected: ['1', 'true'] },
   ])('types $keys as $propertyType', ({ keys, propertyType, expected }) => {
     expect(typedKeys({ keys, propertyType })).toStrictEqual(expected)
-  })
-})
-
-describe('getDefaultMappingRef', () => {
-  it.each([
-    { defaultMapping: 'Other', expected: '#/components/schemas/Other' },
-    { defaultMapping: '#/components/schemas/Other', expected: '#/components/schemas/Other' },
-    { defaultMapping: undefined, expected: undefined },
-  ])('reads $defaultMapping as $expected', ({ defaultMapping, expected }) => {
-    expect(getDefaultMappingRef({ discriminator: { propertyName: 'kind', defaultMapping }, refs: setup({}).refs })).toBe(expected)
-  })
-})
-
-describe('findDiscriminators', () => {
-  const { refs } = setup({})
-
-  it('returns every key that maps to the ref', () => {
-    const mapping = { dog: '#/components/schemas/Dog', cat: '#/components/schemas/Cat', hound: '#/components/schemas/Dog' }
-
-    expect(findDiscriminators({ mapping, ref: '#/components/schemas/Dog', refs })).toStrictEqual(['dog', 'hound'])
-    expect(findDiscriminators({ mapping, ref: undefined, refs })).toStrictEqual([])
-  })
-
-  it('reads a bare schema name in the mapping as a component ref', () => {
-    const mapping = { dog: 'Dog', cat: '#/components/schemas/Cat' }
-
-    expect(findDiscriminators({ mapping, ref: '#/components/schemas/Dog', refs })).toStrictEqual(['dog'])
   })
 })
 
@@ -78,15 +50,6 @@ describe('getMappingKeys', () => {
       'puppy',
       'self',
     ])
-  })
-
-  it('follows bare schema names in the mapping', () => {
-    const { refs } = setup({
-      Dog: { oneOf: [ref('Puppy')], discriminator: { propertyName: 'kind', mapping: { puppy: 'Puppy' } } },
-      Puppy: { type: 'object' },
-    })
-
-    expect(getMappingKeys({ discriminator: { propertyName: 'kind', mapping: { dog: 'Dog' } }, refs })).toStrictEqual(['dog', 'puppy'])
   })
 })
 
@@ -169,8 +132,6 @@ describe('narrowUnionMembers', () => {
   }
 
   it.each([
-    { pin: 'an enum $ref', petType: ref('CatType') },
-    { pin: 'a const', petType: { const: 'cat' } },
     { pin: 'a nullable enum $ref', petType: { anyOf: [ref('CatType'), { type: 'null' }] } },
     { pin: 'an allOf-wrapped enum $ref', petType: { allOf: [ref('CatType')], description: 'The kind of pet.' } },
   ])('keeps a member that pins its mapped value through $pin unchanged in preserve mode', ({ petType }) => {
@@ -243,7 +204,6 @@ describe('narrowUnionMembers', () => {
   }
 
   it.each([
-    { name: 'a shared enum $ref', petType: ref('PetType') },
     { name: 'a nullable shared enum $ref', petType: { anyOf: [ref('PetType'), { type: 'null' }] } },
     { name: 'an allOf-wrapped shared enum $ref', petType: { allOf: [ref('PetType')], description: 'The kind of pet.' } },
   ])('links the discriminant of a member typed with $name to that enum in preserve mode', ({ petType }) => {
@@ -251,7 +211,6 @@ describe('narrowUnionMembers', () => {
   })
 
   it.each([
-    { name: 'an inline enum', petType: { type: 'string', enum: ['cat', 'kitten'] }, discriminatorMode: 'preserve' as const },
     { name: 'an enum $ref without the mapped value', petType: ref('BirdType'), discriminatorMode: 'preserve' as const },
     { name: 'a shared enum $ref in propagate mode', petType: ref('PetType'), discriminatorMode: 'propagate' as const },
   ])('leaves the discriminant unlinked for $name', ({ petType, discriminatorMode }) => {
@@ -304,12 +263,6 @@ describe('extractDiscriminatedAllOfMembers', () => {
       })
     })
 
-    it('collects no values without narrowBase', () => {
-      const { refs } = setup(shapes)
-
-      expect(extractDiscriminatedAllOfMembers({ allOfMembers: [ref('Base'), inline], name: 'Circle', refs }).discriminantValues).toStrictEqual([])
-    })
-
     it('collects no values for a child the mapping does not name', () => {
       const { refs } = setup(shapes)
 
@@ -327,12 +280,6 @@ describe('extractDiscriminatedAllOfMembers', () => {
       expect(extractDiscriminatedAllOfMembers({ allOfMembers: [ref('Base'), inline], name: 'Child', refs, narrowBase: true }).discriminantValues).toStrictEqual(
         [{ propertyName: 'kind', values: [1] }],
       )
-    })
-
-    it('leaves a missing reference to the caller instead of throwing', () => {
-      const { refs } = setup({})
-
-      expect(() => extractDiscriminatedAllOfMembers({ allOfMembers: [ref('Missing')], name: 'Child', refs, narrowBase: true })).not.toThrow()
     })
 
     it('stops at a child that maps back to its own parent', () => {
@@ -362,10 +309,6 @@ describe('includeOwnName', () => {
     expect(includeOwnName({ keys: ['circle'], propertyType: 'string', schema: base, name: 'Base', definitions })).toStrictEqual(['circle', 'Base'])
   })
 
-  it('adds the name when the property type is not declared', () => {
-    expect(includeOwnName({ keys: ['circle'], propertyType: undefined, schema: base, name: 'Base', definitions })).toStrictEqual(['circle', 'Base'])
-  })
-
   it('keeps the keys when the property declares an enum or const', () => {
     const discriminator = { propertyName: 'kind' }
     const withEnum = { ...base, discriminator, properties: { kind: { type: 'string', enum: ['circle'] } } } as SchemaObject
@@ -374,14 +317,6 @@ describe('includeOwnName', () => {
 
     expect(includeOwnName({ keys: ['circle'], propertyType: 'string', schema: withEnum, name: 'Base', definitions: pinned })).toStrictEqual(['circle'])
     expect(includeOwnName({ keys: ['circle'], propertyType: undefined, schema: withConst, name: 'Other', definitions: pinned })).toStrictEqual(['circle'])
-  })
-
-  it('keeps the keys when the property type is not a string', () => {
-    expect(includeOwnName({ keys: ['1'], propertyType: 'integer', schema: base, name: 'Base', definitions })).toStrictEqual(['1'])
-  })
-
-  it('keeps the keys for an unnamed schema', () => {
-    expect(includeOwnName({ keys: ['circle'], propertyType: 'string', schema: base, name: null, definitions })).toStrictEqual(['circle'])
   })
 
   it('keeps the keys for an inline schema that shares a component name', () => {

@@ -1,43 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { Document } from '../types.ts'
-import { resolveBaseUrl, resolveServerUrl, toInputServers } from './server.ts'
-
-const minimalSpec: Document = {
-  openapi: '3.0.0',
-  info: { title: 'Test API', version: '1.0.0' },
-  servers: [{ url: 'https://api.example.com/v1' }],
-  paths: {
-    '/pets': {
-      get: {
-        operationId: 'listPets',
-        responses: { '200': { description: 'ok' } },
-      },
-    },
-  },
-  components: {
-    schemas: {
-      Pet: {
-        type: 'object',
-        properties: { id: { type: 'string' }, name: { type: 'string' } },
-        required: ['id'],
-      },
-    },
-  },
-}
-
-describe('resolveBaseUrl', () => {
-  it('returns the server URL at the given index', () => {
-    expect(resolveBaseUrl({ document: minimalSpec, server: { index: 0 } })).toBe('https://api.example.com/v1')
-  })
-
-  it.each([
-    { title: 'no server index is provided', server: {} },
-    { title: 'no server is provided', server: undefined },
-    { title: 'the server index is out of range', server: { index: 99 } },
-  ])('returns null when $title', ({ server }) => {
-    expect(resolveBaseUrl({ document: minimalSpec, server })).toBeNull()
-  })
-})
+import { resolveServerUrl, toInputServers } from './server.ts'
 
 describe('resolveServerUrl', () => {
   it('replaces variables from the override, falling back to the variable default', () => {

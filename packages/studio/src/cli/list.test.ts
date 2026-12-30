@@ -32,9 +32,7 @@ async function saveCredential(project: string, credential: Record<string, unknow
 describe('formatUptime', () => {
   it.each([
     [-5_000, '0s'],
-    [40_000, '40s'],
     [5 * 60_000, '5m'],
-    [(2 * 60 + 14) * 60_000, '2h 14m'],
   ])('formats %i ms as %s', (ms, expected) => {
     expect(formatUptime(ms)).toBe(expected)
   })

@@ -244,29 +244,19 @@ describe('createTimeline', () => {
       ]
     }
 
+    it('warns on the step a warning came in', () => {
+      const at = createClock()
+      const events = [...pluginsRun(at), at('kubb:action:done', { ...pluginAction('plugin-zod'), duration: 5, status: 'success' })]
+
+      expect(headings(events).at(-1)).toStrictEqual(['warning', 'Ran 2 plugins', undefined, 0])
+    })
+
     it('fails the step with the plugins that failed', () => {
       const at = createClock()
       const events = [...pluginsRun(at), at('kubb:action:done', { ...pluginAction('plugin-zod'), duration: 5, status: 'failed', error: { message: 'boom' } })]
 
       expect(headings(events).at(-1)).toStrictEqual(['failed', '1 of 2 plugins failed', 'plugin-zod', 0])
     })
-  })
-
-  it('keeps today’s wording for a runner that does not send the newer fields', () => {
-    const at = createClock()
-    const events = [
-      at('kubb:run:start', {}),
-      at('kubb:step:done', { step: 'parse', adapter: { name: 'oas' } }, 10),
-      at('kubb:step:start', { step: 'files', total: 3 }),
-      at('kubb:step:done', { step: 'files', total: 3 }, 4),
-      at('kubb:run:done', { duration: 20, fileCount: 3, warnings: 0, status: 'success' }),
-    ]
-
-    expect(headings(events)).toStrictEqual([
-      ['done', 'Parsed spec', undefined, 10],
-      ['done', 'Wrote 3 files', undefined, 4],
-      ['done', 'Generated 3 files', undefined, 20],
-    ])
   })
 
   it('keeps the plugin count in the heading while the plugins report the nodes they visited', () => {

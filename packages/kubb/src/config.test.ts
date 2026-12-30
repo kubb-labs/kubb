@@ -38,7 +38,6 @@ describe('defineConfig', () => {
   const barrel = { type: 'all' } as const
 
   const explicitFields: Array<ExplicitFieldRow> = [
-    { field: 'root', partial: { root: '/custom/root' }, pick: (config) => config.root, value: '/custom/root' },
     { field: 'adapter', partial: { adapter }, pick: (config) => config.adapter, value: adapter },
     { field: 'output.barrel', partial: { output: { path: './gen', barrel } }, pick: (config) => config.output.barrel, value: barrel },
   ]

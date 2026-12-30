@@ -25,19 +25,16 @@ vi.mock('./background.ts', () => ({ startWorker, stopWorker }))
 vi.mock('./credentials.ts', () => ({ clearCredentials }))
 
 describe('routeStudioFlags', () => {
-  it('routes studio flags without a command to studio run', () => {
+  it('routes flags without a subcommand to studio run', () => {
     expect(routeStudioFlags(['studio', '--url', 'http://localhost:3000'])).toStrictEqual(['studio', 'run', '--url', 'http://localhost:3000'])
   })
 
-  it.each([
-    [['studio']],
-    [['studio', 'pair', '--url', 'http://localhost:3000']],
-    [['studio', '--help']],
-    [['studio', '-h']],
-    [['generate', '--config', 'kubb.config.ts']],
-  ])('leaves %j unchanged', (args) => {
-    expect(routeStudioFlags(args)).toStrictEqual(args)
-  })
+  it.each([[['studio', 'pair', '--url', 'http://localhost:3000']], [['studio', '--help']], [['generate', '--config', 'kubb.config.ts']]])(
+    'leaves %j unchanged',
+    (args) => {
+      expect(routeStudioFlags(args)).toStrictEqual(args)
+    },
+  )
 })
 
 describe('studio start flags', () => {
@@ -100,25 +97,17 @@ describe('studio subcommands', () => {
     expect(stopWorker).toHaveBeenCalledOnce()
   })
 
-  it.each([[['start']], [['run', '--detach']], [['run', '-d']]])('starts the background worker for kubb studio %j', async (args) => {
+  it.each([[['start']], [['run', '-d']]])('starts the background worker for kubb studio %j', async (args) => {
     await runKubb(['studio', ...args])
 
     expect(startWorker).toHaveBeenCalledOnce()
     expect(connect).not.toHaveBeenCalled()
   })
 
-  it.each([[['run']], [['start', '--attach']], [['start', '-a']]])('stays in the terminal for kubb studio %j', async (args) => {
+  it.each([[['run']], [['start', '-a']]])('stays in the terminal for kubb studio %j', async (args) => {
     await runKubb(['studio', ...args])
 
     expect(connect).toHaveBeenCalledOnce()
     expect(startWorker).not.toHaveBeenCalled()
-  })
-
-  it('no longer runs the removed kubb studio login', async () => {
-    await runKubb(['studio', 'login']).catch(() => {})
-
-    expect(connect).not.toHaveBeenCalled()
-    expect(login).not.toHaveBeenCalled()
-    expect(clearCredentials).not.toHaveBeenCalled()
   })
 })

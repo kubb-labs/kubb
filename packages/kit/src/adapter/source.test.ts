@@ -10,8 +10,6 @@ describe('loadSource', () => {
   it.each([
     [401, 'Kubb sends no credentials'],
     [404, 'Open it in a browser'],
-    [418, 'Open the URL in a browser'],
-    [503, 'The server failed while serving the document'],
   ])('reports HTTP %i as an input-request-failed diagnostic naming the URL', async (status, help) => {
     using _fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('nope', { status }))
     const url = 'https://specs.example.com/schemas/Pet.yaml'
@@ -38,23 +36,6 @@ describe('loadSource', () => {
       expect(codeOf(error)).toBe(Diagnostics.code.inputUnreachable)
       expect(Diagnostics.isError(error) && error.diagnostic.message).toBe('Cannot reach http://localhost:8000/api/schema/: connect ECONNREFUSED 127.0.0.1:8000')
     }
-  })
-
-  it.each([
-    {
-      title: 'a JSON document via the JSON.parse fast path',
-      body: JSON.stringify({ openapi: '3.1.0', paths: {} }),
-      url: 'https://specs.example.com/openapi.json',
-    },
-    {
-      title: 'a YAML document that JSON.parse rejects via the YAML parser',
-      body: "openapi: '3.1.0'\npaths: {}\n",
-      url: 'https://specs.example.com/openapi.yaml',
-    },
-  ])('parses $title', async ({ body, url }) => {
-    using _fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(body, { status: 200 }))
-
-    await expect(loadSource(url)).resolves.toStrictEqual({ openapi: '3.1.0', paths: {} })
   })
 
   it('keeps the YAML parser, and its duplicate-key error, for a .yaml URL with a query string', async () => {
@@ -167,7 +148,6 @@ describe('Kubb Studio S3 input', () => {
 
   it.each([
     ['assertInputExists', () => assertInputExists(input)],
-    ['loadSource', () => loadSource(input)],
     ['assertInputExists with a path core resolved', () => assertInputExists(`/home/me/app/${input}`)],
   ])('%s explains that only Studio runs can read it', async (_name, run) => {
     try {

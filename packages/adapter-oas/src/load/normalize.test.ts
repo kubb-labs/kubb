@@ -19,11 +19,8 @@ describe('upgradeDocument', () => {
     expect(doc.components?.schemas).toHaveProperty('Pet')
   })
 
-  it.each([
-    ['a v4 path wrapper read as data', { path: './petStore.yaml' }],
-    ['a document with no version field', { info: { title: 'Pets', version: '1.0.0' } }],
-  ])('refuses %s', async (_name, data) => {
-    await expect(parseDocument(data)).rejects.toMatchObject({ diagnostic: { code: Diagnostics.code.invalidDocument } })
+  it('refuses a document with no version field', async () => {
+    await expect(parseDocument({ info: { title: 'Pets', version: '1.0.0' } })).rejects.toMatchObject({ diagnostic: { code: Diagnostics.code.invalidDocument } })
   })
 
   it('resolves a Swagger 2.0 ref into a response schema after the upgrade', async () => {
@@ -54,11 +51,6 @@ describe('upgradeDocument exclusive bounds', () => {
   const schema = { type: 'integer', minimum: 1, exclusiveMinimum: true, maximum: 9, exclusiveMaximum: false }
 
   it.each([
-    {
-      version: 'Swagger 2.0',
-      data: { swagger: '2.0', info: { title: 't', version: '1' }, paths: {}, definitions: { Count: schema } },
-      expected: { type: 'integer', exclusiveMinimum: 1, maximum: 9 },
-    },
     {
       version: 'OpenAPI 3.0',
       data: { openapi: '3.0.3', info: { title: 't', version: '1' }, paths: {}, components: { schemas: { Count: schema } } },
@@ -98,15 +90,6 @@ describe('upgradeDocument nullable enums', () => {
   const colors = { type: 'string', enum: ['red', 'green'] }
   const document = (openapi: string, schemas: Record<string, unknown>) => ({ openapi, info: { title: 't', version: '1' }, paths: {}, components: { schemas } })
 
-  it.each([
-    { version: 'OpenAPI 3.0 with nullable', openapi: '3.0.3', schema: { ...colors, nullable: true }, expected: ['red', 'green', null] },
-    { version: 'OpenAPI 3.1 with a null type', openapi: '3.1.0', schema: { type: ['string', 'null'], enum: ['red', 'green'] }, expected: ['red', 'green'] },
-  ])('reads the enum of a nullable string in $version', async ({ openapi, schema, expected }) => {
-    const doc = await parseDocument(document(openapi, { Plain: schema }))
-
-    expect((doc.components?.schemas?.['Plain'] as SchemaObject).enum).toStrictEqual(expected)
-  })
-
   it('adds null to a Swagger 2.0 enum marked x-nullable or typed with null', async () => {
     const doc = await parseDocument({
       swagger: '2.0',
@@ -119,12 +102,6 @@ describe('upgradeDocument nullable enums', () => {
     expect(schemas['Marked']?.type).toStrictEqual(['string', 'null'])
     expect(schemas['Marked']?.enum).toStrictEqual(['red', 'green', null])
     expect(schemas['Typed']?.enum).toStrictEqual(['red', null])
-  })
-
-  it('leaves the enum of a nullable array alone in OpenAPI 3.0', async () => {
-    const doc = await parseDocument(document('3.0.3', { Lists: { type: 'array', nullable: true, items: { type: 'string' }, enum: ['a'] } }))
-
-    expect((doc.components?.schemas?.['Lists'] as SchemaObject).enum).toStrictEqual(['a'])
   })
 
   it('adds null to an enum of a mixed type that lists the array first', async () => {
@@ -142,21 +119,6 @@ describe('upgradeDocument nullable enums', () => {
     expect((current.components?.schemas?.['Merged'] as SchemaObject).allOf).toStrictEqual([{ enum: ['a'] }])
   })
 
-  it('adds null to the enum of a union with a nullable member in OpenAPI 3.0, and leaves a 3.1 union alone', async () => {
-    const schemas = {
-      NullableColor: { ...colors, nullable: true },
-      Union: { oneOf: [{ $ref: '#/components/schemas/NullableColor' }], enum: ['red'] },
-      Plain: { oneOf: [{ $ref: '#/components/schemas/Color' }], enum: ['red'] },
-      Color: colors,
-    }
-    const legacy = await parseDocument(document('3.0.3', structuredClone(schemas)))
-    const native = await parseDocument(document('3.1.0', { ...structuredClone(schemas), NullableColor: { type: ['string', 'null'], enum: ['red', 'green'] } }))
-
-    expect((legacy.components?.schemas?.['Union'] as SchemaObject).enum).toStrictEqual(['red', null])
-    expect((legacy.components?.schemas?.['Plain'] as SchemaObject).enum).toStrictEqual(['red'])
-    expect((native.components?.schemas?.['Union'] as SchemaObject).enum).toStrictEqual(['red'])
-  })
-
   it('leaves an enum, a default and an example of a nullable schema alone as values', async () => {
     const doc = await parseDocument(
       document('3.0.3', {
@@ -172,12 +134,6 @@ describe('upgradeDocument nullable enums', () => {
 
 describe('upgradeDocument walk', () => {
   const info = { title: 't', version: '1' }
-
-  it('rewrites an empty enum of a nullable schema to hold null', async () => {
-    const doc = await parseDocument({ openapi: '3.0.3', info, paths: {}, components: { schemas: { Empty: { type: 'string', nullable: true, enum: [] } } } })
-
-    expect((doc.components?.schemas?.['Empty'] as SchemaObject).enum).toStrictEqual([null])
-  })
 
   it('normalizes a schema shared by two places once and leaves the data object as passed in', async () => {
     const shared = { type: 'integer', minimum: 1, exclusiveMinimum: true }

@@ -142,10 +142,18 @@ describe('CodeIndexer', async () => {
     expect(declaration).toMatchObject({ line: 1, column: 13 })
   })
 
-  it('places no declaration when the printed text does not parse', async () => {
-    const { declarations } = await index([{ file: petFile(), source: '{ "not": typescript' }])
+  it('keeps a declaration without a position in a file Kubb does not print as TypeScript', async () => {
+    const json = createFile({
+      baseName: 'pet.json',
+      path: 'src/gen/pet.json',
+      sources: [{ ...createSource({ name: 'Pet', nodes: [createText('')] }), pointer: '#/components/schemas/Pet' }],
+      imports: [],
+      exports: [],
+    })
 
-    expect(declarations).toEqual([{ name: 'Pet', pointer: '#/components/schemas/Pet', path: 'src/gen/Pet.ts' }])
+    expect((await index([{ file: json, source: '{ "Pet": {} }' }])).declarations).toEqual([
+      { name: 'Pet', pointer: '#/components/schemas/Pet', path: 'src/gen/pet.json' },
+    ])
   })
 
   it('leaves out positions when the written files were rewritten after printing', async () => {

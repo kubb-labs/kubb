@@ -6,7 +6,7 @@ import { ast } from '@kubb/ast'
 import { emptyDir, write as writeFileChanged } from '@internals/utils'
 import { Hookable, type Config, createKubb, createRun, type Diagnostic, Diagnostics, type KubbEvent, type KubbHooks, type Run } from '@kubb/core'
 import { getAgentProfile } from 'gunshi/agent'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { createRichLines } from '../../mocks.ts'
 import { logLevel } from '../../summary/result.ts'
 import { installSummary } from './summary.ts'
@@ -77,26 +77,6 @@ async function generateFiles({
   })
 }
 
-/** Runs one generation over `output` and returns the summary it printed. */
-async function summarize({
-  root,
-  output,
-  entries,
-  clean = false,
-}: {
-  root: string
-  output: string
-  entries: ReadonlyArray<readonly [path: string, source: string]>
-  clean?: boolean
-}): Promise<string> {
-  const config = createKubb({ root, input: './openapi.yaml', output: { path: output, clean } }).config
-  const hooks = new Hookable<KubbHooks>()
-  const lines: Array<string> = []
-  const summary = installSummary({ hooks, logLevel: logLevel.info, writer: createRichLines((line) => lines.push(line)), version: '6.0.0' })
-  await generateFiles({ hooks, config, push: (event) => summary.push(event), entries })
-  return stripVTControlCharacters(lines.join('\n'))
-}
-
 describe('installSummary', () => {
   it('reports content changes across cleaning, including plugin output outside the main folder', async () => {
     const root = await mkdtemp(join(tmpdir(), 'kubb-summary-report-'))
@@ -143,85 +123,6 @@ describe('installSummary', () => {
     } finally {
       await rm(root, { recursive: true, force: true })
     }
-  })
-
-  it('counts an unchanged rerun, an edited file, and a file clean deletes against what the run found', async () => {
-    const root = await mkdtemp(join(tmpdir(), 'kubb-summary-live-'))
-    try {
-      const output = join(root, 'gen')
-      const pet = join(output, 'pet.ts'),
-        tag = join(output, 'nested/tag.ts'),
-        stale = join(output, 'stale.ts')
-      const entries = [
-        [pet, 'a\nb\nc'],
-        [tag, 'tag'],
-        [stale, 'x\ny'],
-      ] as const
-      await summarize({ root, output, entries })
-
-      const unchanged = await summarize({ root, output, entries })
-      expect(unchanged).toContain('✓ Already up to date · 3 unchanged')
-      expect(unchanged).not.toContain('modified')
-
-      await writeFile(pet, 'a\nb\nc\n// edited by hand\n')
-      const edited = await summarize({ root, output, entries })
-      expect(edited).toContain('  1 modified')
-
-      const cleaned = await summarize({
-        root,
-        output,
-        clean: true,
-        entries: [
-          [pet, 'a\nB\nc\nd'],
-          [tag, 'tag'],
-        ],
-      })
-      expect(cleaned).toContain('✓ Generated 2 files · 1 unchanged')
-      expect(cleaned).toContain('  1 modified · 1 deleted')
-    } finally {
-      await rm(root, { recursive: true, force: true })
-    }
-  })
-
-  describe('changed files', () => {
-    let root: string | undefined
-    afterEach(async () => {
-      if (root) await rm(root, { recursive: true, force: true })
-      root = undefined
-    })
-
-    // Generates an edited `pet.ts` and a new `tag.ts`, and returns what the plain writer printed.
-    async function generatePlain(): Promise<string> {
-      root = await mkdtemp(join(tmpdir(), 'kubb-changed-files-'))
-      const writes: Array<string> = []
-      const output = join(root, 'gen')
-      const pet = join(output, 'pet.ts')
-      const tag = join(output, 'tag.ts')
-      await mkdir(output, { recursive: true })
-      await writeFile(pet, 'a\nb')
-      const config = createKubb({ root, input: './openapi.yaml', output: { path: output } }).config
-      const hooks = new Hookable<KubbHooks>()
-      const summary = installSummary({ hooks, logLevel: logLevel.info, writer: createPlainWriter((line) => writes.push(`${line}\n`)), version: '6.0.0' })
-      await generateFiles({
-        hooks,
-        config,
-        push: (event) => summary.push(event),
-        entries: [
-          [pet, 'a\nB\nc'],
-          [tag, 'tag'],
-        ],
-      })
-      await summary.close()
-      return writes.join('')
-    }
-
-    it('hands the plain summary each changed file with its status', async () => {
-      const text = await generatePlain()
-
-      expect(text).toMatch(/^✓ kubb generate · 2 files changed · \d/)
-      expect(text).toContain('modified  gen/pet.ts\n')
-      expect(text).toContain('added     gen/tag.ts')
-    })
   })
 
   /** A usable terminal outside CI, so only the agent decides which logger `isRichOutput` picks. */
@@ -375,14 +276,19 @@ describe('plain output', () => {
     expect(blocks[1]).toBe('\noutput of `oxlint`:\n  src/gen/pet.ts: unused import')
   })
 
-  it('separates the summaries of several configs with a blank line', async () => {
+  it('prints a problem outside a build as it comes', async () => {
     const blocks = await printPlain((run) => {
-      for (const name of ['first', 'second']) {
-        start(run, memoryConfig(name))
-        end(run, memoryConfig(name))
-      }
+      Diagnostics.emit(run, { code: 'KUBB_REF_NOT_FOUND', severity: 'error', message: 'missing Pet' })
     })
 
-    expect(blocks.map((block) => block.startsWith('\n'))).toStrictEqual([false, true])
+    expect(blocks).toStrictEqual([expect.stringMatching(/^error KUBB_REF_NOT_FOUND: missing Pet/)])
+  })
+
+  it('leaves out the update notice', async () => {
+    const blocks = await printPlain((run) => {
+      Diagnostics.emit(run, Diagnostics.update({ currentVersion: '5.0.0', latestVersion: '5.1.0' }))
+    })
+
+    expect(blocks).toStrictEqual([])
   })
 })

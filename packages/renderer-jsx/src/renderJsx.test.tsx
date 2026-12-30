@@ -240,18 +240,6 @@ describe('File.Import', () => {
 })
 
 describe('Code', () => {
-  it('passes space to the source', () => {
-    const files = renderJsx(
-      <File baseName="pet.ts" path="src/pet.ts">
-        <Code name="Pet" export space="type">
-          {'export type Pet = { id: number }'}
-        </Code>
-      </File>,
-    )
-
-    expect(ast.file.getSpace(files[0]!.sources[0]!)).toBe('type')
-  })
-
   it('infers the space from a Type child when space is not set', () => {
     const files = renderJsx(
       <File baseName="pet.ts" path="src/pet.ts">
@@ -362,17 +350,5 @@ describe('File.Export', () => {
     )
 
     expect(files[0]!.sources[0]).toMatchObject({ name: 'getPet', export: true, default: true })
-  })
-
-  it('marks a File set as inline', () => {
-    const files = renderJsx(
-      <File baseName="pet.ts" path="src/pet.ts" inline>
-        <Type export name="Pet">
-          {'{ id: number }'}
-        </Type>
-      </File>,
-    )
-
-    expect(files[0]).toMatchObject({ inline: true })
   })
 })

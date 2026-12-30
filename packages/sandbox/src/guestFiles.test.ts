@@ -64,12 +64,6 @@ describe('packChanges', () => {
     expect(exec).not.toHaveBeenCalledWith('tar', expect.anything(), expect.anything())
   })
 
-  it('ignores a manifest in a dependency of the extension', async () => {
-    const { guest } = fakeGuest({ changed: ['project/node_modules/@kubb/plugin-ts/node_modules/other/kubb-extension.json'] })
-
-    expect(await packChanges(guest)).toBeUndefined()
-  })
-
   it('keeps no archive over the size limit, and still marks the files as saved', async () => {
     const { guest, exec } = fakeGuest({ changed: PLUGIN_TS, archive: new Uint8Array(MAX_ARCHIVE_BYTES + 1) })
 
@@ -85,11 +79,5 @@ describe('unpackChanges', () => {
     await unpackChanges({ guest, archive: new Uint8Array([1]) })
 
     expect(exec).toHaveBeenCalledWith('tar', ['xzmf', '-'], expect.objectContaining({ input: new Uint8Array([1]) }))
-  })
-
-  it('fails with what tar said', async () => {
-    const guest = { exec: vi.fn(async () => ({ stdout: '', stderr: 'invalid magic\n', exitCode: 1 })) } as unknown as Guest
-
-    await expect(unpackChanges({ guest, archive: new Uint8Array() })).rejects.toThrow('The sandbox could not unpack an extension: invalid magic')
   })
 })

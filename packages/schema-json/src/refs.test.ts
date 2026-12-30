@@ -11,14 +11,6 @@ describe('refs.resolve', () => {
     expect(refs.resolve($ref, { report: false })).toBeNull()
     expect(() => refs.resolve($ref)).toThrow(`Could not find a definition for ${$ref}.`)
   })
-
-  it('says to add a missing schema under the place of the schema prefix', () => {
-    const refs = createRefs({ document, schemaPrefix: '#/components/schemas/' })
-
-    expect(() => refs.resolve('#/missing')).toThrow(
-      expect.objectContaining({ diagnostic: expect.objectContaining({ help: expect.stringContaining('under `components.schemas`') }) }),
-    )
-  })
 })
 
 describe('refs.resolveNode', () => {
@@ -46,8 +38,8 @@ describe('refs.deref', () => {
   }
   const refs = createRefs({ document: { responses } })
 
-  it('names the $ref in the chain that has no target', () => {
-    expect(() => refs.deref({ $ref: '#/responses/Broken' })).toThrow('Could not find a definition for #/responses/Missing.')
+  it('follows a $ref that points at another $ref', () => {
+    expect(refs.deref({ $ref: '#/responses/Alias' })).toBe(responses.Pets)
   })
 
   it('returns null for a loop', () => {

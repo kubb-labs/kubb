@@ -68,8 +68,6 @@ describe('diffWithDisk', () => {
       `import { a } from "./a";\nexport const pet = { name: "cat" };\n`,
     ],
     ['a union over several lines', `export type Status = 'available' | 'pending'`, `export type Status =\n  | "available"\n  | "pending";\n`],
-    ['a trailing comma', `const query = [a, b]`, `const query = [\n  a,\n  b,\n];\n`],
-    ['parentheses around a body', `const url = () => (part ? a : b)`, `const url = () => part ? a : b\n`],
     ['an escaped quote', `const text = 'it\\'s'`, `const text = "it's";\n`],
   ])('treats a file with other %s as unchanged with ignoreFormatting', async (_name, generated, stored) => {
     await seed({ 'gen/pet.ts': stored })

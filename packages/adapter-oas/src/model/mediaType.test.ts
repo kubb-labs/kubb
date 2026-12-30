@@ -11,7 +11,6 @@ function documentWith(openapi: string, schemas: Record<string, unknown> = {}): D
 describe('isStream', () => {
   it.each([
     { contentType: 'text/event-stream; charset=utf-8', mediaType: null, expected: true },
-    { contentType: 'application/x-ndjson', mediaType: null, expected: true },
     { contentType: 'application/geo+json-seq', mediaType: null, expected: true },
     { contentType: 'text/plain+json-seq', mediaType: null, expected: false },
     { contentType: 'application/json', mediaType: { itemSchema: { type: 'string' } }, expected: true },

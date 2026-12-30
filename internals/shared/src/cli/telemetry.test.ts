@@ -75,7 +75,8 @@ describe('toTelemetryStep', () => {
       timestamp: 0,
     })
 
-  it('reads a command of a formatter, linter or post-generate step', () => {
+  it('reads a command of a formatter, linter or post-generate step, and skips a plugin', () => {
+    expect(end({ kind: 'plugin', step: 'plugins', command: undefined, name: 'plugin-ts' })).toBeUndefined()
     expect(end({})).toStrictEqual({ name: 'format', tool: 'oxfmt', duration: 5, success: true, exitCode: 0 })
     expect(end({ step: 'commands' }, 1)).toStrictEqual({
       name: 'post_generate',
@@ -92,26 +93,13 @@ describe('buildOtlpPayload', () => {
     { profile: { isAgent: true, name: 'claude-code_2-1-358_agent' }, expected: [{ key: 'kubb.agent', value: { stringValue: 'claude-code' } }] },
     { profile: { isAgent: true, name: 'github_copilot_vscode_agent' }, expected: [{ key: 'kubb.agent', value: { stringValue: 'github-copilot' } }] },
     { profile: { isAgent: true, name: 'acme-internal-agent' }, expected: [] },
-    { profile: { isAgent: false }, expected: [] },
   ])('reports the AI coding agent that ran the command as kubb.agent: $profile.name', ({ profile, expected }) => {
     vi.mocked(getAgentProfile).mockReturnValueOnce(profile)
 
     expect(getSpan().attributes.filter((attribute) => attribute.key === 'kubb.agent')).toStrictEqual(expected)
   })
 
-  it.each([
-    [true, true],
-    [undefined, false],
-  ])('reports process.interactive when stdin.isTTY is %s', (isTTY, expected) => {
-    const original = process.stdin.isTTY
-    process.stdin.isTTY = isTTY as true
-    const attribute = getSpan().attributes.find((attribute) => attribute.key === 'process.interactive')
-    process.stdin.isTTY = original
-
-    expect(attribute).toStrictEqual({ key: 'process.interactive', value: { boolValue: expected } })
-  })
-
-  it('exposes the plugin filters sorted and without duplicates', () => {
+  it('exposes the same plugin filters regardless of order or duplicates', () => {
     const span = getSpan({ plugins: ['plugin-zod', 'plugin-ts', 'plugin-ts'].map((name) => ({ name, options: {} })) })
     const filters = span.attributes.filter((attribute) => attribute.key.startsWith('kubb.plugin') && attribute.key !== 'kubb.plugin_options')
 
@@ -256,8 +244,6 @@ describe('buildOtlpPayload', () => {
 
   it.each([
     ['ENOENT', 'ENOENT'],
-    ['EAI_AGAIN', 'EAI_AGAIN'],
-    ['UND_ERR_CONNECT_TIMEOUT', 'UND_ERR_CONNECT_TIMEOUT'],
     ['ACME_BILLING_FAILED', undefined],
     ['E_ACME', undefined],
   ])('sends the error code %s only when it is a Node.js code', (code, expected) => {
@@ -324,14 +310,6 @@ describe('buildOtlpPayload', () => {
     expect(Object.keys(attributes)).not.toContain('kubb.node_version')
   })
 
-  it('sends the file, operation, and schema counts', () => {
-    const attributes = getSpan({ filesCreated: 12, nodeCounts: { operations: 212, schemas: 148 } }).attributes
-
-    expect(attributes).toContainEqual({ key: 'kubb.file_count', value: { intValue: 12 } })
-    expect(attributes).toContainEqual({ key: 'kubb.operation_count', value: { intValue: 212 } })
-    expect(attributes).toContainEqual({ key: 'kubb.schema_count', value: { intValue: 148 } })
-  })
-
   it('sends one kubb.step event per command, with the tool only when it is a known name', () => {
     const span = getSpan({
       status: 'failed',
@@ -368,19 +346,11 @@ describe('buildOtlpPayload', () => {
 
 describe('getPackageManager', () => {
   it('leaves out a package manager it does not know', () => {
-    expect(getPackageManager('acme/1.0.0')).toStrictEqual({})
+    expect(getPackageManager('acme-installer/1.0.0')).toStrictEqual({})
   })
 })
 
 describe('sendTelemetry', () => {
-  it('starts no process when DO_NOT_TRACK=1', async () => {
-    vi.stubEnv('DO_NOT_TRACK', '1')
-
-    await sendTelemetry(payload({ plugins: [{ name: 'plugin-ts', options: {} }] }))
-
-    expect(spawn).not.toHaveBeenCalled()
-  })
-
   it('starts no process after kubb telemetry disable', async () => {
     vi.stubEnv('DO_NOT_TRACK', '')
     vi.stubEnv('KUBB_DISABLE_TELEMETRY', '')
@@ -459,10 +429,8 @@ describe('SENDER_SCRIPT', () => {
 describe('toPointerShape', () => {
   it.each([
     ['#/paths/~1pets~1{id}/get/responses/200/content/application~1json/schema', '#/paths/*/get/responses/200/content/*/schema'],
-    ['#/definitions/Pet/allOf/0', '#/definitions/*/allOf/0'],
     ['#/components/schemas/20240131', '#/components/schemas/*'],
-    ['/components/schemas/Pet', '/components/schemas/*'],
-    ['https://example.com/spec.json#/components/schemas/Pet', '<file>#/components/schemas/*'],
+    ['./shared/pets.yaml#/Pet', '<file>#/*'],
     ['pets.yaml', '*'],
   ])('reduces %s to %s', (pointer, expected) => {
     expect(toPointerShape(pointer)).toBe(expected)

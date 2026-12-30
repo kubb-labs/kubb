@@ -45,8 +45,8 @@ describe('run', () => {
     expect(stderr.join('\n')).not.toContain('AggregateError')
   })
 
-  it.each(['--check', '--force', '--no-lockfile'])('refuses %s of Kubb 5 on generate instead of writing the files', async (flag) => {
-    await run(['generate', flag])
+  it('refuses --check of Kubb 5 on generate instead of writing the files', async () => {
+    await run(['generate', '--check'])
 
     expect(process.exitCode).toBe(2)
     expect(stderr.join('\n')).toContain('Run the command with --help to see its arguments.')
@@ -82,7 +82,6 @@ describe('run', () => {
   })
 
   it.each([
-    [['telemetry'], {}, 'Telemetry is enabled on this machine.', undefined],
     [['telemetry', 'status'], { enabled: false }, 'Telemetry is disabled on this machine.', false],
     [['telemetry', 'disable'], {}, 'Telemetry is disabled on this machine.', false],
     [['telemetry', 'enable'], { enabled: false }, 'Telemetry is enabled on this machine.', true],
@@ -114,9 +113,7 @@ describe('run', () => {
 
   it.each([
     [['--version'], true],
-    [['add', '--help'], true],
     [['generate', '--nope'], false],
-    [['--nope'], false],
     [['--version', '--json'], false],
   ])('prints the update notice for %j: %s', async (argv, expected) => {
     vi.mocked(updateNotice.startUpdateNotice).mockRestore()

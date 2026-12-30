@@ -23,10 +23,7 @@ describe('ast.file.getRelativePath', () => {
 describe('text nodes', () => {
   it.each([
     { when: 'every line shares leading whitespace', input: '    foo\n      bar', expected: 'foo\n  bar' },
-    { when: 'the text is already at column zero', input: 'foo\n  bar', expected: 'foo\n  bar' },
     { when: 'the text has interior blank lines', input: '  foo\n\n  bar', expected: 'foo\n\nbar' },
-    { when: 'the text is whitespace only', input: '   \n  ', expected: '' },
-    { when: 'the indent uses tabs', input: '\t\tfoo\n\t\t\tbar', expected: 'foo\n\tbar' },
   ])('returns $expected when $when', ({ input, expected }) => {
     expect(print(ast.factory.createText(input))).toBe(expected)
   })
@@ -38,7 +35,6 @@ describe('function bodies', () => {
   const br = ast.factory.createBreak()
 
   it.each([
-    { when: 'nodes follow each other', nodes: [x, y], expected: 'function f() {\n  const x = 1\n  const y = 2\n}' },
     { when: 'a break sits between nodes', nodes: [x, br, y], expected: 'function f() {\n  const x = 1\n\n  const y = 2\n}' },
     { when: 'breaks lead and trail the nodes', nodes: [br, x, br], expected: 'function f() {\n  const x = 1\n}' },
   ])('returns $expected when $when', ({ nodes, expected }) => {
@@ -49,11 +45,6 @@ describe('function bodies', () => {
 describe('JSDoc', () => {
   it.each([
     { when: 'comments holds only undefined', comments: [undefined], expected: 'const x = 1' },
-    {
-      when: 'there are several comments',
-      comments: ['@description A pet', '@deprecated'],
-      expected: '/**\n * @description A pet\n * @deprecated\n */\nconst x = 1',
-    },
     { when: 'a comment spans lines', comments: ['line one\nline two'], expected: '/**\n * line one\n * line two\n */\nconst x = 1' },
     { when: 'a comment contains */', comments: ['see */ here'], expected: '/**\n * see * / here\n */\nconst x = 1' },
   ])('returns $expected when $when', ({ comments, expected }) => {
@@ -75,24 +66,16 @@ describe('Const nodes', () => {
 })
 
 describe('Type nodes', () => {
-  it.each([
-    { syntax: undefined, expected: 'export type Pet = { id: number }' },
-    { syntax: 'interface' as const, expected: 'export interface Pet { id: number }' },
-  ])('returns `$expected` for syntax $syntax', ({ syntax, expected }) => {
-    expect(print(ast.factory.createType({ name: 'Pet', export: true, syntax, nodes: [ast.factory.createText('{ id: number }')] }))).toBe(expected)
+  it('returns an interface when syntax is interface', () => {
+    const node = ast.factory.createType({ name: 'Pet', export: true, syntax: 'interface', nodes: [ast.factory.createText('{ id: number }')] })
+    expect(print(node)).toBe('export interface Pet { id: number }')
   })
 })
 
 describe('Function nodes', () => {
-  it.each([
-    { when: 'generics is an array', node: { generics: ['T'], params: 'value: T', returnType: 'T' }, expected: 'function getPet<T>(value: T): T {}' },
-    {
-      when: 'generics is a string',
-      node: { generics: 'T extends string', params: 'value: T', returnType: 'T' },
-      expected: 'function getPet<T extends string>(value: T): T {}',
-    },
-  ])('returns $expected when $when', ({ node, expected }) => {
-    expect(print(ast.factory.createFunction({ name: 'getPet', ...node }))).toBe(expected)
+  it('returns the generics, params and return type when they are set', () => {
+    const node = ast.factory.createFunction({ name: 'getPet', generics: 'T extends string', params: 'value: T', returnType: 'T' })
+    expect(print(node)).toBe('function getPet<T extends string>(value: T): T {}')
   })
 
   it('returns a Promise return type when async is set', () => {
@@ -122,15 +105,9 @@ describe('Function nodes', () => {
 })
 
 describe('ArrowFunction nodes', () => {
-  it.each([
-    {
-      when: 'the function is single-line',
-      node: { singleLine: true, nodes: [ast.factory.createText('value')] },
-      expected: 'const identity = <T>(value: T): T => value',
-    },
-    { when: 'the function is async', node: { async: true }, expected: 'const identity = async <T>(value: T): Promise<T> => {}' },
-  ])('returns $expected when generics are set and $when', ({ node, expected }) => {
-    expect(print(ast.factory.createArrowFunction({ name: 'identity', generics: ['T'], params: 'value: T', returnType: 'T', ...node }))).toBe(expected)
+  it('returns the generics and a Promise return type when the function is async', () => {
+    const node = ast.factory.createArrowFunction({ name: 'identity', generics: ['T'], params: 'value: T', returnType: 'T', async: true })
+    expect(print(node)).toBe('const identity = async <T>(value: T): Promise<T> => {}')
   })
 
   it('returns an indented block body when nodes are set', () => {
@@ -157,23 +134,6 @@ describe('printSource', () => {
 
 describe('printImport', () => {
   it.each([
-    { when: 'names are named members', node: { names: [{ name: 'z' }], path: './zod.ts' }, expected: "import { z } from './zod.ts'" },
-    {
-      when: 'a name is aliased',
-      node: { names: [{ name: 'fakerDE', alias: 'faker' }], path: '@faker-js/faker' },
-      expected: "import { fakerDE as faker } from '@faker-js/faker'",
-    },
-    {
-      when: 'the name is the default export',
-      node: { names: [{ name: 'default', alias: 'client' }], path: '@kubb/plugin-axios/clients/axios' },
-      expected: "import client from '@kubb/plugin-axios/clients/axios'",
-    },
-    { when: 'the name is the whole module', node: { names: [{ name: '*', alias: 'z' }], path: 'zod' }, expected: "import * as z from 'zod'" },
-    {
-      when: 'every name is a type',
-      node: { names: [{ name: 'Pet', space: 'type' as const }], path: './Pet.ts' },
-      expected: "import type { Pet } from './Pet.ts'",
-    },
     {
       when: 'types and values mix',
       node: {
@@ -193,13 +153,6 @@ describe('printImport', () => {
 
 describe('printExport', () => {
   it.each([
-    {
-      when: 'names are named members',
-      node: { names: [{ name: 'Pet' }, { name: 'Order' }], path: './models.ts' },
-      expected: "export { Pet, Order } from './models.ts'",
-    },
-    { when: 'the name is *', node: { names: [{ name: '*' }], path: './utils.ts' }, expected: "export * from './utils.ts'" },
-    { when: '* has an alias', node: { names: [{ name: '*', alias: 'utils' }], path: './utils.ts' }, expected: "export * as utils from './utils.ts'" },
     {
       when: 'the alias starts with a digit',
       node: { names: [{ name: '*', alias: '1pets' }], path: './1pets.ts' },

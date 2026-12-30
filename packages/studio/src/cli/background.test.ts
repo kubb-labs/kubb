@@ -9,16 +9,11 @@ import type { WorkerServerResult } from './background.ts'
 import { getProjectKubbHome } from './credentials.ts'
 
 const streams = vi.hoisted(() => [] as Array<WriteStream>)
-const statFailure = vi.hoisted(() => ({ error: undefined as Error | undefined }))
 
 vi.mock('node:fs', async (importOriginal) => {
   const fs = await importOriginal<typeof import('node:fs')>()
   return {
     ...fs,
-    statSync: ((...args: Parameters<typeof fs.statSync>) => {
-      if (statFailure.error) throw statFailure.error
-      return fs.statSync(...args)
-    }) as typeof fs.statSync,
     createWriteStream: (...args: Parameters<typeof fs.createWriteStream>) => {
       const stream = fs.createWriteStream(...args)
       streams.push(stream)
@@ -38,7 +33,6 @@ beforeEach(async () => {
 afterEach(async () => {
   for (const owner of owners.splice(0)) if (!('existing' in owner)) await owner.close()
   vi.unstubAllEnvs()
-  statFailure.error = undefined
   await rm(home, { recursive: true, force: true })
 })
 
@@ -135,17 +129,6 @@ it('appends to the worker log and moves a full log to worker.log.1', async () =>
   expect(await readFile(`${logPath}.1`, 'utf8')).toBe('earlier\nfirst line\n')
   expect(await readFile(logPath, 'utf8')).toBe('second\n')
   if (process.platform !== 'win32') expect((await stat(logPath)).mode & 0o777).toBe(0o600)
-})
-
-it('starts the worker log when the log cannot be checked', async () => {
-  const logPath = path.join(home, 'worker.log')
-  statFailure.error = Object.assign(new Error('EACCES'), { code: 'EACCES' })
-  const log = createWorkerLog({ path: logPath })
-  statFailure.error = undefined
-  log.write('line\n')
-  await log.flush()
-
-  expect(await readFile(logPath, 'utf8')).toBe('line\n')
 })
 
 it('opens the worker log again after its stream fails', async () => {

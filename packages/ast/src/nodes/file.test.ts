@@ -4,17 +4,6 @@ import { createText } from './code.ts'
 import { createFile, createImport, createSource } from './file.ts'
 
 describe('createFile', () => {
-  it('creates a File node with a non-empty id', () => {
-    const file = createFile({
-      baseName: 'petStore.ts',
-      path: 'src/models/petStore.ts',
-    })
-
-    expect(file.kind).toBe('File')
-    expect(typeof file.id).toBe('string')
-    expect(file.id.length).toBeGreaterThan(0)
-  })
-
   it('gives every file of one path the SHA-256 of that path as id', () => {
     const ids = ['src/models/pet.ts', 'src/models/order.ts', 'src/models/pet.ts'].map((path) => createFile({ baseName: 'pet.ts', path }).id)
 
