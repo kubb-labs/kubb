@@ -42,8 +42,8 @@ function run({ commandFails = false } = {}): Array<TimelineEvent> {
     ),
     at('kubb:action:start', pluginAction('plugin-ts')),
     at('kubb:action:start', pluginAction('plugin-client')),
-    at('kubb:action:done', { ...pluginAction('plugin-ts'), duration: 30.4, success: true }, 30),
-    at('kubb:action:done', { ...pluginAction('plugin-client'), duration: 32, success: true }, 2),
+    at('kubb:action:done', { ...pluginAction('plugin-ts'), duration: 30.4, status: 'success' }, 30),
+    at('kubb:action:done', { ...pluginAction('plugin-client'), duration: 32, status: 'success' }, 2),
     at('kubb:step:start', { step: 'files', total: 3 }, 5),
     at('kubb:step:progress', { step: 'files', completed: 1, total: 3, items: ['src/gen/Pet.ts'] }, 1),
     at('kubb:step:done', { step: 'files', total: 3, unchanged: 1 }, 7),
@@ -52,7 +52,7 @@ function run({ commandFails = false } = {}): Array<TimelineEvent> {
     at('kubb:message', { level: 'info', message: 'Auto-detected formatter: oxfmt' }, 10),
     at('kubb:action:start', { kind: 'command', id: 'a', command: 'oxfmt', args: ['src/gen'] }),
     at('kubb:action:output', { id: 'a', line: 'Finished in 3ms' }, 50),
-    at('kubb:action:done', { kind: 'command', id: 'a', command: 'oxfmt', success: true }, 10),
+    at('kubb:action:done', { kind: 'command', id: 'a', command: 'oxfmt', status: 'success' }, 10),
     at('kubb:message', { level: 'success', message: 'Formatting with oxfmt on src/gen successfully' }),
     at('kubb:step:done', { step: 'format' }),
     at('kubb:step:start', { step: 'commands' }),
@@ -65,21 +65,19 @@ function run({ commandFails = false } = {}): Array<TimelineEvent> {
             id: 'b',
             command: 'tsc',
             name: 'types',
-            success: false,
+            status: 'failed',
             exitCode: 2,
             error: { message: '`tsc --noEmit` exited with code 2' },
           }),
           at('kubb:diagnostic', { code: 'KUBB_POST_GENERATE_FAILED', severity: 'error', message: 'Post-generate command failed', help: 'Check the tool.' }),
         ]
-      : [at('kubb:action:done', { kind: 'command', id: 'b', step: 'commands', command: 'tsc', name: 'types', success: true, duration: 18 })]),
+      : [at('kubb:action:done', { kind: 'command', id: 'b', step: 'commands', command: 'tsc', name: 'types', status: 'success', duration: 18 })]),
     at('kubb:step:done', { step: 'commands' }, 1),
     at('kubb:run:done', {
       duration: 176,
       fileCount: 3,
-      failedPlugins: 0,
-      status: commandFails ? 'failed' : 'success',
-      errors: commandFails ? 1 : 0,
       warnings: 0,
+      ...(commandFails ? { status: 'failed', errors: 1, failedPlugins: 0 } : { status: 'success' }),
     }),
   ]
 }
@@ -99,7 +97,7 @@ describe('createTimeline', () => {
 
   it('fails a parse step the run ended in', () => {
     const at = createClock()
-    const events = [...run().slice(0, 1), at('kubb:run:done', { duration: 1, fileCount: 0, failedPlugins: 0, status: 'failed' })]
+    const events = [...run().slice(0, 1), at('kubb:run:done', { duration: 1, fileCount: 0, failedPlugins: 0, errors: 0, status: 'failed' })]
 
     expect(toSteps(events)[0]).toMatchObject({ key: 'parse', status: 'failed' })
   })
@@ -209,7 +207,7 @@ describe('createTimeline', () => {
       at('kubb:run:start', { command: 'generate' }),
       at('kubb:step:start', { step: 'custom-plugins', total: 2 }),
       at('kubb:action:start', plugin),
-      at('kubb:action:done', { ...plugin, success: true, duration: 3 }, 3),
+      at('kubb:action:done', { ...plugin, status: 'success', duration: 3 }, 3),
     ]
 
     expect(headings(events).at(-1)).toStrictEqual(['running', 'custom-plugins', '1/2', undefined])
@@ -221,7 +219,7 @@ describe('createTimeline', () => {
       at('kubb:run:start', { command: 'generate', plugins: 0 }),
       at('kubb:step:start', { step: 'lint' }),
       at('kubb:action:start', { id: '1', kind: 'rule', name: 'no-unused' }),
-      at('kubb:action:done', { id: '1', kind: 'rule', name: 'no-unused', success: true }, 4),
+      at('kubb:action:done', { id: '1', kind: 'rule', name: 'no-unused', status: 'success' }, 4),
     ]
 
     expect(
@@ -266,7 +264,7 @@ describe('createTimeline', () => {
         at('kubb:action:start', pluginAction('plugin-ts')),
         at('kubb:action:start', pluginAction('plugin-zod')),
         at('kubb:message', { level: 'warn', message: 'Deprecated option' }),
-        at('kubb:action:done', { ...pluginAction('plugin-ts'), duration: 5, success: true }),
+        at('kubb:action:done', { ...pluginAction('plugin-ts'), duration: 5, status: 'success' }),
       ]
     }
 
@@ -278,14 +276,14 @@ describe('createTimeline', () => {
 
     it('warns on the step a warning came in', () => {
       const at = createClock()
-      const events = [...pluginsRun(at), at('kubb:action:done', { ...pluginAction('plugin-zod'), duration: 5, success: true })]
+      const events = [...pluginsRun(at), at('kubb:action:done', { ...pluginAction('plugin-zod'), duration: 5, status: 'success' })]
 
       expect(headings(events).at(-1)).toStrictEqual(['warning', 'Ran 2 plugins', undefined, 0])
     })
 
     it('fails the step with the plugins that failed', () => {
       const at = createClock()
-      const events = [...pluginsRun(at), at('kubb:action:done', { ...pluginAction('plugin-zod'), duration: 5, success: false })]
+      const events = [...pluginsRun(at), at('kubb:action:done', { ...pluginAction('plugin-zod'), duration: 5, status: 'failed', error: { message: 'boom' } })]
 
       expect(headings(events).at(-1)).toStrictEqual(['failed', '1 of 2 plugins failed', 'plugin-zod', 0])
     })
@@ -296,7 +294,7 @@ describe('createTimeline', () => {
       timeline.push(at('kubb:run:start', { command: 'generate', plugins: 2 }))
       timeline.push(at('kubb:step:done', { step: 'parse', adapter: { name: 'oas' } }))
       timeline.push(at('kubb:action:start', pluginAction('plugin-ts')))
-      timeline.push(at('kubb:action:done', { ...pluginAction('plugin-ts'), duration: 5, success: true }, 5))
+      timeline.push(at('kubb:action:done', { ...pluginAction('plugin-ts'), duration: 5, status: 'success' }, 5))
 
       expect(timeline.steps.find((step) => step.key === 'plugins')?.status).toBe('running')
     })
@@ -309,7 +307,7 @@ describe('createTimeline', () => {
       at('kubb:step:done', { step: 'parse', adapter: { name: 'oas' } }, 10),
       at('kubb:step:start', { step: 'files', total: 3 }),
       at('kubb:step:done', { step: 'files', total: 3 }, 4),
-      at('kubb:run:done', { duration: 20, fileCount: 3, failedPlugins: 0, status: 'success' }),
+      at('kubb:run:done', { duration: 20, fileCount: 3, status: 'success' }),
     ]
 
     expect(headings(events)).toStrictEqual([
@@ -326,11 +324,11 @@ describe('createTimeline', () => {
       at('kubb:action:start', pluginAction('plugin-ts')),
       at('kubb:action:start', pluginAction('plugin-client')),
       at('kubb:step:progress', { step: 'plugins', nodes: { completed: 4, total: 13 } }),
-      at('kubb:action:done', { ...pluginAction('plugin-ts'), duration: 5, success: true }, 5),
+      at('kubb:action:done', { ...pluginAction('plugin-ts'), duration: 5, status: 'success' }, 5),
       at('kubb:step:progress', { step: 'plugins', nodes: { completed: 13, total: 13 } }),
     ]
 
-    const done = at('kubb:action:done', { ...pluginAction('plugin-client'), duration: 5, success: true })
+    const done = at('kubb:action:done', { ...pluginAction('plugin-client'), duration: 5, status: 'success' })
 
     expect(toSteps(events)[0]).toMatchObject({ label: 'Running plugins', detail: '1/2' })
     expect(toSteps([...events, done])[0]).toMatchObject({ label: 'Ran 2 plugins' })
@@ -357,8 +355,8 @@ describe('createTimeline', () => {
       at('kubb:step:done', parsed),
       at('kubb:action:start', pluginAction('plugin-ts')),
       at('kubb:action:start', pluginAction('plugin-barrel')),
-      at('kubb:action:done', { ...pluginAction('plugin-ts'), duration: 11.18, success: true }),
-      at('kubb:action:done', { ...pluginAction('plugin-barrel'), duration: 0.39, success: true }),
+      at('kubb:action:done', { ...pluginAction('plugin-ts'), duration: 11.18, status: 'success' }),
+      at('kubb:action:done', { ...pluginAction('plugin-barrel'), duration: 0.39, status: 'success' }),
       at('kubb:step:start', { step: 'files', total: 3 }),
       at('kubb:step:progress', { step: 'files', completed: 3, total: 3, items: ['src/gen/Pet.ts', 'src/gen/index.ts', 'src/gen/ListPets.ts'] }),
       at('kubb:step:done', { step: 'files', total: 3, unchanged: 0 }),
@@ -366,17 +364,17 @@ describe('createTimeline', () => {
       at('kubb:step:start', { step: 'format' }),
       at('kubb:action:start', format),
       at('kubb:action:output', { id: 'a', line: 'Finished in 2ms on 3 files using 4 threads.' }),
-      at('kubb:action:done', { ...format, success: true }),
+      at('kubb:action:done', { ...format, status: 'success' }),
       at('kubb:message', { level: 'success', message: 'Formatting with oxfmt on src/gen successfully' }),
       at('kubb:step:done', { step: 'format' }),
       at('kubb:step:start', { step: 'commands' }),
       at('kubb:action:start', hello),
       at('kubb:action:output', { id: 'b', line: 'one' }),
-      at('kubb:action:done', { ...hello, success: true }),
+      at('kubb:action:done', { ...hello, status: 'success' }),
       at('kubb:message', { level: 'success', message: 'hello successfully executed' }),
       at('kubb:action:start', fail),
       at('kubb:action:output', { id: 'c', line: 'nope' }),
-      at('kubb:action:done', { ...fail, success: false, exitCode: 3, error: { message: '`node fail.mjs` exited with code 3' } }),
+      at('kubb:action:done', { ...fail, status: 'failed', exitCode: 3, error: { message: '`node fail.mjs` exited with code 3' } }),
       at('kubb:diagnostic', {
         code: 'KUBB_POST_GENERATE_FAILED',
         message: 'Post-generate command failed: `node fail.mjs` exited with code 3',
@@ -403,7 +401,7 @@ describe('createTimeline', () => {
       at('kubb:run:start', { command: 'generate', plugins: 1 }),
       at('kubb:step:done', { step: 'parse', adapter: { name: 'oas' } }),
       at('kubb:action:start', pluginAction('plugin-ts')),
-      at('kubb:action:done', { ...pluginAction('plugin-ts'), duration: 5, success: true }, 5),
+      at('kubb:action:done', { ...pluginAction('plugin-ts'), duration: 5, status: 'success' }, 5),
       at('kubb:message', { level: 'warn', message: 'Barrel skipped' }),
     ]
 
@@ -434,7 +432,7 @@ describe('createTimeline', () => {
     const timeline = createTimeline([
       at('kubb:run:start', { command: 'generate', plugins: 1 }),
       at('kubb:action:start', pluginAction('plugin-ts')),
-      at('kubb:action:done', { ...pluginAction('plugin-ts'), duration: 5, success: true }, 5),
+      at('kubb:action:done', { ...pluginAction('plugin-ts'), duration: 5, status: 'success' }, 5),
     ])
 
     expect(timeline.openStepKey).toBeNull()
@@ -446,7 +444,7 @@ describe('createTimeline', () => {
       at('kubb:run:start', { command: 'generate', plugins: 0 }),
       at('kubb:step:start', { step: 'commands' }),
       at('kubb:action:start', { kind: 'command', command: 'tsc' }),
-      at('kubb:action:done', { kind: 'command', command: 'tsc', success: false, error: { message: 'failed' } }, 3),
+      at('kubb:action:done', { kind: 'command', command: 'tsc', status: 'failed', error: { message: 'failed' } }, 3),
       at('kubb:step:done', { step: 'commands' }),
     ]
     const commands = toSteps(events).find((step) => step.key === 'commands')

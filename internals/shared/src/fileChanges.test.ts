@@ -72,7 +72,7 @@ describe('FileChangeTracker', () => {
       await hooks.callHook('kubb:plugins:done', { config, files: Object.keys(files).map((path) => ({ path: join(root, path) })) } as never)
       if (config.output.clean) await rm(join(root, 'gen'), { recursive: true, force: true })
       for (const [path, source] of Object.entries(files)) {
-        await hooks.callHook('kubb:file:processed', { file: { path: join(root, path) }, source, stored: null } as never)
+        await hooks.callHook('kubb:file:processed', { file: { path: join(root, path), text: source } } as never)
         await seed({ [path]: format(source) })
       }
     }
@@ -109,6 +109,23 @@ describe('FileChangeTracker', () => {
 
     expect(await tracker.take(config)?.changes()).toStrictEqual({
       files: [{ path: join(root, 'client.ts'), status: 'modified' }],
+      unchanged: 1,
+      fromLockfile: 0,
+    })
+  })
+
+  it('compares with the old files of a run that does not clean', async () => {
+    await seed({ 'gen/old.ts': 'old', 'gen/pet.ts': 'a\n', 'client.ts': 'client\n' })
+    const config = { root, output: { path: 'gen' } } as Config
+    const { tracker, run } = track()
+
+    await run({ config, files: { 'gen/pet.ts': 'b', 'client.ts': 'client', 'gen/toy.ts': 'toy' } })
+
+    expect(await tracker.take(config)?.changes()).toStrictEqual({
+      files: [
+        { path: join(root, 'gen/pet.ts'), status: 'modified' },
+        { path: join(root, 'gen/toy.ts'), status: 'added' },
+      ],
       unchanged: 1,
       fromLockfile: 0,
     })

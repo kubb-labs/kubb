@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process'
 import { EventEmitter } from 'node:events'
 import process from 'node:process'
 import { runInNewContext } from 'node:vm'
-import { type Config, Diagnostics, type KubbEventPayloads } from '@kubb/core'
+import { type Config, Diagnostics } from '@kubb/core'
 import { getAgentProfile } from 'gunshi/agent'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
@@ -73,17 +73,20 @@ describe('toTelemetryPlugins', () => {
 })
 
 describe('toTelemetryStep', () => {
-  const end = (data: Partial<KubbEventPayloads['kubb:action:done']>) =>
+  const end = (data: { kind?: string; name?: string; step?: string; command?: string }, exitCode?: number) =>
     toTelemetryStep({
       type: 'kubb:action:done',
-      data: { kind: 'command', step: 'format', command: 'oxfmt', success: true, duration: 5, ...data },
+      data: {
+        ...{ kind: 'command', step: 'format', command: 'oxfmt', duration: 5, ...data },
+        ...(exitCode === undefined ? { status: 'success' } : { status: 'failed', exitCode, error: { message: 'failed' } }),
+      },
       run: { id: 'run-1' },
       timestamp: 0,
     })
 
   it('reads a command of a formatter, linter or post-generate step', () => {
     expect(end({})).toStrictEqual({ name: 'format', tool: 'oxfmt', duration: 5, success: true, exitCode: 0 })
-    expect(end({ step: 'commands', success: false, exitCode: 1 })).toStrictEqual({
+    expect(end({ step: 'commands' }, 1)).toStrictEqual({
       name: 'post_generate',
       tool: 'oxfmt',
       duration: 5,

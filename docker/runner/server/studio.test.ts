@@ -59,7 +59,6 @@ const connected: RunnerEvent = {
   data: {
     url: STUDIO_URL,
     runner: { slug: 'brave-otter' },
-    studioVersion: '1.2.3',
     versions: { studio: '1.2.3', runner: '2.0.0', kubb: '5.6.0' },
   },
   timestamp: 0,
@@ -318,7 +317,7 @@ describe('studio host', () => {
     const url = 'https://kubb.dev/api.yaml?token=secret'
     connectRunner.mockImplementation(() =>
       connection(async function* () {
-        yield { type: 'studio:request:done', data: { request: 'readInput', info: `read ${url}`, success: true }, timestamp: 0 }
+        yield { type: 'studio:request:done', data: { request: 'readInput', info: `read ${url}`, status: 'success' }, timestamp: 0 }
         const run = createRun()
         run.emit(
           { type: 'kubb:message', data: { level: 'error', message: 'Cannot read the spec' } },

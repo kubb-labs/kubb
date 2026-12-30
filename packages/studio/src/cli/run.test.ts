@@ -368,7 +368,6 @@ const connected: RunnerEvent = {
     url: options.studioUrl,
     versions: { studio: '1.0.0', kubb: '5.0.0', runner: '0.0.0' },
     runner: { slug: 'slug' },
-    studioVersion: '1.0.0',
   },
   timestamp: 0,
 }
@@ -602,7 +601,7 @@ describe('connect', () => {
       connection(async function* () {
         yield connected
         yield { type: 'studio:message', data: { level: 'warn', message: 'Ignored the spec from Studio' }, timestamp: 0 }
-        yield { type: 'studio:request:done', data: { request: 'generate', info: '1 plugin, in memory', success: true }, timestamp: 0 }
+        yield { type: 'studio:request:done', data: { request: 'generate', info: '1 plugin, in memory', status: 'success' }, timestamp: 0 }
       }),
     )
 

@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { inParallel, listAllFiles, matchesStored, readIfExists, relativeStoragePath, toPosixPath } from '@internals/utils'
 import { type Config, createLockfile, hasOutputPasses, type Hookable, type KubbHooks, type Lockfile } from '@kubb/core'
@@ -127,6 +128,23 @@ async function readHash(path: string): Promise<string | undefined> {
   return stored === null ? undefined : hashText(stored)
 }
 
+/**
+ * Hashes each of `paths` that exists. One synchronous read at a time is several times faster here than a pool of
+ * `fs.promises` reads.
+ */
+function readHashes(paths: Iterable<string>): Map<string, string> {
+  const hashes = new Map<string, string>()
+  for (const path of paths) {
+    try {
+      hashes.set(path, hashText(readFileSync(path, 'utf8')))
+    } catch {
+      /* missing or unreadable, so there is nothing to compare */
+    }
+  }
+
+  return hashes
+}
+
 /** How a file changed, from its hash before and after the run. A side without the file is undefined. */
 function toStatus({ previous, next }: { previous?: string; next?: string }): OutputChanges['files'][number]['status'] {
   if (next === undefined) return 'deleted'
@@ -188,7 +206,7 @@ export class FileChangeTracker {
     this.#lockfile = lockfile
     // The last moment the old files exist: `output.clean` empties the folder right after this hook, and then the files are written.
     hooks.hook('kubb:plugins:done', ({ config, files }) => this.#start({ config, paths: new Set(files.map((file) => toPosixPath(file.path))) }))
-    hooks.hook('kubb:file:processed', ({ file, source, stored = null }) => this.#addWrite({ path: toPosixPath(file.path), source, stored }))
+    hooks.hook('kubb:file:processed', ({ file }) => this.#addWrite({ path: toPosixPath(file.path), text: file.text }))
   }
 
   /** What the generation of `config` wrote, or undefined when it failed before its plugins ended. */
@@ -205,28 +223,23 @@ export class FileChangeTracker {
     const run: TrackedRun = { config, paths, texts: config.output.write === false ? new Map() : undefined, before: new Map(), written: new Map() }
     this.#runs.set(config, run)
     this.#current = run
-    if (!this.#enabled || run.texts || !config.output.clean) return
+    if (!this.#enabled || run.texts) return
 
-    // Cleaning can empty `shared.path` as well, so the files about to be written are read wherever they are.
+    // A plugin can write outside the output folder, such as to `shared.path`, so every file the run writes is read too.
     const outputPath = resolve(config.root, config.output.path)
-    const old = (await listAllFiles(outputPath)).map((name) => toPosixPath(resolve(outputPath, name)))
-    for (const path of new Set([...old, ...paths])) {
-      const stored = await readIfExists(path)
-      if (stored !== null) run.before.set(path, hashText(stored))
-    }
+    const deleted = config.output.clean ? (await listAllFiles(outputPath)).map((name) => toPosixPath(resolve(outputPath, name))) : []
+    run.before = readHashes(new Set([...deleted, ...paths]))
   }
 
-  #addWrite({ path, source, stored }: { path: string; source: string; stored: string | null }): void {
+  #addWrite({ path, text }: { path: string; text: string }): void {
     const run = this.#current
     if (!run) return
     if (run.texts) {
-      run.texts.set(path, source)
+      run.texts.set(path, text)
       return
     }
-    if (!this.#enabled) return
-    if (stored !== null) run.before.set(path, hashText(stored))
-    // The write skips a blank source, which leaves the file as it was.
-    if (source.trim()) run.written.set(path, hashText(source))
+    // The write skips a blank text, which leaves the file as it was.
+    if (this.#enabled && text.trim()) run.written.set(path, hashText(text))
   }
 
   #compare(run: TrackedRun): Promise<OutputChanges | undefined> {

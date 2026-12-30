@@ -243,9 +243,9 @@ describe('FileManager', () => {
       const dir = makeDir()
       const file = path.join(dir, 'gen', 'a.ts')
       const hooks = new Hookable<KubbHooks>()
-      const stored: Array<string | null | undefined> = []
-      hooks.hook('kubb:file:processed', ({ stored: previous }) => {
-        stored.push(previous)
+      const processed: Array<string> = []
+      hooks.hook('kubb:file:processed', ({ file: { text } }) => {
+        processed.push(text)
       })
 
       const files = await new FileManager().write([makeFileWithSources(file, ['/* a */']), makeFileWithSources(path.join(dir, 'empty.ts'))], {
@@ -257,7 +257,7 @@ describe('FileManager', () => {
         { path: file, text: '/* a */' },
         { path: path.join(dir, 'empty.ts'), text: undefined },
       ])
-      expect(stored).toStrictEqual([null])
+      expect(processed).toStrictEqual(['/* a */'])
       expect(readdirSync(dir)).toStrictEqual([])
     })
 
@@ -345,8 +345,8 @@ describe('FileManager', () => {
       seed(path.join(dir, 'a.ts'), '/* a */')
       const hooks = new Hookable<KubbHooks>()
       const processed: Array<string> = []
-      hooks.hook('kubb:file:processed', ({ file, source }) => {
-        processed.push(`${file.baseName}:${source}`)
+      hooks.hook('kubb:file:processed', ({ file }) => {
+        processed.push(`${file.baseName}:${file.text}`)
       })
 
       await new FileManager().write([makeFileWithSources(path.join(dir, 'a.ts'), ['/* a */']), makeFileWithSources(path.join(dir, 'b.ts'), ['/* b */'])], {
@@ -356,27 +356,19 @@ describe('FileManager', () => {
       expect(processed.toSorted()).toStrictEqual(['a.ts:/* a */', 'b.ts:/* b */'])
     })
 
-    it('hands kubb:file:processed what the file held before the write, and null under a folder that was just cleaned', async () => {
+    it('reads each file once, and none under a folder that was just cleaned', async () => {
       const dir = makeDir()
       const [a, b, c] = [path.join(dir, 'gen', 'a.ts'), path.join(dir, 'other', 'b.ts'), path.join(dir, 'other', 'c.ts')] as const
       seed(a, '/* old */')
       seed(b, '/* b */')
-      const hooks = new Hookable<KubbHooks>()
-      const stored = new Map<string, string | null | undefined>()
-      hooks.hook('kubb:file:processed', ({ file, stored: previous }) => {
-        stored.set(file.path, previous)
-      })
       const files = [makeFileWithSources(a, ['/* a */']), makeFileWithSources(b, ['/* b */']), makeFileWithSources(c, ['/* c */'])]
 
-      await new FileManager().write(files, { hooks })
-      expect(Object.fromEntries(stored)).toStrictEqual({ [a]: '/* old */', [b]: '/* b */', [c]: null })
-      // One read per file serves both the write decision and the hook.
-      expect(vi.mocked(readIfExists)).toHaveBeenCalledTimes(files.length)
+      await new FileManager().write(files, {})
+      expect(vi.mocked(readIfExists).mock.calls.map(([file]) => file)).toStrictEqual([a, b, c])
 
-      stored.clear()
-      await new FileManager().write(files, { hooks, cleaned: [path.join(dir, 'gen')] })
-      expect(stored.get(a)).toBeNull()
-      expect(stored.get(b)).toBe('/* b */')
+      vi.mocked(readIfExists).mockClear()
+      await new FileManager().write(files, { cleaned: [path.join(dir, 'gen')] })
+      expect(vi.mocked(readIfExists).mock.calls.map(([file]) => file)).toStrictEqual([b, c])
     })
 
     it('bounds how many files are in flight for a large spec', async () => {

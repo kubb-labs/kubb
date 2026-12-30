@@ -21,9 +21,12 @@ function start(run: Run, config: Config): void {
 
 /** Ends `config` the way core does, with the errors it found. */
 function end(run: Run, config: Config, { fileCount = 0, errors = [] }: { fileCount?: number; errors?: Array<Diagnostic> } = {}): void {
-  const status = errors.length ? 'failed' : 'success'
+  const totals = { duration: 12, fileCount, warnings: 0 }
   run.emit(
-    { type: 'kubb:run:done', data: { duration: 12, status, fileCount, failedPlugins: 0, errors: errors.length, warnings: 0 } },
+    {
+      type: 'kubb:run:done',
+      data: errors.length ? { ...totals, status: 'failed', failedPlugins: 0, errors: errors.length } : { ...totals, status: 'success' },
+    },
     { config, diagnostics: errors },
   )
 }
@@ -66,7 +69,7 @@ async function generateFiles({
   for (const [index, [path, source]] of entries.entries()) {
     const stored = !write || (cleaned && path.startsWith(`${output}/`)) ? null : await readIfExists(path)
     if (write && stored?.trim() !== source.trim()) await writeFileChanged(path, source)
-    await hooks.callHook('kubb:file:processed', { file: files[index]!, source, stored })
+    await hooks.callHook('kubb:file:processed', { file: { ...files[index]!, text: source } })
   }
   await pushRun({
     push,
@@ -151,7 +154,7 @@ describe('installSummary', () => {
     }
   })
 
-  it('counts an unchanged rerun, an edited file, and a file clean deletes from the stored text the write reads', async () => {
+  it('counts an unchanged rerun, an edited file, and a file clean deletes against what the run found', async () => {
     const root = await mkdtemp(join(tmpdir(), 'kubb-summary-live-'))
     try {
       const output = join(root, 'gen')
@@ -408,8 +411,8 @@ describe('plain output', () => {
     const failed = { command: 'oxlint', args: [], success: false, error: new Error('exit 1'), stdout: '\nsrc/gen/pet.ts: unused import\n' } as const
     const blocks = await printPlain((run) => {
       start(run, config)
-      run.emit({ type: 'kubb:action:done', data: { kind: 'command', id: '1', command: 'prettier', success: true } }, passed)
-      run.emit({ type: 'kubb:action:done', data: { kind: 'command', id: '2', command: 'oxlint', success: false } }, failed)
+      run.emit({ type: 'kubb:action:done', data: { kind: 'command', id: '1', command: 'prettier', status: 'success' } }, passed)
+      run.emit({ type: 'kubb:action:done', data: { kind: 'command', id: '2', command: 'oxlint', status: 'failed', error: { message: 'exit 1' } } }, failed)
       end(run, config)
     })
 

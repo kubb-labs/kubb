@@ -566,9 +566,12 @@ export class Kubb {
   // Sends the totals of the run.
   #end({ diagnostics, fileCount, status, hrStart }: RunEnd): void {
     const { errors, warnings } = Diagnostics.count(diagnostics)
+    const totals = { duration: Math.round(getElapsedMs(hrStart)), fileCount, warnings }
     const failedPlugins = Diagnostics.failedPlugins(diagnostics).length
-    const duration = Math.round(getElapsedMs(hrStart))
-    this.#run?.emit({ type: eventName.runDone, data: { duration, fileCount, failedPlugins, status, errors, warnings } }, { config: this.config, diagnostics })
+    this.#run?.emit(
+      { type: eventName.runDone, data: status === 'failed' ? { ...totals, status, errors, failedPlugins } : { ...totals, status } },
+      { config: this.config, diagnostics },
+    )
   }
 }
 

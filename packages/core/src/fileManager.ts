@@ -122,12 +122,11 @@ function compareFiles(a: FileNode, b: FileNode): number {
 
 type StoreOptions = Pick<WriteOptions, 'lockfile' | 'signal' | 'cleaned'> & { file: FileNode; source: string }
 
-type StoredFile = { file: GeneratedFile; written: boolean; stored: string | null }
+type StoredFile = { file: GeneratedFile; written: boolean }
 
 /**
  * Writes `source` to `file.path` unless the file already holds it, either verbatim or, per the
- * lockfile, as what the output passes make of it. `written` is `false` when skipped, and `stored`
- * is what the file held before the write.
+ * lockfile, as what the output passes make of it. `written` is `false` when skipped.
  */
 async function writeChanged({ lockfile, file, source, signal, cleaned }: StoreOptions): Promise<StoredFile> {
   const stored = cleaned?.some((dir) => isPathInside(file.path, dir)) ? null : await readIfExists(file.path)
@@ -135,11 +134,11 @@ async function writeChanged({ lockfile, file, source, signal, cleaned }: StoreOp
   lockfile?.add({ key: file.path, source })
   // Asked for every stored file, so the lockfile knows when every file is already up to date.
   if (stored !== null && (lockfile?.matches({ key: file.path, source, disk: stored }) || matchesStored({ stored, source }))) {
-    return { file, written: false, stored }
+    return { file, written: false }
   }
   signal?.throwIfAborted()
   await write(file.path, source, { stored })
-  return { file, written: true, stored }
+  return { file, written: true }
 }
 
 /**
@@ -147,7 +146,7 @@ async function writeChanged({ lockfile, file, source, signal, cleaned }: StoreOp
  * returned file carries `source` as its `text`.
  */
 async function keepText({ file, source }: StoreOptions): Promise<StoredFile> {
-  return { file: { ...file, text: source }, written: true, stored: null }
+  return { file: { ...file, text: source }, written: true }
 }
 
 // The first three paths, for a warning that would otherwise list every file.
@@ -331,7 +330,7 @@ export class FileManager {
    * memory rather than holding every source, while still overlapping each file's write with the
    * next file's parse. Files finish in whatever order they parse, so each finished file flushes the
    * run of finished files ahead of it as one `kubb:step:progress` event, keeping rows in input order.
-   * Each parsed source goes out once on the hook `kubb:file:processed`, next to what the file held before the write.
+   * Each parsed source goes out once on the hook `kubb:file:processed`, as the `text` of its file.
    *
    * A file that already holds its source is skipped, so a rebuild that generates identical output
    * writes nothing and leaves every mtime where it was. The `kubb:step:done` event counts the
@@ -371,10 +370,10 @@ export class FileManager {
             if (first !== undefined && first !== digest) mismatched.push(file.path)
           }
           if (roots.length > 0 && !roots.some((root) => isPathInside(file.path, root))) outside.push(file.path)
-          const { file: storedFile, written, stored } = await store({ lockfile, file, source, signal, cleaned })
+          const { file: storedFile, written } = await store({ lockfile, file, source, signal, cleaned })
           generated[index] = storedFile
           if (!written) unchanged++
-          await hooks?.callHook('kubb:file:processed', { file, source, stored })
+          await hooks?.callHook('kubb:file:processed', { file: { ...file, text: source } })
         }
         await progress?.(index)
       },

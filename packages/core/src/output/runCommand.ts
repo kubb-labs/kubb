@@ -106,15 +106,16 @@ export async function runCommand({ run, step, command, args = [], name, cwd = ho
     nodeOptions: { cwd, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], detached: process.platform !== 'win32' },
   })
   const result = await waitForCommand({ proc, run, id, commandLine: [command, ...args].join(' ') })
-  const { success, error } = result
-  const data = {
-    ...action,
-    success,
-    duration: Math.round(getElapsedMs(hrStart)),
-    exitCode: 'exitCode' in result ? result.exitCode : undefined,
-    error: error ? { message: error.message } : undefined,
-  }
-  run?.emit({ type: eventName.actionDone, data }, { command, name, args, ...result })
+  const ended = { ...action, duration: Math.round(getElapsedMs(hrStart)) }
+  run?.emit(
+    {
+      type: eventName.actionDone,
+      data: result.success
+        ? { ...ended, status: 'success' }
+        : { ...ended, status: 'failed', error: { message: result.error.message }, exitCode: result.exitCode },
+    },
+    { command, name, args, ...result },
+  )
 
   return result
 }

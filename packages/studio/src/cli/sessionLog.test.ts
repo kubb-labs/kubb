@@ -53,7 +53,6 @@ const connected: StudioEventPayloads['studio:connected'] = {
   url: 'http://localhost:3000',
   versions: { studio: '5.1.0', kubb: '5.0.6', runner: '5.0.6' },
   runner: { slug: 'brave-otter' },
-  studioVersion: '5.1.0',
 }
 
 describe('createSessionLog', () => {
@@ -61,7 +60,7 @@ describe('createSessionLog', () => {
     vi.useFakeTimers({ now: new Date(2026, 0, 1, 14, 5, 2) })
     const lines = await render(async ({ studio }) => {
       await studio('studio:connected', connected)
-      await studio('studio:request:done', { request: 'saveConfig', info: 'applied 2/3 edits to kubb.config.ts', success: true })
+      await studio('studio:request:done', { request: 'saveConfig', info: 'applied 2/3 edits to kubb.config.ts', status: 'success' })
       await studio('studio:reconnecting', { delayMs: 30_000 })
       await studio('studio:message', { level: 'warn', message: 'Ignored save: editing kubb.config.ts was not granted', permission: 'allowConfigEdit' })
       await studio('studio:disconnected', { code: 4002, reason: '' })
@@ -84,14 +83,14 @@ describe('createSessionLog', () => {
     const lines = await render(async ({ studio, generate }) => {
       await studio('studio:connected', connected)
       await generate((run) => end(run, memoryConfig(), { fileCount: 122 }))
-      await studio('studio:request:done', { request: 'generate', info: '3 plugins, in memory', requestedBy: 'Stijn', success: true })
+      await studio('studio:request:done', { request: 'generate', info: '3 plugins, in memory', requestedBy: 'Stijn', status: 'success' })
       await generate((run) => end(run, memoryConfig(), { errors: [Diagnostics.from(new Error('Broken spec'))] }))
-      await studio('studio:request:done', { request: 'generate', info: 'Broken spec', requestedBy: 'Ana', success: false })
+      await studio('studio:request:done', { request: 'generate', info: 'Broken spec', requestedBy: 'Ana', status: 'failed' })
       await studio('studio:request:done', {
         request: 'saveConfig',
         info: 'applied 1/1 edits to kubb.config.ts',
         requestedBy: 'Stijn Van Hulle-Peeters',
-        success: true,
+        status: 'success',
       })
     })
     vi.useRealTimers()
@@ -120,7 +119,7 @@ describe('createSessionLog', () => {
             run.emit({ type: 'kubb:run:start', data: { command: 'generate', name: config.name, plugins: config.plugins.length } }, config)
             end(run, config, { fileCount: 2 })
           })
-          await studio('studio:request:done', { request: 'generate', info: version, success: true })
+          await studio('studio:request:done', { request: 'generate', info: version, status: 'success' })
         }
       })
 

@@ -147,10 +147,11 @@ export function toTelemetryPlugins(plugins: Config['plugins']): Array<TelemetryP
 /** The command that `event` ended in a formatter, linter or post-generate step, or `undefined` for any other event. */
 export function toTelemetryStep(event: KubbEvent): TelemetryStep | undefined {
   if (event.type !== eventName.actionDone) return undefined
-  const { step = '', command, duration = 0, success, exitCode } = event.data
+  const { data } = event
+  const { step = '', command, duration = 0 } = data
   const name = TOOL_STEPS.get(step)
 
-  return name && { name, tool: command, duration, success, exitCode: success ? 0 : exitCode }
+  return name && { name, tool: command, duration, success: data.status === 'success', exitCode: data.status === 'success' ? 0 : data.exitCode }
 }
 
 // An enum-like option value: one word of letters and digits, such as `asConst`, `camelcase` or `zod`.

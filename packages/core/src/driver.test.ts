@@ -291,8 +291,8 @@ describe('Driver visitor', () => {
     expect(log.filter((entry) => entry.startsWith('boom:'))).toStrictEqual(['boom:start', 'boom:schema:Pet'])
     expect(log.filter((entry) => entry.startsWith('after:'))).toHaveLength(6)
     expect(endedPlugins(events)).toMatchObject([
-      { name: 'boom', success: false },
-      { name: 'after', success: true },
+      { name: 'boom', status: 'failed', error: { message: expect.any(String) } },
+      { name: 'after', status: 'success' },
     ])
     expect(diagnostics.filter((diagnostic) => diagnostic.kind === 'performance')).toHaveLength(2)
     expect(diagnostics.find((diagnostic) => diagnostic.severity === 'error')).toMatchObject({
@@ -509,8 +509,8 @@ describe('Driver finalize', () => {
 
     expect(diagnostics.filter((diagnostic) => diagnostic.severity === 'error')).toMatchObject([{ plugin: 'failing', message: 'no index' }])
     expect(endedPlugins(events)).toMatchObject([
-      { name: 'failing', success: false },
-      { name: 'other', success: true },
+      { name: 'failing', status: 'failed', error: { message: expect.any(String) } },
+      { name: 'other', status: 'success' },
     ])
     expect(files.map((item) => item.baseName)).toStrictEqual(['other.ts'])
   })

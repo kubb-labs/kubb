@@ -192,7 +192,7 @@ export async function installExtension(input: InstallExtensionInput, context: Ex
   const librariesMissing = failed && onlyLibrariesMissing(stdout)
   const installed = !failed || librariesMissing
   const info = `${installed ? 'installed' : 'failed to install'} ${input.id}${librariesMissing ? ' without its runtime libraries' : ''}`
-  await context.endRequest({ request: 'installExtension', info, requestedBy: input.requestedBy, success: !failed })
+  await context.endRequest({ request: 'installExtension', info, requestedBy: input.requestedBy, status: failed ? 'failed' : 'success' })
   return { installed, ...(failed && { reason: output }) }
 }
 
@@ -215,7 +215,7 @@ export async function updateExtensions(input: UpdateExtensionsInput, context: Ex
   const librariesMissing = failed && onlyLibrariesMissing(stdout)
   const updated = !failed || librariesMissing
   const info = `${updated ? 'updated' : 'failed to update'} ${ids.join(', ') || 'all extensions'}${librariesMissing ? ' without their runtime libraries' : ''}`
-  await context.endRequest({ request: 'updateExtensions', info, requestedBy: input?.requestedBy, success: !failed })
+  await context.endRequest({ request: 'updateExtensions', info, requestedBy: input?.requestedBy, status: failed ? 'failed' : 'success' })
   return { updated, ...(failed && { reason: output }) }
 }
 
@@ -235,6 +235,6 @@ export async function removeExtension(input: RemoveExtensionInput, context: Exte
 
   const { failed, output } = await context.runKubb({ bin: checked.bin, args: ['remove', input.id, '--yes', '--config', context.configFile] })
   const info = `${failed ? 'failed to remove' : 'removed'} ${input.id}`
-  await context.endRequest({ request: 'removeExtension', info, requestedBy: input.requestedBy, success: !failed })
+  await context.endRequest({ request: 'removeExtension', info, requestedBy: input.requestedBy, status: failed ? 'failed' : 'success' })
   return failed ? { removed: false, reason: output } : { removed: true }
 }
