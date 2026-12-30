@@ -196,7 +196,7 @@ describe('createKubb', () => {
 
     const { result, events } = await build({ ...config, adapter: { ...config.adapter!, settle: async () => crash() } })
 
-    expect(ofType({ events, type: 'kubb:step:done' }).map(({ data }) => data.step)).toStrictEqual(['parse', 'files'])
+    expect(ofType({ events, type: 'kubb:step:done' }).map(({ data }) => data.step)).toStrictEqual(['parse', 'plugins', 'files'])
     expect(
       result.diagnostics
         .filter(({ severity }) => severity === 'error')
@@ -491,7 +491,7 @@ describe('createKubb', () => {
       if (type === 'kubb:action:done') return [data.name]
       return type === 'kubb:step:start' ? [`${data.step} ${data.total}`] : []
     })
-    expect(order).toStrictEqual([...names, 'files 120'])
+    expect(order).toStrictEqual(['plugins 2', ...names, 'files 120'])
     expect(result.files.map((file) => file.path).toSorted()).toStrictEqual(
       names.flatMap((name) => makeSchemas(60).map((schema) => `/gen/${name}/${schema.name}.ts`)).toSorted(),
     )
@@ -622,7 +622,7 @@ describe('Kubb#generate', () => {
     const end = events.at(-1)
     expect(end).toMatchObject({
       type: 'kubb:run:done',
-      data: { duration: expect.any(Number), fileCount: 0, failedPlugins: 0, status: 'failed', errors: 1, warnings: 0 },
+      data: { duration: expect.any(Number), fileCount: 0, status: 'failed', errors: 1, warnings: 0 },
     })
     expect(end?.type === 'kubb:run:done' && getEventSource(end)?.diagnostics).toStrictEqual(result.diagnostics)
   })
@@ -947,22 +947,26 @@ describe('Kubb.generate events', () => {
     expect(events.map(({ type, data }) => [type, 'step' in data ? data.step : undefined, 'name' in data ? data.name : undefined])).toStrictEqual([
       ['kubb:run:start', undefined, 'pets'],
       ['kubb:step:done', 'parse', undefined],
+      ['kubb:step:start', 'plugins', undefined],
       ['kubb:action:start', 'plugins', 'types'],
       ['kubb:action:start', 'plugins', 'zod'],
       ['kubb:step:progress', 'plugins', undefined],
       ['kubb:step:progress', 'plugins', undefined],
       ['kubb:action:done', 'plugins', 'types'],
       ['kubb:action:done', 'plugins', 'zod'],
+      ['kubb:step:done', 'plugins', undefined],
       ['kubb:step:start', 'files', undefined],
       ['kubb:step:progress', 'files', undefined],
       ['kubb:step:progress', 'files', undefined],
       ['kubb:step:progress', 'files', undefined],
       ['kubb:step:progress', 'files', undefined],
       ['kubb:step:done', 'files', undefined],
-      ['kubb:step:done', 'plugins', undefined],
       ['kubb:run:done', undefined, undefined],
     ])
-    expect(events[0]?.data).toMatchObject({ plugins: 2 })
+    expect(ofType({ events, type: 'kubb:step:start' }).map(({ data }) => data)).toStrictEqual([
+      { step: 'plugins', total: 2 },
+      { step: 'files', total: expect.any(Number) },
+    ])
     expect(new Set(events.map(({ run }) => run.id)).size).toBe(1)
   })
 
@@ -1078,12 +1082,13 @@ describe('Kubb.generate events', () => {
       'kubb:message',
       'kubb:run:start',
       'kubb:step:done',
-      'kubb:action:start',
-      'kubb:action:start',
-      'kubb:action:done',
-      'kubb:action:done',
       'kubb:step:start',
+      'kubb:action:start',
+      'kubb:action:start',
+      'kubb:action:done',
+      'kubb:action:done',
       'kubb:step:done',
+      'kubb:step:start',
       'kubb:step:done',
       'kubb:run:done',
       'kubb:message',

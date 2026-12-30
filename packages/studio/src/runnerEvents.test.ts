@@ -17,11 +17,11 @@ describe('eventName', () => {
 describe('createRunnerEvents', () => {
   it('sends an event of the connection without a run and without the fields that have no value', async () => {
     const events = createRunnerEvents()
-    events.emit('studio:request:done', { request: 'generate', info: '1 plugin', requestedBy: undefined, status: 'success' })
+    events.emit('studio:request:done', { request: 'generate', message: '1 plugin', requestedBy: undefined, status: 'success' })
     events.close()
 
     expect(await Array.fromAsync(events.stream)).toStrictEqual([
-      { type: 'studio:request:done', data: { request: 'generate', info: '1 plugin', status: 'success' }, timestamp: expect.any(Number) },
+      { type: 'studio:request:done', data: { request: 'generate', message: '1 plugin', status: 'success' }, timestamp: expect.any(Number) },
     ])
   })
 

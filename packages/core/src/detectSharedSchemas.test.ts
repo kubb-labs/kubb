@@ -62,7 +62,7 @@ describe('detectSharedSchemas', () => {
     const { schemas, warnings } = await detect([pets, shop, components])
 
     expect(schemas).toStrictEqual([['Tag', 'Badge'], ['Tag', 'Badge'], []])
-    expect(warnings).toStrictEqual(['The specs define these schemas differently: Tag.'])
+    expect(warnings).toStrictEqual([expect.stringMatching(/^The specs define these schemas differently: Tag\. The largest group/)])
   })
 
   it('keeps a schema defined differently, and every shared candidate that references it, in each output', async () => {
@@ -73,7 +73,7 @@ describe('detectSharedSchemas', () => {
     const { schemas, warnings } = await detect([animals, fruits])
 
     expect(schemas).toStrictEqual([[], []])
-    expect(warnings).toStrictEqual(['The specs define these schemas differently: Color.'])
+    expect(warnings).toStrictEqual([expect.stringMatching(/^The specs define these schemas differently: Color\. The largest group/)])
   })
 
   it('parses a git input from its checkout, made with the git options of the run, and deletes the checkout afterwards', async () => {

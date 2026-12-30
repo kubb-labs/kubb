@@ -229,7 +229,7 @@ export async function build(options: BuildOptions): Promise<void> {
       if (problem) problems.push(problem)
       await summary.push(event)
       if (event.type === eventName.runDone && event.data.status !== 'failed') {
-        done(`Generated ${pluralize(event.data.fileCount ?? 0, 'file')} in ${formatMs(event.data.duration)}`)
+        done(`Generated ${pluralize(event.data.fileCount, 'file')} in ${formatMs(event.data.duration)}`)
       }
     }
   }

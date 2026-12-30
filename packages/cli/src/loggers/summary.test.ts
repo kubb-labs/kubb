@@ -23,7 +23,7 @@ vi.mock('gunshi/agent', () => ({ getAgentProfile: vi.fn(() => ({ isAgent: false 
 
 /** Starts `config` the way core does. */
 function start(run: Run, config: Config): void {
-  run.emit({ type: 'kubb:run:start', data: { name: config.name, plugins: config.plugins.length } }, config)
+  run.emit({ type: 'kubb:run:start', data: { name: config.name } }, config)
 }
 
 /** Ends `config` the way core does, with the errors it found. */
@@ -32,7 +32,7 @@ function end(run: Run, config: Config, { fileCount = 0, errors = [] }: { fileCou
   run.emit(
     {
       type: 'kubb:run:done',
-      data: errors.length ? { ...totals, status: 'failed', failedPlugins: 0, errors: errors.length } : { ...totals, status: 'success' },
+      data: errors.length ? { ...totals, status: 'failed', errors: errors.length } : { ...totals, status: 'success' },
     },
     { config, diagnostics: errors },
   )
@@ -406,8 +406,11 @@ describe('plain output', () => {
     const failed = { command: 'oxlint', args: [], success: false, error: new Error('exit 1'), stdout: '\nsrc/gen/pet.ts: unused import\n' } as const
     const blocks = await printPlain((run) => {
       start(run, config)
-      run.emit({ type: 'kubb:action:done', data: { kind: 'command', id: '1', command: 'prettier', status: 'success' } }, passed)
-      run.emit({ type: 'kubb:action:done', data: { kind: 'command', id: '2', command: 'oxlint', status: 'failed', error: { message: 'exit 1' } } }, failed)
+      run.emit({ type: 'kubb:action:done', data: { kind: 'command', id: '1', command: 'prettier', duration: 1, status: 'success' } }, passed)
+      run.emit(
+        { type: 'kubb:action:done', data: { kind: 'command', id: '2', command: 'oxlint', duration: 1, status: 'failed', error: { message: 'exit 1' } } },
+        failed,
+      )
       end(run, config)
     })
 
@@ -473,7 +476,7 @@ describe('studio session events', () => {
     vi.useFakeTimers({ now: new Date(2026, 0, 1, 14, 5, 2) })
     const lines = await render(async ({ studio }) => {
       await studio('studio:connected', connected)
-      await studio('studio:request:done', { request: 'saveConfig', info: 'applied 2/3 edits to kubb.config.ts', status: 'success' })
+      await studio('studio:request:done', { request: 'saveConfig', message: 'applied 2/3 edits to kubb.config.ts', status: 'success' })
       await studio('studio:disconnected', { code: 1006, reason: '', retryDelayMs: 30_000 })
       await studio('studio:message', { level: 'warn', message: 'Ignored save: editing kubb.config.ts was not granted', permission: 'allowConfigEdit' })
       await studio('studio:disconnected', { code: 4002, reason: '' })
@@ -497,12 +500,12 @@ describe('studio session events', () => {
     const lines = await render(async ({ studio, generate }) => {
       await studio('studio:connected', connected)
       await generate((run) => end(run, memoryConfig('petstore'), { fileCount: 122 }))
-      await studio('studio:request:done', { request: 'generate', info: '3 plugins, in memory', requestedBy: 'Stijn', status: 'success' })
+      await studio('studio:request:done', { request: 'generate', message: '3 plugins, in memory', requestedBy: 'Stijn', status: 'success' })
       await generate((run) => end(run, memoryConfig('petstore'), { errors: [Diagnostics.from(new Error('Broken spec'))] }))
-      await studio('studio:request:done', { request: 'generate', info: 'Broken spec', requestedBy: 'Ana', status: 'failed' })
+      await studio('studio:request:done', { request: 'generate', message: 'Broken spec', requestedBy: 'Ana', status: 'failed' })
       await studio('studio:request:done', {
         request: 'saveConfig',
-        info: 'applied 1/1 edits to kubb.config.ts',
+        message: 'applied 1/1 edits to kubb.config.ts',
         requestedBy: 'Stijn Van Hulle-Peeters',
         status: 'success',
       })
@@ -518,12 +521,12 @@ describe('studio session events', () => {
     using readVersions = vi.spyOn(versions, 'readVersions').mockResolvedValue({ kubb: '5.0.6', packages: {} })
     const config = { name: 'petstore', root: '/tmp', output: { path: 'src/gen', write: false }, plugins: [{}] } as unknown as Config
     const lines = await render(async ({ studio, generate }) => {
-      for (const info of ['first', 'second']) {
+      for (const message of ['first', 'second']) {
         await generate((run) => {
           start(run, config)
           end(run, config, { fileCount: 2 })
         })
-        await studio('studio:request:done', { request: 'generate', info, status: 'success' })
+        await studio('studio:request:done', { request: 'generate', message, status: 'success' })
       }
     })
 

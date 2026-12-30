@@ -236,8 +236,8 @@ export async function saveConfig({ input, context }: { input: SaveConfigInput; c
     const { outcomes } = written
     const changed = written.changed || wroteDocument
     const applied = outcomes.filter((outcome) => outcome.applied).length
-    const info = `applied ${applied}/${outcomes.length} edits to ${configPath}`
-    await context.endRequest({ request: 'saveConfig', info, requestedBy: input.requestedBy, status: 'success' })
+    const message = `applied ${applied}/${outcomes.length} edits to ${configPath}`
+    await context.endRequest({ request: 'saveConfig', message, requestedBy: input.requestedBy, status: 'success' })
 
     return { outcomes, changed }
   } catch (error) {

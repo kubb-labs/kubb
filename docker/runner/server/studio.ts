@@ -180,8 +180,8 @@ class Runner {
     if (event.type === eventName.studioDisconnected) logger.warn('runner:connect', 'Disconnected from Kubb Studio', { runnerSlug, ...event.data })
     if (event.type === eventName.studioMessage) this.#logMessage(event.data)
     if (event.type === eventName.studioRequestDone) {
-      const { request, info } = event.data
-      logger.info('runner:rpc', 'Studio request finished', { runnerSlug, request, info: redactUrls(info) })
+      const { request, message } = event.data
+      logger.info('runner:rpc', 'Studio request finished', { runnerSlug, request, message: redactUrls(message) })
     }
     const problem = event.type === eventName.diagnostic && event.data.severity === 'error' && getEventSource(event)
     if (problem) {

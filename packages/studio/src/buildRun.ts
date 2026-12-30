@@ -117,11 +117,11 @@ export async function runBuild({ input, run, context }: { input: BuildInput; run
       ...(input.bump && { bump: input.bump }),
       ...(input.version && { version: input.version }),
     }).publish()
-    await context.endRequest({ request: 'build', info: `published ${published.version ?? 'a build'}`, requestedBy: input.requestedBy, status: 'success' })
+    await context.endRequest({ request: 'build', message: `published ${published.version ?? 'a build'}`, requestedBy: input.requestedBy, status: 'success' })
 
     return { build: published }
   } catch (error) {
-    await context.endRequest({ request: 'build', info: 'build failed', requestedBy: input.requestedBy, status: 'failed' })
+    await context.endRequest({ request: 'build', message: 'build failed', requestedBy: input.requestedBy, status: 'failed' })
     throw error
   } finally {
     session.active = undefined

@@ -577,7 +577,7 @@ describe('installExtension', () => {
       expect.objectContaining({ nodeOptions: expect.objectContaining({ cwd: root }) }),
     )
     await expect(heard('studio:request:done')).resolves.toContainEqual(
-      expect.objectContaining({ request: 'installExtension', info: 'installed plugin-zod', requestedBy: 'Ada', status: 'success' }),
+      expect.objectContaining({ request: 'installExtension', message: 'installed plugin-zod', requestedBy: 'Ada', status: 'success' }),
     )
   })
 
@@ -654,7 +654,7 @@ describe('installExtension', () => {
       expect.objectContaining({ nodeOptions: expect.objectContaining({ cwd: root }) }),
     )
     await expect(heard('studio:request:done')).resolves.toContainEqual(
-      expect.objectContaining({ request: 'updateExtensions', info: 'updated plugin-zod', requestedBy: 'Ada', status: 'success' }),
+      expect.objectContaining({ request: 'updateExtensions', message: 'updated plugin-zod', requestedBy: 'Ada', status: 'success' }),
     )
   })
 
@@ -709,7 +709,7 @@ describe('installExtension', () => {
       expect.objectContaining({ nodeOptions: expect.objectContaining({ cwd: root }) }),
     )
     await expect(heard('studio:request:done')).resolves.toContainEqual(
-      expect.objectContaining({ request: 'removeExtension', info: 'removed plugin-zod', requestedBy: 'Ada', status: 'success' }),
+      expect.objectContaining({ request: 'removeExtension', message: 'removed plugin-zod', requestedBy: 'Ada', status: 'success' }),
     )
   })
 
@@ -808,7 +808,7 @@ describe('generation reports', () => {
 
     expect(seen).toContainEqual({
       type: 'kubb:message',
-      data: { level: 'warn', message: 'Ignored the spec from Studio: generating from a Studio spec is only available to a managed runner', info: undefined },
+      data: { level: 'warn', message: 'Ignored the spec from Studio: generating from a Studio spec is only available to a managed runner' },
     })
   })
 
@@ -1024,7 +1024,7 @@ describe('kept generations', () => {
     expect(await readdir(projectRoot)).toStrictEqual([])
     await expect(heard('studio:request:done')).resolves.toContainEqual({
       request: 'generate',
-      info: '1 plugin, not written to the project',
+      message: '1 plugin, not written to the project',
       requestedBy: 'Stijn',
       status: 'success',
     })
@@ -1041,7 +1041,7 @@ describe('kept generations', () => {
     expect(result.hashes).toStrictEqual((await run({ runner: unwritten.runner, runId: 'run-1' })).hashes)
     await expect(heard('studio:request:done')).resolves.toContainEqual({
       request: 'generate',
-      info: '1 plugin, written to disk',
+      message: '1 plugin, written to disk',
       requestedBy: 'Stijn',
       status: 'success',
     })
@@ -1071,7 +1071,7 @@ describe('a dry run', () => {
     expect(await readdir(projectRoot)).toStrictEqual(['src'])
     await expect(heard('studio:request:done')).resolves.toContainEqual({
       request: 'generate',
-      info: '1 plugin, dry run, nothing written',
+      message: '1 plugin, dry run, nothing written',
       requestedBy: 'Stijn',
       status: 'success',
     })

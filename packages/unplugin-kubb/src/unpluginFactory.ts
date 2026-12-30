@@ -35,9 +35,7 @@ export const unpluginFactory: UnpluginFactory<UnpluginKubbOptions | undefined, t
       const result = toGenerationResult(event)
       if (result) printSummary(result, { logLevel: logLevel.info })
       // The summary only lists a build's diagnostics, so a warning raised outside one, such as schemas the configs define differently, prints here.
-      if (event.type === eventName.message && event.data.level === 'warn') {
-        console.warn(`[${name}] ${[event.data.message, event.data.info].filter(Boolean).join(' ')}`)
-      }
+      if (event.type === eventName.message && event.data.level === 'warn') console.warn(`[${name}] ${event.data.message}`)
     }
   }
 

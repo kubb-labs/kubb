@@ -43,9 +43,9 @@ describe('createRun', () => {
   })
 
   it('leaves out a field without a value, so the event equals its own JSON', async () => {
-    const events = await emitted({ events: [{ type: 'kubb:run:start', data: { name: undefined, plugins: 2 } }] })
+    const events = await emitted({ events: [{ type: 'kubb:step:progress', data: { step: 'files', completed: undefined, total: 2 } }] })
 
-    expect(events[0]?.data).toStrictEqual({ plugins: 2 })
+    expect(events[0]?.data).toStrictEqual({ step: 'files', total: 2 })
     expect(JSON.parse(JSON.stringify(events))).toStrictEqual(events)
   })
 
@@ -73,16 +73,16 @@ describe('createRun', () => {
         start,
         {
           type: 'kubb:message',
-          data: { level: 'warn', message: 'Cannot fetch https://user:secret@kubb.dev/api.yaml?token=secret', info: text },
+          data: { level: 'warn', message: 'Cannot fetch https://user:secret@kubb.dev/api.yaml?token=secret' },
         },
         { type: 'kubb:step:done', data: { step: 'parse', title: text } },
-        { type: 'kubb:action:start', data: { kind: 'command', command: text } },
+        { type: 'kubb:action:start', data: { kind: 'command', id: '1', command: text } },
       ],
     })
 
-    expect(message?.data).toStrictEqual({ level: 'warn', message: 'Cannot fetch https://kubb.dev/api.yaml', info: 'api.yaml' })
+    expect(message?.data).toStrictEqual({ level: 'warn', message: 'Cannot fetch https://kubb.dev/api.yaml' })
     expect(step?.data).toStrictEqual({ step: 'parse', title: 'api.yaml' })
-    expect(command?.data).toStrictEqual({ kind: 'command', command: 'api.yaml' })
+    expect(command?.data).toStrictEqual({ kind: 'command', id: '1', command: 'api.yaml' })
   })
 
   it('drops only lossy events once the queue is nearly full', async () => {

@@ -19,7 +19,7 @@ describe('isLossy', () => {
     { type: 'kubb:message', data: { level: 'warn', message: 'warn' } },
     { type: 'kubb:diagnostic', data: { code: 'KUBB_UNKNOWN', severity: 'error', message: 'error' } },
     { type: 'kubb:action:output', data: { id: 'id', line: 'line' } },
-    { type: 'kubb:run:done', data: { duration: 0, status: 'success' } },
+    { type: 'kubb:run:done', data: { duration: 0, fileCount: 0, warnings: 0, status: 'success' } },
   ]
 
   it('drops progress and info messages', () => {

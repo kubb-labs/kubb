@@ -24,11 +24,11 @@ export type StudioEventPayloads = {
    */
   'studio:disconnected': { code: number; reason: string; retryDelayMs?: number }
   /**
-   * A finished request of Studio. `info` says what it did, such as `applied 2/3 edits to kubb.config.ts`.
+   * A finished request of Studio. `message` says what it did, such as `applied 2/3 edits to kubb.config.ts`.
    */
   'studio:request:done': {
     request: 'generate' | 'build' | 'saveConfig' | 'installExtension' | 'updateExtensions' | 'removeExtension' | 'readFiles' | 'readInput' | 'readDocument'
-    info: string
+    message: string
     /**
      * The Studio user who sent the request, when Studio names one.
      */

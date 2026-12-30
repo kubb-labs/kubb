@@ -14,7 +14,7 @@ import type { GenerationResult } from './summary/result.ts'
 export function toGenerationResult(event: KubbEvent): GenerationResult | undefined {
   const source = event.type === eventName.runDone && getEventSource(event)
   if (!source) return undefined
-  const { duration, fileCount = 0, status } = event.data
+  const { duration, fileCount, status } = event.data
 
   return { ...source, duration, filesCreated: fileCount, status: status === 'failed' ? 'failed' : 'success' }
 }

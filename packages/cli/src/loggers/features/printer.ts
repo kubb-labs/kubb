@@ -59,7 +59,7 @@ export class Printer {
   }
 
   async push(event: KubbEvent): Promise<void> {
-    if (event.type === eventName.message && event.data.level === 'warn') this.#warn(event.data)
+    if (event.type === eventName.message && event.data.level === 'warn') this.#warn(event.data.message)
     const diagnostic = event.type === eventName.diagnostic && getEventSource(event)
     if (diagnostic) await this.#report(diagnostic)
     const command = event.type === eventName.actionDone && getEventSource(event)
@@ -76,11 +76,11 @@ export class Printer {
     if (!silent && !human) this.state.commandOutput.push(...failedOutputLines(command))
   }
 
-  #warn({ message, info }: { message: string; info?: string }): void {
-    const { logLevel, human, writer, line } = this.#ctx
+  #warn(message: string): void {
+    const { logLevel, human, writer, text } = this.#ctx
     if (logLevel < logLevelMap.warn) return
 
-    const formatted = line(styleText('yellow', '⚠'), message, logLevel >= logLevelMap.info ? info : undefined)
+    const formatted = text(`${styleText('yellow', '⚠')} ${message}`)
     if (!human && this.state.holding) {
       this.state.notes.push(formatted)
       return

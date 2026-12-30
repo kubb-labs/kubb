@@ -24,7 +24,7 @@ type SourcesHost = typeof globalThis & { [sourcesKey]?: WeakMap<KubbEvent, Event
 const sources = ((globalThis as SourcesHost)[sourcesKey] ??= new WeakMap())
 
 // The fields that hold text a plugin, a tool, or a person wrote.
-const TEXT_FIELDS = new Set(['message', 'info', 'line', 'title', 'help', 'input', 'command', 'args'])
+const TEXT_FIELDS = new Set(['message', 'line', 'title', 'help', 'input', 'command', 'args'])
 
 export type RunOptions = {
   /**

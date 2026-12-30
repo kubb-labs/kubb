@@ -207,8 +207,8 @@ function toEventData({ diagnostic, position }: { diagnostic: Diagnostic; positio
   const { code, message, severity } = diagnostic
   if (!isProblem(diagnostic)) return { code, message, severity }
 
-  const { location, help, plugin } = diagnostic
-  return { code, message, severity, location, help, plugin, position, docsUrl: code === diagnosticCode.unknown ? undefined : docsUrl(code) }
+  const { location, help, plugin, issues } = diagnostic
+  return { code, message, severity, location, help, plugin, issues, position, docsUrl: code === diagnosticCode.unknown ? undefined : docsUrl(code) }
 }
 
 const countKey = { error: 'errors', warning: 'warnings', info: 'infos' } as const satisfies Record<DiagnosticSeverity, string>
