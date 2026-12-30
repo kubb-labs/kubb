@@ -131,7 +131,7 @@ export type KubbOptions = {
   git?: GitInputOptions
   /**
    * The run that receives the events, from {@link createRun}. The host that made it reads `run.events`, listens with
-   * `run.on`, and closes it. Left out, the build makes its own, which is `kubb.run`.
+   * `run.on`, and closes it. Left out, the build makes its own, and `kubb.on` listens to it.
    */
   run?: Run
 }
@@ -221,10 +221,8 @@ type RunEnd = { diagnostics: Array<Diagnostic>; fileCount: number; status: 'succ
  * ```
  */
 export class Kubb {
-  /**
-   * The run every build of this instance reports to: `options.run`, or one of its own.
-   */
-  readonly run: Run
+  // The run every build of this instance reports to: `options.run`, or one of its own.
+  readonly #run: Run
   readonly config: Config
   readonly #signal: AbortSignal
   #sharedSchemas: SharedSchemas | undefined
@@ -232,8 +230,8 @@ export class Kubb {
 
   constructor(userConfig: UserConfig, options: KubbOptions = {}) {
     this.config = resolveConfig(userConfig)
-    this.run = options.run ?? createRun()
-    this.#signal = AbortSignal.any([options.signal, this.run.signal].filter((signal) => signal !== undefined))
+    this.#run = options.run ?? createRun()
+    this.#signal = AbortSignal.any([options.signal, this.#run.signal].filter((signal) => signal !== undefined))
     this.#git = options.git
   }
 
@@ -247,7 +245,7 @@ export class Kubb {
    * ```
    */
   on<TType extends keyof RunListenerPayloads>(type: TType, listener: RunListener<TType>): () => void {
-    return this.run.on(type, listener)
+    return this.#run.on(type, listener)
   }
 
   /**
@@ -311,7 +309,7 @@ export class Kubb {
       cleanPaths,
       sharedSchemas: this.#sharedSchemas,
       git: this.#git,
-      run: this.run,
+      run: this.#run,
     })
     await driver.setup()
 
@@ -374,11 +372,11 @@ export class Kubb {
     const error = findConfigError(config)
     if (error) {
       const { diagnostic } = error
-      Diagnostics.emit(this.run, diagnostic)
+      Diagnostics.emit(this.#run, diagnostic)
       return { success: false, files: [], diagnostics: [diagnostic], input: null, document: null }
     }
 
-    this.run.emit(
+    this.#run.emit(
       {
         type: eventName.runStart,
         data: { name: config.name },
@@ -413,7 +411,7 @@ export class Kubb {
     // Read once, and only when a problem points into it and the event is sent.
     const spec = problems.some(({ location }) => location) ? await readSpec(this.config) : undefined
     for (const diagnostic of problems) {
-      Diagnostics.emit(this.run, diagnostic, { position: locate({ spec, diagnostic }) })
+      Diagnostics.emit(this.#run, diagnostic, { position: locate({ spec, diagnostic }) })
       await nextTurn()
     }
   }
@@ -421,15 +419,15 @@ export class Kubb {
   // A run that writes nothing leaves `output.path` as an earlier run left it, so the passes would format stale files.
   async #processOutput(): Promise<Array<Diagnostic>> {
     const { config } = this
-    if (config.output.write === false) return reportSkippedPasses({ config, run: this.run })
-    return runOutputPasses({ config, outputPath: getOutputDir(config), signal: this.#signal, run: this.run })
+    if (config.output.write === false) return reportSkippedPasses({ config, run: this.#run })
+    return runOutputPasses({ config, outputPath: getOutputDir(config), signal: this.#signal, run: this.#run })
   }
 
   // Sends the totals of the run.
   #end({ diagnostics, fileCount, status, hrStart }: RunEnd): void {
     const { errors, warnings } = Diagnostics.count(diagnostics)
     const totals = { duration: Math.round(getElapsedMs(hrStart)), fileCount, warnings }
-    this.run.emit(
+    this.#run.emit(
       { type: eventName.runDone, data: status === 'failed' ? { ...totals, status, errors } : { ...totals, status } },
       { config: this.config, diagnostics },
     )
