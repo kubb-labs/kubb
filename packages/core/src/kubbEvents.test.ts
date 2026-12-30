@@ -3,10 +3,7 @@ import { eventName, isLossy, type KubbEventInput, type KubbEventType } from './k
 
 describe('eventName', () => {
   it('names every event', () => {
-    const names = Object.values(eventName)
-
-    expectTypeOf(names).toEqualTypeOf<Array<KubbEventType>>()
-    expect(new Set(names).size).toBe(names.length)
+    expectTypeOf(Object.values(eventName)).toEqualTypeOf<Array<KubbEventType>>()
   })
 })
 

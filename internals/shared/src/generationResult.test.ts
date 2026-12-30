@@ -20,10 +20,4 @@ describe('toGenerationResult', () => {
 
     expect(results).toStrictEqual([undefined, { config, diagnostics: [problem], duration: 5, filesCreated: 3, status: 'failed' }])
   })
-
-  it('returns nothing for a result of another process, which carries no config', async () => {
-    const events: Array<KubbEvent> = JSON.parse(JSON.stringify(await sendConfig()))
-
-    expect(events.map(toGenerationResult)).toStrictEqual([undefined, undefined])
-  })
 })

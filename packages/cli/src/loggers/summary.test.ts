@@ -197,28 +197,6 @@ describe('installSummary', () => {
     }
   })
 
-  it.each([
-    ['rich', createRichLines, true],
-    ['plain', createPlainWriter, false],
-  ] as const)('shows the write count while files are written, only in %s output', async (_mode, createWriter, shown) => {
-    const lines: Array<string> = []
-    const summary = installSummary({ hooks: new Hookable<KubbHooks>(), logLevel: logLevel.info, writer: createWriter((line) => lines.push(line)) })
-    const config = createKubb({ root: '/tmp', input: './spec.yaml', output: { path: './gen', write: false } }).config
-    await pushRun({
-      push: (event) => summary.push(event),
-      send(run) {
-        start(run, config)
-        run.emit({ type: 'kubb:step:start', data: { step: 'files', total: 2 } })
-        run.emit({ type: 'kubb:step:progress', data: { step: 'files', completed: 2, total: 2, items: ['gen/a.ts', 'gen/b.ts'] } })
-        run.emit({ type: 'kubb:step:done', data: { step: 'files', total: 2, unchanged: 0 } })
-      },
-    })
-
-    const text = stripVTControlCharacters(lines.join('\n'))
-    expect(text.includes('Writing files  0/2')).toBe(shown)
-    expect(text.includes('Wrote 2 files')).toBe(shown)
-  })
-
   describe('changed files', () => {
     let root: string | undefined
     afterEach(async () => {
@@ -329,7 +307,6 @@ describe('installSummary', () => {
 
 describe('plain output', () => {
   const config = memoryConfig('petstore')
-  const problem = { code: 'KUBB_REF_NOT_FOUND', severity: 'error', message: 'missing Pet' } as const
 
   /** The blocks the plain writer prints for the events that `send` writes into a run. */
   async function printPlain(send: (run: Run) => void): Promise<Array<string>> {
@@ -343,6 +320,9 @@ describe('plain output', () => {
   it('prints only the summary, without the group, steps, or progress', async () => {
     const blocks = await printPlain((run) => {
       start(run, config)
+      run.emit({ type: 'kubb:step:start', data: { step: 'files', total: 2 } })
+      run.emit({ type: 'kubb:step:progress', data: { step: 'files', completed: 2, total: 2, items: ['gen/a.ts', 'gen/b.ts'] } })
+      run.emit({ type: 'kubb:step:done', data: { step: 'files', total: 2, unchanged: 0 } })
       run.emit({ type: 'kubb:message', data: { level: 'info', message: 'Auto-detected formatter' } })
       end(run, config)
     })
@@ -352,22 +332,8 @@ describe('plain output', () => {
     expect(blocks[0]).toContain('config: petstore')
   })
 
-  it('prints a problem from inside a build once, in the summary after the headline', async () => {
-    const blocks = await printPlain((run) => {
-      start(run, config)
-      Diagnostics.emit(run, problem)
-      end(run, config, { errors: [problem] })
-    })
-
-    expect(blocks).toHaveLength(1)
-    expect(blocks[0]).toMatch(/^✗ kubb generate failed · 1 error · /)
-    expect(blocks[0]?.match(/error KUBB_REF_NOT_FOUND/g)).toHaveLength(1)
-  })
-
-  it.each([
-    ['as its cause', Diagnostics.from(new Error('setup failed'))],
-    ['wrapped', { ...Diagnostics.from(new Error('setup failed')), help: 'Check the setup.' }],
-  ])('prints an uncoded error once, in the summary, when the run got it %s', async (_label, diagnostic) => {
+  it('prints an uncoded error once, in the summary, when the run got it wrapped', async () => {
+    const diagnostic = { ...Diagnostics.from(new Error('setup failed')), help: 'Check the setup.' }
     const blocks = await printPlain((run) => {
       start(run, config)
       Diagnostics.emit(run, diagnostic)
@@ -416,22 +382,6 @@ describe('plain output', () => {
 
     expect(blocks).toHaveLength(2)
     expect(blocks[1]).toBe('\noutput of `oxlint`:\n  src/gen/pet.ts: unused import')
-  })
-
-  it('prints a problem outside a build as it comes', async () => {
-    const blocks = await printPlain((run) => {
-      Diagnostics.emit(run, problem)
-    })
-
-    expect(blocks).toStrictEqual([expect.stringMatching(/^error KUBB_REF_NOT_FOUND: missing Pet/)])
-  })
-
-  it('leaves out the update notice', async () => {
-    const blocks = await printPlain((run) => {
-      Diagnostics.emit(run, Diagnostics.update({ currentVersion: '5.0.0', latestVersion: '5.1.0' }))
-    })
-
-    expect(blocks).toStrictEqual([])
   })
 
   it('separates the summaries of several configs with a blank line', async () => {

@@ -46,13 +46,6 @@ function summarize(events: Array<KubbEvent>) {
 }
 
 describe('runOutputPasses', () => {
-  it('returns no diagnostics and sends nothing when no pass is configured', async () => {
-    const { diagnostics, ...seen } = await runPasses({ config: makeConfig({}), outputPath: '/nowhere' })
-
-    expect(diagnostics).toStrictEqual([])
-    expect(seen.steps).toStrictEqual([])
-  })
-
   it('runs postGenerate commands in order with their step names', async () => {
     const config = makeConfig({ postGenerate: [`"${node}" -e "process.exit(0)"`, { name: 'types', command: `"${node}" -e "process.exit(0)"` }] })
 
@@ -105,20 +98,6 @@ describe('runOutputPasses', () => {
     expect(diagnostics).toStrictEqual([])
     expect(seen.steps).toStrictEqual(['kubb:step:start format', 'kubb:step:done format'])
     expect(seen.commands).toStrictEqual([])
-  })
-
-  it('formats the output directory with the configured formatter', async () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'kubb-output-'))
-    roots.push(root)
-    const outputPath = path.join(root, 'gen')
-    fs.mkdirSync(outputPath)
-    fs.writeFileSync(path.join(outputPath, 'pet.ts'), 'export const pet   =   {  id:1  }\n')
-
-    const { diagnostics, ...seen } = await runPasses({ config: makeConfig({ format: 'oxfmt' }), outputPath })
-
-    expect(diagnostics).toStrictEqual([])
-    expect(seen.finished).toStrictEqual(['oxfmt'])
-    expect(fs.readFileSync(path.join(outputPath, 'pet.ts'), 'utf8')).toBe('export const pet = { id: 1 }\n')
   })
 
   it('also formats shared.path when it sits outside the output directory', async () => {

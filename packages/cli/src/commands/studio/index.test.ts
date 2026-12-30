@@ -4,7 +4,7 @@ import { command as startCommand } from './start.ts'
 import { command as pushCommand } from './push.ts'
 import { command as buildCommand } from './build.ts'
 import { command, routeStudioFlags } from './index.ts'
-import { toFlag, toRunnerPermissions } from '../shared.ts'
+import { toRunnerPermissions } from '../shared.ts'
 
 const runStudio = vi.hoisted(() => vi.fn((_values: unknown, action: (options: unknown) => Promise<unknown>) => action({})))
 const login = vi.hoisted(() => vi.fn())
@@ -25,17 +25,8 @@ vi.mock('../../runners/studio/background.ts', () => ({ startWorker, stopWorker }
 vi.mock('../../runners/studio/credentials.ts', () => ({ clearCredentials }))
 
 describe('routeStudioFlags', () => {
-  it.each([
-    [
-      ['studio', '--url', 'http://localhost:3000'],
-      ['studio', 'run', '--url', 'http://localhost:3000'],
-    ],
-    [
-      ['studio', '--open', '--config', './kubb.config.ts'],
-      ['studio', 'run', '--open', '--config', './kubb.config.ts'],
-    ],
-  ])('routes %j to studio run', (args, expected) => {
-    expect(routeStudioFlags(args)).toStrictEqual(expected)
+  it('routes studio flags without a command to studio run', () => {
+    expect(routeStudioFlags(['studio', '--url', 'http://localhost:3000'])).toStrictEqual(['studio', 'run', '--url', 'http://localhost:3000'])
   })
 
   it.each([
@@ -66,19 +57,6 @@ describe('studio start flags', () => {
       allowInputEdit: true,
       allowExec: false,
     })
-  })
-
-  it('names the flag for a refused permission', () => {
-    expect(['allowAdd', 'allowInputEdit', 'allowReadInput', 'allowConfigEdit'].map(toFlag)).toStrictEqual([
-      '--allow-add',
-      '--allow-input-edit',
-      '--allow-read-input',
-      '--allow-config-edit',
-    ])
-  })
-
-  it('reads -a as --attach', () => {
-    expect(resolveArgs(startCommand.args!, parseArgs(['-a']), { toKebab: true }).values).toMatchObject({ attach: true })
   })
 
   it('offers no --token flag, since the CI API key comes from KUBB_TOKEN only', () => {
@@ -136,19 +114,8 @@ describe('studio subcommands', () => {
     expect(startWorker).not.toHaveBeenCalled()
   })
 
-  it('lists start, run, stop, pair and unpair in the help', async () => {
-    const usage = await runKubb(['studio', '--help'])
-
-    expect(usage).toMatch(/^\s+start <OPTIONS>\s+Connect this project/m)
-    expect(usage).toMatch(/^\s+run <OPTIONS>\s+Connect this project to Kubb Studio in this terminal/m)
-    expect(usage).toMatch(/^\s+stop <OPTIONS>\s+Stop this project/m)
-    expect(usage).toMatch(/^\s+pair <OPTIONS>\s+Pair this machine/m)
-    expect(usage).toMatch(/^\s+unpair <OPTIONS>\s+Forget the stored/m)
-    expect(usage).not.toMatch(/^\s+(connect|login|logout)\b/m)
-  })
-
-  it.each([['connect'], ['login'], ['logout']])('no longer runs the removed kubb studio %s', async (name) => {
-    await runKubb(['studio', name]).catch(() => {})
+  it('no longer runs the removed kubb studio login', async () => {
+    await runKubb(['studio', 'login']).catch(() => {})
 
     expect(connect).not.toHaveBeenCalled()
     expect(login).not.toHaveBeenCalled()

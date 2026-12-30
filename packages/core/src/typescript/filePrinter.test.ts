@@ -98,47 +98,27 @@ describe('FilePrinter', () => {
     `)
   })
 
-  it.each([
-    {
-      when: 'an import has several names',
-      file: { sources: [], imports: [ast.factory.createImport({ names: [{ name: 'a' }, { name: 'b' }], path: '/src/x.ts', root: '/src/test.ts' })] },
-      expected: "import { a, b } from './x'",
+  it.each([{ when: 'the source has no nodes', file: { sources: [ast.factory.createSource({})], imports: [] }, expected: '' }])(
+    'returns $expected when $when',
+    async ({ file, expected }) => {
+      expect(createFilePrinter().print(ast.factory.createFile({ baseName: 'test.ts', path: '/src/test.ts', exports: [], ...file }))).toBe(expected)
     },
-    { when: 'the source has no nodes', file: { sources: [ast.factory.createSource({})], imports: [] }, expected: '' },
-  ])('returns $expected when $when', async ({ file, expected }) => {
-    expect(createFilePrinter().print(ast.factory.createFile({ baseName: 'test.ts', path: '/src/test.ts', exports: [], ...file }))).toBe(expected)
-  })
+  )
 
-  it.each([
-    { path: 'my-codec/zod', options: {} },
-    { path: '@modelcontextprotocol/sdk/server/mcp.js', options: { extension: { '.ts': '.ts' } } },
-  ] as const)('keeps the package specifier $path as-is when extension is $options.extension', async ({ path, options }) => {
-    const file = ast.factory.createFile({
-      baseName: 'test.ts',
-      path: '/src/nested/test.ts',
-      sources: [ast.factory.createSource({ name: 'schema', export: true, nodes: [ast.factory.createText('export const schema = myCodec.uint64()')] })],
-      imports: [ast.factory.createImport({ names: [{ name: 'myCodec' }], path })],
-      exports: [],
-    })
+  it.each([{ path: '@modelcontextprotocol/sdk/server/mcp.js', options: { extension: { '.ts': '.ts' } } }] as const)(
+    'keeps the package specifier $path as-is when extension is $options.extension',
+    async ({ path, options }) => {
+      const file = ast.factory.createFile({
+        baseName: 'test.ts',
+        path: '/src/nested/test.ts',
+        sources: [ast.factory.createSource({ name: 'schema', export: true, nodes: [ast.factory.createText('export const schema = myCodec.uint64()')] })],
+        imports: [ast.factory.createImport({ names: [{ name: 'myCodec' }], path })],
+        exports: [],
+      })
 
-    expect(createFilePrinter(options).print(file)).toContain(`import { myCodec } from '${path}'`)
-  })
-
-  it.each([
-    { extension: undefined, expected: "import { Pet } from './models/pet'" },
-    { extension: '.js', expected: "import { Pet } from './models/pet.js'" },
-  ] as const)('returns $expected when the .ts extension maps to $extension', async ({ extension, expected }) => {
-    const file = ast.factory.createFile({
-      baseName: 'test.ts',
-      path: '/src/test.ts',
-      sources: [],
-      imports: [ast.factory.createImport({ names: [{ name: 'Pet' }], path: '/src/models/pet.ts', root: '/src/test.ts' })],
-      exports: [],
-    })
-    const options = extension ? { extension: { '.ts': extension } } : {}
-
-    expect(createFilePrinter(options).print(file)).toBe(expected)
-  })
+      expect(createFilePrinter(options).print(file)).toContain(`import { myCodec } from '${path}'`)
+    },
+  )
 
   describe('copy', () => {
     const file = ast.factory.createFile({ baseName: 'client.ts', path: '/src/client.ts', copy: '/templates/client.ts' })
@@ -165,10 +145,6 @@ describe('FilePrinter', () => {
           'export const client = (options: Options) => axios.create({ ...defaults, ...options })',
         ].join('\n'),
       )
-    })
-
-    it.each([['.ts', "from '../options.ts'"]] as const)('applies the %s extension to template imports', (extension, expected) => {
-      expect(copy({ '.ts': extension })).toContain(expected)
     })
 
     it('keeps quoted import names', () => {

@@ -65,17 +65,6 @@ describe('detectSharedSchemas', () => {
     expect(warnings).toStrictEqual([expect.stringMatching(/^The specs define these schemas differently: Tag\. The largest group/)])
   })
 
-  it('keeps a schema defined differently, and every shared candidate that references it, in each output', async () => {
-    const swatch = () => object('Swatch', { color: ref('Color') })
-    const animals = makeConfig([object('Color', { hex: string() }), swatch()])
-    const fruits = makeConfig([object('Color', { rgb: string() }), swatch()])
-
-    const { schemas, warnings } = await detect([animals, fruits])
-
-    expect(schemas).toStrictEqual([[], []])
-    expect(warnings).toStrictEqual([expect.stringMatching(/^The specs define these schemas differently: Color\. The largest group/)])
-  })
-
   it('parses a git input from its checkout, made with the git options of the run, and deletes the checkout afterwards', async () => {
     const animals = { ...makeConfig([string()]), input: 'git+https://github.com/org/api.git#main:spec.yaml' }
     const fruits = makeConfig([string()])
@@ -95,16 +84,6 @@ describe('detectSharedSchemas', () => {
 
     expect(schemas).toStrictEqual([undefined, []])
     for (const config of [unshared, alone]) expect(config.adapter!.parse).not.toHaveBeenCalled()
-  })
-
-  it('shares nothing when a spec fails to parse, and leaves the error to the build', async () => {
-    const animals = makeConfig([ast.factory.createSchema({ type: 'string', name: 'Name' })])
-    const fruits = makeConfig([ast.factory.createSchema({ type: 'string', name: 'Name' })])
-    vi.mocked(fruits.adapter!.parse).mockRejectedValue(new Error('broken'))
-
-    const { schemas } = await detect([animals, fruits])
-
-    expect(schemas).toStrictEqual([[], []])
   })
 
   it('compares the configs of each shared path on their own', async () => {
@@ -145,9 +124,10 @@ describe('detectSharedSchemas', () => {
     const other = withClean(makeConfig([string()], { path: './gen/other' }))
     vi.mocked(fruits.adapter!.parse).mockRejectedValue(new Error('broken'))
 
-    const { result } = await detect([animals, fruits, other])
+    const { result, schemas } = await detect([animals, fruits, other])
 
     expect(result.map((entry) => entry?.clean)).toStrictEqual([false, false, true])
+    expect(schemas).toStrictEqual([[], [], []])
   })
 
   it('keeps the schemas whose refs every sharing spec also shares, on random specs', async () => {

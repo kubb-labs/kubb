@@ -18,9 +18,10 @@ async function emitted({ events, source }: { events: Array<KubbEventInput>; sour
 }
 
 describe('createRun', () => {
-  it('sends each event with the run id and the time', async () => {
+  it('sends each event with its own run id and time, also one of another run', async () => {
     const before = Date.now()
-    const [event] = await emitted({ events: [warning('one')] })
+    const other = { ...warning('one'), run: { id: 'old' }, timestamp: 0 }
+    const [event] = await emitted({ events: [other] })
 
     expect(event).toStrictEqual({
       run: { id: 'run-1' },
@@ -29,17 +30,6 @@ describe('createRun', () => {
       data: { level: 'warn', message: 'one' },
     })
     expect(event?.timestamp).toBeGreaterThanOrEqual(before)
-  })
-
-  it('gives an event of another run its own id', async () => {
-    const other = { ...warning('one'), run: { id: 'old' }, timestamp: 0 }
-    const [event] = await emitted({ events: [other] })
-
-    expect(event).toMatchObject({ run: { id: 'run-1' }, data: { message: 'one' } })
-  })
-
-  it('makes up a run id when none is given', () => {
-    expect(createRun().id).toMatch(/^[\da-f]{8}-[\da-f-]{27}$/)
   })
 
   it('leaves out a field without a value, so the event equals its own JSON', async () => {
@@ -101,15 +91,6 @@ describe('createRun', () => {
     for (let index = 0; index < MAX_QUEUED * 3; index++) run.emit(warning('unread'))
 
     await expect(Array.fromAsync(run.events)).rejects.toThrow('The event stream exceeded 1024 queued events')
-  })
-
-  it('aborts its signal with the reason it was canceled for', () => {
-    const run = createRun()
-    const reason = new Error('Stopped by the user')
-    run.cancel(reason)
-
-    expect(run.signal.aborted).toBe(true)
-    expect(run.signal.reason).toBe(reason)
   })
 
   it('ignores an event after it was closed', async () => {

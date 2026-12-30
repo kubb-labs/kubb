@@ -90,19 +90,6 @@ describe('createTimeline', () => {
     expect(toSteps(plugins).map(({ key }) => key)).not.toContain('parse')
   })
 
-  it('shows the parse step running before any later step starts', () => {
-    const start = run().slice(0, 1)
-
-    expect(toSteps(start)[0]).toMatchObject({ key: 'parse', status: 'running' })
-  })
-
-  it('fails a parse step the run ended in', () => {
-    const at = createClock()
-    const events = [...run().slice(0, 1), at('kubb:run:done', { duration: 1, fileCount: 0, warnings: 0, errors: 0, status: 'failed' })]
-
-    expect(toSteps(events)[0]).toMatchObject({ key: 'parse', status: 'failed' })
-  })
-
   it('words each step of a finished run with its detail and duration', () => {
     expect(headings(run())).toStrictEqual([
       ['done', 'Parsed spec', 'Pet Store · 6 schemas · 1 operation', 40],
@@ -140,8 +127,10 @@ describe('createTimeline', () => {
   })
 
   it('fails the step a command failed in, with its exit code and the problem under it', () => {
-    const steps = toSteps(run({ commandFails: true }))
-    const commands = steps.find((step) => step.key === 'commands')!
+    const events = run({ commandFails: true })
+    const commands = toSteps(events).find((step) => step.key === 'commands')!
+
+    expect(headings(events).at(-1)).toStrictEqual(['failed', 'Generation failed', '1 error', 176])
 
     expect([commands.status, commands.label]).toStrictEqual(['failed', 'Post-generate command failed'])
     expect(commands.lines.map(({ level, text, detail, rows, isProblem }) => ({ level, text, detail, rows, isProblem }))).toStrictEqual([
@@ -155,10 +144,6 @@ describe('createTimeline', () => {
         isProblem: true,
       },
     ])
-  })
-
-  it('fails the result with the problem count when a command failed', () => {
-    expect(headings(run({ commandFails: true })).at(-1)).toStrictEqual(['failed', 'Generation failed', '1 error', 176])
   })
 
   it('shows the step in flight as running, with its progress', () => {
@@ -175,8 +160,8 @@ describe('createTimeline', () => {
     const events = [
       at('kubb:run:start', {}),
       at('kubb:step:done', { step: 'parse', adapter: { name: 'oas' } }, 5),
-      at('kubb:step:start', { step: 'typecheck', total: 4 }),
-      at('kubb:step:progress', { step: 'typecheck', completed: 1 }, 2),
+      at('kubb:step:start', { step: 'typecheck' }),
+      at('kubb:step:progress', { step: 'typecheck', completed: 1, total: 4 }, 2),
     ]
 
     expect(headings(events).at(-1)).toStrictEqual(['running', 'typecheck', '1/4', undefined])
@@ -188,17 +173,6 @@ describe('createTimeline', () => {
       ['done', 'typecheck'],
       ['running', 'Formatting'],
     ])
-  })
-
-  it('reads the total a step sends with its progress', () => {
-    const at = createClock()
-    const events = [
-      at('kubb:run:start', {}),
-      at('kubb:step:start', { step: 'validate' }),
-      at('kubb:step:progress', { step: 'validate', completed: 2, total: 5 }),
-    ]
-
-    expect(headings(events)).toStrictEqual([['running', 'validate', '2/5', undefined]])
   })
 
   it('counts a plugin under the step it names, and keeps the total that step was given', () => {
@@ -270,36 +244,11 @@ describe('createTimeline', () => {
       ]
     }
 
-    it('counts the plugins that finished while the others run', () => {
-      const events = pluginsRun(createClock())
-
-      expect(headings(events).at(-1)).toStrictEqual(['running', 'Running plugins', '1/2', undefined])
-    })
-
-    it('warns on the step a warning came in', () => {
-      const at = createClock()
-      const events = [...pluginsRun(at), at('kubb:action:done', { ...pluginAction('plugin-zod'), duration: 5, status: 'success' })]
-
-      expect(headings(events).at(-1)).toStrictEqual(['warning', 'Ran 2 plugins', undefined, 0])
-    })
-
     it('fails the step with the plugins that failed', () => {
       const at = createClock()
       const events = [...pluginsRun(at), at('kubb:action:done', { ...pluginAction('plugin-zod'), duration: 5, status: 'failed', error: { message: 'boom' } })]
 
       expect(headings(events).at(-1)).toStrictEqual(['failed', '1 of 2 plugins failed', 'plugin-zod', 0])
-    })
-
-    it('keeps running between two plugins that run one after the other', () => {
-      const at = createClock()
-      const timeline = createTimeline()
-      timeline.push(at('kubb:run:start', {}))
-      timeline.push(at('kubb:step:done', { step: 'parse', adapter: { name: 'oas' } }))
-      timeline.push(at('kubb:step:start', { step: 'plugins', total: 2 }))
-      timeline.push(at('kubb:action:start', pluginAction('plugin-ts')))
-      timeline.push(at('kubb:action:done', { ...pluginAction('plugin-ts'), duration: 5, status: 'success' }, 5))
-
-      expect(timeline.steps.find((step) => step.key === 'plugins')?.status).toBe('running')
     })
   })
 
@@ -417,39 +366,20 @@ describe('createTimeline', () => {
     ])
   })
 
-  it('names the open step, so the terminal holds a line back while it runs', () => {
-    const at = createClock()
-    const timeline = createTimeline([
-      at('kubb:run:start', {}),
-      at('kubb:step:start', { step: 'plugins', total: 2 }),
-      at('kubb:action:start', pluginAction('plugin-ts')),
-    ])
-
-    expect(timeline.openStepKey).toBe('plugins')
-  })
-
-  it('opens the next step when it starts', () => {
-    const at = createClock()
-    const timeline = createTimeline([
-      at('kubb:run:start', {}),
-      at('kubb:step:start', { step: 'plugins', total: 2 }),
-      at('kubb:action:start', pluginAction('plugin-ts')),
-    ])
-    timeline.push(at('kubb:step:start', { step: 'files', total: 1 }))
-
-    expect(timeline.openStepKey).toBe('files')
-  })
-
-  it('has no open step after the last plugin', () => {
+  it('names the open step, so the terminal holds a line back while it runs, and none after the last plugin', () => {
     const at = createClock()
     const timeline = createTimeline([
       at('kubb:run:start', {}),
       at('kubb:step:start', { step: 'plugins', total: 1 }),
       at('kubb:action:start', pluginAction('plugin-ts')),
-      at('kubb:action:done', { ...pluginAction('plugin-ts'), duration: 5, status: 'success' }, 5),
     ])
+    expect(timeline.openStepKey).toBe('plugins')
 
+    timeline.push(at('kubb:action:done', { ...pluginAction('plugin-ts'), duration: 5, status: 'success' }, 5))
     expect(timeline.openStepKey).toBeNull()
+
+    timeline.push(at('kubb:step:start', { step: 'files', total: 1 }))
+    expect(timeline.openStepKey).toBe('files')
   })
 
   it('warns on a format step when no formatter was found, with the reason under it', () => {

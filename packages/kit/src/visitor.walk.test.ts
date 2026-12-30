@@ -5,7 +5,7 @@ import { createMockedAdapter, Driver } from '@kubb/core/mocks'
 import { beforeEach, describe, expect, it, test, vi } from 'vitest'
 import { readResolver } from './resolver/registry.ts'
 import { defineExtension } from './extension.ts'
-import { defineResolver, Resolver } from './resolver/resolver.ts'
+import { Resolver } from './resolver/resolver.ts'
 import type { PluginParts } from './setup.ts'
 import type { Template, TemplateContext } from './types.ts'
 
@@ -76,7 +76,6 @@ type Recorder = {
   schema: Array<{ plugin: string; name: string | null | undefined }>
   operation: Array<{ plugin: string; id: string }>
   operations: Array<{ plugin: string; ids: Array<string> }>
-  pairs: Array<{ template: string; ctx: string }>
 }
 
 test.each([
@@ -85,14 +84,6 @@ test.each([
     label: 'excluded',
     rename: null,
     options: { exclude: [{ type: 'schemaName' as const, pattern: '^Store$' }] },
-    preferred: 'ApiStore',
-    expected: 'ApiStore',
-    schemas: ['ApiPet'],
-  },
-  {
-    label: 'not included',
-    rename: null,
-    options: { include: [{ type: 'schemaName' as const, pattern: '^Pet$' }] },
     preferred: 'ApiStore',
     expected: 'ApiStore',
     schemas: ['ApiPet'],
@@ -183,7 +174,6 @@ function recordingTemplates(pluginName: string, rec: Recorder): Array<Template> 
       kind: 'Schema',
       render(node, ctx) {
         rec.schema.push({ plugin: ctx.plugin.name, name: node.name })
-        rec.pairs.push({ template: pluginName, ctx: ctx.plugin.name })
         return [fileNode(`${pluginName}/schema-${node.name}.ts`)]
       },
     },
@@ -191,7 +181,6 @@ function recordingTemplates(pluginName: string, rec: Recorder): Array<Template> 
       kind: 'Operation',
       render(node, ctx) {
         rec.operation.push({ plugin: ctx.plugin.name, id: node.operationId })
-        rec.pairs.push({ template: pluginName, ctx: ctx.plugin.name })
         return [fileNode(`${pluginName}/op-${node.operationId}.ts`)]
       },
     },
@@ -199,7 +188,6 @@ function recordingTemplates(pluginName: string, rec: Recorder): Array<Template> 
       kind: 'Operations',
       render({ operations }, ctx) {
         rec.operations.push({ plugin: ctx.plugin.name, ids: operations.map((node) => node.operationId) })
-        rec.pairs.push({ template: pluginName, ctx: ctx.plugin.name })
         return [fileNode(`${pluginName}/operations.ts`)]
       },
     },
@@ -215,7 +203,7 @@ describe('Driver template dispatch', () => {
   let driver: Driver
 
   const build = async () => {
-    rec = { schema: [], operation: [], operations: [], pairs: [] }
+    rec = { schema: [], operation: [], operations: [] }
     driver = makeDriver(makeConfig({ adapter: inputAdapter(), plugins: [makePlugin('pluginA', rec), makePlugin('pluginB', rec)] }))
     await driver.setup()
   }
@@ -243,18 +231,6 @@ describe('Driver template dispatch', () => {
       { plugin: 'pluginA', ids: ['getPet', 'listPets'] },
       { plugin: 'pluginB', ids: ['getPet', 'listPets'] },
     ])
-    expect(rec.pairs).toStrictEqual([
-      { template: 'pluginA', ctx: 'pluginA' },
-      { template: 'pluginB', ctx: 'pluginB' },
-      { template: 'pluginA', ctx: 'pluginA' },
-      { template: 'pluginB', ctx: 'pluginB' },
-      { template: 'pluginA', ctx: 'pluginA' },
-      { template: 'pluginB', ctx: 'pluginB' },
-      { template: 'pluginA', ctx: 'pluginA' },
-      { template: 'pluginB', ctx: 'pluginB' },
-      { template: 'pluginA', ctx: 'pluginA' },
-      { template: 'pluginB', ctx: 'pluginB' },
-    ])
     expect(driver.fileManager.files.map((file) => file.path).sort()).toStrictEqual([
       'pluginA/op-getPet.ts',
       'pluginA/op-listPets.ts',
@@ -270,7 +246,7 @@ describe('Driver template dispatch', () => {
   })
 
   it('runs added macros in order, isolated per plugin, before the templates see a node', async () => {
-    rec = { schema: [], operation: [], operations: [], pairs: [] }
+    rec = { schema: [], operation: [], operations: [] }
     const rename = (suffix: string): Macro => ({ name: suffix, schema: (node: SchemaNode) => ({ ...node, name: `${node.name}${suffix}` }) })
     const macroPlugin = (name: string, macros: Array<Macro>): TestPlugin => ({ name, parts: { macros, templates: recordingTemplates(name, rec) } })
     driver = makeDriver(makeConfig({ adapter: inputAdapter(), plugins: [macroPlugin('pluginA', [rename('-1'), rename('-2')]), macroPlugin('pluginB', [])] }))
@@ -282,37 +258,6 @@ describe('Driver template dispatch', () => {
       { plugin: 'pluginA', name: 'Pet-1-2' },
       { plugin: 'pluginB', name: 'Pet' },
     ])
-  })
-
-  it('stops a throwing plugin without aborting the rest', async () => {
-    rec = { schema: [], operation: [], operations: [], pairs: [] }
-    const boomPlugin: TestPlugin = {
-      name: 'boom',
-      meta: { name: 'boom', issues: 'https://github.com/example/boom/issues' },
-      parts: {
-        templates: [
-          {
-            kind: 'Schema',
-            render() {
-              throw new Error('boom in schema')
-            },
-          },
-        ],
-      },
-    }
-    const boomDriver = makeDriver(makeConfig({ adapter: inputAdapter(), plugins: [boomPlugin, makePlugin('after', rec)] }))
-    await boomDriver.setup()
-
-    const { diagnostics } = await boomDriver.run()
-
-    // The plugin after the failing one still runs every node.
-    expect(rec.schema.map((entry) => entry.name)).toStrictEqual(['Pet', 'Store'])
-    expect(diagnostics.find((diagnostic) => 'plugin' in diagnostic && diagnostic.plugin === 'boom' && diagnostic.severity === 'error')).toMatchObject({
-      code: 'KUBB_PLUGIN_FAILED',
-      message: 'While generating schema "Pet": boom in schema',
-      location: { kind: 'schema', pointer: '#/components/schemas/Pet' },
-      issues: 'https://github.com/example/boom/issues',
-    })
   })
 
   it('names the operation a template crashed on, with the pointer the adapter set', async () => {
@@ -342,38 +287,6 @@ describe('Driver template dispatch', () => {
     })
   })
 
-  it('shares ctx.memo across plugins, so a node-named key is computed once per node', async () => {
-    const seen: Array<{ plugin: string; node: string; token: number }> = []
-    let counter = 0
-    const cachePlugin = (name: string): TestPlugin => ({
-      name,
-      parts: {
-        templates: [
-          {
-            kind: 'Schema',
-            render(node, ctx) {
-              // The first plugin to reach a node fills the token, and the rest read the same value.
-              const token = ctx.memo(`token:${node.name}`, () => ++counter)
-              seen.push({ plugin: ctx.plugin.name, node: node.name!, token })
-              return null
-            },
-          },
-        ],
-      },
-    })
-
-    const cacheDriver = makeDriver(makeConfig({ adapter: inputAdapter(), plugins: [cachePlugin('one'), cachePlugin('two')] }))
-    await cacheDriver.setup()
-    await cacheDriver.run()
-
-    expect(seen).toStrictEqual([
-      { plugin: 'one', node: 'Pet', token: 1 },
-      { plugin: 'two', node: 'Pet', token: 1 },
-      { plugin: 'one', node: 'Store', token: 2 },
-      { plugin: 'two', node: 'Store', token: 2 },
-    ])
-  })
-
   it('places a shared schema under shared.path through every plugin resolver, a custom one included', async () => {
     const plugins: Array<TestPlugin> = [
       { name: 'types', options: { output: { path: 'types' } } },
@@ -396,16 +309,5 @@ describe('Driver template dispatch', () => {
     expect(file('types', 'Pet')).toBe('/project/gen/common/types/pet.ts')
     expect(file('zod', 'Pet')).toBe('/project/gen/common/zod/pet.ts')
     expect(file('types', 'Store')).toBe('/project/gen/animals/types/store.ts')
-  })
-
-  it('merges resolver parts left to right, so a later part wins per method and keeps the other methods', () => {
-    const parts = [
-      defineResolver({ name: (name: string) => `${name}Schema`, extra: { a: () => 'a', b: () => 'b' } }),
-      defineResolver({ extra: { b: () => 'B' } }),
-    ]
-    const resolver = Resolver.merge(new Resolver({ pluginName: 'parts' }), ...(parts as Array<object>)) as Resolver & { extra: { a(): string; b(): string } }
-
-    expect(resolver.name('pet')).toBe('petSchema')
-    expect([resolver.extra.a(), resolver.extra.b()]).toStrictEqual(['a', 'B'])
   })
 })

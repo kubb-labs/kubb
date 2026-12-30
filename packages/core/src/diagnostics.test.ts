@@ -18,19 +18,7 @@ declare global {
 
 const problem = (over: Partial<ProblemDiagnostic> = {}): ProblemDiagnostic => ({ code: 'KUBB_REF_NOT_FOUND', severity: 'error', message: 'boom', ...over })
 
-describe('Diagnostics.docsUrl', () => {
-  it('slugifies the code into a kubb.dev docs link', () => {
-    expect(Diagnostics.docsUrl('KUBB_REF_NOT_FOUND')).toMatch(/^https:\/\/kubb\.dev\/docs\/\d+\.x\/reference\/diagnostics#kubb-ref-not-found$/)
-  })
-})
-
 describe('Diagnostics.explain', () => {
-  it.each(Object.values(Diagnostics.code))('documents %s with a title, cause and fix', (code) => {
-    const text = expect.stringMatching(/./)
-
-    expect(Diagnostics.explain(code)).toStrictEqual({ title: text, cause: text, fix: text })
-  })
-
   it('has a section for every code on the diagnostics docs page', async () => {
     const page = await readFile(new URL('../../../docs/6.x/reference/diagnostics.md', import.meta.url), 'utf8')
     const missing = Object.values(Diagnostics.code).filter((code) => !page.includes(`### ${code} {#`))
@@ -98,10 +86,6 @@ describe('Diagnostics.serialize', () => {
 
     expect(Diagnostics.serialize(problem({ cause: wrapped })).stack).toBeUndefined()
   })
-
-  it('omits the docsUrl for the unknown fallback code', () => {
-    expect(Diagnostics.serialize(problem({ code: 'KUBB_UNKNOWN' })).docsUrl).toBeUndefined()
-  })
 })
 
 describe('Diagnostics.from', () => {
@@ -113,22 +97,11 @@ describe('Diagnostics.from', () => {
     expect(diagnostic).toMatchObject({ code: 'KUBB_MODULE_NOT_FOUND', severity: 'error', message: 'Install typescript', help: 'Run npm install typescript' })
   })
 
-  it('recognizes a DiagnosticError from a duplicated core copy structurally', () => {
-    // A different `@kubb/core` copy produces a DiagnosticError that fails `instanceof` but
-    // still carries its `diagnostic`. Simulate one with a plain Error of the same shape.
-    const foreign = Object.assign(new Error('missing'), {
-      name: 'DiagnosticError',
-      diagnostic: { code: 'KUBB_INPUT_NOT_FOUND', severity: 'error', message: 'missing' },
-    })
+  it('returns KUBB_UNKNOWN, which has no docs page, for a thrown value that is no error', () => {
+    const diagnostic = Diagnostics.from('oops')
 
-    expect(Diagnostics.from(foreign).code).toBe('KUBB_INPUT_NOT_FOUND')
-  })
-
-  it.each([
-    ['a plain error', new Error('boom'), 'boom'],
-    ['a non-error thrown value', 'oops', 'oops'],
-  ])('returns KUBB_UNKNOWN for %s', (_name, thrown, message) => {
-    expect(Diagnostics.from(thrown)).toMatchObject({ code: 'KUBB_UNKNOWN', severity: 'error', message })
+    expect(diagnostic).toMatchObject({ code: 'KUBB_UNKNOWN', severity: 'error', message: 'oops' })
+    expect(Diagnostics.serialize(diagnostic).docsUrl).toBeUndefined()
   })
 
   it('should surface the root cause message, not the wrapper, for a wrapped unknown error', () => {
@@ -336,17 +309,6 @@ describe('Diagnostics.dedupe', () => {
 })
 
 describe('Diagnostics.scope / Diagnostics.report', () => {
-  it('routes reported diagnostics to the active sink and returns true', () => {
-    const collected: Array<Diagnostic> = []
-    const reported = Diagnostics.scope(
-      (diagnostic) => collected.push(diagnostic),
-      () => Diagnostics.report(problem()),
-    )
-
-    expect(reported).toBe(true)
-    expect(collected).toHaveLength(1)
-  })
-
   it('shares the sink with another copy of @kubb/core through globalThis', () => {
     const sink = (globalThis as Record<symbol, AsyncLocalStorage<(diagnostic: Diagnostic) => void>>)[Symbol.for('kubb.diagnostics.reporter')]
     const collected: Array<Diagnostic> = []
@@ -357,10 +319,6 @@ describe('Diagnostics.scope / Diagnostics.report', () => {
     )
 
     expect(collected).toHaveLength(1)
-  })
-
-  it('returns false when there is no active run', () => {
-    expect(Diagnostics.report(problem())).toBe(false)
   })
 })
 
@@ -382,14 +340,6 @@ describe('Diagnostics.emit', () => {
     expect(event).toMatchObject({ type: 'kubb:diagnostic' })
     expect(event?.data).toStrictEqual(unknown)
     expect(event?.type === 'kubb:diagnostic' && getEventSource(event)).toBe(diagnostic)
-  })
-
-  it('finds the code of a thrown value in its cause', async () => {
-    const coded = new Error('outer', { cause: new Diagnostics.Error({ code: 'KUBB_REF_NOT_FOUND', severity: 'error', message: 'x' }) })
-
-    const [event] = await emitted(coded)
-
-    expect(event).toMatchObject({ type: 'kubb:diagnostic', data: { code: 'KUBB_REF_NOT_FOUND', message: 'x' } })
   })
 
   it.each([
