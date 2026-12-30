@@ -426,27 +426,23 @@ describe('default.footer', () => {
 // spec meta plus the per-file context, with the per-file fields defaulting to false/empty.
 describe('default.banner / default.footer user text', () => {
   const meta: InputMeta = { title: 'Petstore', description: 'Test API', version: '1.0.0' }
-  const describeFile = (m: { title?: string; isBarrel: boolean; isAggregation: boolean; filePath: string; baseName: string }) =>
-    `${m.title ?? ''}|${m.isBarrel}|${m.isAggregation}|${m.filePath}|${m.baseName}`
+  const describeFile = (m: { title?: string; isBarrel: boolean; filePath: string; baseName: string }) =>
+    `${m.title ?? ''}|${m.isBarrel}|${m.filePath}|${m.baseName}`
 
   it.each(['banner', 'footer'] as const)('returns the user string %s verbatim', (method) => {
     expect(baseResolver.default[method](undefined, { config: mockConfig, output: { [method]: '// custom' } })).toBe('// custom')
   })
 
   it.each([
-    ['banner', meta, undefined, 'Petstore|false|false||'],
-    [
-      'banner',
-      undefined,
-      { path: 'src/gen/clients/stocks/stocks.ts', baseName: 'stocks.ts', isAggregation: true },
-      '|false|true|src/gen/clients/stocks/stocks.ts|stocks.ts',
-    ],
-    ['footer', undefined, { path: 'src/gen/index.ts', baseName: 'index.ts', isBarrel: true }, '|true|false|src/gen/index.ts|index.ts'],
-  ] satisfies Array<
-    ['banner' | 'footer', InputMeta | undefined, { path: string; baseName: string; isBarrel?: boolean; isAggregation?: boolean } | undefined, string]
-  >)('calls the user %s function with meta %o and file %o', (method, inputMeta, file, expected) => {
-    expect(baseResolver.default[method](inputMeta, { config: mockConfig, output: { [method]: describeFile }, file })).toBe(expected)
-  })
+    ['banner', meta, undefined, 'Petstore|false||'],
+    ['banner', undefined, { path: 'src/gen/clients/stocks/stocks.ts', baseName: 'stocks.ts' }, '|false|src/gen/clients/stocks/stocks.ts|stocks.ts'],
+    ['footer', undefined, { path: 'src/gen/index.ts', baseName: 'index.ts', isBarrel: true }, '|true|src/gen/index.ts|index.ts'],
+  ] satisfies Array<['banner' | 'footer', InputMeta | undefined, { path: string; baseName: string; isBarrel?: boolean } | undefined, string]>)(
+    'calls the user %s function with meta %o and file %o',
+    (method, inputMeta, file, expected) => {
+      expect(baseResolver.default[method](inputMeta, { config: mockConfig, output: { [method]: describeFile }, file })).toBe(expected)
+    },
+  )
 })
 
 describe('toFilePath', () => {

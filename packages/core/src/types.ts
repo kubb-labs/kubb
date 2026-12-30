@@ -298,12 +298,12 @@ declare global {
      *
      * @example
      * ```ts
-     * // packages/plugin-barrel/src/plugin.ts
+     * // packages/plugin-barrel/src/types.ts
      * declare global {
      *   namespace Kubb {
      *     interface ConfigOptionsRegistry {
      *       output: {
-     *         barrel?: import('./types.ts').BarrelConfig | false
+     *         barrel?: BarrelConfig | false
      *       }
      *     }
      *   }
@@ -319,12 +319,12 @@ declare global {
      *
      * @example
      * ```ts
-     * // packages/plugin-barrel/src/plugin.ts
+     * // packages/plugin-barrel/src/types.ts
      * declare global {
      *   namespace Kubb {
      *     interface PluginOptionsRegistry {
      *       output: {
-     *         barrel?: import('./types.ts').PluginBarrelConfig | false
+     *         barrel?: PluginBarrelConfig | false
      *       }
      *     }
      *   }
