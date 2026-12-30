@@ -22,7 +22,7 @@
 
 #### Breaking Changes
 
-- Follow a build with events, which are plain JSON, and stop it with `cancel()`. They replace most hooks.
+- Follow a build with events, which are plain JSON, and stop it with `cancel()`. They replace most hooks. ([#5136](https://github.com/kubb-labs/kubb/pull/5136), [`83682f2`](https://github.com/kubb-labs/kubb/commit/83682f27a9789a8b493986d49f1b7e953cbbb549))
   
   - Add `events` and `cancel()` to `Kubb.generate(configs)`, and `createRun()` for a run of your own.
   - Remove every `kubb:*` hook except `kubb:file:processed`, `kubb:plugins:start`, and `kubb:plugins:done`.
@@ -33,13 +33,13 @@
   - kubb.hooks.hook('kubb:plugins:end', onDone)
   + kubb.hooks.hook('kubb:plugins:start', onStart)
   + kubb.hooks.hook('kubb:plugins:done', onDone)
-  ``` ([#5136](https://github.com/kubb-labs/kubb/pull/5136), [`83682f2`](https://github.com/kubb-labs/kubb/commit/83682f27a9789a8b493986d49f1b7e953cbbb549))
+  ```
 
 ### @kubb/cli
 
 #### Breaking Changes
 
-- Remove `kubb-lock.json`. `kubb generate` generates, formats, and lints on every run.
+- Remove `kubb-lock.json`. `kubb generate` generates, formats, and lints on every run. ([#5162](https://github.com/kubb-labs/kubb/pull/5162), [`4df086a`](https://github.com/kubb-labs/kubb/commit/4df086ab7a3d49654d25951e261814a5e7becedf))
   
   - Remove the `--check`, `--force`, and `--no-lockfile` flags, `Kubb.isUpToDate()`, and `createLockfile()`.
   - Build in memory with `--dry-run`, and leave the line counts out of the run summary.
@@ -49,8 +49,8 @@
   - - run: npx kubb generate --check
   + - run: npx kubb generate
   + - run: git add src/gen && git diff --cached --exit-code --stat
-  ``` ([#5162](https://github.com/kubb-labs/kubb/pull/5162), [`4df086a`](https://github.com/kubb-labs/kubb/commit/4df086ab7a3d49654d25951e261814a5e7becedf))
-- Remove the `security` option. Kubb reads the files and URLs a `$ref` names, also on a Kubb Studio runner.
+  ```
+- Remove the `security` option. Kubb reads the files and URLs a `$ref` names, also on a Kubb Studio runner. ([#5137](https://github.com/kubb-labs/kubb/pull/5137), [`69e074a`](https://github.com/kubb-labs/kubb/commit/69e074a91a16710e4b8a05d40341c23477a84964))
   
   - Refuse a `$ref` in a git `input` that points at a local file outside its repository.
   - Install extensions from `kubb.dev` only, and ignore `KUBB_REGISTRY`.
@@ -58,16 +58,16 @@
   
   ```diff [kubb.config.ts]
   - security: { read: { allow: ['../shared-schemas'] } },
-  ``` ([#5137](https://github.com/kubb-labs/kubb/pull/5137), [`69e074a`](https://github.com/kubb-labs/kubb/commit/69e074a91a16710e4b8a05d40341c23477a84964))
+  ```
 
 #### Bug Fixes
 
-- Hide the password and query string of a spec URL in errors, the terminal, and the `'full'` banner.
+- Hide the password and query string of a spec URL in errors, the terminal, and the `'full'` banner. ([#5169](https://github.com/kubb-labs/kubb/pull/5169), [`d23df9c`](https://github.com/kubb-labs/kubb/commit/d23df9c237474a10913fd797fa622d82b82e0ee9))
   
   ```diff
   - * Source: openapi.yaml?token=abc
   + * Source: openapi.yaml
-  ``` ([#5169](https://github.com/kubb-labs/kubb/pull/5169), [`d23df9c`](https://github.com/kubb-labs/kubb/commit/d23df9c237474a10913fd797fa622d82b82e0ee9))
+  ```
 - Say why `kubb init` stops when no version of a plugin supports your Kubb or Node.js version. ([#5163](https://github.com/kubb-labs/kubb/pull/5163), [`20f36a7`](https://github.com/kubb-labs/kubb/commit/20f36a7e5ee69df2600b2115d1550d3f79b3561c))
 
 ### @kubb/core
@@ -79,7 +79,7 @@
   - Remove `printSummary`, `logLevel`, `formatFileRow`, `kubbStorage`, `resolveKubbDir`, `findDeclarations`, and `createFileInliner`.
   - Add `Diagnostics.register()` for the codes of your own package.
   - To upgrade, read `files`, `diagnostics`, and `success` from the result of `generate()`, and replace `@kubb/ast/http` with `ast.http`. See the [v5 to v6 guide](https://kubb.dev/docs/6.x/migrate/from-v5#run-a-build-from-code). ([#5143](https://github.com/kubb-labs/kubb/pull/5143), [`ea2369c`](https://github.com/kubb-labs/kubb/commit/ea2369c4d81a1bed0a7c4737aaec69f93e55bc5d))
-- Run a build from code with `generate()` only. It throws when the run fails.
+- Run a build from code with `generate()` only. It throws when the run fails. ([#5135](https://github.com/kubb-labs/kubb/pull/5135), [`06b408d`](https://github.com/kubb-labs/kubb/commit/06b408d6d9246b8d9939e7de3493d01f45914e12))
   
   - Remove `build()`, `safeBuild()`, `setup()`, `driver`, and `dispose()` from the `Kubb` instance.
   - To upgrade, replace `build()` with `generate()`, and `safeBuild()` with `generate({ throwOnError: false })`. See the [v5 to v6 guide](https://kubb.dev/docs/6.x/migrate/from-v5#run-a-build-from-code).
@@ -87,8 +87,8 @@
   ```diff [generate.ts]
   - const { files } = await createKubb(config).build()
   + const { files } = await createKubb(config).generate()
-  ``` ([#5135](https://github.com/kubb-labs/kubb/pull/5135), [`06b408d`](https://github.com/kubb-labs/kubb/commit/06b408d6d9246b8d9939e7de3493d01f45914e12))
-- Follow a build with events, which are plain JSON, and stop it with `cancel()`. They replace most hooks.
+  ```
+- Follow a build with events, which are plain JSON, and stop it with `cancel()`. They replace most hooks. ([#5136](https://github.com/kubb-labs/kubb/pull/5136), [`83682f2`](https://github.com/kubb-labs/kubb/commit/83682f27a9789a8b493986d49f1b7e953cbbb549))
   
   - Add `events` and `cancel()` to `Kubb.generate(configs)`, and `createRun()` for a run of your own.
   - Remove every `kubb:*` hook except `kubb:file:processed`, `kubb:plugins:start`, and `kubb:plugins:done`.
@@ -99,8 +99,8 @@
   - kubb.hooks.hook('kubb:plugins:end', onDone)
   + kubb.hooks.hook('kubb:plugins:start', onStart)
   + kubb.hooks.hook('kubb:plugins:done', onDone)
-  ``` ([#5136](https://github.com/kubb-labs/kubb/pull/5136), [`83682f2`](https://github.com/kubb-labs/kubb/commit/83682f27a9789a8b493986d49f1b7e953cbbb549))
-- Replace the `storage` option with `output.write`. Kubb writes the generated files to disk itself.
+  ```
+- Replace the `storage` option with `output.write`. Kubb writes the generated files to disk itself. ([#5134](https://github.com/kubb-labs/kubb/pull/5134), [`2295ab1`](https://github.com/kubb-labs/kubb/commit/2295ab14f53c9bfb3cce08a0b6180e8a206c5e34))
   
   - Set `output.write: false` to write nothing. Each file in the result then holds its source as `text`.
   - To upgrade, remove `storage: fsStorage()`, and replace `memoryStorage()` with `output.write: false`. See the [v5 to v6 guide](https://kubb.dev/docs/6.x/migrate/from-v5#storage).
@@ -110,8 +110,8 @@
   - const source = await storage.readItem(files[0]!.path)
   + const { files } = await createKubb({ ...config, output: { path: './gen', write: false } }).generate()
   + const source = files[0]?.text
-  ``` ([#5134](https://github.com/kubb-labs/kubb/pull/5134), [`2295ab1`](https://github.com/kubb-labs/kubb/commit/2295ab14f53c9bfb3cce08a0b6180e8a206c5e34))
-- Remove `kubb-lock.json`. `kubb generate` generates, formats, and lints on every run.
+  ```
+- Remove `kubb-lock.json`. `kubb generate` generates, formats, and lints on every run. ([#5162](https://github.com/kubb-labs/kubb/pull/5162), [`4df086a`](https://github.com/kubb-labs/kubb/commit/4df086ab7a3d49654d25951e261814a5e7becedf))
   
   - Remove the `--check`, `--force`, and `--no-lockfile` flags, `Kubb.isUpToDate()`, and `createLockfile()`.
   - Build in memory with `--dry-run`, and leave the line counts out of the run summary.
@@ -121,8 +121,8 @@
   - - run: npx kubb generate --check
   + - run: npx kubb generate
   + - run: git add src/gen && git diff --cached --exit-code --stat
-  ``` ([#5162](https://github.com/kubb-labs/kubb/pull/5162), [`4df086a`](https://github.com/kubb-labs/kubb/commit/4df086ab7a3d49654d25951e261814a5e7becedf))
-- Remove the `security` option. Kubb reads the files and URLs a `$ref` names, also on a Kubb Studio runner.
+  ```
+- Remove the `security` option. Kubb reads the files and URLs a `$ref` names, also on a Kubb Studio runner. ([#5137](https://github.com/kubb-labs/kubb/pull/5137), [`69e074a`](https://github.com/kubb-labs/kubb/commit/69e074a91a16710e4b8a05d40341c23477a84964))
   
   - Refuse a `$ref` in a git `input` that points at a local file outside its repository.
   - Install extensions from `kubb.dev` only, and ignore `KUBB_REGISTRY`.
@@ -130,8 +130,8 @@
   
   ```diff [kubb.config.ts]
   - security: { read: { allow: ['../shared-schemas'] } },
-  ``` ([#5137](https://github.com/kubb-labs/kubb/pull/5137), [`69e074a`](https://github.com/kubb-labs/kubb/commit/69e074a91a16710e4b8a05d40341c23477a84964))
-- Return everything a plugin does from `setup`, with a new `finalize` part.
+  ```
+- Return everything a plugin does from `setup`, with a new `finalize` part. ([#5136](https://github.com/kubb-labs/kubb/pull/5136), [`83682f2`](https://github.com/kubb-labs/kubb/commit/83682f27a9789a8b493986d49f1b7e953cbbb549))
   
   - Add `finalize(files, ctx)`, which runs once after every plugin's templates and returns files to add, such as an index.
   - Remove `hooks`, `enforce`, `ctx.setOptions`, `ctx.injectFile`, and `isAggregation` in a `banner` or `footer` function.
@@ -140,11 +140,11 @@
   ```diff [plugin-example.ts]
   - setup(options, ctx) { ctx.setOptions(options); ctx.injectFile(file) }
   + setup: (options) => ({ options, files: [file] })
-  ``` ([#5136](https://github.com/kubb-labs/kubb/pull/5136), [`83682f2`](https://github.com/kubb-labs/kubb/commit/83682f27a9789a8b493986d49f1b7e953cbbb549))
+  ```
 
 #### Features
 
-- Treat a spec of another format, such as AsyncAPI, the same as OpenAPI.
+- Treat a spec of another format, such as AsyncAPI, the same as OpenAPI. ([#5161](https://github.com/kubb-labs/kubb/pull/5161), [`be3542b`](https://github.com/kubb-labs/kubb/commit/be3542bb904bce46416e1957089ee5b1ec7e750a))
   
   - Read a one-line YAML `input` with any key, such as `asyncapi: 3.0.0`, as a spec.
   - Match `include`, `exclude`, and `override` on any node that has the field, such as `tag` on a node with `tags`.
@@ -153,22 +153,22 @@
   ```diff
   - * OpenAPI spec version: 1.0.0
   + * Version: 1.0.0
-  ``` ([#5161](https://github.com/kubb-labs/kubb/pull/5161), [`be3542b`](https://github.com/kubb-labs/kubb/commit/be3542bb904bce46416e1957089ee5b1ec7e750a))
+  ```
 
 #### Bug Fixes
 
-- Hide the password and query string of a spec URL in errors, the terminal, and the `'full'` banner.
+- Hide the password and query string of a spec URL in errors, the terminal, and the `'full'` banner. ([#5169](https://github.com/kubb-labs/kubb/pull/5169), [`d23df9c`](https://github.com/kubb-labs/kubb/commit/d23df9c237474a10913fd797fa622d82b82e0ee9))
   
   ```diff
   - * Source: openapi.yaml?token=abc
   + * Source: openapi.yaml
-  ``` ([#5169](https://github.com/kubb-labs/kubb/pull/5169), [`d23df9c`](https://github.com/kubb-labs/kubb/commit/d23df9c237474a10913fd797fa622d82b82e0ee9))
+  ```
 
 ### @kubb/kit
 
 #### Breaking Changes
 
-- Follow a build with events, which are plain JSON, and stop it with `cancel()`. They replace most hooks.
+- Follow a build with events, which are plain JSON, and stop it with `cancel()`. They replace most hooks. ([#5136](https://github.com/kubb-labs/kubb/pull/5136), [`83682f2`](https://github.com/kubb-labs/kubb/commit/83682f27a9789a8b493986d49f1b7e953cbbb549))
   
   - Add `events` and `cancel()` to `Kubb.generate(configs)`, and `createRun()` for a run of your own.
   - Remove every `kubb:*` hook except `kubb:file:processed`, `kubb:plugins:start`, and `kubb:plugins:done`.
@@ -179,8 +179,8 @@
   - kubb.hooks.hook('kubb:plugins:end', onDone)
   + kubb.hooks.hook('kubb:plugins:start', onStart)
   + kubb.hooks.hook('kubb:plugins:done', onDone)
-  ``` ([#5136](https://github.com/kubb-labs/kubb/pull/5136), [`83682f2`](https://github.com/kubb-labs/kubb/commit/83682f27a9789a8b493986d49f1b7e953cbbb549))
-- Replace the `storage` option with `output.write`. Kubb writes the generated files to disk itself.
+  ```
+- Replace the `storage` option with `output.write`. Kubb writes the generated files to disk itself. ([#5134](https://github.com/kubb-labs/kubb/pull/5134), [`2295ab1`](https://github.com/kubb-labs/kubb/commit/2295ab14f53c9bfb3cce08a0b6180e8a206c5e34))
   
   - Set `output.write: false` to write nothing. Each file in the result then holds its source as `text`.
   - To upgrade, remove `storage: fsStorage()`, and replace `memoryStorage()` with `output.write: false`. See the [v5 to v6 guide](https://kubb.dev/docs/6.x/migrate/from-v5#storage).
@@ -190,8 +190,8 @@
   - const source = await storage.readItem(files[0]!.path)
   + const { files } = await createKubb({ ...config, output: { path: './gen', write: false } }).generate()
   + const source = files[0]?.text
-  ``` ([#5134](https://github.com/kubb-labs/kubb/pull/5134), [`2295ab1`](https://github.com/kubb-labs/kubb/commit/2295ab14f53c9bfb3cce08a0b6180e8a206c5e34))
-- Remove the `security` option. Kubb reads the files and URLs a `$ref` names, also on a Kubb Studio runner.
+  ```
+- Remove the `security` option. Kubb reads the files and URLs a `$ref` names, also on a Kubb Studio runner. ([#5137](https://github.com/kubb-labs/kubb/pull/5137), [`69e074a`](https://github.com/kubb-labs/kubb/commit/69e074a91a16710e4b8a05d40341c23477a84964))
   
   - Refuse a `$ref` in a git `input` that points at a local file outside its repository.
   - Install extensions from `kubb.dev` only, and ignore `KUBB_REGISTRY`.
@@ -199,8 +199,8 @@
   
   ```diff [kubb.config.ts]
   - security: { read: { allow: ['../shared-schemas'] } },
-  ``` ([#5137](https://github.com/kubb-labs/kubb/pull/5137), [`69e074a`](https://github.com/kubb-labs/kubb/commit/69e074a91a16710e4b8a05d40341c23477a84964))
-- Return everything a plugin does from `setup`, with a new `finalize` part.
+  ```
+- Return everything a plugin does from `setup`, with a new `finalize` part. ([#5136](https://github.com/kubb-labs/kubb/pull/5136), [`83682f2`](https://github.com/kubb-labs/kubb/commit/83682f27a9789a8b493986d49f1b7e953cbbb549))
   
   - Add `finalize(files, ctx)`, which runs once after every plugin's templates and returns files to add, such as an index.
   - Remove `hooks`, `enforce`, `ctx.setOptions`, `ctx.injectFile`, and `isAggregation` in a `banner` or `footer` function.
@@ -209,11 +209,11 @@
   ```diff [plugin-example.ts]
   - setup(options, ctx) { ctx.setOptions(options); ctx.injectFile(file) }
   + setup: (options) => ({ options, files: [file] })
-  ``` ([#5136](https://github.com/kubb-labs/kubb/pull/5136), [`83682f2`](https://github.com/kubb-labs/kubb/commit/83682f27a9789a8b493986d49f1b7e953cbbb549))
+  ```
 
 #### Features
 
-- Treat a spec of another format, such as AsyncAPI, the same as OpenAPI.
+- Treat a spec of another format, such as AsyncAPI, the same as OpenAPI. ([#5161](https://github.com/kubb-labs/kubb/pull/5161), [`be3542b`](https://github.com/kubb-labs/kubb/commit/be3542bb904bce46416e1957089ee5b1ec7e750a))
   
   - Read a one-line YAML `input` with any key, such as `asyncapi: 3.0.0`, as a spec.
   - Match `include`, `exclude`, and `override` on any node that has the field, such as `tag` on a node with `tags`.
@@ -222,16 +222,16 @@
   ```diff
   - * OpenAPI spec version: 1.0.0
   + * Version: 1.0.0
-  ``` ([#5161](https://github.com/kubb-labs/kubb/pull/5161), [`be3542b`](https://github.com/kubb-labs/kubb/commit/be3542bb904bce46416e1957089ee5b1ec7e750a))
+  ```
 
 #### Bug Fixes
 
-- Hide the password and query string of a spec URL in errors, the terminal, and the `'full'` banner.
+- Hide the password and query string of a spec URL in errors, the terminal, and the `'full'` banner. ([#5169](https://github.com/kubb-labs/kubb/pull/5169), [`d23df9c`](https://github.com/kubb-labs/kubb/commit/d23df9c237474a10913fd797fa622d82b82e0ee9))
   
   ```diff
   - * Source: openapi.yaml?token=abc
   + * Source: openapi.yaml
-  ``` ([#5169](https://github.com/kubb-labs/kubb/pull/5169), [`d23df9c`](https://github.com/kubb-labs/kubb/commit/d23df9c237474a10913fd797fa622d82b82e0ee9))
+  ```
 
 ### @kubb/schema-json
 
@@ -243,7 +243,7 @@
 
 #### Breaking Changes
 
-- Return `{ events, closed }` from `connectRunner()` and `serveRunner()`, with the build and the connection in one stream.
+- Return `{ events, closed }` from `connectRunner()` and `serveRunner()`, with the build and the connection in one stream. ([#5143](https://github.com/kubb-labs/kubb/pull/5143), [`ea2369c`](https://github.com/kubb-labs/kubb/commit/ea2369c4d81a1bed0a7c4737aaec69f93e55bc5d))
   
   - Rename `studio:command` to `studio:request:done`, and merge `studio:warn` and `studio:error` into `studio:message`.
   - Merge `studio:reconnecting` into `studio:disconnected`, and remove the `debug` option.
@@ -252,22 +252,22 @@
   ```diff [runner.ts]
   - await connectRunner({ ...options, hooks })
   + const { events, closed } = connectRunner(options)
-  ``` ([#5143](https://github.com/kubb-labs/kubb/pull/5143), [`ea2369c`](https://github.com/kubb-labs/kubb/commit/ea2369c4d81a1bed0a7c4737aaec69f93e55bc5d))
+  ```
 
 #### Bug Fixes
 
-- Hide the password and query string of a spec URL in errors, the terminal, and the `'full'` banner.
+- Hide the password and query string of a spec URL in errors, the terminal, and the `'full'` banner. ([#5169](https://github.com/kubb-labs/kubb/pull/5169), [`d23df9c`](https://github.com/kubb-labs/kubb/commit/d23df9c237474a10913fd797fa622d82b82e0ee9))
   
   ```diff
   - * Source: openapi.yaml?token=abc
   + * Source: openapi.yaml
-  ``` ([#5169](https://github.com/kubb-labs/kubb/pull/5169), [`d23df9c`](https://github.com/kubb-labs/kubb/commit/d23df9c237474a10913fd797fa622d82b82e0ee9))
+  ```
 
 ### kubb
 
 #### Breaking Changes
 
-- Run a build from code with `generate()` only. It throws when the run fails.
+- Run a build from code with `generate()` only. It throws when the run fails. ([#5135](https://github.com/kubb-labs/kubb/pull/5135), [`06b408d`](https://github.com/kubb-labs/kubb/commit/06b408d6d9246b8d9939e7de3493d01f45914e12))
   
   - Remove `build()`, `safeBuild()`, `setup()`, `driver`, and `dispose()` from the `Kubb` instance.
   - To upgrade, replace `build()` with `generate()`, and `safeBuild()` with `generate({ throwOnError: false })`. See the [v5 to v6 guide](https://kubb.dev/docs/6.x/migrate/from-v5#run-a-build-from-code).
@@ -275,8 +275,8 @@
   ```diff [generate.ts]
   - const { files } = await createKubb(config).build()
   + const { files } = await createKubb(config).generate()
-  ``` ([#5135](https://github.com/kubb-labs/kubb/pull/5135), [`06b408d`](https://github.com/kubb-labs/kubb/commit/06b408d6d9246b8d9939e7de3493d01f45914e12))
-- Follow a build with events, which are plain JSON, and stop it with `cancel()`. They replace most hooks.
+  ```
+- Follow a build with events, which are plain JSON, and stop it with `cancel()`. They replace most hooks. ([#5136](https://github.com/kubb-labs/kubb/pull/5136), [`83682f2`](https://github.com/kubb-labs/kubb/commit/83682f27a9789a8b493986d49f1b7e953cbbb549))
   
   - Add `events` and `cancel()` to `Kubb.generate(configs)`, and `createRun()` for a run of your own.
   - Remove every `kubb:*` hook except `kubb:file:processed`, `kubb:plugins:start`, and `kubb:plugins:done`.
@@ -287,8 +287,8 @@
   - kubb.hooks.hook('kubb:plugins:end', onDone)
   + kubb.hooks.hook('kubb:plugins:start', onStart)
   + kubb.hooks.hook('kubb:plugins:done', onDone)
-  ``` ([#5136](https://github.com/kubb-labs/kubb/pull/5136), [`83682f2`](https://github.com/kubb-labs/kubb/commit/83682f27a9789a8b493986d49f1b7e953cbbb549))
-- Remove `kubb-lock.json`. `kubb generate` generates, formats, and lints on every run.
+  ```
+- Remove `kubb-lock.json`. `kubb generate` generates, formats, and lints on every run. ([#5162](https://github.com/kubb-labs/kubb/pull/5162), [`4df086a`](https://github.com/kubb-labs/kubb/commit/4df086ab7a3d49654d25951e261814a5e7becedf))
   
   - Remove the `--check`, `--force`, and `--no-lockfile` flags, `Kubb.isUpToDate()`, and `createLockfile()`.
   - Build in memory with `--dry-run`, and leave the line counts out of the run summary.
@@ -298,8 +298,8 @@
   - - run: npx kubb generate --check
   + - run: npx kubb generate
   + - run: git add src/gen && git diff --cached --exit-code --stat
-  ``` ([#5162](https://github.com/kubb-labs/kubb/pull/5162), [`4df086a`](https://github.com/kubb-labs/kubb/commit/4df086ab7a3d49654d25951e261814a5e7becedf))
-- Return everything a plugin does from `setup`, with a new `finalize` part.
+  ```
+- Return everything a plugin does from `setup`, with a new `finalize` part. ([#5136](https://github.com/kubb-labs/kubb/pull/5136), [`83682f2`](https://github.com/kubb-labs/kubb/commit/83682f27a9789a8b493986d49f1b7e953cbbb549))
   
   - Add `finalize(files, ctx)`, which runs once after every plugin's templates and returns files to add, such as an index.
   - Remove `hooks`, `enforce`, `ctx.setOptions`, `ctx.injectFile`, and `isAggregation` in a `banner` or `footer` function.
@@ -308,13 +308,13 @@
   ```diff [plugin-example.ts]
   - setup(options, ctx) { ctx.setOptions(options); ctx.injectFile(file) }
   + setup: (options) => ({ options, files: [file] })
-  ``` ([#5136](https://github.com/kubb-labs/kubb/pull/5136), [`83682f2`](https://github.com/kubb-labs/kubb/commit/83682f27a9789a8b493986d49f1b7e953cbbb549))
+  ```
 
 ### unplugin-kubb
 
 #### Breaking Changes
 
-- Follow a build with events, which are plain JSON, and stop it with `cancel()`. They replace most hooks.
+- Follow a build with events, which are plain JSON, and stop it with `cancel()`. They replace most hooks. ([#5136](https://github.com/kubb-labs/kubb/pull/5136), [`83682f2`](https://github.com/kubb-labs/kubb/commit/83682f27a9789a8b493986d49f1b7e953cbbb549))
   
   - Add `events` and `cancel()` to `Kubb.generate(configs)`, and `createRun()` for a run of your own.
   - Remove every `kubb:*` hook except `kubb:file:processed`, `kubb:plugins:start`, and `kubb:plugins:done`.
@@ -325,7 +325,7 @@
   - kubb.hooks.hook('kubb:plugins:end', onDone)
   + kubb.hooks.hook('kubb:plugins:start', onStart)
   + kubb.hooks.hook('kubb:plugins:done', onDone)
-  ``` ([#5136](https://github.com/kubb-labs/kubb/pull/5136), [`83682f2`](https://github.com/kubb-labs/kubb/commit/83682f27a9789a8b493986d49f1b7e953cbbb549))
+  ```
 
 ### Contributors
 
@@ -339,7 +339,7 @@ Thanks to everyone who contributed to this release:
 
 #### Breaking Changes
 
-- Require Node.js 24.11 or later and ship every package as ESM only.
+- Require Node.js 24.11 or later and ship every package as ESM only. ([#5120](https://github.com/kubb-labs/kubb/pull/5120), [`4feb065`](https://github.com/kubb-labs/kubb/commit/4feb065f77ebd36696cf8d571610b161f84f66df))
   
   - Node.js 22, 23, and 25 no longer work.
   - The `.cjs` builds are gone. A CommonJS file can still `require('kubb')`, since Node.js 24 loads ESM with `require`.
@@ -348,8 +348,8 @@ Thanks to everyone who contributed to this release:
   ```diff [package.json]
   - "engines": { "node": ">=22.22" }
   + "engines": { "node": "^24.11.0 || >=26.0.0" }
-  ``` ([#5120](https://github.com/kubb-labs/kubb/pull/5120), [`4feb065`](https://github.com/kubb-labs/kubb/commit/4feb065f77ebd36696cf8d571610b161f84f66df))
-- Remove every API that Kubb v5 deprecated.
+  ```
+- Remove every API that Kubb v5 deprecated. ([#5120](https://github.com/kubb-labs/kubb/pull/5120), [`4feb065`](https://github.com/kubb-labs/kubb/commit/4feb065f77ebd36696cf8d571610b161f84f66df))
   
   - A plugin's `setup` returns its parts, and hooks and templates read the build from `ctx`.
   - `ImportNode`, `ExportNode`, and `SourceNode` keep only `names`, `space`, and `export`.
@@ -358,13 +358,13 @@ Thanks to everyone who contributed to this release:
   ```diff [plugin-example.ts]
   - setup() { this.addTemplate(template) }
   + setup: (options) => ({ options, templates: [template] })
-  ``` ([#5120](https://github.com/kubb-labs/kubb/pull/5120), [`4feb065`](https://github.com/kubb-labs/kubb/commit/4feb065f77ebd36696cf8d571610b161f84f66df))
+  ```
 
 ### @kubb/ast
 
 #### Breaking Changes
 
-- Require Node.js 24.11 or later and ship every package as ESM only.
+- Require Node.js 24.11 or later and ship every package as ESM only. ([#5120](https://github.com/kubb-labs/kubb/pull/5120), [`4feb065`](https://github.com/kubb-labs/kubb/commit/4feb065f77ebd36696cf8d571610b161f84f66df))
   
   - Node.js 22, 23, and 25 no longer work.
   - The `.cjs` builds are gone. A CommonJS file can still `require('kubb')`, since Node.js 24 loads ESM with `require`.
@@ -373,8 +373,8 @@ Thanks to everyone who contributed to this release:
   ```diff [package.json]
   - "engines": { "node": ">=22.22" }
   + "engines": { "node": "^24.11.0 || >=26.0.0" }
-  ``` ([#5120](https://github.com/kubb-labs/kubb/pull/5120), [`4feb065`](https://github.com/kubb-labs/kubb/commit/4feb065f77ebd36696cf8d571610b161f84f66df))
-- Remove every API that Kubb v5 deprecated.
+  ```
+- Remove every API that Kubb v5 deprecated. ([#5120](https://github.com/kubb-labs/kubb/pull/5120), [`4feb065`](https://github.com/kubb-labs/kubb/commit/4feb065f77ebd36696cf8d571610b161f84f66df))
   
   - A plugin's `setup` returns its parts, and hooks and templates read the build from `ctx`.
   - `ImportNode`, `ExportNode`, and `SourceNode` keep only `names`, `space`, and `export`.
@@ -383,13 +383,13 @@ Thanks to everyone who contributed to this release:
   ```diff [plugin-example.ts]
   - setup() { this.addTemplate(template) }
   + setup: (options) => ({ options, templates: [template] })
-  ``` ([#5120](https://github.com/kubb-labs/kubb/pull/5120), [`4feb065`](https://github.com/kubb-labs/kubb/commit/4feb065f77ebd36696cf8d571610b161f84f66df))
+  ```
 
 ### @kubb/build
 
 #### Breaking Changes
 
-- Require Node.js 24.11 or later and ship every package as ESM only.
+- Require Node.js 24.11 or later and ship every package as ESM only. ([#5120](https://github.com/kubb-labs/kubb/pull/5120), [`4feb065`](https://github.com/kubb-labs/kubb/commit/4feb065f77ebd36696cf8d571610b161f84f66df))
   
   - Node.js 22, 23, and 25 no longer work.
   - The `.cjs` builds are gone. A CommonJS file can still `require('kubb')`, since Node.js 24 loads ESM with `require`.
@@ -398,13 +398,13 @@ Thanks to everyone who contributed to this release:
   ```diff [package.json]
   - "engines": { "node": ">=22.22" }
   + "engines": { "node": "^24.11.0 || >=26.0.0" }
-  ``` ([#5120](https://github.com/kubb-labs/kubb/pull/5120), [`4feb065`](https://github.com/kubb-labs/kubb/commit/4feb065f77ebd36696cf8d571610b161f84f66df))
+  ```
 
 ### @kubb/cli
 
 #### Breaking Changes
 
-- Require Node.js 24.11 or later and ship every package as ESM only.
+- Require Node.js 24.11 or later and ship every package as ESM only. ([#5120](https://github.com/kubb-labs/kubb/pull/5120), [`4feb065`](https://github.com/kubb-labs/kubb/commit/4feb065f77ebd36696cf8d571610b161f84f66df))
   
   - Node.js 22, 23, and 25 no longer work.
   - The `.cjs` builds are gone. A CommonJS file can still `require('kubb')`, since Node.js 24 loads ESM with `require`.
@@ -413,13 +413,13 @@ Thanks to everyone who contributed to this release:
   ```diff [package.json]
   - "engines": { "node": ">=22.22" }
   + "engines": { "node": "^24.11.0 || >=26.0.0" }
-  ``` ([#5120](https://github.com/kubb-labs/kubb/pull/5120), [`4feb065`](https://github.com/kubb-labs/kubb/commit/4feb065f77ebd36696cf8d571610b161f84f66df))
+  ```
 
 ### @kubb/core
 
 #### Breaking Changes
 
-- Require Node.js 24.11 or later and ship every package as ESM only.
+- Require Node.js 24.11 or later and ship every package as ESM only. ([#5120](https://github.com/kubb-labs/kubb/pull/5120), [`4feb065`](https://github.com/kubb-labs/kubb/commit/4feb065f77ebd36696cf8d571610b161f84f66df))
   
   - Node.js 22, 23, and 25 no longer work.
   - The `.cjs` builds are gone. A CommonJS file can still `require('kubb')`, since Node.js 24 loads ESM with `require`.
@@ -428,8 +428,8 @@ Thanks to everyone who contributed to this release:
   ```diff [package.json]
   - "engines": { "node": ">=22.22" }
   + "engines": { "node": "^24.11.0 || >=26.0.0" }
-  ``` ([#5120](https://github.com/kubb-labs/kubb/pull/5120), [`4feb065`](https://github.com/kubb-labs/kubb/commit/4feb065f77ebd36696cf8d571610b161f84f66df))
-- Remove every API that Kubb v5 deprecated.
+  ```
+- Remove every API that Kubb v5 deprecated. ([#5120](https://github.com/kubb-labs/kubb/pull/5120), [`4feb065`](https://github.com/kubb-labs/kubb/commit/4feb065f77ebd36696cf8d571610b161f84f66df))
   
   - A plugin's `setup` returns its parts, and hooks and templates read the build from `ctx`.
   - `ImportNode`, `ExportNode`, and `SourceNode` keep only `names`, `space`, and `export`.
@@ -438,13 +438,13 @@ Thanks to everyone who contributed to this release:
   ```diff [plugin-example.ts]
   - setup() { this.addTemplate(template) }
   + setup: (options) => ({ options, templates: [template] })
-  ``` ([#5120](https://github.com/kubb-labs/kubb/pull/5120), [`4feb065`](https://github.com/kubb-labs/kubb/commit/4feb065f77ebd36696cf8d571610b161f84f66df))
+  ```
 
 ### @kubb/kit
 
 #### Breaking Changes
 
-- Require Node.js 24.11 or later and ship every package as ESM only.
+- Require Node.js 24.11 or later and ship every package as ESM only. ([#5120](https://github.com/kubb-labs/kubb/pull/5120), [`4feb065`](https://github.com/kubb-labs/kubb/commit/4feb065f77ebd36696cf8d571610b161f84f66df))
   
   - Node.js 22, 23, and 25 no longer work.
   - The `.cjs` builds are gone. A CommonJS file can still `require('kubb')`, since Node.js 24 loads ESM with `require`.
@@ -453,8 +453,8 @@ Thanks to everyone who contributed to this release:
   ```diff [package.json]
   - "engines": { "node": ">=22.22" }
   + "engines": { "node": "^24.11.0 || >=26.0.0" }
-  ``` ([#5120](https://github.com/kubb-labs/kubb/pull/5120), [`4feb065`](https://github.com/kubb-labs/kubb/commit/4feb065f77ebd36696cf8d571610b161f84f66df))
-- Remove every API that Kubb v5 deprecated.
+  ```
+- Remove every API that Kubb v5 deprecated. ([#5120](https://github.com/kubb-labs/kubb/pull/5120), [`4feb065`](https://github.com/kubb-labs/kubb/commit/4feb065f77ebd36696cf8d571610b161f84f66df))
   
   - A plugin's `setup` returns its parts, and hooks and templates read the build from `ctx`.
   - `ImportNode`, `ExportNode`, and `SourceNode` keep only `names`, `space`, and `export`.
@@ -463,13 +463,13 @@ Thanks to everyone who contributed to this release:
   ```diff [plugin-example.ts]
   - setup() { this.addTemplate(template) }
   + setup: (options) => ({ options, templates: [template] })
-  ``` ([#5120](https://github.com/kubb-labs/kubb/pull/5120), [`4feb065`](https://github.com/kubb-labs/kubb/commit/4feb065f77ebd36696cf8d571610b161f84f66df))
+  ```
 
 ### @kubb/plugin-barrel
 
 #### Breaking Changes
 
-- Require Node.js 24.11 or later and ship every package as ESM only.
+- Require Node.js 24.11 or later and ship every package as ESM only. ([#5120](https://github.com/kubb-labs/kubb/pull/5120), [`4feb065`](https://github.com/kubb-labs/kubb/commit/4feb065f77ebd36696cf8d571610b161f84f66df))
   
   - Node.js 22, 23, and 25 no longer work.
   - The `.cjs` builds are gone. A CommonJS file can still `require('kubb')`, since Node.js 24 loads ESM with `require`.
@@ -478,13 +478,13 @@ Thanks to everyone who contributed to this release:
   ```diff [package.json]
   - "engines": { "node": ">=22.22" }
   + "engines": { "node": "^24.11.0 || >=26.0.0" }
-  ``` ([#5120](https://github.com/kubb-labs/kubb/pull/5120), [`4feb065`](https://github.com/kubb-labs/kubb/commit/4feb065f77ebd36696cf8d571610b161f84f66df))
+  ```
 
 ### @kubb/renderer-jsx
 
 #### Breaking Changes
 
-- Require Node.js 24.11 or later and ship every package as ESM only.
+- Require Node.js 24.11 or later and ship every package as ESM only. ([#5120](https://github.com/kubb-labs/kubb/pull/5120), [`4feb065`](https://github.com/kubb-labs/kubb/commit/4feb065f77ebd36696cf8d571610b161f84f66df))
   
   - Node.js 22, 23, and 25 no longer work.
   - The `.cjs` builds are gone. A CommonJS file can still `require('kubb')`, since Node.js 24 loads ESM with `require`.
@@ -493,8 +493,8 @@ Thanks to everyone who contributed to this release:
   ```diff [package.json]
   - "engines": { "node": ">=22.22" }
   + "engines": { "node": "^24.11.0 || >=26.0.0" }
-  ``` ([#5120](https://github.com/kubb-labs/kubb/pull/5120), [`4feb065`](https://github.com/kubb-labs/kubb/commit/4feb065f77ebd36696cf8d571610b161f84f66df))
-- Remove every API that Kubb v5 deprecated.
+  ```
+- Remove every API that Kubb v5 deprecated. ([#5120](https://github.com/kubb-labs/kubb/pull/5120), [`4feb065`](https://github.com/kubb-labs/kubb/commit/4feb065f77ebd36696cf8d571610b161f84f66df))
   
   - A plugin's `setup` returns its parts, and hooks and templates read the build from `ctx`.
   - `ImportNode`, `ExportNode`, and `SourceNode` keep only `names`, `space`, and `export`.
@@ -503,13 +503,13 @@ Thanks to everyone who contributed to this release:
   ```diff [plugin-example.ts]
   - setup() { this.addTemplate(template) }
   + setup: (options) => ({ options, templates: [template] })
-  ``` ([#5120](https://github.com/kubb-labs/kubb/pull/5120), [`4feb065`](https://github.com/kubb-labs/kubb/commit/4feb065f77ebd36696cf8d571610b161f84f66df))
+  ```
 
 ### @kubb/sandbox
 
 #### Breaking Changes
 
-- Require Node.js 24.11 or later and ship every package as ESM only.
+- Require Node.js 24.11 or later and ship every package as ESM only. ([#5120](https://github.com/kubb-labs/kubb/pull/5120), [`4feb065`](https://github.com/kubb-labs/kubb/commit/4feb065f77ebd36696cf8d571610b161f84f66df))
   
   - Node.js 22, 23, and 25 no longer work.
   - The `.cjs` builds are gone. A CommonJS file can still `require('kubb')`, since Node.js 24 loads ESM with `require`.
@@ -518,13 +518,13 @@ Thanks to everyone who contributed to this release:
   ```diff [package.json]
   - "engines": { "node": ">=22.22" }
   + "engines": { "node": "^24.11.0 || >=26.0.0" }
-  ``` ([#5120](https://github.com/kubb-labs/kubb/pull/5120), [`4feb065`](https://github.com/kubb-labs/kubb/commit/4feb065f77ebd36696cf8d571610b161f84f66df))
+  ```
 
 ### @kubb/schema-json
 
 #### Breaking Changes
 
-- Require Node.js 24.11 or later and ship every package as ESM only.
+- Require Node.js 24.11 or later and ship every package as ESM only. ([#5120](https://github.com/kubb-labs/kubb/pull/5120), [`4feb065`](https://github.com/kubb-labs/kubb/commit/4feb065f77ebd36696cf8d571610b161f84f66df))
   
   - Node.js 22, 23, and 25 no longer work.
   - The `.cjs` builds are gone. A CommonJS file can still `require('kubb')`, since Node.js 24 loads ESM with `require`.
@@ -533,13 +533,13 @@ Thanks to everyone who contributed to this release:
   ```diff [package.json]
   - "engines": { "node": ">=22.22" }
   + "engines": { "node": "^24.11.0 || >=26.0.0" }
-  ``` ([#5120](https://github.com/kubb-labs/kubb/pull/5120), [`4feb065`](https://github.com/kubb-labs/kubb/commit/4feb065f77ebd36696cf8d571610b161f84f66df))
+  ```
 
 ### @kubb/studio
 
 #### Breaking Changes
 
-- Require Node.js 24.11 or later and ship every package as ESM only.
+- Require Node.js 24.11 or later and ship every package as ESM only. ([#5120](https://github.com/kubb-labs/kubb/pull/5120), [`4feb065`](https://github.com/kubb-labs/kubb/commit/4feb065f77ebd36696cf8d571610b161f84f66df))
   
   - Node.js 22, 23, and 25 no longer work.
   - The `.cjs` builds are gone. A CommonJS file can still `require('kubb')`, since Node.js 24 loads ESM with `require`.
@@ -548,13 +548,13 @@ Thanks to everyone who contributed to this release:
   ```diff [package.json]
   - "engines": { "node": ">=22.22" }
   + "engines": { "node": "^24.11.0 || >=26.0.0" }
-  ``` ([#5120](https://github.com/kubb-labs/kubb/pull/5120), [`4feb065`](https://github.com/kubb-labs/kubb/commit/4feb065f77ebd36696cf8d571610b161f84f66df))
+  ```
 
 ### kubb
 
 #### Breaking Changes
 
-- Require Node.js 24.11 or later and ship every package as ESM only.
+- Require Node.js 24.11 or later and ship every package as ESM only. ([#5120](https://github.com/kubb-labs/kubb/pull/5120), [`4feb065`](https://github.com/kubb-labs/kubb/commit/4feb065f77ebd36696cf8d571610b161f84f66df))
   
   - Node.js 22, 23, and 25 no longer work.
   - The `.cjs` builds are gone. A CommonJS file can still `require('kubb')`, since Node.js 24 loads ESM with `require`.
@@ -563,8 +563,8 @@ Thanks to everyone who contributed to this release:
   ```diff [package.json]
   - "engines": { "node": ">=22.22" }
   + "engines": { "node": "^24.11.0 || >=26.0.0" }
-  ``` ([#5120](https://github.com/kubb-labs/kubb/pull/5120), [`4feb065`](https://github.com/kubb-labs/kubb/commit/4feb065f77ebd36696cf8d571610b161f84f66df))
-- Remove every API that Kubb v5 deprecated.
+  ```
+- Remove every API that Kubb v5 deprecated. ([#5120](https://github.com/kubb-labs/kubb/pull/5120), [`4feb065`](https://github.com/kubb-labs/kubb/commit/4feb065f77ebd36696cf8d571610b161f84f66df))
   
   - A plugin's `setup` returns its parts, and hooks and templates read the build from `ctx`.
   - `ImportNode`, `ExportNode`, and `SourceNode` keep only `names`, `space`, and `export`.
@@ -573,13 +573,13 @@ Thanks to everyone who contributed to this release:
   ```diff [plugin-example.ts]
   - setup() { this.addTemplate(template) }
   + setup: (options) => ({ options, templates: [template] })
-  ``` ([#5120](https://github.com/kubb-labs/kubb/pull/5120), [`4feb065`](https://github.com/kubb-labs/kubb/commit/4feb065f77ebd36696cf8d571610b161f84f66df))
+  ```
 
 ### unplugin-kubb
 
 #### Breaking Changes
 
-- Require Node.js 24.11 or later and ship every package as ESM only.
+- Require Node.js 24.11 or later and ship every package as ESM only. ([#5120](https://github.com/kubb-labs/kubb/pull/5120), [`4feb065`](https://github.com/kubb-labs/kubb/commit/4feb065f77ebd36696cf8d571610b161f84f66df))
   
   - Node.js 22, 23, and 25 no longer work.
   - The `.cjs` builds are gone. A CommonJS file can still `require('kubb')`, since Node.js 24 loads ESM with `require`.
@@ -588,8 +588,8 @@ Thanks to everyone who contributed to this release:
   ```diff [package.json]
   - "engines": { "node": ">=22.22" }
   + "engines": { "node": "^24.11.0 || >=26.0.0" }
-  ``` ([#5120](https://github.com/kubb-labs/kubb/pull/5120), [`4feb065`](https://github.com/kubb-labs/kubb/commit/4feb065f77ebd36696cf8d571610b161f84f66df))
-- Remove every API that Kubb v5 deprecated.
+  ```
+- Remove every API that Kubb v5 deprecated. ([#5120](https://github.com/kubb-labs/kubb/pull/5120), [`4feb065`](https://github.com/kubb-labs/kubb/commit/4feb065f77ebd36696cf8d571610b161f84f66df))
   
   - A plugin's `setup` returns its parts, and hooks and templates read the build from `ctx`.
   - `ImportNode`, `ExportNode`, and `SourceNode` keep only `names`, `space`, and `export`.
@@ -598,7 +598,7 @@ Thanks to everyone who contributed to this release:
   ```diff [plugin-example.ts]
   - setup() { this.addTemplate(template) }
   + setup: (options) => ({ options, templates: [template] })
-  ``` ([#5120](https://github.com/kubb-labs/kubb/pull/5120), [`4feb065`](https://github.com/kubb-labs/kubb/commit/4feb065f77ebd36696cf8d571610b161f84f66df))
+  ```
 
 ### Contributors
 
@@ -612,7 +612,7 @@ Thanks to everyone who contributed to this release:
 
 #### Bug Fixes
 
-- Print TypeScript and TSX in `@kubb/core`, so a config no longer needs `parsers`.
+- Print TypeScript and TSX in `@kubb/core`, so a config no longer needs `parsers`. ([#5125](https://github.com/kubb-labs/kubb/pull/5125), [`ae2081d`](https://github.com/kubb-labs/kubb/commit/ae2081d47692913aa1f47ff20f396de0cf30a728))
   
   - Deprecate `parsers` and `@kubb/parser-ts`. A config that sets them still builds, with a `KUBB_DEPRECATED` warning.
   - Move the `extension` option of `parserTs` to `output.extension`.
@@ -621,13 +621,13 @@ Thanks to everyone who contributed to this release:
   - parsers: [parserTs({ extension: { '.ts': '.js' } })],
   - output: { path: './src/gen' },
   + output: { path: './src/gen', extension: { '.ts': '.js' } },
-  ``` ([#5125](https://github.com/kubb-labs/kubb/pull/5125), [`ae2081d`](https://github.com/kubb-labs/kubb/commit/ae2081d47692913aa1f47ff20f396de0cf30a728))
+  ```
 
 ### @kubb/cli
 
 #### Bug Fixes
 
-- Print TypeScript and TSX in `@kubb/core`, so a config no longer needs `parsers`.
+- Print TypeScript and TSX in `@kubb/core`, so a config no longer needs `parsers`. ([#5125](https://github.com/kubb-labs/kubb/pull/5125), [`ae2081d`](https://github.com/kubb-labs/kubb/commit/ae2081d47692913aa1f47ff20f396de0cf30a728))
   
   - Deprecate `parsers` and `@kubb/parser-ts`. A config that sets them still builds, with a `KUBB_DEPRECATED` warning.
   - Move the `extension` option of `parserTs` to `output.extension`.
@@ -636,13 +636,13 @@ Thanks to everyone who contributed to this release:
   - parsers: [parserTs({ extension: { '.ts': '.js' } })],
   - output: { path: './src/gen' },
   + output: { path: './src/gen', extension: { '.ts': '.js' } },
-  ``` ([#5125](https://github.com/kubb-labs/kubb/pull/5125), [`ae2081d`](https://github.com/kubb-labs/kubb/commit/ae2081d47692913aa1f47ff20f396de0cf30a728))
+  ```
 
 ### @kubb/core
 
 #### Bug Fixes
 
-- Print TypeScript and TSX in `@kubb/core`, so a config no longer needs `parsers`.
+- Print TypeScript and TSX in `@kubb/core`, so a config no longer needs `parsers`. ([#5125](https://github.com/kubb-labs/kubb/pull/5125), [`ae2081d`](https://github.com/kubb-labs/kubb/commit/ae2081d47692913aa1f47ff20f396de0cf30a728))
   
   - Deprecate `parsers` and `@kubb/parser-ts`. A config that sets them still builds, with a `KUBB_DEPRECATED` warning.
   - Move the `extension` option of `parserTs` to `output.extension`.
@@ -651,13 +651,13 @@ Thanks to everyone who contributed to this release:
   - parsers: [parserTs({ extension: { '.ts': '.js' } })],
   - output: { path: './src/gen' },
   + output: { path: './src/gen', extension: { '.ts': '.js' } },
-  ``` ([#5125](https://github.com/kubb-labs/kubb/pull/5125), [`ae2081d`](https://github.com/kubb-labs/kubb/commit/ae2081d47692913aa1f47ff20f396de0cf30a728))
+  ```
 
 ### @kubb/kit
 
 #### Bug Fixes
 
-- Print TypeScript and TSX in `@kubb/core`, so a config no longer needs `parsers`.
+- Print TypeScript and TSX in `@kubb/core`, so a config no longer needs `parsers`. ([#5125](https://github.com/kubb-labs/kubb/pull/5125), [`ae2081d`](https://github.com/kubb-labs/kubb/commit/ae2081d47692913aa1f47ff20f396de0cf30a728))
   
   - Deprecate `parsers` and `@kubb/parser-ts`. A config that sets them still builds, with a `KUBB_DEPRECATED` warning.
   - Move the `extension` option of `parserTs` to `output.extension`.
@@ -666,13 +666,13 @@ Thanks to everyone who contributed to this release:
   - parsers: [parserTs({ extension: { '.ts': '.js' } })],
   - output: { path: './src/gen' },
   + output: { path: './src/gen', extension: { '.ts': '.js' } },
-  ``` ([#5125](https://github.com/kubb-labs/kubb/pull/5125), [`ae2081d`](https://github.com/kubb-labs/kubb/commit/ae2081d47692913aa1f47ff20f396de0cf30a728))
+  ```
 
 ### @kubb/studio
 
 #### Bug Fixes
 
-- Print TypeScript and TSX in `@kubb/core`, so a config no longer needs `parsers`.
+- Print TypeScript and TSX in `@kubb/core`, so a config no longer needs `parsers`. ([#5125](https://github.com/kubb-labs/kubb/pull/5125), [`ae2081d`](https://github.com/kubb-labs/kubb/commit/ae2081d47692913aa1f47ff20f396de0cf30a728))
   
   - Deprecate `parsers` and `@kubb/parser-ts`. A config that sets them still builds, with a `KUBB_DEPRECATED` warning.
   - Move the `extension` option of `parserTs` to `output.extension`.
@@ -681,13 +681,13 @@ Thanks to everyone who contributed to this release:
   - parsers: [parserTs({ extension: { '.ts': '.js' } })],
   - output: { path: './src/gen' },
   + output: { path: './src/gen', extension: { '.ts': '.js' } },
-  ``` ([#5125](https://github.com/kubb-labs/kubb/pull/5125), [`ae2081d`](https://github.com/kubb-labs/kubb/commit/ae2081d47692913aa1f47ff20f396de0cf30a728))
+  ```
 
 ### kubb
 
 #### Bug Fixes
 
-- Print TypeScript and TSX in `@kubb/core`, so a config no longer needs `parsers`.
+- Print TypeScript and TSX in `@kubb/core`, so a config no longer needs `parsers`. ([#5125](https://github.com/kubb-labs/kubb/pull/5125), [`ae2081d`](https://github.com/kubb-labs/kubb/commit/ae2081d47692913aa1f47ff20f396de0cf30a728))
   
   - Deprecate `parsers` and `@kubb/parser-ts`. A config that sets them still builds, with a `KUBB_DEPRECATED` warning.
   - Move the `extension` option of `parserTs` to `output.extension`.
@@ -696,13 +696,13 @@ Thanks to everyone who contributed to this release:
   - parsers: [parserTs({ extension: { '.ts': '.js' } })],
   - output: { path: './src/gen' },
   + output: { path: './src/gen', extension: { '.ts': '.js' } },
-  ``` ([#5125](https://github.com/kubb-labs/kubb/pull/5125), [`ae2081d`](https://github.com/kubb-labs/kubb/commit/ae2081d47692913aa1f47ff20f396de0cf30a728))
+  ```
 
 ### unplugin-kubb
 
 #### Bug Fixes
 
-- Print TypeScript and TSX in `@kubb/core`, so a config no longer needs `parsers`.
+- Print TypeScript and TSX in `@kubb/core`, so a config no longer needs `parsers`. ([#5125](https://github.com/kubb-labs/kubb/pull/5125), [`ae2081d`](https://github.com/kubb-labs/kubb/commit/ae2081d47692913aa1f47ff20f396de0cf30a728))
   
   - Deprecate `parsers` and `@kubb/parser-ts`. A config that sets them still builds, with a `KUBB_DEPRECATED` warning.
   - Move the `extension` option of `parserTs` to `output.extension`.
@@ -711,7 +711,7 @@ Thanks to everyone who contributed to this release:
   - parsers: [parserTs({ extension: { '.ts': '.js' } })],
   - output: { path: './src/gen' },
   + output: { path: './src/gen', extension: { '.ts': '.js' } },
-  ``` ([#5125](https://github.com/kubb-labs/kubb/pull/5125), [`ae2081d`](https://github.com/kubb-labs/kubb/commit/ae2081d47692913aa1f47ff20f396de0cf30a728))
+  ```
 
 ### Contributors
 
@@ -731,7 +731,7 @@ Thanks to everyone who contributed to this release:
 
 #### Bug Fixes
 
-- Templates return JSX or files. Custom renderers are deprecated and work until v6.
+- Templates return JSX or files. Custom renderers are deprecated and work until v6. ([#5113](https://github.com/kubb-labs/kubb/pull/5113), [`4962b76`](https://github.com/kubb-labs/kubb/commit/4962b76929f1e3a6f78741019445fe3fb01cbfd7))
   
   - Add `renderJsx(element)`, which returns the files. It replaces `jsxRenderer`.
   - Deprecate `defineRenderer`, `createRenderer`, `Renderer`, `RendererFactory`, and `renderer` in `ctx.dispatch()`.
@@ -742,13 +742,13 @@ Thanks to everyone who contributed to this release:
   - await renderer.render(<File {...file} />)
   - const files = renderer.files
   + const files = renderJsx(<File {...file} />)
-  ``` ([#5113](https://github.com/kubb-labs/kubb/pull/5113), [`4962b76`](https://github.com/kubb-labs/kubb/commit/4962b76929f1e3a6f78741019445fe3fb01cbfd7))
+  ```
 
 ### @kubb/kit
 
 #### Bug Fixes
 
-- Templates return JSX or files. Custom renderers are deprecated and work until v6.
+- Templates return JSX or files. Custom renderers are deprecated and work until v6. ([#5113](https://github.com/kubb-labs/kubb/pull/5113), [`4962b76`](https://github.com/kubb-labs/kubb/commit/4962b76929f1e3a6f78741019445fe3fb01cbfd7))
   
   - Add `renderJsx(element)`, which returns the files. It replaces `jsxRenderer`.
   - Deprecate `defineRenderer`, `createRenderer`, `Renderer`, `RendererFactory`, and `renderer` in `ctx.dispatch()`.
@@ -759,7 +759,7 @@ Thanks to everyone who contributed to this release:
   - await renderer.render(<File {...file} />)
   - const files = renderer.files
   + const files = renderJsx(<File {...file} />)
-  ``` ([#5113](https://github.com/kubb-labs/kubb/pull/5113), [`4962b76`](https://github.com/kubb-labs/kubb/commit/4962b76929f1e3a6f78741019445fe3fb01cbfd7))
+  ```
 - Stop the `KUBB_DEPRECATED` warning for a plugin that uses an API Kubb v6 removes.
   
   - If it stays, a plugin still uses an older `@kubb/kit`. Update `kubb` and `@kubb/*` together, such as with `pnpm update kubb "@kubb/*"`. ([#5115](https://github.com/kubb-labs/kubb/pull/5115), [`c076d7d`](https://github.com/kubb-labs/kubb/commit/c076d7df332491b531b303a3bab4c33c92096b06))
@@ -769,7 +769,7 @@ Thanks to everyone who contributed to this release:
 
 #### Bug Fixes
 
-- Templates return JSX or files. Custom renderers are deprecated and work until v6.
+- Templates return JSX or files. Custom renderers are deprecated and work until v6. ([#5113](https://github.com/kubb-labs/kubb/pull/5113), [`4962b76`](https://github.com/kubb-labs/kubb/commit/4962b76929f1e3a6f78741019445fe3fb01cbfd7))
   
   - Add `renderJsx(element)`, which returns the files. It replaces `jsxRenderer`.
   - Deprecate `defineRenderer`, `createRenderer`, `Renderer`, `RendererFactory`, and `renderer` in `ctx.dispatch()`.
@@ -780,7 +780,7 @@ Thanks to everyone who contributed to this release:
   - await renderer.render(<File {...file} />)
   - const files = renderer.files
   + const files = renderJsx(<File {...file} />)
-  ``` ([#5113](https://github.com/kubb-labs/kubb/pull/5113), [`4962b76`](https://github.com/kubb-labs/kubb/commit/4962b76929f1e3a6f78741019445fe3fb01cbfd7))
+  ```
 
 ### Contributors
 
@@ -794,7 +794,7 @@ Thanks to everyone who contributed to this release:
 
 #### Features
 
-- Define a parser with its members directly on the definition, like a plugin.
+- Define a parser with its members directly on the definition, like a plugin. ([#5077](https://github.com/kubb-labs/kubb/pull/5077), [`59baf6c`](https://github.com/kubb-labs/kubb/commit/59baf6cab35f03e84bf1d193a866935a1b40995d))
   
   - Move what `build` returned to the definition.
   - Fail with `KUBB_INVALID_PLUGIN_OPTIONS` when a config lists an adapter or parser without calling it.
@@ -803,11 +803,11 @@ Thanks to everyone who contributed to this release:
   ```diff
   - extNames: ['.txt'],
   + match: (file) => file.extname === '.txt',
-  ``` ([#5077](https://github.com/kubb-labs/kubb/pull/5077), [`59baf6c`](https://github.com/kubb-labs/kubb/commit/59baf6cab35f03e84bf1d193a866935a1b40995d))
+  ```
 
 #### Bug Fixes
 
-- Return one object from `setup` with `kubb/kit`: `{ options }`, and for a plugin also its resolver, macros, printer and templates.
+- Return one object from `setup` with `kubb/kit`: `{ options }`, and for a plugin also its resolver, macros, printer and templates. ([#5091](https://github.com/kubb-labs/kubb/pull/5091), [`52bc4e0`](https://github.com/kubb-labs/kubb/commit/52bc4e0a0c3e39261d76ab6712388b6da793b063))
   
   - Warn once per plugin that still uses `addTemplate`, `setResolver` or another setup function. They work until v6.
   - Keep the user's options when `setup` returns nothing.
@@ -818,21 +818,21 @@ Thanks to everyone who contributed to this release:
   - addTemplate(template)
   - return { prefix }
   + return { options: { prefix }, resolver, templates: [template] }
-  ``` ([#5091](https://github.com/kubb-labs/kubb/pull/5091), [`52bc4e0`](https://github.com/kubb-labs/kubb/commit/52bc4e0a0c3e39261d76ab6712388b6da793b063))
-- Keep `oneOf` and `anyOf` next to `allOf`.
+  ```
+- Keep `oneOf` and `anyOf` next to `allOf`. ([#5087](https://github.com/kubb-labs/kubb/pull/5087), [`6e5e321`](https://github.com/kubb-labs/kubb/commit/6e5e3214121f27fa3e8e0825dc84655261c2c0e5))
   
   ```diff
     { allOf: [Pet], oneOf: [Cat, Dog] }
   - Pet
   + Pet & (Cat | Dog)
-  ``` ([#5087](https://github.com/kubb-labs/kubb/pull/5087), [`6e5e321`](https://github.com/kubb-labs/kubb/commit/6e5e3214121f27fa3e8e0825dc84655261c2c0e5))
+  ```
 - Place a component with a numeric name, such as `404`, after the schemas it refers to. ([#5082](https://github.com/kubb-labs/kubb/pull/5082), [`06f8253`](https://github.com/kubb-labs/kubb/commit/06f8253831bf48dbe8f48fbb0be21855a4f97f21))
-- Read the discriminator values of a member when two of its `oneOf` alternatives share a nested schema.
+- Read the discriminator values of a member when two of its `oneOf` alternatives share a nested schema. ([#5095](https://github.com/kubb-labs/kubb/pull/5095), [`3fe3993`](https://github.com/kubb-labs/kubb/commit/3fe39931da34c8207cdba34814e8ddd958e675eb))
   
   ```diff
   - Nested & { petType: 'cat' | 'dog' }
   + Nested
-  ``` ([#5095](https://github.com/kubb-labs/kubb/pull/5095), [`3fe3993`](https://github.com/kubb-labs/kubb/commit/3fe39931da34c8207cdba34814e8ddd958e675eb))
+  ```
 - Warnings on a `prefixItems` tuple item show their line in the spec. ([#5074](https://github.com/kubb-labs/kubb/pull/5074), [`cc0f061`](https://github.com/kubb-labs/kubb/commit/cc0f0615f153f5b03bfd57898290542976d5e527))
 - Reword the `KUBB_INVALID_DOCUMENT` error for an input without an `openapi` or `swagger` version. ([#5076](https://github.com/kubb-labs/kubb/pull/5076), [`0a6471a`](https://github.com/kubb-labs/kubb/commit/0a6471a43d803db0b4e740ed535ffb4c457f5d12))
 - Finish the check of `adapterOas({ validate: true })` before the plugins run. ([#5104](https://github.com/kubb-labs/kubb/pull/5104), [`aed1633`](https://github.com/kubb-labs/kubb/commit/aed163344fd1aa71c24bb531487ac899c7611242))
@@ -862,12 +862,12 @@ Thanks to everyone who contributed to this release:
 
 #### Features
 
-- Add `assertTree` and `snapshotTree` to `kubb/kit`, to test the tree of an adapter.
+- Add `assertTree` and `snapshotTree` to `kubb/kit`, to test the tree of an adapter. ([#5073](https://github.com/kubb-labs/kubb/pull/5073), [`38fac3c`](https://github.com/kubb-labs/kubb/commit/38fac3c7032e89f0b8e9a212d55932e33ff953d5))
   
   ```ts
   assertTree(node)
   expect(snapshotTree(node)).toMatchSnapshot()
-  ``` ([#5073](https://github.com/kubb-labs/kubb/pull/5073), [`38fac3c`](https://github.com/kubb-labs/kubb/commit/38fac3c7032e89f0b8e9a212d55932e33ff953d5))
+  ```
 - Add `defineStorage` and `definePrinter`, and `defineRenderer` in `@kubb/core`.
   
   - Deprecate `createStorage`, `createRenderer` and `createPrinter`, which work until v6. ([#5077](https://github.com/kubb-labs/kubb/pull/5077), [`59baf6c`](https://github.com/kubb-labs/kubb/commit/59baf6cab35f03e84bf1d193a866935a1b40995d))
@@ -876,7 +876,7 @@ Thanks to everyone who contributed to this release:
   - Replace `createAdapter` and `defineParser` with `defineExtension`.
   - Read `document` and `sources` from the result of `adapter.parse()`.
   - Deprecate the type `AdapterFactoryOptions`. Use `AdapterType`. ([#5104](https://github.com/kubb-labs/kubb/pull/5104), [`aed1633`](https://github.com/kubb-labs/kubb/commit/aed163344fd1aa71c24bb531487ac899c7611242))
-- Return one object from `setup` with `kubb/kit`: `{ options }`, and for a plugin also its resolver, macros, printer and templates.
+- Return one object from `setup` with `kubb/kit`: `{ options }`, and for a plugin also its resolver, macros, printer and templates. ([#5091](https://github.com/kubb-labs/kubb/pull/5091), [`52bc4e0`](https://github.com/kubb-labs/kubb/commit/52bc4e0a0c3e39261d76ab6712388b6da793b063))
   
   - Warn once per plugin that still uses `addTemplate`, `setResolver` or another setup function. They work until v6.
   - Keep the user's options when `setup` returns nothing.
@@ -887,13 +887,13 @@ Thanks to everyone who contributed to this release:
   - addTemplate(template)
   - return { prefix }
   + return { options: { prefix }, resolver, templates: [template] }
-  ``` ([#5091](https://github.com/kubb-labs/kubb/pull/5091), [`52bc4e0`](https://github.com/kubb-labs/kubb/commit/52bc4e0a0c3e39261d76ab6712388b6da793b063))
-- Read the source document in the `setup` of a plugin. It replaces the deprecated `adapter.document`.
+  ```
+- Read the source document in the `setup` of a plugin. It replaces the deprecated `adapter.document`. ([#5090](https://github.com/kubb-labs/kubb/pull/5090), [`48ae5e4`](https://github.com/kubb-labs/kubb/commit/48ae5e49e739dafab4d5d460bfa0dc57ab8045ab))
   
   ```ts
   setup(options, { document }) {}
-  ``` ([#5090](https://github.com/kubb-labs/kubb/pull/5090), [`48ae5e4`](https://github.com/kubb-labs/kubb/commit/48ae5e49e739dafab4d5d460bfa0dc57ab8045ab))
-- Define a parser with its members directly on the definition, like a plugin.
+  ```
+- Define a parser with its members directly on the definition, like a plugin. ([#5077](https://github.com/kubb-labs/kubb/pull/5077), [`59baf6c`](https://github.com/kubb-labs/kubb/commit/59baf6cab35f03e84bf1d193a866935a1b40995d))
   
   - Move what `build` returned to the definition.
   - Fail with `KUBB_INVALID_PLUGIN_OPTIONS` when a config lists an adapter or parser without calling it.
@@ -902,11 +902,11 @@ Thanks to everyone who contributed to this release:
   ```diff
   - extNames: ['.txt'],
   + match: (file) => file.extname === '.txt',
-  ``` ([#5077](https://github.com/kubb-labs/kubb/pull/5077), [`59baf6c`](https://github.com/kubb-labs/kubb/commit/59baf6cab35f03e84bf1d193a866935a1b40995d))
+  ```
 
 #### Bug Fixes
 
-- Read the build only through `ctx` in plugin code. `useKubb` and the functions like it work until v6.
+- Read the build only through `ctx` in plugin code. `useKubb` and the functions like it work until v6. ([#5106](https://github.com/kubb-labs/kubb/pull/5106), [`258ced4`](https://github.com/kubb-labs/kubb/commit/258ced41103a0392046637ba26b01e36c966727f))
   
   - Pass `ctx` to every hook, with `ctx.getResolver(name)`, and `ctx.from(source)` to the printer factory.
   - Pass a plugin's own resolver to `resolver` in `provides`.
@@ -915,7 +915,7 @@ Thanks to everyone who contributed to this release:
   ```diff
   - const resolver = useKubb().getResolver('plugin-ts')
   + const resolver = ctx.getResolver('plugin-ts')
-  ``` ([#5106](https://github.com/kubb-labs/kubb/pull/5106), [`258ced4`](https://github.com/kubb-labs/kubb/commit/258ced41103a0392046637ba26b01e36c966727f))
+  ```
 - Check every field of `kubb-extension.json` by the rules of its JSON Schema.
   
   - Skip a manifest with an empty `displayName`, an `icon` that is not an object, or a link without HTTPS.
@@ -930,12 +930,12 @@ Thanks to everyone who contributed to this release:
 - Write an adapter with only `match` and `parse`. Kubb reads, bundles and caches the spec.
   
   - Adapters are experimental and can change in a minor release. ([#5076](https://github.com/kubb-labs/kubb/pull/5076), [`0a6471a`](https://github.com/kubb-labs/kubb/commit/0a6471a43d803db0b4e740ed535ffb4c457f5d12))
-- Add `assertTree` and `snapshotTree` to `kubb/kit`, to test the tree of an adapter.
+- Add `assertTree` and `snapshotTree` to `kubb/kit`, to test the tree of an adapter. ([#5073](https://github.com/kubb-labs/kubb/pull/5073), [`38fac3c`](https://github.com/kubb-labs/kubb/commit/38fac3c7032e89f0b8e9a212d55932e33ff953d5))
   
   ```ts
   assertTree(node)
   expect(snapshotTree(node)).toMatchSnapshot()
-  ``` ([#5073](https://github.com/kubb-labs/kubb/pull/5073), [`38fac3c`](https://github.com/kubb-labs/kubb/commit/38fac3c7032e89f0b8e9a212d55932e33ff953d5))
+  ```
 - Add `defineStorage` and `definePrinter`, and `defineRenderer` in `@kubb/core`.
   
   - Deprecate `createStorage`, `createRenderer` and `createPrinter`, which work until v6. ([#5077](https://github.com/kubb-labs/kubb/pull/5077), [`59baf6c`](https://github.com/kubb-labs/kubb/commit/59baf6cab35f03e84bf1d193a866935a1b40995d))
@@ -944,7 +944,7 @@ Thanks to everyone who contributed to this release:
   - Replace `createAdapter` and `defineParser` with `defineExtension`.
   - Read `document` and `sources` from the result of `adapter.parse()`.
   - Deprecate the type `AdapterFactoryOptions`. Use `AdapterType`. ([#5104](https://github.com/kubb-labs/kubb/pull/5104), [`aed1633`](https://github.com/kubb-labs/kubb/commit/aed163344fd1aa71c24bb531487ac899c7611242))
-- Import a schema from the file an `override` writes it to, also in other plugins.
+- Import a schema from the file an `override` writes it to, also in other plugins. ([#5102](https://github.com/kubb-labs/kubb/pull/5102), [`58340eb`](https://github.com/kubb-labs/kubb/commit/58340eb4e9942014fbd387a5960e2aee0cc43a0b))
   
   - Add `ctx.from(plugin).options(node)`, which returns the options a plugin writes a schema or operation with.
   - `ctx.from()`, `ctx.file()` and `resolver.imports()` follow a moved schema without a change in your plugin.
@@ -953,8 +953,8 @@ Thanks to everyone who contributed to this release:
     // pluginZod({ override: [{ type: 'schemaName', pattern: '^Pet$', options: { output: { path: 'moved' } } }] })
   - import { petSchema } from './petSchema'
   + import { petSchema } from '../moved/petSchema'
-  ``` ([#5102](https://github.com/kubb-labs/kubb/pull/5102), [`58340eb`](https://github.com/kubb-labs/kubb/commit/58340eb4e9942014fbd387a5960e2aee0cc43a0b))
-- Import a schema in the printer handler that prints its name. `resolver.imports` works until v6.
+  ```
+- Import a schema in the printer handler that prints its name. `resolver.imports` works until v6. ([#5108](https://github.com/kubb-labs/kubb/pull/5108), [`4506e5b`](https://github.com/kubb-labs/kubb/commit/4506e5ba34b301733b271e3ec2a06376fb5724a8))
   
   - Keep the import from `ctx.from()` for a schema that the plugin's own `include` or `exclude` leaves out.
   - Write an import that a printer handler takes from `ctx.from()` as a relative path.
@@ -963,8 +963,8 @@ Thanks to everyone who contributed to this release:
   - const imports = ctx.resolver.imports({ node, root: ctx.root, output })
   + const { name, import: schemaImport } = this.options.from().resolver.name(schemaName)
   + if (schemaImport) this.import(schemaImport)
-  ``` ([#5108](https://github.com/kubb-labs/kubb/pull/5108), [`4506e5b`](https://github.com/kubb-labs/kubb/commit/4506e5ba34b301733b271e3ec2a06376fb5724a8))
-- Read the build only through `ctx` in plugin code. `useKubb` and the functions like it work until v6.
+  ```
+- Read the build only through `ctx` in plugin code. `useKubb` and the functions like it work until v6. ([#5106](https://github.com/kubb-labs/kubb/pull/5106), [`258ced4`](https://github.com/kubb-labs/kubb/commit/258ced41103a0392046637ba26b01e36c966727f))
   
   - Pass `ctx` to every hook, with `ctx.getResolver(name)`, and `ctx.from(source)` to the printer factory.
   - Pass a plugin's own resolver to `resolver` in `provides`.
@@ -973,8 +973,8 @@ Thanks to everyone who contributed to this release:
   ```diff
   - const resolver = useKubb().getResolver('plugin-ts')
   + const resolver = ctx.getResolver('plugin-ts')
-  ``` ([#5106](https://github.com/kubb-labs/kubb/pull/5106), [`258ced4`](https://github.com/kubb-labs/kubb/commit/258ced41103a0392046637ba26b01e36c966727f))
-- Return one object from `setup` with `kubb/kit`: `{ options }`, and for a plugin also its resolver, macros, printer and templates.
+  ```
+- Return one object from `setup` with `kubb/kit`: `{ options }`, and for a plugin also its resolver, macros, printer and templates. ([#5091](https://github.com/kubb-labs/kubb/pull/5091), [`52bc4e0`](https://github.com/kubb-labs/kubb/commit/52bc4e0a0c3e39261d76ab6712388b6da793b063))
   
   - Warn once per plugin that still uses `addTemplate`, `setResolver` or another setup function. They work until v6.
   - Keep the user's options when `setup` returns nothing.
@@ -985,8 +985,8 @@ Thanks to everyone who contributed to this release:
   - addTemplate(template)
   - return { prefix }
   + return { options: { prefix }, resolver, templates: [template] }
-  ``` ([#5091](https://github.com/kubb-labs/kubb/pull/5091), [`52bc4e0`](https://github.com/kubb-labs/kubb/commit/52bc4e0a0c3e39261d76ab6712388b6da793b063))
-- Define a parser with its members directly on the definition, like a plugin.
+  ```
+- Define a parser with its members directly on the definition, like a plugin. ([#5077](https://github.com/kubb-labs/kubb/pull/5077), [`59baf6c`](https://github.com/kubb-labs/kubb/commit/59baf6cab35f03e84bf1d193a866935a1b40995d))
   
   - Move what `build` returned to the definition.
   - Fail with `KUBB_INVALID_PLUGIN_OPTIONS` when a config lists an adapter or parser without calling it.
@@ -995,7 +995,7 @@ Thanks to everyone who contributed to this release:
   ```diff
   - extNames: ['.txt'],
   + match: (file) => file.extname === '.txt',
-  ``` ([#5077](https://github.com/kubb-labs/kubb/pull/5077), [`59baf6c`](https://github.com/kubb-labs/kubb/commit/59baf6cab35f03e84bf1d193a866935a1b40995d))
+  ```
 
 #### Bug Fixes
 
@@ -1005,7 +1005,7 @@ Thanks to everyone who contributed to this release:
 
 #### Features
 
-- Define a parser with its members directly on the definition, like a plugin.
+- Define a parser with its members directly on the definition, like a plugin. ([#5077](https://github.com/kubb-labs/kubb/pull/5077), [`59baf6c`](https://github.com/kubb-labs/kubb/commit/59baf6cab35f03e84bf1d193a866935a1b40995d))
   
   - Move what `build` returned to the definition.
   - Fail with `KUBB_INVALID_PLUGIN_OPTIONS` when a config lists an adapter or parser without calling it.
@@ -1014,11 +1014,11 @@ Thanks to everyone who contributed to this release:
   ```diff
   - extNames: ['.txt'],
   + match: (file) => file.extname === '.txt',
-  ``` ([#5077](https://github.com/kubb-labs/kubb/pull/5077), [`59baf6c`](https://github.com/kubb-labs/kubb/commit/59baf6cab35f03e84bf1d193a866935a1b40995d))
+  ```
 
 #### Bug Fixes
 
-- Return one object from `setup` with `kubb/kit`: `{ options }`, and for a plugin also its resolver, macros, printer and templates.
+- Return one object from `setup` with `kubb/kit`: `{ options }`, and for a plugin also its resolver, macros, printer and templates. ([#5091](https://github.com/kubb-labs/kubb/pull/5091), [`52bc4e0`](https://github.com/kubb-labs/kubb/commit/52bc4e0a0c3e39261d76ab6712388b6da793b063))
   
   - Warn once per plugin that still uses `addTemplate`, `setResolver` or another setup function. They work until v6.
   - Keep the user's options when `setup` returns nothing.
@@ -1029,13 +1029,13 @@ Thanks to everyone who contributed to this release:
   - addTemplate(template)
   - return { prefix }
   + return { options: { prefix }, resolver, templates: [template] }
-  ``` ([#5091](https://github.com/kubb-labs/kubb/pull/5091), [`52bc4e0`](https://github.com/kubb-labs/kubb/commit/52bc4e0a0c3e39261d76ab6712388b6da793b063))
+  ```
 
 ### @kubb/plugin-barrel
 
 #### Bug Fixes
 
-- Read the build only through `ctx` in plugin code. `useKubb` and the functions like it work until v6.
+- Read the build only through `ctx` in plugin code. `useKubb` and the functions like it work until v6. ([#5106](https://github.com/kubb-labs/kubb/pull/5106), [`258ced4`](https://github.com/kubb-labs/kubb/commit/258ced41103a0392046637ba26b01e36c966727f))
   
   - Pass `ctx` to every hook, with `ctx.getResolver(name)`, and `ctx.from(source)` to the printer factory.
   - Pass a plugin's own resolver to `resolver` in `provides`.
@@ -1044,7 +1044,7 @@ Thanks to everyone who contributed to this release:
   ```diff
   - const resolver = useKubb().getResolver('plugin-ts')
   + const resolver = ctx.getResolver('plugin-ts')
-  ``` ([#5106](https://github.com/kubb-labs/kubb/pull/5106), [`258ced4`](https://github.com/kubb-labs/kubb/commit/258ced41103a0392046637ba26b01e36c966727f))
+  ```
 
 ### @kubb/renderer-jsx
 
@@ -1058,7 +1058,7 @@ Thanks to everyone who contributed to this release:
 
 #### Bug Fixes
 
-- Import a schema in the printer handler that prints its name. `resolver.imports` works until v6.
+- Import a schema in the printer handler that prints its name. `resolver.imports` works until v6. ([#5108](https://github.com/kubb-labs/kubb/pull/5108), [`4506e5b`](https://github.com/kubb-labs/kubb/commit/4506e5ba34b301733b271e3ec2a06376fb5724a8))
   
   - Keep the import from `ctx.from()` for a schema that the plugin's own `include` or `exclude` leaves out.
   - Write an import that a printer handler takes from `ctx.from()` as a relative path.
@@ -1067,18 +1067,18 @@ Thanks to everyone who contributed to this release:
   - const imports = ctx.resolver.imports({ node, root: ctx.root, output })
   + const { name, import: schemaImport } = this.options.from().resolver.name(schemaName)
   + if (schemaImport) this.import(schemaImport)
-  ``` ([#5108](https://github.com/kubb-labs/kubb/pull/5108), [`4506e5b`](https://github.com/kubb-labs/kubb/commit/4506e5ba34b301733b271e3ec2a06376fb5724a8))
+  ```
 
 ### @kubb/schema-json
 
 #### Features
 
-- Add `@kubb/schema-json`, an experimental package that converts JSON Schema into Kubb schema nodes.
+- Add `@kubb/schema-json`, an experimental package that converts JSON Schema into Kubb schema nodes. ([#5088](https://github.com/kubb-labs/kubb/pull/5088), [`ed17063`](https://github.com/kubb-labs/kubb/commit/ed17063e8be95ff9c26fae986494e68587a4fdfc))
   
   ```ts
   const parser = createSchemaParser({ refs: createRefs({ document: schema }), definitions: schema.$defs })
   const pet = parser.parse({ schema, name: 'Pet' })
-  ``` ([#5088](https://github.com/kubb-labs/kubb/pull/5088), [`ed17063`](https://github.com/kubb-labs/kubb/commit/ed17063e8be95ff9c26fae986494e68587a4fdfc))
+  ```
 
 ### kubb
 
@@ -1330,16 +1330,16 @@ Thanks to everyone who contributed to this release:
 
 #### Bug Fixes
 
-- Make `kubb add` add only the ids you pass, and warn about a required plugin the config lacks instead of adding it.
+- Make `kubb add` add only the ids you pass, and warn about a required plugin the config lacks instead of adding it. ([#5010](https://github.com/kubb-labs/kubb/pull/5010), [`9c0756e`](https://github.com/kubb-labs/kubb/commit/9c0756e4c7f615b7405c00fab71feb21e8ea9e50))
   
   ```diff
   - kubb add plugin-zod             # also added plugin-ts
   + kubb add plugin-ts plugin-zod   # name both
-  ``` ([#5010](https://github.com/kubb-labs/kubb/pull/5010), [`9c0756e`](https://github.com/kubb-labs/kubb/commit/9c0756e4c7f615b7405c00fab71feb21e8ea9e50))
+  ```
 - Remove the `html` reporter. `--reporter` now takes `cli`, `json`, and `file`.
   
   - Remove `needsPluginFiles` from `createReporter` and `pluginFiles` from `GenerationResult`, which only the `html` reporter used. ([#5011](https://github.com/kubb-labs/kubb/pull/5011), [`c2218a7`](https://github.com/kubb-labs/kubb/commit/c2218a7ec6c6c63ac8a8b80f0719089ffd7e4cd2))
-- Remove reporters. Kubb prints a rich view in a terminal and plain text in CI and for AI agents.
+- Remove reporters. Kubb prints a rich view in a terminal and plain text in CI and for AI agents. ([#5012](https://github.com/kubb-labs/kubb/pull/5012), [`986a14c`](https://github.com/kubb-labs/kubb/commit/986a14c512afb3ffe52c5bba36739840c497e6fe))
   
   - Remove `--reporter` from `kubb generate` and `kubb validate`, with the JSON report and the `.kubb` log file.
   - Remove `createReporter`, `cliReporter`, `jsonReporter`, and the `Reporter` types from `@kubb/core`. `printSummary` prints one config's summary.
@@ -1350,22 +1350,22 @@ Thanks to everyone who contributed to this release:
       input: './openapi.yaml',
   -   reporters: [],
     })
-  ``` ([#5012](https://github.com/kubb-labs/kubb/pull/5012), [`986a14c`](https://github.com/kubb-labs/kubb/commit/986a14c512afb3ffe52c5bba36739840c497e6fe))
-- Remove the `kubb self-update` command. Update Kubb with your own package manager instead.
+  ```
+- Remove the `kubb self-update` command. Update Kubb with your own package manager instead. ([#5009](https://github.com/kubb-labs/kubb/pull/5009), [`498708c`](https://github.com/kubb-labs/kubb/commit/498708ca40ed3d32e9153116f740f673cdb68932))
   
   ```diff
   - Update available: v5.40.0 → v5.41.5. Run kubb self-update to update.
   + Update available: v5.40.0 → v5.41.5. Update the kubb package, then run kubb update.
-  ``` ([#5009](https://github.com/kubb-labs/kubb/pull/5009), [`498708c`](https://github.com/kubb-labs/kubb/commit/498708ca40ed3d32e9153116f740f673cdb68932))
+  ```
 - Name `kubb_start_runner` as the MCP tool that gives a new Kubb Studio pairing code, in the help for an expired code and in the diagnostic's fix. Kubb Studio folded `kubb_pair_runner` into it. ([#5013](https://github.com/kubb-labs/kubb/pull/5013), [`c347fff`](https://github.com/kubb-labs/kubb/commit/c347fffd4b252c0c3d754b0f1c68dd34ca7ca75d))
 - Update `@readme/openapi-parser` to 12, and other runtime dependencies to their latest minor and patch versions. ([#5014](https://github.com/kubb-labs/kubb/pull/5014), [`2e6b6be`](https://github.com/kubb-labs/kubb/commit/2e6b6be1ffbc82852d1e1e674a4317e0c26eb6e4))
 - Make `kubb remove` refuse only a plugin that another plugin lists in `dependencies`, not the only provider of a capability. ([#5010](https://github.com/kubb-labs/kubb/pull/5010), [`9c0756e`](https://github.com/kubb-labs/kubb/commit/9c0756e4c7f615b7405c00fab71feb21e8ea9e50))
-- Remove the deprecated `--allow-install`, `--allow-save-input`, and `--allow-read-ast` flags from `kubb studio`.
+- Remove the deprecated `--allow-install`, `--allow-save-input`, and `--allow-read-ast` flags from `kubb studio`. ([#5010](https://github.com/kubb-labs/kubb/pull/5010), [`9c0756e`](https://github.com/kubb-labs/kubb/commit/9c0756e4c7f615b7405c00fab71feb21e8ea9e50))
   
   ```diff
   - kubb studio --allow-install --allow-save-input --allow-read-ast
   + kubb studio --allow-add --allow-input-edit --allow-read-input
-  ``` ([#5010](https://github.com/kubb-labs/kubb/pull/5010), [`9c0756e`](https://github.com/kubb-labs/kubb/commit/9c0756e4c7f615b7405c00fab71feb21e8ea9e50))
+  ```
 - Stop `kubb update` from offering to regenerate after the install. Run `kubb generate` afterward. ([#5010](https://github.com/kubb-labs/kubb/pull/5010), [`9c0756e`](https://github.com/kubb-labs/kubb/commit/9c0756e4c7f615b7405c00fab71feb21e8ea9e50))
 - Simplify `kubb generate --watch`: a rebuild prints its time, and Ctrl+C stops watching instead of the `r` and `q` keys. ([#5010](https://github.com/kubb-labs/kubb/pull/5010), [`9c0756e`](https://github.com/kubb-labs/kubb/commit/9c0756e4c7f615b7405c00fab71feb21e8ea9e50))
 
@@ -1376,7 +1376,7 @@ Thanks to everyone who contributed to this release:
 - Remove the `html` reporter. `--reporter` now takes `cli`, `json`, and `file`.
   
   - Remove `needsPluginFiles` from `createReporter` and `pluginFiles` from `GenerationResult`, which only the `html` reporter used. ([#5011](https://github.com/kubb-labs/kubb/pull/5011), [`c2218a7`](https://github.com/kubb-labs/kubb/commit/c2218a7ec6c6c63ac8a8b80f0719089ffd7e4cd2))
-- Remove reporters. Kubb prints a rich view in a terminal and plain text in CI and for AI agents.
+- Remove reporters. Kubb prints a rich view in a terminal and plain text in CI and for AI agents. ([#5012](https://github.com/kubb-labs/kubb/pull/5012), [`986a14c`](https://github.com/kubb-labs/kubb/commit/986a14c512afb3ffe52c5bba36739840c497e6fe))
   
   - Remove `--reporter` from `kubb generate` and `kubb validate`, with the JSON report and the `.kubb` log file.
   - Remove `createReporter`, `cliReporter`, `jsonReporter`, and the `Reporter` types from `@kubb/core`. `printSummary` prints one config's summary.
@@ -1387,13 +1387,13 @@ Thanks to everyone who contributed to this release:
       input: './openapi.yaml',
   -   reporters: [],
     })
-  ``` ([#5012](https://github.com/kubb-labs/kubb/pull/5012), [`986a14c`](https://github.com/kubb-labs/kubb/commit/986a14c512afb3ffe52c5bba36739840c497e6fe))
-- Remove the `kubb self-update` command. Update Kubb with your own package manager instead.
+  ```
+- Remove the `kubb self-update` command. Update Kubb with your own package manager instead. ([#5009](https://github.com/kubb-labs/kubb/pull/5009), [`498708c`](https://github.com/kubb-labs/kubb/commit/498708ca40ed3d32e9153116f740f673cdb68932))
   
   ```diff
   - Update available: v5.40.0 → v5.41.5. Run kubb self-update to update.
   + Update available: v5.40.0 → v5.41.5. Update the kubb package, then run kubb update.
-  ``` ([#5009](https://github.com/kubb-labs/kubb/pull/5009), [`498708c`](https://github.com/kubb-labs/kubb/commit/498708ca40ed3d32e9153116f740f673cdb68932))
+  ```
 - Name `kubb_start_runner` as the MCP tool that gives a new Kubb Studio pairing code, in the help for an expired code and in the diagnostic's fix. Kubb Studio folded `kubb_pair_runner` into it. ([#5013](https://github.com/kubb-labs/kubb/pull/5013), [`c347fff`](https://github.com/kubb-labs/kubb/commit/c347fffd4b252c0c3d754b0f1c68dd34ca7ca75d))
 - Update `@readme/openapi-parser` to 12, and other runtime dependencies to their latest minor and patch versions. ([#5014](https://github.com/kubb-labs/kubb/pull/5014), [`2e6b6be`](https://github.com/kubb-labs/kubb/commit/2e6b6be1ffbc82852d1e1e674a4317e0c26eb6e4))
 
@@ -1416,7 +1416,7 @@ Thanks to everyone who contributed to this release:
 - Remove the `html` reporter. `--reporter` now takes `cli`, `json`, and `file`.
   
   - Remove `needsPluginFiles` from `createReporter` and `pluginFiles` from `GenerationResult`, which only the `html` reporter used. ([#5011](https://github.com/kubb-labs/kubb/pull/5011), [`c2218a7`](https://github.com/kubb-labs/kubb/commit/c2218a7ec6c6c63ac8a8b80f0719089ffd7e4cd2))
-- Remove reporters. Kubb prints a rich view in a terminal and plain text in CI and for AI agents.
+- Remove reporters. Kubb prints a rich view in a terminal and plain text in CI and for AI agents. ([#5012](https://github.com/kubb-labs/kubb/pull/5012), [`986a14c`](https://github.com/kubb-labs/kubb/commit/986a14c512afb3ffe52c5bba36739840c497e6fe))
   
   - Remove `--reporter` from `kubb generate` and `kubb validate`, with the JSON report and the `.kubb` log file.
   - Remove `createReporter`, `cliReporter`, `jsonReporter`, and the `Reporter` types from `@kubb/core`. `printSummary` prints one config's summary.
@@ -1427,13 +1427,13 @@ Thanks to everyone who contributed to this release:
       input: './openapi.yaml',
   -   reporters: [],
     })
-  ``` ([#5012](https://github.com/kubb-labs/kubb/pull/5012), [`986a14c`](https://github.com/kubb-labs/kubb/commit/986a14c512afb3ffe52c5bba36739840c497e6fe))
+  ```
 
 ### unplugin-kubb
 
 #### Bug Fixes
 
-- Remove reporters. Kubb prints a rich view in a terminal and plain text in CI and for AI agents.
+- Remove reporters. Kubb prints a rich view in a terminal and plain text in CI and for AI agents. ([#5012](https://github.com/kubb-labs/kubb/pull/5012), [`986a14c`](https://github.com/kubb-labs/kubb/commit/986a14c512afb3ffe52c5bba36739840c497e6fe))
   
   - Remove `--reporter` from `kubb generate` and `kubb validate`, with the JSON report and the `.kubb` log file.
   - Remove `createReporter`, `cliReporter`, `jsonReporter`, and the `Reporter` types from `@kubb/core`. `printSummary` prints one config's summary.
@@ -1444,7 +1444,7 @@ Thanks to everyone who contributed to this release:
       input: './openapi.yaml',
   -   reporters: [],
     })
-  ``` ([#5012](https://github.com/kubb-labs/kubb/pull/5012), [`986a14c`](https://github.com/kubb-labs/kubb/commit/986a14c512afb3ffe52c5bba36739840c497e6fe))
+  ```
 - Update `@readme/openapi-parser` to 12, and other runtime dependencies to their latest minor and patch versions. ([#5014](https://github.com/kubb-labs/kubb/pull/5014), [`2e6b6be`](https://github.com/kubb-labs/kubb/commit/2e6b6be1ffbc82852d1e1e674a4317e0c26eb6e4))
 
 ### Contributors
@@ -1481,12 +1481,12 @@ Thanks to everyone who contributed to this release:
 
 #### Bug Fixes
 
-- Keep `format`, length, range and item-count keywords next to a `$ref`, or next to a one-member `allOf` around one, when the target is a plain string, number or array schema. The keywords merge into the target, as they already do for a component that is a `$ref` with keywords, so plugins such as `@kubb/plugin-zod` print them instead of dropping them. This follows the spec: OpenAPI 3.1 applies keywords next to a `$ref`, and every version applies them next to `allOf`. In Swagger 2.0 and OpenAPI 3.0 documents, keywords next to a bare `$ref` stay ignored.
+- Keep `format`, length, range and item-count keywords next to a `$ref`, or next to a one-member `allOf` around one, when the target is a plain string, number or array schema. The keywords merge into the target, as they already do for a component that is a `$ref` with keywords, so plugins such as `@kubb/plugin-zod` print them instead of dropping them. This follows the spec: OpenAPI 3.1 applies keywords next to a `$ref`, and every version applies them next to `allOf`. In Swagger 2.0 and OpenAPI 3.0 documents, keywords next to a bare `$ref` stay ignored. ([#4999](https://github.com/kubb-labs/kubb/pull/4999), [`c0f86ed`](https://github.com/kubb-labs/kubb/commit/c0f86ed223c89afadcb54bfd6d4b44a8a43b51a1))
   
   ```diff
   - name: textSchema.optional(),
   + name: z.string().max(10).regex(/^[a-z]+$/).optional(),
-  ``` ([#4999](https://github.com/kubb-labs/kubb/pull/4999), [`c0f86ed`](https://github.com/kubb-labs/kubb/commit/c0f86ed223c89afadcb54bfd6d4b44a8a43b51a1))
+  ```
 - Fix `Maximum call stack size exceeded` in 5.41.3 for a discriminated union whose member includes the same union, such as an `And` filter whose `matches` lists every filter. In `preserve` mode, a member that refers back to a definition that is still being read keeps its schema as written. ([#4997](https://github.com/kubb-labs/kubb/pull/4997), [`aef7369`](https://github.com/kubb-labs/kubb/commit/aef7369262f0cf5cefa22a734a4eb172371bec3a))
 
 ### Contributors
@@ -1547,7 +1547,7 @@ Thanks to everyone who contributed to this release:
 
 #### Bug Fixes
 
-- In `preserve` mode, a union member whose schema already pins the discriminator to its mapped values is no longer intersected with the same literal.
+- In `preserve` mode, a union member whose schema already pins the discriminator to its mapped values is no longer intersected with the same literal. ([#4985](https://github.com/kubb-labs/kubb/pull/4985), [`7a50941`](https://github.com/kubb-labs/kubb/commit/7a50941a96341d5bac01d5c9d3d09368b6e30b0b))
   
   - With plugin-ts printing enums as TypeScript `enum`, that intersection was `never`.
   - Plugins print such a member as its own schema, such as `z.discriminatedUnion('petType', [catSchema, dogSchema])`.
@@ -1556,7 +1556,7 @@ Thanks to everyone who contributed to this release:
   ```diff
   - export type Pet = Cat & { petType: 'cat' } | Dog & { petType: 'dog' }
   + export type Pet = Cat | Dog
-  ``` ([#4985](https://github.com/kubb-labs/kubb/pull/4985), [`7a50941`](https://github.com/kubb-labs/kubb/commit/7a50941a96341d5bac01d5c9d3d09368b6e30b0b))
+  ```
 - An enum node can name the referenced enum its values belong to, through `memberOf`.
   
   - In `preserve` mode, `@kubb/adapter-oas` sets it on a discriminant when the member types the discriminator property with an enum `$ref` that holds every mapped value, such as a shared `PetType`.
@@ -1681,14 +1681,14 @@ Thanks to everyone who contributed to this release:
 
 #### Features
 
-- Add `@kubb/sandbox`, which restores Kubb's browser sandbox in a browser tab with the Kubb runner already running. It downloads the sandbox build of its own version, so Kubb Studio needs no Unkernel version or sandbox folder of its own. `saveExtension()` keeps an added extension on the device by its package name and version, and the next start restores it in about a second instead of installing it again.
+- Add `@kubb/sandbox`, which restores Kubb's browser sandbox in a browser tab with the Kubb runner already running. It downloads the sandbox build of its own version, so Kubb Studio needs no Unkernel version or sandbox folder of its own. `saveExtension()` keeps an added extension on the device by its package name and version, and the next start restores it in about a second instead of installing it again. ([#4960](https://github.com/kubb-labs/kubb/pull/4960), [`ff9ef03`](https://github.com/kubb-labs/kubb/commit/ff9ef03248a0efdb3b0dfcd4f15213b31e755dae))
   
   ```ts
   import { createSandbox } from '@kubb/sandbox'
   
   const sandbox = createSandbox({ baseUrl: '/sandbox' })
   const connection = await sandbox.start({ report: { step: () => {}, download: () => {}, line: console.info } })
-  ``` ([#4960](https://github.com/kubb-labs/kubb/pull/4960), [`ff9ef03`](https://github.com/kubb-labs/kubb/commit/ff9ef03248a0efdb3b0dfcd4f15213b31e755dae))
+  ```
 
 ### Contributors
 
@@ -1705,7 +1705,7 @@ Thanks to everyone who contributed to this release:
 - New package that creates Kubb Studio builds. `createBuild(options)` returns a build with three steps: `generate()` for the files, `pack()` for the npm tarball, and `publish()`, which uploads the tarball to Studio and runs the earlier steps when needed. `kubb studio build` calls `publish()`.
   
   `@kubb/build` depends on a tsdown version that Kubb pins, and compiles the build's `dist` files with it. A project no longer needs tsdown in its dependencies or on `PATH` to publish a build. ([#4955](https://github.com/kubb-labs/kubb/pull/4955), [`cf98823`](https://github.com/kubb-labs/kubb/commit/cf9882307c7367dd0349e00eeecedbde716773a6))
-- `kubb studio build` works outside CI, and every build belongs to a Studio project.
+- `kubb studio build` works outside CI, and every build belongs to a Studio project. ([#4957](https://github.com/kubb-labs/kubb/pull/4957), [`8d17f42`](https://github.com/kubb-labs/kubb/commit/8d17f4229adf468c62544db7950e5324c50e1bf2))
   
   - `kubb studio build` also runs outside CI. It still needs `KUBB_TOKEN`, a CI token for the project.
   - Studio names the package after the project. `--name` is removed, and the `name` in `package.json` is no longer read.
@@ -1717,13 +1717,13 @@ Thanks to everyone who contributed to this release:
   ```diff
   - kubb studio build --name @acme/api --package-version 1.2.0
   + kubb studio build --package-version 1.2.0
-  ``` ([#4957](https://github.com/kubb-labs/kubb/pull/4957), [`8d17f42`](https://github.com/kubb-labs/kubb/commit/8d17f4229adf468c62544db7950e5324c50e1bf2))
+  ```
 
 ### @kubb/cli
 
 #### Features
 
-- `kubb studio build` works outside CI, and every build belongs to a Studio project.
+- `kubb studio build` works outside CI, and every build belongs to a Studio project. ([#4957](https://github.com/kubb-labs/kubb/pull/4957), [`8d17f42`](https://github.com/kubb-labs/kubb/commit/8d17f4229adf468c62544db7950e5324c50e1bf2))
   
   - `kubb studio build` also runs outside CI. It still needs `KUBB_TOKEN`, a CI token for the project.
   - Studio names the package after the project. `--name` is removed, and the `name` in `package.json` is no longer read.
@@ -1735,7 +1735,7 @@ Thanks to everyone who contributed to this release:
   ```diff
   - kubb studio build --name @acme/api --package-version 1.2.0
   + kubb studio build --package-version 1.2.0
-  ``` ([#4957](https://github.com/kubb-labs/kubb/pull/4957), [`8d17f42`](https://github.com/kubb-labs/kubb/commit/8d17f4229adf468c62544db7950e5324c50e1bf2))
+  ```
 - Kubb Studio calls snapshots builds now. `kubb studio snapshot` is now `kubb studio build`, with the same flags. The old command is removed, with no alias.
   
   ```diff
@@ -1830,7 +1830,7 @@ Thanks to everyone who contributed to this release:
 
 #### Features
 
-- Name line counts `additions` and `deletions` in the `json` report and the `@kubb/core` reporter types.
+- Name line counts `additions` and `deletions` in the `json` report and the `@kubb/core` reporter types. ([#4948](https://github.com/kubb-labs/kubb/pull/4948), [`31a3b31`](https://github.com/kubb-labs/kubb/commit/31a3b31b241a50f5ccfc4a69299548961a6e8833))
   
   - Rename `ChangedFile` to `FileChange`, and export its status union as `FileStatus`.
   - Rename the counts in `files`, `check.files`, and `fileChanges` of `kubb generate --reporter json`.
@@ -1838,8 +1838,8 @@ Thanks to everyone who contributed to this release:
   ```diff
   - { "path": "src/gen/pet.ts", "status": "modified", "linesAdded": 2, "linesRemoved": 1 }
   + { "path": "src/gen/pet.ts", "status": "modified", "additions": 2, "deletions": 1 }
-  ``` ([#4948](https://github.com/kubb-labs/kubb/pull/4948), [`31a3b31`](https://github.com/kubb-labs/kubb/commit/31a3b31b241a50f5ccfc4a69299548961a6e8833))
-- Remove `--diff` from `kubb generate`, so `--check` only lists the out-of-date files with their line counts.
+  ```
+- Remove `--diff` from `kubb generate`, so `--check` only lists the out-of-date files with their line counts. ([#4948](https://github.com/kubb-labs/kubb/pull/4948), [`31a3b31`](https://github.com/kubb-labs/kubb/commit/31a3b31b241a50f5ccfc4a69299548961a6e8833))
   
   - Drop `patch` from the `check.files` a custom reporter receives.
   - To see the changed lines, run `kubb generate` and then `git diff`.
@@ -1847,8 +1847,8 @@ Thanks to everyone who contributed to this release:
   ```diff
   - npx kubb generate --check --diff
   + npx kubb generate --check
-  ``` ([#4948](https://github.com/kubb-labs/kubb/pull/4948), [`31a3b31`](https://github.com/kubb-labs/kubb/commit/31a3b31b241a50f5ccfc4a69299548961a6e8833))
-- Use the `FileChange` names from `@kubb/core` in the Kubb Studio protocol and in `kubb studio snapshot --json`.
+  ```
+- Use the `FileChange` names from `@kubb/core` in the Kubb Studio protocol and in `kubb studio snapshot --json`. ([#4948](https://github.com/kubb-labs/kubb/pull/4948), [`31a3b31`](https://github.com/kubb-labs/kubb/commit/31a3b31b241a50f5ccfc4a69299548961a6e8833))
   
   - Type a dry run's `changes` as `FileChange`, with `additions` and `deletions`. `DryRunChange` is removed.
   - Rename the snapshot lists `changed` and `removed` to `modified` and `deleted`. Update Kubb Studio together with this release.
@@ -1856,19 +1856,19 @@ Thanks to everyone who contributed to this release:
   ```diff
   - { "added": [], "changed": ["src/gen/pet.ts"], "removed": [] }
   + { "added": [], "modified": ["src/gen/pet.ts"], "deleted": [] }
-  ``` ([#4948](https://github.com/kubb-labs/kubb/pull/4948), [`31a3b31`](https://github.com/kubb-labs/kubb/commit/31a3b31b241a50f5ccfc4a69299548961a6e8833))
+  ```
 
 ### @kubb/core
 
 #### Features
 
-- Export `formatFileRow`, which prints one changed file the way the plain summary does.
+- Export `formatFileRow`, which prints one changed file the way the plain summary does. ([#4948](https://github.com/kubb-labs/kubb/pull/4948), [`31a3b31`](https://github.com/kubb-labs/kubb/commit/31a3b31b241a50f5ccfc4a69299548961a6e8833))
   
   ```ts
   formatFileRow({ path: 'src/gen/pet.ts', status: 'modified', additions: 2, deletions: 1 })
   // 'modified  src/gen/pet.ts  +2 -1'
-  ``` ([#4948](https://github.com/kubb-labs/kubb/pull/4948), [`31a3b31`](https://github.com/kubb-labs/kubb/commit/31a3b31b241a50f5ccfc4a69299548961a6e8833))
-- Name line counts `additions` and `deletions` in the `json` report and the `@kubb/core` reporter types.
+  ```
+- Name line counts `additions` and `deletions` in the `json` report and the `@kubb/core` reporter types. ([#4948](https://github.com/kubb-labs/kubb/pull/4948), [`31a3b31`](https://github.com/kubb-labs/kubb/commit/31a3b31b241a50f5ccfc4a69299548961a6e8833))
   
   - Rename `ChangedFile` to `FileChange`, and export its status union as `FileStatus`.
   - Rename the counts in `files`, `check.files`, and `fileChanges` of `kubb generate --reporter json`.
@@ -1876,8 +1876,8 @@ Thanks to everyone who contributed to this release:
   ```diff
   - { "path": "src/gen/pet.ts", "status": "modified", "linesAdded": 2, "linesRemoved": 1 }
   + { "path": "src/gen/pet.ts", "status": "modified", "additions": 2, "deletions": 1 }
-  ``` ([#4948](https://github.com/kubb-labs/kubb/pull/4948), [`31a3b31`](https://github.com/kubb-labs/kubb/commit/31a3b31b241a50f5ccfc4a69299548961a6e8833))
-- Remove `--diff` from `kubb generate`, so `--check` only lists the out-of-date files with their line counts.
+  ```
+- Remove `--diff` from `kubb generate`, so `--check` only lists the out-of-date files with their line counts. ([#4948](https://github.com/kubb-labs/kubb/pull/4948), [`31a3b31`](https://github.com/kubb-labs/kubb/commit/31a3b31b241a50f5ccfc4a69299548961a6e8833))
   
   - Drop `patch` from the `check.files` a custom reporter receives.
   - To see the changed lines, run `kubb generate` and then `git diff`.
@@ -1885,13 +1885,13 @@ Thanks to everyone who contributed to this release:
   ```diff
   - npx kubb generate --check --diff
   + npx kubb generate --check
-  ``` ([#4948](https://github.com/kubb-labs/kubb/pull/4948), [`31a3b31`](https://github.com/kubb-labs/kubb/commit/31a3b31b241a50f5ccfc4a69299548961a6e8833))
+  ```
 
 ### @kubb/studio
 
 #### Features
 
-- Use the `FileChange` names from `@kubb/core` in the Kubb Studio protocol and in `kubb studio snapshot --json`.
+- Use the `FileChange` names from `@kubb/core` in the Kubb Studio protocol and in `kubb studio snapshot --json`. ([#4948](https://github.com/kubb-labs/kubb/pull/4948), [`31a3b31`](https://github.com/kubb-labs/kubb/commit/31a3b31b241a50f5ccfc4a69299548961a6e8833))
   
   - Type a dry run's `changes` as `FileChange`, with `additions` and `deletions`. `DryRunChange` is removed.
   - Rename the snapshot lists `changed` and `removed` to `modified` and `deleted`. Update Kubb Studio together with this release.
@@ -1899,7 +1899,7 @@ Thanks to everyone who contributed to this release:
   ```diff
   - { "added": [], "changed": ["src/gen/pet.ts"], "removed": [] }
   + { "added": [], "modified": ["src/gen/pet.ts"], "deleted": [] }
-  ``` ([#4948](https://github.com/kubb-labs/kubb/pull/4948), [`31a3b31`](https://github.com/kubb-labs/kubb/commit/31a3b31b241a50f5ccfc4a69299548961a6e8833))
+  ```
 
 ### Contributors
 
@@ -2083,20 +2083,20 @@ Thanks to everyone who contributed to this release:
 
 #### Features
 
-- Remove the old camelCase flag spellings, which only printed a deprecation warning.
+- Remove the old camelCase flag spellings, which only printed a deprecation warning. ([#4921](https://github.com/kubb-labs/kubb/pull/4921), [`93a09f0`](https://github.com/kubb-labs/kubb/commit/93a09f081c7c5fa6be26528cab0b7c0b9b81f670))
   
   ```diff
   - kubb studio run --allowWrite --logLevel verbose
   + kubb studio run --allow-write --log-level verbose
   - kubb update --check
   + kubb update --dry-run
-  ``` ([#4921](https://github.com/kubb-labs/kubb/pull/4921), [`93a09f0`](https://github.com/kubb-labs/kubb/commit/93a09f081c7c5fa6be26528cab0b7c0b9b81f670))
-- `kubb search <query>` finds plugins, adapters, and parsers in the Kubb registry. Each word must appear in the id, package, name, or description.
+  ```
+- `kubb search <query>` finds plugins, adapters, and parsers in the Kubb registry. Each word must appear in the id, package, name, or description. ([#4912](https://github.com/kubb-labs/kubb/pull/4912), [`fc94bc0`](https://github.com/kubb-labs/kubb/commit/fc94bc0808402945d2102ce7889d82a1dd8f99ca))
   
   ```shell
   kubb search zod
   kubb search react query
-  ``` ([#4912](https://github.com/kubb-labs/kubb/pull/4912), [`fc94bc0`](https://github.com/kubb-labs/kubb/commit/fc94bc0808402945d2102ce7889d82a1dd8f99ca))
+  ```
 - Kubb Studio now calls an agent a runner, so `@kubb/studio`, `kubb studio`, and the docs use runner too.
   
   ```diff
@@ -2123,12 +2123,12 @@ Thanks to everyone who contributed to this release:
   ```
   
   - `login` and `logout` are removed, so update scripts that call them. ([#4912](https://github.com/kubb-labs/kubb/pull/4912), [`fc94bc0`](https://github.com/kubb-labs/kubb/commit/fc94bc0808402945d2102ce7889d82a1dd8f99ca))
-- Remove the deprecated `--token` flag from `kubb studio snapshot`, which now reads the CI API key from `KUBB_TOKEN` only.
+- Remove the deprecated `--token` flag from `kubb studio snapshot`, which now reads the CI API key from `KUBB_TOKEN` only. ([#4921](https://github.com/kubb-labs/kubb/pull/4921), [`93a09f0`](https://github.com/kubb-labs/kubb/commit/93a09f081c7c5fa6be26528cab0b7c0b9b81f670))
   
   ```diff
   - kubb studio snapshot --token $KEY
   + KUBB_TOKEN=$KEY kubb studio snapshot
-  ``` ([#4921](https://github.com/kubb-labs/kubb/pull/4921), [`93a09f0`](https://github.com/kubb-labs/kubb/commit/93a09f081c7c5fa6be26528cab0b7c0b9b81f670))
+  ```
 - `kubb studio start` and `kubb studio run` connect like `docker start` and `docker run`, pairing first when needed, and Studio can stop a runner.
   
   ```diff
@@ -2228,12 +2228,12 @@ Thanks to everyone who contributed to this release:
 
 #### Bug Fixes
 
-- Pair through Kubb Studio's `/api/device` routes, and fall back to the old paths on a Studio that does not have them yet.
+- Pair through Kubb Studio's `/api/device` routes, and fall back to the old paths on a Studio that does not have them yet. ([#4913](https://github.com/kubb-labs/kubb/pull/4913), [`99756b3`](https://github.com/kubb-labs/kubb/commit/99756b3125535aca978a83f08290f1a9e6d49382))
   
   ```diff
   - POST /api/auth/device/code, POST /api/agent/token
   + POST /api/device/code,      POST /api/device/token
-  ``` ([#4913](https://github.com/kubb-labs/kubb/pull/4913), [`99756b3`](https://github.com/kubb-labs/kubb/commit/99756b3125535aca978a83f08290f1a9e6d49382))
+  ```
 
 ### unplugin-kubb
 
@@ -2300,7 +2300,7 @@ Thanks to everyone who contributed to this release:
 
 #### Features
 
-- `kubb add`, `kubb init`, and `kubb update` install the libraries a plugin's generated code imports, such as `zod`.
+- `kubb add`, `kubb init`, and `kubb update` install the libraries a plugin's generated code imports, such as `zod`. ([#4902](https://github.com/kubb-labs/kubb/pull/4902), [`8c2d7ef`](https://github.com/kubb-labs/kubb/commit/8c2d7ef79059cbbd46ed5c82eba7787ef68a78a0))
   
   - `kubb-extension.json` takes an optional `runtimeDependencies`: each npm package the generated code imports, with its semver range.
   - Each command installs the ones the project lacks as `dependencies` after the plugins, and warns when an installed version is outside a range.
@@ -2311,11 +2311,11 @@ Thanks to everyone who contributed to this release:
       "name": "plugin-zod",
   +   "runtimeDependencies": { "zod": "^4.0.0" }
     }
-  ``` ([#4902](https://github.com/kubb-labs/kubb/pull/4902), [`8c2d7ef`](https://github.com/kubb-labs/kubb/commit/8c2d7ef79059cbbd46ed5c82eba7787ef68a78a0))
+  ```
 
 #### Bug Fixes
 
-- Print the plain summary in CI and pipes, and keep spinners, step lines, and the banner for interactive terminals.
+- Print the plain summary in CI and pipes, and keep spinners, step lines, and the banner for interactive terminals. ([#4904](https://github.com/kubb-labs/kubb/pull/4904), [`40a936e`](https://github.com/kubb-labs/kubb/commit/40a936e1684972e1202603f7120da56eebd38161))
   
   - `kubb generate` and `kubb validate` print the same summary-first text for CI, a pipe, and an AI agent, without the banner, step lines, update notice, or streamed post-generate output. Scripts that read the output, or need every problem, should use `--reporter json`.
   - A config without `cli` in `reporters` prints no summary, also for an AI agent.
@@ -2325,9 +2325,9 @@ Thanks to everyone who contributed to this release:
   - Parsing spec
   - ✓ Generated 18 files · 54 unchanged
   + ✓ kubb generate · 18 files changed · +312 -47 · 466ms
-  ``` ([#4904](https://github.com/kubb-labs/kubb/pull/4904), [`40a936e`](https://github.com/kubb-labs/kubb/commit/40a936e1684972e1202603f7120da56eebd38161))
+  ```
 - Exit `kubb studio` with 130 on Ctrl+C and 143 on `SIGTERM`, as `kubb generate --watch` does. Pressing `b` still exits with 0. ([#4905](https://github.com/kubb-labs/kubb/pull/4905), [`943581c`](https://github.com/kubb-labs/kubb/commit/943581c4c0c98149133b73b2ab5e28a2db27bd60))
-- Exit with code 2 for a wrong flag, argument, or environment variable, so `kubb generate --check` keeps 1 for out-of-date files.
+- Exit with code 2 for a wrong flag, argument, or environment variable, so `kubb generate --check` keeps 1 for out-of-date files. ([#4905](https://github.com/kubb-labs/kubb/pull/4905), [`943581c`](https://github.com/kubb-labs/kubb/commit/943581c4c0c98149133b73b2ab5e28a2db27bd60))
   
   - Covers unknown flags, bad values, a missing or malformed extension id, and `KUBB_INVALID_ARGUMENT` errors in every command.
   
@@ -2335,13 +2335,13 @@ Thanks to everyone who contributed to this release:
     kubb generate --check --reporter jsn
   - exit 1   # read by CI as "out of date"
   + exit 2
-  ``` ([#4905](https://github.com/kubb-labs/kubb/pull/4905), [`943581c`](https://github.com/kubb-labs/kubb/commit/943581c4c0c98149133b73b2ab5e28a2db27bd60))
+  ```
 
 ### @kubb/core
 
 #### Features
 
-- `kubb add`, `kubb init`, and `kubb update` install the libraries a plugin's generated code imports, such as `zod`.
+- `kubb add`, `kubb init`, and `kubb update` install the libraries a plugin's generated code imports, such as `zod`. ([#4902](https://github.com/kubb-labs/kubb/pull/4902), [`8c2d7ef`](https://github.com/kubb-labs/kubb/commit/8c2d7ef79059cbbd46ed5c82eba7787ef68a78a0))
   
   - `kubb-extension.json` takes an optional `runtimeDependencies`: each npm package the generated code imports, with its semver range.
   - Each command installs the ones the project lacks as `dependencies` after the plugins, and warns when an installed version is outside a range.
@@ -2352,12 +2352,12 @@ Thanks to everyone who contributed to this release:
       "name": "plugin-zod",
   +   "runtimeDependencies": { "zod": "^4.0.0" }
     }
-  ``` ([#4902](https://github.com/kubb-labs/kubb/pull/4902), [`8c2d7ef`](https://github.com/kubb-labs/kubb/commit/8c2d7ef79059cbbd46ed5c82eba7787ef68a78a0))
+  ```
 
 #### Bug Fixes
 
 - Speed up generation on large specs. The generated output does not change. ([#4903](https://github.com/kubb-labs/kubb/pull/4903), [`b8a7830`](https://github.com/kubb-labs/kubb/commit/b8a783008d5cce4445a144208ca70ff0624f04c2))
-- Print the plain summary in CI and pipes, and keep spinners, step lines, and the banner for interactive terminals.
+- Print the plain summary in CI and pipes, and keep spinners, step lines, and the banner for interactive terminals. ([#4904](https://github.com/kubb-labs/kubb/pull/4904), [`40a936e`](https://github.com/kubb-labs/kubb/commit/40a936e1684972e1202603f7120da56eebd38161))
   
   - `kubb generate` and `kubb validate` print the same summary-first text for CI, a pipe, and an AI agent, without the banner, step lines, update notice, or streamed post-generate output. Scripts that read the output, or need every problem, should use `--reporter json`.
   - A config without `cli` in `reporters` prints no summary, also for an AI agent.
@@ -2367,7 +2367,7 @@ Thanks to everyone who contributed to this release:
   - Parsing spec
   - ✓ Generated 18 files · 54 unchanged
   + ✓ kubb generate · 18 files changed · +312 -47 · 466ms
-  ``` ([#4904](https://github.com/kubb-labs/kubb/pull/4904), [`40a936e`](https://github.com/kubb-labs/kubb/commit/40a936e1684972e1202603f7120da56eebd38161))
+  ```
 
 ### @kubb/kit
 
@@ -2403,7 +2403,7 @@ Thanks to everyone who contributed to this release:
 
 #### Features
 
-- `kubb add`, `kubb init`, and `kubb update` install the libraries a plugin's generated code imports, such as `zod`.
+- `kubb add`, `kubb init`, and `kubb update` install the libraries a plugin's generated code imports, such as `zod`. ([#4902](https://github.com/kubb-labs/kubb/pull/4902), [`8c2d7ef`](https://github.com/kubb-labs/kubb/commit/8c2d7ef79059cbbd46ed5c82eba7787ef68a78a0))
   
   - `kubb-extension.json` takes an optional `runtimeDependencies`: each npm package the generated code imports, with its semver range.
   - Each command installs the ones the project lacks as `dependencies` after the plugins, and warns when an installed version is outside a range.
@@ -2414,13 +2414,13 @@ Thanks to everyone who contributed to this release:
       "name": "plugin-zod",
   +   "runtimeDependencies": { "zod": "^4.0.0" }
     }
-  ``` ([#4902](https://github.com/kubb-labs/kubb/pull/4902), [`8c2d7ef`](https://github.com/kubb-labs/kubb/commit/8c2d7ef79059cbbd46ed5c82eba7787ef68a78a0))
+  ```
 
 ### kubb
 
 #### Features
 
-- `kubb add`, `kubb init`, and `kubb update` install the libraries a plugin's generated code imports, such as `zod`.
+- `kubb add`, `kubb init`, and `kubb update` install the libraries a plugin's generated code imports, such as `zod`. ([#4902](https://github.com/kubb-labs/kubb/pull/4902), [`8c2d7ef`](https://github.com/kubb-labs/kubb/commit/8c2d7ef79059cbbd46ed5c82eba7787ef68a78a0))
   
   - `kubb-extension.json` takes an optional `runtimeDependencies`: each npm package the generated code imports, with its semver range.
   - Each command installs the ones the project lacks as `dependencies` after the plugins, and warns when an installed version is outside a range.
@@ -2431,7 +2431,7 @@ Thanks to everyone who contributed to this release:
       "name": "plugin-zod",
   +   "runtimeDependencies": { "zod": "^4.0.0" }
     }
-  ``` ([#4902](https://github.com/kubb-labs/kubb/pull/4902), [`8c2d7ef`](https://github.com/kubb-labs/kubb/commit/8c2d7ef79059cbbd46ed5c82eba7787ef68a78a0))
+  ```
 
 ### Contributors
 
@@ -2550,14 +2550,14 @@ Thanks to everyone who contributed to this release:
 #### Bug Fixes
 
 - `fsStorage().readKeys()` now lists hidden files, such as the runtime files a run writes to `src/gen/.kubb`, as `memoryStorage` already did. `output.clean` deletes those files too. Kubb Studio no longer reports the `.kubb` files as changed on every run, and a dry run with `output.clean` now lists them when it would delete them. ([#4893](https://github.com/kubb-labs/kubb/pull/4893), [`8a6b03d`](https://github.com/kubb-labs/kubb/commit/8a6b03d836ffed58fa7483091caee2e931b24066))
-- Kubb Studio sets an adapter option, such as `integerType`, in a `kubb.config.ts` that sets no `adapter`:
+- Kubb Studio sets an adapter option, such as `integerType`, in a `kubb.config.ts` that sets no `adapter`: ([#4897](https://github.com/kubb-labs/kubb/pull/4897), [`921f7bf`](https://github.com/kubb-labs/kubb/commit/921f7bfb23606ed028725f8faa7b644749647943))
   
   ```diff
     export default defineConfig({
       input: './petstore.yaml',
   +   adapter: adapterOas({ integerType: 'number' }),
     })
-  ``` ([#4897](https://github.com/kubb-labs/kubb/pull/4897), [`921f7bf`](https://github.com/kubb-labs/kubb/commit/921f7bfb23606ed028725f8faa7b644749647943))
+  ```
 - `npm i kubb` and `npx kubb init` work again on npm 10, which failed with "Cannot read properties of null (reading 'edgesOut')".
   
   - Drop the optional `tsdown` peer. Snapshots build with the project's `tsdown` or the one on PATH. ([#4897](https://github.com/kubb-labs/kubb/pull/4897), [`921f7bf`](https://github.com/kubb-labs/kubb/commit/921f7bfb23606ed028725f8faa7b644749647943))
@@ -2644,7 +2644,7 @@ Thanks to everyone who contributed to this release:
 
 #### Bug Fixes
 
-- Keep `not`, `contains` and `if`/`then`/`else` checks working with `emptySchemaType: 'void'` or `unknownType: 'void'`.
+- Keep `not`, `contains` and `if`/`then`/`else` checks working with `emptySchemaType: 'void'` or `unknownType: 'void'`. ([#4878](https://github.com/kubb-labs/kubb/pull/4878), [`3b74a73`](https://github.com/kubb-labs/kubb/commit/3b74a73bbee9d1cc05d1fe9d7f0866e6f8827d3a))
   
   - Reads a subschema without a type inside `not`, `if`, `then`, `else`, `dependentSchemas` and `contains` as `unknown`, also behind a `$ref`.
   - Keeps a boolean branch such as `then: false`, and `not: true`, which were dropped.
@@ -2653,9 +2653,9 @@ Thanks to everyone who contributed to this release:
   ```diff
   - z.void().refine((value) => !z.object({ deletedAt: z.void() }).safeParse(value).success)
   + z.unknown().refine((value) => !z.object({ deletedAt: z.unknown() }).safeParse(value).success)
-  ``` ([#4878](https://github.com/kubb-labs/kubb/pull/4878), [`3b74a73`](https://github.com/kubb-labs/kubb/commit/3b74a73bbee9d1cc05d1fe9d7f0866e6f8827d3a))
+  ```
 - Update `@scalar/openapi-upgrader` to 0.5.4 and `package-manager-detector` to 1.10.0. ([#4880](https://github.com/kubb-labs/kubb/pull/4880), [`fbf24ab`](https://github.com/kubb-labs/kubb/commit/fbf24abce17e879ecf37b418be6bb2aa6113d167))
-- Keep `if`/`then`/`else`, `dependentRequired` and `dependentSchemas` of an inline `allOf` member in the schema a `$ref` resolves to.
+- Keep `if`/`then`/`else`, `dependentRequired` and `dependentSchemas` of an inline `allOf` member in the schema a `$ref` resolves to. ([#4879](https://github.com/kubb-labs/kubb/pull/4879), [`5b11806`](https://github.com/kubb-labs/kubb/commit/5b11806307cde4d3bb07c1c87ad4842f6eaaf093))
   
   - Keeps `additionalProperties`, `patternProperties`, `propertyNames`, `minProperties`, `maxProperties` and `nullable` of such a member too.
   - Reads `if`/`then`/`else` next to `allOf` and `properties` once, where the same check ran twice.
@@ -2665,7 +2665,7 @@ Thanks to everyone who contributed to this release:
   -   catSchema.extend({ kind: z.enum(['cat']) }),
   + export const petSchema = z.union([
   +   catSchema.and(z.object({ kind: z.enum(['cat']) })),
-  ``` ([#4879](https://github.com/kubb-labs/kubb/pull/4879), [`5b11806`](https://github.com/kubb-labs/kubb/commit/5b11806307cde4d3bb07c1c87ad4842f6eaaf093))
+  ```
 
 ### @kubb/cli
 
@@ -2685,7 +2685,7 @@ Thanks to everyone who contributed to this release:
 
 #### Bug Fixes
 
-- Keep `if`/`then`/`else`, `dependentRequired` and `dependentSchemas` of an inline `allOf` member in the schema a `$ref` resolves to.
+- Keep `if`/`then`/`else`, `dependentRequired` and `dependentSchemas` of an inline `allOf` member in the schema a `$ref` resolves to. ([#4879](https://github.com/kubb-labs/kubb/pull/4879), [`5b11806`](https://github.com/kubb-labs/kubb/commit/5b11806307cde4d3bb07c1c87ad4842f6eaaf093))
   
   - Keeps `additionalProperties`, `patternProperties`, `propertyNames`, `minProperties`, `maxProperties` and `nullable` of such a member too.
   - Reads `if`/`then`/`else` next to `allOf` and `properties` once, where the same check ran twice.
@@ -2695,7 +2695,7 @@ Thanks to everyone who contributed to this release:
   -   catSchema.extend({ kind: z.enum(['cat']) }),
   + export const petSchema = z.union([
   +   catSchema.and(z.object({ kind: z.enum(['cat']) })),
-  ``` ([#4879](https://github.com/kubb-labs/kubb/pull/4879), [`5b11806`](https://github.com/kubb-labs/kubb/commit/5b11806307cde4d3bb07c1c87ad4842f6eaaf093))
+  ```
 
 ### @kubb/parser-ts
 
@@ -2758,12 +2758,12 @@ Thanks to everyone who contributed to this release:
 
 #### Bug Fixes
 
-- Close a `prefixItems` tuple when `maxItems` is no larger than its length. The tuple node gets no `rest` and keeps only the first `maxItems` items, so plugins such as `@kubb/plugin-zod` and `@kubb/plugin-valibot` print a closed tuple like the TypeScript type.
+- Close a `prefixItems` tuple when `maxItems` is no larger than its length. The tuple node gets no `rest` and keeps only the first `maxItems` items, so plugins such as `@kubb/plugin-zod` and `@kubb/plugin-valibot` print a closed tuple like the TypeScript type. ([#4865](https://github.com/kubb-labs/kubb/pull/4865), [`d4ae239`](https://github.com/kubb-labs/kubb/commit/d4ae239cc2ce839c94233676a549b57cf4ef2eb7))
   
   ```diff
   - export const coordinateSchema = z.tuple([z.number(), z.number()], z.unknown())
   + export const coordinateSchema = z.tuple([z.number(), z.number()])
-  ``` ([#4865](https://github.com/kubb-labs/kubb/pull/4865), [`d4ae239`](https://github.com/kubb-labs/kubb/commit/d4ae239cc2ce839c94233676a549b57cf4ef2eb7))
+  ```
 
 ### @kubb/studio
 
@@ -2789,7 +2789,7 @@ Thanks to everyone who contributed to this release:
 
 #### Bug Fixes
 
-- `adapterOas` checks the spec only with `validate: true`, which makes `kubb generate` about 0.5 s faster on a large spec.
+- `adapterOas` checks the spec only with `validate: true`, which makes `kubb generate` about 0.5 s faster on a large spec. ([#4856](https://github.com/kubb-labs/kubb/pull/4856), [`43f058b`](https://github.com/kubb-labs/kubb/commit/43f058b20d8443578ce212bf510ed73bf8b77ec6))
   
   - Generates the same files and exits with the same code. Only the `KUBB_INVALID_SPEC` warnings no longer print by default.
   - Run `kubb validate` to check a spec on its own, for example in CI before `kubb generate`.
@@ -2797,7 +2797,7 @@ Thanks to everyone who contributed to this release:
   ```diff
   - adapter: adapterOas(),
   + adapter: adapterOas({ validate: true }),
-  ``` ([#4856](https://github.com/kubb-labs/kubb/pull/4856), [`43f058b`](https://github.com/kubb-labs/kubb/commit/43f058b20d8443578ce212bf510ed73bf8b77ec6))
+  ```
 
 ### @kubb/cli
 
@@ -2875,7 +2875,7 @@ Thanks to everyone who contributed to this release:
   
   - Leave inherited and referenced `readOnly` keys out of requests and `writeOnly` keys out of responses.
   - Validate OpenAPI 3.2 documents, so `kubb validate` reports their problems. ([#4833](https://github.com/kubb-labs/kubb/pull/4833), [`a456a18`](https://github.com/kubb-labs/kubb/commit/a456a18474110b728b7015ca6db55e098f1feae9))
-- Add a `security` option to `kubb.config.ts` that sets which local files and hosts Kubb may read.
+- Add a `security` option to `kubb.config.ts` that sets which local files and hosts Kubb may read. ([#4842](https://github.com/kubb-labs/kubb/pull/4842), [`cdad747`](https://github.com/kubb-labs/kubb/commit/cdad7474dac349dc28a958a918480d15f0227d23))
   
   - Refuse secret files such as `.env`, keys, and `credentials.json` with `KUBB_ACCESS_REFUSED`, on a Kubb Studio agent and in the MCP server too.
   - Add `createHarness` to `@kubb/core` and `@kubb/kit`, with a custom `Transport` in place of `nodeTransport`.
@@ -2887,7 +2887,7 @@ Thanks to everyone who contributed to this release:
       net: { allow: ['specs.corp.internal'] },
     },
   })
-  ``` ([#4842](https://github.com/kubb-labs/kubb/pull/4842), [`cdad747`](https://github.com/kubb-labs/kubb/commit/cdad7474dac349dc28a958a918480d15f0227d23))
+  ```
 - Core parse result changes:
   
   - `parse` returns `{ node, document, sources }`, so overlapping parses no longer overwrite each other. Read the AST from `.node`. Kubb still runs an adapter that returns a bare `InputNode`.
@@ -2940,7 +2940,7 @@ Thanks to everyone who contributed to this release:
   
   - Set `KUBB_STUDIO_CONTROL_PORT` to choose the `kubb studio start` worker port.
   - `kubb studio` identifies a project by its config folder, so subfolders reuse its pairing. A project paired from a subfolder with an older CLI pairs again once. ([#4834](https://github.com/kubb-labs/kubb/pull/4834), [`9f7b6f8`](https://github.com/kubb-labs/kubb/commit/9f7b6f894a848c25d6611cc437fa8c49e04a14fe))
-- Remove `--allow-file-refs` from `kubb studio`: `security` in the config now sets what a `$ref` may read.
+- Remove `--allow-file-refs` from `kubb studio`: `security` in the config now sets what a `$ref` may read. ([#4842](https://github.com/kubb-labs/kubb/pull/4842), [`cdad747`](https://github.com/kubb-labs/kubb/commit/cdad7474dac349dc28a958a918480d15f0227d23))
   
   - Drop `allowFileRefs` from the permissions an agent reports to Kubb Studio.
   
@@ -2948,7 +2948,7 @@ Thanks to everyone who contributed to this release:
   - npx kubb studio connect --allow-file-refs
   + // kubb.config.ts
   + security: { read: { allow: ['../shared-schemas'] }, net: { allow: ['specs.corp.internal'] } }
-  ``` ([#4842](https://github.com/kubb-labs/kubb/pull/4842), [`cdad747`](https://github.com/kubb-labs/kubb/commit/cdad7474dac349dc28a958a918480d15f0227d23))
+  ```
 
 #### Bug Fixes
 
@@ -2991,19 +2991,19 @@ Thanks to everyone who contributed to this release:
   - The update notice says to run `npm install -D kubb@latest`.
   - The published package no longer lists files that do not exist.
   - The README lists the `@kubb/core` exports and installs `kubb` for `defineConfig`. ([#4835](https://github.com/kubb-labs/kubb/pull/4835), [`9678588`](https://github.com/kubb-labs/kubb/commit/9678588856294a26290bc0d4b93a97bf806a0d61))
-- Rename the agent type `cli` to `local`, the name Kubb Studio now uses for an agent on your own machine.
+- Rename the agent type `cli` to `local`, the name Kubb Studio now uses for an agent on your own machine. ([#4842](https://github.com/kubb-labs/kubb/pull/4842), [`cdad747`](https://github.com/kubb-labs/kubb/commit/cdad7474dac349dc28a958a918480d15f0227d23))
   
   ```diff
   - pairAgent({ type: 'cli', ... })
   + pairAgent({ type: 'local', ... })
-  ``` ([#4842](https://github.com/kubb-labs/kubb/pull/4842), [`cdad747`](https://github.com/kubb-labs/kubb/commit/cdad7474dac349dc28a958a918480d15f0227d23))
+  ```
 - Enabling or removing a disabled plugin whose `// kubb:disabled` block was edited by hand is refused, and the config file stays as it is. ([#4831](https://github.com/kubb-labs/kubb/pull/4831), [`dfa2036`](https://github.com/kubb-labs/kubb/commit/dfa20365f7e2bec99a7fedd8e68eed9fb4b9700e))
 
 ### @kubb/core
 
 #### Features
 
-- Add a `security` option to `kubb.config.ts` that sets which local files and hosts Kubb may read.
+- Add a `security` option to `kubb.config.ts` that sets which local files and hosts Kubb may read. ([#4842](https://github.com/kubb-labs/kubb/pull/4842), [`cdad747`](https://github.com/kubb-labs/kubb/commit/cdad7474dac349dc28a958a918480d15f0227d23))
   
   - Refuse secret files such as `.env`, keys, and `credentials.json` with `KUBB_ACCESS_REFUSED`, on a Kubb Studio agent and in the MCP server too.
   - Add `createHarness` to `@kubb/core` and `@kubb/kit`, with a custom `Transport` in place of `nodeTransport`.
@@ -3015,7 +3015,7 @@ Thanks to everyone who contributed to this release:
       net: { allow: ['specs.corp.internal'] },
     },
   })
-  ``` ([#4842](https://github.com/kubb-labs/kubb/pull/4842), [`cdad747`](https://github.com/kubb-labs/kubb/commit/cdad7474dac349dc28a958a918480d15f0227d23))
+  ```
 - Core parse result changes:
   
   - `parse` returns `{ node, document, sources }`, so overlapping parses no longer overwrite each other. Read the AST from `.node`. Kubb still runs an adapter that returns a bare `InputNode`.
@@ -3060,7 +3060,7 @@ Thanks to everyone who contributed to this release:
 
 #### Features
 
-- Add a `security` option to `kubb.config.ts` that sets which local files and hosts Kubb may read.
+- Add a `security` option to `kubb.config.ts` that sets which local files and hosts Kubb may read. ([#4842](https://github.com/kubb-labs/kubb/pull/4842), [`cdad747`](https://github.com/kubb-labs/kubb/commit/cdad7474dac349dc28a958a918480d15f0227d23))
   
   - Refuse secret files such as `.env`, keys, and `credentials.json` with `KUBB_ACCESS_REFUSED`, on a Kubb Studio agent and in the MCP server too.
   - Add `createHarness` to `@kubb/core` and `@kubb/kit`, with a custom `Transport` in place of `nodeTransport`.
@@ -3072,7 +3072,7 @@ Thanks to everyone who contributed to this release:
       net: { allow: ['specs.corp.internal'] },
     },
   })
-  ``` ([#4842](https://github.com/kubb-labs/kubb/pull/4842), [`cdad747`](https://github.com/kubb-labs/kubb/commit/cdad7474dac349dc28a958a918480d15f0227d23))
+  ```
 - Core parse result changes:
   
   - `parse` returns `{ node, document, sources }`, so overlapping parses no longer overwrite each other. Read the AST from `.node`. Kubb still runs an adapter that returns a bare `InputNode`.
@@ -3109,7 +3109,7 @@ Thanks to everyone who contributed to this release:
 
 #### Bug Fixes
 
-- Add a `security` option to `kubb.config.ts` that sets which local files and hosts Kubb may read.
+- Add a `security` option to `kubb.config.ts` that sets which local files and hosts Kubb may read. ([#4842](https://github.com/kubb-labs/kubb/pull/4842), [`cdad747`](https://github.com/kubb-labs/kubb/commit/cdad7474dac349dc28a958a918480d15f0227d23))
   
   - Refuse secret files such as `.env`, keys, and `credentials.json` with `KUBB_ACCESS_REFUSED`, on a Kubb Studio agent and in the MCP server too.
   - Add `createHarness` to `@kubb/core` and `@kubb/kit`, with a custom `Transport` in place of `nodeTransport`.
@@ -3121,7 +3121,7 @@ Thanks to everyone who contributed to this release:
       net: { allow: ['specs.corp.internal'] },
     },
   })
-  ``` ([#4842](https://github.com/kubb-labs/kubb/pull/4842), [`cdad747`](https://github.com/kubb-labs/kubb/commit/cdad7474dac349dc28a958a918480d15f0227d23))
+  ```
 - Fail with `KUBB_INVALID_CONFIG` on a missing config, missing `output.path`, or unknown `output.format` or `output.lint` tool. `kubb generate --check` and `assertValidConfig(config)` from `kubb/kit` run the same check. ([#4832](https://github.com/kubb-labs/kubb/pull/4832), [`14fa006`](https://github.com/kubb-labs/kubb/commit/14fa0069c265866932dcdb72be03d52c0d9b20a0))
 - MCP server fixes:
   
@@ -3160,13 +3160,13 @@ Thanks to everyone who contributed to this release:
   - A throwing plugin listener fails only that plugin, with `KUBB_PLUGIN_FAILED`.
   - Reporters from `createReporter` get `reset`, so aborted runs never leak into the next report.
   - Known CLI and Studio errors report their own diagnostic code instead of `KUBB_UNKNOWN`. ([#4834](https://github.com/kubb-labs/kubb/pull/4834), [`9f7b6f8`](https://github.com/kubb-labs/kubb/commit/9f7b6f894a848c25d6611cc437fa8c49e04a14fe))
-- Rename the agent type `cli` to `local`, the name Kubb Studio now uses for an agent on your own machine.
+- Rename the agent type `cli` to `local`, the name Kubb Studio now uses for an agent on your own machine. ([#4842](https://github.com/kubb-labs/kubb/pull/4842), [`cdad747`](https://github.com/kubb-labs/kubb/commit/cdad7474dac349dc28a958a918480d15f0227d23))
   
   ```diff
   - pairAgent({ type: 'cli', ... })
   + pairAgent({ type: 'local', ... })
-  ``` ([#4842](https://github.com/kubb-labs/kubb/pull/4842), [`cdad747`](https://github.com/kubb-labs/kubb/commit/cdad7474dac349dc28a958a918480d15f0227d23))
-- Remove `--allow-file-refs` from `kubb studio`: `security` in the config now sets what a `$ref` may read.
+  ```
+- Remove `--allow-file-refs` from `kubb studio`: `security` in the config now sets what a `$ref` may read. ([#4842](https://github.com/kubb-labs/kubb/pull/4842), [`cdad747`](https://github.com/kubb-labs/kubb/commit/cdad7474dac349dc28a958a918480d15f0227d23))
   
   - Drop `allowFileRefs` from the permissions an agent reports to Kubb Studio.
   
@@ -3174,12 +3174,12 @@ Thanks to everyone who contributed to this release:
   - npx kubb studio connect --allow-file-refs
   + // kubb.config.ts
   + security: { read: { allow: ['../shared-schemas'] }, net: { allow: ['specs.corp.internal'] } }
-  ``` ([#4842](https://github.com/kubb-labs/kubb/pull/4842), [`cdad747`](https://github.com/kubb-labs/kubb/commit/cdad7474dac349dc28a958a918480d15f0227d23))
+  ```
 - Config saves and extension commands refuse with `AgentMessage` constants, so Kubb Studio must match those instead of the old text. ([#4834](https://github.com/kubb-labs/kubb/pull/4834), [`9f7b6f8`](https://github.com/kubb-labs/kubb/commit/9f7b6f894a848c25d6611cc437fa8c49e04a14fe))
 
 #### Bug Fixes
 
-- Add a `security` option to `kubb.config.ts` that sets which local files and hosts Kubb may read.
+- Add a `security` option to `kubb.config.ts` that sets which local files and hosts Kubb may read. ([#4842](https://github.com/kubb-labs/kubb/pull/4842), [`cdad747`](https://github.com/kubb-labs/kubb/commit/cdad7474dac349dc28a958a918480d15f0227d23))
   
   - Refuse secret files such as `.env`, keys, and `credentials.json` with `KUBB_ACCESS_REFUSED`, on a Kubb Studio agent and in the MCP server too.
   - Add `createHarness` to `@kubb/core` and `@kubb/kit`, with a custom `Transport` in place of `nodeTransport`.
@@ -3191,7 +3191,7 @@ Thanks to everyone who contributed to this release:
       net: { allow: ['specs.corp.internal'] },
     },
   })
-  ``` ([#4842](https://github.com/kubb-labs/kubb/pull/4842), [`cdad747`](https://github.com/kubb-labs/kubb/commit/cdad7474dac349dc28a958a918480d15f0227d23))
+  ```
 - Studio generation and save fixes:
   
   - A staging directory that cannot be removed no longer blocks later generations or reconnects.
@@ -3357,12 +3357,12 @@ Thanks to everyone who contributed to this release:
 
 #### Bug Fixes
 
-- Keep every `pattern` of an `allOf`, so the value must match all of them.
+- Keep every `pattern` of an `allOf`, so the value must match all of them. ([#4813](https://github.com/kubb-labs/kubb/pull/4813), [`bcb6a29`](https://github.com/kubb-labs/kubb/commit/bcb6a29b365bb53d6950e5317698a46dd9fc60ee))
   
   ```diff
   - value: z.string().regex(/^[a-z]*$/)
   + value: z.string().regex(/^[a-z]*$/).regex(/^[^q]*$/)
-  ``` ([#4813](https://github.com/kubb-labs/kubb/pull/4813), [`bcb6a29`](https://github.com/kubb-labs/kubb/commit/bcb6a29b365bb53d6950e5317698a46dd9fc60ee))
+  ```
 
 ### Contributors
 
@@ -3542,7 +3542,7 @@ Thanks to everyone who contributed to this release:
 
 #### Bug Fixes
 
-- Follow schema references for `schemaName` entries in `include`, `exclude`, and `override`.
+- Follow schema references for `schemaName` entries in `include`, `exclude`, and `override`. ([#4788](https://github.com/kubb-labs/kubb/pull/4788), [`0007dde`](https://github.com/kubb-labs/kubb/commit/0007ddefd2da5f78a600a74024609fa87151f85c))
   
   - `include` also generates the schemas the matched schemas reference.
   - `exclude` also drops the schemas only the excluded schemas reference.
@@ -3553,7 +3553,7 @@ Thanks to everyone who contributed to this release:
       { type: 'schemaName', pattern: '^Pet$' },
   -   { type: 'schemaName', pattern: '^Store$' }, // Pet references Store
     ],
-  ``` ([#4788](https://github.com/kubb-labs/kubb/pull/4788), [`0007dde`](https://github.com/kubb-labs/kubb/commit/0007ddefd2da5f78a600a74024609fa87151f85c))
+  ```
 
 ### Contributors
 
@@ -3663,13 +3663,13 @@ Thanks to everyone who contributed to this release:
 
 #### Features
 
-- Add `diagnostics.ignore` to the config, to hide warning and info diagnostics by code. Errors are never hidden.
+- Add `diagnostics.ignore` to the config, to hide warning and info diagnostics by code. Errors are never hidden. ([#4759](https://github.com/kubb-labs/kubb/pull/4759), [`e6a8df1`](https://github.com/kubb-labs/kubb/commit/e6a8df1276f79eebb0d09ad1e7b436a55a2b5098))
   
   ```ts
   export default defineConfig({
     diagnostics: { ignore: ['KUBB_UNSUPPORTED_FORMAT'] },
   })
-  ``` ([#4759](https://github.com/kubb-labs/kubb/pull/4759), [`e6a8df1`](https://github.com/kubb-labs/kubb/commit/e6a8df1276f79eebb0d09ad1e7b436a55a2b5098))
+  ```
 
 ### Contributors
 
@@ -3755,20 +3755,20 @@ Thanks to everyone who contributed to this release:
 
 #### Bug Fixes
 
-- Write a single `FileNode` that a generator returns, so an AST generator no longer has to wrap one file in a list.
+- Write a single `FileNode` that a generator returns, so an AST generator no longer has to wrap one file in a list. ([#4737](https://github.com/kubb-labs/kubb/pull/4737), [`043a34c`](https://github.com/kubb-labs/kubb/commit/043a34cc628ee732877334ead87169f06541008f))
   
   ```diff
    schema(node, ctx) {
   -  return [ast.factory.createFile({ ...ctx.file(node), sources })]
   +  return ast.factory.createFile({ ...ctx.file(node), sources })
    },
-  ``` ([#4737](https://github.com/kubb-labs/kubb/pull/4737), [`043a34c`](https://github.com/kubb-labs/kubb/commit/043a34cc628ee732877334ead87169f06541008f))
+  ```
 
 ### @kubb/kit
 
 #### Bug Fixes
 
-- Accept several macros in one `addMacro(...macros)` call, and deprecate `setMacros`. A plugin passes its own `macros` option to `addMacro`.
+- Accept several macros in one `addMacro(...macros)` call, and deprecate `setMacros`. A plugin passes its own `macros` option to `addMacro`. ([#4742](https://github.com/kubb-labs/kubb/pull/4742), [`4a48bc3`](https://github.com/kubb-labs/kubb/commit/4a48bc31d6ddd36e2f3c8380d101b01bf394264b))
   
   ```diff
    setup(options) {
@@ -3776,8 +3776,8 @@ Thanks to everyone who contributed to this release:
   +  addMacro(...defaultMacros, ...(options.macros ?? []))
      return options
    },
-  ``` ([#4742](https://github.com/kubb-labs/kubb/pull/4742), [`4a48bc3`](https://github.com/kubb-labs/kubb/commit/4a48bc31d6ddd36e2f3c8380d101b01bf394264b))
-- Render JSX with `jsxRenderer` when a generator sets no `renderer`, so JSX generators no longer need the `renderer` line.
+  ```
+- Render JSX with `jsxRenderer` when a generator sets no `renderer`, so JSX generators no longer need the `renderer` line. ([#4736](https://github.com/kubb-labs/kubb/pull/4736), [`c204780`](https://github.com/kubb-labs/kubb/commit/c204780a26cadfbac3946d938c87498e12ee5897))
   
   - Keeps an explicit `renderer`, and `renderer: null` still skips rendering.
   - Warns when a generator returns something no renderer can write. Before, it wrote nothing without a word.
@@ -3788,8 +3788,8 @@ Thanks to everyone who contributed to this release:
   -  renderer: jsxRenderer,
      schema(node, ctx) { … },
    })
-  ``` ([#4736](https://github.com/kubb-labs/kubb/pull/4736), [`c204780`](https://github.com/kubb-labs/kubb/commit/c204780a26cadfbac3946d938c87498e12ee5897))
-- Add `defineTemplate` and `addTemplate`, so a plugin writes its files with one plain value per node kind: `'Schema'`, `'Operation'` or `'Operations'`.
+  ```
+- Add `defineTemplate` and `addTemplate`, so a plugin writes its files with one plain value per node kind: `'Schema'`, `'Operation'` or `'Operations'`. ([#4741](https://github.com/kubb-labs/kubb/pull/4741), [`27e15cb`](https://github.com/kubb-labs/kubb/commit/27e15cb024632bbff624e88825cb7a046971a408))
   
   - Types the node `render` gets from `kind`, and renders JSX with `jsxRenderer` unless `addTemplate(template, { renderer })` names another.
   - Deprecates `defineGenerator`, `addGenerator` and the `Generator` type. Kit runs each generator as one template per method, so existing generators keep working.
@@ -3797,7 +3797,7 @@ Thanks to everyone who contributed to this release:
   ```diff
   -addGenerator(defineGenerator({ name: 'zod', schema(node, ctx) { … } }))
   +addTemplate(defineTemplate({ kind: 'Schema', render(node, ctx) { … } }))
-  ``` ([#4741](https://github.com/kubb-labs/kubb/pull/4741), [`27e15cb`](https://github.com/kubb-labs/kubb/commit/27e15cb024632bbff624e88825cb7a046971a408))
+  ```
 
 ### Contributors
 
@@ -3811,14 +3811,14 @@ Thanks to everyone who contributed to this release:
 
 #### Bug Fixes
 
-- Describe imports and exports with language-agnostic `names`, each a type or a value through its `space`.
+- Describe imports and exports with language-agnostic `names`, each a type or a value through its `space`. ([#4732](https://github.com/kubb-labs/kubb/pull/4732), [`b2b1507`](https://github.com/kubb-labs/kubb/commit/b2b15078a4876ea3d81265efcdca17e3e4a6ca59))
   
   - Deprecates `name`, `isTypeOnly`, `isNameSpace` and `asAlias` until v6. They still print the same output.
   
   ```diff
   - <File.Import name={['Pet']} path="./models" isTypeOnly />
   + <File.Import names={[{ name: 'Pet', space: 'type' }]} path="./models" />
-  ``` ([#4732](https://github.com/kubb-labs/kubb/pull/4732), [`b2b1507`](https://github.com/kubb-labs/kubb/commit/b2b15078a4876ea3d81265efcdca17e3e4a6ca59))
+  ```
 - Keep vendor extensions (`x-*` keys) as `extensions` on schema, parameter, request body, response and content nodes, and a binary schema's `contentMediaType` and `contentEncoding` on its `blob` node as `content`.
   
   - Adds `BlobSchemaNode` for `blob` nodes. `ScalarSchemaType` still includes `blob`, but `ScalarSchemaNode` no longer does: type a blob node as `BlobSchemaNode` instead. ([#4734](https://github.com/kubb-labs/kubb/pull/4734), [`f2843c7`](https://github.com/kubb-labs/kubb/commit/f2843c7af4d0cb582c6e4e66883761228094a8a0))
@@ -3842,13 +3842,13 @@ Thanks to everyone who contributed to this release:
 #### Bug Fixes
 
 - Speed up import merging on large specs by caching each import's relative path, with no change to the generated output. ([#4729](https://github.com/kubb-labs/kubb/pull/4729), [`c114090`](https://github.com/kubb-labs/kubb/commit/c114090f22ca9d3f55d5189b753e4e6daa4d618b))
-- `SourceNode` takes the same props as `Code` and `Function`: `export` and `default`. Barrels list every source with `export`, except a `default` one. `Code` also takes `default`. `isExportable` and `isIndexable` are deprecated, and barrels still read `isIndexable` until Kubb v6.
+- `SourceNode` takes the same props as `Code` and `Function`: `export` and `default`. Barrels list every source with `export`, except a `default` one. `Code` also takes `default`. `isExportable` and `isIndexable` are deprecated, and barrels still read `isIndexable` until Kubb v6. ([#4725](https://github.com/kubb-labs/kubb/pull/4725), [`8a2b2e4`](https://github.com/kubb-labs/kubb/commit/8a2b2e4ce7e8b35299f3d270ee4ceca6a333d49f))
   
   ```diff
   - createSource({ name: 'Pet', isExportable: true, isIndexable: true, nodes })
   + createSource({ name: 'Pet', export: true, nodes })
-  ``` ([#4725](https://github.com/kubb-labs/kubb/pull/4725), [`8a2b2e4`](https://github.com/kubb-labs/kubb/commit/8a2b2e4ce7e8b35299f3d270ee4ceca6a333d49f))
-- `inline` moves to the file. `<File inline>` marks a file that is never written, and each file that imports from it gets the body of each `Const` or `Type` it imports. A `Function`, or printed `Code` text, has no such body, so importing one reports a problem. Only the deprecated `<Function inline>` still supplies its stored body. `inline` on `Const`, `Type` and `Function`, and `SourceNode.inline`, are deprecated until Kubb v6.
+  ```
+- `inline` moves to the file. `<File inline>` marks a file that is never written, and each file that imports from it gets the body of each `Const` or `Type` it imports. A `Function`, or printed `Code` text, has no such body, so importing one reports a problem. Only the deprecated `<Function inline>` still supplies its stored body. `inline` on `Const`, `Type` and `Function`, and `SourceNode.inline`, are deprecated until Kubb v6. ([#4728](https://github.com/kubb-labs/kubb/pull/4728), [`2156bab`](https://github.com/kubb-labs/kubb/commit/2156bab653c9f56a67006f0c937abbf959db937b))
   
   ```diff
   - <File baseName="AddPet.ts" path={path}>
@@ -3857,13 +3857,13 @@ Thanks to everyone who contributed to this release:
   + <File baseName="AddPet.ts" path={path} inline>
   +   <Type export name="AddPetStatus200">{'Pet'}</Type>
   + </File>
-  ``` ([#4728](https://github.com/kubb-labs/kubb/pull/4728), [`2156bab`](https://github.com/kubb-labs/kubb/commit/2156bab653c9f56a67006f0c937abbf959db937b))
-- `Type` and `TypeNode` take `syntax: 'interface'`, which prints `interface Name { … }` in place of `type Name = …`.
+  ```
+- `Type` and `TypeNode` take `syntax: 'interface'`, which prints `interface Name { … }` in place of `type Name = …`. ([#4725](https://github.com/kubb-labs/kubb/pull/4725), [`8a2b2e4`](https://github.com/kubb-labs/kubb/commit/8a2b2e4ce7e8b35299f3d270ee4ceca6a333d49f))
   
   ```tsx
   <Type export name="Pet" syntax="interface">{'{ id: number }'}</Type>
   // export interface Pet { id: number }
-  ``` ([#4725](https://github.com/kubb-labs/kubb/pull/4725), [`8a2b2e4`](https://github.com/kubb-labs/kubb/commit/8a2b2e4ce7e8b35299f3d270ee4ceca6a333d49f))
+  ```
 
 ### @kubb/cli
 
@@ -3913,7 +3913,7 @@ Thanks to everyone who contributed to this release:
   - Read typed options from `this.options`. The second argument types `options` as `object`.
   - Macro callbacks get their visitor context as `this`.
   - One-argument handlers keep working. ([#4708](https://github.com/kubb-labs/kubb/pull/4708), [`a36be81`](https://github.com/kubb-labs/kubb/commit/a36be81ef499bfcece17fc3aaa4d7d9260a4b65c))
-- Add `setPrinter` to `@kubb/kit`, so a plugin registers its printer in `setup` and generators read it as `ctx.printer`.
+- Add `setPrinter` to `@kubb/kit`, so a plugin registers its printer in `setup` and generators read it as `ctx.printer`. ([#4701](https://github.com/kubb-labs/kubb/pull/4701), [`eb9c9d9`](https://github.com/kubb-labs/kubb/commit/eb9c9d9cc843e1ddd0c1d5100bebc2d330a346f8))
   
   - Kit builds the printer once per build and once per matching `override`.
   - `printer.with(extra)` returns the printer with `extra` merged over its options.
@@ -3924,20 +3924,20 @@ Thanks to everyone who contributed to this release:
   ```diff
   - printer.print(node, { optionalType })
   + printer.with({ optionalType }).print(node)
-  ``` ([#4701](https://github.com/kubb-labs/kubb/pull/4701), [`eb9c9d9`](https://github.com/kubb-labs/kubb/commit/eb9c9d9cc843e1ddd0c1d5100bebc2d330a346f8))
+  ```
 
 ### @kubb/core
 
 #### Bug Fixes
 
-- `PluginType` from `@kubb/core` takes only the name, options and resolved options. Import it from `@kubb/kit` to also pass the resolver and printer.
+- `PluginType` from `@kubb/core` takes only the name, options and resolved options. Import it from `@kubb/kit` to also pass the resolver and printer. ([#4713](https://github.com/kubb-labs/kubb/pull/4713), [`263c90f`](https://github.com/kubb-labs/kubb/commit/263c90f326c57856e0fe3b42661a1a1af50d80f9))
   
   ```diff
   - import type { PluginType } from '@kubb/core'
   + import type { PluginType } from '@kubb/kit'
   
     type PluginTs = PluginType<'plugin-ts', Options, ResolvedOptions, ResolverTs>
-  ``` ([#4713](https://github.com/kubb-labs/kubb/pull/4713), [`263c90f`](https://github.com/kubb-labs/kubb/commit/263c90f326c57856e0fe3b42661a1a1af50d80f9))
+  ```
 - Add `memo.get(key)`, `memo.set(key, value)` and `memo.has(key)`, so a stored value can be read or replaced.
   
   - The setup context gains `plugin`, so `useKubb().plugin.name` works in `setup`. ([#4696](https://github.com/kubb-labs/kubb/pull/4696), [`266052e`](https://github.com/kubb-labs/kubb/commit/266052edccab9dcf9ac135c7a6d38f75080e74f8))
@@ -3956,7 +3956,7 @@ Thanks to everyone who contributed to this release:
   - They never reach the shared hooks bus.
   - The shared-schema data is in the build memo under `kubb:sharedSchemas`. ([#4697](https://github.com/kubb-labs/kubb/pull/4697), [`2d77280`](https://github.com/kubb-labs/kubb/commit/2d77280f351404dbc7e340ef04058b282bb585ad))
 - Keep `KubbDriver.getResolver` as a deprecated method until v6, so published plugins that call `ctx.driver.getResolver(name)` keep working. It returns the resolver the plugin set with kit's `setResolver`, and throws `KUBB_MOVED_TO_KIT` when there is none. Use `ctx.getResolver(name)` in a generator, or `getResolver(name)` from `kubb/kit` in any other hook, such as a visit hook. ([#4723](https://github.com/kubb-labs/kubb/pull/4723), [`82583e2`](https://github.com/kubb-labs/kubb/commit/82583e2554ce85b15da6d77f32e5889467a74bd8))
-- Move resolvers, generators and macros from `@kubb/core` to `@kubb/kit`. Core now only walks the input through each plugin's visit hooks.
+- Move resolvers, generators and macros from `@kubb/core` to `@kubb/kit`. Core now only walks the input through each plugin's visit hooks. ([#4698](https://github.com/kubb-labs/kubb/pull/4698), [`7efaee4`](https://github.com/kubb-labs/kubb/commit/7efaee46524f4fdde945ee79e6f834aa3a0115e6))
   
   - Moved to `@kubb/kit`: `Resolver`, `createResolver`, `defineResolver`, `toFilePath`, `defineGenerator`, the `addGenerator`, `setResolver`, `addMacro` and `setMacros` composables, and the `Generator`, `GeneratorContext` and resolver types.
   - Removed from core: `ResolverLike`, the `resolver`, `generators` and `macros` fields of `NormalizedPlugin`, `ctx.resolver` and `ctx.getResolver` on visit hooks, and the `renderGenerator*` mocks.
@@ -3968,7 +3968,7 @@ Thanks to everyone who contributed to this release:
   ```diff
   - import { createResolver, defineExtension, defineGenerator } from '@kubb/core'
   + import { createResolver, defineExtension, defineGenerator } from 'kubb/kit'
-  ``` ([#4698](https://github.com/kubb-labs/kubb/pull/4698), [`7efaee4`](https://github.com/kubb-labs/kubb/commit/7efaee46524f4fdde945ee79e6f834aa3a0115e6))
+  ```
 - Run the plugin visit hooks with the plugin's visit context, so `this`, `ctx` and `useKubb()` are the same object and composables such as `memo()` work there. ([#4707](https://github.com/kubb-labs/kubb/pull/4707), [`7e39af2`](https://github.com/kubb-labs/kubb/commit/7e39af27171f28f40a2753f12d94c15a87073b3f))
 
 ### @kubb/kit
@@ -3984,7 +3984,7 @@ Thanks to everyone who contributed to this release:
   - Returns `baseName`, `path`, `meta`, and the `banner` and `footer` from the plugin's `output`.
   - Adds an `Operation` suffix when an operation file would land on a schema file of a plugin with a schema generator.
   - Pass `plugin` to get another plugin's file. A missing plugin reports `KUBB_PLUGIN_NOT_FOUND`. ([#4718](https://github.com/kubb-labs/kubb/pull/4718), [`cefe625`](https://github.com/kubb-labs/kubb/commit/cefe625816d4c4fe8310a83c8cf1627b99d27063))
-- Add `from`, `provide` and `code`, so a generator imports another plugin's names without looking up its files.
+- Add `from`, `provide` and `code`, so a generator imports another plugin's names without looking up its files. ([#4719](https://github.com/kubb-labs/kubb/pull/4719), [`c8a79ae`](https://github.com/kubb-labs/kubb/commit/c8a79ae011d2fb63a76691083572696d21166c59))
   
   - `from(source?)`, also `ctx.from(source)`, wraps a plugin's resolver so each name it returns comes with its import. `from(source).ref(node, name)` imports any other name.
   - `provide(name, factory, { priority })` offers a resolver under a shared name such as `'types'`, typed in `Kubb.ProvideRegistry`. The highest priority wins.
@@ -3995,7 +3995,7 @@ Thanks to everyone who contributed to this release:
   ```tsx
   const types = ctx.from('plugin-ts').resolver
   const source = code`export const petSchema = z.object({}) satisfies z.ZodType<${types.name('Pet')}>`
-  ``` ([#4719](https://github.com/kubb-labs/kubb/pull/4719), [`c8a79ae`](https://github.com/kubb-labs/kubb/commit/c8a79ae011d2fb63a76691083572696d21166c59))
+  ```
 - Run generators and the printer factory with the generator context, so composables such as `useConfig()` work in `match`, `schema`, `operation`, `operations` and `setPrinter`.
   
   - `this`, `ctx` and `useKubb()` are the same object. `this` used to be the generator.
@@ -4049,7 +4049,7 @@ Thanks to everyone who contributed to this release:
 
 #### Features
 
-- Remove the `ast` helpers that only code-generation plugins use, so `@kubb/ast` keeps the node tree and the helpers Kubb itself needs. This is a breaking change for plugins that call them.
+- Remove the `ast` helpers that only code-generation plugins use, so `@kubb/ast` keeps the node tree and the helpers Kubb itself needs. This is a breaking change for plugins that call them. ([#4687](https://github.com/kubb-labs/kubb/pull/4687), [`0973abd`](https://github.com/kubb-labs/kubb/commit/0973abdb5e8d6bb8c99e0176936af8d0d27657d8))
   
   - Removes `ast.auth`, `ast.server`, `ast.mediaType.getKind`, `ast.mediaType.isStream`, `ast.schema.getNumberBounds` and `ast.graph.containsCircular`.
   - Removes everything in `ast.http` except `ast.http.isOperation`: `groupParameters`, `getRequestGroups`, `getBaseURL`, `requestBody`, `responses` and `status`.
@@ -4063,7 +4063,7 @@ Thanks to everyone who contributed to this release:
   - type DateType = ast.ParserOptions['dateType']
   + import type { ParserOptions } from '@kubb/adapter-oas'
   + type DateType = ParserOptions['dateType']
-  ``` ([#4687](https://github.com/kubb-labs/kubb/pull/4687), [`0973abd`](https://github.com/kubb-labs/kubb/commit/0973abdb5e8d6bb8c99e0176936af8d0d27657d8))
+  ```
 - `@kubb/ast` now answers common questions about nodes, so plugins outside the plugins repo can use the same helpers:
   
   - `ast.schema.is(node, kind, { follow })` checks whether a schema is `binary`, `string`, `text`, `scalar`, `const`, `enumLike`, or `untyped`. With `follow: ['ref', 'array']`, it also looks through refs and array items.
@@ -4073,7 +4073,7 @@ Thanks to everyone who contributed to this release:
   
   `ast.schema.isString` and the `followRefs` option of `ast.schema.find` are deprecated. Use `ast.schema.is(node, 'string')` and `follow: ['ref']`. Both are removed in Kubb v6. ([#4683](https://github.com/kubb-labs/kubb/pull/4683), [`a012080`](https://github.com/kubb-labs/kubb/commit/a012080800f0b85fa33ade20157de8205bc799c8))
 - Printer handlers can pass options to one child: `this.transform(node, options)` and `this.base(node, options)` merge them over `this.options` for that call only, and leave the caller's options unchanged. `this.parent` is the schema node whose handler called `this.transform`, and `printer.transform` and `printer.print` take the same optional `options`. Imports declared by nested handlers reach `printer.drainImports()`. ([#4686](https://github.com/kubb-labs/kubb/pull/4686), [`d1549be`](https://github.com/kubb-labs/kubb/commit/d1549be63c8d09467ba742633f8cb383bba0aa05))
-- Import each `ast.*` namespace from its own path, so a package can extend a namespace and keep its types.
+- Import each `ast.*` namespace from its own path, so a package can extend a namespace and keep its types. ([#4687](https://github.com/kubb-labs/kubb/pull/4687), [`0973abd`](https://github.com/kubb-labs/kubb/commit/0973abdb5e8d6bb8c99e0176936af8d0d27657d8))
   
   - Adds `@kubb/ast/factory`, `/file`, `/graph`, `/http`, `/json`, `/macro`, `/mediaType`, `/node`, `/ref` and `/schema`, each the same as `ast.<name>`.
   
@@ -4081,7 +4081,7 @@ Thanks to everyone who contributed to this release:
   // http.ts: everything from ast.http, plus one local helper
   export * from '@kubb/ast/http'
   export { getRetryAfter } from './retryAfter.ts'
-  ``` ([#4687](https://github.com/kubb-labs/kubb/pull/4687), [`0973abd`](https://github.com/kubb-labs/kubb/commit/0973abdb5e8d6bb8c99e0176936af8d0d27657d8))
+  ```
 
 ### @kubb/core
 
@@ -4123,7 +4123,7 @@ Thanks to everyone who contributed to this release:
 
 #### Bug Fixes
 
-- Add `ast.json.stringify` and `ast.json.parse` to cache a parsed spec or send it to another thread or process.
+- Add `ast.json.stringify` and `ast.json.parse` to cache a parsed spec or send it to another thread or process. ([#4663](https://github.com/kubb-labs/kubb/pull/4663), [`b7771d5`](https://github.com/kubb-labs/kubb/commit/b7771d5bda1cdd8d9cd260f738e6445123fa5690))
   
   - `ast.json.stringify(input)` writes every schema a ref points at once. A plain `JSON.stringify(input)` writes it again at every ref, which made a 618-schema spec 76 MB instead of 10 MB.
   - `ast.json.parse(text)` returns the `InputNode`, with refs to one schema sharing one object again.
@@ -4133,7 +4133,7 @@ Thanks to everyone who contributed to this release:
   
   const text = ast.json.stringify(input)
   const restored = ast.json.parse(text)
-  ``` ([#4663](https://github.com/kubb-labs/kubb/pull/4663), [`b7771d5`](https://github.com/kubb-labs/kubb/commit/b7771d5bda1cdd8d9cd260f738e6445123fa5690))
+  ```
 
 ### @kubb/core
 
@@ -4638,7 +4638,7 @@ Thanks to everyone who contributed to this release:
 
 #### Features
 
-- Read the OpenAPI 3.2 fields for streamed responses, so plugins can type `text/event-stream`, JSON Lines, NDJSON and JSON Text Sequence content.
+- Read the OpenAPI 3.2 fields for streamed responses, so plugins can type `text/event-stream`, JSON Lines, NDJSON and JSON Text Sequence content. ([#4541](https://github.com/kubb-labs/kubb/pull/4541), [`1acf140`](https://github.com/kubb-labs/kubb/commit/1acf14004f35caabadc422e0d1353f2aade0cfd6))
   
   - `ContentNode` gets `stream` with the item `schema` and `shape` for a stream of items. `schema` holds the same item node, so a plugin that only reads `schema` types one item.
   - A `text/event-stream` item schema becomes one event type per `oneOf` member, with `event` as a literal and `data` typed from `contentSchema`.
@@ -4661,7 +4661,7 @@ Thanks to everyone who contributed to this release:
   
   ```ts
   type StreamEvent = { event: 'message_delta'; data: MessageDelta } | { event: 'ping'; data?: string }
-  ``` ([#4541](https://github.com/kubb-labs/kubb/pull/4541), [`1acf140`](https://github.com/kubb-labs/kubb/commit/1acf14004f35caabadc422e0d1353f2aade0cfd6))
+  ```
 
 ### @kubb/kit
 
@@ -4949,13 +4949,13 @@ Thanks to everyone who contributed to this release:
 
 #### Features
 
-- Add inline sources. Files that import a source marked `inline: { expression }` get the expression in place of the name, and a file whose sources are all inline is not written. The parser for the file's extension supplies the language rules through the new `inline` member, which `parserTs` implements.
+- Add inline sources. Files that import a source marked `inline: { expression }` get the expression in place of the name, and a file whose sources are all inline is not written. The parser for the file's extension supplies the language rules through the new `inline` member, which `parserTs` implements. ([#4438](https://github.com/kubb-labs/kubb/pull/4438), [`065536e`](https://github.com/kubb-labs/kubb/commit/065536e7ffab544375efe7b96623e739b64d215c))
   
   ```tsx
   <File.Source name="AddPetStatus200" isTypeOnly isExportable inline={{ expression: 'Pet' }}>
     {`export type AddPetStatus200 = Pet`}
   </File.Source>
-  ``` ([#4438](https://github.com/kubb-labs/kubb/pull/4438), [`065536e`](https://github.com/kubb-labs/kubb/commit/065536e7ffab544375efe7b96623e739b64d215c))
+  ```
 
 ### Contributors
 
@@ -5234,12 +5234,12 @@ Thanks to everyone who contributed to this release:
 
 #### Bug Fixes
 
-- Load the compiler API from `@typescript/typescript6`, so `print` keeps working next to TypeScript 7, which no longer exports it. Custom printers that build compiler nodes import `ts` from `@typescript/typescript6`.
+- Load the compiler API from `@typescript/typescript6`, so `print` keeps working next to TypeScript 7, which no longer exports it. Custom printers that build compiler nodes import `ts` from `@typescript/typescript6`. ([#4370](https://github.com/kubb-labs/kubb/pull/4370), [`b3bc95a`](https://github.com/kubb-labs/kubb/commit/b3bc95a4af3b94cfa2aa2ea282572663904eeebf))
   
   ```diff
   - import ts from 'typescript'
   + import ts from '@typescript/typescript6'
-  ``` ([#4370](https://github.com/kubb-labs/kubb/pull/4370), [`b3bc95a`](https://github.com/kubb-labs/kubb/commit/b3bc95a4af3b94cfa2aa2ea282572663904eeebf))
+  ```
 
 ### kubb
 
@@ -5520,12 +5520,12 @@ Thanks to everyone who contributed to this release:
 
 #### Bug Fixes
 
-- Keep the JSON Schema `not` keyword instead of dropping it. `@kubb/ast` gains a `not` schema node with one member, and `@kubb/adapter-oas` parses `{ type: string, not: X }` as `intersection[string, not[X]]`. A printer that cannot express negation returns `null` for the `not` node, so TypeScript output does not change.
+- Keep the JSON Schema `not` keyword instead of dropping it. `@kubb/ast` gains a `not` schema node with one member, and `@kubb/adapter-oas` parses `{ type: string, not: X }` as `intersection[string, not[X]]`. A printer that cannot express negation returns `null` for the `not` node, so TypeScript output does not change. ([#4308](https://github.com/kubb-labs/kubb/pull/4308), [`fb0a79c`](https://github.com/kubb-labs/kubb/commit/fb0a79cf74484f8b3781d08f32bb402f6d64c8f1))
   
   ```ts
   // Username: { type: string, minLength: 3, not: { $ref: '#/components/schemas/ReservedName' } }
   { type: 'intersection', members: [{ type: 'string', min: 3 }, { type: 'not', members: [{ type: 'ref', ref: '#/components/schemas/ReservedName' }] }] }
-  ``` ([#4308](https://github.com/kubb-labs/kubb/pull/4308), [`fb0a79c`](https://github.com/kubb-labs/kubb/commit/fb0a79cf74484f8b3781d08f32bb402f6d64c8f1))
+  ```
 - Keep every `Heading`, `Paragraph`, `List`, `Callout`, and `Frontmatter` in a markdown file. Each one used to share a source name, so a file kept only the first of each kind. An unnamed source now only drops when the same node is added twice, so a file can repeat a paragraph or a table. ([#4302](https://github.com/kubb-labs/kubb/pull/4302), [`919f982`](https://github.com/kubb-labs/kubb/commit/919f9828a8dc829c8292d7ad2188f8aa634cdf89))
 
 ### Contributors
@@ -5580,7 +5580,7 @@ Thanks to everyone who contributed to this release:
 
 #### Bug Fixes
 
-- Remove unused core surface so plugins build on a smaller API.
+- Remove unused core surface so plugins build on a smaller API. ([#4293](https://github.com/kubb-labs/kubb/pull/4293), [`d5bca28`](https://github.com/kubb-labs/kubb/commit/d5bca28594a6df117b98fb902397c670fd6008d6))
   
   - Remove `Storage.existsItem`, `Reporter[Symbol.dispose]`, `FileManagerHooks` and `FileManager#hooks`. `FileManager.write()` now emits `kubb:files:processing:*` on the kubb hooks it receives.
   - `createAdapter`, `defineParser` and `definePlugin` accept only the definition object. The factory-function form and the parser `setup` alias are gone. Use `defineExtension`.
@@ -5594,13 +5594,13 @@ Thanks to everyone who contributed to this release:
   
   // After
   const plugin = defineExtension({ kind: 'plugin', meta: { name: 'x' }, setup() {} })
-  ``` ([#4293](https://github.com/kubb-labs/kubb/pull/4293), [`d5bca28`](https://github.com/kubb-labs/kubb/commit/d5bca28594a6df117b98fb902397c670fd6008d6))
+  ```
 
 ### @kubb/kit
 
 #### Bug Fixes
 
-- `Url.toGroupedTemplateString` uses dot access for path parameters named like reserved words.
+- `Url.toGroupedTemplateString` uses dot access for path parameters named like reserved words. ([#4293](https://github.com/kubb-labs/kubb/pull/4293), [`d5bca28`](https://github.com/kubb-labs/kubb/commit/d5bca28594a6df117b98fb902397c670fd6008d6))
   
   ```typescript
   // Before
@@ -5608,7 +5608,7 @@ Thanks to everyone who contributed to this release:
   
   // After
   const after = `/pets/${path.class}`
-  ``` ([#4293](https://github.com/kubb-labs/kubb/pull/4293), [`d5bca28`](https://github.com/kubb-labs/kubb/commit/d5bca28594a6df117b98fb902397c670fd6008d6))
+  ```
 
 ### @kubb/mcp
 
@@ -5780,7 +5780,7 @@ Thanks to everyone who contributed to this release:
 
 #### Features
 
-- Install, update, and list reviewed plugins, adapters, and parsers from the Kubb registry at `https://kubb.dev/registry`. Registry support landed across 5.8.1 to 5.8.4 and is stable from this release.
+- Install, update, and list reviewed plugins, adapters, and parsers from the Kubb registry at `https://kubb.dev/registry`. Registry support landed across 5.8.1 to 5.8.4 and is stable from this release. ([#4271](https://github.com/kubb-labs/kubb/pull/4271), [`329b478`](https://github.com/kubb-labs/kubb/commit/329b478aeebc9fb416615b4f3012e2d24ec15b38))
   
   - `kubb add <id>` installs an extension at the version the registry pins, after it checks that the extension supports your Kubb version. It also adds a plugin to `kubb.config.ts`.
   - `kubb update` moves installed extensions to the registry version, and `kubb update --check` only lists the updates. `kubb list` shows each installed extension and whether an update exists.
@@ -5792,7 +5792,7 @@ Thanks to everyone who contributed to this release:
   kubb add plugin-zod
   kubb update --check
   kubb list
-  ``` ([#4271](https://github.com/kubb-labs/kubb/pull/4271), [`329b478`](https://github.com/kubb-labs/kubb/commit/329b478aeebc9fb416615b4f3012e2d24ec15b38))
+  ```
 
 #### Bug Fixes
 
@@ -5867,7 +5867,7 @@ Thanks to everyone who contributed to this release:
 
 #### Bug Fixes
 
-- Add `defineExtension` to define a plugin, an adapter, or a parser, and deprecate `definePlugin`, `defineParser`, and `createAdapter` in favor of it.
+- Add `defineExtension` to define a plugin, an adapter, or a parser, and deprecate `definePlugin`, `defineParser`, and `createAdapter` in favor of it. ([#4258](https://github.com/kubb-labs/kubb/pull/4258), [`ae50bb8`](https://github.com/kubb-labs/kubb/commit/ae50bb86a1f6e6f5042b757ad88b419de90d5672))
   
   - Set `kind` to `'plugin'`, `'adapter'`, or `'parser'`. The rest of the object is the same as before, except that a parser takes `build`. `defineParser` still accepts the deprecated `setup` alias, but `defineExtension` does not.
   - Export `defineExtension` from `@kubb/core` and `@kubb/kit`.
@@ -5892,7 +5892,7 @@ Thanks to everyone who contributed to this release:
       return options
     },
   })
-  ``` ([#4258](https://github.com/kubb-labs/kubb/pull/4258), [`ae50bb8`](https://github.com/kubb-labs/kubb/commit/ae50bb86a1f6e6f5042b757ad88b419de90d5672))
+  ```
 
 ### Contributors
 
@@ -6003,7 +6003,7 @@ Thanks to everyone who contributed to this release:
   ```
   
   A mismatch in `meta.compatibility` or `dependencies` fails the run with `KUBB_INCOMPATIBLE_EXTENSION`, `KUBB_MISSING_DEPENDENCY`, or `KUBB_INCOMPATIBLE_DEPENDENCY`. ([#4241](https://github.com/kubb-labs/kubb/pull/4241), [`dfe8df8`](https://github.com/kubb-labs/kubb/commit/dfe8df8364f5fdbe80587036d955c36407ee4edd))
-- Add composables to `kubb/kit`, so plugins can call `addGenerator()` and the other setup helpers inside `kubb:plugin:setup` without passing `ctx` around.
+- Add composables to `kubb/kit`, so plugins can call `addGenerator()` and the other setup helpers inside `kubb:plugin:setup` without passing `ctx` around. ([#4240](https://github.com/kubb-labs/kubb/pull/4240), [`f7ee401`](https://github.com/kubb-labs/kubb/commit/f7ee4014038910fc2932629e33f6d9c60801edcd))
   
   - `addGenerator()`, `setResolver()`, `addMacro()`, `setMacros()`, `setOptions()`, `injectFile()`, and `requirePlugin()` each call the `ctx` method with that name. `requirePlugin(name)` is typed through `Kubb.PluginRegistry`.
   - `useOptions()` and `useConfig()` return `ctx.options` and `ctx.config`.
@@ -6024,7 +6024,7 @@ Thanks to everyone who contributed to this release:
       },
     },
   }))
-  ``` ([#4240](https://github.com/kubb-labs/kubb/pull/4240), [`f7ee401`](https://github.com/kubb-labs/kubb/commit/f7ee4014038910fc2932629e33f6d9c60801edcd))
+  ```
 
 ### @kubb/plugin-barrel
 
@@ -6103,7 +6103,7 @@ Thanks to everyone who contributed to this release:
 
 #### Bug Fixes
 
-- Add `kubbStorage`, an unstorage fs storage for the files Kubb keeps for itself under `~/.kubb`, with a temp folder as fallback.
+- Add `kubbStorage`, an unstorage fs storage for the files Kubb keeps for itself under `~/.kubb`, with a temp folder as fallback. ([#4225](https://github.com/kubb-labs/kubb/pull/4225), [`30f9f4d`](https://github.com/kubb-labs/kubb/commit/30f9f4d1bd4bf190564d54b953e8b6e27a558c3a))
   
   - Use `kubbStorage({ base })` or `resolveKubbDir(base)` to resolve `base` inside `KUBB_HOME` (default `~/.kubb`). An absolute `base` is used as is, and a folder that is not writable falls back to the OS temp directory.
   - Keep the files private: the folder gets mode 0700.
@@ -6116,13 +6116,13 @@ Thanks to everyone who contributed to this release:
   
   const storage = kubbStorage({ base: 'cache' })
   await storage.setItem('last-run.json', { at: Date.now() })
-  ``` ([#4225](https://github.com/kubb-labs/kubb/pull/4225), [`30f9f4d`](https://github.com/kubb-labs/kubb/commit/30f9f4d1bd4bf190564d54b953e8b6e27a558c3a))
+  ```
 
 ### @kubb/studio
 
 #### Bug Fixes
 
-- Connect to Kubb Studio over one WebSocket, and publish CI snapshots in one request. Needs a Kubb Studio release that accepts Kubb 5.6.1 agents.
+- Connect to Kubb Studio over one WebSocket, and publish CI snapshots in one request. Needs a Kubb Studio release that accepts Kubb 5.6.1 agents. ([#4225](https://github.com/kubb-labs/kubb/pull/4225), [`30f9f4d`](https://github.com/kubb-labs/kubb/commit/30f9f4d1bd4bf190564d54b953e8b6e27a558c3a))
   
   - Replace `runConnection` and `createClient` with `connectAgent`. It resolves on shutdown and rejects with `InvalidAgentTokenError` when Studio refuses the token, so the host pairs again in its own loop. Pass one `hooks` emitter instead of `installLogger`.
   - Replace `createAgent`, `createJob`, and `waitForJob` with `createSnapshot`. It generates like `kubb generate`, with the formatter, the linter, and `output.postGenerate`. It then packs the tarball and sends one `POST /api/snapshots` with the CI API key. Snapshots come only from CI now, so the `publishSnapshot` RPC is gone.
@@ -6136,7 +6136,7 @@ Thanks to everyone who contributed to this release:
   
   // After
   await connectAgent({ token, configPath, loadConfig, version, hooks, signal })
-  ``` ([#4225](https://github.com/kubb-labs/kubb/pull/4225), [`30f9f4d`](https://github.com/kubb-labs/kubb/commit/30f9f4d1bd4bf190564d54b953e8b6e27a558c3a))
+  ```
 
 ### Contributors
 
@@ -6845,7 +6845,7 @@ Thanks to everyone who contributed to this release:
 
 #### Bug Fixes
 
-- CLI flags are now kebab-case, matching the convention used by most command-line tools.
+- CLI flags are now kebab-case, matching the convention used by most command-line tools. ([#4046](https://github.com/kubb-labs/kubb/pull/4046), [`e5ecdda`](https://github.com/kubb-labs/kubb/commit/e5ecdda06acbd3b99c2716384b2a8ac56eedfad8))
   
   - `kubb generate --log-level` and `kubb generate --dry-run` replace `--logLevel` and `--dryRun`.
   - `kubb studio --allow-write`, `--allow-config-edit`, `--allow-input`, and `--allow-exec` replace
@@ -6861,7 +6861,7 @@ Thanks to everyone who contributed to this release:
   
   # After
   kubb studio --allow-write --allow-exec
-  ``` ([#4046](https://github.com/kubb-labs/kubb/pull/4046), [`e5ecdda`](https://github.com/kubb-labs/kubb/commit/e5ecdda06acbd3b99c2716384b2a8ac56eedfad8))
+  ```
 
 ### @kubb/studio
 
@@ -6918,7 +6918,7 @@ Thanks to everyone who contributed to this release:
 
 #### Bug Fixes
 
-- Add `kubb studio snapshot` to generate and publish a Kubb Studio snapshot from any CI, not only GitHub Actions.
+- Add `kubb studio snapshot` to generate and publish a Kubb Studio snapshot from any CI, not only GitHub Actions. ([#4038](https://github.com/kubb-labs/kubb/pull/4038), [`4cd9f5e`](https://github.com/kubb-labs/kubb/commit/4cd9f5e311e5dc6edb14287c13db0a5466b4e892))
   
   - Registers or reuses a CI agent, connects it, queues a snapshot job, and polls until the tarball is ready.
   - Reads the organization CI API key from `--token` or `KUBB_TOKEN`.
@@ -6928,7 +6928,7 @@ Thanks to everyone who contributed to this release:
   
   ```shell
   KUBB_TOKEN=$KUBB_TOKEN kubb studio snapshot --json
-  ``` ([#4038](https://github.com/kubb-labs/kubb/pull/4038), [`4cd9f5e`](https://github.com/kubb-labs/kubb/commit/4cd9f5e311e5dc6edb14287c13db0a5466b4e892))
+  ```
 
 ### Contributors
 

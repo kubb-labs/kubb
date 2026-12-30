@@ -78,7 +78,9 @@ export function buildBlock({ version, byPackage, contributors, typeOrder = DEFAU
       for (const entry of entries) {
         const refs = extractRefs(entry)
         const suffix = refs.length ? ` (${refs.join(', ')})` : ''
-        lines.push(`- ${extractDescription(entry)}${suffix}`)
+        const [headline, ...details] = extractDescription(entry).split('\n')
+        // Behind the headline, since a code block that ends the entry cannot have text on its closing line.
+        lines.push(`- ${headline}${suffix}`, ...details)
       }
       lines.push('')
     }
