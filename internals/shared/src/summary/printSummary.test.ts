@@ -30,7 +30,7 @@ describe('printSummary', () => {
   it('prints nothing at silent', () => {
     const render = vi.fn()
 
-    printSummary(result(), { logLevel: logLevel.silent, render, audience: 'agent' })
+    printSummary(result(), { logLevel: logLevel.silent, render })
 
     expect(render).not.toHaveBeenCalled()
   })

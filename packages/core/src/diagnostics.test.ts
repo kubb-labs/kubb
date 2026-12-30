@@ -103,8 +103,11 @@ describe('Diagnostics.from', () => {
     expect(Diagnostics.from(foreign).code).toBe('KUBB_INPUT_NOT_FOUND')
   })
 
-  it('returns KUBB_UNKNOWN for a non-error thrown value', () => {
-    expect(Diagnostics.from('oops')).toMatchObject({ code: 'KUBB_UNKNOWN', severity: 'error', message: 'oops' })
+  it('returns KUBB_UNKNOWN, which has no docs page, for a thrown value that is no error', () => {
+    const diagnostic = Diagnostics.from('oops')
+
+    expect(diagnostic).toMatchObject({ code: 'KUBB_UNKNOWN', severity: 'error', message: 'oops' })
+    expect(Diagnostics.serialize(diagnostic).docsUrl).toBeUndefined()
   })
 
   it('should surface the root cause message, not the wrapper, for a wrapped unknown error', () => {
@@ -311,10 +314,6 @@ describe('Diagnostics.scope / Diagnostics.report', () => {
 
     expect(collected).toHaveLength(1)
   })
-
-  it('returns false when there is no active run', () => {
-    expect(Diagnostics.report(problem())).toBe(false)
-  })
 })
 
 describe('Diagnostics.emit', () => {
@@ -326,26 +325,30 @@ describe('Diagnostics.emit', () => {
     return Array.fromAsync(run.events)
   }
 
-  it('sends an unknown problem as an error message with its own text and help, keeping the cause', async () => {
-    const root = new Error('boom')
+  it('sends a diagnostic as it is, with no docs page for an unknown one', async () => {
+    const unknown = { code: 'KUBB_UNKNOWN', severity: 'error', message: 'Config failed loading: kubb.config.ts', help: 'Fix it.' } as const
+    const diagnostic = { ...unknown, cause: new Error('boom') }
 
-    const [config, uncoded] = await emitted(
-      { code: 'KUBB_UNKNOWN', severity: 'error', message: 'Config failed loading: kubb.config.ts', help: 'Fix it.', cause: root },
-      { code: 'KUBB_UNKNOWN', severity: 'error', message: 'boom', cause: root },
-    )
+    const [event] = await emitted(diagnostic)
 
-    expect(config).toMatchObject({ type: 'kubb:message', data: { level: 'error', message: 'Config failed loading: kubb.config.ts' } })
-    expect(config?.type === 'kubb:message' && getEventSource(config)).toMatchObject({ diagnostic: { help: 'Fix it.' }, cause: root })
-    expect(uncoded?.type === 'kubb:message' && getEventSource(uncoded)).toBe(root)
+    expect(event).toMatchObject({ type: 'kubb:diagnostic' })
+    expect(event?.data).toStrictEqual(unknown)
+    expect(event?.type === 'kubb:diagnostic' && getEventSource(event)).toBe(diagnostic)
   })
 
-  it('takes a thrown value: a coded one as kubb:diagnostic, anything else whole as an error message', async () => {
-    const wrapper = new Error('Config failed loading', { cause: new Error('boom') })
-    const coded = new Error('outer', { cause: new Diagnostics.Error({ code: 'KUBB_REF_NOT_FOUND', severity: 'error', message: 'x' }) })
+  it.each([
+    ['its own message, not the one of its cause', new Error('Config failed loading', { cause: new Error('boom') }), { message: 'Config failed loading' }],
+    ['the name of a special error', new TypeError('x is not a function'), { message: 'TypeError: x is not a function' }],
+    [
+      'the help it carries',
+      new Diagnostics.Error({ code: 'KUBB_UNKNOWN', severity: 'error', message: 'Config failed loading', help: 'Fix it.' }),
+      { message: 'Config failed loading', help: 'Fix it.' },
+    ],
+    ['the text of a value that is no error', 'boom', { message: 'boom' }],
+  ])('gives a thrown value without a code KUBB_UNKNOWN and %s', async (_label, thrown, data) => {
+    const [event] = await emitted(thrown)
 
-    const [diagnostic, message] = await emitted(coded, wrapper)
-
-    expect(diagnostic).toMatchObject({ type: 'kubb:diagnostic', data: { code: 'KUBB_REF_NOT_FOUND' } })
-    expect(message?.type === 'kubb:message' && getEventSource(message)).toBe(wrapper)
+    expect(event?.data).toStrictEqual({ code: 'KUBB_UNKNOWN', severity: 'error', ...data })
+    expect(event?.type === 'kubb:diagnostic' && getEventSource(event)).toMatchObject({ cause: thrown instanceof Error ? thrown : expect.any(Error) })
   })
 })

@@ -224,8 +224,9 @@ describe('login', () => {
 })
 
 describe('resolvePermissions', () => {
-  it('asks once in one list, with nothing checked, and writes every answer', async () => {
+  it('asks once in one list, with nothing checked, and writes every answer under the project root', async () => {
     using project = stubProject()
+    using _root = vi.spyOn(credentialsStore, 'getProjectRoot').mockReturnValue('/project')
     multiselect.mockResolvedValueOnce(['allowReadInput', 'allowWrite', 'allowExec'])
 
     const answers = {
@@ -245,7 +246,7 @@ describe('resolvePermissions', () => {
     expect(multiselect.mock.calls[0]?.[0]).toMatchObject({ message: 'What may Kubb Studio do in this project?' })
     expect(multiselect.mock.calls[0]?.[0].initialValues).toBeUndefined()
     expect(project.write).toHaveBeenCalledTimes(1)
-    expect(project.write).toHaveBeenCalledWith(expect.objectContaining({ projects: { [process.cwd()]: answers } }))
+    expect(project.write).toHaveBeenCalledWith(expect.objectContaining({ projects: { '/project': answers } }))
   })
 
   it('asks nothing again once the project answered, and never stores a flag-granted permission', async () => {
@@ -513,7 +514,7 @@ describe('connect', () => {
       connection(async function* () {
         yield connected
         yield { type: 'studio:message', data: { level: 'warn', message: 'Ignored the spec from Studio' }, timestamp: 0 }
-        yield { type: 'studio:request:done', data: { request: 'generate', info: '1 plugin, in memory', status: 'success' }, timestamp: 0 }
+        yield { type: 'studio:request:done', data: { request: 'generate', message: '1 plugin, in memory', status: 'success' }, timestamp: 0 }
       }),
     )
 

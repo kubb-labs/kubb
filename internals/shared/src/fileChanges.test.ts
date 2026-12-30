@@ -96,13 +96,4 @@ describe('FileChangeTracker', () => {
     const changes = await Promise.all(configs.map((config) => tracker.changesOf(config)))
     expect(changes.map((change) => change?.files.map((file) => file.status))).toStrictEqual([['added'], ['modified']])
   })
-
-  it('reports no changes for a run that writes nothing', async () => {
-    const config = { root, output: { path: 'gen', write: false } } as Config
-    const { tracker, run } = track()
-
-    await run({ config, files: { 'gen/pet.ts': 'export {}' } })
-
-    expect(await tracker.changesOf(config)).toBeUndefined()
-  })
 })

@@ -23,7 +23,7 @@ describe('refs.resolveNode', () => {
       throw new TypeError('converter bug')
     }
 
-    expect(() => refs.resolveNode(ref, parse)).toThrow()
+    expect(() => refs.resolveNode(ref, parse)).toThrow('converter bug')
     expect(refs.resolveNode(ref, () => node)).toBe(node)
   })
 })

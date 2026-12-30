@@ -177,6 +177,7 @@ describe('build', () => {
     await build(baseOptions())
 
     const [first, second] = vi.mocked(publishBuild).mock.calls.map(([options]) => options)
+    expect(first).toMatchObject({ apiKey: 'ci-token', id: expect.stringMatching(/^local:[0-9a-f]{32}$/), baseId: undefined })
     expect(second!.id).toBe(first!.id)
     expect(first!.name).toBe(`${hostname()} (project)`)
   })

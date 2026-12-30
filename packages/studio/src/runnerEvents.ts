@@ -19,20 +19,22 @@ export type StudioEventPayloads = {
    * Sent after each handshake, including reconnects.
    */
   'studio:connected': StudioConnectedContext
-  'studio:disconnected': { code: number; reason: string }
-  'studio:reconnecting': { delayMs: number }
   /**
-   * A finished request of Studio. `info` says what it did, such as `applied 2/3 edits to kubb.config.ts`.
+   * The connection ended. `retryDelayMs` is the wait before the next try, left out when Kubb does not connect again.
+   */
+  'studio:disconnected': { code: number; reason: string; retryDelayMs?: number }
+  /**
+   * A finished request of Studio. `message` says what it did, such as `applied 2/3 edits to kubb.config.ts`.
    */
   'studio:request:done': {
     request: 'generate' | 'build' | 'saveConfig' | 'installExtension' | 'updateExtensions' | 'removeExtension' | 'readFiles' | 'readInput' | 'readDocument'
-    info: string
+    message: string
     /**
      * The Studio user who sent the request, when Studio names one.
      */
     requestedBy?: string
     /**
-     * Only a generation or a build that failed sends its problems first, as `kubb:diagnostic` or `kubb:message` events.
+     * Only a generation or a build that failed sends its problems first, as `kubb:diagnostic` events.
      */
     status: 'success' | 'failed'
   }
@@ -45,7 +47,6 @@ export type StudioEventPayloads = {
 const studioEventNames = {
   studioConnected: 'studio:connected',
   studioDisconnected: 'studio:disconnected',
-  studioReconnecting: 'studio:reconnecting',
   studioRequestDone: 'studio:request:done',
   studioMessage: 'studio:message',
 } as const satisfies Record<string, keyof StudioEventPayloads>
@@ -133,7 +134,7 @@ export type { RunnerEvents }
  * import { eventName } from '@kubb/core'
  *
  * const events = createRunnerEvents()
- * events.emit(eventName.studioReconnecting, { delayMs: 500 })
+ * events.emit(eventName.studioDisconnected, { code: 1006, reason: '', retryDelayMs: 500 })
  * const stream = events.relay({ run, result })
  * ```
  */

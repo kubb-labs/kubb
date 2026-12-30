@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createRun } from '@kubb/core'
+import { createRun, Diagnostics } from '@kubb/core'
 import type * as studioModule from '@kubb/studio'
 import type { ConnectRunnerOptions, RunnerConnection, RunnerEvent } from '@kubb/studio'
 import type * as loggerModule from './utils/logger.ts'
@@ -317,12 +317,9 @@ describe('studio host', () => {
     const url = 'https://kubb.dev/api.yaml?token=secret'
     connectRunner.mockImplementation(() =>
       connection(async function* () {
-        yield { type: 'studio:request:done', data: { request: 'readInput', info: `read ${url}`, status: 'success' }, timestamp: 0 }
+        yield { type: 'studio:request:done', data: { request: 'readInput', message: `read ${url}`, status: 'success' }, timestamp: 0 }
         const run = createRun()
-        run.emit(
-          { type: 'kubb:message', data: { level: 'error', message: 'Cannot read the spec' } },
-          new Error('Cannot read the spec', { cause: new Error(`GET ${url}`) }),
-        )
+        Diagnostics.emit(run, new Error('Cannot read the spec', { cause: new Error(`GET ${url}`) }))
         run.close()
         yield* run.events
       }),
@@ -334,9 +331,13 @@ describe('studio host', () => {
     expect(logger.info).toHaveBeenCalledWith('runner:rpc', 'Studio request finished', {
       runnerSlug,
       request: 'readInput',
-      info: 'read https://kubb.dev/api.yaml',
+      message: 'read https://kubb.dev/api.yaml',
     })
-    expect(logger.error).toHaveBeenCalledWith('runner:rpc', 'Kubb error', { runnerSlug, message: 'Cannot read the spec: GET https://kubb.dev/api.yaml' })
+    expect(logger.error).toHaveBeenCalledWith('runner:rpc', 'Kubb error', {
+      runnerSlug,
+      code: 'KUBB_UNKNOWN',
+      message: 'Cannot read the spec: GET https://kubb.dev/api.yaml',
+    })
   })
 
   it('logs why the config failed loading, since Studio only shows a 503', async () => {

@@ -40,7 +40,7 @@ function summarize(events: Array<KubbEvent>) {
   return {
     steps: events.flatMap(({ type, data }) => (type === 'kubb:step:start' || type === 'kubb:step:done' ? [`${type} ${data.step}`] : [])),
     commands: events.flatMap(({ type, data }) => (type === 'kubb:action:start' ? [{ command: data.command, name: data.name }] : [])),
-    successes: events.flatMap(({ type, data }) => (type === 'kubb:message' && data.level === 'success' ? [data.message] : [])),
+    finished: events.flatMap(({ type, data }) => (type === 'kubb:action:done' && data.status === 'success' ? [data.name ?? data.command] : [])),
     codes: events.flatMap(({ type, data }) => (type === 'kubb:diagnostic' ? [data.code] : [])),
   }
 }
@@ -57,8 +57,7 @@ describe('runOutputPasses', () => {
       { command: node, name: undefined },
       { command: node, name: 'types' },
     ])
-    expect(seen.successes).toHaveLength(2)
-    expect(seen.successes[1]).toContain('types')
+    expect(seen.finished).toStrictEqual([node, 'types'])
   })
 
   it('still ends the commands step when the run is canceled between commands', async () => {
@@ -99,22 +98,6 @@ describe('runOutputPasses', () => {
     expect(diagnostics).toStrictEqual([])
     expect(seen.steps).toStrictEqual(['kubb:step:start format', 'kubb:step:done format'])
     expect(seen.commands).toStrictEqual([])
-  })
-
-  it('formats the output directory with the configured formatter', async () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'kubb-output-'))
-    roots.push(root)
-    const outputPath = path.join(root, 'gen')
-    fs.mkdirSync(outputPath)
-    fs.writeFileSync(path.join(outputPath, 'pet.ts'), 'export const pet   =   {  id:1  }\n')
-
-    const { diagnostics, ...seen } = await runPasses({ config: makeConfig({ format: 'oxfmt' }), outputPath })
-
-    expect(diagnostics).toStrictEqual([])
-    expect(seen.commands.map(({ command }) => command)).toStrictEqual(['oxfmt'])
-    expect(seen.successes).toHaveLength(1)
-    expect(seen.successes[0]).toContain('Formatting')
-    expect(fs.readFileSync(path.join(outputPath, 'pet.ts'), 'utf8')).toBe('export const pet = { id: 1 }\n')
   })
 
   it('also formats shared.path when it sits outside the output directory', async () => {

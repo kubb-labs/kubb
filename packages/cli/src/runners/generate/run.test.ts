@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import * as shared from '@internals/shared'
 import * as terminal from '@internals/shared/cli'
@@ -73,9 +73,11 @@ async function bootstrap({ fail = false, rich = false, logLevel = 'info', config
 }
 
 describe('bootstrap configuration group', () => {
-  it('spins while the config loads and reports what it loaded', async () => {
+  it('prints the banner, then spins while the config loads and reports what it loaded', async () => {
+    using _banner = vi.spyOn(mascot, 'getBanner').mockReturnValue('banner')
     const lines = await bootstrap({ rich: true })
 
+    expect(lines[0]).toBe('banner')
     expect(lines).toContain('Loading config')
     expect(lines).toContain('Loaded kubb.config.ts')
     expect(lines).toContain('0 configs ready')
@@ -184,6 +186,7 @@ describe('summary output', () => {
     const stdout = lines.stdout.join('\n')
 
     expect(stdout).toMatch(/^✗ kubb generate failed · 1 error · /)
+    expect(stdout.match(/^error KUBB_/gm)).toHaveLength(1)
     expect(stdout).toContain('output: ./gen')
     expect(stdout).toContain('next: fix the errors above, then run `kubb generate` again')
     expect(lines.filter((line) => line.includes('Generation failed') || line.includes('Parsing spec'))).toStrictEqual([])
@@ -491,12 +494,13 @@ describe('formatted output', () => {
     expect(lines.at(-1)).not.toMatch(/^exit /)
   })
 
-  it('keeps watching until SIGTERM, then exits 143', async () => {
+  it('names the watched file once and keeps watching until SIGTERM, then exits 143', async () => {
     const target = project()
     const spec = join(target.root, 'openapi.json')
     writeFileSync(spec, JSON.stringify(target.config.input))
     const watched = { ...target.config, input: spec } as Config
-    using _log = vi.spyOn(console, 'log').mockImplementation(() => {})
+    const lines: Array<string> = []
+    using _log = vi.spyOn(console, 'log').mockImplementation((line = '') => void lines.push(String(line)))
     using _error = vi.spyOn(console, 'error').mockImplementation(() => {})
     using _output = usePlainOutput()
     using _fetch = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline'))
@@ -516,6 +520,7 @@ describe('formatted output', () => {
 
     expect(process.exitCode).toBe(143)
     process.exitCode = undefined
+    expect(lines.filter((line) => line.startsWith('watching: '))).toStrictEqual([`watching: ${relative(process.cwd(), spec)}`])
   })
 
   it('says in plain output that watch mode generates once without a local input file', async () => {

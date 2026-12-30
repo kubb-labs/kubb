@@ -41,14 +41,7 @@ describe('formatSummary', () => {
   })
 
   it('names the errors and the failed plugins of a failed run', () => {
-    const report = buildReport({
-      config: { root: '/tmp', output: { path: 'src/gen' }, plugins: [{}, {}] } as unknown as Config,
-      diagnostics: [{ code: 'KUBB_REF_NOT_FOUND', severity: 'error', message: 'missing Pet', plugin: 'plugin-ts' }],
-      filesCreated: 0,
-      status: 'failed',
-      duration: 12,
-    })
-    const lines = formatSummary({ ...report, plugins: { ...report.plugins, failed: ['plugin-ts'] } }, { showTimings: false })
+    const lines = summary({ status: 'failed', diagnostics: [{ code: 'KUBB_REF_NOT_FOUND', severity: 'error', message: 'missing Pet', plugin: 'plugin-ts' }] })
 
     expect(lines[1]).toBe('✗ Generation failed · 1 error · plugin-ts failed')
     expect(lines.at(-1)).toContain('1 of 2 plugins failed')

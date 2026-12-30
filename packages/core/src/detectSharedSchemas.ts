@@ -178,9 +178,10 @@ export async function detectSharedSchemas({
   }
 
   if (conflicts.size > 0) {
-    const message = `The specs define these schemas differently: ${[...conflicts].join(', ')}.`
-    const info = 'The largest group of specs that define one the same shares it. Every other spec keeps its own copy, with the schemas that reference it.'
-    run.emit({ type: eventName.message, data: { level: 'warn', message, info } })
+    const message =
+      `The specs define these schemas differently: ${[...conflicts].join(', ')}. The largest group of specs that define one the same shares it. ` +
+      'Every other spec keeps its own copy, with the schemas that reference it.'
+    run.emit({ type: eventName.message, data: { level: 'warn', message } })
   }
   return result
 }

@@ -10,7 +10,6 @@ import type { Config } from './types.ts'
 export type EventSources = {
   'kubb:run:start': Config
   'kubb:diagnostic': Diagnostic
-  'kubb:message': Error
   'kubb:action:done': FinishedCommand
   'kubb:run:done': { config: Config; diagnostics: Array<Diagnostic> }
 }
@@ -25,7 +24,7 @@ type SourcesHost = typeof globalThis & { [sourcesKey]?: WeakMap<KubbEvent, Event
 const sources = ((globalThis as SourcesHost)[sourcesKey] ??= new WeakMap())
 
 // The fields that hold text a plugin, a tool, or a person wrote.
-const TEXT_FIELDS = new Set(['message', 'info', 'line', 'title', 'help', 'input', 'command', 'args'])
+const TEXT_FIELDS = new Set(['message', 'line', 'title', 'help', 'input', 'command', 'args'])
 
 export type RunOptions = {
   /**
@@ -135,8 +134,7 @@ export function createRun(options: RunOptions = {}): Run {
 
 /**
  * The object an event was made from, in the process that emitted it: the `Config` of a `kubb:run:start`, the diagnostic of
- * a `kubb:diagnostic`, the `Error` of a `kubb:message` with level `error`, the finished command of a `kubb:action:done`,
- * and the config of a `kubb:run:done` with all its diagnostics. A terminal prints a cause, a code frame, and a failed
+ * a `kubb:diagnostic`, the finished command of a `kubb:action:done`, and the config of a `kubb:run:done` with all its diagnostics. A terminal prints a cause, a code frame, and a failed
  * command's output from it. `undefined` for an event read from JSON, which carries only plain data.
  */
 export function getEventSource<TType extends keyof EventSources>(event: KubbEvent & { type: TType }): EventSources[TType] | undefined {

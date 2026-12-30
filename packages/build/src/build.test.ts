@@ -72,13 +72,13 @@ describe('createBuild', () => {
   })
 
   it('sends one multipart request with the metadata, the runner-compatible hashes and the tarball', async () => {
-    using fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ build: published }, { status: 201 }))
+    const changes = { base: null, added: ['src/gen/pet.ts'], modified: [], deleted: [] }
+    const stored = { ...published, webUrl: '/acme/api/2', changes, branchChanges: { ...changes, baseFound: false } }
+    using fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ build: stored }, { status: 201 }))
 
-    const ciRun = { repository: 'acme/api', pullRequestNumber: 2 }
-
-    await expect(createBuild({ ...options, ...ciRun, studioUrl: 'https://studio.test', configs: [projectConfig()] }).publish()).resolves.toStrictEqual(
-      published,
-    )
+    await expect(
+      createBuild({ ...options, repository: 'acme/api', pullRequestNumber: 2, studioUrl: 'https://studio.test', configs: [projectConfig()] }).publish(),
+    ).resolves.toStrictEqual(stored)
 
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit]
     expect(url).toBe('https://api.studio.test/v1/builds')
@@ -209,14 +209,6 @@ describe('createBuild', () => {
     await expect(createBuild({ ...options, studioUrl: 'https://studio.test', configs: [projectConfig()] }).publish()).rejects.toThrow(
       'Kubb Studio returned no build (status 201)',
     )
-  })
-
-  it('returns a build whose optional fields are well formed', async () => {
-    const changes = { base: null, added: ['src/gen/pet.ts'], modified: [], deleted: [] }
-    const stored = { ...published, webUrl: '/acme/api/2', changes, branchChanges: { ...changes, baseFound: false } }
-    using _ = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ build: stored }, { status: 201 }))
-
-    await expect(createBuild({ ...options, studioUrl: 'https://studio.test', configs: [projectConfig()] }).publish()).resolves.toStrictEqual(stored)
   })
 
   describe('when Studio stores the build in the background', () => {

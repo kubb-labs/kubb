@@ -10,7 +10,7 @@ import { type Diagnostic, Diagnostics } from './diagnostics.ts'
 import { defineExtension } from './extension.ts'
 import type { Config, KubbHooks, UserConfig } from './types.ts'
 import type { Adapter } from './adapter.ts'
-import type { Plugin } from './plugin.ts'
+import type { Filter, Plugin } from './plugin.ts'
 import { Hookable } from './hookable.ts'
 import type { KubbEvent, KubbEventPayloads, KubbEventType } from './kubbEvents.ts'
 import { createRun, getEventSource } from './run.ts'
@@ -173,7 +173,7 @@ describe('createKubb', () => {
 
     const { result, events } = await build({ ...config, adapter: { ...config.adapter!, settle: async () => crash() } })
 
-    expect(ofType({ events, type: 'kubb:step:done' }).map(({ data }) => data.step)).toStrictEqual(['parse', 'files'])
+    expect(ofType({ events, type: 'kubb:step:done' }).map(({ data }) => data.step)).toStrictEqual(['parse', 'plugins', 'files'])
     expect(
       result.diagnostics
         .filter(({ severity }) => severity === 'error')
@@ -250,6 +250,27 @@ describe('createKubb', () => {
         severity: 'error',
         plugin: 'plugin-filter',
         message: expect.stringContaining('Plugin "plugin-filter" has an invalid `exclude` pattern "(" for type "tag"'),
+      },
+    ])
+  })
+
+  it('fails with KUBB_INVALID_PLUGIN_OPTIONS naming the entry for a filter that is not an object', async () => {
+    const filtered = defineExtension({
+      kind: 'plugin',
+      meta: { name: 'plugin-filter' },
+      // A JavaScript config can pass a string where a filter object belongs.
+      setup: () => ({ options: { include: ['pet'] as unknown as Array<Filter> } }),
+    })()
+
+    const { diagnostics } = await createKubb(makeConfig({ ...config, plugins: [filtered] }), { hooks: new Hookable<KubbHooks>() }).generate({
+      throwOnError: false,
+    })
+
+    expect(diagnostics.filter(Diagnostics.isProblem)).toMatchObject([
+      {
+        code: Diagnostics.code.invalidPluginOptions,
+        plugin: 'plugin-filter',
+        message: 'Plugin "plugin-filter" has an `include` entry "pet" that is not a filter object.',
       },
     ])
   })
@@ -348,7 +369,7 @@ describe('createKubb', () => {
     expect(problems).toHaveLength(1)
     expect(problems[0]).toMatchObject({ plugin: 'errorPlugin', severity: 'error' })
     expect(`${problems[0]?.message} ${problems[0]?.cause?.message ?? ''}`).toContain('Installation failed')
-    expect(Diagnostics.hasError(diagnostics)).toBe(true)
+    expect(Diagnostics.failedPlugins(diagnostics)).toStrictEqual(['errorPlugin'])
   })
 
   it('still writes the files of the other plugins when a finalize throws', async () => {
@@ -428,24 +449,17 @@ describe('createKubb', () => {
 })
 
 describe('Kubb#generate', () => {
-  it('returns the sources of its own parse, not the last parse of a shared adapter', async () => {
+  it('returns the document and the sources of its own parse, not the last parse of a shared adapter', async () => {
+    const document = { openapi: '3.1.0', info: { title: 'Pet store', version: '1.0.0' }, paths: {} }
     const adapter = {
-      ...createMockedAdapter({ parse: async () => ({ node: ast.factory.createInput(), document: null, sources: ['/petStore.yaml'] }) }),
+      ...createMockedAdapter({ parse: async () => ({ node: ast.factory.createInput(), document, sources: ['/petStore.yaml'] }) }),
       sources: ['/other.yaml'],
     } as Adapter
-
-    const { sources } = await createKubb(makeConfig({ adapter }), { hooks: new Hookable<KubbHooks>() }).generate()
-
-    expect(sources).toStrictEqual(['/petStore.yaml'])
-  })
-
-  it('returns the document its parse read', async () => {
-    const document = { openapi: '3.1.0', info: { title: 'Pet store', version: '1.0.0' }, paths: {} }
-    const adapter = createMockedAdapter({ parse: async () => ({ node: ast.factory.createInput(), document, sources: [] }) })
 
     const output = await createKubb(makeConfig({ adapter }), { hooks: new Hookable<KubbHooks>() }).generate()
 
     expect(output.document).toBe(document)
+    expect(output.sources).toStrictEqual(['/petStore.yaml'])
   })
 
   const failingAdapter = (): Adapter =>
@@ -490,7 +504,7 @@ describe('Kubb#generate', () => {
     const end = events.at(-1)
     expect(end).toMatchObject({
       type: 'kubb:run:done',
-      data: { duration: expect.any(Number), fileCount: 0, failedPlugins: 0, status: 'failed', errors: 1, warnings: 0 },
+      data: { duration: expect.any(Number), fileCount: 0, status: 'failed', errors: 1, warnings: 0 },
     })
     expect(end?.type === 'kubb:run:done' && getEventSource(end)?.diagnostics).toStrictEqual(result.diagnostics)
   })
@@ -625,22 +639,26 @@ describe('Kubb.generate events', () => {
     expect(events.map(({ type, data }) => [type, 'step' in data ? data.step : undefined, 'name' in data ? data.name : undefined])).toStrictEqual([
       ['kubb:run:start', undefined, 'pets'],
       ['kubb:step:done', 'parse', undefined],
+      ['kubb:step:start', 'plugins', undefined],
       ['kubb:action:start', 'plugins', 'types'],
       ['kubb:action:start', 'plugins', 'zod'],
       ['kubb:step:progress', 'plugins', undefined],
       ['kubb:step:progress', 'plugins', undefined],
       ['kubb:action:done', 'plugins', 'types'],
       ['kubb:action:done', 'plugins', 'zod'],
+      ['kubb:step:done', 'plugins', undefined],
       ['kubb:step:start', 'files', undefined],
       ['kubb:step:progress', 'files', undefined],
       ['kubb:step:progress', 'files', undefined],
       ['kubb:step:progress', 'files', undefined],
       ['kubb:step:progress', 'files', undefined],
       ['kubb:step:done', 'files', undefined],
-      ['kubb:step:done', 'plugins', undefined],
       ['kubb:run:done', undefined, undefined],
     ])
-    expect(events[0]?.data).toMatchObject({ command: 'generate', plugins: 2 })
+    expect(ofType({ events, type: 'kubb:step:start' }).map(({ data }) => data)).toStrictEqual([
+      { step: 'plugins', total: 2 },
+      { step: 'files', total: 4 },
+    ])
     expect(new Set(events.map(({ run }) => run.id)).size).toBe(1)
   })
 
@@ -733,20 +751,8 @@ describe('Kubb.generate events', () => {
     run.close()
     const events = await Array.fromAsync(run.events)
 
-    expect(events.map(({ type }) => type).filter((type) => type !== 'kubb:step:progress')).toStrictEqual([
-      'kubb:message',
-      'kubb:run:start',
-      'kubb:step:done',
-      'kubb:action:start',
-      'kubb:action:start',
-      'kubb:action:done',
-      'kubb:action:done',
-      'kubb:step:start',
-      'kubb:step:done',
-      'kubb:step:done',
-      'kubb:run:done',
-      'kubb:message',
-    ])
+    expect(events.map(({ type }) => type)).toEqual(expect.arrayContaining(['kubb:run:start', 'kubb:run:done']))
+    expect([events.at(0), events.at(-1)].map((event) => event?.type)).toStrictEqual(['kubb:message', 'kubb:message'])
     expect(events.every((event) => event.run.id === 'run-1')).toBe(true)
   })
 

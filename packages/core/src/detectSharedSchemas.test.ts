@@ -62,7 +62,7 @@ describe('detectSharedSchemas', () => {
     const { schemas, warnings } = await detect([pets, shop, components])
 
     expect(schemas).toStrictEqual([['Tag', 'Badge'], ['Tag', 'Badge'], []])
-    expect(warnings).toStrictEqual(['The specs define these schemas differently: Tag.'])
+    expect(warnings).toStrictEqual([expect.stringMatching(/^The specs define these schemas differently: Tag\. The largest group/)])
   })
 
   it('parses a git input from its checkout, made with the git options of the run, and deletes the checkout afterwards', async () => {
@@ -124,9 +124,10 @@ describe('detectSharedSchemas', () => {
     const other = withClean(makeConfig([string()], { path: './gen/other' }))
     vi.mocked(fruits.adapter!.parse).mockRejectedValue(new Error('broken'))
 
-    const { result } = await detect([animals, fruits, other])
+    const { result, schemas } = await detect([animals, fruits, other])
 
     expect(result.map((entry) => entry?.clean)).toStrictEqual([false, false, true])
+    expect(schemas).toStrictEqual([[], [], []])
   })
 
   it('keeps the schemas whose refs every sharing spec also shares, on random specs', async () => {

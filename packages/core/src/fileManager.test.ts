@@ -149,7 +149,7 @@ describe('FileManager', () => {
       return end?.unchanged
     }
 
-    // With no lockfile in play, the bytes on disk decide. A file holding leading whitespace keeps it,
+    // The bytes on disk decide. A file holding leading whitespace keeps it,
     // so comparing against a trimmed source would rewrite every build.
     it('skips a file that holds a source with leading whitespace, verbatim', async () => {
       const file = path.join(makeDir(), 'a.ts')
@@ -303,7 +303,7 @@ describe('FileManager#dispatch', () => {
       ],
     })
 
-    fileManager.dispatch({ result: [file], pointer: '#/components/schemas/Pet' })
+    fileManager.dispatch({ result: file, pointer: '#/components/schemas/Pet' })
 
     expect(fileManager.files[0]?.sources.map((source) => source.pointer)).toStrictEqual([
       '#/components/schemas/Pet',
@@ -312,7 +312,7 @@ describe('FileManager#dispatch', () => {
     expect(file.sources[0]?.pointer).toBeUndefined()
   })
 
-  it('normalizes fragments of one file once, when the files are read', () => {
+  it('merges the fragments of one file once, when the files are read, and leaves each fragment unchanged', () => {
     const fileManager = new FileManager()
     const fragments = ['a', 'b', 'c'].map((value) => makeFile('index.ts', value))
     const createFile = vi.spyOn(ast.factory, 'createFile')
@@ -323,17 +323,8 @@ describe('FileManager#dispatch', () => {
     const [file] = fileManager.files
     expect(createFile).toHaveBeenCalledOnce()
     expect(file?.sources.map((source) => source.nodes?.map((node) => ('value' in node ? node.value : '')).join(''))).toStrictEqual(['a', 'b', 'c'])
-    createFile.mockRestore()
-  })
-
-  it('leaves dispatched fragments unchanged while merging them', () => {
-    const fileManager = new FileManager()
-    const fragments = ['a', 'b', 'c'].map((value) => makeFile('index.ts', value))
-
-    for (const fragment of fragments) fileManager.dispatch({ result: [fragment] })
-
-    expect(fileManager.files[0]?.sources).toHaveLength(3)
     expect(fragments.map((fragment) => fragment.sources.length)).toStrictEqual([1, 1, 1])
+    createFile.mockRestore()
   })
 
   it('drops an import used only by a duplicate source the file does not keep', () => {

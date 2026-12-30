@@ -51,6 +51,12 @@ describe('runCommand', () => {
 
     const end = events.at(-1)
     expect(result).toMatchObject({ success: false, stdout: 'out', stderr: 'boom', exitCode: 1 })
+    expect(
+      events
+        .filter(isOutput)
+        .map(({ data }) => data.line)
+        .toSorted(),
+    ).toStrictEqual(['boom', 'out'])
     expect(result.error?.message).toBe(`\`${node} -e process.stdout.write("out"); process.stderr.write("boom"); process.exit(1)\` exited with code 1`)
     expect(end?.type === 'kubb:action:done' && getEventSource(end)).toMatchObject({ command: node, success: false, stderr: 'boom' })
     const lines = events.filter(isOutput).map(({ data }) => data.line)
