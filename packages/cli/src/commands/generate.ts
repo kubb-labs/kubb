@@ -22,7 +22,6 @@ export const command = defineWithTypes<{ extensions: DryRunExtensions }>()({
     'kubb generate --watch             # regenerate whenever the spec changes',
     'kubb generate --dry-run           # preview the run without writing files',
     'kubb generate --check             # exit 1 when the generated files on disk are out of date',
-    'kubb generate --reporter json     # print one JSON event per line, for a script or an agent',
     'kubb generate --no-lockfile       # generate without reading or writing kubb-lock.json',
     'kubb studio                       # connect this project to Kubb Studio and generate from the browser',
     'kubb studio --allow-write         # let Studio write the generated files to disk',
@@ -37,12 +36,6 @@ export const command = defineWithTypes<{ extensions: DryRunExtensions }>()({
     },
     ...configArg,
     ...logLevelArg,
-    reporter: {
-      type: 'enum',
-      choices: ['default', 'json', 'github'] as const,
-      description: 'default prints for a person, json prints one event per line, github adds workflow annotations',
-      default: 'default',
-    },
     watch: {
       type: 'boolean',
       description: 'Watch mode: rebuilds when the local input file changes',
@@ -86,7 +79,6 @@ export const command = defineWithTypes<{ extensions: DryRunExtensions }>()({
       input: values.input,
       configPath: values.config,
       logLevel,
-      reporter: values.reporter,
       watch: values.watch,
       dryRun: ctx.extensions[dryRunId].enabled,
       check: values.check,

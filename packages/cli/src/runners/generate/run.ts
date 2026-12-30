@@ -22,7 +22,6 @@ import {
 import { version } from '../../../package.json'
 import { createRunRecorder, trackRun } from '../../telemetry.ts'
 import { pluralize } from '../../ui/text.ts'
-import { createReporter, type Reporter } from '../../loggers/reporters.ts'
 import { installSummary } from '../../loggers/summary.ts'
 import { logIntro, logOutro, logSpacer, logTip } from '../../ui/intro.ts'
 import { logError, logInfo, logStep, logWarn } from '../../ui/log.ts'
@@ -32,7 +31,7 @@ import { loadConfigs } from '../../config.ts'
 import { isOutdated } from '../../utils/registry.ts'
 import { getLatestVersion } from '../../utils/updateCheck.ts'
 import type { OutputCheck } from './outputCheck.ts'
-import { isRichOutput, nameProcess, reserveStdout } from '../../utils/env.ts'
+import { isRichOutput, nameProcess } from '../../utils/env.ts'
 import { exitCode } from '../../utils/exitCode.ts'
 import { startWatcher } from './utils.ts'
 
@@ -124,11 +123,6 @@ export type GenerateCommandOptions = {
   input?: string
   configPath?: string
   logLevel: string
-  /**
-   * What reads the run's events. `json` keeps stdout for them, so the log goes to stderr.
-   * @default 'default'
-   */
-  reporter?: Reporter
   watch: boolean
   dryRun?: boolean
   /**
@@ -321,10 +315,8 @@ async function generateOrSkip({
   silent,
 }: GenerateOptions & { quiet: boolean; watchMode: boolean; canSkip: boolean; plain: boolean; silent: boolean }): Promise<boolean> {
   if (canSkip && (await isUpToDate(configs))) {
-    const message = `${LOCKFILE_NAME} is up to date, generation is skipped. Use --force to generate anyway.`
     if (plain && !silent) console.log(`✓ kubb generate · up to date (${LOCKFILE_NAME}) · nothing generated. Pass --force to generate anyway.`)
-    else if (!quiet) logStep(message)
-    await sendOutsideBuild({ push, debug, send: (run) => run.emit({ type: 'kubb:message', data: { level: 'info', message } }) })
+    else if (!quiet) logStep(`${LOCKFILE_NAME} is up to date, generation is skipped. Use --force to generate anyway.`)
     return true
   }
 
@@ -401,15 +393,12 @@ export async function run({
   input,
   configPath,
   logLevel: logLevelKey,
-  reporter = 'default',
   watch: watchMode,
   dryRun,
   check,
   force,
   lockfile,
 }: GenerateCommandOptions): Promise<void> {
-  using stdout = reporter === 'json' ? reserveStdout() : undefined
-  const report = createReporter({ reporter, write: stdout?.print ?? console.log })
   // Every exit below sets `process.exitCode` and returns instead of calling `exit()`, so the payload
   // piped to the telemetry process is flushed first.
   if (check && watchMode) {
@@ -427,10 +416,7 @@ export async function run({
   const hooks = new Hookable<KubbHooks>()
 
   const summary = installSummary({ hooks, logLevel, dryRun, outputCheck, lockfile })
-  const push = async (event: KubbEvent) => {
-    report?.(event)
-    await summary.push(event)
-  }
+  const push = (event: KubbEvent) => summary.push(event)
 
   const { plain, silent, quiet } = outputMode({ logLevel })
 
@@ -451,7 +437,7 @@ export async function run({
 
     // Aborting settles a request in flight at once; the timeout covers a cache read or write on a stalled disk.
     updateCheck.abort()
-    await checkForUpdate({ push: (event) => summary.push(event), latestVersion: await withTimeout({ promise: latestVersion, ms: UPDATE_WAIT_MS }) })
+    await checkForUpdate({ push, latestVersion: await withTimeout({ promise: latestVersion, ms: UPDATE_WAIT_MS }) })
 
     await summary.close()
     ended = true

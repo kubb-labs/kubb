@@ -4,22 +4,10 @@ import { join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { adapterOas } from '@kubb/adapter-oas'
 import { ast } from '@kubb/ast'
-import {
-  type Config,
-  defineExtension,
-  Diagnostics,
-  Hookable,
-  Kubb,
-  type KubbEvent,
-  type KubbHooks,
-  type PostGenerateCommand,
-  resolveMeta,
-  type UserConfig,
-} from '@kubb/core'
+import { type Config, defineExtension, Diagnostics, Hookable, Kubb, type KubbHooks, type PostGenerateCommand, resolveMeta, type UserConfig } from '@kubb/core'
 import { afterAll, afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vitest'
 import * as config from '../../config.ts'
 import { createRichLines } from '../../__tests__/richLines.ts'
-import type { Reporter } from '../../loggers/reporters.ts'
 import * as telemetry from '../../telemetry.ts'
 import * as log from '../../ui/log.ts'
 import * as mascot from '../../ui/mascot.ts'
@@ -72,7 +60,6 @@ type BootstrapOptions = {
   lockfile?: boolean
   dryRun?: boolean
   watch?: boolean
-  reporter?: Reporter
 }
 
 /**
@@ -88,7 +75,6 @@ async function bootstrap({
   lockfile = true,
   dryRun,
   watch = false,
-  reporter,
 }: BootstrapOptions = {}) {
   const lines: Array<string> = []
   // What reached stdout alone.
@@ -113,7 +99,7 @@ async function bootstrap({
         : Promise.resolve({ configs, configPath: `${process.cwd()}/kubb.config.ts` }),
     )
 
-  await run({ logLevel, reporter, watch, check, force, lockfile, dryRun }).catch((error: Error) => void lines.push(error.message))
+  await run({ logLevel, watch, check, force, lockfile, dryRun }).catch((error: Error) => void lines.push(error.message))
   // A failed build sets `exitCode` instead of calling `exit()`, so telemetry can finish; record it the same way.
   if (process.exitCode) lines.push(`exit ${process.exitCode}`)
   process.exitCode = undefined
@@ -311,52 +297,6 @@ describe('summary output', () => {
     expect(lines.stdout.join('\n')).toContain('lockfile write failed')
     expect(lines.stdout.join('\n')).not.toContain('kubb generate failed')
     expect(lines.at(-1)).toBe('exit 1')
-  })
-})
-
-describe('--reporter', () => {
-  const missingSpec = {
-    root: process.cwd(),
-    input: './does-not-exist.yaml',
-    output: { path: './gen' },
-    adapter: adapterOas(),
-    plugins: [],
-  } as unknown as Config
-
-  function toEventTypes(stdout: ReadonlyArray<string>) {
-    return stdout.map((line) => (JSON.parse(line) as KubbEvent).type)
-  }
-
-  it('writes nothing but events to stdout for json, and keeps the log on stderr', async () => {
-    const lines = await bootstrap({ configs: [missingSpec], reporter: 'json' })
-
-    expect(toEventTypes(lines.stdout)).toStrictEqual(['kubb:start', 'kubb:diagnostic', 'kubb:result'])
-    expect(lines.some((line) => /^✗ kubb generate failed · 1 error/.test(line))).toBe(true)
-    expect(lines.at(-1)).toBe('exit 1')
-  })
-
-  it.each([
-    ['silent', false],
-    ['verbose', true],
-  ] as const)('gives the events the stack of an error for json only at verbose (%s)', async (logLevel, hasStack) => {
-    const { stdout } = await bootstrap({ configs: [missingSpec], reporter: 'json', logLevel })
-    const [problem] = stdout.map((line) => JSON.parse(line) as KubbEvent).filter((event) => event.type === 'kubb:diagnostic')
-
-    expect(problem && 'stack' in problem.data).toBe(hasStack)
-  })
-
-  it('reports a config that does not load as an event for json', async () => {
-    const lines = await bootstrap({ fail: true, reporter: 'json' })
-
-    expect(toEventTypes(lines.stdout)).toStrictEqual(['kubb:message'])
-    expect(lines.at(-1)).toBe('exit 1')
-  })
-
-  it('prints annotations beside the default output for github', async () => {
-    const lines = await bootstrap({ configs: [missingSpec], reporter: 'github' })
-
-    expect(lines.stdout.filter((line) => line.startsWith('::'))).toStrictEqual([expect.stringMatching(/^::error title=KUBB_/)])
-    expect(lines.stdout.some((line) => /^✗ kubb generate failed · 1 error/.test(line))).toBe(true)
   })
 })
 

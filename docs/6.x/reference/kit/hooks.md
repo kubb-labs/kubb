@@ -45,7 +45,7 @@ await reporting
 
 The build runs while you loop over `run`, so read `run.events` beside that loop and not in place of it.
 
-To read them outside your own code, run [`kubb generate --reporter json`](/docs/6.x/reference/commands/generate#reporters).
+Each event is plain JSON, so `JSON.stringify(event)` is all another process needs to read it.
 
 ### Event types
 

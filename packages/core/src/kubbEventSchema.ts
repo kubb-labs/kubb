@@ -105,7 +105,7 @@ export const payloadSchemas = {
 }
 
 /**
- * One event of a run, as `kubb generate --reporter json` prints it. `schemas/kubb-event.json` is generated from it: run
+ * One event of a run, as `run.events` gives it. `schemas/kubb-event.json` is generated from it: run
  * `pnpm test kubbEvents -u` after a change here.
  */
 export const kubbEventSchema = z
@@ -125,6 +125,6 @@ export const kubbEventSchema = z
       $id: 'https://kubb.dev/schemas/kubb-event.json',
       title: 'Kubb event',
       description:
-        'One event of a Kubb run. `kubb generate --reporter json` prints one per line, and a runner sends them to Kubb Studio. Skip an event type and a field you do not know: a later version can add one.',
+        'One event of a Kubb run. `run.events` gives them in order, and a runner sends them to Kubb Studio. Skip an event type and a field you do not know: a later version can add one.',
     }),
   )

@@ -27,23 +27,21 @@ kubb generate [input] [options]
 
 ## Options
 
-| Flag                        | Default   | What it does                                                                                                                           |
-| --------------------------- | --------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `--config`, `-c <path>`     |           | Path to a config file, such as `./kubb.staging.ts`.                                                                                    |
-| `--log-level`, `-l <level>` | `info`    | `silent`, `info`, or `verbose`. `verbose` shows plugin timings. `--silent` (`-s`) and `--verbose` are shortcuts.                       |
-| `--reporter <name>`         | `default` | `default`, `json`, or `github`. `json` prints events for a script, and `github` annotates a pull request. See [Reporters](#reporters). |
-| `--watch`, `-w`             | `false`   | Generate again when the local `input` file changes. See [Watch mode](#watch-mode).                                                     |
-| `--dry-run`                 | `false`   | Preview the run. Writes no files and skips formatting, linting, and `output.postGenerate`.                                             |
-| `--check`                   | `false`   | Write nothing, and exit with `1` when a generated file is out of date. See [Check mode](#check-mode).                                  |
-| `--force`                   | `false`   | Generate, format, and lint even when the run is [up to date](#up-to-date-runs).                                                        |
-| `--no-lockfile`             | `false`   | Generate without reading or writing [`kubb-lock.json`](#no-lockfile).                                                                  |
+| Flag                        | Default | What it does                                                                                                     |
+| --------------------------- | ------- | ---------------------------------------------------------------------------------------------------------------- |
+| `--config`, `-c <path>`     |         | Path to a config file, such as `./kubb.staging.ts`.                                                              |
+| `--log-level`, `-l <level>` | `info`  | `silent`, `info`, or `verbose`. `verbose` shows plugin timings. `--silent` (`-s`) and `--verbose` are shortcuts. |
+| `--watch`, `-w`             | `false` | Generate again when the local `input` file changes. See [Watch mode](#watch-mode).                               |
+| `--dry-run`                 | `false` | Preview the run. Writes no files and skips formatting, linting, and `output.postGenerate`.                       |
+| `--check`                   | `false` | Write nothing, and exit with `1` when a generated file is out of date. See [Check mode](#check-mode).            |
+| `--force`                   | `false` | Generate, format, and lint even when the run is [up to date](#up-to-date-runs).                                  |
+| `--no-lockfile`             | `false` | Generate without reading or writing [`kubb-lock.json`](#no-lockfile).                                            |
 
 ## Examples
 
 ```shell [Terminal]
 kubb generate ./petStore.yaml   # this spec instead of the config's
 kubb generate --check           # fail when the output is out of date
-kubb generate --reporter json   # one JSON event per line, for a script
 ```
 
 For `--check` in a pipeline, see [Check generated code in CI](/docs/6.x/how-to/recipes#check-generated-code-in-ci).
@@ -85,32 +83,6 @@ error KUBB_REF_NOT_FOUND: Could not find a definition for #/components/schemas/P
 - A successful run starts with `✓ kubb generate · 3 files changed · +11 -7 · 412ms`, then one line per file, such as `modified  src/gen/types/Pet.ts  +8 -5`, then warnings and failed formatter or linter output.
 - A `--check` without a readable `kubb-lock.json`, or with `--no-lockfile`, adds a `note:` on why formatted files show as out of date.
 - An AI agent gets plain output even in a terminal. Kubb detects one from variables such as `AI_AGENT`, `CLAUDECODE`, `CURSOR_AGENT`, or `CODEX_SANDBOX`. Unset them for the live view: `env -u CLAUDECODE kubb generate`.
-
-### Reporters {#reporters}
-
-`--reporter` sets who the output is for:
-
-::field-group
-
-:::field{name="default" type="string"}
-Prints the live view or the plain output above. This is the default.
-:::
-
-:::field{name="json" type="string"}
-Prints one JSON [event](/docs/6.x/reference/kit/hooks#event-types) per line to stdout, and nothing else there. The plain output goes to stderr, at the `--log-level` you set. `--verbose` adds error stacks to the events, and they hold local paths. The up-to-date message of a skipped run is a `kubb:message`.
-
-```shell [Terminal]
-kubb generate --reporter json | jq -r 'select(.type == "kubb:diagnostic") | .data.message'
-```
-:::
-
-:::field{name="github" type="string"}
-Prints the output of `default`, plus a [workflow command](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-commands) per problem. In GitHub Actions, the problem then shows up in the pull request, on its line of the spec.
-:::
-
-::
-
-With `--check`, `json` and `github` report a config that cannot be read or a build that fails. Files that are out of date show up in the exit code and the log.
 
 ## Watch mode {#watch-mode}
 
