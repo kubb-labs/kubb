@@ -283,12 +283,4 @@ describe('plain output', () => {
 
     expect(blocks).toStrictEqual([expect.stringMatching(/^error KUBB_REF_NOT_FOUND: missing Pet/)])
   })
-
-  it('leaves out the update notice', async () => {
-    const blocks = await printPlain((run) => {
-      Diagnostics.emit(run, Diagnostics.update({ currentVersion: '5.0.0', latestVersion: '5.1.0' }))
-    })
-
-    expect(blocks).toStrictEqual([])
-  })
 })

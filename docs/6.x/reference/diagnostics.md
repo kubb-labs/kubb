@@ -385,14 +385,8 @@ A plugin called `ctx.info`, shown in the summary. Authors can add a code with `D
 
 **Fix:** None needed.
 
-### KUBB_UPDATE_AVAILABLE {#kubb-update-available}
-
-npm has a newer Kubb. See [Update check](#update-check).
-
-**Fix:** Update the `kubb` package with your package manager, then run [`kubb update`](/docs/6.x/reference/commands/update).
-
 ## Update check {#update-check}
 
 At most once every 24 hours, even when npm does not answer, Kubb checks npm for a newer version and caches the answer in `KUBB_HOME` (default `~/.kubb`).
 
-`kubb generate` reports [`KUBB_UPDATE_AVAILABLE`](#kubb-update-available). Other commands print `Update available: v5.14.2 → v5.34.0. Update the kubb package, then run kubb update.` to stderr, as do `kubb --version` and `kubb --help`. CI, detected from variables such as `CI` or `GITHUB_ACTIONS`, skips the check. The line stays off when stderr is not a terminal, for an AI agent, and with `--json`.
+`kubb generate` shows the new version in a box after the run. Other commands print `Update available: v5.14.2 → v5.34.0. Update the kubb package, then run kubb update.` to stderr, as do `kubb --version` and `kubb --help`. CI, detected from variables such as `CI` or `GITHUB_ACTIONS`, skips the check. The notice stays off outside a terminal, for an AI agent, and with `--json`.

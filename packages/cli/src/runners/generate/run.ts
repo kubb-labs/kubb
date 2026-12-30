@@ -23,6 +23,7 @@ import {
   toTelemetryPlugins,
   toTelemetryStep,
   trackRun,
+  writer,
 } from '@internals/shared/cli'
 import { formatMs, formatters, getElapsedMs, linters, pluralize } from '@internals/utils'
 import { createRun, type Diagnostic, Hookable, type CLIOptions, type Config, Diagnostics, getInputKind, Kubb, type KubbHooks } from '@kubb/core'
@@ -145,10 +146,12 @@ function withTimeout<T>({ promise, ms }: { promise: Promise<T>; ms: number }): P
   return Promise.race([promise, timeout]).finally(() => timer.abort())
 }
 
-async function checkForUpdate({ summary, latestVersion }: Pick<GenerateOptions, 'summary'> & { latestVersion: string | undefined }): Promise<void> {
-  if (latestVersion && isOutdated({ installed: version, latest: latestVersion })) {
-    await reportOutsideBuild({ summary, value: Diagnostics.update({ currentVersion: version, latestVersion }) })
-  }
+/** Prints the update notice when npm has a newer version. */
+async function printUpdateNotice(latestVersion: Promise<string | undefined>): Promise<void> {
+  const latest = await withTimeout({ promise: latestVersion, ms: UPDATE_WAIT_MS })
+  if (!latest || !isOutdated({ installed: version, latest })) return
+
+  writer().update([`\`v${version}\` → \`v${latest}\``, 'Update the `kubb` package, then run `kubb update`'], 'Update available for `Kubb`')
 }
 
 /**
@@ -294,15 +297,15 @@ function outputMode({ logLevel }: { logLevel: number }) {
 export async function run({ input, configPath, logLevel: logLevelKey, watch: watchMode, dryRun = false }: GenerateCommandOptions): Promise<void> {
   // Every exit below sets `process.exitCode` and returns instead of calling `exit()`, so the payload
   // piped to the telemetry process is flushed first.
-  // Started first: the notice prints at the end only when the stored answer or the registry is there by then.
-  const updateCheck = new AbortController()
-  const latestVersion = getLatestVersion(updateCheck.signal)
   const logLevel = logLevelMap[logLevelKey as keyof typeof logLevelMap] ?? logLevelMap.info
+  const { plain, silent, quiet } = outputMode({ logLevel })
+  // Started first: the notice prints at the end only when the stored answer or the registry is there by then. It is for
+  // a person who can act on it, so CI and an agent skip the check.
+  const updateCheck = new AbortController()
+  const latestVersion = quiet ? undefined : getLatestVersion(updateCheck.signal)
   const hooks = new Hookable<KubbHooks>()
 
   const summary = installSummary({ hooks, logLevel, version })
-
-  const { plain, silent, quiet } = outputMode({ logLevel })
 
   const configs = await loadGenerationConfigs({ configPath, input, watchMode, logLevelKey, summary, quiet, plain, silent })
   if (!configs) {
@@ -326,10 +329,9 @@ export async function run({ input, configPath, logLevel: logLevelKey, watch: wat
 
     // Aborting settles a request in flight at once; the timeout covers a cache read or write on a stalled disk.
     updateCheck.abort()
-    await checkForUpdate({ summary, latestVersion: await withTimeout({ promise: latestVersion, ms: UPDATE_WAIT_MS }) })
-
     await summary.close()
     ended = true
+    if (latestVersion) await printUpdateNotice(latestVersion)
     if (!succeeded) process.exitCode = exitCode.failure
 
     // Watch mode prints a tip after each successful build. Regular generate commands need to

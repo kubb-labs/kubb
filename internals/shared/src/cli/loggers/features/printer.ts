@@ -2,7 +2,7 @@ import { relative, resolve } from 'node:path'
 import process from 'node:process'
 import { styleText } from 'node:util'
 import { getInputPath, pluralize, read } from '@internals/utils'
-import type { Adapter, Config, Diagnostic, DiagnosticFormatOptions, FinishedCommand, KubbEvent, ProblemDiagnostic } from '@kubb/core'
+import type { Adapter, Config, DiagnosticFormatOptions, FinishedCommand, KubbEvent, ProblemDiagnostic } from '@kubb/core'
 import { Diagnostics, eventName, getEventSource, getInputKind } from '@kubb/core'
 import { logLevel as logLevelMap } from '../../../summary/result.ts'
 import { locateInSpec } from '../specFrame.ts'
@@ -59,8 +59,8 @@ export class Printer {
 
   async push(event: KubbEvent): Promise<void> {
     if (event.type === eventName.message && event.data.level === 'warn') this.#warn(event.data.message)
-    const diagnostic = event.type === eventName.diagnostic && getEventSource(event)
-    if (diagnostic) await this.#report(diagnostic)
+    const problem = event.type === eventName.diagnostic && getEventSource(event)
+    if (problem) await this.#report(problem)
     const command = event.type === eventName.actionDone && getEventSource(event)
     if (command) this.#holdOutput(command)
   }
@@ -87,32 +87,22 @@ export class Printer {
     writer.warn(formatted)
   }
 
-  async #report(diagnostic: Diagnostic): Promise<void> {
+  async #report(problem: ProblemDiagnostic): Promise<void> {
     const { state } = this
-    const { writer, silent, human, session } = this.#ctx
+    const { silent, session } = this.#ctx
     // Silent still surfaces errors so failures stay visible. It drops warnings and info.
-    if (silent && diagnostic.severity !== 'error') return
-    if (Diagnostics.isUpdate(diagnostic)) {
-      // The update notice is for a person who can act on it, not for CI or an agent.
-      if (!human) return
-      this.#spinner.stop()
-      writer.update(
-        [`\`v${diagnostic.currentVersion}\` → \`v${diagnostic.latestVersion}\``, 'Update the `kubb` package, then run `kubb update`'],
-        'Update available for `Kubb`',
-      )
-      return
-    }
+    if (silent && problem.severity !== 'error') return
     // A Studio run's problems show in Studio; its run line counts the errors.
-    if (session || !Diagnostics.isProblem(diagnostic)) return
+    if (session) return
     // A held problem prints nothing yet, so the step that is running keeps its line and ends on its own heading.
     if (state.holding) {
-      state.diagnostics.push(diagnostic)
-      state.problems.push(diagnostic)
+      state.diagnostics.push(problem)
+      state.problems.push(problem)
       return
     }
 
     this.#spinner.stop()
-    await this.#writeProblems([diagnostic])
+    await this.#writeProblems([problem])
   }
 
   // Format options for one problem, with its line and column in a local spec when its pointer resolves there.
