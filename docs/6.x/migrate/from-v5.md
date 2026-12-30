@@ -171,7 +171,7 @@ Kubb no longer reads or writes `kubb-lock.json`. Every `kubb generate` generates
 
 - `kubb add`, `init`, `remove`, and `update` keep `--dry-run`.
 - With `output.format`, `output.lint`, or `output.postGenerate`, every run now rewrites the generated files, also when the result is the same. A dev server that watches them may reload.
-- To skip a run when nothing changed, use the cache of your task runner, such as Turborepo or Nx, with the spec and `kubb.config.ts` as its inputs.
+- To skip a run when nothing changed, use the cache of your task runner, such as Turborepo or Nx. List everything a run reads as its inputs: the spec and the files it refers to, `kubb.config.ts` and the files it imports, and the config of your formatter and linter. Do not cache a run that reads a URL.
 
 ## Security {#security}
 

@@ -982,9 +982,10 @@ describe('a dry run', () => {
   })
 
   it.each([
-    ['leaves out', 'oxfmt', []],
-    ['lists', false, [{ path: 'src/gen/pet.ts', status: 'modified', additions: 1, deletions: 1 }]],
-  ] as const)('%s a file that differs only in formatting when output.format is %s', async (_verb, format, changes) => {
+    ['leaves out', 'oxfmt', {}, []],
+    ['lists', false, {}, [{ path: 'src/gen/pet.ts', status: 'modified', additions: 1, deletions: 1 }]],
+    ['lists', 'oxfmt', { format: false }, [{ path: 'src/gen/pet.ts', status: 'modified', additions: 1, deletions: 1 }]],
+  ] as const)('%s a file that differs only in formatting when output.format is %s and Studio sends %o', async (_verb, format, output, changes) => {
     const projectRoot = await makeProject({ 'src/gen/pet.ts': 'export const pet =  1;\n' })
     const { runner } = await connectStudio({
       ...inProject(projectRoot),
@@ -992,7 +993,7 @@ describe('a dry run', () => {
       loadConfigs: async () => [{ ...projectConfig({ projectRoot }), output: { path: 'src/gen', format } } as Config],
     })
 
-    const result = await runner.startGeneration({ run: { id: 'run-1' }, config: {}, dryRun: true }).result()
+    const result = await runner.startGeneration({ run: { id: 'run-1' }, config: { output }, dryRun: true }).result()
 
     expect(result.changes).toStrictEqual(changes)
   })
