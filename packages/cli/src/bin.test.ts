@@ -22,7 +22,7 @@ describe.each(['../bin/kubb.js', '../../kubb/bin/kubb.js'])('%s', (bin) => {
     else expect(message).toContain(`This is Node.js ${version}.`)
   })
 
-  it.each(['26.0.0', '26.14.3', '26.15.0'])('refuses Node.js %s, which has CVE-2026-143945', (version) => {
+  it.each(['26.0.0', '26.14.3', '26.15.0', '26.15.0-nightly20261201abcdef'])('refuses Node.js %s, which has CVE-2026-143945', (version) => {
     expect(checkNode(bin, version)).toContain(`Kubb does not run on Node.js ${version}`)
   })
 

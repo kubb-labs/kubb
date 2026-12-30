@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 
 // Checked before the import, since an older Node.js cannot parse the bundles and fails with a syntax error. Matches `engines`.
-const [major, minor, patch] = process.versions.node.split('.').map(Number)
+// parseInt drops a suffix, as in `26.15.0-nightly`.
+const [major, minor, patch] = process.versions.node.split('.').map((part) => Number.parseInt(part, 10))
 if (major < 24) {
   console.error(`Kubb v6 needs Node.js 24 or later. This is Node.js ${process.versions.node}.`)
   process.exit(1)
