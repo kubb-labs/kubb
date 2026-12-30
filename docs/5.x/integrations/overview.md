@@ -13,19 +13,6 @@ navigation:
 
 Every integration runs the same `kubb.config.ts` in a different place.
 
-```mermaid
-flowchart LR
-  config[kubb.config.ts]:::core
-  ai[AI assistants] --> cli
-  config --> cli[kubb generate]
-  config --> runner[kubb studio]
-  config --> ci[CI build]
-  config --> build[Build tools]
-  config --> ts[openapi-import]
-  runner --> studio[Kubb Studio]
-  ci --> studio
-```
-
 ## Pick an integration
 
 ::card-group
