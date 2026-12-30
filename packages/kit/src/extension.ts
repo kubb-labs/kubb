@@ -15,7 +15,7 @@ import {
 } from '@kubb/core'
 import { type AdapterDefinition, createSpecAdapter } from './adapter/specAdapter.ts'
 import { slot, visitContextOf } from './composables.ts'
-import { addSetupMethods, type DefineBuildForm, type DeprecatedSetupMethods, reportResolverList, type ReturnedOptions } from './deprecated.ts'
+import { addSetupMethods, type DefineBuildForm, type DeprecatedSetupMethods, reportHooks, reportResolverList, type ReturnedOptions } from './deprecated.ts'
 import { type OptionsSetup, type PluginParts, registerParts, runFinalize, toCoreSetup } from './setup.ts'
 import type { KitVisitContext } from './types.ts'
 import { generatorVisitor, toKitVisitContext } from './visitor.ts'
@@ -157,6 +157,7 @@ export const defineExtension = ((definition: { kind: string } & Partial<KitPlugi
       // `kubb:plugin:setup` gets this same object, so it sees the methods too.
       const ctx = addSetupMethods(kubb)
       reportResolverList({ plugin: kubb.plugin.name, options })
+      reportHooks({ plugin: kubb.plugin, hooks: definition.hooks })
       const returned = await definition.setup?.call(ctx, options, ctx)
       if (returned === undefined || returned === null || registerParts({ ctx, returned })) return undefined
 

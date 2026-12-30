@@ -87,7 +87,7 @@ describe('FileChangeTracker', () => {
 
     await hooks.callHook('kubb:generation:start', { config } as never)
     await hooks.callHook('kubb:plugins:end', { config } as never)
-    await hooks.callHook('kubb:file:processed', { file: { path: pet }, source: 'export type Pet = {\n  id: number\n}', stored: null } as never)
+    await hooks.callHook('kubb:file:processed', { file: { path: pet, text: 'export type Pet = {\n  id: number\n}' }, stored: null } as never)
     await hooks.callHook('kubb:files:processing:end', { files: [{ path: pet }], unchanged: [] } as never)
     const generation = tracker.take()
 

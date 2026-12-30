@@ -424,7 +424,11 @@ export type PluginVisitContext<TOptions extends PluginType = PluginType> = {
    * The file at `path` as the build holds it now, such as one an earlier plugin wrote.
    */
   getFile: (path: string) => FileNode | undefined
-  /** The build's hook bus. Emit or listen to any `KubbHooks` hook, for example to react to `kubb:build:end` from inside a generator. */
+  /**
+   * The build's hook bus. Emit or listen to any `KubbHooks` hook, for example to react to `kubb:build:end` from inside a generator.
+   *
+   * @deprecated Return files from a plugin's `finalize`. Removed in Kubb v6.
+   */
   hooks: Hookable<KubbHooks>
   /** The current plugin instance. */
   plugin: Plugin<TOptions> & { name: string; meta: ExtensionMeta }
@@ -473,6 +477,8 @@ export type PluginVisitContext<TOptions extends PluginType = PluginType> = {
  * Hooks the driver calls for one plugin while it walks the input: `start`, then every schema, then
  * every operation, then `end`. They never reach the shared hooks bus. Each runs through `withContext`, so
  * `this`, `ctx` and `useKubb()` are the same plugin visit context.
+ *
+ * @deprecated With `kubb/kit`, return `templates` from `setup`. Removed in Kubb v6.
  */
 export type PluginVisitHooks<TFactory extends PluginType = PluginType> = {
   'kubb:plugin:visit:start'?(this: PluginVisitContext<TFactory>, ctx: PluginVisitContext<TFactory>): void | Promise<void>
@@ -568,10 +574,16 @@ export type NormalizedPlugin<TOptions extends PluginType = PluginType> = Plugin<
   }
 }
 
+/**
+ * @deprecated The payload of a hook that Kubb v6 replaces with an event. Removed in Kubb v6.
+ */
 export type KubbPluginStartContext = {
   plugin: NormalizedPlugin
 }
 
+/**
+ * @deprecated The payload of a hook that Kubb v6 replaces with an event. Removed in Kubb v6.
+ */
 export type KubbPluginEndContext = FilesContext & {
   plugin: NormalizedPlugin
   duration: number

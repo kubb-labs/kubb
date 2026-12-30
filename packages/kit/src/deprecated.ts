@@ -17,6 +17,7 @@ import {
   type MemoValue,
   type NormalizedPlugin,
   pascalCase as pascal,
+  type Plugin,
   type PluginName,
   type PluginType as CorePluginType,
   type RendererFactory,
@@ -145,6 +146,23 @@ export function reportResolverList({ plugin, options }: { plugin: string; option
     plugin,
     message: `The \`resolver\` option of "${plugin}" is a list, which Kubb v6 removes.`,
     help: `Merge the list in your config, with the resolver of "${plugin}" first: \`resolver: Resolver.merge(ownResolver, ...list)\`. Import \`Resolver\` from \`kubb/kit\`.`,
+  })
+}
+
+/**
+ * Warns the user when a plugin defines `hooks`, since v6 refuses it.
+ */
+export function reportHooks({ plugin, hooks = {} }: { plugin: Pick<Plugin, 'name' | 'meta'>; hooks?: object }): void {
+  const names = Object.keys(hooks)
+  if (!names.length) return
+
+  const { name, meta } = plugin
+  Diagnostics.report({
+    code: Diagnostics.code.deprecated,
+    severity: 'warning',
+    plugin: name,
+    message: `Plugin "${name}" sets \`hooks\`, which Kubb v6 removes: \`${names.join('`, `')}\`.`,
+    help: `Update "${name}". If its latest version still warns, report it ${meta?.issues ? `at ${meta.issues}` : 'to its maintainers'}. To fix the plugin itself, return \`templates\` and \`finalize\` from \`setup\`.`,
   })
 }
 

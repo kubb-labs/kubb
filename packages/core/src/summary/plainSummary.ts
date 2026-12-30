@@ -1,4 +1,4 @@
-import { formatMs } from '@internals/utils'
+import { formatFileRow as formatRow, formatMs } from '@internals/utils'
 import type { FileChange, GenerationResult } from '../generationResult.ts'
 import { Diagnostics } from '../diagnostics.ts'
 import { buildReport, type Report } from './report.ts'
@@ -48,16 +48,18 @@ function headline(report: Report): string {
  *
  * @example
  * `formatFileRow({ path: 'src/gen/pet.ts', status: 'modified', additions: 2, deletions: 1 }) // 'modified  src/gen/pet.ts  +2 -1'`
+ *
+ * @deprecated Import it from `@kubb/studio/protocol`. Removed from `@kubb/core` in Kubb v6.
  */
 export function formatFileRow(file: FileChange): string {
-  return `${file.status.padEnd(8)}  ${file.path}  +${file.additions} -${file.deletions}`
+  return formatRow(file)
 }
 
 function fileLines(report: Report): Array<string> {
   const files: ReadonlyArray<FileChange> = report.check?.files ?? report.files ?? []
   if (!files.length) return []
   const shown = files.slice(0, PLAIN_MAX_FILES)
-  const lines = shown.map(formatFileRow)
+  const lines = shown.map(formatRow)
   if (files.length > shown.length) lines.push(`and ${files.length - shown.length} more`)
   return ['', ...lines]
 }

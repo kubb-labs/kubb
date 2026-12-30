@@ -274,12 +274,12 @@ describe('FileManager', () => {
       const hooks = new Hookable<KubbHooks>()
       const processed: Array<string> = []
       hooks.hook('kubb:file:processed', ({ file, source }) => {
-        processed.push(`${file.path}:${source}`)
+        processed.push(`${file.path}:${file.text}:${source}`)
       })
 
       await new FileManager().write([makeFileWithSources('a.ts', ['/* a */']), makeFileWithSources('b.ts', ['/* b */'])], { storage, hooks })
 
-      expect(processed.toSorted()).toStrictEqual(['a.ts:/* a */', 'b.ts:/* b */'])
+      expect(processed.toSorted()).toStrictEqual(['a.ts:/* a */:/* a */', 'b.ts:/* b */:/* b */'])
     })
 
     it('hands kubb:file:processed what the storage held before the write, and null under a folder that was just cleaned', async () => {

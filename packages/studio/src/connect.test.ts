@@ -336,11 +336,14 @@ describe('close codes', () => {
     ['another process took over', RunnerCloseCode.SUPERSEDED],
     ['someone stopped it from Studio', RunnerCloseCode.STOPPED],
   ])('stops quietly when %s', async (_label, code) => {
-    const { socket, done, sockets } = await connectStudio()
+    const { hooks, heard } = withHooks()
+    const disconnected = heard('studio:disconnected')
+    const { socket, done, sockets } = await connectStudio({ hooks })
     socket.close(code)
 
     await expect(done).resolves.toBeUndefined()
     expect(sockets).toHaveLength(1)
+    expect(disconnected).toHaveBeenCalledWith({ code, reason: expect.any(String), retryDelayMs: undefined })
   })
 
   it('reconnects after an abnormal close', async () => {
@@ -351,7 +354,7 @@ describe('close codes', () => {
     socket.close(1006, 'gone')
 
     await vi.waitFor(() => expect(sockets).toHaveLength(2))
-    expect(disconnected).toHaveBeenCalledWith({ code: 1006, reason: 'gone' })
+    expect(disconnected).toHaveBeenCalledWith({ code: 1006, reason: 'gone', retryDelayMs: expect.any(Number) })
     expect(reconnecting).toHaveBeenCalledOnce()
   })
 
@@ -1154,8 +1157,8 @@ describe('a dry run', () => {
   it('reports no change for a file the formatter rewrote when kubb-lock.json records it', async () => {
     const { hooks } = withHooks()
     let source = ''
-    hooks.hook('kubb:file:processed', ({ source: printed }) => {
-      source = printed
+    hooks.hook('kubb:file:processed', ({ file }) => {
+      source = file.text
     })
     const { runner } = await connectStudio({ hooks, permissions: { allowWrite: true, allowRead: true } })
     await runner.startGeneration({ run: { id: 'run-1' }, config: {}, dryRun: true }).result()

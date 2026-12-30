@@ -157,7 +157,7 @@ describe('setup of a plugin', () => {
 
     const { driver, problems } = await build(writer(), index())
 
-    expect(problems).toStrictEqual([])
+    expect(problems).toStrictEqual([expect.objectContaining({ code: 'KUBB_DEPRECATED', message: expect.stringContaining('sets `hooks`') })])
     expect(seen).toStrictEqual([{ files: ['gen/pet.ts'], plugins: ['plugin-writer', 'plugin-example'], resolver: 'function' }, 'own listener'])
     expect(driver.fileManager.files.map((file) => file.path)).toStrictEqual(['gen/pet.ts', 'gen/index.ts'])
   })
@@ -223,7 +223,25 @@ describe('setup of a plugin', () => {
     ])
   })
 
-  it('runs the deprecated setup functions and `definePlugin` without a warning', async () => {
+  it('warns the user about a plugin that defines `hooks`', async () => {
+    const hooks = { 'kubb:plugin:setup'() {}, 'kubb:plugins:end'() {} }
+    const listening = defineExtension({ kind: 'plugin', meta: { ...meta, issues: 'https://github.com/acme/kubb-plugin/issues' }, hooks })
+    const finalizing = defineExtension({ kind: 'plugin', meta: { name: 'plugin-finalize' }, setup: () => ({ finalize: () => [] }) })
+
+    const { problems } = await build(listening(), finalizing())
+
+    expect(problems).toMatchObject([
+      {
+        code: 'KUBB_DEPRECATED',
+        severity: 'warning',
+        plugin: meta.name,
+        message: 'Plugin "plugin-example" sets `hooks`, which Kubb v6 removes: `kubb:plugin:setup`, `kubb:plugins:end`.',
+        help: expect.stringContaining('report it at https://github.com/acme/kubb-plugin/issues'),
+      },
+    ])
+  })
+
+  it('runs the deprecated setup functions and `definePlugin`, and warns only about `hooks`', async () => {
     const setup = () => {
       setOptions({ label: 'on' })
       injectFile({ baseName: 'client.ts', path: 'gen/client.ts' })
@@ -242,13 +260,13 @@ describe('setup of a plugin', () => {
 
     const { driver, problems } = await build(old(), core())
 
-    expect(problems).toStrictEqual([])
+    expect(problems).toStrictEqual([expect.objectContaining({ code: 'KUBB_DEPRECATED', message: expect.stringContaining('sets `hooks`') })])
     expect(driver.plugins.get(meta.name)?.options).toMatchObject({ label: 'on' })
     expect(driver.plugins.get('plugin-core')?.options).toMatchObject({ label: 'on' })
     expect(driver.fileManager.files.map((file) => file.path)).toStrictEqual(['gen/client.ts'])
   })
 
-  it('runs the deprecated functions that find the plugin by themselves without a warning', async () => {
+  it('runs the deprecated functions that find the plugin by themselves, and warns only about `hooks`', async () => {
     const seen: Array<unknown> = []
     const old = defineExtension({
       kind: 'plugin',
@@ -300,7 +318,7 @@ describe('setup of a plugin', () => {
     seen.push(withContext({ plugin: { name: meta.name }, memo: (_key: string, compute: () => unknown) => compute() }, () => memo('example:key', () => true)))
 
     expect(seen).toStrictEqual(Array(17).fill(true))
-    expect(problems).toStrictEqual([])
+    expect(problems).toStrictEqual([expect.objectContaining({ code: 'KUBB_DEPRECATED', message: expect.stringContaining('sets `hooks`') })])
   })
 })
 

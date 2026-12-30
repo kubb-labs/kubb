@@ -730,7 +730,7 @@ describe('generatorVisitor', () => {
     expect(seen).toStrictEqual(['ApiStore:1:import'])
   })
 
-  it('gives a printer ctx.from() while JSX renders, and every hook ctx.getResolver(), without a warning', async () => {
+  it('gives a printer ctx.from() while JSX renders, and every hook ctx.getResolver()', async () => {
     const seen: Array<string> = []
     type RefPrinterOptions = PrinterFactoryOptions<'refs', Pick<PrinterContext, 'from'>, string>
     const printer = createPrinter<RefPrinterOptions>((options) => ({
@@ -786,7 +786,9 @@ describe('generatorVisitor', () => {
     const withoutContext = plugin.hooks?.['kubb:setup:end'] as (() => void) | undefined
     withoutContext?.()
 
-    expect(diagnostics.filter((diagnostic) => diagnostic.severity !== 'info')).toStrictEqual([])
+    expect(diagnostics.filter((diagnostic) => diagnostic.severity !== 'info')).toStrictEqual([
+      expect.objectContaining({ code: 'KUBB_DEPRECATED', message: expect.stringContaining('sets `hooks`') }),
+    ])
     expect(seen).toStrictEqual(['ApiStart', expect.stringMatching(/^Pet: ApiStore from .*gen\/store\.ts$/), 'ApiPet', 'ApiEnd3', 'setup:end'])
     // With the file as its `root`, the import is written relative to it.
     expect(pet?.imports).toEqual([expect.objectContaining({ path: expect.stringMatching(/gen\/store\.ts$/), root: pet?.path })])

@@ -295,7 +295,7 @@ export class FileChangeTracker {
     hooks.hook('kubb:generation:start', ({ config }) => this.#startGeneration(config))
     hooks.hook('kubb:plugins:end', ({ config }) => this.#readBaseline(config))
     hooks.hook('kubb:files:processing:start', ({ files }) => this.#readOutsideOutput(files))
-    hooks.hook('kubb:file:processed', ({ file, source, stored = null }) => this.#countWrite({ path: file.path, source, stored }))
+    hooks.hook('kubb:file:processed', ({ file, stored = null }) => this.#countWrite({ path: file.path, source: file.text, stored }))
     hooks.hook('kubb:files:processing:end', ({ files, unchanged }) => {
       if (!this.#run) return
       this.#run.filesUnchanged = unchanged.length

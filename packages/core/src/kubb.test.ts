@@ -472,6 +472,29 @@ describe('createKubb', () => {
     expect(onPluginsEnd).toHaveBeenCalledTimes(1)
   })
 
+  it('calls the hooks of Kubb v6 right after the ones they replace, with only the fields v6 keeps', async () => {
+    const hooks = new Hookable<KubbHooks>()
+    const calls: Array<[name: string, fields: Array<string>]> = []
+    for (const name of ['kubb:build:start', 'kubb:plugins:start', 'kubb:plugins:end', 'kubb:plugins:done', 'kubb:files:processing:start'] as const) {
+      hooks.hook(name, (ctx) => void calls.push([name, Object.keys(ctx)]))
+    }
+    let done: ReadonlyArray<string> = []
+    hooks.hook('kubb:plugins:end', ({ upsertFile }) => upsertFile(makeFile('/gen/late.ts', '')))
+    hooks.hook('kubb:plugins:done', ({ files }) => void (done = files.map(({ path }) => path)))
+
+    await createKubb(makeConfig(config), { hooks }).generate()
+
+    expect(calls.map(([name]) => name)).toStrictEqual([
+      'kubb:build:start',
+      'kubb:plugins:start',
+      'kubb:plugins:end',
+      'kubb:plugins:done',
+      'kubb:files:processing:start',
+    ])
+    expect(Object.fromEntries(calls)).toMatchObject({ 'kubb:plugins:start': ['config', 'adapter'], 'kubb:plugins:done': ['config', 'files'] })
+    expect(done).toContain('/gen/late.ts')
+  })
+
   // Plugins generate sequentially, so `plugin:end` fires in declaration order; storage is written once at the end.
   it.each([[60, 2]])('writes all %i generated files in one batch after plugin:end fired for each of %i plugins', async (schemaCount, pluginCount) => {
     const hooks = new Hookable<KubbHooks>()

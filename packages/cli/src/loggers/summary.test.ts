@@ -47,7 +47,7 @@ async function writeFiles({
     const stored = cleaned && path.startsWith(`${cleaned}/`) ? null : await storage.readItem(path)
     if (stored?.trim() === source.trim()) unchanged.push(path)
     else await storage.writeItem(path, source)
-    await hooks.callHook('kubb:file:processed', { file: files[index]!, source, stored })
+    await hooks.callHook('kubb:file:processed', { file: { ...files[index]!, text: source }, source, stored })
   }
   await hooks.callHook('kubb:files:processing:end', { files, unchanged })
   return files

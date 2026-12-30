@@ -504,6 +504,7 @@ export class Driver {
               getPlugin: this.getPlugin.bind(this),
             })
             await hooks.callHook('kubb:build:start', buildStartContext)
+            await hooks.callHook('kubb:plugins:start', { config, adapter: this.adapter })
           }
 
           const visitPlugins: Array<PluginRun> = []
@@ -531,6 +532,7 @@ export class Driver {
           this.#inlineFiles()
 
           await hooks.callHook('kubb:plugins:end', this.#withFiles({ config }))
+          await hooks.callHook('kubb:plugins:done', { config, files: fileManager.files })
 
           // Write every generated file once, after post-processing (barrel etc.) has had its
           // chance to add more. Writing mid-generation measured no faster in practice, so a

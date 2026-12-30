@@ -300,7 +300,8 @@ export class Diagnostics {
    * Emits a diagnostic, or any thrown value, on the run's hooks so the loggers render it live.
    * A coded problem or an update goes to `kubb:diagnostic`. An uncoded one goes to `kubb:error`
    * whole, so every wrapper's message, its help, and the stack survive. To collect a diagnostic into
-   * the build result from deep in a run, use {@link Diagnostics.report} instead.
+   * the build result from deep in a run, use {@link Diagnostics.report} instead. Kubb v6 takes a run, from
+   * `createRun()`, in place of `hooks`.
    */
   static async emit(hooks: Hookable<KubbHooks>, value: ProblemDiagnostic | UpdateDiagnostic | unknown): Promise<void> {
     const thrown = value instanceof Error || typeof (value as Diagnostic | undefined)?.code !== 'string'

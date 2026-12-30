@@ -6,6 +6,8 @@ import type { DiagnosticPosition } from './formatDiagnostic.ts'
  * Numeric log-level thresholds used internally to compare verbosity.
  *
  * Higher numbers are more verbose.
+ *
+ * @deprecated Removed in Kubb v6.
  */
 export const logLevel = {
   silent: Number.NEGATIVE_INFINITY,
@@ -17,6 +19,8 @@ export const logLevel = {
 
 /**
  * How many files a run added, modified, and deleted, and how many lines it added and deleted across them.
+ *
+ * @deprecated Read `files`, `diagnostics` and `success` from the result of `kubb.generate()`. Removed in Kubb v6.
  */
 export type FileChanges = {
   added: number
@@ -28,11 +32,15 @@ export type FileChanges = {
 
 /**
  * What a run did to one generated file.
+ *
+ * @deprecated Read `files`, `diagnostics` and `success` from the result of `kubb.generate()`. Removed in Kubb v6.
  */
 export type FileStatus = 'added' | 'modified' | 'deleted'
 
 /**
  * One generated file a run added, modified, or deleted, with the lines it added and deleted.
+ *
+ * @deprecated Read `files`, `diagnostics` and `success` from the result of `kubb.generate()`. Removed in Kubb v6.
  */
 export type FileChange = {
   path: string
@@ -46,6 +54,8 @@ export type FileChange = {
  *
  * @example
  * `{ kubb: '5.31.0', packages: { '@kubb/plugin-ts': '5.31.0' } }`
+ *
+ * @deprecated Read `files`, `diagnostics` and `success` from the result of `kubb.generate()`. Removed in Kubb v6.
  */
 export type Versions = {
   kubb: string
@@ -54,6 +64,8 @@ export type Versions = {
 
 /**
  * One config's outcome within a run, which the CLI summary renders.
+ *
+ * @deprecated Read `files`, `diagnostics` and `success` from the result of `kubb.generate()`. Removed in Kubb v6.
  */
 export type GenerationResult = {
   config: Config

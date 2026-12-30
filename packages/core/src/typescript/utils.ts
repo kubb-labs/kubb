@@ -422,6 +422,8 @@ export function printExport({ names, path }: { names: ReadonlyArray<ast.ModuleNa
 /**
  * The names `text` declares at its top level, looking through `export`, each with the offset where the name starts.
  * Empty when `text` does not parse.
+ *
+ * @deprecated Only Kubb Studio used it. Removed in Kubb v6.
  */
 export function findDeclarations(text: string): Array<{ name: string; offset: number }> {
   try {

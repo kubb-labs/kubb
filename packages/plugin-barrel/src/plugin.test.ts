@@ -214,12 +214,10 @@ describe('pluginBarrel', () => {
     const kitPlugin = kitDefineExtension({
       kind: 'plugin',
       meta: { name: 'plugin-kit' },
-      hooks: {
-        'kubb:plugin:setup'(ctx) {
-          ctx.setOptions({ output: { path: 'types', mode: 'directory', banner: '// header' } })
-          ctx.memo.set('plugin-kit:resolver', { default: { banner: () => '// from memo', footer: () => null } })
-          ctx.injectFile(makeFile('/workspace/src/gen/types/pet.ts', 'Pet', { pluginName: 'plugin-kit' }))
-        },
+      setup(_options, ctx) {
+        ctx.setOptions({ output: { path: 'types', mode: 'directory', banner: '// header' } })
+        ctx.memo.set('plugin-kit:resolver', { default: { banner: () => '// from memo', footer: () => null } })
+        ctx.injectFile(makeFile('/workspace/src/gen/types/pet.ts', 'Pet', { pluginName: 'plugin-kit' }))
       },
     })()
     const { files, diagnostics } = await build({ plugins: [kitPlugin] })

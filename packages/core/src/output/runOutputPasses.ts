@@ -14,6 +14,9 @@ export type RunOutputPassesOptions = {
    * Absolute directory the formatter and linter run over, together with `shared.path` when it sits outside it.
    */
   outputPath: string
+  /**
+   * @deprecated Kubb v6 passes `run`, from `createRun()`, in its place.
+   */
   hooks: Hookable<KubbHooks>
   signal?: AbortSignal
 }

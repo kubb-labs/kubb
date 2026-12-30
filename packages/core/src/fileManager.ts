@@ -348,7 +348,7 @@ export class FileManager {
    * memory rather than holding every source, while still overlapping each file's write with the
    * next file's parse. Files finish in whatever order they parse, so each finished file flushes the
    * run of finished files ahead of it as one `kubb:files:processing:update`, keeping rows in input order.
-   * Each parsed source goes out once on `kubb:file:processed`, next to what the storage held before the write.
+   * Each parsed source goes out once on `kubb:file:processed`, as the `text` of its file, next to what the storage held before the write.
    *
    * A file the storage already holds is skipped, so a rebuild that generates identical output
    * writes nothing and leaves every mtime where it was. `kubb:files:processing:end` lists the
@@ -382,7 +382,7 @@ export class FileManager {
           if (roots.length > 0 && !roots.some((root) => isPathInside(file.path, root))) outside.push(file.path)
           const { written, stored } = await writeChanged({ storage, lockfile, file, source, signal, cleaned })
           if (!written) unchanged.push(file.path)
-          await hooks?.callHook('kubb:file:processed', { file, source, stored })
+          await hooks?.callHook('kubb:file:processed', { file: { ...file, text: source }, source, stored })
         }
         await progress?.(index)
       },

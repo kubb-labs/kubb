@@ -1,5 +1,5 @@
 import path from 'node:path'
-import { isPathInside, memo, toPosixPath } from '@internals/utils'
+import { isPathInside, toPosixPath } from '@internals/utils'
 import { ast, defineExtension, Diagnostics } from '@kubb/kit'
 import type { Config, KitVisitContext, NormalizedPlugin, Plugin } from '@kubb/kit'
 import { compatibility } from '../kubb-extension.json'
@@ -40,8 +40,8 @@ function withBarrelBannerFooter({
 }
 
 /**
- * Canonical plugin name for `@kubb/plugin-barrel`. Used for driver lookups
- * and to guard the `kubb:plugin:end` handler against reacting to its own lifecycle hook.
+ * Canonical plugin name for `@kubb/plugin-barrel`. Used for driver lookups, and to leave the barrel plugin out of
+ * its own barrels.
  */
 export const pluginBarrelName = 'plugin-barrel' satisfies Plugin['name']
 
@@ -53,18 +53,132 @@ type PendingBarrel = {
   namespace: boolean
 }
 
-type BarrelState = {
+type BarrelEntry = {
+  plugin: NormalizedPlugin
+  /** The plugin's output directory. */
+  target: string
+  barrelConfig: PluginBarrelConfig | false
+}
+
+type BarrelPlan = {
   excludedPlugins: Set<string>
   // Subdirectories of `barrel: false` plugins, for files without a `meta.pluginName` owner.
   excludedTargets: Array<string>
   pendingBarrels: Array<PendingBarrel>
 }
 
-// One state per build, keyed by the build's `config`. The object form has no factory closure to hold it.
-const states = memo.create<Config, BarrelState>({ weak: true })
+/**
+ * Returns the barrel a plugin gets, or `undefined` when it gets none. A plugin whose `output.path` leaves the output
+ * directory is reported.
+ */
+function toPendingBarrel({ entry, ctx, base }: { entry: BarrelEntry; ctx: KitVisitContext; base: string }): PendingBarrel | undefined {
+  const { plugin, target, barrelConfig } = entry
+  if (barrelConfig === false) return undefined
 
-function getState(config: Config): BarrelState {
-  return memo(states, config, () => ({ excludedPlugins: new Set(), excludedTargets: [], pendingBarrels: [] }))
+  // A plugin at the output root (no own `output.path`) gets no per-plugin barrel, which would
+  // claim every other plugin's directory. The root barrel picks up its files.
+  if (target === base) {
+    if (barrelConfig.namespace) {
+      Diagnostics.report({
+        code: Diagnostics.code.pluginWarning,
+        severity: 'warning',
+        message: `Plugin "${plugin.name}" sets \`output.barrel.namespace\` but writes to the output root, so no namespaces are generated.`,
+        help: 'Give the plugin its own `output.path`, such as `client`.',
+      })
+    }
+    return undefined
+  }
+
+  // `mode: 'file'` writes a single file, so there is no directory to barrel. The root barrel
+  // re-exports that file as a direct leaf of `config.output.path`.
+  if (plugin.options.output.mode === 'file') return undefined
+
+  if (!isPathInside(target, base)) {
+    ctx.error(
+      new Diagnostics.Error({
+        code: Diagnostics.code.pathTraversal,
+        severity: 'error',
+        message: `Output path "${plugin.options.output.path}" of plugin "${plugin.name}" resolves outside the output directory "${base}".`,
+        help: 'Keep the plugin `output.path` within `config.output.path`.',
+        location: { kind: 'config' },
+      }),
+    )
+    return undefined
+  }
+
+  return { plugin, target, barrelType: barrelConfig.type, nested: barrelConfig.nested ?? false, namespace: barrelConfig.namespace ?? false }
+}
+
+/**
+ * Reads every plugin's `output.barrel` and returns which plugins get a barrel and which stay out of the root barrel.
+ */
+function planBarrels(ctx: KitVisitContext): BarrelPlan {
+  const { config } = ctx
+  const base = path.resolve(config.root, config.output.path)
+  const entries = ctx.plugins
+    .filter((plugin) => plugin.name !== pluginBarrelName)
+    .map((plugin): BarrelEntry => ({
+      plugin,
+      target: path.resolve(base, plugin.options.output.path ?? '.'),
+      // A plugin-level `false` wins over an enabled root barrel.
+      barrelConfig: plugin.options.output?.barrel ?? config.output.barrel ?? false,
+    }))
+  const excluded = entries.filter((entry) => entry.barrelConfig === false)
+
+  return {
+    excludedPlugins: new Set(excluded.map((entry) => entry.plugin.name)),
+    // The output root holds every plugin's files, so there only the owner match applies.
+    excludedTargets: excluded.map((entry) => entry.target).filter((target) => target !== base && isPathInside(target, base)),
+    pendingBarrels: entries.flatMap((entry) => toPendingBarrel({ entry, ctx, base }) ?? []),
+  }
+}
+
+/**
+ * Returns the barrel of every plugin directory and the root barrel. One scan of the files and one directory tree
+ * serve every barrel.
+ */
+function createBarrels(files: ReadonlyArray<ast.FileNode>, ctx: KitVisitContext): Array<ast.FileNode> {
+  const { config } = ctx
+  const { excludedPlugins, excludedTargets, pendingBarrels } = planBarrels(ctx)
+  const rootBarrelConfig = config.output.barrel ?? false
+  const outputPath = path.resolve(config.root, config.output.path)
+
+  // A `barrel: false` plugin gets no barrel and stays out of the root, so drop its files
+  // once here. Every barrel below then derives from a single index of what remains.
+  const relevantFiles = files.filter((file) => {
+    const owner = (file.meta as { pluginName?: string } | undefined)?.pluginName
+    if (owner) return !excludedPlugins.has(owner)
+
+    return !excludedTargets.some((target) => isPathInside(file.path, target))
+  })
+
+  // Each config's barrels re-export the shared schemas it defines. The shared directory gets none, since each config writes only part of it.
+  const index = buildBarrelIndex({
+    outputPath,
+    files: relevantFiles,
+    sharedPath: config.shared && path.resolve(config.root, config.shared.path),
+  })
+  const reportedCollisions = new Set<string>()
+  // Keyed by path and name: plugins sharing an `output.path` produce the same aliases.
+  const namespaceExports = new Map<string, ast.ExportNode>()
+  const barrels: Array<ast.FileNode> = []
+
+  pendingBarrels.forEach(({ plugin, target, barrelType, nested, namespace }) => {
+    getBarrelFiles({ index, targetPath: target, barrelType, nested, namespace, recursive: true, reportedCollisions }).forEach((file) => {
+      barrels.push(withBarrelBannerFooter({ file, plugin, config, ctx }))
+      if (file.path !== `${toPosixPath(target)}/index.ts`) return
+      file.exports.forEach((item) => {
+        const alias = ast.file.getNames(item).find((name) => name.name === '*' && name.alias)?.alias
+        if (!alias) return
+        const itemPath = `./${toPosixPath(path.relative(outputPath, path.resolve(target, item.path)))}`
+        namespaceExports.set(`${itemPath}\0${alias}`, ast.factory.createExport({ names: [{ name: '*', alias, space: 'value' }], path: itemPath }))
+      })
+    })
+  })
+
+  if (rootBarrelConfig === false) return barrels
+
+  return [...barrels, ...getBarrelFiles({ index, barrelType: rootBarrelConfig.type, additionalExports: [...namespaceExports.values()], reportedCollisions })]
 }
 
 /**
@@ -104,108 +218,7 @@ function getState(config: Config): BarrelState {
 export const pluginBarrel = defineExtension({
   kind: 'plugin',
   meta: { name: pluginBarrelName, version, compatibility, issues: 'https://github.com/kubb-labs/kubb/issues' },
-  enforce: 'post',
-  hooks: {
-    'kubb:plugin:end'({ plugin, config }) {
-      // Skip reactions to the barrel plugin's own lifecycle hook
-      if (plugin.name === pluginBarrelName) return
-
-      const { excludedPlugins, excludedTargets, pendingBarrels } = getState(config)
-
-      // A plugin-level `false` wins over an enabled root barrel.
-      const barrelConfig: PluginBarrelConfig | false = plugin.options.output?.barrel ?? config.output.barrel ?? false
-      const base = path.resolve(config.root, config.output.path)
-      const target = path.resolve(base, plugin.options.output.path ?? '.')
-
-      if (barrelConfig === false) {
-        excludedPlugins.add(plugin.name)
-        // The output root holds every plugin's files, so there only the owner match applies.
-        if (target !== base && isPathInside(target, base)) {
-          excludedTargets.push(target)
-        }
-        return
-      }
-
-      // A plugin at the output root (no own `output.path`) gets no per-plugin barrel, which would
-      // claim every other plugin's directory. The root barrel picks up its files.
-      if (target === base) {
-        if (barrelConfig.namespace) {
-          Diagnostics.report({
-            code: Diagnostics.code.pluginWarning,
-            severity: 'warning',
-            message: `Plugin "${plugin.name}" sets \`output.barrel.namespace\` but writes to the output root, so no namespaces are generated.`,
-            help: 'Give the plugin its own `output.path`, such as `client`.',
-          })
-        }
-        return
-      }
-
-      // `mode: 'file'` writes a single file, so there is no directory to barrel. The root barrel
-      // re-exports that file as a direct leaf of `config.output.path`.
-      if (plugin.options.output.mode === 'file') {
-        return
-      }
-
-      if (!isPathInside(target, base)) {
-        throw new Diagnostics.Error({
-          code: Diagnostics.code.pathTraversal,
-          severity: 'error',
-          message: `Output path "${plugin.options.output.path}" of plugin "${plugin.name}" resolves outside the output directory "${base}".`,
-          help: 'Keep the plugin `output.path` within `config.output.path`.',
-          location: { kind: 'config' },
-        })
-      }
-
-      // Only the target directory and barrel strategy are recorded here. The actual file-set
-      // scan and directory-tree build happen once, in `kubb:plugins:end`, and are shared by
-      // every plugin barrel plus the root barrel instead of repeating per plugin.
-      pendingBarrels.push({ plugin, target, barrelType: barrelConfig.type, nested: barrelConfig.nested ?? false, namespace: barrelConfig.namespace ?? false })
-    },
-    'kubb:plugins:end'({ files, config, upsertFile }, ctx) {
-      const { excludedPlugins, excludedTargets, pendingBarrels } = getState(config)
-      const rootBarrelConfig = config.output.barrel ?? false
-      const outputPath = path.resolve(config.root, config.output.path)
-
-      // A `barrel: false` plugin gets no barrel and stays out of the root, so drop its files
-      // once here. Every barrel below then derives from a single index of what remains.
-      const relevantFiles = files.filter((file) => {
-        const owner = (file.meta as { pluginName?: string } | undefined)?.pluginName
-        if (owner) return !excludedPlugins.has(owner)
-
-        return !excludedTargets.some((target) => isPathInside(file.path, target))
-      })
-      excludedPlugins.clear()
-      excludedTargets.length = 0
-
-      // Each config's barrels re-export the shared schemas it defines. The shared directory gets none, since each config writes only part of it.
-      const index = buildBarrelIndex({
-        outputPath,
-        files: relevantFiles,
-        sharedPath: config.shared && path.resolve(config.root, config.shared.path),
-      })
-      const reportedCollisions = new Set<string>()
-      // Keyed by path and name: plugins sharing an `output.path` produce the same aliases.
-      const namespaceExports = new Map<string, ast.ExportNode>()
-
-      pendingBarrels.forEach(({ plugin, target, barrelType, nested, namespace }) => {
-        getBarrelFiles({ index, targetPath: target, barrelType, nested, namespace, recursive: true, reportedCollisions }).forEach((file) => {
-          upsertFile(withBarrelBannerFooter({ file, plugin, config, ctx }))
-          if (file.path !== `${toPosixPath(target)}/index.ts`) return
-          file.exports.forEach((item) => {
-            const alias = ast.file.getNames(item).find((name) => name.name === '*' && name.alias)?.alias
-            if (!alias) return
-            const itemPath = `./${toPosixPath(path.relative(outputPath, path.resolve(target, item.path)))}`
-            namespaceExports.set(`${itemPath}\0${alias}`, ast.factory.createExport({ names: [{ name: '*', alias, space: 'value' }], path: itemPath }))
-          })
-        })
-      })
-      pendingBarrels.length = 0
-
-      if (rootBarrelConfig === false) return
-
-      getBarrelFiles({ index, barrelType: rootBarrelConfig.type, additionalExports: [...namespaceExports.values()], reportedCollisions }).forEach((file) => {
-        upsertFile(file)
-      })
-    },
+  setup() {
+    return { finalize: createBarrels }
   },
 })
