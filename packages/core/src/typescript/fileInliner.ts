@@ -52,7 +52,7 @@ const DEFAULT_TARGETS: ReadonlyArray<InlineTarget> = [
  * const { files, virtualPaths, problems } = createFileInliner().inline(fileManager.files)
  * ```
  */
-export class FileInliner {
+class FileInliner {
   readonly #targets: ReadonlyArray<InlineTarget>
 
   constructor({ targets = DEFAULT_TARGETS }: FileInlinerOptions = {}) {
@@ -102,6 +102,6 @@ export class FileInliner {
 /**
  * Creates a {@link FileInliner}.
  */
-export function createFileInliner(options?: FileInlinerOptions): FileInliner {
+export function createFileInliner(options?: FileInlinerOptions): { inline(files: ReadonlyArray<FileNode>): InlineResult } {
   return new FileInliner(options)
 }
