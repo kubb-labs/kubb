@@ -256,7 +256,7 @@ A build now reports what it does as [events](/docs/6.x/reference/kit/hooks#event
 - `kubb:plugins:start` passes only `config` and `adapter`. The title and the counts of the spec are in the event `kubb:step:done` with `step: 'parse'`.
 - `Hookable` no longer has `addHooks`, `listenerCount`, `removeHook`, and `removeAllHooks`. `hook()` still returns the function that removes its listener.
 - `Diagnostics.emit` takes the run in place of the hooks: `Diagnostics.emit(run, diagnostic)`, with a run from [`createRun`](/docs/6.x/reference/kit/hooks#create-run). `runCommand` and `runOutputPasses` take `run` in place of `hooks` too, and so does a `processOutput` of your own.
-- `connectRunner()` and `serveRunner()` from `@kubb/studio` return `{ events, closed }` in place of a promise, so await `closed`. `studio:command` is now the event `studio:request:done`, with `request` in place of `command` and `success` in place of `failed`, and `studio:warn` and `studio:error` are the event `studio:message` with a `level`. The `debug` option is removed: an event has no error stack.
+- `connectRunner()` and `serveRunner()` from `@kubb/studio` return `{ events, closed }` in place of a promise, so await `closed`. `studio:command` is now the event `studio:request:done`, with `request` in place of `command` and a `status` in place of `failed`, and `studio:warn` and `studio:error` are the event `studio:message` with a `level`. The `debug` option is removed: an event has no error stack.
 
 ## Docker runner {#docker-runner}
 

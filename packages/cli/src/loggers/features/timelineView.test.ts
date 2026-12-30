@@ -18,7 +18,7 @@ function runEvents({ betweenSteps, duringPlugins }: { betweenSteps?: KubbEventIn
     { type: 'kubb:step:done', data: { step: 'parse', adapter: { name: 'oas' }, title: 'Pet Store', nodeCounts: { schemas: 6, operations: 7 } } },
     { type: 'kubb:action:start', data: plugin },
     ...(duringPlugins ? [duringPlugins] : []),
-    { type: 'kubb:action:done', data: { ...plugin, duration: 12, success: true } },
+    { type: 'kubb:action:done', data: { ...plugin, duration: 12, status: 'success' } },
     { type: 'kubb:step:start', data: { step: 'files', total: 1 } },
     ...(betweenSteps ? [betweenSteps] : []),
     { type: 'kubb:step:progress', data: { step: 'files', completed: 1, total: 1, items: [path.join('src', 'gen', 'pet.ts')] } },
@@ -27,7 +27,7 @@ function runEvents({ betweenSteps, duringPlugins }: { betweenSteps?: KubbEventIn
     { type: 'kubb:message', data: { level: 'info', message: 'Auto-detected formatter: oxfmt' } },
     { type: 'kubb:action:start', data: command },
     { type: 'kubb:action:output', data: { id: 'a', line: 'Finished in 3ms' } },
-    { type: 'kubb:action:done', data: { ...command, success: true } },
+    { type: 'kubb:action:done', data: { ...command, status: 'success' } },
     { type: 'kubb:step:done', data: { step: 'format' } },
   ]
 }
@@ -75,7 +75,7 @@ describe('createTimelineView', () => {
   })
 
   it('fails the parse step under the summary when the run ends in it', async () => {
-    const lines = await render([{ type: 'kubb:run:done', data: { duration: 12, status: 'failed', errors: 1 } }])
+    const lines = await render([{ type: 'kubb:run:done', data: { duration: 12, status: 'failed', errors: 1, failedPlugins: 0 } }])
 
     expect(lines.at(-1)).toBe('✗ Parsing spec failed')
   })

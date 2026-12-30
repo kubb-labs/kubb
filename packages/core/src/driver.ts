@@ -591,7 +591,11 @@ export class Driver {
     // Rounded here and not per step, so many short steps still add up.
     const duration = Math.round(elapsedMs * 100) / 100
     const { name } = plugin
-    this.#run?.emit({ type: eventName.actionDone, data: { id: `plugin:${name}`, kind: 'plugin', step: 'plugins', name, duration, success: !error } })
+    const action = { id: `plugin:${name}`, kind: 'plugin', step: 'plugins', name, duration }
+    this.#run?.emit({
+      type: eventName.actionDone,
+      data: error ? { ...action, status: 'failed', error: { message: error.message } } : { ...action, status: 'success' },
+    })
     await nextTurn()
 
     const timing = Diagnostics.performance({ plugin: plugin.name, duration })

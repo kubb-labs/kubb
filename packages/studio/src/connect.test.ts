@@ -576,7 +576,7 @@ describe('installExtension', () => {
       expect.objectContaining({ nodeOptions: expect.objectContaining({ cwd: root }) }),
     )
     await expect(heard('studio:request:done')).resolves.toContainEqual(
-      expect.objectContaining({ request: 'installExtension', info: 'installed plugin-zod', requestedBy: 'Ada', success: true }),
+      expect.objectContaining({ request: 'installExtension', info: 'installed plugin-zod', requestedBy: 'Ada', status: 'success' }),
     )
   })
 
@@ -653,7 +653,7 @@ describe('installExtension', () => {
       expect.objectContaining({ nodeOptions: expect.objectContaining({ cwd: root }) }),
     )
     await expect(heard('studio:request:done')).resolves.toContainEqual(
-      expect.objectContaining({ request: 'updateExtensions', info: 'updated plugin-zod', requestedBy: 'Ada', success: true }),
+      expect.objectContaining({ request: 'updateExtensions', info: 'updated plugin-zod', requestedBy: 'Ada', status: 'success' }),
     )
   })
 
@@ -708,7 +708,7 @@ describe('installExtension', () => {
       expect.objectContaining({ nodeOptions: expect.objectContaining({ cwd: root }) }),
     )
     await expect(heard('studio:request:done')).resolves.toContainEqual(
-      expect.objectContaining({ request: 'removeExtension', info: 'removed plugin-zod', requestedBy: 'Ada', success: true }),
+      expect.objectContaining({ request: 'removeExtension', info: 'removed plugin-zod', requestedBy: 'Ada', status: 'success' }),
     )
   })
 
@@ -1024,7 +1024,7 @@ describe('kept generations', () => {
       request: 'generate',
       info: '1 plugin, not written to the project',
       requestedBy: 'Stijn',
-      success: true,
+      status: 'success',
     })
   })
 
@@ -1041,7 +1041,7 @@ describe('kept generations', () => {
       request: 'generate',
       info: '1 plugin, written to disk',
       requestedBy: 'Stijn',
-      success: true,
+      status: 'success',
     })
   })
 
@@ -1071,7 +1071,7 @@ describe('a dry run', () => {
       request: 'generate',
       info: '1 plugin, dry run, nothing written',
       requestedBy: 'Stijn',
-      success: true,
+      status: 'success',
     })
   })
 

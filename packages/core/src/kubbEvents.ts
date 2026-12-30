@@ -65,20 +65,13 @@ export type KubbEventPayloads = {
   'kubb:action:start': { id?: string; kind: KubbActionKind; step?: KubbStep; name?: string; command?: string; args?: Array<string> }
   'kubb:action:output': { id: string; line: string }
   /**
-   * `duration` is the plugin's own time or the command's time, in milliseconds. An older runner leaves it out for a
-   * command. `exitCode` is set for a command that ran and failed.
+   * `duration` is the plugin's own time or the command's time, in milliseconds. `exitCode` is set for a command that
+   * ran and failed.
    */
-  'kubb:action:done': {
-    id?: string
-    kind: KubbActionKind
-    step?: KubbStep
-    name?: string
-    command?: string
-    success: boolean
-    duration?: number
-    exitCode?: number
-    error?: { message: string }
-  }
+  'kubb:action:done': { id?: string; kind: KubbActionKind; step?: KubbStep; name?: string; command?: string; duration?: number } & (
+    | { status: 'success' }
+    | { status: 'failed'; error: { message: string }; exitCode?: number }
+  )
   'kubb:message': { level: 'info' | 'success' | 'warn' | 'error'; message: string; info?: string }
   'kubb:diagnostic': {
     code: string
@@ -100,14 +93,10 @@ export type KubbEventPayloads = {
   /**
    * The generation ended. `errors` and `warnings` count its problems.
    */
-  'kubb:run:done': {
-    duration: number
-    status: 'success' | 'failed'
-    fileCount?: number
-    failedPlugins?: number
-    errors?: number
-    warnings?: number
-  }
+  'kubb:run:done': { duration: number; fileCount?: number; warnings?: number } & (
+    | { status: 'success' }
+    | { status: 'failed'; errors: number; failedPlugins: number }
+  )
 }
 
 /**

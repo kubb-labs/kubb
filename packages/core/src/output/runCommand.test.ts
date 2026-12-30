@@ -38,7 +38,7 @@ describe('runCommand', () => {
     expect(events.map(({ type, data }) => ({ type, data }))).toStrictEqual([
       { type: 'kubb:action:start', data: { kind: 'command', id, ...command, args } },
       { type: 'kubb:action:output', data: { id, line: 'only' } },
-      { type: 'kubb:action:done', data: { kind: 'command', id, ...command, success: true, duration: expect.any(Number) } },
+      { type: 'kubb:action:done', data: { kind: 'command', id, ...command, status: 'success', duration: expect.any(Number) } },
     ])
     expect(new Set(events.map(({ data }) => 'id' in data && data.id)).size).toBe(1)
   })

@@ -33,7 +33,7 @@ export type StudioEventPayloads = {
     /**
      * Only a generation or a build that failed sends its problems first, as `kubb:diagnostic` or `kubb:message` events.
      */
-    success: boolean
+    status: 'success' | 'failed'
   }
   /**
    * A refused or ignored request, with the missing permission so the host can add a remedy, or an error outside a run.
