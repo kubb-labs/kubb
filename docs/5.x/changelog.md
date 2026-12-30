@@ -9,6 +9,26 @@ outline: 2
 
 # Changelog
 
+## v5.45.6 — Dec 30, 2026
+
+### @kubb/core
+
+#### Bug Fixes
+
+- Keep the user name and password of a URL out of error output. Before, a spec URL such as `https://user:password@example.com/openapi.yaml` was printed in full when Node.js refused it. ([#5168](https://github.com/kubb-labs/kubb/pull/5168))
+
+### @kubb/kit
+
+#### Bug Fixes
+
+- Leave the query string of a spec URL out of the `Source` line that `output.defaultBanner: 'full'` adds to generated files. If you committed files with a token in that line, replace the token. ([#5168](https://github.com/kubb-labs/kubb/pull/5168))
+
+### @kubb/cli
+
+#### Bug Fixes
+
+- Hide the query string and password of a spec URL in the `kubb generate` output. ([#5168](https://github.com/kubb-labs/kubb/pull/5168))
+
 ## v5.45.5 — Dec 30, 2026
 
 ### @kubb/core
