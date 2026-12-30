@@ -1,4 +1,4 @@
-import type { KubbEventInput } from '@kubb/core'
+import { createRun, type KubbEventInput } from '@kubb/core'
 import { describe, expect, it } from 'vitest'
 import { createRunnerEvents } from './runnerEvents.ts'
 
@@ -18,54 +18,59 @@ describe('createRunnerEvents', () => {
 
   it('sends the events of a run to Studio and to the host', async () => {
     const events = createRunnerEvents()
-    const relay = events.startRun({ runId: 'run-1', debug: false })
-    relay.run.emit(warning)
-    await relay.close()
+    const run = createRun({ id: 'run-1' })
+    const stream = events.relay({ run, result: Promise.resolve() })
+    run.emit(warning)
+    run.close()
+    const studio = await Array.fromAsync(stream)
     events.close()
 
-    const [studio, host] = await Promise.all([Array.fromAsync(relay.stream), Array.fromAsync(events.stream)])
-
     expect(studio).toMatchObject([{ ...warning, run: { id: 'run-1' }, seq: 0 }])
-    expect(host).toStrictEqual(studio)
+    expect(await Array.fromAsync(events.stream)).toStrictEqual(studio)
   })
 
   it('keeps sending a run to Studio when the host reads nothing', async () => {
-    const events = createRunnerEvents()
-    const relay = events.startRun({ runId: 'run-1', debug: false })
-    const reading = Array.fromAsync(relay.stream)
+    const run = createRun()
+    const reading = Array.fromAsync(createRunnerEvents().relay({ run, result: Promise.resolve() }))
     for (let index = 0; index < MAX_QUEUED * 2; index++) {
-      relay.run.emit(warning)
+      run.emit(warning)
       if (index % 100 === 0) await new Promise(setImmediate)
     }
-    await relay.close()
+    run.close()
 
     await expect(reading).resolves.toHaveLength(MAX_QUEUED * 2)
   })
 
   it('rejects the stream of a run that ends with an error, after the events before it', async () => {
-    const relay = createRunnerEvents().startRun({ runId: 'run-1', debug: false })
-    const reader = relay.stream.getReader()
+    const run = createRun()
+    const reader = createRunnerEvents()
+      .relay({ run, result: Promise.reject(new Error('broken spec')) })
+      .getReader()
     const reading = reader.read()
-    relay.run.emit(warning)
-    await relay.close(new Error('broken spec'))
+    run.emit(warning)
+    run.close()
 
     await expect(reading).resolves.toMatchObject({ value: warning })
     await expect(reader.read()).rejects.toThrow('broken spec')
   })
 
   it('fails only the stream of a run that sends too many events at once', async () => {
-    const relay = createRunnerEvents().startRun({ runId: 'run-1', debug: false })
-    for (let index = 0; index < MAX_QUEUED * 2; index++) relay.run.emit(warning)
-    await new Promise(setImmediate)
+    const run = createRun()
+    const stream = createRunnerEvents().relay({ run, result: Promise.resolve() })
+    for (let index = 0; index < MAX_QUEUED * 2; index++) run.emit(warning)
 
-    await expect(relay.close()).resolves.toBeUndefined()
-    await expect(Array.fromAsync(relay.stream)).rejects.toThrow('exceeded 1024 queued events')
+    await expect(Array.fromAsync(stream)).rejects.toThrow('exceeded 1024 queued events')
+    expect(run.signal.aborted).toBe(false)
   })
 
-  it('stops the build of a canceled run', () => {
-    const relay = createRunnerEvents().startRun({ runId: 'run-1', debug: false })
-    relay.cancel(new Error('Generation canceled'))
+  it('ends the stream of a canceled run at once, while the build still stops', async () => {
+    const run = createRun()
+    const reading = createRunnerEvents()
+      .relay({ run, result: new Promise(() => {}) })
+      .getReader()
+      .read()
+    run.cancel(new Error('Generation canceled'))
 
-    expect(relay.run.signal.reason).toStrictEqual(new Error('Generation canceled'))
+    await expect(reading).rejects.toBeUndefined()
   })
 })

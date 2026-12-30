@@ -1,5 +1,5 @@
 import { createEventQueue } from '@internals/utils'
-import { createRun, isLossy, type KubbEvent, type Run } from '@kubb/core'
+import { isLossy, type KubbEvent, type Run } from '@kubb/core'
 import type { RunnerConnectInfo, RunnerPermission } from './protocol.ts'
 
 export type StudioConnectedContext = RunnerConnectInfo & {
@@ -64,59 +64,6 @@ export type RunnerEvent = KubbEvent | StudioEvent
  */
 export type RunnerConnection = { events: AsyncIterable<RunnerEvent>; closed: Promise<void> }
 
-export type RunRelayOptions = { runId: string; debug: boolean; forward: (event: KubbEvent) => void }
-
-/**
- * One run for Studio. Its events go to `stream`, which Studio reads, and to the host. Neither reader slows the other
- * or the build down.
- */
-class RunRelay {
-  readonly run: Run
-  readonly #stream = createEventQueue<KubbEvent>({ isLossy })
-  readonly #relayed: Promise<void>
-
-  constructor({ runId, debug, forward }: RunRelayOptions) {
-    this.run = createRun({ id: runId, debug })
-    this.#relayed = this.#relay(forward)
-  }
-
-  get stream(): ReadableStream<KubbEvent> {
-    return this.#stream.stream
-  }
-
-  async #relay(forward: RunRelayOptions['forward']): Promise<void> {
-    try {
-      for await (const event of this.run.events) {
-        this.#stream.push(event)
-        forward(event)
-      }
-    } catch (error) {
-      // The run dropped its events, so Studio's reader hears about it and the build goes on.
-      this.#stream.fail(error)
-    }
-  }
-
-  /**
-   * Ends the run and the stream after the events already sent. With an `error`, the stream rejects with it instead.
-   */
-  async close(error?: unknown): Promise<void> {
-    this.run.close()
-    await this.#relayed
-    if (error) this.#stream.fail(error)
-    this.#stream.close()
-  }
-
-  /**
-   * Stops the build and drops what Studio did not read yet.
-   */
-  cancel(reason: Error): void {
-    this.run.cancel(reason)
-    this.#stream.fail()
-  }
-}
-
-export type { RunRelay }
-
 class RunnerEvents {
   readonly #queue = createEventQueue<RunnerEvent>({ isLossy: (event) => 'run' in event && isLossy(event) })
 
@@ -130,8 +77,26 @@ class RunnerEvents {
     this.#queue.push({ type, data: Object.fromEntries(fields), timestamp: Date.now() } as StudioEvent)
   }
 
-  startRun({ runId, debug }: { runId: string; debug: boolean }): RunRelay {
-    return new RunRelay({ runId, debug, forward: (event) => this.#queue.push(event) })
+  /**
+   * Sends the events of `run` to the host, and returns them as the stream that Studio reads. Neither reader slows the
+   * other or the build down. The stream rejects when `result` does, and ends at once when the run is canceled.
+   */
+  relay({ run, result }: { run: Run; result: Promise<unknown> }): ReadableStream<KubbEvent> {
+    const studio = createEventQueue<KubbEvent>({ isLossy })
+    const relayed = async () => {
+      for await (const event of run.events) {
+        studio.push(event)
+        this.#queue.push(event)
+      }
+      await result
+    }
+    relayed().then(
+      () => studio.close(),
+      (error: unknown) => studio.fail(error),
+    )
+    run.signal.addEventListener('abort', () => studio.fail())
+
+    return studio.stream
   }
 
   close(): void {
@@ -148,7 +113,7 @@ export type { RunnerEvents }
  * ```ts
  * const events = createRunnerEvents()
  * events.emit('studio:reconnecting', { delayMs: 500 })
- * const { run, stream } = events.startRun({ runId: 'run-1', debug: false })
+ * const stream = events.relay({ run, result })
  * ```
  */
 export function createRunnerEvents(): RunnerEvents {

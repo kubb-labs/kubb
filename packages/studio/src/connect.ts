@@ -4,7 +4,7 @@ import process from 'node:process'
 import { setTimeout as delay } from 'node:timers/promises'
 import { stripVTControlCharacters } from 'node:util'
 import { getErrorMessage, nextTurn, read } from '@internals/utils'
-import { Diagnostics, type Config, Hookable, type KubbHooks, type ProblemCode, type Run } from '@kubb/core'
+import { type Config, createRun, Diagnostics, Hookable, type KubbHooks, type ProblemCode, type Run } from '@kubb/core'
 import { RpcSession, RpcTarget, type RpcTransport } from 'capnweb'
 import { version as kubbVersion } from '../package.json'
 import { cacheStorage } from './cacheStorage.ts'
@@ -328,32 +328,26 @@ class Runner extends RpcTarget implements RunnerApi {
   }
 
   startGeneration(input: GenerateInput): GenerationRun {
-    return this.#track({ input, canceled: 'Generation canceled', run: (run) => this.#runGeneration({ ...input, run: { id: run.id } }, run) })
+    return this.#track({ input, canceled: 'Generation canceled', work: (run) => this.#runGeneration({ ...input, run: { id: run.id } }, run) })
   }
 
-  /** Streams the events of one run while `run` works, and closes the stream when it settles. */
+  /** Streams the events of one run while `work` fills it, and closes the run when that settles. */
   #track<TResult>({
     input,
     canceled,
-    run,
+    work,
   }: {
     input: { run?: { id?: unknown } | null }
     canceled: string
-    run: (run: Run) => Promise<TResult>
+    work: (run: Run) => Promise<TResult>
   }): GenerationRunTarget<TResult> {
     // A request that names no run gets an empty id, which the run refuses.
-    const relay = this.#events.startRun({ runId: runIdOf(input) ?? '', debug: this.#options.debug })
-    const result = run(relay.run).then(
-      (value) => relay.close().then(() => value),
-      async (error: unknown) => {
-        await relay.close(error)
-        throw error
-      },
-    )
+    const run = createRun({ id: runIdOf(input) ?? '', debug: this.#options.debug })
+    const result = work(run).finally(() => run.close())
     // A disconnect can reject this after the remote caller disappeared.
     void result.catch(() => {})
 
-    return new GenerationRunTarget({ stream: relay.stream, result, stop: () => relay.cancel(new Error(canceled)) })
+    return new GenerationRunTarget({ stream: this.#events.relay({ run, result }), result, stop: () => run.cancel(new Error(canceled)) })
   }
 
   async #runGeneration(input: GenerateInput, run: Run): Promise<GenerateResult> {
@@ -388,7 +382,7 @@ class Runner extends RpcTarget implements RunnerApi {
   }
 
   build(input: BuildInput): BuildRun {
-    return this.#track({ input, canceled: 'Build canceled', run: (run) => this.#runBuild({ ...input, run: { id: run.id } }, run) })
+    return this.#track({ input, canceled: 'Build canceled', work: (run) => this.#runBuild({ ...input, run: { id: run.id } }, run) })
   }
 
   async #runBuild(input: BuildInput, run: Run): Promise<BuildResult> {
