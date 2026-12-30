@@ -100,8 +100,8 @@ const diagnosticCatalog = {
   missingDependency: {
     code: 'KUBB_MISSING_DEPENDENCY',
     title: 'Missing dependency',
-    cause: 'A plugin lists another plugin in its `dependencies` record without `optional: true`, and the config does not include it.',
-    fix: 'Add the missing plugin to the `plugins` array in kubb.config.ts.',
+    cause: 'A package the command needs is not installed, or the config does not include a plugin that another plugin needs.',
+    fix: 'Install the package the message names, or add the missing plugin to the `plugins` array in kubb.config.ts.',
   },
   incompatibleDependency: {
     code: 'KUBB_INCOMPATIBLE_DEPENDENCY',
