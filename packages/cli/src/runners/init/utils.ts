@@ -4,6 +4,7 @@ import path from 'node:path'
 import { read, toPosixPath, write } from '@internals/utils'
 import { Diagnostics, type ExtensionManifest, type RegistryEntry } from '@kubb/core'
 import { providesByDefault } from '../../utils/capabilities.ts'
+import { incompatibility } from '../../utils/registry.ts'
 
 /** Minimal shape of `package.json` fields read during detection. */
 type PackageJson = {
@@ -91,21 +92,17 @@ export async function readSpecInfo(file: string): Promise<SpecInfo> {
 }
 
 /** Finds a plugin by registry id, slug, or short name, so `ts`, `plugin-ts`, and `kubb-labs/plugin-ts` all match. */
-export function findPlugin({ plugins, id }: { plugins: Array<RegistryEntry>; id: string }): RegistryEntry | undefined {
+function findPlugin({ plugins, id }: { plugins: Array<RegistryEntry>; id: string }): RegistryEntry | undefined {
   const ids = id.includes('/') ? [id] : [`kubb-labs/${id}`, `kubb-labs/plugin-${id}`]
   return plugins.find((entry) => ids.includes(entry.id))
 }
 
 /**
- * Turns the comma-separated `--plugins` value into registry entries.
+ * Finds the plugins for `ids`: the comma-separated `--plugins` value, or the defaults.
  *
- * @throws when an id is not in `plugins`.
+ * @throws when an id is not in `plugins`, or its plugin does not support the running Kubb or Node.js version.
  */
-export function parsePluginsFlag({ plugins, value }: { plugins: Array<RegistryEntry>; value: string }): Array<RegistryEntry> {
-  const ids = value
-    .split(',')
-    .map((id) => id.trim())
-    .filter(Boolean)
+export function resolvePlugins({ plugins, ids }: { plugins: Array<RegistryEntry>; ids: ReadonlyArray<string> }): Array<RegistryEntry> {
   const unknown = ids.filter((id) => !findPlugin({ plugins, id }))
   if (unknown.length)
     throw new Diagnostics.Error({
@@ -114,7 +111,18 @@ export function parsePluginsFlag({ plugins, value }: { plugins: Array<RegistryEn
       message: `Not in the Kubb registry: ${unknown.join(', ')}. Browse the plugins at https://kubb.dev/extensions.`,
       help: 'Use plugin ids from https://kubb.dev/extensions, such as plugin-ts or ts.',
     })
-  return ids.map((id) => findPlugin({ plugins, id })!)
+
+  const found = ids.map((id) => findPlugin({ plugins, id })!)
+  const problems = found.flatMap((entry) => incompatibility(entry.manifest) ?? [])
+  if (problems.length)
+    throw new Diagnostics.Error({
+      code: Diagnostics.code.incompatibleExtension,
+      severity: 'error',
+      message: problems.join('\n'),
+      help: 'The registry has no version for your Kubb and Node.js versions yet. To set up the stable Kubb release, run `npx kubb@latest init`.',
+    })
+
+  return found
 }
 
 /** Adds `"generate": "kubb generate"` to the `package.json` scripts at `cwd`. Returns `false`, and changes nothing, when a `generate` script exists. */

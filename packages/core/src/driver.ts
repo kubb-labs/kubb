@@ -27,7 +27,7 @@ import type { Adapter, AdapterSource } from './adapter.ts'
 import type { GitInputOptions } from './gitInput.ts'
 import type { Hookable } from './hookable.ts'
 import type { Run } from './run.ts'
-import { eventName } from './kubbEvents.ts'
+import { eventName, type KubbEventInput } from './kubbEvents.ts'
 import { getOutputDir, getSharedDir } from './outputPaths.ts'
 
 export type DriverOptions = {
@@ -474,7 +474,7 @@ export class Driver {
 
           if (this.adapter && this.input) {
             const { meta, schemas, operations } = this.input.node
-            this.#run?.emit({
+            this.#emit({
               type: eventName.stepDone,
               data: {
                 step: 'parse',
@@ -495,10 +495,10 @@ export class Driver {
             crashSite: undefined,
           }))
 
-          if (runs.length) this.#run?.emit({ type: eventName.stepStart, data: { step: 'plugins', total: runs.length } })
+          if (runs.length) this.#emit({ type: eventName.stepStart, data: { step: 'plugins', total: runs.length } })
           for (const { plugin } of runs) {
             const { name } = plugin
-            this.#run?.emit({ type: eventName.actionStart, data: { id: `plugin:${name}`, kind: 'plugin', step: 'plugins', name } })
+            this.#emit({ type: eventName.actionStart, data: { id: `plugin:${name}`, kind: 'plugin', step: 'plugins', name } })
             await nextTurn()
           }
           await this.#walk(runs)
@@ -509,7 +509,7 @@ export class Driver {
           this.options.signal?.throwIfAborted()
           // Every plugin ends here, in plugin order, so its duration and success cover `finalize` too.
           for (const state of runs) diagnostics.push(...(await this.#finishPlugin(state)))
-          if (runs.length) this.#run?.emit({ type: eventName.stepDone, data: { step: 'plugins' } })
+          if (runs.length) this.#emit({ type: eventName.stepDone, data: { step: 'plugins' } })
 
           await hooks.callHook('kubb:plugins:done', { config, files: this.fileManager.files })
 
@@ -585,7 +585,7 @@ export class Driver {
     const duration = Math.round(elapsedMs * 100) / 100
     const { name } = plugin
     const action = { id: `plugin:${name}`, kind: 'plugin', step: 'plugins', name, duration }
-    this.#run?.emit({
+    this.#emit({
       type: eventName.actionDone,
       data: error ? { ...action, status: 'failed', error: { message: error.message } } : { ...action, status: 'success' },
     })
@@ -602,6 +602,11 @@ export class Driver {
         : diagnostic,
       timing,
     ]
+  }
+
+  /** Sends an event of the run. A build that nobody follows has none. */
+  #emit(event: KubbEventInput): void {
+    this.#run?.emit(event)
   }
 
   /**
@@ -627,7 +632,7 @@ export class Driver {
       const completed = index + 1
       // One event per whole percent, since a spec can hold thousands of nodes and Studio keeps the newest 2,000 events.
       if (toPercent({ completed, total: nodes.length }) === toPercent({ completed: index, total: nodes.length })) continue
-      this.#run?.emit({ type: eventName.stepProgress, data: { step: 'plugins', nodes: { completed, total: nodes.length } } })
+      this.#emit({ type: eventName.stepProgress, data: { step: 'plugins', nodes: { completed, total: nodes.length } } })
       await nextTurn()
       this.options.signal?.throwIfAborted()
     }
