@@ -84,6 +84,18 @@ describe('setup of a plugin', () => {
     expect(driver.fileManager.files).toMatchObject([{ baseName: 'index.ts', meta: { count: 0 } }])
   })
 
+  it('fails for a plugin of Kubb 5 with hook listeners, instead of dropping them', async () => {
+    const definition = { kind: 'plugin', meta, hooks: { 'kubb:plugins:end'() {} } } as const
+    const plugin = defineExtension(definition)
+
+    const error = await build(plugin()).catch((caught: unknown) => caught)
+
+    expect(Diagnostics.from(error)).toMatchObject({
+      code: Diagnostics.code.invalidPluginOptions,
+      message: 'Plugin "plugin-example" has `hooks`, so it was built for Kubb 5.',
+    })
+  })
+
   it('names every mistake in the returned object', async () => {
     const returned = {
       options: 'strict',
