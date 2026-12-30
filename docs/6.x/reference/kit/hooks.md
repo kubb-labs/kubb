@@ -97,12 +97,9 @@ run.close()
 
 A reader never slows down or fails a build. Kubb keeps up to 1,024 events for it. When that is nearly full, Kubb drops progress and messages of level `info` and `success`. When other events fill it too, the `for await` loop over `events` throws, and the build goes on.
 
-### Schema and fixtures {#schema}
+### Schema {#schema}
 
-`@kubb/core` ships what you need to read events in another language or to test a reader:
-
-- `@kubb/core/schemas/kubb-event.json` is the JSON Schema of one event.
-- `@kubb/core/fixtures/run.ndjson`, `failed-run.ndjson`, and `failed-command.ndjson` are recorded runs, one event per line. `v5-run.ndjson` comes from a Kubb 5 runner, which sends no `seq` and no `protocol`.
+To read events in another language, use the JSON Schema of one event: `@kubb/core/schemas/kubb-event.json`.
 
 ## Hooks
 

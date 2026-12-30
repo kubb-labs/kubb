@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { type Config, createRun, type KubbEventPayloads, type KubbEventType, runOutputPasses } from '@kubb/core'
@@ -374,12 +374,58 @@ describe('createTimeline', () => {
     expect(toSteps([...events, done])[0]).toMatchObject({ label: 'Ran 2 plugins' })
   })
 
-  it('reads the recorded events of a v5 runner', async () => {
-    const recorded = await readFile(new URL('../../../packages/core/fixtures/v5-run.ndjson', import.meta.url), 'utf8')
-    const events = recorded
-      .trim()
-      .split('\n')
-      .map((line): TimelineEvent => JSON.parse(line))
+  it('reads the events of a v5 runner', () => {
+    const at = createClock()
+    // The events of a runner on Kubb 5.45.3, which sends no `seq` and no `protocol`.
+    const events = [
+      at('kubb:start', { command: 'generate', name: 'petstore', plugins: 2, kubbVersion: '5.45.3', capabilities: [] }),
+      at('kubb:step:end', {
+        step: 'parse',
+        config: { name: 'petstore' },
+        adapter: { name: 'oas' },
+        nodeCounts: { schemas: 1, operations: 1 },
+        title: 'Pet Store',
+        input: './openapi.yaml',
+      }),
+      at('kubb:action:start', pluginAction('plugin-ts')),
+      at('kubb:action:start', pluginAction('plugin-barrel')),
+      at('kubb:action:end', { ...pluginAction('plugin-ts'), duration: 11.18, success: true }),
+      at('kubb:action:end', { ...pluginAction('plugin-barrel'), duration: 0.39, success: true }),
+      at('kubb:step:start', { step: 'files', total: 3 }),
+      at('kubb:step:progress', { step: 'files', completed: 3, total: 3, items: ['src/gen/Pet.ts', 'src/gen/index.ts', 'src/gen/ListPets.ts'] }),
+      at('kubb:step:end', { step: 'files', total: 3, unchanged: 0 }),
+      at('kubb:step:end', { step: 'plugins', files: [{ path: 'src/gen/Pet.ts', name: 'Pet' }], outputDir: '/project/src/gen' }),
+      at('kubb:step:start', { step: 'format' }),
+      at('kubb:action:start', { kind: 'command', id: 'a', command: 'oxfmt', args: ['src/gen'] }),
+      at('kubb:action:output', { id: 'a', line: 'Finished in 2ms on 3 files using 4 threads.' }),
+      at('kubb:action:end', { kind: 'command', id: 'a', command: 'oxfmt', args: ['src/gen'], success: true }),
+      at('kubb:message', { level: 'success', message: 'Formatting with oxfmt on src/gen successfully' }),
+      at('kubb:step:end', { step: 'format' }),
+      at('kubb:step:start', { step: 'commands' }),
+      at('kubb:action:start', { kind: 'command', id: 'b', command: 'node', name: 'hello', args: ['hello.mjs'] }),
+      at('kubb:action:output', { id: 'b', line: 'one' }),
+      at('kubb:action:end', { kind: 'command', id: 'b', command: 'node', name: 'hello', args: ['hello.mjs'], success: true }),
+      at('kubb:message', { level: 'success', message: 'hello successfully executed' }),
+      at('kubb:action:start', { kind: 'command', id: 'c', command: 'node', args: ['fail.mjs'] }),
+      at('kubb:action:output', { id: 'c', line: 'nope' }),
+      at('kubb:action:end', {
+        kind: 'command',
+        id: 'c',
+        command: 'node',
+        args: ['fail.mjs'],
+        success: false,
+        exitCode: 3,
+        error: { message: '`node fail.mjs` exited with code 3' },
+      }),
+      at('kubb:diagnostic', {
+        code: 'KUBB_POST_GENERATE_FAILED',
+        message: 'Post-generate command failed: `node fail.mjs` exited with code 3',
+        severity: 'error',
+        location: { kind: 'config' },
+      }),
+      at('kubb:step:end', { step: 'commands' }),
+      at('kubb:result', { duration: 170, fileCount: 3, failedPlugins: 0, status: 'failed', errors: 1, warnings: 0 }),
+    ]
 
     expect(toSteps(events).map(({ status, label, detail }) => [status, label, detail])).toStrictEqual([
       ['done', 'Parsed spec', 'Pet Store · 1 schema · 1 operation'],
