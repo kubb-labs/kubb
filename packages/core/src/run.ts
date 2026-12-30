@@ -58,7 +58,7 @@ class Run {
    * @example
    * ```ts
    * for await (const event of run.events) {
-   *   if (event.type === 'kubb:step:end') console.log(event.data.step)
+   *   if (event.type === eventName.stepEnd) console.log(event.data.step)
    * }
    * ```
    */
@@ -78,7 +78,7 @@ class Run {
    * root is cut from the paths in them. `source` is the object the event was made from, for {@link getEventSource}.
    *
    * @example
-   * `run.emit({ type: 'kubb:message', data: { level: 'warn', message: 'Ignored the spec' } })`
+   * `run.emit({ type: eventName.message, data: { level: 'warn', message: 'Ignored the spec' } })`
    */
   emit(event: KubbEventInput, source?: EventSource): void {
     if (event.type === eventName.start && source && 'root' in source) this.#rootPattern = createRootPattern({ root: path.resolve(source.root) })
@@ -132,7 +132,7 @@ export type { Run }
  * @example
  * ```ts
  * const run = createRun({ id: 'run-1' })
- * run.emit({ type: 'kubb:message', data: { level: 'info', message: 'Reading the spec' } })
+ * run.emit({ type: eventName.message, data: { level: 'info', message: 'Reading the spec' } })
  * for await (const { success } of Kubb.generate(configs, { run })) console.log(success)
  * run.close()
  * ```

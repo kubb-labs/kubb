@@ -5,6 +5,8 @@ import { join } from 'node:path'
 import { ast } from '@kubb/ast'
 import { emptyDir, readIfExists, write as writeFileChanged } from '@internals/utils'
 import { Hookable, type Config, createKubb, createRun, type Diagnostic, Diagnostics, type KubbEvent, type KubbHooks, type Run } from '@kubb/core'
+// Loading it adds the names of its events to `eventName`, as in `kubb studio`.
+import '@kubb/studio'
 import type { RunnerEvent, StudioEvent, StudioEventPayloads } from '@kubb/studio'
 import { getAgentProfile } from 'gunshi/agent'
 import { afterEach, describe, expect, it, vi } from 'vitest'

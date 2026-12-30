@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createRun } from '@kubb/core'
+import type * as studioModule from '@kubb/studio'
 import type { ConnectRunnerOptions, RunnerConnection, RunnerEvent } from '@kubb/studio'
 import type * as loggerModule from './utils/logger.ts'
 import type { Credentials } from './utils/storage.ts'
@@ -31,7 +32,8 @@ vi.mock('node:timers/promises', () => ({
     }),
 }))
 
-vi.mock('@kubb/studio', () => ({
+vi.mock('@kubb/studio', async (importOriginal) => ({
+  ...(await importOriginal<typeof studioModule>()),
   connectRunner,
   pairRunner,
   renewRunnerToken,
@@ -103,7 +105,6 @@ function mockConnection(...attempts: Array<'rejected' | 'connected then rejected
 }
 
 async function runHost(): Promise<{ close: () => void; run: Promise<void> }> {
-  vi.resetModules()
   const { createRunner } = await import('./studio.ts')
   const shutdown = new AbortController()
   const run = createRunner({ signal: shutdown.signal }).run()

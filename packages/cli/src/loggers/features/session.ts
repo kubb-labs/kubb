@@ -34,13 +34,13 @@ class Session {
   }
 
   push(event: StudioEvent): void {
-    if (event.type === 'studio:message') this.#message(event.data)
-    if (event.type === 'studio:disconnected') this.#disconnected(event.data)
+    if (event.type === eventName.studioMessage) this.#message(event.data)
+    if (event.type === eventName.studioDisconnected) this.#disconnected(event.data)
     if (this.#ctx.silent) return
 
-    if (event.type === 'studio:connected') this.#connected(event.data)
-    if (event.type === 'studio:request:end') this.#printRun(event.data)
-    if (event.type === 'studio:reconnecting') this.#reconnecting(event.data)
+    if (event.type === eventName.studioConnected) this.#connected(event.data)
+    if (event.type === eventName.studioRequestEnd) this.#printRun(event.data)
+    if (event.type === eventName.studioReconnecting) this.#reconnecting(event.data)
   }
 
   /** Reads an event of a generation, for the run line under it. */

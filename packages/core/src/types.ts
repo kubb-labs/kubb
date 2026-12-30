@@ -2,6 +2,7 @@ import type { PossiblePromise } from '@internals/utils'
 import type { FileNode, InputMeta } from '@kubb/ast'
 import type { Adapter } from './adapter.ts'
 import type { CoreDiagnosticCodes } from './diagnosticCatalog.ts'
+import type { RunEventNames } from './kubbEvents.ts'
 import type { ProblemCode } from './diagnostics.ts'
 import type { ImportExtension } from './typescript/index.ts'
 import type { ExtractRegistryKey, Plugin } from './plugin.ts'
@@ -363,6 +364,24 @@ declare global {
      * ```
      */
     interface DiagnosticRegistry extends CoreDiagnosticCodes {}
+
+    /**
+     * Registry of the names in `eventName`. Another package augments it with the events it sends, and passes them to
+     * `registerEventNames`.
+     *
+     * @example
+     * ```ts
+     * // packages/studio/src/runnerEvents.ts
+     * declare global {
+     *   namespace Kubb {
+     *     interface EventNameRegistry {
+     *       studioConnected: 'studio:connected'
+     *     }
+     *   }
+     * }
+     * ```
+     */
+    interface EventNameRegistry extends RunEventNames {}
 
     /**
      * Registry of hook names to their listener argument tuples.

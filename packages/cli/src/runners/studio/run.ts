@@ -4,7 +4,7 @@ import process from 'node:process'
 import { styleText } from 'node:util'
 import { copyToClipboard, isCIEnvironment, openInBrowser } from '@internals/utils'
 import type { CLIOptions, Config } from '@kubb/core'
-import { Diagnostics, Hookable, type KubbHooks } from '@kubb/core'
+import { Diagnostics, eventName, Hookable, type KubbHooks } from '@kubb/core'
 import {
   connectRunner,
   defaultStudioUrl,
@@ -412,8 +412,8 @@ export async function connect(
     }
     const onEvent = async (event: RunnerEvent) => {
       await summary.push(event)
-      if (event.type === 'studio:connected') await onConnected()
-      if (event.type === 'studio:reconnecting') await context.onState?.('reconnecting')
+      if (event.type === eventName.studioConnected) await onConnected()
+      if (event.type === eventName.studioReconnecting) await context.onState?.('reconnecting')
     }
 
     while (true) {

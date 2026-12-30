@@ -1,9 +1,18 @@
-import { createRun, type KubbEventInput } from '@kubb/core'
-import { describe, expect, it } from 'vitest'
-import { createRunnerEvents } from './runnerEvents.ts'
+import { createRun, eventName, type KubbEventInput, type KubbEventType } from '@kubb/core'
+import { describe, expect, expectTypeOf, it } from 'vitest'
+import { createRunnerEvents, type StudioEventPayloads } from './runnerEvents.ts'
 
 const MAX_QUEUED = 1_024
 const warning: KubbEventInput = { type: 'kubb:message', data: { level: 'warn', message: 'careful' } }
+
+describe('eventName', () => {
+  it('has the name of every event of the connection', () => {
+    const studio = Object.values(eventName).filter((name) => name.startsWith('studio:'))
+
+    expectTypeOf<Exclude<(typeof eventName)[keyof typeof eventName], KubbEventType>>().toEqualTypeOf<keyof StudioEventPayloads>()
+    expect(studio).toStrictEqual(['studio:connected', 'studio:disconnected', 'studio:reconnecting', 'studio:request:end', 'studio:message'])
+  })
+})
 
 describe('createRunnerEvents', () => {
   it('sends an event of the connection without a run and without the fields that have no value', async () => {

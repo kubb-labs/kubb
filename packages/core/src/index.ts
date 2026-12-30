@@ -9,7 +9,7 @@ export type { LockfileOptions } from './lockfile.ts'
 
 export { Hookable } from './hookable.ts'
 export { createRun, getEventSource, type Run, type RunOptions } from './run.ts'
-export { eventName, isLossy } from './kubbEvents.ts'
+export { eventName, isLossy, registerEventNames } from './kubbEvents.ts'
 export type { KubbActionKind, KubbCommand, KubbEvent, KubbEventPayloads, KubbEventType, KubbStep, KubbEventInput } from './kubbEvents.ts'
 export { runCommand, type CommandResult, type FinishedCommand, type RunCommandOptions } from './output/runCommand.ts'
 export { runOutputPasses, type RunOutputPassesOptions } from './output/runOutputPasses.ts'

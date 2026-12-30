@@ -1,5 +1,5 @@
 import { createEventQueue } from '@internals/utils'
-import { isLossy, type KubbEvent, type Run } from '@kubb/core'
+import { isLossy, type KubbEvent, registerEventNames, type Run } from '@kubb/core'
 import type { RunnerConnectInfo, RunnerPermission } from './protocol.ts'
 
 export type StudioConnectedContext = RunnerConnectInfo & {
@@ -39,6 +39,24 @@ export type StudioEventPayloads = {
    * A refused or ignored request, with the missing permission so the host can add a remedy, or an error outside a run.
    */
   'studio:message': { level: 'warn' | 'error'; message: string; permission?: RunnerPermission }
+}
+
+const studioEventNames = {
+  studioConnected: 'studio:connected',
+  studioDisconnected: 'studio:disconnected',
+  studioReconnecting: 'studio:reconnecting',
+  studioRequestEnd: 'studio:request:end',
+  studioMessage: 'studio:message',
+} as const satisfies Record<string, keyof StudioEventPayloads>
+
+type StudioEventNames = typeof studioEventNames
+
+registerEventNames(studioEventNames)
+
+declare global {
+  namespace Kubb {
+    interface EventNameRegistry extends StudioEventNames {}
+  }
 }
 
 /**
@@ -111,8 +129,10 @@ export type { RunnerEvents }
  *
  * @example
  * ```ts
+ * import { eventName } from '@kubb/core'
+ *
  * const events = createRunnerEvents()
- * events.emit('studio:reconnecting', { delayMs: 500 })
+ * events.emit(eventName.studioReconnecting, { delayMs: 500 })
  * const stream = events.relay({ run, result })
  * ```
  */

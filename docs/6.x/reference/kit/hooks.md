@@ -66,7 +66,7 @@ A config that Kubb refuses with [`KUBB_INVALID_CONFIG`](/docs/6.x/reference/diag
 
 A field without a value is left out. Skip an event, a step, or a field you do not know, since a later version can add one.
 
-Write the event name as a string, or take it from `eventName`, such as `eventName.stepEnd` for `kubb:step:end`. TypeScript checks both.
+Compare `event.type` with a name from `eventName`, such as `eventName.stepEnd` for `kubb:step:end`. A package adds the names of its own events with `registerEventNames()` and types them in `Kubb.EventNameRegistry`. `@kubb/studio` adds `eventName.studioConnected` and four more this way.
 
 ### Event envelope {#envelope}
 
@@ -85,11 +85,11 @@ Paths are relative to the project root, except `outputDir` and an `input` outsid
 Make the run yourself to set its id or to send your own events between those of the build. `cancel()` stops the build at its next checkpoint, and `close()` ends `events`:
 
 ```typescript [build.ts]
-import { createRun, Kubb } from '@kubb/core'
+import { createRun, eventName, Kubb } from '@kubb/core'
 import config from './kubb.config.ts'
 
 const run = createRun({ id: 'run-1' })
-run.emit({ type: 'kubb:message', data: { level: 'info', message: 'Reading the spec' } })
+run.emit({ type: eventName.message, data: { level: 'info', message: 'Reading the spec' } })
 
 for await (const { success } of Kubb.generate([config], { run })) console.log(success)
 run.close()

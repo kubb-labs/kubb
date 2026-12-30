@@ -104,7 +104,7 @@ class Summary {
   async push(event: RunnerEvent): Promise<void> {
     if (!('run' in event)) {
       // A Studio request can install a plugin, so the next run reads the versions again.
-      if (event.type === 'studio:request:end') this.#versions.clear()
+      if (event.type === eventName.studioRequestEnd) this.#versions.clear()
       this.#session.push(event)
       return
     }

@@ -4,7 +4,7 @@ import process from 'node:process'
 import { setTimeout as delay } from 'node:timers/promises'
 import { stripVTControlCharacters } from 'node:util'
 import { getErrorMessage, nextTurn, read } from '@internals/utils'
-import { type Config, createRun, Diagnostics, Hookable, type KubbHooks, type ProblemCode, type Run } from '@kubb/core'
+import { type Config, createRun, Diagnostics, eventName, Hookable, type KubbHooks, type ProblemCode, type Run } from '@kubb/core'
 import { RpcSession, RpcTarget, type RpcTransport } from 'capnweb'
 import { version as kubbVersion } from '../package.json'
 import { cacheStorage } from './cacheStorage.ts'
@@ -239,7 +239,7 @@ class Runner extends RpcTarget implements RunnerApi {
   }
 
   #warn({ message, permission }: { message: string; permission?: RunnerPermission }): void {
-    this.#events.emit('studio:message', { level: 'warn', message, permission })
+    this.#events.emit(eventName.studioMessage, { level: 'warn', message, permission })
   }
 
   // Studio shows the thrown message, and the host logs the same text.
@@ -271,7 +271,7 @@ class Runner extends RpcTarget implements RunnerApi {
         : undefined
     // The events of a run are relayed after they are sent, and the end of its request comes last.
     await nextTurn()
-    this.#events.emit('studio:request:end', { ...end, requestedBy: name })
+    this.#events.emit(eventName.studioRequestEnd, { ...end, requestedBy: name })
   }
 
   connect(info: RunnerConnectInfo): Promise<ConnectMessagePayload> {
@@ -416,7 +416,7 @@ class Runner extends RpcTarget implements RunnerApi {
         managed: () => this.#managed,
         busy: () => this.#busy(),
         warn: (warning) => this.#warn(warning),
-        fail: (error) => this.#events.emit('studio:message', { level: 'error', message: getErrorMessage(error) }),
+        fail: (error) => this.#events.emit(eventName.studioMessage, { level: 'error', message: getErrorMessage(error) }),
         endRequest: (end) => this.#endRequest(end),
       },
     })
@@ -583,7 +583,7 @@ async function runSession({
       clearTimeout(timer)
       // Connected, so a later failed connect() is Studio's retry, not a missed deadline.
       session.closeIfFailed = undefined
-      events.emit('studio:connected', { ...info, url: studioUrl, versions: { studio: info.studioVersion, kubb: kubbVersion, runner: version } })
+      events.emit(eventName.studioConnected, { ...info, url: studioUrl, versions: { studio: info.studioVersion, kubb: kubbVersion, runner: version } })
       if (!session.closed) timer = setTimeout(heartbeat, heartbeatInterval)
     },
     () => {},
@@ -602,7 +602,7 @@ async function endSession({ session, events }: { session: Session; events: Runne
   session.connected.reject(new Error('The socket closed before Studio called connect()'))
   if (session.active) {
     session.active.abort()
-    events.emit('studio:message', { level: 'warn', message: 'Canceled the running generation: the connection to Kubb Studio closed' })
+    events.emit(eventName.studioMessage, { level: 'warn', message: 'Canceled the running generation: the connection to Kubb Studio closed' })
   }
   await session.active?.settled
   session.install?.abort()
@@ -658,7 +658,7 @@ async function keepConnected({ options, events, openRpc }: ConnectionOptions): P
   while (!signal?.aborted) {
     const { code, reason, connected } = await runSession({ options: resolved, events, openRpc, url, instanceId })
     if (signal?.aborted) return
-    events.emit('studio:disconnected', { code, reason })
+    events.emit(eventName.studioDisconnected, { code, reason })
 
     assertAccepted({ code, reason, studioUrl })
     if (code === RunnerCloseCode.SUPERSEDED || code === RunnerCloseCode.STOPPED) return
@@ -666,7 +666,7 @@ async function keepConnected({ options, events, openRpc }: ConnectionOptions): P
     // Reset only once Studio called connect(), so a socket that opens and closes again backs off.
     if (connected) attempt = 0
     const delayMs = Math.random() * Math.min(1_000 * 2 ** Math.min(attempt++, 16), maxRetryDelay)
-    events.emit('studio:reconnecting', { delayMs })
+    events.emit(eventName.studioReconnecting, { delayMs })
     await delay(delayMs, undefined, { signal }).catch(() => {})
   }
 }
@@ -697,7 +697,7 @@ export function runConnection({ options, openRpc }: Omit<ConnectionOptions, 'eve
  * ```ts
  * const runner = connectRunner({ token, configPath: 'kubb.config.ts', loadConfigs, version: '1.0.0', signal })
  * for await (const event of runner.events) {
- *   if (event.type === 'studio:connected') console.log(`Connected as ${event.data.runner.slug}`)
+ *   if (event.type === eventName.studioConnected) console.log(`Connected as ${event.data.runner.slug}`)
  * }
  * await runner.closed
  * ```
