@@ -118,8 +118,8 @@ export type Group = {
    */
   type: 'tag' | 'path'
   /**
-   * Returns the subdirectory name from the group key. Defaults to the camelCased tag for
-   * `tag` groups, or the camelCased first path segment for `path` groups.
+   * Returns the subdirectory name for `group`: the tag for `tag` groups, or the full URL path, such as
+   * `/pet/{petId}`, for `path` groups. Defaults to the camelCased tag, or the camelCased first path segment.
    */
   name?: (context: { group: string }) => string
 }
