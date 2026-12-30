@@ -3,7 +3,7 @@ export { clock, type LoggerContext } from './loggers/features/context.ts'
 export type { Spinner } from './loggers/features/spinner.ts'
 export { createPlainWriter } from './loggers/plainWriter.ts'
 export { locateDiagnostics } from './loggers/specFrame.ts'
-export { type ComparedOutput, installSummary, type OutputComparer, type Summary, type SummaryOptions } from './loggers/summary.ts'
+export { installSummary, type Summary, type SummaryOptions } from './loggers/summary.ts'
 export type { WriterSpinner } from './loggers/types.ts'
 export {
   isDebug,

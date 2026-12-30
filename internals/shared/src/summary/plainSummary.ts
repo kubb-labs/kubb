@@ -1,8 +1,8 @@
 import { formatMs } from '@internals/utils'
 import { Diagnostics } from '@kubb/core'
-import { formatFileRow, type GenerationResult } from './result.ts'
+import type { GenerationResult } from './result.ts'
 import { buildReport, type Report } from './report.ts'
-import { countLines, displayPath, lockfileNote, plural } from './summary.ts'
+import { displayPath, plural } from './summary.ts'
 
 /**
  * The most changed files the plain summary lists per config. A first run can write thousands, which costs an agent
@@ -21,31 +21,24 @@ function issueParts({ counts }: Report): Array<string> {
   )
 }
 
-function changeParts({ dryRun, files, filesCreated }: Report): Array<string> {
-  if (!files) return [plural(filesCreated, 'file')]
-  if (!files.length) return ['no changes']
-  const counted = `${plural(files.length, 'file')} ${dryRun ? 'would change' : 'changed'}`
-  const lines = countLines(files)
-  return lines ? [counted, `+${lines.additions} -${lines.deletions}`] : [counted]
+function changeText({ files, filesCreated }: Report): string {
+  if (!files) return plural(filesCreated, 'file')
+
+  return files.length ? `${plural(files.length, 'file')} changed` : 'no changes'
 }
 
 // The first line holds the verdict and counts, so a reader can stop after it.
 function headline(report: Report): string {
-  const { status, check, dryRun, files } = report
   const time = formatMs(report.durationMs)
-  if (status === 'failed') return ['✗ kubb generate failed', ...issueParts(report), time].join(' · ')
-  if (check) {
-    const verdict = files?.length ? `✗ kubb generate --check: ${plural(files.length, 'file')} out of date` : '✓ kubb generate --check: up to date'
-    return [verdict, ...issueParts(report), time].join(' · ')
-  }
-  const verb = dryRun ? '◇ kubb generate --dry-run' : '✓ kubb generate'
-  return [verb, ...changeParts(report), ...issueParts(report), time].join(' · ')
+  if (report.status === 'failed') return ['✗ kubb generate failed', ...issueParts(report), time].join(' · ')
+
+  return ['✓ kubb generate', changeText(report), ...issueParts(report), time].join(' · ')
 }
 
 function fileLines({ files = [] }: Report): Array<string> {
   if (!files.length) return []
   const shown = files.slice(0, PLAIN_MAX_FILES)
-  const lines = shown.map(formatFileRow)
+  const lines = shown.map(({ status, path }) => `${status.padEnd(8)}  ${path}`)
   if (files.length > shown.length) lines.push(`and ${files.length - shown.length} more`)
   return ['', ...lines]
 }
@@ -66,13 +59,6 @@ function shownProblems(diagnostics: GenerationResult['diagnostics']) {
   const problems = diagnostics.filter(Diagnostics.isProblem)
   const sorted = [...problems.filter((problem) => problem.severity === 'error'), ...problems.filter((problem) => problem.severity !== 'error')]
   return { shown: sorted.slice(0, PLAIN_MAX_DIAGNOSTICS), hidden: Math.max(0, sorted.length - PLAIN_MAX_DIAGNOSTICS) }
-}
-
-function nextLine(report: Report): string | undefined {
-  if (report.status === 'failed') return 'next: fix the errors above, then run `kubb generate` again'
-  if (report.check && report.files?.length) return 'next: run `kubb generate` to update them'
-  if (report.dryRun && !report.check) return 'next: run `kubb generate` to write the files'
-  return undefined
 }
 
 /**
@@ -100,9 +86,7 @@ export function formatPlainSummary(result: GenerationResult, { verbose = false }
   }
   if (hidden) lines.push('', `and ${plural(hidden, 'more problem')}`)
 
-  const lockfile = report.check?.lockfile
-  const closing = [lockfile ? `note: ${lockfileNote(lockfile)}` : undefined, nextLine(report)].filter((line): line is string => line !== undefined)
-  if (closing.length) lines.push('', ...closing)
+  if (report.status === 'failed') lines.push('', 'next: fix the errors above, then run `kubb generate` again')
 
   return lines
 }

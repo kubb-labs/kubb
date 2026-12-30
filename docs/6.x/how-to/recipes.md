@@ -76,7 +76,7 @@ output: {
 
 ## Check generated code in CI
 
-When you commit the generated files, [`kubb generate --check`](/docs/6.x/reference/commands/generate#check-mode) fails the pipeline if they no longer match the spec and config. It writes nothing and lists each file that would change. Commit [`kubb-lock.json`](/docs/6.x/reference/commands/generate#kubb-lock) too, since the check reads it to recognize formatted output, so the job needs no formatter or linter.
+When you commit the generated files, let CI generate them again and fail when git sees a difference:
 
 ::code-group
 
@@ -92,7 +92,8 @@ jobs:
         with:
           node-version: 24
       - run: npm ci
-      - run: npx kubb generate --check
+      - run: npx kubb generate
+      - run: git add src/gen && git diff --cached --exit-code --stat
 ```
 
 ```yaml [.gitlab-ci.yml]
@@ -102,20 +103,22 @@ kubb-check:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
   script:
     - npm ci
-    - npx kubb generate --check
+    - npx kubb generate
+    - git add src/gen && git diff --cached --exit-code --stat
 ```
 
 ::
 
-Exit code 1 means the files are out of date: run `npx kubb generate` and commit the result. Code 2 means the config or the generation failed, or a flag in the job is wrong. See [Exit codes](/docs/6.x/reference/commands/generate#exit-codes). To see which generated files changed against the base branch, publish a [Studio build](https://kubb.studio/docs/builds/publish-from-ci) in the same pipeline.
+Replace `src/gen` with your `output.path`. `git add` makes the diff list new files too. When the job fails, run `npx kubb generate` and commit the result.
+
+The job runs your formatter and linter, so list them in `package.json`. To see which generated files changed against the base branch, publish a [Studio build](https://kubb.studio/docs/builds/publish-from-ci) in the same pipeline.
 
 ## Keep generated diffs reviewable {#reviewable-diffs}
 
-Mark the output and lockfile as generated so GitHub collapses them in pull requests, using `output.path` without the leading `./`:
+Mark the output as generated so GitHub collapses it in pull requests, using `output.path` without the leading `./`:
 
 ```text [.gitattributes]
 src/gen/** linguist-generated=true
-kubb-lock.json linguist-generated=true
 ```
 
 For a large spec, add [`group: { type: 'tag' }`](/docs/6.x/reference/plugin-options#group) to each plugin so a change stays in one folder. For one file per plugin, give `output.path` an extension: `pluginTs({ output: { path: 'types.ts' } })`.

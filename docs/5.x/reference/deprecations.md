@@ -64,6 +64,10 @@ Kubb 5.45.3 has the v6 way next to each of these, so a config, a script, or a pl
 | `kubb.setup()`, `kubb.driver`, `BuildOutput`                   | `kubb.generate()` and its result                                                             |
 | `hooks` on a plugin, such as `kubb:plugins:end`                | Templates, and [`finalize`](/docs/5.x/reference/kit/plugins#finalize) from `setup`           |
 | `enforce: 'pre' \| 'post'` on a plugin                         | [`dependencies`](/docs/5.x/reference/kit/extensions#dependencies), or the order in `plugins` |
+| `kubb-lock.json`, `Kubb.isUpToDate()`, and `createLockfile`    | Nothing. Kubb v6 [generates on every run](/docs/6.x/migrate/from-v5#lockfile).               |
+| `kubb generate --check` and `--dry-run`                        | `kubb generate`, then [a git diff](/docs/6.x/migrate/from-v5#lockfile)                       |
+| `kubb generate --force` and `--no-lockfile`                    | `kubb generate`                                                                              |
+| `generate({ force, lockfile })`                                | `generate()`, or `output.write: false` to write nothing                                      |
 
 ```diff [build.ts]
 - import { memoryStorage } from 'kubb/kit'

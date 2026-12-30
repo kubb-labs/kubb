@@ -25,12 +25,11 @@ import {
   trackRun,
 } from '@internals/shared/cli'
 import { formatMs, formatters, getElapsedMs, linters, pluralize } from '@internals/utils'
-import { createRun, type Diagnostic, Hookable, type CLIOptions, type Config, Diagnostics, getInputKind, Kubb, LOCKFILE_NAME, type KubbHooks } from '@kubb/core'
+import { createRun, type Diagnostic, Hookable, type CLIOptions, type Config, Diagnostics, getInputKind, Kubb, type KubbHooks } from '@kubb/core'
 import { version } from '../../../package.json'
 import { getBanner } from '../../ui/mascot.ts'
 import { isOutdated } from '../../utils/registry.ts'
 import { getLatestVersion } from '../../utils/updateCheck.ts'
-import type { OutputCheck } from './outputCheck.ts'
 import { startWatcher } from './utils.ts'
 
 /** The formatter names from `Config['output'].format`, without `'auto'` (detection, not a tool) and `false` (skip). */
@@ -41,15 +40,6 @@ type LinterName = Exclude<NonNullable<Config['output']['lint']>, 'auto' | false>
 formatters satisfies Record<FormatterName, unknown>
 linters satisfies Record<LinterName, unknown>
 
-function toRunConfig({ config, input, dryRun }: { config: Config; input?: string; dryRun: boolean }): Config {
-  return {
-    ...config,
-    input: input ?? config.input,
-    // A dry run never touches the disk, so there is nothing for the output passes to run over.
-    output: dryRun ? { ...config.output, write: false, format: false, lint: false, postGenerate: [] } : config.output,
-  }
-}
-
 export type GenerateOptions = {
   configs: Array<Config>
   hooks: Hookable<KubbHooks>
@@ -57,8 +47,6 @@ export type GenerateOptions = {
    * Draws the run. It gets each event, one at a time.
    */
   summary: Pick<Summary, 'push' | 'close'>
-  force?: boolean
-  lockfile?: boolean
   /**
    * Sends the telemetry event for this run. Watch mode sets it on the first build only, so a session sends one.
    * @default true
@@ -80,7 +68,7 @@ async function reportOutsideBuild({ summary, value }: Pick<GenerateOptions, 'sum
  * Generates the configs and returns whether every build succeeded. Sends one telemetry event for the whole run,
  * with the plugins, files and diagnostics of every config. Its status is `failed` when any config failed.
  */
-export async function generate({ configs, hooks, summary, force, lockfile, track = true }: GenerateOptions): Promise<boolean> {
+export async function generate({ configs, hooks, summary, track = true }: GenerateOptions): Promise<boolean> {
   const hrStart = process.hrtime()
   const diagnostics: Array<Diagnostic> = []
   const plugins: Array<TelemetryPlugin> = []
@@ -99,7 +87,7 @@ export async function generate({ configs, hooks, summary, force, lockfile, track
   // A terminal that cannot draw stops the build with its error.
   const drawn = draw().catch((error: unknown) => run.cancel(error))
   const build = async () => {
-    for await (const result of Kubb.generate(configs, { run, hooks, force, lockfile })) {
+    for await (const result of Kubb.generate(configs, { run, hooks })) {
       if (result.error) Diagnostics.emit(run, result.error)
       diagnostics.push(...result.diagnostics)
       plugins.push(...toTelemetryPlugins(result.kubb.config.plugins))
@@ -140,18 +128,6 @@ export type GenerateCommandOptions = {
   configPath?: string
   logLevel: string
   watch: boolean
-  dryRun?: boolean
-  /**
-   * Generates in memory and compares the result with `output.path` through `kubb-lock.json`. Nothing is written.
-   * The run exits with 1 when the output is out of date and with 2 when it fails.
-   */
-  check?: boolean
-  /**
-   * Generates even when `kubb-lock.json` says the output is up to date.
-   */
-  force?: boolean
-  /** `false` leaves `kubb-lock.json` unread and unwritten. */
-  lockfile: boolean
 }
 
 /** Upper bound in milliseconds for the update check's cache read or write once generation is done. */
@@ -182,14 +158,13 @@ async function watch({
   quiet,
   plain,
   silent,
-  lockfile,
 }: GenerateOptions & { quiet: boolean; plain: boolean; silent: boolean }): Promise<boolean> {
   // Plain output also says whether the run watches.
   const announces = !quiet || (plain && !silent)
   const watchPaths = [...new Set(configs.flatMap(({ input }) => (typeof input === 'string' && getInputKind(input) === 'file' ? [input] : [])))]
   if (!watchPaths.length) {
     if (announces) logWarn('Watch mode only follows a local `input` file, so the configs are generated once.')
-    return generate({ configs, hooks, summary, lockfile })
+    return generate({ configs, hooks, summary })
   }
   nameProcess()
 
@@ -202,7 +177,7 @@ async function watch({
   const build = async () => {
     const hrStart = process.hrtime()
     // Every config builds again, since an edited spec can change what the configs share.
-    const succeeded = await generate({ configs, hooks, summary, lockfile, track: !tracked })
+    const succeeded = await generate({ configs, hooks, summary, track: !tracked })
     tracked = true
     if (!first && !quiet) logStep(`Rebuilt in ${formatMs(getElapsedMs(hrStart))}`)
 
@@ -249,92 +224,6 @@ async function watch({
     process.off('SIGINT', onInterrupt)
     process.off('SIGTERM', onTerminate)
   }
-}
-
-/**
- * Starts a check for `--check`, which cannot run with `--watch`. With a check, exit code 1 means
- * "out of date", so a failure moves to 2. The check loads only then.
- */
-async function startOutputCheck({ check = false, lockfile }: Pick<GenerateCommandOptions, 'check' | 'lockfile'>): Promise<{
-  outputCheck?: OutputCheck
-  failureExitCode: number
-}> {
-  if (!check) return { failureExitCode: 1 }
-
-  const { createOutputCheck } = await import('./outputCheck.ts')
-  return { outputCheck: createOutputCheck({ lockfile }), failureExitCode: 2 }
-}
-
-// `--check` wins over `--dry-run`: it writes nothing either.
-function toRunConfigs({
-  configs,
-  input,
-  dryRun = false,
-  outputCheck,
-}: {
-  configs: Array<Config>
-  input?: string
-  dryRun?: boolean
-  outputCheck?: OutputCheck
-}) {
-  if (outputCheck) return outputCheck.prepare(configs.map((config) => toRunConfig({ config, input, dryRun: false })))
-
-  return configs.map((config) => toRunConfig({ config, input, dryRun }))
-}
-
-/** A run that failed, or a check that found stale files, ends on what to fix, not on a tip. */
-function showsTip({
-  quiet,
-  watchMode,
-  succeeded,
-  outputCheck,
-}: {
-  quiet: boolean
-  watchMode: boolean
-  succeeded: boolean
-  outputCheck?: OutputCheck
-}): boolean {
-  return !quiet && !watchMode && succeeded && !outputCheck?.changed
-}
-
-/**
- * Ends a run and sets the exit code. A check that succeeded exits with 1 when the output is out of date.
- */
-function reportOutcome({ succeeded, failureExitCode, outputCheck }: { succeeded: boolean; failureExitCode: number; outputCheck?: OutputCheck }): void {
-  if (!succeeded) {
-    process.exitCode = failureExitCode
-    return
-  }
-  if (outputCheck?.changed) process.exitCode = 1
-}
-
-async function isUpToDate(configs: ReadonlyArray<Config>): Promise<boolean> {
-  for (const config of configs) {
-    if (!(await Kubb.isUpToDate(config))) return false
-  }
-
-  return true
-}
-
-async function generateOrSkip({
-  configs,
-  hooks,
-  summary,
-  quiet,
-  force,
-  lockfile,
-  watchMode,
-  canSkip,
-  plain,
-  silent,
-}: GenerateOptions & { quiet: boolean; watchMode: boolean; canSkip: boolean; plain: boolean; silent: boolean }): Promise<boolean> {
-  if (canSkip && (await isUpToDate(configs))) {
-    if (plain && !silent) console.log(`✓ kubb generate · up to date (${LOCKFILE_NAME}) · nothing generated. Pass --force to generate anyway.`)
-    else if (!quiet) logStep(`${LOCKFILE_NAME} is up to date, generation is skipped. Use --force to generate anyway.`)
-    return true
-  }
-
-  return watchMode ? watch({ configs, hooks, summary, quiet, plain, silent, lockfile }) : generate({ configs, hooks, summary, force, lockfile })
 }
 
 /**
@@ -397,39 +286,23 @@ function outputMode({ logLevel }: { logLevel: number }) {
  * Runs the full Kubb generation lifecycle for the given CLI options.
  * Loads configs, installs the summary, calls `generate` for each config entry, and prints an update notice when a newer version is known.
  */
-export async function run({
-  input,
-  configPath,
-  logLevel: logLevelKey,
-  watch: watchMode,
-  dryRun,
-  check,
-  force,
-  lockfile,
-}: GenerateCommandOptions): Promise<void> {
+export async function run({ input, configPath, logLevel: logLevelKey, watch: watchMode }: GenerateCommandOptions): Promise<void> {
   // Every exit below sets `process.exitCode` and returns instead of calling `exit()`, so the payload
   // piped to the telemetry process is flushed first.
-  if (check && watchMode) {
-    logError('--check cannot run with --watch. Remove one of them.')
-    process.exitCode = exitCode.usage
-    return
-  }
-  const { outputCheck, failureExitCode } = await startOutputCheck({ check, lockfile })
-
   // Started first: the notice prints at the end only when the stored answer or the registry is there by then.
   const updateCheck = new AbortController()
   const latestVersion = getLatestVersion(updateCheck.signal)
   const logLevel = logLevelMap[logLevelKey as keyof typeof logLevelMap] ?? logLevelMap.info
   const hooks = new Hookable<KubbHooks>()
 
-  const summary = installSummary({ hooks, logLevel, dryRun, outputCheck, lockfile, version })
+  const summary = installSummary({ hooks, logLevel, version })
 
   const { plain, silent, quiet } = outputMode({ logLevel })
 
   const configs = await loadGenerationConfigs({ configPath, input, watchMode, logLevelKey, summary, quiet, plain, silent })
   if (!configs) {
     updateCheck.abort()
-    process.exitCode = failureExitCode
+    process.exitCode = exitCode.failure
     return
   }
 
@@ -437,9 +310,9 @@ export async function run({
 
   let ended = false
   try {
-    const runConfigs = toRunConfigs({ configs, input, dryRun, outputCheck })
-    const canSkip = ![force, watchMode, dryRun, outputCheck, !lockfile].some(Boolean)
-    const succeeded = await generateOrSkip({ configs: runConfigs, hooks, summary, quiet, force, lockfile, watchMode, canSkip, plain, silent })
+    const runConfigs = configs.map((config) => ({ ...config, input: input ?? config.input }))
+    const options = { configs: runConfigs, hooks, summary }
+    const succeeded = await (watchMode ? watch({ ...options, quiet, plain, silent }) : generate(options))
 
     // Aborting settles a request in flight at once; the timeout covers a cache read or write on a stalled disk.
     updateCheck.abort()
@@ -447,18 +320,17 @@ export async function run({
 
     await summary.close()
     ended = true
-    reportOutcome({ succeeded, failureExitCode, outputCheck })
+    if (!succeeded) process.exitCode = exitCode.failure
 
     // Watch mode prints a tip after each successful build. Regular generate commands need to
     // print one explicitly after the lifecycle group has closed so it stays outside the group.
-    if (showsTip({ quiet, watchMode, succeeded, outputCheck })) {
-      logTip()
-    }
+    // A failed run ends on what to fix.
+    if (!quiet && !watchMode && succeeded) logTip()
   } catch (error) {
     updateCheck.abort()
     // Plain output leads with the verdict, so it comes before the problem rows. A config that is still open prints its own.
     if (plain && !silent && !ended && !summary.open) console.log('✗ kubb generate failed')
     await reportOutsideBuild({ summary, value: error })
-    process.exitCode = failureExitCode
+    process.exitCode = exitCode.failure
   }
 }

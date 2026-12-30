@@ -10,7 +10,6 @@ import { ast } from '@kubb/ast'
 import { type Config, defineExtension, Diagnostics, Hookable, Kubb, type KubbHooks, type PostGenerateCommand, resolveMeta, type UserConfig } from '@kubb/core'
 import { afterAll, afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vitest'
 import * as mascot from '../../ui/mascot.ts'
-import * as outputCheck from './outputCheck.ts'
 import { generate, run } from './run.ts'
 import * as utils from './utils.ts'
 
@@ -36,27 +35,13 @@ type BootstrapOptions = {
    * Configs the mocked loader returns. Empty renders only the Configuration group.
    */
   configs?: Array<Config>
-  check?: boolean
-  force?: boolean
-  lockfile?: boolean
-  dryRun?: boolean
   watch?: boolean
 }
 
 /**
  * Runs the command with no configs to generate, so only the bootstrap Configuration group renders.
  */
-async function bootstrap({
-  fail = false,
-  rich = false,
-  logLevel = 'info',
-  configs = [],
-  check,
-  force,
-  lockfile = true,
-  dryRun,
-  watch = false,
-}: BootstrapOptions = {}) {
+async function bootstrap({ fail = false, rich = false, logLevel = 'info', configs = [], watch = false }: BootstrapOptions = {}) {
   const lines: Array<string> = []
   // What reached stdout alone.
   const stdout: Array<string> = []
@@ -79,7 +64,7 @@ async function bootstrap({
         : Promise.resolve({ configs, configPath: `${process.cwd()}/kubb.config.ts` }),
     )
 
-  await run({ logLevel, watch, check, force, lockfile, dryRun }).catch((error: Error) => void lines.push(error.message))
+  await run({ logLevel, watch }).catch((error: Error) => void lines.push(error.message))
   // A failed build sets `exitCode` instead of calling `exit()`, so telemetry can finish; record it the same way.
   if (process.exitCode) lines.push(`exit ${process.exitCode}`)
   process.exitCode = undefined
@@ -217,15 +202,15 @@ describe('summary output', () => {
     expect(lines.at(-1)).toBe('exit 1')
   })
 
-  it.each([[false], [true]])('reports KUBB_INVALID_CONFIG for a config without output.path (check: %s)', async (check) => {
+  it('reports KUBB_INVALID_CONFIG for a config without output.path', async () => {
     // A JavaScript config can leave out `output.path` without a type error.
     const withoutPath = { ...config, output: { format: false, lint: false } } as unknown as Config
 
-    const lines = await bootstrap({ configs: [withoutPath], check })
+    const lines = await bootstrap({ configs: [withoutPath] })
 
     expect(lines.some((line) => line.includes('KUBB_INVALID_CONFIG'))).toBe(true)
     expect(lines.some((line) => line.includes('TypeError'))).toBe(false)
-    expect(lines.at(-1)).toBe(check ? 'exit 2' : 'exit 1')
+    expect(lines.at(-1)).toBe('exit 1')
   })
 
   it('prints the plain summary without the banner, spinners, or step lines', async () => {
@@ -256,25 +241,25 @@ describe('summary output', () => {
 
   it('starts the plain output with the failed headline when generation throws', async () => {
     using _generate = vi.spyOn(Kubb, 'generate').mockImplementation(() => {
-      throw new Error('lockfile write failed')
+      throw new Error('summary failed')
     })
 
     const lines = await bootstrap({ configs: [config as unknown as Config] })
 
     expect(lines.stdout[0]).toBe('✗ kubb generate failed')
-    expect(lines.stdout.join('\n')).toContain('lockfile write failed')
+    expect(lines.stdout.join('\n')).toContain('summary failed')
     expect(lines.at(-1)).toBe('exit 1')
   })
 
   it('prints only the error in plain output at silent when generation throws', async () => {
     using _generate = vi.spyOn(Kubb, 'generate').mockImplementation(() => {
-      throw new Error('lockfile write failed')
+      throw new Error('summary failed')
     })
 
     const lines = await bootstrap({ configs: [config as unknown as Config], logLevel: 'silent' })
 
     expect(lines.stdout[0]).toMatch(/^error KUBB_/)
-    expect(lines.stdout.join('\n')).toContain('lockfile write failed')
+    expect(lines.stdout.join('\n')).toContain('summary failed')
     expect(lines.stdout.join('\n')).not.toContain('kubb generate failed')
     expect(lines.at(-1)).toBe('exit 1')
   })
@@ -488,7 +473,7 @@ describe('output passes', () => {
   })
 })
 
-describe('check', () => {
+describe('formatted output', () => {
   const roots: Array<string> = []
 
   afterEach(() => {
@@ -506,7 +491,7 @@ describe('check', () => {
         [
           ['pet.ts', 'export const pet = {name:"cat",   tags:[1,2]}'],
           ['types/index.ts', 'export type Pet = {name:string}'],
-          // Not under `output.path`: a check must compare this one too, not write it.
+          // Not under `output.path`: the summary compares this one too.
           ['../client.ts', 'export const client = 1'],
           // Named by its real path, not through `output.path`, the way a plugin with a hard-coded folder does.
           [join(config.root, 'src/gen/fixed.ts'), 'export const fixed = 1'],
@@ -523,18 +508,18 @@ describe('check', () => {
     }),
   })
 
-  function project({ clean = false }: { clean?: boolean } = {}) {
-    const root = mkdtempSync(join(tmpdir(), 'kubb-cli-check-'))
+  function project() {
+    const root = mkdtempSync(join(tmpdir(), 'kubb-cli-formatted-'))
     roots.push(root)
     const config = {
       root,
       input: { openapi: '3.0.3', info: { title: 'pets', version: '1' }, paths: {} },
-      output: { path: './src/gen', clean, format: 'oxfmt', lint: false },
+      output: { path: './src/gen', format: 'oxfmt', lint: false },
       adapter: adapterOas(),
       plugins: [writesFiles()],
     } satisfies UserConfig as unknown as Config
     const file = (name: string) => join(root, 'src/gen', name)
-    // Every file under the root with its content, which also proves a check writes nothing.
+    // Every file under the root with its content.
     const snapshot = () =>
       Object.fromEntries(
         readdirSync(root, { recursive: true, withFileTypes: true })
@@ -545,237 +530,23 @@ describe('check', () => {
     return { root, config, file, snapshot }
   }
 
-  async function generated(options?: { clean?: boolean }) {
-    const target = project(options)
-    await bootstrap({ configs: [target.config] })
-    expect(readFileSync(join(target.root, 'kubb-lock.json'), 'utf8')).toContain('"src/gen/pet.ts": {')
-    // The formatter ran: the stored bytes are not the ones the plugin produced.
-    expect(readFileSync(target.file('pet.ts'), 'utf8')).toContain('name: "cat"')
-
-    return target
-  }
-
-  it('exits 0 for formatted output that is up to date, from kubb-lock.json alone', async () => {
-    const { config, snapshot } = await generated()
-    const before = snapshot()
-
-    const lines = await bootstrap({ configs: [config], check: true, rich: true })
-
-    expect(lines.some((line) => line.includes('✓ 4 files up to date'))).toBe(true)
-    // oxfmt rewrote three of the four files, so only the lockfile recognizes them.
-    expect(lines.some((line) => line.includes('✓ 4 files up to date · 3 via kubb-lock.json'))).toBe(true)
-    expect(lines.some((line) => line.includes('out of date'))).toBe(false)
-    expect(lines.some((line) => line.includes('to update them'))).toBe(false)
-    expect(lines.filter((line) => line.startsWith('exit '))).toStrictEqual([])
-    expect(snapshot()).toStrictEqual(before)
-  })
-
-  it('reports formatted output as unchanged in a dry run, from kubb-lock.json alone', async () => {
-    const { config, snapshot } = await generated()
-    const before = snapshot()
-
-    const lines = await bootstrap({ configs: [config], dryRun: true, rich: true })
-
-    expect(lines.some((line) => line.includes('◇ Dry run: no files would change · 4 unchanged (3 via kubb-lock.json)'))).toBe(true)
-    expect(snapshot()).toStrictEqual(before)
-  })
-
-  it('exits 1 and lists an edited file as modified, a missing file as added, and leaves the output as it was', async () => {
-    const { config, file, snapshot } = await generated()
-    writeFileSync(file('pet.ts'), 'export const pet = { name: "dog", tags: [1, 2] };\n')
-    rmSync(file('types/index.ts'))
-    const before = snapshot()
-
-    const lines = await bootstrap({ configs: [config], check: true, rich: true })
-
-    expect(lines.some((line) => line.includes('✗ 2 files out of date'))).toBe(true)
-    expect(lines.some((line) => line.includes('modified  src/gen/pet.ts          +1 −1'))).toBe(true)
-    expect(lines.some((line) => line.includes('Run `kubb generate` to update them'))).toBe(true)
-    expect(lines.some((line) => line.includes('added     src/gen/types/index.ts  +1 −0'))).toBe(true)
-    expect(lines.at(-1)).toBe('exit 1')
-    expect(snapshot()).toStrictEqual(before)
-  })
-
-  it.each([
-    [true, '✗ Generation failed'],
-    [false, '✗ kubb generate failed'],
-  ])('prints why the check itself failed, under one failed headline (rich: %s)', async (rich, headline) => {
-    const { config } = await generated()
-    const check = outputCheck.createOutputCheck()
-    using _compare = vi.spyOn(check, 'compare').mockRejectedValue(new Error('Cannot read the output folder'))
-    using _create = vi.spyOn(outputCheck, 'createOutputCheck').mockReturnValue(check)
-
-    const lines = await bootstrap({ configs: [config], check: true, rich })
-
-    expect(lines.filter((line) => line.includes(headline))).toHaveLength(1)
-    expect(lines.filter((line) => line.includes('Cannot read the output folder'))).toHaveLength(1)
-    expect(lines.at(-1)).toBe('exit 2')
-  })
-
-  it('lists a file only on disk as deleted when output.clean is on, and ignores it otherwise', async () => {
-    const cleaned = await generated({ clean: true })
-    writeFileSync(cleaned.file('extra.ts'), 'export {}\n')
-
-    const lines = await bootstrap({ configs: [cleaned.config], check: true, rich: true })
-
-    expect(lines.some((line) => line.includes('✗ 1 file out of date'))).toBe(true)
-    expect(lines.some((line) => line.includes('src/gen/fixed.ts  '))).toBe(false)
-    expect(lines.some((line) => line.includes('deleted   src/gen/extra.ts  +0 −1'))).toBe(true)
-    expect(lines.at(-1)).toBe('exit 1')
-
-    const kept = await generated()
-    writeFileSync(kept.file('extra.ts'), 'export {}\n')
-
-    expect((await bootstrap({ configs: [kept.config], check: true })).filter((line) => line.startsWith('exit '))).toStrictEqual([])
-  })
-
-  it('exits 0 when the linter config ignores every path outside src', async () => {
-    const target = project()
-    // Lints `src/` only: a pass over any folder outside it finds no files and fails.
-    writeFileSync(join(target.root, '.oxlintrc.json'), JSON.stringify({ ignorePatterns: ['**/*', '!src/**/*'] }))
-    const config = { ...target.config, output: { ...target.config.output, lint: 'oxlint' } } as Config
+  it('counts every file as unchanged on a second run, and writes the same files', async () => {
+    const { config, file, snapshot } = project()
     await bootstrap({ configs: [config] })
-    const before = target.snapshot()
-
-    const lines = await bootstrap({ configs: [config], check: true, rich: true })
-
-    expect(lines.some((line) => line.includes('✓ 4 files up to date'))).toBe(true)
-    expect(lines.filter((line) => line.startsWith('exit '))).toStrictEqual([])
-    expect(target.snapshot()).toStrictEqual(before)
-  })
-
-  it.each([
-    [true, '⚠ No readable kubb-lock.json, so a file that `output.format`, `output.lint`, or `output.postGenerate` changed shows as out of date.'],
-    [false, 'note: No readable kubb-lock.json, so a file that `output.format`, `output.lint`, or `output.postGenerate` changed shows as out of date.'],
-  ])('exits 1 and names kubb-lock.json when formatted output has no lockfile (rich: %s)', async (rich, note) => {
-    const { config, root } = await generated()
-    rmSync(join(root, 'kubb-lock.json'))
-
-    const lines = await bootstrap({ configs: [config], check: true, rich })
-
-    expect(lines.some((line) => line.includes(note))).toBe(true)
-    expect(lines.at(-1)).toBe('exit 1')
-  })
-
-  it('generates without writing kubb-lock.json with --no-lockfile', async () => {
-    const { config, root, file } = project()
-
-    await bootstrap({ configs: [config], lockfile: false })
-
+    // The formatter ran: the stored bytes are not the ones the plugin produced.
     expect(readFileSync(file('pet.ts'), 'utf8')).toContain('name: "cat"')
-    expect(existsSync(join(root, 'kubb-lock.json'))).toBe(false)
-  })
-
-  it('leaves kubb-lock.json unread in a check with --no-lockfile, and says why formatted output is out of date', async () => {
-    const { config } = await generated()
-
-    const lines = await bootstrap({ configs: [config], check: true, lockfile: false, rich: true })
-
-    expect(
-      lines.some((line) =>
-        line.includes('⚠ --no-lockfile is set, so a file that `output.format`, `output.lint`, or `output.postGenerate` changed shows as out of date.'),
-      ),
-    ).toBe(true)
-    expect(lines.some((line) => line.includes('No readable kubb-lock.json'))).toBe(false)
-    expect(lines.at(-1)).toBe('exit 1')
-  })
-
-  it('leaves kubb-lock.json unread in a dry run with --no-lockfile', async () => {
-    const { config } = await generated()
-
-    const lines = await bootstrap({ configs: [config], dryRun: true, lockfile: false, rich: true })
-
-    expect(lines.some((line) => line.includes('◇ Dry run: no files would change'))).toBe(false)
-  })
-
-  describe('reuse', () => {
-    const upToDate = (lines: Array<string>) => lines.some((line) => line.includes('up to date (kubb-lock.json) · nothing generated'))
-
-    async function fromSpecFile() {
-      const target = project()
-      const spec = join(target.root, 'openapi.json')
-      writeFileSync(spec, JSON.stringify(target.config.input))
-      writeFileSync(join(target.root, 'package.json'), '{}')
-      const config = (output: Partial<Config['output']> = {}) =>
-        ({ ...target.config, input: spec, adapter: adapterOas(), plugins: [writesFiles()], output: { ...target.config.output, ...output } }) as Config
-      await bootstrap({ configs: [config()] })
-
-      return { ...target, config, spec }
-    }
-
-    it('skips the build with one line when the config, the spec and the output match kubb-lock.json', async () => {
-      const { config, snapshot } = await fromSpecFile()
-      const before = snapshot()
-
-      const lines = await bootstrap({ configs: [config()] })
-
-      expect(lines.stdout).toStrictEqual(['✓ kubb generate · up to date (kubb-lock.json) · nothing generated. Pass --force to generate anyway.'])
-      expect(snapshot()).toStrictEqual(before)
-    })
-
-    it('prints nothing when it skips the build at --silent', async () => {
-      const { config } = await fromSpecFile()
-
-      const lines = await bootstrap({ configs: [config()], logLevel: 'silent' })
-
-      expect(lines.stdout).toStrictEqual([])
-    })
-
-    it('says it skipped the build in an interactive terminal', async () => {
-      const { config } = await fromSpecFile()
-      using logStep = vi.spyOn(terminal, 'logStep')
-
-      await bootstrap({ configs: [config()], rich: true })
-
-      expect(logStep).toHaveBeenCalledWith('kubb-lock.json is up to date, generation is skipped. Use --force to generate anyway.')
-    })
-
-    it.each([
-      ['--force is passed', () => ({ force: true })],
-      ['--no-lockfile is passed', () => ({ lockfile: false })],
-      [
-        'the spec changed',
-        ({ spec }: { spec: string }) => void writeFileSync(spec, JSON.stringify({ openapi: '3.0.3', info: { title: 'pets', version: '2' }, paths: {} })),
-      ],
-    ])('generates again when %s', async (_name, change) => {
-      const target = await fromSpecFile()
-      const options = change(target) ?? {}
-
-      const lines = await bootstrap({ configs: [target.config()], ...options })
-
-      expect(upToDate(lines)).toBe(false)
-      expect(readFileSync(target.file('pet.ts'), 'utf8')).toContain('name: "cat"')
-    })
-  })
-
-  it('lists the edited file with its line counts and no diff when --check finds it out of date', async () => {
-    const { config, file } = await generated()
-    writeFileSync(file('pet.ts'), 'export const pet = { name: "dog", tags: [1, 2] };\n')
-
-    const lines = await bootstrap({ configs: [config], check: true, rich: true })
-    const summary = lines.find((line) => line.includes('modified  src/gen/pet.ts'))
-
-    expect(summary).toContain('modified  src/gen/pet.ts  +1 −1')
-    expect(summary).toContain('Run `kubb generate` to update them.')
-    expect(lines.some((line) => line.includes('@@ '))).toBe(false)
-    expect(lines.at(-1)).toBe('exit 1')
-  })
-
-  it('compares a file a plugin writes outside output.path instead of writing it', async () => {
-    const { config, root, snapshot } = await generated()
-    rmSync(join(root, 'src/client.ts'))
     const before = snapshot()
 
-    const lines = await bootstrap({ configs: [config], check: true, rich: true })
+    const lines = await bootstrap({ configs: [config], rich: true })
 
-    expect(lines.some((line) => line.includes('added     src/client.ts  +1 −0'))).toBe(true)
+    expect(lines.some((line) => line.includes('✓ Already up to date · 4 unchanged'))).toBe(true)
     expect(snapshot()).toStrictEqual(before)
   })
 
   it('keeps the summary of each config when two configs share an output folder', async () => {
-    const { config } = await generated()
+    const { config } = project()
 
-    const lines = await bootstrap({ configs: ['first', 'second'].map((name) => ({ ...config, name })), check: true })
+    const lines = await bootstrap({ configs: ['first', 'second'].map((name) => ({ ...config, name })) })
 
     const stdout = lines.stdout.join('\n')
     expect(stdout).toContain('config: first')
@@ -794,7 +565,7 @@ describe('check', () => {
     using _fetch = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline'))
     using _configs = vi.spyOn(shared, 'loadConfigs').mockResolvedValue({ configs: [watched], configPath: join(target.root, 'kubb.config.ts') })
     let settled = false
-    const running = run({ logLevel: 'info', watch: true, lockfile: true }).finally(() => {
+    const running = run({ logLevel: 'info', watch: true }).finally(() => {
       settled = true
     })
 
@@ -821,7 +592,7 @@ describe('check', () => {
     using _output = usePlainOutput()
     using _fetch = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline'))
     using _configs = vi.spyOn(shared, 'loadConfigs').mockResolvedValue({ configs: [watched], configPath: join(target.root, 'kubb.config.ts') })
-    const running = run({ logLevel: 'info', watch: true, lockfile: true })
+    const running = run({ logLevel: 'info', watch: true })
 
     await vi.waitFor(() => expect(lines.some((line) => line.startsWith('watching: '))).toBe(true), { timeout: 10_000 })
     process.emit('SIGTERM')
@@ -856,7 +627,7 @@ describe('check', () => {
     using _output = usePlainOutput()
     using _fetch = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline'))
     using _configs = vi.spyOn(shared, 'loadConfigs').mockResolvedValue({ configs: [watched], configPath: join(target.root, 'kubb.config.ts') })
-    const running = run({ logLevel: 'info', watch: true, lockfile: true })
+    const running = run({ logLevel: 'info', watch: true })
 
     await vi.waitFor(() => expect(rebuilt).toBeDefined(), { timeout: 10_000 })
     await rebuilt
@@ -868,38 +639,14 @@ describe('check', () => {
     expect(report).toHaveBeenCalledTimes(1)
   })
 
-  it('exits 2 with KUBB_INVALID_CONFIG for an unknown output.format tool', async () => {
+  it('exits 1 with KUBB_INVALID_CONFIG for an unknown output.format tool', async () => {
     const { config } = project()
     // A JavaScript config can name a tool the types reject.
     const typo = { ...config, output: { ...config.output, format: 'prettierr' } } as unknown as Config
 
-    const lines = await bootstrap({ configs: [typo], check: true })
+    const lines = await bootstrap({ configs: [typo] })
 
     expect(lines.some((line) => line.includes('KUBB_INVALID_CONFIG') && line.includes('"prettierr"'))).toBe(true)
-    expect(lines.at(-1)).toBe('exit 2')
-  })
-
-  it('exits 2 and writes nothing for a config that sets output.write to false', async () => {
-    const { config, root } = project()
-
-    const lines = await bootstrap({ configs: [{ ...config, output: { ...config.output, write: false } } as Config], check: true })
-
-    expect(lines.some((line) => line.includes('--check compares files on disk, but this config sets `output.write` to `false`.'))).toBe(true)
-    expect(lines.at(-1)).toBe('exit 2')
-    expect(readdirSync(root)).toStrictEqual([])
-  })
-
-  it('exits 2 when generation fails, and when --watch is passed too', async () => {
-    const { config } = project()
-    const failed = await bootstrap({ configs: [{ ...config, input: './missing.yaml' } as Config], check: true })
-
-    expect(failed.at(-1)).toBe('exit 2')
-
-    using _error = vi.spyOn(console, 'error').mockImplementation(() => {})
-    using exit = vi.spyOn(process, 'exit').mockImplementation((() => undefined) as never)
-    await run({ logLevel: 'info', watch: true, check: true, lockfile: true })
-    expect(exit).not.toHaveBeenCalled()
-    expect(process.exitCode).toBe(2)
-    process.exitCode = undefined
+    expect(lines.at(-1)).toBe('exit 1')
   })
 })

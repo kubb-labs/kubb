@@ -1,5 +1,5 @@
 import { stripVTControlCharacters } from 'node:util'
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { ast } from '@kubb/ast'
@@ -98,7 +98,7 @@ async function summarize({
 }
 
 describe('installSummary', () => {
-  it.each([false, true])('reports content changes across cleaning, including plugin output outside the main folder (dry run: %s)', async (dryRun) => {
+  it('reports content changes across cleaning, including plugin output outside the main folder', async () => {
     const root = await mkdtemp(join(tmpdir(), 'kubb-summary-report-'))
     try {
       const output = join(root, 'gen')
@@ -116,14 +116,13 @@ describe('installSummary', () => {
           [outside, 'before'],
         ].map(([path, value]) => writeFile(path!, value!)),
       )
-      const config = createKubb({ root, input: './openapi.yaml', output: { path: output, clean: true, write: !dryRun } }).config
+      const config = createKubb({ root, input: './openapi.yaml', output: { path: output, clean: true } }).config
       const hooks = new Hookable<KubbHooks>()
       const lines: Array<string> = []
       const summary = installSummary({
         hooks,
         version: '6.0.0',
         logLevel: logLevel.info,
-        dryRun,
         writer: createRichLines((line) => lines.push(line)),
       })
       await generateFiles({
@@ -139,13 +138,8 @@ describe('installSummary', () => {
       })
       const text = stripVTControlCharacters(lines.join('\n'))
       // A deletion is a change too, so four files change.
-      expect(text).toContain(dryRun ? '◇ Dry run: 4 files would change · 1 unchanged' : '✓ Generated 4 files · 1 unchanged')
+      expect(text).toContain('✓ Generated 4 files · 1 unchanged')
       expect(text).toContain('  1 added · 2 modified · 1 deleted')
-      expect(text.includes('+3 −3')).toBe(dryRun)
-      if (dryRun) {
-        expect(text).toContain('Nothing was written.')
-        expect(await readFile(stale, 'utf8')).toBe('gone')
-      }
     } finally {
       await rm(root, { recursive: true, force: true })
     }

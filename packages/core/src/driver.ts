@@ -19,7 +19,6 @@ import { checkCompatibility, checkDependencies, type ExtensionKind, resolveMeta 
 import { FileManager } from './fileManager.ts'
 import * as typescript from './typescript/index.ts'
 import { createMemo, type Memo } from './memo.ts'
-import type { Lockfile } from './lockfile.ts'
 import type { SharedSchemas } from './detectSharedSchemas.ts'
 import { getInputKind, inputToAdapterSource, parseAdapterSource } from './input.ts'
 
@@ -39,10 +38,6 @@ export type DriverOptions = {
   run?: Run
   signal?: AbortSignal
   git?: GitInputOptions
-  /**
-   * Passed to `fileManager.write` so files the output passes already normalized are left alone.
-   */
-  lockfile?: Lockfile
   /**
    * The directories `output.clean` empties: the output directory, and the shared one when this build cleans it. Emptied
    * right before the files are written, so a run that fails earlier leaves the previous output in place.
@@ -523,7 +518,6 @@ export class Driver {
 
           const generated = await fileManager.write(fileManager.files, {
             write: config.output.write !== false,
-            lockfile: this.options.lockfile,
             signal: this.options.signal,
             cleaned: this.options.cleanPaths,
             shared: this.#shared,

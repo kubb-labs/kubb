@@ -19,6 +19,9 @@ const commandLoaders = {
 
 type CommandName = keyof typeof commandLoaders
 
+/** The commands that take `--dry-run`. Any other command refuses the flag instead of running for real. */
+const DRY_RUN_COMMANDS = new Set<string>(['add', 'init', 'remove', 'update'] satisfies Array<CommandName>)
+
 /** Flags that print the root help, which lists every subcommand. */
 const HELP_FLAGS = new Set<string>(['--help', '-h'])
 
@@ -93,7 +96,7 @@ export async function run(argv: Array<string> = process.argv.slice(2)): Promise<
           return ''
         },
     strict: true,
-    plugins: [dryrun({ name: 'dry-run' })],
+    plugins: DRY_RUN_COMMANDS.has(name) ? [dryrun({ name: 'dry-run' })] : [],
     onErrorCommand: async (_ctx, error) => {
       printedError = error
       // Gunshi already printed each argument error, so the stack trace adds nothing.

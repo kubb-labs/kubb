@@ -78,7 +78,7 @@ An npm pin installs as `<package>@<version>`, a GitHub release pin as `github:<o
 | Code  | When                                                                                                                                                   |
 | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `0`   | Success.                                                                                                                                               |
-| `1`   | Failure, or out of date for [`kubb generate --check`](/docs/6.x/reference/commands/generate#exit-codes).                                               |
+| `1`   | Failure.                                                                                                                                               |
 | `2`   | A flag, argument, or environment variable is missing or invalid. See [`KUBB_INVALID_ARGUMENT`](/docs/6.x/reference/diagnostics#kubb-invalid-argument). |
 | `130` | Ctrl+C or `SIGINT`.                                                                                                                                    |
 | `143` | `SIGTERM`.                                                                                                                                             |

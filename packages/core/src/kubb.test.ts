@@ -2,7 +2,6 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
-import { write } from '@internals/utils'
 import { ast, type OperationNode, type SchemaNode } from '@kubb/ast'
 import { createMockedAdapter } from '@kubb/core/mocks'
 import { afterEach, describe, expect, it, test, vi } from 'vitest'
@@ -15,12 +14,6 @@ import type { Filter, Plugin } from './plugin.ts'
 import { Hookable } from './hookable.ts'
 import type { KubbEvent, KubbEventPayloads, KubbEventType } from './kubbEvents.ts'
 import { createRun, getEventSource } from './run.ts'
-
-// Recorded but real, so a test can tell whether a rebuild wrote a file again.
-vi.mock('@internals/utils', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@internals/utils')>()
-  return { ...actual, write: vi.fn(actual.write) }
-})
 
 // Writes nothing unless a test sets `output.write`, so a build never lands in the repository.
 function makeConfig({ output, ...overrides }: Partial<Config> = {}): Config {
@@ -536,13 +529,6 @@ describe('createKubb', () => {
   })
 })
 
-type ProjectBuild = {
-  source?: string
-  processOutput?: (context: { config: Config }) => Promise<Array<Diagnostic>>
-  force?: boolean
-  lockfile?: boolean
-}
-
 describe('Kubb#generate', () => {
   it('returns the sources of its own parse, not the last parse of a shared adapter', async () => {
     const adapter = {
@@ -704,173 +690,18 @@ describe('Kubb#generate', () => {
     expect(processOutput).not.toHaveBeenCalled()
   })
 
-  /**
-   * A throwaway project with one generated file, so the lockfile tests can regenerate it with a
-   * different source or a different output pass without repeating the setup.
-   */
-  const createProject = ({ format = 'oxfmt' as Config['output']['format'], postGenerate = [] as Array<string> } = {}) => {
-    const root = tempRoot()
-    // The installed package versions are part of what a build reads.
-    fs.writeFileSync(path.join(root, 'package.json'), '{}')
-
-    const filePath = path.join(root, 'gen', 'world.ts')
-
-    const config = (source = `export const hello = 'world'`) => {
-      const plugin = defineExtension({
-        kind: 'plugin',
-        meta: { name: 'plugin' },
-        setup: () => ({ files: [makeFile(filePath, source)] }),
-      })()
-
-      // Without an adapter: the mocked one does not list the files it read, so its inputs are never recorded.
-      return makeConfig({ root, output: { path: './gen', write: true, format, postGenerate }, adapter: undefined, plugins: [plugin] })
-    }
-    const generate = ({ source, processOutput = async () => [], force, lockfile }: ProjectBuild = {}) =>
-      createKubb(config(source), { hooks: new Hookable<KubbHooks>() }).generate({ processOutput, force, lockfile, throwOnError: false })
-
-    return {
-      filePath,
-      config,
-      generate,
-      read: () => fs.readFileSync(filePath, { encoding: 'utf-8' }),
-      mtime: () => fs.statSync(filePath).mtimeMs,
-      hasLockfile: () => fs.existsSync(path.join(root, 'kubb-lock.json')),
-    }
-  }
-
-  it('does not rewrite the output on a rebuild after the formatter reflowed it', async () => {
-    const project = createProject()
-
-    // Stands in for the formatter: reflows what Kubb wrote, exactly as prettier or biome would on a
-    // config that disagrees with Kubb's style, and like them leaves an already-formatted file alone.
-    const formatted = 'export const hello = "world";\n'
-    const processOutput = async () => {
-      if (project.read() !== formatted) fs.writeFileSync(project.filePath, formatted, { encoding: 'utf-8' })
-      return []
-    }
-
-    await project.generate({ processOutput })
-    const afterFirst = project.mtime()
-
-    // Long enough that a rewrite would move mtime, which is what the issue reports watchers seeing.
-    await delay(10)
-    vi.mocked(write).mockClear()
-    await project.generate({ processOutput })
-
-    // The lockfile is written through the same function, so scope this to the generated file.
-    expect(vi.mocked(write)).not.toHaveBeenCalledWith(project.filePath, expect.anything(), expect.anything())
-    expect(project.mtime()).toBe(afterFirst)
-    expect(project.read()).toBe(formatted)
-  })
-
-  it('turns the formatter and linter off for a rebuild that left every file as it was', async () => {
-    const project = createProject()
-    const formatted = 'export const hello = "world";\n'
+  it('runs the formatter again on a rebuild that changes no file', async () => {
     const formats: Array<Config['output']['format']> = []
-    const processOutput: ProjectBuild['processOutput'] = async ({ config }) => {
-      formats.push(config.output.format)
-      fs.writeFileSync(project.filePath, formatted, { encoding: 'utf-8' })
-      return []
-    }
-
-    await project.generate({ processOutput })
-    await project.generate({ processOutput })
-    await project.generate({ processOutput, force: true })
-    await project.generate({ processOutput, source: `export const hello = 'there'` })
-
-    expect(formats).toStrictEqual(['oxfmt', false, 'oxfmt', 'oxfmt'])
-  })
-
-  it.each<[string, (project: ReturnType<typeof createProject>) => void, Parameters<typeof createProject>[0], boolean]>([
-    ['nothing changed', () => {}, { format: false }, true],
-    ['a generated file was edited', (project) => fs.writeFileSync(project.filePath, 'export {}\n'), { format: false }, false],
-    ['output.postGenerate is set', () => {}, { format: false, postGenerate: ['echo done'] }, false],
-  ])('reports a generated project as up to date when %s: %s', async (_name, change, options, expected) => {
-    const project = createProject(options)
-    await project.generate()
-    change(project)
-
-    expect(await Kubb.isUpToDate(project.config())).toBe(expected)
-  })
-
-  it('records the inputs under the output path of a config without a name', async () => {
-    const project = createProject({ format: false })
-    await project.generate()
-
-    const lockfile = JSON.parse(fs.readFileSync(path.join(path.dirname(path.dirname(project.filePath)), 'kubb-lock.json'), 'utf8')) as {
-      inputs: Record<string, unknown>
-    }
-
-    expect(Object.keys(lockfile.inputs)).toStrictEqual(['gen'])
-  })
-
-  it('records no inputs for an adapter that does not list the files it read', async () => {
-    const root = tempRoot()
-    fs.writeFileSync(path.join(root, 'package.json'), '{}')
-    const config = makeConfig({ root, input: './openapi.yaml', output: { path: './gen', write: true }, adapter: createMockedAdapter(), plugins: [] })
-
-    await createKubb(config, { hooks: new Hookable<KubbHooks>() }).generate()
-
-    expect(JSON.parse(fs.readFileSync(path.join(root, 'kubb-lock.json'), 'utf8'))).toStrictEqual({ lockfileVersion: 1, files: {} })
-    expect(await Kubb.isUpToDate(config)).toBe(false)
-  })
-
-  it('generates without writing kubb-lock.json when lockfile is false', async () => {
-    const project = createProject()
-
-    await project.generate({ lockfile: false })
-
-    expect(project.read()).toBe(`export const hello = 'world'\n`)
-    expect(project.hasLockfile()).toBe(false)
-  })
-
-  it('leaves an existing kubb-lock.json unread and as it was when lockfile is false', async () => {
-    const project = createProject()
-    const lockfilePath = path.join(path.dirname(path.dirname(project.filePath)), 'kubb-lock.json')
-    const formats: Array<Config['output']['format']> = []
-    const processOutput: ProjectBuild['processOutput'] = async ({ config }) => {
+    const processOutput: GenerateOptions['processOutput'] = async ({ config }) => {
       formats.push(config.output.format)
       return []
     }
-    await project.generate({ processOutput })
-    const recorded = fs.readFileSync(lockfilePath, 'utf8')
+    const kubb = createKubb(makeConfig({ root: tempRoot(), output: { path: './gen', write: true, format: 'oxfmt' } }), { hooks: new Hookable<KubbHooks>() })
 
-    await project.generate({ processOutput, lockfile: false })
+    await kubb.generate({ processOutput })
+    await kubb.generate({ processOutput })
 
-    // Read, the lockfile would have turned the formatter off for this unchanged rebuild.
     expect(formats).toStrictEqual(['oxfmt', 'oxfmt'])
-    expect(fs.readFileSync(lockfilePath, 'utf8')).toBe(recorded)
-  })
-
-  it('reports a project that was never generated as not up to date', async () => {
-    expect(await Kubb.isUpToDate(createProject({ format: false }).config())).toBe(false)
-  })
-
-  it('rewrites the output when the generated source actually changed', async () => {
-    const project = createProject()
-    await project.generate()
-
-    await project.generate({ source: `export const hello = 'moon'` })
-
-    expect(project.read()).toBe(`export const hello = 'moon'\n`)
-  })
-
-  it('writes no lockfile when an output pass failed', async () => {
-    const project = createProject()
-
-    await project.generate({
-      processOutput: async () => [{ code: Diagnostics.code.formatFailed, severity: 'error', message: 'formatter failed', location: { kind: 'config' } }],
-    })
-
-    expect(project.hasLockfile()).toBe(false)
-  })
-
-  it('writes the lockfile when nothing runs over the output', async () => {
-    const project = createProject({ format: false })
-
-    await project.generate()
-
-    expect(project.hasLockfile()).toBe(true)
   })
 })
 

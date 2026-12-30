@@ -1,4 +1,4 @@
-import { relative, resolve } from 'node:path'
+import { resolve } from 'node:path'
 import {
   configProblem,
   getElapsedMs,
@@ -9,7 +9,6 @@ import {
   positionInSpec,
   read,
   relativeStoragePath,
-  toPosixPath,
 } from '@internals/utils'
 import type { InputNode } from '@kubb/ast'
 import type { Adapter } from './adapter.ts'
@@ -17,9 +16,7 @@ import { host } from './host.ts'
 import type { DiagnosticPosition } from './formatDiagnostic.ts'
 import { type Diagnostic, type DiagnosticError, Diagnostics, type ProblemDiagnostic } from './diagnostics.ts'
 import { detectSharedSchemas, type SharedSchemas } from './detectSharedSchemas.ts'
-import { serializeConfig, hashInputs, outputToolPackages, type LockfileInputs } from './lockfileInputs.ts'
 import { Driver } from './driver.ts'
-import { createLockfile, type Lockfile } from './lockfile.ts'
 import type { Config, GeneratedFile, KubbHooks, UserConfig } from './types.ts'
 import type { GitInputOptions } from './gitInput.ts'
 import { getInputKind } from './input.ts'
@@ -60,34 +57,6 @@ function invalidConfigError(message: string): DiagnosticError {
   })
 }
 
-// The output path sets unnamed configs apart.
-const lockfileKey = ({ name, root, output }: Pick<Config, 'name' | 'root' | 'output'>): string =>
-  name ?? toPosixPath(relative(root, resolve(root, output.path)))
-
-// `null` when the adapter lists no files for a spec that is a file. `sources` are the ones this run's parse returned.
-function readSources({ adapter, input, sources }: Pick<Config, 'adapter' | 'input'> & { sources: Array<string> | undefined }): Array<string> | null {
-  if (!adapter) return []
-  if (!sources) return null
-  if (!sources.length && typeof input === 'string') return null
-
-  return sources
-}
-
-// `undefined` for a run without `kubb-lock.json`, or one that writes no file.
-async function openLockfile({ config, enabled = true }: { config: Config; enabled?: boolean }): Promise<Lockfile | undefined> {
-  if (!enabled || config.output.write === false) return undefined
-
-  return createLockfile({ root: config.root })
-}
-
-async function satisfiesLockfile({ config, lockfile }: { config: Config; lockfile: Lockfile }): Promise<boolean> {
-  const recorded = lockfile.inputs(lockfileKey(config))
-  const configText = recorded && serializeConfig(config)
-  if (!recorded || !configText) return false
-
-  return (await hashInputs({ root: config.root, configText, sources: recorded.sources, tools: outputToolPackages(config.output) }))?.hash === recorded.hash
-}
-
 // Throws `KUBB_CLEAN_ROOT` when a directory `output.clean` empties is the project root or a parent of it.
 function resolveCleanPaths({ config, cleanShared }: { config: Config; cleanShared: boolean }): Array<string> {
   const dirsToClean: Array<[option: string, dir: string]> = []
@@ -112,7 +81,7 @@ function resolveCleanPaths({ config, cleanShared }: { config: Config; cleanShare
 
 /**
  * Whether anything runs over the output directory after the files are written. Only then can the
- * bytes on disk stop matching what Kubb wrote, which is what the lockfile exists to track.
+ * bytes on disk stop matching what Kubb wrote.
  */
 export function hasOutputPasses({ output }: Pick<Config, 'output'>): boolean {
   return output.write !== false && Boolean(output.format || output.lint || output.postGenerate?.length)
@@ -226,16 +195,6 @@ export type GenerateOptions = {
    */
   processOutput?: (context: RunOutputPassesOptions & { run: Run }) => Promise<Array<Diagnostic>>
   /**
-   * Runs `output.format` and `output.lint` even when the build left every file as it was.
-   */
-  force?: boolean
-  /**
-   * Set to `false` to generate without reading or writing `kubb-lock.json`.
-   *
-   * @default true
-   */
-  lockfile?: boolean
-  /**
    * Set to `false` to get a failed run back as a result with `success: false`, instead of a thrown error.
    *
    * @default true
@@ -298,8 +257,6 @@ type RunEnd = { diagnostics: Array<Diagnostic>; fileCount: number; status: 'succ
 export class Kubb {
   readonly hooks: Hookable<KubbHooks>
   readonly config: Config
-  #lockfile: Lockfile | null = null
-  #cleanPaths: Array<string> = []
   readonly #signal: AbortSignal
   #sharedSchemas: SharedSchemas | undefined
   readonly #git: GitInputOptions | undefined
@@ -311,28 +268,6 @@ export class Kubb {
     this.#run = options.run
     this.#signal = AbortSignal.any([options.signal, options.run?.signal].filter((signal) => signal !== undefined))
     this.#git = options.git
-  }
-
-  /**
-   * Whether a build of `userConfig` would leave the output as it is: its inputs match what
-   * `kubb-lock.json` recorded, and every generated file still holds its recorded output. `false`
-   * whenever that cannot be told, such as for a URL input.
-   *
-   * @example
-   * ```ts
-   * if (!(await Kubb.isUpToDate(config))) await createKubb(config).generate()
-   * ```
-   */
-  static async isUpToDate(userConfig: UserConfig): Promise<boolean> {
-    const config = resolveConfig(userConfig)
-    if (findConfigError(config)) return false
-    // `postGenerate` commands can do anything, so a run that skips them is not the same run.
-    if (config.output.write === false || config.output.postGenerate?.length) return false
-
-    const lockfile = await createLockfile({ root: config.root })
-    if (!(await satisfiesLockfile({ config, lockfile }))) return false
-
-    return lockfile.verify({ cleanDir: config.output.clean ? getOutputDir(config) : undefined })
   }
 
   /**
@@ -362,17 +297,7 @@ export class Kubb {
 
   static async *#generateConfigs(
     configs: Array<UserConfig>,
-    {
-      hooks = new Hookable<KubbHooks>(),
-      signal,
-      git,
-      run,
-      ownsRun,
-      only,
-      processOutput,
-      force,
-      lockfile,
-    }: GenerateConfigsOptions & { run: Run; ownsRun: boolean },
+    { hooks = new Hookable<KubbHooks>(), signal, git, run, ownsRun, only, processOutput }: GenerateConfigsOptions & { run: Run; ownsRun: boolean },
   ): AsyncGenerator<ConfigGenerateResult, void, void> {
     try {
       const sharedByConfig = await detectSharedSchemas({ configs, run, git })
@@ -382,7 +307,7 @@ export class Kubb {
         // A config built on its own must not empty the directory the others share.
         kubb.#sharedSchemas = only === undefined ? detected : detected && { ...detected, clean: false }
         try {
-          yield { ...(await kubb.generate({ processOutput, force, lockfile, throwOnError: false })), kubb }
+          yield { ...(await kubb.generate({ processOutput, throwOnError: false })), kubb }
         } catch (error) {
           if (kubb.#signal.aborted) throw error
           yield { success: false, files: [], diagnostics: [Diagnostics.from(error)], input: null, document: null, kubb, error }
@@ -393,19 +318,16 @@ export class Kubb {
     }
   }
 
-  async #setup({ lockfile: usesLockfile }: Pick<GenerateOptions, 'lockfile'>): Promise<Driver> {
+  async #setup(): Promise<Driver> {
     const signal = this.#signal
     signal.throwIfAborted()
     const config = this.config
-    const lockfile = await openLockfile({ config, enabled: usesLockfile })
-
     const cleanPaths = resolveCleanPaths({ config, cleanShared: Boolean(this.#sharedSchemas?.clean) })
 
     // The driver empties `cleanPaths` after the plugins run, right before it writes. A parse or plugin setup
     // failure leaves the previous output in place; a plugin error while generating still empties and writes.
     const driver = new Driver(config, {
       hooks: this.hooks,
-      lockfile,
       signal,
       cleanPaths,
       sharedSchemas: this.#sharedSchemas,
@@ -414,17 +336,14 @@ export class Kubb {
     })
     await driver.setup()
 
-    this.#lockfile = lockfile ?? null
-    this.#cleanPaths = cleanPaths
-
     return driver
   }
 
   // Sets up a driver, runs it, and releases it. An error becomes a diagnostic, so the summary still gets a failed
   // `kubb:run:done` for this config.
-  async #build({ lockfile }: Pick<GenerateOptions, 'lockfile'>): Promise<BuildResult> {
+  async #build(): Promise<BuildResult> {
     try {
-      using driver = await this.#setup({ lockfile })
+      using driver = await this.#setup()
 
       return await this.#drive(driver)
     } catch (caughtError) {
@@ -487,11 +406,8 @@ export class Kubb {
       },
       config,
     )
-    const startedAt = Date.now()
-    // Serialized before the build, so the text equals what `isUpToDate` serializes on the next run.
-    const configText = serializeConfig(config)
 
-    const { files, diagnostics, input, document, sources } = await this.#build({ lockfile: options.lockfile })
+    const { files, diagnostics, input, document, sources } = await this.#build()
     signal.throwIfAborted()
 
     await this.#emitProblems(diagnostics)
@@ -501,16 +417,10 @@ export class Kubb {
       return { success: false, files, diagnostics, input, document, sources }
     }
 
-    const inputs = await this.#hashInputs({ configText, since: startedAt, sources })
-    const outputDiagnostics = await this.#processOutput({ config: this.#passesConfig({ inputs, force: options.force }), processOutput: options.processOutput })
+    const outputDiagnostics = await this.#processOutput(options)
 
     const finalDiagnostics = [...diagnostics, ...outputDiagnostics]
     const failed = Diagnostics.hasError(outputDiagnostics)
-
-    // The formatter and linter have had their turn, so what sits on disk now is what the next run
-    // has to recognize as unchanged. Only record it when they finished: a pass that failed halfway
-    // leaves files Kubb has to stay free to regenerate.
-    if (!failed) await this.#lockfile?.write({ name: lockfileKey(config), inputs, cleaned: this.#cleanPaths })
 
     this.#end({ diagnostics: finalDiagnostics, fileCount: files.length, status: failed ? 'failed' : 'success', hrStart })
 
@@ -530,37 +440,12 @@ export class Kubb {
   }
 
   // A run that writes nothing leaves `output.path` as an earlier run left it, so the passes would format stale files.
-  async #processOutput({ config, processOutput }: { config: Config; processOutput?: GenerateOptions['processOutput'] }): Promise<Array<Diagnostic>> {
-    if (this.config.output.write === false) return reportSkippedPasses({ config: this.config, run: this.#run })
-    const context = { config, outputPath: getOutputDir(this.config), signal: this.#signal }
+  async #processOutput({ processOutput }: Pick<GenerateOptions, 'processOutput'>): Promise<Array<Diagnostic>> {
+    const { config } = this
+    if (config.output.write === false) return reportSkippedPasses({ config, run: this.#run })
+    const context = { config, outputPath: getOutputDir(config), signal: this.#signal }
     if (processOutput) return processOutput({ ...context, run: this.#run ?? createRun() })
     return runOutputPasses({ ...context, run: this.#run })
-  }
-
-  // `null` without a lockfile to record the inputs in, or when they cannot be compared.
-  async #hashInputs({
-    configText,
-    since,
-    sources,
-  }: {
-    configText: string | null
-    since: number
-    sources: Array<string> | undefined
-  }): Promise<LockfileInputs | null> {
-    const { config } = this
-    const recorded = readSources({ ...config, sources })
-    if (!this.#lockfile || !configText || !recorded) return null
-
-    return hashInputs({ root: config.root, configText, sources: recorded, tools: outputToolPackages(config.output), since })
-  }
-
-  // Drops the formatter and linter when the inputs and every file are unchanged.
-  #passesConfig({ inputs, force }: { inputs: LockfileInputs | null; force?: boolean }): Config {
-    const { config } = this
-    const lockfile = this.#lockfile
-    if (force || !inputs || !lockfile?.unchanged || inputs.hash !== lockfile.inputs(lockfileKey(config))?.hash) return config
-
-    return { ...config, output: { ...config.output, format: false, lint: false } }
   }
 
   // Sends the totals of the run.

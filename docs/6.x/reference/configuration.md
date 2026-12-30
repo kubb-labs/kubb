@@ -150,7 +150,7 @@ Empties `output.path`, and the [`shared`](#shared) directory when set, before ge
 :::field{type="boolean"}
 Writes the generated files to disk. Default: `true`.
 
-With `false`, Kubb writes nothing to the project: it skips `output.clean` and [`kubb-lock.json`](/docs/6.x/reference/commands/generate#kubb-lock). It also skips `output.format`, `output.lint`, and `output.postGenerate` when set, and reports [`KUBB_OUTPUT_PASSES_SKIPPED`](/docs/6.x/reference/diagnostics#kubb-output-passes-skipped). Each file in the result of [`createKubb`](/docs/6.x/reference/kit/engine#generateresult-fields) then holds its printed source as `text`, for a test or for code that sends the output somewhere else. Kubb still fetches a git input into a temporary folder.
+With `false`, Kubb writes nothing to the project and skips `output.clean`. It also skips `output.format`, `output.lint`, and `output.postGenerate` when set, and reports [`KUBB_OUTPUT_PASSES_SKIPPED`](/docs/6.x/reference/diagnostics#kubb-output-passes-skipped). Each file in the result of [`createKubb`](/docs/6.x/reference/kit/engine#generateresult-fields) then holds its printed source as `text`, for a test or for code that sends the output somewhere else. Kubb still fetches a git input into a temporary folder.
 
 ```typescript
 import { createKubb } from 'kubb'

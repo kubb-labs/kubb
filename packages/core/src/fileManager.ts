@@ -4,7 +4,6 @@ import { inParallel, isPathInside, matchesStored, nextTurn, readIfExists, relati
 import { ast, type CodeNode, type FileNode } from '@kubb/ast'
 import * as typescript from './typescript/index.ts'
 import { Diagnostics } from './diagnostics.ts'
-import type { Lockfile } from './lockfile.ts'
 import type { Hookable } from './hookable.ts'
 import type { Run } from './run.ts'
 import { eventName } from './kubbEvents.ts'
@@ -16,8 +15,8 @@ function outputRoots(config: Config): Array<string> {
   return sharedDir ? [getOutputDir(config), sharedDir] : [getOutputDir(config)]
 }
 
-/** Files kept in flight at once, writing the output and reading it back for the lockfile. */
-export const FILE_CONCURRENCY = 50
+/** Files kept in flight at once while writing the output. */
+const FILE_CONCURRENCY = 50
 
 export type ParseOptions = {
   /**
@@ -34,11 +33,6 @@ export type WriteOptions = ParseOptions & {
    */
   write?: boolean
   signal?: AbortSignal
-  /**
-   * Consulted before each write so a file the output passes already normalized is recognized as
-   * unchanged. Omitted when no formatter, linter, or `postGenerate` step is configured.
-   */
-  lockfile?: Pick<Lockfile, 'matches' | 'add'>
   /**
    * Directories `output.clean` emptied right before this write. Files under them cannot exist yet, so they
    * are written without reading the previous value back.
@@ -120,23 +114,17 @@ function compareFiles(a: FileNode, b: FileNode): number {
   return a.path.length - b.path.length || Number(isIndexPath(a.path)) - Number(isIndexPath(b.path))
 }
 
-type StoreOptions = Pick<WriteOptions, 'lockfile' | 'signal' | 'cleaned'> & { file: FileNode; source: string }
+type StoreOptions = Pick<WriteOptions, 'signal' | 'cleaned'> & { file: FileNode; source: string }
 
 type StoredFile = { file: GeneratedFile; written: boolean; stored: string | null }
 
 /**
- * Writes `source` to `file.path` unless the file already holds it, either verbatim or, per the
- * lockfile, as what the output passes make of it. `written` is `false` when skipped, and `stored`
- * is what the file held before the write.
+ * Writes `source` to `file.path` unless the file already holds it. `written` is `false` when skipped,
+ * and `stored` is what the file held before the write.
  */
-async function writeChanged({ lockfile, file, source, signal, cleaned }: StoreOptions): Promise<StoredFile> {
+async function writeChanged({ file, source, signal, cleaned }: StoreOptions): Promise<StoredFile> {
   const stored = cleaned?.some((dir) => isPathInside(file.path, dir)) ? null : await readIfExists(file.path)
-  // Every generated file goes into the lockfile, also one this run leaves as it is.
-  lockfile?.add({ key: file.path, source })
-  // Asked for every stored file, so the lockfile knows when every file is already up to date.
-  if (stored !== null && (lockfile?.matches({ key: file.path, source, disk: stored }) || matchesStored({ stored, source }))) {
-    return { file, written: false, stored }
-  }
+  if (stored !== null && matchesStored({ stored, source })) return { file, written: false, stored }
   signal?.throwIfAborted()
   await write(file.path, source, { stored })
   return { file, written: true, stored }
@@ -341,7 +329,7 @@ export class FileManager {
    */
   async write(
     files: Array<FileNode>,
-    { write: writesToDisk, extension, lockfile, signal, hooks, run, config, cleaned, shared }: WriteOptions,
+    { write: writesToDisk, extension, signal, hooks, run, config, cleaned, shared }: WriteOptions,
   ): Promise<Array<GeneratedFile>> {
     if (files.length === 0) return []
 
@@ -371,7 +359,7 @@ export class FileManager {
             if (first !== undefined && first !== digest) mismatched.push(file.path)
           }
           if (roots.length > 0 && !roots.some((root) => isPathInside(file.path, root))) outside.push(file.path)
-          const { file: storedFile, written, stored } = await store({ lockfile, file, source, signal, cleaned })
+          const { file: storedFile, written, stored } = await store({ file, source, signal, cleaned })
           generated[index] = storedFile
           if (!written) unchanged++
           await hooks?.callHook('kubb:file:processed', { file, source, stored })
