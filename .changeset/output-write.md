@@ -1,16 +1,11 @@
 ---
 '@kubb/core': major
 '@kubb/kit': major
-'@kubb/studio': patch
 ---
 
 Replace the `storage` option with `output.write`. Kubb writes the generated files to disk itself.
 
-- Remove `storage` from the config, and `defineStorage`, `fsStorage`, `memoryStorage` and the `Storage` type from `@kubb/core` and `kubb/kit`.
-- Add `output.write`, `true` by default. With `false`, Kubb writes nothing to the project and each file in the result holds its printed source as `text`.
-- Remove `storage` from the build result. Read `files` instead.
-- Move `cacheStorage` and `resolveCacheDir` from `@kubb/core` into `@kubb/studio`.
-- A Studio run without `allowWrite` keeps its output in memory. It no longer writes a copy to a temporary folder.
+- Set `output.write: false` to write nothing. Each file in the result then holds its source as `text`.
 - To upgrade, remove `storage: fsStorage()`, and replace `memoryStorage()` with `output.write: false`. See the [v5 to v6 guide](https://kubb.dev/docs/6.x/migrate/from-v5#storage).
 
 ```diff [plugin.test.ts]
