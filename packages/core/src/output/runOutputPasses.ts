@@ -2,9 +2,8 @@ import { existsSync } from 'node:fs'
 import { styleText } from 'node:util'
 import { detectTool, FORMATTER_PREFERENCE, formatters, isPathInside, LINTER_PREFERENCE, linters, type ToolCommand, tokenize } from '@internals/utils'
 import { Diagnostics } from '../diagnostics.ts'
-import type { Hookable } from '../hookable.ts'
 import { createClosedRun, type Run } from '../run.ts'
-import type { Config, KubbHooks } from '../types.ts'
+import type { Config } from '../types.ts'
 import type { Diagnostic, ProblemDiagnostic } from '../diagnostics.ts'
 import { runCommand } from './runCommand.ts'
 import { getSharedDir } from '../outputPaths.ts'
@@ -15,10 +14,6 @@ export type RunOutputPassesOptions = {
    * Absolute directory the formatter and linter run over, together with `shared.path` when it sits outside it.
    */
   outputPath: string
-  /**
-   * The hooks of the build, for a `processOutput` of your own. The passes themselves report through `run`.
-   */
-  hooks: Hookable<KubbHooks>
   /**
    * Receives the steps, the commands, and the messages of the passes as events.
    */
@@ -113,7 +108,7 @@ async function runPostGenerate({ config, run, signal, report }: PassContext & { 
  *
  * @example
  * ```ts
- * const diagnostics = await runOutputPasses({ config, outputPath: '/repo/src/gen', hooks, run })
+ * const diagnostics = await runOutputPasses({ config, outputPath: '/repo/src/gen', run })
  * ```
  */
 export async function runOutputPasses({ config, outputPath, run = createClosedRun(), signal }: RunOutputPassesOptions): Promise<Array<Diagnostic>> {

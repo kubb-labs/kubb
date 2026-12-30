@@ -4,10 +4,9 @@ import path from 'node:path'
 import process from 'node:process'
 import { afterEach, describe, expect, it } from 'vitest'
 import { createMockedAdapter } from '../mocks.ts'
-import { Hookable } from '../hookable.ts'
 import type { KubbEvent } from '../kubbEvents.ts'
 import { createRun } from '../run.ts'
-import type { Config, KubbHooks } from '../types.ts'
+import type { Config } from '../types.ts'
 import { runOutputPasses, type RunOutputPassesOptions } from './runOutputPasses.ts'
 
 const node = process.execPath
@@ -27,13 +26,11 @@ function makeConfig(output: Partial<Config['output']>): Config {
   }
 }
 
-type PassOptions = Omit<RunOutputPassesOptions, 'hooks'>
-
 /**
  * Runs the passes and returns their diagnostics with what the events of the run said.
  */
-async function runPasses({ run = createRun(), ...options }: PassOptions) {
-  const diagnostics = await runOutputPasses({ ...options, hooks: new Hookable<KubbHooks>(), run })
+async function runPasses({ run = createRun(), ...options }: RunOutputPassesOptions) {
+  const diagnostics = await runOutputPasses({ ...options, run })
   run.close()
 
   return { diagnostics, ...summarize(await Array.fromAsync(run.events)) }

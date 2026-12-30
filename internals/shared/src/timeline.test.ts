@@ -1,7 +1,7 @@
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { type Config, createRun, Hookable, type KubbEventPayloads, type KubbEventType, type KubbHooks, runOutputPasses } from '@kubb/core'
+import { type Config, createRun, type KubbEventPayloads, type KubbEventType, runOutputPasses } from '@kubb/core'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createTimeline } from './timeline.ts'
 
@@ -479,7 +479,7 @@ describe('createTimeline', () => {
       // The repository installs oxfmt, so `auto` finds it from here.
       const config = { root: process.cwd(), output: { path: outputPath, format: 'auto' }, plugins: [] } as unknown as Config
 
-      await runOutputPasses({ config, outputPath, hooks: new Hookable<KubbHooks>(), run })
+      await runOutputPasses({ config, outputPath, run })
       run.close()
       const format = toSteps(await Array.fromAsync(run.events)).find((step) => step.key === 'format')
 

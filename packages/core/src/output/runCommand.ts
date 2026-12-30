@@ -5,9 +5,7 @@ import { nextTurn } from '@internals/utils'
 import { x } from 'tinyexec'
 import type { Output, Result } from 'tinyexec'
 import { host } from '../host.ts'
-import type { Hookable } from '../hookable.ts'
 import { createClosedRun, type Run } from '../run.ts'
-import type { KubbHooks } from '../types.ts'
 
 /**
  * Outcome of one spawned command.
@@ -31,10 +29,6 @@ export type CommandResult =
 export type FinishedCommand = CommandResult & { command: string; name?: string; args: ReadonlyArray<string> }
 
 export type RunCommandOptions = {
-  /**
-   * Accepted for a host that still passes its hooks. No hook announces a command, so read the events of `run`.
-   */
-  hooks?: Hookable<KubbHooks>
   /**
    * Receives the command's `kubb:action:*` events.
    */

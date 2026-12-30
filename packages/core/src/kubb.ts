@@ -540,7 +540,7 @@ export class Kubb {
     processOutput?: GenerateOptions['processOutput']
   }): Promise<Array<Diagnostic>> {
     if (this.config.output.write === false) return reportSkippedPasses({ config: this.config, run: this.#run })
-    return processOutput({ config, outputPath: getOutputDir(this.config), hooks: this.hooks, run: this.#run, signal: this.#signal })
+    return processOutput({ config, outputPath: getOutputDir(this.config), run: this.#run, signal: this.#signal })
   }
 
   // `null` without a lockfile to record the inputs in, or when they cannot be compared.
