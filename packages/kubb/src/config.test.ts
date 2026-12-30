@@ -65,6 +65,15 @@ describe('defineConfig', () => {
       expect(resolved.output).toStrictEqual({ path: './gen', barrel: false, format: false, lint: false })
     }
   })
+
+  // The config loader names these with `KUBB_INVALID_CONFIG`, which it cannot do when `defineConfig` throws on them first.
+  test.each([
+    { shape: 'undefined from a function', config: defineConfig(() => undefined as never), expected: undefined },
+    { shape: 'null', config: defineConfig(null as never), expected: null },
+    { shape: 'an array with null', config: defineConfig([null as never]), expected: [null] },
+  ])('hands $shape to the config loader as it is', async ({ config, expected }) => {
+    expect(await (typeof config === 'function' ? config({}) : config)).toStrictEqual(expected)
+  })
 })
 
 describe('defineConfig types', () => {

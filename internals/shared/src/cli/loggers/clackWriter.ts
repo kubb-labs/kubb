@@ -1,6 +1,30 @@
 import { styleText } from 'node:util'
 import * as clack from '@clack/prompts'
-import type { LoggerWriter } from './types.ts'
+import { exitCode } from '../../constants.ts'
+import type { LoggerWriter, WriterSpinner } from './types.ts'
+
+function createSpinner(): WriterSpinner {
+  const spinner = clack.spinner()
+  // clack ends the process with code 0 on Ctrl+C while a spinner shows, which a script reads as a finished run.
+  const failCanceledRun = (code: number) => {
+    if (code === 0) process.exitCode = exitCode.sigint
+  }
+  const end = (draw: () => void) => {
+    process.off('exit', failCanceledRun)
+    draw()
+  }
+
+  return {
+    start: (text) => {
+      process.off('exit', failCanceledRun).once('exit', failCanceledRun)
+      spinner.start(text)
+    },
+    message: (text) => spinner.message(text),
+    clear: () => end(() => spinner.clear()),
+    stop: (text) => end(() => spinner.stop(text)),
+    error: (text) => end(() => spinner.error(text)),
+  }
+}
 
 /**
  * Draws with clack for local development: a gutter bar per group, animated steps, and a progress
@@ -31,5 +55,5 @@ export const clackWriter: LoggerWriter = {
       contentAlign: 'center',
       titleAlign: 'center',
     }),
-  spinner: () => clack.spinner(),
+  spinner: createSpinner,
 }

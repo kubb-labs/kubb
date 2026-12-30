@@ -1,6 +1,6 @@
 import { hash } from 'node:crypto'
 import { resolve } from 'node:path'
-import { memo } from '@internals/utils'
+import { configProblem, memo } from '@internals/utils'
 import { ast, type InputNode, type SchemaNode } from '@kubb/ast'
 import type { GitInputOptions } from './gitInput.ts'
 import type { Run } from './run.ts'
@@ -62,9 +62,11 @@ function dropUnsharedRefs({ sharedBy, refsBySpec }: { sharedBy: SharedBy; refsBy
   }
 }
 
-// `undefined` when the spec does not parse: the build parses it again and reports why it failed.
+// `undefined` when the config is not valid or its spec does not parse: the build checks both again and reports why it failed.
 async function parseSpec({ config, root, git }: Pick<GroupMember, 'config' | 'root'> & { git?: GitInputOptions }): Promise<InputNode | undefined> {
   try {
+    // Checked before the read, so a file or URL that a removed `security` option refused is never opened.
+    if (configProblem(config)) return undefined
     const parsed = await parseAdapterSource({
       adapter: config.adapter!,
       source: inputToAdapterSource({ input: config.input, root }),

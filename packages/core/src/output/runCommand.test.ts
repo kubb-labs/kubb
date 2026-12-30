@@ -73,6 +73,14 @@ describe('runCommand', () => {
     expect(Date.now() - started).toBeLessThan(2_000)
   })
 
+  it('returns the error and ends the command when Node.js refuses to spawn it', async () => {
+    // Node.js throws for the null byte, as it does for every command under `--permission` without `--allow-child-process`.
+    const { result, events } = await execute({ command: 'kubb\0tool' })
+
+    expect(result).toMatchObject({ success: false, error: { code: 'ERR_INVALID_ARG_VALUE' } })
+    expect(events.at(-1)).toMatchObject({ type: 'kubb:action:done', data: { status: 'failed' } })
+  })
+
   it('returns the abort error within the grace period when the child ignores SIGTERM', async () => {
     const controller = new AbortController()
     const started = Date.now()

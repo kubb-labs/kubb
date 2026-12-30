@@ -130,6 +130,17 @@ describe('detectSharedSchemas', () => {
     expect(schemas).toStrictEqual([[], [], []])
   })
 
+  it('reads no spec of an invalid config, and keeps the files of its shared directory', async () => {
+    const animals = { ...makeConfig([string()]), output: { path: './gen/animals', clean: true } }
+    const fruits = { ...makeConfig([string()]), security: {} }
+
+    const { result, schemas } = await detect([animals, fruits])
+
+    expect(fruits.adapter!.parse).not.toHaveBeenCalled()
+    expect(result.map((entry) => entry?.clean)).toStrictEqual([false, false])
+    expect(schemas).toStrictEqual([[], []])
+  })
+
   it('keeps the schemas whose refs every sharing spec also shares, on random specs', async () => {
     let seed = 11
     const random = (max: number) => {

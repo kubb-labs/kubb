@@ -1,4 +1,4 @@
-import { access } from 'node:fs/promises'
+import { access, stat } from 'node:fs/promises'
 import { describeFetchFailure, getErrorMessage, read, redactUrl, toError } from '@internals/utils'
 import { Diagnostics } from '@kubb/core'
 import { CORE_SCHEMA, constructFromEvents, parseEvents } from 'js-yaml'
@@ -165,7 +165,7 @@ export function parseYaml(
 }
 
 /**
- * Throws a coded `KUBB_INPUT_NOT_FOUND` diagnostic when a local input path does not exist.
+ * Throws a coded `KUBB_INPUT_NOT_FOUND` diagnostic when a local input path does not exist or is a folder.
  * URLs are skipped: a remote input reports `KUBB_INPUT_REQUEST_FAILED` or `KUBB_INPUT_UNREACHABLE`
  * from the request itself. A malformed but readable file is left for `parseDocument` to surface
  * its parse error instead.
@@ -188,6 +188,15 @@ export async function assertInputExists(input: string): Promise<void> {
       help: 'Check that the path exists and is readable, then set it as `input` or pass it as `kubb generate PATH`.',
       location: { kind: 'config' },
       cause,
+    })
+  }
+  if ((await stat(input)).isDirectory()) {
+    throw new Diagnostics.Error({
+      code: Diagnostics.code.inputNotFound,
+      severity: 'error',
+      message: `The \`input\` is a folder, not a file: ${input}`,
+      help: 'Point `input` at the spec inside the folder, such as `./openapi.yaml`.',
+      location: { kind: 'config' },
     })
   }
 }

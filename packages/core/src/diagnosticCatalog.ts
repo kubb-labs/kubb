@@ -24,14 +24,15 @@ const diagnosticCatalog = {
   inputRequestFailed: {
     code: 'KUBB_INPUT_REQUEST_FAILED',
     title: 'Input request failed',
-    cause: 'A URL set as `input` (or reached through a `$ref`) answered with a 4xx or 5xx status instead of the document.',
-    fix: 'Open the URL to see what the server returns. A 401 or 403 needs credentials Kubb does not send, so download the document and point `input` at the local file. A 404 means the path is wrong, and a 5xx means the server itself failed.',
+    cause:
+      'A request got an error status, an answer Kubb cannot use, or no answer in time. It was for a URL set as `input`, the extension registry, or Kubb Studio.',
+    fix: 'For a URL set as `input`, open it to see what the server returns. A 401 or 403 needs credentials Kubb does not send, so download the document and point `input` at the local file. A 404 means the path is wrong, and a 5xx means the server itself failed.',
   },
   inputUnreachable: {
     code: 'KUBB_INPUT_UNREACHABLE',
     title: 'Input unreachable',
     cause:
-      'A URL set as `input` (or reached through a `$ref`) never answered, so the request failed before a status came back. A refused connection, an unknown host, an expired certificate, and a timeout all land here.',
+      'A URL set as `input`, or the extension registry, never answered, so the request failed before a status came back. A refused connection, an unknown host, an expired certificate, and a timeout all land here.',
     fix: 'Check that the host is running and reachable from this machine. For a local server, start it and confirm the port matches the one in `input`.',
   },
   gitInputFailed: {
@@ -99,8 +100,8 @@ const diagnosticCatalog = {
   missingDependency: {
     code: 'KUBB_MISSING_DEPENDENCY',
     title: 'Missing dependency',
-    cause: 'A plugin lists another plugin in its `dependencies` record without `optional: true`, and the config does not include it.',
-    fix: 'Add the missing plugin to the `plugins` array in kubb.config.ts.',
+    cause: 'A package the command needs is not installed, or the config does not include a plugin that another plugin needs.',
+    fix: 'Install the package the message names, or add the missing plugin to the `plugins` array in kubb.config.ts.',
   },
   incompatibleDependency: {
     code: 'KUBB_INCOMPATIBLE_DEPENDENCY',
@@ -167,7 +168,7 @@ const diagnosticCatalog = {
   deprecated: {
     code: 'KUBB_DEPRECATED',
     title: 'Deprecated',
-    cause: 'A referenced schema is marked `deprecated`.',
+    cause: 'The spec marks a schema or property as `deprecated`.',
     fix: 'Move off the deprecated schema. To hide the message, add `KUBB_DEPRECATED` to `diagnostics.ignore` in kubb.config.ts.',
   },
   adapterRequired: {
@@ -199,7 +200,7 @@ const diagnosticCatalog = {
     code: 'KUBB_INVALID_CONFIG',
     title: 'Invalid config',
     cause:
-      'The config file does not export a config object or a non-empty array of them, the config has no `output.path`, or `output.format` or `output.lint` names a tool Kubb does not know, such as a typo in a JavaScript config.',
+      'The config file does not export a config object or a non-empty array of them, the config has no `output.path`, `output.format` or `output.lint` names a tool Kubb does not know, or the config sets an option that Kubb 6 removed, such as `security`.',
     fix: "Export `defineConfig({ ... })`, or a function that returns one. Set `output.path` to the folder to generate into, and set `output.format` and `output.lint` to `'auto'`, `false`, or a tool the message lists.",
   },
   invalidTree: {
@@ -274,8 +275,8 @@ const diagnosticCatalog = {
   configFailed: {
     code: 'KUBB_CONFIG_FAILED',
     title: 'Config failed to load',
-    cause: 'The config file threw while it was loaded, or exports no configuration.',
-    fix: 'Fix the error the config file throws, shown under `caused by:`, and check that it exports a config or a list of configs.',
+    cause: 'The config file threw while it was loaded, or the path passed with `--config` does not exist.',
+    fix: 'Fix the error the config file throws, shown under `caused by:`, or correct the `--config` path.',
   },
   configEditFailed: {
     code: 'KUBB_CONFIG_EDIT_FAILED',
@@ -299,14 +300,14 @@ const diagnosticCatalog = {
   registryFailed: {
     code: 'KUBB_REGISTRY_FAILED',
     title: 'Registry failed',
-    cause: 'The extension registry answered with no usable list of extensions.',
+    cause: '`kubb add` without an id found no extensions in the registry.',
     fix: 'Try again later, and check that https://kubb.dev/registry/index.json opens on your network.',
   },
   moduleNotFound: {
     code: 'KUBB_MODULE_NOT_FOUND',
     title: 'Module not found',
-    cause: 'A package that Kubb or an extension loads at run time is not installed, or is installed in a version that does not work.',
-    fix: 'Install the package the message names in the project, then run Kubb again. The `caused by:` line shows the load error.',
+    cause: 'Kubb Studio changes the options of an adapter whose package is not installed in the project.',
+    fix: 'Install the package the message names in the project, or change the adapter options in the config file.',
   },
   renderFailed: {
     code: 'KUBB_RENDER_FAILED',

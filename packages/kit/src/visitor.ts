@@ -313,7 +313,8 @@ export function createVisitor({ record, macros, printer }: { record: PluginRecor
       const ofKind = (kind: TemplateKind) => templates.filter((template) => template.kind === kind)
 
       const state: VisitState = {
-        context: { ...ctx, resolver },
+        // The walk only runs with an adapter.
+        context: { ...ctx, adapter: ctx.adapter!, resolver },
         macros,
         templates: { Schema: ofKind('Schema'), Operation: ofKind('Operation'), Operations: ofKind('Operations') },
         schemas: new Map(),

@@ -1,4 +1,4 @@
-import { configProblem, INVALID_CONFIG_HELP } from '@internals/utils'
+import { configProblem } from '@internals/utils'
 import type { ast } from '@kubb/ast'
 import { type Config, Diagnostics } from '@kubb/core'
 import { createTreeChecker } from './treeChecker.ts'
@@ -6,7 +6,8 @@ import { createTreeChecker } from './treeChecker.ts'
 const MAX_LISTED_PROBLEMS = 20
 
 /**
- * Throws `KUBB_INVALID_CONFIG` for a config without `output.path`, or with an unknown `output.format` or `output.lint` tool.
+ * Throws `KUBB_INVALID_CONFIG` for a config without `output.path`, with an unknown `output.format` or `output.lint` tool, or with an
+ * option that Kubb 6 removed, such as `parsers`.
  *
  * @example
  * ```ts
@@ -14,16 +15,10 @@ const MAX_LISTED_PROBLEMS = 20
  * ```
  */
 export function assertValidConfig(config: Pick<Config, 'output'>): void {
-  const problem = configProblem(config.output)
+  const problem = configProblem(config)
   if (!problem) return
 
-  throw new Diagnostics.Error({
-    code: Diagnostics.code.invalidConfig,
-    severity: 'error',
-    message: problem,
-    help: INVALID_CONFIG_HELP,
-    location: { kind: 'config' },
-  })
+  throw new Diagnostics.Error({ code: Diagnostics.code.invalidConfig, severity: 'error', ...problem, location: { kind: 'config' } })
 }
 
 /**

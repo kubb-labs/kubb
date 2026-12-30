@@ -208,23 +208,12 @@ function collectFileChildren(element: unknown): FileChildren {
   return { sources, exports, imports }
 }
 
-function createFileNode(props: JSX.IntrinsicElements['kubb-file']): ast.FileNode {
-  const { sources, exports, imports } = collectFileChildren(props.children)
-  // Not `ast.factory.createFile`: it prunes imports, which must wait until `FileManager` merged same-path fragments.
-  const file: ast.UserFileNode = {
-    baseName: props.baseName,
-    path: props.path,
-    meta: props.meta || {},
-    footer: props.footer,
-    banner: props.banner,
-    copy: props.copy,
-    inline: props.inline,
-    sources,
-    exports,
-    imports,
+function createFileNode({ baseName, path, meta, footer, banner, copy, inline, children }: JSX.IntrinsicElements['kubb-file']): ast.FileNode {
+  return {
+    ...ast.factory.createFile({ baseName, path, meta: meta ?? {}, footer, banner, copy, inline }),
+    // Not passed to `createFile`: it prunes imports, which must wait until `FileManager` merged same-path fragments.
+    ...collectFileChildren(children),
   }
-
-  return file as unknown as ast.FileNode
 }
 
 /**

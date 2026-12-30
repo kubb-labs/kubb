@@ -90,8 +90,7 @@ export function toStudioName({
  * {@link isAllowedPlugin} or derive the package from a disk instance first, so an arbitrary module
  * never reaches `import()`.
  *
- * Packages must be pre-installed in the Docker image at build time via the `KUBB_PACKAGES`
- * build ARG, no runtime installation is possible in the distroless container.
+ * It installs nothing. The runner image ships its packages, and Studio adds others with `kubb add`.
  *
  * Resolution order: the manifest's `export`, else the camelCase named export the package name
  * implies (e.g. `pluginTs`), then the default export.

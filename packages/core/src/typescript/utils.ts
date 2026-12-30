@@ -233,8 +233,10 @@ function printArrowFunction(node: ast.ArrowFunctionNode): string {
 
   const body = printNodes({ nodes, separator: '\n' })
   const arrowBody = singleLine ? ` => ${body}` : body ? ` => {\n${indent({ text: body })}\n}` : ' => {}'
-  const prefix = `${canExport ? 'export ' : ''}${isDefault ? 'default ' : ''}`
-  const declaration = `${prefix}const ${name} = ${isAsync ? 'async ' : ''}${signature({ async: isAsync, generics, params, returnType })}${arrowBody}`
+  // `export default` cannot take a `const`, so a default export names the constant on its own line.
+  const prefix = canExport && !isDefault ? 'export ' : ''
+  const suffix = canExport && isDefault ? `\nexport default ${name}` : ''
+  const declaration = `${prefix}const ${name} = ${isAsync ? 'async ' : ''}${signature({ async: isAsync, generics, params, returnType })}${arrowBody}${suffix}`
 
   return withJSDoc({ jsDoc: JSDoc, declaration })
 }

@@ -1,15 +1,5 @@
 import { resolve } from 'node:path'
-import {
-  configProblem,
-  getElapsedMs,
-  getInputPath,
-  INVALID_CONFIG_HELP,
-  isPathInside,
-  nextTurn,
-  positionInSpec,
-  read,
-  relativeStoragePath,
-} from '@internals/utils'
+import { configProblem, getElapsedMs, getInputPath, isPathInside, nextTurn, positionInSpec, read, relativeStoragePath } from '@internals/utils'
 import type { InputNode } from '@kubb/ast'
 import type { Adapter } from './adapter.ts'
 import { host } from './host.ts'
@@ -43,18 +33,8 @@ function resolveConfig(userConfig: UserConfig): Config {
 
 // The first problem that stops `config` from building.
 function findConfigError(config: Config): DiagnosticError | undefined {
-  const problem = configProblem(config.output)
-  return problem ? invalidConfigError(problem) : undefined
-}
-
-function invalidConfigError(message: string): DiagnosticError {
-  return new Diagnostics.Error({
-    code: Diagnostics.code.invalidConfig,
-    severity: 'error',
-    message,
-    help: INVALID_CONFIG_HELP,
-    location: { kind: 'config' },
-  })
+  const problem = configProblem(config)
+  return problem && new Diagnostics.Error({ code: Diagnostics.code.invalidConfig, severity: 'error', ...problem, location: { kind: 'config' } })
 }
 
 // Throws `KUBB_CLEAN_ROOT` when a directory `output.clean` empties is the project root or a parent of it.
