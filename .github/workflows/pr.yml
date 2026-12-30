@@ -148,14 +148,11 @@ jobs:
           path: plugins
           persist-credentials: false
 
-      # The first two `sed` commands come from the plugins' `release-v6` job. The last one turns on the overrides, which
-      # link to `../kubb`, so the plugins move next to this repository.
+      # The `sed` command turns on the overrides, which link to `../kubb`, so the plugins move next to this repository.
       - name: Link the plugins to this build
         run: |
           mv plugins ../plugins
           cd ../plugins
-          sed -Ei "s/^(  ('@kubb\/[a-z-]+'|kubb): ).*/\1^6.0.0-beta.0/" pnpm-workspace.yaml
-          sed -Ei 's/^(    "kubb": )"[^"]+"/\1"^6.0.0-beta.0"/' packages/*/kubb-extension.json
           sed -Ei 's/^#(overrides:|  .+: link:)/\1/' pnpm-workspace.yaml
           grep -q '^overrides:' pnpm-workspace.yaml
           pnpm install --no-frozen-lockfile

@@ -57,29 +57,29 @@ Update to the latest v5 and run `kubb generate`. Fix every [`KUBB_DEPRECATED`](/
 
 ## Update the packages {#update-the-packages}
 
-Install the beta of `kubb` and of each plugin:
+Install the beta of `kubb` and the latest version of each plugin:
 
 ::code-group{sync="package-manager"}
 
 ```shell [pnpm]
-pnpm add -D kubb@beta @kubb/adapter-oas@beta @kubb/plugin-ts@beta
+pnpm add -D kubb@beta @kubb/adapter-oas@beta @kubb/plugin-ts@latest
 ```
 
 ```shell [npm]
-npm install --save-dev kubb@beta @kubb/adapter-oas@beta @kubb/plugin-ts@beta
+npm install --save-dev kubb@beta @kubb/adapter-oas@beta @kubb/plugin-ts@latest
 ```
 
 ```shell [yarn]
-yarn add -D kubb@beta @kubb/adapter-oas@beta @kubb/plugin-ts@beta
+yarn add -D kubb@beta @kubb/adapter-oas@beta @kubb/plugin-ts@latest
 ```
 
 ```shell [bun]
-bun add -d kubb@beta @kubb/adapter-oas@beta @kubb/plugin-ts@beta
+bun add -d kubb@beta @kubb/adapter-oas@beta @kubb/plugin-ts@latest
 ```
 
 ::
 
-List every other Kubb package you use with `@beta` too, such as `@kubb/plugin-zod` and `unplugin-kubb`. The `latest` plugins support only v5. A community plugin must support v6: check its page in the [extension registry](/extensions).
+The same release of an official plugin runs on v5 and v6, so update every plugin you use to `@latest`, such as `@kubb/plugin-zod`. Install the other Kubb packages with `@beta`, such as `unplugin-kubb`. With Yarn Plug'n'Play, add `@kubb/ast@beta`, `@kubb/kit@beta`, and `@kubb/renderer-jsx@beta` too, since the plugins list them as peers. A community plugin must support v6: check its page in the [extension registry](/extensions).
 
 ## Verify the upgrade {#verify-the-upgrade}
 
