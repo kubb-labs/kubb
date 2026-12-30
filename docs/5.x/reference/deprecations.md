@@ -68,6 +68,8 @@ Kubb 5.45.3 has the v6 way next to each of these, so a config, a script, or a pl
 | `kubb generate --check`                                        | `kubb generate`, then [a git diff](/docs/6.x/migrate/from-v5#lockfile)                       |
 | `kubb generate --force` and `--no-lockfile`                    | Keep them in v5. In v6, `kubb generate`                                                      |
 | `generate({ force, lockfile })`                                | Keep them in v5, unless `output.write` is `false`. In v6, `generate()`                       |
+| `provides` and `requires` in `kubb-extension.json`             | [`dependencies` or `optionalDependencies`](/docs/5.x/reference/kit/manifest#requires)        |
+| `media` in `kubb-extension.json`                               | Nothing. Kubb and Studio never showed it.                                                    |
 
 ```diff [build.ts]
 - import { memoryStorage } from 'kubb/kit'
