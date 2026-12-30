@@ -24,8 +24,9 @@ const diagnosticCatalog = {
   inputRequestFailed: {
     code: 'KUBB_INPUT_REQUEST_FAILED',
     title: 'Input request failed',
-    cause: 'A URL set as `input` (or reached through a `$ref`) answered with a 4xx or 5xx status instead of the document.',
-    fix: 'Open the URL to see what the server returns. A 401 or 403 needs credentials Kubb does not send, so download the document and point `input` at the local file. A 404 means the path is wrong, and a 5xx means the server itself failed.',
+    cause:
+      'A server answered with an error status, or with something Kubb cannot use. The request was for a URL set as `input`, the extension registry, or Kubb Studio.',
+    fix: 'For a URL set as `input`, open it to see what the server returns. A 401 or 403 needs credentials Kubb does not send, so download the document and point `input` at the local file. A 404 means the path is wrong, and a 5xx means the server itself failed.',
   },
   inputUnreachable: {
     code: 'KUBB_INPUT_UNREACHABLE',
