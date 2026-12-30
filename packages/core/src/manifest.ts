@@ -20,6 +20,10 @@ export type ExtensionManifestOption = {
   type: 'select' | 'boolean' | 'text' | 'number' | 'list'
   /** The extension's runtime default, shown when the option is unset. */
   default?: JSONValue
+  /** For `text`, `number`, and `list`: an example shown while the field is empty, such as `https://api.example.com`. */
+  placeholder?: string
+  /** For `text`: the value can span several lines, such as a file banner. */
+  multiline?: boolean
   /** For `select`. A choice with value `null` leaves the option unset. */
   choices?: Array<{ label?: string; value: JSONValue }>
   /** For `boolean`: the value written for `true`, `true` when unset. */

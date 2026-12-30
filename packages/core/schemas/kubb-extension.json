@@ -293,6 +293,14 @@
             }
           ]
         },
+        "placeholder": {
+          "description": "Text, number, and list only. Example shown while the field is empty, e.g. 'https://api.example.com'. Defaults to the label.",
+          "type": "string"
+        },
+        "multiline": {
+          "description": "Text only. The value can span several lines, e.g. a file banner.",
+          "type": "boolean"
+        },
         "choices": {
           "description": "Select only. A choice with value null means 'leave unset'.",
           "type": "array",

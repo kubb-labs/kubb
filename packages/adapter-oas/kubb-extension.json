@@ -133,14 +133,16 @@
       "path": ["contentType"],
       "label": "Content Type",
       "description": "Media type to keep for request bodies and responses. Leave empty to keep every media type an operation declares.",
-      "type": "text"
+      "type": "text",
+      "placeholder": "application/json"
     },
     {
       "key": "serverIndex",
       "path": ["server", "index"],
       "label": "Server Index",
       "description": "Index in the spec's servers array that resolves the base URL. Leave empty for no base URL.",
-      "type": "number"
+      "type": "number",
+      "placeholder": "0"
     },
     {
       "key": "discriminator",
