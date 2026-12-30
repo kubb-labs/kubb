@@ -102,6 +102,7 @@ What `Kubb.generate` returns also has `events`, [what happens while it builds](/
 | `Diagnostics.isProblem`, `isPerformance`, `isUpdate` | Narrow to the `problem` kind, the `performance` kind with a per-plugin `duration` in milliseconds, or the `update` kind for a newer Kubb version. |
 | `Diagnostics.count`                                  | Counts errors, warnings, and infos.                                                                                                               |
 | `Diagnostics.explain`, `docsUrl`                     | Return a code's `title`, `cause`, and `fix` (`undefined` for a code that is not registered), or its kubb.dev URL.                                 |
+| `Diagnostics.register`                               | Adds your own codes to `Diagnostics.code`, each with a `code`, `title`, `cause`, and `fix`. Type them in `Kubb.DiagnosticRegistry`.               |
 
 Throw a `Diagnostics.Error` instead of an `Error` to give a stable code, severity, and location:
 
