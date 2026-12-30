@@ -227,7 +227,7 @@ describe('the handshake', () => {
     await mkdir(barrelDir, { recursive: true })
     await writeFile(join(barrelDir, 'package.json'), JSON.stringify({ name: '@kubb/plugin-barrel', version: '9.9.9' }))
     await writeFile(join(barrelDir, 'kubb-extension.json'), JSON.stringify(barrelManifest))
-    const plugin = defineExtension({ kind: 'plugin', meta: { name: 'plugin-x' }, hooks: {} })()
+    const plugin = defineExtension({ kind: 'plugin', meta: { name: 'plugin-x' } })()
     const { runner } = await connectStudio({ root: projectRoot, loadConfigs: async () => [{ ...projectConfig({ projectRoot }), plugins: [plugin] }] })
 
     const { config } = await runner.connect(info)

@@ -67,6 +67,23 @@ describe('setup of a plugin', () => {
     expect(driver.fileManager.files.map((file) => file.path)).toStrictEqual(['gen/client.ts'])
   })
 
+  it('accepts a plugin with only finalize, and adds the files it returns', async () => {
+    const plugin = defineExtension({
+      kind: 'plugin',
+      meta,
+      setup: () => ({
+        finalize: (files, ctx) => [
+          { baseName: 'index.ts', path: `${ctx.root}/index.ts`, sources: [], imports: [], exports: [], meta: { count: files.length } },
+        ],
+      }),
+    })()
+
+    const { driver, problems } = await build(plugin)
+
+    expect(problems).toStrictEqual([])
+    expect(driver.fileManager.files).toMatchObject([{ baseName: 'index.ts', meta: { count: 0 } }])
+  })
+
   it('names every mistake in the returned object', async () => {
     const returned = {
       options: 'strict',
@@ -90,7 +107,7 @@ describe('setup of a plugin', () => {
 
   it.each([
     [{ templates: [template], output: { path: 'example' }, resolvr: {} }, '`output`, `resolvr` is not a part'],
-    [{ resolver: {}, files: [] }, 'it has no `options` or `templates`'],
+    [{ resolver: {}, files: [] }, 'it has no `options`, `templates` or `finalize`'],
     [{ label: 'on' }, '`label` is not a part'],
     ['strict', 'it is not an object'],
   ])('fails when setup returns something other than parts, for %j', async (returned, reason) => {

@@ -2,17 +2,17 @@ import { styleText } from 'node:util'
 import type { SummaryRenderer } from '@kubb/core'
 import type { LogStatus } from '../types.ts'
 import { getInputPath } from '@internals/shared'
+import type { CommandOutput } from './commandOutput.ts'
 import type { LoggerContext } from './context.ts'
 import type { Printer } from './printer.ts'
-import type { LooseMessages } from './looseMessages.ts'
 import type { TimelineView } from './timelineView.ts'
 import type { Spinner } from './spinner.ts'
 
-export type GenerationOptions = { ctx: LoggerContext; spinner: Spinner; timelineView: TimelineView; looseMessages: LooseMessages; printer: Printer }
+export type GenerationOptions = { ctx: LoggerContext; spinner: Spinner; timelineView: TimelineView; commandOutput: CommandOutput; printer: Printer }
 
 /**
  * One config's run: the group it opens, the state every feature resets at its start, and the
- * closing line, which the lifecycle end draws too for a run that threw before its summary.
+ * closing line, which `close` draws too for a run that threw before its summary.
  */
 class Generation {
   readonly #options: GenerationOptions
@@ -24,17 +24,10 @@ class Generation {
   constructor(options: GenerationOptions) {
     this.#options = options
     const { ctx, spinner, printer } = options
-    const { writer, silent, text, hooks, onRun } = ctx
-
-    hooks.hook('kubb:lifecycle:start', () => {
-      this.#reset()
-    })
+    const { writer, silent, text, onRun } = ctx
 
     onRun('kubb:generation:start', async ({ config }) => {
-      // A config that threw before its end has no summary, so the problems it held print before its group closes.
-      await this.#flushUnfinished()
-      this.#closeGroup('failed')
-      this.#reset()
+      await this.close()
       this.#name = config.name ?? ''
 
       this.#inMemory = config.output.write === false
@@ -64,12 +57,16 @@ class Generation {
       }
       await printer.flush()
     })
+  }
 
-    hooks.hook('kubb:lifecycle:end', async () => {
-      await this.#flushUnfinished()
-      this.#closeGroup('failed')
-      this.#reset()
-    })
+  /**
+   * Ends what is still open. A config that threw before its end has no summary, so the problems it held print before
+   * its group closes.
+   */
+  async close(): Promise<void> {
+    await this.#flushUnfinished()
+    this.#closeGroup('failed')
+    this.#reset()
   }
 
   // Prints what a config held when it ended without a summary. Plain output leads with the verdict, so its problems go
@@ -86,22 +83,22 @@ class Generation {
 
   // What the plain summary leaves out, after its verdict: the warnings, then a failed command's own output.
   #writeNotes(): void {
-    const { ctx, printer, looseMessages } = this.#options
+    const { ctx, printer, commandOutput } = this.#options
     printer.flushNotes()
-    const output = looseMessages.takeFailedOutput()
+    const output = commandOutput.takeFailedOutput()
     if (output.length) ctx.writer.raw(output)
   }
 
   #reset(): void {
-    const { spinner, timelineView, looseMessages, printer } = this.#options
+    const { spinner, timelineView, commandOutput, printer } = this.#options
     spinner.reset()
     timelineView.reset()
-    looseMessages.reset()
+    commandOutput.reset()
     printer.reset()
   }
 
-  // A run that throws before `kubb:generation:end` never reaches the summary, so the lifecycle
-  // end calls this too rather than leave a group without its closing line.
+  // A run that throws before `kubb:generation:end` never reaches the summary, so `close` calls this too rather than
+  // leave a group without its closing line.
   #closeGroup(status: LogStatus): void {
     const { ctx, spinner, printer } = this.#options
     if (!ctx.groupOpen) {

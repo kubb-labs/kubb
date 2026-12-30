@@ -190,9 +190,8 @@ async function watch({
   const watched = watchPaths.map((watchPath) => path.relative(process.cwd(), watchPath)).join(', ')
   const label = styleText('yellow', `Watching ${watched}`)
   let first = true
-  // Don't removeAll() between builds, that would also drop logger and lifecycle
-  // listeners. Each run already removes its plugin listeners when it ends, so
-  // re-running generate() on the same hooks emitter is safe.
+  // Don't removeAll() between builds, that would drop the logger and lifecycle listeners.
+  // A run adds no listeners of its own, so re-running generate() on the same hooks emitter is safe.
   let tracked = false
   const build = async () => {
     const hrStart = process.hrtime()
@@ -462,9 +461,7 @@ export async function run({
     return
   }
 
-  installSummary({ hooks, logLevel, dryRun, outputCheck, lockfile })
-
-  await hooks.callHook('kubb:lifecycle:start', { version })
+  const summary = installSummary({ hooks, logLevel, dryRun, outputCheck, lockfile })
 
   if (!quiet) logOutro(`${pluralize(configs.length, 'config')} ready`)
 
@@ -478,7 +475,7 @@ export async function run({
     updateCheck.abort()
     await checkForUpdate({ hooks, latestVersion: await withTimeout({ promise: latestVersion, ms: UPDATE_WAIT_MS }) })
 
-    await hooks.callHook('kubb:lifecycle:end')
+    await summary.close()
     ended = true
     reportOutcome({ succeeded, failureExitCode, outputCheck })
 

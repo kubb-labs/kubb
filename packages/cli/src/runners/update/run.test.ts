@@ -4,7 +4,6 @@ import * as clack from '@clack/prompts'
 import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
 import { createProject, registryEntry, registryIndex, stubFetch } from '../../__tests__/registryFixture.ts'
 import { PackageManager } from '../../packageManager/packageManager.ts'
-import { withCommandRun } from '../../ui/commandRun.ts'
 import { run } from './run.ts'
 
 vi.mock('../../packageManager/packageManager.ts', async (importOriginal) => {
@@ -183,6 +182,7 @@ describe('kubb update', () => {
     await run({ ids: ['acme/plugin-missing'], dryRun: false, yes: true })
 
     expect(output.join('\n')).toContain('acme/plugin-missing is not installed, or not in the registry.')
+    expect(output.join('\n')).toContain('! No installed extensions to update')
     expect(install).not.toHaveBeenCalled()
     expect(process.exitCode).toBe(1)
   })
@@ -196,15 +196,5 @@ describe('kubb update', () => {
     expect(output.join('\n')).toContain('Some extensions not updated')
     expect(install).not.toHaveBeenCalled()
     expect(process.exitCode).toBe(1)
-  })
-
-  it('ends the run with a warning when a named extension is not updated', async () => {
-    const commandRun = await withCommandRun({ command: 'update' }, async (current) => {
-      await run({ ids: ['acme/plugin-missing'], dryRun: false, yes: true })
-
-      return current
-    })
-
-    expect(commandRun.events.at(-1)?.data).toMatchObject({ status: 'warning', label: 'No installed extensions to update' })
   })
 })

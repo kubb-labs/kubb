@@ -25,6 +25,17 @@ export type PrinterState = {
   spec: { path: string; adapter: Adapter; source: Promise<string | undefined> } | undefined
 }
 
+/**
+ * Turns an error without a diagnostic code into a `KUBB_UNKNOWN` diagnostic, so the output alone says what broke and
+ * where. The name tells a `TypeError` from a plain `Error`.
+ */
+function toUnknownProblem(error: Error): ProblemDiagnostic {
+  const message = error.name === 'Error' || Diagnostics.isError(error) ? error.message : `${error.name}: ${error.message}`
+  const help = Diagnostics.isError(error) ? error.diagnostic.help : undefined
+
+  return { code: Diagnostics.code.unknown, severity: 'error', message, help, cause: error }
+}
+
 /** Warnings, errors and diagnostics: printed as they come, or held until the build ends, by plugin for a person and in the summary for plain output. */
 export class Printer {
   readonly state: PrinterState = { holding: false, problems: [], notes: [], diagnostics: [], spec: undefined }
@@ -59,11 +70,8 @@ export class Printer {
 
     // Unguarded: a failure stays visible even at silent.
     hooks.hook('kubb:error', ({ error }) => {
-      // Rendered as a `KUBB_UNKNOWN` diagnostic, so the output alone says what broke and where. The
-      // name tells a `TypeError` from a plain `Error`.
-      const message = error.name === 'Error' || Diagnostics.isError(error) ? error.message : `${error.name}: ${error.message}`
-      const help = Diagnostics.isError(error) ? error.diagnostic.help : undefined
-      const problem: ProblemDiagnostic = { code: Diagnostics.code.unknown, severity: 'error', message, help, cause: error }
+      const problem = toUnknownProblem(error)
+      const { message } = problem
       // The plain summary lists the build's errors with the result. A person sees an error as soon as it happens.
       if (!human && state.holding) {
         state.problems.push(problem)
@@ -187,7 +195,7 @@ export class Printer {
   }
 
   /**
-   * Prints the held problems the plain summary leaves out, such as an error a plugin emitted on `ctx.hooks`, and prints
+   * Prints the held problems the plain summary leaves out, such as an error emitted with `kubb:error`, and prints
    * the next ones as they come. A problem is listed when it, or the error it was thrown as, is in the config's diagnostics.
    */
   release(): void {

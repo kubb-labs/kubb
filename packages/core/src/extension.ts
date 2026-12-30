@@ -252,11 +252,11 @@ export function resolveOptions<TOptions extends object, TResolvedOptions extends
  */
 export function defineExtension<TFactory extends PluginType = PluginType>(definition: { kind: 'plugin' } & PluginDefinition<TFactory>): PluginFactory<TFactory>
 export function defineExtension(definition: { kind: 'plugin' } & PluginDefinition) {
-  const { meta, dependencies, enforce, hooks = {}, setup } = definition
+  const { meta, dependencies, setup } = definition
   // Keeps the raw options: Studio and config merging read them back.
   return createExtensionFactory({
     kind: 'plugin',
     meta,
-    build: (options: object): Plugin => ({ name: meta.name, meta, options, dependencies, enforce, hooks, setup }),
+    build: (options: object): Plugin => ({ name: meta.name, meta, options, dependencies, setup }),
   })
 }

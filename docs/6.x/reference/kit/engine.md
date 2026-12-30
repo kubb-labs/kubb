@@ -55,7 +55,7 @@ if (!result.success) {
 
 | Member              | Type                                    | Description                                                                                             |
 | ------------------- | --------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| `.generate()`       | `(options?) => Promise<GenerateResult>` | Runs the `kubb:generation:*` and `kubb:setup:*` hooks, the build, and the output passes.                |
+| `.generate()`       | `(options?) => Promise<GenerateResult>` | Runs the `kubb:generation:*` hooks, the build, and the output passes.                |
 | `.hooks`, `.config` | `Hookable<KubbHooks>`, `Config`         | Read-only. The hook emitter (call `.hook(name, handler)` before `.generate()`) and the resolved config. |
 
 `.generate()` options:

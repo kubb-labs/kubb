@@ -9,11 +9,11 @@ import { defineResolver, Resolver } from './resolver/resolver.ts'
 import type { PluginParts } from './setup.ts'
 import type { Template, TemplateContext } from './types.ts'
 
-type TestPlugin = { hooks?: Plugin['hooks']; name: string; meta?: ExtensionMeta; options?: object; parts?: Partial<PluginParts> }
+type TestPlugin = { name: string; meta?: ExtensionMeta; options?: object; parts?: Partial<PluginParts> }
 
 // Runs each plain test plugin through kit's `defineExtension`, so it gets kit's visitor.
-function kit({ name, meta = { name }, hooks, options = {}, parts }: TestPlugin): Plugin {
-  return defineExtension({ kind: 'plugin', meta, hooks, setup: (userOptions) => ({ ...parts, options: userOptions }) })(options)
+function kit({ name, meta = { name }, options = {}, parts }: TestPlugin): Plugin {
+  return defineExtension({ kind: 'plugin', meta, setup: (userOptions) => ({ ...parts, options: userOptions }) })(options)
 }
 
 function makeConfig({ plugins = [], ...overrides }: Partial<Omit<Config, 'plugins'>> & { plugins?: Array<TestPlugin> } = {}): Config {
@@ -270,21 +270,6 @@ describe('Driver template dispatch', () => {
       'pluginB/schema-Pet.ts',
       'pluginB/schema-Store.ts',
     ])
-  })
-
-  it('emits the public generate hooks to external listeners, once per plugin-node pair', async () => {
-    const onSchema = vi.fn()
-    const onOperation = vi.fn()
-    const onOperations = vi.fn()
-    hooks.hook('kubb:generate:schema', onSchema)
-    hooks.hook('kubb:generate:operation', onOperation)
-    hooks.hook('kubb:generate:operations', onOperations)
-
-    await driver.run()
-
-    expect(onSchema).toHaveBeenCalledTimes(4)
-    expect(onOperation).toHaveBeenCalledTimes(4)
-    expect(onOperations).toHaveBeenCalledTimes(2)
   })
 
   it('runs added macros in order, isolated per plugin, before the templates see a node', async () => {

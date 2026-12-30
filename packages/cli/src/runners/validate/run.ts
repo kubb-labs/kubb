@@ -1,7 +1,7 @@
 import process from 'node:process'
 import { resolve } from 'node:path'
 import { styleText } from 'node:util'
-import { createEventSerializer, findConfigFile } from '@internals/shared'
+import { findConfigFile } from '@internals/shared'
 import { formatMs, getElapsedMs, redactUrl, redactUrls, toError } from '@internals/utils'
 import { type Config, checkoutGitInput, type Diagnostic, type DiagnosticPosition, Diagnostics, type ProblemDiagnostic, getInputKind } from '@kubb/core'
 import { locateDiagnostics } from '../../loggers/specFrame.ts'
@@ -9,7 +9,6 @@ import { isRichOutput } from '../../utils/env.ts'
 import { trackRun } from '../../telemetry.ts'
 import { loadConfigs } from '../../config.ts'
 import { pluralize } from '../../ui/text.ts'
-import { emitRunEvent, emitRunResult } from '../../ui/commandRun.ts'
 import { logCommandSummary } from '../../ui/summary.ts'
 import { exitCodeOf } from '../../utils/exitCode.ts'
 
@@ -59,7 +58,6 @@ function warnSkippedConfig(error: unknown): void {
     message: `${reason}. Validating with ${FALLBACK_ADAPTER}, without the config's adapter.`,
     help: 'Fix the config, or pass it with `--config` to stop when it does not load.',
   }
-  emitDiagnostic({ diagnostic, position: undefined })
   console.warn(Diagnostics.format(diagnostic, { audience: isRichOutput() ? 'human' : 'agent' }).join('\n'))
 }
 
@@ -163,9 +161,7 @@ export async function run({ input, configPath }: ValidateOptions): Promise<void>
 
   try {
     const targets = await loadTargets({ input, configPath })
-    // One step for every target. A failed validation sends no end, so the step reads as failed.
-    emitRunEvent({ type: 'kubb:step:start', data: { step: 'validate', label: `Validating ${redactUrl(input)}`, total: targets.length } })
-    for (const [index, target] of targets.entries()) {
+    for (const target of targets) {
       current = target
       if (!target.adapter)
         throw new Diagnostics.Error({
@@ -174,9 +170,7 @@ export async function run({ input, configPath }: ValidateOptions): Promise<void>
           message: 'No adapter is configured. Set adapter in your Kubb config to validate this specification.',
         })
       await validateTarget({ adapter: target.adapter, input: target.input })
-      emitRunEvent({ type: 'kubb:step:progress', data: { step: 'validate', completed: index + 1, items: [target.adapter.name] } })
     }
-    emitRunEvent({ type: 'kubb:step:end', data: { step: 'validate' } })
     await report({ status: 'success' })
 
     if (!plain) {
@@ -196,20 +190,12 @@ export async function run({ input, configPath }: ValidateOptions): Promise<void>
       root: current?.root ?? process.cwd(),
       diagnostics: [diagnostic],
     })
-    emitDiagnostic({ diagnostic, position: positions.get(diagnostic) })
     if (!plain) {
       printFailed({ error, diagnostic, position: positions.get(diagnostic), input, adapterName, missingAdapter, hrStart })
       return
     }
     printPlainResult({ status: 'failed', input, adapters: adapterName ? [adapterName] : [], hrStart, diagnostics: [diagnostic], positions })
   }
-}
-
-// The failure as the run's events carry it, built as `kubb generate` builds its diagnostics.
-function emitDiagnostic({ diagnostic, position }: { diagnostic: ProblemDiagnostic; position: DiagnosticPosition | undefined }): void {
-  const diagnosticPositions = new WeakMap(position ? [[diagnostic, position]] : [])
-  const event = createEventSerializer({ diagnosticPositions }).toEvent({ type: 'kubb:diagnostic', args: [{ diagnostic }] })
-  if (event) emitRunEvent(event)
 }
 
 // A missing fallback adapter gets the install command as its fix, so the plain text shows it too.
@@ -248,6 +234,5 @@ function printPlainResult({
     lines.push('', ...Diagnostics.format(diagnostic, { audience: 'agent', position: positions?.get(diagnostic) }))
   }
   if (status === 'failed') lines.push('', 'next: fix the spec, then run `kubb validate` again')
-  emitRunResult({ status, label: status === 'success' ? 'Validation passed' : 'Validation failed', errors: diagnostics.length, hrStart })
   console.log(lines.join('\n'))
 }

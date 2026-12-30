@@ -1,7 +1,7 @@
 import path from 'node:path'
 import { stripVTControlCharacters } from 'node:util'
 import { Hookable, type KubbHooks, logLevel } from '@kubb/core'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { createRichLines } from '../../__tests__/richLines.ts'
 import { createPlainWriter } from '../plainWriter.ts'
 import { installLogger } from './index.ts'
@@ -10,13 +10,17 @@ const root = path.resolve('/projects/app')
 const config = { root, name: 'petStore', input: { path: './petStore.yaml' }, output: { path: './src/gen' }, plugins: [] }
 
 /** Fires the hooks of one run through the timeline, up to the end of the format step. */
-async function run(hooks: Hookable<KubbHooks>, { betweenSteps }: { betweenSteps?: () => unknown } = {}): Promise<void> {
+async function run(
+  hooks: Hookable<KubbHooks>,
+  { betweenSteps, duringPlugins }: { betweenSteps?: () => unknown; duringPlugins?: () => unknown } = {},
+): Promise<void> {
   const call = <TName extends keyof KubbHooks>(name: TName, ctx?: unknown) => hooks.callHook(name, ...([ctx] as unknown as KubbHooks[TName]))
   await call('kubb:generation:start', { config })
   await call('kubb:build:start', { config, adapter: { name: 'oas' }, meta: { title: 'Pet Store' }, nodeCounts: { schemas: 6, operations: 7 } })
   await call('kubb:plugin:start', { plugin: { name: 'plugin-ts' } })
+  await duringPlugins?.()
   await call('kubb:plugin:end', { plugin: { name: 'plugin-ts' }, duration: 12, success: true })
-  await call('kubb:plugins:end', { config, files: [], upsertFile: () => {} })
+  await call('kubb:plugins:end', { config, files: [] })
   const file = { path: path.join(root, 'src', 'gen', 'pet.ts') }
   await call('kubb:files:processing:start', { files: [file] })
   await betweenSteps?.()
@@ -74,6 +78,21 @@ describe('createTimelineView', () => {
       await run(hooks, { betweenSteps: () => hooks.callHook('kubb:info', { message: 'Barrel written' }) })
 
       expect(read().filter((line) => line.includes('Barrel written'))).toHaveLength(1)
+    })
+
+    it('shows how many nodes the plugins visited, with one draw per frame', async () => {
+      const { hooks, read } = richLines(logLevel.info)
+      // Both events land in one redraw interval, however slow the test runs.
+      using _now = vi.spyOn(Date, 'now').mockReturnValue(1_000)
+
+      await run(hooks, {
+        async duringPlugins() {
+          await hooks.callHook('kubb:plugins:progress', { completed: 1, total: 13 })
+          await hooks.callHook('kubb:plugins:progress', { completed: 2, total: 13 })
+        },
+      })
+
+      expect(read().filter((line) => line.endsWith('nodes'))).toStrictEqual(['Running plugins  1/13 nodes'])
     })
   })
 

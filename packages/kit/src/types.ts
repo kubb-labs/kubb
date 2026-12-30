@@ -38,7 +38,7 @@ export type ResolverOf<T> = T extends { resolver: infer TResolver } ? (unknown e
 export type ResolverFor<TName> = TName extends ProvideName ? Extract<Kubb.ProvideRegistry[TName], Resolver> : ResolverOf<ResolvePluginOptions<TName>>
 
 /**
- * The context every hook of a plugin gets as its last argument: core's visit context plus `getResolver`.
+ * The context `finalize` of a plugin gets: core's visit context plus `getResolver`.
  */
 export type KitVisitContext<TOptions extends CorePluginType = CorePluginType> = PluginVisitContext<TOptions> & {
   /**
@@ -128,18 +128,6 @@ declare global {
      * Resolvers a plugin can offer in `provides` under a name, such as `types: ResolverTs`, for `ctx.from(name)` to read.
      */
     interface ProvideRegistry {}
-    /**
-     * Events kit fires on the shared hooks bus while a plugin defined with its `defineExtension` walks the input.
-     * They fire only when the config has an adapter, since without one no walk occurs. Each fires only for a plugin with templates of its kind.
-     */
-    interface KubbHooksRegistry {
-      /** Fires for each schema node the plugin keeps, after its `Schema` templates ran. */
-      'kubb:generate:schema': [node: SchemaNode, ctx: TemplateContext]
-      /** Fires for each operation node the plugin keeps, after its `Operation` templates ran. */
-      'kubb:generate:operation': [node: OperationNode, ctx: TemplateContext]
-      /** Fires once after the walk, after the `Operations` templates ran with every kept operation. */
-      'kubb:generate:operations': [nodes: Array<OperationNode>, ctx: TemplateContext]
-    }
     interface MemoRegistry {
       /** File base names by extension and then name, set by `resolverCasedFile`. */
       'kubb:fileBaseNames': Map<string, Map<string, FileNode['baseName']>>

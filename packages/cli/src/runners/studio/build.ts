@@ -4,10 +4,9 @@ import { basename, dirname, join, resolve } from 'node:path'
 import process from 'node:process'
 import { styleText } from 'node:util'
 import { getConfigFolder } from '@internals/shared'
-import { formatMs, getElapsedMs, getErrorMessage, read, toError } from '@internals/utils'
+import { formatMs, getElapsedMs, read, toError } from '@internals/utils'
 import { type Diagnostic, Diagnostics, Hookable, type KubbHooks, logLevel as logLevelMap } from '@kubb/core'
 import type { BranchBuildChanges, BuildChanges, BuildUploadMetadata, PublishedBuild } from '@kubb/build'
-import { emitRunEvent, emitRunResult, toEventText, withCommandRun } from '../../ui/commandRun.ts'
 import { pluralize } from '../../ui/text.ts'
 import { createPlainWriter } from '../../loggers/plainWriter.ts'
 import { installSummary } from '../../loggers/summary.ts'
@@ -234,7 +233,6 @@ async function resolveVersion({
  * Studio names the package after the project and works out the version. A `--json` run that fails prints the failure as JSON.
  */
 export async function build(options: BuildOptions): Promise<void> {
-  const runStart = process.hrtime()
   const logLevel = logLevelMap[options.logLevel ?? 'info']
   const write = options.json ? (line: string) => console.error(line) : (line: string) => console.log(line)
   const hooks = new Hookable<KubbHooks>()
@@ -247,11 +245,7 @@ export async function build(options: BuildOptions): Promise<void> {
   const step = (message: string) => {
     if (logLevel > logLevelMap.silent) write(message)
   }
-  // The checked line also goes out on the run's events, without its symbol.
-  const done = (message: string) => {
-    emitRunEvent({ type: 'kubb:message', data: { level: 'success', message } })
-    step(`✓ ${message}`)
-  }
+  const done = (message: string) => step(`✓ ${message}`)
   const problems = createBuildProblems(hooks)
 
   hooks.hook('kubb:generation:end', ({ filesCreated = 0, status, hrStart }) => {
@@ -284,13 +278,9 @@ export async function build(options: BuildOptions): Promise<void> {
     done(`Packed ${[result.name, result.version].filter(Boolean).join('@') || 'the build'}`)
     done(`Published build ${result.number ? `#${result.number}` : result.id} for ${published.runner.name}${ci.commit ? `@${ci.commit.slice(0, 7)}` : ''}`)
 
-    emitRunResult({ status: 'success', label: 'Build published', hrStart: runStart })
-
     if (options.json) console.log(JSON.stringify(result))
     else printSummary(result)
   } catch (error) {
-    emitRunEvent({ type: 'kubb:message', data: { level: 'error', message: toEventText(getErrorMessage(error)) } })
-    emitRunResult({ status: 'failed', label: 'Build failed', hrStart: runStart })
     step('✖ Build failed')
     if (options.json) console.log(problems.failureJson(error))
     throw error
@@ -301,15 +291,13 @@ export const runner: CommandRunner<{ args: typeof command.args; extensions: {} }
   runStudio(
     values,
     (options) =>
-      withCommandRun({ command: 'studio:build' }, () =>
-        build({
-          ...options,
-          id: values.id,
-          baseId: values.baseId,
-          bump: values.bump,
-          packageVersion: values.packageVersion,
-          json: values.json,
-        }),
-      ),
+      build({
+        ...options,
+        id: values.id,
+        baseId: values.baseId,
+        bump: values.bump,
+        packageVersion: values.packageVersion,
+        json: values.json,
+      }),
     { json: values.json },
   )

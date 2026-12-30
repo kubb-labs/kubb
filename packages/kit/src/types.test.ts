@@ -112,22 +112,19 @@ describe('Template', () => {
   })
 })
 
-describe('hooks of a plugin', () => {
-  it('types ctx.getResolver by the plugin or provided name in every hook', () => {
+describe('finalize of a plugin', () => {
+  it('types the files, and ctx.getResolver by the plugin or provided name', () => {
     const check = (define: typeof defineExtension) =>
       define({
         kind: 'plugin',
         meta: { name: 'plugin-types-test' },
-        hooks: {
-          'kubb:build:start'(_payload, ctx) {
+        setup: () => ({
+          finalize(files, ctx) {
+            expectTypeOf(files).toEqualTypeOf<ReadonlyArray<FileNode>>()
             expectTypeOf(ctx.getResolver('plugin-types-test')).toEqualTypeOf<TypesResolver>()
             expectTypeOf(ctx.getResolver('types-test')).toEqualTypeOf<TypesResolver>()
           },
-          'kubb:plugins:end'({ files }, ctx) {
-            expectTypeOf(files).toEqualTypeOf<ReadonlyArray<FileNode>>()
-            expectTypeOf(ctx.getResolver('plugin-types-test')).toEqualTypeOf<TypesResolver>()
-          },
-        },
+        }),
       })
     expectTypeOf(check).toBeFunction()
   })

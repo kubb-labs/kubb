@@ -61,7 +61,7 @@ async function summarize({
   const lines: Array<string> = []
   installSummary({ hooks, logLevel: logLevel.info, writer: createRichLines((line) => lines.push(line)) })
   await hooks.callHook('kubb:generation:start', { config })
-  await hooks.callHook('kubb:plugins:end', { config, files: [], upsertFile: () => {} })
+  await hooks.callHook('kubb:plugins:end', { config, files: [] })
   if (clean) await emptyDir(output)
   const files = await writeFiles({ hooks, entries, cleaned: clean ? output : undefined })
   await hooks.callHook('kubb:generation:end', { config, files, filesCreated: files.length, status: 'success', hrStart: process.hrtime() })
@@ -97,7 +97,7 @@ describe('installSummary', () => {
         writer: createRichLines((line) => lines.push(line)),
       })
       await hooks.callHook('kubb:generation:start', { config })
-      await hooks.callHook('kubb:plugins:end', { config, files: [], upsertFile: () => {} })
+      await hooks.callHook('kubb:plugins:end', { config, files: [] })
       if (!dryRun) await emptyDir(output)
       const files = await writeFiles({
         hooks,
@@ -201,9 +201,9 @@ describe('installSummary', () => {
       await writeFile(pet, 'a\nb')
       const config = createKubb({ root, input: './openapi.yaml', output: { path: output } }).config
       const hooks = new Hookable<KubbHooks>()
-      installSummary({ hooks, logLevel: logLevel.info, writer: createPlainWriter((line) => writes.push(`${line}\n`)) })
+      const summary = installSummary({ hooks, logLevel: logLevel.info, writer: createPlainWriter((line) => writes.push(`${line}\n`)) })
       await hooks.callHook('kubb:generation:start', { config })
-      await hooks.callHook('kubb:plugins:end', { config, files: [], upsertFile: () => {} })
+      await hooks.callHook('kubb:plugins:end', { config, files: [] })
       const files = await writeFiles({
         hooks,
         entries: [
@@ -212,7 +212,7 @@ describe('installSummary', () => {
         ],
       })
       await hooks.callHook('kubb:generation:end', { config, files, filesCreated: files.length, status: 'success', hrStart: process.hrtime() })
-      await hooks.callHook('kubb:lifecycle:end')
+      await summary.close()
       return writes.join('')
     }
 
@@ -318,7 +318,7 @@ describe('plain output', () => {
     const config = plainConfig('petstore')
 
     await hooks.callHook('kubb:generation:start', { config })
-    await hooks.callHook('kubb:plugins:end', { config, files: [], upsertFile: () => {} })
+    await hooks.callHook('kubb:plugins:end', { config, files: [] })
     await hooks.callHook('kubb:info', { message: 'Auto-detected formatter' })
     await end({ hooks, config })
 

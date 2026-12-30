@@ -320,17 +320,15 @@ describe('createVisitor', () => {
     expect(await filesFor('^Store$')).toStrictEqual(['gen/Pet.ts', 'gen/Unused.ts'])
   })
 
-  it('reads the resolver of another plugin with ctx.getResolver in a template and kubb:plugins:end', async () => {
+  it('reads the resolver of another plugin with ctx.getResolver in a template and finalize', async () => {
     const seen: Array<string> = []
     const reader = defineExtension({
       kind: 'plugin',
       meta: { name: 'plugin-reader' },
-      hooks: {
-        'kubb:plugins:end'(_payload, ctx) {
+      setup: () => ({
+        finalize(_files, ctx) {
           seen.push(`end:${ctx.getResolver('plugin-example').name('Pet')}`)
         },
-      },
-      setup: () => ({
         templates: [
           defineTemplate({
             kind: 'Schema',
@@ -437,49 +435,6 @@ describe('createVisitor', () => {
     ])
   })
 
-  it('fires kubb:generate:* after the templates of each kind, with the template context', async () => {
-    const seen: Array<string> = []
-    const contexts: Array<unknown> = []
-    const plugin = defineExtension({
-      kind: 'plugin',
-      meta: { name: 'plugin-context' },
-      hooks: {
-        'kubb:generate:schema'(node, ctx) {
-          if (node.name !== 'Pet') return
-          seen.push('generate:schema')
-          contexts.push(ctx)
-        },
-        'kubb:generate:operation'(node) {
-          if (node.operationId === 'getPet') seen.push('generate:operation')
-        },
-        'kubb:generate:operations'(nodes) {
-          seen.push(`generate:operations:${nodes.length}`)
-        },
-      },
-      setup: () => ({
-        templates: [
-          defineTemplate({
-            kind: 'Schema',
-            render(node, ctx) {
-              if (node.name !== 'Pet') return null
-              seen.push('schema')
-              contexts.push(ctx)
-              return null
-            },
-          }),
-          defineTemplate({ kind: 'Operation', render: () => null }),
-          defineTemplate({ kind: 'Operations', render: () => null }),
-        ],
-      }),
-    })()
-
-    const { diagnostics } = await build([plugin])
-
-    expect(errorsOf(diagnostics)).toStrictEqual([])
-    expect(seen).toStrictEqual(['schema', 'generate:schema', 'generate:operation', 'generate:operations:2'])
-    expect(contexts[0]).toBe(contexts[1])
-  })
-
   it('points ctx.file and ctx.from at the same file', async () => {
     const paths: Array<[string, string | undefined]> = []
     const plugin = defineExtension({
@@ -570,7 +525,7 @@ describe('createVisitor', () => {
     expect(seen).toStrictEqual(['ApiStore:1:import'])
   })
 
-  it('gives a printer ctx.from() while JSX renders, and every hook ctx.getResolver(), without a warning', async () => {
+  it('gives a printer ctx.from() while JSX renders, and finalize ctx.getResolver(), without a warning', async () => {
     const seen: Array<string> = []
     type RefPrinterOptions = PrinterFactoryOptions<'refs', Pick<PrinterContext, 'from'>, string>
     const printer = definePrinter<RefPrinterOptions>((options) => ({
@@ -603,22 +558,17 @@ describe('createVisitor', () => {
             },
           }),
         ],
-      }),
-      hooks: {
-        'kubb:build:start'(_payload, ctx) {
-          seen.push(ctx.getResolver('plugin-refs').name('Start'))
-        },
-        'kubb:plugins:end'({ files }, ctx) {
+        finalize(files, ctx) {
           seen.push(ctx.getResolver('plugin-refs').name(`End${files.length}`))
         },
-      },
+      }),
     })()
 
     const { diagnostics, driver } = await build([plugin])
     const pet = driver.fileManager.files.find((file) => file.path.endsWith('pet.ts'))
 
     expect(diagnostics.filter((diagnostic) => diagnostic.severity !== 'info')).toStrictEqual([])
-    expect(seen).toStrictEqual(['ApiStart', expect.stringMatching(/^Pet: ApiStore from .*gen\/store\.ts$/), 'ApiEnd3'])
+    expect(seen).toStrictEqual([expect.stringMatching(/^Pet: ApiStore from .*gen\/store\.ts$/), 'ApiEnd3'])
     // With the file as its `root`, the import is written relative to it.
     expect(pet?.imports).toEqual([expect.objectContaining({ path: expect.stringMatching(/gen\/store\.ts$/), root: pet?.path })])
   })

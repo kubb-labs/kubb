@@ -112,6 +112,20 @@ describe('pluginBarrel', () => {
     expect(root?.exports.filter(isNamespace)).toMatchObject([{ names: [{ name: '*', alias: 'PetService' }], path: './client/PetService/index.ts' }])
   })
 
+  it('includes the files of a plugin listed after it', async () => {
+    const config = {
+      root: '/workspace',
+      output: { path: 'src/gen', write: false, barrel: { type: 'named' } },
+      plugins: [pluginBarrel(), typesPlugin()] as unknown as Array<Plugin>,
+    } satisfies Config
+
+    const { files } = await createKubb(config).generate()
+
+    const exportsOf = (path: string) => files.find((file) => file.path === path)?.exports.map((item) => item.path)
+    expect(exportsOf('/workspace/src/gen/types/index.ts')).toStrictEqual(['./pet.ts'])
+    expect(exportsOf('/workspace/src/gen/index.ts')).toStrictEqual(['./types/pet.ts'])
+  })
+
   it('keeps service namespaces in the plugin barrel when the root barrel is off', async () => {
     const { files, paths } = await build({ barrel: false, plugins: servicePlugins() })
 

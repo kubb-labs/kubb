@@ -2,7 +2,7 @@
 layout: doc
 title: Lifecycle hooks - Every kubb:* build event
 description: Every kubb:* hook a build fires, its payload, and when it fires.
-  Listen with kubb.hooks.hook(name, handler) or from a plugin's hooks map.
+  Listen with kubb.hooks.hook(name, handler) where you run the build.
 outline:
   - 2
   - 3
@@ -20,6 +20,8 @@ Each build phase fires a `kubb:*` hook on one emitter, typed by `KubbHooks`, and
 
 Add a listener before `generate()` with `kubb.hooks.hook(name, handler)` on a [`createKubb`](/docs/6.x/reference/kit/engine#createkubb) instance. It returns a remover.
 
+A plugin does not listen to hooks. It writes files from [templates](/docs/6.x/reference/kit/templates), and adds files after every plugin ran with [`finalize`](/docs/6.x/reference/kit/plugins#finalize).
+
 ```ts
 kubb.hooks.hook('kubb:plugin:end', ({ plugin, duration }) => {
   console.log(`${plugin.name} finished in ${duration}ms`)
@@ -33,37 +35,31 @@ kubb.hooks.hook('kubb:plugin:end', ({ plugin, duration }) => {
 
 ## Generation run
 
-`.generate()` fires these, and only the CLI fires `lifecycle`.
+`.generate()` fires these.
 
-| Hook                                 | Payload                                                            | Fires                                                             |
-| ------------------------------------ | ------------------------------------------------------------------ | ----------------------------------------------------------------- |
-| `kubb:lifecycle:start`               | `{ version }`                                                      | CLI only, before the first config.                                |
-| `kubb:generation:start`              | `{ config }`                                                       | Before setup.                                                     |
-| `kubb:setup:start`, `kubb:setup:end` | none                                                               | Around the driver setup. `end` also fires when setup fails.       |
-| `kubb:generation:end`                | `{ config, files, status, diagnostics, filesCreated, hrStart }`    | After the output passes.                                          |
-| `kubb:generation:summary`            | `{ duration, fileCount, failedPlugins, status, errors, warnings }` | Right after `kubb:generation:end`. `duration` is in milliseconds. |
-| `kubb:lifecycle:end`                 | none                                                               | CLI only, after the last config.                                  |
+| Hook                      | Payload                                                            | Fires                                                             |
+| ------------------------- | ------------------------------------------------------------------ | ----------------------------------------------------------------- |
+| `kubb:generation:start`   | `{ config }`                                                       | Before setup.                                                     |
+| `kubb:generation:end`     | `{ config, files, status, diagnostics, filesCreated, hrStart }`    | After the output passes.                                          |
+| `kubb:generation:summary` | `{ duration, fileCount, failedPlugins, status, errors, warnings }` | Right after `kubb:generation:end`. `duration` is in milliseconds. |
 
 ## Build pipeline
 
-`.generate()` fires these hooks after `kubb:setup:end` and before the output passes.
+`.generate()` fires these hooks after `kubb:generation:start` and before the output passes.
 
-| Hook                                                       | Payload                                                               | Fires                                                                                           |
-| ---------------------------------------------------------- | --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| `kubb:build:start`                                         | `{ config, adapter, meta, nodeCounts, getPlugin, files, upsertFile }` | When the AST is ready, before plugins run. Skipped when no adapter parsed input.                |
-| `kubb:plugin:start`                                        | `{ plugin }`                                                          | Before a plugin's templates run.                                                                |
-| `kubb:generate:schema`, `kubb:generate:operation`          | `(node, ctx)`                                                         | For each node the plugin keeps, after its templates of that kind.                               |
-| `kubb:generate:operations`                                 | `(nodes, ctx)`                                                        | Once, with every kept operation, after the `Operations` templates.                              |
-| `kubb:plugin:end`                                          | `{ plugin, duration, success, error, config, files, upsertFile }`     | After a plugin finishes.                                                                        |
-| `kubb:plugins:end`                                         | `{ config, files, upsertFile }`                                       | After every plugin, before writing. Add aggregate files, such as barrels, here.                 |
-| `kubb:files:processing:start`, `kubb:files:processing:end` | `{ files }`, `{ files, unchanged }`                                   | Around writing. `unchanged` lists unchanged paths.                                              |
-| `kubb:files:processing:update`                             | `{ files }`                                                           | As files are written, with progress records (`{ processed, total, percentage, file, config }`). |
-| `kubb:file:processed`                                      | `{ file, source, stored }`                                            | After each file is printed, written or not. See [File hook payloads](#file-hook-payloads).      |
-| `kubb:build:end`                                           | `{ files, config, outputDir }`                                        | After every file is written and the adapter has settled.                                        |
+| Hook                                                       | Payload                                               | Fires                                                                                           |
+| ---------------------------------------------------------- | ----------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `kubb:build:start`                                         | `{ config, adapter, meta, nodeCounts, files }`        | When the AST is ready, before plugins run. Skipped when no adapter parsed input.                |
+| `kubb:plugin:start`                                        | `{ plugin }`                                          | Once per plugin, before [the walk](#the-walk).                                                  |
+| `kubb:plugins:progress`                                    | `{ completed, total }`                                | After every plugin visited a node of the walk. Counts schemas and operations.                   |
+| `kubb:plugin:end`                                          | `{ plugin, duration, success, error, config, files }` | Once per plugin, in plugin order, after the walk and every `finalize`.                          |
+| `kubb:plugins:end`                                         | `{ config, files }`                                   | After every plugin, before writing.                                                             |
+| `kubb:files:processing:start`, `kubb:files:processing:end` | `{ files }`, `{ files, unchanged }`                   | Around writing. `unchanged` lists unchanged paths.                                              |
+| `kubb:files:processing:update`                             | `{ files }`                                           | As files are written, with progress records (`{ processed, total, percentage, file, config }`). |
+| `kubb:file:processed`                                      | `{ file, source, stored }`                            | After each file is printed, written or not. See [File hook payloads](#file-hook-payloads).      |
+| `kubb:build:end`                                           | `{ files, config, outputDir }`                        | After every file is written and the adapter has settled.                                        |
 
-`kubb:generate:*` fire only for a `kubb/kit` plugin with templates of that kind, when an adapter parsed input.
-
-The `duration` of `kubb:plugin:end` is the time the plugin spent in its `kubb:plugin:start` hook and in [the walk](#the-walk), in milliseconds. Time in other plugins is not included.
+The `duration` of `kubb:plugin:end` is the time the plugin spent in [the walk](#the-walk) and in its `finalize`, in milliseconds. Time in other plugins is not included.
 
 ## Output passes
 
@@ -90,22 +86,13 @@ These fire at any point.
 
 ## Less common cases {#less-common-cases}
 
-### Hook listener scope {#hook-listener-scope}
-
-A plugin's `hooks` map gets the hooks from `kubb:setup:end` to `kubb:build:end`:
-
-- Kubb adds the listeners during setup and removes them when the build ends. They never get the `lifecycle` and `generation` hooks or the output passes.
-- Each listener gets the hook's payload, and then [`ctx`](/docs/6.x/reference/kit/context#hooks) as its last argument. A listener added with `kubb.hooks.hook()` gets only the payload.
-- When one throws, Kubb reports [`KUBB_PLUGIN_FAILED`](/docs/6.x/reference/diagnostics#kubb-plugin-failed) for its plugin, and the others still run and write files.
-- `.generate()` and the bundler plugins skip `kubb:lifecycle:start`.
-
 ### The walk {#the-walk}
 
 Kubb walks the input once, schemas before operations. A plugin's [templates](/docs/6.x/reference/kit/templates) run inside that walk, and no hook stands for a node on its own.
 
 - Each node reaches every plugin, in plugin order, before the walk moves on.
 - A template that throws stops its plugin with `KUBB_PLUGIN_FAILED`, naming the node. Other plugins finish.
-- To act on each node, write a template, or listen to `kubb:generate:*`.
+- To act on each node, write a template.
 
 ### File hook payloads {#file-hook-payloads}
 

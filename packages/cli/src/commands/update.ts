@@ -16,7 +16,6 @@ export const command = defineWithTypes<{ extensions: DryRunExtensions }>()({
   async run({ values, extensions }) {
     // Imported here, so `kubb --help` does not load the runner.
     const { run } = await import('../runners/update/run.ts')
-    const { withCommandRun } = await import('../ui/commandRun.ts')
-    await withCommandRun({ command: 'update' }, () => run({ ids: values.ids ?? [], dryRun: extensions[dryRunId].enabled, yes: values.yes }))
+    await run({ ids: values.ids ?? [], dryRun: extensions[dryRunId].enabled, yes: values.yes })
   },
 })

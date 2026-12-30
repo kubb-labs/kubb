@@ -78,7 +78,7 @@ Set `output.barrel.namespace: true` on a grouped fetch plugin to import a named 
 
 After every plugin finishes generating files, `@kubb/plugin-barrel` walks the output tree and creates an `index.ts` in each directory of every plugin output with a barrel enabled. When `output.barrel` is set on `defineConfig`, it also creates a root `index.ts` at the top of the output path that re-exports the files of every plugin that does not set `output.barrel: false`.
 
-`@kubb/plugin-barrel` uses `enforce: 'post'` so it always runs after all regular plugins complete, giving it access to the full set of generated files.
+A file that another plugin returns from its `finalize` is in the barrels only when that plugin comes before `pluginBarrel()` in `plugins`. `defineConfig` adds `pluginBarrel()` last. When you list it yourself, put it after those plugins.
 
 ## Supporting Kubb
 

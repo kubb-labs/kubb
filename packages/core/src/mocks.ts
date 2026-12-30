@@ -42,6 +42,5 @@ export function createMockedPlugin<TOptions extends PluginType = PluginType>(par
     meta: { name: params.name },
     options: params.options,
     dependencies: params.dependencies,
-    hooks: {},
   } as unknown as NormalizedPlugin<TOptions>
 }
