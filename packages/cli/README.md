@@ -113,6 +113,7 @@ npx kubb generate
 | `--config <path>`     | `-c`  | string  |         | Path to the Kubb config file                                  |
 | `--log-level <level>` | `-l`  | string  | `info`  | Log level: `silent`, `info`, or `verbose`                     |
 | `--watch`             | `-w`  | boolean | `false` | Re-generate whenever the input file changes                   |
+| `--dry-run`           |       | boolean | `false` | Generate without writing files                                |
 | `--verbose`           |       | boolean | `false` | Override log level to `verbose`                               |
 | `--silent`            | `-s`  | boolean | `false` | Override log level to `silent`                                |
 

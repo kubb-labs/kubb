@@ -22,7 +22,7 @@ function issueParts({ counts }: Report): Array<string> {
 }
 
 function changeText({ files, filesCreated }: Report): string {
-  if (!files) return plural(filesCreated, 'file')
+  if (!files) return `${plural(filesCreated, 'file')} built in memory`
 
   return files.length ? `${plural(files.length, 'file')} changed` : 'no changes'
 }

@@ -16,7 +16,7 @@ describe('printSummary', () => {
     printSummary(result(), { logLevel: logLevel.info, audience: 'agent' })
 
     expect(log).toHaveBeenCalledOnce()
-    expect(log.mock.calls[0]?.[0]).toMatch(/^✓ kubb generate · 2 files · .+\nconfig: petstore\noutput: \.\/src\/gen/)
+    expect(log.mock.calls[0]?.[0]).toMatch(/^✓ kubb generate · 2 files built in memory · .+\nconfig: petstore\noutput: \.\/src\/gen/)
   })
 
   it('prints the human summary under a blank line and the config name without a render', () => {

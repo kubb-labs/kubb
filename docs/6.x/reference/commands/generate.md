@@ -30,6 +30,7 @@ kubb generate [input] [options]
 | Flag                        | Default | What it does                                                                                                     |
 | --------------------------- | ------- | ---------------------------------------------------------------------------------------------------------------- |
 | `--config`, `-c <path>`     |         | Path to a config file, such as `./kubb.staging.ts`.                                                              |
+| `--dry-run`                 | `false` | Generate without writing files, as with [`output.write: false`](/docs/6.x/reference/configuration#outputwrite).  |
 | `--log-level`, `-l <level>` | `info`  | `silent`, `info`, or `verbose`. `verbose` shows plugin timings. `--silent` (`-s`) and `--verbose` are shortcuts. |
 | `--watch`, `-w`             | `false` | Generate again when the local `input` file changes. See [Watch mode](#watch-mode).                               |
 

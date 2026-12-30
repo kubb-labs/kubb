@@ -20,6 +20,7 @@ export const command = define({
     'kubb generate ./openapi.yaml      # generate from this spec instead of the config input',
     'kubb generate --config kubb.config.ts',
     'kubb generate --watch             # regenerate whenever the spec changes',
+    'kubb generate --dry-run           # generate without writing files',
     'kubb studio                       # connect this project to Kubb Studio and generate from the browser',
     'kubb studio --allow-write         # let Studio write the generated files to disk',
     'kubb studio pair                  # pair this machine with Studio without connecting',
@@ -39,6 +40,11 @@ export const command = define({
       short: 'w',
       default: false,
     },
+    dryRun: {
+      type: 'boolean',
+      description: 'Generate without writing files',
+      default: false,
+    },
     verbose: {
       type: 'boolean',
       description: 'Override logLevel to verbose',
@@ -55,6 +61,6 @@ export const command = define({
     const logLevel = resolveLogLevel(values)
     const { run } = await import('../runners/generate/run.ts')
 
-    await run({ input: values.input, configPath: values.config, logLevel, watch: values.watch })
+    await run({ input: values.input, configPath: values.config, logLevel, watch: values.watch, dryRun: values.dryRun })
   },
 })

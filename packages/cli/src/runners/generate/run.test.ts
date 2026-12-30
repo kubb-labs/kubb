@@ -36,12 +36,13 @@ type BootstrapOptions = {
    */
   configs?: Array<Config>
   watch?: boolean
+  dryRun?: boolean
 }
 
 /**
  * Runs the command with no configs to generate, so only the bootstrap Configuration group renders.
  */
-async function bootstrap({ fail = false, rich = false, logLevel = 'info', configs = [], watch = false }: BootstrapOptions = {}) {
+async function bootstrap({ fail = false, rich = false, logLevel = 'info', configs = [], watch = false, dryRun = false }: BootstrapOptions = {}) {
   const lines: Array<string> = []
   // What reached stdout alone.
   const stdout: Array<string> = []
@@ -64,7 +65,7 @@ async function bootstrap({ fail = false, rich = false, logLevel = 'info', config
         : Promise.resolve({ configs, configPath: `${process.cwd()}/kubb.config.ts` }),
     )
 
-  await run({ logLevel, watch }).catch((error: Error) => void lines.push(error.message))
+  await run({ logLevel, watch, dryRun }).catch((error: Error) => void lines.push(error.message))
   // A failed build sets `exitCode` instead of calling `exit()`, so telemetry can finish; record it the same way.
   if (process.exitCode) lines.push(`exit ${process.exitCode}`)
   process.exitCode = undefined
@@ -497,6 +498,16 @@ describe('formatted output', () => {
 
     expect(lines.some((line) => line.includes('✓ Already up to date · 4 unchanged'))).toBe(true)
     expect(snapshot()).toStrictEqual(before)
+  })
+
+  it('writes nothing on a dry run, and leaves out the formatter without a warning', async () => {
+    const { config, snapshot } = project()
+
+    const lines = await bootstrap({ configs: [config], dryRun: true })
+
+    expect(lines.join('\n')).toMatch(/^✓ kubb generate · 4 files built in memory · /)
+    expect(lines.join('\n')).not.toContain('KUBB_OUTPUT_PASSES_SKIPPED')
+    expect(snapshot()).toStrictEqual({})
   })
 
   it('keeps the summary of each config when two configs share an output folder', async () => {

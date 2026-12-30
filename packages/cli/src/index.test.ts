@@ -45,7 +45,7 @@ describe('run', () => {
     expect(stderr.join('\n')).not.toContain('AggregateError')
   })
 
-  it.each(['--dry-run', '--check', '--force', '--no-lockfile'])('refuses %s of Kubb 5 on generate instead of writing the files', async (flag) => {
+  it.each(['--check', '--force', '--no-lockfile'])('refuses %s of Kubb 5 on generate instead of writing the files', async (flag) => {
     await run(['generate', flag])
 
     expect(process.exitCode).toBe(2)
