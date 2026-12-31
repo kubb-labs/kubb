@@ -60,7 +60,7 @@ function joinSources(file: FileNode): string {
  * Reads a `copy` file. A TypeScript template prints with its imports rewritten, any other file verbatim with `banner`/`footer`.
  */
 async function parseCopy(file: FileNode, { extension }: ParseOptions): Promise<string> {
-  const content = await readFile(file.copy as string, 'utf8').catch((err) => {
+  const content = await readFile(file.copy as string, 'utf8').catch((err: unknown) => {
     throw new Diagnostics.Error({
       code: Diagnostics.code.pluginFailed,
       severity: 'error',

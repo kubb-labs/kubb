@@ -58,7 +58,7 @@ async function importFromProject(packageName: string, root: string): Promise<Rec
     const resolved = requireModule.resolve(packageName)
     const esm = resolved.replace(/\.cjs$/, '.js')
 
-    return await import(pathToFileURL(esm !== resolved && existsSync(esm) ? esm : resolved).href)
+    return import(pathToFileURL(esm !== resolved && existsSync(esm) ? esm : resolved).href)
   }
 }
 

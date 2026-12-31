@@ -6,6 +6,7 @@ import { connect as connectSocket, createServer } from 'node:net'
 import type { Server, Socket } from 'node:net'
 import path from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
+import { toError } from '@internals/utils'
 import { Diagnostics } from '@kubb/core'
 import { x } from 'tinyexec'
 import '../runner/studio-diagnostics.ts'
@@ -158,7 +159,7 @@ function requestWorker(record: WorkerRecord, command: 'status' | 'stop'): Promis
         }
         resolve(response)
       } catch (error) {
-        reject(error)
+        reject(toError(error))
       }
     })
   })

@@ -2,13 +2,13 @@ import { randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { relative, resolve } from 'node:path'
 import process from 'node:process'
-import { inParallel, isPathInside, isRealPathInside, listAllFiles, readIfExists, relativeStoragePath } from '@internals/utils'
+import { inParallel, isPathInside, isRealPathInside, listAllFiles, readIfExists, relativeStoragePath, toError } from '@internals/utils'
 import { generationFailure, hashOf } from '@internals/shared'
 import type { InputNode } from '@kubb/ast'
 import { type Config, createKubb, createRun, getInputKind, type GitInputOptions, type Run } from '@kubb/core'
 import type { CacheStorage } from './cache-storage.ts'
 import { CodeIndexer } from '../code/code-index.ts'
-import { type CodeIndex, type FilePage, type ReadFilesResult } from '../protocol.ts'
+import type { CodeIndex, FilePage, ReadFilesResult } from '../protocol.ts'
 
 const READ_CONCURRENCY = 50
 const MB = 1024 * 1024
@@ -101,7 +101,7 @@ export async function generate({
   // With `only`, exactly one result is yielded.
   const kubb = createKubb(configs.with(only, { ...config, output }), { run, git })
   const result = (await Array.fromAsync(kubb.generate({ only })).finally(() => indexer?.close()))[0]!
-  if (result.error) throw result.error
+  if (result.error) throw toError(result.error)
   if (!result.success) throw generationFailure(result.diagnostics)
 
   const { root } = result.kubb.config

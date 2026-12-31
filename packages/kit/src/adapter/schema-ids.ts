@@ -48,7 +48,7 @@ export function scanDocument(document: unknown): DocumentScan {
     scanNode({ scan, node, readsIds })
     const named = isNamedMap({ node, keyword })
     const record = node as Record<string, unknown>
-    for (const key in record) {
+    for (const key of Object.keys(record)) {
       visit({ node: record[key], readsIds: readsIds && (named || !isDataOrExtension(key)), keyword: childKeyword({ node, key, named }) })
     }
   }

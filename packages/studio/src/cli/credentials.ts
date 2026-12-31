@@ -167,8 +167,8 @@ async function isStale(lock: string): Promise<boolean> {
 async function tryLock(lock: string): Promise<boolean> {
   const taken = await mkdir(lock).then(
     () => true,
-    (error: NodeJS.ErrnoException) => {
-      if (error.code !== 'EEXIST') throw error
+    (error: unknown) => {
+      if (!(error instanceof Error) || !('code' in error) || error.code !== 'EEXIST') throw error
       return false
     },
   )

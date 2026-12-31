@@ -177,8 +177,9 @@ export function readLiteral(node: ValueNode): OptionValue | undefined {
       }
       return entries
     }
+    default:
+      return undefined
   }
-  return undefined
 }
 
 // Imports and factory calls

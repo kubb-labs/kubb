@@ -163,6 +163,12 @@ const reporterKey = Symbol.for('kubb.diagnostics.reporter')
 
 type ReporterHost = typeof globalThis & { [reporterKey]?: AsyncLocalStorage<(diagnostic: Diagnostic) => void> }
 
+// A plugin that loads another copy of `@kubb/core` (the project's own, beside a host such as the
+// Studio runner) still reports into the run.
+const reporterHost = globalThis as ReporterHost
+const reporterStorage: AsyncLocalStorage<(diagnostic: Diagnostic) => void> = reporterHost[reporterKey] ?? new AsyncLocalStorage()
+reporterHost[reporterKey] = reporterStorage
+
 function toEventData({ problem, position }: { problem: ProblemDiagnostic; position?: DiagnosticPosition | undefined }): KubbEventPayloads['kubb:diagnostic'] {
   const { code, message, severity, location, help, plugin, issues } = problem
   return { code, message, severity, location, help, plugin, issues, position, docsUrl: code === diagnosticCode.unknown ? undefined : docsUrl(code) }
@@ -226,9 +232,7 @@ function fromThrown(value: unknown): ProblemDiagnostic {
  * ```
  */
 export class Diagnostics {
-  // A plugin that loads another copy of `@kubb/core` (the project's own, beside a host such as the
-  // Studio runner) still reports into the run.
-  static #reporterStorage: AsyncLocalStorage<(diagnostic: Diagnostic) => void> = ((globalThis as ReporterHost)[reporterKey] ??= new AsyncLocalStorage())
+  static readonly #reporterStorage = reporterStorage
 
   /**
    * The diagnostic code catalog, exposed as `Diagnostics.code` (e.g. `Diagnostics.code.refNotFound`).

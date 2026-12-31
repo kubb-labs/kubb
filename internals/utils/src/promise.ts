@@ -1,3 +1,5 @@
+import { toError } from './errors.ts'
+
 /** A value that may already be resolved or still pending.
  *
  * @example
@@ -164,7 +166,7 @@ export function wait({ ms, signal }: { ms: number; signal?: AbortSignal | undefi
   return new Promise((resolve, reject) => {
     const abort = () => {
       clearTimeout(timer)
-      reject(signal?.reason)
+      reject(toError(signal?.reason))
     }
     const timer = setTimeout(() => {
       signal?.removeEventListener('abort', abort)

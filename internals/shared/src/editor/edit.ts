@@ -678,6 +678,9 @@ function applyEdit({ source, edit, extensions }: { source: string; edit: ConfigE
       return addPlugin({ source, parsed, config, edit, quote, extensions })
     case ConfigEditOperation.REMOVE_EXTENSION:
       return removeExtension(source, edit)
+    case ConfigEditOperation.SET_OPTION:
+    case ConfigEditOperation.REMOVE_OPTION:
+      break
   }
 
   return editOption({ source, parsed, config, edit, quote, extensions })

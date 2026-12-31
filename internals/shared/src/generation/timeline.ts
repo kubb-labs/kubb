@@ -144,15 +144,15 @@ function diagnosticRows({ position, help, docsUrl }: DiagnosticPayload): StepLin
  * A `kubb:run:start` starts over, so one timeline follows a watch run or several configs.
  */
 class Timeline {
-  #steps = new Map<StepKey, StepState>()
-  #commandLines = new Map<string, { line: StepLine; step?: StepState | undefined }>()
+  readonly #steps = new Map<StepKey, StepState>()
+  readonly #commandLines = new Map<string, { line: StepLine; step?: StepState | undefined }>()
   #openKey: StepKey | null = null
   #pluginCount = 0
   #startedPlugins = 0
   #runEnded = false
   #summary: RunDonePayload | null = null
   // One handler per event the timeline reads. An event without one changes nothing.
-  #handlers: { [TType in KubbEventType]?: (event: TimelineEventOf<TType>) => void } = {
+  readonly #handlers: { [TType in KubbEventType]?: (event: TimelineEventOf<TType>) => void } = {
     'kubb:run:start': ({ data, timestamp }) => {
       this.#steps.clear()
       this.#commandLines.clear()

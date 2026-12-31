@@ -559,7 +559,7 @@ async function runSession({
       rpc.close()
       return
     }
-    if (!session.closed) timer = setTimeout(heartbeat, heartbeatInterval)
+    if (!session.closed) timer = setTimeout(() => void heartbeat(), heartbeatInterval)
   }
 
   const onConnected = ({ runner: identity, studioVersion }: RunnerConnectInfo): void => {
@@ -567,7 +567,7 @@ async function runSession({
     // Connected, so a later failed connect() is Studio's retry, not a missed deadline.
     session.closeIfFailed = undefined
     events.emit(eventName.studioConnected, { url: studioUrl, runner: identity, versions: { studio: studioVersion, kubb: kubbVersion, runner: version } })
-    if (!session.closed) timer = setTimeout(heartbeat, heartbeatInterval)
+    if (!session.closed) timer = setTimeout(() => void heartbeat(), heartbeatInterval)
   }
   void session.connected.promise.then(onConnected, () => {})
 

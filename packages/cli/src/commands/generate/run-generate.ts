@@ -205,7 +205,7 @@ async function watch({ configs, summary, quiet, plain, silent }: GenerateOptions
         pending = false
         return build()
       })
-      .catch((error) => reportOutsideBuild({ summary, value: error }))
+      .catch((error: unknown) => reportOutsideBuild({ summary, value: error }))
     return queue
   }
   const { promise: ended, resolve: end } = Promise.withResolvers<number>()

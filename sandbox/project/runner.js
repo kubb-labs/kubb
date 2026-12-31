@@ -14,27 +14,29 @@ const CONFIG = 'kubb.config.js'
 // registry.js sends the request of `kubb add` for the Kubb registry here. npm asks again for a package it has in
 // its cache with `If-None-Match`, which the page would send on, and the npm registry refuses the CORS preflight that
 // header needs. An answer without `ETag` also keeps npm from asking that way.
-function forward({ port, host }) {
-  createHttpServer(async (request, response) => {
-    try {
-      const target = new URL(request.url, `http://${host}`)
-      if (target.host !== host) throw new Error(`Not ${host}`)
-      const answer = await fetch(target)
-      response.writeHead(answer.status, { 'content-type': answer.headers.get('content-type') ?? 'application/octet-stream' })
-      if (!answer.body) {
-        response.end()
-        return
-      }
-      await pipeline(Readable.fromWeb(answer.body), response)
-    } catch {
-      // Once the answer has started, the status is out, so the connection ends early and the client sees a failure.
-      if (response.headersSent) {
-        response.destroy()
-        return
-      }
-      response.writeHead(502).end()
+async function answer({ host, request, response }) {
+  try {
+    const target = new URL(request.url, `http://${host}`)
+    if (target.host !== host) throw new Error(`Not ${host}`)
+    const answered = await fetch(target)
+    response.writeHead(answered.status, { 'content-type': answered.headers.get('content-type') ?? 'application/octet-stream' })
+    if (!answered.body) {
+      response.end()
+      return
     }
-  }).listen(port, '127.0.0.1')
+    await pipeline(Readable.fromWeb(answered.body), response)
+  } catch {
+    // Once the answer has started, the status is out, so the connection ends early and the client sees a failure.
+    if (response.headersSent) {
+      response.destroy()
+      return
+    }
+    response.writeHead(502).end()
+  }
+}
+
+function forward({ port, host }) {
+  createHttpServer((request, response) => void answer({ host, request, response })).listen(port, '127.0.0.1')
 }
 
 forward({ port: 7001, host: 'kubb.dev' })

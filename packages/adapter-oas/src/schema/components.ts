@@ -95,7 +95,7 @@ function isObject(value: unknown): value is Record<string, unknown> {
 function* collectRefs(schema: unknown, renames: Map<string, string>): Generator<string, void, undefined> {
   if (!schema || typeof schema !== 'object') return
 
-  for (const key in schema) {
+  for (const key of Object.keys(schema)) {
     const value = (schema as Record<string, unknown>)[key]
     if (key !== '$ref' || typeof value !== 'string') {
       yield* collectRefs(value, renames)

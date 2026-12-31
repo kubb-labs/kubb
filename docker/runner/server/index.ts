@@ -21,8 +21,8 @@ process.once('SIGTERM', stop)
 
 createHealthServer({ version: runnerPackage.version, signal: shutdown.signal })
   .listen({ port: Number(process.env.PORT ?? 3000), host: process.env.HOST ?? '0.0.0.0' })
-  .catch((error: Error) => {
-    logger.error('runner:boot', error.message)
+  .catch((error: unknown) => {
+    logger.error('runner:boot', error instanceof Error ? error.message : String(error))
     process.exitCode = 1
     stop()
   })
