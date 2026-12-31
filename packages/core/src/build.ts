@@ -81,8 +81,10 @@ export class Generation implements BuildState {
    * The plugins in the order they run, keyed by name. Empty before `resolve`.
    */
   readonly plugins = new Map<string, NormalizedPlugin>()
-  // A resolver reads it when it is built, so it is set before `setupPlugins`.
-  readonly shared: BuildState['shared']
+  /**
+   * The shared folder and its schemas. `undefined` before `resolve`, and without a shared folder.
+   */
+  shared: BuildState['shared']
   readonly provided: BuildState['provided'] = new Map()
   readonly generatedPaths: BuildState['generatedPaths'] = new Set()
   readonly schemaPaths: BuildState['schemaPaths'] = new Map()
@@ -114,15 +116,12 @@ export class Generation implements BuildState {
   }
 
   constructor(config: Config, { run, signal, git, sharedSchemas }: BuildOptions = {}) {
-    const sharedDir = getSharedDir(config)
-
     this.config = config
     this.run = run
     this.signal = AbortSignal.any([signal, run?.signal].filter((item) => item !== undefined))
     this.git = git
     this.sharedSchemas = sharedSchemas
     this.adapter = config.adapter ?? null
-    this.shared = sharedDir && sharedSchemas ? { path: sharedDir, schemas: sharedSchemas.names, written: sharedSchemas.written } : undefined
   }
 
   /**
@@ -182,15 +181,18 @@ export class Generation implements BuildState {
   }
 
   /**
-   * Works out the directories `output.clean` empties, normalizes, checks and orders the plugins, and reads
+   * Works out the shared folder and the directories `output.clean` empties, normalizes, checks and orders the plugins, and reads
    * `config.input` into the source the adapter parses.
    * Throws `KUBB_CLEAN_ROOT` when a directory to empty is the project root or a parent of it.
    */
   resolve(): void {
-    const { config } = this
+    const { config, sharedSchemas } = this
+    const sharedDir = getSharedDir(config)
+    if (sharedDir && sharedSchemas) this.shared = { path: sharedDir, schemas: sharedSchemas.names, written: sharedSchemas.written }
+
     const dirsToClean: Array<[option: string, dir: string]> = []
     if (config.output.clean) dirsToClean.push(['output.path', getOutputDir(config)])
-    if (this.shared && this.sharedSchemas?.clean) dirsToClean.push(['shared.path', this.shared.path])
+    if (this.shared && sharedSchemas?.clean) dirsToClean.push(['shared.path', this.shared.path])
 
     // clean only removes generated code. Refuse when the output resolves to the project root or
     // an ancestor of it, otherwise the wipe would delete kubb.config and every source file.
