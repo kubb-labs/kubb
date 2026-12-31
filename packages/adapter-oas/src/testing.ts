@@ -258,6 +258,6 @@ class TreeChecker {
 /**
  * Creates a checker that lists what plugins cannot rely on in an `InputNode`, one sentence per problem.
  */
-export function createTreeChecker(input: ast.InputNode): TreeChecker {
+export function createTreeChecker(input: ast.InputNode): { check(): Array<string> } {
   return new TreeChecker(input)
 }
