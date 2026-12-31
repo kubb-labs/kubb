@@ -295,9 +295,6 @@ importers:
       '@kubb/studio':
         specifier: workspace:*
         version: link:../../packages/studio
-      jiti:
-        specifier: 2.7.0
-        version: 2.7.0
       kubb:
         specifier: workspace:*
         version: link:../../packages/kubb
@@ -332,6 +329,9 @@ importers:
       gunshi:
         specifier: ^0.37.3
         version: 0.37.3
+      jiti:
+        specifier: ^2.7.0
+        version: 2.7.0
 
   internals/utils:
     devDependencies:
@@ -409,6 +409,9 @@ importers:
       '@kubb/core':
         specifier: workspace:*
         version: link:../core
+      jiti:
+        specifier: ^2.7.0
+        version: 2.7.0
     devDependencies:
       '@clack/core':
         specifier: ^1.6.1
@@ -618,6 +621,9 @@ importers:
       '@kubb/core':
         specifier: workspace:*
         version: link:../core
+      jiti:
+        specifier: ^2.7.0
+        version: 2.7.0
     devDependencies:
       '@clack/prompts':
         specifier: ^1.9.1
@@ -661,6 +667,9 @@ importers:
       '@kubb/core':
         specifier: workspace:*
         version: link:../core
+      jiti:
+        specifier: ^2.7.0
+        version: 2.7.0
       webpack-virtual-modules:
         specifier: ^0.6.2
         version: 0.6.2

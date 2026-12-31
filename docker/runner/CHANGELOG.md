@@ -5,6 +5,7 @@
 ### Changed
 
 - The Docker runner now lives in the Kubb repository under `docker/runner/`.
+- The runner loads the config with the loader of the Kubb CLI, so a config loads the same way under `kubb generate` and in Studio. A `.js` config and the TypeScript files a config imports are read again on every load.
 - The image starts with an empty plugin list. Install the extensions your project needs from Studio or add them to a derived image.
 - A failed ping to `KUBB_RUNNER_HEARTBEAT_URL` now logs the HTTP status, such as `HTTP 503`, instead of `Error`.
 - The image is built on Alpine with Alpine's Node.js package instead of Debian, which shrinks it from about 520 MB to about 215 MB. It now runs Node.js 26, and the `NODE_VERSION` build argument is replaced by `ALPINE_VERSION`. An extension with a native dependency needs a musl build of it.
