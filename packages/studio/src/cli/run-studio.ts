@@ -31,7 +31,7 @@ import { generateRunnerKey } from '../runner/runner-key.ts'
 import { startTokenRefresher, type TokenRefresher } from '../pairing/token-refresher.ts'
 import '../runner/studio-diagnostics.ts'
 import { type studioPermissionArgs, toRunnerPermissions } from './args.ts'
-import { clearCredentials, type Credentials, getCredentialsPath, getMachineId, readCredentials, readPairedStudioUrl, updateCredentials } from './credentials.ts'
+import { clearCredentials, type Credentials, getMachineId, getTokenStore, readCredentials, readPairedStudioUrl, updateCredentials } from './credentials.ts'
 import { copyToClipboard } from './copy-to-clipboard.ts'
 import { loadBuild } from './load-build.ts'
 import { openInBrowser } from './open-in-browser.ts'
@@ -184,7 +184,7 @@ export async function login({ studioUrl, autoOpen }: StudioOptions, { signal, pr
       return { ...paired, ...(keepsIdentity && previous.projects ? { projects: previous.projects } : {}) }
     })
 
-    console.log(`Credentials stored in ${getCredentialsPath()}`)
+    console.log(`Credentials stored in ${await getTokenStore()}`)
 
     return credentials
   } catch (error) {
@@ -258,7 +258,7 @@ export async function redeemPairing(
   })
 
   logStep(`Paired as ${runner.name}${organization?.slug ? ` · org ${organization.slug}` : ''} with a pairing code`)
-  console.log(`Credentials stored in ${getCredentialsPath()}`)
+  console.log(`Credentials stored in ${await getTokenStore()}`)
 
   return credentials
 }

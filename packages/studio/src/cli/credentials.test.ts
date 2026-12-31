@@ -25,7 +25,8 @@ vi.mock('@napi-rs/keyring', () => ({
     }
     async getPassword() {
       if (!keychain.available) throw new Error("Couldn't access platform storage: AccessDenied")
-      if (keychain.pending) return keychain.pending
+      // A slow keychain: the read waits, then answers with what it holds.
+      if (keychain.pending) await keychain.pending
       return keychain.items.get(this.account) ?? null
     }
     async deletePassword() {
@@ -40,6 +41,7 @@ import {
   getMachineId,
   getProjectKubbHome,
   getProjectRoot,
+  getTokenStore,
   readCredentials,
   redactSecrets,
   updateCredentials,
@@ -77,6 +79,7 @@ describe('getMachineId', () => {
 
     expect((await stat(getProjectKubbHome())).mode & 0o777).toBe(0o700)
     expect((await readFile(path.join(getProjectKubbHome(), 'machine-secret'), 'utf8')).length).toBe(64)
+    expect((await stat(path.join(getProjectKubbHome(), 'machine-secret'))).mode & 0o777).toBe(0o600)
   })
 })
 
@@ -108,22 +111,50 @@ describe('readCredentials', () => {
     await expect(readCredentials()).resolves.toBeNull()
   })
 
-  it('keeps the runner key in the keychain and out of the credential file, and forgets it on clear', async () => {
+  it('keeps the token and the runner key in the keychain and out of the credential file, and forgets them on clear', async () => {
     await writeCredentials({ ...released, privateKey: 'pem' })
 
-    expect(JSON.parse(await readFile(getCredentialsPath(), 'utf8'))).not.toHaveProperty('privateKey')
-    await expect(readCredentials()).resolves.toMatchObject({ privateKey: 'pem' })
+    const file = JSON.parse(await readFile(getCredentialsPath(), 'utf8'))
+    expect(file).not.toHaveProperty('token')
+    expect(file).not.toHaveProperty('privateKey')
+    await expect(readCredentials()).resolves.toMatchObject({ token: 'token', privateKey: 'pem' })
+    await expect(getTokenStore()).resolves.toBe('the system keychain')
 
     await clearCredentials()
     expect(keychain.items.size).toBe(0)
   })
 
-  it('keeps the runner key in the credential file when the keychain refuses it', async () => {
+  it('keeps the token and the runner key in the credential file when the keychain refuses them', async () => {
     keychain.available = false
     await writeCredentials({ ...released, privateKey: 'pem' })
 
-    expect(JSON.parse(await readFile(getCredentialsPath(), 'utf8'))).toMatchObject({ privateKey: 'pem' })
-    await expect(readCredentials()).resolves.toMatchObject({ privateKey: 'pem' })
+    expect(JSON.parse(await readFile(getCredentialsPath(), 'utf8'))).toMatchObject({ token: 'token', privateKey: 'pem' })
+    await expect(readCredentials()).resolves.toMatchObject({ token: 'token', privateKey: 'pem' })
+    await expect(getTokenStore()).resolves.toBe(getCredentialsPath())
+  })
+
+  it('reads a token an older Kubb left in the credential file, and moves it to the keychain on the next write', async () => {
+    await writeFile(getCredentialsPath(), JSON.stringify(released))
+
+    await expect(readCredentials()).resolves.toMatchObject({ token: 'token' })
+
+    await updateCredentials((current) => current && { ...current, token: 'refreshed' })
+    expect(JSON.parse(await readFile(getCredentialsPath(), 'utf8'))).not.toHaveProperty('token')
+    await expect(readCredentials()).resolves.toMatchObject({ token: 'refreshed' })
+  })
+
+  it('treats a credential as not paired when the keychain that holds its token does not answer', async () => {
+    await writeCredentials(released)
+    keychain.available = false
+
+    await expect(readCredentials()).resolves.toBeNull()
+  })
+
+  it.skipIf(process.platform === 'win32')('lets only the owner read the credential file, also one an older Kubb wrote', async () => {
+    await writeFile(getCredentialsPath(), JSON.stringify(released), { mode: 0o644 })
+    await writeCredentials(released)
+
+    expect((await stat(getCredentialsPath())).mode & 0o777).toBe(0o600)
   })
 })
 
