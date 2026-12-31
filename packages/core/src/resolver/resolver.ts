@@ -107,10 +107,10 @@ export class Resolver {
    */
   readonly fileName: (node: SchemaNode | OperationNode, exportName?: string) => string | undefined
   readonly #options: ResolverBuildOptions
-  readonly #memo = memo.create<string, unknown>()
-  readonly #names = { renamer: createRenamer(), strings: memo.create<string, string>(), arrays: createNameNode() }
-  readonly #fileNames = { renamer: createRenamer(), strings: memo.create<string, string>(), arrays: createNameNode() }
-  readonly #outputDirs = memo.create<Output, Map<string, string>>({ weak: true })
+  readonly #memo = new Map<string, unknown>()
+  readonly #names = { renamer: createRenamer(), strings: new Map<string, string>(), arrays: createNameNode() }
+  readonly #fileNames = { renamer: createRenamer(), strings: new Map<string, string>(), arrays: createNameNode() }
+  readonly #outputDirs = new WeakMap<Output, Map<string, string>>()
   readonly #tagParents = new Map<string, string>()
   // `options.file.baseName` and `options.file.path`, bound to the resolver so they can reach `this`.
   readonly #fileRules: FileRules

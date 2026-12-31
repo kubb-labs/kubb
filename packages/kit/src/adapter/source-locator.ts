@@ -1,4 +1,4 @@
-import { defined, memo, unescapePointerToken } from '@internals/utils'
+import { BoundedMap, defined, memo, unescapePointerToken } from '@internals/utils'
 import type { Adapter, SourceRange } from '@kubb/core'
 import { COLLECTION_STYLE, CORE_SCHEMA, EVENT_ID, load, parseEvents, SCALAR_STYLE } from 'js-yaml'
 import type { Event } from 'js-yaml'
@@ -33,7 +33,7 @@ class IndexCache {
   #timer: ReturnType<typeof setTimeout> | undefined
 
   static #createStore() {
-    return memo.create<string, Locator | undefined>({ max: 8 })
+    return new BoundedMap<string, Locator | undefined>(8)
   }
 
   get({ source, compute }: { source: string; compute: () => Locator | undefined }): Locator | undefined {

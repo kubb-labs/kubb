@@ -1,4 +1,4 @@
-import { keysOf, memo } from '@internals/utils'
+import { BoundedMap, keysOf, memo } from '@internals/utils'
 import type { InlineTextKind } from './rewrite-nodes.ts'
 import { parse } from 'yuku'
 
@@ -28,7 +28,7 @@ const kinds = keysOf(contexts)
 
 // The same fragment is read several times while one file is inlined. The text is the key as it is: joined into a longer
 // key, it would be copied and hashed again on every read.
-const analyses = memo.create<string, Map<string, Analysis>>({ max: 1000 })
+const analyses = new BoundedMap<string, Map<string, Analysis>>(1000)
 
 // Reads `text` as `kind`, or, when that fails or no kind is given, as the first kind it parses as without errors.
 function analyze(text: string, lang: Lang, kind: InlineTextKind | undefined): Analysis {

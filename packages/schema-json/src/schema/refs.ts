@@ -34,9 +34,9 @@ export type RefsOptions = {
 export class Refs {
   readonly schemaPrefix: string
   readonly #document: Record<string, unknown>
-  readonly #targets = memo.create<string, unknown>()
-  readonly #resolvedNodeCache = memo.create<string, ast.SchemaNode | undefined>()
-  readonly #mergedNodeCache = memo.create<string, ast.SchemaNode>()
+  readonly #targets = new Map<string, unknown>()
+  readonly #resolvedNodeCache = new Map<string, ast.SchemaNode | undefined>()
+  readonly #mergedNodeCache = new Map<string, ast.SchemaNode>()
   readonly #resolvingRefs = new Set<string>()
 
   constructor({ document, schemaPrefix = '#/$defs/' }: RefsOptions) {

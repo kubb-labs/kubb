@@ -6,7 +6,7 @@
  */
 import { dirname, isAbsolute, relative } from 'node:path'
 import process from 'node:process'
-import { memo } from '@internals/utils'
+import { BoundedMap, memo } from '@internals/utils'
 import type { ExportNode, ImportNode, ModuleName, SourceNode, Space } from '../nodes/file.ts'
 import { createExport, createImport } from '../nodes/import-export.ts'
 import { getNames, getSpace, isExported } from './module-names.ts'
@@ -94,7 +94,7 @@ function toStatements(nodes: ReadonlyArray<ImportNode | ExportNode>, formOf: (it
  * merge, and the path math dominated that sort on large specs. Two levels keep the existing strings
  * as keys, so lookups reuse their hashes instead of hashing a new joined key each time.
  */
-const specifierCache = memo.create<string, Map<string, string>>({ max: 10_000 })
+const specifierCache = new BoundedMap<string, Map<string, string>>(10_000)
 
 /**
  * Module specifier that imports `filePath` from the file at `root`: POSIX, relative to that file's directory, `./`-prefixed unless it climbs with `../`.

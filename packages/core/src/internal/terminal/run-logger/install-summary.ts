@@ -54,7 +54,7 @@ class Summary {
   readonly #tracker: FileChangeTracker | undefined
   readonly #version: string
   // An array config often shares one root, so its `node_modules` is read once.
-  readonly #versions: Map<string, Promise<Versions | undefined>> = memo.create()
+  readonly #versions: Map<string, Promise<Versions | undefined>> = new Map()
   // The running config's name, for the plain verdict of a config that ends without a summary.
   #name = ''
 
