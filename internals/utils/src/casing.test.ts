@@ -30,7 +30,7 @@ describe('casing', () => {
   })
 })
 
-describe('casing of text outside the fast path', () => {
+describe('casing edge cases', () => {
   test.each([
     // a symbol is not a word boundary, takes the place of the first letter, and is removed at the end
     ['$ref', 'ref', 'ref'],
