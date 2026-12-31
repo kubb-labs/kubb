@@ -1,3 +1,4 @@
+import { keysOf, recordOf } from '@internals/utils'
 import type { RunnerPermission } from '../protocol.ts'
 
 export const studioConnectionArgs = {
@@ -35,9 +36,12 @@ export type BooleanFlag = { type: 'boolean'; description: string; default: false
 /**
  * One `--allow-*` boolean flag per {@link RunnerPermission}, off by default.
  */
-export const studioPermissionArgs = Object.fromEntries(
-  Object.entries(studioPermissionFlags).map(([key, description]) => [key, { type: 'boolean', description, default: false, toKebab: true }]),
-) as Record<RunnerPermission, BooleanFlag>
+export const studioPermissionArgs = recordOf(keysOf(studioPermissionFlags), (key): BooleanFlag => ({
+  type: 'boolean',
+  description: studioPermissionFlags[key],
+  default: false,
+  toKebab: true,
+}))
 
 /** The flag for a runner permission or other camelCase key, such as `allowReadInput` → `--allow-read-input`. */
 export function toFlag(key: string): string {
@@ -48,8 +52,5 @@ export function toFlag(key: string): string {
  * Maps the parsed `--allow-*` flags onto the runner permissions.
  */
 export function toRunnerPermissions(values: Partial<Record<string, unknown>>): Record<RunnerPermission, boolean> {
-  return Object.fromEntries(Object.keys(studioPermissionFlags).map((permission) => [permission, values[permission] === true])) as Record<
-    RunnerPermission,
-    boolean
-  >
+  return recordOf(keysOf(studioPermissionFlags), (permission) => values[permission] === true)
 }

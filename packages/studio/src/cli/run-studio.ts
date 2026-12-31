@@ -314,7 +314,7 @@ export async function connect(options: StudioOptions, context: ConnectContext = 
     interruptCode ??= exitCode.sigterm
     stop()
   }
-  const processEvents = process as unknown as NodeJS.EventEmitter
+  const processEvents = process
   if (!context.signal) {
     processEvents.once('SIGINT', onInterrupt)
     processEvents.once('SIGTERM', onTerminate)

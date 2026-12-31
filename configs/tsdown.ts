@@ -21,8 +21,6 @@ export type Options = {
   alias?: Record<string, string>
 }
 
-type SourceMap = { sourcesContent?: Array<string | null> }
-
 /**
  * Drops the embedded source text from the source maps, which is more than half of their size.
  * The maps keep their mappings, so a stack trace still resolves to its file and line.
@@ -38,11 +36,11 @@ const sourceMapWithoutSources: Plugin = {
         .filter((fileName) => fileName.endsWith('.js'))
         .map(async (fileName) => {
           const file = join(dir, `${fileName}.map`)
-          const map = await readFile(file, 'utf8').then(
-            (text) => JSON.parse(text) as SourceMap,
+          const map: unknown = await readFile(file, 'utf8').then(
+            (text) => JSON.parse(text),
             () => undefined,
           )
-          if (!map?.sourcesContent) return
+          if (typeof map !== 'object' || map === null || !('sourcesContent' in map) || !map.sourcesContent) return
 
           await writeFile(file, JSON.stringify({ ...map, sourcesContent: undefined }))
         }),

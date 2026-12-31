@@ -1,7 +1,7 @@
 import * as prompts from '@clack/prompts'
 import { KUBB_CONFIG_FILENAME } from '@internals/shared'
 import { canUseTTY } from '@internals/shared/cli'
-import { isCIEnvironment, keysOf } from '@internals/utils'
+import { isCIEnvironment, keysOf, recordOf } from '@internals/utils'
 import { RunnerPermission } from '../protocol.ts'
 import { type Credentials, CredentialStore, getProjectRoot } from './credentials.ts'
 import type { StudioOptions } from './run-studio.ts'
@@ -59,10 +59,7 @@ export async function resolvePermissions(
 ): Promise<Record<RunnerPermission, boolean>> {
   const project = getProjectRoot()
   const remembered = credentials.projects?.[project]
-  const granted = Object.fromEntries(PERMISSIONS.map(({ key }) => [key, options.permission[key] || remembered?.[key] === true])) as Record<
-    RunnerPermission,
-    boolean
-  >
+  const granted = recordOf(keysOf(PERMISSION_PROMPTS), (key) => options.permission[key] || remembered?.[key] === true)
   // `edit` asks again for every permission no flag grants, with the saved ones checked.
   const pending = PERMISSIONS.filter(({ key }) => !options.permission[key] && (edit || typeof remembered?.[key] !== 'boolean'))
 
