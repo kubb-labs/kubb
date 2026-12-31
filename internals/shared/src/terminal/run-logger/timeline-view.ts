@@ -1,10 +1,10 @@
 import { styleText } from 'node:util'
-import { logLevel as logLevelMap } from '../../../summary/result.ts'
-import { createTimeline, type Step, type StepLine, type Timeline } from '../../../generation/timeline.ts'
+import { logLevel as logLevelMap } from '../../generation/generation-result.ts'
+import { createTimeline, type Step, type StepLine, type Timeline } from '../../generation/timeline.ts'
 import { formatMs } from '@internals/utils'
 import { eventName, type KubbEvent } from '@kubb/core'
 import type { LoggerContext } from './context.ts'
-import type { Spinner } from './spinner.ts'
+import type { Spinner } from './run-spinner.ts'
 
 const LEVEL_SYMBOLS = {
   info: '',

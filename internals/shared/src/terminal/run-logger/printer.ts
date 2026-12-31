@@ -4,10 +4,10 @@ import { styleText } from 'node:util'
 import { getInputPath, pluralize, read } from '@internals/utils'
 import type { Adapter, Config, DiagnosticFormatOptions, FinishedCommand, KubbEvent, ProblemDiagnostic } from '@kubb/core'
 import { Diagnostics, eventName, getEventSource, getInputKind } from '@kubb/core'
-import { logLevel as logLevelMap } from '../../../summary/result.ts'
-import { locateInSpec } from '../spec-frame.ts'
+import { logLevel as logLevelMap } from '../../generation/generation-result.ts'
+import { locateInSpec } from './spec-frame.ts'
 import type { LoggerContext } from './context.ts'
-import type { Spinner } from './spinner.ts'
+import type { Spinner } from './run-spinner.ts'
 
 export type PrinterOptions = { ctx: LoggerContext; spinner: Spinner }
 

@@ -5,15 +5,15 @@ import { type Config, type Diagnostic, eventName, getEventSource, type KubbEvent
 import { FileChangeTracker, type OutputChanges } from '../../generation/file-changes.ts'
 import { toGenerationResult } from '../../generation/generation.ts'
 import { printSummary, type PrintSummaryOptions } from '../../summary/print-summary.ts'
-import { type GenerationResult, logLevel as logLevelMap, type Versions } from '../../summary/result.ts'
-import { writer as defaultWriter } from '../ui/log.ts'
-import { createLoggerContext, type LoggerContext } from './features/context.ts'
-import { Printer } from './features/printer.ts'
-import { Spinner } from './features/spinner.ts'
-import { TimelineView } from './features/timeline-view.ts'
+import { type GenerationResult, logLevel as logLevelMap, type Versions } from '../../generation/generation-result.ts'
+import { writer as defaultWriter } from '../log/log.ts'
+import { createLoggerContext, type LoggerContext } from './context.ts'
+import { Printer } from './printer.ts'
+import { Spinner } from './run-spinner.ts'
+import { TimelineView } from './timeline-view.ts'
 import { locateDiagnostics } from './spec-frame.ts'
 import { readVersions } from './versions.ts'
-import type { LoggerWriter } from './logger-writer.ts'
+import type { LoggerWriter } from '../writer/logger-writer.ts'
 
 export type SummaryOptions = {
   /** Output verbosity. Use the {@link logLevelMap} constants. */

@@ -1,6 +1,6 @@
 import { styleText } from 'node:util'
-import { logLevel as logLevelMap } from '../../../summary/result.ts'
-import type { LoggerWriter } from '../logger-writer.ts'
+import { logLevel as logLevelMap } from '../../generation/generation-result.ts'
+import type { LoggerWriter } from '../writer/logger-writer.ts'
 
 /**
  * What the logger shares with its features: the writer, the verbosity flags, and the two run-wide

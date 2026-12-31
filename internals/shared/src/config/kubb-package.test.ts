@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { BUNDLED_PACKAGES } from './kubb-package.ts'
 
-const kubbPackage = JSON.parse(readFileSync(new URL('../../../packages/kubb/package.json', import.meta.url), 'utf8')) as {
+const kubbPackage = JSON.parse(readFileSync(new URL('../../../../packages/kubb/package.json', import.meta.url), 'utf8')) as {
   dependencies: Record<string, string>
 }
 

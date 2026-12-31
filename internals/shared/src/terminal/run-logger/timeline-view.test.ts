@@ -2,9 +2,9 @@ import path from 'node:path'
 import { stripVTControlCharacters } from 'node:util'
 import { type Config, createRun, type KubbEventInput } from '@kubb/core'
 import { describe, expect, it } from 'vitest'
-import { logLevel } from '../../../summary/result.ts'
-import { createRichLines } from '../../../testing.ts'
-import { installSummary } from '../summary.ts'
+import { logLevel } from '../../generation/generation-result.ts'
+import { createRichLines } from '../../testing.ts'
+import { installSummary } from './install-summary.ts'
 
 const root = path.resolve('/projects/app')
 const config = { root, name: 'petStore', input: './petStore.yaml', output: { path: './src/gen' }, plugins: [{}] } as unknown as Config

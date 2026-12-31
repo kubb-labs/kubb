@@ -1,6 +1,6 @@
 import { readInstalledPackages } from '@kubb/core'
-import { BUNDLED_PACKAGES } from '../../kubb-package.ts'
-import type { Versions } from '../../summary/result.ts'
+import { BUNDLED_PACKAGES } from '../../config/kubb-package.ts'
+import type { Versions } from '../../generation/generation-result.ts'
 
 /**
  * `version`, the running Kubb's own, and each installed extension package of the project at `root`: its dependencies that ship a

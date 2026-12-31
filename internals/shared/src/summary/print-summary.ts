@@ -1,10 +1,10 @@
 import { styleText } from 'node:util'
 import type { ValueOf } from '@internals/utils'
 import type { DiagnosticFormatOptions } from '@kubb/core'
-import { type GenerationResult, logLevel as logLevelMap } from './result.ts'
+import { type GenerationResult, logLevel as logLevelMap } from '../generation/generation-result.ts'
 import { formatPlainSummary } from './plain-summary.ts'
 import { buildReport } from './report.ts'
-import { formatSummary, type SummaryRenderer } from './summary.ts'
+import { formatSummary, type SummaryRenderer } from './format-summary.ts'
 
 /**
  * Renders the summary as plain `console.log` lines so it works in every CLI (no clack/TTY

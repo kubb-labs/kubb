@@ -1,8 +1,8 @@
 import * as prompts from '@clack/prompts'
-import { isRichOutput } from '../utils/env.ts'
-import { clackWriter } from '../loggers/clack-writer.ts'
-import { createPlainWriter, SYMBOLS } from '../loggers/plain-writer.ts'
-import type { LoggerWriter } from '../loggers/logger-writer.ts'
+import { isRichOutput } from '../env.ts'
+import { clackWriter } from '../writer/clack-writer.ts'
+import { createPlainWriter, SYMBOLS } from '../writer/plain-writer.ts'
+import type { LoggerWriter } from '../writer/logger-writer.ts'
 
 /** The writer the loggers draw with on this terminal, so a command's own lines look like its run. */
 export function writer(): LoggerWriter {

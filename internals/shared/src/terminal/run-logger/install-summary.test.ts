@@ -8,9 +8,9 @@ import { type Config, createKubb, createRun, type Diagnostic, Diagnostics, type 
 import { getAgentProfile } from 'gunshi/agent'
 import { describe, expect, it, vi } from 'vitest'
 import { createRichLines } from '../../testing.ts'
-import { logLevel } from '../../summary/result.ts'
-import { installSummary } from './summary.ts'
-import { createPlainWriter } from './plain-writer.ts'
+import { logLevel } from '../../generation/generation-result.ts'
+import { installSummary } from './install-summary.ts'
+import { createPlainWriter } from '../writer/plain-writer.ts'
 
 vi.mock('gunshi/agent', () => ({ getAgentProfile: vi.fn(() => ({ isAgent: false })) }))
 

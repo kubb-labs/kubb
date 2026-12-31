@@ -1,6 +1,6 @@
 import { styleText } from 'node:util'
 import * as prompts from '@clack/prompts'
-import { isRichOutput } from '../utils/env.ts'
+import { isRichOutput } from '../env.ts'
 import { writer } from './log.ts'
 
 const SPONSOR_TIPS = [

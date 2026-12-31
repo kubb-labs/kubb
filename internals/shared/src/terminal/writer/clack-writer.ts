@@ -1,6 +1,6 @@
 import { styleText } from 'node:util'
 import * as clack from '@clack/prompts'
-import { exitCode } from '../utils/exit-code.ts'
+import { exitCode } from '../exit-code.ts'
 import type { LoggerWriter, WriterSpinner } from './logger-writer.ts'
 
 function createSpinner(): WriterSpinner {

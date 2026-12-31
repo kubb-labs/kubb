@@ -1,8 +1,8 @@
 import { formatMs } from '@internals/utils'
 import { Diagnostics } from '@kubb/core'
-import type { GenerationResult } from './result.ts'
+import type { GenerationResult } from '../generation/generation-result.ts'
 import { buildReport, type Report } from './report.ts'
-import { displayPath, plural } from './summary.ts'
+import { displayPath, plural } from './format-summary.ts'
 
 /**
  * The most changed files the plain summary lists per config. A first run can write thousands, which costs an agent

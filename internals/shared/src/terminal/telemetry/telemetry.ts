@@ -6,7 +6,7 @@ import process from 'node:process'
 import { type Config, type Diagnostic, Diagnostics, eventName, type KubbEvent, type ProblemDiagnostic } from '@kubb/core'
 import { getElapsedMs, getErrorChain, isCIEnvironment, runtime } from '@internals/utils'
 import { getAgentProfile } from 'gunshi/agent'
-import { readTelemetrySettings } from './utils/telemetry-settings.ts'
+import { readTelemetrySettings } from './telemetry-settings.ts'
 
 /** OpenTelemetry ingestion endpoint for anonymous usage telemetry. */
 const OTLP_ENDPOINT = 'https://otlp.kubb.dev'

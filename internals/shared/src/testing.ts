@@ -1,9 +1,9 @@
 import process from 'node:process'
 import { vi } from 'vitest'
-import { createPlainWriter } from './terminal/loggers/plain-writer.ts'
-import type { LoggerWriter } from './terminal/loggers/logger-writer.ts'
-import * as log from './terminal/ui/log.ts'
-import * as env from './terminal/utils/env.ts'
+import { createPlainWriter } from './terminal/writer/plain-writer.ts'
+import type { LoggerWriter } from './terminal/writer/logger-writer.ts'
+import * as log from './terminal/log/log.ts'
+import * as env from './terminal/env.ts'
 
 /**
  * Draws the rich view as lines through `write`, so a test can read what a person at a terminal sees. clack puts no

@@ -18,13 +18,13 @@ import {
   trackRun,
 } from './telemetry.ts'
 import type { OtlpPayloadOptions } from './telemetry.ts'
-import { readTelemetrySettings } from './utils/telemetry-settings.ts'
+import { readTelemetrySettings } from './telemetry-settings.ts'
 
 vi.mock('node:child_process', () => ({ spawn: vi.fn() }))
 // Detection reads the environment once, at import, so the tests set the agent through the mock.
 vi.mock('gunshi/agent', () => ({ getAgentProfile: vi.fn(() => ({ isAgent: false })) }))
 // Keeps every test away from the real `~/.kubb/telemetry.json`.
-vi.mock('./utils/telemetry-settings.ts', () => ({ readTelemetrySettings: vi.fn(() => ({})) }))
+vi.mock('./telemetry-settings.ts', () => ({ readTelemetrySettings: vi.fn(() => ({})) }))
 
 afterEach(() => {
   vi.mocked(spawn).mockReset()

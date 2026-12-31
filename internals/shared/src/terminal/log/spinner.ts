@@ -1,5 +1,5 @@
 import { styleText } from 'node:util'
-import type { WriterSpinner } from '../loggers/logger-writer.ts'
+import type { WriterSpinner } from '../writer/logger-writer.ts'
 import { writer } from './log.ts'
 
 /**
