@@ -1,5 +1,6 @@
 import { ast, type OperationNode, type Printer, type PrinterFactoryOptions, type SchemaNode } from '@kubb/ast'
-import { type Config, type Plugin } from '@kubb/core'
+import { Resolver } from '@kubb/core'
+import type { Config, Plugin, PrinterContext } from '@kubb/core'
 import { createBuildContext, createMockedAdapter, readResolver, resolve, runPasses } from '@kubb/core/mocks'
 import { describe, expect, it, vi } from 'vitest'
 import { Code, File, Schema } from '@kubb/renderer-jsx'
@@ -7,8 +8,6 @@ import { jsx } from '@kubb/renderer-jsx/jsx-runtime'
 import { definePrinter } from '../file/printer.ts'
 import { defineTemplate } from './template.ts'
 import { defineExtension } from './extension.ts'
-import { Resolver } from '@kubb/core'
-import type { PrinterContext } from '@kubb/core'
 
 const ref = (name: string) => ast.factory.createSchema({ type: 'ref', name, ref: `#/components/schemas/${name}` })
 
@@ -90,13 +89,15 @@ function examplePlugin(log: Array<string>, include?: Array<{ type: 'tag' | 'sche
   })()
 }
 
-describe('createVisitor', () => {
+describe('template walk', () => {
   it('gives a plugin that is not defined with kit one default resolver', async () => {
     const { buildContext } = await build([{ meta: { name: 'plugin-core' } }])
 
     expect(buildContext.plugins.get('plugin-core')?.templates).toStrictEqual([])
-    expect(readResolver(buildContext, 'plugin-core', buildContext.requirePlugin).name('Pet')).toBe('pet')
-    expect(readResolver(buildContext, 'plugin-core', buildContext.requirePlugin)).toBe(readResolver(buildContext, 'plugin-core', buildContext.requirePlugin))
+    expect(readResolver({ build: buildContext, name: 'plugin-core', requirePlugin: buildContext.requirePlugin }).name('Pet')).toBe('pet')
+    expect(readResolver({ build: buildContext, name: 'plugin-core', requirePlugin: buildContext.requirePlugin })).toBe(
+      readResolver({ build: buildContext, name: 'plugin-core', requirePlugin: buildContext.requirePlugin }),
+    )
   })
 
   it('runs macros, the resolver and every template kind', async () => {
@@ -289,7 +290,7 @@ describe('createVisitor', () => {
 
     const { buildContext } = await build([plugin], { tags })
 
-    expect(setTags.mock.contexts).toContain(readResolver(buildContext, 'plugin-tags', buildContext.requirePlugin))
+    expect(setTags.mock.contexts).toContain(readResolver({ build: buildContext, name: 'plugin-tags', requirePlugin: buildContext.requirePlugin }))
     expect(setTags).toHaveBeenCalledWith(tags)
     setTags.mockRestore()
   })

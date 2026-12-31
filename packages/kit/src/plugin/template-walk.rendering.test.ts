@@ -1,16 +1,14 @@
 import { ast, type FileNode, type OperationNode, type SchemaNode } from '@kubb/ast'
 import type { Macro } from '@kubb/ast'
-import { type Config, type Plugin } from '@kubb/core'
+import { Resolver } from '@kubb/core'
+import type { Config, Plugin, PluginParts, Template, TemplateContext } from '@kubb/core'
 import { type BuildContext, createBuildContext, createMockedAdapter, readResolver, resolve, runPasses } from '@kubb/core/mocks'
 import { describe, expect, it, test, vi } from 'vitest'
 import { defineExtension } from './extension.ts'
-import { Resolver } from '@kubb/core'
-import type { PluginParts } from '@kubb/core'
-import type { Template, TemplateContext } from '@kubb/core'
 
 type TestPlugin = { name: string; options?: object; parts?: Partial<PluginParts> }
 
-// Runs each plain test plugin through kit's `defineExtension`, so it gets kit's visitor.
+// Runs each plain test plugin through kit's `defineExtension`, so it gets kit's JSX renderer.
 function kit({ name, options = {}, parts }: TestPlugin): Plugin {
   return defineExtension({ kind: 'plugin', meta: { name }, setup: (userOptions) => ({ ...parts, options: userOptions }) })(options)
 }
@@ -246,7 +244,7 @@ describe('build template rendering', () => {
     await runPasses(sharedContext)
 
     const file = (pluginName: string, name: string) =>
-      readResolver(sharedContext, pluginName, sharedContext.requirePlugin).file({
+      readResolver({ build: sharedContext, name: pluginName, requirePlugin: sharedContext.requirePlugin }).file({
         name,
         extname: '.ts',
         root: '/project/gen/animals',

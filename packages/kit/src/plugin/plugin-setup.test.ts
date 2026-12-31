@@ -1,11 +1,10 @@
 import path from 'node:path'
 import { ast } from '@kubb/ast'
-import { type Config, Diagnostics, type Plugin } from '@kubb/core'
+import { Diagnostics, Resolver } from '@kubb/core'
+import type { Config, Plugin, ResolverInput } from '@kubb/core'
 import { createBuildContext, createMockedAdapter, readResolver, resolve, runPasses } from '@kubb/core/mocks'
 import { describe, expect, it } from 'vitest'
 import { defineExtension } from './extension.ts'
-import { Resolver } from '@kubb/core'
-import type { ResolverInput } from '@kubb/core'
 import { defineTemplate } from './template.ts'
 
 async function build(...plugins: Array<Plugin>) {
@@ -63,7 +62,9 @@ describe('setup of a plugin', () => {
 
     expect(problems).toStrictEqual([])
     expect(seen).toStrictEqual([expect.stringMatching(/^Bpet macro printer on .*"exclude":\[\{"type":"tag","pattern":"store"\}\].*"label":"on"/)])
-    expect((readResolver(buildContext, 'shared-types' as never, buildContext.requirePlugin) as Resolver).name('Pet')).toBe('SharedBPet')
+    expect((readResolver({ build: buildContext, name: 'shared-types' as never, requirePlugin: buildContext.requirePlugin }) as Resolver).name('Pet')).toBe(
+      'SharedBPet',
+    )
     expect(buildContext.fileManager.files.map((file) => file.path)).toStrictEqual(['gen/client.ts'])
   })
 
