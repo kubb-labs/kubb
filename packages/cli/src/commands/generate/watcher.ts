@@ -1,5 +1,5 @@
-import { existsSync, type FSWatcher, statSync, watch } from 'node:fs'
-import { basename, dirname, join, relative, sep } from 'node:path'
+import { existsSync, type FSWatcher, realpathSync, statSync, watch } from 'node:fs'
+import { basename, dirname, join, relative, resolve, sep } from 'node:path'
 import process from 'node:process'
 import { styleText } from 'node:util'
 
@@ -52,7 +52,7 @@ export async function startWatcher(
   const watchers: Array<FSWatcher> = []
   for (const target of path) {
     try {
-      watchers.push(isDirectory(target) ? watchDirectory(target, onChange) : watchFile(target, onChange))
+      watchers.push(...(isDirectory(target) ? [watchDirectory(target, onChange)] : watchFile(target, onChange)))
     } catch (error) {
       // A path that cannot be watched, such as a missing folder, must not stop the others.
       log.error(`Cannot watch ${relative(process.cwd(), target)}: ${error instanceof Error ? error.message : String(error)}`)
@@ -80,10 +80,42 @@ function watchDirectory(directory: string, onChange: (file: string) => void): FS
 /**
  * Watches one file through its folder. A watch on the file itself follows the inode, so it goes
  * silent after an atomic save, which moves a new file over the watched one.
+ *
+ * A symlink gets a second watch on the folder of the file it points at, where the edits happen.
+ * A file whose folder does not exist yet is watched through the nearest folder that does. A folder
+ * that is removed and created again after the watch started is not picked up.
  */
-function watchFile(file: string, onChange: (file: string) => void): FSWatcher {
-  const name = basename(file)
-  return watch(dirname(file), (_event, filename) => {
-    if (filename === name) onChange(file)
+function watchFile(file: string, onChange: (file: string) => void): Array<FSWatcher> {
+  const target = realPath(file)
+  const watchers = [watchInFolder(file, () => onChange(file))]
+  if (target && target !== resolve(file)) watchers.push(watchInFolder(target, () => onChange(file)))
+
+  return watchers
+}
+
+function watchInFolder(file: string, onChange: () => void): FSWatcher {
+  const folder = dirname(file)
+  if (isDirectory(folder)) {
+    const name = basename(file)
+    return watch(folder, (_event, filename) => {
+      if (filename === name) onChange()
+    })
+  }
+
+  let ancestor = dirname(folder)
+  while (!isDirectory(ancestor) && dirname(ancestor) !== ancestor) ancestor = dirname(ancestor)
+  const path = relative(ancestor, file)
+
+  return watch(ancestor, { recursive: true }, (_event, filename) => {
+    if (filename === path) onChange()
   })
+}
+
+/** The file a symlink points at, or `undefined` when `file` does not exist. */
+function realPath(file: string): string | undefined {
+  try {
+    return realpathSync(file)
+  } catch (_error) {
+    return undefined
+  }
 }

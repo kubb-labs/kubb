@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, rename, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, rename, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, relative } from 'node:path'
 import { stripVTControlCharacters } from 'node:util'
@@ -84,5 +84,56 @@ describe('startWatcher', () => {
 
     await rm(file)
     await vi.waitFor(() => expect(messages.at(-1)).toMatch(/petstore\.yaml removed$/), { timeout: 2_000 })
+  })
+
+  it('rebuilds when the file a symlinked input points at changes', async () => {
+    dir = await mkdtemp(join(tmpdir(), 'kubb-watch-'))
+    await mkdir(join(dir, 'specs'))
+    const target = join(dir, 'specs', 'petstore.yaml')
+    const link = join(dir, 'openapi.yaml')
+    await writeFile(target, 'openapi: 3.1.0\n')
+    await symlink(target, link)
+    const builds: Array<Array<string>> = []
+    const messages: Array<string> = []
+
+    stops.push(
+      await startWatcher(
+        [link],
+        async (paths) => {
+          builds.push(paths)
+        },
+        { info: (message) => messages.push(stripVTControlCharacters(message)), error: () => {} },
+      ),
+    )
+    await new Promise((resolve) => setTimeout(resolve, 50))
+
+    await writeFile(target, 'openapi: 3.1.0\ninfo: {}\n')
+
+    await vi.waitFor(() => expect(builds).toStrictEqual([[link]]), { timeout: 2_000 })
+    expect(messages.at(-1)).toMatch(/openapi\.yaml changed$/)
+  })
+
+  it('rebuilds when an input appears in a folder that did not exist at the start', async () => {
+    dir = await mkdtemp(join(tmpdir(), 'kubb-watch-'))
+    const file = join(dir, 'specs', 'petstore.yaml')
+    const builds: Array<Array<string>> = []
+
+    stops.push(
+      await startWatcher(
+        [file],
+        async (paths) => {
+          builds.push(paths)
+        },
+        { info: () => {}, error: () => {} },
+      ),
+    )
+    await new Promise((resolve) => setTimeout(resolve, 50))
+
+    await mkdir(join(dir, 'specs'))
+    // A recursive watch on Linux picks up a new folder a moment after it appears.
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    await writeFile(file, 'openapi: 3.1.0\n')
+
+    await vi.waitFor(() => expect(builds).toStrictEqual([[file]]), { timeout: 2_000 })
   })
 })
