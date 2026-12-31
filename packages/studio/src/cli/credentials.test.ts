@@ -50,6 +50,7 @@ import {
   getTokenStore,
   readCredentials,
   redactSecrets,
+  saveRefreshedToken,
   updateCredentials,
   writeCredentials,
 } from './credentials.ts'
@@ -255,11 +256,10 @@ describe('updateCredentials', () => {
     await expect(readCredentials()).resolves.toBeNull()
   })
 
-  it('rejects a strict update when the keychain that holds the token does not answer, and passes null otherwise', async () => {
+  it('passes null to an update when the keychain that holds the token does not answer', async () => {
     await writeCredentials(stored)
     keychain.available = false
 
-    await expect(updateCredentials((current) => current, { strict: true })).rejects.toThrow(/platform storage/)
     await expect(updateCredentials((current) => current)).resolves.toBeNull()
   })
 
@@ -295,6 +295,60 @@ describe('updateCredentials', () => {
     ])
 
     await expect(readCredentials()).resolves.toMatchObject({ token: 'refreshed', projects: { '/project': { allowWrite: false } } })
+  })
+})
+
+describe('saveRefreshedToken', () => {
+  const paired = { studioUrl: 'https://kubb.studio', token: 'token', runnerId: '1', runnerSlug: 'brave-otter', privateKey: 'pem' }
+  const refreshed = { token: 'refreshed', issuedAt: '2026-01-01T00:00:00.000Z', expiresAt: '2026-01-08T00:00:00.000Z' }
+
+  it('saves the new token in the keychain, and keeps the runner key and the permissions', async () => {
+    await writeCredentials({ ...paired, projects: { '/project': { allowWrite: true } } })
+
+    await saveRefreshedToken(refreshed, ['token'])
+
+    expect(JSON.parse(await readFile(getCredentialsPath(), 'utf8'))).not.toHaveProperty('token')
+    await expect(readCredentials()).resolves.toMatchObject({ ...refreshed, privateKey: 'pem', projects: { '/project': { allowWrite: true } } })
+  })
+
+  it('saves the new token in the file when the keychain that holds the old one does not answer', async () => {
+    await writeCredentials(paired)
+    keychain.available = false
+
+    await saveRefreshedToken(refreshed, ['token'])
+
+    expect(JSON.parse(await readFile(getCredentialsPath(), 'utf8'))).toMatchObject({ token: 'refreshed' })
+    await expect(readCredentials()).resolves.toMatchObject({ token: 'refreshed' })
+
+    // The runner key never left the keychain, and the token in the file wins over the old one there.
+    keychain.available = true
+    await expect(readCredentials()).resolves.toMatchObject({ token: 'refreshed', privateKey: 'pem' })
+  })
+
+  it('saves the new token when the keychain lost its item', async () => {
+    await writeCredentials(paired)
+    keychain.items.clear()
+
+    await saveRefreshedToken(refreshed, ['token'])
+
+    await expect(readCredentials()).resolves.toMatchObject({ token: 'refreshed' })
+  })
+
+  it('leaves a credential alone that holds another token, in the keychain or in the file', async () => {
+    await writeCredentials(paired)
+    await saveRefreshedToken(refreshed, ['other-token'])
+    await expect(readCredentials()).resolves.toMatchObject({ token: 'token' })
+
+    keychain.available = false
+    await writeCredentials(paired)
+    await saveRefreshedToken(refreshed, ['other-token'])
+    await expect(readCredentials()).resolves.toMatchObject({ token: 'token' })
+  })
+
+  it('writes nothing for a project that is not paired', async () => {
+    await saveRefreshedToken(refreshed, ['token'])
+
+    await expect(readFile(getCredentialsPath(), 'utf8')).rejects.toThrow(/ENOENT/)
   })
 })
 

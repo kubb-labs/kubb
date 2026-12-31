@@ -31,7 +31,16 @@ import { generateRunnerKey } from '../runner/runner-key.ts'
 import { startTokenRefresher, type TokenRefresher } from '../pairing/token-refresher.ts'
 import '../runner/studio-diagnostics.ts'
 import { type studioPermissionArgs, toRunnerPermissions } from './args.ts'
-import { clearCredentials, type Credentials, getMachineId, getTokenStore, readCredentials, readPairedStudioUrl, updateCredentials } from './credentials.ts'
+import {
+  clearCredentials,
+  type Credentials,
+  getMachineId,
+  getTokenStore,
+  readCredentials,
+  readPairedStudioUrl,
+  saveRefreshedToken,
+  updateCredentials,
+} from './credentials.ts'
 import { copyToClipboard } from './copy-to-clipboard.ts'
 import { loadBuild } from './load-build.ts'
 import { openInBrowser } from './open-in-browser.ts'
@@ -386,10 +395,7 @@ export async function connect(
           credentials = { ...credentials, ...refreshed }
           context.onCredentials?.(credentials)
         },
-        // Only the token changes on disk, so permissions saved since this run read the file are kept.
-        // Strict, so a keychain that does not answer shows as a warning and the new token is not dropped silently.
-        save: (refreshed, replaced) =>
-          updateCredentials((stored) => (stored && replaced.includes(stored.token) ? { ...stored, ...refreshed } : undefined), { strict: true }),
+        save: saveRefreshedToken,
       },
     })
 

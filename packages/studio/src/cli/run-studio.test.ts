@@ -86,6 +86,10 @@ function stubProject({ stored = null, ci = false, tty = true }: ProjectOptions =
     if (next) await credentialsStore.writeCredentials(next)
     return next
   })
+  const refresh = vi.spyOn(credentialsStore, 'saveRefreshedToken').mockImplementation(async (refreshed, replaced) => {
+    const current = await credentialsStore.readCredentials()
+    if (current && replaced.includes(current.token)) await credentialsStore.writeCredentials({ ...current, ...refreshed })
+  })
   const machineId = vi.spyOn(credentialsStore, 'getMachineId').mockResolvedValue('machine-secret')
   const configs = vi.spyOn(shared, 'loadConfigs').mockResolvedValue({
     configPath: '/project/kubb.config.ts',
@@ -103,7 +107,7 @@ function stubProject({ stored = null, ci = false, tty = true }: ProjectOptions =
     clear,
     copy,
     [Symbol.dispose]() {
-      for (const spy of [read, write, clear, update, machineId, configs, isCI, canUseTTY, copy]) {
+      for (const spy of [read, write, clear, update, refresh, machineId, configs, isCI, canUseTTY, copy]) {
         spy.mockRestore()
       }
     },
