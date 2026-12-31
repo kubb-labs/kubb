@@ -265,19 +265,15 @@ export function mergeOptions(disk: Record<string, unknown>, studio: Record<strin
     if (!isSafeKey(key) || value === undefined) continue
     const current = disk[key]
 
-    // A `null` from Studio is a field set back to "unset", so the factory default applies again.
-    if (value === null) {
-      if (current === undefined || isOptionValue(current)) delete merged[key]
-      continue
-    }
-
     if (isPlainObject(current) && isPlainObject(value)) {
       merged[key] = mergeOptions(current, value)
       continue
     }
     if (current !== undefined && !isOptionValue(current)) continue
 
-    merged[key] = withoutUnsafeKeys(value)
+    // A `null` from Studio is a field set back to "unset", so the factory default applies again.
+    if (value === null) delete merged[key]
+    else merged[key] = withoutUnsafeKeys(value)
   }
 
   return merged

@@ -111,6 +111,8 @@ export function createWorkerLog(options: { path: string; maxBytes?: number }): W
 
 const isWholeNumber = (value: unknown): value is number => typeof value === 'number' && Number.isInteger(value)
 
+const startedAtOf = (value: unknown): { startedAt?: number } => (typeof value === 'number' && Number.isFinite(value) ? { startedAt: value } : {})
+
 async function readWorker(home?: string): Promise<WorkerRecord | undefined> {
   try {
     const value: unknown = JSON.parse(await readFile(statePath(home), 'utf8'))
@@ -120,7 +122,7 @@ async function readWorker(home?: string): Promise<WorkerRecord | undefined> {
     if (!isWholeNumber(pid) || pid <= 1 || !isWholeNumber(port) || port <= 0 || port > 65535) return undefined
     if (!states.has(state as WorkerState)) return undefined
 
-    return { id, pid, port, state: state as WorkerState, ...(typeof startedAt === 'number' && Number.isFinite(startedAt) && { startedAt }) }
+    return { id, pid, port, state: state as WorkerState, ...startedAtOf(startedAt) }
   } catch {
     return undefined
   }

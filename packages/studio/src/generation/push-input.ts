@@ -87,6 +87,24 @@ export async function pushInput({ studioUrl = defaultStudioUrl, apiKey, runner, 
   }
 }
 
+function unansweredPush({ error, timedOut }: { error: unknown; timedOut: boolean }): Error {
+  if (timedOut) {
+    return new Diagnostics.Error({
+      code: Diagnostics.code.inputRequestFailed,
+      severity: 'error',
+      message: `Kubb Studio did not answer the push within ${PUSH_TIMEOUT_MS / 1_000} seconds`,
+      help: 'The runner may already have the spec. Check it in Studio before you push again.',
+    })
+  }
+
+  return new Diagnostics.Error({
+    code: Diagnostics.code.inputRequestFailed,
+    severity: 'error',
+    message: `Could not reach Kubb Studio to push the spec: ${describeFetchFailure(error)}`,
+    help: 'Check the network and the Studio URL, then push again.',
+  })
+}
+
 /**
  * Sends the push once. Answers with the run, or for a busy runner with how long to wait and the error to give up
  * with. Throws for any other refusal.
@@ -115,20 +133,7 @@ async function sendPush({
     signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
   }).catch((error: unknown) => {
     if (signal?.aborted) throw error
-    if (timeout.aborted) {
-      throw new Diagnostics.Error({
-        code: Diagnostics.code.inputRequestFailed,
-        severity: 'error',
-        message: `Kubb Studio did not answer the push within ${PUSH_TIMEOUT_MS / 1_000} seconds`,
-        help: 'The runner may already have the spec. Check it in Studio before you push again.',
-      })
-    }
-    throw new Diagnostics.Error({
-      code: Diagnostics.code.inputRequestFailed,
-      severity: 'error',
-      message: `Could not reach Kubb Studio to push the spec: ${describeFetchFailure(error)}`,
-      help: 'Check the network and the Studio URL, then push again.',
-    })
+    throw unansweredPush({ error, timedOut: timeout.aborted })
   })
   if (ok) {
     const run = toPushedRun(_data?.run)

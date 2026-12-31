@@ -627,11 +627,6 @@ export type TemplateOf<TKind extends TemplateKind, TOptions extends PluginType =
  */
 export type TemplateRenderer = (output: unknown) => unknown
 
-// Method syntax keeps the parameters bivariant, so a `Plugin<PluginTs>` still fits `Config['plugins']`.
-type PluginSetup<TFactory extends PluginType, TReturn> = {
-  setup(options: TFactory['options'], ctx: KubbPluginSetupContext<TFactory>): PossiblePromise<TReturn>
-}['setup']
-
 /**
  * A plugin object produced by `defineExtension`.
  */
@@ -649,7 +644,8 @@ export type Plugin<TFactory extends PluginType = PluginType> = ExtensionNamed & 
    * Runs once per build, in plugin order, before the walk. Takes the user's options and returns the plugin's
    * {@link PluginParts}, which `setupPlugins` checks. Without a return, the plugin keeps the user's options.
    */
-  setup?: PluginSetup<TFactory, unknown> | undefined
+  // Method syntax keeps the parameters bivariant, so a `Plugin<PluginTs>` still fits `Config['plugins']`.
+  setup?: { setup(options: TFactory['options'], ctx: KubbPluginSetupContext<TFactory>): PossiblePromise<unknown> }['setup'] | undefined
   /**
    * Renders what a template returned when it is not a file. `@kubb/kit` sets the JSX renderer here.
    */
@@ -665,7 +661,7 @@ export type PluginDefinition<TFactory extends PluginType = PluginType> = Pick<Pl
    * Runs once per build, in plugin order. Takes the user's options and returns the plugin's {@link PluginParts}. Without
    * a return, the plugin keeps the user's options.
    */
-  setup?: PluginSetup<TFactory, PluginParts<TFactory> | void> | undefined
+  setup?: { setup(options: TFactory['options'], ctx: KubbPluginSetupContext<TFactory>): PossiblePromise<PluginParts<TFactory> | void> }['setup'] | undefined
 }
 
 /**

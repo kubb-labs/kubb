@@ -101,8 +101,20 @@ type BuildResult = {
   branchChanges?: BranchBuildChanges & { branch: string }
 }
 
+/** The links and changes Studio sends for some builds only. */
+function optionalResult({ studioUrl, published, ci }: { studioUrl: string; published: PublishedBuild; ci: CiContext }): Partial<BuildResult> {
+  const { name, version, webUrl, changes, branchChanges } = published
+
+  return {
+    ...(name && version && { versionUrl: absoluteUrl(studioUrl, versionPath({ name, version })) }),
+    ...(webUrl && { webUrl: absoluteUrl(studioUrl, webUrl) }),
+    ...(changes && { changes }),
+    ...(branchChanges && ci.base && { branchChanges: { ...branchChanges, branch: ci.base.branch } }),
+  }
+}
+
 function toResult({ studioUrl, published, ci }: { studioUrl: string; published: PublishedBuild; ci: CiContext }): BuildResult {
-  const { name, version, number, webUrl, changes, branchChanges } = published
+  const { name, version, number } = published
 
   return {
     id: published.id,
@@ -112,13 +124,10 @@ function toResult({ studioUrl, published, ci }: { studioUrl: string; published: 
     version: version ?? null,
     integrity: published.integrity ?? null,
     url: absoluteUrl(studioUrl, published.url),
-    ...(name && version && { versionUrl: absoluteUrl(studioUrl, versionPath({ name, version })) }),
     buildIdUrl: absoluteUrl(studioUrl, published.buildIdUrl),
-    ...(webUrl && { webUrl: absoluteUrl(studioUrl, webUrl) }),
     expiresAt: published.expiresAt,
     runnerUrl: absoluteUrl(studioUrl, `/runners/${published.runner.slug ?? published.runner.id}`),
-    ...(changes && { changes }),
-    ...(branchChanges && ci.base && { branchChanges: { ...branchChanges, branch: ci.base.branch } }),
+    ...optionalResult({ studioUrl, published, ci }),
   }
 }
 

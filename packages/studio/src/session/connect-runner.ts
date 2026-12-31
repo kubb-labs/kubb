@@ -163,10 +163,21 @@ function runIdOf(input: { run?: { id?: unknown } | null } | null | undefined): s
 }
 
 /** What the peer said about itself, without the optional fields it left empty. `undefined` when it names no runner or Studio version. */
-function connectInfoOf(sent: RunnerConnectInfo | null | undefined): RunnerConnectInfo | undefined {
+function connectInfoOf(sent: RunnerConnectInfo | null | undefined): RunnerConnectInfo {
   const info = withoutAbsentFields(sent)
-  if (typeof info?.runner?.slug !== 'string' || typeof info.studioVersion !== 'string') return undefined
+  if (typeof info?.runner?.slug !== 'string' || typeof info.studioVersion !== 'string') {
+    throw new Diagnostics.Error({
+      code: Diagnostics.code.studioProtocol,
+      severity: 'error',
+      message: 'The connect() call must name the runner and the Studio version',
+    })
+  }
   return info
+}
+
+function signChallenge({ privateKey, challenge }: { privateKey: string | undefined; challenge: unknown }): string | undefined {
+  if (!privateKey || typeof challenge !== 'string' || !challenge || challenge.length > MAX_CONNECT_CHALLENGE_LENGTH) return undefined
+  return signRunnerPayload({ privateKey, context: RunnerSignatureContext.CONNECT, payload: challenge })
 }
 
 function fileRequestProblem(input: ReadFilesInput): RunnerMessage | undefined {
@@ -263,13 +274,6 @@ class Runner extends RpcTarget implements RunnerApi {
 
   async #connect(sent: RunnerConnectInfo): Promise<ConnectMessagePayload> {
     const info = connectInfoOf(sent)
-    if (!info) {
-      throw new Diagnostics.Error({
-        code: Diagnostics.code.studioProtocol,
-        severity: 'error',
-        message: 'The connect() call must name the runner and the Studio version',
-      })
-    }
     this.#session.info = info
     const { configPath, root, version, loadConfigs, configFile } = this.#options
     const source = read(configFile)
@@ -289,12 +293,7 @@ class Runner extends RpcTarget implements RunnerApi {
       entries.push({ ...toEntryView(config, extensions), ...(disk && { disk }) })
     }
     this.#session.connected.resolve(info)
-    const { privateKey } = this.#options
-    const { challenge } = info
-    const signature =
-      privateKey && typeof challenge === 'string' && challenge && challenge.length <= MAX_CONNECT_CHALLENGE_LENGTH
-        ? signRunnerPayload({ privateKey, context: RunnerSignatureContext.CONNECT, payload: challenge })
-        : undefined
+    const signature = signChallenge({ privateKey: this.#options.privateKey, challenge: info.challenge })
 
     return {
       versions: { kubb: kubbVersion, runner: version },
