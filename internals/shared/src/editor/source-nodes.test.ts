@@ -2,8 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 const parser = vi.hoisted(() => ({ error: undefined as Error | undefined }))
 
-vi.mock('yuku', async (importOriginal) => {
-  const original = await importOriginal<typeof import('yuku')>()
+vi.mock('@kubb/core/parser', async (importOriginal) => {
+  const original = await importOriginal<typeof import('@kubb/core/parser')>()
   return {
     ...original,
     parse: (...args: Parameters<typeof original.parse>) => {

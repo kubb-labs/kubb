@@ -1,4 +1,5 @@
-import { type CallExpression, type ObjectExpression, type Program, nodeTypes } from './source-nodes.ts'
+import type { CallExpression, ObjectExpression, Program } from '@kubb/core/parser'
+import { nodeTypes } from './source-nodes.ts'
 import { isOptionValue, toExportName } from './rules.ts'
 import { appendItem, IDENTIFIER_PATTERN, printValue, type Quote, replaceText, wrapPath } from './text.ts'
 import { type ConfigEdit, ConfigEditOperation, extensionKinds, type InstalledExtensions } from './config-edit.ts'

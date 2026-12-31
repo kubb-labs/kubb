@@ -1,6 +1,7 @@
 import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { UserConfig } from 'tsdown'
+import { type SourceMap, withoutLibraryMappings } from './without-library-mappings.ts'
 
 type Plugin = Extract<NonNullable<UserConfig['plugins']>, { name: string }>
 
@@ -22,11 +23,12 @@ export type Options = {
 }
 
 /**
- * Drops the embedded source text from the source maps, which is more than half of their size.
- * The maps keep their mappings, so a stack trace still resolves to its file and line.
+ * Shrinks the source maps to what a Kubb stack trace needs. The embedded source text goes, which is more
+ * than half of their size, and so do the mappings into bundled libraries. The mappings of Kubb's own code
+ * stay, so a stack trace still resolves to its file and line.
  */
-const sourceMapWithoutSources: Plugin = {
-  name: 'kubb:source-map-without-sources',
+const slimSourceMaps: Plugin = {
+  name: 'kubb:slim-source-maps',
   async writeBundle(options, bundle) {
     const dir = options.dir
     if (!dir) return
@@ -36,13 +38,13 @@ const sourceMapWithoutSources: Plugin = {
         .filter((fileName) => fileName.endsWith('.js'))
         .map(async (fileName) => {
           const file = join(dir, `${fileName}.map`)
-          const map: unknown = await readFile(file, 'utf8').then(
-            (text) => JSON.parse(text),
+          const map = await readFile(file, 'utf8').then(
+            (text) => JSON.parse(text) as SourceMap,
             () => undefined,
           )
-          if (typeof map !== 'object' || map === null || !('sourcesContent' in map) || !map.sourcesContent) return
+          if (!map) return
 
-          await writeFile(file, JSON.stringify({ ...map, sourcesContent: undefined }))
+          await writeFile(file, JSON.stringify({ ...withoutLibraryMappings(map), sourcesContent: undefined }))
         }),
     )
   },
@@ -52,9 +54,8 @@ const sourceMapWithoutSources: Plugin = {
  * The build every package has: the ESM JavaScript with its declarations.
  * `@kubb/*` stays external and `@internals/*` is bundled.
  * A package under `dependencies` stays external, and one under `devDependencies` is bundled, so a
- * pure JavaScript library belongs in `devDependencies` and in `bundled`. A library with a native
- * binary or files it reads from its own folder, such as `yuku`, `jiti`, or `unplugin`, belongs in
- * `dependencies`.
+ * pure JavaScript library belongs in `devDependencies` and in `bundled`. A library with files it
+ * reads from its own folder, such as `unplugin`, belongs in `dependencies`.
  * The JavaScript is minified and ships with source maps. `keepNames` keeps function and class
  * names, so a stack trace names its frames, and `node --enable-source-maps` gives the source lines.
  */
@@ -71,6 +72,6 @@ export function packageBuild({ entry = { index: 'src/index.ts' }, bundled = [], 
     minify: true,
     publint: 'ci-only',
     outputOptions: { keepNames: true },
-    plugins: [sourceMapWithoutSources],
+    plugins: [slimSourceMaps],
   }
 }

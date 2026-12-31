@@ -38,6 +38,20 @@ Kubb loads the `--config` file. Without that flag, it loads the first match in t
 - When nothing matches, the CLI stops and suggests `kubb init`.
 - The extension commands, such as `kubb add`, [search the same way](/docs/6.x/reference/commands#project-files).
 
+### What a config file can use {#config-module}
+
+Node.js loads the config and strips its types. Kubb adds what a config needs on top:
+
+- **ES modules and CommonJS.** Write `import` and `export`, or `require` and `module.exports`, in a project with or without `"type": "module"`. A TypeScript config that uses `import` can also read `__dirname`, `__filename`, and `require`.
+- **Imports without an extension.** `./helper` finds `helper.ts`, `./helper.js` finds `helper.ts`, and a folder finds its `index` file.
+- **Enums.**
+- **JSX.** A `.tsx` or `.jsx` file that the config imports compiles to `@kubb/renderer-jsx`.
+
+Every load reads the config and the project files it imports again, so `--watch` picks up an edit.
+
+> [!NOTE]
+> Node.js rejects TypeScript that needs more than removing types: a `namespace` that holds code, and a constructor parameter property such as `constructor(private name: string)`. An alias from the `paths` of `tsconfig.json` is not resolved. Use a relative path, or the [`imports`](https://nodejs.org/api/packages.html#imports) field of `package.json`.
+
 ## Config formats
 
 `defineConfig` takes an object, a Promise of one, an array, or a function that returns any of these. It fills in the [defaults](#defaults) of each config.

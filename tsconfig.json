@@ -5,6 +5,7 @@
     "rootDir": ".",
     "types": ["bun-types"],
     "paths": {
+      "@kubb/core/parser": ["./packages/core/src/typescript/parser.ts"],
       "@kubb/core/testing": ["./packages/core/src/testing.ts"],
       "@internals/utils": ["./internals/utils/src/index.ts"],
       "@internals/shared": ["./internals/shared/src/index.ts"],

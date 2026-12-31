@@ -65,9 +65,7 @@
     "typecheck": "tsc"
   },
   "dependencies": {
-    "@kubb/core": "workspace:*",
-    "jiti": "^2.7.0",
-    "yuku": "^0.31.0"
+    "@kubb/core": "workspace:*"
   },
   "devDependencies": {
     "@clack/core": "^1.6.1",

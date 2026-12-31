@@ -1,5 +1,6 @@
+import type { ObjectExpression } from '@kubb/core/parser'
 import { getErrorMessage, read, writeRaw } from '@internals/utils'
-import { type ObjectExpression, nodeTypes } from './source-nodes.ts'
+import { nodeTypes } from './source-nodes.ts'
 import { isOptionValue, isOutputValue } from './rules.ts'
 import { appendItem, printValue, quotes, type Quote, replaceText, wrapPath } from './text.ts'
 import { type ConfigEdit, ConfigEditOperation, type ConfigEditOutcome, type InstalledExtensions } from './config-edit.ts'
