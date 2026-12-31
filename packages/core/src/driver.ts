@@ -435,14 +435,14 @@ export class Driver {
       try {
         const { name } = plugin
         const parts = toParts({ plugin: name, returned: await plugin.setup?.(ctx.options, ctx) })
-        const resolver = setResolver(this.#build, plugin, parts.resolver || undefined)
+        const resolver = setResolver({ build: this.#build, plugin, resolver: parts.resolver || undefined })
         plugin.templates = present(parts.templates).map(({ kind, render }) => ({ name: `${name} ${kind} template`, kind, render: render as never }))
         plugin.macros = present(parts.macros)
         plugin.printer = parts.printer || undefined
         plugin.finalize = parts.finalize || undefined
         for (const [provideName, provided] of Object.entries<ProvidedPart | false | null | undefined>(parts.provides || {})) {
           if (!provided) continue
-          registerProvided(this.#build, { plugin: name, name: provideName, resolver: () => provided.resolver(resolver), priority: provided.priority })
+          registerProvided({ build: this.#build, plugin: name, name: provideName, resolver: () => provided.resolver(resolver), priority: provided.priority })
         }
         // Also without a `setup`, so the next plugins and the walk read checked options with their defaults.
         plugin.options = normalizePluginOptions({ ...plugin.options, ...parts.options }, name)
@@ -637,14 +637,14 @@ export class Driver {
     const { schemas, operations } = this.input.node
 
     // Every plugin starts, also one without templates, so its resolver knows the tags of the document.
-    for (const state of runs) await runStep({ state, step: () => startWalk(state.plugin, state.context) })
+    for (const state of runs) await runStep({ state, step: () => startWalk({ plugin: state.plugin, ctx: state.context }) })
     const states = runs.filter((run) => run.plugin.walk)
     if (states.length === 0) return
 
     const nodes = [...schemas, ...operations]
     for (const [index, node] of nodes.entries()) {
       for (const state of states) {
-        await runStep({ state, node, step: async () => this.fileManager.add(...(await visitNode(build, state.plugin, node, state.context))) })
+        await runStep({ state, node, step: async () => this.fileManager.add(...(await visitNode({ build, plugin: state.plugin, node, ctx: state.context }))) })
       }
       const completed = index + 1
       // One event per whole percent, since a spec can hold thousands of nodes and Studio keeps the newest 2,000 events.
@@ -655,7 +655,7 @@ export class Driver {
     }
 
     for (const state of states) {
-      await runStep({ state, step: async () => this.fileManager.add(...(await endWalk(build, state.plugin, state.context))) })
+      await runStep({ state, step: async () => this.fileManager.add(...(await endWalk({ build, plugin: state.plugin, ctx: state.context }))) })
     }
   }
 
@@ -691,7 +691,7 @@ export class Driver {
    * Returns the resolver a plugin name or a provided name reads. A name that is neither fails with `KUBB_PLUGIN_NOT_FOUND`.
    */
   getResolver<TName extends PluginName | ProvideName>(name: TName): ResolverFor<TName> {
-    return readResolver(this.#build, name, (pluginName) => this.requirePlugin(pluginName))
+    return readResolver({ build: this.#build, name, requirePlugin: (pluginName) => this.requirePlugin(pluginName) })
   }
 
   /** Drops the non-error problems whose code `config.diagnostics.ignore` lists. */
@@ -710,47 +710,51 @@ export class Driver {
       Diagnostics.report({ ...diagnostic, plugin: plugin.name })
     }
 
-    return toTemplateContext(this.#build, plugin, {
-      config: driver.config,
-      signal: driver.options.signal,
-      get root(): string {
-        return getOutputDir(driver.config)
-      },
+    return toTemplateContext({
+      build: this.#build,
       plugin,
-      get plugins(): Array<NormalizedPlugin> {
-        return [...driver.plugins.values()]
-      },
-      getPlugin: driver.getPlugin.bind(driver),
-      // Close over the owning plugin so a missing dependency error names who required it.
-      requirePlugin: ((name: string) => driver.requirePlugin(name, { requiredBy: plugin.name })) as TemplateContext['requirePlugin'],
-      memo: driver.memo,
-      getFile: (path: string) => driver.fileManager.get(path),
-      get meta(): InputMeta {
-        return driver.input?.node.meta ?? {}
-      },
-      get schemas(): ReadonlyArray<SchemaNode> {
-        return driver.input?.node.schemas ?? []
-      },
-      get operations(): ReadonlyArray<OperationNode> {
-        return driver.input?.node.operations ?? []
-      },
-      get adapter(): Adapter {
-        // `null` only in the `finalize` of a config without an adapter, which types it so. The walk only runs with one.
-        return driver.adapter!
-      },
-      warn(message, options) {
-        report({ code: Diagnostics.code.pluginWarning, severity: 'warning', message, ...options })
-      },
-      error(error, options) {
-        if (Diagnostics.isError(error)) {
-          report({ ...options, ...error.diagnostic })
-          return
-        }
-        const cause = typeof error === 'string' ? undefined : error
-        report({ code: Diagnostics.code.pluginFailed, severity: 'error', message: typeof error === 'string' ? error : error.message, cause, ...options })
-      },
-      info(message, options) {
-        report({ code: Diagnostics.code.pluginInfo, severity: 'info', message, ...options })
+      base: {
+        config: driver.config,
+        signal: driver.options.signal,
+        get root(): string {
+          return getOutputDir(driver.config)
+        },
+        plugin,
+        get plugins(): Array<NormalizedPlugin> {
+          return [...driver.plugins.values()]
+        },
+        getPlugin: driver.getPlugin.bind(driver),
+        // Close over the owning plugin so a missing dependency error names who required it.
+        requirePlugin: ((name: string) => driver.requirePlugin(name, { requiredBy: plugin.name })) as TemplateContext['requirePlugin'],
+        memo: driver.memo,
+        getFile: (path: string) => driver.fileManager.get(path),
+        get meta(): InputMeta {
+          return driver.input?.node.meta ?? {}
+        },
+        get schemas(): ReadonlyArray<SchemaNode> {
+          return driver.input?.node.schemas ?? []
+        },
+        get operations(): ReadonlyArray<OperationNode> {
+          return driver.input?.node.operations ?? []
+        },
+        get adapter(): Adapter {
+          // `null` only in the `finalize` of a config without an adapter, which types it so. The walk only runs with one.
+          return driver.adapter!
+        },
+        warn(message, options) {
+          report({ code: Diagnostics.code.pluginWarning, severity: 'warning', message, ...options })
+        },
+        error(error, options) {
+          if (Diagnostics.isError(error)) {
+            report({ ...options, ...error.diagnostic })
+            return
+          }
+          const cause = typeof error === 'string' ? undefined : error
+          report({ code: Diagnostics.code.pluginFailed, severity: 'error', message: typeof error === 'string' ? error : error.message, cause, ...options })
+        },
+        info(message, options) {
+          report({ code: Diagnostics.code.pluginInfo, severity: 'info', message, ...options })
+        },
       },
     })
   }

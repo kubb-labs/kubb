@@ -219,13 +219,19 @@ function toBuildFiles(
 }
 
 /** Renders the templates for `node` and returns their files, which the driver adds to the build. */
-async function render(
-  build: Build,
-  templates: Array<RegisteredTemplate>,
-  node: TemplateNode[TemplateKind],
-  ctx: TemplateContext,
-  pointer?: string,
-): Promise<Array<FileNode>> {
+async function render({
+  build,
+  templates,
+  node,
+  ctx,
+  pointer,
+}: {
+  build: Build
+  templates: Array<RegisteredTemplate>
+  node: TemplateNode[TemplateKind]
+  ctx: TemplateContext
+  pointer?: string
+}): Promise<Array<FileNode>> {
   const { renderer } = ctx.plugin
   const files: Array<FileNode> = []
   for (const template of templates) {
@@ -250,18 +256,25 @@ async function render(
  * Completes the context the driver made for a plugin with what reads the build: `getResolver`, `resolver`, `options`,
  * `from`, `file` and `printer`. `options` are the plugin's own, before its override rules.
  */
-export function toTemplateContext(
-  build: Build,
-  plugin: NormalizedPlugin,
-  base: Omit<TemplateContext, 'getResolver' | 'resolver' | 'options' | 'from' | 'file' | 'printer'>,
-): TemplateContext {
+export function toTemplateContext({
+  build,
+  plugin,
+  base,
+}: {
+  build: Build
+  plugin: NormalizedPlugin
+  base: Omit<TemplateContext, 'getResolver' | 'resolver' | 'options' | 'from' | 'file' | 'printer'>
+}): TemplateContext {
   let printer: { value: unknown } | undefined
   const ctx: TemplateContext = Object.defineProperties(base as TemplateContext, {
-    getResolver: { enumerable: true, value: ((name: string) => readResolver(build, name, ctx.requirePlugin)) as TemplateContext['getResolver'] },
-    resolver: { enumerable: true, get: () => readOwnResolver(build, plugin) },
+    getResolver: {
+      enumerable: true,
+      value: ((name: string) => readResolver({ build, name, requirePlugin: ctx.requirePlugin })) as TemplateContext['getResolver'],
+    },
+    resolver: { enumerable: true, get: () => readOwnResolver({ build, plugin }) },
     options: { enumerable: true, get: () => plugin.options },
-    from: { enumerable: true, value: ((source) => resolveFrom(build, ctx, source)) as TemplateContext['from'] },
-    file: { enumerable: true, value: ((node, options) => resolveFile(build, ctx, node, options)) as TemplateContext['file'] },
+    from: { enumerable: true, value: ((source) => resolveFrom({ build, ctx, source })) as TemplateContext['from'] },
+    file: { enumerable: true, value: ((node, options) => resolveFile({ build, ctx, node, options })) as TemplateContext['file'] },
     // Built on the first read, so a plugin that never renders builds no printer.
     printer: {
       enumerable: true,
@@ -285,7 +298,17 @@ export function toTemplateContext(
 }
 
 // The plugin's context with the options an override rule set, and the printer built from them.
-function withOptions(build: Build, state: WalkState, base: TemplateContext, options: NormalizedPlugin['options']): TemplateContext {
+function withOptions({
+  build,
+  state,
+  base,
+  options,
+}: {
+  build: Build
+  state: WalkState
+  base: TemplateContext
+  options: NormalizedPlugin['options']
+}): TemplateContext {
   const plugin = base.plugin as NormalizedPlugin
   if (options === plugin.options) {
     // Built at the first node, where a failing factory is reported.
@@ -299,8 +322,8 @@ function withOptions(build: Build, state: WalkState, base: TemplateContext, opti
   const ctx: TemplateContext = Object.defineProperties({} as TemplateContext, {
     ...Object.getOwnPropertyDescriptors(base),
     options: { enumerable: true, value: options },
-    from: { enumerable: true, value: ((source) => resolveFrom(build, ctx, source)) as TemplateContext['from'] },
-    file: { enumerable: true, value: ((node, fileOptions) => resolveFile(build, ctx, node, fileOptions)) as TemplateContext['file'] },
+    from: { enumerable: true, value: ((source) => resolveFrom({ build, ctx, source })) as TemplateContext['from'] },
+    file: { enumerable: true, value: ((node, fileOptions) => resolveFile({ build, ctx, node, options: fileOptions })) as TemplateContext['file'] },
     printer: { enumerable: true, writable: true, value: undefined },
   })
   ctx.printer = plugin.printer?.(ctx)
@@ -314,7 +337,7 @@ function withOptions(build: Build, state: WalkState, base: TemplateContext, opti
  * macros and filters as the visit, so later collisions get suffixes. The walk state goes on the plugin, where other
  * plugins read it.
  */
-export function startWalk(plugin: NormalizedPlugin, ctx: TemplateContext): void {
+export function startWalk({ plugin, ctx }: { plugin: NormalizedPlugin; ctx: TemplateContext }): void {
   const resolver = ctx.resolver
   resolver.setTags(ctx.meta.tags)
   const templates = plugin.templates ?? []
@@ -344,7 +367,17 @@ export function startWalk(plugin: NormalizedPlugin, ctx: TemplateContext): void 
 /**
  * Renders the templates of a plugin for one node. A node of a kind no template writes is skipped, so an adapter can add kinds.
  */
-export async function visitNode(build: Build, plugin: NormalizedPlugin, node: SchemaNode | OperationNode, ctx: TemplateContext): Promise<Array<FileNode>> {
+export async function visitNode({
+  build,
+  plugin,
+  node,
+  ctx,
+}: {
+  build: Build
+  plugin: NormalizedPlugin
+  node: SchemaNode | OperationNode
+  ctx: TemplateContext
+}): Promise<Array<FileNode>> {
   const state = plugin.walk
   if (!state) return []
 
@@ -354,7 +387,13 @@ export async function visitNode(build: Build, plugin: NormalizedPlugin, node: Sc
     if (!resolved) return []
 
     const { transformedNode, options } = resolved
-    return render(build, state.templates.Schema, transformedNode, withOptions(build, state, ctx, options), transformedNode.pointer)
+    return render({
+      build,
+      templates: state.templates.Schema,
+      node: transformedNode,
+      ctx: withOptions({ build, state, base: ctx, options }),
+      pointer: transformedNode.pointer,
+    })
   }
   if (node.kind !== 'Operation') return []
 
@@ -369,20 +408,26 @@ export async function visitNode(build: Build, plugin: NormalizedPlugin, node: Sc
   if (!state.templates.Operation.length) return []
 
   const { transformedNode, options } = resolved
-  return render(build, state.templates.Operation, transformedNode, withOptions(build, state, ctx, options), transformedNode.pointer)
+  return render({
+    build,
+    templates: state.templates.Operation,
+    node: transformedNode,
+    ctx: withOptions({ build, state, base: ctx, options }),
+    pointer: transformedNode.pointer,
+  })
 }
 
 /**
  * Renders the `Operations` templates of a plugin, once, after the last node.
  */
-export async function endWalk(build: Build, plugin: NormalizedPlugin, ctx: TemplateContext): Promise<Array<FileNode>> {
+export async function endWalk({ build, plugin, ctx }: { build: Build; plugin: NormalizedPlugin; ctx: TemplateContext }): Promise<Array<FileNode>> {
   const state = plugin.walk
   if (!state?.templates.Operations.length) return []
 
-  return render(
+  return render({
     build,
-    state.templates.Operations,
-    ast.factory.createOperations({ operations: state.operations }),
-    withOptions(build, state, ctx, plugin.options),
-  )
+    templates: state.templates.Operations,
+    node: ast.factory.createOperations({ operations: state.operations }),
+    ctx: withOptions({ build, state, base: ctx, options: plugin.options }),
+  })
 }
