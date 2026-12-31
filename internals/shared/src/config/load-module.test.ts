@@ -110,6 +110,24 @@ describe('loadModule', () => {
       expect(await loadModule(filePath, { default: true })).toStrictEqual({ name: 'esm' })
     })
 
+    test('loads a TypeScript config with a type import and module.exports', async () => {
+      const filePath = path.join(commonJsDir, 'typed.config.ts')
+
+      await writeFile(path.join(commonJsDir, 'typed-helper.ts'), `export type Named = { name: string }\n`)
+      await writeFile(filePath, `import type { Named } from './typed-helper'\n\nconst config: Named = { name: 'typed' }\n\nmodule.exports = config\n`)
+
+      expect(await loadModule(filePath, { default: true })).toStrictEqual({ name: 'typed' })
+    })
+
+    test('gives a TypeScript config with export a require it only reads as a value', async () => {
+      const filePath = path.join(commonJsDir, 'resolve.config.ts')
+
+      await writeFile(path.join(commonJsDir, 'resolved.json'), '{}\n')
+      await writeFile(filePath, `export default { file: require.resolve('./resolved.json') }\n`)
+
+      expect(await loadModule(filePath, { default: true })).toStrictEqual({ file: path.join(commonJsDir, 'resolved.json') })
+    })
+
     test('gives a TypeScript config with import and export the CommonJS names it reads', async () => {
       const filePath = path.join(commonJsDir, 'globals.config.ts')
 

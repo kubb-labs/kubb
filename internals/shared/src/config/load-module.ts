@@ -18,7 +18,7 @@ const RESOLVE_EXTENSIONS = ['.ts', '.tsx', '.mts', '.cts', '.js', '.jsx', '.mjs'
 const TYPESCRIPT_EXTENSION = /\.[cm]?tsx?$/
 const JSX_EXTENSION = /\.[jt]sx$/
 const JAVASCRIPT_AS_WRITTEN = /\.[cm]?jsx?$/
-const ESM_SYNTAX = /^\s*(?:import|export)\b/m
+const ESM_SYNTAX = /^\s*(?:import|export)\b(?!\s+type\b)/m
 
 const require = createRequire(import.meta.url)
 
@@ -66,7 +66,7 @@ const COMMONJS_GLOBALS = [
 
 function withCommonJsGlobals(source: string): string {
   const definitions = COMMONJS_GLOBALS.filter(({ name }) => {
-    const reads = name === 'require' ? /\brequire\s*\(/ : new RegExp(`\\b${name}\\b`)
+    const reads = new RegExp(`\\b${name}\\b`)
     const declares = new RegExp(`\\b(?:const|let|var|function)\\s+${name}\\b|\\bimport\\b[^;'"]*\\b${name}\\b`)
 
     return reads.test(source) && !declares.test(source)
