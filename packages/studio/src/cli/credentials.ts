@@ -105,6 +105,15 @@ function toProjectPermissions(projects: Record<string, unknown>): NonNullable<Cr
 }
 
 /**
+/**
+ * Loads `@napi-rs/keyring`, an optional peer dependency. `undefined` when it is not installed, or its
+ * native binary is missing for this platform.
+ */
+function loadKeyring() {
+  return import('@napi-rs/keyring').catch(() => undefined)
+}
+
+/**
  * Reads the credential file in `home` without the keychain, keeping the members that hold the right type. `undefined`
  * when it is missing or unreadable.
  */
@@ -268,6 +277,17 @@ export class CredentialStore {
   }
 
   /**
+   * A tip to print under the token's location when the token is in the credential file because
+   * `@napi-rs/keyring`, an optional package, is not installed. `undefined` otherwise.
+   */
+  async keychainTip(): Promise<string | undefined> {
+    const stored = await readCredentialFile(this.home)
+    if (!stored || !fileSecret(stored.token) || (await loadKeyring())) return undefined
+
+    return 'Tip: install @napi-rs/keyring to keep the token in the system keychain, then pair again.'
+  }
+
+  /**
    * Writes the credential into the project folder, which only its owner can open. The token and the
    * runner key go to the system keychain instead when one accepts them, so a copy of the folder does
    * not carry them. It takes no lock: {@link CredentialStore.update} is the way to change a stored credential.
@@ -424,10 +444,10 @@ export class CredentialStore {
 
   /**
    * The keychain item for a secret of this project: macOS Keychain, Windows Credential Manager, or
-   * Secret Service on Linux. `undefined` when the native binding is missing for this platform.
+   * Secret Service on Linux. `undefined` when `@napi-rs/keyring` is not installed or has no binary for this platform.
    */
   async #keychainEntry(secret: Secret) {
-    const keyring = await import('@napi-rs/keyring').catch(() => undefined)
+    const keyring = await loadKeyring()
     // The runner key keeps the account it had before the token joined it in the keychain.
     const account = secret === 'privateKey' ? this.home : `${this.home}:${secret}`
 

@@ -297,8 +297,8 @@ In [`KUBB_HOME`](/docs/6.x/reference/commands#environment-variables), `~/.kubb` 
 - There is one pairing per project: the folder of its Kubb config, or else the current folder.
 - A connected CLI renews its token daily, so it does not pair again.
 - Pairing also creates a key that never leaves the machine.
-- The token and that key go in the system keychain: macOS Keychain, Windows Credential Manager, or Secret Service on Linux.
-- Without a keychain, such as in Docker or over SSH, they go in a file in `KUBB_HOME`. On macOS and Linux, only you can read it.
+- With the optional package `@napi-rs/keyring` installed next to `kubb`, the token and that key go in the system keychain: macOS Keychain, Windows Credential Manager, or Secret Service on Linux. Install it, then pair again.
+- Without that package or without a keychain, such as in Docker or over SSH, they go in a file in `KUBB_HOME`. On macOS and Linux, only you can read it.
 - A session that cannot reach the keychain that holds the token, such as SSH into your desktop, pairs again and keeps its token in that file.
 - `unpair` says so when the keychain did not answer and may still hold the token or the key. Run it again from a session that can reach the keychain.
 :::
