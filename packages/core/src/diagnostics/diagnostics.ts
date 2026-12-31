@@ -201,8 +201,12 @@ function fromThrown(value: unknown): ProblemDiagnostic {
   return { ...problem, ...own, cause: error }
 }
 
+// A plugin that loads another copy of `@kubb/core` (the project's own, beside a host such as the
+// Studio runner) still reports into the run.
+const reporterStorage: AsyncLocalStorage<(diagnostic: Diagnostic) => void> = ((globalThis as ReporterHost)[reporterKey] ??= new AsyncLocalStorage())
+
 /**
- * Static helpers for working with {@link Diagnostic}s, plus the run-scoped sink
+ * Helpers for working with {@link Diagnostic}s, plus the run-scoped sink
  * that lets deep code report a diagnostic without threading a callback.
  *
  * The sink lives in a single `AsyncLocalStorage` on `globalThis`, shared by every copy of `@kubb/core`.
@@ -225,48 +229,44 @@ function fromThrown(value: unknown): ProblemDiagnostic {
  * Diagnostics.report({ code: Diagnostics.code.unsupportedFormat, severity: 'warning', message: 'Unknown format `money`.' })
  * ```
  */
-export class Diagnostics {
-  // A plugin that loads another copy of `@kubb/core` (the project's own, beside a host such as the
-  // Studio runner) still reports into the run.
-  static #reporterStorage: AsyncLocalStorage<(diagnostic: Diagnostic) => void> = ((globalThis as ReporterHost)[reporterKey] ??= new AsyncLocalStorage())
-
+export const Diagnostics = {
   /**
    * The diagnostic code catalog, exposed as `Diagnostics.code` (e.g. `Diagnostics.code.refNotFound`).
    */
-  static code = diagnosticCode
+  code: diagnosticCode,
 
   /**
    * Type guard for a build {@link ProblemDiagnostic}.
    */
-  static isProblem = isProblem
+  isProblem,
 
   /**
    * Type guard for a per-plugin {@link PerformanceDiagnostic}.
    */
-  static isPerformance = isPerformance
+  isPerformance,
 
-  static Error = DiagnosticError
+  Error: DiagnosticError,
 
   /**
    * Structural check for a {@link Diagnostics.Error}, including one thrown from a duplicated
    * `@kubb/core` copy where `instanceof` fails. Matches on the `name` and a `diagnostic`
    * that carries a `code`.
    */
-  static isError(error: unknown): error is DiagnosticError {
+  isError(error: unknown): error is DiagnosticError {
     if (error instanceof Diagnostics.Error) return true
     if (!(error instanceof Error) || error.name !== 'DiagnosticError') return false
 
     const { diagnostic } = error as { diagnostic?: { code?: unknown } }
     return typeof diagnostic === 'object' && diagnostic !== null && typeof diagnostic.code === 'string'
-  }
+  },
 
   /**
    * Runs `fn` with `sink` as the active diagnostic sink for the whole async
    * subtree, so {@link Diagnostics.report} reaches it from anywhere inside.
    */
-  static scope<T>(sink: (diagnostic: Diagnostic) => void, fn: () => T): T {
-    return Diagnostics.#reporterStorage.run(sink, fn)
-  }
+  scope<T>(sink: (diagnostic: Diagnostic) => void, fn: () => T): T {
+    return reporterStorage.run(sink, fn)
+  },
 
   /**
    * Collects a diagnostic into the active build via the run-scoped sink, without throwing.
@@ -274,33 +274,33 @@ export class Diagnostics {
    * (so callers can fall back to throwing). Use a `warning`/`info` severity for non-fatal issues.
    * To send a diagnostic as an event right away, use {@link Diagnostics.emit} instead.
    */
-  static report(diagnostic: Diagnostic): boolean {
-    const sink = Diagnostics.#reporterStorage.getStore()
+  report(diagnostic: Diagnostic): boolean {
+    const sink = reporterStorage.getStore()
     if (!sink) {
       return false
     }
     sink(diagnostic)
     return true
-  }
+  },
 
   /**
    * Sends a problem, or any thrown value, as a `kubb:diagnostic` of `run`, so a reader shows it right away.
    * A thrown value without a code gets `KUBB_UNKNOWN`. To collect a diagnostic into the build result from deep in a
    * run, use {@link Diagnostics.report} instead.
    */
-  static emit(run: Run | undefined, value: unknown, { position }: { position?: DiagnosticPosition | undefined } = {}): void {
+  emit(run: Run | undefined, value: unknown, { position }: { position?: DiagnosticPosition | undefined } = {}): void {
     if (!run) return
 
     const thrown = value instanceof Error || typeof (value as Diagnostic | undefined)?.code !== 'string'
     const problem = thrown ? fromThrown(value) : (value as ProblemDiagnostic)
     run.emit({ type: eventName.diagnostic, data: toEventData({ problem, position }) }, problem)
-  }
+  },
 
   /**
    * Coerces any thrown value into a {@link ProblemDiagnostic}. A {@link Diagnostics.Error}
    * keeps its structured data, and anything else becomes a `KUBB_UNKNOWN` error.
    */
-  static from(error: unknown): ProblemDiagnostic {
+  from(error: unknown): ProblemDiagnostic {
     // The hook emitter and the build's AggregateError wrap the original, so walk the cause chain to
     // recover a Diagnostics.Error thrown deeper down. `root` tracks the deepest error so
     // the unknown diagnostic reports the original message and stack, not the wrapper's.
@@ -323,7 +323,7 @@ export class Diagnostics {
       message: root ? root.message : getErrorMessage(error),
       cause: root,
     }
-  }
+  },
 
   /**
    * Coerces an error thrown by a plugin or adapter into a diagnostic attributed to it.
@@ -331,7 +331,7 @@ export class Diagnostics {
    * kind's `*_FAILED` code and the extension's `meta.issues` link, so the user reports it to the
    * extension's maintainers instead of to Kubb.
    */
-  static fromExtension(error: unknown, { kind, extension }: { kind: ExtensionKind; extension: { meta: ExtensionMeta } }): ProblemDiagnostic {
+  fromExtension(error: unknown, { kind, extension }: { kind: ExtensionKind; extension: { meta: ExtensionMeta } }): ProblemDiagnostic {
     const diagnostic = Diagnostics.from(error)
     const { name, issues } = extension.meta
     // `plugin` feeds the failed-plugin count, so an adapter is named in the message instead.
@@ -350,12 +350,12 @@ export class Diagnostics {
       message: crashed && kind !== 'plugin' ? `${kind} "${name}" crashed: ${diagnostic.message}` : diagnostic.message,
       ...(issues ? { issues } : {}),
     }
-  }
+  },
 
   /**
    * Builds a per-plugin performance record, which the summary lists as a plugin timing.
    */
-  static performance({ plugin, duration }: { plugin: string; duration: number }): PerformanceDiagnostic {
+  performance({ plugin, duration }: { plugin: string; duration: number }): PerformanceDiagnostic {
     return {
       kind: 'performance',
       code: diagnosticCode.performance,
@@ -364,42 +364,42 @@ export class Diagnostics {
       plugin,
       duration,
     }
-  }
+  },
 
   /**
    * True when any diagnostic is an error, the severity that fails a build. Non-error
    * diagnostics are ignored.
    */
-  static hasError(diagnostics: ReadonlyArray<Diagnostic>): boolean {
+  hasError(diagnostics: ReadonlyArray<Diagnostic>): boolean {
     return diagnostics.some((diagnostic) => diagnostic.severity === 'error')
-  }
+  },
 
   /**
    * The problems that fail a build: every `problem` diagnostic with the `error` severity, in the order they were reported.
    */
-  static errors(diagnostics: ReadonlyArray<Diagnostic>): Array<ProblemDiagnostic> {
+  errors(diagnostics: ReadonlyArray<Diagnostic>): Array<ProblemDiagnostic> {
     return diagnostics.filter(Diagnostics.isProblem).filter((diagnostic) => diagnostic.severity === 'error')
-  }
+  },
 
   /**
    * Names of the plugins that failed, deduped, derived from the error diagnostics
    * that carry a `plugin`.
    */
-  static failedPlugins(diagnostics: ReadonlyArray<Diagnostic>): Array<string> {
+  failedPlugins(diagnostics: ReadonlyArray<Diagnostic>): Array<string> {
     return [...new Set(diagnostics.flatMap((diagnostic) => (diagnostic.severity === 'error' && diagnostic.plugin ? [diagnostic.plugin] : [])))]
-  }
+  },
 
   /**
    * Counts `problem` diagnostics by severity for the run summary. `performance`
    * diagnostics are ignored.
    */
-  static count(diagnostics: ReadonlyArray<Diagnostic>): { errors: number; warnings: number; infos: number } {
+  count(diagnostics: ReadonlyArray<Diagnostic>): { errors: number; warnings: number; infos: number } {
     const counts = { errors: 0, warnings: 0, infos: 0 }
     for (const diagnostic of diagnostics.filter(isProblem)) {
       counts[countKey[diagnostic.severity]] += 1
     }
     return counts
-  }
+  },
 
   /**
    * Drops duplicate `problem` diagnostics that share a code, location pointer, and
@@ -407,7 +407,7 @@ export class Diagnostics {
    * without a pointer is a duplicate only when its message matches too, so distinct
    * location-less warnings all survive. Non-problem diagnostics are always kept.
    */
-  static dedupe(diagnostics: ReadonlyArray<Diagnostic>): Array<Diagnostic> {
+  dedupe(diagnostics: ReadonlyArray<Diagnostic>): Array<Diagnostic> {
     const seen = new Set<string>()
     return diagnostics.filter((diagnostic) => {
       if (!isProblem(diagnostic)) return true
@@ -418,23 +418,23 @@ export class Diagnostics {
       seen.add(key)
       return true
     })
-  }
+  },
 
   /**
    * Builds the kubb.dev docs URL for a diagnostic code, e.g.
    * `KUBB_REF_NOT_FOUND` → `https://kubb.dev/docs/6.x/reference/diagnostics#kubb-ref-not-found`.
    */
-  static docsUrl(code: string): string {
+  docsUrl(code: string): string {
     return docsUrl(code)
-  }
+  },
 
   /**
    * The catalog entry for a code: its title, cause, and fix. Mirrors the kubb.dev
    * `/reference/diagnostics#<slug>` section. `undefined` for a code that is not registered.
    */
-  static explain(code: DiagnosticCode): DiagnosticDoc | undefined {
+  explain(code: DiagnosticCode): DiagnosticDoc | undefined {
     return explain(code)
-  }
+  },
 
   /**
    * Adds the codes a package outside core owns to {@link Diagnostics.code}, with the texts that
@@ -447,17 +447,17 @@ export class Diagnostics {
    * Diagnostics.code.studioRefused // 'KUBB_STUDIO_REFUSED'
    * ```
    */
-  static register = register
+  register,
 
   /**
    * Reduces a diagnostic to its JSON-safe fields plus a `docsUrl`, for machine-readable
    * consumers, with the catalog `title`, `cause`, and fix, and the `cause` error as `causes` and
    * `stack`. Absent optional fields are omitted.
    */
-  static serialize = serialize
+  serialize,
 
   /**
    * Renders a diagnostic as lines for an `agent` (the default) or a `human`. See {@link format}.
    */
-  static format = format
+  format,
 }

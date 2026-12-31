@@ -98,15 +98,10 @@ export default defineConfig({
     '**/CHANGELOG.md',
   ],
   rules: {
-    'no-shadow-restricted-names': 'off',
-    'no-empty-pattern': 'off',
-    'no-unsafe-optional-chaining': 'off',
-    'no-unused-private-class-members': 'off',
-    'no-constructor-return': 'off',
-    'typescript/no-this-alias': 'off',
-    // These two report on idiomatic code more often than on bugs.
+    // It reports on idiomatic code more often than on bugs.
     'typescript/no-unsafe-type-assertion': 'off',
-    'typescript/unbound-method': 'off',
+    // The loops here wait on purpose: they poll, retry, or run steps in order.
+    'no-await-in-loop': 'off',
     // Its other forms read worse, or change an object that the caller still holds.
     'oxc/no-map-spread': 'off',
     // The automatic JSX runtime needs no React import.
@@ -118,16 +113,18 @@ export default defineConfig({
     curly: ['error', 'multi-line'],
     'default-param-last': 'error',
     'prefer-exponentiation-operator': 'error',
+    'promise/prefer-await-to-then': 'error',
     'func-style': ['error', 'declaration', { allowArrowFunctions: true }],
-    'react/no-array-index-key': 'error',
     'react/self-closing-comp': 'error',
     'typescript/array-type': ['error', { default: 'generic' }],
+    'typescript/consistent-type-definitions': ['error', 'type'],
     'typescript/consistent-type-assertions': ['error', { assertionStyle: 'as', objectLiteralTypeAssertions: 'allow-as-parameter' }],
     'typescript/consistent-type-imports': ['error', { disallowTypeAnnotations: false }],
     'typescript/explicit-module-boundary-types': 'error',
     'typescript/no-explicit-any': 'error',
     'typescript/no-inferrable-types': 'error',
     'typescript/prefer-function-type': 'error',
+    'unicorn/no-process-exit': 'error',
     'unicorn/prefer-node-protocol': 'error',
     'vitest/max-nested-describe': ['error', { max: 2 }],
     'vitest/valid-title': ['error', { disallowedWords: ['should'] }],
@@ -137,6 +134,8 @@ export default defineConfig({
     'import/extensions': ['error', 'ignorePackages', { checkTypeImports: true }],
     'import/no-cycle': 'error',
     'import/no-duplicates': 'error',
+    // These files only declare globals or register names, and the two packages are loaded for the same reason.
+    'import/no-unassigned-import': ['error', { allow: ['**/global.ts', '**/runner/studio-diagnostics.ts', '**/runner/runner-events.ts', '@nuxt/schema', '@kubb/cli/bin/kubb.js'] }],
     'import/no-default-export': 'error',
     'vitest/prefer-importing-vitest-globals': 'error',
     'vitest/consistent-test-filename': ['error', { pattern: String.raw`\.test\.(tsx?|js)$`, allTestPattern: String.raw`\.(test|spec)\.[cm]?[jt]sx?$` }],
@@ -148,40 +147,23 @@ export default defineConfig({
     'max-lines-per-function': ['warn', { max: 100, skipBlankLines: true, skipComments: true }],
     'max-params': ['warn', { max: 4 }],
 
-    // Rules that still report. Raise each one to `error` once its reports are fixed.
-    'no-await-in-loop': 'warn',
-    'import/no-empty-named-blocks': 'warn',
-    'import/no-self-import': 'warn',
-    'import/no-unassigned-import': 'warn',
-    'promise/prefer-await-to-then': 'warn',
-    'typescript/consistent-type-definitions': ['warn', 'type'],
-    'typescript/no-extraneous-class': 'warn',
-    'typescript/no-generated-empty-object-type': 'warn',
-    'typescript/no-meaningless-void-operator': 'warn',
+    // It reports a registry key type that is `never` until a plugin adds an entry, so it cannot be an error.
     'typescript/no-redundant-type-constituents': 'warn',
-    'typescript/no-unnecessary-type-parameters': 'warn',
-    'unicorn/consistent-function-scoping': 'warn',
-    'unicorn/no-array-sort': 'warn',
-    'unicorn/no-process-exit': 'warn',
-    'unicorn/require-module-specifiers': 'warn',
-    'unicorn/require-post-message-target-origin': 'warn',
   },
   overrides: [
     {
-      // Test fixtures build partial or intentionally-invalid mock objects (`{ ... } as GeneratorContext`,
-      // `undefined as any`) that a type annotation or `satisfies` cannot express, so assertions and
-      // `any` are intentional there. The source rules stay strict.
+      // Test fixtures build partial or intentionally-invalid mock objects (`{ ... } as GeneratorContext`) that a type
+      // annotation or `satisfies` cannot express, so assertions are intentional there. The source rules stay strict.
       files: testFiles,
       rules: {
         'typescript/consistent-type-assertions': 'off',
-        'typescript/no-explicit-any': 'off',
-        'typescript/explicit-module-boundary-types': 'off',
         'max-lines': 'off',
         'max-lines-per-function': 'off',
         // Tests name an unused variable `_name`, extend a registry with an `interface`, keep a small helper next to its only
-        // use, and let `vi.fn()` infer.
+        // use, let `vi.fn()` infer, and pass a method to `expect`.
         'no-underscore-dangle': 'off',
         'typescript/consistent-type-definitions': 'off',
+        'typescript/unbound-method': 'off',
         'unicorn/consistent-function-scoping': 'off',
         'vitest/require-mock-type-parameters': 'off',
       },
@@ -211,13 +193,11 @@ export default defineConfig({
       ],
     ),
     {
-      // These two report on correct code: `then` is a JSON Schema keyword here, and a spread copies
-      // keys before a loop deletes them or splits a string into code points.
+      // It reports on correct code: `then` is a JSON Schema keyword here.
       files: ['{packages,internals}/*/src/**', 'docker/runner/server/**'],
       rules: {
         'unicorn/filename-case': ['error', { case: 'kebabCase' }],
         'unicorn/no-thenable': 'off',
-        'unicorn/no-useless-spread': 'off',
       },
     },
     {
@@ -252,14 +232,6 @@ export default defineConfig({
       files: ['**/*.d.ts', '**/global.ts'],
       rules: {
         'typescript/consistent-type-definitions': 'off',
-      },
-    },
-    {
-      // Declaration files describe structural contracts (e.g. the JSX namespace) where `any`
-      // is the idiomatic bound for heterogeneous component props.
-      files: ['**/*.d.ts'],
-      rules: {
-        'typescript/no-explicit-any': 'off',
       },
     },
   ],

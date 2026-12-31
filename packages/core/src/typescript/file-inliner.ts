@@ -38,8 +38,8 @@ export type FileInlinerOptions = {
 }
 
 const DEFAULT_TARGETS: ReadonlyArray<InlineTarget> = [
-  { lang: 'ts', match: FilePrinter.isTs },
-  { lang: 'tsx', match: FilePrinter.isTsx },
+  { lang: 'ts', match: (file) => FilePrinter.isTs(file) },
+  { lang: 'tsx', match: (file) => FilePrinter.isTsx(file) },
 ]
 
 /**

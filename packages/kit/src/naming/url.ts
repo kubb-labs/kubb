@@ -42,7 +42,7 @@ function groupedAccessor(name: string): string {
  * Url.toPath('/pet/{petId}') // '/pet/:petId'
  * ```
  */
-export class Url {
+export const Url = {
   /**
    * Converts an OpenAPI/Swagger path to Express-style colon syntax.
    *
@@ -59,11 +59,11 @@ export class Url {
    * @example
    * Url.toPath('/groups/{group-id}/{group.id}.json') // '/groups/:groupId/:groupId2.json'
    */
-  static toPath(path: string): string {
+  toPath(path: string): string {
     const renamer = createRenamer()
 
     return path.replace(/\{([^}]+)\}/g, (_match, param: string) => `:${renamer.assign({ name: transformPathParam(param) })}`)
-  }
+  },
 
   /**
    * Maps each `{placeholder}` name in a path to a unique camelCase identifier.
@@ -71,7 +71,7 @@ export class Url {
    * @example
    * Url.toParamNames('/groups/{group_id}/{group.id}') // Map { 'group_id' => 'groupId', 'group.id' => 'groupId2' }
    */
-  static toParamNames(path: string): Map<string, string> {
+  toParamNames(path: string): Map<string, string> {
     const renamer = createRenamer()
     const names = new Map<string, string>()
 
@@ -81,7 +81,7 @@ export class Url {
     }
 
     return names
-  }
+  },
 
   /**
    * Converts an OpenAPI/Swagger path to a template literal that reads each parameter off a
@@ -96,10 +96,10 @@ export class Url {
    * @example
    * Url.toGroupedTemplateString('/user/{monetary-account-id}') // '`/user/${path["monetary-account-id"]}`'
    */
-  static toGroupedTemplateString(path: string, { prefix }: { prefix?: string | undefined } = {}): string {
+  toGroupedTemplateString(path: string, { prefix }: { prefix?: string | undefined } = {}): string {
     const parts = path.split(/\{([^}]+)\}/)
     const result = parts.map((part, i) => (i % 2 === 0 ? part : `\${path${groupedAccessor(part)}}`)).join('')
 
     return `\`${prefix ?? ''}${result}\``
-  }
+  },
 }

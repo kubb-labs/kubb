@@ -23,22 +23,31 @@ const jsonModuleSuffix = '.kubb.js'
 /** The spec file behind a module id, without the virtual prefix and suffix that a JSON spec gets under Vite. */
 const toSpecFile = (id: string) => (id.startsWith('\0') && id.endsWith(jsonModuleSuffix) ? id.slice(1, -jsonModuleSuffix.length) : id)
 
+const name = 'unplugin-kubb' as const
+async function report(events: AsyncIterable<KubbEvent>): Promise<void> {
+  for await (const event of events) {
+    const result = toGenerationResult(event)
+    if (result) printSummary(result, { logLevel: logLevel.info })
+    // The summary only lists a build's diagnostics, so a warning raised outside one, such as schemas the configs define differently, prints here.
+    if (event.type === eventName.message && event.data.level === 'warn') console.warn(`[${name}] ${event.data.message}`)
+  }
+}
+
+// A failure to print must not fail the host build.
+async function reportEvents(events: AsyncIterable<KubbEvent>): Promise<void> {
+  try {
+    await report(events)
+  } catch (error) {
+    console.error(error)
+  }
+}
+
 /**
  * Builds the Kubb unplugin for every unplugin bundler. `unplugin-kubb` runs the Kubb build once for
  * each config with an `input` (only during `build` under Vite), and `unplugin-kubb:import` loads an
  * imported config `input` file, or a {@link specFilePattern} file, as one module. Without `config`, it loads `kubb.config.*`.
  */
 export const unpluginFactory: UnpluginFactory<UnpluginKubbOptions | undefined, true> = (options, meta) => {
-  const name = 'unplugin-kubb' as const
-  const report = async (events: AsyncIterable<KubbEvent>) => {
-    for await (const event of events) {
-      const result = toGenerationResult(event)
-      if (result) printSummary(result, { logLevel: logLevel.info })
-      // The summary only lists a build's diagnostics, so a warning raised outside one, such as schemas the configs define differently, prints here.
-      if (event.type === eventName.message && event.data.level === 'warn') console.warn(`[${name}] ${event.data.message}`)
-    }
-  }
-
   // Throw: webpack, Rspack, esbuild, and Farm contexts have no `this.error`. Keep the problem's code,
   // help and location, so the bundler shows the same diagnostic.
   const fail = (problem: ProblemDiagnostic | undefined, message: string) =>
@@ -69,7 +78,7 @@ export const unpluginFactory: UnpluginFactory<UnpluginKubbOptions | undefined, t
     // Every config builds, so a failing one does not hide the others' output or errors. The first failure fails the host build.
     let failed: Array<Diagnostic> | undefined
     const kubb = createKubb(configs)
-    const reported = report(kubb.events).catch(console.error)
+    const reported = reportEvents(kubb.events)
     for await (const { success, diagnostics } of kubb.generate()) {
       if (!success) failed ??= diagnostics
     }
@@ -87,16 +96,23 @@ export const unpluginFactory: UnpluginFactory<UnpluginKubbOptions | undefined, t
   // A rerun with `output.clean` loops webpack and Rspack watchers, so generate once per instance.
   let generation: Promise<void> | undefined
 
+  // A failed build is not kept, so the next `buildStart` tries again.
+  async function runBuildOnce(): Promise<void> {
+    try {
+      await runBuild()
+    } catch (error) {
+      generation = undefined
+      throw error
+    }
+  }
+
   return [
     {
       name,
       enforce: 'pre',
       apply: meta.framework === 'vite' ? 'build' : undefined,
       async buildStart() {
-        generation ??= runBuild().catch((error: unknown) => {
-          generation = undefined
-          throw error
-        })
+        generation ??= runBuildOnce()
         await generation
       },
     },

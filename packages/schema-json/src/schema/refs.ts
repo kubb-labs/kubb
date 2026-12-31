@@ -51,6 +51,7 @@ export class Refs {
    * outside one) when the pointer cannot be resolved. `report: false` resolves to `undefined` silently,
    * for a speculative lookup where a missing ref is not an error.
    */
+  // oxlint-disable-next-line typescript/no-unnecessary-type-parameters -- The caller names the type of the target.
   resolve<T = unknown>(refPath: string, options?: { report?: boolean | undefined }): T | undefined {
     const pointer = refPath.trim()
     if (!pointer.startsWith('#')) return undefined
@@ -121,6 +122,7 @@ export class Refs {
    * alias. Returns `undefined` when its refs have no target or form a loop. A value without a `$ref` is returned as is,
    * and so is a target that is falsy, such as the value `null`.
    */
+  // oxlint-disable-next-line typescript/no-unnecessary-type-parameters -- The caller names the type of the target.
   deref<T = unknown>(value: unknown): T | undefined {
     const seen = new Set<string>()
     let current = value

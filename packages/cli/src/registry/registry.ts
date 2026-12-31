@@ -113,15 +113,16 @@ export function inDependencyOrder({
   return ordered
 }
 
-/** Fetches the registry index, leaving out entries that fail validation. */
-export async function fetchRegistryIndex(): Promise<Array<RegistryEntry>> {
+/** Fetches the registry index, leaving out entries that fail validation. `signal` ends the request early. */
+export async function fetchRegistryIndex({ signal }: { signal?: AbortSignal } = {}): Promise<Array<RegistryEntry>> {
+  const timeout = AbortSignal.timeout(FETCH_TIMEOUT_MS)
   let response: Response
   try {
     // The registry decides which packages get installed, so a redirect to another host or to plain http is an error.
     response = await fetch(`${REGISTRY_URL}/index.json`, {
       headers: { accept: 'application/json' },
       redirect: 'error',
-      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+      signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
     })
   } catch (cause) {
     throw new Diagnostics.Error({

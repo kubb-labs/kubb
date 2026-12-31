@@ -3,7 +3,7 @@ import path from 'node:path'
 import process from 'node:process'
 import { setTimeout as delay } from 'node:timers/promises'
 import { stripVTControlCharacters } from 'node:util'
-import { getErrorMessage, nextTurn, read } from '@internals/utils'
+import { getErrorMessage, nextTurn, read, settled } from '@internals/utils'
 import { type Config, createRun, Diagnostics, eventName, type ProblemCode, type Run } from '@kubb/core'
 import { RpcSession, RpcTarget, type RpcTransport } from 'capnweb'
 import { version as kubbVersion } from '../../package.json'
@@ -340,7 +340,7 @@ class Runner extends RpcTarget implements RunnerApi {
     }
     const result = track()
     // A disconnect can reject this after the remote caller disappeared.
-    void result.catch(() => {})
+    void settled(result)
 
     return new GenerationRunTarget({ stream: this.#events.relay({ run, result }), result, stop: () => run.cancel(new Error(canceled)) })
   }
@@ -461,13 +461,13 @@ class Runner extends RpcTarget implements RunnerApi {
   /** Runs `kubb` in the project while holding off saves and generations, and ends it when the socket closes. */
   async #runKubb({ bin, args }: { bin: string; args: Array<string> }) {
     const controller = new AbortController()
-    const settled = Promise.withResolvers<void>()
-    this.#session.install = { abort: () => controller.abort(), settled: settled.promise }
+    const finished = Promise.withResolvers<void>()
+    this.#session.install = { abort: () => controller.abort(), settled: finished.promise }
     try {
       return await runTool({ label: `kubb ${args[0]}`, command: process.execPath, args: [bin, ...args], cwd: this.#options.root, signal: controller.signal })
     } finally {
       this.#session.install = undefined
-      settled.resolve()
+      finished.resolve()
     }
   }
 
@@ -590,7 +590,17 @@ async function runSession({
     events.emit(eventName.studioConnected, { url: studioUrl, runner: identity, versions: { studio: studioVersion, kubb: kubbVersion, runner: version } })
     if (!session.closed) timer = setTimeout(heartbeat, heartbeatInterval)
   }
-  void session.connected.promise.then(onConnected, () => {})
+  const whenConnected = async (): Promise<void> => {
+    let info: RunnerConnectInfo
+    try {
+      info = await session.connected.promise
+    } catch {
+      // The peer left before the handshake.
+      return
+    }
+    onConnected(info)
+  }
+  void whenConnected()
 
   const close = await rpc.closed
   clearTimeout(timer)
@@ -686,7 +696,7 @@ function openConnection(serve: (events: RunnerEvents) => Promise<void>): RunnerC
   }
   const closed = serveUntilClosed()
   // A host can read `events` to the end before it awaits `closed`.
-  closed.catch(() => {})
+  void settled(closed)
 
   return { events: events.stream, closed }
 }
@@ -729,7 +739,7 @@ async function servePeer({ options: { transport, signal, ...options }, events }:
   const root = options.root ?? process.cwd()
   const session: Session = { connected: Promise.withResolvers(), closed: false }
   // Nothing here waits for the handshake, so its rejection when the peer leaves first is expected.
-  session.connected.promise.catch(() => {})
+  void settled(session.connected.promise)
   const runner = new Runner({
     session,
     events,

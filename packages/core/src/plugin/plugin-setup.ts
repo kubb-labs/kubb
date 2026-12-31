@@ -58,6 +58,7 @@ export type Parts<TFactory extends PluginType> = {
   /**
    * Resolvers other plugins read by a shared name, such as `ctx.from('types')`, without naming this plugin.
    */
+  // oxlint-disable-next-line typescript/no-generated-empty-object-type -- `Kubb.ProvideRegistry` has no entries until a plugin adds one.
   provides?: Entry<{ [TName in ProvideName]?: Entry<ProvidedPart<Kubb.ProvideRegistry[TName], ResolverOf<TFactory>>> }>
   /**
    * Files to add as they are, such as a runtime copied from a template with `copy`.

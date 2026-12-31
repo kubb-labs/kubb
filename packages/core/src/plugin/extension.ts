@@ -275,6 +275,7 @@ export function resolveOptions<TOptions extends object, TResolvedOptions extends
  */
 export function defineExtension<TFactory extends PluginType = PluginType>(definition: { kind: 'plugin' } & PluginDefinition<TFactory>): PluginFactory<TFactory>
 export function defineExtension(definition: { kind: 'plugin' } & PluginDefinition): PluginFactory {
+  // oxlint-disable-next-line typescript/unbound-method -- The build calls `setup` with its arguments alone, never with `this`.
   const { meta, dependencies, setup, renderer } = definition
   // Only a plugin built for Kubb 5 has `hooks`. `resolvePlugins` refuses them, so they have to reach it.
   const legacy = 'hooks' in definition ? { hooks: definition.hooks } : {}

@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { relative, resolve } from 'node:path'
 import process from 'node:process'
-import { inParallel, isPathInside, isRealPathInside, listAllFiles, readIfExists, relativeStoragePath } from '@internals/utils'
+import { inParallel, isPathInside, isRealPathInside, listAllFiles, readIfExists, relativeStoragePath, settled } from '@internals/utils'
 import { generationFailure, hashOf } from '@internals/shared'
 import type { InputNode } from '@kubb/ast'
 import { type Config, createKubb, createRun, getInputKind, type GitInputOptions, type Run } from '@kubb/core'
@@ -300,11 +300,13 @@ export class GenerationStore {
   }
 
   #withIndexLock<T>(step: () => Promise<T>): Promise<T> {
-    const next = this.#indexLock.then(step)
-    this.#indexLock = next.then(
-      () => undefined,
-      () => undefined,
-    )
+    const stepAfter = async (previous: Promise<unknown>, run: () => Promise<T>): Promise<T> => {
+      await previous
+      return run()
+    }
+
+    const next = stepAfter(this.#indexLock, step)
+    this.#indexLock = settled(next)
     return next
   }
 

@@ -135,14 +135,20 @@ class SpecAdapter<T extends AdapterType> implements Adapter<T> {
     const cached = this.#cache.get(source)
     if (cached) return cached
 
-    const result = this.#parse({ source, signal }).catch((error: unknown) => {
-      // A canceled parse must not poison the cache: the next call with the same source needs a fresh attempt.
-      if (signal?.aborted) this.#cache.delete(source)
-      throw error
-    })
+    const result = this.#parseOnce({ source, signal })
     this.#cache.set(source, result)
 
     return result
+  }
+
+  async #parseOnce(options: LoadOptions): Promise<AdapterParseResult<T['document']>> {
+    try {
+      return await this.#parse(options)
+    } catch (error) {
+      // A canceled parse must not poison the cache: the next call with the same source needs a fresh attempt.
+      if (options.signal?.aborted) this.#cache.delete(options.source)
+      throw error
+    }
   }
 
   async #parse(options: LoadOptions): Promise<AdapterParseResult<T['document']>> {
