@@ -1,7 +1,14 @@
 import { hash } from 'node:crypto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { setTimeout as delay } from 'node:timers/promises'
-import { generateRunnerKey, getRunnerPublicKey, getTokenRefreshPayload, verifyRunnerSignature } from '../runner/runner-key.ts'
+import {
+  generateRunnerKey,
+  getRunnerPostQuantumPublicKey,
+  getRunnerPublicKey,
+  getTokenRefreshPayload,
+  verifyRunnerPostQuantumSignature,
+  verifyRunnerSignature,
+} from '../runner/runner-key.ts'
 import { InvalidRunnerTokenError } from '../runner/runner-errors.ts'
 import { RunnerSignatureContext } from '../protocol.ts'
 import {
@@ -224,17 +231,22 @@ describe('renewRunnerToken', () => {
 
     await renewRunnerToken({ ...options, privateKey })
 
-    const body = JSON.parse(String(fetchMock.mock.calls[0]![1].body)) as { signed_at: number; signature: string }
+    const body = JSON.parse(String(fetchMock.mock.calls[0]![1].body)) as { signed_at: number; signature: string; pq_signature: string }
     expect(body).toStrictEqual({
       grant_type: 'refresh_token',
       refresh_token: 'old-token',
       machine_id: 'secret',
       signed_at: Date.now(),
       signature: expect.any(String),
+      pq_signature: expect.any(String),
     })
     const payload = getTokenRefreshPayload({ token: 'old-token', signedAt: body.signed_at })
     const publicKey = getRunnerPublicKey(privateKey)
+    const pqPublicKey = getRunnerPostQuantumPublicKey(privateKey)!
     expect(verifyRunnerSignature({ publicKey, context: RunnerSignatureContext.TOKEN_REFRESH, payload, signature: body.signature })).toBe(true)
+    expect(
+      verifyRunnerPostQuantumSignature({ publicKey: pqPublicKey, context: RunnerSignatureContext.TOKEN_REFRESH, payload, signature: body.pq_signature }),
+    ).toBe(true)
   })
 
   it('returns null for a runner kind that does not refresh, so the host keeps its token', async () => {
@@ -307,6 +319,7 @@ describe('redeemPairingCode', () => {
       machine_token: hash('sha256', 'secret'),
       name: 'my-project',
       public_key: getRunnerPublicKey(privateKey),
+      pq_public_key: getRunnerPostQuantumPublicKey(privateKey),
     })
     expect(body.public_key).toMatch(/^[A-Za-z0-9_-]{43}$/)
   })

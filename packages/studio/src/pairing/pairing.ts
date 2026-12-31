@@ -2,7 +2,13 @@ import { hash } from 'node:crypto'
 import { setTimeout as delay } from 'node:timers/promises'
 import { describeFetchFailure, isKeyOf, isRecord, post, toError } from '@internals/utils'
 import { Diagnostics } from '@kubb/core'
-import { getRunnerPublicKey, getTokenRefreshPayload, signRunnerPayload } from '../runner/runner-key.ts'
+import {
+  getRunnerPostQuantumPublicKey,
+  getRunnerPublicKey,
+  getTokenRefreshPayload,
+  signRunnerPayload,
+  signRunnerPayloadPostQuantum,
+} from '../runner/runner-key.ts'
 import { InvalidRunnerTokenError } from '../runner/runner-errors.ts'
 import { RunnerSignatureContext, type TokenRefreshProof } from '../protocol.ts'
 import { defaultStudioUrl, secureUrl } from '@internals/shared'
@@ -146,6 +152,7 @@ export async function startPairing({
         machine_token: hash('sha256', machineId),
         runner_kind: type === 'local' ? undefined : type,
         public_key: privateKey ? getRunnerPublicKey(privateKey) : undefined,
+        pq_public_key: privateKey ? getRunnerPostQuantumPublicKey(privateKey) : undefined,
       },
       signal,
     })
@@ -370,11 +377,10 @@ export async function renewRunnerToken({
 }: RefreshRunnerTokenOptions): Promise<RenewedRunnerToken | null> {
   const deadline = AbortSignal.timeout(timeout)
   const signedAt = Date.now()
-  const proof: TokenRefreshProof | undefined = privateKey
-    ? {
-        signed_at: signedAt,
-        signature: signRunnerPayload({ privateKey, context: RunnerSignatureContext.TOKEN_REFRESH, payload: getTokenRefreshPayload({ token, signedAt }) }),
-      }
+  const signed = privateKey ? { privateKey, context: RunnerSignatureContext.TOKEN_REFRESH, payload: getTokenRefreshPayload({ token, signedAt }) } : undefined
+  const pqSignature = signed && signRunnerPayloadPostQuantum(signed)
+  const proof: TokenRefreshProof | undefined = signed
+    ? { signed_at: signedAt, signature: signRunnerPayload(signed), ...(pqSignature && { pq_signature: pqSignature }) }
     : undefined
   // Sent once: a second attempt would send a token the first may have retired.
   const { status, data: _data } = await post<{ token?: unknown; expires_in?: unknown; error?: unknown }>(
@@ -500,6 +506,7 @@ export async function redeemPairingCode({
         machine_token: hash('sha256', machineId),
         name,
         public_key: getRunnerPublicKey(privateKey),
+        pq_public_key: getRunnerPostQuantumPublicKey(privateKey),
       },
       signal,
     })

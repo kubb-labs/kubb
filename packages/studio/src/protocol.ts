@@ -373,6 +373,10 @@ export type TokenRefreshProof = {
    */
   signed_at: number
   signature: string
+  /**
+   * The same payload signed with the runner's ML-DSA-65 key, from a runner key that has one.
+   */
+  pq_signature?: string
 }
 
 /**
@@ -493,7 +497,10 @@ export type ConnectMessagePayload = {
   /**
    * The signed {@link RunnerConnectInfo.challenge}, from a runner that holds a key.
    */
-  signature?: string
+  signature?: string /**
+   * The same challenge signed with the runner's ML-DSA-65 key, from a runner key that has one.
+   */
+  pqSignature?: string
 }
 
 export type DiskOutput = {

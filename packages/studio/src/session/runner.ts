@@ -7,7 +7,7 @@ import { version as kubbVersion } from '../../package.json'
 import { cacheStorage } from '../generation/cache-storage.ts'
 import { readConfigFileView, toEntryView } from '../config/config-view.ts'
 import { saveConfig } from '../config/config-save.ts'
-import { signRunnerPayload } from '../runner/runner-key.ts'
+import { signRunnerPayload, signRunnerPayloadPostQuantum } from '../runner/runner-key.ts'
 import '../runner/studio-diagnostics.ts'
 import { type ExtensionCommandContext, installExtension, readInstalledExtensions, removeExtension, updateExtensions } from '../config/installed-extensions.ts'
 import { runBuild } from '../generation/run-build.ts'
@@ -177,10 +177,12 @@ export class Runner extends RpcTarget implements RunnerApi {
     this.#session.connected.resolve(info)
     const { privateKey } = this.#options
     const { challenge } = info
-    const signature =
+    const signed =
       privateKey && typeof challenge === 'string' && challenge && challenge.length <= MAX_CONNECT_CHALLENGE_LENGTH
-        ? signRunnerPayload({ privateKey, context: RunnerSignatureContext.CONNECT, payload: challenge })
+        ? { privateKey, context: RunnerSignatureContext.CONNECT, payload: challenge }
         : undefined
+    const signature = signed && signRunnerPayload(signed)
+    const pqSignature = signed && signRunnerPayloadPostQuantum(signed)
 
     return {
       versions: { kubb: kubbVersion, runner: version },
@@ -188,6 +190,7 @@ export class Runner extends RpcTarget implements RunnerApi {
       config: { path: configPath, file, extensions: [...extensions.values()], configs: entries },
       permissions: this.#permissions,
       ...(signature && { signature }),
+      ...(pqSignature && { pqSignature }),
     }
   }
 
