@@ -1,4 +1,4 @@
-import { parse, type ProgramStatement } from 'yuku'
+import { parse, type ProgramStatement } from '@kubb/core/parser'
 
 /**
  * The names `text` declares at its top level, looking through `export`, each with the offset where the name starts.

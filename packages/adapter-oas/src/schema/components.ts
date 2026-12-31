@@ -1,4 +1,4 @@
-import { createRenamer, escapePointerToken, memo } from '@internals/utils'
+import { createRenamer, escapePointerToken, isObject, isRecord, memo } from '@internals/utils'
 import { pascalCase } from '@kubb/core'
 import { isReference, type Refs, type SchemaObject } from '@kubb/schema-json'
 import type { ContentType, Document } from '../document/document.ts'
@@ -85,18 +85,14 @@ function extractSchemaFromContent(
   return { schema, contentType: targetContentType }
 }
 
-function isObject(value: unknown): value is Record<string, unknown> {
-  return !!value && typeof value === 'object' && !Array.isArray(value)
-}
-
 /**
  * Walks a schema tree and collects the names of all `#/components/schemas/<name>` `$ref`s.
  */
 function* collectRefs(schema: unknown, renames: Map<string, string>): Generator<string, void, undefined> {
-  if (!schema || typeof schema !== 'object') return
+  if (!isObject(schema)) return
 
-  for (const key in schema) {
-    const value = (schema as Record<string, unknown>)[key]
+  for (const key of Object.keys(schema)) {
+    const value = schema[key]
     if (key !== '$ref' || typeof value !== 'string') {
       yield* collectRefs(value, renames)
       continue
@@ -148,12 +144,12 @@ function getChildSchemas(schema: Record<string, unknown>, pointer: string): Arra
 
 /** Collects every `$defs` and `definitions` entry in a schema, at any depth. The name of an entry starts with the name of its parent. */
 function collectNestedDefinitions({ schema, pointer, name }: Location & { name: string }): Array<{ schema: SchemaObject; ref: string; originalName: string }> {
-  if (!isObject(schema)) return []
+  if (!isRecord(schema)) return []
 
   const definitions = (['$defs', 'definitions'] as const)
-    .filter((keyword) => isObject(schema[keyword]))
+    .filter((keyword) => isRecord(schema[keyword]))
     .flatMap((keyword) => getEntries(schema[keyword], `${pointer}/${keyword}`))
-    .filter((entry) => isObject(entry.schema))
+    .filter((entry) => isRecord(entry.schema))
     .flatMap((entry) => {
       const originalName = `${name}_${entry.key}`
       const nested = collectNestedDefinitions({ schema: entry.schema, pointer: entry.pointer, name: originalName })

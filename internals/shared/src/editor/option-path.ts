@@ -1,4 +1,6 @@
-import { type Expression, type ObjectExpression, nodeTypes } from './source-nodes.ts'
+import { defined } from '@internals/utils'
+import type { Expression, ObjectExpression } from '@kubb/core/parser'
+import { nodeTypes } from './source-nodes.ts'
 import { appendItem, printKey, printValue, type Quote, removeItem, replaceText, wrapPath } from './text.ts'
 import type { OptionValue } from './config-edit.ts'
 import type { EditResult } from './edit-result.ts'
@@ -49,7 +51,7 @@ export function setAtPath({
   if ('reason' in target) return target
   if ('missing' in target) {
     const [key, ...rest] = path.slice(target.missing)
-    return { source: appendItem(source, target.object, `${printKey(key!, quote)}: ${printValue(wrapPath(rest, value), quote)}`) }
+    return { source: appendItem(source, target.object, `${printKey(defined(key), quote)}: ${printValue(wrapPath(rest, value), quote)}`) }
   }
   return { source: replaceText(source, target.value.start, target.value.end, printValue(value, quote)) }
 }

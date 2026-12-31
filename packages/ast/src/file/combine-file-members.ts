@@ -123,7 +123,8 @@ function sortKey(statement: Statement): string {
   const form = statement.form === 'named' ? '1' : '0'
   const space = statement.space === 'type' ? '0' : '1'
   const { names } = statement
-  const labels = names.length === 1 ? label(names[0]!) : names.map(label).toSorted().join('\0')
+  const [only] = names
+  const labels = only !== undefined && names.length === 1 ? label(only) : names.map(label).toSorted().join('\0')
   return `${form}:${space}:${specifier(statement)}:${labels}`
 }
 
@@ -187,7 +188,7 @@ function mergeStatements(statements: Array<Statement>, keep: (item: ModuleName, 
  * paragraph or a table. Returns the deduplicated array in original order.
  */
 export function combineSources(sources: Array<SourceNode>): Array<SourceNode> {
-  if (sources.length === 1) return [sources[0]!]
+  if (sources.length === 1) return [...sources]
   const seen = new Set<SourceNode | string>()
   return sources.filter((source) => {
     const key = source.name !== undefined ? `${source.name}:${isExported(source)}:${getSpace(source)}` : source

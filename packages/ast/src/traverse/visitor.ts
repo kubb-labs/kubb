@@ -9,7 +9,7 @@ import type { ResponseNode } from '../nodes/response.ts'
 import type { SchemaNode } from '../nodes/schema.ts'
 import { getEmbeddedJson } from '../schema/embedded-json.ts'
 import { getTarget } from '../schema/refs.ts'
-import { isRecord } from '@internals/utils'
+import { defined, isRecord } from '@internals/utils'
 
 /**
  * Traversal depth for AST visitor utilities.
@@ -185,7 +185,7 @@ function isNeverPrinted({ node, key }: { node: Node; key: string }): boolean {
 /**
  * Child keys of a schema walked with `checks: true`: the shape keys, then {@link schemaCheckKeys}.
  */
-const SCHEMA_CHECK_VISITOR_KEYS: ReadonlyArray<string> = [...VISITOR_KEYS.Schema!, ...schemaCheckKeys]
+const SCHEMA_CHECK_VISITOR_KEYS: ReadonlyArray<string> = [...defined(VISITOR_KEYS.Schema), ...schemaCheckKeys]
 
 /**
  * Children a node already passed to `visit`. A node under two keys, such as a stream item under `schema` and

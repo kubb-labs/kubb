@@ -1,3 +1,4 @@
+import { defined } from './defined.ts'
 /**
  * Indents every non-empty line of `text` by `unit`, leaving blank lines empty.
  * @example
@@ -71,10 +72,10 @@ export function toPosition(starts: ReadonlyArray<number>, offset: number): { lin
   let high = starts.length - 1
   while (low < high) {
     const middle = (low + high + 1) >> 1
-    if (starts[middle]! <= offset) low = middle
+    if (defined(starts[middle]) <= offset) low = middle
     else high = middle - 1
   }
-  return { line: low + 1, column: offset - starts[low]! + 1 }
+  return { line: low + 1, column: offset - defined(starts[low]) + 1 }
 }
 
 /**

@@ -1,3 +1,4 @@
+import { defined } from '@internals/utils'
 import { ast, Diagnostics } from '@kubb/kit'
 import { getFormatType, numericFormats } from '../schema/keywords.ts'
 import { isNamedSchema, pickExtensions } from '../schema/schema-checks.ts'
@@ -69,7 +70,7 @@ function convertDate(context: ConvertContext, format: 'date-time' | 'date' | 'ti
  */
 export function convertFormat(context: ConvertContext): ast.SchemaNode {
   const { schema, type } = context
-  const format = schema.format!
+  const format = defined(schema.format)
 
   // A numeric format on a `type: 'string'` schema describes how the number is spelled, not that
   // the value is a number, so the declared type wins. The format stays on the node for plugins

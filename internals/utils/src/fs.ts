@@ -1,6 +1,7 @@
 import { existsSync, readFile, readFileSync, writeFile } from 'node:fs'
 import { access, lstat, mkdir, readdir, realpath, rename, rm } from 'node:fs/promises'
 import { basename, dirname, isAbsolute, join, parse, relative, resolve, sep } from 'node:path'
+import { getErrorCode } from './errors.ts'
 import { settled } from './promise.ts'
 import { runtime } from './runtime.ts'
 
@@ -137,7 +138,7 @@ export async function writeRaw(path: string, content: string): Promise<void> {
       writeFile(resolved, content, { encoding: 'utf-8' }, (error) => (error ? reject(error) : resolvePromise())),
     )
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
+    if (getErrorCode(error) !== 'ENOENT') throw error
     await mkdir(dirname(resolved), { recursive: true })
     await new Promise<void>((resolvePromise, reject) =>
       writeFile(resolved, content, { encoding: 'utf-8' }, (retryError) => (retryError ? reject(retryError) : resolvePromise())),
@@ -270,7 +271,7 @@ async function realPath(target: string): Promise<string | undefined> {
     try {
       return join(await realpath(current), ...missing)
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') return undefined
+      if (getErrorCode(error) !== 'ENOENT') return undefined
       // `realpath` also reports ENOENT for a symlink whose target is gone, and that link could later point anywhere.
       const isDanglingLink = await lstat(current).then(
         (stats) => stats.isSymbolicLink(),

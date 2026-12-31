@@ -8,15 +8,19 @@ type PackageJson = {
   scripts?: Record<string, string>
 }
 
-// A `package.json` can hold any JSON, such as `null`, and `scripts` any value.
-function toPackageJson(value: unknown): PackageJson {
-  if (!isRecord(value)) return {}
-  return isRecord(value['scripts']) ? value : { ...value, scripts: {} }
+function pickStringValues(record: Record<string, unknown>): Record<string, string> {
+  return Object.fromEntries(Object.entries(record).filter((entry): entry is [string, string] => typeof entry[1] === 'string'))
 }
 
 async function readPackageJson(cwd: string): Promise<PackageJson> {
   try {
-    return toPackageJson(JSON.parse(await read(path.join(cwd, 'package.json'))))
+    const parsed: unknown = JSON.parse(await read(path.join(cwd, 'package.json')))
+    if (!isRecord(parsed)) return {}
+
+    return {
+      ...(typeof parsed.packageManager === 'string' && { packageManager: parsed.packageManager }),
+      ...(isRecord(parsed.scripts) && { scripts: pickStringValues(parsed.scripts) }),
+    }
   } catch {
     return {}
   }
@@ -26,10 +30,12 @@ async function readPackageJson(cwd: string): Promise<PackageJson> {
 export async function addGenerateScript(cwd: string): Promise<boolean> {
   const file = path.join(cwd, 'package.json')
   const source = await read(file)
-  const packageJson = toPackageJson(JSON.parse(source))
-  if (packageJson.scripts?.generate !== undefined) return false
+  const parsed: unknown = JSON.parse(source)
+  const packageJson = isRecord(parsed) ? parsed : {}
+  const scripts = isRecord(packageJson.scripts) ? packageJson.scripts : {}
+  if (scripts.generate !== undefined) return false
   const indent = source.match(/^[ \t]+/m)?.[0] ?? '  '
-  const updated = { ...packageJson, scripts: { ...packageJson.scripts, generate: 'kubb generate' } }
+  const updated = { ...packageJson, scripts: { ...scripts, generate: 'kubb generate' } }
   await write(file, JSON.stringify(updated, null, indent))
   return true
 }

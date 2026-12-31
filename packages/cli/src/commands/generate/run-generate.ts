@@ -25,7 +25,7 @@ import {
   trackRun,
   writer,
 } from '@internals/shared/cli'
-import { formatMs, formatters, getElapsedMs, linters, pluralize, settled } from '@internals/utils'
+import { formatMs, formatters, getElapsedMs, isKeyOf, linters, pluralize, settled } from '@internals/utils'
 import { createKubb, createRun, type Diagnostic, type CLIOptions, type Config, Diagnostics, getInputKind } from '@kubb/core'
 import { version } from '../../../package.json'
 import { getBanner } from '../../ui/mascot.ts'
@@ -300,7 +300,7 @@ function outputMode({ logLevel }: { logLevel: number }) {
 export async function run({ input, configPath, logLevel: logLevelKey, watch: watchMode, dryRun = false }: GenerateCommandOptions): Promise<void> {
   // Every exit below sets `process.exitCode` and returns instead of calling `exit()`, so the payload
   // piped to the telemetry process is flushed first.
-  const logLevel = logLevelMap[logLevelKey as keyof typeof logLevelMap] ?? logLevelMap.info
+  const logLevel = isKeyOf(logLevelMap, logLevelKey) ? logLevelMap[logLevelKey] : logLevelMap.info
   const { plain, silent, quiet } = outputMode({ logLevel })
   // Started first: the notice prints at the end only when the stored answer or the registry is there by then. It is for
   // a person who can act on it, so CI and an agent skip the check.

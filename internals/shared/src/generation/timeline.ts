@@ -1,4 +1,4 @@
-import { pluralize } from '@internals/utils'
+import { defined, pluralize } from '@internals/utils'
 import type { KubbEventPayloads, KubbEventType } from '@kubb/core'
 
 /**
@@ -144,21 +144,21 @@ function diagnosticRows({ position, help, docsUrl }: DiagnosticPayload): StepLin
  * A `kubb:run:start` starts over, so one timeline follows a watch run or several configs.
  */
 class Timeline {
-  #steps = new Map<StepKey, StepState>()
-  #commandLines = new Map<string, { line: StepLine; step?: StepState | undefined }>()
+  readonly #steps = new Map<StepKey, StepState>()
+  readonly #commandLines = new Map<string, { line: StepLine; step?: StepState | undefined }>()
   #openKey: StepKey | undefined
   #pluginCount = 0
   #startedPlugins = 0
   #runEnded = false
   #summary: RunDonePayload | undefined
   // One handler per event the timeline reads. An event without one changes nothing.
-  #handlers: { [TType in KubbEventType]?: (event: TimelineEventOf<TType>) => void } = {
+  readonly #handlers: { [TType in KubbEventType]?: (event: TimelineEventOf<TType>) => void } = {
     'kubb:run:start': ({ data, timestamp }) => {
       this.#steps.clear()
       this.#commandLines.clear()
       this.#openKey = undefined
       // Only a Kubb 5 runner sends it here. Kubb 6 starts the plugins step with a total.
-      this.#pluginCount = (data as { plugins?: number }).plugins ?? 0
+      this.#pluginCount = 'plugins' in data && typeof data.plugins === 'number' ? data.plugins : 0
       this.#startedPlugins = 0
       this.#runEnded = false
       this.#summary = undefined
@@ -294,7 +294,7 @@ class Timeline {
     if (adapter) {
       const counts = nodeCounts && [pluralize(nodeCounts.schemas, 'schema'), pluralize(nodeCounts.operations, 'operation')]
       state.detail = joinDetail(title, ...(counts ?? []))
-      state.lines.push({ level: 'info', text: [input, `adapter ${adapter.name}`].filter(Boolean).join(' · '), verbose: true, timestamp })
+      state.lines.push({ level: 'info', text: defined(joinDetail(input, `adapter ${adapter.name}`)), verbose: true, timestamp })
     }
     if (total !== undefined) state.completed = total - (unchanged ?? 0)
     if (unchanged) state.detail = `${unchanged} unchanged`
@@ -352,7 +352,7 @@ class Timeline {
     if (key === 'parse' && end === undefined && this.#hasLaterStep(key)) return undefined
 
     const status = this.#statusOf(state)
-    const toLabel = Object.hasOwn(STEP_LABELS, key) ? (STEP_LABELS as StepLabels)[key]! : unknownStepLabel
+    const toLabel = (Object.hasOwn(STEP_LABELS, key) ? (STEP_LABELS as StepLabels)[key] : undefined) ?? unknownStepLabel
     const { label, detail = state.detail } = toLabel(state, status)
 
     return { key, status, label, ...(detail !== undefined && { detail }), ...(end !== undefined && { duration: end - start }), lines }

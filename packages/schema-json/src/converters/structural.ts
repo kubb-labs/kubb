@@ -1,3 +1,4 @@
+import { defined } from '@internals/utils'
 import { ast, childName, enumPropName, macroDiscriminatorEnum, macroEnumName } from '@kubb/kit'
 import { isDiscriminator, isNullable } from '../schema/schema-checks.ts'
 import { getMappingKeys, includeOwnName } from '../discriminator/mapping.ts'
@@ -58,7 +59,7 @@ function nameEnums(node: ast.SchemaNode, options: { parentName: string | undefin
   const tupleNode = ast.schema.narrow(named, 'tuple')
   if (tupleNode?.items) {
     const namedItems = tupleNode.items.map((item) => ast.macro.apply(item, [macro], { depth: 'shallow' }))
-    if (namedItems.some((item, i) => item !== tupleNode.items![i])) {
+    if (namedItems.some((item, i) => item !== defined(tupleNode.items)[i])) {
       return { ...tupleNode, items: namedItems }
     }
   }

@@ -1,4 +1,4 @@
-import { isRecord, type PossiblePromise } from '@internals/utils'
+import { isObject, isRecord, type PossiblePromise } from '@internals/utils'
 import { ast, type InputNode, type Macro } from '@kubb/ast'
 import { Diagnostics, resolveOptions } from '@kubb/core'
 import type {
@@ -165,7 +165,7 @@ class SpecAdapter<T extends AdapterType> implements Adapter<T> {
     const definition = this.#definition
     const read = definition.read?.bind(definition)
     const value = await (read ? loadCustom(source, { ...options, read }) : loadDocument(source, options))
-    if (!value || typeof value !== 'object' || !definition.match(value as Record<string, unknown>)) {
+    if (!isObject(value) || !definition.match(value)) {
       throw new Diagnostics.Error({
         code: Diagnostics.code.invalidDocument,
         severity: 'error',
@@ -175,7 +175,7 @@ class SpecAdapter<T extends AdapterType> implements Adapter<T> {
       })
     }
 
-    return createDocument<T['document']>(definition.upgrade ? await definition.upgrade(value as Record<string, unknown>) : value)
+    return createDocument<T['document']>(definition.upgrade ? await definition.upgrade(value) : value)
   }
 }
 

@@ -1,3 +1,4 @@
+import { defined } from '@internals/utils'
 import type { Readable, Writable } from 'node:stream'
 import { styleText } from 'node:util'
 import { AutocompletePrompt } from '@clack/core'
@@ -53,7 +54,7 @@ function keyHints(prompt: Prompt): string {
 // A row, with the title of its group on the line above when it is the first visible row of that group.
 function renderRow({ prompt, option, active }: { prompt: Prompt; option: GroupedOption; active: boolean }): string {
   const index = prompt.filteredOptions.indexOf(option)
-  const first = index === 0 || prompt.filteredOptions[index - 1]?.group !== option.group
+  const first = index === 0 || defined(prompt.filteredOptions[index - 1]).group !== option.group
   const checkbox = prompt.selectedValues.includes(option.value) ? styleText('green', S_CHECKBOX_SELECTED) : styleText('dim', S_CHECKBOX_INACTIVE)
   const row = `${checkbox} ${active ? option.label : styleText('dim', option.label)}`
   if (!first) return row

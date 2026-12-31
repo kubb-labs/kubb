@@ -17,6 +17,7 @@ To learn with a sample spec first, follow [Generate your first client](/docs/6.x
 
 - [Node.js](https://nodejs.org/) 24 or later. On Node.js 26, use 26.15.1 or later: the Kubb CLI does not run on 26.0.0 to 26.15.0, which have CVE-2026-143945.
 - TypeScript 5 or later, including TypeScript 7, to type-check the generated code.
+- macOS, Linux, or Windows on x64 or arm64. Kubb's parser ships a binary for these. On another platform, also install `@yuku-toolchain/wasm`, in the version the error message names.
 
 > [!IMPORTANT]
 > v6 is in beta. Without `@beta`, these commands install v5.

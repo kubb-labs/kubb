@@ -1,6 +1,6 @@
 import { relative } from 'node:path'
 import { styleText } from 'node:util'
-import { positionInSpec, read } from '@internals/utils'
+import { defined, positionInSpec, read } from '@internals/utils'
 import type { Adapter, Diagnostic, DiagnosticLocation, DiagnosticPosition, ProblemDiagnostic } from '@kubb/core'
 import { Diagnostics, getInputKind } from '@kubb/core'
 
@@ -20,7 +20,7 @@ export function locateInSpec({ adapter, source, location }: { adapter: Adapter; 
   const position = positionInSpec({ adapter, source, location })
   if (!position) return undefined
   const { line, column, length, starts } = position
-  const lineText = (number: number) => source.slice(starts[number - 1], number < starts.length ? starts[number]! - 1 : source.length).replace(/\r$/, '')
+  const lineText = (number: number) => source.slice(starts[number - 1], number < starts.length ? defined(starts[number]) - 1 : source.length).replace(/\r$/, '')
   const text = lineText(line)
   const width = String(line).length
   const gutter = (number?: number) => styleText('dim', `${number === undefined ? ''.padStart(width) : String(number).padStart(width)} │`)

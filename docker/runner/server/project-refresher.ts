@@ -39,9 +39,9 @@ function runInherited({ command, args, cwd }: RunOptions): void {
  * Studio with `kubb update`.
  */
 class ProjectRefresher {
-  #image: string
-  #root: string
-  #run: (options: RunOptions) => void
+  readonly #image: string
+  readonly #root: string
+  readonly #run: (options: RunOptions) => void
 
   constructor({ image, env = process.env, run = runInherited }: ProjectRefresherOptions) {
     this.#image = image

@@ -1,4 +1,4 @@
-import { createRenamer } from '@internals/utils'
+import { createRenamer, defined } from '@internals/utils'
 import { camelCase } from '@kubb/core'
 
 /**
@@ -76,8 +76,8 @@ export const Url = {
     const names = new Map<string, string>()
 
     for (const [, param] of path.matchAll(/\{([^}]+)\}/g)) {
-      const name = renamer.assign({ name: camelCase(param!) || transformPathParam(param!) })
-      if (!names.has(param!)) names.set(param!, name)
+      const name = renamer.assign({ name: camelCase(defined(param)) || transformPathParam(defined(param)) })
+      if (!names.has(defined(param))) names.set(defined(param), name)
     }
 
     return names

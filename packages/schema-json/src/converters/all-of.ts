@@ -1,3 +1,4 @@
+import { defined } from '@internals/utils'
 import { ast, mergeAdjacentObjectsLazy } from '@kubb/kit'
 import { getDefault, getExternalDocs, isReference, pickExtensions } from '../schema/schema-checks.ts'
 import type { ReferenceObject, SchemaObject } from '../schema/schema-object.ts'
@@ -30,7 +31,7 @@ function mergeAnnotations(schema: SchemaObject): SchemaObject {
  */
 function isSingleMemberAllOf(schema: SchemaObject): boolean {
   return (
-    schema.allOf!.length === 1 &&
+    defined(schema.allOf).length === 1 &&
     !schema.properties &&
     !schema.oneOf &&
     !schema.anyOf &&

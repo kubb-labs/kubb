@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import process from 'node:process'
+import { isRecord } from '@internals/utils'
 
 /**
  * Stable identity for the CI runner a build run registers or reuses.
@@ -31,8 +32,13 @@ function readGithubPullRequest(eventPath: string | undefined): GithubPullRequest
   }
 
   try {
-    const event = JSON.parse(readFileSync(eventPath, 'utf8')) as { pull_request?: GithubPullRequest }
-    return event.pull_request?.number ? event.pull_request : undefined
+    const event: unknown = JSON.parse(readFileSync(eventPath, 'utf8'))
+    const pullRequest = isRecord(event) ? event.pull_request : undefined
+    if (!isRecord(pullRequest) || typeof pullRequest.number !== 'number' || !pullRequest.number) return undefined
+    const sha = isRecord(pullRequest.head) && typeof pullRequest.head.sha === 'string' ? pullRequest.head.sha : undefined
+    const ref = isRecord(pullRequest.base) && typeof pullRequest.base.ref === 'string' ? pullRequest.base.ref : undefined
+
+    return { number: pullRequest.number, ...(sha !== undefined && { head: { sha } }), ...(ref !== undefined && { base: { ref } }) }
   } catch {
     return undefined
   }

@@ -4,12 +4,16 @@ import type { Refs } from '@kubb/schema-json'
 import type { Document, SecuritySchemeObject } from '../document/document.ts'
 
 const SCHEME_POINTER = '#/components/securitySchemes/'
-const API_KEY_LOCATIONS = new Set(['header', 'query', 'cookie'])
+const API_KEY_LOCATIONS: ReadonlySet<string> = new Set(['header', 'query', 'cookie'])
+
+function isApiKeyLocation(location: string): location is 'header' | 'query' | 'cookie' {
+  return API_KEY_LOCATIONS.has(location)
+}
 
 function getApiKey({ name, in: location }: SecuritySchemeObject): ast.AuthCredential | undefined {
-  if (!name || !location || !API_KEY_LOCATIONS.has(location)) return undefined
+  if (!name || !location || !isApiKeyLocation(location)) return undefined
 
-  return { type: 'apiKey', in: location as 'header' | 'query' | 'cookie', name }
+  return { type: 'apiKey', in: location, name }
 }
 
 function getHttp({ scheme, bearerFormat }: SecuritySchemeObject): ast.AuthCredential | undefined {

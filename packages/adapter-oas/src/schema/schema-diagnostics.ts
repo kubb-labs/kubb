@@ -1,4 +1,4 @@
-import { escapePointerToken, memo } from '@internals/utils'
+import { defined, escapePointerToken, memo } from '@internals/utils'
 import type { ast } from '@kubb/kit'
 import { Diagnostics } from '@kubb/kit'
 import { type DiscriminatorValue, isHandledFormat, memberValues } from '@kubb/schema-json'
@@ -59,7 +59,7 @@ function reportUnsupportedFormat(format: string, pointers: Array<string>): void 
         ? `Kubb does not map the format "${format}" to a specific type, so it falls back to the base type.`
         : `Kubb does not map the format "${format}" to a specific type, so ${count} schemas fall back to the base type.`,
     help: `Use a format Kubb supports, or handle "${format}" with a custom parser or plugin.`,
-    location: { kind: 'schema', pointer: pointers[0]! },
+    location: { kind: 'schema', pointer: defined(pointers[0]) },
   })
 }
 

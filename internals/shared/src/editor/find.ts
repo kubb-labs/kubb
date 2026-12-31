@@ -1,25 +1,20 @@
+import type {
+  AssignmentExpression,
+  BindingProperty,
+  CallExpression,
+  Comment,
+  Expression,
+  ImportDeclaration,
+  ObjectExpression,
+  ObjectPropertyKind,
+  Program,
+  RestElement,
+  SpreadElement,
+  VariableDeclaration,
+} from '@kubb/core/parser'
 import type { ExtensionKind } from '@kubb/core'
-import type { ValueOf } from '@internals/utils'
-import {
-  type AssignmentExpression,
-  type BindingProperty,
-  type CallExpression,
-  type Comment,
-  type Expression,
-  type ImportDeclaration,
-  type ObjectExpression,
-  type ObjectPropertyKind,
-  type Program,
-  type RestElement,
-  type SpreadElement,
-  type VariableDeclaration,
-  commentTypes,
-  nodeTypes,
-  parseExpression,
-  parseSource,
-  propertyKinds,
-  unaryOperators,
-} from './source-nodes.ts'
+import { defined, type ValueOf } from '@internals/utils'
+import { commentTypes, nodeTypes, parseExpression, parseSource, propertyKinds, unaryOperators } from './source-nodes.ts'
 import { isSafeKey } from './rules.ts'
 import { getPosition, quotes, type Quote } from './text.ts'
 import { type ConfigRef, extensionKinds, type OptionValue } from './config-edit.ts'
@@ -124,7 +119,8 @@ export function getKey(entry: ObjectPropertyKind | BindingProperty | RestElement
 /** The last one wins when the key repeats, as at runtime. */
 export function findProperty(node: ObjectExpression, key: string): { member: ObjectPropertyKind; index: number } | undefined {
   const index = node.properties.findLastIndex((entry) => getKey(entry) === key)
-  return index === -1 ? undefined : { member: node.properties[index]!, index }
+  const member = node.properties[index]
+  return member ? { member, index } : undefined
 }
 
 export function getValue(node: ObjectExpression, key: string): Exclude<ValueNode, null> {
@@ -183,8 +179,9 @@ export function readLiteral(node: ValueNode): OptionValue | undefined {
     }
     case nodeTypes.objectExpression:
       return readObjectLiteral(node)
+    default:
+      return undefined
   }
-  return undefined
 }
 
 // Imports and factory calls
@@ -301,7 +298,7 @@ export function findDisabled(
     // Only markers inside this entry, on a line of their own, so another entry or a trailing comment never matches.
     if (!match || comment.start < config.start || comment.end > config.end || !startsLine(source, comment.start)) return []
 
-    const packageName = match[1]!
+    const packageName = defined(match[1])
     const line = getPosition(source, comment.start).line
     const end = Math.min(line + Number(match[2]), lastLine)
     const code = lines.slice(line, end).map((text) => text.replace(/^(\s*)\/\/ ?/, '$1').replace(/^\s+$/, ''))

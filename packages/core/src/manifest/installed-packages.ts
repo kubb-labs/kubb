@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import path from 'node:path'
-import { exists } from '@internals/utils'
+import { exists, isRecord } from '@internals/utils'
 import { type ExtensionManifest, isExtensionManifest, isPackageName } from './manifest.ts'
 
 export type InstalledPackage = { package: string; version?: string | undefined; manifest?: ExtensionManifest | undefined }
@@ -41,14 +41,9 @@ export async function readInstalledPackages({ root, packages = [], resolveFrom =
       }
     }),
   ]
-  // `null` when the file holds the JSON value `null`.
-  const packageJSON = (await readJSON(path.join(root, 'package.json')).catch(() => undefined)) as
-    | { dependencies?: unknown; devDependencies?: unknown }
-    | null
-    | undefined
-  const dependencies = [packageJSON?.dependencies, packageJSON?.devDependencies].flatMap((record) =>
-    typeof record === 'object' && record !== null ? Object.keys(record) : [],
-  )
+  const packageJSON = await readJSON(path.join(root, 'package.json')).catch(() => undefined)
+  const groups = isRecord(packageJSON) ? [packageJSON.dependencies, packageJSON.devDependencies] : []
+  const dependencies = groups.flatMap((record) => (typeof record === 'object' && record !== null ? Object.keys(record) : []))
 
   return Promise.all(
     [...new Set([...dependencies, ...packages])].filter(isPackageName).map(async (name): Promise<InstalledPackage> => {
@@ -56,7 +51,8 @@ export async function readInstalledPackages({ root, packages = [], resolveFrom =
       const dir = await findPackageDir(requires.flatMap((require) => require.resolve.paths(name) ?? []).map((nodeModules) => path.join(nodeModules, name)))
       if (!dir) return { package: name }
       try {
-        const { version } = (await readJSON(path.join(dir, 'package.json'))) as { version?: unknown }
+        const installed = await readJSON(path.join(dir, 'package.json'))
+        const version = isRecord(installed) ? installed.version : undefined
         const manifest = await readJSON(path.join(dir, 'kubb-extension.json')).catch(() => undefined)
         return {
           package: name,

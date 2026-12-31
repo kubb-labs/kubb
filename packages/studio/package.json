@@ -79,9 +79,7 @@
   "dependencies": {
     "@kubb/ast": "workspace:*",
     "@kubb/core": "workspace:*",
-    "@napi-rs/keyring": "^2.1.3",
-    "jiti": "^2.7.0",
-    "yuku": "^0.31.0"
+    "@napi-rs/keyring": "^2.1.3"
   },
   "devDependencies": {
     "@clack/prompts": "^1.9.1",

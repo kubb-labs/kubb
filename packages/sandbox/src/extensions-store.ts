@@ -97,9 +97,7 @@ export function createExtensionsStore(folder: string): ExtensionsStore {
 function isSavedExtension(value: unknown): value is SavedExtension {
   if (typeof value !== 'object' || value === null) return false
 
-  const { name, version } = value as Record<string, unknown>
-
-  return typeof name === 'string' && typeof version === 'string'
+  return 'name' in value && typeof value.name === 'string' && 'version' in value && typeof value.version === 'string'
 }
 
 async function deleteEntries(cache: Cache, matches: (url: string) => boolean): Promise<void> {

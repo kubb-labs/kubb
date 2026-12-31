@@ -1,4 +1,4 @@
-import { lineStarts, toPosition } from '@internals/utils'
+import { defined, lineStarts, toPosition } from '@internals/utils'
 import { ast, type FileNode, type InputNode, type OperationNode } from '@kubb/ast'
 import type { Adapter, Run, RunListenerPayloads } from '@kubb/core'
 import { findDeclarations } from './find-declarations.ts'
@@ -81,14 +81,14 @@ function indexInput(input: InputNode | undefined): { operations: Array<InputOper
     path,
     ...(tags.length > 0 && { tags }),
   }))
-  const named = input.schemas.filter((schema): schema is typeof schema & { name: string; pointer: string } => Boolean(schema.name && schema.pointer))
-  const pointerByName = new Map(named.map((schema) => [schema.name, schema.pointer]))
+  const named = input.schemas.filter((schema) => schema.name && schema.pointer)
+  const pointerByName = new Map(named.map((schema) => [defined(schema.name), defined(schema.pointer)]))
   const toPointers = (names: Iterable<string>) => [...names].flatMap((name) => pointerByName.get(name) ?? [])
 
   const refs: Record<string, Array<string>> = {}
   // Without the schema list the walk stops at the schemas an operation names itself.
   for (const operation of located) refs[operation.pointer] = toPointers(ast.graph.getUsedNames([operation], []))
-  for (const schema of named) refs[schema.pointer] = toPointers(ast.graph.getRefNames(schema))
+  for (const schema of named) refs[defined(schema.pointer)] = toPointers(ast.graph.getRefNames(schema))
 
   return { operations, refs }
 }

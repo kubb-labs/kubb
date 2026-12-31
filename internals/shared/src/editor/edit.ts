@@ -1,5 +1,6 @@
+import type { ObjectExpression } from '@kubb/core/parser'
 import { getErrorMessage, read, writeRaw } from '@internals/utils'
-import { type ObjectExpression, nodeTypes } from './source-nodes.ts'
+import { nodeTypes } from './source-nodes.ts'
 import { isOptionValue, isOutputValue } from './rules.ts'
 import { appendItem, printValue, quotes, type Quote, replaceText, wrapPath } from './text.ts'
 import { type ConfigEdit, ConfigEditOperation, type ConfigEditOutcome, type InstalledExtensions } from './config-edit.ts'
@@ -31,7 +32,7 @@ function editOutput({ source, config, edit, quote }: { source: string; config: O
   if (edit.operation === ConfigEditOperation.REMOVE_OUTPUT) return removeAtPath({ source, options: output.object, path: edit.path })
 
   const [key, ...rest] = edit.path
-  if (!isOptionValue(edit.value) || !isOutputValue({ key: key!, value: wrapPath(rest, edit.value) })) {
+  if (key === undefined || !isOptionValue(edit.value) || !isOutputValue({ key, value: wrapPath(rest, edit.value) })) {
     return { reason: `the value is not one output.${key} takes` }
   }
   return setAtPath({ source, options: output.object, path: edit.path, value: edit.value, quote })
@@ -62,6 +63,9 @@ function applyEdit({ source, edit, extensions }: { source: string; edit: ConfigE
       return addPlugin({ source, parsed, config, edit, quote, extensions })
     case ConfigEditOperation.REMOVE_EXTENSION:
       return removeExtension(source, edit)
+    case ConfigEditOperation.SET_OPTION:
+    case ConfigEditOperation.REMOVE_OPTION:
+      break
   }
 
   return editOption({ source, parsed, config, edit, quote, extensions })

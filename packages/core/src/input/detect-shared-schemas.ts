@@ -1,6 +1,6 @@
 import { hash } from 'node:crypto'
 import { resolve } from 'node:path'
-import { configProblem, memo } from '@internals/utils'
+import { configProblem, defined, memo } from '@internals/utils'
 import { ast, type InputNode, type SchemaNode } from '@kubb/ast'
 import type { GitInputOptions } from './git-input.ts'
 import type { Run } from '../run/create-run.ts'
@@ -54,7 +54,9 @@ function dropUnsharedRefs({ sharedBy, refsBySpec }: { sharedBy: SharedBy; refsBy
     const kept: SharedBy = new Map()
     let dropped = false
     for (const [name, specIndexes] of current) {
-      const withSharedRefs = new Set([...specIndexes].filter((index) => refsBySpec[index]!.get(name)!.every((ref) => current.get(ref)?.has(index))))
+      const withSharedRefs = new Set(
+        [...specIndexes].filter((index) => defined(defined(refsBySpec[index]).get(name)).every((ref) => current.get(ref)?.has(index))),
+      )
       dropped ||= withSharedRefs.size !== specIndexes.size
       if (withSharedRefs.size >= 2) kept.set(name, withSharedRefs)
     }
@@ -134,14 +136,14 @@ async function detectGroup({
     const input = await parseSpec({ config, adapter, root, git })
     if (!input) {
       // The failing config keeps its previous output, which can still import from the shared directory.
-      for (const { index } of group) result[index]!.clean = false
+      for (const { index } of group) defined(result[index]).clean = false
       return
     }
     refsBySpec.push(indexSchemas({ schemas: input.schemas, specIndex, byName }))
   }
 
   for (const [name, specIndexes] of dropUnsharedRefs({ sharedBy: pickCandidates({ byName, conflicts }), refsBySpec })) {
-    for (const specIndex of specIndexes) result[group[specIndex]!.index]!.names.push(name)
+    for (const specIndex of specIndexes) defined(result[defined(group[specIndex]).index]).names.push(name)
   }
 }
 

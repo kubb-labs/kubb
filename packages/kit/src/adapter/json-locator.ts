@@ -78,7 +78,10 @@ class Brackets {
       const code = source.charCodeAt(at)
       if (code === QUOTE) at = endOfString(source, at) - 1
       if (isOpen(code)) pending.push(this.#open(at))
-      if (isClose(code)) this.#closes[pending.pop()!] = at
+      if (isClose(code)) {
+        const opened = pending.pop()
+        if (opened !== undefined) this.#closes[opened] = at
+      }
     }
   }
 
@@ -104,12 +107,12 @@ class Brackets {
     let high = this.#count - 1
     while (low < high) {
       const middle = (low + high) >> 1
-      const isBefore = this.#opens[middle]! < open
+      const isBefore = (this.#opens[middle] ?? 0) < open
       low = isBefore ? middle + 1 : low
       high = isBefore ? high : middle
     }
 
-    return this.#closes[low]!
+    return this.#closes[low] ?? 0
   }
 }
 

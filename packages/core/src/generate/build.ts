@@ -526,7 +526,7 @@ export function createTemplateContext(build: Generation, plugin: NormalizedPlugi
       },
       get adapter(): Adapter {
         // `undefined` only in the `finalize` of a config without an adapter, which types it so. The walk only runs with one.
-        return build.adapter!
+        return build.adapter as Adapter
       },
       warn(message, options) {
         report({ code: Diagnostics.code.pluginWarning, severity: 'warning', message, ...options })

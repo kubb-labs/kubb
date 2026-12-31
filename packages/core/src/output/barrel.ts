@@ -1,5 +1,5 @@
 import { extname, posix, relative, resolve } from 'node:path'
-import { isPathInside, memo, pascalCase, toPosixPath } from '@internals/utils'
+import { defined, isPathInside, memo, pascalCase, toPosixPath } from '@internals/utils'
 import { ast } from '@kubb/ast'
 import { Diagnostics } from '../diagnostics/diagnostics.ts'
 import type { BannerMeta, BarrelType, NormalizedPlugin, PluginBarrelConfig } from '../plugin/plugin.ts'
@@ -239,7 +239,7 @@ export function buildBarrelIndex({
 
   for (const filePath of sourceFiles.keys()) {
     const parts = filePath
-      .slice(rootOf(filePath)!.length + 1)
+      .slice(defined(rootOf(filePath)).length + 1)
       .split('/')
       .filter(Boolean)
     parts.reduce<DirectoryNode>((dir, part, i) => {

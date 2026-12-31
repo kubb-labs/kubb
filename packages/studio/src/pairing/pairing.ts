@@ -1,6 +1,6 @@
 import { hash } from 'node:crypto'
 import { setTimeout as delay } from 'node:timers/promises'
-import { describeFetchFailure, post, toError } from '@internals/utils'
+import { describeFetchFailure, isKeyOf, isRecord, post, toError } from '@internals/utils'
 import { Diagnostics } from '@kubb/core'
 import { getRunnerPublicKey, getTokenRefreshPayload, signRunnerPayload } from '../runner/runner-key.ts'
 import { InvalidRunnerTokenError } from '../runner/runner-errors.ts'
@@ -524,8 +524,8 @@ export async function redeemPairingCode({
   // Studio's own words are passed on, never the code, should an answer ever echo it.
   const redact = (text: unknown) => (typeof text === 'string' && text ? text.replaceAll(pairingCode, '[redacted]') : undefined)
   const description = redact(data.error_description)
-  if (typeof data.error === 'string' && Object.hasOwn(PAIRING_CODE_MESSAGES, data.error)) {
-    throw new PairingCodeError({ code: data.error as PairingCodeErrorCode, description })
+  if (typeof data.error === 'string' && isKeyOf(PAIRING_CODE_MESSAGES, data.error)) {
+    throw new PairingCodeError({ code: data.error, description })
   }
   const expiresIn = toExpiresIn(data.expires_in)
   if (status < 200 || status >= 300 || typeof data.token !== 'string' || !data.token || !isRunner(data.runner) || expiresIn === undefined) {
@@ -545,12 +545,12 @@ export async function redeemPairingCode({
 
 // Crosses the network, so only an organization with a slug counts.
 function organizationSlugOf(organization: unknown): string | undefined {
-  const slug = (organization as { slug?: unknown } | null | undefined)?.slug
+  const slug = isRecord(organization) ? organization.slug : undefined
   return typeof slug === 'string' && slug ? slug : undefined
 }
 
 function isRunner(runner: unknown): runner is PairingResult['runner'] {
-  if (!runner || typeof runner !== 'object') return false
-  const { id, slug, name } = runner as Record<string, unknown>
+  if (!isRecord(runner)) return false
+  const { id, slug, name } = runner
   return typeof id === 'string' && typeof slug === 'string' && typeof name === 'string'
 }

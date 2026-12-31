@@ -182,7 +182,7 @@ async function ensureGenerateScript({ cwd, yes, dryRun }: Pick<Setup, 'cwd' | 'y
   })
   if (scriptAdded && !yes) logStep('Added "generate": "kubb generate" to package.json')
 
-  return scriptAdded ? 'kubb generate' : await generateScript(cwd)
+  return scriptAdded ? 'kubb generate' : generateScript(cwd)
 }
 
 /**

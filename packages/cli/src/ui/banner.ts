@@ -1,3 +1,4 @@
+import { defined } from '@internals/utils'
 import { styleText } from 'node:util'
 
 /**
@@ -5,9 +6,7 @@ import { styleText } from 'node:util'
  * 24-bit terminal and the nearest xterm-256 code for the rest. Fixed values rather than named
  * colors, so a terminal theme cannot repaint it.
  */
-type Color = { rgb: [number, number, number]; code: number }
-
-const colors = {
+const colors: Record<string, { rgb: [number, number, number]; code: number }> = {
   /** Outline and eyes. */
   k: { rgb: [8, 11, 23], code: 16 },
   /** Highlight on the hood and in the eyes. */
@@ -24,7 +23,7 @@ const colors = {
   P: { rgb: [255, 191, 127], code: 216 },
   /** Blush. */
   H: { rgb: [255, 128, 85], code: 209 },
-} satisfies Record<string, Color>
+}
 
 /**
  * Kubb's head as Kubb World draws it at kubb.dev/game, one letter per pixel and `.` for none. Two
@@ -48,9 +47,7 @@ function pixels(): Array<string> {
 
 /** The SGR color parameter for a pixel letter: `38` sets the foreground and `48` the background. */
 function sgr(layer: 38 | 48, pixel: string, trueColor: boolean): string {
-  const color: Color | undefined = (colors as Record<string, Color>)[pixel]
-  if (!color) throw new Error(`No color for pixel "${pixel}"`)
-  const { rgb, code } = color
+  const { rgb, code } = defined(colors[pixel])
 
   return trueColor ? `${layer};2;${rgb.join(';')}` : `${layer};5;${code}`
 }
@@ -71,9 +68,11 @@ function drawHead(): Array<string> {
 
   for (let y = 0; y < rows.length; y += 2) {
     let line = ''
-    for (let x = 0; x < rows[y]!.length; x++) {
-      const top = rows[y]![x]!
-      const bottom = rows[y + 1]![x]!
+    const upper = defined(rows[y])
+    const lower = defined(rows[y + 1])
+    for (let x = 0; x < upper.length; x++) {
+      const top = defined(upper[x])
+      const bottom = defined(lower[x])
       if (top === '.' && bottom === '.') line += ' '
       else if (bottom === '.') line += `\x1b[${sgr(38, top, trueColor)}m▀\x1b[0m`
       else if (top === '.') line += `\x1b[${sgr(38, bottom, trueColor)}m▄\x1b[0m`
@@ -88,7 +87,7 @@ function drawHead(): Array<string> {
 
 // The hoodie's fixed code, so the title is Kubb orange whatever the terminal theme does to `yellow`.
 function brand(value: string, bold = false): string {
-  return `\x1b[${bold ? '1;' : ''}38;5;${colors.O.code}m${value}\x1b[0m`
+  return `\x1b[${bold ? '1;' : ''}38;5;${defined(colors.O).code}m${value}\x1b[0m`
 }
 
 /**

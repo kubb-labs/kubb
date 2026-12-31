@@ -1,4 +1,5 @@
-import { type Program, type RestElement, type VariableDeclaration, nodeTypes } from './source-nodes.ts'
+import type { Program, RestElement, VariableDeclaration } from '@kubb/core/parser'
+import { nodeTypes } from './source-nodes.ts'
 
 /** The names the file declares at its top level, exported or not: variables, functions, classes, enums, namespaces. */
 export function declaredNames(program: Program): Set<string> {

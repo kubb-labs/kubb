@@ -203,7 +203,9 @@ function fromThrown(value: unknown): ProblemDiagnostic {
 
 // A plugin that loads another copy of `@kubb/core` (the project's own, beside a host such as the
 // Studio runner) still reports into the run.
-const reporterStorage: AsyncLocalStorage<(diagnostic: Diagnostic) => void> = ((globalThis as ReporterHost)[reporterKey] ??= new AsyncLocalStorage())
+const reporterHost = globalThis as ReporterHost
+const reporterStorage: AsyncLocalStorage<(diagnostic: Diagnostic) => void> = reporterHost[reporterKey] ?? new AsyncLocalStorage()
+reporterHost[reporterKey] = reporterStorage
 
 /**
  * Helpers for working with {@link Diagnostic}s, plus the run-scoped sink
