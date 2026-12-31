@@ -15,7 +15,7 @@ import type { RunnerConnection, RunnerEvent } from '../runner/runner-events.ts'
 import { startTokenRefresher, type TokenRefresher } from '../pairing/token-refresher.ts'
 import '../runner/studio-diagnostics.ts'
 import { type studioPermissionArgs, toRunnerPermissions } from './args.ts'
-import { clearCredentials, type Credentials, getMachineId, readCredentials, readPairedStudioUrl, updateCredentials } from './credentials.ts'
+import { CredentialStore, type Credentials } from './credentials.ts'
 import { loadBuild } from './load-build.ts'
 import { login, redeemPairing, takePairingCode } from './pair-machine.ts'
 import { CTRL_C, createKeyListener } from './keys.ts'
@@ -104,7 +104,7 @@ export type PreparedConnection = {
 export async function prepareConnection(options: StudioOptions, signal?: AbortSignal): Promise<PreparedConnection> {
   const { configPath } = await loadProjectConfigs(options)
   const pairingCode = takePairingCode()
-  const stored = pairingCode ? undefined : await readCredentials()
+  const stored = pairingCode ? undefined : await new CredentialStore().read()
   const credentials = await (async () => {
     // A pairing code is a fresh request to pair, so it wins over a stored pairing.
     if (pairingCode) return redeemPairing(options, { pairingCode, signal })
@@ -170,11 +170,12 @@ type ProjectConnection = {
 function startConnectionRefresher(connection: ProjectConnection): Promise<TokenRefresher> {
   const { options, context, signal } = connection
 
+  const store = new CredentialStore()
   return startTokenRefresher({
     studioUrl: options.studioUrl,
     signal,
     warn: (message) => options.logLevel !== 'silent' && console.log(styleText('yellow', message)),
-    getMachineId,
+    getMachineId: () => store.machineId(),
     credentials: {
       get: () => connection.credentials,
       set: (refreshed) => {
@@ -182,7 +183,7 @@ function startConnectionRefresher(connection: ProjectConnection): Promise<TokenR
         context.onCredentials?.(connection.credentials)
       },
       // Only the token changes on disk, so permissions saved since this run read the file are kept.
-      save: (refreshed, replaced) => updateCredentials((stored) => (stored && replaced.includes(stored.token) ? { ...stored, ...refreshed } : undefined)),
+      save: (refreshed, replaced) => store.saveRefreshedToken(refreshed, replaced),
     },
   })
 }
@@ -216,7 +217,7 @@ async function tradeInToken(connection: ProjectConnection, refresher: TokenRefre
 async function pairAgain(connection: ProjectConnection, error: InvalidRunnerTokenError): Promise<void> {
   const { options, context, signal, configPath } = connection
   await context.onState?.('authentication required')
-  await clearCredentials(connection.credentials.token)
+  await new CredentialStore().clear(connection.credentials.token)
   // A spent code cannot be redeemed again, and no person is there to approve a browser pairing.
   if (connection.credentials.pairedWith === 'code') throw refused(error.message, 'Ask the MCP client for a new pairing code.')
   const pairCommand = pairCommandFor(options.studioUrl)
@@ -407,7 +408,7 @@ export async function runStudio(
     version,
     configPath: values.config,
     // Without `--url`, a project keeps talking to the Studio it paired with.
-    studioUrl: values.url ?? (await readPairedStudioUrl()) ?? defaultStudioUrl,
+    studioUrl: values.url ?? (await new CredentialStore().readStudioUrl()) ?? defaultStudioUrl,
     permission: toRunnerPermissions(values),
     autoOpen: values.open ?? true,
     logLevel: values.logLevel,
