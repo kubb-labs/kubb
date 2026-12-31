@@ -1,4 +1,4 @@
-import { memo } from './promise.ts'
+import { memo } from './memo.ts'
 
 export type CasingOptions = {
   /** Text prepended before casing is applied. */

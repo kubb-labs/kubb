@@ -19,7 +19,7 @@ class FormatTally {
   #pointers: Map<string, Set<string>> | undefined
 
   group<T>(fn: () => T): T {
-    this.#pointers = memo.create()
+    this.#pointers = new Map()
     try {
       return fn()
     } finally {
@@ -116,7 +116,7 @@ function visit(node: ast.SchemaNode, pointer: string): void {
  */
 function reportDuplicateDiscriminators(node: ast.UnionSchemaNode, propertyName: string, pointer: string): void {
   const keyword = node.strategy === 'any' ? 'anyOf' : 'oneOf'
-  const membersByValue = memo.create<DiscriminatorValue | null, Array<string>>()
+  const membersByValue = new Map<DiscriminatorValue | null, Array<string>>()
 
   for (const [index, member] of (node.members ?? []).entries()) {
     const label = memberName(member) ?? `${keyword}/${index}`

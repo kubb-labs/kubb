@@ -1,4 +1,3 @@
-import { memo } from './promise.ts'
 import { lineStarts, toPosition } from './text.ts'
 
 export type Locator<TLocation> = {
@@ -6,8 +5,15 @@ export type Locator<TLocation> = {
 }
 
 // Diagnostics of one run share a source, so its line starts are indexed once. Splitting a large
-// spec per diagnostic made code frames the slowest part of a run.
-const startsBySource = memo.create<string, Array<number>>({ max: 1 })
+// spec per diagnostic made code frames the slowest part of a run. The last string asked for is
+// kept, so an equal copy of it is compared in full only once.
+let last: { source: string; starts: Array<number> } | undefined
+
+function startsOf(source: string): Array<number> {
+  const starts = last?.source === source ? last.starts : lineStarts(source)
+  last = { source, starts }
+  return starts
+}
 
 /**
  * Where `location` sits in `source` according to its adapter: the 1-based `line` and `column`, the `length` it
@@ -28,7 +34,7 @@ export function positionInSpec<TLocation>({
   try {
     const range = adapter.locate?.(source, location)
     if (!range) return undefined
-    const starts = memo(startsBySource, source, () => lineStarts(source))
+    const starts = startsOf(source)
     return { ...toPosition(starts, range.start), length: range.end - range.start, starts }
   } catch {
     return undefined

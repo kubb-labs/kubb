@@ -1,4 +1,4 @@
-import { memo, unescapePointerToken } from '@internals/utils'
+import { BoundedMap, memo, unescapePointerToken } from '@internals/utils'
 import { refTarget } from '../nodes/node-kinds.ts'
 import { narrowSchema } from '../nodes/guards.ts'
 import { createSchema, type RefSchemaNode, type SchemaNode } from '../nodes/schema.ts'
@@ -24,7 +24,7 @@ export function refName(ref: string): string {
 }
 
 // Every plugin resolves the same refs on every visit; the limit only bounds a long-running host.
-const refNames = memo.create<string, string>({ max: 100_000 })
+const refNames = new BoundedMap<string, string>(100_000)
 
 /**
  * Resolves the emitted name of the schema a ref node points at. Prefers `targetName` (set when

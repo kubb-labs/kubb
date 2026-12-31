@@ -255,7 +255,7 @@ function listContentSchemas({
  * Gives every schema a unique name. Names are compared in PascalCase, the form the generated identifiers use.
  */
 function nameComponents(schemas: Array<SchemaWithMetadata>): GetSchemasResult {
-  const groups = memo.create<string, Array<SchemaWithMetadata>>()
+  const groups = new Map<string, Array<SchemaWithMetadata>>()
   for (const item of schemas) memo(groups, pascalCase(item.originalName), () => []).push(item)
 
   const components: Array<Component> = []

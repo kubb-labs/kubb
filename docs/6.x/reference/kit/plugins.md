@@ -258,13 +258,13 @@ declare global {
 
 Outside a build, `memo(store, key, compute)` caches in a store the caller owns:
 
-- A `Map` or a `WeakMap`.
-- `memo.create({ weak: true })`, which frees an entry with its key.
-- `memo.create({ max })`, which empties when full.
+- A `Map`.
+- A `WeakMap`, which frees an entry with its key.
+- A `BoundedMap`, which empties when full.
 
 ```typescript [patterns.ts]
-import { memo } from 'kubb/kit'
+import { BoundedMap, memo } from 'kubb/kit'
 
-const patterns = memo.create<string, RegExp>({ max: 1000 })
+const patterns = new BoundedMap<string, RegExp>(1000)
 export const toRegExp = (pattern: string) => memo(patterns, pattern, () => new RegExp(pattern))
 ```

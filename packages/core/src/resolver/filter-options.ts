@@ -10,12 +10,12 @@ export type ResolveOptionsContext<TOptions> = {
   override?: Array<Override<TOptions>> | undefined
 }
 
-const patterns = memo.create<string, RegExp>()
-const methodPatterns = memo.create<string, RegExp>()
-const nodeCaches = memo.create<object, WeakMap<Node, unknown>>({ weak: true })
+const patterns = new Map<string, RegExp>()
+const methodPatterns = new Map<string, RegExp>()
+const nodeCaches = new WeakMap<object, WeakMap<Node, unknown>>()
 // A call without `include` never reads an include-filtered result.
-const unfilteredNodeCaches = memo.create<object, WeakMap<Node, unknown>>({ weak: true })
-const mergedCaches = memo.create<object, WeakMap<object, unknown>>({ weak: true })
+const unfilteredNodeCaches = new WeakMap<object, WeakMap<Node, unknown>>()
+const mergedCaches = new WeakMap<object, WeakMap<object, unknown>>()
 
 function testPattern(value: string, pattern: string | RegExp): boolean {
   if (typeof pattern === 'string') return memo(patterns, pattern, () => new RegExp(pattern)).test(value)
