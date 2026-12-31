@@ -1,7 +1,7 @@
 import { isRecord } from '@internals/utils'
 import { ast } from '@kubb/ast'
 import { childName } from '../naming/schema-names.ts'
-import { dataFields, isNode } from '../schema/node-fields.ts'
+import { dataFields, isNode } from './node-fields.ts'
 
 type Fields = Record<string, unknown>
 
