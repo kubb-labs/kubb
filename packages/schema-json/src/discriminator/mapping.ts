@@ -1,6 +1,6 @@
-import { isDiscriminator, isNamedSchema } from '../schema-checks.ts'
-import type { Refs } from '../refs.ts'
-import type { DiscriminatorObject, SchemaObject } from '../schema-object.ts'
+import { isDiscriminator, isNamedSchema } from '../schema/schema-checks.ts'
+import type { Refs } from '../schema/refs.ts'
+import type { DiscriminatorObject, SchemaObject } from '../schema/schema-object.ts'
 
 // OpenAPI allows a bare schema name, such as `Dog`, as a mapping value.
 function toMappingRef({ value, refs }: { value: string; refs: Refs }): string {

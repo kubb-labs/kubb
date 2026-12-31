@@ -1,15 +1,15 @@
 import { ast } from '@kubb/kit'
-import { DEFAULT_PARSER_OPTIONS } from '../parser-options.ts'
+import { DEFAULT_PARSER_OPTIONS } from '../schema/parser-options.ts'
 import { isAnnotationMember } from '../converters/all-of.ts'
 import { addConditionals } from '../converters/conditionals.ts'
-import { createNode } from '../create-node.ts'
-import type { ConvertContext, ParseFn } from '../convert-context.ts'
+import { createNode } from '../schema/create-node.ts'
+import type { ConvertContext, ParseFn } from '../schema/convert-context.ts'
 import { schemaRules } from './schema-rules.ts'
-import { flattenSchema } from '../schema-shape.ts'
-import { isNullable, trackSchemaCopy } from '../schema-checks.ts'
-import type { Refs } from '../refs.ts'
-import type { DiscriminatorMode, SchemaObject } from '../schema-object.ts'
-import type { ParserOptions } from '../parser-options.ts'
+import { flattenSchema } from '../schema/schema-shape.ts'
+import { isNullable, trackSchemaCopy } from '../schema/schema-checks.ts'
+import type { Refs } from '../schema/refs.ts'
+import type { DiscriminatorMode, SchemaObject } from '../schema/schema-object.ts'
+import type { ParserOptions } from '../schema/parser-options.ts'
 
 /**
  * What the converter needs to know about the spec it reads schemas from.

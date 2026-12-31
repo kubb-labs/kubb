@@ -1,5 +1,5 @@
-import { enumExtensionKeys, getFormatType } from '../keywords.ts'
-import { isBinary, isReference } from '../schema-checks.ts'
+import { enumExtensionKeys, getFormatType } from '../schema/keywords.ts'
+import { isBinary, isReference } from '../schema/schema-checks.ts'
 import { convertAllOf, convertSingleAllOf } from '../converters/all-of.ts'
 import { convertNot } from '../converters/not.ts'
 import { convertNarrowedRef, convertRef } from '../converters/ref.ts'
@@ -7,9 +7,9 @@ import { convertConst, convertEnum, convertFormattedEnum } from '../converters/e
 import { convertBlob, convertFormat, convertInferred, convertNumeric, convertString, createNullNode, inferType } from '../converters/scalar.ts'
 import { convertArray, convertObject, convertTuple } from '../converters/structural.ts'
 import { convertMultiType, convertUnion } from '../converters/union.ts'
-import type { ConvertContext, SchemaRule } from '../convert-context.ts'
-import { createNode } from '../create-node.ts'
-import { isHandledFormat, resolveDateTypeValue } from '../schema-shape.ts'
+import type { ConvertContext, SchemaRule } from '../schema/convert-context.ts'
+import { createNode } from '../schema/create-node.ts'
+import { isHandledFormat, resolveDateTypeValue } from '../schema/schema-shape.ts'
 
 /**
  * Whether the `format` rule owns the schema: a handled format, and for a date format a `dateType` that is not `false`.
