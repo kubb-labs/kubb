@@ -1,7 +1,7 @@
 import { ast } from '@kubb/ast'
 import { type Config, defineExtension, type Plugin } from '@kubb/core'
 import { createMockedAdapter } from '@kubb/core/mocks'
-import type { CacheStorage } from './pairing/cache-storage.ts'
+import type { CacheStorage } from './generation/cache-storage.ts'
 
 export const root = '/project'
 

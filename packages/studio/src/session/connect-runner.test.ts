@@ -12,10 +12,11 @@ import { createMockedAdapter } from '@kubb/core/mocks'
 import { nextTurn, read } from '@internals/utils'
 import { RpcSession, type RpcStub } from 'capnweb'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { type ConnectRunnerOptions, connectRunner, IncompatibleRunnerError, runConnection, serveRunner } from './connect-runner.ts'
-import { lineTransport } from './line-transport.ts'
-import type { RunnerConnection, RunnerEvent } from './runner-events.ts'
-import type { OpenRpc } from './rpc.ts'
+import { type ConnectRunnerOptions, connectRunner, runConnection, serveRunner } from './connect-runner.ts'
+import { IncompatibleRunnerError } from '../runner/runner-errors.ts'
+import { lineTransport } from '../runner/line-transport.ts'
+import type { RunnerConnection, RunnerEvent } from '../runner/runner-events.ts'
+import type { OpenRpc } from '../runner/rpc.ts'
 import {
   RUNNER_INSTANCE_HEADER,
   type RunnerApi,
@@ -33,8 +34,8 @@ import {
   MAX_PAGE_LINES,
 } from '../protocol.ts'
 import type { GenerationRun } from '../protocol.ts'
-import { generateRunnerKey, getRunnerPublicKey, verifyRunnerSignature } from './runner-key.ts'
-import type { CacheStorage } from '../pairing/cache-storage.ts'
+import { generateRunnerKey, getRunnerPublicKey, verifyRunnerSignature } from '../runner/runner-key.ts'
+import type { CacheStorage } from '../generation/cache-storage.ts'
 import { projectConfig, root } from '../testing.ts'
 
 vi.mock('../../package.json', () => ({ version: '5.0.0-test' }))
@@ -61,8 +62,8 @@ vi.mock('node:fs', async (importOriginal) => {
 
 // The kept generations live in memory, so a test never writes to `node_modules/.cache`.
 const kept = vi.hoisted(() => ({ cache: undefined as CacheStorage | undefined }))
-vi.mock('../pairing/cache-storage.ts', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../pairing/cache-storage.ts')>()
+vi.mock('../generation/cache-storage.ts', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../generation/cache-storage.ts')>()
   const testing = await import('../testing.ts')
   return { ...actual, cacheStorage: () => (kept.cache ??= testing.memoryCache()) }
 })

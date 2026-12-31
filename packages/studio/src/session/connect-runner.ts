@@ -7,11 +7,12 @@ import { getErrorMessage, nextTurn, read } from '@internals/utils'
 import { type Config, createRun, Diagnostics, eventName, type ProblemCode, type Run } from '@kubb/core'
 import { RpcSession, RpcTarget, type RpcTransport } from 'capnweb'
 import { version as kubbVersion } from '../../package.json'
-import { cacheStorage } from '../pairing/cache-storage.ts'
+import { cacheStorage } from '../generation/cache-storage.ts'
 import { readConfigFileView, toEntryView } from '../config/config-view.ts'
 import { saveConfig } from '../config/config-save.ts'
-import { signRunnerPayload } from './runner-key.ts'
-import '../generation/studio-diagnostics.ts'
+import { signRunnerPayload } from '../runner/runner-key.ts'
+import { IncompatibleRunnerError, InvalidRunnerTokenError } from '../runner/runner-errors.ts'
+import '../runner/studio-diagnostics.ts'
 import { type ExtensionCommandContext, installExtension, readInstalledExtensions, removeExtension, updateExtensions } from '../config/installed-extensions.ts'
 import { type BuildModule, runBuild } from '../generation/run-build.ts'
 import { type GenerationMode, GenerationRunTarget, runGeneration } from '../generation/run-generation.ts'
@@ -54,10 +55,10 @@ import {
   type UpdateExtensionsInput,
   type UpdateExtensionsResult,
 } from '../protocol.ts'
-import { type RunnerConnection, RunnerEvents, type StudioEventPayloads } from './runner-events.ts'
-import { runTool } from './run-tool.ts'
+import { type RunnerConnection, RunnerEvents, type StudioEventPayloads } from '../runner/runner-events.ts'
+import { runTool } from '../runner/run-tool.ts'
 import { isStudioConfigPatch } from '../config/resolve-config.ts'
-import { createWebSocketRpc, type OpenRpc, type Session } from './rpc.ts'
+import { createWebSocketRpc, type OpenRpc, type Session } from '../runner/rpc.ts'
 import { defaultStudioUrl, secureUrl } from '@internals/shared'
 
 const HEARTBEAT_INTERVAL_MS = 30_000
@@ -71,36 +72,6 @@ const CONNECT_TIMEOUT_MS = 30_000
 const MAX_RETRY_DELAY_MS = 30_000
 const DISK_SNAPSHOT_MAX_FILES = 10_000
 const MAX_REQUESTED_BY_LENGTH = 64
-
-/**
- * Studio closed with {@link RunnerCloseCode.UNAUTHORIZED}. Hosts forget the token and pair again.
- */
-export class InvalidRunnerTokenError extends Diagnostics.Error {
-  constructor(studioUrl: string) {
-    super({
-      code: Diagnostics.code.studioRefused,
-      severity: 'error',
-      message: `Kubb Studio rejected this runner's token. It expired or was revoked, or the runner was deleted in ${studioUrl}.`,
-      help: 'Pair again with `kubb studio pair`.',
-    })
-    this.name = 'InvalidRunnerTokenError'
-  }
-}
-
-/**
- * Studio closed with {@link RunnerCloseCode.INCOMPATIBLE}. Only an upgrade helps.
- */
-export class IncompatibleRunnerError extends Diagnostics.Error {
-  constructor({ studioUrl, detail }: { studioUrl: string; detail?: string }) {
-    super({
-      code: Diagnostics.code.studioIncompatible,
-      severity: 'error',
-      message: `Kubb Studio at ${studioUrl} requires a newer runner${detail ? `: ${detail}` : ''}.`,
-      help: 'Upgrade kubb or the Kubb runner image.',
-    })
-    this.name = 'IncompatibleRunnerError'
-  }
-}
 
 export type ConnectRunnerOptions = {
   /**

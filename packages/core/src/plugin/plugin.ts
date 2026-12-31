@@ -1,5 +1,6 @@
 import path from 'node:path'
-import type { LiteralUnion, PossiblePromise } from '@internals/utils'
+import type { PossiblePromise } from '@internals/utils'
+import type { LiteralUnion } from './literal-union.ts'
 import type { FileNode, HttpMethod, InputMeta, Macro, OperationNode, OperationsNode, SchemaNode } from '@kubb/ast'
 import type { Adapter } from './adapter.ts'
 import type { ProblemDiagnostic } from '../diagnostics/diagnostics.ts'

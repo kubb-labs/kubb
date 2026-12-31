@@ -8,14 +8,17 @@ import * as shared from '@internals/shared'
 import * as terminal from '@internals/shared/cli'
 import * as utils from '@internals/utils'
 import { type Config, Diagnostics } from '@kubb/core'
-import { type ConnectRunnerOptions, connectRunner, InvalidRunnerTokenError } from '../runner/connect-runner.ts'
+import { type ConnectRunnerOptions, connectRunner } from '../session/connect-runner.ts'
+import { InvalidRunnerTokenError } from '../runner/runner-errors.ts'
 import { PairingCanceledError, PairingCodeError, pairRunner, redeemPairingCode, renewRunnerToken } from '../pairing/pairing.ts'
 import type { RunnerConnection, RunnerEvent } from '../runner/runner-events.ts'
 import * as credentialsStore from './credentials.ts'
 import type { Credentials } from './credentials.ts'
 import * as background from './background.ts'
+import * as clipboard from './copy-to-clipboard.ts'
+import * as browser from './open-in-browser.ts'
 import { loadBuild } from './load-build.ts'
-import { resolvePermissions } from './permissions.ts'
+import { resolvePermissions } from './resolve-permissions.ts'
 import { connect, login, PAIRING_CODE_ENV, prepareConnection, runStudio, type StudioOptions } from './run-studio.ts'
 
 vi.mock('@clack/prompts', () => ({
@@ -29,8 +32,8 @@ vi.mock('@clack/prompts', () => ({
   settings: { aliases: new Map([['\u0003', 'cancel']]) },
 }))
 vi.mock('./load-build.ts', () => ({ loadBuild: vi.fn() }))
-vi.mock('../runner/connect-runner.ts', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../runner/connect-runner.ts')>()),
+vi.mock('../session/connect-runner.ts', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../session/connect-runner.ts')>()),
   connectRunner: vi.fn(),
 }))
 vi.mock('../pairing/pairing.ts', async (importOriginal) => ({
@@ -90,7 +93,7 @@ function stubProject({ stored = null, ci = false, tty = true }: ProjectOptions =
   })
   const isCI = vi.spyOn(utils, 'isCIEnvironment').mockReturnValue(ci)
   const canUseTTY = vi.spyOn(terminal, 'canUseTTY').mockReturnValue(tty)
-  const copy = vi.spyOn(utils, 'copyToClipboard').mockResolvedValue(true)
+  const copy = vi.spyOn(clipboard, 'copyToClipboard').mockResolvedValue(true)
   multiselect.mockResolvedValue([])
   // A Studio without the refresh route, unless a test says otherwise.
   vi.mocked(renewRunnerToken).mockResolvedValue(null)
@@ -624,7 +627,7 @@ describe('pairing code', () => {
     vi.stubEnv(PAIRING_CODE_ENV, pairingCode)
     using project = stubProject({ stored: credentials, tty: true })
     using output = captureOutput()
-    using open = vi.spyOn(utils, 'openInBrowser').mockImplementation(() => {})
+    using open = vi.spyOn(browser, 'openInBrowser').mockImplementation(() => {})
     vi.mocked(redeemPairingCode).mockResolvedValueOnce({ token: 'mcp-token', expiresIn: 3600, runner })
     const calls = mockConnection()
 

@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { startWorkerServer } from './background.ts'
 import type { WorkerServerResult } from './background.ts'
 import { getProjectRoot } from './credentials.ts'
-import { formatStudioRows, formatUptime, listStudioProjects } from './list.ts'
+import { formatStudioRows, formatUptime, listStudioProjects } from './list-projects.ts'
 
 let home: string
 let worker: WorkerServerResult | undefined

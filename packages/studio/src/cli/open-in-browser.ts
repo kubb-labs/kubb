@@ -1,7 +1,7 @@
 import path from 'node:path'
 import process from 'node:process'
+import { isCIEnvironment } from '@internals/utils'
 import { x } from 'tinyexec'
-import { isCIEnvironment } from './is-ci-environment.ts'
 
 const ignore = () => {}
 

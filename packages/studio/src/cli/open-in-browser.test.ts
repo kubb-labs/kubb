@@ -4,7 +4,7 @@ import { openInBrowser } from './open-in-browser.ts'
 
 const { x } = vi.hoisted(() => ({ x: vi.fn(() => Promise.resolve()) }))
 vi.mock('tinyexec', () => ({ x }))
-vi.mock('./is-ci-environment.ts', () => ({ isCIEnvironment: () => false }))
+vi.mock('@internals/utils', () => ({ isCIEnvironment: () => false }))
 
 const platform = Object.getOwnPropertyDescriptor(process, 'platform')!
 const setPlatform = (value: NodeJS.Platform) => Object.defineProperty(process, 'platform', { value })

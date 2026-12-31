@@ -1,4 +1,5 @@
-import { type LiteralUnion, memo as storeMemo } from '@internals/utils'
+import { memo as storeMemo } from '@internals/utils'
+import type { LiteralUnion } from '../plugin/literal-union.ts'
 
 export type MemoKey = LiteralUnion<`${keyof Kubb.MemoRegistry & string}:${string}`>
 

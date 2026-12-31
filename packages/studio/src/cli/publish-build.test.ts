@@ -30,7 +30,7 @@ vi.mock('./load-build.ts', () => ({
 const { detectCi } = await import('./ci.ts')
 const { read } = await import('@internals/utils')
 const { loadConfigs } = await import('@internals/shared')
-const { formatBranchChanges, formatChanges, build } = await import('./build.ts')
+const { formatBranchChanges, formatChanges, build } = await import('./publish-build.ts')
 
 const published: PublishedBuild = {
   id: 'build-1',

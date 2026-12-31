@@ -1,6 +1,6 @@
 import process from 'node:process'
+import { isCIEnvironment } from '@internals/utils'
 import { x } from 'tinyexec'
-import { isCIEnvironment } from './is-ci-environment.ts'
 
 const COMMANDS: Partial<Record<NodeJS.Platform, [string, ...Array<string>]>> = {
   darwin: ['pbcopy'],

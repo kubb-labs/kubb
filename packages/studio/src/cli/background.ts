@@ -8,7 +8,7 @@ import path from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { Diagnostics } from '@kubb/core'
 import { x } from 'tinyexec'
-import '../generation/studio-diagnostics.ts'
+import '../runner/studio-diagnostics.ts'
 import { getProjectKubbHome } from './credentials.ts'
 import type { PreparedConnection, StudioOptions, WorkerState } from './run-studio.ts'
 

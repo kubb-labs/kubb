@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { PushOptions } from './push.ts'
+import type { PushOptions } from './push-spec.ts'
 
 vi.mock('@internals/shared', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@internals/shared')>()),
@@ -22,7 +22,7 @@ vi.mock('../generation/push-input.ts', async (importOriginal) => ({
 
 const { read } = await import('@internals/utils')
 const { pushInput } = await import('../generation/push-input.ts')
-const { push } = await import('./push.ts')
+const { push } = await import('./push-spec.ts')
 
 const SPEC = 'openapi: 3.0.3\n'
 

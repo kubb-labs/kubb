@@ -12,7 +12,7 @@ export const command = studioCommand({
   args: {},
   async action(options) {
     const { readCredentials } = await import('../credentials.ts')
-    const { resolvePermissions } = await import('../permissions.ts')
+    const { resolvePermissions } = await import('../resolve-permissions.ts')
 
     const credentials = await readCredentials()
     if (!credentials)
