@@ -32,8 +32,8 @@ jobs:
       - name: Fix formatting
         run: pnpm run format
 
-      - name: Fix linting
-        run: pnpm run lint:fix
+      # `pnpm run lint:fix` is off until the lint warnings are gone. It also fixes warnings, so it would rewrite
+      # files that a pull request does not touch.
 
       - name: Apply fixes
         uses: autofix-ci/action@c5b2d67aa2274e7b5a18224e8171550871fc7e4a # v1
