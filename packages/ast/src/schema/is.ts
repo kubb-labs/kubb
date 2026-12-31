@@ -1,4 +1,4 @@
-import { narrowSchema } from '../nodes/guards.ts'
+import { narrowSchema } from '../nodes/schema.ts'
 import type { SchemaNode, SchemaType } from '../nodes/schema.ts'
 import { getTarget, mergeSchema } from './refs.ts'
 

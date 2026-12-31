@@ -1,8 +1,7 @@
 import { nodeKinds } from './node-kinds.ts'
-import { applyOptionality } from './optionality.ts'
 import type { BaseNode, Loose } from './base.ts'
 import type { EncodingNode, ExampleNode } from './content.ts'
-import type { SchemaNode } from './schema.ts'
+import { applyOptionality, type SchemaNode } from './schema.ts'
 
 /**
  * Where a parameter is sent. `querystring` carries the whole query string as one value, serialized per `contentType`.

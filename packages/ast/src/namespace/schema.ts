@@ -1,6 +1,5 @@
-export { applyOptionality } from '../nodes/optionality.ts'
 export { schemaTypes as types } from '../nodes/node-kinds.ts'
-export { narrowSchema as narrow } from '../nodes/guards.ts'
+export { applyOptionality, narrowSchema as narrow } from '../nodes/schema.ts'
 export { findSchema as find } from '../traverse/visitor.ts'
 export { getEmbeddedJson } from '../schema/embedded-json.ts'
 export { is } from '../schema/is.ts'
