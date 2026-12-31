@@ -51,6 +51,7 @@ export class Refs {
    * outside one) when the pointer cannot be resolved. `report: false` resolves to `null` silently,
    * for a speculative lookup where a missing ref is not an error.
    */
+  // oxlint-disable-next-line typescript/no-unnecessary-type-parameters -- The caller names the type of the target.
   resolve<T = unknown>(refPath: string, options?: { report?: boolean }): T | null {
     const pointer = refPath.trim()
     if (!pointer.startsWith('#')) return null
@@ -119,6 +120,7 @@ export class Refs {
    * alias. Returns `null` when the value is empty, or when its refs have no target or form a loop. A value without a
    * `$ref` is returned as is.
    */
+  // oxlint-disable-next-line typescript/no-unnecessary-type-parameters -- The caller names the type of the target.
   deref<T = unknown>(value: unknown): T | null {
     const seen = new Set<string>()
     let current = value

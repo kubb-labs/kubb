@@ -2,8 +2,8 @@ import dns from 'node:dns'
 import { mkdtemp, rm } from 'node:fs/promises'
 import net from 'node:net'
 import { tmpdir } from 'node:os'
-import { isAbsolute, join, relative, resolve, sep } from 'node:path'
-import { getErrorMessage, isPublicAddress, toError } from '@internals/utils'
+import { join, resolve } from 'node:path'
+import { getErrorMessage, isPathInside, isPublicAddress, toError } from '@internals/utils'
 import { x } from 'tinyexec'
 import { Diagnostics } from '../diagnostics/diagnostics.ts'
 import { host } from '../run/host.ts'
@@ -152,8 +152,7 @@ export async function checkoutGitInput(
   const dispose = () => rm(dir, { recursive: true, force: true })
   const specPath = resolve(dir, path)
 
-  const relativePath = relative(dir, specPath)
-  if (relativePath === '..' || relativePath.startsWith(`..${sep}`) || isAbsolute(relativePath)) {
+  if (!isPathInside(specPath, dir)) {
     await dispose()
     throw gitError(`The spec path "${path}" in the git \`input\` points outside the repository.`)
   }

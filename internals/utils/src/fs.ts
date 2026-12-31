@@ -1,6 +1,7 @@
 import { existsSync, readFile, readFileSync, writeFile } from 'node:fs'
 import { access, lstat, mkdir, readdir, realpath, rename, rm } from 'node:fs/promises'
 import { basename, dirname, isAbsolute, join, parse, relative, resolve, sep } from 'node:path'
+import { settled } from './promise.ts'
 import { runtime } from './runtime.ts'
 
 export { existsSync } from 'node:fs'
@@ -182,7 +183,7 @@ export async function emptyDir(directory: string): Promise<void> {
   // Deletes this run's trash plus any a killed or failed earlier run left behind, so a failed
   // delete is retried next run instead of lingering.
   const trash = (await readdir(parent)).filter((name) => name.startsWith(prefix))
-  void Promise.all(trash.map((name) => rm(join(parent, name), { recursive: true, force: true }))).catch(() => {})
+  void settled(Promise.all(trash.map((name) => rm(join(parent, name), { recursive: true, force: true }))))
 }
 
 /**

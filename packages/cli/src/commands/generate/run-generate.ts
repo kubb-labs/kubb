@@ -25,7 +25,7 @@ import {
   trackRun,
   writer,
 } from '@internals/shared/cli'
-import { formatMs, formatters, getElapsedMs, linters, pluralize } from '@internals/utils'
+import { formatMs, formatters, getElapsedMs, linters, pluralize, settled } from '@internals/utils'
 import { createKubb, createRun, type Diagnostic, type CLIOptions, type Config, Diagnostics, getInputKind } from '@kubb/core'
 import { version } from '../../../package.json'
 import { getBanner } from '../../ui/mascot.ts'
@@ -144,10 +144,13 @@ export type GenerateCommandOptions = {
 const UPDATE_WAIT_MS = 1_000
 
 /** `promise`'s value, or `undefined` when it takes longer than `ms`. */
-function withTimeout<T>({ promise, ms }: { promise: Promise<T>; ms: number }): Promise<T | undefined> {
+async function withTimeout<T>({ promise, ms }: { promise: Promise<T>; ms: number }): Promise<T | undefined> {
   const timer = new AbortController()
-  const timeout = delay(ms, undefined, { signal: timer.signal }).catch(() => undefined)
-  return Promise.race([promise, timeout]).finally(() => timer.abort())
+  try {
+    return await Promise.race([promise, settled(delay(ms, undefined, { signal: timer.signal }))])
+  } finally {
+    timer.abort()
+  }
 }
 
 /** Prints the update notice when npm has a newer version. */
@@ -197,15 +200,19 @@ async function watch({ configs, summary, quiet, plain, silent }: GenerateOptions
   // A trigger that lands while a build is queued joins it. One that lands during the build queues one more. Never rejects.
   let queue = Promise.resolve()
   let pending = false
+  const buildAfter = async (previous: Promise<void>): Promise<void> => {
+    await previous
+    pending = false
+    try {
+      await build()
+    } catch (error) {
+      await reportOutsideBuild({ summary, value: error })
+    }
+  }
   const rebuild = (): Promise<void> => {
     if (pending) return queue
     pending = true
-    queue = queue
-      .then(() => {
-        pending = false
-        return build()
-      })
-      .catch((error: unknown) => reportOutsideBuild({ summary, value: error }))
+    queue = buildAfter(queue)
     return queue
   }
   const { promise: ended, resolve: end } = Promise.withResolvers<number>()
