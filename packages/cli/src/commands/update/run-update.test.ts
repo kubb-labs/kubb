@@ -2,7 +2,7 @@ import { rm } from 'node:fs/promises'
 import { stripVTControlCharacters } from 'node:util'
 import * as clack from '@clack/prompts'
 import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
-import { createProject, registryEntry, registryIndex, stubFetch } from '../../__tests__/registry-fixture.ts'
+import { createProject, registryEntry, registryIndex, stubFetch } from '../../registry/testing.ts'
 import { PackageManager } from '../../package-manager/package-manager.ts'
 import { run } from './run-update.ts'
 

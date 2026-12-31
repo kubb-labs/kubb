@@ -1,5 +1,5 @@
 import { ast } from '@kubb/kit'
-import type { ParseFn } from '../schema-rules.ts'
+import type { ParseFn } from '../convert-context.ts'
 import type { Refs } from '../refs.ts'
 import type { SchemaObject } from '../schema-object.ts'
 
