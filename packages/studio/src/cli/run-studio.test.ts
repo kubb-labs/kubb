@@ -334,7 +334,8 @@ const connected: RunnerEvent = {
  */
 function connection(serve: () => AsyncGenerator<RunnerEvent, void> | Promise<void>): RunnerConnection {
   const closed = Promise.withResolvers<void>()
-  closed.promise.catch(() => {})
+  // Nothing may await `closed` before it rejects, so this marks the rejection as handled.
+  void Promise.allSettled([closed.promise])
   async function* events() {
     try {
       const served = serve()

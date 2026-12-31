@@ -1,6 +1,5 @@
 import { fileURLToPath } from 'node:url'
-import { ast, defineExtension, macroDedupeUnion } from '@kubb/kit'
-import type { AdapterType } from '@kubb/kit'
+import { ast, type AdapterType, defineExtension, macroDedupeUnion } from '../index.ts'
 import { describe, expect, expectTypeOf, it, vi } from 'vitest'
 
 type Options = { prefix?: string }

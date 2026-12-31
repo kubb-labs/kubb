@@ -4,7 +4,7 @@ import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import * as jsYaml from 'js-yaml'
 import { describe, expect, it, vi } from 'vitest'
-import { type Diagnostic, Diagnostics } from '@kubb/kit'
+import { type Diagnostic, Diagnostics } from '@kubb/core'
 import { createBundler, getBaseUri, loadDocument as loadSpec } from './bundle.ts'
 
 vi.mock('js-yaml', async (importOriginal) => {
@@ -27,8 +27,8 @@ function loadDocument(...args: Parameters<typeof loadSpec>): Promise<Document> {
   return loadSpec(...args) as Promise<Document>
 }
 
-function bundleDocument(path: string, options?: Omit<Parameters<typeof createBundler>[0], 'path'>): Promise<Document> {
-  return createBundler({ ...options, path }).bundle() as Promise<Document>
+function bundleDocument(entry: string, options?: Omit<Parameters<typeof createBundler>[0], 'path'>): Promise<Document> {
+  return createBundler({ ...options, path: entry }).bundle() as Promise<Document>
 }
 
 describe('loadDocument', () => {
@@ -124,9 +124,12 @@ properties:
 `,
 }
 
+function hrefOf(input: string | URL | Request): string {
+  return input instanceof Request ? input.url : String(input)
+}
+
 function mockFetch(input: string | URL | Request): Promise<Response> {
-  const href = input instanceof URL ? input.href : String(input)
-  const body = remoteFiles[href]
+  const body = remoteFiles[hrefOf(input)]
 
   if (!body) {
     return Promise.resolve(new Response('not found', { status: 404 }))
@@ -237,7 +240,7 @@ describe('createBundler', () => {
       properties: { pet: { $ref: '#/components/schemas/Pet' } },
     })
 
-    const requestedUrls = fetchSpy.mock.calls.map(([input]) => (input instanceof URL ? input.href : String(input)))
+    const requestedUrls = fetchSpy.mock.calls.map(([input]) => hrefOf(input))
     expect(requestedUrls).toStrictEqual(['https://specs.example.com/main.yaml', 'https://specs.example.com/schemas/Pet.yaml'])
   })
 
@@ -251,17 +254,13 @@ describe('createBundler', () => {
       components: { schemas: { Pet: { $ref: './missing.yaml' } } },
     } as Document
 
-    try {
-      await bundleDocument(path.join(dir, 'main.yaml'), { document, sources })
-      expect.unreachable('expected bundle to throw')
-    } catch (error) {
-      expect(Diagnostics.isError(error) && error.diagnostic).toMatchObject({
-        code: Diagnostics.code.refNotFound,
-        location: { kind: 'schema', pointer: '#/components/schemas/Pet' },
-      })
-    } finally {
-      await rm(dir, { recursive: true, force: true })
-    }
+    const error = await bundleDocument(path.join(dir, 'main.yaml'), { document, sources }).catch((caught: unknown) => caught)
+    await rm(dir, { recursive: true, force: true })
+
+    expect(Diagnostics.isError(error) && error.diagnostic).toMatchObject({
+      code: Diagnostics.code.refNotFound,
+      location: { kind: 'schema', pointer: '#/components/schemas/Pet' },
+    })
     expect(sources).toStrictEqual([path.join(dir, 'missing.yaml')])
   })
 

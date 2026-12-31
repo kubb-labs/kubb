@@ -109,7 +109,7 @@ describe('adapterOas.parse', () => {
       '#/paths/~1pets/post/responses/200/content/application~1json/schema',
       '#/components/responses/Error/content/application~1json/schema/properties/code',
     ])
-    for (const pointer of pointers) expect(adapter.locate!(text, { kind: 'schema', pointer: pointer! }), pointer).toBeDefined()
+    expect(pointers.filter((pointer) => adapter.locate!(text, { kind: 'schema', pointer: pointer! }) === undefined)).toStrictEqual([])
   })
 
   it('renames a duplicate operationId with a suffix and warns', async () => {

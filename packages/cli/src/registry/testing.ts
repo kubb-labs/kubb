@@ -4,6 +4,17 @@ import path from 'node:path'
 import process from 'node:process'
 import { vi } from 'vitest'
 
+type RegistryEntry = {
+  id: string
+  kind: string
+  type: string
+  artifact: object
+  manifest: object
+  submittedAt: string
+  publishedAt: string
+  reviewedAt: string
+}
+
 /** A registry entry for `@acme/kubb-<name>` pinned at `version`, with `manifest` and `artifact` merged over the defaults. */
 export function registryEntry({
   name,
@@ -17,7 +28,7 @@ export function registryEntry({
   kind?: string
   manifest?: object
   artifact?: object
-}) {
+}): RegistryEntry {
   return {
     id: `acme/${name}`,
     kind,
@@ -31,7 +42,7 @@ export function registryEntry({
 }
 
 /** A registry index that lists `extensions`. */
-export function registryIndex(extensions: Array<object>) {
+export function registryIndex(extensions: Array<object>): { version: number; generatedAt: string; extensions: Array<object> } {
   return { version: 1, generatedAt: '2026-10-12T20:00:00Z', extensions }
 }
 
@@ -46,12 +57,14 @@ export async function createProject(packages: Record<string, { version: string; 
   const devDependencies = Object.fromEntries(Object.entries(packages).map(([name, { version }]) => [name, `^${version}`]))
   await writeFile(path.join(cwd, 'package.json'), JSON.stringify({ devDependencies }))
 
-  for (const [name, { version, manifest }] of Object.entries(packages)) {
-    const dir = path.join(cwd, 'node_modules', name)
-    await mkdir(dir, { recursive: true })
-    await writeFile(path.join(dir, 'package.json'), JSON.stringify({ name, version }))
-    if (manifest) await writeFile(path.join(dir, 'kubb-extension.json'), JSON.stringify(manifest))
-  }
+  await Promise.all(
+    Object.entries(packages).map(async ([name, { version, manifest }]) => {
+      const dir = path.join(cwd, 'node_modules', name)
+      await mkdir(dir, { recursive: true })
+      await writeFile(path.join(dir, 'package.json'), JSON.stringify({ name, version }))
+      if (manifest) await writeFile(path.join(dir, 'kubb-extension.json'), JSON.stringify(manifest))
+    }),
+  )
   return cwd
 }
 

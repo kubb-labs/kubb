@@ -31,7 +31,7 @@ describe('getSchemas', () => {
 
     const { components, schemas, renames } = readSchemas(document)
 
-    expect(Object.keys(schemas).sort()).toStrictEqual(['PetResponse', 'PetSchema', 'PetSchema2'])
+    expect(Object.keys(schemas).toSorted()).toStrictEqual(['PetResponse', 'PetSchema', 'PetSchema2'])
     expect(schemas.PetSchema).toStrictEqual({ type: 'object', properties: { id: { type: 'integer' } } })
     expect(schemas.PetSchema2).toStrictEqual({ type: 'object', properties: { name: { type: 'string' } } })
     expect(renames.get('#/components/schemas/Pet')).toBe('PetSchema2')
@@ -54,7 +54,7 @@ describe('getSchemas', () => {
 
     const { schemas, renames } = readSchemas(document)
 
-    expect(Object.keys(schemas).sort()).toStrictEqual(['Pet', 'Pet2', 'pet3'])
+    expect(Object.keys(schemas).toSorted()).toStrictEqual(['Pet', 'Pet2', 'pet3'])
     expect(schemas.Pet2).toStrictEqual({ type: 'object', properties: { c: { type: 'string' } } })
     expect(renames.get('#/components/schemas/pet')).toBe('pet3')
   })

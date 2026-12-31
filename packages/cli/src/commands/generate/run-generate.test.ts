@@ -504,7 +504,12 @@ describe('formatted output', () => {
   it('keeps the summary of each config when two configs share an output folder', async () => {
     const { config } = project()
 
-    const lines = await bootstrap({ configs: ['first', 'second'].map((name) => ({ ...config, name })) })
+    const lines = await bootstrap({
+      configs: [
+        { ...config, name: 'first' },
+        { ...config, name: 'second' },
+      ],
+    })
 
     const stdout = lines.stdout.join('\n')
     expect(stdout).toContain('config: first')
@@ -524,9 +529,13 @@ describe('formatted output', () => {
     using _fetch = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline'))
     using _configs = vi.spyOn(shared, 'loadConfigs').mockResolvedValue({ configs: [watched], configPath: join(target.root, 'kubb.config.ts') })
     let settled = false
-    const running = run({ logLevel: 'info', watch: true }).finally(() => {
-      settled = true
-    })
+    const running = (async () => {
+      try {
+        await run({ logLevel: 'info', watch: true })
+      } finally {
+        settled = true
+      }
+    })()
 
     await vi.waitFor(() => expect(existsSync(target.file('pet.ts'))).toBe(true), { timeout: 10_000 })
     await new Promise((resolve) => setTimeout(resolve, 50))

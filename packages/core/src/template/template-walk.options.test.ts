@@ -1,6 +1,6 @@
 import { ast, type OperationNode, type SchemaNode } from '@kubb/ast'
-import { createMockedAdapter } from '@kubb/core/mocks'
 import { describe, expect, it } from 'vitest'
+import { createMockedAdapter } from '../testing.ts'
 import type { Config } from '../config/config.ts'
 import { createKubb } from '../generate/kubb.ts'
 import { defineExtension } from '../plugin/extension.ts'

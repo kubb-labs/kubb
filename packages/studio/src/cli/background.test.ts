@@ -128,7 +128,17 @@ it('appends to the worker log and moves a full log to worker.log.1', async () =>
 
   expect(await readFile(`${logPath}.1`, 'utf8')).toBe('earlier\nfirst line\n')
   expect(await readFile(logPath, 'utf8')).toBe('second\n')
-  if (process.platform !== 'win32') expect((await stat(logPath)).mode & 0o777).toBe(0o600)
+})
+
+it.skipIf(process.platform === 'win32')('lets only its owner read the worker log', async () => {
+  const logPath = path.join(home, 'worker.log')
+  const log = createWorkerLog({ path: logPath, maxBytes: 20 })
+
+  log.write('first line\n')
+  log.write('second line\n')
+  await log.flush()
+
+  expect((await stat(logPath)).mode & 0o777).toBe(0o600)
 })
 
 it('opens the worker log again after its stream fails', async () => {

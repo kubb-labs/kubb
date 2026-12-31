@@ -1,7 +1,7 @@
 import path from 'node:path'
 import { ast } from '@kubb/ast'
-import { Generation, createMockedAdapter, readResolver } from '@kubb/core/mocks'
 import { describe, expect, it } from 'vitest'
+import { Generation, createMockedAdapter, readResolver } from '../testing.ts'
 import type { Config } from '../config/config.ts'
 import { Diagnostics } from '../diagnostics/diagnostics.ts'
 import { Resolver } from '../resolver/resolver.ts'

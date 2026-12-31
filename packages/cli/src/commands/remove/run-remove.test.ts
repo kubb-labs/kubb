@@ -42,8 +42,9 @@ beforeEach(async () => {
   await writeFile(path.join(cwd, 'kubb.config.ts'), config('pluginX()'))
   vi.spyOn(process, 'cwd').mockReturnValue(cwd)
   output = []
-  for (const method of ['log', 'warn', 'error'] as const)
+  for (const method of ['log', 'warn', 'error'] as const) {
     vi.spyOn(console, method).mockImplementation((...args) => void output.push(stripVTControlCharacters(args.join(' '))))
+  }
   stubFetch({ body: registryIndex([pluginX, pluginY, pluginBarrelArtifact, adapterX]) })
   process.exitCode = undefined
 })

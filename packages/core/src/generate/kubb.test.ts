@@ -3,8 +3,8 @@ import os from 'node:os'
 import path from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { ast, type OperationNode, type SchemaNode } from '@kubb/ast'
-import { createMockedAdapter } from '@kubb/core/mocks'
 import { afterEach, describe, expect, it, test, vi } from 'vitest'
+import { createMockedAdapter } from '../testing.ts'
 import { createKubb, type GenerateOptions, type GenerateResult, Kubb } from './kubb.ts'
 import { type Diagnostic, Diagnostics } from '../diagnostics/diagnostics.ts'
 import { defineExtension } from '../plugin/extension.ts'
@@ -198,7 +198,7 @@ describe('createKubb', () => {
       result.diagnostics
         .filter(({ severity }) => severity === 'error')
         .map(({ code }) => code)
-        .sort(),
+        .toSorted(),
     ).toStrictEqual([Diagnostics.code.adapterFailed])
   })
 
@@ -437,7 +437,7 @@ describe('createKubb', () => {
     // The files finish in whatever order they parse, so a reader gets them sorted back.
     const progress = ofType({ events, type: 'kubb:step:progress' }).filter(({ data }) => data.step === 'files')
     expect(progress.flatMap(({ data }) => data.items ?? [])).toStrictEqual(['gen/plugin-one/Pet.ts', 'gen/plugin-two/Pet.ts', 'gen/plugin-three/Pet.ts'])
-    expect(progress.map(({ data }) => data.completed)).toStrictEqual(progress.map(({ data }) => data.completed).toSorted())
+    expect(progress.map(({ data }) => data.completed)).toStrictEqual(progress.map(({ data }) => data.completed).toSorted((a = 0, b = 0) => a - b))
     expect(progress.at(-1)?.data).toMatchObject({ completed: 3, total: 3 })
   })
 

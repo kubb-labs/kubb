@@ -277,7 +277,7 @@ describe('FileManager', () => {
       const manager = new FileManager()
       const files = Array.from({ length: 200 }, (_, index) => makeFileWithSources(`f${index}.ts`, [`/* ${index} */`]))
 
-      manager.write(files, { write: false, run }).catch(() => {})
+      void manager.write(files, { write: false, run })
       await delay(20)
 
       // Unbounded `Promise.all(files.map(...))` would have started all 200 files. The pool keeps

@@ -1,6 +1,6 @@
 import { ast, type OperationNode, type SchemaNode } from '@kubb/ast'
-import { createMockedAdapter } from '@kubb/core/mocks'
 import { afterEach, beforeEach, describe, expect, it, test, vi } from 'vitest'
+import { createMockedAdapter } from '../testing.ts'
 import { type Diagnostic, Diagnostics } from '../diagnostics/diagnostics.ts'
 import { Generation, createTemplateContext } from './build.ts'
 import type { Config } from '../config/config.ts'
@@ -157,9 +157,7 @@ describe('TemplateContext diagnostics', () => {
   })
 
   it('sends no event for a diagnostic it reports, since the build sends it once at the end', async () => {
-    const { diagnostics, events } = await runPlugins([
-      { meta: { name: 'a' }, setup: (): PluginParts => ({ finalize: (_files, ctx) => void ctx.error('boom') }) },
-    ])
+    const { diagnostics, events } = await runPlugins([{ meta: { name: 'a' }, setup: (): PluginParts => ({ finalize: (_files, ctx) => ctx.error('boom') }) }])
 
     expect(diagnostics).toMatchObject([{ message: 'boom' }, { kind: 'performance' }])
     expect(events.filter(({ type }) => type === 'kubb:diagnostic' || type === 'kubb:message')).toStrictEqual([])
@@ -240,9 +238,24 @@ type Walk = { visit?: Visit; end?: (ctx: TemplateContext) => unknown }
 // One template per node kind: `visit` for each schema and operation, `end` for all operations once.
 function walkTemplates({ visit, end }: Walk): Array<Template> {
   return [
-    { kind: 'Schema', render: async (node, ctx) => void (await visit?.(node, ctx)) },
-    { kind: 'Operation', render: async (node, ctx) => void (await visit?.(node, ctx)) },
-    { kind: 'Operations', render: async (_node, ctx) => void (await end?.(ctx)) },
+    {
+      kind: 'Schema',
+      render: async (node, ctx) => {
+        await visit?.(node, ctx)
+      },
+    },
+    {
+      kind: 'Operation',
+      render: async (node, ctx) => {
+        await visit?.(node, ctx)
+      },
+    },
+    {
+      kind: 'Operations',
+      render: async (_node, ctx) => {
+        await end?.(ctx)
+      },
+    },
   ]
 }
 
@@ -318,7 +331,9 @@ describe('build walk', () => {
     })
 
     // Only a step of a plugin moves the fake clock, so each duration is exact.
-    const wait = async (ms: number) => void (await vi.advanceTimersByTimeAsync(ms))
+    const wait = async (ms: number) => {
+      await vi.advanceTimersByTimeAsync(ms)
+    }
     const perKind =
       ({ schema = 0, operation = 0 }: { schema?: number; operation?: number }): Visit =>
       (node) =>

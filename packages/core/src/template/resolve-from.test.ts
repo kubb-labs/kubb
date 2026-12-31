@@ -85,7 +85,7 @@ describe('from', () => {
   it('returns a schema name with its import from the target file', () => {
     const name = fromIn(createContext(), 'plugin-ts').resolver.name('Point')
 
-    expect(`${name}`).toBe('point')
+    expect(String(name)).toBe('point')
     expect(name.import).toMatchObject({ names: [{ name: 'point' }], path: '/root/src/gen/types/point.ts' })
   })
 

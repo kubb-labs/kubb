@@ -35,8 +35,9 @@ beforeEach(async () => {
   await writeFile(path.join(cwd, 'kubb.config.ts'), configSource)
   vi.spyOn(process, 'cwd').mockReturnValue(cwd)
   output = []
-  for (const method of ['log', 'warn', 'error'] as const)
+  for (const method of ['log', 'warn', 'error'] as const) {
     vi.spyOn(console, method).mockImplementation((...args) => void output.push(stripVTControlCharacters(args.join(' '))))
+  }
   process.exitCode = undefined
 })
 
@@ -76,7 +77,7 @@ describe('kubb add', () => {
 
     await run({ ids: ['acme/plugin-x'], yes: true, install: true })
 
-    expect(vi.mocked(fetch).mock.calls.map(([url]) => String(url))).toStrictEqual(['https://kubb.dev/registry/index.json'])
+    expect(vi.mocked(fetch).mock.calls.map(([url]) => url)).toStrictEqual(['https://kubb.dev/registry/index.json'])
     // A manifest without runtimeDependencies, like most community plugins, gets one install.
     expect(install).toHaveBeenCalledOnce()
     expect(install).toHaveBeenCalledWith({

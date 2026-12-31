@@ -29,11 +29,11 @@ import {
   ConfigEditOperation,
   type ConfigRef,
   type GenerateInput,
+  type GenerationRun,
   MAX_DOCUMENT_BYTES,
   MAX_FILES_PER_REQUEST,
   MAX_PAGE_LINES,
 } from '../protocol.ts'
-import type { GenerationRun } from '../protocol.ts'
 import { generateRunnerKey, getRunnerPublicKey, verifyRunnerSignature } from '../runner/runner-key.ts'
 import type { CacheStorage } from '../generation/cache-storage.ts'
 import { projectConfig, root } from '../testing.ts'
@@ -406,7 +406,7 @@ describe('heartbeat', () => {
     const { sockets } = startRunner({ loadConfigs: () => loaded.promise })
     await vi.advanceTimersByTimeAsync(0)
     const connecting = sockets[0]!.runner.connect(info)
-    void connecting.catch(() => {})
+    void Promise.allSettled([connecting])
 
     await vi.advanceTimersByTimeAsync(30_000)
     expect(sockets[0]!.closedAt).toBeUndefined()
@@ -471,14 +471,14 @@ describe('a managed run', () => {
     }
     const { runner } = await connectStudio({ loadConfigs, permissions: { allowWrite: true }, connectInfo: { ...info, managed: true } })
 
-    const run = runner.startGeneration({ run: { id: 'run-1' }, config: {} }).result()
-    const failed = expect(run).rejects.toThrow('not a public address')
+    const result = runner.startGeneration({ run: { id: 'run-1' }, config: {} }).result()
+    void Promise.allSettled([result])
     await vi.waitFor(() => expect(calls).toBe(2))
     const reply = await runner.connect({ ...info, managed: false })
     gate.resolve()
 
     // Only a managed runner stays on public addresses.
-    await failed
+    await expect(result).rejects.toThrow('not a public address')
     // The reply and later commands use the new mode.
     expect(reply.permissions.allowWrite).toBe(true)
   })
@@ -1078,7 +1078,10 @@ describe('saveConfig', () => {
   function failWriteTo(fileName: string, error: Error, { partial = false } = {}) {
     const actualWrite = vi.mocked(writeFileCallback).getMockImplementation()! as (...args: Array<unknown>) => void
     vi.mocked(writeFileCallback).mockImplementation((file: unknown, ...rest: Array<unknown>) => {
-      if (!String(file).endsWith(fileName)) return actualWrite(file, ...rest)
+      if (!String(file).endsWith(fileName)) {
+        actualWrite(file, ...rest)
+        return
+      }
       if (partial) writeFileSync(String(file), '')
       ;(rest.at(-1) as (error: Error) => void)(error)
     })
@@ -1231,7 +1234,7 @@ describe('disconnect during generation', () => {
       .mockImplementationOnce(() => loaded.promise)
       .mockResolvedValue([projectConfig()])
     const { runner, socket, sockets } = await connectStudio({ loadConfigs })
-    const generation = run({ runner, runId: 'interrupted' }).catch(() => {})
+    const generation = Promise.allSettled([run({ runner, runId: 'interrupted' })])
     await vi.waitFor(() => expect(loadConfigs).toHaveBeenCalledTimes(2))
     await expect(run({ runner, runId: 'duplicate' })).rejects.toThrow('already in progress')
 
@@ -1316,7 +1319,7 @@ describe('serveRunner', () => {
     const { runner, done, heard, toRunner } = servePeer({ loadConfigs })
     await runner.connect(info)
     const result = runner.startGeneration({ run: { id: 'run-1' }, config: {} }).result()
-    void result.catch(() => {})
+    void Promise.allSettled([result])
     await vi.waitFor(() => expect(calls).toBe(2))
 
     toRunner.end()

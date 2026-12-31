@@ -110,7 +110,7 @@ describe('Diagnostics.from', () => {
     expect(Diagnostics.serialize(diagnostic).docsUrl).toBeUndefined()
   })
 
-  it('should surface the root cause message, not the wrapper, for a wrapped unknown error', () => {
+  it('surfaces the root cause message, not the wrapper, for a wrapped unknown error', () => {
     const root = new Error('plugin blew up')
     const wrapped = new Error('Error in async listener for "kubb:plugins:start"', { cause: root })
 
@@ -133,7 +133,7 @@ describe('Diagnostics.from', () => {
     expect(Diagnostics.from(new Diagnostics.Error({ code: 'KUBB_REF_NOT_FOUND', severity: 'error', message: 'x' })).cause).toBeUndefined()
   })
 
-  it('should not loop on a self-referencing cause', () => {
+  it('does not loop on a self-referencing cause', () => {
     const error = new Error('boom') as Error & { cause: unknown }
     error.cause = error
 
@@ -346,9 +346,11 @@ describe('Diagnostics.emit', () => {
     ],
     ['the text of a value that is no error', 'boom', { message: 'boom' }],
   ])('gives a thrown value without a code KUBB_UNKNOWN and %s', async (_label, thrown, data) => {
+    const wrapped = expect.any(Error)
+
     const [event] = await emitted(thrown)
 
     expect(event?.data).toStrictEqual({ code: 'KUBB_UNKNOWN', severity: 'error', ...data })
-    expect(event?.type === 'kubb:diagnostic' && getEventSource(event)).toMatchObject({ cause: thrown instanceof Error ? thrown : expect.any(Error) })
+    expect(event?.type === 'kubb:diagnostic' && getEventSource(event)).toMatchObject({ cause: thrown instanceof Error ? thrown : wrapped })
   })
 })

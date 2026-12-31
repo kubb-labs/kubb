@@ -127,7 +127,7 @@ describe('getBarrelFiles', () => {
     const files = [makeFile(`${ROOT}/pets/listPets.ts`), makeFile(`${ROOT}/pets/createPet.ts`), makeFile(`${ROOT}/users/getUser.ts`)]
     const barrels = [...getBarrelFiles({ index: buildBarrelIndex({ outputPath: ROOT, files }), barrelType: 'all', recursive: true })]
 
-    expect(barrels.map((b) => b.path).sort()).toStrictEqual([`${ROOT}/index.ts`, `${ROOT}/pets/index.ts`, `${ROOT}/users/index.ts`])
+    expect(barrels.map((b) => b.path).toSorted()).toStrictEqual([`${ROOT}/index.ts`, `${ROOT}/pets/index.ts`, `${ROOT}/users/index.ts`])
 
     const petsBarrel = barrels.find((b) => b.path === `${ROOT}/pets/index.ts`)!
     expect(petsBarrel.exports.map((e) => e.path)).toStrictEqual(['./createPet.ts', './listPets.ts'])
@@ -144,7 +144,7 @@ describe('getBarrelFiles', () => {
     const files = [makeFile(`${ROOT}/pet.ts`), makeFile(`${ROOT}/pets/listPets.ts`), makeFile(`${ROOT}/pets/tags/getTag.ts`)]
     const barrels = [...getBarrelFiles({ index: buildBarrelIndex({ outputPath: ROOT, files }), barrelType: 'all', nested: true })]
 
-    expect(barrels.map((b) => b.path).sort()).toStrictEqual([`${ROOT}/index.ts`, `${ROOT}/pets/index.ts`, `${ROOT}/pets/tags/index.ts`])
+    expect(barrels.map((b) => b.path).toSorted()).toStrictEqual([`${ROOT}/index.ts`, `${ROOT}/pets/index.ts`, `${ROOT}/pets/tags/index.ts`])
 
     const rootBarrel = barrels.find((b) => b.path === `${ROOT}/index.ts`)!
     expect(rootBarrel.exports.map((e) => e.path)).toStrictEqual(['./pet.ts', './pets/index.ts'])

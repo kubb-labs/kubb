@@ -153,7 +153,7 @@ describe('readConfig', () => {
 
   it('reads every literal shape as a value, and anything computed as code', () => {
     const view = readConfig(
-      `import { pluginTs } from '@kubb/plugin-ts'\nexport default defineConfig({\n  plugins: [pluginTs({ a: \`x\`, b: -1, c: +2, d: null, e: [1, null], f: \`x${'$'}{y}\`, g: !1, h: [, 1] })],\n})\n`,
+      `import { pluginTs } from '@kubb/plugin-ts'\nexport default defineConfig({\n  plugins: [pluginTs({ a: \`x\`, b: -1, c: +2, d: null, e: [1, null], f: \`x\${y}\`, g: !1, h: [, 1] })],\n})\n`,
     )
     expect(view.managed && view.configs[0]!.plugins[0]!.options).toStrictEqual({
       a: { literal: true, value: 'x' },

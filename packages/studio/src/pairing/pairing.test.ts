@@ -65,8 +65,7 @@ describe('pollForPairingToken', () => {
     fetchMock.mockResolvedValueOnce(createMockResponse({ token: 'runner-token', runner: { id: '1', name: 'demo' } }))
 
     const promise = pollForPairingToken({ studioUrl: 'https://studio.test', session })
-    promise.catch(() => {})
-    await vi.runAllTimersAsync()
+    await Promise.allSettled([promise, vi.runAllTimersAsync()])
 
     await expect(promise).rejects.toThrow('Kubb Studio returned an empty pairing response, pair again')
   })
@@ -75,8 +74,7 @@ describe('pollForPairingToken', () => {
     fetchMock.mockResolvedValueOnce(createMockResponse({ error: 'access_denied', error_description: 'runner limit reached' }, 403))
 
     const promise = pollForPairingToken({ studioUrl: 'https://studio.test', session })
-    promise.catch(() => {})
-    await vi.runAllTimersAsync()
+    await Promise.allSettled([promise, vi.runAllTimersAsync()])
 
     await expect(promise).rejects.toThrow('runner limit reached.')
     await expect(promise).rejects.toBeInstanceOf(PairingDeniedError)
@@ -87,8 +85,7 @@ describe('pollForPairingToken', () => {
     fetchMock.mockResolvedValueOnce(createMockResponse({ error: 'expired_token', error_description: '  ' }, 400))
 
     const promise = pollForPairingToken({ studioUrl: 'https://studio.test', session })
-    promise.catch(() => {})
-    await vi.runAllTimersAsync()
+    await Promise.allSettled([promise, vi.runAllTimersAsync()])
 
     await expect(promise).rejects.toThrow('The pairing code expired before anyone approved it.')
     await expect(promise).rejects.toMatchObject({ diagnostic: { code: 'KUBB_STUDIO_REFUSED' } })
@@ -98,8 +95,7 @@ describe('pollForPairingToken', () => {
     fetchMock.mockResolvedValueOnce(createMockResponse({ error: 'invalid_grant' }, 400))
 
     const promise = pollForPairingToken({ studioUrl: 'https://studio.test', session })
-    promise.catch(() => {})
-    await vi.runAllTimersAsync()
+    await Promise.allSettled([promise, vi.runAllTimersAsync()])
 
     await expect(promise).rejects.toBeInstanceOf(PairingExpiredError)
     // A stable code, so the CLI does not report an expired code as an unknown Kubb bug.
@@ -135,8 +131,7 @@ describe('pollForPairingToken', () => {
     })
 
     const promise = pollForPairingToken({ studioUrl: 'https://studio.test', session, signal: controller.signal })
-    promise.catch(() => {})
-    await vi.runAllTimersAsync()
+    await Promise.allSettled([promise, vi.runAllTimersAsync()])
 
     await expect(promise).rejects.toBeInstanceOf(PairingCanceledError)
   })
@@ -203,8 +198,7 @@ describe('pairRunner', () => {
     fetchMock.mockResolvedValueOnce(createMockResponse(session)).mockResolvedValueOnce(createMockResponse({ error: 'access_denied' }, 403))
 
     const promise = pairRunner({ ...options, onCode: vi.fn(), maxAttempts: 5 })
-    promise.catch(() => {})
-    await vi.runAllTimersAsync()
+    await Promise.allSettled([promise, vi.runAllTimersAsync()])
 
     await expect(promise).rejects.toBeInstanceOf(PairingDeniedError)
     expect(fetchMock).toHaveBeenCalledTimes(2)
