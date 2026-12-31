@@ -194,8 +194,10 @@ export default defineConfig({
         'typescript/explicit-module-boundary-types': 'off',
         'max-lines': 'off',
         'max-lines-per-function': 'off',
-        // Tests name an unused variable `_name`, keep a small helper next to its only use, and let `vi.fn()` infer.
+        // Tests name an unused variable `_name`, extend a registry with an `interface`, keep a small helper next to its only
+        // use, and let `vi.fn()` infer.
         'no-underscore-dangle': 'off',
+        'typescript/consistent-type-definitions': 'off',
         'unicorn/consistent-function-scoping': 'off',
         'vitest/require-mock-type-parameters': 'off',
       },
