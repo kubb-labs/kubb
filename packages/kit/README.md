@@ -24,7 +24,7 @@
 
 ### Authoring toolkit for Kubb plugins
 
-`@kubb/kit` gathers the helpers you call when you author a plugin, template, adapter, or resolver: `defineExtension`, `defineTemplate`, `createResolver`, the `ast` namespace with its `ast.factory` node builders, and the option and hook types that go with them. It sits next to the `kubb` package, which is where end users configure and run builds. `kubb/kit` re-exports this package, so most consumers reach it through `kubb/kit` rather than installing `@kubb/kit` directly.
+`@kubb/kit` gathers the helpers you call when you author a plugin, template, adapter, or resolver: `defineExtension`, `defineTemplate`, `createResolver`, the `ast` namespace with its `ast.factory` node builders, and the types that go with them. It sits next to the `kubb` package, which is where end users configure and run builds. `kubb/kit` re-exports this package, so most consumers reach it through `kubb/kit` rather than installing `@kubb/kit` directly.
 
 ## Installation
 
@@ -71,15 +71,15 @@ export const pluginExample = defineExtension({
 
 `ast.factory` holds the node builders a template calls to construct the file, schema, and operation nodes it returns. `Diagnostics` is the structured error a plugin throws to report a problem with a location and a fix suggestion.
 
-`macroDedupeUnion`, `macroDiscriminatorEnum`, and `macroEnumName` are the built-in macro presets. `macroDedupeUnion` is a macro. `macroDiscriminatorEnum({ … })` and `macroEnumName({ … })` take options and return one. Pass a macro to `ast.macro.apply`, or return it in the `macros` of a plugin's `setup`. Build a custom macro with `ast.defineMacro` instead.
+`macroDedupeUnion`, `macroDiscriminatorEnum`, and `macroEnumName` are the built-in macro presets. `macroDedupeUnion` is a macro. `macroDiscriminatorEnum({ … })` and `macroEnumName({ … })` take options and return one. Pass a macro to `ast.macro.apply`, or return it in the `macros` of a plugin's `setup`. Build a custom macro with `defineMacro` instead.
 
 `childName`, `enumPropName`, and `mergeAdjacentObjectsLazy` are schema-name helpers a template or macro calls while shaping output. Ref and graph helpers live on `ast.ref` and `ast.graph`, such as `ast.ref.getName`, `ast.graph.getCircularNames`, and `ast.graph.getUsedNames`.
 
-Rounding out the package are the option and hook types every plugin, template, adapter, and resolver author references, among them `PluginType`, `TemplateContext`, `ResolveFileOptions`, and `AdapterType`.
+Rounding out the package are the types every plugin, template, adapter, and resolver author references, among them `PluginType`, `TemplateContext`, `ResolveFileOptions`, and `AdapterType`.
 
 ## Why a separate package from `@kubb/core`
 
-`@kubb/core` holds the plugin contract and runs the build engine: the build pipeline, the template runtime, the file manager, and the CLI summary. `@kubb/kit` adds what an author calls on top of the contract: the JSX renderer, `defineTemplate`, the spec adapter, the macros, and the casing and text helpers. It keeps the two apart, the same way the surrounding `kubb/ast` and `kubb/jsx` subpaths separate the AST layer and JSX from the engine that drives them.
+`@kubb/core` holds the plugin contract and runs the build engine: the build pipeline, the template runtime, the barrel files, and the file manager. `@kubb/kit` adds what an author calls on top of the contract: the JSX renderer, `defineTemplate`, the spec adapter, the macros, and the casing and text helpers. It keeps the two apart, the same way `@kubb/ast` and `@kubb/renderer-jsx` keep the AST layer and JSX apart from the engine that drives them.
 
 ## Supporting Kubb
 
@@ -96,7 +96,7 @@ Kubb is an open source project, and its development is funded entirely by sponso
 
 ## License
 
-[MIT](https://github.com/kubb-labs/kubb/blob/main/licenses/LICENSE-MIT)
+[MIT](https://github.com/kubb-labs/kubb/blob/main/LICENSE)
 
 <!-- Badges -->
 

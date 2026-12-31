@@ -196,7 +196,7 @@ export const pluginExample = defineExtension({
 
 `memo.get`, `memo.set`, and `memo.has` access the cache directly.
 
-[Context](/docs/6.x/reference/kit/context#where-code-runs) lists what the other hooks get.
+[Context](/docs/6.x/reference/kit/context#where-code-runs) lists what the other plugin code gets.
 
 ## Shared option types {#shared-option-types}
 

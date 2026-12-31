@@ -28,11 +28,11 @@ Defines the node tree, visitor pattern, factory functions, and type guards used 
 
 ## Imports
 
-| Path                            | Contents                                                                                                          |
-| ------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `@kubb/ast`                     | Runtime: node definitions, guards, visitor, macro engine, constants                                               |
-| `ast.factory` (via `@kubb/ast`) | Node constructors (`createSchema`, `createFile`, and friends), the `ts.factory` analogue                          |
-| `kubb/kit`                      | Re-exports the `ast` and `factory` namespaces, the way most Kubb code reaches the AST without a direct dependency |
+| Path                            | Contents                                                                                           |
+| ------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `@kubb/ast`                     | Runtime: node definitions, guards, visitor, macro engine, constants                                |
+| `ast.factory` (via `@kubb/ast`) | Node constructors (`createSchema`, `createFile`, and friends), the `ts.factory` analogue           |
+| `kubb/kit`                      | Re-exports the `ast` namespace, the way most Kubb code reaches the AST without a direct dependency |
 
 `@kubb/ast` is an internal library. Inside the Kubb ecosystem the whole surface travels on the `ast` namespace from `kubb/kit`, so plugins and templates reach it there instead of depending on this package directly. The examples below import from `@kubb/ast` for clarity; through `kubb/kit` the same calls read as `ast.node.transform`, `ast.factory.createSchema`, and so on.
 
@@ -162,7 +162,7 @@ Kubb is an open source project, and its development is funded entirely by sponso
 
 ## License
 
-[MIT](https://github.com/kubb-labs/kubb/blob/main/licenses/LICENSE-MIT)
+[MIT](https://github.com/kubb-labs/kubb/blob/main/LICENSE)
 
 <!-- Badges -->
 
