@@ -136,6 +136,18 @@ async function isStale(lock: string): Promise<boolean> {
 }
 
 /**
+ * Marks the lock as fresh. A lock that is gone stays gone: its owner finds out at the next ownership check.
+ */
+async function touch(lock: string): Promise<void> {
+  const now = new Date()
+  try {
+    await utimes(lock, now, now)
+  } catch {
+    // Nothing to renew.
+  }
+}
+
+/**
  * Takes the lock and resolves `true`, or resolves `false` while another process holds it. A lock
  * older than {@link LOCK_STALE_MS} was left by a process that died, and is cleared for the next try.
  */
@@ -418,10 +430,7 @@ export class CredentialStore {
       }
     }
     // A keychain prompt can keep the owner waiting past LOCK_STALE_MS, so it keeps the lock fresh.
-    const renew = setInterval(() => {
-      const now = new Date()
-      void utimes(lock, now, now).catch(() => undefined)
-    }, LOCK_STALE_MS / 2)
+    const renew = setInterval(() => void touch(lock), LOCK_STALE_MS / 2)
     renew.unref()
     try {
       return await run(async () => {
