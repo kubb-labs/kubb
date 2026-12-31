@@ -4,7 +4,7 @@ import net from 'node:net'
 import path from 'node:path'
 import { defined, getErrorMessage, isPublicAddress, isRealPathInside, read, writeRaw } from '@internals/utils'
 import { getInputKind, type InputKind } from '@kubb/core'
-import { editConfig } from '@internals/shared'
+import { editConfig } from '@kubb/core/internal'
 import { readInstalledExtensions } from './installed-extensions.ts'
 import { isFileInput, MANAGED_INPUT_KINDS } from './managed-input.ts'
 import {

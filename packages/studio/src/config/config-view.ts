@@ -1,6 +1,6 @@
 import { getErrorMessage } from '@internals/utils'
 import { type Config, getInputKind, resolveMeta } from '@kubb/core'
-import { pickOutput, readConfig } from '@internals/shared'
+import { pickOutput, readConfig } from '@kubb/core/internal'
 import type { ConfigEntryView, ConfigFileView, InstalledExtensions } from '../protocol.ts'
 import { toJSONOptions, toStudioName } from './resolve-config.ts'
 

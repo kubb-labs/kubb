@@ -1,5 +1,5 @@
 import { stripVTControlCharacters } from 'node:util'
-import { isInteractiveRun, isRichOutput } from '@internals/shared/cli'
+import { isInteractiveRun, isRichOutput } from '@kubb/core/internal/terminal'
 import { getIntro } from './banner.ts'
 
 function bannerIntro(version: string, command: string): string {

@@ -10,7 +10,7 @@ import { IncompatibleRunnerError, InvalidRunnerTokenError } from '../runner/runn
 import { SOCKET_PATH, RunnerCloseCode, type RunnerConnectInfo } from '../protocol.ts'
 import { type RunnerConnection, RunnerEvents } from '../runner/runner-events.ts'
 import { createWebSocketRpc, type OpenRpc, type Session } from '../runner/rpc.ts'
-import { defaultStudioUrl, secureUrl } from '@internals/shared'
+import { defaultStudioUrl, secureUrl } from '@kubb/core/internal'
 import { Runner } from './runner.ts'
 import { type ConnectRunnerOptions, NO_PERMISSIONS, type ResolvedConnectRunnerOptions, type ServeRunnerOptions } from './runner-options.ts'
 

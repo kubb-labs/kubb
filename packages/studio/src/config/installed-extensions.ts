@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import path from 'node:path'
 import { readInstalledPackages } from '@kubb/core'
-import { BUNDLED_PACKAGES, exitCode, readImports } from '@internals/shared'
+import { BUNDLED_PACKAGES, exitCode, readImports } from '@kubb/core/internal'
 import { isRecord } from '@internals/utils'
 import {
   RunnerMessage,

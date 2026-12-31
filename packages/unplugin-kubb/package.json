@@ -113,12 +113,10 @@
     "@kubb/adapter-oas": "workspace:*",
     "@kubb/ast": "workspace:*",
     "@kubb/core": "workspace:*",
-    "jiti": "^2.7.0",
     "webpack-virtual-modules": "^0.6.2"
   },
   "devDependencies": {
     "@farmfe/core": "^2.0.2",
-    "@internals/shared": "workspace:*",
     "@kubb/kit": "workspace:*",
     "@nuxt/kit": "^4.7.1",
     "@nuxt/schema": "^4.7.1",

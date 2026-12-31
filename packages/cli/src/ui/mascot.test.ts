@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import * as terminal from '@internals/shared/cli'
+import * as terminal from '@kubb/core/internal/terminal'
 import { getBanner } from './mascot.ts'
 
 /** Gives the test worker's stdout the terminal members the banner reads, and puts the old ones back on dispose. */

@@ -1,7 +1,7 @@
 import process from 'node:process'
 import { setTimeout as delay } from 'node:timers/promises'
 import { styleText } from 'node:util'
-import { isAgent } from '@internals/shared/cli'
+import { isAgent } from '@kubb/core/internal/terminal'
 import { isOutdated } from '../registry/registry.ts'
 import { getLatestVersion } from './update-check.ts'
 

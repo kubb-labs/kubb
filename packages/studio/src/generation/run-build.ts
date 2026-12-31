@@ -1,6 +1,6 @@
 import path from 'node:path'
 import { stripVTControlCharacters } from 'node:util'
-import { type BuildUploadMetadata, publicApiUrl, type PublishedBuild } from '@internals/shared'
+import { type BuildUploadMetadata, publicApiUrl, type PublishedBuild } from '@kubb/core/internal'
 import { post } from '@internals/utils'
 import { type Config, Diagnostics, type GitInputOptions, type Run } from '@kubb/core'
 import { withoutExec } from './kept-generations.ts'

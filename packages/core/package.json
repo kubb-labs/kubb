@@ -48,6 +48,14 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./internal": {
+      "types": "./dist/internal.d.ts",
+      "default": "./dist/internal.js"
+    },
+    "./internal/terminal": {
+      "types": "./dist/internal/terminal.d.ts",
+      "default": "./dist/internal/terminal.js"
+    },
     "./parser": {
       "types": "./dist/parser.d.ts",
       "default": "./dist/parser.js"
@@ -65,10 +73,13 @@
     "typecheck": "tsc"
   },
   "dependencies": {
-    "@kubb/ast": "workspace:*"
+    "@kubb/ast": "workspace:*",
+    "jiti": "^2.7.0"
   },
   "devDependencies": {
+    "@clack/prompts": "^1.9.1",
     "@internals/utils": "workspace:*",
+    "gunshi": "^0.37.3",
     "tinyexec": "catalog:",
     "verkit": "^0.5.0",
     "yuku": "0.31.0",

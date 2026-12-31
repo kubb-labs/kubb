@@ -65,14 +65,12 @@
     "typecheck": "tsc"
   },
   "dependencies": {
-    "@kubb/core": "workspace:*",
-    "jiti": "^2.7.0"
+    "@kubb/core": "workspace:*"
   },
   "devDependencies": {
     "@clack/core": "^1.6.1",
     "@clack/prompts": "^1.9.1",
     "@gunshi/plugin-dryrun": "^0.37.3",
-    "@internals/shared": "workspace:*",
     "@internals/utils": "workspace:*",
     "@kubb/adapter-oas": "workspace:*",
     "@kubb/studio": "workspace:*",

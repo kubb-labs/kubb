@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { readTelemetrySettings, writeTelemetrySettings } from '@internals/shared/cli'
+import { readTelemetrySettings, writeTelemetrySettings } from '@kubb/core/internal/terminal'
 import { getAgentProfile } from 'gunshi/agent'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { run } from './index.ts'

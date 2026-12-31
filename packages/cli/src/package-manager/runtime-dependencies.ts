@@ -1,5 +1,5 @@
 import process from 'node:process'
-import { exitCode, logWarn } from '@internals/shared/cli'
+import { exitCode, logWarn } from '@kubb/core/internal/terminal'
 import { getErrorMessage } from '@internals/utils'
 import type { ExtensionManifest } from '@kubb/core'
 import { isRangeSubset, isValid, normalizeRange, rangesIntersect, satisfies } from 'verkit'

@@ -1,5 +1,5 @@
 import { define } from 'gunshi'
-import { configArg, logLevelArg } from '@internals/shared/cli'
+import { configArg, logLevelArg } from '@kubb/core/internal/terminal'
 
 /**
  * Resolves the effective log level, letting the `--verbose` and `--silent` flags win over `--log-level`.

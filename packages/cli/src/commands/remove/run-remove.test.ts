@@ -7,7 +7,7 @@ import { createProject, registryEntry, registryIndex, stubFetch, stubStdinTTY } 
 import { PackageManager } from '../../package-manager/package-manager.ts'
 import { groupedPicker } from '../../ui/grouped-picker.ts'
 import { run } from './run-remove.ts'
-import { extensionKinds } from '@internals/shared'
+import { extensionKinds } from '@kubb/core/internal'
 
 vi.mock('../../package-manager/package-manager.ts', async (importOriginal) => {
   const original = await importOriginal<typeof import('../../package-manager/package-manager.ts')>()

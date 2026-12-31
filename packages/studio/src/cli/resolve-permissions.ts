@@ -1,6 +1,6 @@
 import * as prompts from '@clack/prompts'
-import { KUBB_CONFIG_FILENAME } from '@internals/shared'
-import { canUseTTY } from '@internals/shared/cli'
+import { KUBB_CONFIG_FILENAME } from '@kubb/core/internal'
+import { canUseTTY } from '@kubb/core/internal/terminal'
 import { isCIEnvironment, keysOf, recordOf } from '@internals/utils'
 import { RunnerPermission } from '../protocol.ts'
 import { type Credentials, CredentialStore, getProjectRoot } from './credentials.ts'

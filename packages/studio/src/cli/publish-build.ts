@@ -10,8 +10,8 @@ import {
   getConfigFolder,
   logLevel as logLevelMap,
   type PublishedBuild,
-} from '@internals/shared'
-import { createPlainWriter, installSummary } from '@internals/shared/cli'
+} from '@kubb/core/internal'
+import { createPlainWriter, installSummary } from '@kubb/core/internal/terminal'
 import { formatMs, isRecord, pluralize, read, toError } from '@internals/utils'
 import { createRun, type Diagnostic, Diagnostics, eventName, getEventSource } from '@kubb/core'
 import { version as kubbVersion } from '../../package.json'
