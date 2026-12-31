@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { packageHeadingPattern, versionHeadingPattern } from './format.mjs'
+import { packageHeadingPattern, versionHeadingPattern } from './format.js'
 
 describe('versionHeadingPattern', () => {
   it('matches the exact version heading', () => {

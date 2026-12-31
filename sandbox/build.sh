@@ -71,7 +71,7 @@ fetch "$alpine_repo/libgcc-$libgcc.apk" "$stage/downloads/libgcc.apk"
 tar -xzf "$stage/downloads/libgcc.apk" -C "$stage/root/lib" --strip-components=2 --warning=no-unknown-keyword usr/lib
 
 echo "The project with Kubb $KUBB_VERSION"
-cp "$here/project/package.json" "$here/project/kubb.config.mjs" "$here/project/registry.mjs" "$here/project/runner.mjs" "$here/../docker/runner/data/openapi.yaml" "$stage/root/project/"
+cp "$here/project/package.json" "$here/project/kubb.config.js" "$here/project/registry.js" "$here/project/runner.js" "$here/../docker/runner/data/openapi.yaml" "$stage/root/project/"
 # The flags pick the arm64 musl build of every native package, whatever machine this runs on.
 npm install --prefix "$stage/root/project" --save-exact --omit=dev --os=linux --cpu=arm64 --libc=musl --no-audit --no-fund --ignore-scripts \
   "kubb@$KUBB_VERSION" "@kubb/studio@$KUBB_VERSION"
@@ -89,7 +89,7 @@ expected="$(node -p "require(process.argv[1]).distros.find((distro) => distro.na
 [ "$(sha256_of "$out/alpine.erofs")" = "$expected" ] || { echo "Checksum mismatch for alpine.erofs" >&2; exit 1; }
 
 echo "kubb.snap.gz"
-node "$here/snapshot.mjs" "$out" "$stage/root/project"
+node "$here/snapshot.js" "$out" "$stage/root/project"
 
 # The page downloads the snapshot whole before it can start, so its size is the start time on a slow connection.
 snapshot_limit=$((35 * 1000 * 1000))
@@ -97,7 +97,7 @@ snapshot_size="$(stat -c %s "$out/kubb.snap.gz")"
 [ "$snapshot_size" -le "$snapshot_limit" ] || { echo "kubb.snap.gz is $snapshot_size bytes, over the limit of $snapshot_limit" >&2; exit 1; }
 
 echo "Check: add an extension and generate"
-node "$here/verify.mjs" "$out" "$stage/root/project"
+node "$here/verify.js" "$out" "$stage/root/project"
 
 # What the build holds: the versions on its disks, for whoever checks a folder.
 node -e "const [kubb, unkernel, node, version, sha256] = process.argv.slice(1); process.stdout.write(JSON.stringify({ kubb, unkernel, node, libgcc: { version, sha256 } }, null, 2) + '\n')" \

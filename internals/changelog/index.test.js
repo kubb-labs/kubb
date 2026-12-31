@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildBlock } from './index.mjs'
+import { buildBlock } from './index.js'
 
 describe('buildBlock', () => {
   it('puts the links behind the headline of an entry that ends with a code block', () => {
