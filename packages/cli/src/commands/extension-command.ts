@@ -37,11 +37,12 @@ export type StepOptions = { entry: RegistryEntry; plannedSource: string | undefi
  * no ids when the run cannot show a picker.
  */
 export function toRegistryIds({ command, ids, yes }: { command: string; ids: Array<string>; yes: boolean }): Array<string> {
+  // No picker without a person to pick from it.
   if (!ids.length && !isInteractiveRun({ yes })) {
     throw new Diagnostics.Error({
       code: Diagnostics.code.invalidArgument,
       severity: 'error',
-      message: 'Pass registry ids, such as plugin-zod, when using --yes or outside a terminal.',
+      message: 'Pass registry ids, such as plugin-zod, when using --yes, outside a terminal, or as an AI coding agent.',
       help: `Run \`kubb ${command} plugin-zod --yes\`, or run \`kubb ${command}\` in a terminal to pick from a list.`,
     })
   }

@@ -13,7 +13,7 @@ describe('loadStudio', () => {
   })
 
   it('resolves the command and the flag routing of @kubb/studio', async () => {
-    await expect(loadStudio()).resolves.toMatchObject({ command: { name: 'studio' }, routeStudioFlags: expect.any(Function) })
+    await expect(loadStudio()).resolves.toMatchObject({ command: { name: 'studio' } })
   })
 
   it('prints how to install @kubb/studio when it is missing', async () => {

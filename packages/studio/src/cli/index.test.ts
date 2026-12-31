@@ -4,7 +4,7 @@ import { command as pairCommand } from './commands/pair.ts'
 import { command as startCommand } from './commands/start.ts'
 import { command as pushCommand } from './commands/push.ts'
 import { command as buildCommand } from './commands/build.ts'
-import { command, routeStudioFlags } from './index.ts'
+import { command } from './index.ts'
 import { toRunnerPermissions } from './args.ts'
 
 const runStudio = vi.hoisted(() => vi.fn((_values: unknown, action: (options: unknown) => Promise<unknown>) => action({})))
@@ -30,19 +30,6 @@ vi.mock('./credentials.ts', () => ({
     clear = clear
   },
 }))
-
-describe('routeStudioFlags', () => {
-  it('routes flags without a subcommand to studio run', () => {
-    expect(routeStudioFlags(['studio', '--url', 'http://localhost:3000'])).toStrictEqual(['studio', 'run', '--url', 'http://localhost:3000'])
-  })
-
-  it.each([[['studio', 'pair', '--url', 'http://localhost:3000']], [['studio', '--help']], [['generate', '--config', 'kubb.config.ts']]])(
-    'leaves %j unchanged',
-    (args) => {
-      expect(routeStudioFlags(args)).toStrictEqual(args)
-    },
-  )
-})
 
 describe('studio start flags', () => {
   const parse = (args: Array<string>) => resolveArgs(startCommand.args!, parseArgs(args), { toKebab: true }).values

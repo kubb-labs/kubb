@@ -83,7 +83,7 @@ Without ids, `kubb add` lists the registry extensions the project has not instal
 
 - `(community)` marks an extension from outside `kubb-labs`.
 - The list leaves out extensions that ship with `kubb`, and those that do not support your Kubb or Node.js version.
-- The list needs a terminal. Without ids, `--yes` or a run outside a terminal, such as in CI, exits with code `2`.
+- The list needs a person at a terminal. Without ids, `--yes`, a run outside a terminal, such as in CI, or a run by an AI coding agent exits with code `2`.
 
 ## Required plugins {#add-required-plugins}
 

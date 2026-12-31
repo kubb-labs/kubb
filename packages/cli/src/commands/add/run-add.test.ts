@@ -2,6 +2,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { stripVTControlCharacters } from 'node:util'
+import { getAgentProfile } from 'gunshi/agent'
 import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
 import * as clack from '@clack/prompts'
 import { registryEntry, registryIndex, stubFetch, stubStdinTTY } from '../../registry/testing.ts'
@@ -14,6 +15,8 @@ vi.mock('../../package-manager/package-manager.ts', async (importOriginal) => {
   const original = await importOriginal<typeof import('../../package-manager/package-manager.ts')>()
   return { ...original, createPackageManager: async ({ cwd }: { cwd?: string | undefined } = {}) => new original.PackageManager({ name: 'pnpm', cwd }) }
 })
+// The tests run as a person, also when an AI coding agent runs the suite.
+vi.mock('gunshi/agent', () => ({ getAgentProfile: vi.fn(() => ({ isAgent: false })) }))
 vi.mock('../../ui/grouped-picker.ts', () => ({ groupedPicker: vi.fn(async () => ['acme/plugin-x']) }))
 vi.mock('@clack/prompts', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@clack/prompts')>()),
@@ -44,6 +47,7 @@ beforeEach(async () => {
 afterEach(async () => {
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
+  vi.mocked(getAgentProfile).mockReturnValue({ isAgent: false })
   vi.mocked(clack.select).mockClear()
   vi.mocked(clack.confirm).mockClear()
   vi.mocked(groupedPicker).mockClear()
@@ -175,6 +179,18 @@ describe('kubb add', () => {
     expect(['lorem/plugin-w', 'plugin w', 'w files', 'plugin-zod'].map((search) => prompt.filter(search, option))).toStrictEqual([true, true, true, false])
     expect(fetch).toHaveBeenCalledTimes(1)
     expect(await readFile(path.join(cwd, 'kubb.config.ts'), 'utf8')).toContain('plugins: [pluginX()]')
+  })
+
+  it('asks an AI coding agent for ids instead of opening the list, even in a terminal', async () => {
+    using _stdin = stubStdinTTY(true)
+    vi.mocked(getAgentProfile).mockReturnValue({ isAgent: true, name: 'claude' })
+    stubFetch({ body: registryIndex([pluginX]) })
+
+    await run({ ids: [], yes: false, install: false })
+
+    expect(groupedPicker).not.toHaveBeenCalled()
+    expect(output.join('\n')).toContain('Pass registry ids, such as plugin-zod')
+    expect(process.exitCode).toBe(2)
   })
 
   it('ends with Add canceled when nothing is picked', async () => {
@@ -403,7 +419,7 @@ describe('kubb add', () => {
       label: 'no id outside a terminal',
       ids: [],
       yes: false,
-      message: 'Pass registry ids, such as plugin-zod, when using --yes or outside a terminal.',
+      message: 'Pass registry ids, such as plugin-zod, when using --yes, outside a terminal, or as an AI coding agent.',
       code: 2,
     },
     { label: 'an id that is not owner/slug', ids: ['../etc/passwd'], yes: true, message: 'is not a registry id', code: 2 },

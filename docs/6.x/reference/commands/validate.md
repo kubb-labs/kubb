@@ -36,12 +36,14 @@ A relative path resolves from the config's [`root`](/docs/6.x/reference/configur
 | Flag                    | Default | What it does                                                                                       |
 | ----------------------- | ------- | -------------------------------------------------------------------------------------------------- |
 | `--config`, `-c <path>` |         | Kubb config. Without it, Kubb [searches for one](/docs/6.x/reference/configuration#config-loading) |
+| `--json`                | `false` | Prints the [result as JSON](#json-output)                                                          |
 
 ## Examples
 
 ```shell [Terminal]
 kubb validate ./petStore.yaml
 kubb validate ./schema.graphql --config ./kubb.config.ts
+kubb validate ./petStore.yaml --json
 ```
 
 ## Which adapter runs
@@ -63,6 +65,42 @@ In CI, in a pipe, or for an AI coding agent, Kubb prints [plain output](/docs/6.
 
 - A `✓ kubb validate` or `✗ kubb validate failed` line.
 - Per problem, the rows `at:`, `why:`, `fix:`, and `docs:`.
+
+### JSON output {#json-output}
+
+`--json` prints one `validation` object on stdout, and no other output:
+
+```json [kubb validate ./petStore.yaml --json]
+{
+  "validation": {
+    "status": "failed",
+    "input": "./petStore.yaml",
+    "adapters": ["oas"],
+    "diagnostics": [
+      {
+        "code": "KUBB_INVALID_SPEC",
+        "severity": "error",
+        "message": "OpenAPI schema validation failed.\n\n/info must have required property 'title'",
+        "location": { "kind": "document", "pointer": "#/info" },
+        "help": "Fix each problem listed in the spec, then validate again.",
+        "docsUrl": "https://kubb.dev/docs/6.x/reference/diagnostics#kubb-invalid-spec",
+        "position": { "file": "petStore.yaml", "line": 2, "column": 1 }
+      }
+    ],
+    "next": "fix the spec, then run `kubb validate` again"
+  }
+}
+```
+
+| Field         | What it holds                                                                                     |
+| ------------- | ------------------------------------------------------------------------------------------------- |
+| `status`      | `success` or `failed`. The exit code is `1` for `failed`                                          |
+| `input`       | The spec as passed, without the credentials of a URL                                              |
+| `adapters`    | The names of the adapters that read the spec                                                      |
+| `diagnostics` | Each problem, and the warning for a config that did not load. `position` is its place in the spec |
+| `next`        | What to fix first. Only on a failed result                                                        |
+
+A missing argument or an unknown flag prints an [error](/docs/6.x/reference/commands#json-errors) on stderr.
 
 ## Exit codes
 

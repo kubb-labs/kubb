@@ -16,7 +16,7 @@ navigation:
 `kubb telemetry` shows whether this machine sends [telemetry](/docs/6.x/reference/telemetry), and turns it on or off.
 
 ```shell [Usage]
-kubb telemetry [action]
+kubb telemetry [action] [options]
 ```
 
 ## Actions
@@ -34,7 +34,22 @@ Without an action, `kubb telemetry` runs `status`.
 ```shell [Terminal]
 kubb telemetry status
 kubb telemetry disable
+kubb telemetry status --json
 ```
+
+## JSON output {#json-output}
+
+`--json` prints the setting after the action, as one `telemetry` object:
+
+```json [kubb telemetry status --json]
+{ "telemetry": { "enabled": true, "disabledByEnv": false, "debug": false } }
+```
+
+| Field           | What it holds                                                            |
+| --------------- | ------------------------------------------------------------------------ |
+| `enabled`       | The stored setting                                                       |
+| `disabledByEnv` | Whether `DO_NOT_TRACK` or `KUBB_DISABLE_TELEMETRY` turns telemetry off   |
+| `debug`         | Whether `KUBB_TELEMETRY_DEBUG` prints the payload in place of sending it |
 
 ## Where the setting is stored
 

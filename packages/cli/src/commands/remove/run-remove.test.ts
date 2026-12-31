@@ -13,6 +13,8 @@ vi.mock('../../package-manager/package-manager.ts', async (importOriginal) => {
   const original = await importOriginal<typeof import('../../package-manager/package-manager.ts')>()
   return { ...original, createPackageManager: async ({ cwd }: { cwd?: string | undefined } = {}) => new original.PackageManager({ name: 'pnpm', cwd }) }
 })
+// The tests run as a person, also when an AI coding agent runs the suite.
+vi.mock('gunshi/agent', () => ({ getAgentProfile: vi.fn(() => ({ isAgent: false })) }))
 vi.mock('../../ui/grouped-picker.ts', () => ({ groupedPicker: vi.fn(async () => []) }))
 vi.mock('@clack/prompts', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@clack/prompts')>()),

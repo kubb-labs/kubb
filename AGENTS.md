@@ -29,6 +29,14 @@ Lint checks these only in part, or not at all:
 - Shared code has at least two users.
 - Tests sit next to the code they test.
 
+## CLI commands
+
+The `kubb` commands are built with [Gunshi](https://gunshi.dev). Before writing Gunshi code, read `packages/cli/node_modules/gunshi/AGENTS.md` completely. It matches the installed version.
+
+- A command that prints a result spreads `jsonArgs` into its `args` and returns an object keyed by a noun, such as `{ validation }`. Its runner prints nothing when `json` is set. A failed check is a result with `status: 'failed'` and an exit code, not a thrown error.
+- A wrong value is an argument error: check it in `args`, with an `enum` or a `parse` function. A failure the command expects is a `CommandError` with a snake_case `code`.
+- `kubb studio build` and `kubb studio push` keep a `json` flag of their own, since pipelines read their output.
+
 ## Vocabulary
 
 One word per concept, in code, comments, docs, and changesets. The table is the rule for new names. Older names that break it stay until a PR renames them, so do not copy them.
@@ -41,7 +49,7 @@ One word per concept, in code, comments, docs, and changesets. The table is the 
 | plugin        | An extension with `kind: 'plugin'`. It generates files, and its package is named `plugin-*`                                                                                                                                                                                                     | An adapter                                                            |
 | adapter       | An extension with `kind: 'adapter'`. It turns an input into the AST, and its package is named `adapter-*`                                                                                                                                                                                       | A plugin                                                              |
 | resolver      | The one concept for names and paths: the `Resolver` class and the ready-made resolvers, such as `resolverCasedFile`. Both belong in a `resolver/` folder                                                                                                                                        | A second word or folder for the ready-made ones, such as `resolvers/` |
-| testing       | Helper code for tests, in a `testing.ts` file, such as `projectConfig` in `packages/build/src/testing.ts`. `@kubb/core/testing` and `@kubb/core/internal/testing` are paths in `tsconfig.json` for this repo's tests, and are not published                                                       | Spec files. Other spellings: `__mocks__`, `__tests__`, `fixtures`.    |
+| testing       | Helper code for tests, in a `testing.ts` file, such as `projectConfig` in `packages/build/src/testing.ts`. `@kubb/core/testing` and `@kubb/core/internal/testing` are paths in `tsconfig.json` for this repo's tests, and are not published                                                     | Spec files. Other spellings: `__mocks__`, `__tests__`, `fixtures`.    |
 | mocks         | As a folder name: spec files a test reads, in a `mocks/` folder, such as `packages/adapter-oas/mocks/openapi.yaml`                                                                                                                                                                              | Helper code. A new helper goes in `testing.ts`, not `mocks.ts`        |
 | `Kubb` prefix | Nothing new inside `@kubb/*`. The package name already says Kubb, so a new type, function, or file has no prefix: `RunListener`, `GenerateResult`, `create-run.ts`. Exceptions that stay: `Kubb`, `createKubb`, `KubbOptions`, `KubbReactNode`, `KubbReactElement`, and the `kubb:` event names | New names such as `KubbRunListener` or `kubbRun.ts`                   |
 

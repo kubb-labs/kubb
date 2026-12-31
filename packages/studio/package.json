@@ -88,7 +88,7 @@
     "@kubb/kit": "workspace:*",
     "@napi-rs/keyring": "^2.1.3",
     "capnweb": "^0.13.1",
-    "gunshi": "^0.37.3",
+    "gunshi": "^1.0.0-rc.14",
     "tinyexec": "catalog:",
     "tsdown": "catalog:"
   },

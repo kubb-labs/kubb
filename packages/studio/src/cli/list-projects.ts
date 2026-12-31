@@ -2,8 +2,8 @@ import { hash } from 'node:crypto'
 import { readdir } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import path from 'node:path'
-import process from 'node:process'
-import { exitCodeOf, logError, logOutro, logTable, resolveKubbDir } from '@kubb/core/internal/terminal'
+import { CommandError } from 'gunshi'
+import { exitCodeOf, logOutro, logTable, resolveKubbDir } from '@kubb/core/internal/terminal'
 import { getErrorMessage, isPathInside } from '@internals/utils'
 import { getWorkerStatus, type WorkerStatus } from './background.ts'
 import { readCredentialFile } from './credentials.ts'
@@ -75,18 +75,19 @@ export function formatStudioRows(rows: ReadonlyArray<StudioProjectRow>, now = Da
   ])
 }
 
-/** Prints the paired projects as a table. */
-export async function run(): Promise<void> {
-  try {
-    const rows = await listStudioProjects()
-    if (!rows.length) {
-      logOutro('No projects are paired with Kubb Studio. Run `kubb studio start` in a project to pair it.')
-      return
-    }
-
-    logTable({ header: ['PROJECT', 'RUNNER', 'ORG', 'STUDIO', 'WORKER', 'PID', 'UPTIME'], rows: formatStudioRows(rows) })
-  } catch (error) {
-    logError(getErrorMessage(error))
-    process.exitCode = exitCodeOf(error)
+/** Prints the paired projects as a table, unless `json`, and returns them for a caller that prints them itself, as `--json` does. */
+export async function run({ json = false }: { json?: boolean | undefined } = {}): Promise<Array<StudioProjectRow>> {
+  const rows = await listStudioProjects().catch((error: unknown) => {
+    // An expected failure, such as a credential folder that cannot be read: its message, without a stack trace.
+    throw new CommandError(getErrorMessage(error), { code: 'list_failed', exitCode: exitCodeOf(error) })
+  })
+  if (json) return rows
+  if (!rows.length) {
+    logOutro('No projects are paired with Kubb Studio. Run `kubb studio start` in a project to pair it.')
+    return rows
   }
+
+  logTable({ header: ['PROJECT', 'RUNNER', 'ORG', 'STUDIO', 'WORKER', 'PID', 'UPTIME'], rows: formatStudioRows(rows) })
+
+  return rows
 }

@@ -71,11 +71,11 @@
   "devDependencies": {
     "@clack/core": "^1.6.1",
     "@clack/prompts": "^1.9.1",
-    "@gunshi/plugin-dryrun": "^0.37.3",
+    "@gunshi/plugin-dryrun": "^1.0.0-rc.14",
     "@internals/utils": "workspace:*",
     "@kubb/adapter-oas": "workspace:*",
     "@kubb/studio": "workspace:*",
-    "gunshi": "^0.37.3",
+    "gunshi": "^1.0.0-rc.14",
     "package-manager-detector": "^1.10.0",
     "tinyexec": "catalog:",
     "verkit": "^0.5.0"

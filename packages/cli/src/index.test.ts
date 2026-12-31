@@ -41,7 +41,8 @@ describe('run', () => {
     await expect(run(['--nope'])).resolves.toBeUndefined()
 
     expect(process.exitCode).toBe(2)
-    expect(stderr.join('\n')).toContain('Run the command with --help to see its arguments.')
+    expect(stderr.join('\n')).toContain('Unknown option: --nope')
+    expect(stderr.join('\n')).toContain('kubb --help')
     expect(stderr.join('\n')).not.toContain('AggregateError')
   })
 
@@ -49,7 +50,7 @@ describe('run', () => {
     await run(['generate', '--check'])
 
     expect(process.exitCode).toBe(2)
-    expect(stderr.join('\n')).toContain('Run the command with --help to see its arguments.')
+    expect(stderr.join('\n')).toContain('kubb generate --help')
   })
 
   it('ends a missing positional argument with exit code 2', async () => {
@@ -101,6 +102,47 @@ describe('run', () => {
 
     expect(process.exitCode).toBe(2)
     expect(readTelemetrySettings()).toStrictEqual({})
+  })
+
+  it('prints the telemetry state as one JSON document with --json', async () => {
+    writeTelemetrySettings({ enabled: false })
+    using stdout = vi.spyOn(process.stdout, 'write').mockImplementation(() => true)
+    using log = vi.spyOn(console, 'log').mockImplementation(() => {})
+
+    await run(['telemetry', 'status', '--json'])
+
+    const printed = [...stdout.mock.calls.map(([chunk]) => String(chunk)), ...log.mock.calls.flat().map(String)].join('')
+    expect(JSON.parse(printed)).toStrictEqual({ telemetry: { enabled: false, disabledByEnv: false, debug: false } })
+  })
+
+  it('reports an argument error as one line of JSON on stderr with --json', async () => {
+    using write = vi.spyOn(process.stderr, 'write').mockImplementation(() => true)
+
+    await run(['validate', '--json'])
+
+    const printed = [...write.mock.calls.map(([chunk]) => String(chunk)), ...stderr].join('')
+    expect(process.exitCode).toBe(2)
+    expect(JSON.parse(printed)).toMatchObject({
+      status: 'action_required',
+      reason: 'required_positional',
+      next: [{ command: 'kubb validate --help' }],
+    })
+  })
+
+  it('refuses --json on a command that does not print JSON', async () => {
+    using write = vi.spyOn(process.stderr, 'write').mockImplementation(() => true)
+
+    await run(['add', '--json'])
+
+    const printed = [...write.mock.calls.map(([chunk]) => String(chunk)), ...stderr].join('')
+    expect(process.exitCode).toBe(2)
+    expect(JSON.parse(printed)).toMatchObject({ status: 'action_required', reason: 'json_not_supported' })
+  })
+
+  it('refuses --json with --watch on generate', async () => {
+    await run(['generate', '--watch', '--json'])
+
+    expect(process.exitCode).toBe(2)
   })
 
   it('leaves the telemetry notice out when an AI coding agent runs it', async () => {

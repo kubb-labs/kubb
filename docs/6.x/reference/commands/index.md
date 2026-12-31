@@ -36,6 +36,45 @@ kubb <command> [options]
 | `--help`    | `-h`  | Prints help. `kubb --help` lists every command |
 | `--version` | `-v`  | Prints the CLI version                         |
 
+## JSON output {#json-output}
+
+`--json` prints the result of a command as one JSON document on stdout, for a script or an AI coding agent.
+
+| Command                                                                | What `--json` prints                              |
+| ---------------------------------------------------------------------- | ------------------------------------------------- |
+| [`kubb generate`](/docs/6.x/reference/commands/generate#json-output)   | `generation`: the status, files, and diagnostics  |
+| [`kubb validate`](/docs/6.x/reference/commands/validate#json-output)   | `validation`: the status, adapters, and problems  |
+| [`kubb telemetry`](/docs/6.x/reference/commands/telemetry#json-output) | `telemetry`: the setting and what overrides it    |
+| [`kubb studio list`](/docs/6.x/reference/commands/studio)              | `projects`: the paired projects and their workers |
+| Any command with `--help`                                              | `help`: the command, its arguments, and its flags |
+| `kubb --version`                                                       | `version`                                         |
+
+`kubb studio build` and `kubb studio push` print [their own JSON](/docs/6.x/reference/commands/studio#build-output).
+
+### Errors {#json-errors}
+
+With `--json`, a command that cannot run prints one line of JSON on stderr, and nothing on stdout:
+
+```json [stderr]
+{
+  "status": "action_required",
+  "reason": "required_positional",
+  "message": "Positional argument 'input' is required",
+  "next": [{ "command": "kubb validate --help", "argv": ["kubb", "validate", "--help"], "when": "See the arguments of the command" }],
+  "data": { "issues": [{ "field": "input", "reason": "required_positional", "message": "Positional argument 'input' is required" }] }
+}
+```
+
+| Field     | What it holds                                                                                     |
+| --------- | ------------------------------------------------------------------------------------------------- |
+| `status`  | `action_required` when the input can be fixed, `error` when the command failed while it ran       |
+| `reason`  | Why, in snake_case, such as `unknown_option`. `json_not_supported` for a command not listed above |
+| `message` | The text a run without `--json` prints                                                            |
+| `next`    | The command that shows the arguments. Only with `action_required`                                 |
+| `data`    | `issues`: each wrong argument, with its `field`                                                   |
+
+A spec that fails validation, or a config that fails to generate, is a result, not an error. It is on stdout with `"status": "failed"`, and the exit code is `1`.
+
 ## Extension commands {#extension-commands}
 
 `add`, `update`, and `remove` share these rules.

@@ -39,6 +39,7 @@ Path, URL, or git input (`git+<repo>#<ref>:<path>`) of a Swagger or OpenAPI docu
 | --------------------------- | ------- | ------------------------------------------------------------------------------------------------------------ |
 | `--config`, `-c <path>`     |         | Config file, such as `./kubb.staging.ts`                                                                     |
 | `--dry-run`                 | `false` | Generates without writing files, like [`output.write: false`](/docs/6.x/reference/configuration#outputwrite) |
+| `--json`                    | `false` | Prints the [result as JSON](#json-output). Not with `--watch`                                                |
 | `--log-level`, `-l <level>` | `info`  | `silent`, `info`, or `verbose`, which shows plugin timings                                                   |
 | `--silent`, `-s`            | `false` | Short for `--log-level silent`                                                                               |
 | `--verbose`                 | `false` | Short for `--log-level verbose`                                                                              |
@@ -102,6 +103,39 @@ A successful run prints:
 4. Warnings, and failed formatter or linter output.
 
 Every config gets its own block, with a `config:` line when it has a `name`. A block lists at most 50 changed files and 20 problems, errors first.
+
+### JSON output {#json-output}
+
+`--json` prints one `generation` object on stdout, and no other output:
+
+```json [kubb generate --json]
+{
+  "generation": {
+    "status": "failed",
+    "files": 0,
+    "dryRun": false,
+    "diagnostics": [
+      {
+        "code": "KUBB_REF_NOT_FOUND",
+        "severity": "error",
+        "message": "Could not find a definition for #/components/schemas/Pet.",
+        "location": { "kind": "schema", "pointer": "#/components/schemas/Pet" },
+        "help": "Add the schema under `components.schemas`, or fix the `$ref`. Run `kubb validate` to check the spec.",
+        "docsUrl": "https://kubb.dev/docs/6.x/reference/diagnostics#kubb-ref-not-found"
+      }
+    ]
+  }
+}
+```
+
+| Field         | What it holds                                                                   |
+| ------------- | ------------------------------------------------------------------------------- |
+| `status`      | `success` or `failed`. The exit code is `1` for `failed`                        |
+| `files`       | How many files every config generated. A dry run counts them without writing    |
+| `dryRun`      | Whether `--dry-run` was passed                                                  |
+| `diagnostics` | The errors, warnings, and notes of every config, and a config that did not load |
+
+An invalid flag prints an [error](/docs/6.x/reference/commands#json-errors) on stderr.
 
 ## Watch mode {#watch-mode}
 

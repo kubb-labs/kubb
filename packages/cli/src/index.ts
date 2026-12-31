@@ -1,6 +1,6 @@
 import { styleText } from 'node:util'
 import dryrun from '@gunshi/plugin-dryrun'
-import { cli, type Command } from 'gunshi'
+import { cli, type Command, isCommandError } from 'gunshi'
 import { exitCode, exitCodeOf, isAgent, isDisabled as isTelemetryDisabled, readTelemetrySettings, writeTelemetrySettings } from '@kubb/core/internal/terminal'
 import { isKeyOf, keysOf } from '@internals/utils'
 import { version } from '../package.json'
@@ -46,17 +46,14 @@ export async function run(argv: Array<string> = process.argv.slice(2)): Promise<
   const commands: Record<string, Command> = Object.fromEntries(
     await Promise.all(names.map(async (key) => [key, (await commandLoaders[key]()).command] as const)),
   )
-  let args = argv
   if (name === 'studio') {
     const { loadStudio } = await import('./commands/studio/studio.ts')
     const studio = await loadStudio()
     if (!studio) return
     commands.studio = studio.command
-    args = studio.routeStudioFlags(argv)
   }
-  const isQuietFlag = args.some((arg) => QUIET_FLAGS.has(arg))
-  // `--json` owns stdout, so the header must not land there.
-  const isJsonOutput = args.includes('--json')
+  const isQuietFlag = argv.some((arg) => QUIET_FLAGS.has(arg))
+  const isJsonOutput = argv.includes('--json')
 
   // stderr, so the notice never lands in a stream a script parses. An agent reads stderr too, and the notice is noise there on every run.
   // Once per machine: the notice is stored after it is printed. `kubb telemetry` prints the state itself.
@@ -68,14 +65,12 @@ export async function run(argv: Array<string> = process.argv.slice(2)): Promise<
   }
 
   // `generate` prints its own update notice.
-  const printsOnly = args.some((arg) => PRINT_FLAGS.has(arg))
+  const printsOnly = argv.some((arg) => PRINT_FLAGS.has(arg))
   const wantsUpdateNotice = !isJsonOutput && (printsOnly || Object.hasOwn(commandLoaders, name))
   const updateNotice = wantsUpdateNotice ? (await import('./version-check/update-notice.ts')).startUpdateNotice({ current: version }) : undefined
 
-  // gunshi rethrows the error after `onErrorCommand`, which already printed it, so `bin/kubb.js` must not print it again.
-  let printedError: unknown
   // Every subcommand imports its runner when it runs, so an optional peer such as @kubb/adapter-oas loads only then.
-  await cli(args, generateCommand, {
+  await cli(argv, generateCommand, {
     name: 'kubb',
     version,
     // Not `generateCommand.description`: gunshi prints this on every subcommand's help too, so
@@ -86,32 +81,24 @@ export async function run(argv: Array<string> = process.argv.slice(2)): Promise<
       ...commands,
     },
     fallbackToEntry: true,
-    // The mascot opens only the long-running commands; `generate` turns this off and plays its animated banner instead.
-    renderHeader: isJsonOutput
-      ? null
-      : async (ctx) => {
-          if (!wantsMascot({ commandPath: ctx.commandPath, values: ctx.values })) return ''
-
-          // Gunshi adds a blank line after returned headers; the first prompt already supplies its guide.
-          ctx.log(getBanner(version, ctx.commandPath.join(' ') || 'generate'))
-          return ''
-        },
-    strict: true,
+    // The help opens with the description of the command, not with a header.
+    renderHeader: null,
+    validationErrorExitCode: exitCode.usage,
     plugins: DRY_RUN_COMMANDS.has(name) ? [dryrun({ name: 'dry-run' })] : [],
-    onErrorCommand: async (_ctx, error) => {
-      printedError = error
-      // Gunshi already printed each argument error, so the stack trace adds nothing.
-      if (error instanceof AggregateError) {
-        process.exitCode = exitCode.usage
-        console.error('Run the command with --help to see its arguments.')
-        return
-      }
-      process.exitCode = exitCodeOf(error)
-      console.error(error)
+    // The mascot opens only the long-running commands. `ctx.log` prints nothing with `--json`, which owns stdout.
+    onBeforeCommand: (ctx) => {
+      if (wantsMascot({ commandPath: ctx.commandPath, values: ctx.values })) ctx.log(getBanner(version, ctx.commandPath.join(' ')))
+    },
+    // Gunshi has printed an argument error and the message of a `CommandError`, and with `--json` every error as JSON.
+    // It then leaves the exit code of an error it does not know at 1.
+    onErrorCommand: (_ctx, error) => {
+      if (!(error instanceof AggregateError) && !isCommandError(error)) process.exitCode = exitCodeOf(error)
     },
   })
+    // An error that gunshi did not print rejects, so it is printed here and `bin/kubb.js` gets none.
     .catch((error: unknown) => {
-      if (error !== printedError) throw error
+      process.exitCode = exitCodeOf(error)
+      console.error(error)
     })
     .finally(() => updateNotice?.print())
 }

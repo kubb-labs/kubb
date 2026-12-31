@@ -26,7 +26,7 @@ import {
   writer,
 } from '@kubb/core/internal/terminal'
 import { formatMs, formatters, getElapsedMs, isKeyOf, linters, loadModule, pluralize, settled } from '@internals/utils'
-import { createKubb, createRun, type Diagnostic, type Config, Diagnostics, getInputKind } from '@kubb/core'
+import { createKubb, createRun, type Diagnostic, type Config, Diagnostics, getInputKind, type SerializedDiagnostic } from '@kubb/core'
 import { version } from '../../../package.json'
 import { getBanner } from '../../ui/mascot.ts'
 import { isOutdated } from '../../registry/registry.ts'
@@ -64,11 +64,28 @@ async function reportOutsideBuild({ summary, value }: Pick<GenerateOptions, 'sum
   await summary.close()
 }
 
+/** How a run of every config ended: whether each build succeeded, and the files and diagnostics of all of them. */
+export type GenerateOutcome = { succeeded: boolean; filesCreated: number; diagnostics: Array<Diagnostic> }
+
 /**
- * Generates the configs and returns whether every build succeeded. Sends one telemetry event for the whole run,
- * with the plugins, files and diagnostics of every config. Its status is `failed` when any config failed.
+ * What `kubb generate --json` prints.
  */
-export async function generate({ configs, summary, track = true }: GenerateOptions): Promise<boolean> {
+export type GenerationResult = {
+  status: 'success' | 'failed'
+  /** How many files the configs generated. A dry run counts them without writing them. */
+  files: number
+  dryRun: boolean
+  diagnostics: Array<SerializedDiagnostic>
+}
+
+/** A summary that draws nothing, for a run whose caller prints the result itself. */
+const silentSummary: Pick<Summary, 'push' | 'close' | 'watch' | 'open'> = { push: async () => {}, close: async () => {}, watch: () => {}, open: false }
+
+/**
+ * Generates the configs and returns whether every build succeeded, with their files and diagnostics. Sends one telemetry
+ * event for the whole run, with the plugins, files and diagnostics of every config. Its status is `failed` when any config failed.
+ */
+export async function generate({ configs, summary, track = true }: GenerateOptions): Promise<GenerateOutcome> {
   const hrStart = process.hrtime()
   const diagnostics: Array<Diagnostic> = []
   const plugins: Array<TelemetryPlugin> = []
@@ -125,7 +142,7 @@ export async function generate({ configs, summary, track = true }: GenerateOptio
       })
     }
   }
-  return succeeded
+  return { succeeded, filesCreated, diagnostics }
 }
 
 export type GenerateCommandOptions = {
@@ -138,6 +155,11 @@ export type GenerateCommandOptions = {
    * @default false
    */
   dryRun?: boolean | undefined
+  /**
+   * Prints nothing, for a caller that prints the returned result itself, as `--json` does.
+   * @default false
+   */
+  json?: boolean | undefined
 }
 
 /** Upper bound in milliseconds for the update check's cache read or write once generation is done. */
@@ -172,7 +194,7 @@ async function watch({ configs, summary, quiet, plain, silent }: GenerateOptions
   const watchPaths = [...new Set(configs.flatMap(({ input }) => (typeof input === 'string' && getInputKind(input) === 'file' ? [input] : [])))]
   if (!watchPaths.length) {
     if (announces) logWarn('Watch mode only follows a local `input` file, so the configs are generated once.')
-    return generate({ configs, summary })
+    return (await generate({ configs, summary })).succeeded
   }
   nameProcess()
 
@@ -184,7 +206,7 @@ async function watch({ configs, summary, quiet, plain, silent }: GenerateOptions
   const build = async () => {
     const hrStart = process.hrtime()
     // Every config builds again, since an edited spec can change what the configs share.
-    const succeeded = await generate({ configs, summary, track: !tracked })
+    const { succeeded } = await generate({ configs, summary, track: !tracked })
     tracked = true
     if (!first && !quiet) logStep(`Rebuilt in ${formatMs(getElapsedMs(hrStart))}`)
 
@@ -238,7 +260,7 @@ async function watch({ configs, summary, quiet, plain, silent }: GenerateOptions
 }
 
 /**
- * Loads the configs after printing the banner. A failure is shown through `summary`, and the result is `undefined`.
+ * Loads the configs after printing the banner. A failure is shown through `summary`, and the result is its diagnostic.
  */
 async function loadGenerationConfigs({
   configPath,
@@ -257,7 +279,7 @@ async function loadGenerationConfigs({
   quiet: boolean
   plain: boolean
   silent: boolean
-}): Promise<Array<Config> | undefined> {
+}): Promise<Array<Config> | Diagnostic> {
   if (!quiet) {
     console.log(getBanner(version, 'generate'))
     logIntro({ title: 'Configuration' })
@@ -278,7 +300,7 @@ async function loadGenerationConfigs({
     // A diagnostic thrown while the config file runs, such as invalid extension options, sits in the cause chain.
     await reportOutsideBuild({ summary, value: error })
     if (!quiet) logOutro(styleText('red', '✗ Configuration failed'))
-    return undefined
+    return Diagnostics.from(error)
   }
 }
 
@@ -286,9 +308,9 @@ async function loadGenerationConfigs({
  * How the run prints. Only a person at an interactive terminal gets the banner, spinners, step lines, and tip. Plain
  * output, such as CI, a pipe, or an AI coding agent, gets each config's result through the plain summary.
  */
-function outputMode({ logLevel }: { logLevel: number }) {
+function outputMode({ logLevel, json }: { logLevel: number; json: boolean }) {
   const plain = !isRichOutput()
-  const silent = logLevel <= logLevelMap.silent
+  const silent = json || logLevel <= logLevelMap.silent
 
   return { plain, silent, quiet: silent || plain }
 }
@@ -296,23 +318,37 @@ function outputMode({ logLevel }: { logLevel: number }) {
 /**
  * Runs the full Kubb generation lifecycle for the given CLI options.
  * Loads configs, installs the summary, calls `generate` for each config entry, and prints an update notice when a newer version is known.
+ * Returns what the run generated and reported, which `--json` prints.
  */
-export async function run({ input, configPath, logLevel: logLevelKey, watch: watchMode, dryRun = false }: GenerateCommandOptions): Promise<void> {
+export async function run({
+  input,
+  configPath,
+  logLevel: logLevelKey,
+  watch: watchMode,
+  dryRun = false,
+  json = false,
+}: GenerateCommandOptions): Promise<GenerationResult> {
   // Every exit below sets `process.exitCode` and returns instead of calling `exit()`, so the payload
   // piped to the telemetry process is flushed first.
   const logLevel = isKeyOf(logLevelMap, logLevelKey) ? logLevelMap[logLevelKey] : logLevelMap.info
-  const { plain, silent, quiet } = outputMode({ logLevel })
+  const { plain, silent, quiet } = outputMode({ logLevel, json })
+  const toResult = ({ succeeded, filesCreated, diagnostics }: GenerateOutcome): GenerationResult => ({
+    status: succeeded ? 'success' : 'failed',
+    files: filesCreated,
+    dryRun,
+    diagnostics: diagnostics.map((diagnostic) => Diagnostics.serialize(diagnostic)),
+  })
   // Started first: the notice prints at the end only when the stored answer or the registry is there by then. It is for
   // a person who can act on it, so CI and an agent skip the check.
   const updateCheck = new AbortController()
   const latestVersion = quiet ? undefined : getLatestVersion(updateCheck.signal)
-  const summary = installSummary({ logLevel, version })
+  const summary = json ? silentSummary : installSummary({ logLevel, version })
 
   const configs = await loadGenerationConfigs({ configPath, input, watchMode, logLevelKey, summary, quiet, plain, silent })
-  if (!configs) {
+  if (!Array.isArray(configs)) {
     updateCheck.abort()
     process.exitCode = exitCode.failure
-    return
+    return toResult({ succeeded: false, filesCreated: 0, diagnostics: [configs] })
   }
 
   if (!quiet) logOutro(`${pluralize(configs.length, 'config')} ready`)
@@ -326,24 +362,28 @@ export async function run({ input, configPath, logLevel: logLevelKey, watch: wat
       output: dryRun ? { ...config.output, write: false, format: false as const, lint: false as const, postGenerate: [] } : config.output,
     }))
     const options = { configs: runConfigs, summary }
-    const succeeded = await (watchMode ? watch({ ...options, quiet, plain, silent }) : generate(options))
+    const outcome = watchMode ? { succeeded: await watch({ ...options, quiet, plain, silent }), filesCreated: 0, diagnostics: [] } : await generate(options)
 
     // Aborting settles a request in flight at once; the timeout covers a cache read or write on a stalled disk.
     updateCheck.abort()
     await summary.close()
     ended = true
     if (latestVersion) await printUpdateNotice(latestVersion)
-    if (!succeeded) process.exitCode = exitCode.failure
+    if (!outcome.succeeded) process.exitCode = exitCode.failure
 
     // Watch mode prints a tip after each successful build. Regular generate commands need to
     // print one explicitly after the lifecycle group has closed so it stays outside the group.
     // A failed run ends on what to fix.
-    if (!quiet && !watchMode && succeeded) logTip()
+    if (!quiet && !watchMode && outcome.succeeded) logTip()
+
+    return toResult(outcome)
   } catch (error) {
     updateCheck.abort()
     // Plain output leads with the verdict, so it comes before the problem rows. A config that is still open prints its own.
     if (plain && !silent && !ended && !summary.open) console.log('✗ kubb generate failed')
     await reportOutsideBuild({ summary, value: error })
     process.exitCode = exitCode.failure
+
+    return toResult({ succeeded: false, filesCreated: 0, diagnostics: [Diagnostics.from(error)] })
   }
 }

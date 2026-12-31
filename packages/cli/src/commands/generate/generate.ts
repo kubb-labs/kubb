@@ -1,4 +1,4 @@
-import { define } from 'gunshi'
+import { define, jsonArgs } from 'gunshi'
 import { configArg, logLevelArg } from '@kubb/core/internal/terminal'
 
 /**
@@ -12,8 +12,6 @@ function resolveLogLevel({ verbose, silent, logLevel }: { verbose: boolean; sile
 
 export const command = define({
   name: 'generate',
-  // The runner prints the mascot itself, so the shared header would print it twice.
-  rendering: { header: null },
   description: 'Generate types, clients, hooks, and schemas from an OpenAPI specification.',
   examples: [
     'kubb generate                     # generate from kubb.config.ts',
@@ -21,12 +19,14 @@ export const command = define({
     'kubb generate --config kubb.config.ts',
     'kubb generate --watch             # regenerate whenever the spec changes',
     'kubb generate --dry-run           # generate without writing files',
+    'kubb generate --json              # print the result and its diagnostics as JSON',
     'kubb studio                       # connect this project to Kubb Studio and generate from the browser',
     'kubb studio --allow-write         # let Studio write the generated files to disk',
     'kubb studio pair                  # pair this machine with Studio without connecting',
   ].join('\n'),
   toKebab: true,
   args: {
+    ...jsonArgs,
     input: {
       type: 'positional',
       required: false,
@@ -39,6 +39,8 @@ export const command = define({
       description: 'Watch mode: rebuilds when the local input file changes',
       short: 'w',
       default: false,
+      // A watch never ends, so it has no result to print.
+      conflicts: 'json',
     },
     dryRun: {
       type: 'boolean',
@@ -61,6 +63,9 @@ export const command = define({
     const logLevel = resolveLogLevel(values)
     const { run } = await import('./run-generate.ts')
 
-    await run({ input: values.input, configPath: values.config, logLevel, watch: values.watch, dryRun: values.dryRun })
+    // The runner prints the lines for people itself, and nothing with `--json`.
+    const generation = await run({ input: values.input, configPath: values.config, logLevel, watch: values.watch, dryRun: values.dryRun, json: values.json })
+
+    return { generation }
   },
 })

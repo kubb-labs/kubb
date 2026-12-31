@@ -36,7 +36,7 @@ Without an action, `kubb studio` runs `run`.
 | `stop`        | Stops the background worker, and keeps its pairing                        | None                                                      |
 | `pair`        | Pairs again, without connecting                                           | `--url`, `--no-open`, `--log-level`                       |
 | `unpair`      | Stops the worker, and forgets the project's token and key                 | None                                                      |
-| `list`        | Lists every paired project on this machine                                | None                                                      |
+| `list`        | Lists every paired project on this machine                                | `--json`                                                  |
 | `permissions` | Changes the saved permissions, in an interactive terminal                 | None                                                      |
 | `build`       | Generates, packs, and uploads a build                                     | [Build](#build), `--config`, `--url`, `--log-level`       |
 | `push`        | Sends a spec to a connected runner                                        | [Push](#push), `--config`, `--url`, `--log-level`         |
@@ -122,6 +122,8 @@ A refused code or token gives [`KUBB_STUDIO_REFUSED`](/docs/6.x/reference/diagno
 PROJECT          RUNNER    ORG   STUDIO               WORKER     PID    UPTIME
 ~/code/petstore  runner-1  acme  https://kubb.studio  connected  48213  2h 14m
 ```
+
+`kubb studio list --json` prints the same projects as one `projects` array, each with its `project`, `runnerId`, `organizationSlug`, `studioUrl`, and `worker`.
 
 The worker is `starting`, `connected`, `reconnecting`, `authentication required`, or `stopped`.
 

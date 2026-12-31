@@ -363,13 +363,37 @@ describe('generate', () => {
       plugins: [],
     }) satisfies UserConfig as unknown as Config
 
+  it('returns the result and prints nothing with json', async () => {
+    using log = vi.spyOn(console, 'log').mockImplementation(() => {})
+    using error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    using _configs = vi.spyOn(shared, 'loadConfigs').mockResolvedValue({ configs: [config()], configPath: `${process.cwd()}/kubb.config.ts` })
+
+    expect(await run({ logLevel: 'info', watch: false, json: true })).toStrictEqual({ status: 'success', files: 0, dryRun: false, diagnostics: [] })
+    expect(log).not.toHaveBeenCalled()
+    expect(error).not.toHaveBeenCalled()
+  })
+
+  it('returns a config that does not load as a failed result with json', async () => {
+    using log = vi.spyOn(console, 'log').mockImplementation(() => {})
+    using _configs = vi.spyOn(shared, 'loadConfigs').mockRejectedValue(new Error('Config not defined'))
+
+    const result = await run({ logLevel: 'info', watch: false, json: true })
+
+    expect(process.exitCode).toBe(1)
+    process.exitCode = undefined
+    expect(result).toMatchObject({ status: 'failed', files: 0, diagnostics: [{ severity: 'error', message: 'Config not defined' }] })
+    expect(log).not.toHaveBeenCalled()
+  })
+
   it('sends one failed telemetry event when one config fails early and one succeeds', async () => {
     // An unknown formatter fails the config before its `kubb:run:start`.
     const invalid = config({ format: 'unknown' as never })
     const report = vi.fn(async (_result: terminal.RunResult) => {})
     using trackRun = vi.spyOn(terminal, 'trackRun').mockReturnValue(report)
 
-    expect(await generate({ configs: [invalid, config()], summary: { push: async () => {}, close: async () => {}, watch: () => {} } })).toBe(false)
+    expect(await generate({ configs: [invalid, config()], summary: { push: async () => {}, close: async () => {}, watch: () => {} } })).toMatchObject({
+      succeeded: false,
+    })
     expect(trackRun).toHaveBeenCalledTimes(1)
     expect(report).toHaveBeenCalledWith(expect.objectContaining({ status: 'failed' }))
     expect(sentCodes(report).filter((code) => code === Diagnostics.code.invalidConfig)).toHaveLength(1)

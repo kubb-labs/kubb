@@ -397,8 +397,8 @@ importers:
         specifier: ^1.9.1
         version: 1.9.1
       '@gunshi/plugin-dryrun':
-        specifier: ^0.37.3
-        version: 0.37.3
+        specifier: ^1.0.0-rc.14
+        version: 1.0.0-rc.14
       '@internals/utils':
         specifier: workspace:*
         version: link:../../internals/utils
@@ -409,8 +409,8 @@ importers:
         specifier: workspace:*
         version: link:../studio
       gunshi:
-        specifier: ^0.37.3
-        version: 0.37.3
+        specifier: ^1.0.0-rc.14
+        version: 1.0.0-rc.14
       package-manager-detector:
         specifier: ^1.10.0
         version: 1.10.0
@@ -437,8 +437,8 @@ importers:
         specifier: workspace:*
         version: link:../../internals/utils
       gunshi:
-        specifier: ^0.37.3
-        version: 0.37.3
+        specifier: ^1.0.0-rc.14
+        version: 1.0.0-rc.14
       tinyexec:
         specifier: 'catalog:'
         version: 1.6.0
@@ -621,8 +621,8 @@ importers:
         specifier: ^0.13.1
         version: 0.13.1
       gunshi:
-        specifier: ^0.37.3
-        version: 0.37.3
+        specifier: ^1.0.0-rc.14
+        version: 1.0.0-rc.14
       tinyexec:
         specifier: 'catalog:'
         version: 1.6.0
@@ -1311,12 +1311,12 @@ packages:
   '@farmfe/utils@2.0.0':
     resolution: {integrity: sha512-5CnDj5HdIulbBV0korBdEph58nTLzx0hIliZqLwYzyENBHyvNXK0xIMgoHMJWcO1fa0aVqjCINIz3FuiI6f6Ow==}
 
-  '@gunshi/plugin-dryrun@0.37.3':
-    resolution: {integrity: sha512-H4CgDtf6fvYBVNJxiYUQlV66ahcFbb5/Lf9HlNAacsivRJ+E8w4iinJ0Nn5kwpmrEnQNyuyX4ukvZgaYyuOrFw==}
+  '@gunshi/plugin-dryrun@1.0.0-rc.14':
+    resolution: {integrity: sha512-zcT+g//227sfFzR4y335vmrMItryD9nyAJTLJ4Dw3lAGxsTwvHf1IQHXKLqhwQ+SA2GvQykTEKmtESUjFlfisA==}
     engines: {node: '>= 22'}
 
-  '@gunshi/plugin@0.37.3':
-    resolution: {integrity: sha512-f/P3qigd7P9BW/R4siYzR2WPJ1TPNmKvnN4ZuAQc0GFDn+wtfRGk/Osus9QJVUKR+s0qrrPweP91WI2X3Lq8WA==}
+  '@gunshi/plugin@1.0.0-rc.14':
+    resolution: {integrity: sha512-VryBFXDtbMhQHMEbzBvK5QK0pV6f48/IWyxyn350Pzpyz/YlVhRJYEX3KX5WTvuj5ZAW4R3fgdrlVDPoAl+83Q==}
     engines: {node: '>= 22'}
 
   '@henrygd/queue@1.2.1':
@@ -2965,8 +2965,8 @@ packages:
   graceful-fs@4.2.12:
     resolution: {integrity: sha512-iuyGF2E4oafQfPsRrG2wtY2ILupMhvtdrhzrxB+0VcjsPpSPttpfYdjnGFGsTi5MaJFjI1jOKHPQ6UTbTj9TAw==}
 
-  gunshi@0.37.3:
-    resolution: {integrity: sha512-uwm23bguqDcleEetknuQnF5okLcgmQPM3iv4aWVHTPDbiSs9shh02F079NCY0mWkrIRjHqNhgmzW6k0FCXhy1g==}
+  gunshi@1.0.0-rc.14:
+    resolution: {integrity: sha512-SpUTIzqRzr41q6oxN1lcQgXL9O3+44kqY8FyFfRFcMtpP0KustRAqEl8LhmpDYGDd112wUy26E1AaO1GwvZN1g==}
     engines: {node: '>= 22'}
 
   has-flag@4.0.0:
@@ -4454,11 +4454,11 @@ snapshots:
 
   '@farmfe/utils@2.0.0': {}
 
-  '@gunshi/plugin-dryrun@0.37.3':
+  '@gunshi/plugin-dryrun@1.0.0-rc.14':
     dependencies:
-      '@gunshi/plugin': 0.37.3
+      '@gunshi/plugin': 1.0.0-rc.14
 
-  '@gunshi/plugin@0.37.3': {}
+  '@gunshi/plugin@1.0.0-rc.14': {}
 
   '@henrygd/queue@1.2.1': {}
 
@@ -5689,7 +5689,7 @@ snapshots:
 
   graceful-fs@4.2.12: {}
 
-  gunshi@0.37.3: {}
+  gunshi@1.0.0-rc.14: {}
 
   has-flag@4.0.0: {}
 
