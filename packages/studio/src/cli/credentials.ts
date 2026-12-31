@@ -105,7 +105,6 @@ function toProjectPermissions(projects: Record<string, unknown>): NonNullable<Cr
 }
 
 /**
-/**
  * Loads `@napi-rs/keyring`, an optional peer dependency. `undefined` when it is not installed, or its
  * native binary is missing for this platform.
  */
