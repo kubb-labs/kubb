@@ -81,7 +81,7 @@ pnpm test           # Run tests once
 pnpm test:watch     # Run tests in watch mode
 pnpm typecheck      # Type-check all packages
 pnpm lint           # Lint with oxlint
-pnpm lint:fix       # Lint and auto-fix
+pnpm lint:fix       # Lint and auto-fix, warnings in files you did not change too
 pnpm format         # Format with oxfmt
 pnpm changeset      # Create a changeset
 pnpm upgrade        # Bump dependencies with taze
@@ -103,14 +103,14 @@ Keep tests that cover user-facing behavior, regressions, or complex logic. Avoid
 1. Create a branch from `main`.
 2. Make your change, with tests for new behavior.
 3. Build and verify locally with `pnpm build && pnpm typecheck && pnpm test`.
-4. Fix style with `pnpm format && pnpm lint:fix`.
+4. Format and lint with `pnpm format && pnpm lint`. [oxlint.config.ts](oxlint.config.ts) holds the code rules, and [AGENTS.md](AGENTS.md#code-rules) the ones lint cannot check.
 
 ## Opening a pull request
 
 1. Run the full check locally first:
 
    ```bash
-   pnpm format && pnpm lint:fix
+   pnpm format && pnpm lint
    pnpm typecheck
    pnpm test
    ```
