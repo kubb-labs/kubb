@@ -1,5 +1,5 @@
 import { isReference } from '../schema/schema-checks.ts'
-import type { Refs } from '../schema/refs.ts'
+import type { Refs } from '../context/refs.ts'
 import type { ReferenceObject, SchemaObject } from '../schema/schema-object.ts'
 import { isSchema, readMembers } from '../schema/subschemas.ts'
 

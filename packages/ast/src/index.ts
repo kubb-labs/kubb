@@ -1,6 +1,6 @@
 export * as factory from './nodes/index.ts'
 export * as file from './namespace/file.ts'
-export * as graph from './namespace/graph.ts'
+export * as graph from './traverse/schema-graph.ts'
 export * as http from './namespace/http.ts'
 export * as macro from './namespace/macro.ts'
 export * as mediaType from './schema/media-type.ts'
@@ -43,7 +43,7 @@ export type {
   UrlSchemaNode,
 } from './nodes/schema.ts'
 export type { Visitor, VisitorContext } from './traverse/visitor.ts'
-export type { Printer, PrinterFactoryOptions, PrinterHandlerContext, PrinterPartial } from './traverse/printer.ts'
+export type { Printer, PrinterFactoryOptions, PrinterHandlerContext, PrinterPartial } from './schema/printer.ts'
 export type { Enforce, Macro } from './traverse/macro.ts'
 // oxlint-disable-next-line import/no-self-import -- The `ast` namespace holds every export of this file.
 export * as ast from './index.ts'

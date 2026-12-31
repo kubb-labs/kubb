@@ -210,7 +210,7 @@ export default defineConfig({
       [
         ...packagePatterns('@kubb/adapter-oas'),
         {
-          group: ['**/document/upgrade-document.ts', '**/document/validate.ts', '**/document/validate-spec.ts', '**/document/validate-worker.ts'],
+          group: ['**/document/upgrade-document.ts', '**/document/validate-document.ts', '**/document/validate-spec.ts', '**/document/validate-worker.ts'],
           message: 'schema/, content/ and operation/ must not import the document loader (upgrade and validate).',
         },
       ],

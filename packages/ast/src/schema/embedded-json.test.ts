@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createSchema } from '../nodes/schema.ts'
-import { getEmbeddedJson } from './schema.ts'
+import { getEmbeddedJson } from './embedded-json.ts'
 
 describe('schema.getEmbeddedJson', () => {
   const inner = createSchema({ type: 'object', properties: [] })

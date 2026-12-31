@@ -78,3 +78,17 @@ export const DEFAULT_PARSER_OPTIONS = {
   emptySchemaType: 'unknown',
   enumSuffix: 'enum',
 } as const satisfies ParserOptions
+
+/**
+ * Resolves the `dateType` option down to the value for one format. The scalar form of
+ * `dateType` applies to every format; the object form picks `dateTime`/`date`/`time`
+ * individually and defaults an omitted key to `'string'`.
+ */
+export function resolveDateTypeValue(dateType: ParserOptions['dateType'], format: 'date-time' | 'date' | 'time'): DateTimeTypeValue | DateOnlyTypeValue {
+  if (typeof dateType !== 'object' || dateType === null) {
+    return dateType
+  }
+
+  const key = format === 'date-time' ? 'dateTime' : format
+  return dateType[key] ?? 'string'
+}

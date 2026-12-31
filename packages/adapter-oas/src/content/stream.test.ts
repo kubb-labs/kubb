@@ -2,7 +2,7 @@ import { createRefs, type SchemaObject } from '@kubb/schema-json'
 import { describe, expect, it } from 'vitest'
 import type { Document, MediaTypeObject } from '../document/document.ts'
 import { getItemShape } from './event-stream.ts'
-import { getItemSchema, isStream } from './media-type.ts'
+import { getItemSchema, isStream } from './stream.ts'
 
 function documentWith(openapi: string, schemas: Record<string, unknown> = {}): Document {
   return { openapi, info: { title: 'Streams', version: '1' }, paths: {}, components: { schemas } } as Document

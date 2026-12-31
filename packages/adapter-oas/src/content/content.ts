@@ -1,11 +1,40 @@
 import { escapePointerToken, isObject } from '@internals/utils'
 import type { ast } from '@kubb/kit'
-import { collectSiblingProperties, isReference, pickExtensions, type ReferenceObject, type Refs, type SchemaObject } from '@kubb/schema-json'
-import { getBinaryFallbackSchema } from './mime-type.ts'
+import {
+  collectSiblingProperties,
+  isReference,
+  isSchema,
+  metaDataKeys,
+  pickExtensions,
+  type ReferenceObject,
+  type Refs,
+  type SchemaObject,
+} from '@kubb/schema-json'
+import { isJsonMimeType } from './mime-type.ts'
 import { scanSchema } from '../schema/schema-diagnostics.ts'
 import type { Document, EncodingObject, ExampleObject, MediaTypeObject } from '../document/document.ts'
 import { getItemShape } from './event-stream.ts'
-import { getItemSchema, isEventStream, isStream } from './media-type.ts'
+import { getItemSchema, isEventStream, isStream } from './stream.ts'
+
+/**
+ * Keywords that only annotate a schema. A schema with nothing else does not constrain the value.
+ */
+const annotationKeywords = new Set([...metaDataKeys, 'externalDocs'])
+
+/**
+ * Returns the binary schema for a non-JSON entry the OAS 3.1 upgrade emptied out, or `undefined`
+ * when the entry carries a schema of its own. The upgrade rewrites `format: 'binary'` into
+ * `contentMediaType` and drops it whenever it only repeats the media type key, for any binary
+ * media type (`application/octet-stream`, `application/pdf`, `image/png`, ...), not just
+ * `application/octet-stream`. Without the fallback such a body resolves to the empty schema type
+ * instead of a blob. Annotations such as `description` survive the upgrade and are kept.
+ */
+export function getBinaryFallbackSchema(mediaType: string | undefined, schema: SchemaObject | ReferenceObject | boolean | undefined): SchemaObject | undefined {
+  if (!mediaType || isJsonMimeType(mediaType)) return undefined
+  if (schema && Object.keys(schema).some((key) => !annotationKeywords.has(key) && !key.startsWith('x-'))) return undefined
+
+  return { ...(isSchema(schema) ? schema : undefined), type: 'string', contentMediaType: 'application/octet-stream' }
+}
 
 const PARAMETER_STYLES: ReadonlySet<string> = new Set(['matrix', 'label', 'form', 'simple', 'spaceDelimited', 'pipeDelimited', 'deepObject', 'cookie'])
 

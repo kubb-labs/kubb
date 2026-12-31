@@ -1,7 +1,6 @@
 import { BoundedMap, memo, unescapePointerToken } from '@internals/utils'
 import { refTarget } from '../nodes/node-kinds.ts'
-import { narrowSchema } from '../nodes/guards.ts'
-import { createSchema, type RefSchemaNode, type SchemaNode } from '../nodes/schema.ts'
+import { createSchema, narrowSchema, type RefSchemaNode, type SchemaNode } from '../nodes/schema.ts'
 
 /**
  * Returns the last segment of a `$ref` pointer, for example `'Pet'` for `#/components/schemas/Pet`.

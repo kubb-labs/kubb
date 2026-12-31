@@ -1,6 +1,6 @@
 import { ast } from '@kubb/kit'
-import type { ParseFn } from '../schema/convert-context.ts'
-import type { Refs } from '../schema/refs.ts'
+import type { ParseFn } from '../context/convert-context.ts'
+import type { Refs } from '../context/refs.ts'
 import type { SchemaObject } from '../schema/schema-object.ts'
 
 /**

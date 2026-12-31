@@ -698,3 +698,30 @@ export function createSchema(props: CreateSchemaInput): SchemaNode {
   const { primitive = TYPE_TO_PRIMITIVE[props.type], ...rest } = props
   return { primitive, ...rest, kind: nodeKinds.schema }
 }
+
+/**
+ * Narrows a `SchemaNode` to the variant that matches `type`.
+ *
+ * @example
+ * ```ts
+ * const schema = createSchema({ type: 'string' })
+ * const stringNode = narrowSchema(schema, 'string') // StringSchemaNode | undefined
+ * ```
+ */
+export function narrowSchema<T extends SchemaNode['type']>(node: SchemaNode | undefined, type: T): SchemaNodeByType[T] | undefined {
+  return node?.type === type ? (node as SchemaNodeByType[T]) : undefined
+}
+
+/**
+ * Generic JSON Schema optionality: a non-required field is optional, and a
+ * non-required nullable field is nullish.
+ */
+export function applyOptionality(schema: SchemaNode, required: boolean): SchemaNode {
+  const nullable = schema.nullable ?? false
+
+  return {
+    ...schema,
+    optional: !required && !nullable ? true : undefined,
+    nullish: !required && nullable ? true : undefined,
+  }
+}

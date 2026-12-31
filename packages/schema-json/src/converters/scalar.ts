@@ -3,9 +3,9 @@ import { ast, Diagnostics } from '@kubb/kit'
 import { getFormatType, numericFormats } from '../schema/keywords.ts'
 import { isNamedSchema, pickExtensions } from '../schema/schema-checks.ts'
 import type { SchemaObject } from '../schema/schema-object.ts'
-import { createNode } from '../schema/create-node.ts'
-import type { ConvertContext } from '../schema/convert-context.ts'
-import { resolveDateTypeValue } from '../schema/schema-shape.ts'
+import { createNode } from '../context/create-node.ts'
+import type { ConvertContext } from '../context/convert-context.ts'
+import { resolveDateTypeValue } from '../context/parser-options.ts'
 
 /** Shared by number, integer and bigint nodes; the exclusive bounds keep only the OAS 3.1 numeric form. */
 export function getNumericConstraints(schema: SchemaObject): Pick<ast.NumberSchemaNode, 'min' | 'max' | 'exclusive' | 'multipleOf'> {

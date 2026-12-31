@@ -1,5 +1,5 @@
 import { isDiscriminator, isNamedSchema } from '../schema/schema-checks.ts'
-import type { Refs } from '../schema/refs.ts'
+import type { Refs } from '../context/refs.ts'
 import type { DiscriminatorObject, SchemaObject } from '../schema/schema-object.ts'
 import { readMembers } from '../schema/subschemas.ts'
 

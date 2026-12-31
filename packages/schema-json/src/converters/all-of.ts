@@ -1,15 +1,14 @@
 import { defined } from '@internals/utils'
 import { ast, mergeAdjacentObjectsLazy } from '@kubb/kit'
-import { getDefault, getExternalDocs, isReference, pickExtensions } from '../schema/schema-checks.ts'
+import { extractExamples, getDefault, getExternalDocs, isReference, pickExtensions } from '../schema/schema-checks.ts'
 import type { SchemaObject } from '../schema/schema-object.ts'
 import { extractDiscriminatedAllOfMembers, removeInheritedDiscriminator } from '../discriminator/all-of-members.ts'
 import { createDiscriminantNode, findEnumMemberOf } from '../discriminator/discriminant.ts'
-import { createNode } from '../schema/create-node.ts'
-import type { ConvertContext } from '../schema/convert-context.ts'
-import { extractExamples, hasSeveralPatterns } from '../schema/schema-shape.ts'
+import { createNode } from '../context/create-node.ts'
+import type { ConvertContext } from '../context/convert-context.ts'
 import { annotationKeys, conditionalKeys, parseNarrowed, resolveAlias } from './narrowing.ts'
 import { collectSiblingProperties, resolveUnionBranches, resolveUnionSchema } from './sibling-properties.ts'
-import { isSchema, readMembers } from '../schema/subschemas.ts'
+import { hasSeveralPatterns, isSchema, readMembers } from '../schema/subschemas.ts'
 
 /**
  * Moves `allOf` members that hold only annotations or `if`/`then`/`else` onto the parent, so they do

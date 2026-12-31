@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createRefs } from '../schema/refs.ts'
+import { createRefs } from '../context/refs.ts'
 import type { SchemaObject } from '../schema/schema-object.ts'
 import { pinsProperty } from './property.ts'
 

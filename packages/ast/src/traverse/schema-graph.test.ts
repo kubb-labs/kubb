@@ -5,9 +5,9 @@ import { createParameter } from '../nodes/parameter.ts'
 import { createProperty } from '../nodes/property.ts'
 import { createResponse } from '../nodes/response.ts'
 import { createSchema } from '../nodes/schema.ts'
-import { collectImportedRefNames, collectSchemaRefs, collectUsedSchemaNames, findCircularSchemas } from './schema-graph.ts'
+import { getImportedNames, getRefNames, getUsedNames, getCircularNames } from './schema-graph.ts'
 
-describe('findCircularSchemas', () => {
+describe('getCircularNames', () => {
   it('detects an indirect cycle through refs nested in unions and arrays and skips acyclic schemas', () => {
     const Category = createSchema({ type: 'object', name: 'Category', properties: [] })
     const Pet = createSchema({
@@ -28,7 +28,7 @@ describe('findCircularSchemas', () => {
       ],
     })
 
-    expect(findCircularSchemas([Category, Pet, Cat])).toStrictEqual(new Set(['Pet', 'Cat']))
+    expect(getCircularNames([Category, Pet, Cat])).toStrictEqual(new Set(['Pet', 'Cat']))
   })
 
   it('matches a per-schema reachability check on random graphs, in input order', () => {
@@ -64,7 +64,7 @@ describe('findCircularSchemas', () => {
       }
       const expected = [...edges.keys()].filter(reachesItself)
 
-      expect([...findCircularSchemas(schemas)]).toStrictEqual(expected)
+      expect([...getCircularNames(schemas)]).toStrictEqual(expected)
     }
   })
 })
@@ -92,13 +92,13 @@ describe('schemas inside conditionals, contains and content', () => {
   it('counts them for cycles and used schemas', () => {
     const Card = createSchema({ type: 'object', name: 'Card', properties: [createProperty({ name: 'order', required: false, schema: ref('Order') })] })
 
-    expect(collectSchemaRefs(node)).toStrictEqual(new Set(['Label', 'Meta', 'Card']))
-    expect(findCircularSchemas([node, Card])).toStrictEqual(new Set(['Order', 'Card']))
+    expect(getRefNames(node)).toStrictEqual(new Set(['Label', 'Meta', 'Card']))
+    expect(getCircularNames([node, Card])).toStrictEqual(new Set(['Order', 'Card']))
   })
 
   it('imports them only with checks', () => {
-    expect(collectImportedRefNames(node)).toStrictEqual([])
-    expect(collectImportedRefNames(node, { checks: true })).toStrictEqual(['Label', 'Meta', 'Card'])
+    expect(getImportedNames(node)).toStrictEqual([])
+    expect(getImportedNames(node, { checks: true })).toStrictEqual(['Label', 'Meta', 'Card'])
   })
 
   it('leaves out checks no printer emits', () => {
@@ -117,11 +117,11 @@ describe('schemas inside conditionals, contains and content', () => {
       ],
     })
 
-    expect(collectImportedRefNames(inert, { checks: true })).toStrictEqual(['Some'])
+    expect(getImportedNames(inert, { checks: true })).toStrictEqual(['Some'])
   })
 })
 
-describe('collectImportedRefNames', () => {
+describe('getImportedNames', () => {
   it('collects pointer-carrying ref names in first-occurrence order, de-duplicated, preferring targetName', () => {
     const schema = createSchema({
       type: 'object',
@@ -142,7 +142,7 @@ describe('collectImportedRefNames', () => {
       ],
     })
 
-    expect(collectImportedRefNames(schema)).toStrictEqual(['Category', 'Tag', 'OrderSchema'])
+    expect(getImportedNames(schema)).toStrictEqual(['Category', 'Tag', 'OrderSchema'])
   })
 
   it('skips refs without a $ref pointer, such as union members pointing at a sibling', () => {
@@ -151,11 +151,11 @@ describe('collectImportedRefNames', () => {
       members: [createSchema({ type: 'ref', name: 'PetApplicationJson' }), createSchema({ type: 'ref', name: 'PetTextPlain' })],
     })
 
-    expect(collectImportedRefNames(schema)).toStrictEqual([])
+    expect(getImportedNames(schema)).toStrictEqual([])
   })
 })
 
-describe('collectSchemaRefs', () => {
+describe('getRefNames', () => {
   it('collects every resolvable ref name, including refs without a $ref pointer', () => {
     const schema = createSchema({
       type: 'object',
@@ -170,11 +170,11 @@ describe('collectSchemaRefs', () => {
       ],
     })
 
-    expect(collectSchemaRefs(schema)).toStrictEqual(new Set(['Category', 'PetApplicationJson']))
+    expect(getRefNames(schema)).toStrictEqual(new Set(['Category', 'PetApplicationJson']))
   })
 })
 
-describe('collectUsedSchemaNames', () => {
+describe('getUsedNames', () => {
   const itemStatusSchema = createSchema({ type: 'enum', name: 'ItemStatus', enumValues: ['ACTIVE', 'INACTIVE'] })
   const orderStatusSchema = createSchema({ type: 'enum', name: 'OrderStatus', enumValues: ['NEW', 'SHIPPED'] })
   const itemsResponseSchema = createSchema({
@@ -239,8 +239,8 @@ describe('collectUsedSchemaNames', () => {
   })
 
   it('collects the schema names reachable from the parameters and responses of the given operations only', () => {
-    expect(collectUsedSchemaNames([getItemsOp], schemas)).toStrictEqual(new Set(['ItemStatus', 'ItemsResponse']))
-    expect(collectUsedSchemaNames([getItemsOp, getOrdersOp], schemas)).toStrictEqual(new Set(['ItemStatus', 'ItemsResponse', 'OrderStatus', 'OrdersResponse']))
+    expect(getUsedNames([getItemsOp], schemas)).toStrictEqual(new Set(['ItemStatus', 'ItemsResponse']))
+    expect(getUsedNames([getItemsOp, getOrdersOp], schemas)).toStrictEqual(new Set(['ItemStatus', 'ItemsResponse', 'OrderStatus', 'OrdersResponse']))
   })
 
   it('follows transitive schema references', () => {
@@ -274,7 +274,7 @@ describe('collectUsedSchemaNames', () => {
       ],
     })
 
-    const result = collectUsedSchemaNames([detailOp], [tagSchema, itemSchema, responseSchema])
+    const result = getUsedNames([detailOp], [tagSchema, itemSchema, responseSchema])
 
     expect(result).toStrictEqual(new Set(['ItemDetail', 'Item', 'Tag']))
   })
@@ -299,7 +299,7 @@ describe('collectUsedSchemaNames', () => {
       responses: [],
     })
 
-    const result = collectUsedSchemaNames([createItemOp], [bodySchema])
+    const result = getUsedNames([createItemOp], [bodySchema])
 
     expect(result).toStrictEqual(new Set(['CreateItemBody']))
   })

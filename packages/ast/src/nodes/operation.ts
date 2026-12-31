@@ -150,3 +150,10 @@ export type OperationsNode = BaseNode & {
 export function createOperations({ operations }: { operations: Array<OperationNode> }): OperationsNode {
   return { kind: nodeKinds.operations, operations }
 }
+
+/**
+ * Whether an operation has a `method` and a `path`. Every operation does, so only a plugin that also supports Kubb v5 needs this check.
+ */
+export function isHttpOperationNode(node: OperationNode): node is HttpOperationNode {
+  return node.protocol === 'http' || (node.method !== undefined && node.path !== undefined)
+}

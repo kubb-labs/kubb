@@ -1,7 +1,6 @@
 import { nodeKinds } from './node-kinds.ts'
-import { applyOptionality } from './optionality.ts'
 import type { BaseNode, Loose } from './base.ts'
-import type { SchemaNode } from './schema.ts'
+import { applyOptionality, type SchemaNode } from './schema.ts'
 
 /**
  * AST node representing one named object property.
