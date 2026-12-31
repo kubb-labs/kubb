@@ -32,7 +32,7 @@ export const command = studioCommand({
     }
 
     const configFile = findConfigFile()
-    await resolvePermissions(options, credentials, configFile && path.relative(process.cwd(), configFile), { edit: true })
+    await resolvePermissions(options, credentials, { configPath: configFile && path.relative(process.cwd(), configFile), edit: true })
     console.log(
       'Permissions saved. A running connection keeps the old ones until you restart it: run `kubb studio stop`, then `kubb studio start` (or press Ctrl+C in an attached one and start it again). Keep `--url` and `--config`, and leave out the `--allow-*` flag of any permission you turned off, since a flag grants it anyway.',
     )

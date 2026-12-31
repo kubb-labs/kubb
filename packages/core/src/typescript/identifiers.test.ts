@@ -5,7 +5,7 @@ import { createFileInliner } from './file-inliner.ts'
 import type { InlineTextKind } from './rewrite-nodes.ts'
 
 describe('replaceIdentifiers', () => {
-  const swap = (text: string, kind?: InlineTextKind) => replaceIdentifiers(text, (name) => (name === 'Name' ? 'Pet' : undefined), 'ts', kind)
+  const swap = (text: string, kind?: InlineTextKind) => replaceIdentifiers(text, (name) => (name === 'Name' ? 'Pet' : undefined), { lang: 'ts', kind })
 
   it('replaces references', () => {
     expect(swap('Array<Name> | Name[]')).toBe('Array<Pet> | Pet[]')
@@ -54,7 +54,7 @@ describe('replaceIdentifiers', () => {
 
   it('leaves JSX text and attribute names alone in tsx', () => {
     const text = '<Name Name="x">Name {Name}</Name>'
-    expect(replaceIdentifiers(text, (name) => (name === 'Name' ? 'Pet' : undefined), 'tsx')).toBe('<Name Name="x">Name {Pet}</Name>')
+    expect(replaceIdentifiers(text, (name) => (name === 'Name' ? 'Pet' : undefined), { lang: 'tsx' })).toBe('<Name Name="x">Name {Pet}</Name>')
   })
 })
 

@@ -374,15 +374,17 @@ describe('default.banner / default.footer user text', () => {
   const describeFile = (m: { title?: string; isBarrel: boolean; filePath: string; baseName: string }) =>
     `${m.title ?? ''}|${m.isBarrel}|${m.filePath}|${m.baseName}`
 
-  it.each([
-    ['banner', meta, undefined, 'Petstore|false||'],
-    ['footer', undefined, { path: 'src/gen/index.ts', baseName: 'index.ts', isBarrel: true }, '|true|src/gen/index.ts|index.ts'],
-  ] satisfies Array<['banner' | 'footer', InputMeta | undefined, { path: string; baseName: string; isBarrel?: boolean } | undefined, string]>)(
-    'calls the user %s function with meta %o and file %o',
-    (method, inputMeta, file, expected) => {
-      expect(baseResolver.default[method](inputMeta, { config: mockConfig, output: { [method]: describeFile }, file })).toBe(expected)
-    },
-  )
+  it.each<{
+    method: 'banner' | 'footer'
+    inputMeta?: InputMeta
+    file?: { path: string; baseName: string; isBarrel?: boolean }
+    expected: string
+  }>([
+    { method: 'banner', inputMeta: meta, expected: 'Petstore|false||' },
+    { method: 'footer', file: { path: 'src/gen/index.ts', baseName: 'index.ts', isBarrel: true }, expected: '|true|src/gen/index.ts|index.ts' },
+  ])('calls the user $method function with meta $inputMeta and file $file', ({ method, inputMeta, file, expected }) => {
+    expect(baseResolver.default[method](inputMeta, { config: mockConfig, output: { [method]: describeFile }, file })).toBe(expected)
+  })
 
   it('passes every field of the document metadata to the function', () => {
     const full: InputMeta = {

@@ -477,15 +477,15 @@ One release can run on both versions. Every replacement works from v5.45, and `f
 ```json [package.json]
 {
   "engines": { "node": ">=22.22" },
-  "peerDependencies": { "kubb": "^5.45.0 || ^6.0.0-beta.0" }
+  "peerDependencies": { "kubb": "^5.45.0 || ^6.0.0-0" }
 }
 ```
 
 ```json [kubb-extension.json]
-{ "compatibility": { "kubb": "^5.45.0 || ^6.0.0-beta.0", "node": ">=22.22" } }
+{ "compatibility": { "kubb": "^5.45.0 || ^6.0.0-0", "node": ">=22.22" } }
 ```
 
-- `^6.0.0` leaves out the betas, so write `^6.0.0-beta.0`.
+- `^6.0.0` leaves out the prereleases, so write `^6.0.0-0`. It accepts every v6 prerelease and release.
 - When `setup` returns only `files`, also return `options: {}`. v5 and the first v6 betas need it.
 - With `finalize`, write `^5.45.3 || ^6.0.0-beta.1`. `6.0.0-beta.0` does not have it.
 - Define the plugin with `kubb/kit`, and return `options`, `files`, and `templates` from `setup`. With `@kubb/core` alone, v5 needs `ctx.setOptions`, which v6 removes.

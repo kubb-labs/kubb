@@ -34,7 +34,7 @@ function setOption({
   if (!options) {
     const closing = call.end - 1
     if (source[closing] !== ')') return { reason: 'the factory call could not be located in the file' }
-    return { source: replaceText(source, closing, closing, printValue(wrapPath(path, value), quote)) }
+    return { source: replaceText(source, { start: closing, end: closing }, printValue(wrapPath(path, value), quote)) }
   }
   if (options.type !== nodeTypes.objectExpression) return { reason: 'the factory was not called with an object literal' }
   return setAtPath({ source, options, path, value, quote })
@@ -110,7 +110,7 @@ function writeDefaultAdapter({
   if ('reason' in binding) return binding
 
   const call = `${exportName}(${printValue(wrapPath(edit.path, edit.value), quote)})`
-  const next = empty ? replaceText(source, empty.start, empty.end, call) : appendItem(source, config, `adapter: ${call}`)
+  const next = empty ? replaceText(source, empty, call) : appendItem(source, config, `adapter: ${call}`)
   if (binding.imported) return { source: next }
   // An import can sit after the config, so the insertion point comes from the changed source.
   const reparsed = findConfigs(next)

@@ -176,7 +176,7 @@ export default defineConfig({
     'max-depth': ['error', { max: 4 }],
     'max-lines': ['error', { max: 400, skipBlankLines: true, skipComments: true }],
     'max-lines-per-function': ['error', { max: 100, skipBlankLines: true, skipComments: true }],
-    'max-params': ['error', { max: 4 }],
+    'max-params': ['error', { max: 3 }],
 
     // It reports a registry key type that is `never` until a plugin adds an entry, so it cannot be an error.
     'typescript/no-redundant-type-constituents': 'warn',

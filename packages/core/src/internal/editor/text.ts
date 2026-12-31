@@ -13,8 +13,8 @@ export const IDENTIFIER_PATTERN = /^[A-Za-z_$][\w$]*$/
 export const quotes = { single: `'`, double: `"` } as const
 export type Quote = ValueOf<typeof quotes>
 
-/** `source` with the text between `start` and `end` replaced by `text`. */
-export function replaceText(source: string, start: number, end: number, text = ''): string {
+/** `source` with the text in `range`, such as a node, replaced by `text`. */
+export function replaceText(source: string, { start, end }: { start: number; end: number }, text = ''): string {
   return `${source.slice(0, start)}${text}${source.slice(end)}`
 }
 
@@ -59,13 +59,13 @@ export function appendItem(source: string, container: ObjectExpression | ArrayEx
   if (!last) {
     const inner = source.slice(start + 1, end - 1)
     // A comment inside the empty literal stays, after the new item.
-    if (inner.trim()) return replaceText(source, start + 1, start + 1, /^\s/.test(inner) ? `${text},` : `${text}, `)
-    return replaceText(source, start, end, container.type === nodeTypes.objectExpression ? `{ ${text} }` : `[${text}]`)
+    if (inner.trim()) return replaceText(source, { start: start + 1, end: start + 1 }, /^\s/.test(inner) ? `${text},` : `${text}, `)
+    return replaceText(source, container, container.type === nodeTypes.objectExpression ? `{ ${text} }` : `[${text}]`)
   }
 
   const between = source.slice(last.end, end - 1)
   // The closing bracket shares the last item's line: add the item inline.
-  if (!between.includes('\n')) return replaceText(source, last.end, last.end, `, ${text}`)
+  if (!between.includes('\n')) return replaceText(source, { start: last.end, end: last.end }, `, ${text}`)
 
   const lineStart = source.lastIndexOf('\n', last.start - 1) + 1
   const indent = source.slice(lineStart).match(/^[ \t]*/)?.[0] ?? ''
@@ -81,16 +81,16 @@ export function appendItem(source: string, container: ObjectExpression | ArrayEx
 export function removeItem(source: string, node: ObjectExpression | ArrayExpression, index: number): string {
   const items: Array<{ start: number; end: number }> =
     node.type === nodeTypes.objectExpression ? node.properties : node.elements.filter((element) => element !== null)
-  if (items.length === 1) return replaceText(source, node.start, node.end, node.type === nodeTypes.objectExpression ? '{}' : '[]')
+  if (items.length === 1) return replaceText(source, node, node.type === nodeTypes.objectExpression ? '{}' : '[]')
 
   const { start, end } = defined(items[index])
   const lineStart = source.lastIndexOf('\n', start - 1) + 1
   const nextNewline = source.indexOf('\n', end)
   const lineEnd = nextNewline === -1 ? source.length : nextNewline
   if (!source.slice(lineStart, start).trim() && /^\s*,?\s*(\/\/.*)?$/.test(source.slice(end, lineEnd))) {
-    return replaceText(source, lineStart, Math.min(lineEnd + 1, source.length))
+    return replaceText(source, { start: lineStart, end: Math.min(lineEnd + 1, source.length) })
   }
 
   const next = items[index + 1]
-  return next ? replaceText(source, start, next.start) : replaceText(source, defined(items[index - 1]).end, end)
+  return replaceText(source, next ? { start, end: next.start } : { start: defined(items[index - 1]).end, end })
 }

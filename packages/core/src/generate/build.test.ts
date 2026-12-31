@@ -66,28 +66,31 @@ describe('resolve', () => {
   })
 
   test.each([
-    ['an uncalled plugin factory', { plugins: [function pluginTs() {}] }, 'plugins[0] is a function ("pluginTs"), not a plugin.', 'Call it: pluginTs()'],
-    [
-      'an uncalled factory of defineExtension',
-      { plugins: [Object.assign(() => ({}), { kind: 'plugin', meta: { name: 'plugin-zod' } })] },
-      'plugins[0] is the factory of "plugin-zod", not a plugin.',
-      'Call the factory, such as `pluginTs()`.',
-    ],
-    [
-      'a duplicate name',
-      {
-        plugins: [{ meta: { name: 'dup' } }, { meta: { name: 'dup' } }],
-      },
-      'Plugin "dup" appears twice in `plugins`.',
-      'Remove the duplicate, or merge its options.',
-    ],
-    [
-      'a plugin with hook listeners',
-      { plugins: [{ meta: { name: 'listener' }, hooks: { 'kubb:plugins:done'() {} } }] },
-      'Plugin "listener" has `hooks`, so it was built for Kubb 5.',
-      'Install a version of "listener" that supports Kubb 6. In your own plugin, move the listeners to `finalize`.',
-    ],
-  ])('setup rejects %s with KUBB_INVALID_PLUGIN_OPTIONS', async (_label, config, message, help) => {
+    {
+      title: 'an uncalled plugin factory',
+      config: { plugins: [function pluginTs() {}] },
+      message: 'plugins[0] is a function ("pluginTs"), not a plugin.',
+      help: 'Call it: pluginTs()',
+    },
+    {
+      title: 'an uncalled factory of defineExtension',
+      config: { plugins: [Object.assign(() => ({}), { kind: 'plugin', meta: { name: 'plugin-zod' } })] },
+      message: 'plugins[0] is the factory of "plugin-zod", not a plugin.',
+      help: 'Call the factory, such as `pluginTs()`.',
+    },
+    {
+      title: 'a duplicate name',
+      config: { plugins: [{ meta: { name: 'dup' } }, { meta: { name: 'dup' } }] },
+      message: 'Plugin "dup" appears twice in `plugins`.',
+      help: 'Remove the duplicate, or merge its options.',
+    },
+    {
+      title: 'a plugin with hook listeners',
+      config: { plugins: [{ meta: { name: 'listener' }, hooks: { 'kubb:plugins:done'() {} } }] },
+      message: 'Plugin "listener" has `hooks`, so it was built for Kubb 5.',
+      help: 'Install a version of "listener" that supports Kubb 6. In your own plugin, move the listeners to `finalize`.',
+    },
+  ])('setup rejects $title with KUBB_INVALID_PLUGIN_OPTIONS', async ({ config, message, help }) => {
     const generation = makeGeneration(makeConfig(config as unknown as Partial<Config>))
 
     const error = (() => {
@@ -138,13 +141,13 @@ describe('TemplateContext diagnostics', () => {
   }
 
   // Only an error fails the build; every level is attributed to the plugin.
-  it.each<['error' | 'warn' | 'info', string, string, boolean]>([
-    ['error', Diagnostics.code.pluginFailed, 'error', true],
-    ['info', Diagnostics.code.pluginInfo, 'info', false],
-  ])('reports ctx.%s as a %s diagnostic attributed to the plugin', (method, code, severity, failsBuild) => {
-    const diagnostics = collect((ctx) => ctx[method]('boom'))
+  it.each<{ level: 'error' | 'info'; code: string; failsBuild: boolean }>([
+    { level: 'error', code: Diagnostics.code.pluginFailed, failsBuild: true },
+    { level: 'info', code: Diagnostics.code.pluginInfo, failsBuild: false },
+  ])('reports ctx.$level as a $code diagnostic attributed to the plugin', ({ level, code, failsBuild }) => {
+    const diagnostics = collect((ctx) => ctx[level]('boom'))
 
-    expect(diagnostics).toMatchObject([{ code, severity, message: 'boom', plugin: 'pluginA' }])
+    expect(diagnostics).toMatchObject([{ code, severity: level, message: 'boom', plugin: 'pluginA' }])
     expect(Diagnostics.hasError(diagnostics)).toBe(failsBuild)
   })
 

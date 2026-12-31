@@ -11,7 +11,7 @@ navigation:
 
 # Generate code from your API spec with esbuild
 
-`kubb/esbuild` runs your `kubb.config.ts` once, before the esbuild build continues. [Build tool plugins](/docs/6.x/integrations/build-tools) covers the `config` option and how the build runs Kubb.
+`kubb/esbuild` adds Kubb to esbuild. [Build tool plugins](/docs/6.x/integrations/build-tools) covers when Kubb runs, the options, and spec imports.
 
 ::steps{level="2"}
 

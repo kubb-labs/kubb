@@ -12,13 +12,15 @@ function childKeyword({ node, key, named }: { node: object; key: string; named: 
   return named || Array.isArray(node) ? undefined : key
 }
 
-function walk(node: unknown, pointer: string, visit: (node: Record<string, unknown>, pointer: string) => void, keyword?: string): void {
+type WalkStep = { node: unknown; pointer: string; keyword?: string | undefined }
+
+function walk({ node, pointer, keyword }: WalkStep, visit: (node: Record<string, unknown>, pointer: string) => void): void {
   if (!isObject(node)) return
   if (!Array.isArray(node)) visit(node, pointer)
   const named = isNamedMap({ node, keyword })
   for (const [key, value] of Object.entries(node)) {
     if (!named && isDataOrExtension(key)) continue
-    walk(value, `${pointer}/${escapePointerToken(key)}`, visit, childKeyword({ node, key, named }))
+    walk({ node: value, pointer: `${pointer}/${escapePointerToken(key)}`, keyword: childKeyword({ node, key, named }) }, visit)
   }
 }
 
@@ -72,9 +74,9 @@ function findNearest(declarations: Array<string> | undefined, pointer: string): 
  * enclosing anchor, so a relative `$id` base or a recursively extended schema is not followed, upgrade when a spec needs that.
  */
 export function resolveSchemaIds(document: unknown): void {
-  const targets = memo.create<string, Array<string>>()
+  const targets = new Map<string, Array<string>>()
   const declare = (key: string, pointer: string) => memo(targets, key, () => []).push(pointer)
-  walk(document, '#', (node, pointer) => {
+  walk({ node: document, pointer: '#' }, (node, pointer) => {
     if (typeof node['$id'] === 'string') declare(node['$id'], pointer)
     for (const key of ['$anchor', '$dynamicAnchor']) {
       if (typeof node[key] === 'string') declare(`#${node[key]}`, pointer)
@@ -82,7 +84,7 @@ export function resolveSchemaIds(document: unknown): void {
   })
   if (!targets.size) return
 
-  walk(document, '#', (node, pointer) => {
+  walk({ node: document, pointer: '#' }, (node, pointer) => {
     const ref = typeof node['$ref'] === 'string' ? findNearest(targets.get(node['$ref']), pointer) : undefined
     if (ref) node['$ref'] = ref
     const dynamicRef = typeof node['$dynamicRef'] === 'string' ? findNearest(targets.get(node['$dynamicRef']), pointer) : undefined

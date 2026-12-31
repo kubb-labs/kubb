@@ -80,7 +80,7 @@ class Bundler {
   readonly #sources: Array<string>
   readonly #root: string | undefined
   readonly #signal: LoadOptions['signal']
-  readonly #cache = memo.create<string, Promise<unknown>>()
+  readonly #cache = new Map<string, Promise<unknown>>()
   // Why a file or URL was refused, by its key.
   readonly #refusals = new Map<string, Refusal>()
   // The input itself and its base for relative `$ref`s, since a `$ref` can point back at it.

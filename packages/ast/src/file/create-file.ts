@@ -1,6 +1,6 @@
 import { hash } from 'node:crypto'
 import path from 'node:path'
-import { memo } from '@internals/utils'
+import { BoundedMap, memo } from '@internals/utils'
 import type { FileNode, ImportNode } from '../nodes/file.ts'
 import { createImport } from '../nodes/import-export.ts'
 import { nodeKinds } from '../nodes/node-kinds.ts'
@@ -15,7 +15,7 @@ export type UserFileNode<TMeta extends object = object> = Omit<FileNode<TMeta>, 
   Pick<Partial<FileNode<TMeta>>, 'imports' | 'exports' | 'sources'>
 
 // Generators ask for the same output paths on every node, so each path is hashed once. Clearing at the limit bounds a long-running host.
-const fileIds = memo.create<string, string>({ max: 100_000 })
+const fileIds = new BoundedMap<string, string>(100_000)
 
 /**
  * Creates a fully resolved `FileNode` from a file input descriptor.

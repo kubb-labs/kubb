@@ -11,7 +11,7 @@ navigation:
 
 # Generate code from your API spec with Farm
 
-`kubb/farm` runs your `kubb.config.ts` once, before `farm build` continues. [Build tool plugins](/docs/6.x/integrations/build-tools) covers the `config` option and how the build runs Kubb.
+`kubb/farm` adds Kubb to Farm. [Build tool plugins](/docs/6.x/integrations/build-tools) covers when Kubb runs, the options, and spec imports.
 
 ::steps{level="2"}
 

@@ -1,61 +1,76 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest'
+import type { UnpluginKubbOptions } from './unplugin/unplugin-factory.ts'
 
-type PluginOptions = { dev?: boolean; build?: boolean; server?: boolean; client?: boolean }
-type AddPlugin = (plugin: () => unknown, options?: PluginOptions) => void
-type NuxtModule = { setup: (options: object, nuxt: { options: { dev: boolean; rootDir: string } }) => void }
-type Build = { dev: boolean; server: boolean }
+type Hook = (...args: Array<never>) => unknown
+type Nuxt = { options: { rootDir: string }; hook: (name: string, hook: Hook) => void }
+type NuxtModule = { setup: (options: UnpluginKubbOptions, nuxt: Nuxt) => void }
 
 const kit = vi.hoisted(() => ({
-  addVitePlugin: vi.fn<AddPlugin>(),
-  addWebpackPlugin: vi.fn<AddPlugin>(),
-  addRspackPlugin: vi.fn<AddPlugin>(),
+  addWebpackPlugin: vi.fn<(plugin: () => unknown, options?: object) => void>(),
+  addRspackPlugin: vi.fn<(plugin: () => unknown, options?: object) => void>(),
   defineNuxtModule: (module: unknown) => module,
 }))
+const generateOnce = vi.hoisted(() => vi.fn<(options: UnpluginKubbOptions) => Promise<void>>())
 
 vi.mock('@nuxt/kit', () => kit)
-// webpack and Rspack get one opaque plugin instance, so name each entry to tell which one the module adds.
-vi.mock('./webpack.ts', () => ({ default: () => 'generate and import' }))
-vi.mock('./rspack.ts', () => ({ default: () => 'generate and import' }))
-vi.mock('unplugin', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('unplugin')>()),
-  createWebpackPlugin: () => () => 'import',
-  createRspackPlugin: () => () => 'import',
+vi.mock('./unplugin/unplugin-factory.ts', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./unplugin/unplugin-factory.ts')>()),
+  generateOnce,
 }))
 
-/** Runs the module's `setup` for a Nuxt in dev or build mode. */
-async function setup({ dev }: { dev: boolean }): Promise<void> {
+const config = { input: './petStore.yaml', output: { path: './gen' } }
+
+/** Runs the module's `setup` and returns the hooks it adds to Nuxt, by name. */
+async function setup(): Promise<Map<string, Hook>> {
+  const hooks = new Map<string, Hook>()
   const { default: module } = await import('./nuxt.ts')
-  ;(module as unknown as NuxtModule).setup({ config: { input: './petStore.yaml', output: { path: './gen' } } }, { options: { dev, rootDir: '/app' } })
+  ;(module as unknown as NuxtModule).setup({ config }, { options: { rootDir: '/app' }, hook: (name, hook) => hooks.set(name, hook) })
+
+  return hooks
 }
 
-/** The plugins `add` registered for one build of Nuxt, the way `@nuxt/kit` scopes them. */
-function pluginsOf(add: typeof kit.addVitePlugin, { dev, server }: Build): Array<unknown> {
-  return add.mock.calls
-    .filter(([, options = {}]) => {
-      const { dev: inDev = true, build: inBuild = true, server: inServer = true, client: inClient = true } = options
-
-      return (dev ? inDev : inBuild) && (server ? inServer : inClient)
-    })
-    .flatMap(([plugin]) => plugin())
+/** Calls the hook the module added as `name`. */
+function callHook(hooks: Map<string, Hook>, name: string, ...args: Array<unknown>): unknown {
+  return (hooks.get(name) as ((...args: Array<unknown>) => unknown) | undefined)?.(...args)
 }
 
-const builds: Array<Build & { name: string; vite: Array<string>; bundler: Array<string> }> = [
-  { name: 'the client build', dev: false, server: false, vite: ['unplugin-kubb', 'unplugin-kubb:import'], bundler: ['generate and import'] },
-  { name: 'the server build', dev: false, server: true, vite: ['unplugin-kubb:import'], bundler: ['import'] },
-  { name: 'the dev client', dev: true, server: false, vite: ['unplugin-kubb:import'], bundler: ['import'] },
-  { name: 'the dev server', dev: true, server: true, vite: ['unplugin-kubb:import'], bundler: ['import'] },
-]
+const names = (plugins: unknown) => [plugins].flat(Infinity).map((plugin) => (plugin as { name?: string } | undefined)?.name)
 
 describe('nuxt', () => {
   beforeEach(() => {
     vi.clearAllMocks()
   })
 
-  test.each(builds)('generates only in the client build and loads imported specs everywhere: $name', async ({ vite, bundler, ...build }) => {
-    await setup(build)
+  test('generates once before the builds start, with the config lookup at the root of the app', async () => {
+    const hooks = await setup()
 
-    expect(pluginsOf(kit.addVitePlugin, build).map((plugin) => (plugin as { name: string }).name)).toStrictEqual(vite)
-    expect(pluginsOf(kit.addWebpackPlugin, build)).toStrictEqual(bundler)
-    expect(pluginsOf(kit.addRspackPlugin, build)).toStrictEqual(bundler)
+    expect(generateOnce).not.toHaveBeenCalled()
+
+    await callHook(hooks, 'build:before')
+
+    expect(generateOnce).toHaveBeenCalledExactlyOnceWith({ cwd: '/app', config })
+  })
+
+  test('adds the spec import loader to the Vite config every environment shares', async () => {
+    const viteConfig = { plugins: [{ name: 'existing' }] }
+
+    callHook(await setup(), 'vite:extend', { config: viteConfig })
+
+    expect(names(viteConfig.plugins)).toStrictEqual(['existing', 'unplugin-kubb:import'])
+  })
+
+  test('adds the spec import loader to the Rollup build of Nitro', async () => {
+    const nitroConfig = { rollupConfig: { plugins: [{ name: 'existing' }] } }
+
+    callHook(await setup(), 'nitro:config', nitroConfig)
+
+    expect(names(nitroConfig.rollupConfig.plugins)).toStrictEqual(['unplugin-kubb:import', 'existing'])
+  })
+
+  test('adds a plugin to every webpack and Rspack build', async () => {
+    await setup()
+
+    expect(kit.addWebpackPlugin).toHaveBeenCalledExactlyOnceWith(expect.any(Function))
+    expect(kit.addRspackPlugin).toHaveBeenCalledExactlyOnceWith(expect.any(Function))
   })
 })

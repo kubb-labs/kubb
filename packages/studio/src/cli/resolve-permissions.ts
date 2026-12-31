@@ -54,8 +54,7 @@ export function formatPermissionSummary(granted: Record<RunnerPermission, boolea
 export async function resolvePermissions(
   options: StudioOptions,
   credentials: Credentials,
-  configPath: string = KUBB_CONFIG_FILENAME,
-  { edit = false }: { edit?: boolean } = {},
+  { configPath = KUBB_CONFIG_FILENAME, edit = false }: { configPath?: string | undefined; edit?: boolean } = {},
 ): Promise<Record<RunnerPermission, boolean>> {
   const project = getProjectRoot()
   const remembered = credentials.projects?.[project]

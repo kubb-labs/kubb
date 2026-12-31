@@ -128,7 +128,7 @@ export async function prepareConnection(options: StudioOptions, signal?: AbortSi
  */
 function resolveConnectionPermissions(options: StudioOptions, credentials: Credentials, configPath: string): Promise<StudioOptions['permission']> {
   if (credentials.pairedWith === 'code') return Promise.resolve({ ...options.permission })
-  return resolvePermissions(options, credentials, configPath)
+  return resolvePermissions(options, credentials, { configPath })
 }
 
 export type WorkerState = 'starting' | 'connected' | 'reconnecting' | 'authentication required' | 'stopped'

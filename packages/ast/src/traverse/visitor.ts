@@ -386,21 +386,21 @@ function applyVisitor(node: Node, visitor: Visitor | VisitorOf<unknown>, parent:
  */
 export function transform<T extends Node>(node: T, options: TransformOptions): T {
   const { depth, parent, ...visitor } = options
-  const recurse = (depth ?? 'deep') === 'deep'
 
-  // Split the visitor out once and pass it, `recurse`, and `parent` as plain arguments, so the
-  // recursion builds no options object per node.
-  return transformNode(node, visitor, recurse, parent) as T
+  // One `pass` object is shared by the whole recursion, so no object is built per node.
+  return transformNode(node, parent, { visitor, recurse: (depth ?? 'deep') === 'deep' }) as T
 }
+
+type TransformPass = { visitor: Visitor; recurse: boolean }
 
 /**
  * Visits a single node, then immutably rebuilds its children. Returns the original
  * reference when neither the visitor nor the child rebuild changed anything, so callers
  * can detect "nothing changed" by identity and ancestors avoid reallocating.
  */
-function transformNode(node: Node, visitor: Visitor, recurse: boolean, parent: Node | undefined): Node {
-  const visited = (applyVisitor(node, visitor, parent) as Node | null | undefined) ?? node
-  return transformChildren(visited, visitor, recurse)
+function transformNode(node: Node, parent: Node | undefined, pass: TransformPass): Node {
+  const visited = (applyVisitor(node, pass.visitor, parent) as Node | null | undefined) ?? node
+  return transformChildren(visited, pass)
 }
 
 // Rebuilds an array lazily: allocates a new array only once a child actually changes, copying the unchanged
@@ -439,8 +439,8 @@ function transformValue(value: unknown, transformOnce: (child: Node) => Node): u
  * Immutably rebuilds a node's children, transforming each child node and leaving non-node values
  * (e.g. `additionalProperties: true`) intact.
  */
-function transformChildren(node: Node, visitor: Visitor, recurse: boolean): Node {
-  const keys = node.kind === nodeKinds.schema && !recurse ? undefined : VISITOR_KEYS[node.kind]
+function transformChildren(node: Node, pass: TransformPass): Node {
+  const keys = node.kind === nodeKinds.schema && !pass.recurse ? undefined : VISITOR_KEYS[node.kind]
   if (!keys) return node
 
   const record = node as unknown as Record<string, unknown>
@@ -449,7 +449,7 @@ function transformChildren(node: Node, visitor: Visitor, recurse: boolean): Node
   let done: Map<Node, Node> | undefined
   const transformOnce = (child: Node): Node => {
     done ??= new Map()
-    const next = done.get(child) ?? transformNode(child, visitor, recurse, node)
+    const next = done.get(child) ?? transformNode(child, node, pass)
     done.set(child, next)
     return next
   }

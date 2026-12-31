@@ -1,53 +1,5 @@
-import { describe, expect, it, vi } from 'vitest'
-import { inParallel, memo } from './promise.ts'
-
-describe('memo', () => {
-  it('computes once per key with a weak store (object keys)', () => {
-    const store = memo.create<{ v: number }, number>({ weak: true })
-    const a = { v: 1 }
-    const b = { v: 2 }
-    const compute = vi.fn((obj: { v: number }) => obj.v * 10)
-
-    expect(memo(store, a, () => compute(a))).toBe(10)
-    expect(memo(store, a, () => compute(a))).toBe(10)
-    expect(memo(store, b, () => compute(b))).toBe(20)
-    expect(compute).toHaveBeenCalledTimes(2)
-  })
-
-  it('treats a cached undefined as a hit', () => {
-    const store = memo.create<string, undefined>()
-    const compute = vi.fn(() => undefined)
-
-    expect(memo(store, 'k', compute)).toBeUndefined()
-    expect(memo(store, 'k', compute)).toBeUndefined()
-    expect(compute).toHaveBeenCalledTimes(1)
-  })
-
-  it('keeps only the last entry with max 1, and hits for an equal key', () => {
-    const store = memo.create<string, number>({ max: 1 })
-    const compute = vi.fn((key: string) => key.length)
-
-    memo(store, 'aa', () => compute('aa'))
-    memo(store, ['a', 'a'].join(''), () => compute('aa'))
-    memo(store, 'bbb', () => compute('bbb'))
-    memo(store, 'aa', () => compute('aa'))
-    expect(compute.mock.calls).toStrictEqual([['aa'], ['bbb'], ['aa']])
-  })
-
-  it('empties a store before the entry that would pass max', () => {
-    const store = memo.create<string, number>({ max: 2 })
-    const compute = vi.fn(() => 1)
-
-    memo(store, 'a', compute)
-    memo(store, 'b', compute)
-    memo(store, 'a', compute)
-    expect(compute).toHaveBeenCalledTimes(2)
-
-    memo(store, 'c', compute)
-    expect(store.has('a')).toBe(false)
-    expect(store.has('c')).toBe(true)
-  })
-})
+import { describe, expect, it } from 'vitest'
+import { inParallel } from './promise.ts'
 
 describe('inParallel', () => {
   it.each([0, 1.5])('rejects a limit of %s instead of running nothing', async (limit) => {
