@@ -3,7 +3,7 @@ import { resolve } from 'node:path'
 import { styleText } from 'node:util'
 import { findConfigFile, loadConfigs } from '@kubb/core/internal'
 import { exitCodeOf, isRichOutput, locateDiagnostics, trackRun } from '@kubb/core/internal/terminal'
-import { formatMs, getElapsedMs, pluralize, redactUrl, redactUrls, toError } from '@internals/utils'
+import { formatMs, getElapsedMs, loadModule, pluralize, redactUrl, redactUrls, toError } from '@internals/utils'
 import { type Config, checkoutGitInput, type Diagnostic, type DiagnosticPosition, Diagnostics, type ProblemDiagnostic, getInputKind } from '@kubb/core'
 import { version } from '../../../package.json'
 import { logCommandSummary } from '../../ui/summary.ts'
@@ -65,7 +65,7 @@ async function loadTargets({ input, configPath }: { input: string; configPath?: 
   const configFile = configPath ?? findConfigFile()
   // A config found by search that does not load must not block validating a file; an explicit `--config` still fails.
   const loaded = configFile
-    ? await loadConfigs({ configPath: configFile, input }).catch((error: unknown) => {
+    ? await loadConfigs({ configPath: configFile, input, loadModule }).catch((error: unknown) => {
         if (configPath) throw error
         warnSkippedConfig(error)
         return undefined

@@ -25,6 +25,7 @@ export {
   write,
   writeRaw,
 } from './fs.ts'
+export { loadModule } from './load-module.ts'
 export { isPublicAddress } from './public-address.ts'
 export { post } from './post.ts'
 export { pickStrings } from './pick-strings.ts'

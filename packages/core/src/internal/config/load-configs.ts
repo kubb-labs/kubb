@@ -1,6 +1,6 @@
 import { resolve } from 'node:path'
 import process from 'node:process'
-import { findConfigFile, loadConfigFile, CONFIG_EXTENSIONS } from './config-file.ts'
+import { findConfigFile, loadConfigFile, CONFIG_EXTENSIONS, type LoadModule } from './config-file.ts'
 import { type CLIOptions, type Config, Diagnostics } from '../../index.ts'
 import { toError } from '@internals/utils'
 
@@ -13,6 +13,8 @@ export type LoadConfigsOptions = {
   watch?: boolean | undefined
   /** Log level forwarded to the user's `defineConfig` function. */
   logLevel?: CLIOptions['logLevel'] | undefined
+  /** Imports the config file. */
+  loadModule: LoadModule
 }
 
 export type LoadConfigsResult = {
@@ -23,7 +25,7 @@ export type LoadConfigsResult = {
 }
 
 /** Discovers the Kubb config and resolves it into normalized configs, each guaranteed to have a `plugins` array. */
-export async function loadConfigs({ configPath, input, watch, logLevel }: LoadConfigsOptions): Promise<LoadConfigsResult> {
+export async function loadConfigs({ configPath, input, watch, logLevel, loadModule }: LoadConfigsOptions): Promise<LoadConfigsResult> {
   const file = configPath ? resolve(configPath) : findConfigFile()
   if (!file) {
     throw new Diagnostics.Error({
@@ -40,6 +42,7 @@ export async function loadConfigs({ configPath, input, watch, logLevel }: LoadCo
     configs = await loadConfigFile<Config>({
       file,
       cli: { config: configPath, input, watch, logLevel } satisfies CLIOptions,
+      loadModule,
     })
   } catch (error) {
     throw new Diagnostics.Error({

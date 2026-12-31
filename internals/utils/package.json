@@ -41,6 +41,9 @@
     "start": "tsdown --watch",
     "typecheck": "tsc"
   },
+  "dependencies": {
+    "jiti": "^2.7.0"
+  },
   "devDependencies": {
     "@types/node": "catalog:",
     "tinyexec": "catalog:"

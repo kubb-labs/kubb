@@ -29,6 +29,7 @@ export {
   type RedeemPairingCodeOptions,
 } from './pairing/pairing.ts'
 export { pushInput, type PushedRun, type PushInputOptions } from './generation/push-input.ts'
-export { defaultStudioUrl, editConfig, editConfigFile, loadModule } from '@kubb/core/internal'
+export { loadModule } from '@internals/utils'
+export { defaultStudioUrl, editConfig, editConfigFile } from '@kubb/core/internal'
 export { studioDiagnostics } from './runner/studio-diagnostics.ts'
 export { startTokenRefresher, type TokenRefresher } from './pairing/token-refresher.ts'
