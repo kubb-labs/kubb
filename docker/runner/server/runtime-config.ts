@@ -22,7 +22,7 @@ function parsePositiveInteger(value: string | undefined): number | undefined {
  * What the runner's environment variables resolve to, read once at boot.
  */
 class RuntimeConfig {
-  #env: Partial<NodeJS.ProcessEnv>
+  readonly #env: Partial<NodeJS.ProcessEnv>
 
   readonly studioUrl: string | undefined
   readonly root: string

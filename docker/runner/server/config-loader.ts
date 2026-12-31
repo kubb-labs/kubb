@@ -26,8 +26,8 @@ function getMissingModule(error: NodeJS.ErrnoException): string | undefined {
  * that is the CLI's job, and the two hosts resolve config their own way on purpose.
  */
 class ConfigLoader {
-  #path: string
-  #jiti: Jiti = createJiti(import.meta.url, {
+  readonly #path: string
+  readonly #jiti: Jiti = createJiti(import.meta.url, {
     jsx: {
       runtime: 'automatic',
       importSource: '@kubb/renderer-jsx',

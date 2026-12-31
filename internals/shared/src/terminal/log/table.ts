@@ -1,4 +1,5 @@
 import { stripVTControlCharacters, styleText } from 'node:util'
+import { defined } from '@internals/utils'
 import { logBlock } from './log.ts'
 
 /** The width a cell takes on screen: color codes from `styleText` take none. */
@@ -11,7 +12,7 @@ export function formatTable(rows: ReadonlyArray<ReadonlyArray<string>>): Array<s
   )
   return rows.map((row) =>
     row
-      .map((cell, index) => cell + ' '.repeat(widths[index]! - visibleWidth(cell)))
+      .map((cell, index) => cell + ' '.repeat(defined(widths[index]) - visibleWidth(cell)))
       .join('  ')
       .trimEnd(),
   )
@@ -20,5 +21,5 @@ export function formatTable(rows: ReadonlyArray<ReadonlyArray<string>>): Array<s
 /** Prints `rows` under a dim `header`, then each `footer` line dimmed. */
 export function logTable({ header, rows, footer = [] }: { header: Array<string>; rows: Array<Array<string>>; footer?: Array<string> }): void {
   const [head, ...body] = formatTable([header, ...rows])
-  logBlock([styleText('dim', head!), ...body, ...footer.map((line) => styleText('dim', line))])
+  logBlock([styleText('dim', defined(head)), ...body, ...footer.map((line) => styleText('dim', line))])
 }

@@ -1,3 +1,4 @@
+import { isKeyOf, isObject } from '@internals/utils'
 import type { ast } from '@kubb/kit'
 import { getFormatType, lengthKeys, metaDataKeys, narrowingKeys, numericFormats, numericKeys, stringKeys } from '../schema/keywords.ts'
 import { isReference } from '../schema/schema-checks.ts'
@@ -88,7 +89,10 @@ function isNarrowable(target: unknown): target is SchemaObject {
   const { type } = target as SchemaObject
   const types = (Array.isArray(type) ? type : [type]).filter((entry) => entry !== 'null')
 
-  return types.length === 1 && narrowableTypes.has(types[0]!)
+  const [only] = types
+
+  // A schema without `type` leaves one `undefined` entry.
+  return types.length === 1 && only !== undefined && narrowableTypes.has(only)
 }
 
 /** Whether a keyword next to a `$ref` replaces the target's: an annotation, `nullable` or an `x-` extension. */
@@ -101,7 +105,7 @@ function canMerge({ target, format, key, value }: { target: SchemaObject; format
   if (isOverride(key)) return true
   // A format node drops the keywords it does not keep, such as `pattern` on an email.
   if (typeof format === 'string' && key !== 'format' && !formatKeeps({ format, type: target.type }).has(key)) return false
-  const own = (target as Record<string, unknown>)[key]
+  const own = isObject(target) ? target[key] : undefined
   if (own !== undefined) return own === value
   // A new `format` parses the merge as that format, whose node can drop the target's other keywords, such as `pattern`.
   if (key === 'format') return target.type === 'string' && Object.keys(target).every((targetKey) => targetKey === 'type' || isOverride(targetKey))
@@ -115,7 +119,7 @@ function formatKeeps({ format, type }: { format: string; type: SchemaObject['typ
   const formatType = format === 'int64' || format === 'uint64' ? 'integer' : getFormatType(format)
   if (formatType === 'string') return type === 'integer' || type === 'number' ? numericKeys : stringKeys
 
-  return keptByFormatType[formatType as keyof typeof keptByFormatType] ?? new Set()
+  return formatType !== undefined && isKeyOf(keptByFormatType, formatType) ? keptByFormatType[formatType] : new Set()
 }
 
 /** The target with the keywords next to a `$ref` on top. */

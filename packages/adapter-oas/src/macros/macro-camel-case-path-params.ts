@@ -14,7 +14,10 @@ export const macroCamelCasePathParams = defineMacro({
     return {
       ...node,
       path: node.path.replace(/\{([^}]+)\}/g, (_match, name: string) => `{${names.get(name) ?? name}}`),
-      parameters: node.parameters.map((param) => (param.in === 'path' && names.has(param.name) ? { ...param, name: names.get(param.name)! } : param)),
+      parameters: node.parameters.map((param) => {
+        const name = param.in === 'path' ? names.get(param.name) : undefined
+        return name === undefined ? param : { ...param, name }
+      }),
     }
   },
 })

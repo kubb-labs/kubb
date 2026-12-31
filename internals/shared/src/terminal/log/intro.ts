@@ -1,5 +1,6 @@
 import { styleText } from 'node:util'
 import * as prompts from '@clack/prompts'
+import { defined } from '@internals/utils'
 import { isRichOutput } from '../env.ts'
 import { writer } from './log.ts'
 
@@ -16,8 +17,8 @@ const SPONSOR_TIPS = [
 const SPONSOR_LINKS = ['https://github.com/sponsors/stijnvanhulle', 'https://opencollective.com/kubb', 'https://kubb.dev/sponsors'] as const
 
 function nextTip(): string {
-  const tip = SPONSOR_TIPS[Math.floor(Math.random() * SPONSOR_TIPS.length)]!
-  const link = SPONSOR_LINKS[Math.floor(Math.random() * SPONSOR_LINKS.length)]!
+  const tip = defined(SPONSOR_TIPS[Math.floor(Math.random() * SPONSOR_TIPS.length)])
+  const link = defined(SPONSOR_LINKS[Math.floor(Math.random() * SPONSOR_LINKS.length)])
   return `${tip}: ${link}`
 }
 

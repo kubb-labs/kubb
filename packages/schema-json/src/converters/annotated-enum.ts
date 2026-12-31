@@ -1,3 +1,4 @@
+import { defined } from '@internals/utils'
 import type { ast } from '@kubb/kit'
 import { metaDataKeys } from '../schema/keywords.ts'
 import type { SchemaObject } from '../schema/schema-object.ts'
@@ -47,7 +48,7 @@ export function convertAnnotatedEnum(context: ConvertContext): ast.SchemaNode | 
   if (namedEnumValues.length !== members.length) return undefined
   if (hasDuplicates(namedEnumValues.map(({ name }) => name)) || hasDuplicates(namedEnumValues.map(({ value }) => value))) return undefined
 
-  const { primitive } = namedEnumValues[0]!
+  const { primitive } = defined(namedEnumValues[0])
   if (namedEnumValues.some((value) => value.primitive !== primitive)) return undefined
 
   return createNode(context, { type: 'enum', primitive, namedEnumValues })

@@ -259,6 +259,8 @@ function printCodeNode(node: ast.CodeNode): string {
       return printType(node)
     case ast.node.kinds.function:
       return printFunction(node)
+    case ast.node.kinds.arrowFunction:
+      break
   }
 
   return printArrowFunction(node)

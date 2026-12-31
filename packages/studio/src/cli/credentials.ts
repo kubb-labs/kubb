@@ -5,6 +5,7 @@ import process from 'node:process'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { findConfigFile, getConfigFolder } from '@internals/shared'
 import { resolveKubbDir } from '@internals/shared/cli'
+import { getErrorCode } from '@internals/utils'
 import type { RunnerPermission } from '../protocol.ts'
 
 /**
@@ -154,8 +155,8 @@ async function touch(lock: string): Promise<void> {
 async function tryLock(lock: string): Promise<boolean> {
   const taken = await mkdir(lock).then(
     () => true,
-    (error: NodeJS.ErrnoException) => {
-      if (error.code !== 'EEXIST') throw error
+    (error: unknown) => {
+      if (getErrorCode(error) !== 'EEXIST') throw error
       return false
     },
   )

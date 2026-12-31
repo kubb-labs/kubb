@@ -22,12 +22,13 @@ function validateKind({ operation, kind, isOption }: { operation: string; kind: 
 
 function validatePath({ path, isOutput }: { path: unknown; isOutput: boolean }): string | undefined {
   if (!Array.isArray(path) || !path.every(isNonEmptyString)) return 'path must be a list of option names'
-  if (path.length === 0) return 'no option path given'
+  const [head] = path
+  if (head === undefined) return 'no option path given'
 
   const unsafe = path.find((key) => !isSafeKey(key))
   if (unsafe !== undefined) return `${unsafe} cannot be used as an option name`
 
-  if (isOutput && !isOutputKey(path[0]!)) return `output.${path[0]} can only be changed in the config file`
+  if (isOutput && !isOutputKey(head)) return `output.${head} can only be changed in the config file`
 
   return undefined
 }

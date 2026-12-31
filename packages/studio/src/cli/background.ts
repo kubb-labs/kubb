@@ -6,7 +6,7 @@ import { connect as connectSocket, createServer } from 'node:net'
 import type { Server, Socket } from 'node:net'
 import path from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
-import { settled } from '@internals/utils'
+import { getErrorCode, isRecord, settled, toError } from '@internals/utils'
 import { Diagnostics } from '@kubb/core'
 import { x } from 'tinyexec'
 import '../runner/studio-diagnostics.ts'
@@ -110,21 +110,33 @@ export function createWorkerLog(options: { path: string; maxBytes?: number }): W
   return new WorkerLog(options)
 }
 
+function isWorkerState(value: unknown): value is WorkerState {
+  const known: ReadonlySet<unknown> = states
+  return known.has(value)
+}
+
+function isWorkerRecord(value: unknown): value is WorkerRecord {
+  if (!isRecord(value)) return false
+  const { id, pid, port, state, startedAt } = value
+  return (
+    typeof id === 'string' &&
+    /^[a-f0-9]{32}$/.test(id) &&
+    typeof pid === 'number' &&
+    Number.isInteger(pid) &&
+    pid > 1 &&
+    typeof port === 'number' &&
+    Number.isInteger(port) &&
+    port > 0 &&
+    port <= 65535 &&
+    isWorkerState(state) &&
+    (startedAt === undefined || typeof startedAt === 'number')
+  )
+}
+
 async function readWorker(home?: string): Promise<WorkerRecord | null> {
   try {
     const value: unknown = JSON.parse(await readFile(statePath(home), 'utf8'))
-    if (!value || typeof value !== 'object') return null
-    const record = value as Partial<WorkerRecord>
-    return typeof record.id === 'string' &&
-      /^[a-f0-9]{32}$/.test(record.id) &&
-      Number.isInteger(record.pid) &&
-      (record.pid ?? 0) > 1 &&
-      Number.isInteger(record.port) &&
-      (record.port ?? 0) > 0 &&
-      (record.port ?? 0) <= 65535 &&
-      states.has(record.state as WorkerState)
-      ? (record as WorkerRecord)
-      : null
+    return isWorkerRecord(value) ? value : null
   } catch {
     return null
   }
@@ -135,7 +147,7 @@ function isAlive(pid: number): boolean {
     process.kill(pid, 0)
     return true
   } catch (error) {
-    return (error as NodeJS.ErrnoException).code === 'EPERM'
+    return getErrorCode(error) === 'EPERM'
   }
 }
 
@@ -153,13 +165,13 @@ function requestWorker(record: WorkerRecord, command: 'status' | 'stop'): Promis
     })
     socket.once('end', () => {
       try {
-        const response = JSON.parse(received) as WorkerRecord
-        if (response.id !== record.id || response.pid !== record.pid || !states.has(response.state)) {
+        const response: unknown = JSON.parse(received)
+        if (!isWorkerRecord(response) || response.id !== record.id || response.pid !== record.pid) {
           throw new Diagnostics.Error({ code: Diagnostics.code.internalError, severity: 'error', message: 'Worker identity changed' })
         }
         resolve(response)
       } catch (error) {
-        reject(error)
+        reject(toError(error))
       }
     })
   })
@@ -191,12 +203,7 @@ export async function stopWorker(): Promise<boolean> {
   try {
     await requestWorker(record, 'stop')
   } catch (error) {
-    if (
-      (error as NodeJS.ErrnoException).code !== 'ECONNREFUSED' &&
-      isAlive(record.pid) &&
-      record.state !== 'stopped' &&
-      record.state !== 'authentication required'
-    ) {
+    if (getErrorCode(error) !== 'ECONNREFUSED' && isAlive(record.pid) && record.state !== 'stopped' && record.state !== 'authentication required') {
       throw new Diagnostics.Error({
         code: Diagnostics.code.studioWorkerFailed,
         severity: 'error',
@@ -261,7 +268,7 @@ class WorkerServer {
         this.#server.listen(port, '127.0.0.1', resolve)
       })
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'EADDRINUSE') throw error
+      if (getErrorCode(error) !== 'EADDRINUSE') throw error
       return false
     }
     this.#record.port = port
@@ -324,8 +331,8 @@ class WorkerServer {
       }
       if (!input.includes('\n')) return
       try {
-        const request = JSON.parse(input) as { id?: unknown; command?: unknown }
-        if (request.id !== record.id || !['status', 'stop'].includes(String(request.command))) {
+        const request: unknown = JSON.parse(input)
+        if (!isRecord(request) || request.id !== record.id || !['status', 'stop'].includes(String(request.command))) {
           socket.destroy()
           return
         }

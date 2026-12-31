@@ -129,6 +129,39 @@ export default defineConfig({
     'vitest/max-nested-describe': ['error', { max: 2 }],
     'vitest/valid-title': ['error', { disallowedWords: ['should'] }],
 
+    // Rust-style strictness: what a Rust compiler would reject. Each rule here maps to a Rust guarantee, so the code
+    // that passes them ports with fewer surprises.
+    // Bindings are immutable unless declared otherwise.
+    'prefer-const': 'error',
+    'no-var': 'error',
+    'no-param-reassign': 'error',
+    'no-multi-assign': 'error',
+    'typescript/prefer-readonly': 'error',
+    // A `match` covers every variant, or says so with a default.
+    'typescript/switch-exhaustiveness-check': ['error', { considerDefaultExhaustiveForUnions: true }],
+    // No implicit conversion between types.
+    eqeqeq: ['error', 'always', { null: 'ignore' }],
+    'typescript/restrict-plus-operands': 'error',
+    // An error is always an `Error`, and a caught one is `unknown` until checked.
+    'no-throw-literal': 'error',
+    'typescript/only-throw-error': 'error',
+    'typescript/prefer-promise-reject-errors': 'error',
+    'typescript/use-unknown-in-catch-callback-variable': 'error',
+    // A future is awaited where it is made, and never passed where nothing awaits it.
+    'typescript/no-misused-promises': 'error',
+    'typescript/return-await': 'error',
+    // An object keeps its shape: no keys from a prototype.
+    'guard-for-in': 'error',
+    'no-proto': 'error',
+    'no-prototype-builtins': 'error',
+    // No way around the type checker.
+    'no-new-func': 'error',
+    'typescript/ban-ts-comment': 'error',
+    'typescript/no-unsafe-function-type': 'error',
+    'typescript/no-import-type-side-effects': 'error',
+    // A value that may be absent is checked, never assumed.
+    'typescript/no-non-null-assertion': 'error',
+
     // Structure.
     'no-restricted-imports': ['error', { patterns: importPatterns }],
     'import/extensions': ['error', 'ignorePackages', { checkTypeImports: true }],
@@ -157,6 +190,9 @@ export default defineConfig({
       files: testFiles,
       rules: {
         'typescript/consistent-type-assertions': 'off',
+        'typescript/no-non-null-assertion': 'off',
+        'typescript/prefer-promise-reject-errors': 'off',
+        'typescript/use-unknown-in-catch-callback-variable': 'off',
         'max-lines': 'off',
         'max-lines-per-function': 'off',
         // Tests name an unused variable `_name`, extend a registry with an `interface`, keep a small helper next to its only

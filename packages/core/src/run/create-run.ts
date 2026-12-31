@@ -23,7 +23,9 @@ const sourcesKey = Symbol.for('kubb.events.sources')
 type SourcesHost = typeof globalThis & { [sourcesKey]?: WeakMap<KubbEvent, EventSource> }
 
 // On `globalThis`, so a host reads the source of an event that another copy of `@kubb/core` emitted.
-const sources = ((globalThis as SourcesHost)[sourcesKey] ??= new WeakMap())
+const sourcesHost = globalThis as SourcesHost
+const sources: WeakMap<KubbEvent, EventSource> = sourcesHost[sourcesKey] ?? new WeakMap()
+sourcesHost[sourcesKey] = sources
 
 // The fields that hold text a plugin, a tool, or a person wrote.
 const TEXT_FIELDS = new Set(['message', 'line', 'title', 'help', 'input', 'command', 'args'])

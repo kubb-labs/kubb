@@ -67,7 +67,7 @@ function convertAscii(text: string, pascal: boolean): string | undefined {
     const code = text.charCodeAt(index)
     if (code > 127) return undefined
 
-    const current = charClasses[code]!
+    const current = charClasses[code] ?? 0
     if (wordStart !== -1 && endsWord(text, index, previous, current)) {
       result += caseWord(text.slice(wordStart, index), isCamelHead)
       isCamelHead = false

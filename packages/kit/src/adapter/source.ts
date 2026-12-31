@@ -1,5 +1,5 @@
 import { access, stat } from 'node:fs/promises'
-import { describeFetchFailure, getErrorMessage, read, redactUrl, toError } from '@internals/utils'
+import { describeFetchFailure, getErrorMessage, isObject, read, redactUrl, toError } from '@internals/utils'
 import { Diagnostics } from '@kubb/core'
 import { CORE_SCHEMA, constructFromEvents, parseEvents } from 'js-yaml'
 import { rememberEvents, rememberJson } from './source-locator.ts'
@@ -152,9 +152,11 @@ export function parseYaml(
 ): object {
   if (json && /^\s*[[{]/.test(data)) {
     try {
-      const document = JSON.parse(data) as object
-      if (remember) rememberJson(data)
-      return document
+      const parsed: unknown = JSON.parse(data)
+      if (isObject(parsed)) {
+        if (remember) rememberJson(data)
+        return parsed
+      }
     } catch {
       // Not JSON, so YAML parses it below.
     }

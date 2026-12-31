@@ -13,8 +13,8 @@ export type HeartbeatOptions = {
  * Pings an uptime monitor every five minutes, so the monitor notices when the runner is gone.
  */
 class Heartbeat {
-  #url: string | undefined
-  #signal: AbortSignal
+  readonly #url: string | undefined
+  readonly #signal: AbortSignal
 
   constructor({ url, signal }: HeartbeatOptions) {
     this.#url = url

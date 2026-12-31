@@ -106,14 +106,14 @@ export class Resolver {
    * How this plugin names a node's file, from `options.file.name`, so readers in other plugins find the same file.
    */
   readonly fileName: (node: SchemaNode | OperationNode, exportName?: string) => string | undefined
-  #options: ResolverBuildOptions
-  #memo = memo.create<string, unknown>()
-  #names = { renamer: createRenamer(), strings: memo.create<string, string>(), arrays: createNameNode() }
-  #fileNames = { renamer: createRenamer(), strings: memo.create<string, string>(), arrays: createNameNode() }
-  #outputDirs = memo.create<Output, Map<string, string>>({ weak: true })
-  #tagParents = new Map<string, string>()
+  readonly #options: ResolverBuildOptions
+  readonly #memo = memo.create<string, unknown>()
+  readonly #names = { renamer: createRenamer(), strings: memo.create<string, string>(), arrays: createNameNode() }
+  readonly #fileNames = { renamer: createRenamer(), strings: memo.create<string, string>(), arrays: createNameNode() }
+  readonly #outputDirs = memo.create<Output, Map<string, string>>({ weak: true })
+  readonly #tagParents = new Map<string, string>()
   // `options.file.baseName` and `options.file.path`, bound to the resolver so they can reach `this`.
-  #fileRules: FileRules
+  readonly #fileRules: FileRules
 
   constructor(options: ResolverBuildOptions) {
     this.pluginName = options.pluginName

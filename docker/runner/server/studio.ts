@@ -76,12 +76,12 @@ function permissionEnv(permission: string): string {
  * and holds the connection open until shutdown.
  */
 class Runner {
-  #signal: AbortSignal
-  #config: RuntimeConfig
-  #configLoader: ConfigLoader
-  #studioUrl: string
-  #replicaIndex: number
-  #store: CredentialStore = createCredentialStore()
+  readonly #signal: AbortSignal
+  readonly #config: RuntimeConfig
+  readonly #configLoader: ConfigLoader
+  readonly #studioUrl: string
+  readonly #replicaIndex: number
+  readonly #store: CredentialStore = createCredentialStore()
   #credentials: Credentials | null = null
   #refresher: TokenRefresher | undefined
   #runnerSlug: string | undefined
@@ -342,7 +342,7 @@ class Runner {
             try {
               return await this.#configLoader.load()
             } catch (error) {
-              logger.error('runner:config', (error as Error).message, { configPath })
+              logger.error('runner:config', error instanceof Error ? error.message : String(error), { configPath })
               throw error
             }
           },

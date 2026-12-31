@@ -1,4 +1,4 @@
-import { memo } from '@internals/utils'
+import { defined, memo } from '@internals/utils'
 import { ast, type ConstNode, type FileNode, type ImportNode, type ModuleName, type SourceNode, type Space, type TypeNode } from '@kubb/ast'
 import { namesIn, referencesIn, wrap, type Lang } from './identifiers.ts'
 import type { InlineTextKind } from './rewrite-nodes.ts'
@@ -120,7 +120,7 @@ export class Definitions {
 
   #definitionOf(binding: Binding): Definition {
     const byName = memo(this.#definitions, binding.path, () => new Map<string, Definition>())
-    return memo(byName, binding.name, () => readDefinition({ ...binding, id: idOf(binding), file: this.#virtual.get(binding.path)! }))
+    return memo(byName, binding.name, () => readDefinition({ ...binding, id: idOf(binding), file: defined(this.#virtual.get(binding.path)) }))
   }
 }
 
