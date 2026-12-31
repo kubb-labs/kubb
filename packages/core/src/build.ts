@@ -215,7 +215,7 @@ export async function runPasses(context: BuildContext): Promise<Pick<BuildResult
 }
 
 /**
- * Pass 1. Works out the directories `output.clean` empties, normalizes, checks and orders the plugins, and reads
+ * Works out the directories `output.clean` empties, normalizes, checks and orders the plugins, and reads
  * `config.input` into the source the adapter parses.
  * Throws `KUBB_CLEAN_ROOT` when a directory to empty is the project root or a parent of it.
  */
@@ -244,11 +244,11 @@ export function resolve(context: BuildContext): void {
 }
 
 /**
- * Pass 2. Parses the input with the adapter into `context.input`. A config without an adapter has no input.
+ * Parses the input with the adapter into `context.input`. A config without an adapter has no input.
  */
 async function parse(context: BuildContext): Promise<void> {
   context.signal.throwIfAborted()
-  if (context.input || !context.adapter || !context.source) return
+  if (!context.adapter || !context.source) return
 
   const { node, document, sources } = await parseAdapterSource({
     adapter: context.adapter,
@@ -260,7 +260,7 @@ async function parse(context: BuildContext): Promise<void> {
 }
 
 /**
- * Pass 3. Runs each plugin's `setup`, in plugin order, and keeps what it returns on the plugin: the resolved options,
+ * Runs each plugin's `setup`, in plugin order, and keeps what it returns on the plugin: the resolved options,
  * the resolver, the templates, the macros, the printer and `finalize`. The files go to the file manager.
  */
 export async function setupPlugins(context: BuildContext): Promise<void> {
@@ -298,7 +298,7 @@ export async function setupPlugins(context: BuildContext): Promise<void> {
 }
 
 /**
- * Pass 4. Reports the parsed input, calls `kubb:plugins:start`, and starts one action per plugin.
+ * Reports the parsed input, calls `kubb:plugins:start`, and starts one action per plugin.
  */
 async function start(context: BuildContext): Promise<void> {
   const { adapter, config, input } = context
@@ -335,7 +335,7 @@ async function start(context: BuildContext): Promise<void> {
 }
 
 /**
- * Pass 5. Walks schemas and operations through every plugin's templates, and adds the files they return. The walk is
+ * Walks schemas and operations through every plugin's templates, and adds the files they return. The walk is
  * node-outer: each node goes to every plugin in dependency order, schemas before operations, so file output stays
  * deterministic across runs.
  *
@@ -375,7 +375,7 @@ async function walk(context: BuildContext): Promise<void> {
 }
 
 /**
- * Pass 6. Moves inline sources into the files that import them and drops the virtual files, before `finalize`, the
+ * Moves inline sources into the files that import them and drops the virtual files, before `finalize`, the
  * barrels and the write see them.
  */
 function inline({ fileManager }: BuildContext): void {
@@ -397,7 +397,7 @@ function inline({ fileManager }: BuildContext): void {
 }
 
 /**
- * Pass 7. Runs each plugin's `finalize`, merges the files it returns, then ends every plugin in plugin order, so its
+ * Runs each plugin's `finalize`, merges the files it returns, then ends every plugin in plugin order, so its
  * duration and success cover `finalize` too.
  */
 async function finalize(context: BuildContext): Promise<void> {
@@ -420,7 +420,7 @@ async function finalize(context: BuildContext): Promise<void> {
 }
 
 /**
- * Pass 8. Adds the barrel files `output.barrel` asks for, which ends the `plugins` step. They see the files of every
+ * Adds the barrel files `output.barrel` asks for, which ends the `plugins` step. They see the files of every
  * plugin, those added in `finalize` too.
  */
 function barrels(context: BuildContext): void {
@@ -430,7 +430,7 @@ function barrels(context: BuildContext): void {
 }
 
 /**
- * Pass 9. Calls `kubb:plugins:done` with every file of the build, empties `cleanPaths`, then writes every generated
+ * Calls `kubb:plugins:done` with every file of the build, empties `cleanPaths`, then writes every generated
  * file once, after `finalize` and the barrels have had their chance to add more. Writing mid-generation measured no
  * faster in practice, so a single pass keeps the pipeline simpler.
  */
@@ -454,7 +454,7 @@ async function write(context: BuildContext): Promise<Array<GeneratedFile>> {
 }
 
 /**
- * Pass 10, also after a failed build. Reports a rejection, always as an error, instead of throwing.
+ * Settles the adapter, also after a failed build. Reports a rejection, always as an error, instead of throwing.
  */
 async function settle({ adapter }: BuildContext): Promise<void> {
   if (!adapter?.settle) return
@@ -535,7 +535,7 @@ async function endPlugin(context: BuildContext, { plugin, elapsedMs, error, cras
   })
   await nextTurn()
 
-  const timing = Diagnostics.performance({ plugin: plugin.name, duration })
+  const timing = Diagnostics.performance({ plugin: name, duration })
   if (!error) return [timing]
 
   const diagnostic = Diagnostics.fromExtension(error, { kind: 'plugin', extension: plugin })
