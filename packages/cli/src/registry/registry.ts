@@ -1,6 +1,6 @@
 import { stripVTControlCharacters } from 'node:util'
 import { REGISTRY_ID_PATTERN } from './registry-id.ts'
-import { defined, describeFetchFailure, getErrorMessage, toError } from '@internals/utils'
+import { defined, describeFetchFailure, getErrorMessage, isRecord, toError } from '@internals/utils'
 import { checkCompatibility, Diagnostics, type ExtensionManifest, isRegistryEntry, type RegistryArtifact, type RegistryEntry } from '@kubb/core'
 import { difference, isLessThan, isValid } from 'verkit'
 
@@ -132,8 +132,8 @@ export async function fetchRegistryIndex(): Promise<Array<RegistryEntry>> {
     })
   }
 
-  const index = (await response.json().catch(() => undefined)) as { version?: unknown; extensions?: unknown } | null | undefined
-  if (response.status !== 200 || index?.version !== 1 || !Array.isArray(index.extensions)) {
+  const index: unknown = await response.json().catch(() => undefined)
+  if (response.status !== 200 || !isRecord(index) || index.version !== 1 || !Array.isArray(index.extensions)) {
     throw new Diagnostics.Error({
       code: Diagnostics.code.inputRequestFailed,
       severity: 'error',

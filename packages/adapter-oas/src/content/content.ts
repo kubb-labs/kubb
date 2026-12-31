@@ -1,4 +1,4 @@
-import { escapePointerToken } from '@internals/utils'
+import { escapePointerToken, isObject } from '@internals/utils'
 import type { ast } from '@kubb/kit'
 import { collectSiblingProperties, isReference, pickExtensions, type ReferenceObject, type Refs, type SchemaObject } from '@kubb/schema-json'
 import { getBinaryFallbackSchema } from './mime-type.ts'
@@ -148,8 +148,8 @@ function collectPropertyKeysByFlag({ schema, flag, refs }: { schema: SchemaObjec
 
 // The flag counts next to a property `$ref` and on its target.
 function hasFlag({ prop, flag, refs }: { prop: unknown; flag: ReadWriteFlag; refs: Refs }): boolean {
-  if (!prop || typeof prop !== 'object') return false
-  if ((prop as Record<string, unknown>)[flag]) return true
+  if (!isObject(prop)) return false
+  if (prop[flag]) return true
   const target = isReference(prop) ? refs.resolve<SchemaObject>(prop.$ref, { report: false }) : null
   return !!target?.[flag]
 }

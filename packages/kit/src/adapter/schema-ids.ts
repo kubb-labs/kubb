@@ -1,4 +1,4 @@
-import { escapePointerToken, memo, namedMapKeys } from '@internals/utils'
+import { escapePointerToken, isObject, memo, namedMapKeys } from '@internals/utils'
 
 const DATA_KEYS = new Set(['example', 'examples', 'const', 'enum', 'default'])
 const ID_KEYS = ['$id', '$anchor', '$dynamicAnchor'] as const
@@ -13,8 +13,8 @@ function childKeyword({ node, key, named }: { node: object; key: string; named: 
 }
 
 function walk(node: unknown, pointer: string, visit: (node: Record<string, unknown>, pointer: string) => void, keyword?: string): void {
-  if (!node || typeof node !== 'object') return
-  if (!Array.isArray(node)) visit(node as Record<string, unknown>, pointer)
+  if (!isObject(node)) return
+  if (!Array.isArray(node)) visit(node, pointer)
   const named = isNamedMap({ node, keyword })
   for (const [key, value] of Object.entries(node)) {
     if (!named && isDataOrExtension(key)) continue
@@ -33,23 +33,21 @@ function isDataOrExtension(key: string): boolean {
   return DATA_KEYS.has(key) || key.startsWith('x-')
 }
 
-function scanNode({ scan, node, readsIds }: { scan: DocumentScan; node: object; readsIds: boolean }): void {
-  const record = node as Record<string, unknown>
-  const ref = record['$ref']
+function scanNode({ scan, node, readsIds }: { scan: DocumentScan; node: Record<string, unknown>; readsIds: boolean }): void {
+  const ref = node['$ref']
   if (typeof ref === 'string' && !ref.startsWith('#')) scan.hasExternalRef = true
-  if (readsIds && !Array.isArray(node) && ID_KEYS.some((key) => typeof record[key] === 'string')) scan.hasSchemaIds = true
+  if (readsIds && !Array.isArray(node) && ID_KEYS.some((key) => typeof node[key] === 'string')) scan.hasSchemaIds = true
 }
 
 /** Answers, in one walk and without building JSON pointers, what the loading steps after it need to know. */
 export function scanDocument(document: unknown): DocumentScan {
   const scan: DocumentScan = { hasExternalRef: false, hasSchemaIds: false }
   const visit = ({ node, readsIds, keyword }: { node: unknown; readsIds: boolean; keyword?: string | undefined }): void => {
-    if (!node || typeof node !== 'object') return
+    if (!isObject(node)) return
     scanNode({ scan, node, readsIds })
     const named = isNamedMap({ node, keyword })
-    const record = node as Record<string, unknown>
-    for (const key of Object.keys(record)) {
-      visit({ node: record[key], readsIds: readsIds && (named || !isDataOrExtension(key)), keyword: childKeyword({ node, key, named }) })
+    for (const key of Object.keys(node)) {
+      visit({ node: node[key], readsIds: readsIds && (named || !isDataOrExtension(key)), keyword: childKeyword({ node, key, named }) })
     }
   }
   visit({ node: document, readsIds: true })

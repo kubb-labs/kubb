@@ -1,7 +1,7 @@
 import { readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { resolveKubbDir } from '@internals/shared/cli'
-import { isCIEnvironment } from '@internals/utils'
+import { isCIEnvironment, isRecord } from '@internals/utils'
 import { isValid } from 'verkit'
 
 /** NPM registry endpoint used to check for @kubb/cli updates. */
@@ -20,9 +20,9 @@ type StoredCheck = {
 }
 
 function isStoredCheck(value: unknown): value is StoredCheck {
-  const check = value as Partial<StoredCheck> | null
-  const version = check?.version
-  return (version === undefined || (typeof version === 'string' && isValid(version))) && typeof check?.checkedAt === 'number'
+  if (!isRecord(value)) return false
+  const { version, checkedAt } = value
+  return (version === undefined || (typeof version === 'string' && isValid(version))) && typeof checkedAt === 'number'
 }
 
 const getStorePath = () => path.join(resolveKubbDir('cache'), 'update-check.json')
@@ -56,8 +56,8 @@ async function fetchLatestVersion(signal: AbortSignal): Promise<string | undefin
   try {
     const res = await fetch(KUBB_NPM_PACKAGE_URL, { signal: AbortSignal.any([signal, AbortSignal.timeout(UPDATE_CHECK_TIMEOUT_MS)]) })
     if (!res.ok) return undefined
-    const data = (await res.json()) as { version?: unknown }
-    return typeof data.version === 'string' && isValid(data.version) ? data.version : undefined
+    const data: unknown = await res.json()
+    return isRecord(data) && typeof data.version === 'string' && isValid(data.version) ? data.version : undefined
   } catch {
     return undefined
   }

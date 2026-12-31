@@ -1,4 +1,4 @@
-import { defined } from '@internals/utils'
+import { defined, isObject } from '@internals/utils'
 import { ast } from '@kubb/kit'
 import { enumDescriptionKeys, enumExtensionKeys } from '../schema/keywords.ts'
 import type { SchemaObject } from '../schema/schema-object.ts'
@@ -99,7 +99,7 @@ function getEnumPrimitive(type: string | undefined, values: Array<EnumValue>): '
  */
 function readMemberList<T>({ schema, keys, isMember }: { schema: SchemaObject; keys: ReadonlyArray<string>; isMember: (value: unknown) => boolean }): Array<T> {
   const key = keys.find((name) => name in schema)
-  const list = key ? (schema as Record<string, unknown>)[key] : undefined
+  const list = key && isObject(schema) ? schema[key] : undefined
 
   return Array.isArray(list) ? list.filter((_, index) => isMember(defined(schema.enum)[index])) : []
 }

@@ -2,6 +2,7 @@ import { styleText } from 'node:util'
 import dryrun from '@gunshi/plugin-dryrun'
 import { cli, type Command } from 'gunshi'
 import { exitCode, exitCodeOf, isAgent, isDisabled as isTelemetryDisabled, readTelemetrySettings, writeTelemetrySettings } from '@internals/shared/cli'
+import { isKeyOf } from '@internals/utils'
 import { version } from '../package.json'
 import { getBanner, wantsMascot } from './ui/mascot.ts'
 import { command as generateCommand } from './commands/generate/generate.ts'
@@ -40,7 +41,7 @@ export async function run(argv: Array<string> = process.argv.slice(2)): Promise<
   const name = argv.find((arg) => !arg.startsWith('-')) ?? ''
   // The named subcommand alone; every one for the root help; none otherwise, since an unknown first argument falls back to `generate`.
   let names: Array<CommandName> = []
-  if (Object.hasOwn(commandLoaders, name)) names = [name as CommandName]
+  if (isKeyOf(commandLoaders, name)) names = [name]
   if (!names.length && argv.some((arg) => HELP_FLAGS.has(arg))) names = Object.keys(commandLoaders) as Array<CommandName>
   const commands: Record<string, Command> = Object.fromEntries(
     await Promise.all(names.map(async (key) => [key, (await commandLoaders[key]()).command] as const)),

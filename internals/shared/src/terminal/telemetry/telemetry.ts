@@ -4,7 +4,7 @@ import { existsSync } from 'node:fs'
 import os from 'node:os'
 import process from 'node:process'
 import { type Config, type Diagnostic, Diagnostics, eventName, type KubbEvent, type ProblemDiagnostic } from '@kubb/core'
-import { getElapsedMs, getErrorChain, isCIEnvironment, runtime } from '@internals/utils'
+import { getElapsedMs, getErrorChain, isCIEnvironment, isRecord, runtime } from '@internals/utils'
 import { getAgentProfile } from 'gunshi/agent'
 import { readTelemetrySettings } from './telemetry-settings.ts'
 
@@ -141,7 +141,7 @@ export function toTelemetryPlugins(plugins: Config['plugins']): Array<TelemetryP
 
   return plugins
     .filter((plugin) => plugin && typeof plugin === 'object')
-    .map(({ meta, options }) => ({ name: meta?.name ?? '', options: (options ?? {}) as Record<string, unknown> }))
+    .map(({ meta, options }) => ({ name: meta?.name ?? '', options: isRecord(options) ? options : {} }))
 }
 
 /** The command that `event` ended in a formatter, linter or post-generate step, or `undefined` for any other event. */

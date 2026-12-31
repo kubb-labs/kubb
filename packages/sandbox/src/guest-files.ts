@@ -25,6 +25,10 @@ export async function markSaved(guest: Guest): Promise<void> {
   await run({ guest, command: `touch ${MARKER}` })
 }
 
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null
+}
+
 /** A JSON file in the guest as an object, or undefined when it is missing or holds no object. No shell reads the path. */
 async function readJson({ guest, path }: { guest: Guest; path: string }): Promise<Record<string, unknown> | undefined> {
   const result = await guest.exec('cat', [path], { user: 'root', cwd: ROOT })
@@ -33,7 +37,7 @@ async function readJson({ guest, path }: { guest: Guest; path: string }): Promis
   try {
     const value: unknown = JSON.parse(result.stdout)
 
-    return typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : undefined
+    return isObject(value) ? value : undefined
   } catch {
     return undefined
   }
