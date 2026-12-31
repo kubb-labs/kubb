@@ -1,11 +1,45 @@
-import type { PossiblePromise } from '@internals/utils'
+import { isRecord, type PossiblePromise } from '@internals/utils'
 import { ast, type InputNode, type Macro } from '@kubb/ast'
 import { Diagnostics, resolveOptions } from '@kubb/core'
-import type { Adapter, AdapterType, AdapterParseOptions, AdapterParseResult, AdapterSource, AdapterValidateOptions, ExtensionMeta } from '@kubb/core'
-import { type OptionsSetup, toCoreSetup } from '../setup.ts'
+import type {
+  Adapter,
+  AdapterType,
+  AdapterParseOptions,
+  AdapterParseResult,
+  AdapterSource,
+  AdapterValidateOptions,
+  ExtensionMeta,
+  ExtensionSetup,
+} from '@kubb/core'
 import { loadCustom, loadDocument } from './bundle.ts'
 import { type AdapterDocument, createDocument } from './document.ts'
 import { locate } from './sourceLocator.ts'
+
+/**
+ * The `setup` of an adapter. It takes the user's options and returns the resolved ones as `{ options }`, which
+ * Kubb merges onto the user's options. Without a return, `parse` receives the user's options.
+ */
+export type OptionsSetup<TOptions extends object = object, TResolvedOptions extends object = TOptions> = (
+  options: TOptions,
+) => { options: TResolvedOptions } | void
+
+/**
+ * Turns the `setup` of an adapter into the one core runs.
+ */
+function toCoreSetup({ meta: { name }, setup }: { meta: ExtensionMeta; setup: OptionsSetup | undefined }): ExtensionSetup {
+  return (options, ctx) => {
+    const returned: unknown = setup?.(options)
+    if (returned === undefined || returned === null) return
+    if (isRecord(returned) && isRecord(returned.options) && Object.keys(returned).length === 1) return ctx.setOptions(returned.options)
+
+    throw new Diagnostics.Error({
+      code: Diagnostics.code.invalidPluginOptions,
+      severity: 'error',
+      message: `\`setup\` of the adapter "${name}" returned something other than \`{ options }\`.`,
+      help: 'Return the resolved options as `{ options }`, or return nothing to keep the options of the user.',
+    })
+  }
+}
 
 /**
  * What `parse` of an adapter gets.

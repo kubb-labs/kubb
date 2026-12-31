@@ -20,19 +20,28 @@ export { assertPluginOption, assertValidConfig, assertTree } from './asserts.ts'
 export { snapshotTree } from './snapshotTree.ts'
 export { Diagnostics, isExtensionManifest, manifestProblems } from '@kubb/core'
 export { defineTemplate } from './template.ts'
-export type { FileOptions, FileTarget } from './file.ts'
 export { code } from './code.ts'
 export type { Code, CodeValue } from './code.ts'
-export type { From, FromResolver, RefName } from './from.ts'
-export { createResolver, defineResolver, Resolver, toFilePath } from './resolver/resolver.ts'
+export { createResolver, defineResolver, Resolver, toFilePath } from '@kubb/core'
 export { defineExtension } from './extension.ts'
-export type { KitSetupContext } from './extension.ts'
-export type { PluginParts } from './setup.ts'
 export type { AdapterContext, AdapterDefinition } from './adapter/specAdapter.ts'
 export type { AdapterDocument } from './adapter/document.ts'
-export type { KitVisitContext, ProvideName, PluginType, PrinterContext, PrinterFactory, Template, TemplateContext, TemplateKind } from './types.ts'
-export type { ResolveOptionsContext } from './resolver/resolveOptions.ts'
 export type {
+  FileOptions,
+  FileTarget,
+  FinalizeContext,
+  From,
+  FromResolver,
+  PluginParts,
+  PluginType,
+  PrinterContext,
+  PrinterFactory,
+  ProvideName,
+  RefName,
+  ResolveOptionsContext,
+  Template,
+  TemplateContext,
+  TemplateKind,
   ResolveBannerContext,
   ResolveBannerFile,
   ResolveFileOptions,
@@ -46,8 +55,6 @@ export type {
   ResolverInput,
   ResolverPatch,
   ResolverPathParams,
-} from './resolver/types.ts'
-export type {
   Adapter,
   AdapterFactory,
   AdapterParseOptions,

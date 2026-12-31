@@ -4,7 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, test, vi } from 'vitest'
 import { type Diagnostic, Diagnostics } from './diagnostics.ts'
 import { Driver } from './driver.ts'
 import type { Config } from './types.ts'
-import type { Plugin, PluginVisitContext, PluginVisitor } from './plugin.ts'
+import type { Plugin, Template, TemplateContext } from './plugin.ts'
+import type { PluginParts } from './setup.ts'
 import type { KubbEvent } from './kubbEvents.ts'
 import { createRun, type Run } from './run.ts'
 import { checkoutGitInput } from './gitInput.ts'
@@ -109,7 +110,7 @@ describe('Driver#setup', () => {
   })
 })
 
-describe('PluginVisitContext diagnostics', () => {
+describe('TemplateContext diagnostics', () => {
   let driver: Driver
 
   beforeEach(async () => {
@@ -121,7 +122,7 @@ describe('PluginVisitContext diagnostics', () => {
     return driver.getContext(driver.plugins.get('pluginA')!)
   }
 
-  function collect(fn: (ctx: PluginVisitContext) => void): Array<Diagnostic> {
+  function collect(fn: (ctx: TemplateContext) => void): Array<Diagnostic> {
     const diagnostics: Array<Diagnostic> = []
     Diagnostics.scope(
       (diagnostic) => diagnostics.push(diagnostic),
@@ -150,7 +151,9 @@ describe('PluginVisitContext diagnostics', () => {
   })
 
   it('sends no event for a diagnostic it reports, since the build sends it once at the end', async () => {
-    const { diagnostics, events } = await runPlugins([{ meta: { name: 'a' }, setup: () => ({ finalize: (_files, ctx) => void ctx.error('boom') }) }])
+    const { diagnostics, events } = await runPlugins([
+      { meta: { name: 'a' }, setup: (): PluginParts => ({ finalize: (_files, ctx) => void ctx.error('boom') }) },
+    ])
 
     expect(diagnostics).toMatchObject([{ message: 'boom' }, { kind: 'performance' }])
     expect(events.filter(({ type }) => type === 'kubb:diagnostic' || type === 'kubb:message')).toStrictEqual([])
@@ -225,16 +228,25 @@ describe('Driver git input', () => {
   })
 })
 
-describe('Driver visitor', () => {
-  function withVisitor(name: string, visitor: PluginVisitor): Plugin {
-    return { meta: { name }, setup: () => ({ visitor }) }
+type Visit = (node: SchemaNode | OperationNode, ctx: TemplateContext) => unknown
+type Walk = { visit?: Visit; end?: (ctx: TemplateContext) => unknown }
+
+// One template per node kind: `visit` for each schema and operation, `end` for all operations once.
+function walkTemplates({ visit, end }: Walk): Array<Template> {
+  return [
+    { kind: 'Schema', render: async (node, ctx) => void (await visit?.(node, ctx)) },
+    { kind: 'Operation', render: async (node, ctx) => void (await visit?.(node, ctx)) },
+    { kind: 'Operations', render: async (_node, ctx) => void (await end?.(ctx)) },
+  ]
+}
+
+describe('Driver walk', () => {
+  function withTemplates(name: string, walk: Walk, parts: Partial<PluginParts> = {}): Plugin {
+    return { meta: { name }, setup: () => ({ ...parts, templates: walkTemplates(walk) }) }
   }
 
   function visitPlugin(name: string, log: Array<string>, fail?: string): Plugin {
-    return withVisitor(name, {
-      start(ctx) {
-        log.push(`${ctx.plugin.name}:start`)
-      },
+    return withTemplates(name, {
       visit(node) {
         if (node.kind === 'Operation') {
           log.push(`${name}:operation:${node.operationId}`)
@@ -257,8 +269,6 @@ describe('Driver visitor', () => {
     await driver.run()
 
     expect(log).toStrictEqual([
-      'visitA:start',
-      'visitB:start',
       'visitA:schema:Pet',
       'visitB:schema:Pet',
       'visitA:schema:Store',
@@ -277,8 +287,8 @@ describe('Driver visitor', () => {
 
     const { diagnostics, events } = await runPlugins([visitPlugin('boom', log, 'Store'), visitPlugin('after', log)])
 
-    expect(log.filter((entry) => entry.startsWith('boom:'))).toStrictEqual(['boom:start', 'boom:schema:Pet'])
-    expect(log.filter((entry) => entry.startsWith('after:'))).toHaveLength(6)
+    expect(log.filter((entry) => entry.startsWith('boom:'))).toStrictEqual(['boom:schema:Pet'])
+    expect(log.filter((entry) => entry.startsWith('after:'))).toHaveLength(5)
     expect(endedPlugins(events)).toMatchObject([
       { name: 'boom', status: 'failed', error: { message: expect.any(String) } },
       { name: 'after', status: 'success' },
@@ -304,7 +314,7 @@ describe('Driver visitor', () => {
     // Only a step of a plugin moves the fake clock, so each duration is exact.
     const wait = async (ms: number) => void (await vi.advanceTimersByTimeAsync(ms))
     const perKind =
-      ({ schema = 0, operation = 0 }: { schema?: number; operation?: number }): PluginVisitor['visit'] =>
+      ({ schema = 0, operation = 0 }: { schema?: number; operation?: number }): Visit =>
       (node) =>
         wait(node.kind === 'Schema' ? schema : operation)
 
@@ -314,28 +324,18 @@ describe('Driver visitor', () => {
       return endedPlugins(events).map(({ name, duration }) => [name, duration])
     }
 
-    it('adds up every visitor call and the finalize of the plugin', async () => {
-      const other = withVisitor('other', { visit: perKind({ operation: 500 }) })
-      const every: Plugin = {
-        meta: { name: 'every' },
-        setup: () => ({
-          visitor: {
-            start: () => wait(2),
-            visit: perKind({ schema: 4, operation: 16 }),
-            end: () => wait(64),
-          },
-          finalize: () => wait(128),
-        }),
-      }
+    it('adds up every template call and the finalize of the plugin', async () => {
+      const other = withTemplates('other', { visit: perKind({ operation: 500 }) })
+      const every = withTemplates('every', { visit: perKind({ schema: 4, operation: 16 }), end: () => wait(64) }, { finalize: () => wait(128) })
 
       expect(await runDurations([other, every])).toStrictEqual([
         ['other', 1000],
-        ['every', 2 + 2 * 4 + 2 * 16 + 64 + 128],
+        ['every', 2 * 4 + 2 * 16 + 64 + 128],
       ])
     })
 
-    it('counts visitor calls that each take less than the reported precision', async () => {
-      const tiny = withVisitor('tiny', { visit: () => wait(0.004) })
+    it('counts template calls that each take less than the reported precision', async () => {
+      const tiny = withTemplates('tiny', { visit: () => wait(0.004) })
 
       expect(await runDurations([tiny])).toStrictEqual([['tiny', 0.02]])
     })
@@ -368,9 +368,9 @@ describe('Driver finalize', () => {
     const seen: Array<string> = []
     const plugin = (name: string): Plugin => ({
       meta: { name },
-      setup: () => ({
+      setup: (): PluginParts => ({
         files: [file(name)],
-        visitor: { end: () => void seen.push(`${name}:end`) },
+        templates: walkTemplates({ end: () => void seen.push(`${name}:end`) }),
         finalize(files) {
           seen.push(`${name}:finalize:${files.map((item) => item.baseName).join(',')}`)
 
@@ -395,7 +395,7 @@ describe('Driver finalize', () => {
     await driver.run()
 
     expect(finalize).toHaveBeenCalledTimes(1)
-    const ctx = finalize.mock.calls[0]?.[1] as PluginVisitContext
+    const ctx = finalize.mock.calls[0]?.[1] as TemplateContext
     expect(ctx.plugin.name).toBe('a')
     expect(ctx.plugins.map((plugin) => plugin.name)).toStrictEqual(['a', 'b'])
     expect(ctx.adapter).toBeNull()
@@ -419,16 +419,16 @@ describe('Driver finalize', () => {
     expect(files[0]?.sources.map((item) => item.name)).toStrictEqual(['first', 'second'])
   })
 
-  it('skips the finalize of a plugin whose visitor failed', async () => {
+  it('skips the finalize of a plugin whose template failed', async () => {
     const finalize = vi.fn()
     const plugin: Plugin = {
       meta: { name: 'a' },
       setup: () => ({
-        visitor: {
-          start() {
-            throw new Error('no start')
+        templates: walkTemplates({
+          visit() {
+            throw new Error('no visit')
           },
-        },
+        }),
         finalize,
       }),
     }

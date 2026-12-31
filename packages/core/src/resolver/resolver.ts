@@ -1,7 +1,11 @@
 import path from 'node:path'
 import { camelCase, createRenamer, memo, redactUrl } from '@internals/utils'
 import { ast, type FileNode, type InputMeta, type OperationNode, type SchemaNode } from '@kubb/ast'
-import { type BannerMeta, type Config, Diagnostics, getInputKind, type Group, type MemoKey, type MemoValue, type Output } from '@kubb/core'
+import { Diagnostics } from '../diagnostics.ts'
+import { getInputKind } from '../input.ts'
+import type { MemoKey, MemoValue } from '../memo.ts'
+import type { BannerMeta, Group, Output, PluginType } from '../plugin.ts'
+import type { Config } from '../types.ts'
 import {
   type ResolveBannerContext,
   type ResolveBannerFile,
@@ -18,7 +22,6 @@ import {
   resolverOptions,
 } from './types.ts'
 import { resolveOptions } from './resolveOptions.ts'
-import type { PluginType } from '../types.ts'
 
 /**
  * Types a reusable resolver part, such as one namespace or a `file` rule, with `this` as the full resolver.

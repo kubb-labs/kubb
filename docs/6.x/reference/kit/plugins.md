@@ -24,12 +24,16 @@ Besides [`meta`](/docs/6.x/reference/kit/extensions#meta) and the [factory stati
 
 ::field-group
 
-:::field{name="setup" type="(options, ctx: KitSetupContext) => PossiblePromise<PluginParts | void>"}
+:::field{name="setup" type="(options, ctx: KubbPluginSetupContext) => PossiblePromise<PluginParts | void>"}
 Returns the plugin's [parts](#plugin-parts). Runs once per build, in plugin order.
 :::
 
 :::field{name="dependencies" type="ExtensionDependencies"}
 The [plugins this one builds on](/docs/6.x/reference/kit/extensions#dependencies). Kubb runs them first.
+:::
+
+:::field{name="renderer" type="(output: unknown) => unknown"}
+Turns what a template returned into files. `defineExtension` from `kubb/kit` sets the JSX renderer, so leave it out.
 :::
 
 ::
@@ -64,11 +68,11 @@ export const pluginExample = defineExtension<PluginExample>({
 | `TResolver`        | `ctx.resolver`, by default `Resolver` |
 | `TPrinter`         | `ctx.printer`                         |
 
-Core's `PluginType` takes only the first three.
+Core's `PluginType` takes the same five.
 
 ## Plugin parts {#plugin-parts}
 
-`setup` returns one object, typed as `PluginParts`. It needs `options`, `templates`, or `finalize`, and every other part is optional. When `setup` returns nothing, the plugin keeps the user's options.
+`setup` returns one object, typed as `PluginParts`. It needs `options`, `templates`, `files`, or `finalize`, and every other part is optional. When `setup` returns nothing, the plugin keeps the user's options.
 
 ::field-group
 
@@ -110,11 +114,11 @@ Files Kubb adds outside generation. A file with an absolute `copy` path is copie
 - Kubb skips `false`, `null`, and `undefined`, as a part and in a list. A condition fits: `templates: [schemaTemplate, options.operations && operationTemplate]`.
 
 > [!WARNING]
-> An unknown key, any other wrong value, or an object without `options`, `templates`, or `finalize` fails with [`KUBB_INVALID_PLUGIN_OPTIONS`](/docs/6.x/reference/diagnostics#kubb-invalid-plugin-options). TypeScript does not report an unknown key.
+> An unknown key, any other wrong value, or an object without `options`, `templates`, `files`, or `finalize` fails with [`KUBB_INVALID_PLUGIN_OPTIONS`](/docs/6.x/reference/diagnostics#kubb-invalid-plugin-options). TypeScript does not report an unknown key.
 
 ### `finalize` {#finalize}
 
-`finalize` runs once per build, after every plugin's templates and before Kubb writes. It gets every file of the build and the [visit context](/docs/6.x/reference/kit/context), and returns the files to add, such as an index or a manifest:
+`finalize` runs once per build, after every plugin's templates and before Kubb writes. It gets every file of the build and the [template context](/docs/6.x/reference/kit/context), and returns the files to add, such as an index or a manifest:
 
 ```typescript [plugin-manifest.ts]
 import { ast, defineExtension } from 'kubb/kit'
@@ -142,7 +146,7 @@ export const pluginManifest = defineExtension({
 
 ### Printer {#printer}
 
-`printer` is a factory. Kit calls it with the printer context, once per build and once per matching `override`.
+`printer` is a factory. Kubb calls it with the `PrinterContext`, the template context without `printer`, once per build and once per matching `override`.
 
 - Pass [`from`](/docs/6.x/reference/kit/templates#from) of that context as a printer option, so a handler can import each name it prints.
 - `from()` gives the plugin's own names, and `from('plugin-ts')` those of another plugin.
@@ -179,7 +183,7 @@ export const pluginExample = defineExtension({
 
 ## Setup context {#setup-context}
 
-`KitSetupContext`, the second argument of `setup`, only reads the build. To set options or add files, return [parts](#plugin-parts).
+`KubbPluginSetupContext`, the second argument of `setup`, only reads the build. To set options or add files, return [parts](#plugin-parts).
 
 | Member          | Signature                              | Purpose                                                                               |
 | --------------- | -------------------------------------- | ------------------------------------------------------------------------------------- |
@@ -229,7 +233,7 @@ Type the constant with `satisfies`: `export const pluginZodName = 'plugin-zod' s
 The `provides` part offers a resolver under a shared name: `{ options, provides: { types: { resolver: (own) => own } } }`. A template reads it with [`ctx.from(name)`](/docs/6.x/reference/kit/templates#from), without naming its plugin.
 
 - The provider with the highest `priority`, `0` by default, wins. On a tie, the first stays.
-- `resolver` gets the plugin's own resolver, the one its templates read as `ctx.resolver`. Kit calls it once, on first use.
+- `resolver` gets the plugin's own resolver, the one its templates read as `ctx.resolver`. Kubb calls it once, on first use.
 - A name a plugin in the config already uses fails with `KUBB_PLUGIN_FAILED`.
 - `ctx.getResolver(name)` returns the provider's resolver unchanged, for plain names without imports.
 

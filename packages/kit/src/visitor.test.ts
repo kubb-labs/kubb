@@ -1,16 +1,13 @@
 import { ast, type OperationNode, type Printer, type PrinterFactoryOptions, type SchemaNode } from '@kubb/ast'
-import { type Config, type Plugin } from '@kubb/core'
+import { Resolver } from '@kubb/core'
+import type { Config, Plugin, PrinterContext } from '@kubb/core'
 import { createMockedAdapter, Driver } from '@kubb/core/mocks'
 import { describe, expect, it, vi } from 'vitest'
 import { Code, File, Schema } from '@kubb/renderer-jsx'
 import { jsx } from '@kubb/renderer-jsx/jsx-runtime'
-import { pluginRecords } from './record.ts'
-import { readResolver } from './resolver/registry.ts'
 import { definePrinter } from './printer.ts'
 import { defineTemplate } from './template.ts'
 import { defineExtension } from './extension.ts'
-import { Resolver } from './resolver/resolver.ts'
-import type { PrinterContext } from './types.ts'
 
 const ref = (name: string) => ast.factory.createSchema({ type: 'ref', name, ref: `#/components/schemas/${name}` })
 
@@ -96,9 +93,9 @@ describe('createVisitor', () => {
   it('gives a plugin that is not defined with kit one default resolver', async () => {
     const { driver } = await build([{ meta: { name: 'plugin-core' } }])
 
-    expect(pluginRecords(driver.memo).has('plugin-core')).toBe(false)
-    expect(readResolver({ name: 'plugin-core', ctx: driver }).name('Pet')).toBe('pet')
-    expect(readResolver({ name: 'plugin-core', ctx: driver })).toBe(readResolver({ name: 'plugin-core', ctx: driver }))
+    expect(driver.plugins.get('plugin-core')?.templates).toStrictEqual([])
+    expect(driver.getResolver('plugin-core').name('Pet')).toBe('pet')
+    expect(driver.getResolver('plugin-core')).toBe(driver.getResolver('plugin-core'))
   })
 
   it('runs macros, the resolver and every template kind', async () => {
@@ -291,7 +288,7 @@ describe('createVisitor', () => {
 
     const { driver } = await build([plugin], { tags })
 
-    expect(setTags.mock.contexts).toContain(readResolver({ name: 'plugin-tags', ctx: driver }))
+    expect(setTags.mock.contexts).toContain(driver.getResolver('plugin-tags'))
     expect(setTags).toHaveBeenCalledWith(tags)
     setTags.mockRestore()
   })
@@ -329,6 +326,36 @@ describe('createVisitor', () => {
       ['Store', 0],
       ['Unused', 1],
     ])
+  })
+
+  it('builds ctx.printer once when the factory copies its context', async () => {
+    const built: Array<unknown> = []
+    const seen: Array<unknown> = []
+    const plugin = defineExtension({
+      kind: 'plugin',
+      meta: { name: 'plugin-printer-copy' },
+      setup: () => ({
+        printer(ctx) {
+          const printer = { keys: Object.keys({ ...ctx }) }
+          built.push(printer)
+          return printer
+        },
+        templates: [
+          defineTemplate({
+            kind: 'Schema',
+            render(_node, ctx) {
+              seen.push(ctx.printer)
+              return null
+            },
+          }),
+        ],
+      }),
+    })()
+
+    await build([plugin])
+
+    expect(built).toHaveLength(1)
+    expect(seen).toStrictEqual([built[0], built[0], built[0]])
   })
 
   it('gives a printer ctx.from() while JSX renders, and finalize ctx.getResolver(), without a warning', async () => {

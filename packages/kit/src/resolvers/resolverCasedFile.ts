@@ -1,6 +1,6 @@
 import { memo } from '@internals/utils'
 import type { FileNode } from '@kubb/ast'
-import { defineResolver, toFilePath } from '../resolver/resolver.ts'
+import { defineResolver, toFilePath } from '@kubb/core'
 
 /**
  * A `file.baseName` rule that nests dotted names and cases the file name with `caseLast`.

@@ -50,20 +50,22 @@ function makeFile(filePath: string, source: string) {
 }
 
 /**
- * A plugin whose visitor emits one file per schema node, under `/gen/<plugin>/`.
+ * A plugin whose template emits one file per schema node, under `/gen/<plugin>/`.
  */
 function makeSchemaPlugin(name: string, onSchema?: (node: SchemaNode) => void): Plugin {
   return defineExtension({
     kind: 'plugin',
     meta: { name },
     setup: () => ({
-      visitor: {
-        async visit(node) {
-          if (node.kind !== 'Schema') return
-          onSchema?.(node)
-          return [makeFile(`/gen/${name}/${node.name}.ts`, `export const ${name.replaceAll('-', '_')} = null`)]
+      templates: [
+        {
+          kind: 'Schema',
+          render(node) {
+            onSchema?.(node)
+            return [makeFile(`/gen/${name}/${node.name}.ts`, `export const ${name.replaceAll('-', '_')} = null`)]
+          },
         },
-      },
+      ],
     }),
   })()
 }

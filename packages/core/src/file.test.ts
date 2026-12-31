@@ -1,29 +1,25 @@
 import { ast } from '@kubb/ast'
-import { type Config, Diagnostics, type Memo } from '@kubb/core'
 import { describe, expect, it } from 'vitest'
-import { type FileContext, resolveFile, resolveLocation } from './file.ts'
-import { pluginRecords } from './record.ts'
+import { type Build, createBuild } from './buildState.ts'
+import { Diagnostics } from './diagnostics.ts'
+import { type FileContext, type FileOptions, resolveFile as resolveFileIn, resolveLocation as resolveLocationIn } from './file.ts'
+import type { NormalizedPlugin } from './plugin.ts'
+import type { Config } from './types.ts'
 import { Resolver } from './resolver/resolver.ts'
 
-function createMemo(): Memo {
-  const store = new Map<string, unknown>()
-  const memo = (key: string, compute: () => unknown) => {
-    if (!store.has(key)) store.set(key, compute())
-    return store.get(key)
-  }
-  return Object.assign(memo, {
-    get: (key: string) => store.get(key),
-    set: (key: string, value: unknown) => store.set(key, value),
-    has: (key: string) => store.has(key),
-  }) as Memo
-}
+type TestContext = FileContext & { build: Build }
+
+const resolveFile = (ctx: TestContext, node: ast.SchemaNode | ast.OperationNode, options?: FileOptions) =>
+  resolveFileIn({ build: ctx.build, ctx, node, options })
+const resolveLocation = ({ ctx, ...rest }: Omit<Parameters<typeof resolveLocationIn>[0], 'build' | 'ctx'> & { ctx: TestContext }) =>
+  resolveLocationIn({ build: ctx.build, ctx, ...rest })
 
 const config = { input: 'petStore.yaml', output: { path: 'src/gen', defaultBanner: 'simple' } } as unknown as Config
 const point = ast.factory.createSchema({ type: 'object', name: 'Point', properties: [] })
 const pointOperation = ast.factory.createOperation({ operationId: 'point', method: 'GET', path: '/point', tags: ['geo'] })
 const listPets = ast.factory.createOperation({ operationId: 'listPets', method: 'GET', path: '/pets', tags: ['pets'] })
 
-function createContext(overrides: Partial<FileContext> = {}): FileContext {
+function createContext(overrides: Partial<FileContext> = {}): TestContext {
   const resolvers: Record<string, Resolver> = { 'plugin-ts': new Resolver({ pluginName: 'plugin-ts' }) }
   const plugins: Record<string, unknown> = {
     'plugin-ts': {
@@ -36,7 +32,7 @@ function createContext(overrides: Partial<FileContext> = {}): FileContext {
   return {
     config,
     meta: { title: 'Pet Store', version: '1.0.0' },
-    memo: createMemo(),
+    build: createBuild({ config, plugins: new Map<string, NormalizedPlugin>() }),
     schemas: [point],
     root: '/root/src/gen',
     plugin: { name: 'plugin-zod' },
@@ -48,7 +44,7 @@ function createContext(overrides: Partial<FileContext> = {}): FileContext {
       return plugins[name]
     },
     ...overrides,
-  } as unknown as FileContext
+  } as unknown as TestContext
 }
 
 describe('file', () => {
@@ -69,7 +65,7 @@ describe('file', () => {
   it('keeps the operation name for a plugin without schema generators, by its plugin name rather than its resolver name', () => {
     const resolver = new Resolver({ pluginName: 'plugin-client' })
     const ctx = createContext({ plugin: { name: 'plugin-fetch' } as FileContext['plugin'], resolver })
-    pluginRecords(ctx.memo).set('plugin-fetch', { resolver, templates: [{ name: 'client', kind: 'Operation', render: () => null }] })
+    ;(ctx.build.plugins as Map<string, unknown>).set('plugin-fetch', { resolver, templates: [{ name: 'client', kind: 'Operation', render: () => null }] })
 
     expect(resolveFile(ctx, pointOperation).baseName).toBe('point.ts')
   })

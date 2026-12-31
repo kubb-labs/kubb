@@ -1,12 +1,10 @@
 import { resolve } from 'node:path'
 import { ast } from '@kubb/ast'
-import { type Config, Diagnostics, type Plugin } from '@kubb/core'
+import { Diagnostics, Resolver } from '@kubb/core'
+import type { Config, Plugin, ResolverInput } from '@kubb/core'
 import { createMockedAdapter, Driver } from '@kubb/core/mocks'
 import { describe, expect, it } from 'vitest'
-import { readResolver } from './resolver/registry.ts'
 import { defineExtension } from './extension.ts'
-import { Resolver } from './resolver/resolver.ts'
-import type { ResolverInput } from './resolver/types.ts'
 import { defineTemplate } from './template.ts'
 
 async function build(...plugins: Array<Plugin>) {
@@ -64,7 +62,7 @@ describe('setup of a plugin', () => {
 
     expect(problems).toStrictEqual([])
     expect(seen).toStrictEqual([expect.stringMatching(/^Bpet macro printer on .*"exclude":\[\{"type":"tag","pattern":"store"\}\].*"label":"on"/)])
-    expect((readResolver({ name: 'shared-types' as never, ctx: driver }) as Resolver).name('Pet')).toBe('SharedBPet')
+    expect((driver.getResolver('shared-types' as never) as Resolver).name('Pet')).toBe('SharedBPet')
     expect(driver.fileManager.files.map((file) => file.path)).toStrictEqual(['gen/client.ts'])
   })
 
@@ -145,7 +143,7 @@ describe('setup of a plugin', () => {
 
   it.each([
     [{ templates: [template], output: { path: 'example' }, resolvr: {} }, '`output`, `resolvr` is not a part'],
-    [{ resolver: {}, files: [] }, 'it has no `options`, `templates` or `finalize`'],
+    [{ resolver: {}, macros: [] }, 'it has no `options`, `templates`, `files` or `finalize`'],
     ['strict', 'it is not an object'],
   ])('fails when setup returns something other than parts, for %j', async (returned, reason) => {
     const { problems } = await build(defineExtension({ kind: 'plugin', meta, setup: () => returned as never })())

@@ -1,7 +1,7 @@
 import { ast } from '@kubb/ast'
 import { describe, expect, it } from 'vitest'
 import { code } from './code.ts'
-import type { RefName } from './from.ts'
+import type { RefName } from '@kubb/core'
 
 function refName(name: string, path: string | null, space: 'type' | 'value' = 'value'): RefName {
   return { name, import: path ? ast.factory.createImport({ names: [{ name, space }], path }) : null, toString: () => name }

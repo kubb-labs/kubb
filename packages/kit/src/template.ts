@@ -1,4 +1,4 @@
-import type { PluginType, Template, TemplateOf } from './types.ts'
+import type { PluginType, Template, TemplateOf } from '@kubb/core'
 
 /**
  * Defines a template for one node `kind`. `render` gets that node, typed by `kind`. Return it in `templates` from the

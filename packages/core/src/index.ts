@@ -75,15 +75,43 @@ export type {
   PluginOptions,
   PluginType,
   PluginName,
-  PluginSetupResult,
-  PluginVisitContext,
-  PluginVisitNode,
-  PluginVisitor,
+  PrinterContext,
+  PrinterFactory,
+  ProvideName,
   ResolvedPluginOptions,
   ResolvePluginOptions,
+  ResolverFor,
+  ResolverOf,
   BannerMeta,
   BarrelConfig,
   BarrelType,
   PluginBarrelConfig,
+  Template,
+  TemplateContext,
+  TemplateKind,
+  TemplateNode,
+  TemplateOf,
+  TemplateRenderer,
+  TemplateResult,
 } from './plugin.ts'
+export type { FinalizeContext, PluginParts } from './setup.ts'
+export type { FileOptions, FileTarget } from './file.ts'
+export type { From, FromResolver, RefName } from './from.ts'
+export { createResolver, defineResolver, Resolver, toFilePath } from './resolver/resolver.ts'
+export type { ResolveOptionsContext } from './resolver/resolveOptions.ts'
+export type {
+  ResolveBannerContext,
+  ResolveBannerFile,
+  ResolveFileOptions,
+  ResolveNameOptions,
+  ResolvePathOptions,
+  ResolverBuildOptions,
+  ResolverDefault,
+  ResolverFile,
+  ResolverFileParams,
+  ResolverFilePathParams,
+  ResolverInput,
+  ResolverPatch,
+  ResolverPathParams,
+} from './resolver/types.ts'
 export * from './types.ts'

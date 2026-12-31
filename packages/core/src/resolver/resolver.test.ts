@@ -3,7 +3,7 @@ import type { InputMeta } from '@kubb/ast'
 import { describe, expect, it, test, vi } from 'vitest'
 import { createResolver, Resolver, toFilePath } from './resolver.ts'
 import type { ResolvePathOptions, ResolverFile } from './types.ts'
-import type { Config } from '@kubb/core'
+import type { Config } from '../types.ts'
 
 type TestResolver = Resolver & {
   greet(name: string): string

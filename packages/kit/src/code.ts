@@ -1,5 +1,5 @@
 import type { ImportNode } from '@kubb/ast'
-import type { RefName } from './from.ts'
+import type { RefName } from '@kubb/core'
 
 /**
  * Generated text plus the imports its names need, in the order of use.

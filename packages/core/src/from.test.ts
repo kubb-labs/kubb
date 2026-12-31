@@ -1,25 +1,16 @@
 import { ast } from '@kubb/ast'
-import { type Config, Diagnostics, type KubbPluginSetupContext, type Memo } from '@kubb/core'
 import { describe, expect, it } from 'vitest'
+import { type Build, createBuild, readResolver as readResolverIn, registerProvided } from './buildState.ts'
+import { Diagnostics } from './diagnostics.ts'
 import type { FileContext } from './file.ts'
 import { type From, type FromResolver, resolveFrom } from './from.ts'
-import { pluginRecords } from './record.ts'
-import { readResolver, registerProvided } from './resolver/registry.ts'
+import type { NormalizedPlugin } from './plugin.ts'
+import type { Config } from './types.ts'
 import { Resolver } from './resolver/resolver.ts'
 
-function createMemo(): Memo {
-  const store = new Map<string, unknown>()
-  const memo = (key: string, compute: () => unknown) => {
-    if (!store.has(key)) store.set(key, compute())
-    return store.get(key)
-  }
-  return Object.assign(memo, {
-    get: (key: string) => store.get(key),
-    set: (key: string, value: unknown) => store.set(key, value),
-    has: (key: string) => store.has(key),
-  }) as Memo
-}
+type TestContext = FileContext & { build: Build }
 
+const buildConfig = { plugins: [{ meta: { name: 'plugin-ts' } }, { meta: { name: 'plugin-zod' } }] } as unknown as Config
 const point = ast.factory.createSchema({ type: 'object', name: 'Point', properties: [] })
 const listPets = ast.factory.createOperation({ operationId: 'listPets', method: 'GET', path: '/pets', tags: ['pets'] })
 const pointOperation = ast.factory.createOperation({ operationId: 'point', method: 'GET', path: '/point', tags: ['geo'] })
@@ -50,7 +41,7 @@ const tsResolver = new Resolver({
 // Set after construction, as Resolver's own option handling flattens a Map passed in.
 Object.assign(tsResolver, { lookup: new Map([['pets', 1]]) })
 
-function createContext(): FileContext {
+function createContext(): TestContext {
   const plugins: Record<string, unknown> = {
     'plugin-ts': { options: { output: { path: 'types', mode: 'directory' }, exclude: [{ type: 'tag', pattern: 'admin' }] } },
     'plugin-zod': { options: { output: { path: 'zod', mode: 'directory' } } },
@@ -59,7 +50,7 @@ function createContext(): FileContext {
   return {
     config: { input: 'petStore.yaml', output: { path: 'src/gen' } } as unknown as Config,
     meta: {},
-    memo: createMemo(),
+    build: createBuild({ config: buildConfig, plugins: new Map<string, NormalizedPlugin>() }),
     schemas: [point],
     root: '/root/src/gen',
     plugin: { name: 'plugin-zod' },
@@ -70,16 +61,19 @@ function createContext(): FileContext {
       if (!plugins[name]) throw new Error(`Plugin "${name}" not found`)
       return plugins[name]
     },
-  } as unknown as FileContext
+  } as unknown as TestContext
 }
 
-function fromIn(ctx: FileContext, plugin?: string): Omit<From, 'resolver'> & { resolver: FromResolver<TestResolver> } {
-  return resolveFrom(ctx, plugin) as never
+function fromIn(ctx: TestContext, plugin?: string): Omit<From, 'resolver'> & { resolver: FromResolver<TestResolver> } {
+  return resolveFrom({ build: ctx.build, ctx, source: plugin as never }) as never
 }
 
-function provideIn(ctx: FileContext, plugin: string, resolver: () => Resolver, { priority, name = 'types' }: { priority?: number; name?: string } = {}) {
-  const config = { plugins: [{ meta: { name: 'plugin-ts' } }, { meta: { name: 'plugin-zod' } }] }
-  registerProvided({ ctx: { plugin: { name: plugin }, memo: ctx.memo, config } as unknown as KubbPluginSetupContext, name, resolver, priority })
+function provideIn(ctx: TestContext, plugin: string, resolver: () => Resolver, { priority, name = 'types' }: { priority?: number; name?: string } = {}) {
+  registerProvided({ build: ctx.build, plugin, name, resolver, priority })
+}
+
+function readResolver({ name, ctx }: { name: string; ctx: TestContext }): Resolver {
+  return readResolverIn({ build: ctx.build, name, requirePlugin: ctx.requirePlugin as never }) as Resolver
 }
 
 describe('from', () => {
@@ -110,7 +104,7 @@ describe('from', () => {
     const rule = { type: 'schemaName', pattern: '^Point$' }
     const override = [{ ...rule, options: { output: { path: 'shared', mode: 'directory' } } }]
     const options = { output: { path: 'models', mode: 'directory' }, exclude: [rule], override }
-    const leavesOutPoint = { ...ctx, requirePlugin: () => ({ options }) } as unknown as FileContext
+    const leavesOutPoint = { ...ctx, requirePlugin: () => ({ options }) } as unknown as TestContext
 
     expect(fromIn(leavesOutPoint).resolver.name('Point').import?.path).toBe('/root/src/gen/shared/point.ts')
     expect(fromIn(leavesOutPoint, 'plugin-ts').resolver.name('Point').import).toBeNull()
@@ -143,13 +137,16 @@ describe('from', () => {
       },
     })
     const base = createContext()
-    pluginRecords(base.memo).set('plugin-hooks', { resolver: hooks, templates: [{ name: 'hooks', kind: 'Operation', render: () => null }] })
+    ;(base.build.plugins as Map<string, unknown>).set('plugin-hooks', {
+      resolver: hooks,
+      templates: [{ name: 'hooks', kind: 'Operation', render: () => null }],
+    })
     const ctx = {
       ...base,
       getResolver: (name: string) => (name === 'plugin-hooks' ? hooks : base.getResolver(name as never)),
       requirePlugin: (name: string) =>
         name === 'plugin-hooks' ? { options: { output: { path: 'hooks', mode: 'directory' } } } : base.requirePlugin(name as never),
-    } as unknown as FileContext
+    } as unknown as TestContext
     const own = fromIn(ctx, 'plugin-hooks')
 
     expect(own.ref(pointOperation, 'pointOptions').import?.path).toBe('/root/src/gen/hooks/point.ts')

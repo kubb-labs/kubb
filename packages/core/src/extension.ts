@@ -273,13 +273,13 @@ export function resolveOptions<TOptions extends object, TResolvedOptions extends
  */
 export function defineExtension<TFactory extends PluginType = PluginType>(definition: { kind: 'plugin' } & PluginDefinition<TFactory>): PluginFactory<TFactory>
 export function defineExtension(definition: { kind: 'plugin' } & PluginDefinition) {
-  const { meta, dependencies, setup } = definition
+  const { meta, dependencies, setup, renderer } = definition
   // Only a plugin built for Kubb 5 has `hooks`. The driver refuses them, so they have to reach it.
   const legacy = 'hooks' in definition ? { hooks: definition.hooks } : {}
   // Keeps the raw options: Studio and config merging read them back.
   return createExtensionFactory({
     kind: 'plugin',
     meta,
-    build: (options: object): Plugin => ({ name: meta.name, meta, options, dependencies, setup, ...legacy }),
+    build: (options: object): Plugin => ({ name: meta.name, meta, options, dependencies, setup, renderer, ...legacy }),
   })
 }

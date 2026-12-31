@@ -23,16 +23,17 @@ declare global {
     interface PluginRegistry {}
 
     /**
+     * Resolvers a plugin can offer in `provides` under a name, such as `types: ResolverTs`, for `ctx.from(name)` to read.
+     */
+    interface ProvideRegistry {}
+
+    /**
      * Registry of memo key prefixes to the value stored under them, so `memo(`prefix:rest`, compute)`
      * returns that type. Augment it the way `PluginRegistry` is augmented.
      */
     interface MemoRegistry {
       name: string
       resolveName: string
-      /**
-       * The absolute `shared.path` and the shared schemas this build defines, set by the driver before setup.
-       */
-      'kubb:sharedSchemas': { path: string; schemas: Array<string>; written: Map<string, string> } | undefined
     }
 
     /**

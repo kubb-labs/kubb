@@ -1,5 +1,5 @@
 import type { OperationNode, StatusCode } from '@kubb/ast'
-import { defineResolver } from '../resolver/resolver.ts'
+import { defineResolver } from '@kubb/core'
 import { operationKey } from './operationKey.ts'
 
 /**

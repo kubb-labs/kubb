@@ -1,10 +1,8 @@
 import { ast, type ImportNode, type OperationNode, type SchemaNode } from '@kubb/ast'
-import type { PluginName, ResolvePluginOptions } from '@kubb/core'
+import { type Build, providedResolver } from './buildState.ts'
 import { documentSchemas, type FileContext, type LocationOptions, resolveLocation, resolvePluginOptions, walkedSchema } from './file.ts'
-import { providedResolver } from './resolver/registry.ts'
+import type { PluginName, ProvideName, ResolvePluginOptions, ResolverFor } from './plugin.ts'
 import { isNamespace, type Resolver } from './resolver/resolver.ts'
-import { slot } from './slot.ts'
-import type { ProvideName, ResolverFor } from './types.ts'
 
 /**
  * A name from a plugin's resolver, with the import that brings it into scope. It prints as the name, so it works in a template string too.
@@ -85,34 +83,39 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 }
 
 // The current plugin names its own schemas as they are after its macros, and another plugin's as they are in the document.
-function toSchema({ ctx, plugin, name }: { ctx: FileContext; plugin: string; name: string }): SchemaNode | null {
-  const own = plugin === ctx.plugin.name ? walkedSchema({ ctx, plugin, schema: name }) : undefined
+function toSchema({ build, ctx, plugin, name }: { build: Build; ctx: FileContext; plugin: string; name: string }): SchemaNode | null {
+  const own = plugin === ctx.plugin.name ? walkedSchema({ build, ctx, plugin, schema: name }) : undefined
 
-  return own?.transformedNode ?? documentSchemas(ctx).get(name) ?? null
+  return own?.transformedNode ?? documentSchemas({ build, ctx }).get(name) ?? null
 }
 
-function toNode({ ctx, plugin, arg }: { ctx: FileContext; plugin: string; arg: unknown }): SchemaNode | OperationNode | null {
-  if (typeof arg === 'string') return toSchema({ ctx, plugin, name: arg })
+function toNode({ build, ctx, plugin, arg }: { build: Build; ctx: FileContext; plugin: string; arg: unknown }): SchemaNode | OperationNode | null {
+  if (typeof arg === 'string') return toSchema({ build, ctx, plugin, name: arg })
   if (!isNamespace(arg)) return null
   if (arg.kind === 'Operation') return arg as unknown as OperationNode
-  return (arg.kind === undefined || arg.kind === 'Schema') && typeof arg.name === 'string' ? toSchema({ ctx, plugin, name: arg.name }) : null
+  return (arg.kind === undefined || arg.kind === 'Schema') && typeof arg.name === 'string' ? toSchema({ build, ctx, plugin, name: arg.name }) : null
 }
 
 /**
  * The function behind `ctx.from`.
  */
-export function resolveFrom<TSource extends PluginName | ProvideName = never>(
-  ctx: FileContext,
-  source?: TSource,
-): From<SourceResolver<TSource>, SourceOptions<TSource>> {
-  const provided = source === undefined ? undefined : providedResolver(source, ctx.memo)
+export function resolveFrom<TSource extends PluginName | ProvideName = never>({
+  build,
+  ctx,
+  source,
+}: {
+  build: Build
+  ctx: FileContext
+  source?: TSource
+}): From<SourceResolver<TSource>, SourceOptions<TSource>> {
+  const provided = source === undefined ? undefined : providedResolver({ build, name: source })
   // A source nothing provides must be a plugin in the config, so a missing one fails here with `KUBB_PLUGIN_NOT_FOUND`.
   if (source !== undefined && !provided) ctx.requirePlugin(source as PluginName)
   const resolver = (provided ?? ctx.getResolver((source ?? ctx.plugin.name) as PluginName)) as Resolver & Record<string, unknown>
   const pluginName = (provided ? resolver.pluginName : (source ?? ctx.plugin.name)) as PluginName
-  const generatedPaths = ctx.memo(slot.generatedPaths, () => new Set<string>())
+  const { generatedPaths } = build
   const readOptions = (node: SchemaNode | OperationNode): LocationOptions | null => {
-    const nodeOptions = resolvePluginOptions({ ctx, node, plugin: pluginName })
+    const nodeOptions = resolvePluginOptions({ build, ctx, node, plugin: pluginName })
     if (nodeOptions || node.kind !== 'Schema' || pluginName !== ctx.plugin.name) return nodeOptions
     // Another run can write a schema that the current plugin leaves out, so its import stays, where an `override` puts the file.
     const base = ctx.requirePlugin(pluginName).options as LocationOptions
@@ -122,7 +125,7 @@ export function resolveFrom<TSource extends PluginName | ProvideName = never>(
   const toRefName = (name: string, node: SchemaNode | OperationNode | null): RefName => {
     const nodeOptions = node && readOptions(node)
     if (!node || !nodeOptions) return { name, import: null, toString: () => name }
-    const { path } = resolveLocation({ ctx, node, options: { plugin: pluginName, exportName: name }, pluginOptions: nodeOptions, resolver }).file
+    const { path } = resolveLocation({ build, ctx, node, options: { plugin: pluginName, exportName: name }, pluginOptions: nodeOptions, resolver }).file
     generatedPaths.add(path)
     return { name, import: ast.factory.createImport({ names: [{ name, space: 'value' }], path }), toString: () => name }
   }
@@ -132,22 +135,22 @@ export function resolveFrom<TSource extends PluginName | ProvideName = never>(
     return (...args: Array<unknown>) => {
       const result = value.apply(self, args)
       if (typeof result !== 'string') return result
-      return toRefName(result, identifier.test(result) ? toNode({ ctx, plugin: pluginName, arg: args[0] }) : null)
+      return toRefName(result, identifier.test(result) ? toNode({ build, ctx, plugin: pluginName, arg: args[0] }) : null)
     }
   }
 
   const wrapped: Record<string, unknown> = {
     ...Object.fromEntries(Object.entries(resolver).flatMap(([key, value]) => (skipped.has(key) ? [] : [[key, wrapValue(value, resolver)]]))),
-    name: (name: string) => toRefName(resolver.name(name), toNode({ ctx, plugin: pluginName, arg: name })),
+    name: (name: string) => toRefName(resolver.name(name), toNode({ build, ctx, plugin: pluginName, arg: name })),
   }
   return {
     resolver: wrapped as FromResolver<SourceResolver<TSource>>,
     ref: (node, name) => toRefName(name, node),
     options: (node) => {
-      const walked = typeof node === 'string' ? walkedSchema({ ctx, plugin: pluginName, schema: node }) : undefined
+      const walked = typeof node === 'string' ? walkedSchema({ build, ctx, plugin: pluginName, schema: node }) : undefined
       if (walked !== undefined) return (walked && walked.options) as SourceOptions<TSource> | null
-      const target = typeof node === 'string' ? toNode({ ctx, plugin: pluginName, arg: node }) : node
-      return (target && resolvePluginOptions({ ctx, node: target, plugin: pluginName })) as SourceOptions<TSource> | null
+      const target = typeof node === 'string' ? toNode({ build, ctx, plugin: pluginName, arg: node }) : node
+      return (target && resolvePluginOptions({ build, ctx, node: target, plugin: pluginName })) as SourceOptions<TSource> | null
     },
   }
 }
