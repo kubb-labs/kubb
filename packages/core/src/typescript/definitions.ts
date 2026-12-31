@@ -1,4 +1,4 @@
-import { defined } from '@internals/utils'
+import { defined, memo } from '@internals/utils'
 import { ast, type ConstNode, type FileNode, type ImportNode, type ModuleName, type SourceNode, type Space, type TypeNode } from '@kubb/ast'
 import { namesIn, referencesIn, wrap, type Lang } from './identifiers.ts'
 import type { InlineTextKind } from './rewrite-nodes.ts'
@@ -57,8 +57,10 @@ export class Definitions {
   readonly lang: Lang
   readonly #virtual: ReadonlyMap<string, FileNode>
   readonly #bindings = new WeakMap<FileNode, Map<string, Binding>>()
-  readonly #definitions = new Map<string, Definition>()
-  readonly #fragments = new Map<string, Fragment>()
+  // By path, then by name.
+  readonly #definitions = new Map<string, Map<string, Definition>>()
+  // By path, then by text, then by kind. A text is long, so it is never joined into a longer key.
+  readonly #fragments = new Map<string, Map<string, Map<InlineTextKind, Fragment>>>()
 
   constructor({ virtual, lang }: DefinitionsOptions) {
     this.#virtual = virtual
@@ -78,14 +80,16 @@ export class Definitions {
   }
 
   fragment({ file, text, kind }: { file: FileNode; text: string; kind: InlineTextKind }): Fragment {
-    const id = `${file.path}\0${kind}\0${text}`
-    const known = this.#fragments.get(id)
-    if (known) return known
+    const byText = memo(this.#fragments, file.path, () => new Map<string, Map<InlineTextKind, Fragment>>())
+    const byKind = memo(byText, text, () => new Map<InlineTextKind, Fragment>())
+    return memo(byKind, kind, () => this.#readFragment({ file, text, kind }))
+  }
 
+  #readFragment({ file, text, kind }: { file: FileNode; text: string; kind: InlineTextKind }): Fragment {
     const names = referencesIn(text, this.lang, kind)
     const references = names.map((name) => this.resolve({ file, name }))
     const external = new Set(names.filter((_, index) => !references[index]))
-    const fragment: Fragment = {
+    return {
       file,
       text,
       kind,
@@ -93,8 +97,6 @@ export class Definitions {
       imports: file.imports.flatMap((imp) => (this.isVirtual(imp.path) ? [] : pickNames({ imp, used: external }))),
       unresolved: namesIn(text, this.lang, kind).filter((name) => !this.resolve({ file, name }) && !importsName({ file, name })),
     }
-    this.#fragments.set(id, fragment)
-    return fragment
   }
 
   body(definition: Definition): Fragment {
@@ -117,13 +119,8 @@ export class Definitions {
   }
 
   #definitionOf(binding: Binding): Definition {
-    const id = idOf(binding)
-    const known = this.#definitions.get(id)
-    if (known) return known
-
-    const definition = readDefinition({ ...binding, id, file: defined(this.#virtual.get(binding.path)) })
-    this.#definitions.set(id, definition)
-    return definition
+    const byName = memo(this.#definitions, binding.path, () => new Map<string, Definition>())
+    return memo(byName, binding.name, () => readDefinition({ ...binding, id: idOf(binding), file: defined(this.#virtual.get(binding.path)) }))
   }
 }
 
