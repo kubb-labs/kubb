@@ -51,13 +51,9 @@ export function code(strings: TemplateStringsArray, ...values: Array<CodeValue>)
   return build(strings, values)
 }
 
-export declare namespace code {
-  /**
-   * Joins parts with `separator` and keeps the imports of every part.
-   */
-  export let join: (parts: ReadonlyArray<CodeValue>, separator?: string) => Code
-}
-
-code.join = function join(parts, separator = '') {
+/**
+ * Joins parts with `separator` and keeps the imports of every part.
+ */
+code.join = function join(parts: ReadonlyArray<CodeValue>, separator = ''): Code {
   return build(parts.length ? ['', ...parts.slice(1).map(() => separator), ''] : [''], parts)
 }

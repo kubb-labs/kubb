@@ -121,8 +121,7 @@ const names = {
   message: 'kubb:message',
   diagnostic: 'kubb:diagnostic',
   runDone: 'kubb:run:done',
-} as const
-names satisfies Record<string, KubbEventType>
+} as const satisfies Record<string, KubbEventType>
 
 export type RunEventNames = typeof names
 

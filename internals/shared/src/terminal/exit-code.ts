@@ -10,8 +10,7 @@ export const exitCode = {
   librariesMissing: 3,
   sigint: 130,
   sigterm: 143,
-} as const
-exitCode satisfies Record<string, number>
+} as const satisfies Record<string, number>
 
 /**
  * The exit code for an error that ended a command: `usage` for a missing or invalid argument, flag, or

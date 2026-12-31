@@ -1,6 +1,6 @@
 import { pickStrings } from '@internals/utils'
 import { ast, defineExtension, Diagnostics } from '@kubb/kit'
-import type { AdapterContext, AdapterFactory } from '@kubb/kit'
+import type { AdapterContext } from '@kubb/kit'
 import { createRefs, createSchemaParser, DEFAULT_PARSER_OPTIONS, getExternalDocs, pickExtensions, type SchemaObject } from '@kubb/schema-json'
 import { compatibility } from '../kubb-extension.json'
 import { version } from '../package.json'
@@ -25,7 +25,7 @@ import type { Document } from './document/document.ts'
 /**
  * The `name` of `@kubb/adapter-oas`, used to identify this adapter in a Kubb config.
  */
-export const adapterOasName: AdapterOas['name'] = 'oas'
+export const adapterOasName = 'oas' satisfies AdapterOas['name']
 
 /**
  * Returns the named schemas. A document with only other components still declares its `$ref` targets, so it has an empty list.
@@ -202,7 +202,7 @@ function toInputMeta({
  * })
  * ```
  */
-export const adapterOas: AdapterFactory<AdapterOas> = defineExtension<AdapterOas>({
+export const adapterOas = defineExtension<AdapterOas>({
   kind: 'adapter',
   meta: { name: adapterOasName, version, compatibility, issues: 'https://github.com/kubb-labs/kubb/issues' },
   setup({

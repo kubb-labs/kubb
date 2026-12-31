@@ -11,12 +11,10 @@ import { defineResolver, toFilePath } from '@kubb/core'
  * const resolver = createResolver({ pluginName: 'plugin-example', ...resolverCasedFile(casing.pascal) })
  * ```
  */
-export function resolverCasedFile(caseLast: (part: string) => string): {
-  readonly file: { baseName(params: { name: string; extname: FileNode['extname'] }): FileNode['baseName'] }
-} {
+export function resolverCasedFile(caseLast: (part: string) => string) {
   return defineResolver({
     file: {
-      baseName({ name, extname }) {
+      baseName({ name, extname }: { name: string; extname: FileNode['extname'] }): FileNode['baseName'] {
         // Keyed by the extension and then the bare name, so a cached lookup builds and hashes no key string.
         const byName = memo(
           this.memo('kubb:fileBaseNames', () => new Map<string, Map<string, FileNode['baseName']>>()),

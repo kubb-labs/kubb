@@ -17,33 +17,25 @@ import { operationKey } from './operation-key.ts'
  * resolver.response.status(node, '200') // 'ListPetsStatus200'
  * ```
  */
-export const resolverOperationResponse: {
-  readonly response: {
-    status(node: OperationNode, statusCode: StatusCode): string
-    headers(node: OperationNode, statusCode: StatusCode): string
-    body(node: OperationNode): string
-    responses(node: OperationNode): string
-    response(node: OperationNode): string
-  }
-} = defineResolver({
+export const resolverOperationResponse = defineResolver({
   response: {
-    status(node, statusCode) {
+    status(node: OperationNode, statusCode: StatusCode): string {
       const name = this.name(`${node.operationId} Status ${statusCode}`)
       return this.resolveName({ key: operationKey(node, 'response', 'status', statusCode), name })
     },
-    headers(node, statusCode) {
+    headers(node: OperationNode, statusCode: StatusCode): string {
       const name = this.name(`${node.operationId} Status ${statusCode} Headers`)
       return this.resolveName({ key: operationKey(node, 'response', 'headers', statusCode), name })
     },
-    body(node) {
+    body(node: OperationNode): string {
       const name = this.name(`${node.operationId} Body`)
       return this.resolveName({ key: operationKey(node, 'response', 'body'), name })
     },
-    responses(node) {
+    responses(node: OperationNode): string {
       const name = this.name(`${node.operationId} Responses`)
       return this.resolveName({ key: operationKey(node, 'response', 'responses'), name })
     },
-    response(node) {
+    response(node: OperationNode): string {
       const name = this.name(`${node.operationId} Response`)
       return this.resolveName({ key: operationKey(node, 'response', 'response'), name })
     },

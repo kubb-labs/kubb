@@ -13,58 +13,58 @@ export type ToolCommand = {
 /**
  * CLI command descriptors for each supported code formatter.
  */
-export const formatters: Record<'prettier' | 'biome' | 'oxfmt' | 'bun', ToolCommand> = {
+export const formatters = {
   prettier: {
     command: 'prettier',
-    args: (outputPath) => ['--ignore-unknown', '--write', outputPath],
+    args: (outputPath: string) => ['--ignore-unknown', '--write', outputPath],
     errorMessage: 'Prettier not found',
   },
   biome: {
     command: 'biome',
-    args: (outputPath) => ['format', '--write', outputPath],
+    args: (outputPath: string) => ['format', '--write', outputPath],
     errorMessage: 'Biome not found',
   },
   oxfmt: {
     command: 'oxfmt',
-    args: (outputPath) => [outputPath],
+    args: (outputPath: string) => [outputPath],
     errorMessage: 'Oxfmt not found',
   },
   bun: {
     command: 'bun',
     // --no-script so a `fmt` script in package.json does not run in place of the formatter.
     // --ignore-path so `.gitignore` is not read: generated output dirs are usually gitignored, and bun skips those even when named.
-    args: (outputPath) => ['fmt', '--no-script', '--ignore-path=.prettierignore', outputPath],
+    args: (outputPath: string) => ['fmt', '--no-script', '--ignore-path=.prettierignore', outputPath],
     errorMessage: 'Bun not found',
   },
-}
+} as const satisfies Record<string, ToolCommand>
 
 /**
  * CLI command descriptors for each supported linter.
  */
-export const linters: Record<'eslint' | 'biome' | 'oxlint' | 'bun', ToolCommand> = {
+export const linters = {
   eslint: {
     command: 'eslint',
-    args: (outputPath) => [outputPath, '--fix'],
+    args: (outputPath: string) => [outputPath, '--fix'],
     errorMessage: 'Eslint not found',
   },
   biome: {
     command: 'biome',
-    args: (outputPath) => ['lint', '--fix', outputPath],
+    args: (outputPath: string) => ['lint', '--fix', outputPath],
     errorMessage: 'Biome not found',
   },
   oxlint: {
     command: 'oxlint',
     // --no-ignore so oxlint lints the folder even when it's gitignored (generated output dirs usually are).
-    args: (outputPath) => ['--fix', '--no-ignore', outputPath],
+    args: (outputPath: string) => ['--fix', '--no-ignore', outputPath],
     errorMessage: 'Oxlint not found',
   },
   bun: {
     command: 'bun',
     // --no-script so a `lint` script in package.json does not run in place of the linter.
-    args: (outputPath) => ['lint', '--fix', '--no-script', '--no-ignore', outputPath],
+    args: (outputPath: string) => ['lint', '--fix', '--no-script', '--no-ignore', outputPath],
     errorMessage: 'Bun not found',
   },
-}
+} as const satisfies Record<string, ToolCommand>
 
 const OUTPUT_HELP = "Set `output.path` to the folder to generate into, and `output.format` and `output.lint` to `'auto'`, `false`, or a listed tool."
 

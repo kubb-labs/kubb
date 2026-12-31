@@ -1,5 +1,5 @@
 import { nodeKinds } from './node-kinds.ts'
-import { type BaseNode, type NodeFactory, nodeFactory } from './base.ts'
+import { type BaseNode, nodeFactory } from './base.ts'
 import type { ParameterStyle } from './parameter.ts'
 import type { SchemaNode } from './schema.ts'
 
@@ -104,4 +104,4 @@ export type ContentNode = BaseNode & {
 /**
  * Creates a `ContentNode` for a single request-body or response content type.
  */
-export const createContent: NodeFactory<ContentNode> = nodeFactory(nodeKinds.content)
+export const createContent = nodeFactory<ContentNode>(nodeKinds.content)

@@ -34,25 +34,21 @@ type ArrowFunctionProps = Omit<ast.ArrowFunctionNode, 'kind' | 'nodes'> & {
   children?: KubbReactNode
 }
 
+/**
+ * Generates an arrow function expression assigned to a `const`.
+ * Supports the same flags as {@link Function}.
+ * Use `singleLine` to render the body as a concise expression rather than a block.
+ *
+ * @example Single-line arrow function
+ * ```tsx
+ * <Function.Arrow export name="double" params="n: number" returnType="number" singleLine>
+ *   {`n * 2`}
+ * </Function.Arrow>
+ * // export const double = (n: number): number => n * 2
+ * ```
+ */
 function ArrowFunction({ children, ...props }: ArrowFunctionProps): KubbReactElement {
   return <kubb-arrow-function {...props}>{children}</kubb-arrow-function>
-}
-
-export declare namespace Function {
-  /**
-   * Generates an arrow function expression assigned to a `const`.
-   * Supports the same flags as {@link Function}.
-   * Use `singleLine` to render the body as a concise expression rather than a block.
-   *
-   * @example Single-line arrow function
-   * ```tsx
-   * <Function.Arrow export name="double" params="n: number" returnType="number" singleLine>
-   *   {`n * 2`}
-   * </Function.Arrow>
-   * // export const double = (n: number): number => n * 2
-   * ```
-   */
-  export let Arrow: (props: ArrowFunctionProps) => KubbReactElement
 }
 
 Function.Arrow = ArrowFunction

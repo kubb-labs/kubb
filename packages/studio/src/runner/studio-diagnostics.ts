@@ -49,7 +49,6 @@ export const studioDiagnostics = {
     cause: 'The `kubb studio start` background worker could not start, stop, or be verified, or it is already running for this project.',
     fix: 'Check `worker.log` (`kubb studio start` prints its path). Run `kubb studio stop` before `kubb studio run`. Set `KUBB_STUDIO_CONTROL_PORT` when another program holds the worker port.',
   },
-} as const
-studioDiagnostics satisfies Record<string, DiagnosticDoc & { code: `KUBB_STUDIO_${string}` }>
+} as const satisfies Record<string, DiagnosticDoc & { code: `KUBB_STUDIO_${string}` }>
 
 Diagnostics.register(studioDiagnostics)

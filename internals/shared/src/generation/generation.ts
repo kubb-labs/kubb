@@ -3,7 +3,7 @@ import { type Diagnostic, Diagnostics, eventName, getEventSource, type KubbEvent
 import type { GenerationResult } from './generation-result.ts'
 
 /** The content fingerprint Studio compares builds by. Runner generations and CI uploads must agree on it. */
-export const hashOf = (content: string): string => hash('sha1', content).slice(0, 16)
+export const hashOf = (content: string) => hash('sha1', content).slice(0, 16)
 
 /**
  * Folds error-severity diagnostics into one thrown error so logs name the failing plugin or pass. A failed git checkout

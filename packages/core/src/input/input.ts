@@ -3,7 +3,7 @@ import { ast } from '@kubb/ast'
 import { Diagnostics } from '../diagnostics/diagnostics.ts'
 import type { Config, Input } from '../config/config.ts'
 import type { Adapter, AdapterParseResult, AdapterSource } from '../plugin/adapter.ts'
-import { checkoutGitInput, type GitInputOptions, isGitInput } from './git-input.ts'
+import { checkoutGitInput, type GitInputOptions, gitInputRegExp } from './git-input.ts'
 
 /**
  * What an `input` value points at, once Kubb has looked at it.
@@ -31,7 +31,7 @@ export function getInputKind(input: NonNullable<Input>): InputKind {
   // A space after the colon tells a YAML key from a URL scheme and a Windows drive.
   const isInline = trimmed.startsWith('{') || trimmed.startsWith('[') || input.includes('\n') || /^[\w-]+\s*:(\s|$)/.test(trimmed)
   if (isInline) return 'inline'
-  if (isGitInput(input)) return 'git'
+  if (gitInputRegExp.test(input)) return 'git'
 
   if (URL.canParse(input)) return 'url'
 
@@ -119,7 +119,7 @@ export async function parseAdapterSource({
   signal?: AbortSignal
   git?: GitInputOptions
 }): Promise<AdapterParseResult> {
-  const checkout = source.type === 'path' && isGitInput(source.path) ? await checkoutGitInput(source.path, signal, git) : undefined
+  const checkout = source.type === 'path' && gitInputRegExp.test(source.path) ? await checkoutGitInput(source.path, signal, git) : undefined
   try {
     const target: AdapterSource = checkout ? { type: 'path', path: checkout.path, root: checkout.dir } : source
     const result = await adapter.parse(target, { signal })
