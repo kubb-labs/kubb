@@ -186,4 +186,4 @@ The same image is on GitHub Container Registry as `ghcr.io/kubb-labs/kubb-runner
 
 ## License
 
-[MIT](https://github.com/kubb-labs/kubb/blob/main/docker/runner/LICENSE)
+[MIT](https://github.com/kubb-labs/kubb/blob/main/LICENSE)

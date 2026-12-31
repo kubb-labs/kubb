@@ -81,8 +81,7 @@ The Kubb core docs live in [docs/](docs), and [kubb.dev](https://kubb.dev) rende
 
 ## How agents read this repo
 
-`AGENTS.md` is the canonical instruction file. Local skills live in `.agents/skills/` (open
-`SKILL.md` format, cross-provider). Shared skills, convention rules, `/create-pr`,
+`AGENTS.md` is the canonical instruction file. Shared skills, convention rules, `/create-pr`,
 `/create-changeset`, `/create-branch`, `/create-issue`, the `code-reviewer` subagent, and the
 `house` output style come from the `agents` plugin
 ([stijnvanhulle/agents](https://github.com/stijnvanhulle/agents)). Claude Code loads it from

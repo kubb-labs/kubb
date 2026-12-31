@@ -16,10 +16,8 @@ export default defineConfig({
       exclude: [
         '**/dist/**',
         '**/mocks/**',
-        '**/examples/**',
         '**/docs/**',
         '**/configs/**',
-        '**/scripts/**',
         '**/index.ts',
         '**/types.ts',
         '**/jsx-runtime.ts',

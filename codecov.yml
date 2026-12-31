@@ -1,10 +1,6 @@
 # configuration related to pull request comments
 comment: false # do not comment PR with the result
 
-ignore:
-  - '**/examples/**'
-  - '**/tests/**'
-
 coverage:
   range: 50..90 # coverage lower than 50 is red, higher than 90 green, between color code
 
@@ -48,6 +44,10 @@ component_management:
       name: '@kubb/renderer-jsx'
       paths:
         - packages/renderer-jsx/**
+    - component_id: sandbox
+      name: '@kubb/sandbox'
+      paths:
+        - packages/sandbox/**
     - component_id: schema-json
       name: '@kubb/schema-json'
       paths:
