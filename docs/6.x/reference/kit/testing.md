@@ -26,7 +26,25 @@ function renderTemplate<TOptions extends PluginType = PluginType>(
 ): Promise<GenerateResult>
 ```
 
-Build the nodes with [`ast.factory`](/docs/6.x/reference/kit/ast#factory-functions) and pass them as the spec:
+Take a template that writes the name of each schema:
+
+```tsx [schemaNames.tsx]
+import { defineTemplate } from 'kubb/kit'
+import { Const, File } from 'kubb/jsx'
+
+export const schemaNames = defineTemplate({
+  kind: 'Schema',
+  render(node, ctx) {
+    return (
+      <File {...ctx.file(node)}>
+        <Const export name="name">{`'${node.name}'`}</Const>
+      </File>
+    )
+  },
+})
+```
+
+To test it, build the nodes with [`ast.factory`](/docs/6.x/reference/kit/ast#factory-functions) and pass them as the spec:
 
 ```typescript [schemaNames.test.ts]
 import { expect, it } from 'vitest'
@@ -65,7 +83,7 @@ Every option is optional.
 
 `renderTemplate` returns the result of the generation:
 
-- `files` holds each file with its printed source as `text`, without a banner. The files of `plugins` are in it too.
+- `files` holds each file with its printed source as `text`, without the default banner. The files of `plugins` are in it too.
 - `diagnostics` holds what the template reported with `ctx.warn()` and `ctx.info()`.
 
 The first problem a template reports with `ctx.error()`, or throws, rejects the promise with a `Diagnostics.Error`.

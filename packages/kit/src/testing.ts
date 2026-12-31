@@ -32,7 +32,7 @@ export type RenderTemplateOptions<TOptions extends PluginType = PluginType> = Pi
 
 /**
  * Renders one template the way a generation does, without a spec file and without writing to disk. Each file in the result
- * has its printed `text`, without a banner. It works in any test runner, and throws the first error the template reports.
+ * has its printed `text`, without the default banner. It works in any test runner, and throws the first error the template reports.
  *
  * @example
  * ```ts
