@@ -154,3 +154,33 @@ it('opens the worker log again after its stream fails', async () => {
 
   expect(await readFile(logPath, 'utf8')).toBe('before\nafter\n')
 })
+
+const validRecord = { id: 'a'.repeat(32), pid: 4242, port: 9, state: 'authentication required', startedAt: 1 }
+
+async function storeRecord(record: unknown): Promise<void> {
+  await mkdir(home, { recursive: true })
+  await writeFile(path.join(home, 'worker.json'), JSON.stringify(record))
+}
+
+it('accepts a stored worker record with the right shape', async () => {
+  // No worker listens on the stored port, so a record that is accepted reports its stored state.
+  await storeRecord(validRecord)
+
+  expect(await getWorkerStatus(home)).toEqual({ running: false, state: 'authentication required' })
+})
+
+it.each([
+  ['null', null],
+  ['an array', [validRecord]],
+  ['a short id', { ...validRecord, id: 'short' }],
+  ['pid 1', { ...validRecord, pid: 1 }],
+  ['a string pid', { ...validRecord, pid: '4242' }],
+  ['a port out of range', { ...validRecord, port: 70_000 }],
+  ['a fractional port', { ...validRecord, port: 1.5 }],
+  ['an unknown state', { ...validRecord, state: 'unknown' }],
+  ['a string startedAt', { ...validRecord, startedAt: 'now' }],
+])('refuses a stored worker record with %s', async (_name, record) => {
+  await storeRecord(record)
+
+  expect(await getWorkerStatus(home)).toEqual({ running: false, state: 'stopped' })
+})
