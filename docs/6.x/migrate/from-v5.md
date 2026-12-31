@@ -277,7 +277,7 @@ The runner also reads files and hosts it refused in v5. See [Security](#security
 | `new Kubb(config)`                              | `createKubb(config)`                                           |
 | The `BuildOutput` type                          | `GenerateResult`                                               |
 
-- `Kubb` is no longer a class, so `instanceof Kubb` and `class extends Kubb` do not work. `createKubb` returns a plain object, and `Kubb` is its type.
+- The `Kubb` class is no longer exported, so `instanceof Kubb` and `class extends Kubb` do not work. `Kubb` is still exported as the type of what `createKubb` returns.
 - In v5, a failed `generate()` returned `success: false`. It now throws an `AggregateError` of `Diagnostics.Error` entries.
 - Unlike `build()`, `generate()` also formats, lints, and runs `output.postGenerate`, unless `output.write` is `false`.
 - `safeBuild()` threw when Kubb refused a plugin, such as one that needs a newer Kubb. `generate({ throwOnError: false })` returns that in `diagnostics`.
