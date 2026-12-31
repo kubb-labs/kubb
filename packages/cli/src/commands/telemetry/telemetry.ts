@@ -5,7 +5,8 @@ const ACTIONS = ['status', 'enable', 'disable'] as const
 type Action = (typeof ACTIONS)[number]
 
 function isAction(value: string): value is Action {
-  return ACTIONS.includes(value as Action)
+  const actions: ReadonlyArray<string> = ACTIONS
+  return actions.includes(value)
 }
 
 /** Prints whether this machine sends telemetry, and what overrides that for this run. */

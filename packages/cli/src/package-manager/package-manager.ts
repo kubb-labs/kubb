@@ -1,5 +1,5 @@
 import process from 'node:process'
-import { defined } from '@internals/utils'
+import { defined, isKeyOf } from '@internals/utils'
 import { type Agent, type AgentName, detect, resolveCommand } from 'package-manager-detector'
 import { x } from 'tinyexec'
 
@@ -127,7 +127,7 @@ export async function createPackageManager({
   searchParents = false,
 }: { cwd?: string | undefined; searchParents?: boolean } = {}): Promise<PackageManager> {
   const found = await detect({ cwd, ...(!searchParents && { stopDir: cwd }), strategies: ['packageManager-field', 'lockfile'] })
-  return found && found.name in initCommands
-    ? new PackageManager({ name: found.name as PackageManagerName, agent: found.agent, cwd })
+  return found && isKeyOf(initCommands, found.name)
+    ? new PackageManager({ name: found.name, agent: found.agent, cwd })
     : new PackageManager({ name: 'npm', cwd })
 }

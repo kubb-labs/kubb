@@ -1,3 +1,4 @@
+import { isRecord } from './is-record.ts'
 import { redactUrls } from './url.ts'
 
 /**
@@ -18,6 +19,20 @@ export function toError(value: unknown): Error {
   } catch {
     return new Error('Unknown error')
   }
+}
+
+/**
+ * The `code` of a thrown value, such as `ENOENT` on a Node system error, and `undefined` when it has none.
+ *
+ * @example
+ * ```ts
+ * try { ... } catch (error) {
+ *   if (getErrorCode(error) !== 'ENOENT') throw error
+ * }
+ * ```
+ */
+export function getErrorCode(value: unknown): string | undefined {
+  return isRecord(value) && typeof value['code'] === 'string' ? value['code'] : undefined
 }
 
 /**

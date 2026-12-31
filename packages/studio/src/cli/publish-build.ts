@@ -12,7 +12,7 @@ import {
   type PublishedBuild,
 } from '@internals/shared'
 import { createPlainWriter, installSummary } from '@internals/shared/cli'
-import { formatMs, pluralize, read, toError } from '@internals/utils'
+import { formatMs, isRecord, pluralize, read, toError } from '@internals/utils'
 import { createRun, type Diagnostic, Diagnostics, eventName, getEventSource } from '@kubb/core'
 import { version as kubbVersion } from '../../package.json'
 import { type CiContext, detectCi } from './ci.ts'
@@ -39,7 +39,8 @@ async function readPackageJsonVersion(directory: string): Promise<string | undef
 
 function parsePackageJson({ file, text }: { file: string; text: string }): { version?: unknown } {
   try {
-    return JSON.parse(text) as { version?: unknown }
+    const parsed: unknown = JSON.parse(text)
+    return isRecord(parsed) ? parsed : {}
   } catch (error) {
     throw new Diagnostics.Error({
       code: Diagnostics.code.invalidArgument,

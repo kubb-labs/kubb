@@ -158,7 +158,7 @@ class Timeline {
       this.#commandLines.clear()
       this.#openKey = null
       // Only a Kubb 5 runner sends it here. Kubb 6 starts the plugins step with a total.
-      this.#pluginCount = (data as { plugins?: number }).plugins ?? 0
+      this.#pluginCount = 'plugins' in data && typeof data.plugins === 'number' ? data.plugins : 0
       this.#startedPlugins = 0
       this.#runEnded = false
       this.#summary = null

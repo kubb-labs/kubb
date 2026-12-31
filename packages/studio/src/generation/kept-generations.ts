@@ -2,7 +2,18 @@ import { randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { relative, resolve } from 'node:path'
 import process from 'node:process'
-import { defined, inParallel, isPathInside, isRealPathInside, listAllFiles, readIfExists, relativeStoragePath, settled, toError } from '@internals/utils'
+import {
+  defined,
+  inParallel,
+  isPathInside,
+  isRealPathInside,
+  isRecord,
+  listAllFiles,
+  readIfExists,
+  relativeStoragePath,
+  settled,
+  toError,
+} from '@internals/utils'
 import { generationFailure, hashOf } from '@internals/shared'
 import type { InputNode } from '@kubb/ast'
 import { type Config, createKubb, createRun, getInputKind, type GitInputOptions, type Run } from '@kubb/core'
@@ -177,19 +188,18 @@ export type GenerationStoreOptions = {
 // Hashed so a run id from the wire can never point outside the store.
 const dirOf = (runId: string) => `studio/generations/${hashOf(runId)}/`
 
-type StoredEntry = (Partial<KeptGeneration> & { jobId?: unknown }) | null
-
 /**
  * Reads the stored index. `stale` holds the ids of the entries a runner from before `runId` wrote: nothing can look
  * them up, so their files are only removed.
  */
 function parseIndex(stored: string | null): { kept: Array<KeptGeneration>; stale: Array<string> } {
   try {
-    const entries = stored ? (JSON.parse(stored) as Array<StoredEntry>) : []
+    const parsed: unknown = stored ? JSON.parse(stored) : []
+    const entries: Array<unknown> = Array.isArray(parsed) ? parsed : []
 
     return {
-      kept: entries.filter((entry): entry is KeptGeneration => typeof entry?.runId === 'string'),
-      stale: entries.flatMap((entry) => (typeof entry?.runId !== 'string' && typeof entry?.jobId === 'string' ? [entry.jobId] : [])),
+      kept: entries.filter((entry): entry is KeptGeneration => isRecord(entry) && typeof entry.runId === 'string'),
+      stale: entries.flatMap((entry) => (isRecord(entry) && typeof entry.runId !== 'string' && typeof entry.jobId === 'string' ? [entry.jobId] : [])),
     }
   } catch {
     return { kept: [], stale: [] }
@@ -363,7 +373,9 @@ export class GenerationStore {
    */
   async readDocument(runId: string): Promise<Record<string, unknown> | undefined> {
     const stored = await this.#storage.readItem(`${dirOf(runId)}document.json`)
-    return stored === null ? undefined : (JSON.parse(stored) as Record<string, unknown>)
+    if (stored === null) return undefined
+    const document: unknown = JSON.parse(stored)
+    return isRecord(document) ? document : undefined
   }
 
   async get(runId: string): Promise<KeptGeneration | undefined> {

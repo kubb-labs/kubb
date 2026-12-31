@@ -1,4 +1,4 @@
-import { getErrorMessage, namedMapKeys, readPointer, toError } from '@internals/utils'
+import { getErrorMessage, isObject, namedMapKeys, readPointer, toError } from '@internals/utils'
 import { Diagnostics } from '@kubb/kit'
 import { upgrade } from '@scalar/openapi-upgrader'
 import { isReference } from '@kubb/schema-json'
@@ -18,7 +18,7 @@ type NormalizerOptions = {
  * would no longer resolve. A ref that points back into itself is kept, since inlining it never ends.
  */
 function inlinePathRefs(node: unknown, resolve: (ref: string) => unknown, visiting: Array<string> = []): unknown {
-  if (!node || typeof node !== 'object') {
+  if (!isObject(node)) {
     return node
   }
 
@@ -29,7 +29,7 @@ function inlinePathRefs(node: unknown, resolve: (ref: string) => unknown, visiti
   }
 
   for (const [key, value] of Object.entries(node)) {
-    ;(node as Record<string, unknown>)[key] = inlinePathRefs(value, resolve, visiting)
+    node[key] = inlinePathRefs(value, resolve, visiting)
   }
   return node
 }
@@ -52,28 +52,26 @@ function isArrayOnly(type: unknown): boolean {
 }
 
 function allowsNull(schema: unknown): boolean {
-  if (!schema || typeof schema !== 'object' || isReference(schema)) return false
-  const { nullable, type, 'x-nullable': extensionNullable } = schema as Record<string, unknown>
+  if (!isObject(schema) || isReference(schema)) return false
+  const { nullable, type, 'x-nullable': extensionNullable } = schema
 
   return (nullable ?? extensionNullable) === true || hasNullType(type)
 }
 
 function addNullToEnum(schema: unknown): void {
-  if (!schema || typeof schema !== 'object') return
+  if (!isObject(schema)) return
 
-  const record = schema as Record<string, unknown>
-  if (Array.isArray(record.enum) && !record.enum.includes(null)) record.enum = [...record.enum, null]
+  if (Array.isArray(schema.enum) && !schema.enum.includes(null)) schema.enum = [...schema.enum, null]
 }
 
-function childNodes(node: object, inMap: boolean): Array<[unknown, boolean]> {
+function childNodes(node: Record<string, unknown>, inMap: boolean): Array<[unknown, boolean]> {
   if (Array.isArray(node)) return node.map((item) => [item, false])
 
-  const record = node as Record<string, unknown>
-  if (inMap) return Object.values(record).map((value) => [value, false])
+  if (inMap) return Object.values(node).map((value) => [value, false])
 
-  return Object.keys(record)
+  return Object.keys(node)
     .filter((key) => !isDataKey(key))
-    .map((key) => [record[key], mapKeys.has(key)])
+    .map((key) => [node[key], mapKeys.has(key)])
 }
 
 class Normalizer {
@@ -96,9 +94,9 @@ class Normalizer {
 
   // `inMap` is true while `node` is a map whose keys are names the author chose.
   #walk(node: unknown, inMap: boolean): void {
-    if (!node || typeof node !== 'object' || this.#visited.has(node)) return
+    if (!isObject(node) || this.#visited.has(node)) return
     this.#visited.add(node)
-    if (!Array.isArray(node) && !inMap) this.#normalizeSchema(node as Record<string, unknown>)
+    if (!Array.isArray(node) && !inMap) this.#normalizeSchema(node)
 
     for (const [child, childIsMap] of childNodes(node, inMap)) this.#walk(child, childIsMap)
   }

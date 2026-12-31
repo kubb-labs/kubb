@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { describeFetchFailure, toError } from './errors.ts'
+import { describeFetchFailure, getErrorCode, toError } from './errors.ts'
 
 describe('describeFetchFailure', () => {
   const refused = new Error('connect ECONNREFUSED 127.0.0.1:8000')
@@ -18,6 +18,19 @@ describe('describeFetchFailure', () => {
     expect((error as Error).message).toContain('hunter2')
     expect(describeFetchFailure(error)).toContain('https://example.test/openapi.yaml')
     expect(describeFetchFailure(error)).not.toContain('hunter2')
+  })
+})
+
+describe('getErrorCode', () => {
+  it('reads the code of a Node system error', () => {
+    expect(getErrorCode(Object.assign(new Error('missing'), { code: 'ENOENT' }))).toBe('ENOENT')
+  })
+
+  it('gives undefined for a value without a string code', () => {
+    expect(getErrorCode(new Error('plain'))).toBeUndefined()
+    expect(getErrorCode({ code: 404 })).toBeUndefined()
+    expect(getErrorCode(undefined)).toBeUndefined()
+    expect(getErrorCode('ENOENT')).toBeUndefined()
   })
 })
 

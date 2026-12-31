@@ -4,7 +4,7 @@ import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { type Adapter, type Config, Diagnostics, type ExtensionKind, type Plugin, resolveMeta } from '@kubb/core'
 import { isAllowedPlugin, isOptionValue, isOutputKey, isOutputValue, isPlainObject, isSafeKey, toExportName, toPluginName } from '@internals/shared'
-import { getErrorMessage, isPathInside, toError } from '@internals/utils'
+import { getErrorCode, getErrorMessage, isObject, isPathInside, toError } from '@internals/utils'
 import type { InstalledExtensions, JSONKubbConfig } from '../protocol.ts'
 
 /**
@@ -21,7 +21,7 @@ import type { InstalledExtensions, JSONKubbConfig } from '../protocol.ts'
  * found. A missing peer throws the same code for another package, which is a load failure instead.
  */
 function isNotFound({ error, packageName }: { error: unknown; packageName: string }): boolean {
-  const code = (error as NodeJS.ErrnoException | undefined)?.code
+  const code = getErrorCode(error)
   if (code !== 'ERR_MODULE_NOT_FOUND' && code !== 'ERR_PACKAGE_PATH_NOT_EXPORTED' && code !== 'MODULE_NOT_FOUND') return false
   const message = getErrorMessage(error).replaceAll('\\', '/')
   // A missing package is named in quotes. A peer's error names this package only in the importing file's path.
@@ -181,7 +181,7 @@ export async function resolvePlugins({
       }
       const factory = await loadFactory({ packageName: name, extensions, root })
       // Through the same filter as merged options, so a key such as `__proto__` never reaches the factory.
-      return factory(mergeOptions({}, (options as Record<string, unknown>) ?? {})) as Plugin
+      return factory(mergeOptions({}, isObject(options) ? options : {})) as Plugin
     }),
   )
 }
@@ -318,8 +318,8 @@ export async function mergePlugins({
       // Disk as base, studio overrides, then re-instantiate so the plugin's closures reference the
       // merged values. A plugin that never sets `options` (one without options) leaves
       // `diskPlugin.options` undefined.
-      const diskOptions = (diskPlugin.options as Record<string, unknown>) ?? {}
-      const options = mergeOptions(diskOptions, (studioEntry.options as Record<string, unknown>) ?? {})
+      const diskOptions = isObject(diskPlugin.options) ? diskPlugin.options : {}
+      const options = mergeOptions(diskOptions, isObject(studioEntry.options) ? studioEntry.options : {})
       // A plugin defined in the user's project has no package to re-instantiate it from. Studio
       // echoing its options back unchanged is fine, any real change can only be made on disk.
       const unchanged = JSON.stringify(toJSONOptions(options)) === JSON.stringify(toJSONOptions(diskOptions))
@@ -422,7 +422,7 @@ async function rebuildExtension<T extends Adapter>({
     })
   })
 
-  return factory(mergeOptions((disk.options as Record<string, unknown>) ?? {}, studioOptions as Record<string, unknown>)) as T
+  return factory(mergeOptions(isObject(disk.options) ? disk.options : {}, isObject(studioOptions) ? studioOptions : {})) as T
 }
 
 /** Merges Studio's valid `output` overrides, with `null` unsetting a member. */

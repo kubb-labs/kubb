@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { readPointer } from '@internals/utils'
 import { Diagnostics } from '@kubb/core'
 import { version as studioVersion } from '../../package.json'
 import type { BuildModule } from '../generation/run-build.ts'
@@ -17,9 +18,10 @@ async function resolveFrom(from: string): Promise<string | undefined> {
     const packageDir = path.join(dir, 'node_modules', ...PACKAGE_NAME.split('/'))
     const manifestPath = path.join(packageDir, 'package.json')
     if (existsSync(manifestPath)) {
-      const manifest = JSON.parse(await readFile(manifestPath, 'utf8')) as { module?: string; exports?: { '.'?: { import?: { default?: string } } } }
+      const manifest: unknown = JSON.parse(await readFile(manifestPath, 'utf8'))
+      const entry = [readPointer(manifest, '#/exports/./import/default'), readPointer(manifest, '#/module')].find((value) => typeof value === 'string')
 
-      return path.join(packageDir, manifest.exports?.['.']?.import?.default ?? manifest.module ?? 'dist/index.js')
+      return path.join(packageDir, entry ?? 'dist/index.js')
     }
 
     if (path.dirname(dir) === dir) return undefined
