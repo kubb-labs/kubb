@@ -22,7 +22,7 @@ const defaultPluginOptions = (): NormalizedPlugin['options'] => ({ output: { pat
  * options, running `output` through `normalizeOutput`.
  */
 export function normalizePluginOptions(rawOptions: Plugin['options'], pluginName: string): NormalizedPlugin['options'] {
-  const options: NormalizedPlugin['options'] = { ...defaultPluginOptions(), ...(rawOptions ?? {}) }
+  const options: NormalizedPlugin['options'] = { ...defaultPluginOptions(), ...rawOptions }
   const group = 'group' in options ? (options.group as Group | null | undefined) : undefined
   options.output = normalizeOutput({ output: options.output, group, pluginName })
   // An override replaces `output` as a whole, so its `output` needs the same `mode` default.
