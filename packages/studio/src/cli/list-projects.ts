@@ -32,7 +32,7 @@ const tilde = (file: string) => (isPathInside(file, homedir()) ? `~${file.slice(
 
 /**
  * Every project on this machine that is paired with Kubb Studio, with its runner and background
- * worker. Reads the credential files in `KUBB_HOME/projects` without the keychain.
+ * worker. Reads the credential files in `KUBB_HOME/projects`.
  */
 export async function listStudioProjects(): Promise<Array<StudioProjectRow>> {
   const root = resolveKubbDir('projects')

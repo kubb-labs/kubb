@@ -1,5 +1,5 @@
 import path from 'node:path'
-import { camelCase, createRenamer, memo, redactUrl } from '@internals/utils'
+import { camelCase, createRenamer, isRecord, memo, redactUrl } from '@internals/utils'
 import { ast, type FileNode, type InputMeta, type OperationNode, type SchemaNode } from '@kubb/ast'
 import { Diagnostics } from '../diagnostics/diagnostics.ts'
 import { getInputKind } from '../input/input.ts'
@@ -39,13 +39,6 @@ import { resolveOptions } from './filter-options.ts'
  */
 export function defineResolver<const T extends object>(part: T & ThisType<Resolver & T>): T {
   return part
-}
-
-/**
- * Whether `value` is an object that is not an array, such as a resolver namespace or a node.
- */
-export function isNamespace(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
 /** One segment of an array `resolveName` key, so a repeated key finds its name without building a string. */
@@ -206,7 +199,7 @@ export class Resolver {
         for (const [key, value] of Object.entries(patch)) {
           if (value === undefined) continue
           const current = acc[key]
-          acc[key] = isNamespace(value) && isNamespace(current) ? { ...current, ...value } : value
+          acc[key] = isRecord(value) && isRecord(current) ? { ...current, ...value } : value
         }
         return acc
       },
@@ -224,7 +217,7 @@ export class Resolver {
       // `file` drives file naming through `#baseName`, not a top-level method, so it must not be
       // assigned here (it would shadow the `file` method with a plain `{ name }` object).
       if (key === 'pluginName' || key === 'default' || key === 'file' || key === 'shared' || value === undefined) continue
-      root[key] = isNamespace(value) ? Object.fromEntries(Object.entries(value).map(([method, member]) => [method, bind(member)])) : bind(value)
+      root[key] = isRecord(value) ? Object.fromEntries(Object.entries(value).map(([method, member]) => [method, bind(member)])) : bind(value)
     }
   }
 

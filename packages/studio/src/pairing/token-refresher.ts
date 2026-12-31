@@ -126,7 +126,7 @@ export class TokenRefresher {
     this.#replaced.push(credentials.get().token)
     credentials.set(refreshed)
     if (this.#timer) this.#schedule(this.#nextDelay())
-    // Not awaited: a keychain prompt can hold the write past the new token's expiry, and renewal must go on meanwhile.
+    // Not awaited: a slow disk can hold the write past the new token's expiry, and renewal must go on meanwhile.
     this.#writes = this.#writes
       .then(() => credentials.save(refreshed, this.#replaced))
       .then(

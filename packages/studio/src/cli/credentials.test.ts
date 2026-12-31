@@ -1,38 +1,10 @@
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { mkdir, mkdtemp, readFile, rm, stat, utimes, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import process from 'node:process'
 import { format } from 'node:util'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-const keychain = vi.hoisted(() => ({
-  items: new Map<string, string>(),
-  available: true,
-  pending: undefined as Promise<string | null> | undefined,
-  pendingSet: undefined as Promise<void> | undefined,
-}))
-
-vi.mock('@napi-rs/keyring', () => ({
-  AsyncEntry: class {
-    readonly account: string
-
-    constructor(_service: string, account: string) {
-      this.account = account
-    }
-    async setPassword(password: string) {
-      if (!keychain.available) throw new Error("Couldn't access platform storage: AccessDenied")
-      await keychain.pendingSet
-      keychain.items.set(this.account, password)
-    }
-    async getPassword() {
-      if (!keychain.available) throw new Error("Couldn't access platform storage: AccessDenied")
-      if (keychain.pending) return keychain.pending
-      return keychain.items.get(this.account) ?? null
-    }
-    async deletePassword() {
-      return keychain.items.delete(this.account)
-    }
-  },
-}))
 
 import {
   clearCredentials,
@@ -50,10 +22,6 @@ let home: string
 
 beforeEach(async () => {
   home = await mkdtemp(path.join(tmpdir(), 'kubb-home-'))
-  keychain.items.clear()
-  keychain.available = true
-  keychain.pending = undefined
-  keychain.pendingSet = undefined
   vi.stubEnv('KUBB_HOME', home)
 })
 
@@ -120,77 +88,34 @@ describe('readCredentials', () => {
     await expect(readCredentials()).resolves.toBeUndefined()
   })
 
-  it('keeps the runner key in the keychain and out of the credential file, and forgets it on clear', async () => {
-    await writeCredentials({ ...released, privateKey: 'pem' })
-
-    expect(JSON.parse(await readFile(getCredentialsPath(), 'utf8'))).not.toHaveProperty('privateKey')
-    await expect(readCredentials()).resolves.toMatchObject({ privateKey: 'pem' })
-
-    await clearCredentials()
-    expect(keychain.items.size).toBe(0)
-  })
-
-  it('keeps the runner key in the credential file when the keychain refuses it', async () => {
-    keychain.available = false
+  it('keeps the runner key in the credential file and forgets it on clear', async () => {
     await writeCredentials({ ...released, privateKey: 'pem' })
 
     expect(JSON.parse(await readFile(getCredentialsPath(), 'utf8'))).toMatchObject({ privateKey: 'pem' })
     await expect(readCredentials()).resolves.toMatchObject({ privateKey: 'pem' })
+
+    await clearCredentials()
+    await expect(readCredentials()).resolves.toBeUndefined()
   })
 })
 
 describe('updateCredentials', () => {
   it('drops its write and leaves the lock alone after another process took the lock over', async () => {
-    let answer = (_key: string | null) => {}
-    keychain.pending = new Promise<string | null>((resolve) => (answer = resolve))
     await writeCredentials(stored)
     const lock = path.join(getProjectKubbHome(), 'credentials.lock')
 
-    const paused = updateCredentials((current) => current && { ...current, token: 'stale' })
-    await vi.waitFor(async () => expect(await readFile(path.join(lock, 'owner'), 'utf8')).toBeTruthy())
-    // What a second process does once the first one's lock looks abandoned.
-    await rm(lock, { recursive: true })
-    await mkdir(lock)
-    await writeFile(path.join(lock, 'owner'), 'other-process')
+    const paused = updateCredentials((current) => {
+      // What a second process does once the first one's lock looks abandoned.
+      rmSync(lock, { recursive: true })
+      mkdirSync(lock)
+      writeFileSync(path.join(lock, 'owner'), 'other-process')
 
-    answer(null)
+      return current && { ...current, token: 'stale' }
+    })
+
     await expect(paused).rejects.toThrow(/took over/)
     await expect(readCredentials()).resolves.toMatchObject({ token: 'token' })
     await expect(readFile(path.join(lock, 'owner'), 'utf8')).resolves.toBe('other-process')
-  })
-
-  it('drops its file write when the lock is taken over while the keychain saves the key', async () => {
-    await writeCredentials(stored)
-    let saved = () => {}
-    keychain.pendingSet = new Promise<void>((resolve) => (saved = resolve))
-    const lock = path.join(getProjectKubbHome(), 'credentials.lock')
-
-    const paused = updateCredentials((current) => current && { ...current, token: 'stale', privateKey: 'pem' })
-    await vi.waitFor(async () => expect(await readFile(path.join(lock, 'owner'), 'utf8')).toBeTruthy())
-    await rm(lock, { recursive: true })
-    await mkdir(lock)
-    await writeFile(path.join(lock, 'owner'), 'other-process')
-
-    saved()
-    await expect(paused).rejects.toThrow(/took over/)
-    await expect(readCredentials()).resolves.toMatchObject({ token: 'token' })
-  })
-
-  it('keeps its lock fresh while a slow keychain call holds it past the stale age', async () => {
-    let answer = (_key: string | null) => {}
-    keychain.pending = new Promise<string | null>((resolve) => (answer = resolve))
-    await writeCredentials({ studioUrl: 'https://kubb.studio', token: 'token', runnerId: '1', runnerSlug: 'brave-otter' })
-    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] })
-    const lock = path.join(getProjectKubbHome(), 'credentials.lock')
-
-    const update = updateCredentials((current) => current)
-    await vi.waitFor(async () => expect(await stat(lock)).toBeDefined())
-    vi.advanceTimersByTime(11_000)
-    await vi.waitFor(async () => expect(Date.now() - (await stat(lock)).mtimeMs).toBeLessThan(10_000))
-
-    answer(null)
-    await update
-    vi.useRealTimers()
   })
 
   const stored = { studioUrl: 'https://kubb.studio', token: 'token', runnerId: '1', runnerSlug: 'brave-otter' }

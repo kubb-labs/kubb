@@ -1,4 +1,4 @@
-import { isRecord } from '@internals/utils'
+import { isDeepStrictEqual } from 'node:util'
 import { isValidRange } from 'verkit'
 import type { ExtensionKind } from '../plugin/extension.ts'
 import { manifestSchema, packageNameSchema, registryEntrySchema } from './manifest-schema.ts'
@@ -133,18 +133,6 @@ export type RegistryGuide = {
  */
 export type RegistryDetail = RegistryEntry & { overview: string | null; options?: string | null; guides?: Array<RegistryGuide> }
 
-/** Serializes with sorted object keys, so equal JSON values give equal strings whatever their key order. */
-const canonicalJSON = (value: unknown) =>
-  JSON.stringify(value, (_key, item: unknown) =>
-    isRecord(item)
-      ? Object.fromEntries(
-          Object.keys(item)
-            .toSorted()
-            .map((key) => [key, item[key]]),
-        )
-      : item,
-  )
-
 /**
  * Whether `name` is a valid npm package name, such as `@kubb/plugin-ts`. Rejects paths, URLs,
  * `node:` specifiers, and names that start with `-`, so the result is safe to pass to `import()` or
@@ -173,7 +161,7 @@ export function manifestProblems({ options = [], runtimeDependencies = {}, compa
     seen.add(option.key)
     if (option.type !== 'select') return problems
     if (!option.choices?.length) return [...problems, `option "${option.key}" is a select without choices`]
-    const knownDefault = option.default === undefined || option.choices.some((choice) => canonicalJSON(choice.value) === canonicalJSON(option.default))
+    const knownDefault = option.default === undefined || option.choices.some((choice) => isDeepStrictEqual(choice.value, option.default))
     return knownDefault ? problems : [...problems, `option "${option.key}" has a default that is not one of its choices`]
   })
   const rangeProblems = Object.entries(runtimeDependencies)

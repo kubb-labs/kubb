@@ -1,8 +1,9 @@
+import { isRecord } from '@internals/utils'
 import { ast, type ImportNode, type OperationNode, type SchemaNode } from '@kubb/ast'
 import { type BuildState, providedResolver } from './build-state.ts'
 import { documentSchemas, type FileContext, type LocationOptions, resolveLocation, resolvePluginOptions, walkedSchema } from './template-file.ts'
 import type { PluginName, ProvideName, ResolvePluginOptions, ResolverFor } from '../plugin/plugin.ts'
-import { isNamespace, type Resolver } from '../resolver/resolver.ts'
+import type { Resolver } from '../resolver/resolver.ts'
 
 /**
  * A name from a plugin's resolver, with the import that brings it into scope. It prints as the name, so it works in a template string too.
@@ -91,7 +92,7 @@ function toSchema({ build, ctx, plugin, name }: { build: BuildState; ctx: FileCo
 
 function toNode({ build, ctx, plugin, arg }: { build: BuildState; ctx: FileContext; plugin: string; arg: unknown }): SchemaNode | OperationNode | undefined {
   if (typeof arg === 'string') return toSchema({ build, ctx, plugin, name: arg })
-  if (!isNamespace(arg)) return undefined
+  if (!isRecord(arg)) return undefined
   if (arg.kind === 'Operation') return arg as unknown as OperationNode
   return (arg.kind === undefined || arg.kind === 'Schema') && typeof arg.name === 'string' ? toSchema({ build, ctx, plugin, name: arg.name }) : undefined
 }

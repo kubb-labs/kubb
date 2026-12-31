@@ -1,4 +1,4 @@
-import { memo } from '@internals/utils'
+import { memo, unescapePointerToken } from '@internals/utils'
 import { refTarget } from '../nodes/node-kinds.ts'
 import { narrowSchema } from '../nodes/guards.ts'
 import { createSchema, type RefSchemaNode, type SchemaNode } from '../nodes/schema.ts'
@@ -19,7 +19,7 @@ export function refName(ref: string): string {
       // A stray `%` is not a valid escape, so the segment is already the literal name.
     }
 
-    return decoded.replaceAll('~1', '/').replaceAll('~0', '~')
+    return unescapePointerToken(decoded)
   })
 }
 
