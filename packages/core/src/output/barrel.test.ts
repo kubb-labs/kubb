@@ -2,7 +2,7 @@ import { ast } from '@kubb/ast'
 import { describe, expect, it } from 'vitest'
 import { Diagnostics } from '../diagnostics/diagnostics.ts'
 import { defineExtension } from '../plugin/extension.ts'
-import { createKubb } from '../kubb.ts'
+import { createKubb } from '../generate/kubb.ts'
 import type { Plugin } from '../plugin/plugin.ts'
 import type { Config } from '../config/config.ts'
 

@@ -1,6 +1,6 @@
 import { ast } from '@kubb/ast'
 import { describe, expect, it } from 'vitest'
-import { resolveOptions } from './resolve-options.ts'
+import { resolveOptions } from './filter-options.ts'
 
 type Options = { output: string }
 

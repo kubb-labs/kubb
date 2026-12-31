@@ -5,9 +5,9 @@ import { Generation, createMockedAdapter, readResolver } from '@kubb/core/mocks'
 import { describe, expect, it, vi } from 'vitest'
 import { Code, File, Schema } from '@kubb/renderer-jsx'
 import { jsx } from '@kubb/renderer-jsx/jsx-runtime'
-import { definePrinter } from '../file/printer.ts'
-import { defineTemplate } from './template.ts'
-import { defineExtension } from './extension.ts'
+import { definePrinter } from '../printer/printer.ts'
+import { defineTemplate } from './define-template.ts'
+import { defineExtension } from './define-extension.ts'
 
 const ref = (name: string) => ast.factory.createSchema({ type: 'ref', name, ref: `#/components/schemas/${name}` })
 

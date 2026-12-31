@@ -6,7 +6,7 @@ import { isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { getErrorMessage, isPublicAddress, toError } from '@internals/utils'
 import { x } from 'tinyexec'
 import { Diagnostics } from '../diagnostics/diagnostics.ts'
-import { host } from '../generate/host.ts'
+import { host } from '../run/host.ts'
 import type { DiagnosticError } from '../diagnostics/diagnostics.ts'
 
 /**

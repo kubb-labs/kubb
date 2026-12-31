@@ -1,9 +1,9 @@
 import { ast } from '@kubb/ast'
 import { describe, expect, it } from 'vitest'
-import type { BuildState } from '../generate/build-state.ts'
+import type { BuildState } from './build-state.ts'
 import { Generation } from '../generate/build.ts'
 import { Diagnostics } from '../diagnostics/diagnostics.ts'
-import { type FileContext, type FileOptions, resolveFile as resolveFileIn, resolveLocation as resolveLocationIn } from './file.ts'
+import { type FileContext, type FileOptions, resolveFile as resolveFileIn, resolveLocation as resolveLocationIn } from './template-file.ts'
 import type { Config } from '../config/config.ts'
 import { Resolver } from '../resolver/resolver.ts'
 

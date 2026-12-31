@@ -1,10 +1,10 @@
 import { toError } from '@internals/utils'
 import { ast, type FileNode, type OperationNode, type SchemaNode } from '@kubb/ast'
-import { type BuildState, readOwnResolver, readResolver } from '../generate/build-state.ts'
-import { resolveFile } from '../file/file.ts'
-import { resolveFrom } from '../file/resolve-from.ts'
-import type { NormalizedPlugin, RegisteredTemplate, TemplateContext, TemplateKind, TemplateNode } from './plugin.ts'
-import { operationFilterTypes } from '../resolver/resolve-options.ts'
+import { type BuildState, readOwnResolver, readResolver } from './build-state.ts'
+import { resolveFile } from './template-file.ts'
+import { resolveFrom } from './resolve-from.ts'
+import type { NormalizedPlugin, RegisteredTemplate, TemplateContext, TemplateKind, TemplateNode } from '../plugin/plugin.ts'
+import { operationFilterTypes } from '../resolver/filter-options.ts'
 import type { Resolver } from '../resolver/resolver.ts'
 
 const NO_NAMES: ReadonlySet<string> = new Set()

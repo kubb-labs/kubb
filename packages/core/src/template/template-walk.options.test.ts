@@ -1,10 +1,10 @@
 import { ast, type OperationNode, type SchemaNode } from '@kubb/ast'
-import { createKubb } from '@kubb/core'
-import type { Config, Plugin, Template, TemplateContext } from '@kubb/core'
 import { createMockedAdapter } from '@kubb/core/mocks'
 import { describe, expect, it } from 'vitest'
-import { defineExtension } from './extension.ts'
-import { defineTemplate } from './template.ts'
+import type { Config } from '../config/config.ts'
+import { createKubb } from '../generate/kubb.ts'
+import { defineExtension } from '../plugin/extension.ts'
+import type { Plugin, Template, TemplateContext } from '../plugin/plugin.ts'
 
 async function build({ schemas = [], operations = [] }: { schemas?: Array<SchemaNode>; operations?: Array<OperationNode> }, ...plugins: Array<Plugin>) {
   const config: Config = {
@@ -42,13 +42,13 @@ describe('template walk options', () => {
       await build(
         { operations },
         optionsPlugin(options, [
-          defineTemplate({
+          {
             kind: 'Operation',
             render(node, ctx) {
               seen.push({ operationId: node.operationId, marker: (ctx.options as { marker?: string }).marker })
               return null
             },
-          }),
+          },
         ]),
       )
       return seen
@@ -73,13 +73,13 @@ describe('template walk options', () => {
       await build(
         { operations },
         optionsPlugin({ include: [{ type: 'method', pattern }] }, [
-          defineTemplate({
+          {
             kind: 'Operation',
             render(node) {
               seen.push(node.operationId)
               return null
             },
-          }),
+          },
         ]),
       )
       return seen
@@ -99,20 +99,20 @@ describe('template walk options', () => {
       optionsPlugin(
         {},
         [
-          defineTemplate({
+          {
             kind: 'Operation',
             render(node) {
               perNode.push(node)
               return null
             },
-          }),
-          defineTemplate({
+          },
+          {
             kind: 'Operations',
             render({ operations }) {
               batch = operations
               return null
             },
-          }),
+          },
         ],
         [{ name: 'suffix-operation-id', operation: (node) => ({ ...node, operationId: `${node.operationId}X` }) }],
       ),
@@ -147,8 +147,8 @@ describe('files that import a schema an override changes', () => {
         options: { output: { path: 'types' }, ...options },
         macros,
         templates: [
-          defineTemplate({ kind: 'Schema', render: (node, ctx) => visit(ctx, node) as undefined }),
-          defineTemplate({ kind: 'Operation', render: (node, ctx) => visit(ctx, node) as undefined }),
+          { kind: 'Schema', render: (node, ctx) => visit(ctx, node) as undefined },
+          { kind: 'Operation', render: (node, ctx) => visit(ctx, node) as undefined },
         ],
       }),
     })()
@@ -160,7 +160,7 @@ describe('files that import a schema an override changes', () => {
       meta: { name: 'plugin-reader' },
       setup: () => ({
         options: { output: { path: 'reader' } },
-        templates: [defineTemplate({ kind: 'Operations', render: (_nodes, ctx) => visit(ctx) as undefined })],
+        templates: [{ kind: 'Operations', render: (_nodes, ctx) => visit(ctx) as undefined }],
       }),
     })()
   }

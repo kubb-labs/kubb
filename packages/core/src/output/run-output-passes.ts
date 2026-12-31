@@ -2,12 +2,12 @@ import { existsSync } from 'node:fs'
 import { styleText } from 'node:util'
 import { detectTool, FORMATTER_PREFERENCE, formatters, isPathInside, LINTER_PREFERENCE, linters, type ToolCommand, tokenize } from '@internals/utils'
 import { Diagnostics } from '../diagnostics/diagnostics.ts'
-import type { Run } from '../generate/create-run.ts'
-import { eventName } from '../generate/events.ts'
+import type { Run } from '../run/create-run.ts'
+import { eventName } from '../run/events.ts'
 import type { Config } from '../config/config.ts'
 import type { Diagnostic, ProblemDiagnostic } from '../diagnostics/diagnostics.ts'
 import { runCommand } from './run-command.ts'
-import { getSharedDir } from './output-paths.ts'
+import { getSharedDir } from '../config/output-paths.ts'
 
 export type RunOutputPassesOptions = {
   config: Config

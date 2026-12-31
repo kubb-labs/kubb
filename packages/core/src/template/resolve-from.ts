@@ -1,6 +1,6 @@
 import { ast, type ImportNode, type OperationNode, type SchemaNode } from '@kubb/ast'
-import { type BuildState, providedResolver } from '../generate/build-state.ts'
-import { documentSchemas, type FileContext, type LocationOptions, resolveLocation, resolvePluginOptions, walkedSchema } from './file.ts'
+import { type BuildState, providedResolver } from './build-state.ts'
+import { documentSchemas, type FileContext, type LocationOptions, resolveLocation, resolvePluginOptions, walkedSchema } from './template-file.ts'
 import type { PluginName, ProvideName, ResolvePluginOptions, ResolverFor } from '../plugin/plugin.ts'
 import { isNamespace, type Resolver } from '../resolver/resolver.ts'
 

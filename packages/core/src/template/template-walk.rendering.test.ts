@@ -1,15 +1,16 @@
 import { ast, type FileNode, type OperationNode, type SchemaNode } from '@kubb/ast'
 import type { Macro } from '@kubb/ast'
-import { Resolver } from '@kubb/core'
-import type { Config, Plugin, PluginParts, Template, TemplateContext } from '@kubb/core'
 import { Generation, createMockedAdapter, readResolver } from '@kubb/core/mocks'
 import { describe, expect, it, test, vi } from 'vitest'
-import { defineExtension } from './extension.ts'
+import type { Config } from '../config/config.ts'
+import { defineExtension } from '../plugin/extension.ts'
+import type { Plugin, Template, TemplateContext } from '../plugin/plugin.ts'
+import type { PluginParts } from '../plugin/plugin-setup.ts'
+import { Resolver } from '../resolver/resolver.ts'
 
 type TestPlugin = { name: string; options?: object; parts?: Partial<PluginParts> }
 
-// Runs each plain test plugin through kit's `defineExtension`, so it gets kit's JSX renderer.
-function kit({ name, options = {}, parts }: TestPlugin): Plugin {
+function toPlugin({ name, options = {}, parts }: TestPlugin): Plugin {
   return defineExtension({ kind: 'plugin', meta: { name }, setup: (userOptions) => ({ ...parts, options: userOptions }) })(options)
 }
 
@@ -20,7 +21,7 @@ function makeConfig({ plugins = [], ...overrides }: Partial<Omit<Config, 'plugin
     output: { path: './gen', write: false },
     adapter: createMockedAdapter(),
     ...overrides,
-    plugins: plugins.map(kit),
+    plugins: plugins.map(toPlugin),
   }
 }
 

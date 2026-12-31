@@ -1,5 +1,5 @@
 import { resolve } from 'node:path'
-import type { Config } from '../config/config.ts'
+import type { Config } from './config.ts'
 
 /**
  * The absolute `output.path` of a config, resolved against its `root`.
