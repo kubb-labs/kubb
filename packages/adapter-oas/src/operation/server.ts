@@ -63,7 +63,7 @@ export function resolveServerUrl(server: ServerObject, overrides?: Record<string
       continue
     }
 
-    if (variable.enum?.length && !variable.enum.some((e) => String(e) === value)) {
+    if (variable.enum?.length && !variable.enum.some((e: unknown) => String(e) === value)) {
       throw new Diagnostics.Error({
         code: Diagnostics.code.invalidServerVariable,
         severity: 'error',

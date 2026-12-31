@@ -80,7 +80,7 @@ Use `createKubb` from `@kubb/core`, which skips the `defineConfig` defaults, inc
 
 ::
 
-A config without `output.path`, or with an unknown `output.format` or `output.lint` tool, fails with [`KUBB_INVALID_CONFIG`](/docs/6.x/reference/diagnostics#kubb-invalid-config). `assertValidConfig(config)` from `kubb/kit` runs the same check.
+A config without `output.path`, or with an unknown `output.format` or `output.lint` tool, fails with [`KUBB_INVALID_CONFIG`](/docs/6.x/reference/diagnostics#kubb-invalid-config).
 
 ### `Kubb.generate(configs)` {#kubb-generate}
 

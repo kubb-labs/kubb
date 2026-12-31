@@ -140,11 +140,10 @@ export function convertTuple({ schema, name, nullable, defaultValue, options, pa
   const prefixItems = schema.prefixItems ?? []
   // A `maxItems` no larger than the `prefixItems` count closes the tuple, like `items: false`.
   const isClosed = schema.maxItems !== undefined && schema.maxItems <= prefixItems.length
-  const tupleItems = (isClosed ? prefixItems.slice(0, schema.maxItems) : prefixItems).map((item) => parse({ schema: item as SchemaObject }))
+  const tupleItems = (isClosed ? prefixItems.slice(0, schema.maxItems) : prefixItems).map((item) => parse({ schema: item }))
   const tail = isClosed ? false : (schema.items ?? schema.unevaluatedItems)
   // items: false closes the tuple; absent/true widens the tail to unknownType.
-  const rest =
-    tail === false ? undefined : !tail || tail === true ? ast.factory.createSchema({ type: options.unknownType }) : parse({ schema: tail as SchemaObject })
+  const rest = tail === false ? undefined : !tail || tail === true ? ast.factory.createSchema({ type: options.unknownType }) : parse({ schema: tail })
 
   return createNode(
     { schema, name, nullable, defaultValue },

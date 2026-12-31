@@ -240,7 +240,7 @@ export class Generation implements BuildState {
         document: this.input?.document ?? null,
         plugin: { name: plugin.name, meta: plugin.meta },
         options: plugin.options ?? {},
-        requirePlugin: ((name: string) => this.requirePlugin(name, plugin.name)) as KubbPluginSetupContext['requirePlugin'],
+        requirePlugin: (name: string) => this.requirePlugin(name, plugin.name),
         memo: this.memo,
       }
 
@@ -558,9 +558,9 @@ export function createTemplateContext(build: Generation, plugin: NormalizedPlugi
       get plugins(): Array<NormalizedPlugin> {
         return [...build.plugins.values()]
       },
-      getPlugin: ((name: string) => build.plugins.get(name)) as TemplateContext['getPlugin'],
+      getPlugin: (name: string) => build.plugins.get(name),
       // Close over the owning plugin so a missing dependency error names who required it.
-      requirePlugin: ((name: string) => build.requirePlugin(name, plugin.name)) as TemplateContext['requirePlugin'],
+      requirePlugin: (name: string) => build.requirePlugin(name, plugin.name),
       memo: build.memo,
       getFile: (path: string) => build.fileManager.get(path),
       get meta(): InputMeta {

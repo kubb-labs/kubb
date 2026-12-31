@@ -15,6 +15,6 @@ export async function readVersions({ root, version }: { root: string; version: s
     .flatMap(({ package: name, version: installedVersion, manifest }) =>
       installedVersion !== undefined && manifest ? [[name, installedVersion] as const] : [],
     )
-    .sort(([a], [b]) => a.localeCompare(b))
+    .toSorted(([a], [b]) => a.localeCompare(b))
   return { kubb: version, packages: Object.fromEntries(packages) }
 }

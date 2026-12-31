@@ -61,7 +61,9 @@ export type Report = {
 }
 
 function toReportFiles({ files, root }: { files: ReadonlyArray<ChangedFile>; root: string }): Array<ChangedFile> {
-  return files.map((file) => ({ ...file, path: isAbsolute(file.path) ? relative(root, file.path) : file.path })).sort((a, b) => a.path.localeCompare(b.path))
+  return files
+    .map((file) => ({ ...file, path: isAbsolute(file.path) ? relative(root, file.path) : file.path }))
+    .toSorted((a, b) => a.path.localeCompare(b.path))
 }
 
 /**
@@ -76,7 +78,7 @@ export function buildReport(result: GenerationResult): Report {
   const counts = Diagnostics.count(diagnostics)
   const timings = diagnostics
     .filter(Diagnostics.isPerformance)
-    .sort((a, b) => b.duration - a.duration)
+    .toSorted((a, b) => b.duration - a.duration)
     .map((diagnostic) => ({ plugin: diagnostic.plugin, durationMs: diagnostic.duration }))
 
   return {

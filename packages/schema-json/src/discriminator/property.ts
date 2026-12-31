@@ -57,10 +57,13 @@ export function propertyTypeOf({
   return nonNull.length === 1 ? nonNull[0] : type
 }
 
+function pins(schema: SchemaObject): boolean {
+  return Array.isArray(schema.enum) || schema.const !== undefined
+}
+
 /** Whether a property schema allows only literal values. The nullable form `anyOf: [{ enum }, { type: 'null' }]` does too. */
 function pinsLiterals(property: SchemaObject | null | undefined): boolean {
   if (!property) return false
-  const pins = (schema: SchemaObject) => Array.isArray(schema.enum) || schema.const !== undefined
   if (pins(property)) return true
   const members = ((property.anyOf ?? property.oneOf ?? []) as Array<SchemaObject>).filter((member) => member.type !== 'null')
 

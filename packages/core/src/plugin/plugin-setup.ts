@@ -182,7 +182,7 @@ export function toParts({ plugin, returned }: { plugin: string; returned: unknow
   const shape = shapeProblem(returned)
   // Only the errors count. `setupPlugins` reads the parts from the returned object.
   const { error } = shape ? {} : partsSchema.safeParse(returned)
-  if (!shape && !error) return returned as PluginParts
+  if (!shape && !error) return returned
 
   const problems = shape ? [shape] : (error?.issues ?? []).map(({ path, message }) => `\`${toDotPath(path)}\` must be ${message}`)
 

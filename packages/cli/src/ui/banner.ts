@@ -82,6 +82,11 @@ function drawHead(): Array<string> {
   return lines
 }
 
+// The hoodie's fixed code, so the title is Kubb orange whatever the terminal theme does to `yellow`.
+function brand(value: string, bold = false): string {
+  return `\x1b[${bold ? '1;' : ''}38;5;${colors.O!.code}m${value}\x1b[0m`
+}
+
 /**
  * Generates the Kubb mascot welcome banner as an ANSI-colored string: the head with the version,
  * title, and description beside it.
@@ -109,8 +114,6 @@ export function getIntro({
    */
   version: string
 }): string {
-  // The hoodie's fixed code, so the title is Kubb orange whatever the terminal theme does to `yellow`.
-  const brand = (value: string, bold = false) => `\x1b[${bold ? '1;' : ''}38;5;${colors.O!.code}m${value}\x1b[0m`
   // The head is five rows tall and the three lines of text sit beside its middle rows.
   const text = ['', brand(`KUBB v${version}`, true), styleText('gray', title), `${brand('➜')} ${styleText('white', description)}`, '']
 

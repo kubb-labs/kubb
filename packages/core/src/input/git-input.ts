@@ -70,11 +70,11 @@ export function parseGitInput(input: string): GitInput {
  *
  * @internal
  */
-export function publicFetchConfig({ host, port, addresses }: { host: string; port: string; addresses: Array<string> }): Array<string> {
+export function publicFetchConfig({ host: hostname, port, addresses }: { host: string; port: string; addresses: Array<string> }): Array<string> {
   const pinned = addresses.map((address) => (net.isIPv6(address) ? `[${address}]` : address)).join(',')
   const config = ['http.followRedirects=false', 'protocol.allow=never', 'protocol.https.allow=always']
   // An IP literal needs no pinning, since git does not look it up.
-  if (!net.isIP(host)) config.push(`http.curloptResolve=${host}:${port}:${pinned}`)
+  if (!net.isIP(hostname)) config.push(`http.curloptResolve=${hostname}:${port}:${pinned}`)
   return config.flatMap((setting) => ['-c', setting])
 }
 
@@ -83,18 +83,18 @@ async function resolvePublicFetchConfig(repo: string, signal?: AbortSignal): Pro
     throw gitError('A public git `input` must be an https repository URL, not an ssh, git, or file address.')
   }
   const url = new URL(repo)
-  const host = url.hostname.replace(/^\[|\]$/g, '')
-  const isLiteral = net.isIP(host) !== 0
-  const addresses = isLiteral ? [host] : (await dns.promises.lookup(host, { all: true })).map(({ address }) => address)
+  const hostname = url.hostname.replace(/^\[|\]$/g, '')
+  const isLiteral = net.isIP(hostname) !== 0
+  const addresses = isLiteral ? [hostname] : (await dns.promises.lookup(hostname, { all: true })).map(({ address }) => address)
   if (!addresses.length || addresses.some((address) => !isPublicAddress(address))) {
-    throw gitError(`${host} is not a public address, so this git \`input\` is not fetched.`)
+    throw gitError(`${hostname} is not a public address, so this git \`input\` is not fetched.`)
   }
   if (!isLiteral) {
     const { stdout } = await x('git', ['--version'], { nodeOptions: { signal }, throwOnError: true })
     const [, major = 0, minor = 0] = /(\d+)\.(\d+)/.exec(stdout)?.map(Number) ?? []
     if (major < 2 || (major === 2 && minor < 37)) throw gitError(`Fetching a public git \`input\` needs git 2.37 or newer, found ${stdout.trim()}.`)
   }
-  return publicFetchConfig({ host, port: url.port || '443', addresses })
+  return publicFetchConfig({ host: hostname, port: url.port || '443', addresses })
 }
 
 /**

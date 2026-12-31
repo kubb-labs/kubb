@@ -37,9 +37,13 @@ export const command = define({
   },
   run({ values }) {
     const action = values.action ?? 'status'
-    if (!isAction(action)) return fail(exitCode.usage, `Unknown action "${action}". Use ${ACTIONS.join(', ')}.`)
+    if (!isAction(action)) {
+      fail(exitCode.usage, `Unknown action "${action}". Use ${ACTIONS.join(', ')}.`)
+      return
+    }
     if (action !== 'status' && !writeTelemetrySettings({ enabled: action === 'enable' })) {
-      return fail(exitCode.failure, 'Could not save the telemetry setting. Set KUBB_DISABLE_TELEMETRY=1 to disable telemetry instead.')
+      fail(exitCode.failure, 'Could not save the telemetry setting. Set KUBB_DISABLE_TELEMETRY=1 to disable telemetry instead.')
+      return
     }
     printStatus()
   },

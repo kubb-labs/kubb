@@ -21,6 +21,7 @@ export function isLegacyDocument(document: Document): boolean {
  * upgraded to 3.1 before parsing, so `openapi` is always set here.
  */
 export function isOpenApi32(document: Document): boolean {
-  const [major = 0, minor = 0] = String(document.openapi).split('.').map(Number)
+  const version: unknown = document.openapi
+  const [major = 0, minor = 0] = String(version).split('.').map(Number)
   return major > 3 || (major === 3 && minor >= 2)
 }

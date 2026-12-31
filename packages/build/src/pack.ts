@@ -119,13 +119,14 @@ export async function pack({ files, packageInfo }: { files: BuildFiles; packageI
   for (const [name, content] of Object.entries(files)) {
     const path = packagePath(name)
     const owner = sources.get(path)?.name
-    if (owner)
+    if (owner) {
       throw new Diagnostics.Error({
         code: BUILD_FAILED,
         severity: 'error',
         message: `Build has two generated files that sanitize to the same path "package/${path}": "${owner}" and "${name}"`,
         help: 'Rename one of the generated files, for example with a plugin resolver.',
       })
+    }
     sources.set(path, { name, content })
   }
   const workDir = await mkdtemp(join(process.cwd(), '.kubb-build-'))

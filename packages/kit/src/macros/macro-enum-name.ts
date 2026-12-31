@@ -18,7 +18,7 @@ export type MacroEnumNameProps = {
  * const named = ast.macro.apply(propSchema, [macro], { depth: 'shallow' })
  * ```
  */
-export function macroEnumName({ parentName, propName, enumSuffix }: MacroEnumNameProps) {
+export function macroEnumName({ parentName, propName, enumSuffix }: MacroEnumNameProps): ast.Macro {
   return defineMacro({
     name: 'enum-name',
     schema(node) {

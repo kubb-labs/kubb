@@ -86,7 +86,7 @@ function assertInside({ target, parent, message, help }: { target: string; paren
 
 /** Built-in `file.baseName`: casts the identifier with `toFilePath` and appends the extension. */
 function toBaseName({ name, extname }: Pick<ResolverFileParams, 'name' | 'extname'>): FileNode['baseName'] {
-  return `${toFilePath(name)}${extname}` as FileNode['baseName']
+  return `${toFilePath(name)}${extname}`
 }
 
 type FileRules = {
@@ -237,7 +237,7 @@ export class Resolver {
       for (let parent = this.#tagParents.get(groupValue); parent && !chain.includes(parent); parent = this.#tagParents.get(parent)) chain.unshift(parent)
       return path.join(...chain.map((tag) => camelCase(tag)))
     }
-    const segment = groupValue.split('/').filter((part) => part !== '' && part !== '.' && part !== '..')[0]
+    const segment = groupValue.split('/').find((part) => part !== '' && part !== '.' && part !== '..')
     return segment ? camelCase(segment) : ''
   }
 
@@ -386,5 +386,5 @@ export type ResolverOptions<T extends PluginType> = Omit<T['resolver'], keyof Re
  * ```
  */
 export function createResolver<T extends PluginType>(options: ResolverOptions<T>): T['resolver'] {
-  return new Resolver(options as unknown as ResolverBuildOptions) as T['resolver']
+  return new Resolver(options)
 }

@@ -183,12 +183,6 @@ The config export, or one of its options, is not valid:
 
 **Fix:** Export `defineConfig({ ... })` with `output.path`. Set `output.format` and `output.lint` to `'auto'`, `false`, or a listed tool.
 
-### KUBB_INVALID_TREE {#kubb-invalid-tree}
-
-The tree an adapter returned breaks a rule plugins rely on, such as a ref to a missing schema. Only [`assertTree`](/docs/6.x/reference/kit/adapters#test-an-adapter) reports it, never a build.
-
-**Fix:** Change the adapter's `parse` method. The message lists where each problem is.
-
 ### KUBB_INVALID_PLUGIN_OPTIONS {#kubb-invalid-plugin-options}
 
 The options of a plugin, or an extension in the config, cannot work as given:

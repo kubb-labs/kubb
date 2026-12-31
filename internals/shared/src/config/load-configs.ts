@@ -1,7 +1,6 @@
 import { resolve } from 'node:path'
 import process from 'node:process'
-import { findConfigFile, loadConfigFile } from './config-file.ts'
-import { CONFIG_EXTENSIONS } from './config-file.ts'
+import { findConfigFile, loadConfigFile, CONFIG_EXTENSIONS } from './config-file.ts'
 import { type CLIOptions, type Config, Diagnostics } from '@kubb/core'
 import { toError } from '@internals/utils'
 

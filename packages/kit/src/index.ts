@@ -16,8 +16,6 @@ export { resolverOperationParams } from './resolver/resolver-operation-params.ts
 export { resolverOperationResponse } from './resolver/resolver-operation-response.ts'
 export { mergeAdjacentObjectsLazy } from './adapter/merge-adjacent-schemas.ts'
 export { childName, enumPropName } from './naming/schema-names.ts'
-export { assertPluginOption, assertValidConfig, assertTree } from './testing/asserts.ts'
-export { snapshotTree } from './testing/snapshot-tree.ts'
 export { Diagnostics, isExtensionManifest, manifestProblems } from '@kubb/core'
 export { defineTemplate } from './extension/define-template.ts'
 export { code } from './printer/code.ts'

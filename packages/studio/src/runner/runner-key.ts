@@ -9,7 +9,7 @@ function signedBytes({ context, payload }: { context: RunnerSignatureContext; pa
  * Creates the runner's Ed25519 key as a PKCS #8 PEM string, to store with the token.
  */
 export function generateRunnerKey(): string {
-  return generateKeyPairSync('ed25519').privateKey.export({ format: 'pem', type: 'pkcs8' }).toString()
+  return generateKeyPairSync('ed25519').privateKey.export({ format: 'pem', type: 'pkcs8' })
 }
 
 /**

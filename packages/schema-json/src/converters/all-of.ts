@@ -52,7 +52,9 @@ export function convertSingleAllOf({ schema: declared, name, nullable, parse, re
   const [member, ...others] = schema.allOf ?? []
   if (!member || others.length) return undefined
 
-  const hasConditionalMember = declared.allOf?.some((member) => isAnnotationMember(member) && Object.keys(member).some((key) => conditionalKeys.has(key)))
+  const hasConditionalMember = declared.allOf?.some(
+    (declaredMember) => isAnnotationMember(declaredMember) && Object.keys(declaredMember).some((key) => conditionalKeys.has(key)),
+  )
   if (!hasConditionalMember) {
     const { allOf: _allOf, ...keywords } = schema
     const narrowed = parseNarrowed({ member, keywords, name, parse, refs })
@@ -64,8 +66,9 @@ export function convertSingleAllOf({ schema: declared, name, nullable, parse, re
   if (
     narrowBase &&
     extractDiscriminatedAllOfMembers({ allOfMembers: [member as SchemaObject | ReferenceObject], name, refs, narrowBase }).discriminantValues.length
-  )
+  ) {
     return undefined
+  }
 
   const memberNode = parse({ schema: member as SchemaObject, name })
   const { kind: _kind, ...memberNodeProps } = memberNode
@@ -171,9 +174,7 @@ export function convertAllOf(context: ConvertContext): ast.SchemaNode {
   })
 
   const siblingProperties = collectSiblingProperties(schema.allOf as Array<SchemaObject | ReferenceObject>, refs, schema.properties)
-  const allOfMembers = discriminatedAllOf.map((s) =>
-    parse({ schema: (isReference(s) ? s : resolveUnionSchema(s as SchemaObject, siblingProperties)) as SchemaObject, name }),
-  )
+  const allOfMembers = discriminatedAllOf.map((s) => parse({ schema: isReference(s) ? s : resolveUnionSchema(s, siblingProperties), name }))
   const syntheticMembers = [...createRequiredKeyMembers({ schema, name, parse, refs }), ...createOwnKeywordsMember({ schema, name, parse, siblingProperties })]
   const discriminants = createAllOfDiscriminants({ discriminantValues, members: [...allOfMembers, ...syntheticMembers], discriminatorMode })
 

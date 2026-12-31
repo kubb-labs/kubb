@@ -3,9 +3,8 @@ import type { OpenAPIV3_1 } from 'openapi-types'
 import { pascalCase } from '@kubb/core'
 import { ast } from '@kubb/kit'
 import { getExternalDocs, isReference, type ParseFn, type ParserOptions, pickExtensions, type ReferenceObject, type Refs } from '@kubb/schema-json'
-import { SUPPORTED_METHODS } from './operations.ts'
+import { SUPPORTED_METHODS, getOperationId, getOperationPointer, type Operation } from './operations.ts'
 import { parseContentEntry } from '../content/content.ts'
-import { getOperationId, getOperationPointer, type Operation } from './operations.ts'
 import { parseParameter, spreadQuerystring } from './parameters.ts'
 import { toAuthRequirements } from './security.ts'
 import { toInputServers } from './server.ts'
@@ -227,7 +226,7 @@ export function parseOperation({ operation, ...ctx }: OperationParseContext & { 
     operationId,
     protocol: 'http',
     // An `additionalOperations` key is sent with its own capitalization, so only the fixed lowercase fields are uppercased.
-    method: (SUPPORTED_METHODS.has(operation.method) ? operation.method.toUpperCase() : operation.method) as ast.HttpMethod,
+    method: SUPPORTED_METHODS.has(operation.method) ? operation.method.toUpperCase() : operation.method,
     path: operation.path,
     tags: Array.isArray(operation.schema.tags) ? operation.schema.tags.map(String) : [],
     summary: pickDoc({ operation, key: 'summary' }) || undefined,

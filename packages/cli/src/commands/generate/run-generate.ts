@@ -57,10 +57,10 @@ export type GenerateOptions = {
 // Shows what happened outside a build, such as a config that did not load. A config that threw is still open and holds
 // it back, so closing prints it.
 async function reportOutsideBuild({ summary, value }: Pick<GenerateOptions, 'summary'> & { value: unknown }): Promise<void> {
-  const run = createRun()
-  Diagnostics.emit(run, value)
-  run.close()
-  for await (const event of run.events) await summary.push(event)
+  const outside = createRun()
+  Diagnostics.emit(outside, value)
+  outside.close()
+  for await (const event of outside.events) await summary.push(event)
   await summary.close()
 }
 
@@ -76,20 +76,24 @@ export async function generate({ configs, summary, track = true }: GenerateOptio
   const nodeCounts = { operations: 0, schemas: 0 }
   let filesCreated = 0
   let succeeded = true
-  const run = createRun()
-  summary.watch(run)
+  const generation = createRun()
+  summary.watch(generation)
   const draw = async () => {
-    for await (const event of run.events) {
-      const step = toTelemetryStep(event)
-      if (step) steps.push(step)
-      await summary.push(event)
+    try {
+      for await (const event of generation.events) {
+        const step = toTelemetryStep(event)
+        if (step) steps.push(step)
+        await summary.push(event)
+      }
+    } catch (error) {
+      // A terminal that cannot draw stops the build with its error.
+      generation.cancel(error)
     }
   }
-  // A terminal that cannot draw stops the build with its error.
-  const drawn = draw().catch((error: unknown) => run.cancel(error))
+  const drawn = draw()
   const build = async () => {
-    for await (const result of Kubb.generate(configs, { run })) {
-      if (result.error) Diagnostics.emit(run, result.error)
+    for await (const result of Kubb.generate(configs, { run: generation })) {
+      if (result.error) Diagnostics.emit(generation, result.error)
       diagnostics.push(...result.diagnostics)
       plugins.push(...toTelemetryPlugins(result.kubb.config.plugins))
       nodeCounts.operations += result.input?.operations.length ?? 0
@@ -100,10 +104,10 @@ export async function generate({ configs, summary, track = true }: GenerateOptio
   }
   try {
     await build().finally(() => {
-      run.close()
+      generation.close()
       return drawn
     })
-    run.signal.throwIfAborted()
+    generation.signal.throwIfAborted()
   } catch (error) {
     succeeded = false
     diagnostics.push(Diagnostics.from(error))

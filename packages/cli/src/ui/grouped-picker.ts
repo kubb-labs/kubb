@@ -19,8 +19,8 @@ type GroupedOption = PickerOption & { group: string }
 type Prompt = Omit<AutocompletePrompt<GroupedOption>, 'prompt'>
 
 // The guide bar that starts a line, in `color`, or nothing when clack draws no guide.
-function bar(color: 'gray' | 'yellow' | 'cyan', symbol = S_BAR): string {
-  return settings.withGuide ? styleText(color, symbol) : ''
+function bar(color: 'gray' | 'yellow' | 'cyan', glyph = S_BAR): string {
+  return settings.withGuide ? styleText(color, glyph) : ''
 }
 
 // The prompt once it ends: the message, then how many were picked, or the search struck through.

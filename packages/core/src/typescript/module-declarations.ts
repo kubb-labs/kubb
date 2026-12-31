@@ -82,8 +82,9 @@ function toExportNodes(statement: ProgramStatement): Array<ast.ExportNode> {
       (element) =>
         element.exportKind === declarationKinds.type || element.exported.type === nodeTypes.literal || nameOf(element.exported) !== nameOf(element.local),
     )
-  )
+  ) {
     return []
+  }
 
   return [ast.factory.createExport({ path, names: statement.specifiers.map((element) => ({ name: nameOf(element.local), space })) })]
 }
@@ -110,8 +111,9 @@ export function splitModuleDeclarations(
       if (
         statement.type === nodeTypes.importDeclaration ||
         ((statement.type === nodeTypes.exportNamedDeclaration || statement.type === nodeTypes.exportAllDeclaration) && statement.source)
-      )
+      ) {
         break
+      }
       continue
     }
 
@@ -257,9 +259,9 @@ function printCodeNode(node: ast.CodeNode): string {
       return printType(node)
     case ast.node.kinds.function:
       return printFunction(node)
-    case ast.node.kinds.arrowFunction:
-      return printArrowFunction(node)
   }
+
+  return printArrowFunction(node)
 }
 
 /**

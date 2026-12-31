@@ -1,5 +1,5 @@
 import type { BootProgress, CowDisk, CreateKernelOptions, DistroDisk, KernelHandle, NetSpec } from 'unkernel/web'
-import { version } from '../package.json'
+import { version as packageVersion } from '../package.json'
 import { createExtensionsStore, type ExtensionsStore, type KeptExtension, type SavedExtension } from './extensions-store.ts'
 import { type Guest, markSaved, packChanges, unpackChanges } from './guest-files.ts'
 import { createLineSplitter, describeBootProgress, describeDownload, formatMegabytes } from './progress.ts'
@@ -90,7 +90,10 @@ function reportKernelProgress(report: SandboxReporter): (progress: BootProgress)
   const downloads = new Map<string, number>()
 
   return (progress: BootProgress) => {
-    if (progress.stage !== 'download') return report.line(describeBootProgress(progress))
+    if (progress.stage !== 'download') {
+      report.line(describeBootProgress(progress))
+      return
+    }
 
     const step = describeDownload({ ...progress, what: `the ${progress.what}`, lastQuarter: downloads.get(progress.what) ?? -1 })
     if (!step) return
@@ -123,7 +126,7 @@ async function settle(pending: Promise<unknown>): Promise<void> {
  */
 export class Sandbox {
   /** The Kubb version whose build this sandbox restores: the package's own. */
-  readonly version: string = version
+  readonly version: string = packageVersion
   readonly baseUrl: string
   #kernel: KernelHandle | undefined
   /** Counts the starts and stops, so a start that a newer start or a stop replaced stops the machine it made. */
@@ -218,7 +221,7 @@ export class Sandbox {
     try {
       if (!(await this.#restoreExtensions({ guest: kernel, report }))) {
         // The project may hold part of an archive, which could fail a generation, so this start begins again without them.
-        kernel.stop()
+        void kernel.stop()
         report.line('Resuming Linux again without the kept extensions')
         kernel = await this.#resume(resume)
         await markSaved(kernel)
@@ -232,7 +235,7 @@ export class Sandbox {
 
       return { readable, writable, closed }
     } catch (error) {
-      kernel.stop()
+      void kernel.stop()
       if (this.#kernel === kernel) this.#kernel = undefined
       throw error
     }
@@ -248,7 +251,7 @@ export class Sandbox {
     const kernel = await unkernel.createKernel({ ...options, restore })
 
     if (attempt !== this.#attempt) {
-      kernel.stop()
+      void kernel.stop()
       throw new Error('The sandbox was stopped while it started')
     }
     this.#kernel = kernel
@@ -318,7 +321,7 @@ export class Sandbox {
   /** Stops the machine, which ends the connection. Does nothing when no machine runs. */
   stop(): void {
     this.#attempt++
-    this.#kernel?.stop()
+    void this.#kernel?.stop()
     this.#kernel = undefined
   }
 }

@@ -140,13 +140,14 @@ async function send({
   }
 
   const build: unknown = _data?.build
-  if (!isPublishedBuild(build))
+  if (!isPublishedBuild(build)) {
     throw new Diagnostics.Error({
       code: Diagnostics.code.inputRequestFailed,
       severity: 'error',
       message: `Kubb Studio returned no build (status ${status})`,
       help: 'Try again later.',
     })
+  }
 
   return { published: build, status, headers }
 }

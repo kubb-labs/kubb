@@ -114,7 +114,7 @@ function refusedSave(edits: Array<ConfigEdit>, permissions: RunnerPermissions): 
 function withoutDocument(edit: ConfigEdit): ConfigEdit {
   if (!edit || typeof edit !== 'object' || !('document' in edit)) return edit
   const { document: _document, ...rest } = edit as ConfigEdit & { document?: unknown }
-  return rest as ConfigEdit
+  return rest
 }
 
 async function keepEdit({ edit: sent, context }: { edit: ConfigEdit; context: ConfigSaveContext }): Promise<KeptEdit> {

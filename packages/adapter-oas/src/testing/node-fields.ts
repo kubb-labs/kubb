@@ -1,5 +1,5 @@
 import { isRecord } from '@internals/utils'
-import { ast } from '@kubb/ast'
+import { ast } from '@kubb/kit'
 
 const kinds: ReadonlySet<unknown> = new Set(Object.values(ast.node.kinds))
 

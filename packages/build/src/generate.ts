@@ -39,13 +39,14 @@ async function generateFiles({ configs, run, signal, git }: GenerateOptions): Pr
       const path = relativeStoragePath({ root, filePath: file.path })
       const source = resolve(root, path)
       const owner = sources.get(path)
-      if (owner && owner !== source)
+      if (owner && owner !== source) {
         throw new Diagnostics.Error({
           code: BUILD_FAILED,
           severity: 'error',
           message: `Build has two generated files at "${path}": "${owner}" and "${source}"`,
           help: 'Give the config entries the same `root`, or output paths that do not overlap.',
         })
+      }
 
       sources.set(path, source)
     }
@@ -59,12 +60,13 @@ async function generateFiles({ configs, run, signal, git }: GenerateOptions): Pr
     await Promise.all(
       [...sources].map(async ([path, source]) => {
         const content = await readIfExists(source)
-        if (content === null)
+        if (content === null) {
           throw new Diagnostics.Error({
             code: Diagnostics.code.internalError,
             severity: 'error',
             message: `The generation listed ${path} but did not keep its content`,
           })
+        }
 
         return [path, content] as const
       }),
@@ -87,13 +89,14 @@ async function resolvePeerDependencies(configs: Array<Config>): Promise<Record<s
   const names = [...new Set(pluginNames.map(packageOf))]
   const peerDependencies = Object.fromEntries(installed.flatMap(({ package: name, version }) => (names.includes(name) && version ? [[name, version]] : [])))
   const missing = names.filter((name) => !(name in peerDependencies))
-  if (missing.length)
+  if (missing.length) {
     throw new Diagnostics.Error({
       code: Diagnostics.code.missingDependency,
       severity: 'error',
       message: `Missing dependencies: ${missing.join(', ')}`,
       help: 'Install the listed plugin packages in the project.',
     })
+  }
 
   return peerDependencies
 }

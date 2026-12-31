@@ -4,7 +4,7 @@ import type { Key, KubbReactElement, KubbReactNode } from '../kubb-react-element
 export type BasePropsWithBaseName = Pick<ast.FileNode, 'baseName' | 'path'>
 
 export type BasePropsWithoutBaseName = {
-  baseName?: never | undefined
+  baseName?: undefined
   /**
    * Fully qualified path to the generated file.
    * Optional when `baseName` is omitted, the component renders its children inline.

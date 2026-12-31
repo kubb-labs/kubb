@@ -16,8 +16,9 @@ import { isHandledFormat, resolveDateTypeValue } from '../schema/schema-shape.ts
  */
 function matchesFormat({ schema, options }: ConvertContext): boolean {
   if (!schema.format) return false
-  if (schema.format === 'date-time' || schema.format === 'date' || schema.format === 'time')
+  if (schema.format === 'date-time' || schema.format === 'date' || schema.format === 'time') {
     return resolveDateTypeValue(options.dateType, schema.format) !== false
+  }
   return isHandledFormat(schema.format)
 }
 

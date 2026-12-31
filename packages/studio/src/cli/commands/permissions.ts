@@ -15,19 +15,21 @@ export const command = studioCommand({
     const { resolvePermissions } = await import('../resolve-permissions.ts')
 
     const credentials = await readCredentials()
-    if (!credentials)
+    if (!credentials) {
       throw new Diagnostics.Error({
         code: Diagnostics.code.studioNotPaired,
         severity: 'error',
         message: 'This project is not paired with Kubb Studio. Run `kubb studio start` or `kubb studio pair` first.',
       })
-    if (!canUseTTY())
+    }
+    if (!canUseTTY()) {
       throw new Diagnostics.Error({
         code: Diagnostics.code.invalidArgument,
         severity: 'error',
         message: 'Changing permissions needs an interactive terminal.',
         help: 'Run `kubb studio permissions` in a terminal, not in CI or a pipe.',
       })
+    }
 
     const configFile = findConfigFile()
     await resolvePermissions(options, credentials, configFile && path.relative(process.cwd(), configFile), { edit: true })

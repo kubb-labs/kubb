@@ -11,7 +11,9 @@ import { defineResolver, toFilePath } from '@kubb/core'
  * const resolver = createResolver({ pluginName: 'plugin-example', ...resolverCasedFile(casing.pascal) })
  * ```
  */
-export function resolverCasedFile(caseLast: (part: string) => string) {
+export function resolverCasedFile(caseLast: (part: string) => string): {
+  file: { baseName(options: { name: string; extname: FileNode['extname'] }): FileNode['baseName'] }
+} {
   return defineResolver({
     file: {
       baseName({ name, extname }: { name: string; extname: FileNode['extname'] }): FileNode['baseName'] {

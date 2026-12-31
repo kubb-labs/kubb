@@ -81,12 +81,13 @@ async function loadTargets({ input, configPath }: { input: string; configPath?: 
       return [`${target.adapter?.name}\0${target.input}`, target] as const
     }),
   )
-  if (!unique.size)
+  if (!unique.size) {
     throw new Diagnostics.Error({
       code: Diagnostics.code.configFailed,
       severity: 'error',
       message: 'The Kubb config contains no configurations to validate.',
     })
+  }
   return [...unique.values()]
 }
 
@@ -159,12 +160,13 @@ export async function run({ input, configPath }: ValidateOptions): Promise<void>
     const targets = await loadTargets({ input, configPath })
     for (const target of targets) {
       current = target
-      if (!target.adapter)
+      if (!target.adapter) {
         throw new Diagnostics.Error({
           code: Diagnostics.code.adapterRequired,
           severity: 'error',
           message: 'No adapter is configured. Set adapter in your Kubb config to validate this specification.',
         })
+      }
       await validateTarget({ adapter: target.adapter, input: target.input })
     }
     await report({ status: 'success' })

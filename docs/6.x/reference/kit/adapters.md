@@ -177,63 +177,6 @@ Finds a diagnostic for a CLI code frame, as zero-based UTF-16 offsets, `end` exc
 | `{ type: 'path'; path; root? }` | A file or URL  | The folder of a git checkout. Refuse a `$ref` to a local file outside it |
 | `{ type: 'data'; data; root? }` | An inline spec | The folder that relative `$ref`s resolve from                            |
 
-## Test an adapter {#test-an-adapter}
-
-Two helpers test the `node` that `parse` returns. A build runs neither.
-
-```typescript [adapterEvents.test.ts]
-import { assertTree, snapshotTree } from 'kubb/kit'
-import { expect, it } from 'vitest'
-import { adapterEvents } from './adapterEvents.ts'
-
-it('keeps the tree of the spec', async () => {
-  const { node } = await adapterEvents().parse({ type: 'path', path: './mocks/spec.yaml' })
-  assertTree(node)
-
-  expect(snapshotTree(node)).toMatchSnapshot()
-})
-```
-
-`assertTree` throws [`KUBB_INVALID_TREE`](/docs/6.x/reference/diagnostics#kubb-invalid-tree), with the first 20 problems, when the tree breaks a rule:
-
-- Every schema in `schemas` has a `name`, used once.
-- Every ref points at a schema in `schemas`.
-- An operation has each parameter once per location, and each response status once.
-- The tree is plain data without loops. Dates are allowed.
-
-`snapshotTree` returns a short plain object with `meta`, `schemas` and `operations`. A `Tree` that references itself gives this, as YAML:
-
-```yaml
-schemas:
-  Tree:
-    type: object
-    properties:
-      parent?: $Tree
-      children?:
-        type: array
-        items:
-          - $Tree
-```
-
-- `$Tree` is a ref to `Tree`.
-- `parent?` is an optional property. A `?` in a name is written as `\?`, and a `\` as `\\`.
-
-::accordion
-
-:::accordion-item{label="What does a snapshot leave out?"}
-
-- Values that follow from the schema type or the property.
-- Each `kind` and `pointer`, and the schema a ref embeds.
-- Empty `parameters`, `content`, `tags` and `keysToOmit`.
-
-:::
-
-:::accordion-item{label="Which differences does a snapshot not show?"}
-A missing schema `name` that its property implies, and the order of properties.
-:::
-
-::
-
 ## Adapter naming {#adapter-naming}
 
 | Surface             | Pattern                                            | Example             |

@@ -21,14 +21,14 @@ export function dedent(text: string): string {
 
   const lines = text.split('\n')
   const indents = lines.map((line) => {
-    const indent = line.length - line.trimStart().length
-    return indent === line.length ? -1 : indent
+    const width = line.length - line.trimStart().length
+    return width === line.length ? -1 : width
   })
-  const start = indents.findIndex((indent) => indent !== -1)
+  const start = indents.findIndex((width) => width !== -1)
   if (start === -1) return ''
-  const end = indents.findLastIndex((indent) => indent !== -1)
+  const end = indents.findLastIndex((width) => width !== -1)
   // `-1` marks a blank line. `reduce`, not `Math.min(...indents)`, which overflows the stack on very long text.
-  const min = indents.reduce((lowest, indent) => (indent !== -1 && indent < lowest ? indent : lowest), Infinity)
+  const min = indents.reduce((lowest, width) => (width !== -1 && width < lowest ? width : lowest), Infinity)
 
   return lines
     .slice(start, end + 1)

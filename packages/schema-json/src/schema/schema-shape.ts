@@ -83,5 +83,5 @@ export function flattenSchema(schema: SchemaObject): SchemaObject {
     }
   }
 
-  return merged as SchemaObject
+  return merged
 }

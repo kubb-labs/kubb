@@ -78,6 +78,11 @@ export type RunOptions = {
   id?: string | undefined
 }
 
+// Only the name goes in the message: the payload can be a whole `Config`.
+function toListenerError({ type, error }: { type: keyof RunListenerPayloads; error: unknown }): Error {
+  return new Error(`Error in async listener for "${type}"`, { cause: toError(error) })
+}
+
 class Run {
   readonly id: string
   readonly #queue = new EventQueue<KubbEvent>({ isLossy })
@@ -167,8 +172,7 @@ class Run {
       try {
         await listener(payload)
       } catch (error) {
-        // Only the name goes in the message: the payload can be a whole `Config`.
-        throw new Error(`Error in async listener for "${type}"`, { cause: toError(error) })
+        throw toListenerError({ type, error })
       }
     }
   }

@@ -58,7 +58,10 @@ class IndexCache {
 
   readonly #dropWhenIdle = (): void => {
     const remaining = this.#lastUsed + INDEX_IDLE_MS - Date.now()
-    if (remaining > 0) return this.#schedule(remaining)
+    if (remaining > 0) {
+      this.#schedule(remaining)
+      return
+    }
     this.#indexes = IndexCache.#createStore()
     this.#timer = undefined
   }

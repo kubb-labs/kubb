@@ -1,4 +1,4 @@
-import { type Args, define } from 'gunshi'
+import { type Args, type Command, define } from 'gunshi'
 import type { StudioOptions, StudioValues } from '../run-studio.ts'
 
 /**
@@ -17,7 +17,7 @@ export function studioCommand({
   block?: boolean | ((values: StudioValues) => boolean) | undefined
   /** The command body, given the options built from its flags, and the flags themselves. */
   action: (options: StudioOptions, values: StudioValues) => Promise<unknown>
-}) {
+}): Command {
   return define({
     ...definition,
     toKebab: true,

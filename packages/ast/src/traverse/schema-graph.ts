@@ -186,7 +186,10 @@ class CycleFinder {
 
   #follow({ frame, next }: { frame: Frame; next: string }): void {
     if (!this.#graph.has(next)) return
-    if (!this.#index.has(next)) return this.#enter(next)
+    if (!this.#index.has(next)) {
+      this.#enter(next)
+      return
+    }
     if (this.#onStack.has(next)) this.#lower({ name: frame.name, value: this.#index.get(next)! })
   }
 

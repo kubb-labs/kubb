@@ -62,11 +62,13 @@ function fail({ message, error }) {
 
 /**
  * Renders the root CHANGELOG.md block for one release.
+ *
+ * @param {{ version: string, byPackage: Map<string, Map<string, string[]>>, contributors: string[], typeOrder?: string[], typeHeaders?: Record<string, string> }} options
  */
 export function buildBlock({ version, byPackage, contributors, typeOrder = DEFAULTS.typeOrder, typeHeaders = DEFAULTS.typeHeaders }) {
   const lines = [`## v${version} — ${formatDate()}`, '']
 
-  for (const pkg of [...byPackage.keys()].sort()) {
+  for (const pkg of [...byPackage.keys()].toSorted()) {
     lines.push(`### ${pkg}`, '')
 
     const byType = byPackage.get(pkg)
@@ -102,6 +104,7 @@ export function buildBlock({ version, byPackage, contributors, typeOrder = DEFAU
 export function aggregate(entries) {
   /** @type {Map<string, Map<string, string[]>>} */
   const byPackage = new Map()
+  /** @type {Set<string>} */
   const contributors = new Set()
 
   for (const { packages, line } of entries) {
@@ -115,7 +118,7 @@ export function aggregate(entries) {
     }
   }
 
-  return { byPackage, contributors: [...contributors].sort() }
+  return { byPackage, contributors: [...contributors].toSorted() }
 }
 
 /**
@@ -127,7 +130,7 @@ export function flush() {
 
   const { rootChangelog, versionPackage, typeOrder, typeHeaders } = {
     ...DEFAULTS,
-    ...(entries[0]?.options ?? {}),
+    ...entries[0]?.options,
   }
 
   let version

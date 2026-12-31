@@ -200,8 +200,9 @@ async function applyRemove({
 /** Removes one extension: its checks, its preview, and then {@link applyRemove}. */
 async function removeEntry({ entry, plannedSource, summary, ...context }: RemoveContext & StepOptions): Promise<StepResult> {
   const { entries, configFile, configName, cwd, uninstall, dryRun, kept } = context
-  if (entry.manifest.kind === extensionKinds.adapter)
+  if (entry.manifest.kind === extensionKinds.adapter) {
     return fail({ summary, title: 'The adapter cannot be removed', lines: [`  A config needs one adapter. Change it in ${configName} by hand.`] })
+  }
   const [installed, source] = await Promise.all([readInstalledPackages({ root: cwd }), plannedSource ?? read(configFile)])
   const dependents = dependentsOf({ entry, entries, source })
   if (dependents.length) return refuseDependents({ entry, dependents, kept, summary })
@@ -241,13 +242,14 @@ export async function run({ ids, configPath, yes, uninstall, dryRun = false }: R
   try {
     const named = toRegistryIds({ command: 'remove', ids, yes })
     const configFile = configPath ? path.resolve(configPath) : findConfigFile(cwd)
-    if (!configFile)
+    if (!configFile) {
       throw new Diagnostics.Error({
         code: Diagnostics.code.configNotFound,
         severity: 'error',
         message: 'No kubb.config.ts found. Pass its path with --config.',
         help: 'Run `kubb remove <id> --config <path>`.',
       })
+    }
     const entries = await withSpinner({ message: 'Reading the registry', promise: fetchRegistryIndex() })
     const picked = named.length ? named : await pickToRemove({ entries, cwd, summary })
     const configName = path.relative(cwd, configFile) || configFile

@@ -107,12 +107,15 @@ export default defineConfig({
     // These two report on idiomatic code more often than on bugs.
     'typescript/no-unsafe-type-assertion': 'off',
     'typescript/unbound-method': 'off',
+    // Its other forms read worse, or change an object that the caller still holds.
+    'oxc/no-map-spread': 'off',
     // The automatic JSX runtime needs no React import.
     'react/react-in-jsx-scope': 'off',
 
     // House rules.
     'no-unused-vars': ['error', { varsIgnorePattern: '^_', argsIgnorePattern: '^_', caughtErrorsIgnorePattern: '^_' }],
     'no-else-return': 'error',
+    curly: ['error', 'multi-line'],
     'default-param-last': 'error',
     'prefer-exponentiation-operator': 'error',
     'func-style': ['error', 'declaration', { allowArrowFunctions: true }],
@@ -121,6 +124,7 @@ export default defineConfig({
     'typescript/array-type': ['error', { default: 'generic' }],
     'typescript/consistent-type-assertions': ['error', { assertionStyle: 'as', objectLiteralTypeAssertions: 'allow-as-parameter' }],
     'typescript/consistent-type-imports': ['error', { disallowTypeAnnotations: false }],
+    'typescript/explicit-module-boundary-types': 'error',
     'typescript/no-explicit-any': 'error',
     'typescript/no-inferrable-types': 'error',
     'typescript/prefer-function-type': 'error',
@@ -130,7 +134,9 @@ export default defineConfig({
 
     // Structure.
     'no-restricted-imports': ['error', { patterns: importPatterns }],
+    'import/extensions': ['error', 'ignorePackages', { checkTypeImports: true }],
     'import/no-cycle': 'error',
+    'import/no-duplicates': 'error',
     'import/no-default-export': 'error',
     'vitest/prefer-importing-vitest-globals': 'error',
     'vitest/consistent-test-filename': ['error', { pattern: String.raw`\.test\.(tsx?|mjs)$`, allTestPattern: String.raw`\.(test|spec)\.[cm]?[jt]sx?$` }],
@@ -143,42 +149,20 @@ export default defineConfig({
     'max-params': ['warn', { max: 4 }],
 
     // Rules that still report. Raise each one to `error` once its reports are fixed.
-    curly: ['warn', 'multi-line'],
     'no-await-in-loop': 'warn',
-    'no-shadow': 'warn',
-    'no-underscore-dangle': 'warn',
-    'no-unmodified-loop-condition': 'warn',
-    'preserve-caught-error': 'warn',
-    'import/extensions': ['warn', 'ignorePackages', { checkTypeImports: true }],
-    'import/no-duplicates': 'warn',
     'import/no-empty-named-blocks': 'warn',
     'import/no-self-import': 'warn',
     'import/no-unassigned-import': 'warn',
-    'oxc/no-map-spread': 'warn',
-    'promise/always-return': 'warn',
     'promise/prefer-await-to-then': 'warn',
-    'typescript/consistent-return': 'warn',
     'typescript/consistent-type-definitions': ['warn', 'type'],
-    'typescript/explicit-module-boundary-types': 'warn',
-    'typescript/no-base-to-string': 'warn',
     'typescript/no-extraneous-class': 'warn',
-    'typescript/no-floating-promises': 'warn',
     'typescript/no-generated-empty-object-type': 'warn',
     'typescript/no-meaningless-void-operator': 'warn',
-    'typescript/no-misused-spread': 'warn',
     'typescript/no-redundant-type-constituents': 'warn',
-    'typescript/no-unnecessary-boolean-literal-compare': 'warn',
-    'typescript/no-unnecessary-type-arguments': 'warn',
-    'typescript/no-unnecessary-type-assertion': 'warn',
-    'typescript/no-unnecessary-type-conversion': 'warn',
     'typescript/no-unnecessary-type-parameters': 'warn',
-    'typescript/require-array-sort-compare': 'warn',
     'unicorn/consistent-function-scoping': 'warn',
     'unicorn/no-array-sort': 'warn',
     'unicorn/no-process-exit': 'warn',
-    'unicorn/no-useless-fallback-in-spread': 'warn',
-    'unicorn/prefer-array-find': 'warn',
-    'unicorn/prefer-set-has': 'warn',
     'unicorn/require-module-specifiers': 'warn',
     'unicorn/require-post-message-target-origin': 'warn',
   },
@@ -226,8 +210,6 @@ export default defineConfig({
         },
       ],
     ),
-    // This file still reports. Remove the override once its imports are fixed.
-    ...restrictImports(['packages/kit/src/index.ts'], packagePatterns('@kubb/kit'), 'warn'),
     {
       // These two report on correct code: `then` is a JSON Schema keyword here, and a spread copies
       // keys before a loop deletes them or splits a string into code points.

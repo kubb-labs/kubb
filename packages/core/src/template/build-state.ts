@@ -68,7 +68,7 @@ export function readResolver<TName extends PluginName | ProvideName>({
   const provided = providedResolver({ build, name })
   if (provided) return provided as ResolverFor<TName>
 
-  requirePlugin(name as PluginName)
+  requirePlugin(name)
   return readOwnResolver({ build, plugin: build.plugins.get(name)! }) as ResolverFor<TName>
 }
 

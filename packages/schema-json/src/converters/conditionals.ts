@@ -52,7 +52,7 @@ function toBranch(value: unknown, parse: ParseFn): ast.SchemaNode | undefined {
 
   // As a type, array keywords without `type` infer nothing. A branch checks the value, so they count there.
   const isArrayCheck = type === undefined && arrayKeywords.some((key) => rest[key] !== undefined)
-  return acceptAnyValue(parse({ schema: (isArrayCheck ? { ...value, type: 'array' } : value) as SchemaObject }))
+  return acceptAnyValue(parse({ schema: isArrayCheck ? { ...value, type: 'array' } : value }))
 }
 
 function convertIf(schema: SchemaObject, parse: ParseFn): Array<Conditional> {

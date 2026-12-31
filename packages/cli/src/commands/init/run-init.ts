@@ -16,6 +16,11 @@ import { missingPluginDependencies, resolvePlugins } from './plugin-selection.ts
 import { findSpecFiles, isHttpUrl, readSpecInfo } from './spec-files.ts'
 import { version } from '../../../package.json'
 
+async function fetchPlugins(): Promise<Array<RegistryEntry>> {
+  const entries = await fetchRegistryIndex()
+  return entries.filter((entry) => entry.kind === 'plugin')
+}
+
 function cancelAndExit(message = 'Operation canceled.'): never {
   clack.cancel(message)
   process.exit(0)
@@ -64,13 +69,14 @@ function buildConfig({ inputPath, outputPath, plugins }: Choices): string {
     extensions: new Map(plugins.map(({ artifact, manifest }) => [artifact.package, { package: artifact.package, version: artifact.version, manifest }])),
   })
   const failed = outcomes.find((outcome) => !outcome.applied)
-  if (failed && failed.edit.operation === ConfigEditOperation.ADD_PLUGIN)
+  if (failed && failed.edit.operation === ConfigEditOperation.ADD_PLUGIN) {
     throw new Diagnostics.Error({
       code: Diagnostics.code.configEditFailed,
       severity: 'error',
       message: `Could not add ${failed.edit.plugin} to ${KUBB_CONFIG_FILENAME}: ${failed.reason}`,
       help: `Run kubb init without that plugin, then add it with kubb add.`,
     })
+  }
   return source
 }
 
@@ -115,10 +121,9 @@ export async function run({ yes, input: inputFlag, output: outputFlag, plugins: 
 
   try {
     // Start the registry fetch now but await it only at the plugin step, so the first prompt never waits on the network
-    const registry = fetchRegistryIndex().then((entries) => entries.filter((entry) => entry.kind === 'plugin'))
+    const registry = fetchPlugins()
     registry.catch(() => {})
     const supportedPlugins = async () => (await registry).filter((entry) => !incompatibility(entry.manifest))
-    const missingFor = (plugins: Array<RegistryEntry>) => missingPluginDependencies(plugins.map((entry) => entry.manifest))
 
     if (!(await exists(path.join(cwd, 'package.json')))) {
       if (!yes) {
@@ -236,7 +241,7 @@ export async function run({ yes, input: inputFlag, output: outputFlag, plugins: 
               : unwrap(await clack.text({ message: 'Output folder', placeholder: choices.outputPath, defaultValue: choices.outputPath })),
         }
         firstPass = false
-        const missing = missingFor(choices.plugins)
+        const missing = missingPluginDependencies(choices.plugins.map((entry) => entry.manifest))
         if (missing.length) {
           logWarn(`${missing.join('\n')}\nAdd the missing plugins.`)
           continue
@@ -266,7 +271,7 @@ export async function run({ yes, input: inputFlag, output: outputFlag, plugins: 
     }
 
     // Check the selection against the plugins' manifests before installing anything
-    const missing = missingFor(choices.plugins)
+    const missing = missingPluginDependencies(choices.plugins.map((entry) => entry.manifest))
     if (missing.length) {
       throw new Diagnostics.Error({
         code: Diagnostics.code.missingDependency,
@@ -296,7 +301,12 @@ export async function run({ yes, input: inputFlag, output: outputFlag, plugins: 
 
     await withSpinner({
       message: `Writing ${KUBB_CONFIG_FILENAME}`,
-      promise: dryRun.run(async () => void (await write(configPath, buildConfig(choices))), { message: `write ${KUBB_CONFIG_FILENAME}` }),
+      promise: dryRun.run(
+        async () => {
+          await write(configPath, buildConfig(choices))
+        },
+        { message: `write ${KUBB_CONFIG_FILENAME}` },
+      ),
       done: () => `Wrote ${KUBB_CONFIG_FILENAME}`,
       failed: `Could not write ${KUBB_CONFIG_FILENAME}`,
       plain: yes,

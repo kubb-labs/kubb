@@ -117,13 +117,14 @@ function importsOf(source: string): Array<string> {
  * the ones that do not support the running Kubb or Node.js version.
  */
 async function pickToAdd({ entries, cwd, summary }: { entries: Array<RegistryEntry>; cwd: string; summary: Summary }): Promise<Array<string>> {
-  if (!entries.length)
+  if (!entries.length) {
     throw new Diagnostics.Error({
       code: Diagnostics.code.registryFailed,
       severity: 'error',
       message: `The registry at ${REGISTRY_URL} lists no extensions.`,
       help: 'Try again later.',
     })
+  }
 
   const installed = await readInstalledPackages({ root: cwd })
   // The extensions that ship with `kubb` count as installed, as Kubb Studio counts them.
@@ -147,21 +148,23 @@ async function pickToAdd({ entries, cwd, summary }: { entries: Array<RegistryEnt
  */
 function configFileFor({ manifest, foundConfig }: { manifest: ExtensionManifest; foundConfig: string | undefined }): string | undefined {
   const problem = incompatibility(manifest)
-  if (problem)
+  if (problem) {
     throw new Diagnostics.Error({
       code: Diagnostics.code.incompatibleExtension,
       severity: 'error',
       message: problem,
       help: 'Use a Kubb and Node.js version the extension supports.',
     })
+  }
   if (manifest.kind === extensionKinds.adapter) return undefined
-  if (!foundConfig)
+  if (!foundConfig) {
     throw new Diagnostics.Error({
       code: Diagnostics.code.configNotFound,
       severity: 'error',
       message: 'No kubb.config.ts found. Run `kubb init` first, or pass --config.',
       help: 'Run `kubb init` to create a config, or pass its path with `--config`.',
     })
+  }
 
   return foundConfig
 }

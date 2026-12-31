@@ -22,8 +22,8 @@ export type WorkerRecord = {
    */
   startedAt?: number | undefined
 }
-const states: Array<WorkerState> = ['starting', 'connected', 'reconnecting', 'authentication required', 'stopped']
-export const getWorkerLogPath = () => path.join(getProjectKubbHome(), 'worker.log')
+const states = new Set<WorkerState>(['starting', 'connected', 'reconnecting', 'authentication required', 'stopped'])
+export const getWorkerLogPath = (): string => path.join(getProjectKubbHome(), 'worker.log')
 const statePath = (home = getProjectKubbHome()) => path.join(home, 'worker.json')
 
 // The worker log, written through one stream so logging never blocks the worker. A full log moves to `<path>.1`.
@@ -105,7 +105,7 @@ class WorkerLog {
 /**
  * Creates the background worker log at `path`. Call `flush()` before `process.exit` so the last lines are on disk.
  */
-export function createWorkerLog(options: { path: string; maxBytes?: number }) {
+export function createWorkerLog(options: { path: string; maxBytes?: number }): WorkerLog {
   return new WorkerLog(options)
 }
 
@@ -121,7 +121,7 @@ async function readWorker(home?: string): Promise<WorkerRecord | null> {
       Number.isInteger(record.port) &&
       (record.port ?? 0) > 0 &&
       (record.port ?? 0) <= 65535 &&
-      states.includes(record.state as WorkerState)
+      states.has(record.state as WorkerState)
       ? (record as WorkerRecord)
       : null
   } catch {
@@ -153,8 +153,9 @@ function requestWorker(record: WorkerRecord, command: 'status' | 'stop'): Promis
     socket.once('end', () => {
       try {
         const response = JSON.parse(received) as WorkerRecord
-        if (response.id !== record.id || response.pid !== record.pid || !states.includes(response.state))
+        if (response.id !== record.id || response.pid !== record.pid || !states.has(response.state)) {
           throw new Diagnostics.Error({ code: Diagnostics.code.internalError, severity: 'error', message: 'Worker identity changed' })
+        }
         resolve(response)
       } catch (error) {
         reject(error)
@@ -229,12 +230,13 @@ export function controlPort(): number {
   // Hash the project directory so each project gets its own port.
   if (!override) return 20_000 + (Number.parseInt(hash('sha256', getProjectKubbHome()).slice(0, 8), 16) % 30_000)
   const port = Number(override)
-  if (!Number.isInteger(port) || port < 1024 || port > 65535)
+  if (!Number.isInteger(port) || port < 1024 || port > 65535) {
     throw new Diagnostics.Error({
       code: Diagnostics.code.invalidArgument,
       severity: 'error',
       message: `KUBB_STUDIO_CONTROL_PORT must be a whole number from 1024 to 65535, got "${override}".`,
     })
+  }
   return port
 }
 
@@ -292,15 +294,15 @@ class WorkerServer {
     const value = JSON.stringify(record)
     // Recover from an earlier failed write so one error does not freeze the record on disk.
     // The caller still gets its own write's result.
-    const write = this.#saving
-      .catch(() => {})
-      .then(async () => {
-        const temporary = `${statePath()}.${record.id}`
-        await writeFile(temporary, value, { mode: 0o600 })
-        await rename(temporary, statePath())
-      })
+    const write = this.#saving.catch(() => {}).then(() => this.#write({ id: record.id, value }))
     this.#saving = write
     return write
+  }
+
+  async #write({ id, value }: { id: string; value: string }): Promise<void> {
+    const temporary = `${statePath()}.${id}`
+    await writeFile(temporary, value, { mode: 0o600 })
+    await rename(temporary, statePath())
   }
 
   #accept(socket: Socket): void {
@@ -374,13 +376,14 @@ export async function startWorker(options: StudioOptions, prepare: () => Promise
   const child = x(process.execPath, [...process.execArgv, entry], {
     nodeOptions: { cwd: process.cwd(), detached: true, stdio: ['ignore', 'ignore', 'ignore', 'ipc'] },
   }).process
-  if (!child)
+  if (!child) {
     throw new Diagnostics.Error({
       code: Diagnostics.code.studioWorkerFailed,
       severity: 'error',
       message: 'Background worker failed to start',
       help: 'Run `kubb studio run` to see why it fails.',
     })
+  }
   try {
     const started = new Promise<void>((resolve, reject) => {
       const timer = setTimeout(() => done(new Error('Background worker startup timed out')), 20_000)
@@ -397,8 +400,10 @@ export async function startWorker(options: StudioOptions, prepare: () => Promise
       child.once('error', failed)
       child.once('exit', exited)
       const ready = (message: unknown) => {
-        if (!message || typeof message !== 'object' || !('started' in message) || message.started !== true)
-          return done(new Error('Invalid worker startup response'))
+        if (!message || typeof message !== 'object' || !('started' in message) || message.started !== true) {
+          done(new Error('Invalid worker startup response'))
+          return
+        }
         done()
       }
       child.once('message', ready)

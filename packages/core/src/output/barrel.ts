@@ -1,4 +1,4 @@
-import path, { extname, posix } from 'node:path'
+import { extname, posix, relative, resolve } from 'node:path'
 import { isPathInside, memo, pascalCase, toPosixPath } from '@internals/utils'
 import { ast } from '@kubb/ast'
 import { Diagnostics } from '../diagnostics/diagnostics.ts'
@@ -54,7 +54,7 @@ function getExportNames({ item, dirPath, ctx }: { item: ast.ExportNode; dirPath:
 
   const itemPath = posix.join(dirPath, item.path)
   const barrel = ctx.barrelFiles.get(itemPath)
-  if (barrel) return barrel.exports.flatMap((item) => getExportNames({ item, dirPath: posix.dirname(barrel.path), ctx }))
+  if (barrel) return barrel.exports.flatMap((nested) => getExportNames({ item: nested, dirPath: posix.dirname(barrel.path), ctx }))
 
   return ctx.sourceFiles.get(itemPath)?.sources.flatMap((source) => (isExported(source) && source.name) || []) ?? []
 }
@@ -70,28 +70,30 @@ function makeBarrel(dirPath: string, exports: Array<ast.ExportNode>, ctx: WalkCo
     // A wildcard export carries no names, so collisions are checked against its source file.
     // One module can hold a type and a value with the same name, so its names are deduplicated first.
     const names = new Set(getExportNames({ item, dirPath, ctx }))
-    const uniqueNames = [...names].filter((name) => {
-      const first = owners.get(name)
-      if (!first) {
-        owners.set(name, item.path)
-        return true
-      }
+    const uniqueNames = new Set(
+      [...names].filter((name) => {
+        const first = owners.get(name)
+        if (!first) {
+          owners.set(name, item.path)
+          return true
+        }
 
-      const key = [name, posix.join(dirPath, first), itemPath].join('\0')
-      if (!reportedCollisions.has(key)) {
-        reportedCollisions.add(key)
-        Diagnostics.report({
-          code: Diagnostics.code.barrelDuplicateExport,
-          severity: 'error',
-          message: `"${name}" is exported by both "${first}" and "${item.path}", so "${dirPath}${BARREL_SUFFIX}" cannot re-export both.`,
-          help: 'Rename one of the colliding declarations, or configure the plugin resolver to produce distinct names.',
-        })
-      }
-      return false
-    })
+        const key = [name, posix.join(dirPath, first), itemPath].join('\0')
+        if (!reportedCollisions.has(key)) {
+          reportedCollisions.add(key)
+          Diagnostics.report({
+            code: Diagnostics.code.barrelDuplicateExport,
+            severity: 'error',
+            message: `"${name}" is exported by both "${first}" and "${item.path}", so "${dirPath}${BARREL_SUFFIX}" cannot re-export both.`,
+            help: 'Rename one of the colliding declarations, or configure the plugin resolver to produce distinct names.',
+          })
+        }
+        return false
+      }),
+    )
 
     if (isWildcard(item)) return [item]
-    const kept = item.names.filter((name) => uniqueNames.includes(name.alias ?? name.name))
+    const kept = item.names.filter((name) => uniqueNames.has(name.alias ?? name.name))
     return kept.length > 0 ? [ast.factory.createExport({ path: item.path, names: kept })] : []
   })
 
@@ -128,7 +130,7 @@ const isExported = (source: ast.SourceNode): boolean => !source.default && ast.f
 
 function exportedNames(sources: ReadonlyArray<ast.SourceNode>, space: ast.Space): Array<string> {
   const names = sources.flatMap((source) => (isExported(source) && source.name && ast.file.getSpace(source) === space ? [source.name] : []))
-  return [...new Set(names)].sort()
+  return [...new Set(names)].toSorted()
 }
 
 const everything = (path: string): ast.ExportNode => ast.factory.createExport({ names: [{ name: '*', space: 'value' }], path })
@@ -425,10 +427,10 @@ function toPendingBarrel({ entry, base }: { entry: BarrelEntry; base: string }):
  * Reads every plugin's `output.barrel` and returns which plugins get a barrel and which stay out of the root barrel.
  */
 function planBarrels({ config, plugins }: BarrelInput): BarrelPlan {
-  const base = path.resolve(config.root, config.output.path)
+  const base = resolve(config.root, config.output.path)
   const entries = plugins.map((plugin): BarrelEntry => ({
     plugin,
-    target: path.resolve(base, plugin.options.output.path ?? '.'),
+    target: resolve(base, plugin.options.output.path ?? '.'),
     // A plugin-level `false` wins over an enabled root barrel.
     barrelConfig: plugin.options.output?.barrel ?? config.output.barrel ?? false,
   }))
@@ -460,7 +462,7 @@ export function createBarrels({ files, config, plugins }: BarrelInput & { files:
   const rootBarrelConfig = config.output.barrel ?? false
   // Nothing asks for a barrel, so skip the scan.
   if (rootBarrelConfig === false && pendingBarrels.length === 0) return []
-  const outputPath = path.resolve(config.root, config.output.path)
+  const outputPath = resolve(config.root, config.output.path)
 
   // A `barrel: false` plugin gets no barrel and stays out of the root, so drop its files
   // once here. Every barrel below then derives from a single index of what remains.
@@ -475,7 +477,7 @@ export function createBarrels({ files, config, plugins }: BarrelInput & { files:
   const index = buildBarrelIndex({
     outputPath,
     files: relevantFiles,
-    sharedPath: config.shared && path.resolve(config.root, config.shared.path),
+    sharedPath: config.shared && resolve(config.root, config.shared.path),
   })
   const reportedCollisions = new Set<string>()
   // Keyed by path and name: plugins sharing an `output.path` produce the same aliases.
@@ -489,7 +491,7 @@ export function createBarrels({ files, config, plugins }: BarrelInput & { files:
       file.exports.forEach((item) => {
         const alias = item.names.find((name) => name.name === '*' && name.alias)?.alias
         if (!alias) return
-        const itemPath = `./${toPosixPath(path.relative(outputPath, path.resolve(target, item.path)))}`
+        const itemPath = `./${toPosixPath(relative(outputPath, resolve(target, item.path)))}`
         namespaceExports.set(`${itemPath}\0${alias}`, ast.factory.createExport({ names: [{ name: '*', alias, space: 'value' }], path: itemPath }))
       })
     })

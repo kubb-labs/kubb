@@ -31,7 +31,7 @@ export function convertNot({ schema, name, nullable, defaultValue, parse }: Conv
     dependentSchemas: _schemas,
     ...rest
   } = schema as SchemaObject & { not: SchemaObject }
-  const [subschema] = resolveUnionMembers([not], (rest.properties ?? {}) as Record<string, unknown>) as [SchemaObject]
+  const [subschema] = resolveUnionMembers([not], rest.properties ?? {}) as [SchemaObject]
   const notNode = ast.factory.createSchema({ type: ast.schema.types.not, members: [acceptAnyValue(parse({ schema: subschema }))] })
   const parsedRest = parse({ schema: rest, name })
   // A schema with only `not` allows every value the negation leaves, and the properties of `rest` keep their own type.

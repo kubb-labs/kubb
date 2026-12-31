@@ -255,8 +255,9 @@ function defaultAdapterRefusal({
 }): string | undefined {
   const refusal = currentAdapterRefusal({ config, plugin: edit.plugin, empty })
   if (refusal || edit.operation === ConfigEditOperation.REMOVE_OPTION) return refusal
-  if (extensions.get(edit.plugin)?.importable === false)
+  if (extensions.get(edit.plugin)?.importable === false) {
     return `kubb.config.ts cannot import ${edit.plugin}: install it in the project at the version of kubb first`
+  }
 
   return undefined
 }
@@ -268,8 +269,9 @@ function currentAdapterRefusal({ config, plugin, empty }: { config: ObjectExpres
   if (current && current.type !== nodeTypes.callExpression) return 'kubb.config.ts sets adapter with code, so Kubb Studio does not change it'
   if (current || plugin !== DEFAULT_ADAPTER) return `${plugin} is not the config's adapter`
   // A spread or a computed key can set `adapter` where the file does not show it.
-  if (config.properties.some((entry) => entry.type === nodeTypes.spreadElement || entry.computed))
+  if (config.properties.some((entry) => entry.type === nodeTypes.spreadElement || entry.computed)) {
     return 'a spread or computed key in the config could set the adapter'
+  }
 
   return undefined
 }
@@ -410,8 +412,9 @@ function editOutput({ source, config, edit, quote }: { source: string; config: O
   if (edit.operation === ConfigEditOperation.REMOVE_OUTPUT) return removeAtPath({ source, options: output.object, path: edit.path })
 
   const [key, ...rest] = edit.path
-  if (!isOptionValue(edit.value) || !isOutputValue({ key: key!, value: wrapPath(rest, edit.value) }))
+  if (!isOptionValue(edit.value) || !isOutputValue({ key: key!, value: wrapPath(rest, edit.value) })) {
     return { reason: `the value is not one output.${key} takes` }
+  }
   return setAtPath({ source, options: output.object, path: edit.path, value: edit.value, quote })
 }
 
@@ -614,10 +617,10 @@ type RemoveStep = { source: string; parsed: ParsedConfig; config: ObjectExpressi
 function removeCall({ source, parsed, config, edit }: RemoveStep): EditResult | undefined {
   const kind = edit.kind ?? extensionKinds.plugin
   const array = getValue(config, `${kind}s`)
-  const calls = findCalls(parsed.program, config, kind).filter((entry) => entry.packageName === edit.plugin)
-  if (!calls[0] || array?.type !== nodeTypes.arrayExpression) return undefined
+  const found = findCalls(parsed.program, config, kind).find((entry) => entry.packageName === edit.plugin)
+  if (!found || array?.type !== nodeTypes.arrayExpression) return undefined
   const elements = array.elements.filter((element) => element !== null)
-  return { source: removeItem(source, array, elements.indexOf(calls[0].call)) }
+  return { source: removeItem(source, array, elements.indexOf(found.call)) }
 }
 
 function removeNext(step: RemoveStep): EditResult | undefined {
@@ -675,10 +678,9 @@ function applyEdit({ source, edit, extensions }: { source: string; edit: ConfigE
       return addPlugin({ source, parsed, config, edit, quote, extensions })
     case ConfigEditOperation.REMOVE_EXTENSION:
       return removeExtension(source, edit)
-    case ConfigEditOperation.SET_OPTION:
-    case ConfigEditOperation.REMOVE_OPTION:
-      return editOption({ source, parsed, config, edit, quote, extensions })
   }
+
+  return editOption({ source, parsed, config, edit, quote, extensions })
 }
 
 /** Applies edits in place, touching only the text each targets. A refused edit is reported and the rest still run. */
@@ -725,7 +727,7 @@ export async function editConfigFile({
   filePath: string
   edits: Array<ConfigEdit>
   extensions?: InstalledExtensions | undefined
-}) {
+}): Promise<ReturnType<typeof editConfig>> {
   const current = await read(filePath)
   const result = editConfig({ source: current, edits, extensions })
   if (result.changed) await writeRaw(filePath, result.source)

@@ -206,7 +206,10 @@ class Timeline {
       if (this.#commandLines.has(data.id) || this.#openKey) this.#addLine({ line: { level: 'output', text: data.line, timestamp } })
     },
     'kubb:action:done': ({ data, timestamp }) => {
-      if (data.kind === 'plugin') return this.#endPlugin({ ctx: data, timestamp })
+      if (data.kind === 'plugin') {
+        this.#endPlugin({ ctx: data, timestamp })
+        return
+      }
 
       const command = this.#commandLines.get(data.id)
       if (!command) return

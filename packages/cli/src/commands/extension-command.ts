@@ -37,15 +37,20 @@ export type StepOptions = { entry: RegistryEntry; plannedSource: string | undefi
  * no ids when the run cannot show a picker.
  */
 export function toRegistryIds({ command, ids, yes }: { command: string; ids: Array<string>; yes: boolean }): Array<string> {
-  if (!ids.length && !isInteractiveRun({ yes }))
+  if (!ids.length && !isInteractiveRun({ yes })) {
     throw new Diagnostics.Error({
       code: Diagnostics.code.invalidArgument,
       severity: 'error',
       message: 'Pass registry ids, such as plugin-zod, when using --yes or outside a terminal.',
       help: `Run \`kubb ${command} plugin-zod --yes\`, or run \`kubb ${command}\` in a terminal to pick from a list.`,
     })
+  }
 
   return [...new Set(ids.map(toRegistryId))]
+}
+
+function toPickerOption({ id, manifest }: RegistryEntry) {
+  return extensionOption({ id, text: summarize(manifest.description) })
 }
 
 /**
@@ -65,13 +70,12 @@ export async function pickExtensions({
   summary: Summary
 }): Promise<Array<string>> {
   const byId = new Map(entries.map((entry) => [entry.id, entry]))
-  const toOption = (entry: RegistryEntry) => extensionOption({ id: entry.id, text: summarize(entry.manifest.description) })
   const { official = [], community = [] } = Object.groupBy(entries.toSorted(byShortId), (entry) => (isCommunityId(entry.id) ? 'community' : 'official'))
   const ids = await groupedPicker({
     message,
     groups: [
-      { title: 'Official', options: official.map(toOption) },
-      { title: 'Community', options: community.map(toOption) },
+      { title: 'Official', options: official.map(toPickerOption) },
+      { title: 'Community', options: community.map(toPickerOption) },
     ],
     filter: (search, option) => {
       const entry = byId.get(option.value)

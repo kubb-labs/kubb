@@ -18,7 +18,7 @@ import type { DiagnosticLocation } from '../diagnostics/diagnostics.ts'
  * adapter.parse({ type: 'data', data: { openapi: '3.1.0' }, root: '/repo' })
  * ```
  */
-export type AdapterSource = { type: 'path'; path: string; root?: string | undefined } | { type: 'data'; data: string | unknown; root?: string | undefined }
+export type AdapterSource = { type: 'path'; path: string; root?: string | undefined } | { type: 'data'; data: unknown; root?: string | undefined }
 
 /**
  * What `adapter.parse` takes besides the source. `signal` stops it when the build is canceled.
