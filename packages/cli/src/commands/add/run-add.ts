@@ -13,7 +13,7 @@ import { confirmEntry, failedEdit, forEachId, pickExtensions, toRegistryIds } fr
 import type { StepOptions, StepResult } from '../extension-command.ts'
 import { Installer } from '../../package-manager/installer.ts'
 import { createPackageManager } from '../../package-manager/package-manager.ts'
-import { installRuntimeDependencies, missingRuntimeDependencies, toRuntimeSpecs } from '../runtime-dependencies.ts'
+import { installRuntimeDependencies, missingRuntimeDependencies, toRuntimeSpecs } from '../../package-manager/runtime-dependencies.ts'
 
 export type AddOptions = {
   /**

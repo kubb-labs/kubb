@@ -1,12 +1,12 @@
 import { ast, macroDiscriminatorEnum } from '@kubb/kit'
-import { isReference } from '../schema-checks.ts'
+import { isReference } from '../schema/schema-checks.ts'
 import { createDiscriminantNode, findEnumMemberOf, memberValues } from './discriminant.ts'
 import { findDiscriminators, getDefaultMappingRef } from './mapping.ts'
 import { type DiscriminatorValue, lookUp, pinsProperty, propertyTypeOf, typedKeys } from './property.ts'
 import { requireDiscriminator } from './require-discriminator.ts'
-import type { ParseFn } from '../schema-rules.ts'
-import type { Refs } from '../refs.ts'
-import type { DiscriminatorMode, DiscriminatorObject, ReferenceObject, SchemaObject } from '../schema-object.ts'
+import type { ParseFn } from '../schema/convert-context.ts'
+import type { Refs } from '../schema/refs.ts'
+import type { DiscriminatorMode, DiscriminatorObject, ReferenceObject, SchemaObject } from '../schema/schema-object.ts'
 
 export type NarrowOptions = {
   discriminator: DiscriminatorObject

@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { type Diagnostic, Diagnostics } from '../diagnostics/diagnostics.ts'
 import type { Config } from '../config/config.ts'
 import { FileManager } from './file-manager.ts'
-import { createRun } from '../generate/create-run.ts'
+import { createRun } from '../run/create-run.ts'
 
 const tempDirs: Array<string> = []
 

@@ -3,7 +3,7 @@ import { camelCase, createRenamer, memo, redactUrl } from '@internals/utils'
 import { ast, type FileNode, type InputMeta, type OperationNode, type SchemaNode } from '@kubb/ast'
 import { Diagnostics } from '../diagnostics/diagnostics.ts'
 import { getInputKind } from '../input/input.ts'
-import type { MemoKey, MemoValue } from '../generate/memo.ts'
+import type { MemoKey, MemoValue } from '../run/memo.ts'
 import type { BannerMeta, Group, Output, PluginType } from '../plugin/plugin.ts'
 import type { Config } from '../config/config.ts'
 import {
@@ -21,7 +21,7 @@ import {
   type ResolverPatch,
   resolverOptions,
 } from './resolver-options.ts'
-import { resolveOptions } from './resolve-options.ts'
+import { resolveOptions } from './filter-options.ts'
 
 /**
  * Types a reusable resolver part, such as one namespace or a `file` rule, with `this` as the full resolver.

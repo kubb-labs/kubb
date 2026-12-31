@@ -4,7 +4,7 @@ import type { AddressInfo } from 'node:net'
 import { Diagnostics, isRegistryEntry } from '@kubb/core'
 import { describe, expect, it, vi } from 'vitest'
 import { fetchRegistryIndex, inDependencyOrder, isOutdated, summarize, toRegistryId } from './registry.ts'
-import { registryEntry } from '../__tests__/registry-fixture.ts'
+import { registryEntry } from './testing.ts'
 
 describe('toRegistryId', () => {
   it('reads a bare slug as an official extension', () => {

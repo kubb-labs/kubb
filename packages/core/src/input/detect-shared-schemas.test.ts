@@ -7,7 +7,7 @@ vi.mock('./git-input.ts', async (importOriginal) => ({ ...(await importOriginal<
 
 import { detectSharedSchemas } from './detect-shared-schemas.ts'
 import { checkoutGitInput } from './git-input.ts'
-import { createRun } from '../generate/create-run.ts'
+import { createRun } from '../run/create-run.ts'
 import type { Config } from '../config/config.ts'
 
 const ref = (name: string) => ast.factory.createSchema({ type: 'ref', name, ref: `#/components/schemas/${name}` })

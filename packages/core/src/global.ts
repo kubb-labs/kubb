@@ -1,5 +1,5 @@
 import type { CoreDiagnosticCodes } from './diagnostics/diagnostic-catalog.ts'
-import type { RunEventNames } from './generate/events.ts'
+import type { RunEventNames } from './run/events.ts'
 
 declare global {
   namespace Kubb {

@@ -3,8 +3,8 @@ import os from 'node:os'
 import path from 'node:path'
 import process from 'node:process'
 import { afterEach, describe, expect, it } from 'vitest'
-import type { KubbEvent } from '../generate/events.ts'
-import { createRun, getEventSource } from '../generate/create-run.ts'
+import type { KubbEvent } from '../run/events.ts'
+import { createRun, getEventSource } from '../run/create-run.ts'
 import { type CommandResult, runCommand, type RunCommandOptions } from './run-command.ts'
 
 const node = process.execPath

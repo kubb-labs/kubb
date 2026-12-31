@@ -1,23 +1,7 @@
 import type { AdapterType, ast } from '@kubb/kit'
 import type { DiscriminatorMode, ParserOptions } from '@kubb/schema-json'
-import type { ContentType, Document } from './model/document.ts'
-
-/**
- * Selects which entry in the spec's `servers` array becomes the base URL and
- * supplies values for its `{variable}` placeholders.
- */
-export type ServerOptions = {
-  /**
-   * Index into the `servers` array from your OpenAPI spec. Most projects pick
-   * `0` for the primary server. Omit to leave `baseURL` undefined.
-   */
-  index?: number
-  /**
-   * Override values for `{variable}` placeholders in the selected server URL.
-   * Variables you do not provide use their `default` value from the spec.
-   */
-  variables?: Record<string, string>
-}
+import type { ContentType, Document } from './document/document.ts'
+import type { ServerOptions } from './operation/server.ts'
 
 /**
  * Configuration for the OpenAPI adapter: spec validation, content-type selection,

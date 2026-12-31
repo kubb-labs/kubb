@@ -4,9 +4,9 @@ import { createInterface } from 'node:readline'
 import { getElapsedMs, nextTurn, toError } from '@internals/utils'
 import { x } from 'tinyexec'
 import type { Output, Result } from 'tinyexec'
-import { host } from '../generate/host.ts'
-import { eventName, type KubbStep } from '../generate/events.ts'
-import type { Run } from '../generate/create-run.ts'
+import { host } from '../run/host.ts'
+import { eventName, type KubbStep } from '../run/events.ts'
+import type { Run } from '../run/create-run.ts'
 
 /**
  * Outcome of one spawned command.

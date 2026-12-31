@@ -4,10 +4,10 @@ import { inParallel, isPathInside, matchesStored, nextTurn, readIfExists, relati
 import { ast, type CodeNode, type FileNode } from '@kubb/ast'
 import * as typescript from '../typescript/index.ts'
 import { Diagnostics } from '../diagnostics/diagnostics.ts'
-import type { Run } from '../generate/create-run.ts'
-import { eventName } from '../generate/events.ts'
+import type { Run } from '../run/create-run.ts'
+import { eventName } from '../run/events.ts'
 import type { Config, GeneratedFile } from '../config/config.ts'
-import { getOutputDir, getSharedDir } from './output-paths.ts'
+import { getOutputDir, getSharedDir } from '../config/output-paths.ts'
 
 function outputRoots(config: Config): Array<string> {
   const sharedDir = getSharedDir(config)

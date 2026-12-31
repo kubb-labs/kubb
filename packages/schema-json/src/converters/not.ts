@@ -1,7 +1,7 @@
 import { ast } from '@kubb/kit'
-import type { SchemaObject } from '../schema-object.ts'
-import { createNode } from '../create-node.ts'
-import type { ConvertContext } from '../schema-rules.ts'
+import type { SchemaObject } from '../schema/schema-object.ts'
+import { createNode } from '../schema/create-node.ts'
+import type { ConvertContext } from '../schema/convert-context.ts'
 import { resolveUnionMembers } from './sibling-properties.ts'
 
 /**
