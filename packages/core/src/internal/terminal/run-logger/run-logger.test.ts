@@ -1,0 +1,285 @@
+import { stripVTControlCharacters } from 'node:util'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { ast } from '@kubb/ast'
+import { emptyDir, write as writeFileChanged } from '@internals/utils'
+import { type Config, createKubb, createRun, type Diagnostic, Diagnostics, type KubbEvent, type Run } from '../../../index.ts'
+import { getAgentProfile } from 'gunshi/agent'
+import { describe, expect, it, vi } from 'vitest'
+import { createRichLines } from '../../testing.ts'
+import { logLevel } from '../../generation/log-level.ts'
+import { installSummary } from './run-logger.ts'
+import { createPlainWriter } from '../writer/plain-writer.ts'
+
+vi.mock('gunshi/agent', () => ({ getAgentProfile: vi.fn(() => ({ isAgent: false })) }))
+
+/** Starts `config` the way core does. */
+function start(run: Run, config: Config): void {
+  run.emit({ type: 'kubb:run:start', data: { name: config.name } }, config)
+}
+
+/** Ends `config` the way core does, with the errors it found. */
+function end(run: Run, config: Config, { fileCount = 0, errors = [] }: { fileCount?: number; errors?: Array<Diagnostic> } = {}): void {
+  const totals = { duration: 12, fileCount, warnings: 0 }
+  run.emit(
+    {
+      type: 'kubb:run:done',
+      data: errors.length ? { ...totals, status: 'failed', errors: errors.length } : { ...totals, status: 'success' },
+    },
+    { config, diagnostics: errors },
+  )
+}
+
+/** A config that writes nothing, so no test touches the disk. */
+function memoryConfig(name: string): Config {
+  return { name, root: '/tmp', output: { path: 'src/gen', write: false }, plugins: [] }
+}
+
+/** Hands `push` the events that `send` writes into a run, one at a time. */
+async function pushRun({ push, send }: { push: (event: KubbEvent) => Promise<void>; send: (run: Run) => void }): Promise<void> {
+  const run = createRun()
+  send(run)
+  run.close()
+  for await (const event of run.events) await push(event)
+}
+
+/**
+ * Generates `entries` the way core does, and pushes the events into `push`. It leaves a file with the same text alone,
+ * and with `output.write: false` it touches no file.
+ */
+async function generateFiles({
+  watch,
+  config,
+  push,
+  entries,
+}: {
+  watch: (run: Run) => void
+  config: Config
+  push: (event: KubbEvent) => Promise<void>
+  entries: ReadonlyArray<readonly [path: string, source: string]>
+}): Promise<void> {
+  const { path: output, clean, write = true } = config.output
+  const files = entries.map(([path]) => ast.factory.createFile({ path, baseName: 'example.ts' }))
+
+  const build = createRun()
+  watch(build)
+  await build.notify('kubb:plugins:done', { config, files })
+  if (write && clean) await emptyDir(output)
+  for (const [index, [path, source]] of entries.entries()) {
+    if (write) await writeFileChanged(path, source)
+    await build.notify('kubb:file:processed', { file: { ...files[index]!, text: source } })
+  }
+  await pushRun({
+    push,
+    send(run) {
+      start(run, config)
+      end(run, config, { fileCount: files.length })
+    },
+  })
+}
+
+describe('installSummary', () => {
+  it('reports content changes across cleaning, including plugin output outside the main folder', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'kubb-summary-report-'))
+    try {
+      const output = join(root, 'gen')
+      await mkdir(output)
+      const pet = join(output, 'pet.ts'),
+        same = join(output, 'same.ts'),
+        stale = join(output, 'stale.ts'),
+        added = join(output, 'new.ts'),
+        outside = join(root, 'outside.ts')
+      await Promise.all(
+        [
+          [pet, 'old'],
+          [same, 'same'],
+          [stale, 'gone'],
+          [outside, 'before'],
+        ].map(([path, value]) => writeFile(path!, value!)),
+      )
+      const config = createKubb({ root, input: './openapi.yaml', output: { path: output, clean: true } }).config
+      const lines: Array<string> = []
+      const summary = installSummary({
+        version: '6.0.0',
+        logLevel: logLevel.info,
+        writer: createRichLines((line) => lines.push(line)),
+      })
+      await generateFiles({
+        watch: (run) => summary.watch(run),
+        config,
+        push: (event) => summary.push(event),
+        entries: [
+          [pet, 'new'],
+          [same, 'same'],
+          [added, 'fresh'],
+          [outside, 'after'],
+        ],
+      })
+      const text = stripVTControlCharacters(lines.join('\n'))
+      // A deletion is a change too, so four files change.
+      expect(text).toContain('✓ Generated 4 files · 1 unchanged')
+      expect(text).toContain('  1 added · 2 modified · 1 deleted')
+    } finally {
+      await rm(root, { recursive: true, force: true })
+    }
+  })
+
+  /** A usable terminal outside CI, so only the agent decides which logger `isRichOutput` picks. */
+  function withInteractiveStdout(): Disposable {
+    const { isTTY, columns } = process.stdout
+    Object.defineProperty(process.stdout, 'isTTY', { value: true, writable: true, configurable: true })
+    Object.defineProperty(process.stdout, 'columns', { value: 80, writable: true, configurable: true })
+    vi.stubEnv('CI', '')
+    vi.stubEnv('GITHUB_ACTIONS', '')
+
+    return {
+      [Symbol.dispose]() {
+        Object.defineProperty(process.stdout, 'isTTY', { value: isTTY, writable: true, configurable: true })
+        Object.defineProperty(process.stdout, 'columns', { value: columns, writable: true, configurable: true })
+        vi.unstubAllEnvs()
+      },
+    }
+  }
+
+  /**
+   * Runs one config and returns what reached `console.log`. Only the plain logger writes there: clack draws straight
+   * to the stream. Colors are stripped, since the stubbed terminal makes `styleText` emit them.
+   */
+  async function renderRun() {
+    const lines: Array<string> = []
+    using _log = vi.spyOn(console, 'log').mockImplementation((line = '') => void lines.push(stripVTControlCharacters(String(line))))
+    const config = memoryConfig('petstore')
+    const summary = installSummary({ logLevel: logLevel.info, version: '6.0.0' })
+    await pushRun({
+      push: (event) => summary.push(event),
+      send(run) {
+        start(run, config)
+        end(run, config)
+      },
+    })
+
+    return lines
+  }
+
+  it.each([
+    { agent: { isAgent: true, name: 'claude' as const }, plain: true, label: 'an AI agent is detected' },
+    { agent: { isAgent: false }, plain: false, label: 'no AI agent is detected' },
+  ])('installs the plain logger: $plain when a TTY is available and $label', async ({ agent, plain }) => {
+    using _stdout = withInteractiveStdout()
+    using _agent = vi.mocked(getAgentProfile).mockReturnValue(agent)
+
+    expect((await renderRun()).some((line) => line.startsWith('✓ kubb generate'))).toBe(plain)
+  })
+
+  it('prints the problems of a config that never ended before its group closes', async () => {
+    const lines: Array<string> = []
+    const writer = createRichLines((line) => lines.push(line))
+    const summary = installSummary({ logLevel: logLevel.info, writer, version: '6.0.0' })
+
+    await pushRun({
+      push: (event) => summary.push(event),
+      send(run) {
+        start(run, memoryConfig('first'))
+        Diagnostics.emit(run, { code: 'KUBB_REF_NOT_FOUND', severity: 'error', message: 'missing Pet' })
+        start(run, memoryConfig('second'))
+      },
+    })
+
+    const problemAt = lines.findIndex((line) => line.includes('missing Pet'))
+    expect(problemAt).toBeGreaterThan(-1)
+    expect(problemAt).toBeLessThan(lines.findIndex((line) => line.includes('Generation failed')))
+  })
+})
+
+describe('plain output', () => {
+  const config = memoryConfig('petstore')
+
+  /** The blocks the plain writer prints for the events that `send` writes into a run. */
+  async function printPlain(send: (run: Run) => void): Promise<Array<string>> {
+    const blocks: Array<string> = []
+    const summary = installSummary({
+      logLevel: logLevel.info,
+      writer: createPlainWriter((block) => blocks.push(block)),
+      version: '6.0.0',
+    })
+    await pushRun({ push: (event) => summary.push(event), send })
+
+    return blocks
+  }
+
+  it('prints only the summary, without the group, steps, or progress', async () => {
+    const blocks = await printPlain((run) => {
+      start(run, config)
+      run.emit({ type: 'kubb:step:start', data: { step: 'files', total: 2 } })
+      run.emit({ type: 'kubb:step:progress', data: { step: 'files', completed: 2, total: 2, items: ['gen/a.ts', 'gen/b.ts'] } })
+      run.emit({ type: 'kubb:step:done', data: { step: 'files', total: 2, unchanged: 0 } })
+      run.emit({ type: 'kubb:message', data: { level: 'info', message: 'Auto-detected formatter' } })
+      end(run, config)
+    })
+
+    expect(blocks).toHaveLength(1)
+    expect(blocks[0]).toMatch(/^✓ kubb generate · /)
+    expect(blocks[0]).toContain('config: petstore')
+  })
+
+  it('prints an uncoded error once, in the summary, when the run got it wrapped', async () => {
+    const diagnostic = { ...Diagnostics.from(new Error('setup failed')), help: 'Check the setup.' }
+    const blocks = await printPlain((run) => {
+      start(run, config)
+      Diagnostics.emit(run, diagnostic)
+      end(run, config, { errors: [diagnostic] })
+    })
+
+    expect(blocks).toHaveLength(1)
+    expect(blocks[0]?.match(/^error KUBB_UNKNOWN/gm)).toHaveLength(1)
+  })
+
+  it('prints a problem from a config that never ended under a failed verdict before the next config starts', async () => {
+    const blocks = await printPlain((run) => {
+      start(run, memoryConfig('first'))
+      Diagnostics.emit(run, new Error('plugin crashed'))
+      start(run, memoryConfig('second'))
+    })
+
+    expect(blocks).toHaveLength(1)
+    expect(blocks[0]).toMatch(/^✗ kubb generate failed\nconfig: first\n\nerror \w+: plugin crashed/)
+  })
+
+  it('prints the warnings of a build after its summary, without color', async () => {
+    const blocks = await printPlain((run) => {
+      start(run, config)
+      run.emit({ type: 'kubb:message', data: { level: 'warn', message: 'Prettier not found' } })
+      end(run, config)
+    })
+
+    expect(blocks).toHaveLength(2)
+    expect(blocks[0]).toMatch(/^✓ kubb generate · /)
+    expect(blocks[1]).toBe('\n⚠ Prettier not found')
+  })
+
+  it('prints only the output of a failed command, after the summary', async () => {
+    const passed = { command: 'prettier', args: ['--write'], success: true } as const
+    const failed = { command: 'oxlint', args: [], success: false, error: new Error('exit 1'), stdout: '\nsrc/gen/pet.ts: unused import\n' } as const
+    const blocks = await printPlain((run) => {
+      start(run, config)
+      run.emit({ type: 'kubb:action:done', data: { kind: 'command', id: '1', command: 'prettier', duration: 1, status: 'success' } }, passed)
+      run.emit(
+        { type: 'kubb:action:done', data: { kind: 'command', id: '2', command: 'oxlint', duration: 1, status: 'failed', error: { message: 'exit 1' } } },
+        failed,
+      )
+      end(run, config)
+    })
+
+    expect(blocks).toHaveLength(2)
+    expect(blocks[1]).toBe('\noutput of `oxlint`:\n  src/gen/pet.ts: unused import')
+  })
+
+  it('prints a problem outside a build as it comes', async () => {
+    const blocks = await printPlain((run) => {
+      Diagnostics.emit(run, { code: 'KUBB_REF_NOT_FOUND', severity: 'error', message: 'missing Pet' })
+    })
+
+    expect(blocks).toStrictEqual([expect.stringMatching(/^error KUBB_REF_NOT_FOUND: missing Pet/)])
+  })
+})

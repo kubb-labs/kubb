@@ -1,8 +1,7 @@
 import { ast } from '@kubb/ast'
 import { describe, expect, it } from 'vitest'
-import { replaceIdentifiers } from './identifiers.ts'
+import { type InlineTextKind, replaceIdentifiers } from './identifiers.ts'
 import { createFileInliner } from './file-inliner.ts'
-import type { InlineTextKind } from './rewrite-nodes.ts'
 
 describe('replaceIdentifiers', () => {
   const swap = (text: string, kind?: InlineTextKind) => replaceIdentifiers(text, (name) => (name === 'Name' ? 'Pet' : undefined), { lang: 'ts', kind })

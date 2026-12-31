@@ -1,9 +1,8 @@
 import { createRenamer, type Renamer } from '@internals/utils'
-import { ast, type FileNode, type ImportNode, type SourceNode } from '@kubb/ast'
+import { ast, type CodeNode, type FileNode, type ImportNode, type NodeKind, type SourceNode } from '@kubb/ast'
 import type { InlineResult } from './file-inliner.ts'
-import { idOf, localName, withNames, type Definition, type Definitions, type Fragment } from './definitions.ts'
-import { namesIn, replaceIdentifiers, wrap } from './identifiers.ts'
-import { rewriteNodes } from './rewrite-nodes.ts'
+import { idOf, localName, withNames, type Definition, type Definitions, type Fragment } from './inline-definitions.ts'
+import { type InlineTextKind, namesIn, replaceIdentifiers, wrap } from './identifiers.ts'
 
 export type RewriteFileOptions = {
   file: FileNode
@@ -199,4 +198,42 @@ function createFileRenamer(file: FileNode): Renamer {
   }
   for (const source of file.sources) if (source.name) renamer.bind({ name: source.name, owner: file.path })
   return renamer
+}
+
+// The string fields of each node kind and what they hold. `inherit` is the kind of the text around the node.
+const TEXT_FIELDS: Partial<Record<NodeKind, Readonly<Record<string, InlineTextKind | 'inherit'>>>> = {
+  Text: { value: 'inherit' },
+  Jsx: { value: 'inherit' },
+  Function: { params: 'parameters', generics: 'typeParameters', returnType: 'type' },
+  ArrowFunction: { params: 'parameters', generics: 'typeParameters', returnType: 'type' },
+  Const: { type: 'type' },
+}
+
+// What the nested `nodes` of a node hold: a type's body, a constant's value, a function's statements, or code. An arrow
+// function stays `code`, because a single-line one holds an expression instead of statements.
+const NESTED_KIND: Partial<Record<NodeKind, InlineTextKind>> = { Type: 'type', Const: 'value', Function: 'body', ArrowFunction: 'code' }
+
+/**
+ * Rewrites every string field of `nodes`, passing what each one holds. JSDoc stays as written.
+ */
+export function rewriteNodes(
+  nodes: Array<CodeNode> | undefined,
+  rewrite: (text: string, kind: InlineTextKind) => string,
+  kind: InlineTextKind = 'code',
+): Array<CodeNode> | undefined {
+  return nodes?.map((node): CodeNode => {
+    if (node.kind === ast.node.kinds.break) return node
+
+    const next = { ...node } as unknown as Record<string, unknown>
+    for (const [field, fieldKind] of Object.entries(TEXT_FIELDS[node.kind] ?? {})) {
+      next[field] = rewriteField(next[field], (text) => rewrite(text, fieldKind === 'inherit' ? kind : fieldKind))
+    }
+    if ('nodes' in node && node.nodes) next.nodes = rewriteNodes(node.nodes, rewrite, NESTED_KIND[node.kind] ?? kind)
+    return next as unknown as CodeNode
+  })
+}
+
+function rewriteField(value: unknown, rewrite: (text: string) => string): unknown {
+  if (Array.isArray(value)) return value.map(rewrite)
+  return typeof value === 'string' && value ? rewrite(value) : value
 }

@@ -76,7 +76,7 @@ async function waitForCommand({ proc, run, id, commandLine }: WaitForCommandOpti
     await nextTurn()
   }
   let relayed = Promise.resolve()
-  // Without a run nobody reads the lines, so a quiet build does not pay for them.
+  // Without a run nobody reads the lines, so a quiet generation does not pay for them.
   for (const input of run ? [proc.process?.stdout, proc.process?.stderr] : []) {
     if (!input) continue
     createInterface({ input }).on('line', (line) => {

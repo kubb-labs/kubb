@@ -1,15 +1,4 @@
-import type { Config, Diagnostic, DiagnosticPosition } from '../../index.ts'
-
-/**
- * Numeric log-level thresholds used internally to compare verbosity.
- *
- * Higher numbers are more verbose.
- */
-export const logLevel = {
-  silent: 0,
-  info: 1,
-  verbose: 2,
-} as const
+import { type Config, type Diagnostic, type DiagnosticPosition, Diagnostics, eventName, getEventSource, type KubbEvent } from '../../index.ts'
 
 /**
  * What a run did to one generated file.
@@ -69,4 +58,38 @@ export type GenerationResult = {
    * Milliseconds the config took to generate.
    */
   duration: number
+}
+
+/**
+ * Folds error-severity diagnostics into one thrown error so logs name the failing plugin or pass. A failed git checkout
+ * keeps its own diagnostic, since Studio reads the code to tell that the repository could not be read.
+ */
+export function generationFailure(diagnostics: ReadonlyArray<Diagnostic>): Error {
+  const errors = Diagnostics.errors(diagnostics)
+  const gitFailure = errors.find(({ code }) => code === Diagnostics.code.gitInputFailed)
+  if (gitFailure) return new Diagnostics.Error(gitFailure)
+
+  const reasons = errors.map((diagnostic) => (diagnostic.plugin ? `${diagnostic.plugin}: ${diagnostic.message}` : diagnostic.message))
+
+  if (!reasons.length) return new Error('Generation failed')
+
+  return new Error(`Generation failed: ${reasons.length} error${reasons.length === 1 ? '' : 's'}: ${reasons.join('; ')}`)
+}
+
+/**
+ * The result of a config, from the `kubb:run:done` of a run in this process. `undefined` for any other event, and for one
+ * read from JSON.
+ *
+ * @example
+ * ```ts
+ * const result = toGenerationResult(event)
+ * if (result) printSummary(result, { logLevel: logLevel.info })
+ * ```
+ */
+export function toGenerationResult(event: KubbEvent): GenerationResult | undefined {
+  const source = event.type === eventName.runDone && getEventSource(event)
+  if (!source) return undefined
+  const { duration, fileCount, status } = event.data
+
+  return { ...source, duration, filesCreated: fileCount, status: status === 'failed' ? 'failed' : 'success' }
 }

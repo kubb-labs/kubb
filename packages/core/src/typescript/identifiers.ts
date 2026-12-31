@@ -1,8 +1,12 @@
 import { BoundedMap, keysOf, memo } from '@internals/utils'
-import type { InlineTextKind } from './rewrite-nodes.ts'
 import { parse } from 'yuku'
 
 export type Lang = 'ts' | 'tsx'
+
+/**
+ * What a piece of node text holds, so a fragment such as a type or a parameter list is parsed as one.
+ */
+export type InlineTextKind = 'code' | 'body' | 'type' | 'value' | 'parameters' | 'typeParameters'
 
 // A name in the text that refers to something declared outside it, by its offsets in the text.
 // `shorthand` is `{ x }`, and `exported` is `export { x }`, where a new name has to keep the old one as the key or export name.

@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs'
 import { basename, dirname, join, resolve } from 'node:path'
 import process from 'node:process'
 import { Diagnostics } from '../../index.ts'
-import { isPlainObject } from '../editor/rules.ts'
+import { isPlainObject } from '../config-editor/edit-rules.ts'
 
 export const KUBB_CONFIG_FILENAME = 'kubb.config.ts' as const
 

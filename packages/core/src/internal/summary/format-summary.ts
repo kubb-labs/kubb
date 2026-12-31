@@ -85,7 +85,7 @@ function finishedLine(report: Report): string {
  */
 export function formatSummary(report: Report, { showTimings }: { showTimings: boolean }): Array<string> {
   const { text, tone } = verdict(report)
-  // A blank line sets the summary apart from the build log above it.
+  // A blank line sets the summary apart from the generation log above it.
   const lines = ['', styleText(tone, text)]
   for (const line of [changeLine(report), finishedLine(report)]) {
     if (line) lines.push(`  ${line}`)

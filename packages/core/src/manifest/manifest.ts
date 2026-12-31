@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from 'node:util'
 import { isValidRange } from 'verkit'
-import type { ExtensionKind } from '../plugin/extension.ts'
+import type { ExtensionKind } from '../extension/extension.ts'
 import { manifestSchema, packageNameSchema, registryEntrySchema } from './manifest-schema.ts'
 
 /** A value that survives `JSON.stringify` and `JSON.parse` unchanged. */

@@ -97,8 +97,3 @@ export function logOutro(text: string): void {
 export function logSpacer(): void {
   console.log('')
 }
-
-/** Whether a run stops to ask something: no `--yes`, no `--dry-run`, and a person at a terminal. */
-export function isInteractiveRun({ yes, dryRun }: { yes?: unknown; dryRun?: unknown }): boolean {
-  return !yes && !dryRun && (process.stdin.isTTY ?? false)
-}

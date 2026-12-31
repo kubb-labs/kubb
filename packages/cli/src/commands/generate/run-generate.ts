@@ -2,7 +2,7 @@ import path from 'node:path'
 import process from 'node:process'
 import { setTimeout as delay } from 'node:timers/promises'
 import { styleText } from 'node:util'
-import { loadConfigs, logLevel as logLevelMap } from '@kubb/core/internal'
+import { formatters, linters, loadConfigs, logLevel as logLevelMap } from '@kubb/core/internal'
 import {
   createSpinner,
   exitCode,
@@ -25,7 +25,7 @@ import {
   trackRun,
   writer,
 } from '@kubb/core/internal/terminal'
-import { formatMs, formatters, getElapsedMs, isKeyOf, linters, loadModule, pluralize, settled } from '@internals/utils'
+import { formatMs, getElapsedMs, isKeyOf, loadModule, pluralize, settled } from '@internals/utils'
 import { createKubb, createRun, type Diagnostic, type Config, Diagnostics, getInputKind } from '@kubb/core'
 import { version } from '../../../package.json'
 import { getBanner } from '../../ui/mascot.ts'
@@ -37,7 +37,7 @@ import { startWatcher } from './watcher.ts'
 type FormatterName = Exclude<NonNullable<Config['output']['format']>, 'auto' | false>
 type LinterName = Exclude<NonNullable<Config['output']['lint']>, 'auto' | false>
 
-// Pinned here, not in `@internals/utils` (which must not import `@kubb/core`): a tool added to the union without a descriptor fails to compile.
+// A tool added to the union without a descriptor fails to compile.
 formatters satisfies Record<FormatterName, unknown>
 linters satisfies Record<LinterName, unknown>
 

@@ -2,12 +2,12 @@ import { AsyncLocalStorage } from 'node:async_hooks'
 import { formatMs, getErrorChain, getErrorMessage, isObject, toError } from '@internals/utils'
 import { type DiagnosticCode, diagnosticCode, docsUrl, explain, register } from './diagnostic-catalog.ts'
 import { crashCodes, type DiagnosticPosition, format, serialize } from './format-diagnostic.ts'
-import type { ExtensionKind, ExtensionMeta } from '../plugin/extension.ts'
+import type { ExtensionKind, ExtensionMeta } from '../extension/extension.ts'
 import { eventName, type KubbEventPayloads } from '../run/events.ts'
 import type { Run } from '../run/create-run.ts'
 
 /**
- * How serious a diagnostic is. `error` fails the build, `warning` and `info`
+ * How serious a diagnostic is. `error` fails the generation, `warning` and `info`
  * are reported but do not.
  */
 export type DiagnosticSeverity = 'error' | 'warning' | 'info'
@@ -63,19 +63,19 @@ export type DiagnosticLocation =
 
 /**
  * What a diagnostic carries.
- * - `problem` is a build issue shown to the user, and the only kind rendered as a problem.
+ * - `problem` is a generation issue shown to the user, and the only kind rendered as a problem.
  * - `performance` records a plugin's elapsed time.
  */
 export type DiagnosticKind = 'problem' | 'performance'
 
 /**
- * Codes that describe a build problem: every {@link DiagnosticCode} except the
+ * Codes that describe a generation problem: every {@link DiagnosticCode} except the
  * `performance` code, which rides on its own variant.
  */
 export type ProblemCode = Exclude<DiagnosticCode, typeof diagnosticCode.performance>
 
 /**
- * A build problem collected during a run, gathered into the result instead of
+ * A generation problem collected during a run, gathered into the result instead of
  * aborting on the first failure.
  */
 export type ProblemDiagnostic = {
@@ -126,14 +126,14 @@ export type PerformanceDiagnostic = {
 }
 
 /**
- * A structured record collected during a build, discriminated on `kind`: a
+ * A structured record collected during a generation, discriminated on `kind`: a
  * {@link ProblemDiagnostic} for an issue, or a {@link PerformanceDiagnostic} for a per-plugin
  * timing.
  */
 export type Diagnostic = ProblemDiagnostic | PerformanceDiagnostic
 
 /**
- * Returns `true` when the diagnostic is a build {@link ProblemDiagnostic}.
+ * Returns `true` when the diagnostic is a generation {@link ProblemDiagnostic}.
  *
  * @example
  * ```ts
@@ -220,7 +220,7 @@ reporterHost[reporterKey] = reporterStorage
  * adapter parse, a generator) reports through `Diagnostics.report` and lands
  * in the same run.
  *
- * @example Stop the build with a coded problem
+ * @example Stop the generation with a coded problem
  * ```ts
  * throw new Diagnostics.Error({
  *   code: Diagnostics.code.invalidPluginOptions,
@@ -242,7 +242,7 @@ export const Diagnostics = {
   code: diagnosticCode,
 
   /**
-   * Type guard for a build {@link ProblemDiagnostic}.
+   * Type guard for a generation {@link ProblemDiagnostic}.
    */
   isProblem,
 
@@ -275,7 +275,7 @@ export const Diagnostics = {
   },
 
   /**
-   * Collects a diagnostic into the active build via the run-scoped sink, without throwing.
+   * Collects a diagnostic into the active generation via the run-scoped sink, without throwing.
    * Returns `true` when a run consumed it, `false` when called outside a {@link Diagnostics.scope}
    * (so callers can fall back to throwing). Use a `warning`/`info` severity for non-fatal issues.
    * To send a diagnostic as an event right away, use {@link Diagnostics.emit} instead.
@@ -291,7 +291,7 @@ export const Diagnostics = {
 
   /**
    * Sends a problem, or any thrown value, as a `kubb:diagnostic` of `run`, so a reader shows it right away.
-   * A thrown value without a code gets `KUBB_UNKNOWN`. To collect a diagnostic into the build result from deep in a
+   * A thrown value without a code gets `KUBB_UNKNOWN`. To collect a diagnostic into the generation result from deep in a
    * run, use {@link Diagnostics.report} instead.
    */
   emit(run: Run | undefined, value: unknown, { position }: { position?: DiagnosticPosition | undefined } = {}): void {
@@ -306,7 +306,7 @@ export const Diagnostics = {
    * keeps its structured data, and anything else becomes a `KUBB_UNKNOWN` error.
    */
   from(error: unknown): ProblemDiagnostic {
-    // The hook emitter and the build's AggregateError wrap the original, so walk the cause chain to
+    // The hook emitter and the generation's AggregateError wrap the original, so walk the cause chain to
     // recover a Diagnostics.Error thrown deeper down. `root` tracks the deepest error so
     // the unknown diagnostic reports the original message and stack, not the wrapper's.
     const chain = getErrorChain(error)
@@ -372,7 +372,7 @@ export const Diagnostics = {
   },
 
   /**
-   * True when any diagnostic is an error, the severity that fails a build. Non-error
+   * True when any diagnostic is an error, the severity that fails a generation. Non-error
    * diagnostics are ignored.
    */
   hasError(diagnostics: ReadonlyArray<Diagnostic>): boolean {
@@ -380,7 +380,7 @@ export const Diagnostics = {
   },
 
   /**
-   * The problems that fail a build: every `problem` diagnostic with the `error` severity, in the order they were reported.
+   * The problems that fail a generation: every `problem` diagnostic with the `error` severity, in the order they were reported.
    */
   errors(diagnostics: ReadonlyArray<Diagnostic>): Array<ProblemDiagnostic> {
     return diagnostics.filter(Diagnostics.isProblem).filter((diagnostic) => diagnostic.severity === 'error')

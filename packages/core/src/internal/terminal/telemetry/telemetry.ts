@@ -394,7 +394,7 @@ export function buildOtlpPayload({
     { key: 'kubb.status', value: { stringValue: status === 'success' ? 'success' : 'failure' } },
     ...getEnvironmentAttributes(),
     { key: 'kubb.file_count', value: { intValue: filesCreated } },
-    // The operation and schema counts are zero when no build started, such as after a config that did not load.
+    // The operation and schema counts are zero when no generation started, such as after a config that did not load.
     ...(nodeCounts && nodeCounts.operations + nodeCounts.schemas > 0
       ? [
           { key: 'kubb.operation_count', value: { intValue: nodeCounts.operations } },

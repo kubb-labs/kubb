@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest'
 import { createMockedAdapter } from '../testing.ts'
 import type { Config } from '../config/config.ts'
 import { createKubb } from '../generate/kubb.ts'
-import { defineExtension } from '../plugin/extension.ts'
-import type { Plugin, Template, TemplateContext } from '../plugin/plugin.ts'
+import { defineExtension } from '../extension/extension.ts'
+import type { Plugin, Template, TemplateContext } from '../extension/plugin.ts'
 
 async function build({ schemas = [], operations = [] }: { schemas?: Array<SchemaNode>; operations?: Array<OperationNode> }, ...plugins: Array<Plugin>) {
   const config: Config = {
