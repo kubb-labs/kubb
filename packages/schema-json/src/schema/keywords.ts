@@ -108,6 +108,13 @@ export function getFormatType(format: string): (typeof formatMap)[keyof typeof f
 }
 
 /**
+ * Whether `format` maps to a dedicated type; `false` is what `KUBB_UNSUPPORTED_FORMAT` flags.
+ */
+export function isHandledFormat(format: string): boolean {
+  return getFormatType(format) !== undefined || specialCasedFormats.has(format)
+}
+
+/**
  * Vendor extension keys that attach human-readable labels to enum values, checked in priority order.
  */
 export const enumExtensionKeys = ['x-enumNames', 'x-enum-varnames'] as const

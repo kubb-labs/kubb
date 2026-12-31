@@ -1,6 +1,6 @@
 import { ast } from '@kubb/ast'
 import { describe, expect, it } from 'vitest'
-import { createRefs } from '../schema/refs.ts'
+import { createRefs } from '../context/refs.ts'
 import { createSchemaParser } from './schema-parser.ts'
 import type { SchemaObject } from '../schema/schema-object.ts'
 

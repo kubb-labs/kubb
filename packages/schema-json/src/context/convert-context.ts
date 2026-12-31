@@ -1,7 +1,7 @@
 import type { ast } from '@kubb/kit'
 import type { ParserOptions } from './parser-options.ts'
 import type { Refs } from './refs.ts'
-import type { DiscriminatorMode, SchemaObject } from './schema-object.ts'
+import type { DiscriminatorMode, SchemaObject } from '../schema/schema-object.ts'
 
 /**
  * Recurses into a nested schema. Converters call this instead of capturing the parser closure,
