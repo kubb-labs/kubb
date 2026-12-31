@@ -126,8 +126,7 @@ export class Resolver {
     this.pluginName = options.pluginName
     this.#options = options
     this.#fileRules = { baseName: options.file?.baseName?.bind(this) ?? toBaseName, path: options.file?.path?.bind(this) }
-    const fileName = options.file?.name
-    this.fileName = (node, exportName) => fileName?.call(this, node, exportName)
+    this.fileName = (node, exportName) => options.file?.name?.call(this, node, exportName)
     this.default = {
       name: camelCase,
       options: resolveOptions,

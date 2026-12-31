@@ -21,13 +21,18 @@ async function fetchPlugins(): Promise<Array<RegistryEntry>> {
   return entries.filter((entry) => entry.kind === 'plugin')
 }
 
-function cancelAndExit(message = 'Operation canceled.'): never {
+/**
+ * Thrown when the user cancels a prompt. `run` catches it and returns with exit code 0.
+ */
+class Canceled extends Error {}
+
+function cancel(message = 'Operation canceled.'): never {
   clack.cancel(message)
-  process.exit(0)
+  throw new Canceled(message)
 }
 
 function unwrap<T>(value: T): Exclude<T, symbol> {
-  if (clack.isCancel(value)) cancelAndExit()
+  if (clack.isCancel(value)) cancel()
   return value as Exclude<T, symbol>
 }
 
@@ -128,7 +133,7 @@ export async function run({ yes, input: inputFlag, output: outputFlag, plugins: 
     if (!(await exists(path.join(cwd, 'package.json')))) {
       if (!yes) {
         const shouldInit = unwrap(await clack.confirm({ message: 'No package.json found. Would you like to create one?', initialValue: true }))
-        if (!shouldInit) cancelAndExit()
+        if (!shouldInit) cancel()
       }
 
       const packageManager = await createPackageManager({ cwd })
@@ -283,7 +288,7 @@ export async function run({ yes, input: inputFlag, output: outputFlag, plugins: 
     const configPath = path.join(cwd, KUBB_CONFIG_FILENAME)
     if (answered && !yes && (await exists(configPath))) {
       const overwrite = unwrap(await clack.confirm({ message: `${KUBB_CONFIG_FILENAME} exists. Overwrite it?`, initialValue: false }))
-      if (!overwrite) cancelAndExit('Keeping existing configuration.')
+      if (!overwrite) cancel('Keeping existing configuration.')
     }
 
     // Install `kubb` at the running CLI's version and each plugin at the version the registry pins
@@ -350,6 +355,7 @@ export async function run({ yes, input: inputFlag, output: outputFlag, plugins: 
     }
     logOutro(`${styleText('green', '✓ Kubb is set up')}\n   ${styleText('dim', 'Next')}  ${generateCommand({ packageManager, script, watch: true })}`)
   } catch (error) {
+    if (error instanceof Canceled) return
     logError(styleText('red', 'An error occurred during initialization'))
     logError(Diagnostics.format(Diagnostics.from(error)).join('\n'))
     process.exitCode = exitCodeOf(error)

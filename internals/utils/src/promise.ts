@@ -115,7 +115,7 @@ export type InParallelOptions<TItem> = {
   /** How many items may be in flight at once. */
   limit: number
   /** Runs once per item, with the item's position so a caller can report progress. */
-  run(item: TItem, index: number): Promise<void>
+  run: (item: TItem, index: number) => Promise<void>
 }
 
 /**

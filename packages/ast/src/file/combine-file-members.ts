@@ -116,7 +116,7 @@ function bindingKey(from: string, item: ModuleName): string {
 
 function mergeStatements(statements: Array<Statement>, keep: (item: ModuleName, statement: Statement) => boolean = () => true): Array<Statement> {
   const merged = new Map<string, { statement: Statement; seen: Set<string> }>()
-  const sorted = statements.map((statement) => ({ statement, key: sortKey(statement) })).sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0))
+  const sorted = statements.map((statement) => ({ statement, key: sortKey(statement) })).toSorted((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0))
 
   for (const { statement } of sorted) {
     const key = statementKey(statement)
