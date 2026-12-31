@@ -11,7 +11,7 @@ import { fetchRegistryIndex, incompatibility, installSpec } from '../../registry
 import { Installer } from '../../package-manager/installer.ts'
 import { createPackageManager, type PackageManager } from '../../package-manager/package-manager.ts'
 import { installRuntimeDependencies, missingRuntimeDependencies, toRuntimeSpecs } from '../../package-manager/runtime-dependencies.ts'
-import { addGenerateScript, generateScript } from './generate-script.ts'
+import { addGenerateScript, generateScript } from './package-script.ts'
 import { buildConfig, cancel, Canceled, type Choices, reviewChoices, unwrap } from './init-choices.ts'
 import { missingPluginDependencies, resolvePlugins } from './plugin-selection.ts'
 import { findSpecFiles, readSpecInfo } from './spec-files.ts'

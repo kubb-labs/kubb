@@ -1,8 +1,8 @@
 import { stripVTControlCharacters } from 'node:util'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import * as terminal from '@kubb/core/internal/terminal'
-import * as updateCheck from './update-check.ts'
-import { startUpdateNotice } from './update-notice.ts'
+import * as latestVersion from './latest-version.ts'
+import { startVersionNotice } from './version-notice.ts'
 
 const originalIsTTY = process.stderr.isTTY
 
@@ -17,13 +17,13 @@ function stubTerminal(isTTY: boolean) {
   vi.spyOn(terminal, 'isAgent').mockReturnValue(false)
 }
 
-describe('startUpdateNotice', () => {
+describe('startVersionNotice', () => {
   it('says how to update when npm has a newer version', async () => {
     stubTerminal(true)
-    vi.spyOn(updateCheck, 'getLatestVersion').mockResolvedValue('5.34.0')
+    vi.spyOn(latestVersion, 'getLatestVersion').mockResolvedValue('5.34.0')
     const error = vi.spyOn(console, 'error').mockImplementation(() => {})
 
-    await startUpdateNotice({ current: '5.14.2' }).print()
+    await startVersionNotice({ current: '5.14.2' }).print()
 
     expect(stripVTControlCharacters(error.mock.calls.flat().join(''))).toBe(
       '\nUpdate available: v5.14.2 → v5.34.0. Update the kubb package, then run kubb update.',
@@ -32,9 +32,9 @@ describe('startUpdateNotice', () => {
 
   it('skips the check when stderr is not a terminal', async () => {
     stubTerminal(false)
-    const check = vi.spyOn(updateCheck, 'getLatestVersion')
+    const check = vi.spyOn(latestVersion, 'getLatestVersion')
 
-    await startUpdateNotice({ current: '5.14.2' }).print()
+    await startVersionNotice({ current: '5.14.2' }).print()
 
     expect(check).not.toHaveBeenCalled()
   })

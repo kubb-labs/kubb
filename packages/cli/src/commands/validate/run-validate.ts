@@ -6,7 +6,7 @@ import { exitCodeOf, isRichOutput, locateDiagnostics, trackRun } from '@kubb/cor
 import { formatMs, getElapsedMs, loadModule, pluralize, redactUrl, redactUrls, toError } from '@internals/utils'
 import { type Config, checkoutGitInput, type Diagnostic, type DiagnosticPosition, Diagnostics, type ProblemDiagnostic, getInputKind } from '@kubb/core'
 import { version } from '../../../package.json'
-import { logCommandSummary } from '../../ui/summary.ts'
+import { logCommandSummary } from '../../ui/command-summary.ts'
 
 export type ValidateOptions = {
   /**

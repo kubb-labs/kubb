@@ -5,8 +5,8 @@ import { exitCode, exitCodeOf, isInteractiveRun, logError, logIntro } from '@kub
 import { getErrorMessage, pascalCase } from '@internals/utils'
 import { Diagnostics } from '@kubb/core'
 import type { RegistryEntry } from '@kubb/core'
-import { createSummary } from '../ui/summary.ts'
-import type { Summary } from '../ui/summary.ts'
+import { createSummary } from '../ui/command-summary.ts'
+import type { Summary } from '../ui/command-summary.ts'
 import { groupedPicker } from '../ui/grouped-picker.ts'
 import {
   byShortId,
