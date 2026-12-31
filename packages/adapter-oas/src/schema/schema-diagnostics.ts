@@ -30,8 +30,11 @@ class FormatTally {
   }
 
   add(format: string, pointer: string): void {
-    if (!this.#pointers) reportUnsupportedFormat(format, [pointer])
-    else memo(this.#pointers, format, () => new Set()).add(pointer)
+    if (!this.#pointers) {
+      reportUnsupportedFormat(format, [pointer])
+      return
+    }
+    memo(this.#pointers, format, () => new Set()).add(pointer)
   }
 }
 

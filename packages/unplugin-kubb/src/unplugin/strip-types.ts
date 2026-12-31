@@ -76,7 +76,9 @@ function enumToObject(declaration: TSEnumDeclaration): VariableDeclaration {
     next = number === undefined ? Number.NaN : number + 1
     properties.push(property(member.id, value))
     if (number !== undefined) {
-      const name = member.id.type === nodeTypes.identifier ? member.id.name : member.id.type === nodeTypes.literal ? member.id.value : ''
+      // A literal can be a number at runtime, whatever its type says.
+      const literal: unknown = member.id.type === nodeTypes.literal ? member.id.value : ''
+      const name = member.id.type === nodeTypes.identifier ? member.id.name : String(literal)
       properties.push(
         property(
           { ...span, type: nodeTypes.literal, value: String(number), raw: JSON.stringify(String(number)) },

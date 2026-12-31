@@ -555,8 +555,11 @@ async function runSession({
       timedOut,
     ])
     clearTimeout(deadline)
-    if (failed) rpc.close()
-    else if (!session.closed) timer = setTimeout(heartbeat, heartbeatInterval)
+    if (failed) {
+      rpc.close()
+      return
+    }
+    if (!session.closed) timer = setTimeout(heartbeat, heartbeatInterval)
   }
 
   const onConnected = ({ runner: identity, studioVersion }: RunnerConnectInfo): void => {

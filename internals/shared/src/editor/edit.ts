@@ -337,12 +337,10 @@ type Statement = Program['body'][number]
  * module, unlike `let` and `const`. A function body has its own scope, so it is not entered.
  */
 function nestedVarNames(statement: Statement | null | undefined): Array<string> {
-  return childStatements(statement).flatMap((child) =>
-    (child.type === nodeTypes.variableDeclaration && child.kind === 'var'
-      ? child.declarations.flatMap((declarator) => patternNames(declarator.id))
-      : []
-    ).concat(nestedVarNames(child)),
-  )
+  return childStatements(statement).flatMap((child) => [
+    ...(child.type === nodeTypes.variableDeclaration && child.kind === 'var' ? child.declarations.flatMap((declarator) => patternNames(declarator.id)) : []),
+    ...nestedVarNames(child),
+  ])
 }
 
 // The statements directly inside a block, branch, loop, `try`, `switch` or label, including a loop's `var` head.

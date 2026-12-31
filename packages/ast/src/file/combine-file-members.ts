@@ -135,10 +135,11 @@ function mergeStatements(statements: Array<Statement>, keep: (item: ModuleName, 
   const values = new Set(
     result.filter(({ space }) => space === 'value').flatMap((statement) => statement.names.map((item) => bindingKey(statement.path, item))),
   )
-  for (const statement of result) {
-    if (statement.space === 'type') statement.names = statement.names.filter((item) => !values.has(bindingKey(statement.path, item)))
-  }
-  return result.filter((statement) => statement.names.length > 0)
+  return result
+    .map((statement) =>
+      statement.space === 'type' ? { ...statement, names: statement.names.filter((item) => !values.has(bindingKey(statement.path, item))) } : statement,
+    )
+    .filter((statement) => statement.names.length > 0)
 }
 
 /**

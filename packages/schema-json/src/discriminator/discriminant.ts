@@ -58,7 +58,7 @@ export function memberValues(node: ast.SchemaNode, propertyName: string, seen = 
     return values.some((alternative) => alternative.length === 0) ? [] : [...new Set(values.flat())]
   }
 
-  return intersect(ast.schema.findProperties({ node, propertyName }).map((property) => Array.from(ast.schema.getLiterals(property.schema))))
+  return intersect(ast.schema.findProperties({ node, propertyName }).map((property) => [...ast.schema.getLiterals(property.schema)]))
 }
 
 // The enum `$ref` a property is typed with, also through a nullable `anyOf` or an `allOf` wrapper.

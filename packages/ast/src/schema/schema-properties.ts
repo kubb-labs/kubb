@@ -50,8 +50,11 @@ function walkSchema(node: SchemaNode, through: 'union' | 'intersection', visit: 
     visited.add(current)
     visit(current)
 
-    if (current.type === 'ref') walk(getTarget(current))
-    else if (current.type === through) for (const member of current.members ?? []) walk(member)
+    if (current.type === 'ref') {
+      walk(getTarget(current))
+      return
+    }
+    if (current.type === through) for (const member of current.members ?? []) walk(member)
   }
 
   walk(node)

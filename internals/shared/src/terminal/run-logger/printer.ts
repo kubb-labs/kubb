@@ -141,9 +141,10 @@ export class Printer {
       problems.map((problem, index) => ({ plugin: problem.plugin ?? '', lines: formatted[index]! })),
       ({ plugin }) => plugin,
     )
-    const lines = [...byPlugin].flatMap(([plugin, group]) =>
-      (plugin ? [` ${styleText('bold', plugin)}`, ''] : []).concat(group.flatMap((entry) => entry.lines.map((entryLine) => `  ${entryLine}`).concat(''))),
-    )
+    const lines = [...byPlugin].flatMap(([plugin, group]) => [
+      ...(plugin ? [` ${styleText('bold', plugin)}`, ''] : []),
+      ...group.flatMap((entry) => [...entry.lines.map((entryLine) => `  ${entryLine}`), '']),
+    ])
     writer.diagnostic(lines.slice(0, -1))
   }
 
