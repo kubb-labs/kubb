@@ -35,7 +35,7 @@ After `setup`, a plugin has one context per build, the `TemplateContext`, with t
 | Files       | `getFile`, `file`                                                        |
 | Diagnostics | `info`, `warn`, `error`                                                  |
 
-- In `render`, `options` has the `override` rules of the node applied. In `finalize`, `options` are the plugin's options before those rules.
+- In `render`, `options` has the `override` rules of the node applied. An `Operations` template and `finalize` get the plugin's options before those rules.
 - `finalize` gets the `FinalizeContext`. It is the `TemplateContext` with an `adapter` that can be `null`.
 - The printer factory gets the `PrinterContext`. It is the `TemplateContext` without `printer`.
 
