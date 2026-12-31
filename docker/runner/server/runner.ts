@@ -22,7 +22,7 @@ import { type ConfigLoader, createConfigLoader } from './config-loader.ts'
 import { loadBuild } from './load-build.ts'
 import { logger, maskToken, redactUrls } from './logger.ts'
 import { createRuntimeConfig, type RuntimeConfig } from './runtime-config.ts'
-import { type CredentialStore, type Credentials, createCredentialStore } from './storage.ts'
+import { type CredentialStore, type Credentials, createCredentialStore } from './credentials.ts'
 
 const version = runnerPackage.version
 const kubbVersion = kubbPackage.version

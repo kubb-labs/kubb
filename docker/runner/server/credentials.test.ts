@@ -19,7 +19,7 @@ afterEach(async () => {
 
 describe('runner storage', () => {
   it('keeps credentials in an owner-only folder, and only for the Studio that issued them', async () => {
-    const { createCredentialStore } = await import('./storage.ts')
+    const { createCredentialStore } = await import('./credentials.ts')
     const store = createCredentialStore()
 
     await store.write({ studioUrl: 'https://studio.test', token: 'token' })
@@ -40,7 +40,7 @@ describe('runner storage', () => {
     await mkdir(cache, { recursive: true })
     await writeFile(path.join(cache, 'studio-credentials'), '{"studioUrl":"https://studio.test","token":"token"}')
     await writeFile(path.join(cache, 'machine-secret'), 'abc123')
-    const { createCredentialStore } = await import('./storage.ts')
+    const { createCredentialStore } = await import('./credentials.ts')
     const store = createCredentialStore()
 
     await expect(store.read('https://studio.test')).resolves.toStrictEqual({ studioUrl: 'https://studio.test', token: 'token' })
@@ -50,7 +50,7 @@ describe('runner storage', () => {
   it('keeps credentials in a temp folder when the volume is not writable', async () => {
     await writeFile(path.join(home, '.kubb'), '')
     vi.stubEnv('TMPDIR', home)
-    const { createCredentialStore } = await import('./storage.ts')
+    const { createCredentialStore } = await import('./credentials.ts')
     const store = createCredentialStore()
 
     await store.write({ studioUrl: 'https://studio.test', token: 'token' })
@@ -59,7 +59,7 @@ describe('runner storage', () => {
   })
 
   it('uses KUBB_RUNNER_SECRET as the machine id, or keeps a generated one on the volume', async () => {
-    const { createCredentialStore } = await import('./storage.ts')
+    const { createCredentialStore } = await import('./credentials.ts')
     const store = createCredentialStore()
 
     const generated = await store.getMachineId()
