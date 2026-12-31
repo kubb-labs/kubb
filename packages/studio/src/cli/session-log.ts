@@ -4,8 +4,8 @@ import { formatMs, pluralize } from '@internals/utils'
 import { eventName, type KubbEvent, type Run } from '@kubb/core'
 import { RunnerCloseCode } from '../protocol.ts'
 // Loading it adds the names of the Studio events to `eventName`.
-import '../runner/runner-events.ts'
-import type { RunnerEvent, StudioEvent } from '../runner/runner-events.ts'
+import '../socket/runner-events.ts'
+import type { RunnerEvent, StudioEvent } from '../socket/runner-events.ts'
 import { toFlag } from './args.ts'
 
 /** One line of a Studio session's run log: the time, the request, who sent it, and how it ended. */

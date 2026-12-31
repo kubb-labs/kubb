@@ -9,7 +9,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { getErrorCode, isRecord, settled, toError } from '@internals/utils'
 import { Diagnostics } from '@kubb/core'
 import { x } from 'tinyexec'
-import '../runner/studio-diagnostics.ts'
+import '../socket/studio-diagnostics.ts'
 import { getProjectKubbHome } from './credentials.ts'
 import type { PreparedConnection, StudioOptions, WorkerState } from './run-studio.ts'
 

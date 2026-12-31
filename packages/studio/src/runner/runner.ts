@@ -7,8 +7,8 @@ import { version as kubbVersion } from '../../package.json'
 import { cacheStorage } from '../generation/cache-storage.ts'
 import { readConfigFileView, toEntryView } from '../config/config-view.ts'
 import { saveConfig } from '../config/config-save.ts'
-import { signRunnerPayload, signRunnerPayloadPostQuantum } from '../runner/runner-key.ts'
-import '../runner/studio-diagnostics.ts'
+import { signRunnerPayload, signRunnerPayloadPostQuantum } from '../pairing/runner-key.ts'
+import '../socket/studio-diagnostics.ts'
 import { type ExtensionCommandContext, installExtension, readInstalledExtensions, removeExtension, updateExtensions } from '../config/installed-extensions.ts'
 import { runBuild } from '../generation/run-build.ts'
 import { type GenerationMode, GenerationRunTarget, runGeneration } from '../generation/run-generation.ts'
@@ -48,10 +48,10 @@ import {
   type UpdateExtensionsInput,
   type UpdateExtensionsResult,
 } from '../protocol.ts'
-import type { RunnerEvents, StudioEventPayloads } from '../runner/runner-events.ts'
-import { runTool } from '../runner/run-tool.ts'
+import type { RunnerEvents, StudioEventPayloads } from '../socket/runner-events.ts'
+import { runTool } from '../config/run-tool.ts'
 import { isStudioConfigPatch } from '../config/resolve-config.ts'
-import type { Session } from '../runner/rpc.ts'
+import type { Session } from '../socket/rpc.ts'
 import type { HostOptions } from './runner-options.ts'
 
 const DISK_SNAPSHOT_MAX_FILES = 10_000

@@ -14,10 +14,10 @@ import { RpcSession, type RpcStub } from 'capnweb'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { connectRunner, runConnection, serveRunner } from './connect-runner.ts'
 import type { ConnectRunnerOptions } from './runner-options.ts'
-import { IncompatibleRunnerError } from '../runner/runner-errors.ts'
-import { lineTransport } from '../runner/line-transport.ts'
-import type { RunnerConnection, RunnerEvent } from '../runner/runner-events.ts'
-import type { OpenRpc } from '../runner/rpc.ts'
+import { IncompatibleRunnerError } from '../socket/runner-errors.ts'
+import { lineTransport } from '../socket/line-transport.ts'
+import type { RunnerConnection, RunnerEvent } from '../socket/runner-events.ts'
+import type { OpenRpc } from '../socket/rpc.ts'
 import {
   RUNNER_INSTANCE_HEADER,
   type RunnerApi,
@@ -35,7 +35,7 @@ import {
   MAX_FILES_PER_REQUEST,
   MAX_PAGE_LINES,
 } from '../protocol.ts'
-import { generateRunnerKey, getRunnerPublicKey, verifyRunnerSignature } from '../runner/runner-key.ts'
+import { generateRunnerKey, getRunnerPublicKey, verifyRunnerSignature } from '../pairing/runner-key.ts'
 import type { CacheStorage } from '../generation/cache-storage.ts'
 import { projectConfig, root } from '../testing.ts'
 

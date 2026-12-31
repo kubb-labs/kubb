@@ -19,8 +19,8 @@ import {
   type Run,
 } from '../protocol.ts'
 import { assertOutputPaths, mergeAdapter, mergeOutput, mergePlugins } from '../config/resolve-config.ts'
-import type { EndRequest } from '../runner/runner-events.ts'
-import type { Session } from '../runner/rpc.ts'
+import type { EndRequest } from '../socket/runner-events.ts'
+import type { Session } from '../socket/rpc.ts'
 
 export type GenerationMode = { managed: boolean; permissions: RunnerPermissions; generations: GenerationStore }
 

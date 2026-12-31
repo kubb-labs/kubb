@@ -8,11 +8,11 @@ import * as shared from '@kubb/core/internal'
 import * as terminal from '@kubb/core/internal/terminal'
 import * as utils from '@internals/utils'
 import { type Config, Diagnostics } from '@kubb/core'
-import { connectRunner } from '../session/connect-runner.ts'
-import type { ConnectRunnerOptions } from '../session/runner-options.ts'
-import { InvalidRunnerTokenError } from '../runner/runner-errors.ts'
+import { connectRunner } from '../runner/connect-runner.ts'
+import type { ConnectRunnerOptions } from '../runner/runner-options.ts'
+import { InvalidRunnerTokenError } from '../socket/runner-errors.ts'
 import { PairingCanceledError, PairingCodeError, pairRunner, redeemPairingCode, renewRunnerToken } from '../pairing/pairing.ts'
-import type { RunnerConnection, RunnerEvent } from '../runner/runner-events.ts'
+import type { RunnerConnection, RunnerEvent } from '../socket/runner-events.ts'
 import * as credentialsStore from './credentials.ts'
 import { CredentialStore, type Credentials } from './credentials.ts'
 import * as background from './background.ts'
@@ -34,8 +34,8 @@ vi.mock('@clack/prompts', () => ({
   settings: { aliases: new Map([['\u0003', 'cancel']]) },
 }))
 vi.mock('./load-build.ts', () => ({ loadBuild: vi.fn() }))
-vi.mock('../session/connect-runner.ts', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../session/connect-runner.ts')>()),
+vi.mock('../runner/connect-runner.ts', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../runner/connect-runner.ts')>()),
   connectRunner: vi.fn(),
 }))
 vi.mock('../pairing/pairing.ts', async (importOriginal) => ({

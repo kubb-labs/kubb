@@ -1,11 +1,11 @@
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { RunnerBuildOptions } from './run-build.ts'
-import { runConnection } from '../session/connect-runner.ts'
-import type { ConnectRunnerOptions } from '../session/runner-options.ts'
+import { runConnection } from '../runner/connect-runner.ts'
+import type { ConnectRunnerOptions } from '../runner/runner-options.ts'
 import { type RunnerApi, RunnerMessage, type RunnerPermissions } from '../protocol.ts'
-import type { OpenRpc } from '../runner/rpc.ts'
-import type { RunnerEvent } from '../runner/runner-events.ts'
+import type { OpenRpc } from '../socket/rpc.ts'
+import type { RunnerEvent } from '../socket/runner-events.ts'
 import { projectConfig } from '../testing.ts'
 
 vi.mock('../../package.json', () => ({ version: '5.0.0-test' }))

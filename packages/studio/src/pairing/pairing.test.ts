@@ -8,8 +8,8 @@ import {
   getTokenRefreshPayload,
   verifyRunnerPostQuantumSignature,
   verifyRunnerSignature,
-} from '../runner/runner-key.ts'
-import { InvalidRunnerTokenError } from '../runner/runner-errors.ts'
+} from './runner-key.ts'
+import { InvalidRunnerTokenError } from '../socket/runner-errors.ts'
 import { RunnerSignatureContext } from '../protocol.ts'
 import {
   pairRunner,

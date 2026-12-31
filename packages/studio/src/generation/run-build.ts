@@ -5,9 +5,9 @@ import { post } from '@internals/utils'
 import { type Config, Diagnostics, type GitInputOptions, type Run } from '@kubb/core'
 import { withoutExec } from './kept-generations.ts'
 import { type BuildInput, type BuildResult, RunnerMessage, RunnerPermission, type RunnerPermissions } from '../protocol.ts'
-import type { EndRequest } from '../runner/runner-events.ts'
-import type { Session } from '../runner/rpc.ts'
-import '../runner/studio-diagnostics.ts'
+import type { EndRequest } from '../socket/runner-events.ts'
+import type { Session } from '../socket/rpc.ts'
+import '../socket/studio-diagnostics.ts'
 
 const EXCHANGE_TIMEOUT_MS = 30_000
 const MAX_MESSAGE_LENGTH = 200

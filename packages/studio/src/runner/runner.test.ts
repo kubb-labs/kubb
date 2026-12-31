@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { expect, it, vi } from 'vitest'
 import { resolveCacheDir } from '../generation/cache-storage.ts'
 import { runConnection } from './connect-runner.ts'
-import type { OpenRpc } from '../runner/rpc.ts'
+import type { OpenRpc } from '../socket/rpc.ts'
 import { type RunnerApi, RunnerMessage } from '../protocol.ts'
 import { projectConfig } from '../testing.ts'
 
