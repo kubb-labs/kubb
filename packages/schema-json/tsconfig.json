@@ -1,7 +1,7 @@
 {
   "extends": "../../tsconfig.json",
   "compilerOptions": {
-    "types": ["bun-types", "../../globals.d.ts"],
+    "types": ["bun-types"],
     "jsx": "react-jsx",
     "jsxImportSource": "@kubb/renderer-jsx"
   },

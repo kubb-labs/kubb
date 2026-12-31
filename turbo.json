@@ -4,8 +4,7 @@
     "tsconfig.json",
     "tsconfig.dts.json",
     "configs/tsconfig.base.json",
-    "globals.d.ts",
-    "env.d.ts"
+    "configs/globals.d.ts"
   ],
   "globalEnv": [
     "NODE_ENV"

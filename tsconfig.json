@@ -33,7 +33,7 @@
       "unplugin-kubb": ["./packages/unplugin-kubb/src/index.ts"]
     }
   },
-  "files": ["./env.d.ts"],
+  "files": ["./configs/globals.d.ts"],
   "include": ["./package.json"],
   "exclude": ["node_modules", "dist", "tmp", "coverage", "**/__snapshots__/**"]
 }

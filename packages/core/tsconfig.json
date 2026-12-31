@@ -3,7 +3,7 @@
   "compilerOptions": {
     "jsx": "react-jsx",
     "jsxImportSource": "@kubb/renderer-jsx",
-    "types": ["bun-types", "../../globals.d.ts"]
+    "types": ["bun-types"]
   },
   "include": ["src/**/*", "./package.json", "./tsdown.config.ts"]
 }
