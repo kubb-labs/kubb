@@ -22,9 +22,6 @@ navigation:
 kubb studio [action] [options]
 ```
 
-> [!IMPORTANT]
-> `kubb studio` needs `@kubb/studio` at the same version as `kubb`. Without it, the command prints the install command with that version.
-
 > [!TIP]
 > New to Kubb Studio? Follow [Connect a project to Kubb Studio](https://kubb.studio/docs/runners/connect-a-project).
 

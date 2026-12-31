@@ -24,7 +24,6 @@ GitLab CI runs your `kubb.config.ts` on each merge request, with or without Kubb
 A GitLab job runs `kubb studio build` on each merge request and protected branch. It needs:
 
 - The [prerequisites](https://kubb.studio/docs/builds/publish-from-ci#prerequisites) of a CI build.
-- `@kubb/studio` and `@kubb/build` in `devDependencies`, at the same version as `kubb`.
 - A committed npm lockfile.
 
 [CI builds](https://kubb.studio/docs/builds/publish-from-ci#install-the-build) covers review and install.

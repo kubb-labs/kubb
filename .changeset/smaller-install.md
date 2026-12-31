@@ -1,6 +1,6 @@
 ---
-'kubb': major
-'@kubb/cli': major
+'kubb': patch
+'@kubb/cli': patch
 '@kubb/core': patch
 '@kubb/kit': patch
 '@kubb/adapter-oas': patch
@@ -8,9 +8,8 @@
 '@kubb/build': patch
 ---
 
-Installing `kubb` now takes about 11 MB on disk in place of 27 MB.
+Installing `kubb` now takes about 12 MB on disk in place of 27 MB.
 
-- `kubb` no longer installs `@kubb/studio`. To use `kubb studio`, add it at the same version as `kubb`, such as `npm i -D @kubb/studio@beta` during the beta. Without it, `kubb studio` prints how to install it.
 - The packages ship minified JavaScript with source maps, which leave out the source of bundled libraries. Function and class names are kept, so a stack trace still names its frames. Run Node with `--enable-source-maps` to get source lines.
 - Pure JavaScript dependencies, such as `js-yaml`, `gunshi`, `@clack/prompts`, and `@readme/openapi-parser`, are bundled into each package and no longer installed next to it.
 - `kubb generate --watch` uses Node's `fs.watch` in place of `chokidar`.

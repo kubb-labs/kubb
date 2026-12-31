@@ -142,6 +142,7 @@
     "@kubb/core": "workspace:*",
     "@kubb/kit": "workspace:*",
     "@kubb/renderer-jsx": "workspace:*",
+    "@kubb/studio": "workspace:*",
     "unplugin-kubb": "workspace:*"
   },
   "devDependencies": {
