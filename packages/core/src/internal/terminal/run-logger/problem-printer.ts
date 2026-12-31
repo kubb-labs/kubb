@@ -4,9 +4,9 @@ import { styleText } from 'node:util'
 import { defined, getInputPath, pluralize, read } from '@internals/utils'
 import type { Adapter, Config, DiagnosticFormatOptions, FinishedCommand, KubbEvent, ProblemDiagnostic } from '../../../index.ts'
 import { Diagnostics, eventName, getEventSource, getInputKind } from '../../../index.ts'
-import { logLevel as logLevelMap } from '../../generation/generation-result.ts'
+import { logLevel as logLevelMap } from '../../generation/log-level.ts'
 import { locateInSpec } from './spec-frame.ts'
-import type { LoggerContext } from './context.ts'
+import type { LoggerContext } from './logger-context.ts'
 import type { Spinner } from './run-spinner.ts'
 
 // A spec that cannot be read gives a diagnostic without a frame.

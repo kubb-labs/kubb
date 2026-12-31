@@ -1,5 +1,5 @@
 import type { LogStatus, WriterSpinner } from '../writer/logger-writer.ts'
-import type { LoggerContext } from './context.ts'
+import type { LoggerContext } from './logger-context.ts'
 
 /** The step whose end is not known when it starts: the spec parse, the node walk, a phase, or a Studio session waiting for runs. */
 export class Spinner {

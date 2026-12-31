@@ -1,6 +1,6 @@
 import { type Config, createRun, type Diagnostic, type KubbEvent } from '../../index.ts'
 import { describe, expect, it } from 'vitest'
-import { toGenerationResult } from './generation.ts'
+import { toGenerationResult } from './generation-result.ts'
 
 const config = { name: 'pets', plugins: [] } as unknown as Config
 const problem: Diagnostic = { code: 'KUBB_REF_NOT_FOUND', severity: 'error', message: 'missing Pet' }

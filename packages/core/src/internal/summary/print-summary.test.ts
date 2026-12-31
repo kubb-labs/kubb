@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { Config } from '../../index.ts'
-import { type GenerationResult, logLevel } from '../generation/generation-result.ts'
+import type { GenerationResult } from '../generation/generation-result.ts'
+import { logLevel } from '../generation/log-level.ts'
 import { printSummary } from './print-summary.ts'
 
 const config = { name: 'petstore', root: process.cwd(), output: { path: 'src/gen' }, plugins: [{}] } as unknown as Config

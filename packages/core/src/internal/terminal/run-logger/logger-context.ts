@@ -1,6 +1,6 @@
 import type { ValueOf } from '@internals/utils'
 import { styleText } from 'node:util'
-import { logLevel as logLevelMap } from '../../generation/generation-result.ts'
+import { logLevel as logLevelMap } from '../../generation/log-level.ts'
 import type { LoggerWriter } from '../writer/logger-writer.ts'
 
 /**

@@ -39,8 +39,9 @@ export {
   type OptionValue,
   type PluginView,
 } from './config-editor/config-edit.ts'
-export { generationFailure, hashOf, toGenerationResult } from './generation/generation.ts'
-export { type ChangedFile, logLevel } from './generation/generation-result.ts'
+export { hashOf } from './generation/file-changes.ts'
+export { type ChangedFile, generationFailure, toGenerationResult } from './generation/generation-result.ts'
+export { logLevel } from './generation/log-level.ts'
 export { printSummary } from './summary/print-summary.ts'
 export { createTimeline } from './generation/timeline.ts'
 export type { Step, StepKey, StepLine, Timeline } from './generation/timeline.ts'

@@ -2,9 +2,9 @@ import path from 'node:path'
 import { stripVTControlCharacters } from 'node:util'
 import { type Config, createRun, type KubbEventInput } from '../../../index.ts'
 import { describe, expect, it } from 'vitest'
-import { logLevel } from '../../generation/generation-result.ts'
+import { logLevel } from '../../generation/log-level.ts'
 import { createRichLines } from '../../testing.ts'
-import { installSummary } from './install-summary.ts'
+import { installSummary } from './run-logger.ts'
 
 const root = path.resolve('/projects/app')
 const config = { root, name: 'petStore', input: './petStore.yaml', output: { path: './src/gen' }, plugins: [{}] } as unknown as Config
