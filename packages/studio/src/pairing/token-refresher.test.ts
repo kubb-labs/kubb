@@ -115,7 +115,7 @@ describe('TokenRefresher', () => {
     const refresher = await startTokenRefresher(options)
 
     await vi.advanceTimersByTimeAsync(HOUR_MS * REFRESH_WINDOW.min)
-    // The first write is still waiting, as on a keychain prompt, yet the next renewal runs on time.
+    // The first write is still waiting, as on a slow disk, yet the next renewal runs on time.
     await vi.advanceTimersByTimeAsync(600_000 * REFRESH_WINDOW.min)
     expect(renewRunnerToken).toHaveBeenCalledTimes(2)
     expect(current().token).toBe('token-2')
@@ -129,13 +129,13 @@ describe('TokenRefresher', () => {
 
   it('names every replaced token to the next write, since a failed one leaves an older token on disk', async () => {
     const { options, save, warn } = setup({ credentials: mcpToken() })
-    save.mockRejectedValueOnce(new Error('keychain locked'))
+    save.mockRejectedValueOnce(new Error('disk full'))
     vi.mocked(renewRunnerToken).mockResolvedValueOnce({ token: 'token-1', expiresIn: 600 }).mockResolvedValueOnce({ token: 'token-2', expiresIn: 600 })
     const refresher = await startTokenRefresher(options)
 
     await vi.advanceTimersByTimeAsync(HOUR_MS * REFRESH_WINDOW.min)
     await refresher.written()
-    expect(warn).toHaveBeenCalledWith('Could not store the refreshed token: keychain locked')
+    expect(warn).toHaveBeenCalledWith('Could not store the refreshed token: disk full')
 
     await vi.advanceTimersByTimeAsync(600_000 * REFRESH_WINDOW.min)
     await refresher.written()

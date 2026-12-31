@@ -381,7 +381,7 @@ export type PluginOptions<TResolvedOptions> = OutputOptions & {
  * }
  * ```
  */
-export interface ResolvedPluginOptions<TResolvedOptions> {
+export type ResolvedPluginOptions<TResolvedOptions> = {
   output: Output
   exclude: Array<Filter>
   include: Array<Filter> | undefined
@@ -444,7 +444,7 @@ export type ResolverFor<TName> = TName extends ProvideName ? Extract<Kubb.Provid
  */
 export type KubbPluginSetupContext<TFactory extends PluginType = PluginType> = {
   /** Returns a plugin this one needs, or fails the run with `KUBB_PLUGIN_NOT_FOUND` when the config lacks it. */
-  requirePlugin<TName extends PluginName>(name: TName): Plugin<ResolvePluginOptions<TName>>
+  requirePlugin: <TName extends PluginName>(name: TName) => Plugin<ResolvePluginOptions<TName>>
   /**
    * Returns a value computed once per build and shared by every plugin, like `ctx.memo` in a template.
    */
@@ -493,9 +493,9 @@ export type TemplateContext<TOptions extends PluginType = PluginType> = {
    */
   root: string
   /** Get a plugin by name, typed via `Kubb.PluginRegistry` when registered. */
-  getPlugin<TName extends PluginName>(name: TName): Plugin<ResolvePluginOptions<TName>> | undefined
+  getPlugin: <TName extends PluginName>(name: TName) => Plugin<ResolvePluginOptions<TName>> | undefined
   /** Get a plugin by name, throws an error if not found. */
-  requirePlugin<TName extends PluginName>(name: TName): Plugin<ResolvePluginOptions<TName>>
+  requirePlugin: <TName extends PluginName>(name: TName) => Plugin<ResolvePluginOptions<TName>>
   /** Every plugin of the build, in the order they run, each with its resolved options. */
   plugins: ReadonlyArray<NormalizedPlugin>
   /**
@@ -547,7 +547,7 @@ export type TemplateContext<TOptions extends PluginType = PluginType> = {
    * Get a resolver by plugin name or provided name, typed via `Kubb.PluginRegistry` and `Kubb.ProvideRegistry`. A name that is
    * neither fails with `KUBB_PLUGIN_NOT_FOUND`.
    */
-  getResolver<TName extends PluginName | ProvideName>(name: TName): ResolverFor<TName>
+  getResolver: <TName extends PluginName | ProvideName>(name: TName) => ResolverFor<TName>
   /** The current plugin's resolver: the one `setup` returned, or the default resolver. */
   resolver: TOptions['resolver']
   /** Resolved options after exclude/include/override filtering. In `finalize`, the plugin's options before those rules. */
@@ -566,9 +566,9 @@ export type TemplateContext<TOptions extends PluginType = PluginType> = {
    * @example
    * `ctx.from('plugin-ts').resolver.name('Pet') // { name: 'Pet', import: { names: [{ name: 'Pet' }], path } }`
    */
-  from<TSource extends PluginName | ProvideName = never>(
+  from: <TSource extends PluginName | ProvideName = never>(
     source?: TSource,
-  ): From<SourceResolver<TSource, Extract<TOptions['resolver'], Resolver>>, SourceOptions<TSource, TOptions['resolvedOptions']>>
+  ) => From<SourceResolver<TSource, Extract<TOptions['resolver'], Resolver>>, SourceOptions<TSource, TOptions['resolvedOptions']>>
   /** The printer from the plugin's `printer` factory, or `undefined` without one. */
   printer: TOptions['printer'] | undefined
   /**

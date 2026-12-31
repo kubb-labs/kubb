@@ -312,6 +312,7 @@ function withOptions({
   const plugin = base.plugin as NormalizedPlugin
   if (options === plugin.options) {
     // Built at the first node, where a failing factory is reported.
+    // oxlint-disable-next-line typescript/no-meaningless-void-operator -- Reads the getter that builds the printer.
     void base.printer
     return base
   }
