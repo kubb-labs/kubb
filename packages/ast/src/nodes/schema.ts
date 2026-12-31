@@ -627,7 +627,10 @@ export type SchemaNode =
   | ScalarSchemaNode
   | BlobSchemaNode
 
-export type CreateSchemaObjectInput = Omit<ObjectSchemaNode, 'kind' | 'properties' | 'primitive'> & { properties?: Array<PropertyNode>; primitive?: 'object' }
+export type CreateSchemaObjectInput = Omit<ObjectSchemaNode, 'kind' | 'properties' | 'primitive'> & {
+  properties?: Array<PropertyNode> | undefined
+  primitive?: 'object' | undefined
+}
 export type CreateSchemaRefInput = Omit<RefSchemaNode, 'kind'> & {
   /**
    * The parsed schema the ref points at, for `ast.ref.getTarget`. Leave it out, or pass `null`, when the ref does not resolve or is circular.
@@ -684,7 +687,8 @@ export function createSchema<T extends CreateSchemaInput>(props: T): CreateSchem
 export function createSchema(props: CreateSchemaInput): SchemaNode
 export function createSchema(props: CreateSchemaInput): SchemaNode {
   if (props.type === 'object') {
-    return { properties: [], primitive: 'object', ...props, kind: nodeKinds.schema }
+    const { properties = [], primitive = 'object', ...rest } = props
+    return { properties, primitive, ...rest, kind: nodeKinds.schema }
   }
 
   if (props.type === 'ref') {
@@ -692,5 +696,6 @@ export function createSchema(props: CreateSchemaInput): SchemaNode {
     return { ...rest, ...(schema ? { [refTarget]: schema } : {}), kind: nodeKinds.schema }
   }
 
-  return { primitive: TYPE_TO_PRIMITIVE[props.type], ...props, kind: nodeKinds.schema }
+  const { primitive = TYPE_TO_PRIMITIVE[props.type], ...rest } = props
+  return { primitive, ...rest, kind: nodeKinds.schema }
 }
