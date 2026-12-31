@@ -1,4 +1,5 @@
-import { emptyDir, getInputPath, isPathInside, nextTurn } from '@internals/utils'
+import { emptyDir, isPathInside, nextTurn } from '@internals/utils'
+import { getInputPath } from '../diagnostics/spec-position.ts'
 import { ast, type InputMeta, type InputNode, type OperationNode, type SchemaNode } from '@kubb/ast'
 import { Diagnostics } from '../diagnostics/diagnostics.ts'
 import type { Diagnostic, ProblemDiagnostic } from '../diagnostics/diagnostics.ts'

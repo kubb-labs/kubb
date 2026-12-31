@@ -1,6 +1,7 @@
 import { hash } from 'node:crypto'
 import { resolve } from 'node:path'
-import { configProblem, defined, memo } from '@internals/utils'
+import { defined, memo } from '@internals/utils'
+import { configProblem } from '../output/output-tools.ts'
 import { ast, type InputNode, type SchemaNode } from '@kubb/ast'
 import type { GitInputOptions } from '../input/git-input.ts'
 import type { Run } from '../run/create-run.ts'

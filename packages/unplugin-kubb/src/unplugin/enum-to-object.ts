@@ -1,4 +1,4 @@
-import type { Expression, ObjectProperty, TSEnumDeclaration, VariableDeclaration } from '../../typescript/parser.ts'
+import type { Expression, ObjectProperty, TSEnumDeclaration, VariableDeclaration } from '@kubb/core/parser'
 
 /**
  * Reads a member value written as a number or a negative number, the only values whose name TypeScript also maps back.

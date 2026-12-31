@@ -1,6 +1,7 @@
 import path from 'node:path'
 import { type ExtensionKind, isPackageName } from '../../index.ts'
-import { camelCase, formatters, linters } from '@internals/utils'
+import { camelCase } from '@internals/utils'
+import { formatters, linters } from '../../output/output-tools.ts'
 import { extensionKinds, type InstalledExtensions, type OptionValue } from './config-edit.ts'
 
 /** `@kubb/plugin-ts` becomes `plugin-ts`, the `name` Kubb plugin factories use. */

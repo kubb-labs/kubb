@@ -1,6 +1,7 @@
 import { resolve } from 'node:path'
 import { styleText } from 'node:util'
-import { getInputPath, memo, redactUrl, type ValueOf } from '@internals/utils'
+import { memo, redactUrl, type ValueOf } from '@internals/utils'
+import { getInputPath } from '../../../diagnostics/spec-position.ts'
 import { type Config, type Diagnostic, eventName, getEventSource, type KubbEvent, type Run } from '../../../index.ts'
 import { FileChangeTracker, type OutputChanges } from '../../generation/file-changes.ts'
 import { printSummary } from '../../summary/print-summary.ts'

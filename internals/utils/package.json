@@ -45,8 +45,7 @@
     "jiti": "^2.7.0"
   },
   "devDependencies": {
-    "@types/node": "catalog:",
-    "tinyexec": "catalog:"
+    "@types/node": "catalog:"
   },
   "engines": {
     "node": ">=24"

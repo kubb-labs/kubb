@@ -1,5 +1,7 @@
 import { resolve } from 'node:path'
-import { configProblem, defined, getElapsedMs, getInputPath, isPathInside, nextTurn, positionInSpec, read, relativeStoragePath } from '@internals/utils'
+import { defined, getElapsedMs, isPathInside, nextTurn, read, relativeStoragePath } from '@internals/utils'
+import { getInputPath, positionInSpec } from '../diagnostics/spec-position.ts'
+import { configProblem } from '../output/output-tools.ts'
 import type { InputNode } from '@kubb/ast'
 import type { Adapter } from '../extension/adapter.ts'
 import { Generation } from './generation.ts'

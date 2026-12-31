@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs'
 import { styleText } from 'node:util'
-import { detectTool, FORMATTER_PREFERENCE, formatters, isPathInside, LINTER_PREFERENCE, linters, type ToolCommand, tokenize } from '@internals/utils'
+import { isPathInside } from '@internals/utils'
+import { detectTool, FORMATTER_PREFERENCE, formatters, LINTER_PREFERENCE, linters, type ToolCommand, tokenize } from './output-tools.ts'
 import { Diagnostics } from '../diagnostics/diagnostics.ts'
 import type { Run } from '../run/create-run.ts'
 import { eventName } from '../run/events.ts'

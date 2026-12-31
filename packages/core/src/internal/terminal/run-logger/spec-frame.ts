@@ -1,6 +1,7 @@
 import { relative } from 'node:path'
 import { styleText } from 'node:util'
-import { defined, positionInSpec, read } from '@internals/utils'
+import { defined, read } from '@internals/utils'
+import { positionInSpec } from '../../../diagnostics/spec-position.ts'
 import type { Adapter, Diagnostic, DiagnosticLocation, DiagnosticPosition, ProblemDiagnostic } from '../../../index.ts'
 import { Diagnostics, getInputKind } from '../../../index.ts'
 

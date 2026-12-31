@@ -1,4 +1,4 @@
-import { lineStarts, toPosition } from './text.ts'
+import { lineStarts, toPosition } from '@internals/utils'
 
 export type Locator<TLocation> = {
   locate?: ((source: string, location: TLocation) => { start: number; end: number } | undefined) | undefined

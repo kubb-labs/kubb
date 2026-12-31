@@ -12,7 +12,7 @@ import {
   type WalkContext,
   walk,
 } from '@kubb/core/parser'
-import { enumToObject } from '@kubb/core/internal'
+import { enumToObject } from './enum-to-object.ts'
 
 /**
  * Node types this module reads from the yuku AST.
