@@ -36,13 +36,13 @@ After `setup`, a plugin has one context per build, the `TemplateContext`, with t
 | Diagnostics | `info`, `warn`, `error`                                                  |
 
 - In `render`, `options` has the `override` rules of the node applied. An `Operations` template and `finalize` get the plugin's options before those rules.
-- `finalize` gets the `FinalizeContext`. It is the `TemplateContext` with an `adapter` that can be `null`.
+- `finalize` gets the `FinalizeContext`. It is the `TemplateContext` with an `adapter` that can be `undefined`.
 - The printer factory gets the `PrinterContext`. It is the `TemplateContext` without `printer`.
 
 [`TemplateContext`](/docs/6.x/reference/kit/templates#templatecontext) describes each member.
 
 > [!NOTE]
-> Without an adapter, no template runs. `finalize` does, with `ctx.adapter` as `null`, and empty `ctx.schemas` and `ctx.operations`.
+> Without an adapter, no template runs. `finalize` does, with `ctx.adapter` as `undefined`, and empty `ctx.schemas` and `ctx.operations`.
 
 ## Shared helpers {#shared-helpers}
 

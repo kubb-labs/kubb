@@ -49,7 +49,7 @@ function resolvePropertyNames(propertyNames: unknown, context: Pick<ConvertConte
  * Names the inline enums on a property's schema, and on each item when the property is a tuple, from
  * the parent and property name. Wraps `macroEnumName` at the property construction site.
  */
-function nameEnums(node: ast.SchemaNode, options: { parentName: string | null | undefined; propName: string; enumSuffix: string }): ast.SchemaNode {
+function nameEnums(node: ast.SchemaNode, options: { parentName: string | undefined; propName: string; enumSuffix: string }): ast.SchemaNode {
   // `macroEnumName` renames only an enum node, and depth 'shallow' reaches no child schema, so only an enum or a tuple's items can change.
   if (node.type !== ast.schema.types.enum && node.type !== ast.schema.types.tuple) return node
 
@@ -164,7 +164,7 @@ export function convertTuple({ schema, name, nullable, defaultValue, options, pa
  */
 export function convertArray({ schema, name, nullable, defaultValue, options, parse }: ConvertContext): ast.SchemaNode {
   const rawItems = schema.items as SchemaObject | undefined
-  const itemName = rawItems?.enum?.length && name ? enumPropName(null, name, options.enumSuffix) : name
+  const itemName = rawItems?.enum?.length && name ? enumPropName(undefined, name, options.enumSuffix) : name
   const items = rawItems ? [parse({ schema: rawItems, name: itemName })] : []
 
   return createNode(

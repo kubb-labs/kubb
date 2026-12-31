@@ -8,6 +8,7 @@ import { eventName } from '../run/events.ts'
 import { host } from '../run/host.ts'
 import { inputToAdapterSource, parseAdapterSource } from './input.ts'
 import type { UserConfig } from '../config/config.ts'
+import type { Adapter } from '../plugin/adapter.ts'
 
 // Hashed, so comparing many large specs holds one digest per schema, not its JSON. JSON leaves out the target of a ref, so
 // only the ref itself is compared. Vendor extensions are skipped too: a shared file they change is still reported through
@@ -40,7 +41,7 @@ export type SharedSchemas = {
   written: Map<string, string>
 }
 
-type GroupMember = { config: UserConfig; root: string; index: number }
+type GroupMember = { config: UserConfig; adapter: Adapter; root: string; index: number }
 
 // Each shared schema name with the indexes of the specs that share it.
 type SharedBy = Map<string, Set<number>>
@@ -63,12 +64,17 @@ function dropUnsharedRefs({ sharedBy, refsBySpec }: { sharedBy: SharedBy; refsBy
 }
 
 // `undefined` when the config is not valid or its spec does not parse: the build checks both again and reports why it failed.
-async function parseSpec({ config, root, git }: Pick<GroupMember, 'config' | 'root'> & { git?: GitInputOptions | undefined }): Promise<InputNode | undefined> {
+async function parseSpec({
+  config,
+  adapter,
+  root,
+  git,
+}: Pick<GroupMember, 'config' | 'adapter' | 'root'> & { git?: GitInputOptions | undefined }): Promise<InputNode | undefined> {
   try {
     // Checked before the read, so a file or URL that a removed `security` option refused is never opened.
     if (configProblem(config)) return undefined
     const parsed = await parseAdapterSource({
-      adapter: config.adapter!,
+      adapter,
       source: inputToAdapterSource({ input: config.input, root }),
       git,
     })
@@ -124,8 +130,8 @@ async function detectGroup({
   const byName = new Map<string, Map<string, Set<number>>>()
   const refsBySpec: Array<Map<string, ReadonlyArray<string>>> = []
   // Sequential, since configs may share one adapter instance.
-  for (const [specIndex, { config, root }] of group.entries()) {
-    const input = await parseSpec({ config, root, git })
+  for (const [specIndex, { config, adapter, root }] of group.entries()) {
+    const input = await parseSpec({ config, adapter, root, git })
     if (!input) {
       // The failing config keeps its previous output, which can still import from the shared directory.
       for (const { index } of group) result[index]!.clean = false
@@ -163,7 +169,7 @@ export async function detectSharedSchemas({
     if (!config.shared || !config.adapter) return
     const root = config.root || host.cwd()
     const key = resolve(root, config.shared.path)
-    groups.set(key, [...(groups.get(key) ?? []), { config, root, index }])
+    groups.set(key, [...(groups.get(key) ?? []), { config, adapter: config.adapter, root, index }])
   })
 
   const result: Array<SharedSchemas | undefined> = configs.map(() => undefined)

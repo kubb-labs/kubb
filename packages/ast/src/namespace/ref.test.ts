@@ -34,7 +34,7 @@ describe('getName', () => {
   it('prefers the targetName of a ref node', () => {
     const node = createSchema({ type: 'ref', ref: '#/components/schemas/Order', targetName: 'OrderSchema' })
     expect(getName(node)).toBe('OrderSchema')
-    expect(getName(createSchema({ type: 'string' }))).toBeNull()
+    expect(getName(createSchema({ type: 'string' }))).toBeUndefined()
   })
 })
 
@@ -49,7 +49,7 @@ describe('getTarget', () => {
   })
 
   it('gives undefined for a circular ref and for other nodes', () => {
-    expect(getTarget(createSchema({ type: 'ref', ref: '#/components/schemas/Pet', schema: null }))).toBeUndefined()
+    expect(getTarget(createSchema({ type: 'ref', ref: '#/components/schemas/Pet' }))).toBeUndefined()
     expect(getTarget(createSchema({ type: 'string' }))).toBeUndefined()
     expect(getTarget(undefined)).toBeUndefined()
   })

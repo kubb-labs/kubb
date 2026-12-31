@@ -34,7 +34,7 @@ export type FileInlinerOptions = {
   /**
    * @default TypeScript for `.ts` and `.js` files, TSX for `.tsx` and `.jsx` files.
    */
-  targets?: ReadonlyArray<InlineTarget>
+  targets?: ReadonlyArray<InlineTarget> | undefined
 }
 
 const DEFAULT_TARGETS: ReadonlyArray<InlineTarget> = [

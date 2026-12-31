@@ -146,8 +146,8 @@ export async function startPairing({
         name,
         hostname,
         machine_token: hash('sha256', machineId),
-        runner_kind: type === 'local' ? undefined : type,
-        public_key: privateKey ? getRunnerPublicKey(privateKey) : undefined,
+        ...(type !== 'local' && { runner_kind: type }),
+        ...(privateKey && { public_key: getRunnerPublicKey(privateKey) }),
       },
       // A redirect would send this machine's pairing request, and later its tokens, to wherever it points.
       redirect: 'error',
@@ -187,17 +187,19 @@ export type PollForPairingTokenOptions = {
   onRetry?: ((error: Error) => void) | undefined
 }
 
-type PollResponse =
-  | PairingResult
-  | {
-      /** An RFC 8628 code, such as `authorization_pending`, `slow_down`, `expired_token`, or `access_denied`. */
-      error: string
-      /**
-       * Why, when Studio has something more useful to say than the RFC code. An approval that hits
-       * the organization's runner limit comes back as `access_denied` with the limit spelled out.
-       */
-      error_description?: string
-    }
+/** The body of a poll as it crosses the network: an approved pairing, or an RFC 8628 error. No field is trusted as typed. */
+type PollResponse = {
+  token?: unknown
+  runner?: unknown
+  organization?: unknown
+  /** An RFC 8628 code, such as `authorization_pending`, `slow_down`, `expired_token`, or `access_denied`. */
+  error?: unknown
+  /**
+   * Why, when Studio has something more useful to say than the RFC code. An approval that hits
+   * the organization's runner limit comes back as `access_denied` with the limit spelled out.
+   */
+  error_description?: unknown
+}
 
 async function waitForNextPoll({ ms, signal }: { ms: number; signal?: AbortSignal | undefined }): Promise<void> {
   if (signal?.aborted) throw new PairingCanceledError()
@@ -236,7 +238,7 @@ async function requestPairingToken({
 
 // The wait before the next poll, or a throw when Studio's answer ends the pairing.
 function nextPollInterval({ response, intervalMs }: { response: PollResponse; intervalMs: number }): number {
-  if (!('error' in response) || typeof response.error !== 'string') {
+  if (typeof response.error !== 'string') {
     throw new Diagnostics.Error({
       code: Diagnostics.code.studioProtocol,
       severity: 'error',
@@ -251,13 +253,17 @@ function nextPollInterval({ response, intervalMs }: { response: PollResponse; in
   throw new Diagnostics.Error({
     code: Diagnostics.code.studioRefused,
     severity: 'error',
-    message: response.error_description ?? `Pairing failed (${response.error})`,
+    message: typeof response.error_description === 'string' && response.error_description ? response.error_description : `Pairing failed (${response.error})`,
     help: 'Pair again with `kubb studio pair`.',
   })
 }
 
-function isPairingResult(response: PollResponse): response is PairingResult {
-  return 'token' in response && typeof response.token === 'string' && 'runner' in response && isRunner(response.runner)
+/** The approved pairing in `response`, or `undefined` while there is none. Only an organization with a slug counts. */
+function toPairingResult(response: PollResponse): PairingResult | undefined {
+  if (typeof response.token !== 'string' || !isRunner(response.runner)) return undefined
+  const slug = organizationSlugOf(response.organization)
+
+  return { token: response.token, runner: response.runner, ...(slug && { organization: { slug } }) }
 }
 
 /**
@@ -286,7 +292,8 @@ export async function pollForPairingToken({ studioUrl = defaultStudioUrl, sessio
       return undefined
     })
     if (!response) continue
-    if (isPairingResult(response)) return response
+    const pairing = toPairingResult(response)
+    if (pairing) return pairing
     intervalMs = nextPollInterval({ response, intervalMs })
   }
 
@@ -353,7 +360,7 @@ export type RenewedRunnerToken = {
 
 /**
  * Trades the runner's token for a new one and resolves how long it lasts. The old token stops working
- * at once, so store the new one first. Resolves `null` when there is nothing to refresh, and rejects
+ * at once, so store the new one first. Resolves `undefined` when there is nothing to refresh, and rejects
  * with {@link InvalidRunnerTokenError} when the token is refused.
  */
 export async function renewRunnerToken({
@@ -363,7 +370,7 @@ export async function renewRunnerToken({
   privateKey,
   signal,
   timeout = REFRESH_TIMEOUT_MS,
-}: RefreshRunnerTokenOptions): Promise<RenewedRunnerToken | null> {
+}: RefreshRunnerTokenOptions): Promise<RenewedRunnerToken | undefined> {
   const deadline = AbortSignal.timeout(timeout)
   const signedAt = Date.now()
   const proof: TokenRefreshProof | undefined = privateKey
@@ -395,7 +402,7 @@ export async function renewRunnerToken({
     })
 
   // A kind that does not renew its own token (managed or CI) answers `unauthorized_client`, and a dead token `invalid_grant`.
-  if (status === 400 && _data?.error === 'unauthorized_client') return null
+  if (status === 400 && _data?.error === 'unauthorized_client') return undefined
   if (status === 400 && _data?.error === 'invalid_grant') throw new InvalidRunnerTokenError(studioUrl)
   if (status < 200 || status >= 300) {
     throw new Diagnostics.Error({
@@ -535,10 +542,15 @@ export async function redeemPairingCode({
     })
   }
 
-  // Crosses the network, so only an organization with a slug counts.
-  const slug = (data.organization as { slug?: unknown } | null | undefined)?.slug
+  const slug = organizationSlugOf(data.organization)
 
-  return { token: data.token, runner: data.runner, ...(typeof slug === 'string' && slug && { organization: { slug } }), expiresIn }
+  return { token: data.token, runner: data.runner, ...(slug && { organization: { slug } }), expiresIn }
+}
+
+// Crosses the network, so only an organization with a slug counts.
+function organizationSlugOf(organization: unknown): string | undefined {
+  const slug = (organization as { slug?: unknown } | null | undefined)?.slug
+  return typeof slug === 'string' && slug ? slug : undefined
 }
 
 function isRunner(runner: unknown): runner is PairingResult['runner'] {

@@ -1,6 +1,6 @@
 import { nodeKinds } from './node-kinds.ts'
 import { applyOptionality } from './optionality.ts'
-import type { BaseNode } from './base.ts'
+import type { BaseNode, Loose } from './base.ts'
 import type { SchemaNode } from './schema.ts'
 
 /**
@@ -35,7 +35,7 @@ export type PropertyNode = BaseNode & {
 /**
  * Loosely-typed property accepted by `createProperty`, with `required` optional.
  */
-export type UserPropertyNode = Pick<PropertyNode, 'name' | 'schema'> & Partial<Omit<PropertyNode, 'kind' | 'name' | 'schema'>>
+export type UserPropertyNode = Pick<PropertyNode, 'name' | 'schema'> & Loose<Omit<PropertyNode, 'kind' | 'name' | 'schema'>>
 
 /**
  * Creates a `PropertyNode`. `required` defaults to `false`, and the schema's

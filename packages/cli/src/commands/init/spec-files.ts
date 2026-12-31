@@ -23,7 +23,7 @@ export async function findSpecFiles(cwd: string, { depth = 3, limit = 20 }: { de
 }
 
 /** The spec version and operation count, when the file states them. */
-export type SpecInfo = { version?: string | undefined; operations?: number | undefined }
+export type SpecInfo = { version: string | undefined; operations: number | undefined }
 
 const SPEC_HEAD_BYTES = 256 * 1024
 const METHOD = '(?:get|put|post|delete|options|head|patch|trace)'

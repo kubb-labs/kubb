@@ -336,7 +336,7 @@ type Statement = Program['body'][number]
  * The names a `var` declares inside a block, branch or loop of a top-level statement. `var` binds them for the whole
  * module, unlike `let` and `const`. A function body has its own scope, so it is not entered.
  */
-function nestedVarNames(statement: Statement | null | undefined): Array<string> {
+function nestedVarNames(statement: Statement): Array<string> {
   return childStatements(statement).flatMap((child) => [
     ...(child.type === nodeTypes.variableDeclaration && child.kind === 'var' ? child.declarations.flatMap((declarator) => patternNames(declarator.id)) : []),
     ...nestedVarNames(child),
@@ -344,8 +344,8 @@ function nestedVarNames(statement: Statement | null | undefined): Array<string> 
 }
 
 // The statements directly inside a block, branch, loop, `try`, `switch` or label, including a loop's `var` head.
-function childStatements(statement: Statement | null | undefined): Array<Statement> {
-  if (!statement || statement.type === nodeTypes.functionDeclaration) return []
+function childStatements(statement: Statement): Array<Statement> {
+  if (statement.type === nodeTypes.functionDeclaration) return []
   const node = statement as Statement & Partial<Record<'body' | 'consequent' | 'alternate' | 'block' | 'finalizer' | 'init' | 'left', unknown>>
   const children = [node.body, node.consequent, node.alternate, node.block, node.finalizer, node.init, node.left]
   if (statement.type === 'TryStatement') children.push(statement.handler?.body)
@@ -370,7 +370,8 @@ const NAMED_DECLARATIONS = new Set<string>([
   nodeTypes.tSImportEqualsDeclaration,
 ])
 
-function namesOf(declaration: Program['body'][number] | null | undefined): Array<string> {
+// An `export` without a declaration, such as `export { a }`, has `null` here.
+function namesOf(declaration: Statement | null): Array<string> {
   if (declaration?.type === nodeTypes.variableDeclaration) return declaration.declarations.flatMap((declarator) => patternNames(declarator.id))
   if (!declaration || !NAMED_DECLARATIONS.has(declaration.type) || !('id' in declaration)) return []
   const { id } = declaration

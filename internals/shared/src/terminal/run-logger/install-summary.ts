@@ -180,7 +180,7 @@ class Summary {
     diagnostics,
   }: Pick<GenerationResult, 'config' | 'diagnostics'>): Promise<Pick<GenerationResult, 'diagnosticPositions' | 'versions'>> {
     if (this.ctx.human) return {}
-    const root = resolve(config.root ?? '.')
+    const root = resolve(config.root)
 
     return {
       diagnosticPositions: await locate({ config, diagnostics }),

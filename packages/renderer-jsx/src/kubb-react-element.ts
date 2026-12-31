@@ -13,7 +13,7 @@ export type KubbReactElement = {
    */
   $$typeof: symbol
   type: unknown
-  props: unknown
+  props: Record<string, unknown>
   key: Key | null
 }
 

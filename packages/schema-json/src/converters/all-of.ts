@@ -1,5 +1,5 @@
 import { ast, mergeAdjacentObjectsLazy } from '@kubb/kit'
-import { getExternalDocs, isReference, pickExtensions } from '../schema/schema-checks.ts'
+import { getDefault, getExternalDocs, isReference, pickExtensions } from '../schema/schema-checks.ts'
 import type { ReferenceObject, SchemaObject } from '../schema/schema-object.ts'
 import { extractDiscriminatedAllOfMembers, removeInheritedDiscriminator } from '../discriminator/all-of-members.ts'
 import { createDiscriminantNode, findEnumMemberOf } from '../discriminator/discriminant.ts'
@@ -73,7 +73,7 @@ export function convertSingleAllOf({ schema: declared, name, nullable, parse, re
   const memberNode = parse({ schema: member as SchemaObject, name })
   const { kind: _kind, ...memberNodeProps } = memberNode
   const mergedNullable = nullable || memberNode.nullable || undefined
-  const mergedDefault = schema.default === null && mergedNullable ? undefined : (schema.default ?? memberNode.default)
+  const mergedDefault = schema.default === undefined ? memberNode.default : getDefault({ schema, nullable: mergedNullable })
 
   // The outer annotation wins, and the member's fills the gaps.
   const annotations = Object.fromEntries(

@@ -127,7 +127,10 @@ export type RegistryGuide = {
   content: string
 }
 
-/** The registry's `<owner>/<slug>.json`: an entry plus the Markdown docs its pinned version ships. */
+/**
+ * The registry's `<owner>/<slug>.json`: an entry plus the Markdown docs its pinned version ships. A registry can leave
+ * `options` out or send `null` for it. Both mean the version ships no options page.
+ */
 export type RegistryDetail = RegistryEntry & { overview: string | null; options?: string | null; guides?: Array<RegistryGuide> }
 
 /** Serializes with sorted object keys, so equal JSON values give equal strings whatever their key order. */
@@ -170,7 +173,7 @@ export function manifestProblems({ options = [], runtimeDependencies = {}, compa
     seen.add(option.key)
     if (option.type !== 'select') return problems
     if (!option.choices?.length) return [...problems, `option "${option.key}" is a select without choices`]
-    const knownDefault = !('default' in option) || option.choices.some((choice) => canonicalJSON(choice.value) === canonicalJSON(option.default))
+    const knownDefault = option.default === undefined || option.choices.some((choice) => canonicalJSON(choice.value) === canonicalJSON(option.default))
     return knownDefault ? problems : [...problems, `option "${option.key}" has a default that is not one of its choices`]
   })
   const rangeProblems = Object.entries(runtimeDependencies)

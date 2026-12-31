@@ -7,7 +7,7 @@ import type { DiscriminatorMode, SchemaObject } from './schema-object.ts'
  * Recurses into a nested schema. Converters call this instead of capturing the parser closure,
  * so each converter stays a standalone function.
  */
-export type ParseFn = (entry: { schema: SchemaObject | boolean; name?: string | null | undefined }) => ast.SchemaNode
+export type ParseFn = (entry: { schema: SchemaObject | boolean; name?: string | undefined }) => ast.SchemaNode
 
 /**
  * Everything a converter receives: the per-schema derivations plus the parser instance's
@@ -15,7 +15,7 @@ export type ParseFn = (entry: { schema: SchemaObject | boolean; name?: string | 
  */
 export type ConvertContext = {
   schema: SchemaObject
-  name: string | null | undefined
+  name: string | undefined
   nullable: true | undefined
   defaultValue: unknown
   /** First non-`null` entry of an OAS 3.1 multi-type array, or the plain `type`. */

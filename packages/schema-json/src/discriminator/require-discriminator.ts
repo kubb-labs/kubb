@@ -45,9 +45,9 @@ function reparse({
   name,
   parse,
   refs,
-}: { ref: string; name: string | null } & Pick<RequireDiscriminatorOptions, 'parse' | 'refs'>): ast.SchemaNode | null {
+}: { ref: string; name: string | undefined } & Pick<RequireDiscriminatorOptions, 'parse' | 'refs'>): ast.SchemaNode | undefined {
   const target = refs.resolve<SchemaObject>(ref, { report: false })
-  if (!target) return null
+  if (!target) return undefined
   reparsing.add(ref)
   try {
     return parse({ schema: target, name })

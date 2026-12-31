@@ -185,14 +185,14 @@ export const pluginExample = defineExtension({
 
 `KubbPluginSetupContext`, the second argument of `setup`, only reads the build. To set options or add files, return [parts](#plugin-parts).
 
-| Member          | Signature                              | Purpose                                                                               |
-| --------------- | -------------------------------------- | ------------------------------------------------------------------------------------- |
-| `requirePlugin` | `(name: string) => Plugin`             | Returns a plugin, or fails with `KUBB_PLUGIN_NOT_FOUND`                               |
-| `memo`          | `(key: string, compute: () => T) => T` | Computes a value once per build, shared across plugins                                |
-| `document`      | `unknown`                              | The parsed source, such as the bundled OpenAPI document, or `null` without an adapter |
-| `plugin`        | `{ name, meta }`                       | The plugin being set up                                                               |
-| `config`        | `Config`                               | The resolved config                                                                   |
-| `options`       | `TOptions`                             | The user's options                                                                    |
+| Member          | Signature                              | Purpose                                                                                    |
+| --------------- | -------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `requirePlugin` | `(name: string) => Plugin`             | Returns a plugin, or fails with `KUBB_PLUGIN_NOT_FOUND`                                    |
+| `memo`          | `(key: string, compute: () => T) => T` | Computes a value once per build, shared across plugins                                     |
+| `document`      | `unknown`                              | The parsed source, such as the bundled OpenAPI document, or `undefined` without an adapter |
+| `plugin`        | `{ name, meta }`                       | The plugin being set up                                                                    |
+| `config`        | `Config`                               | The resolved config                                                                        |
+| `options`       | `TOptions`                             | The user's options                                                                         |
 
 `memo.get`, `memo.set`, and `memo.has` access the cache directly.
 
@@ -203,7 +203,7 @@ export const pluginExample = defineExtension({
 Two types cover the [options every plugin shares](/docs/6.x/reference/plugin-options): `output`, `group`, `include`, `exclude`, and `override`. Intersect them with the plugin's keys:
 
 - `PluginOptions` types what users pass. Every key is optional.
-- `ResolvedPluginOptions` types the `options` that `setup` returns. `include` can be `undefined`, and `group` can be `null`.
+- `ResolvedPluginOptions` types the `options` that `setup` returns. `include` and `group` can be `undefined`.
 
 The type argument is what an `override` entry can set.
 

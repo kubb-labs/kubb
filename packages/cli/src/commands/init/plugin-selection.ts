@@ -27,7 +27,13 @@ function findPlugin({ plugins, id }: { plugins: Array<RegistryEntry>; id: string
  * @throws when an id is not in `plugins`, or its plugin does not support the running Kubb or Node.js version.
  */
 export function resolvePlugins({ plugins, ids }: { plugins: Array<RegistryEntry>; ids: ReadonlyArray<string> }): Array<RegistryEntry> {
-  const unknown = ids.filter((id) => !findPlugin({ plugins, id }))
+  const found: Array<RegistryEntry> = []
+  const unknown: Array<string> = []
+  for (const id of ids) {
+    const plugin = findPlugin({ plugins, id })
+    if (plugin) found.push(plugin)
+    else unknown.push(id)
+  }
   if (unknown.length) {
     throw new Diagnostics.Error({
       code: Diagnostics.code.pluginNotFound,
@@ -37,7 +43,6 @@ export function resolvePlugins({ plugins, ids }: { plugins: Array<RegistryEntry>
     })
   }
 
-  const found = ids.map((id) => findPlugin({ plugins, id })!)
   const problems = found.flatMap((entry) => incompatibility(entry.manifest) ?? [])
   if (problems.length) {
     throw new Diagnostics.Error({

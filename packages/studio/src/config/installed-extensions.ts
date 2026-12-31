@@ -111,7 +111,7 @@ async function readDependencies(root: string): Promise<Array<string>> {
   return [...Object.keys(packageJSON?.dependencies ?? {}), ...Object.keys(packageJSON?.devDependencies ?? {})]
 }
 
-type Refusal = { reason: RunnerMessage; permission?: RunnerPermission | undefined }
+type Refusal = { reason: RunnerMessage; permission?: RunnerPermission }
 
 /**
  * Checks, in order, the registry ids, each grant, a running command, and the `kubb` bin. Returns the

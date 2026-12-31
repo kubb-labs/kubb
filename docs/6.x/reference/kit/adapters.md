@@ -149,7 +149,7 @@ The user's options, before defaults, or `{}`.
 :::
 
 :::field{name="parse" type="(source: AdapterSource, options?: { signal? }) => PossiblePromise<{ node, document, sources? }>" required}
-Returns the AST `node`, the source `document` or `null`, and the `sources` it read. Throw a clear message on invalid input.
+Returns the AST `node`, the source `document` when it has one, and the `sources` it read. Throw a clear message on invalid input.
 :::
 
 :::field{name="validate" type="(input: string, options?: { throwOnError?; root? }) => Promise<void>" required}

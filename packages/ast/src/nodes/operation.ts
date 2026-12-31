@@ -1,5 +1,5 @@
 import { nodeKinds } from './node-kinds.ts'
-import type { BaseNode } from './base.ts'
+import type { BaseNode, Loose } from './base.ts'
 import type { AuthRequirement, ExternalDocs, InputServer } from './input.ts'
 import type { ParameterNode } from './parameter.ts'
 import { createRequestBody, type RequestBodyNode } from './request-body.ts'
@@ -116,14 +116,14 @@ export function createOperation({
   requestBody,
   ...props
 }: Pick<OperationNode, 'operationId' | 'method' | 'path'> &
-  Partial<Omit<OperationNode, 'kind' | 'operationId' | 'method' | 'path' | 'requestBody'>> & {
+  Loose<Omit<OperationNode, 'kind' | 'operationId' | 'method' | 'path' | 'requestBody'>> & {
     requestBody?: Omit<RequestBodyNode, 'kind'> | undefined
   }): OperationNode {
   return {
-    tags: [],
-    parameters: [],
-    responses: [],
     ...props,
+    tags: props.tags ?? [],
+    parameters: props.parameters ?? [],
+    responses: props.responses ?? [],
     kind: nodeKinds.operation,
     protocol: 'http',
     requestBody: requestBody ? createRequestBody(requestBody) : undefined,

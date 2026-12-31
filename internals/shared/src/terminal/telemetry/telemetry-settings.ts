@@ -6,9 +6,9 @@ import { resolveKubbDir } from '../kubb-dir.ts'
 /** What `kubb telemetry` and the first-run notice store for this machine, in `~/.kubb/telemetry.json` (or `KUBB_HOME`). */
 export type TelemetrySettings = {
   /** `false` after `kubb telemetry disable`. Unset means enabled. */
-  enabled?: boolean | undefined
+  enabled?: boolean
   /** When the telemetry notice was printed on this machine, in milliseconds since the epoch. */
-  notifiedAt?: number | undefined
+  notifiedAt?: number
 }
 
 const FILE = 'telemetry.json'
@@ -17,7 +17,7 @@ const FILE = 'telemetry.json'
 export function readTelemetrySettings(): TelemetrySettings {
   try {
     const { enabled, notifiedAt } = JSON.parse(readFileSync(path.join(resolveKubbDir(), FILE), 'utf8')) as TelemetrySettings
-    return { enabled: typeof enabled === 'boolean' ? enabled : undefined, notifiedAt: typeof notifiedAt === 'number' ? notifiedAt : undefined }
+    return { ...(typeof enabled === 'boolean' && { enabled }), ...(typeof notifiedAt === 'number' && { notifiedAt }) }
   } catch {
     return {}
   }

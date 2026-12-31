@@ -10,7 +10,7 @@ import { generate, GenerationStore, listDisk, type SourceFiles } from './kept-ge
 import { memoryCache } from '../testing.ts'
 
 function sourceFiles(files: Record<string, string>): SourceFiles {
-  return { read: async (file) => files[file] ?? null, paths: new Set(Object.keys(files)) }
+  return { read: async (file) => files[file], paths: new Set(Object.keys(files)) }
 }
 
 async function addRun({ store, runId, files }: { store: GenerationStore; runId: string; files: Record<string, string> }) {
@@ -59,6 +59,22 @@ describe('GenerationStore', () => {
 
     expect(await store.get('run-1')).toBeUndefined()
     await expect(store.readInput('run-1')).resolves.toBeUndefined()
+  })
+
+  it('drops an entry whose output set the index does not hold, and removes its files', async () => {
+    const storage = memoryCache()
+    const older = new GenerationStore({ storage, maxCount: 4, maxMb: 10 })
+    await addRun({ store: older, runId: 'cut-1', files: { 'a.ts': 'one' } })
+    await addRun({ store: older, runId: 'run-1', files: { 'b.ts': 'two' } })
+    const stored: Array<Record<string, unknown>> = JSON.parse((await storage.readItem('studio/generations.json'))!)
+    await storage.writeItem('studio/generations.json', JSON.stringify(stored.map((entry) => (entry.runId === 'cut-1' ? { ...entry, output: null } : entry))))
+
+    const store = new GenerationStore({ storage, maxCount: 4, maxMb: 10 })
+
+    expect(await store.get('cut-1')).toBeUndefined()
+    expect((await store.get('run-1'))?.runId).toBe('run-1')
+    await addRun({ store, runId: 'run-2', files: { 'c.ts': 'three' } })
+    expect(storage.keys().some((key) => key.endsWith('a.ts'))).toBe(false)
   })
 
   it('removes the files of an entry an older runner indexed by jobId, and keeps the entries around a malformed one', async () => {

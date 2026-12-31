@@ -120,7 +120,7 @@ async function send({
 }): Promise<{ published: PublishedBuild; status: number; headers: Headers }> {
   const timeout = AbortSignal.timeout(UPLOAD_TIMEOUT_MS)
   // A redirect would forward the CI key and tarball to wherever it points.
-  const { ok, status, headers, _data } = await ofetch.raw<{ build?: PublishedBuild; message?: string | undefined; data?: { upgradeUrl?: string } }>(url.href, {
+  const { ok, status, headers, _data } = await ofetch.raw<{ build?: unknown; message?: unknown; data?: unknown }>(url.href, {
     method: 'POST',
     headers: { 'x-api-key': apiKey, prefer: 'respond-async' },
     body,
@@ -130,17 +130,20 @@ async function send({
   })
 
   if (!ok) {
-    const upgrade = _data?.data?.upgradeUrl ? ` Upgrade at ${_data.data.upgradeUrl}.` : ''
+    // The body crosses the network, so a field of another type counts as left out.
+    const message = typeof _data?.message === 'string' ? _data.message : ''
+    const upgradeUrl = isPlainObject(_data?.data) ? _data.data.upgradeUrl : undefined
+    const upgrade = typeof upgradeUrl === 'string' && upgradeUrl ? ` Upgrade at ${upgradeUrl}.` : ''
     throw new Diagnostics.Error({
       code: Diagnostics.code.inputRequestFailed,
       severity: 'error',
-      message: `Kubb Studio refused the build (status ${status})${_data?.message ? `: ${_data.message.replace(/[.!?]$/, '')}` : ''}.${upgrade}`,
-      help: helpFor({ status, message: _data?.message }),
+      message: `Kubb Studio refused the build (status ${status})${message ? `: ${message.replace(/[.!?]$/, '')}` : ''}.${upgrade}`,
+      help: helpFor({ status, message }),
     })
   }
 
-  const build: unknown = _data?.build
-  if (!isPublishedBuild(build)) {
+  const build = toPublishedBuild(_data?.build)
+  if (!build) {
     throw new Diagnostics.Error({
       code: Diagnostics.code.inputRequestFailed,
       severity: 'error',
@@ -156,7 +159,7 @@ async function send({
  * What to do about a refused build. Studio sends no error code, so a 400 or 409 gets version help only when its message
  * is about the version. Other ones, such as a CI runner of another project, already say what to do.
  */
-function helpFor({ status, message = '' }: { status: number; message?: string | undefined }): string | undefined {
+function helpFor({ status, message }: { status: number; message: string }): string | undefined {
   if (status === 401 || status === 403) return 'Check KUBB_TOKEN and the project it builds.'
   if (status !== 400 && status !== 409) return 'Check your plan, then try again.'
 
@@ -167,23 +170,36 @@ function isStringArray(value: unknown): value is Array<string> {
   return Array.isArray(value) && value.every((item) => typeof item === 'string')
 }
 
-function isOptionalChanges(value: unknown): boolean {
-  if (value === undefined) return true
-
-  return (
-    isPlainObject(value) &&
-    (value.base === null || isPlainObject(value.base)) &&
-    isStringArray(value.added) &&
-    isStringArray(value.modified) &&
-    isStringArray(value.deleted)
-  )
+/** A copy of a JSON object without the members that hold `null`, which Studio may send for an optional field it has no value for. */
+function withoutNulls(value: Record<string, unknown>, keys: ReadonlyArray<string>): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(value).filter(([key, entry]) => !(keys.includes(key) && entry === null)))
 }
 
-// Checks the fields `kubb studio build` prints, so a malformed answer fails here and not while printing.
-function isPublishedBuild(value: unknown): value is PublishedBuild {
-  if (!isPlainObject(value) || !isPlainObject(value.runner)) return false
-  if (!isStringArray([value.id, value.url, value.buildIdUrl, value.expiresAt, value.runner.id])) return false
-  if (value.webUrl !== undefined && typeof value.webUrl !== 'string') return false
+const OPTIONAL_BUILD_KEYS = ['webUrl', 'number', 'kept', 'changes', 'branchChanges']
+const OPTIONAL_BASE_KEYS = ['commit', 'number']
 
-  return isOptionalChanges(value.changes) && isOptionalChanges(value.branchChanges)
+/** The comparison as Studio sent it, with the empty optional members of its `base` left out. `undefined` when it is malformed. */
+function toChanges(value: unknown): Record<string, unknown> | undefined {
+  if (!isPlainObject(value) || !isStringArray(value.added) || !isStringArray(value.modified) || !isStringArray(value.deleted)) return undefined
+  // `base` is `null` when there is no build to compare with, so that `null` is kept.
+  if (value.base === null) return value
+
+  return isPlainObject(value.base) ? { ...value, base: withoutNulls(value.base, OPTIONAL_BASE_KEYS) } : undefined
+}
+
+/**
+ * The build in Studio's answer, or `undefined` when it lacks a field `kubb studio build` prints, so a malformed answer
+ * fails here and not while printing. An optional field Studio sent as `null` is left out.
+ */
+function toPublishedBuild(value: unknown): PublishedBuild | undefined {
+  if (!isPlainObject(value) || !isPlainObject(value.runner)) return undefined
+  if (!isStringArray([value.id, value.url, value.buildIdUrl, value.expiresAt, value.runner.id])) return undefined
+  const { changes: sentChanges, branchChanges: sentBranchChanges, ...build } = withoutNulls(value, OPTIONAL_BUILD_KEYS)
+  if (build.webUrl !== undefined && typeof build.webUrl !== 'string') return undefined
+  const changes = sentChanges === undefined ? undefined : toChanges(sentChanges)
+  const branchChanges = sentBranchChanges === undefined ? undefined : toChanges(sentBranchChanges)
+  if ((sentChanges !== undefined && !changes) || (sentBranchChanges !== undefined && !branchChanges)) return undefined
+
+  // The fields checked above are the ones printed. The rest are passed on as Studio sent them.
+  return { ...build, ...(changes && { changes }), ...(branchChanges && { branchChanges }) } as unknown as PublishedBuild
 }

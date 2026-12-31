@@ -57,8 +57,9 @@ import {
 } from '../protocol.ts'
 import { type RunnerConnection, RunnerEvents, type StudioEventPayloads } from '../runner/runner-events.ts'
 import { runTool } from '../runner/run-tool.ts'
-import { isStudioConfigPatch } from '../config/resolve-config.ts'
+import { isStudioConfigPatch, withoutAbsentConfigFields } from '../config/resolve-config.ts'
 import { createWebSocketRpc, type OpenRpc, type Session } from '../runner/rpc.ts'
+import { withoutAbsentFields } from '../runner/absent-fields.ts'
 import { defaultStudioUrl, secureUrl } from '@internals/shared'
 
 const HEARTBEAT_INTERVAL_MS = 30_000
@@ -161,8 +162,15 @@ function runIdOf(input: { run?: { id?: unknown } | null } | null | undefined): s
   return typeof id === 'string' && id ? id : undefined
 }
 
-function fileRequestProblem(input: ReadFilesInput | null | undefined): RunnerMessage | undefined {
-  if (!Array.isArray(input?.paths)) return RunnerMessage.FILE_REQUEST_INVALID
+/** What the peer said about itself, without the optional fields it left empty. `undefined` when it names no runner or Studio version. */
+function connectInfoOf(sent: RunnerConnectInfo | null | undefined): RunnerConnectInfo | undefined {
+  const info = withoutAbsentFields(sent)
+  if (typeof info?.runner?.slug !== 'string' || typeof info.studioVersion !== 'string') return undefined
+  return info
+}
+
+function fileRequestProblem(input: ReadFilesInput): RunnerMessage | undefined {
+  if (!Array.isArray(input.paths)) return RunnerMessage.FILE_REQUEST_INVALID
   if (input.paths.length > MAX_FILES_PER_REQUEST) return RunnerMessage.TOO_MANY_FILES
   return isValidPage(input) ? undefined : RunnerMessage.INVALID_PAGE
 }
@@ -253,7 +261,15 @@ class Runner extends RpcTarget implements RunnerApi {
     })
   }
 
-  async #connect(info: RunnerConnectInfo): Promise<ConnectMessagePayload> {
+  async #connect(sent: RunnerConnectInfo): Promise<ConnectMessagePayload> {
+    const info = connectInfoOf(sent)
+    if (!info) {
+      throw new Diagnostics.Error({
+        code: Diagnostics.code.studioProtocol,
+        severity: 'error',
+        message: 'The connect() call must name the runner and the Studio version',
+      })
+    }
     this.#session.info = info
     const { configPath, root, version, loadConfigs, configFile } = this.#options
     const source = read(configFile)
@@ -283,7 +299,7 @@ class Runner extends RpcTarget implements RunnerApi {
     return {
       versions: { kubb: kubbVersion, runner: version },
       root,
-      config: { path: configPath, file, extensions: [...extensions.values()], configs: entries },
+      config: { path: configPath, ...(file && { file }), extensions: [...extensions.values()], configs: entries },
       permissions: this.#permissions,
       ...(signature && { signature }),
     }
@@ -298,7 +314,8 @@ class Runner extends RpcTarget implements RunnerApi {
     return { run: { id: runId }, files: output.paths, hashes: output.hashes }
   }
 
-  startGeneration(input: GenerateInput): GenerationRun {
+  startGeneration(sent: GenerateInput): GenerationRun {
+    const input = withoutAbsentFields(sent)
     return this.#track({ input, canceled: 'Generation canceled', work: (run) => this.#runGeneration({ ...input, run: { id: run.id } }, run) })
   }
 
@@ -308,7 +325,7 @@ class Runner extends RpcTarget implements RunnerApi {
     canceled,
     work,
   }: {
-    input: { run?: { id?: unknown } | null }
+    input: { run?: { id?: unknown } | null } | null | undefined
     canceled: string
     work: (run: Run) => Promise<TResult>
   }): GenerationRunTarget<TResult> {
@@ -335,7 +352,8 @@ class Runner extends RpcTarget implements RunnerApi {
     if (this.#session.closed) throw new Diagnostics.Error({ code: Diagnostics.code.internalError, severity: 'error', message: 'Connection is closed' })
     // The run id becomes a key for the kept output, so a malformed one is refused before any work.
     if (!input.run.id) return this.#refuse({ message: RunnerMessage.RUN_REQUIRED })
-    if (input.config !== undefined && !isStudioConfigPatch(input.config)) return this.#refuse({ message: RunnerMessage.CONFIG_PATCH_INVALID })
+    const config = withoutAbsentConfigFields(input.config)
+    if (config !== undefined && !isStudioConfigPatch(config)) return this.#refuse({ message: RunnerMessage.CONFIG_PATCH_INVALID })
     if (this.#session.active) return this.#refuse({ message: RunnerMessage.GENERATION_IN_PROGRESS })
     if (this.#session.install) return this.#refuse({ message: RunnerMessage.INSTALL_IN_PROGRESS })
     if (this.#session.saving) return this.#refuse({ message: RunnerMessage.SAVE_IN_PROGRESS })
@@ -345,8 +363,9 @@ class Runner extends RpcTarget implements RunnerApi {
       permissions: this.#permissions,
       generations: this.#generations,
     }
+    const { config: _sent, ...request } = input
     return runGeneration({
-      input,
+      input: { ...request, ...(config && { config }) },
       mode,
       run,
       context: {
@@ -360,7 +379,8 @@ class Runner extends RpcTarget implements RunnerApi {
     })
   }
 
-  build(input: BuildInput): BuildRun {
+  build(sent: BuildInput): BuildRun {
+    const input = withoutAbsentFields(sent)
     return this.#track({ input, canceled: 'Build canceled', work: (run) => this.#runBuild({ ...input, run: { id: run.id } }, run) })
   }
 
@@ -381,7 +401,8 @@ class Runner extends RpcTarget implements RunnerApi {
     })
   }
 
-  async saveConfig(input: SaveConfigInput): Promise<SaveResult> {
+  async saveConfig(sent: SaveConfigInput): Promise<SaveResult> {
+    const input = withoutAbsentFields(sent)
     this.#assertConnected()
     const { root, configFile, configPath } = this.#options
     return saveConfig({
@@ -403,17 +424,17 @@ class Runner extends RpcTarget implements RunnerApi {
 
   async installExtension(input: InstallExtensionInput): Promise<InstallExtensionResult> {
     this.#assertConnected()
-    return installExtension(input, this.#extensionContext())
+    return installExtension(withoutAbsentFields(input), this.#extensionContext())
   }
 
   async updateExtensions(input: UpdateExtensionsInput): Promise<UpdateExtensionsResult> {
     this.#assertConnected()
-    return updateExtensions(input, this.#extensionContext())
+    return updateExtensions(withoutAbsentFields(input), this.#extensionContext())
   }
 
   async removeExtension(input: RemoveExtensionInput): Promise<RemoveExtensionResult> {
     this.#assertConnected()
-    return removeExtension(input, this.#extensionContext())
+    return removeExtension(withoutAbsentFields(input), this.#extensionContext())
   }
 
   #extensionContext(): ExtensionCommandContext {
@@ -490,7 +511,8 @@ class Runner extends RpcTarget implements RunnerApi {
   /**
    * Returns the requested files of a kept run, one page of lines at a time. Refused without `allowRead`.
    */
-  async readFiles(input: ReadFilesInput): Promise<ReadFilesResult> {
+  async readFiles(sent: ReadFilesInput): Promise<ReadFilesResult> {
+    const input = withoutAbsentFields(sent)
     this.#assertConnected()
     if (!this.#permissions.allowRead) return this.#refuse({ message: RunnerMessage.READ_NOT_ALLOWED, permission: RunnerPermission.READ })
     const runId = runIdOf(input)

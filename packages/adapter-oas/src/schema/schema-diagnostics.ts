@@ -139,7 +139,7 @@ function reportDuplicateDiscriminators(node: ast.UnionSchemaNode, propertyName: 
 
 // A member is a `$ref`, or an intersection of the `$ref` and its narrowed discriminant.
 function memberName(member: ast.SchemaNode): string | undefined {
-  if (member.type === 'ref') return member.name ?? undefined
+  if (member.type === 'ref') return member.name
   if (member.type === 'intersection') return member.members?.map(memberName).find(Boolean)
   return undefined
 }

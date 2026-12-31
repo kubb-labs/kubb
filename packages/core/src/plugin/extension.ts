@@ -57,12 +57,12 @@ export type ExtensionMeta<TName extends string = string> = {
 /**
  * An extension's identity. Kubb reads `meta.name`, which `defineExtension` copies to `name`.
  */
-export type ExtensionNamed = { name?: string; meta: ExtensionMeta }
+export type ExtensionNamed = { name?: string | undefined; meta: ExtensionMeta }
 
 /**
  * Returns the `meta` of an extension. Throws `KUBB_INVALID_PLUGIN_OPTIONS` when it has no `meta.name`.
  */
-export function resolveMeta(extension: { meta?: ExtensionMeta }): ExtensionMeta {
+export function resolveMeta(extension: { meta?: ExtensionMeta | undefined }): ExtensionMeta {
   if (extension.meta?.name) return extension.meta
 
   const keys = Object.keys(extension)
@@ -282,6 +282,6 @@ export function defineExtension(definition: { kind: 'plugin' } & PluginDefinitio
   return createExtensionFactory({
     kind: 'plugin',
     meta,
-    build: (options: object): Plugin => ({ name: meta.name, meta, options, dependencies, ...(setup && { setup }), renderer, ...legacy }),
+    build: (options: object): Plugin => ({ name: meta.name, meta, options, dependencies, setup, renderer, ...legacy }),
   })
 }

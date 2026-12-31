@@ -48,7 +48,7 @@ export type DiagnosticLocation =
       /**
        * The original reference when the diagnostic stems from an unresolved one.
        */
-      ref?: string
+      ref?: string | undefined
     }
   | {
       kind: 'operation' | 'document'
@@ -82,7 +82,7 @@ export type ProblemDiagnostic = {
   /**
    * @default 'problem'
    */
-  kind?: 'problem'
+  kind?: 'problem' | undefined
   /**
    * Stable identifier for the problem, from the {@link diagnosticCode} catalog.
    */

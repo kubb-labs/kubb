@@ -100,8 +100,10 @@ function readConfigView({ source, parsed, config }: { source: string; parsed: Pa
   const [adapter] = findCalls(parsed.program, config, extensionKinds.adapter).map(toPluginView)
   const output = getOutput(config)
 
+  const name = getConfigName(config)
+
   return {
-    name: getConfigName(config),
+    ...(name !== undefined && { name }),
     plugins: readPlugins({ source, parsed, config }),
     ...(adapter && { adapter }),
     ...(!('reason' in output) && { output: pickOutput(readObjectOptions(output.object)) }),

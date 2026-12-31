@@ -83,11 +83,11 @@ export type BuildOptions = Pick<StudioOptions, 'configPath' | 'studioUrl' | 'log
 export type StudioValues = {
   config?: string | undefined
   url?: string | undefined
-  open?: boolean
+  open?: boolean | undefined
   /** `kubb studio start --attach`: stay in this terminal instead of starting the background worker. */
-  attach?: boolean
+  attach?: boolean | undefined
   /** `kubb studio run --detach`: start the background worker instead of staying in this terminal. */
-  detach?: boolean
+  detach?: boolean | undefined
   logLevel?: CLIOptions['logLevel'] | undefined
 } & Partial<Record<keyof typeof studioPermissionArgs, boolean>>
 
@@ -103,7 +103,7 @@ export type LoginOptions = {
    * same Studio, its saved project permissions carry forward instead of being asked again.
    * Left out for an explicitly requested `kubb studio pair`, which always starts clean.
    */
-  previousCredentials?: Credentials | null
+  previousCredentials?: Credentials | undefined
 }
 
 /**
@@ -300,7 +300,7 @@ export type PreparedConnection = {
 export async function prepareConnection(options: StudioOptions, signal?: AbortSignal): Promise<PreparedConnection> {
   const { configPath } = await loadProjectConfigs(options)
   const pairingCode = takePairingCode()
-  const stored = pairingCode ? null : await readCredentials()
+  const stored = pairingCode ? undefined : await readCredentials()
   const credentials = await (async () => {
     // A pairing code is a fresh request to pair, so it wins over a stored pairing.
     if (pairingCode) return redeemPairing(options, { pairingCode, signal })
@@ -339,10 +339,10 @@ async function follow({ runner, onEvent }: { runner: RunnerConnection; onEvent: 
 export async function connect(
   options: StudioOptions,
   context: {
-    prepared?: PreparedConnection
+    prepared?: PreparedConnection | undefined
     signal?: AbortSignal | undefined
-    onState?: (state: WorkerState) => void | Promise<void>
-    onCredentials?: (credentials: Credentials) => void
+    onState?: ((state: WorkerState) => void | Promise<void>) | undefined
+    onCredentials?: ((credentials: Credentials) => void) | undefined
   } = {},
 ): Promise<void> {
   const shutdown = new AbortController()

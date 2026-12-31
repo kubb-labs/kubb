@@ -74,4 +74,11 @@ describe('selectConfig', () => {
     expect(selectConfig({ configs: [pets, stores, importOnly], fileName: '/app/other.openapi.yaml', cwd: '/app' })).toBe(importOnly)
     expect(selectConfig({ configs: [], fileName: '/app/specs/pet.openapi.yaml', cwd: '/app' })).toBeUndefined()
   })
+
+  test('counts an empty input as no input', () => {
+    const pets = { input: './specs/pet.openapi.yaml', output: { path: './gen' } }
+    const empty = { input: '', output: { path: './gen' } }
+
+    expect(selectConfig({ configs: [pets, empty], fileName: '/app/other.openapi.yaml', cwd: '/app' })).toBe(empty)
+  })
 })

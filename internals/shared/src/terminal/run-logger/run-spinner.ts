@@ -4,7 +4,7 @@ import type { LoggerContext } from './context.ts'
 /** The step whose end is not known when it starts: the spec parse, the node walk, a phase, or a Studio session waiting for runs. */
 export class Spinner {
   readonly #ctx: LoggerContext
-  #spinner: WriterSpinner | null = null
+  #spinner: WriterSpinner | undefined
 
   constructor(ctx: LoggerContext) {
     this.#ctx = ctx
@@ -12,7 +12,7 @@ export class Spinner {
 
   /** Whether a spinner is drawing right now. */
   get active(): boolean {
-    return this.#spinner !== null
+    return this.#spinner !== undefined
   }
 
   start(message: string): void {
@@ -30,7 +30,7 @@ export class Spinner {
     if (!active) {
       return
     }
-    this.#spinner = null
+    this.#spinner = undefined
 
     if (message === undefined) {
       active.clear()

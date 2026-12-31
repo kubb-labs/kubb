@@ -11,7 +11,7 @@ async function build({ schemas = [], operations = [] }: { schemas?: Array<Schema
     root: '.',
     input: './petStore.yaml',
     output: { path: './gen', write: false },
-    adapter: createMockedAdapter({ parse: async () => ({ node: ast.factory.createInput({ schemas, operations }), document: null }) }),
+    adapter: createMockedAdapter({ parse: async () => ({ node: ast.factory.createInput({ schemas, operations }) }) }),
     plugins,
   }
   await createKubb(config).generate()
@@ -165,7 +165,7 @@ describe('files that import a schema an override changes', () => {
     })()
   }
 
-  const outputOf = (options: unknown) => (options as { output: { path: string } } | null)?.output.path
+  const outputOf = (options: unknown) => (options as { output: { path: string } } | undefined)?.output.path
 
   // The path each schema and operation imports its referenced schema from.
   async function importPaths(options: Record<string, unknown>) {
@@ -270,7 +270,7 @@ describe('files that import a schema an override changes', () => {
     expect(seen).toEqual({ own: ['moved', 'status.ts'], Order: ['moved', 'moved'], Status: ['types', 'types'], Old: [undefined, undefined] })
   })
 
-  it('returns null for the options of a schema the document does not have', async () => {
+  it('returns undefined for the options of a schema the document does not have', async () => {
     const seen: Array<unknown> = []
     await build(
       document,
@@ -280,6 +280,6 @@ describe('files that import a schema an override changes', () => {
       ),
     )
 
-    expect(seen).toEqual([null, null, 'reader'])
+    expect(seen).toEqual([undefined, undefined, 'reader'])
   })
 })

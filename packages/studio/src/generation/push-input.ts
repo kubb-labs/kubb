@@ -18,6 +18,8 @@ export type PushedRun = {
   runner?: { id: string; slug?: string; type?: string }
 }
 
+const isString = (value: unknown): value is string => typeof value === 'string'
+
 export type PushInputOptions = {
   /**
    * Base URL of the Studio instance.
@@ -44,8 +46,20 @@ export type PushInputOptions = {
   signal?: AbortSignal | undefined
 }
 
-function isPushedRun(value: unknown): value is PushedRun {
-  return isPlainObject(value) && typeof value.id === 'string' && typeof value.status === 'string'
+/** The run in Studio's answer, without the optional fields it left empty or sent as something else. `undefined` when it names no run. */
+function toPushedRun(value: unknown): PushedRun | undefined {
+  if (!isPlainObject(value) || !isString(value.id) || !isString(value.status)) return undefined
+  const { id, status, queuePosition, runner } = value
+
+  return {
+    id,
+    status,
+    ...(typeof queuePosition === 'number' && { queuePosition }),
+    ...(isPlainObject(runner) &&
+      isString(runner.id) && {
+        runner: { id: runner.id, ...(isString(runner.slug) && { slug: runner.slug }), ...(isString(runner.type) && { type: runner.type }) },
+      }),
+  }
 }
 
 /**
@@ -86,13 +100,13 @@ async function sendPush({
 }: {
   url: URL
   apiKey: string
-  body: { input: string; entry?: string | number | undefined }
+  body: { input: string; entry?: string | number }
   signal?: AbortSignal | undefined
 }): Promise<{ run: PushedRun } | { retryAfterMs: number; refusal: Error }> {
   const timeout = AbortSignal.timeout(PUSH_TIMEOUT_MS)
   // A redirect would forward the API key and the spec to wherever it points.
   const { ok, status, headers, _data } = await ofetch
-    .raw<{ run?: unknown; message?: string | undefined; data?: { upgradeUrl?: string | undefined } }>(url.href, {
+    .raw<{ run?: unknown; message?: unknown; data?: unknown }>(url.href, {
       method: 'POST',
       headers: { 'x-api-key': apiKey },
       body,
@@ -118,7 +132,8 @@ async function sendPush({
       })
     })
   if (ok) {
-    if (isPushedRun(_data?.run)) return { run: _data.run }
+    const run = toPushedRun(_data?.run)
+    if (run) return { run }
     throw new Diagnostics.Error({
       code: Diagnostics.code.inputRequestFailed,
       severity: 'error',
@@ -127,7 +142,8 @@ async function sendPush({
     })
   }
 
-  const refusal = pushRefusal({ status, message: _data?.message, upgradeUrl: _data?.data?.upgradeUrl })
+  const upgradeUrl = isPlainObject(_data?.data) ? _data.data.upgradeUrl : undefined
+  const refusal = pushRefusal({ status, ...(isString(_data?.message) && { message: _data.message }), ...(isString(upgradeUrl) && { upgradeUrl }) })
   if (status !== 429) throw refusal
 
   return { retryAfterMs: retryDelay(headers), refusal }
@@ -141,7 +157,7 @@ function retryDelay(headers: Headers): number {
   return Math.max(ms, 1_000)
 }
 
-function pushRefusal({ status, message, upgradeUrl }: { status: number; message?: string | undefined; upgradeUrl?: string | undefined }): Error {
+function pushRefusal({ status, message, upgradeUrl }: { status: number; message?: string; upgradeUrl?: string }): Error {
   const reason = message ? `: ${message}` : ''
   const upgrade = upgradeUrl ? ` Upgrade at ${upgradeUrl}.` : ''
 

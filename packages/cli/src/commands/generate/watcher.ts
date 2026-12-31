@@ -38,13 +38,13 @@ export async function startWatcher(
   // would otherwise rebuild right after the initial run.
   const watcher = watch(path, { ignorePermissionErrors: true, ignored: WATCHER_IGNORED_PATHS, ignoreInitial: true })
 
-  let debounceTimer: ReturnType<typeof setTimeout> | null = null
+  let debounceTimer: ReturnType<typeof setTimeout> | undefined
 
   watcher.on('all', (type, file) => {
     log.info(formatChange({ target: relative(process.cwd(), file), removed: type === 'unlink' }))
     if (debounceTimer) clearTimeout(debounceTimer)
     debounceTimer = setTimeout(() => {
-      debounceTimer = null
+      debounceTimer = undefined
       void cb(path)
     }, WATCHER_DEBOUNCE_MS)
   })

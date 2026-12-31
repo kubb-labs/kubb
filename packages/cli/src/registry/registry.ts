@@ -71,7 +71,8 @@ export function searchWords(query: string): Array<string> {
  */
 export function summarize(description: string): string {
   const clean = stripVTControlCharacters(description).replace(/\p{Cc}/gu, ' ')
-  const sentence = clean.split(/\.\s/)[0]!.replace(/\.$/, '')
+  const [first = ''] = clean.split(/\.\s/)
+  const sentence = first.replace(/\.$/, '')
 
   return sentence.length > SUMMARY_MAX_LENGTH ? `${sentence.slice(0, SUMMARY_MAX_LENGTH - 1).trimEnd()}…` : sentence
 }

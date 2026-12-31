@@ -65,7 +65,7 @@ export function collectSchemaRefs(node: SchemaNode): ReadonlySet<string> {
  * // ['Category', 'Tag']
  * ```
  */
-export function collectImportedRefNames(node: SchemaNode, { checks = false }: { checks?: boolean } = {}): ReadonlyArray<string> {
+export function collectImportedRefNames(node: SchemaNode, { checks = false }: { checks?: boolean | undefined } = {}): ReadonlyArray<string> {
   return memo(checks ? importedCheckRefNames : importedRefNames, node, () => [
     ...new Set(collectRefEntries(node, { checks }).flatMap((entry) => (entry.hasPointer ? [entry.name] : []))),
   ])
@@ -83,7 +83,7 @@ export function collectImportedRefNames(node: SchemaNode, { checks = false }: { 
  *
  * @example Only generate schemas referenced by included operations
  * ```ts
- * const includedOps = operations.filter((op) => resolver.default.options(op, { options, include }) !== null)
+ * const includedOps = operations.filter((op) => resolver.default.options(op, { options, include }) !== undefined)
  * const allowed = collectUsedSchemaNames(includedOps, schemas)
  *
  * for (const schema of schemas) {

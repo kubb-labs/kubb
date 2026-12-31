@@ -101,7 +101,7 @@ function resolveSchemaNodes({
   aliases: Map<string, string>
   discriminatorChildMap: Map<string, Array<DiscriminatorTarget>>
 }): Array<ast.SchemaNode> {
-  const nodeByName = new Map(schemas.map((node) => [node.name!, node]))
+  const nodeByName = new Map(schemas.flatMap((node) => (node.name ? [[node.name, node] as const] : [])))
   const refTargetOf = (name: string) => {
     const ref = ast.schema.narrow(nodeByName.get(name), 'ref')?.ref
     return ref ? ast.ref.getName(ref) : undefined
@@ -123,7 +123,8 @@ function resolveSchemaNodes({
     const patches = discriminatorChildMap.get(name)
     // A discriminator child that is only an alias stays a ref, since the patch must not change the target.
     if (patches) return patches.reduce(patchDiscriminatorNode, node)
-    const target = nodeByName.get(aliases.get(name) ?? '')
+    const alias = aliases.get(name)
+    const target = alias === undefined ? undefined : nodeByName.get(alias)
 
     return target ? { ...target, name, pointer: node.pointer } : node
   })
@@ -215,7 +216,7 @@ export const adapterOas = defineExtension<AdapterOas>({
     integerType = DEFAULT_PARSER_OPTIONS.integerType,
     unknownType = DEFAULT_PARSER_OPTIONS.unknownType,
     enumSuffix = DEFAULT_PARSER_OPTIONS.enumSuffix,
-    emptySchemaType = unknownType || DEFAULT_PARSER_OPTIONS.emptySchemaType,
+    emptySchemaType = unknownType,
   }) {
     return {
       options: { validate, contentType, server, discriminator, enums, pathParamsCasing, dateType, integerType, unknownType, emptySchemaType, enumSuffix },

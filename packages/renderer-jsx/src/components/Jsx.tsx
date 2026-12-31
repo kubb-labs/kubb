@@ -1,7 +1,6 @@
-import type { Key, KubbReactElement } from '../kubb-react-element.ts'
+import type { KubbReactElement } from '../kubb-react-element.ts'
 
 export type JsxProps = {
-  key?: Key | undefined
   /**
    * Raw JSX string embedded verbatim in the generated code, including
    * fragments (`<>…</>`).

@@ -3,7 +3,7 @@ import { mkdir, readFile, rename, rm, stat, utimes, writeFile } from 'node:fs/pr
 import path from 'node:path'
 import process from 'node:process'
 import { setTimeout as sleep } from 'node:timers/promises'
-import { findConfigFile, getConfigFolder } from '@internals/shared'
+import { findConfigFile, getConfigFolder, isPlainObject } from '@internals/shared'
 import { resolveKubbDir } from '@internals/shared/cli'
 import type { RunnerPermission } from '../protocol.ts'
 
@@ -52,7 +52,7 @@ export type Credentials = {
   /** When `token` expires, as an ISO date. Absent for a token with no expiry, which is refreshed daily. */
   expiresAt?: string | undefined
   /** `code` when a one-time pairing code from an MCP client paired this machine, absent for a browser approval. */
-  pairedWith?: 'code'
+  pairedWith?: 'code' | undefined
   /**
    * The runner key as a PKCS #8 PEM string, absent for a runner paired without one. Kept in the
    * system keychain where there is one, and in the credential file otherwise.
@@ -68,39 +68,64 @@ export type Credentials = {
    * The {@link getProjectRoot} folder this credential belongs to, so `kubb studio list` can name it.
    * Absent in a credential saved before Kubb wrote it.
    */
-  project?: string
+  project?: string | undefined
   /**
    * Permissions the user has already granted, keyed by the absolute {@link getProjectRoot} path, so
    * the CLI asks once per project instead of on every run.
    */
-  projects?: Record<string, Partial<Record<RunnerPermission, boolean>>>
+  projects?: Record<string, Partial<Record<RunnerPermission, boolean>>> | undefined
+}
+
+const STRING_KEYS = ['studioUrl', 'token', 'issuedAt', 'expiresAt', 'privateKey', 'runnerId', 'runnerSlug', 'organizationSlug', 'project'] as const
+
+/** The members of a parsed credential file that hold the type {@link Credentials} gives them. Any other member is left out. */
+function toStoredCredentials(value: unknown): Partial<Credentials> {
+  if (!isPlainObject(value)) return {}
+  const strings = Object.fromEntries(STRING_KEYS.flatMap((key) => (typeof value[key] === 'string' ? [[key, value[key]]] : []))) as Partial<Credentials>
+
+  return {
+    ...strings,
+    ...(value.pairedWith === 'code' && { pairedWith: 'code' as const }),
+    ...(isPlainObject(value.projects) && { projects: toProjectPermissions(value.projects) }),
+  }
+}
+
+function toProjectPermissions(projects: Record<string, unknown>): NonNullable<Credentials['projects']> {
+  return Object.fromEntries(
+    Object.entries(projects).flatMap(([project, permissions]) =>
+      isPlainObject(permissions) ? [[project, Object.fromEntries(Object.entries(permissions).filter(([, granted]) => typeof granted === 'boolean'))]] : [],
+    ),
+  )
 }
 
 /**
- * Reads the credential file in `home` as it is, without the keychain. Null when it is missing or unreadable.
+ * Reads the credential file in `home` without the keychain, keeping the members that hold the right type. `undefined`
+ * when it is missing or unreadable.
  */
-export async function readCredentialFile(home = getProjectKubbHome()): Promise<Partial<Credentials> | null> {
+export async function readCredentialFile(home = getProjectKubbHome()): Promise<Partial<Credentials> | undefined> {
   try {
-    return JSON.parse(await readFile(path.join(home, CREDENTIALS_FILENAME), 'utf8')) as Partial<Credentials> | null
+    return toStoredCredentials(JSON.parse(await readFile(path.join(home, CREDENTIALS_FILENAME), 'utf8')))
   } catch {
-    return null
+    return undefined
   }
 }
 
 /**
- * Reads the stored credential, or null when this machine has not paired yet or the file is
+ * Reads the stored credential, or `undefined` when this machine has not paired yet or the file is
  * unreadable or corrupt. A bad file is treated as "not paired" so `kubb studio pair` can
  * overwrite it rather than the CLI dying on it.
  */
-export async function readCredentials(): Promise<Credentials | null> {
-  const stored = (await readCredentialFile()) as Credentials | null
+export async function readCredentials(): Promise<Credentials | undefined> {
+  const { token, runnerId, studioUrl, runnerSlug, ...rest } = (await readCredentialFile()) ?? {}
   // A credential saved before the runner rename has no `runnerId`, so the project pairs again.
-  if (typeof stored?.token !== 'string' || stored.token === '' || typeof stored.runnerId !== 'string') return null
+  if (!token || runnerId === undefined) return undefined
+  // A file without these two is still a pairing: an empty URL matches no Studio, so the project pairs again.
+  const stored: Credentials = { ...rest, token, runnerId, studioUrl: studioUrl ?? '', runnerSlug: runnerSlug ?? '' }
   if (stored.privateKey) return stored
 
   const privateKey = await keychainEntry()
     .then((entry) => entry?.getPassword())
-    .catch(() => null)
+    .catch(() => undefined)
 
   return privateKey ? { ...stored, privateKey } : stored
 }
@@ -130,7 +155,7 @@ async function storeKey(privateKey: string | undefined): Promise<boolean> {
   try {
     const entry = await keychainEntry()
     await entry?.setPassword(privateKey)
-    return entry !== null
+    return entry !== undefined
   } catch {
     return false
   }
@@ -143,13 +168,13 @@ function writeCredentialFile({ privateKey, ...credentials }: Credentials, inKeyc
 
 /**
  * The keychain item for this project: macOS Keychain, Windows Credential Manager, or Secret Service
- * on Linux. Null when the native binding is missing for this platform.
+ * on Linux. `undefined` when the native binding is missing for this platform.
  */
 async function keychainEntry() {
-  const keyring = await import('@napi-rs/keyring').catch(() => null)
+  const keyring = await import('@napi-rs/keyring').catch(() => undefined)
 
   // Without Secret Service, Linux would fall back to the kernel keyring, which a reboot empties.
-  return keyring ? new keyring.AsyncEntry('kubb-studio', getProjectKubbHome(), { linux: { store: 'secret-service' } }) : null
+  return keyring ? new keyring.AsyncEntry('kubb-studio', getProjectKubbHome(), { linux: { store: 'secret-service' } }) : undefined
 }
 
 const LOCK_STALE_MS = 10_000
@@ -197,7 +222,7 @@ async function tryLock(lock: string): Promise<boolean> {
  * cannot overwrite each other's change. Returning nothing leaves the file as it is. Resolves what
  * `update` returned.
  */
-export function updateCredentials<T extends Credentials | null | undefined>(update: (stored: Credentials | null) => T): Promise<T> {
+export function updateCredentials<T extends Credentials | undefined>(update: (stored: Credentials | undefined) => T): Promise<T> {
   return withLock(async (assertOwner) => {
     const next = update(await readCredentials())
     if (next) {

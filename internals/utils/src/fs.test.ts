@@ -20,7 +20,7 @@ describe('read / write', () => {
     const text = `export const hallo = 'world'`
     await writeFile(rwFilePath, `${text}\n`, { encoding: 'utf-8' })
 
-    expect(await write(rwFilePath, text)).toBeNull()
+    expect(await write(rwFilePath, text)).toBeUndefined()
     expect(await read(rwFilePath)).toBe(`${text}\n`)
   })
 
@@ -34,16 +34,25 @@ describe('read / write', () => {
     expect(await read(nested)).toBe('const a = 1\n')
   })
 
-  test('readIfExists returns the content, or null for a missing file or a directory', async () => {
+  test('readIfExists returns the content, or undefined for a missing file or a directory', async () => {
     await writeRaw(rwFilePath, 'const a = 1\n')
 
     expect(await readIfExists(rwFilePath)).toBe('const a = 1\n')
-    expect(await readIfExists(path.join(rwTestDir, 'missing', 'file.ts'))).toBeNull()
-    expect(await readIfExists(rwTestDir)).toBeNull()
+    expect(await readIfExists(path.join(rwTestDir, 'missing', 'file.ts'))).toBeUndefined()
+    expect(await readIfExists(rwTestDir)).toBeUndefined()
+  })
+
+  test('write compares against the given stored text instead of reading the file', async () => {
+    await writeRaw(rwFilePath, 'const a = 1\n')
+
+    // The caller says the file is gone, so the same content is written again.
+    expect(await write(rwFilePath, 'const a = 1', { stored: { text: undefined } })).toBe('const a = 1\n')
+    expect(await write(rwFilePath, 'const a = 2', { stored: { text: 'const a = 2\n' } })).toBeUndefined()
+    expect(await read(rwFilePath)).toBe('const a = 1\n')
   })
 
   it('write returns undefined for empty/whitespace data', async () => {
-    expect(await write(rwFilePath, '   ')).toBeNull()
+    expect(await write(rwFilePath, '   ')).toBeUndefined()
   })
 })
 
@@ -87,7 +96,7 @@ describe('emptyDir', () => {
 
     await emptyDir(path.join(directory, 'gen'))
 
-    expect(await readIfExists(path.join(directory, 'gen', 'a.ts'))).toBeNull()
+    expect(await readIfExists(path.join(directory, 'gen', 'a.ts'))).toBeUndefined()
     await vi.waitFor(async () => expect(await readdir(directory)).toStrictEqual([]))
   })
 

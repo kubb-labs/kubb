@@ -4,7 +4,6 @@ import { Fragment, isKubbElement, type JSX } from './jsx-runtime.ts'
 import type { KubbReactElement } from './kubb-react-element.ts'
 
 type HostTag = keyof JSX.IntrinsicElements
-type HostProps = Record<string, unknown>
 type HostElement = { [K in HostTag]: { type: K; props: JSX.IntrinsicElements[K] } }[HostTag]
 type OnText = (text: string) => void
 type OnHost = (host: HostElement) => void
@@ -14,7 +13,7 @@ function renderError({ message, help }: { message: string; help: string }): Erro
 }
 
 function unexpectedValue(value: unknown): never {
-  if (typeof (value as { then?: unknown }).then === 'function') {
+  if (typeof (value as { then?: unknown } | null | undefined)?.then === 'function') {
     throw renderError({
       message: '[jsx] A component returned a Promise. Kubb JSX does not support async components.',
       help: 'Load the data before rendering, and keep every component synchronous.',
@@ -47,8 +46,7 @@ function walkElement(element: unknown, onText: OnText, onHost: OnHost): void {
   }
 
   if (isKubbElement(element)) {
-    const { type } = element
-    const props = element.props as HostProps
+    const { type, props } = element
 
     if (type === Fragment) walkElement(props['children'], onText, onHost)
     else if (typeof type === 'function') walkElement((type as (p: unknown) => unknown)(props), onText, onHost)
@@ -153,7 +151,7 @@ function collectFileChildren(element: unknown): FileChildren {
         const { name, space, export: isExport, default: isDefault, children } = host.props
         sources.push(
           ast.factory.createSource({
-            name: name?.toString(),
+            name,
             // Left unset when not given, so `getSpace` infers the space from the nodes.
             ...(space ? { space } : {}),
             export: !!isExport,
@@ -166,7 +164,7 @@ function collectFileChildren(element: unknown): FileChildren {
 
       if (host.type === 'kubb-raw') {
         const { name, children } = host.props
-        sources.push(ast.factory.createSource({ name: name?.toString(), space: 'value', export: false, nodes: collectCodeNodes(children) }))
+        sources.push(ast.factory.createSource({ name, space: 'value', export: false, nodes: collectCodeNodes(children) }))
         return
       }
 

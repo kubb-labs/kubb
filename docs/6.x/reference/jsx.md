@@ -83,11 +83,11 @@ With `baseName` and `path`, `File` declares a generated file. Without them, it r
 | ---------- | --------------------------- | ---------------------------------------------------------------------------------------------- |
 | `baseName` | `` `${string}.${string}` `` | The file name, such as `petStore.ts`                                                           |
 | `path`     | `string`                    | The full output path                                                                           |
-| `meta?`    | `object \| null`            | Metadata for plugins to read                                                                   |
-| `banner?`  | `string \| null`            | Text before the source blocks                                                                  |
-| `footer?`  | `string \| null`            | Text after the source blocks                                                                   |
-| `copy?`    | `string \| null`            | The absolute path of a file to [copy](#inline-sources) into the output                         |
-| `inline?`  | `boolean \| null`           | Never writes the file, and [inlines](#inline-sources) its declarations where they are imported |
+| `meta?`    | `object`                    | Metadata for plugins to read                                                                   |
+| `banner?`  | `string`                    | Text before the source blocks                                                                  |
+| `footer?`  | `string`                    | Text after the source blocks                                                                   |
+| `copy?`    | `string`                    | The absolute path of a file to [copy](#inline-sources) into the output                         |
+| `inline?`  | `boolean`                   | Never writes the file, and [inlines](#inline-sources) its declarations where they are imported |
 
 #### `Code` {#code}
 
@@ -140,7 +140,7 @@ An import at the top of the enclosing `File`.
 | ------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
 | `names` | `Array<{ name: string; alias?: string; space?: 'type' \| 'value' }>` | The names to import. Without `space`, a value                                                                                        |
 | `path`  | `string`                                                             | The module to import from                                                                                                            |
-| `root?` | `string \| null`                                                     | The file the import is relative to. Without it, only paths from [`ctx.from`](/docs/6.x/reference/kit/templates#from) become relative |
+| `root?` | `string`                                                             | The file the import is relative to. Without it, only paths from [`ctx.from`](/docs/6.x/reference/kit/templates#from) become relative |
 
 - `name` is a name in the module, `'default'` for its default export, or `'*'` for the whole module.
 - `alias` is the local name. `'default'` and `'*'` need one, or Kubb leaves the import out.
@@ -191,20 +191,20 @@ Prints `node`, adds the printer's imports, and calls `children` with the code. I
 
 These emit TypeScript. Directly in a `File`, each is a source block named after `name`. All of them take:
 
-| Prop      | Type                                                | Description                                                                |
-| --------- | --------------------------------------------------- | -------------------------------------------------------------------------- |
-| `name`    | `string`                                            | The declared name                                                          |
-| `export?` | `boolean \| null`                                   | Adds `export`, and lists the declaration in barrels unless it is `default` |
-| `JSDoc?`  | `{ comments?: Array<string \| undefined> } \| null` | The JSDoc block                                                            |
+| Prop      | Type                                        | Description                                                                |
+| --------- | ------------------------------------------- | -------------------------------------------------------------------------- |
+| `name`    | `string`                                    | The declared name                                                          |
+| `export?` | `boolean`                                   | Adds `export`, and lists the declaration in barrels unless it is `default` |
+| `JSDoc?`  | `{ comments?: Array<string \| undefined> }` | The JSDoc block                                                            |
 
 #### `Const` {#const}
 
 A `const` declaration, with the children as the initializer.
 
-| Prop       | Type              | Description                           |
-| ---------- | ----------------- | ------------------------------------- |
-| `type?`    | `string \| null`  | The annotation after `const name:`    |
-| `asConst?` | `boolean \| null` | Adds `as const` after the initializer |
+| Prop       | Type      | Description                           |
+| ---------- | --------- | ------------------------------------- |
+| `type?`    | `string`  | The annotation after `const name:`    |
+| `asConst?` | `boolean` | Adds `as const` after the initializer |
 
 ```tsx
 <Const export name="petSchema" type="z.ZodType<Pet>">{`z.object({ id: z.number() })`}</Const>
@@ -215,13 +215,13 @@ A `const` declaration, with the children as the initializer.
 
 A function declaration, with the children as the body.
 
-| Prop          | Type                              | Description                                         |
-| ------------- | --------------------------------- | --------------------------------------------------- |
-| `default?`    | `boolean \| null`                 | Adds `default` after `export`                       |
-| `async?`      | `boolean \| null`                 | Adds `async` and wraps `returnType` in `Promise<…>` |
-| `params?`     | `string \| null`                  | The parameter list                                  |
-| `generics?`   | `string \| Array<string> \| null` | The type parameters. An array joins with commas     |
-| `returnType?` | `string \| null`                  | The return type after `:`                           |
+| Prop          | Type                      | Description                                         |
+| ------------- | ------------------------- | --------------------------------------------------- |
+| `default?`    | `boolean`                 | Adds `default` after `export`                       |
+| `async?`      | `boolean`                 | Adds `async` and wraps `returnType` in `Promise<…>` |
+| `params?`     | `string`                  | The parameter list                                  |
+| `generics?`   | `string \| Array<string>` | The type parameters. An array joins with commas     |
+| `returnType?` | `string`                  | The return type after `:`                           |
 
 ```tsx
 <Function export async name="getPet" generics={['TData = Pet']} params="petId: string" returnType="TData">
@@ -232,7 +232,7 @@ A function declaration, with the children as the body.
 
 #### `Function.Arrow` {#function-arrow}
 
-An arrow function in a `const`. It takes every `Function` prop, plus `singleLine?: boolean | null` for an expression body without braces. With `export` and `default`, it prints `export default <name>` on its own line.
+An arrow function in a `const`. It takes every `Function` prop, plus `singleLine?: boolean` for an expression body without braces. With `export` and `default`, it prints `export default <name>` on its own line.
 
 ```tsx
 <Function.Arrow export name="double" params="n: number" returnType="number" singleLine>{`n * 2`}</Function.Arrow>
@@ -268,7 +268,7 @@ Kubb does not print the sources of a `File` with `copy` or `inline`.
 
 ::field-group
 
-:::field{name="copy" type="string | null"}
+:::field{name="copy" type="string"}
 Copies the file at this absolute path into the output, between `banner` and `footer`. The sources only tell barrels what the file exports.
 
 In a `.ts`, `.tsx`, `.js`, or `.jsx` output file, Kubb also rewrites the imports:
@@ -279,7 +279,7 @@ In a `.ts`, `.tsx`, `.js`, or `.jsx` output file, Kubb also rewrites the imports
 Any other file keeps its content as written.
 :::
 
-:::field{name="inline" type="boolean | null"}
+:::field{name="inline" type="boolean"}
 Kubb never writes the file. A file that imports from it gets the `Const` or `Type`, and the imports its body needs.
 
 - A type used once, or a bare name, goes in place of the name.

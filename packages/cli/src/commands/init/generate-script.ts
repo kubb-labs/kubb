@@ -1,5 +1,5 @@
 import path from 'node:path'
-import { read, write } from '@internals/utils'
+import { isRecord, read, write } from '@internals/utils'
 
 /** Minimal shape of `package.json` fields read during detection. */
 type PackageJson = {
@@ -8,9 +8,15 @@ type PackageJson = {
   scripts?: Record<string, string>
 }
 
+// A `package.json` can hold any JSON, such as `null`, and `scripts` any value.
+function toPackageJson(value: unknown): PackageJson {
+  if (!isRecord(value)) return {}
+  return isRecord(value['scripts']) ? value : { ...value, scripts: {} }
+}
+
 async function readPackageJson(cwd: string): Promise<PackageJson> {
   try {
-    return JSON.parse(await read(path.join(cwd, 'package.json'))) as PackageJson
+    return toPackageJson(JSON.parse(await read(path.join(cwd, 'package.json'))))
   } catch {
     return {}
   }
@@ -20,7 +26,7 @@ async function readPackageJson(cwd: string): Promise<PackageJson> {
 export async function addGenerateScript(cwd: string): Promise<boolean> {
   const file = path.join(cwd, 'package.json')
   const source = await read(file)
-  const packageJson = JSON.parse(source) as PackageJson
+  const packageJson = toPackageJson(JSON.parse(source))
   if (packageJson.scripts?.generate !== undefined) return false
   const indent = source.match(/^[ \t]+/m)?.[0] ?? '  '
   const updated = { ...packageJson, scripts: { ...packageJson.scripts, generate: 'kubb generate' } }

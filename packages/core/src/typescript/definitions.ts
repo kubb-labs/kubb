@@ -177,7 +177,7 @@ export function localName(item: ModuleName): string {
 }
 
 export function withNames({ imp, names }: { imp: ImportNode; names: Array<ModuleName> }): ImportNode {
-  return ast.factory.createImport({ path: imp.path, ...(imp.root != null ? { root: imp.root } : {}), names })
+  return ast.factory.createImport({ path: imp.path, root: imp.root, names })
 }
 
 // Why a use of `name` cannot be inlined: it has no body, or more than one declaration.

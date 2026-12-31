@@ -41,10 +41,10 @@ export async function listStudioProjects(): Promise<Array<StudioProjectRow>> {
   const rows = await Promise.all(
     folders
       .filter((folder) => folder.isDirectory())
-      .map(async ({ name }): Promise<StudioProjectRow | null> => {
+      .map(async ({ name }): Promise<StudioProjectRow | undefined> => {
         const home = path.join(root, name)
         const stored = await readCredentialFile(home)
-        if (typeof stored?.token !== 'string' || !stored.token || typeof stored.runnerId !== 'string' || typeof stored.studioUrl !== 'string') return null
+        if (typeof stored?.token !== 'string' || !stored.token || typeof stored.runnerId !== 'string' || typeof stored.studioUrl !== 'string') return undefined
 
         // An older credential has no `project`, but its saved permissions are keyed by the project folder.
         const project = stored.project ?? Object.keys(stored.projects ?? {}).find((folder) => hash('sha256', folder) === name)
@@ -58,7 +58,7 @@ export async function listStudioProjects(): Promise<Array<StudioProjectRow>> {
       }),
   )
 
-  return rows.filter((row) => row !== null).toSorted((a, b) => (a.project ?? '').localeCompare(b.project ?? ''))
+  return rows.filter((row) => row !== undefined).toSorted((a, b) => (a.project ?? '').localeCompare(b.project ?? ''))
 }
 
 /** The table cells for each project, in the column order of {@link run}. */

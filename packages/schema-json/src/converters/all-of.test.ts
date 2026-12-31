@@ -18,9 +18,9 @@ function parse(schema: SchemaObject): ast.SchemaNode {
   return createSchemaParser({ refs: createRefs({ document, schemaPrefix: '#/components/schemas/' }), definitions: schemas }).parse({ schema })
 }
 
-function getUnion(node: ast.SchemaNode): ast.UnionSchemaNode | null {
+function getUnion(node: ast.SchemaNode): ast.UnionSchemaNode | undefined {
   const last = ast.schema.narrow(node, 'intersection')?.members?.at(-1)
-  return last ? ast.schema.narrow(last, 'union') : null
+  return last ? ast.schema.narrow(last, 'union') : undefined
 }
 
 describe('convertAllOf', () => {

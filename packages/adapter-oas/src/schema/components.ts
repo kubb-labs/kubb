@@ -62,26 +62,26 @@ export type GetSchemasResult = {
  * Extracts the inline schema from a media-type `content` map, with the media type it sits under.
  *
  * Prefers `preferredContentType` when given, otherwise uses the first key in the map.
- * Returns `null` when `content` is absent, the schema is missing, or the schema is a `$ref`.
+ * Returns `undefined` when `content` is absent, the schema is missing, or the schema is a `$ref`.
  *
  * @example
  * ```ts
  * extractSchemaFromContent(operation.content, 'application/json')
- * // { schema: SchemaObject, contentType: 'application/json' } | null
+ * // { schema: SchemaObject, contentType: 'application/json' } | undefined
  * ```
  */
 function extractSchemaFromContent(
   content: Record<string, unknown> | undefined,
   preferredContentType?: ContentType,
-): { schema: SchemaObject; contentType: string } | null {
-  if (!content) return null
+): { schema: SchemaObject; contentType: string } | undefined {
+  if (!content) return undefined
 
   const firstContentType = Object.keys(content)[0] ?? 'application/json'
   const targetContentType = preferredContentType ?? firstContentType
   const contentSchema = content[targetContentType] as { schema?: SchemaObject } | undefined
   const schema = contentSchema?.schema
 
-  if (!schema || isReference(schema)) return null
+  if (!schema || isReference(schema)) return undefined
   return { schema, contentType: targetContentType }
 }
 

@@ -24,8 +24,9 @@ export function typedKeys({ keys, propertyType }: { keys: Array<string>; propert
 /**
  * Follows one `$ref`, and returns any other value as is. It does not report a missing target, which is no error in a lookup.
  */
-export function lookUp(value: unknown, refs: Refs): SchemaObject | null | undefined {
-  return isReference(value) ? refs.resolve<SchemaObject>(value.$ref, { report: false }) : (value as SchemaObject | undefined)
+export function lookUp(value: unknown, refs: Refs): SchemaObject | undefined {
+  // The document is outside input, so a `null` entry or target counts as no schema.
+  return (isReference(value) ? refs.resolve<SchemaObject | null>(value.$ref, { report: false }) : (value as SchemaObject | null | undefined)) ?? undefined
 }
 
 /**
@@ -62,7 +63,7 @@ function pins(schema: SchemaObject): boolean {
 }
 
 /** Whether a property schema allows only literal values. The nullable form `anyOf: [{ enum }, { type: 'null' }]` does too. */
-function pinsLiterals(property: SchemaObject | null | undefined): boolean {
+function pinsLiterals(property: SchemaObject | undefined): boolean {
   if (!property) return false
   if (pins(property)) return true
   const members = ((property.anyOf ?? property.oneOf ?? []) as Array<SchemaObject>).filter((member) => member.type !== 'null')

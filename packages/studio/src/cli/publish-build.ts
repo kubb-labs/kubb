@@ -62,7 +62,7 @@ function localIdentity(root: string): CiContext {
  * The run's identity: `--id`, the detected CI, or this machine outside CI. `--id` keeps the detected commit and pull
  * request but drops the detected base, since runs on that branch may use a custom id too.
  */
-function resolveIdentity({ options, detected, root }: { options: BuildOptions; detected: CiContext | null; root: string }): CiContext {
+function resolveIdentity({ options, detected, root }: { options: BuildOptions; detected: CiContext | undefined; root: string }): CiContext {
   const ci: CiContext = options.id ? { ...detected, id: options.id, name: detected?.name ?? options.id, base: undefined } : (detected ?? localIdentity(root))
   // An explicit --base-id may not name a branch, so it labels the comparison itself.
   const base = options.baseId ? { branch: options.baseId, id: options.baseId } : ci.base
@@ -82,40 +82,43 @@ function versionPath({ name, version }: { name: string; version: string }): stri
 type BuildResult = {
   id: string
   /** Sequence number on the CI runner, when Studio sends one. */
-  number?: number | undefined
+  number?: number
   name: string | null
   version: string | null
   integrity: string | null
   /** Installs the latest release, or this version on a preview, or this build by id when it has no name. */
   url: string
   /** Installs this version of the package. Absent on a build without a name or a version. */
-  versionUrl?: string | undefined
+  versionUrl?: string
   buildIdUrl: string
   /** Studio page of the build, when Studio sends one. */
-  webUrl?: string | undefined
+  webUrl?: string
   expiresAt: string
   runnerUrl: string
   /** What changed since the previous build of this package on this runner. */
-  changes?: BuildChanges | undefined
+  changes?: BuildChanges
   /** What differs from the latest build of the base branch, named by `branch`. */
-  branchChanges?: (BranchBuildChanges & { branch: string }) | undefined
+  branchChanges?: BranchBuildChanges & { branch: string }
 }
 
 function toResult({ studioUrl, published, ci }: { studioUrl: string; published: PublishedBuild; ci: CiContext }): BuildResult {
+  const { name, version, number, webUrl, changes, branchChanges } = published
+
   return {
     id: published.id,
-    number: published.number,
-    name: published.name,
-    version: published.version,
-    integrity: published.integrity,
+    ...(number !== undefined && { number }),
+    // Always printed by `--json`, so a name Studio left out reads `null` like one it sent as `null`.
+    name: name ?? null,
+    version: version ?? null,
+    integrity: published.integrity ?? null,
     url: absoluteUrl(studioUrl, published.url),
-    versionUrl: published.name && published.version ? absoluteUrl(studioUrl, versionPath({ name: published.name, version: published.version })) : undefined,
+    ...(name && version && { versionUrl: absoluteUrl(studioUrl, versionPath({ name, version })) }),
     buildIdUrl: absoluteUrl(studioUrl, published.buildIdUrl),
-    webUrl: published.webUrl ? absoluteUrl(studioUrl, published.webUrl) : undefined,
+    ...(webUrl && { webUrl: absoluteUrl(studioUrl, webUrl) }),
     expiresAt: published.expiresAt,
     runnerUrl: absoluteUrl(studioUrl, `/runners/${published.runner.slug ?? published.runner.id}`),
-    changes: published.changes,
-    branchChanges: published.branchChanges && ci.base ? { ...published.branchChanges, branch: ci.base.branch } : undefined,
+    ...(changes && { changes }),
+    ...(branchChanges && ci.base && { branchChanges: { ...branchChanges, branch: ci.base.branch } }),
   }
 }
 

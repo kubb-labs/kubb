@@ -20,7 +20,7 @@ export function isNamedSchema({
   schema,
 }: {
   definitions: Record<string, unknown> | undefined
-  name: string | null | undefined
+  name: string | undefined
   schema: SchemaObject
 }): boolean {
   return !!name && definitions?.[name] === (schemaOrigins.get(schema) ?? schema)
@@ -45,6 +45,13 @@ export function isNullable(schema?: SchemaObject & { 'x-nullable'?: boolean }): 
   return typeAllowsNull
 }
 
+/**
+ * The `default` of a schema. A `null` default on a nullable schema is left out, since `nullable` already says the value can be `null`.
+ */
+export function getDefault({ schema, nullable }: { schema: SchemaObject; nullable: boolean | undefined }): unknown {
+  return schema.default === null && nullable ? undefined : schema.default
+}
+
 export function getExternalDocs(source: unknown): ast.ExternalDocs | undefined {
   const docs = pickStrings(source, ['url', 'description'])
   return docs?.url ? { url: docs.url, ...(docs.description !== undefined && { description: docs.description }) } : undefined
@@ -53,7 +60,7 @@ export function getExternalDocs(source: unknown): ast.ExternalDocs | undefined {
 /**
  * Returns the `x-*` keys of `source` as-is, or `undefined` when there are none.
  */
-export function pickExtensions(source: object | null | undefined): Record<string, unknown> | undefined {
+export function pickExtensions(source: object | undefined): Record<string, unknown> | undefined {
   if (!source) return undefined
   // Runs on every schema, and most have no `x-` key, so it reads the keys alone instead of a key-value pair per key.
   const keys = Object.keys(source).filter((key) => key.startsWith('x-'))

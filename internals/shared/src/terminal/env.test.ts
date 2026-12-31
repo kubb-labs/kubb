@@ -26,6 +26,8 @@ describe('canUseTTY', () => {
 
   it.each([
     { isTTY: false, columns: 80, ci: '', expected: false, label: 'no isTTY' },
+    // A pipe has no `isTTY` property at all, and the answer is still a boolean.
+    { isTTY: undefined, columns: 80, ci: '', expected: false, label: 'isTTY not set' },
     {
       isTTY: true,
       columns: 80,

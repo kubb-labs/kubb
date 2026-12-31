@@ -9,9 +9,9 @@ import { assertInputExists, loadSource, parseYaml, readSource, toParseError, url
 
 type Refusal = InstanceType<typeof Diagnostics.Error>['diagnostic']
 
-type LoadOptions = AdapterParseOptions & { sources?: Array<string> }
+type LoadOptions = AdapterParseOptions & { sources?: Array<string> | undefined }
 
-type BundlerOptions = LoadOptions & { path: string; root?: string | undefined; document?: object }
+type BundlerOptions = LoadOptions & { path: string; root?: string | undefined; document?: object | undefined }
 
 type FailedRef = { message: string; path: ReadonlyArray<string | number>; value: unknown; target: string | undefined }
 
@@ -80,12 +80,12 @@ class Bundler {
   readonly #sources: Array<string>
   readonly #root: string | undefined
   readonly #signal: LoadOptions['signal']
-  readonly #cache = memo.create<string, Promise<object | string>>()
+  readonly #cache = memo.create<string, Promise<unknown>>()
   // Why a file or URL was refused, by its key.
   readonly #refusals = new Map<string, Refusal>()
   // The input itself and its base for relative `$ref`s, since a `$ref` can point back at it.
   #baseUri: string
-  #document: object | string | undefined
+  #document: unknown
 
   constructor({ path, root, document, sources = [], signal }: BundlerOptions) {
     this.#path = path
@@ -107,6 +107,7 @@ class Bundler {
     this.#baseUri = getBaseUri(this.#path, root)
     this.#document = root
 
+    // A file can hold a scalar or nothing. api-ref-bundler reports a document that is not an object as a failed `$ref`.
     return bundle(this.#baseUri, (sourcePath) => this.#load(sourcePath), {
       hooks: {
         // api-ref-bundler drops the rejection's message, so a failed `$ref` is matched by the key of its target.
@@ -115,7 +116,7 @@ class Bundler {
     })
   }
 
-  async #load(sourcePath: string): Promise<object | string> {
+  async #load(sourcePath: string): Promise<unknown> {
     const key = toKey(sourcePath)
     if (this.#document !== undefined && key === toKey(this.#baseUri)) return this.#document
 

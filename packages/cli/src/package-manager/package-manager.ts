@@ -1,5 +1,5 @@
 import process from 'node:process'
-import { type Agent, type AgentName, detect, resolveCommand } from 'package-manager-detector'
+import { type Agent, type AgentName, detect, type ResolvedCommand, resolveCommand } from 'package-manager-detector'
 import { x } from 'tinyexec'
 
 export type PackageManagerName = Extract<AgentName, 'npm' | 'pnpm' | 'yarn' | 'bun'>
@@ -18,15 +18,15 @@ export type InstallOptions = {
    * Where the packages are saved.
    * @default 'dev'
    */
-  mode?: InstallMode
+  mode?: InstallMode | undefined
   /** Receives each output line while the install runs. */
-  onLine?: (line: string) => void
+  onLine?: ((line: string) => void) | undefined
 }
 
 export type PackageManagerOptions = {
   name: PackageManagerName
   /** The agent to resolve commands for, such as `yarn@berry`. Defaults to `name`. */
-  agent?: Agent
+  agent?: Agent | undefined
   /** The folder the commands run in. Defaults to `process.cwd()`. */
   cwd?: string | undefined
 }
@@ -63,7 +63,7 @@ export class PackageManager {
 
   /** The command a person would type, such as `pnpm run generate`. */
   command(command: PackageManagerCommand, args: Array<string>): string {
-    const resolved = resolveCommand(this.agent, command, args)!
+    const resolved = this.#resolve(command, args)
     return [resolved.command, ...resolved.args].join(' ')
   }
 
@@ -75,7 +75,7 @@ export class PackageManager {
     await this.#run('add', this.#addArgs(options), options.onLine)
   }
 
-  uninstall({ packages, onLine }: { packages: Array<string>; onLine?: (line: string) => void }): Promise<void> {
+  uninstall({ packages, onLine }: { packages: Array<string>; onLine?: ((line: string) => void) | undefined }): Promise<void> {
     return this.#run('uninstall', packages, onLine)
   }
 
@@ -96,8 +96,15 @@ export class PackageManager {
     return [...(mode === 'dev' ? ['-D'] : this.#saveProd()), ...packages]
   }
 
+  // `resolveCommand` returns `null` for an agent that has no such command.
+  #resolve(command: PackageManagerCommand, args: Array<string>): ResolvedCommand {
+    const resolved = resolveCommand(this.agent, command, args)
+    if (!resolved) throw new Error(`${this.agent} has no \`${command}\` command`)
+    return resolved
+  }
+
   async #run(command: PackageManagerCommand, args: Array<string>, onLine?: (line: string) => void): Promise<void> {
-    const { command: bin, args: resolved } = resolveCommand(this.agent, command, args)!
+    const { command: bin, args: resolved } = this.#resolve(command, args)
     // No stdin, so a package manager that wants input fails instead of waiting. The timeout ends a stalled run.
     const result = x(bin, resolved, {
       nodeOptions: { cwd: this.cwd, stdio: ['ignore', 'pipe', 'pipe'] },
@@ -124,7 +131,7 @@ export class PackageManager {
 export async function createPackageManager({
   cwd = process.cwd(),
   searchParents = false,
-}: { cwd?: string | undefined; searchParents?: boolean } = {}): Promise<PackageManager> {
+}: { cwd?: string | undefined; searchParents?: boolean | undefined } = {}): Promise<PackageManager> {
   const found = await detect({ cwd, ...(!searchParents && { stopDir: cwd }), strategies: ['packageManager-field', 'lockfile'] })
   return found && found.name in initCommands
     ? new PackageManager({ name: found.name as PackageManagerName, agent: found.agent, cwd })

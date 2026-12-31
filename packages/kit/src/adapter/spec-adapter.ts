@@ -68,7 +68,7 @@ export type AdapterDefinition<T extends AdapterType = AdapterType> = {
    * Takes the user's options and returns the resolved options `parse` receives as `{ options }`, merged onto the user's
    * options. Without a return, `parse` receives the user's options.
    */
-  setup?: OptionsSetup<T['options'], T['resolvedOptions']>
+  setup?: OptionsSetup<T['options'], T['resolvedOptions']> | undefined
   /**
    * Tells whether this adapter can read the spec. When it returns `false`, the build stops with `KUBB_INVALID_DOCUMENT`.
    */
@@ -92,7 +92,7 @@ export type AdapterDefinition<T extends AdapterType = AdapterType> = {
   validate?(context: Pick<AdapterContext<T>, 'document' | 'options'> & Pick<AdapterValidateOptions, 'throwOnError'>): Promise<void>
 }
 
-type LoadOptions = AdapterParseOptions & { source: AdapterSource; sources?: Array<string> }
+type LoadOptions = AdapterParseOptions & { source: AdapterSource; sources?: Array<string> | undefined }
 
 type SpecAdapterOptions<T extends AdapterType> = {
   definition: AdapterDefinition<T>

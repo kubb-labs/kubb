@@ -33,7 +33,13 @@ export class CodeIndexer {
   }
 
   /** The {@link CodeIndex} of the build. The adapter's `locate` places the keys in `inputFile`, the spec file. */
-  build({ input, inputFile }: { input: InputNode | null; inputFile?: { adapter: Adapter | undefined; text: string; path: string } | undefined }): CodeIndex {
+  build({
+    input,
+    inputFile,
+  }: {
+    input: InputNode | undefined
+    inputFile?: { adapter: Adapter | undefined; text: string; path: string } | undefined
+  }): CodeIndex {
     const { operations, refs } = indexInput(input)
     const pointers = [...new Set([...this.#declarations.map((item) => item.pointer), ...operations.map((operation) => operation.pointer)])]
     const inputPositions = inputFile && locate({ ...inputFile, pointers, kindOf: createKindOf(operations) })
@@ -65,24 +71,24 @@ function createKindOf(operations: ReadonlyArray<InputOperation>): (pointer: stri
 }
 
 /** The operations of the input, and for each operation and named schema the schema pointers it references directly. */
-function indexInput(input: InputNode | null): { operations: Array<InputOperation>; refs: Record<string, Array<string>> } {
+function indexInput(input: InputNode | undefined): { operations: Array<InputOperation>; refs: Record<string, Array<string>> } {
   if (!input) return { operations: [], refs: {} }
   const located = input.operations.filter((operation): operation is OperationNode & { pointer: string } => Boolean(operation.pointer))
   const operations = located.map(({ pointer, operationId, method, path, tags }) => ({
     pointer,
-    operationId: operationId || undefined,
+    ...(operationId && { operationId }),
     method,
     path,
     ...(tags.length > 0 && { tags }),
   }))
-  const named = input.schemas.filter((schema) => schema.name && schema.pointer)
-  const pointerByName = new Map(named.map((schema) => [schema.name!, schema.pointer!]))
+  const named = input.schemas.filter((schema): schema is typeof schema & { name: string; pointer: string } => Boolean(schema.name && schema.pointer))
+  const pointerByName = new Map(named.map((schema) => [schema.name, schema.pointer]))
   const toPointers = (names: Iterable<string>) => [...names].flatMap((name) => pointerByName.get(name) ?? [])
 
   const refs: Record<string, Array<string>> = {}
   // Without the schema list the walk stops at the schemas an operation names itself.
   for (const operation of located) refs[operation.pointer] = toPointers(ast.graph.getUsedNames([operation], []))
-  for (const schema of named) refs[schema.pointer!] = toPointers(ast.graph.getRefNames(schema))
+  for (const schema of named) refs[schema.pointer] = toPointers(ast.graph.getRefNames(schema))
 
   return { operations, refs }
 }

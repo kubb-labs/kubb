@@ -1,6 +1,7 @@
 import { ast } from '@kubb/kit'
 import { enumDescriptionKeys, enumExtensionKeys } from '../schema/keywords.ts'
 import type { SchemaObject } from '../schema/schema-object.ts'
+import { getDefault } from '../schema/schema-checks.ts'
 import { createNode } from '../schema/create-node.ts'
 import type { ConvertContext } from '../schema/convert-context.ts'
 import { createNullNode, getNumericConstraints } from './scalar.ts'
@@ -138,7 +139,7 @@ export function convertEnum({ schema, name, nullable, type, parse }: ConvertCont
   }
 
   const enumNullable = nullable || nullInEnum || undefined
-  const defaultValue = schema.default === null && enumNullable ? undefined : schema.default
+  const defaultValue = getDefault({ schema, nullable: enumNullable })
   const context = { schema, name, nullable: enumNullable, defaultValue }
 
   const uniqueValues = [...new Set(values)]

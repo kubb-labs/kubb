@@ -41,7 +41,11 @@ export async function readInstalledPackages({ root, packages = [], resolveFrom =
       }
     }),
   ]
-  const packageJSON = (await readJSON(path.join(root, 'package.json')).catch(() => null)) as { dependencies?: unknown; devDependencies?: unknown } | null
+  // `null` when the file holds the JSON value `null`.
+  const packageJSON = (await readJSON(path.join(root, 'package.json')).catch(() => undefined)) as
+    | { dependencies?: unknown; devDependencies?: unknown }
+    | null
+    | undefined
   const dependencies = [packageJSON?.dependencies, packageJSON?.devDependencies].flatMap((record) =>
     typeof record === 'object' && record !== null ? Object.keys(record) : [],
   )

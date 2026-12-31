@@ -12,7 +12,8 @@ import type { Run } from '../run/create-run.ts'
  * Outcome of one spawned command.
  */
 export type CommandResult =
-  | { success: true; error: null }
+  // `error` is typed on both branches, so a caller reads `result.error?.message` without narrowing first.
+  | { success: true; error?: undefined }
   | {
       success: false
       error: Error
@@ -62,7 +63,7 @@ function trySpawn(spawn: () => Result): Result | Error {
 type WaitForCommandOptions = { proc: Result; run: Run | undefined; id: string; commandLine: string }
 
 async function waitForCommand({ proc, run, id, commandLine }: WaitForCommandOptions): Promise<CommandResult> {
-  let childError: Error | null = null
+  let childError: Error | undefined
   let killTimer: NodeJS.Timeout | undefined
   proc.process?.once('error', (error) => {
     childError = error
@@ -81,7 +82,7 @@ async function waitForCommand({ proc, run, id, commandLine }: WaitForCommandOpti
       })
     })
   }
-  const output = await Promise.resolve(proc).catch(() => null)
+  const output = await Promise.resolve(proc).catch(() => undefined)
   clearTimeout(killTimer)
   await relayed
 
@@ -90,8 +91,8 @@ async function waitForCommand({ proc, run, id, commandLine }: WaitForCommandOpti
   return toCommandResult({ output, commandLine })
 }
 
-function toCommandResult({ output, commandLine }: { output: Output | null; commandLine: string }): CommandResult {
-  if (output?.exitCode === 0) return { success: true, error: null }
+function toCommandResult({ output, commandLine }: { output: Output | undefined; commandLine: string }): CommandResult {
+  if (output?.exitCode === 0) return { success: true }
 
   const exitCode = output?.exitCode
   const reason = exitCode === undefined ? 'did not finish' : `exited with code ${exitCode}`

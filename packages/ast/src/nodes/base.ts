@@ -32,6 +32,11 @@ export type BaseNode = {
   pointer?: string | undefined
 }
 
+/**
+ * `Partial<T>` whose keys also take an explicit `undefined`, for factory inputs that callers build from optional values.
+ */
+export type Loose<T> = { [K in keyof T]?: T[K] | undefined }
+
 /** `Omit` applied to each member of a union, so the union survives. */
 export type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never
 

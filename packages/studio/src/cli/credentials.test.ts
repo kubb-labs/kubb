@@ -89,7 +89,7 @@ describe('clearCredentials', () => {
     await expect(readCredentials()).resolves.toMatchObject({ token: 'new-token' })
 
     await clearCredentials('new-token')
-    await expect(readCredentials()).resolves.toBeNull()
+    await expect(readCredentials()).resolves.toBeUndefined()
   })
 })
 
@@ -102,10 +102,22 @@ describe('readCredentials', () => {
     await expect(readCredentials()).resolves.toStrictEqual({ ...released, project: getProjectRoot() })
   })
 
+  it('leaves out a stored member that holds another type, such as null', async () => {
+    await writeCredentials({
+      ...released,
+      organizationSlug: null,
+      expiresAt: 42,
+      pairedWith: 'browser',
+      projects: { '/project': { allowRead: true, allowWrite: 'yes' } },
+    } as never)
+
+    await expect(readCredentials()).resolves.toStrictEqual({ ...released, project: getProjectRoot(), projects: { '/project': { allowRead: true } } })
+  })
+
   it('treats a credential without a runner ID as not paired', async () => {
     await writeCredentials({ studioUrl: 'https://kubb.studio', token: 'token', agentId: '1', agentSlug: 'brave-otter' } as never)
 
-    await expect(readCredentials()).resolves.toBeNull()
+    await expect(readCredentials()).resolves.toBeUndefined()
   })
 
   it('keeps the runner key in the keychain and out of the credential file, and forgets it on clear', async () => {

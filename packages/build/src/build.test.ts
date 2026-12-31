@@ -207,6 +207,27 @@ describe('createBuild', () => {
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
+  it('returns the build without the optional fields Studio sends as null', async () => {
+    const base = { id: 'build-0', version: '1.0.0', createdAt: '2026-01-01T00:00:00.000Z', commit: null, number: null }
+    const changes = { base, added: [], modified: ['src/gen/pet.ts'], deleted: [] }
+    const stored = { ...published, webUrl: null, number: null, kept: null, changes, branchChanges: null }
+    using _ = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ build: stored }, { status: 201 }))
+
+    const { commit: _commit, number: _number, ...sentBase } = base
+    await expect(createBuild({ ...options, studioUrl: 'https://studio.test', configs: [projectConfig()] }).publish()).resolves.toStrictEqual({
+      ...published,
+      changes: { ...changes, base: sentBase },
+    })
+  })
+
+  it('reports a refusal whose message is not text by its status', async () => {
+    using _ = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ message: { code: 'quota' }, data: null }, { status: 402 }))
+
+    await expect(createBuild({ ...options, studioUrl: 'https://studio.test', configs: [projectConfig()] }).publish()).rejects.toThrow(
+      'Kubb Studio refused the build (status 402).',
+    )
+  })
+
   it.each([
     ['no build', {}],
     ['a build without a url', { build: { ...published, url: undefined } }],

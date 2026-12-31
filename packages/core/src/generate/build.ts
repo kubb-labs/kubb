@@ -43,7 +43,7 @@ type PluginState = {
   /**
    * What a step of this plugin threw. A failed plugin skips its remaining steps.
    */
-  error: Error | null
+  error: Error | undefined
   /**
    * The node a template crashed on, so the diagnostic can name it.
    */
@@ -55,7 +55,7 @@ type CrashSite = { label: string; location?: DiagnosticLocation | undefined }
 export type BuildResult = {
   files: Array<GeneratedFile>
   diagnostics: Array<Diagnostic>
-  input: InputNode | null
+  input: InputNode | undefined
   document: unknown
   sources?: Array<string> | undefined
 }
@@ -73,7 +73,7 @@ export class Generation implements BuildState {
   readonly signal: AbortSignal
   readonly git: GitInputOptions | undefined
   readonly sharedSchemas: SharedSchemas | undefined
-  readonly adapter: Adapter | null
+  readonly adapter: Adapter | undefined
   readonly fileManager = new FileManager()
   readonly #store = new Map<string, unknown>()
   readonly memo: Memo = createMemo(this.#store)
@@ -88,18 +88,18 @@ export class Generation implements BuildState {
   readonly provided: BuildState['provided'] = new Map()
   readonly generatedPaths: BuildState['generatedPaths'] = new Set()
   readonly schemaPaths: BuildState['schemaPaths'] = new Map()
-  schemasByName?: BuildState['schemasByName']
+  schemasByName: BuildState['schemasByName']
   /**
    * What the adapter parsed: the `InputNode`, the source document it came from, and the files and URLs that parse
-   * read. `null` before the input is parsed.
+   * read. `undefined` before the input is parsed.
    */
-  input: { node: InputNode; document: unknown; sources: Array<string> | undefined } | null = null
+  input: { node: InputNode; document: unknown; sources: Array<string> | undefined } | undefined
   /**
    * Collected by the passes, and by `Diagnostics.report` from adapters and generators while `runPasses` runs.
    */
   readonly diagnostics: Array<Diagnostic> = []
-  // The input as the adapter reads it. `null` before `resolve`, and without an adapter.
-  #source: AdapterSource | null = null
+  // The input as the adapter reads it. `undefined` before `resolve`, and without an adapter.
+  #source: AdapterSource | undefined
   // The directories `output.clean` empties right before the write. Empty before `resolve`.
   #cleanPaths: Array<string> = []
   // One entry per plugin, with its template context, its time and the error that stopped it. Empty before `#start`.
@@ -121,7 +121,7 @@ export class Generation implements BuildState {
     this.signal = AbortSignal.any([signal, run?.signal].filter((item) => item !== undefined))
     this.git = git
     this.sharedSchemas = sharedSchemas
-    this.adapter = config.adapter ?? null
+    this.adapter = config.adapter
   }
 
   /**
@@ -135,11 +135,11 @@ export class Generation implements BuildState {
       const { diagnostics, files } = await this.runPasses()
       const { input } = this
 
-      return { diagnostics, files, input: input?.node ?? null, document: input?.document ?? null, sources: input?.sources }
+      return { diagnostics, files, input: input?.node, document: input?.document, sources: input?.sources }
     } catch (caughtError) {
       if (this.signal.aborted) throw caughtError
 
-      return { files: [], diagnostics: [Diagnostics.from(caughtError)], input: null, document: null }
+      return { files: [], diagnostics: [Diagnostics.from(caughtError)], input: undefined, document: undefined }
     } finally {
       this.dispose()
     }
@@ -237,9 +237,9 @@ export class Generation implements BuildState {
       this.signal.throwIfAborted()
       const ctx: KubbPluginSetupContext = {
         config: this.config,
-        document: this.input?.document ?? null,
+        document: this.input?.document,
         plugin: { name: plugin.name, meta: plugin.meta },
-        options: plugin.options ?? {},
+        options: plugin.options,
         requirePlugin: (name: string) => this.requirePlugin(name, plugin.name),
         memo: this.memo,
       }
@@ -291,7 +291,7 @@ export class Generation implements BuildState {
       plugin,
       context: createTemplateContext(this, plugin),
       elapsedMs: 0,
-      error: null,
+      error: undefined,
       crashSite: undefined,
     }))
 
@@ -481,8 +481,8 @@ export class Generation implements BuildState {
   dispose(): void {
     // The returned `files` array still references any FileNodes the caller needs to inspect.
     this.fileManager.dispose()
-    this.input = null
-    this.#source = null
+    this.input = undefined
+    this.#source = undefined
     this.#states = []
     this.#store.clear()
   }
@@ -522,7 +522,7 @@ function getCrashSite(node: SchemaNode | OperationNode): CrashSite {
  * between plugins, so one start time per plugin would count the other plugins too. A plugin that failed in an earlier
  * step is skipped. A step that throws sets `state.error`, and `state.crashSite` when it was visiting `node`.
  */
-async function runStep({ state, step, node }: { state: PluginState; step: () => unknown; node?: SchemaNode | OperationNode }): Promise<void> {
+async function runStep({ state, step, node }: { state: PluginState; step: () => unknown; node?: SchemaNode | OperationNode | undefined }): Promise<void> {
   if (state.error) return
   const start = performance.now()
   try {
@@ -573,8 +573,8 @@ export function createTemplateContext(build: Generation, plugin: NormalizedPlugi
         return build.input?.node.operations ?? []
       },
       get adapter(): Adapter {
-        // `null` only in the `finalize` of a config without an adapter, which types it so. The walk only runs with one.
-        return build.adapter!
+        // `undefined` only in the `finalize` of a config without an adapter, which types it so. The walk only runs with one.
+        return build.adapter as Adapter
       },
       warn(message, options) {
         report({ code: Diagnostics.code.pluginWarning, severity: 'warning', message, ...options })

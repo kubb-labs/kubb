@@ -96,7 +96,7 @@ export class Url {
    * @example
    * Url.toGroupedTemplateString('/user/{monetary-account-id}') // '`/user/${path["monetary-account-id"]}`'
    */
-  static toGroupedTemplateString(path: string, { prefix }: { prefix?: string | null } = {}): string {
+  static toGroupedTemplateString(path: string, { prefix }: { prefix?: string | undefined } = {}): string {
     const parts = path.split(/\{([^}]+)\}/)
     const result = parts.map((part, i) => (i % 2 === 0 ? part : `\${path${groupedAccessor(part)}}`)).join('')
 

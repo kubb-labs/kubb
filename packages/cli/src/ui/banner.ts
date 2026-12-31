@@ -5,7 +5,9 @@ import { styleText } from 'node:util'
  * 24-bit terminal and the nearest xterm-256 code for the rest. Fixed values rather than named
  * colors, so a terminal theme cannot repaint it.
  */
-const colors: Record<string, { rgb: [number, number, number]; code: number }> = {
+type Color = { rgb: [number, number, number]; code: number }
+
+const colors = {
   /** Outline and eyes. */
   k: { rgb: [8, 11, 23], code: 16 },
   /** Highlight on the hood and in the eyes. */
@@ -22,7 +24,7 @@ const colors: Record<string, { rgb: [number, number, number]; code: number }> = 
   P: { rgb: [255, 191, 127], code: 216 },
   /** Blush. */
   H: { rgb: [255, 128, 85], code: 209 },
-}
+} satisfies Record<string, Color>
 
 /**
  * Kubb's head as Kubb World draws it at kubb.dev/game, one letter per pixel and `.` for none. Two
@@ -46,7 +48,9 @@ function pixels(): Array<string> {
 
 /** The SGR color parameter for a pixel letter: `38` sets the foreground and `48` the background. */
 function sgr(layer: 38 | 48, pixel: string, trueColor: boolean): string {
-  const { rgb, code } = colors[pixel]!
+  const color: Color | undefined = (colors as Record<string, Color>)[pixel]
+  if (!color) throw new Error(`No color for pixel "${pixel}"`)
+  const { rgb, code } = color
 
   return trueColor ? `${layer};2;${rgb.join(';')}` : `${layer};5;${code}`
 }
@@ -84,7 +88,7 @@ function drawHead(): Array<string> {
 
 // The hoodie's fixed code, so the title is Kubb orange whatever the terminal theme does to `yellow`.
 function brand(value: string, bold = false): string {
-  return `\x1b[${bold ? '1;' : ''}38;5;${colors.O!.code}m${value}\x1b[0m`
+  return `\x1b[${bold ? '1;' : ''}38;5;${colors.O.code}m${value}\x1b[0m`
 }
 
 /**

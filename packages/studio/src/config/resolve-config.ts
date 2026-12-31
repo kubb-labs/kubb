@@ -6,6 +6,7 @@ import { type Adapter, type Config, Diagnostics, type ExtensionKind, type Plugin
 import { isAllowedPlugin, isOptionValue, isOutputKey, isOutputValue, isPlainObject, isSafeKey, toExportName, toPluginName } from '@internals/shared'
 import { getErrorMessage, isPathInside, toError } from '@internals/utils'
 import type { InstalledExtensions, JSONKubbConfig } from '../protocol.ts'
+import { withoutAbsentFields } from '../runner/absent-fields.ts'
 
 /**
  * Turns the JSON config Studio sends back into live Kubb objects.
@@ -193,6 +194,16 @@ const isNamedEntry = (entry: unknown): boolean =>
   (entry.disabled === undefined || typeof entry.disabled === 'boolean')
 
 /**
+ * The config Studio sends without the members it left empty, at its top level and in each plugin entry. Option values
+ * are left alone, since a `null` there sets the option back to unset.
+ */
+export function withoutAbsentConfigFields(patch: unknown): unknown {
+  if (!isPlainObject(patch)) return patch ?? undefined
+  const { plugins, ...rest } = withoutAbsentFields(patch)
+  return { ...rest, ...(plugins !== undefined && { plugins: Array.isArray(plugins) ? plugins.map(withoutAbsentFields) : plugins }) }
+}
+
+/**
  * Whether the config Studio sends has the shape the runner merges: an object whose `plugins` is a
  * list of `{ name, options?, disabled? }`, whose `adapter` is an object, and whose
  * `input` is a string. It arrives over the socket, so the shape is checked before anything reads it.
@@ -250,7 +261,8 @@ export function mergeOptions(disk: Record<string, unknown>, studio: Record<strin
   const merged: Record<string, unknown> = { ...disk }
 
   for (const [key, value] of Object.entries(studio)) {
-    if (!isSafeKey(key)) continue
+    // Cap'n Web carries an `undefined` value as a present key, which must not replace the disk value.
+    if (!isSafeKey(key) || value === undefined) continue
     const current = disk[key]
 
     // A `null` from Studio is a field set back to "unset", so the factory default applies again.

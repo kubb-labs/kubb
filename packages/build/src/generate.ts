@@ -60,7 +60,7 @@ async function generateFiles({ configs, run, signal, git }: GenerateOptions): Pr
     await Promise.all(
       [...sources].map(async ([path, source]) => {
         const content = await readIfExists(source)
-        if (content === null) {
+        if (content === undefined) {
           throw new Diagnostics.Error({
             code: Diagnostics.code.internalError,
             severity: 'error',

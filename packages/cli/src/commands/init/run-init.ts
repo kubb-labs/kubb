@@ -69,7 +69,7 @@ function buildConfig({ inputPath, outputPath, plugins }: Choices): string {
     extensions: new Map(plugins.map(({ artifact, manifest }) => [artifact.package, { package: artifact.package, version: artifact.version, manifest }])),
   })
   const failed = outcomes.find((outcome) => !outcome.applied)
-  if (failed && failed.edit.operation === ConfigEditOperation.ADD_PLUGIN) {
+  if (failed && !failed.applied && failed.edit.operation === ConfigEditOperation.ADD_PLUGIN) {
     throw new Diagnostics.Error({
       code: Diagnostics.code.configEditFailed,
       severity: 'error',

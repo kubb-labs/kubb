@@ -111,12 +111,13 @@ export async function run({ ids, dryRun, yes }: UpdateOptions): Promise<void> {
         const bump = bumpOf({ installed: current(entry), latest: entry.artifact.version }) ?? ''
         return [entry.artifact.package, current(entry) ?? 'not installed', entry.artifact.version, bump === 'major' ? 'major · breaking' : bump]
       })
-      const lines = formatTable([header, ...rows])
+      const [head = '', ...lines] = formatTable([header, ...rows])
       logStep(`Checked ${pluralize(tracked.length, 'extension')} against the registry`)
       logBlock([
-        styleText('dim', lines[0]!),
-        ...lines.slice(1).map((line, index) => {
-          if (!outdated.includes(tracked[index]!)) return styleText('dim', line)
+        styleText('dim', head),
+        ...lines.map((line, index) => {
+          const entry = tracked[index]
+          if (!entry || !outdated.includes(entry)) return styleText('dim', line)
           return line.endsWith('major · breaking') ? styleText('yellow', line) : line
         }),
       ])

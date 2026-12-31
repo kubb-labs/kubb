@@ -20,7 +20,7 @@ export type WorkerRecord = {
   /**
    * When the worker started, in epoch milliseconds. Absent in a record from an older Kubb.
    */
-  startedAt?: number | undefined
+  startedAt?: number
 }
 const states = new Set<WorkerState>(['starting', 'connected', 'reconnecting', 'authentication required', 'stopped'])
 export const getWorkerLogPath = (): string => path.join(getProjectKubbHome(), 'worker.log')
@@ -109,23 +109,20 @@ export function createWorkerLog(options: { path: string; maxBytes?: number }): W
   return new WorkerLog(options)
 }
 
-async function readWorker(home?: string): Promise<WorkerRecord | null> {
+const isWholeNumber = (value: unknown): value is number => typeof value === 'number' && Number.isInteger(value)
+
+async function readWorker(home?: string): Promise<WorkerRecord | undefined> {
   try {
     const value: unknown = JSON.parse(await readFile(statePath(home), 'utf8'))
-    if (!value || typeof value !== 'object') return null
-    const record = value as Partial<WorkerRecord>
-    return typeof record.id === 'string' &&
-      /^[a-f0-9]{32}$/.test(record.id) &&
-      Number.isInteger(record.pid) &&
-      (record.pid ?? 0) > 1 &&
-      Number.isInteger(record.port) &&
-      (record.port ?? 0) > 0 &&
-      (record.port ?? 0) <= 65535 &&
-      states.has(record.state as WorkerState)
-      ? (record as WorkerRecord)
-      : null
+    if (!value || typeof value !== 'object') return undefined
+    const { id, pid, port, state, startedAt } = value as Record<string, unknown>
+    if (typeof id !== 'string' || !/^[a-f0-9]{32}$/.test(id)) return undefined
+    if (!isWholeNumber(pid) || pid <= 1 || !isWholeNumber(port) || port <= 0 || port > 65535) return undefined
+    if (!states.has(state as WorkerState)) return undefined
+
+    return { id, pid, port, state: state as WorkerState, ...(typeof startedAt === 'number' && Number.isFinite(startedAt) && { startedAt }) }
   } catch {
-    return null
+    return undefined
   }
 }
 
@@ -164,7 +161,7 @@ function requestWorker(record: WorkerRecord, command: 'status' | 'stop'): Promis
   })
 }
 
-export type WorkerStatus = { running: boolean; state: WorkerState; pid?: number; startedAt?: number | undefined }
+export type WorkerStatus = { running: boolean; state: WorkerState; pid?: number; startedAt?: number }
 
 /**
  * Asks the worker of the project whose Kubb home is `home`, the current project by default, for its state.
@@ -174,7 +171,8 @@ export async function getWorkerStatus(home?: string): Promise<WorkerStatus> {
   if (!record) return { running: false, state: 'stopped' }
   try {
     const response = await requestWorker(record, 'status')
-    return { running: true, state: response.state, pid: response.pid, startedAt: Number.isFinite(response.startedAt) ? response.startedAt : undefined }
+    const { startedAt } = response
+    return { running: true, state: response.state, pid: response.pid, ...(typeof startedAt === 'number' && Number.isFinite(startedAt) && { startedAt }) }
   } catch {
     return { running: false, state: record.state === 'authentication required' ? record.state : 'stopped' }
   }

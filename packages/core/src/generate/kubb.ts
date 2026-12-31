@@ -154,11 +154,11 @@ export type GenerateResult = {
    */
   diagnostics: Array<Diagnostic>
   /**
-   * The parsed spec the build generated from, `null` when the build failed before parsing.
+   * The parsed spec the build generated from, `undefined` when the build failed before parsing.
    */
-  input: InputNode | null
+  input: InputNode | undefined
   /**
-   * The source document the adapter parsed `input` from, such as the bundled OpenAPI document, or `null` without one.
+   * The source document the adapter parsed `input` from, such as the bundled OpenAPI document, or `undefined` without one.
    */
   document: unknown
   /**
@@ -227,7 +227,7 @@ export class Kubb extends RunOwner {
     if (problem) {
       const diagnostic: Diagnostic = { code: Diagnostics.code.invalidConfig, severity: 'error', ...problem, location: { kind: 'config' } }
       Diagnostics.emit(run, diagnostic)
-      return { success: false, files: [], diagnostics: [diagnostic], input: null, document: null }
+      return { success: false, files: [], diagnostics: [diagnostic], input: undefined, document: undefined }
     }
 
     run.emit({ type: eventName.runStart, data: { name: config.name } }, config)
@@ -323,7 +323,7 @@ export class MultiKubb extends RunOwner {
           yield { ...(await kubb.generate({ throwOnError: false })), kubb }
         } catch (error) {
           if (signal?.aborted || run.signal.aborted) throw error
-          yield { success: false, files: [], diagnostics: [Diagnostics.from(error)], input: null, document: null, kubb, error }
+          yield { success: false, files: [], diagnostics: [Diagnostics.from(error)], input: undefined, document: undefined, kubb, error }
         }
       }
     } finally {

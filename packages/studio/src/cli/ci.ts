@@ -52,7 +52,7 @@ export function gitlabRefSlug(ref: string): string {
  * The GitHub row reproduces `gh:<repositoryId>:<prNumber>`, the identity `kubb-labs/action` has
  * always registered runners under, so an existing repository keeps reusing its runner.
  */
-export function detectCi(env: Record<string, string | undefined> = process.env): CiContext | null {
+export function detectCi(env: Record<string, string | undefined> = process.env): CiContext | undefined {
   if (env.GITHUB_ACTIONS) {
     const pullRequest = readGithubPullRequest(env.GITHUB_EVENT_PATH)
     const repositoryId = env.GITHUB_REPOSITORY_ID ?? env.GITHUB_REPOSITORY ?? ''
@@ -100,5 +100,5 @@ export function detectCi(env: Record<string, string | undefined> = process.env):
     return { id: `circle:${owner}:${project}:${scope}`, name: `${owner ? `${owner}/` : ''}${project}#${scope}`, commit: env.CIRCLE_SHA1 }
   }
 
-  return null
+  return undefined
 }

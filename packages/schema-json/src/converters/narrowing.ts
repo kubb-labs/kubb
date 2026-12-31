@@ -56,7 +56,7 @@ export function parseNarrowed({
   const parseMerged = () => parse({ schema: mergeKeywords({ target, usage }), name })
   if (!ref) return parseMerged()
 
-  return refs.resolveMergedNode(ref, JSON.stringify([ref, name ?? null, usage]), parseMerged) ?? undefined
+  return refs.resolveMergedNode(ref, JSON.stringify([ref, name ?? null, usage]), parseMerged)
 }
 
 /**
@@ -64,7 +64,17 @@ export function parseNarrowed({
  * With `bareOnly`, a `$ref` with keywords of its own ends the walk, since an alias adds no keywords of its own.
  * `report` makes a `$ref` that does not resolve a diagnostic.
  */
-export function resolveAlias({ member, refs, bareOnly = false, report = false }: { member: unknown; refs: Refs; bareOnly?: boolean; report?: boolean }): {
+export function resolveAlias({
+  member,
+  refs,
+  bareOnly = false,
+  report = false,
+}: {
+  member: unknown
+  refs: Refs
+  bareOnly?: boolean | undefined
+  report?: boolean | undefined
+}): {
   ref: string | undefined
   target: unknown
 } {

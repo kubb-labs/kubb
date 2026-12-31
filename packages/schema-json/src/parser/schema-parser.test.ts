@@ -43,4 +43,42 @@ describe('createSchemaParser with JSON Schema', () => {
       })),
     })
   })
+
+  it('keeps the bigint default when integerType is passed as undefined', () => {
+    const refs = createRefs({ document: {} })
+    const parse = createSchemaParser({ refs, options: { integerType: undefined } }).parse
+
+    expect(parse({ schema: { type: 'integer', format: 'int64' } })).toMatchObject({ type: 'bigint' })
+  })
+})
+
+describe('default: null', () => {
+  const document = {
+    $defs: { Name: { type: 'string', default: 'Fido' } satisfies SchemaObject },
+    properties: { name: { type: 'string', default: 'Fido' } },
+  }
+  const parse = (schema: SchemaObject) => createSchemaParser({ refs: createRefs({ document }), definitions: document.$defs }).parse({ schema })
+
+  it('keeps it as the default of a schema that is not nullable', () => {
+    expect(parse({ type: 'string', default: null }).default).toBeNull()
+    expect(parse({ enum: ['a', 'b'], default: null }).default).toBeNull()
+  })
+
+  it('leaves it out on a nullable schema', () => {
+    expect(parse({ type: ['string', 'null'], default: null }).default).toBeUndefined()
+    expect(parse({ enum: ['a', null], default: null }).default).toBeUndefined()
+  })
+
+  it('wins over the default of an allOf fragment', () => {
+    expect(parse({ default: null, allOf: [{ type: 'string', default: 'Fido' }] }).default).toBeNull()
+  })
+
+  it('wins over the default of a single allOf member', () => {
+    expect(parse({ default: null, allOf: [{ $ref: '#/$defs/Name' }] }).default).toBeNull()
+  })
+
+  it('wins over the default of an inlined $ref target', () => {
+    expect(parse({ $ref: '#/properties/name', default: null })).toMatchObject({ type: 'string', default: null })
+    expect(parse({ $ref: '#/properties/name' })).toMatchObject({ type: 'string', default: 'Fido' })
+  })
 })

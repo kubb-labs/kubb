@@ -90,6 +90,13 @@ describe('createTimeline', () => {
     expect(toSteps(plugins).map(({ key }) => key)).not.toContain('parse')
   })
 
+  it('leaves a key out of a step or line that has no value for it, as the steps reach Kubb Studio as JSON', () => {
+    const steps = toSteps([...run(), ...run({ commandFails: true })])
+    const values = steps.flatMap((step) => [...Object.values(step), ...step.lines.flatMap((line) => Object.values(line))])
+
+    expect(values).not.toContain(undefined)
+  })
+
   it('words each step of a finished run with its detail and duration', () => {
     expect(headings(run())).toStrictEqual([
       ['done', 'Parsed spec', 'Pet Store · 6 schemas · 1 operation', 40],
@@ -366,7 +373,7 @@ describe('createTimeline', () => {
     expect(timeline.openStepKey).toBe('plugins')
 
     timeline.push(at('kubb:action:done', { ...pluginAction('plugin-ts'), duration: 5, status: 'success' }, 5))
-    expect(timeline.openStepKey).toBeNull()
+    expect(timeline.openStepKey).toBeUndefined()
 
     timeline.push(at('kubb:step:start', { step: 'files', total: 1 }))
     expect(timeline.openStepKey).toBe('files')
