@@ -17,8 +17,8 @@ import {
   type UpdateExtensionsInput,
   type UpdateExtensionsResult,
 } from '../protocol.ts'
-import type { EndRequest } from '../runner/runner-events.ts'
-import type { RunToolResult } from '../runner/run-tool.ts'
+import type { EndRequest } from '../socket/runner-events.ts'
+import type { RunToolResult } from './run-tool.ts'
 
 /** `owner/slug` or `slug`, as `kubb add` takes it. Checked before it becomes an argument. */
 const REGISTRY_ID = /^[a-z0-9]+(?:-[a-z0-9]+)*(?:\/[a-z0-9]+(?:-[a-z0-9]+)*)?$/

@@ -2,17 +2,11 @@ import { hash } from 'node:crypto'
 import { setTimeout as delay } from 'node:timers/promises'
 import { describeFetchFailure, isKeyOf, isRecord, post, toError } from '@internals/utils'
 import { Diagnostics } from '@kubb/core'
-import {
-  getRunnerPostQuantumPublicKey,
-  getRunnerPublicKey,
-  getTokenRefreshPayload,
-  signRunnerPayload,
-  signRunnerPayloadPostQuantum,
-} from '../runner/runner-key.ts'
-import { InvalidRunnerTokenError } from '../runner/runner-errors.ts'
+import { getRunnerPostQuantumPublicKey, getRunnerPublicKey, getTokenRefreshPayload, signRunnerPayload, signRunnerPayloadPostQuantum } from './runner-key.ts'
+import { InvalidRunnerTokenError } from '../socket/runner-errors.ts'
 import { RunnerSignatureContext, type TokenRefreshProof } from '../protocol.ts'
 import { defaultStudioUrl, secureUrl } from '@kubb/core/internal'
-import '../runner/studio-diagnostics.ts'
+import '../socket/studio-diagnostics.ts'
 
 const DEVICE_CODE_PATH = '/api/device/code'
 const DEVICE_TOKEN_PATH = '/api/device/token'

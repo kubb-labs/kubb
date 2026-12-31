@@ -1,13 +1,13 @@
 import '../global.ts'
 import { define } from 'gunshi'
-import { command as listCommand } from './commands/list.ts'
-import { command as pairCommand } from './commands/pair.ts'
-import { command as permissionsCommand } from './commands/permissions.ts'
-import { command as pushCommand } from './commands/push.ts'
-import { command as buildCommand } from './commands/build.ts'
-import { command as startCommand, runCommand } from './commands/start.ts'
-import { command as stopCommand } from './commands/stop.ts'
-import { command as unpairCommand } from './commands/unpair.ts'
+import { command as listCommand } from './commands/list/list.ts'
+import { command as pairCommand } from './commands/pair/pair.ts'
+import { command as permissionsCommand } from './commands/permissions/permissions.ts'
+import { command as pushCommand } from './commands/push/push.ts'
+import { command as buildCommand } from './commands/builds/build.ts'
+import { command as startCommand, runCommand } from './commands/start/start.ts'
+import { command as stopCommand } from './commands/stop/stop.ts'
+import { command as unpairCommand } from './commands/unpair/unpair.ts'
 
 /**
  * The `kubb studio` command as `@kubb/cli` receives it. It is a gunshi command, typed by the two

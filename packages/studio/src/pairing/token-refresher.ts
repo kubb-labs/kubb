@@ -1,5 +1,5 @@
 import { toError } from '@internals/utils'
-import { InvalidRunnerTokenError } from '../runner/runner-errors.ts'
+import { InvalidRunnerTokenError } from '../socket/runner-errors.ts'
 import { type RenewedRunnerToken, renewRunnerToken } from './pairing.ts'
 
 const REFRESH_EVERY_MS = 24 * 60 * 60 * 1000

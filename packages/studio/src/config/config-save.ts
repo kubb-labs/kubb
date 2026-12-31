@@ -16,8 +16,8 @@ import {
   type SaveConfigInput,
   type SaveResult,
 } from '../protocol.ts'
-import type { EndRequest } from '../runner/runner-events.ts'
-import type { Session } from '../runner/rpc.ts'
+import type { EndRequest } from '../socket/runner-events.ts'
+import type { Session } from '../socket/rpc.ts'
 
 type KeptEdit = (ConfigEdit & { document?: { fileName: string; text: string } }) | { reason: string }
 

@@ -7,7 +7,8 @@ import { version as kubbVersion } from '../../package.json'
 import { diffWithDisk } from './diff-with-disk.ts'
 import { readInstalledExtensions } from '../config/installed-extensions.ts'
 import { isFileInput, MANAGED_INPUT_KINDS } from '../config/managed-input.ts'
-import { generate, type GenerationStore, type SourceFiles } from './kept-generations.ts'
+import { generate, type SourceFiles } from './generate.ts'
+import type { GenerationStore } from './generation-store.ts'
 import {
   RunnerMessage,
   type RunnerPermissions,
@@ -19,8 +20,8 @@ import {
   type Run,
 } from '../protocol.ts'
 import { assertOutputPaths, mergeAdapter, mergeOutput, mergePlugins } from '../config/resolve-config.ts'
-import type { EndRequest } from '../runner/runner-events.ts'
-import type { Session } from '../runner/rpc.ts'
+import type { EndRequest } from '../socket/runner-events.ts'
+import type { Session } from '../socket/rpc.ts'
 
 export type GenerationMode = { managed: boolean; permissions: RunnerPermissions; generations: GenerationStore }
 

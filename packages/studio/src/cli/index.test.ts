@@ -1,11 +1,11 @@
 import { cli, define, parseArgs, resolveArgs } from 'gunshi'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { command as pairCommand } from './commands/pair.ts'
-import { command as startCommand } from './commands/start.ts'
-import { command as pushCommand } from './commands/push.ts'
-import { command as buildCommand } from './commands/build.ts'
+import { command as pairCommand } from './commands/pair/pair.ts'
+import { command as startCommand } from './commands/start/start.ts'
+import { command as pushCommand } from './commands/push/push.ts'
+import { command as buildCommand } from './commands/builds/build.ts'
 import { command, routeStudioFlags } from './index.ts'
-import { toRunnerPermissions } from './args.ts'
+import { toRunnerPermissions } from './commands/args.ts'
 
 const runStudio = vi.hoisted(() => vi.fn((_values: unknown, action: (options: unknown) => Promise<unknown>) => action({})))
 const login = vi.hoisted(() => vi.fn())
@@ -14,11 +14,8 @@ const startWorker = vi.hoisted(() => vi.fn())
 const stopWorker = vi.hoisted(() => vi.fn())
 const clear = vi.hoisted(() => vi.fn(async () => true))
 
-vi.mock('./run-studio.ts', () => ({
-  runStudio,
-  connect,
-  prepareConnection: vi.fn(),
-}))
+vi.mock('./run-studio.ts', () => ({ runStudio }))
+vi.mock('./connect-project.ts', () => ({ connect, prepareConnection: vi.fn() }))
 vi.mock('./pair-machine.ts', () => ({
   login,
   redeemPairing: vi.fn(),

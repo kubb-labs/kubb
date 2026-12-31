@@ -153,7 +153,7 @@ export default defineConfig({
     'import/no-cycle': 'error',
     'import/no-duplicates': 'error',
     // These files only declare globals or register names, and the two packages are loaded for the same reason.
-    'import/no-unassigned-import': ['error', { allow: ['**/global.ts', '**/runner/studio-diagnostics.ts', '**/runner/runner-events.ts', '@nuxt/schema', '@kubb/cli/bin/kubb.js'] }],
+    'import/no-unassigned-import': ['error', { allow: ['**/global.ts', '**/socket/studio-diagnostics.ts', '**/socket/runner-events.ts', '@nuxt/schema', '@kubb/cli/bin/kubb.js'] }],
     'import/no-default-export': 'error',
     // Every file is kebab-case. A component is the exception, in an override below.
     'unicorn/filename-case': ['error', { case: 'kebabCase' }],
