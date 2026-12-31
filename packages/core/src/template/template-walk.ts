@@ -3,7 +3,7 @@ import { ast, type FileNode, type OperationNode, type SchemaNode } from '@kubb/a
 import { type BuildState, readOwnResolver, readResolver } from './build-state.ts'
 import { resolveFile } from './template-file.ts'
 import { resolveFrom } from './resolve-from.ts'
-import type { NormalizedPlugin, RegisteredTemplate, TemplateContext, TemplateKind, TemplateNode } from '../plugin/plugin.ts'
+import type { NormalizedPlugin, RegisteredTemplate, TemplateContext, TemplateKind, TemplateNode } from '../extension/plugin.ts'
 import { operationFilterTypes } from '../resolver/filter-options.ts'
 import type { Resolver } from '../resolver/resolver.ts'
 

@@ -1,9 +1,10 @@
 import type { PossiblePromise } from '@internals/utils'
 import type { FileNode } from '@kubb/ast'
-import type { Adapter } from '../plugin/adapter.ts'
+import type { Adapter } from '../extension/adapter.ts'
 import type { ProblemCode } from '../diagnostics/diagnostics.ts'
 import type { ImportExtension } from '../typescript/index.ts'
-import type { BarrelConfig, Plugin } from '../plugin/plugin.ts'
+import type { Plugin } from '../extension/plugin.ts'
+import type { BarrelConfig } from '../extension/plugin-output.ts'
 
 /**
  * Source to generate from. Kubb detects what it was given:

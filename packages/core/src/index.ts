@@ -21,7 +21,7 @@ export type {
   AdapterType,
   AdapterValidateOptions,
   SourceRange,
-} from './plugin/adapter.ts'
+} from './extension/adapter.ts'
 export type {
   Diagnostic,
   DiagnosticDoc,
@@ -44,8 +44,8 @@ export type {
   ExtensionMeta,
   ExtensionSetup,
   ExtensionSetupContext,
-} from './plugin/extension.ts'
-export { checkCompatibility, defineExtension, resolveMeta, resolveOptions } from './plugin/extension.ts'
+} from './extension/extension.ts'
+export { checkCompatibility, defineExtension, resolveMeta, resolveOptions } from './extension/extension.ts'
 export { type InstalledPackage, readInstalledPackages } from './manifest/installed-packages.ts'
 export { isExtensionManifest, isPackageName, isRegistryEntry, manifestProblems } from './manifest/manifest.ts'
 export type {
@@ -62,12 +62,8 @@ export type { Memo, MemoKey, MemoValue } from './run/memo.ts'
 export { createFilePrinter, FilePrinter, type FilePrinterOptions, type ImportExtension } from './typescript/index.ts'
 export type {
   Filter,
-  Group,
   KubbPluginSetupContext,
   NormalizedPlugin,
-  Output,
-  OutputMode,
-  OutputOptions,
   Override,
   Plugin,
   PluginDefinition,
@@ -82,10 +78,6 @@ export type {
   ResolvePluginOptions,
   ResolverFor,
   ResolverOf,
-  BannerMeta,
-  BarrelConfig,
-  BarrelType,
-  PluginBarrelConfig,
   Template,
   TemplateContext,
   TemplateKind,
@@ -93,8 +85,9 @@ export type {
   TemplateOf,
   TemplateRenderer,
   TemplateResult,
-} from './plugin/plugin.ts'
-export type { FinalizeContext, PluginParts } from './plugin/plugin-setup.ts'
+} from './extension/plugin.ts'
+export type { BannerMeta, BarrelConfig, BarrelType, Group, Output, OutputMode, OutputOptions, PluginBarrelConfig } from './extension/plugin-output.ts'
+export type { FinalizeContext, PluginParts } from './extension/plugin-setup.ts'
 export type { FileOptions, FileTarget } from './template/template-file.ts'
 export type { From, FromResolver, RefName } from './template/resolve-from.ts'
 export { createResolver, defineResolver, Resolver, toFilePath } from './resolver/resolver.ts'

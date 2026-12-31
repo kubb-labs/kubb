@@ -2,7 +2,7 @@ import { resolve } from 'node:path'
 import { ast } from '@kubb/ast'
 import { Diagnostics } from '../diagnostics/diagnostics.ts'
 import type { Config, Input } from '../config/config.ts'
-import type { Adapter, AdapterParseResult, AdapterSource } from '../plugin/adapter.ts'
+import type { Adapter, AdapterParseResult, AdapterSource } from '../extension/adapter.ts'
 import { checkoutGitInput, type GitInputOptions, gitInputRegExp } from './git-input.ts'
 
 /**

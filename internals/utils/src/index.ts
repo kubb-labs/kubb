@@ -25,6 +25,7 @@ export {
   write,
   writeRaw,
 } from './fs.ts'
+export type { LiteralUnion } from './literal-union.ts'
 export { loadModule } from './load-module.ts'
 export { BoundedMap, memo } from './memo.ts'
 export { isPublicAddress } from './public-address.ts'

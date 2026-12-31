@@ -1,7 +1,7 @@
 import { resolve } from 'node:path'
 import { configProblem, defined, getElapsedMs, getInputPath, isPathInside, nextTurn, positionInSpec, read, relativeStoragePath } from '@internals/utils'
 import type { InputNode } from '@kubb/ast'
-import type { Adapter } from '../plugin/adapter.ts'
+import type { Adapter } from '../extension/adapter.ts'
 import { Generation } from './build.ts'
 import { host } from '../run/host.ts'
 import type { DiagnosticPosition } from '../diagnostics/format-diagnostic.ts'

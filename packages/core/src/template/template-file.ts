@@ -1,7 +1,8 @@
 import type { FileNode, OperationNode, SchemaNode } from '@kubb/ast'
 import type { BuildState } from './build-state.ts'
 import { Diagnostics } from '../diagnostics/diagnostics.ts'
-import type { Filter, Group, Output, Override, PluginName, TemplateContext } from '../plugin/plugin.ts'
+import type { Filter, Override, PluginName, TemplateContext } from '../extension/plugin.ts'
+import type { Group, Output } from '../extension/plugin-output.ts'
 import type { Resolver } from '../resolver/resolver.ts'
 import type { Resolved, WalkState } from './template-walk.ts'
 

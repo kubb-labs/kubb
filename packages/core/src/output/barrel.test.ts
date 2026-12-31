@@ -1,9 +1,9 @@
 import { ast } from '@kubb/ast'
 import { describe, expect, it } from 'vitest'
 import { Diagnostics } from '../diagnostics/diagnostics.ts'
-import { defineExtension } from '../plugin/extension.ts'
+import { defineExtension } from '../extension/extension.ts'
 import { createKubb } from '../generate/kubb.ts'
-import type { Plugin } from '../plugin/plugin.ts'
+import type { Plugin } from '../extension/plugin.ts'
 import type { Config } from '../config/config.ts'
 
 function makeFile(filePath: string, name: string, meta?: Record<string, unknown>) {

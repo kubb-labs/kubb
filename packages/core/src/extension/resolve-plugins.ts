@@ -1,8 +1,9 @@
 import { isRecord, toError } from '@internals/utils'
 import { Diagnostics } from '../diagnostics/diagnostics.ts'
 import type { DiagnosticError } from '../diagnostics/diagnostics.ts'
-import type { Plugin, Group, NormalizedPlugin, Output } from './plugin.ts'
-import { normalizeOutput } from './plugin.ts'
+import type { Plugin, NormalizedPlugin } from './plugin.ts'
+import type { Group, Output } from './plugin-output.ts'
+import { normalizeOutput } from './plugin-output.ts'
 import { checkCompatibility, checkDependencies, type ExtensionKind, resolveMeta } from './extension.ts'
 import type { Config } from '../config/config.ts'
 

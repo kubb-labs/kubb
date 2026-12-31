@@ -8,7 +8,7 @@ import { eventName } from '../run/events.ts'
 import { host } from '../run/host.ts'
 import { inputToAdapterSource, parseAdapterSource } from './input.ts'
 import type { UserConfig } from '../config/config.ts'
-import type { Adapter } from '../plugin/adapter.ts'
+import type { Adapter } from '../extension/adapter.ts'
 
 // Hashed, so comparing many large specs holds one digest per schema, not its JSON. JSON leaves out the target of a ref, so
 // only the ref itself is compared. Vendor extensions are skipped too: a shared file they change is still reported through

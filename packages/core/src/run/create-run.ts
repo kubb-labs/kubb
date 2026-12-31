@@ -7,7 +7,7 @@ import type { Diagnostic, ProblemDiagnostic } from '../diagnostics/diagnostics.t
 import { eventName, isLossy, type KubbEvent, type KubbEventInput } from './events.ts'
 import type { FinishedCommand } from '../output/run-command.ts'
 import type { Config } from '../config/config.ts'
-import type { Adapter } from '../plugin/adapter.ts'
+import type { Adapter } from '../extension/adapter.ts'
 
 export type EventSources = {
   'kubb:run:start': Config

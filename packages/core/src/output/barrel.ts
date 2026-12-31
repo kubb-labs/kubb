@@ -2,7 +2,8 @@ import { extname, posix, relative, resolve } from 'node:path'
 import { defined, isPathInside, memo, pascalCase, toPosixPath } from '@internals/utils'
 import { ast } from '@kubb/ast'
 import { Diagnostics } from '../diagnostics/diagnostics.ts'
-import type { BannerMeta, BarrelType, NormalizedPlugin, PluginBarrelConfig } from '../plugin/plugin.ts'
+import type { NormalizedPlugin } from '../extension/plugin.ts'
+import type { BannerMeta, BarrelType, PluginBarrelConfig } from '../extension/plugin-output.ts'
 import type { Config } from '../config/config.ts'
 
 const SOURCE_EXTENSIONS = new Set(['.ts', '.tsx', '.js', '.jsx'])

@@ -2,7 +2,7 @@ import { ast } from '@kubb/ast'
 import { describe, expect, it } from 'vitest'
 import { Diagnostics } from '../diagnostics/diagnostics.ts'
 import type { Diagnostic } from '../diagnostics/diagnostics.ts'
-import type { BarrelType } from '../plugin/plugin.ts'
+import type { BarrelType } from '../extension/plugin-output.ts'
 import { buildBarrelIndex, getBarrelFiles } from './barrel.ts'
 
 function makeFile(filePath: string, names: Array<string> = [], isTypeOnly = false) {
