@@ -74,13 +74,13 @@ export class Generation implements BuildState {
   readonly git: GitInputOptions | undefined
   readonly sharedSchemas: SharedSchemas | undefined
   readonly adapter: Adapter | null
-  readonly fileManager = new FileManager()
+  readonly fileManager: FileManager = new FileManager()
   readonly #store = new Map<string, unknown>()
   readonly memo: Memo = createMemo(this.#store)
   /**
    * The plugins in the order they run, keyed by name. Empty before `resolve`.
    */
-  readonly plugins = new Map<string, NormalizedPlugin>()
+  readonly plugins: Map<string, NormalizedPlugin> = new Map()
   /**
    * The shared folder and its schemas. `undefined` before `resolve`, and without a shared folder.
    */

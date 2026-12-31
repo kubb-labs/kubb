@@ -1,5 +1,7 @@
-import { createRspackPlugin } from 'unplugin'
+import { createRspackPlugin, type UnpluginInstance } from 'unplugin'
 
-import { unpluginFactory } from './unplugin/unplugin-factory.ts'
+import { unpluginFactory, type UnpluginKubbOptions } from './unplugin/unplugin-factory.ts'
 
-export default createRspackPlugin(unpluginFactory)
+const plugin: UnpluginInstance<UnpluginKubbOptions | undefined>['rspack'] = createRspackPlugin(unpluginFactory)
+
+export default plugin

@@ -92,7 +92,7 @@ describe('resolve', () => {
 
     const error = (() => {
       try {
-        generation.resolve()
+        return generation.resolve()
       } catch (caught) {
         return caught
       }

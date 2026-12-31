@@ -6,7 +6,7 @@ import type { ast } from '@kubb/kit'
  * A fragment that contains any of these keys carries structural meaning of its own and must stay as a separate
  * intersection member rather than being merged into the parent.
  */
-export const structuralKeys = new Set(['properties', 'items', 'additionalProperties', 'oneOf', 'anyOf', 'allOf', 'not'] as const)
+export const structuralKeys: ReadonlySet<string> = new Set(['properties', 'items', 'additionalProperties', 'oneOf', 'anyOf', 'allOf', 'not'])
 
 /**
  * The 2020-12 meta-data vocabulary plus the OpenAPI `example`: keywords that describe a schema and constrain nothing.
@@ -36,7 +36,7 @@ const arrayLimitKeys = ['minItems', 'maxItems', 'uniqueItems'] as const
 /**
  * The keywords that only apply to an array: its limits and `contains`.
  */
-export const arrayKeywords = [...arrayLimitKeys, 'contains'] as const
+export const arrayKeywords: readonly [...typeof arrayLimitKeys, 'contains'] = [...arrayLimitKeys, 'contains']
 
 /**
  * Keywords that narrow a string, number or array value, so a `$ref` or one-member `allOf` can merge them into its target.
@@ -97,7 +97,8 @@ export const formatMap = {
   int32: 'integer',
   float: 'number',
   double: 'number',
-} as const satisfies Record<string, ast.SchemaType>
+} as const
+formatMap satisfies Record<string, ast.SchemaType>
 
 /**
  * The `formatMap` entry for `format`. Reads own keys only, so `constructor` or `toString` never match.

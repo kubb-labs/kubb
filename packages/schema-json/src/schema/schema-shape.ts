@@ -45,7 +45,7 @@ export function hasSeveralPatterns(schema: SchemaObject): boolean {
 }
 
 function hasStructuralKeywords(fragment: SchemaObject): boolean {
-  return Object.keys(fragment).some((key) => structuralKeys.has(key as 'properties'))
+  return Object.keys(fragment).some((key) => structuralKeys.has(key))
 }
 
 /**

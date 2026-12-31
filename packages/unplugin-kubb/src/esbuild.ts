@@ -1,5 +1,7 @@
-import { createEsbuildPlugin } from 'unplugin'
+import { createEsbuildPlugin, type UnpluginInstance } from 'unplugin'
 
-import { unpluginFactory } from './unplugin/unplugin-factory.ts'
+import { unpluginFactory, type UnpluginKubbOptions } from './unplugin/unplugin-factory.ts'
 
-export default createEsbuildPlugin(unpluginFactory)
+const plugin: UnpluginInstance<UnpluginKubbOptions | undefined>['esbuild'] = createEsbuildPlugin(unpluginFactory)
+
+export default plugin

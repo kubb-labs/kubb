@@ -55,7 +55,7 @@ export class TokenRefresher {
     this.#options = options
   }
 
-  refresh({ force = false } = {}): Promise<boolean> {
+  refresh({ force = false }: { force?: boolean } = {}): Promise<boolean> {
     return (this.#refreshing ??= this.#refreshToken(force).finally(() => {
       this.#refreshing = undefined
     }))

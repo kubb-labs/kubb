@@ -1,5 +1,7 @@
-import { createFarmPlugin } from 'unplugin'
+import { createFarmPlugin, type UnpluginInstance } from 'unplugin'
 
-import { unpluginFactory } from './unplugin/unplugin-factory.ts'
+import { unpluginFactory, type UnpluginKubbOptions } from './unplugin/unplugin-factory.ts'
 
-export default createFarmPlugin(unpluginFactory)
+const plugin: UnpluginInstance<UnpluginKubbOptions | undefined>['farm'] = createFarmPlugin(unpluginFactory)
+
+export default plugin

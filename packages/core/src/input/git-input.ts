@@ -21,8 +21,10 @@ export type GitInput = {
   path: string
 }
 
-/** Matches a git `input`: the `git+` prefix npm uses for git dependencies. */
-export const gitInputRegExp = /^git\+/i
+/** Whether `input` is a git `input`: it starts with the `git+` prefix npm uses for git dependencies. */
+export function isGitInput(input: string): boolean {
+  return /^git\+/i.test(input)
+}
 
 function gitError(message: string, cause?: unknown): DiagnosticError {
   return new Diagnostics.Error({

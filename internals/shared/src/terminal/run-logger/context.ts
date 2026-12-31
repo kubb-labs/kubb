@@ -37,6 +37,6 @@ export function createLoggerContext({ writer, logLevel }: LoggerContextOptions):
 }
 
 /** `HH:MM:SS` in 24-hour time. */
-export function clock(date = new Date()): string {
+export function clock(date: Date = new Date()): string {
   return date.toLocaleTimeString('en-US', { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' })
 }

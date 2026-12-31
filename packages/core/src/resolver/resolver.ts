@@ -125,6 +125,8 @@ export class Resolver {
   constructor(options: ResolverBuildOptions) {
     this.pluginName = options.pluginName
     this.#options = options
+    // `Resolver.merge` reads them from here, also when the resolver comes from another `@kubb/kit` copy.
+    Object.defineProperty(this, resolverOptions, { value: options })
     this.#fileRules = { baseName: options.file?.baseName?.bind(this) ?? toBaseName, path: options.file?.path?.bind(this) }
     const fileName = options.file?.name
     this.fileName = (node, exportName) => fileName?.call(this, node, exportName)
@@ -137,13 +139,6 @@ export class Resolver {
       footer: this.#resolveFooter.bind(this),
     }
     this.#apply(options)
-  }
-
-  /**
-   * Exposes the raw build options so `Resolver.merge` can read them across `@kubb/kit` copies.
-   */
-  get [resolverOptions](): ResolverBuildOptions {
-    return this.#options
   }
 
   name(name: string): string {
@@ -188,30 +183,28 @@ export class Resolver {
    * `Resolver.merge(resolverZod, options.resolver)`
    */
   static merge<T extends Resolver>(base: T, ...overrides: Array<ResolverInput<T> | Resolver | null | undefined>): T {
-    const merged = (overrides as Array<ResolverPatch | Resolver | null | undefined>).reduce<Record<string, unknown>>(
-      (acc, override) => {
-        if (!override) return acc
-        // A JavaScript config can still pass the list that v5 took.
-        if (Array.isArray(override)) {
-          throw new Diagnostics.Error({
-            code: Diagnostics.code.invalidPluginOptions,
-            severity: 'error',
-            message: `The resolver of "${base.pluginName}" got a list to merge.`,
-            help: 'Pass one resolver: `Resolver.merge(...list)`. Import `Resolver` from `kubb/kit`.',
-            location: { kind: 'config' },
-            plugin: base.pluginName,
-          })
-        }
-        const patch = resolverOptions in override ? override[resolverOptions] : override
-        for (const [key, value] of Object.entries(patch)) {
-          if (value === undefined) continue
-          const current = acc[key]
-          acc[key] = isNamespace(value) && isNamespace(current) ? { ...current, ...value } : value
-        }
-        return acc
-      },
-      { ...base[resolverOptions] },
-    )
+    const parts = [base, ...overrides] as Array<ResolverPatch | { readonly [resolverOptions]: ResolverBuildOptions } | null | undefined>
+    const merged = parts.reduce<Record<string, unknown>>((acc, override) => {
+      if (!override) return acc
+      // A JavaScript config can still pass the list that v5 took.
+      if (Array.isArray(override)) {
+        throw new Diagnostics.Error({
+          code: Diagnostics.code.invalidPluginOptions,
+          severity: 'error',
+          message: `The resolver of "${base.pluginName}" got a list to merge.`,
+          help: 'Pass one resolver: `Resolver.merge(...list)`. Import `Resolver` from `kubb/kit`.',
+          location: { kind: 'config' },
+          plugin: base.pluginName,
+        })
+      }
+      const patch = resolverOptions in override ? override[resolverOptions] : override
+      for (const [key, value] of Object.entries(patch)) {
+        if (value === undefined) continue
+        const current = acc[key]
+        acc[key] = isNamespace(value) && isNamespace(current) ? { ...current, ...value } : value
+      }
+      return acc
+    }, {})
     return new Resolver(merged as ResolverBuildOptions) as T
   }
 

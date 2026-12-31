@@ -1,5 +1,5 @@
 import { nodeKinds } from './node-kinds.ts'
-import { type BaseNode, nodeFactory } from './base.ts'
+import { type BaseNode, type NodeFactory, nodeFactory } from './base.ts'
 
 /**
  * JSDoc documentation metadata attached to code declarations.
@@ -257,7 +257,7 @@ export type CodeNode = ConstNode | TypeNode | FunctionNode | ArrowFunctionNode |
  * // export const pets: Pet[] = ... as const
  * ```
  */
-export const createConst = nodeFactory<ConstNode>(nodeKinds.const)
+export const createConst: NodeFactory<ConstNode> = nodeFactory(nodeKinds.const)
 
 /**
  * Creates a `TypeNode` representing a TypeScript `type` alias declaration.
@@ -268,7 +268,7 @@ export const createConst = nodeFactory<ConstNode>(nodeKinds.const)
  * // export type Pet = ...
  * ```
  */
-export const createType = nodeFactory<TypeNode>(nodeKinds.type)
+export const createType: NodeFactory<TypeNode> = nodeFactory(nodeKinds.type)
 
 /**
  * Creates a `FunctionNode` representing a TypeScript `function` declaration.
@@ -279,7 +279,7 @@ export const createType = nodeFactory<TypeNode>(nodeKinds.type)
  * // export async function fetchPet(): Promise<Pet> { ... }
  * ```
  */
-export const createFunction = nodeFactory<FunctionNode>(nodeKinds.function)
+export const createFunction: NodeFactory<FunctionNode> = nodeFactory(nodeKinds.function)
 
 /**
  * Creates an `ArrowFunctionNode` representing a TypeScript arrow function.
@@ -290,7 +290,7 @@ export const createFunction = nodeFactory<FunctionNode>(nodeKinds.function)
  * // export const double = (n: number) => ...
  * ```
  */
-export const createArrowFunction = nodeFactory<ArrowFunctionNode>(nodeKinds.arrowFunction)
+export const createArrowFunction: NodeFactory<ArrowFunctionNode> = nodeFactory(nodeKinds.arrowFunction)
 
 /**
  * Creates a {@link TextNode} representing a raw string fragment in the source output.

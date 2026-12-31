@@ -1,4 +1,6 @@
-import { createWebpackPlugin } from 'unplugin'
-import { unpluginFactory } from './unplugin/unplugin-factory.ts'
+import { createWebpackPlugin, type UnpluginInstance } from 'unplugin'
+import { unpluginFactory, type UnpluginKubbOptions } from './unplugin/unplugin-factory.ts'
 
-export default createWebpackPlugin(unpluginFactory)
+const plugin: UnpluginInstance<UnpluginKubbOptions | undefined>['webpack'] = createWebpackPlugin(unpluginFactory)
+
+export default plugin

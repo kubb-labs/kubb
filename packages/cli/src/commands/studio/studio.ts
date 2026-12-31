@@ -39,5 +39,7 @@ export async function loadStudio(
     })
     console.error(missing.join('\n'))
     process.exitCode = exitCode.failure
+
+    return undefined
   }
 }

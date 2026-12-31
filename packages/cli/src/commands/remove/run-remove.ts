@@ -193,6 +193,8 @@ async function applyRemove({
     '',
     'Next     kubb generate',
   ])
+
+  return undefined
 }
 
 /** Removes one extension: its checks, its preview, and then {@link applyRemove}. */

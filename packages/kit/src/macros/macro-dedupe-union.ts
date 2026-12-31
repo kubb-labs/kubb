@@ -50,7 +50,7 @@ function dedupeMembers(members: Array<SchemaNode>): Array<SchemaNode> {
  * const next = ast.macro.apply(unionSchema, [macroDedupeUnion], { depth: 'shallow' })
  * ```
  */
-export const macroDedupeUnion = defineMacro({
+export const macroDedupeUnion: ast.Macro = defineMacro({
   name: 'dedupe-union',
   schema(node) {
     const unionNode = ast.schema.narrow(node, ast.schema.types.union)

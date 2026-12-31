@@ -195,9 +195,7 @@ export async function run({ yes, input: inputFlag, output: outputFlag, plugins: 
           placeholder: isUrl ? 'https://example.com/openapi.yaml' : initDefaults.inputPath,
           initialValue: initial,
           defaultValue: isUrl ? undefined : initDefaults.inputPath,
-          validate: (value) => {
-            if (isUrl && !isHttpUrl(value ?? '')) return 'Enter an http(s) URL'
-          },
+          validate: (value) => (isUrl && !isHttpUrl(value ?? '') ? 'Enter an http(s) URL' : undefined),
         }),
       )
     }

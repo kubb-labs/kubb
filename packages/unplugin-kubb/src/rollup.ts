@@ -1,5 +1,7 @@
-import { createRollupPlugin } from 'unplugin'
+import { createRollupPlugin, type UnpluginInstance } from 'unplugin'
 
-import { unpluginFactory } from './unplugin/unplugin-factory.ts'
+import { unpluginFactory, type UnpluginKubbOptions } from './unplugin/unplugin-factory.ts'
 
-export default createRollupPlugin(unpluginFactory)
+const plugin: UnpluginInstance<UnpluginKubbOptions | undefined>['rollup'] = createRollupPlugin(unpluginFactory)
+
+export default plugin

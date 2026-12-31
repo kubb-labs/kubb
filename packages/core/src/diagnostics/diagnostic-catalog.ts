@@ -322,7 +322,8 @@ const diagnosticCatalog = {
     cause: 'Not a failure. Records the time a plugin spent in its visitor and its `finalize`.',
     fix: 'No action. This is an informational metric.',
   },
-} as const satisfies Record<string, DiagnosticDoc & { code: `KUBB_${string}` }>
+} as const
+diagnosticCatalog satisfies Record<string, DiagnosticDoc & { code: `KUBB_${string}` }>
 
 /**
  * The code of each entry in a catalog, by its name. Extends `Kubb.DiagnosticRegistry` with the codes of a package.

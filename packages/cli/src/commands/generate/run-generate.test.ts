@@ -96,7 +96,7 @@ describe('bootstrap configuration group', () => {
     // An extension without `meta.name` throws KUBB_INVALID_PLUGIN_OPTIONS.
     const cause = (() => {
       try {
-        resolveMeta({})
+        return resolveMeta({})
       } catch (error) {
         return error
       }

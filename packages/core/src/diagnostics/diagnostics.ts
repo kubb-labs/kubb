@@ -241,19 +241,19 @@ export class Diagnostics {
   /**
    * The diagnostic code catalog, exposed as `Diagnostics.code` (e.g. `Diagnostics.code.refNotFound`).
    */
-  static code = diagnosticCode
+  static code: typeof diagnosticCode = diagnosticCode
 
   /**
    * Type guard for a build {@link ProblemDiagnostic}.
    */
-  static isProblem = isProblem
+  static isProblem: (diagnostic: Diagnostic) => diagnostic is ProblemDiagnostic = isProblem
 
   /**
    * Type guard for a per-plugin {@link PerformanceDiagnostic}.
    */
-  static isPerformance = isPerformance
+  static isPerformance: (diagnostic: Diagnostic) => diagnostic is PerformanceDiagnostic = isPerformance
 
-  static Error = DiagnosticError
+  static Error: typeof DiagnosticError = DiagnosticError
 
   /**
    * Structural check for a {@link Diagnostics.Error}, including one thrown from a duplicated
@@ -455,17 +455,17 @@ export class Diagnostics {
    * Diagnostics.code.studioRefused // 'KUBB_STUDIO_REFUSED'
    * ```
    */
-  static register = register
+  static register: typeof register = register
 
   /**
    * Reduces a diagnostic to its JSON-safe fields plus a `docsUrl`, for machine-readable
    * consumers, with the catalog `title`, `cause`, and fix, and the `cause` error as `causes` and
    * `stack`. Absent optional fields are omitted.
    */
-  static serialize = serialize
+  static serialize: typeof serialize = serialize
 
   /**
    * Renders a diagnostic as lines for an `agent` (the default) or a `human`. See {@link format}.
    */
-  static format = format
+  static format: typeof format = format
 }

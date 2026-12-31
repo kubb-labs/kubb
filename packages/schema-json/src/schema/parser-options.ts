@@ -77,4 +77,5 @@ export const DEFAULT_PARSER_OPTIONS = {
   unknownType: 'unknown',
   emptySchemaType: 'unknown',
   enumSuffix: 'enum',
-} as const satisfies ParserOptions
+} as const
+DEFAULT_PARSER_OPTIONS satisfies ParserOptions

@@ -1,5 +1,7 @@
-import { createVitePlugin } from 'unplugin'
+import { createVitePlugin, type UnpluginInstance } from 'unplugin'
 
-import { unpluginFactory } from './unplugin/unplugin-factory.ts'
+import { unpluginFactory, type UnpluginKubbOptions } from './unplugin/unplugin-factory.ts'
 
-export default createVitePlugin(unpluginFactory)
+const plugin: UnpluginInstance<UnpluginKubbOptions | undefined>['vite'] = createVitePlugin(unpluginFactory)
+
+export default plugin
