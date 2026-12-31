@@ -1,7 +1,7 @@
 import path from 'node:path'
 import process from 'node:process'
 import { setTimeout as delay } from 'node:timers/promises'
-import { styleText } from 'node:util'
+import { stripVTControlCharacters, styleText } from 'node:util'
 import { loadConfigs, logLevel as logLevelMap } from '@kubb/core/internal'
 import {
   createSpinner,
@@ -26,7 +26,7 @@ import {
   writer,
 } from '@kubb/core/internal/terminal'
 import { formatMs, formatters, getElapsedMs, isKeyOf, linters, loadModule, pluralize, settled } from '@internals/utils'
-import { createKubb, createRun, type Diagnostic, type Config, Diagnostics, getInputKind, type SerializedDiagnostic } from '@kubb/core'
+import { createKubb, createRun, type Diagnostic, type Config, Diagnostics, eventName, getInputKind, type SerializedDiagnostic } from '@kubb/core'
 import { version } from '../../../package.json'
 import { getBanner } from '../../ui/mascot.ts'
 import { isOutdated } from '../../registry/registry.ts'
@@ -65,7 +65,13 @@ async function reportOutsideBuild({ summary, value }: Pick<GenerateOptions, 'sum
 }
 
 /** How a run of every config ended: whether each build succeeded, and the files and diagnostics of all of them. */
-export type GenerateOutcome = { succeeded: boolean; filesCreated: number; diagnostics: Array<Diagnostic> }
+export type GenerateOutcome = {
+  succeeded: boolean
+  filesCreated: number
+  diagnostics: Array<Diagnostic>
+  /** What a run warned of without a diagnostic, such as a formatter that is not installed. */
+  warnings: Array<string>
+}
 
 /**
  * What `kubb generate --json` prints.
@@ -76,6 +82,8 @@ export type GenerationResult = {
   files: number
   dryRun: boolean
   diagnostics: Array<SerializedDiagnostic>
+  /** What the run warned of without a diagnostic, such as a formatter that is not installed. */
+  warnings: Array<string>
 }
 
 /** A summary that draws nothing, for a run whose caller prints the result itself. */
@@ -90,6 +98,7 @@ export async function generate({ configs, summary, track = true }: GenerateOptio
   const diagnostics: Array<Diagnostic> = []
   const plugins: Array<TelemetryPlugin> = []
   const steps: Array<TelemetryStep> = []
+  const warnings: Array<string> = []
   const nodeCounts = { operations: 0, schemas: 0 }
   let filesCreated = 0
   let succeeded = true
@@ -100,6 +109,7 @@ export async function generate({ configs, summary, track = true }: GenerateOptio
       for await (const event of generation.events) {
         const step = toTelemetryStep(event)
         if (step) steps.push(step)
+        if (event.type === eventName.message && event.data.level === 'warn') warnings.push(stripVTControlCharacters(event.data.message))
         await summary.push(event)
       }
     } catch (error) {
@@ -142,7 +152,7 @@ export async function generate({ configs, summary, track = true }: GenerateOptio
       })
     }
   }
-  return { succeeded, filesCreated, diagnostics }
+  return { succeeded, filesCreated, diagnostics, warnings }
 }
 
 export type GenerateCommandOptions = {
@@ -332,11 +342,12 @@ export async function run({
   // piped to the telemetry process is flushed first.
   const logLevel = isKeyOf(logLevelMap, logLevelKey) ? logLevelMap[logLevelKey] : logLevelMap.info
   const { plain, silent, quiet } = outputMode({ logLevel, json })
-  const toResult = ({ succeeded, filesCreated, diagnostics }: GenerateOutcome): GenerationResult => ({
+  const toResult = ({ succeeded, filesCreated, diagnostics, warnings }: GenerateOutcome): GenerationResult => ({
     status: succeeded ? 'success' : 'failed',
     files: filesCreated,
     dryRun,
     diagnostics: diagnostics.map((diagnostic) => Diagnostics.serialize(diagnostic)),
+    warnings,
   })
   // Started first: the notice prints at the end only when the stored answer or the registry is there by then. It is for
   // a person who can act on it, so CI and an agent skip the check.
@@ -348,7 +359,7 @@ export async function run({
   if (!Array.isArray(configs)) {
     updateCheck.abort()
     process.exitCode = exitCode.failure
-    return toResult({ succeeded: false, filesCreated: 0, diagnostics: [configs] })
+    return toResult({ succeeded: false, filesCreated: 0, diagnostics: [configs], warnings: [] })
   }
 
   if (!quiet) logOutro(`${pluralize(configs.length, 'config')} ready`)
@@ -362,7 +373,9 @@ export async function run({
       output: dryRun ? { ...config.output, write: false, format: false as const, lint: false as const, postGenerate: [] } : config.output,
     }))
     const options = { configs: runConfigs, summary }
-    const outcome = watchMode ? { succeeded: await watch({ ...options, quiet, plain, silent }), filesCreated: 0, diagnostics: [] } : await generate(options)
+    const outcome = watchMode
+      ? { succeeded: await watch({ ...options, quiet, plain, silent }), filesCreated: 0, diagnostics: [], warnings: [] }
+      : await generate(options)
 
     // Aborting settles a request in flight at once; the timeout covers a cache read or write on a stalled disk.
     updateCheck.abort()
@@ -384,6 +397,6 @@ export async function run({
     await reportOutsideBuild({ summary, value: error })
     process.exitCode = exitCode.failure
 
-    return toResult({ succeeded: false, filesCreated: 0, diagnostics: [Diagnostics.from(error)] })
+    return toResult({ succeeded: false, filesCreated: 0, diagnostics: [Diagnostics.from(error)], warnings: [] })
   }
 }

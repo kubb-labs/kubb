@@ -368,7 +368,13 @@ describe('generate', () => {
     using error = vi.spyOn(console, 'error').mockImplementation(() => {})
     using _configs = vi.spyOn(shared, 'loadConfigs').mockResolvedValue({ configs: [config()], configPath: `${process.cwd()}/kubb.config.ts` })
 
-    expect(await run({ logLevel: 'info', watch: false, json: true })).toStrictEqual({ status: 'success', files: 0, dryRun: false, diagnostics: [] })
+    expect(await run({ logLevel: 'info', watch: false, json: true })).toStrictEqual({
+      status: 'success',
+      files: 0,
+      dryRun: false,
+      diagnostics: [],
+      warnings: [],
+    })
     expect(log).not.toHaveBeenCalled()
     expect(error).not.toHaveBeenCalled()
   })

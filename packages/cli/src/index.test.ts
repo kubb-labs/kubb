@@ -157,6 +157,7 @@ describe('run', () => {
     [['--version'], true],
     [['generate', '--nope'], false],
     [['--version', '--json'], false],
+    [['--version', '--json=true'], false],
   ])('prints the update notice for %j: %s', async (argv, expected) => {
     vi.mocked(updateNotice.startUpdateNotice).mockRestore()
     vi.spyOn(updateCheck, 'getLatestVersion').mockResolvedValue('999.0.0')

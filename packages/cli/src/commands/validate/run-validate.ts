@@ -197,11 +197,14 @@ export async function run({ input, configPath, json = false }: ValidateOptions):
     if (!json) console.warn(Diagnostics.format(warning, { audience: plain ? 'agent' : 'human' }).join('\n'))
   }
   let current: Target | undefined
+  // Every adapter that got the spec, so a failed result also names the ones that passed before it.
+  const attempted = new Set<string>()
 
   try {
     const targets = await loadTargets({ input, configPath, onWarning })
     for (const target of targets) {
       current = target
+      if (target.adapter) attempted.add(target.adapter.name)
       if (!target.adapter) {
         throw new Diagnostics.Error({
           code: Diagnostics.code.adapterRequired,
@@ -230,7 +233,7 @@ export async function run({ input, configPath, json = false }: ValidateOptions):
       diagnostics: [diagnostic],
     })
     const position = positions.get(diagnostic)
-    const adapters = adapterName ? [adapterName] : []
+    const adapters = [...new Set([...attempted, ...(adapterName ? [adapterName] : [])])]
     const nextStep = failureNextStep({ current, missingAdapter })
     if (!json && !plain) printFailed({ error, diagnostic, position, input, adapterName, missingAdapter, hrStart })
     if (!json && plain) printPlainResult({ status: 'failed', input, adapters, hrStart, diagnostics: [diagnostic], positions, nextStep })

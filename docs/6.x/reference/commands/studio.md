@@ -123,7 +123,7 @@ PROJECT          RUNNER    ORG   STUDIO               WORKER     PID    UPTIME
 ~/code/petstore  runner-1  acme  https://kubb.studio  connected  48213  2h 14m
 ```
 
-`kubb studio list --json` prints the same projects as one `projects` array, each with its `project`, `runnerId`, `organizationSlug`, `studioUrl`, and `worker`.
+`kubb studio list --json` prints the same projects as one `projects` array, each with its `runnerId`, `studioUrl`, and `worker`. `project` and `organizationSlug` are left out when unknown.
 
 The worker is `starting`, `connected`, `reconnecting`, `authentication required`, or `stopped`.
 

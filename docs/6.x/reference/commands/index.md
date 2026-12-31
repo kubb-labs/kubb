@@ -49,7 +49,7 @@ kubb <command> [options]
 | Any command with `--help`                                              | `help`: the command, its arguments, and its flags |
 | `kubb --version`                                                       | `version`                                         |
 
-`kubb studio build` and `kubb studio push` print [their own JSON](/docs/6.x/reference/commands/studio#build-output).
+`kubb studio build` and `kubb studio push` print [their own JSON](/docs/6.x/reference/commands/studio#build-output), and their `--help` and `--version` stay text with `--json`.
 
 ### Errors {#json-errors}
 

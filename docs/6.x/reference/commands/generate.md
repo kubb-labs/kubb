@@ -123,17 +123,19 @@ Every config gets its own block, with a `config:` line when it has a `name`. A b
         "help": "Add the schema under `components.schemas`, or fix the `$ref`. Run `kubb validate` to check the spec.",
         "docsUrl": "https://kubb.dev/docs/6.x/reference/diagnostics#kubb-ref-not-found"
       }
-    ]
+    ],
+    "warnings": []
   }
 }
 ```
 
-| Field         | What it holds                                                                   |
-| ------------- | ------------------------------------------------------------------------------- |
-| `status`      | `success` or `failed`. The exit code is `1` for `failed`                        |
-| `files`       | How many files every config generated. A dry run counts them without writing    |
-| `dryRun`      | Whether `--dry-run` was passed                                                  |
-| `diagnostics` | The errors, warnings, and notes of every config, and a config that did not load |
+| Field         | What it holds                                                                          |
+| ------------- | -------------------------------------------------------------------------------------- |
+| `status`      | `success` or `failed`. The exit code is `1` for `failed`                               |
+| `files`       | How many files every config generated. A dry run counts them without writing           |
+| `dryRun`      | Whether `--dry-run` was passed                                                         |
+| `diagnostics` | The errors, warnings, and notes of every config, and a config that did not load        |
+| `warnings`    | What the run warned of without a diagnostic, such as a formatter that is not installed |
 
 An invalid flag prints an [error](/docs/6.x/reference/commands#json-errors) on stderr.
 

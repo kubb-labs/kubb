@@ -287,6 +287,21 @@ describe('runValidate', () => {
     expect(validate).toHaveBeenCalledOnce()
   })
 
+  it('names every adapter that read the spec in a failed result', async () => {
+    const adapter = (name: string, fails: boolean) =>
+      `{ name: '${name}', meta: { name: '${name}' }, validate: async () => { ${fails ? "throw new Error('boom')" : ''} } }`
+    await writeFile(
+      join(cwd, 'kubb.config.mjs'),
+      `export default [{ input: 'a.yaml', adapter: ${adapter('first', false)} }, { input: 'a.yaml', adapter: ${adapter('second', true)} }]`,
+    )
+    const { run } = await import('./run-validate.ts')
+
+    const result = await run({ input: 'spec.yaml', json: true })
+
+    process.exitCode = undefined
+    expect(result).toMatchObject({ status: 'failed', adapters: ['first', 'second'] })
+  })
+
   it('returns the warning for a skipped config in the result with json, and prints none', async () => {
     vi.doMock('@kubb/adapter-oas', () => ({ adapterOas: () => ({ name: 'oas', validate: async () => undefined }) }))
     await writeFile(join(cwd, 'kubb.config.mjs'), "throw new Error('broken')")

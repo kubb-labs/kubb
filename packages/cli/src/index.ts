@@ -29,8 +29,11 @@ const HELP_FLAGS = new Set<string>(['--help', '-h'])
 /** Flags that print the help or the version and run no command. */
 const PRINT_FLAGS = new Set<string>([...HELP_FLAGS, '--version', '-v'])
 
+/** The spellings of the flag that asks for JSON, which owns stdout and stderr. */
+const JSON_FLAGS = new Set<string>(['--json', '--json=true'])
+
 /** Flags that short-circuit execution (help and version). The telemetry notice is suppressed for these. */
-const QUIET_FLAGS = new Set<string>([...PRINT_FLAGS, '--json'])
+const QUIET_FLAGS = new Set<string>([...PRINT_FLAGS, ...JSON_FLAGS])
 
 /**
  * Entry point for the `kubb` CLI. Prints the telemetry notice once per machine unless telemetry is disabled, a quiet
@@ -46,14 +49,14 @@ export async function run(argv: Array<string> = process.argv.slice(2)): Promise<
   const commands: Record<string, Command> = Object.fromEntries(
     await Promise.all(names.map(async (key) => [key, (await commandLoaders[key]()).command] as const)),
   )
+  const isJsonOutput = argv.some((arg) => JSON_FLAGS.has(arg))
   if (name === 'studio') {
     const { loadStudio } = await import('./commands/studio/studio.ts')
-    const studio = await loadStudio()
+    const studio = await loadStudio({ json: isJsonOutput })
     if (!studio) return
     commands.studio = studio.command
   }
   const isQuietFlag = argv.some((arg) => QUIET_FLAGS.has(arg))
-  const isJsonOutput = argv.includes('--json')
 
   // stderr, so the notice never lands in a stream a script parses. An agent reads stderr too, and the notice is noise there on every run.
   // Once per machine: the notice is stored after it is printed. `kubb telemetry` prints the state itself.
