@@ -13,7 +13,7 @@ import { InvalidRunnerTokenError } from '../runner/runner-errors.ts'
 import { PairingCanceledError, PairingCodeError, pairRunner, redeemPairingCode, renewRunnerToken } from '../pairing/pairing.ts'
 import type { RunnerConnection, RunnerEvent } from '../runner/runner-events.ts'
 import * as credentialsStore from './credentials.ts'
-import type { Credentials } from './credentials.ts'
+import { CredentialStore, type Credentials } from './credentials.ts'
 import * as background from './background.ts'
 import * as clipboard from './copy-to-clipboard.ts'
 import * as browser from './open-in-browser.ts'
@@ -78,19 +78,19 @@ type ProjectOptions = {
  * the project config, so no test touches `~/.kubb` or a real `kubb.config.ts`.
  */
 function stubProject({ stored = null, ci = false, tty = true }: ProjectOptions = {}) {
-  const read = vi.spyOn(credentialsStore, 'readCredentials').mockResolvedValue(stored)
-  const write = vi.spyOn(credentialsStore, 'writeCredentials').mockResolvedValue(undefined)
-  const clear = vi.spyOn(credentialsStore, 'clearCredentials').mockResolvedValue(true)
-  const update = vi.spyOn(credentialsStore, 'updateCredentials').mockImplementation(async (change) => {
-    const next = change(await credentialsStore.readCredentials())
-    if (next) await credentialsStore.writeCredentials(next)
+  const read = vi.spyOn(CredentialStore.prototype, 'read').mockResolvedValue(stored)
+  const write = vi.spyOn(CredentialStore.prototype, 'write').mockResolvedValue(undefined)
+  const clear = vi.spyOn(CredentialStore.prototype, 'clear').mockResolvedValue(true)
+  const update = vi.spyOn(CredentialStore.prototype, 'update').mockImplementation(async (change) => {
+    const next = change(await new CredentialStore().read())
+    if (next) await new CredentialStore().write(next)
     return next
   })
-  const refresh = vi.spyOn(credentialsStore, 'saveRefreshedToken').mockImplementation(async (refreshed, replaced) => {
-    const current = await credentialsStore.readCredentials()
-    if (current && replaced.includes(current.token)) await credentialsStore.writeCredentials({ ...current, ...refreshed })
+  const refresh = vi.spyOn(CredentialStore.prototype, 'saveRefreshedToken').mockImplementation(async (refreshed, replaced) => {
+    const current = await new CredentialStore().read()
+    if (current && replaced.includes(current.token)) await new CredentialStore().write({ ...current, ...refreshed })
   })
-  const machineId = vi.spyOn(credentialsStore, 'getMachineId').mockResolvedValue('machine-secret')
+  const machineId = vi.spyOn(CredentialStore.prototype, 'machineId').mockResolvedValue('machine-secret')
   const configs = vi.spyOn(shared, 'loadConfigs').mockResolvedValue({
     configPath: '/project/kubb.config.ts',
     configs: [{ name: 'test', input: 'spec.yaml', output: { path: './gen' }, plugins: [] } as unknown as Config],
@@ -155,7 +155,7 @@ describe('runStudio', () => {
     ['--url over the paired Studio', 'https://studio.example.com', 'https://studio.example.com'],
   ])('uses %s', async (_case, url, expected) => {
     vi.stubEnv('KUBB_DISABLE_TELEMETRY', '1')
-    using _paired = vi.spyOn(credentialsStore, 'readPairedStudioUrl').mockResolvedValue('http://localhost:4002')
+    using _paired = vi.spyOn(CredentialStore.prototype, 'readStudioUrl').mockResolvedValue('http://localhost:4002')
     const action = vi.fn(async () => {})
 
     await runStudio({ url, logLevel: 'silent' }, action)
@@ -225,7 +225,7 @@ describe('login', () => {
     expect(output).toContain('ABCD-EFGH')
     expect(output).toContain('expires in 1:00')
     expect(output).toContain('Paired as demo · org kubb-labs')
-    expect(output).toContain(`Token stored in ${credentialsStore.getCredentialsPath()}`)
+    expect(output).toContain(`Token stored in ${new CredentialStore().path}`)
     expect(project.copy).toHaveBeenCalledWith('ABCD-EFGH')
     expect(project.write).toHaveBeenCalledWith(expect.objectContaining({ organizationSlug: 'kubb-labs' }))
   })
@@ -474,7 +474,7 @@ describe('connect', () => {
   it('does not store a refreshed token over credentials another pairing replaced', async () => {
     const stale = { ...credentials, issuedAt: undefined }
     using project = stubProject({ stored: stale })
-    vi.mocked(credentialsStore.readCredentials)
+    vi.mocked(CredentialStore.prototype.read)
       .mockResolvedValueOnce(stale)
       .mockResolvedValue({ ...stale, token: 'paired-elsewhere' })
     vi.mocked(renewRunnerToken).mockResolvedValueOnce({ token: 'refreshed-token' })

@@ -29,13 +29,6 @@ export function getProjectKubbHome(project = getProjectRoot()): string {
 
 const CREDENTIALS_FILENAME = 'credentials.json'
 
-/**
- * Absolute path of the stored credential, so callers can name it in output without rebuilding it.
- */
-export function getCredentialsPath(): string {
-  return path.join(getProjectKubbHome(), CREDENTIALS_FILENAME)
-}
-
 export type Credentials = {
   /**
    * The Studio instance this machine paired with. A different `--url` means re-pairing.
@@ -111,18 +104,6 @@ function hashToken(token: string): string {
 }
 
 /**
- * Reads a secret from the file, or else from the keychain. Null when neither holds it or the keychain does not answer.
- */
-async function resolveSecret(secret: Secret, inFile: unknown): Promise<string | null> {
-  try {
-    // A secret in the file wins: it is there because the keychain refused it, or an older Kubb wrote it.
-    return fileSecret(inFile) ?? (await readSecret(secret))
-  } catch {
-    return null
-  }
-}
-
-/**
  * Whether `token` is the one the credential file stands for: the token in it, or the keychain token its hash names.
  */
 function isStoredToken(file: StoredCredentials, token: string): boolean {
@@ -131,91 +112,10 @@ function isStoredToken(file: StoredCredentials, token: string): boolean {
 }
 
 /**
- * Reads the stored credential, or null when this machine has not paired yet or the file is
- * unreadable or corrupt. A bad file is treated as "not paired" so `kubb studio pair` can
- * overwrite it rather than the CLI dying on it. A keychain that does not answer reads as
- * "not paired" too.
- */
-export async function readCredentials(): Promise<Credentials | null> {
-  const file = await readCredentialFile()
-  // A credential saved before the runner rename has no `runnerId`, so the project pairs again.
-  if (typeof file?.runnerId !== 'string') return null
-
-  const [token, privateKey] = await Promise.all([resolveSecret('token', file.token), resolveSecret('privateKey', file.privateKey)])
-  // A keychain token must match the hash in the file: a writer that lost the lock can leave another one there.
-  if (!token || !isStoredToken(file, token)) return null
-
-  const { tokenHash: _, ...stored } = file
-  return { ...(stored as Credentials), token, ...(privateKey ? { privateKey } : {}) }
-}
-
-/**
- * The Studio this project paired with, read without the keychain, so a command can default to it.
- */
-export async function readPairedStudioUrl(): Promise<string | undefined> {
-  const stored = await readCredentialFile()
-  return typeof stored?.studioUrl === 'string' && stored.studioUrl ? stored.studioUrl : undefined
-}
-
-/**
- * Where this project's token is kept, for output: the system keychain, or the path of the credential file.
- */
-export async function getTokenStore(): Promise<string> {
-  const stored = await readCredentialFile()
-  return stored && !fileSecret(stored.token) ? 'the system keychain' : getCredentialsPath()
-}
-
-/**
- * Writes the credential into the project folder, which only its owner can open. The token and the
- * runner key go to the system keychain instead when one accepts them, so a copy of the folder does
- * not carry them.
- */
-export async function writeCredentials(credentials: Credentials): Promise<void> {
-  const keyInKeychain = await storeSecret('privateKey', credentials.privateKey)
-  await writeCredentialFile(credentials, { privateKey: keyInKeychain, token: await storeSecret('token', credentials.token) })
-}
-
-/**
  * The secrets of a credential that the keychain holds where there is one. Each is its own keychain
  * item, since Windows Credential Manager limits the size of one.
  */
 type Secret = 'privateKey' | 'token'
-
-/**
- * Saves `value` in the keychain. Resolves `false` when there is no value or no keychain takes it,
- * so the secret has to go into the credential file.
- */
-async function storeSecret(secret: Secret, value: string | undefined): Promise<boolean> {
-  if (value === undefined) return false
-  try {
-    const entry = await keychainEntry(secret)
-    await entry?.setPassword(value)
-    return entry !== null
-  } catch {
-    return false
-  }
-}
-
-/**
- * Reads a secret from the keychain. Null when it is not there, and rejects when the keychain does not answer.
- */
-async function readSecret(secret: Secret): Promise<string | null> {
-  const entry = await keychainEntry(secret)
-  return (await entry?.getPassword()) ?? null
-}
-
-/**
- * Deletes a secret from the keychain. Resolves `false` when no keychain answers, so the secret may still be there.
- */
-async function forgetSecret(secret: Secret): Promise<boolean> {
-  try {
-    const entry = await keychainEntry(secret)
-    await entry?.deletePassword()
-    return entry !== null
-  } catch {
-    return false
-  }
-}
 
 /**
  * Writes `data` to a file only its owner can read, in one step, so no reader finds half a file.
@@ -229,29 +129,6 @@ async function writePrivateFile(file: string, data: string): Promise<void> {
     await rm(draft, { force: true })
     throw error
   }
-}
-
-function writeCredentialFile({ privateKey, token, ...credentials }: Credentials, inKeychain: Record<Secret, boolean>): Promise<void> {
-  const stored = {
-    ...credentials,
-    ...(inKeychain.token ? { tokenHash: hashToken(token) } : { token }),
-    ...(inKeychain.privateKey ? {} : { privateKey }),
-    project: getProjectRoot(),
-  }
-  return writePrivateFile(getCredentialsPath(), JSON.stringify(stored))
-}
-
-/**
- * The keychain item for a secret of this project: macOS Keychain, Windows Credential Manager, or
- * Secret Service on Linux. Null when the native binding is missing for this platform.
- */
-async function keychainEntry(secret: Secret) {
-  const keyring = await import('@napi-rs/keyring').catch(() => null)
-  // The runner key keeps the account it had before the token joined it in the keychain.
-  const account = secret === 'privateKey' ? getProjectKubbHome() : `${getProjectKubbHome()}:${secret}`
-
-  // Without Secret Service, Linux would fall back to the kernel keyring, which a reboot empties.
-  return keyring ? new keyring.AsyncEntry('kubb-studio', account, { linux: { store: 'secret-service' } }) : null
 }
 
 const LOCK_STALE_MS = 10_000
@@ -295,121 +172,264 @@ async function tryLock(lock: string): Promise<boolean> {
 }
 
 /**
- * Applies `update` to the stored credential under a lock that every writer takes, so two processes
- * cannot overwrite each other's change. Returning nothing leaves the file as it is. Resolves what
- * `update` returned.
+ * The stored Kubb Studio credential of one project: the credential file in its Kubb home, and the
+ * token and runner key in the system keychain where there is one.
+ *
+ * @example
+ * ```ts
+ * const store = new CredentialStore()
+ * const credentials = await store.read()
+ * ```
  */
-export function updateCredentials<T extends Credentials | null | undefined>(update: (stored: Credentials | null) => T): Promise<T> {
-  return withLock(async (assertOwner) => {
-    const next = update(await readCredentials())
-    if (next) {
-      // The keychain can keep this process waiting on a prompt, so ownership is checked again before every write.
-      await assertOwner()
-      const keyInKeychain = await storeSecret('privateKey', next.privateKey)
-      await assertOwner()
-      const tokenInKeychain = await storeSecret('token', next.token)
-      // A token this write left in the keychain after losing the lock has no matching `tokenHash`, so no reader uses it.
-      await assertOwner()
-      await writeCredentialFile(next, { privateKey: keyInKeychain, token: tokenInKeychain })
-    }
-    return next
-  })
-}
+export class CredentialStore {
+  /** The {@link getProjectRoot} folder this credential belongs to. */
+  readonly project: string
+  /** The {@link getProjectKubbHome} folder that holds the credential file, the lock, and the machine secret. */
+  readonly home: string
 
-/**
- * Saves a refreshed token over the stored one when that is one of `replaced`, and leaves any other
- * credential alone. It needs no answer from the keychain: the file tells which token is stored, and
- * takes the new one when the keychain refuses it, so a worker that outlives the desktop session
- * still keeps its pairing. Only the token changes, so permissions saved meanwhile are kept.
- */
-export function saveRefreshedToken(refreshed: Pick<Credentials, 'token' | 'issuedAt' | 'expiresAt'>, replaced: ReadonlyArray<string>): Promise<void> {
-  return withLock(async (assertOwner) => {
-    const file = await readCredentialFile()
-    if (typeof file?.runnerId !== 'string' || !replaced.some((token) => isStoredToken(file, token))) return
+  constructor(project = getProjectRoot()) {
+    this.project = project
+    this.home = getProjectKubbHome(project)
+  }
+
+  /**
+   * Absolute path of the credential file, so callers can name it in output without rebuilding it.
+   */
+  get path(): string {
+    return path.join(this.home, CREDENTIALS_FILENAME)
+  }
+
+  /**
+   * Reads the stored credential, or null when this machine has not paired yet or the file is
+   * unreadable or corrupt. A bad file is treated as "not paired" so `kubb studio pair` can
+   * overwrite it rather than the CLI dying on it. A keychain that does not answer reads as
+   * "not paired" too.
+   */
+  async read(): Promise<Credentials | null> {
+    const file = await readCredentialFile(this.home)
+    // A credential saved before the runner rename has no `runnerId`, so the project pairs again.
+    if (typeof file?.runnerId !== 'string') return null
+
+    const [token, privateKey] = await Promise.all([this.#resolveSecret('token', file.token), this.#resolveSecret('privateKey', file.privateKey)])
+    // A keychain token must match the hash in the file: a writer that lost the lock can leave another one there.
+    if (!token || !isStoredToken(file, token)) return null
 
     const { tokenHash: _, ...stored } = file
-    await assertOwner()
-    const tokenInKeychain = await storeSecret('token', refreshed.token)
-    await assertOwner()
-    // The runner key stays where it is: in the file when it was there, and in the keychain otherwise.
-    await writeCredentialFile(
-      { ...(stored as Credentials), ...refreshed, privateKey: fileSecret(file.privateKey) },
-      { privateKey: false, token: tokenInKeychain },
-    )
-  })
-}
+    return { ...(stored as Credentials), token, ...(privateKey ? { privateKey } : {}) }
+  }
 
-/**
- * Runs `run` while holding the credential lock. `assertOwner` throws once another process has taken
- * the lock over, which happens when this one was paused past {@link LOCK_STALE_MS}, so a write made
- * from an older read never lands on top of the newer owner's.
- */
-async function withLock<T>(run: (assertOwner: () => Promise<void>) => Promise<T>): Promise<T> {
-  const home = getProjectKubbHome()
-  const lock = path.join(home, 'credentials.lock')
-  const ownerFile = path.join(lock, 'owner')
-  await mkdir(home, { recursive: true, mode: 0o700 })
-  while (!(await tryLock(lock))) await sleep(LOCK_RETRY_MS)
-  const owner = randomUUID()
-  await writeFile(ownerFile, owner)
-  const owns = async () => {
+  /**
+   * The Studio this project paired with, read without the keychain, so a command can default to it.
+   */
+  async readStudioUrl(): Promise<string | undefined> {
+    const stored = await readCredentialFile(this.home)
+    return typeof stored?.studioUrl === 'string' && stored.studioUrl ? stored.studioUrl : undefined
+  }
+
+  /**
+   * Where this project's token is kept, for output: the system keychain, or the path of the credential file.
+   */
+  async tokenStore(): Promise<string> {
+    const stored = await readCredentialFile(this.home)
+    return stored && !fileSecret(stored.token) ? 'the system keychain' : this.path
+  }
+
+  /**
+   * Writes the credential into the project folder, which only its owner can open. The token and the
+   * runner key go to the system keychain instead when one accepts them, so a copy of the folder does
+   * not carry them.
+   */
+  async write(credentials: Credentials): Promise<void> {
+    const keyInKeychain = await this.#storeSecret('privateKey', credentials.privateKey)
+    await this.#writeFile(credentials, { privateKey: keyInKeychain, token: await this.#storeSecret('token', credentials.token) })
+  }
+
+  /**
+   * Applies `update` to the stored credential under a lock that every writer takes, so two processes
+   * cannot overwrite each other's change. Returning nothing leaves the file as it is. Resolves what
+   * `update` returned.
+   */
+  update<T extends Credentials | null | undefined>(update: (stored: Credentials | null) => T): Promise<T> {
+    return this.#withLock(async (assertOwner) => {
+      const next = update(await this.read())
+      if (next) {
+        // The keychain can keep this process waiting on a prompt, so ownership is checked again before every write.
+        await assertOwner()
+        const keyInKeychain = await this.#storeSecret('privateKey', next.privateKey)
+        await assertOwner()
+        const tokenInKeychain = await this.#storeSecret('token', next.token)
+        // A token this write left in the keychain after losing the lock has no matching `tokenHash`, so no reader uses it.
+        await assertOwner()
+        await this.#writeFile(next, { privateKey: keyInKeychain, token: tokenInKeychain })
+      }
+      return next
+    })
+  }
+
+  /**
+   * Saves a refreshed token over the stored one when that is one of `replaced`, and leaves any other
+   * credential alone. It needs no answer from the keychain: the file tells which token is stored, and
+   * takes the new one when the keychain refuses it, so a worker that outlives the desktop session
+   * still keeps its pairing. Only the token changes, so permissions saved meanwhile are kept.
+   */
+  saveRefreshedToken(refreshed: Pick<Credentials, 'token' | 'issuedAt' | 'expiresAt'>, replaced: ReadonlyArray<string>): Promise<void> {
+    return this.#withLock(async (assertOwner) => {
+      const file = await readCredentialFile(this.home)
+      if (typeof file?.runnerId !== 'string' || !replaced.some((token) => isStoredToken(file, token))) return
+
+      const { tokenHash: _, ...stored } = file
+      await assertOwner()
+      const tokenInKeychain = await this.#storeSecret('token', refreshed.token)
+      await assertOwner()
+      // The runner key stays where it is: in the file when it was there, and in the keychain otherwise.
+      await this.#writeFile(
+        { ...(stored as Credentials), ...refreshed, privateKey: fileSecret(file.privateKey) },
+        { privateKey: false, token: tokenInKeychain },
+      )
+    })
+  }
+
+  /**
+   * Forgets the stored credential. Succeeds when there was nothing to forget. Given a `token`, a
+   * credential another process stored since, with a different token, is kept. Resolves `false` when
+   * the keychain holds the token and did not answer, so the token is still there.
+   */
+  clear(token?: string): Promise<boolean> {
+    return this.#withLock(async (assertOwner) => {
+      const stored = await readCredentialFile(this.home)
+      // Compared without the keychain, so a rejected token is cleared also when the keychain does not answer.
+      if (token && stored && !isStoredToken(stored, token)) return true
+      await assertOwner()
+      await rm(this.path, { force: true })
+      const forgotten = await Promise.all((['token', 'privateKey'] as const).map((secret) => this.#forgetSecret(secret)))
+
+      return !stored?.tokenHash || forgotten.every(Boolean)
+    })
+  }
+
+  /**
+   * Reads this project's machine secret, creating it on first use. Pairing sends its hash, so pairing
+   * the same project again rotates one runner's token instead of creating a second runner. It lives
+   * apart from the credential, which {@link CredentialStore.clear} deletes, and in a file, so a
+   * session that cannot reach the keychain still pairs as the same runner.
+   */
+  async machineId(): Promise<string> {
+    const file = path.join(this.home, 'machine-secret')
+    const stored = await readFile(file, 'utf8').catch(() => '')
+    if (stored.trim()) return stored.trim()
+
+    const secret = randomBytes(32).toString('hex')
+    await writePrivateFile(file, secret)
+
+    return secret
+  }
+
+  /**
+   * Reads a secret from the file, or else from the keychain. Null when neither holds it or the keychain does not answer.
+   */
+  async #resolveSecret(secret: Secret, inFile: unknown): Promise<string | null> {
     try {
-      return (await readFile(ownerFile, 'utf8')) === owner
+      // A secret in the file wins: it is there because the keychain refused it, or an older Kubb wrote it.
+      return fileSecret(inFile) ?? (await this.#readSecret(secret))
+    } catch {
+      return null
+    }
+  }
+
+  /**
+   * Saves `value` in the keychain. Resolves `false` when there is no value or no keychain takes it,
+   * so the secret has to go into the credential file.
+   */
+  async #storeSecret(secret: Secret, value: string | undefined): Promise<boolean> {
+    if (value === undefined) return false
+    try {
+      const entry = await this.#keychainEntry(secret)
+      await entry?.setPassword(value)
+      return entry !== null
     } catch {
       return false
     }
   }
-  // A keychain prompt can keep the owner waiting past LOCK_STALE_MS, so it keeps the lock fresh.
-  const renew = setInterval(() => {
-    const now = new Date()
-    void utimes(lock, now, now).catch(() => undefined)
-  }, LOCK_STALE_MS / 2)
-  renew.unref()
-  try {
-    return await run(async () => {
-      if (!(await owns())) throw new Error('Another kubb process took over the Studio credentials while this one was paused. Run the command again.')
-    })
-  } finally {
-    clearInterval(renew)
-    // shortcut: the check and the removal are two steps, so a takeover between them is still possible; use an OS file lock if that window matters.
-    if (await owns()) await rm(lock, { recursive: true, force: true }).catch(() => undefined)
+
+  /**
+   * Reads a secret from the keychain. Null when it is not there, and rejects when the keychain does not answer.
+   */
+  async #readSecret(secret: Secret): Promise<string | null> {
+    const entry = await this.#keychainEntry(secret)
+    return (await entry?.getPassword()) ?? null
   }
-}
 
-/**
- * Forgets the stored credential. Succeeds when there was nothing to forget. Given a `token`, a
- * credential another process stored since, with a different token, is kept. Resolves `false` when
- * the keychain holds the token and did not answer, so the token is still there.
- */
-export function clearCredentials(token?: string): Promise<boolean> {
-  return withLock(async (assertOwner) => {
-    const stored = await readCredentialFile()
-    // Compared without the keychain, so a rejected token is cleared also when the keychain does not answer.
-    const current = fileSecret(stored?.token)
-    if (token && stored && (current ? current !== token : stored.tokenHash !== hashToken(token))) return true
-    await assertOwner()
-    await rm(getCredentialsPath(), { force: true })
-    const forgotten = await Promise.all((['token', 'privateKey'] as const).map(forgetSecret))
+  /**
+   * Deletes a secret from the keychain. Resolves `false` when no keychain answers, so the secret may still be there.
+   */
+  async #forgetSecret(secret: Secret): Promise<boolean> {
+    try {
+      const entry = await this.#keychainEntry(secret)
+      await entry?.deletePassword()
+      return entry !== null
+    } catch {
+      return false
+    }
+  }
 
-    return !stored?.tokenHash || forgotten.every(Boolean)
-  })
-}
+  #writeFile({ privateKey, token, ...credentials }: Credentials, inKeychain: Record<Secret, boolean>): Promise<void> {
+    const stored = {
+      ...credentials,
+      ...(inKeychain.token ? { tokenHash: hashToken(token) } : { token }),
+      ...(inKeychain.privateKey ? {} : { privateKey }),
+      project: this.project,
+    }
+    return writePrivateFile(this.path, JSON.stringify(stored))
+  }
 
-/**
- * Reads this project's machine secret, creating it on first use. Pairing sends its hash, so pairing
- * the same project again rotates one runner's token instead of creating a second runner. It lives
- * apart from the credential, which {@link clearCredentials} deletes, and in a file, so a session
- * that cannot reach the keychain still pairs as the same runner.
- */
-export async function getMachineId(): Promise<string> {
-  const file = path.join(getProjectKubbHome(), 'machine-secret')
-  const stored = await readFile(file, 'utf8').catch(() => '')
-  if (stored.trim()) return stored.trim()
+  /**
+   * The keychain item for a secret of this project: macOS Keychain, Windows Credential Manager, or
+   * Secret Service on Linux. Null when the native binding is missing for this platform.
+   */
+  async #keychainEntry(secret: Secret) {
+    const keyring = await import('@napi-rs/keyring').catch(() => null)
+    // The runner key keeps the account it had before the token joined it in the keychain.
+    const account = secret === 'privateKey' ? this.home : `${this.home}:${secret}`
 
-  const secret = randomBytes(32).toString('hex')
-  await writePrivateFile(file, secret)
+    // Without Secret Service, Linux would fall back to the kernel keyring, which a reboot empties.
+    return keyring ? new keyring.AsyncEntry('kubb-studio', account, { linux: { store: 'secret-service' } }) : null
+  }
 
-  return secret
+  /**
+   * Runs `run` while holding the credential lock. `assertOwner` throws once another process has taken
+   * the lock over, which happens when this one was paused past {@link LOCK_STALE_MS}, so a write made
+   * from an older read never lands on top of the newer owner's.
+   */
+  async #withLock<T>(run: (assertOwner: () => Promise<void>) => Promise<T>): Promise<T> {
+    const lock = path.join(this.home, 'credentials.lock')
+    const ownerFile = path.join(lock, 'owner')
+    await mkdir(this.home, { recursive: true, mode: 0o700 })
+    while (!(await tryLock(lock))) await sleep(LOCK_RETRY_MS)
+    const owner = randomUUID()
+    await writeFile(ownerFile, owner)
+    const owns = async () => {
+      try {
+        return (await readFile(ownerFile, 'utf8')) === owner
+      } catch {
+        return false
+      }
+    }
+    // A keychain prompt can keep the owner waiting past LOCK_STALE_MS, so it keeps the lock fresh.
+    const renew = setInterval(() => {
+      const now = new Date()
+      void utimes(lock, now, now).catch(() => undefined)
+    }, LOCK_STALE_MS / 2)
+    renew.unref()
+    try {
+      return await run(async () => {
+        if (!(await owns())) throw new Error('Another kubb process took over the Studio credentials while this one was paused. Run the command again.')
+      })
+    } finally {
+      clearInterval(renew)
+      // shortcut: the check and the removal are two steps, so a takeover between them is still possible; use an OS file lock if that window matters.
+      if (await owns()) await rm(lock, { recursive: true, force: true }).catch(() => undefined)
+    }
+  }
 }
 
 /**

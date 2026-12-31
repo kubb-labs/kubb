@@ -23,7 +23,11 @@ vi.mock('./run-studio.ts', () => ({
   takePairingCode: () => undefined,
 }))
 vi.mock('./background.ts', () => ({ startWorker, stopWorker }))
-vi.mock('./credentials.ts', () => ({ clearCredentials }))
+vi.mock('./credentials.ts', () => ({
+  CredentialStore: class {
+    clear = clearCredentials
+  },
+}))
 
 describe('routeStudioFlags', () => {
   it('routes flags without a subcommand to studio run', () => {
