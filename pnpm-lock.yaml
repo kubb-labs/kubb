@@ -204,9 +204,6 @@ catalogs:
     oxlint-tsgolint:
       specifier: ^7.1.2000
       version: 7.1.2000
-    pretty-ms:
-      specifier: ^10.0.0
-      version: 10.0.0
     tinyexec:
       specifier: ^1.6.0
       version: 1.6.0
@@ -265,12 +262,15 @@ importers:
       oxlint-tsgolint:
         specifier: 'catalog:'
         version: 7.1.2000
+      publint:
+        specifier: ^0.3.25
+        version: 0.3.25
       taze:
         specifier: ^21.4.0
         version: 21.4.0
       tsdown:
         specifier: 'catalog:'
-        version: 0.23.13(typescript@7.1.2)
+        version: 0.23.13(publint@0.3.25)(typescript@7.1.2)
       turbo:
         specifier: ^2.11.17
         version: 2.11.17
@@ -304,7 +304,7 @@ importers:
     devDependencies:
       tsdown:
         specifier: 'catalog:'
-        version: 0.23.13(typescript@7.1.2)
+        version: 0.23.13(publint@0.3.25)(typescript@7.1.2)
       vite:
         specifier: ^8.4.6
         version: 8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)
@@ -341,9 +341,6 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.12
-      pretty-ms:
-        specifier: 'catalog:'
-        version: 10.0.0
       tinyexec:
         specifier: 'catalog:'
         version: 1.6.0
@@ -359,16 +356,16 @@ importers:
       '@kubb/schema-json':
         specifier: workspace:*
         version: link:../schema-json
+    devDependencies:
+      '@internals/utils':
+        specifier: workspace:*
+        version: link:../../internals/utils
       '@readme/openapi-parser':
         specifier: ^12.0.3
         version: 12.0.3(@scalar/openapi-types@0.9.10)
       '@scalar/openapi-upgrader':
         specifier: ^0.5.10
         version: 0.5.10
-    devDependencies:
-      '@internals/utils':
-        specifier: workspace:*
-        version: link:../../internals/utils
       js-yaml:
         specifier: 'catalog:'
         version: 5.6.2
@@ -390,12 +387,9 @@ importers:
       '@kubb/core':
         specifier: workspace:*
         version: link:../core
-      ofetch:
-        specifier: ^1.5.1
-        version: 1.5.1
       tsdown:
         specifier: 0.23.13
-        version: 0.23.13(typescript@7.1.2)
+        version: 0.23.13(publint@0.3.25)(typescript@7.1.2)
       typescript:
         specifier: 'catalog:'
         version: 7.1.2
@@ -415,6 +409,16 @@ importers:
 
   packages/cli:
     dependencies:
+      '@kubb/core':
+        specifier: workspace:*
+        version: link:../core
+      jiti:
+        specifier: ^2.7.0
+        version: 2.7.0
+      yuku:
+        specifier: ^0.31.0
+        version: 0.31.0
+    devDependencies:
       '@clack/core':
         specifier: ^1.6.1
         version: 1.6.1
@@ -424,34 +428,6 @@ importers:
       '@gunshi/plugin-dryrun':
         specifier: ^0.37.3
         version: 0.37.3
-      '@kubb/core':
-        specifier: workspace:*
-        version: link:../core
-      chokidar:
-        specifier: ^6.0.1
-        version: 6.0.1
-      gunshi:
-        specifier: ^0.37.3
-        version: 0.37.3
-      jiti:
-        specifier: ^2.7.0
-        version: 2.7.0
-      package-manager-detector:
-        specifier: ^1.10.0
-        version: 1.10.0
-      pretty-ms:
-        specifier: 'catalog:'
-        version: 10.0.0
-      tinyexec:
-        specifier: 'catalog:'
-        version: 1.6.0
-      verkit:
-        specifier: ^0.5.0
-        version: 0.5.0
-      yuku:
-        specifier: ^0.31.0
-        version: 0.31.0
-    devDependencies:
       '@internals/shared':
         specifier: workspace:*
         version: link:../../internals/shared
@@ -464,21 +440,24 @@ importers:
       '@kubb/studio':
         specifier: workspace:*
         version: link:../studio
-
-  packages/core:
-    dependencies:
-      '@kubb/ast':
-        specifier: workspace:*
-        version: link:../ast
-      pretty-ms:
-        specifier: 'catalog:'
-        version: 10.0.0
+      gunshi:
+        specifier: ^0.37.3
+        version: 0.37.3
+      package-manager-detector:
+        specifier: ^1.10.0
+        version: 1.10.0
       tinyexec:
         specifier: 'catalog:'
         version: 1.6.0
       verkit:
         specifier: ^0.5.0
         version: 0.5.0
+
+  packages/core:
+    dependencies:
+      '@kubb/ast':
+        specifier: workspace:*
+        version: link:../ast
       yuku:
         specifier: ^0.31.0
         version: 0.31.0
@@ -486,6 +465,12 @@ importers:
       '@internals/utils':
         specifier: workspace:*
         version: link:../../internals/utils
+      tinyexec:
+        specifier: 'catalog:'
+        version: 1.6.0
+      verkit:
+        specifier: ^0.5.0
+        version: 0.5.0
       zod:
         specifier: 'catalog:'
         version: 4.6.7
@@ -501,16 +486,16 @@ importers:
       '@kubb/renderer-jsx':
         specifier: workspace:*
         version: link:../renderer-jsx
+    devDependencies:
+      '@internals/utils':
+        specifier: workspace:*
+        version: link:../../internals/utils
       api-ref-bundler:
         specifier: 1.2.0
         version: 1.2.0
       js-yaml:
         specifier: 'catalog:'
         version: 5.6.2
-    devDependencies:
-      '@internals/utils':
-        specifier: workspace:*
-        version: link:../../internals/utils
       zod:
         specifier: 'catalog:'
         version: 4.6.7
@@ -594,7 +579,7 @@ importers:
     devDependencies:
       tsdown:
         specifier: 'catalog:'
-        version: 0.23.13(typescript@7.1.2)
+        version: 0.23.13(publint@0.3.25)(typescript@7.1.2)
 
   packages/schema-json:
     dependencies:
@@ -614,9 +599,6 @@ importers:
 
   packages/studio:
     dependencies:
-      '@clack/prompts':
-        specifier: ^1.9.1
-        version: 1.9.1
       '@kubb/ast':
         specifier: workspace:*
         version: link:../ast
@@ -626,28 +608,16 @@ importers:
       '@napi-rs/keyring':
         specifier: ^2.1.3
         version: 2.1.3
-      capnweb:
-        specifier: ^0.13.1
-        version: 0.13.1
-      gunshi:
-        specifier: ^0.37.3
-        version: 0.37.3
       jiti:
         specifier: ^2.7.0
         version: 2.7.0
-      ofetch:
-        specifier: ^1.5.1
-        version: 1.5.1
-      pretty-ms:
-        specifier: 'catalog:'
-        version: 10.0.0
-      tinyexec:
-        specifier: 'catalog:'
-        version: 1.6.0
       yuku:
         specifier: ^0.31.0
         version: 0.31.0
     devDependencies:
+      '@clack/prompts':
+        specifier: ^1.9.1
+        version: 1.9.1
       '@internals/shared':
         specifier: workspace:*
         version: link:../../internals/shared
@@ -660,9 +630,18 @@ importers:
       '@kubb/kit':
         specifier: workspace:*
         version: link:../kit
+      capnweb:
+        specifier: ^0.13.1
+        version: 0.13.1
+      gunshi:
+        specifier: ^0.37.3
+        version: 0.37.3
+      tinyexec:
+        specifier: 'catalog:'
+        version: 1.6.0
       tsdown:
         specifier: 'catalog:'
-        version: 0.23.13(typescript@7.1.2)
+        version: 0.23.13(publint@0.3.25)(typescript@7.1.2)
 
   packages/unplugin-kubb:
     dependencies:
@@ -1813,6 +1792,10 @@ packages:
   '@polka/url@1.0.0-next.29':
     resolution: {integrity: sha512-wwQAWhWSuHaag8c4q/KN/vCoeOJYshAIvMQwD4GpSb3OiZklFfvAgmj0VCBBImRpuF/aFgIRzllXlVX93Jevww==}
 
+  '@publint/pack@0.1.7':
+    resolution: {integrity: sha512-4EDEmvxWtgsCnnVeBvtFIFZtUhPPt1+bA9JrSwU4Sa//6oKtzCSlGGXYJr44OD9aGISymbieJ4mCKHUygUDU+g==}
+    engines: {node: '>=18'}
+
   '@quansync/fs@1.1.0':
     resolution: {integrity: sha512-qAPG/t3HqML1TlN7sY/pTbEjzFVAKsMjNNMGheyDosro+kT4iw2KCUoHcVdmliwWjorm4elZbgNQyU2eD97eDg==}
 
@@ -2750,10 +2733,6 @@ packages:
     resolution: {integrity: sha512-7VT13fmjotKpGipCW9JEQAusEPE+Ei8nl6/g4FBAmIm0GOOLMua9NDDo/DWp0ZAxCr3cPq5ZpBqmPAQgDda2Pw==}
     engines: {node: '>= 8.10.0'}
 
-  chokidar@6.0.1:
-    resolution: {integrity: sha512-DdCUGv60+pqzfkIoaZhg1n+tbyRB7BpSoBgcTX0d+rIVjrOqOC0VjBjkqMN207DzuCyzSpKOS4rqNCTS7VMCpA==}
-    engines: {node: '>= 20.19.0'}
-
   chrome-trace-event@1.0.4:
     resolution: {integrity: sha512-rNjApaLzuwaOTjCiT8lSDdGN1APCiqkChLMJxJPWLunPAt5fy8xgU9/jNOchV84wfIxrA0lRQB7oCT8jrn/wrQ==}
     engines: {node: '>=6.0'}
@@ -3286,6 +3265,10 @@ packages:
       uglify-js:
         optional: true
 
+  mri@1.2.0:
+    resolution: {integrity: sha512-tzzskb3bG8LvYGFF/mDTpq3jpI6Q9wc3LEmBaghu+DdCssd1FakN7Bc0hVNmEyGq1bq3RgfkCb3cmQLpNPOroA==}
+    engines: {node: '>=4'}
+
   mrmime@2.0.1:
     resolution: {integrity: sha512-Y3wQdFg2Va6etvQ5I82yUhGdsKrcYox6p7FfL1LbK2J4V01F9TGlepTIhnK24t7koZibmg82KGglhA1XK5IsLQ==}
     engines: {node: '>=10'}
@@ -3306,9 +3289,6 @@ packages:
     engines: {node: '>=20'}
     cpu: [x64, arm64]
     os: [win32]
-
-  node-fetch-native@1.6.7:
-    resolution: {integrity: sha512-g9yhqoedzIUm0nTnTqAQvueMPVOuIY16bqgAJJC8XOOubYFNwz6IER9qs0Gq2Xd0+CecCKFjtdDTMA4u4xG06Q==}
 
   node-releases@2.0.71:
     resolution: {integrity: sha512-cStaBkGexA4a3nKGgUOEwSMTmRkRtj6KQGFAPpa/erYWTA72Hkc63mAP1pAC+TA96cdXdGbX5mKDojzdqRR1Kg==}
@@ -3332,9 +3312,6 @@ packages:
   obug@3.0.0:
     resolution: {integrity: sha512-5vvB5+W7ePv+p3uqxi+RcW1XAzLW0/hxt3/4X4Lc4qHudzOhmBiBwOY6DRob4WnanAEGvNcLjF+KNOufrUoEQw==}
     engines: {node: '>=12.20.0'}
-
-  ofetch@1.5.1:
-    resolution: {integrity: sha512-2W4oUZlVaqAPAil6FUg/difl6YhqhUR7x2eZY4bQCko22UXg3hptq9KLQdqFClV+Wu85UX7hNtdGTngi/1BxcA==}
 
   on-finished@2.3.0:
     resolution: {integrity: sha512-ikqdkGAAyf/X/gPhXGvfgAytDZtDbr+bkNUJ0N9h5MI/dmdgCs3l6hoHrcUv41sRKew3jIwrp4qQDXiK99Utww==}
@@ -3427,13 +3404,14 @@ packages:
     resolution: {integrity: sha512-BcO2AITrmcLMT9E6ePMePF2b8zIO3bDQrwcojnCZFncJ0V5cdITS09TOST7mj1wm/lCCMPmwkYUX3kY5zdLifA==}
     engines: {node: ^10 || ^12 || >=14}
 
-  pretty-ms@10.0.0:
-    resolution: {integrity: sha512-6BWuxY2dCNgT45VnGzZcfNy7WeLqXiZqhhy4aHThTE6KI56R2ZBw9HQ7spPFKYchDizvJbPxTEknIpmW4FSmQA==}
-    engines: {node: '>=22'}
-
   prismjs@1.30.0:
     resolution: {integrity: sha512-DEvV2ZF2r2/63V+tK8hQvrR2ZGn10srHbXviTlcv7Kpzw8jWiNTqbVgjO3IY8RxrrOUF8VPMQQFysYYYv0YZxw==}
     engines: {node: '>=6'}
+
+  publint@0.3.25:
+    resolution: {integrity: sha512-WMMbn/d7JqRlfXQL/JUI4n5skC8cJ5WVr8/wT5mmiYWkUdENkZr1I5rgs2+dQPVRgoJd+JRYtB46MTsuDylw9g==}
+    engines: {node: '>=18'}
+    hasBin: true
 
   quansync@1.0.0:
     resolution: {integrity: sha512-5xZacEEufv3HSTPQuchrvV6soaiACMFnq1H8wkVioctoH3TRha9Sz66lOxRwPK/qZj7HPiSveih9yAyh98gvqA==}
@@ -3447,10 +3425,6 @@ packages:
   readdirp@3.6.0:
     resolution: {integrity: sha512-hOS089on8RduqdbhvQ5Z37A0ESjsqz6qnRcffsMU3495FuTdqSm+7bhJ29JvIOsBDEEnan5DPu9t3To9VRlMzA==}
     engines: {node: '>=8.10.0'}
-
-  readdirp@5.1.1:
-    resolution: {integrity: sha512-Kko+Y5XQ6fM+Ce3dq3m9YGxnacYZYl9cA1wZjaF3Vbry2L3i1qVg8+CAgNPsXRArPMUMCaOR7oa9Nqntc43JKA==}
-    engines: {node: '>= 20.19.0'}
 
   require-from-string@2.0.2:
     resolution: {integrity: sha512-Xf0nWe6RseziFMu+Ap9biiUbmplq6S9/p+7w7YXP/JBHhrUDDUhwa+vANyubuqfZWTveU//DYVGsDG7RKL/vEw==}
@@ -3522,6 +3496,10 @@ packages:
 
   run-parallel@1.2.0:
     resolution: {integrity: sha512-5l4VyZR86LZ/lDxZTR6jqL8AFE2S0IFLMP26AbjsLVADxHdhB/c0GUsH+y39UfCi3dzz8OlQuPmnaJOMoDHQBA==}
+
+  sade@1.8.1:
+    resolution: {integrity: sha512-xal3CZX1Xlo/k4ApwCFrHVACi9fBqJ7V+mwhBsuf/1IOKbBy098Fex+Wa/5QMubw09pSZ/u8EY8PWgevJsXp1A==}
+    engines: {node: '>=6'}
 
   schema-utils@4.8.8:
     resolution: {integrity: sha512-wwFYd8/1KlKvV3MV5zGIr0EjWXyex+2OMrtQSDmhtQDLOYeTpW03esDLL5gYpkSeu8umKhz/0yn5XeO5LHV60g==}
@@ -4786,6 +4764,10 @@ snapshots:
 
   '@polka/url@1.0.0-next.29': {}
 
+  '@publint/pack@0.1.7':
+    dependencies:
+      tinyexec: 1.6.0
+
   '@quansync/fs@1.1.0':
     dependencies:
       quansync: 1.0.0
@@ -5450,10 +5432,6 @@ snapshots:
     optionalDependencies:
       fsevents: 2.3.3
 
-  chokidar@6.0.1:
-    dependencies:
-      readdirp: 5.1.1
-
   chrome-trace-event@1.0.4: {}
 
   commander@2.20.3: {}
@@ -5901,6 +5879,8 @@ snapshots:
       lightningcss: 1.33.0
       postcss: 8.5.35
 
+  mri@1.2.0: {}
+
   mrmime@2.0.1: {}
 
   ms@2.0.0: {}
@@ -5911,8 +5891,6 @@ snapshots:
 
   napi-windows-process-start-time@0.1.0:
     optional: true
-
-  node-fetch-native@1.6.7: {}
 
   node-releases@2.0.71: {}
 
@@ -5927,12 +5905,6 @@ snapshots:
   object-assign@4.1.1: {}
 
   obug@3.0.0: {}
-
-  ofetch@1.5.1:
-    dependencies:
-      destr: 2.0.5
-      node-fetch-native: 1.6.7
-      ufo: 1.6.4
 
   on-finished@2.3.0:
     dependencies:
@@ -6043,9 +6015,14 @@ snapshots:
       picocolors: 1.1.1
       source-map-js: 1.3.0
 
-  pretty-ms@10.0.0: {}
-
   prismjs@1.30.0: {}
+
+  publint@0.3.25:
+    dependencies:
+      '@publint/pack': 0.1.7
+      package-manager-detector: 1.10.0
+      picocolors: 1.1.1
+      sade: 1.8.1
 
   quansync@1.0.0: {}
 
@@ -6059,8 +6036,6 @@ snapshots:
   readdirp@3.6.0:
     dependencies:
       picomatch: 2.3.2
-
-  readdirp@5.1.1: {}
 
   require-from-string@2.0.2: {}
 
@@ -6181,6 +6156,10 @@ snapshots:
     dependencies:
       queue-microtask: 1.2.3
 
+  sade@1.8.1:
+    dependencies:
+      mri: 1.2.0
+
   schema-utils@4.8.8(webpack@5.114.4(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.35)):
     dependencies:
       '@types/json-schema': 7.0.15
@@ -6277,7 +6256,7 @@ snapshots:
 
   totalist@3.0.1: {}
 
-  tsdown@0.23.13(typescript@7.1.2):
+  tsdown@0.23.13(publint@0.3.25)(typescript@7.1.2):
     dependencies:
       cac: 7.1.1
       defu: 6.1.7
@@ -6294,6 +6273,7 @@ snapshots:
       unconfig-core: 7.5.0
       verkit: 0.5.0
     optionalDependencies:
+      publint: 0.3.25
       typescript: 7.1.2
     transitivePeerDependencies:
       - '@volar/typescript'

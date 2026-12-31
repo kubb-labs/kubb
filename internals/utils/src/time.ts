@@ -1,5 +1,3 @@
-import prettyMs from 'pretty-ms'
-
 /**
  * Calculates elapsed time in milliseconds from a high-resolution `process.hrtime` start time.
  * Rounds to 2 decimal places for sub-millisecond precision without noise.
@@ -17,9 +15,16 @@ export function getElapsedMs(hrStart: [number, number]): number {
   return Math.round(ms * 100) / 100
 }
 
+const UNITS = [
+  ['y', 31_536_000_000],
+  ['d', 86_400_000],
+  ['h', 3_600_000],
+  ['m', 60_000],
+] as const
+
 /**
  * Converts a millisecond duration into a human-readable string in the largest fitting unit.
- * Keeps one decimal under 10 seconds and none above.
+ * Keeps one decimal under 10 seconds and none above. Seconds are cut off, never rounded up.
  *
  * @example
  * ```ts
@@ -30,5 +35,19 @@ export function getElapsedMs(hrStart: [number, number]): number {
  * ```
  */
 export function formatMs(ms: number): string {
-  return prettyMs(ms, { secondsDecimalDigits: ms < 10_000 ? 1 : 0 })
+  // Capped, so 999.6 never prints as `1000ms`.
+  if (ms < 1000) return `${ms >= 1 ? Math.min(Math.round(ms), 999) : Math.ceil(ms)}ms`
+
+  const parts: Array<string> = []
+  let rest = Math.trunc(ms)
+  for (const [unit, size] of UNITS) {
+    const count = Math.floor(rest / size)
+    if (count > 0) parts.push(`${count}${unit}`)
+    rest -= count * size
+  }
+
+  // Whole milliseconds keep the division exact enough that 1.5 never prints as 1.4.
+  const seconds = ms < 10_000 ? Math.floor(rest / 100) / 10 : Math.floor(rest / 1000)
+  if (seconds > 0 || parts.length === 0) parts.push(`${seconds}s`)
+  return parts.join(' ')
 }

@@ -1,4 +1,4 @@
 import { defineConfig } from 'tsdown'
-import { packageBuilds } from '../../configs/tsdown.ts'
+import { packageBuild } from '../../configs/tsdown.ts'
 
-export default defineConfig(packageBuilds({ deps: { neverBundle: [/^@kubb\//, 'vitest'], alwaysBundle: [/@internals/], onlyBundle: false } }))
+export default defineConfig(packageBuild({ external: ['vitest'], bundled: ['tinyexec', 'verkit', 'zod'] }))

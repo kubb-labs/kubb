@@ -1,7 +1,6 @@
 import { type BuildUploadMetadata, isPlainObject, type PublishedBuild } from '@internals/shared'
-import { retryAfterMs, wait } from '@internals/utils'
+import { post, retryAfterMs, wait } from '@internals/utils'
 import { Diagnostics } from '@kubb/core'
-import { ofetch } from 'ofetch'
 
 const UPLOAD_TIMEOUT_MS = 120_000
 // How long Studio gets to store a build it accepted with a 202, so a CI job never waits on it forever.
@@ -120,13 +119,15 @@ async function send({
 }): Promise<{ published: PublishedBuild; status: number; headers: Headers }> {
   const timeout = AbortSignal.timeout(UPLOAD_TIMEOUT_MS)
   // A redirect would forward the CI key and tarball to wherever it points.
-  const { ok, status, headers, _data } = await ofetch.raw<{ build?: PublishedBuild; message?: string | undefined; data?: { upgradeUrl?: string } }>(url.href, {
-    method: 'POST',
+  const {
+    ok,
+    status,
+    headers,
+    data: _data,
+  } = await post<{ build?: PublishedBuild; message?: string | undefined; data?: { upgradeUrl?: string } }>(url.href, {
     headers: { 'x-api-key': apiKey, prefer: 'respond-async' },
     body,
-    redirect: 'error',
     signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
-    ignoreResponseError: true,
   })
 
   if (!ok) {

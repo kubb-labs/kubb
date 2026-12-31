@@ -66,12 +66,12 @@
   "dependencies": {
     "@kubb/ast": "workspace:^",
     "@kubb/core": "workspace:^",
-    "@kubb/renderer-jsx": "workspace:*",
-    "api-ref-bundler": "1.2.0",
-    "js-yaml": "catalog:"
+    "@kubb/renderer-jsx": "workspace:*"
   },
   "devDependencies": {
     "@internals/utils": "workspace:*",
+    "api-ref-bundler": "1.2.0",
+    "js-yaml": "catalog:",
     "zod": "catalog:"
   },
   "engines": {
