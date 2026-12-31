@@ -8,7 +8,7 @@ export const command = studioCommand({
   examples: ['kubb studio pair', 'kubb studio pair --url http://localhost:3000'].join('\n'),
   args: { ...studioConnectionArgs, ...studioOpenArg, ...logLevelArg },
   async action(options) {
-    const { login, redeemPairing, takePairingCode } = await import('../run-studio.ts')
+    const { login, redeemPairing, takePairingCode } = await import('../pair-machine.ts')
     const pairingCode = takePairingCode()
     await (pairingCode ? redeemPairing(options, { pairingCode }) : login(options))
   },
