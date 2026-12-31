@@ -103,11 +103,21 @@ describe('CredentialStore.clear', () => {
     await expect(readFile(new CredentialStore().path, 'utf8')).rejects.toThrow(/ENOENT/)
   })
 
-  it('resolves true when the token was in the credential file, with no keychain', async () => {
+  it('resolves true when the token and the runner key were in the credential file, with no keychain', async () => {
     keychain.available = false
-    await new CredentialStore().write({ studioUrl: 'https://kubb.studio', token: 'token', runnerId: '1', runnerSlug: 'brave-otter' })
+    await new CredentialStore().write({ studioUrl: 'https://kubb.studio', token: 'token', privateKey: 'pem', runnerId: '1', runnerSlug: 'brave-otter' })
 
     await expect(new CredentialStore().clear()).resolves.toBe(true)
+  })
+
+  it('resolves false when a refreshed token moved to the file and the keychain that holds the runner key does not answer', async () => {
+    await new CredentialStore().write({ studioUrl: 'https://kubb.studio', token: 'token', privateKey: 'pem', runnerId: '1', runnerSlug: 'brave-otter' })
+    keychain.available = false
+    await new CredentialStore().saveRefreshedToken({ token: 'refreshed', issuedAt: '2026-01-01T00:00:00.000Z' }, ['token'])
+    expect(JSON.parse(await readFile(new CredentialStore().path, 'utf8'))).toMatchObject({ token: 'refreshed' })
+
+    await expect(new CredentialStore().clear()).resolves.toBe(false)
+    expect([...keychain.items.values()]).toContain('pem')
   })
 })
 

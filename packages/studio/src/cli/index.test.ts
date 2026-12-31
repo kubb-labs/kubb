@@ -101,13 +101,13 @@ describe('studio subcommands', () => {
     expect(login).not.toHaveBeenCalled()
   })
 
-  it('says the keychain still holds the token when it did not answer kubb studio unpair', async () => {
+  it('says the keychain may still hold the token or the runner key when it did not answer kubb studio unpair', async () => {
     clearCredentials.mockResolvedValueOnce(false)
     using log = vi.spyOn(console, 'log').mockImplementation(() => {})
 
     await runKubb(['studio', 'unpair'])
 
-    expect(log).toHaveBeenCalledWith(expect.stringContaining('still holds the token'))
+    expect(log).toHaveBeenCalledWith(expect.stringContaining('may still hold the token or the runner key'))
   })
 
   it('stops the background worker through the runner that prints a failure for kubb studio stop', async () => {

@@ -292,7 +292,7 @@ export class CredentialStore {
   /**
    * Forgets the stored credential. Succeeds when there was nothing to forget. Given a `token`, a
    * credential another process stored since, with a different token, is kept. Resolves `false` when
-   * the keychain holds the token and did not answer, so the token is still there.
+   * the keychain may hold the token or the runner key and did not answer, so they are still there.
    */
   clear(token?: string): Promise<boolean> {
     return this.#withLock(async (assertOwner) => {
@@ -303,7 +303,9 @@ export class CredentialStore {
       await rm(this.path, { force: true })
       const forgotten = await Promise.all((['token', 'privateKey'] as const).map((secret) => this.#forgetSecret(secret)))
 
-      return !stored?.tokenHash || forgotten.every(Boolean)
+      // A secret that is not in the file is in the keychain, where a refreshed token can leave the runner key alone.
+      const inKeychain = stored && (!fileSecret(stored.token) || !fileSecret(stored.privateKey))
+      return !inKeychain || forgotten.every(Boolean)
     })
   }
 
