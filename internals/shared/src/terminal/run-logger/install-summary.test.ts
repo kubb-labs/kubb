@@ -259,7 +259,7 @@ describe('plain output', () => {
   })
 
   it('prints only the output of a failed command, after the summary', async () => {
-    const passed = { command: 'prettier', args: ['--write'], success: true, error: null } as const
+    const passed = { command: 'prettier', args: ['--write'], success: true } as const
     const failed = { command: 'oxlint', args: [], success: false, error: new Error('exit 1'), stdout: '\nsrc/gen/pet.ts: unused import\n' } as const
     const blocks = await printPlain((run) => {
       start(run, config)

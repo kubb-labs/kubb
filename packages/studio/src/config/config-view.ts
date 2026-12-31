@@ -54,9 +54,11 @@ export function toEntryView(config: Config, extensions: InstalledExtensions): Co
       name: toStudioName({ name: resolveMeta(plugin).name, extensions }),
       options: toJSONOptions(plugin.options),
     })),
-    adapter: config.adapter && {
-      name: toStudioName({ name: resolveMeta(config.adapter).name, extensions, kind: 'adapter' }),
-      options: toJSONOptions(config.adapter.options),
-    },
+    ...(config.adapter && {
+      adapter: {
+        name: toStudioName({ name: resolveMeta(config.adapter).name, extensions, kind: 'adapter' }),
+        options: toJSONOptions(config.adapter.options),
+      },
+    }),
   }
 }

@@ -16,7 +16,7 @@ export function findDeclarations(text: string): Array<{ name: string; offset: nu
 
 function declaredIds(statement: ProgramStatement): Array<{ name: string; start: number }> {
   const node = 'declaration' in statement && statement.declaration ? statement.declaration : statement
-  const ids: Array<unknown> = 'declarations' in node ? node.declarations.map((item) => item.id) : ['id' in node ? node.id : null]
+  const ids: Array<unknown> = 'declarations' in node ? node.declarations.map((item) => item.id) : 'id' in node ? [node.id] : []
   return ids.filter(isIdentifier)
 }
 

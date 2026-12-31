@@ -41,7 +41,7 @@ export async function readInstalledPackages({ root, packages = [], resolveFrom =
       }
     }),
   ]
-  const packageJSON = await readJSON(path.join(root, 'package.json')).catch(() => null)
+  const packageJSON = await readJSON(path.join(root, 'package.json')).catch(() => undefined)
   const groups = isRecord(packageJSON) ? [packageJSON.dependencies, packageJSON.devDependencies] : []
   const dependencies = groups.flatMap((record) => (typeof record === 'object' && record !== null ? Object.keys(record) : []))
 

@@ -22,7 +22,7 @@ export type ServerOptions = {
  * Reads the server URL from the document's `servers` array at `server.index`,
  * interpolating any `server.variables` into the URL template.
  *
- * Returns `null` when `server.index` is omitted or out of range.
+ * Returns `undefined` when `server.index` is omitted or out of range.
  *
  * @example Resolve the first server
  * `resolveBaseUrl({ document, server: { index: 0 } })`
@@ -30,11 +30,11 @@ export type ServerOptions = {
  * @example Override a path variable
  * `resolveBaseUrl({ document, server: { index: 0, variables: { version: 'v2' } } })`
  */
-export function resolveBaseUrl({ document, server }: { document: Document; server?: ServerOptions | undefined }): string | null {
+export function resolveBaseUrl({ document, server }: { document: Document; server?: ServerOptions | undefined }): string | undefined {
   const index = server?.index
   const entry = index !== undefined ? document.servers?.at(index) : undefined
 
-  return entry?.url ? resolveServerUrl(entry, server?.variables) : null
+  return entry?.url ? resolveServerUrl(entry, server?.variables) : undefined
 }
 
 /**
@@ -57,13 +57,14 @@ export function resolveServerUrl(server: ServerObject, overrides?: Record<string
   }
 
   let url = server.url
-  for (const [key, variable] of Object.entries(server.variables)) {
-    const value = overrides?.[key] ?? (variable.default != null ? String(variable.default) : undefined)
+  // The document is outside input, so a variable that is `null` counts as one with no default.
+  for (const [key, variable] of Object.entries<ServerVariableObject | null>(server.variables)) {
+    const value = overrides?.[key] ?? (variable?.default != null ? String(variable.default) : undefined)
     if (value === undefined) {
       continue
     }
 
-    if (variable.enum?.length && !variable.enum.some((e: unknown) => String(e) === value)) {
+    if (variable?.enum?.length && !variable.enum.some((e: unknown) => String(e) === value)) {
       throw new Diagnostics.Error({
         code: Diagnostics.code.invalidServerVariable,
         severity: 'error',

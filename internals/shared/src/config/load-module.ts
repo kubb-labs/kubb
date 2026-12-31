@@ -43,15 +43,15 @@ export type LoadModuleOptions = {
 }
 
 /**
- * The load a module belongs to, or `null` for a module outside a config load. A CommonJS file
+ * The load a module belongs to, or `undefined` for a module outside a config load. A CommonJS file
  * counts by its name, since `require` gives its imports a parent without the query.
  */
-function loadOf(url: string | undefined): string | null {
-  if (!url?.startsWith('file:')) return null
+function loadOf(url: string | undefined): string | undefined {
+  if (!url?.startsWith('file:')) return undefined
 
   const parsed = new URL(url)
 
-  return parsed.searchParams.get(LOAD_PARAM) ?? (commonJsFiles.has(fileURLToPath(parsed)) ? String(loads) : null)
+  return parsed.searchParams.get(LOAD_PARAM) ?? (commonJsFiles.has(fileURLToPath(parsed)) ? String(loads) : undefined)
 }
 
 /**
@@ -124,7 +124,7 @@ function register(): void {
   nodeModule.registerHooks({
     resolve(specifier, context, nextResolve) {
       const load = loadOf(context.parentURL)
-      if (load === null || !context.parentURL) return nextResolve(specifier, context)
+      if (load === undefined || !context.parentURL) return nextResolve(specifier, context)
 
       let resolved: ReturnType<typeof nextResolve>
       try {
@@ -144,7 +144,7 @@ function register(): void {
       return { ...resolved, url: url.href }
     },
     load(url, context, nextLoad) {
-      if (loadOf(url) === null) return nextLoad(url, context)
+      if (loadOf(url) === undefined) return nextLoad(url, context)
 
       const filePath = fileURLToPath(url)
       if (TYPESCRIPT_EXTENSION.test(filePath) || JSX_EXTENSION.test(filePath)) return { ...compile(filePath), shortCircuit: true }

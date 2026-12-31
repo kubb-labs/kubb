@@ -3,7 +3,7 @@ import { defineMacro } from './define-macro.ts'
 import { enumPropName } from '../naming/schema-names.ts'
 
 export type MacroEnumNameProps = {
-  parentName: string | null | undefined
+  parentName: string | undefined
   propName: string
   enumSuffix: string
 }
@@ -24,7 +24,7 @@ export function macroEnumName({ parentName, propName, enumSuffix }: MacroEnumNam
     schema(node) {
       const enumNode = ast.schema.narrow(node, 'enum')
 
-      if (enumNode?.primitive === 'boolean') return { ...node, name: null }
+      if (enumNode?.primitive === 'boolean') return { ...node, name: undefined }
       if (enumNode) return { ...node, name: enumPropName(parentName, propName, enumSuffix) }
 
       return undefined

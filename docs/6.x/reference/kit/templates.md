@@ -139,7 +139,7 @@ Any other `source` fails with `KUBB_PLUGIN_NOT_FOUND`.
 | ---------------------------------- | --------------------------------------------------------------------------- |
 | `ctx.from(source).resolver`        | The plugin's resolver, whose name methods return a `RefName`                |
 | `ctx.from(source).ref(node, name)` | A name no resolver method returns, with the import from the file for `node` |
-| `ctx.from(source).options(node)`   | The [options](#from-options) the plugin writes `node` with, or `null`       |
+| `ctx.from(source).options(node)`   | The [options](#from-options) the plugin writes `node` with, or `undefined`  |
 
 A `RefName` is `{ name, import }`, and prints as the name.
 
@@ -169,7 +169,7 @@ const enumOptions = ctx.from('plugin-ts').options('PetStatus')?.enum
 ```
 
 - `options` takes an operation node, a schema node, or a schema name. For a `$ref`, pass `ast.ref.getName(node)`.
-- It returns `null` for a name the document does not have, and for a node the plugin's `include` or `exclude` rules leave out.
+- It returns `undefined` for a name the document does not have, and for a node the plugin's `include` or `exclude` rules leave out.
 - An operation is matched as you pass it, before the plugin's macros.
 
 ## `code` {#code}

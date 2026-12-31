@@ -7,11 +7,11 @@ import type { SchemaNode, SchemaNodeByType } from './schema.ts'
  * @example
  * ```ts
  * const schema = createSchema({ type: 'string' })
- * const stringNode = narrowSchema(schema, 'string') // StringSchemaNode | null
+ * const stringNode = narrowSchema(schema, 'string') // StringSchemaNode | undefined
  * ```
  */
-export function narrowSchema<T extends SchemaNode['type']>(node: SchemaNode | undefined, type: T): SchemaNodeByType[T] | null {
-  return node?.type === type ? (node as SchemaNodeByType[T]) : null
+export function narrowSchema<T extends SchemaNode['type']>(node: SchemaNode | undefined, type: T): SchemaNodeByType[T] | undefined {
+  return node?.type === type ? (node as SchemaNodeByType[T]) : undefined
 }
 
 /**

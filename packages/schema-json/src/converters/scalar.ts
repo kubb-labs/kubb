@@ -26,7 +26,7 @@ export function getNumericConstraints(schema: SchemaObject): Pick<ast.NumberSche
  * Builds a `null` scalar node carrying the schema's documentation. Shared by the `const: null`
  * and the drf-spectacular `NullEnum` (`{ enum: [null] }`) branches, which render identically.
  */
-export function createNullNode(schema: SchemaObject, name: string | null | undefined, nullable?: true): ast.SchemaNode {
+export function createNullNode(schema: SchemaObject, name: string | undefined, nullable?: true): ast.SchemaNode {
   return ast.factory.createSchema({
     type: 'null',
     primitive: 'null',

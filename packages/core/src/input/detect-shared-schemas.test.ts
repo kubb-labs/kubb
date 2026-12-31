@@ -25,7 +25,7 @@ function makeConfig(schemas: Array<SchemaNode>, shared: Config['shared'] = { pat
     input: './spec.json',
     output: { path: './gen/api', write: false },
     shared,
-    adapter: createMockedAdapter({ parse: vi.fn(async () => ({ node: ast.factory.createInput({ schemas }), document: null })) }),
+    adapter: createMockedAdapter({ parse: vi.fn(async () => ({ node: ast.factory.createInput({ schemas }) })) }),
     plugins: [],
   }
 }

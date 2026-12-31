@@ -45,7 +45,7 @@ export function resolveSchemaProperties({ node, propertyName }: { node: SchemaNo
 function walkSchema(node: SchemaNode, through: 'union' | 'intersection', visit: (schema: SchemaNode) => void): void {
   const visited = new WeakSet<SchemaNode>()
 
-  function walk(current: SchemaNode | null | undefined): void {
+  function walk(current: SchemaNode | undefined): void {
     if (!current || visited.has(current)) return
     visited.add(current)
     visit(current)

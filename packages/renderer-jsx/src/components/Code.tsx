@@ -1,8 +1,7 @@
 import type { ast } from '@kubb/ast'
-import type { Key, KubbReactElement, KubbReactNode } from '../kubb-react-element.ts'
+import type { KubbReactElement, KubbReactNode } from '../kubb-react-element.ts'
 
 export type CodeProps = {
-  key?: Key | undefined
   name: string
   /**
    * Lists the declaration in barrels. The text still needs its own `export` keyword.

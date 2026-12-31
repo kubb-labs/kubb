@@ -130,19 +130,19 @@ async function isToolAvailable(name: string, cwd?: string): Promise<boolean> {
 }
 
 /**
- * Returns the first installed executable from `candidates`, or `null` when none are found.
+ * Returns the first installed executable from `candidates`, or `undefined` when none are found.
  *
  * Not memoized: a long-running host that probes repeatedly should cache the result itself, and a
  * `--watch` build should keep noticing a tool installed mid-session.
  */
-export async function detectTool<TName extends string>(candidates: ReadonlyArray<TName>, cwd?: string): Promise<TName | null> {
+export async function detectTool<TName extends string>(candidates: ReadonlyArray<TName>, cwd?: string): Promise<TName | undefined> {
   for (const candidate of candidates) {
     if (await isToolAvailable(candidate, cwd)) {
       return candidate
     }
   }
 
-  return null
+  return undefined
 }
 
 /**

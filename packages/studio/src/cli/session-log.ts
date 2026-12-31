@@ -25,7 +25,7 @@ export class SessionLog {
   readonly #ctx: LoggerContext
   readonly #spinner: Spinner
   // The last generation's outcome, for the run line that `studio:request:done` prints after it.
-  #run: { fileCount: number; ms: number; errors: number } | null = null
+  #run: { fileCount: number; ms: number; errors: number } | undefined
 
   constructor(options: SummaryOptions) {
     this.#summary = installSummary(options)
@@ -133,7 +133,7 @@ export class SessionLog {
 
   #printRun({ request, message, requestedBy, status }: EventData<'studio:request:done'>): void {
     const run = this.#run
-    this.#run = null
+    this.#run = undefined
     this.#spinner.stop()
     const took = request === 'generate' && run ? `${pluralize(run.fileCount, 'file')} in ${formatMs(run.ms)} ` : ''
     const result =

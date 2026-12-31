@@ -16,13 +16,13 @@ function setup(schemas: Record<string, unknown>) {
 
 const ref = (name: string) => ({ $ref: `#/components/schemas/${name}` })
 
-/** The enum values a narrowed member pins its discriminator property to, or `null` when it was not narrowed. */
-function narrowedValues(node: ast.SchemaNode, propertyName: string): Array<unknown> | null {
+/** The enum values a narrowed member pins its discriminator property to, or `undefined` when it was not narrowed. */
+function narrowedValues(node: ast.SchemaNode, propertyName: string): Array<unknown> | undefined {
   const intersection = ast.schema.narrow(node, 'intersection')
-  if (!intersection) return null
+  if (!intersection) return undefined
   const literal = ast.schema.narrow(intersection.members!.at(-1), 'object')
   const property = literal?.properties?.find((prop) => prop.name === propertyName)
-  return ast.schema.narrow(property?.schema, 'enum')?.enumValues ?? null
+  return ast.schema.narrow(property?.schema, 'enum')?.enumValues
 }
 
 describe('typedKeys', () => {
@@ -98,7 +98,7 @@ describe('narrowUnionMembers', () => {
     })
 
     expect(narrowedValues(cat!, 'petType')).toStrictEqual(['Cat'])
-    expect(narrowedValues(dog!, 'petType')).toBeNull()
+    expect(narrowedValues(dog!, 'petType')).toBeUndefined()
   })
 
   function narrowCat({

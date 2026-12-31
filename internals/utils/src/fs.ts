@@ -47,36 +47,36 @@ export async function read(path: string): Promise<string> {
 }
 
 /**
- * Reads the file at `path` as a UTF-8 string, or `null` when it does not exist or cannot be read.
+ * Reads the file at `path` as a UTF-8 string, or `undefined` when it does not exist or cannot be read.
  * Uses `Bun.file().text()` when running under Bun, `fs.readFileSync` otherwise.
  *
  * @example
  * ```ts
- * const stored = await readIfExists('./src/gen/Pet.ts') // null on a first run
+ * const stored = await readIfExists('./src/gen/Pet.ts') // undefined on a first run
  * ```
  */
-export async function readIfExists(path: string): Promise<string | null> {
+export async function readIfExists(path: string): Promise<string | undefined> {
   if (runtime.isBun) {
     return Bun.file(path)
       .text()
-      .catch(() => null)
+      .catch(() => undefined)
   }
   // A small read is faster on the main thread than a thread-pool round trip, and `existsSync`
   // answers a missing file without building an error.
-  if (!existsSync(path)) return null
+  if (!existsSync(path)) return undefined
   try {
     return readFileSync(path, 'utf8')
   } catch (_error) {
-    return null
+    return undefined
   }
 }
 
 export type WriteOptions = {
   /**
-   * Previously read content, or `null` when the file does not exist.
-   * Omitting this value reads the file before writing.
+   * What the file holds, when the caller already knows: `text` is its content, or `undefined` for a file that does
+   * not exist. Omitting this value reads the file before writing.
    */
-  stored?: string | null
+  stored?: { text: string | undefined } | undefined
 }
 
 /**
@@ -102,18 +102,18 @@ export function matchesStored({ stored, source }: { stored: string; source: stri
  * @example
  * ```ts
  * await write('./src/Pet.ts', source)         // writes and returns the trimmed content plus a newline
- * await write('./src/Pet.ts', source)         // null — file unchanged
- * await write('./src/Pet.ts', '  ')           // null — empty content skipped
+ * await write('./src/Pet.ts', source)         // undefined — file unchanged
+ * await write('./src/Pet.ts', '  ')           // undefined — empty content skipped
  * ```
  */
-export async function write(path: string, data: string, options: WriteOptions = {}): Promise<string | null> {
+export async function write(path: string, data: string, options: WriteOptions = {}): Promise<string | undefined> {
   const trimmed = data.trim()
-  if (trimmed === '') return null
+  if (trimmed === '') return undefined
 
   const content = `${trimmed}\n`
   const resolved = resolve(path)
-  const stored = options.stored === undefined ? await readIfExists(resolved) : options.stored
-  if (matchesStored({ stored: stored ?? '', source: trimmed })) return null
+  const stored = options.stored === undefined ? await readIfExists(resolved) : options.stored.text
+  if (matchesStored({ stored: stored ?? '', source: trimmed })) return undefined
 
   await writeRaw(resolved, content)
 

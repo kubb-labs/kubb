@@ -27,9 +27,9 @@ const INDEX_KEY = 'studio/generations.json'
 
 /**
  * Files a run produced, or the output directory held, keyed by path relative to the project root.
- * `read` returns the content of one of `paths`, or `null` when it has none.
+ * `read` returns the content of one of `paths`, or `undefined` when it has none.
  */
-export type SourceFiles = { read: (path: string) => Promise<string | null>; paths: Set<string> }
+export type SourceFiles = { read: (path: string) => Promise<string | undefined>; paths: Set<string> }
 
 /**
  * A set as kept in the store.
@@ -101,7 +101,7 @@ export async function generate({
   git?: GitInputOptions | undefined
   /** Also build the {@link CodeIndex}. Off by default, so a generation that does not send it does no extra work. */
   codeIndex?: boolean
-}): Promise<SourceFiles & { input: InputNode | null; document: unknown; codeIndex?: CodeIndex }> {
+}): Promise<SourceFiles & { input: InputNode | undefined; document: unknown; codeIndex?: CodeIndex }> {
   const config = defined(configs[only])
   const { output } = allowExec ? config : withoutExec(config)
   // A formatter, a linter, or a post-generate command can move code after Kubb printed it.
@@ -116,9 +116,9 @@ export async function generate({
   if (!result.success) throw generationFailure(result.diagnostics)
 
   const { root } = result.kubb.config
-  const texts = new Map(result.files.map((file) => [relativeStoragePath({ root, filePath: file.path }), file.text ?? null]))
+  const texts = new Map(result.files.map((file) => [relativeStoragePath({ root, filePath: file.path }), file.text]))
   return {
-    read: result.kubb.config.output.write === false ? async (path) => texts.get(path) ?? null : (path) => readIfExists(resolve(root, path)),
+    read: result.kubb.config.output.write === false ? async (path) => texts.get(path) : (path) => readIfExists(resolve(root, path)),
     paths: new Set(texts.keys()),
     input: result.input,
     document: result.document,
@@ -161,21 +161,21 @@ export async function listDisk({ root, outputPath, maxFiles }: { root: string; o
   return { read: (path) => readIfExists(resolve(root, path)), paths: new Set(paths) }
 }
 
-function serializeInput(input: InputNode): string | null {
+function serializeInput(input: InputNode): string | undefined {
   try {
     return JSON.stringify(input)
   } catch {
     // An adapter can return what JSON cannot hold, which must not fail a finished generation.
-    return null
+    return undefined
   }
 }
 
-function serializeDocument(document: object): string | null {
+function serializeDocument(document: object): string | undefined {
   try {
     return JSON.stringify(document)
   } catch {
     // A document with a circular reference must not fail a finished generation.
-    return null
+    return undefined
   }
 }
 
@@ -188,18 +188,46 @@ export type GenerationStoreOptions = {
 // Hashed so a run id from the wire can never point outside the store.
 const dirOf = (runId: string) => `studio/generations/${hashOf(runId)}/`
 
+const isByteCount = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value >= 0
+
+function isKeptSet(value: unknown): value is KeptSet {
+  if (!isRecord(value)) return false
+  const { paths, hashes, bytes } = value
+  return Array.isArray(paths) && paths.every((path) => typeof path === 'string') && isRecord(hashes) && isByteCount(bytes)
+}
+
+/** The entry as a kept generation, or `undefined` when the index holds something else, such as a file cut short. */
+function toKeptGeneration(entry: unknown): KeptGeneration | undefined {
+  if (!isRecord(entry) || typeof entry.runId !== 'string' || !isKeptSet(entry.output)) return undefined
+  const { runId, output, initial, inputBytes, documentBytes } = entry
+  return {
+    runId,
+    output,
+    ...(initial === true && { initial }),
+    ...(isByteCount(inputBytes) && { inputBytes }),
+    ...(isByteCount(documentBytes) && { documentBytes }),
+  }
+}
+
 /**
- * Reads the stored index. `stale` holds the ids of the entries a runner from before `runId` wrote: nothing can look
- * them up, so their files are only removed.
+ * Reads the stored index. `stale` holds the ids of the entries a runner from before `runId` wrote, and of the entries
+ * that name a run without a readable output set: nothing can look them up, so their files are only removed.
  */
-function parseIndex(stored: string | null): { kept: Array<KeptGeneration>; stale: Array<string> } {
+function parseIndex(stored: string | undefined): { kept: Array<KeptGeneration>; stale: Array<string> } {
   try {
     const parsed: unknown = stored ? JSON.parse(stored) : []
     const entries: Array<unknown> = Array.isArray(parsed) ? parsed : []
 
+    const kept = entries.flatMap((entry) => toKeptGeneration(entry) ?? [])
+    const keptIds = new Set(kept.map((entry) => entry.runId))
+
     return {
-      kept: entries.filter((entry): entry is KeptGeneration => isRecord(entry) && typeof entry.runId === 'string'),
-      stale: entries.flatMap((entry) => (isRecord(entry) && typeof entry.runId !== 'string' && typeof entry.jobId === 'string' ? [entry.jobId] : [])),
+      kept,
+      stale: entries.flatMap((entry) => {
+        if (!isRecord(entry)) return []
+        const id = typeof entry.runId === 'string' ? entry.runId : entry.jobId
+        return typeof id === 'string' && !keptIds.has(id) ? [id] : []
+      }),
     }
   } catch {
     return { kept: [], stale: [] }
@@ -232,7 +260,7 @@ export class GenerationStore {
 
   async #load(): Promise<Array<KeptGeneration>> {
     if (this.#index) return this.#index
-    const stored = await this.#storage.readItem(INDEX_KEY).catch(() => null)
+    const stored = await this.#storage.readItem(INDEX_KEY).catch(() => undefined)
     const { kept, stale } = parseIndex(stored)
     // An add that finished while this read waited wins over the older copy on disk.
     this.#index ??= kept
@@ -255,7 +283,7 @@ export class GenerationStore {
         // Output outside the root would land outside the store too.
         if (path.split('/').includes('..')) return
         const content = await files.read(path)
-        if (content === null) return
+        if (content === undefined) return
         hashes[path] = hashOf(content)
         bytes += Buffer.byteLength(content)
         if (bytes <= maxSetBytes) await storage.writeItem(`${dirOf(runId)}output/${path}`, content)
@@ -336,10 +364,10 @@ export class GenerationStore {
    * Keeps the `InputNode` of `runId` and returns its size in bytes, or 0 when it keeps none. A ref schema loses
    * the copy of its target, which `input.schemas` holds: with it, a large spec outgrows what `JSON.stringify` can return.
    */
-  async keepInput({ runId, input, maxSetMb }: { runId: string; input: InputNode | null; maxSetMb: number }): Promise<number> {
+  async keepInput({ runId, input, maxSetMb }: { runId: string; input: InputNode | undefined; maxSetMb: number }): Promise<number> {
     if (!input) return 0
     const json = serializeInput(input)
-    if (json === null) return 0
+    if (json === undefined) return 0
     const bytes = Buffer.byteLength(json)
     if (bytes > maxSetMb * MB) return 0
     await this.#storage.writeItem(`${dirOf(runId)}input.json`, json)
@@ -351,7 +379,7 @@ export class GenerationStore {
    */
   async readInput(runId: string): Promise<InputNode | undefined> {
     const stored = await this.#storage.readItem(`${dirOf(runId)}input.json`)
-    return stored === null ? undefined : (JSON.parse(stored) as InputNode)
+    return stored === undefined ? undefined : (JSON.parse(stored) as InputNode)
   }
 
   /**
@@ -361,7 +389,7 @@ export class GenerationStore {
   async keepDocument({ runId, document, maxSetMb }: { runId: string; document: unknown; maxSetMb: number }): Promise<number> {
     if (!document || typeof document !== 'object') return 0
     const json = serializeDocument(document)
-    if (json === null) return 0
+    if (json === undefined) return 0
     const bytes = Buffer.byteLength(json)
     if (bytes > maxSetMb * MB) return 0
     await this.#storage.writeItem(`${dirOf(runId)}document.json`, json)
@@ -373,7 +401,7 @@ export class GenerationStore {
    */
   async readDocument(runId: string): Promise<Record<string, unknown> | undefined> {
     const stored = await this.#storage.readItem(`${dirOf(runId)}document.json`)
-    if (stored === null) return undefined
+    if (stored === undefined) return undefined
     const document: unknown = JSON.parse(stored)
     return isRecord(document) ? document : undefined
   }
@@ -405,7 +433,7 @@ export class GenerationStore {
       limit: READ_CONCURRENCY,
       run: async (path) => {
         const content = await storage.readItem(`${dirOf(generation.runId)}output/${path}`)
-        if (content === null) return
+        if (content === undefined) return
         if (limit === undefined) {
           files[path] = content
           return

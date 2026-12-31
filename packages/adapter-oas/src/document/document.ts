@@ -33,7 +33,7 @@ export type ResponseObject = Omit<OpenAPIV3_1.ResponseObject, 'description'> & {
  * How one part of a multipart body is serialized, with the OpenAPI 3.2 nested `encoding`, `prefixEncoding` and `itemEncoding`.
  */
 export type EncodingObject = Omit<OpenAPIV3_1.EncodingObject, 'style'> & {
-  style?: string
+  style?: string | undefined
   encoding?: Record<string, EncodingObject> | undefined
   prefixEncoding?: Array<EncodingObject> | undefined
   itemEncoding?: EncodingObject | undefined

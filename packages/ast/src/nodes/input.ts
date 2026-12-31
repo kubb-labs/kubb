@@ -1,5 +1,5 @@
 import { nodeKinds } from './node-kinds.ts'
-import type { BaseNode } from './base.ts'
+import type { BaseNode, Loose } from './base.ts'
 import type { OperationNode } from './operation.ts'
 import type { SchemaNode } from './schema.ts'
 
@@ -105,7 +105,7 @@ export type InputMeta = {
   /**
    * Resolved base URL from the first matching server entry in the source document.
    */
-  baseURL?: string | null | undefined
+  baseURL?: string | undefined
   /**
    * The server index the adapter was configured with. A plugin uses it to pick the server at the same position in an
    * operation's or a path's own `servers`. It counts the source document's entries, including any without a URL.
@@ -164,6 +164,12 @@ export type InputNode = BaseNode & {
  * // { kind: 'Input', schemas: [], operations: [] }
  * ```
  */
-export function createInput(overrides: Partial<Omit<InputNode, 'kind'>> = {}): InputNode {
-  return { schemas: [], operations: [], meta: {}, ...overrides, kind: nodeKinds.input }
+export function createInput(overrides: Loose<Omit<InputNode, 'kind'>> = {}): InputNode {
+  return {
+    ...overrides,
+    schemas: overrides.schemas ?? [],
+    operations: overrides.operations ?? [],
+    meta: overrides.meta ?? {},
+    kind: nodeKinds.input,
+  }
 }

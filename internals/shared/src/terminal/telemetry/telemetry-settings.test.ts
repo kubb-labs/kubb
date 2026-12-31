@@ -29,7 +29,7 @@ describe('telemetrySettings', () => {
     expect(readTelemetrySettings()).toStrictEqual({})
 
     await writeFile(join(home, 'telemetry.json'), '{"enabled":"no","notifiedAt":"today"}')
-    expect(readTelemetrySettings()).toStrictEqual({ enabled: undefined, notifiedAt: undefined })
+    expect(readTelemetrySettings()).toStrictEqual({})
   })
 
   it('stores nothing when the Kubb folder cannot be created, so the setting never lands in a temp folder', async () => {

@@ -23,6 +23,12 @@ describe('pushInput', () => {
     expect(JSON.parse(init.body as string)).toStrictEqual({ input: 'openapi: 3.0.3\n', entry: 'pets' })
   })
 
+  it('leaves out the optional fields of the run that Studio sends as null', async () => {
+    using _ = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ run: { id: 'run-1', status: 'started', queuePosition: null, runner: null } }))
+
+    await expect(pushInput(options)).resolves.toStrictEqual({ id: 'run-1', status: 'started' })
+  })
+
   it('refuses a plaintext Studio URL before it sends the key', async () => {
     using fetchMock = vi.spyOn(globalThis, 'fetch')
 

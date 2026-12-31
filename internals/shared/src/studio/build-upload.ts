@@ -31,7 +31,7 @@ export type BuildUploadMetadata = {
 /** How a build's files differ from an earlier build of the same package. */
 export type BuildChanges = {
   /** The build these changes are measured against, `null` when there is none to compare with. */
-  base: { id: string; version: string | null; commit?: string | undefined; createdAt: string; number?: number } | null
+  base: { id: string; version: string | null; commit?: string; createdAt: string; number?: number } | null
   added: Array<string>
   modified: Array<string>
   deleted: Array<string>

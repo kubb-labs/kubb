@@ -63,6 +63,23 @@ function runIdOf(input: { run?: { id?: unknown } | null } | null | undefined): s
   return typeof id === 'string' && id ? id : undefined
 }
 
+/** What the peer said about itself. Throws when it names no runner or Studio version. */
+function connectInfoOf(info: RunnerConnectInfo | null | undefined): RunnerConnectInfo {
+  if (typeof info?.runner?.slug !== 'string' || typeof info.studioVersion !== 'string') {
+    throw new Diagnostics.Error({
+      code: Diagnostics.code.studioProtocol,
+      severity: 'error',
+      message: 'The connect() call must name the runner and the Studio version',
+    })
+  }
+  return info
+}
+
+function signChallenge({ privateKey, challenge }: { privateKey: string | undefined; challenge: unknown }): string | undefined {
+  if (!privateKey || typeof challenge !== 'string' || !challenge || challenge.length > MAX_CONNECT_CHALLENGE_LENGTH) return undefined
+  return signRunnerPayload({ privateKey, context: RunnerSignatureContext.CONNECT, payload: challenge })
+}
+
 function fileRequestProblem(input: ReadFilesInput | null | undefined): RunnerMessage | undefined {
   if (!Array.isArray(input?.paths)) return RunnerMessage.FILE_REQUEST_INVALID
   if (input.paths.length > MAX_FILES_PER_REQUEST) return RunnerMessage.TOO_MANY_FILES
@@ -155,7 +172,8 @@ export class Runner extends RpcTarget implements RunnerApi {
     })
   }
 
-  async #connect(info: RunnerConnectInfo): Promise<ConnectMessagePayload> {
+  async #connect(sent: RunnerConnectInfo): Promise<ConnectMessagePayload> {
+    const info = connectInfoOf(sent)
     this.#session.info = info
     const { configPath, root, version, loadConfigs, configFile } = this.#options
     const source = read(configFile)
@@ -175,17 +193,12 @@ export class Runner extends RpcTarget implements RunnerApi {
       entries.push({ ...toEntryView(config, extensions), ...(disk && { disk }) })
     }
     this.#session.connected.resolve(info)
-    const { privateKey } = this.#options
-    const { challenge } = info
-    const signature =
-      privateKey && typeof challenge === 'string' && challenge && challenge.length <= MAX_CONNECT_CHALLENGE_LENGTH
-        ? signRunnerPayload({ privateKey, context: RunnerSignatureContext.CONNECT, payload: challenge })
-        : undefined
+    const signature = signChallenge({ privateKey: this.#options.privateKey, challenge: info.challenge })
 
     return {
       versions: { kubb: kubbVersion, runner: version },
       root,
-      config: { path: configPath, file, extensions: [...extensions.values()], configs: entries },
+      config: { path: configPath, ...(file && { file }), extensions: [...extensions.values()], configs: entries },
       permissions: this.#permissions,
       ...(signature && { signature }),
     }

@@ -121,8 +121,8 @@ const ciProviders: Array<{ variable: string; read: (env: CiEnv) => CiContext }> 
  * The GitHub row reproduces `gh:<repositoryId>:<prNumber>`, the identity `kubb-labs/action` has
  * always registered runners under, so an existing repository keeps reusing its runner.
  */
-export function detectCi(env: Record<string, string | undefined> = process.env): CiContext | null {
+export function detectCi(env: Record<string, string | undefined> = process.env): CiContext | undefined {
   const provider = ciProviders.find(({ variable }) => env[variable])
 
-  return provider ? provider.read(env) : null
+  return provider?.read(env)
 }

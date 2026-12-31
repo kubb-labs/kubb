@@ -58,8 +58,16 @@ const SANDBOX_NETWORK = {
 } satisfies NetSpec
 
 /** Counts the bytes of the snapshot as they pass, for the page's progress, and writes a line at each quarter. */
-function trackDownload({ response, report }: { response: Response; report: SandboxReporter }): ReadableStream<Uint8Array<ArrayBuffer>> {
-  const total = Number(response.headers.get('content-length')) || 0
+function trackDownload({
+  body,
+  headers,
+  report,
+}: {
+  body: ReadableStream<Uint8Array<ArrayBuffer>>
+  headers: Headers
+  report: SandboxReporter
+}): ReadableStream<Uint8Array<ArrayBuffer>> {
+  const total = Number(headers.get('content-length')) || 0
   let loaded = 0
   let quarter = -1
   report.download(0, total)
@@ -72,9 +80,7 @@ function trackDownload({ response, report }: { response: Response; report: Sandb
     report.line(step.line)
   }
 
-  if (!response.body) throw new Error('The snapshot download has no body')
-
-  return response.body.pipeThrough(
+  return body.pipeThrough(
     new TransformStream<Uint8Array<ArrayBuffer>, Uint8Array<ArrayBuffer>>({
       transform(chunk, controller) {
         loaded += chunk.byteLength
@@ -184,7 +190,7 @@ export class Sandbox {
         ? `Reading the snapshot for Kubb ${version} kept on this device`
         : `Downloading the snapshot for Kubb ${version}, kept on this device for the next start`,
     )
-    const snapshotBytes = trackDownload({ response: snapshot, report }).pipeThrough(new DecompressionStream('gzip'))
+    const snapshotBytes = trackDownload({ body: snapshot.body, headers: snapshot.headers, report }).pipeThrough(new DecompressionStream('gzip'))
     const unpacked = new Uint8Array(await new Response(snapshotBytes).arrayBuffer())
     report.line(`Unpacked the snapshot (${formatMegabytes(unpacked.byteLength)})`)
     signal?.throwIfAborted()

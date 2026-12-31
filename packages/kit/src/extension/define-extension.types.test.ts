@@ -70,9 +70,9 @@ describe('from', () => {
 
   it('types options by the plugin, and leaves those of a provided name untyped', () => {
     const ctx = {} as TemplateContext<Kubb.PluginRegistry['plugin-types-test']>
-    expectTypeOf<ReturnType<ReturnType<typeof ctx.from<'plugin-types-test'>>['options']>>().toEqualTypeOf<ResolvedOptions | null>()
-    expectTypeOf<ReturnType<ReturnType<typeof ctx.from<never>>['options']>>().toEqualTypeOf<ResolvedOptions | null>()
-    expectTypeOf<ReturnType<ReturnType<typeof ctx.from<'types-test'>>['options']>>().toEqualTypeOf<object | null>()
+    expectTypeOf<ReturnType<ReturnType<typeof ctx.from<'plugin-types-test'>>['options']>>().toEqualTypeOf<ResolvedOptions | undefined>()
+    expectTypeOf<ReturnType<ReturnType<typeof ctx.from<never>>['options']>>().toEqualTypeOf<ResolvedOptions | undefined>()
+    expectTypeOf<ReturnType<ReturnType<typeof ctx.from<'types-test'>>['options']>>().toEqualTypeOf<object | undefined>()
   })
 })
 
@@ -100,7 +100,7 @@ describe('finalize of a plugin', () => {
         setup: () => ({
           finalize(files, ctx) {
             expectTypeOf(files).toEqualTypeOf<ReadonlyArray<FileNode>>()
-            expectTypeOf(ctx.adapter).toEqualTypeOf<Adapter | null>()
+            expectTypeOf(ctx.adapter).toEqualTypeOf<Adapter | undefined>()
             expectTypeOf(ctx.getResolver('plugin-types-test')).toEqualTypeOf<TypesResolver>()
             expectTypeOf(ctx.getResolver('types-test')).toEqualTypeOf<TypesResolver>()
           },

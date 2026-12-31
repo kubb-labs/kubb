@@ -99,9 +99,9 @@ describe('from', () => {
   it('leaves out the import when the first argument names no generated file', () => {
     const { resolver: types } = fromIn(createContext(), 'plugin-ts')
 
-    expect(types.status(200)).toMatchObject({ name: 'Status200', import: null })
-    expect(types.name('Unknown').import).toBeNull()
-    expect(types.response.description(listPets)).toMatchObject({ name: 'Lists listPets.', import: null })
+    expect(types.status(200)).toMatchObject({ name: 'Status200', import: undefined })
+    expect(types.name('Unknown').import).toBeUndefined()
+    expect(types.response.description(listPets)).toMatchObject({ name: 'Lists listPets.', import: undefined })
   })
 
   it('keeps the import of a schema that the current plugin leaves out itself, in the folder its override sets', () => {
@@ -112,7 +112,7 @@ describe('from', () => {
     const leavesOutPoint = { ...ctx, requirePlugin: () => ({ options }) } as unknown as TestContext
 
     expect(fromIn(leavesOutPoint).resolver.name('Point').import?.path).toBe('/root/src/gen/shared/point.ts')
-    expect(fromIn(leavesOutPoint, 'plugin-ts').resolver.name('Point').import).toBeNull()
+    expect(fromIn(leavesOutPoint, 'plugin-ts').resolver.name('Point').import).toBeUndefined()
   })
 
   it('wraps nested namespaces and returns non-string results, arrays and Maps as they are', () => {
@@ -131,7 +131,7 @@ describe('from', () => {
       names: [{ name: 'ListPetsHeaders' }],
       path: '/root/src/gen/types/listPets.ts',
     })
-    expect(types.ref(adminOperation, 'UsersHeaders').import).toBeNull()
+    expect(types.ref(adminOperation, 'UsersHeaders').import).toBeUndefined()
   })
 
   it("follows the target's file name, without the Operation suffix when it has no schema template", () => {
