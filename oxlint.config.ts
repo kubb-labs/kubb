@@ -87,8 +87,6 @@ export default defineConfig({
     'oxc/no-map-spread': 'off',
     // The automatic JSX runtime needs no React import.
     'react/react-in-jsx-scope': 'off',
-    // It reports on correct code: `then` is a JSON Schema keyword here.
-    'unicorn/no-thenable': 'off',
 
     // House rules.
     'no-unused-vars': ['error', { varsIgnorePattern: '^_', argsIgnorePattern: '^_', caughtErrorsIgnorePattern: '^_' }],
@@ -167,7 +165,7 @@ export default defineConfig({
     ],
     'check-file/folder-naming-convention': [
       'error',
-      { '*/*/src/**/': 'KEBAB_CASE', 'src/**/': '!(utils|helpers|lib|types|__tests__)' },
+      { '**/': 'KEBAB_CASE', '{src,configs,sandbox,docker}/**/': '!(utils|helpers|lib|types|__tests__)' },
       { errorMessage: 'Folders are kebab-case and named after a domain, not after a role.' },
     ],
     'vitest/prefer-importing-vitest-globals': 'error',
@@ -228,6 +226,11 @@ export default defineConfig({
         },
       ],
     ),
+    {
+      // It reports on correct code: `then` is a JSON Schema keyword here.
+      files: ['{packages,internals}/*/src/**', 'docker/runner/server/**'],
+      rules: { 'unicorn/no-thenable': 'off' },
+    },
     {
       // A component file and its test have the name of the component.
       files: ['{packages,internals}/*/src/**/components/**/*.tsx'],
