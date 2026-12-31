@@ -25,7 +25,7 @@ import {
   trackRun,
   writer,
 } from '@kubb/core/internal/terminal'
-import { formatMs, formatters, getElapsedMs, isKeyOf, linters, pluralize, settled } from '@internals/utils'
+import { formatMs, formatters, getElapsedMs, isKeyOf, linters, loadModule, pluralize, settled } from '@internals/utils'
 import { createKubb, createRun, type Diagnostic, type Config, Diagnostics, getInputKind } from '@kubb/core'
 import { version } from '../../../package.json'
 import { getBanner } from '../../ui/mascot.ts'
@@ -267,7 +267,7 @@ async function loadGenerationConfigs({
   const configSpinner = createSpinner()
   try {
     if (!quiet) configSpinner.start('Loading config')
-    const loaded = await loadConfigs({ configPath, input, watch: watchMode, logLevel: isKeyOf(logLevelMap, logLevelKey) ? logLevelKey : 'info' })
+    const loaded = await loadConfigs({ configPath, input, watch: watchMode, logLevel: isKeyOf(logLevelMap, logLevelKey) ? logLevelKey : 'info', loadModule })
     if (!quiet) configSpinner.stop(`Loaded ${styleText('dim', path.relative(process.cwd(), loaded.configPath))}`)
     return loaded.configs
   } catch (error) {

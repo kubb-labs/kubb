@@ -3,7 +3,7 @@ import process from 'node:process'
 import { styleText } from 'node:util'
 import { defaultStudioUrl, loadConfigs, logLevel as logLevelMap } from '@kubb/core/internal'
 import { canUseTTY, createPlainWriter, exitCode, exitCodeOf, logBlock, logIntro, logOutro, logTip, nameProcess, trackRun } from '@kubb/core/internal/terminal'
-import { isCIEnvironment } from '@internals/utils'
+import { isCIEnvironment, loadModule } from '@internals/utils'
 import type { CLIOptions, Config } from '@kubb/core'
 import { Diagnostics, eventName } from '@kubb/core'
 import { version } from '../../package.json'
@@ -78,7 +78,7 @@ export type StudioValues = {
  * Loads the project's Kubb config the same way `kubb generate` does, one entry per `defineConfig(...)` entry.
  */
 export async function loadProjectConfigs(options: Pick<StudioOptions, 'configPath' | 'logLevel'>): Promise<{ configPath: string; configs: Array<Config> }> {
-  const { configPath, configs } = await loadConfigs({ configPath: options.configPath, logLevel: options.logLevel })
+  const { configPath, configs } = await loadConfigs({ configPath: options.configPath, logLevel: options.logLevel, loadModule })
 
   if (!configs.length) {
     throw new Diagnostics.Error({

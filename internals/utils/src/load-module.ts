@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises'
-import { createJiti } from 'jiti'
+import type { createJiti, Jiti } from 'jiti'
 
 /**
  * jiti options for loading Kubb config modules: the automatic JSX runtime pointed at
@@ -26,7 +26,15 @@ export type LoadModuleOptions = {
   default?: boolean
 }
 
-const jiti = createJiti(import.meta.url, JITI_OPTIONS)
+/**
+ * Imports jiti on the first load, so only the packages that load a config need it as a dependency.
+ */
+async function createLoader(): Promise<Jiti> {
+  const { createJiti } = await import('jiti')
+  return createJiti(import.meta.url, JITI_OPTIONS)
+}
+
+let loader: Promise<Jiti> | undefined
 
 /**
  * Loads a Kubb TypeScript or JavaScript config module via jiti.
@@ -40,6 +48,8 @@ const jiti = createJiti(import.meta.url, JITI_OPTIONS)
  * ```
  */
 export async function loadModule<T = unknown>(filePath: string, options?: LoadModuleOptions): Promise<T> {
+  loader ??= createLoader()
+  const jiti = await loader
   if (!JAVASCRIPT_EXTENSION.test(filePath)) {
     return options?.default ? jiti.import(filePath, { default: true }) : jiti.import(filePath)
   }

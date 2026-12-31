@@ -5,7 +5,7 @@ import * as clack from '@clack/prompts'
 import type { DryRunExtension } from '@gunshi/plugin-dryrun'
 import { initDefaults, KUBB_CONFIG_FILENAME, KUBB_PACKAGE_NAME, loadConfigs } from '@kubb/core/internal'
 import { exitCodeOf, isInteractiveRun, logError, logIntro, logOutro, logStep, logWarn, withSpinner } from '@kubb/core/internal/terminal'
-import { exists, formatMs, getElapsedMs, pluralize, settled, write } from '@internals/utils'
+import { exists, formatMs, getElapsedMs, loadModule, pluralize, settled, write } from '@internals/utils'
 import { createKubb, Diagnostics, readInstalledPackages, type RegistryEntry } from '@kubb/core'
 import { fetchRegistryIndex, incompatibility, installSpec } from '../../registry/registry.ts'
 import { Installer } from '../../package-manager/installer.ts'
@@ -48,7 +48,7 @@ export type InitOptions = {
 
 /** Generates from the config at `configPath` without a summary, and returns how many files it wrote. */
 async function firstRun(configPath: string): Promise<number> {
-  const { configs } = await loadConfigs({ configPath })
+  const { configs } = await loadConfigs({ configPath, loadModule })
   let files = 0
   for (const config of configs) {
     const result = await createKubb(config).generate({ throwOnError: false })

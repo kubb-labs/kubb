@@ -5,6 +5,7 @@ import process from 'node:process'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { findConfigFile } from './config-file.ts'
 import { loadConfigs } from './load-configs.ts'
+import { loadModule } from '@internals/utils'
 
 describe('loadConfigs', () => {
   let dir: string
@@ -24,7 +25,7 @@ describe('loadConfigs', () => {
     dir = await mkdtemp(join(tmpdir(), 'kubb-cfg-'))
     const configPath = await writeConfig(join(dir, 'kubb.config.mjs'))
 
-    const { configPath: resolved, configs } = await loadConfigs({ configPath })
+    const { configPath: resolved, configs } = await loadConfigs({ loadModule, configPath })
 
     expect(resolved).toBe(configPath)
     expect(configs).toHaveLength(1)
@@ -36,7 +37,7 @@ describe('loadConfigs', () => {
     const configPath = join(dir, 'kubb.config.mjs')
     await writeFile(configPath, `export default ({ input }) => ({ root: '.', input, output: { path: './gen' } })\n`)
 
-    const { configs } = await loadConfigs({ configPath, input: './from-cli.yaml' })
+    const { configs } = await loadConfigs({ loadModule, configPath, input: './from-cli.yaml' })
 
     expect(configs[0]).toMatchObject({ input: './from-cli.yaml' })
   })
@@ -46,9 +47,9 @@ describe('loadConfigs', () => {
 
     using _cwd = vi.spyOn(process, 'cwd').mockReturnValue(dir)
 
-    await expect(loadConfigs({ configPath: join(dir, 'missing.config.ts') })).rejects.toThrow(/Config/)
-    await expect(loadConfigs({})).rejects.toThrow('No Kubb config found')
-    await expect(loadConfigs({})).rejects.toMatchObject({ diagnostic: { code: 'KUBB_CONFIG_NOT_FOUND' } })
+    await expect(loadConfigs({ loadModule, configPath: join(dir, 'missing.config.ts') })).rejects.toThrow(/Config/)
+    await expect(loadConfigs({ loadModule })).rejects.toThrow('No Kubb config found')
+    await expect(loadConfigs({ loadModule })).rejects.toMatchObject({ diagnostic: { code: 'KUBB_CONFIG_NOT_FOUND' } })
   })
 
   it('wraps a config that fails to load', async () => {
@@ -56,8 +57,8 @@ describe('loadConfigs', () => {
     const configPath = join(dir, 'kubb.config.mjs')
     await writeFile(configPath, `throw new Error('boom')\n`)
 
-    await expect(loadConfigs({ configPath })).rejects.toThrow(`Config failed loading: ${configPath}`)
-    await expect(loadConfigs({ configPath })).rejects.toMatchObject({ diagnostic: { code: 'KUBB_CONFIG_FAILED' } })
+    await expect(loadConfigs({ loadModule, configPath })).rejects.toThrow(`Config failed loading: ${configPath}`)
+    await expect(loadConfigs({ loadModule, configPath })).rejects.toMatchObject({ diagnostic: { code: 'KUBB_CONFIG_FAILED' } })
   })
 
   it('finds kubb.config in .config/', async () => {
@@ -66,7 +67,7 @@ describe('loadConfigs', () => {
     using _cwd = vi.spyOn(process, 'cwd').mockReturnValue(dir)
 
     // A config in .config/ or configs/ belongs to the folder above it.
-    await expect(loadConfigs({})).resolves.toMatchObject({ configPath, configs: [{ root: dir }] })
+    await expect(loadConfigs({ loadModule })).resolves.toMatchObject({ configPath, configs: [{ root: dir }] })
   })
 
   it('walks up to a parent directory, and so does findConfigFile', async () => {
@@ -76,7 +77,7 @@ describe('loadConfigs', () => {
     await mkdir(cwd, { recursive: true })
     using _cwd = vi.spyOn(process, 'cwd').mockReturnValue(cwd)
 
-    await expect(loadConfigs({})).resolves.toMatchObject({ configPath, configs: [{ root: dir }] })
+    await expect(loadConfigs({ loadModule })).resolves.toMatchObject({ configPath, configs: [{ root: dir }] })
     expect(findConfigFile(cwd)).toBe(configPath)
   })
 
@@ -87,13 +88,13 @@ describe('loadConfigs', () => {
     const nearest = await writeConfig(join(cwd, 'configs', 'kubb.config.mjs'), 'nearest')
     using _cwd = vi.spyOn(process, 'cwd').mockReturnValue(cwd)
 
-    await expect(loadConfigs({})).resolves.toMatchObject({ configPath: nearest, configs: [{ name: 'nearest' }] })
+    await expect(loadConfigs({ loadModule })).resolves.toMatchObject({ configPath: nearest, configs: [{ name: 'nearest' }] })
 
     const rc = await writeConfig(join(cwd, '.kubbrc.cjs'), 'rc')
     await writeConfig(join(cwd, 'kubb.config.ts'), 'config')
-    await expect(loadConfigs({})).resolves.toMatchObject({ configPath: rc })
+    await expect(loadConfigs({ loadModule })).resolves.toMatchObject({ configPath: rc })
 
     const ts = await writeConfig(join(cwd, '.kubbrc.ts'), 'ts')
-    await expect(loadConfigs({})).resolves.toMatchObject({ configPath: ts })
+    await expect(loadConfigs({ loadModule })).resolves.toMatchObject({ configPath: ts })
   })
 })

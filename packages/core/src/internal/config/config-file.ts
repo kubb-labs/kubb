@@ -3,7 +3,6 @@ import { basename, dirname, join, resolve } from 'node:path'
 import process from 'node:process'
 import { Diagnostics } from '../../index.ts'
 import { isPlainObject } from '../editor/rules.ts'
-import { loadModule } from './load-module.ts'
 
 export const KUBB_CONFIG_FILENAME = 'kubb.config.ts' as const
 
@@ -40,6 +39,20 @@ export function getConfigFolder(file: string): string {
 }
 
 /**
+ * Imports a config file and returns its default export. The caller passes it in, so `@kubb/core` does not
+ * depend on jiti: `loadModule` of `@internals/utils`.
+ */
+export type LoadModule = (file: string, options: { default: true }) => Promise<unknown>
+
+export type LoadConfigFileOptions = {
+  /** Absolute path of the config file. */
+  file: string
+  /** Passed to the config when it exports a function. */
+  cli: unknown
+  loadModule: LoadModule
+}
+
+/**
  * Loads a Kubb config module, calls it with `cli` when it exports a function, and returns its
  * configs as a list, so a single config and a `defineConfig([...])` array read the same. Each
  * `root` resolves from the folder the config belongs to: the file's folder, or the folder above
@@ -47,7 +60,7 @@ export function getConfigFolder(file: string): string {
  * an editor read the same paths wherever they run.
  * @throws {Diagnostics.Error} When the export is not a config object or a non-empty array of them.
  */
-export async function loadConfigFile<T extends { root?: string | undefined }>({ file, cli }: { file: string; cli: unknown }): Promise<[T, ...Array<T>]> {
+export async function loadConfigFile<T extends { root?: string | undefined }>({ file, cli, loadModule }: LoadConfigFileOptions): Promise<[T, ...Array<T>]> {
   const loaded = await loadModule(file, { default: true })
   const resolved: unknown = await (typeof loaded === 'function' ? loaded(cli) : loaded)
   const configs: Array<unknown> = Array.isArray(resolved) ? resolved : [resolved]
