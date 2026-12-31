@@ -237,7 +237,7 @@ export class Resolver {
       for (let parent = this.#tagParents.get(groupValue); parent && !chain.includes(parent); parent = this.#tagParents.get(parent)) chain.unshift(parent)
       return path.join(...chain.map((tag) => camelCase(tag)))
     }
-    const segment = groupValue.split('/').filter((part) => part !== '' && part !== '.' && part !== '..')[0]
+    const segment = groupValue.split('/').find((part) => part !== '' && part !== '.' && part !== '..')
     return segment ? camelCase(segment) : ''
   }
 

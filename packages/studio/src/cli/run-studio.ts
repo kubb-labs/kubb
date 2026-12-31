@@ -399,7 +399,7 @@ export async function connect(
       ...(context.onState ? { writer: createPlainWriter((line) => console.log(line)) } : {}),
     })
     // `b` hands the session to the background worker; only a foreground run in a terminal listens.
-    const listens = !context.onState && (process.stdin.isTTY ?? false) && canUseTTY()
+    const listens = !context.onState && process.stdin.isTTY && canUseTTY()
     let background = false
     const onConnected = async () => {
       pairedAgain = false

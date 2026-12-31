@@ -71,7 +71,8 @@ export function resolveAlias({ member, refs, bareOnly = false, report = false }:
   const seen = new Set<string>()
   let ref: string | undefined
   let target = member
-  while (isReference(target) && (!bareOnly || Object.keys(target).length === 1) && !seen.has(target.$ref)) {
+  while (isReference(target) && !seen.has(target.$ref)) {
+    if (bareOnly && Object.keys(target).length > 1) break
     ref = target.$ref
     seen.add(ref)
     target = refs.resolve(ref, { report })

@@ -93,7 +93,7 @@ function readPlugins({ source, parsed, config }: { source: string; parsed: Parse
       },
     }))
 
-  return [...active, ...disabled].sort((a, b) => a.line - b.line).map(({ plugin }) => plugin)
+  return [...active, ...disabled].toSorted((a, b) => a.line - b.line).map(({ plugin }) => plugin)
 }
 
 function readConfigView({ source, parsed, config }: { source: string; parsed: ParsedConfig; config: ObjectExpression }): ConfigView {

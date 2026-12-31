@@ -5,14 +5,17 @@ import type { ExtensionManifest } from '@kubb/core'
 import { isRangeSubset, isValid, normalizeRange, rangesIntersect, satisfies } from 'verkit'
 import type { Installer } from './installer.ts'
 
+function splitRange(range: string): Array<string> {
+  return range.split('||').map((part) => (part.includes(' - ') && normalizeRange(part)) || part.trim())
+}
+
 /**
  * The versions both `a` and `b` allow, as one range: each `||` part of `a` joined with each part of `b` it
  * overlaps, such as `>=4.1.5 ~4.1.0`. A hyphen range is written out first, since it cannot share a part.
  */
 function intersect({ a, b }: { a: string; b: string }): string {
-  const parts = (range: string) => range.split('||').map((part) => (part.includes(' - ') && normalizeRange(part)) || part.trim())
-  return parts(a)
-    .flatMap((left) => parts(b).flatMap((right) => (rangesIntersect(left, right) ? [`${left} ${right}`] : [])))
+  return splitRange(a)
+    .flatMap((left) => splitRange(b).flatMap((right) => (rangesIntersect(left, right) ? [`${left} ${right}`] : [])))
     .join(' || ')
 }
 

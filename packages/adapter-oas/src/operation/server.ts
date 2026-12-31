@@ -63,7 +63,7 @@ export function resolveServerUrl(server: ServerObject, overrides?: Record<string
       continue
     }
 
-    if (variable.enum?.length && !variable.enum.some((e) => String(e) === value)) {
+    if (variable.enum?.length && !variable.enum.some((e: unknown) => String(e) === value)) {
       throw new Diagnostics.Error({
         code: Diagnostics.code.invalidServerVariable,
         severity: 'error',
@@ -98,16 +98,16 @@ function toInputServerVariable(variable: ServerVariableObject | null): InputServ
  * Maps OpenAPI servers to `InputServer` entries: drops entries without a `url` and fills `{variable}` defaults.
  */
 export function toInputServers(servers: Array<ServerObject>): Array<ast.InputServer> {
-  return servers
-    .filter((entry) => entry.url)
-    .map((server) => {
-      const { url, name, description, variables } = server
-      const inputVariables = Object.entries(variables ?? {}).map(([key, variable]) => [key, toInputServerVariable(variable)] as const)
-      const declared = { ...(name !== undefined && { name }), ...(inputVariables.length > 0 && { variables: Object.fromEntries(inputVariables) }) }
-      try {
-        return { url: resolveServerUrl(server), description, ...declared }
-      } catch {
-        return { url, description, ...declared }
-      }
-    })
+  return servers.filter((entry) => entry.url).map(toInputServer)
+}
+
+function toInputServer(server: ServerObject): ast.InputServer {
+  const { url, name, description, variables } = server
+  const inputVariables = Object.entries(variables ?? {}).map(([key, variable]) => [key, toInputServerVariable(variable)] as const)
+  const declared = { ...(name !== undefined && { name }), ...(inputVariables.length > 0 && { variables: Object.fromEntries(inputVariables) }) }
+  try {
+    return { url: resolveServerUrl(server), description, ...declared }
+  } catch {
+    return { url, description, ...declared }
+  }
 }

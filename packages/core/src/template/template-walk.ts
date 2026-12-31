@@ -312,7 +312,7 @@ function withOptions({
   const plugin = base.plugin as NormalizedPlugin
   if (options === plugin.options) {
     // Built at the first node, where a failing factory is reported.
-    void base.printer
+    Reflect.get(base, 'printer')
     return base
   }
   const cached = state.contexts.get(options)

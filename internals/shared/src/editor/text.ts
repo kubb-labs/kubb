@@ -52,7 +52,7 @@ export function wrapPath(path: Array<string>, value: OptionValue): OptionValue {
 export function appendItem(source: string, container: ObjectExpression | ArrayExpression, text: string): string {
   const { start, end } = container
   const items: Array<{ start: number; end: number } | null> = container.type === nodeTypes.objectExpression ? container.properties : container.elements
-  const last = items.filter((item) => item !== null).at(-1)
+  const last = items.findLast((item) => item !== null)
 
   if (!last) {
     const inner = source.slice(start + 1, end - 1)

@@ -43,7 +43,7 @@ export function getInputKind(input: NonNullable<Input>): InputKind {
  * directly, so the wrapper now matches the "already-parsed document" branch and silently yields
  * an empty build.
  */
-const legacyInputKeys = ['path', 'data']
+const legacyInputKeys = new Set(['path', 'data'])
 
 /**
  * Detects the v4 `{ path }` / `{ data }` wrapper so it fails loudly instead of being read as a
@@ -59,7 +59,7 @@ function isLegacyInput(input: unknown): boolean {
 
   const keys = Object.keys(input)
 
-  return keys.length > 0 && keys.every((key) => legacyInputKeys.includes(key))
+  return keys.length > 0 && keys.every((key) => legacyInputKeys.has(key))
 }
 
 /**

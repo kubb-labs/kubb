@@ -91,5 +91,5 @@ export async function diffWithDisk({ root, cleanDir, paths, readGenerated, ignor
     }
   }
 
-  return changes.sort((a, b) => a.path.localeCompare(b.path))
+  return changes.toSorted((a, b) => a.path.localeCompare(b.path))
 }

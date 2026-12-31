@@ -7,10 +7,10 @@ import { incompatibility } from '../../registry/registry.ts'
  * `optionalDependencies` are skipped.
  */
 export function missingPluginDependencies(manifests: Array<ExtensionManifest>): Array<string> {
-  const selected = manifests.map((manifest) => manifest.name)
+  const selected = new Set(manifests.map((manifest) => manifest.name))
   const hasClient = manifests.some((manifest) => manifest.role === 'client')
   return manifests.flatMap((manifest) => [
-    ...(manifest.dependencies ?? []).filter((name) => !selected.includes(name)).map((name) => `${manifest.name} needs ${name}.`),
+    ...(manifest.dependencies ?? []).filter((name) => !selected.has(name)).map((name) => `${manifest.name} needs ${name}.`),
     ...(manifest.role === 'consumer' && !hasClient ? [`${manifest.name} needs a client plugin, such as plugin-axios or plugin-fetch.`] : []),
   ])
 }

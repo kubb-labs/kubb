@@ -213,7 +213,7 @@ export function format(diagnostic: Diagnostic, { audience = 'agent', verbose = f
   rows.push(['caused by', causes[0]], ['report', problem?.issues && paint('cyan', problem.issues)])
 
   const codeFrame = (position?.frame ?? []).map((line) => `    ${line}`)
-  const details = [...frame, ...rows.flatMap(([name, value]) => (value ? [`  ${label(name)} ${value}`, ...(name === 'at' ? codeFrame : [])] : []))]
+  const details = [...frame, ...rows.flatMap(([name, value]) => (value ? [`  ${label(name)} ${value}`].concat(name === 'at' ? codeFrame : []) : []))]
   if (frames?.length) details.push(`  ${paint('dim', 'stack')}`, ...frames)
   if (code !== diagnosticCode.unknown) {
     details.push(`  ${paint('dim', '↳ Learn more')}  ${paint('cyan', docsUrl(code).replace(/^https:\/\//, ''))}`)

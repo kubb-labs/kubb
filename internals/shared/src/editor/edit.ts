@@ -337,10 +337,12 @@ type Statement = Program['body'][number]
  * module, unlike `let` and `const`. A function body has its own scope, so it is not entered.
  */
 function nestedVarNames(statement: Statement | null | undefined): Array<string> {
-  return childStatements(statement).flatMap((child) => [
-    ...(child.type === nodeTypes.variableDeclaration && child.kind === 'var' ? child.declarations.flatMap((declarator) => patternNames(declarator.id)) : []),
-    ...nestedVarNames(child),
-  ])
+  return childStatements(statement).flatMap((child) =>
+    (child.type === nodeTypes.variableDeclaration && child.kind === 'var'
+      ? child.declarations.flatMap((declarator) => patternNames(declarator.id))
+      : []
+    ).concat(nestedVarNames(child)),
+  )
 }
 
 // The statements directly inside a block, branch, loop, `try`, `switch` or label, including a loop's `var` head.
@@ -617,10 +619,10 @@ type RemoveStep = { source: string; parsed: ParsedConfig; config: ObjectExpressi
 function removeCall({ source, parsed, config, edit }: RemoveStep): EditResult | undefined {
   const kind = edit.kind ?? extensionKinds.plugin
   const array = getValue(config, `${kind}s`)
-  const calls = findCalls(parsed.program, config, kind).filter((entry) => entry.packageName === edit.plugin)
-  if (!calls[0] || array?.type !== nodeTypes.arrayExpression) return undefined
+  const found = findCalls(parsed.program, config, kind).find((entry) => entry.packageName === edit.plugin)
+  if (!found || array?.type !== nodeTypes.arrayExpression) return undefined
   const elements = array.elements.filter((element) => element !== null)
-  return { source: removeItem(source, array, elements.indexOf(calls[0].call)) }
+  return { source: removeItem(source, array, elements.indexOf(found.call)) }
 }
 
 function removeNext(step: RemoveStep): EditResult | undefined {
@@ -678,10 +680,9 @@ function applyEdit({ source, edit, extensions }: { source: string; edit: ConfigE
       return addPlugin({ source, parsed, config, edit, quote, extensions })
     case ConfigEditOperation.REMOVE_EXTENSION:
       return removeExtension(source, edit)
-    case ConfigEditOperation.SET_OPTION:
-    case ConfigEditOperation.REMOVE_OPTION:
-      return editOption({ source, parsed, config, edit, quote, extensions })
   }
+
+  return editOption({ source, parsed, config, edit, quote, extensions })
 }
 
 /** Applies edits in place, touching only the text each targets. A refused edit is reported and the rest still run. */

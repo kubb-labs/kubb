@@ -21,11 +21,17 @@ function forward({ port, host }) {
       if (target.host !== host) throw new Error(`Not ${host}`)
       const answer = await fetch(target)
       response.writeHead(answer.status, { 'content-type': answer.headers.get('content-type') ?? 'application/octet-stream' })
-      if (!answer.body) return response.end()
+      if (!answer.body) {
+        response.end()
+        return
+      }
       await pipeline(Readable.fromWeb(answer.body), response)
     } catch {
       // Once the answer has started, the status is out, so the connection ends early and the client sees a failure.
-      if (response.headersSent) return response.destroy()
+      if (response.headersSent) {
+        response.destroy()
+        return
+      }
       response.writeHead(502).end()
     }
   }).listen(port, '127.0.0.1')

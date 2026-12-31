@@ -117,11 +117,11 @@ function locate({
   return { path, positions }
 }
 
-const TYPESCRIPT_EXTNAMES: ReadonlyArray<string> = ['.ts', '.js', '.tsx', '.jsx']
+const TYPESCRIPT_EXTNAMES: ReadonlySet<string> = new Set(['.ts', '.js', '.tsx', '.jsx'])
 
 // Kubb prints these files as TypeScript, so their declarations can be placed. Any other file is written as its sources.
 function isTypeScript(file: FileNode): boolean {
-  return TYPESCRIPT_EXTNAMES.includes(file.extname)
+  return TYPESCRIPT_EXTNAMES.has(file.extname)
 }
 
 /** The position of each name declared at the top level of `text`, as Kubb writes it. */

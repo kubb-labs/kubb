@@ -146,8 +146,9 @@ export function upgradeDocument(raw: Record<string, unknown>): Document {
   if ('swagger' in raw) inlinePathRefs(raw, (ref) => readPointer(raw, ref))
 
   // `upgrade` chains Swagger 2.0 -> 3.0 -> 3.1, leaving documents already on 3.1 untouched.
-  const declared = raw.openapi ?? raw.swagger
-  const legacy = /^(2|3\.0)(\.|$)/.test(String(declared))
+  const version = raw.openapi ?? raw.swagger
+  const declared = String(version)
+  const legacy = /^(2|3\.0)(\.|$)/.test(declared)
   try {
     const document = upgrade(raw, '3.1') as Document
     createNormalizer({ document, legacy }).normalize()
@@ -157,7 +158,7 @@ export function upgradeDocument(raw: Record<string, unknown>): Document {
     throw new Diagnostics.Error({
       code: Diagnostics.code.invalidDocument,
       severity: 'error',
-      message: `Cannot upgrade the document${declared ? ` (version ${String(declared)})` : ''} to OpenAPI 3.1: ${getErrorMessage(error)}`,
+      message: `Cannot upgrade the document${version ? ` (version ${declared})` : ''} to OpenAPI 3.1: ${getErrorMessage(error)}`,
       help: 'Kubb reads Swagger 2.0, OpenAPI 3.0, and OpenAPI 3.1. Set `swagger` or `openapi` to one of those versions, and fix the reported problem in the document.',
       location: { kind: 'config' },
       cause: toError(error),

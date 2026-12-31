@@ -194,12 +194,16 @@ function editDistance(a: string, b: string): number {
 /** Words every extension shares, so they never make two ids look alike. */
 const COMMON_TOKENS = new Set(['kubb', 'plugin', 'adapter'])
 
+// An id without its owner.
+function slug(id: string): string {
+  return id.slice(id.indexOf('/') + 1)
+}
+
 /**
  * The ids closest to a mistyped `input`, best first, at most three: those within a few edits of it,
  * or sharing a word such as `zod` in any order. Compares slugs, so the owner may be left out.
  */
 export function closestIds({ input, ids }: { input: string; ids: Array<string> }): Array<string> {
-  const slug = (id: string) => id.slice(id.indexOf('/') + 1)
   const tokens = new Set(
     slug(input)
       .split('-')
@@ -214,7 +218,7 @@ export function closestIds({ input, ids }: { input: string; ids: Array<string> }
         .some((token) => tokens.has(token)),
     }))
     .filter(({ distance, shared }) => shared || distance <= Math.max(2, Math.floor(slug(input).length / 4)))
-    .sort((a, b) => Number(b.shared) - Number(a.shared) || a.distance - b.distance)
+    .toSorted((a, b) => Number(b.shared) - Number(a.shared) || a.distance - b.distance)
     .slice(0, 3)
     .map(({ id }) => id)
 }

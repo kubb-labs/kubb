@@ -187,12 +187,11 @@ export type PollForPairingTokenOptions = {
   onRetry?: ((error: Error) => void) | undefined
 }
 
-type PollError = 'authorization_pending' | 'slow_down' | 'expired_token' | 'access_denied' | 'invalid_grant'
-
 type PollResponse =
   | PairingResult
   | {
-      error: PollError | string
+      /** An RFC 8628 code, such as `authorization_pending`, `slow_down`, `expired_token`, or `access_denied`. */
+      error: string
       /**
        * Why, when Studio has something more useful to say than the RFC code. An approval that hits
        * the organization's runner limit comes back as `access_denied` with the limit spelled out.

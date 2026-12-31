@@ -347,14 +347,14 @@ export function findSchema(
  * when no callback is registered for the kind.
  *
  * Shared by `transform` and `collect` so node-kind dispatch lives in one place.
- * `TResult` is the caller's expected return: the same node type for `transform`,
- * the collected value type for `collect`.
+ * The caller casts the result: to the node type for `transform`, to the collected value type
+ * for `collect`.
  */
-function applyVisitor<TResult>(node: Node, visitor: Visitor | VisitorOf<unknown>, parent: Node | undefined): TResult | null | undefined {
+function applyVisitor(node: Node, visitor: Visitor | VisitorOf<unknown>, parent: Node | undefined): unknown {
   const key = VISITOR_KEY_BY_KIND[node.kind]
   if (!key) return undefined
 
-  const fn = visitor[key] as ((node: Node, context: VisitorContext) => TResult | null | undefined) | undefined
+  const fn = visitor[key] as ((node: Node, context: VisitorContext) => unknown) | undefined
 
   return fn?.(node, { parent })
 }
@@ -398,7 +398,7 @@ export function transform<T extends Node>(node: T, options: TransformOptions): T
  * can detect "nothing changed" by identity and ancestors avoid reallocating.
  */
 function transformNode(node: Node, visitor: Visitor, recurse: boolean, parent: Node | undefined): Node {
-  const visited = applyVisitor<Node>(node, visitor, parent) ?? node
+  const visited = (applyVisitor(node, visitor, parent) as Node | null | undefined) ?? node
   return transformChildren(visited, visitor, recurse)
 }
 
@@ -482,7 +482,7 @@ export function collect<T>(node: Node, options: CollectOptions<T>): Array<T> {
 }
 
 function collectInto<T>(node: Node, visitor: VisitorOf<T>, recurse: boolean, parent: Node | undefined, result: Array<T>): void {
-  const v = applyVisitor<T>(node, visitor, parent)
+  const v = applyVisitor(node, visitor, parent) as T | null | undefined
   if (v != null) result.push(v)
 
   if (node.kind === nodeKinds.schema && !recurse) return

@@ -37,7 +37,7 @@ async function open(kernel) {
           ({ stdout }) => stdout,
           () => '',
         )
-        throw new Error(`The runner did not listen on port 7000 within ${STARTUP_MS / 1000} s. Its log:\n${log}`)
+        throw new Error(`The runner did not listen on port 7000 within ${STARTUP_MS / 1000} s. Its log:\n${log}`, { cause: error })
       }
       // Node is still starting.
       await delay(200)

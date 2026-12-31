@@ -222,7 +222,7 @@ function toDiagnosticAttributes({ code, severity, plugin, location, cause }: Pro
     plugin,
     'location.kind': location?.kind,
     'location.pointer': location && 'pointer' in location ? toPointerShape(location.pointer) : undefined,
-    cause_code: allow(root?.code, (code) => NODE_ERROR_CODE.test(code)),
+    cause_code: allow(root?.code, (causeCode) => NODE_ERROR_CODE.test(causeCode)),
   }
   const errorType = allow(root?.name, (name) => ERROR_TYPES.has(name))
   return [
@@ -302,7 +302,7 @@ function getEnvironmentAttributes(): Array<OtlpAttribute> {
     { key: 'kubb.ci', value: { boolValue: ci } },
     { key: 'kubb.docker', value: { boolValue: existsSync('/.dockerenv') } },
     // A terminal on stdin means a person typed the command; agents, scripts, and CI pipe it.
-    { key: 'process.interactive', value: { boolValue: process.stdin.isTTY === true } },
+    { key: 'process.interactive', value: { boolValue: process.stdin.isTTY ?? false } },
   ]
 }
 
@@ -327,7 +327,7 @@ export function buildOtlpPayload({
   const spanId = randomBytes(8).toString('hex')
   const endTimeNs = BigInt(Date.now()) * 1_000_000n
   const startTimeNs = endTimeNs - BigInt(duration) * 1_000_000n
-  const pluginNames = [...new Set(plugins.map((plugin) => plugin.name))].sort()
+  const pluginNames = [...new Set(plugins.map((plugin) => plugin.name))].toSorted()
 
   const attributes: Array<OtlpAttribute> = [
     { key: 'kubb.command', value: { stringValue: command } },
@@ -395,7 +395,7 @@ export function buildOtlpPayload({
   ]
   // The telemetry backend filters on span attributes, not on span events, so the error codes are repeated here.
   // A plugin written in JavaScript can report any string as a code, so only code-shaped ones are listed.
-  const errorCodes = [...new Set(problems.filter(({ severity, code }) => severity === 'error' && ERROR_CODE.test(code)).map(({ code }) => code))].sort()
+  const errorCodes = [...new Set(problems.filter(({ severity, code }) => severity === 'error' && ERROR_CODE.test(code)).map(({ code }) => code))].toSorted()
   if (errorCodes.length) attributes.push({ key: 'kubb.error_codes', value: { stringValue: errorCodes.join(',') } })
 
   return {

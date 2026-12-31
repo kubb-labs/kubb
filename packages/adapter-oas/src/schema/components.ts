@@ -157,7 +157,7 @@ function collectNestedDefinitions({ schema, pointer, name }: Location & { name: 
     .flatMap((entry) => {
       const originalName = `${name}_${entry.key}`
       const nested = collectNestedDefinitions({ schema: entry.schema, pointer: entry.pointer, name: originalName })
-      return [{ schema: entry.schema as SchemaObject, ref: entry.pointer, originalName }, ...nested]
+      return [{ schema: entry.schema as SchemaObject, ref: entry.pointer, originalName }].concat(nested)
     })
 
   return [...definitions, ...getChildSchemas(schema, pointer).flatMap((child) => collectNestedDefinitions({ ...child, name }))]
@@ -225,10 +225,8 @@ function listSchemas(document: Document, refs: Refs): Array<SchemaWithMetadata> 
   return Object.entries(schemas).flatMap(([name, schema]) => {
     const ref = `#/components/schemas/${escapePointerToken(name)}`
     const nested = collectNestedDefinitions({ schema, pointer: ref, name })
-    return [
-      { schema: resolveSchemaRef(schema, refs), source: 'schemas' as const, originalName: name, ref },
-      ...nested.map((definition) => ({ ...definition, source: 'schemas' as const, nested: true })),
-    ]
+    const component: SchemaWithMetadata = { schema: resolveSchemaRef(schema, refs), source: 'schemas', originalName: name, ref }
+    return [component].concat(nested.map((definition) => Object.assign(definition, { source: 'schemas' as const, nested: true })))
   })
 }
 

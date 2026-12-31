@@ -48,7 +48,7 @@ export function getConfigFolder(file: string): string {
  * @throws {Diagnostics.Error} When the export is not a config object or a non-empty array of them.
  */
 export async function loadConfigFile<T extends { root?: string | undefined }>({ file, cli }: { file: string; cli: unknown }): Promise<[T, ...Array<T>]> {
-  const loaded = await loadModule<unknown>(file, { default: true })
+  const loaded = await loadModule(file, { default: true })
   const resolved: unknown = await (typeof loaded === 'function' ? loaded(cli) : loaded)
   const configs: Array<unknown> = Array.isArray(resolved) ? resolved : [resolved]
   if (!isConfigList<T>(configs)) {

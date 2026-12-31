@@ -136,7 +136,7 @@ const canonicalJSON = (value: unknown) =>
     isRecord(item)
       ? Object.fromEntries(
           Object.keys(item)
-            .sort()
+            .toSorted()
             .map((key) => [key, item[key]]),
         )
       : item,

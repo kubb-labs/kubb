@@ -49,6 +49,10 @@ export function toRegistryIds({ command, ids, yes }: { command: string; ids: Arr
   return [...new Set(ids.map(toRegistryId))]
 }
 
+function toPickerOption({ id, manifest }: RegistryEntry) {
+  return extensionOption({ id, text: summarize(manifest.description) })
+}
+
 /**
  * Asks which of `entries` to pick: the official extensions first, then the community ones, each sorted by short id.
  * Typing filters, word by word, on the id, package, display name, and description in memory, so it never waits on the
@@ -66,13 +70,12 @@ export async function pickExtensions({
   summary: Summary
 }): Promise<Array<string>> {
   const byId = new Map(entries.map((entry) => [entry.id, entry]))
-  const toOption = (entry: RegistryEntry) => extensionOption({ id: entry.id, text: summarize(entry.manifest.description) })
   const { official = [], community = [] } = Object.groupBy(entries.toSorted(byShortId), (entry) => (isCommunityId(entry.id) ? 'community' : 'official'))
   const ids = await groupedPicker({
     message,
     groups: [
-      { title: 'Official', options: official.map(toOption) },
-      { title: 'Community', options: community.map(toOption) },
+      { title: 'Official', options: official.map(toPickerOption) },
+      { title: 'Community', options: community.map(toPickerOption) },
     ],
     filter: (search, option) => {
       const entry = byId.get(option.value)

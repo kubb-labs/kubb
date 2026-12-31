@@ -58,7 +58,7 @@ export async function listStudioProjects(): Promise<Array<StudioProjectRow>> {
       }),
   )
 
-  return rows.filter((row) => row !== null).sort((a, b) => (a.project ?? '').localeCompare(b.project ?? ''))
+  return rows.filter((row) => row !== null).toSorted((a, b) => (a.project ?? '').localeCompare(b.project ?? ''))
 }
 
 /** The table cells for each project, in the column order of {@link run}. */

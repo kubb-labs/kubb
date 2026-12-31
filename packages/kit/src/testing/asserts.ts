@@ -52,6 +52,10 @@ export function assertTree(input: ast.InputNode): void {
   })
 }
 
+function formatOption(value: unknown): string {
+  return typeof value === 'string' ? JSON.stringify(value) : String(value)
+}
+
 /**
  * Throws `KUBB_INVALID_PLUGIN_OPTIONS`, listing the allowed values, when `value` is not one of `allowed`.
  *
@@ -73,12 +77,11 @@ export function assertPluginOption({
 }): void {
   if (allowed.includes(value)) return
 
-  const format = (item: unknown) => (typeof item === 'string' ? JSON.stringify(item) : String(item))
-  const expected = allowed.map(format).join(', ')
+  const expected = allowed.map(formatOption).join(', ')
   throw new Diagnostics.Error({
     code: Diagnostics.code.invalidPluginOptions,
     severity: 'error',
-    message: `Plugin "${plugin}" option \`${option}\` is ${format(value)}, but it must be one of ${expected}.`,
+    message: `Plugin "${plugin}" option \`${option}\` is ${formatOption(value)}, but it must be one of ${expected}.`,
     help: `Set \`${option}\` to one of ${expected}.`,
     location: { kind: 'config' },
     plugin,

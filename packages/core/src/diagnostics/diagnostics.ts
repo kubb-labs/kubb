@@ -133,14 +133,6 @@ export type PerformanceDiagnostic = {
 export type Diagnostic = ProblemDiagnostic | PerformanceDiagnostic
 
 /**
- * Builds a type guard that narrows a {@link Diagnostic} to the variant for `kind`. A diagnostic
- * with no `kind` is treated as a `problem`.
- */
-function isKind<T extends Diagnostic>(kind: DiagnosticKind) {
-  return (diagnostic: Diagnostic): diagnostic is T => (diagnostic.kind ?? 'problem') === kind
-}
-
-/**
  * Returns `true` when the diagnostic is a build {@link ProblemDiagnostic}.
  *
  * @example
@@ -150,7 +142,7 @@ function isKind<T extends Diagnostic>(kind: DiagnosticKind) {
  * }
  * ```
  */
-const isProblem = isKind<ProblemDiagnostic>('problem')
+const isProblem = (diagnostic: Diagnostic): diagnostic is ProblemDiagnostic => (diagnostic.kind ?? 'problem') === 'problem'
 
 /**
  * Returns `true` when the diagnostic is a per-plugin {@link PerformanceDiagnostic}.
@@ -160,7 +152,7 @@ const isProblem = isKind<ProblemDiagnostic>('problem')
  * const timings = diagnostics.filter(isPerformance)
  * ```
  */
-const isPerformance = isKind<PerformanceDiagnostic>('performance')
+const isPerformance = (diagnostic: Diagnostic): diagnostic is PerformanceDiagnostic => diagnostic.kind === 'performance'
 
 const failedCode = {
   plugin: diagnosticCode.pluginFailed,
@@ -296,7 +288,7 @@ export class Diagnostics {
    * A thrown value without a code gets `KUBB_UNKNOWN`. To collect a diagnostic into the build result from deep in a
    * run, use {@link Diagnostics.report} instead.
    */
-  static emit(run: Run | undefined, value: ProblemDiagnostic | unknown, { position }: { position?: DiagnosticPosition | undefined } = {}): void {
+  static emit(run: Run | undefined, value: unknown, { position }: { position?: DiagnosticPosition | undefined } = {}): void {
     if (!run) return
 
     const thrown = value instanceof Error || typeof (value as Diagnostic | undefined)?.code !== 'string'

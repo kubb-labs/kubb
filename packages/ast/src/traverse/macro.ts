@@ -94,7 +94,7 @@ function chain({ macros, key, node, context }: ChainProps): Node | undefined {
  * stable-sorted by `enforce`, then applied sequentially per node so later macros see earlier output.
  */
 function composeMacros(macros: ReadonlyArray<Macro>): Visitor {
-  const ordered = [...macros].sort((a, b) => compareMacroOrder(a.enforce, b.enforce))
+  const ordered = macros.toSorted((a, b) => compareMacroOrder(a.enforce, b.enforce))
 
   const visitor: Visitor = {}
   for (const key of visitorKeys) {
@@ -125,5 +125,5 @@ function composeMacros(macros: ReadonlyArray<Macro>): Visitor {
 export function applyMacros<TNode extends Node>(root: TNode, macros: ReadonlyArray<Macro>, options?: { depth?: VisitorDepth | undefined }): TNode {
   if (macros.length === 0) return root
 
-  return transform(root, { ...composeMacros(macros), ...options }) as TNode
+  return transform<TNode>(root, { ...composeMacros(macros), ...options })
 }

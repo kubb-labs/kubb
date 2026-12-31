@@ -34,8 +34,8 @@ export async function validateDocument(document: Document, { throwOnError = fals
   const { validateSpec } = await import('./validate-spec.ts')
   // `validateSpec` dereferences its input in place, so clone to keep the cached document intact.
   const result = await validateSpec(structuredClone(document))
-  if (throwOnError) return throwResult(result)
-  reportResult(result)
+  if (throwOnError) throwResult(result)
+  else reportResult(result)
 }
 
 function throwResult(result: WorkerResult): void {
@@ -52,8 +52,8 @@ function throwResult(result: WorkerResult): void {
 }
 
 function reportResult(result: WorkerResult): void {
-  if ('thrown' in result) return reportInvalidSpec(result.thrown)
-  if (!result.valid) reportValidationErrors(result)
+  if ('thrown' in result) reportInvalidSpec(result.thrown)
+  else if (!result.valid) reportValidationErrors(result)
 }
 
 function reportValidationErrors({ errors, additionalErrors }: ValidationErrors): void {
@@ -89,7 +89,8 @@ export async function validateDocumentInWorker(document: Document): Promise<void
       worker.once('exit', (code) => reject(new Error(`Validation worker exited with code ${code}`)))
     }).finally(() => worker.terminate())
   } catch {
-    return validateDocument(document)
+    await validateDocument(document)
+    return
   }
 
   reportResult(message)

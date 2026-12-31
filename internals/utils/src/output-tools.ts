@@ -94,10 +94,11 @@ export function configProblem(config: { output: { path?: unknown; format?: unkno
     ['output.lint', output.lint, Object.keys(linters)],
   ] as const
   for (const [option, value, known] of tools) {
+    const text = String(value)
     // Any falsy value turns the pass off, as `runOutputPasses` reads it.
     if (!value || value === 'auto' || (typeof value === 'string' && known.includes(value))) continue
     return {
-      message: `\`${option}\` is "${String(value)}", which is not a known tool. Use 'auto', false, or one of: ${known.join(', ')}.`,
+      message: `\`${option}\` is "${text}", which is not a known tool. Use 'auto', false, or one of: ${known.join(', ')}.`,
       help: OUTPUT_HELP,
     }
   }

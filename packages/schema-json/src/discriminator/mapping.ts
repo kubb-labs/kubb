@@ -72,7 +72,7 @@ export function getMappingKeys({
     const resolved = refs.resolve<SchemaObject>(target, { report: false })
     const nested = resolved && getDiscriminator(resolved)
 
-    return nested?.propertyName === propertyName ? [key, ...getMappingKeys({ discriminator: nested, refs, seen })] : [key]
+    return nested?.propertyName === propertyName ? [key].concat(getMappingKeys({ discriminator: nested, refs, seen })) : [key]
   })
 }
 
