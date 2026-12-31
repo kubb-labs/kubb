@@ -11,6 +11,102 @@ outline: 2
 
 The [v5 changelog](/docs/5.x/changelog) holds the releases before v6.
 
+## v6.0.0-beta.3 — Dec 31, 2026
+
+Update with `npm install kubb@beta`. Most breaking changes link to their part of [Upgrade from v5 to v6](/docs/6.x/migrate/from-v5).
+
+### kubb
+
+#### Breaking Changes
+
+- Kubb writes the barrel files itself, and `@kubb/plugin-barrel` has no v6 release. `output.barrel` works as before. Remove `pluginBarrel()` from `plugins` and uninstall the package. See [Barrel files](/docs/6.x/migrate/from-v5#barrel-files). ([#5203](https://github.com/kubb-labs/kubb/pull/5203))
+
+#### Features
+
+- Test a template without a spec file with [`renderTemplate`](/docs/6.x/reference/kit/testing) from `kubb/kit/testing`. ([#5227](https://github.com/kubb-labs/kubb/pull/5227))
+- An install of `kubb` takes about 6.4 MB in place of 27 MB. On a platform other than macOS, Linux or Windows on x64 or arm64, also install `@yuku-toolchain/wasm`. See [Installation](/docs/6.x/introduction/installation). ([#5230](https://github.com/kubb-labs/kubb/pull/5230), [#5241](https://github.com/kubb-labs/kubb/pull/5241), [#5252](https://github.com/kubb-labs/kubb/pull/5252))
+- Generation is faster on a large spec. On the GitHub REST API spec, naming takes about 0.2 s less, and so does locating diagnostics in a JSON spec. ([#5235](https://github.com/kubb-labs/kubb/pull/5235), [#5237](https://github.com/kubb-labs/kubb/pull/5237))
+
+### @kubb/cli
+
+#### Bug Fixes
+
+- Refuse to run on Node.js 26.0.0 to 26.15.0, which have CVE-2026-143945. Update to 26.15.1 or later. Node.js 24 is not affected. See [Update Node.js](/docs/6.x/migrate/from-v5#update-node). ([#5191](https://github.com/kubb-labs/kubb/pull/5191))
+- `kubb init` no longer fails on a `package.json` without `scripts`. ([#5238](https://github.com/kubb-labs/kubb/pull/5238))
+
+### @kubb/core
+
+#### Breaking Changes
+
+- `createKubb` takes one config or an array, and replaces `Kubb.generate()` and `new Kubb()`. Import it from `kubb` to get the `defineConfig` defaults. See [Run a build from code](/docs/6.x/migrate/from-v5#run-a-build-from-code). ([#5228](https://github.com/kubb-labs/kubb/pull/5228))
+- Listen to a generation with `kubb.on()` or `run.on()`. They replace `Hookable`, `kubb.hooks` and the `hooks` option, also in `@kubb/build`, `@kubb/studio` and `unplugin-kubb`. See [Hooks](/docs/6.x/migrate/from-v5#hooks). ([#5201](https://github.com/kubb-labs/kubb/pull/5201))
+- `createKubb` from `@kubb/core` writes barrel files without `pluginBarrel()`. ([#5203](https://github.com/kubb-labs/kubb/pull/5203))
+- Kubb ignores `provides`, `requires` and `media` in `kubb-extension.json`. Use `dependencies` for a plugin that must be in the config. `compatibility` takes only semver ranges, so a value such as `latest` makes the manifest invalid. See [Plugin authors](/docs/6.x/migrate/from-v5#plugin-authors). ([#5195](https://github.com/kubb-labs/kubb/pull/5195))
+
+#### Features
+
+- Set `placeholder` and `multiline` on an option in `kubb-extension.json` to change its field in Kubb Studio. See [Option entries](/docs/6.x/reference/kit/manifest#option-entries). ([#5198](https://github.com/kubb-labs/kubb/pull/5198))
+
+#### Bug Fixes
+
+- Accept `undefined` for an optional option when your project turns on `exactOptionalPropertyTypes`. ([#5219](https://github.com/kubb-labs/kubb/pull/5219), [#5221](https://github.com/kubb-labs/kubb/pull/5221))
+- A plugin option set to `undefined` keeps its default. ([#5238](https://github.com/kubb-labs/kubb/pull/5238))
+
+### @kubb/kit
+
+#### Breaking Changes
+
+- A plugin adds files only by returning them, from `setup`, a template's `render` or `finalize`. `ctx.addFile()`, `ctx.upsertFile()` and `ctx.dispatch()` are removed. See [Plugin authors](/docs/6.x/migrate/from-v5#plugin-authors). ([#5202](https://github.com/kubb-labs/kubb/pull/5202))
+- `defineExtension` from `@kubb/core` takes the same `setup` as the one from `kubb/kit`. Replace its `visitor` part with `templates`, and the types `KitSetupContext` and `KitVisitContext` with `KubbPluginSetupContext` and `TemplateContext`. See [Plugin authors](/docs/6.x/migrate/from-v5#plugin-authors). ([#5205](https://github.com/kubb-labs/kubb/pull/5205))
+- A value that is not there is `undefined` in place of `null`, such as the result of `resolver.default.options()`, `ast.schema.narrow()` and `ast.ref.getName()`. Update checks such as `=== null`. JSX props such as those of `File` and `Const` no longer take `null`. ([#5238](https://github.com/kubb-labs/kubb/pull/5238))
+- `assertPluginOption`, `assertValidConfig`, `assertTree` and `snapshotTree` are removed. To refuse an option value, throw a `Diagnostics.Error` with the code `KUBB_INVALID_PLUGIN_OPTIONS`. See [Plugin authors](/docs/6.x/migrate/from-v5#plugin-authors). ([#5224](https://github.com/kubb-labs/kubb/pull/5224))
+- `memo.create()` is removed. Pass `memo` a `Map`, a `WeakMap` or the new `BoundedMap`. See [Memo caches](/docs/6.x/reference/kit/plugins#memo-cache). ([#5258](https://github.com/kubb-labs/kubb/pull/5258))
+
+### @kubb/ast
+
+#### Bug Fixes
+
+- `ast.factory.createSchema` treats `undefined` as not set. Before, `primitive: undefined` replaced the default. ([#5223](https://github.com/kubb-labs/kubb/pull/5223))
+
+### @kubb/adapter-oas
+
+#### Bug Fixes
+
+- Keep a `default: null` on a schema that is not nullable. Before, the default of its `$ref` target or `allOf` member replaced it. ([#5238](https://github.com/kubb-labs/kubb/pull/5238))
+- Type a request or response body with `schema: false` as `never`. ([#5238](https://github.com/kubb-labs/kubb/pull/5238))
+
+### @kubb/renderer-jsx
+
+#### Bug Fixes
+
+- An npm upgrade from v5 no longer fails with `Cannot find module '@kubb/renderer-jsx'`. ([#5193](https://github.com/kubb-labs/kubb/pull/5193))
+
+### @kubb/studio
+
+#### Features
+
+- Keep the Kubb Studio token in the system keychain, next to the runner key. Install `@napi-rs/keyring` next to `kubb` and pair again. Without that package or a keychain, both stay in a file in `KUBB_HOME`. See [`kubb studio`](/docs/6.x/reference/commands/studio#less-common-cases). ([#5232](https://github.com/kubb-labs/kubb/pull/5232), [#5252](https://github.com/kubb-labs/kubb/pull/5252))
+- A runner that pairs also gets a post-quantum key. Pair an existing runner again to add one. ([#5251](https://github.com/kubb-labs/kubb/pull/5251))
+
+#### Bug Fixes
+
+- Compare files by their full SHA-256. The first `kubb studio build` after the update lists every file as modified. ([#5250](https://github.com/kubb-labs/kubb/pull/5250), [#5251](https://github.com/kubb-labs/kubb/pull/5251))
+- `kubb studio push` says that it timed out, or names the network error, when Studio does not answer. ([#5192](https://github.com/kubb-labs/kubb/pull/5192))
+
+### unplugin-kubb
+
+#### Features
+
+- The Vite plugin, the Astro integration and the Nuxt module generate when the dev server starts, so you no longer run `kubb generate` first. ([#5257](https://github.com/kubb-labs/kubb/pull/5257))
+- The Nuxt module works with Nuxt 5 and Nitro 3, and Nitro code such as `server/api` can import a spec. See [Nuxt](/docs/6.x/integrations/build-tools/nuxt). ([#5257](https://github.com/kubb-labs/kubb/pull/5257))
+- Set the folder where the plugin looks for `kubb.config.ts` with `cwd`. The Nuxt module uses the root of the Nuxt app. See [Options](/docs/6.x/integrations/build-tools#options). ([#5254](https://github.com/kubb-labs/kubb/pull/5254))
+
+#### Bug Fixes
+
+- Load an imported `*.openapi.yaml` spec in the server build of Nuxt and in `nuxt dev`. ([#5254](https://github.com/kubb-labs/kubb/pull/5254))
+- In watch mode, reload an imported spec when a file it refers to with `$ref` changes. ([#5254](https://github.com/kubb-labs/kubb/pull/5254))
+- Load a fixed `kubb.config.ts` on the next build, without a restart. ([#5254](https://github.com/kubb-labs/kubb/pull/5254))
+
 ## v6.0.0-beta.1 — Dec 30, 2026
 
 Update with `npm install kubb@beta`. Each breaking change links to its part of [Upgrade from v5 to v6](/docs/6.x/migrate/from-v5).
