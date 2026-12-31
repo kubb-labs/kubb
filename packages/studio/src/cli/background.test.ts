@@ -102,7 +102,7 @@ it('keeps saving worker state after one write fails', async () => {
   // A non-empty folder at the record path makes the rename fail once.
   await rm(file, { force: true })
   await mkdir(path.join(file, 'blocker'), { recursive: true })
-  await expect(owner.state('connected')).rejects.toThrow()
+  await expect(owner.state('connected')).rejects.toThrow('rename')
   await rm(file, { recursive: true, force: true })
   await owner.state('reconnecting')
   expect(JSON.parse(await readFile(file, 'utf8'))).toMatchObject({ state: 'reconnecting' })

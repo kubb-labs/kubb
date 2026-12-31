@@ -253,10 +253,10 @@ describe('shared schemas', () => {
     [false, 'stale'],
   ])('empties the shared directory once, before the first config that writes to it, when a later config sets output.clean: %s', async (clean, expected) => {
     const root = mkdtempSync(join(tmpdir(), 'kubb-cli-shared-'))
-    const shared = (file: string) => join(root, 'gen', 'common', file)
-    const readShared = (file: string) => (existsSync(shared(file)) ? readFileSync(shared(file), 'utf8') : null)
+    const sharedPath = (file: string) => join(root, 'gen', 'common', file)
+    const readShared = (file: string) => (existsSync(sharedPath(file)) ? readFileSync(sharedPath(file), 'utf8') : null)
     mkdirSync(join(root, 'gen', 'common'), { recursive: true })
-    writeFileSync(shared('stale.ts'), 'stale')
+    writeFileSync(sharedPath('stale.ts'), 'stale')
     // The first config writes this file after its clean, so a second clean would remove it.
     const writesShared = defineExtension({
       kind: 'plugin',
@@ -264,7 +264,7 @@ describe('shared schemas', () => {
       setup: () => ({
         files: [
           ast.factory.createFile({
-            path: shared('animals.ts'),
+            path: sharedPath('animals.ts'),
             baseName: 'animals.ts',
             sources: [ast.factory.createSource({ nodes: [ast.factory.createText('animals')] })],
             imports: [],
@@ -538,7 +538,7 @@ describe('formatted output', () => {
     })()
 
     await vi.waitFor(() => expect(existsSync(target.file('pet.ts'))).toBe(true), { timeout: 10_000 })
-    await new Promise((resolve) => setTimeout(resolve, 50))
+    await new Promise((done) => setTimeout(done, 50))
     // The watcher is still running.
     expect(settled).toBe(false)
 

@@ -102,7 +102,7 @@ describe('pushInput', () => {
       throw caller.signal.reason
     })
 
-    const error = await pushInput({ ...options, signal: caller.signal }).catch((error: unknown) => error)
+    const error = await pushInput({ ...options, signal: caller.signal }).catch((caught: unknown) => caught)
 
     expect(Diagnostics.isError(error)).toBe(false)
     expect(error).toHaveProperty('cause.name', 'AbortError')

@@ -9,7 +9,7 @@ import { readManifest, readTarEntries } from './testing.ts'
 
 const projectRoots: Array<string> = []
 afterEach(async () => {
-  for (const root of projectRoots.splice(0)) await rm(root, { recursive: true, force: true })
+  await Promise.all(projectRoots.splice(0).map((root) => rm(root, { recursive: true, force: true })))
 })
 
 describe('pack', () => {

@@ -37,6 +37,6 @@ describe('createHealthServer', () => {
 
     shutdown.abort()
 
-    await expect(fetch(`http://127.0.0.1:${port}/api/health`)).rejects.toThrow()
+    await expect(fetch(`http://127.0.0.1:${port}/api/health`)).rejects.toThrow('fetch failed')
   })
 })

@@ -684,7 +684,7 @@ describe('pairing code', () => {
     vi.stubEnv(PAIRING_CODE_ENV, 'ghp_not-a-pairing-code')
     using _project = stubProject()
 
-    const error = (await prepareConnection(writeOnly).catch((error: unknown) => error)) as Error
+    const error = (await prepareConnection(writeOnly).catch((caught: unknown) => caught)) as Error
 
     expect(error.message).toContain('is not a Kubb Studio pairing code')
     expect(error.message).not.toContain('ghp_not-a-pairing-code')

@@ -84,43 +84,43 @@ describe('FileManager', () => {
       expect(await manager.parse(file)).toBe("import { Pet } from './pet'\n\nconst a: Pet = {}")
       expect(await manager.parse(file, { extension: { '.ts': '.js' } })).toBe("import { Pet } from './pet.js'\n\nconst a: Pet = {}")
     })
+  })
 
-    describe('copy', () => {
-      let dir: string | undefined
+  describe('parse of a copied file', () => {
+    let dir: string | undefined
 
-      afterEach(() => {
-        if (dir) rmSync(dir, { recursive: true, force: true })
-        dir = undefined
-      })
+    afterEach(() => {
+      if (dir) rmSync(dir, { recursive: true, force: true })
+      dir = undefined
+    })
 
-      it('lifts the imports of a copied TypeScript template and applies the extension', async () => {
-        dir = mkdtempSync(path.join(tmpdir(), 'kubb-copy-'))
-        const template = path.join(dir, 'template.ts')
-        writeFileSync(template, "import { b } from './b.ts'\nexport const a = b")
+    it('lifts the imports of a copied TypeScript template and applies the extension', async () => {
+      dir = mkdtempSync(path.join(tmpdir(), 'kubb-copy-'))
+      const template = path.join(dir, 'template.ts')
+      writeFileSync(template, "import { b } from './b.ts'\nexport const a = b")
 
-        const file = ast.factory.createFile({ path: '/src/client.ts', baseName: 'client.ts', copy: template })
+      const file = ast.factory.createFile({ path: '/src/client.ts', baseName: 'client.ts', copy: template })
 
-        expect(await new FileManager().parse(file, { extension: { '.ts': '.js' } })).toBe("import { b } from './b.js'\n\nexport const a = b")
-      })
+      expect(await new FileManager().parse(file, { extension: { '.ts': '.js' } })).toBe("import { b } from './b.js'\n\nexport const a = b")
+    })
 
-      it('wraps copied content Kubb does not print with banner and footer', async () => {
-        dir = mkdtempSync(path.join(tmpdir(), 'kubb-copy-'))
-        const template = path.join(dir, 'template.json')
-        writeFileSync(template, '{ "z": 1 }')
+    it('wraps copied content Kubb does not print with banner and footer', async () => {
+      dir = mkdtempSync(path.join(tmpdir(), 'kubb-copy-'))
+      const template = path.join(dir, 'template.json')
+      writeFileSync(template, '{ "z": 1 }')
 
-        const manager = new FileManager()
-        const file = ast.factory.createFile({ path: '/src/client.json', baseName: 'client.json', copy: template, banner: '/* top */', footer: '/* bottom */' })
-        const result = await manager.parse(file)
+      const manager = new FileManager()
+      const file = ast.factory.createFile({ path: '/src/client.json', baseName: 'client.json', copy: template, banner: '/* top */', footer: '/* bottom */' })
+      const result = await manager.parse(file)
 
-        expect(result).toBe('/* top */\n{ "z": 1 }\n/* bottom */')
-      })
+      expect(result).toBe('/* top */\n{ "z": 1 }\n/* bottom */')
+    })
 
-      it('throws a clear error when the file is missing', async () => {
-        const manager = new FileManager()
-        const file = ast.factory.createFile({ path: '/src/client.ts', baseName: 'client.ts', copy: '/does/not/exist.ts' })
+    it('throws a clear error when the file is missing', async () => {
+      const manager = new FileManager()
+      const file = ast.factory.createFile({ path: '/src/client.ts', baseName: 'client.ts', copy: '/does/not/exist.ts' })
 
-        await expect(manager.parse(file)).rejects.toThrow(/Could not copy file into output/)
-      })
+      await expect(manager.parse(file)).rejects.toThrow(/Could not copy file into output/)
     })
   })
 
@@ -322,7 +322,7 @@ describe('FileManager#add', () => {
         path: 'index.ts',
         baseName: 'index.ts',
         sources: [ast.factory.createSource({ name, nodes: [ast.factory.createText(value)] })],
-        imports: imports.map((item) => ast.factory.createImport({ names: item.name.map((name) => ({ name })), path: item.path })),
+        imports: imports.map((item) => ast.factory.createImport({ names: item.name.map((imported) => ({ name: imported })), path: item.path })),
         exports: [],
       })
     const fileManager = new FileManager()

@@ -27,7 +27,7 @@ type TypesResolver = Resolver & {
 type ResolvedOptions = { enum: 'asConst' | 'literal' }
 
 // The context of a plugin that knows nothing about the sources it reads.
-declare const ctx: TemplateContext
+declare const readerCtx: TemplateContext
 
 // Test-only names. They join the registries for the whole typecheck program.
 declare global {
@@ -42,7 +42,7 @@ declare global {
 }
 
 describe('from', () => {
-  type FromTypes = ReturnType<typeof ctx.from<'plugin-types-test'>>['resolver']
+  type FromTypes = ReturnType<typeof readerCtx.from<'plugin-types-test'>>['resolver']
 
   it('returns a RefName for each string a resolver member returns', () => {
     expectTypeOf<ReturnType<FromTypes['response']['options']>>().toEqualTypeOf<RefName>()
@@ -55,8 +55,8 @@ describe('from', () => {
   })
 
   it('types a provided name by its provider and no source as a plain resolver', () => {
-    expectTypeOf<ReturnType<typeof ctx.from<'types-test'>>['resolver']>().toEqualTypeOf<FromTypes>()
-    expectTypeOf<ReturnType<typeof ctx.from<never>>['resolver']['name']>().toEqualTypeOf<(name: string) => RefName>()
+    expectTypeOf<ReturnType<typeof readerCtx.from<'types-test'>>['resolver']>().toEqualTypeOf<FromTypes>()
+    expectTypeOf<ReturnType<typeof readerCtx.from<never>>['resolver']['name']>().toEqualTypeOf<(name: string) => RefName>()
   })
 
   it("types ctx.from() without a source as the current plugin's resolver", () => {

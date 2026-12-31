@@ -156,7 +156,11 @@ describe('createKubb', () => {
 
     const { files, diagnostics } = await createKubb(makeConfig({ plugins: [injector] as unknown as Array<Plugin> })).generate({ throwOnError: false })
 
-    expect(files.map(({ path, imports, sources }) => ({ path, imports, code: sources[0]?.nodes })).filter(({ path }) => path.startsWith('/gen/'))).toEqual([
+    expect(
+      files
+        .filter((generated) => generated.path.startsWith('/gen/'))
+        .map((generated) => ({ path: generated.path, imports: generated.imports, code: generated.sources[0]?.nodes })),
+    ).toEqual([
       {
         path: '/gen/clients/addPet.ts',
         imports: [],
@@ -189,9 +193,9 @@ describe('createKubb', () => {
       meta: { name: 'injector' },
       setup: () => ({ files: [{ path: '/gen/pet.ts', baseName: 'pet.ts', sources: [] }] }),
     })()
-    const config = makeConfig({ plugins: [injector] as unknown as Array<Plugin> })
+    const injectorConfig = makeConfig({ plugins: [injector] as unknown as Array<Plugin> })
 
-    const { result, events } = await build({ ...config, adapter: { ...config.adapter!, settle: async () => crash() } })
+    const { result, events } = await build({ ...injectorConfig, adapter: { ...injectorConfig.adapter!, settle: async () => crash() } })
 
     expect(ofType({ events, type: 'kubb:step:done' }).map(({ data }) => data.step)).toStrictEqual(['parse', 'plugins', 'files'])
     expect(
@@ -407,7 +411,9 @@ describe('createKubb', () => {
     expect(result.diagnostics.filter(Diagnostics.isProblem).filter((diagnostic) => diagnostic.severity === 'error')).toStrictEqual([
       expect.objectContaining({ code: Diagnostics.code.pluginFailed, plugin: 'plugin-throwing', message: expect.stringContaining('finalize crashed') }),
     ])
-    expect(result.files.filter((file) => file.text !== undefined).map((file) => file.path)).toContainEqual(expect.stringMatching(/hello\/world\.json$/))
+    expect(result.files.filter((generated) => generated.text !== undefined).map((generated) => generated.path)).toContainEqual(
+      expect.stringMatching(/hello\/world\.json$/),
+    )
   })
 
   it('keeps no file text in the result when it writes to disk', async () => {
@@ -443,7 +449,7 @@ describe('createKubb', () => {
 
   describe('per-node options and transform reuse', () => {
     it('rejects a single-file override output under a group, like the plugin output', async () => {
-      const plugin = defineExtension({
+      const overridePlugin = defineExtension({
         kind: 'plugin',
         meta: { name: 'override-group-plugin' },
         setup: () => ({
@@ -455,7 +461,7 @@ describe('createKubb', () => {
         }),
       })()
 
-      const { diagnostics } = await createKubb(makeConfig({ plugins: [plugin] })).generate({
+      const { diagnostics } = await createKubb(makeConfig({ plugins: [overridePlugin] })).generate({
         throwOnError: false,
       })
 

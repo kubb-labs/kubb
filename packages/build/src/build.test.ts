@@ -20,7 +20,7 @@ function projectConfig(options: Parameters<typeof makeConfig>[0] = {}) {
   return makeConfig({ ...options, projectRoot })
 }
 afterEach(async () => {
-  for (const root of projectRoots.splice(0)) await rm(root, { recursive: true, force: true })
+  await Promise.all(projectRoots.splice(0).map((root) => rm(root, { recursive: true, force: true })))
 })
 
 describe('createBuild', () => {
@@ -37,7 +37,7 @@ describe('createBuild', () => {
     const projectRoot = await mkdtemp(join(tmpdir(), 'kubb-build-no-tsdown-'))
     projectRoots.push(projectRoot)
     await writeFile(join(projectRoot, 'package.json'), JSON.stringify({ name: '@acme/api', version: '1.0.0', devDependencies: { kubb: '^5.0.0' } }))
-    expect(() => createRequire(join(projectRoot, 'package.json')).resolve('tsdown')).toThrow()
+    expect(() => createRequire(join(projectRoot, 'package.json')).resolve('tsdown')).toThrow("Cannot find module 'tsdown'")
     vi.stubEnv('PATH', dirname(process.execPath))
     using _cwd = vi.spyOn(process, 'cwd').mockReturnValue(projectRoot)
     using fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ build: published }, { status: 201 }))
@@ -325,7 +325,7 @@ describe('createBuild', () => {
       // One build for every row, so each publish only uploads the tarball packed once.
       refused ??= createBuild({ ...options, studioUrl: 'https://studio.test', configs: [projectConfig()] })
 
-      const error = await refused.publish().catch((error: unknown) => error)
+      const error = await refused.publish().catch((caught: unknown) => caught)
 
       expect(error).toMatchObject({ message: `Kubb Studio refused the build (status ${status}): ${message.replace(/[.!?]$/, '')}.` })
       expect((error as { diagnostic: { help?: string } }).diagnostic.help).toBe(help)

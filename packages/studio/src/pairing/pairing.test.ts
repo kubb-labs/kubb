@@ -359,7 +359,7 @@ describe('redeemPairingCode', () => {
     fetchMock.mockResolvedValueOnce(createMockResponse({ error: 'server_error', error_description: `Could not redeem ${pairingCode}` }, 500))
 
     for (let attempt = 0; attempt < 2; attempt++) {
-      const error = (await redeemPairingCode(options).catch((error: unknown) => error)) as Error
+      const error = (await redeemPairingCode(options).catch((caught: unknown) => caught)) as Error
       expect(error.message).toContain('[redacted]')
       expect(error.message).not.toContain(pairingCode)
     }
@@ -368,7 +368,7 @@ describe('redeemPairingCode', () => {
   it('keeps the code out of the error when Studio cannot be reached', async () => {
     fetchMock.mockRejectedValue(new TypeError(`fetch failed for ${pairingCode}`))
 
-    const error = (await redeemPairingCode(options).catch((error: unknown) => error)) as Error
+    const error = (await redeemPairingCode(options).catch((caught: unknown) => caught)) as Error
 
     expect(error.message).toContain('Could not reach Kubb Studio')
     expect(error.message).not.toContain(pairingCode)

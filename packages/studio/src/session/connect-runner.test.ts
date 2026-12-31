@@ -82,10 +82,12 @@ beforeEach(() => {
 })
 
 async function seed({ projectRoot, files }: { projectRoot: string; files: Record<string, string> }): Promise<void> {
-  for (const [path, value] of Object.entries(files)) {
-    await mkdir(dirname(join(projectRoot, path)), { recursive: true })
-    await writeFile(join(projectRoot, path), value)
-  }
+  await Promise.all(
+    Object.entries(files).map(async ([path, value]) => {
+      await mkdir(dirname(join(projectRoot, path)), { recursive: true })
+      await writeFile(join(projectRoot, path), value)
+    }),
+  )
 }
 
 // A real project folder, for a test that reads or writes the output on disk.
@@ -181,7 +183,7 @@ describe('connectRunner', () => {
       socket.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`)
       socket.end(Buffer.from([0x88, 0x02, 0x0f, 0xa1]))
     })
-    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+    await new Promise<void>((done) => server.listen(0, '127.0.0.1', done))
     const { port } = server.address() as AddressInfo
 
     try {
@@ -327,7 +329,7 @@ describe('close codes', () => {
     socket.close(1006, 'gone')
 
     await vi.waitFor(() => expect(sockets).toHaveLength(2))
-    expect(sockets.map((socket) => socket.token)).toStrictEqual(['old-token', 'new-token'])
+    expect(sockets.map((opened) => opened.token)).toStrictEqual(['old-token', 'new-token'])
     await expect(heard('studio:disconnected')).resolves.toStrictEqual([{ code: 1006, reason: 'gone', retryDelayMs: expect.any(Number) }])
   })
 
@@ -668,9 +670,9 @@ describe('installExtension', () => {
 })
 
 describe('generation reports', () => {
-  async function events(run: GenerationRun) {
+  async function events(generation: GenerationRun) {
     const seen: Array<{ type: string; data: unknown }> = []
-    const reader = (await run.events()).getReader()
+    const reader = (await generation.events()).getReader()
     while (true) {
       const { done, value } = await reader.read()
       if (done) return seen
@@ -681,8 +683,8 @@ describe('generation reports', () => {
   it('tells Studio, through the event stream, that a project runner ignored its spec', async () => {
     const { runner } = await connectStudio()
 
-    const run = runner.startGeneration({ run: { id: 'run-1' }, config: { input: 'openapi: 3.1.0' } })
-    const [seen] = await Promise.all([events(run), run.result()])
+    const generation = runner.startGeneration({ run: { id: 'run-1' }, config: { input: 'openapi: 3.1.0' } })
+    const [seen] = await Promise.all([events(generation), generation.result()])
 
     expect(seen).toContainEqual({
       type: 'kubb:message',
@@ -1021,7 +1023,7 @@ describe('saveConfig', () => {
     } as ConfigEdit
 
     await runner.saveConfig({ edits: [edit] })
-    await expect(read(join(project, '..', 'sibling.txt'))).rejects.toThrow()
+    await expect(read(join(project, '..', 'sibling.txt'))).rejects.toThrow('ENOENT')
     expect(await read(join(project, 'kubb.config.ts'))).toContain(`input: 'https://93.184.216.34/openapi.yaml',`)
   })
 
@@ -1192,7 +1194,7 @@ describe('saveConfig', () => {
       outcomes: [{ edit, applied: false, reason: 'the edit names no input' }],
       changed: false,
     })
-    await expect(read(join(project, 'openapi.yaml'))).rejects.toThrow()
+    await expect(read(join(project, 'openapi.yaml'))).rejects.toThrow('ENOENT')
   })
 
   it('refuses to keep a spec without allowInputEdit', async () => {
@@ -1302,8 +1304,8 @@ describe('serveRunner', () => {
       config: { path: 'kubb.config.ts' },
       permissions: { allowRead: true, allowWrite: false },
     })
-    const run = runner.startGeneration({ run: { id: 'run-1' }, config: { input: 'openapi: 3.1.0' } })
-    await expect(run.result()).resolves.toMatchObject({ status: 'success', files: ['src/gen/pet.ts'] })
+    const generation = runner.startGeneration({ run: { id: 'run-1' }, config: { input: 'openapi: 3.1.0' } })
+    await expect(generation.result()).resolves.toMatchObject({ status: 'success', files: ['src/gen/pet.ts'] })
     await expect(runner.readFiles({ run: { id: 'run-1' }, paths: ['src/gen/pet.ts'] })).resolves.toMatchObject({
       files: { 'src/gen/pet.ts': expect.stringContaining('export const pet = 1') },
     })

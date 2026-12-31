@@ -398,13 +398,13 @@ describe('createTimeline', () => {
 
     it('names the formatter core auto-detects and keeps the message core really sends', async () => {
       await writeFile(path.join(outputPath, 'pet.ts'), 'export const a = 1\n')
-      const run = createRun()
+      const coreRun = createRun()
       // The repository installs oxfmt, so `auto` finds it from here.
       const config = { root: process.cwd(), output: { path: outputPath, format: 'auto' }, plugins: [] } as unknown as Config
 
-      await runOutputPasses({ config, outputPath, run })
-      run.close()
-      const format = toSteps(await Array.fromAsync(run.events)).find((step) => step.key === 'format')
+      await runOutputPasses({ config, outputPath, run: coreRun })
+      coreRun.close()
+      const format = toSteps(await Array.fromAsync(coreRun.events)).find((step) => step.key === 'format')
 
       expect(format?.detail).toBe('oxfmt')
       expect(format?.lines[0]?.text).toMatch(/^Auto-detected formatter/)

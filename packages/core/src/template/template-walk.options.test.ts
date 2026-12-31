@@ -85,10 +85,10 @@ describe('template walk options', () => {
       return seen
     }
 
-    for (const pattern of ['get', /get/]) expect(await run(pattern)).toEqual(['GET'])
+    expect(await Promise.all(['get', /get/].map(run))).toEqual([['GET'], ['GET']])
     expect(await run('DELETE')).toEqual([])
     // A negative pattern written for the lowercase name keeps excluding the method.
-    for (const pattern of [/^(?!get$)/, '^(?!GET$)']) expect(await run(pattern)).toEqual(['POST'])
+    expect(await Promise.all([/^(?!get$)/, '^(?!GET$)'].map(run))).toEqual([['POST'], ['POST']])
   })
 
   it('passes the same transformed node to operation and operations templates', async () => {

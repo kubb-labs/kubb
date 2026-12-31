@@ -99,7 +99,7 @@ describe('validateDocument', () => {
     )
 
     expect(diagnostics).toStrictEqual([])
-    await expect(validateDocument(invalid as unknown as Document, { throwOnError: true })).rejects.toThrow()
+    await expect(validateDocument(invalid as unknown as Document, { throwOnError: true })).rejects.toThrow('/paths/~1pets/get/responses must be object')
   })
 })
 
