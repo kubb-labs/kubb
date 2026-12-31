@@ -19,7 +19,8 @@ const point = ast.factory.createSchema({ type: 'object', name: 'Point', properti
 const pointOperation = ast.factory.createOperation({ operationId: 'point', method: 'GET', path: '/point', tags: ['geo'] })
 const listPets = ast.factory.createOperation({ operationId: 'listPets', method: 'GET', path: '/pets', tags: ['pets'] })
 
-function createContext(overrides: Partial<FileContext> = {}): TestContext {
+// A test passes only the options it reads, so `options` is not the full normalized shape.
+function createContext(overrides: Partial<Omit<FileContext, 'options'>> & { options?: unknown } = {}): TestContext {
   const resolvers: Record<string, Resolver> = { 'plugin-ts': new Resolver({ pluginName: 'plugin-ts' }) }
   const plugins: Record<string, unknown> = {
     'plugin-ts': {
