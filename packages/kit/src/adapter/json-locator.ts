@@ -113,6 +113,21 @@ class Brackets {
   }
 }
 
+// A key can spell `$ref` with escapes, such as `"\u0024ref"`. The literal search misses those.
+const escapedRefKey = /\\u00(?:24|72|65|66)/i
+// One string of the document, with the colon after it when it is a key whose value is a string.
+const stringToken = /"(?:[^"\\]|\\.)*"(\s*:\s*(?="))?/g
+
+// Where the string value of each `$ref` key starts, with every key decoded. Reads each string of the document, so it
+// only runs for a document that holds an escape of a letter of `$ref`.
+function* decodedRefValues(source: string): Generator<number> {
+  for (const match of source.matchAll(stringToken)) {
+    if (match[1] === undefined) continue
+    const key = match[0].slice(0, -match[1].length)
+    if (JSON.parse(key) === '$ref') yield match.index + match[0].length
+  }
+}
+
 /**
  * Maps JSON pointers and `$ref` values to ranges in a source that is valid JSON.
  *
@@ -153,24 +168,33 @@ export class JsonLocator implements Locator {
   #indexRefs(): Map<string, SourceRange> {
     const source = this.#source
     const refs = new Map<string, SourceRange>()
-    for (let at = source.indexOf(refKey); at !== -1; at = source.indexOf(refKey, at + refKey.length)) {
-      const range = this.#readRef(at)
-      const text = range && (JSON.parse(source.slice(range.start, range.end)) as string)
-      if (range && !refs.has(text!)) refs.set(text!, range)
+    for (const start of escapedRefKey.test(source) ? decodedRefValues(source) : this.#literalRefValues()) {
+      const range = { start, end: endOfString(source, start) }
+      const text = JSON.parse(source.slice(range.start, range.end)) as string
+      if (!refs.has(text)) refs.set(text, range)
     }
 
     return refs
   }
 
-  // The string value after the `"$ref"` at `at`, when that text is a key and not the end of a longer string.
-  #readRef(at: number): SourceRange | undefined {
+  // Where the string value of each literal `"$ref"` key starts.
+  *#literalRefValues(): Generator<number> {
+    const source = this.#source
+    for (let at = source.indexOf(refKey); at !== -1; at = source.indexOf(refKey, at + refKey.length)) {
+      const start = this.#refValue(at)
+      if (start !== undefined) yield start
+    }
+  }
+
+  // The start of the string value after the `"$ref"` at `at`, when that text is a key and not the end of a longer string.
+  #refValue(at: number): number | undefined {
     const source = this.#source
     if (isEscaped(source, at)) return undefined
     const colon = skipSpace(source, at + refKey.length)
     if (source[colon] !== ':') return undefined
     const start = skipSpace(source, colon + 1)
 
-    return source.charCodeAt(start) === QUOTE ? { start, end: endOfString(source, start) } : undefined
+    return source.charCodeAt(start) === QUOTE ? start : undefined
   }
 
   #endOfValue(at: number): number {

@@ -212,6 +212,15 @@ describe('JSON source locations', () => {
     expect(locateIn(text, { kind: 'schema', pointer: '#/missing', ref: '#/y' })).toBeUndefined()
   })
 
+  it('locates a missing reference under a `$ref` key written with escapes', () => {
+    const escaped = String.raw`{"note":"say \"\u0024ref\": \"#/missing\"","a":{"\u0024ref":"#/missing"},"b":{"$re\u0066":"#/other"},"c":{"$ref":"#/missing"}}`
+    const first = escaped.indexOf('"#/missing"}')
+    const other = escaped.indexOf('"#/other"')
+
+    expect(locateIn(escaped, { kind: 'schema', pointer: '#/gone', ref: '#/missing' })).toStrictEqual({ start: first, end: first + 11 })
+    expect(locateIn(escaped, { kind: 'schema', pointer: '#/gone', ref: '#/other' })).toStrictEqual({ start: other, end: other + 9 })
+  })
+
   it('reads a source the adapter loaded as JSON without parsing it again', () => {
     const parse = vi.spyOn(JSON, 'parse')
     try {
