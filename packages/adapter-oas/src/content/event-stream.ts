@@ -53,11 +53,14 @@ function toReferencedEvent(schema: ReferenceObject, refs: Refs): SchemaObject | 
  * Reads a `oneOf` or `anyOf` with one member per event. Shared `properties` merge into each member.
  */
 function toEventUnion({ schema, key, refs }: { schema: SchemaObject; key: 'oneOf' | 'anyOf'; refs: Refs }): SchemaObject {
-  const members = readMembers(schema, key)
+  const declared: unknown = schema[key]
+  // A boolean member stays in the union as it is: `true` allows any event.
+  const members = Array.isArray(declared) ? declared.filter((member) => isSchema(member) || typeof member === 'boolean') : []
   const { properties, required, ...rest } = schema
   // Shared properties cannot move into a `$ref` member, so they only merge when every member is inline.
   const merge = !!properties && !members.some(isReference)
   const events = members.map((member) => {
+    if (typeof member === 'boolean') return member
     if (isReference(member)) return withParsedRef(member, refs)
     return withParsedData(merge ? mergeSchemas({ properties, required }, member) : member, refs)
   })
