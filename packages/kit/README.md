@@ -94,6 +94,10 @@ Kubb is an open source project, and its development is funded entirely by sponso
   </a>
 </p>
 
+## Test a template
+
+`renderTemplate` from `kubb/kit/testing` renders one template without a spec file, and works in any test runner. See [Testing](https://kubb.dev/docs/6.x/reference/kit/testing).
+
 ## License
 
 [MIT](https://github.com/kubb-labs/kubb/blob/main/LICENSE)

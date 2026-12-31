@@ -96,6 +96,10 @@
       "types": "./dist/kit.d.ts",
       "default": "./dist/kit.js"
     },
+    "./kit/testing": {
+      "types": "./dist/kit/testing.d.ts",
+      "default": "./dist/kit/testing.js"
+    },
     "./nuxt": {
       "types": "./dist/nuxt.d.ts",
       "default": "./dist/nuxt.js"
