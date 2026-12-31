@@ -6,6 +6,7 @@ export default defineConfig({
   format: 'esm',
   platform: 'browser',
   minify: true,
+  sourcemap: true,
   fixedExtension: false,
   dts: { tsconfig: '../../tsconfig.dts.json' },
 })
