@@ -13,10 +13,11 @@ const keychain = vi.hoisted(() => ({
 
 vi.mock('@napi-rs/keyring', () => ({
   AsyncEntry: class {
-    constructor(
-      readonly service: string,
-      readonly account: string,
-    ) {}
+    readonly account: string
+
+    constructor(_service: string, account: string) {
+      this.account = account
+    }
     async setPassword(password: string) {
       if (!keychain.available) throw new Error("Couldn't access platform storage: AccessDenied")
       await keychain.pendingSet

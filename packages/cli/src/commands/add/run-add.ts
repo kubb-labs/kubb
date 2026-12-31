@@ -390,6 +390,8 @@ async function applyAdd({ plan, summary, cwd, yes, install, declined }: AddConte
     ...nextSteps({ plan, install, runtimeFailed, manual }),
     `Options  kubb.dev/extensions/${entry.id}`,
   ])
+
+  return undefined
 }
 
 /** Adds one extension: its preview, and then {@link applyAdd}. */
