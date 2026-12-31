@@ -3,6 +3,7 @@ import { redactUrls } from './url.ts'
 /**
  * Coerces an unknown thrown value to an `Error` instance.
  * Returns the value as-is when it is already an `Error`; otherwise wraps it with `String(value)`.
+ * A value that cannot be turned into a string, such as `Object.create(null)`, gives a fixed message.
  *
  * @example
  * ```ts
@@ -12,7 +13,13 @@ import { redactUrls } from './url.ts'
  * ```
  */
 export function toError(value: unknown): Error {
-  return value instanceof Error ? value : new Error(String(value))
+  if (value instanceof Error) return value
+
+  try {
+    return new Error(String(value))
+  } catch {
+    return new Error('Unknown error')
+  }
 }
 
 /**

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { describeFetchFailure } from './errors.ts'
+import { describeFetchFailure, toError } from './errors.ts'
 
 describe('describeFetchFailure', () => {
   const refused = new Error('connect ECONNREFUSED 127.0.0.1:8000')
@@ -18,5 +18,18 @@ describe('describeFetchFailure', () => {
     expect((error as Error).message).toContain('hunter2')
     expect(describeFetchFailure(error)).toContain('https://example.test/openapi.yaml')
     expect(describeFetchFailure(error)).not.toContain('hunter2')
+  })
+})
+
+describe('toError', () => {
+  it('returns an Error as it is and wraps any other value', () => {
+    const error = new Error('oops')
+
+    expect(toError(error)).toBe(error)
+    expect(toError('plain').message).toBe('plain')
+  })
+
+  it('gives a fixed message for a value that cannot become a string', () => {
+    expect(toError(Object.create(null)).message).toBe('Unknown error')
   })
 })
