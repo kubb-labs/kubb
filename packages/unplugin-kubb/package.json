@@ -113,6 +113,7 @@
     "@kubb/adapter-oas": "workspace:*",
     "@kubb/ast": "workspace:*",
     "@kubb/core": "workspace:*",
+    "jiti": "^2.7.0",
     "webpack-virtual-modules": "^0.6.2"
   },
   "devDependencies": {

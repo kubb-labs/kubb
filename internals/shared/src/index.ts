@@ -1,6 +1,7 @@
 export { MAX_BUILD_BYTES, type BranchBuildChanges, type BuildChanges, type BuildUploadMetadata, type PublishedBuild } from './studio/build-upload.ts'
 export { KUBB_CONFIG_FILENAME, configFileCandidates, findConfigFile, getConfigFolder, loadConfigFile } from './config/config-file.ts'
 export { loadConfigs } from './config/load-configs.ts'
+export { loadModule } from './config/load-module.ts'
 export { BUNDLED_PACKAGES, KUBB_PACKAGE_NAME } from './config/kubb-package.ts'
 export { exitCode } from './terminal/exit-code.ts'
 export { generateConfigFile, initDefaults } from './config/generate-config-file.ts'
