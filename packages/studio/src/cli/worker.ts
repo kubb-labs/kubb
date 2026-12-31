@@ -18,7 +18,7 @@ console.info = log
 console.warn = log
 console.error = log
 const shutdown = new AbortController()
-const events = process as unknown as NodeJS.EventEmitter
+const events = process
 const stop = () => shutdown.abort()
 events.once('SIGINT', stop)
 events.once('SIGTERM', stop)
