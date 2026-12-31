@@ -1,3 +1,4 @@
+import { defined } from '@internals/utils'
 import { enumExtensionKeys, getFormatType } from '../schema/keywords.ts'
 import { isBinary, isReference } from '../schema/schema-checks.ts'
 import { convertAllOf, convertSingleAllOf } from '../converters/all-of.ts'
@@ -27,7 +28,7 @@ function matchesFormat({ schema, options }: ConvertContext): boolean {
  * `Date`, `bigint` and `Blob` outputs keep the format.
  */
 function formatPrintsPlainType({ schema, options, type }: ConvertContext): boolean {
-  const format = schema.format!
+  const format = defined(schema.format)
   if (format === 'date-time' || format === 'date' || format === 'time') return resolveDateTypeValue(options.dateType, format) !== 'date'
   if ((format === 'int64' || format === 'uint64') && type !== 'string') return options.integerType !== 'bigint'
   return getFormatType(format) !== 'blob'

@@ -162,6 +162,8 @@ export default defineConfig({
     'typescript/ban-ts-comment': 'error',
     'typescript/no-unsafe-function-type': 'error',
     'typescript/no-import-type-side-effects': 'error',
+    // A value that may be absent is checked, never assumed.
+    'typescript/no-non-null-assertion': 'error',
 
     // Structure.
     'no-restricted-imports': ['error', { patterns: importPatterns }],
@@ -207,6 +209,7 @@ export default defineConfig({
         'typescript/consistent-type-assertions': 'off',
         'typescript/no-explicit-any': 'off',
         'typescript/explicit-module-boundary-types': 'off',
+        'typescript/no-non-null-assertion': 'off',
         'typescript/prefer-promise-reject-errors': 'off',
         'typescript/use-unknown-in-catch-callback-variable': 'off',
         'max-lines': 'off',

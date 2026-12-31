@@ -88,7 +88,10 @@ function isNarrowable(target: unknown): target is SchemaObject {
   const { type } = target as SchemaObject
   const types = (Array.isArray(type) ? type : [type]).filter((entry) => entry !== 'null')
 
-  return types.length === 1 && narrowableTypes.has(types[0]!)
+  const [only] = types
+
+  // A schema without `type` leaves one `undefined` entry.
+  return types.length === 1 && only !== undefined && narrowableTypes.has(only)
 }
 
 /** Whether a keyword next to a `$ref` replaces the target's: an annotation, `nullable` or an `x-` extension. */

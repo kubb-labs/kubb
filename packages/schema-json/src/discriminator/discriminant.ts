@@ -1,3 +1,4 @@
+import { defined } from '@internals/utils'
 import { ast, enumPrimitive } from '@kubb/kit'
 import type { DiscriminatorValue } from './property.ts'
 
@@ -67,7 +68,7 @@ function toEnumRef(node: ast.SchemaNode): ast.RefSchemaNode | undefined {
   if (node.type === 'intersection') return node.members?.map(toEnumRef).find(Boolean)
   const nonNull = node.type === 'union' ? node.members?.filter((member) => member.type !== 'null') : undefined
 
-  return nonNull?.length === 1 ? toEnumRef(nonNull[0]!) : undefined
+  return nonNull?.length === 1 ? toEnumRef(defined(nonNull[0])) : undefined
 }
 
 /**

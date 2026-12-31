@@ -1,3 +1,4 @@
+import { defined } from '@internals/utils'
 import { ast, type ConstNode, type FileNode, type ImportNode, type ModuleName, type SourceNode, type Space, type TypeNode } from '@kubb/ast'
 import { namesIn, referencesIn, wrap, type Lang } from './identifiers.ts'
 import type { InlineTextKind } from './rewrite-nodes.ts'
@@ -120,7 +121,7 @@ export class Definitions {
     const known = this.#definitions.get(id)
     if (known) return known
 
-    const definition = readDefinition({ ...binding, id, file: this.#virtual.get(binding.path)! })
+    const definition = readDefinition({ ...binding, id, file: defined(this.#virtual.get(binding.path)) })
     this.#definitions.set(id, definition)
     return definition
   }

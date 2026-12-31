@@ -1,4 +1,4 @@
-import { getErrorMessage, read, writeRaw } from '@internals/utils'
+import { defined, getErrorMessage, read, writeRaw } from '@internals/utils'
 import {
   type CallExpression,
   type Expression,
@@ -80,12 +80,13 @@ function validateEdit(edit: ConfigEdit): string | undefined {
   if (!isOption && !isOutput) return undefined
 
   if (!Array.isArray(path) || !path.every(isNonEmptyString)) return 'path must be a list of option names'
-  if (path.length === 0) return 'no option path given'
+  const [head] = path
+  if (head === undefined) return 'no option path given'
 
   const unsafe = path.find((key) => !isSafeKey(key))
   if (unsafe !== undefined) return `${unsafe} cannot be used as an option name`
 
-  if (isOutput && !isOutputKey(path[0]!)) return `output.${path[0]} can only be changed in the config file`
+  if (isOutput && !isOutputKey(head)) return `output.${head} can only be changed in the config file`
 
   return undefined
 }
@@ -137,7 +138,7 @@ function setAtPath({
   if ('reason' in target) return target
   if ('missing' in target) {
     const [key, ...rest] = path.slice(target.missing)
-    return { source: appendItem(source, target.object, `${printKey(key!, quote)}: ${printValue(wrapPath(rest, value), quote)}`) }
+    return { source: appendItem(source, target.object, `${printKey(defined(key), quote)}: ${printValue(wrapPath(rest, value), quote)}`) }
   }
   return { source: replaceText(source, target.value.start, target.value.end, printValue(value, quote)) }
 }
@@ -412,7 +413,7 @@ function editOutput({ source, config, edit, quote }: { source: string; config: O
   if (edit.operation === ConfigEditOperation.REMOVE_OUTPUT) return removeAtPath({ source, options: output.object, path: edit.path })
 
   const [key, ...rest] = edit.path
-  if (!isOptionValue(edit.value) || !isOutputValue({ key: key!, value: wrapPath(rest, edit.value) })) {
+  if (key === undefined || !isOptionValue(edit.value) || !isOutputValue({ key, value: wrapPath(rest, edit.value) })) {
     return { reason: `the value is not one output.${key} takes` }
   }
   return setAtPath({ source, options: output.object, path: edit.path, value: edit.value, quote })

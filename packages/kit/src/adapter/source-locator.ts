@@ -1,4 +1,4 @@
-import { memo, unescapePointerToken } from '@internals/utils'
+import { defined, memo, unescapePointerToken } from '@internals/utils'
 import type { Adapter, SourceRange } from '@kubb/core'
 import { COLLECTION_STYLE, CORE_SCHEMA, EVENT_ID, load, parseEvents, SCALAR_STYLE } from 'js-yaml'
 import type { Event } from 'js-yaml'
@@ -90,8 +90,8 @@ function indexEvents(events: ReadonlyArray<Event>): EventIndex {
   const starts = new Int32Array(events.length)
   const ends = new Int32Array(events.length)
 
-  for (let at = 0, last = 0; at < events.length; last = Math.max(last, starts[at]!, ends[at]!), at++) {
-    const event = events[at]!
+  for (let at = 0, last = 0; at < events.length; last = Math.max(last, defined(starts[at]), defined(ends[at])), at++) {
+    const event = defined(events[at])
     types[at] = event.type
     if (event.type === EVENT_ID.SCALAR) {
       // Quotes sit outside the offsets of a scalar's value. An empty value has none, so it sits where the node before it ended.
@@ -151,7 +151,7 @@ class SourceLocator {
     for (let at = 1; at + 1 < types.length; at++) {
       if (!this.#stepFrames({ frames, at }) || !this.#isRefKey(at)) continue
       const text = this.#readText(at + 1)
-      if (!refs.has(text)) refs.set(text, { start: this.#starts[at + 1]!, end: this.#ends[at + 1]! })
+      if (!refs.has(text)) refs.set(text, { start: defined(this.#starts[at + 1]), end: defined(this.#ends[at + 1]) })
     }
     return refs
   }
@@ -163,8 +163,9 @@ class SourceLocator {
       return false
     }
     const top = frames.length - 1
-    const isKey = frames[top] === 0
-    if (frames[top]! >= 0) frames[top] = 1 - frames[top]!
+    const frame = frames[top]
+    const isKey = frame === 0
+    if (frame !== undefined && frame >= 0) frames[top] = 1 - frame
     if (this.#isCollection(at)) frames.push(this.#types[at] === EVENT_ID.MAPPING ? 0 : -1)
     return isKey
   }
@@ -192,9 +193,9 @@ class SourceLocator {
 
   #readNode(at: number): SourceRange & { next: number } {
     const starts = this.#starts
-    if (!this.#isCollection(at)) return { start: starts[at]!, end: this.#ends[at]!, next: at + 1 }
+    if (!this.#isCollection(at)) return { start: defined(starts[at]), end: defined(this.#ends[at]), next: at + 1 }
     let next = at + 1
-    let end = starts[at]!
+    let end = defined(starts[at])
     while (this.#types[next] !== EVENT_ID.POP) ({ end, next } = this.#readNode(next))
     // A flow collection ends at its closing bracket, which no event marks, after any commas and comments.
     if (this.#styles[at] === COLLECTION_STYLE.FLOW) {
@@ -202,7 +203,7 @@ class SourceLocator {
       flowGap.exec(this.#source)
       end = flowGap.lastIndex + 1
     }
-    return { start: starts[at]!, end, next: next + 1 }
+    return { start: defined(starts[at]), end, next: next + 1 }
   }
 
   #readChildren(collection: number): { keys: Map<string, Child>; items: Array<Child> } {
@@ -216,7 +217,9 @@ class SourceLocator {
       const { start, end, next } = this.#readNode(at)
       if (key === undefined) items.push({ index: at, range: { start, end } })
       const text = key !== undefined ? this.#readKey(key) : undefined
-      if (text !== undefined && !keys.has(text)) keys.set(text, { index: at, range: { start: this.#starts[key!]!, end: this.#ends[key!]! } })
+      if (key !== undefined && text !== undefined && !keys.has(text)) {
+        keys.set(text, { index: at, range: { start: defined(this.#starts[key]), end: defined(this.#ends[key]) } })
+      }
       at = next
     }
     return { keys, items }

@@ -1,5 +1,5 @@
 import { resolve } from 'node:path'
-import { configProblem, getElapsedMs, getInputPath, isPathInside, nextTurn, positionInSpec, read, relativeStoragePath } from '@internals/utils'
+import { configProblem, defined, getElapsedMs, getInputPath, isPathInside, nextTurn, positionInSpec, read, relativeStoragePath } from '@internals/utils'
 import type { InputNode } from '@kubb/ast'
 import type { Adapter } from '../plugin/adapter.ts'
 import { Generation } from './build.ts'
@@ -318,7 +318,7 @@ export class MultiKubb extends RunOwner {
         const detected = sharedByConfig[index]
         // A config built on its own must not empty the directory the others share.
         const sharedSchemas = only === undefined ? detected : detected && { ...detected, clean: false }
-        const kubb = new Kubb(configs[index]!, { signal, git, run, sharedSchemas })
+        const kubb = new Kubb(defined(configs[index]), { signal, git, run, sharedSchemas })
         try {
           yield { ...(await kubb.generate({ throwOnError: false })), kubb }
         } catch (error) {

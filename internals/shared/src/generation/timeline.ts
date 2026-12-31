@@ -1,4 +1,4 @@
-import { pluralize } from '@internals/utils'
+import { defined, pluralize } from '@internals/utils'
 import type { KubbEventPayloads, KubbEventType } from '@kubb/core'
 
 /**
@@ -294,7 +294,7 @@ class Timeline {
     if (adapter) {
       const counts = nodeCounts && [pluralize(nodeCounts.schemas, 'schema'), pluralize(nodeCounts.operations, 'operation')]
       state.detail = joinDetail(title, ...(counts ?? []))
-      state.lines.push({ level: 'info', text: joinDetail(input, `adapter ${adapter.name}`)!, verbose: true, timestamp })
+      state.lines.push({ level: 'info', text: defined(joinDetail(input, `adapter ${adapter.name}`)), verbose: true, timestamp })
     }
     if (total !== undefined) state.completed = total - (unchanged ?? 0)
     if (unchanged) state.detail = `${unchanged} unchanged`
@@ -352,7 +352,7 @@ class Timeline {
     if (key === 'parse' && end === undefined && this.#hasLaterStep(key)) return undefined
 
     const status = this.#statusOf(state)
-    const toLabel = Object.hasOwn(STEP_LABELS, key) ? (STEP_LABELS as StepLabels)[key]! : unknownStepLabel
+    const toLabel = (Object.hasOwn(STEP_LABELS, key) ? (STEP_LABELS as StepLabels)[key] : undefined) ?? unknownStepLabel
     const { label, detail = state.detail } = toLabel(state, status)
 
     return { key, status, label, detail, duration: end === undefined ? undefined : end - start, lines }

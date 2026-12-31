@@ -1,6 +1,6 @@
 import { hash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
-import { inParallel, isPathInside, matchesStored, nextTurn, readIfExists, relativeStoragePath, toError, write } from '@internals/utils'
+import { defined, inParallel, isPathInside, matchesStored, nextTurn, readIfExists, relativeStoragePath, toError, write } from '@internals/utils'
 import { ast, type CodeNode, type FileNode } from '@kubb/ast'
 import * as typescript from '../typescript/index.ts'
 import { Diagnostics } from '../diagnostics/diagnostics.ts'
@@ -87,9 +87,9 @@ async function parseCopy(file: FileNode, { extension }: ParseOptions): Promise<s
  * A verbatim-copy file cannot be merged with rendered content, so the last `copy` wins.
  */
 function mergeFiles(parts: ReadonlyArray<FileNode>): FileNode {
-  const first = parts[0]!
+  const first = defined(parts[0])
   if (parts.length === 1) return first
-  const last = parts.at(-1)!
+  const last = defined(parts.at(-1))
   return {
     ...first,
     banner: last.banner,
@@ -229,7 +229,7 @@ export class FileManager {
    * last within a length bucket). Returns a cached view, do not mutate.
    */
   get files(): Array<FileNode> {
-    return (this.#sorted ??= Array.from(this.#entries.keys(), (path) => this.get(path)!).sort(compareFiles))
+    return (this.#sorted ??= Array.from(this.#entries.keys(), (path) => defined(this.get(path))).sort(compareFiles))
   }
 
   /**

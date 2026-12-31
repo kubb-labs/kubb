@@ -2,7 +2,7 @@ import path from 'node:path'
 import process from 'node:process'
 import { styleText } from 'node:util'
 import { logLevel as logLevelMap } from '@internals/shared'
-import { read } from '@internals/utils'
+import { defined, read } from '@internals/utils'
 import { type Config, Diagnostics } from '@kubb/core'
 import { pushInput } from '../generation/push-input.ts'
 import { loadProjectConfigs, runStudio, type StudioOptions } from './run-studio.ts'
@@ -47,7 +47,7 @@ async function resolveSpecPath(options: PushOptions): Promise<string> {
 
   const { configs } = await loadProjectConfigs(options)
   const ref = toConfigRef(options.entry)
-  const config: Config = (typeof ref === 'number' ? configs[ref] : configs.find(({ name }) => name === ref)) ?? configs[0]!
+  const config: Config = (typeof ref === 'number' ? configs[ref] : configs.find(({ name }) => name === ref)) ?? defined(configs[0])
   const { input } = config
   if (typeof input !== 'string' || /^https?:\/\//.test(input) || /[\n{]/.test(input)) {
     throw invalidArgument('The `input` of the Kubb config is not a local file.', 'Pass the path of the spec: `kubb studio push ./openapi.yaml`.')

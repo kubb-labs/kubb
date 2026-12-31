@@ -1,3 +1,4 @@
+import { defined } from '@internals/utils'
 import type { ExtensionKind } from '@kubb/core'
 import type { ValueOf } from '@internals/utils'
 import {
@@ -124,7 +125,8 @@ export function getKey(entry: ObjectPropertyKind | BindingProperty | RestElement
 /** The last one wins when the key repeats, as at runtime. */
 export function findProperty(node: ObjectExpression, key: string): { member: ObjectPropertyKind; index: number } | undefined {
   const index = node.properties.findLastIndex((entry) => getKey(entry) === key)
-  return index === -1 ? undefined : { member: node.properties[index]!, index }
+  const member = node.properties[index]
+  return member ? { member, index } : undefined
 }
 
 export function getValue(node: ObjectExpression, key: string): ValueNode {
@@ -296,7 +298,7 @@ export function findDisabled(
     // Only markers inside this entry, on a line of their own, so another entry or a trailing comment never matches.
     if (!match || comment.start < config.start || comment.end > config.end || !startsLine(source, comment.start)) return []
 
-    const packageName = match[1]!
+    const packageName = defined(match[1])
     const line = getPosition(source, comment.start).line
     const end = Math.min(line + Number(match[2]), lastLine)
     const code = lines.slice(line, end).map((text) => text.replace(/^(\s*)\/\/ ?/, '$1').replace(/^\s+$/, ''))
