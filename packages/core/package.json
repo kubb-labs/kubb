@@ -48,6 +48,10 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./parser": {
+      "types": "./dist/parser.d.ts",
+      "default": "./dist/parser.js"
+    },
     "./schemas/*": "./schemas/*",
     "./package.json": "./package.json"
   },
@@ -61,14 +65,30 @@
     "typecheck": "tsc"
   },
   "dependencies": {
-    "@kubb/ast": "workspace:*",
-    "yuku": "^0.31.0"
+    "@kubb/ast": "workspace:*"
   },
   "devDependencies": {
     "@internals/utils": "workspace:*",
     "tinyexec": "catalog:",
     "verkit": "^0.5.0",
+    "yuku": "0.31.0",
     "zod": "catalog:"
+  },
+  "peerDependencies": {
+    "@yuku-toolchain/wasm": "0.31.0"
+  },
+  "peerDependenciesMeta": {
+    "@yuku-toolchain/wasm": {
+      "optional": true
+    }
+  },
+  "optionalDependencies": {
+    "@yuku-toolchain/darwin-arm64": "0.31.0",
+    "@yuku-toolchain/darwin-x64": "0.31.0",
+    "@yuku-toolchain/linux-arm64": "0.31.0",
+    "@yuku-toolchain/linux-x64": "0.31.0",
+    "@yuku-toolchain/win32-arm64": "0.31.0",
+    "@yuku-toolchain/win32-x64": "0.31.0"
   },
   "engines": {
     "node": ">=24"

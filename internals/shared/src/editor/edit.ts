@@ -1,14 +1,6 @@
+import type { CallExpression, Expression, ObjectExpression, Program, RestElement, VariableDeclaration } from '@kubb/core/parser'
 import { getErrorMessage, read, writeRaw } from '@internals/utils'
-import {
-  type CallExpression,
-  type Expression,
-  type ObjectExpression,
-  type Program,
-  type RestElement,
-  type VariableDeclaration,
-  nodeTypes,
-  parseSource,
-} from './source-nodes.ts'
+import { nodeTypes, parseSource } from './source-nodes.ts'
 import { findEscapingOutputPath, isAllowedPlugin, isOptionValue, isOutputKey, isOutputValue, isSafeKey, toExportName } from './rules.ts'
 import { appendItem, getPosition, IDENTIFIER_PATTERN, printKey, printValue, quotes, type Quote, removeItem, replaceText, wrapPath } from './text.ts'
 import { type ConfigEdit, ConfigEditOperation, type ConfigEditOutcome, extensionKinds, type InstalledExtensions, type OptionValue } from './config-edit.ts'

@@ -329,12 +329,6 @@ importers:
       gunshi:
         specifier: ^0.37.3
         version: 0.37.3
-      jiti:
-        specifier: ^2.7.0
-        version: 2.7.0
-      yuku:
-        specifier: ^0.31.0
-        version: 0.31.0
 
   internals/utils:
     devDependencies:
@@ -412,12 +406,6 @@ importers:
       '@kubb/core':
         specifier: workspace:*
         version: link:../core
-      jiti:
-        specifier: ^2.7.0
-        version: 2.7.0
-      yuku:
-        specifier: ^0.31.0
-        version: 0.31.0
     devDependencies:
       '@clack/core':
         specifier: ^1.6.1
@@ -458,8 +446,8 @@ importers:
       '@kubb/ast':
         specifier: workspace:*
         version: link:../ast
-      yuku:
-        specifier: ^0.31.0
+      '@yuku-toolchain/wasm':
+        specifier: 0.31.0
         version: 0.31.0
     devDependencies:
       '@internals/utils':
@@ -471,9 +459,31 @@ importers:
       verkit:
         specifier: ^0.5.0
         version: 0.5.0
+      yuku:
+        specifier: 0.31.0
+        version: 0.31.0(@yuku-toolchain/wasm@0.31.0)
       zod:
         specifier: 'catalog:'
         version: 4.6.7
+    optionalDependencies:
+      '@yuku-toolchain/darwin-arm64':
+        specifier: 0.31.0
+        version: 0.31.0
+      '@yuku-toolchain/darwin-x64':
+        specifier: 0.31.0
+        version: 0.31.0
+      '@yuku-toolchain/linux-arm64':
+        specifier: 0.31.0
+        version: 0.31.0
+      '@yuku-toolchain/linux-x64':
+        specifier: 0.31.0
+        version: 0.31.0
+      '@yuku-toolchain/win32-arm64':
+        specifier: 0.31.0
+        version: 0.31.0
+      '@yuku-toolchain/win32-x64':
+        specifier: 0.31.0
+        version: 0.31.0
 
   packages/kit:
     dependencies:
@@ -605,12 +615,6 @@ importers:
       '@kubb/core':
         specifier: workspace:*
         version: link:../core
-      jiti:
-        specifier: ^2.7.0
-        version: 2.7.0
-      yuku:
-        specifier: ^0.31.0
-        version: 0.31.0
     devDependencies:
       '@clack/prompts':
         specifier: ^1.9.1
@@ -651,15 +655,9 @@ importers:
       '@kubb/core':
         specifier: workspace:*
         version: link:../core
-      jiti:
-        specifier: ^2.7.0
-        version: 2.7.0
       unplugin:
         specifier: ^3.8.0
         version: 3.8.0(@farmfe/core@2.0.2(@types/node@26.6.12)(jiti@2.7.0)(lightningcss@1.33.0)(supports-color@8.1.1)(terser@5.51.4)(yaml@2.9.1))(@rspack/core@2.3.7)(esbuild@0.28.2)(rolldown@1.6.0)(rollup@5.2.1)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))(webpack@5.114.4(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.35))
-      yuku:
-        specifier: ^0.31.0
-        version: 0.31.0
     devDependencies:
       '@farmfe/core':
         specifier: ^2.0.2
@@ -2535,6 +2533,9 @@ packages:
     resolution: {integrity: sha512-EEcqKJ32qWOfWyo7GZzRCczHolZRf7jI5Se6fMBxiaivqemN7dGw9rgQ+2bSDrL2PP9VBkzFyAeOEwBMSuDINg==}
     cpu: [x64]
     os: [linux]
+
+  '@yuku-toolchain/wasm@0.31.0':
+    resolution: {integrity: sha512-oN4/U3pZEuSnPObkzNf0wYC28AiVbRqlUr+xNdmwEzoqcPLxAup8HgkFruyab6ubckwcc1TpjhFw6j1NPhoe7g==}
 
   '@yuku-toolchain/win32-arm64@0.30.2':
     resolution: {integrity: sha512-eGg+ziV9CeHBKuXjfyMQcS6lmvbPiLMXuJ3u6qzqdgMchPWrIlnVFb4N7AZF5LiFLyO651SgL4yrbJ+jXzR+NQ==}
@@ -5197,6 +5198,8 @@ snapshots:
   '@yuku-toolchain/linux-x64@0.31.0':
     optional: true
 
+  '@yuku-toolchain/wasm@0.31.0': {}
+
   '@yuku-toolchain/win32-arm64@0.30.2':
     optional: true
 
@@ -6362,12 +6365,13 @@ snapshots:
       '@yuku-toolchain/win32-arm64': 0.30.2
       '@yuku-toolchain/win32-x64': 0.30.2
 
-  yuku@0.31.0:
+  yuku@0.31.0(@yuku-toolchain/wasm@0.31.0):
     optionalDependencies:
       '@yuku-toolchain/darwin-arm64': 0.31.0
       '@yuku-toolchain/darwin-x64': 0.31.0
       '@yuku-toolchain/linux-arm64': 0.31.0
       '@yuku-toolchain/linux-x64': 0.31.0
+      '@yuku-toolchain/wasm': 0.31.0
       '@yuku-toolchain/win32-arm64': 0.31.0
       '@yuku-toolchain/win32-x64': 0.31.0
 

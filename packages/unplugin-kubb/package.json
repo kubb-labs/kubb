@@ -113,9 +113,7 @@
     "@kubb/adapter-oas": "workspace:*",
     "@kubb/ast": "workspace:*",
     "@kubb/core": "workspace:*",
-    "jiti": "^2.7.0",
-    "unplugin": "^3.8.0",
-    "yuku": "^0.31.0"
+    "unplugin": "^3.8.0"
   },
   "devDependencies": {
     "@farmfe/core": "^2.0.2",

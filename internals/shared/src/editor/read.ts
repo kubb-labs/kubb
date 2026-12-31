@@ -1,4 +1,5 @@
-import { type CallExpression, type ObjectExpression, nodeTypes, parseExpression, parseSource } from './source-nodes.ts'
+import type { CallExpression, ObjectExpression } from '@kubb/core/parser'
+import { nodeTypes, parseExpression, parseSource } from './source-nodes.ts'
 import { isSafeKey, pickOutput, toExportName } from './rules.ts'
 import { getPosition } from './text.ts'
 import { type ConfigFileView, type ConfigView, extensionKinds, type OptionsView, type OptionValue, type PluginView } from './config-edit.ts'

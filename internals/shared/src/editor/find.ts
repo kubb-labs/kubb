@@ -1,25 +1,20 @@
+import type {
+  AssignmentExpression,
+  BindingProperty,
+  CallExpression,
+  Comment,
+  Expression,
+  ImportDeclaration,
+  ObjectExpression,
+  ObjectPropertyKind,
+  Program,
+  RestElement,
+  SpreadElement,
+  VariableDeclaration,
+} from '@kubb/core/parser'
 import type { ExtensionKind } from '@kubb/core'
 import type { ValueOf } from '@internals/utils'
-import {
-  type AssignmentExpression,
-  type BindingProperty,
-  type CallExpression,
-  type Comment,
-  type Expression,
-  type ImportDeclaration,
-  type ObjectExpression,
-  type ObjectPropertyKind,
-  type Program,
-  type RestElement,
-  type SpreadElement,
-  type VariableDeclaration,
-  commentTypes,
-  nodeTypes,
-  parseExpression,
-  parseSource,
-  propertyKinds,
-  unaryOperators,
-} from './source-nodes.ts'
+import { commentTypes, nodeTypes, parseExpression, parseSource, propertyKinds, unaryOperators } from './source-nodes.ts'
 import { isSafeKey } from './rules.ts'
 import { getPosition, quotes, type Quote } from './text.ts'
 import { type ConfigRef, extensionKinds, type OptionValue } from './config-edit.ts'

@@ -1,5 +1,6 @@
+import type { ArrayExpression, ObjectExpression } from '@kubb/core/parser'
 import type { ValueOf } from '@internals/utils'
-import { type ArrayExpression, nodeTypes, type ObjectExpression } from './source-nodes.ts'
+import { nodeTypes } from './source-nodes.ts'
 import type { OptionValue } from './config-edit.ts'
 
 /**

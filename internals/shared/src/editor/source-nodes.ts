@@ -1,21 +1,5 @@
 import { getErrorMessage } from '@internals/utils'
-import { type Comment, type Expression, type Program, parse } from 'yuku'
-
-export type {
-  ArrayExpression,
-  AssignmentExpression,
-  BindingProperty,
-  CallExpression,
-  Comment,
-  Expression,
-  ImportDeclaration,
-  ObjectExpression,
-  ObjectPropertyKind,
-  Program,
-  RestElement,
-  SpreadElement,
-  VariableDeclaration,
-} from 'yuku'
+import { type Comment, type Expression, type Program, parse } from '@kubb/core/parser'
 
 /** Node types the config editor reads from the yuku AST. */
 export const nodeTypes = {

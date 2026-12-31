@@ -78,9 +78,7 @@
   },
   "dependencies": {
     "@kubb/ast": "workspace:*",
-    "@kubb/core": "workspace:*",
-    "jiti": "^2.7.0",
-    "yuku": "^0.31.0"
+    "@kubb/core": "workspace:*"
   },
   "devDependencies": {
     "@clack/prompts": "^1.9.1",
