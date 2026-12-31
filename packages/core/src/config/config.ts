@@ -2,7 +2,7 @@ import type { PossiblePromise } from '@internals/utils'
 import type { FileNode } from '@kubb/ast'
 import type { Adapter } from '../extension/adapter.ts'
 import type { ProblemCode } from '../diagnostics/diagnostics.ts'
-import type { ImportExtension } from '../typescript/index.ts'
+import type { ImportExtension } from '../typescript/file-printer.ts'
 import type { Plugin } from '../extension/plugin.ts'
 import type { BarrelConfig } from '../extension/plugin-output.ts'
 

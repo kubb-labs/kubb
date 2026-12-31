@@ -59,7 +59,7 @@ export type {
   RegistryIndex,
 } from './manifest/manifest.ts'
 export type { Memo, MemoKey, MemoValue } from './run/memo.ts'
-export { createFilePrinter, FilePrinter, type FilePrinterOptions, type ImportExtension } from './typescript/index.ts'
+export { createFilePrinter, FilePrinter, type FilePrinterOptions, type ImportExtension } from './typescript/file-printer.ts'
 export type {
   Filter,
   KubbPluginSetupContext,

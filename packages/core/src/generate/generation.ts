@@ -8,7 +8,7 @@ import { present, type ProvidedPart, toParts } from '../extension/plugin-setup.t
 import { endWalk, startWalk, toTemplateContext, visitNode } from '../template/template-walk.ts'
 import { FileManager } from '../output/file-manager.ts'
 import { createBarrels } from '../output/barrel.ts'
-import * as typescript from '../typescript/index.ts'
+import { createFileInliner } from '../typescript/file-inliner.ts'
 import { createMemo, type Memo } from '../run/memo.ts'
 import type { SharedSchemas } from './detect-shared-schemas.ts'
 import { getInputKind, inputToAdapterSource, parseAdapterSource } from '../input/input.ts'
@@ -332,7 +332,7 @@ export class Generation implements GenerationState {
    */
   #inline(): void {
     const { fileManager } = this
-    const { files, virtualPaths, problems } = typescript.createFileInliner().inline(fileManager.files)
+    const { files, virtualPaths, problems } = createFileInliner().inline(fileManager.files)
 
     if (virtualPaths.length === 0) return
 

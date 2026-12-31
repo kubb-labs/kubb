@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { ast, type CodeNode } from '@kubb/ast'
-import { rewriteNodes } from './rewrite-nodes.ts'
-import type { InlineTextKind } from './rewrite-nodes.ts'
+import { rewriteNodes } from './file-rewriter.ts'
+import type { InlineTextKind } from './identifiers.ts'
 
 const { createArrowFunction, createConst, createFunction, createText } = ast.factory
 

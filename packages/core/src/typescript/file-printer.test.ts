@@ -1,6 +1,6 @@
 import { ast } from '@kubb/ast'
 import { describe, expect, it } from 'vitest'
-import { createFilePrinter } from './index.ts'
+import { createFilePrinter } from './file-printer.ts'
 
 describe('FilePrinter', () => {
   it('returns the declarations separated by blank lines when a source has several nodes', async () => {
