@@ -1,6 +1,6 @@
 import type { Config, Run } from '@kubb/core'
 import type { RpcTransport } from 'capnweb'
-import type { BuildModule } from '../build/run-build.ts'
+import type { BuildModule } from '../builds/run-build.ts'
 import type { RunnerPermissions, RunnerType } from '../protocol.ts'
 
 export type ConnectRunnerOptions = {

@@ -10,7 +10,7 @@ import { saveConfig } from '../config/config-save.ts'
 import { signRunnerPayload, signRunnerPayloadPostQuantum } from '../pairing/runner-key.ts'
 import '../socket/studio-diagnostics.ts'
 import { type ExtensionCommandContext, installExtension, readInstalledExtensions, removeExtension, updateExtensions } from '../config/installed-extensions.ts'
-import { runBuild } from '../build/run-build.ts'
+import { runBuild } from '../builds/run-build.ts'
 import { type GenerationMode, GenerationRunTarget, runGeneration } from '../generation/run-generation.ts'
 import { GenerationStore, listDisk, resolveGenerationLimits } from '../generation/generation-store.ts'
 import {

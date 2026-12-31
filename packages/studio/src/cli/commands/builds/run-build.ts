@@ -14,12 +14,29 @@ import {
 import { createPlainWriter, installSummary } from '@kubb/core/internal/terminal'
 import { formatMs, isRecord, pluralize, read, toError } from '@internals/utils'
 import { createRun, type Diagnostic, Diagnostics, eventName, getEventSource } from '@kubb/core'
-import { version as kubbVersion } from '../../package.json'
+import { version as kubbVersion } from '../../../../package.json'
 import { type CiContext, detectCi } from './ci.ts'
-import { loadBuild } from '../build/load-build.ts'
-import { type BuildOptions, loadProjectConfigs, runStudio } from './run-studio.ts'
-import type { command } from './commands/build.ts'
+import { loadBuild } from '../../../builds/load-build.ts'
+import { loadProjectConfigs, runStudio, type StudioOptions } from '../../run-studio.ts'
+import type { command } from './build.ts'
 import type { CommandRunner } from 'gunshi'
+
+export type BuildOptions = Pick<StudioOptions, 'configPath' | 'studioUrl' | 'logLevel'> & {
+  /**
+   * Stable identity for the CI runner. Falls back to CI auto-detection.
+   */
+  id?: string | undefined
+  /** Identity of another CI runner to also compare with. Falls back to CI auto-detection. */
+  baseId?: string | undefined
+  /** An exact version for the build. Studio refuses a version that is not valid semver, already exists, or is not higher than the last release. */
+  packageVersion?: string | undefined
+  /** How to raise the project's last release when no `packageVersion` is given. A date project refuses it. */
+  bump?: 'patch' | 'minor' | 'major' | undefined
+  /**
+   * Print the result as one JSON object instead of a summary.
+   */
+  json?: boolean | undefined
+}
 
 // Studio refuses a runner name longer than this.
 const RUNNER_NAME_MAX_LENGTH = 100
@@ -301,7 +318,7 @@ export async function build(options: BuildOptions): Promise<void> {
   }
 }
 
-export const runner: CommandRunner<{ args: typeof command.args; extensions: {} }> = ({ values }) =>
+export const run: CommandRunner<{ args: typeof command.args; extensions: {} }> = ({ values }) =>
   runStudio(
     values,
     (options) =>

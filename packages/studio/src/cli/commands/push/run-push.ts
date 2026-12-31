@@ -4,9 +4,9 @@ import { styleText } from 'node:util'
 import { logLevel as logLevelMap } from '@kubb/core/internal'
 import { defined, read } from '@internals/utils'
 import { type Config, Diagnostics } from '@kubb/core'
-import { pushInput } from '../generation/push-input.ts'
-import { loadProjectConfigs, runStudio, type StudioOptions } from './run-studio.ts'
-import type { command } from './commands/push.ts'
+import { pushInput } from '../../../generation/push-input.ts'
+import { loadProjectConfigs, runStudio, type StudioOptions } from '../../run-studio.ts'
+import type { command } from './push.ts'
 import type { CommandRunner } from 'gunshi'
 
 export type PushOptions = Pick<StudioOptions, 'configPath' | 'studioUrl' | 'logLevel'> & {
@@ -103,7 +103,7 @@ export async function push(options: PushOptions): Promise<void> {
   }
 }
 
-export const runner: CommandRunner<{ args: typeof command.args; extensions: {} }> = ({ values }) =>
+export const run: CommandRunner<{ args: typeof command.args; extensions: {} }> = ({ values }) =>
   runStudio(values, (options) => push({ ...options, input: values.input, runner: values.runner, entry: values.entry, json: values.json }), {
     json: values.json,
   })

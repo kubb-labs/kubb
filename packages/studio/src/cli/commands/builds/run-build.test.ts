@@ -3,8 +3,8 @@ import { stripVTControlCharacters } from 'node:util'
 import type { PublishedBuild } from '@kubb/core/internal'
 import { Diagnostics } from '@kubb/core'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { RunnerBuildOptions } from '../build/run-build.ts'
-import type { BuildOptions } from './run-studio.ts'
+import type { RunnerBuildOptions } from '../../../builds/run-build.ts'
+import type { BuildOptions } from './run-build.ts'
 
 vi.mock('@kubb/core/internal', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@kubb/core/internal')>()),
@@ -23,14 +23,14 @@ vi.mock('@internals/utils', async (importOriginal) => ({
 const { publishBuild } = vi.hoisted(() => ({
   publishBuild: vi.fn<(options: RunnerBuildOptions) => Promise<PublishedBuild>>(),
 }))
-vi.mock('../build/load-build.ts', () => ({
+vi.mock('../../../builds/load-build.ts', () => ({
   loadBuild: vi.fn(async () => ({ createBuild: (options: RunnerBuildOptions) => ({ publish: () => publishBuild(options) }) })),
 }))
 
 const { detectCi } = await import('./ci.ts')
 const { read } = await import('@internals/utils')
 const { loadConfigs } = await import('@kubb/core/internal')
-const { formatBranchChanges, formatChanges, build } = await import('./publish-build.ts')
+const { formatBranchChanges, formatChanges, build } = await import('./run-build.ts')
 
 const published: PublishedBuild = {
   id: 'build-1',

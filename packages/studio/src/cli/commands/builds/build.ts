@@ -1,6 +1,6 @@
 import { define } from 'gunshi'
 import { configArg, logLevelArg } from '@kubb/core/internal/terminal'
-import { studioConnectionArgs } from '../args.ts'
+import { studioConnectionArgs } from '../command-args.ts'
 
 export const command = define({
   name: 'build',
@@ -38,7 +38,7 @@ export const command = define({
     ...logLevelArg,
   },
   async run(ctx) {
-    const { runner } = await import('../publish-build.ts')
-    await runner(ctx)
+    const { run } = await import('./run-build.ts')
+    await run(ctx)
   },
 })

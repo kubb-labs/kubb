@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { PushOptions } from './push-spec.ts'
+import type { PushOptions } from './run-push.ts'
 
 vi.mock('@kubb/core/internal', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@kubb/core/internal')>()),
@@ -15,14 +15,14 @@ vi.mock('@internals/utils', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@internals/utils')>()),
   read: vi.fn(),
 }))
-vi.mock('../generation/push-input.ts', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../generation/push-input.ts')>()),
+vi.mock('../../../generation/push-input.ts', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../generation/push-input.ts')>()),
   pushInput: vi.fn(),
 }))
 
 const { read } = await import('@internals/utils')
-const { pushInput } = await import('../generation/push-input.ts')
-const { push } = await import('./push-spec.ts')
+const { pushInput } = await import('../../../generation/push-input.ts')
+const { push } = await import('./run-push.ts')
 
 const SPEC = 'openapi: 3.0.3\n'
 

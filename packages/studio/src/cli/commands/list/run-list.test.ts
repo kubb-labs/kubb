@@ -3,10 +3,10 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { homedir, tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { startWorkerServer } from './background.ts'
-import type { WorkerServerResult } from './background.ts'
-import { getProjectRoot } from './credentials.ts'
-import { formatStudioRows, formatUptime, listStudioProjects } from './list-projects.ts'
+import { startWorkerServer } from '../../background.ts'
+import type { WorkerServerResult } from '../../background.ts'
+import { getProjectRoot } from '../../credentials.ts'
+import { formatStudioRows, formatUptime, listStudioProjects } from './run-list.ts'
 
 let home: string
 let worker: WorkerServerResult | undefined

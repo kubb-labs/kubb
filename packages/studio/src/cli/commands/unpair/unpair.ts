@@ -1,4 +1,4 @@
-import { studioCommand } from './studio-command.ts'
+import { studioCommand } from '../studio-command.ts'
 
 export const command = studioCommand({
   name: 'unpair',
@@ -6,8 +6,8 @@ export const command = studioCommand({
   examples: 'kubb studio unpair',
   args: {},
   async action() {
-    const { stopWorker } = await import('../background.ts')
-    const { CredentialStore } = await import('../credentials.ts')
+    const { stopWorker } = await import('../../background.ts')
+    const { CredentialStore } = await import('../../credentials.ts')
     await stopWorker()
     const forgotten = await new CredentialStore().clear()
     console.log('Unpaired from Kubb Studio.')

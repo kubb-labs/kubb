@@ -1,5 +1,5 @@
 import { keysOf, recordOf } from '@internals/utils'
-import type { RunnerPermission } from '../protocol.ts'
+import type { RunnerPermission } from '../../protocol.ts'
 
 export const studioConnectionArgs = {
   url: {

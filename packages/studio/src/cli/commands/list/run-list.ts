@@ -5,8 +5,8 @@ import path from 'node:path'
 import process from 'node:process'
 import { exitCodeOf, logError, logOutro, logTable, resolveKubbDir } from '@kubb/core/internal/terminal'
 import { getErrorMessage, isPathInside } from '@internals/utils'
-import { getWorkerStatus, type WorkerStatus } from './background.ts'
-import { readCredentialFile } from './credentials.ts'
+import { getWorkerStatus, type WorkerStatus } from '../../background.ts'
+import { readCredentialFile } from '../../credentials.ts'
 
 export type StudioProjectRow = {
   /**

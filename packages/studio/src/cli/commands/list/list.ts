@@ -6,7 +6,7 @@ export const command = define({
   examples: 'kubb studio list',
   async run() {
     // Imported here, so `kubb studio --help` does not load the runner.
-    const { run } = await import('../list-projects.ts')
+    const { run } = await import('./run-list.ts')
     await run()
   },
 })

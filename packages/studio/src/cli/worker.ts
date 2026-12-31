@@ -1,7 +1,7 @@
 import { format } from 'node:util'
 import { createWorkerLog, getWorkerLogPath, startWorkerServer, type WorkerLaunch } from './background.ts'
 import { type Credentials, redactSecrets } from './credentials.ts'
-import { connect } from './run-studio.ts'
+import { connect } from './connect-project.ts'
 
 process.title = 'Kubb'
 

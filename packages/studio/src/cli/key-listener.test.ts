@@ -1,7 +1,7 @@
 import { EventEmitter } from 'node:events'
 import * as prompts from '@clack/prompts'
 import { describe, expect, it, vi } from 'vitest'
-import { CTRL_C, type KeyInput, createKeyListener } from './keys.ts'
+import { CTRL_C, type KeyInput, createKeyListener } from './key-listener.ts'
 
 function createInput() {
   return Object.assign(new EventEmitter(), {

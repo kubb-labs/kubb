@@ -3,7 +3,7 @@ import process from 'node:process'
 import { findConfigFile } from '@kubb/core/internal'
 import { canUseTTY } from '@kubb/core/internal/terminal'
 import { Diagnostics } from '@kubb/core'
-import { studioCommand } from './studio-command.ts'
+import { studioCommand } from '../studio-command.ts'
 
 export const command = studioCommand({
   name: 'permissions',
@@ -11,8 +11,8 @@ export const command = studioCommand({
   examples: 'kubb studio permissions',
   args: {},
   async action(options) {
-    const { CredentialStore } = await import('../credentials.ts')
-    const { resolvePermissions } = await import('../resolve-permissions.ts')
+    const { CredentialStore } = await import('../../credentials.ts')
+    const { resolvePermissions } = await import('../../resolve-permissions.ts')
 
     const credentials = await new CredentialStore().read()
     if (!credentials) {
