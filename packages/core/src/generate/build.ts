@@ -33,7 +33,7 @@ export type BuildOptions = {
   sharedSchemas?: SharedSchemas
 }
 
-export type PluginState = {
+type PluginState = {
   plugin: NormalizedPlugin
   context: TemplateContext
   /**
