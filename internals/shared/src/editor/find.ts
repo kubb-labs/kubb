@@ -49,7 +49,7 @@ function unwrapValue(node: ValueNode): ValueNode {
   if (!node) return undefined
   if (node.type === nodeTypes.tSAsExpression || node.type === nodeTypes.tSSatisfiesExpression) return unwrapValue(node.expression)
   if (node.type !== nodeTypes.arrowFunctionExpression && node.type !== nodeTypes.functionExpression) return node
-  if (node.body?.type !== nodeTypes.blockStatement) return unwrapValue(node.body as Expression | null)
+  if (node.body?.type !== nodeTypes.blockStatement) return unwrapValue(node.body)
 
   const returned = node.body.body.find((statement) => statement.type === nodeTypes.returnStatement)
   return unwrapValue(returned?.type === nodeTypes.returnStatement ? returned.argument : undefined)
@@ -151,7 +151,7 @@ export function readLiteral(node: ValueNode): OptionValue | undefined {
   switch (node?.type) {
     case nodeTypes.literal:
       // A bigint or a regex is code, not a value JSON can carry. A regex Node cannot compile also has a `null` value.
-      return 'regex' in node || 'bigint' in node ? undefined : (node.value as OptionValue)
+      return 'regex' in node || 'bigint' in node ? undefined : node.value
     case nodeTypes.templateLiteral:
       return node.expressions.length ? undefined : (node.quasis[0]?.value.cooked ?? '')
     case nodeTypes.unaryExpression: {

@@ -41,7 +41,7 @@ const jiti = createJiti(import.meta.url, JITI_OPTIONS)
  */
 export async function loadModule<T = unknown>(filePath: string, options?: LoadModuleOptions): Promise<T> {
   if (!JAVASCRIPT_EXTENSION.test(filePath)) {
-    return (options?.default ? jiti.import(filePath, { default: true }) : jiti.import(filePath)) as Promise<T>
+    return options?.default ? jiti.import(filePath, { default: true }) : jiti.import(filePath)
   }
 
   // Transpiled through jiti instead, so every load re-evaluates the file as it is on disk now.

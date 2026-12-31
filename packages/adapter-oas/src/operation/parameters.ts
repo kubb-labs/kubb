@@ -1,7 +1,7 @@
 import { escapePointerToken } from '@internals/utils'
 import { pascalCase } from '@kubb/core'
 import { ast, macroEnumName } from '@kubb/kit'
-import { pickExtensions, type SchemaObject } from '@kubb/schema-json'
+import { pickExtensions } from '@kubb/schema-json'
 import type { OperationParseContext } from './parse-operation.ts'
 import { scanSchema } from '../schema/schema-diagnostics.ts'
 import type { MediaTypeObject, ParameterObject } from '../document/document.ts'
@@ -29,7 +29,7 @@ function parseParameterSchema(ctx: ParameterContext & ResolvedMedia): ast.Schema
   const { param, pointer, parentName, options, parseSchema, contentType, mediaType } = ctx
   const rawSchema = param.schema ?? mediaType?.schema
   const schemaName = parentName && param.name ? pascalCase(`${parentName} ${param.name}`) : undefined
-  const parsed = rawSchema ? parseSchema({ schema: rawSchema as SchemaObject, name: schemaName }) : ast.factory.createSchema({ type: options.unknownType })
+  const parsed = rawSchema ? parseSchema({ schema: rawSchema, name: schemaName }) : ast.factory.createSchema({ type: options.unknownType })
   const schema = withEnumName({ schema: parsed, param, parentName, options })
   if (rawSchema) scanSchema(schema, contentType ? `${pointer}/content/${escapePointerToken(contentType)}/schema` : `${pointer}/schema`)
   return schema

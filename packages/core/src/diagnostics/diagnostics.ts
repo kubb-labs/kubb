@@ -319,7 +319,7 @@ export class Diagnostics {
     // The innermost one wins: it is where the problem started, and a wrapper only adds context.
     const coded = chain.findLast((current) => Diagnostics.isError(current))
     if (coded) {
-      const { diagnostic } = coded as DiagnosticError
+      const { diagnostic } = coded
       // A crash thrown without a cause still needs a stack, so it points at itself.
       return diagnostic.cause || !crashCodes.has(diagnostic.code) ? diagnostic : { ...diagnostic, cause: coded }
     }

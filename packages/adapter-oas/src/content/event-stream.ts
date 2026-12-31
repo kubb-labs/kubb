@@ -45,7 +45,7 @@ function toReferencedEvent(schema: ReferenceObject, refs: Refs): SchemaObject | 
   if (!Object.keys(siblings).length) return withParsedRef(schema, refs)
   const resolved = refs.resolve<SchemaObject>(schema.$ref, { report: false })
 
-  return resolved ? toEventSchema(mergeSchemas(resolved, siblings as SchemaObject), refs) : withParsedRef(schema, refs)
+  return resolved ? toEventSchema(mergeSchemas(resolved, siblings), refs) : withParsedRef(schema, refs)
 }
 
 /**
@@ -62,7 +62,7 @@ function toEventUnion({ schema, key, refs }: { schema: SchemaObject; key: 'oneOf
   })
 
   const event = { ...(merge ? rest : schema), [key]: events }
-  return event as SchemaObject
+  return event
 }
 
 /**

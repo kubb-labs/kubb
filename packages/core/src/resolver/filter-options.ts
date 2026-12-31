@@ -68,7 +68,7 @@ function applyOverride<TOptions>(options: TOptions, match: Override<TOptions> | 
   if (!match) return options
   const merge = () => ({ ...options, ...match.options })
   // Primitive options cannot be WeakMap keys.
-  if (typeof options !== 'object' || options === null) return merge() as TOptions
+  if (typeof options !== 'object' || options === null) return merge()
   return memo(
     memo(mergedCaches, options, () => new WeakMap<object, unknown>()),
     match,

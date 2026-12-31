@@ -110,9 +110,9 @@ export function resolveFrom<TSource extends PluginName | ProvideName = never>({
 }): From<SourceResolver<TSource>, SourceOptions<TSource>> {
   const provided = source === undefined ? undefined : providedResolver({ build, name: source })
   // A source nothing provides must be a plugin in the config, so a missing one fails here with `KUBB_PLUGIN_NOT_FOUND`.
-  if (source !== undefined && !provided) ctx.requirePlugin(source as PluginName)
-  const resolver = (provided ?? ctx.getResolver((source ?? ctx.plugin.name) as PluginName)) as Resolver & Record<string, unknown>
-  const pluginName = (provided ? resolver.pluginName : (source ?? ctx.plugin.name)) as PluginName
+  if (source !== undefined && !provided) ctx.requirePlugin(source)
+  const resolver = (provided ?? ctx.getResolver(source ?? ctx.plugin.name)) as Resolver & Record<string, unknown>
+  const pluginName = provided ? resolver.pluginName : (source ?? ctx.plugin.name)
   const { generatedPaths } = build
   const readOptions = (node: SchemaNode | OperationNode): LocationOptions | null => {
     const nodeOptions = resolvePluginOptions({ build, ctx, node, plugin: pluginName })

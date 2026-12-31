@@ -205,7 +205,7 @@ function inlineRef(schema: SchemaObject, refs: Refs, seen = new Set<string>()): 
   const own = 'allOf' in siblings && Array.isArray(siblings.allOf) ? siblings.allOf : []
   const wrapped = { ...siblings, allOf: [...own, target] }
 
-  return wrapped as SchemaObject
+  return wrapped
 }
 
 /**

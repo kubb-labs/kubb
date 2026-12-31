@@ -172,9 +172,7 @@ export function convertAllOf(context: ConvertContext): ast.SchemaNode {
   })
 
   const siblingProperties = collectSiblingProperties(schema.allOf as Array<SchemaObject | ReferenceObject>, refs, schema.properties)
-  const allOfMembers = discriminatedAllOf.map((s) =>
-    parse({ schema: (isReference(s) ? s : resolveUnionSchema(s as SchemaObject, siblingProperties)) as SchemaObject, name }),
-  )
+  const allOfMembers = discriminatedAllOf.map((s) => parse({ schema: isReference(s) ? s : resolveUnionSchema(s, siblingProperties), name }))
   const syntheticMembers = [...createRequiredKeyMembers({ schema, name, parse, refs }), ...createOwnKeywordsMember({ schema, name, parse, siblingProperties })]
   const discriminants = createAllOfDiscriminants({ discriminantValues, members: [...allOfMembers, ...syntheticMembers], discriminatorMode })
 

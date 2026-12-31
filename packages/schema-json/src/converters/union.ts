@@ -47,7 +47,7 @@ function parseSharedProperties({ schema, name, parse }: Pick<ConvertContext, 'sc
   if (!schema.properties) return undefined
   const { oneOf: _oneOf, anyOf: _anyOf, discriminator: _discriminator, ...shared } = schema
 
-  return parse({ schema: shared as SchemaObject, name })
+  return parse({ schema: shared, name })
 }
 
 /** Creates an object that requires the `required` keys next to `oneOf`/`anyOf` that no property declares. */

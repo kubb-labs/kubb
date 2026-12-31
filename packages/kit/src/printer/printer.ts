@@ -82,7 +82,7 @@ export type PrinterBuilder<T extends PrinterFactoryOptions> = (options: T['optio
  */
 export function definePrinter<T extends PrinterFactoryOptions = PrinterFactoryOptions>(build: PrinterBuilder<T>): (options?: T['options']) => Printer<T> {
   return (options) => {
-    const { name, options: resolvedOptions, nodes, overrides, print: printOverride } = build((options ?? {}) as T['options'])
+    const { name, options: resolvedOptions, nodes, overrides, print: printOverride } = build(options ?? {})
     const merged = overrides ? { ...nodes, ...overrides } : nodes
 
     const collectedImports: Array<ImportNode> = []
@@ -120,7 +120,7 @@ export function definePrinter<T extends PrinterFactoryOptions = PrinterFactoryOp
         name,
         options,
         transform: (node) => root.transform(node),
-        print: (printOverride ? (node: SchemaNode) => printOverride.call(root, node, root) : (node: SchemaNode) => root.transform(node)) as Printer<T>['print'],
+        print: printOverride ? (node: SchemaNode) => printOverride.call(root, node, root) : (node: SchemaNode) => root.transform(node),
         with: (extra) => toPrinter(withOptions(options, extra)),
         drainImports,
       }

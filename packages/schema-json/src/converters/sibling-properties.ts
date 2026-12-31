@@ -27,7 +27,7 @@ export function collectSiblingProperties(
         collectFrom(refs.resolve<SchemaObject>($ref, { report: false }) ?? undefined)
       }
       // Keywords next to a `$ref` apply too, and win over the target's.
-      collectFrom(siblings as SchemaObject)
+      collectFrom(siblings)
       return
     }
 
