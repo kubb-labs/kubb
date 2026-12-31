@@ -70,8 +70,8 @@ export type BarrelType = 'all' | 'named'
 export type PluginBarrelConfig = {
   /**
    * Export strategy for the plugin's barrel files.
-   * - `'all'` wildcard exports: `export * from '../file/file'`
-   * - `'named'` explicit exports: `export { x, y } from '../file/file'`
+   * - `'all'` wildcard exports: `export * from './file'`
+   * - `'named'` explicit exports: `export { x, y } from './file'`
    */
   type: BarrelType
   /**
