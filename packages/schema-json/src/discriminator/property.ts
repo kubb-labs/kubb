@@ -68,7 +68,11 @@ function pins(schema: SchemaObject): boolean {
 function pinsLiterals(property: SchemaObject | null | undefined): boolean {
   if (!property) return false
   if (pins(property)) return true
-  const members = readMembers(property, property.anyOf ? 'anyOf' : 'oneOf').filter((member) => isReference(member) || member.type !== 'null')
+  const declared: unknown = property.anyOf ?? property.oneOf
+  const branches = Array.isArray(declared) ? declared : []
+  // A boolean member, such as `true`, allows values that are not literals.
+  if (!branches.every(isSchema)) return false
+  const members = branches.filter((member) => isReference(member) || member.type !== 'null')
 
   return members.length > 0 && members.every(pins)
 }
