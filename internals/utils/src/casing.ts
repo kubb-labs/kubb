@@ -7,8 +7,7 @@ export type CasingOptions = {
   suffix?: string
 }
 
-// Character classes of ASCII. A symbol is any code without another class, and a word keeps it until the end.
-const symbol = 0
+// Character classes of ASCII. A code without a class is a symbol, which a word keeps until the end.
 const lower = 1
 const upper = 2
 const digit = 3
@@ -52,13 +51,8 @@ function caseWord(word: string, isCamelHead: boolean): string {
   return charClasses[head] === lower ? String.fromCharCode(head - 32) + word.slice(1) : word
 }
 
-// Most names have no symbol, and the pattern costs as much as the rest of the pass.
-function removeSymbols(text: string, hasSymbol: boolean): string {
-  return hasSymbol ? text.replace(symbols, '') : text
-}
-
 /**
- * Cases ASCII text in one pass over its character codes, about five times faster than `convertWithPatterns` and with the same result.
+ * Cases ASCII text in one pass over its character codes, about three times faster than `convertWithPatterns` and with the same result.
  * Returns `undefined` for text with a character outside ASCII.
  *
  * These helpers take positional parameters on purpose: they run for every character or word of every name.
@@ -67,7 +61,6 @@ function convertAscii(text: string, pascal: boolean): string | undefined {
   let result = ''
   let wordStart = -1
   let isCamelHead = !pascal
-  let hasSymbol = false
   let previous = separator
 
   for (let index = 0; index < text.length; index++) {
@@ -81,12 +74,11 @@ function convertAscii(text: string, pascal: boolean): string | undefined {
       wordStart = -1
     }
     if (wordStart === -1 && current !== separator) wordStart = index
-    hasSymbol ||= current === symbol
     previous = current
   }
   if (wordStart !== -1) result += caseWord(text.slice(wordStart), isCamelHead)
 
-  return removeSymbols(result, hasSymbol)
+  return result.replace(symbols, '')
 }
 
 /**
