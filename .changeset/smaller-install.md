@@ -4,7 +4,7 @@
 '@kubb/core': patch
 '@kubb/kit': patch
 '@kubb/adapter-oas': patch
-'@kubb/studio': major
+'@kubb/studio': patch
 '@kubb/build': patch
 ---
 
