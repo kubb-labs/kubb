@@ -139,7 +139,7 @@ async function follow({ runner, onEvent }: { runner: RunnerConnection; onEvent: 
   await runner.closed
 }
 
-type ConnectContext = {
+export type ConnectContext = {
   prepared?: PreparedConnection
   signal?: AbortSignal | undefined
   onState?: (state: WorkerState) => void | Promise<void>

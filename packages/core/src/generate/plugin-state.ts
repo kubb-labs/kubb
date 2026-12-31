@@ -23,7 +23,7 @@ export type PluginState = {
   crashSite: CrashSite | undefined
 }
 
-type CrashSite = { label: string; location?: DiagnosticLocation | undefined }
+export type CrashSite = { label: string; location?: DiagnosticLocation | undefined }
 
 /**
  * Where a generator crashed: a label naming the node and, when the adapter set one, the node's

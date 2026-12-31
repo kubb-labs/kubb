@@ -75,7 +75,7 @@ function isValidPage({ cursor, limit }: Pick<ReadFilesInput, 'cursor' | 'limit'>
   return Number.isSafeInteger(limit) && limit >= 1 && limit <= MAX_PAGE_LINES
 }
 
-type RunnerOptions = { options: HostOptions; session: Session; events: RunnerEvents }
+export type RunnerOptions = { options: HostOptions; session: Session; events: RunnerEvents }
 
 // Cap'n Web exposes only prototype methods, so the public methods are exactly `RunnerApi`.
 export class Runner extends RpcTarget implements RunnerApi {

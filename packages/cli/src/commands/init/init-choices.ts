@@ -34,13 +34,13 @@ export type Choices = {
 /**
  * The choices a flag already answered. The first review pass skips their questions.
  */
-type ChoiceFlags = {
+export type ChoiceFlags = {
   inputPath: string | undefined
   outputPath: string | undefined
   plugins: Array<RegistryEntry> | undefined
 }
 
-type PluginSources = {
+export type PluginSources = {
   /**
    * The plugins preselected when nothing was picked before.
    */
@@ -51,7 +51,7 @@ type PluginSources = {
   supportedPlugins: () => Promise<Array<RegistryEntry>>
 }
 
-type ReviewOptions = PluginSources & {
+export type ReviewOptions = PluginSources & {
   cwd: string
   /**
    * Spec files found in the project, offered as the first input options.
@@ -69,7 +69,7 @@ type ReviewOptions = PluginSources & {
   runtimeOf: (plugins: Array<RegistryEntry>) => Map<string, string>
 }
 
-type ReviewedChoices = {
+export type ReviewedChoices = {
   choices: Choices
   /**
    * The runtime libraries of the reviewed choices, so their warnings print once per review.
