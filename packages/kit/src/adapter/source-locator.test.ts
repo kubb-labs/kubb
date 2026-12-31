@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import * as yaml from 'js-yaml'
 import { escapePointerToken } from '@internals/utils'
-import { locate as locateIn, rememberEvents } from './source-locator.ts'
+import { locate as locateIn, rememberEvents, rememberJson } from './source-locator.ts'
 
 vi.mock('js-yaml', async (importOriginal) => {
   const actual = await importOriginal<typeof import('js-yaml')>()
@@ -173,6 +173,60 @@ describe('JSON source locations', () => {
     expect(locateIn(json, { kind: 'schema', pointer: '#/paths/~1pets/get/parameters/2' })).toBeUndefined()
     const deep = JSON.stringify({ paths: {}, nested: JSON.parse(`${'['.repeat(150)}${']'.repeat(150)}`) })
     expect(locateIn(deep, { kind: 'schema', pointer: '#/paths' })).toStrictEqual({ start: 1, end: 8 })
+  })
+
+  it('locates in minified JSON, with escaped quotes, nested collections, and a key that comes twice', () => {
+    const minified = '{"a\\"b":{"x":[1,{"y":"]}"},[],true]},"dup":1,"dup":{"z":null},"end\\\\":"v"}'
+    const at = (pointer: string) => {
+      const range = locateIn(minified, { kind: 'schema', pointer })
+      return range && minified.slice(range.start, range.end)
+    }
+
+    expect(at('#/a"b')).toBe('"a\\"b"')
+    expect(at('#/a"b/x/0')).toBe('1')
+    expect(at('#/a"b/x/1')).toBe('{"y":"]}"}')
+    expect(at('#/a"b/x/1/y')).toBe('"y"')
+    expect(at('#/a"b/x/2')).toBe('[]')
+    expect(at('#/a"b/x/3')).toBe('true')
+    expect(at('#/dup')).toBe('"dup"')
+    expect(locateIn(minified, { kind: 'schema', pointer: '#/dup' })!.start).toBe(minified.indexOf('"dup"'))
+    expect(at('#/dup/z')).toBeUndefined()
+    expect(at('#/end\\')).toBe('"end\\\\"')
+    expect(at('#/a"b/x/4')).toBeUndefined()
+    expect(at('#/a"b/x/0/deeper')).toBeUndefined()
+  })
+
+  it('locates a missing reference at the first `$ref` key with that value, not at text that looks like one', () => {
+    const text = JSON.stringify({
+      note: 'see "$ref": "#/x" above',
+      tags: ['$ref', '#/x'],
+      'a"$ref': '#/x',
+      b: { $ref: '#/x' },
+      c: { $ref: '#/x' },
+      d: { $ref: 5 },
+    })
+    const real = text.indexOf('{"$ref":"#/x"}') + '{"$ref":'.length
+
+    expect(locateIn(text, { kind: 'schema', pointer: '#/missing', ref: '#/x' })).toStrictEqual({ start: real, end: real + 5 })
+    expect(locateIn(text, { kind: 'schema', pointer: '#/missing', ref: '5' })).toBeUndefined()
+    expect(locateIn(text, { kind: 'schema', pointer: '#/missing', ref: '#/y' })).toBeUndefined()
+  })
+
+  it('reads a source the adapter loaded as JSON without parsing it again', () => {
+    const parse = vi.spyOn(JSON, 'parse')
+    try {
+      const loaded = '{"paths": {"/pets": {}}}'
+      rememberJson(loaded)
+      parse.mockClear()
+
+      const range = locateIn(loaded, { kind: 'schema', pointer: '#/paths/~1pets' })!
+
+      expect(loaded.slice(range.start, range.end)).toBe('"/pets"')
+      // Only the two keys on the way are read.
+      expect(parse.mock.calls.map(([text]) => text)).toStrictEqual(['"paths"', '"/pets"'])
+    } finally {
+      parse.mockRestore()
+    }
   })
 
   it('locates flow-style YAML that is not plain JSON, and gives no location for text that is not YAML', () => {
