@@ -1,6 +1,6 @@
 import { decode, encode } from '@jridgewell/sourcemap-codec'
 import { describe, expect, test } from 'vitest'
-import { withoutLibraryMappings } from './without-library-mappings.ts'
+import { withoutLibraryMappings } from './slim-source-maps.ts'
 
 describe('withoutLibraryMappings', () => {
   test('keeps the mappings of own code and renumbers its sources and names', () => {

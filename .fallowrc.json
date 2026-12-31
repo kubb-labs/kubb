@@ -21,7 +21,7 @@
   },
   "entry": [
     // Changesets loads the changelog by path.
-    "internals/changelog/index.js",
+    "configs/changelog/index.js",
     // build.sh runs these, and ships project/ on the sandbox disk.
     "sandbox/*.js",
     "sandbox/project/*.js"

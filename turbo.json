@@ -3,10 +3,8 @@
   "globalDependencies": [
     "tsconfig.json",
     "tsconfig.dts.json",
-    "configs/base.json",
-    "configs/bundler.json",
-    "globals.d.ts",
-    "env.d.ts"
+    "configs/tsconfig.base.json",
+    "configs/globals.d.ts"
   ],
   "globalEnv": [
     "NODE_ENV"
@@ -26,6 +24,7 @@
         "src/**/*.html",
         "tsdown.config.ts",
         "$TURBO_ROOT$/configs/tsdown.ts",
+        "$TURBO_ROOT$/configs/slim-source-maps.ts",
         "package.json",
         "tsconfig.json"
       ]
