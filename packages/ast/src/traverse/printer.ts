@@ -1,5 +1,5 @@
-import type { ImportNode } from './nodes/file.ts'
-import type { SchemaNode, SchemaNodeByType, SchemaType } from './nodes/schema.ts'
+import type { ImportNode } from '../nodes/file.ts'
+import type { SchemaNode, SchemaNodeByType, SchemaType } from '../nodes/schema.ts'
 
 /**
  * Runtime context passed to printer handlers, both as `this` and as the second argument.

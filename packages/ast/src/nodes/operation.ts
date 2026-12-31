@@ -1,4 +1,4 @@
-import { nodeKinds } from '../node-kinds.ts'
+import { nodeKinds } from './node-kinds.ts'
 import type { BaseNode } from './base.ts'
 import type { AuthRequirement, ExternalDocs, InputServer } from './input.ts'
 import type { ParameterNode } from './parameter.ts'

@@ -1,6 +1,6 @@
-import { narrowSchema } from '../guards.ts'
+import { narrowSchema } from '../nodes/guards.ts'
 import type { SchemaNode, SchemaType } from '../nodes/schema.ts'
-import { getTarget, mergeSchema } from '../ref/refs.ts'
+import { getTarget, mergeSchema } from './refs.ts'
 
 /** `string` prints as a plain `string`, `text` is a non-blob string primitive, `const` a one-value enum, `enumLike` an enum or union of them, `untyped` is `void`, `any` or `unknown`. */
 export type SchemaKind = 'binary' | 'string' | 'text' | 'scalar' | 'const' | 'enumLike' | 'untyped'

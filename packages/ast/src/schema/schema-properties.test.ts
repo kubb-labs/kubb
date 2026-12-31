@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { refTarget } from '../node-kinds.ts'
+import { refTarget } from '../nodes/node-kinds.ts'
 import { createProperty } from '../nodes/property.ts'
 import { createSchema } from '../nodes/schema.ts'
 import { getSchemaLiteralValues, inferDiscriminatorPropertyName, resolveSchemaProperties } from './schema-properties.ts'

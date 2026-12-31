@@ -1,4 +1,4 @@
-import { isJson } from '../media-type/media-type.ts'
+import { isJson } from './media-type.ts'
 import type { SchemaNode, StringSchemaNode } from '../nodes/schema.ts'
 
 /** The schema of the JSON document a string holds (`contentMediaType` with `contentSchema`), else `undefined`. */

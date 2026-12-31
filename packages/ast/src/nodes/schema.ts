@@ -1,4 +1,4 @@
-import { nodeKinds, refTarget } from '../node-kinds.ts'
+import { nodeKinds, refTarget } from './node-kinds.ts'
 import type { BaseNode, DistributiveOmit } from './base.ts'
 import type { ExternalDocs } from './input.ts'
 import type { PropertyNode } from './property.ts'

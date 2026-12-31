@@ -1,4 +1,4 @@
-import type { SchemaNode } from './nodes/schema.ts'
+import type { SchemaNode } from './schema.ts'
 
 /**
  * Generic JSON Schema optionality: a non-required field is optional, and a

@@ -1,7 +1,7 @@
 import { memo } from '@internals/utils'
 import type { PropertyNode } from '../nodes/property.ts'
 import type { SchemaNode } from '../nodes/schema.ts'
-import { getTarget } from '../ref/refs.ts'
+import { getTarget } from './refs.ts'
 
 /**
  * Finds every matching property exposed by an object, resolved reference, or intersection.
