@@ -99,23 +99,24 @@ export type KubbOptions = {
   git?: GitInputOptions | undefined
   /**
    * The run that receives the events, from {@link createRun}. The host that made it reads `run.events`, listens with
-   * `run.on`, and closes it. Left out, the build makes its own, and `kubb.on` listens to it.
+   * `run.on`, and closes it. Left out, the instance makes its own, and closes it after its first `generate()`.
    */
   run?: Run | undefined
 }
 
-export type GenerateConfigsOptions = Pick<KubbOptions, 'signal' | 'git' | 'run'> & {
+/**
+ * Options for a single {@link MultiKubb#generate} call.
+ */
+export type GenerateConfigsOptions = {
   /**
-   * Index of the one config to build. It is still compared with the others, but never empties the directory they share.
+   * Index of the one config to generate. It is still compared with the others, but never empties the directory they share.
    */
   only?: number | undefined
 }
 
 /**
- * What {@link Kubb.generate} returns: one result per config in a `for await` loop, plus the events of the run.
+ * What {@link MultiKubb#generate} yields for one config, with the {@link Kubb} instance that generated it.
  */
-export type GenerateRun = AsyncGenerator<ConfigGenerateResult, void, void> & Pick<Run, 'events' | 'cancel'>
-
 export type ConfigGenerateResult = GenerateResult & {
   kubb: Kubb
   /**
@@ -167,26 +168,31 @@ export type GenerateResult = {
   sources?: Array<string> | undefined
 }
 
-/**
- * A Kubb code generator bound to one config entry, as `createKubb` returns it. `config` is the resolved config, and
- * every `generate()` call reports to one run, so add listeners with `on` before the first one.
- *
- * @example
- * ```ts
- * const kubb = createKubb(userConfig)
- * kubb.on('kubb:plugins:done', ({ files }) => console.log(`Writing ${files.length} files`))
- * const { files } = await kubb.generate()
- * ```
- */
-export class Kubb {
-  readonly config: Config
-  // Holds the run every build of this instance reports to: `options.run`, or one of its own.
-  readonly #options: KubbOptions & { run: Run }
-  #sharedSchemas: SharedSchemas | undefined
+// The run that one instance reports to. `Kubb` and `MultiKubb` listen to it, read it, and stop it the same way.
+class RunOwner {
+  protected readonly run: Run
+  readonly #isOwnRun: boolean
 
-  constructor(userConfig: UserConfig, options: KubbOptions = {}) {
-    this.config = resolveConfig(userConfig)
-    this.#options = { ...options, run: options.run ?? createRun() }
+  constructor(run: Run | undefined) {
+    this.run = run ?? createRun()
+    this.#isOwnRun = !run
+  }
+
+  /**
+   * What happens while `generate()` runs, in order, for one reader. Read it beside `generate()`, not after it. The
+   * instance has one run, so `events` ends with the first `generate()`. With `options.run`, it ends when the host closes
+   * that run.
+   *
+   * @example
+   * ```ts
+   * const kubb = createKubb(config)
+   * const reading = report(kubb.events).catch(console.error)
+   * await kubb.generate()
+   * await reading
+   * ```
+   */
+  get events(): Run['events'] {
+    return this.run.events
   }
 
   /**
@@ -199,52 +205,40 @@ export class Kubb {
    * ```
    */
   on<TType extends keyof RunListenerPayloads>(type: TType, listener: RunListener<TType>): () => void {
-    return this.#options.run.on(type, listener)
+    return this.run.on(type, listener)
   }
 
   /**
-   * Generates every config of a `defineConfig([...])` array in order and yields each result as its config finishes, so
-   * memory holds one config at a time. A config that fails does not stop the others. Only a canceled run or an aborted
-   * `signal` rejects. `events` on what it returns reports the run as it goes, and `cancel()` stops it.
-   *
-   * @example
-   * ```ts
-   * for await (const { success } of Kubb.generate(configs)) if (!success) process.exitCode = 1
-   * ```
-   *
-   * @example Read the events of the run
-   * ```ts
-   * const run = Kubb.generate(configs)
-   * const reading = report(run.events).catch(console.error)
-   * for await (const { success } of run) if (!success) process.exitCode = 1
-   * await reading
-   * ```
+   * Stops `generate()` at its next checkpoint, which rejects it with `reason`. The instance stays canceled.
    */
-  static generate(configs: Array<UserConfig>, options: GenerateConfigsOptions = {}): GenerateRun {
-    const { signal, git, only } = options
-    const run = options.run ?? createRun()
+  cancel(reason?: unknown): void {
+    this.run.cancel(reason)
+  }
 
-    async function* results(): AsyncGenerator<ConfigGenerateResult, void, void> {
-      try {
-        const sharedByConfig = await detectSharedSchemas({ configs, run, git })
-        for (const index of only === undefined ? configs.keys() : [only]) {
-          const detected = sharedByConfig[index]
-          const kubb = new Kubb(configs[index]!, { signal, git, run })
-          // A config built on its own must not empty the directory the others share.
-          kubb.#sharedSchemas = only === undefined ? detected : detected && { ...detected, clean: false }
-          try {
-            yield { ...(await kubb.generate({ throwOnError: false })), kubb }
-          } catch (error) {
-            if (signal?.aborted || run.signal.aborted) throw error
-            yield { success: false, files: [], diagnostics: [Diagnostics.from(error)], input: null, document: null, kubb, error }
-          }
-        }
-      } finally {
-        if (!options.run) run.close()
-      }
-    }
+  protected closeOwnRun(): void {
+    if (this.#isOwnRun) this.run.close()
+  }
+}
 
-    return Object.assign(results(), { events: run.events, cancel: (reason?: unknown) => run.cancel(reason) })
+/**
+ * A Kubb code generator bound to one config, as `createKubb(config)` returns it. `config` is the resolved config, and
+ * every `generate()` call reports to one run, so add listeners with `on` before the first one.
+ *
+ * @example
+ * ```ts
+ * const kubb = createKubb(userConfig)
+ * kubb.on('kubb:plugins:done', ({ files }) => console.log(`Writing ${files.length} files`))
+ * const { files } = await kubb.generate()
+ * ```
+ */
+export class Kubb extends RunOwner {
+  readonly config: Config
+  readonly #options: Omit<KubbOptions, 'run'> & { sharedSchemas?: SharedSchemas | undefined }
+
+  constructor(userConfig: UserConfig, { run, ...options }: KubbOptions & { sharedSchemas?: SharedSchemas | undefined } = {}) {
+    super(run)
+    this.config = resolveConfig(userConfig)
+    this.#options = options
   }
 
   /**
@@ -265,7 +259,7 @@ export class Kubb {
    * ```
    */
   async generate({ throwOnError = true }: GenerateOptions = {}): Promise<GenerateResult> {
-    const result = await this.#generate()
+    const result = await this.#generate().finally(() => this.closeOwnRun())
     if (throwOnError && !result.success) throw toBuildError(result.diagnostics)
 
     return result
@@ -274,9 +268,8 @@ export class Kubb {
   // From `kubb:run:start` to `kubb:run:done`: checks the config, builds it, sends its problems, then runs the output
   // passes over what an error-free build wrote.
   async #generate(): Promise<GenerateResult> {
-    const { config } = this
-    const { run } = this.#options
-    const generation = new Generation(config, { ...this.#options, sharedSchemas: this.#sharedSchemas })
+    const { config, run } = this
+    const generation = new Generation(config, { ...this.#options, run })
     const { signal } = generation
     signal.throwIfAborted()
     const hrStart = process.hrtime()
@@ -319,23 +312,82 @@ export class Kubb {
     // Read once, and only when a problem points into it and the event is sent.
     const spec = problems.some(({ location }) => location) ? await readSpec(this.config) : undefined
     for (const diagnostic of problems) {
-      Diagnostics.emit(this.#options.run, diagnostic, { position: locate({ spec, diagnostic }) })
+      Diagnostics.emit(this.run, diagnostic, { position: locate({ spec, diagnostic }) })
       await nextTurn()
     }
   }
 
   // A run that writes nothing leaves `output.path` as an earlier run left it, so the passes would format stale files.
   async #processOutput(signal: AbortSignal): Promise<Array<Diagnostic>> {
-    const { config } = this
-    const { run } = this.#options
+    const { config, run } = this
     if (config.output.write === false) return reportSkippedPasses({ config, run })
     return runOutputPasses({ config, outputPath: getOutputDir(config), signal, run })
   }
 }
 
 /**
- * Binds a user config to a {@link Kubb} generator. Takes a plain config object (the shape `defineConfig` produces),
- * not a fluent builder.
+ * A Kubb code generator bound to an array of configs, as `createKubb(configs)` returns it. All of them report to one run,
+ * and configs with the same `shared.path` share their schemas.
+ *
+ * @example
+ * ```ts
+ * for await (const { success } of createKubb(configs).generate()) if (!success) process.exitCode = 1
+ * ```
+ */
+export class MultiKubb extends RunOwner {
+  readonly #configs: Array<UserConfig>
+  readonly #options: Omit<KubbOptions, 'run'>
+
+  constructor(configs: Array<UserConfig>, { run, ...options }: KubbOptions = {}) {
+    super(run)
+    this.#configs = configs
+    this.#options = options
+  }
+
+  /**
+   * Generates every config in order and yields each result as its config finishes, so memory holds one config at a time.
+   * Nothing runs until the loop starts. A config that fails does not stop the others. Only a canceled run or an aborted
+   * `signal` rejects.
+   *
+   * @example
+   * ```ts
+   * for await (const { success } of createKubb(configs).generate()) if (!success) process.exitCode = 1
+   * ```
+   *
+   * @example All results at once
+   * ```ts
+   * const results = await Array.fromAsync(createKubb(configs).generate())
+   * ```
+   */
+  async *generate({ only }: GenerateConfigsOptions = {}): AsyncGenerator<ConfigGenerateResult, void, void> {
+    const { run } = this
+    const { signal, git } = this.#options
+    const configs = this.#configs
+
+    try {
+      const sharedByConfig = await detectSharedSchemas({ configs, run, git })
+      for (const index of only === undefined ? configs.keys() : [only]) {
+        const detected = sharedByConfig[index]
+        // A config built on its own must not empty the directory the others share.
+        const sharedSchemas = only === undefined ? detected : detected && { ...detected, clean: false }
+        const kubb = new Kubb(configs[index]!, { signal, git, run, sharedSchemas })
+        try {
+          yield { ...(await kubb.generate({ throwOnError: false })), kubb }
+        } catch (error) {
+          if (signal?.aborted || run.signal.aborted) throw error
+          yield { success: false, files: [], diagnostics: [Diagnostics.from(error)], input: null, document: null, kubb, error }
+        }
+      }
+    } finally {
+      this.closeOwnRun()
+    }
+  }
+}
+
+/**
+ * The one way to run Kubb from code. Takes a plain config object (the shape `defineConfig` produces), or an array of
+ * them. With one config, `generate()` resolves with its result. With an array, even of one config, `generate()` yields a
+ * result per config.
  *
  * @example
  * ```ts
@@ -352,7 +404,14 @@ export class Kubb {
  *
  * await kubb.generate()
  * ```
+ *
+ * @example An array of configs
+ * ```ts
+ * for await (const { success } of createKubb([configA, configB]).generate()) if (!success) process.exitCode = 1
+ * ```
  */
-export function createKubb(userConfig: UserConfig, options: KubbOptions = {}): Kubb {
-  return new Kubb(userConfig, options)
+export function createKubb(config: UserConfig, options?: KubbOptions): Kubb
+export function createKubb(configs: Array<UserConfig>, options?: KubbOptions): MultiKubb
+export function createKubb(input: UserConfig | Array<UserConfig>, options?: KubbOptions): Kubb | MultiKubb {
+  return Array.isArray(input) ? new MultiKubb(input, options) : new Kubb(input, options)
 }

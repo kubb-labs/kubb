@@ -1,7 +1,7 @@
 ---
 layout: doc
 title: Engine - Run Kubb from code with createKubb
-description: 'The programmatic engine in the kubb package: createKubb, the Kubb instance and its generate method, Kubb.generate, GenerateResult, and Diagnostics.'
+description: 'The programmatic engine in the kubb package: createKubb for one config or an array, the Kubb instance and its generate method, GenerateResult, and Diagnostics.'
 outline:
   - 2
   - 3
@@ -18,8 +18,14 @@ navigation:
 ## `createKubb` {#createkubb}
 
 ```typescript [Signature]
-function createKubb(userConfig: UserConfig, options?: KubbOptions): Kubb
+function createKubb(config: UserConfig, options?: KubbOptions): Kubb
+function createKubb(configs: Array<UserConfig>, options?: KubbOptions): MultiKubb
 ```
+
+| You pass                              | `generate()` returns                                                                           |
+| ------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| One config                            | A promise of one [`GenerateResult`](#generateresult-fields)                                    |
+| An [array of configs](#config-arrays) | An async generator, which yields one result per config. An array of one config also gives this |
 
 | Option   | Type              | Does                                                                                                                              |
 | -------- | ----------------- | --------------------------------------------------------------------------------------------------------------------------------- |
@@ -64,11 +70,15 @@ Use `createKubb` from `@kubb/core`, which skips the `defineConfig` defaults, inc
 
 ### `Kubb` instance members
 
-| Member        | Type                                    | Description                                                                     |
-| ------------- | --------------------------------------- | ------------------------------------------------------------------------------- |
-| `.generate()` | `(options?) => Promise<GenerateResult>` | Runs the build and the output passes, and sends their events to `run`, when set |
-| `.on()`       | `(name, listener) => () => void`        | Adds a [listener](/docs/6.x/reference/kit/hooks#hooks) before `.generate()`     |
-| `.config`     | `Config`                                | Read-only resolved config                                                       |
+| Member        | Type                                    | Description                                                                          |
+| ------------- | --------------------------------------- | ------------------------------------------------------------------------------------ |
+| `.generate()` | `(options?) => Promise<GenerateResult>` | Runs the build and the output passes                                                 |
+| `.events`     | `AsyncIterable<KubbEvent>`              | [What happens while it builds](/docs/6.x/reference/kit/hooks#events), for one reader |
+| `.on()`       | `(name, listener) => () => void`        | Adds a [listener](/docs/6.x/reference/kit/hooks#hooks) before `.generate()`          |
+| `.cancel()`   | `(reason?) => void`                     | Stops the build at the next safe checkpoint                                          |
+| `.config`     | `Config`                                | Read-only resolved config                                                            |
+
+An instance has one run, so `events` ends with the first `.generate()`. To follow another build, call `createKubb` again.
 
 `.generate()` options:
 
@@ -82,17 +92,27 @@ Use `createKubb` from `@kubb/core`, which skips the `defineConfig` defaults, inc
 
 A config without `output.path`, or with an unknown `output.format` or `output.lint` tool, fails with [`KUBB_INVALID_CONFIG`](/docs/6.x/reference/diagnostics#kubb-invalid-config).
 
-### `Kubb.generate(configs)` {#kubb-generate}
+### An array of configs {#config-arrays}
 
-The static `Kubb.generate` from `@kubb/core` runs every config in a [`defineConfig([...])` array](/docs/6.x/reference/configuration#multiple-configurations-array), as `kubb generate` does. Read it with `for await`:
+Pass a [`defineConfig([...])` array](/docs/6.x/reference/configuration#multiple-configurations-array) to generate every config in one run, as `kubb generate` does. Read the results with `for await`:
+
+```typescript [build.ts]
+import { createKubb } from 'kubb'
+import configs from './kubb.config.ts'
+
+for await (const { success, kubb } of createKubb(configs).generate()) {
+  if (!success) console.error(`${kubb.config.name} failed`)
+}
+```
 
 - It builds and holds one config at a time, and yields each `GenerateResult` with its `kubb` instance.
 - A config that fails has `success: false`, and the others still run. `error` holds what it threw outside its diagnostics.
 - Only an aborted `signal` or a canceled run rejects.
+- `.events`, `.on()`, and `.cancel()` cover all configs.
+- `.generate({ only: index })` builds one config.
 
-The second argument takes `signal`, `git`, and `run`. Add listeners to `run` with `run.on()`. `{ only: index }` builds one config.
-
-The run it returns, not each result, also has `events`, [what happens while it builds](/docs/6.x/reference/kit/hooks#events), and `cancel()`, which stops it at the next safe checkpoint.
+> [!WARNING]
+> `await createKubb(configs).generate()` generates nothing, because the build starts with the loop. For all results at once, write `await Array.fromAsync(createKubb(configs).generate())`.
 
 ::accordion
 

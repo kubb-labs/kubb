@@ -24,27 +24,27 @@ A plugin uses neither. It writes files with [templates](/docs/6.x/reference/kit/
 
 ## Events
 
-An event is a plain JSON object with a `type` and `data`. [`Kubb.generate(configs)`](/docs/6.x/reference/kit/engine#kubb-generate) sends them on `events` while it builds:
+An event is a plain JSON object with a `type` and `data`. [`createKubb`](/docs/6.x/reference/kit/engine#createkubb) returns an instance that sends them on `events` while it builds:
 
 ```typescript [build.ts]
-import { Kubb } from '@kubb/core'
+import { createKubb } from 'kubb'
 import config from './kubb.config.ts'
 
-const run = Kubb.generate([config])
+const kubb = createKubb(config)
 
 async function report() {
-  for await (const { type, data } of run.events) {
+  for await (const { type, data } of kubb.events) {
     if (type === 'kubb:action:done' && data.kind === 'plugin') console.log(`${data.name} finished in ${data.duration}ms`)
   }
 }
 
 const reporting = report().catch(console.error)
-for await (const { success } of run) if (!success) process.exitCode = 1
+await kubb.generate()
 await reporting
 ```
 
 > [!IMPORTANT]
-> The build runs while you loop over `run`. Read `run.events` beside that loop, not in place of it.
+> Start to read `kubb.events` before you await `kubb.generate()`. It ends when the build is done.
 
 - Skip an event, a step, or a field you do not know. A later version can add one.
 - A field without a value is left out.
@@ -109,12 +109,12 @@ Last for each config. A failed one adds the count `errors`.
 
 ### Event envelope {#envelope}
 
-| Field       | Holds                                                            |
-| ----------- | ---------------------------------------------------------------- |
-| `type`      | The name of the event.                                           |
-| `data`      | The payload of its type, listed above.                           |
-| `run`       | `{ id }`, the same for every config of one `Kubb.generate` call. |
-| `timestamp` | When it was sent, in milliseconds since 1970.                    |
+| Field       | Holds                                             |
+| ----------- | ------------------------------------------------- |
+| `type`      | The name of the event.                            |
+| `data`      | The payload of its type, listed above.            |
+| `run`       | `{ id }`, the same for every config of one array. |
+| `timestamp` | When it was sent, in milliseconds since 1970.     |
 
 - Paths are relative to the project root. An `input` outside the root is sent as the config writes it.
 - The URL in `input` has no query.
@@ -128,13 +128,14 @@ Last for each config. A failed one adds the count `errors`.
 Make the run yourself to set its id, or to send your own events between those of the build:
 
 ```typescript [build.ts]
-import { createRun, eventName, Kubb } from '@kubb/core'
+import { createKubb } from 'kubb'
+import { createRun, eventName } from '@kubb/core'
 import config from './kubb.config.ts'
 
 const run = createRun({ id: 'run-1' })
 run.emit({ type: eventName.message, data: { level: 'info', message: 'Reading the spec' } })
 
-for await (const { success } of Kubb.generate([config], { run })) console.log(success)
+await createKubb(config, { run }).generate()
 run.close()
 ```
 

@@ -213,14 +213,14 @@ class Run {
 export type { Run }
 
 /**
- * Creates the run that `Kubb.generate(configs, { run })` writes its events into. A host makes one to add its own events
+ * Creates the run that `createKubb(config, { run })` writes its events into. A host makes one to add its own events
  * or to set the run id. It closes the run once its work is done.
  *
  * @example
  * ```ts
  * const run = createRun({ id: 'run-1' })
  * run.emit({ type: eventName.message, data: { level: 'info', message: 'Reading the spec' } })
- * for await (const { success } of Kubb.generate(configs, { run })) console.log(success)
+ * await createKubb(config, { run }).generate()
  * run.close()
  * ```
  */

@@ -1,7 +1,7 @@
 import { resolve } from 'node:path'
 import { generationFailure, toPackageName } from '@internals/shared'
 import { getErrorMessage, readIfExists, relativeStoragePath } from '@internals/utils'
-import { type Config, Diagnostics, type GitInputOptions, Kubb, readInstalledPackages, resolveMeta, type Run } from '@kubb/core'
+import { type Config, createKubb, Diagnostics, type GitInputOptions, readInstalledPackages, resolveMeta, type Run } from '@kubb/core'
 import { BUILD_FAILED, type BuildFiles } from './pack.ts'
 
 export type GenerateOptions = {
@@ -28,7 +28,7 @@ async function generateFiles({ configs, run, signal, git }: GenerateOptions): Pr
   const sources = new Map<string, string>()
 
   // A failing entry does not stop the others, like `kubb generate`, so one run reports every failure.
-  for await (const { success, error, diagnostics, files, kubb } of Kubb.generate(buildConfigs, { run, signal, git })) {
+  for await (const { success, error, diagnostics, files, kubb } of createKubb(buildConfigs, { run, signal, git }).generate()) {
     if (!success) {
       failures.push(error ?? generationFailure(diagnostics))
       continue

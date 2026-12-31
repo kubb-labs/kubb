@@ -278,6 +278,19 @@ The runner also reads files and hosts it refused in v5. See [Security](#security
 | `Driver` from `@kubb/core`                      | `createKubb(config).generate()`, also in a test                |
 | The `BuildOutput` type                          | `GenerateResult`                                               |
 
+`createKubb` also takes an array, which replaces the static `Kubb.generate`. It applies the `defineConfig` defaults to every config:
+
+```diff [generate.ts]
+- import { Kubb } from '@kubb/core'
++ import { createKubb } from 'kubb'
+
+- for await (const { success } of Kubb.generate(configs, { signal, only: 0 })) {
++ for await (const { success } of createKubb(configs, { signal }).generate({ only: 0 })) {
+    if (!success) process.exitCode = 1
+  }
+```
+
+- `@kubb/core` exports `Kubb` as a type only. Replace `new Kubb(config)` with `createKubb(config)`.
 - In v5, a failed `generate()` returned `success: false`. It now throws an `AggregateError` of `Diagnostics.Error` entries.
 - Unlike `build()`, `generate()` also formats, lints, and runs `output.postGenerate`, unless `output.write` is `false`.
 - `safeBuild()` threw when Kubb refused a plugin, such as one that needs a newer Kubb. `generate({ throwOnError: false })` returns that in `diagnostics`.
@@ -298,19 +311,14 @@ These have no replacement:
 A build now sends [events](/docs/6.x/reference/kit/hooks#events), plain JSON objects you read with `for await`:
 
 ```diff [generate.ts]
-- const kubb = createKubb(config)
+  const kubb = createKubb(config)
 - kubb.hooks.hook('kubb:plugin:end', ({ plugin, duration }) => console.log(plugin.name, duration))
-- await kubb.generate()
-+ import { Kubb } from '@kubb/core'
-+ import { defineConfig } from 'kubb/config'
-+
-+ const run = Kubb.generate([defineConfig(config)])
 + const reporting = (async () => {
-+   for await (const { type, data } of run.events) {
++   for await (const { type, data } of kubb.events) {
 +     if (type === 'kubb:action:done' && data.kind === 'plugin') console.log(data.name, data.duration)
 +   }
 + })().catch(console.error)
-+ for await (const { success } of run) if (!success) process.exitCode = 1
+  await kubb.generate()
 + await reporting
 ```
 

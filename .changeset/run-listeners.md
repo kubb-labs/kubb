@@ -17,7 +17,7 @@ Listen to a generation with `kubb.on` or `run.on`. They replace `Hookable` and t
 ```diff [generate.ts]
 - const hooks = new Hookable<KubbHooks>()
 - hooks.hook('kubb:plugins:done', onDone)
-- Kubb.generate(configs, { hooks, run })
+- createKubb(config, { hooks, run })
 + run.on('kubb:plugins:done', onDone)
-+ Kubb.generate(configs, { run })
++ createKubb(config, { run })
 ```

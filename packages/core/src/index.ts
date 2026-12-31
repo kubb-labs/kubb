@@ -2,7 +2,7 @@ import './global.ts'
 export { DiagnosticError, Diagnostics } from './diagnostics/diagnostics.ts'
 export type { DiagnosticFormatOptions, DiagnosticPosition, SerializedDiagnostic } from './diagnostics/format-diagnostic.ts'
 export { camelCase, pascalCase } from '@internals/utils'
-export { createKubb, hasOutputPasses, Kubb } from './generate/kubb.ts'
+export { createKubb, hasOutputPasses } from './generate/kubb.ts'
 export { checkoutGitInput, type GitInputOptions } from './input/git-input.ts'
 export { getInputKind } from './input/input.ts'
 
@@ -33,7 +33,7 @@ export type {
   ProblemDiagnostic,
 } from './diagnostics/diagnostics.ts'
 export type { DiagnosticCodes } from './diagnostics/diagnostic-catalog.ts'
-export type { KubbOptions, GenerateConfigsOptions, ConfigGenerateResult, GenerateOptions, GenerateResult, GenerateRun } from './generate/kubb.ts'
+export type { ConfigGenerateResult, GenerateConfigsOptions, GenerateOptions, GenerateResult, Kubb, KubbOptions, MultiKubb } from './generate/kubb.ts'
 export type { InputKind } from './input/input.ts'
 export type {
   ExtensionDependencies,
