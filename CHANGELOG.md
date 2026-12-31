@@ -1,5 +1,826 @@
 # Changelog
 
+## v6.0.0-beta.3 — Dec 31, 2026
+
+### @kubb/adapter-oas
+
+#### Bug Fixes
+
+- Accept `undefined` for optional options when your project turns on TypeScript's `exactOptionalPropertyTypes`. ([#5219](https://github.com/kubb-labs/kubb/pull/5219), [`6335909`](https://github.com/kubb-labs/kubb/commit/6335909d9a0b2a19e51c9b0ccda17f9ee8f133e5))
+  
+  Before, a config such as `{ output: { path: './src/gen', clean: undefined } }` failed to typecheck with that flag. The same goes for plugin and adapter options, `defineExtension`, `ctx.file()`, JSX props such as `<Origin pointer>`, and the AST nodes a plugin builds. Projects without the flag see no difference.
+- Name casing is about three times faster. `camelCase` and `pascalCase` now read ASCII text in one pass, and the names they return are the same. Generation of the GitHub REST API spec takes about 0.2 s less. ([#5235](https://github.com/kubb-labs/kubb/pull/5235), [`38336fc`](https://github.com/kubb-labs/kubb/commit/38336fcddba22bea4f7ffd514c6ac8031f08a9f7))
+- Add `placeholder` and `multiline` to the option entries of `kubb-extension.json`. ([#5198](https://github.com/kubb-labs/kubb/pull/5198), [`b6c8c2b`](https://github.com/kubb-labs/kubb/commit/b6c8c2bdaa51d334139a8231cea71f508a37fa9b))
+  
+  - `placeholder` is an example that Kubb Studio shows in an empty `text`, `number`, or `list` field.
+  - `multiline` gives a `text` option a field for several lines, such as a file banner.
+  
+  ```diff
+  -  { "key": "banner", "path": ["output", "banner"], "label": "Banner", "type": "text" }
+  +  { "key": "banner", "path": ["output", "banner"], "label": "Banner", "type": "text", "placeholder": "/* eslint-disable */", "multiline": true }
+  ```
+- Use `undefined` for a value that is not there, and keep `null` for a value that is `null` on purpose. ([#5238](https://github.com/kubb-labs/kubb/pull/5238), [`ea10061`](https://github.com/kubb-labs/kubb/commit/ea1006110e929b1a8b1be3a24853da66f9cbfea3))
+  
+  These return or hold `undefined` where they had `null`:
+  
+  - `@kubb/core`: `ResolvedPluginOptions.group`, `resolver.default.banner()` and `footer()`, `resolver.default.options()` and `ctx.from().options()`, `FinalizeContext.adapter`, `GenerateResult.input` and `document`, `RefName.import`. An adapter can leave `document` out of its `parse` result. A successful `CommandResult` has no `error` key.
+  - `@kubb/ast`: `ast.schema.narrow()`, `ast.ref.getName()`, `SchemaNode.name`, `InputMeta.baseURL`, and the File and Code node fields such as `banner`, `footer`, `export` and `root`. `ContentNode.keysToOmit` is left out when there is nothing to omit.
+  - `@kubb/kit`: `childName()`, and the `parentName` and `prefix` options no longer take `null`.
+  - `@kubb/schema-json`: `Refs.resolve()`, `resolveNode()`, `resolveMergedNode()` and `deref()`.
+  - `@kubb/renderer-jsx`: the `File`, `Code`, `Const`, `Function` and `Type` props no longer take `null`. `kubb-file` has no `id` prop.
+  - `@kubb/studio`: the `@kubb/studio/protocol` types use `x?: T`, and the runner leaves a key out where it sent `undefined`. `GenerateInput.config` is optional.
+  
+  ```diff
+  - if (resolver.default.options(node, { options }) === null) return
+  + if (resolver.default.options(node, { options }) === undefined) return
+  ```
+  
+  Fixes:
+  
+  - A `default: null` on a schema that is not nullable is no longer replaced by the default of its `$ref` target or `allOf` member.
+  - A request or response body with `schema: false` is typed `never`.
+  - `integerType: undefined` keeps the `'bigint'` default, and a plugin option set to `undefined` keeps its default.
+  - The `at:` line of a diagnostic at the root of the spec is printed again in the agent layout.
+  - Two union members that differ only by an unset name are deduped.
+  - `kubb studio build` accepts a reply where Kubb Studio sends `null` for an optional field.
+  - The runner no longer lets an `undefined` option value from Kubb Studio overwrite the option on disk.
+  - `<Schema>` renders its children when the printer returns an empty string.
+  - `kubb init` no longer fails on a `package.json` without a `scripts` object.
+- Installing `kubb` now takes about 13 MB on disk in place of 27 MB. ([#5230](https://github.com/kubb-labs/kubb/pull/5230), [`fdf0486`](https://github.com/kubb-labs/kubb/commit/fdf04867f4bb969fbbb94abef5268aaf8b2aab2f))
+  
+  - The packages ship minified JavaScript with source maps that hold no source text. Function and class names are kept, so a stack trace still names its frames. Run Node with `--enable-source-maps` to get the original file and line.
+  - Pure JavaScript dependencies, such as `js-yaml`, `gunshi`, `@clack/prompts`, and `@readme/openapi-parser`, are bundled into each package and no longer installed next to it.
+  - `kubb generate --watch` uses Node's `fs.watch` in place of `chokidar`.
+  - `@kubb/studio` and `@kubb/build` call `fetch` directly, and `ofetch` is removed.
+  - `pretty-ms` is removed. Durations print as before.
+- Three internal files are gone from the `dist` folder of `unplugin-kubb`, and one file in `@kubb/adapter-oas` has a kebab-case name. No export of `package.json` changes. ([#5207](https://github.com/kubb-labs/kubb/pull/5207), [`3b18b83`](https://github.com/kubb-labs/kubb/commit/3b18b83639fe532584895c345ece0ff2d9561bfe))
+  
+  - `unplugin-kubb`: `generateModule`, `stripTypes`, and `unpluginFactory` no longer have a file of their own. Import `generateModule` and `unpluginFactory` from `unplugin-kubb`. `stripTypes` was never public.
+  - `@kubb/adapter-oas`: `validateWorker.js` is now `validate-worker.js`.
+  
+  This only matters when you import a file by its path inside `dist`.
+
+### @kubb/ast
+
+#### Breaking Changes
+
+- Use `undefined` for a value that is not there, and keep `null` for a value that is `null` on purpose. ([#5238](https://github.com/kubb-labs/kubb/pull/5238), [`ea10061`](https://github.com/kubb-labs/kubb/commit/ea1006110e929b1a8b1be3a24853da66f9cbfea3))
+  
+  These return or hold `undefined` where they had `null`:
+  
+  - `@kubb/core`: `ResolvedPluginOptions.group`, `resolver.default.banner()` and `footer()`, `resolver.default.options()` and `ctx.from().options()`, `FinalizeContext.adapter`, `GenerateResult.input` and `document`, `RefName.import`. An adapter can leave `document` out of its `parse` result. A successful `CommandResult` has no `error` key.
+  - `@kubb/ast`: `ast.schema.narrow()`, `ast.ref.getName()`, `SchemaNode.name`, `InputMeta.baseURL`, and the File and Code node fields such as `banner`, `footer`, `export` and `root`. `ContentNode.keysToOmit` is left out when there is nothing to omit.
+  - `@kubb/kit`: `childName()`, and the `parentName` and `prefix` options no longer take `null`.
+  - `@kubb/schema-json`: `Refs.resolve()`, `resolveNode()`, `resolveMergedNode()` and `deref()`.
+  - `@kubb/renderer-jsx`: the `File`, `Code`, `Const`, `Function` and `Type` props no longer take `null`. `kubb-file` has no `id` prop.
+  - `@kubb/studio`: the `@kubb/studio/protocol` types use `x?: T`, and the runner leaves a key out where it sent `undefined`. `GenerateInput.config` is optional.
+  
+  ```diff
+  - if (resolver.default.options(node, { options }) === null) return
+  + if (resolver.default.options(node, { options }) === undefined) return
+  ```
+  
+  Fixes:
+  
+  - A `default: null` on a schema that is not nullable is no longer replaced by the default of its `$ref` target or `allOf` member.
+  - A request or response body with `schema: false` is typed `never`.
+  - `integerType: undefined` keeps the `'bigint'` default, and a plugin option set to `undefined` keeps its default.
+  - The `at:` line of a diagnostic at the root of the spec is printed again in the agent layout.
+  - Two union members that differ only by an unset name are deduped.
+  - `kubb studio build` accepts a reply where Kubb Studio sends `null` for an optional field.
+  - The runner no longer lets an `undefined` option value from Kubb Studio overwrite the option on disk.
+  - `<Schema>` renders its children when the printer returns an empty string.
+  - `kubb init` no longer fails on a `package.json` without a `scripts` object.
+
+#### Bug Fixes
+
+- Accept `undefined` for optional options when your project turns on TypeScript's `exactOptionalPropertyTypes`. ([#5219](https://github.com/kubb-labs/kubb/pull/5219), [`6335909`](https://github.com/kubb-labs/kubb/commit/6335909d9a0b2a19e51c9b0ccda17f9ee8f133e5))
+  
+  Before, a config such as `{ output: { path: './src/gen', clean: undefined } }` failed to typecheck with that flag. The same goes for plugin and adapter options, `defineExtension`, `ctx.file()`, JSX props such as `<Origin pointer>`, and the AST nodes a plugin builds. Projects without the flag see no difference.
+- Treat `undefined` as not set in `ast.factory.createSchema`. Before, `primitive: undefined` and `properties: undefined` replaced the default value. ([#5223](https://github.com/kubb-labs/kubb/pull/5223), [`2c7866f`](https://github.com/kubb-labs/kubb/commit/2c7866f97569ddcf5a156dcb35afd929a5e8f08e))
+- `createFile` merges the imports, exports and sources of a file about 20% faster. Each import name is looked up in the source once, a file with one import skips the sort, and the file text is collected in one pass. The files it returns are the same. ([#5242](https://github.com/kubb-labs/kubb/pull/5242), [`00a4293`](https://github.com/kubb-labs/kubb/commit/00a42934b812de2645359ab2b071a1b282657281))
+
+### @kubb/build
+
+#### Breaking Changes
+
+- Listen to a generation with `kubb.on` or `run.on`. They replace `Hookable` and the `hooks` option. ([#5201](https://github.com/kubb-labs/kubb/pull/5201), [`bde6791`](https://github.com/kubb-labs/kubb/commit/bde6791725d6a074b398aec5abe3bc77c956fec2))
+  
+  - Add `run.on(type, listener)` for `kubb:plugins:start`, `kubb:plugins:done`, and `kubb:file:processed`. The generation waits for each listener.
+  - Add `kubb.on(type, listener)`, which listens to the run of a `createKubb` instance. That run is `options.run`, or one the instance makes.
+  - Remove `Hookable`, `KubbHooks`, `Kubb.KubbHooksRegistry`, `kubb.hooks`, and the `hooks` option of `createKubb`, `Kubb.generate`, `createBuild`, `connectRunner`, `serveRunner`, and `generateModule` of `unplugin-kubb`.
+  - Remove the types `KubbPluginsStartContext`, `KubbPluginsDoneContext`, and `KubbFileProcessedContext`. Use `RunListenerPayloads`, such as `RunListenerPayloads['kubb:plugins:done']`.
+  - Add `onRun` to `connectRunner` and `serveRunner`, called with each run before it starts.
+  
+  ```diff [generate.ts]
+  - const hooks = new Hookable<KubbHooks>()
+  - hooks.hook('kubb:plugins:done', onDone)
+  - createKubb(config, { hooks, run })
+  + run.on('kubb:plugins:done', onDone)
+  + createKubb(config, { run })
+  ```
+
+#### Bug Fixes
+
+- Accept `undefined` for optional options when your project turns on TypeScript's `exactOptionalPropertyTypes`. ([#5219](https://github.com/kubb-labs/kubb/pull/5219), [`6335909`](https://github.com/kubb-labs/kubb/commit/6335909d9a0b2a19e51c9b0ccda17f9ee8f133e5))
+  
+  Before, a config such as `{ output: { path: './src/gen', clean: undefined } }` failed to typecheck with that flag. The same goes for plugin and adapter options, `defineExtension`, `ctx.file()`, JSX props such as `<Origin pointer>`, and the AST nodes a plugin builds. Projects without the flag see no difference.
+- Use `undefined` for a value that is not there, and keep `null` for a value that is `null` on purpose. ([#5238](https://github.com/kubb-labs/kubb/pull/5238), [`ea10061`](https://github.com/kubb-labs/kubb/commit/ea1006110e929b1a8b1be3a24853da66f9cbfea3))
+  
+  These return or hold `undefined` where they had `null`:
+  
+  - `@kubb/core`: `ResolvedPluginOptions.group`, `resolver.default.banner()` and `footer()`, `resolver.default.options()` and `ctx.from().options()`, `FinalizeContext.adapter`, `GenerateResult.input` and `document`, `RefName.import`. An adapter can leave `document` out of its `parse` result. A successful `CommandResult` has no `error` key.
+  - `@kubb/ast`: `ast.schema.narrow()`, `ast.ref.getName()`, `SchemaNode.name`, `InputMeta.baseURL`, and the File and Code node fields such as `banner`, `footer`, `export` and `root`. `ContentNode.keysToOmit` is left out when there is nothing to omit.
+  - `@kubb/kit`: `childName()`, and the `parentName` and `prefix` options no longer take `null`.
+  - `@kubb/schema-json`: `Refs.resolve()`, `resolveNode()`, `resolveMergedNode()` and `deref()`.
+  - `@kubb/renderer-jsx`: the `File`, `Code`, `Const`, `Function` and `Type` props no longer take `null`. `kubb-file` has no `id` prop.
+  - `@kubb/studio`: the `@kubb/studio/protocol` types use `x?: T`, and the runner leaves a key out where it sent `undefined`. `GenerateInput.config` is optional.
+  
+  ```diff
+  - if (resolver.default.options(node, { options }) === null) return
+  + if (resolver.default.options(node, { options }) === undefined) return
+  ```
+  
+  Fixes:
+  
+  - A `default: null` on a schema that is not nullable is no longer replaced by the default of its `$ref` target or `allOf` member.
+  - A request or response body with `schema: false` is typed `never`.
+  - `integerType: undefined` keeps the `'bigint'` default, and a plugin option set to `undefined` keeps its default.
+  - The `at:` line of a diagnostic at the root of the spec is printed again in the agent layout.
+  - Two union members that differ only by an unset name are deduped.
+  - `kubb studio build` accepts a reply where Kubb Studio sends `null` for an optional field.
+  - The runner no longer lets an `undefined` option value from Kubb Studio overwrite the option on disk.
+  - `<Schema>` renders its children when the printer returns an empty string.
+  - `kubb init` no longer fails on a `package.json` without a `scripts` object.
+- Ship the code that the CLI, Kubb Studio, and the bundler plugin share once, inside `@kubb/core`, where each package used to bundle its own copy. `@kubb/core` gets two internal entries for it, `@kubb/core/internal` and `@kubb/core/internal/terminal`. They are not a public API and can change in any release. ([#5247](https://github.com/kubb-labs/kubb/pull/5247), [`97435df`](https://github.com/kubb-labs/kubb/commit/97435df3d211ddc048933336caffc8edd925e525))
+- Installing `kubb` now takes about 13 MB on disk in place of 27 MB. ([#5230](https://github.com/kubb-labs/kubb/pull/5230), [`fdf0486`](https://github.com/kubb-labs/kubb/commit/fdf04867f4bb969fbbb94abef5268aaf8b2aab2f))
+  
+  - The packages ship minified JavaScript with source maps that hold no source text. Function and class names are kept, so a stack trace still names its frames. Run Node with `--enable-source-maps` to get the original file and line.
+  - Pure JavaScript dependencies, such as `js-yaml`, `gunshi`, `@clack/prompts`, and `@readme/openapi-parser`, are bundled into each package and no longer installed next to it.
+  - `kubb generate --watch` uses Node's `fs.watch` in place of `chokidar`.
+  - `@kubb/studio` and `@kubb/build` call `fetch` directly, and `ofetch` is removed.
+  - `pretty-ms` is removed. Durations print as before.
+- The file fingerprints that `kubb studio build` and a Studio runner send are now the full SHA-256 of each file, not 64 bits of its SHA-1. Two different files can no longer be made to share a fingerprint and show as unchanged. The first build after the upgrade lists every file as modified, because Studio compares it with fingerprints from the older version. ([#5250](https://github.com/kubb-labs/kubb/pull/5250), [`4605b3f`](https://github.com/kubb-labs/kubb/commit/4605b3f072086fbd4488042fe122edd409b1019d))
+
+### @kubb/cli
+
+#### Breaking Changes
+
+- Remove `provides` and `requires` from `kubb-extension.json`, and the `ExtensionManifestCapability` type. ([#5195](https://github.com/kubb-labs/kubb/pull/5195), [`795ed45`](https://github.com/kubb-labs/kubb/commit/795ed456e853360348a9066217e32a6e5e2ac3c9))
+  
+  - Kubb ignores both fields in an existing manifest. Use `dependencies` for a plugin that must be in the config.
+  - `kubb init` and `kubb add` no longer check for a plugin that provides `types`. Without one, `kubb generate` fails. The official client, query, and MCP plugins name the plugins to add, and a custom plugin that calls `ctx.from('types')` reports that `types` is missing.
+  - `provides` in the parts a plugin returns from `setup` still works.
+
+#### Bug Fixes
+
+- `@kubb/core` no longer depends on `jiti`. Only `@kubb/cli`, `@kubb/studio`, and `unplugin-kubb`, which load a `kubb.config.ts`, install it. This takes about 1.7 MB off an install of `@kubb/core`, `@kubb/adapter-oas`, `@kubb/kit`, `@kubb/schema-json`, or `@kubb/build` without `kubb`. ([#5256](https://github.com/kubb-labs/kubb/pull/5256), [`666e5a0`](https://github.com/kubb-labs/kubb/commit/666e5a01111a5962704b1032b642a7d20b2a2696))
+- Use `undefined` for a value that is not there, and keep `null` for a value that is `null` on purpose. ([#5238](https://github.com/kubb-labs/kubb/pull/5238), [`ea10061`](https://github.com/kubb-labs/kubb/commit/ea1006110e929b1a8b1be3a24853da66f9cbfea3))
+  
+  These return or hold `undefined` where they had `null`:
+  
+  - `@kubb/core`: `ResolvedPluginOptions.group`, `resolver.default.banner()` and `footer()`, `resolver.default.options()` and `ctx.from().options()`, `FinalizeContext.adapter`, `GenerateResult.input` and `document`, `RefName.import`. An adapter can leave `document` out of its `parse` result. A successful `CommandResult` has no `error` key.
+  - `@kubb/ast`: `ast.schema.narrow()`, `ast.ref.getName()`, `SchemaNode.name`, `InputMeta.baseURL`, and the File and Code node fields such as `banner`, `footer`, `export` and `root`. `ContentNode.keysToOmit` is left out when there is nothing to omit.
+  - `@kubb/kit`: `childName()`, and the `parentName` and `prefix` options no longer take `null`.
+  - `@kubb/schema-json`: `Refs.resolve()`, `resolveNode()`, `resolveMergedNode()` and `deref()`.
+  - `@kubb/renderer-jsx`: the `File`, `Code`, `Const`, `Function` and `Type` props no longer take `null`. `kubb-file` has no `id` prop.
+  - `@kubb/studio`: the `@kubb/studio/protocol` types use `x?: T`, and the runner leaves a key out where it sent `undefined`. `GenerateInput.config` is optional.
+  
+  ```diff
+  - if (resolver.default.options(node, { options }) === null) return
+  + if (resolver.default.options(node, { options }) === undefined) return
+  ```
+  
+  Fixes:
+  
+  - A `default: null` on a schema that is not nullable is no longer replaced by the default of its `$ref` target or `allOf` member.
+  - A request or response body with `schema: false` is typed `never`.
+  - `integerType: undefined` keeps the `'bigint'` default, and a plugin option set to `undefined` keeps its default.
+  - The `at:` line of a diagnostic at the root of the spec is printed again in the agent layout.
+  - Two union members that differ only by an unset name are deduped.
+  - `kubb studio build` accepts a reply where Kubb Studio sends `null` for an optional field.
+  - The runner no longer lets an `undefined` option value from Kubb Studio overwrite the option on disk.
+  - `<Schema>` renders its children when the printer returns an empty string.
+  - `kubb init` no longer fails on a `package.json` without a `scripts` object.
+- Add `Diagnostics.errors`, which returns the problems that fail a generation. The `kubb` command now starts through the `@kubb/cli` launcher, so both packages share one Node.js version check and print errors the same way. ([#5200](https://github.com/kubb-labs/kubb/pull/5200), [`bcbf1e4`](https://github.com/kubb-labs/kubb/commit/bcbf1e4dbf4d8ea5938e45594d976f8d0327ddc2))
+- Ship the code that the CLI, Kubb Studio, and the bundler plugin share once, inside `@kubb/core`, where each package used to bundle its own copy. `@kubb/core` gets two internal entries for it, `@kubb/core/internal` and `@kubb/core/internal/terminal`. They are not a public API and can change in any release. ([#5247](https://github.com/kubb-labs/kubb/pull/5247), [`97435df`](https://github.com/kubb-labs/kubb/commit/97435df3d211ddc048933336caffc8edd925e525))
+- Installing `kubb` now takes about 13 MB on disk in place of 27 MB. ([#5230](https://github.com/kubb-labs/kubb/pull/5230), [`fdf0486`](https://github.com/kubb-labs/kubb/commit/fdf04867f4bb969fbbb94abef5268aaf8b2aab2f))
+  
+  - The packages ship minified JavaScript with source maps that hold no source text. Function and class names are kept, so a stack trace still names its frames. Run Node with `--enable-source-maps` to get the original file and line.
+  - Pure JavaScript dependencies, such as `js-yaml`, `gunshi`, `@clack/prompts`, and `@readme/openapi-parser`, are bundled into each package and no longer installed next to it.
+  - `kubb generate --watch` uses Node's `fs.watch` in place of `chokidar`.
+  - `@kubb/studio` and `@kubb/build` call `fetch` directly, and `ofetch` is removed.
+  - `pretty-ms` is removed. Durations print as before.
+- Cut the install size of `kubb` from about 10 MB to about 6.4 MB. ([#5241](https://github.com/kubb-labs/kubb/pull/5241), [`f841bae`](https://github.com/kubb-labs/kubb/commit/f841bae0c669f235e97564fe232b92b66dfd6ae9))
+  
+  - **Parser.** `@kubb/core` bundles the `yuku` parser once, without its WebAssembly build, and exports it as `@kubb/core/parser`. The native binary is an optional dependency of `@kubb/core`. On a platform without one, which is anything but macOS, Linux, or Windows on x64 or arm64, install `@yuku-toolchain/wasm`.
+  - **Bundler plugin.** `unplugin-kubb` bundles `unplugin`, so it installs 10 packages in place of 17.
+  - **Source maps.** The source maps no longer map the code of bundled libraries. A stack trace still resolves Kubb's own code to its file and line. A frame inside a bundled library keeps its function name and shows its position in the built file.
+- The Kubb CLI refuses to run on Node.js 26.0.0 to 26.15.0. These versions have CVE-2026-143945, a `JSON.parse` flaw that can run remote code from a crafted spec. ([#5191](https://github.com/kubb-labs/kubb/pull/5191), [`1681660`](https://github.com/kubb-labs/kubb/commit/1681660f6bacd0cdce7ecf01c4b986bb70de2e25))
+  
+  - Update to Node.js 26.15.1 or later. Node.js 24 is not affected.
+
+### @kubb/core
+
+#### Breaking Changes
+
+- Kubb writes the barrel files itself, as an output step of `@kubb/core`. `@kubb/plugin-barrel` is removed. ([#5203](https://github.com/kubb-labs/kubb/pull/5203), [`7040f0c`](https://github.com/kubb-labs/kubb/commit/7040f0c1bddb96bb6802c1e9a41156766e9816d0))
+  
+  - `output.barrel` on `defineConfig` and on each plugin works as before. No plugin is needed.
+  - `@kubb/plugin-barrel` has no v6 release. Kubb skips a `pluginBarrel()` of Kubb 5 in `plugins`, so one config works on Kubb 5 and Kubb 6. Once you are on Kubb 6, remove it and uninstall the package.
+  - A generation started with `createKubb` from `@kubb/core`, without `defineConfig`, now writes barrels too. Before, it wrote them only with `pluginBarrel()` in `plugins`.
+  - `defineConfig` no longer adds `pluginBarrel()` to `plugins`, and `kubb` and `unplugin-kubb` no longer depend on `@kubb/plugin-barrel`.
+  - `BarrelType`, `BarrelConfig`, and `PluginBarrelConfig` are exported from `@kubb/core`.
+  - `Kubb.ConfigOptionsRegistry` and `Kubb.PluginOptionsRegistry` are removed. `output.barrel` is part of the config and plugin types.
+- `createKubb` takes one config or an array of them, and is the one way to run Kubb from code. ([#5228](https://github.com/kubb-labs/kubb/pull/5228), [`ef1e461`](https://github.com/kubb-labs/kubb/commit/ef1e461f0bf65edc086f5a5d1ae2a848170f571a))
+  
+  - Remove `Kubb.generate` and the `GenerateRun` type. `@kubb/core` exports `Kubb` as a type only, so replace `new Kubb(config)` too.
+  - Read `events` and call `cancel()` on the instance, for one config and for an array.
+  - `createKubb` from `kubb` adds the `defineConfig` defaults. To run plugins without an adapter, import it from `@kubb/core`.
+  
+  ```diff
+  - for await (const { success } of Kubb.generate(configs, { signal, only: 0 })) {}
+  + import { createKubb } from 'kubb'
+  + for await (const { success } of createKubb(configs, { signal }).generate({ only: 0 })) {}
+  ```
+- Remove four helpers from `kubb/kit`: `assertPluginOption`, `assertValidConfig`, `assertTree`, and `snapshotTree`. No official plugin uses them. ([#5224](https://github.com/kubb-labs/kubb/pull/5224), [`1c1e11c`](https://github.com/kubb-labs/kubb/commit/1c1e11c989e9e05eaab4ede838613fcea29e83b7))
+  
+  - To refuse an option value in a plugin, throw a `Diagnostics.Error` with the code `KUBB_INVALID_PLUGIN_OPTIONS`.
+  - `Diagnostics.code.invalidTree` is removed too, because only `assertTree` reported `KUBB_INVALID_TREE`.
+- Remove `provides` and `requires` from `kubb-extension.json`, and the `ExtensionManifestCapability` type. ([#5195](https://github.com/kubb-labs/kubb/pull/5195), [`795ed45`](https://github.com/kubb-labs/kubb/commit/795ed456e853360348a9066217e32a6e5e2ac3c9))
+  
+  - Kubb ignores both fields in an existing manifest. Use `dependencies` for a plugin that must be in the config.
+  - `kubb init` and `kubb add` no longer check for a plugin that provides `types`. Without one, `kubb generate` fails. The official client, query, and MCP plugins name the plugins to add, and a custom plugin that calls `ctx.from('types')` reports that `types` is missing.
+  - `provides` in the parts a plugin returns from `setup` still works.
+- Use `undefined` for a value that is not there, and keep `null` for a value that is `null` on purpose. ([#5238](https://github.com/kubb-labs/kubb/pull/5238), [`ea10061`](https://github.com/kubb-labs/kubb/commit/ea1006110e929b1a8b1be3a24853da66f9cbfea3))
+  
+  These return or hold `undefined` where they had `null`:
+  
+  - `@kubb/core`: `ResolvedPluginOptions.group`, `resolver.default.banner()` and `footer()`, `resolver.default.options()` and `ctx.from().options()`, `FinalizeContext.adapter`, `GenerateResult.input` and `document`, `RefName.import`. An adapter can leave `document` out of its `parse` result. A successful `CommandResult` has no `error` key.
+  - `@kubb/ast`: `ast.schema.narrow()`, `ast.ref.getName()`, `SchemaNode.name`, `InputMeta.baseURL`, and the File and Code node fields such as `banner`, `footer`, `export` and `root`. `ContentNode.keysToOmit` is left out when there is nothing to omit.
+  - `@kubb/kit`: `childName()`, and the `parentName` and `prefix` options no longer take `null`.
+  - `@kubb/schema-json`: `Refs.resolve()`, `resolveNode()`, `resolveMergedNode()` and `deref()`.
+  - `@kubb/renderer-jsx`: the `File`, `Code`, `Const`, `Function` and `Type` props no longer take `null`. `kubb-file` has no `id` prop.
+  - `@kubb/studio`: the `@kubb/studio/protocol` types use `x?: T`, and the runner leaves a key out where it sent `undefined`. `GenerateInput.config` is optional.
+  
+  ```diff
+  - if (resolver.default.options(node, { options }) === null) return
+  + if (resolver.default.options(node, { options }) === undefined) return
+  ```
+  
+  Fixes:
+  
+  - A `default: null` on a schema that is not nullable is no longer replaced by the default of its `$ref` target or `allOf` member.
+  - A request or response body with `schema: false` is typed `never`.
+  - `integerType: undefined` keeps the `'bigint'` default, and a plugin option set to `undefined` keeps its default.
+  - The `at:` line of a diagnostic at the root of the spec is printed again in the agent layout.
+  - Two union members that differ only by an unset name are deduped.
+  - `kubb studio build` accepts a reply where Kubb Studio sends `null` for an optional field.
+  - The runner no longer lets an `undefined` option value from Kubb Studio overwrite the option on disk.
+  - `<Schema>` renders its children when the printer returns an empty string.
+  - `kubb init` no longer fails on a `package.json` without a `scripts` object.
+- The plugin contract lives in `@kubb/core`. `defineExtension` from `@kubb/core` and from `kubb/kit` take the same `setup`, and core runs the templates. ([#5205](https://github.com/kubb-labs/kubb/pull/5205), [`608fc32`](https://github.com/kubb-labs/kubb/commit/608fc32f2c03e58e01962f4b3e1c50dacd839bf0))
+  
+  - `@kubb/core` exports what `@kubb/kit` defined before: `Resolver`, `createResolver`, `defineResolver`, `toFilePath`, `PluginParts`, `Template`, `TemplateContext`, `TemplateKind`, `PrinterContext`, `PrinterFactory`, `ProvideName`, `FileOptions`, `FileTarget`, `From`, `FromResolver`, `RefName`, `ResolveOptionsContext`, and the resolver types. `kubb/kit` still exports them, so imports from `kubb/kit` keep working.
+  - `@kubb/core` also exports `TemplateNode`, `TemplateOf`, `TemplateResult`, `TemplateRenderer`, `ResolverOf`, `ResolverFor`, and `FinalizeContext`.
+  - `PluginType` from `@kubb/core` takes the resolver and the printer as its fourth and fifth type argument, like the one from `kubb/kit`.
+  - `setup` of a plugin defined with `@kubb/core` returns `PluginParts`: `options`, `resolver`, `macros`, `printer`, `templates`, `provides`, `files`, and `finalize`. The `visitor` part is removed. Use `templates`.
+  - `PluginSetupResult`, `PluginVisitor`, `PluginVisitNode`, and `PluginVisitContext` are removed from `@kubb/core`. Use `PluginParts`, `Template`, `TemplateNode['Schema'] | TemplateNode['Operation']`, and `TemplateContext`.
+  - `KitSetupContext` is removed. Use `KubbPluginSetupContext`.
+  - `KitVisitContext` is removed. Use `TemplateContext`, or `FinalizeContext` for the second argument of `finalize`.
+  - `setup` can return `files` alone. Before, it also needed `options`, `templates`, or `finalize`.
+  - `finalize` gets the full template context, with `resolver`, `options`, `from`, `file`, and `printer`. Its `options` are the plugin's options before the `override` rules.
+  - `PrinterContext` is the `TemplateContext` without `printer`, so a printer factory can also read `file`.
+  - A plugin definition takes `renderer`, which turns what a template returned into files. `defineExtension` from `kubb/kit` sets the JSX renderer. A plugin defined with `@kubb/core` alone returns `FileNode`s from its templates.
+  - `Kubb.ProvideRegistry` is declared by `@kubb/core`. Augment it as before.
+  - The `kubb:sharedSchemas` key of `Kubb.MemoRegistry` is removed. Kubb no longer keeps the shared schemas in `ctx.memo`.
+- A plugin adds files in one way: it returns them. A template returns them from `render`, and a plugin returns them from `finalize`. ([#5202](https://github.com/kubb-labs/kubb/pull/5202), [`a33985b`](https://github.com/kubb-labs/kubb/commit/a33985b353c25918c5c4f229291455fcf9af81ed))
+  
+  - Remove `ctx.addFile()`, `ctx.upsertFile()`, and `ctx.dispatch()` from the plugin, printer, and template contexts. `ctx.getFile()` stays.
+  - Remove the `processOutput` option of `kubb.generate()` and `Kubb.generate()`. Kubb always runs its own output passes.
+  
+  ```diff [template.ts]
+    render(node, ctx) {
+  -   await ctx.upsertFile(createFile(node))
+  +   return createFile(node)
+    }
+  ```
+- Listen to a generation with `kubb.on` or `run.on`. They replace `Hookable` and the `hooks` option. ([#5201](https://github.com/kubb-labs/kubb/pull/5201), [`bde6791`](https://github.com/kubb-labs/kubb/commit/bde6791725d6a074b398aec5abe3bc77c956fec2))
+  
+  - Add `run.on(type, listener)` for `kubb:plugins:start`, `kubb:plugins:done`, and `kubb:file:processed`. The generation waits for each listener.
+  - Add `kubb.on(type, listener)`, which listens to the run of a `createKubb` instance. That run is `options.run`, or one the instance makes.
+  - Remove `Hookable`, `KubbHooks`, `Kubb.KubbHooksRegistry`, `kubb.hooks`, and the `hooks` option of `createKubb`, `Kubb.generate`, `createBuild`, `connectRunner`, `serveRunner`, and `generateModule` of `unplugin-kubb`.
+  - Remove the types `KubbPluginsStartContext`, `KubbPluginsDoneContext`, and `KubbFileProcessedContext`. Use `RunListenerPayloads`, such as `RunListenerPayloads['kubb:plugins:done']`.
+  - Add `onRun` to `connectRunner` and `serveRunner`, called with each run before it starts.
+  
+  ```diff [generate.ts]
+  - const hooks = new Hookable<KubbHooks>()
+  - hooks.hook('kubb:plugins:done', onDone)
+  - createKubb(config, { hooks, run })
+  + run.on('kubb:plugins:done', onDone)
+  + createKubb(config, { run })
+  ```
+- Tighten `kubb-extension.json`: ([#5195](https://github.com/kubb-labs/kubb/pull/5195), [`795ed45`](https://github.com/kubb-labs/kubb/commit/795ed456e853360348a9066217e32a6e5e2ac3c9))
+  
+  - Check that `compatibility.kubb` and `compatibility.node` are semver ranges. A value such as `latest` now makes the manifest invalid. Before, `kubb add` refused the extension on every Kubb version.
+  - Remove `media`, which nothing showed, from the manifest and from an extension's `meta`. Kubb ignores it in an existing manifest.
+
+#### Features
+
+- Cut the install size of `kubb` from about 10 MB to about 6.4 MB. ([#5241](https://github.com/kubb-labs/kubb/pull/5241), [`f841bae`](https://github.com/kubb-labs/kubb/commit/f841bae0c669f235e97564fe232b92b66dfd6ae9))
+  
+  - **Parser.** `@kubb/core` bundles the `yuku` parser once, without its WebAssembly build, and exports it as `@kubb/core/parser`. The native binary is an optional dependency of `@kubb/core`. On a platform without one, which is anything but macOS, Linux, or Windows on x64 or arm64, install `@yuku-toolchain/wasm`.
+  - **Bundler plugin.** `unplugin-kubb` bundles `unplugin`, so it installs 10 packages in place of 17.
+  - **Source maps.** The source maps no longer map the code of bundled libraries. A stack trace still resolves Kubb's own code to its file and line. A frame inside a bundled library keeps its function name and shows its position in the built file.
+
+#### Bug Fixes
+
+- Accept `undefined` for optional options when your project turns on TypeScript's `exactOptionalPropertyTypes`. ([#5219](https://github.com/kubb-labs/kubb/pull/5219), [`6335909`](https://github.com/kubb-labs/kubb/commit/6335909d9a0b2a19e51c9b0ccda17f9ee8f133e5))
+  
+  Before, a config such as `{ output: { path: './src/gen', clean: undefined } }` failed to typecheck with that flag. The same goes for plugin and adapter options, `defineExtension`, `ctx.file()`, JSX props such as `<Origin pointer>`, and the AST nodes a plugin builds. Projects without the flag see no difference.
+- Name casing is about three times faster. `camelCase` and `pascalCase` now read ASCII text in one pass, and the names they return are the same. Generation of the GitHub REST API spec takes about 0.2 s less. ([#5235](https://github.com/kubb-labs/kubb/pull/5235), [`38336fc`](https://github.com/kubb-labs/kubb/commit/38336fcddba22bea4f7ffd514c6ac8031f08a9f7))
+- Inlining shared types and values into the files that import them is about 13% faster. The caches it reads on every name are now keyed by the text itself, not by a longer key built from it, so a long fragment is no longer copied and hashed on each lookup. The files it writes are the same. ([#5244](https://github.com/kubb-labs/kubb/pull/5244), [`fa3fcc5`](https://github.com/kubb-labs/kubb/commit/fa3fcc507ded06291978ae29842ffdd4b79dc739))
+- `@kubb/core` no longer depends on `jiti`. Only `@kubb/cli`, `@kubb/studio`, and `unplugin-kubb`, which load a `kubb.config.ts`, install it. This takes about 1.7 MB off an install of `@kubb/core`, `@kubb/adapter-oas`, `@kubb/kit`, `@kubb/schema-json`, or `@kubb/build` without `kubb`. ([#5256](https://github.com/kubb-labs/kubb/pull/5256), [`666e5a0`](https://github.com/kubb-labs/kubb/commit/666e5a01111a5962704b1032b642a7d20b2a2696))
+- Add `placeholder` and `multiline` to the option entries of `kubb-extension.json`. ([#5198](https://github.com/kubb-labs/kubb/pull/5198), [`b6c8c2b`](https://github.com/kubb-labs/kubb/commit/b6c8c2bdaa51d334139a8231cea71f508a37fa9b))
+  
+  - `placeholder` is an example that Kubb Studio shows in an empty `text`, `number`, or `list` field.
+  - `multiline` gives a `text` option a field for several lines, such as a file banner.
+  
+  ```diff
+  -  { "key": "banner", "path": ["output", "banner"], "label": "Banner", "type": "text" }
+  +  { "key": "banner", "path": ["output", "banner"], "label": "Banner", "type": "text", "placeholder": "/* eslint-disable */", "multiline": true }
+  ```
+- The template context is typed with the normalized plugin, which is what the build passes at runtime. ([#5240](https://github.com/kubb-labs/kubb/pull/5240), [`acbba14`](https://github.com/kubb-labs/kubb/commit/acbba1445409c8c8bf7f4450f1f7e501a3d37baf))
+  
+  - `ctx.plugin` is a `NormalizedPlugin`, so it includes `dependencies` and the normalized `options`.
+  - `ctx.options` includes `output`, `include`, `exclude`, and `override`.
+  - `ctx.getPlugin` and `ctx.requirePlugin` return a `NormalizedPlugin`.
+  
+  Code that reads these members works as before. A `TemplateContext` built by hand, such as a test fixture, must pass the normalized shape.
+- Add `Diagnostics.errors`, which returns the problems that fail a generation. The `kubb` command now starts through the `@kubb/cli` launcher, so both packages share one Node.js version check and print errors the same way. ([#5200](https://github.com/kubb-labs/kubb/pull/5200), [`bcbf1e4`](https://github.com/kubb-labs/kubb/commit/bcbf1e4dbf4d8ea5938e45594d976f8d0327ddc2))
+- Ship the code that the CLI, Kubb Studio, and the bundler plugin share once, inside `@kubb/core`, where each package used to bundle its own copy. `@kubb/core` gets two internal entries for it, `@kubb/core/internal` and `@kubb/core/internal/terminal`. They are not a public API and can change in any release. ([#5247](https://github.com/kubb-labs/kubb/pull/5247), [`97435df`](https://github.com/kubb-labs/kubb/commit/97435df3d211ddc048933336caffc8edd925e525))
+- Installing `kubb` now takes about 13 MB on disk in place of 27 MB. ([#5230](https://github.com/kubb-labs/kubb/pull/5230), [`fdf0486`](https://github.com/kubb-labs/kubb/commit/fdf04867f4bb969fbbb94abef5268aaf8b2aab2f))
+  
+  - The packages ship minified JavaScript with source maps that hold no source text. Function and class names are kept, so a stack trace still names its frames. Run Node with `--enable-source-maps` to get the original file and line.
+  - Pure JavaScript dependencies, such as `js-yaml`, `gunshi`, `@clack/prompts`, and `@readme/openapi-parser`, are bundled into each package and no longer installed next to it.
+  - `kubb generate --watch` uses Node's `fs.watch` in place of `chokidar`.
+  - `@kubb/studio` and `@kubb/build` call `fetch` directly, and `ofetch` is removed.
+  - `pretty-ms` is removed. Durations print as before.
+- `Diagnostics` and `Url` are plain objects, no longer classes with only static members. Calls such as `Diagnostics.report()`, `new Diagnostics.Error()`, and `Url.toPath()` work as before. ([#5234](https://github.com/kubb-labs/kubb/pull/5234), [`0fc4963`](https://github.com/kubb-labs/kubb/commit/0fc496391ca6fe3dad06b858ebae78e536a1d0aa))
+  
+  - `ResolvedPluginOptions` is a `type`, no longer an `interface`, so it can no longer be extended by declaration merging.
+  - `getPlugin`, `requirePlugin`, `getResolver`, and `from` on the template and setup contexts are typed as function properties. Taking them off the context, as in `render(node, { getResolver })`, passes the `unbound-method` lint rule.
+
+### @kubb/kit
+
+#### Breaking Changes
+
+- Remove four helpers from `kubb/kit`: `assertPluginOption`, `assertValidConfig`, `assertTree`, and `snapshotTree`. No official plugin uses them. ([#5224](https://github.com/kubb-labs/kubb/pull/5224), [`1c1e11c`](https://github.com/kubb-labs/kubb/commit/1c1e11c989e9e05eaab4ede838613fcea29e83b7))
+  
+  - To refuse an option value in a plugin, throw a `Diagnostics.Error` with the code `KUBB_INVALID_PLUGIN_OPTIONS`.
+  - `Diagnostics.code.invalidTree` is removed too, because only `assertTree` reported `KUBB_INVALID_TREE`.
+- Remove `provides` and `requires` from `kubb-extension.json`, and the `ExtensionManifestCapability` type. ([#5195](https://github.com/kubb-labs/kubb/pull/5195), [`795ed45`](https://github.com/kubb-labs/kubb/commit/795ed456e853360348a9066217e32a6e5e2ac3c9))
+  
+  - Kubb ignores both fields in an existing manifest. Use `dependencies` for a plugin that must be in the config.
+  - `kubb init` and `kubb add` no longer check for a plugin that provides `types`. Without one, `kubb generate` fails. The official client, query, and MCP plugins name the plugins to add, and a custom plugin that calls `ctx.from('types')` reports that `types` is missing.
+  - `provides` in the parts a plugin returns from `setup` still works.
+- Use `undefined` for a value that is not there, and keep `null` for a value that is `null` on purpose. ([#5238](https://github.com/kubb-labs/kubb/pull/5238), [`ea10061`](https://github.com/kubb-labs/kubb/commit/ea1006110e929b1a8b1be3a24853da66f9cbfea3))
+  
+  These return or hold `undefined` where they had `null`:
+  
+  - `@kubb/core`: `ResolvedPluginOptions.group`, `resolver.default.banner()` and `footer()`, `resolver.default.options()` and `ctx.from().options()`, `FinalizeContext.adapter`, `GenerateResult.input` and `document`, `RefName.import`. An adapter can leave `document` out of its `parse` result. A successful `CommandResult` has no `error` key.
+  - `@kubb/ast`: `ast.schema.narrow()`, `ast.ref.getName()`, `SchemaNode.name`, `InputMeta.baseURL`, and the File and Code node fields such as `banner`, `footer`, `export` and `root`. `ContentNode.keysToOmit` is left out when there is nothing to omit.
+  - `@kubb/kit`: `childName()`, and the `parentName` and `prefix` options no longer take `null`.
+  - `@kubb/schema-json`: `Refs.resolve()`, `resolveNode()`, `resolveMergedNode()` and `deref()`.
+  - `@kubb/renderer-jsx`: the `File`, `Code`, `Const`, `Function` and `Type` props no longer take `null`. `kubb-file` has no `id` prop.
+  - `@kubb/studio`: the `@kubb/studio/protocol` types use `x?: T`, and the runner leaves a key out where it sent `undefined`. `GenerateInput.config` is optional.
+  
+  ```diff
+  - if (resolver.default.options(node, { options }) === null) return
+  + if (resolver.default.options(node, { options }) === undefined) return
+  ```
+  
+  Fixes:
+  
+  - A `default: null` on a schema that is not nullable is no longer replaced by the default of its `$ref` target or `allOf` member.
+  - A request or response body with `schema: false` is typed `never`.
+  - `integerType: undefined` keeps the `'bigint'` default, and a plugin option set to `undefined` keeps its default.
+  - The `at:` line of a diagnostic at the root of the spec is printed again in the agent layout.
+  - Two union members that differ only by an unset name are deduped.
+  - `kubb studio build` accepts a reply where Kubb Studio sends `null` for an optional field.
+  - The runner no longer lets an `undefined` option value from Kubb Studio overwrite the option on disk.
+  - `<Schema>` renders its children when the printer returns an empty string.
+  - `kubb init` no longer fails on a `package.json` without a `scripts` object.
+- The plugin contract lives in `@kubb/core`. `defineExtension` from `@kubb/core` and from `kubb/kit` take the same `setup`, and core runs the templates. ([#5205](https://github.com/kubb-labs/kubb/pull/5205), [`608fc32`](https://github.com/kubb-labs/kubb/commit/608fc32f2c03e58e01962f4b3e1c50dacd839bf0))
+  
+  - `@kubb/core` exports what `@kubb/kit` defined before: `Resolver`, `createResolver`, `defineResolver`, `toFilePath`, `PluginParts`, `Template`, `TemplateContext`, `TemplateKind`, `PrinterContext`, `PrinterFactory`, `ProvideName`, `FileOptions`, `FileTarget`, `From`, `FromResolver`, `RefName`, `ResolveOptionsContext`, and the resolver types. `kubb/kit` still exports them, so imports from `kubb/kit` keep working.
+  - `@kubb/core` also exports `TemplateNode`, `TemplateOf`, `TemplateResult`, `TemplateRenderer`, `ResolverOf`, `ResolverFor`, and `FinalizeContext`.
+  - `PluginType` from `@kubb/core` takes the resolver and the printer as its fourth and fifth type argument, like the one from `kubb/kit`.
+  - `setup` of a plugin defined with `@kubb/core` returns `PluginParts`: `options`, `resolver`, `macros`, `printer`, `templates`, `provides`, `files`, and `finalize`. The `visitor` part is removed. Use `templates`.
+  - `PluginSetupResult`, `PluginVisitor`, `PluginVisitNode`, and `PluginVisitContext` are removed from `@kubb/core`. Use `PluginParts`, `Template`, `TemplateNode['Schema'] | TemplateNode['Operation']`, and `TemplateContext`.
+  - `KitSetupContext` is removed. Use `KubbPluginSetupContext`.
+  - `KitVisitContext` is removed. Use `TemplateContext`, or `FinalizeContext` for the second argument of `finalize`.
+  - `setup` can return `files` alone. Before, it also needed `options`, `templates`, or `finalize`.
+  - `finalize` gets the full template context, with `resolver`, `options`, `from`, `file`, and `printer`. Its `options` are the plugin's options before the `override` rules.
+  - `PrinterContext` is the `TemplateContext` without `printer`, so a printer factory can also read `file`.
+  - A plugin definition takes `renderer`, which turns what a template returned into files. `defineExtension` from `kubb/kit` sets the JSX renderer. A plugin defined with `@kubb/core` alone returns `FileNode`s from its templates.
+  - `Kubb.ProvideRegistry` is declared by `@kubb/core`. Augment it as before.
+  - The `kubb:sharedSchemas` key of `Kubb.MemoRegistry` is removed. Kubb no longer keeps the shared schemas in `ctx.memo`.
+- A plugin adds files in one way: it returns them. A template returns them from `render`, and a plugin returns them from `finalize`. ([#5202](https://github.com/kubb-labs/kubb/pull/5202), [`a33985b`](https://github.com/kubb-labs/kubb/commit/a33985b353c25918c5c4f229291455fcf9af81ed))
+  
+  - Remove `ctx.addFile()`, `ctx.upsertFile()`, and `ctx.dispatch()` from the plugin, printer, and template contexts. `ctx.getFile()` stays.
+  - Remove the `processOutput` option of `kubb.generate()` and `Kubb.generate()`. Kubb always runs its own output passes.
+  
+  ```diff [template.ts]
+    render(node, ctx) {
+  -   await ctx.upsertFile(createFile(node))
+  +   return createFile(node)
+    }
+  ```
+- Listen to a generation with `kubb.on` or `run.on`. They replace `Hookable` and the `hooks` option. ([#5201](https://github.com/kubb-labs/kubb/pull/5201), [`bde6791`](https://github.com/kubb-labs/kubb/commit/bde6791725d6a074b398aec5abe3bc77c956fec2))
+  
+  - Add `run.on(type, listener)` for `kubb:plugins:start`, `kubb:plugins:done`, and `kubb:file:processed`. The generation waits for each listener.
+  - Add `kubb.on(type, listener)`, which listens to the run of a `createKubb` instance. That run is `options.run`, or one the instance makes.
+  - Remove `Hookable`, `KubbHooks`, `Kubb.KubbHooksRegistry`, `kubb.hooks`, and the `hooks` option of `createKubb`, `Kubb.generate`, `createBuild`, `connectRunner`, `serveRunner`, and `generateModule` of `unplugin-kubb`.
+  - Remove the types `KubbPluginsStartContext`, `KubbPluginsDoneContext`, and `KubbFileProcessedContext`. Use `RunListenerPayloads`, such as `RunListenerPayloads['kubb:plugins:done']`.
+  - Add `onRun` to `connectRunner` and `serveRunner`, called with each run before it starts.
+  
+  ```diff [generate.ts]
+  - const hooks = new Hookable<KubbHooks>()
+  - hooks.hook('kubb:plugins:done', onDone)
+  - createKubb(config, { hooks, run })
+  + run.on('kubb:plugins:done', onDone)
+  + createKubb(config, { run })
+  ```
+- Remove `memo.create` from `kubb/kit`. `memo(store, key, compute)` is unchanged, and the store is now a plain `Map`, a `WeakMap`, or the new `BoundedMap`: ([#5258](https://github.com/kubb-labs/kubb/pull/5258), [`e2c9f41`](https://github.com/kubb-labs/kubb/commit/e2c9f4142649e4f6320253ea29c4ef01f8b52862))
+  
+  | Before                         | After                  |
+  | ------------------------------ | ---------------------- |
+  | `memo.create()`                | `new Map()`            |
+  | `memo.create({ weak: true })`  | `new WeakMap()`        |
+  | `memo.create({ max: 1000 })`   | `new BoundedMap(1000)` |
+
+#### Features
+
+- Add `renderTemplate` in `kubb/kit/testing`, which renders one template in a test without a spec file. It works in any test runner. ([#5227](https://github.com/kubb-labs/kubb/pull/5227), [`8f8c4f4`](https://github.com/kubb-labs/kubb/commit/8f8c4f438ef3c74eb36e0277501ed88c3ccea5d4))
+  
+  ```ts
+  const { files } = await renderTemplate(schemaTemplate, { schemas: [pet], resolver })
+  ```
+
+#### Bug Fixes
+
+- Accept `undefined` for optional options when your project turns on TypeScript's `exactOptionalPropertyTypes`. ([#5219](https://github.com/kubb-labs/kubb/pull/5219), [`6335909`](https://github.com/kubb-labs/kubb/commit/6335909d9a0b2a19e51c9b0ccda17f9ee8f133e5))
+  
+  Before, a config such as `{ output: { path: './src/gen', clean: undefined } }` failed to typecheck with that flag. The same goes for plugin and adapter options, `defineExtension`, `ctx.file()`, JSX props such as `<Origin pointer>`, and the AST nodes a plugin builds. Projects without the flag see no difference.
+- Name casing is about three times faster. `camelCase` and `pascalCase` now read ASCII text in one pass, and the names they return are the same. Generation of the GitHub REST API spec takes about 0.2 s less. ([#5235](https://github.com/kubb-labs/kubb/pull/5235), [`38336fc`](https://github.com/kubb-labs/kubb/commit/38336fcddba22bea4f7ffd514c6ac8031f08a9f7))
+- Installing `kubb` now takes about 13 MB on disk in place of 27 MB. ([#5230](https://github.com/kubb-labs/kubb/pull/5230), [`fdf0486`](https://github.com/kubb-labs/kubb/commit/fdf04867f4bb969fbbb94abef5268aaf8b2aab2f))
+  
+  - The packages ship minified JavaScript with source maps that hold no source text. Function and class names are kept, so a stack trace still names its frames. Run Node with `--enable-source-maps` to get the original file and line.
+  - Pure JavaScript dependencies, such as `js-yaml`, `gunshi`, `@clack/prompts`, and `@readme/openapi-parser`, are bundled into each package and no longer installed next to it.
+  - `kubb generate --watch` uses Node's `fs.watch` in place of `chokidar`.
+  - `@kubb/studio` and `@kubb/build` call `fetch` directly, and `ofetch` is removed.
+  - `pretty-ms` is removed. Durations print as before.
+- `Diagnostics` and `Url` are plain objects, no longer classes with only static members. Calls such as `Diagnostics.report()`, `new Diagnostics.Error()`, and `Url.toPath()` work as before. ([#5234](https://github.com/kubb-labs/kubb/pull/5234), [`0fc4963`](https://github.com/kubb-labs/kubb/commit/0fc496391ca6fe3dad06b858ebae78e536a1d0aa))
+  
+  - `ResolvedPluginOptions` is a `type`, no longer an `interface`, so it can no longer be extended by declaration merging.
+  - `getPlugin`, `requirePlugin`, `getResolver`, and `from` on the template and setup contexts are typed as function properties. Taking them off the context, as in `render(node, { getResolver })`, passes the `unbound-method` lint rule.
+- Diagnostics for a JSON spec are placed about four times faster. Kubb parsed a JSON spec a second time with the YAML parser to find the line and column of each diagnostic. It now reads the JSON text directly, which takes about 0.2 s less on the GitHub REST API spec. YAML specs are located as before. ([#5237](https://github.com/kubb-labs/kubb/pull/5237), [`6b16853`](https://github.com/kubb-labs/kubb/commit/6b168534534dfe48b8fbc915605178139bb0bdb0))
+- Update `js-yaml` to 5.6.2. A double-quoted YAML string keeps the empty lines after an escaped line break. ([#5196](https://github.com/kubb-labs/kubb/pull/5196), [`6a076bb`](https://github.com/kubb-labs/kubb/commit/6a076bb2740445990dbf603dda999e304c4c439c))
+
+### @kubb/renderer-jsx
+
+#### Breaking Changes
+
+- Use `undefined` for a value that is not there, and keep `null` for a value that is `null` on purpose. ([#5238](https://github.com/kubb-labs/kubb/pull/5238), [`ea10061`](https://github.com/kubb-labs/kubb/commit/ea1006110e929b1a8b1be3a24853da66f9cbfea3))
+  
+  These return or hold `undefined` where they had `null`:
+  
+  - `@kubb/core`: `ResolvedPluginOptions.group`, `resolver.default.banner()` and `footer()`, `resolver.default.options()` and `ctx.from().options()`, `FinalizeContext.adapter`, `GenerateResult.input` and `document`, `RefName.import`. An adapter can leave `document` out of its `parse` result. A successful `CommandResult` has no `error` key.
+  - `@kubb/ast`: `ast.schema.narrow()`, `ast.ref.getName()`, `SchemaNode.name`, `InputMeta.baseURL`, and the File and Code node fields such as `banner`, `footer`, `export` and `root`. `ContentNode.keysToOmit` is left out when there is nothing to omit.
+  - `@kubb/kit`: `childName()`, and the `parentName` and `prefix` options no longer take `null`.
+  - `@kubb/schema-json`: `Refs.resolve()`, `resolveNode()`, `resolveMergedNode()` and `deref()`.
+  - `@kubb/renderer-jsx`: the `File`, `Code`, `Const`, `Function` and `Type` props no longer take `null`. `kubb-file` has no `id` prop.
+  - `@kubb/studio`: the `@kubb/studio/protocol` types use `x?: T`, and the runner leaves a key out where it sent `undefined`. `GenerateInput.config` is optional.
+  
+  ```diff
+  - if (resolver.default.options(node, { options }) === null) return
+  + if (resolver.default.options(node, { options }) === undefined) return
+  ```
+  
+  Fixes:
+  
+  - A `default: null` on a schema that is not nullable is no longer replaced by the default of its `$ref` target or `allOf` member.
+  - A request or response body with `schema: false` is typed `never`.
+  - `integerType: undefined` keeps the `'bigint'` default, and a plugin option set to `undefined` keeps its default.
+  - The `at:` line of a diagnostic at the root of the spec is printed again in the agent layout.
+  - Two union members that differ only by an unset name are deduped.
+  - `kubb studio build` accepts a reply where Kubb Studio sends `null` for an optional field.
+  - The runner no longer lets an `undefined` option value from Kubb Studio overwrite the option on disk.
+  - `<Schema>` renders its children when the printer returns an empty string.
+  - `kubb init` no longer fails on a `package.json` without a `scripts` object.
+
+#### Bug Fixes
+
+- Accept `undefined` for optional options when your project turns on TypeScript's `exactOptionalPropertyTypes`. ([#5219](https://github.com/kubb-labs/kubb/pull/5219), [`6335909`](https://github.com/kubb-labs/kubb/commit/6335909d9a0b2a19e51c9b0ccda17f9ee8f133e5))
+  
+  Before, a config such as `{ output: { path: './src/gen', clean: undefined } }` failed to typecheck with that flag. The same goes for plugin and adapter options, `defineExtension`, `ctx.file()`, JSX props such as `<Origin pointer>`, and the AST nodes a plugin builds. Projects without the flag see no difference.
+- Install `@kubb/ast` as a dependency of `@kubb/renderer-jsx` instead of a peer dependency. ([#5193](https://github.com/kubb-labs/kubb/pull/5193), [`9fc66e1`](https://github.com/kubb-labs/kubb/commit/9fc66e1268779c7f80284cb56488eaeecf53c9a2))
+  
+  An npm upgrade from v5 kept the old `@kubb/renderer-jsx` in place, and `kubb generate` failed with `Cannot find module '@kubb/renderer-jsx'`. Yarn Plug'n'Play projects no longer need to add `@kubb/ast` themselves.
+
+### @kubb/sandbox
+
+#### Bug Fixes
+
+- Accept `undefined` for optional options when your project turns on TypeScript's `exactOptionalPropertyTypes`. ([#5219](https://github.com/kubb-labs/kubb/pull/5219), [`6335909`](https://github.com/kubb-labs/kubb/commit/6335909d9a0b2a19e51c9b0ccda17f9ee8f133e5))
+  
+  Before, a config such as `{ output: { path: './src/gen', clean: undefined } }` failed to typecheck with that flag. The same goes for plugin and adapter options, `defineExtension`, `ctx.file()`, JSX props such as `<Origin pointer>`, and the AST nodes a plugin builds. Projects without the flag see no difference.
+
+### @kubb/schema-json
+
+#### Breaking Changes
+
+- Use `undefined` for a value that is not there, and keep `null` for a value that is `null` on purpose. ([#5238](https://github.com/kubb-labs/kubb/pull/5238), [`ea10061`](https://github.com/kubb-labs/kubb/commit/ea1006110e929b1a8b1be3a24853da66f9cbfea3))
+  
+  These return or hold `undefined` where they had `null`:
+  
+  - `@kubb/core`: `ResolvedPluginOptions.group`, `resolver.default.banner()` and `footer()`, `resolver.default.options()` and `ctx.from().options()`, `FinalizeContext.adapter`, `GenerateResult.input` and `document`, `RefName.import`. An adapter can leave `document` out of its `parse` result. A successful `CommandResult` has no `error` key.
+  - `@kubb/ast`: `ast.schema.narrow()`, `ast.ref.getName()`, `SchemaNode.name`, `InputMeta.baseURL`, and the File and Code node fields such as `banner`, `footer`, `export` and `root`. `ContentNode.keysToOmit` is left out when there is nothing to omit.
+  - `@kubb/kit`: `childName()`, and the `parentName` and `prefix` options no longer take `null`.
+  - `@kubb/schema-json`: `Refs.resolve()`, `resolveNode()`, `resolveMergedNode()` and `deref()`.
+  - `@kubb/renderer-jsx`: the `File`, `Code`, `Const`, `Function` and `Type` props no longer take `null`. `kubb-file` has no `id` prop.
+  - `@kubb/studio`: the `@kubb/studio/protocol` types use `x?: T`, and the runner leaves a key out where it sent `undefined`. `GenerateInput.config` is optional.
+  
+  ```diff
+  - if (resolver.default.options(node, { options }) === null) return
+  + if (resolver.default.options(node, { options }) === undefined) return
+  ```
+  
+  Fixes:
+  
+  - A `default: null` on a schema that is not nullable is no longer replaced by the default of its `$ref` target or `allOf` member.
+  - A request or response body with `schema: false` is typed `never`.
+  - `integerType: undefined` keeps the `'bigint'` default, and a plugin option set to `undefined` keeps its default.
+  - The `at:` line of a diagnostic at the root of the spec is printed again in the agent layout.
+  - Two union members that differ only by an unset name are deduped.
+  - `kubb studio build` accepts a reply where Kubb Studio sends `null` for an optional field.
+  - The runner no longer lets an `undefined` option value from Kubb Studio overwrite the option on disk.
+  - `<Schema>` renders its children when the printer returns an empty string.
+  - `kubb init` no longer fails on a `package.json` without a `scripts` object.
+
+#### Bug Fixes
+
+- Accept `undefined` for optional options when your project turns on TypeScript's `exactOptionalPropertyTypes`. ([#5219](https://github.com/kubb-labs/kubb/pull/5219), [`6335909`](https://github.com/kubb-labs/kubb/commit/6335909d9a0b2a19e51c9b0ccda17f9ee8f133e5))
+  
+  Before, a config such as `{ output: { path: './src/gen', clean: undefined } }` failed to typecheck with that flag. The same goes for plugin and adapter options, `defineExtension`, `ctx.file()`, JSX props such as `<Origin pointer>`, and the AST nodes a plugin builds. Projects without the flag see no difference.
+- Export `isSchema` and `readMembers`. `isSchema` tells a schema or `$ref` object from a JSON Schema boolean. `readMembers` lists the object members of an `allOf`, `oneOf` or `anyOf`. ([#5240](https://github.com/kubb-labs/kubb/pull/5240), [`acbba14`](https://github.com/kubb-labs/kubb/commit/acbba1445409c8c8bf7f4450f1f7e501a3d37baf))
+
+### @kubb/studio
+
+#### Breaking Changes
+
+- Use `undefined` for a value that is not there, and keep `null` for a value that is `null` on purpose. ([#5238](https://github.com/kubb-labs/kubb/pull/5238), [`ea10061`](https://github.com/kubb-labs/kubb/commit/ea1006110e929b1a8b1be3a24853da66f9cbfea3))
+  
+  These return or hold `undefined` where they had `null`:
+  
+  - `@kubb/core`: `ResolvedPluginOptions.group`, `resolver.default.banner()` and `footer()`, `resolver.default.options()` and `ctx.from().options()`, `FinalizeContext.adapter`, `GenerateResult.input` and `document`, `RefName.import`. An adapter can leave `document` out of its `parse` result. A successful `CommandResult` has no `error` key.
+  - `@kubb/ast`: `ast.schema.narrow()`, `ast.ref.getName()`, `SchemaNode.name`, `InputMeta.baseURL`, and the File and Code node fields such as `banner`, `footer`, `export` and `root`. `ContentNode.keysToOmit` is left out when there is nothing to omit.
+  - `@kubb/kit`: `childName()`, and the `parentName` and `prefix` options no longer take `null`.
+  - `@kubb/schema-json`: `Refs.resolve()`, `resolveNode()`, `resolveMergedNode()` and `deref()`.
+  - `@kubb/renderer-jsx`: the `File`, `Code`, `Const`, `Function` and `Type` props no longer take `null`. `kubb-file` has no `id` prop.
+  - `@kubb/studio`: the `@kubb/studio/protocol` types use `x?: T`, and the runner leaves a key out where it sent `undefined`. `GenerateInput.config` is optional.
+  
+  ```diff
+  - if (resolver.default.options(node, { options }) === null) return
+  + if (resolver.default.options(node, { options }) === undefined) return
+  ```
+  
+  Fixes:
+  
+  - A `default: null` on a schema that is not nullable is no longer replaced by the default of its `$ref` target or `allOf` member.
+  - A request or response body with `schema: false` is typed `never`.
+  - `integerType: undefined` keeps the `'bigint'` default, and a plugin option set to `undefined` keeps its default.
+  - The `at:` line of a diagnostic at the root of the spec is printed again in the agent layout.
+  - Two union members that differ only by an unset name are deduped.
+  - `kubb studio build` accepts a reply where Kubb Studio sends `null` for an optional field.
+  - The runner no longer lets an `undefined` option value from Kubb Studio overwrite the option on disk.
+  - `<Schema>` renders its children when the printer returns an empty string.
+  - `kubb init` no longer fails on a `package.json` without a `scripts` object.
+- Listen to a generation with `kubb.on` or `run.on`. They replace `Hookable` and the `hooks` option. ([#5201](https://github.com/kubb-labs/kubb/pull/5201), [`bde6791`](https://github.com/kubb-labs/kubb/commit/bde6791725d6a074b398aec5abe3bc77c956fec2))
+  
+  - Add `run.on(type, listener)` for `kubb:plugins:start`, `kubb:plugins:done`, and `kubb:file:processed`. The generation waits for each listener.
+  - Add `kubb.on(type, listener)`, which listens to the run of a `createKubb` instance. That run is `options.run`, or one the instance makes.
+  - Remove `Hookable`, `KubbHooks`, `Kubb.KubbHooksRegistry`, `kubb.hooks`, and the `hooks` option of `createKubb`, `Kubb.generate`, `createBuild`, `connectRunner`, `serveRunner`, and `generateModule` of `unplugin-kubb`.
+  - Remove the types `KubbPluginsStartContext`, `KubbPluginsDoneContext`, and `KubbFileProcessedContext`. Use `RunListenerPayloads`, such as `RunListenerPayloads['kubb:plugins:done']`.
+  - Add `onRun` to `connectRunner` and `serveRunner`, called with each run before it starts.
+  
+  ```diff [generate.ts]
+  - const hooks = new Hookable<KubbHooks>()
+  - hooks.hook('kubb:plugins:done', onDone)
+  - createKubb(config, { hooks, run })
+  + run.on('kubb:plugins:done', onDone)
+  + createKubb(config, { run })
+  ```
+
+#### Features
+
+- A runner key now holds an ML-DSA-65 key next to its Ed25519 key. A runner that pairs sends both public keys, and signs the connect challenge and each token refresh with both, so a signature stays safe if Ed25519 is broken by a quantum computer. `getRunnerPostQuantumPublicKey`, `signRunnerPayloadPostQuantum`, and `verifyRunnerPostQuantumSignature` are new exports. A runner paired before this keeps its Ed25519 key until it pairs again, and a Studio that does not know the new fields ignores them. ([#5251](https://github.com/kubb-labs/kubb/pull/5251), [`f0d32e9`](https://github.com/kubb-labs/kubb/commit/f0d32e9817e6d8ec929213646eb3f1b4825278dc))
+
+#### Bug Fixes
+
+- Accept `undefined` for optional options when your project turns on TypeScript's `exactOptionalPropertyTypes`. ([#5219](https://github.com/kubb-labs/kubb/pull/5219), [`6335909`](https://github.com/kubb-labs/kubb/commit/6335909d9a0b2a19e51c9b0ccda17f9ee8f133e5))
+  
+  Before, a config such as `{ output: { path: './src/gen', clean: undefined } }` failed to typecheck with that flag. The same goes for plugin and adapter options, `defineExtension`, `ctx.file()`, JSX props such as `<Origin pointer>`, and the AST nodes a plugin builds. Projects without the flag see no difference.
+- `@kubb/core` no longer depends on `jiti`. Only `@kubb/cli`, `@kubb/studio`, and `unplugin-kubb`, which load a `kubb.config.ts`, install it. This takes about 1.7 MB off an install of `@kubb/core`, `@kubb/adapter-oas`, `@kubb/kit`, `@kubb/schema-json`, or `@kubb/build` without `kubb`. ([#5256](https://github.com/kubb-labs/kubb/pull/5256), [`666e5a0`](https://github.com/kubb-labs/kubb/commit/666e5a01111a5962704b1032b642a7d20b2a2696))
+- Ship the code that the CLI, Kubb Studio, and the bundler plugin share once, inside `@kubb/core`, where each package used to bundle its own copy. `@kubb/core` gets two internal entries for it, `@kubb/core/internal` and `@kubb/core/internal/terminal`. They are not a public API and can change in any release. ([#5247](https://github.com/kubb-labs/kubb/pull/5247), [`97435df`](https://github.com/kubb-labs/kubb/commit/97435df3d211ddc048933336caffc8edd925e525))
+- Installing `kubb` now takes about 13 MB on disk in place of 27 MB. ([#5230](https://github.com/kubb-labs/kubb/pull/5230), [`fdf0486`](https://github.com/kubb-labs/kubb/commit/fdf04867f4bb969fbbb94abef5268aaf8b2aab2f))
+  
+  - The packages ship minified JavaScript with source maps that hold no source text. Function and class names are kept, so a stack trace still names its frames. Run Node with `--enable-source-maps` to get the original file and line.
+  - Pure JavaScript dependencies, such as `js-yaml`, `gunshi`, `@clack/prompts`, and `@readme/openapi-parser`, are bundled into each package and no longer installed next to it.
+  - `kubb generate --watch` uses Node's `fs.watch` in place of `chokidar`.
+  - `@kubb/studio` and `@kubb/build` call `fetch` directly, and `ofetch` is removed.
+  - `pretty-ms` is removed. Durations print as before.
+- Cut the install size of `kubb` from about 10 MB to about 6.4 MB. ([#5241](https://github.com/kubb-labs/kubb/pull/5241), [`f841bae`](https://github.com/kubb-labs/kubb/commit/f841bae0c669f235e97564fe232b92b66dfd6ae9))
+  
+  - **Parser.** `@kubb/core` bundles the `yuku` parser once, without its WebAssembly build, and exports it as `@kubb/core/parser`. The native binary is an optional dependency of `@kubb/core`. On a platform without one, which is anything but macOS, Linux, or Windows on x64 or arm64, install `@yuku-toolchain/wasm`.
+  - **Bundler plugin.** `unplugin-kubb` bundles `unplugin`, so it installs 10 packages in place of 17.
+  - **Source maps.** The source maps no longer map the code of bundled libraries. A stack trace still resolves Kubb's own code to its file and line. A frame inside a bundled library keeps its function name and shows its position in the built file.
+- `@napi-rs/keyring` is now an optional peer dependency of `@kubb/studio`, which takes about 2.9 MB off every `kubb` install. To keep the Studio token in the system keychain, install `@napi-rs/keyring` next to `kubb` and pair again. Without it, the token stays in the credential file in `KUBB_HOME`, and `kubb studio` prints a tip after pairing. ([#5252](https://github.com/kubb-labs/kubb/pull/5252), [`63803cb`](https://github.com/kubb-labs/kubb/commit/63803cb84c76407323fdf7d7d5d91a609718eacf))
+- Keep the Kubb Studio token in the system keychain, next to the runner key: macOS Keychain, Windows Credential Manager, or Secret Service on Linux. Without a keychain, such as in Docker or over SSH, the token stays in `credentials.json`, which only its owner can now read on macOS and Linux. A token from an older version moves to the keychain the next time it is renewed. ([#5232](https://github.com/kubb-labs/kubb/pull/5232), [`e69a137`](https://github.com/kubb-labs/kubb/commit/e69a137311f986c8c38b8234a5644efd4f521ba2))
+- The file fingerprints that `kubb studio build` and a Studio runner send are now the full SHA-256 of each file, not 64 bits of its SHA-1. Two different files can no longer be made to share a fingerprint and show as unchanged. The first build after the upgrade lists every file as modified, because Studio compares it with fingerprints from the older version. ([#5250](https://github.com/kubb-labs/kubb/pull/5250), [`4605b3f`](https://github.com/kubb-labs/kubb/commit/4605b3f072086fbd4488042fe122edd409b1019d))
+- Export `loadModule`, the loader the CLI reads `kubb.config.ts` with. The Docker runner loads its config through it, so a config loads the same way under `kubb generate` and in Studio. ([#5249](https://github.com/kubb-labs/kubb/pull/5249), [`df96f3a`](https://github.com/kubb-labs/kubb/commit/df96f3aa8c20056f7e4f9d4667155252d247d0f9))
+- Say what went wrong when `kubb studio push` gets no answer from Studio. ([#5192](https://github.com/kubb-labs/kubb/pull/5192), [`d665b9b`](https://github.com/kubb-labs/kubb/commit/d665b9b549bb42ca5bcec558132ab1a36d28a1df))
+  
+  - It reports `KUBB_INPUT_REQUEST_FAILED` with a fix. Before, it was `KUBB_UNKNOWN`, which asks you to report a crash.
+  - The message says that the push timed out, or names the network error.
+
+### kubb
+
+#### Breaking Changes
+
+- Kubb writes the barrel files itself, as an output step of `@kubb/core`. `@kubb/plugin-barrel` is removed. ([#5203](https://github.com/kubb-labs/kubb/pull/5203), [`7040f0c`](https://github.com/kubb-labs/kubb/commit/7040f0c1bddb96bb6802c1e9a41156766e9816d0))
+  
+  - `output.barrel` on `defineConfig` and on each plugin works as before. No plugin is needed.
+  - `@kubb/plugin-barrel` has no v6 release. Kubb skips a `pluginBarrel()` of Kubb 5 in `plugins`, so one config works on Kubb 5 and Kubb 6. Once you are on Kubb 6, remove it and uninstall the package.
+  - A generation started with `createKubb` from `@kubb/core`, without `defineConfig`, now writes barrels too. Before, it wrote them only with `pluginBarrel()` in `plugins`.
+  - `defineConfig` no longer adds `pluginBarrel()` to `plugins`, and `kubb` and `unplugin-kubb` no longer depend on `@kubb/plugin-barrel`.
+  - `BarrelType`, `BarrelConfig`, and `PluginBarrelConfig` are exported from `@kubb/core`.
+  - `Kubb.ConfigOptionsRegistry` and `Kubb.PluginOptionsRegistry` are removed. `output.barrel` is part of the config and plugin types.
+- The plugin contract lives in `@kubb/core`. `defineExtension` from `@kubb/core` and from `kubb/kit` take the same `setup`, and core runs the templates. ([#5205](https://github.com/kubb-labs/kubb/pull/5205), [`608fc32`](https://github.com/kubb-labs/kubb/commit/608fc32f2c03e58e01962f4b3e1c50dacd839bf0))
+  
+  - `@kubb/core` exports what `@kubb/kit` defined before: `Resolver`, `createResolver`, `defineResolver`, `toFilePath`, `PluginParts`, `Template`, `TemplateContext`, `TemplateKind`, `PrinterContext`, `PrinterFactory`, `ProvideName`, `FileOptions`, `FileTarget`, `From`, `FromResolver`, `RefName`, `ResolveOptionsContext`, and the resolver types. `kubb/kit` still exports them, so imports from `kubb/kit` keep working.
+  - `@kubb/core` also exports `TemplateNode`, `TemplateOf`, `TemplateResult`, `TemplateRenderer`, `ResolverOf`, `ResolverFor`, and `FinalizeContext`.
+  - `PluginType` from `@kubb/core` takes the resolver and the printer as its fourth and fifth type argument, like the one from `kubb/kit`.
+  - `setup` of a plugin defined with `@kubb/core` returns `PluginParts`: `options`, `resolver`, `macros`, `printer`, `templates`, `provides`, `files`, and `finalize`. The `visitor` part is removed. Use `templates`.
+  - `PluginSetupResult`, `PluginVisitor`, `PluginVisitNode`, and `PluginVisitContext` are removed from `@kubb/core`. Use `PluginParts`, `Template`, `TemplateNode['Schema'] | TemplateNode['Operation']`, and `TemplateContext`.
+  - `KitSetupContext` is removed. Use `KubbPluginSetupContext`.
+  - `KitVisitContext` is removed. Use `TemplateContext`, or `FinalizeContext` for the second argument of `finalize`.
+  - `setup` can return `files` alone. Before, it also needed `options`, `templates`, or `finalize`.
+  - `finalize` gets the full template context, with `resolver`, `options`, `from`, `file`, and `printer`. Its `options` are the plugin's options before the `override` rules.
+  - `PrinterContext` is the `TemplateContext` without `printer`, so a printer factory can also read `file`.
+  - A plugin definition takes `renderer`, which turns what a template returned into files. `defineExtension` from `kubb/kit` sets the JSX renderer. A plugin defined with `@kubb/core` alone returns `FileNode`s from its templates.
+  - `Kubb.ProvideRegistry` is declared by `@kubb/core`. Augment it as before.
+  - The `kubb:sharedSchemas` key of `Kubb.MemoRegistry` is removed. Kubb no longer keeps the shared schemas in `ctx.memo`.
+
+#### Features
+
+- `createKubb` takes one config or an array of them, and is the one way to run Kubb from code. ([#5228](https://github.com/kubb-labs/kubb/pull/5228), [`ef1e461`](https://github.com/kubb-labs/kubb/commit/ef1e461f0bf65edc086f5a5d1ae2a848170f571a))
+  
+  - Remove `Kubb.generate` and the `GenerateRun` type. `@kubb/core` exports `Kubb` as a type only, so replace `new Kubb(config)` too.
+  - Read `events` and call `cancel()` on the instance, for one config and for an array.
+  - `createKubb` from `kubb` adds the `defineConfig` defaults. To run plugins without an adapter, import it from `@kubb/core`.
+  
+  ```diff
+  - for await (const { success } of Kubb.generate(configs, { signal, only: 0 })) {}
+  + import { createKubb } from 'kubb'
+  + for await (const { success } of createKubb(configs, { signal }).generate({ only: 0 })) {}
+  ```
+- Cut the install size of `kubb` from about 10 MB to about 6.4 MB. ([#5241](https://github.com/kubb-labs/kubb/pull/5241), [`f841bae`](https://github.com/kubb-labs/kubb/commit/f841bae0c669f235e97564fe232b92b66dfd6ae9))
+  
+  - **Parser.** `@kubb/core` bundles the `yuku` parser once, without its WebAssembly build, and exports it as `@kubb/core/parser`. The native binary is an optional dependency of `@kubb/core`. On a platform without one, which is anything but macOS, Linux, or Windows on x64 or arm64, install `@yuku-toolchain/wasm`.
+  - **Bundler plugin.** `unplugin-kubb` bundles `unplugin`, so it installs 10 packages in place of 17.
+  - **Source maps.** The source maps no longer map the code of bundled libraries. A stack trace still resolves Kubb's own code to its file and line. A frame inside a bundled library keeps its function name and shows its position in the built file.
+- Add `renderTemplate` in `kubb/kit/testing`, which renders one template in a test without a spec file. It works in any test runner. ([#5227](https://github.com/kubb-labs/kubb/pull/5227), [`8f8c4f4`](https://github.com/kubb-labs/kubb/commit/8f8c4f438ef3c74eb36e0277501ed88c3ccea5d4))
+  
+  ```ts
+  const { files } = await renderTemplate(schemaTemplate, { schemas: [pet], resolver })
+  ```
+
+#### Bug Fixes
+
+- Add `Diagnostics.errors`, which returns the problems that fail a generation. The `kubb` command now starts through the `@kubb/cli` launcher, so both packages share one Node.js version check and print errors the same way. ([#5200](https://github.com/kubb-labs/kubb/pull/5200), [`bcbf1e4`](https://github.com/kubb-labs/kubb/commit/bcbf1e4dbf4d8ea5938e45594d976f8d0327ddc2))
+- Ship the code that the CLI, Kubb Studio, and the bundler plugin share once, inside `@kubb/core`, where each package used to bundle its own copy. `@kubb/core` gets two internal entries for it, `@kubb/core/internal` and `@kubb/core/internal/terminal`. They are not a public API and can change in any release. ([#5247](https://github.com/kubb-labs/kubb/pull/5247), [`97435df`](https://github.com/kubb-labs/kubb/commit/97435df3d211ddc048933336caffc8edd925e525))
+- Installing `kubb` now takes about 13 MB on disk in place of 27 MB. ([#5230](https://github.com/kubb-labs/kubb/pull/5230), [`fdf0486`](https://github.com/kubb-labs/kubb/commit/fdf04867f4bb969fbbb94abef5268aaf8b2aab2f))
+  
+  - The packages ship minified JavaScript with source maps that hold no source text. Function and class names are kept, so a stack trace still names its frames. Run Node with `--enable-source-maps` to get the original file and line.
+  - Pure JavaScript dependencies, such as `js-yaml`, `gunshi`, `@clack/prompts`, and `@readme/openapi-parser`, are bundled into each package and no longer installed next to it.
+  - `kubb generate --watch` uses Node's `fs.watch` in place of `chokidar`.
+  - `@kubb/studio` and `@kubb/build` call `fetch` directly, and `ofetch` is removed.
+  - `pretty-ms` is removed. Durations print as before.
+- `@napi-rs/keyring` is now an optional peer dependency of `@kubb/studio`, which takes about 2.9 MB off every `kubb` install. To keep the Studio token in the system keychain, install `@napi-rs/keyring` next to `kubb` and pair again. Without it, the token stays in the credential file in `KUBB_HOME`, and `kubb studio` prints a tip after pairing. ([#5252](https://github.com/kubb-labs/kubb/pull/5252), [`63803cb`](https://github.com/kubb-labs/kubb/commit/63803cb84c76407323fdf7d7d5d91a609718eacf))
+- The Kubb CLI refuses to run on Node.js 26.0.0 to 26.15.0. These versions have CVE-2026-143945, a `JSON.parse` flaw that can run remote code from a crafted spec. ([#5191](https://github.com/kubb-labs/kubb/pull/5191), [`1681660`](https://github.com/kubb-labs/kubb/commit/1681660f6bacd0cdce7ecf01c4b986bb70de2e25))
+  
+  - Update to Node.js 26.15.1 or later. Node.js 24 is not affected.
+- Keep the Kubb Studio token in the system keychain, next to the runner key: macOS Keychain, Windows Credential Manager, or Secret Service on Linux. Without a keychain, such as in Docker or over SSH, the token stays in `credentials.json`, which only its owner can now read on macOS and Linux. A token from an older version moves to the keychain the next time it is renewed. ([#5232](https://github.com/kubb-labs/kubb/pull/5232), [`e69a137`](https://github.com/kubb-labs/kubb/commit/e69a137311f986c8c38b8234a5644efd4f521ba2))
+
+### unplugin-kubb
+
+#### Breaking Changes
+
+- Kubb writes the barrel files itself, as an output step of `@kubb/core`. `@kubb/plugin-barrel` is removed. ([#5203](https://github.com/kubb-labs/kubb/pull/5203), [`7040f0c`](https://github.com/kubb-labs/kubb/commit/7040f0c1bddb96bb6802c1e9a41156766e9816d0))
+  
+  - `output.barrel` on `defineConfig` and on each plugin works as before. No plugin is needed.
+  - `@kubb/plugin-barrel` has no v6 release. Kubb skips a `pluginBarrel()` of Kubb 5 in `plugins`, so one config works on Kubb 5 and Kubb 6. Once you are on Kubb 6, remove it and uninstall the package.
+  - A generation started with `createKubb` from `@kubb/core`, without `defineConfig`, now writes barrels too. Before, it wrote them only with `pluginBarrel()` in `plugins`.
+  - `defineConfig` no longer adds `pluginBarrel()` to `plugins`, and `kubb` and `unplugin-kubb` no longer depend on `@kubb/plugin-barrel`.
+  - `BarrelType`, `BarrelConfig`, and `PluginBarrelConfig` are exported from `@kubb/core`.
+  - `Kubb.ConfigOptionsRegistry` and `Kubb.PluginOptionsRegistry` are removed. `output.barrel` is part of the config and plugin types.
+- Listen to a generation with `kubb.on` or `run.on`. They replace `Hookable` and the `hooks` option. ([#5201](https://github.com/kubb-labs/kubb/pull/5201), [`bde6791`](https://github.com/kubb-labs/kubb/commit/bde6791725d6a074b398aec5abe3bc77c956fec2))
+  
+  - Add `run.on(type, listener)` for `kubb:plugins:start`, `kubb:plugins:done`, and `kubb:file:processed`. The generation waits for each listener.
+  - Add `kubb.on(type, listener)`, which listens to the run of a `createKubb` instance. That run is `options.run`, or one the instance makes.
+  - Remove `Hookable`, `KubbHooks`, `Kubb.KubbHooksRegistry`, `kubb.hooks`, and the `hooks` option of `createKubb`, `Kubb.generate`, `createBuild`, `connectRunner`, `serveRunner`, and `generateModule` of `unplugin-kubb`.
+  - Remove the types `KubbPluginsStartContext`, `KubbPluginsDoneContext`, and `KubbFileProcessedContext`. Use `RunListenerPayloads`, such as `RunListenerPayloads['kubb:plugins:done']`.
+  - Add `onRun` to `connectRunner` and `serveRunner`, called with each run before it starts.
+  
+  ```diff [generate.ts]
+  - const hooks = new Hookable<KubbHooks>()
+  - hooks.hook('kubb:plugins:done', onDone)
+  - createKubb(config, { hooks, run })
+  + run.on('kubb:plugins:done', onDone)
+  + createKubb(config, { run })
+  ```
+
+#### Features
+
+- The Vite plugin, the Astro integration, and the Nuxt module generate when the dev server starts, so `kubb generate` no longer has to run first. The Nuxt module now generates once before the builds of `nuxt build` and `nuxt dev` start, not in the client build. ([#5257](https://github.com/kubb-labs/kubb/pull/5257), [`e5079f7`](https://github.com/kubb-labs/kubb/commit/e5079f70b9e0bbe356fccbf9057c71a19e1b17e7))
+  
+  A spec can be imported from Nitro code, such as `server/api`.
+  
+  The module works with Nuxt 5 and Nitro 3, and `@nuxt/kit` 5 is in its peer range.
+
+#### Bug Fixes
+
+- Accept `undefined` for optional options when your project turns on TypeScript's `exactOptionalPropertyTypes`. ([#5219](https://github.com/kubb-labs/kubb/pull/5219), [`6335909`](https://github.com/kubb-labs/kubb/commit/6335909d9a0b2a19e51c9b0ccda17f9ee8f133e5))
+  
+  Before, a config such as `{ output: { path: './src/gen', clean: undefined } }` failed to typecheck with that flag. The same goes for plugin and adapter options, `defineExtension`, `ctx.file()`, JSX props such as `<Origin pointer>`, and the AST nodes a plugin builds. Projects without the flag see no difference.
+- `@kubb/core` no longer depends on `jiti`. Only `@kubb/cli`, `@kubb/studio`, and `unplugin-kubb`, which load a `kubb.config.ts`, install it. This takes about 1.7 MB off an install of `@kubb/core`, `@kubb/adapter-oas`, `@kubb/kit`, `@kubb/schema-json`, or `@kubb/build` without `kubb`. ([#5256](https://github.com/kubb-labs/kubb/pull/5256), [`666e5a0`](https://github.com/kubb-labs/kubb/commit/666e5a01111a5962704b1032b642a7d20b2a2696))
+- Use `undefined` for a value that is not there, and keep `null` for a value that is `null` on purpose. ([#5238](https://github.com/kubb-labs/kubb/pull/5238), [`ea10061`](https://github.com/kubb-labs/kubb/commit/ea1006110e929b1a8b1be3a24853da66f9cbfea3))
+  
+  These return or hold `undefined` where they had `null`:
+  
+  - `@kubb/core`: `ResolvedPluginOptions.group`, `resolver.default.banner()` and `footer()`, `resolver.default.options()` and `ctx.from().options()`, `FinalizeContext.adapter`, `GenerateResult.input` and `document`, `RefName.import`. An adapter can leave `document` out of its `parse` result. A successful `CommandResult` has no `error` key.
+  - `@kubb/ast`: `ast.schema.narrow()`, `ast.ref.getName()`, `SchemaNode.name`, `InputMeta.baseURL`, and the File and Code node fields such as `banner`, `footer`, `export` and `root`. `ContentNode.keysToOmit` is left out when there is nothing to omit.
+  - `@kubb/kit`: `childName()`, and the `parentName` and `prefix` options no longer take `null`.
+  - `@kubb/schema-json`: `Refs.resolve()`, `resolveNode()`, `resolveMergedNode()` and `deref()`.
+  - `@kubb/renderer-jsx`: the `File`, `Code`, `Const`, `Function` and `Type` props no longer take `null`. `kubb-file` has no `id` prop.
+  - `@kubb/studio`: the `@kubb/studio/protocol` types use `x?: T`, and the runner leaves a key out where it sent `undefined`. `GenerateInput.config` is optional.
+  
+  ```diff
+  - if (resolver.default.options(node, { options }) === null) return
+  + if (resolver.default.options(node, { options }) === undefined) return
+  ```
+  
+  Fixes:
+  
+  - A `default: null` on a schema that is not nullable is no longer replaced by the default of its `$ref` target or `allOf` member.
+  - A request or response body with `schema: false` is typed `never`.
+  - `integerType: undefined` keeps the `'bigint'` default, and a plugin option set to `undefined` keeps its default.
+  - The `at:` line of a diagnostic at the root of the spec is printed again in the agent layout.
+  - Two union members that differ only by an unset name are deduped.
+  - `kubb studio build` accepts a reply where Kubb Studio sends `null` for an optional field.
+  - The runner no longer lets an `undefined` option value from Kubb Studio overwrite the option on disk.
+  - `<Schema>` renders its children when the printer returns an empty string.
+  - `kubb init` no longer fails on a `package.json` without a `scripts` object.
+- Ship the code that the CLI, Kubb Studio, and the bundler plugin share once, inside `@kubb/core`, where each package used to bundle its own copy. `@kubb/core` gets two internal entries for it, `@kubb/core/internal` and `@kubb/core/internal/terminal`. They are not a public API and can change in any release. ([#5247](https://github.com/kubb-labs/kubb/pull/5247), [`97435df`](https://github.com/kubb-labs/kubb/commit/97435df3d211ddc048933336caffc8edd925e525))
+- Cut the install size of `kubb` from about 10 MB to about 6.4 MB. ([#5241](https://github.com/kubb-labs/kubb/pull/5241), [`f841bae`](https://github.com/kubb-labs/kubb/commit/f841bae0c669f235e97564fe232b92b66dfd6ae9))
+  
+  - **Parser.** `@kubb/core` bundles the `yuku` parser once, without its WebAssembly build, and exports it as `@kubb/core/parser`. The native binary is an optional dependency of `@kubb/core`. On a platform without one, which is anything but macOS, Linux, or Windows on x64 or arm64, install `@yuku-toolchain/wasm`.
+  - **Bundler plugin.** `unplugin-kubb` bundles `unplugin`, so it installs 10 packages in place of 17.
+  - **Source maps.** The source maps no longer map the code of bundled libraries. A stack trace still resolves Kubb's own code to its file and line. A frame inside a bundled library keeps its function name and shows its position in the built file.
+- Three internal files are gone from the `dist` folder of `unplugin-kubb`, and one file in `@kubb/adapter-oas` has a kebab-case name. No export of `package.json` changes. ([#5207](https://github.com/kubb-labs/kubb/pull/5207), [`3b18b83`](https://github.com/kubb-labs/kubb/commit/3b18b83639fe532584895c345ece0ff2d9561bfe))
+  
+  - `unplugin-kubb`: `generateModule`, `stripTypes`, and `unpluginFactory` no longer have a file of their own. Import `generateModule` and `unpluginFactory` from `unplugin-kubb`. `stripTypes` was never public.
+  - `@kubb/adapter-oas`: `validateWorker.js` is now `validate-worker.js`.
+  
+  This only matters when you import a file by its path inside `dist`.
+- Fixes for the build tool plugins: ([#5254](https://github.com/kubb-labs/kubb/pull/5254), [`261b123`](https://github.com/kubb-labs/kubb/commit/261b123268e72308c51f5abe07fca70797273ded))
+  
+  - The Nuxt module loads an imported `*.openapi.yaml` spec in the Vue server build and in `nuxt dev`. Before, the import failed the server build with a parse error.
+  - The Nuxt module looks for `kubb.config.ts` from the root of the Nuxt app, not from the folder `nuxt` runs in. The new `cwd` option sets that folder for the other plugins.
+  - In watch mode, a change to a file an imported spec refers to with `$ref` reloads the module.
+  - A `kubb.config.ts` that failed to load is loaded again on the next build, so a fixed config no longer needs a restart.
+  - A failed generation reports `Generation failed`, not `Build Error` or `Build failed`.
+  - The Astro integration adds its plugin with `updateConfig`.
+  - `@rspack/core` is an optional peer dependency.
+
+### Contributors
+
+Thanks to everyone who contributed to this release:
+
+[@stijnvanhulle](https://github.com/stijnvanhulle)
+
 ## v6.0.0-beta.2 — Dec 30, 2026
 
 ### @kubb/adapter-oas

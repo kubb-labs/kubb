@@ -24,7 +24,6 @@ const config = { input: './petStore.yaml', output: { path: './gen' } }
 async function setup(): Promise<Map<string, Hook>> {
   const hooks = new Map<string, Hook>()
   const { default: module } = await import('./nuxt.ts')
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- `defineNuxtModule` is mocked to return its definition.
   ;(module as unknown as NuxtModule).setup({ config }, { options: { rootDir: '/app' }, hook: (name, hook) => hooks.set(name, hook) })
 
   return hooks
@@ -32,7 +31,6 @@ async function setup(): Promise<Map<string, Hook>> {
 
 /** Calls the hook the module added as `name`. */
 function callHook(hooks: Map<string, Hook>, name: string, ...args: Array<unknown>): unknown {
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- each test passes the arguments its hook takes.
   return (hooks.get(name) as ((...args: Array<unknown>) => unknown) | undefined)?.(...args)
 }
 
