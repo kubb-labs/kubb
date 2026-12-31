@@ -1,13 +1,13 @@
 import { ast } from '@kubb/ast'
 import { describe, expect, it } from 'vitest'
-import { type Build, createBuild } from './buildState.ts'
+import type { BuildState } from './buildState.ts'
+import { Generation } from './build.ts'
 import { Diagnostics } from './diagnostics.ts'
 import { type FileContext, type FileOptions, resolveFile as resolveFileIn, resolveLocation as resolveLocationIn } from './file.ts'
-import type { NormalizedPlugin } from './plugin.ts'
 import type { Config } from './types.ts'
 import { Resolver } from './resolver/resolver.ts'
 
-type TestContext = FileContext & { build: Build }
+type TestContext = FileContext & { build: BuildState }
 
 const resolveFile = (ctx: TestContext, node: ast.SchemaNode | ast.OperationNode, options?: FileOptions) =>
   resolveFileIn({ build: ctx.build, ctx, node, options })
@@ -32,7 +32,7 @@ function createContext(overrides: Partial<FileContext> = {}): TestContext {
   return {
     config,
     meta: { title: 'Pet Store', version: '1.0.0' },
-    build: createBuild({ config, plugins: new Map<string, NormalizedPlugin>() }),
+    build: new Generation(config),
     schemas: [point],
     root: '/root/src/gen',
     plugin: { name: 'plugin-zod' },

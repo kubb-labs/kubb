@@ -1,8 +1,8 @@
-import { resolve } from 'node:path'
+import path from 'node:path'
 import { ast } from '@kubb/ast'
 import { Diagnostics, Resolver } from '@kubb/core'
 import type { Config, Plugin, ResolverInput } from '@kubb/core'
-import { createMockedAdapter, Driver } from '@kubb/core/mocks'
+import { Generation, createMockedAdapter, readResolver } from '@kubb/core/mocks'
 import { describe, expect, it } from 'vitest'
 import { defineExtension } from './extension.ts'
 import { defineTemplate } from './template.ts'
@@ -16,11 +16,11 @@ async function build(...plugins: Array<Plugin>) {
     adapter: createMockedAdapter({ parse: async () => ({ node: ast.factory.createInput({ schemas, operations: [], meta: {} }), document: null }) }),
     plugins,
   }
-  const driver = new Driver(config)
-  await driver.setup()
-  const { diagnostics } = await driver.run()
+  const generation = new Generation(config)
+  generation.resolve()
+  const { diagnostics } = await generation.runPasses()
 
-  return { driver, problems: diagnostics.filter((diagnostic) => Diagnostics.isProblem(diagnostic)) }
+  return { generation, problems: diagnostics.filter((diagnostic) => Diagnostics.isProblem(diagnostic)) }
 }
 
 const meta = { name: 'plugin-example' }
@@ -58,12 +58,14 @@ describe('setup of a plugin', () => {
       }),
     })
 
-    const { driver, problems } = await build(plugin({ exclude: [{ type: 'tag', pattern: 'store' }] } as object))
+    const { generation, problems } = await build(plugin({ exclude: [{ type: 'tag', pattern: 'store' }] } as object))
 
     expect(problems).toStrictEqual([])
     expect(seen).toStrictEqual([expect.stringMatching(/^Bpet macro printer on .*"exclude":\[\{"type":"tag","pattern":"store"\}\].*"label":"on"/)])
-    expect((driver.getResolver('shared-types' as never) as Resolver).name('Pet')).toBe('SharedBPet')
-    expect(driver.fileManager.files.map((file) => file.path)).toStrictEqual(['gen/client.ts'])
+    expect((readResolver({ build: generation, name: 'shared-types' as never, requirePlugin: generation.requirePlugin }) as Resolver).name('Pet')).toBe(
+      'SharedBPet',
+    )
+    expect(generation.fileManager.files.map((file) => file.path)).toStrictEqual(['gen/client.ts'])
   })
 
   it('accepts a plugin with only finalize, and adds the files it returns', async () => {
@@ -77,15 +79,15 @@ describe('setup of a plugin', () => {
       }),
     })()
 
-    const { driver, problems } = await build(plugin)
+    const { generation, problems } = await build(plugin)
 
     expect(problems).toStrictEqual([])
-    expect(driver.fileManager.files).toMatchObject([{ baseName: 'index.ts', meta: { count: 0 } }])
+    expect(generation.fileManager.files).toMatchObject([{ baseName: 'index.ts', meta: { count: 0 } }])
   })
 
   it('gives the barrel of a plugin with its own resolver the banner of the plugin, without a warning', async () => {
     const file = ast.factory.createFile({
-      path: resolve('gen/types/pet.ts'),
+      path: path.resolve('gen/types/pet.ts'),
       baseName: 'pet.ts',
       meta: { pluginName: meta.name },
       sources: [ast.factory.createSource({ name: 'Pet', export: true, nodes: [ast.factory.createText('export const Pet = null')] })],
@@ -102,10 +104,10 @@ describe('setup of a plugin', () => {
       }),
     })()
 
-    const { driver, problems } = await build(plugin)
+    const { generation, problems } = await build(plugin)
 
     expect(problems).toStrictEqual([])
-    expect(driver.fileManager.files.find((item) => item.baseName === 'index.ts')).toMatchObject({ banner: '// header', exports: [{ path: './pet.ts' }] })
+    expect(generation.fileManager.files.find((item) => item.baseName === 'index.ts')).toMatchObject({ banner: '// header', exports: [{ path: './pet.ts' }] })
   })
 
   it('fails for a plugin of Kubb 5 with hook listeners, instead of dropping them', async () => {

@@ -1,6 +1,6 @@
 import { toError } from '@internals/utils'
 import { ast, type FileNode, type OperationNode, type SchemaNode } from '@kubb/ast'
-import { type Build, readOwnResolver, readResolver } from './buildState.ts'
+import { type BuildState, readOwnResolver, readResolver } from './buildState.ts'
 import { resolveFile } from './file.ts'
 import { resolveFrom } from './from.ts'
 import type { NormalizedPlugin, RegisteredTemplate, TemplateContext, TemplateKind, TemplateNode } from './plugin.ts'
@@ -218,7 +218,7 @@ function toBuildFiles(
   }))
 }
 
-/** Renders the templates for `node` and returns their files, which the driver adds to the build. */
+/** Renders the templates for `node` and returns their files, which the walk adds to the build. */
 async function render({
   build,
   templates,
@@ -226,7 +226,7 @@ async function render({
   ctx,
   pointer,
 }: {
-  build: Build
+  build: BuildState
   templates: Array<RegisteredTemplate>
   node: TemplateNode[TemplateKind]
   ctx: TemplateContext
@@ -253,7 +253,7 @@ async function render({
 }
 
 /**
- * Completes the context the driver made for a plugin with what reads the build: `getResolver`, `resolver`, `options`,
+ * Completes the context `createTemplateContext` made for a plugin with what reads the build: `getResolver`, `resolver`, `options`,
  * `from`, `file` and `printer`. `options` are the plugin's own, before its override rules.
  */
 export function toTemplateContext({
@@ -261,7 +261,7 @@ export function toTemplateContext({
   plugin,
   base,
 }: {
-  build: Build
+  build: BuildState
   plugin: NormalizedPlugin
   base: Omit<TemplateContext, 'getResolver' | 'resolver' | 'options' | 'from' | 'file' | 'printer'>
 }): TemplateContext {
@@ -304,7 +304,7 @@ function withOptions({
   base,
   options,
 }: {
-  build: Build
+  build: BuildState
   state: WalkState
   base: TemplateContext
   options: NormalizedPlugin['options']
@@ -373,7 +373,7 @@ export async function visitNode({
   node,
   ctx,
 }: {
-  build: Build
+  build: BuildState
   plugin: NormalizedPlugin
   node: SchemaNode | OperationNode
   ctx: TemplateContext
@@ -420,7 +420,7 @@ export async function visitNode({
 /**
  * Renders the `Operations` templates of a plugin, once, after the last node.
  */
-export async function endWalk({ build, plugin, ctx }: { build: Build; plugin: NormalizedPlugin; ctx: TemplateContext }): Promise<Array<FileNode>> {
+export async function endWalk({ build, plugin, ctx }: { build: BuildState; plugin: NormalizedPlugin; ctx: TemplateContext }): Promise<Array<FileNode>> {
   const state = plugin.walk
   if (!state?.templates.Operations.length) return []
 

@@ -450,7 +450,7 @@ export type BarrelInput = {
 
 /**
  * Returns the barrel of every plugin directory and the root barrel: an `index.ts` per plugin output directory and one at
- * `config.output.path/index.ts`. The driver runs it once the plugins are done, before the files are written.
+ * `config.output.path/index.ts`. The `barrels` pass runs it once the plugins are done, before the files are written.
  *
  * A plugin without its own `output.barrel` inherits `config.output.barrel`, and a plugin-level `false` also keeps that
  * plugin's files out of the root barrel. One scan of the files and one directory tree serve every barrel.

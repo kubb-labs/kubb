@@ -8,10 +8,11 @@ import type { Config } from './types.ts'
 type Provided = { priority: number; factory: () => Resolver; resolver?: Resolver }
 
 /**
- * What one build shares between its plugins. The driver owns it, and the template runtime reads it. Each plugin's own
- * state, such as its resolver and its templates, sits on its `NormalizedPlugin`.
+ * What the plugins of one build share, which the template runtime reads. It is the part of a `Generation` that
+ * `ctx.from`, `ctx.file` and the resolvers work on. Each plugin's own state, such as its resolver and its templates,
+ * sits on its `NormalizedPlugin`.
  */
-export type Build = {
+export type BuildState = {
   config: Config
   plugins: ReadonlyMap<string, NormalizedPlugin>
   /** The absolute `shared.path` and the shared schemas this build defines. */
@@ -26,28 +27,24 @@ export type Build = {
   schemaPaths: Map<string, WeakMap<Resolver, WeakMap<Output, Map<Group | undefined, Set<string>>>>>
 }
 
-export function createBuild({ config, plugins }: Pick<Build, 'config' | 'plugins'>): Build {
-  return { config, plugins, shared: undefined, provided: new Map(), generatedPaths: new Set(), schemaPaths: new Map() }
-}
-
 /**
  * The resolver of the provider of `name`, built once per build so every reader shares its name reservations. `undefined` when nothing provides `name`.
  */
-export function providedResolver({ build, name }: { build: Build; name: string }): Resolver | undefined {
+export function providedResolver({ build, name }: { build: BuildState; name: string }): Resolver | undefined {
   const provided = build.provided.get(name)
   if (!provided) return undefined
   provided.resolver ??= provided.factory()
   return provided.resolver
 }
 
-function defaultResolver({ build, name }: { build: Build; name: string }): Resolver {
+function defaultResolver({ build, name }: { build: BuildState; name: string }): Resolver {
   return new Resolver({ pluginName: name, shared: build.shared })
 }
 
 /**
  * The plugin's own resolver. A plugin read before its `setup` ran gets the default resolver.
  */
-export function readOwnResolver({ build, plugin }: { build: Build; plugin: NormalizedPlugin }): Resolver {
+export function readOwnResolver({ build, plugin }: { build: BuildState; plugin: NormalizedPlugin }): Resolver {
   plugin.resolver ??= defaultResolver({ build, name: plugin.name })
   return plugin.resolver
 }
@@ -64,7 +61,7 @@ export function readResolver<TName extends PluginName | ProvideName>({
   name,
   requirePlugin,
 }: {
-  build: Build
+  build: BuildState
   name: TName
   requirePlugin: (name: PluginName) => unknown
 }): ResolverFor<TName> {
@@ -81,7 +78,7 @@ export function readResolver<TName extends PluginName | ProvideName>({
  * Warns when {@link readResolver} already handed out a default resolver for this plugin, such as to a plugin that ran
  * before its `setup`: that copy does not follow this resolver, and its name reservations stay apart from it.
  */
-export function setResolver({ build, plugin, resolver }: { build: Build; plugin: NormalizedPlugin; resolver: ResolverInput | undefined }): Resolver {
+export function setResolver({ build, plugin, resolver }: { build: BuildState; plugin: NormalizedPlugin; resolver: ResolverInput | undefined }): Resolver {
   const { name } = plugin
   const handedOut = plugin.resolver
   if (!resolver) return (plugin.resolver = handedOut ?? defaultResolver({ build, name }))
@@ -109,7 +106,7 @@ export function registerProvided({
   resolver,
   priority = 0,
 }: {
-  build: Build
+  build: BuildState
   plugin: string
   name: string
   resolver: () => Resolver

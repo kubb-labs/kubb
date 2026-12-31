@@ -1,5 +1,5 @@
 import type { FileNode, OperationNode, SchemaNode } from '@kubb/ast'
-import type { Build } from './buildState.ts'
+import type { BuildState } from './buildState.ts'
 import { Diagnostics } from './diagnostics.ts'
 import type { Filter, Group, Output, Override, PluginName, TemplateContext } from './plugin.ts'
 import type { Resolver } from './resolver/resolver.ts'
@@ -57,7 +57,7 @@ export type SchemaContext = Pick<FileContext, 'plugin' | 'schemas'>
 /**
  * The document's schemas by name.
  */
-export function documentSchemas({ build, ctx }: { build: Build; ctx: Pick<SchemaContext, 'schemas'> }): ReadonlyMap<string, SchemaNode> {
+export function documentSchemas({ build, ctx }: { build: BuildState; ctx: Pick<SchemaContext, 'schemas'> }): ReadonlyMap<string, SchemaNode> {
   build.schemasByName ??= new Map(ctx.schemas.flatMap((schema) => (schema.name ? [[schema.name, schema] as const] : [])))
   return build.schemasByName
 }
@@ -90,7 +90,7 @@ export function walkedSchema({
   plugin,
   schema,
 }: {
-  build: Build
+  build: BuildState
   ctx: SchemaContext
   plugin: string
   schema: SchemaNode | string
@@ -118,7 +118,7 @@ export function resolvePluginOptions({
   node,
   plugin,
 }: {
-  build: Build
+  build: BuildState
   ctx: FileContext
   node: SchemaNode | OperationNode
   plugin: PluginName
@@ -140,7 +140,7 @@ function toLocation({
   pluginOptions,
   resolver,
 }: {
-  build: Build
+  build: BuildState
   ctx: FileContext
   node: SchemaNode | OperationNode
   plugin: PluginName | undefined
@@ -170,7 +170,7 @@ function operationFile({
   extname,
   suffix,
 }: {
-  build: Build
+  build: BuildState
   ctx: FileContext
   node: OperationNode
   resolver: Resolver
@@ -223,7 +223,7 @@ function operationFile({
 }
 
 // A plugin without schema templates writes no schema file for an operation file to clash with.
-function writesSchemaFiles({ build, pluginName }: { build: Build; pluginName: string }): boolean {
+function writesSchemaFiles({ build, pluginName }: { build: BuildState; pluginName: string }): boolean {
   const templates = build.plugins.get(pluginName)?.templates
   return !templates?.length || templates.some((template) => template.kind === 'Schema')
 }
@@ -240,7 +240,7 @@ export function resolveLocation({
   pluginOptions,
   resolver: targetResolver,
 }: {
-  build: Build
+  build: BuildState
   ctx: FileContext
   node: SchemaNode | OperationNode
   options?: FileOptions & { exportName?: string }
@@ -281,7 +281,7 @@ export function resolveFile({
   node,
   options,
 }: {
-  build: Build
+  build: BuildState
   ctx: FileContext
   node: SchemaNode | OperationNode
   options?: FileOptions

@@ -641,7 +641,7 @@ export type Plugin<TFactory extends PluginType = PluginType> = ExtensionNamed & 
   options?: TFactory['options']
   /**
    * Runs once per build, in plugin order, before the walk. Takes the user's options and returns the plugin's
-   * {@link PluginParts}, which the driver checks. Without a return, the plugin keeps the user's options.
+   * {@link PluginParts}, which `setupPlugins` checks. Without a return, the plugin keeps the user's options.
    */
   setup?(options: TFactory['options'], ctx: KubbPluginSetupContext<TFactory>): PossiblePromise<unknown>
   /**

@@ -180,7 +180,7 @@ function shapeProblem(returned: unknown): string | undefined {
 export function toParts({ plugin, returned }: { plugin: string; returned: unknown }): Parts<PluginType> {
   if (returned === undefined || returned === null) return {}
   const shape = shapeProblem(returned)
-  // Only the errors count. The driver reads the parts from the returned object.
+  // Only the errors count. `setupPlugins` reads the parts from the returned object.
   const { error } = shape ? {} : partsSchema.safeParse(returned)
   if (!shape && !error) return returned as PluginParts
 
