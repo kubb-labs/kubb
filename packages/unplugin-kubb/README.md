@@ -26,7 +26,7 @@
 
 Integration of Kubb for Vite, webpack, Rollup, Rolldown, Rspack, esbuild, Farm, Nuxt, and Astro powered by [unplugin](https://github.com/unjs/unplugin).
 
-Kubb generates once, when the first build starts. Watch rebuilds and later builds that share the plugin reuse that output, so restart the build after you change your spec. Vite and Astro generate during builds only, not in their development servers. The Nuxt module generates before the builds of `nuxt build` and `nuxt dev` start. A missing `config` or a failed generation fails the build.
+Kubb generates once, when the first build starts. Watch rebuilds and later builds that share the plugin reuse that output, so restart the build after you change your spec. Vite and Astro generate during builds only, not in their development servers. A missing `config` or a failed generation fails the build.
 
 ## Installation
 

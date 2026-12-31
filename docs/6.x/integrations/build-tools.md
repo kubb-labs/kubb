@@ -26,7 +26,7 @@ navigation:
 | [Astro](/docs/6.x/integrations/build-tools/astro)       | `kubb/astro`    | `astro.config.mjs`   |
 
 > [!IMPORTANT]
-> Kubb does not run in the Vite or Astro dev server. Run `kubb generate` before starting one. `kubb/nuxt` also generates when `nuxt dev` starts.
+> Kubb does not run in the Vite or Astro dev server. Run `kubb generate` before starting one.
 
 ## The `config` option
 
