@@ -64,7 +64,7 @@ Use `createKubb` from `@kubb/core`, which skips the `defineConfig` defaults, inc
 
 ### `Kubb` instance members
 
-`createKubb` returns a plain object. `Kubb` is its type, not a class.
+`Kubb` is the type of what `createKubb` returns. The class behind it is not exported, so `new Kubb()` does not work.
 
 | Member        | Type                                    | Description                                                                     |
 | ------------- | --------------------------------------- | ------------------------------------------------------------------------------- |

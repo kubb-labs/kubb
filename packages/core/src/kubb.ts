@@ -2,7 +2,7 @@ import { resolve } from 'node:path'
 import { configProblem, getElapsedMs, getInputPath, isPathInside, nextTurn, positionInSpec, read, relativeStoragePath } from '@internals/utils'
 import type { InputNode } from '@kubb/ast'
 import type { Adapter } from './plugin/adapter.ts'
-import { build, type BuildContext, type BuildOptions, createBuildContext } from './generate/build.ts'
+import { build, type BuildOptions, createBuildContext } from './generate/build.ts'
 import { host } from './generate/host.ts'
 import type { DiagnosticPosition } from './diagnostics/format-diagnostic.ts'
 import { type Diagnostic, Diagnostics, type ProblemDiagnostic } from './diagnostics/diagnostics.ts'
@@ -178,8 +178,16 @@ export type GenerateResult = {
  * const { files } = await kubb.generate()
  * ```
  */
-export type Kubb = {
+class Kubb {
   readonly config: Config
+  // Holds the run every build of this instance reports to: `options.run`, or one of its own.
+  readonly #options: BuildOptions & { run: Run }
+
+  constructor(userConfig: UserConfig, options: BuildOptions = {}) {
+    this.config = resolveConfig(userConfig)
+    this.#options = { ...options, run: options.run ?? createRun() }
+  }
+
   /**
    * Listens to a moment of the build, in this process. Same as `run.on`: the build waits for `listener`, and a
    * listener that throws fails the build. Returns a function that removes it.
@@ -189,7 +197,10 @@ export type Kubb = {
    * const off = kubb.on('kubb:plugins:done', ({ files }) => console.log(`Writing ${files.length} files`))
    * ```
    */
-  on<TType extends keyof RunListenerPayloads>(type: TType, listener: RunListener<TType>): () => void
+  on<TType extends keyof RunListenerPayloads>(type: TType, listener: RunListener<TType>): () => void {
+    return this.#options.run.on(type, listener)
+  }
+
   /**
    * Runs one build and its output passes, and sends `kubb:run:start` before them and `kubb:run:done` after them.
    * A failed run throws one `AggregateError`, whose `errors` hold a {@link Diagnostics.Error} per
@@ -207,23 +218,72 @@ export type Kubb = {
    * if (!result.success) process.exitCode = 1
    * ```
    */
-  generate(options?: GenerateOptions): Promise<GenerateResult>
-}
+  async generate({ throwOnError = true }: GenerateOptions = {}): Promise<GenerateResult> {
+    const result = await this.#generate()
+    if (throwOnError && !result.success) throw toBuildError(result.diagnostics)
 
-function bindConfig(userConfig: UserConfig, options: BuildOptions): Kubb {
-  const config = resolveConfig(userConfig)
-  // The run every build of this instance reports to: `options.run`, or one of its own.
-  const run = options.run ?? createRun()
+    return result
+  }
 
-  return {
-    config,
-    on: (type, listener) => run.on(type, listener),
-    async generate({ throwOnError = true } = {}) {
-      const result = await generateConfig(createBuildContext(config, { ...options, run }), run)
-      if (throwOnError && !result.success) throw toBuildError(result.diagnostics)
+  // From `kubb:run:start` to `kubb:run:done`: checks the config, builds it, sends its problems, then runs the output
+  // passes over what an error-free build wrote.
+  async #generate(): Promise<GenerateResult> {
+    const { config } = this
+    const { run } = this.#options
+    const context = createBuildContext(config, this.#options)
+    const { signal } = context
+    signal.throwIfAborted()
+    const hrStart = process.hrtime()
 
-      return result
-    },
+    // Checked before `kubb:run:start`, since its readers, such as the CLI summary, read `output.path`.
+    const problem = configProblem(config)
+    if (problem) {
+      const diagnostic: Diagnostic = { code: Diagnostics.code.invalidConfig, severity: 'error', ...problem, location: { kind: 'config' } }
+      Diagnostics.emit(run, diagnostic)
+      return { success: false, files: [], diagnostics: [diagnostic], input: null, document: null }
+    }
+
+    run.emit({ type: eventName.runStart, data: { name: config.name } }, config)
+
+    const { files, diagnostics, input, document, sources } = await build(context)
+    signal.throwIfAborted()
+
+    await this.#emitProblems(diagnostics)
+
+    // A failed build writes nothing new, so the passes would format what an earlier run left.
+    const outputDiagnostics = Diagnostics.hasError(diagnostics) ? [] : await this.#processOutput(signal)
+    const finalDiagnostics = [...diagnostics, ...outputDiagnostics]
+    const success = !Diagnostics.hasError(finalDiagnostics)
+
+    // The totals of the run.
+    const { errors, warnings } = Diagnostics.count(finalDiagnostics)
+    const totals = { duration: Math.round(getElapsedMs(hrStart)), fileCount: files.length, warnings }
+    run.emit(
+      { type: eventName.runDone, data: success ? { ...totals, status: 'success' } : { ...totals, status: 'failed', errors } },
+      { config, diagnostics: finalDiagnostics },
+    )
+
+    return { success, files, diagnostics: finalDiagnostics, input, document, sources }
+  }
+
+  // Sends every problem as an event. `performance` diagnostics feed the summary, not the
+  // log, so they are skipped.
+  async #emitProblems(diagnostics: Array<Diagnostic>): Promise<void> {
+    const problems = diagnostics.filter(Diagnostics.isProblem)
+    // Read once, and only when a problem points into it and the event is sent.
+    const spec = problems.some(({ location }) => location) ? await readSpec(this.config) : undefined
+    for (const diagnostic of problems) {
+      Diagnostics.emit(this.#options.run, diagnostic, { position: locate({ spec, diagnostic }) })
+      await nextTurn()
+    }
+  }
+
+  // A run that writes nothing leaves `output.path` as an earlier run left it, so the passes would format stale files.
+  async #processOutput(signal: AbortSignal): Promise<Array<Diagnostic>> {
+    const { config } = this
+    const { run } = this.#options
+    if (config.output.write === false) return reportSkippedPasses({ config, run })
+    return runOutputPasses({ config, outputPath: getOutputDir(config), signal, run })
   }
 }
 
@@ -248,7 +308,7 @@ function bindConfig(userConfig: UserConfig, options: BuildOptions): Kubb {
  * ```
  */
 export function createKubb(userConfig: UserConfig, { signal, git, run }: KubbOptions = {}): Kubb {
-  return bindConfig(userConfig, { signal, git, run })
+  return new Kubb(userConfig, { signal, git, run })
 }
 
 /**
@@ -280,7 +340,7 @@ function generateConfigs(configs: Array<UserConfig>, options: GenerateConfigsOpt
         const detected = sharedByConfig[index]
         // A config built on its own must not empty the directory the others share.
         const sharedSchemas = only === undefined ? detected : detected && { ...detected, clean: false }
-        const kubb = bindConfig(configs[index]!, { signal, git, run, sharedSchemas })
+        const kubb = new Kubb(configs[index]!, { signal, git, run, sharedSchemas })
         try {
           yield { ...(await kubb.generate({ throwOnError: false })), kubb }
         } catch (error) {
@@ -297,64 +357,10 @@ function generateConfigs(configs: Array<UserConfig>, options: GenerateConfigsOpt
 }
 
 /**
- * The entry for a whole `kubb.config.ts`. See {@link generateConfigs}.
+ * What `@kubb/core` exports as `Kubb`: the type of what {@link createKubb} returns, and `Kubb.generate` for a whole
+ * `kubb.config.ts`, see {@link generateConfigs}. The class itself stays internal.
  */
-export const Kubb = { generate: generateConfigs }
+type PublicKubb = Kubb
+const PublicKubb = { generate: generateConfigs }
 
-/**
- * One config from `kubb:run:start` to `kubb:run:done`: checks the config, builds it, sends its problems, then runs
- * the output passes over what an error-free build wrote.
- */
-async function generateConfig(context: BuildContext, run: Run): Promise<GenerateResult> {
-  const { config, signal } = context
-  signal.throwIfAborted()
-  const hrStart = process.hrtime()
-
-  // Checked before `kubb:run:start`, since its readers, such as the CLI summary, read `output.path`.
-  const problem = configProblem(config)
-  if (problem) {
-    const diagnostic: Diagnostic = { code: Diagnostics.code.invalidConfig, severity: 'error', ...problem, location: { kind: 'config' } }
-    Diagnostics.emit(run, diagnostic)
-    return { success: false, files: [], diagnostics: [diagnostic], input: null, document: null }
-  }
-
-  run.emit({ type: eventName.runStart, data: { name: config.name } }, config)
-
-  const { files, diagnostics, input, document, sources } = await build(context)
-  signal.throwIfAborted()
-
-  await emitProblems({ config, run, diagnostics })
-
-  // A failed build writes nothing new, so the passes would format what an earlier run left.
-  const outputDiagnostics = Diagnostics.hasError(diagnostics) ? [] : await processOutputPasses({ config, run, signal })
-  const finalDiagnostics = [...diagnostics, ...outputDiagnostics]
-  const success = !Diagnostics.hasError(finalDiagnostics)
-
-  // The totals of the run.
-  const { errors, warnings } = Diagnostics.count(finalDiagnostics)
-  const totals = { duration: Math.round(getElapsedMs(hrStart)), fileCount: files.length, warnings }
-  run.emit(
-    { type: eventName.runDone, data: success ? { ...totals, status: 'success' } : { ...totals, status: 'failed', errors } },
-    { config, diagnostics: finalDiagnostics },
-  )
-
-  return { success, files, diagnostics: finalDiagnostics, input, document, sources }
-}
-
-// Sends every problem as an event. `performance` diagnostics feed the summary, not the
-// log, so they are skipped.
-async function emitProblems({ config, run, diagnostics }: { config: Config; run: Run; diagnostics: Array<Diagnostic> }): Promise<void> {
-  const problems = diagnostics.filter(Diagnostics.isProblem)
-  // Read once, and only when a problem points into it and the event is sent.
-  const spec = problems.some(({ location }) => location) ? await readSpec(config) : undefined
-  for (const diagnostic of problems) {
-    Diagnostics.emit(run, diagnostic, { position: locate({ spec, diagnostic }) })
-    await nextTurn()
-  }
-}
-
-// A run that writes nothing leaves `output.path` as an earlier run left it, so the passes would format stale files.
-async function processOutputPasses({ config, run, signal }: { config: Config; run: Run; signal: AbortSignal }): Promise<Array<Diagnostic>> {
-  if (config.output.write === false) return reportSkippedPasses({ config, run })
-  return runOutputPasses({ config, outputPath: getOutputDir(config), signal, run })
-}
+export { PublicKubb as Kubb }
