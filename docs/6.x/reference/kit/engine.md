@@ -84,7 +84,7 @@ A config without `output.path`, or with an unknown `output.format` or `output.li
 
 ### `Kubb.generate(configs)` {#kubb-generate}
 
-`Kubb.generate` from `@kubb/core` runs every config in a [`defineConfig([...])` array](/docs/6.x/reference/configuration#multiple-configurations-array), as `kubb generate` does. Read it with `for await`:
+The static `Kubb.generate` from `@kubb/core` runs every config in a [`defineConfig([...])` array](/docs/6.x/reference/configuration#multiple-configurations-array), as `kubb generate` does. Read it with `for await`:
 
 - It builds and holds one config at a time, and yields each `GenerateResult` with its `kubb` instance.
 - A config that fails has `success: false`, and the others still run. `error` holds what it threw outside its diagnostics.
