@@ -101,21 +101,21 @@ type BuildResult = {
   branchChanges?: (BranchBuildChanges & { branch: string }) | undefined
 }
 
-function toResult({ studioUrl, build, ci }: { studioUrl: string; build: PublishedBuild; ci: CiContext }): BuildResult {
+function toResult({ studioUrl, published, ci }: { studioUrl: string; published: PublishedBuild; ci: CiContext }): BuildResult {
   return {
-    id: build.id,
-    number: build.number,
-    name: build.name,
-    version: build.version,
-    integrity: build.integrity,
-    url: absoluteUrl(studioUrl, build.url),
-    versionUrl: build.name && build.version ? absoluteUrl(studioUrl, versionPath({ name: build.name, version: build.version })) : undefined,
-    buildIdUrl: absoluteUrl(studioUrl, build.buildIdUrl),
-    webUrl: build.webUrl ? absoluteUrl(studioUrl, build.webUrl) : undefined,
-    expiresAt: build.expiresAt,
-    runnerUrl: absoluteUrl(studioUrl, `/runners/${build.runner.slug ?? build.runner.id}`),
-    changes: build.changes,
-    branchChanges: build.branchChanges && ci.base ? { ...build.branchChanges, branch: ci.base.branch } : undefined,
+    id: published.id,
+    number: published.number,
+    name: published.name,
+    version: published.version,
+    integrity: published.integrity,
+    url: absoluteUrl(studioUrl, published.url),
+    versionUrl: published.name && published.version ? absoluteUrl(studioUrl, versionPath({ name: published.name, version: published.version })) : undefined,
+    buildIdUrl: absoluteUrl(studioUrl, published.buildIdUrl),
+    webUrl: published.webUrl ? absoluteUrl(studioUrl, published.webUrl) : undefined,
+    expiresAt: published.expiresAt,
+    runnerUrl: absoluteUrl(studioUrl, `/runners/${published.runner.slug ?? published.runner.id}`),
+    changes: published.changes,
+    branchChanges: published.branchChanges && ci.base ? { ...published.branchChanges, branch: ci.base.branch } : undefined,
   }
 }
 
@@ -148,9 +148,11 @@ export function formatBranchChanges(changes: BranchBuildChanges & { branch: stri
   return changes.baseFound ? `No build of ${changes.branch} for this package yet` : `No build of ${changes.branch} to compare with`
 }
 
-function printSummary({ result, kept }: { result: BuildResult; kept: boolean | undefined }): void {
-  const row = (label: string, value: string) => `  ${styleText('dim', label.padEnd(7))} ${value}`
+function row(label: string, value: string): string {
+  return `  ${styleText('dim', label.padEnd(7))} ${value}`
+}
 
+function printSummary({ result, kept }: { result: BuildResult; kept: boolean | undefined }): void {
   console.log(
     [
       '',
@@ -229,17 +231,21 @@ export async function build(options: BuildOptions): Promise<void> {
   const run = createRun()
   summary.watch(run)
   const print = async () => {
-    for await (const event of run.events) {
-      const problem = event.type === eventName.diagnostic && getEventSource(event)
-      if (problem) problems.push(problem)
-      await summary.push(event)
-      if (event.type === eventName.runDone && event.data.status !== 'failed') {
-        done(`Generated ${pluralize(event.data.fileCount, 'file')} in ${formatMs(event.data.duration)}`)
+    try {
+      for await (const event of run.events) {
+        const problem = event.type === eventName.diagnostic && getEventSource(event)
+        if (problem) problems.push(problem)
+        await summary.push(event)
+        if (event.type === eventName.runDone && event.data.status !== 'failed') {
+          done(`Generated ${pluralize(event.data.fileCount, 'file')} in ${formatMs(event.data.duration)}`)
+        }
       }
+    } catch (error) {
+      // Output that cannot be printed stops the build with its error.
+      run.cancel(error)
     }
   }
-  // Output that cannot be printed stops the build with its error.
-  const printed = print().catch((error: unknown) => run.cancel(error))
+  const printed = print()
 
   try {
     const apiKey = resolveToken()
@@ -268,7 +274,7 @@ export async function build(options: BuildOptions): Promise<void> {
         return printed
       })
     run.signal.throwIfAborted()
-    const result = toResult({ studioUrl: options.studioUrl, build: published, ci })
+    const result = toResult({ studioUrl: options.studioUrl, published, ci })
 
     done(`Packed ${[result.name, result.version].filter(Boolean).join('@') || 'the build'}`)
     done(`Published build ${result.number ? `#${result.number}` : result.id} for ${published.runner.name}${ci.commit ? `@${ci.commit.slice(0, 7)}` : ''}`)

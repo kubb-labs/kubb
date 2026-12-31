@@ -155,9 +155,10 @@ export async function login({ studioUrl, autoOpen }: StudioOptions, { signal, pr
         // Plain output prints every message, so only an animated spinner ticks.
         if (isRichOutput()) countdown = setInterval(() => Date.now() > retryUntil && spinner.message(waitingText()), 1000)
         // Not awaited: the code shows at once, and the spinner picks up the copy when it lands.
-        void copyToClipboard(session.user_code).then((done) => {
-          copied = done
-        })
+        const copy = async () => {
+          copied = await copyToClipboard(session.user_code)
+        }
+        void copy()
       },
       onRetry: (error) => {
         retryUntil = Date.now() + 5000
@@ -398,7 +399,7 @@ export async function connect(
       ...(context.onState ? { writer: createPlainWriter((line) => console.log(line)) } : {}),
     })
     // `b` hands the session to the background worker; only a foreground run in a terminal listens.
-    const listens = !context.onState && process.stdin.isTTY === true && canUseTTY()
+    const listens = !context.onState && (process.stdin.isTTY ?? false) && canUseTTY()
     let background = false
     const onConnected = async () => {
       pairedAgain = false
@@ -467,7 +468,10 @@ export async function connect(
     // Stops the "Ready for runs" spinner, which would otherwise keep drawing under the closing line.
     await log.close()
     unwatch?.()
-    if (background) return await handOffToWorker(options)
+    if (background) {
+      await handOffToWorker(options)
+      return
+    }
     if (!context.onState && signal.aborted && options.logLevel !== 'silent') logOutro('Disconnected')
   } catch (error) {
     if (!(error instanceof PairingCanceledError)) throw error

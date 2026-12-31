@@ -338,11 +338,14 @@ class Runner {
           studioUrl: this.#studioUrl,
           configPath,
           // Studio sees only a 503 for a failed connect(), so the reason goes in this log.
-          loadConfigs: () =>
-            this.#configLoader.load().catch((error: Error) => {
-              logger.error('runner:config', error.message, { configPath })
+          loadConfigs: async () => {
+            try {
+              return await this.#configLoader.load()
+            } catch (error) {
+              logger.error('runner:config', (error as Error).message, { configPath })
               throw error
-            }),
+            }
+          },
           loadBuild: () => loadBuild(),
           version,
           root,

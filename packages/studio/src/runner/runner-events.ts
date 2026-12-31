@@ -109,17 +109,19 @@ export class RunnerEvents {
    */
   relay({ run, result }: { run: Run; result: Promise<unknown> }): ReadableStream<KubbEvent> {
     const studio = new EventQueue<KubbEvent>({ isLossy })
-    const relayed = async () => {
-      for await (const event of run.events) {
-        studio.push(event)
-        this.#queue.push(event)
+    const relay = async () => {
+      try {
+        for await (const event of run.events) {
+          studio.push(event)
+          this.#queue.push(event)
+        }
+        await result
+        studio.close()
+      } catch (error) {
+        studio.fail(error)
       }
-      await result
     }
-    relayed().then(
-      () => studio.close(),
-      (error: unknown) => studio.fail(error),
-    )
+    void relay()
     run.signal.addEventListener('abort', () => studio.fail())
 
     return studio.stream

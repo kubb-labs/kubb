@@ -46,12 +46,14 @@ export async function createProject(packages: Record<string, { version: string; 
   const devDependencies = Object.fromEntries(Object.entries(packages).map(([name, { version }]) => [name, `^${version}`]))
   await writeFile(path.join(cwd, 'package.json'), JSON.stringify({ devDependencies }))
 
-  for (const [name, { version, manifest }] of Object.entries(packages)) {
-    const dir = path.join(cwd, 'node_modules', name)
-    await mkdir(dir, { recursive: true })
-    await writeFile(path.join(dir, 'package.json'), JSON.stringify({ name, version }))
-    if (manifest) await writeFile(path.join(dir, 'kubb-extension.json'), JSON.stringify(manifest))
-  }
+  await Promise.all(
+    Object.entries(packages).map(async ([name, { version, manifest }]) => {
+      const dir = path.join(cwd, 'node_modules', name)
+      await mkdir(dir, { recursive: true })
+      await writeFile(path.join(dir, 'package.json'), JSON.stringify({ name, version }))
+      if (manifest) await writeFile(path.join(dir, 'kubb-extension.json'), JSON.stringify(manifest))
+    }),
+  )
   return cwd
 }
 

@@ -72,17 +72,20 @@ class Build {
   }
 
   #pack(): Promise<Packed> {
-    this.#packed ??= this.generate().then(async (generated) => {
-      // A copy, so the metadata matches the tarball even when a caller changes the generated build after pack().
-      const files = { ...generated.files }
-      const peerDependencies = { ...generated.peerDependencies }
-      const hashes = Object.fromEntries(Object.entries(files).map(([path, content]) => [path, hashOf(content)]))
-      const tarball = await pack({ files, packageInfo: { ...PLACEHOLDER_PACKAGE, peerDependencies } })
-
-      return { tarball, hashes, peerDependencies }
-    })
+    this.#packed ??= this.#createTarball()
 
     return this.#packed
+  }
+
+  async #createTarball(): Promise<Packed> {
+    const generated = await this.generate()
+    // A copy, so the metadata matches the tarball even when a caller changes the generated build after pack().
+    const files = { ...generated.files }
+    const peerDependencies = { ...generated.peerDependencies }
+    const hashes = Object.fromEntries(Object.entries(files).map(([path, content]) => [path, hashOf(content)]))
+    const tarball = await pack({ files, packageInfo: { ...PLACEHOLDER_PACKAGE, peerDependencies } })
+
+    return { tarball, hashes, peerDependencies }
   }
 }
 

@@ -315,7 +315,14 @@ class Runner extends RpcTarget implements RunnerApi {
     // A request that names no run gets an empty id, which the run refuses.
     const run = createRun({ id: runIdOf(input) ?? '' })
     this.#options.onRun?.(run)
-    const result = work(run).finally(() => run.close())
+    const track = async () => {
+      try {
+        return await work(run)
+      } finally {
+        run.close()
+      }
+    }
+    const result = track()
     // A disconnect can reject this after the remote caller disappeared.
     void result.catch(() => {})
 
@@ -526,13 +533,15 @@ async function runSession({
   signal?.addEventListener('abort', rpc.close, { once: true })
   // Cleared by the heartbeat once Studio calls connect(), which can take a while to load the config.
   let timer: ReturnType<typeof setTimeout> | undefined
-  void rpc.opened.then(() => {
+  const startDeadline = async (): Promise<void> => {
+    await rpc.opened
     if (session.closed || session.info) return
     timer = setTimeout(() => {
       if (session.info) session.closeIfFailed = rpc.close
       else rpc.close()
     }, CONNECT_TIMEOUT_MS)
-  })
+  }
+  void startDeadline()
 
   // Races each ping against a deadline, so a half-open socket can't hang it forever.
   const heartbeat = async (): Promise<void> => {
@@ -546,20 +555,18 @@ async function runSession({
       timedOut,
     ])
     clearTimeout(deadline)
-    if (failed) return rpc.close()
-    if (!session.closed) timer = setTimeout(heartbeat, heartbeatInterval)
+    if (failed) rpc.close()
+    else if (!session.closed) timer = setTimeout(heartbeat, heartbeatInterval)
   }
 
-  void session.connected.promise.then(
-    ({ runner, studioVersion }) => {
-      clearTimeout(timer)
-      // Connected, so a later failed connect() is Studio's retry, not a missed deadline.
-      session.closeIfFailed = undefined
-      events.emit(eventName.studioConnected, { url: studioUrl, runner, versions: { studio: studioVersion, kubb: kubbVersion, runner: version } })
-      if (!session.closed) timer = setTimeout(heartbeat, heartbeatInterval)
-    },
-    () => {},
-  )
+  const onConnected = ({ runner: identity, studioVersion }: RunnerConnectInfo): void => {
+    clearTimeout(timer)
+    // Connected, so a later failed connect() is Studio's retry, not a missed deadline.
+    session.closeIfFailed = undefined
+    events.emit(eventName.studioConnected, { url: studioUrl, runner: identity, versions: { studio: studioVersion, kubb: kubbVersion, runner: version } })
+    if (!session.closed) timer = setTimeout(heartbeat, heartbeatInterval)
+  }
+  void session.connected.promise.then(onConnected, () => {})
 
   const close = await rpc.closed
   clearTimeout(timer)
@@ -625,7 +632,8 @@ async function keepConnected({ options, events, openRpc }: ConnectionOptions): P
   const instanceId = randomUUID()
   let attempt = 0
 
-  while (!signal?.aborted) {
+  for (;;) {
+    if (signal?.aborted) return
     const { code, reason, connected } = await runSession({ options: resolved, events, openRpc, url, instanceId })
     if (signal?.aborted) return
 
@@ -645,7 +653,14 @@ async function keepConnected({ options, events, openRpc }: ConnectionOptions): P
 // Starts `serve` and hands its events to the host, which end when it does.
 function openConnection(serve: (events: RunnerEvents) => Promise<void>): RunnerConnection {
   const events = new RunnerEvents()
-  const closed = serve(events).finally(() => events.close())
+  const serveUntilClosed = async () => {
+    try {
+      await serve(events)
+    } finally {
+      events.close()
+    }
+  }
+  const closed = serveUntilClosed()
   // A host can read `events` to the end before it awaits `closed`.
   closed.catch(() => {})
 

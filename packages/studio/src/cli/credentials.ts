@@ -125,14 +125,15 @@ export async function writeCredentials(credentials: Credentials): Promise<void> 
  * Saves the runner key in the keychain. Resolves `false` when there is no key or no keychain takes it,
  * so the key has to go into the credential file.
  */
-function storeKey(privateKey: string | undefined): Promise<boolean> {
-  if (privateKey === undefined) return Promise.resolve(false)
-  return keychainEntry()
-    .then(async (entry) => {
-      await entry?.setPassword(privateKey)
-      return entry !== null
-    })
-    .catch(() => false)
+async function storeKey(privateKey: string | undefined): Promise<boolean> {
+  if (privateKey === undefined) return false
+  try {
+    const entry = await keychainEntry()
+    await entry?.setPassword(privateKey)
+    return entry !== null
+  } catch {
+    return false
+  }
 }
 
 function writeCredentialFile({ privateKey, ...credentials }: Credentials, inKeychain: boolean): Promise<void> {
@@ -154,6 +155,11 @@ async function keychainEntry() {
 const LOCK_STALE_MS = 10_000
 const LOCK_RETRY_MS = 25
 
+async function isStale(lock: string): Promise<boolean> {
+  const { mtimeMs } = await stat(lock)
+  return Date.now() - mtimeMs > LOCK_STALE_MS
+}
+
 /**
  * Takes the lock and resolves `true`, or resolves `false` while another process holds it. A lock
  * older than {@link LOCK_STALE_MS} was left by a process that died, and is cleared for the next try.
@@ -168,7 +174,6 @@ async function tryLock(lock: string): Promise<boolean> {
   )
   if (taken) return true
 
-  const isStale = (dir: string) => stat(dir).then(({ mtimeMs }) => Date.now() - mtimeMs > LOCK_STALE_MS)
   if (!(await isStale(lock).catch(() => false))) return false
   // Moving the lock aside is atomic: one contender takes it, and the others find it gone.
   const aside = `${lock}.${randomUUID()}`
@@ -219,11 +224,13 @@ async function withLock<T>(run: (assertOwner: () => Promise<void>) => Promise<T>
   while (!(await tryLock(lock))) await sleep(LOCK_RETRY_MS)
   const owner = randomUUID()
   await writeFile(ownerFile, owner)
-  const owns = () =>
-    readFile(ownerFile, 'utf8').then(
-      (stored) => stored === owner,
-      () => false,
-    )
+  const owns = async () => {
+    try {
+      return (await readFile(ownerFile, 'utf8')) === owner
+    } catch {
+      return false
+    }
+  }
   // A keychain prompt can keep the owner waiting past LOCK_STALE_MS, so it keeps the lock fresh.
   const renew = setInterval(() => {
     const now = new Date()

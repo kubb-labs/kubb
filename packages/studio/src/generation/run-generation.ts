@@ -126,7 +126,7 @@ function refusedStudioInput({ mode, studioInput }: { mode: GenerationMode; studi
   return undefined
 }
 
-function mergeStudioExtensions({
+async function mergeStudioExtensions({
   config,
   patch,
   extensions,
@@ -141,17 +141,21 @@ function mergeStudioExtensions({
   options: GenerationContext['options']
   events: EventRun
 }) {
-  return Promise.all([
-    mergePlugins({ diskPlugins: config.plugins, studioPlugins: patch?.plugins, extensions, root: options.root }).then((merged) => {
-      assertOutputPaths({ plugins: merged ?? [], diskPlugins: config.plugins, root, outputPath: config.output.path })
-      return merged
-    }),
-    mergeAdapter({ diskAdapter: config.adapter, studioOptions: patch?.adapter, extensions, root: options.root }),
-  ]).catch((caught: unknown) => {
+  const mergeAllowedPlugins = async () => {
+    const merged = await mergePlugins({ diskPlugins: config.plugins, studioPlugins: patch?.plugins, extensions, root: options.root })
+    assertOutputPaths({ plugins: merged ?? [], diskPlugins: config.plugins, root, outputPath: config.output.path })
+    return merged
+  }
+  try {
+    return await Promise.all([
+      mergeAllowedPlugins(),
+      mergeAdapter({ diskAdapter: config.adapter, studioOptions: patch?.adapter, extensions, root: options.root }),
+    ])
+  } catch (error) {
     // Thrown before core runs, so nothing else reports it to the host.
-    Diagnostics.emit(events, caught)
-    throw caught
-  })
+    Diagnostics.emit(events, error)
+    throw error
+  }
 }
 
 // The parsed input and its document are kept only for `readInput` and `readDocument`, which need `allowReadInput`.

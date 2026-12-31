@@ -22,7 +22,7 @@ export type WorkerRecord = {
    */
   startedAt?: number | undefined
 }
-const states: Array<WorkerState> = ['starting', 'connected', 'reconnecting', 'authentication required', 'stopped']
+const states = new Set<WorkerState>(['starting', 'connected', 'reconnecting', 'authentication required', 'stopped'])
 export const getWorkerLogPath = () => path.join(getProjectKubbHome(), 'worker.log')
 const statePath = (home = getProjectKubbHome()) => path.join(home, 'worker.json')
 
@@ -121,7 +121,7 @@ async function readWorker(home?: string): Promise<WorkerRecord | null> {
       Number.isInteger(record.port) &&
       (record.port ?? 0) > 0 &&
       (record.port ?? 0) <= 65535 &&
-      states.includes(record.state as WorkerState)
+      states.has(record.state as WorkerState)
       ? (record as WorkerRecord)
       : null
   } catch {
@@ -153,7 +153,7 @@ function requestWorker(record: WorkerRecord, command: 'status' | 'stop'): Promis
     socket.once('end', () => {
       try {
         const response = JSON.parse(received) as WorkerRecord
-        if (response.id !== record.id || response.pid !== record.pid || !states.includes(response.state)) {
+        if (response.id !== record.id || response.pid !== record.pid || !states.has(response.state)) {
           throw new Diagnostics.Error({ code: Diagnostics.code.internalError, severity: 'error', message: 'Worker identity changed' })
         }
         resolve(response)
@@ -294,15 +294,15 @@ class WorkerServer {
     const value = JSON.stringify(record)
     // Recover from an earlier failed write so one error does not freeze the record on disk.
     // The caller still gets its own write's result.
-    const write = this.#saving
-      .catch(() => {})
-      .then(async () => {
-        const temporary = `${statePath()}.${record.id}`
-        await writeFile(temporary, value, { mode: 0o600 })
-        await rename(temporary, statePath())
-      })
+    const write = this.#saving.catch(() => {}).then(() => this.#write({ id: record.id, value }))
     this.#saving = write
     return write
+  }
+
+  async #write({ id, value }: { id: string; value: string }): Promise<void> {
+    const temporary = `${statePath()}.${id}`
+    await writeFile(temporary, value, { mode: 0o600 })
+    await rename(temporary, statePath())
   }
 
   #accept(socket: Socket): void {
@@ -401,7 +401,8 @@ export async function startWorker(options: StudioOptions, prepare: () => Promise
       child.once('exit', exited)
       const ready = (message: unknown) => {
         if (!message || typeof message !== 'object' || !('started' in message) || message.started !== true) {
-          return done(new Error('Invalid worker startup response'))
+          done(new Error('Invalid worker startup response'))
+          return
         }
         done()
       }
