@@ -11,7 +11,7 @@ navigation:
 
 # Generate code from your API spec with Vite
 
-`kubb/vite` runs your `kubb.config.ts` once, when `vite build` or the dev server starts. [Build tool plugins](/docs/6.x/integrations/build-tools) covers the `config` option and how the build runs Kubb.
+`kubb/vite` adds Kubb to Vite. [Build tool plugins](/docs/6.x/integrations/build-tools) covers when Kubb runs, the options, and spec imports.
 
 ::steps{level="2"}
 

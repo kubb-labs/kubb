@@ -11,7 +11,7 @@ navigation:
 
 # Generate code from your API spec with Astro
 
-`kubb/astro` runs your `kubb.config.ts` once, when `astro build` or `astro dev` starts. [Build tool plugins](/docs/6.x/integrations/build-tools) covers the `config` option and how the build runs Kubb.
+`kubb/astro` adds Kubb to Astro. [Build tool plugins](/docs/6.x/integrations/build-tools) covers when Kubb runs, the options, and spec imports.
 
 ::steps{level="2"}
 
