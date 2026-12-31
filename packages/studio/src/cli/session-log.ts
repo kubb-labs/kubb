@@ -6,7 +6,7 @@ import { RunnerCloseCode } from '../protocol.ts'
 // Loading it adds the names of the Studio events to `eventName`.
 import '../socket/runner-events.ts'
 import type { RunnerEvent, StudioEvent } from '../socket/runner-events.ts'
-import { toFlag } from './commands/command-args.ts'
+import { toFlag } from './commands/args.ts'
 
 /** One line of a Studio session's run log: the time, the request, who sent it, and how it ended. */
 function formatRunLine({ request, result, requestedBy }: { request: string; result: string; requestedBy?: string | undefined }): string {

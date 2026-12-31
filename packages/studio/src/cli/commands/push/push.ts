@@ -1,6 +1,6 @@
 import { define } from 'gunshi'
 import { configArg, logLevelArg } from '@kubb/core/internal/terminal'
-import { studioConnectionArgs } from '../command-args.ts'
+import { studioConnectionArgs } from '../args.ts'
 
 export const command = define({
   name: 'push',

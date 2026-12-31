@@ -5,7 +5,7 @@ import { command as startCommand } from './commands/start/start.ts'
 import { command as pushCommand } from './commands/push/push.ts'
 import { command as buildCommand } from './commands/builds/build.ts'
 import { command, routeStudioFlags } from './index.ts'
-import { toRunnerPermissions } from './commands/command-args.ts'
+import { toRunnerPermissions } from './commands/args.ts'
 
 const runStudio = vi.hoisted(() => vi.fn((_values: unknown, action: (options: unknown) => Promise<unknown>) => action({})))
 const login = vi.hoisted(() => vi.fn())

@@ -1,5 +1,5 @@
 import { logLevelArg } from '@kubb/core/internal/terminal'
-import { studioConnectionArgs, studioOpenArg } from '../command-args.ts'
+import { studioConnectionArgs, studioOpenArg } from '../args.ts'
 import { studioCommand } from '../studio-command.ts'
 
 export const command = studioCommand({

@@ -8,7 +8,7 @@ import type { CLIOptions, Config } from '@kubb/core'
 import { Diagnostics } from '@kubb/core'
 import { version } from '../../package.json'
 import type { RunnerPermission } from '../protocol.ts'
-import { type studioPermissionArgs, toRunnerPermissions } from './commands/command-args.ts'
+import { type studioPermissionArgs, toRunnerPermissions } from './commands/args.ts'
 import { CredentialStore } from './credentials.ts'
 
 export type StudioOptions = {
