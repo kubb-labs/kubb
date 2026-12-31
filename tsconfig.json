@@ -14,6 +14,7 @@
       "@kubb/ast": ["./packages/ast/src/index.ts"],
       "@kubb/core": ["./packages/core/src/index.ts"],
       "@kubb/kit": ["./packages/kit/src/index.ts"],
+      "@kubb/kit/testing": ["./packages/kit/src/testing.ts"],
       "@kubb/build": ["./packages/build/src/index.ts"],
       "@kubb/studio": ["./packages/studio/src/index.ts"],
       "@kubb/studio/cli": ["./packages/studio/src/cli/index.ts"],

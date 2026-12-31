@@ -134,6 +134,8 @@ npx vitest run src/plugin.test.ts
 
 Vitest reports one passing test, and no file touches the disk.
 
+To test one template without a spec, use [`renderTemplate`](/docs/6.x/reference/kit/testing).
+
 ::
 
 ## Continue
