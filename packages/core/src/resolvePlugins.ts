@@ -81,7 +81,7 @@ const exampleFactory: Record<ExtensionKind, string> = { plugin: 'pluginTs()', ad
  * Throws `KUBB_INVALID_PLUGIN_OPTIONS` when an extension in the config is not an object, such as a
  * factory passed without calling it.
  */
-export function assertExtension({ extension, kind, path }: { extension: unknown; kind: ExtensionKind; path: string }): void {
+function assertExtension({ extension, kind, path }: { extension: unknown; kind: ExtensionKind; path: string }): void {
   if (typeof extension === 'object' && extension !== null) return
 
   const expected = kind === 'adapter' ? 'an adapter' : `a ${kind}`
