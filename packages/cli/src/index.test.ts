@@ -24,6 +24,7 @@ describe('run', () => {
     })
     vi.stubEnv('DO_NOT_TRACK', '')
     vi.stubEnv('KUBB_DISABLE_TELEMETRY', '')
+    vi.stubEnv('KUBB_TELEMETRY_DEBUG', '')
     vi.stubEnv('CI', '')
     // Keeps every run away from the real update check, which reads ~/.kubb and calls npm.
     vi.spyOn(updateNotice, 'startUpdateNotice').mockReturnValue({ print: async () => {} })

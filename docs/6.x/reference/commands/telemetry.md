@@ -47,7 +47,7 @@ kubb telemetry status --json
 
 | Field           | What it holds                                                            |
 | --------------- | ------------------------------------------------------------------------ |
-| `enabled`       | The stored setting                                                       |
+| `enabled`       | The stored setting, `true` when none is stored                           |
 | `disabledByEnv` | Whether `DO_NOT_TRACK` or `KUBB_DISABLE_TELEMETRY` turns telemetry off   |
 | `debug`         | Whether `KUBB_TELEMETRY_DEBUG` prints the payload in place of sending it |
 
