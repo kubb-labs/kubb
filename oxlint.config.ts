@@ -140,12 +140,12 @@ export default defineConfig({
     'vitest/prefer-importing-vitest-globals': 'error',
     'vitest/consistent-test-filename': ['error', { pattern: String.raw`\.test\.(tsx?|js)$`, allTestPattern: String.raw`\.(test|spec)\.[cm]?[jt]sx?$` }],
 
-    // Size limits stay warnings, so no file needs an exception.
-    complexity: ['warn', { max: 20 }],
-    'max-depth': ['warn', { max: 4 }],
-    'max-lines': ['warn', { max: 400, skipBlankLines: true, skipComments: true }],
-    'max-lines-per-function': ['warn', { max: 100, skipBlankLines: true, skipComments: true }],
-    'max-params': ['warn', { max: 4 }],
+    // Size limits. Split a file or function that passes one.
+    complexity: ['error', { max: 20 }],
+    'max-depth': ['error', { max: 4 }],
+    'max-lines': ['error', { max: 400, skipBlankLines: true, skipComments: true }],
+    'max-lines-per-function': ['error', { max: 100, skipBlankLines: true, skipComments: true }],
+    'max-params': ['error', { max: 4 }],
 
     // It reports a registry key type that is `never` until a plugin adds an entry, so it cannot be an error.
     'typescript/no-redundant-type-constituents': 'warn',

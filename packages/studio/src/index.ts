@@ -1,6 +1,7 @@
 import './global.ts'
 export { generateRunnerKey, getRunnerPublicKey, getTokenRefreshPayload, signRunnerPayload, verifyRunnerSignature } from './runner/runner-key.ts'
-export { connectRunner, serveRunner, type ConnectRunnerOptions, type ServeRunnerOptions } from './session/connect-runner.ts'
+export { connectRunner, serveRunner } from './session/connect-runner.ts'
+export type { ConnectRunnerOptions, ServeRunnerOptions } from './session/runner-options.ts'
 export { IncompatibleRunnerError, InvalidRunnerTokenError } from './runner/runner-errors.ts'
 export type { RunnerConnection, RunnerEvent, StudioConnectedContext, StudioEvent, StudioEventPayloads } from './runner/runner-events.ts'
 export type { BuildModule, RunnerBuildOptions } from './generation/run-build.ts'
