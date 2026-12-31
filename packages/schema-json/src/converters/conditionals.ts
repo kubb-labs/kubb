@@ -1,7 +1,7 @@
 import { ast } from '@kubb/kit'
-import { arrayKeywords } from '../keywords.ts'
-import type { ParseFn } from '../schema-rules.ts'
-import type { SchemaObject } from '../schema-object.ts'
+import { arrayKeywords } from '../schema/keywords.ts'
+import type { ParseFn } from '../schema/convert-context.ts'
+import type { SchemaObject } from '../schema/schema-object.ts'
 import { acceptAnyValue } from './not.ts'
 
 type Conditional = NonNullable<ast.SchemaNode['conditionals']>[number]

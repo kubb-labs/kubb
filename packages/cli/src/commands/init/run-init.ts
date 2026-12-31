@@ -10,7 +10,7 @@ import { createKubb, Diagnostics, readInstalledPackages, type RegistryEntry } fr
 import { fetchRegistryIndex, incompatibility, installSpec } from '../../registry/registry.ts'
 import { Installer } from '../../package-manager/installer.ts'
 import { createPackageManager, type PackageManager } from '../../package-manager/package-manager.ts'
-import { installRuntimeDependencies, missingRuntimeDependencies, toRuntimeSpecs } from '../runtime-dependencies.ts'
+import { installRuntimeDependencies, missingRuntimeDependencies, toRuntimeSpecs } from '../../package-manager/runtime-dependencies.ts'
 import { addGenerateScript, generateScript } from './generate-script.ts'
 import { missingPluginDependencies, resolvePlugins } from './plugin-selection.ts'
 import { findSpecFiles, isHttpUrl, readSpecInfo } from './spec-files.ts'

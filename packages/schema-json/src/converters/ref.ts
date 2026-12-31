@@ -1,7 +1,7 @@
 import { ast } from '@kubb/kit'
-import { pickExtensions } from '../schema-checks.ts'
-import { createNode } from '../create-node.ts'
-import type { ConvertContext } from '../schema-rules.ts'
+import { pickExtensions } from '../schema/schema-checks.ts'
+import { createNode } from '../schema/create-node.ts'
+import type { ConvertContext } from '../schema/convert-context.ts'
 import { parseNarrowed } from './narrowing.ts'
 
 /**

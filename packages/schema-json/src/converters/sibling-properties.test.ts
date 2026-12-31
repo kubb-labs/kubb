@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { createRefs } from '../refs.ts'
-import type { SchemaObject } from '../schema-object.ts'
+import { createRefs } from '../schema/refs.ts'
+import type { SchemaObject } from '../schema/schema-object.ts'
 import { collectSiblingProperties } from './sibling-properties.ts'
 
 describe('collectSiblingProperties', () => {
