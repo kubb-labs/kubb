@@ -28,6 +28,7 @@
   "devDependencies": {
     "@changesets/changelog-github": "^2.0.1",
     "@changesets/cli": "^3.2.0",
+    "@jridgewell/sourcemap-codec": "1.6.0",
     "@types/node": "catalog:",
     "@vitest/coverage-v8": "catalog:",
     "bun-types": "^1.5.0",

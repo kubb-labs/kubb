@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { type ArrayExpression, type ObjectExpression, parseExpression } from './source-nodes.ts'
+import type { ArrayExpression, ObjectExpression } from '@kubb/core/parser'
+import { parseExpression } from './source-nodes.ts'
 import { appendItem, printValue, quotes, removeItem } from './text.ts'
 
 /** Parses `source` as one object or array literal; an object needs parentheses to read as an expression. */

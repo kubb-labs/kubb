@@ -55,17 +55,13 @@
     "@kubb/adapter-oas": "workspace:*",
     "@kubb/core": "workspace:*",
     "@types/node": "catalog:",
-    "gunshi": "^0.37.3",
-    "jiti": "^2.7.0",
-    "yuku": "^0.31.0"
+    "gunshi": "^0.37.3"
   },
   "peerDependencies": {
     "@clack/prompts": "^1.9.1",
     "@kubb/adapter-oas": "workspace:*",
     "@kubb/core": "workspace:*",
-    "gunshi": "^0.37.3",
-    "jiti": "^2.7.0",
-    "yuku": "^0.31.0"
+    "gunshi": "^0.37.3"
   },
   "engines": {
     "node": ">=24"

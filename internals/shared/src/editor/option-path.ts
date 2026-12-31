@@ -1,5 +1,6 @@
 import { defined } from '@internals/utils'
-import { type Expression, type ObjectExpression, nodeTypes } from './source-nodes.ts'
+import type { Expression, ObjectExpression } from '@kubb/core/parser'
+import { nodeTypes } from './source-nodes.ts'
 import { appendItem, printKey, printValue, type Quote, removeItem, replaceText, wrapPath } from './text.ts'
 import type { OptionValue } from './config-edit.ts'
 import type { EditResult } from './edit-result.ts'
