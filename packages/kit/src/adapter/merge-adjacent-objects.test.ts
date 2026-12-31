@@ -1,7 +1,7 @@
 import { ast } from '@kubb/ast'
 import type { SchemaNode } from '@kubb/ast'
 import { describe, expect, it } from 'vitest'
-import { mergeAdjacentObjectsLazy } from './merge-adjacent-schemas.ts'
+import { mergeAdjacentObjectsLazy } from './merge-adjacent-objects.ts'
 
 function mergeAdjacentObjects(members: Array<SchemaNode>): Array<SchemaNode> {
   return [...mergeAdjacentObjectsLazy(members)]
