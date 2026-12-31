@@ -65,24 +65,22 @@
     "typecheck": "tsc"
   },
   "dependencies": {
-    "@clack/core": "^1.6.1",
-    "@clack/prompts": "^1.9.1",
-    "@gunshi/plugin-dryrun": "^0.37.3",
     "@kubb/core": "workspace:*",
-    "chokidar": "^6.0.1",
-    "gunshi": "^0.37.3",
     "jiti": "^2.7.0",
-    "package-manager-detector": "^1.10.0",
-    "pretty-ms": "catalog:",
-    "tinyexec": "catalog:",
-    "verkit": "^0.5.0",
     "yuku": "^0.31.0"
   },
   "devDependencies": {
+    "@clack/core": "^1.6.1",
+    "@clack/prompts": "^1.9.1",
+    "@gunshi/plugin-dryrun": "^0.37.3",
     "@internals/shared": "workspace:*",
     "@internals/utils": "workspace:*",
     "@kubb/adapter-oas": "workspace:*",
-    "@kubb/studio": "workspace:*"
+    "@kubb/studio": "workspace:*",
+    "gunshi": "^0.37.3",
+    "package-manager-detector": "^1.10.0",
+    "tinyexec": "catalog:",
+    "verkit": "^0.5.0"
   },
   "peerDependencies": {
     "@kubb/adapter-oas": "workspace:*",

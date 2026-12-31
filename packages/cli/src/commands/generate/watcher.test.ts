@@ -1,4 +1,4 @@
-import { mkdtemp, rename, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, rename, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, relative } from 'node:path'
 import { stripVTControlCharacters } from 'node:util'
@@ -44,5 +44,45 @@ describe('startWatcher', () => {
     expect(builds).toStrictEqual([[file]])
     expect(messages.length).toBeGreaterThan(0)
     expect(messages.every((message) => stripVTControlCharacters(message).endsWith(`${relative(process.cwd(), file)} changed`))).toBe(true)
+  })
+
+  it('watches a folder at any depth and skips node_modules', async () => {
+    dir = await mkdtemp(join(tmpdir(), 'kubb-watch-'))
+    await mkdir(join(dir, 'specs', 'pets'), { recursive: true })
+    await mkdir(join(dir, 'node_modules', 'pkg'), { recursive: true })
+    const builds: Array<Array<string>> = []
+    const messages: Array<string> = []
+
+    stops.push(
+      await startWatcher(
+        [dir],
+        async (paths) => {
+          builds.push(paths)
+        },
+        { info: (message) => messages.push(stripVTControlCharacters(message)), error: (message) => messages.push(message) },
+      ),
+    )
+    await new Promise((resolve) => setTimeout(resolve, 50))
+
+    await writeFile(join(dir, 'node_modules', 'pkg', 'index.js'), '')
+    await new Promise((resolve) => setTimeout(resolve, 400))
+    expect(builds).toStrictEqual([])
+
+    await writeFile(join(dir, 'specs', 'pets', 'petstore.yaml'), 'openapi: 3.1.0\n')
+    await vi.waitFor(() => expect(builds).toStrictEqual([[dir]]), { timeout: 2_000 })
+    expect(messages.every((message) => message.endsWith(`${relative(process.cwd(), join(dir, 'specs', 'pets', 'petstore.yaml'))} changed`))).toBe(true)
+  })
+
+  it('reports a removed file', async () => {
+    dir = await mkdtemp(join(tmpdir(), 'kubb-watch-'))
+    const file = join(dir, 'petstore.yaml')
+    await writeFile(file, 'openapi: 3.1.0\n')
+    const messages: Array<string> = []
+
+    stops.push(await startWatcher([file], async () => {}, { info: (message) => messages.push(stripVTControlCharacters(message)), error: () => {} }))
+    await new Promise((resolve) => setTimeout(resolve, 50))
+
+    await rm(file)
+    await vi.waitFor(() => expect(messages.at(-1)).toMatch(/petstore\.yaml removed$/), { timeout: 2_000 })
   })
 })

@@ -17,7 +17,6 @@ catalog:
   oxfmt: ^0.85.0
   oxlint: ^1.100.0
   oxlint-tsgolint: ^7.1.2000
-  pretty-ms: ^10.0.0
   "tinyexec": ^1.6.0
   tsdown: ^0.23.13
   typescript: ^7.1.2

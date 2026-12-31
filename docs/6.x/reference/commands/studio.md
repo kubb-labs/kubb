@@ -22,6 +22,9 @@ navigation:
 kubb studio [action] [options]
 ```
 
+> [!IMPORTANT]
+> `kubb studio` needs `@kubb/studio` at the same version as `kubb`: `npm i -D @kubb/studio`. Without it, the command prints how to install it.
+
 > [!TIP]
 > New to Kubb Studio? Follow [Connect a project to Kubb Studio](https://kubb.studio/docs/runners/connect-a-project).
 
