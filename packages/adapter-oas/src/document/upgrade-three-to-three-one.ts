@@ -101,17 +101,22 @@ function isPlainNode(value: unknown): value is Node {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-// A segment under a map of OpenAPI names is a name. An `x-` key there is an extension where the map allows one: the
-// Paths Object, an operation's Responses Object, and the expressions of a callback.
+// The maps of names where an `x-` key is an extension: the Paths Object, an operation's Responses Object, and the
+// expressions of a callback.
+function takesExtensions({ parent, depth }: Pick<Step, 'parent' | 'depth'>): boolean {
+  if (parent.nameLevels === 1 && parent.parentNameLevels === 2) return true
+  if (parent.last === 'paths') return depth === 1
+  if (parent.last !== 'responses') return false
+
+  return depth > 2 || (depth === 2 && parent.first !== 'components')
+}
+
+// A segment under a map of OpenAPI names is a name, unless it is an `x-` key where the map takes extensions.
 function isObjectName({ parent, depth, segment }: Step): boolean {
   if (parent.nameLevels === 0) return false
   if (!segment.startsWith('x-')) return true
 
-  const isPaths = depth === 1 && parent.last === 'paths'
-  const isResponses = parent.last === 'responses' && !(depth === 1 || (depth === 2 && parent.first === 'components'))
-  const isCallbackExpression = parent.nameLevels === 1 && parent.parentNameLevels === 2
-
-  return !isPaths && !isResponses && !isCallbackExpression
+  return !takesExtensions({ parent, depth })
 }
 
 function userKeysAfter(segment: string): number {
@@ -136,14 +141,25 @@ function startsData({ parent, segment }: { parent: Position; segment: string }):
   return !(segment === 'default' && parent.last === 'responses' && !parent.namedMap1)
 }
 
-// The schema and name counters of the path of `parent` plus `segment`.
-function enterCounters({ position, parent, depth, segment }: Step & { position: Position }): void {
+type Entry = Step & { position: Position }
+
+function startsSchema({ parent, segment }: Pick<Step, 'parent' | 'segment'>): boolean {
+  if (parent.schema || parent.userKeys > 0) return false
+
+  return schemaSegments.has(segment) || segment.endsWith('Schema')
+}
+
+// While looking for a schema keyword: whether one was found, and how many segments to skip as names first.
+function enterSchema({ position, parent, segment }: Entry): void {
+  position.schema = parent.schema || startsSchema({ parent, segment })
+  position.userKeys = parent.userKeys > 0 ? parent.userKeys - 1 : userKeysAfter(segment)
+}
+
+// How many of the next segments name OpenAPI objects. A schema above ends that for good.
+function enterNames({ position, parent, depth, segment }: Entry): void {
   const namesEnded = parent.namesEnded || (parent.nameLevels === 0 && parent.schema)
-  const startsSchema = !parent.schema && parent.userKeys === 0 && (schemaSegments.has(segment) || segment.endsWith('Schema'))
   const nameLevels = parent.nameLevels > 0 ? parent.nameLevels - 1 : nameLevelsAfter({ segment, depth })
 
-  position.schema = parent.schema || startsSchema
-  position.userKeys = parent.userKeys > 0 ? parent.userKeys - 1 : userKeysAfter(segment)
   position.namesEnded = namesEnded
   position.nameLevels = namesEnded ? 0 : nameLevels
   position.parentNameLevels = parent.nameLevels
@@ -155,26 +171,44 @@ function isNamedMap({ parent, segment }: Pick<Step, 'parent' | 'segment'>): bool
   return namedSchemaMaps.has(segment) && !parent.namedMap
 }
 
-// Fills `position` with the path of `parent` plus `segment`. `depth` is the length of the parent path.
-function enter({ position, parent, depth, segment }: Step & { position: Position }): void {
+function isExamplesMap({ parent, depth, segment }: Step): boolean {
+  if (segment !== 'examples' || depth === 0) return false
+
+  return !parent.namedMap && parent.nameLevels === 0
+}
+
+// What the segment starts when it is a keyword and not a name: a map of subschemas, an extension, or a value.
+function enterKeyword({ position, parent, depth, segment }: Entry): void {
   const isName = isObjectName({ parent, depth, segment })
   const isExtension = !isName && !parent.namedMap && segment.startsWith('x-')
-  const isExamplesMap = segment === 'examples' && depth > 0 && !parent.namedMap && parent.nameLevels === 0
 
-  enterCounters({ position, parent, depth, segment })
   position.namedMap = !isName && isNamedMap({ parent, segment })
-  position.namedMap1 = parent.namedMap
-  position.namedMap2 = parent.namedMap1
   position.extension = parent.extension || isExtension
   position.data = parent.data || (!isName && startsData({ parent, segment }))
-  position.examplesMap = parent.examplesMap || isExamplesMap
-  position.schemaObject = position.schema && !position.namedMap && !position.extension
+  position.examplesMap = parent.examplesMap || isExamplesMap({ parent, depth, segment })
+}
+
+// The answers and segments of the paths above, which a few rules look back at.
+function enterHistory({ position, parent, depth, segment }: Entry): void {
+  position.namedMap1 = parent.namedMap
+  position.namedMap2 = parent.namedMap1
   position.schemaObject1 = parent.schemaObject
   position.schemaObject2 = parent.schemaObject1
   position.last = segment
   position.last2 = parent.last
   position.last3 = parent.last2
   position.first = depth === 0 ? segment : parent.first
+}
+
+// Fills `position` with the path of `parent` plus `segment`. `depth` is the length of the parent path.
+function enter(entry: Entry): void {
+  const { position } = entry
+
+  enterSchema(entry)
+  enterNames(entry)
+  enterKeyword(entry)
+  enterHistory(entry)
+  position.schemaObject = position.schema && !position.namedMap && !position.extension
 }
 
 // Copies a value the upgrade does not read, in the shape the walk copies everything else: an array inside an array stays shared.
@@ -189,17 +223,29 @@ function copyOpaque(node: Node): Node {
   return result
 }
 
+function canBeNullableComposition(schema: Node): boolean {
+  return schema.nullable === true && schema.type === undefined && typeof schema.$ref !== 'string'
+}
+
 // A nullable schema without a `type` that is an `allOf`, `anyOf` or `oneOf`, and what its `anyOf` with `null` wraps.
 function getNullableComposition(schema: Node): Composition | undefined {
-  if (schema.nullable !== true || schema.type !== undefined || typeof schema.$ref === 'string') return undefined
+  if (!canBeNullableComposition(schema)) return undefined
   const keywords = compositionKeywords.filter((keyword) => Array.isArray(schema[keyword]))
   if (keywords.length === 0) return undefined
 
-  const { allOf, anyOf, oneOf } = schema
-  const composition = { ...(allOf === undefined ? {} : { allOf }), ...(anyOf === undefined ? {} : { anyOf }), ...(oneOf === undefined ? {} : { oneOf }) }
+  const composition = Object.fromEntries(compositionKeywords.filter((keyword) => schema[keyword] !== undefined).map((keyword) => [keyword, schema[keyword]]))
+  const { allOf } = schema
   const unwrapAllOf = Object.keys(composition).length === 1 && Array.isArray(allOf) && allOf.length === 1
 
   return { base: unwrapAllOf ? (allOf as Array<unknown>)[0] : composition, keywords, unwrapAllOf }
+}
+
+// Some exporters write a member of a `oneOf` or `anyOf` with only `nullable: true` to mean "or null".
+function isNullMember({ schema, position }: { schema: Node; position: Position }): boolean {
+  if (!position.schemaObject2 || !arrayIndex.test(position.last ?? '')) return false
+  if (position.last2 !== 'oneOf' && position.last2 !== 'anyOf') return false
+
+  return isNullableOnly(schema)
 }
 
 function isNullableOnly(schema: Node): boolean {
@@ -381,9 +427,7 @@ class Upgrader {
       return schema
     }
 
-    // Some exporters write a member with only `nullable: true` to mean "or null".
-    const isUnionMember = position.schemaObject2 && (position.last2 === 'oneOf' || position.last2 === 'anyOf') && arrayIndex.test(position.last ?? '')
-    if (isUnionMember && isNullableOnly(schema)) schema.type = 'null'
+    if (isNullMember({ schema, position })) schema.type = 'null'
 
     return schema
   }
@@ -412,22 +456,27 @@ class Upgrader {
     if (!tokens) return ref
 
     const output: Array<string> = []
-    for (let index = 0; index < tokens.length; index++) {
-      const keyword = tokens[index]!
-      const composition = this.#compositions.get(JSON.stringify(tokens.slice(0, index)))
-      if (!composition?.keywords.includes(keyword)) {
-        output.push(keyword)
-        continue
-      }
-
-      output.push('anyOf', '0')
-      const isUnwrapped = keyword === 'allOf' && composition.unwrapAllOf && tokens[index + 1] === '0'
-      if (isUnwrapped) index++
-      if (!isUnwrapped) output.push(keyword)
-    }
+    for (let index = 0; index < tokens.length; index++) index += this.#relocateToken({ tokens, index, output })
     const isUnchanged = output.length === tokens.length && output.every((token, index) => token === tokens[index])
 
     return isUnchanged ? ref : `#/${output.map((token) => encodeURIComponent(escapePointerToken(token))).join('/')}`
+  }
+
+  // Adds the token at `index` to `output`, under `anyOf/0` when a nullable composition was wrapped there. Returns how
+  // many of the next tokens it used up: the `0` of an `allOf` with one member, which the wrap replaced with that member.
+  #relocateToken({ tokens, index, output }: { tokens: Array<string>; index: number; output: Array<string> }): number {
+    const keyword = tokens[index]!
+    const composition = this.#compositions.get(JSON.stringify(tokens.slice(0, index)))
+    if (!composition?.keywords.includes(keyword)) {
+      output.push(keyword)
+      return 0
+    }
+
+    output.push('anyOf', '0')
+    if (keyword === 'allOf' && composition.unwrapAllOf && tokens[index + 1] === '0') return 1
+    output.push(keyword)
+
+    return 0
   }
 }
 
