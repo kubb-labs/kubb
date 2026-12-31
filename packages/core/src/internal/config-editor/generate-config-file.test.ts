@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { readConfig } from '../editor/read.ts'
+import { readConfig } from './read-config.ts'
 import { generateConfigFile } from './generate-config-file.ts'
 
 describe('generateConfigFile', () => {

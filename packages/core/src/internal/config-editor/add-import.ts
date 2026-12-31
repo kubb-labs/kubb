@@ -1,5 +1,5 @@
-import { getPosition, type Quote } from './text.ts'
-import { isImportStatement, moduleKinds, type ParsedConfig } from './find.ts'
+import { getPosition, type Quote } from './source-text.ts'
+import { isImportStatement, moduleKinds, type ParsedConfig } from './parsed-config.ts'
 
 /** Adds the import after the last one, matching its semicolon style. */
 export function addImport({

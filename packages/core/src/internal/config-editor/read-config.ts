@@ -1,10 +1,10 @@
 import type { CallExpression, ObjectExpression } from '../../typescript/parser.ts'
 import { nodeTypes, parseExpression, parseSource } from './source-nodes.ts'
-import { isSafeKey, pickOutput, toExportName } from './rules.ts'
-import { getPosition } from './text.ts'
+import { isSafeKey, pickOutput, toExportName } from './edit-rules.ts'
+import { getPosition } from './source-text.ts'
 import { type ConfigFileView, type ConfigView, extensionKinds, type OptionsView, type OptionValue, type PluginView } from './config-edit.ts'
-import type { FactoryCall, ParsedConfig } from './find.ts'
-import { findCalls, findConfigs, findDisabled, findProperty, getConfigName, getImports, getKey, getOutput, isOverridden, readLiteral } from './find.ts'
+import type { FactoryCall, ParsedConfig } from './parsed-config.ts'
+import { findCalls, findConfigs, findDisabled, findProperty, getConfigName, getImports, getKey, getOutput, isOverridden, readLiteral } from './parsed-config.ts'
 
 // Reading options
 

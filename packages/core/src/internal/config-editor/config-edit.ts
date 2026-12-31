@@ -89,3 +89,6 @@ export type ExtensionEntry = {
 
 /** Installed extensions by package name, the only ones Studio may import besides `@kubb/plugin-*`. */
 export type InstalledExtensions = ReadonlyMap<string, ExtensionEntry>
+
+/** The source after an edit, or why the edit was refused. */
+export type EditResult = { source: string } | { reason: string }

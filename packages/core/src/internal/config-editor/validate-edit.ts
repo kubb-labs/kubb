@@ -1,4 +1,4 @@
-import { findEscapingOutputPath, isOutputKey, isSafeKey } from './rules.ts'
+import { findEscapingOutputPath, isOutputKey, isSafeKey } from './edit-rules.ts'
 import { type ConfigEdit, ConfigEditOperation, extensionKinds } from './config-edit.ts'
 
 const OPERATIONS = new Set<string>(Object.values(ConfigEditOperation))

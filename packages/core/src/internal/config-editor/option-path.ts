@@ -1,10 +1,9 @@
 import { defined } from '@internals/utils'
 import type { Expression, ObjectExpression } from '../../typescript/parser.ts'
 import { nodeTypes } from './source-nodes.ts'
-import { appendItem, printKey, printValue, type Quote, removeItem, replaceText, wrapPath } from './text.ts'
-import type { OptionValue } from './config-edit.ts'
-import type { EditResult } from './edit-result.ts'
-import { findProperty, isOverridden, readLiteral } from './find.ts'
+import { appendItem, printKey, printValue, type Quote, removeItem, replaceText, wrapPath } from './source-text.ts'
+import type { EditResult, OptionValue } from './config-edit.ts'
+import { findProperty, isOverridden, readLiteral } from './parsed-config.ts'
 
 type FoundPath = { object: ObjectExpression; index: number; value: Expression } | { object: ObjectExpression; missing: number } | { reason: string }
 

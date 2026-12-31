@@ -1,4 +1,4 @@
-import { printValue, quotes } from '../editor/text.ts'
+import { printValue, quotes } from './source-text.ts'
 
 export const initDefaults = {
   inputPath: './openapi.yaml',

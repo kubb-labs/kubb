@@ -10,9 +10,9 @@ export { KUBB_CONFIG_FILENAME, configFileCandidates, findConfigFile, getConfigFo
 export { loadConfigs } from './config/load-configs.ts'
 export { BUNDLED_PACKAGES, KUBB_PACKAGE_NAME } from './config/kubb-package.ts'
 export { exitCode } from './terminal/exit-code.ts'
-export { generateConfigFile, initDefaults } from './config/generate-config-file.ts'
-export { DEFAULT_ADAPTER, editConfig, editConfigFile } from './editor/edit.ts'
-export { readConfig, readImports } from './editor/read.ts'
+export { generateConfigFile, initDefaults } from './config-editor/generate-config-file.ts'
+export { DEFAULT_ADAPTER, editConfig, editConfigFile } from './config-editor/edit-config.ts'
+export { readConfig, readImports } from './config-editor/read-config.ts'
 export {
   isAllowedPlugin,
   isOptionValue,
@@ -24,7 +24,7 @@ export {
   toExportName,
   toPackageName,
   toPluginName,
-} from './editor/rules.ts'
+} from './config-editor/edit-rules.ts'
 export {
   ConfigEditOperation,
   extensionKinds,
@@ -38,7 +38,7 @@ export {
   type OptionsView,
   type OptionValue,
   type PluginView,
-} from './editor/config-edit.ts'
+} from './config-editor/config-edit.ts'
 export { generationFailure, hashOf, toGenerationResult } from './generation/generation.ts'
 export { type ChangedFile, logLevel } from './generation/generation-result.ts'
 export { printSummary } from './summary/print-summary.ts'

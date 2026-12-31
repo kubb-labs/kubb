@@ -1,13 +1,12 @@
 import type { CallExpression, ObjectExpression, Program } from '../../typescript/parser.ts'
 import { nodeTypes } from './source-nodes.ts'
-import { isOptionValue, toExportName } from './rules.ts'
-import { appendItem, IDENTIFIER_PATTERN, printValue, type Quote, replaceText, wrapPath } from './text.ts'
-import { type ConfigEdit, ConfigEditOperation, extensionKinds, type InstalledExtensions } from './config-edit.ts'
-import type { ParsedConfig } from './find.ts'
-import { findCalls, findConfigs, findDisabled, findProperty, getImports, getValue, isPlainProperty } from './find.ts'
+import { isOptionValue, toExportName } from './edit-rules.ts'
+import { appendItem, IDENTIFIER_PATTERN, printValue, type Quote, replaceText, wrapPath } from './source-text.ts'
+import { type ConfigEdit, ConfigEditOperation, type EditResult, extensionKinds, type InstalledExtensions } from './config-edit.ts'
+import type { ParsedConfig } from './parsed-config.ts'
+import { findCalls, findConfigs, findDisabled, findProperty, getImports, getValue, isPlainProperty } from './parsed-config.ts'
 import { addImport } from './add-import.ts'
 import { declaredNames } from './declared-names.ts'
-import type { EditResult } from './edit-result.ts'
 import { removeAtPath, setAtPath } from './option-path.ts'
 
 type OptionEdit = Extract<ConfigEdit, { operation: typeof ConfigEditOperation.SET_OPTION | typeof ConfigEditOperation.REMOVE_OPTION }>

@@ -15,8 +15,8 @@ import type {
 import type { ExtensionKind } from '../../index.ts'
 import { defined, type ValueOf } from '@internals/utils'
 import { commentTypes, nodeTypes, parseExpression, parseSource, propertyKinds, unaryOperators } from './source-nodes.ts'
-import { isSafeKey } from './rules.ts'
-import { getPosition, quotes, type Quote } from './text.ts'
+import { isSafeKey } from './edit-rules.ts'
+import { getPosition, quotes, type Quote } from './source-text.ts'
 import { type ConfigRef, extensionKinds, type OptionValue } from './config-edit.ts'
 
 /** The marker `disable-plugin` writes, with the block's line count so `enable-plugin` restores exactly those lines. */

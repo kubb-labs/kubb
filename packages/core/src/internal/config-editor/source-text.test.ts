@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { ArrayExpression, ObjectExpression } from '../../typescript/parser.ts'
 import { parseExpression } from './source-nodes.ts'
-import { appendItem, printValue, quotes, removeItem } from './text.ts'
+import { appendItem, printValue, quotes, removeItem } from './source-text.ts'
 
 /** Parses `source` as one object or array literal; an object needs parentheses to read as an expression. */
 function literal(source: string): ObjectExpression | ArrayExpression {

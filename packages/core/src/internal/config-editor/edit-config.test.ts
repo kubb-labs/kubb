@@ -1,8 +1,8 @@
 import { join } from 'node:path'
 import { read } from '@internals/utils'
 import { describe, expect, it } from 'vitest'
-import { editConfig } from './edit.ts'
-import { readConfig, readImports } from './read.ts'
+import { editConfig } from './edit-config.ts'
+import { readConfig, readImports } from './read-config.ts'
 import { type ConfigEdit, type ConfigEditOutcome, ConfigEditOperation, type ConfigFileView, extensionKinds, type PluginView } from './config-edit.ts'
 
 /** Why an edit was refused, or `undefined` for one that was applied. */

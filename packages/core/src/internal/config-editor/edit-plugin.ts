@@ -1,12 +1,11 @@
 import type { ObjectExpression, Program } from '../../typescript/parser.ts'
 import { nodeTypes, parseSource } from './source-nodes.ts'
-import { isAllowedPlugin, isOptionValue, toExportName } from './rules.ts'
-import { appendItem, getPosition, IDENTIFIER_PATTERN, printValue, type Quote, removeItem, replaceText } from './text.ts'
-import { type ConfigEdit, type ConfigEditOperation, extensionKinds, type InstalledExtensions } from './config-edit.ts'
-import type { DisabledBlock, ParsedConfig } from './find.ts'
-import { findCalls, findConfigEntry, findConfigs, findDisabled, getImports, getValue, importBindings, requireBindings } from './find.ts'
+import { isAllowedPlugin, isOptionValue, toExportName } from './edit-rules.ts'
+import { appendItem, getPosition, IDENTIFIER_PATTERN, printValue, type Quote, removeItem, replaceText } from './source-text.ts'
+import { type ConfigEdit, type ConfigEditOperation, type EditResult, extensionKinds, type InstalledExtensions } from './config-edit.ts'
+import type { DisabledBlock, ParsedConfig } from './parsed-config.ts'
+import { findCalls, findConfigEntry, findConfigs, findDisabled, getImports, getValue, importBindings, requireBindings } from './parsed-config.ts'
 import { addImport } from './add-import.ts'
-import type { EditResult } from './edit-result.ts'
 
 type RemoveExtensionEdit = Extract<ConfigEdit, { operation: typeof ConfigEditOperation.REMOVE_EXTENSION }>
 
