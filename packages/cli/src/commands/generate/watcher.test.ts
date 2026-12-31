@@ -130,10 +130,39 @@ describe('startWatcher', () => {
     await new Promise((resolve) => setTimeout(resolve, 50))
 
     await mkdir(join(dir, 'specs'))
-    // A recursive watch on Linux picks up a new folder a moment after it appears.
-    await new Promise((resolve) => setTimeout(resolve, 100))
     await writeFile(file, 'openapi: 3.1.0\n')
 
-    await vi.waitFor(() => expect(builds).toStrictEqual([[file]]), { timeout: 2_000 })
+    await vi.waitFor(() => expect(builds).toStrictEqual([[file]]), { timeout: 3_000 })
+  })
+
+  it('keeps rebuilding after the folder of an input is removed and created again', async () => {
+    dir = await mkdtemp(join(tmpdir(), 'kubb-watch-'))
+    await mkdir(join(dir, 'specs'))
+    const file = join(dir, 'specs', 'petstore.yaml')
+    await writeFile(file, 'openapi: 3.1.0\n')
+    const builds: Array<Array<string>> = []
+
+    stops.push(
+      await startWatcher(
+        [file],
+        async (paths) => {
+          builds.push(paths)
+        },
+        { info: () => {}, error: () => {} },
+      ),
+    )
+    await new Promise((resolve) => setTimeout(resolve, 50))
+
+    await rm(join(dir, 'specs'), { recursive: true })
+    await mkdir(join(dir, 'specs'))
+    await writeFile(file, 'openapi: 3.1.0\n')
+    await vi.waitFor(() => expect(builds.length).toBeGreaterThan(0), { timeout: 3_000 })
+    // Past the poll, so the new folder is the one being watched.
+    await new Promise((resolve) => setTimeout(resolve, 1_300))
+    const before = builds.length
+
+    await writeFile(file, 'openapi: 3.1.0\ninfo: {}\n')
+
+    await vi.waitFor(() => expect(builds.length).toBeGreaterThan(before), { timeout: 3_000 })
   })
 })

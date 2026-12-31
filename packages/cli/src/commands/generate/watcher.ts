@@ -12,6 +12,12 @@ const WATCHER_IGNORED_DIRECTORIES: ReadonlySet<string> = new Set(['.git', 'node_
  */
 const WATCHER_DEBOUNCE_MS = 250
 
+/** How often, in milliseconds, a watched file's folder is checked for having been removed, created, or replaced. */
+const WATCHER_FOLDER_POLL_MS = 1_000
+
+/** Something that watches until it is closed. */
+type Watch = { close: () => void }
+
 function isDirectory(path: string): boolean {
   return statSync(path, { throwIfNoEntry: false })?.isDirectory() ?? false
 }
@@ -49,18 +55,17 @@ export async function startWatcher(
     }, WATCHER_DEBOUNCE_MS)
   }
 
-  const watchers: Array<FSWatcher> = []
+  // An unhandled `error` event would end the process, for instance when a watched folder is removed.
+  const onError = (error: Error): void => log.error(`Watcher failed: ${error.message}`)
+
+  const watchers: Array<Watch> = []
   for (const target of path) {
     try {
-      watchers.push(...(isDirectory(target) ? [watchDirectory(target, onChange)] : watchFile(target, onChange)))
+      watchers.push(...(isDirectory(target) ? [watchDirectory(target, onChange).on('error', onError)] : watchFile(target, onChange, onError)))
     } catch (error) {
-      // A path that cannot be watched, such as a missing folder, must not stop the others.
+      // A path that cannot be watched must not stop the others.
       log.error(`Cannot watch ${relative(process.cwd(), target)}: ${error instanceof Error ? error.message : String(error)}`)
     }
-  }
-  for (const watcher of watchers) {
-    // An unhandled `error` event would end the process, for instance when a watched folder is removed.
-    watcher.on('error', (error) => log.error(`Watcher failed: ${error.message}`))
   }
 
   return async () => {
@@ -82,33 +87,66 @@ function watchDirectory(directory: string, onChange: (file: string) => void): FS
  * silent after an atomic save, which moves a new file over the watched one.
  *
  * A symlink gets a second watch on the folder of the file it points at, where the edits happen.
- * A file whose folder does not exist yet is watched through the nearest folder that does. A folder
- * that is removed and created again after the watch started is not picked up.
  */
-function watchFile(file: string, onChange: (file: string) => void): Array<FSWatcher> {
+function watchFile(file: string, onChange: (file: string) => void, onError: (error: Error) => void): Array<Watch> {
   const target = realPath(file)
-  const watchers = [watchInFolder(file, () => onChange(file))]
-  if (target && target !== resolve(file)) watchers.push(watchInFolder(target, () => onChange(file)))
+  const watchers = [watchInFolder(file, () => onChange(file), onError)]
+  if (target && target !== resolve(file)) watchers.push(watchInFolder(target, () => onChange(file), onError))
 
   return watchers
 }
 
-function watchInFolder(file: string, onChange: () => void): FSWatcher {
+/**
+ * Watches `file` through its folder, and watches that folder again whenever it is removed, created,
+ * or replaced, including when the folder does not exist at the start. `fs.watch` stays on the old
+ * folder in those cases, so a poll compares the folder with the one being watched.
+ */
+function watchInFolder(file: string, onChange: () => void, onError: (error: Error) => void): Watch {
   const folder = dirname(file)
-  if (isDirectory(folder)) {
-    const name = basename(file)
-    return watch(folder, (_event, filename) => {
-      if (filename === name) onChange()
-    })
+  const name = basename(file)
+  let watcher: FSWatcher | undefined
+  let watched: string | undefined
+  let present = existsSync(file)
+
+  const watchFolder = (): void => {
+    watcher?.close()
+    watched = folderIdentity(folder)
+    watcher = watched
+      ? watch(folder, (event, filename) => {
+          if (filename === name) {
+            present = existsSync(file)
+            onChange()
+          }
+          // Linux reports the removal of the watched folder itself as a rename of its own name.
+          else if (event === 'rename' && filename === basename(folder)) refresh(true)
+        }).on('error', onError)
+      : undefined
+  }
+  const refresh = (replaced = false): void => {
+    if (!replaced && folderIdentity(folder) === watched) return
+    watchFolder()
+    // The file came or went together with its folder, which the old watch could not report.
+    const now = existsSync(file)
+    if (now || present) onChange()
+    present = now
   }
 
-  let ancestor = dirname(folder)
-  while (!isDirectory(ancestor) && dirname(ancestor) !== ancestor) ancestor = dirname(ancestor)
-  const path = relative(ancestor, file)
+  watchFolder()
+  const poll = setInterval(refresh, WATCHER_FOLDER_POLL_MS)
 
-  return watch(ancestor, { recursive: true }, (_event, filename) => {
-    if (filename === path) onChange()
-  })
+  return {
+    close() {
+      clearInterval(poll)
+      watcher?.close()
+    },
+  }
+}
+
+/** Tells one folder from another at the same path, or `undefined` when there is no folder. */
+function folderIdentity(folder: string): string | undefined {
+  const stats = statSync(folder, { throwIfNoEntry: false })
+
+  return stats?.isDirectory() ? `${stats.ino}:${stats.birthtimeMs}` : undefined
 }
 
 /** The file a symlink points at, or `undefined` when `file` does not exist. */
