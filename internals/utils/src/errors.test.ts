@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { describeFetchFailure, getErrorCode } from './errors.ts'
+import { describeFetchFailure, getErrorCode, toError } from './errors.ts'
 
 describe('describeFetchFailure', () => {
   const refused = new Error('connect ECONNREFUSED 127.0.0.1:8000')
@@ -31,5 +31,18 @@ describe('getErrorCode', () => {
     expect(getErrorCode({ code: 404 })).toBeUndefined()
     expect(getErrorCode(undefined)).toBeUndefined()
     expect(getErrorCode('ENOENT')).toBeUndefined()
+  })
+})
+
+describe('toError', () => {
+  it('returns an Error as it is and wraps any other value', () => {
+    const error = new Error('oops')
+
+    expect(toError(error)).toBe(error)
+    expect(toError('plain').message).toBe('plain')
+  })
+
+  it('gives a fixed message for a value that cannot become a string', () => {
+    expect(toError(Object.create(null)).message).toBe('Unknown error')
   })
 })
