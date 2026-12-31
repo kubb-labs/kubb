@@ -80,6 +80,8 @@ function extractSchemaFromContent(
   const targetContentType = preferredContentType ?? firstContentType
   const contentSchema = content[targetContentType]
   const schema = isRecord(contentSchema) ? contentSchema.schema : undefined
+  // `true` allows any value, so the component keeps its name with an empty schema.
+  if (schema === true) return { schema: {}, contentType: targetContentType }
 
   if (!isSchema(schema) || isReference(schema)) return undefined
   return { schema, contentType: targetContentType }
