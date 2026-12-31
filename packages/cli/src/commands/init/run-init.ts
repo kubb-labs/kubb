@@ -34,15 +34,15 @@ export type InitOptions = {
   /**
    * Input path flag value from `--input`. When provided, skips the input prompt.
    */
-  input?: string
+  input?: string | undefined
   /**
    * Output directory flag value from `--output`. When provided, skips the output prompt.
    */
-  output?: string
+  output?: string | undefined
   /**
    * Comma-separated plugin list from `--plugins`, e.g. `'plugin-ts,zod'`. When provided, skips the plugin selection prompt.
    */
-  plugins?: string
+  plugins?: string | undefined
   /**
    * Dry-run extension from `@gunshi/plugin-dryrun`. When enabled, package installation, file
    * writes, and the first run are skipped.
@@ -188,13 +188,13 @@ export async function run({ yes, input: inputFlag, output: outputFlag, plugins: 
           : 'file'
       if (specs.includes(choice)) return choice
       const isUrl = choice === 'url'
-      const initial = isUrl === isHttpUrl(current) && !specs.includes(current) ? current : undefined
+      const keepsCurrent = isUrl === isHttpUrl(current) && !specs.includes(current)
       return unwrap(
         await clack.text({
           message: isUrl ? 'Spec URL' : 'Spec path',
           placeholder: isUrl ? 'https://example.com/openapi.yaml' : initDefaults.inputPath,
-          initialValue: initial,
-          defaultValue: isUrl ? undefined : initDefaults.inputPath,
+          ...(keepsCurrent && { initialValue: current }),
+          ...(!isUrl && { defaultValue: initDefaults.inputPath }),
           validate: (value) => (isUrl && !isHttpUrl(value ?? '') ? 'Enter an http(s) URL' : undefined),
         }),
       )

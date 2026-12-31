@@ -64,7 +64,7 @@ describe('toTelemetryPlugins', () => {
 })
 
 describe('toTelemetryStep', () => {
-  const end = (data: { kind?: string; name?: string; step?: string; command?: string }, exitCode?: number) =>
+  const end = (data: { kind?: string; name?: string; step?: string; command?: string | undefined }, exitCode?: number) =>
     toTelemetryStep({
       type: 'kubb:action:done',
       data: {

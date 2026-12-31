@@ -49,15 +49,15 @@ export type SchemaNodeBase = BaseNode & {
   /**
    * Short schema title.
    */
-  title?: string
+  title?: string | undefined
   /**
    * Schema description text.
    */
-  description?: string
+  description?: string | undefined
   /**
    * Whether `null` is allowed.
    */
-  nullable?: boolean
+  nullable?: boolean | undefined
   /**
    * Whether the field is optional.
    */
@@ -69,7 +69,7 @@ export type SchemaNodeBase = BaseNode & {
   /**
    * Whether the schema is deprecated.
    */
-  deprecated?: boolean
+  deprecated?: boolean | undefined
   /**
    * Whether the schema is read-only.
    */
@@ -85,7 +85,7 @@ export type SchemaNodeBase = BaseNode & {
   /**
    * Example values from an `examples` array.
    */
-  examples?: Array<unknown>
+  examples?: Array<unknown> | undefined
   /**
    * Base primitive type.
    * For example, this is `'string'` for a `uuid` schema.
@@ -94,15 +94,15 @@ export type SchemaNodeBase = BaseNode & {
   /**
    * Schema `format` value.
    */
-  format?: string
-  externalDocs?: ExternalDocs
+  format?: string | undefined
+  externalDocs?: ExternalDocs | undefined
   /** Vendor extensions (`x-*` keys) from the source schema, copied as-is. */
-  extensions?: Record<string, unknown>
+  extensions?: Record<string, unknown> | undefined
   /**
    * `if`/`then`/`else`, `dependentRequired` and `dependentSchemas`. A required `unknown` property in `if` means "key is present".
    * Visitors do not walk it.
    */
-  conditionals?: Array<{ if: SchemaNode; then?: SchemaNode; else?: SchemaNode }>
+  conditionals?: Array<{ if: SchemaNode; then?: SchemaNode | undefined; else?: SchemaNode | undefined }> | undefined
 }
 
 /**
@@ -137,11 +137,11 @@ export type ObjectSchemaNode = SchemaNodeBase & {
    * - `SchemaNode`: allow values that match that schema
    * - `undefined`: no additional properties constraint (open object)
    */
-  additionalProperties?: SchemaNode | boolean
+  additionalProperties?: SchemaNode | boolean | undefined
   /**
    * Pattern-based property schemas.
    */
-  patternProperties?: Record<string, SchemaNode>
+  patternProperties?: Record<string, SchemaNode> | undefined
   /**
    * Schema that each property name must match.
    *
@@ -156,15 +156,15 @@ export type ObjectSchemaNode = SchemaNodeBase & {
    * }
    * ```
    */
-  propertyNames?: SchemaNode
+  propertyNames?: SchemaNode | undefined
   /**
    * Minimum number of properties allowed.
    */
-  min?: number
+  min?: number | undefined
   /**
    * Maximum number of properties allowed.
    */
-  max?: number
+  max?: number | undefined
 }
 
 /**
@@ -187,27 +187,27 @@ export type ArraySchemaNode = SchemaNodeBase & {
   /**
    * Item schemas.
    */
-  items?: Array<SchemaNode>
+  items?: Array<SchemaNode> | undefined
   /**
    * Tuple rest-item schema for elements beyond positional `items`.
    */
-  rest?: SchemaNode
+  rest?: SchemaNode | undefined
   /**
    * Minimum item count (or tuple length).
    */
-  min?: number
+  min?: number | undefined
   /**
    * Maximum item count (or tuple length).
    */
-  max?: number
+  max?: number | undefined
   /**
    * Whether all items must be unique.
    */
-  unique?: boolean
+  unique?: boolean | undefined
   /**
    * At least `min` (default 1) and at most `max` items match `schema`. Visitors do not walk `schema`.
    */
-  contains?: { schema: SchemaNode; min?: number; max?: number }
+  contains?: { schema: SchemaNode; min?: number | undefined; max?: number | undefined } | undefined
 }
 
 /**
@@ -217,7 +217,7 @@ export type CompositeSchemaNodeBase = SchemaNodeBase & {
   /**
    * Member schemas.
    */
-  members?: Array<SchemaNode>
+  members?: Array<SchemaNode> | undefined
 }
 
 /**
@@ -240,13 +240,13 @@ export type UnionSchemaNode = CompositeSchemaNodeBase & {
   /**
    * Discriminator property name for a polymorphic union.
    */
-  discriminatorPropertyName?: string
+  discriminatorPropertyName?: string | undefined
   /**
    * How many union members must be valid.
    * - `'one'`: exactly one member, from `oneOf`
    * - `'any'`: any number of members, from `anyOf`
    */
-  strategy?: 'one' | 'any'
+  strategy?: 'one' | 'any' | undefined
 }
 
 /**
@@ -295,7 +295,7 @@ export type EnumValueNode = {
    * `x-enum-descriptions` vendor extension. A printer can render it as
    * a comment on the matching enum member.
    */
-  description?: string
+  description?: string | undefined
 }
 
 /**
@@ -318,12 +318,12 @@ export type EnumSchemaNode = SchemaNodeBase & {
   /**
    * Enum values in simple form.
    */
-  enumValues?: Array<string | number | boolean | null>
+  enumValues?: Array<string | number | boolean | null> | undefined
   /**
    * Enum values in named form.
    * If present, this is used instead of `enumValues`.
    */
-  namedEnumValues?: Array<EnumValueNode>
+  namedEnumValues?: Array<EnumValueNode> | undefined
   /**
    * The referenced enum these values narrow, such as `PetType` for a discriminant `'cat'`. Not walked, so it adds no import.
    */
@@ -351,23 +351,23 @@ export type RefSchemaNode = SchemaNodeBase & {
    * Referenced schema name.
    * `null` means Kubb has processed this and determined there is no applicable name.
    */
-  name?: string | null
+  name?: string | null | undefined
   /**
    * Original `$ref` path, for example, `#/components/schemas/Order`.
    * Used to resolve names later.
    */
-  ref?: string
+  ref?: string | undefined
   /**
    * Emitted name of the referenced schema when it differs from the pointer's last segment,
    * for example after a collision rename (`Order` becomes `OrderSchema`) or a macro rename.
    * Resolve display and import names through `ast.ref.getName`, which prefers this field and
    * falls back to the pointer segment, then `name`.
    */
-  targetName?: string
+  targetName?: string | undefined
   /**
    * Pattern copied from a sibling `pattern` field.
    */
-  pattern?: string
+  pattern?: string | undefined
   /**
    * The schema this ref points at. {@link createSchema} sets it, and `ast.ref.getTarget` reads it.
    *
@@ -392,11 +392,11 @@ export type DatetimeSchemaNode = SchemaNodeBase & {
   /**
    * Whether the datetime includes a timezone offset (`dateType: 'stringOffset'`).
    */
-  offset?: boolean
+  offset?: boolean | undefined
   /**
    * Whether the datetime is local (no timezone, `dateType: 'stringLocal'`).
    */
-  local?: boolean
+  local?: boolean | undefined
 }
 
 /**
@@ -449,23 +449,25 @@ export type StringSchemaNode = SchemaNodeBase & {
   /**
    * Minimum string length.
    */
-  min?: number
+  min?: number | undefined
   /**
    * Maximum string length.
    */
-  max?: number
+  max?: number | undefined
   /**
    * Regex pattern.
    */
-  pattern?: string
+  pattern?: string | undefined
   /**
    * The value the string encodes, such as a JSON document or `base64` bytes. Visitors do not walk `schema`.
    */
-  content?: {
-    mediaType?: string
-    encoding?: string
-    schema?: SchemaNode
-  }
+  content?:
+    | {
+        mediaType?: string | undefined
+        encoding?: string | undefined
+        schema?: SchemaNode | undefined
+      }
+    | undefined
 }
 
 /**
@@ -484,19 +486,19 @@ export type NumberSchemaNode = SchemaNodeBase & {
   /**
    * Minimum value.
    */
-  min?: number
+  min?: number | undefined
   /**
    * Maximum value.
    */
-  max?: number
+  max?: number | undefined
   /**
    * Bounds the value may not equal: it must be greater than `min` and less than `max`.
    */
-  exclusive?: { min?: number; max?: number }
+  exclusive?: { min?: number | undefined; max?: number | undefined } | undefined
   /**
    * The value must be a multiple of this number.
    */
-  multipleOf?: number
+  multipleOf?: number | undefined
 }
 
 /**
@@ -518,7 +520,7 @@ export type ScalarSchemaNode = SchemaNodeBase & {
 export type BlobSchemaNode = SchemaNodeBase & {
   type: 'blob'
   /** The media type and encoding of the bytes, from `contentMediaType` and `contentEncoding`. */
-  content?: StringSchemaNode['content']
+  content?: StringSchemaNode['content'] | undefined
 }
 
 /**
@@ -538,15 +540,15 @@ export type UrlSchemaNode = SchemaNodeBase & {
   /**
    * Path template, for example, `'/pets/{petId}'`.
    */
-  path?: string
+  path?: string | undefined
   /**
    * Minimum string length.
    */
-  min?: number
+  min?: number | undefined
   /**
    * Maximum string length.
    */
-  max?: number
+  max?: number | undefined
 }
 
 /**
@@ -565,11 +567,11 @@ export type FormatStringSchemaNode = SchemaNodeBase & {
   /**
    * Minimum string length.
    */
-  min?: number
+  min?: number | undefined
   /**
    * Maximum string length.
    */
-  max?: number
+  max?: number | undefined
 }
 
 /**
@@ -635,7 +637,7 @@ export type CreateSchemaRefInput = Omit<RefSchemaNode, 'kind'> & {
   /**
    * The parsed schema the ref points at, for `ast.ref.getTarget`. Leave it out, or pass `null`, when the ref does not resolve or is circular.
    */
-  schema?: SchemaNode | null
+  schema?: SchemaNode | null | undefined
 }
 export type CreateSchemaInput = CreateSchemaObjectInput | CreateSchemaRefInput | DistributiveOmit<Exclude<SchemaNode, ObjectSchemaNode | RefSchemaNode>, 'kind'>
 export type CreateSchemaOutput<T extends CreateSchemaInput> = SchemaNodeByType[T['type']] & { kind: 'Schema' }

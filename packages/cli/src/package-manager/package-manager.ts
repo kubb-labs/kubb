@@ -28,7 +28,7 @@ export type PackageManagerOptions = {
   /** The agent to resolve commands for, such as `yarn@berry`. Defaults to `name`. */
   agent?: Agent
   /** The folder the commands run in. Defaults to `process.cwd()`. */
-  cwd?: string
+  cwd?: string | undefined
 }
 
 /**
@@ -124,8 +124,8 @@ export class PackageManager {
 export async function createPackageManager({
   cwd = process.cwd(),
   searchParents = false,
-}: { cwd?: string; searchParents?: boolean } = {}): Promise<PackageManager> {
-  const found = await detect({ cwd, stopDir: searchParents ? undefined : cwd, strategies: ['packageManager-field', 'lockfile'] })
+}: { cwd?: string | undefined; searchParents?: boolean } = {}): Promise<PackageManager> {
+  const found = await detect({ cwd, ...(!searchParents && { stopDir: cwd }), strategies: ['packageManager-field', 'lockfile'] })
   return found && found.name in initCommands
     ? new PackageManager({ name: found.name as PackageManagerName, agent: found.agent, cwd })
     : new PackageManager({ name: 'npm', cwd })

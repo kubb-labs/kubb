@@ -20,10 +20,10 @@ export type AddOptions = {
    * Registry ids, each `owner/slug` or a bare `slug` for an official extension. Picked from a list when empty.
    */
   ids: Array<string>
-  configPath?: string
+  configPath?: string | undefined
   yes: boolean
   install: boolean
-  dryRun?: boolean
+  dryRun?: boolean | undefined
 }
 
 type ConfigTarget = Pick<RegistryDetail, 'artifact' | 'manifest'>

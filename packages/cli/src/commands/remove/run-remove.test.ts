@@ -11,7 +11,7 @@ import { extensionKinds } from '@internals/shared'
 
 vi.mock('../../package-manager/package-manager.ts', async (importOriginal) => {
   const original = await importOriginal<typeof import('../../package-manager/package-manager.ts')>()
-  return { ...original, createPackageManager: async ({ cwd }: { cwd?: string } = {}) => new original.PackageManager({ name: 'pnpm', cwd }) }
+  return { ...original, createPackageManager: async ({ cwd }: { cwd?: string | undefined } = {}) => new original.PackageManager({ name: 'pnpm', cwd }) }
 })
 vi.mock('../../ui/grouped-picker.ts', () => ({ groupedPicker: vi.fn(async () => []) }))
 vi.mock('@clack/prompts', async (importOriginal) => ({

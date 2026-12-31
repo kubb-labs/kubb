@@ -19,27 +19,27 @@ export type SchemaParserOptions = {
   /**
    * The named schemas of the spec. Leave it out for a fragment, whose `$ref`s can point outside it.
    */
-  definitions?: Record<string, unknown>
+  definitions?: Record<string, unknown> | undefined
   /**
    * Whether the spec ignores keywords next to a `$ref`, as Swagger 2.0 and OpenAPI 3.0 do.
    *
    * @default false
    */
-  isLegacy?: boolean
+  isLegacy?: boolean | undefined
   /**
    * Renames from `getSchemas`, keyed by the collision-renamed component or nested `$defs` pointer.
    * `convertRef` stamps `targetName` from it at ref creation, so refs to renamed schemas resolve
    * to the emitted name without a post-parse pass.
    */
-  renames?: ReadonlyMap<string, string>
-  options?: Partial<ParserOptions>
+  renames?: ReadonlyMap<string, string> | undefined
+  options?: Partial<ParserOptions> | undefined
   /**
    * How a `discriminator` is read. In `'preserve'` mode, a union member whose schema already
    * pins the discriminator to its mapped values stays whole.
    *
    * @default 'preserve'
    */
-  discriminatorMode?: DiscriminatorMode
+  discriminatorMode?: DiscriminatorMode | undefined
 }
 
 /**
@@ -99,7 +99,7 @@ export class SchemaParser {
     return this.#convert({ schema, name })
   }
 
-  #convert({ schema, name }: { schema: SchemaObject; name?: string | null }): ast.SchemaNode {
+  #convert({ schema, name }: { schema: SchemaObject; name?: string | null | undefined }): ast.SchemaNode {
     const options = this.#options
     const nullable = isNullable(schema) || undefined
     const defaultValue = schema.default === null && nullable ? undefined : schema.default

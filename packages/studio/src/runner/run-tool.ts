@@ -11,7 +11,7 @@ export type RunToolOptions = {
   command: string
   args: Array<string>
   cwd: string
-  signal?: AbortSignal
+  signal?: AbortSignal | undefined
 }
 
 export type RunToolResult = {
@@ -19,7 +19,7 @@ export type RunToolResult = {
   /** The last lines of stdout and stderr, without stack frames, for a failure reason. */
   output: string
   /** Absent when the command did not run, or a signal ended it. */
-  exitCode?: number
+  exitCode?: number | undefined
 }
 
 /**
@@ -28,7 +28,7 @@ export type RunToolResult = {
 export async function runTool({ label, command, args, cwd, signal }: RunToolOptions): Promise<RunToolResult> {
   try {
     const { stdout, stderr, exitCode } = await x(command, args, {
-      signal,
+      ...(signal && { signal }),
       timeout: TOOL_TIMEOUT_MS,
       throwOnError: false,
       nodeOptions: { cwd, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, NO_COLOR: '1', FORCE_COLOR: '0' } },

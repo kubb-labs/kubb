@@ -7,13 +7,13 @@ import { toError } from '@internals/utils'
 
 export type LoadConfigsOptions = {
   /** Explicit path to the Kubb config file. When omitted, the loader searches up from `process.cwd()`. */
-  configPath?: string
+  configPath?: string | undefined
   /** OpenAPI input path or URL that overrides `config.input` for this run. */
-  input?: string
+  input?: string | undefined
   /** Watch flag forwarded to the user's `defineConfig` function. */
-  watch?: boolean
+  watch?: boolean | undefined
   /** Log level forwarded to the user's `defineConfig` function. */
-  logLevel?: CLIOptions['logLevel']
+  logLevel?: CLIOptions['logLevel'] | undefined
 }
 
 export type LoadConfigsResult = {

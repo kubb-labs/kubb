@@ -19,7 +19,7 @@ export type UploadOptions = {
   metadata: BuildUploadMetadata
   /** The gzipped package tarball. */
   tarball: Buffer
-  signal?: AbortSignal
+  signal?: AbortSignal | undefined
 }
 
 /**
@@ -54,7 +54,17 @@ function pollDelay(headers: Headers): number {
  * Polls `GET /v1/builds/{id}` for a build Studio accepted with a 202 until Studio has stored it. Throws when Studio
  * answers anything but 200 or 202, such as 409 for a failed run, and when the build is not stored within five minutes.
  */
-async function waitForStoredBuild({ url, apiKey, delay, signal }: { url: URL; apiKey: string; delay: number; signal?: AbortSignal }): Promise<void> {
+async function waitForStoredBuild({
+  url,
+  apiKey,
+  delay,
+  signal,
+}: {
+  url: URL
+  apiKey: string
+  delay: number
+  signal?: AbortSignal | undefined
+}): Promise<void> {
   const deadline = Date.now() + STORE_TIMEOUT_MS
 
   // The last poll starts a second before the deadline, so a build stored just before it still counts.
@@ -106,11 +116,11 @@ async function send({
   url: URL
   apiKey: string
   body: FormData
-  signal?: AbortSignal
+  signal?: AbortSignal | undefined
 }): Promise<{ published: PublishedBuild; status: number; headers: Headers }> {
   const timeout = AbortSignal.timeout(UPLOAD_TIMEOUT_MS)
   // A redirect would forward the CI key and tarball to wherever it points.
-  const { ok, status, headers, _data } = await ofetch.raw<{ build?: PublishedBuild; message?: string; data?: { upgradeUrl?: string } }>(url.href, {
+  const { ok, status, headers, _data } = await ofetch.raw<{ build?: PublishedBuild; message?: string | undefined; data?: { upgradeUrl?: string } }>(url.href, {
     method: 'POST',
     headers: { 'x-api-key': apiKey, prefer: 'respond-async' },
     body,
@@ -145,7 +155,7 @@ async function send({
  * What to do about a refused build. Studio sends no error code, so a 400 or 409 gets version help only when its message
  * is about the version. Other ones, such as a CI runner of another project, already say what to do.
  */
-function helpFor({ status, message = '' }: { status: number; message?: string }): string | undefined {
+function helpFor({ status, message = '' }: { status: number; message?: string | undefined }): string | undefined {
   if (status === 401 || status === 403) return 'Check KUBB_TOKEN and the project it builds.'
   if (status !== 400 && status !== 409) return 'Check your plan, then try again.'
 

@@ -174,7 +174,7 @@ describe('VisitorContext — parent', () => {
     const root = buildSampleTree()
     const subtree = root.schemas[0]!
     const seen: Array<[string | undefined, string | undefined]> = []
-    const record = (node: { kind: string }, { parent }: { parent?: { kind: string } }) => {
+    const record = (node: { kind: string }, { parent }: { parent?: { kind: string } | undefined }) => {
       seen.push([node.kind, parent?.kind])
       return undefined
     }

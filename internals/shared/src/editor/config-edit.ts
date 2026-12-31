@@ -62,7 +62,7 @@ export type PluginView = {
 }
 
 export type ConfigView = {
-  name?: string
+  name?: string | undefined
   plugins: Array<PluginView>
   adapter?: PluginView
   /** The root `output` members Studio may set, absent when `output` is not an object literal. */

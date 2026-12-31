@@ -24,7 +24,7 @@ export type PushInputOptions = {
    *
    * @default 'https://kubb.studio'
    */
-  studioUrl?: string
+  studioUrl?: string | undefined
   /**
    * Organization `api` key that holds `runner:push`.
    */
@@ -40,8 +40,8 @@ export type PushInputOptions = {
   /**
    * The `defineConfig(...)` entry to change and run, by its `name` or its index. The first one when omitted.
    */
-  entry?: string | number
-  signal?: AbortSignal
+  entry?: string | number | undefined
+  signal?: AbortSignal | undefined
 }
 
 function isPushedRun(value: unknown): value is PushedRun {
@@ -86,13 +86,13 @@ async function sendPush({
 }: {
   url: URL
   apiKey: string
-  body: { input: string; entry?: string | number }
-  signal?: AbortSignal
+  body: { input: string; entry?: string | number | undefined }
+  signal?: AbortSignal | undefined
 }): Promise<{ run: PushedRun } | { retryAfterMs: number; refusal: Error }> {
   const timeout = AbortSignal.timeout(PUSH_TIMEOUT_MS)
   // A redirect would forward the API key and the spec to wherever it points.
   const { ok, status, headers, _data } = await ofetch
-    .raw<{ run?: unknown; message?: string; data?: { upgradeUrl?: string } }>(url.href, {
+    .raw<{ run?: unknown; message?: string | undefined; data?: { upgradeUrl?: string | undefined } }>(url.href, {
       method: 'POST',
       headers: { 'x-api-key': apiKey },
       body,
@@ -140,7 +140,7 @@ function retryDelay(headers: Headers): number {
   return Math.max(ms, 1_000)
 }
 
-function pushRefusal({ status, message, upgradeUrl }: { status: number; message?: string; upgradeUrl?: string }): Error {
+function pushRefusal({ status, message, upgradeUrl }: { status: number; message?: string | undefined; upgradeUrl?: string | undefined }): Error {
   const reason = message ? `: ${message}` : ''
   const upgrade = upgradeUrl ? ` Upgrade at ${upgradeUrl}.` : ''
 

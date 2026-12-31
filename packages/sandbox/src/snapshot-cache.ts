@@ -3,7 +3,7 @@ const CACHE_NAME = 'kubb-sandbox'
 
 export type FetchSnapshotOptions = {
   url: string
-  signal?: AbortSignal
+  signal?: AbortSignal | undefined
 }
 
 export type FetchedSnapshot = {
@@ -22,7 +22,7 @@ export async function fetchSnapshot({ url, signal }: FetchSnapshotOptions): Prom
   const kept = await matchKept({ cache, url })
   if (kept) return { response: kept, kept: true }
 
-  const response = await fetch(url, { signal })
+  const response = await fetch(url, { signal: signal ?? null })
   if (!cache || !response.ok) return { response, kept: false }
 
   // Not awaited: the start reads the response while the copy is written.

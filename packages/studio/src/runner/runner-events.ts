@@ -22,7 +22,7 @@ export type StudioEventPayloads = {
   /**
    * The connection ended. `retryDelayMs` is the wait before the next try, left out when Kubb does not connect again.
    */
-  'studio:disconnected': { code: number; reason: string; retryDelayMs?: number }
+  'studio:disconnected': { code: number; reason: string; retryDelayMs?: number | undefined }
   /**
    * A finished request of Studio. `message` says what it did, such as `applied 2/3 edits to kubb.config.ts`.
    */
@@ -32,7 +32,7 @@ export type StudioEventPayloads = {
     /**
      * The Studio user who sent the request, when Studio names one.
      */
-    requestedBy?: string
+    requestedBy?: string | undefined
     /**
      * Only a generation or a build that failed sends its problems first, as `kubb:diagnostic` events.
      */
@@ -41,7 +41,7 @@ export type StudioEventPayloads = {
   /**
    * A refused or ignored request, with the missing permission so the host can add a remedy, or an error outside a run.
    */
-  'studio:message': { level: 'warn' | 'error'; message: string; permission?: RunnerPermission }
+  'studio:message': { level: 'warn' | 'error'; message: string; permission?: RunnerPermission | undefined }
 }
 
 const studioEventNames = {

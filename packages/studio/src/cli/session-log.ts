@@ -9,7 +9,7 @@ import type { RunnerEvent, StudioEvent } from '../runner/runner-events.ts'
 import { toFlag } from './args.ts'
 
 /** One line of a Studio session's run log: the time, the request, who sent it, and how it ended. */
-function formatRunLine({ request, result, requestedBy }: { request: string; result: string; requestedBy?: string }): string {
+function formatRunLine({ request, result, requestedBy }: { request: string; result: string; requestedBy?: string | undefined }): string {
   const by = requestedBy ? `${styleText('dim', `by ${requestedBy}`.padEnd(16))} ` : ''
   return `${styleText('dim', clock())}  ${request.padEnd(10)} ${by}${result}`
 }

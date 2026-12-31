@@ -172,7 +172,7 @@ async function run({ runner, runId, requestedBy }: { runner: RunnerApi; runId: s
 
 describe('connectRunner', () => {
   it('opens the runner socket with the bearer token and instance id, and rejects once Studio closes it with 4001', async () => {
-    const seen: Array<{ url?: string; headers: IncomingHttpHeaders }> = []
+    const seen: Array<{ url?: string | undefined; headers: IncomingHttpHeaders }> = []
     const server = createServer()
     // Accepts the upgrade, then closes with 4001 the way Studio refuses a token.
     server.on('upgrade', (req, socket) => {

@@ -296,7 +296,7 @@ function nameComponents(schemas: Array<SchemaWithMetadata>): GetSchemasResult {
  * const { components, renames } = getSchemas(document, { contentType: 'application/json' }, refs)
  * ```
  */
-export function getSchemas(document: Document, { contentType }: { contentType?: ContentType }, refs: Refs): GetSchemasResult {
+export function getSchemas(document: Document, { contentType }: { contentType?: ContentType | undefined }, refs: Refs): GetSchemasResult {
   const { components, renames } = nameComponents([
     ...listSchemas(document, refs),
     ...listContentSchemas({ document, source: 'responses', contentType, refs }),

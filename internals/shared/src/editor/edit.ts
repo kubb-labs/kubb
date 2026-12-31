@@ -682,7 +682,15 @@ function applyEdit({ source, edit, extensions }: { source: string; edit: ConfigE
 }
 
 /** Applies edits in place, touching only the text each targets. A refused edit is reported and the rest still run. */
-export function editConfig({ source, edits, extensions = new Map() }: { source: string; edits: Array<ConfigEdit>; extensions?: InstalledExtensions }): {
+export function editConfig({
+  source,
+  edits,
+  extensions = new Map(),
+}: {
+  source: string
+  edits: Array<ConfigEdit>
+  extensions?: InstalledExtensions | undefined
+}): {
   source: string
   outcomes: Array<ConfigEditOutcome>
   changed: boolean
@@ -709,7 +717,15 @@ export function editConfig({ source, edits, extensions = new Map() }: { source: 
 /**
  * Applies `edits` to `filePath`, writing only when something changed.
  */
-export async function editConfigFile({ filePath, edits, extensions }: { filePath: string; edits: Array<ConfigEdit>; extensions?: InstalledExtensions }) {
+export async function editConfigFile({
+  filePath,
+  edits,
+  extensions,
+}: {
+  filePath: string
+  edits: Array<ConfigEdit>
+  extensions?: InstalledExtensions | undefined
+}) {
   const current = await read(filePath)
   const result = editConfig({ source: current, edits, extensions })
   if (result.changed) await writeRaw(filePath, result.source)

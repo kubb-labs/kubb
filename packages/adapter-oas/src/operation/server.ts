@@ -10,12 +10,12 @@ export type ServerOptions = {
    * Index into the `servers` array from your OpenAPI spec. Most projects pick
    * `0` for the primary server. Omit to leave `baseURL` undefined.
    */
-  index?: number
+  index?: number | undefined
   /**
    * Override values for `{variable}` placeholders in the selected server URL.
    * Variables you do not provide use their `default` value from the spec.
    */
-  variables?: Record<string, string>
+  variables?: Record<string, string> | undefined
 }
 
 /**
@@ -30,7 +30,7 @@ export type ServerOptions = {
  * @example Override a path variable
  * `resolveBaseUrl({ document, server: { index: 0, variables: { version: 'v2' } } })`
  */
-export function resolveBaseUrl({ document, server }: { document: Document; server?: ServerOptions }): string | null {
+export function resolveBaseUrl({ document, server }: { document: Document; server?: ServerOptions | undefined }): string | null {
   const index = server?.index
   const entry = index !== undefined ? document.servers?.at(index) : undefined
 
@@ -100,11 +100,12 @@ function toInputServerVariable(variable: ServerVariableObject | null): InputServ
 export function toInputServers(servers: Array<ServerObject>): Array<ast.InputServer> {
   return servers
     .filter((entry) => entry.url)
-    .map(({ url, name, description, variables }) => {
+    .map((server) => {
+      const { url, name, description, variables } = server
       const inputVariables = Object.entries(variables ?? {}).map(([key, variable]) => [key, toInputServerVariable(variable)] as const)
       const declared = { ...(name !== undefined && { name }), ...(inputVariables.length > 0 && { variables: Object.fromEntries(inputVariables) }) }
       try {
-        return { url: resolveServerUrl({ url, variables }), description, ...declared }
+        return { url: resolveServerUrl(server), description, ...declared }
       } catch {
         return { url, description, ...declared }
       }

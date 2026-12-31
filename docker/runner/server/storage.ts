@@ -11,21 +11,21 @@ export type Credentials = {
   /**
    * Absent for a credential written before this field existed.
    */
-  runnerSlug?: string
+  runnerSlug?: string | undefined
   /**
    * When this token was issued, by pairing or by a refresh. Absent for a credential written before
    * this field existed, which is refreshed at the next boot.
    */
-  issuedAt?: string
+  issuedAt?: string | undefined
   /**
    * When this token expires. Absent for a token without an expiry, which is refreshed daily.
    */
-  expiresAt?: string
+  expiresAt?: string | undefined
   /**
    * The runner key made at pairing, which signs the connect challenge and every refresh. Absent for
    * a credential paired before keys existed, which Studio does not ask to sign.
    */
-  privateKey?: string
+  privateKey?: string | undefined
 }
 
 function openPrivateDir(dir: string): string {

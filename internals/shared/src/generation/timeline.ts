@@ -13,15 +13,15 @@ export type StepKey = 'parse' | 'plugins' | 'files' | 'format' | 'lint' | 'comma
 export type StepLine = {
   level: 'info' | 'success' | 'warn' | 'error' | 'output'
   text: string
-  detail?: string
+  detail?: string | undefined
   /**
    * Milliseconds the line's work took, such as one plugin or one command.
    */
-  duration?: number
+  duration?: number | undefined
   /**
    * The terminal shows the line only with `--verbose`.
    */
-  verbose?: boolean
+  verbose?: boolean | undefined
   /**
    * Set on a warning, an error, or a coded problem, which the terminal prints itself with a code frame.
    */
@@ -37,8 +37,8 @@ export type Step = {
   key: StepKey
   status: 'running' | 'done' | 'warning' | 'failed'
   label: string
-  detail?: string
-  duration?: number
+  detail?: string | undefined
+  duration?: number | undefined
   lines: Array<StepLine>
 }
 
@@ -69,10 +69,10 @@ type StepState = {
   total: number
   completed: number
   failedNames: Array<string>
-  detail?: string
+  detail?: string | undefined
 }
 
-type StepLabel = { label: string; detail?: string }
+type StepLabel = { label: string; detail?: string | undefined }
 
 type StepLabels = { [key: string]: (state: StepState, status: Step['status']) => StepLabel }
 
@@ -145,7 +145,7 @@ function diagnosticRows({ position, help, docsUrl }: DiagnosticPayload): StepLin
  */
 class Timeline {
   #steps = new Map<StepKey, StepState>()
-  #commandLines = new Map<string, { line: StepLine; step?: StepState }>()
+  #commandLines = new Map<string, { line: StepLine; step?: StepState | undefined }>()
   #openKey: StepKey | null = null
   #pluginCount = 0
   #startedPlugins = 0
@@ -320,7 +320,7 @@ class Timeline {
   }
 
   // A line goes to the open step, to the plugins for a plugin's problem, or else to the result.
-  #addLine({ line, plugin }: { line: StepLine; plugin?: string }): void {
+  #addLine({ line, plugin }: { line: StepLine; plugin?: string | undefined }): void {
     const key = this.#openKey ?? (plugin && this.#steps.has('plugins') ? 'plugins' : 'result')
     const state = this.#ensureStep({ key, timestamp: line.timestamp })
     state.lines.push(line)

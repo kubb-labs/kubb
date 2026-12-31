@@ -6,9 +6,9 @@ import { resolveKubbDir } from '../kubb-dir.ts'
 /** What `kubb telemetry` and the first-run notice store for this machine, in `~/.kubb/telemetry.json` (or `KUBB_HOME`). */
 export type TelemetrySettings = {
   /** `false` after `kubb telemetry disable`. Unset means enabled. */
-  enabled?: boolean
+  enabled?: boolean | undefined
   /** When the telemetry notice was printed on this machine, in milliseconds since the epoch. */
-  notifiedAt?: number
+  notifiedAt?: number | undefined
 }
 
 const FILE = 'telemetry.json'

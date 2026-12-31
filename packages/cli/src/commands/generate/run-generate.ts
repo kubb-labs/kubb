@@ -125,15 +125,15 @@ export async function generate({ configs, summary, track = true }: GenerateOptio
 }
 
 export type GenerateCommandOptions = {
-  input?: string
-  configPath?: string
+  input?: string | undefined
+  configPath?: string | undefined
   logLevel: string
   watch: boolean
   /**
    * Builds as with `output.write: false`, so nothing is written.
    * @default false
    */
-  dryRun?: boolean
+  dryRun?: boolean | undefined
 }
 
 /** Upper bound in milliseconds for the update check's cache read or write once generation is done. */
@@ -239,8 +239,8 @@ async function loadGenerationConfigs({
   plain,
   silent,
 }: Pick<GenerateOptions, 'summary'> & {
-  configPath?: string
-  input?: string
+  configPath?: string | undefined
+  input?: string | undefined
   watchMode: boolean
   logLevelKey: string
   quiet: boolean

@@ -4,19 +4,19 @@ import type { Key, KubbReactElement, KubbReactNode } from '../kubb-react-element
 export type BasePropsWithBaseName = Pick<ast.FileNode, 'baseName' | 'path'>
 
 export type BasePropsWithoutBaseName = {
-  baseName?: never
+  baseName?: never | undefined
   /**
    * Fully qualified path to the generated file.
    * Optional when `baseName` is omitted, the component renders its children inline.
    */
-  path?: string | null
+  path?: string | null | undefined
 }
 
 export type BaseProps = BasePropsWithBaseName | BasePropsWithoutBaseName
 
 export type FileProps<TMeta extends object> = BaseProps &
   Pick<ast.UserFileNode<TMeta>, 'banner' | 'footer' | 'copy' | 'inline'> & {
-    key?: Key
+    key?: Key | undefined
     /**
      * Arbitrary metadata attached to the file node for plugins to read.
      */
@@ -51,7 +51,7 @@ export function File<TMeta extends object = object>({ children, ...props }: File
   return <kubb-file {...props}>{children}</kubb-file>
 }
 
-type FileExportProps = ast.ExportInput & { key?: Key }
+type FileExportProps = ast.ExportInput & { key?: Key | undefined }
 
 /**
  * Declares an export entry for the enclosing {@link File}.
@@ -75,7 +75,7 @@ function FileExport(props: FileExportProps): KubbReactElement {
   return <kubb-export {...props} />
 }
 
-type FileImportProps = ast.ImportInput & { key?: Key }
+type FileImportProps = ast.ImportInput & { key?: Key | undefined }
 
 /**
  * Declares an import entry for the enclosing {@link File}.

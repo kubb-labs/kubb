@@ -22,12 +22,12 @@ export type RequestBodyNode = BaseNode & {
   /**
    * Request body description carried over from the spec.
    */
-  description?: string
+  description?: string | undefined
   /**
    * Whether the request body is required (`requestBody.required: true` in the spec).
    * When `false` or absent, the generated `data` parameter should be optional.
    */
-  required?: boolean
+  required?: boolean | undefined
   /**
    * Content type entries for this request body.
    *
@@ -36,9 +36,9 @@ export type RequestBodyNode = BaseNode & {
    * so plugins can generate code for every variant (for example, separate hooks for
    * `application/json` and `multipart/form-data`).
    */
-  content?: Array<ContentNode>
+  content?: Array<ContentNode> | undefined
   /** Vendor extensions (`x-*` keys) from the source request body, copied as-is. */
-  extensions?: Record<string, unknown>
+  extensions?: Record<string, unknown> | undefined
 }
 
 /**

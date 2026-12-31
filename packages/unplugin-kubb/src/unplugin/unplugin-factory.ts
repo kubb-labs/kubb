@@ -11,7 +11,7 @@ export type UnpluginKubbOptions = {
    * Kubb config passed to the unplugin entry point. When not set, the plugin loads
    * `kubb.config.*` the way the Kubb CLI finds it, from the current working directory up.
    */
-  config?: UserConfig
+  config?: UserConfig | undefined
 }
 
 /** Spec files an import loads as a module, the extensions `openapi-import` registers too. A config's `input` file loads whatever its name. */

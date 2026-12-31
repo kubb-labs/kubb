@@ -75,13 +75,13 @@ export function flattenSchema(schema: SchemaObject): SchemaObject {
   // Destructure `allOf` out instead of `delete merged.allOf`: a `delete` transitions the freshly
   // spread object into V8 dictionary (slow) mode, and this runs per `allOf` schema during parsing.
   const { allOf: _allOf, ...rest } = schema
-  const merged = rest as SchemaObject
+  const merged: Record<string, unknown> = rest
 
   for (const fragment of allOfFragments) {
     for (const [key, value] of Object.entries(fragment)) {
-      merged[key as keyof SchemaObject] ??= value as SchemaObject[keyof SchemaObject]
+      merged[key] ??= value
     }
   }
 
-  return merged
+  return merged as SchemaObject
 }

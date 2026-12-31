@@ -24,12 +24,12 @@ export type AdapterOasOptions = {
    *
    * @default false
    */
-  validate?: boolean
+  validate?: boolean | undefined
   /**
    * Media type to keep for request bodies and responses. Omit to keep every
    * media type an operation declares.
    */
-  contentType?: ContentType
+  contentType?: ContentType | undefined
   /**
    * Selects the server entry used to compute the base URL for plugins that need
    * it, and overrides its `{variable}` placeholders. Omit to leave `baseURL`
@@ -42,7 +42,7 @@ export type AdapterOasOptions = {
    * // → baseURL: "https://api.prod.example.com"
    * ```
    */
-  server?: ServerOptions
+  server?: ServerOptions | undefined
   /**
    * How the `discriminator` field on `oneOf`/`anyOf` schemas is interpreted.
    * - `'preserve'` child schemas stay exactly as written. The discriminator
@@ -53,7 +53,7 @@ export type AdapterOasOptions = {
    *
    * @default 'preserve'
    */
-  discriminator?: DiscriminatorMode
+  discriminator?: DiscriminatorMode | undefined
   /**
    * Where inline enums live.
    * - `'inline'` keeps each enum inline on the property that declares it.
@@ -62,20 +62,20 @@ export type AdapterOasOptions = {
    *
    * @default 'inline'
    */
-  enums?: 'inline' | 'root'
+  enums?: 'inline' | 'root' | undefined
   /**
    * `'camelcase'` renames path parameters and their `{placeholder}` to camelCase (`{pet-id}` and
    * `{pet_id}` to `petId`). The HTTP request stays the same. Omit to keep the names from the spec.
    */
-  pathParamsCasing?: 'camelcase'
+  pathParamsCasing?: 'camelcase' | undefined
   /**
    * Macros that rewrite the parsed schemas and operations before any plugin reads them.
    * Each plugin's own `macros` run after these. Keep them free of state, since a config with `shared` is parsed twice.
    *
    * @default []
    */
-  macros?: Array<ast.Macro>
-} & Partial<ParserOptions>
+  macros?: Array<ast.Macro> | undefined
+} & { [K in keyof ParserOptions]?: ParserOptions[K] | undefined }
 
 type ResolvedOptions = {
   validate: boolean

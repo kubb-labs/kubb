@@ -70,10 +70,14 @@ export type KubbEventPayloads = {
    * `duration` is the plugin's own time or the command's time, in milliseconds. `exitCode` is set for a command that
    * ran and failed.
    */
-  'kubb:action:done': { id: string; kind: KubbActionKind; step?: KubbStep | undefined; name?: string | undefined; command?: string; duration: number } & (
-    | { status: 'success' }
-    | { status: 'failed'; error: { message: string }; exitCode?: number | undefined }
-  )
+  'kubb:action:done': {
+    id: string
+    kind: KubbActionKind
+    step?: KubbStep | undefined
+    name?: string | undefined
+    command?: string | undefined
+    duration: number
+  } & ({ status: 'success' } | { status: 'failed'; error: { message: string }; exitCode?: number | undefined })
   'kubb:message': { level: 'info' | 'warn'; message: string }
   /**
    * Every problem, whether it has a code or not. A thrown error without one, such as a crash, has the code `KUBB_UNKNOWN`.

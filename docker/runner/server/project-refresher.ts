@@ -16,9 +16,9 @@ export type RunOptions = { command: string; args: Array<string>; cwd: string }
 export type ProjectRefresherOptions = {
   /** The folder holding the `package.json` and `package-lock.json` the image installed, and its `packages/` archives. */
   image: string
-  env?: { KUBB_RUNNER_ROOT?: string }
+  env?: { KUBB_RUNNER_ROOT?: string | undefined } | undefined
   /** Runs the package manager. Tests pass their own. */
-  run?: (options: RunOptions) => void
+  run?: ((options: RunOptions) => void) | undefined
 }
 
 function readDependencies(folder: string): Record<string, string> {

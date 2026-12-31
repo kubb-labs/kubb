@@ -160,7 +160,7 @@ export async function inParallel<TItem>({ items, limit, run }: InParallelOptions
  * @example
  * `await wait({ ms: 2_000, signal })`
  */
-export function wait({ ms, signal }: { ms: number; signal?: AbortSignal }): Promise<void> {
+export function wait({ ms, signal }: { ms: number; signal?: AbortSignal | undefined }): Promise<void> {
   return new Promise((resolve, reject) => {
     const abort = () => {
       clearTimeout(timer)

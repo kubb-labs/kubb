@@ -8,7 +8,7 @@ import { run } from './run-update.ts'
 
 vi.mock('../../package-manager/package-manager.ts', async (importOriginal) => {
   const original = await importOriginal<typeof import('../../package-manager/package-manager.ts')>()
-  return { ...original, createPackageManager: async ({ cwd }: { cwd?: string } = {}) => new original.PackageManager({ name: 'npm', cwd }) }
+  return { ...original, createPackageManager: async ({ cwd }: { cwd?: string | undefined } = {}) => new original.PackageManager({ name: 'npm', cwd }) }
 })
 vi.mock('@clack/prompts', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@clack/prompts')>()),

@@ -34,9 +34,9 @@ export type ResponseObject = Omit<OpenAPIV3_1.ResponseObject, 'description'> & {
  */
 export type EncodingObject = Omit<OpenAPIV3_1.EncodingObject, 'style'> & {
   style?: string
-  encoding?: Record<string, EncodingObject>
-  prefixEncoding?: Array<EncodingObject>
-  itemEncoding?: EncodingObject
+  encoding?: Record<string, EncodingObject> | undefined
+  prefixEncoding?: Array<EncodingObject> | undefined
+  itemEncoding?: EncodingObject | undefined
 }
 
 export type MediaTypeObject = Omit<OpenAPIV3_1.MediaTypeObject, 'encoding'> &

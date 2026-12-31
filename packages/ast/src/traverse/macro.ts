@@ -52,12 +52,12 @@ export type Macro = MacroCallbacks & {
    * Ordering hint. `pre` macros run before unmarked macros, `post` macros run after.
    * Ordering within a bucket follows list order.
    */
-  enforce?: Enforce
+  enforce?: Enforce | undefined
   /**
    * Predicate checked against the current node before any callback runs. Returning `false`
    * skips the macro for that node.
    */
-  match?: (node: Node) => boolean
+  match?: ((node: Node) => boolean) | undefined
 }
 
 type MacroCallback = (this: VisitorContext, node: Node, context: VisitorContext) => Node | null | undefined
@@ -122,7 +122,7 @@ function composeMacros(macros: ReadonlyArray<Macro>): Visitor {
  * const named = applyMacros(node, [macroEnumName({ parentName, propName, enumSuffix })], { depth: 'shallow' })
  * ```
  */
-export function applyMacros<TNode extends Node>(root: TNode, macros: ReadonlyArray<Macro>, options?: { depth?: VisitorDepth }): TNode {
+export function applyMacros<TNode extends Node>(root: TNode, macros: ReadonlyArray<Macro>, options?: { depth?: VisitorDepth | undefined }): TNode {
   if (macros.length === 0) return root
 
   return transform(root, { ...composeMacros(macros), ...options }) as TNode

@@ -50,32 +50,32 @@ export type ParameterNode = BaseNode & {
    * Serialization style. Absent when the source omits it, leaving consumers to apply the
    * per-location default.
    */
-  style?: ParameterStyle
+  style?: ParameterStyle | undefined
   /**
    * Whether array and object values expand into separate values. Absent when the source omits it,
    * leaving consumers to apply the default for the style.
    */
-  explode?: boolean
+  explode?: boolean | undefined
   /**
    * Whether reserved characters (RFC 3986 `:/?#[]@!$&'()*+,;=`) are sent as-is instead of
    * percent-encoded. Absent when the source omits it.
    */
-  allowReserved?: boolean
+  allowReserved?: boolean | undefined
   /**
    * Media type of a parameter described with `content` instead of `schema`, for example
    * `application/json` when the value is sent as a JSON-encoded string. Absent for `schema` parameters.
    */
-  contentType?: string
+  contentType?: string | undefined
   /**
    * Serialization settings per property of a `content` parameter, from the `encoding` of its media type. An OpenAPI 3.2
    * `querystring` parameter sent as `application/x-www-form-urlencoded` uses it to set `style` and `explode` per field.
    */
-  encoding?: Record<string, EncodingNode>
-  examples?: Array<ExampleNode>
-  deprecated?: boolean
-  allowEmptyValue?: boolean
+  encoding?: Record<string, EncodingNode> | undefined
+  examples?: Array<ExampleNode> | undefined
+  deprecated?: boolean | undefined
+  allowEmptyValue?: boolean | undefined
   /** Vendor extensions (`x-*` keys) from the source parameter, copied as-is. */
-  extensions?: Record<string, unknown>
+  extensions?: Record<string, unknown> | undefined
 }
 
 export type UserParameterNode = Pick<ParameterNode, 'name' | 'in' | 'schema'> & Partial<Omit<ParameterNode, 'kind' | 'name' | 'in' | 'schema'>>

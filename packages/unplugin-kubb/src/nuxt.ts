@@ -13,7 +13,6 @@ export default defineNuxtModule<ModuleOptions>({
     name: 'nuxt-unplugin-kubb',
     configKey: 'unpluginKubb',
   },
-  defaults: undefined,
   setup(options, _nuxt) {
     // Nuxt builds the client before the server, so generating in the client build alone gives
     // the server build the files too. Skip the dev server, as the Vite integration does.

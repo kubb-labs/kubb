@@ -10,9 +10,9 @@ import { getEncodingFields, getExamples, getMediaType, pickStyleFields } from '.
 export type ParameterContext = Pick<OperationParseContext, 'options' | 'parseSchema' | 'refs'> & {
   param: ParameterObject
   pointer: string
-  parentName?: string
+  parentName?: string | undefined
 }
-type ResolvedMedia = { contentType?: string; mediaType: MediaTypeObject | null }
+type ResolvedMedia = { contentType?: string | undefined; mediaType: MediaTypeObject | null }
 
 // An inline enum gets `enumSuffix`, the same as an inline enum on an object property.
 function withEnumName({

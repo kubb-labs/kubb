@@ -13,7 +13,7 @@ const RETRY_MAX_MS = 60_000
 
 export type RefreshedToken = { token: string; issuedAt: string; expiresAt: string | undefined }
 
-export type TokenCredentials = Partial<RefreshedToken> & { token: string; privateKey?: string }
+export type TokenCredentials = { [K in keyof RefreshedToken]?: RefreshedToken[K] | undefined } & { token: string; privateKey?: string | undefined }
 
 export type TokenRefresherOptions = {
   studioUrl: string

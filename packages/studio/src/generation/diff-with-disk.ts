@@ -32,7 +32,7 @@ export type DiffWithDiskOptions = {
    * The folder `output.clean` empties. Its files that are not in `paths` count as deleted. Leave it out for a config
    * that does not clean.
    */
-  cleanDir?: string
+  cleanDir?: string | undefined
   /**
    * The generated files, absolute or relative to `root`.
    */

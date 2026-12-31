@@ -13,7 +13,7 @@ export type ValidateOptions = {
    * Path, URL, or git input (`git+<repo>#<ref>:<path>`) of the specification to validate.
    */
   input: string
-  configPath?: string
+  configPath?: string | undefined
 }
 
 type Target = { adapter: Config['adapter']; input: string; root: string }
@@ -61,7 +61,7 @@ function warnSkippedConfig(error: unknown): void {
  * The adapter and input pairs to validate: one per unique pair in the config, or `@kubb/adapter-oas` when no config
  * exists.
  */
-async function loadTargets({ input, configPath }: { input: string; configPath?: string }): Promise<Array<Target>> {
+async function loadTargets({ input, configPath }: { input: string; configPath?: string | undefined }): Promise<Array<Target>> {
   const configFile = configPath ?? findConfigFile()
   // A config found by search that does not load must not block validating a file; an explicit `--config` still fails.
   const loaded = configFile
