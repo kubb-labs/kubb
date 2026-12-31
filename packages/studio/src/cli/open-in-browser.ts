@@ -1,9 +1,7 @@
 import path from 'node:path'
 import process from 'node:process'
-import { isCIEnvironment } from '@internals/utils'
+import { isCIEnvironment, settled } from '@internals/utils'
 import { x } from 'tinyexec'
-
-const ignore = () => {}
 
 /**
  * Opens an `http:` or `https:` URL, or an absolute local file path, in the default browser, unless
@@ -16,8 +14,8 @@ export function openInBrowser(target: string): void {
 
   if (process.platform === 'win32') {
     // `cmd /c start` would read `&` in a query string as a command separator; rundll32 takes the target as one argument.
-    x('rundll32', ['url.dll,FileProtocolHandler', target]).then(ignore, ignore)
+    void settled(x('rundll32', ['url.dll,FileProtocolHandler', target]))
     return
   }
-  x(process.platform === 'darwin' ? 'open' : 'xdg-open', [target]).then(ignore, ignore)
+  void settled(x(process.platform === 'darwin' ? 'open' : 'xdg-open', [target]))
 }

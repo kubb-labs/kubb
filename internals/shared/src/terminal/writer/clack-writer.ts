@@ -3,17 +3,18 @@ import * as clack from '@clack/prompts'
 import { exitCode } from '../exit-code.ts'
 import type { LoggerWriter, WriterSpinner } from './logger-writer.ts'
 
+// clack ends the process with code 0 on Ctrl+C while a spinner shows, which a script reads as a finished run.
+function failCanceledRun(code: number): void {
+  if (code === 0) process.exitCode = exitCode.sigint
+}
+
+function end(draw: () => void): void {
+  process.off('exit', failCanceledRun)
+  draw()
+}
+
 function createSpinner(): WriterSpinner {
   const spinner = clack.spinner()
-  // clack ends the process with code 0 on Ctrl+C while a spinner shows, which a script reads as a finished run.
-  const failCanceledRun = (code: number) => {
-    if (code === 0) process.exitCode = exitCode.sigint
-  }
-  const end = (draw: () => void) => {
-    process.off('exit', failCanceledRun)
-    draw()
-  }
-
   return {
     start: (text) => {
       process.off('exit', failCanceledRun).once('exit', failCanceledRun)

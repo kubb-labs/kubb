@@ -17,7 +17,7 @@ export type DirectoryNode = { path: string; children: Map<string, TreeNode> }
 
 /** A directory's children in name order, the way a directory listing sorts them. Every barrel of a build walks the same tree. */
 function sortedChildren(node: DirectoryNode): ReadonlyArray<TreeNode> {
-  return memo(sortedChildrenCache, node, () => [...node.children.entries()].sort(([a], [b]) => (a < b ? -1 : 1)).map(([, child]) => child))
+  return memo(sortedChildrenCache, node, () => [...node.children.entries()].toSorted(([a], [b]) => (a < b ? -1 : 1)).map(([, child]) => child))
 }
 
 const sortedChildrenCache = memo.create<DirectoryNode, ReadonlyArray<TreeNode>>({ weak: true })

@@ -9,6 +9,10 @@ async function parseDocument(data: unknown): Promise<Document> {
   return document!
 }
 
+function schemaOf(doc: Document, name: string): SchemaObject {
+  return doc.components?.schemas?.[name] as SchemaObject
+}
+
 describe('upgradeDocument', () => {
   it('upgrades an unquoted `swagger: 2.0` instead of dropping its definitions', async () => {
     const doc = await parseDocument(
@@ -107,7 +111,7 @@ describe('upgradeDocument nullable enums', () => {
   it('adds null to an enum of a mixed type that lists the array first', async () => {
     const doc = await parseDocument(document('3.0.3', { Mixed: { type: ['array', 'string', 'null'], enum: ['red'] } }))
 
-    expect((doc.components?.schemas?.['Mixed'] as SchemaObject).enum).toStrictEqual(['red', null])
+    expect(schemaOf(doc, 'Mixed').enum).toStrictEqual(['red', null])
   })
 
   it('adds null to the enum fragments of a nullable allOf in OpenAPI 3.0, and leaves them alone in 3.1', async () => {
@@ -115,8 +119,8 @@ describe('upgradeDocument nullable enums', () => {
     const legacy = await parseDocument(document('3.0.3', { Merged: structuredClone(schema) }))
     const current = await parseDocument(document('3.1.0', { Merged: { type: ['string', 'null'], allOf: [{ enum: ['a'] }] } }))
 
-    expect((legacy.components?.schemas?.['Merged'] as SchemaObject).allOf).toStrictEqual([{ enum: ['a', null] }])
-    expect((current.components?.schemas?.['Merged'] as SchemaObject).allOf).toStrictEqual([{ enum: ['a'] }])
+    expect(schemaOf(legacy, 'Merged').allOf).toStrictEqual([{ enum: ['a', null] }])
+    expect(schemaOf(current, 'Merged').allOf).toStrictEqual([{ enum: ['a'] }])
   })
 
   it('leaves an enum, a default and an example of a nullable schema alone as values', async () => {
@@ -125,7 +129,7 @@ describe('upgradeDocument nullable enums', () => {
         Item: { type: 'object', properties: { enum: { type: 'string', nullable: true, enum: ['a'], example: { enum: ['x'], nullable: true } } } },
       }),
     )
-    const property = (doc.components?.schemas?.['Item'] as SchemaObject).properties?.['enum'] as SchemaObject
+    const property = schemaOf(doc, 'Item').properties?.['enum'] as SchemaObject
 
     expect(property.enum).toStrictEqual(['a', null])
     expect(property.examples).toStrictEqual([{ enum: ['x'], nullable: true }])
@@ -142,7 +146,7 @@ describe('upgradeDocument walk', () => {
     const doc = await parseDocument(data)
 
     expect(doc.components?.schemas?.['A']).toStrictEqual({ type: 'integer', minimum: 1 })
-    expect((doc.components?.schemas?.['B'] as SchemaObject).properties?.['a']).toBe(doc.components?.schemas?.['A'])
+    expect(schemaOf(doc, 'B').properties?.['a']).toBe(doc.components?.schemas?.['A'])
     expect(shared).toStrictEqual({ type: 'integer', minimum: 1, exclusiveMinimum: true })
   })
 

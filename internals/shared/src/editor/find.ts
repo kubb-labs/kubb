@@ -141,6 +141,27 @@ export function isPlainProperty(member: Extract<ObjectPropertyKind, { type: type
   return !member.method && !member.shorthand && member.kind === propertyKinds.init
 }
 
+function readUnaryLiteral(node: Extract<Expression, { type: typeof nodeTypes.unaryExpression }>): OptionValue | undefined {
+  const value = readLiteral(node.argument)
+  if (typeof value !== 'number') return undefined
+  if (node.operator === unaryOperators.minus) return -value
+  if (node.operator === unaryOperators.plus) return value
+  return undefined
+}
+
+function readObjectLiteral(node: ObjectExpression): OptionValue | undefined {
+  const entries: Record<string, OptionValue> = {}
+  for (const entry of node.properties) {
+    if (entry.type !== nodeTypes.property) return undefined
+    const key = getKey(entry)
+    const value = readLiteral(entry.value)
+    // A `__proto__` key would replace the object's prototype instead of adding an entry.
+    if (key === undefined || !isSafeKey(key) || value === undefined) return undefined
+    entries[key] = value
+  }
+  return entries
+}
+
 /** A literal's value, `undefined` for code. */
 export function readLiteral(node: ValueNode): OptionValue | undefined {
   switch (node?.type) {
@@ -149,29 +170,14 @@ export function readLiteral(node: ValueNode): OptionValue | undefined {
       return 'regex' in node || 'bigint' in node ? undefined : node.value
     case nodeTypes.templateLiteral:
       return node.expressions.length ? undefined : (node.quasis[0]?.value.cooked ?? '')
-    case nodeTypes.unaryExpression: {
-      const value = readLiteral(node.argument)
-      if (typeof value !== 'number') return undefined
-      if (node.operator === unaryOperators.minus) return -value
-      if (node.operator === unaryOperators.plus) return value
-      return undefined
-    }
+    case nodeTypes.unaryExpression:
+      return readUnaryLiteral(node)
     case nodeTypes.arrayExpression: {
       const values = node.elements.map((element) => readLiteral(element))
       return values.every((value) => value !== undefined) ? values : undefined
     }
-    case nodeTypes.objectExpression: {
-      const entries: Record<string, OptionValue> = {}
-      for (const entry of node.properties) {
-        if (entry.type !== nodeTypes.property) return undefined
-        const key = getKey(entry)
-        const value = readLiteral(entry.value)
-        // A `__proto__` key would replace the object's prototype instead of adding an entry.
-        if (key === undefined || !isSafeKey(key) || value === undefined) return undefined
-        entries[key] = value
-      }
-      return entries
-    }
+    case nodeTypes.objectExpression:
+      return readObjectLiteral(node)
   }
   return undefined
 }
