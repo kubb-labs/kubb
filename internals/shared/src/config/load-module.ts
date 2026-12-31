@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises'
+import { isObject } from '@internals/utils'
 import { createJiti } from 'jiti'
 
 /**
@@ -47,8 +48,7 @@ export async function loadModule<T = unknown>(filePath: string, options?: LoadMo
   // Transpiled through jiti instead, so every load re-evaluates the file as it is on disk now.
   // A TypeScript file it imports reloads too. A plain JavaScript file it imports still goes
   // through Node's `import()` and stays cached until the process restarts.
-  const mod = (await jiti.evalModule(await readFile(filePath, 'utf8'), { filename: filePath, async: true, forceTranspile: true })) as
-    | { default?: unknown }
-    | undefined
-  return (options?.default ? (mod?.default ?? mod) : mod) as T
+  const mod: unknown = await jiti.evalModule(await readFile(filePath, 'utf8'), { filename: filePath, async: true, forceTranspile: true })
+  const value = options?.default && isObject(mod) ? (mod.default ?? mod) : mod
+  return value as T
 }

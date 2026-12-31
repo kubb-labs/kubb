@@ -1,7 +1,7 @@
 import * as prompts from '@clack/prompts'
 import { KUBB_CONFIG_FILENAME } from '@internals/shared'
 import { canUseTTY } from '@internals/shared/cli'
-import { isCIEnvironment } from '@internals/utils'
+import { isCIEnvironment, keysOf } from '@internals/utils'
 import { RunnerPermission } from '../protocol.ts'
 import { type Credentials, getProjectRoot, updateCredentials } from './credentials.ts'
 import type { StudioOptions } from './run-studio.ts'
@@ -35,7 +35,7 @@ const PERMISSION_PROMPTS: Record<
   [RunnerPermission.EXEC]: { label: 'run tools', title: () => 'Run the formatter, linter, and postGenerate', hint: 'after each generation' },
 }
 
-const PERMISSIONS = Object.entries(PERMISSION_PROMPTS).map(([key, prompt]) => ({ key: key as RunnerPermission, ...prompt }))
+const PERMISSIONS = keysOf(PERMISSION_PROMPTS).map((key) => ({ key, ...PERMISSION_PROMPTS[key] }))
 
 /** The labels of the granted permissions, for the connect summary. */
 export function formatPermissionSummary(granted: Record<RunnerPermission, boolean>): string {

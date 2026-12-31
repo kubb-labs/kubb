@@ -1,4 +1,4 @@
-import { memo } from '@internals/utils'
+import { keysOf, memo } from '@internals/utils'
 import type { InlineTextKind } from './rewrite-nodes.ts'
 import { parse } from 'yuku'
 
@@ -24,7 +24,7 @@ const contexts: Record<InlineTextKind, [before: string, after: string]> = {
   parameters: [`function ${placeholder}(`, '\n) {}'],
   typeParameters: [`function ${placeholder}<`, '\n>() {}'],
 }
-const kinds = Object.keys(contexts) as Array<InlineTextKind>
+const kinds = keysOf(contexts)
 
 // The same fragment is read several times while one file is inlined.
 const analyses = memo.create<string, Analysis>({ max: 1000 })

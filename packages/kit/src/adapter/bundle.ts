@@ -222,7 +222,8 @@ export async function loadCustom(source: AdapterSource, { read, sources = [], si
     await assertInputExists(source.path)
     sources.push(source.path)
   }
-  const text = source.type === 'path' ? await readSource(source.path, { signal }) : (source.data as string)
+  const inline = source.type === 'data' && typeof source.data === 'string' ? source.data : ''
+  const text = source.type === 'path' ? await readSource(source.path, { signal }) : inline
   try {
     return await read(text)
   } catch (error) {

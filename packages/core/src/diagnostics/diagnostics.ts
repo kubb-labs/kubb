@@ -1,5 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
-import { formatMs, getErrorChain, getErrorMessage, toError } from '@internals/utils'
+import { formatMs, getErrorChain, getErrorMessage, isObject, toError } from '@internals/utils'
 import { type DiagnosticCode, diagnosticCode, docsUrl, explain, register } from './diagnostic-catalog.ts'
 import { crashCodes, type DiagnosticPosition, format, serialize } from './format-diagnostic.ts'
 import type { ExtensionKind, ExtensionMeta } from '../plugin/extension.ts'
@@ -195,6 +195,10 @@ export class DiagnosticError extends Error {
   }
 }
 
+function isCoded(value: unknown): value is ProblemDiagnostic {
+  return !(value instanceof Error) && isObject(value) && typeof value.code === 'string'
+}
+
 // An uncoded error keeps its own message, where `Diagnostics.from` takes the one of its root cause. The name tells a
 // `TypeError` from a plain `Error`.
 function fromThrown(value: unknown): ProblemDiagnostic {
@@ -260,8 +264,8 @@ export class Diagnostics {
     if (error instanceof Diagnostics.Error) return true
     if (!(error instanceof Error) || error.name !== 'DiagnosticError') return false
 
-    const { diagnostic } = error as { diagnostic?: { code?: unknown } }
-    return typeof diagnostic === 'object' && diagnostic !== null && typeof diagnostic.code === 'string'
+    const diagnostic: unknown = 'diagnostic' in error ? error.diagnostic : undefined
+    return isObject(diagnostic) && typeof diagnostic.code === 'string'
   }
 
   /**
@@ -295,8 +299,7 @@ export class Diagnostics {
   static emit(run: Run | undefined, value: unknown, { position }: { position?: DiagnosticPosition | undefined } = {}): void {
     if (!run) return
 
-    const thrown = value instanceof Error || typeof (value as Diagnostic | undefined)?.code !== 'string'
-    const problem = thrown ? fromThrown(value) : (value as ProblemDiagnostic)
+    const problem = isCoded(value) ? value : fromThrown(value)
     run.emit({ type: eventName.diagnostic, data: toEventData({ problem, position }) }, problem)
   }
 

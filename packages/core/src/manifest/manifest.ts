@@ -195,7 +195,9 @@ export function manifestProblems({ options = [], runtimeDependencies = {}, compa
  * ```
  */
 export function isExtensionManifest(value: unknown): value is ExtensionManifest {
-  return manifestSchema.safeParse(value).success && manifestProblems(value as ExtensionManifest).length === 0
+  const parsed = manifestSchema.safeParse(value)
+
+  return parsed.success && manifestProblems(parsed.data).length === 0
 }
 
 /**
