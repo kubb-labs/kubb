@@ -229,7 +229,7 @@ export class FileManager {
    * last within a length bucket). Returns a cached view, do not mutate.
    */
   get files(): Array<FileNode> {
-    return (this.#sorted ??= Array.from(this.#entries.keys(), (path) => defined(this.get(path))).sort(compareFiles))
+    return (this.#sorted ??= Array.from(this.#entries.keys(), (path) => defined(this.get(path))).toSorted(compareFiles))
   }
 
   /**

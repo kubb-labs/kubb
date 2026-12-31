@@ -66,12 +66,12 @@
   "dependencies": {
     "@kubb/core": "workspace:*",
     "@kubb/kit": "workspace:*",
-    "@kubb/schema-json": "workspace:*",
-    "@readme/openapi-parser": "^12.0.3",
-    "@scalar/openapi-upgrader": "^0.5.10"
+    "@kubb/schema-json": "workspace:*"
   },
   "devDependencies": {
     "@internals/utils": "workspace:*",
+    "@readme/openapi-parser": "^12.0.3",
+    "@scalar/openapi-upgrader": "^0.5.10",
     "js-yaml": "catalog:",
     "openapi-types": "^13.1.1"
   },

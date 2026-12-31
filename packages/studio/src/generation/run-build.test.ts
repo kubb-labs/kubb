@@ -1,7 +1,8 @@
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { RunnerBuildOptions } from './run-build.ts'
-import { type ConnectRunnerOptions, runConnection } from '../session/connect-runner.ts'
+import { runConnection } from '../session/connect-runner.ts'
+import type { ConnectRunnerOptions } from '../session/runner-options.ts'
 import { type RunnerApi, RunnerMessage, type RunnerPermissions } from '../protocol.ts'
 import type { OpenRpc } from '../runner/rpc.ts'
 import type { RunnerEvent } from '../runner/runner-events.ts'
@@ -9,8 +10,7 @@ import { projectConfig } from '../testing.ts'
 
 vi.mock('../../package.json', () => ({ version: '5.0.0-test' }))
 
-const raw = vi.hoisted(() => vi.fn())
-vi.mock('ofetch', () => ({ ofetch: { raw } }))
+const raw = vi.fn<typeof fetch>()
 
 const studioUrl = 'https://studio.test'
 const published = {
@@ -33,7 +33,8 @@ function fakeBuild() {
 }
 
 beforeEach(() => {
-  raw.mockResolvedValue({ ok: true, status: 200, _data: { token: 'kubb_ci_run_key', expiresIn: 3600 } })
+  vi.stubGlobal('fetch', raw)
+  raw.mockImplementation(async () => Response.json({ token: 'kubb_ci_run_key', expiresIn: 3600 }))
 })
 
 afterEach(async () => {
@@ -94,7 +95,7 @@ describe('Runner.build', () => {
     expect(result).toEqual({ build: published })
     expect(raw).toHaveBeenCalledWith(
       'https://api.studio.test/v1/ci/token',
-      expect.objectContaining({ method: 'POST', body: { token: 'id-token' }, redirect: 'error' }),
+      expect.objectContaining({ method: 'POST', body: JSON.stringify({ token: 'id-token' }), redirect: 'error' }),
     )
     expect(build).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -167,7 +168,7 @@ describe('Runner.build', () => {
   })
 
   it('fails without building when Studio refuses the ID token', async () => {
-    raw.mockResolvedValue({ ok: false, status: 401, _data: { message: 'Not a valid ID token' } })
+    raw.mockImplementation(async () => Response.json({ message: 'Not a valid ID token' }, { status: 401 }))
     const { createBuild: build, loadBuild } = fakeBuild()
     const runner = await connect({ loadBuild })
 
@@ -178,7 +179,7 @@ describe('Runner.build', () => {
   })
 
   it('keeps Studio control characters and long text out of the refusal message', async () => {
-    raw.mockResolvedValue({ ok: false, status: 403, _data: { message: `\u001b[31mNo\u001b[0m ${'x'.repeat(500)}` } })
+    raw.mockImplementation(async () => Response.json({ message: `\u001b[31mNo\u001b[0m ${'x'.repeat(500)}` }, { status: 403 }))
     const runner = await connect({ loadBuild: fakeBuild().loadBuild })
 
     const error = await runner

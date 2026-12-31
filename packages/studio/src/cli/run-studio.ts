@@ -1,40 +1,23 @@
-import { hostname } from 'node:os'
 import path from 'node:path'
 import process from 'node:process'
 import { styleText } from 'node:util'
 import { defaultStudioUrl, loadConfigs, logLevel as logLevelMap } from '@internals/shared'
-import {
-  canUseTTY,
-  createPlainWriter,
-  createSpinner,
-  exitCode,
-  exitCodeOf,
-  isRichOutput,
-  logBlock,
-  logIntro,
-  logOutro,
-  logStep,
-  logTip,
-  nameProcess,
-  trackRun,
-} from '@internals/shared/cli'
+import { canUseTTY, createPlainWriter, exitCode, exitCodeOf, logBlock, logIntro, logOutro, logTip, nameProcess, trackRun } from '@internals/shared/cli'
 import { isCIEnvironment } from '@internals/utils'
 import type { CLIOptions, Config } from '@kubb/core'
 import { Diagnostics, eventName } from '@kubb/core'
 import { version } from '../../package.json'
 import { connectRunner } from '../session/connect-runner.ts'
 import { InvalidRunnerTokenError } from '../runner/runner-errors.ts'
-import { PAIRING_CODE_PREFIX, pairRunner, PairingCanceledError, redeemPairingCode } from '../pairing/pairing.ts'
+import { PairingCanceledError } from '../pairing/pairing.ts'
 import type { RunnerPermission } from '../protocol.ts'
 import type { RunnerConnection, RunnerEvent } from '../runner/runner-events.ts'
-import { generateRunnerKey } from '../runner/runner-key.ts'
 import { startTokenRefresher, type TokenRefresher } from '../pairing/token-refresher.ts'
 import '../runner/studio-diagnostics.ts'
 import { type studioPermissionArgs, toRunnerPermissions } from './args.ts'
-import { clearCredentials, type Credentials, getCredentialsPath, getMachineId, readCredentials, readPairedStudioUrl, updateCredentials } from './credentials.ts'
-import { copyToClipboard } from './copy-to-clipboard.ts'
+import { clearCredentials, type Credentials, getMachineId, readCredentials, readPairedStudioUrl, updateCredentials } from './credentials.ts'
 import { loadBuild } from './load-build.ts'
-import { openInBrowser } from './open-in-browser.ts'
+import { login, redeemPairing, takePairingCode } from './pair-machine.ts'
 import { CTRL_C, createKeyListener } from './keys.ts'
 import { formatPermissionSummary, resolvePermissions } from './resolve-permissions.ts'
 import { SessionLog } from './session-log.ts'
@@ -90,185 +73,6 @@ export type StudioValues = {
   detach?: boolean
   logLevel?: CLIOptions['logLevel'] | undefined
 } & Partial<Record<keyof typeof studioPermissionArgs, boolean>>
-
-export type LoginOptions = {
-  /**
-   * Aborting this cancels an in-flight pairing request or poll and rejects with
-   * {@link PairingCanceledError}. Wired to `kubb studio`'s shutdown signal, so Ctrl+C during
-   * pairing cancels it instead of leaving the poll running.
-   */
-  signal?: AbortSignal | undefined
-  /**
-   * Credentials from before this login. When the fresh pairing resolves to the same runner on the
-   * same Studio, its saved project permissions carry forward instead of being asked again.
-   * Left out for an explicitly requested `kubb studio pair`, which always starts clean.
-   */
-  previousCredentials?: Credentials | null
-}
-
-/**
- * Pairs this machine with Studio and stores the resulting token.
- *
- * The CLI holds a code and the browser approves it, rather than the user copying a token out of
- * the UI. The token comes back over the CLI's own HTTPS POST, so it never lands in a URL, a
- * server log, or a `Referer` header.
- */
-export async function login({ studioUrl, autoOpen }: StudioOptions, { signal, previousCredentials }: LoginOptions = {}): Promise<Credentials> {
-  const spinner = createSpinner()
-  // A retry notice stays on screen a while before the countdown takes the line back.
-  let retryUntil = 0
-  // The spinner only starts once a code is shown.
-  let waiting = false
-  let countdown: NodeJS.Timeout | undefined
-
-  try {
-    const privateKey = generateRunnerKey()
-    const { token, runner, organization } = await pairRunner({
-      studioUrl,
-      type: 'local',
-      name: path.basename(process.cwd()),
-      hostname: hostname(),
-      machineId: await getMachineId(),
-      privateKey,
-      signal,
-      onCode: (session) => {
-        logStep(
-          [
-            'Pair this machine',
-            `${styleText('dim', 'Open')}   ${styleText('cyan', session.verification_uri)}`,
-            `${styleText('dim', 'Code')}   ${styleText('bold', session.user_code)}`,
-          ].join('\n'),
-        )
-
-        if (autoOpen) {
-          openInBrowser(session.verification_uri_complete)
-        }
-
-        // Same fallback as the poll in `pairRunner`, so the countdown ends when polling does.
-        const deadline = Date.now() + (session.expires_in > 0 ? session.expires_in : 600) * 1000
-        let copied = false
-        const waitingText = () =>
-          `Waiting for approval  ${styleText('dim', `expires in ${formatCountdown(deadline - Date.now())}${copied ? ' · code copied' : ''} · ctrl+c to cancel`)}`
-        clearInterval(countdown)
-        spinner.start(waitingText())
-        waiting = true
-        // Plain output prints every message, so only an animated spinner ticks.
-        if (isRichOutput()) countdown = setInterval(() => Date.now() > retryUntil && spinner.message(waitingText()), 1000)
-        // Not awaited: the code shows at once, and the spinner picks up the copy when it lands.
-        const copy = async () => {
-          copied = await copyToClipboard(session.user_code)
-        }
-        void copy()
-      },
-      onRetry: (error) => {
-        retryUntil = Date.now() + 5000
-        spinner.message(`Could not reach Kubb Studio, retrying: ${error.message}`)
-      },
-    })
-    clearInterval(countdown)
-    spinner.stop(`Paired as ${runner.name}${organization?.slug ? ` · org ${organization.slug}` : ''}`)
-
-    const paired: Credentials = {
-      studioUrl,
-      token,
-      issuedAt: new Date().toISOString(),
-      privateKey,
-      runnerId: runner.id,
-      runnerSlug: runner.slug,
-      ...(organization?.slug ? { organizationSlug: organization.slug } : {}),
-    }
-    const credentials = await updateCredentials((stored) => {
-      // Read under the lock, so permissions saved while the pairing waited are kept.
-      const previous = stored ?? previousCredentials
-      const keepsIdentity = previous?.studioUrl === studioUrl && previous.runnerId === runner.id
-      return { ...paired, ...(keepsIdentity && previous.projects ? { projects: previous.projects } : {}) }
-    })
-
-    console.log(`Credentials stored in ${getCredentialsPath()}`)
-
-    return credentials
-  } catch (error) {
-    clearInterval(countdown)
-    if (waiting) {
-      spinner.stop(error instanceof PairingCanceledError ? 'Pairing canceled' : 'Pairing failed')
-    }
-    throw error
-  }
-}
-
-/**
- * The environment variable an MCP client sets to a one-time pairing code from `kubb_start_runner`.
- * It is read from the environment, so the code never shows in the process list.
- */
-export const PAIRING_CODE_ENV = 'KUBB_STUDIO_PAIRING_CODE'
-
-/**
- * Takes the pairing code out of the environment, so a background worker, a reconnect, or a child
- * process never sends a spent code again. Resolves `undefined` when none is set.
- */
-export function takePairingCode(): string | undefined {
-  const code = process.env[PAIRING_CODE_ENV]?.trim()
-  delete process.env[PAIRING_CODE_ENV]
-  if (!code) return undefined
-  if (!code.startsWith(PAIRING_CODE_PREFIX)) {
-    // The value is not echoed: it may be a secret set in the wrong variable.
-    throw new Diagnostics.Error({
-      code: Diagnostics.code.invalidArgument,
-      severity: 'error',
-      message: `${PAIRING_CODE_ENV} is not a Kubb Studio pairing code. Codes start with \`${PAIRING_CODE_PREFIX}\`.`,
-      help: 'Ask the MCP client for a new code with the kubb_start_runner tool.',
-    })
-  }
-  return code
-}
-
-/**
- * Pairs this machine with a one-time code from an MCP client and stores the token. No person
- * approves it and no browser opens. Studio answers at once, so a refused code fails the run.
- */
-export async function redeemPairing(
-  { studioUrl }: Pick<StudioOptions, 'studioUrl'>,
-  { pairingCode, signal }: { pairingCode: string; signal?: AbortSignal | undefined },
-): Promise<Credentials> {
-  const privateKey = generateRunnerKey()
-  const { token, runner, organization, expiresIn } = await redeemPairingCode({
-    studioUrl,
-    pairingCode,
-    name: path.basename(process.cwd()),
-    machineId: await getMachineId(),
-    privateKey,
-    signal,
-  })
-  const issuedAt = Date.now()
-  const paired: Credentials = {
-    studioUrl,
-    token,
-    issuedAt: new Date(issuedAt).toISOString(),
-    expiresAt: new Date(issuedAt + expiresIn * 1000).toISOString(),
-    pairedWith: 'code',
-    privateKey,
-    runnerId: runner.id,
-    runnerSlug: runner.slug,
-    ...(organization?.slug ? { organizationSlug: organization.slug } : {}),
-  }
-  // Pairing again from the same client and machine finds the same runner, so its saved permissions carry forward.
-  const credentials = await updateCredentials((stored) => {
-    const keepsIdentity = stored?.studioUrl === studioUrl && stored.runnerId === runner.id
-    return { ...paired, ...(keepsIdentity && stored.projects ? { projects: stored.projects } : {}) }
-  })
-
-  logStep(`Paired as ${runner.name}${organization?.slug ? ` · org ${organization.slug}` : ''} with a pairing code`)
-  console.log(`Credentials stored in ${getCredentialsPath()}`)
-
-  return credentials
-}
-
-/** Time left on a pairing code as `m:ss`, never below `0:00`. */
-function formatCountdown(ms: number): string {
-  const seconds = Math.max(0, Math.ceil(ms / 1000))
-
-  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
-}
 
 /**
  * Loads the project's Kubb config the same way `kubb generate` does, one entry per `defineConfig(...)` entry.
@@ -335,16 +139,167 @@ async function follow({ runner, onEvent }: { runner: RunnerConnection; onEvent: 
   await runner.closed
 }
 
+export type ConnectContext = {
+  prepared?: PreparedConnection
+  signal?: AbortSignal | undefined
+  onState?: (state: WorkerState) => void | Promise<void>
+  onCredentials?: (credentials: Credentials) => void
+}
+
+/** What one project connection keeps between reconnects. */
+type ProjectConnection = {
+  options: StudioOptions
+  context: ConnectContext
+  signal: AbortSignal
+  configPath: string
+  credentials: Credentials
+  permissions: StudioOptions['permission']
+  stop: () => void
+  onInterrupt: () => void
+  /** `b` hands the session to the background worker; only a foreground run in a terminal listens. */
+  listens: boolean
+  hinted: boolean
+  /** Set by a fresh pairing until it connects, so a token rejected right after approval fails the run instead of looping. */
+  pairedAgain: boolean
+  recovered: boolean
+  background: boolean
+  unwatch: (() => void) | undefined
+  refresher: TokenRefresher | undefined
+}
+
+function startConnectionRefresher(connection: ProjectConnection): Promise<TokenRefresher> {
+  const { options, context, signal } = connection
+
+  return startTokenRefresher({
+    studioUrl: options.studioUrl,
+    signal,
+    warn: (message) => options.logLevel !== 'silent' && console.log(styleText('yellow', message)),
+    getMachineId,
+    credentials: {
+      get: () => connection.credentials,
+      set: (refreshed) => {
+        connection.credentials = { ...connection.credentials, ...refreshed }
+        context.onCredentials?.(connection.credentials)
+      },
+      // Only the token changes on disk, so permissions saved since this run read the file are kept.
+      save: (refreshed, replaced) => updateCredentials((stored) => (stored && replaced.includes(stored.token) ? { ...stored, ...refreshed } : undefined)),
+    },
+  })
+}
+
+async function onConnected(connection: ProjectConnection): Promise<void> {
+  const { options, context } = connection
+  connection.pairedAgain = false
+  connection.recovered = false
+  await context.onState?.('connected')
+  if (connection.listens && !connection.unwatch) {
+    const onBackground = () => {
+      connection.background = true
+      connection.stop()
+    }
+    connection.unwatch = createKeyListener({ keys: { b: onBackground, B: onBackground, [CTRL_C]: connection.onInterrupt } })?.restore
+  }
+  if (connection.hinted || context.onState || options.logLevel === 'silent') return
+  connection.hinted = true
+  logConnected({ runnerId: connection.credentials.runnerId, permissions: connection.permissions, listens: connection.listens })
+}
+
+/** Trades the rejected token in once. Resolves `true` when a new token is ready to connect with. */
+async function tradeInToken(connection: ProjectConnection, refresher: TokenRefresher): Promise<boolean> {
+  // The answer to an earlier refresh may have been lost, so the token is traded in once more.
+  if (connection.recovered || connection.pairedAgain) return false
+  connection.recovered = true
+  return refresher.refresh({ force: true })
+}
+
+/** Pairs again in this terminal after Studio rejected the token, or throws when no person can approve it. */
+async function pairAgain(connection: ProjectConnection, error: InvalidRunnerTokenError): Promise<void> {
+  const { options, context, signal, configPath } = connection
+  await context.onState?.('authentication required')
+  await clearCredentials(connection.credentials.token)
+  // A spent code cannot be redeemed again, and no person is there to approve a browser pairing.
+  if (connection.credentials.pairedWith === 'code') throw refused(error.message, 'Ask the MCP client for a new pairing code.')
+  const pairCommand = pairCommandFor(options.studioUrl)
+  if (connection.pairedAgain) throw refused(`${error.message} Studio rejected the newly approved token too.`, `Run \`${pairCommand}\` and try again.`)
+  if (context.onState || isCIEnvironment() || !canUseTTY()) throw refused(error.message, `Run \`${pairCommand}\` to pair again.`)
+
+  // The pairing prompts need stdin back.
+  connection.unwatch?.()
+  connection.unwatch = undefined
+  console.log(styleText('yellow', `${error.message} Pairing again...`))
+  connection.credentials = await login(options, { signal, previousCredentials: connection.credentials })
+  context.onCredentials?.(connection.credentials)
+  connection.pairedAgain = true
+  connection.permissions = await resolveConnectionPermissions(options, connection.credentials, configPath)
+}
+
+/** Opens one connection to Studio and follows it to its end. */
+async function serveOnce({ connection, log }: { connection: ProjectConnection; log: SessionLog }): Promise<void> {
+  const { options, context, signal, configPath } = connection
+  const onEvent = async (event: RunnerEvent) => {
+    await log.push(event)
+    if (event.type === eventName.studioConnected) await onConnected(connection)
+    if (event.type === eventName.studioDisconnected && event.data.retryDelayMs !== undefined) await context.onState?.('reconnecting')
+  }
+  const runner = connectRunner({
+    token: () => connection.credentials.token,
+    privateKey: connection.credentials.privateKey,
+    studioUrl: options.studioUrl,
+    configPath,
+    version: options.version,
+    root: process.cwd(),
+    runnerType: 'local',
+    permissions: connection.permissions,
+    loadConfigs: async () => (await loadProjectConfigs(options)).configs,
+    loadBuild: () => loadBuild({ roots: [path.dirname(path.resolve(configPath)), process.cwd()] }),
+    onRun: (run) => log.watch(run),
+    signal,
+  })
+  await follow({ runner, onEvent })
+}
+
+/** Serves the project until its connection ends, with a fresh token or pairing after Studio rejects the token. */
+async function serveProject({ connection, log, refresher }: { connection: ProjectConnection; log: SessionLog; refresher: TokenRefresher }): Promise<void> {
+  while (true) {
+    try {
+      await serveOnce({ connection, log })
+      return
+    } catch (error) {
+      if (!(error instanceof InvalidRunnerTokenError)) throw error
+      if (await tradeInToken(connection, refresher)) continue
+      await pairAgain(connection, error)
+    }
+  }
+}
+
+/** Serves a prepared project, then closes the session the way it ended. */
+async function serveConnection(connection: ProjectConnection): Promise<void> {
+  const { options, context, signal } = connection
+  const refresher = await startConnectionRefresher(connection)
+  connection.refresher = refresher
+
+  // The background worker writes to a log file, so it gets the plain logger rather than the
+  // animated one. The logger covers the connection and each generation run.
+  const log = new SessionLog({
+    version: options.version,
+    logLevel: logLevelMap[options.logLevel ?? 'info'],
+    ...(context.onState ? { writer: createPlainWriter((line) => console.log(line)) } : {}),
+  })
+  connection.listens = !context.onState && process.stdin.isTTY && canUseTTY()
+
+  await serveProject({ connection, log, refresher })
+  // Stops the "Ready for runs" spinner, which would otherwise keep drawing under the closing line.
+  await log.close()
+  connection.unwatch?.()
+  if (connection.background) {
+    await handOffToWorker(options)
+    return
+  }
+  if (!context.onState && signal.aborted && options.logLevel !== 'silent') logOutro('Disconnected')
+}
+
 /** Runs the same project connection in the foreground or in a background worker. */
-export async function connect(
-  options: StudioOptions,
-  context: {
-    prepared?: PreparedConnection
-    signal?: AbortSignal | undefined
-    onState?: (state: WorkerState) => void | Promise<void>
-    onCredentials?: (credentials: Credentials) => void
-  } = {},
-): Promise<void> {
+export async function connect(options: StudioOptions, context: ConnectContext = {}): Promise<void> {
   const shutdown = new AbortController()
   const signal = AbortSignal.any([shutdown.signal, context.signal ?? shutdown.signal])
   const stop = () => shutdown.abort()
@@ -363,125 +318,37 @@ export async function connect(
     processEvents.once('SIGINT', onInterrupt)
     processEvents.once('SIGTERM', onTerminate)
   }
-  let unwatch: (() => void) | undefined
-  let refresher: TokenRefresher | undefined
+  let connection: ProjectConnection | undefined
   try {
     if (!context.prepared) await assertNoBackgroundWorker()
-    const prepared = context.prepared ?? (await prepareConnection(options, signal))
-    let { credentials, permissions } = prepared
-    const { configPath } = prepared
-    let hinted = false
-    // Set by a fresh pairing until it connects, so a token rejected right after approval fails the run instead of looping.
-    let pairedAgain = false
-    let recovered = false
-
-    refresher = await startTokenRefresher({
-      studioUrl: options.studioUrl,
+    const { configPath, credentials, permissions } = context.prepared ?? (await prepareConnection(options, signal))
+    connection = {
+      options,
+      context,
       signal,
-      warn: (message) => options.logLevel !== 'silent' && console.log(styleText('yellow', message)),
-      getMachineId,
-      credentials: {
-        get: () => credentials,
-        set: (refreshed) => {
-          credentials = { ...credentials, ...refreshed }
-          context.onCredentials?.(credentials)
-        },
-        // Only the token changes on disk, so permissions saved since this run read the file are kept.
-        save: (refreshed, replaced) => updateCredentials((stored) => (stored && replaced.includes(stored.token) ? { ...stored, ...refreshed } : undefined)),
-      },
-    })
-
-    // The background worker writes to a log file, so it gets the plain logger rather than the
-    // animated one. The logger covers the connection and each generation run.
-    const log = new SessionLog({
-      version: options.version,
-      logLevel: logLevelMap[options.logLevel ?? 'info'],
-      ...(context.onState ? { writer: createPlainWriter((line) => console.log(line)) } : {}),
-    })
-    // `b` hands the session to the background worker; only a foreground run in a terminal listens.
-    const listens = !context.onState && process.stdin.isTTY && canUseTTY()
-    let background = false
-    const onConnected = async () => {
-      pairedAgain = false
-      recovered = false
-      await context.onState?.('connected')
-      if (listens && !unwatch) {
-        const onBackground = () => {
-          background = true
-          stop()
-        }
-        unwatch = createKeyListener({ keys: { b: onBackground, B: onBackground, [CTRL_C]: onInterrupt } })?.restore
-      }
-      if (hinted || context.onState || options.logLevel === 'silent') return
-      hinted = true
-      logConnected({ runnerId: credentials.runnerId, permissions, listens })
+      configPath,
+      credentials,
+      permissions,
+      stop,
+      onInterrupt,
+      listens: false,
+      hinted: false,
+      pairedAgain: false,
+      recovered: false,
+      background: false,
+      unwatch: undefined,
+      refresher: undefined,
     }
-    const onEvent = async (event: RunnerEvent) => {
-      await log.push(event)
-      if (event.type === eventName.studioConnected) await onConnected()
-      if (event.type === eventName.studioDisconnected && event.data.retryDelayMs !== undefined) await context.onState?.('reconnecting')
-    }
-
-    while (true) {
-      try {
-        const runner = connectRunner({
-          token: () => credentials.token,
-          privateKey: credentials.privateKey,
-          studioUrl: options.studioUrl,
-          configPath,
-          version: options.version,
-          root: process.cwd(),
-          runnerType: 'local',
-          permissions,
-          loadConfigs: async () => (await loadProjectConfigs(options)).configs,
-          loadBuild: () => loadBuild({ roots: [path.dirname(path.resolve(configPath)), process.cwd()] }),
-          onRun: (run) => log.watch(run),
-          signal,
-        })
-        await follow({ runner, onEvent })
-        break
-      } catch (error) {
-        if (!(error instanceof InvalidRunnerTokenError)) throw error
-        // The answer to an earlier refresh may have been lost, so the token is traded in once more.
-        if (!recovered && !pairedAgain) {
-          recovered = true
-          if (await refresher.refresh({ force: true })) continue
-        }
-        await context.onState?.('authentication required')
-        await clearCredentials(credentials.token)
-        // A spent code cannot be redeemed again, and no person is there to approve a browser pairing.
-        if (credentials.pairedWith === 'code') throw refused(error.message, 'Ask the MCP client for a new pairing code.')
-        const pairCommand = pairCommandFor(options.studioUrl)
-        if (pairedAgain) throw refused(`${error.message} Studio rejected the newly approved token too.`, `Run \`${pairCommand}\` and try again.`)
-        if (context.onState || isCIEnvironment() || !canUseTTY()) throw refused(error.message, `Run \`${pairCommand}\` to pair again.`)
-
-        // The pairing prompts need stdin back.
-        unwatch?.()
-        unwatch = undefined
-        console.log(styleText('yellow', `${error.message} Pairing again...`))
-        credentials = await login(options, { signal, previousCredentials: credentials })
-        context.onCredentials?.(credentials)
-        pairedAgain = true
-        permissions = await resolveConnectionPermissions(options, credentials, configPath)
-      }
-    }
-    // Stops the "Ready for runs" spinner, which would otherwise keep drawing under the closing line.
-    await log.close()
-    unwatch?.()
-    if (background) {
-      await handOffToWorker(options)
-      return
-    }
-    if (!context.onState && signal.aborted && options.logLevel !== 'silent') logOutro('Disconnected')
+    await serveConnection(connection)
   } catch (error) {
     if (!(error instanceof PairingCanceledError)) throw error
   } finally {
     // Closes the connection when the events could not be printed.
     stop()
-    refresher?.stop()
+    connection?.refresher?.stop()
     // A refreshed token is the only one Studio still accepts, so it reaches disk before the run ends.
-    await refresher?.written()
-    unwatch?.()
+    await connection?.refresher?.written()
+    connection?.unwatch?.()
     processEvents.off('SIGINT', onInterrupt)
     processEvents.off('SIGTERM', onTerminate)
     if (interruptCode) process.exitCode = interruptCode

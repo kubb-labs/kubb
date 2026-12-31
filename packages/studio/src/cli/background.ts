@@ -6,7 +6,7 @@ import { connect as connectSocket, createServer } from 'node:net'
 import type { Server, Socket } from 'node:net'
 import path from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
-import { getErrorCode, isRecord, toError } from '@internals/utils'
+import { getErrorCode, isRecord, settled, toError } from '@internals/utils'
 import { Diagnostics } from '@kubb/core'
 import { x } from 'tinyexec'
 import '../runner/studio-diagnostics.ts'
@@ -302,9 +302,14 @@ class WorkerServer {
     const value = JSON.stringify(record)
     // Recover from an earlier failed write so one error does not freeze the record on disk.
     // The caller still gets its own write's result.
-    const write = this.#saving.catch(() => {}).then(() => this.#write({ id: record.id, value }))
+    const write = this.#writeAfter({ previous: this.#saving, id: record.id, value })
     this.#saving = write
     return write
+  }
+
+  async #writeAfter({ previous, id, value }: { previous: Promise<void>; id: string; value: string }): Promise<void> {
+    await settled(previous)
+    await this.#write({ id, value })
   }
 
   async #write({ id, value }: { id: string; value: string }): Promise<void> {
