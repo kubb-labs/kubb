@@ -27,7 +27,7 @@ export type Input = string | Record<string, unknown>
  * A post-generate step: a shell command string, or an object that pairs the command with a `name`
  * shown in the CLI output. Steps run in sequence after the generated files are formatted and linted.
  */
-export type PostGenerateCommand = string | { name?: string; command: string }
+export type PostGenerateCommand = string | { name?: string | undefined; command: string }
 
 /**
  * Resolved build configuration for a Kubb run: what to generate from (adapter, input), where to
@@ -46,7 +46,7 @@ export type Config<TInput = Input> = {
    * name: 'api-client'
    * ```
    */
-  name?: string
+  name?: string | undefined
   /**
    * Project root directory, absolute or relative to the config file. Already
    * resolved on the `Config` instance (see `UserConfig` for the optional
@@ -69,13 +69,13 @@ export type Config<TInput = Input> = {
    * })
    * ```
    */
-  adapter?: Adapter
+  adapter?: Adapter | undefined
   /**
    * Source to generate code from: a local file path, a URL, inline OpenAPI content
    * (JSON or YAML string), or a parsed spec object. Kubb detects which one it was given.
    * Required when an adapter is configured. Omit it when running in plugin-only mode.
    */
-  input?: TInput
+  input?: TInput | undefined
   output: {
     /**
      * Output directory for generated files, absolute or relative to `root`. Plugins can nest
@@ -101,7 +101,7 @@ export type Config<TInput = Input> = {
      * clean: true  // wipes ./src/gen/* before generating
      * ```
      */
-    clean?: boolean
+    clean?: boolean | undefined
     /**
      * Set to `false` to generate without writing to the project. The build then returns each file with
      * its printed `text`, and skips `clean`, `format`, `lint`, and `postGenerate`.
@@ -114,7 +114,7 @@ export type Config<TInput = Input> = {
      * const text = files.find((file) => file.baseName === 'pet.ts')?.text
      * ```
      */
-    write?: boolean
+    write?: boolean | undefined
     /**
      * Format the generated files after generation. `'auto'` runs the first formatter it finds
      * (oxfmt, biome, or prettier), a named tool forces that one, and `false` skips formatting.
@@ -128,7 +128,7 @@ export type Config<TInput = Input> = {
      * format: false         // skip formatting
      * ```
      */
-    format?: 'auto' | 'prettier' | 'biome' | 'oxfmt' | 'bun' | false
+    format?: 'auto' | 'prettier' | 'biome' | 'oxfmt' | 'bun' | false | undefined
     /**
      * Lint the generated files after generation. `'auto'` runs the first linter it finds
      * (oxlint, biome, or eslint), a named tool forces that one, and `false` skips linting.
@@ -142,7 +142,7 @@ export type Config<TInput = Input> = {
      * lint: false       // skip linting
      * ```
      */
-    lint?: 'auto' | 'eslint' | 'biome' | 'oxlint' | 'bun' | false
+    lint?: 'auto' | 'eslint' | 'biome' | 'oxlint' | 'bun' | false | undefined
     /**
      * Shell commands to run after the generated files are formatted and linted, for post-processing
      * such as a type check or a custom script. Steps run in sequence from the `root` directory. Pass
@@ -154,7 +154,7 @@ export type Config<TInput = Input> = {
      * postGenerate: [{ name: 'types', command: 'npm run typecheck' }, 'biome check --write ./src/gen']
      * ```
      */
-    postGenerate?: Array<PostGenerateCommand>
+    postGenerate?: Array<PostGenerateCommand> | undefined
     /**
      * Banner prepended to every generated file. `'simple'` is the basic Kubb notice, `'full'` adds
      * source, title, and version of the spec, and `false` omits it.
@@ -167,7 +167,7 @@ export type Config<TInput = Input> = {
      * defaultBanner: false      // no banner
      * ```
      */
-    defaultBanner?: 'simple' | 'full' | false
+    defaultBanner?: 'simple' | 'full' | false | undefined
     /**
      * Extension written on relative `import` and `export` specifiers. Each key is the extension of a generated file, and its
      * value is the extension its relative specifiers get. `''` drops it, and so does a file whose extension has no key.
@@ -183,7 +183,7 @@ export type Config<TInput = Input> = {
      * extension: { '.ts': '.js', '.tsx': '.js' }   // the same for .tsx files
      * ```
      */
-    extension?: ImportExtension
+    extension?: ImportExtension | undefined
     /**
      * Barrel configuration for the root barrel file at `config.output.path/index.ts`.
      * Set to `{ type: 'named' | 'all' }` to opt into a root barrel. Individual plugins can
@@ -191,7 +191,7 @@ export type Config<TInput = Input> = {
      *
      * @default false
      */
-    barrel?: BarrelConfig | false
+    barrel?: BarrelConfig | false | undefined
   }
   /**
    * Schemas that several configs of a `defineConfig([...])` array define identically, written once to a shared directory.
@@ -202,12 +202,14 @@ export type Config<TInput = Input> = {
    * shared: { path: './src/gen/shared' }
    * ```
    */
-  shared?: {
-    /**
-     * Directory the shared schemas are written to, with the plugin layout, resolved against `root`.
-     */
-    path: string
-  }
+  shared?:
+    | {
+        /**
+         * Directory the shared schemas are written to, with the plugin layout, resolved against `root`.
+         */
+        path: string
+      }
+    | undefined
   /**
    * Plugins that run during the build to generate code and transform the AST. Each one processes
    * the adapter's AST and can emit files for a different target (TypeScript, Zod, Faker). A plugin
@@ -228,18 +230,20 @@ export type Config<TInput = Input> = {
   /**
    * Controls which diagnostics the build reports.
    */
-  diagnostics?: {
-    /**
-     * Warning and info codes to drop from the CLI output, reports, and the `diagnostics` of a run's result.
-     * Errors are never dropped, so a failing build still fails.
-     *
-     * @example
-     * ```ts
-     * diagnostics: { ignore: ['KUBB_UNSUPPORTED_FORMAT'] }
-     * ```
-     */
-    ignore?: Array<ProblemCode>
-  }
+  diagnostics?:
+    | {
+        /**
+         * Warning and info codes to drop from the CLI output, reports, and the `diagnostics` of a run's result.
+         * Errors are never dropped, so a failing build still fails.
+         *
+         * @example
+         * ```ts
+         * diagnostics: { ignore: ['KUBB_UNSUPPORTED_FORMAT'] }
+         * ```
+         */
+        ignore?: Array<ProblemCode> | undefined
+      }
+    | undefined
 }
 
 /**
@@ -264,17 +268,17 @@ export type UserConfig<TInput = Input> = Omit<Config<TInput>, 'root' | 'plugins'
    * When loaded from a config file, it defaults to that file's folder, or the folder above
    * `.config/` or `configs/`. `createKubb` without a config file uses `process.cwd()`.
    */
-  root?: string
+  root?: string | undefined
   /**
    * Adapter that parses your API specification into Kubb's universal AST.
    * When omitted, Kubb runs in plugin-only mode.
    */
-  adapter?: Adapter
+  adapter?: Adapter | undefined
   /**
    * Plugins that execute during the build to generate code and transform the AST.
    * @default []
    */
-  plugins?: Array<Plugin>
+  plugins?: Array<Plugin> | undefined
 }
 
 /**
@@ -284,22 +288,22 @@ export type CLIOptions = {
   /**
    * Path to the Kubb config file.
    */
-  config?: string
+  config?: string | undefined
   /**
    * OpenAPI input path or URL passed as the positional argument to `kubb generate`.
    * Overrides `config.input` when set.
    */
-  input?: string
+  input?: string | undefined
   /**
    * Re-run generation whenever input files change.
    */
-  watch?: boolean
+  watch?: boolean | undefined
   /**
    * Controls how much output the CLI prints.
    *
    * @default 'info'
    */
-  logLevel?: 'silent' | 'info' | 'verbose'
+  logLevel?: 'silent' | 'info' | 'verbose' | undefined
 }
 
 /**

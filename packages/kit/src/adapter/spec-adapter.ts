@@ -96,7 +96,7 @@ type LoadOptions = AdapterParseOptions & { source: AdapterSource; sources?: Arra
 
 type SpecAdapterOptions<T extends AdapterType> = {
   definition: AdapterDefinition<T>
-  options: T['options'] & { macros?: ReadonlyArray<Macro> }
+  options: T['options'] & { macros?: ReadonlyArray<Macro> | undefined }
 }
 
 class SpecAdapter<T extends AdapterType> implements Adapter<T> {
@@ -104,8 +104,8 @@ class SpecAdapter<T extends AdapterType> implements Adapter<T> {
   readonly meta: ExtensionMeta<T['name']>
   // The user's options before `setup`: Studio and config merging read them back.
   readonly options: SpecAdapterOptions<T>['options']
-  readonly macros?: ReadonlyArray<Macro>
-  readonly locate?: Adapter['locate']
+  readonly macros?: ReadonlyArray<Macro> | undefined
+  readonly locate?: Adapter['locate'] | undefined
   readonly #definition: AdapterDefinition<T>
   readonly #resolvedOptions: T['resolvedOptions']
 

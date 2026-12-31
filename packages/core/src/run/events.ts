@@ -19,7 +19,7 @@ export type KubbEventPayloads = {
   /**
    * The generation of one config started. `name` is the config's name.
    */
-  'kubb:run:start': { name?: string }
+  'kubb:run:start': { name?: string | undefined }
   /**
    * `total` counts what the step works through, such as the plugins to run or the files to write.
    */
@@ -31,7 +31,7 @@ export type KubbEventPayloads = {
    */
   'kubb:step:progress': {
     step: KubbStep
-    completed?: number
+    completed?: number | undefined
     total?: number
     items?: Array<string>
     nodes?: { completed: number; total: number }
@@ -49,11 +49,11 @@ export type KubbEventPayloads = {
     /**
      * The spec's `info.title`.
      */
-    title?: string
+    title?: string | undefined
     /**
      * The config's input as the terminal shows it: a path relative to the root, or a URL. Left out for inline data.
      */
-    input?: string
+    input?: string | undefined
     total?: number
     /**
      * How many files already held the same content. An older runner leaves it out.
@@ -64,15 +64,15 @@ export type KubbEventPayloads = {
    * One plugin or one command started, in `step`. An older runner leaves the `step` of a command out. `name` is the
    * plugin, or the label of a named `output.postGenerate` command. Paths in `args` are relative to the project root.
    */
-  'kubb:action:start': { id: string; kind: KubbActionKind; step?: KubbStep; name?: string; command?: string; args?: Array<string> }
+  'kubb:action:start': { id: string; kind: KubbActionKind; step?: KubbStep | undefined; name?: string | undefined; command?: string; args?: Array<string> }
   'kubb:action:output': { id: string; line: string }
   /**
    * `duration` is the plugin's own time or the command's time, in milliseconds. `exitCode` is set for a command that
    * ran and failed.
    */
-  'kubb:action:done': { id: string; kind: KubbActionKind; step?: KubbStep; name?: string; command?: string; duration: number } & (
+  'kubb:action:done': { id: string; kind: KubbActionKind; step?: KubbStep | undefined; name?: string | undefined; command?: string; duration: number } & (
     | { status: 'success' }
-    | { status: 'failed'; error: { message: string }; exitCode?: number }
+    | { status: 'failed'; error: { message: string }; exitCode?: number | undefined }
   )
   'kubb:message': { level: 'info' | 'warn'; message: string }
   /**
@@ -82,22 +82,22 @@ export type KubbEventPayloads = {
     code: string
     message: string
     severity: DiagnosticSeverity
-    location?: DiagnosticLocation
-    help?: string
-    plugin?: string
+    location?: DiagnosticLocation | undefined
+    help?: string | undefined
+    plugin?: string | undefined
     /**
      * Where to report the crash of an extension, from its `meta.issues`.
      */
-    issues?: string
+    issues?: string | undefined
     /**
      * Where the problem sits in the spec, with `file` relative to the project root. Left out for a URL, inline
      * data, or a file outside the root.
      */
-    position?: { file: string; line: number; column: number }
+    position?: { file: string; line: number; column: number } | undefined
     /**
      * The kubb.dev page for the code. Left out for an uncoded problem, and by an older runner.
      */
-    docsUrl?: string
+    docsUrl?: string | undefined
   }
   /**
    * The generation ended. `errors` and `warnings` count its problems.

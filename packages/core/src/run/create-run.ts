@@ -75,7 +75,7 @@ export type RunOptions = {
   /**
    * The id every event of the run carries. A random UUID when it is left out.
    */
-  id?: string
+  id?: string | undefined
 }
 
 class Run {

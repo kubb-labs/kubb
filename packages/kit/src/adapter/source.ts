@@ -14,7 +14,7 @@ const FETCH_TIMEOUT_MS = 30_000
 /**
  * Options for reading a source. `signal` cancels the request.
  */
-export type ReadSourceOptions = { signal?: AbortSignal }
+export type ReadSourceOptions = { signal?: AbortSignal | undefined }
 
 function withTimeout(signal: AbortSignal | undefined): AbortSignal {
   const timeout = AbortSignal.timeout(FETCH_TIMEOUT_MS)
@@ -102,7 +102,10 @@ export async function readSource(sourcePath: string, options: ReadSourceOptions)
  * Reads and parses one source file or URL referenced during bundling: YAML/JSON is parsed into an
  * object, Markdown is returned as-is (bundled inline rather than dereferenced).
  */
-export async function loadSource(sourcePath: string, { remember, ...options }: { remember?: boolean } & ReadSourceOptions = {}): Promise<object | string> {
+export async function loadSource(
+  sourcePath: string,
+  { remember, ...options }: { remember?: boolean | undefined } & ReadSourceOptions = {},
+): Promise<object | string> {
   const data = await readSource(sourcePath, options)
 
   if (sourcePath.toLowerCase().endsWith('.md')) {
@@ -145,7 +148,7 @@ export function toParseError({ message, help, error }: { message: string; help: 
  */
 export function parseYaml(
   data: string,
-  { origin, help, json = true, remember = false }: { origin: string; help: string; json?: boolean; remember?: boolean },
+  { origin, help, json = true, remember = false }: { origin: string; help: string; json?: boolean; remember?: boolean | undefined },
 ): object {
   if (json && /^\s*[[{]/.test(data)) {
     try {

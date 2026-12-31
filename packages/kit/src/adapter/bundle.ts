@@ -11,7 +11,7 @@ type Refusal = InstanceType<typeof Diagnostics.Error>['diagnostic']
 
 type LoadOptions = AdapterParseOptions & { sources?: Array<string> }
 
-type BundlerOptions = LoadOptions & { path: string; root?: string; document?: object }
+type BundlerOptions = LoadOptions & { path: string; root?: string | undefined; document?: object }
 
 type FailedRef = { message: string; path: ReadonlyArray<string | number>; value: unknown; target: string | undefined }
 

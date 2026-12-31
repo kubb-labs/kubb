@@ -21,17 +21,17 @@ export type FileOptions = {
    *
    * @default the resolver's `file.name`, else the schema's `name` or the operation's `operationId`
    */
-  name?: string
+  name?: string | undefined
   /**
    * Another plugin whose resolver, `output` and `group` to use, such as `'plugin-ts'` for its types.
    */
-  plugin?: PluginName
+  plugin?: PluginName | undefined
   /**
    * The file extension.
    *
    * @default '.ts'
    */
-  extname?: FileNode['extname']
+  extname?: FileNode['extname'] | undefined
 }
 
 /**
@@ -46,10 +46,10 @@ export type Location = { root: string; output: Output; group: Group | undefined 
 
 export type LocationOptions = {
   output: Output
-  group?: Group | null
-  exclude?: Array<Filter>
-  include?: Array<Filter>
-  override?: Array<Override<LocationOptions>>
+  group?: Group | null | undefined
+  exclude?: Array<Filter> | undefined
+  include?: Array<Filter> | undefined
+  override?: Array<Override<LocationOptions>> | undefined
 }
 
 export type SchemaContext = Pick<FileContext, 'plugin' | 'schemas'>
@@ -144,8 +144,8 @@ function toLocation({
   ctx: FileContext
   node: SchemaNode | OperationNode
   plugin: PluginName | undefined
-  pluginOptions?: LocationOptions | null
-  resolver?: Resolver
+  pluginOptions?: LocationOptions | null | undefined
+  resolver?: Resolver | undefined
 }): { resolver: Resolver; location: Location } {
   if (!plugin) {
     const own = ctx.options as LocationOptions
@@ -243,11 +243,11 @@ export function resolveLocation({
   build: BuildState
   ctx: FileContext
   node: SchemaNode | OperationNode
-  options?: FileOptions & { exportName?: string }
+  options?: (FileOptions & { exportName?: string }) | undefined
   /**
    * The target plugin's options for `node`, when the caller already has them.
    */
-  pluginOptions?: LocationOptions | null
+  pluginOptions?: LocationOptions | null | undefined
   /**
    * The resolver that names the file, such as a provided one, instead of the target plugin's own.
    */
@@ -284,7 +284,7 @@ export function resolveFile({
   build: BuildState
   ctx: FileContext
   node: SchemaNode | OperationNode
-  options?: FileOptions
+  options?: FileOptions | undefined
 }): FileTarget {
   const { resolver, location, file: resolved } = resolveLocation({ build, ctx, node, options })
   const fileContext = { output: location.output, config: ctx.config, file: { path: resolved.path, baseName: resolved.baseName } }

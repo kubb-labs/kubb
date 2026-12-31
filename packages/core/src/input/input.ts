@@ -116,8 +116,8 @@ export async function parseAdapterSource({
 }: {
   adapter: Adapter
   source: AdapterSource
-  signal?: AbortSignal
-  git?: GitInputOptions
+  signal?: AbortSignal | undefined
+  git?: GitInputOptions | undefined
 }): Promise<AdapterParseResult> {
   const checkout = source.type === 'path' && isGitInput(source.path) ? await checkoutGitInput(source.path, signal, git) : undefined
   try {

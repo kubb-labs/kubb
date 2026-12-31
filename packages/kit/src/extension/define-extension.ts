@@ -14,7 +14,7 @@ export type KitDefineExtension = (<TFactory extends PluginType = PluginType>(
   // `PluginFactory`, because TypeScript drops a form that is identical to an earlier one.
   (<TFactory extends PluginType = PluginType>(definition: { kind: 'plugin' } & PluginDefinition<TFactory>) => PluginFactory)
 
-type WithMacros = { macros?: ReadonlyArray<Macro> }
+type WithMacros = { macros?: ReadonlyArray<Macro> | undefined }
 
 function defineAdapter(definition: AdapterDefinition): AdapterFactory {
   const create = (options: AdapterType['options'] = {}) => createSpecAdapter({ definition, options })

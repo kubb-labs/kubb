@@ -4,7 +4,7 @@ import path from 'node:path'
 import { exists } from '@internals/utils'
 import { type ExtensionManifest, isExtensionManifest, isPackageName } from './manifest.ts'
 
-export type InstalledPackage = { package: string; version?: string; manifest?: ExtensionManifest }
+export type InstalledPackage = { package: string; version?: string | undefined; manifest?: ExtensionManifest | undefined }
 
 /** Reads and parses a JSON file. Throws when it is missing or not JSON. */
 const readJSON = async (file: string): Promise<unknown> => JSON.parse(await readFile(file, 'utf8'))
@@ -19,8 +19,8 @@ async function findPackageDir(dirs: Array<string>): Promise<string | undefined> 
 
 export type ReadInstalledPackagesOptions = {
   root: string
-  packages?: Iterable<string>
-  resolveFrom?: Array<string>
+  packages?: Iterable<string> | undefined
+  resolveFrom?: Array<string> | undefined
 }
 
 /**

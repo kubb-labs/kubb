@@ -221,7 +221,7 @@ export function buildBarrelIndex({
 }: {
   outputPath: string
   files: ReadonlyArray<ast.FileNode>
-  sharedPath?: string
+  sharedPath?: string | undefined
 }): BarrelIndex {
   const tree: DirectoryNode = { path: toPosixPath(outputPath), children: new Map() }
   // Files under `sharedPath` (the config's `shared.path`) join the tree at the same relative position; `outputPath` wins when both match.

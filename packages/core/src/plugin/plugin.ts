@@ -79,7 +79,7 @@ export type PluginBarrelConfig = {
    * Generate an `index.ts` in every sub-directory, each re-exporting only what's directly inside it.
    * Creates a hierarchical barrel structure instead of flat exports from the root.
    */
-  nested?: boolean
+  nested?: boolean | undefined
   /**
    * Add a named namespace export for each immediate subdirectory, alongside its standalone exports.
    * Enables nested barrels. Names use the PascalCase directory name, prefixed with `_`
@@ -92,7 +92,7 @@ export type PluginBarrelConfig = {
    * // export * as PetService from './petService/index.ts'
    * ```
    */
-  namespace?: boolean
+  namespace?: boolean | undefined
 }
 
 /**
@@ -134,7 +134,7 @@ export type Output = {
    *
    * Defaults to `'file'` when `path` carries an extension and `'directory'` when it does not.
    */
-  mode?: OutputMode
+  mode?: OutputMode | undefined
   /**
    * Text prepended to every generated file. Useful for license headers,
    * lint disables, or `@ts-nocheck` directives.
@@ -147,12 +147,12 @@ export type Output = {
    * @example Add a directive to source files but not to barrels
    * `banner: (meta) => meta.isBarrel ? '' : "'use server'"`
    */
-  banner?: string | ((meta: BannerMeta) => string)
+  banner?: string | ((meta: BannerMeta) => string) | undefined
   /**
    * Text appended at the end of every generated file. Mirror of `banner`.
    * Pass a function to compute the footer from the file's `BannerMeta`.
    */
-  footer?: string | ((meta: BannerMeta) => string)
+  footer?: string | ((meta: BannerMeta) => string) | undefined
   /**
    * Barrel configuration for this plugin's output.
    * Set to `{ type: 'named' | 'all' }` to opt this plugin into a barrel. Set to `false`
@@ -163,7 +163,7 @@ export type Output = {
    *
    * @default false
    */
-  barrel?: PluginBarrelConfig | false
+  barrel?: PluginBarrelConfig | false | undefined
 }
 
 /**
@@ -186,7 +186,7 @@ export type Group = {
    * Returns the subdirectory name for `group`: the tag for `tag` groups, or the full URL path, such as
    * `/pet/{petId}`, for `path` groups. Defaults to the camelCased tag, or the camelCased first path segment.
    */
-  name?: (context: { group: string }) => string
+  name?: ((context: { group: string }) => string) | undefined
 }
 
 /**
@@ -212,11 +212,11 @@ export type Group = {
  */
 export type OutputOptions<TOutput extends Output = Output> =
   | {
-      output?: TOutput & { mode?: 'directory' }
-      group?: Group
+      output?: (TOutput & { mode?: 'directory' | undefined }) | undefined
+      group?: Group | undefined
     }
   | {
-      output?: TOutput & { mode: 'file' }
+      output?: (TOutput & { mode: 'file' }) | undefined
       group?: never
     }
 
@@ -229,7 +229,7 @@ export type OutputOptions<TOutput extends Output = Output> =
  * else is a directory. Plugin defaults such as `path: 'types'` name a directory, so they
  * generate without the caller spelling out `mode`.
  */
-export function normalizeOutput({ output, group, pluginName }: { output: Output; group?: Group | null; pluginName: string }): Output {
+export function normalizeOutput({ output, group, pluginName }: { output: Output; group?: Group | null | undefined; pluginName: string }): Output {
   const mode = output.mode ?? (path.extname(output.path) ? 'file' : 'directory')
 
   if (mode === 'file' && group) {
@@ -363,11 +363,11 @@ export type Override<TOptions> = Filter & {
  */
 export type PluginOptions<TResolvedOptions> = OutputOptions & {
   /** Skip operations matching at least one entry in the list. */
-  exclude?: Array<Filter>
+  exclude?: Array<Filter> | undefined
   /** Restrict generation to operations matching at least one entry in the list. */
-  include?: Array<Filter>
+  include?: Array<Filter> | undefined
   /** Apply a different options object to operations matching a pattern. */
-  override?: Array<Override<TResolvedOptions>>
+  override?: Array<Override<TResolvedOptions>> | undefined
 }
 
 /**
@@ -484,7 +484,7 @@ type Report = (message: string, options?: Partial<Pick<ProblemDiagnostic, 'code'
  */
 export type TemplateContext<TOptions extends PluginType = PluginType> = {
   /** Stops cooperative generation work at the next safe checkpoint. */
-  signal?: AbortSignal
+  signal?: AbortSignal | undefined
   /** The resolved Kubb config for this build, including `root`, `input`, `output`, and the full plugin list. */
   config: Config
   /**
@@ -635,7 +635,7 @@ export type Plugin<TFactory extends PluginType = PluginType> = ExtensionNamed & 
    * Plugins this one builds on. They run first when the config has them. An array only orders
    * plugins. A record also fails the run when a required entry is missing or out of range.
    */
-  dependencies?: Array<PluginName> | ExtensionDependencies<TFactory['options']>
+  dependencies?: Array<PluginName> | ExtensionDependencies<TFactory['options']> | undefined
   /**
    * The options passed by the user when calling the plugin factory.
    */
@@ -648,7 +648,7 @@ export type Plugin<TFactory extends PluginType = PluginType> = ExtensionNamed & 
   /**
    * Renders what a template returned when it is not a file. `@kubb/kit` sets the JSX renderer here.
    */
-  renderer?: TemplateRenderer
+  renderer?: TemplateRenderer | undefined
 }
 
 /**
@@ -684,7 +684,7 @@ export type RegisteredTemplate = {
 export type NormalizedPlugin<TOptions extends PluginType = PluginType> = Plugin<TOptions> & {
   name: string
   meta: ExtensionMeta
-  dependencies?: Array<PluginName> | ExtensionDependencyRecord
+  dependencies?: Array<PluginName> | ExtensionDependencyRecord | undefined
   options: TOptions['resolvedOptions'] & {
     output: Output
     include?: Array<Filter>
@@ -698,8 +698,8 @@ export type NormalizedPlugin<TOptions extends PluginType = PluginType> = Plugin<
   /** What `setup` returned, kept for this build. */
   templates?: Array<RegisteredTemplate>
   macros?: Array<Macro>
-  printer?: PrinterFactory
-  finalize?: Exclude<PluginParts['finalize'], false | null | undefined>
+  printer?: PrinterFactory | undefined
+  finalize?: Exclude<PluginParts['finalize'], false | null | undefined> | undefined
   /** What the walk kept, set when the walk starts for a plugin with templates. */
   walk?: WalkState
 }

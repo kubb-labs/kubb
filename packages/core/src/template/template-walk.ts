@@ -230,7 +230,7 @@ async function render({
   templates: Array<RegisteredTemplate>
   node: TemplateNode[TemplateKind]
   ctx: TemplateContext
-  pointer?: string
+  pointer?: string | undefined
 }): Promise<Array<FileNode>> {
   const { renderer } = ctx.plugin
   const files: Array<FileNode> = []

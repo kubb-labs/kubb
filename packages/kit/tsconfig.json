@@ -1,6 +1,7 @@
 {
   "extends": "../../tsconfig.json",
   "compilerOptions": {
+    "exactOptionalPropertyTypes": true,
     "types": ["bun-types", "../../globals.d.ts"]
   },
   "include": ["src/**/*", "./package.json", "./tsdown.config.ts"]

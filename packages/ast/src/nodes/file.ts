@@ -73,7 +73,7 @@ export type ImportNode = BaseNode & {
   /**
    * When set, the import path is resolved relative to this root.
    */
-  root?: string | null
+  root?: string | null | undefined
 }
 
 /**
@@ -132,11 +132,11 @@ export type SourceNode = BaseNode & {
   /**
    * Optional name identifying this source (used for deduplication and barrel generation).
    */
-  name?: string | null
+  name?: string | null | undefined
   /**
    * Type or value. When unset, a source whose first node is a `Type` is a type.
    */
-  space?: Space | null
+  space?: Space | null | undefined
   /**
    * Mark this source as an exported declaration, which barrels list. The source text carries its own `export` keyword.
    */
@@ -144,12 +144,12 @@ export type SourceNode = BaseNode & {
   /**
    * Mark this exported source as the module's default export. Barrels skip it, since they can't re-export it by name.
    */
-  default?: boolean | null
+  default?: boolean | null | undefined
   /**
    * Child nodes that make up this source fragment, in DOM order.
    * Use a {@link TextNode} for raw string content.
    */
-  nodes?: Array<CodeNode>
+  nodes?: Array<CodeNode> | undefined
 }
 
 /**
@@ -214,17 +214,17 @@ export type FileNode<TMeta extends object = object> = BaseNode & {
   /**
    * Optional metadata attached to this file, read by plugins during barrel generation.
    */
-  meta?: TMeta
+  meta?: TMeta | undefined
   /**
    * Optional banner prepended to the generated file content.
    * Accepts `null` so `resolver.default.banner()` results can be passed directly.
    */
-  banner?: string | null
+  banner?: string | null | undefined
   /**
    * Optional footer appended to the generated file content.
    * Accepts `null` so `resolver.default.footer()` results can be passed directly.
    */
-  footer?: string | null
+  footer?: string | null | undefined
   /**
    * Absolute on-disk path to copy into the output. A `.ts` or `.tsx` template has its relative imports rewritten.
    *
@@ -233,11 +233,11 @@ export type FileNode<TMeta extends object = object> = BaseNode & {
    * output; `sources` may still carry `name`/`export` so barrel generation
    * treats the file the same as a rendered one.
    */
-  copy?: string | null
+  copy?: string | null | undefined
   /**
    * Marks a file that is never written. Each file that imports from it gets the body of each imported declaration, such as `{ body: Pet }`, in place of its name.
    */
-  inline?: boolean | null
+  inline?: boolean | null | undefined
 }
 
 export type ImportInput = Omit<ImportNode, 'kind'>

@@ -2,7 +2,7 @@ import { memo } from './promise.ts'
 import { lineStarts, toPosition } from './text.ts'
 
 export type Locator<TLocation> = {
-  locate?: (source: string, location: TLocation) => { start: number; end: number } | undefined
+  locate?: ((source: string, location: TLocation) => { start: number; end: number } | undefined) | undefined
 }
 
 // Diagnostics of one run share a source, so its line starts are indexed once. Splitting a large

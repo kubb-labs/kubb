@@ -16,36 +16,36 @@ export type CommandResult =
   | {
       success: false
       error: Error
-      stdout?: string
-      stderr?: string
+      stdout?: string | undefined
+      stderr?: string | undefined
       /**
        * The exit code of a command that ran and failed. Unset when it could not start or was stopped.
        */
-      exitCode?: number
+      exitCode?: number | undefined
     }
 
 /**
  * A command that ended, with what it was called with. It is the source of the command's `kubb:action:done` event.
  */
-export type FinishedCommand = CommandResult & { command: string; name?: string; args: ReadonlyArray<string> }
+export type FinishedCommand = CommandResult & { command: string; name?: string | undefined; args: ReadonlyArray<string> }
 
 export type RunCommandOptions = {
   /**
    * Receives the command's `kubb:action:*` events.
    */
-  run?: Run
+  run?: Run | undefined
   /**
    * The step of the run the command belongs to.
    */
-  step?: KubbStep
+  step?: KubbStep | undefined
   /** Executable to run, resolved on `PATH` and in every `node_modules/.bin` above `cwd`. */
   command: string
-  args?: ReadonlyArray<string>
+  args?: ReadonlyArray<string> | undefined
   /** Label shown instead of the command line, for example a `postGenerate` step name. */
-  name?: string
+  name?: string | undefined
   /** Working directory for the command. Defaults to the current process directory. */
-  cwd?: string
-  signal?: AbortSignal
+  cwd?: string | undefined
+  signal?: AbortSignal | undefined
 }
 
 const KILL_GRACE_MS = 2_000
@@ -111,7 +111,7 @@ export async function runCommand({ run, step, command, args = [], name, cwd = ho
 
   const proc = trySpawn(() =>
     x(command, [...args], {
-      signal,
+      ...(signal && { signal }),
       throwOnError: false,
       nodeOptions: { cwd, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], detached: process.platform !== 'win32' },
     }),

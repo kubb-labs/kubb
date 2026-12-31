@@ -13,7 +13,7 @@ export type FilePrinterOptions = {
    *
    * @default { '.ts': '' }
    */
-  extension?: ImportExtension
+  extension?: ImportExtension | undefined
 }
 
 /**

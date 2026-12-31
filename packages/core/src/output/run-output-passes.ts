@@ -18,8 +18,8 @@ export type RunOutputPassesOptions = {
   /**
    * Receives the steps, the commands, and the messages of the passes as events.
    */
-  run?: Run
-  signal?: AbortSignal
+  run?: Run | undefined
+  signal?: AbortSignal | undefined
 }
 
 type ToolPass = {
@@ -40,7 +40,7 @@ const TOOL_PASSES: ReadonlyArray<ToolPass> = [
   { kind: 'lint', label: 'linter', verb: 'Linting', tools: linters, preference: LINTER_PREFERENCE, code: Diagnostics.code.lintFailed },
 ]
 
-type PassContext = { run: Run | undefined; signal?: AbortSignal }
+type PassContext = { run: Run | undefined; signal?: AbortSignal | undefined }
 
 type ToolPassRun = PassContext & { pass: ToolPass; setting: string; cwd: string; targets: Array<string> }
 
