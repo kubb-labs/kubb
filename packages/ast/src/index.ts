@@ -45,4 +45,5 @@ export type {
 export type { Visitor, VisitorContext } from './traverse/visitor.ts'
 export type { Printer, PrinterFactoryOptions, PrinterHandlerContext, PrinterPartial } from './traverse/printer.ts'
 export type { Enforce, Macro } from './traverse/macro.ts'
+// oxlint-disable-next-line import/no-self-import -- The `ast` namespace holds every export of this file.
 export * as ast from './index.ts'

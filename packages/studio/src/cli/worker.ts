@@ -28,6 +28,7 @@ credentials = launch.prepared.credentials
 const control = await startWorkerServer({ shutdown }).catch(async (error: unknown) => {
   log(error)
   await logFile.flush()
+  // oxlint-disable-next-line unicorn/no-process-exit -- The IPC channel to the parent keeps a worker without a server alive.
   process.exit(1)
 })
 process.send?.({ started: true })

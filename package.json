@@ -36,6 +36,7 @@
     "oxfmt": "catalog:",
     "oxlint": "catalog:",
     "oxlint-tsgolint": "catalog:",
+    "publint": "^0.3.25",
     "taze": "^21.4.0",
     "tsdown": "catalog:",
     "turbo": "^2.11.17",

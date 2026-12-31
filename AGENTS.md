@@ -20,6 +20,8 @@ The folder structure, setup, tools, and commands live in [CONTRIBUTING.md](CONTR
 
 `pnpm lint` checks the code rules, and [oxlint.config.ts](oxlint.config.ts) is the only place that lists them: code style, types, package order, and what sits at the root of `src`. Some rules are still warnings, so add no new ones. A new package goes in `layers` there, and a new subpath in `rootFiles`.
 
+When a rule reports on code that is correct, keep the rule on and mark that one line: `// oxlint-disable-next-line <rule> -- <reason>`. Do not turn the rule off in `oxlint.config.ts`.
+
 Lint checks these only in part, or not at all:
 
 - Components and their tests are PascalCase, such as `File.tsx`. Every other file and folder is kebab-case, such as `file-manager.ts`.

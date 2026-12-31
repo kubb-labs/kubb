@@ -1,8 +1,8 @@
 import path from 'node:path'
 import { stripVTControlCharacters } from 'node:util'
 import { type BuildUploadMetadata, publicApiUrl, type PublishedBuild } from '@internals/shared'
+import { post } from '@internals/utils'
 import { type Config, Diagnostics, type GitInputOptions, type Run } from '@kubb/core'
-import { ofetch } from 'ofetch'
 import { withoutExec } from './kept-generations.ts'
 import { type BuildInput, type BuildResult, RunnerMessage, RunnerPermission, type RunnerPermissions } from '../protocol.ts'
 import type { EndRequest } from '../runner/runner-events.ts'
@@ -48,12 +48,13 @@ export type BuildContext = {
 async function exchangeIdToken({ studioUrl, idToken, signal }: { studioUrl: string; idToken: string; signal?: AbortSignal | undefined }): Promise<string> {
   const timeout = AbortSignal.timeout(EXCHANGE_TIMEOUT_MS)
   // A redirect would forward the ID token to wherever it points.
-  const { ok, status, _data } = await ofetch.raw<{ token?: unknown; message?: unknown }>(publicApiUrl({ studioUrl, path: '/ci/token' }).href, {
-    method: 'POST',
+  const {
+    ok,
+    status,
+    data: _data,
+  } = await post<{ token?: unknown; message?: unknown }>(publicApiUrl({ studioUrl, path: '/ci/token' }).href, {
     body: { token: idToken },
-    redirect: 'error',
     signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
-    ignoreResponseError: true,
   })
   if (!ok || typeof _data?.token !== 'string') {
     const reason = typeof _data?.message === 'string' ? stripVTControlCharacters(_data.message).slice(0, MAX_MESSAGE_LENGTH) : ''

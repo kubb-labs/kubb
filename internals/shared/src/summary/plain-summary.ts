@@ -1,8 +1,8 @@
-import { formatMs } from '@internals/utils'
+import { formatMs, pluralize } from '@internals/utils'
 import { Diagnostics } from '@kubb/core'
 import type { GenerationResult } from '../generation/generation-result.ts'
 import { buildReport, type Report } from './report.ts'
-import { displayPath, plural } from './format-summary.ts'
+import { displayPath } from './format-summary.ts'
 
 /**
  * The most changed files the plain summary lists per config. A first run can write thousands, which costs an agent
@@ -16,15 +16,15 @@ export const PLAIN_MAX_FILES = 50
 export const PLAIN_MAX_DIAGNOSTICS = 20
 
 function issueParts({ counts }: Report): Array<string> {
-  return [counts.errors ? plural(counts.errors, 'error') : undefined, counts.warnings ? plural(counts.warnings, 'warning') : undefined].filter(
+  return [counts.errors ? pluralize(counts.errors, 'error') : undefined, counts.warnings ? pluralize(counts.warnings, 'warning') : undefined].filter(
     (part): part is string => part !== undefined,
   )
 }
 
 function changeText({ files, filesCreated }: Report): string {
-  if (!files) return `${plural(filesCreated, 'file')} built in memory`
+  if (!files) return `${pluralize(filesCreated, 'file')} built in memory`
 
-  return files.length ? `${plural(files.length, 'file')} changed` : 'no changes'
+  return files.length ? `${pluralize(files.length, 'file')} changed` : 'no changes'
 }
 
 // The first line holds the verdict and counts, so a reader can stop after it.
@@ -84,7 +84,7 @@ export function formatPlainSummary(result: GenerationResult, { verbose = false }
   for (const problem of shown) {
     lines.push('', ...Diagnostics.format(problem, { audience: 'agent', position: result.diagnosticPositions?.get(problem), verbose }))
   }
-  if (hidden) lines.push('', `and ${plural(hidden, 'more problem')}`)
+  if (hidden) lines.push('', `and ${pluralize(hidden, 'more problem')}`)
 
   if (report.status === 'failed') lines.push('', 'next: fix the errors above, then run `kubb generate` again')
 

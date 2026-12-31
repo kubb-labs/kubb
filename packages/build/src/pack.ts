@@ -4,6 +4,7 @@ import { gzipSync } from 'node:zlib'
 import { MAX_BUILD_BYTES } from '@internals/shared'
 import { getErrorMessage, listAllFiles, mkdir, mkdtemp, read, rm, writeRaw } from '@internals/utils'
 import { Diagnostics } from '@kubb/core'
+// oxlint-disable-next-line import/no-empty-named-blocks, unicorn/require-module-specifiers -- Loads the `Kubb.DiagnosticRegistry` entries of `@kubb/studio`, and no code.
 import type {} from '@kubb/studio'
 import type { InlineConfig } from 'tsdown'
 

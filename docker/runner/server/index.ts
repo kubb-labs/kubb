@@ -19,13 +19,20 @@ function stop(): void {
 process.once('SIGINT', stop)
 process.once('SIGTERM', stop)
 
-createHealthServer({ version: runnerPackage.version, signal: shutdown.signal })
-  .listen({ port: Number(process.env.PORT ?? 3000), host: process.env.HOST ?? '0.0.0.0' })
-  .catch((error: unknown) => {
+async function serveHealth(): Promise<void> {
+  try {
+    await createHealthServer({ version: runnerPackage.version, signal: shutdown.signal }).listen({
+      port: Number(process.env.PORT ?? 3000),
+      host: process.env.HOST ?? '0.0.0.0',
+    })
+  } catch (error) {
     logger.error('runner:boot', error instanceof Error ? error.message : String(error))
     process.exitCode = 1
     stop()
-  })
+  }
+}
+
+void serveHealth()
 createHeartbeat({ url: process.env.KUBB_RUNNER_HEARTBEAT_URL, signal: shutdown.signal }).start()
 
 try {

@@ -1,8 +1,7 @@
 import { hash } from 'node:crypto'
 import { setTimeout as delay } from 'node:timers/promises'
-import { isKeyOf, isRecord, toError } from '@internals/utils'
+import { describeFetchFailure, isKeyOf, isRecord, post, toError } from '@internals/utils'
 import { Diagnostics } from '@kubb/core'
-import { ofetch } from 'ofetch'
 import { getRunnerPublicKey, getTokenRefreshPayload, signRunnerPayload } from '../runner/runner-key.ts'
 import { InvalidRunnerTokenError } from '../runner/runner-errors.ts'
 import { RunnerSignatureContext, type TokenRefreshProof } from '../protocol.ts'
@@ -138,9 +137,8 @@ export async function startPairing({
   privateKey,
   signal,
 }: StartPairingOptions): Promise<PairingSession> {
-  const request = (path: string) =>
-    ofetch<PairingSession>(secureUrl({ studioUrl, path }).href, {
-      method: 'POST',
+  const request = async (path: string) => {
+    const { ok, status, data } = await post<PairingSession>(secureUrl({ studioUrl, path }).href, {
       body: {
         client_id: type === 'local' ? CLIENT_IDS.cli : CLIENT_IDS.runner,
         name,
@@ -149,10 +147,19 @@ export async function startPairing({
         runner_kind: type === 'local' ? undefined : type,
         public_key: privateKey ? getRunnerPublicKey(privateKey) : undefined,
       },
-      // A redirect would send this machine's pairing request, and later its tokens, to wherever it points.
-      redirect: 'error',
-      signal: signal ?? null,
+      signal,
     })
+    if (!ok) {
+      throw new Diagnostics.Error({
+        code: Diagnostics.code.inputRequestFailed,
+        severity: 'error',
+        message: `Kubb Studio answered the pairing request with status ${status}`,
+        help: 'Try again later. If it keeps failing, check the Kubb Studio status.',
+      })
+    }
+
+    return data
+  }
 
   try {
     const pairing = await request(DEVICE_CODE_PATH)
@@ -216,12 +223,9 @@ async function requestPairingToken({
   signal?: AbortSignal | undefined
 }): Promise<PollResponse> {
   // A denial, an expiry, and "not yet" all come back as 4xx with a body to switch on.
-  const { status, _data } = await ofetch.raw<PollResponse>(secureUrl({ studioUrl, path: DEVICE_TOKEN_PATH }).href, {
-    method: 'POST',
+  const { status, data: _data } = await post<PollResponse>(secureUrl({ studioUrl, path: DEVICE_TOKEN_PATH }).href, {
     body: { device_code: session.device_code },
-    redirect: 'error',
-    signal: signal ?? null,
-    ignoreResponseError: true,
+    signal,
   })
   if (status >= 500 || !_data || typeof _data !== 'object') {
     throw new Diagnostics.Error({
@@ -372,27 +376,24 @@ export async function renewRunnerToken({
         signature: signRunnerPayload({ privateKey, context: RunnerSignatureContext.TOKEN_REFRESH, payload: getTokenRefreshPayload({ token, signedAt }) }),
       }
     : undefined
-  const { status, _data } = await ofetch
-    .raw<{ token?: unknown; expires_in?: unknown; error?: unknown }>(secureUrl({ studioUrl, path: DEVICE_TOKEN_PATH }).href, {
-      method: 'POST',
+  // Sent once: a second attempt would send a token the first may have retired.
+  const { status, data: _data } = await post<{ token?: unknown; expires_in?: unknown; error?: unknown }>(
+    secureUrl({ studioUrl, path: DEVICE_TOKEN_PATH }).href,
+    {
       body: { grant_type: 'refresh_token', refresh_token: token, machine_id: machineId, ...proof },
-      redirect: 'error',
       signal: signal ? AbortSignal.any([signal, deadline]) : deadline,
-      ignoreResponseError: true,
-      // A second attempt would send a token the first may have retired.
-      retry: 0,
-    })
-    .catch((error: unknown) => {
-      if (deadline.aborted && !signal?.aborted) {
-        throw new Diagnostics.Error({
-          code: Diagnostics.code.inputRequestFailed,
-          severity: 'error',
-          message: `Kubb Studio did not answer the token refresh within ${timeout} ms`,
-          help: 'The token is unchanged. Try again later.',
-        })
-      }
-      throw error
-    })
+    },
+  ).catch((error: unknown) => {
+    if (deadline.aborted && !signal?.aborted) {
+      throw new Diagnostics.Error({
+        code: Diagnostics.code.inputRequestFailed,
+        severity: 'error',
+        message: `Kubb Studio did not answer the token refresh within ${timeout} ms`,
+        help: 'The token is unchanged. Try again later.',
+      })
+    }
+    throw error
+  })
 
   // A kind that does not renew its own token (managed or CI) answers `unauthorized_client`, and a dead token `invalid_grant`.
   if (status === 400 && _data?.error === 'unauthorized_client') return null
@@ -491,28 +492,23 @@ export async function redeemPairingCode({
   privateKey,
   signal,
 }: RedeemPairingCodeOptions): Promise<RedeemedPairing> {
+  // Sent once: a second attempt would send a code the first may have spent.
   const send = (path: string) =>
-    ofetch.raw<RedeemResponse>(secureUrl({ studioUrl, path }).href, {
-      method: 'POST',
+    post<RedeemResponse>(secureUrl({ studioUrl, path }).href, {
       body: {
         pairing_code: pairingCode,
         machine_token: hash('sha256', machineId),
         name,
         public_key: getRunnerPublicKey(privateKey),
       },
-      // A redirect would send the code, and later the token, to wherever it points.
-      redirect: 'error',
-      signal: signal ?? null,
-      ignoreResponseError: true,
-      // A second attempt would send a code the first may have spent.
-      retry: 0,
+      signal,
     })
-  const { status, _data } = await send(DEVICE_TOKEN_PATH).catch((error: unknown) => {
+  const { status, data: _data } = await send(DEVICE_TOKEN_PATH).catch((error: unknown) => {
     if (signal?.aborted) throw new PairingCanceledError()
     throw new Diagnostics.Error({
       code: Diagnostics.code.inputRequestFailed,
       severity: 'error',
-      message: `Could not reach Kubb Studio to redeem the pairing code: ${toError(error).message.replaceAll(pairingCode, '[redacted]')}`,
+      message: `Could not reach Kubb Studio to redeem the pairing code: ${describeFetchFailure(error).replaceAll(pairingCode, '[redacted]')}`,
       help: 'The code may still be valid. Check the network and run the command again before it expires.',
     })
   })
