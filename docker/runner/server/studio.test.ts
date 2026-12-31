@@ -69,7 +69,8 @@ const connected: RunnerEvent = {
  */
 function connection(serve: () => AsyncGenerator<RunnerEvent, void> | Promise<void>): RunnerConnection {
   const closed = Promise.withResolvers<void>()
-  closed.promise.catch(() => {})
+  // Nothing may await `closed` before it rejects, so this marks the rejection as handled.
+  void Promise.allSettled([closed.promise])
   async function* events() {
     try {
       const served = serve()
@@ -226,10 +227,10 @@ describe('studio host', () => {
     await runHost()
 
     const [url, init] = fetchMock.mock.calls[0]!
-    expect(String(url)).toBe(`${STUDIO_URL}/api/device/token`)
-    expect(JSON.parse(String(init?.body))).toMatchObject({ refresh_token: 'old-token', machine_id: 'machine-id', signature: expect.any(String) })
+    expect(url).toBe(`${STUDIO_URL}/api/device/token`)
+    expect(JSON.parse(init?.body as string)).toMatchObject({ refresh_token: 'old-token', machine_id: 'machine-id', signature: expect.any(String) })
     expect(calls[0]).toMatchObject({ token: 'new-token' })
-    expect(Date.now() - Date.parse(store.credentials!.issuedAt!)).toBeLessThan(5_000)
+    expect(Date.now() - Date.parse(store.credentials.issuedAt!)).toBeLessThan(5_000)
     expect(store.credentials).toMatchObject({ token: 'new-token' })
   })
 

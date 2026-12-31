@@ -1,4 +1,4 @@
-import { type Diagnostic, Diagnostics } from '@kubb/kit'
+import { type Diagnostic, Diagnostics } from '@kubb/core'
 import { describe, expect, it } from 'vitest'
 import { createDocument } from './document.ts'
 

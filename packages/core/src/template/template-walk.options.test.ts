@@ -1,6 +1,6 @@
 import { ast, type OperationNode, type SchemaNode } from '@kubb/ast'
-import { createMockedAdapter } from '@kubb/core/mocks'
 import { describe, expect, it } from 'vitest'
+import { createMockedAdapter } from '../testing.ts'
 import type { Config } from '../config/config.ts'
 import { createKubb } from '../generate/kubb.ts'
 import { defineExtension } from '../plugin/extension.ts'
@@ -67,7 +67,7 @@ describe('template walk options', () => {
   })
 
   it('matches a method filter in either case', async () => {
-    const operations = ['GET', 'POST'].map((method) => operation(method, { method: method as 'GET', path: '/pets' }))
+    const operations = ['GET', 'POST'].map((method) => operation(method, { method: method, path: '/pets' }))
     const run = async (pattern: string | RegExp) => {
       const seen: Array<string> = []
       await build(
@@ -85,10 +85,10 @@ describe('template walk options', () => {
       return seen
     }
 
-    for (const pattern of ['get', /get/]) expect(await run(pattern)).toEqual(['GET'])
+    expect(await Promise.all(['get', /get/].map(run))).toEqual([['GET'], ['GET']])
     expect(await run('DELETE')).toEqual([])
     // A negative pattern written for the lowercase name keeps excluding the method.
-    for (const pattern of [/^(?!get$)/, '^(?!GET$)']) expect(await run(pattern)).toEqual(['POST'])
+    expect(await Promise.all([/^(?!get$)/, '^(?!GET$)'].map(run))).toEqual([['POST'], ['POST']])
   })
 
   it('passes the same transformed node to operation and operations templates', async () => {
@@ -147,8 +147,8 @@ describe('files that import a schema an override changes', () => {
         options: { output: { path: 'types' }, ...options },
         macros,
         templates: [
-          { kind: 'Schema', render: (node, ctx) => visit(ctx, node) as undefined },
-          { kind: 'Operation', render: (node, ctx) => visit(ctx, node) as undefined },
+          { kind: 'Schema', render: (node, ctx) => visit(ctx, node) },
+          { kind: 'Operation', render: (node, ctx) => visit(ctx, node) },
         ],
       }),
     })()
@@ -160,7 +160,7 @@ describe('files that import a schema an override changes', () => {
       meta: { name: 'plugin-reader' },
       setup: () => ({
         options: { output: { path: 'reader' } },
-        templates: [{ kind: 'Operations', render: (_nodes, ctx) => visit(ctx) as undefined }],
+        templates: [{ kind: 'Operations', render: (_nodes, ctx) => visit(ctx) }],
       }),
     })()
   }

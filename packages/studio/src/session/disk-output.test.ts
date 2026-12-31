@@ -21,7 +21,7 @@ function startRunner(root: string) {
       close: () => closed.resolve({ code: 1000, reason: '' }),
     }
   }
-  const done = runConnection({
+  const connection = runConnection({
     options: {
       root,
       token: 'test',
@@ -38,7 +38,7 @@ function startRunner(root: string) {
     runner: ready.promise,
     async stop() {
       shutdown.abort()
-      await done
+      await connection.closed
     },
   }
 }

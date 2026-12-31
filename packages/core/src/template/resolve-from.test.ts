@@ -78,14 +78,14 @@ function provideIn(
 }
 
 function readResolver({ name, ctx }: { name: string; ctx: TestContext }): Resolver {
-  return readResolverIn({ build: ctx.build, name, requirePlugin: ctx.requirePlugin as never }) as Resolver
+  return readResolverIn({ build: ctx.build, name, requirePlugin: ctx.requirePlugin })
 }
 
 describe('from', () => {
   it('returns a schema name with its import from the target file', () => {
     const name = fromIn(createContext(), 'plugin-ts').resolver.name('Point')
 
-    expect(`${name}`).toBe('point')
+    expect(String(name)).toBe('point')
     expect(name.import).toMatchObject({ names: [{ name: 'point' }], path: '/root/src/gen/types/point.ts' })
   })
 
@@ -174,7 +174,7 @@ describe('from', () => {
   it('builds a provided resolver once and names its files with it', () => {
     const ctx = createContext()
     let calls = 0
-    const zodTypes = new Resolver({ pluginName: 'plugin-zod', file: { name: () => 'types' } } as never)
+    const zodTypes = new Resolver({ pluginName: 'plugin-zod', file: { name: () => 'types' } })
     provideIn(ctx, 'plugin-zod', () => {
       calls++
       return zodTypes

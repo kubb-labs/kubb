@@ -24,12 +24,14 @@ async function project(packages: Record<string, { version: string; extension: bo
   const root = await mkdtemp(path.join(tmpdir(), 'kubb-versions-'))
   dirs.push(root)
   await writeFile(path.join(root, 'package.json'), JSON.stringify({ dependencies: Object.fromEntries(Object.keys(packages).map((name) => [name, '*'])) }))
-  for (const [name, { version: packageVersion, extension }] of Object.entries(packages)) {
-    const dir = path.join(root, 'node_modules', name)
-    await mkdir(dir, { recursive: true })
-    await writeFile(path.join(dir, 'package.json'), JSON.stringify({ name, version: packageVersion }))
-    if (extension) await writeFile(path.join(dir, 'kubb-extension.json'), JSON.stringify(manifest))
-  }
+  await Promise.all(
+    Object.entries(packages).map(async ([name, { version: packageVersion, extension }]) => {
+      const dir = path.join(root, 'node_modules', name)
+      await mkdir(dir, { recursive: true })
+      await writeFile(path.join(dir, 'package.json'), JSON.stringify({ name, version: packageVersion }))
+      if (extension) await writeFile(path.join(dir, 'kubb-extension.json'), JSON.stringify(manifest))
+    }),
+  )
   return root
 }
 

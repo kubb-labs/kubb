@@ -71,7 +71,7 @@ describe('file', () => {
   })
 
   it('keeps the operation path in a single-file output', () => {
-    const ctx = createContext({ options: { output: { path: 'zod.ts', mode: 'single' } } } as Partial<FileContext>)
+    const ctx = createContext({ options: { output: { path: 'zod.ts', mode: 'single' } } })
 
     expect(resolveFile(ctx, pointOperation).path).toBe(resolveFile(ctx, point).path)
   })
@@ -83,7 +83,7 @@ describe('file', () => {
   })
 
   it('resolves operations with the same name into their own tag folders', () => {
-    const ctx = createContext({ options: { output: { path: 'zod', mode: 'directory' }, group: { type: 'tag' } } } as Partial<FileContext>)
+    const ctx = createContext({ options: { output: { path: 'zod', mode: 'directory' }, group: { type: 'tag' } } })
     const listStores = ast.factory.createOperation({ operationId: 'listStores', method: 'GET', path: '/stores', tags: ['stores'] })
 
     expect(resolveFile(ctx, listPets, { name: 'index' }).path).not.toBe(resolveFile(ctx, listStores, { name: 'index' }).path)
@@ -118,7 +118,7 @@ describe('file', () => {
   it('uses the plugin output banner and footer', () => {
     const ctx = createContext({
       options: { output: { path: 'zod', mode: 'directory', banner: '// banner', footer: (meta: { title?: string }) => `// ${meta.title}` } },
-    } as Partial<FileContext>)
+    })
     const target = resolveFile(ctx, point)
 
     expect(target.banner).toBe('// banner')

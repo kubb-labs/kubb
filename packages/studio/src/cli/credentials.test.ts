@@ -203,7 +203,7 @@ describe('redactSecrets', () => {
   const body = 'MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQC7'
 
   it.each(['\n', '\r\n'])('hides a private key with %j line endings, printed raw or inside an inspected object', (newline) => {
-    const key = ['-----BEGIN PRIVATE KEY-----', body, [...body].reverse().join(''), '-----END PRIVATE KEY-----'].join(newline)
+    const key = ['-----BEGIN PRIVATE KEY-----', body, Array.from(body).toReversed().join(''), '-----END PRIVATE KEY-----'].join(newline)
     const text = `${key} ${format({ nested: { privateKey: key } })} token-abc`
 
     const redacted = redactSecrets(text, [undefined, key])

@@ -225,7 +225,9 @@ describe('Sandbox', () => {
     const cancel = new AbortController()
     guest.onUnpack = () => cancel.abort()
 
-    await expect(createSandbox({ baseUrl: '/sandbox' }).start({ report: createReporter(), signal: cancel.signal })).rejects.toThrow()
+    await expect(createSandbox({ baseUrl: '/sandbox' }).start({ report: createReporter(), signal: cancel.signal })).rejects.toThrow(
+      'This operation was aborted',
+    )
 
     expect(unkernel.connect).not.toHaveBeenCalled()
     expect(unkernel.stop).toHaveBeenCalledOnce()

@@ -20,7 +20,7 @@ describe('pushInput', () => {
     expect(init.method).toBe('POST')
     expect(new Headers(init.headers).get('x-api-key')).toBe('kubb_api_key')
     expect(init.redirect).toBe('error')
-    expect(JSON.parse(String(init.body))).toStrictEqual({ input: 'openapi: 3.0.3\n', entry: 'pets' })
+    expect(JSON.parse(init.body as string)).toStrictEqual({ input: 'openapi: 3.0.3\n', entry: 'pets' })
   })
 
   it('refuses a plaintext Studio URL before it sends the key', async () => {
@@ -52,10 +52,10 @@ describe('pushInput', () => {
       .spyOn(globalThis, 'fetch')
       .mockImplementation(async () => Response.json({ message: 'Runner is busy' }, { status: 429, headers: { 'retry-after': '30' } }))
 
-    const pushed = expect(pushInput(options)).rejects.toThrow('Kubb Studio refused the push (status 429): Runner is busy.')
-    await vi.advanceTimersByTimeAsync(5 * 60_000)
-
-    await pushed
+    await Promise.all([
+      expect(pushInput(options)).rejects.toThrow('Kubb Studio refused the push (status 429): Runner is busy.'),
+      vi.advanceTimersByTimeAsync(5 * 60_000),
+    ])
   })
 
   it('fails with the reason of a runner that does not allow saving the input', async () => {
@@ -102,7 +102,7 @@ describe('pushInput', () => {
       throw caller.signal.reason
     })
 
-    const error = await pushInput({ ...options, signal: caller.signal }).catch((error: unknown) => error)
+    const error = await pushInput({ ...options, signal: caller.signal }).catch((caught: unknown) => caught)
 
     expect(Diagnostics.isError(error)).toBe(false)
     expect(error).toHaveProperty('cause.name', 'AbortError')

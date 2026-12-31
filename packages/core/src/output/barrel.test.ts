@@ -73,7 +73,7 @@ async function build({
     root: '/workspace',
     output: { path: 'src/gen', write: false, barrel },
     shared,
-    plugins: plugins as unknown as Array<Plugin>,
+    plugins: plugins,
   } satisfies Config
 
   const { files, diagnostics } = await createKubb(config).generate()

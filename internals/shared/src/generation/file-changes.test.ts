@@ -17,10 +17,12 @@ afterEach(async () => {
 
 /** Writes `files` below the root, keyed by relative path. */
 async function seed(files: Record<string, string>): Promise<void> {
-  for (const [path, text] of Object.entries(files)) {
-    await mkdir(dirname(join(root, path)), { recursive: true })
-    await writeFile(join(root, path), text)
-  }
+  await Promise.all(
+    Object.entries(files).map(async ([path, text]) => {
+      await mkdir(dirname(join(root, path)), { recursive: true })
+      await writeFile(join(root, path), text)
+    }),
+  )
 }
 
 describe('FileChangeTracker', () => {

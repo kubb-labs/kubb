@@ -16,12 +16,12 @@ export function createMockedAdapter<TOptions extends AdapterType = AdapterType>(
     parse?: Adapter<TOptions>['parse'] | undefined
   } = {},
 ): Adapter<TOptions> {
-  const name = (options.name ?? 'oas') as TOptions['name']
+  const name = options.name ?? 'oas'
 
   return {
     name,
     meta: { name },
-    options: (options.resolvedOptions ?? {}) as TOptions['resolvedOptions'],
+    options: options.resolvedOptions ?? {},
     parse: options.parse ?? (async () => ({ node: ast.factory.createInput(), document: null })),
     validate: async () => {},
   }

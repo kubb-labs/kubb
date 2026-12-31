@@ -1,7 +1,7 @@
 import path from 'node:path'
 import { ast } from '@kubb/ast'
-import { Generation, createMockedAdapter, readResolver } from '@kubb/core/mocks'
 import { describe, expect, it } from 'vitest'
+import { Generation, createMockedAdapter, readResolver } from '../testing.ts'
 import type { Config } from '../config/config.ts'
 import { Diagnostics } from '../diagnostics/diagnostics.ts'
 import { Resolver } from '../resolver/resolver.ts'
@@ -60,7 +60,7 @@ describe('setup of a plugin', () => {
       }),
     })
 
-    const { generation, problems } = await build(plugin({ exclude: [{ type: 'tag', pattern: 'store' }] } as object))
+    const { generation, problems } = await build(plugin({ exclude: [{ type: 'tag', pattern: 'store' }] }))
 
     expect(problems).toStrictEqual([])
     expect(seen).toStrictEqual([expect.stringMatching(/^Bpet macro printer on .*"exclude":\[\{"type":"tag","pattern":"store"\}\].*"label":"on"/)])

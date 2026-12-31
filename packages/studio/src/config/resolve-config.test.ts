@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ExtensionEntry, JSONKubbConfig } from '../protocol.ts'
 import { assertOutputPaths, isStudioConfigPatch, mergeOptions, mergeOutput, mergePlugins, resolvePlugins, toJSONOptions } from './resolve-config.ts'
 
-const makePlugin = (name: string, options: Record<string, unknown> = {}): Plugin => ({ meta: { name }, options }) as Plugin
+const makePlugin = (name: string, options: Record<string, unknown> = {}): Plugin => ({ meta: { name }, options })
 
 function extension(packageName: string, manifest: Pick<ExtensionManifest, 'kind' | 'name' | 'export'>): ExtensionEntry {
   return { package: packageName, version: '1.0.0', manifest: { displayName: 'X', description: 'X.', ...manifest } }
