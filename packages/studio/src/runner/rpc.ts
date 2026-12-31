@@ -47,12 +47,16 @@ class WebSocketRpc implements Rpc {
     })
 
     this.closed = new Promise<Awaited<Rpc['closed']>>((resolve) => {
-      socket.addEventListener('close', ({ code, reason }) => resolve({ code, reason }), { once: true })
+      const close = (closed: Awaited<Rpc['closed']>) => {
+        clearTimeout(this.#openTimer)
+        resolve(closed)
+      }
+      socket.addEventListener('close', ({ code, reason }) => close({ code, reason }), { once: true })
       // Node fires only `error` when the handshake itself fails.
       socket.addEventListener('error', () => {
-        if (socket.readyState !== WebSocket.OPEN) resolve({ code: 1006, reason: '' })
+        if (socket.readyState !== WebSocket.OPEN) close({ code: 1006, reason: '' })
       })
-    }).finally(() => clearTimeout(this.#openTimer))
+    })
 
     this.studio = newWebSocketRpcSession<StudioApi>(socket, runner)
     this.studio.onRpcBroken(() => socket.close())

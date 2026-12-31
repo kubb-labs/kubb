@@ -12,18 +12,24 @@ const login = vi.hoisted(() => vi.fn())
 const connect = vi.hoisted(() => vi.fn())
 const startWorker = vi.hoisted(() => vi.fn())
 const stopWorker = vi.hoisted(() => vi.fn())
-const clearCredentials = vi.hoisted(() => vi.fn())
+const clear = vi.hoisted(() => vi.fn(async () => true))
 
 vi.mock('./run-studio.ts', () => ({
   runStudio,
-  login,
   connect,
   prepareConnection: vi.fn(),
+}))
+vi.mock('./pair-machine.ts', () => ({
+  login,
   redeemPairing: vi.fn(),
   takePairingCode: () => undefined,
 }))
 vi.mock('./background.ts', () => ({ startWorker, stopWorker }))
-vi.mock('./credentials.ts', () => ({ clearCredentials }))
+vi.mock('./credentials.ts', () => ({
+  CredentialStore: class {
+    clear = clear
+  },
+}))
 
 describe('routeStudioFlags', () => {
   it('routes flags without a subcommand to studio run', () => {
@@ -87,14 +93,26 @@ describe('studio subcommands', () => {
     await runKubb(['studio', 'pair'])
 
     expect(login).toHaveBeenCalledOnce()
-    expect(clearCredentials).not.toHaveBeenCalled()
+    expect(clear).not.toHaveBeenCalled()
   })
 
-  it('clears the credentials for kubb studio unpair', async () => {
+  it('clears the credentials for kubb studio unpair, with no keychain note', async () => {
+    using log = vi.spyOn(console, 'log').mockImplementation(() => {})
+
     await runKubb(['studio', 'unpair'])
 
-    expect(clearCredentials).toHaveBeenCalledOnce()
+    expect(clear).toHaveBeenCalledOnce()
     expect(login).not.toHaveBeenCalled()
+    expect(log).not.toHaveBeenCalledWith(expect.stringContaining('keychain'))
+  })
+
+  it('says the keychain may still hold the token or the runner key when it did not answer kubb studio unpair', async () => {
+    clear.mockResolvedValueOnce(false)
+    using log = vi.spyOn(console, 'log').mockImplementation(() => {})
+
+    await runKubb(['studio', 'unpair'])
+
+    expect(log).toHaveBeenCalledWith(expect.stringContaining('may still hold the token or the runner key'))
   })
 
   it('stops the background worker through the runner that prints a failure for kubb studio stop', async () => {

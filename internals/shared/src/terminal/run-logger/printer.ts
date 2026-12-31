@@ -9,6 +9,15 @@ import { locateInSpec } from './spec-frame.ts'
 import type { LoggerContext } from './context.ts'
 import type { Spinner } from './run-spinner.ts'
 
+// A spec that cannot be read gives a diagnostic without a frame.
+async function readSource(path: string): Promise<string | undefined> {
+  try {
+    return await read(path)
+  } catch {
+    return undefined
+  }
+}
+
 export type PrinterOptions = { ctx: LoggerContext; spinner: Spinner }
 
 export type PrinterState = {
@@ -159,7 +168,7 @@ export class Printer {
         path,
         adapter: config.adapter,
         get source() {
-          return (source ??= read(path).catch(() => undefined))
+          return (source ??= readSource(path))
         },
       }
     }

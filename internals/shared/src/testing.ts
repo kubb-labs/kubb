@@ -23,6 +23,7 @@ export function useRichOutput(): Disposable {
     vi.spyOn(log, 'writer').mockImplementation(() => createRichLines((line) => console.log(line))),
     vi.spyOn(process.stdout, 'write').mockImplementation(() => true),
   ]
+  // oxlint-disable-next-line typescript/unbound-method -- Kept to put it back, never called. It is missing outside a terminal.
   const { hasColors } = process.stdout
   process.stdout.hasColors = () => false
 

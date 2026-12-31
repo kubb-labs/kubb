@@ -32,4 +32,5 @@ const { fileCount } = await runner.startGeneration({ run: { id: 'verify' }, conf
 if (!fileCount) throw new Error('The generation with plugin-ts wrote no files')
 
 console.log(`Added plugin-ts in ${addSeconds} s and generated ${fileCount} files.`)
-process.exit(0) // The kernel's threads keep the process alive.
+// oxlint-disable-next-line unicorn/no-process-exit -- The kernel's threads keep the process alive.
+process.exit(0)

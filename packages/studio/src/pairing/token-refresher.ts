@@ -56,9 +56,32 @@ export class TokenRefresher {
   }
 
   refresh({ force = false } = {}): Promise<boolean> {
-    return (this.#refreshing ??= this.#refreshToken(force).finally(() => {
+    return (this.#refreshing ??= this.#refreshOnce(force))
+  }
+
+  async #refreshOnce(force: boolean): Promise<boolean> {
+    try {
+      return await this.#refreshToken(force)
+    } finally {
       this.#refreshing = undefined
-    }))
+    }
+  }
+
+  async #refreshAndSchedule(): Promise<void> {
+    try {
+      await this.refresh()
+    } finally {
+      this.#schedule(this.#nextDelay())
+    }
+  }
+
+  async #saveAfter({ previous, refreshed }: { previous: Promise<void>; refreshed: RefreshedToken }): Promise<void> {
+    await previous
+    try {
+      await this.#options.credentials.save(refreshed, this.#replaced)
+    } catch (error) {
+      this.#options.warn(`Could not store the refreshed token: ${toError(error).message}`)
+    }
   }
 
   /** Schedules the next refresh: within {@link REFRESH_WINDOW} of an expiring token's lifetime, else daily. */
@@ -110,13 +133,13 @@ export class TokenRefresher {
     clearTimeout(this.#timer)
     if (this.#stopped || this.#options.signal.aborted) return
     this.#timer = setTimeout(() => {
-      void this.refresh().finally(() => this.#schedule(this.#nextDelay()))
+      void this.#refreshAndSchedule()
     }, delay)
     this.#timer.unref()
   }
 
   #store(renewed: RenewedRunnerToken): void {
-    const { warn, credentials } = this.#options
+    const { credentials } = this.#options
     const issuedAt = Date.now()
     const refreshed = {
       token: renewed.token,
@@ -126,13 +149,8 @@ export class TokenRefresher {
     this.#replaced.push(credentials.get().token)
     credentials.set(refreshed)
     if (this.#timer) this.#schedule(this.#nextDelay())
-    // Not awaited: a slow disk can hold the write past the new token's expiry, and renewal must go on meanwhile.
-    this.#writes = this.#writes
-      .then(() => credentials.save(refreshed, this.#replaced))
-      .then(
-        () => undefined,
-        (error: unknown) => warn(`Could not store the refreshed token: ${toError(error).message}`),
-      )
+    // Not awaited: a keychain prompt can hold the write past the new token's expiry, and renewal must go on meanwhile.
+    this.#writes = this.#saveAfter({ previous: this.#writes, refreshed })
   }
 
   // Resolves whether the token changed; a failure keeps the old one.
