@@ -16,9 +16,11 @@ const clear = vi.hoisted(() => vi.fn(async () => true))
 
 vi.mock('./run-studio.ts', () => ({
   runStudio,
-  login,
   connect,
   prepareConnection: vi.fn(),
+}))
+vi.mock('./pair-machine.ts', () => ({
+  login,
   redeemPairing: vi.fn(),
   takePairingCode: () => undefined,
 }))
