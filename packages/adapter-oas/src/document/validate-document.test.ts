@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { type Diagnostic, Diagnostics } from '@kubb/kit'
 import type { Document } from './document.ts'
-import { validateDocument, validateDocumentInWorker } from './validate.ts'
+import { validateDocument, validateDocumentInWorker } from './validate-document.ts'
 
 // Records each result a validation worker posts, so a test can tell the worker from the in-place fallback.
 const workerSpy = vi.hoisted(() => vi.fn())

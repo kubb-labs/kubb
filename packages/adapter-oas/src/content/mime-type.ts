@@ -1,25 +1,3 @@
-import { isSchema, metaDataKeys, type ReferenceObject, type SchemaObject } from '@kubb/schema-json'
-
-/**
- * Keywords that only annotate a schema. A schema with nothing else does not constrain the value.
- */
-const annotationKeywords = new Set([...metaDataKeys, 'externalDocs'])
-
-/**
- * Returns the binary schema for a non-JSON entry the OAS 3.1 upgrade emptied out, or `undefined`
- * when the entry carries a schema of its own. The upgrade rewrites `format: 'binary'` into
- * `contentMediaType` and drops it whenever it only repeats the media type key, for any binary
- * media type (`application/octet-stream`, `application/pdf`, `image/png`, ...), not just
- * `application/octet-stream`. Without the fallback such a body resolves to the empty schema type
- * instead of a blob. Annotations such as `description` survive the upgrade and are kept.
- */
-export function getBinaryFallbackSchema(mediaType: string | undefined, schema: SchemaObject | ReferenceObject | boolean | undefined): SchemaObject | undefined {
-  if (!mediaType || isJsonMimeType(mediaType)) return undefined
-  if (schema && Object.keys(schema).some((key) => !annotationKeywords.has(key) && !key.startsWith('x-'))) return undefined
-
-  return { ...(isSchema(schema) ? schema : undefined), type: 'string', contentMediaType: 'application/octet-stream' }
-}
-
 /**
  * MIME type fragments that mark a media type as JSON-like.
  *
