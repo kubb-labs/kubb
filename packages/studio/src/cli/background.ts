@@ -23,7 +23,7 @@ export type WorkerRecord = {
   startedAt?: number | undefined
 }
 const states = new Set<WorkerState>(['starting', 'connected', 'reconnecting', 'authentication required', 'stopped'])
-export const getWorkerLogPath = () => path.join(getProjectKubbHome(), 'worker.log')
+export const getWorkerLogPath = (): string => path.join(getProjectKubbHome(), 'worker.log')
 const statePath = (home = getProjectKubbHome()) => path.join(home, 'worker.json')
 
 // The worker log, written through one stream so logging never blocks the worker. A full log moves to `<path>.1`.
@@ -105,7 +105,7 @@ class WorkerLog {
 /**
  * Creates the background worker log at `path`. Call `flush()` before `process.exit` so the last lines are on disk.
  */
-export function createWorkerLog(options: { path: string; maxBytes?: number }) {
+export function createWorkerLog(options: { path: string; maxBytes?: number }): WorkerLog {
   return new WorkerLog(options)
 }
 

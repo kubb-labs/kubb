@@ -433,6 +433,7 @@ In the same file, Kubb v6 also ignores `media`, and `compatibility` takes only s
 :::accordion-item{label="Changes in ctx and the AST"}
 
 - `ctx.printer` can be `undefined`, so check it before you use it.
+- `assertPluginOption`, `assertValidConfig`, `assertTree`, and `snapshotTree` from `kubb/kit` are removed. To refuse an option value, throw a `Diagnostics.Error` with the code `KUBB_INVALID_PLUGIN_OPTIONS`.
 - Every `OperationNode` has a `method` and a `path`, so `ast.http.isOperation(node)` is always `true`.
 - `JSON.stringify` leaves out the schema a ref points at. Read it with `ast.ref.getTarget(node)`.
 

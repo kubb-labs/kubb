@@ -1,5 +1,5 @@
 import { isRecord } from '@internals/utils'
-import { ast } from '@kubb/ast'
+import { ast } from '@kubb/kit'
 import { dataFields, isNode } from './node-fields.ts'
 
 type Entry = {

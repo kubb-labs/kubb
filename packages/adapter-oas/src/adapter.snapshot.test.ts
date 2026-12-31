@@ -1,11 +1,13 @@
 import { hash } from 'node:crypto'
 import path from 'node:path'
 import { isRecord } from '@internals/utils'
-import { assertTree, ast, snapshotTree } from '@kubb/kit'
+import { ast } from '@kubb/kit'
 import { COLLECTION_STYLE, dump, visit } from 'js-yaml'
 import { describe, expect, it } from 'vitest'
 import { adapterOas } from './adapter.ts'
 import type { AdapterOasOptions } from './adapter-options.ts'
+import { snapshotTree } from './testing/snapshot-tree.ts'
+import { createTreeChecker } from './testing/tree-checker.ts'
 
 type Fields = Record<string, unknown>
 
@@ -13,7 +15,7 @@ const mocksPath = path.resolve(import.meta.dirname, '../mocks')
 
 async function parseFixture({ name, options }: { name: string; options?: AdapterOasOptions }): Promise<ast.InputNode> {
   const { node } = await adapterOas(options).parse({ type: 'path', path: path.join(mocksPath, `${name}.yaml`) })
-  assertTree(node)
+  expect(createTreeChecker(node).check()).toStrictEqual([])
 
   return node
 }

@@ -49,17 +49,17 @@ export class GenerationRunTarget<TResult = GenerateResult> extends RpcTarget imp
     this.#run = run
   }
 
-  async events() {
+  async events(): Promise<ReadableStream<KubbEvent>> {
     return this.#run.stream
   }
   result(): Promise<TResult> {
     return this.#run.result
   }
-  async cancel() {
+  async cancel(): Promise<void> {
     this.#run.stop()
   }
   // Cap'n Web also calls this when the peer session is torn down, so a dropped socket stops the run.
-  [Symbol.dispose]() {
+  [Symbol.dispose](): void {
     this.#run.stop()
   }
 }

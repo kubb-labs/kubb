@@ -445,7 +445,7 @@ export async function mergeAdapter({
   studioOptions: object | undefined
   extensions?: InstalledExtensions
   root: string
-}) {
+}): Promise<Adapter | undefined> {
   if (!diskAdapter) return diskAdapter
 
   return rebuildExtension({ disk: diskAdapter, studioOptions, kind: 'adapter', extensions, root })

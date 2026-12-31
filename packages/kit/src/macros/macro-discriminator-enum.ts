@@ -32,7 +32,7 @@ export function enumPrimitive(values: MacroDiscriminatorEnumProps['values']): 's
  * const next = ast.macro.apply(objectSchema, [macro], { depth: 'shallow' })
  * ```
  */
-export function macroDiscriminatorEnum({ propertyName, values, enumName, memberOf }: MacroDiscriminatorEnumProps) {
+export function macroDiscriminatorEnum({ propertyName, values, enumName, memberOf }: MacroDiscriminatorEnumProps): ast.Macro {
   return defineMacro({
     name: 'discriminator-enum',
     schema(node) {

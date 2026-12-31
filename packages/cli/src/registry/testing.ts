@@ -4,6 +4,17 @@ import path from 'node:path'
 import process from 'node:process'
 import { vi } from 'vitest'
 
+type Entry = {
+  id: string
+  kind: string
+  type: string
+  artifact: { kind: string; package: string; version: string }
+  manifest: { kind: string; name: string; export: string; displayName: string; description: string }
+  submittedAt: string
+  publishedAt: string
+  reviewedAt: string
+}
+
 /** A registry entry for `@acme/kubb-<name>` pinned at `version`, with `manifest` and `artifact` merged over the defaults. */
 export function registryEntry({
   name,
@@ -17,7 +28,7 @@ export function registryEntry({
   kind?: string
   manifest?: object
   artifact?: object
-}) {
+}): Entry {
   return {
     id: `acme/${name}`,
     kind,
@@ -31,7 +42,7 @@ export function registryEntry({
 }
 
 /** A registry index that lists `extensions`. */
-export function registryIndex(extensions: Array<object>) {
+export function registryIndex(extensions: Array<object>): object {
   return { version: 1, generatedAt: '2026-10-12T20:00:00Z', extensions }
 }
 

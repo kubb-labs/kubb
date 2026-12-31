@@ -107,6 +107,8 @@ export default defineConfig({
     // These two report on idiomatic code more often than on bugs.
     'typescript/no-unsafe-type-assertion': 'off',
     'typescript/unbound-method': 'off',
+    // Its other forms read worse, or change an object that the caller still holds.
+    'oxc/no-map-spread': 'off',
     // The automatic JSX runtime needs no React import.
     'react/react-in-jsx-scope': 'off',
 
@@ -122,6 +124,7 @@ export default defineConfig({
     'typescript/array-type': ['error', { default: 'generic' }],
     'typescript/consistent-type-assertions': ['error', { assertionStyle: 'as', objectLiteralTypeAssertions: 'allow-as-parameter' }],
     'typescript/consistent-type-imports': ['error', { disallowTypeAnnotations: false }],
+    'typescript/explicit-module-boundary-types': 'error',
     'typescript/no-explicit-any': 'error',
     'typescript/no-inferrable-types': 'error',
     'typescript/prefer-function-type': 'error',
@@ -150,10 +153,8 @@ export default defineConfig({
     'import/no-empty-named-blocks': 'warn',
     'import/no-self-import': 'warn',
     'import/no-unassigned-import': 'warn',
-    'oxc/no-map-spread': 'warn',
     'promise/prefer-await-to-then': 'warn',
     'typescript/consistent-type-definitions': ['warn', 'type'],
-    'typescript/explicit-module-boundary-types': 'warn',
     'typescript/no-extraneous-class': 'warn',
     'typescript/no-generated-empty-object-type': 'warn',
     'typescript/no-meaningless-void-operator': 'warn',
@@ -209,8 +210,6 @@ export default defineConfig({
         },
       ],
     ),
-    // This file still reports. Remove the override once its imports are fixed.
-    ...restrictImports(['packages/kit/src/index.ts'], packagePatterns('@kubb/kit'), 'warn'),
     {
       // These two report on correct code: `then` is a JSON Schema keyword here, and a spread copies
       // keys before a loop deletes them or splits a string into code points.

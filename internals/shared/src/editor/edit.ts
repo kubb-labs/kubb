@@ -727,7 +727,7 @@ export async function editConfigFile({
   filePath: string
   edits: Array<ConfigEdit>
   extensions?: InstalledExtensions | undefined
-}) {
+}): Promise<ReturnType<typeof editConfig>> {
   const current = await read(filePath)
   const result = editConfig({ source: current, edits, extensions })
   if (result.changed) await writeRaw(filePath, result.source)
