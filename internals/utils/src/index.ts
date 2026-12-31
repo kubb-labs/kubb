@@ -24,6 +24,7 @@ export {
   writeRaw,
 } from './fs.ts'
 export { isPublicAddress } from './public-address.ts'
+export { post } from './post.ts'
 export { pickStrings } from './pick-strings.ts'
 export type { PossiblePromise } from './promise.ts'
 export { inParallel, memo, nextTurn, settled, wait } from './promise.ts'

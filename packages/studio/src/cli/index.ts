@@ -9,7 +9,13 @@ import { command as startCommand, runCommand } from './commands/start.ts'
 import { command as stopCommand } from './commands/stop.ts'
 import { command as unpairCommand } from './commands/unpair.ts'
 
-export const command = define({
+/**
+ * The `kubb studio` command as `@kubb/cli` receives it. It is a gunshi command, typed by the two
+ * fields every command has, so the declarations of this package do not carry gunshi's own types.
+ */
+export type StudioCommand = { name: string; description: string }
+
+export const command: StudioCommand = define({
   ...runCommand,
   name: 'studio',
   description: 'Connect this project to Kubb Studio, or manage its pairing and builds. Alone, it runs `run`.',
