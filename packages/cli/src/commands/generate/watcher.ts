@@ -1,5 +1,5 @@
 import { existsSync, type FSWatcher, realpathSync, statSync, watch } from 'node:fs'
-import { basename, dirname, join, relative, resolve, sep } from 'node:path'
+import { basename, dirname, join, relative, sep } from 'node:path'
 import process from 'node:process'
 import { styleText } from 'node:util'
 
@@ -12,8 +12,11 @@ const WATCHER_IGNORED_DIRECTORIES: ReadonlySet<string> = new Set(['.git', 'node_
  */
 const WATCHER_DEBOUNCE_MS = 250
 
-/** How often, in milliseconds, a watched file's folder is checked for having been removed, created, or replaced. */
-const WATCHER_FOLDER_POLL_MS = 1_000
+/**
+ * How often, in milliseconds, a watched file is checked for what `fs.watch` cannot report: a folder
+ * that was removed, created, or replaced, and a symlink that points somewhere else.
+ */
+const WATCHER_POLL_MS = 1_000
 
 /** Something that watches until it is closed. */
 type Watch = { close: () => void }
@@ -61,7 +64,7 @@ export async function startWatcher(
   const watchers: Array<Watch> = []
   for (const target of path) {
     try {
-      watchers.push(...(isDirectory(target) ? [watchDirectory(target, onChange).on('error', onError)] : watchFile(target, onChange, onError)))
+      watchers.push(isDirectory(target) ? watchDirectory(target, onChange).on('error', onError) : watchFile(target, onChange, onError))
     } catch (error) {
       // A path that cannot be watched must not stop the others.
       log.error(`Cannot watch ${relative(process.cwd(), target)}: ${error instanceof Error ? error.message : String(error)}`)
@@ -87,13 +90,45 @@ function watchDirectory(directory: string, onChange: (file: string) => void): FS
  * silent after an atomic save, which moves a new file over the watched one.
  *
  * A symlink gets a second watch on the folder of the file it points at, where the edits happen.
+ * That watch moves when the symlink, or a symlinked folder on the way to it, points somewhere else.
  */
-function watchFile(file: string, onChange: (file: string) => void, onError: (error: Error) => void): Array<Watch> {
-  const target = realPath(file)
-  const watchers = [watchInFolder(file, () => onChange(file), onError)]
-  if (target && target !== resolve(file)) watchers.push(watchInFolder(target, () => onChange(file), onError))
+function watchFile(file: string, onChange: (file: string) => void, onError: (error: Error) => void): Watch {
+  const changed = (): void => onChange(file)
+  let target: string | undefined
+  let targetWatch: Watch | undefined
 
-  return watchers
+  /** Watches the file that `file` points at now. Returns whether that file is another one than before. */
+  const follow = (): boolean => {
+    const next = symlinkTarget(file)
+    if (next === target) return false
+
+    targetWatch?.close()
+    target = next
+    targetWatch = target ? watchInFolder(target, changed, onError) : undefined
+
+    return true
+  }
+
+  follow()
+  const linkWatch = watchInFolder(
+    file,
+    () => {
+      follow()
+      changed()
+    },
+    onError,
+  )
+  const poll = setInterval(() => {
+    if (follow()) changed()
+  }, WATCHER_POLL_MS)
+
+  return {
+    close() {
+      clearInterval(poll)
+      linkWatch.close()
+      targetWatch?.close()
+    },
+  }
 }
 
 /**
@@ -132,7 +167,7 @@ function watchInFolder(file: string, onChange: () => void, onError: (error: Erro
   }
 
   watchFolder()
-  const poll = setInterval(refresh, WATCHER_FOLDER_POLL_MS)
+  const poll = setInterval(refresh, WATCHER_POLL_MS)
 
   return {
     close() {
@@ -149,10 +184,12 @@ function folderIdentity(folder: string): string | undefined {
   return stats?.isDirectory() ? `${stats.ino}:${stats.birthtimeMs}` : undefined
 }
 
-/** The file a symlink points at, or `undefined` when `file` does not exist. */
-function realPath(file: string): string | undefined {
+/** The file that `file` points at through symlinks, or `undefined` when it is missing or reached without one. */
+function symlinkTarget(file: string): string | undefined {
   try {
-    return realpathSync(file)
+    const target = realpathSync(file)
+
+    return target === join(realpathSync(dirname(file)), basename(file)) ? undefined : target
   } catch (_error) {
     return undefined
   }

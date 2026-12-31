@@ -165,4 +165,35 @@ describe('startWatcher', () => {
 
     await vi.waitFor(() => expect(builds.length).toBeGreaterThan(before), { timeout: 3_000 })
   })
+
+  it('follows a symlinked input that is pointed at another file', async () => {
+    dir = await mkdtemp(join(tmpdir(), 'kubb-watch-'))
+    await mkdir(join(dir, 'v1'))
+    await mkdir(join(dir, 'v2'))
+    const next = join(dir, 'v2', 'petstore.yaml')
+    const link = join(dir, 'openapi.yaml')
+    await writeFile(join(dir, 'v1', 'petstore.yaml'), 'openapi: 3.0.0\n')
+    await writeFile(next, 'openapi: 3.1.0\n')
+    await symlink(join(dir, 'v1', 'petstore.yaml'), link)
+    const builds: Array<Array<string>> = []
+
+    stops.push(
+      await startWatcher(
+        [link],
+        async (paths) => {
+          builds.push(paths)
+        },
+        { info: () => {}, error: () => {} },
+      ),
+    )
+    await new Promise((resolve) => setTimeout(resolve, 50))
+
+    await rm(link)
+    await symlink(next, link)
+    await vi.waitFor(() => expect(builds).toHaveLength(1), { timeout: 3_000 })
+
+    await writeFile(next, 'openapi: 3.1.0\ninfo: {}\n')
+
+    await vi.waitFor(() => expect(builds).toHaveLength(2), { timeout: 3_000 })
+  })
 })
