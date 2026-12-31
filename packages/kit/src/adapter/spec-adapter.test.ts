@@ -34,7 +34,7 @@ describe('defineExtension with match and parse', () => {
       { name: 'on-alias', pointer: '#/channels/orders' },
     ])
     expect(document).toStrictEqual(spec)
-    expectTypeOf(document).toEqualTypeOf<Spec | null>()
+    expectTypeOf(document).toEqualTypeOf<Spec | undefined>()
   })
 
   it.each([

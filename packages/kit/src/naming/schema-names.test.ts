@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { childName, enumPropName } from './schema-names.ts'
 
 describe('childName', () => {
-  it('returns null when parentName is undefined', () => {
-    expect(childName(undefined, 'params')).toBeNull()
+  it('returns undefined when parentName is undefined', () => {
+    expect(childName(undefined, 'params')).toBeUndefined()
   })
 
   it('returns PascalCase of `parentName + propName`', () => {

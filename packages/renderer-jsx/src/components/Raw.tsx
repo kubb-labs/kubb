@@ -1,7 +1,6 @@
-import type { Key, KubbReactElement, KubbReactNode } from '../kubb-react-element.ts'
+import type { KubbReactElement, KubbReactNode } from '../kubb-react-element.ts'
 
 export type RawProps = {
-  key?: Key | undefined
   /**
    * Dedupes the block when several generators add it to one file.
    */

@@ -1,4 +1,4 @@
-tree: 7e3d6247545770c550568f674d7650e48dd0b5b65d12472ca997eddbbeda4c2c
+tree: 7a790dbce9fbd621eb464f379edff3f07a94bab0ea09fd0f9a804ebee82ec6ac
 meta:
   auth:
     - credential:
@@ -15,7 +15,6 @@ meta:
         type: openIdConnect
         url: https://example.com/.well-known/openid-configuration
       name: oidc
-  baseURL: null
   contact:
     email: api@example.com
     name: API team

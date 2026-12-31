@@ -68,6 +68,7 @@ async function loadTargets({ input, configPath }: { input: string; configPath?: 
     ? await loadConfigs({ configPath: configFile, input }).catch((error: unknown) => {
         if (configPath) throw error
         warnSkippedConfig(error)
+        return undefined
       })
     : undefined
   if (!loaded) {
@@ -78,7 +79,7 @@ async function loadTargets({ input, configPath }: { input: string; configPath?: 
   const unique = new Map(
     loaded.configs.map((config) => {
       const target = targetOf({ config, input })
-      return [`${target.adapter?.name}\0${target.input}`, target] as const
+      return [`${target.adapter?.name ?? ''}\0${target.input}`, target] as const
     }),
   )
   if (!unique.size) {

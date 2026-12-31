@@ -93,6 +93,10 @@ describe('manifestProblems', () => {
     ])
   })
 
+  it('reads a default set to undefined as no default', () => {
+    expect(problems([{ ...select, default: undefined }])).toStrictEqual([])
+  })
+
   it('reports a runtime dependency range that is not a semver range', () => {
     expect(manifestProblems({ ...manifest, runtimeDependencies: { zod: '4next', vue: '^3.3.0' } } as ExtensionManifest)).toStrictEqual([
       'runtime dependency "zod" has "4next", which is not a semver range',

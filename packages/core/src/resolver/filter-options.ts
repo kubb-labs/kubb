@@ -58,9 +58,10 @@ function matchesNode(node: FilterFields, filter: Filter): boolean {
   return operationMatchers[filter.type](node, filter.pattern)
 }
 
-function matchesSchema(node: SchemaNode, filter: Filter): boolean | null {
+// `undefined` for a filter that reads operations, which says nothing about a schema.
+function matchesSchema(node: SchemaNode, filter: Filter): boolean | undefined {
   if (filter.type === 'schemaName') return node.name ? testPattern(node.name, filter.pattern) : false
-  return null
+  return undefined
 }
 
 // One object per base options and matched override, so a caller can key a cache on it, such as the printer.
@@ -76,9 +77,9 @@ function applyOverride<TOptions>(options: TOptions, match: Override<TOptions> | 
   ) as TOptions
 }
 
-function nodeOptions<TOptions>(node: FilterFields, { options, exclude = [], include, override = [] }: ResolveOptionsContext<TOptions>): TOptions | null {
-  if (exclude.some((filter) => matchesNode(node, filter))) return null
-  if (include?.length && !include.some((filter) => matchesNode(node, filter))) return null
+function nodeOptions<TOptions>(node: FilterFields, { options, exclude = [], include, override = [] }: ResolveOptionsContext<TOptions>): TOptions | undefined {
+  if (exclude.some((filter) => matchesNode(node, filter))) return undefined
+  if (include?.length && !include.some((filter) => matchesNode(node, filter))) return undefined
 
   return applyOverride(
     options,
@@ -86,10 +87,13 @@ function nodeOptions<TOptions>(node: FilterFields, { options, exclude = [], incl
   )
 }
 
-function schemaOptions<TOptions>(node: SchemaNode, { options, exclude = [], include = [], override = [] }: ResolveOptionsContext<TOptions>): TOptions | null {
-  if (exclude.some((filter) => matchesSchema(node, filter) === true)) return null
-  const applicable = include.map((filter) => matchesSchema(node, filter)).filter((result) => result !== null)
-  if (applicable.length > 0 && !applicable.includes(true)) return null
+function schemaOptions<TOptions>(
+  node: SchemaNode,
+  { options, exclude = [], include = [], override = [] }: ResolveOptionsContext<TOptions>,
+): TOptions | undefined {
+  if (exclude.some((filter) => matchesSchema(node, filter) === true)) return undefined
+  const applicable = include.map((filter) => matchesSchema(node, filter)).filter((result) => result !== undefined)
+  if (applicable.length > 0 && !applicable.includes(true)) return undefined
 
   return applyOverride(
     options,
@@ -97,13 +101,13 @@ function schemaOptions<TOptions>(node: SchemaNode, { options, exclude = [], incl
   )
 }
 
-function computeOptions<TOptions>(node: Node, context: ResolveOptionsContext<TOptions>): TOptions | null {
+function computeOptions<TOptions>(node: Node, context: ResolveOptionsContext<TOptions>): TOptions | undefined {
   if (node.kind === ast.node.kinds.schema) return schemaOptions(node, context)
   return nodeOptions(node, context)
 }
 
-/** Returns `null` for filtered nodes. */
-export function resolveOptions<TOptions>(node: Node, context: ResolveOptionsContext<TOptions>): TOptions | null {
+/** Returns `undefined` for filtered nodes. */
+export function resolveOptions<TOptions>(node: Node, context: ResolveOptionsContext<TOptions>): TOptions | undefined {
   const { options } = context
   // Primitive options cannot be WeakMap keys.
   if (typeof options !== 'object' || options === null) {
@@ -111,5 +115,5 @@ export function resolveOptions<TOptions>(node: Node, context: ResolveOptionsCont
   }
 
   const cache = memo(context.include ? nodeCaches : unfilteredNodeCaches, options, () => new WeakMap<Node, unknown>())
-  return memo(cache, node, () => computeOptions(node, context)) as TOptions | null
+  return memo(cache, node, () => computeOptions(node, context)) as TOptions | undefined
 }

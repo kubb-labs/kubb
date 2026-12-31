@@ -8,11 +8,11 @@ import type { Resolver } from './resolver.ts'
 export type ResolverDefault = {
   /** Built-in camelCase casing for a generated identifier. */
   name(name: string): string
-  options<TOptions>(node: Node, context: ResolveOptionsContext<TOptions>): TOptions | null
+  options<TOptions>(node: Node, context: ResolveOptionsContext<TOptions>): TOptions | undefined
   path(options: ResolvePathOptions): string
   file(options: ResolveFileOptions): FileNode
-  banner(meta: InputMeta | undefined, context: ResolveBannerContext): string | null
-  footer(meta: InputMeta | undefined, context: ResolveBannerContext): string | null
+  banner(meta: InputMeta | undefined, context: ResolveBannerContext): string | undefined
+  footer(meta: InputMeta | undefined, context: ResolveBannerContext): string | undefined
 }
 
 /** The name request for `resolver.default.path`: a `baseName` plus the optional `tag`/`path` that grouping keys off. */
@@ -117,8 +117,8 @@ export type ResolveBannerContext = {
 /** Raw resolver fields passed to `createResolver` or patched through `Resolver.merge`. `default` is the built-in machinery and is not user-settable. */
 export type ResolverBuildOptions = {
   pluginName: string
-  name?: (name: string) => string
-  file?: ResolverFile
+  name?: ((name: string) => string) | undefined
+  file?: ResolverFile | undefined
   /** The absolute `shared.path` and the shared schemas this build defines, set by `Generation` so `file` places them under it. */
   shared?: { path: string; schemas: Array<string> } | undefined
 }
@@ -162,8 +162,8 @@ export type ResolveNameOptions = {
 export type ResolverPatch<T extends Resolver = Resolver> = {
   [K in keyof Omit<T, keyof Resolver>]?: T[K] extends (...args: Array<never>) => unknown ? T[K] : Partial<T[K]>
 } & {
-  name?: T['name']
-  file?: ResolverFile
+  name?: T['name'] | undefined
+  file?: ResolverFile | undefined
 } & ThisType<T>
 
 /** One resolver or patch. Merge a list of them with `Resolver.merge`. */

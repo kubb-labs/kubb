@@ -202,7 +202,8 @@ function formatAgent(diagnostic: Diagnostic, { problem, firstLine, rest, pointer
   const row = (label: string, value: string | undefined) => {
     if (value) details.push(`  ${label}: ${value}`)
   }
-  row('at', at && pointer ? `${at} (${pointer})` : pointer)
+  // `''` is the root pointer, which adds nothing to a position.
+  row('at', at && pointer ? `${at} (${pointer})` : (at ?? pointer))
   if (problem && severity !== 'info') row('why', explain(problem.code)?.cause)
   row('fix', help)
   for (const cause of causes) row('caused by', cause)

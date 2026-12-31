@@ -272,9 +272,9 @@ function toAgentName(name: string | undefined): string | undefined {
  * // npm_config_user_agent = 'pnpm/10.4.1 npm/? node/v22.14.0 linux x64'
  * getPackageManager() // { name: 'pnpm', version: '10' }
  */
-export function getPackageManager(userAgent: string | undefined = process.env.npm_config_user_agent): { name?: string; version?: string | undefined } {
+export function getPackageManager(userAgent: string | undefined = process.env.npm_config_user_agent): { name?: string; version?: string } {
   const [, name, version] = userAgent?.match(/^([a-z]+)\/(\d+)/) ?? []
-  return name && PACKAGE_MANAGERS.has(name) ? { name, version } : {}
+  return name && version && PACKAGE_MANAGERS.has(name) ? { name, version } : {}
 }
 
 /**

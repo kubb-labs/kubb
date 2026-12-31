@@ -51,7 +51,7 @@ export type GenerateOptions = {
    * Sends the telemetry event for this run. Watch mode sets it on the first build only, so a session sends one.
    * @default true
    */
-  track?: boolean
+  track?: boolean | undefined
 }
 
 // Shows what happened outside a build, such as a config that did not load. A config that threw is still open and holds

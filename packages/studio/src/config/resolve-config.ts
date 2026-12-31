@@ -250,14 +250,9 @@ export function mergeOptions(disk: Record<string, unknown>, studio: Record<strin
   const merged: Record<string, unknown> = { ...disk }
 
   for (const [key, value] of Object.entries(studio)) {
-    if (!isSafeKey(key)) continue
+    // Cap'n Web carries an `undefined` value as a present key, which must not replace the disk value.
+    if (!isSafeKey(key) || value === undefined) continue
     const current = disk[key]
-
-    // A `null` from Studio is a field set back to "unset", so the factory default applies again.
-    if (value === null) {
-      if (current === undefined || isOptionValue(current)) delete merged[key]
-      continue
-    }
 
     if (isPlainObject(current) && isPlainObject(value)) {
       merged[key] = mergeOptions(current, value)
@@ -265,7 +260,9 @@ export function mergeOptions(disk: Record<string, unknown>, studio: Record<strin
     }
     if (current !== undefined && !isOptionValue(current)) continue
 
-    merged[key] = withoutUnsafeKeys(value)
+    // A `null` from Studio is a field set back to "unset", so the factory default applies again.
+    if (value === null) delete merged[key]
+    else merged[key] = withoutUnsafeKeys(value)
   }
 
   return merged

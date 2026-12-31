@@ -325,5 +325,5 @@ export type PossibleConfig<TCliOptions = undefined> =
  * ```
  */
 export type GeneratedFile = FileNode & {
-  text?: string
+  text?: string | undefined
 }

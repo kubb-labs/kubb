@@ -226,7 +226,7 @@ function visitValue(value: unknown, seen: SeenChildren, visit: (child: Node) => 
  * Calls `visit` for each direct child node and stops at the first call that returns `true`.
  * With `checks: true`, a schema's {@link schemaCheckKeys} fields are walked too, except checks that cannot fail.
  */
-export function visitChildNodes(node: Node, visit: (child: Node) => boolean, { checks = false }: { checks?: boolean } = {}): boolean {
+export function visitChildNodes(node: Node, visit: (child: Node) => boolean, { checks = false }: { checks?: boolean | undefined } = {}): boolean {
   const withChecks = checks && node.kind === nodeKinds.schema
   const keys = withChecks ? SCHEMA_CHECK_VISITOR_KEYS : VISITOR_KEYS[node.kind]
   if (!keys) return false

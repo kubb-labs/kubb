@@ -73,7 +73,7 @@ function asWritten(files: SourceFiles): SourceFiles {
     ...files,
     read: async (relative) => {
       const text = (await files.read(relative))?.trim()
-      return text ? `${text}\n` : null
+      return text ? `${text}\n` : undefined
     },
   }
 }
@@ -163,13 +163,13 @@ async function keepRun({ run, config, files }: { run: RunOptions; config: Config
   const { input, mode, context } = run
   const runId = input.run.id
   const output = await mode.generations.keep({ runId, files: config.output.write === false ? asWritten(files) : files, maxSetMb: context.maxSetMb })
-  const inputBytes = await mode.generations.keepInput({ runId, input: mode.permissions.allowReadInput ? files.input : null, maxSetMb: context.maxSetMb })
+  const inputBytes = await mode.generations.keepInput({ runId, input: mode.permissions.allowReadInput ? files.input : undefined, maxSetMb: context.maxSetMb })
   if (!output.paths.length && Object.keys(output.hashes).length) {
     context.warn({ message: 'Kept only the hashes of this generation: its output is too large to keep' })
   }
   const documentBytes = await mode.generations.keepDocument({
     runId,
-    document: mode.permissions.allowReadInput ? files.document : null,
+    document: mode.permissions.allowReadInput ? files.document : undefined,
     maxSetMb: context.maxSetMb,
   })
   await mode.generations.add({ runId, output, inputBytes, documentBytes })
@@ -178,7 +178,7 @@ async function keepRun({ run, config, files }: { run: RunOptions; config: Config
 
 async function hashFiles(files: SourceFiles): Promise<Record<string, string>> {
   const entries = await Promise.all([...files.paths].map(async (relative) => [relative, await files.read(relative)] as const))
-  return Object.fromEntries(entries.flatMap(([relative, content]) => (content === null ? [] : [[relative, hashOf(content)]])))
+  return Object.fromEntries(entries.flatMap(([relative, content]) => (content === undefined ? [] : [[relative, hashOf(content)]])))
 }
 
 function whereWritten({ dryRun, written }: { dryRun: boolean; written: boolean }): string {

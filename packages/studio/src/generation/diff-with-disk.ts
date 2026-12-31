@@ -38,9 +38,9 @@ export type DiffWithDiskOptions = {
    */
   paths: ReadonlySet<string>
   /**
-   * Reads the generated text of one of `paths`, or `null` when it has none.
+   * Reads the generated text of one of `paths`, or `undefined` when it has none.
    */
-  readGenerated: (path: string) => Promise<string | null> | string | null
+  readGenerated: (path: string) => Promise<string | undefined> | string | undefined
   /**
    * Set to `true` when a formatter ran over the files on disk. A file that differs only in formatting then counts as
    * unchanged, and so does one where only a quote, comma, semicolon, `|`, or parenthesis changed.
@@ -54,7 +54,7 @@ export type DiffWithDiskOptions = {
  *
  * @example
  * ```ts
- * const changes = await diffWithDisk({ root, paths, readGenerated: (path) => texts.get(path) ?? null })
+ * const changes = await diffWithDisk({ root, paths, readGenerated: (path) => texts.get(path) })
  * ```
  */
 export async function diffWithDisk({ root, cleanDir, paths, readGenerated, ignoreFormatting = false }: DiffWithDiskOptions): Promise<Array<FileChange>> {
@@ -69,10 +69,10 @@ export async function diffWithDisk({ root, cleanDir, paths, readGenerated, ignor
     limit: 50,
     run: async (path) => {
       const generated = await readGenerated(path)
-      if (generated === null) return
+      if (generated === undefined) return
       const filePath = toFilePath(path)
       const stored = await readIfExists(filePath)
-      if (stored === null) {
+      if (stored === undefined) {
         changes.push({ path: toRelative(filePath), status: 'added', additions: splitLines(generated.trimEnd()).length, deletions: 0 })
         return
       }

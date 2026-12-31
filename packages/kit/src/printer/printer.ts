@@ -32,11 +32,13 @@ export type PrinterBuilder<T extends PrinterFactoryOptions> = (options: T['optio
    * Use `this.transform(node)` inside this function to dispatch to the node-level handlers (`nodes`),
    * not the override itself, so recursion is safe. The root context is also the second argument.
    */
-  print?: (
-    this: PrinterHandlerContext<T['output'], T['options']>,
-    node: SchemaNode,
-    ctx: PrinterHandlerContext<T['output'], T['options']>,
-  ) => T['printOutput'] | null
+  print?:
+    | ((
+        this: PrinterHandlerContext<T['output'], T['options']>,
+        node: SchemaNode,
+        ctx: PrinterHandlerContext<T['output'], T['options']>,
+      ) => T['printOutput'] | null)
+    | undefined
 }
 
 function withOptions<TOptions extends object>(current: TOptions, extra?: Partial<TOptions>): TOptions {

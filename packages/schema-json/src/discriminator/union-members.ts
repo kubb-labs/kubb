@@ -15,7 +15,7 @@ export type NarrowOptions = {
   sharedPropertiesNode: ast.SchemaNode | undefined
   parentType?: unknown
   parse: ParseFn
-  name: string | null | undefined
+  name: string | undefined
   refs: Refs
 }
 

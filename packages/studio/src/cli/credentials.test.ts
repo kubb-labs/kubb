@@ -90,7 +90,7 @@ describe('CredentialStore.clear', () => {
     await expect(new CredentialStore().read()).resolves.toMatchObject({ token: 'new-token' })
 
     await new CredentialStore().clear('new-token')
-    await expect(new CredentialStore().read()).resolves.toBeNull()
+    await expect(new CredentialStore().read()).resolves.toBeUndefined()
   })
 
   it('forgets a rejected token when the keychain that holds it does not answer, and says the token is still there', async () => {
@@ -102,7 +102,7 @@ describe('CredentialStore.clear', () => {
 
     await expect(new CredentialStore().clear('token')).resolves.toBe(false)
     await expect(readFile(new CredentialStore().path, 'utf8')).resolves.toBe('{}')
-    await expect(new CredentialStore().read()).resolves.toBeNull()
+    await expect(new CredentialStore().read()).resolves.toBeUndefined()
   })
 
   it('keeps saying the keychain holds the secrets until it answers, then removes the file', async () => {
@@ -153,10 +153,27 @@ describe('CredentialStore.read', () => {
     await expect(new CredentialStore().read()).resolves.toStrictEqual({ ...released, project: getProjectRoot() })
   })
 
+  it('leaves out a stored member that holds another type, such as null', async () => {
+    keychain.available = false
+    await new CredentialStore().write({
+      ...released,
+      organizationSlug: null,
+      expiresAt: 42,
+      pairedWith: 'browser',
+      projects: { '/project': { allowRead: true, allowWrite: 'yes' } },
+    } as never)
+
+    await expect(new CredentialStore().read()).resolves.toStrictEqual({
+      ...released,
+      project: getProjectRoot(),
+      projects: { '/project': { allowRead: true } },
+    })
+  })
+
   it('treats a credential without a runner ID as not paired', async () => {
     await new CredentialStore().write({ studioUrl: 'https://kubb.studio', token: 'token', agentId: '1', agentSlug: 'brave-otter' } as never)
 
-    await expect(new CredentialStore().read()).resolves.toBeNull()
+    await expect(new CredentialStore().read()).resolves.toBeUndefined()
   })
 
   it('keeps the token and the runner key in the keychain and out of the credential file, and forgets them on clear', async () => {
@@ -194,7 +211,7 @@ describe('CredentialStore.read', () => {
   it('treats a token that is not a string as not paired', async () => {
     await writeFile(new CredentialStore().path, JSON.stringify({ ...released, token: 123 }))
 
-    await expect(new CredentialStore().read()).resolves.toBeNull()
+    await expect(new CredentialStore().read()).resolves.toBeUndefined()
   })
 
   it('reads a token an older Kubb left in the credential file, and moves it to the keychain on the next write', async () => {
@@ -211,7 +228,7 @@ describe('CredentialStore.read', () => {
     await new CredentialStore().write(released)
     keychain.available = false
 
-    await expect(new CredentialStore().read()).resolves.toBeNull()
+    await expect(new CredentialStore().read()).resolves.toBeUndefined()
   })
 
   it.skipIf(process.platform === 'win32')('lets only the owner read the credential file, also one an older Kubb wrote', async () => {
@@ -274,14 +291,14 @@ describe('CredentialStore.update', () => {
     saved()
     await expect(paused).rejects.toThrow(/took over/)
     expect([...keychain.items.values()]).toContain('stale')
-    await expect(new CredentialStore().read()).resolves.toBeNull()
+    await expect(new CredentialStore().read()).resolves.toBeUndefined()
   })
 
-  it('passes null to an update when the keychain that holds the token does not answer', async () => {
+  it('passes undefined to an update when the keychain that holds the token does not answer', async () => {
     await new CredentialStore().write(stored)
     keychain.available = false
 
-    await expect(new CredentialStore().update((current) => current)).resolves.toBeNull()
+    await expect(new CredentialStore().update((current) => current)).resolves.toBeUndefined()
   })
 
   it('keeps its lock fresh while a slow keychain call holds it past the stale age', async () => {

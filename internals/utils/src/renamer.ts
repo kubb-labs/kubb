@@ -22,11 +22,11 @@ export type RenamerAssignOptions = {
   /**
    * Who claims the name. The same owner may take a name it already holds. Leave it out to always take a free name.
    */
-  owner?: string
+  owner?: string | undefined
   /**
    * The names a candidate claims. All of them must be free.
    */
-  emits?: RenamerEmits
+  emits?: RenamerEmits | undefined
 }
 
 // The owner of a reserved name, such as a global, which nobody can take.

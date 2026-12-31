@@ -40,19 +40,19 @@ const TOOL_PASSES: ReadonlyArray<ToolPass> = [
   { kind: 'lint', label: 'linter', verb: 'Linting', tools: linters, preference: LINTER_PREFERENCE, code: Diagnostics.code.lintFailed },
 ]
 
-type PassContext = { run: Run | undefined; signal?: AbortSignal | undefined }
+type PassContext = { run: Run | undefined; signal: AbortSignal | undefined }
 
 type ToolPassRun = PassContext & { pass: ToolPass; setting: string; cwd: string; targets: Array<string> }
 
 /**
  * Resolves `auto` to an installed tool and runs it. Returns the failure instead of throwing.
  */
-async function runToolPass({ pass, setting, targets, run, cwd, signal }: ToolPassRun): Promise<Error | null> {
+async function runToolPass({ pass, setting, targets, run, cwd, signal }: ToolPassRun): Promise<Error | undefined> {
   const detected = setting === 'auto' ? await detectTool(pass.preference, cwd) : setting
   if (!detected) {
     const message = `No ${pass.label} found (${pass.preference.join(', ')}). Skipping ${pass.verb.toLowerCase()}.`
     run?.emit({ type: eventName.message, data: { level: 'warn', message } })
-    return null
+    return undefined
   }
   if (setting === 'auto') {
     const message = `Auto-detected ${pass.label}: ${styleText('dim', detected)}`
@@ -60,7 +60,7 @@ async function runToolPass({ pass, setting, targets, run, cwd, signal }: ToolPas
   }
 
   const tool = pass.tools[detected]
-  if (!tool) return null
+  if (!tool) return undefined
 
   // Nothing to run over when a directory was never written: the tool would fail on an
   // empty target (oxlint with --no-ignore reports "No files found to lint").
@@ -68,7 +68,7 @@ async function runToolPass({ pass, setting, targets, run, cwd, signal }: ToolPas
     const result = await runCommand({ run, step: pass.kind, command: tool.command, args: tool.args(target), cwd, signal })
     if (!result.success) return result.error
   }
-  return null
+  return undefined
 }
 
 type Report = (failure: { code: ProblemDiagnostic['code']; label: string; error: Error }) => void

@@ -37,6 +37,11 @@ export function resolveInput(config: UserConfig, cwd: string): string | undefine
   return typeof config.input === 'string' ? toRealPath(path.resolve(cwd, config.root || '.', config.input)) : undefined
 }
 
+/** Whether a config names a spec. A JavaScript config can hold `null` or an empty string, which name none. */
+export function hasInput(config: UserConfig): boolean {
+  return config.input != null && config.input !== ''
+}
+
 /**
  * The config whose `input` is `fileName`, else the first one without an `input`. A config for
  * another spec does not apply, so it returns `undefined` when no config fits. A relative `root`
@@ -45,7 +50,7 @@ export function resolveInput(config: UserConfig, cwd: string): string | undefine
 export function selectConfig({ configs, fileName, cwd }: { configs: Array<UserConfig>; fileName: string; cwd: string }): UserConfig | undefined {
   const matches = (config: UserConfig) => resolveInput(config, cwd) === toRealPath(fileName)
 
-  return configs.find(matches) ?? configs.find((config) => config.input === undefined)
+  return configs.find(matches) ?? configs.find((config) => !hasInput(config))
 }
 
 /**

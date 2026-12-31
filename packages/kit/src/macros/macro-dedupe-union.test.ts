@@ -2,6 +2,7 @@ import { ast } from '@kubb/ast'
 import type { SchemaNode } from '@kubb/ast'
 import { describe, expect, it } from 'vitest'
 import { macroDedupeUnion } from './macro-dedupe-union.ts'
+import { macroEnumName } from './macro-enum-name.ts'
 
 function dedupe(members: Array<SchemaNode>): Array<SchemaNode> {
   const result = ast.macro.apply(ast.factory.createSchema({ type: ast.schema.types.union, members }), [macroDedupeUnion], { depth: 'shallow' })
@@ -17,6 +18,14 @@ describe('macroDedupeUnion', () => {
     ]
 
     expect(dedupe(members)).toStrictEqual(members)
+  })
+
+  it('deduplicates a boolean enum that lost its name and one that never had a name', () => {
+    const anonymous = ast.factory.createSchema({ type: ast.schema.types.enum, primitive: ast.schema.types.boolean, enumValues: [true] })
+    const named = ast.factory.createSchema({ type: ast.schema.types.enum, primitive: ast.schema.types.boolean, enumValues: [true], name: 'Flag' })
+    const unnamed = ast.macro.apply(named, [macroEnumName({ parentName: 'Pet', propName: 'flag', enumSuffix: 'enum' })], { depth: 'shallow' })
+
+    expect(dedupe([anonymous, unnamed])).toHaveLength(1)
   })
 
   it('deduplicates deeply shared schemas without expanding the resolved graph', () => {

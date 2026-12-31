@@ -24,7 +24,7 @@ function toRecord({ entries, label }: { entries: Array<{ name: string; key?: str
 }
 
 function isHidden([key, value]: [string, unknown]): boolean {
-  const isEmpty = value === null || (Array.isArray(value) && value.length === 0)
+  const isEmpty = Array.isArray(value) && value.length === 0
 
   return hiddenFields.has(key) || (hiddenWhenEmpty.has(key) && isEmpty)
 }

@@ -339,25 +339,25 @@ export class Resolver {
   }
 
   /** A user-supplied `output.banner` overrides the default Kubb notice. */
-  #resolveBanner(meta: InputMeta | undefined, { output, config, file }: ResolveBannerContext): string | null {
+  #resolveBanner(meta: InputMeta | undefined, { output, config, file }: ResolveBannerContext): string | undefined {
     const userBanner = Resolver.#resolveUserText(output?.banner, meta, file)
     if (userBanner !== undefined) return userBanner
 
-    if (config.output.defaultBanner === false) return null
+    if (config.output.defaultBanner === false) return undefined
 
     return Resolver.#buildDefaultBanner({ title: meta?.title, version: meta?.version, config })
   }
 
-  #resolveFooter(meta: InputMeta | undefined, { output, file }: ResolveBannerContext): string | null {
-    return Resolver.#resolveUserText(output?.footer, meta, file) ?? null
+  #resolveFooter(meta: InputMeta | undefined, { output, file }: ResolveBannerContext): string | undefined {
+    return Resolver.#resolveUserText(output?.footer, meta, file)
   }
 }
 
 /** The plugin-specific resolver fields handed to `createResolver`. */
 export type ResolverOptions<T extends PluginType> = Omit<T['resolver'], keyof Resolver> & {
   pluginName: T['name']
-  name?: T['resolver']['name']
-  file?: ResolverFile
+  name?: T['resolver']['name'] | undefined
+  file?: ResolverFile | undefined
 } & ThisType<T['resolver']>
 
 /**

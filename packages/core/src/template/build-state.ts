@@ -1,12 +1,12 @@
-import { defined } from '@internals/utils'
 import type { SchemaNode } from '@kubb/ast'
 import { Diagnostics } from '../diagnostics/diagnostics.ts'
 import type { Group, NormalizedPlugin, Output, PluginName, ProvideName, ResolverFor } from '../plugin/plugin.ts'
+import { pluginNotFoundError } from '../plugin/resolve-plugins.ts'
 import { Resolver } from '../resolver/resolver.ts'
 import type { ResolverInput } from '../resolver/resolver-options.ts'
 import type { Config } from '../config/config.ts'
 
-type Provided = { priority: number; factory: () => Resolver; resolver?: Resolver }
+type Provided = { priority: number; factory: () => Resolver; resolver?: Resolver | undefined }
 
 /**
  * What the plugins of one build share, which the template runtime reads. It is the part of a `Generation` that
@@ -70,7 +70,11 @@ export function readResolver<TName extends PluginName | ProvideName>({
   if (provided) return provided as ResolverFor<TName>
 
   requirePlugin(name)
-  return readOwnResolver({ build, plugin: defined(build.plugins.get(name)) }) as ResolverFor<TName>
+  const plugin = build.plugins.get(name)
+  // For a `requirePlugin` that knows a plugin the build does not hold.
+  if (!plugin) throw pluginNotFoundError({ pluginName: name })
+
+  return readOwnResolver({ build, plugin }) as ResolverFor<TName>
 }
 
 /**

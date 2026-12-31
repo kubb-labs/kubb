@@ -23,7 +23,7 @@ export type KubbEventPayloads = {
   /**
    * `total` counts what the step works through, such as the plugins to run or the files to write.
    */
-  'kubb:step:start': { step: KubbStep; total?: number }
+  'kubb:step:start': { step: KubbStep; total?: number | undefined }
   /**
    * How far a running step is. `items` names what it just finished, such as the files it wrote. `nodes` counts the
    * schemas and operations that every plugin visited, which the plugins step reports in place of `completed` and
@@ -32,20 +32,20 @@ export type KubbEventPayloads = {
   'kubb:step:progress': {
     step: KubbStep
     completed?: number | undefined
-    total?: number
-    items?: Array<string>
-    nodes?: { completed: number; total: number }
+    total?: number | undefined
+    items?: Array<string> | undefined
+    nodes?: { completed: number; total: number } | undefined
   }
   /**
    * A step ended. The parse step carries what it read, and the files step how many files it wrote and left unchanged.
    */
   'kubb:step:done': {
     step: KubbStep
-    adapter?: { name: string }
+    adapter?: { name: string } | undefined
     /**
      * How many schemas and operations the spec holds. An older runner leaves it out.
      */
-    nodeCounts?: { schemas: number; operations: number }
+    nodeCounts?: { schemas: number; operations: number } | undefined
     /**
      * The spec's `info.title`.
      */
@@ -54,17 +54,24 @@ export type KubbEventPayloads = {
      * The config's input as the terminal shows it: a path relative to the root, or a URL. Left out for inline data.
      */
     input?: string | undefined
-    total?: number
+    total?: number | undefined
     /**
      * How many files already held the same content. An older runner leaves it out.
      */
-    unchanged?: number
+    unchanged?: number | undefined
   }
   /**
    * One plugin or one command started, in `step`. An older runner leaves the `step` of a command out. `name` is the
    * plugin, or the label of a named `output.postGenerate` command. Paths in `args` are relative to the project root.
    */
-  'kubb:action:start': { id: string; kind: KubbActionKind; step?: KubbStep | undefined; name?: string | undefined; command?: string; args?: Array<string> }
+  'kubb:action:start': {
+    id: string
+    kind: KubbActionKind
+    step?: KubbStep | undefined
+    name?: string | undefined
+    command?: string | undefined
+    args?: Array<string> | undefined
+  }
   'kubb:action:output': { id: string; line: string }
   /**
    * `duration` is the plugin's own time or the command's time, in milliseconds. `exitCode` is set for a command that

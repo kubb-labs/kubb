@@ -3,7 +3,12 @@ import { read } from '@internals/utils'
 import { describe, expect, it } from 'vitest'
 import { editConfig } from './edit.ts'
 import { readConfig, readImports } from './read.ts'
-import { type ConfigEdit, ConfigEditOperation, type ConfigFileView, extensionKinds, type PluginView } from './config-edit.ts'
+import { type ConfigEdit, type ConfigEditOutcome, ConfigEditOperation, type ConfigFileView, extensionKinds, type PluginView } from './config-edit.ts'
+
+/** Why an edit was refused, or `undefined` for one that was applied. */
+function reasonOf(outcome: ConfigEditOutcome | undefined): string | undefined {
+  return outcome && !outcome.applied ? outcome.reason : undefined
+}
 
 const advanced = await read(join(import.meta.dirname, 'advanced.config.txt'))
 
@@ -120,7 +125,6 @@ describe('readConfig', () => {
       managed: true,
       configs: [
         {
-          name: undefined,
           plugins: [
             { importName: 'pluginTs', packageName: '@kubb/plugin-ts', options: { arrayType: { literal: true, value: 'generic' } } },
             { importName: 'pluginZod', packageName: '@kubb/plugin-zod', options: {} },
@@ -222,7 +226,7 @@ describe('editConfig', () => {
         source: base,
         edits: [{ operation: ConfigEditOperation.SET_OPTION, plugin: '@kubb/plugin-ts', path: ['arrayType'], value }],
       })
-      expect({ changed: result.changed, applied: result.outcomes[0]?.applied, reason: result.outcomes[0]?.reason }).toStrictEqual({
+      expect({ changed: result.changed, applied: result.outcomes[0]?.applied, reason: reasonOf(result.outcomes[0]) }).toStrictEqual({
         changed: false,
         applied: false,
         reason: 'the value is not a literal that can be written to a config file',
@@ -269,10 +273,7 @@ describe('editConfig', () => {
           { operation: ConfigEditOperation.SET_OPTION, plugin: '@kubb/adapter-oas', path: ['validate'], value: true },
         ],
       })
-      expect(outcomes.map((outcome) => outcome.reason)).toStrictEqual([
-        `@kubb/adapter-other is not the config's adapter`,
-        '@kubb/adapter-oas is not in the plugins array',
-      ])
+      expect(outcomes.map(reasonOf)).toStrictEqual([`@kubb/adapter-other is not the config's adapter`, '@kubb/adapter-oas is not in the plugins array'])
     })
   })
 
@@ -341,7 +342,7 @@ describe('editConfig', () => {
     it('refuses a name another package took', () => {
       const { outcomes } = editConfig({ source: `import { adapterOas } from './adapter'\n${bare}`, edits: [setIntegerType] })
 
-      expect(outcomes[0]!.reason).toBe(`adapterOas is already imported from ./adapter`)
+      expect(reasonOf(outcomes[0])).toBe(`adapterOas is already imported from ./adapter`)
     })
 
     it.each([
@@ -351,7 +352,7 @@ describe('editConfig', () => {
     ])('refuses %s of the name', (_name, statement) => {
       const { outcomes } = editConfig({ source: `${statement}\n${bare}`, edits: [setIntegerType] })
 
-      expect(outcomes[0]!.reason).toBe('adapterOas is not imported as the adapterOas factory')
+      expect(reasonOf(outcomes[0])).toBe('adapterOas is not imported as the adapterOas factory')
     })
 
     it.each([
@@ -365,7 +366,7 @@ describe('editConfig', () => {
     ])('refuses a name the file declares: %s', (declaration) => {
       const { outcomes } = editConfig({ source: `${declaration}\n${bare}`, edits: [setIntegerType] })
 
-      expect(outcomes[0]!.reason).toBe('adapterOas is already declared in the config file')
+      expect(reasonOf(outcomes[0])).toBe('adapterOas is already declared in the config file')
     })
 
     it.each(['function scope() { var adapterOas = 1 }', 'if (true) { let adapterOas = 1 }'])(
@@ -397,7 +398,7 @@ describe('editConfig', () => {
       ])
       const { outcomes, source } = editConfig({ source: bare, edits: [setIntegerType], extensions })
 
-      expect(outcomes[0]!.reason).toBe('kubb.config.ts cannot import @kubb/adapter-oas: install it in the project at the version of kubb first')
+      expect(reasonOf(outcomes[0])).toBe('kubb.config.ts cannot import @kubb/adapter-oas: install it in the project at the version of kubb first')
       expect(source).toBe(bare)
     })
 
@@ -407,7 +408,7 @@ describe('editConfig', () => {
 
       for (const source of [spread, computed]) {
         const { outcomes } = editConfig({ source, edits: [setIntegerType] })
-        expect(outcomes[0]!.reason).toBe('a spread or computed key in the config could set the adapter')
+        expect(reasonOf(outcomes[0])).toBe('a spread or computed key in the config could set the adapter')
       }
     })
 
@@ -461,13 +462,13 @@ describe('editConfig', () => {
       const source = bare.replace(`  plugins: [],`, `  adapter: myOas,\n  plugins: [],`)
       const { outcomes } = editConfig({ source, edits: [setIntegerType] })
 
-      expect(outcomes[0]!.reason).toBe('kubb.config.ts sets adapter with code, so Kubb Studio does not change it')
+      expect(reasonOf(outcomes[0])).toBe('kubb.config.ts sets adapter with code, so Kubb Studio does not change it')
     })
 
     it('refuses another adapter, which would replace the default', () => {
       const { outcomes } = editConfig({ source: bare, edits: [{ ...setIntegerType, plugin: '@kubb/adapter-other' }] })
 
-      expect(outcomes[0]!.reason).toBe(`@kubb/adapter-other is not the config's adapter`)
+      expect(reasonOf(outcomes[0])).toBe(`@kubb/adapter-other is not the config's adapter`)
     })
   })
 
@@ -618,7 +619,7 @@ describe('editConfig', () => {
     it('reads the output members Studio may set and writes inside the output object', () => {
       expect(readConfig(source)).toStrictEqual({
         managed: true,
-        configs: [{ name: undefined, plugins: [], output: { format: { literal: true, value: 'auto' } } }],
+        configs: [{ plugins: [], output: { format: { literal: true, value: 'auto' } } }],
       })
 
       const result = editConfig({
@@ -710,7 +711,7 @@ describe('editConfig', () => {
       const shared = `export default defineConfig({ output, plugins: [] })\n`
       const result = editConfig({ source: shared, edits: [{ operation: ConfigEditOperation.SET_OUTPUT, path: ['lint'], value: 'auto' }] })
 
-      expect(readConfig(shared)).toStrictEqual({ managed: true, configs: [{ name: undefined, plugins: [] }] })
+      expect(readConfig(shared)).toStrictEqual({ managed: true, configs: [{ plugins: [] }] })
       expect(result.outcomes).toMatchObject([{ applied: false, reason: 'output is not an object literal' }])
     })
   })
@@ -850,10 +851,7 @@ describe('editConfig', () => {
 
     it.each(malformed)('refuses %s on its own and still applies the rest of the batch', (_label, edit, expected) => {
       const result = editConfig({ source, edits: [edit as ConfigEdit, good] })
-      expect(result.outcomes.map(({ applied, reason }) => ({ applied, reason }))).toStrictEqual([
-        { applied: false, reason: expected },
-        { applied: true, reason: undefined },
-      ])
+      expect(result.outcomes.map(({ edit: _edit, ...outcome }) => outcome)).toStrictEqual([{ applied: false, reason: expected }, { applied: true }])
       expect(result.source).toContain(`pluginTs({ arrayType: 'array' })`)
     })
 
@@ -1079,7 +1077,7 @@ describe('editConfig', () => {
         source: disabled,
         edits: [{ operation: ConfigEditOperation.SET_OPTION, config: 'a', plugin: '@kubb/plugin-zod', path: ['inferred'], value: false }],
       })
-      expect(result.outcomes[0]?.reason).toBe('@kubb/plugin-zod is disabled, enable it first')
+      expect(reasonOf(result.outcomes[0])).toBe('@kubb/plugin-zod is disabled, enable it first')
     })
   })
 

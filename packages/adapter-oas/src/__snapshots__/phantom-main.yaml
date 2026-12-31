@@ -1,6 +1,5 @@
-tree: 1b18b83b61593445a12845e795afd376a7d304014b006ff8197e0e307e2fddb8
+tree: ca189ab41f6237c7901e822de88f2e3fa572a8b9e4ec18494a435e6f02ceba3a
 meta:
-  baseURL: null
   description: |
     Reproduces phantom type imports (issue #2696) — when path operations reference external schema files directly AND components.schemas also reference the same external files, pluginTs generates phantom imports like `import type { Me } from "./Me.ts"` instead of the correct `import type { User } from "./User.ts"`.
   servers:

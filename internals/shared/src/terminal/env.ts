@@ -18,7 +18,8 @@ import { getAgentProfile } from 'gunshi/agent'
  * ```
  */
 export function canUseTTY(): boolean {
-  return process.stdout.isTTY && (process.stdout.columns ?? 0) > 0 && !isCIEnvironment()
+  // `isTTY` is not set at all on a stream that is no terminal, whatever its type says.
+  return (process.stdout.isTTY ?? false) && (process.stdout.columns ?? 0) > 0 && !isCIEnvironment()
 }
 
 /**

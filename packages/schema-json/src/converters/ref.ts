@@ -26,7 +26,7 @@ export function convertNarrowedRef({ schema, name, parse, refs, isLegacy }: Conv
  */
 export function convertRef({ schema, name, nullable, defaultValue, definitions, parse, refs, renames }: ConvertContext): ast.SchemaNode {
   const refPath = schema.$ref
-  const resolvedSchema = refPath ? refs.resolveNode(refPath, parse) : null
+  const resolvedSchema = refPath ? refs.resolveNode(refPath, parse) : undefined
   const ctx = { schema, name, nullable, defaultValue }
 
   // A `$ref` to a schema the spec never defines (a malformed spec) would otherwise emit an
@@ -34,12 +34,12 @@ export function convertRef({ schema, name, nullable, defaultValue, definitions, 
   // `unknown` so the rest of the schema still resolves. Only do this for a spec with named schemas: a
   // fragment without them, such as a minimal `parse` call, expects the target outside the fragment.
   // A circular ref still resolves, so only a `$ref` to a component the spec never declares is missing.
-  if (refPath && definitions && refs.resolve(refPath, { report: false }) === null) {
+  if (refPath && definitions && refs.resolve(refPath, { report: false }) == null) {
     return createNode(ctx, { type: ast.schema.types.unknown })
   }
 
   // A target that is not a named schema is never emitted as its own file, so inline it. A circular
-  // ref leaves `resolvedSchema` null and still becomes a ref node.
+  // ref leaves `resolvedSchema` undefined and still becomes a ref node.
   if (refPath && !refPath.startsWith(refs.schemaPrefix) && resolvedSchema) {
     return ast.factory.createSchema({
       ...resolvedSchema,
@@ -48,7 +48,7 @@ export function convertRef({ schema, name, nullable, defaultValue, definitions, 
       deprecated: schema.deprecated ?? resolvedSchema.deprecated,
       readOnly: schema.readOnly ?? resolvedSchema.readOnly,
       writeOnly: schema.writeOnly ?? resolvedSchema.writeOnly,
-      default: defaultValue ?? resolvedSchema.default,
+      default: schema.default === undefined ? resolvedSchema.default : defaultValue,
       name: name ?? resolvedSchema.name,
       nullable: nullable ?? resolvedSchema.nullable,
       extensions: pickExtensions({ ...resolvedSchema.extensions, ...schema }),

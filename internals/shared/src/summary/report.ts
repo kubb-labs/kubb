@@ -1,6 +1,6 @@
 import { isAbsolute, relative, resolve } from 'node:path'
 import { Diagnostics } from '@kubb/core'
-import type { ChangedFile, GenerationResult } from '../generation/generation-result.ts'
+import type { ChangedFile, GenerationResult, Versions } from '../generation/generation-result.ts'
 
 /**
  * One plugin's elapsed time, derived from a `performance` diagnostic.
@@ -45,7 +45,7 @@ export type Report = {
   /**
    * The Kubb version and the installed version of each extension package. Left out when the host did not read them.
    */
-  versions?: GenerationResult['versions']
+  versions?: Versions
   /**
    * Wall-clock time spent generating this config, in milliseconds.
    */
@@ -89,7 +89,7 @@ export function buildReport(result: GenerationResult): Report {
     counts,
     filesCreated,
     filesUnchanged,
-    ...(result.changedFiles ? { files: toReportFiles({ files: result.changedFiles, root: resolve(config.root ?? '.') }) } : {}),
+    ...(result.changedFiles ? { files: toReportFiles({ files: result.changedFiles, root: resolve(config.root) }) } : {}),
     ...(result.versions ? { versions: result.versions } : {}),
     durationMs: duration,
     output: resolve(config.root, config.output.path),

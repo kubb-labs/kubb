@@ -89,7 +89,7 @@ export function createFile<TMeta extends object = object>(input: UserFileNode<TM
       const { names } = imp
       const kept = names.filter((item) => !localNames.has(item.alias ?? item.name))
       if (!kept.length) return []
-      return [kept.length === names.length ? imp : createImport({ path: imp.path, ...(imp.root != null ? { root: imp.root } : {}), names: kept })]
+      return [kept.length === names.length ? imp : createImport({ path: imp.path, ...(imp.root !== undefined ? { root: imp.root } : {}), names: kept })]
     })
   })()
 

@@ -38,7 +38,7 @@ export type Parts<TFactory extends PluginType> = {
   /**
    * The resolved options templates read as `ctx.options`, merged onto the user's options.
    */
-  options?: TFactory['resolvedOptions']
+  options?: TFactory['resolvedOptions'] | undefined
   /**
    * The plugin's resolver, such as `Resolver.merge(resolverZod, options.resolver)`, or a patch over the default resolver.
    */
@@ -80,11 +80,11 @@ export type Parts<TFactory extends PluginType> = {
 }
 
 /**
- * The context `finalize` gets: the {@link TemplateContext}, where `adapter` is `null` in a config without an adapter.
+ * The context `finalize` gets: the {@link TemplateContext}, where `adapter` is `undefined` in a config without an adapter.
  */
 export type FinalizeContext<TFactory extends PluginType = PluginType> = Omit<TemplateContext<TFactory>, 'adapter'> & {
-  /** The configured adapter, or `null` in a config without one. */
-  adapter: Adapter | null
+  /** The configured adapter, or `undefined` in a config without one. */
+  adapter: Adapter | undefined
 }
 
 type PartName = keyof Parts<PluginType>

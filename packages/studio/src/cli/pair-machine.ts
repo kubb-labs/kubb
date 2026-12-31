@@ -23,7 +23,7 @@ export type LoginOptions = {
    * same Studio, its saved project permissions carry forward instead of being asked again.
    * Left out for an explicitly requested `kubb studio pair`, which always starts clean.
    */
-  previousCredentials?: Credentials | null
+  previousCredentials?: Credentials | undefined
 }
 
 /**

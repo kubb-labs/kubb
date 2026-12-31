@@ -22,7 +22,7 @@ export function createMockedAdapter<TOptions extends AdapterType = AdapterType>(
     name,
     meta: { name },
     options: options.resolvedOptions ?? {},
-    parse: options.parse ?? (async () => ({ node: ast.factory.createInput(), document: null })),
+    parse: options.parse ?? (async () => ({ node: ast.factory.createInput() })),
     validate: async () => {},
   }
 }
@@ -36,12 +36,13 @@ export function createMockedAdapter<TOptions extends AdapterType = AdapterType>(
 export function createMockedPlugin<TOptions extends PluginType = PluginType>(params: {
   name: TOptions['name']
   options: TOptions['resolvedOptions']
-  dependencies?: Array<string>
+  dependencies?: Array<string> | undefined
 }): NormalizedPlugin<TOptions> {
   return {
     name: params.name,
     meta: { name: params.name },
-    options: params.options,
+    // A test passes the options its plugin reads, which need not hold `output`, `exclude` and `override`.
+    options: params.options as NormalizedPlugin<TOptions>['options'],
     dependencies: params.dependencies,
-  } as unknown as NormalizedPlugin<TOptions>
+  }
 }

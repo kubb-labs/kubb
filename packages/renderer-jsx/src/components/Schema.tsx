@@ -20,7 +20,7 @@ export function Schema<TOutput>({ node, printer, children }: SchemaProps<TOutput
   const output = printer.print(node)
   const imports = printer.drainImports()
 
-  if (!output) return null
+  if (output == null) return null
 
   return (
     <>

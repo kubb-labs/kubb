@@ -22,12 +22,12 @@ function findDuplicates(values: Array<string>): Array<string> {
   return [...duplicates]
 }
 
-function describeNonData(value: unknown): string | null {
+function describeNonData(value: unknown): string | undefined {
   if (nonDataTypes.has(typeof value)) return `a ${typeof value}`
-  if (!isRecord(value) || value instanceof Date) return null
+  if (!isRecord(value) || value instanceof Date) return undefined
   const prototype = Object.getPrototypeOf(value)
   // An object from another realm has its own `Object.prototype`, so comparing with ours fails.
-  if (prototype === null || Object.getPrototypeOf(prototype) === null) return null
+  if (prototype === null || Object.getPrototypeOf(prototype) === null) return undefined
 
   return `a \`${value.constructor?.name || 'class'}\` instance`
 }
@@ -113,15 +113,15 @@ class TreeChecker {
     return problems
   }
 
-  #describeProblem({ value, isData }: Entry): string | null {
+  #describeProblem({ value, isData }: Entry): string | undefined {
     if (this.#ancestors.has(value)) return 'points back at a node that holds it'
     const nonData = describeNonData(value)
     if (nonData) return `holds ${nonData}, which is not plain data`
-    if (isData || !isRef(value)) return null
+    if (isData || !isRef(value)) return undefined
     const target = ast.ref.getName(value)
-    if (target === null) return 'is a ref without a target'
+    if (target === undefined) return 'is a ref without a target'
 
-    return this.#schemaNames.has(target) ? null : `references \`${target}\`, which is not in \`schemas\``
+    return this.#schemaNames.has(target) ? undefined : `references \`${target}\`, which is not in \`schemas\``
   }
 }
 

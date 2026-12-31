@@ -7,7 +7,8 @@ import { emptyDir, existsSync, readIfExists, writeRaw } from '@internals/utils'
  * Where Studio keeps recent generations: files under plain keys inside one folder.
  */
 export type CacheStorage = {
-  readItem(key: string): Promise<string | null>
+  /** The stored value, or `undefined` when the key holds none. */
+  readItem(key: string): Promise<string | undefined>
   writeItem(key: string, value: string): Promise<void>
   /**
    * Deletes the folder `base` and everything in it.

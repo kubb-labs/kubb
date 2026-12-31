@@ -13,15 +13,15 @@ export type StepKey = 'parse' | 'plugins' | 'files' | 'format' | 'lint' | 'comma
 export type StepLine = {
   level: 'info' | 'success' | 'warn' | 'error' | 'output'
   text: string
-  detail?: string | undefined
+  detail?: string
   /**
    * Milliseconds the line's work took, such as one plugin or one command.
    */
-  duration?: number | undefined
+  duration?: number
   /**
    * The terminal shows the line only with `--verbose`.
    */
-  verbose?: boolean | undefined
+  verbose?: boolean
   /**
    * Set on a warning, an error, or a coded problem, which the terminal prints itself with a code frame.
    */
@@ -37,8 +37,8 @@ export type Step = {
   key: StepKey
   status: 'running' | 'done' | 'warning' | 'failed'
   label: string
-  detail?: string | undefined
-  duration?: number | undefined
+  detail?: string
+  duration?: number
   lines: Array<StepLine>
 }
 
@@ -146,22 +146,22 @@ function diagnosticRows({ position, help, docsUrl }: DiagnosticPayload): StepLin
 class Timeline {
   readonly #steps = new Map<StepKey, StepState>()
   readonly #commandLines = new Map<string, { line: StepLine; step?: StepState | undefined }>()
-  #openKey: StepKey | null = null
+  #openKey: StepKey | undefined
   #pluginCount = 0
   #startedPlugins = 0
   #runEnded = false
-  #summary: RunDonePayload | null = null
+  #summary: RunDonePayload | undefined
   // One handler per event the timeline reads. An event without one changes nothing.
   readonly #handlers: { [TType in KubbEventType]?: (event: TimelineEventOf<TType>) => void } = {
     'kubb:run:start': ({ data, timestamp }) => {
       this.#steps.clear()
       this.#commandLines.clear()
-      this.#openKey = null
+      this.#openKey = undefined
       // Only a Kubb 5 runner sends it here. Kubb 6 starts the plugins step with a total.
       this.#pluginCount = 'plugins' in data && typeof data.plugins === 'number' ? data.plugins : 0
       this.#startedPlugins = 0
       this.#runEnded = false
-      this.#summary = null
+      this.#summary = undefined
       this.#ensureStep({ key: 'parse', timestamp })
     },
     'kubb:step:start': ({ data, timestamp }) => {
@@ -184,7 +184,7 @@ class Timeline {
 
       this.#readStepDone({ state, ctx: data, timestamp })
       state.end ??= timestamp
-      if (this.#openKey === step) this.#openKey = null
+      if (this.#openKey === step) this.#openKey = undefined
     },
     'kubb:action:start': ({ data, timestamp }) => {
       const { id, kind, step: stepKey = 'plugins', command = '', name, args } = data
@@ -220,7 +220,7 @@ class Timeline {
       line.level = data.status === 'success' ? 'success' : 'error'
       if (data.status === 'success') return
 
-      line.verbose = undefined
+      delete line.verbose
       line.detail = data.exitCode === undefined ? data.error.message : `exit code ${data.exitCode}`
       step?.failedNames.push(line.text)
     },
@@ -229,7 +229,7 @@ class Timeline {
       // The finished command already says it.
       if (level === 'success') return
 
-      this.#addLine({ line: { level, text: message, detail: info, timestamp, ...(level !== 'info' && { isProblem: true }) } })
+      this.#addLine({ line: { level, text: message, timestamp, ...(info !== undefined && { detail: info }), ...(level !== 'info' && { isProblem: true }) } })
     },
     'kubb:diagnostic': ({ data, timestamp }) => {
       const { code, message, severity, plugin } = data
@@ -251,9 +251,9 @@ class Timeline {
   }
 
   /**
-   * The step that takes a line about no step in particular, or `null` between steps.
+   * The step that takes a line about no step in particular, or `undefined` between steps.
    */
-  get openStepKey(): StepKey | null {
+  get openStepKey(): StepKey | undefined {
     return this.#openKey
   }
 
@@ -310,7 +310,7 @@ class Timeline {
     if (plugins.completed < plugins.total) return
 
     plugins.end = timestamp
-    if (this.#openKey === step) this.#openKey = null
+    if (this.#openKey === step) this.#openKey = undefined
   }
 
   // A format or lint heading names the tool, so its command line is extra detail there.
@@ -355,7 +355,7 @@ class Timeline {
     const toLabel = (Object.hasOwn(STEP_LABELS, key) ? (STEP_LABELS as StepLabels)[key] : undefined) ?? unknownStepLabel
     const { label, detail = state.detail } = toLabel(state, status)
 
-    return { key, status, label, detail, duration: end === undefined ? undefined : end - start, lines }
+    return { key, status, label, ...(detail !== undefined && { detail }), ...(end !== undefined && { duration: end - start }), lines }
   }
 
   #toResultStep({ key, lines, problem }: StepState): Step {
@@ -363,7 +363,8 @@ class Timeline {
     if (!summary) return { key, status: 'running', label: 'Finishing', lines }
 
     const { duration, fileCount, warnings } = summary
-    const step = { key, duration, lines, detail: problemCounts(summary) }
+    const detail = problemCounts(summary)
+    const step = { key, duration, lines, ...(detail !== undefined && { detail }) }
     if (summary.status === 'failed') return { ...step, status: 'failed', label: 'Generation failed' }
 
     return { ...step, status: warnings || problem === 'warn' ? 'warning' : 'done', label: `Generated ${pluralize(fileCount, 'file')}` }

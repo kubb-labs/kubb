@@ -132,6 +132,13 @@ describe('mergeOptions', () => {
     expect(mergeOptions({ emptySchemaType: 'any', unknownType: 'void' }, { emptySchemaType: null })).toStrictEqual({ unknownType: 'void' })
   })
 
+  it("keeps the disk value when studio sends undefined, which Cap'n Web carries as a present key", () => {
+    expect(mergeOptions({ emptySchemaType: 'any', group: { type: 'tag' } }, { emptySchemaType: undefined, group: { type: undefined } })).toStrictEqual({
+      emptySchemaType: 'any',
+      group: { type: 'tag' },
+    })
+  })
+
   it('ignores keys that would reach the prototype', () => {
     const studio = JSON.parse('{ "__proto__": { "polluted": true }, "output": { "constructor": { "x": 1 }, "path": "models" } }') as Record<string, unknown>
     const merged = mergeOptions({ output: { path: 'types' } }, studio)

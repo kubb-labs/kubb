@@ -26,8 +26,7 @@ export namespace JSX {
       children?: string | undefined
     }
     ['kubb-file']: Omit<ast.UserFileNode, 'sources' | 'imports' | 'exports' | 'meta' | 'pointer'> & {
-      meta?: ast.FileNode['meta'] | null | undefined
-      id?: string | null | undefined
+      meta?: ast.FileNode['meta'] | undefined
       children?: KubbReactNode
     }
     ['kubb-origin']: Pick<ast.SourceNode, 'pointer'> & {

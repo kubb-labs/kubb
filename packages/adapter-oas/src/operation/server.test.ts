@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { resolveServerUrl, toInputServers } from './server.ts'
+import type { Document } from '../document/document.ts'
+import { resolveBaseUrl, resolveServerUrl, toInputServers } from './server.ts'
 
 describe('resolveServerUrl', () => {
   it('replaces variables from the override, falling back to the variable default', () => {
@@ -24,6 +25,22 @@ describe('resolveServerUrl', () => {
         { env: 'staging' },
       ),
     ).toThrow("Invalid server variable value 'staging' for 'env'")
+  })
+
+  it('leaves the placeholder of a variable that is null', () => {
+    const variables = { env: null } as unknown as Record<string, { default: string }>
+
+    expect(resolveServerUrl({ url: 'https://{env}.api.example.com', variables })).toBe('https://{env}.api.example.com')
+  })
+})
+
+describe('resolveBaseUrl', () => {
+  const document = { openapi: '3.1.0', info: { title: 'Test', version: '1.0.0' }, servers: [{ url: 'https://api.example.com' }] } as Document
+
+  it('gives undefined when no server index is set or the index has no server', () => {
+    expect(resolveBaseUrl({ document })).toBeUndefined()
+    expect(resolveBaseUrl({ document, server: { index: 3 } })).toBeUndefined()
+    expect(resolveBaseUrl({ document, server: { index: 0 } })).toBe('https://api.example.com')
   })
 })
 
