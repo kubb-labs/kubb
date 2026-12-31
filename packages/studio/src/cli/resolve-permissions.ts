@@ -3,7 +3,7 @@ import { KUBB_CONFIG_FILENAME } from '@internals/shared'
 import { canUseTTY } from '@internals/shared/cli'
 import { isCIEnvironment, keysOf } from '@internals/utils'
 import { RunnerPermission } from '../protocol.ts'
-import { type Credentials, getProjectRoot, updateCredentials } from './credentials.ts'
+import { type Credentials, CredentialStore, getProjectRoot } from './credentials.ts'
 import type { StudioOptions } from './run-studio.ts'
 
 /**
@@ -83,7 +83,7 @@ export async function resolvePermissions(
 
   const answers = Object.fromEntries(pending.map(({ key }) => [key, selected.includes(key)]))
   // Merged into the stored record, so a token refreshed by a running connection is kept.
-  await updateCredentials((stored) => {
+  await new CredentialStore().update((stored) => {
     const current = stored ?? credentials
     return { ...current, projects: { ...current.projects, [project]: { ...current.projects?.[project], ...answers } } }
   })

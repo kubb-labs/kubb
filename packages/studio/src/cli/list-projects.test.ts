@@ -42,7 +42,8 @@ describe('listStudioProjects', () => {
   it('lists every paired project with its worker, and skips folders without a credential', async () => {
     const current = getProjectRoot()
     const older = path.join(tmpdir(), 'older-project')
-    await saveCredential(current, { studioUrl: 'https://studio.kubb.dev', token: 't1', runnerId: 'runner-1', runnerSlug: 'a', project: current })
+    // No token in the file: the keychain holds it.
+    await saveCredential(current, { studioUrl: 'https://studio.kubb.dev', runnerId: 'runner-1', runnerSlug: 'a', project: current })
     // Saved before Kubb stored `project`: the permissions key names the folder.
     await saveCredential(older, { studioUrl: 'http://localhost:3000', token: 't2', runnerId: 'runner-2', runnerSlug: 'b', projects: { [older]: {} } })
     await saveCredential(path.join(tmpdir(), 'unpaired'), { token: '' })

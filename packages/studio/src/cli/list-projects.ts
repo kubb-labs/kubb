@@ -31,8 +31,8 @@ export function formatUptime(ms: number): string {
 const tilde = (file: string) => (isPathInside(file, homedir()) ? `~${file.slice(homedir().length)}` : file)
 
 /**
- * Every project on this machine that is paired with Kubb Studio, with its runner and background
- * worker. Reads the credential files in `KUBB_HOME/projects`.
+ * Every project on this machine with a stored Kubb Studio pairing, with its runner and background
+ * worker. Reads the credential files in `KUBB_HOME/projects` without the keychain.
  */
 export async function listStudioProjects(): Promise<Array<StudioProjectRow>> {
   const root = resolveKubbDir('projects')
@@ -44,7 +44,8 @@ export async function listStudioProjects(): Promise<Array<StudioProjectRow>> {
       .map(async ({ name }): Promise<StudioProjectRow | null> => {
         const home = path.join(root, name)
         const stored = await readCredentialFile(home)
-        if (typeof stored?.token !== 'string' || !stored.token || typeof stored.runnerId !== 'string' || typeof stored.studioUrl !== 'string') return null
+        // No check on the token: it is in the keychain where there is one.
+        if (typeof stored?.runnerId !== 'string' || typeof stored.studioUrl !== 'string') return null
 
         // An older credential has no `project`, but its saved permissions are keyed by the project folder.
         const project = stored.project ?? Object.keys(stored.projects ?? {}).find((folder) => hash('sha256', folder) === name)
