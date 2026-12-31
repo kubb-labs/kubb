@@ -494,6 +494,13 @@ describe('Kubb#generate', () => {
     expect(events.at(-1)).toMatchObject({ type: 'kubb:run:done', data: { status: 'failed', errors: 1 } })
   })
 
+  it('returns a failed result for a shared option without a path', async () => {
+    const result = await createKubb(makeConfig({ shared: {} as Config['shared'] })).generate({ throwOnError: false })
+
+    expect(result.success).toBe(false)
+    expect(result.diagnostics.some(({ severity }) => severity === 'error')).toBe(true)
+  })
+
   it('throws one AggregateError with a Diagnostics.Error per error diagnostic, after it sent kubb:run:done', async () => {
     const run = createRun()
 
