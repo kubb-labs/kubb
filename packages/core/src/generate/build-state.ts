@@ -8,7 +8,7 @@ import type { Config } from '../config/config.ts'
 type Provided = { priority: number; factory: () => Resolver; resolver?: Resolver }
 
 /**
- * What the plugins of one build share, which the template runtime reads. It is the part of the `BuildContext` that
+ * What the plugins of one build share, which the template runtime reads. It is the part of a `Generation` that
  * `ctx.from`, `ctx.file` and the resolvers work on. Each plugin's own state, such as its resolver and its templates,
  * sits on its `NormalizedPlugin`.
  */
@@ -25,10 +25,6 @@ export type BuildState = {
   schemasByName?: ReadonlyMap<string, SchemaNode>
   /** Lowercase schema file paths per file extension, resolver, output and group. */
   schemaPaths: Map<string, WeakMap<Resolver, WeakMap<Output, Map<Group | undefined, Set<string>>>>>
-}
-
-export function createBuildState({ config, plugins, shared }: Pick<BuildState, 'config' | 'plugins'> & Partial<Pick<BuildState, 'shared'>>): BuildState {
-  return { config, plugins, shared, provided: new Map(), generatedPaths: new Set(), schemaPaths: new Map() }
 }
 
 /**

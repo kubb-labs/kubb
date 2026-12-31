@@ -2,7 +2,7 @@ import { ast } from '@kubb/ast'
 import type { Adapter, AdapterType } from './plugin/adapter.ts'
 import type { NormalizedPlugin, PluginType } from './plugin/plugin.ts'
 
-export { type BuildContext, createBuildContext, resolve, runPasses } from './generate/build.ts'
+export { Generation } from './generate/build.ts'
 export { readResolver } from './generate/build-state.ts'
 
 /**

@@ -2,7 +2,7 @@ import { ast, type OperationNode, type SchemaNode } from '@kubb/ast'
 import { createMockedAdapter } from '@kubb/core/mocks'
 import { afterEach, beforeEach, describe, expect, it, test, vi } from 'vitest'
 import { type Diagnostic, Diagnostics } from '../diagnostics/diagnostics.ts'
-import { type BuildContext, createBuildContext, createTemplateContext, resolve, runPasses, setupPlugins } from './build.ts'
+import { Generation, createTemplateContext } from './build.ts'
 import type { Config } from '../config/config.ts'
 import type { Plugin, Template, TemplateContext } from '../plugin/plugin.ts'
 import type { PluginParts } from '../plugin/plugin-setup.ts'
@@ -23,8 +23,8 @@ function makeConfig(overrides: Partial<Config> = {}): Config {
   }
 }
 
-function makeBuildContext(config: Config, run?: Run): BuildContext {
-  return createBuildContext(config, { run })
+function makeGeneration(config: Config, run?: Run): Generation {
+  return new Generation(config, { run })
 }
 
 /**
@@ -32,9 +32,9 @@ function makeBuildContext(config: Config, run?: Run): BuildContext {
  */
 async function runPlugins(plugins: Array<Plugin>) {
   const run = createRun()
-  const buildContext = makeBuildContext(makeConfig({ adapter: inputAdapter(), plugins }), run)
-  resolve(buildContext)
-  const result = await runPasses(buildContext)
+  const generation = makeGeneration(makeConfig({ adapter: inputAdapter(), plugins }), run)
+  generation.resolve()
+  const result = await generation.runPasses()
   run.close()
 
   return { ...result, events: await Array.fromAsync(run.events) }
@@ -50,19 +50,19 @@ describe('resolve', () => {
     const docs = { meta: { name: 'docs' } }
     const types = { meta: { name: 'types' } }
 
-    const buildContext = makeBuildContext(makeConfig({ plugins: [client, docs, types] }))
-    resolve(buildContext)
+    const generation = makeGeneration(makeConfig({ plugins: [client, docs, types] }))
+    generation.resolve()
 
-    expect([...buildContext.plugins.keys()]).toStrictEqual(['docs', 'types', 'client'])
+    expect([...generation.plugins.keys()]).toStrictEqual(['docs', 'types', 'client'])
   })
 
   test('setup rejects with a config diagnostic when plugin dependencies form a cycle', async () => {
     const first = { meta: { name: 'first' }, dependencies: ['second'] }
     const second = { meta: { name: 'second' }, dependencies: ['first'] }
 
-    const buildContext = makeBuildContext(makeConfig({ plugins: [first, second] }))
+    const generation = makeGeneration(makeConfig({ plugins: [first, second] }))
 
-    expect(() => resolve(buildContext)).toThrow('Plugin dependencies form a cycle')
+    expect(() => generation.resolve()).toThrow('Plugin dependencies form a cycle')
   })
 
   test.each([
@@ -88,11 +88,11 @@ describe('resolve', () => {
       'Install a version of "listener" that supports Kubb 6. In your own plugin, move the listeners to `finalize`.',
     ],
   ])('setup rejects %s with KUBB_INVALID_PLUGIN_OPTIONS', async (_label, config, message, help) => {
-    const buildContext = makeBuildContext(makeConfig(config as unknown as Partial<Config>))
+    const generation = makeGeneration(makeConfig(config as unknown as Partial<Config>))
 
     const error = (() => {
       try {
-        resolve(buildContext)
+        generation.resolve()
       } catch (caught) {
         return caught
       }
@@ -108,24 +108,24 @@ describe('resolve', () => {
 
   it('skips the `pluginBarrel()` of Kubb 5, which has `hooks` and an older version', () => {
     const pluginBarrel = { meta: { name: 'plugin-barrel', version: '5.45.6' }, hooks: { 'kubb:plugins:end'() {} } }
-    const buildContext = makeBuildContext(makeConfig({ plugins: [pluginBarrel, { meta: { name: 'pluginA' } }] as unknown as Config['plugins'] }))
+    const generation = makeGeneration(makeConfig({ plugins: [pluginBarrel, { meta: { name: 'pluginA' } }] as unknown as Config['plugins'] }))
 
-    resolve(buildContext)
+    generation.resolve()
 
-    expect([...buildContext.plugins.keys()]).toStrictEqual(['pluginA'])
+    expect([...generation.plugins.keys()]).toStrictEqual(['pluginA'])
   })
 })
 
 describe('TemplateContext diagnostics', () => {
-  let buildContext: BuildContext
+  let generation: Generation
 
   beforeEach(async () => {
-    buildContext = makeBuildContext(makeConfig({ plugins: [{ meta: { name: 'pluginA' } }] }))
-    resolve(buildContext)
+    generation = makeGeneration(makeConfig({ plugins: [{ meta: { name: 'pluginA' } }] }))
+    generation.resolve()
   })
 
   function context() {
-    return createTemplateContext(buildContext, buildContext.plugins.get('pluginA')!)
+    return createTemplateContext(generation, generation.plugins.get('pluginA')!)
   }
 
   function collect(fn: (ctx: TemplateContext) => void): Array<Diagnostic> {
@@ -186,7 +186,7 @@ describe('TemplateContext diagnostics', () => {
     const file = ast.factory.createFile({ path: '/gen/pet.ts', baseName: 'pet.ts', sources: [], imports: [], exports: [] })
 
     expect(ctx.getFile('/gen/pet.ts')).toBeUndefined()
-    buildContext.fileManager.add(file)
+    generation.fileManager.add(file)
     expect(ctx.getFile('/gen/pet.ts')).toMatchObject({ path: '/gen/pet.ts', baseName: 'pet.ts' })
   })
 })
@@ -208,9 +208,9 @@ describe('build input', () => {
     const document = { openapi: '3.1.0' }
     const adapter = createMockedAdapter({ parse: async () => ({ node: ast.factory.createInput(), document }) })
     const setup = vi.fn()
-    const buildContext = makeBuildContext(makeConfig({ adapter, plugins: [{ meta: { name: 'reader' }, setup }] }))
-    resolve(buildContext)
-    await runPasses(buildContext)
+    const generation = makeGeneration(makeConfig({ adapter, plugins: [{ meta: { name: 'reader' }, setup }] }))
+    generation.resolve()
+    await generation.runPasses()
 
     expect(setup).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ document }))
   })
@@ -223,10 +223,10 @@ describe('build git input', () => {
     const parse = vi.fn(async () => ({ node: ast.factory.createInput({ operations: [], meta: { title: 'Pets' } }), document: null }))
     const input = 'git+https://example.com/api.git#main:specs/openapi.yaml'
     const git = { publicOnly: true, authorization: 'Basic dGVzdA==' }
-    const buildContext = createBuildContext(makeConfig({ input, adapter: createMockedAdapter({ parse }) }), { git })
+    const generation = new Generation(makeConfig({ input, adapter: createMockedAdapter({ parse }) }), { git })
 
-    resolve(buildContext)
-    await runPasses(buildContext)
+    generation.resolve()
+    await generation.runPasses()
 
     expect(checkoutGitInput).toHaveBeenCalledExactlyOnceWith(input, expect.any(AbortSignal), git)
     expect(parse).toHaveBeenCalledWith({ type: 'path', path: '/checkout/specs/openapi.yaml', root: '/checkout' }, expect.anything())
@@ -269,10 +269,10 @@ describe('build walk', () => {
 
   it('walks schemas before operations, node-outer in plugin order', async () => {
     const log: Array<string> = []
-    const buildContext = makeBuildContext(makeConfig({ adapter: inputAdapter(), plugins: [visitPlugin('visitA', log), visitPlugin('visitB', log)] }))
-    resolve(buildContext)
+    const generation = makeGeneration(makeConfig({ adapter: inputAdapter(), plugins: [visitPlugin('visitA', log), visitPlugin('visitB', log)] }))
+    generation.resolve()
 
-    await runPasses(buildContext)
+    await generation.runPasses()
 
     expect(log).toStrictEqual([
       'visitA:schema:Pet',
@@ -356,10 +356,10 @@ describe('build walk', () => {
         Diagnostics.report({ code: Diagnostics.code.deprecated, severity: 'warning', message: 'other' })
       },
     }
-    const buildContext = makeBuildContext(makeConfig({ plugins: [reporter], diagnostics: { ignore: ['KUBB_UNSUPPORTED_FORMAT'] } }))
-    resolve(buildContext)
+    const generation = makeGeneration(makeConfig({ plugins: [reporter], diagnostics: { ignore: ['KUBB_UNSUPPORTED_FORMAT'] } }))
+    generation.resolve()
 
-    const { diagnostics } = await runPasses(buildContext)
+    const { diagnostics } = await generation.runPasses()
 
     expect(diagnostics.filter(Diagnostics.isProblem).map((diagnostic) => diagnostic.message)).toStrictEqual(['kept', 'other'])
   })
@@ -384,10 +384,10 @@ describe('build finalize', () => {
         },
       }),
     })
-    const buildContext = makeBuildContext(makeConfig({ adapter: inputAdapter(), plugins: [plugin('a'), plugin('b')] }))
-    resolve(buildContext)
+    const generation = makeGeneration(makeConfig({ adapter: inputAdapter(), plugins: [plugin('a'), plugin('b')] }))
+    generation.resolve()
 
-    const { files } = await runPasses(buildContext)
+    const { files } = await generation.runPasses()
 
     expect(seen).toStrictEqual(['a:end', 'b:end', 'a:finalize:a.ts,b.ts', 'b:finalize:a.ts,b.ts,a-index.ts'])
     expect(files.map((item) => item.baseName)).toStrictEqual(['a.ts', 'b.ts', 'a-index.ts', 'b-index.ts'])
@@ -395,12 +395,12 @@ describe('build finalize', () => {
 
   it('runs without an adapter and gets the plugin context', async () => {
     const finalize = vi.fn()
-    const buildContext = makeBuildContext(
+    const generation = makeGeneration(
       makeConfig({ adapter: undefined, plugins: [{ meta: { name: 'a' }, setup: () => ({ finalize }) }, { meta: { name: 'b' } }] }),
     )
-    resolve(buildContext)
+    generation.resolve()
 
-    await runPasses(buildContext)
+    await generation.runPasses()
 
     expect(finalize).toHaveBeenCalledTimes(1)
     const ctx = finalize.mock.calls[0]?.[1] as TemplateContext
@@ -418,10 +418,10 @@ describe('build finalize', () => {
         finalize: () => [{ ...file('index'), sources: [source('second')] }],
       }),
     }
-    const buildContext = makeBuildContext(makeConfig({ plugins: [plugin] }))
-    resolve(buildContext)
+    const generation = makeGeneration(makeConfig({ plugins: [plugin] }))
+    generation.resolve()
 
-    const { files } = await runPasses(buildContext)
+    const { files } = await generation.runPasses()
 
     expect(files).toHaveLength(1)
     expect(files[0]?.sources.map((item) => item.name)).toStrictEqual(['first', 'second'])
@@ -440,10 +440,10 @@ describe('build finalize', () => {
         finalize,
       }),
     }
-    const buildContext = makeBuildContext(makeConfig({ adapter: inputAdapter(), plugins: [plugin] }))
-    resolve(buildContext)
+    const generation = makeGeneration(makeConfig({ adapter: inputAdapter(), plugins: [plugin] }))
+    generation.resolve()
 
-    await runPasses(buildContext)
+    await generation.runPasses()
 
     expect(finalize).not.toHaveBeenCalled()
   })
@@ -458,13 +458,13 @@ describe('build memo', () => {
         expect(ctx.memo('test:names', compute)).toBe('shared')
       },
     })
-    const buildContext = makeBuildContext(makeConfig({ plugins: [makePlugin('first'), makePlugin('second')] }))
-    resolve(buildContext)
-    await setupPlugins(buildContext)
+    const generation = makeGeneration(makeConfig({ plugins: [makePlugin('first'), makePlugin('second')] }))
+    generation.resolve()
+    await generation.setupPlugins()
     expect(compute).toHaveBeenCalledTimes(1)
 
-    buildContext.dispose()
+    generation.dispose()
 
-    expect(buildContext.memo.has('test:names')).toBe(false)
+    expect(generation.memo.has('test:names')).toBe(false)
   })
 })

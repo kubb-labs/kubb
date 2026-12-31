@@ -4,7 +4,7 @@ import { version } from '../../package.json'
 import { checkCompatibility, checkDependencies, defineExtension, resolveMeta } from './extension.ts'
 import type { PluginType } from './plugin.ts'
 import { Diagnostics } from '../diagnostics/diagnostics.ts'
-import { type BuildContext, createBuildContext, resolve, setupPlugins } from '../generate/build.ts'
+import { Generation } from '../generate/build.ts'
 import type { Config } from '../config/config.ts'
 
 function makeConfig(overrides: Partial<Config> = {}): Config {
@@ -19,13 +19,13 @@ function makeConfig(overrides: Partial<Config> = {}): Config {
 }
 
 /**
- * A build context whose plugins are already set up, so what `setup` returned can be observed without a full build.
+ * A generation whose plugins are already set up, so what `setup` returned can be observed without a full build.
  */
-async function setupBuildContext(plugins: Config['plugins']): Promise<BuildContext> {
-  const buildContext = createBuildContext(makeConfig({ plugins }))
-  resolve(buildContext)
-  await setupPlugins(buildContext)
-  return buildContext
+async function setupGeneration(plugins: Config['plugins']): Promise<Generation> {
+  const generation = new Generation(makeConfig({ plugins }))
+  generation.resolve()
+  await generation.setupPlugins()
+  return generation
 }
 
 describe('resolveMeta', () => {
@@ -117,8 +117,8 @@ describe('defineExtension plugin', () => {
       },
     })()
 
-    const buildContext = await setupBuildContext([plugin])
-    const normalized = buildContext.plugins.get('plugin-object')
+    const generation = await setupGeneration([plugin])
+    const normalized = generation.plugins.get('plugin-object')
 
     expect(normalized?.options).toMatchObject({ tag: 'all', output: { path: '.', mode: 'directory' }, exclude: [], override: [] })
     expect(plugin.options).toStrictEqual({})
@@ -135,7 +135,7 @@ describe('defineExtension plugin', () => {
       },
     })()
 
-    await setupBuildContext([base, dependent])
+    await setupGeneration([base, dependent])
 
     expect(seen).toStrictEqual([{ output: { path: 'base', mode: 'directory' }, exclude: [], override: [] }])
   })
@@ -148,7 +148,7 @@ describe('defineExtension plugin', () => {
       setup: () => ({ tag: 'all' }),
     })()
 
-    await expect(setupBuildContext([plugin])).rejects.toMatchObject({
+    await expect(setupGeneration([plugin])).rejects.toMatchObject({
       diagnostic: {
         code: Diagnostics.code.invalidPluginOptions,
         plugin: 'plugin-object',
@@ -165,19 +165,19 @@ describe('defineExtension plugin', () => {
       dependencies: (options) => ({ [options.tag ?? 'plugin-none']: {} }),
     })({ tag: 'plugin-base' })
 
-    const buildContext = await setupBuildContext([dependent, base])
+    const generation = await setupGeneration([dependent, base])
 
-    expect([...buildContext.plugins.keys()]).toStrictEqual(['plugin-base', 'plugin-object'])
-    expect(buildContext.plugins.get('plugin-object')?.dependencies).toStrictEqual({ 'plugin-base': {} })
+    expect([...generation.plugins.keys()]).toStrictEqual(['plugin-base', 'plugin-object'])
+    expect(generation.plugins.get('plugin-object')?.dependencies).toStrictEqual({ 'plugin-base': {} })
   })
 
   it('throws KUBB_MISSING_DEPENDENCY for a missing required dependency and skips an optional one', async () => {
     const required = defineExtension({ kind: 'plugin', meta: { name: 'plugin-dependent' }, dependencies: { 'plugin-missing': {} } })()
     const optional = defineExtension({ kind: 'plugin', meta: { name: 'plugin-dependent' }, dependencies: { 'plugin-missing': { optional: true } } })()
 
-    await expect(setupBuildContext([required])).rejects.toMatchObject({
+    await expect(setupGeneration([required])).rejects.toMatchObject({
       diagnostic: { code: Diagnostics.code.missingDependency, plugin: 'plugin-dependent' },
     })
-    await expect(setupBuildContext([optional])).resolves.toHaveProperty('plugins')
+    await expect(setupGeneration([optional])).resolves.toHaveProperty('plugins')
   })
 })
