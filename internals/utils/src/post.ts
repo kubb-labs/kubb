@@ -40,13 +40,13 @@ export async function post<TData = unknown>(url: string, { headers, body, signal
   })
   const text = await response.text()
 
-  return { ok: response.ok, status: response.status, headers: response.headers, data: parse<TData>(text) }
+  return { ok: response.ok, status: response.status, headers: response.headers, data: parse(text) as TData | undefined }
 }
 
-function parse<TData>(text: string): TData | undefined {
+function parse(text: string): unknown {
   if (!text) return undefined
   try {
-    return JSON.parse(text) as TData
+    return JSON.parse(text) as unknown
   } catch (_error) {
     return undefined
   }

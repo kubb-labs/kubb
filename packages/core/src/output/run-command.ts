@@ -69,16 +69,18 @@ async function waitForCommand({ proc, run, id, commandLine }: WaitForCommandOpti
     // An abort only asks the child to stop; one that swallows SIGTERM would otherwise hang the run.
     killTimer = setTimeout(() => proc.kill('SIGKILL'), KILL_GRACE_MS).unref()
   })
+  const relayAfter = async (previous: Promise<void>, line: string): Promise<void> => {
+    await previous
+    run?.emit({ type: eventName.actionOutput, data: { id, line } })
+    await nextTurn()
+  }
   let relayed = Promise.resolve()
   // Without a run nobody reads the lines, so a quiet build does not pay for them.
   for (const input of run ? [proc.process?.stdout, proc.process?.stderr] : []) {
     if (!input) continue
     createInterface({ input }).on('line', (line) => {
       // A child can print more lines at once than a run queues, so its reader gets a turn after each one.
-      relayed = relayed.then(() => {
-        run?.emit({ type: eventName.actionOutput, data: { id, line } })
-        return nextTurn()
-      })
+      relayed = relayAfter(relayed, line)
     })
   }
   const output = await Promise.resolve(proc).catch(() => null)

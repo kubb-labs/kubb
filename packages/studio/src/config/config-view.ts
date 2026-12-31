@@ -34,7 +34,8 @@ function reportedInput(input: Config['input']): string | undefined {
   const url = new URL(input)
   url.username = ''
   url.password = ''
-  for (const name of [...url.searchParams.keys()]) {
+  // A copy of the keys, because deleting from `searchParams` while iterating it skips entries.
+  for (const name of Array.from(url.searchParams.keys())) {
     if (credentialParam.test(name)) url.searchParams.delete(name)
   }
   if (kind === 'url') url.hash = ''
