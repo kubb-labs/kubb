@@ -1,7 +1,8 @@
 import { getFormatType, specialCasedFormats, structuralKeys } from './keywords.ts'
 import { isReference } from './schema-checks.ts'
-import type { ReferenceObject, SchemaObject } from './schema-object.ts'
+import type { SchemaObject } from './schema-object.ts'
 import type { DateOnlyTypeValue, DateTimeTypeValue, ParserOptions } from './parser-options.ts'
+import { readMembers } from './subschemas.ts'
 
 /**
  * Whether `format` maps to a dedicated type; `false` is what `KUBB_UNSUPPORTED_FORMAT` flags.
@@ -38,14 +39,17 @@ export function extractExamples(schema: SchemaObject): Array<unknown> | undefine
  * Whether the schema and its inline `allOf` members hold more than one distinct `pattern`. A value must match every one.
  */
 export function hasSeveralPatterns(schema: SchemaObject): boolean {
-  const members = (schema.allOf ?? []) as Array<SchemaObject | ReferenceObject>
-  const patterns = [schema, ...members].map((item) => (isReference(item) ? undefined : item.pattern)).filter((pattern) => pattern !== undefined)
+  const patterns = [schema, ...readMembers(schema, 'allOf')]
+    .map((item) => (isReference(item) ? undefined : item.pattern))
+    .filter((pattern) => pattern !== undefined)
 
   return new Set(patterns).size > 1
 }
 
 function hasStructuralKeywords(fragment: SchemaObject): boolean {
-  return Object.keys(fragment).some((key) => structuralKeys.has(key as 'properties'))
+  const keys: ReadonlySet<string> = structuralKeys
+
+  return Object.keys(fragment).some((key) => keys.has(key))
 }
 
 /**
@@ -66,7 +70,7 @@ function hasStructuralKeywords(fragment: SchemaObject): boolean {
 export function flattenSchema(schema: SchemaObject): SchemaObject {
   if (!schema.allOf?.length) return schema
 
-  const allOfFragments = schema.allOf as Array<SchemaObject>
+  const allOfFragments = readMembers(schema, 'allOf')
   if (allOfFragments.some((item) => isReference(item))) return schema
   if (allOfFragments.some(hasStructuralKeywords)) return schema
   // A node holds only one `pattern`, so several patterns stay an intersection.

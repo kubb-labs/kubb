@@ -1,7 +1,7 @@
 import { hash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { defined, inParallel, isPathInside, matchesStored, nextTurn, readIfExists, relativeStoragePath, toError, write } from '@internals/utils'
-import { ast, type CodeNode, type FileNode } from '@kubb/ast'
+import { ast, type FileNode } from '@kubb/ast'
 import * as typescript from '../typescript/index.ts'
 import { Diagnostics } from '../diagnostics/diagnostics.ts'
 import type { Run } from '../run/create-run.ts'
@@ -51,7 +51,7 @@ export type WriteOptions = ParseOptions & {
 
 function joinSources(file: FileNode): string {
   return file.sources
-    .map((source) => ast.node.getText(source.nodes as Array<CodeNode>))
+    .map((source) => ast.node.getText(source.nodes ?? []))
     .filter(Boolean)
     .join('\n\n')
 }
@@ -60,7 +60,7 @@ function joinSources(file: FileNode): string {
  * Reads a `copy` file. A TypeScript template prints with its imports rewritten, any other file verbatim with `banner`/`footer`.
  */
 async function parseCopy(file: FileNode, { extension }: ParseOptions): Promise<string> {
-  const content = await readFile(file.copy as string, 'utf8').catch((err: unknown) => {
+  const content = await readFile(defined(file.copy, 'the path of a copied file'), 'utf8').catch((err: unknown) => {
     throw new Diagnostics.Error({
       code: Diagnostics.code.pluginFailed,
       severity: 'error',

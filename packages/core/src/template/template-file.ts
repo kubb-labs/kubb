@@ -128,8 +128,13 @@ export function resolvePluginOptions({
     if (walked !== undefined) return walked === 'left-out' ? undefined : walked.options
   }
 
-  const base = ctx.requirePlugin(plugin).options as LocationOptions
+  const base = baseOptions(ctx, plugin)
   return ctx.getResolver(plugin).default.options(node, { options: base, exclude: base.exclude, include: base.include, override: base.override })
+}
+
+// The options of `plugin` before its override rules.
+function baseOptions(ctx: FileContext, plugin: PluginName): LocationOptions {
+  return ctx.requirePlugin(plugin).options
 }
 
 function toLocation({
@@ -148,12 +153,12 @@ function toLocation({
   resolver?: Resolver | undefined
 }): { resolver: Resolver; location: Location } {
   if (!plugin) {
-    const own = ctx.options as LocationOptions
+    const own: LocationOptions = ctx.options
     return { resolver: ctx.resolver, location: { root: ctx.root, output: own.output, group: own.group } }
   }
 
   // The target plugin's generators see its options after its override rules, so its files follow them too.
-  const { output, group } = pluginOptions ?? resolvePluginOptions({ build, ctx, node, plugin }) ?? (ctx.requirePlugin(plugin).options as LocationOptions)
+  const { output, group } = pluginOptions ?? resolvePluginOptions({ build, ctx, node, plugin }) ?? baseOptions(ctx, plugin)
   return { resolver: resolver ?? ctx.getResolver(plugin), location: { root: ctx.root, output, group } }
 }
 

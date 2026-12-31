@@ -2,7 +2,7 @@ import { emptyDir, getInputPath, isPathInside, nextTurn } from '@internals/utils
 import { ast, type InputMeta, type InputNode, type OperationNode, type SchemaNode } from '@kubb/ast'
 import { Diagnostics } from '../diagnostics/diagnostics.ts'
 import type { Diagnostic, ProblemDiagnostic } from '../diagnostics/diagnostics.ts'
-import type { KubbPluginSetupContext, Plugin, NormalizedPlugin, TemplateContext } from '../plugin/plugin.ts'
+import type { KubbPluginSetupContext, NormalizedPlugin, TemplateContext } from '../plugin/plugin.ts'
 import { type BuildState, registerProvided, setResolver } from '../template/build-state.ts'
 import { present, type ProvidedPart, toParts } from '../plugin/plugin-setup.ts'
 import { endWalk, startWalk, toTemplateContext, visitNode } from '../template/template-walk.ts'
@@ -90,7 +90,7 @@ export class Generation implements BuildState {
   /**
    * The plugin called `name`. Throws `KUBB_PLUGIN_NOT_FOUND` without one. An arrow, so it works when passed on alone.
    */
-  readonly requirePlugin = (name: string, requiredBy?: string): Plugin => {
+  readonly requirePlugin = (name: string, requiredBy?: string): NormalizedPlugin => {
     const plugin = this.plugins.get(name)
     if (plugin) return plugin
 

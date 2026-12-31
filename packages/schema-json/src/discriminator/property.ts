@@ -1,6 +1,7 @@
 import { isReference } from '../schema/schema-checks.ts'
 import type { Refs } from '../schema/refs.ts'
 import type { ReferenceObject, SchemaObject } from '../schema/schema-object.ts'
+import { isSchema, readMembers } from '../schema/subschemas.ts'
 
 export type DiscriminatorValue = string | number | boolean
 
@@ -25,8 +26,10 @@ export function typedKeys({ keys, propertyType }: { keys: Array<string>; propert
  * Follows one `$ref`, and returns any other value as is. It does not report a missing target, which is no error in a lookup.
  */
 export function lookUp(value: unknown, refs: Refs): SchemaObject | undefined {
+  const target: unknown = isReference(value) ? refs.resolve(value.$ref, { report: false }) : value
+
   // The document is outside input, so a `null` entry or target counts as no schema.
-  return (isReference(value) ? refs.resolve<SchemaObject | null>(value.$ref, { report: false }) : (value as SchemaObject | null | undefined)) ?? undefined
+  return isSchema(target) ? target : undefined
 }
 
 /**
@@ -52,7 +55,7 @@ export function propertyTypeOf({
   const resolved = lookUp(schema, refs)
   const type =
     lookUp(resolved?.properties?.[propertyName], refs)?.type ??
-    resolved?.allOf?.map((member) => propertyTypeOf({ schema: member as SchemaObject | ReferenceObject, propertyName, refs, seen })).find(Boolean)
+    (resolved ? readMembers(resolved, 'allOf') : []).map((member) => propertyTypeOf({ schema: member, propertyName, refs, seen })).find(Boolean)
   const nonNull = Array.isArray(type) ? type.filter((t) => t !== 'null') : []
 
   return nonNull.length === 1 ? nonNull[0] : type
@@ -66,7 +69,11 @@ function pins(schema: SchemaObject): boolean {
 function pinsLiterals(property: SchemaObject | undefined): boolean {
   if (!property) return false
   if (pins(property)) return true
-  const members = ((property.anyOf ?? property.oneOf ?? []) as Array<SchemaObject>).filter((member) => member.type !== 'null')
+  const declared: unknown = property.anyOf ?? property.oneOf
+  const branches = Array.isArray(declared) ? declared : []
+  // A boolean member, such as `true`, allows values that are not literals.
+  if (!branches.every(isSchema)) return false
+  const members = branches.filter((member) => isReference(member) || member.type !== 'null')
 
   return members.length > 0 && members.every(pins)
 }

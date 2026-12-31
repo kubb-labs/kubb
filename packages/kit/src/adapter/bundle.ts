@@ -198,7 +198,7 @@ async function loadInline({ data, root }: Extract<AdapterSource, { type: 'data' 
           origin: 'the inline `input` string',
           help: 'Fix the syntax at the reported line. Kubb reads `input` as an inline spec, not a file path, because it starts with `{`, `[`, or a YAML key such as `openapi: `, or spans several lines.',
         })
-      : structuredClone(data as object)
+      : structuredClone(data)
   // The bundler returns the document as is when it has no external ref.
   if (root && document && typeof document === 'object') return createBundler({ ...options, path: join(root, inlineInputName), document }).bundle()
   prepareRefs(document)
@@ -223,7 +223,8 @@ export async function loadCustom(source: AdapterSource, { read, sources = [], si
     await assertInputExists(source.path)
     sources.push(source.path)
   }
-  const text = source.type === 'path' ? await readSource(source.path, { signal }) : (source.data as string)
+  const inline = source.type === 'data' && typeof source.data === 'string' ? source.data : ''
+  const text = source.type === 'path' ? await readSource(source.path, { signal }) : inline
   try {
     return await read(text)
   } catch (error) {

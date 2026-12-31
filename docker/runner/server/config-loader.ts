@@ -13,10 +13,11 @@ export type ConfigLoaderOptions = {
  * Extracts the module specifier Node couldn't resolve from a `MODULE_NOT_FOUND` error message,
  * e.g. `Cannot find module '@kubb/plugin-ts'` → `@kubb/plugin-ts`.
  */
-function getMissingModule(error: NodeJS.ErrnoException): string | undefined {
+function getMissingModule(error: unknown): string | undefined {
+  if (!(error instanceof Error) || !('code' in error)) return undefined
   const isModuleNotFound = error.code === 'MODULE_NOT_FOUND' || error.code === 'ERR_MODULE_NOT_FOUND'
 
-  return isModuleNotFound ? /Cannot find module '([^']+)'/.exec(error.message ?? '')?.[1] : undefined
+  return isModuleNotFound ? /Cannot find module '([^']+)'/.exec(error.message)?.[1] : undefined
 }
 
 /**
@@ -78,8 +79,7 @@ class ConfigLoader {
   }
 
   #explain(error: unknown): string {
-    const cause = error as NodeJS.ErrnoException
-    const missingModule = getMissingModule(cause)
+    const missingModule = getMissingModule(error)
 
     if (missingModule === this.#path) {
       return `No Kubb config found at "${this.#path}". By default the runner loads "data/kubb.config.ts" relative to KUBB_RUNNER_ROOT (the working directory when unset), which resolves to the sample config shipped in this repo. Set KUBB_RUNNER_CONFIG (and KUBB_RUNNER_ROOT if the path is relative) to point at a kubb.config.ts that exists in this deployment.`
@@ -88,7 +88,7 @@ class ConfigLoader {
       return `Kubb config at "${this.#path}" imports "${missingModule}", which is not installed in this deployment. Install it (e.g. \`npm install ${missingModule}\`), or let Studio add it with \`kubb add\` (KUBB_RUNNER_ALLOW_ADD).`
     }
 
-    return cause.message ?? String(error)
+    return error instanceof Error ? error.message : String(error)
   }
 }
 

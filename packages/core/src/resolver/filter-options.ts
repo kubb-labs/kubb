@@ -1,4 +1,4 @@
-import { memo } from '@internals/utils'
+import { keysOf, memo } from '@internals/utils'
 import { ast, type Node, type OperationNode, type SchemaNode } from '@kubb/ast'
 import type { Filter, Override } from '../plugin/plugin.ts'
 
@@ -50,7 +50,7 @@ function matchesExtension({ extensions }: FilterFields, { key, value }: Extract<
 /**
  * The filter types that match operations rather than schemas: every type except `schemaName`.
  */
-export const operationFilterTypes: ReadonlySet<Filter['type']> = new Set([...(Object.keys(operationMatchers) as Array<Filter['type']>), 'extension'])
+export const operationFilterTypes: ReadonlySet<Filter['type']> = new Set([...keysOf(operationMatchers), 'extension'])
 
 function matchesNode(node: FilterFields, filter: Filter): boolean {
   if (filter.type === 'extension') return matchesExtension(node, filter)
