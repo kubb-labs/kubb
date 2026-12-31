@@ -9,9 +9,9 @@ import { rspack } from '@rspack/core'
 import { build as esbuild } from 'esbuild'
 import { rolldown } from 'rolldown'
 import { rollup } from 'rollup'
-import { build as vite } from 'vite'
+import { createServer, build as vite } from 'vite'
 import webpack from 'webpack'
-import { afterAll, beforeAll, describe, expect, test } from 'vitest'
+import { afterAll, beforeAll, describe, expect, onTestFinished, test } from 'vitest'
 import esbuildPlugin from './esbuild.ts'
 import farmPlugin from './farm.ts'
 import rolldownPlugin from './rolldown.ts'
@@ -193,6 +193,24 @@ function createConfig({ root }: { root: string }): UserConfig {
     plugins: [plugin],
   }
 }
+
+describe('vite dev server', () => {
+  test('generates the files when it starts', async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), 'unplugin-kubb-'))
+    onTestFinished(() => fs.rm(root, { recursive: true, force: true }))
+
+    const server = await createServer({
+      root,
+      configFile: false,
+      logLevel: 'silent',
+      server: { middlewareMode: true },
+      plugins: [vitePlugin({ config: createConfig({ root }) })],
+    })
+    await server.close()
+
+    expect(await fs.readdir(path.join(root, 'gen'))).toStrictEqual(['pet.ts'])
+  })
+})
 
 /** The `{ id: 1 }` that `createSchemaPlugin` exports, minified or not. */
 const generatedValue = /\bid:\s*1\b/g

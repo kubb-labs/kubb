@@ -26,7 +26,7 @@
 
 Integration of Kubb for Vite, webpack, Rollup, Rolldown, Rspack, esbuild, Farm, Nuxt, and Astro powered by [unplugin](https://github.com/unjs/unplugin).
 
-Kubb generates once, when the first build starts. Watch rebuilds and later builds that share the plugin reuse that output, so restart the build after you change your spec. Vite, Nuxt, and Astro generate during builds only, not in their development servers. A missing `config` or a failed generation fails the build.
+Kubb generates once, when the first build starts. Watch rebuilds and later builds that share the plugin reuse that output, so restart the build after you change your spec. A missing `config` or a failed generation fails the build.
 
 ## Installation
 
@@ -96,7 +96,7 @@ export default defineConfig({
 ```
 
 ```typescript
-// nuxt.config.ts: works with the Vite, webpack, and Rspack builders
+// nuxt.config.ts: works with Nuxt 3, 4, and 5, and the Vite, webpack, and Rspack builders
 import config from './kubb.config'
 
 export default defineNuxtConfig({
@@ -117,7 +117,7 @@ export default defineConfig({
 
 ## Import a spec
 
-Import a `*.openapi.yaml` or `*.openapi.yml` file to get the output of every plugin in your config as one module. This also works in the Vite dev server, and with Nuxt in the dev server and the Vue server build, but not in Nitro code such as `server/api`.
+Import a `*.openapi.yaml` or `*.openapi.yml` file to get the output of every plugin in your config as one module. This also works in the Vite dev server, and with Nuxt in the app and in Nitro code such as `server/api`.
 
 ```ts
 import { getPetById, petSchema } from './petStore.openapi.yaml'

@@ -47,7 +47,7 @@ Add these `package.json` fields, with a package name you own, and a TypeScript b
     "./kubb-extension.json": "./kubb-extension.json",
     "./package.json": "./package.json"
   },
-  "peerDependencies": { "kubb": "^6.0.0" }
+  "peerDependencies": { "kubb": "^6.0.0-0" }
 }
 ```
 
@@ -107,7 +107,7 @@ Create `kubb-extension.json` at the package root:
   "displayName": "Example",
   "description": "Writes a comment per operation.",
   "maintainers": [{ "name": "Acme", "github": "acme" }],
-  "compatibility": { "kubb": ">=6.0.0", "node": ">=24" }
+  "compatibility": { "kubb": "^6.0.0-0", "node": ">=24" }
 }
 ```
 

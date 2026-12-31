@@ -73,8 +73,41 @@ async function loadConfigs(options: UnpluginKubbOptions | undefined): Promise<Ar
 }
 
 /**
+ * Runs the generation once for each config with an `input`, and prints the summary of each.
+ * @throws {Diagnostics.Error} When a generation fails.
+ */
+async function generate(userConfigs: Array<UserConfig>): Promise<void> {
+  const configs = userConfigs.filter(hasInput).map(applyDefaults)
+  // Every config generates, so a failing one does not hide the others' output or errors. The first failure fails the host build.
+  let failed: Array<Diagnostic> | undefined
+  const kubb = createKubb(configs)
+  const reported = reportEvents(kubb.events)
+  for await (const { success, diagnostics } of kubb.generate()) {
+    if (!success) failed ??= diagnostics
+  }
+  await reported
+  if (!failed) return
+
+  const failedCount = Diagnostics.failedPlugins(failed).length
+  const firstError = Diagnostics.errors(failed)[0]
+  throw toError(
+    firstError,
+    failedCount > 0 ? `Generation failed: ${failedCount} failed plugin${failedCount === 1 ? '' : 's'}` : (firstError?.message ?? 'Generation failed'),
+  )
+}
+
+/**
+ * Runs the generation of `config`, or of the `kubb.config.*` found from `cwd`, outside a bundler.
+ * For a host that generates in its own hook, such as the Nuxt module before its builds start.
+ * @throws {Diagnostics.Error} When no config is found, or a generation fails.
+ */
+export async function generateOnce(options: UnpluginKubbOptions | undefined): Promise<void> {
+  await generate(await loadConfigs(options))
+}
+
+/**
  * Builds the Kubb unplugin for every unplugin bundler. `unplugin-kubb` runs the generation once for
- * each config with an `input` (only during `build` under Vite), and `unplugin-kubb:import` loads an
+ * each config with an `input`, and `unplugin-kubb:import` loads an
  * imported config `input` file, or a {@link specFilePattern} file, as one module. Without `config`, it loads `kubb.config.*`.
  */
 export const unpluginFactory: UnpluginFactory<UnpluginKubbOptions | undefined, true> = (options, meta) => {
@@ -91,25 +124,7 @@ export const unpluginFactory: UnpluginFactory<UnpluginKubbOptions | undefined, t
   }
   const loadConfigsOnce = () => (loaded ??= loadConfigsOrReset())
 
-  async function runGeneration() {
-    const configs = (await loadConfigsOnce()).filter(hasInput).map(applyDefaults)
-    // Every config generates, so a failing one does not hide the others' output or errors. The first failure fails the host build.
-    let failed: Array<Diagnostic> | undefined
-    const kubb = createKubb(configs)
-    const reported = reportEvents(kubb.events)
-    for await (const { success, diagnostics } of kubb.generate()) {
-      if (!success) failed ??= diagnostics
-    }
-    await reported
-    if (!failed) return
-
-    const failedCount = Diagnostics.failedPlugins(failed).length
-    const firstError = Diagnostics.errors(failed)[0]
-    throw toError(
-      firstError,
-      failedCount > 0 ? `Generation failed: ${failedCount} failed plugin${failedCount === 1 ? '' : 's'}` : (firstError?.message ?? 'Generation failed'),
-    )
-  }
+  const runGeneration = async () => generate(await loadConfigsOnce())
 
   // The `input` files of every config, so an import of one loads as a spec module whatever its name.
   let inputs = new Set<string>()
@@ -131,7 +146,6 @@ export const unpluginFactory: UnpluginFactory<UnpluginKubbOptions | undefined, t
     {
       name,
       enforce: 'pre',
-      apply: meta.framework === 'vite' ? 'build' : undefined,
       async buildStart() {
         generation ??= runGenerationOnce()
         await generation

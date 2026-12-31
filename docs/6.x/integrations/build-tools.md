@@ -11,7 +11,7 @@ navigation:
 
 # Build tool plugins
 
-`unplugin-kubb` ships with `kubb` and runs your `kubb.config.ts` when a build starts.
+`unplugin-kubb` ships with `kubb` and runs your `kubb.config.ts` when a build or a dev server starts.
 
 | Tool                                                    | Import          | Config file          |
 | ------------------------------------------------------- | --------------- | -------------------- |
@@ -25,10 +25,7 @@ navigation:
 | [Nuxt](/docs/6.x/integrations/build-tools/nuxt)         | `kubb/nuxt`     | `nuxt.config.ts`     |
 | [Astro](/docs/6.x/integrations/build-tools/astro)       | `kubb/astro`    | `astro.config.mjs`   |
 
-> [!IMPORTANT]
-> Kubb does not run in the Vite, Nuxt, or Astro dev server. Run `kubb generate` before starting one.
-
-## The `config` option
+## Options
 
 ::field-group
 
@@ -44,14 +41,15 @@ The folder the lookup of `kubb.config.ts` starts from, when `config` is not set.
 
 ## How the build runs Kubb
 
+- It generates once, when a build or a dev server starts, before the tool reads your code.
 - It applies the `defineConfig` [defaults](/docs/6.x/reference/configuration#defaults) and runs `output.format`, `lint`, and `postGenerate`.
 - It prints the summary of each config.
-- Watch rebuilds reuse the first output, so restart after changing the spec or config.
-- A Kubb failure fails the build.
+- Watch rebuilds and hot reloads reuse the first output, so restart after changing the spec or config.
+- A Kubb failure fails the build, or stops the dev server from starting.
 
 ## Import a spec as a module {#import-a-spec}
 
-Importing a spec returns every plugin's output as one module, without files, even in the Vite and Nuxt dev servers. In watch mode, a change to a file the spec refers to with `$ref` reloads the module. You can import:
+Importing a spec returns every plugin's output as one module, without files, in a build and in a dev server. With Nuxt, that includes Nitro code such as `server/api`. In watch mode, a change to a file the spec refers to with `$ref` reloads the module. You can import:
 
 - A config's `input` file, whatever its name, such as `api.openapi.json`. [openapi-import](/docs/6.x/integrations/openapi-import) cannot type a `.json` import.
 - Any `*.openapi.yaml` or `*.openapi.yml` file.
@@ -59,7 +57,4 @@ Importing a spec returns every plugin's output as one module, without files, eve
 It uses the config whose `input` is that spec, or else the first config without `input`.
 
 > [!WARNING]
-> The import fails with:
->
-> - A plugin whose code imports a separate file, such as the client runtime of `@kubb/plugin-axios`. The module leaves that file out. Set the plugin's `importPath` to a module that holds the runtime.
-> - `kubb/nuxt` in Nitro code, such as `server/api`. It loads a spec in the Vue client and server builds and in `nuxt dev`.
+> The import fails with a plugin whose code imports a separate file, such as the client runtime of `@kubb/plugin-axios`. The module leaves that file out. Set the plugin's `importPath` to a module that holds the runtime.

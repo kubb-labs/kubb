@@ -1,15 +1,13 @@
-import { addRspackPlugin, addVitePlugin, addWebpackPlugin, defineNuxtModule } from '@nuxt/kit'
+import { addRspackPlugin, addWebpackPlugin, defineNuxtModule } from '@nuxt/kit'
 import '@nuxt/schema'
-import { createRspackPlugin, createVitePlugin, createWebpackPlugin } from 'unplugin'
+import { createRollupPlugin, createRspackPlugin, createVitePlugin, createWebpackPlugin } from 'unplugin'
 
-import rspack from './rspack.ts'
-import { importUnpluginFactory, type UnpluginKubbOptions } from './unplugin/unplugin-factory.ts'
-import vite from './vite.ts'
-import webpack from './webpack.ts'
+import { generateOnce, importUnpluginFactory, type UnpluginKubbOptions } from './unplugin/unplugin-factory.ts'
 
 export type ModuleOptions = UnpluginKubbOptions
 
 const viteImport = createVitePlugin(importUnpluginFactory)
+const rollupImport = createRollupPlugin(importUnpluginFactory)
 const webpackImport = createWebpackPlugin(importUnpluginFactory)
 const rspackImport = createRspackPlugin(importUnpluginFactory)
 
@@ -22,21 +20,21 @@ export default defineNuxtModule<ModuleOptions>({
     // `nuxt dev ./app` runs outside the app's folder, so look for `kubb.config.*` from the app.
     const options = { cwd: nuxt.options.rootDir, ...moduleOptions }
 
-    // Nuxt builds the client before the server, so generating in the client build alone gives
-    // the server build the files too. Skip the dev server, as the Vite integration does.
-    const generateOptions = { dev: false, server: false }
+    // Generate once before the builds start, in `nuxt build` and `nuxt dev`. Nuxt runs its client,
+    // server, and Nitro builds in an order that differs per version, and all of them read the files.
+    nuxt.hook('build:before', () => generateOnce(options))
 
-    addVitePlugin(() => vite(options), generateOptions)
-    addWebpackPlugin(() => webpack(options), generateOptions)
-    addRspackPlugin(() => rspack(options), generateOptions)
+    // Every build loads an imported spec. `addVitePlugin` leaves out the Nitro environment that
+    // Nuxt 5 adds to Vite, so the plugin goes into the config all environments share.
+    nuxt.hook('vite:extend', ({ config }) => {
+      config.plugins = [...(config.plugins ?? []), viteImport(options)]
+    })
+    addWebpackPlugin(() => webpackImport(options))
+    addRspackPlugin(() => rspackImport(options))
 
-    // The Vue server build and the dev server do not generate, but both must still load an imported spec.
-    // Nitro's own code, such as `server/api`, is not covered. Older `@nuxt/kit` misreads `build: false`,
-    // so branch on Nuxt's own flag.
-    const importOptions = nuxt.options.dev ? {} : { client: false }
-
-    addVitePlugin(() => viteImport(options), importOptions)
-    addWebpackPlugin(() => webpackImport(options), importOptions)
-    addRspackPlugin(() => rspackImport(options), importOptions)
+    // Nitro 2, in Nuxt 3 and 4, bundles `server/` with Rollup and not with the app's builder.
+    nuxt.hook('nitro:config', (config) => {
+      config.rollupConfig = { ...config.rollupConfig, plugins: [rollupImport(options), config.rollupConfig?.plugins] }
+    })
   },
 })
