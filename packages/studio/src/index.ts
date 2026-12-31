@@ -13,7 +13,7 @@ export { connectRunner, serveRunner } from './runner/connect-runner.ts'
 export type { ConnectRunnerOptions, ServeRunnerOptions } from './runner/runner-options.ts'
 export { IncompatibleRunnerError, InvalidRunnerTokenError } from './socket/runner-errors.ts'
 export type { RunnerConnection, RunnerEvent, StudioConnectedContext, StudioEvent, StudioEventPayloads } from './socket/runner-events.ts'
-export type { BuildModule, RunnerBuildOptions } from './generation/run-build.ts'
+export type { BuildModule, RunnerBuildOptions } from './build/run-build.ts'
 export { lineTransport } from './socket/line-transport.ts'
 export {
   pairRunner,

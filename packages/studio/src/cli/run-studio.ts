@@ -16,7 +16,7 @@ import { startTokenRefresher, type TokenRefresher } from '../pairing/token-refre
 import '../socket/studio-diagnostics.ts'
 import { type studioPermissionArgs, toRunnerPermissions } from './args.ts'
 import { CredentialStore, type Credentials } from './credentials.ts'
-import { loadBuild } from './load-build.ts'
+import { loadBuild } from '../build/load-build.ts'
 import { login, redeemPairing, takePairingCode } from './pair-machine.ts'
 import { CTRL_C, createKeyListener } from './keys.ts'
 import { formatPermissionSummary, resolvePermissions } from './resolve-permissions.ts'

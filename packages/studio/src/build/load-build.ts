@@ -5,7 +5,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { readPointer } from '@internals/utils'
 import { Diagnostics } from '@kubb/core'
 import { version as studioVersion } from '../../package.json'
-import type { BuildModule } from '../generation/run-build.ts'
+import type { BuildModule } from './run-build.ts'
 
 const PACKAGE_NAME = '@kubb/build'
 

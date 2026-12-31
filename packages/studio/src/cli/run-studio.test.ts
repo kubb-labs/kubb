@@ -18,7 +18,7 @@ import { CredentialStore, type Credentials } from './credentials.ts'
 import * as background from './background.ts'
 import * as clipboard from './copy-to-clipboard.ts'
 import * as browser from './open-in-browser.ts'
-import { loadBuild } from './load-build.ts'
+import { loadBuild } from '../build/load-build.ts'
 import { resolvePermissions } from './resolve-permissions.ts'
 import { login, PAIRING_CODE_ENV } from './pair-machine.ts'
 import { connect, prepareConnection, runStudio, type StudioOptions } from './run-studio.ts'
@@ -33,7 +33,7 @@ vi.mock('@clack/prompts', () => ({
   updateSettings: vi.fn(),
   settings: { aliases: new Map([['\u0003', 'cancel']]) },
 }))
-vi.mock('./load-build.ts', () => ({ loadBuild: vi.fn() }))
+vi.mock('../build/load-build.ts', () => ({ loadBuild: vi.fn() }))
 vi.mock('../runner/connect-runner.ts', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../runner/connect-runner.ts')>()),
   connectRunner: vi.fn(),
