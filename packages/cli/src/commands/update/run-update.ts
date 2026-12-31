@@ -1,7 +1,7 @@
 import process from 'node:process'
 import { styleText } from 'node:util'
 import * as clack from '@clack/prompts'
-import { exitCode, exitCodeOf, formatTable, isInteractiveRun, logBlock, logError, logIntro, logStep, logWarn, withSpinner } from '@internals/shared/cli'
+import { exitCode, exitCodeOf, formatTable, isInteractiveRun, logBlock, logError, logIntro, logStep, logWarn, withSpinner } from '@kubb/core/internal/terminal'
 import { defined, getErrorMessage, pascalCase, pluralize } from '@internals/utils'
 import { readInstalledPackages } from '@kubb/core'
 import type { RegistryEntry } from '@kubb/core'

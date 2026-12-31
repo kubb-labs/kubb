@@ -1,4 +1,4 @@
-import { configArg, logLevelArg } from '@internals/shared/cli'
+import { configArg, logLevelArg } from '@kubb/core/internal/terminal'
 import { studioConnectionArgs, studioOpenArg, studioPermissionArgs } from '../args.ts'
 import { studioCommand } from './studio-command.ts'
 

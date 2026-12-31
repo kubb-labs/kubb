@@ -3,7 +3,7 @@ import { createRequire } from 'node:module'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { type Adapter, type Config, Diagnostics, type ExtensionKind, type Plugin, resolveMeta } from '@kubb/core'
-import { isAllowedPlugin, isOptionValue, isOutputKey, isOutputValue, isPlainObject, isSafeKey, toExportName, toPluginName } from '@internals/shared'
+import { isAllowedPlugin, isOptionValue, isOutputKey, isOutputValue, isPlainObject, isSafeKey, toExportName, toPluginName } from '@kubb/core/internal'
 import { getErrorCode, getErrorMessage, isObject, isPathInside, toError } from '@internals/utils'
 import type { InstalledExtensions, JSONKubbConfig } from '../protocol.ts'
 

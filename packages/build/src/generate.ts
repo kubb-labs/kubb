@@ -1,5 +1,5 @@
 import { resolve } from 'node:path'
-import { generationFailure, toPackageName } from '@internals/shared'
+import { generationFailure, toPackageName } from '@kubb/core/internal'
 import { getErrorMessage, readIfExists, relativeStoragePath } from '@internals/utils'
 import { type Config, createKubb, Diagnostics, type GitInputOptions, readInstalledPackages, resolveMeta, type Run } from '@kubb/core'
 import { BUILD_FAILED, type BuildFiles } from './pack.ts'

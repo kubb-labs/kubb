@@ -1,4 +1,4 @@
-import { type BuildUploadMetadata, isPlainObject, type PublishedBuild } from '@internals/shared'
+import { type BuildUploadMetadata, isPlainObject, type PublishedBuild } from '@kubb/core/internal'
 import { post, retryAfterMs, wait } from '@internals/utils'
 import { Diagnostics } from '@kubb/core'
 

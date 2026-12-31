@@ -14,7 +14,7 @@ import {
   settled,
   toError,
 } from '@internals/utils'
-import { generationFailure, hashOf } from '@internals/shared'
+import { generationFailure, hashOf } from '@kubb/core/internal'
 import type { InputNode } from '@kubb/ast'
 import { type Config, createKubb, createRun, getInputKind, type GitInputOptions, type Run } from '@kubb/core'
 import type { CacheStorage } from './cache-storage.ts'

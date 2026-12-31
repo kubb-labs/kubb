@@ -1,5 +1,5 @@
 import { styleText } from 'node:util'
-import { clock, installSummary, type LoggerContext, type Spinner, type Summary, type SummaryOptions } from '@internals/shared/cli'
+import { clock, installSummary, type LoggerContext, type Spinner, type Summary, type SummaryOptions } from '@kubb/core/internal/terminal'
 import { formatMs, pluralize } from '@internals/utils'
 import { eventName, type KubbEvent, type Run } from '@kubb/core'
 import { RunnerCloseCode } from '../protocol.ts'

@@ -1,7 +1,7 @@
 import process from 'node:process'
 import * as clack from '@clack/prompts'
 import type { DryRunExtension } from '@gunshi/plugin-dryrun'
-import { createSpinner, isRichOutput, withSpinner } from '@internals/shared/cli'
+import { createSpinner, isRichOutput, withSpinner } from '@kubb/core/internal/terminal'
 import { formatMs, getElapsedMs, pluralize } from '@internals/utils'
 import type { InstallMode, PackageManager } from './package-manager.ts'
 

@@ -1,5 +1,5 @@
 import { define } from 'gunshi'
-import { exitCode, isDebug, isDisabledByEnv, readTelemetrySettings, writeTelemetrySettings } from '@internals/shared/cli'
+import { exitCode, isDebug, isDisabledByEnv, readTelemetrySettings, writeTelemetrySettings } from '@kubb/core/internal/terminal'
 
 const ACTIONS = ['status', 'enable', 'disable'] as const
 type Action = (typeof ACTIONS)[number]

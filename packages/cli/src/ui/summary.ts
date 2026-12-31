@@ -1,5 +1,5 @@
 import { styleText } from 'node:util'
-import { logOutro } from '@internals/shared/cli'
+import { logOutro } from '@kubb/core/internal/terminal'
 import { formatMs, getElapsedMs } from '@internals/utils'
 
 export type SummaryStatus = 'success' | 'failed' | 'warning' | 'planned' | 'canceled'

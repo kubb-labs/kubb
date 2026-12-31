@@ -1,4 +1,4 @@
-import { exitCode } from '@internals/shared/cli'
+import { exitCode } from '@kubb/core/internal/terminal'
 import { Diagnostics } from '@kubb/core'
 import { define } from 'gunshi'
 import { version } from '../../../package.json'

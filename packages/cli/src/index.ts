@@ -1,7 +1,7 @@
 import { styleText } from 'node:util'
 import dryrun from '@gunshi/plugin-dryrun'
 import { cli, type Command } from 'gunshi'
-import { exitCode, exitCodeOf, isAgent, isDisabled as isTelemetryDisabled, readTelemetrySettings, writeTelemetrySettings } from '@internals/shared/cli'
+import { exitCode, exitCodeOf, isAgent, isDisabled as isTelemetryDisabled, readTelemetrySettings, writeTelemetrySettings } from '@kubb/core/internal/terminal'
 import { isKeyOf, keysOf } from '@internals/utils'
 import { version } from '../package.json'
 import { getBanner, wantsMascot } from './ui/mascot.ts'

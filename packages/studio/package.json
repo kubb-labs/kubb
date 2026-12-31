@@ -83,7 +83,6 @@
   },
   "devDependencies": {
     "@clack/prompts": "^1.9.1",
-    "@internals/shared": "workspace:*",
     "@internals/utils": "workspace:*",
     "@kubb/adapter-oas": "workspace:*",
     "@kubb/kit": "workspace:*",

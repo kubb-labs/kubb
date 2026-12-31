@@ -1,7 +1,7 @@
 import { join } from 'node:path'
 import process from 'node:process'
 import { gzipSync } from 'node:zlib'
-import { MAX_BUILD_BYTES } from '@internals/shared'
+import { MAX_BUILD_BYTES } from '@kubb/core/internal'
 import { getErrorMessage, listAllFiles, mkdir, mkdtemp, read, rm, writeRaw } from '@internals/utils'
 import { Diagnostics } from '@kubb/core'
 // oxlint-disable-next-line import/no-empty-named-blocks, unicorn/require-module-specifiers -- Loads the `Kubb.DiagnosticRegistry` entries of `@kubb/studio`, and no code.

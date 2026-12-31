@@ -1,5 +1,5 @@
 import { defineWithTypes } from 'gunshi'
-import { configArg } from '@internals/shared/cli'
+import { configArg } from '@kubb/core/internal/terminal'
 import { dryRunId, type DryRunExtensions, yesArg } from '../command-args.ts'
 
 export const command = defineWithTypes<{ extensions: DryRunExtensions }>()({

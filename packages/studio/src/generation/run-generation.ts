@@ -1,5 +1,5 @@
 import path from 'node:path'
-import { hashOf } from '@internals/shared'
+import { hashOf } from '@kubb/core/internal'
 import { getErrorMessage, isPathInside, read } from '@internals/utils'
 import { type Config, Diagnostics, eventName, getInputKind, hasOutputPasses, type ProblemCode, type Run as EventRun } from '@kubb/core'
 import { RpcTarget } from 'capnweb'

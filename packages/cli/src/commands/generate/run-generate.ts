@@ -2,7 +2,7 @@ import path from 'node:path'
 import process from 'node:process'
 import { setTimeout as delay } from 'node:timers/promises'
 import { styleText } from 'node:util'
-import { loadConfigs, logLevel as logLevelMap } from '@internals/shared'
+import { loadConfigs, logLevel as logLevelMap } from '@kubb/core/internal'
 import {
   createSpinner,
   exitCode,
@@ -24,7 +24,7 @@ import {
   toTelemetryStep,
   trackRun,
   writer,
-} from '@internals/shared/cli'
+} from '@kubb/core/internal/terminal'
 import { formatMs, formatters, getElapsedMs, isKeyOf, linters, pluralize, settled } from '@internals/utils'
 import { createKubb, createRun, type Diagnostic, type Config, Diagnostics, getInputKind } from '@kubb/core'
 import { version } from '../../../package.json'

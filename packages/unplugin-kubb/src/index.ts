@@ -1,9 +1,9 @@
 import { createUnplugin } from 'unplugin'
 import { unpluginFactory } from './unplugin/unplugin-factory.ts'
 
-export { configFileCandidates, findConfigFile, loadConfigFile } from '@internals/shared'
+export { configFileCandidates, findConfigFile, loadConfigFile } from '@kubb/core/internal'
 export { generateModule, selectConfig } from './unplugin/generate-module.ts'
-export { applyDefaults } from '@internals/shared/defaults'
+export { applyDefaults } from './unplugin/apply-defaults.ts'
 export { unpluginFactory } from './unplugin/unplugin-factory.ts'
 export type { UnpluginKubbOptions } from './unplugin/unplugin-factory.ts'
 

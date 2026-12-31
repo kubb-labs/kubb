@@ -1,6 +1,6 @@
 import { readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
-import { resolveKubbDir } from '@internals/shared/cli'
+import { resolveKubbDir } from '@kubb/core/internal/terminal'
 import { isCIEnvironment, isRecord } from '@internals/utils'
 import { isValid } from 'verkit'
 

@@ -1,7 +1,7 @@
 import path from 'node:path'
 import process from 'node:process'
 import { styleText } from 'node:util'
-import { logLevel as logLevelMap } from '@internals/shared'
+import { logLevel as logLevelMap } from '@kubb/core/internal'
 import { defined, read } from '@internals/utils'
 import { type Config, Diagnostics } from '@kubb/core'
 import { pushInput } from '../generation/push-input.ts'
