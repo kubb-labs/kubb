@@ -72,7 +72,8 @@ function pinsLiterals(property: SchemaObject | null | undefined): boolean {
   const branches = Array.isArray(declared) ? declared : []
   // A boolean member, such as `true`, allows values that are not literals.
   if (!branches.every(isSchema)) return false
-  const members = branches.filter((member) => isReference(member) || member.type !== 'null')
+  // A branch that allows only `null` does not count, also when it holds a `$ref`.
+  const members = branches.filter((member) => !('type' in member) || member.type !== 'null')
 
   return members.length > 0 && members.every(pins)
 }
