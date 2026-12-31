@@ -6,18 +6,18 @@ import { ast, type OperationNode, type SchemaNode } from '@kubb/ast'
 import { createMockedAdapter } from '@kubb/core/mocks'
 import { afterEach, describe, expect, it, test, vi } from 'vitest'
 import { createKubb, type GenerateOptions, type GenerateResult, Kubb } from './kubb.ts'
-import { type Diagnostic, Diagnostics } from './diagnostics.ts'
-import { defineExtension } from './extension.ts'
-import type { Config, UserConfig } from './types.ts'
-import type { Adapter } from './adapter.ts'
-import type { Filter, Plugin } from './plugin.ts'
-import type { KubbEvent, KubbEventPayloads, KubbEventType } from './kubbEvents.ts'
-import { createRun, getEventSource } from './run.ts'
-import { runOutputPasses } from './output/runOutputPasses.ts'
+import { type Diagnostic, Diagnostics } from './diagnostics/diagnostics.ts'
+import { defineExtension } from './plugin/extension.ts'
+import type { Config, UserConfig } from './config/config.ts'
+import type { Adapter } from './plugin/adapter.ts'
+import type { Filter, Plugin } from './plugin/plugin.ts'
+import type { KubbEvent, KubbEventPayloads, KubbEventType } from './generate/events.ts'
+import { createRun, getEventSource } from './generate/create-run.ts'
+import { runOutputPasses } from './output/run-output-passes.ts'
 
 // The real passes still run, and a test can stand in for them or check that the build skipped them.
-vi.mock('./output/runOutputPasses.ts', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('./output/runOutputPasses.ts')>()
+vi.mock('./output/run-output-passes.ts', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./output/run-output-passes.ts')>()
   return { ...actual, runOutputPasses: vi.fn(actual.runOutputPasses) }
 })
 
@@ -492,6 +492,13 @@ describe('Kubb#generate', () => {
     expect(result.diagnostics).toMatchObject([{ code: Diagnostics.code.invalidPluginOptions, message: 'plugins[0] is null, not a plugin.' }])
     expect(ofType({ events, type: 'kubb:diagnostic' }).map(({ data }) => data.code)).toStrictEqual([Diagnostics.code.invalidPluginOptions])
     expect(events.at(-1)).toMatchObject({ type: 'kubb:run:done', data: { status: 'failed', errors: 1 } })
+  })
+
+  it('returns a failed result for a shared option without a path', async () => {
+    const result = await createKubb(makeConfig({ shared: {} as Config['shared'] })).generate({ throwOnError: false })
+
+    expect(result.success).toBe(false)
+    expect(result.diagnostics.some(({ severity }) => severity === 'error')).toBe(true)
   })
 
   it('throws one AggregateError with a Diagnostics.Error per error diagnostic, after it sent kubb:run:done', async () => {

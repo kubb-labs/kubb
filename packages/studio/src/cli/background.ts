@@ -8,9 +8,9 @@ import path from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { Diagnostics } from '@kubb/core'
 import { x } from 'tinyexec'
-import '../studioDiagnostics.ts'
+import '../generation/studio-diagnostics.ts'
 import { getProjectKubbHome } from './credentials.ts'
-import type { PreparedConnection, StudioOptions, WorkerState } from './run.ts'
+import type { PreparedConnection, StudioOptions, WorkerState } from './run-studio.ts'
 
 export type WorkerRecord = {
   id: string
@@ -357,7 +357,7 @@ export async function startWorkerServer(options: WorkerServerOptions): Promise<W
 
 export type WorkerLaunch = { options: StudioOptions; prepared: PreparedConnection }
 
-// The caller passes `prepare`, so this file does not import `run.ts`, which loads it lazily.
+// The caller passes `prepare`, so this file does not import `run-studio.ts`, which loads it lazily.
 /**
  * Spawns the detached background worker, hands it the prepared connection over IPC, and waits for
  * its `{ started: true }` answer. A worker that exits, answers anything else, or misses the timeout

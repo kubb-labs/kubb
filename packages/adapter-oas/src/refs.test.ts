@@ -2,7 +2,7 @@ import { ast, type Diagnostic, Diagnostics } from '@kubb/kit'
 import type { SchemaObject } from '@kubb/schema-json'
 import { describe, expect, it } from 'vitest'
 import { adapterOas } from './adapter.ts'
-import type { Document } from './types.ts'
+import type { Document } from './model/document.ts'
 
 const petSchema: SchemaObject = { type: 'object', properties: { name: { type: 'string' } } }
 

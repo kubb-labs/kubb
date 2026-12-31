@@ -1,0 +1,196 @@
+import { ast, type SchemaNode } from '@kubb/ast'
+import { createMockedAdapter } from '@kubb/core/mocks'
+import { describe, expect, it, vi } from 'vitest'
+
+const checkout = vi.hoisted(() => ({ path: '/tmp/kubb-git/spec.yaml', dir: '/tmp/kubb-git', dispose: vi.fn(async () => {}) }))
+vi.mock('./git-input.ts', async (importOriginal) => ({ ...(await importOriginal<object>()), checkoutGitInput: vi.fn(async () => checkout) }))
+
+import { detectSharedSchemas } from './detect-shared-schemas.ts'
+import { checkoutGitInput } from './git-input.ts'
+import { createRun } from '../generate/create-run.ts'
+import type { Config } from '../config/config.ts'
+
+const ref = (name: string) => ast.factory.createSchema({ type: 'ref', name, ref: `#/components/schemas/${name}` })
+const object = (name: string, properties: Record<string, SchemaNode>) =>
+  ast.factory.createSchema({
+    type: 'object',
+    name,
+    properties: Object.entries(properties).map(([key, schema]) => ast.factory.createProperty({ name: key, schema })),
+  })
+const string = () => ast.factory.createSchema({ type: 'string' })
+
+function makeConfig(schemas: Array<SchemaNode>, shared: Config['shared'] = { path: './gen/common' }): Config {
+  return {
+    root: '/project',
+    input: './spec.json',
+    output: { path: './gen/api', write: false },
+    shared,
+    adapter: createMockedAdapter({ parse: vi.fn(async () => ({ node: ast.factory.createInput({ schemas }), document: null })) }),
+    plugins: [],
+  }
+}
+
+// Collects the messages detection sends.
+async function detect(configs: Array<Config>) {
+  const run = createRun()
+  const result = await detectSharedSchemas({ configs, run })
+  run.close()
+  const events = await Array.fromAsync(run.events)
+  const warnings = events.map((event) => event.type === 'kubb:message' && event.data.message)
+  return { schemas: result.map((entry) => entry?.names), warnings, result }
+}
+
+describe('detectSharedSchemas', () => {
+  it('shares a schema that only some configs define, and lists on each config only the shared schemas it defines', async () => {
+    const name = () => ast.factory.createSchema({ type: 'string', name: 'Name' })
+    const address = () => object('Address', { street: string() })
+    const pets = makeConfig([name(), address(), object('Pet', { name: ref('Name') })])
+    const shop = makeConfig([address(), object('Order', { address: ref('Address') })])
+    const components = makeConfig([name()])
+
+    const { schemas } = await detect([pets, shop, components])
+
+    expect(schemas).toStrictEqual([['Name', 'Address'], ['Address'], ['Name']])
+  })
+
+  it('shares a schema with the configs that define it the same, and the schemas that reference it, when another defines it differently', async () => {
+    const badge = () => object('Badge', { tag: ref('Tag') })
+    const pets = makeConfig([object('Tag', { label: string() }), badge()])
+    const shop = makeConfig([object('Tag', { label: string() }), badge()])
+    const components = makeConfig([object('Tag', { text: string() }), badge()])
+
+    const { schemas, warnings } = await detect([pets, shop, components])
+
+    expect(schemas).toStrictEqual([['Tag', 'Badge'], ['Tag', 'Badge'], []])
+    expect(warnings).toStrictEqual([expect.stringMatching(/^The specs define these schemas differently: Tag\. The largest group/)])
+  })
+
+  it('parses a git input from its checkout, made with the git options of the run, and deletes the checkout afterwards', async () => {
+    const animals = { ...makeConfig([string()]), input: 'git+https://github.com/org/api.git#main:spec.yaml' }
+    const fruits = makeConfig([string()])
+
+    await detectSharedSchemas({ configs: [animals, fruits], run: createRun(), git: { publicOnly: true } })
+
+    expect(checkoutGitInput).toHaveBeenCalledWith(animals.input, undefined, { publicOnly: true })
+    expect(animals.adapter!.parse).toHaveBeenCalledWith({ type: 'path', path: checkout.path, root: checkout.dir }, expect.anything())
+    expect(checkout.dispose).toHaveBeenCalledOnce()
+  })
+
+  it('shares nothing, without parsing, when fewer than two configs set shared', async () => {
+    const unshared = { ...makeConfig([string()]), shared: undefined }
+    const alone = makeConfig([string()])
+
+    const { schemas } = await detect([unshared, alone])
+
+    expect(schemas).toStrictEqual([undefined, []])
+    for (const config of [unshared, alone]) expect(config.adapter!.parse).not.toHaveBeenCalled()
+  })
+
+  it('compares the configs of each shared path on their own', async () => {
+    const tag = (field: string) => object('Tag', { [field]: string() })
+    const a = makeConfig([tag('label')])
+    const b = makeConfig([tag('label')])
+    const c = makeConfig([tag('text')], { path: './gen/other' })
+    const d = makeConfig([tag('text')], { path: './gen/other' })
+    const e = makeConfig([tag('text')], { path: './gen/other' })
+
+    const { schemas } = await detect([a, b, c, d, e])
+
+    expect(schemas).toStrictEqual([['Tag'], ['Tag'], ['Tag'], ['Tag'], ['Tag']])
+  })
+
+  it('gives the configs of one shared directory the same record of written files, and another directory its own', async () => {
+    const { result } = await detect([makeConfig([string()]), makeConfig([string()]), makeConfig([string()], { path: './gen/other' })])
+    const [first, second, other] = result.map((entry) => entry!.written)
+
+    expect(second).toBe(first)
+    expect(other).not.toBe(first)
+  })
+
+  it('marks the first config of a shared directory to clean it when any config that uses it sets output.clean', async () => {
+    const animals = makeConfig([string()])
+    const fruits = { ...makeConfig([string()]), output: { path: './gen/fruits', clean: true } }
+    const alone = { ...makeConfig([string()], { path: './gen/other' }), output: { path: './gen/alone', clean: true } }
+
+    const { result } = await detect([animals, fruits, alone])
+
+    expect(result.map((entry) => entry?.clean)).toStrictEqual([true, false, true])
+  })
+
+  it('keeps the files of a shared directory when one of its specs fails to parse, and still cleans another directory', async () => {
+    const withClean = (config: Config): Config => ({ ...config, output: { ...config.output, clean: true } })
+    const animals = withClean(makeConfig([string()]))
+    const fruits = withClean(makeConfig([string()]))
+    const other = withClean(makeConfig([string()], { path: './gen/other' }))
+    vi.mocked(fruits.adapter!.parse).mockRejectedValue(new Error('broken'))
+
+    const { result, schemas } = await detect([animals, fruits, other])
+
+    expect(result.map((entry) => entry?.clean)).toStrictEqual([false, false, true])
+    expect(schemas).toStrictEqual([[], [], []])
+  })
+
+  it('reads no spec of an invalid config, and keeps the files of its shared directory', async () => {
+    const animals = { ...makeConfig([string()]), output: { path: './gen/animals', clean: true } }
+    const fruits = { ...makeConfig([string()]), security: {} }
+
+    const { result, schemas } = await detect([animals, fruits])
+
+    expect(fruits.adapter!.parse).not.toHaveBeenCalled()
+    expect(result.map((entry) => entry?.clean)).toStrictEqual([false, false])
+    expect(schemas).toStrictEqual([[], []])
+  })
+
+  it('keeps the schemas whose refs every sharing spec also shares, on random specs', async () => {
+    let seed = 11
+    const random = (max: number) => {
+      seed = (seed * 1103515245 + 12345) % 2 ** 31
+      return Math.floor((seed / 2 ** 31) * max)
+    }
+
+    for (let round = 0; round < 40; round++) {
+      const names = Array.from({ length: 2 + random(6) }, (_, i) => `N${i}`)
+      const refsOf = new Map(names.map((name) => [name, names.filter(() => random(3) === 0)]))
+      const specs = Array.from({ length: 2 + random(3) }, () =>
+        names.filter(() => random(4) !== 0).map((name) => ({ name, variant: random(4) === 0 ? 'number' : 'string' })),
+      )
+      const configs = specs.map((spec) =>
+        makeConfig(
+          spec.map(({ name, variant }) =>
+            object(name, {
+              value: ast.factory.createSchema({ type: variant as 'string' }),
+              ...Object.fromEntries(refsOf.get(name)!.map((target) => [target, ref(target)])),
+            }),
+          ),
+        ),
+      )
+
+      // The fixed point, computed one full pass at a time.
+      let sharedBy = new Map<string, Set<number>>()
+      for (const name of names) {
+        const byVariant = new Map<string, Set<number>>()
+        specs.forEach((spec, index) => {
+          const entry = spec.find((schema) => schema.name === name)
+          if (entry) byVariant.set(entry.variant, (byVariant.get(entry.variant) ?? new Set()).add(index))
+        })
+        const largest = [...byVariant.values()].reduce<Set<number>>((best, next) => (next.size > best.size ? next : best), new Set())
+        if (largest.size >= 2) sharedBy.set(name, largest)
+      }
+      for (let changed = true; changed;) {
+        changed = false
+        const next = new Map<string, Set<number>>()
+        for (const [name, indexes] of sharedBy) {
+          const keep = new Set([...indexes].filter((index) => refsOf.get(name)!.every((target) => sharedBy.get(target)?.has(index))))
+          changed ||= keep.size !== indexes.size
+          if (keep.size >= 2) next.set(name, keep)
+        }
+        sharedBy = next
+      }
+      const expected = specs.map((_, index) => [...sharedBy].flatMap(([name, indexes]) => (indexes.has(index) ? [name] : [])).sort())
+
+      const { schemas } = await detect(configs)
+
+      expect(schemas.map((names) => [...names!].sort())).toStrictEqual(expected)
+    }
+  })
+})

@@ -1,10 +1,10 @@
 import { ast } from '@kubb/ast'
 import { describe, expect, it } from 'vitest'
-import { Diagnostics } from '../diagnostics.ts'
-import { defineExtension } from '../extension.ts'
+import { Diagnostics } from '../diagnostics/diagnostics.ts'
+import { defineExtension } from '../plugin/extension.ts'
 import { createKubb } from '../kubb.ts'
-import type { Plugin } from '../plugin.ts'
-import type { Config } from '../types.ts'
+import type { Plugin } from '../plugin/plugin.ts'
+import type { Config } from '../config/config.ts'
 
 function makeFile(filePath: string, name: string, meta?: Record<string, unknown>) {
   return ast.factory.createFile({

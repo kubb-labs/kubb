@@ -1,5 +1,6 @@
 import { type ast, Diagnostics } from '@kubb/kit'
-import type { Document, ServerObject, ServerOptions, ServerVariableObject } from '../types.ts'
+import type { ServerOptions } from '../adapter-options.ts'
+import type { Document, ServerObject, ServerVariableObject } from './document.ts'
 
 /**
  * Reads the server URL from the document's `servers` array at `server.index`,

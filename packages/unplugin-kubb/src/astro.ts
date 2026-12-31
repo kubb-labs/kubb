@@ -1,4 +1,4 @@
-import type { UnpluginKubbOptions } from './unpluginFactory.ts'
+import type { UnpluginKubbOptions } from './unplugin-factory.ts'
 import vitePlugin from './vite.ts'
 
 export default (options: UnpluginKubbOptions) => ({

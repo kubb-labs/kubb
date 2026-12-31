@@ -1,4 +1,4 @@
-import type { KubbReactElement, KubbReactNode, Key } from './types'
+import type { KubbReactElement, KubbReactNode, Key } from './kubb-react-element'
 
 import type { ast } from '@kubb/ast'
 

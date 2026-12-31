@@ -15,13 +15,13 @@ vi.mock('@internals/utils', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@internals/utils')>()),
   read: vi.fn(),
 }))
-vi.mock('../push.ts', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../push.ts')>()),
+vi.mock('../generation/push-input.ts', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../generation/push-input.ts')>()),
   pushInput: vi.fn(),
 }))
 
 const { read } = await import('@internals/utils')
-const { pushInput } = await import('../push.ts')
+const { pushInput } = await import('../generation/push-input.ts')
 const { push } = await import('./push.ts')
 
 const SPEC = 'openapi: 3.0.3\n'

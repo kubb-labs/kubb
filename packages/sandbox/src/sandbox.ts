@@ -1,9 +1,9 @@
 import type { BootProgress, CowDisk, CreateKernelOptions, DistroDisk, KernelHandle, NetSpec } from 'unkernel/web'
 import { version } from '../package.json'
-import { createExtensionsStore, type ExtensionsStore, type KeptExtension, type SavedExtension } from './extensionsStore.ts'
-import { type Guest, markSaved, packChanges, unpackChanges } from './guestFiles.ts'
+import { createExtensionsStore, type ExtensionsStore, type KeptExtension, type SavedExtension } from './extensions-store.ts'
+import { type Guest, markSaved, packChanges, unpackChanges } from './guest-files.ts'
 import { createLineSplitter, describeBootProgress, describeDownload, formatMegabytes } from './progress.ts'
-import { fetchSnapshot } from './snapshotCache.ts'
+import { fetchSnapshot } from './snapshot-cache.ts'
 
 /** The steps of a sandbox start, in order. */
 export type SandboxStep = 'runtime' | 'support' | 'download' | 'disks' | 'resume' | 'connect'

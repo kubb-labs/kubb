@@ -1,11 +1,11 @@
 import { escapePointerToken } from '@internals/utils'
 import type { ast } from '@kubb/kit'
 import { collectSiblingProperties, isReference, pickExtensions, type ReferenceObject, type Refs, type SchemaObject } from '@kubb/schema-json'
-import { getBinaryFallbackSchema } from '../oas.ts'
-import { scanSchema } from '../schemaDiagnostics.ts'
-import type { Document, EncodingObject, ExampleObject, MediaTypeObject } from '../types.ts'
-import { getItemShape } from './eventStream.ts'
-import { getItemSchema, isEventStream, isStream } from './mediaType.ts'
+import { getBinaryFallbackSchema } from './mime-type.ts'
+import { scanSchema } from '../schema-diagnostics.ts'
+import type { Document, EncodingObject, ExampleObject, MediaTypeObject } from './document.ts'
+import { getItemShape } from './event-stream.ts'
+import { getItemSchema, isEventStream, isStream } from './media-type.ts'
 
 const PARAMETER_STYLES = new Set(['matrix', 'label', 'form', 'simple', 'spaceDelimited', 'pipeDelimited', 'deepObject', 'cookie'])
 

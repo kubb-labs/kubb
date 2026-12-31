@@ -1,7 +1,7 @@
 import { pickStrings, unescapePointerToken } from '@internals/utils'
 import type { ast } from '@kubb/kit'
 import type { Refs } from '@kubb/schema-json'
-import type { Document, SecuritySchemeObject } from '../types.ts'
+import type { Document, SecuritySchemeObject } from './document.ts'
 
 const SCHEME_POINTER = '#/components/securitySchemes/'
 const API_KEY_LOCATIONS = new Set(['header', 'query', 'cookie'])

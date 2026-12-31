@@ -1,6 +1,6 @@
 import type { ValueOf } from '@internals/utils'
-import { type ArrayExpression, nodeTypes, type ObjectExpression } from './ast.ts'
-import type { OptionValue } from './types.ts'
+import { type ArrayExpression, nodeTypes, type ObjectExpression } from './source-nodes.ts'
+import type { OptionValue } from './config-edit.ts'
 
 /**
  * A valid JavaScript identifier, so an import name can only ever print as `import { name } from`,

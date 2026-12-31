@@ -2,9 +2,9 @@ import { escapePointerToken } from '@internals/utils'
 import { pascalCase } from '@kubb/core'
 import { ast, macroEnumName } from '@kubb/kit'
 import { pickExtensions, type SchemaObject } from '@kubb/schema-json'
-import type { OperationParseContext } from '../operation.ts'
-import { scanSchema } from '../schemaDiagnostics.ts'
-import type { MediaTypeObject, ParameterObject } from '../types.ts'
+import type { OperationParseContext } from './parse-operation.ts'
+import { scanSchema } from '../schema-diagnostics.ts'
+import type { MediaTypeObject, ParameterObject } from './document.ts'
 import { getEncodingFields, getExamples, getMediaType, pickStyleFields } from './content.ts'
 
 export type ParameterContext = Pick<OperationParseContext, 'options' | 'parseSchema' | 'refs'> & {

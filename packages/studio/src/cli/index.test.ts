@@ -14,7 +14,7 @@ const startWorker = vi.hoisted(() => vi.fn())
 const stopWorker = vi.hoisted(() => vi.fn())
 const clearCredentials = vi.hoisted(() => vi.fn())
 
-vi.mock('./run.ts', () => ({
+vi.mock('./run-studio.ts', () => ({
   runStudio,
   login,
   connect,

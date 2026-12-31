@@ -1,6 +1,6 @@
 import { configArg, logLevelArg } from '@internals/shared/cli'
 import { studioConnectionArgs, studioOpenArg, studioPermissionArgs } from '../args.ts'
-import { studioCommand } from './studioCommand.ts'
+import { studioCommand } from './studio-command.ts'
 
 const connectionArgs = {
   ...configArg,
@@ -44,7 +44,7 @@ export const command = studioCommand({
   args,
   block: (values) => !!values.attach,
   async action(options, values) {
-    const { connect, prepareConnection } = await import('../run.ts')
+    const { connect, prepareConnection } = await import('../run-studio.ts')
     if (values.attach) return connect(options)
     const { startWorker } = await import('../background.ts')
     return startWorker(options, () => prepareConnection(options))
@@ -62,7 +62,7 @@ export const runCommand = studioCommand({
   args: runArgs,
   block: (values) => !values.detach,
   async action(options, values) {
-    const { connect, prepareConnection } = await import('../run.ts')
+    const { connect, prepareConnection } = await import('../run-studio.ts')
     if (!values.detach) return connect(options)
     const { startWorker } = await import('../background.ts')
     return startWorker(options, () => prepareConnection(options))

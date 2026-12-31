@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { type Diagnostic, Diagnostics } from '@kubb/kit'
-import type { Document } from '../types.ts'
+import type { Document } from '../model/document.ts'
 import { validateDocument, validateDocumentInWorker } from './validate.ts'
 
 // Records each result a validation worker posts, so a test can tell the worker from the in-place fallback.

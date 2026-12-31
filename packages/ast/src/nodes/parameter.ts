@@ -1,5 +1,5 @@
-import { nodeKinds } from '../constants.ts'
-import { applyOptionality } from '../optionality.ts'
+import { nodeKinds } from './node-kinds.ts'
+import { applyOptionality } from './optionality.ts'
 import type { BaseNode } from './base.ts'
 import type { EncodingNode, ExampleNode } from './content.ts'
 import type { SchemaNode } from './schema.ts'

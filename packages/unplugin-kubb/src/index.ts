@@ -1,11 +1,11 @@
 import { createUnplugin } from 'unplugin'
-import { unpluginFactory } from './unpluginFactory.ts'
+import { unpluginFactory } from './unplugin-factory.ts'
 
 export { configFileCandidates, findConfigFile, loadConfigFile } from '@internals/shared'
-export { generateModule, selectConfig } from './generateModule.ts'
+export { generateModule, selectConfig } from './generate-module.ts'
 export { applyDefaults } from '@internals/shared/defaults'
-export { unpluginFactory } from './unpluginFactory.ts'
-export type { UnpluginKubbOptions } from './unpluginFactory.ts'
+export { unpluginFactory } from './unplugin-factory.ts'
+export type { UnpluginKubbOptions } from './unplugin-factory.ts'
 
 const plugin = /* #__PURE__ */ createUnplugin(unpluginFactory)
 

@@ -1,4 +1,4 @@
-import { nodeKinds } from '../constants.ts'
+import { nodeKinds } from './node-kinds.ts'
 import { type BaseNode, nodeFactory } from './base.ts'
 
 /**

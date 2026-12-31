@@ -1,0 +1,55 @@
+import { createRun, type KubbEventInput } from '@kubb/core'
+import { describe, expect, it } from 'vitest'
+import { RunnerEvents } from './runner-events.ts'
+
+const MAX_QUEUED = 1_024
+const warning: KubbEventInput = { type: 'kubb:message', data: { level: 'warn', message: 'careful' } }
+
+describe('RunnerEvents', () => {
+  it('sends the events of a run to Studio and to the host', async () => {
+    const events = new RunnerEvents()
+    const run = createRun({ id: 'run-1' })
+    const stream = events.relay({ run, result: Promise.resolve() })
+    run.emit(warning)
+    run.close()
+    const studio = await Array.fromAsync(stream)
+    events.close()
+
+    expect(studio).toMatchObject([{ ...warning, run: { id: 'run-1' } }])
+    expect(await Array.fromAsync(events.stream)).toStrictEqual(studio)
+  })
+
+  it('keeps sending a run to Studio when the host reads nothing', async () => {
+    const run = createRun()
+    const reading = Array.fromAsync(new RunnerEvents().relay({ run, result: Promise.resolve() }))
+    for (let index = 0; index < MAX_QUEUED * 2; index++) {
+      run.emit(warning)
+      if (index % 100 === 0) await new Promise(setImmediate)
+    }
+    run.close()
+
+    await expect(reading).resolves.toHaveLength(MAX_QUEUED * 2)
+  })
+
+  it('rejects the stream of a run that ends with an error, after the events before it', async () => {
+    const run = createRun()
+    const reader = new RunnerEvents().relay({ run, result: Promise.reject(new Error('broken spec')) }).getReader()
+    const reading = reader.read()
+    run.emit(warning)
+    run.close()
+
+    await expect(reading).resolves.toMatchObject({ value: warning })
+    await expect(reader.read()).rejects.toThrow('broken spec')
+  })
+
+  it('ends the stream of a canceled run at once, while the build still stops', async () => {
+    const run = createRun()
+    const reading = new RunnerEvents()
+      .relay({ run, result: new Promise(() => {}) })
+      .getReader()
+      .read()
+    run.cancel(new Error('Generation canceled'))
+
+    await expect(reading).rejects.toBeUndefined()
+  })
+})

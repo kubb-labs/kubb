@@ -5,8 +5,8 @@ import { readTelemetrySettings, writeTelemetrySettings } from '@internals/shared
 import { getAgentProfile } from 'gunshi/agent'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { run } from './index.ts'
-import * as updateCheck from './utils/updateCheck.ts'
-import * as updateNotice from './utils/updateNotice.ts'
+import * as updateCheck from './update/update-check.ts'
+import * as updateNotice from './update/update-notice.ts'
 
 vi.mock('gunshi/agent', () => ({ getAgentProfile: vi.fn(() => ({ isAgent: false })) }))
 

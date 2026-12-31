@@ -1,7 +1,7 @@
 import type { DiagnosticLocation } from '@kubb/core'
 import { Diagnostics } from '@kubb/kit'
-import type { Document } from '../types.ts'
-import type { SpecError, ValidationErrors, WorkerResult } from './validateSpec.ts'
+import type { Document } from '../model/document.ts'
+import type { SpecError, ValidationErrors, WorkerResult } from './validate-spec.ts'
 
 /** Where a validation problem sits in the spec, so the summary can print its line. */
 function locationOf({ pointer, ref }: SpecError): DiagnosticLocation | undefined {
@@ -31,7 +31,7 @@ function reportInvalidSpec(message: string, location?: DiagnosticLocation): void
 export async function validateDocument(document: Document, { throwOnError = false }: { throwOnError?: boolean } = {}): Promise<void> {
   // The heaviest dependency in the package, and every config importing `@kubb/adapter-oas` would
   // pay for it even with `validate` off.
-  const { validateSpec } = await import('./validateSpec.ts')
+  const { validateSpec } = await import('./validate-spec.ts')
   // `validateSpec` dereferences its input in place, so clone to keep the cached document intact.
   const result = await validateSpec(structuredClone(document))
   if (throwOnError) return throwResult(result)
@@ -79,8 +79,8 @@ export async function validateDocumentInWorker(document: Document): Promise<void
   let message: WorkerResult
   try {
     const { Worker } = await import('node:worker_threads')
-    // Tests run the `.ts` source; the build emits `validateWorker.js` next to the bundle.
-    const workerFile = import.meta.url.endsWith('.ts') ? './validateWorker.ts' : './validateWorker.js'
+    // Tests run the `.ts` source; the build emits `validate-worker.js` next to the bundle.
+    const workerFile = import.meta.url.endsWith('.ts') ? './validate-worker.ts' : './validate-worker.js'
     // `workerData` is a structured clone, so the worker can dereference it without touching the cached document.
     const worker = new Worker(new URL(workerFile, import.meta.url), { workerData: document, resourceLimits: VALIDATION_WORKER_LIMITS })
     message = await new Promise<WorkerResult>((resolve, reject) => {
