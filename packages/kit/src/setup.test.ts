@@ -1,11 +1,10 @@
 import { resolve } from 'node:path'
 import { ast } from '@kubb/ast'
-import { type Config, Diagnostics, type Plugin } from '@kubb/core'
+import { Diagnostics, Resolver } from '@kubb/core'
+import type { Config, Plugin, ResolverInput } from '@kubb/core'
 import { createMockedAdapter, Driver } from '@kubb/core/mocks'
 import { describe, expect, it } from 'vitest'
 import { defineExtension } from './extension.ts'
-import { Resolver } from '@kubb/core'
-import type { ResolverInput } from '@kubb/core'
 import { defineTemplate } from './template.ts'
 
 async function build(...plugins: Array<Plugin>) {

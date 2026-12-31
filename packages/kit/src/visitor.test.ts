@@ -1,5 +1,6 @@
 import { ast, type OperationNode, type Printer, type PrinterFactoryOptions, type SchemaNode } from '@kubb/ast'
-import { type Config, type Plugin } from '@kubb/core'
+import { Resolver } from '@kubb/core'
+import type { Config, Plugin, PrinterContext } from '@kubb/core'
 import { createMockedAdapter, Driver } from '@kubb/core/mocks'
 import { describe, expect, it, vi } from 'vitest'
 import { Code, File, Schema } from '@kubb/renderer-jsx'
@@ -7,8 +8,6 @@ import { jsx } from '@kubb/renderer-jsx/jsx-runtime'
 import { definePrinter } from './printer.ts'
 import { defineTemplate } from './template.ts'
 import { defineExtension } from './extension.ts'
-import { Resolver } from '@kubb/core'
-import type { PrinterContext } from '@kubb/core'
 
 const ref = (name: string) => ast.factory.createSchema({ type: 'ref', name, ref: `#/components/schemas/${name}` })
 
