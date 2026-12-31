@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { isCIEnvironment } from './is-ci-environment.ts'
+import { isCIEnvironment } from './runtime.ts'
 
 const providers = [
   'CI',

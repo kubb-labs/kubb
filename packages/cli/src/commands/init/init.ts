@@ -1,5 +1,5 @@
 import { defineWithTypes } from 'gunshi'
-import { dryRunId, type DryRunExtensions } from '../command-args.ts'
+import { dryRunId, type DryRunExtensions } from '../args.ts'
 
 export const command = defineWithTypes<{ extensions: DryRunExtensions }>()({
   name: 'init',

@@ -1,7 +1,8 @@
 import { hash } from 'node:crypto'
+import { existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { emptyDir, existsSync, readIfExists, writeRaw } from '@internals/utils'
+import { emptyDir, readIfExists, writeRaw } from '@internals/utils'
 
 /**
  * Where Studio keeps recent generations: files under plain keys inside one folder.

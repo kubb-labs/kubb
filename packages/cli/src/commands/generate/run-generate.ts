@@ -28,9 +28,9 @@ import {
 import { formatMs, getElapsedMs, isKeyOf, loadModule, pluralize, settled } from '@internals/utils'
 import { createKubb, createRun, type Diagnostic, type Config, Diagnostics, getInputKind } from '@kubb/core'
 import { version } from '../../../package.json'
-import { getBanner } from '../../ui/mascot.ts'
+import { getBanner } from '../../ui/banner.ts'
 import { isOutdated } from '../../registry/registry.ts'
-import { getLatestVersion } from '../../version-check/update-check.ts'
+import { getLatestVersion } from '../../version-check/latest-version.ts'
 import { startWatcher } from './watcher.ts'
 
 /** The formatter names from `Config['output'].format`, without `'auto'` (detection, not a tool) and `false` (skip). */

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import * as terminal from '@kubb/core/internal/terminal'
-import { getBanner } from './mascot.ts'
+import { getBanner } from './banner.ts'
 
 /** Gives the test worker's stdout the terminal members the banner reads, and puts the old ones back on dispose. */
 function fakeTerminal(members: Partial<Record<'hasColors' | 'columns', unknown>>): Disposable {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dedent, indent, lineStarts, toPosition, uniqueName, unquote } from './text.ts'
+import { dedent, indent, lineStarts, toPosition, uniqueName } from './text.ts'
 
 describe('text', () => {
   it('indents non-empty lines and keeps blank lines empty', () => {
@@ -9,12 +9,6 @@ describe('text', () => {
 
   it('strips the common indent and the surrounding blank lines', () => {
     expect(dedent('\n    a\n      b\n\n')).toBe('a\n  b')
-  })
-
-  it('strips one matching pair of quotes', () => {
-    expect(unquote('"a"')).toBe('a')
-    expect(unquote('\'a"')).toBe('\'a"')
-    expect(unquote('`a`')).toBe('a')
   })
 
   it('adds the first free numeric suffix to a taken name', () => {

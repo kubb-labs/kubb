@@ -4,7 +4,7 @@ import { cli, type Command } from 'gunshi'
 import { exitCode, exitCodeOf, isAgent, isDisabled as isTelemetryDisabled, readTelemetrySettings, writeTelemetrySettings } from '@kubb/core/internal/terminal'
 import { isKeyOf, keysOf } from '@internals/utils'
 import { version } from '../package.json'
-import { getBanner, wantsMascot } from './ui/mascot.ts'
+import { getBanner, wantsBanner } from './ui/banner.ts'
 import { command as generateCommand } from './commands/generate/generate.ts'
 
 /** The subcommands besides `generate`, imported only when the run needs them, so `kubb generate` never loads their code. */
@@ -70,7 +70,7 @@ export async function run(argv: Array<string> = process.argv.slice(2)): Promise<
   // `generate` prints its own update notice.
   const printsOnly = args.some((arg) => PRINT_FLAGS.has(arg))
   const wantsUpdateNotice = !isJsonOutput && (printsOnly || Object.hasOwn(commandLoaders, name))
-  const updateNotice = wantsUpdateNotice ? (await import('./version-check/update-notice.ts')).startUpdateNotice({ current: version }) : undefined
+  const updateNotice = wantsUpdateNotice ? (await import('./version-check/version-notice.ts')).startVersionNotice({ current: version }) : undefined
 
   // gunshi rethrows the error after `onErrorCommand`, which already printed it, so `bin/kubb.js` must not print it again.
   let printedError: unknown
@@ -90,7 +90,7 @@ export async function run(argv: Array<string> = process.argv.slice(2)): Promise<
     renderHeader: isJsonOutput
       ? null
       : async (ctx) => {
-          if (!wantsMascot({ commandPath: ctx.commandPath, values: ctx.values })) return ''
+          if (!wantsBanner({ commandPath: ctx.commandPath, values: ctx.values })) return ''
 
           // Gunshi adds a blank line after returned headers; the first prompt already supplies its guide.
           ctx.log(getBanner(version, ctx.commandPath.join(' ') || 'generate'))

@@ -1,4 +1,4 @@
-import { isRecord } from './is-record.ts'
+import { isRecord } from './object.ts'
 import { redactUrls } from './url.ts'
 
 /**
