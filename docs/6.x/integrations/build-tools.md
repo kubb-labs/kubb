@@ -26,7 +26,7 @@ navigation:
 | [Astro](/docs/6.x/integrations/build-tools/astro)       | `kubb/astro`    | `astro.config.mjs`   |
 
 > [!IMPORTANT]
-> Kubb does not run in the Vite, Nuxt, or Astro dev server. Run `kubb generate` before starting one.
+> Kubb does not run in the Vite or Astro dev server. Run `kubb generate` before starting one. `kubb/nuxt` also generates when `nuxt dev` starts.
 
 ## The `config` option
 
@@ -59,7 +59,4 @@ Importing a spec returns every plugin's output as one module, without files, eve
 It uses the config whose `input` is that spec, or else the first config without `input`.
 
 > [!WARNING]
-> The import fails with:
->
-> - A plugin whose code imports a separate file, such as the client runtime of `@kubb/plugin-axios`. The module leaves that file out. Set the plugin's `importPath` to a module that holds the runtime.
-> - `kubb/nuxt` in Nitro code, such as `server/api`. It loads a spec in the Vue client and server builds and in `nuxt dev`.
+> The import fails with a plugin whose code imports a separate file, such as the client runtime of `@kubb/plugin-axios`. The module leaves that file out. Set the plugin's `importPath` to a module that holds the runtime.

@@ -6,7 +6,7 @@ import { createMockedAdapter } from '@kubb/core/testing'
 import { defineExtension, type UserConfig } from '@kubb/core'
 import { describe, expect, onTestFinished, test, vi } from 'vitest'
 import type { UnpluginBuildContext, UnpluginOptions } from 'unplugin'
-import { unpluginFactory } from './unplugin-factory.ts'
+import { generateOnce, unpluginFactory } from './unplugin-factory.ts'
 
 /** The plugin that runs the generation, the first of the two the factory returns. */
 function getPluginOptions(options: Array<UnpluginOptions>) {
@@ -172,6 +172,16 @@ describe('unpluginFactory', () => {
     await fs.writeFile(path.join(root, 'kubb.config.ts'), "export default { output: { path: './gen' } }\n")
 
     await expect(pluginOptions.buildStart?.call(createBuildContext())).resolves.toBeUndefined()
+  })
+
+  test('generates outside a bundler, and fails when no config is found', async () => {
+    const root = await createRoot()
+    const setup = vi.fn()
+
+    await generateOnce({ config: createConfig(setup) })
+
+    expect(setup).toHaveBeenCalledTimes(1)
+    await expect(generateOnce({ cwd: root })).rejects.toThrow('[unplugin-kubb] Config is not set')
   })
 
   test('watches the files an imported spec refers to', async () => {
