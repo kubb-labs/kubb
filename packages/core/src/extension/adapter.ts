@@ -21,7 +21,7 @@ import type { DiagnosticLocation } from '../diagnostics/diagnostics.ts'
 export type AdapterSource = { type: 'path'; path: string; root?: string | undefined } | { type: 'data'; data: unknown; root?: string | undefined }
 
 /**
- * What `adapter.parse` takes besides the source. `signal` stops it when the build is canceled.
+ * What `adapter.parse` takes besides the source. `signal` stops it when the generation is canceled.
  */
 export type AdapterParseOptions = { signal?: AbortSignal | undefined }
 

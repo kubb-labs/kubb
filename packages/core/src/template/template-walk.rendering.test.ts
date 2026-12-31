@@ -179,7 +179,7 @@ test('links each source without a pointer to the node its file was generated fro
   }
 })
 
-describe('build template rendering', () => {
+describe('generation template rendering', () => {
   it('runs added macros in order, isolated per plugin, before the templates see a node', async () => {
     const seen: Array<{ plugin: string; name: string | null | undefined }> = []
     const rename = (suffix: string): Macro => ({ name: suffix, schema: (node: SchemaNode) => ({ ...node, name: `${node.name}${suffix}` }) })

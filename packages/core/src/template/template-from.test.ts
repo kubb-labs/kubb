@@ -1,14 +1,14 @@
 import { ast } from '@kubb/ast'
 import { describe, expect, it } from 'vitest'
-import { type BuildState, readResolver as readResolverIn, registerProvided } from './build-state.ts'
-import { Generation } from '../generate/build.ts'
+import { type GenerationState, readResolver as readResolverIn, registerProvided } from './generation-state.ts'
+import { Generation } from '../generate/generation.ts'
 import { Diagnostics } from '../diagnostics/diagnostics.ts'
 import type { FileContext } from './template-file.ts'
-import { type From, type FromResolver, resolveFrom } from './resolve-from.ts'
+import { type From, type FromResolver, resolveFrom } from './template-from.ts'
 import type { Config } from '../config/config.ts'
 import { Resolver } from '../resolver/resolver.ts'
 
-type TestContext = FileContext & { build: BuildState }
+type TestContext = FileContext & { generation: GenerationState }
 
 const buildConfig = { plugins: [{ meta: { name: 'plugin-ts' } }, { meta: { name: 'plugin-zod' } }] } as unknown as Config
 const point = ast.factory.createSchema({ type: 'object', name: 'Point', properties: [] })
@@ -50,7 +50,7 @@ function createContext(): TestContext {
   return {
     config: { input: 'petStore.yaml', output: { path: 'src/gen' } } as unknown as Config,
     meta: {},
-    build: new Generation(buildConfig),
+    generation: new Generation(buildConfig),
     schemas: [point],
     root: '/root/src/gen',
     plugin: { name: 'plugin-zod' },
@@ -65,18 +65,18 @@ function createContext(): TestContext {
 }
 
 function fromIn(ctx: TestContext, plugin?: string): Omit<From, 'resolver'> & { resolver: FromResolver<TestResolver> } {
-  return resolveFrom({ build: ctx.build, ctx, source: plugin as never }) as never
+  return resolveFrom({ generation: ctx.generation, ctx, source: plugin as never }) as never
 }
 
 function provideIn(
   ctx: TestContext,
   { plugin, resolver, priority, name = 'types' }: { plugin: string; resolver: () => Resolver; priority?: number | undefined; name?: string },
 ) {
-  registerProvided({ build: ctx.build, plugin, name, resolver, priority })
+  registerProvided({ generation: ctx.generation, plugin, name, resolver, priority })
 }
 
 function readResolver({ name, ctx }: { name: string; ctx: TestContext }): Resolver {
-  return readResolverIn({ build: ctx.build, name, requirePlugin: ctx.requirePlugin })
+  return readResolverIn({ build: ctx.generation, name, requirePlugin: ctx.requirePlugin })
 }
 
 describe('from', () => {
@@ -140,7 +140,7 @@ describe('from', () => {
       },
     })
     const base = createContext()
-    ;(base.build.plugins as Map<string, unknown>).set('plugin-hooks', {
+    ;(base.generation.plugins as Map<string, unknown>).set('plugin-hooks', {
       resolver: hooks,
       templates: [{ name: 'hooks', kind: 'Operation', render: () => null }],
     })

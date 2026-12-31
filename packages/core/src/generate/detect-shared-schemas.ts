@@ -2,11 +2,11 @@ import { hash } from 'node:crypto'
 import { resolve } from 'node:path'
 import { configProblem, defined, memo } from '@internals/utils'
 import { ast, type InputNode, type SchemaNode } from '@kubb/ast'
-import type { GitInputOptions } from './git-input.ts'
+import type { GitInputOptions } from '../input/git-input.ts'
 import type { Run } from '../run/create-run.ts'
 import { eventName } from '../run/events.ts'
 import { host } from '../run/host.ts'
-import { inputToAdapterSource, parseAdapterSource } from './input.ts'
+import { inputToAdapterSource, parseAdapterSource } from '../input/input.ts'
 import type { UserConfig } from '../config/config.ts'
 import type { Adapter } from '../extension/adapter.ts'
 
@@ -65,7 +65,7 @@ function dropUnsharedRefs({ sharedBy, refsBySpec }: { sharedBy: SharedBy; refsBy
   }
 }
 
-// `undefined` when the config is not valid or its spec does not parse: the build checks both again and reports why it failed.
+// `undefined` when the config is not valid or its spec does not parse: the generation checks both again and reports why it failed.
 async function parseSpec({
   config,
   adapter,
@@ -149,13 +149,13 @@ async function detectGroup({
 
 /**
  * Works out what the configs of a `defineConfig([...])` array share. Returns one entry per config, in order, that
- * `MultiKubb` hands to its build, and `undefined` for a config without `shared`. Configs are compared per shared directory. A
+ * `MultiKubb` hands to its generation, and `undefined` for a config without `shared`. Configs are compared per shared directory. A
  * schema is shared by the largest group of two or more configs that define it identically, the first group on a tie. A
  * config shares it only when it also shares every schema it references. Schemas the configs define differently are
  * reported as a warning. When any config of a shared directory sets `output.clean`, the first one empties it,
  * unless a spec of that directory fails to parse.
  *
- * Each build parses its spec again, so memory holds one parsed spec at a time.
+ * Each generation parses its spec again, so memory holds one parsed spec at a time.
  */
 export async function detectSharedSchemas({
   configs,

@@ -2,7 +2,7 @@ import { ast, type OperationNode, type SchemaNode } from '@kubb/ast'
 import { afterEach, beforeEach, describe, expect, it, test, vi } from 'vitest'
 import { createMockedAdapter } from '../testing.ts'
 import { type Diagnostic, Diagnostics } from '../diagnostics/diagnostics.ts'
-import { Generation, createTemplateContext } from './build.ts'
+import { Generation, createTemplateContext } from './generation.ts'
 import type { Config } from '../config/config.ts'
 import type { Plugin, Template, TemplateContext } from '../extension/plugin.ts'
 import type { PluginParts } from '../extension/plugin-setup.ts'
@@ -204,7 +204,7 @@ function inputAdapter() {
   return createMockedAdapter({ parse: async () => ({ node: ast.factory.createInput({ schemas, operations }) }) })
 }
 
-describe('build input', () => {
+describe('generation input', () => {
   test('gives setup the document the adapter parsed', async () => {
     const document = { openapi: '3.1.0' }
     const adapter = createMockedAdapter({ parse: async () => ({ node: ast.factory.createInput(), document }) })
@@ -217,7 +217,7 @@ describe('build input', () => {
   })
 })
 
-describe('build git input', () => {
+describe('generation git input', () => {
   it('checks out with the git options of the host and hands the adapter the checkout folder', async () => {
     const dispose = vi.fn(async () => {})
     vi.mocked(checkoutGitInput).mockResolvedValueOnce({ path: '/checkout/specs/openapi.yaml', dir: '/checkout', dispose })
@@ -262,7 +262,7 @@ function walkTemplates({ visit, end }: Walk): Array<Template> {
   ]
 }
 
-describe('build walk', () => {
+describe('generation walk', () => {
   function withTemplates(name: string, walk: Walk, parts: Partial<PluginParts> = {}): Plugin {
     return { meta: { name }, setup: () => ({ ...parts, templates: walkTemplates(walk) }) }
   }
@@ -383,7 +383,7 @@ describe('build walk', () => {
   })
 })
 
-describe('build finalize', () => {
+describe('generation finalize', () => {
   function file(name: string) {
     return ast.factory.createFile({ baseName: `${name}.ts`, path: `/gen/${name}.ts`, sources: [], imports: [], exports: [] })
   }
@@ -467,7 +467,7 @@ describe('build finalize', () => {
   })
 })
 
-describe('build memo', () => {
+describe('generation memo', () => {
   it('shares a value between plugins for one build and forgets it on dispose', async () => {
     const compute = vi.fn(() => 'shared')
     const makePlugin = (name: string): Plugin => ({

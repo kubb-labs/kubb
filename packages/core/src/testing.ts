@@ -2,8 +2,8 @@ import { ast } from '@kubb/ast'
 import type { Adapter, AdapterType } from './extension/adapter.ts'
 import type { NormalizedPlugin, PluginType } from './extension/plugin.ts'
 
-export { Generation } from './generate/build.ts'
-export { readResolver } from './template/build-state.ts'
+export { Generation } from './generate/generation.ts'
+export { readResolver } from './template/generation-state.ts'
 
 /**
  * Creates a minimal `Adapter` mock for unit tests.

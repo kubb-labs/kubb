@@ -3,14 +3,14 @@ import { ast, type InputMeta, type InputNode, type OperationNode, type SchemaNod
 import { Diagnostics } from '../diagnostics/diagnostics.ts'
 import type { Diagnostic, ProblemDiagnostic } from '../diagnostics/diagnostics.ts'
 import type { KubbPluginSetupContext, NormalizedPlugin, TemplateContext } from '../extension/plugin.ts'
-import { type BuildState, registerProvided, setResolver } from '../template/build-state.ts'
+import { type GenerationState, registerProvided, setResolver } from '../template/generation-state.ts'
 import { present, type ProvidedPart, toParts } from '../extension/plugin-setup.ts'
 import { endWalk, startWalk, toTemplateContext, visitNode } from '../template/template-walk.ts'
 import { FileManager } from '../output/file-manager.ts'
 import { createBarrels } from '../output/barrel.ts'
 import * as typescript from '../typescript/index.ts'
 import { createMemo, type Memo } from '../run/memo.ts'
-import type { SharedSchemas } from '../input/detect-shared-schemas.ts'
+import type { SharedSchemas } from './detect-shared-schemas.ts'
 import { getInputKind, inputToAdapterSource, parseAdapterSource } from '../input/input.ts'
 import type { Config, GeneratedFile } from '../config/config.ts'
 import type { Adapter, AdapterSource } from '../extension/adapter.ts'
@@ -21,9 +21,9 @@ import { getOutputDir, getSharedDir } from '../config/output-paths.ts'
 import { normalizePluginOptions, pluginNotFoundError, resolvePlugins } from '../extension/resolve-plugins.ts'
 import { type PluginState, runStep } from './plugin-state.ts'
 
-export type BuildOptions = {
+export type GenerationOptions = {
   /**
-   * Receives the build's events, and holds the listeners the build waits for.
+   * Receives the generation's events, and holds the listeners the generation waits for.
    */
   run?: Run | undefined
   signal?: AbortSignal | undefined
@@ -34,7 +34,7 @@ export type BuildOptions = {
   sharedSchemas?: SharedSchemas | undefined
 }
 
-export type BuildResult = {
+export type GenerationOutput = {
   files: Array<GeneratedFile>
   diagnostics: Array<Diagnostic>
   input: InputNode | undefined
@@ -44,9 +44,9 @@ export type BuildResult = {
 
 /**
  * One run of the engine over one config: what it reads and writes, and the passes that do it. It is also the
- * {@link BuildState} the template runtime reads. Make one per run and call `generate`, which releases it at the end.
+ * {@link GenerationState} the template runtime reads. Make one per run and call `generate`, which releases it at the end.
  */
-export class Generation implements BuildState {
+export class Generation implements GenerationState {
   readonly config: Config
   readonly run: Run | undefined
   /**
@@ -66,11 +66,11 @@ export class Generation implements BuildState {
   /**
    * The shared folder and its schemas. `undefined` before `resolve`, and without a shared folder.
    */
-  shared: BuildState['shared']
-  readonly provided: BuildState['provided'] = new Map()
-  readonly generatedPaths: BuildState['generatedPaths'] = new Set()
-  readonly schemaPaths: BuildState['schemaPaths'] = new Map()
-  schemasByName: BuildState['schemasByName']
+  shared: GenerationState['shared']
+  readonly provided: GenerationState['provided'] = new Map()
+  readonly generatedPaths: GenerationState['generatedPaths'] = new Set()
+  readonly schemaPaths: GenerationState['schemaPaths'] = new Map()
+  schemasByName: GenerationState['schemasByName']
   /**
    * What the adapter parsed: the `InputNode`, the source document it came from, and the files and URLs that parse
    * read. `undefined` before the input is parsed.
@@ -97,7 +97,7 @@ export class Generation implements BuildState {
     throw pluginNotFoundError({ pluginName: name, requiredBy })
   }
 
-  constructor(config: Config, { run, signal, git, sharedSchemas }: BuildOptions = {}) {
+  constructor(config: Config, { run, signal, git, sharedSchemas }: GenerationOptions = {}) {
     this.config = config
     this.run = run
     this.signal = AbortSignal.any([signal, run?.signal].filter((item) => item !== undefined))
@@ -110,7 +110,7 @@ export class Generation implements BuildState {
    * Resolves the config, runs the passes, and releases what they held. A failure before the passes is the one
    * diagnostic of a result without files. Only an aborted `signal` rejects.
    */
-  async generate(): Promise<BuildResult> {
+  async generate(): Promise<GenerationOutput> {
     try {
       this.signal.throwIfAborted()
       this.resolve()
@@ -132,7 +132,7 @@ export class Generation implements BuildState {
    * the files generated so far. Each plugin also contributes a `timing` diagnostic for the run summary. `files` carry
    * their printed `text` when `output.write` is `false`.
    */
-  async runPasses(): Promise<Pick<BuildResult, 'diagnostics' | 'files'>> {
+  async runPasses(): Promise<Pick<GenerationOutput, 'diagnostics' | 'files'>> {
     // Make `this.diagnostics` the active sink so deep code (adapter parse, generators) can report into this
     // generation via `Diagnostics.report`.
     return Diagnostics.scope(
@@ -229,7 +229,7 @@ export class Generation implements BuildState {
       try {
         const { name } = plugin
         const parts = toParts({ plugin: name, returned: await plugin.setup?.(ctx.options, ctx) })
-        const resolver = setResolver({ build: this, plugin, resolver: parts.resolver || undefined })
+        const resolver = setResolver({ generation: this, plugin, resolver: parts.resolver || undefined })
         // oxlint-disable-next-line typescript/unbound-method -- The walk calls `render` with its arguments alone, never with `this`.
         plugin.templates = present(parts.templates).map(({ kind, render }) => ({ name: `${name} ${kind} template`, kind, render: render as never }))
         plugin.macros = present(parts.macros)
@@ -237,7 +237,7 @@ export class Generation implements BuildState {
         plugin.finalize = parts.finalize || undefined
         for (const [provideName, provided] of Object.entries<ProvidedPart | false | null | undefined>(parts.provides || {})) {
           if (!provided) continue
-          registerProvided({ build: this, plugin: name, name: provideName, resolver: () => provided.resolver(resolver), priority: provided.priority })
+          registerProvided({ generation: this, plugin: name, name: provideName, resolver: () => provided.resolver(resolver), priority: provided.priority })
         }
         // Also without a `setup`, so the next plugins and the walk read checked options with their defaults.
         plugin.options = normalizePluginOptions({ ...plugin.options, ...parts.options }, name)
@@ -310,7 +310,7 @@ export class Generation implements BuildState {
         await runStep({
           state,
           node,
-          step: async () => fileManager.add(...(await visitNode({ build: this, plugin: state.plugin, node, ctx: state.context }))),
+          step: async () => fileManager.add(...(await visitNode({ generation: this, plugin: state.plugin, node, ctx: state.context }))),
         })
       }
       const completed = index + 1
@@ -322,7 +322,7 @@ export class Generation implements BuildState {
     }
 
     for (const state of states) {
-      await runStep({ state, step: async () => fileManager.add(...(await endWalk({ build: this, plugin: state.plugin, ctx: state.context }))) })
+      await runStep({ state, step: async () => fileManager.add(...(await endWalk({ generation: this, plugin: state.plugin, ctx: state.context }))) })
     }
   }
 
@@ -490,43 +490,43 @@ const toPercent = ({ completed, total }: { completed: number; total: number }) =
 /**
  * The template context of a plugin, shared by the walk and its `finalize`.
  */
-export function createTemplateContext(build: Generation, plugin: NormalizedPlugin): TemplateContext {
-  // Collect into the active build only. `generate` sends each collected diagnostic once after the build, so an event
+export function createTemplateContext(generation: Generation, plugin: NormalizedPlugin): TemplateContext {
+  // Collect into the active generation only. `generate` sends each collected diagnostic once after the generation, so an event
   // here would show it twice.
   const report = (diagnostic: Omit<ProblemDiagnostic, 'plugin'>): void => {
     Diagnostics.report({ ...diagnostic, plugin: plugin.name })
   }
 
   return toTemplateContext({
-    build,
+    generation,
     plugin,
     base: {
-      config: build.config,
-      signal: build.signal,
+      config: generation.config,
+      signal: generation.signal,
       get root(): string {
-        return getOutputDir(build.config)
+        return getOutputDir(generation.config)
       },
       plugin,
       get plugins(): Array<NormalizedPlugin> {
-        return [...build.plugins.values()]
+        return [...generation.plugins.values()]
       },
-      getPlugin: (name: string) => build.plugins.get(name),
+      getPlugin: (name: string) => generation.plugins.get(name),
       // Close over the owning plugin so a missing dependency error names who required it.
-      requirePlugin: (name: string) => build.requirePlugin(name, plugin.name),
-      memo: build.memo,
-      getFile: (path: string) => build.fileManager.get(path),
+      requirePlugin: (name: string) => generation.requirePlugin(name, plugin.name),
+      memo: generation.memo,
+      getFile: (path: string) => generation.fileManager.get(path),
       get meta(): InputMeta {
-        return build.input?.node.meta ?? {}
+        return generation.input?.node.meta ?? {}
       },
       get schemas(): ReadonlyArray<SchemaNode> {
-        return build.input?.node.schemas ?? []
+        return generation.input?.node.schemas ?? []
       },
       get operations(): ReadonlyArray<OperationNode> {
-        return build.input?.node.operations ?? []
+        return generation.input?.node.operations ?? []
       },
       get adapter(): Adapter {
         // `undefined` only in the `finalize` of a config without an adapter, which types it so. The walk only runs with one.
-        return build.adapter as Adapter
+        return generation.adapter as Adapter
       },
       warn(message, options) {
         report({ code: Diagnostics.code.pluginWarning, severity: 'warning', message, ...options })

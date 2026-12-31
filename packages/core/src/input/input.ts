@@ -41,7 +41,7 @@ export function getInputKind(input: NonNullable<Input>): InputKind {
 /**
  * The v4 `input` wrapper keys. v4 typed `input` as `{ path }` or `{ data }`; v5 takes the value
  * directly, so the wrapper now matches the "already-parsed document" branch and silently yields
- * an empty build.
+ * an empty generation.
  */
 const legacyInputKeys = new Set(['path', 'data'])
 

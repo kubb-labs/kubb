@@ -119,7 +119,7 @@ export type ResolverBuildOptions = {
   pluginName: string
   name?: ((name: string) => string) | undefined
   file?: ResolverFile | undefined
-  /** The absolute `shared.path` and the shared schemas this build defines, set by `Generation` so `file` places them under it. */
+  /** The absolute `shared.path` and the shared schemas this generation defines, set by `Generation` so `file` places them under it. */
   shared?: { path: string; schemas: Array<string> } | undefined
 }
 

@@ -1,18 +1,18 @@
 import { ast } from '@kubb/ast'
 import { describe, expect, it } from 'vitest'
-import type { BuildState } from './build-state.ts'
-import { Generation } from '../generate/build.ts'
+import type { GenerationState } from './generation-state.ts'
+import { Generation } from '../generate/generation.ts'
 import { Diagnostics } from '../diagnostics/diagnostics.ts'
 import { type FileContext, type FileOptions, resolveFile as resolveFileIn, resolveLocation as resolveLocationIn } from './template-file.ts'
 import type { Config } from '../config/config.ts'
 import { Resolver } from '../resolver/resolver.ts'
 
-type TestContext = FileContext & { build: BuildState }
+type TestContext = FileContext & { generation: GenerationState }
 
 const resolveFile = (ctx: TestContext, node: ast.SchemaNode | ast.OperationNode, options?: FileOptions) =>
-  resolveFileIn({ build: ctx.build, ctx, node, options })
-const resolveLocation = ({ ctx, ...rest }: Omit<Parameters<typeof resolveLocationIn>[0], 'build' | 'ctx'> & { ctx: TestContext }) =>
-  resolveLocationIn({ build: ctx.build, ctx, ...rest })
+  resolveFileIn({ generation: ctx.generation, ctx, node, options })
+const resolveLocation = ({ ctx, ...rest }: Omit<Parameters<typeof resolveLocationIn>[0], 'generation' | 'ctx'> & { ctx: TestContext }) =>
+  resolveLocationIn({ generation: ctx.generation, ctx, ...rest })
 
 const config = { input: 'petStore.yaml', output: { path: 'src/gen', defaultBanner: 'simple' } } as unknown as Config
 const point = ast.factory.createSchema({ type: 'object', name: 'Point', properties: [] })
@@ -33,7 +33,7 @@ function createContext(overrides: Partial<Omit<FileContext, 'options'>> & { opti
   return {
     config,
     meta: { title: 'Pet Store', version: '1.0.0' },
-    build: new Generation(config),
+    generation: new Generation(config),
     schemas: [point],
     root: '/root/src/gen',
     plugin: { name: 'plugin-zod' },
@@ -66,7 +66,7 @@ describe('file', () => {
   it('keeps the operation name for a plugin without schema generators, by its plugin name rather than its resolver name', () => {
     const resolver = new Resolver({ pluginName: 'plugin-client' })
     const ctx = createContext({ plugin: { name: 'plugin-fetch' } as FileContext['plugin'], resolver })
-    ;(ctx.build.plugins as Map<string, unknown>).set('plugin-fetch', { resolver, templates: [{ name: 'client', kind: 'Operation', render: () => null }] })
+    ;(ctx.generation.plugins as Map<string, unknown>).set('plugin-fetch', { resolver, templates: [{ name: 'client', kind: 'Operation', render: () => null }] })
 
     expect(resolveFile(ctx, pointOperation).baseName).toBe('point.ts')
   })

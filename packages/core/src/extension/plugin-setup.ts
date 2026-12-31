@@ -20,7 +20,7 @@ type NotList = { [Symbol.iterator]?: never }
 export type ProvidedPart<TResolver = Resolver, TOwn = Resolver> = {
   /**
    * Takes the plugin's own resolver, the one its templates read as `ctx.resolver`, and returns the resolver to offer. Kubb
-   * calls it once per build, when a template first asks for the name.
+   * calls it once per generation, when a template first asks for the name.
    *
    * @example
    * `provides: { types: { resolver: (resolver) => resolver } }`
@@ -48,7 +48,7 @@ export type Parts<TFactory extends PluginType> = {
    */
   macros?: Entry<ReadonlyArray<Entry<Macro>>>
   /**
-   * Builds `ctx.printer` from the printer context, once per build and once per matching `override`.
+   * Builds `ctx.printer` from the printer context, once per generation and once per matching `override`.
    */
   printer?: Entry<PrinterFactory<TFactory>>
   /**
@@ -65,7 +65,7 @@ export type Parts<TFactory extends PluginType> = {
    */
   files?: Entry<ReadonlyArray<Entry<UserFileNode>>>
   /**
-   * Runs once, after every plugin finished its walk and before the files are written. Takes every file of the build and
+   * Runs once, after every plugin finished its walk and before the files are written. Takes every file of the generation and
    * returns the files to add, such as an index of what the other plugins wrote. A returned file merges into a file with
    * the same path.
    *

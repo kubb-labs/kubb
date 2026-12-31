@@ -2,7 +2,7 @@ import './global.ts'
 export { DiagnosticError, Diagnostics } from './diagnostics/diagnostics.ts'
 export type { DiagnosticFormatOptions, DiagnosticPosition, SerializedDiagnostic } from './diagnostics/format-diagnostic.ts'
 export { camelCase, pascalCase } from '@internals/utils'
-export { createKubb, hasOutputPasses } from './generate/kubb.ts'
+export { createKubb } from './generate/kubb.ts'
 export { checkoutGitInput, type GitInputOptions } from './input/git-input.ts'
 export { getInputKind } from './input/input.ts'
 
@@ -10,7 +10,7 @@ export { createRun, getEventSource, type Run, type RunListener, type RunListener
 export { eventName, isLossy, registerEventNames } from './run/events.ts'
 export type { KubbActionKind, KubbEvent, KubbEventPayloads, KubbEventType, KubbStep, KubbEventInput } from './run/events.ts'
 export { runCommand, type CommandResult, type FinishedCommand, type RunCommandOptions } from './output/run-command.ts'
-export { runOutputPasses, type RunOutputPassesOptions } from './output/run-output-passes.ts'
+export { hasOutputPasses, runOutputPasses, type RunOutputPassesOptions } from './output/run-output-passes.ts'
 
 export type {
   Adapter,
@@ -89,7 +89,7 @@ export type {
 export type { BannerMeta, BarrelConfig, BarrelType, Group, Output, OutputMode, OutputOptions, PluginBarrelConfig } from './extension/plugin-output.ts'
 export type { FinalizeContext, PluginParts } from './extension/plugin-setup.ts'
 export type { FileOptions, FileTarget } from './template/template-file.ts'
-export type { From, FromResolver, RefName } from './template/resolve-from.ts'
+export type { From, FromResolver, RefName } from './template/template-from.ts'
 export { createResolver, defineResolver, Resolver, toFilePath } from './resolver/resolver.ts'
 export type { ResolveOptionsContext } from './resolver/filter-options.ts'
 export type {
@@ -107,4 +107,4 @@ export type {
   ResolverPatch,
   ResolverPathParams,
 } from './resolver/resolver-options.ts'
-export * from './config/config.ts'
+export type { CLIOptions, Config, GeneratedFile, Input, PossibleConfig, PostGenerateCommand, UserConfig } from './config/config.ts'

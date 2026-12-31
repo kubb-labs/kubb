@@ -182,7 +182,7 @@ export class FileManager {
   #sorted: Array<FileNode> | undefined
 
   /**
-   * Adds files to the build. A file merges into what its `path` already holds.
+   * Adds files to the generation. A file merges into what its `path` already holds.
    */
   add(...files: ReadonlyArray<FileNode>): void {
     for (const file of files) {
@@ -218,7 +218,7 @@ export class FileManager {
   }
 
   /**
-   * Releases all stored files. Called by the core at the end of a build.
+   * Releases all stored files. Called by the core at the end of a generation.
    */
   dispose(): void {
     this.#entries.clear()
@@ -268,7 +268,7 @@ export class FileManager {
 
     run?.emit({ type: eventName.stepStart, data: { step: 'files', total: files.length } })
     let unchanged = 0
-    // Shared files this build generates differently from the config that wrote them first.
+    // Shared files this generation generates differently from the config that wrote them first.
     const mismatched: Array<string> = []
     const progress = run && config ? createProgress({ files, config, run }) : undefined
     const roots = config ? outputRoots(config) : []

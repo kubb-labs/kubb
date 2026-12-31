@@ -4,7 +4,7 @@ import { version } from '../../package.json'
 import { checkCompatibility, checkDependencies, defineExtension, resolveMeta } from './extension.ts'
 import type { PluginType } from './plugin.ts'
 import { Diagnostics } from '../diagnostics/diagnostics.ts'
-import { Generation } from '../generate/build.ts'
+import { Generation } from '../generate/generation.ts'
 import type { Config } from '../config/config.ts'
 
 function makeConfig(overrides: Partial<Config> = {}): Config {

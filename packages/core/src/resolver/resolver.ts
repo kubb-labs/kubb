@@ -144,7 +144,7 @@ export class Resolver {
     return this.default.name(name)
   }
 
-  /** Returns what `compute` produced the first time this build asked for `key`. */
+  /** Returns what `compute` produced the first time this generation asked for `key`. */
   memo<TKey extends MemoKey, TValue extends MemoValue<TKey>>(key: TKey, compute: () => TValue): TValue {
     return memo(this.#memo, key, compute) as TValue
   }

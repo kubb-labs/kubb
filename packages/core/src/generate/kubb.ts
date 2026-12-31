@@ -2,11 +2,11 @@ import { resolve } from 'node:path'
 import { configProblem, defined, getElapsedMs, getInputPath, isPathInside, nextTurn, positionInSpec, read, relativeStoragePath } from '@internals/utils'
 import type { InputNode } from '@kubb/ast'
 import type { Adapter } from '../extension/adapter.ts'
-import { Generation } from './build.ts'
+import { Generation } from './generation.ts'
 import { host } from '../run/host.ts'
 import type { DiagnosticPosition } from '../diagnostics/format-diagnostic.ts'
 import { type Diagnostic, Diagnostics, type ProblemDiagnostic } from '../diagnostics/diagnostics.ts'
-import { detectSharedSchemas, type SharedSchemas } from '../input/detect-shared-schemas.ts'
+import { detectSharedSchemas, type SharedSchemas } from './detect-shared-schemas.ts'
 import type { Config, GeneratedFile, UserConfig } from '../config/config.ts'
 import type { GitInputOptions } from '../input/git-input.ts'
 import { getInputKind } from '../input/input.ts'
@@ -28,14 +28,6 @@ function resolveConfig(userConfig: UserConfig): Config {
     },
     plugins: userConfig.plugins ?? [],
   }
-}
-
-/**
- * Whether anything runs over the output directory after the files are written. Only then can the
- * bytes on disk stop matching what Kubb wrote.
- */
-export function hasOutputPasses({ output }: Pick<Config, 'output'>): boolean {
-  return output.write !== false && Boolean(output.format || output.lint || output.postGenerate?.length)
 }
 
 type Spec = { adapter: Adapter; source: string; file: string }
@@ -90,7 +82,7 @@ function toBuildError(diagnostics: Array<Diagnostic>): AggregateError {
 
 export type KubbOptions = {
   /**
-   * Stops the build at the next safe checkpoint.
+   * Stops the generation at the next safe checkpoint.
    */
   signal?: AbortSignal | undefined
   /**
@@ -120,13 +112,13 @@ export type GenerateConfigsOptions = {
 export type ConfigGenerateResult = GenerateResult & {
   kubb: Kubb
   /**
-   * What the build threw outside its own diagnostics. `diagnostics` holds it too.
+   * What the generation threw outside its own diagnostics. `diagnostics` holds it too.
    */
   error?: unknown
 }
 
 /**
- * Options for a single {@link Kubb#generate} call. All optional. To follow the build, read the events of its run.
+ * Options for a single {@link Kubb#generate} call. All optional. To follow the generation, read the events of its run.
  */
 export type GenerateOptions = {
   /**
@@ -142,19 +134,19 @@ export type GenerateOptions = {
  */
 export type GenerateResult = {
   /**
-   * `true` when the build and every output pass completed without an error-level diagnostic.
+   * `true` when the generation and every output pass completed without an error-level diagnostic.
    */
   success: boolean
   /**
-   * All files generated during the build. Each carries its printed `text` when `output.write` is `false`.
+   * All files generated during the generation. Each carries its printed `text` when `output.write` is `false`.
    */
   files: Array<GeneratedFile>
   /**
-   * Build diagnostics plus any collected from the output passes.
+   * Generation diagnostics plus any collected from the output passes.
    */
   diagnostics: Array<Diagnostic>
   /**
-   * The parsed spec the build generated from, `undefined` when the build failed before parsing.
+   * The parsed spec the generation generated from, `undefined` when the generation failed before parsing.
    */
   input: InputNode | undefined
   /**
@@ -162,7 +154,7 @@ export type GenerateResult = {
    */
   document: unknown
   /**
-   * The files and URLs the adapter read for this build's spec, such as the ones external `$ref`s point at.
+   * The files and URLs the adapter read for this generation's spec, such as the ones external `$ref`s point at.
    * `undefined` when the adapter does not track them or nothing was parsed.
    */
   sources?: Array<string> | undefined
@@ -190,7 +182,7 @@ export class Kubb extends RunOwner {
   }
 
   /**
-   * Runs one build and its output passes, and sends `kubb:run:start` before them and `kubb:run:done` after them.
+   * Runs one generation and its output passes, and sends `kubb:run:start` before them and `kubb:run:done` after them.
    * A failed run throws one `AggregateError`, whose `errors` hold a {@link Diagnostics.Error} per
    * error diagnostic. Set `throwOnError` to `false` to read the failure from the result instead,
    * as `success: false` with its `diagnostics`.
@@ -213,8 +205,8 @@ export class Kubb extends RunOwner {
     return result
   }
 
-  // From `kubb:run:start` to `kubb:run:done`: checks the config, builds it, sends its problems, then runs the output
-  // passes over what an error-free build wrote.
+  // From `kubb:run:start` to `kubb:run:done`: checks the config, generates from it, sends its problems, then runs the output
+  // passes over what an error-free generation wrote.
   async #generate(): Promise<GenerateResult> {
     const { config, run } = this
     const generation = new Generation(config, { ...this.#options, run })
@@ -237,7 +229,7 @@ export class Kubb extends RunOwner {
 
     await this.#emitProblems(diagnostics)
 
-    // A failed build writes nothing new, so the passes would format what an earlier run left.
+    // A failed generation writes nothing new, so the passes would format what an earlier run left.
     const outputDiagnostics = Diagnostics.hasError(diagnostics) ? [] : await this.#processOutput(signal)
     const finalDiagnostics = [...diagnostics, ...outputDiagnostics]
     const success = !Diagnostics.hasError(finalDiagnostics)

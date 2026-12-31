@@ -22,7 +22,7 @@ export type MemoValue<TKey extends string> = TKey extends string
   : never
 
 /**
- * The build memo. Call it to compute a value once, or use `get`, `set` and `has` to read and
+ * The generation memo. Call it to compute a value once, or use `get`, `set` and `has` to read and
  * replace a value directly.
  *
  * @example

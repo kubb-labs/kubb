@@ -6,7 +6,7 @@ import type { ExtensionDependencies, ExtensionDependencyRecord, ExtensionFactory
 import type { Memo } from '../run/memo.ts'
 import type { Config } from '../config/config.ts'
 import type { FileOptions, FileTarget } from '../template/template-file.ts'
-import type { From, SourceOptions, SourceResolver } from '../template/resolve-from.ts'
+import type { From, SourceOptions, SourceResolver } from '../template/template-from.ts'
 import type { Resolver } from '../resolver/resolver.ts'
 import type { Group, Output, OutputOptions } from './plugin-output.ts'
 import type { PluginParts } from './plugin-setup.ts'
@@ -224,7 +224,7 @@ export type KubbPluginSetupContext<TFactory extends PluginType = PluginType> = {
   /** Returns a plugin this one needs, or fails the run with `KUBB_PLUGIN_NOT_FOUND` when the config lacks it. */
   requirePlugin: <TName extends PluginName>(name: TName) => Plugin<ResolvePluginOptions<TName>>
   /**
-   * Returns a value computed once per build and shared by every plugin, like `ctx.memo` in a template.
+   * Returns a value computed once per generation and shared by every plugin, like `ctx.memo` in a template.
    */
   memo: Memo
   /**
@@ -232,11 +232,11 @@ export type KubbPluginSetupContext<TFactory extends PluginType = PluginType> = {
    */
   plugin: Pick<NormalizedPlugin, 'name' | 'meta'>
   /**
-   * The resolved build configuration at setup time.
+   * The resolved configuration at setup time.
    */
   config: Config
   /**
-   * The source document the adapter parsed for this build, such as the bundled OpenAPI document, or `undefined` without an adapter.
+   * The source document the adapter parsed for this generation, such as the bundled OpenAPI document, or `undefined` without an adapter.
    * An adapter can return any format, so check the shape before you use it.
    */
   document: unknown
@@ -263,10 +263,10 @@ type Report = (message: string, options?: Partial<Pick<ProblemDiagnostic, 'code'
 export type TemplateContext<TOptions extends PluginType = PluginType> = {
   /** Stops cooperative generation work at the next safe checkpoint. */
   signal?: AbortSignal | undefined
-  /** The resolved Kubb config for this build, including `root`, `input`, `output`, and the full plugin list. */
+  /** The resolved Kubb config for this generation, including `root`, `input`, `output`, and the full plugin list. */
   config: Config
   /**
-   * Absolute path to the build's output directory: `config.output.path` resolved against `config.root`.
+   * Absolute path to the generation's output directory: `config.output.path` resolved against `config.root`.
    * It is the same for every plugin. A plugin's own `output.path` is relative to it.
    */
   root: string
@@ -274,17 +274,17 @@ export type TemplateContext<TOptions extends PluginType = PluginType> = {
   getPlugin: <TName extends PluginName>(name: TName) => NormalizedPlugin<ResolvePluginOptions<TName>> | undefined
   /** Get a plugin by name, throws an error if not found. */
   requirePlugin: <TName extends PluginName>(name: TName) => NormalizedPlugin<ResolvePluginOptions<TName>>
-  /** Every plugin of the build, in the order they run, each with its resolved options. */
+  /** Every plugin of the generation, in the order they run, each with its resolved options. */
   plugins: ReadonlyArray<NormalizedPlugin>
   /**
-   * The file at `path` as the build holds it now, such as one an earlier plugin wrote.
+   * The file at `path` as the generation holds it now, such as one an earlier plugin wrote.
    */
   getFile: (path: string) => FileNode | undefined
   /** The current plugin instance, with its resolved options. */
   plugin: NormalizedPlugin<TOptions>
   /**
    * Report a warning. Collected as a `warning` diagnostic attributed to the current
-   * plugin. It surfaces in the run summary but does not fail the build. Pass `options` to set
+   * plugin. It surfaces in the run summary but does not fail the generation. Pass `options` to set
    * the `code`, the `help` text, or the source `location`.
    *
    * @example
@@ -293,7 +293,7 @@ export type TemplateContext<TOptions extends PluginType = PluginType> = {
   warn: Report
   /**
    * Report an error. Collected as an `error` diagnostic attributed to the current
-   * plugin, which fails the build. A `Diagnostics.Error` keeps its own code, help, and location.
+   * plugin, which fails the generation. A `Diagnostics.Error` keeps its own code, help, and location.
    * Pass `options` to set them for a plain message or error.
    */
   error: (error: string | Error, options?: Partial<Pick<ProblemDiagnostic, 'code' | 'help' | 'location'>>) => void
@@ -316,7 +316,7 @@ export type TemplateContext<TOptions extends PluginType = PluginType> = {
   /** Every operation in the spec, in the order the adapter returns them. Empty before the adapter parses the input. */
   operations: ReadonlyArray<OperationNode>
   /**
-   * Cache for the whole build, shared by every plugin, where `resolver.memo` is one plugin. Prefix a
+   * Cache for the whole generation, shared by every plugin, where `resolver.memo` is one plugin. Prefix a
    * key with the plugin name unless every plugin wants the same value, and name the node for
    * node-derived work, such as `plugin-ts:imports:${node.operationId}`.
    */
@@ -419,7 +419,7 @@ export type Plugin<TFactory extends PluginType = PluginType> = ExtensionNamed & 
    */
   options?: TFactory['options'] | undefined
   /**
-   * Runs once per build, in plugin order, before the walk. Takes the user's options and returns the plugin's
+   * Runs once per generation, in plugin order, before the walk. Takes the user's options and returns the plugin's
    * {@link PluginParts}, which `setupPlugins` checks. Without a return, the plugin keeps the user's options.
    */
   // Method syntax keeps the parameters bivariant, so a `Plugin<PluginTs>` still fits `Config['plugins']`.
@@ -436,7 +436,7 @@ export type Plugin<TFactory extends PluginType = PluginType> = ExtensionNamed & 
 export type PluginDefinition<TFactory extends PluginType = PluginType> = Pick<Plugin<TFactory>, 'dependencies' | 'renderer'> & {
   meta: ExtensionMeta<TFactory['name']>
   /**
-   * Runs once per build, in plugin order. Takes the user's options and returns the plugin's {@link PluginParts}. Without
+   * Runs once per generation, in plugin order. Takes the user's options and returns the plugin's {@link PluginParts}. Without
    * a return, the plugin keeps the user's options.
    */
   setup?: { setup(options: TFactory['options'], ctx: KubbPluginSetupContext<TFactory>): PossiblePromise<PluginParts<TFactory> | void> }['setup'] | undefined
@@ -447,7 +447,7 @@ export type PluginDefinition<TFactory extends PluginType = PluginType> = Pick<Pl
  */
 export type PluginFactory<TFactory extends PluginType = PluginType> = ExtensionFactory<'plugin', TFactory['options'], Plugin<TFactory>, TFactory['name']>
 
-/** A template as the build stores it, with the name diagnostics show. */
+/** A template as the generation stores it, with the name diagnostics show. */
 export type RegisteredTemplate = {
   name: string
   kind: TemplateKind
@@ -474,7 +474,7 @@ export type NormalizedPlugin<TOptions extends PluginType = PluginType> = Plugin<
    * The plugin's resolver: the one its `setup` returned over the default resolver. Set by `setup`, or by the first read.
    */
   resolver?: Resolver | undefined
-  /** What `setup` returned, kept for this build. */
+  /** What `setup` returned, kept for this generation. */
   templates?: Array<RegisteredTemplate> | undefined
   macros?: Array<Macro> | undefined
   printer?: PrinterFactory | undefined

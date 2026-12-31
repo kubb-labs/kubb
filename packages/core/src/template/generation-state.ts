@@ -10,14 +10,14 @@ import type { Config } from '../config/config.ts'
 type Provided = { priority: number; factory: () => Resolver; resolver?: Resolver | undefined }
 
 /**
- * What the plugins of one build share, which the template runtime reads. It is the part of a `Generation` that
+ * What the plugins of one generation share, which the template runtime reads. It is the part of a `Generation` that
  * `ctx.from`, `ctx.file` and the resolvers work on. Each plugin's own state, such as its resolver and its templates,
  * sits on its `NormalizedPlugin`.
  */
-export type BuildState = {
+export type GenerationState = {
   config: Config
   plugins: ReadonlyMap<string, NormalizedPlugin>
-  /** The absolute `shared.path` and the shared schemas this build defines. */
+  /** The absolute `shared.path` and the shared schemas this generation defines. */
   shared: { path: string; schemas: Array<string>; written: Map<string, string> } | undefined
   /** The resolvers plugins offer in `provides`, by shared name. */
   provided: Map<string, Provided>
@@ -30,52 +30,52 @@ export type BuildState = {
 }
 
 /**
- * The resolver of the provider of `name`, built once per build so every reader shares its name reservations. `undefined` when nothing provides `name`.
+ * The resolver of the provider of `name`, built once per generation so every reader shares its name reservations. `undefined` when nothing provides `name`.
  */
-export function providedResolver({ build, name }: { build: BuildState; name: string }): Resolver | undefined {
-  const provided = build.provided.get(name)
+export function providedResolver({ generation, name }: { generation: GenerationState; name: string }): Resolver | undefined {
+  const provided = generation.provided.get(name)
   if (!provided) return undefined
   provided.resolver ??= provided.factory()
   return provided.resolver
 }
 
-function defaultResolver({ build, name }: { build: BuildState; name: string }): Resolver {
-  return new Resolver({ pluginName: name, shared: build.shared })
+function defaultResolver({ generation, name }: { generation: GenerationState; name: string }): Resolver {
+  return new Resolver({ pluginName: name, shared: generation.shared })
 }
 
 /**
  * The plugin's own resolver. A plugin read before its `setup` ran gets the default resolver.
  */
-export function readOwnResolver({ build, plugin }: { build: BuildState; plugin: NormalizedPlugin }): Resolver {
-  plugin.resolver ??= defaultResolver({ build, name: plugin.name })
+export function readOwnResolver({ generation, plugin }: { generation: GenerationState; plugin: NormalizedPlugin }): Resolver {
+  plugin.resolver ??= defaultResolver({ generation, name: plugin.name })
   return plugin.resolver
 }
 
 /**
  * Returns the resolver a plugin returned from `setup`, or for a provided name such as `'types'`, the resolver of its
- * provider. A plugin without one gets a default resolver, kept so the build has one resolver per plugin.
+ * provider. A plugin without one gets a default resolver, kept so the generation has one resolver per plugin.
  *
  * A name that is neither provided nor a plugin in the config fails with `KUBB_PLUGIN_NOT_FOUND`, so a typo does not
  * silently get a default resolver.
  */
 export function readResolver<TName extends PluginName | ProvideName>({
-  build,
+  build: generation,
   name,
   requirePlugin,
 }: {
-  build: BuildState
+  build: GenerationState
   name: TName
   requirePlugin: (name: PluginName) => unknown
 }): ResolverFor<TName> {
-  const provided = providedResolver({ build, name })
+  const provided = providedResolver({ generation, name })
   if (provided) return provided as ResolverFor<TName>
 
   requirePlugin(name)
-  const plugin = build.plugins.get(name)
-  // For a `requirePlugin` that knows a plugin the build does not hold.
+  const plugin = generation.plugins.get(name)
+  // For a `requirePlugin` that knows a plugin the generation does not hold.
   if (!plugin) throw pluginNotFoundError({ pluginName: name })
 
-  return readOwnResolver({ build, plugin }) as ResolverFor<TName>
+  return readOwnResolver({ generation, plugin }) as ResolverFor<TName>
 }
 
 /**
@@ -84,10 +84,18 @@ export function readResolver<TName extends PluginName | ProvideName>({
  * Warns when {@link readResolver} already handed out a default resolver for this plugin, such as to a plugin that ran
  * before its `setup`: that copy does not follow this resolver, and its name reservations stay apart from it.
  */
-export function setResolver({ build, plugin, resolver }: { build: BuildState; plugin: NormalizedPlugin; resolver: ResolverInput | undefined }): Resolver {
+export function setResolver({
+  generation,
+  plugin,
+  resolver,
+}: {
+  generation: GenerationState
+  plugin: NormalizedPlugin
+  resolver: ResolverInput | undefined
+}): Resolver {
   const { name } = plugin
   const handedOut = plugin.resolver
-  if (!resolver) return (plugin.resolver = handedOut ?? defaultResolver({ build, name }))
+  if (!resolver) return (plugin.resolver = handedOut ?? defaultResolver({ generation, name }))
 
   if (handedOut) {
     Diagnostics.report({
@@ -99,26 +107,26 @@ export function setResolver({ build, plugin, resolver }: { build: BuildState; pl
     })
   }
 
-  return (plugin.resolver = Resolver.merge(defaultResolver({ build, name }), resolver))
+  return (plugin.resolver = Resolver.merge(defaultResolver({ generation, name }), resolver))
 }
 
 /**
  * Provides a resolver under a shared name. The highest `priority` wins, and on a tie the first one stays.
  */
 export function registerProvided({
-  build,
+  generation,
   plugin,
   name,
   resolver,
   priority = 0,
 }: {
-  build: BuildState
+  generation: GenerationState
   plugin: string
   name: string
   resolver: () => Resolver
   priority?: number | undefined
 }): void {
-  if (build.config.plugins.some((other) => other.meta.name === name)) {
+  if (generation.config.plugins.some((other) => other.meta.name === name)) {
     throw new Diagnostics.Error({
       code: Diagnostics.code.pluginFailed,
       severity: 'error',
@@ -127,6 +135,6 @@ export function registerProvided({
       help: 'Provide a shared name that no plugin uses, such as `types`.',
     })
   }
-  const current = build.provided.get(name)
-  if (!current || priority > current.priority) build.provided.set(name, { priority, factory: resolver })
+  const current = generation.provided.get(name)
+  if (!current || priority > current.priority) generation.provided.set(name, { priority, factory: resolver })
 }

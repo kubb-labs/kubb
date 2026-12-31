@@ -9,6 +9,14 @@ import type { Diagnostic, ProblemDiagnostic } from '../diagnostics/diagnostics.t
 import { runCommand } from './run-command.ts'
 import { getSharedDir } from '../config/output-paths.ts'
 
+/**
+ * Whether anything runs over the output directory after the files are written. Only then can the
+ * bytes on disk stop matching what Kubb wrote.
+ */
+export function hasOutputPasses({ output }: Pick<Config, 'output'>): boolean {
+  return output.write !== false && Boolean(output.format || output.lint || output.postGenerate?.length)
+}
+
 export type RunOutputPassesOptions = {
   config: Config
   /**
@@ -98,7 +106,7 @@ async function runPostGenerate({ config, run, signal, report }: PassContext & { 
  * Runs `output.format`, `output.lint` and `output.postGenerate` over the generated output and
  * returns the diagnostics they produced. Each failure is emitted through `Diagnostics.emit` and
  * returned, so it reaches the summary and the exit code; the passes keep going so
- * one failing tool does not hide the next. `kubb.generate()` runs this after an error-free build.
+ * one failing tool does not hide the next. `kubb.generate()` runs this after an error-free generation.
  *
  * @example
  * ```ts

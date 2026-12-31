@@ -31,7 +31,7 @@ export type Input = string | Record<string, unknown>
 export type PostGenerateCommand = string | { name?: string | undefined; command: string }
 
 /**
- * Resolved build configuration for a Kubb run: what to generate from (adapter, input), where to
+ * Resolved configuration for a Kubb run: what to generate from (adapter, input), where to
  * write it (output), and how (plugins). See
  * `UserConfig` for the relaxed form with defaults applied.
  *
@@ -40,7 +40,7 @@ export type PostGenerateCommand = string | { name?: string | undefined; command:
 export type Config<TInput = Input> = {
   /**
    * Display name for this configuration in CLI output and logs.
-   * Useful when running multiple builds with `defineConfig` arrays.
+   * Useful when running multiple generations with `defineConfig` arrays.
    *
    * @example
    * ```ts
@@ -91,11 +91,11 @@ export type Config<TInput = Input> = {
      */
     path: string
     /**
-     * Remove every file in the output directory before the build, so stale output isn't mixed
+     * Remove every file in the output directory before the generation, so stale output isn't mixed
      * with new files. Leave `false` to preserve manual edits in the output directory.
      *
      * clean only removes generated code. When `path` resolves to the project root or an ancestor
-     * of it, the build throws instead of wiping `kubb.config` and your source files.
+     * of it, the generation throws instead of wiping `kubb.config` and your source files.
      *
      * @example
      * ```ts
@@ -104,7 +104,7 @@ export type Config<TInput = Input> = {
      */
     clean?: boolean | undefined
     /**
-     * Set to `false` to generate without writing to the project. The build then returns each file with
+     * Set to `false` to generate without writing to the project. The generation then returns each file with
      * its printed `text`, and skips `clean`, `format`, `lint`, and `postGenerate`.
      * Use it for a dry run, a test, or a host that places the files itself.
      *
@@ -212,7 +212,7 @@ export type Config<TInput = Input> = {
       }
     | undefined
   /**
-   * Plugins that run during the build to generate code and transform the AST. Each one processes
+   * Plugins that run during the generation to generate code and transform the AST. Each one processes
    * the adapter's AST and can emit files for a different target (TypeScript, Zod, Faker). A plugin
    * that depends on another throws when that plugin isn't registered.
    *
@@ -229,13 +229,13 @@ export type Config<TInput = Input> = {
    */
   plugins: Array<Plugin>
   /**
-   * Controls which diagnostics the build reports.
+   * Controls which diagnostics the generation reports.
    */
   diagnostics?:
     | {
         /**
          * Warning and info codes to drop from the CLI output, reports, and the `diagnostics` of a run's result.
-         * Errors are never dropped, so a failing build still fails.
+         * Errors are never dropped, so a failing generation still fails.
          *
          * @example
          * ```ts
@@ -276,7 +276,7 @@ export type UserConfig<TInput = Input> = Omit<Config<TInput>, 'root' | 'plugins'
    */
   adapter?: Adapter | undefined
   /**
-   * Plugins that execute during the build to generate code and transform the AST.
+   * Plugins that execute during the generation to generate code and transform the AST.
    * @default []
    */
   plugins?: Array<Plugin> | undefined
@@ -316,7 +316,7 @@ export type PossibleConfig<TCliOptions = undefined> =
   | ((...args: [TCliOptions] extends [undefined] ? [] : [TCliOptions]) => PossiblePromise<Config | Array<Config>>)
 
 /**
- * A file a build generated. `text` is the source Kubb printed for it, set only when `output.write`
+ * A file a generation generated. `text` is the source Kubb printed for it, set only when `output.write`
  * is `false`: a written file is read from `path`, where a formatter may have rewritten it.
  *
  * @example

@@ -32,7 +32,7 @@ const TEXT_FIELDS = new Set(['message', 'line', 'title', 'help', 'input', 'comma
 
 export type KubbPluginsStartContext = {
   /**
-   * Resolved configuration for this build.
+   * Resolved configuration for this generation.
    */
   config: Config
   /**
@@ -43,11 +43,11 @@ export type KubbPluginsStartContext = {
 
 export type KubbPluginsDoneContext = {
   /**
-   * Resolved configuration for this build.
+   * Resolved configuration for this generation.
    */
   config: Config
   /**
-   * Every file of the build, with those the plugins added in `finalize`.
+   * Every file of the generation, with those the plugins added in `finalize`.
    */
   readonly files: ReadonlyArray<FileNode>
 }
@@ -61,7 +61,7 @@ export type KubbFileProcessedContext = {
 }
 
 /**
- * The moments of a build that a host listens to with `run.on`, and what each listener gets. The build waits for the
+ * The moments of a generation that a host listens to with `run.on`, and what each listener gets. The generation waits for the
  * listeners, and they get the objects themselves, such as a file with its text, where an event of `run.events` is
  * plain JSON that nobody waits for. A plugin does not listen. It adds files with `finalize`.
  */
@@ -98,7 +98,7 @@ class Run {
 
   /**
    * Every event of the run, in order, for one reader. The run never waits for it. A reader that falls 1,024 events
-   * behind gets an error, and the build goes on.
+   * behind gets an error, and the generation goes on.
    *
    * @example
    * ```ts
@@ -135,8 +135,8 @@ class Run {
   }
 
   /**
-   * Listens to a moment of the build, in this process. The build waits for `listener`, and a listener that throws
-   * fails the build. Returns a function that removes it.
+   * Listens to a moment of the generation, in this process. The generation waits for `listener`, and a listener that throws
+   * fails the generation. Returns a function that removes it.
    *
    * @example
    * ```ts
@@ -180,7 +180,7 @@ class Run {
   }
 
   /**
-   * Stops the builds that write into this run at their next checkpoint.
+   * Stops the generations that write into this run at their next checkpoint.
    */
   cancel(reason?: unknown): void {
     this.#controller.abort(reason)
@@ -272,8 +272,8 @@ export class RunOwner {
   }
 
   /**
-   * Listens to a moment of the build, in this process. Same as `run.on`: the build waits for `listener`, and a
-   * listener that throws fails the build. Returns a function that removes it.
+   * Listens to a moment of the generation, in this process. Same as `run.on`: the generation waits for `listener`, and a
+   * listener that throws fails the generation. Returns a function that removes it.
    *
    * @example
    * ```ts

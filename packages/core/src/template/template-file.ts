@@ -1,5 +1,5 @@
 import type { FileNode, OperationNode, SchemaNode } from '@kubb/ast'
-import type { BuildState } from './build-state.ts'
+import type { GenerationState } from './generation-state.ts'
 import { Diagnostics } from '../diagnostics/diagnostics.ts'
 import type { Filter, Override, PluginName, TemplateContext } from '../extension/plugin.ts'
 import type { Group, Output } from '../extension/plugin-output.ts'
@@ -58,9 +58,9 @@ export type SchemaContext = Pick<FileContext, 'plugin' | 'schemas'>
 /**
  * The document's schemas by name.
  */
-export function documentSchemas({ build, ctx }: { build: BuildState; ctx: Pick<SchemaContext, 'schemas'> }): ReadonlyMap<string, SchemaNode> {
-  build.schemasByName ??= new Map(ctx.schemas.flatMap((schema) => (schema.name ? [[schema.name, schema] as const] : [])))
-  return build.schemasByName
+export function documentSchemas({ generation, ctx }: { generation: GenerationState; ctx: Pick<SchemaContext, 'schemas'> }): ReadonlyMap<string, SchemaNode> {
+  generation.schemasByName ??= new Map(ctx.schemas.flatMap((schema) => (schema.name ? [[schema.name, schema] as const] : [])))
+  return generation.schemasByName
 }
 
 function indexSchemas(schemas: WalkState['schemas']): NonNullable<WalkState['walked']> {
@@ -86,17 +86,17 @@ function indexSchemas(schemas: WalkState['schemas']): NonNullable<WalkState['wal
  * the document comes first.
  */
 export function walkedSchema({
-  build,
+  generation,
   ctx,
   plugin,
   schema,
 }: {
-  build: BuildState
+  generation: GenerationState
   ctx: SchemaContext
   plugin: string
   schema: SchemaNode | string
 }): Resolved<SchemaNode> | 'left-out' | undefined {
-  const state = build.plugins.get(plugin)?.walk
+  const state = generation.plugins.get(plugin)?.walk
   if (!state?.templates.Schema.length || state.failed) return undefined
 
   state.walked ??= indexSchemas(state.schemas)
@@ -107,25 +107,25 @@ export function walkedSchema({
   const found = byNode ?? byOwnName ?? document.get(name)
   if (found) return found
 
-  return documentSchemas({ build, ctx }).has(name) ? 'left-out' : renamed.get(name)
+  return documentSchemas({ generation, ctx }).has(name) ? 'left-out' : renamed.get(name)
 }
 
 /**
  * A plugin's options for `node` after its `include`, `exclude` and `override` rules, or `undefined` when the rules leave `node` out.
  */
 export function resolvePluginOptions({
-  build,
+  generation,
   ctx,
   node,
   plugin,
 }: {
-  build: BuildState
+  generation: GenerationState
   ctx: FileContext
   node: SchemaNode | OperationNode
   plugin: PluginName
 }): LocationOptions | undefined {
   if (node.kind === 'Schema' && node.name) {
-    const walked = walkedSchema({ build, ctx, plugin, schema: node })
+    const walked = walkedSchema({ generation, ctx, plugin, schema: node })
     if (walked !== undefined) return walked === 'left-out' ? undefined : walked.options
   }
 
@@ -139,14 +139,14 @@ function baseOptions(ctx: FileContext, plugin: PluginName): LocationOptions {
 }
 
 function toLocation({
-  build,
+  generation,
   ctx,
   node,
   plugin,
   pluginOptions,
   resolver,
 }: {
-  build: BuildState
+  generation: GenerationState
   ctx: FileContext
   node: SchemaNode | OperationNode
   plugin: PluginName | undefined
@@ -159,7 +159,7 @@ function toLocation({
   }
 
   // The target plugin's generators see its options after its override rules, so its files follow them too.
-  const { output, group } = pluginOptions ?? resolvePluginOptions({ build, ctx, node, plugin }) ?? baseOptions(ctx, plugin)
+  const { output, group } = pluginOptions ?? resolvePluginOptions({ generation, ctx, node, plugin }) ?? baseOptions(ctx, plugin)
   return { resolver: resolver ?? ctx.getResolver(plugin), location: { root: ctx.root, output, group } }
 }
 
@@ -167,7 +167,7 @@ function toLocation({
  * An operation's file, with an `Operation` suffix while it matches a schema file in the same location, ignoring case.
  */
 function operationFile({
-  build,
+  generation,
   ctx,
   node,
   resolver,
@@ -176,7 +176,7 @@ function operationFile({
   extname,
   suffix,
 }: {
-  build: BuildState
+  generation: GenerationState
   ctx: FileContext
   node: OperationNode
   resolver: Resolver
@@ -191,10 +191,10 @@ function operationFile({
 
   const { output, group } = location
   // Keyed by the resolver itself: a provided resolver shares its plugin name with the plugin's own, but can name files differently.
-  let byResolver = build.schemaPaths.get(extname)
+  let byResolver = generation.schemaPaths.get(extname)
   if (!byResolver) {
     byResolver = new WeakMap()
-    build.schemaPaths.set(extname, byResolver)
+    generation.schemaPaths.set(extname, byResolver)
   }
   let byOutput = byResolver.get(resolver)
   if (!byOutput) {
@@ -229,8 +229,8 @@ function operationFile({
 }
 
 // A plugin without schema templates writes no schema file for an operation file to clash with.
-function writesSchemaFiles({ build, pluginName }: { build: BuildState; pluginName: string }): boolean {
-  const templates = build.plugins.get(pluginName)?.templates
+function writesSchemaFiles({ generation, pluginName }: { generation: GenerationState; pluginName: string }): boolean {
+  const templates = generation.plugins.get(pluginName)?.templates
   return !templates?.length || templates.some((template) => template.kind === 'Schema')
 }
 
@@ -239,14 +239,14 @@ function writesSchemaFiles({ build, pluginName }: { build: BuildState; pluginNam
  * which the resolver's `file.name` reads for a plugin that writes several files per node.
  */
 export function resolveLocation({
-  build,
+  generation,
   ctx,
   node,
   options = {},
   pluginOptions,
   resolver: targetResolver,
 }: {
-  build: BuildState
+  generation: GenerationState
   ctx: FileContext
   node: SchemaNode | OperationNode
   options?: (FileOptions & { exportName?: string | undefined }) | undefined
@@ -260,8 +260,8 @@ export function resolveLocation({
   resolver?: Resolver | undefined
 }): { resolver: Resolver; location: Location; file: FileNode } {
   const { extname = '.ts' } = options
-  const { resolver, location } = toLocation({ build, ctx, node, plugin: options.plugin, pluginOptions, resolver: targetResolver })
-  const suffix = writesSchemaFiles({ build, pluginName: options.plugin ?? ctx.plugin.name })
+  const { resolver, location } = toLocation({ generation, ctx, node, plugin: options.plugin, pluginOptions, resolver: targetResolver })
+  const suffix = writesSchemaFiles({ generation, pluginName: options.plugin ?? ctx.plugin.name })
   const name = options.name ?? resolver.fileName(node, options.exportName) ?? (node.kind === 'Operation' ? node.operationId : node.name)
   if (!name) {
     throw new Diagnostics.Error({
@@ -274,7 +274,9 @@ export function resolveLocation({
   }
 
   const file =
-    node.kind === 'Operation' ? operationFile({ build, ctx, node, resolver, location, name, extname, suffix }) : resolver.file({ name, extname, ...location })
+    node.kind === 'Operation'
+      ? operationFile({ generation, ctx, node, resolver, location, name, extname, suffix })
+      : resolver.file({ name, extname, ...location })
   return { resolver, location, file }
 }
 
@@ -282,17 +284,17 @@ export function resolveLocation({
  * The function behind `ctx.file`.
  */
 export function resolveFile({
-  build,
+  generation,
   ctx,
   node,
   options,
 }: {
-  build: BuildState
+  generation: GenerationState
   ctx: FileContext
   node: SchemaNode | OperationNode
   options?: FileOptions | undefined
 }): FileTarget {
-  const { resolver, location, file: resolved } = resolveLocation({ build, ctx, node, options })
+  const { resolver, location, file: resolved } = resolveLocation({ generation, ctx, node, options })
   const fileContext = { output: location.output, config: ctx.config, file: { path: resolved.path, baseName: resolved.baseName } }
 
   return {

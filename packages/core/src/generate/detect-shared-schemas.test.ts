@@ -3,10 +3,10 @@ import { describe, expect, it, vi } from 'vitest'
 import { createMockedAdapter } from '../testing.ts'
 
 const checkout = vi.hoisted(() => ({ path: '/tmp/kubb-git/spec.yaml', dir: '/tmp/kubb-git', dispose: vi.fn(async () => {}) }))
-vi.mock('./git-input.ts', async (importOriginal) => ({ ...(await importOriginal<object>()), checkoutGitInput: vi.fn(async () => checkout) }))
+vi.mock('../input/git-input.ts', async (importOriginal) => ({ ...(await importOriginal<object>()), checkoutGitInput: vi.fn(async () => checkout) }))
 
 import { detectSharedSchemas } from './detect-shared-schemas.ts'
-import { checkoutGitInput } from './git-input.ts'
+import { checkoutGitInput } from '../input/git-input.ts'
 import { createRun } from '../run/create-run.ts'
 import type { Config } from '../config/config.ts'
 

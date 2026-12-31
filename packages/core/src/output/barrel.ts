@@ -16,7 +16,7 @@ const BARREL_SUFFIX = `/index.ts`
 export type TreeNode = { path: string; children?: undefined } | DirectoryNode
 export type DirectoryNode = { path: string; children: Map<string, TreeNode> }
 
-/** A directory's children in name order, the way a directory listing sorts them. Every barrel of a build walks the same tree. */
+/** A directory's children in name order, the way a directory listing sorts them. Every barrel of a generation walks the same tree. */
 function sortedChildren(node: DirectoryNode): ReadonlyArray<TreeNode> {
   return memo(sortedChildrenCache, node, () => [...node.children.entries()].toSorted(([a], [b]) => (a < b ? -1 : 1)).map(([, child]) => child))
 }
@@ -61,7 +61,7 @@ function getExportNames({ item, dirPath, ctx }: { item: ast.ExportNode; dirPath:
 }
 
 /**
- * Builds the `index.ts` for `dirPath`. Keeps the first export of each name and reports later duplicates once per build.
+ * Builds the `index.ts` for `dirPath`. Keeps the first export of each name and reports later duplicates once per generation.
  */
 function makeBarrel(dirPath: string, exports: Array<ast.ExportNode>, ctx: WalkContext): ast.FileNode {
   const { reportedCollisions } = ctx
@@ -286,7 +286,7 @@ export type GetBarrelFilesParams = {
   /** Also generate a barrel for each sub-directory when `nested` is false. */
   recursive?: boolean | undefined
   /**
-   * Collision identities reported by related barrel generations in the same build.
+   * Collision identities reported by related barrel generations in the same generation.
    */
   reportedCollisions?: Set<string> | undefined
 }
@@ -447,7 +447,7 @@ function planBarrels({ config, plugins }: BarrelInput): BarrelPlan {
 
 export type BarrelInput = {
   config: Config
-  /** Every plugin of the build, in plugin order. */
+  /** Every plugin of the generation, in plugin order. */
   plugins: ReadonlyArray<NormalizedPlugin>
 }
 
