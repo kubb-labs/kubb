@@ -13,6 +13,7 @@ The plugin contract lives in `@kubb/core`. `defineExtension` from `@kubb/core` a
 - `PluginSetupResult`, `PluginVisitor`, `PluginVisitNode`, and `PluginVisitContext` are removed from `@kubb/core`. Use `PluginParts`, `Template`, `TemplateNode['Schema'] | TemplateNode['Operation']`, and `TemplateContext`.
 - `KitSetupContext` is removed. Use `KubbPluginSetupContext`.
 - `KitVisitContext` is removed. Use `TemplateContext`, or `FinalizeContext` for the second argument of `finalize`.
+- `setup` can return `files` alone. Before, it also needed `options`, `templates`, or `finalize`.
 - `finalize` gets the full template context, with `resolver`, `options`, `from`, `file`, and `printer`. Its `options` are the plugin's options before the `override` rules.
 - `PrinterContext` is the `TemplateContext` without `printer`, so a printer factory can also read `file`.
 - A plugin definition takes `renderer`, which turns what a template returned into files. `defineExtension` from `kubb/kit` sets the JSX renderer. A plugin defined with `@kubb/core` alone returns `FileNode`s from its templates.
