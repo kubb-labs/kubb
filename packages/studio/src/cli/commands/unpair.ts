@@ -11,7 +11,8 @@ export const command = studioCommand({
     await stopWorker()
     const forgotten = await new CredentialStore().clear()
     console.log('Unpaired from Kubb Studio.')
-    if (!forgotten)
+    if (!forgotten) {
       console.log('The system keychain did not answer, so it may still hold the token or the runner key. Run the command again where the keychain is unlocked.')
+    }
   },
 })
