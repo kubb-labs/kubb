@@ -24,6 +24,7 @@
         "src/**/*.html",
         "tsdown.config.ts",
         "$TURBO_ROOT$/configs/tsdown.ts",
+        "$TURBO_ROOT$/configs/slim-source-maps.ts",
         "package.json",
         "tsconfig.json"
       ]
