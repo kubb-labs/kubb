@@ -390,7 +390,7 @@ describe('generate', () => {
 
 describe('output passes', () => {
   const node = process.execPath
-  const petStore = fileURLToPath(new URL('../../../../adapter-oas/mocks/petStore.yaml', import.meta.url))
+  const petStore = fileURLToPath(new URL('../../../../adapter-oas/mocks/pet-store.yaml', import.meta.url))
   const roots: Array<string> = []
 
   afterEach(() => {
