@@ -1,7 +1,7 @@
 import type { CLIOptions, ConfigGenerateResult, GenerateResult, UserConfig } from '@kubb/core'
 import { createMockedAdapter, createMockedPlugin } from '@kubb/core/testing'
 import { describe, expect, expectTypeOf, test } from 'vitest'
-import { createKubb } from './kubb.ts'
+import { createKubb } from './index.ts'
 import { defineConfig } from './config.ts'
 
 type Resolved = UserConfig | Array<UserConfig>
