@@ -67,6 +67,8 @@ function createRandomNode({ random, depth }: { random: () => number; depth: numb
   const pick = <T>(items: ReadonlyArray<T>): T => items[Math.floor(random() * items.length)]!
   const node: Node = {}
   const createValue = (key: string): unknown => {
+    // A list of types is the one case where the upgrade differs from the package, so the documents hold none.
+    if (key === 'type') return pick(values[key]!)
     if (values[key] && random() < 0.8) return pick(values[key])
     if (depth <= 0 || random() < 0.15) return pick(['text', 1])
     if (random() < 0.7) return createRandomNode({ random, depth: depth - 1 })
@@ -116,6 +118,20 @@ describe('upgradeThreeToThreeOne', () => {
       Pet: { anyOf: [{ allOf: [{ type: 'object' }, { type: 'object', properties: { name: { type: 'string' } } }] }, { type: 'null' }] },
       Name: { $ref: '#/components/schemas/Pet/anyOf/0/allOf/1/properties/name' },
       First: { $ref: '#/components/schemas/Owner/anyOf/0' },
+    })
+  })
+
+  it('adds `null` to a list of types instead of nesting the list', () => {
+    const result = upgradeThreeToThreeOne(
+      createSchemas({
+        Listed: { type: ['string', 'integer'], nullable: true },
+        WithNull: { type: ['string', 'null'], nullable: true },
+      }),
+    )
+
+    expect((result.components as { schemas: Node }).schemas).toStrictEqual({
+      Listed: { type: ['string', 'integer', 'null'] },
+      WithNull: { type: ['string', 'null'] },
     })
   })
 

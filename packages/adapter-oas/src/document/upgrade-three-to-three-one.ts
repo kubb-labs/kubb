@@ -240,6 +240,13 @@ function getNullableComposition(schema: Node): Composition | undefined {
   return { base: unwrapAllOf ? (allOf as Array<unknown>)[0] : composition, keywords, unwrapAllOf }
 }
 
+// The type with `null` added. A list of types, which 3.0 does not allow but some documents hold, stays one flat list.
+function withNull(type: unknown): Array<unknown> {
+  if (!Array.isArray(type)) return [type, 'null']
+
+  return type.includes('null') ? type : [...type, 'null']
+}
+
 // Some exporters write a member of a `oneOf` or `anyOf` with only `nullable: true` to mean "or null".
 function isNullMember({ schema, position }: { schema: Node; position: Position }): boolean {
   if (!position.schemaObject2 || !arrayIndex.test(position.last ?? '')) return false
@@ -410,7 +417,7 @@ class Upgrader {
 
   #addNull({ schema, position, composition }: { schema: Node; position: Position; composition: Composition | undefined }): Node {
     if (schema.type !== undefined) {
-      schema.type = [schema.type, 'null']
+      schema.type = withNull(schema.type)
       return schema
     }
     if (typeof schema.$ref === 'string') {
@@ -486,6 +493,7 @@ class Upgrader {
  * It makes the changes `upgradeFromThreeToThreeOne` of `@scalar/openapi-upgrader` makes, in one walk that tracks where it
  * is, instead of three copies that each read the whole path at every node. A document with a root `x-ext`, which
  * holds the external files a bundler pulled in, still goes through that package.
+ * One result differs: a nullable schema whose `type` is a list gets `null` added to it, where that package nests the list.
  *
  * @example
  * ```ts
