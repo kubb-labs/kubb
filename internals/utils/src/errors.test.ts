@@ -45,4 +45,11 @@ describe('toError', () => {
   it('gives a fixed message for a value that cannot become a string', () => {
     expect(toError(Object.create(null)).message).toBe('Unknown error')
   })
+
+  it('gives a fixed message for a revoked proxy', () => {
+    const { proxy, revoke } = Proxy.revocable({}, {})
+    revoke()
+
+    expect(toError(proxy).message).toBe('Unknown error')
+  })
 })
