@@ -161,7 +161,7 @@ const partNames = Object.keys(partShape) as Array<PartName>
 
 const partList = `The parts are ${partNames.map((name) => `\`${name}\``).join(', ')}.`
 
-// TypeScript misses an unknown key in an inline `setup`, and in an untyped plugin also parts without `options`, `templates` or `finalize`.
+// TypeScript misses an unknown key in an inline `setup`, and in an untyped plugin also parts without `options`, `templates`, `files` or `finalize`.
 function shapeProblem(returned: unknown): string | undefined {
   if (!isRecord(returned)) return 'it is not an object'
   const unknown = Object.keys(returned).filter((key) => !Object.hasOwn(partShape, key))

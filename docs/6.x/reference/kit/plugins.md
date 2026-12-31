@@ -72,7 +72,7 @@ Core's `PluginType` takes the same five.
 
 ## Plugin parts {#plugin-parts}
 
-`setup` returns one object, typed as `PluginParts`. It needs `options`, `templates`, or `finalize`, and every other part is optional. When `setup` returns nothing, the plugin keeps the user's options.
+`setup` returns one object, typed as `PluginParts`. It needs `options`, `templates`, `files`, or `finalize`, and every other part is optional. When `setup` returns nothing, the plugin keeps the user's options.
 
 ::field-group
 
@@ -114,7 +114,7 @@ Files Kubb adds outside generation. A file with an absolute `copy` path is copie
 - Kubb skips `false`, `null`, and `undefined`, as a part and in a list. A condition fits: `templates: [schemaTemplate, options.operations && operationTemplate]`.
 
 > [!WARNING]
-> An unknown key, any other wrong value, or an object without `options`, `templates`, or `finalize` fails with [`KUBB_INVALID_PLUGIN_OPTIONS`](/docs/6.x/reference/diagnostics#kubb-invalid-plugin-options). TypeScript does not report an unknown key.
+> An unknown key, any other wrong value, or an object without `options`, `templates`, `files`, or `finalize` fails with [`KUBB_INVALID_PLUGIN_OPTIONS`](/docs/6.x/reference/diagnostics#kubb-invalid-plugin-options). TypeScript does not report an unknown key.
 
 ### `finalize` {#finalize}
 
