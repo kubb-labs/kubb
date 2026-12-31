@@ -25,7 +25,6 @@ vi.mock('unplugin', async (importOriginal) => ({
 /** Runs the module's `setup` for a Nuxt in dev or build mode. */
 async function setup({ dev }: { dev: boolean }): Promise<void> {
   const { default: module } = await import('./nuxt.ts')
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- `defineNuxtModule` is mocked to return its definition.
   ;(module as unknown as NuxtModule).setup({ config: { input: './petStore.yaml', output: { path: './gen' } } }, { options: { dev, rootDir: '/app' } })
 }
 
@@ -55,7 +54,6 @@ describe('nuxt', () => {
   test.each(builds)('generates only in the client build and loads imported specs everywhere: $name', async ({ vite, bundler, ...build }) => {
     await setup(build)
 
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the Vite entry returns its plugin objects.
     expect(pluginsOf(kit.addVitePlugin, build).map((plugin) => (plugin as { name: string }).name)).toStrictEqual(vite)
     expect(pluginsOf(kit.addWebpackPlugin, build)).toStrictEqual(bundler)
     expect(pluginsOf(kit.addRspackPlugin, build)).toStrictEqual(bundler)
