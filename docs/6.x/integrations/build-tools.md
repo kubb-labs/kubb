@@ -36,6 +36,10 @@ navigation:
 One config object, not an array or a function. Without it, the plugin loads `kubb.config.ts` like the CLI and builds each config that has an `input`.
 :::
 
+:::field{name="cwd" type="string"}
+The folder the lookup of `kubb.config.ts` starts from, when `config` is not set. It defaults to the current working directory, and `kubb/nuxt` sets it to the root of the Nuxt app.
+:::
+
 ::
 
 ## How the build runs Kubb
@@ -47,7 +51,7 @@ One config object, not an array or a function. Without it, the plugin loads `kub
 
 ## Import a spec as a module {#import-a-spec}
 
-Importing a spec returns every plugin's output as one module, without files, even in the Vite dev server. You can import:
+Importing a spec returns every plugin's output as one module, without files, even in the Vite and Nuxt dev servers. In watch mode, a change to a file the spec refers to with `$ref` reloads the module. You can import:
 
 - A config's `input` file, whatever its name, such as `api.openapi.json`. [openapi-import](/docs/6.x/integrations/openapi-import) cannot type a `.json` import.
 - Any `*.openapi.yaml` or `*.openapi.yml` file.
@@ -58,4 +62,4 @@ It uses the config whose `input` is that spec, or else the first config without 
 > The import fails with:
 >
 > - A plugin whose code imports a separate file, such as the client runtime of `@kubb/plugin-axios`. The module leaves that file out. Set the plugin's `importPath` to a module that holds the runtime.
-> - `kubb/nuxt` in `nuxt dev`, and in `nuxt build` without `ssr: false`. It loads a spec only in the client build.
+> - `kubb/nuxt` in Nitro code, such as `server/api`. It loads a spec in the Vue client and server builds and in `nuxt dev`.

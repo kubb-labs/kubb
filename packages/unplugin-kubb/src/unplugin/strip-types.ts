@@ -18,13 +18,7 @@ import { enumToObject } from '@kubb/core/internal'
  * Node types this module reads from the yuku AST.
  */
 const nodeTypes = {
-  literal: 'Literal',
-  unaryExpression: 'UnaryExpression',
   identifier: 'Identifier',
-  property: 'Property',
-  variableDeclaration: 'VariableDeclaration',
-  variableDeclarator: 'VariableDeclarator',
-  objectExpression: 'ObjectExpression',
   importSpecifier: 'ImportSpecifier',
   tsInterfaceDeclaration: 'TSInterfaceDeclaration',
   tsDeclareFunction: 'TSDeclareFunction',
@@ -179,6 +173,7 @@ const visitors: Visitors = {
 /**
  * Turns generated TypeScript into JavaScript: types are stripped and enums become plain objects, as `tsc` emits them.
  * A namespace is dropped, and a constructor parameter property keeps its parameter without assigning the field.
+ * An import of a type written without `type` stays, as under `verbatimModuleSyntax`.
  */
 export function stripTypes(source: string, fileName: string): string {
   const { program, diagnostics } = parse(source, { lang: 'ts', sourceType: 'module' })

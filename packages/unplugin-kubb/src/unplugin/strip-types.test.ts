@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, test } from 'vitest'
 import { stripTypes } from './strip-types.ts'
 
 async function load(source: string): Promise<Record<string, unknown>> {
@@ -6,7 +6,7 @@ async function load(source: string): Promise<Record<string, unknown>> {
 }
 
 describe('stripTypes', () => {
-  it('removes types, interfaces and type-only syntax', () => {
+  test('removes types, interfaces and type-only syntax', () => {
     const code = stripTypes(
       'export type Pet = { id: number }\nexport interface Tag { name: string }\nexport const pet = { id: 1 } as const satisfies Pet\n',
       'pet.ts',
@@ -15,7 +15,7 @@ describe('stripTypes', () => {
     expect(code).toBe('export const pet = { id: 1 };')
   })
 
-  it('removes type-only imports and exports and keeps the others', () => {
+  test('removes type-only imports and exports and keeps the others', () => {
     const code = stripTypes(
       [
         "import { a, type B } from './a'",
@@ -34,7 +34,7 @@ describe('stripTypes', () => {
     expect(code).toBe(["import { a } from './a';", "import e from './e';", "import './side';", 'export { a };', "export * from './values';"].join('\n'))
   })
 
-  it('removes the type-only members and modifiers of a class', () => {
+  test('removes the type-only members and modifiers of a class', () => {
     const code = stripTypes(
       [
         'abstract class Client<T> extends Base<T> implements Api {',
@@ -53,7 +53,7 @@ describe('stripTypes', () => {
     expect(code).toBe(['class Client extends Base {', "  url = '/';", '  token;', '  get(id) {', '    return this.request(id);', '  }', '}'].join('\n'))
   })
 
-  it('removes overloads, declarations and the type syntax of a function', () => {
+  test('removes overloads, declarations and the type syntax of a function', () => {
     const code = stripTypes(
       [
         'export function find(id: string): Pet',
@@ -70,7 +70,7 @@ describe('stripTypes', () => {
     expect(code).toBe(['export function find(id, ...rest) {', '  return (rest[0]);', '}', 'const list = new Map();', 'let late;'].join('\n'))
   })
 
-  it('compiles enums to the same objects as tsc', async () => {
+  test('compiles enums to the same objects as tsc', async () => {
     const mod = await load(
       "export enum Status { Active = 'active', Archived = 'archived' }\nexport const enum Level { Low = -1, Mid, High = 10, Top }\nenum Local { A }\nexport const local = Local.A\n",
     )
@@ -80,13 +80,13 @@ describe('stripTypes', () => {
     expect(mod.local).toBe(0)
   })
 
-  it('keeps quoted member names', async () => {
+  test('keeps quoted member names', async () => {
     const mod = await load("export enum Color { '#fff' = 'white', 'x-y' = 1 }\n")
 
     expect(mod.Color).toEqual({ '#fff': 'white', 'x-y': 1, 1: 'x-y' })
   })
 
-  it('throws on invalid source', () => {
+  test('throws on invalid source', () => {
     expect(() => stripTypes('export const = 1', 'broken.ts')).toThrow(/broken\.ts/)
   })
 })

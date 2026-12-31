@@ -2,14 +2,13 @@ import type { UnpluginKubbOptions } from './unplugin/unplugin-factory.ts'
 import vitePlugin from './vite.ts'
 
 // Only the slice of Astro's `astro:config:setup` params the integration touches, so `astro` is not a dependency.
-type AstroSetup = { config: { vite: { plugins?: Array<unknown> } } }
+type AstroSetup = { updateConfig: (config: { vite: { plugins: Array<unknown> } }) => unknown }
 
 export default (options?: UnpluginKubbOptions): { name: string; hooks: { 'astro:config:setup': (astro: AstroSetup) => void } } => ({
   name: 'unplugin-kubb',
   hooks: {
-    'astro:config:setup': (astro) => {
-      astro.config.vite.plugins ||= []
-      astro.config.vite.plugins.push(vitePlugin(options))
+    'astro:config:setup': ({ updateConfig }) => {
+      updateConfig({ vite: { plugins: [vitePlugin(options)] } })
     },
   },
 })

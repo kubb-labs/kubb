@@ -29,17 +29,19 @@ export function toRealPath(file: string): string {
   }
 }
 
-/**
- * The real path of a config's `input` file, or `undefined` when `input` is not a path. A
- * relative `root` resolves from `cwd`, and `input` from `root`.
- */
-export function resolveInput(config: UserConfig, cwd: string): string | undefined {
-  return typeof config.input === 'string' ? toRealPath(path.resolve(cwd, config.root || '.', config.input)) : undefined
-}
-
 /** Whether a config names a spec. A JavaScript config can hold `null` or an empty string, which name none. */
 export function hasInput(config: UserConfig): boolean {
   return config.input != null && config.input !== ''
+}
+
+/**
+ * The real path of a config's `input` file, or `undefined` when `input` is not a path, such as a
+ * URL, inline data, or an empty string. A relative `root` resolves from `cwd`, and `input` from `root`.
+ */
+export function resolveInput(config: UserConfig, cwd: string): string | undefined {
+  if (typeof config.input !== 'string' || config.input === '' || /^https?:\/\//.test(config.input)) return undefined
+
+  return toRealPath(path.resolve(cwd, config.root || '.', config.input))
 }
 
 /**
@@ -48,7 +50,8 @@ export function hasInput(config: UserConfig): boolean {
  * resolves from `cwd`, and `input` from `root`.
  */
 export function selectConfig({ configs, fileName, cwd }: { configs: Array<UserConfig>; fileName: string; cwd: string }): UserConfig | undefined {
-  const matches = (config: UserConfig) => resolveInput(config, cwd) === toRealPath(fileName)
+  const file = toRealPath(fileName)
+  const matches = (config: UserConfig) => resolveInput(config, cwd) === file
 
   return configs.find(matches) ?? configs.find((config) => !hasInput(config))
 }

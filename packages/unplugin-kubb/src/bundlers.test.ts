@@ -30,7 +30,8 @@ type BuildParams = {
 
 type Bundler = {
   name: string
-  build: (params: BuildParams) => Promise<void>
+  /** Builds `entry` and returns the code of the bundle. */
+  build: (params: BuildParams) => Promise<string>
 }
 
 type Compiler = {
@@ -61,20 +62,32 @@ const bundlers: Array<Bundler> = [
   {
     name: 'vite',
     async build({ options, root, entry }) {
-      await vite({
+      const result = await vite({
         root,
         configFile: false,
         logLevel: 'silent',
-        build: { outDir: 'dist/vite', lib: { entry, formats: ['es'], fileName: 'index' } },
+        build: { write: false, lib: { entry, formats: ['es'], fileName: 'index' } },
         plugins: [vitePlugin(options)],
       })
+
+      return [result]
+        .flat()
+        .flatMap((bundle) => ('output' in bundle ? bundle.output : []))
+        .map((chunk) => ('code' in chunk ? chunk.code : ''))
+        .join('\n')
     },
   },
   {
     name: 'rollup',
     async build({ options, entry }) {
       const bundle = await rollup({ input: entry, plugins: [rollupPlugin(options)] })
-      await bundle.close()
+      try {
+        const { output } = await bundle.generate({})
+
+        return output[0].code
+      } finally {
+        await bundle.close()
+      }
     },
   },
   {
@@ -82,7 +95,9 @@ const bundlers: Array<Bundler> = [
     async build({ options, entry }) {
       const bundle = await rolldown({ input: entry, plugins: [rolldownPlugin(options)] })
       try {
-        await bundle.generate()
+        const { output } = await bundle.generate()
+
+        return output[0].code
       } finally {
         await bundle.close()
       }
@@ -91,19 +106,43 @@ const bundlers: Array<Bundler> = [
   {
     name: 'esbuild',
     async build({ options, entry }) {
-      await esbuild({ entryPoints: [entry], bundle: true, write: false, logLevel: 'silent', plugins: [esbuildPlugin(options)] })
+      const { outputFiles } = await esbuild({ entryPoints: [entry], bundle: true, write: false, logLevel: 'silent', plugins: [esbuildPlugin(options)] })
+
+      return outputFiles.map((file) => file.text).join('\n')
     },
   },
   {
     name: 'webpack',
     async build({ options, root, entry }) {
-      await compile(webpack({ mode: 'production', context: root, entry, output: { path: path.join(root, 'dist/webpack') }, plugins: [webpackPlugin(options)] }))
+      await compile(
+        webpack({
+          mode: 'production',
+          context: root,
+          entry,
+          output: { path: path.join(root, 'dist/webpack'), filename: path.basename(entry) },
+          plugins: [webpackPlugin(options)],
+        }),
+      )
+
+      // Named after the entry, so the output of an earlier test cannot stand in for this one.
+      return fs.readFile(path.join(root, 'dist/webpack', path.basename(entry)), 'utf8')
     },
   },
   {
     name: 'rspack',
     async build({ options, root, entry }) {
-      await compile(rspack({ mode: 'production', context: root, entry, output: { path: path.join(root, 'dist/rspack') }, plugins: [rspackPlugin(options)] }))
+      await compile(
+        rspack({
+          mode: 'production',
+          context: root,
+          entry,
+          output: { path: path.join(root, 'dist/rspack'), filename: path.basename(entry) },
+          plugins: [rspackPlugin(options)],
+        }),
+      )
+
+      // Named after the entry, so the output of an earlier test cannot stand in for this one.
+      return fs.readFile(path.join(root, 'dist/rspack', path.basename(entry)), 'utf8')
     },
   },
   {
@@ -119,7 +158,12 @@ const bundlers: Array<Bundler> = [
         'build',
         'production',
       )
-      await createCompiler(config).compile()
+      const compiler = createCompiler(config)
+      await compiler.compile()
+
+      return Object.values(compiler.resources())
+        .map((resource) => resource.toString())
+        .join('\n')
     },
   },
 ]
@@ -150,6 +194,12 @@ function createConfig({ root }: { root: string }): UserConfig {
   }
 }
 
+/** The `{ id: 1 }` that `createSchemaPlugin` exports, minified or not. */
+const generatedValue = /\bid:\s*1\b/g
+
+/** The value of the `A` member of the enum that `createSchemaPlugin` exports. */
+const enumValue = /["']a["']/
+
 describe.each(bundlers)('$name', ({ build }) => {
   let root = ''
   let entry = ''
@@ -176,19 +226,24 @@ describe.each(bundlers)('$name', ({ build }) => {
     await fs.writeFile(path.join(root, 'pet.openapi.yaml'), 'openapi: 3.0.0\n')
     const importEntry = path.join(root, 'import.js')
     // Plugin a's type is erased, so import a value from each plugin to prove both reached the module, and an enum to prove it compiles to a value.
-    await fs.writeFile(importEntry, "import { a_PetKind, a_PetValue, b_Pet } from './pet.openapi.yaml'\nexport const pets = [a_PetValue, b_Pet, a_PetKind.A]\n")
+    // Webpack and Rspack drop an unused export of the entry, so keep the values with a side effect.
+    await fs.writeFile(importEntry, "import { a_PetKind, a_PetValue, b_Pet } from './pet.openapi.yaml'\nglobalThis.pets = [a_PetValue, b_Pet, a_PetKind.A]\n")
     const config: UserConfig = { output: { path: './gen' }, adapter: schemaAdapter, plugins: [createSchemaPlugin('a'), createSchemaPlugin('b', 'a')] }
 
-    await expect(build({ options: { config }, root, entry: importEntry })).resolves.toBeUndefined()
+    const code = await build({ options: { config }, root, entry: importEntry })
+
+    // An empty module still builds under webpack and Rspack, so check that the value of each plugin and the enum reached the bundle.
+    expect(code.match(generatedValue)?.length).toBeGreaterThanOrEqual(2)
+    expect(code).toMatch(enumValue)
   })
 
   test('loads an imported JSON spec that is the input of a config', async () => {
     await fs.writeFile(path.join(root, 'my-api.json'), '{ "openapi": "3.0.0" }\n')
     const importEntry = path.join(root, 'import-input.js')
-    await fs.writeFile(importEntry, "import { a_PetValue } from './my-api.json'\nexport const pets = [a_PetValue]\n")
+    await fs.writeFile(importEntry, "import { a_PetValue } from './my-api.json'\nglobalThis.pets = [a_PetValue]\n")
     const config: UserConfig = { root, input: './my-api.json', output: { path: './gen' }, adapter: schemaAdapter, plugins: [createSchemaPlugin('a')] }
 
-    await expect(build({ options: { config }, root, entry: importEntry })).resolves.toBeUndefined()
+    await expect(build({ options: { config }, root, entry: importEntry })).resolves.toMatch(generatedValue)
   })
 
   test('fails an import of a spec that no config applies to', async () => {
