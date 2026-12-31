@@ -49,7 +49,7 @@ function getResponseByStatusCode({ operation, refs, statusCode }: OperationConte
 }
 
 /**
- * Resolves the operation's request body, dereferencing a `$ref` through `refs`. Returns `null`
+ * Resolves the operation's request body, dereferencing a `$ref` through `refs`. Returns `undefined`
  * when the operation has no request body or it cannot be resolved.
  */
 function getRequestBody({ operation, refs }: OperationContext): OpenAPIV3_1.RequestBodyObject | undefined {

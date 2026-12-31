@@ -83,7 +83,7 @@ export function getExamples({ example, examples }: { example?: unknown; examples
 export type ContentMap = Record<string, MediaTypeObject | ReferenceObject> | undefined
 
 /**
- * Returns the media type entry for `contentType`, resolving a `$ref` into `components.mediaTypes`. `null` when absent.
+ * Returns the media type entry for `contentType`, resolving a `$ref` into `components.mediaTypes`. `undefined` when absent.
  */
 export function getMediaType({
   content,
@@ -199,7 +199,7 @@ export type ContentEntry = Omit<ast.ContentNode, 'kind' | 'contentType'>
 
 /**
  * Builds the fields of a request or response content node for one media type of a `content` map.
- * `parse` turns the body schema into a node, and returning `null` drops the entry.
+ * `parse` turns the body schema into a node, and returning `undefined` drops the entry.
  */
 export function parseContentEntry(options: ContentEntryOptions & { parse: (schema: SchemaObject | boolean | undefined) => ast.SchemaNode }): ContentEntry
 export function parseContentEntry(
