@@ -9,6 +9,21 @@ outline: 2
 
 # Changelog
 
+## v5.45.7 — Dec 31, 2026
+
+### @kubb/core
+
+#### Features
+
+- Add `placeholder` and `multiline` to the `options` entries of `kubb-extension.json`. Kubb Studio shows `placeholder` as an example in an empty `text`, `number`, or `list` field, and `multiline` gives a `text` option a field for several lines, such as a file banner. See [Option entries](/docs/5.x/reference/kit/manifest#option-entries). ([#5197](https://github.com/kubb-labs/kubb/pull/5197))
+- `provides`, `requires`, and `media` in `kubb-extension.json` are deprecated. They work until v6, which ignores them. Use `dependencies` for an extension that must be in the config, and `optionalDependencies` when any one of several is enough. See [Ready for v6](/docs/5.x/reference/deprecations#ready-for-v6). ([#5197](https://github.com/kubb-labs/kubb/pull/5197))
+
+### @kubb/adapter-oas
+
+#### Features
+
+- Kubb Studio shows an example value in the empty Content Type and Server Index fields. ([#5197](https://github.com/kubb-labs/kubb/pull/5197))
+
 ## v5.45.6 — Dec 30, 2026
 
 ### @kubb/core
