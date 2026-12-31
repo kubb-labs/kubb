@@ -220,8 +220,11 @@ export type { Run }
  * ```ts
  * const run = createRun({ id: 'run-1' })
  * run.emit({ type: eventName.message, data: { level: 'info', message: 'Reading the spec' } })
- * await createKubb(config, { run }).generate()
- * run.close()
+ * try {
+ *   await createKubb(config, { run }).generate()
+ * } finally {
+ *   run.close()
+ * }
  * ```
  */
 export function createRun(options: RunOptions = {}): Run {

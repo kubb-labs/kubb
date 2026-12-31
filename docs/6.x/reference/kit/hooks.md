@@ -135,12 +135,15 @@ import config from './kubb.config.ts'
 const run = createRun({ id: 'run-1' })
 run.emit({ type: eventName.message, data: { level: 'info', message: 'Reading the spec' } })
 
-await createKubb(config, { run }).generate()
-run.close()
+try {
+  await createKubb(config, { run }).generate()
+} finally {
+  run.close()
+}
 ```
 
 - `run.cancel()` stops the build at its next checkpoint.
-- `run.close()` ends `events`.
+- `run.close()` ends `events`. Kubb never closes a run you made, even when the build fails.
 
 ## Hooks
 

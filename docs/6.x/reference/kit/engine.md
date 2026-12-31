@@ -78,7 +78,7 @@ Use `createKubb` from `@kubb/core`, which skips the `defineConfig` defaults, inc
 | `.cancel()`   | `(reason?) => void`                     | Stops the build at the next safe checkpoint                                          |
 | `.config`     | `Config`                                | Read-only resolved config                                                            |
 
-An instance has one run, so `events` ends with the first `.generate()`. To follow another build, call `createKubb` again.
+An instance has one run, so `events` ends with the first `.generate()`. To follow another build, call `createKubb` again. With your own `run`, `events` ends when you call [`run.close()`](/docs/6.x/reference/kit/hooks#create-run).
 
 `.generate()` options:
 
