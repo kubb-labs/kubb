@@ -300,7 +300,7 @@ In [`KUBB_HOME`](/docs/6.x/reference/commands#environment-variables), `~/.kubb` 
 - There is one pairing per project: the folder of its Kubb config, or else the current folder.
 - A connected CLI renews its token daily, so it does not pair again.
 - Pairing also creates a key that never leaves the machine.
-- That key goes in the system keychain, or next to the token when there is none, such as in CI.
+- That key goes in the system keychain when `@napi-rs/keyring` is installed: `npm i -D @napi-rs/keyring`. Without the package or a keychain, such as in CI, it goes next to the token.
 :::
 
 :::accordion-item{label="What happens to a running generation when I stop?"}

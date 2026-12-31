@@ -143,7 +143,8 @@ function writeCredentialFile({ privateKey, ...credentials }: Credentials, inKeyc
 
 /**
  * The keychain item for this project: macOS Keychain, Windows Credential Manager, or Secret Service
- * on Linux. Null when the native binding is missing for this platform.
+ * on Linux. Null when `@napi-rs/keyring`, an optional peer, is not installed, or when its native
+ * binding is missing for this platform.
  */
 async function keychainEntry() {
   const keyring = await import('@napi-rs/keyring').catch(() => null)
