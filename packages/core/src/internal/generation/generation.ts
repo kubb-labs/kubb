@@ -3,10 +3,10 @@ import { type Diagnostic, Diagnostics, eventName, getEventSource, type KubbEvent
 import type { GenerationResult } from './generation-result.ts'
 
 /**
- * The content fingerprint Studio compares builds by: the first 128 bits of the SHA-256, as 32 hex characters. Runner
- * generations and CI uploads must agree on it.
+ * The content fingerprint Studio compares builds by: the SHA-256, as 64 hex characters. Runner generations and CI
+ * uploads must agree on it.
  */
-export const hashOf = (content: string): string => hash('sha256', content).slice(0, 32)
+export const hashOf = (content: string): string => hash('sha256', content)
 
 /**
  * Folds error-severity diagnostics into one thrown error so logs name the failing plugin or pass. A failed git checkout

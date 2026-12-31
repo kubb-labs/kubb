@@ -106,6 +106,8 @@ export async function login({ studioUrl, autoOpen }: StudioOptions, { signal, pr
     })
 
     console.log(`Token stored in ${await store.tokenLocation()}`)
+    const tip = await store.keychainTip()
+    if (tip) console.log(tip)
 
     return credentials
   } catch (error) {
@@ -181,6 +183,8 @@ export async function redeemPairing(
 
   logStep(`Paired as ${runner.name}${organization?.slug ? ` · org ${organization.slug}` : ''} with a pairing code`)
   console.log(`Token stored in ${await store.tokenLocation()}`)
+  const tip = await store.keychainTip()
+  if (tip) console.log(tip)
 
   return credentials
 }
