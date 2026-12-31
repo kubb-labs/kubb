@@ -8,7 +8,6 @@
     "declaration": false,
     "declarationMap": false,
     "rootDir": ".",
-    "types": ["bun-types"],
     "paths": {
       "@kubb/core/parser": ["./packages/core/src/typescript/parser.ts"],
       "@kubb/core/testing": ["./packages/core/src/testing.ts"],
@@ -34,6 +33,6 @@
     }
   },
   "files": ["./configs/globals.d.ts"],
-  "include": ["./package.json"],
+  "include": ["${configDir}/src/**/*", "${configDir}/package.json", "${configDir}/tsdown.config.ts"],
   "exclude": ["node_modules", "dist", "tmp", "coverage", "**/__snapshots__/**"]
 }
