@@ -50,8 +50,7 @@ import {
 } from '../protocol.ts'
 import type { RunnerEvents, StudioEventPayloads } from '../runner/runner-events.ts'
 import { runTool } from '../runner/run-tool.ts'
-import { isStudioConfigPatch, withoutAbsentConfigFields } from '../config/resolve-config.ts'
-import { withoutAbsentFields } from '../runner/absent-fields.ts'
+import { isStudioConfigPatch } from '../config/resolve-config.ts'
 import type { Session } from '../runner/rpc.ts'
 import type { HostOptions } from './runner-options.ts'
 
@@ -64,9 +63,8 @@ function runIdOf(input: { run?: { id?: unknown } | null } | null | undefined): s
   return typeof id === 'string' && id ? id : undefined
 }
 
-/** What the peer said about itself, without the optional fields it left empty. Throws when it names no runner or Studio version. */
-function connectInfoOf(sent: RunnerConnectInfo | null | undefined): RunnerConnectInfo {
-  const info = withoutAbsentFields(sent)
+/** What the peer said about itself. Throws when it names no runner or Studio version. */
+function connectInfoOf(info: RunnerConnectInfo | null | undefined): RunnerConnectInfo {
   if (typeof info?.runner?.slug !== 'string' || typeof info.studioVersion !== 'string') {
     throw new Diagnostics.Error({
       code: Diagnostics.code.studioProtocol,
@@ -82,8 +80,8 @@ function signChallenge({ privateKey, challenge }: { privateKey: string | undefin
   return signRunnerPayload({ privateKey, context: RunnerSignatureContext.CONNECT, payload: challenge })
 }
 
-function fileRequestProblem(input: ReadFilesInput): RunnerMessage | undefined {
-  if (!Array.isArray(input.paths)) return RunnerMessage.FILE_REQUEST_INVALID
+function fileRequestProblem(input: ReadFilesInput | null | undefined): RunnerMessage | undefined {
+  if (!Array.isArray(input?.paths)) return RunnerMessage.FILE_REQUEST_INVALID
   if (input.paths.length > MAX_FILES_PER_REQUEST) return RunnerMessage.TOO_MANY_FILES
   return isValidPage(input) ? undefined : RunnerMessage.INVALID_PAGE
 }
@@ -215,8 +213,7 @@ export class Runner extends RpcTarget implements RunnerApi {
     return { run: { id: runId }, files: output.paths, hashes: output.hashes }
   }
 
-  startGeneration(sent: GenerateInput): GenerationRun {
-    const input = withoutAbsentFields(sent)
+  startGeneration(input: GenerateInput): GenerationRun {
     return this.#track({ input, canceled: 'Generation canceled', work: (run) => this.#runGeneration({ ...input, run: { id: run.id } }, run) })
   }
 
@@ -226,7 +223,7 @@ export class Runner extends RpcTarget implements RunnerApi {
     canceled,
     work,
   }: {
-    input: { run?: { id?: unknown } | null } | null | undefined
+    input: { run?: { id?: unknown } | null }
     canceled: string
     work: (run: Run) => Promise<TResult>
   }): GenerationRunTarget<TResult> {
@@ -253,8 +250,7 @@ export class Runner extends RpcTarget implements RunnerApi {
     if (this.#session.closed) throw new Diagnostics.Error({ code: Diagnostics.code.internalError, severity: 'error', message: 'Connection is closed' })
     // The run id becomes a key for the kept output, so a malformed one is refused before any work.
     if (!input.run.id) return this.#refuse({ message: RunnerMessage.RUN_REQUIRED })
-    const config = withoutAbsentConfigFields(input.config)
-    if (config !== undefined && !isStudioConfigPatch(config)) return this.#refuse({ message: RunnerMessage.CONFIG_PATCH_INVALID })
+    if (input.config !== undefined && !isStudioConfigPatch(input.config)) return this.#refuse({ message: RunnerMessage.CONFIG_PATCH_INVALID })
     if (this.#session.active) return this.#refuse({ message: RunnerMessage.GENERATION_IN_PROGRESS })
     if (this.#session.install) return this.#refuse({ message: RunnerMessage.INSTALL_IN_PROGRESS })
     if (this.#session.saving) return this.#refuse({ message: RunnerMessage.SAVE_IN_PROGRESS })
@@ -264,9 +260,8 @@ export class Runner extends RpcTarget implements RunnerApi {
       permissions: this.#permissions,
       generations: this.#generations,
     }
-    const { config: _sent, ...request } = input
     return runGeneration({
-      input: { ...request, ...(config && { config }) },
+      input,
       mode,
       run,
       context: {
@@ -280,8 +275,7 @@ export class Runner extends RpcTarget implements RunnerApi {
     })
   }
 
-  build(sent: BuildInput): BuildRun {
-    const input = withoutAbsentFields(sent)
+  build(input: BuildInput): BuildRun {
     return this.#track({ input, canceled: 'Build canceled', work: (run) => this.#runBuild({ ...input, run: { id: run.id } }, run) })
   }
 
@@ -302,8 +296,7 @@ export class Runner extends RpcTarget implements RunnerApi {
     })
   }
 
-  async saveConfig(sent: SaveConfigInput): Promise<SaveResult> {
-    const input = withoutAbsentFields(sent)
+  async saveConfig(input: SaveConfigInput): Promise<SaveResult> {
     this.#assertConnected()
     const { root, configFile, configPath } = this.#options
     return saveConfig({
@@ -325,17 +318,17 @@ export class Runner extends RpcTarget implements RunnerApi {
 
   async installExtension(input: InstallExtensionInput): Promise<InstallExtensionResult> {
     this.#assertConnected()
-    return installExtension(withoutAbsentFields(input), this.#extensionContext())
+    return installExtension(input, this.#extensionContext())
   }
 
   async updateExtensions(input: UpdateExtensionsInput): Promise<UpdateExtensionsResult> {
     this.#assertConnected()
-    return updateExtensions(withoutAbsentFields(input), this.#extensionContext())
+    return updateExtensions(input, this.#extensionContext())
   }
 
   async removeExtension(input: RemoveExtensionInput): Promise<RemoveExtensionResult> {
     this.#assertConnected()
-    return removeExtension(withoutAbsentFields(input), this.#extensionContext())
+    return removeExtension(input, this.#extensionContext())
   }
 
   #extensionContext(): ExtensionCommandContext {
@@ -412,8 +405,7 @@ export class Runner extends RpcTarget implements RunnerApi {
   /**
    * Returns the requested files of a kept run, one page of lines at a time. Refused without `allowRead`.
    */
-  async readFiles(sent: ReadFilesInput): Promise<ReadFilesResult> {
-    const input = withoutAbsentFields(sent)
+  async readFiles(input: ReadFilesInput): Promise<ReadFilesResult> {
     this.#assertConnected()
     if (!this.#permissions.allowRead) return this.#refuse({ message: RunnerMessage.READ_NOT_ALLOWED, permission: RunnerPermission.READ })
     const runId = runIdOf(input)

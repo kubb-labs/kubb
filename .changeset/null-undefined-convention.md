@@ -35,6 +35,6 @@ Fixes:
 - The `at:` line of a diagnostic at the root of the spec is printed again in the agent layout.
 - Two union members that differ only by an unset name are deduped.
 - `kubb studio build` accepts a reply where Kubb Studio sends `null` for an optional field.
-- The runner treats `null` in an optional request field as not sent, and no longer lets an `undefined` option value from Kubb Studio overwrite the option on disk.
+- The runner no longer lets an `undefined` option value from Kubb Studio overwrite the option on disk.
 - `<Schema>` renders its children when the printer returns an empty string.
 - `kubb init` no longer fails on a `package.json` without a `scripts` object.

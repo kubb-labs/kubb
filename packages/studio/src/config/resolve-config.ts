@@ -6,7 +6,6 @@ import { type Adapter, type Config, Diagnostics, type ExtensionKind, type Plugin
 import { isAllowedPlugin, isOptionValue, isOutputKey, isOutputValue, isPlainObject, isSafeKey, toExportName, toPluginName } from '@internals/shared'
 import { getErrorMessage, isPathInside, toError } from '@internals/utils'
 import type { InstalledExtensions, JSONKubbConfig } from '../protocol.ts'
-import { withoutAbsentFields } from '../runner/absent-fields.ts'
 
 /**
  * Turns the JSON config Studio sends back into live Kubb objects.
@@ -192,16 +191,6 @@ const isNamedEntry = (entry: unknown): boolean =>
   typeof entry.name === 'string' &&
   (entry.options === undefined || isPlainObject(entry.options)) &&
   (entry.disabled === undefined || typeof entry.disabled === 'boolean')
-
-/**
- * The config Studio sends without the members it left empty, at its top level and in each plugin entry. Option values
- * are left alone, since a `null` there sets the option back to unset.
- */
-export function withoutAbsentConfigFields(patch: unknown): unknown {
-  if (!isPlainObject(patch)) return patch ?? undefined
-  const { plugins, ...rest } = withoutAbsentFields(patch)
-  return { ...rest, ...(plugins !== undefined && { plugins: Array.isArray(plugins) ? plugins.map(withoutAbsentFields) : plugins }) }
-}
 
 /**
  * Whether the config Studio sends has the shape the runner merges: an object whose `plugins` is a

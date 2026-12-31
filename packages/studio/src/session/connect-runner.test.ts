@@ -776,28 +776,7 @@ describe('a null input from the peer', () => {
   })
 })
 
-describe('an optional field the peer sends as null or undefined', () => {
-  it('counts as left out on a generation, a page read and a save', async () => {
-    const { runner } = await connectStudio({ permissions: { allowRead: true, allowConfigEdit: true } })
-    const config = { plugins: null, adapter: undefined, input: null, config: null }
-
-    // Cap'n Web carries `null` and `undefined` as present keys, whatever the types say.
-    await expect(
-      runner.startGeneration({ run: { id: 'run-1' }, config, requestedBy: null, gitAuth: null, dryRun: undefined } as never).result(),
-    ).resolves.toMatchObject({ status: 'success', files: ['src/gen/pet.ts'] })
-    await expect(runner.readFiles({ run: { id: 'run-1' }, paths: ['src/gen/pet.ts'], cursor: null, limit: null } as never)).resolves.toStrictEqual({
-      files: { 'src/gen/pet.ts': expect.any(String) },
-    })
-    await expect(runner.saveConfig({ edits: [], requestedBy: null } as never)).resolves.toStrictEqual({ outcomes: [], changed: false })
-  })
-
-  it('counts as left out in a plugin entry, while a null option still unsets it', async () => {
-    const { runner } = await connectStudio()
-    const config = { plugins: [{ name: 'plugin-fixture', options: null, disabled: null }] }
-
-    await expect(runner.startGeneration({ run: { id: 'run-1' }, config } as never).result()).resolves.toMatchObject({ status: 'success' })
-  })
-
+describe('connect', () => {
   it('refuses a connect() that names no runner or Studio version', async () => {
     const { runner } = await connectStudio()
 
