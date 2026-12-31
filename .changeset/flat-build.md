@@ -2,10 +2,10 @@
 '@kubb/core': major
 ---
 
-`Kubb` is no longer a class. `createKubb` returns a plain object.
+The `Kubb` class is no longer exported. Create an instance with `createKubb`.
 
 - Remove `new Kubb(config, options)`. Use `createKubb(config, options)`, which takes the same arguments.
-- `instanceof Kubb` and `class extends Kubb` no longer work. `Kubb` is still exported as the type of what `createKubb` returns.
+- `instanceof Kubb` and `class extends Kubb` no longer work, since `Kubb` is not the class. `Kubb` is still exported as the type of what `createKubb` returns.
 - `kubb.generate()`, `kubb.on()`, and `kubb.config` work as before.
 - `Kubb.generate(configs, options)` works as before.
 
