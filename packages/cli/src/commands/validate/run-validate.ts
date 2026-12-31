@@ -189,12 +189,14 @@ function printFailed({
 export async function run({ input, configPath, json = false }: ValidateOptions): Promise<ValidateResult> {
   const hrStart = process.hrtime()
   const plain = !isRichOutput()
+  // `--json` prints nothing here: gunshi prints the returned result.
+  const output = json ? 'none' : plain ? 'plain' : 'rich'
   const report = trackRun({ command: 'validate', hrStart, version })
   const warnings: Array<ProblemDiagnostic> = []
   // On stderr, since stdout holds the result. `--json` has the warning in the result instead.
   const onWarning = (warning: ProblemDiagnostic) => {
     warnings.push(warning)
-    if (!json) console.warn(Diagnostics.format(warning, { audience: plain ? 'agent' : 'human' }).join('\n'))
+    if (output !== 'none') console.warn(Diagnostics.format(warning, { audience: plain ? 'agent' : 'human' }).join('\n'))
   }
   let current: Target | undefined
   // Every adapter that got the spec, so a failed result also names the ones that passed before it.
@@ -204,21 +206,15 @@ export async function run({ input, configPath, json = false }: ValidateOptions):
     const targets = await loadTargets({ input, configPath, onWarning })
     for (const target of targets) {
       current = target
-      if (target.adapter) attempted.add(target.adapter.name)
-      if (!target.adapter) {
-        throw new Diagnostics.Error({
-          code: Diagnostics.code.adapterRequired,
-          severity: 'error',
-          message: 'No adapter is configured. Set adapter in your Kubb config to validate this specification.',
-        })
-      }
-      await validateTarget({ adapter: target.adapter, input: target.input })
+      const adapter = requireAdapter(target)
+      attempted.add(adapter.name)
+      await validateTarget({ adapter, input: target.input })
     }
     await report({ status: 'success' })
 
-    const adapters = [...new Set(targets.flatMap((target) => target.adapter?.name ?? []))]
-    if (!json && !plain) printPassed({ input, targets, hrStart })
-    if (!json && plain) printPlainResult({ status: 'success', input, adapters, hrStart, diagnostics: [] })
+    const adapters = [...attempted]
+    if (output === 'rich') printPassed({ input, targets, hrStart })
+    if (output === 'plain') printPlainResult({ status: 'success', input, adapters, hrStart, diagnostics: [] })
 
     return { status: 'success', input: redactUrl(input), adapters, diagnostics: warnings.map((warning) => Diagnostics.serialize(warning)) }
   } catch (error) {
@@ -233,10 +229,11 @@ export async function run({ input, configPath, json = false }: ValidateOptions):
       diagnostics: [diagnostic],
     })
     const position = positions.get(diagnostic)
-    const adapters = [...new Set([...attempted, ...(adapterName ? [adapterName] : [])])]
+    if (adapterName) attempted.add(adapterName)
+    const adapters = [...attempted]
     const nextStep = failureNextStep({ current, missingAdapter })
-    if (!json && !plain) printFailed({ error, diagnostic, position, input, adapterName, missingAdapter, hrStart })
-    if (!json && plain) printPlainResult({ status: 'failed', input, adapters, hrStart, diagnostics: [diagnostic], positions, nextStep })
+    if (output === 'rich') printFailed({ error, diagnostic, position, input, adapterName, missingAdapter, hrStart })
+    if (output === 'plain') printPlainResult({ status: 'failed', input, adapters, hrStart, diagnostics: [diagnostic], positions, nextStep })
 
     return {
       status: 'failed',
@@ -246,6 +243,17 @@ export async function run({ input, configPath, json = false }: ValidateOptions):
       next: `${nextStep}, then run \`kubb validate\` again`,
     }
   }
+}
+
+/** The adapter of a target. A config without one cannot validate, so that throws. */
+function requireAdapter(target: Target): NonNullable<Target['adapter']> {
+  if (target.adapter) return target.adapter
+
+  throw new Diagnostics.Error({
+    code: Diagnostics.code.adapterRequired,
+    severity: 'error',
+    message: 'No adapter is configured. Set adapter in your Kubb config to validate this specification.',
+  })
 }
 
 // A missing fallback adapter gets the install command as its fix, so the plain text shows it too.
