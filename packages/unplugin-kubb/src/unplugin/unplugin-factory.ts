@@ -1,5 +1,5 @@
 import path from 'node:path'
-import { type Diagnostic, Diagnostics, eventName, Kubb, type KubbEvent, type ProblemDiagnostic, type UserConfig } from '@kubb/core'
+import { createKubb, type Diagnostic, Diagnostics, eventName, type KubbEvent, type ProblemDiagnostic, type UserConfig } from '@kubb/core'
 import { findConfigFile, loadConfigFile, logLevel, printSummary, toGenerationResult } from '@internals/shared'
 import { applyDefaults } from '@internals/shared/defaults'
 import type { UnpluginFactory } from 'unplugin'
@@ -68,9 +68,9 @@ export const unpluginFactory: UnpluginFactory<UnpluginKubbOptions | undefined, t
     const configs = (await loadConfigsOnce()).filter((config) => config.input).map(applyDefaults)
     // Every config builds, so a failing one does not hide the others' output or errors. The first failure fails the host build.
     let failed: Array<Diagnostic> | undefined
-    const run = Kubb.generate(configs)
-    const reported = report(run.events).catch(console.error)
-    for await (const { success, diagnostics } of run) {
+    const kubb = createKubb(configs)
+    const reported = report(kubb.events).catch(console.error)
+    for await (const { success, diagnostics } of kubb.generate()) {
       if (!success) failed ??= diagnostics
     }
     await reported

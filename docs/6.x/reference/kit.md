@@ -17,7 +17,7 @@ navigation:
 
 - `createKubb` from `kubb`.
 - The JSX components from `kubb/jsx`.
-- `Kubb`, `createRun`, and `eventName`, to follow a build, from `@kubb/core`.
+- `createRun` and `eventName`, to make a [run](/docs/6.x/reference/kit/hooks#create-run) yourself, from `@kubb/core`.
 
 ## Parts of the kit
 

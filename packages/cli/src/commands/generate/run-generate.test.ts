@@ -7,11 +7,17 @@ import * as terminal from '@internals/shared/cli'
 import { usePlainOutput, useRichOutput } from '@internals/shared/testing'
 import { adapterOas } from '@kubb/adapter-oas'
 import { ast } from '@kubb/ast'
-import { type Config, defineExtension, Diagnostics, Kubb, type PostGenerateCommand, resolveMeta, type UserConfig } from '@kubb/core'
+import { type Config, createKubb, defineExtension, Diagnostics, type PostGenerateCommand, resolveMeta, type UserConfig } from '@kubb/core'
 import { afterAll, afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vitest'
 import * as mascot from '../../ui/mascot.ts'
 import { generate, run } from './run-generate.ts'
 import * as utils from './watcher.ts'
+
+// The real one still runs, and a test can make it throw.
+vi.mock('@kubb/core', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@kubb/core')>()
+  return { ...actual, createKubb: vi.fn(actual.createKubb) }
+})
 
 // The update check reads `KUBB_HOME`, so a notice stored by a real run never leaks into these tests.
 const kubbHome = mkdtempSync(join(tmpdir(), 'kubb-cli-home-'))
@@ -213,7 +219,7 @@ describe('summary output', () => {
   })
 
   it('starts the plain output with the failed headline when generation throws', async () => {
-    using _generate = vi.spyOn(Kubb, 'generate').mockImplementation(() => {
+    vi.mocked(createKubb).mockImplementationOnce(() => {
       throw new Error('summary failed')
     })
 

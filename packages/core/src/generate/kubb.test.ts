@@ -5,7 +5,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { ast, type OperationNode, type SchemaNode } from '@kubb/ast'
 import { afterEach, describe, expect, it, test, vi } from 'vitest'
 import { createMockedAdapter } from '../testing.ts'
-import { createKubb, type GenerateOptions, type GenerateResult, Kubb } from './kubb.ts'
+import { createKubb, type GenerateOptions, type GenerateResult } from './kubb.ts'
 import { type Diagnostic, Diagnostics } from '../diagnostics/diagnostics.ts'
 import { defineExtension } from '../plugin/extension.ts'
 import type { Config, UserConfig } from '../config/config.ts'
@@ -325,7 +325,7 @@ describe('createKubb', () => {
     const root = path.join(os.tmpdir(), 'kubb-clean-guard')
     const shared = makeConfig({ ...config, root, output: { path: './gen', clean: true }, shared: { path: '.' } })
 
-    const [first] = await Array.fromAsync(Kubb.generate([shared, shared]))
+    const [first] = await Array.fromAsync(createKubb([shared, shared]).generate())
 
     expect(first!.diagnostics).toContainEqual(expect.objectContaining({ code: Diagnostics.code.cleanRoot, help: expect.stringContaining('`shared.path`') }))
   })
@@ -601,9 +601,7 @@ describe('Kubb#generate', () => {
     ])
     expect(runOutputPasses).not.toHaveBeenCalled()
   })
-})
 
-describe('Kubb.generate', () => {
   it('builds again from the same instance after a build released its context', async () => {
     const kubb = createKubb(makeConfig({ adapter: makeAdapter({ schemas: makeSchemas(2) }), plugins: [makeSchemaPlugin('types')] }))
 
@@ -613,12 +611,14 @@ describe('Kubb.generate', () => {
     expect(second.files.map((file) => file.path)).toStrictEqual(first.files.map((file) => file.path))
     expect(second.files).toHaveLength(2)
   })
+})
 
+describe('createKubb with an array', () => {
   it("yields a config's result before it builds the next config", async () => {
     const parse = vi.fn(async () => ({ node: ast.factory.createInput(), document: null }))
     const later = makeConfig({ adapter: createMockedAdapter({ parse }) })
 
-    const results = Kubb.generate([makeConfig(), later])
+    const results = createKubb([makeConfig(), later]).generate()
     await results.next()
 
     expect(parse).not.toHaveBeenCalled()
@@ -637,7 +637,7 @@ describe('Kubb.generate', () => {
       throw new Error('Cannot read the spec')
     })
 
-    const results = await Array.fromAsync(Kubb.generate([broken, config()]))
+    const results = await Array.fromAsync(createKubb([broken, config()]).generate())
 
     expect(results.map((result) => result.success)).toStrictEqual([false, true])
     expect(results.map((result) => result.kubb.config.adapter)).toStrictEqual([broken.adapter, expect.anything()])
@@ -652,23 +652,60 @@ describe('Kubb.generate', () => {
       adapter: createMockedAdapter(),
     } as unknown as UserConfig
 
-    const [result] = await Array.fromAsync(Kubb.generate([config]))
+    const [result] = await Array.fromAsync(createKubb([config]).generate())
 
     expect(result?.diagnostics).toMatchObject([{ code: 'KUBB_INVALID_CONFIG' }])
   })
+
+  it('generates only the config at `only`', async () => {
+    const parse = vi.fn(async () => ({ node: ast.factory.createInput(), document: null }))
+    const other = makeConfig({ name: 'other', adapter: createMockedAdapter({ parse }) })
+
+    const results = await Array.fromAsync(createKubb([other, makeConfig({ name: 'picked' })]).generate({ only: 1 }))
+
+    expect(results.map(({ kubb }) => kubb.config.name)).toStrictEqual(['picked'])
+    expect(parse).not.toHaveBeenCalled()
+  })
+
+  it('calls a listener added with kubb.on for every config', async () => {
+    const kubb = createKubb([makeConfig({ name: 'first' }), makeConfig({ name: 'second' })])
+    const names: Array<string | undefined> = []
+    kubb.on('kubb:plugins:done', ({ config }) => names.push(config.name))
+
+    await Array.fromAsync(kubb.generate())
+
+    expect(names).toStrictEqual(['first', 'second'])
+  })
 })
 
-describe('Kubb.generate events', () => {
+describe('createKubb events', () => {
   const twoPlugins = (overrides: Partial<Config> = {}) =>
     makeConfig({ root: '/', adapter: makeAdapter({ schemas: makeSchemas(2) }), plugins: [makeSchemaPlugin('types'), makeSchemaPlugin('zod')], ...overrides })
 
   async function readAll(configs: Array<UserConfig>): Promise<Array<KubbEvent>> {
-    const run = Kubb.generate(configs)
-    const reading = Array.fromAsync(run.events)
-    await Array.fromAsync(run)
+    const kubb = createKubb(configs)
+    const reading = Array.fromAsync(kubb.events)
+    await Array.fromAsync(kubb.generate())
 
     return reading
   }
+
+  it('sends the same events for one config as for an array of one, and ends them', async () => {
+    const kubb = createKubb(twoPlugins())
+    const reading = Array.fromAsync(kubb.events)
+    await kubb.generate()
+
+    expect((await reading).map(({ type }) => type)).toStrictEqual((await readAll([twoPlugins()])).map(({ type }) => type))
+  })
+
+  it('stops one config with cancel() and ends its events', async () => {
+    const reason = new Error('Stopped by the user')
+    const kubb = createKubb(twoPlugins({ plugins: [makeSchemaPlugin('types', () => kubb.cancel(reason))] }))
+    const reading = Array.fromAsync(kubb.events)
+
+    await expect(kubb.generate()).rejects.toBe(reason)
+    expect((await reading).at(0)?.type).toBe('kubb:run:start')
+  })
 
   it('sends the steps, the plugins, and the result of a build in order', async () => {
     const events = await readAll([twoPlugins({ name: 'pets', output: { path: './gen', write: false, format: false, lint: false } })])
@@ -726,29 +763,29 @@ describe('Kubb.generate events', () => {
   })
 
   it('finishes a build whose reader throws or never reads again', async () => {
-    const run = Kubb.generate([twoPlugins()])
+    const kubb = createKubb([twoPlugins()])
     const reading = (async () => {
-      for await (const event of run.events) throw new Error(`Cannot send ${event.type}`)
+      for await (const event of kubb.events) throw new Error(`Cannot send ${event.type}`)
     })()
-    const [results] = await Promise.all([Array.fromAsync(run), expect(reading).rejects.toThrow('Cannot send kubb:run:start')])
+    const [results] = await Promise.all([Array.fromAsync(kubb.generate()), expect(reading).rejects.toThrow('Cannot send kubb:run:start')])
 
-    const stalled = Kubb.generate([twoPlugins()])
-    const [stalledResults] = await Promise.all([Array.fromAsync(stalled), stalled.events[Symbol.asyncIterator]().next()])
+    const stalled = createKubb([twoPlugins()])
+    const [stalledResults] = await Promise.all([Array.fromAsync(stalled.generate()), stalled.events[Symbol.asyncIterator]().next()])
 
     expect([...results, ...stalledResults].map(({ success }) => success)).toStrictEqual([true, true])
   })
 
   it('gives the event loop a turn after each plugin and each batch of files', async () => {
-    const run = Kubb.generate([twoPlugins()])
+    const kubb = createKubb([twoPlugins()])
     const read: Array<string> = []
     const reading = (async () => {
-      for await (const { type } of run.events) {
+      for await (const { type } of kubb.events) {
         read.push(type)
         await new Promise((resolve) => setImmediate(resolve))
       }
     })()
     const readBefore: Array<number> = []
-    for await (const _result of run) readBefore.push(read.length)
+    for await (const _result of kubb.generate()) readBefore.push(read.length)
     await reading
 
     // A build that never yields would leave the reader at its first event.
@@ -766,16 +803,16 @@ describe('Kubb.generate events', () => {
           makeSchemaPlugin('types', ({ name }) => {
             visited.push(name)
             if (stopWith === 'signal') controller.abort(reason)
-            else run.cancel(reason)
+            else kubb.cancel(reason)
           }),
         ],
       }),
       twoPlugins(),
     ]
-    const run = Kubb.generate(configs, { signal: controller.signal })
-    const reading = Array.fromAsync(run.events)
+    const kubb = createKubb(configs, { signal: controller.signal })
+    const reading = Array.fromAsync(kubb.events)
 
-    await expect(Array.fromAsync(run)).rejects.toBe(reason)
+    await expect(Array.fromAsync(kubb.generate())).rejects.toBe(reason)
     expect(visited).toStrictEqual(['Schema0'])
     expect((await reading).filter(({ type }) => type === 'kubb:run:start')).toHaveLength(1)
   })
@@ -783,7 +820,7 @@ describe('Kubb.generate events', () => {
   it('writes into the run it is given and leaves that run open for its host', async () => {
     const run = createRun({ id: 'run-1' })
     run.emit({ type: 'kubb:message', data: { level: 'info', message: 'before' } })
-    await Array.fromAsync(Kubb.generate([twoPlugins()], { run }))
+    await Array.fromAsync(createKubb([twoPlugins()], { run }).generate())
     run.emit({ type: 'kubb:message', data: { level: 'info', message: 'after' } })
     run.close()
     const events = await Array.fromAsync(run.events)
