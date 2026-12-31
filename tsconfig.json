@@ -5,11 +5,11 @@
     "rootDir": ".",
     "types": ["bun-types"],
     "paths": {
-      "@kubb/core/mocks": ["./packages/core/src/testing.ts"],
+      "@kubb/core/testing": ["./packages/core/src/testing.ts"],
       "@internals/utils": ["./internals/utils/src/index.ts"],
       "@internals/shared": ["./internals/shared/src/index.ts"],
       "@internals/shared/cli": ["./internals/shared/src/terminal/index.ts"],
-      "@internals/shared/mocks": ["./internals/shared/src/testing.ts"],
+      "@internals/shared/testing": ["./internals/shared/src/testing.ts"],
       "@internals/shared/defaults": ["./internals/shared/src/config/apply-defaults.ts"],
       "@kubb/ast": ["./packages/ast/src/index.ts"],
       "@kubb/core": ["./packages/core/src/index.ts"],

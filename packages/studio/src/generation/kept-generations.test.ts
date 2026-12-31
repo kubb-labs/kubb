@@ -1,7 +1,7 @@
 import { ast } from '@kubb/ast'
 import type { Config, Plugin } from '@kubb/core'
 import { defineExtension, defineTemplate } from '@kubb/kit'
-import { createMockedAdapter } from '@kubb/core/mocks'
+import { createMockedAdapter } from '@kubb/core/testing'
 import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'

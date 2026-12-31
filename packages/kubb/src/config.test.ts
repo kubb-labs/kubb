@@ -1,5 +1,5 @@
 import type { CLIOptions, UserConfig } from '@kubb/core'
-import { createMockedAdapter, createMockedPlugin } from '@kubb/core/mocks'
+import { createMockedAdapter, createMockedPlugin } from '@kubb/core/testing'
 import { describe, expect, expectTypeOf, test } from 'vitest'
 import { createKubb } from './kubb.ts'
 import { defineConfig } from './config.ts'

@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { gunzipSync } from 'node:zlib'
 import { ast } from '@kubb/ast'
 import { type Config, defineExtension, type Plugin } from '@kubb/core'
-import { createMockedAdapter } from '@kubb/core/mocks'
+import { createMockedAdapter } from '@kubb/core/testing'
 
 const root = '/project'
 
