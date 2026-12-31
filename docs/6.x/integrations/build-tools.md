@@ -25,9 +25,6 @@ navigation:
 | [Nuxt](/docs/6.x/integrations/build-tools/nuxt)         | `kubb/nuxt`     | `nuxt.config.ts`     |
 | [Astro](/docs/6.x/integrations/build-tools/astro)       | `kubb/astro`    | `astro.config.mjs`   |
 
-> [!IMPORTANT]
-> Kubb does not run in the Vite or Astro dev server. Run `kubb generate` before starting one.
-
 ## The `config` option
 
 ::field-group

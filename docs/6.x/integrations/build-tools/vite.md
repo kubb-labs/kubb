@@ -11,10 +11,7 @@ navigation:
 
 # Generate code from your API spec with Vite
 
-`kubb/vite` runs your `kubb.config.ts` once, before `vite build` continues. [Build tool plugins](/docs/6.x/integrations/build-tools) covers the `config` option and how the build runs Kubb.
-
-> [!IMPORTANT]
-> Kubb runs on `vite build` only, not in the dev server. Run `kubb generate` before `vite dev`.
+`kubb/vite` runs your `kubb.config.ts` once, when `vite build` or the dev server starts. [Build tool plugins](/docs/6.x/integrations/build-tools) covers the `config` option and how the build runs Kubb.
 
 ::steps{level="2"}
 
@@ -36,6 +33,6 @@ export default defineConfig({
 
 ## Run the build
 
-Run `vite build`.
+Run `vite build` or `vite dev`.
 
 ::

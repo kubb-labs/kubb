@@ -106,7 +106,7 @@ export async function generateOnce(options: UnpluginKubbOptions | undefined): Pr
 
 /**
  * Builds the Kubb unplugin for every unplugin bundler. `unplugin-kubb` runs the generation once for
- * each config with an `input` (only during `build` under Vite), and `unplugin-kubb:import` loads an
+ * each config with an `input`, and `unplugin-kubb:import` loads an
  * imported config `input` file, or a {@link specFilePattern} file, as one module. Without `config`, it loads `kubb.config.*`.
  */
 export const unpluginFactory: UnpluginFactory<UnpluginKubbOptions | undefined, true> = (options, meta) => {
@@ -145,7 +145,6 @@ export const unpluginFactory: UnpluginFactory<UnpluginKubbOptions | undefined, t
     {
       name,
       enforce: 'pre',
-      apply: meta.framework === 'vite' ? 'build' : undefined,
       async buildStart() {
         generation ??= runGenerationOnce()
         await generation

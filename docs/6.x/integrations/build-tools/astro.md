@@ -11,10 +11,7 @@ navigation:
 
 # Generate code from your API spec with Astro
 
-`kubb/astro` runs your `kubb.config.ts` once, before `astro build` continues. [Build tool plugins](/docs/6.x/integrations/build-tools) covers the `config` option and how the build runs Kubb.
-
-> [!IMPORTANT]
-> Kubb runs on `astro build` only, not in the dev server. Run `kubb generate` before `astro dev`.
+`kubb/astro` runs your `kubb.config.ts` once, when `astro build` or `astro dev` starts. [Build tool plugins](/docs/6.x/integrations/build-tools) covers the `config` option and how the build runs Kubb.
 
 ::steps{level="2"}
 
@@ -36,6 +33,6 @@ export default defineConfig({
 
 ## Run the build
 
-Run `astro build`.
+Run `astro build` or `astro dev`.
 
 ::
