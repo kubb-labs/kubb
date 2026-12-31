@@ -40,26 +40,20 @@ const testHelpers = [...testFiles, '**/testing.ts', '**/testing/**', '**/mocks/*
 const importPatterns: Array<ImportPattern> = [
   { regex: '^(@kubb|@internals)/[^/]+/(src|dist)(/|$)', message: 'Import a package through its declared exports, not its src or dist folder.' },
   { regex: String.raw`^(\.\./)+([^./][^/]*/)+(src|dist)/`, message: 'Do not reach into another package with a relative path. Import it by name.' },
-  {
-    regex: String.raw`^\.{1,2}/(.*/)?(types|utils|helpers|constants|shared|common|mocks)\.tsx?$`,
-    message: 'Name a file after what it holds, not after its role.',
-  },
-  { regex: String.raw`^\.{1,2}/(.*/)?(utils|helpers|lib|types|__tests__)/`, message: 'Name a folder after its domain, not after its role.' },
-  { regex: String.raw`^\.{1,2}/(.*/)?([^/]*[A-Z][^/]*|[^/_.][^/]*_[^/]*)/`, message: 'Folders are kebab-case.' },
 ]
 
 /**
  * Only the last `no-restricted-imports` that matches a file applies, so each override carries every pattern for its files.
  */
-function restrictImports(files: Array<string>, patterns: Array<ImportPattern>, severity: 'error' | 'warn' = 'error') {
+function restrictImports(files: Array<string>, patterns: Array<ImportPattern>) {
   const noTestHelpers: ImportPattern = {
     regex: String.raw`(^|/)(testing(\.ts|/.*)?|mocks(/.*)?|[^/]+\.(test|spec)\.[a-z]+)$`,
     message: 'Code that ships must not import test helpers (testing.ts, testing/, mocks/, *.test.*).',
   }
 
   return [
-    { files, rules: { 'no-restricted-imports': [severity, { patterns }] } },
-    { files, excludeFiles: testHelpers, rules: { 'no-restricted-imports': [severity, { patterns: [...patterns, noTestHelpers] }] } },
+    { files, rules: { 'no-restricted-imports': ['error', { patterns }] } },
+    { files, excludeFiles: testHelpers, rules: { 'no-restricted-imports': ['error', { patterns: [...patterns, noTestHelpers] }] } },
   ] as const
 }
 
@@ -77,25 +71,13 @@ function packagePatterns(name: string): Array<ImportPattern> {
 
 export default defineConfig({
   plugins: ['typescript', 'unicorn', 'oxc', 'import', 'promise', 'react', 'vitest'],
-  // The root-of-src rule is the only one that oxlint does not have.
+  // The file and folder name rules that oxlint does not have.
   jsPlugins: ['eslint-plugin-check-file'],
   categories: { correctness: 'error', suspicious: 'error', perf: 'error' },
-  options: { typeAware: true },
-  ignorePatterns: [
-    '**/node_modules/**',
-    '**/__snapshots__/**',
-    '**/schemas/**',
-    '**/tests/e2e/schemas/**',
-    '**/coverage/**',
-    '**/assets/**',
-    '**/public/**',
-    '**/dist/**',
-    '**/artifacts/**',
-    '**/.next/**',
-    '**/.output/**',
-    '**/.nitro/**',
-    '**/CHANGELOG.md',
-  ],
+  // A disable comment that no longer hides a report fails, so none outlives its reason.
+  options: { typeAware: true, reportUnusedDisableDirectives: 'error' },
+  // Generated or copied files that git tracks. Oxlint already skips what `.gitignore` lists, such as `dist` and `coverage`.
+  ignorePatterns: ['**/__snapshots__/**', '**/schemas/**', '**/assets/**', '**/public/**'],
   rules: {
     // It reports on idiomatic code more often than on bugs.
     'typescript/no-unsafe-type-assertion': 'off',
@@ -136,13 +118,17 @@ export default defineConfig({
     'no-param-reassign': 'error',
     'no-multi-assign': 'error',
     'typescript/prefer-readonly': 'error',
+    'import/no-mutable-exports': 'error',
     // A `match` covers every variant, or says so with a default.
     'typescript/switch-exhaustiveness-check': ['error', { considerDefaultExhaustiveForUnions: true }],
+    // A `match` arm never runs into the next one.
+    'no-fallthrough': 'error',
     // No implicit conversion between types.
     eqeqeq: ['error', 'always', { null: 'ignore' }],
+    'no-new-wrappers': 'error',
+    'typescript/no-mixed-enums': 'error',
     'typescript/restrict-plus-operands': 'error',
     // An error is always an `Error`, and a caught one is `unknown` until checked.
-    'no-throw-literal': 'error',
     'typescript/only-throw-error': 'error',
     'typescript/prefer-promise-reject-errors': 'error',
     'typescript/use-unknown-in-catch-callback-variable': 'error',
@@ -169,6 +155,19 @@ export default defineConfig({
     // These files only declare globals or register names, and the two packages are loaded for the same reason.
     'import/no-unassigned-import': ['error', { allow: ['**/global.ts', '**/runner/studio-diagnostics.ts', '**/runner/runner-events.ts', '@nuxt/schema', '@kubb/cli/bin/kubb.js'] }],
     'import/no-default-export': 'error',
+    // Every file is kebab-case. A component is the exception, in an override below.
+    'unicorn/filename-case': ['error', { case: 'kebabCase' }],
+    // A file is named after what it holds and a folder after its domain, never after a role.
+    'check-file/filename-blocklist': [
+      'error',
+      { '**/{types,utils,helpers,constants,shared,common,mocks}.{ts,tsx}': '*' },
+      { errorMessage: 'Name a file after what it holds, not after its role.' },
+    ],
+    'check-file/folder-naming-convention': [
+      'error',
+      { '**/': 'KEBAB_CASE', '{src,configs,sandbox,docker}/**/': '!(utils|helpers|lib|types|__tests__)' },
+      { errorMessage: 'Folders are kebab-case and named after a domain, not after a role.' },
+    ],
     'vitest/prefer-importing-vitest-globals': 'error',
     'vitest/consistent-test-filename': ['error', { pattern: String.raw`\.test\.(tsx?|js)$`, allTestPattern: String.raw`\.(test|spec)\.[cm]?[jt]sx?$` }],
 
@@ -230,10 +229,7 @@ export default defineConfig({
     {
       // It reports on correct code: `then` is a JSON Schema keyword here.
       files: ['{packages,internals}/*/src/**', 'docker/runner/server/**'],
-      rules: {
-        'unicorn/filename-case': ['error', { case: 'kebabCase' }],
-        'unicorn/no-thenable': 'off',
-      },
+      rules: { 'unicorn/no-thenable': 'off' },
     },
     {
       // A component file and its test have the name of the component.
