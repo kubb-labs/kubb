@@ -1,11 +1,13 @@
 import path from 'node:path'
 import { ast } from '@kubb/ast'
-import { Diagnostics, Resolver } from '@kubb/core'
-import type { Config, Plugin, ResolverInput } from '@kubb/core'
 import { Generation, createMockedAdapter, readResolver } from '@kubb/core/mocks'
 import { describe, expect, it } from 'vitest'
+import type { Config } from '../config/config.ts'
+import { Diagnostics } from '../diagnostics/diagnostics.ts'
+import { Resolver } from '../resolver/resolver.ts'
+import type { ResolverInput } from '../resolver/resolver-options.ts'
 import { defineExtension } from './extension.ts'
-import { defineTemplate } from './template.ts'
+import type { Plugin, Template } from './plugin.ts'
 
 async function build(...plugins: Array<Plugin>) {
   const schemas = [ast.factory.createSchema({ type: 'object', name: 'pet', properties: [] })]
@@ -24,7 +26,7 @@ async function build(...plugins: Array<Plugin>) {
 }
 
 const meta = { name: 'plugin-example' }
-const template = defineTemplate({ kind: 'Schema', render: () => null })
+const template: Template = { kind: 'Schema', render: () => null }
 
 describe('setup of a plugin', () => {
   it('registers every part it returns and skips the falsy ones, without a warning', async () => {
@@ -45,13 +47,13 @@ describe('setup of a plugin', () => {
         printer: ({ options }: { options: object }) => `printer ${(options as { label: string }).label}`,
         templates: [
           handlers && template,
-          defineTemplate({
+          {
             kind: 'Schema',
             render(node, ctx) {
               seen.push([ctx.resolver.name(node.name ?? ''), node.description, String(ctx.printer), JSON.stringify(ctx.options)].join(' '))
               return null
             },
-          }),
+          },
         ],
         provides: { 'shared-types': new SharedTypes() } as never,
         files: [handlers && { baseName: 'none.ts', path: 'gen/none.ts' }, { baseName: 'client.ts', path: 'gen/client.ts' }],

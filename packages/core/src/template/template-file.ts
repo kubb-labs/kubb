@@ -1,9 +1,9 @@
 import type { FileNode, OperationNode, SchemaNode } from '@kubb/ast'
-import type { BuildState } from '../generate/build-state.ts'
+import type { BuildState } from './build-state.ts'
 import { Diagnostics } from '../diagnostics/diagnostics.ts'
 import type { Filter, Group, Output, Override, PluginName, TemplateContext } from '../plugin/plugin.ts'
 import type { Resolver } from '../resolver/resolver.ts'
-import type { Resolved, WalkState } from '../plugin/template-walk.ts'
+import type { Resolved, WalkState } from './template-walk.ts'
 
 export type FileContext = Pick<TemplateContext, 'config' | 'meta' | 'schemas' | 'root' | 'resolver' | 'options' | 'getResolver' | 'requirePlugin' | 'plugin'>
 

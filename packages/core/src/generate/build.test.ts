@@ -6,8 +6,8 @@ import { Generation, createTemplateContext } from './build.ts'
 import type { Config } from '../config/config.ts'
 import type { Plugin, Template, TemplateContext } from '../plugin/plugin.ts'
 import type { PluginParts } from '../plugin/plugin-setup.ts'
-import type { KubbEvent } from './events.ts'
-import { createRun, type Run } from './create-run.ts'
+import type { KubbEvent } from '../run/events.ts'
+import { createRun, type Run } from '../run/create-run.ts'
 import { checkoutGitInput } from '../input/git-input.ts'
 
 vi.mock('../input/git-input.ts', async (importOriginal) => ({ ...(await importOriginal<typeof import('../input/git-input.ts')>()), checkoutGitInput: vi.fn() }))
