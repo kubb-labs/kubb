@@ -3,7 +3,7 @@ import { getFormatType, numericFormats } from '../keywords.ts'
 import { isNamedSchema, pickExtensions } from '../schema-checks.ts'
 import type { SchemaObject } from '../schema-object.ts'
 import { createNode } from '../create-node.ts'
-import type { ConvertContext } from '../schema-rules.ts'
+import type { ConvertContext } from '../convert-context.ts'
 import { resolveDateTypeValue } from '../schema-shape.ts'
 
 /** Shared by number, integer and bigint nodes; the exclusive bounds keep only the OAS 3.1 numeric form. */

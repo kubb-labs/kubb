@@ -1,7 +1,7 @@
 import { ast } from '@kubb/kit'
 import { describe, expect, it } from 'vitest'
 import { createRefs } from '../refs.ts'
-import { createSchemaParser } from '../schema-parser.ts'
+import { createSchemaParser } from '../parser/schema-parser.ts'
 import { extractDiscriminatedAllOfMembers } from './all-of-members.ts'
 import { getMappingKeys, includeOwnName } from './mapping.ts'
 import { typedKeys } from './property.ts'

@@ -5,7 +5,7 @@ import { getDefaultMappingRef } from '../discriminator/mapping.ts'
 import { propertyTypeOf } from '../discriminator/property.ts'
 import { narrowUnionMembers } from '../discriminator/union-members.ts'
 import { createNode } from '../create-node.ts'
-import type { ConvertContext } from '../schema-rules.ts'
+import type { ConvertContext } from '../convert-context.ts'
 import { convertAnnotatedEnum } from './annotated-enum.ts'
 import { resolveUnionMembers } from './sibling-properties.ts'
 

@@ -2,7 +2,7 @@ import { addRspackPlugin, addVitePlugin, addWebpackPlugin, defineNuxtModule } fr
 import '@nuxt/schema'
 
 import rspack from './rspack.ts'
-import type { UnpluginKubbOptions } from './unplugin-factory.ts'
+import type { UnpluginKubbOptions } from './unplugin/unplugin-factory.ts'
 import vite from './vite.ts'
 import webpack from './webpack.ts'
 

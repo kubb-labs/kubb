@@ -1,7 +1,7 @@
 import { ast } from '@kubb/kit'
 import { getExternalDocs, pickExtensions } from './schema-checks.ts'
 import { extractExamples } from './schema-shape.ts'
-import type { ConvertContext } from './schema-rules.ts'
+import type { ConvertContext } from './convert-context.ts'
 
 /**
  * The `schema`/`name`/`nullable`/`defaultValue` slice of a context, the only part

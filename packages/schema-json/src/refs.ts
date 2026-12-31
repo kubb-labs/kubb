@@ -1,7 +1,7 @@
 import { memo, readPointer } from '@internals/utils'
 import { type Diagnostic, Diagnostics } from '@kubb/kit'
 import type { ast } from '@kubb/kit'
-import type { ParseFn } from './schema-rules.ts'
+import type { ParseFn } from './convert-context.ts'
 import { isReference } from './schema-checks.ts'
 import type { SchemaObject } from './schema-object.ts'
 

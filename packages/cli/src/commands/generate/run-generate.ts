@@ -30,7 +30,7 @@ import { createRun, type Diagnostic, type CLIOptions, type Config, Diagnostics, 
 import { version } from '../../../package.json'
 import { getBanner } from '../../ui/mascot.ts'
 import { isOutdated } from '../../registry/registry.ts'
-import { getLatestVersion } from '../../update/update-check.ts'
+import { getLatestVersion } from '../../version-check/update-check.ts'
 import { startWatcher } from './watcher.ts'
 
 /** The formatter names from `Config['output'].format`, without `'auto'` (detection, not a tool) and `false` (skip). */

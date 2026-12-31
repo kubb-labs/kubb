@@ -3,7 +3,7 @@ import { getFormatType, lengthKeys, metaDataKeys, narrowingKeys, numericFormats,
 import { isReference } from '../schema-checks.ts'
 import type { Refs } from '../refs.ts'
 import type { SchemaObject } from '../schema-object.ts'
-import type { ConvertContext } from '../schema-rules.ts'
+import type { ConvertContext } from '../convert-context.ts'
 
 /** The keywords a format node keeps, by the type `getFormatType` gives the format. */
 const keptByFormatType = {

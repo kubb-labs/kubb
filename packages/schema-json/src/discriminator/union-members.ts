@@ -4,7 +4,7 @@ import { createDiscriminantNode, findEnumMemberOf, memberValues } from './discri
 import { findDiscriminators, getDefaultMappingRef } from './mapping.ts'
 import { type DiscriminatorValue, lookUp, pinsProperty, propertyTypeOf, typedKeys } from './property.ts'
 import { requireDiscriminator } from './require-discriminator.ts'
-import type { ParseFn } from '../schema-rules.ts'
+import type { ParseFn } from '../convert-context.ts'
 import type { Refs } from '../refs.ts'
 import type { DiscriminatorMode, DiscriminatorObject, ReferenceObject, SchemaObject } from '../schema-object.ts'
 

@@ -1,7 +1,7 @@
 import { ast } from '@kubb/kit'
 import { describe, expect, it } from 'vitest'
 import { createRefs } from '../refs.ts'
-import { createSchemaParser } from '../schema-parser.ts'
+import { createSchemaParser } from '../parser/schema-parser.ts'
 import type { SchemaObject } from '../schema-object.ts'
 
 function parserFor(schemas: Record<string, SchemaObject>) {

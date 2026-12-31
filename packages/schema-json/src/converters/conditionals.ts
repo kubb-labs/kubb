@@ -1,6 +1,6 @@
 import { ast } from '@kubb/kit'
 import { arrayKeywords } from '../keywords.ts'
-import type { ParseFn } from '../schema-rules.ts'
+import type { ParseFn } from '../convert-context.ts'
 import type { SchemaObject } from '../schema-object.ts'
 import { acceptAnyValue } from './not.ts'
 
