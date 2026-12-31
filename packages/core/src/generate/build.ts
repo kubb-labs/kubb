@@ -1,7 +1,7 @@
-import { emptyDir, getInputPath, isPathInside, nextTurn, toError } from '@internals/utils'
+import { emptyDir, getInputPath, isPathInside, nextTurn } from '@internals/utils'
 import { ast, type InputMeta, type InputNode, type OperationNode, type SchemaNode } from '@kubb/ast'
 import { Diagnostics } from '../diagnostics/diagnostics.ts'
-import type { Diagnostic, DiagnosticLocation, ProblemDiagnostic } from '../diagnostics/diagnostics.ts'
+import type { Diagnostic, ProblemDiagnostic } from '../diagnostics/diagnostics.ts'
 import type { KubbPluginSetupContext, Plugin, NormalizedPlugin, TemplateContext } from '../plugin/plugin.ts'
 import { type BuildState, registerProvided, setResolver } from '../template/build-state.ts'
 import { present, type ProvidedPart, toParts } from '../plugin/plugin-setup.ts'
@@ -19,6 +19,7 @@ import type { Run } from '../run/create-run.ts'
 import { eventName, type KubbEventInput } from '../run/events.ts'
 import { getOutputDir, getSharedDir } from '../config/output-paths.ts'
 import { normalizePluginOptions, pluginNotFoundError, resolvePlugins } from '../plugin/resolve-plugins.ts'
+import { type PluginState, runStep } from './plugin-state.ts'
 
 export type BuildOptions = {
   /**
@@ -32,25 +33,6 @@ export type BuildOptions = {
    */
   sharedSchemas?: SharedSchemas | undefined
 }
-
-type PluginState = {
-  plugin: NormalizedPlugin
-  context: TemplateContext
-  /**
-   * Milliseconds spent in this plugin so far, unrounded.
-   */
-  elapsedMs: number
-  /**
-   * What a step of this plugin threw. A failed plugin skips its remaining steps.
-   */
-  error: Error | undefined
-  /**
-   * The node a template crashed on, so the diagnostic can name it.
-   */
-  crashSite: CrashSite | undefined
-}
-
-type CrashSite = { label: string; location?: DiagnosticLocation | undefined }
 
 export type BuildResult = {
   files: Array<GeneratedFile>
@@ -506,37 +488,6 @@ function formatInput(config: Config): string | undefined {
 const toPercent = ({ completed, total }: { completed: number; total: number }) => Math.floor((completed * 100) / total)
 
 /**
- * Where a generator crashed: a label naming the node and, when the adapter set one, the node's
- * pointer into the input.
- */
-function getCrashSite(node: SchemaNode | OperationNode): CrashSite {
-  if (node.kind === ast.node.kinds.schema) {
-    const label = node.name ? `schema "${node.name}"` : 'an inline schema'
-    return { label, location: node.pointer ? { kind: 'schema', pointer: node.pointer } : undefined }
-  }
-  const label = node.method && node.path ? `operation "${node.operationId}" (${node.method.toUpperCase()} ${node.path})` : `operation "${node.operationId}"`
-  return { label, location: node.pointer ? { kind: 'operation', pointer: node.pointer } : undefined }
-}
-
-/**
- * Runs one step of a plugin and adds its time to `state.elapsedMs`, also when the step throws. The walk takes turns
- * between plugins, so one start time per plugin would count the other plugins too. A plugin that failed in an earlier
- * step is skipped. A step that throws sets `state.error`, and `state.crashSite` when it was visiting `node`.
- */
-async function runStep({ state, step, node }: { state: PluginState; step: () => unknown; node?: SchemaNode | OperationNode | undefined }): Promise<void> {
-  if (state.error) return
-  const start = performance.now()
-  try {
-    await step()
-  } catch (caughtError) {
-    state.error = toError(caughtError)
-    if (node) state.crashSite = getCrashSite(node)
-  } finally {
-    state.elapsedMs += performance.now() - start
-  }
-}
-
-/**
  * The template context of a plugin, shared by the walk and its `finalize`.
  */
 export function createTemplateContext(build: Generation, plugin: NormalizedPlugin): TemplateContext {
@@ -575,7 +526,7 @@ export function createTemplateContext(build: Generation, plugin: NormalizedPlugi
       },
       get adapter(): Adapter {
         // `undefined` only in the `finalize` of a config without an adapter, which types it so. The walk only runs with one.
-        return build.adapter as Adapter
+        return build.adapter!
       },
       warn(message, options) {
         report({ code: Diagnostics.code.pluginWarning, severity: 'warning', message, ...options })

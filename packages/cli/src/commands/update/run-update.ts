@@ -48,6 +48,105 @@ function summaryTitle({ namedFailed, runtimeFailed }: { namedFailed: boolean; ru
   return 'Update complete'
 }
 
+/** Reads the installed version of an extension, or `undefined` when it is not installed. */
+type CurrentVersion = (entry: RegistryEntry) => string | undefined
+
+/** Named ids that are not installed or not in the registry. Warns about each and fails the command. */
+function findUntracked({ wanted, tracked }: { wanted: Set<string>; tracked: Array<RegistryEntry> }): Array<string> {
+  const untracked: Array<string> = []
+  for (const id of wanted) {
+    if (tracked.some((entry) => entry.id === id)) continue
+    logWarn(`${id} is not installed, or not in the registry.`)
+    untracked.push(id)
+    process.exitCode = exitCode.failure
+  }
+  return untracked
+}
+
+/**
+ * The outdated extensions this CLI version can run. Warns about each one it skips, and a skipped
+ * named id is added to `notUpdated` and fails the command.
+ */
+function findProposals({
+  outdated,
+  wanted,
+  notUpdated,
+}: {
+  outdated: Array<RegistryEntry>
+  wanted: Set<string>
+  notUpdated: Array<string>
+}): Array<RegistryEntry> {
+  return outdated.filter((entry) => {
+    const problem = incompatibility(entry.manifest)
+    if (problem) {
+      logWarn(`Skipped ${entry.id}: ${problem}`)
+      if (wanted.has(entry.id)) {
+        notUpdated.push(entry.id)
+        process.exitCode = exitCode.failure
+      }
+    }
+    return !problem
+  })
+}
+
+/** Prints the tracked extensions with their current and latest versions, and dims the ones that are up to date. */
+function logVersions({ tracked, outdated, current }: { tracked: Array<RegistryEntry>; outdated: Array<RegistryEntry>; current: CurrentVersion }): void {
+  const header = ['Extension', 'Current', 'Latest', '']
+  const rows = tracked.map((entry) => {
+    if (!outdated.includes(entry)) return [entry.artifact.package, current(entry) ?? '-', 'up to date', '']
+    const bump = bumpOf({ installed: current(entry), latest: entry.artifact.version }) ?? ''
+    return [entry.artifact.package, current(entry) ?? 'not installed', entry.artifact.version, bump === 'major' ? 'major · breaking' : bump]
+  })
+  const lines = formatTable([header, ...rows])
+  logStep(`Checked ${pluralize(tracked.length, 'extension')} against the registry`)
+  logBlock([
+    styleText('dim', lines[0]!),
+    ...lines.slice(1).map((line, index) => {
+      if (!outdated.includes(tracked[index]!)) return styleText('dim', line)
+      return line.endsWith('major · breaking') ? styleText('yellow', line) : line
+    }),
+  ])
+}
+
+/** The ids to update: the defaults with `yes`, otherwise what the user picks. A cancel symbol when the user cancels. */
+async function chooseUpdates({
+  proposals,
+  wanted,
+  current,
+  yes,
+}: {
+  proposals: Array<RegistryEntry>
+  wanted: Set<string>
+  current: CurrentVersion
+  yes: boolean
+}) {
+  const isMajor = (entry: RegistryEntry) => bumpOf({ installed: current(entry), latest: entry.artifact.version }) === 'major'
+  // A major can break the generated code, so it is only picked for you when you named it.
+  const defaults = proposals.filter((entry) => wanted.has(entry.id) || !isMajor(entry))
+  if (yes) return defaults.map((entry) => entry.id)
+
+  return clack.multiselect({
+    message: 'Pick the extensions to update',
+    options: proposals
+      .toSorted(byShortId)
+      .map((entry) =>
+        extensionOption({ id: entry.id, text: `${current(entry) ?? 'not installed'} → ${entry.artifact.version}${isMajor(entry) ? ' · major' : ''}` }),
+      ),
+    initialValues: defaults.map((entry) => entry.id),
+    required: false,
+  })
+}
+
+/** The summary lines for the proposals the user left out. */
+function skippedLines({ proposals, selected }: { proposals: Array<RegistryEntry>; selected: Array<RegistryEntry> }): Array<string> {
+  return proposals
+    .filter((entry) => !selected.includes(entry))
+    .map((entry) => {
+      const kind = pascalCase(entry.manifest.kind)
+      return `  ${styleText('dim', 'Skipped')}  ${kind} ${entry.artifact.package} ${entry.artifact.version}  ${styleText('dim', `run kubb update ${toShortId(entry.id)} later`)}`
+    })
+}
+
 /**
  * Moves installed extensions to the version the registry pins. Shows each version change with its
  * bump, asks which to install with majors left out, and installs them. After the extensions, installs
@@ -71,28 +170,11 @@ export async function run({ ids, dryRun, yes }: UpdateOptions): Promise<void> {
 
     const tracked = entries.filter((entry) => versions.has(entry.artifact.package) && (!wanted.size || wanted.has(entry.id)))
     // Named ids that do not update. A caller that named one, such as Studio, must not read the run as a successful update.
-    const notUpdated: Array<string> = []
-    for (const id of wanted) {
-      if (tracked.some((entry) => entry.id === id)) continue
-      logWarn(`${id} is not installed, or not in the registry.`)
-      notUpdated.push(id)
-      process.exitCode = exitCode.failure
-    }
+    const notUpdated = findUntracked({ wanted, tracked })
 
-    const current = ({ artifact }: RegistryEntry) => versions.get(artifact.package)
-    const isMajor = (entry: RegistryEntry) => bumpOf({ installed: current(entry), latest: entry.artifact.version }) === 'major'
+    const current: CurrentVersion = ({ artifact }) => versions.get(artifact.package)
     const outdated = tracked.filter((entry) => isOutdated({ installed: current(entry), latest: entry.artifact.version }))
-    const proposals = outdated.filter((entry) => {
-      const problem = incompatibility(entry.manifest)
-      if (problem) {
-        logWarn(`Skipped ${entry.id}: ${problem}`)
-        if (wanted.has(entry.id)) {
-          notUpdated.push(entry.id)
-          process.exitCode = exitCode.failure
-        }
-      }
-      return !problem
-    })
+    const proposals = findProposals({ outdated, wanted, notUpdated })
 
     if (!proposals.length) {
       // A named id that did not update fails the command, so the outcome is not a success.
@@ -104,56 +186,21 @@ export async function run({ ids, dryRun, yes }: UpdateOptions): Promise<void> {
       return
     }
 
-    if (tracked.length) {
-      const header = ['Extension', 'Current', 'Latest', '']
-      const rows = tracked.map((entry) => {
-        if (!outdated.includes(entry)) return [entry.artifact.package, current(entry) ?? '-', 'up to date', '']
-        const bump = bumpOf({ installed: current(entry), latest: entry.artifact.version }) ?? ''
-        return [entry.artifact.package, current(entry) ?? 'not installed', entry.artifact.version, bump === 'major' ? 'major · breaking' : bump]
-      })
-      const [head = '', ...lines] = formatTable([header, ...rows])
-      logStep(`Checked ${pluralize(tracked.length, 'extension')} against the registry`)
-      logBlock([
-        styleText('dim', head),
-        ...lines.map((line, index) => {
-          const entry = tracked[index]
-          if (!entry || !outdated.includes(entry)) return styleText('dim', line)
-          return line.endsWith('major · breaking') ? styleText('yellow', line) : line
-        }),
-      ])
-    }
+    if (tracked.length) logVersions({ tracked, outdated, current })
 
     if (dryRun) {
       summary('Updates available', 'planned', [`Dry run: nothing was installed. Run kubb update to install ${proposals.length === 1 ? 'it' : 'them'}.`])
       return
     }
 
-    // A major can break the generated code, so it is only picked for you when you named it.
-    const defaults = proposals.filter((entry) => wanted.has(entry.id) || !isMajor(entry))
-    const chosen = yes
-      ? defaults.map((entry) => entry.id)
-      : await clack.multiselect({
-          message: 'Pick the extensions to update',
-          options: proposals
-            .toSorted(byShortId)
-            .map((entry) =>
-              extensionOption({ id: entry.id, text: `${current(entry) ?? 'not installed'} → ${entry.artifact.version}${isMajor(entry) ? ' · major' : ''}` }),
-            ),
-          initialValues: defaults.map((entry) => entry.id),
-          required: false,
-        })
+    const chosen = await chooseUpdates({ proposals, wanted, current, yes })
     if (clack.isCancel(chosen)) {
       summary('Update canceled', 'canceled', ['  No changes made'])
       return
     }
     const selected = proposals.filter((entry) => chosen.includes(entry.id))
 
-    const skipped = proposals
-      .filter((entry) => !selected.includes(entry))
-      .map((entry) => {
-        const kind = pascalCase(entry.manifest.kind)
-        return `  ${styleText('dim', 'Skipped')}  ${kind} ${entry.artifact.package} ${entry.artifact.version}  ${styleText('dim', `run kubb update ${toShortId(entry.id)} later`)}`
-      })
+    const skipped = skippedLines({ proposals, selected })
     if (!selected.length) {
       summary('No updates installed', 'canceled', ['  No updates selected.', ...skipped])
       return

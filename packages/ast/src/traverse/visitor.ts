@@ -212,6 +212,16 @@ function visitRecord(value: Record<string, unknown>, seen: SeenChildren, visit: 
   return false
 }
 
+// Items of an array can be plain objects that hold nodes, such as the `{ if, then, else }` entries of `conditionals`.
+function visitValue(value: unknown, seen: SeenChildren, visit: (child: Node) => boolean): boolean {
+  if (Array.isArray(value)) {
+    for (const item of value) if (isNode(item) ? visitOnce(item, seen, visit) : isRecord(item) && visitRecord(item, seen, visit)) return true
+    return false
+  }
+  if (isNode(value)) return visitOnce(value, seen, visit)
+  return isRecord(value) && visitRecord(value, seen, visit)
+}
+
 /**
  * Calls `visit` for each direct child node and stops at the first call that returns `true`.
  * With `checks: true`, a schema's {@link schemaCheckKeys} fields are walked too, except checks that cannot fail.
@@ -228,16 +238,7 @@ export function visitChildNodes(node: Node, visit: (child: Node) => boolean, { c
     if (value === undefined || value === null) continue
     if (withChecks && isNeverPrinted({ node, key })) continue
     seen ??= { first: undefined, rest: undefined }
-    if (Array.isArray(value)) {
-      // Items can be plain objects that hold nodes, such as the `{ if, then, else }` entries of `conditionals`.
-      for (const item of value) if (isNode(item) ? visitOnce(item, seen, visit) : isRecord(item) && visitRecord(item, seen, visit)) return true
-      continue
-    }
-    if (isNode(value)) {
-      if (visitOnce(value, seen, visit)) return true
-      continue
-    }
-    if (isRecord(value) && visitRecord(value, seen, visit)) return true
+    if (visitValue(value, seen, visit)) return true
   }
   return false
 }
@@ -402,6 +403,38 @@ function transformNode(node: Node, visitor: Visitor, recurse: boolean, parent: N
   return transformChildren(visited, visitor, recurse)
 }
 
+// Rebuilds an array lazily: allocates a new array only once a child actually changes, copying the unchanged
+// prefix at that point. An unchanged array keeps its original reference and allocates nothing.
+function transformArray(value: Array<unknown>, transformOnce: (child: Node) => Node): Array<unknown> {
+  let mapped: Array<unknown> | undefined
+  for (const [i, item] of value.entries()) {
+    const next = isNode(item) ? transformOnce(item) : item
+    if (mapped) {
+      mapped.push(next)
+      continue
+    }
+    if (next !== item) mapped = [...value.slice(0, i), next]
+  }
+  return mapped ?? value
+}
+
+function transformRecord(value: Record<string, unknown>, transformOnce: (child: Node) => Node): Record<string, unknown> {
+  let mapped: Record<string, unknown> | undefined
+  for (const [name, item] of Object.entries(value)) {
+    const next = isNode(item) ? transformOnce(item) : item
+    if (next !== item) (mapped ??= { ...value })[name] = next
+  }
+  return mapped ?? value
+}
+
+// Returns the original reference when no child node changed.
+function transformValue(value: unknown, transformOnce: (child: Node) => Node): unknown {
+  if (Array.isArray(value)) return transformArray(value, transformOnce)
+  if (isNode(value)) return transformOnce(value)
+  if (isRecord(value)) return transformRecord(value, transformOnce)
+  return value
+}
+
 /**
  * Immutably rebuilds a node's children, transforming each child node and leaving non-node values
  * (e.g. `additionalProperties: true`) intact.
@@ -414,7 +447,7 @@ function transformChildren(node: Node, visitor: Visitor, recurse: boolean): Node
   let updates: Record<string, unknown> | undefined
   // A node under two keys is transformed once, so both keys keep pointing at one node. Leaves never create the map.
   let done: Map<Node, Node> | undefined
-  const transformOnce = (child: Node) => {
+  const transformOnce = (child: Node): Node => {
     done ??= new Map()
     const next = done.get(child) ?? transformNode(child, visitor, recurse, node)
     done.set(child, next)
@@ -424,35 +457,8 @@ function transformChildren(node: Node, visitor: Visitor, recurse: boolean): Node
   for (const key of keys) {
     const value = record[key]
     if (value === undefined || value === null) continue
-    if (Array.isArray(value)) {
-      // Rebuild the array lazily: allocate a new array only once a child actually changes, copying
-      // the unchanged prefix at that point. An unchanged array keeps its original reference and
-      // allocates nothing.
-      let mapped: Array<unknown> | undefined
-      for (const [i, item] of value.entries()) {
-        const next = isNode(item) ? transformOnce(item) : item
-        if (mapped) {
-          mapped.push(next)
-          continue
-        }
-        if (next !== item) mapped = [...value.slice(0, i), next]
-      }
-      if (mapped) (updates ??= {})[key] = mapped
-      continue
-    }
-    if (isNode(value)) {
-      const next = transformOnce(value)
-      if (next !== value) (updates ??= {})[key] = next
-      continue
-    }
-    if (isRecord(value)) {
-      let mapped: Record<string, unknown> | undefined
-      for (const [name, item] of Object.entries(value)) {
-        const next = isNode(item) ? transformOnce(item) : item
-        if (next !== item) (mapped ??= { ...value })[name] = next
-      }
-      if (mapped) (updates ??= {})[key] = mapped
-    }
+    const next = transformValue(value, transformOnce)
+    if (next !== value) (updates ??= {})[key] = next
   }
 
   if (!updates) return node
@@ -477,17 +483,20 @@ export function collect<T>(node: Node, options: CollectOptions<T>): Array<T> {
   const { depth, parent, ...visitor } = options
   const result: Array<T> = []
   // Plain recursion: draining nested generators costs a `yield*` hop per level for every value.
-  collectInto<T>(node, visitor, (depth ?? 'deep') === 'deep', parent, result)
+  // One `pass` object is shared by the whole recursion, so no object is built per node.
+  collectInto<T>(node, parent, { visitor, recurse: (depth ?? 'deep') === 'deep', result })
   return result
 }
 
-function collectInto<T>(node: Node, visitor: VisitorOf<T>, recurse: boolean, parent: Node | undefined, result: Array<T>): void {
-  const v = applyVisitor(node, visitor, parent) as T | null | undefined
-  if (v != null) result.push(v)
+type CollectPass<T> = { visitor: VisitorOf<T>; recurse: boolean; result: Array<T> }
 
-  if (node.kind === nodeKinds.schema && !recurse) return
+function collectInto<T>(node: Node, parent: Node | undefined, pass: CollectPass<T>): void {
+  const v = applyVisitor(node, pass.visitor, parent) as T | null | undefined
+  if (v != null) pass.result.push(v)
+
+  if (node.kind === nodeKinds.schema && !pass.recurse) return
   visitChildNodes(node, (child) => {
-    collectInto<T>(child, visitor, recurse, node, result)
+    collectInto<T>(child, node, pass)
     return false
   })
 }

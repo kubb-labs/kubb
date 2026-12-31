@@ -306,6 +306,66 @@ function getEnvironmentAttributes(): Array<OtlpAttribute> {
   ]
 }
 
+type OtlpEvent = OtlpSpan['events'][number]
+
+/** Each plugin's name next to the shape of its options. */
+function toPluginOptionsAttribute(plugins: Array<TelemetryPlugin>): OtlpAttribute {
+  return {
+    key: 'kubb.plugin_options',
+    value: {
+      arrayValue: {
+        values: plugins.map((p) => ({
+          kvlistValue: {
+            values: [
+              { key: 'name', value: { stringValue: p.name } },
+              {
+                key: 'options',
+                value: {
+                  stringValue: JSON.stringify(toOptionShape({ ...p.options, usedEnumNames: undefined })),
+                },
+              },
+            ],
+          },
+        })),
+      },
+    },
+  }
+}
+
+/** One span event per group of problems, with how many problems the group holds. */
+function toDiagnosticEvents(problems: Array<ProblemDiagnostic>, timeUnixNano: string): Array<OtlpEvent> {
+  // Messages can hold file paths or schema names, so `toDiagnosticAttributes` picks what is sent. Grouping by
+  // code, severity, and plugin keeps the payload small when a large spec repeats the same warning.
+  const groups = new Map<string, { details: Array<OtlpAttribute>; count: number }>()
+  for (const problem of problems) {
+    const key = `${problem.code}\0${problem.severity}\0${problem.plugin ?? ''}`
+    const group = groups.get(key) ?? { details: toDiagnosticAttributes(problem), count: 0 }
+    group.count++
+    groups.set(key, group)
+  }
+
+  return [...groups.values()].map(({ details, count }) => ({
+    name: 'kubb.diagnostic',
+    timeUnixNano,
+    attributes: [...details, { key: 'kubb.diagnostic.count', value: { intValue: count } }],
+  }))
+}
+
+/** One span event per command the run started after generating. */
+function toStepEvents(steps: Array<TelemetryStep>, timeUnixNano: string): Array<OtlpEvent> {
+  return steps.map((step) => ({
+    name: 'kubb.step',
+    timeUnixNano,
+    attributes: [
+      { key: 'kubb.step.name', value: { stringValue: step.name } },
+      ...(step.tool && KNOWN_TOOLS.has(step.tool) ? [{ key: 'kubb.step.tool', value: { stringValue: step.tool } }] : []),
+      { key: 'kubb.step.status', value: { stringValue: step.success ? 'success' : 'failure' } },
+      { key: 'kubb.step.duration_ms', value: { intValue: Math.round(step.duration) } },
+      ...(step.exitCode === undefined ? [] : [{ key: 'kubb.step.exit_code', value: { intValue: step.exitCode } }]),
+    ],
+  }))
+}
+
 /**
  * The OTLP trace payload for one run: a span named after the command whose attributes are the
  * anonymous run facts. The attribute keys are the contract with otlp.kubb.dev.
@@ -343,56 +403,12 @@ export function buildOtlpPayload({
       : []),
     // One string, since the telemetry backend filters on text and not on list items.
     ...(pluginNames.length ? [{ key: 'kubb.plugins', value: { stringValue: pluginNames.join(',') } }] : []),
-    {
-      key: 'kubb.plugin_options',
-      value: {
-        arrayValue: {
-          values: plugins.map((p) => ({
-            kvlistValue: {
-              values: [
-                { key: 'name', value: { stringValue: p.name } },
-                {
-                  key: 'options',
-                  value: {
-                    stringValue: JSON.stringify(toOptionShape({ ...p.options, usedEnumNames: undefined })),
-                  },
-                },
-              ],
-            },
-          })),
-        },
-      },
-    },
+    toPluginOptionsAttribute(plugins),
   ]
 
-  // Messages can hold file paths or schema names, so `toDiagnosticAttributes` picks what is sent. Grouping by
-  // code, severity, and plugin keeps the payload small when a large spec repeats the same warning.
   const problems = diagnostics.filter(Diagnostics.isProblem)
-  const groups = new Map<string, { details: Array<OtlpAttribute>; count: number }>()
-  for (const problem of problems) {
-    const key = `${problem.code}\0${problem.severity}\0${problem.plugin ?? ''}`
-    const group = groups.get(key) ?? { details: toDiagnosticAttributes(problem), count: 0 }
-    group.count++
-    groups.set(key, group)
-  }
-  const events = [
-    ...[...groups.values()].map(({ details, count }) => ({
-      name: 'kubb.diagnostic',
-      timeUnixNano: String(endTimeNs),
-      attributes: [...details, { key: 'kubb.diagnostic.count', value: { intValue: count } }],
-    })),
-    ...steps.map((step) => ({
-      name: 'kubb.step',
-      timeUnixNano: String(endTimeNs),
-      attributes: [
-        { key: 'kubb.step.name', value: { stringValue: step.name } },
-        ...(step.tool && KNOWN_TOOLS.has(step.tool) ? [{ key: 'kubb.step.tool', value: { stringValue: step.tool } }] : []),
-        { key: 'kubb.step.status', value: { stringValue: step.success ? 'success' : 'failure' } },
-        { key: 'kubb.step.duration_ms', value: { intValue: Math.round(step.duration) } },
-        ...(step.exitCode === undefined ? [] : [{ key: 'kubb.step.exit_code', value: { intValue: step.exitCode } }]),
-      ],
-    })),
-  ]
+  const timeUnixNano = String(endTimeNs)
+  const events = [...toDiagnosticEvents(problems, timeUnixNano), ...toStepEvents(steps, timeUnixNano)]
   // The telemetry backend filters on span attributes, not on span events, so the error codes are repeated here.
   // A plugin written in JavaScript can report any string as a code, so only code-shaped ones are listed.
   const errorCodes = [...new Set(problems.filter(({ severity, code }) => severity === 'error' && ERROR_CODE.test(code)).map(({ code }) => code))].toSorted()

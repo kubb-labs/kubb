@@ -346,7 +346,7 @@ describe('redeemPairingCode', () => {
       'The Free plan allows 5 MCP runners.',
       'Remove an MCP runner in Studio, or upgrade the plan.',
     ],
-  ])('throws PairingCodeError on %s (%i, %j) and does not send the code again', async (error, status, description, message, help) => {
+  ])('throws PairingCodeError on %s (%i, %j) and does not send the code again', async (...[error, status, description, message, help]) => {
     fetchMock.mockResolvedValue(createMockResponse({ error, error_description: description }, status))
 
     const promise = redeemPairingCode(options)

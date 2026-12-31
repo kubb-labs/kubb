@@ -47,58 +47,76 @@ export function gitlabRefSlug(ref: string): string {
     .replace(/^-+|-+$/g, '')
 }
 
+type CiEnv = Record<string, string | undefined>
+
+/** The branch a GitHub Actions run builds, or `undefined` for a tag or a pull request ref. */
+function githubBranch(env: CiEnv): string | undefined {
+  return env.GITHUB_REF?.startsWith('refs/heads/') ? env.GITHUB_REF.slice('refs/heads/'.length) : undefined
+}
+
+// Reproduces `gh:<repositoryId>:<prNumber>`, the identity `kubb-labs/action` has always registered runners under.
+function readGithub(env: CiEnv): CiContext {
+  const pullRequest = readGithubPullRequest(env.GITHUB_EVENT_PATH)
+  const repositoryId = env.GITHUB_REPOSITORY_ID ?? env.GITHUB_REPOSITORY ?? ''
+  const branch = githubBranch(env)
+  // A branch run is scoped by its ref, which a pull request number never collides with.
+  const scope = pullRequest?.number ?? (branch ? `refs/heads/${branch}` : env.GITHUB_RUN_ID) ?? ''
+  const baseBranch = pullRequest?.base?.ref
+
+  return {
+    id: `gh:${repositoryId}:${scope}`,
+    name: `${env.GITHUB_REPOSITORY ?? 'github'}#${pullRequest?.number ?? branch ?? scope}`,
+    // The head commit, not the merge commit a pull request run checks out.
+    commit: pullRequest?.head?.sha ?? env.GITHUB_SHA,
+    base: baseBranch ? { branch: baseBranch, id: `gh:${repositoryId}:refs/heads/${baseBranch}` } : undefined,
+    repository: env.GITHUB_REPOSITORY,
+    pullRequestNumber: pullRequest?.number,
+  }
+}
+
+function readGitlab(env: CiEnv): CiContext {
+  const scope = env.CI_MERGE_REQUEST_IID ?? env.CI_COMMIT_REF_SLUG ?? ''
+  const baseBranch = env.CI_MERGE_REQUEST_TARGET_BRANCH_NAME
+
+  return {
+    id: `gl:${env.CI_PROJECT_ID ?? ''}:${scope}`,
+    name: `${env.CI_PROJECT_PATH ?? 'gitlab'}#${scope}`,
+    commit: env.CI_MERGE_REQUEST_SOURCE_BRANCH_SHA || env.CI_COMMIT_SHA,
+    base: baseBranch ? { branch: baseBranch, id: `gl:${env.CI_PROJECT_ID ?? ''}:${gitlabRefSlug(baseBranch)}` } : undefined,
+  }
+}
+
+function readBitbucket(env: CiEnv): CiContext {
+  const scope = env.BITBUCKET_PR_ID ?? env.BITBUCKET_BRANCH ?? ''
+
+  return { id: `bb:${env.BITBUCKET_REPO_UUID ?? ''}:${scope}`, name: `${env.BITBUCKET_REPO_FULL_NAME ?? 'bitbucket'}#${scope}`, commit: env.BITBUCKET_COMMIT }
+}
+
+function readCircleci(env: CiEnv): CiContext {
+  // Owner-qualified: two projects with the same name under different CircleCI orgs must not
+  // collide on one runner, since registering it purges the other project's live sessions.
+  const owner = env.CIRCLE_PROJECT_USERNAME ?? ''
+  const project = env.CIRCLE_PROJECT_REPONAME ?? 'circleci'
+  const scope = env.CIRCLE_PR_NUMBER ?? env.CIRCLE_BRANCH ?? ''
+
+  return { id: `circle:${owner}:${project}:${scope}`, name: `${owner ? `${owner}/` : ''}${project}#${scope}`, commit: env.CIRCLE_SHA1 }
+}
+
+// In order of precedence: the first provider whose variable is set wins.
+const ciProviders: Array<{ variable: string; read: (env: CiEnv) => CiContext }> = [
+  { variable: 'GITHUB_ACTIONS', read: readGithub },
+  { variable: 'GITLAB_CI', read: readGitlab },
+  { variable: 'BITBUCKET_BUILD_NUMBER', read: readBitbucket },
+  { variable: 'CIRCLECI', read: readCircleci },
+]
+
 /**
  * Detects the CI provider from its environment variables and derives a stable identity from it.
  * The GitHub row reproduces `gh:<repositoryId>:<prNumber>`, the identity `kubb-labs/action` has
  * always registered runners under, so an existing repository keeps reusing its runner.
  */
 export function detectCi(env: Record<string, string | undefined> = process.env): CiContext | undefined {
-  if (env.GITHUB_ACTIONS) {
-    const pullRequest = readGithubPullRequest(env.GITHUB_EVENT_PATH)
-    const repositoryId = env.GITHUB_REPOSITORY_ID ?? env.GITHUB_REPOSITORY ?? ''
-    const branch = env.GITHUB_REF?.startsWith('refs/heads/') ? env.GITHUB_REF.slice('refs/heads/'.length) : undefined
-    // A branch run is scoped by its ref, which a pull request number never collides with.
-    const scope = pullRequest?.number ?? (branch ? `refs/heads/${branch}` : env.GITHUB_RUN_ID) ?? ''
-    const baseBranch = pullRequest?.base?.ref
+  const provider = ciProviders.find(({ variable }) => env[variable])
 
-    return {
-      id: `gh:${repositoryId}:${scope}`,
-      name: `${env.GITHUB_REPOSITORY ?? 'github'}#${pullRequest?.number ?? branch ?? scope}`,
-      // The head commit, not the merge commit a pull request run checks out.
-      commit: pullRequest?.head?.sha ?? env.GITHUB_SHA,
-      base: baseBranch ? { branch: baseBranch, id: `gh:${repositoryId}:refs/heads/${baseBranch}` } : undefined,
-      repository: env.GITHUB_REPOSITORY,
-      pullRequestNumber: pullRequest?.number,
-    }
-  }
-
-  if (env.GITLAB_CI) {
-    const scope = env.CI_MERGE_REQUEST_IID ?? env.CI_COMMIT_REF_SLUG ?? ''
-    const baseBranch = env.CI_MERGE_REQUEST_TARGET_BRANCH_NAME
-
-    return {
-      id: `gl:${env.CI_PROJECT_ID ?? ''}:${scope}`,
-      name: `${env.CI_PROJECT_PATH ?? 'gitlab'}#${scope}`,
-      commit: env.CI_MERGE_REQUEST_SOURCE_BRANCH_SHA || env.CI_COMMIT_SHA,
-      base: baseBranch ? { branch: baseBranch, id: `gl:${env.CI_PROJECT_ID ?? ''}:${gitlabRefSlug(baseBranch)}` } : undefined,
-    }
-  }
-
-  if (env.BITBUCKET_BUILD_NUMBER) {
-    const scope = env.BITBUCKET_PR_ID ?? env.BITBUCKET_BRANCH ?? ''
-
-    return { id: `bb:${env.BITBUCKET_REPO_UUID ?? ''}:${scope}`, name: `${env.BITBUCKET_REPO_FULL_NAME ?? 'bitbucket'}#${scope}`, commit: env.BITBUCKET_COMMIT }
-  }
-
-  if (env.CIRCLECI) {
-    // Owner-qualified: two projects with the same name under different CircleCI orgs must not
-    // collide on one runner, since registering it purges the other project's live sessions.
-    const owner = env.CIRCLE_PROJECT_USERNAME ?? ''
-    const project = env.CIRCLE_PROJECT_REPONAME ?? 'circleci'
-    const scope = env.CIRCLE_PR_NUMBER ?? env.CIRCLE_BRANCH ?? ''
-
-    return { id: `circle:${owner}:${project}:${scope}`, name: `${owner ? `${owner}/` : ''}${project}#${scope}`, commit: env.CIRCLE_SHA1 }
-  }
-
-  return undefined
+  return provider?.read(env)
 }

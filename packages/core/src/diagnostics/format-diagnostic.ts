@@ -150,6 +150,116 @@ export function serialize(diagnostic: Diagnostic): SerializedDiagnostic {
   }
 }
 
+type Paint = typeof styleText
+
+const plain: Paint = (_format, text) => text
+
+/**
+ * What both layouts of {@link format} print, worked out once from the diagnostic.
+ */
+type FormatParts = {
+  problem: ProblemDiagnostic | undefined
+  firstLine: string
+  /** The message's lines after the first, without the blank ones. */
+  rest: Array<string>
+  pointer: string | undefined
+  /** The `file:line:column` of the resolved position. */
+  at: string | undefined
+  help: string | undefined
+  causes: Array<string>
+  /** The root cause's stack frames, indented and painted. */
+  frames: Array<string> | undefined
+}
+
+function getPointer(problem: ProblemDiagnostic | undefined): string | undefined {
+  return problem?.location && 'pointer' in problem.location ? problem.location.pointer : undefined
+}
+
+/** A crash shows three frames to an agent. `verbose` shows the full stack to everyone. */
+function getFrames({
+  problem,
+  human,
+  verbose,
+  paint,
+}: {
+  problem: ProblemDiagnostic | undefined
+  human: boolean
+  verbose: boolean
+  paint: Paint
+}): Array<string> | undefined {
+  if (!problem) return undefined
+  const stack = verbose || (!human && crashCodes.has(problem.code)) ? getRootStack(problem) : undefined
+
+  return stack
+    ?.split('\n')
+    .slice(1, verbose ? undefined : 4)
+    .map((frame) => `    ${paint('dim', frame.trim())}`)
+}
+
+function formatAgent(diagnostic: Diagnostic, { problem, firstLine, rest, pointer, at, help, causes, frames }: FormatParts): Array<string> {
+  const { code, severity } = diagnostic
+  const details = rest.map((line) => `  ${line}`)
+  const row = (label: string, value: string | undefined) => {
+    if (value) details.push(`  ${label}: ${value}`)
+  }
+  // `''` is the root pointer, which adds nothing to a position.
+  row('at', at && pointer ? `${at} (${pointer})` : (at ?? pointer))
+  if (problem && severity !== 'info') row('why', explain(problem.code)?.cause)
+  row('fix', help)
+  for (const cause of causes) row('caused by', cause)
+  if (frames?.length) details.push('  stack:', ...frames)
+  if (code !== diagnosticCode.unknown) row('docs', docsUrl(code))
+  row('report', problem?.issues)
+
+  return [`${severity} ${code}${problem?.plugin ? ` [${problem.plugin}]` : ''}: ${firstLine}`, ...details]
+}
+
+/** The icon and the bold first line, with the dim code at the right edge of `width`. */
+function getHumanHeadline({ diagnostic, firstLine, width }: { diagnostic: Diagnostic; firstLine: string; width: number }): Array<string> {
+  const { code, severity } = diagnostic
+  const left = `${styleText(severityStyle[severity], severityIcon[severity])} ${styleText('bold', firstLine)}`
+  const gap = width - stripVTControlCharacters(left).length - code.length
+  // A headline too long to share its row with the code would wrap mid-code, so the code drops to its own right-aligned row.
+  return width && gap < 2
+    ? [left, `${' '.repeat(Math.max(0, width - code.length))}${styleText('dim', code)}`]
+    : [`${left}${' '.repeat(Math.max(2, gap))}${styleText('dim', code)}`]
+}
+
+/** A dim row label, padded so short labels line up. */
+function getRowLabel(name: string): string {
+  return styleText('dim', name.length < 4 ? name.padEnd(4) : `${name} `)
+}
+
+function formatHuman(
+  diagnostic: Diagnostic,
+  { problem, firstLine, rest, pointer, at, help, causes, frames }: FormatParts,
+  { width, position }: { width: number; position: DiagnosticFormatOptions['position'] },
+): Array<string> {
+  const { code, severity } = diagnostic
+  const where = at ?? pointer
+  const headline = getHumanHeadline({ diagnostic, firstLine, width })
+
+  const frame = rest.map((line) => `  ${styleText('dim', line)}`)
+  const rows: Array<[label: string, value: string | undefined]> = [
+    ['at', where && styleText('cyan', where)],
+    ['fix', help],
+  ]
+  if (severity !== 'error') {
+    const first = rows.find(([, value]) => value)
+    return [...headline, ...frame, ...(first ? [`  ${getRowLabel(first[0])} ${first[1]}`] : [])]
+  }
+  rows.push(['caused by', causes[0]], ['report', problem?.issues && styleText('cyan', problem.issues)])
+
+  const codeFrame = (position?.frame ?? []).map((line) => `    ${line}`)
+  const details = [...frame, ...rows.flatMap(([name, value]) => (value ? [`  ${getRowLabel(name)} ${value}`, ...(name === 'at' ? codeFrame : [])] : []))]
+  if (frames?.length) details.push(`  ${styleText('dim', 'stack')}`, ...frames)
+  if (code !== diagnosticCode.unknown) {
+    details.push(`  ${styleText('dim', '↳ Learn more')}  ${styleText('cyan', docsUrl(code).replace(/^https:\/\//, ''))}`)
+  }
+
+  return [...headline, ...details]
+}
+
 /**
  * Renders a {@link Diagnostic} as lines: a headline, then indented detail rows. `agent` (the default)
  * prints uncolored labeled rows (`at:`, `why:`, `fix:`, `caused by:`, `stack:` for a crash,
@@ -158,67 +268,19 @@ export function serialize(diagnostic: Diagnostic): SerializedDiagnostic {
  * `verbose` adds the full stack.
  */
 export function format(diagnostic: Diagnostic, { audience = 'agent', verbose = false, width = 0, position }: DiagnosticFormatOptions = {}): Array<string> {
-  const { code, severity, message } = diagnostic
   const problem = isProblem(diagnostic) ? diagnostic : undefined
   const human = audience === 'human'
-  const paint: typeof styleText = human ? styleText : (_format, text) => text
-
-  const [firstLine = '', ...rest] = message.split('\n')
-  const pointer = problem?.location && 'pointer' in problem.location ? problem.location.pointer : undefined
-  const at = position ? `${position.file}:${position.line}:${position.column}` : undefined
-  const where = at ?? pointer
-  const help = problem ? getHelp(problem) : undefined
-  const causes = problem ? getCauses(problem) : []
-  const crash = problem ? crashCodes.has(problem.code) : false
-  const stack = problem && (verbose || (!human && crash)) ? getRootStack(problem) : undefined
-  const frames = stack
-    ?.split('\n')
-    .slice(1, verbose ? undefined : 4)
-    .map((frame) => `    ${paint('dim', frame.trim())}`)
-
-  if (!human) {
-    const details = rest.filter((line) => line.trim()).map((line) => `  ${line}`)
-    const row = (label: string, value: string | undefined) => {
-      if (value) details.push(`  ${label}: ${value}`)
-    }
-    // `''` is the root pointer, which adds nothing to a position.
-    row('at', at && pointer ? `${at} (${pointer})` : where)
-    if (problem && severity !== 'info') row('why', explain(problem.code)?.cause)
-    row('fix', help)
-    for (const cause of causes) row('caused by', cause)
-    if (frames?.length) details.push('  stack:', ...frames)
-    if (code !== diagnosticCode.unknown) row('docs', docsUrl(code))
-    row('report', problem?.issues)
-
-    return [`${severity} ${code}${problem?.plugin ? ` [${problem.plugin}]` : ''}: ${firstLine}`, ...details]
+  const [firstLine = '', ...rest] = diagnostic.message.split('\n')
+  const parts: FormatParts = {
+    problem,
+    firstLine,
+    rest: rest.filter((line) => line.trim()),
+    pointer: getPointer(problem),
+    at: position ? `${position.file}:${position.line}:${position.column}` : undefined,
+    help: problem ? getHelp(problem) : undefined,
+    causes: problem ? getCauses(problem) : [],
+    frames: getFrames({ problem, human, verbose, paint: human ? styleText : plain }),
   }
 
-  const left = `${paint(severityStyle[severity], severityIcon[severity])} ${paint('bold', firstLine)}`
-  const gap = width - stripVTControlCharacters(left).length - code.length
-  // A headline too long to share its row with the code would wrap mid-code, so the code drops to its own right-aligned row.
-  const headline =
-    width && gap < 2
-      ? [left, `${' '.repeat(Math.max(0, width - code.length))}${paint('dim', code)}`]
-      : [`${left}${' '.repeat(Math.max(2, gap))}${paint('dim', code)}`]
-
-  const frame = rest.filter((line) => line.trim()).map((line) => `  ${paint('dim', line)}`)
-  const label = (name: string) => paint('dim', name.length < 4 ? name.padEnd(4) : `${name} `)
-  const rows: Array<[label: string, value: string | undefined]> = [
-    ['at', where && paint('cyan', where)],
-    ['fix', help],
-  ]
-  if (severity !== 'error') {
-    const first = rows.find(([, value]) => value)
-    return [...headline, ...frame, ...(first ? [`  ${label(first[0])} ${first[1]}`] : [])]
-  }
-  rows.push(['caused by', causes[0]], ['report', problem?.issues && paint('cyan', problem.issues)])
-
-  const codeFrame = (position?.frame ?? []).map((line) => `    ${line}`)
-  const details = [...frame, ...rows.flatMap(([name, value]) => (value ? [`  ${label(name)} ${value}`, ...(name === 'at' ? codeFrame : [])] : []))]
-  if (frames?.length) details.push(`  ${paint('dim', 'stack')}`, ...frames)
-  if (code !== diagnosticCode.unknown) {
-    details.push(`  ${paint('dim', '↳ Learn more')}  ${paint('cyan', docsUrl(code).replace(/^https:\/\//, ''))}`)
-  }
-
-  return [...headline, ...details]
+  return human ? formatHuman(diagnostic, parts, { width, position }) : formatAgent(diagnostic, parts)
 }
