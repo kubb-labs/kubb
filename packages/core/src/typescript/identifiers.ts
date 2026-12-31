@@ -26,12 +26,14 @@ const contexts: Record<InlineTextKind, [before: string, after: string]> = {
 }
 const kinds = keysOf(contexts)
 
-// The same fragment is read several times while one file is inlined.
-const analyses = memo.create<string, Analysis>({ max: 1000 })
+// The same fragment is read several times while one file is inlined. The text is the key as it is: joined into a longer
+// key, it would be copied and hashed again on every read.
+const analyses = memo.create<string, Map<string, Analysis>>({ max: 1000 })
 
 // Reads `text` as `kind`, or, when that fails or no kind is given, as the first kind it parses as without errors.
 function analyze(text: string, lang: Lang, kind: InlineTextKind | undefined): Analysis {
-  return memo(analyses, `${lang}\0${kind ?? ''}\0${text}`, () => {
+  const byKind = memo(analyses, text, () => new Map<string, Analysis>())
+  return memo(byKind, `${lang}\0${kind ?? ''}`, () => {
     const first = kind ?? 'code'
     const fallback = parseAs(text, lang, first)
     if (fallback.clean) return fallback.analysis

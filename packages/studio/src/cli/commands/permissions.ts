@@ -11,10 +11,10 @@ export const command = studioCommand({
   examples: 'kubb studio permissions',
   args: {},
   async action(options) {
-    const { readCredentials } = await import('../credentials.ts')
+    const { CredentialStore } = await import('../credentials.ts')
     const { resolvePermissions } = await import('../resolve-permissions.ts')
 
-    const credentials = await readCredentials()
+    const credentials = await new CredentialStore().read()
     if (!credentials) {
       throw new Diagnostics.Error({
         code: Diagnostics.code.studioNotPaired,
