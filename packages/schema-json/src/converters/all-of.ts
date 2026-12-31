@@ -64,8 +64,9 @@ export function convertSingleAllOf({ schema: declared, name, nullable, parse, re
   if (
     narrowBase &&
     extractDiscriminatedAllOfMembers({ allOfMembers: [member as SchemaObject | ReferenceObject], name, refs, narrowBase }).discriminantValues.length
-  )
+  ) {
     return undefined
+  }
 
   const memberNode = parse({ schema: member as SchemaObject, name })
   const { kind: _kind, ...memberNodeProps } = memberNode

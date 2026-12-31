@@ -18,12 +18,13 @@ const FETCH_TIMEOUT_MS = 60_000
  * @throws when the id has another shape, so it never reaches a URL unchecked.
  */
 export function toRegistryId(input: string): string {
-  if (!REGISTRY_ID_PATTERN.test(input))
+  if (!REGISTRY_ID_PATTERN.test(input)) {
     throw new Diagnostics.Error({
       code: Diagnostics.code.invalidArgument,
       severity: 'error',
       message: `"${input}" is not a registry id. Use owner/slug, such as kubb-labs/plugin-zod, or a slug, such as plugin-zod.`,
     })
+  }
   return input.includes('/') ? input : `kubb-labs/${input}`
 }
 

@@ -227,8 +227,9 @@ class Runner extends RpcTarget implements RunnerApi {
   }
 
   #assertConnected(): void {
-    if (!this.#session.info)
+    if (!this.#session.info) {
       throw new Diagnostics.Error({ code: Diagnostics.code.internalError, severity: 'error', message: 'Studio must call connect() before any other command' })
+    }
   }
 
   async #endRequest({ requestedBy, ...end }: StudioEventPayloads['studio:request:done']): Promise<void> {

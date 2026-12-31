@@ -255,8 +255,9 @@ function defaultAdapterRefusal({
 }): string | undefined {
   const refusal = currentAdapterRefusal({ config, plugin: edit.plugin, empty })
   if (refusal || edit.operation === ConfigEditOperation.REMOVE_OPTION) return refusal
-  if (extensions.get(edit.plugin)?.importable === false)
+  if (extensions.get(edit.plugin)?.importable === false) {
     return `kubb.config.ts cannot import ${edit.plugin}: install it in the project at the version of kubb first`
+  }
 
   return undefined
 }
@@ -268,8 +269,9 @@ function currentAdapterRefusal({ config, plugin, empty }: { config: ObjectExpres
   if (current && current.type !== nodeTypes.callExpression) return 'kubb.config.ts sets adapter with code, so Kubb Studio does not change it'
   if (current || plugin !== DEFAULT_ADAPTER) return `${plugin} is not the config's adapter`
   // A spread or a computed key can set `adapter` where the file does not show it.
-  if (config.properties.some((entry) => entry.type === nodeTypes.spreadElement || entry.computed))
+  if (config.properties.some((entry) => entry.type === nodeTypes.spreadElement || entry.computed)) {
     return 'a spread or computed key in the config could set the adapter'
+  }
 
   return undefined
 }
@@ -410,8 +412,9 @@ function editOutput({ source, config, edit, quote }: { source: string; config: O
   if (edit.operation === ConfigEditOperation.REMOVE_OUTPUT) return removeAtPath({ source, options: output.object, path: edit.path })
 
   const [key, ...rest] = edit.path
-  if (!isOptionValue(edit.value) || !isOutputValue({ key: key!, value: wrapPath(rest, edit.value) }))
+  if (!isOptionValue(edit.value) || !isOutputValue({ key: key!, value: wrapPath(rest, edit.value) })) {
     return { reason: `the value is not one output.${key} takes` }
+  }
   return setAtPath({ source, options: output.object, path: edit.path, value: edit.value, quote })
 }
 

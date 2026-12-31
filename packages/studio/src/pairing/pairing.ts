@@ -156,13 +156,14 @@ export async function startPairing({
 
   try {
     const pairing = await request(DEVICE_CODE_PATH)
-    if (typeof pairing?.device_code !== 'string')
+    if (typeof pairing?.device_code !== 'string') {
       throw new Diagnostics.Error({
         code: Diagnostics.code.studioProtocol,
         severity: 'error',
         message: 'Kubb Studio returned no pairing code',
         help: 'Try again later. If it keeps failing, check the Kubb Studio status.',
       })
+    }
 
     return pairing
   } catch (error) {
@@ -223,13 +224,14 @@ async function requestPairingToken({
     signal: signal ?? null,
     ignoreResponseError: true,
   })
-  if (status >= 500 || !_data || typeof _data !== 'object')
+  if (status >= 500 || !_data || typeof _data !== 'object') {
     throw new Diagnostics.Error({
       code: Diagnostics.code.inputRequestFailed,
       severity: 'error',
       message: `Kubb Studio answered with status ${status}`,
       help: 'Try again later.',
     })
+  }
   return _data
 }
 
@@ -382,28 +384,31 @@ export async function renewRunnerToken({
       retry: 0,
     })
     .catch((error: unknown) => {
-      if (deadline.aborted && !signal?.aborted)
+      if (deadline.aborted && !signal?.aborted) {
         throw new Diagnostics.Error({
           code: Diagnostics.code.inputRequestFailed,
           severity: 'error',
           message: `Kubb Studio did not answer the token refresh within ${timeout} ms`,
           help: 'The token is unchanged. Try again later.',
         })
+      }
       throw error
     })
 
   // A kind that does not renew its own token (managed or CI) answers `unauthorized_client`, and a dead token `invalid_grant`.
   if (status === 400 && _data?.error === 'unauthorized_client') return null
   if (status === 400 && _data?.error === 'invalid_grant') throw new InvalidRunnerTokenError(studioUrl)
-  if (status < 200 || status >= 300)
+  if (status < 200 || status >= 300) {
     throw new Diagnostics.Error({
       code: Diagnostics.code.inputRequestFailed,
       severity: 'error',
       message: `Kubb Studio answered the token refresh with status ${status}`,
       help: 'The token is unchanged. Try again later.',
     })
-  if (typeof _data?.token !== 'string' || !_data.token)
+  }
+  if (typeof _data?.token !== 'string' || !_data.token) {
     throw new Diagnostics.Error({ code: Diagnostics.code.studioProtocol, severity: 'error', message: 'Kubb Studio answered the token refresh without a token' })
+  }
 
   return { token: _data.token, expiresIn: toExpiresIn(_data.expires_in) }
 }

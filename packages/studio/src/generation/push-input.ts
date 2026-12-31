@@ -102,13 +102,14 @@ async function sendPush({
     })
     .catch((error: unknown) => {
       if (signal?.aborted) throw error
-      if (timeout.aborted)
+      if (timeout.aborted) {
         throw new Diagnostics.Error({
           code: Diagnostics.code.inputRequestFailed,
           severity: 'error',
           message: `Kubb Studio did not answer the push within ${PUSH_TIMEOUT_MS / 1_000} seconds`,
           help: 'The runner may already have the spec. Check it in Studio before you push again.',
         })
+      }
       throw new Diagnostics.Error({
         code: Diagnostics.code.inputRequestFailed,
         severity: 'error',

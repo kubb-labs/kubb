@@ -52,8 +52,9 @@ export function missingRuntimeDependencies({
   for (const { manifest } of targets) {
     for (const [name, range] of Object.entries(manifest.runtimeDependencies ?? {})) {
       const installed = versions.get(name)
-      if (installed !== undefined && isValid(installed) && !satisfies(installed, range))
+      if (installed !== undefined && isValid(installed) && !satisfies(installed, range)) {
         logWarn(`${manifest.name} needs ${name}@${range}, and ${installed} is installed.`)
+      }
       if (!versions.has(name) && !installing.includes(name)) ranges.set(name, pickRange({ plugin: manifest.name, name, range, current: ranges.get(name) }))
     }
   }

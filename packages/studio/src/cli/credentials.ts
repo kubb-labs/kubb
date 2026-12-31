@@ -177,8 +177,9 @@ async function tryLock(lock: string): Promise<boolean> {
       () => true,
       () => false,
     ))
-  )
+  ) {
     return false
+  }
   // A contender that was slower to look may have moved a live lock, which goes back.
   const cleared = (await isStale(aside)) ? rm(aside, { recursive: true, force: true }) : rename(aside, lock)
   await cleared.catch(() => undefined)

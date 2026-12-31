@@ -153,8 +153,9 @@ function requestWorker(record: WorkerRecord, command: 'status' | 'stop'): Promis
     socket.once('end', () => {
       try {
         const response = JSON.parse(received) as WorkerRecord
-        if (response.id !== record.id || response.pid !== record.pid || !states.includes(response.state))
+        if (response.id !== record.id || response.pid !== record.pid || !states.includes(response.state)) {
           throw new Diagnostics.Error({ code: Diagnostics.code.internalError, severity: 'error', message: 'Worker identity changed' })
+        }
         resolve(response)
       } catch (error) {
         reject(error)
@@ -229,12 +230,13 @@ export function controlPort(): number {
   // Hash the project directory so each project gets its own port.
   if (!override) return 20_000 + (Number.parseInt(hash('sha256', getProjectKubbHome()).slice(0, 8), 16) % 30_000)
   const port = Number(override)
-  if (!Number.isInteger(port) || port < 1024 || port > 65535)
+  if (!Number.isInteger(port) || port < 1024 || port > 65535) {
     throw new Diagnostics.Error({
       code: Diagnostics.code.invalidArgument,
       severity: 'error',
       message: `KUBB_STUDIO_CONTROL_PORT must be a whole number from 1024 to 65535, got "${override}".`,
     })
+  }
   return port
 }
 
@@ -374,13 +376,14 @@ export async function startWorker(options: StudioOptions, prepare: () => Promise
   const child = x(process.execPath, [...process.execArgv, entry], {
     nodeOptions: { cwd: process.cwd(), detached: true, stdio: ['ignore', 'ignore', 'ignore', 'ipc'] },
   }).process
-  if (!child)
+  if (!child) {
     throw new Diagnostics.Error({
       code: Diagnostics.code.studioWorkerFailed,
       severity: 'error',
       message: 'Background worker failed to start',
       help: 'Run `kubb studio run` to see why it fails.',
     })
+  }
   try {
     const started = new Promise<void>((resolve, reject) => {
       const timer = setTimeout(() => done(new Error('Background worker startup timed out')), 20_000)
@@ -397,8 +400,9 @@ export async function startWorker(options: StudioOptions, prepare: () => Promise
       child.once('error', failed)
       child.once('exit', exited)
       const ready = (message: unknown) => {
-        if (!message || typeof message !== 'object' || !('started' in message) || message.started !== true)
+        if (!message || typeof message !== 'object' || !('started' in message) || message.started !== true) {
           return done(new Error('Invalid worker startup response'))
+        }
         done()
       }
       child.once('message', ready)

@@ -28,23 +28,25 @@ function findPlugin({ plugins, id }: { plugins: Array<RegistryEntry>; id: string
  */
 export function resolvePlugins({ plugins, ids }: { plugins: Array<RegistryEntry>; ids: ReadonlyArray<string> }): Array<RegistryEntry> {
   const unknown = ids.filter((id) => !findPlugin({ plugins, id }))
-  if (unknown.length)
+  if (unknown.length) {
     throw new Diagnostics.Error({
       code: Diagnostics.code.pluginNotFound,
       severity: 'error',
       message: `Not in the Kubb registry: ${unknown.join(', ')}. Browse the plugins at https://kubb.dev/extensions.`,
       help: 'Use plugin ids from https://kubb.dev/extensions, such as plugin-ts or ts.',
     })
+  }
 
   const found = ids.map((id) => findPlugin({ plugins, id })!)
   const problems = found.flatMap((entry) => incompatibility(entry.manifest) ?? [])
-  if (problems.length)
+  if (problems.length) {
     throw new Diagnostics.Error({
       code: Diagnostics.code.incompatibleExtension,
       severity: 'error',
       message: problems.join('\n'),
       help: 'The registry has no version for your Kubb and Node.js versions yet. To set up the stable Kubb release, run `npx kubb@latest init`.',
     })
+  }
 
   return found
 }

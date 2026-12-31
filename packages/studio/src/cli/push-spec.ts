@@ -70,11 +70,12 @@ export async function push(options: PushOptions): Promise<void> {
 
   try {
     const apiKey = process.env.KUBB_TOKEN
-    if (!apiKey)
+    if (!apiKey) {
       throw invalidArgument(
         'An organization API key is required. Set KUBB_TOKEN.',
         'Create one in Kubb Studio under Settings › Organization › Integrations › API.',
       )
+    }
     const runner = options.runner ?? process.env.KUBB_RUNNER_ID
     if (!runner) throw invalidArgument('A runner is required. Pass --runner or set KUBB_RUNNER_ID.')
     const specPath = await resolveSpecPath(options)
