@@ -16,8 +16,8 @@ import { missingPluginDependencies, resolvePlugins } from './plugin-selection.ts
 import { findSpecFiles, isHttpUrl, readSpecInfo } from './spec-files.ts'
 import { version } from '../../../package.json'
 
-async function fetchPlugins(): Promise<Array<RegistryEntry>> {
-  const entries = await fetchRegistryIndex()
+async function fetchPlugins(signal: AbortSignal): Promise<Array<RegistryEntry>> {
+  const entries = await fetchRegistryIndex({ signal })
   return entries.filter((entry) => entry.kind === 'plugin')
 }
 
@@ -121,12 +121,13 @@ function generateCommand({ packageManager, script, watch }: { packageManager: Pa
  */
 export async function run({ yes, input: inputFlag, output: outputFlag, plugins: pluginsFlag, dryRun }: InitOptions): Promise<void> {
   const cwd = process.cwd()
+  const registryRequest = new AbortController()
 
   if (!yes) logIntro({ title: isInteractiveRun({ yes, dryRun: dryRun.enabled }) ? undefined : 'Set up Kubb' })
 
   try {
     // Start the registry fetch now but await it only at the plugin step, so the first prompt never waits on the network
-    const registry = fetchPlugins()
+    const registry = fetchPlugins(registryRequest.signal)
     void settled(registry)
     const supportedPlugins = async () => (await registry).filter((entry) => !incompatibility(entry.manifest))
 
@@ -355,7 +356,11 @@ export async function run({ yes, input: inputFlag, output: outputFlag, plugins: 
     }
     logOutro(`${styleText('green', '✓ Kubb is set up')}\n   ${styleText('dim', 'Next')}  ${generateCommand({ packageManager, script, watch: true })}`)
   } catch (error) {
-    if (error instanceof Canceled) return
+    if (error instanceof Canceled) {
+      // A request that is still open would keep the process alive after the cancel message.
+      registryRequest.abort()
+      return
+    }
     logError(styleText('red', 'An error occurred during initialization'))
     logError(Diagnostics.format(Diagnostics.from(error)).join('\n'))
     process.exitCode = exitCodeOf(error)
