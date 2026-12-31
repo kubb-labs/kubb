@@ -2,7 +2,7 @@ import { resolve } from 'node:path'
 import { ast } from '@kubb/ast'
 import { Diagnostics } from '../diagnostics/diagnostics.ts'
 import type { Config, Input } from '../config/config.ts'
-import type { Adapter, AdapterParseResult, AdapterSource } from '../plugin/adapter.ts'
+import type { Adapter, AdapterParseResult, AdapterSource } from '../extension/adapter.ts'
 import { checkoutGitInput, type GitInputOptions, gitInputRegExp } from './git-input.ts'
 
 /**
@@ -41,7 +41,7 @@ export function getInputKind(input: NonNullable<Input>): InputKind {
 /**
  * The v4 `input` wrapper keys. v4 typed `input` as `{ path }` or `{ data }`; v5 takes the value
  * directly, so the wrapper now matches the "already-parsed document" branch and silently yields
- * an empty build.
+ * an empty generation.
  */
 const legacyInputKeys = new Set(['path', 'data'])
 

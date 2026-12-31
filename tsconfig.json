@@ -1,9 +1,13 @@
 {
   "$schema": "https://json.schemastore.org/tsconfig",
-  "extends": "./configs/bundler.json",
+  "extends": "./configs/tsconfig.base.json",
   "compilerOptions": {
+    /* Bundler: tsdown transpiles, so TypeScript only checks. */
+    "module": "ES2022",
+    "moduleResolution": "Bundler",
+    "declaration": false,
+    "declarationMap": false,
     "rootDir": ".",
-    "types": ["bun-types"],
     "paths": {
       "@kubb/core/parser": ["./packages/core/src/typescript/parser.ts"],
       "@kubb/core/testing": ["./packages/core/src/testing.ts"],
@@ -28,7 +32,7 @@
       "unplugin-kubb": ["./packages/unplugin-kubb/src/index.ts"]
     }
   },
-  "files": ["./env.d.ts"],
-  "include": ["./package.json", "./tsdown.config.ts", "./vitest.config.ts", "./src/**/*", "tests"],
+  "files": ["./configs/globals.d.ts"],
+  "include": ["${configDir}/src/**/*", "${configDir}/package.json", "${configDir}/tsdown.config.ts"],
   "exclude": ["node_modules", "dist", "tmp", "coverage", "**/__snapshots__/**"]
 }

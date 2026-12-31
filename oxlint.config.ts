@@ -26,7 +26,7 @@ const rootFiles: Record<string, string> = {
   '@kubb/renderer-jsx': 'jsx-runtime|jsx-dev-runtime|render-jsx|kubb-react-element',
   '@kubb/studio': 'protocol',
   'unplugin-kubb': 'astro|esbuild|farm|nuxt|rolldown|rollup|rspack|vite|webpack',
-  kubb: 'astro|esbuild|farm|nuxt|rolldown|rollup|rspack|vite|webpack|config|jsx|kit|kubb',
+  kubb: 'astro|esbuild|farm|nuxt|rolldown|rollup|rspack|vite|webpack|config|jsx|kit',
 }
 
 const directoryOf = (name: string) => (name.startsWith('@internals/') ? name.slice(1) : `packages/${name.replace('@kubb/', '')}`)
@@ -153,7 +153,7 @@ export default defineConfig({
     'import/no-cycle': 'error',
     'import/no-duplicates': 'error',
     // These files only declare globals or register names, and the two packages are loaded for the same reason.
-    'import/no-unassigned-import': ['error', { allow: ['**/global.ts', '**/runner/studio-diagnostics.ts', '**/runner/runner-events.ts', '@nuxt/schema', '@kubb/cli/bin/kubb.js'] }],
+    'import/no-unassigned-import': ['error', { allow: ['**/global.ts', '**/socket/studio-diagnostics.ts', '**/socket/runner-events.ts', '@nuxt/schema', '@kubb/cli/bin/kubb.js'] }],
     'import/no-default-export': 'error',
     // Every file is kebab-case. A component is the exception, in an override below.
     'unicorn/filename-case': ['error', { case: 'kebabCase' }],
@@ -210,7 +210,7 @@ export default defineConfig({
       [
         ...packagePatterns('@kubb/adapter-oas'),
         {
-          group: ['**/document/upgrade-document.ts', '**/document/validate.ts', '**/document/validate-spec.ts', '**/document/validate-worker.ts'],
+          group: ['**/document/upgrade-document.ts', '**/document/validate-document.ts', '**/document/validate-spec.ts', '**/document/validate-worker.ts'],
           message: 'schema/, content/ and operation/ must not import the document loader (upgrade and validate).',
         },
       ],

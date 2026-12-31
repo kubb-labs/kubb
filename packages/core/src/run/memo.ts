@@ -1,5 +1,5 @@
+import type { LiteralUnion } from '@internals/utils'
 import { memo as storeMemo } from '@internals/utils'
-import type { LiteralUnion } from '../plugin/literal-union.ts'
 
 export type MemoKey = LiteralUnion<`${Extract<keyof Kubb.MemoRegistry, string>}:${string}`>
 
@@ -22,7 +22,7 @@ export type MemoValue<TKey extends string> = TKey extends string
   : never
 
 /**
- * The build memo. Call it to compute a value once, or use `get`, `set` and `has` to read and
+ * The generation memo. Call it to compute a value once, or use `get`, `set` and `has` to read and
  * replace a value directly.
  *
  * @example

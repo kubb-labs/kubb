@@ -33,13 +33,14 @@ const minimalSpec = {
 describe('adapterOas.parse', () => {
   it('gives two overlapping parses on one instance their own sources and document', async () => {
     const mocks = path.resolve(import.meta.dirname, '../mocks')
-    const withRef = { type: 'path', path: path.join(mocks, 'withExternalFileRef.yaml') } as const
-    const petStore = { type: 'path', path: path.join(mocks, 'petStore.yaml') } as const
+    const refMocks = path.resolve(import.meta.dirname, '../../kit/mocks')
+    const withRef = { type: 'path', path: path.join(refMocks, 'external-file-ref.yaml') } as const
+    const petStore = { type: 'path', path: path.join(mocks, 'pet-store.yaml') } as const
     const adapter = adapterOas({ validate: false })
 
     const [first, second] = await Promise.all([adapter.parse(withRef), adapter.parse(petStore)])
 
-    expect(first.sources).toStrictEqual([withRef.path, path.join(mocks, 'external/pet.yaml')])
+    expect(first.sources).toStrictEqual([withRef.path, path.join(refMocks, 'external/pet.yaml')])
     expect(second.sources).toStrictEqual([petStore.path])
     expect(first.document).not.toBe(second.document)
     expect(await adapter.parse(withRef)).toBe(first)

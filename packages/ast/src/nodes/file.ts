@@ -1,9 +1,6 @@
 import { nodeKinds } from './node-kinds.ts'
 import { type BaseNode, nodeFactory } from './base.ts'
 import type { CodeNode } from './code.ts'
-import { createExport, createImport } from './import-export.ts'
-
-export { createExport, createImport }
 
 /**
  * Supported file extensions.
@@ -251,3 +248,19 @@ export type ExportInput = Omit<ExportNode, 'kind'>
  * ```
  */
 export const createSource = nodeFactory<SourceNode>(nodeKinds.source)
+
+/**
+ * Creates an `ImportNode`.
+ *
+ * @example
+ * `createImport({ names: [{ name: 'useState' }], path: 'react' })`
+ */
+export const createImport = nodeFactory<ImportNode>(nodeKinds.import)
+
+/**
+ * Creates an `ExportNode`.
+ *
+ * @example
+ * `createExport({ names: [{ name: '*' }], path: './utils' })`
+ */
+export const createExport = nodeFactory<ExportNode>(nodeKinds.export)

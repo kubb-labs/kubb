@@ -8,13 +8,13 @@ export {
   signRunnerPayloadPostQuantum,
   verifyRunnerPostQuantumSignature,
   verifyRunnerSignature,
-} from './runner/runner-key.ts'
-export { connectRunner, serveRunner } from './session/connect-runner.ts'
-export type { ConnectRunnerOptions, ServeRunnerOptions } from './session/runner-options.ts'
-export { IncompatibleRunnerError, InvalidRunnerTokenError } from './runner/runner-errors.ts'
-export type { RunnerConnection, RunnerEvent, StudioConnectedContext, StudioEvent, StudioEventPayloads } from './runner/runner-events.ts'
-export type { BuildModule, RunnerBuildOptions } from './generation/run-build.ts'
-export { lineTransport } from './runner/line-transport.ts'
+} from './pairing/runner-key.ts'
+export { connectRunner, serveRunner } from './runner/connect-runner.ts'
+export type { ConnectRunnerOptions, ServeRunnerOptions } from './runner/runner-options.ts'
+export { IncompatibleRunnerError, InvalidRunnerTokenError } from './socket/runner-errors.ts'
+export type { RunnerConnection, RunnerEvent, StudioConnectedContext, StudioEvent, StudioEventPayloads } from './socket/runner-events.ts'
+export type { BuildModule, RunnerBuildOptions } from './builds/run-build.ts'
+export { lineTransport } from './socket/line-transport.ts'
 export {
   pairRunner,
   PAIRING_CODE_PREFIX,
@@ -31,5 +31,5 @@ export {
 export { pushInput, type PushedRun, type PushInputOptions } from './generation/push-input.ts'
 export { loadModule } from '@internals/utils'
 export { defaultStudioUrl, editConfig, editConfigFile } from '@kubb/core/internal'
-export { studioDiagnostics } from './runner/studio-diagnostics.ts'
+export { studioDiagnostics } from './socket/studio-diagnostics.ts'
 export { startTokenRefresher, type TokenRefresher } from './pairing/token-refresher.ts'

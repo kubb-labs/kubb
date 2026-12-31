@@ -1,7 +1,7 @@
 import { styleText } from 'node:util'
 import * as prompts from '@clack/prompts'
 import { defined } from '@internals/utils'
-import { isAgent, isRichOutput } from '../env.ts'
+import { isRichOutput } from '../env.ts'
 import { writer } from './log.ts'
 
 const SPONSOR_TIPS = [
@@ -96,9 +96,4 @@ export function logOutro(text: string): void {
  */
 export function logSpacer(): void {
   console.log('')
-}
-
-/** Whether a run stops to ask something: no `--yes`, no `--dry-run`, and a person at a terminal. An AI coding agent cannot answer, even over a pseudo-TTY. */
-export function isInteractiveRun({ yes, dryRun }: { yes?: unknown; dryRun?: unknown }): boolean {
-  return !yes && !dryRun && (process.stdin.isTTY ?? false) && !isAgent()
 }

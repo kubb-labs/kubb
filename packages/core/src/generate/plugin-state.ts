@@ -1,7 +1,7 @@
 import { toError } from '@internals/utils'
 import { ast, type OperationNode, type SchemaNode } from '@kubb/ast'
 import type { DiagnosticLocation } from '../diagnostics/diagnostics.ts'
-import type { NormalizedPlugin, TemplateContext } from '../plugin/plugin.ts'
+import type { NormalizedPlugin, TemplateContext } from '../extension/plugin.ts'
 
 /**
  * One plugin of a generation: its template context, its time and the error that stopped it.

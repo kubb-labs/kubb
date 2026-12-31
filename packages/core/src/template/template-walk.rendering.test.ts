@@ -2,9 +2,9 @@ import { ast, type FileNode, type Macro, type OperationNode, type SchemaNode } f
 import { describe, expect, it, test, vi } from 'vitest'
 import { Generation, createMockedAdapter, readResolver } from '../testing.ts'
 import type { Config } from '../config/config.ts'
-import { defineExtension } from '../plugin/extension.ts'
-import type { Plugin, Template, TemplateContext } from '../plugin/plugin.ts'
-import type { PluginParts } from '../plugin/plugin-setup.ts'
+import { defineExtension } from '../extension/extension.ts'
+import type { Plugin, Template, TemplateContext } from '../extension/plugin.ts'
+import type { PluginParts } from '../extension/plugin-setup.ts'
 import { Resolver } from '../resolver/resolver.ts'
 
 type TestPlugin = { name: string; options?: object; parts?: Partial<PluginParts> }
@@ -179,7 +179,7 @@ test('links each source without a pointer to the node its file was generated fro
   }
 })
 
-describe('build template rendering', () => {
+describe('generation template rendering', () => {
   it('runs added macros in order, isolated per plugin, before the templates see a node', async () => {
     const seen: Array<{ plugin: string; name: string | null | undefined }> = []
     const rename = (suffix: string): Macro => ({ name: suffix, schema: (node: SchemaNode) => ({ ...node, name: `${node.name}${suffix}` }) })

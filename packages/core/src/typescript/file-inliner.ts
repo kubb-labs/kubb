@@ -1,5 +1,5 @@
 import type { FileNode } from '@kubb/ast'
-import { createDefinitions } from './definitions.ts'
+import { createDefinitions } from './inline-definitions.ts'
 import { createFileRewriter } from './file-rewriter.ts'
 import { FilePrinter } from './file-printer.ts'
 import type { Lang } from './identifiers.ts'

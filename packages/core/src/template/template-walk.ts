@@ -1,9 +1,9 @@
 import { isObject, toError } from '@internals/utils'
 import { ast, type FileNode, type OperationNode, type SchemaNode } from '@kubb/ast'
-import { type BuildState, readOwnResolver, readResolver } from './build-state.ts'
+import { type GenerationState, readOwnResolver, readResolver } from './generation-state.ts'
 import { resolveFile } from './template-file.ts'
-import { resolveFrom } from './resolve-from.ts'
-import type { NormalizedPlugin, RegisteredTemplate, TemplateContext, TemplateKind, TemplateNode } from '../plugin/plugin.ts'
+import { resolveFrom } from './template-from.ts'
+import type { NormalizedPlugin, RegisteredTemplate, TemplateContext, TemplateKind, TemplateNode } from '../extension/plugin.ts'
 import { operationFilterTypes } from '../resolver/filter-options.ts'
 import type { Resolver } from '../resolver/resolver.ts'
 
@@ -219,7 +219,7 @@ function followSchemaNameRules(ctx: TemplateContext, state: WalkState): void {
 
 // Writes each import of a file that `ctx.from` named relative to the file that has the import, and links each source
 // without a pointer to the node its file was generated from.
-function toBuildFiles(
+function toGenerationFiles(
   files: Array<FileNode>,
   { generatedPaths, pointer }: { generatedPaths: ReadonlySet<string>; pointer: string | undefined },
 ): Array<FileNode> {
@@ -233,15 +233,15 @@ function toBuildFiles(
   }))
 }
 
-/** Renders the templates for `node` and returns their files, which the walk adds to the build. */
+/** Renders the templates for `node` and returns their files, which the walk adds to the generation. */
 async function render({
-  build,
+  generation,
   templates,
   node,
   ctx,
   pointer,
 }: {
-  build: BuildState
+  generation: GenerationState
   templates: Array<RegisteredTemplate>
   node: TemplateNode[TemplateKind]
   ctx: TemplateContext
@@ -262,21 +262,21 @@ async function render({
     }
 
     // Read after the renderer ran, since a printer handler can call `ctx.from` while the JSX renders.
-    files.push(...toBuildFiles(Array.isArray(result) ? result : [result], { generatedPaths: build.generatedPaths, pointer }))
+    files.push(...toGenerationFiles(Array.isArray(result) ? result : [result], { generatedPaths: generation.generatedPaths, pointer }))
   }
   return files
 }
 
 /**
- * Completes the context `createTemplateContext` made for a plugin with what reads the build: `getResolver`, `resolver`, `options`,
+ * Completes the context `createTemplateContext` made for a plugin with what reads the generation: `getResolver`, `resolver`, `options`,
  * `from`, `file` and `printer`. `options` are the plugin's own, before its override rules.
  */
 export function toTemplateContext({
-  build,
+  generation,
   plugin,
   base,
 }: {
-  build: BuildState
+  generation: GenerationState
   plugin: NormalizedPlugin
   base: Omit<TemplateContext, 'getResolver' | 'resolver' | 'options' | 'from' | 'file' | 'printer'>
 }): TemplateContext {
@@ -284,12 +284,12 @@ export function toTemplateContext({
   const ctx: TemplateContext = Object.defineProperties(base as TemplateContext, {
     getResolver: {
       enumerable: true,
-      value: ((name: string) => readResolver({ build, name, requirePlugin: ctx.requirePlugin })) as TemplateContext['getResolver'],
+      value: ((name: string) => readResolver({ build: generation, name, requirePlugin: ctx.requirePlugin })) as TemplateContext['getResolver'],
     },
-    resolver: { enumerable: true, get: () => readOwnResolver({ build, plugin }) },
+    resolver: { enumerable: true, get: () => readOwnResolver({ generation, plugin }) },
     options: { enumerable: true, get: () => plugin.options },
-    from: { enumerable: true, value: ((source) => resolveFrom({ build, ctx, source })) as TemplateContext['from'] },
-    file: { enumerable: true, value: ((node, options) => resolveFile({ build, ctx, node, options })) as TemplateContext['file'] },
+    from: { enumerable: true, value: ((source) => resolveFrom({ generation, ctx, source })) as TemplateContext['from'] },
+    file: { enumerable: true, value: ((node, options) => resolveFile({ generation, ctx, node, options })) as TemplateContext['file'] },
     // Built on the first read, so a plugin that never renders builds no printer.
     printer: {
       enumerable: true,
@@ -314,12 +314,12 @@ export function toTemplateContext({
 
 // The plugin's context with the options an override rule set, and the printer built from them.
 function withOptions({
-  build,
+  generation,
   state,
   base,
   options,
 }: {
-  build: BuildState
+  generation: GenerationState
   state: WalkState
   base: TemplateContext
   options: NormalizedPlugin['options']
@@ -334,12 +334,12 @@ function withOptions({
   const cached = state.contexts.get(options)
   if (cached) return cached
 
-  // A copy of the descriptors, so `meta`, `schemas` and the other getters keep reading the build.
+  // A copy of the descriptors, so `meta`, `schemas` and the other getters keep reading the generation.
   const ctx: TemplateContext = Object.defineProperties({} as TemplateContext, {
     ...Object.getOwnPropertyDescriptors(base),
     options: { enumerable: true, value: options },
-    from: { enumerable: true, value: ((source) => resolveFrom({ build, ctx, source })) as TemplateContext['from'] },
-    file: { enumerable: true, value: ((node, fileOptions) => resolveFile({ build, ctx, node, options: fileOptions })) as TemplateContext['file'] },
+    from: { enumerable: true, value: ((source) => resolveFrom({ generation, ctx, source })) as TemplateContext['from'] },
+    file: { enumerable: true, value: ((node, fileOptions) => resolveFile({ generation, ctx, node, options: fileOptions })) as TemplateContext['file'] },
     printer: { enumerable: true, writable: true, value: undefined },
   })
   ctx.printer = plugin.printer?.(ctx)
@@ -384,12 +384,12 @@ export function startWalk({ plugin, ctx }: { plugin: NormalizedPlugin; ctx: Temp
  * Renders the templates of a plugin for one node. A node of a kind no template writes is skipped, so an adapter can add kinds.
  */
 export async function visitNode({
-  build,
+  generation,
   plugin,
   node,
   ctx,
 }: {
-  build: BuildState
+  generation: GenerationState
   plugin: NormalizedPlugin
   node: SchemaNode | OperationNode
   ctx: TemplateContext
@@ -404,10 +404,10 @@ export async function visitNode({
 
     const { transformedNode, options } = resolved
     return render({
-      build,
+      generation,
       templates: state.templates.Schema,
       node: transformedNode,
-      ctx: withOptions({ build, state, base: ctx, options }),
+      ctx: withOptions({ generation, state, base: ctx, options }),
       pointer: transformedNode.pointer,
     })
   }
@@ -425,10 +425,10 @@ export async function visitNode({
 
   const { transformedNode, options } = resolved
   return render({
-    build,
+    generation,
     templates: state.templates.Operation,
     node: transformedNode,
-    ctx: withOptions({ build, state, base: ctx, options }),
+    ctx: withOptions({ generation, state, base: ctx, options }),
     pointer: transformedNode.pointer,
   })
 }
@@ -436,14 +436,22 @@ export async function visitNode({
 /**
  * Renders the `Operations` templates of a plugin, once, after the last node.
  */
-export async function endWalk({ build, plugin, ctx }: { build: BuildState; plugin: NormalizedPlugin; ctx: TemplateContext }): Promise<Array<FileNode>> {
+export async function endWalk({
+  generation,
+  plugin,
+  ctx,
+}: {
+  generation: GenerationState
+  plugin: NormalizedPlugin
+  ctx: TemplateContext
+}): Promise<Array<FileNode>> {
   const state = plugin.walk
   if (!state?.templates.Operations.length) return []
 
   return render({
-    build,
+    generation,
     templates: state.templates.Operations,
     node: ast.factory.createOperations({ operations: state.operations }),
-    ctx: withOptions({ build, state, base: ctx, options: plugin.options }),
+    ctx: withOptions({ generation, state, base: ctx, options: plugin.options }),
   })
 }

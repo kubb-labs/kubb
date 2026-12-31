@@ -318,9 +318,6 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.12
-      tinyexec:
-        specifier: 'catalog:'
-        version: 1.6.0
 
   packages/adapter-oas:
     dependencies:

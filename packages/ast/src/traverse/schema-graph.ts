@@ -42,11 +42,11 @@ function collectRefEntries(node: SchemaNode, { checks }: { checks: boolean }): R
  *
  * @example
  * ```ts
- * collectSchemaRefs(petSchema)
+ * getRefNames(petSchema)
  * // Set { 'Category', 'Tag' }
  * ```
  */
-export function collectSchemaRefs(node: SchemaNode): ReadonlySet<string> {
+export function getRefNames(node: SchemaNode): ReadonlySet<string> {
   return memo(schemaRefs, node, () => new Set(collectRefEntries(node, { checks: true }).map((entry) => entry.name)))
 }
 
@@ -61,11 +61,11 @@ export function collectSchemaRefs(node: SchemaNode): ReadonlySet<string> {
  *
  * @example
  * ```ts
- * collectImportedRefNames(petSchema)
+ * getImportedNames(petSchema)
  * // ['Category', 'Tag']
  * ```
  */
-export function collectImportedRefNames(node: SchemaNode, { checks = false }: { checks?: boolean | undefined } = {}): ReadonlyArray<string> {
+export function getImportedNames(node: SchemaNode, { checks = false }: { checks?: boolean | undefined } = {}): ReadonlyArray<string> {
   return memo(checks ? importedCheckRefNames : importedRefNames, node, () => [
     ...new Set(collectRefEntries(node, { checks }).flatMap((entry) => (entry.hasPointer ? [entry.name] : []))),
   ])
@@ -84,7 +84,7 @@ export function collectImportedRefNames(node: SchemaNode, { checks = false }: { 
  * @example Only generate schemas referenced by included operations
  * ```ts
  * const includedOps = operations.filter((op) => resolver.default.options(op, { options, include }) !== undefined)
- * const allowed = collectUsedSchemaNames(includedOps, schemas)
+ * const allowed = getUsedNames(includedOps, schemas)
  *
  * for (const schema of schemas) {
  *   if (schema.name && !allowed.has(schema.name)) continue
@@ -92,7 +92,7 @@ export function collectImportedRefNames(node: SchemaNode, { checks = false }: { 
  * }
  * ```
  */
-export function collectUsedSchemaNames(roots: ReadonlyArray<OperationNode | SchemaNode>, schemas: ReadonlyArray<SchemaNode>): Set<string> {
+export function getUsedNames(roots: ReadonlyArray<OperationNode | SchemaNode>, schemas: ReadonlyArray<SchemaNode>): Set<string> {
   const schemaMap = new Map<string, SchemaNode>()
   for (const schema of schemas) {
     if (schema.name) schemaMap.set(schema.name, schema)
@@ -101,7 +101,7 @@ export function collectUsedSchemaNames(roots: ReadonlyArray<OperationNode | Sche
   const result = new Set<string>()
 
   function visitSchema(schema: SchemaNode): void {
-    for (const name of collectSchemaRefs(schema)) {
+    for (const name of getRefNames(schema)) {
       if (!result.has(name)) {
         result.add(name)
         const namedSchema = schemaMap.get(name)
@@ -128,10 +128,10 @@ export function collectUsedSchemaNames(roots: ReadonlyArray<OperationNode | Sche
  *
  * @note Call this once on the full graph, then check a schema's `ast.graph.getRefNames` against the result.
  */
-export function findCircularSchemas(schemas: ReadonlyArray<SchemaNode>): Set<string> {
+export function getCircularNames(schemas: ReadonlyArray<SchemaNode>): Set<string> {
   const graph = new Map<string, ReadonlySet<string>>()
   for (const schema of schemas) {
-    if (schema.name) graph.set(schema.name, collectSchemaRefs(schema))
+    if (schema.name) graph.set(schema.name, getRefNames(schema))
   }
 
   const circular = createCycleFinder(graph).find()

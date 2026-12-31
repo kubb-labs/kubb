@@ -4,7 +4,8 @@ import { ast, type FileNode, type InputMeta, type OperationNode, type SchemaNode
 import { Diagnostics } from '../diagnostics/diagnostics.ts'
 import { getInputKind } from '../input/input.ts'
 import type { MemoKey, MemoValue } from '../run/memo.ts'
-import type { BannerMeta, Group, Output, PluginType } from '../plugin/plugin.ts'
+import type { PluginType } from '../extension/plugin.ts'
+import type { BannerMeta, Group, Output } from '../extension/plugin-output.ts'
 import type { Config } from '../config/config.ts'
 import {
   type ResolveBannerContext,
@@ -143,7 +144,7 @@ export class Resolver {
     return this.default.name(name)
   }
 
-  /** Returns what `compute` produced the first time this build asked for `key`. */
+  /** Returns what `compute` produced the first time this generation asked for `key`. */
   memo<TKey extends MemoKey, TValue extends MemoValue<TKey>>(key: TKey, compute: () => TValue): TValue {
     return memo(this.#memo, key, compute) as TValue
   }

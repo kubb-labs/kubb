@@ -15,7 +15,7 @@ import {
   type SerializedDiagnostic,
 } from '@kubb/core'
 import { version } from '../../../package.json'
-import { logCommandSummary } from '../../ui/summary.ts'
+import { logCommandSummary } from '../../ui/command-summary.ts'
 
 export type ValidateOptions = {
   /**

@@ -1,9 +1,15 @@
+import { hash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { listAllFiles, readIfExists, toPosixPath } from '@internals/utils'
 import { type Config, hasOutputPasses, type Run } from '../../index.ts'
-import { hashOf } from './generation.ts'
 import type { ChangedFile } from './generation-result.ts'
+
+/**
+ * The content fingerprint Studio compares builds by: the SHA-256, as 64 hex characters. Runner generations and CI
+ * uploads must agree on it.
+ */
+export const hashOf = (content: string): string => hash('sha256', content)
 
 /**
  * What a run changed in its output.

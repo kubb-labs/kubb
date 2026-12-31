@@ -2,8 +2,8 @@ import { defined } from '@internals/utils'
 import type { ast } from '@kubb/kit'
 import { metaDataKeys } from '../schema/keywords.ts'
 import type { SchemaObject } from '../schema/schema-object.ts'
-import { createNode } from '../schema/create-node.ts'
-import type { ConvertContext } from '../schema/convert-context.ts'
+import { createNode } from '../context/create-node.ts'
+import type { ConvertContext } from '../context/convert-context.ts'
 
 type NamedEnumValue = NonNullable<ast.EnumSchemaNode['namedEnumValues']>[number]
 

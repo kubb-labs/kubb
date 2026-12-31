@@ -1,5 +1,5 @@
 import runnerPackage from '../package.json' with { type: 'json' }
-import { createRunner } from './studio.ts'
+import { createRunner } from './runner.ts'
 import { createHealthServer } from './health-server.ts'
 import { createHeartbeat } from './heartbeat.ts'
 import { logger } from './logger.ts'

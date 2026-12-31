@@ -21,7 +21,7 @@
   },
   "entry": [
     // Changesets loads the changelog by path.
-    "internals/changelog/index.js",
+    "configs/changelog/index.js",
     // build.sh runs these, and ships project/ on the sandbox disk.
     "sandbox/*.js",
     "sandbox/project/*.js"
@@ -38,7 +38,8 @@
     // Each CLI command and runner file exports the same name by convention.
     { "file": "packages/cli/src/commands/**", "exports": ["command"] },
     { "file": "packages/cli/src/commands/*/run*.ts", "exports": ["run"] },
-    { "file": "packages/studio/src/cli/**", "exports": ["command", "runner"] }
+    { "file": "packages/studio/src/cli/commands/**", "exports": ["command"] },
+    { "file": "packages/studio/src/cli/commands/*/run*.ts", "exports": ["run"] }
   ],
   "workspaces": {
     "settings": {

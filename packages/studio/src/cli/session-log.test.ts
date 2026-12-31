@@ -5,7 +5,7 @@ import { logLevel } from '@kubb/core/internal'
 import { usePlainOutput } from '@kubb/core/internal/testing'
 import { type Config, createRun, type Diagnostic, Diagnostics, type Run } from '@kubb/core'
 import { describe, expect, it, vi } from 'vitest'
-import type { StudioEvent, StudioEventPayloads } from '../runner/runner-events.ts'
+import type { StudioEvent, StudioEventPayloads } from '../socket/runner-events.ts'
 import { SessionLog } from './session-log.ts'
 
 type Session = {

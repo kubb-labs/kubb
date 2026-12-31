@@ -5,8 +5,8 @@ import { readTelemetrySettings, writeTelemetrySettings } from '@kubb/core/intern
 import { getAgentProfile } from 'gunshi/agent'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { run } from './index.ts'
-import * as updateCheck from './version-check/update-check.ts'
-import * as updateNotice from './version-check/update-notice.ts'
+import * as latestVersion from './version-check/latest-version.ts'
+import * as versionNotice from './version-check/version-notice.ts'
 
 vi.mock('gunshi/agent', () => ({ getAgentProfile: vi.fn(() => ({ isAgent: false })) }))
 
@@ -27,7 +27,7 @@ describe('run', () => {
     vi.stubEnv('KUBB_TELEMETRY_DEBUG', '')
     vi.stubEnv('CI', '')
     // Keeps every run away from the real update check, which reads ~/.kubb and calls npm.
-    vi.spyOn(updateNotice, 'startUpdateNotice').mockReturnValue({ print: async () => {} })
+    vi.spyOn(versionNotice, 'startVersionNotice').mockReturnValue({ print: async () => {} })
   })
 
   afterEach(() => {
@@ -160,8 +160,8 @@ describe('run', () => {
     [['--version', '--json'], false],
     [['--version', '--json=true'], false],
   ])('prints the update notice for %j: %s', async (argv, expected) => {
-    vi.mocked(updateNotice.startUpdateNotice).mockRestore()
-    vi.spyOn(updateCheck, 'getLatestVersion').mockResolvedValue('999.0.0')
+    vi.mocked(versionNotice.startVersionNotice).mockRestore()
+    vi.spyOn(latestVersion, 'getLatestVersion').mockResolvedValue('999.0.0')
     const isTTY = process.stderr.isTTY
     Object.defineProperty(process.stderr, 'isTTY', { value: true, configurable: true })
     vi.spyOn(console, 'log').mockImplementation(() => {})

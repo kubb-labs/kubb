@@ -4,7 +4,7 @@ import { cli, type Command, isCommandError } from 'gunshi'
 import { exitCode, exitCodeOf, isAgent, isDisabled as isTelemetryDisabled, readTelemetrySettings, writeTelemetrySettings } from '@kubb/core/internal/terminal'
 import { isKeyOf, keysOf } from '@internals/utils'
 import { version } from '../package.json'
-import { getBanner, wantsMascot } from './ui/mascot.ts'
+import { getBanner, wantsBanner } from './ui/banner.ts'
 import { command as generateCommand } from './commands/generate/generate.ts'
 
 /** The subcommands besides `generate`, imported only when the run needs them, so `kubb generate` never loads their code. */
@@ -70,7 +70,7 @@ export async function run(argv: Array<string> = process.argv.slice(2)): Promise<
   // `generate` prints its own update notice.
   const printsOnly = argv.some((arg) => PRINT_FLAGS.has(arg))
   const wantsUpdateNotice = !isJsonOutput && (printsOnly || Object.hasOwn(commandLoaders, name))
-  const updateNotice = wantsUpdateNotice ? (await import('./version-check/update-notice.ts')).startUpdateNotice({ current: version }) : undefined
+  const updateNotice = wantsUpdateNotice ? (await import('./version-check/version-notice.ts')).startVersionNotice({ current: version }) : undefined
 
   // Every subcommand imports its runner when it runs, so an optional peer such as @kubb/adapter-oas loads only then.
   await cli(argv, generateCommand, {
@@ -90,7 +90,7 @@ export async function run(argv: Array<string> = process.argv.slice(2)): Promise<
     plugins: DRY_RUN_COMMANDS.has(name) ? [dryrun({ name: 'dry-run' })] : [],
     // The mascot opens only the long-running commands. `ctx.log` prints nothing with `--json`, which owns stdout.
     onBeforeCommand: (ctx) => {
-      if (wantsMascot({ commandPath: ctx.commandPath, values: ctx.values })) ctx.log(getBanner(version, ctx.commandPath.join(' ')))
+      if (wantsBanner({ commandPath: ctx.commandPath, values: ctx.values })) ctx.log(getBanner(version, ctx.commandPath.join(' ')))
     },
     // Gunshi has printed an argument error and the message of a `CommandError`, and with `--json` every error as JSON.
     // It then leaves the exit code of an error it does not know at 1.

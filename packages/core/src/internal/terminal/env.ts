@@ -39,6 +39,11 @@ export function isAgent(): boolean {
   return getAgentProfile().isAgent
 }
 
+/** Whether a run stops to ask something: no `--yes`, no `--dry-run`, and a person at a terminal. An AI coding agent cannot answer, even over a pseudo-TTY. */
+export function isInteractiveRun({ yes, dryRun }: { yes?: unknown; dryRun?: unknown }): boolean {
+  return !yes && !dryRun && (process.stdin.isTTY ?? false) && !isAgent()
+}
+
 /**
  * Names the process `Kubb` in `ps` and Activity Monitor. Only the long-running commands call it: on macOS the
  * setter costs about 10 ms, which a one-shot run would pay for a name nobody sees.

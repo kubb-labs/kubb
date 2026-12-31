@@ -5,7 +5,7 @@ import { exitCode, exitCodeOf, formatTable, isInteractiveRun, logBlock, logError
 import { defined, getErrorMessage, pascalCase, pluralize } from '@internals/utils'
 import { readInstalledPackages } from '@kubb/core'
 import type { RegistryEntry } from '@kubb/core'
-import { createSummary } from '../../ui/summary.ts'
+import { createSummary } from '../../ui/command-summary.ts'
 import {
   bumpOf,
   byShortId,

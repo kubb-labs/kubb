@@ -1,6 +1,6 @@
 import { keysOf, memo } from '@internals/utils'
 import { ast, type Node, type OperationNode, type SchemaNode } from '@kubb/ast'
-import type { Filter, Override } from '../plugin/plugin.ts'
+import type { Filter, Override } from '../extension/plugin.ts'
 
 /** Filters and overrides applied to an operation or schema's options. */
 export type ResolveOptionsContext<TOptions> = {

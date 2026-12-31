@@ -33,7 +33,7 @@ describe('generateModule', () => {
   })
 
   test('bundles the external refs of an inline spec from root and returns the files read', async () => {
-    const root = path.resolve(import.meta.dirname, '../../../adapter-oas/mocks')
+    const root = path.resolve(import.meta.dirname, '../../../kit/mocks')
     const input = {
       openapi: '3.0.3',
       info: { title: 'Pets', version: '1.0.0' },
@@ -51,7 +51,7 @@ describe('generateModule', () => {
   })
 
   test('reports a missing external ref file at its key and still returns it', async () => {
-    const root = path.resolve(import.meta.dirname, '../../../adapter-oas/mocks')
+    const root = path.resolve(import.meta.dirname, '../../../kit/mocks')
     const input = { openapi: '3.0.3', info: { title: 'Pets', version: '1.0.0' }, paths: {}, components: { schemas: { Pet: { $ref: './missing.yaml' } } } }
     const { errors, sources } = await generateModule({
       root,

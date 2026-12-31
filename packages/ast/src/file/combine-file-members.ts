@@ -7,8 +7,7 @@
 import { dirname, isAbsolute, relative } from 'node:path'
 import process from 'node:process'
 import { BoundedMap, memo } from '@internals/utils'
-import type { ExportNode, ImportNode, ModuleName, SourceNode, Space } from '../nodes/file.ts'
-import { createExport, createImport } from '../nodes/import-export.ts'
+import { createExport, createImport, type ExportNode, type ImportNode, type ModuleName, type SourceNode, type Space } from '../nodes/file.ts'
 import { getNames, getSpace, isExported } from './module-names.ts'
 
 // The characters that continue a JavaScript identifier, so `éPet` and `PetStatus` are one identifier each, not a use of `Pet`.

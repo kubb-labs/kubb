@@ -1,5 +1,4 @@
 import { stripVTControlCharacters } from 'node:util'
-import { REGISTRY_ID_PATTERN } from './registry-id.ts'
 import { defined, describeFetchFailure, getErrorMessage, isRecord, toError } from '@internals/utils'
 import { checkCompatibility, Diagnostics, type ExtensionManifest, isRegistryEntry, type RegistryArtifact, type RegistryEntry } from '@kubb/core'
 import { difference, isLessThan, isValid } from 'verkit'
@@ -11,6 +10,14 @@ const SUMMARY_MAX_LENGTH = 64
 
 /** How long one registry request may take, so a server that stops answering does not hang the command. */
 const FETCH_TIMEOUT_MS = 60_000
+
+const REGISTRY_SLUG = '[a-z0-9]+(?:-[a-z0-9]+)*'
+
+/**
+ * A Kubb registry id: `owner/slug`, or a bare `slug` for an official extension. A value that starts
+ * with `-` or holds a path segment never matches, so it cannot reach a URL or a CLI as a flag.
+ */
+const REGISTRY_ID_PATTERN = new RegExp(`^${REGISTRY_SLUG}(\\/${REGISTRY_SLUG})?$`)
 
 /**
  * Turns `owner/slug`, or a bare `slug` meaning `kubb-labs/<slug>`, into a registry id.

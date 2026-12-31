@@ -9,7 +9,7 @@ import { adapterOas } from '@kubb/adapter-oas'
 import { ast } from '@kubb/ast'
 import { type Config, createKubb, defineExtension, Diagnostics, type PostGenerateCommand, resolveMeta, type UserConfig } from '@kubb/core'
 import { afterAll, afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vitest'
-import * as mascot from '../../ui/mascot.ts'
+import * as banner from '../../ui/banner.ts'
 import { generate, run } from './run-generate.ts'
 import * as utils from './watcher.ts'
 
@@ -81,7 +81,7 @@ async function bootstrap({ fail = false, rich = false, logLevel = 'info', config
 
 describe('bootstrap configuration group', () => {
   it('prints the banner, then spins while the config loads and reports what it loaded', async () => {
-    using _banner = vi.spyOn(mascot, 'getBanner').mockReturnValue('banner')
+    using _banner = vi.spyOn(banner, 'getBanner').mockReturnValue('banner')
     const lines = await bootstrap({ rich: true })
 
     expect(lines[0]).toBe('banner')
@@ -164,7 +164,7 @@ describe('update notice', () => {
 
 describe('banner', () => {
   it('prints the banner before loading the config', async () => {
-    using _banner = vi.spyOn(mascot, 'getBanner').mockReturnValue('banner')
+    using _banner = vi.spyOn(banner, 'getBanner').mockReturnValue('banner')
     const lines = await bootstrap({ rich: true })
 
     expect(lines[0]).toBe('banner')
@@ -420,7 +420,7 @@ describe('generate', () => {
 
 describe('output passes', () => {
   const node = process.execPath
-  const petStore = fileURLToPath(new URL('../../../../adapter-oas/mocks/petStore.yaml', import.meta.url))
+  const petStore = fileURLToPath(new URL('../../../../adapter-oas/mocks/pet-store.yaml', import.meta.url))
   const roots: Array<string> = []
 
   afterEach(() => {

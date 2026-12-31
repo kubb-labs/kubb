@@ -19,7 +19,7 @@ type Document = {
   components?: { schemas?: Record<string, unknown> }
 }
 
-const mocks = path.resolve(import.meta.dirname, '../../../adapter-oas/mocks')
+const mocks = path.resolve(import.meta.dirname, '../../mocks')
 
 const petSchema = { openapi: '3.0.3', info: { title: 'Pets API', version: '1.0.0' }, paths: {} }
 
@@ -33,7 +33,7 @@ function bundleDocument(entry: string, options?: Omit<Parameters<typeof createBu
 
 describe('loadDocument', () => {
   it('bundles the external refs of inline data from root and lists the files it read', async () => {
-    const data = jsYaml.load(await readFile(path.join(mocks, 'withExternalFileRef.yaml'), 'utf8'))
+    const data = jsYaml.load(await readFile(path.join(mocks, 'external-file-ref.yaml'), 'utf8'))
     const sources: Array<string> = []
     const doc = await loadDocument({ type: 'data', data, root: mocks }, { sources })
 
@@ -161,7 +161,7 @@ describe('getBaseUri', () => {
 
 describe('createBundler', () => {
   it('hoists ./ file refs into named components.schemas entries', async () => {
-    const doc = await bundleDocument(path.join(mocks, 'phantom/main.yaml'))
+    const doc = await bundleDocument(path.resolve(import.meta.dirname, '../../../adapter-oas/mocks/phantom/main.yaml'))
 
     expect(doc.components?.schemas?.['User']).toMatchObject({ type: 'object' })
     expect(doc.components?.schemas?.['Employer']).toMatchObject({ type: 'object' })
@@ -198,7 +198,7 @@ describe('createBundler', () => {
   })
 
   it('hoists fragment refs into external files under the pointer name', async () => {
-    const doc = await bundleDocument(path.join(mocks, 'withFragmentRef.yaml'))
+    const doc = await bundleDocument(path.join(mocks, 'fragment-ref.yaml'))
 
     expect(doc.components?.schemas?.['Cat']).toStrictEqual({
       type: 'object',
@@ -212,7 +212,7 @@ describe('createBundler', () => {
   })
 
   it('hoists a ref into a property of an external schema into components.schemas', async () => {
-    const doc = await bundleDocument(path.join(mocks, 'withDeepExternalRef.yaml'))
+    const doc = await bundleDocument(path.join(mocks, 'deep-external-ref.yaml'))
 
     expect(doc.components?.schemas?.['Household']).toStrictEqual({
       type: 'object',
@@ -224,7 +224,7 @@ describe('createBundler', () => {
   it('resolves https refs found in a local document', async () => {
     using _fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(mockFetch)
 
-    const doc = await bundleDocument(path.join(mocks, 'withUrlRef.yaml'))
+    const doc = await bundleDocument(path.join(mocks, 'url-ref.yaml'))
 
     expect(doc.components?.schemas?.['Pet']).toStrictEqual({
       type: 'object',

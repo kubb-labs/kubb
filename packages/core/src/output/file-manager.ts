@@ -2,7 +2,7 @@ import { hash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { defined, inParallel, isPathInside, matchesStored, nextTurn, readIfExists, relativeStoragePath, toError, write } from '@internals/utils'
 import { ast, type FileNode } from '@kubb/ast'
-import * as typescript from '../typescript/index.ts'
+import { createFilePrinter, type ImportExtension } from '../typescript/file-printer.ts'
 import { Diagnostics } from '../diagnostics/diagnostics.ts'
 import type { Run } from '../run/create-run.ts'
 import { eventName } from '../run/events.ts'
@@ -21,7 +21,7 @@ export type ParseOptions = {
   /**
    * The extension written on relative specifiers, per file extension. See `output.extension`.
    */
-  extension?: typescript.ImportExtension | undefined
+  extension?: ImportExtension | undefined
 }
 
 export type WriteOptions = ParseOptions & {
@@ -70,7 +70,7 @@ async function parseCopy(file: FileNode, { extension }: ParseOptions): Promise<s
     })
   })
 
-  const printer = typescript.createFilePrinter({ extension })
+  const printer = createFilePrinter({ extension })
   if (printer.isPrintable(file)) {
     return printer.copy(file, content)
   }
@@ -182,7 +182,7 @@ export class FileManager {
   #sorted: Array<FileNode> | undefined
 
   /**
-   * Adds files to the build. A file merges into what its `path` already holds.
+   * Adds files to the generation. A file merges into what its `path` already holds.
    */
   add(...files: ReadonlyArray<FileNode>): void {
     for (const file of files) {
@@ -218,7 +218,7 @@ export class FileManager {
   }
 
   /**
-   * Releases all stored files. Called by the core at the end of a build.
+   * Releases all stored files. Called by the core at the end of a generation.
    */
   dispose(): void {
     this.#entries.clear()
@@ -241,7 +241,7 @@ export class FileManager {
       return parseCopy(file, options)
     }
 
-    const printer = typescript.createFilePrinter(options)
+    const printer = createFilePrinter(options)
     if (!printer.isPrintable(file)) {
       return joinSources(file)
     }
@@ -268,7 +268,7 @@ export class FileManager {
 
     run?.emit({ type: eventName.stepStart, data: { step: 'files', total: files.length } })
     let unchanged = 0
-    // Shared files this build generates differently from the config that wrote them first.
+    // Shared files this generation generates differently from the config that wrote them first.
     const mismatched: Array<string> = []
     const progress = run && config ? createProgress({ files, config, run }) : undefined
     const roots = config ? outputRoots(config) : []

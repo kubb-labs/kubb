@@ -55,11 +55,10 @@ kubb/
 │   ├── sandbox/             # Restores Kubb Studio's browser sandbox in a browser tab
 │   └── unplugin-kubb/       # Bundler integration (Vite, Nuxt, Astro, webpack)
 ├── internals/               # Private workspace packages, not published
-│   ├── changelog/           # Changelog format for Changesets
 │   └── utils/               # Helpers shared by the packages
 ├── docker/runner/           # Source and image for the self-hosted Docker runner
 ├── sandbox/                 # Builds the machine that packages/sandbox restores
-├── configs/                 # Shared build and test configuration
+├── configs/                 # Shared build and test configuration, and the Changesets changelog format
 ├── docs/                    # The kubb.dev docs (see docs/README.md)
 └── assets/                  # The Kubb logo
 ```

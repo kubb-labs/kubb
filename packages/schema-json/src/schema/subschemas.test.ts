@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isSchema, readMembers, toSubschema } from './subschemas.ts'
+import { flattenSchema, isSchema, readMembers, toSubschema } from './subschemas.ts'
 
 describe('isSchema', () => {
   it('accepts an object and refuses a boolean, an array and null', () => {
@@ -32,5 +32,27 @@ describe('readMembers', () => {
 
   it('gives an empty list for a missing keyword', () => {
     expect(readMembers({ type: 'string' }, 'oneOf')).toEqual([])
+  })
+})
+
+describe('flattenSchema', () => {
+  it('merges plain allOf fragments into the parent schema without overwriting existing keys', () => {
+    const schema = {
+      type: 'object' as const,
+      description: 'existing',
+      allOf: [{ description: 'from allOf' }, { example: 'Fido' }],
+    }
+    const result = flattenSchema(schema)
+
+    expect(result).not.toHaveProperty('allOf')
+    expect(result).toMatchObject({
+      type: 'object',
+      description: 'existing',
+      example: 'Fido',
+    })
+  })
+
+  it('keeps a null value of the parent schema over the value of a fragment', () => {
+    expect(flattenSchema({ default: null, allOf: [{ type: 'string', default: 'Fido' }] })).toStrictEqual({ type: 'string', default: null })
   })
 })

@@ -1,0 +1,56 @@
+import { keysOf, recordOf } from '@internals/utils'
+import type { RunnerPermission } from '../../protocol.ts'
+
+export const studioConnectionArgs = {
+  url: {
+    type: 'string',
+    description: 'Base URL of the Kubb Studio instance. Defaults to the one this project paired with, else https://kubb.studio',
+  },
+} as const
+
+export const studioOpenArg = {
+  open: {
+    type: 'boolean',
+    description: 'Open the approval page in a browser while pairing',
+    default: true,
+    negatable: true,
+  },
+} as const
+
+/** The description of each `--allow-*` flag, keyed by the runner permission it grants. */
+const studioPermissionFlags = {
+  allowRead: 'Read the source of files a generation produced. Asked for once per project when omitted',
+  allowReadInput: 'Read the parsed input spec (the Kubb AST). Asked for once per project when omitted',
+  allowWrite: 'Write generated files to disk. Asked for once per project when omitted',
+  allowConfigEdit: 'Let Studio change plugin options in kubb.config.ts. Asked for once per project when omitted',
+  allowAdd: 'Let Studio add extensions from the registry with kubb add, which also edits kubb.config.ts. Asked for once per project when omitted',
+  allowUpdate: 'Let Studio update installed extensions with kubb update. Asked for once per project when omitted',
+  allowRemove: 'Let Studio remove extensions with kubb remove, which edits kubb.config.ts and uninstalls packages. Asked for once per project when omitted',
+  allowInputEdit:
+    'Let Studio save the input spec it sends, from kubb studio push or the Studio editor, and point input in kubb.config.ts at it. Asked for once per project when omitted',
+  allowExec: 'Run the formatter, the linter, and output.postGenerate after a generation',
+} as const satisfies Record<RunnerPermission, string>
+
+export type BooleanFlag = { type: 'boolean'; description: string; default: false; toKebab: true }
+
+/**
+ * One `--allow-*` boolean flag per {@link RunnerPermission}, off by default.
+ */
+export const studioPermissionArgs = recordOf(keysOf(studioPermissionFlags), (key): BooleanFlag => ({
+  type: 'boolean',
+  description: studioPermissionFlags[key],
+  default: false,
+  toKebab: true,
+}))
+
+/** The flag for a runner permission or other camelCase key, such as `allowReadInput` → `--allow-read-input`. */
+export function toFlag(key: string): string {
+  return `--${key.replace(/[A-Z]/g, (char) => `-${char.toLowerCase()}`)}`
+}
+
+/**
+ * Maps the parsed `--allow-*` flags onto the runner permissions.
+ */
+export function toRunnerPermissions(values: Partial<Record<string, unknown>>): Record<RunnerPermission, boolean> {
+  return recordOf(keysOf(studioPermissionFlags), (permission) => values[permission] === true)
+}

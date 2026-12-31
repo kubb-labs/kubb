@@ -1,7 +1,7 @@
 import { isRecord } from '@internals/utils'
 import { isValid } from 'verkit'
 import * as z from 'zod/mini'
-import type { ExtensionKind } from '../plugin/extension.ts'
+import type { ExtensionKind } from '../extension/extension.ts'
 import type { ExtensionManifest, ExtensionManifestOption, JSONValue } from './manifest.ts'
 
 // Lists every field of `T`, so a field added to a manifest type without a rule fails the type check.
