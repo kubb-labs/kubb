@@ -4,6 +4,18 @@
   - changed-files:
       - all-globs-to-any-file: ['docs/**', '!docs/**/package.json']
 
+'@kubb/adapter-oas':
+  - changed-files:
+      - all-globs-to-any-file: ['packages/adapter-oas/**', '!packages/adapter-oas/package.json']
+
+'@kubb/ast':
+  - changed-files:
+      - all-globs-to-any-file: ['packages/ast/**', '!packages/ast/package.json']
+
+'@kubb/build':
+  - changed-files:
+      - all-globs-to-any-file: ['packages/build/**', '!packages/build/package.json']
+
 '@kubb/cli':
   - changed-files:
       - all-globs-to-any-file: ['packages/cli/**', '!packages/cli/package.json']
@@ -11,6 +23,26 @@
 '@kubb/core':
   - changed-files:
       - all-globs-to-any-file: ['packages/core/**', '!packages/core/package.json']
+
+'@kubb/kit':
+  - changed-files:
+      - all-globs-to-any-file: ['packages/kit/**', '!packages/kit/package.json']
+
+'@kubb/renderer-jsx':
+  - changed-files:
+      - all-globs-to-any-file: ['packages/renderer-jsx/**', '!packages/renderer-jsx/package.json']
+
+'@kubb/sandbox':
+  - changed-files:
+      - all-globs-to-any-file: ['packages/sandbox/**', '!packages/sandbox/package.json']
+
+'@kubb/schema-json':
+  - changed-files:
+      - all-globs-to-any-file: ['packages/schema-json/**', '!packages/schema-json/package.json']
+
+'@kubb/studio':
+  - changed-files:
+      - all-globs-to-any-file: ['packages/studio/**', '!packages/studio/package.json']
 
 'kubb':
   - changed-files:

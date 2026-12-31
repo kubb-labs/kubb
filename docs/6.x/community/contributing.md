@@ -41,7 +41,11 @@ navigation:
 | `packages/build/`         | Packages the output for `kubb studio build`                   |
 | `packages/sandbox/`       | Kubb Studio's browser sandbox                                 |
 | `packages/unplugin-kubb/` | [Build tool integrations](/docs/6.x/integrations/build-tools) |
+| `internals/`              | Private helpers the packages share, not published             |
 | `docker/runner/`          | The self-hosted Docker runner                                 |
+| `sandbox/`                | Builds the browser sandbox that `packages/sandbox/` restores  |
+| `configs/`                | Shared build and test configuration                           |
+| `docs/`                   | The kubb.dev docs                                             |
 
 ::
 

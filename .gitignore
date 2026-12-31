@@ -45,13 +45,9 @@ stats.html
 
 ## custom ones
 private
-/tests/**/gen/**
 test.json
 .turbo
 .next
-docs/.vitepress/cache/**
-docs/.vitepress/dist/**
-docs/.vitepress/graphs/**
 !__snapshots__
 kubb-files.json
 kubb.log
@@ -59,10 +55,7 @@ hello
 .log
 .mcp.json
 !**/__snapshots__/**/.mcp.json
-examples/**/.mcp
-*/mocks/hellowWorld.js
 #docs/api/**
-packages/ui/static/**
 .nx
 **/mocks/helloWorld.js
 **/src/gen/mocks/excluded.ts

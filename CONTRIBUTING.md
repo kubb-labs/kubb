@@ -41,21 +41,27 @@ Kubb spans a few repositories. Knowing where code lives saves time:
 
 ```
 kubb/
-├── packages/                # Published npm packages and core modules
+├── packages/                # Published npm packages
+│   ├── kubb/                # Main package, re-exports the public APIs
 │   ├── core/                # Plugin system and code generation orchestration
 │   ├── kit/                 # Authoring toolkit re-exported through kubb/kit (defineExtension, ast, factories)
 │   ├── ast/                 # Spec-agnostic AST layer (nodes, visitors, factories)
 │   ├── adapter-oas/         # OpenAPI/Swagger adapter (OAS to AST)
 │   ├── schema-json/         # JSON Schema converter (schemas to AST), experimental
 │   ├── renderer-jsx/        # JSX runtime and components for templates
-│   ├── unplugin-kubb/       # Bundler integration (Vite, Nuxt, Astro, webpack)
 │   ├── cli/                 # Command-line interface (kubb init, kubb generate)
-│   └── kubb/                # Main package, re-exports the public APIs
-├── internals/               # Non-published helpers (changelog, shared logic, utils)
+│   ├── studio/              # kubb studio and its connection to Kubb Studio
+│   ├── build/               # Packs the generated output for kubb studio build
+│   ├── sandbox/             # Restores Kubb Studio's browser sandbox in a browser tab
+│   └── unplugin-kubb/       # Bundler integration (Vite, Nuxt, Astro, webpack)
+├── internals/               # Private workspace packages, not published
+│   ├── changelog/           # Changelog format for Changesets
+│   └── utils/               # Helpers shared by the packages
 ├── docker/runner/           # Source and image for the self-hosted Docker runner
+├── sandbox/                 # Builds the machine that packages/sandbox restores
 ├── configs/                 # Shared build and test configuration
 ├── docs/                    # The kubb.dev docs (see docs/README.md)
-└── .agents/skills/          # Cross-provider agent skills
+└── assets/                  # The Kubb logo
 ```
 
 ## Tech stack
