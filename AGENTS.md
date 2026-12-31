@@ -14,23 +14,20 @@ Kubb is built from:
 
 ## Project structure and commands
 
-The full folder structure, repository setup, and commands live in
-[CONTRIBUTING.md](CONTRIBUTING.md).
+The folder structure, setup, tools, and commands live in [CONTRIBUTING.md](CONTRIBUTING.md).
 
-## Repository setup
+## Code rules
 
-| Aspect          | Choice                      |
-| --------------- | --------------------------- |
-| Monorepo        | pnpm workspaces + Turborepo |
-| Module system   | ESM-only (`type: "module"`) |
-| Node version    | 24                          |
-| Package manager | pnpm 11+                    |
-| Linter          | oxlint                      |
-| Formatter       | oxfmt                       |
-| Bundler         | tsdown                      |
-| Tests           | Vitest                      |
-| Versioning      | Changesets                  |
-| CI/CD           | GitHub Actions              |
+`pnpm lint` checks the code rules, and [oxlint.config.ts](oxlint.config.ts) is the only place that lists them: code style, types, package order, and what sits at the root of `src`. Some rules are still warnings, so add no new ones. A new package goes in `layers` there, and a new subpath in `rootFiles`.
+
+Lint checks these only in part, or not at all:
+
+- Components and their tests are PascalCase, such as `File.tsx`. Every other file and folder is kebab-case, such as `file-manager.ts`.
+- A file is named after what it holds, so no `types.ts`, `utils.ts`, `helpers.ts`, or `constants.ts`. A folder is a domain, so no `utils/`. Lint reports these names only when a file imports them.
+- A folder is singular for a domain, such as `resolver/`, and plural for a set, such as `macros/`.
+- Folders inside a package import in one direction. Lint checks that only in `packages/adapter-oas`.
+- Shared code has at least two users.
+- Tests sit next to the code they test.
 
 ## Vocabulary
 

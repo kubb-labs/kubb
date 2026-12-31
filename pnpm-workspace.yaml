@@ -12,9 +12,11 @@ allowBuilds:
 catalog:
   "@types/node": 26.6.12
   "@vitest/coverage-v8": ^5.1.2
+  eslint-plugin-check-file: ^3.3.2
   js-yaml: ^5.6.2
   oxfmt: ^0.85.0
   oxlint: ^1.100.0
+  oxlint-tsgolint: ^7.1.2000
   pretty-ms: ^10.0.0
   "tinyexec": ^1.6.0
   tsdown: ^0.23.13
@@ -34,6 +36,12 @@ minimumReleaseAgeExclude:
   - "unkernel"
 pmOnFail: warn
 resolutionMode: highest
+packageExtensions:
+  # oxlint runs this plugin. Without this, pnpm installs its peer dependency ESLint.
+  eslint-plugin-check-file:
+    peerDependenciesMeta:
+      eslint:
+        optional: true
 overrides:
   # @farmfe/core 2.0.1 (dev only, already latest) pins vite ^5, which carries the vite and esbuild advisories. Farm's tests pass on vite 6.
   "@farmfe/core>vite": ^6.4.6

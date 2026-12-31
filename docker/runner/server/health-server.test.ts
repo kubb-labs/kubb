@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { createHealthServer } from './healthServer.ts'
+import { createHealthServer } from './health-server.ts'
 
 let shutdown: AbortController
 
