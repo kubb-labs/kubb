@@ -1,12 +1,13 @@
-import { isReference, type ReferenceObject, type Refs, type SchemaObject } from '@kubb/schema-json'
+import { isReference, isSchema, readMembers, type ReferenceObject, type Refs, type SchemaObject } from '@kubb/schema-json'
 import { isJsonMimeType } from './mime-type.ts'
 
 /**
  * Replaces a `data` string that holds JSON with its `contentSchema`, so the event reads as parsed.
  */
 function withParsedData(schema: SchemaObject, refs: Refs): SchemaObject {
-  const data = schema.properties?.data as SchemaObject | ReferenceObject | undefined
-  const resolved = data && isReference(data) ? refs.resolve<SchemaObject>(data.$ref, { report: false }) : data
+  const data: unknown = schema.properties?.data
+  const inline = isSchema(data) && !isReference(data) ? data : undefined
+  const resolved = isReference(data) ? refs.resolve<SchemaObject>(data.$ref, { report: false }) : inline
   if (!resolved?.contentSchema || !resolved.contentMediaType || !isJsonMimeType(resolved.contentMediaType)) return schema
 
   const parsed = { ...schema, properties: { ...schema.properties, data: resolved.contentSchema } }
@@ -52,7 +53,7 @@ function toReferencedEvent(schema: ReferenceObject, refs: Refs): SchemaObject | 
  * Reads a `oneOf` or `anyOf` with one member per event. Shared `properties` merge into each member.
  */
 function toEventUnion({ schema, key, refs }: { schema: SchemaObject; key: 'oneOf' | 'anyOf'; refs: Refs }): SchemaObject {
-  const members = schema[key] as Array<SchemaObject | ReferenceObject>
+  const members = readMembers(schema, key)
   const { properties, required, ...rest } = schema
   // Shared properties cannot move into a `$ref` member, so they only merge when every member is inline.
   const merge = !!properties && !members.some(isReference)
@@ -88,8 +89,7 @@ function collectFields(schema: SchemaObject | ReferenceObject, refs: Refs, seen:
     const resolved = refs.resolve<SchemaObject | ReferenceObject>(schema.$ref, { report: false })
     return resolved ? collectFields(resolved, refs, seen) : []
   }
-  const members = (schema.allOf ?? []) as Array<SchemaObject | ReferenceObject>
-  return [...Object.keys(schema.properties ?? {}), ...members.flatMap((member) => collectFields(member, refs, seen))]
+  return [...Object.keys(schema.properties ?? {}), ...readMembers(schema, 'allOf').flatMap((member) => collectFields(member, refs, seen))]
 }
 
 /**
@@ -108,7 +108,7 @@ function declaresEventFields(schema: SchemaObject | ReferenceObject, refs: Refs,
   if (fields.includes('data')) return true
   if (fields.includes('event')) return fields.every((field) => SSE_FIELDS.has(field))
 
-  const members = [...(schema.oneOf ?? []), ...(schema.anyOf ?? [])] as Array<SchemaObject | ReferenceObject>
+  const members = [...readMembers(schema, 'oneOf'), ...readMembers(schema, 'anyOf')]
   return members.some((member) => declaresEventFields(member, refs, seen))
 }
 

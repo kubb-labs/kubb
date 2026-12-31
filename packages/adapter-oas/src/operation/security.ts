@@ -1,4 +1,4 @@
-import { pickStrings, unescapePointerToken } from '@internals/utils'
+import { isObject, pickStrings, unescapePointerToken } from '@internals/utils'
 import type { ast } from '@kubb/kit'
 import type { Refs } from '@kubb/schema-json'
 import type { Document, SecuritySchemeObject } from '../document/document.ts'
@@ -22,11 +22,15 @@ function getHttp({ scheme, bearerFormat }: SecuritySchemeObject): ast.AuthCreden
   return { type: 'http', scheme: scheme.toLowerCase(), ...(bearerFormat && { bearerFormat }) }
 }
 
+function pickScopes(scopes: Record<string, unknown>): Record<string, string> {
+  return Object.fromEntries(Object.entries(scopes).filter((entry): entry is [string, string] => typeof entry[1] === 'string'))
+}
+
 function getOauth2({ flows, oauth2MetadataUrl }: SecuritySchemeObject): ast.AuthCredential {
   const entries = Object.entries(flows ?? {}).map(([name, flow]) => {
     const urls = pickStrings(flow, ['authorizationUrl', 'deviceAuthorizationUrl', 'tokenUrl', 'refreshUrl'])
-    const scopes = flow?.scopes as Record<string, string> | undefined
-    return [name, { ...urls, ...(scopes && typeof scopes === 'object' && { scopes }) }] as const
+    const scopes: unknown = flow?.scopes
+    return [name, { ...urls, ...(isObject(scopes) && { scopes: pickScopes(scopes) }) }] as const
   })
 
   return { type: 'oauth2', flows: Object.fromEntries(entries), ...(oauth2MetadataUrl && { metadataUrl: oauth2MetadataUrl }) }

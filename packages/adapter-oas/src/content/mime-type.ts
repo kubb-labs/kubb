@@ -1,4 +1,4 @@
-import { metaDataKeys, type ReferenceObject, type SchemaObject } from '@kubb/schema-json'
+import { isSchema, metaDataKeys, type ReferenceObject, type SchemaObject } from '@kubb/schema-json'
 
 /**
  * Keywords that only annotate a schema. A schema with nothing else does not constrain the value.
@@ -17,7 +17,7 @@ export function getBinaryFallbackSchema(mediaType: string | undefined, schema: S
   if (!mediaType || isJsonMimeType(mediaType)) return undefined
   if (schema && Object.keys(schema).some((key) => !annotationKeywords.has(key) && !key.startsWith('x-'))) return undefined
 
-  return { ...(schema as SchemaObject | undefined), type: 'string', contentMediaType: 'application/octet-stream' }
+  return { ...(isSchema(schema) ? schema : undefined), type: 'string', contentMediaType: 'application/octet-stream' }
 }
 
 /**

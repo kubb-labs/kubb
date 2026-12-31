@@ -5,6 +5,7 @@ import type { SchemaObject } from '../schema/schema-object.ts'
 import { createNode } from '../schema/create-node.ts'
 import type { ConvertContext } from '../schema/convert-context.ts'
 import { createNullNode, getNumericConstraints } from './scalar.ts'
+import { isSchema } from '../schema/subschemas.ts'
 
 type EnumValue = string | number | boolean
 type NamedEnumValue = NonNullable<ast.EnumSchemaNode['namedEnumValues']>[number]
@@ -19,9 +20,8 @@ type NamedEnumValue = NonNullable<ast.EnumSchemaNode['namedEnumValues']>[number]
  */
 function normalizeArrayEnum(schema: SchemaObject): SchemaObject {
   const { enum: values = [], ...schemaWithoutEnum } = schema
-  const isItemsObject = typeof schema.items === 'object' && !Array.isArray(schema.items)
   const normalizedItems: SchemaObject = {
-    ...(isItemsObject ? (schema.items as SchemaObject) : {}),
+    ...(isSchema(schema.items) ? schema.items : {}),
     enum: values,
   }
   // `SchemaObject` is a discriminated union; the spread can't be verified against every member
@@ -58,9 +58,9 @@ function isWithinBounds({ value, schema }: { value: unknown; schema: SchemaObjec
  * apply together, so a value outside them is never valid. Bounds that exclude every value are a spec error, so
  * they are ignored rather than leaving an empty enum.
  */
-function createEnumMemberFilter(schema: SchemaObject): (value: unknown) => boolean {
+function createEnumMemberFilter(schema: SchemaObject): (value: EnumValue | null | undefined) => value is EnumValue {
   const boundsApply = defined(schema.enum).some((value) => value !== null && isWithinBounds({ value, schema }))
-  return (value) => value !== null && (!boundsApply || isWithinBounds({ value, schema }))
+  return (value): value is EnumValue => value !== null && value !== undefined && (!boundsApply || isWithinBounds({ value, schema }))
 }
 
 /**
@@ -68,7 +68,7 @@ function createEnumMemberFilter(schema: SchemaObject): (value: unknown) => boole
  */
 export function convertConst(context: ConvertContext): ast.SchemaNode {
   const { schema, name } = context
-  const constValue = schema.const
+  const constValue: EnumValue | null | undefined = schema.const
 
   if (constValue === null) {
     return createNullNode(schema, name)
@@ -77,7 +77,7 @@ export function convertConst(context: ConvertContext): ast.SchemaNode {
   return createNode(context, {
     type: 'enum',
     primitive: getPrimitiveType(typeof constValue),
-    enumValues: [constValue as EnumValue],
+    enumValues: [defined(constValue)],
   })
 }
 
@@ -97,7 +97,15 @@ function getEnumPrimitive(type: string | undefined, values: Array<EnumValue>): '
 /**
  * Reads the first of `keys` as a list that runs parallel to `enum`. The slots of removed values go too, so each entry stays with its value.
  */
-function readMemberList<T>({ schema, keys, isMember }: { schema: SchemaObject; keys: ReadonlyArray<string>; isMember: (value: unknown) => boolean }): Array<T> {
+function readMemberList<T>({
+  schema,
+  keys,
+  isMember,
+}: {
+  schema: SchemaObject
+  keys: ReadonlyArray<string>
+  isMember: (value: EnumValue | null | undefined) => boolean
+}): Array<T> {
   const key = keys.find((name) => name in schema)
   const list = key && isObject(schema) ? schema[key] : undefined
 
@@ -129,7 +137,7 @@ export function convertEnum({ schema, name, nullable, type, parse }: ConvertCont
 
   const nullInEnum = defined(schema.enum).includes(null)
   const isMember = createEnumMemberFilter(schema)
-  const values = defined(schema.enum).filter(isMember) as Array<EnumValue>
+  const values = defined(schema.enum).filter(isMember)
 
   // drf-spectacular `NullEnum` ({ enum: [null] }) is just `null`. An empty enum node would
   // render as `never` (plugin-ts) / invalid `z.enum([])` (plugin-zod). Mirror the `const: null`
@@ -163,7 +171,7 @@ export function convertEnum({ schema, name, nullable, type, parse }: ConvertCont
  */
 export function convertFormattedEnum(context: ConvertContext): ast.SchemaNode {
   const { schema, nullable } = context
-  const values = [...new Set(defined(schema.enum).filter(createEnumMemberFilter(schema)))] as Array<EnumValue>
+  const values = [...new Set(defined(schema.enum).filter(createEnumMemberFilter(schema)))]
 
   return createNode(
     { ...context, nullable: nullable || defined(schema.enum).includes(null) || undefined },

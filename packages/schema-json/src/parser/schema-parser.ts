@@ -10,6 +10,7 @@ import { isNullable, trackSchemaCopy } from '../schema/schema-checks.ts'
 import type { Refs } from '../schema/refs.ts'
 import type { DiscriminatorMode, SchemaObject } from '../schema/schema-object.ts'
 import type { ParserOptions } from '../schema/parser-options.ts'
+import { readMembers } from '../schema/subschemas.ts'
 
 /**
  * What the converter needs to know about the spec it reads schemas from.
@@ -88,7 +89,7 @@ export class SchemaParser {
       // `flattenSchema` keeps the first value of each keyword, so the conditionals of the schema and of every member are read on their own.
       const { if: _if, then: _then, else: _else, dependentRequired: _required, dependentSchemas: _schemas, ...shape } = flattenedSchema
       trackSchemaCopy({ copy: shape, source: schema })
-      return addConditionals({ node: this.parse({ schema: shape, name }), sources: [schema, ...(schema.allOf as Array<SchemaObject>)], parse: this.parse })
+      return addConditionals({ node: this.parse({ schema: shape, name }), sources: [schema, ...readMembers(schema, 'allOf')], parse: this.parse })
     }
     if (hasUnevaluatedSiblings(schema)) {
       const { unevaluatedProperties: _properties, unevaluatedItems: _items, ...open } = schema
@@ -124,7 +125,7 @@ export class SchemaParser {
     const node = rule ? rule.convert(context) : createNode(context, { type: options.emptySchemaType as ast.ScalarSchemaType })
 
     // `allOf` members that hold only annotations and `if`/`then`/`else` are not parsed as members, so read their conditionals here.
-    const annotationMembers = Array.isArray(schema.allOf) ? (schema.allOf as Array<SchemaObject>).filter(isAnnotationMember) : []
+    const annotationMembers = readMembers(schema, 'allOf').filter(isAnnotationMember)
     return addConditionals({ node, sources: [schema, ...annotationMembers], parse: this.parse })
   }
 }

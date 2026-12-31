@@ -8,6 +8,7 @@ import { createNode } from '../schema/create-node.ts'
 import type { ConvertContext } from '../schema/convert-context.ts'
 import { convertAnnotatedEnum } from './annotated-enum.ts'
 import { resolveUnionMembers } from './sibling-properties.ts'
+import { toSubschema } from '../schema/subschemas.ts'
 
 const scalarTypes = new Set(['string', 'number', 'integer', 'boolean'])
 
@@ -94,7 +95,7 @@ export function convertUnion(context: ConvertContext): ast.SchemaNode {
         name,
         refs,
       })
-    : unionMembers.map((member) => parse({ schema: member as SchemaObject, name }))
+    : unionMembers.map((member) => parse({ schema: toSubschema(member), name }))
 
   const unionNode = createNode(context, {
     type: ast.schema.types.union,
@@ -116,7 +117,7 @@ export function convertUnion(context: ConvertContext): ast.SchemaNode {
  * with nullability already folded in.
  */
 export function convertMultiType({ schema, name, nullable, defaultValue, parse }: ConvertContext): ast.SchemaNode {
-  const types = schema.type as Array<string>
+  const types = Array.isArray(schema.type) ? schema.type : []
   const nonNullTypes = types.filter((t) => t !== 'null')
 
   return createNode(
@@ -126,7 +127,7 @@ export function convertMultiType({ schema, name, nullable, defaultValue, parse }
       members: nonNullTypes.map((t) => {
         // The union node keeps the `x-*` keys, so members do not repeat them.
         const raw = { ...Object.fromEntries(Object.entries(schema).filter(([key]) => !key.startsWith('x-'))), type: t }
-        const memberSchema = raw as SchemaObject
+        const memberSchema: SchemaObject = raw
         return parse({ schema: memberSchema, name })
       }),
     },

@@ -1,6 +1,7 @@
 import { isReference } from '../schema/schema-checks.ts'
 import type { Refs } from '../schema/refs.ts'
 import type { ReferenceObject, SchemaObject } from '../schema/schema-object.ts'
+import { isSchema, readMembers } from '../schema/subschemas.ts'
 
 export type DiscriminatorValue = string | number | boolean
 
@@ -25,7 +26,9 @@ export function typedKeys({ keys, propertyType }: { keys: Array<string>; propert
  * Follows one `$ref`, and returns any other value as is. It does not report a missing target, which is no error in a lookup.
  */
 export function lookUp(value: unknown, refs: Refs): SchemaObject | null | undefined {
-  return isReference(value) ? refs.resolve<SchemaObject>(value.$ref, { report: false }) : (value as SchemaObject | undefined)
+  if (isReference(value)) return refs.resolve<SchemaObject>(value.$ref, { report: false })
+
+  return isSchema(value) ? value : undefined
 }
 
 /**
@@ -51,7 +54,7 @@ export function propertyTypeOf({
   const resolved = lookUp(schema, refs)
   const type =
     lookUp(resolved?.properties?.[propertyName], refs)?.type ??
-    resolved?.allOf?.map((member) => propertyTypeOf({ schema: member as SchemaObject | ReferenceObject, propertyName, refs, seen })).find(Boolean)
+    (resolved ? readMembers(resolved, 'allOf') : []).map((member) => propertyTypeOf({ schema: member, propertyName, refs, seen })).find(Boolean)
   const nonNull = Array.isArray(type) ? type.filter((t) => t !== 'null') : []
 
   return nonNull.length === 1 ? nonNull[0] : type
@@ -65,7 +68,7 @@ function pins(schema: SchemaObject): boolean {
 function pinsLiterals(property: SchemaObject | null | undefined): boolean {
   if (!property) return false
   if (pins(property)) return true
-  const members = ((property.anyOf ?? property.oneOf ?? []) as Array<SchemaObject>).filter((member) => member.type !== 'null')
+  const members = readMembers(property, property.anyOf ? 'anyOf' : 'oneOf').filter((member) => isReference(member) || member.type !== 'null')
 
   return members.length > 0 && members.every(pins)
 }
