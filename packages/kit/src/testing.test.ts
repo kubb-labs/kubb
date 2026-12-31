@@ -5,6 +5,7 @@ import { createResolver } from '@kubb/core'
 import { describe, expect, it } from 'vitest'
 import { defineExtension } from './extension/define-extension.ts'
 import { defineTemplate } from './extension/define-template.ts'
+import { code } from './printer/code.ts'
 import { renderTemplate } from './testing.ts'
 
 const pet = ast.factory.createSchema({ type: 'string', name: 'Pet' })
@@ -89,7 +90,7 @@ describe('renderTemplate', () => {
       render: (node, ctx) =>
         ast.factory.createFile({
           ...ctx.file(node, { name: 'reader' }),
-          sources: [source(`// ${ctx.from('plugin-types').resolver.name(node.name!)}`)],
+          sources: [source(code`// ${ctx.from('plugin-types').resolver.name(node.name!)}`.text)],
         }),
     })
 
