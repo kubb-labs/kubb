@@ -17,12 +17,12 @@ type NamedEnumValue = NonNullable<ast.EnumSchemaNode['namedEnumValues']>[number]
  * @note A defensive measure for non-compliant specs.
  */
 function normalizeArrayEnum(schema: SchemaObject): SchemaObject {
+  const { enum: values = [], ...schemaWithoutEnum } = schema
   const isItemsObject = typeof schema.items === 'object' && !Array.isArray(schema.items)
   const normalizedItems: SchemaObject = {
     ...(isItemsObject ? (schema.items as SchemaObject) : {}),
-    enum: schema.enum,
+    enum: values,
   }
-  const { enum: _enum, ...schemaWithoutEnum } = schema
   // `SchemaObject` is a discriminated union; the spread can't be verified against every member
   // structurally, so the merge result is asserted rather than annotated.
   const merged = { ...schemaWithoutEnum, items: normalizedItems }

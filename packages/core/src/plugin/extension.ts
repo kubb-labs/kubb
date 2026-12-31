@@ -43,10 +43,12 @@ export type ExtensionMeta<TName extends string = string> = {
   /**
    * Semver ranges the extension supports. A mismatch fails the run with `KUBB_INCOMPATIBLE_EXTENSION`.
    */
-  compatibility?: {
-    kubb?: string | undefined
-    node?: string | undefined
-  }
+  compatibility?:
+    | {
+        kubb?: string | undefined
+        node?: string | undefined
+      }
+    | undefined
   docs?: string | undefined
   /** Issue tracker URL. Kubb prints it when the extension crashes, so users report the bug to its maintainers. */
   issues?: string | undefined

@@ -45,11 +45,11 @@ export type ResponseNode = BaseNode & {
    * HTTP status code or `'default'` for a fallback response.
    */
   statusCode: StatusCode
-  summary?: string
+  summary?: string | undefined
   /**
    * Optional response description.
    */
-  description?: string
+  description?: string | undefined
   /**
    * All available content type entries for this response.
    *
@@ -70,30 +70,30 @@ export type ResponseNode = BaseNode & {
   /**
    * Response headers, as `in: 'header'` parameters. `Content-Type` is left out.
    */
-  headers?: Array<ParameterNode>
-  links?: Record<string, ResponseLink>
+  headers?: Array<ParameterNode> | undefined
+  links?: Record<string, ResponseLink> | undefined
   /** Vendor extensions (`x-*` keys) from the source response, copied as-is. */
-  extensions?: Record<string, unknown>
+  extensions?: Record<string, unknown> | undefined
 }
 
 /**
  * A link to another operation. `parameters` and `requestBody` hold runtime expressions such as `$response.body#/id`.
  */
 export type ResponseLink = {
-  operationId?: string
-  operationRef?: string
-  parameters?: Record<string, unknown>
+  operationId?: string | undefined
+  operationRef?: string | undefined
+  parameters?: Record<string, unknown> | undefined
   requestBody?: unknown
-  description?: string
-  server?: InputServer
+  description?: string | undefined
+  server?: InputServer | undefined
 }
 
 export type ResponseInput = Pick<ResponseNode, 'statusCode'> &
   Partial<Omit<ResponseNode, 'kind' | 'statusCode' | 'content'>> & {
-    content?: Array<ContentNode>
-    schema?: SchemaNode
-    mediaType?: string | null
-    keysToOmit?: Array<string> | null
+    content?: Array<ContentNode> | undefined
+    schema?: SchemaNode | undefined
+    mediaType?: string | null | undefined
+    keysToOmit?: Array<string> | null | undefined
   }
 
 /**

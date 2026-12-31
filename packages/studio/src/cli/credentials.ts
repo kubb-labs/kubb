@@ -48,22 +48,22 @@ export type Credentials = {
   /**
    * When `token` was issued, as an ISO date.
    */
-  issuedAt?: string
+  issuedAt?: string | undefined
   /** When `token` expires, as an ISO date. Absent for a token with no expiry, which is refreshed daily. */
-  expiresAt?: string
+  expiresAt?: string | undefined
   /** `code` when a one-time pairing code from an MCP client paired this machine, absent for a browser approval. */
   pairedWith?: 'code'
   /**
    * The runner key as a PKCS #8 PEM string, absent for a runner paired without one. Kept in the
    * system keychain where there is one, and in the credential file otherwise.
    */
-  privateKey?: string
+  privateKey?: string | undefined
   runnerId: string
   runnerSlug: string
   /**
    * The organization that approved the pairing, absent when Studio sends none.
    */
-  organizationSlug?: string
+  organizationSlug?: string | undefined
   /**
    * The {@link getProjectRoot} folder this credential belongs to, so `kubb studio list` can name it.
    * Absent in a credential saved before Kubb wrote it.

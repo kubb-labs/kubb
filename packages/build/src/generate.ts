@@ -7,9 +7,9 @@ import { BUILD_FAILED, type BuildFiles } from './pack.ts'
 export type GenerateOptions = {
   /** Every entry of the project's Kubb config, generated like `kubb generate`: formatter, linter, and `output.postGenerate` included. */
   configs: Array<Config>
-  run?: Run
-  signal?: AbortSignal
-  git?: GitInputOptions
+  run?: Run | undefined
+  signal?: AbortSignal | undefined
+  git?: GitInputOptions | undefined
 }
 
 export type GeneratedBuild = {

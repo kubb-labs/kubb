@@ -18,7 +18,7 @@ export namespace JSX {
   }
 
   interface IntrinsicAttributes {
-    key?: Key | null
+    key?: Key | null | undefined
   }
 
   interface IntrinsicElements {
@@ -26,8 +26,8 @@ export namespace JSX {
       children?: string | undefined
     }
     ['kubb-file']: Omit<ast.UserFileNode, 'sources' | 'imports' | 'exports' | 'meta' | 'pointer'> & {
-      meta?: ast.FileNode['meta'] | null
-      id?: string | null
+      meta?: ast.FileNode['meta'] | null | undefined
+      id?: string | null | undefined
       children?: KubbReactNode
     }
     ['kubb-origin']: Pick<ast.SourceNode, 'pointer'> & {

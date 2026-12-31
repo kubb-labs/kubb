@@ -9,18 +9,18 @@ export type BuildOptions = Omit<BuildUploadMetadata, 'hashes' | 'peerDependencie
    * Base URL of the Studio instance.
    * @default 'https://kubb.studio'
    */
-  studioUrl?: string
+  studioUrl?: string | undefined
   /** Organization CI key, sent as `x-api-key`. The project it builds names the package. */
   apiKey: string
   /** Every entry of the project's Kubb config, generated like `kubb generate`. One package holds the output of them all. */
   configs: Array<Config>
   /** Receives the events of the generation, from `createRun` of `@kubb/core`. */
-  run?: Run
-  signal?: AbortSignal
+  run?: Run | undefined
+  signal?: AbortSignal | undefined
   /**
    * How Kubb fetches a git `input`.
    */
-  git?: GitInputOptions
+  git?: GitInputOptions | undefined
 }
 
 // Studio writes the project's package name and the version it works out into the tarball.

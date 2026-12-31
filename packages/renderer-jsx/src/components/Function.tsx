@@ -2,7 +2,7 @@ import type { ast } from '@kubb/ast'
 import type { Key, KubbReactElement, KubbReactNode } from '../kubb-react-element.ts'
 
 export type FunctionProps = Omit<ast.FunctionNode, 'kind' | 'nodes'> & {
-  key?: Key
+  key?: Key | undefined
   /**
    * Child nodes rendered as the body of the function.
    */
@@ -27,7 +27,7 @@ export function Function({ children, ...props }: FunctionProps): KubbReactElemen
 }
 
 type ArrowFunctionProps = Omit<ast.ArrowFunctionNode, 'kind' | 'nodes'> & {
-  key?: Key
+  key?: Key | undefined
   /**
    * Child nodes rendered as the body of the function.
    */

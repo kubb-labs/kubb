@@ -5,7 +5,6 @@
 '@kubb/cli': patch
 '@kubb/core': patch
 '@kubb/kit': patch
-'@kubb/plugin-barrel': patch
 '@kubb/renderer-jsx': patch
 '@kubb/schema-json': patch
 '@kubb/studio': patch

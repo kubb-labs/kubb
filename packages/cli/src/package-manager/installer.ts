@@ -10,7 +10,7 @@ const LOG_LINES = 6
 export type InstallerOptions = {
   packageManager: PackageManager
   /** A dry run installs nothing and reports what it would have done. */
-  dryRun?: DryRunExtension
+  dryRun?: DryRunExtension | undefined
   /**
    * Prints one `Installed` line instead of the install log, for `--yes` runs.
    * @default false
@@ -56,7 +56,7 @@ function createTask(title: string): Task {
  */
 export class Installer {
   readonly packageManager: PackageManager
-  readonly #dryRun?: DryRunExtension
+  readonly #dryRun: DryRunExtension | undefined
   readonly #plain: boolean
 
   constructor({ packageManager, dryRun, plain = false }: InstallerOptions) {

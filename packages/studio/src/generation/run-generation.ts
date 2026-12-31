@@ -119,7 +119,7 @@ type RunOptions = {
 }
 
 // A managed runner refuses a file path, which would read the container's disk.
-function refusedStudioInput({ mode, studioInput }: { mode: GenerationMode; studioInput?: string }): RunnerMessage | undefined {
+function refusedStudioInput({ mode, studioInput }: { mode: GenerationMode; studioInput?: string | undefined }): RunnerMessage | undefined {
   if (mode.managed && studioInput !== undefined && (!MANAGED_INPUT_KINDS.has(getInputKind(studioInput)) || isFileInput(studioInput))) {
     return RunnerMessage.MANAGED_INPUT_KIND
   }
@@ -233,7 +233,7 @@ function toBuildConfig({
   run: RunOptions
   config: Config
   output: Config['output']
-  studioInput?: string
+  studioInput?: string | undefined
   merged: Merged
 }): Config {
   const { input, mode, root } = run

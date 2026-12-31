@@ -31,16 +31,16 @@ type OperationNodeBase = BaseNode & {
   /**
    * Short one-line operation summary.
    */
-  summary?: string
+  summary?: string | undefined
   /**
    * Full operation description.
    */
-  description?: string
+  description?: string | undefined
   /**
    * Marks the operation as deprecated.
    */
-  deprecated?: boolean
-  externalDocs?: ExternalDocs
+  deprecated?: boolean | undefined
+  externalDocs?: ExternalDocs | undefined
   /**
    * Query, path, header, and cookie parameters for the operation.
    */
@@ -56,13 +56,13 @@ type OperationNodeBase = BaseNode & {
   /**
    * Vendor extensions (`x-*` keys) from the source operation, copied as-is. Absent when the source has none.
    */
-  extensions?: Record<string, unknown>
+  extensions?: Record<string, unknown> | undefined
   /** The operation's own `servers`, else its path item's, such as an upload host. Absent when neither declares any. */
-  servers?: Array<InputServer>
+  servers?: Array<InputServer> | undefined
   /**
    * Ways to authenticate, from the operation or else the document. Any one entry is enough. `[]` means no auth.
    */
-  auth?: Array<AuthRequirement>
+  auth?: Array<AuthRequirement> | undefined
 }
 
 /**
@@ -86,7 +86,7 @@ export type HttpOperationNode = OperationNodeBase & {
   /**
    * Transport the operation belongs to.
    */
-  protocol?: 'http'
+  protocol?: 'http' | undefined
   /**
    * HTTP method like `'GET'`.
    */

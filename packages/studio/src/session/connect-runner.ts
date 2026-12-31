@@ -81,8 +81,8 @@ export type ConnectRunnerOptions = {
   /**
    * The runner key from `generateRunnerKey`, which signs the connect challenge.
    */
-  privateKey?: string
-  studioUrl?: string
+  privateKey?: string | undefined
+  studioUrl?: string | undefined
   /**
    * The config path shown in Studio, relative to `root` unless absolute.
    */
@@ -100,50 +100,52 @@ export type ConnectRunnerOptions = {
    * The project root generation runs against.
    * @default process.cwd()
    */
-  root?: string
+  root?: string | undefined
   /**
    * What Studio may do in this project. Every permission is off unless granted.
    */
-  permissions?: Partial<RunnerPermissions>
+  permissions?: Partial<RunnerPermissions> | undefined
   /**
    * The kind of runner the host runs. Studio's `managed` flag also lets Studio send the spec to generate from, as
    * content, a URL or a git file, which this runner then fetches or checks out.
    * @default 'user'
    */
-  runnerType?: RunnerType
+  runnerType?: RunnerType | undefined
   /** Loads `@kubb/build` for {@link RunnerApi.build}. Without it the runner refuses builds. */
-  loadBuild?: () => Promise<BuildModule>
+  loadBuild?: (() => Promise<BuildModule>) | undefined
   /** The CLI entry `installExtension` runs `kubb add` with. Found through the project's `kubb` or `@kubb/cli` dependency when omitted. */
-  kubbBin?: string
+  kubbBin?: string | undefined
   /**
    * Called with the run of every generation and build before it starts, to add listeners with `run.on`. `events` on the
    * returned connection reports what happens.
    */
-  onRun?: (run: Run) => void
-  signal?: AbortSignal
+  onRun?: ((run: Run) => void) | undefined
+  signal?: AbortSignal | undefined
   /**
    * Longest wait between reconnect attempts, in milliseconds.
    * @default 30000
    */
-  maxRetryDelay?: number
+  maxRetryDelay?: number | undefined
   /**
    * Milliseconds between keep-alive pings, clamped to 1000 to 60000.
    * @default 30000
    */
-  heartbeatInterval?: number
+  heartbeatInterval?: number | undefined
 }
 
-type ResolvedConnectRunnerOptions = Required<Omit<ConnectRunnerOptions, 'signal' | 'kubbBin' | 'privateKey' | 'loadBuild' | 'onRun'>> & {
-  signal?: AbortSignal
-  onRun?: (run: Run) => void
-  kubbBin?: string
-  loadBuild?: () => Promise<BuildModule>
-  privateKey?: string
+type ResolvedConnectRunnerOptions = ConnectRunnerOptions & {
+  studioUrl: string
+  root: string
+  runnerType: RunnerType
   permissions: RunnerPermissions
+  maxRetryDelay: number
+  heartbeatInterval: number
   configFile: string
 }
 
-type HostOptions = Omit<ResolvedConnectRunnerOptions, 'token' | 'studioUrl' | 'maxRetryDelay' | 'heartbeatInterval' | 'signal'> & { studioUrl?: string }
+type HostOptions = Omit<ResolvedConnectRunnerOptions, 'token' | 'studioUrl' | 'maxRetryDelay' | 'heartbeatInterval' | 'signal'> & {
+  studioUrl?: string | undefined
+}
 
 export type ServeRunnerOptions = Pick<
   ConnectRunnerOptions,
@@ -206,7 +208,7 @@ class Runner extends RpcTarget implements RunnerApi {
     return this.#store
   }
 
-  #warn({ message, permission }: { message: string; permission?: RunnerPermission }): void {
+  #warn({ message, permission }: { message: string; permission?: RunnerPermission | undefined }): void {
     this.#events.emit(eventName.studioMessage, { level: 'warn', message, permission })
   }
 
@@ -217,7 +219,7 @@ class Runner extends RpcTarget implements RunnerApi {
     code = Diagnostics.code.studioCommandRefused,
   }: {
     message: string
-    permission?: RunnerPermission
+    permission?: RunnerPermission | undefined
     code?: ProblemCode
   }): Promise<never> {
     this.#warn({ message, permission })

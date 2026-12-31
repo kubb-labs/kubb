@@ -22,9 +22,9 @@ export type DateOnlyTypeValue = false | 'string' | 'date'
  * default as the scalar form of `dateType`.
  */
 export type DateTypeOptions = {
-  dateTime?: DateTimeTypeValue
-  date?: DateOnlyTypeValue
-  time?: DateOnlyTypeValue
+  dateTime?: DateTimeTypeValue | undefined
+  date?: DateOnlyTypeValue | undefined
+  time?: DateOnlyTypeValue | undefined
 }
 
 /**
@@ -51,7 +51,7 @@ export type ParserOptions = {
    *
    * @default 'bigint'
    */
-  integerType?: 'number' | 'bigint'
+  integerType?: 'number' | 'bigint' | undefined
   /**
    * AST type used when a schema's type cannot be inferred from the spec
    * (`additionalProperties: true`, missing `type`, ...).

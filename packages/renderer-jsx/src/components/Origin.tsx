@@ -4,7 +4,7 @@ export type OriginProps = {
   /**
    * The input location, in the form the adapter reads, such as `#/components/schemas/Pet`.
    */
-  pointer?: string
+  pointer?: string | undefined
   children?: KubbReactNode
 }
 

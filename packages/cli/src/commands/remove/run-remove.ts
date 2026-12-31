@@ -20,10 +20,10 @@ export type RemoveOptions = {
    * Registry ids, each `owner/slug` or a bare `slug` for an official extension. Picked from the installed ones when empty.
    */
   ids: Array<string>
-  configPath?: string
+  configPath?: string | undefined
   yes: boolean
   uninstall: boolean
-  dryRun?: boolean
+  dryRun?: boolean | undefined
 }
 
 type RemoveContext = {

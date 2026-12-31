@@ -7,9 +7,9 @@ import type { SchemaNode } from './schema.ts'
  * A variable declared by a server URL template.
  */
 export type InputServerVariable = {
-  default?: string
-  enum?: Array<string>
-  description?: string
+  default?: string | undefined
+  enum?: Array<string> | undefined
+  description?: string | undefined
 }
 
 /**
@@ -17,46 +17,46 @@ export type InputServerVariable = {
  */
 export type InputServer = {
   url: string
-  name?: string
-  description?: string
+  name?: string | undefined
+  description?: string | undefined
   /**
    * Variables of the source URL template, with `default` and `enum` values as strings. `url` already
    * has their defaults filled in, so this tells a templated server apart from a literal one.
    * Absent when the server declares none.
    */
-  variables?: Record<string, InputServerVariable>
+  variables?: Record<string, InputServerVariable> | undefined
 }
 
-export type ExternalDocs = { url: string; description?: string }
+export type ExternalDocs = { url: string; description?: string | undefined }
 
 export type InputTag = {
   name: string
-  summary?: string
-  description?: string
+  summary?: string | undefined
+  description?: string | undefined
   /**
    * Name of the tag this tag nests under. `group: { type: 'tag' }` places its files in the parent's folder.
    */
-  parent?: string
-  kind?: string
-  externalDocs?: ExternalDocs
+  parent?: string | undefined
+  kind?: string | undefined
+  externalDocs?: ExternalDocs | undefined
 }
 
 export type OAuthFlow = {
-  authorizationUrl?: string
-  deviceAuthorizationUrl?: string
-  tokenUrl?: string
-  refreshUrl?: string
-  scopes?: Record<string, string>
+  authorizationUrl?: string | undefined
+  deviceAuthorizationUrl?: string | undefined
+  tokenUrl?: string | undefined
+  refreshUrl?: string | undefined
+  scopes?: Record<string, string> | undefined
 }
 
 /**
  * How a client sends a credential, in the same shape as the `Auth` object the generated clients pass to `auth`.
  */
 export type AuthCredential =
-  | { type: 'http'; scheme: 'bearer' | 'basic' | (string & {}); bearerFormat?: string }
+  | { type: 'http'; scheme: 'bearer' | 'basic' | (string & {}); bearerFormat?: string | undefined }
   | { type: 'apiKey'; in: 'header' | 'query' | 'cookie'; name: string }
-  | { type: 'oauth2'; flows: Record<string, OAuthFlow>; metadataUrl?: string }
-  | { type: 'openIdConnect'; url?: string }
+  | { type: 'oauth2'; flows: Record<string, OAuthFlow>; metadataUrl?: string | undefined }
+  | { type: 'openIdConnect'; url?: string | undefined }
   | { type: 'mutualTLS' }
 
 /**
@@ -64,8 +64,8 @@ export type AuthCredential =
  */
 export type AuthScheme = {
   name: string
-  description?: string
-  deprecated?: boolean
+  description?: string | undefined
+  deprecated?: boolean | undefined
   credential: AuthCredential
 }
 
@@ -73,7 +73,7 @@ export type AuthScheme = {
  * One way to meet an operation's auth. Every scheme in it applies together. `scopes` are the OAuth2 or OpenID
  * Connect scopes the call needs. An empty list means the call may be sent without credentials.
  */
-export type AuthRequirement = Array<{ scheme: string; scopes?: Array<string> }>
+export type AuthRequirement = Array<{ scheme: string; scopes?: Array<string> | undefined }>
 
 /**
  * Metadata for an API document, populated by the adapter and available to every generator.
@@ -97,11 +97,11 @@ export type InputMeta = {
    * API version string from `info.version` in the source document.
    */
   version?: string | undefined
-  summary?: string
-  termsOfService?: string
-  contact?: { name?: string; url?: string; email?: string }
-  license?: { name: string; identifier?: string; url?: string }
-  externalDocs?: ExternalDocs
+  summary?: string | undefined
+  termsOfService?: string | undefined
+  contact?: { name?: string | undefined; url?: string | undefined; email?: string | undefined } | undefined
+  license?: { name: string; identifier?: string | undefined; url?: string | undefined } | undefined
+  externalDocs?: ExternalDocs | undefined
   /**
    * Resolved base URL from the first matching server entry in the source document.
    */
@@ -111,14 +111,14 @@ export type InputMeta = {
    * operation's or a path's own `servers`. It counts the source document's entries, including any without a URL.
    * Absent when the adapter was given no index.
    */
-  serverIndex?: number
-  servers?: Array<InputServer>
-  tags?: Array<InputTag>
-  auth?: Array<AuthScheme>
+  serverIndex?: number | undefined
+  servers?: Array<InputServer> | undefined
+  tags?: Array<InputTag> | undefined
+  auth?: Array<AuthScheme> | undefined
   /**
    * Vendor extensions (`x-*` keys) from the document root, copied as-is. Absent when the root has none.
    */
-  extensions?: Record<string, unknown>
+  extensions?: Record<string, unknown> | undefined
 }
 
 /**

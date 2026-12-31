@@ -44,7 +44,7 @@ export type StudioOptions = {
    * Current `@kubb/studio` version, reported to Studio and used for the telemetry payload.
    */
   version: string
-  configPath?: string
+  configPath?: string | undefined
   /**
    * Base URL of the Studio instance, for a self-hosted deployment. Resolved before it reaches here,
    * since stored credentials are bound to it.
@@ -59,36 +59,36 @@ export type StudioOptions = {
    * Whether to open the approval page in a browser during pairing.
    */
   autoOpen: boolean
-  logLevel?: CLIOptions['logLevel']
+  logLevel?: CLIOptions['logLevel'] | undefined
 }
 
 export type BuildOptions = Pick<StudioOptions, 'configPath' | 'studioUrl' | 'logLevel'> & {
   /**
    * Stable identity for the CI runner. Falls back to CI auto-detection.
    */
-  id?: string
+  id?: string | undefined
   /** Identity of another CI runner to also compare with. Falls back to CI auto-detection. */
-  baseId?: string
+  baseId?: string | undefined
   /** An exact version for the build. Studio refuses a version that is not valid semver, already exists, or is not higher than the last release. */
-  packageVersion?: string
+  packageVersion?: string | undefined
   /** How to raise the project's last release when no `packageVersion` is given. A date project refuses it. */
-  bump?: 'patch' | 'minor' | 'major'
+  bump?: 'patch' | 'minor' | 'major' | undefined
   /**
    * Print the result as one JSON object instead of a summary.
    */
-  json?: boolean
+  json?: boolean | undefined
 }
 
 /** The flags a `kubb studio` subcommand parsed; each one is optional since a subcommand declares only the flags it uses. */
 export type StudioValues = {
-  config?: string
-  url?: string
+  config?: string | undefined
+  url?: string | undefined
   open?: boolean
   /** `kubb studio start --attach`: stay in this terminal instead of starting the background worker. */
   attach?: boolean
   /** `kubb studio run --detach`: start the background worker instead of staying in this terminal. */
   detach?: boolean
-  logLevel?: CLIOptions['logLevel']
+  logLevel?: CLIOptions['logLevel'] | undefined
 } & Partial<Record<keyof typeof studioPermissionArgs, boolean>>
 
 export type LoginOptions = {
@@ -97,7 +97,7 @@ export type LoginOptions = {
    * {@link PairingCanceledError}. Wired to `kubb studio`'s shutdown signal, so Ctrl+C during
    * pairing cancels it instead of leaving the poll running.
    */
-  signal?: AbortSignal
+  signal?: AbortSignal | undefined
   /**
    * Credentials from before this login. When the fresh pairing resolves to the same runner on the
    * same Studio, its saved project permissions carry forward instead of being asked again.
@@ -227,7 +227,7 @@ export function takePairingCode(): string | undefined {
  */
 export async function redeemPairing(
   { studioUrl }: Pick<StudioOptions, 'studioUrl'>,
-  { pairingCode, signal }: { pairingCode: string; signal?: AbortSignal },
+  { pairingCode, signal }: { pairingCode: string; signal?: AbortSignal | undefined },
 ): Promise<Credentials> {
   const privateKey = generateRunnerKey()
   const { token, runner, organization, expiresIn } = await redeemPairingCode({
@@ -339,7 +339,7 @@ export async function connect(
   options: StudioOptions,
   context: {
     prepared?: PreparedConnection
-    signal?: AbortSignal
+    signal?: AbortSignal | undefined
     onState?: (state: WorkerState) => void | Promise<void>
     onCredentials?: (credentials: Credentials) => void
   } = {},
@@ -529,7 +529,7 @@ function logConnected({ runnerId, permissions, listens }: { runnerId: string; pe
 export async function runStudio(
   values: StudioValues,
   action: (options: StudioOptions) => Promise<unknown>,
-  { block = false, json = false }: { block?: boolean; json?: boolean } = {},
+  { block = false, json = false }: { block?: boolean | undefined; json?: boolean | undefined } = {},
 ): Promise<void> {
   nameProcess()
   const options: StudioOptions = {

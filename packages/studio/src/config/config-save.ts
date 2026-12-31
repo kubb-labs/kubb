@@ -35,7 +35,7 @@ export type ConfigSaveContext = {
    * Why a command that touches the project cannot start right now.
    */
   busy: () => RunnerMessage | undefined
-  warn: (warning: { message: string; permission?: RunnerPermission }) => void
+  warn: (warning: { message: string; permission?: RunnerPermission | undefined }) => void
   fail: (error: unknown) => void
   endRequest: EndRequest
 }

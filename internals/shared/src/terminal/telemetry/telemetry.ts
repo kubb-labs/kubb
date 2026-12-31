@@ -31,11 +31,11 @@ export type TelemetryPlugin = {
 export type TelemetryStep = {
   name: 'format' | 'lint' | 'post_generate'
   /** The executable as the run started it. Only a known tool name is sent, see {@link KNOWN_TOOLS}. */
-  tool?: string
+  tool?: string | undefined
   /** How long the command ran, in milliseconds. */
   duration: number
   success: boolean
-  exitCode?: number
+  exitCode?: number | undefined
 }
 
 /** How a command run ended, as the command reports it to the function {@link trackRun} returned. */
@@ -272,7 +272,7 @@ function toAgentName(name: string | undefined): string | undefined {
  * // npm_config_user_agent = 'pnpm/10.4.1 npm/? node/v22.14.0 linux x64'
  * getPackageManager() // { name: 'pnpm', version: '10' }
  */
-export function getPackageManager(userAgent: string | undefined = process.env.npm_config_user_agent): { name?: string; version?: string } {
+export function getPackageManager(userAgent: string | undefined = process.env.npm_config_user_agent): { name?: string; version?: string | undefined } {
   const [, name, version] = userAgent?.match(/^([a-z]+)\/(\d+)/) ?? []
   return name && PACKAGE_MANAGERS.has(name) ? { name, version } : {}
 }

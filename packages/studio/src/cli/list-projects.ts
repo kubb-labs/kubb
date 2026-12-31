@@ -12,9 +12,9 @@ export type StudioProjectRow = {
   /**
    * The project folder, absent for a credential saved before Kubb stored it.
    */
-  project?: string
+  project?: string | undefined
   runnerId: string
-  organizationSlug?: string
+  organizationSlug?: string | undefined
   studioUrl: string
   worker: WorkerStatus
 }

@@ -215,8 +215,8 @@ describe('createBuild', () => {
   })
 
   describe('when Studio stores the build in the background', () => {
-    const accepted = (headers?: HeadersInit) => Response.json({ build: published }, { status: 202, headers })
-    const pending = (headers?: HeadersInit) => new Response(null, { status: 202, headers })
+    const accepted = (headers: HeadersInit = {}) => Response.json({ build: published }, { status: 202, headers })
+    const pending = (headers: HeadersInit = {}) => new Response(null, { status: 202, headers })
 
     /**
      * Runs `build` on a fake clock and returns the seconds between the answer to each request and the next request.

@@ -163,11 +163,11 @@ describe('installSummary', () => {
   }
 
   it.each([
-    { agentName: 'claude', plain: true, label: 'an AI agent is detected' },
-    { agentName: undefined, plain: false, label: 'no AI agent is detected' },
-  ])('installs the plain logger: $plain when a TTY is available and $label', async ({ agentName, plain }) => {
+    { agent: { isAgent: true, name: 'claude' as const }, plain: true, label: 'an AI agent is detected' },
+    { agent: { isAgent: false }, plain: false, label: 'no AI agent is detected' },
+  ])('installs the plain logger: $plain when a TTY is available and $label', async ({ agent, plain }) => {
     using _stdout = withInteractiveStdout()
-    using _agent = vi.mocked(getAgentProfile).mockReturnValue({ isAgent: Boolean(agentName), name: agentName })
+    using _agent = vi.mocked(getAgentProfile).mockReturnValue(agent)
 
     expect((await renderRun()).some((line) => line.startsWith('✓ kubb generate'))).toBe(plain)
   })

@@ -1,7 +1,7 @@
 import type { Key, KubbReactElement } from '../kubb-react-element.ts'
 
 export type JsxProps = {
-  key?: Key
+  key?: Key | undefined
   /**
    * Raw JSX string embedded verbatim in the generated code, including
    * fragments (`<>…</>`).
@@ -11,7 +11,7 @@ export type JsxProps = {
    * <Jsx>{'<>\n  <a href={href}>Open</a>\n</>'}</Jsx>
    * ```
    */
-  children?: string
+  children?: string | undefined
 }
 
 /**

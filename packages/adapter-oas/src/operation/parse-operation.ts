@@ -20,7 +20,7 @@ export type OperationContext = {
 export type OperationParseContext = {
   document: Document
   refs: Refs
-  contentType?: ContentType
+  contentType?: ContentType | undefined
   options: ParserOptions
   parseSchema: ParseFn
 }

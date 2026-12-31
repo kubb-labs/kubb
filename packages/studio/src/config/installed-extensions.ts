@@ -26,13 +26,13 @@ const REGISTRY_ID = /^[a-z0-9]+(?:-[a-z0-9]+)*(?:\/[a-z0-9]+(?:-[a-z0-9]+)*)?$/
 export type ExtensionCommandContext = {
   root: string
   configFile: string
-  kubbBin?: string
+  kubbBin?: string | undefined
   permissions: RunnerPermissions
   /**
    * Why a command that touches the project cannot start right now, as a {@link RunnerMessage}.
    */
   busy: () => RunnerMessage | undefined
-  warn: (warning: { message: string; permission?: RunnerPermission }) => void
+  warn: (warning: { message: string; permission?: RunnerPermission | undefined }) => void
   endRequest: EndRequest
   runKubb: (input: { bin: string; args: Array<string> }) => Promise<RunToolResult>
 }
@@ -111,7 +111,7 @@ async function readDependencies(root: string): Promise<Array<string>> {
   return [...Object.keys(packageJSON?.dependencies ?? {}), ...Object.keys(packageJSON?.devDependencies ?? {})]
 }
 
-type Refusal = { reason: RunnerMessage; permission?: RunnerPermission }
+type Refusal = { reason: RunnerMessage; permission?: RunnerPermission | undefined }
 
 /**
  * Checks, in order, the registry ids, each grant, a running command, and the `kubb` bin. Returns the

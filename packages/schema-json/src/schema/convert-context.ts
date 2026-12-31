@@ -7,7 +7,7 @@ import type { DiscriminatorMode, SchemaObject } from './schema-object.ts'
  * Recurses into a nested schema. Converters call this instead of capturing the parser closure,
  * so each converter stays a standalone function.
  */
-export type ParseFn = (entry: { schema: SchemaObject | boolean; name?: string | null }) => ast.SchemaNode
+export type ParseFn = (entry: { schema: SchemaObject | boolean; name?: string | null | undefined }) => ast.SchemaNode
 
 /**
  * Everything a converter receives: the per-schema derivations plus the parser instance's
@@ -28,7 +28,7 @@ export type ConvertContext = {
   /** Whether the spec ignores keywords next to a `$ref`, as Swagger 2.0 and OpenAPI 3.0 do. */
   isLegacy: boolean
   refs: Refs
-  renames?: ReadonlyMap<string, string>
+  renames?: ReadonlyMap<string, string> | undefined
 }
 
 /**
