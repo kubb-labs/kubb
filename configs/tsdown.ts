@@ -4,10 +4,11 @@ import type { UserConfig } from 'tsdown'
 
 type Plugin = Extract<NonNullable<UserConfig['plugins']>, { name: string }>
 
-export type Options = Partial<Record<'entry' | 'dtsEntry', UserConfig['entry']>> & {
+export type Options = {
+  entry?: UserConfig['entry']
   /**
-   * The libraries from `node_modules` that end up in the bundle, with the ones they import.
-   * The build fails on a library that is bundled and not listed here.
+   * The libraries from `node_modules` that end up in the JavaScript or the declarations, with the
+   * ones they import. The build fails on a library that is bundled and not listed here.
    */
   bundled?: Array<string>
   /**
@@ -50,8 +51,7 @@ const sourceMapWithoutSources: Plugin = {
 }
 
 /**
- * The builds every package has: the ESM JavaScript, then its declarations.
- * `dtsEntry` narrows `entry` to the entries that get declarations.
+ * The build every package has: the ESM JavaScript with its declarations.
  * `@kubb/*` stays external and `@internals/*` is bundled.
  * A package under `dependencies` stays external, and one under `devDependencies` is bundled, so a
  * pure JavaScript library belongs in `devDependencies` and in `bundled`. A library with a native
@@ -59,37 +59,20 @@ const sourceMapWithoutSources: Plugin = {
  * `dependencies`.
  * The JavaScript is minified and ships with source maps. `keepNames` keeps function and class
  * names, so a stack trace names its frames, and `node --enable-source-maps` gives the source lines.
- * Declarations get their own build, since `keepNames` leaks an untyped `__name` helper into .d.ts files.
  */
-export function packageBuilds({
-  entry = { index: 'src/index.ts' },
-  dtsEntry = entry,
-  bundled = [],
-  external = [],
-  alias = {},
-}: Options = {}): Array<UserConfig> {
-  const shared: Partial<UserConfig> = {
+export function packageBuild({ entry = { index: 'src/index.ts' }, bundled = [], external = [], alias = {} }: Options = {}): UserConfig {
+  return {
+    entry,
     format: 'esm',
     platform: 'node',
     sourcemap: true,
     fixedExtension: false,
     alias,
+    dts: { tsconfig: '../../tsconfig.dts.json' },
+    deps: { neverBundle: [/^@kubb\//, ...external], alwaysBundle: [/@internals/], onlyBundle: bundled },
+    minify: true,
+    publint: 'ci-only',
+    outputOptions: { keepNames: true },
+    plugins: [sourceMapWithoutSources],
   }
-
-  const deps = { neverBundle: [/^@kubb\//, ...external], alwaysBundle: [/@internals/] }
-
-  return [
-    {
-      entry,
-      dts: false,
-      ...shared,
-      deps: { ...deps, onlyBundle: bundled },
-      minify: true,
-      publint: 'ci-only',
-      outputOptions: { keepNames: true },
-      plugins: [sourceMapWithoutSources],
-    },
-    // Declarations inline types from other libraries than the JavaScript does, so the list does not apply.
-    { entry: dtsEntry, ...shared, deps: { ...deps, onlyBundle: false }, dts: { dtsOnly: true, tsconfig: '../../tsconfig.dts.json' } },
-  ]
 }

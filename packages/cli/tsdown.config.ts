@@ -1,8 +1,8 @@
 import { defineConfig } from 'tsdown'
-import { packageBuilds } from '../../configs/tsdown.ts'
+import { packageBuild } from '../../configs/tsdown.ts'
 
 export default defineConfig(
-  packageBuilds({
+  packageBuild({
     bundled: [
       '@clack/core',
       '@clack/prompts',

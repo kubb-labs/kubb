@@ -1,6 +1,6 @@
 import { defineConfig } from 'tsdown'
 
-// Browser code only, so one ESM build without the Node shims of `packageBuilds`.
+// Browser code only, so one ESM build without the Node shims of `packageBuild`.
 export default defineConfig({
   entry: { index: 'src/index.ts' },
   format: 'esm',
