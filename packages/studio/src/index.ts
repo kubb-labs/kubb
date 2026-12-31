@@ -1,13 +1,7 @@
 import './global.ts'
 export { generateRunnerKey, getRunnerPublicKey, getTokenRefreshPayload, signRunnerPayload, verifyRunnerSignature } from './runner/runner-key.ts'
-export {
-  connectRunner,
-  IncompatibleRunnerError,
-  InvalidRunnerTokenError,
-  serveRunner,
-  type ConnectRunnerOptions,
-  type ServeRunnerOptions,
-} from './runner/connect-runner.ts'
+export { connectRunner, serveRunner, type ConnectRunnerOptions, type ServeRunnerOptions } from './session/connect-runner.ts'
+export { IncompatibleRunnerError, InvalidRunnerTokenError } from './runner/runner-errors.ts'
 export type { RunnerConnection, RunnerEvent, StudioConnectedContext, StudioEvent, StudioEventPayloads } from './runner/runner-events.ts'
 export type { BuildModule, RunnerBuildOptions } from './generation/run-build.ts'
 export { lineTransport } from './runner/line-transport.ts'
@@ -26,5 +20,5 @@ export {
 } from './pairing/pairing.ts'
 export { pushInput, type PushedRun, type PushInputOptions } from './generation/push-input.ts'
 export { defaultStudioUrl, editConfig, editConfigFile } from '@internals/shared'
-export { studioDiagnostics } from './generation/studio-diagnostics.ts'
+export { studioDiagnostics } from './runner/studio-diagnostics.ts'
 export { startTokenRefresher, type TokenRefresher } from './pairing/token-refresher.ts'

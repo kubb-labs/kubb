@@ -1,5 +1,5 @@
 import { stripVTControlCharacters } from 'node:util'
-import { REGISTRY_ID_PATTERN } from '@internals/shared'
+import { REGISTRY_ID_PATTERN } from './registry-id.ts'
 import { describeFetchFailure, getErrorMessage, toError } from '@internals/utils'
 import { checkCompatibility, Diagnostics, type ExtensionManifest, isRegistryEntry, type RegistryArtifact, type RegistryEntry } from '@kubb/core'
 import { difference, isLessThan, isValid } from 'verkit'

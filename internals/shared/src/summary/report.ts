@@ -1,6 +1,6 @@
 import { isAbsolute, relative, resolve } from 'node:path'
 import { Diagnostics } from '@kubb/core'
-import type { ChangedFile, GenerationResult } from './result.ts'
+import type { ChangedFile, GenerationResult } from '../generation/generation-result.ts'
 
 /**
  * One plugin's elapsed time, derived from a `performance` diagnostic.

@@ -6,7 +6,7 @@ import { inParallel, isPathInside, isRealPathInside, listAllFiles, readIfExists,
 import { generationFailure, hashOf } from '@internals/shared'
 import type { InputNode } from '@kubb/ast'
 import { type Config, createRun, getInputKind, type GitInputOptions, Kubb, type Run } from '@kubb/core'
-import type { CacheStorage } from '../pairing/cache-storage.ts'
+import type { CacheStorage } from './cache-storage.ts'
 import { CodeIndexer } from '../code/code-index.ts'
 import { type CodeIndex, type FilePage, type ReadFilesResult } from '../protocol.ts'
 

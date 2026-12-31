@@ -3,7 +3,7 @@ import { resolve } from 'node:path'
 import { listAllFiles, readIfExists, toPosixPath } from '@internals/utils'
 import { type Config, hasOutputPasses, type Run } from '@kubb/core'
 import { hashOf } from './generation.ts'
-import type { ChangedFile } from '../summary/result.ts'
+import type { ChangedFile } from './generation-result.ts'
 
 /**
  * What a run changed in its output.

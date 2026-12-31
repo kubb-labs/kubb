@@ -1,6 +1,6 @@
 import type { DiagnosticCodes } from '@kubb/core'
 import type { StudioEventNames } from './runner/runner-events.ts'
-import type { studioDiagnostics } from './generation/studio-diagnostics.ts'
+import type { studioDiagnostics } from './runner/studio-diagnostics.ts'
 
 declare global {
   namespace Kubb {

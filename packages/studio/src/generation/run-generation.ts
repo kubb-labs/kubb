@@ -1,11 +1,12 @@
 import path from 'node:path'
 import { hashOf } from '@internals/shared'
 import { getErrorMessage, isPathInside, read } from '@internals/utils'
-import { type Config, Diagnostics, eventName, getInputKind, hasOutputPasses, type InputKind, type ProblemCode, type Run as EventRun } from '@kubb/core'
+import { type Config, Diagnostics, eventName, getInputKind, hasOutputPasses, type ProblemCode, type Run as EventRun } from '@kubb/core'
 import { RpcTarget } from 'capnweb'
 import { version as kubbVersion } from '../../package.json'
 import { diffWithDisk } from './diff-with-disk.ts'
 import { readInstalledExtensions } from '../config/installed-extensions.ts'
+import { isFileInput, MANAGED_INPUT_KINDS } from '../config/managed-input.ts'
 import { generate, type GenerationStore, type SourceFiles } from './kept-generations.ts'
 import {
   RunnerMessage,
@@ -20,16 +21,6 @@ import {
 import { assertOutputPaths, mergeAdapter, mergeOutput, mergePlugins } from '../config/resolve-config.ts'
 import type { EndRequest } from '../runner/runner-events.ts'
 import type { Session } from '../runner/rpc.ts'
-
-// What Studio may send a managed runner as its spec. Not `file` or `object`: a path would read the container's disk.
-export const MANAGED_INPUT_KINDS = new Set<InputKind>(['inline', 'url', 'git'])
-
-/**
- * Whether the adapter reads `input` from disk: a file, or a `url` that is not http(s), such as `C:\spec.yaml`.
- */
-export function isFileInput(input: string, kind = getInputKind(input)): boolean {
-  return kind === 'file' || (kind === 'url' && !/^https?:/i.test(input))
-}
 
 export type GenerationMode = { managed: boolean; permissions: RunnerPermissions; generations: GenerationStore }
 

@@ -7,7 +7,7 @@ import { withoutExec } from './kept-generations.ts'
 import { type BuildInput, type BuildResult, RunnerMessage, RunnerPermission, type RunnerPermissions } from '../protocol.ts'
 import type { EndRequest } from '../runner/runner-events.ts'
 import type { Session } from '../runner/rpc.ts'
-import './studio-diagnostics.ts'
+import '../runner/studio-diagnostics.ts'
 
 const EXCHANGE_TIMEOUT_MS = 30_000
 const MAX_MESSAGE_LENGTH = 200

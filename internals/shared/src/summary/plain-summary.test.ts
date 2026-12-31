@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { type Config, type Diagnostic, Diagnostics } from '@kubb/core'
-import type { GenerationResult } from './result.ts'
+import type { GenerationResult } from '../generation/generation-result.ts'
 import { PLAIN_MAX_DIAGNOSTICS, PLAIN_MAX_FILES, formatPlainSummary } from './plain-summary.ts'
 
 const config = { name: '', root: process.cwd(), output: { path: 'src/gen' }, plugins: [{}] } as unknown as Config

@@ -1,6 +1,6 @@
 import { hash } from 'node:crypto'
 import { type Diagnostic, Diagnostics, eventName, getEventSource, type KubbEvent } from '@kubb/core'
-import type { GenerationResult } from '../summary/result.ts'
+import type { GenerationResult } from './generation-result.ts'
 
 /** The content fingerprint Studio compares builds by. Runner generations and CI uploads must agree on it. */
 export const hashOf = (content: string) => hash('sha1', content).slice(0, 16)

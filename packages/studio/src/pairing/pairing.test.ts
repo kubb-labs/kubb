@@ -2,7 +2,7 @@ import { hash } from 'node:crypto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { setTimeout as delay } from 'node:timers/promises'
 import { generateRunnerKey, getRunnerPublicKey, getTokenRefreshPayload, verifyRunnerSignature } from '../runner/runner-key.ts'
-import { InvalidRunnerTokenError } from '../runner/connect-runner.ts'
+import { InvalidRunnerTokenError } from '../runner/runner-errors.ts'
 import { RunnerSignatureContext } from '../protocol.ts'
 import {
   pairRunner,

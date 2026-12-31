@@ -4,8 +4,6 @@ export { EventQueue } from './event-queue.ts'
 export { isCIEnvironment } from './is-ci-environment.ts'
 export { isRecord } from './is-record.ts'
 export { escapePointerToken, namedMapKeys, readPointer, unescapePointerToken } from './json-pointer.ts'
-export { copyToClipboard } from './copy-to-clipboard.ts'
-export { openInBrowser } from './open-in-browser.ts'
 export {
   createRootPattern,
   emptyDir,
@@ -30,7 +28,6 @@ export { pickStrings } from './pick-strings.ts'
 export type { PossiblePromise } from './promise.ts'
 export { inParallel, memo, nextTurn, wait } from './promise.ts'
 export { retryAfterMs } from './retry-after.ts'
-export type { LiteralUnion } from './literal-union.ts'
 export type { ValueOf } from './value-of.ts'
 export type { ToolCommand } from './output-tools.ts'
 export { configProblem, detectTool, formatters, linters, tokenize, FORMATTER_PREFERENCE, LINTER_PREFERENCE } from './output-tools.ts'

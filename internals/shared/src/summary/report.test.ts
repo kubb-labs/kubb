@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { type Config, Diagnostics } from '@kubb/core'
-import type { GenerationResult } from './result.ts'
+import type { GenerationResult } from '../generation/generation-result.ts'
 import { buildReport } from './report.ts'
 
 describe('buildReport', () => {

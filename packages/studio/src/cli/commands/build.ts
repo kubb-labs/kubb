@@ -38,7 +38,7 @@ export const command = define({
     ...logLevelArg,
   },
   async run(ctx) {
-    const { runner } = await import('../build.ts')
+    const { runner } = await import('../publish-build.ts')
     await runner(ctx)
   },
 })
