@@ -140,12 +140,22 @@ function mockFetch(input: string | URL | Request): Promise<Response> {
 
 describe('getBaseUri', () => {
   it.each([
-    ['a relative $self against a URL', 'https://example.com/a/openapi.yaml', { $self: '../b/openapi.yaml' }, 'https://example.com/b/openapi.yaml'],
-    ['an absolute URL $self', '/specs/openapi.yaml', { $self: 'https://api.example.com/openapi.yaml' }, 'https://api.example.com/openapi.yaml'],
-    ['a URN $self, which locates nothing', '/specs/openapi.yaml', { $self: 'urn:example:api' }, '/specs/openapi.yaml'],
-    ['an invalid file URL $self', '/specs/openapi.yaml', { $self: 'file://host/%E0%A4%A' }, '/specs/openapi.yaml'],
-  ])('returns the base for %s', (_title, pathOrUrl, root, expected) => {
-    expect(getBaseUri(pathOrUrl, root)).toBe(expected)
+    {
+      title: 'a relative $self against a URL',
+      pathOrUrl: 'https://example.com/a/openapi.yaml',
+      self: '../b/openapi.yaml',
+      expected: 'https://example.com/b/openapi.yaml',
+    },
+    {
+      title: 'an absolute URL $self',
+      pathOrUrl: '/specs/openapi.yaml',
+      self: 'https://api.example.com/openapi.yaml',
+      expected: 'https://api.example.com/openapi.yaml',
+    },
+    { title: 'a URN $self, which locates nothing', pathOrUrl: '/specs/openapi.yaml', self: 'urn:example:api', expected: '/specs/openapi.yaml' },
+    { title: 'an invalid file URL $self', pathOrUrl: '/specs/openapi.yaml', self: 'file://host/%E0%A4%A', expected: '/specs/openapi.yaml' },
+  ])('returns the base for $title', ({ pathOrUrl, self, expected }) => {
+    expect(getBaseUri(pathOrUrl, { $self: self })).toBe(expected)
   })
 })
 

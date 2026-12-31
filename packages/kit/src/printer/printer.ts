@@ -97,13 +97,17 @@ export function definePrinter<T extends PrinterFactoryOptions = PrinterFactoryOp
     }
     type Context = PrinterHandlerContext<T['output'], T['options']>
 
-    const dispatch = (table: PrinterPartial<T['output'], T['options']>, node: SchemaNode, options: T['options'], parent?: SchemaNode): T['output'] | null => {
-      const handler = table[node.type]
-      if (!handler) return null
+    const createDispatch = (table: PrinterPartial<T['output'], T['options']>) => {
+      return (node: SchemaNode, options: T['options'], parent?: SchemaNode): T['output'] | null => {
+        const handler = table[node.type]
+        if (!handler) return null
 
-      const context = createContext(options, node, parent)
-      return (handler as (this: Context, node: SchemaNode, ctx: Context) => T['output'] | null).call(context, node, context)
+        const context = createContext(options, node, parent)
+        return (handler as (this: Context, node: SchemaNode, ctx: Context) => T['output'] | null).call(context, node, context)
+      }
     }
+    const dispatchMerged = createDispatch(merged)
+    const dispatchBase = createDispatch(nodes)
 
     // `current` is the node whose handler gets this context, so it becomes the parent of what that handler transforms.
     function createContext(options: T['options'], current?: SchemaNode, parent?: SchemaNode): Context {
@@ -111,8 +115,8 @@ export function definePrinter<T extends PrinterFactoryOptions = PrinterFactoryOp
         options,
         parent,
         import: importNode,
-        transform: (node, extra) => dispatch(merged, node, withOptions(context.options, extra), current),
-        base: (node, extra) => dispatch(nodes, node, withOptions(context.options, extra), parent),
+        transform: (node, extra) => dispatchMerged(node, withOptions(context.options, extra), current),
+        base: (node, extra) => dispatchBase(node, withOptions(context.options, extra), parent),
       }
       return context
     }

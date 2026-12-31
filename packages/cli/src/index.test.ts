@@ -82,14 +82,14 @@ describe('run', () => {
   })
 
   it.each([
-    [['telemetry', 'status'], { enabled: false }, 'Telemetry is disabled on this machine.', false],
-    [['telemetry', 'disable'], {}, 'Telemetry is disabled on this machine.', false],
-    [['telemetry', 'enable'], { enabled: false }, 'Telemetry is enabled on this machine.', true],
-  ])('runs kubb %j on a machine that stored %j', async (argv, stored, message, enabled) => {
+    { action: 'status', stored: { enabled: false }, message: 'Telemetry is disabled on this machine.', enabled: false },
+    { action: 'disable', stored: {}, message: 'Telemetry is disabled on this machine.', enabled: false },
+    { action: 'enable', stored: { enabled: false }, message: 'Telemetry is enabled on this machine.', enabled: true },
+  ])('runs kubb telemetry $action on a machine that stored $stored', async ({ action, stored, message, enabled }) => {
     writeTelemetrySettings(stored)
     const log = vi.spyOn(console, 'log').mockImplementation(() => {})
 
-    await run(argv)
+    await run(['telemetry', action])
 
     expect(log.mock.calls.flat().join('\n')).toContain(message)
     expect(stderr.join('\n')).not.toContain('Kubb collects anonymous telemetry data')

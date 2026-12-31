@@ -72,13 +72,13 @@ function splitPlugins(source: string, config: ObjectExpression): string | undefi
   const indent = source.slice(lineStart).match(/^[ \t]*/)?.[0] ?? ''
   const lines = items.map((item) => `${indent}  ${source.slice(item.start, item.end)},`)
 
-  return replaceText(source, start, end, `[\n${lines.join('\n')}\n${indent}]`)
+  return replaceText(source, array, `[\n${lines.join('\n')}\n${indent}]`)
 }
 
 // `shared-line` means splitting the plugins array onto separate lines can fix the refusal.
 type DisableResult = { source: string } | { reason: string; code?: 'shared-line' }
 
-function disablePlugin(source: string, program: Program, config: ObjectExpression, plugin: string): DisableResult {
+function disablePlugin({ source, program, config, plugin }: { source: string; program: Program; config: ObjectExpression; plugin: string }): DisableResult {
   const call = findCalls(program, config).find((entry) => entry.packageName === plugin)?.call
   if (!call) return { reason: `${plugin} is not in the plugins array` }
 
@@ -114,7 +114,7 @@ export function disablePluginInConfig({
   config: ObjectExpression
   edit: Extract<ConfigEdit, { operation: typeof ConfigEditOperation.DISABLE_PLUGIN }>
 }): EditResult {
-  const result = disablePlugin(source, parsed.program, config, edit.plugin)
+  const result = disablePlugin({ source, program: parsed.program, config, plugin: edit.plugin })
   if (!('reason' in result) || result.code !== 'shared-line') return result
 
   const split = splitPlugins(source, config)
@@ -124,10 +124,21 @@ export function disablePluginInConfig({
   const reparsedConfig = 'reason' in reparsed ? undefined : findConfigEntry(reparsed.configs, edit.config)
   if ('reason' in reparsed || !reparsedConfig) return result
 
-  return disablePlugin(split, reparsed.program, reparsedConfig, edit.plugin)
+  return disablePlugin({ source: split, program: reparsed.program, config: reparsedConfig, plugin: edit.plugin })
 }
 
-export function enablePlugin(source: string, parsed: ParsedConfig, config: ObjectExpression, plugin: string): EditResult {
+export function enablePlugin({
+  source,
+  parsed,
+  config,
+  edit,
+}: {
+  source: string
+  parsed: ParsedConfig
+  config: ObjectExpression
+  edit: Extract<ConfigEdit, { operation: typeof ConfigEditOperation.ENABLE_PLUGIN }>
+}): EditResult {
+  const { plugin } = edit
   const block = findDisabled(source, parsed, config).find((entry) => entry.packageName === plugin)
   if (!block) return { reason: `${plugin} is not disabled` }
   if (block.invalid) return { reason: `${plugin} cannot be enabled safely: ${block.invalid}` }
@@ -154,14 +165,14 @@ function removeUnusedImports(source: string, packageName: string): string {
           : []
     if (!bindings.length || bindings.some(([, { from }]) => from !== packageName)) return current
 
-    const rest = replaceText(current, statement.start, statement.end)
+    const rest = replaceText(current, statement)
     if (bindings.some(([local]) => new RegExp(`(?<![\\w$])${local.replaceAll('$', '\\$')}(?![\\w$])`).test(rest))) return current
 
     const lineStart = current.lastIndexOf('\n', statement.start - 1) + 1
     const lineEnd = current.indexOf('\n', statement.end)
     const after = lineEnd === -1 ? current.length : lineEnd + 1
     // At the top of the file, the blank line after the import goes too, so the file does not start with one.
-    return replaceText(current, lineStart, lineStart === 0 && current[after] === '\n' ? after + 1 : after)
+    return replaceText(current, { start: lineStart, end: lineStart === 0 && current[after] === '\n' ? after + 1 : after })
   }, source)
 }
 
