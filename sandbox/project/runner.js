@@ -7,11 +7,11 @@ import { pipeline } from 'node:stream/promises'
 import { lineTransport, serveRunner } from '@kubb/studio'
 import manifest from './package.json' with { type: 'json' }
 
-const CONFIG = 'kubb.config.mjs'
+const CONFIG = 'kubb.config.js'
 
 // The guest's network carries plain HTTP alone, to kubb.dev and registry.npmjs.org, which the page answers with
 // `fetch()`. So each is served on localhost, and a request there is handed to its host without the request's headers.
-// registry.mjs sends the request of `kubb add` for the Kubb registry here. npm asks again for a package it has in
+// registry.js sends the request of `kubb add` for the Kubb registry here. npm asks again for a package it has in
 // its cache with `If-None-Match`, which the page would send on, and the npm registry refuses the CORS preflight that
 // header needs. An answer without `ETag` also keeps npm from asking that way.
 function forward({ port, host }) {

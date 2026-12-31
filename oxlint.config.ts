@@ -139,7 +139,7 @@ export default defineConfig({
     'import/no-duplicates': 'error',
     'import/no-default-export': 'error',
     'vitest/prefer-importing-vitest-globals': 'error',
-    'vitest/consistent-test-filename': ['error', { pattern: String.raw`\.test\.(tsx?|mjs)$`, allTestPattern: String.raw`\.(test|spec)\.[cm]?[jt]sx?$` }],
+    'vitest/consistent-test-filename': ['error', { pattern: String.raw`\.test\.(tsx?|js)$`, allTestPattern: String.raw`\.(test|spec)\.[cm]?[jt]sx?$` }],
 
     // Size limits stay warnings, so no file needs an exception.
     complexity: ['warn', { max: 20 }],
@@ -242,7 +242,7 @@ export default defineConfig({
     },
     {
       // Tools and bundlers read the default export of these files.
-      files: ['**/*.config.{ts,mjs}', 'packages/{kubb,unplugin-kubb}/src/*.ts'],
+      files: ['**/*.config.{ts,js}', 'packages/{kubb,unplugin-kubb}/src/*.ts'],
       rules: {
         'import/no-default-export': 'off',
       },

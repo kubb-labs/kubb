@@ -26,7 +26,7 @@ import {
   writer,
 } from '@internals/shared/cli'
 import { formatMs, formatters, getElapsedMs, linters, pluralize } from '@internals/utils'
-import { createRun, type Diagnostic, type CLIOptions, type Config, Diagnostics, getInputKind, Kubb } from '@kubb/core'
+import { createKubb, createRun, type Diagnostic, type CLIOptions, type Config, Diagnostics, getInputKind } from '@kubb/core'
 import { version } from '../../../package.json'
 import { getBanner } from '../../ui/mascot.ts'
 import { isOutdated } from '../../registry/registry.ts'
@@ -92,7 +92,7 @@ export async function generate({ configs, summary, track = true }: GenerateOptio
   }
   const drawn = draw()
   const build = async () => {
-    for await (const result of Kubb.generate(configs, { run: generation })) {
+    for await (const result of createKubb(configs, { run: generation }).generate()) {
       if (result.error) Diagnostics.emit(generation, result.error)
       diagnostics.push(...result.diagnostics)
       plugins.push(...toTelemetryPlugins(result.kubb.config.plugins))

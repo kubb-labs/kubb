@@ -52,24 +52,25 @@ A parser made with `defineExtension({ kind: 'parser' })` or `defineParser` still
 
 Kubb 5.45.3 has the v6 way next to each of these, so a config, a script, or a plugin can switch before the upgrade.
 
-| Deprecated                                                     | Use instead                                                                                  |
-| -------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| `storage` in the config, `fsStorage()`                         | Nothing. Kubb writes to disk.                                                                |
-| `memoryStorage()`                                              | [`output.write: false`](/docs/5.x/reference/configuration#outputwrite), then `file.text`     |
-| `defineStorage` and the `Storage` type                         | A script that sends each `file.text` where it has to go                                      |
-| `kubb.storage`, `storage` in the `kubb:generation:end` payload | `files` in the result of `generate()` and in the same payload                                |
-| `cacheStorage` and `resolveCacheDir` from `@kubb/core`         | Nothing. Only Studio used them.                                                              |
-| `kubb.build()`                                                 | `kubb.generate({ throwOnError: true })`                                                      |
-| `kubb.safeBuild()`                                             | `kubb.generate({ throwOnError: false })`, then check `success`                               |
-| `kubb.setup()`, `kubb.driver`, `BuildOutput`                   | `kubb.generate()` and its result                                                             |
-| `hooks` on a plugin, such as `kubb:plugins:end`                | Templates, and [`finalize`](/docs/5.x/reference/kit/plugins#finalize) from `setup`           |
-| `enforce: 'pre' \| 'post'` on a plugin                         | [`dependencies`](/docs/5.x/reference/kit/extensions#dependencies), or the order in `plugins` |
-| `kubb-lock.json`, `Kubb.isUpToDate()`, and `createLockfile`    | Nothing. Kubb v6 [generates on every run](/docs/6.x/migrate/from-v5#lockfile).               |
-| `kubb generate --check`                                        | `kubb generate`, then [a git diff](/docs/6.x/migrate/from-v5#lockfile)                       |
-| `kubb generate --force` and `--no-lockfile`                    | Keep them in v5. In v6, `kubb generate`                                                      |
-| `generate({ force, lockfile })`                                | Keep them in v5, unless `output.write` is `false`. In v6, `generate()`                       |
-| `provides` and `requires` in `kubb-extension.json`             | [`dependencies` or `optionalDependencies`](/docs/5.x/reference/kit/manifest#requires)        |
-| `media` in `kubb-extension.json`                               | Nothing. Kubb and Studio never showed it.                                                    |
+| Deprecated                                                     | Use instead                                                                                            |
+| -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `storage` in the config, `fsStorage()`                         | Nothing. Kubb writes to disk.                                                                          |
+| `memoryStorage()`                                              | [`output.write: false`](/docs/5.x/reference/configuration#outputwrite), then `file.text`               |
+| `defineStorage` and the `Storage` type                         | A script that sends each `file.text` where it has to go                                                |
+| `kubb.storage`, `storage` in the `kubb:generation:end` payload | `files` in the result of `generate()` and in the same payload                                          |
+| `cacheStorage` and `resolveCacheDir` from `@kubb/core`         | Nothing. Only Studio used them.                                                                        |
+| `kubb.build()`                                                 | `kubb.generate({ throwOnError: true })`                                                                |
+| `kubb.safeBuild()`                                             | `kubb.generate({ throwOnError: false })`, then check `success`                                         |
+| `kubb.setup()`, `kubb.driver`, `BuildOutput`                   | `kubb.generate()` and its result                                                                       |
+| `Kubb.generate(configs)` from `@kubb/core`                     | Keep it in v5. In v6, [`createKubb(configs).generate()`](/docs/6.x/reference/kit/engine#config-arrays) |
+| `hooks` on a plugin, such as `kubb:plugins:end`                | Templates, and [`finalize`](/docs/5.x/reference/kit/plugins#finalize) from `setup`                     |
+| `enforce: 'pre' \| 'post'` on a plugin                         | [`dependencies`](/docs/5.x/reference/kit/extensions#dependencies), or the order in `plugins`           |
+| `kubb-lock.json`, `Kubb.isUpToDate()`, and `createLockfile`    | Nothing. Kubb v6 [generates on every run](/docs/6.x/migrate/from-v5#lockfile).                         |
+| `kubb generate --check`                                        | `kubb generate`, then [a git diff](/docs/6.x/migrate/from-v5#lockfile)                                 |
+| `kubb generate --force` and `--no-lockfile`                    | Keep them in v5. In v6, `kubb generate`                                                                |
+| `generate({ force, lockfile })`                                | Keep them in v5, unless `output.write` is `false`. In v6, `generate()`                                 |
+| `provides` and `requires` in `kubb-extension.json`             | [`dependencies` or `optionalDependencies`](/docs/5.x/reference/kit/manifest#requires)                  |
+| `media` in `kubb-extension.json`                               | Nothing. Kubb and Studio never showed it.                                                              |
 
 ```diff [build.ts]
 - import { memoryStorage } from 'kubb/kit'

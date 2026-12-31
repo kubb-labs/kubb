@@ -141,7 +141,7 @@ async function detectGroup({
 
 /**
  * Works out what the configs of a `defineConfig([...])` array share. Returns one entry per config, in order, that
- * `Kubb.generate` hands to its build, and `undefined` for a config without `shared`. Configs are compared per shared directory. A
+ * `MultiKubb` hands to its build, and `undefined` for a config without `shared`. Configs are compared per shared directory. A
  * schema is shared by the largest group of two or more configs that define it identically, the first group on a tie. A
  * config shares it only when it also shares every schema it references. Schemas the configs define differently are
  * reported as a warning. When any config of a shared directory sets `output.clean`, the first one empties it,

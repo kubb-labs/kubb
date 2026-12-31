@@ -7,6 +7,7 @@ export default defineConfig(
       index: 'src/index.ts',
       config: 'src/config.ts',
       kit: 'src/kit.ts',
+      'kit/testing': 'src/kit/testing.ts',
       jsx: 'src/jsx.ts',
       'jsx/jsx-runtime': 'src/jsx/jsx-runtime.ts',
       'jsx/jsx-dev-runtime': 'src/jsx/jsx-dev-runtime.ts',

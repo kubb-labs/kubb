@@ -45,7 +45,7 @@ type ResumeOptions = {
   attempt: number
 }
 
-/** Where the runner in the snapshot listens, on the guest's loopback. `sandbox/project/runner.mjs` sets it. */
+/** Where the runner in the snapshot listens, on the guest's loopback. `sandbox/project/runner.js` sets it. */
 const RUNNER_PORT = 7000
 
 /**

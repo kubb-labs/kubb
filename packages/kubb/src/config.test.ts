@@ -1,4 +1,4 @@
-import type { CLIOptions, UserConfig } from '@kubb/core'
+import type { CLIOptions, ConfigGenerateResult, GenerateResult, UserConfig } from '@kubb/core'
 import { createMockedAdapter, createMockedPlugin } from '@kubb/core/testing'
 import { describe, expect, expectTypeOf, test } from 'vitest'
 import { createKubb } from './kubb.ts'
@@ -91,5 +91,24 @@ describe('createKubb', () => {
 
     expect(kubb.config.adapter?.name).toBe('oas')
     expect(kubb.config.plugins).toStrictEqual([])
+  })
+
+  test('applies them to every config of an array, and yields a result for each', async () => {
+    const adapter = createMockedAdapter()
+    const output = { path: './gen', write: false }
+    const [first, second] = await Array.fromAsync(
+      createKubb([
+        { ...minimal, output },
+        { ...minimal, output, adapter },
+      ]).generate(),
+    )
+
+    expect(first?.kubb.config.adapter?.name).toBe('oas')
+    expect(second?.kubb.config.adapter).toBe(adapter)
+  })
+
+  test('types generate() as a promise for one config and as a loop for an array', () => {
+    expectTypeOf(createKubb({ ...minimal }).generate).returns.toEqualTypeOf<Promise<GenerateResult>>()
+    expectTypeOf(createKubb([{ ...minimal }]).generate).returns.toEqualTypeOf<AsyncGenerator<ConfigGenerateResult, void, void>>()
   })
 })

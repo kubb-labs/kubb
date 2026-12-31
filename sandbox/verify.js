@@ -1,9 +1,9 @@
 // Checks a build the way the page uses it: restores the snapshot, adds an extension from the registry, and generates.
-// Usage: node verify.mjs <dist> <project on the disk>, on Node 24 or later.
+// Usage: node verify.js <dist> <project on the disk>, on Node 24 or later.
 import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import { createKernel, decodeSnapshot, fetchRoutes, openDisk } from 'unkernel'
-import { openRunnerSession } from './client.mjs'
+import { openRunnerSession } from './client.js'
 
 const [dist, project] = process.argv.slice(2)
 
