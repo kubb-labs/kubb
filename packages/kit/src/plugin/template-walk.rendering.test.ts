@@ -8,7 +8,7 @@ import { defineExtension } from './extension.ts'
 
 type TestPlugin = { name: string; options?: object; parts?: Partial<PluginParts> }
 
-// Runs each plain test plugin through kit's `defineExtension`, so it gets kit's visitor.
+// Runs each plain test plugin through kit's `defineExtension`, so it gets kit's JSX renderer.
 function kit({ name, options = {}, parts }: TestPlugin): Plugin {
   return defineExtension({ kind: 'plugin', meta: { name }, setup: (userOptions) => ({ ...parts, options: userOptions }) })(options)
 }

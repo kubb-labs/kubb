@@ -89,7 +89,7 @@ function examplePlugin(log: Array<string>, include?: Array<{ type: 'tag' | 'sche
   })()
 }
 
-describe('createVisitor', () => {
+describe('template walk', () => {
   it('gives a plugin that is not defined with kit one default resolver', async () => {
     const { buildContext } = await build([{ meta: { name: 'plugin-core' } }])
 
