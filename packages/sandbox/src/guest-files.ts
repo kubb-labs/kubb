@@ -4,7 +4,7 @@ import type { SavedExtension } from './extensions-store.ts'
 /** What the sandbox runs in the guest: commands, as root, which owns the project. */
 export type Guest = Pick<KernelHandle, 'exec'>
 
-/** Where the guest mounts the Kubb disk, with the project under it. `sandbox/snapshot.mjs` sets it. */
+/** Where the guest mounts the Kubb disk, with the project under it. `sandbox/snapshot.js` sets it. */
 const ROOT = '/opt/kubb'
 /** Touched after each start and save, so the next save takes only the files changed since. On tmpfs, like the changes. */
 const MARKER = '/run/kubb/saved'

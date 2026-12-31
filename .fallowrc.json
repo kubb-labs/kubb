@@ -21,10 +21,10 @@
   },
   "entry": [
     // Changesets loads the changelog by path.
-    "internals/changelog/index.mjs",
+    "internals/changelog/index.js",
     // build.sh runs these, and ships project/ on the sandbox disk.
-    "sandbox/*.mjs",
-    "sandbox/project/*.mjs"
+    "sandbox/*.js",
+    "sandbox/project/*.js"
   ],
   // Published packages: other repositories import their exports and class members.
   "publicPackages": ["@kubb/*", "kubb", "unplugin-kubb"],

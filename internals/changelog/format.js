@@ -1,5 +1,5 @@
-// The heading grammar shared by the changelog writer (index.mjs) and anything
-// that reads CHANGELOG.md back out (createReleases.mjs, bundled with the
+// The heading grammar shared by the changelog writer (index.js) and anything
+// that reads CHANGELOG.md back out (createReleases.js, bundled with the
 // kubb-labs/config `promote` action). Kept in one place so the two can't
 // drift into two independently-escaped, independently anchored regexes for
 // the same headings.

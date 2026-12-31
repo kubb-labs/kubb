@@ -1,11 +1,11 @@
 // Boots the sandbox once, starts the runner, runs one generation so Kubb is loaded and warm, and saves the machine,
 // which the page restores instead of booting.
-// Usage: node snapshot.mjs <dist> <project on the disk>, on Node 24 or later.
+// Usage: node snapshot.js <dist> <project on the disk>, on Node 24 or later.
 import { writeFileSync } from 'node:fs'
 import { setTimeout as delay } from 'node:timers/promises'
 import { gzipSync } from 'node:zlib'
 import { createKernel, encodeSnapshot, fetchRoutes, openDisk } from 'unkernel'
-import { openRunnerSession } from './client.mjs'
+import { openRunnerSession } from './client.js'
 
 const [dist, project] = process.argv.slice(2)
 
@@ -33,7 +33,7 @@ const mounted = await kernel.exec(
   { user: 'root' },
 )
 if (mounted.exitCode !== 0) throw new Error(`Could not mount the sandbox disk: ${mounted.stderr}`)
-// The guest speaks plain HTTP to the npm registry and the Kubb registry, which the page answers with fetch(). runner.mjs
+// The guest speaks plain HTTP to the npm registry and the Kubb registry, which the page answers with fetch(). runner.js
 // serves the Kubb registry on port 7001 and the npm registry on port 7002.
 const env = [
   'PATH=/opt/kubb/bin:$PATH',
@@ -43,13 +43,13 @@ const env = [
   'NPM_CONFIG_INCLUDE=dev',
   'NPM_CONFIG_REGISTRY=http://localhost:7002/',
   'NPM_CONFIG_UPDATE_NOTIFIER=false',
-  // Kubb v6 has only the registry at kubb.dev, so registry.mjs hands that request to port 7001. v5 takes the address.
-  'NODE_OPTIONS=--import=/opt/kubb/project/registry.mjs',
+  // Kubb v6 has only the registry at kubb.dev, so registry.js hands that request to port 7001. v5 takes the address.
+  'NODE_OPTIONS=--import=/opt/kubb/project/registry.js',
   'KUBB_REGISTRY=http://localhost:7001/registry',
   'KUBB_DISABLE_TELEMETRY=1',
 ].join(' ')
 // In a session of its own, so it outlives this command and the snapshot. As root, which owns the disk's files.
-await kernel.exec('sh', ['-c', `${env} setsid node runner.mjs >/tmp/runner.log 2>&1 </dev/null &`], { cwd: '/opt/kubb/project', user: 'root' })
+await kernel.exec('sh', ['-c', `${env} setsid node runner.js >/tmp/runner.log 2>&1 </dev/null &`], { cwd: '/opt/kubb/project', user: 'root' })
 
 const { runner, close } = await openRunnerSession(kernel, project)
 await runner.connect({ managed: true, runner: { slug: 'sandbox' }, studioVersion: 'snapshot' })
