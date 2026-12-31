@@ -144,7 +144,7 @@ export const unpluginFactory: UnpluginFactory<UnpluginKubbOptions | undefined, t
         } catch (error) {
           // unplugin's webpack and Rspack loader never settles when `load` throws, so report the error instead.
           if (meta.framework !== 'webpack' && meta.framework !== 'rspack') throw error
-          this.error(error as Error)
+          this.error(error instanceof Error ? error : new Error(String(error)))
           return 'export {}'
         }
       },

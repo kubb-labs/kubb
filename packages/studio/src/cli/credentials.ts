@@ -5,6 +5,7 @@ import process from 'node:process'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { findConfigFile, getConfigFolder } from '@internals/shared'
 import { resolveKubbDir } from '@internals/shared/cli'
+import { getErrorCode } from '@internals/utils'
 import type { RunnerPermission } from '../protocol.ts'
 
 /**
@@ -168,7 +169,7 @@ async function tryLock(lock: string): Promise<boolean> {
   const taken = await mkdir(lock).then(
     () => true,
     (error: unknown) => {
-      if (!(error instanceof Error) || !('code' in error) || error.code !== 'EEXIST') throw error
+      if (getErrorCode(error) !== 'EEXIST') throw error
       return false
     },
   )

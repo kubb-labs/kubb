@@ -4,7 +4,7 @@ import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { type Adapter, type Config, Diagnostics, type ExtensionKind, type Plugin, resolveMeta } from '@kubb/core'
 import { isAllowedPlugin, isOptionValue, isOutputKey, isOutputValue, isPlainObject, isSafeKey, toExportName, toPluginName } from '@internals/shared'
-import { getErrorMessage, isPathInside, toError } from '@internals/utils'
+import { getErrorCode, getErrorMessage, isPathInside, toError } from '@internals/utils'
 import type { InstalledExtensions, JSONKubbConfig } from '../protocol.ts'
 
 /**
@@ -21,7 +21,7 @@ import type { InstalledExtensions, JSONKubbConfig } from '../protocol.ts'
  * found. A missing peer throws the same code for another package, which is a load failure instead.
  */
 function isNotFound({ error, packageName }: { error: unknown; packageName: string }): boolean {
-  const code = (error as NodeJS.ErrnoException | undefined)?.code
+  const code = getErrorCode(error)
   if (code !== 'ERR_MODULE_NOT_FOUND' && code !== 'ERR_PACKAGE_PATH_NOT_EXPORTED' && code !== 'MODULE_NOT_FOUND') return false
   const message = getErrorMessage(error).replaceAll('\\', '/')
   // A missing package is named in quotes. A peer's error names this package only in the importing file's path.

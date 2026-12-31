@@ -342,7 +342,7 @@ class Runner {
             try {
               return await this.#configLoader.load()
             } catch (error) {
-              logger.error('runner:config', (error as Error).message, { configPath })
+              logger.error('runner:config', error instanceof Error ? error.message : String(error), { configPath })
               throw error
             }
           },

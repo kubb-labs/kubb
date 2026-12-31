@@ -6,7 +6,7 @@ import { connect as connectSocket, createServer } from 'node:net'
 import type { Server, Socket } from 'node:net'
 import path from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
-import { toError } from '@internals/utils'
+import { getErrorCode, toError } from '@internals/utils'
 import { Diagnostics } from '@kubb/core'
 import { x } from 'tinyexec'
 import '../runner/studio-diagnostics.ts'
@@ -135,7 +135,7 @@ function isAlive(pid: number): boolean {
     process.kill(pid, 0)
     return true
   } catch (error) {
-    return (error as NodeJS.ErrnoException).code === 'EPERM'
+    return getErrorCode(error) === 'EPERM'
   }
 }
 
@@ -191,12 +191,7 @@ export async function stopWorker(): Promise<boolean> {
   try {
     await requestWorker(record, 'stop')
   } catch (error) {
-    if (
-      (error as NodeJS.ErrnoException).code !== 'ECONNREFUSED' &&
-      isAlive(record.pid) &&
-      record.state !== 'stopped' &&
-      record.state !== 'authentication required'
-    ) {
+    if (getErrorCode(error) !== 'ECONNREFUSED' && isAlive(record.pid) && record.state !== 'stopped' && record.state !== 'authentication required') {
       throw new Diagnostics.Error({
         code: Diagnostics.code.studioWorkerFailed,
         severity: 'error',
@@ -261,7 +256,7 @@ class WorkerServer {
         this.#server.listen(port, '127.0.0.1', resolve)
       })
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'EADDRINUSE') throw error
+      if (getErrorCode(error) !== 'EADDRINUSE') throw error
       return false
     }
     this.#record.port = port

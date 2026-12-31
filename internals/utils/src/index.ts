@@ -1,6 +1,6 @@
 export { camelCase, capitalize, pascalCase, screamingSnakeCase, snakeCase } from './casing.ts'
 export { defined } from './defined.ts'
-export { createDiagnosticError, describeFetchFailure, getErrorChain, getErrorMessage, toError } from './errors.ts'
+export { createDiagnosticError, describeFetchFailure, getErrorChain, getErrorCode, getErrorMessage, toError } from './errors.ts'
 export { EventQueue } from './event-queue.ts'
 export { isCIEnvironment } from './is-ci-environment.ts'
 export { isRecord } from './is-record.ts'
