@@ -864,7 +864,7 @@ describe('kept generations', () => {
 
     const result = await run({ runner, runId: 'run-1', requestedBy: 'Stijn' })
 
-    expect(result.hashes).toStrictEqual({ 'src/gen/pet.ts': expect.stringMatching(/^[0-9a-f]{16}$/) })
+    expect(result.hashes).toStrictEqual({ 'src/gen/pet.ts': expect.stringMatching(/^[0-9a-f]{32}$/) })
     expect(result.versions).toStrictEqual({ kubb: '5.0.0-test', packages: expect.any(Object) })
     expect(result.changes).toBeUndefined()
     expect(await readdir(projectRoot)).toStrictEqual([])
@@ -920,7 +920,7 @@ describe('a dry run', () => {
 
     const result = await runner.startGeneration({ run: { id: 'run-1' }, config: {}, dryRun: true }).result()
 
-    expect(result.hashes).toStrictEqual({ 'src/gen/pet.ts': expect.stringMatching(/^[0-9a-f]{16}$/) })
+    expect(result.hashes).toStrictEqual({ 'src/gen/pet.ts': expect.stringMatching(/^[0-9a-f]{32}$/) })
     expect(x).not.toHaveBeenCalled()
     await expect(runner.readInput({ run: { id: 'run-1' } })).rejects.toThrow(RunnerMessage.GENERATION_GONE)
   })
