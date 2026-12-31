@@ -14,7 +14,9 @@ navigation:
 `kubb/nuxt` runs your `kubb.config.ts` once, in the client build, before the server build. It works with the Vite, webpack, and Rspack builders. [Build tool plugins](/docs/6.x/integrations/build-tools) covers the `config` option and how the build runs Kubb.
 
 > [!IMPORTANT]
-> The module skips `nuxt dev`. Run `kubb generate` before you start the dev server.
+> The module does not generate in `nuxt dev`. Run `kubb generate` before you start the dev server.
+
+Without `config`, the module looks for `kubb.config.ts` from the root of the Nuxt app. You can [import a spec as a module](/docs/6.x/integrations/build-tools#import-a-spec) in the Vue client and server builds and in `nuxt dev`, but not in Nitro code such as `server/api`.
 
 ::steps{level="2"}
 

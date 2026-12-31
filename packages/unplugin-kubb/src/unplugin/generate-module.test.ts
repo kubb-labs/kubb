@@ -3,7 +3,7 @@ import { adapterOas } from '@kubb/adapter-oas'
 import type { UserConfig } from '@kubb/core'
 import { describe, expect, test } from 'vitest'
 import { createSchemaPlugin, schemaAdapter } from './testing.ts'
-import { generateModule, selectConfig } from './generate-module.ts'
+import { generateModule, resolveInput, selectConfig } from './generate-module.ts'
 
 describe('generateModule', () => {
   test('merges the output of every plugin into one module without imports between them', async () => {
@@ -80,5 +80,16 @@ describe('selectConfig', () => {
     const empty = { input: '', output: { path: './gen' } }
 
     expect(selectConfig({ configs: [pets, empty], fileName: '/app/other.openapi.yaml', cwd: '/app' })).toBe(empty)
+  })
+})
+
+describe('resolveInput', () => {
+  test('resolves a path from cwd and root, and returns undefined for a URL, an empty string, or inline data', () => {
+    const output = { path: './gen' }
+
+    expect(resolveInput({ root: 'specs', input: './pet.openapi.yaml', output }, '/app')).toBe('/app/specs/pet.openapi.yaml')
+    expect(resolveInput({ input: 'https://example.com/openapi.json', output }, '/app')).toBeUndefined()
+    expect(resolveInput({ input: '', output }, '/app')).toBeUndefined()
+    expect(resolveInput({ input: { openapi: '3.0.3' }, output }, '/app')).toBeUndefined()
   })
 })

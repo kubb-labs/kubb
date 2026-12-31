@@ -117,7 +117,7 @@ export default defineConfig({
 
 ## Import a spec
 
-Import a `*.openapi.yaml` or `*.openapi.yml` file to get the output of every plugin in your config as one module. This also works in the Vite dev server.
+Import a `*.openapi.yaml` or `*.openapi.yml` file to get the output of every plugin in your config as one module. This also works in the Vite dev server, and with Nuxt in the dev server and the Vue server build, but not in Nitro code such as `server/api`.
 
 ```ts
 import { getPetById, petSchema } from './petStore.openapi.yaml'
@@ -131,9 +131,14 @@ For types in `tsc` and your editor, add [`openapi-import`](https://github.com/ku
 
 Your Kubb config. Without it, the plugin loads `kubb.config.ts` like the CLI does.
 
+### cwd
+
+The folder the lookup of `kubb.config.ts` starts from, when `config` is not set. It defaults to the current working directory, and the Nuxt module sets it to the root of the Nuxt app.
+
 ```typescript [Options]
 type Options = {
   config?: UserConfig
+  cwd?: string
 }
 ```
 

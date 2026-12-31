@@ -12,6 +12,12 @@ export type UnpluginKubbOptions = {
    * `kubb.config.*` the way the Kubb CLI finds it, from the current working directory up.
    */
   config?: UserConfig | undefined
+  /**
+   * Folder the lookup of `kubb.config.*` starts from, when `config` is not set.
+   *
+   * @default process.cwd()
+   */
+  cwd?: string | undefined
 }
 
 /** Spec files an import loads as a module, the extensions `openapi-import` registers too. A config's `input` file loads whatever its name. */
@@ -23,12 +29,13 @@ const jsonModuleSuffix = '.kubb.js'
 /** The spec file behind a module id, without the virtual prefix and suffix that a JSON spec gets under Vite. */
 const toSpecFile = (id: string) => (id.startsWith('\0') && id.endsWith(jsonModuleSuffix) ? id.slice(1, -jsonModuleSuffix.length) : id)
 
-const name = 'unplugin-kubb' as const
+const name = 'unplugin-kubb'
+
 async function report(events: AsyncIterable<KubbEvent>): Promise<void> {
   for await (const event of events) {
     const result = toGenerationResult(event)
     if (result) printSummary(result, { logLevel: logLevel.info })
-    // The summary only lists a build's diagnostics, so a warning raised outside one, such as schemas the configs define differently, prints here.
+    // The summary only lists a generation's diagnostics, so a warning raised outside one, such as schemas the configs define differently, prints here.
     if (event.type === eventName.message && event.data.level === 'warn') console.warn(`[${name}] ${event.data.message}`)
   }
 }
@@ -42,40 +49,50 @@ async function reportEvents(events: AsyncIterable<KubbEvent>): Promise<void> {
   }
 }
 
+// Callers throw this: webpack, Rspack, esbuild, and Farm contexts have no `this.error`. It keeps the
+// problem's code, help and location, so the bundler shows the same diagnostic.
+const toError = (problem: ProblemDiagnostic | undefined, message: string) =>
+  new Diagnostics.Error({ ...(problem ?? { code: Diagnostics.code.unknown, severity: 'error' }), message: `[${name}] ${message}` })
+
+/** The config passed as `config`, else the configs of the `kubb.config.*` found from `cwd` up. */
+async function loadConfigs(options: UnpluginKubbOptions | undefined): Promise<Array<UserConfig>> {
+  if (options?.config) return [options.config]
+
+  const file = findConfigFile(options?.cwd)
+  if (!file) {
+    throw new Diagnostics.Error({
+      code: Diagnostics.code.inputRequired,
+      severity: 'error',
+      message: `[${name}] Config is not set`,
+      help: 'Pass your Kubb config as the `config` option of the plugin, or add a `kubb.config.ts`.',
+      location: { kind: 'config' },
+    })
+  }
+  return loadConfigFile<UserConfig>({ file, cli: {} })
+}
+
 /**
- * Builds the Kubb unplugin for every unplugin bundler. `unplugin-kubb` runs the Kubb build once for
+ * Builds the Kubb unplugin for every unplugin bundler. `unplugin-kubb` runs the generation once for
  * each config with an `input` (only during `build` under Vite), and `unplugin-kubb:import` loads an
  * imported config `input` file, or a {@link specFilePattern} file, as one module. Without `config`, it loads `kubb.config.*`.
  */
 export const unpluginFactory: UnpluginFactory<UnpluginKubbOptions | undefined, true> = (options, meta) => {
-  // Throw: webpack, Rspack, esbuild, and Farm contexts have no `this.error`. Keep the problem's code,
-  // help and location, so the bundler shows the same diagnostic.
-  const fail = (problem: ProblemDiagnostic | undefined, message: string) =>
-    new Diagnostics.Error({ ...(problem ?? { code: Diagnostics.code.unknown, severity: 'error' }), message: `[${name}] ${message}` })
-
-  async function loadConfigs(): Promise<Array<UserConfig>> {
-    if (options?.config) return [options.config]
-
-    const file = findConfigFile()
-    if (!file) {
-      throw new Diagnostics.Error({
-        code: Diagnostics.code.inputRequired,
-        severity: 'error',
-        message: `[${name}] Config is not set`,
-        help: 'Pass your Kubb config as the `config` option of the plugin, or add a `kubb.config.ts`.',
-        location: { kind: 'config' },
-      })
-    }
-    return loadConfigFile<UserConfig>({ file, cli: {} })
-  }
-
   // Loaded once per instance, like the generation below: restart the build after editing the config file.
+  // A failed load is not kept, so the next build or import tries again.
   let loaded: Promise<Array<UserConfig>> | undefined
-  const loadConfigsOnce = () => (loaded ??= loadConfigs())
+  async function loadConfigsOrReset(): Promise<Array<UserConfig>> {
+    try {
+      return await loadConfigs(options)
+    } catch (error) {
+      loaded = undefined
+      throw error
+    }
+  }
+  const loadConfigsOnce = () => (loaded ??= loadConfigsOrReset())
 
-  async function runBuild() {
+  async function runGeneration() {
     const configs = (await loadConfigsOnce()).filter(hasInput).map(applyDefaults)
-    // Every config builds, so a failing one does not hide the others' output or errors. The first failure fails the host build.
+    // Every config generates, so a failing one does not hide the others' output or errors. The first failure fails the host build.
     let failed: Array<Diagnostic> | undefined
     const kubb = createKubb(configs)
     const reported = reportEvents(kubb.events)
@@ -87,7 +104,10 @@ export const unpluginFactory: UnpluginFactory<UnpluginKubbOptions | undefined, t
 
     const failedCount = Diagnostics.failedPlugins(failed).length
     const firstError = Diagnostics.errors(failed)[0]
-    throw fail(firstError, failedCount > 0 ? `Build Error with ${failedCount} failed plugins` : (firstError?.message ?? 'Build failed'))
+    throw toError(
+      firstError,
+      failedCount > 0 ? `Generation failed: ${failedCount} failed plugin${failedCount === 1 ? '' : 's'}` : (firstError?.message ?? 'Generation failed'),
+    )
   }
 
   // The `input` files of every config, so an import of one loads as a spec module whatever its name.
@@ -96,10 +116,10 @@ export const unpluginFactory: UnpluginFactory<UnpluginKubbOptions | undefined, t
   // A rerun with `output.clean` loops webpack and Rspack watchers, so generate once per instance.
   let generation: Promise<void> | undefined
 
-  // A failed build is not kept, so the next `buildStart` tries again.
-  async function runBuildOnce(): Promise<void> {
+  // A failed generation is not kept, so the next `buildStart` tries again.
+  async function runGenerationOnce(): Promise<void> {
     try {
-      await runBuild()
+      await runGeneration()
     } catch (error) {
       generation = undefined
       throw error
@@ -112,7 +132,7 @@ export const unpluginFactory: UnpluginFactory<UnpluginKubbOptions | undefined, t
       enforce: 'pre',
       apply: meta.framework === 'vite' ? 'build' : undefined,
       async buildStart() {
-        generation ??= runBuildOnce()
+        generation ??= runGenerationOnce()
         await generation
       },
     },
@@ -151,8 +171,10 @@ export const unpluginFactory: UnpluginFactory<UnpluginKubbOptions | undefined, t
               location: { kind: 'config' },
             })
           }
-          const { text, errors } = await generateModule({ root: path.dirname(id), input: id, config })
-          if (errors[0]) throw fail(errors[0], `${id}: ${errors[0].message}`)
+          const { text, errors, sources } = await generateModule({ root: path.dirname(id), input: id, config })
+          // A spec can `$ref` other files, so a change to one reloads the module in watch mode.
+          for (const source of sources) this.addWatchFile(source)
+          if (errors[0]) throw toError(errors[0], `${id}: ${errors[0].message}`)
 
           // Bundlers do not strip types from a `.yaml` module, so hand them JavaScript.
           // `moduleType` keeps Rolldown and Vite from parsing a `.json` spec module as JSON.
@@ -166,4 +188,13 @@ export const unpluginFactory: UnpluginFactory<UnpluginKubbOptions | undefined, t
       },
     },
   ]
+}
+
+/**
+ * The Kubb unplugin without the generation: only `unplugin-kubb:import`, which loads imported specs.
+ * Use it where the generation must not run: a dev server, or a build that follows one that already
+ * generated, such as Nuxt's server build after its client build.
+ */
+export const importUnpluginFactory: UnpluginFactory<UnpluginKubbOptions | undefined, true> = (options, meta) => {
+  return unpluginFactory(options, meta).filter((plugin) => plugin.name === `${name}:import`)
 }
