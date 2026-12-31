@@ -295,9 +295,6 @@ importers:
       '@kubb/studio':
         specifier: workspace:*
         version: link:../../packages/studio
-      jiti:
-        specifier: 2.7.0
-        version: 2.7.0
       kubb:
         specifier: workspace:*
         version: link:../../packages/kubb
@@ -425,6 +422,9 @@ importers:
       '@yuku-toolchain/wasm':
         specifier: 0.31.0
         version: 0.31.0
+      jiti:
+        specifier: ^2.7.0
+        version: 2.7.0
     devDependencies:
       '@clack/prompts':
         specifier: ^1.9.1

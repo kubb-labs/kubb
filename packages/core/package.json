@@ -73,7 +73,8 @@
     "typecheck": "tsc"
   },
   "dependencies": {
-    "@kubb/ast": "workspace:*"
+    "@kubb/ast": "workspace:*",
+    "jiti": "^2.7.0"
   },
   "devDependencies": {
     "@clack/prompts": "^1.9.1",

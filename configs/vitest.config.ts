@@ -9,7 +9,7 @@ export default defineConfig({
         // Keep the TypeScript compiler external so Vite never runs it through
         // import-analysis. Its bundle ships a sourceMappingURL without a .map,
         // which Vite 8.1.1 fails to read.
-        external: ['typescript', /[?&]kubb-load=/],
+        external: ['typescript'],
       },
     },
     coverage: {
