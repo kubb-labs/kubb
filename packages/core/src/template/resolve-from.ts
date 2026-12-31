@@ -119,7 +119,7 @@ export function resolveFrom<TSource extends PluginName | ProvideName = never>({
     const nodeOptions = resolvePluginOptions({ build, ctx, node, plugin: pluginName })
     if (nodeOptions || node.kind !== 'Schema' || pluginName !== ctx.plugin.name) return nodeOptions
     // Another run can write a schema that the current plugin leaves out, so its import stays, where an `override` puts the file.
-    const base = ctx.requirePlugin(pluginName).options as LocationOptions
+    const base: LocationOptions = ctx.requirePlugin(pluginName).options
     // A copy, since the schema's cached result for `base` is `null`.
     return ctx.getResolver(pluginName).default.options(node, { options: { ...base }, override: base.override })
   }

@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import nodeModule, { createRequire } from 'node:module'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { isObject } from '@internals/utils'
 import { needsTransform, transformSource } from './transform-source.ts'
 
 /**
@@ -183,7 +184,7 @@ export async function loadModule<T = unknown>(filePath: string, options?: LoadMo
   const url = pathToFileURL(filePath)
   url.searchParams.set(LOAD_PARAM, String(loads))
 
-  const mod = (await import(url.href)) as { default?: unknown }
-
-  return (options?.default ? (mod.default ?? mod) : mod) as T
+  const mod: unknown = await import(url.href)
+  const value = options?.default && isObject(mod) ? (mod.default ?? mod) : mod
+  return value as T
 }

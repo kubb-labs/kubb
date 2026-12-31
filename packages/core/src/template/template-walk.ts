@@ -1,4 +1,4 @@
-import { toError } from '@internals/utils'
+import { isObject, toError } from '@internals/utils'
 import { ast, type FileNode, type OperationNode, type SchemaNode } from '@kubb/ast'
 import { type BuildState, readOwnResolver, readResolver } from './build-state.ts'
 import { resolveFile } from './template-file.ts'
@@ -11,7 +11,7 @@ const NO_NAMES: ReadonlySet<string> = new Set()
 
 /** Whether a template returned files, rather than JSX or a value Kubb cannot write. */
 function isFileResult(result: unknown): result is FileNode | Array<FileNode> {
-  return Array.isArray(result) || (result as { kind?: unknown } | null | undefined)?.kind === ast.node.kinds.file
+  return Array.isArray(result) || (isObject(result) && result.kind === ast.node.kinds.file)
 }
 
 export type Resolved<TNode> = { transformedNode: TNode; options: NormalizedPlugin['options'] }
@@ -66,7 +66,7 @@ function resolveOperation({ ctx, state, node }: { ctx: TemplateContext; state: W
   if (cached instanceof Error) throw cached
   if (cached !== undefined) return cached
   try {
-    const resolved = resolveNode(ctx.plugin as NormalizedPlugin, state.resolver, node)
+    const resolved = resolveNode(ctx.plugin, state.resolver, node)
     state.resolvedOperations.set(node, resolved)
     return resolved
   } catch (caughtError) {
@@ -89,7 +89,7 @@ function keptOperations({ ctx, state }: { ctx: TemplateContext; state: WalkState
 
 // A schemaName exclude also drops the schemas only the excluded schemas reference.
 function unusedSchemaNames(ctx: TemplateContext, resolver: Resolver, operations: Array<OperationNode>): Set<string> {
-  const exclude = (ctx.plugin as NormalizedPlugin).options.exclude?.filter(({ type }) => type === 'schemaName') ?? []
+  const exclude = ctx.plugin.options.exclude?.filter(({ type }) => type === 'schemaName') ?? []
   const excluded: Array<SchemaNode> = []
   const kept: Array<SchemaNode> = []
   for (const node of ctx.schemas) {
@@ -112,7 +112,7 @@ function unusedSchemaNames(ctx: TemplateContext, resolver: Resolver, operations:
 // Names the walk leaves out: schemas only an excluded schema uses, and schemas an operation-based include does not use.
 function skippedSchemaNames({ ctx, state }: { ctx: TemplateContext; state: WalkState }): ReadonlySet<string> {
   const { resolver } = state
-  const { include, exclude } = (ctx.plugin as NormalizedPlugin).options
+  const { include, exclude } = ctx.plugin.options
   const byExclude = hasSchemaName(exclude)
   const byOperation = !hasSchemaName(include) && include?.some(({ type }) => operationFilterTypes.has(type))
   // Most configs set neither, and then no schema or operation is read here.
@@ -134,7 +134,7 @@ function retainSchema(ctx: TemplateContext, state: WalkState, node: SchemaNode, 
   const { resolver } = state
   try {
     // Macros run for a skipped schema too, so every plugin sees the same macro calls.
-    const resolved = resolveNode(ctx.plugin as NormalizedPlugin, resolver, node, skip)
+    const resolved = resolveNode(ctx.plugin, resolver, node, skip)
     const schemaName = resolved?.transformedNode.name
     if (!resolved || state.skipped.has(schemaName ?? '')) return null
     state.schemas.set(node, resolved)
@@ -189,7 +189,7 @@ function inheritOverrides(base: NormalizedPlugin['options'], kept: Map<string, R
 
 // Applies the schemaName rules that read schema references, once the walk kept its schemas.
 function followSchemaNameRules(ctx: TemplateContext, state: WalkState): void {
-  const options = (ctx.plugin as NormalizedPlugin).options
+  const options = ctx.plugin.options
   const keeps = hasSchemaName(options.include)
   const inherits = hasSchemaName(options.override)
   if (!keeps && !inherits) return
@@ -309,7 +309,7 @@ function withOptions({
   base: TemplateContext
   options: NormalizedPlugin['options']
 }): TemplateContext {
-  const plugin = base.plugin as NormalizedPlugin
+  const plugin = base.plugin
   if (options === plugin.options) {
     // Built at the first node, where a failing factory is reported.
     // oxlint-disable-next-line typescript/no-meaningless-void-operator -- Reads the getter that builds the printer.

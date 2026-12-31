@@ -1,10 +1,10 @@
 import { resolve } from 'node:path'
 import { styleText } from 'node:util'
-import { getInputPath, memo, redactUrl } from '@internals/utils'
+import { getInputPath, memo, redactUrl, type ValueOf } from '@internals/utils'
 import { type Config, type Diagnostic, eventName, getEventSource, type KubbEvent, type Run } from '@kubb/core'
 import { FileChangeTracker, type OutputChanges } from '../../generation/file-changes.ts'
 import { toGenerationResult } from '../../generation/generation.ts'
-import { printSummary, type PrintSummaryOptions } from '../../summary/print-summary.ts'
+import { printSummary } from '../../summary/print-summary.ts'
 import { type GenerationResult, logLevel as logLevelMap, type Versions } from '../../generation/generation-result.ts'
 import { writer as defaultWriter } from '../log/log.ts'
 import { createLoggerContext, type LoggerContext } from './context.ts'
@@ -17,7 +17,7 @@ import type { LoggerWriter } from '../writer/logger-writer.ts'
 
 export type SummaryOptions = {
   /** Output verbosity. Use the {@link logLevelMap} constants. */
-  logLevel: number
+  logLevel: ValueOf<typeof logLevelMap>
   /** Overrides the terminal-based pick, such as the plain writer for `kubb studio build`. */
   writer?: LoggerWriter
   /**
@@ -156,7 +156,7 @@ class Summary {
     const compared = result.status === 'failed' ? undefined : await this.#tracker?.changesOf(config)
     const passedTitle = config.output.write === false ? '✓ Built in memory' : '✓ Generation succeeded'
     printSummary(withChanges({ result, compared }), {
-      logLevel: logLevel as PrintSummaryOptions['logLevel'],
+      logLevel,
       render: (lines, { status }) =>
         this.#draw({ lines, title: status === 'failed' ? styleText('red', this.#printer.failedTitle()) : styleText('green', passedTitle) }),
       audience: human ? 'human' : 'agent',

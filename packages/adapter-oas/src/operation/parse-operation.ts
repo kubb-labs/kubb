@@ -1,4 +1,4 @@
-import { escapePointerToken, pickStrings } from '@internals/utils'
+import { escapePointerToken, isObject, pickStrings } from '@internals/utils'
 import type { OpenAPIV3_1 } from 'openapi-types'
 import { pascalCase } from '@kubb/core'
 import { ast } from '@kubb/kit'
@@ -56,15 +56,17 @@ function getRequestBody({ operation, refs }: OperationContext): OpenAPIV3_1.Requ
   return refs.deref<OpenAPIV3_1.RequestBodyObject>(operation.schema.requestBody)
 }
 
+function isParameter(value: unknown): value is ParameterObject {
+  return isObject(value) && 'in' in value && 'name' in value
+}
+
 /** Merges path-level and operation-level parameters; operation-level wins per `in:name`. */
 export function getParameters({ operation, refs }: OperationContext): Array<{ param: ParameterObject; pointer: string }> {
   // Each parameter keeps the pointer of the entry that declares it, on the path item or the operation.
   const resolveParams = (params: Array<unknown>, pointer: string) =>
     params.flatMap((entry, index) => {
       const param = refs.derefKeepingRef(entry)
-      return param && typeof param === 'object' && 'in' in param && 'name' in param
-        ? [{ param: param as ParameterObject, pointer: `${pointer}/parameters/${index}` }]
-        : []
+      return isParameter(param) ? [{ param, pointer: `${pointer}/parameters/${index}` }] : []
     })
 
   const pathPointer = `#/paths/${escapePointerToken(operation.path)}`

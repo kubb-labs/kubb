@@ -1,6 +1,6 @@
 import { createRenamer, escapePointerToken, isObject, isRecord, memo } from '@internals/utils'
 import { pascalCase } from '@kubb/core'
-import { isReference, type Refs, type SchemaObject } from '@kubb/schema-json'
+import { isReference, isSchema, type Refs, type SchemaObject } from '@kubb/schema-json'
 import type { ContentType, Document } from '../document/document.ts'
 
 /**
@@ -78,10 +78,10 @@ function extractSchemaFromContent(
 
   const firstContentType = Object.keys(content)[0] ?? 'application/json'
   const targetContentType = preferredContentType ?? firstContentType
-  const contentSchema = content[targetContentType] as { schema?: SchemaObject } | undefined
-  const schema = contentSchema?.schema
+  const contentSchema = content[targetContentType]
+  const schema = isRecord(contentSchema) ? contentSchema.schema : undefined
 
-  if (!schema || isReference(schema)) return null
+  if (!isSchema(schema) || isReference(schema)) return null
   return { schema, contentType: targetContentType }
 }
 
@@ -149,11 +149,11 @@ function collectNestedDefinitions({ schema, pointer, name }: Location & { name: 
   const definitions = (['$defs', 'definitions'] as const)
     .filter((keyword) => isRecord(schema[keyword]))
     .flatMap((keyword) => getEntries(schema[keyword], `${pointer}/${keyword}`))
-    .filter((entry) => isRecord(entry.schema))
     .flatMap((entry) => {
+      if (!isSchema(entry.schema)) return []
       const originalName = `${name}_${entry.key}`
       const nested = collectNestedDefinitions({ schema: entry.schema, pointer: entry.pointer, name: originalName })
-      return [{ schema: entry.schema as SchemaObject, ref: entry.pointer, originalName }, ...nested]
+      return [{ schema: entry.schema, ref: entry.pointer, originalName }, ...nested]
     })
 
   return [...definitions, ...getChildSchemas(schema, pointer).flatMap((child) => collectNestedDefinitions({ ...child, name }))]
@@ -241,7 +241,7 @@ function listContentSchemas({
   refs: Refs
 }): Array<SchemaWithMetadata> {
   return Object.entries(document.components?.[source] ?? {}).flatMap(([name, item]) => {
-    const extracted = extractSchemaFromContent((item as { content?: Record<string, unknown> }).content, contentType)
+    const extracted = extractSchemaFromContent(isRecord(item) && isRecord(item.content) ? item.content : undefined, contentType)
     if (!extracted) return []
     const ref = `#/components/${source}/${escapePointerToken(name)}`
     const pointer = `${ref}/content/${escapePointerToken(extracted.contentType)}/schema`

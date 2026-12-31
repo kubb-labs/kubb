@@ -3,7 +3,7 @@ import { Diagnostics } from '../diagnostics/diagnostics.ts'
 import type { DiagnosticError } from '../diagnostics/diagnostics.ts'
 import type { Plugin, Group, NormalizedPlugin, Output } from './plugin.ts'
 import { normalizeOutput } from './plugin.ts'
-import { checkCompatibility, checkDependencies, type ExtensionKind, type ExtensionMeta, resolveMeta } from './extension.ts'
+import { checkCompatibility, checkDependencies, type ExtensionKind, resolveMeta } from './extension.ts'
 import type { Config } from '../config/config.ts'
 
 /**
@@ -86,7 +86,8 @@ function assertExtension({ extension, kind, path }: { extension: unknown; kind: 
 
   const expected = kind === 'adapter' ? 'an adapter' : `a ${kind}`
   // A factory of `defineExtension` has an internal function name, so the user knows it by the name in its `meta`.
-  const factory = typeof extension === 'function' ? (extension as { meta?: ExtensionMeta }).meta?.name : undefined
+  const meta: unknown = typeof extension === 'function' ? Reflect.get(extension, 'meta') : undefined
+  const factory = isRecord(meta) && typeof meta.name === 'string' ? meta.name : undefined
   if (factory) {
     throw new Diagnostics.Error({
       code: Diagnostics.code.invalidPluginOptions,

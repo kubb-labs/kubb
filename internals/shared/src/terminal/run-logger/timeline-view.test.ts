@@ -35,7 +35,7 @@ function runEvents({ betweenSteps, duringPlugins }: { betweenSteps?: KubbEventIn
 }
 
 /** The rich view of `events` as a person reads it, with the durations that change between runs replaced by `Nms`. */
-async function render(events: Array<KubbEventInput>, level: number = logLevel.info): Promise<Array<string>> {
+async function render(events: Array<KubbEventInput>, level: (typeof logLevel)[keyof typeof logLevel] = logLevel.info): Promise<Array<string>> {
   const lines: Array<string> = []
   const summary = installSummary({ logLevel: level, writer: createRichLines((line) => lines.push(line)), version: '6.0.0' })
   const run = createRun()

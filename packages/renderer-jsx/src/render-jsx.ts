@@ -1,4 +1,4 @@
-import { createDiagnosticError } from '@internals/utils'
+import { createDiagnosticError, isObject } from '@internals/utils'
 import { ast } from '@kubb/ast'
 import { Fragment, isKubbElement, type JSX } from './jsx-runtime.ts'
 import type { KubbReactElement } from './kubb-react-element.ts'
@@ -14,7 +14,7 @@ function renderError({ message, help }: { message: string; help: string }): Erro
 }
 
 function unexpectedValue(value: unknown): never {
-  if (typeof (value as { then?: unknown }).then === 'function') {
+  if (isObject(value) && typeof value.then === 'function') {
     throw renderError({
       message: '[jsx] A component returned a Promise. Kubb JSX does not support async components.',
       help: 'Load the data before rendering, and keep every component synchronous.',

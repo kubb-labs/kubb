@@ -1,4 +1,4 @@
-import { escapePointerToken } from '@internals/utils'
+import { escapePointerToken, isObject } from '@internals/utils'
 import { pascalCase } from '@kubb/core'
 import { Diagnostics } from '@kubb/kit'
 import type { Refs } from '@kubb/schema-json'
@@ -92,6 +92,10 @@ function withUniqueOperationIds(operations: Array<Operation>): Array<Operation> 
   })
 }
 
+function isOperation(value: unknown): value is OperationObject {
+  return isObject(value)
+}
+
 /**
  * Lists the operations of one path: the fixed methods first, then the OpenAPI 3.2 `additionalOperations`.
  */
@@ -100,9 +104,7 @@ function listPathOperations(path: string, pathItem: PathItemObject): Array<Opera
   // The spec forbids a fixed method here; such an entry would also take the fixed operation's pointer.
   const additional = Object.entries(pathItem.additionalOperations ?? {}).filter(([method]) => !SUPPORTED_METHODS.has(method.toLowerCase()))
 
-  return [...fixed, ...additional]
-    .filter(([, schema]) => schema && typeof schema === 'object')
-    .map(([method, schema]) => ({ path, method, schema: schema as OperationObject, pathItem }))
+  return [...fixed, ...additional].flatMap(([method, schema]) => (isOperation(schema) ? [{ path, method, schema, pathItem }] : []))
 }
 
 /**

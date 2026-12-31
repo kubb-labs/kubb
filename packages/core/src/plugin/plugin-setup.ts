@@ -1,4 +1,4 @@
-import { isRecord, type PossiblePromise } from '@internals/utils'
+import { isRecord, keysOf, type PossiblePromise } from '@internals/utils'
 import type { FileNode, Macro, UserFileNode } from '@kubb/ast'
 import * as z from 'zod/mini'
 import { toDotPath } from 'zod/v4/core'
@@ -158,7 +158,7 @@ const partShape = {
 const partsSchema = z.looseObject(partShape)
 
 // Every part, in the order the docs and the messages list them.
-const partNames = Object.keys(partShape) as Array<PartName>
+const partNames = keysOf(partShape)
 
 const partList = `The parts are ${partNames.map((name) => `\`${name}\``).join(', ')}.`
 

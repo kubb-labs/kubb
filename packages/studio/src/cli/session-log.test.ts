@@ -27,7 +27,7 @@ function memoryConfig({ name = 'petstore', root = '/tmp' }: { name?: string; roo
 }
 
 /** The lines `send` prints outside an interactive terminal, so the output is plain text. */
-async function render(send: (session: Session) => Promise<void>, level: number = logLevel.info): Promise<Array<string>> {
+async function render(send: (session: Session) => Promise<void>, level: (typeof logLevel)[keyof typeof logLevel] = logLevel.info): Promise<Array<string>> {
   using _output = usePlainOutput()
   const lines: Array<string> = []
   using _log = vi.spyOn(console, 'log').mockImplementation((line) => void lines.push(String(line)))

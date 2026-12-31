@@ -1,6 +1,5 @@
 import { once } from 'node:events'
 import { createServer, type Server } from 'node:http'
-import type { AddressInfo } from 'node:net'
 
 export type HealthServerOptions = {
   version: string
@@ -32,7 +31,10 @@ class HealthServer {
     this.#server.listen(port, host)
     await once(this.#server, 'listening')
 
-    return (this.#server.address() as AddressInfo).port
+    const address = this.#server.address()
+    if (address === null || typeof address === 'string') throw new Error('The health server has no port to report')
+
+    return address.port
   }
 }
 

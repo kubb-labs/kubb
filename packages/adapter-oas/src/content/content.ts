@@ -7,7 +7,11 @@ import type { Document, EncodingObject, ExampleObject, MediaTypeObject } from '.
 import { getItemShape } from './event-stream.ts'
 import { getItemSchema, isEventStream, isStream } from './media-type.ts'
 
-const PARAMETER_STYLES = new Set(['matrix', 'label', 'form', 'simple', 'spaceDelimited', 'pipeDelimited', 'deepObject', 'cookie'])
+const PARAMETER_STYLES: ReadonlySet<string> = new Set(['matrix', 'label', 'form', 'simple', 'spaceDelimited', 'pipeDelimited', 'deepObject', 'cookie'])
+
+function isParameterStyle(style: string): style is ast.ParameterStyle {
+  return PARAMETER_STYLES.has(style)
+}
 
 export function pickStyleFields({ style, explode, allowReserved }: { style?: string; explode?: boolean; allowReserved?: boolean }): {
   style?: ast.ParameterStyle
@@ -15,7 +19,7 @@ export function pickStyleFields({ style, explode, allowReserved }: { style?: str
   allowReserved?: boolean
 } {
   return {
-    ...(style !== undefined && PARAMETER_STYLES.has(style) ? { style: style as ast.ParameterStyle } : {}),
+    ...(style !== undefined && isParameterStyle(style) ? { style } : {}),
     ...(explode !== undefined ? { explode } : {}),
     ...(allowReserved !== undefined ? { allowReserved } : {}),
   }

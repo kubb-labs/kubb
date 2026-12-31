@@ -6,7 +6,8 @@ import { type DiscriminatorValue, lookUp, pinsProperty, propertyTypeOf, typedKey
 import { requireDiscriminator } from './require-discriminator.ts'
 import type { ParseFn } from '../schema/convert-context.ts'
 import type { Refs } from '../schema/refs.ts'
-import type { DiscriminatorMode, DiscriminatorObject, ReferenceObject, SchemaObject } from '../schema/schema-object.ts'
+import type { DiscriminatorMode, DiscriminatorObject } from '../schema/schema-object.ts'
+import { isSchema, toSubschema } from '../schema/subschemas.ts'
 
 export type NarrowOptions = {
   discriminator: DiscriminatorObject
@@ -82,11 +83,11 @@ function narrowMember({
   refs,
 }: NarrowOptions & { member: unknown }): ast.SchemaNode {
   const { propertyName, mapping } = discriminator
-  const node = parse({ schema: member as SchemaObject, name })
+  const node = parse({ schema: toSubschema(member), name })
   const keys = getDiscriminatorKeys({ member, discriminator, refs })
   if (!keys.length || !isObjectLike(member, refs)) return node
 
-  const values = typedKeys({ keys, propertyType: propertyTypeOf({ schema: member as ReferenceObject, propertyName, refs }) ?? parentType })
+  const values = typedKeys({ keys, propertyType: propertyTypeOf({ schema: isSchema(member) ? member : undefined, propertyName, refs }) ?? parentType })
   const isPreserve = discriminatorMode === 'preserve'
   if (isPreserve && mapping && isPinnedTo({ node, propertyName, values })) return requireDiscriminator({ node, propertyName, parse, refs })
   const memberOf = isPreserve ? findEnumMemberOf({ nodes: [node], propertyName, values }) : undefined
