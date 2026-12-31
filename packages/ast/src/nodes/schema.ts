@@ -45,7 +45,7 @@ export type SchemaNodeBase = BaseNode & {
    * `null` means Kubb has processed this and determined there is no applicable name.
    * `undefined` means the name has not been set yet.
    */
-  name?: string | null
+  name?: string | null | undefined
   /**
    * Short schema title.
    */
@@ -61,11 +61,11 @@ export type SchemaNodeBase = BaseNode & {
   /**
    * Whether the field is optional.
    */
-  optional?: boolean
+  optional?: boolean | undefined
   /**
    * Both optional and nullable (`optional` + `nullable`).
    */
-  nullish?: boolean
+  nullish?: boolean | undefined
   /**
    * Whether the schema is deprecated.
    */
@@ -73,11 +73,11 @@ export type SchemaNodeBase = BaseNode & {
   /**
    * Whether the schema is read-only.
    */
-  readOnly?: boolean
+  readOnly?: boolean | undefined
   /**
    * Whether the schema is write-only.
    */
-  writeOnly?: boolean
+  writeOnly?: boolean | undefined
   /**
    * Default value.
    */
@@ -90,7 +90,7 @@ export type SchemaNodeBase = BaseNode & {
    * Base primitive type.
    * For example, this is `'string'` for a `uuid` schema.
    */
-  primitive?: PrimitiveSchemaType
+  primitive?: PrimitiveSchemaType | undefined
   /**
    * Schema `format` value.
    */
@@ -327,7 +327,7 @@ export type EnumSchemaNode = SchemaNodeBase & {
   /**
    * The referenced enum these values narrow, such as `PetType` for a discriminant `'cat'`. Not walked, so it adds no import.
    */
-  memberOf?: RefSchemaNode
+  memberOf?: RefSchemaNode | undefined
 }
 
 /**

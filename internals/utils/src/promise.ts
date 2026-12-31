@@ -100,7 +100,7 @@ class LastEntryStore<TKey, TValue> extends BoundedStore<TKey, TValue> {
 function createStore<TKey, TValue>(options?: { weak?: false; max?: undefined }): Map<TKey, TValue>
 function createStore<TKey extends WeakKey, TValue>(options: { weak: true; max?: undefined }): WeakMap<TKey, TValue>
 function createStore<TKey, TValue>(options: { max: number; weak?: false }): Store<TKey, TValue>
-function createStore<TKey, TValue>({ weak, max }: { weak?: boolean; max?: number } = {}): Store<TKey, TValue> {
+function createStore<TKey, TValue>({ weak, max }: { weak?: boolean; max?: number | undefined } = {}): Store<TKey, TValue> {
   if (weak) return new WeakMap<WeakKey, TValue>() as Store<TKey, TValue>
   if (max === undefined) return new Map<TKey, TValue>()
   if (max !== 1) return new BoundedStore<TKey, TValue>(max)

@@ -40,7 +40,7 @@ const INDEX_ABOVE_IMPORTS = 128
 
 type Form = 'named' | 'default' | '*'
 
-type Statement = { path: string; root?: string | null; form: Form; space: Space; names: Array<ModuleName> }
+type Statement = { path: string; root?: string | null | undefined; form: Form; space: Space; names: Array<ModuleName> }
 
 const importForm = (item: ModuleName): Form => (item.alias && (item.name === '*' || item.name === 'default') ? item.name : 'named')
 const exportForm = (item: ModuleName): Form => (item.name === '*' ? '*' : 'named')
@@ -96,7 +96,7 @@ export function getRelativePath(root: string, filePath: string): string {
 }
 
 /** The specifier a member is written with, so sorting on it gives the same order on every OS. */
-function specifier(node: { path: string; root?: string | null }): string {
+function specifier(node: { path: string; root?: string | null | undefined }): string {
   return node.root ? getRelativePath(node.root, node.path) : node.path
 }
 

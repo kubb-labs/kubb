@@ -88,15 +88,15 @@ export type InputMeta = {
   /**
    * API title from `info.title` in the source document.
    */
-  title?: string
+  title?: string | undefined
   /**
    * API description from `info.description` in the source document.
    */
-  description?: string
+  description?: string | undefined
   /**
    * API version string from `info.version` in the source document.
    */
-  version?: string
+  version?: string | undefined
   summary?: string
   termsOfService?: string
   contact?: { name?: string; url?: string; email?: string }
@@ -105,7 +105,7 @@ export type InputMeta = {
   /**
    * Resolved base URL from the first matching server entry in the source document.
    */
-  baseURL?: string | null
+  baseURL?: string | null | undefined
   /**
    * The server index the adapter was configured with. A plugin uses it to pick the server at the same position in an
    * operation's or a path's own `servers`. It counts the source document's entries, including any without a URL.

@@ -68,7 +68,12 @@ function fromIn(ctx: TestContext, plugin?: string): Omit<From, 'resolver'> & { r
   return resolveFrom({ build: ctx.build, ctx, source: plugin as never }) as never
 }
 
-function provideIn(ctx: TestContext, plugin: string, resolver: () => Resolver, { priority, name = 'types' }: { priority?: number; name?: string } = {}) {
+function provideIn(
+  ctx: TestContext,
+  plugin: string,
+  resolver: () => Resolver,
+  { priority, name = 'types' }: { priority?: number | undefined; name?: string } = {},
+) {
   registerProvided({ build: ctx.build, plugin, name, resolver, priority })
 }
 

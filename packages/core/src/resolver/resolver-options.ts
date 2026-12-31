@@ -27,7 +27,7 @@ export type ResolvePathOptions = ResolverPathParams & {
   /** Active output config; `output.path` is the base directory. */
   output: Output
   /** Optional grouping strategy applied to `tag` (tag grouping) or `path` (path grouping). */
-  group?: Group
+  group?: Group | undefined
 }
 
 /**
@@ -38,9 +38,9 @@ export type ResolverFileParams = {
   name: string
   extname: FileNode['extname']
   /** Tag value used when `group.type === 'tag'`. */
-  tag?: string
+  tag?: string | undefined
   /** Path value used when `group.type === 'path'`. */
-  path?: string
+  path?: string | undefined
 }
 
 /**
@@ -55,7 +55,7 @@ export type ResolverFileParams = {
 export type ResolveFileOptions = ResolverFileParams & {
   root: string
   output: Output
-  group?: Group
+  group?: Group | undefined
 }
 
 /**
@@ -104,14 +104,14 @@ export type ResolveBannerFile = {
   /** File name only, e.g. `'stocks.ts'`. */
   baseName: string
   /** `true` for `index.ts` re-export barrels. */
-  isBarrel?: boolean
+  isBarrel?: boolean | undefined
 }
 
 /** Context passed to `resolver.default.banner` and `resolver.default.footer`. */
 export type ResolveBannerContext = {
-  output?: Pick<Output, 'banner' | 'footer'>
+  output?: Pick<Output, 'banner' | 'footer'> | undefined
   config: Config
-  file?: ResolveBannerFile
+  file?: ResolveBannerFile | undefined
 }
 
 /** Raw resolver fields passed to `createResolver` or patched through `Resolver.merge`. `default` is the built-in machinery and is not user-settable. */
@@ -120,7 +120,7 @@ export type ResolverBuildOptions = {
   name?: (name: string) => string
   file?: ResolverFile
   /** The absolute `shared.path` and the shared schemas this build defines, set by `Generation` so `file` places them under it. */
-  shared?: { path: string; schemas: Array<string> }
+  shared?: { path: string; schemas: Array<string> } | undefined
 }
 
 /**
@@ -137,13 +137,13 @@ export type ResolveNameOptions = {
   key: string | ReadonlyArray<string | undefined>
   name: string
   /** Compares emitted identifiers while returning raw names. Return several names when one declaration emits more than one identifier. */
-  normalize?: (name: string) => string | ReadonlyArray<string>
+  normalize?: ((name: string) => string | ReadonlyArray<string>) | undefined
   /**
    * `'file'` dedupes file names apart from identifiers, so a file and the hook it holds can share a name.
    *
    * @default 'name'
    */
-  scope?: 'name' | 'file'
+  scope?: 'name' | 'file' | undefined
 }
 
 /**

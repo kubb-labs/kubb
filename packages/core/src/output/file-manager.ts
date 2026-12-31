@@ -21,7 +21,7 @@ export type ParseOptions = {
   /**
    * The extension written on relative specifiers, per file extension. See `output.extension`.
    */
-  extension?: typescript.ImportExtension
+  extension?: typescript.ImportExtension | undefined
 }
 
 export type WriteOptions = ParseOptions & {
@@ -31,22 +31,22 @@ export type WriteOptions = ParseOptions & {
    * @default true
    */
   write?: boolean
-  signal?: AbortSignal
+  signal?: AbortSignal | undefined
   /**
    * Directories `output.clean` emptied right before this write. Files under them cannot exist yet, so they
    * are written without reading the previous value back.
    */
-  cleaned?: Array<string>
+  cleaned?: Array<string> | undefined
   /**
    * The absolute `shared.path` with a digest of what every config of this run wrote under it, keyed by file path.
    */
-  shared?: { path: string; written: Map<string, string> }
+  shared?: { path: string; written: Map<string, string> } | undefined
   config?: Config
   /**
    * Receives the files step as events, and each printed file on `kubb:file:processed`. `config` names the root the
    * paths of the events are relative to.
    */
-  run?: Run
+  run?: Run | undefined
 }
 
 function joinSources(file: FileNode): string {
@@ -143,7 +143,7 @@ function firstPaths(paths: Array<string>): string {
 }
 
 /** Reports finished files in input order: each finished file flushes the run of finished files ahead of it as one update. */
-function createProgress({ files, config, run }: Required<Pick<WriteOptions, 'config' | 'run'>> & { files: Array<FileNode> }): (index: number) => Promise<void> {
+function createProgress({ files, config, run }: { files: Array<FileNode>; config: Config; run: Run }): (index: number) => Promise<void> {
   const finished: Array<boolean> = []
   let flushed = 0
   return async (index) => {

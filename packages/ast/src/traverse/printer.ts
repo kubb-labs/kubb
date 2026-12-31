@@ -36,7 +36,7 @@ export type PrinterHandlerContext<TOutput, TOptions extends object> = {
    */
   options: TOptions
   /** The schema node whose handler called `this.transform`, `undefined` at the root. */
-  parent?: SchemaNode
+  parent?: SchemaNode | undefined
 }
 
 /**

@@ -16,24 +16,24 @@ export type ExtensionManifestOption = {
   /** Where the value lives, such as `['output', 'path']`. */
   path: Array<string>
   label: string
-  description?: string
+  description?: string | undefined
   type: 'select' | 'boolean' | 'text' | 'number' | 'list'
   /** The extension's runtime default, shown when the option is unset. */
-  default?: JSONValue
+  default?: JSONValue | undefined
   /** For `text`, `number`, and `list`: an example shown while the field is empty, such as `https://api.example.com`. */
-  placeholder?: string
+  placeholder?: string | undefined
   /** For `text`: the value can span several lines, such as a file banner. */
-  multiline?: boolean
+  multiline?: boolean | undefined
   /** For `select`. A choice with value `null` leaves the option unset. */
-  choices?: Array<{ label?: string; value: JSONValue }>
+  choices?: Array<{ label?: string | undefined; value: JSONValue }> | undefined
   /** For `boolean`: the value written for `true`, `true` when unset. */
-  trueValue?: JSONValue
+  trueValue?: JSONValue | undefined
   /** For `boolean`: the value written for `false`, `false` when unset. */
-  falseValue?: JSONValue
+  falseValue?: JSONValue | undefined
   /** For `list`: template for each entry, where every `"$item"` string is replaced by the entry. */
-  item?: JSONValue
+  item?: JSONValue | undefined
   /** For `list`: upper-case each entry before writing it. */
-  itemCase?: 'upper'
+  itemCase?: 'upper' | undefined
 }
 
 /**
@@ -53,7 +53,7 @@ export type ExtensionManifestOption = {
  * ```
  */
 export type ExtensionManifest = {
-  $schema?: string
+  $schema?: string | undefined
   kind: ExtensionKind
   /** Equals the extension's `meta.name`. */
   name: string
@@ -61,28 +61,28 @@ export type ExtensionManifest = {
   export: string
   displayName: string
   description: string
-  category?: string
-  icon?: { light: string; dark?: string }
-  tags?: Array<string>
-  docs?: string
+  category?: string | undefined
+  icon?: { light: string; dark?: string | undefined } | undefined
+  tags?: Array<string> | undefined
+  docs?: string | undefined
   /** People who maintain the extension, shown on its kubb.dev page. */
-  maintainers?: Array<{ name: string; github?: string }>
+  maintainers?: Array<{ name: string; github?: string | undefined }> | undefined
   /** Names of the extensions that must be in the same config, such as `['plugin-ts']`. */
-  dependencies?: Array<string>
+  dependencies?: Array<string> | undefined
   /** Names of the extensions used when they are in the config, or needed only for some option values, such as `['plugin-faker']`. */
-  optionalDependencies?: Array<string>
+  optionalDependencies?: Array<string> | undefined
   /**
    * npm packages the generated code imports at runtime, with the semver range it supports, such as
    * `{ "zod": "^4.0.0" }`. `kubb add`, `kubb init`, and `kubb update` install the ones the project lacks as
    * regular dependencies.
    */
-  runtimeDependencies?: Record<string, string>
-  compatibility?: { kubb?: string; node?: string }
+  runtimeDependencies?: Record<string, string> | undefined
+  compatibility?: { kubb?: string | undefined; node?: string | undefined } | undefined
   /** Plugins only: `client` ships the HTTP client runtime, `consumer` calls one but ships none. */
-  role?: 'client' | 'consumer'
+  role?: 'client' | 'consumer' | undefined
   /** The extension is in beta: it works, but its options and output can still change in a minor release. */
-  beta?: boolean
-  options?: Array<ExtensionManifestOption>
+  beta?: boolean | undefined
+  options?: Array<ExtensionManifestOption> | undefined
 }
 
 /** What `kubb add` installs: a reviewed npm version, or a GitHub release tag and the commit it points to. */
@@ -177,7 +177,7 @@ export function manifestProblems({ options = [], runtimeDependencies = {}, compa
     .filter(([, range]) => !isValidRange(range))
     .map(([name, range]) => `runtime dependency "${name}" has "${range}", which is not a semver range`)
   const compatibilityProblems = Object.entries(compatibility)
-    .filter(([, range]) => !isValidRange(range))
+    .filter(([, range]) => range !== undefined && !isValidRange(range))
     .map(([key, range]) => `compatibility.${key} is "${range}", which is not a semver range`)
 
   return [...optionProblems, ...rangeProblems, ...compatibilityProblems]

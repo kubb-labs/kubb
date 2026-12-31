@@ -48,7 +48,7 @@ type OperationNodeBase = BaseNode & {
   /**
    * Request body for the operation.
    */
-  requestBody?: RequestBodyNode
+  requestBody?: RequestBodyNode | undefined
   /**
    * Operation responses.
    */
@@ -117,7 +117,7 @@ export function createOperation({
   ...props
 }: Pick<OperationNode, 'operationId' | 'method' | 'path'> &
   Partial<Omit<OperationNode, 'kind' | 'operationId' | 'method' | 'path' | 'requestBody'>> & {
-    requestBody?: Omit<RequestBodyNode, 'kind'>
+    requestBody?: Omit<RequestBodyNode, 'kind'> | undefined
   }): OperationNode {
   return {
     tags: [],

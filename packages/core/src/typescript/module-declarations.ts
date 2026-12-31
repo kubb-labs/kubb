@@ -166,7 +166,7 @@ function signature({ async: isAsync, generics, params, returnType }: Pick<ast.Fu
 /**
  * Puts the JSDoc block, when it renders to something, above `declaration`.
  */
-function withJSDoc({ jsDoc, declaration }: { jsDoc?: ast.JSDocNode | null; declaration: string }): string {
+function withJSDoc({ jsDoc, declaration }: { jsDoc?: ast.JSDocNode | null | undefined; declaration: string }): string {
   const jsDocStr = jsDoc ? printJSDoc(jsDoc) : ''
 
   return jsDocStr ? `${jsDocStr}\n${declaration}` : declaration

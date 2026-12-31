@@ -31,7 +31,7 @@ export type ProvidedPart<TResolver = Resolver, TOwn = Resolver> = {
    *
    * @default 0
    */
-  priority?: number
+  priority?: number | undefined
 }
 
 export type Parts<TFactory extends PluginType> = {

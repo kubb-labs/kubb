@@ -22,7 +22,7 @@ export type BuildState = {
   /** Paths `ctx.from` named, so their imports are written relative to the importing file. */
   generatedPaths: Set<string>
   /** The document's schemas by name, built on first read. */
-  schemasByName?: ReadonlyMap<string, SchemaNode>
+  schemasByName?: ReadonlyMap<string, SchemaNode> | undefined
   /** Lowercase schema file paths per file extension, resolver, output and group. */
   schemaPaths: Map<string, WeakMap<Resolver, WeakMap<Output, Map<Group | undefined, Set<string>>>>>
 }
@@ -110,7 +110,7 @@ export function registerProvided({
   plugin: string
   name: string
   resolver: () => Resolver
-  priority?: number
+  priority?: number | undefined
 }): void {
   if (build.config.plugins.some((other) => other.meta.name === name)) {
     throw new Diagnostics.Error({

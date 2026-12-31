@@ -43,7 +43,7 @@ function scanNode({ scan, node, readsIds }: { scan: DocumentScan; node: object; 
 /** Answers, in one walk and without building JSON pointers, what the loading steps after it need to know. */
 export function scanDocument(document: unknown): DocumentScan {
   const scan: DocumentScan = { hasExternalRef: false, hasSchemaIds: false }
-  const visit = ({ node, readsIds, keyword }: { node: unknown; readsIds: boolean; keyword?: string }): void => {
+  const visit = ({ node, readsIds, keyword }: { node: unknown; readsIds: boolean; keyword?: string | undefined }): void => {
     if (!node || typeof node !== 'object') return
     scanNode({ scan, node, readsIds })
     const named = isNamedMap({ node, keyword })

@@ -26,7 +26,7 @@ export type PrinterBuilder<T extends PrinterFactoryOptions> = (options: T['optio
    * and can call `this.base(node)` to reuse the handler it replaced. Pass overrides here
    * instead of spreading them into `nodes`, otherwise `this.base` cannot find the original.
    */
-  overrides?: PrinterPartial<T['output'], T['options']>
+  overrides?: PrinterPartial<T['output'], T['options']> | undefined
   /**
    * Optional root-level print override. When provided, becomes the public `printer.print`.
    * Use `this.transform(node)` inside this function to dispatch to the node-level handlers (`nodes`),

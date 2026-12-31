@@ -106,7 +106,7 @@ export function resolveFrom<TSource extends PluginName | ProvideName = never>({
 }: {
   build: BuildState
   ctx: FileContext
-  source?: TSource
+  source?: TSource | undefined
 }): From<SourceResolver<TSource>, SourceOptions<TSource>> {
   const provided = source === undefined ? undefined : providedResolver({ build, name: source })
   // A source nothing provides must be a plugin in the config, so a missing one fails here with `KUBB_PLUGIN_NOT_FOUND`.

@@ -129,7 +129,7 @@ export type FunctionNode = BaseNode & {
    * @example
    * `'id: string, config: Config = {}'`
    */
-  params?: string | null
+  params?: string | null | undefined
   /**
    * Whether the function should be exported.
    */
@@ -137,21 +137,21 @@ export type FunctionNode = BaseNode & {
   /**
    * Whether the function is async. When `true`, the return type is wrapped in `Promise<>`.
    */
-  async?: boolean | null
+  async?: boolean | null | undefined
   /**
    * TypeScript generic type parameters.
    *
    * @example Constrained generics
    * `['T', 'U extends string']`
    */
-  generics?: string | Array<string> | null
+  generics?: string | Array<string> | null | undefined
   /**
    * Return type annotation.
    *
    * @example Type reference
    * `'Pet'`
    */
-  returnType?: string | null
+  returnType?: string | null | undefined
   /**
    * JSDoc documentation metadata.
    */

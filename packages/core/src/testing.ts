@@ -11,9 +11,9 @@ export { readResolver } from './template/build-state.ts'
  */
 export function createMockedAdapter<TOptions extends AdapterType = AdapterType>(
   options: {
-    name?: TOptions['name']
-    resolvedOptions?: TOptions['resolvedOptions']
-    parse?: Adapter<TOptions>['parse']
+    name?: TOptions['name'] | undefined
+    resolvedOptions?: TOptions['resolvedOptions'] | undefined
+    parse?: Adapter<TOptions>['parse'] | undefined
   } = {},
 ): Adapter<TOptions> {
   const name = (options.name ?? 'oas') as TOptions['name']

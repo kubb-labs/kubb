@@ -38,7 +38,7 @@ describe('template walk options', () => {
       operation('plain'),
     ]
     const run = async (options: Record<string, unknown>) => {
-      const seen: Array<{ operationId: string; marker?: string }> = []
+      const seen: Array<{ operationId: string; marker: string | undefined }> = []
       await build(
         { operations },
         optionsPlugin(options, [

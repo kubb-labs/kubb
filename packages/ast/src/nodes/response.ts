@@ -66,7 +66,7 @@ export type ResponseNode = BaseNode & {
    * response.content[1].contentType // 'application/xml'
    * ```
    */
-  content?: Array<ContentNode>
+  content?: Array<ContentNode> | undefined
   /**
    * Response headers, as `in: 'header'` parameters. `Content-Type` is left out.
    */

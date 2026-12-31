@@ -74,7 +74,7 @@ export type VisitorContext = {
   /**
    * Parent node of the currently visited node. For the root node, this is `undefined`.
    */
-  parent?: Node
+  parent?: Node | undefined
 }
 
 /**

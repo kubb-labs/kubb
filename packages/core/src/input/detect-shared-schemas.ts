@@ -63,7 +63,7 @@ function dropUnsharedRefs({ sharedBy, refsBySpec }: { sharedBy: SharedBy; refsBy
 }
 
 // `undefined` when the config is not valid or its spec does not parse: the build checks both again and reports why it failed.
-async function parseSpec({ config, root, git }: Pick<GroupMember, 'config' | 'root'> & { git?: GitInputOptions }): Promise<InputNode | undefined> {
+async function parseSpec({ config, root, git }: Pick<GroupMember, 'config' | 'root'> & { git?: GitInputOptions | undefined }): Promise<InputNode | undefined> {
   try {
     // Checked before the read, so a file or URL that a removed `security` option refused is never opened.
     if (configProblem(config)) return undefined
@@ -118,7 +118,7 @@ async function detectGroup({
   group: Array<GroupMember>
   result: Array<SharedSchemas | undefined>
   conflicts: Set<string>
-  git?: GitInputOptions
+  git?: GitInputOptions | undefined
 }) {
   // Each schema name, with the specs that define it grouped by shape.
   const byName = new Map<string, Map<string, Set<number>>>()
@@ -156,7 +156,7 @@ export async function detectSharedSchemas({
 }: {
   configs: Array<UserConfig>
   run: Run
-  git?: GitInputOptions
+  git?: GitInputOptions | undefined
 }): Promise<Array<SharedSchemas | undefined>> {
   const groups = new Map<string, Array<GroupMember>>()
   configs.forEach((config, index) => {

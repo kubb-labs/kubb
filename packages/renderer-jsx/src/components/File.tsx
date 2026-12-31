@@ -20,7 +20,7 @@ export type FileProps<TMeta extends object> = BaseProps &
     /**
      * Arbitrary metadata attached to the file node for plugins to read.
      */
-    meta?: TMeta | null
+    meta?: TMeta | null | undefined
     /**
      * Child nodes rendered as the content of this file (source blocks, imports, exports).
      */

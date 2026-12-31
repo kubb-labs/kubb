@@ -31,25 +31,25 @@ export type ExtensionMeta<TName extends string = string> = {
   /**
    * Package version. Dependents check their `version` range against it.
    */
-  version?: string
-  displayName?: string
+  version?: string | undefined
+  displayName?: string | undefined
   /**
    * One-sentence summary of what the extension generates or does.
    */
-  description?: string
-  category?: string
-  icon?: { light: string; dark?: string }
-  tags?: Array<string>
+  description?: string | undefined
+  category?: string | undefined
+  icon?: { light: string; dark?: string | undefined } | undefined
+  tags?: Array<string> | undefined
   /**
    * Semver ranges the extension supports. A mismatch fails the run with `KUBB_INCOMPATIBLE_EXTENSION`.
    */
   compatibility?: {
-    kubb?: string
-    node?: string
+    kubb?: string | undefined
+    node?: string | undefined
   }
-  docs?: string
+  docs?: string | undefined
   /** Issue tracker URL. Kubb prints it when the extension crashes, so users report the bug to its maintainers. */
-  issues?: string
+  issues?: string | undefined
 }
 
 /**
@@ -80,12 +80,12 @@ export type ExtensionDependency = {
   /**
    * Semver range the dependency's `meta.version` must satisfy. Skipped when the dependency has no `meta.version`.
    */
-  version?: string
+  version?: string | undefined
   /**
    * When `true`, Kubb skips the entry if the plugin is missing, but still checks `version` on an installed one.
    * Otherwise a missing plugin fails the run with `KUBB_MISSING_DEPENDENCY`.
    */
-  optional?: boolean
+  optional?: boolean | undefined
 }
 
 /**
@@ -280,6 +280,6 @@ export function defineExtension(definition: { kind: 'plugin' } & PluginDefinitio
   return createExtensionFactory({
     kind: 'plugin',
     meta,
-    build: (options: object): Plugin => ({ name: meta.name, meta, options, dependencies, setup, renderer, ...legacy }),
+    build: (options: object): Plugin => ({ name: meta.name, meta, options, dependencies, ...(setup && { setup }), renderer, ...legacy }),
   })
 }

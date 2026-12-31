@@ -89,21 +89,21 @@ export type ProblemDiagnostic = {
   code: ProblemCode
   severity: DiagnosticSeverity
   message: string
-  location?: DiagnosticLocation
+  location?: DiagnosticLocation | undefined
   /**
    * A suggested fix, phrased as an action the user can take.
    */
-  help?: string
+  help?: string | undefined
   /**
    * Name of the plugin or subsystem that produced the diagnostic.
    */
-  plugin?: string
+  plugin?: string | undefined
   /** Issue tracker URL of the extension that crashed, from its `meta.issues`. */
-  issues?: string
+  issues?: string | undefined
   /**
    * The underlying error, when the diagnostic wraps a thrown one.
    */
-  cause?: Error
+  cause?: Error | undefined
 }
 
 /**
@@ -171,7 +171,7 @@ const reporterKey = Symbol.for('kubb.diagnostics.reporter')
 
 type ReporterHost = typeof globalThis & { [reporterKey]?: AsyncLocalStorage<(diagnostic: Diagnostic) => void> }
 
-function toEventData({ problem, position }: { problem: ProblemDiagnostic; position?: DiagnosticPosition }): KubbEventPayloads['kubb:diagnostic'] {
+function toEventData({ problem, position }: { problem: ProblemDiagnostic; position?: DiagnosticPosition | undefined }): KubbEventPayloads['kubb:diagnostic'] {
   const { code, message, severity, location, help, plugin, issues } = problem
   return { code, message, severity, location, help, plugin, issues, position, docsUrl: code === diagnosticCode.unknown ? undefined : docsUrl(code) }
 }
@@ -296,7 +296,7 @@ export class Diagnostics {
    * A thrown value without a code gets `KUBB_UNKNOWN`. To collect a diagnostic into the build result from deep in a
    * run, use {@link Diagnostics.report} instead.
    */
-  static emit(run: Run | undefined, value: ProblemDiagnostic | unknown, { position }: { position?: DiagnosticPosition } = {}): void {
+  static emit(run: Run | undefined, value: ProblemDiagnostic | unknown, { position }: { position?: DiagnosticPosition | undefined } = {}): void {
     if (!run) return
 
     const thrown = value instanceof Error || typeof (value as Diagnostic | undefined)?.code !== 'string'

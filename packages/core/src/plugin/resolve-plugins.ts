@@ -196,7 +196,7 @@ export function resolvePlugins(config: Config): Array<NormalizedPlugin> {
         name: meta.name,
         meta,
         dependencies: typeof rawPlugin.dependencies === 'function' ? rawPlugin.dependencies(rawPlugin.options ?? {}, { config }) : rawPlugin.dependencies,
-        setup: rawPlugin.setup,
+        ...(rawPlugin.setup && { setup: rawPlugin.setup }),
         renderer: rawPlugin.renderer,
         // `rawPlugin.options` is the user-supplied shape. `setupPlugins` fills in the normalized
         // `output`/`exclude`/`override` bag, once `setup` returned the resolved options.
@@ -215,7 +215,7 @@ export function resolvePlugins(config: Config): Array<NormalizedPlugin> {
 }
 
 /** The `KUBB_PLUGIN_NOT_FOUND` error `requirePlugin` throws, naming the plugin that needed it. */
-export function pluginNotFoundError({ pluginName, requiredBy }: { pluginName: string; requiredBy?: string }): DiagnosticError {
+export function pluginNotFoundError({ pluginName, requiredBy }: { pluginName: string; requiredBy?: string | undefined }): DiagnosticError {
   const by = requiredBy ? ` by "${requiredBy}"` : ''
   const help = requiredBy ? ` (required by "${requiredBy}")` : ''
 

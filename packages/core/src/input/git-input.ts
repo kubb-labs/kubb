@@ -122,11 +122,11 @@ export type GitInputOptions = {
    * else's spec.
    * @default false
    */
-  publicOnly?: boolean
+  publicOnly?: boolean | undefined
   /**
    * The `Authorization` header to send to the repository.
    */
-  authorization?: string
+  authorization?: string | undefined
 }
 
 /**

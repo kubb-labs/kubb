@@ -24,13 +24,13 @@ export type BuildOptions = {
   /**
    * Receives the build's events, and holds the listeners the build waits for.
    */
-  run?: Run
-  signal?: AbortSignal
-  git?: GitInputOptions
+  run?: Run | undefined
+  signal?: AbortSignal | undefined
+  git?: GitInputOptions | undefined
   /**
    * What `detectSharedSchemas` worked out for this config.
    */
-  sharedSchemas?: SharedSchemas
+  sharedSchemas?: SharedSchemas | undefined
 }
 
 type PluginState = {
@@ -50,14 +50,14 @@ type PluginState = {
   crashSite: CrashSite | undefined
 }
 
-type CrashSite = { label: string; location?: DiagnosticLocation }
+type CrashSite = { label: string; location?: DiagnosticLocation | undefined }
 
 export type BuildResult = {
   files: Array<GeneratedFile>
   diagnostics: Array<Diagnostic>
   input: InputNode | null
   document: unknown
-  sources?: Array<string>
+  sources?: Array<string> | undefined
 }
 
 /**

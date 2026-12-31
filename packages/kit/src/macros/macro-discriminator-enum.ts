@@ -4,9 +4,9 @@ import { defineMacro } from './define-macro.ts'
 export type MacroDiscriminatorEnumProps = {
   propertyName: string
   values: Array<string | number | boolean>
-  enumName?: string
+  enumName?: string | undefined
   /** The referenced enum the values belong to. See `EnumSchemaNode.memberOf`. */
-  memberOf?: ast.RefSchemaNode
+  memberOf?: ast.RefSchemaNode | undefined
 }
 
 /**

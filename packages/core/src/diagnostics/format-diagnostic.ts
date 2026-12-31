@@ -53,21 +53,21 @@ export type DiagnosticFormatOptions = {
    * - `'human'` keeps it short and links to the docs
    * @default 'agent'
    */
-  audience?: 'agent' | 'human'
+  audience?: 'agent' | 'human' | undefined
   /**
    * Show the root cause's full stack.
    */
-  verbose?: boolean
+  verbose?: boolean | undefined
   /**
    * Columns the `human` headline fills, so the code lines up at the right edge.
    * @default 0
    */
-  width?: number
+  width?: number | undefined
   /**
    * Where the diagnostic's pointer sits in the input file, when the host resolved it. Replaces the
    * pointer on the `at` row, and an error's `human` layout draws `frame` under it.
    */
-  position?: DiagnosticPosition & { frame?: Array<string> }
+  position?: (DiagnosticPosition & { frame?: Array<string> | undefined }) | undefined
 }
 
 /**

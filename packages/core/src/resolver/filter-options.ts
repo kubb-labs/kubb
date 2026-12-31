@@ -5,9 +5,9 @@ import type { Filter, Override } from '../plugin/plugin.ts'
 /** Filters and overrides applied to an operation or schema's options. */
 export type ResolveOptionsContext<TOptions> = {
   options: TOptions
-  exclude?: Array<Filter>
-  include?: Array<Filter>
-  override?: Array<Override<TOptions>>
+  exclude?: Array<Filter> | undefined
+  include?: Array<Filter> | undefined
+  override?: Array<Override<TOptions>> | undefined
 }
 
 const patterns = memo.create<string, RegExp>()

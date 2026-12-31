@@ -18,18 +18,18 @@ import type { DiagnosticLocation } from '../diagnostics/diagnostics.ts'
  * adapter.parse({ type: 'data', data: { openapi: '3.1.0' }, root: '/repo' })
  * ```
  */
-export type AdapterSource = { type: 'path'; path: string; root?: string } | { type: 'data'; data: string | unknown; root?: string }
+export type AdapterSource = { type: 'path'; path: string; root?: string | undefined } | { type: 'data'; data: string | unknown; root?: string | undefined }
 
 /**
  * What `adapter.parse` takes besides the source. `signal` stops it when the build is canceled.
  */
-export type AdapterParseOptions = { signal?: AbortSignal }
+export type AdapterParseOptions = { signal?: AbortSignal | undefined }
 
 /**
  * What `adapter.validate` takes besides the input. With `throwOnError`, it throws on a problem instead of reporting it.
  * `root` is the folder a relative path in the input starts from.
  */
-export type AdapterValidateOptions = { throwOnError?: boolean; root?: string }
+export type AdapterValidateOptions = { throwOnError?: boolean | undefined; root?: string | undefined }
 
 export type SourceRange = { start: number; end: number }
 
@@ -39,7 +39,7 @@ export type SourceRange = { start: number; end: number }
 export type AdapterParseResult<TDocument = unknown> = {
   node: InputNode
   document: TDocument | null
-  sources?: Array<string>
+  sources?: Array<string> | undefined
 }
 
 /**
@@ -100,7 +100,7 @@ export type Adapter<TOptions extends AdapterType = AdapterType> = {
    * before each plugin's own macros. Keep them free of state, since a config with `shared` is parsed twice.
    * An adapter that takes a `macros` option returns it here and does not apply it itself.
    */
-  macros?: ReadonlyArray<Macro>
+  macros?: ReadonlyArray<Macro> | undefined
   /**
    * Parse the source into a universal `InputNode`, returned with the document and sources of this call, so
    * two overlapping parses on one adapter each keep their own.
@@ -123,7 +123,7 @@ export type Adapter<TOptions extends AdapterType = AdapterType> = {
   /**
    * Zero-based UTF-16 offsets of a diagnostic in `source` for a code frame, `end` exclusive; `undefined` when it cannot be found.
    */
-  locate?: (source: string, location: DiagnosticLocation) => SourceRange | undefined
+  locate?: ((source: string, location: DiagnosticLocation) => SourceRange | undefined) | undefined
 }
 
 /**

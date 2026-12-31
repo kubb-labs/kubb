@@ -92,23 +92,23 @@ export type KubbOptions = {
   /**
    * Stops the build at the next safe checkpoint.
    */
-  signal?: AbortSignal
+  signal?: AbortSignal | undefined
   /**
    * How Kubb fetches a git `input`. Unset, it uses your own git credentials and reaches any host.
    */
-  git?: GitInputOptions
+  git?: GitInputOptions | undefined
   /**
    * The run that receives the events, from {@link createRun}. The host that made it reads `run.events`, listens with
    * `run.on`, and closes it. Left out, the build makes its own, and `kubb.on` listens to it.
    */
-  run?: Run
+  run?: Run | undefined
 }
 
 export type GenerateConfigsOptions = Pick<KubbOptions, 'signal' | 'git' | 'run'> & {
   /**
    * Index of the one config to build. It is still compared with the others, but never empties the directory they share.
    */
-  only?: number
+  only?: number | undefined
 }
 
 /**
@@ -133,7 +133,7 @@ export type GenerateOptions = {
    *
    * @default true
    */
-  throwOnError?: boolean
+  throwOnError?: boolean | undefined
 }
 
 /**
@@ -164,7 +164,7 @@ export type GenerateResult = {
    * The files and URLs the adapter read for this build's spec, such as the ones external `$ref`s point at.
    * `undefined` when the adapter does not track them or nothing was parsed.
    */
-  sources?: Array<string>
+  sources?: Array<string> | undefined
 }
 
 /**

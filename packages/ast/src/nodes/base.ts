@@ -29,7 +29,7 @@ export type BaseNode = {
    * adapters such as OpenAPI and AsyncAPI use an RFC 6901 JSON pointer, for example
    * `#/components/schemas/Pet`. Plugins can copy it to the code nodes they emit.
    */
-  pointer?: string
+  pointer?: string | undefined
 }
 
 /** `Omit` applied to each member of a union, so the union survives. */
