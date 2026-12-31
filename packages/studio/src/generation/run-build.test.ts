@@ -209,8 +209,9 @@ describe('Runner.build', () => {
     const runner = await connect({ onEvent: (event) => void heard.push(event), loadBuild: async () => ({ createBuild }) })
 
     const run = runner.build({ run: { id: 'run-1' }, idToken: 'id-token-secret', requestedBy: 'Ada' })
+    const stream = await run.events()
     const [events, outcome] = await Promise.all([
-      Array.fromAsync(await run.events()).catch((error: unknown) => [error]),
+      Array.fromAsync(stream).catch((error: unknown) => [error]),
       run.result().catch((error: Error) => error.message),
     ])
 

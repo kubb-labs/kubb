@@ -56,6 +56,25 @@ export default defineConfig({
       },
     },
     {
+      // `unicorn` also turns on its default rules. These two report on correct code: `then` is a JSON Schema
+      // keyword here, and a spread copies keys before a loop deletes them or splits a string into code points.
+      files: ['{packages,internals}/*/src/**'],
+      plugins: ['unicorn'],
+      rules: {
+        'unicorn/filename-case': ['error', { case: 'kebabCase' }],
+        'unicorn/no-thenable': 'off',
+        'unicorn/no-useless-spread': 'off',
+      },
+    },
+    {
+      // A component file and its test have the name of the component.
+      files: ['{packages,internals}/*/src/**/components/**/*.tsx'],
+      plugins: ['unicorn'],
+      rules: {
+        'unicorn/filename-case': ['error', { case: 'pascalCase' }],
+      },
+    },
+    {
       // Declaration files describe structural contracts (e.g. the JSX namespace) where `any`
       // is the idiomatic bound for heterogeneous component props.
       files: ['**/*.d.ts'],
