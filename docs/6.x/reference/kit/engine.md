@@ -130,6 +130,7 @@ The run it returns, not each result, also has `events`, [what happens while it b
 | `Diagnostics.report`        | Adds a diagnostic to the running build, or returns `false` outside one                     |
 | `Diagnostics.from`          | Turns a thrown value into a problem, `KUBB_UNKNOWN` unless it is a `Diagnostics.Error`     |
 | `Diagnostics.hasError`      | `true` when any diagnostic has `severity: 'error'`                                         |
+| `Diagnostics.errors`        | Returns the problems with `severity: 'error'`                                              |
 | `Diagnostics.isProblem`     | Narrows to the `problem` kind                                                              |
 | `Diagnostics.isPerformance` | Narrows to the `performance` kind, with a per-plugin `duration` in milliseconds            |
 | `Diagnostics.count`         | Counts errors, warnings, and infos                                                         |

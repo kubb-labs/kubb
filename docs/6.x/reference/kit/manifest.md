@@ -184,7 +184,7 @@ Kubb and the registry check the JSON Schema, and the rules above for `options`, 
 
 To check a manifest in code, use `kubb/kit`:
 
-| Function                     | Does                                                               |
-| ---------------------------- | ------------------------------------------------------------------ |
-| `isExtensionManifest(value)` | Runs all of Kubb's checks                                          |
+| Function                     | Does                                                                 |
+| ---------------------------- | -------------------------------------------------------------------- |
+| `isExtensionManifest(value)` | Runs all of Kubb's checks                                            |
 | `manifestProblems(manifest)` | Lists the problems with those three fields in a well-formed manifest |

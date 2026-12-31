@@ -69,9 +69,10 @@ A [resolver](/docs/6.x/how-to/customize#resolvers) decides identifiers, file nam
 2. Each plugin's `setup` runs once, in [plugin order](#dependencies).
 3. Kubb walks the AST once, schemas first. Each node goes through every plugin: its macros, its `include`, `exclude`, and `override` filters, then its `Schema` or `Operation` templates.
 4. Each plugin's `Operations` templates run.
-5. Each plugin's [`finalize`](/docs/6.x/reference/kit/plugins#finalize) adds its last files, such as barrels.
-6. Kubb prints every file and writes it.
-7. Format, lint, and `postGenerate` run when configured, unless the build has an error.
+5. Each plugin's [`finalize`](/docs/6.x/reference/kit/plugins#finalize) adds its last files, such as an index.
+6. Kubb adds the [barrel files](/docs/6.x/reference/barrels).
+7. Kubb prints every file and writes it.
+8. Format, lint, and `postGenerate` run when configured, unless the build has an error.
 
 [Hooks and events](/docs/6.x/reference/kit/hooks) lists what Kubb sends and calls at each step.
 

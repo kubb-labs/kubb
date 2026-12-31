@@ -57,7 +57,7 @@ A `SchemaNode` narrows by its `type`:
 
 ## `ast.factory` {#factory-functions}
 
-`ast.factory` builds typed nodes with defaults filled in.
+`ast.factory` builds typed nodes with defaults filled in. In `createSchema`, `primitive: undefined` and `properties: undefined` keep the default.
 
 | Tree       | Factories                                                                                                                                                         |
 | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |

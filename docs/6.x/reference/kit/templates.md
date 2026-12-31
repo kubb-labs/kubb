@@ -36,8 +36,8 @@ function defineTemplate<TOptions extends PluginType = PluginType, TElement = unk
 
 | Return                                | Result                      |
 | ------------------------------------- | --------------------------- |
-| [JSX](/docs/6.x/reference/jsx)        | Kit turns it into files     |
-| A `FileNode`, or an `Array<FileNode>` | Kit adds it to the build    |
+| [JSX](/docs/6.x/reference/jsx)        | Kubb turns it into files    |
+| A `FileNode`, or an `Array<FileNode>` | Kubb adds it to the output  |
 | `null` or `undefined`                 | Writes nothing for the node |
 
 - Create a `FileNode` with [`ast.factory`](/docs/6.x/reference/kit/ast#factory-functions). Name it with `ctx.resolver.file({ name, extname, root: ctx.root, output: ctx.options.output })`.

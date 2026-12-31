@@ -8,9 +8,9 @@ Converts JSON Schema into Kubb AST schema nodes. `@kubb/adapter-oas` uses it for
 ## Usage
 
 ```ts
-import { createRefs, createSchemaParser } from '@kubb/schema-json'
+import { createRefs, createSchemaParser, type SchemaObject } from '@kubb/schema-json'
 
-const schema = {
+const schema: SchemaObject = {
   type: 'object',
   properties: { owner: { $ref: '#/$defs/Owner' } },
   $defs: { Owner: { type: 'object', properties: { name: { type: 'string' } } } },

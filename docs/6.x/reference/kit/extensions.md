@@ -23,7 +23,7 @@ navigation:
 | ----------------- | ----------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
 | `kind`            | `'plugin'`                                                                                | `'adapter'`                                                                   |
 | Config field      | `plugins`                                                                                 | `adapter`                                                                     |
-| Definition fields | `meta`, `setup`, `dependencies`                                                           | `meta`, `setup`, `match`, `parse`, `read`, `upgrade`, `validate`              |
+| Definition fields | `meta`, `setup`, `dependencies`, `renderer`                                               | `meta`, `setup`, `match`, `parse`, `read`, `upgrade`, `validate`              |
 | Receives          | The user's options and the [setup context](/docs/6.x/reference/kit/plugins#setup-context) | The user's options in `setup`, then the document and those options in `parse` |
 | Returns           | The plugin's [parts](/docs/6.x/reference/kit/plugins#plugin-parts), from `setup`          | The nodes, from `parse`                                                       |
 | Runs              | Once per build, after the adapter                                                         | First                                                                         |

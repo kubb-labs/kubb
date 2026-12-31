@@ -47,6 +47,8 @@ Otherwise, type-check your config and code, then run `kubb generate`. Kubb stops
 
 Use Node.js 24 or later on your machine, in CI, and in Docker images. Kubb stops with an error on an older version, such as 22.
 
+On Node.js 26, use 26.15.1 or later. The Kubb CLI does not run on 26.0.0 to 26.15.0, which have CVE-2026-143945.
+
 ```diff [.github/workflows/ci.yml]
   - uses: actions/setup-node@v5
     with:
@@ -352,6 +354,8 @@ Three [listeners](/docs/6.x/reference/kit/hooks#hooks) are left, for code that a
 :::accordion-item{label="Hookable, and functions that took hooks"}
 
 - `Hookable`, `KubbHooks`, `kubb.hooks`, and the `hooks` option of `createKubb`, `Kubb.generate`, `createBuild`, and `connectRunner` are removed. Use [`run.on()`](/docs/6.x/reference/kit/hooks#hooks).
+- `Kubb.KubbHooksRegistry` is removed. A listener takes only the three names above.
+- `KubbPluginsStartContext`, `KubbPluginsDoneContext`, and `KubbFileProcessedContext` are removed. Use `RunListenerPayloads` from `@kubb/core`, such as `RunListenerPayloads['kubb:plugins:done']`.
 - `connectRunner()` and `serveRunner()` take `onRun`, called with each run before it starts.
 - `Diagnostics.emit(run, diagnostic)`, `runCommand`, and `runOutputPasses` take a [`run`](/docs/6.x/reference/kit/hooks#create-run) in place of `hooks`.
 - The `processOutput` option of `generate()` is removed. Kubb always runs its own output passes.
@@ -425,6 +429,9 @@ In the same file, Kubb v6 also ignores `media`, and `compatibility` takes only s
 | `useKubb`, `useConfig`, `useOptions`                      | `ctx`                                                                                        |
 | A resolver another plugin kept in `ctx.memo`              | `ctx.getResolver(name)`                                                                      |
 | The types `PluginVisitContext` and `PluginVisitHooks`     | `TemplateContext`, or `FinalizeContext` in `finalize`                                        |
+| The type `KitSetupContext`                                | `KubbPluginSetupContext`                                                                     |
+| The type `KitVisitContext`                                | `TemplateContext`, or `FinalizeContext` in `finalize`                                        |
+| The type `ExtensionManifestCapability`                    | Nothing. Kubb ignores `provides` and `requires` in the manifest.                             |
 | The paths of `@kubb/ast`, such as `@kubb/ast/http`        | The same name on `ast` from `kubb/kit`, such as `ast.http`                                   |
 | `isAggregation` in a `banner` or `footer` function        | Nothing. It was always `false`.                                                              |
 
@@ -471,6 +478,7 @@ One release can run on both versions. Every replacement works from v5.45, and `f
 ```
 
 - `^6.0.0` leaves out the betas, so write `^6.0.0-beta.0`.
+- When `setup` returns only `files`, also return `options: {}`. v5 and the first v6 betas need it.
 - With `finalize`, write `^5.45.3 || ^6.0.0-beta.1`. `6.0.0-beta.0` does not have it.
 - Define the plugin with `kubb/kit`, and return `options`, `files`, and `templates` from `setup`. With `@kubb/core` alone, v5 needs `ctx.setOptions`, which v6 removes.
 - Keep the `ast.http.isOperation(node)` check, since a v5 operation can lack a `method`.

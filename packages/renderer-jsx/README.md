@@ -110,7 +110,7 @@ Kubb is an open source project, and its development is funded entirely by sponso
 
 ## License
 
-[MIT](https://github.com/kubb-labs/kubb/blob/main/licenses/LICENSE-MIT)
+[MIT](https://github.com/kubb-labs/kubb/blob/main/LICENSE)
 
 <!-- Badges -->
 

@@ -13,9 +13,7 @@ navigation:
 
 # Shared plugin options
 
-Every plugin that writes files takes these options. Its options page lists only its defaults for them. Two plugins differ:
-
-- `@kubb/plugin-redoc` takes only `output.path`.
+Every plugin that writes files takes these options. Its options page lists only its defaults for them. `@kubb/plugin-redoc` differs, and takes only `output.path`.
 
 ## output {#output}
 
