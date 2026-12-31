@@ -26,12 +26,12 @@ export type ModuleName = {
   /**
    * Local name for an import, or the exported name for an export.
    */
-  alias?: string | null
+  alias?: string | null | undefined
   /**
    * Type or value.
    * @default 'value'
    */
-  space?: Space | null
+  space?: Space | null | undefined
 }
 
 /**
@@ -140,7 +140,7 @@ export type SourceNode = BaseNode & {
   /**
    * Mark this source as an exported declaration, which barrels list. The source text carries its own `export` keyword.
    */
-  export?: boolean | null
+  export?: boolean | null | undefined
   /**
    * Mark this exported source as the module's default export. Barrels skip it, since they can't re-export it by name.
    */

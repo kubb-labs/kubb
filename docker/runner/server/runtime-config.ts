@@ -7,9 +7,9 @@ const defaultConfigPath = 'data/kubb.config.ts'
 export type Permissions = Required<NonNullable<ConnectRunnerOptions['permissions']>>
 
 export type RuntimeConfigOptions = {
-  env?: Partial<NodeJS.ProcessEnv>
+  env?: Partial<NodeJS.ProcessEnv> | undefined
   /** The project root when `KUBB_RUNNER_ROOT` is unset. */
-  cwd?: string
+  cwd?: string | undefined
 }
 
 function parsePositiveInteger(value: string | undefined): number | undefined {

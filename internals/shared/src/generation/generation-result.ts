@@ -60,11 +60,11 @@ export type GenerationResult = {
   /**
    * Where each located diagnostic sits in the input file, when the host resolved it.
    */
-  diagnosticPositions?: ReadonlyMap<Diagnostic, DiagnosticPosition>
+  diagnosticPositions?: ReadonlyMap<Diagnostic, DiagnosticPosition> | undefined
   /**
    * The Kubb version and the installed version of each extension package, when the host read them.
    */
-  versions?: Versions
+  versions?: Versions | undefined
   /**
    * Milliseconds the config took to generate.
    */

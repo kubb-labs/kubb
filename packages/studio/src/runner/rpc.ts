@@ -12,13 +12,13 @@ export type OpenRpc = (input: { url: URL; token: string; instanceId: string; run
  * The state of one socket, shared by the runner's commands and the connection loop.
  */
 export type Session = {
-  info?: RunnerConnectInfo
+  info?: RunnerConnectInfo | undefined
   connected: PromiseWithResolvers<RunnerConnectInfo>
   // Set once the connect deadline passed during a pending connect(), which closes the socket if it fails.
-  closeIfFailed?: () => void
+  closeIfFailed?: (() => void) | undefined
   closed: boolean
-  active?: { runId: string; abort: () => void; settled: Promise<void> }
-  install?: { abort: () => void; settled: Promise<void> }
+  active?: { runId: string; abort: () => void; settled: Promise<void> } | undefined
+  install?: { abort: () => void; settled: Promise<void> } | undefined
   saving?: boolean
 }
 

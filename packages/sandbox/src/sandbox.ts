@@ -31,7 +31,7 @@ export type SandboxOptions = {
 export type StartSandboxOptions = {
   report: SandboxReporter
   /** Stops the start. */
-  signal?: AbortSignal
+  signal?: AbortSignal | undefined
 }
 
 type Unkernel = typeof import('unkernel/web')
@@ -203,7 +203,7 @@ export class Sandbox {
       onProgress: reportKernelProgress(report),
       onOutput: createLineSplitter({ write: report.line, escapes: ANSI }),
       log: report.line,
-      signal,
+      ...(signal && { signal }),
     }
     const resume: ResumeOptions = {
       unkernel: { createKernel, decodeSnapshot },

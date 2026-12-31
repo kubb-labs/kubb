@@ -11,19 +11,19 @@ import type { CommandRunner } from 'gunshi'
 
 export type PushOptions = Pick<StudioOptions, 'configPath' | 'studioUrl' | 'logLevel'> & {
   /** Path to the OpenAPI document to push. Falls back to the `input` of the project's Kubb config. */
-  input?: string
+  input?: string | undefined
   /** The runner that takes the spec, by its ID or its slug. Falls back to `KUBB_RUNNER_ID`. */
-  runner?: string
+  runner?: string | undefined
   /** The config entry on the runner to change and run, by its name or its index. */
-  entry?: string
+  entry?: string | undefined
   /** Print the result as one JSON object. */
-  json?: boolean
+  json?: boolean | undefined
 }
 
 type PushResult = {
   id: string
   status: string
-  queuePosition?: number
+  queuePosition?: number | undefined
   runnerUrl: string
 }
 

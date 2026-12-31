@@ -15,13 +15,13 @@ const MAX_VERSION_LENGTH = 256
 
 /** The options `createBuild` of `@kubb/build` takes. */
 export type RunnerBuildOptions = Omit<BuildUploadMetadata, 'hashes' | 'peerDependencies'> & {
-  studioUrl?: string
+  studioUrl?: string | undefined
   apiKey: string
   configs: Array<Config>
   /** Receives the events of the generation. */
-  run?: Run
-  signal?: AbortSignal
-  git?: GitInputOptions
+  run?: Run | undefined
+  signal?: AbortSignal | undefined
+  git?: GitInputOptions | undefined
 }
 
 /** What a runner host passes as `loadBuild`: `@kubb/build`, whose `createBuild(options).publish()` generates, packs and publishes a build. */
@@ -31,21 +31,21 @@ export type BuildModule = {
 
 export type BuildContext = {
   options: {
-    studioUrl?: string
+    studioUrl?: string | undefined
     /** The project folder. A config's relative `root` resolves from here, not from the process's working directory. */
     root: string
     loadConfigs: () => Promise<Array<Config>>
-    loadBuild?: () => Promise<BuildModule>
+    loadBuild?: (() => Promise<BuildModule>) | undefined
   }
   session: Session
   managed: boolean
   permissions: RunnerPermissions
-  refuse: (input: { message: string; permission?: RunnerPermission }) => Promise<never>
+  refuse: (input: { message: string; permission?: RunnerPermission | undefined }) => Promise<never>
   endRequest: EndRequest
 }
 
 /** Swaps the ID token Studio signed for a build run for a CI key, the way a GitHub Actions run swaps its own ID token. */
-async function exchangeIdToken({ studioUrl, idToken, signal }: { studioUrl: string; idToken: string; signal?: AbortSignal }): Promise<string> {
+async function exchangeIdToken({ studioUrl, idToken, signal }: { studioUrl: string; idToken: string; signal?: AbortSignal | undefined }): Promise<string> {
   const timeout = AbortSignal.timeout(EXCHANGE_TIMEOUT_MS)
   // A redirect would forward the ID token to wherever it points.
   const { ok, status, _data } = await ofetch.raw<{ token?: unknown; message?: unknown }>(publicApiUrl({ studioUrl, path: '/ci/token' }).href, {

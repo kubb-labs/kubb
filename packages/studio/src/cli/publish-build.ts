@@ -82,23 +82,23 @@ function versionPath({ name, version }: { name: string; version: string }): stri
 type BuildResult = {
   id: string
   /** Sequence number on the CI runner, when Studio sends one. */
-  number?: number
+  number?: number | undefined
   name: string | null
   version: string | null
   integrity: string | null
   /** Installs the latest release, or this version on a preview, or this build by id when it has no name. */
   url: string
   /** Installs this version of the package. Absent on a build without a name or a version. */
-  versionUrl?: string
+  versionUrl?: string | undefined
   buildIdUrl: string
   /** Studio page of the build, when Studio sends one. */
-  webUrl?: string
+  webUrl?: string | undefined
   expiresAt: string
   runnerUrl: string
   /** What changed since the previous build of this package on this runner. */
-  changes?: BuildChanges
+  changes?: BuildChanges | undefined
   /** What differs from the latest build of the base branch, named by `branch`. */
-  branchChanges?: BranchBuildChanges & { branch: string }
+  branchChanges?: (BranchBuildChanges & { branch: string }) | undefined
 }
 
 function toResult({ studioUrl, build, ci }: { studioUrl: string; build: PublishedBuild; ci: CiContext }): BuildResult {

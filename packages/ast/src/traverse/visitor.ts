@@ -134,11 +134,11 @@ export type TraversalOptions = {
    * Traversal depth.
    * @default 'deep'
    */
-  depth?: VisitorDepth
+  depth?: VisitorDepth | undefined
   /**
    * The parent the visitor sees for the root of a subtree. Nested nodes always get their real parent.
    */
-  parent?: Node
+  parent?: Node | undefined
 }
 
 /**
@@ -268,13 +268,13 @@ export function findSchema(
      * Links to follow on top of the walk over every child. `['ref']` also walks a resolved ref's target.
      * @default []
      */
-    follow?: ReadonlyArray<'ref'>
+    follow?: ReadonlyArray<'ref'> | undefined
     /**
      * Remembers the match below each schema (`null` for none), so later calls skip the parts of the graph they share.
      * Keep one cache per `predicate` and `follow` value, for example one per build.
      * In a cyclic graph, a cached call can return a different match than the first one in depth-first order.
      */
-    cache?: WeakMap<SchemaNode, SchemaNode | null>
+    cache?: WeakMap<SchemaNode, SchemaNode | null> | undefined
   },
 ): SchemaNode | undefined {
   // When following refs, as in Tarjan's algorithm: the visit order of a schema still being walked, or for a finished

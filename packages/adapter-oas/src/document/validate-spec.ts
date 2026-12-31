@@ -1,6 +1,5 @@
 import { compileErrors, validate } from '@readme/openapi-parser'
 import type { APIDocument } from '@readme/openapi-parser'
-import type { Document } from './document.ts'
 
 /** One validation problem, with the JSON pointer it sits at and, for a broken reference, the `$ref` itself. */
 export type SpecError = { message: string; pointer?: string; ref?: string }
@@ -22,7 +21,7 @@ function toSpecError(message: string): SpecError {
 }
 
 /** Checks `document` with `@readme/openapi-parser`. It dereferences `document` in place, so pass a copy. */
-export async function validateSpec(document: Document): Promise<WorkerResult> {
+export async function validateSpec(document: Record<string, unknown>): Promise<WorkerResult> {
   try {
     const result = await validate(document as APIDocument, { validate: { errors: { colorize: false, codeFrames: false } } })
     return result.valid

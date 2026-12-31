@@ -10,19 +10,19 @@ export type BuildUploadMetadata = {
   id: string
   name: string
   /** An exact version, from `--package-version`. Studio refuses a version that is not valid semver, already exists, or is not higher than the last release. */
-  version?: string
+  version?: string | undefined
   /** How to raise the project's last release, from `--bump`. A date project refuses it. */
-  bump?: 'patch' | 'minor' | 'major'
+  bump?: 'patch' | 'minor' | 'major' | undefined
   /** The version in the project's package.json. Used as the version when neither `version` nor `bump` is set, and ignored in a date project. */
-  packageJsonVersion?: string
+  packageJsonVersion?: string | undefined
   /** The commit the build comes from, so the next one can name it as its base. */
-  commit?: string
+  commit?: string | undefined
   /** The `id` of another CI runner, such as the base branch's, to also compare with. */
-  baseId?: string
+  baseId?: string | undefined
   /** The repository the CI run builds, as `owner/name` on GitHub. Absent on a provider the CLI reads none from. */
-  repository?: string
+  repository?: string | undefined
   /** The pull request the CI run belongs to. Absent on a branch run. */
-  pullRequestNumber?: number
+  pullRequestNumber?: number | undefined
   /** Content fingerprint per generated file, keyed by path relative to the project root. */
   hashes: Record<string, string>
   peerDependencies: Record<string, string>
@@ -31,7 +31,7 @@ export type BuildUploadMetadata = {
 /** How a build's files differ from an earlier build of the same package. */
 export type BuildChanges = {
   /** The build these changes are measured against, `null` when there is none to compare with. */
-  base: { id: string; version: string | null; commit?: string; createdAt: string; number?: number } | null
+  base: { id: string; version: string | null; commit?: string | undefined; createdAt: string; number?: number } | null
   added: Array<string>
   modified: Array<string>
   deleted: Array<string>

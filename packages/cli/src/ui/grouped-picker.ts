@@ -72,7 +72,7 @@ function render({ prompt, message, total, output }: { prompt: Prompt; message: s
   const rows = limitOptions({
     cursor: prompt.cursor,
     options: prompt.filteredOptions,
-    output,
+    ...(output && { output }),
     rowPadding: header.length + footer.length,
     style: (option, active) => renderRow({ prompt, option, active }),
   })
@@ -98,8 +98,8 @@ export function groupedPicker({
   /**
    * The streams to read keys from and draw on. Default to `process.stdin` and `process.stdout`.
    */
-  input?: Readable
-  output?: Writable
+  input?: Readable | undefined
+  output?: Writable | undefined
 }): Promise<Array<string> | undefined> {
   const options: Array<GroupedOption> = groups.flatMap((group) => group.options.map((option) => ({ ...option, group: group.title })))
 
@@ -107,8 +107,8 @@ export function groupedPicker({
     options,
     multiple: true,
     filter,
-    input,
-    output,
+    ...(input && { input }),
+    ...(output && { output }),
     render() {
       return render({ prompt: this, message, total: options.length, output })
     },

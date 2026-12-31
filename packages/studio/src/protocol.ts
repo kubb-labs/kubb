@@ -54,7 +54,7 @@ export type JSONKubbConfig = {
   /**
    * Which `defineConfig(...)` entry to generate from. Omitted runs the first one.
    */
-  config?: ConfigRef
+  config?: ConfigRef | undefined
 }
 
 /**
@@ -88,7 +88,7 @@ export type GenerateInput = {
   /**
    * Display name of the Studio user who asked for the run, shown in the runner's run log.
    */
-  requestedBy?: string
+  requestedBy?: string | undefined
   /**
    * A short-lived `Authorization` header value that a managed runner sends with the git fetch of a `git+` input, to its origin only.
    */
@@ -148,7 +148,7 @@ export type GenerateResult = {
 export type CodeDeclaration = { name: string; pointer: string; path: string; line?: number; column?: number }
 
 /** An operation of the input. `tags` holds its OpenAPI tags, unset when it has none. */
-export type InputOperation = { pointer: string; operationId?: string; method?: string; path?: string; tags?: Array<string> }
+export type InputOperation = { pointer: string; operationId?: string | undefined; method?: string; path?: string; tags?: Array<string> }
 
 /**
  * Links the input to the generated code, without file contents. `refs` maps each operation pointer and each named
@@ -173,7 +173,7 @@ export type SaveConfigInput = {
   /**
    * Display name of the Studio user who asked for the save, shown in the runner's run log.
    */
-  requestedBy?: string
+  requestedBy?: string | undefined
 }
 
 /**
@@ -182,7 +182,7 @@ export type SaveConfigInput = {
 export type SaveResult = { outcomes: Array<ConfigEditOutcome>; changed: boolean }
 
 /** Asks the runner to run `kubb add <id>`: `owner/slug`, or a bare `slug` for an official extension. `requestedBy` as for {@link GenerateInput}. */
-export type InstallExtensionInput = { id: string; requestedBy?: string }
+export type InstallExtensionInput = { id: string; requestedBy?: string | undefined }
 
 /**
  * `installed` is false when the runner refused or `kubb add` failed, with `reason` saying why. A refusal's
@@ -190,24 +190,24 @@ export type InstallExtensionInput = { id: string; requestedBy?: string }
  * the extension's runtime libraries failed to install, `installed` is true and `reason` holds the output
  * that names them.
  */
-export type InstallExtensionResult = { installed: boolean; reason?: string; permission?: RunnerPermission }
+export type InstallExtensionResult = { installed: boolean; reason?: string; permission?: RunnerPermission | undefined }
 
 /** Asks the runner to run `kubb update [ids] --yes`. Empty `ids` updates every installed extension the registry lists. */
-export type UpdateExtensionsInput = { ids?: Array<string>; requestedBy?: string }
+export type UpdateExtensionsInput = { ids?: Array<string>; requestedBy?: string | undefined }
 
 /**
  * `updated` is false when the runner refused or `kubb update` failed. It stays true when only the runtime libraries
  * failed to install, with the output as `reason`. `reason` and `permission` as for {@link InstallExtensionResult}.
  */
-export type UpdateExtensionsResult = { updated: boolean; reason?: string; permission?: RunnerPermission }
+export type UpdateExtensionsResult = { updated: boolean; reason?: string; permission?: RunnerPermission | undefined }
 
 /** Asks the runner to run `kubb remove <id> --yes`. `requestedBy` as for {@link GenerateInput}. */
-export type RemoveExtensionInput = { id: string; requestedBy?: string }
+export type RemoveExtensionInput = { id: string; requestedBy?: string | undefined }
 
 /**
  * `removed` is false when the runner refused or `kubb remove` failed. `reason` and `permission` as for {@link InstallExtensionResult}.
  */
-export type RemoveExtensionResult = { removed: boolean; reason?: string; permission?: RunnerPermission }
+export type RemoveExtensionResult = { removed: boolean; reason?: string; permission?: RunnerPermission | undefined }
 
 /**
  * Asks the runner to generate, pack and publish a build of its project, like `kubb studio build`. A build always runs
@@ -221,7 +221,7 @@ export type BuildInput = {
   bump?: 'patch' | 'minor' | 'major'
   version?: string
   /** Display name of the Studio user who asked for the build, shown in the runner's run log. */
-  requestedBy?: string
+  requestedBy?: string | undefined
 }
 
 /** What a finished build published. A failed build rejects {@link BuildRun.result} instead. */
@@ -236,8 +236,8 @@ export type BuildRun = Run<BuildResult>
 export type ReadFilesInput = {
   run: { id: string }
   paths: Array<string>
-  cursor?: number
-  limit?: number
+  cursor?: number | undefined
+  limit?: number | undefined
 }
 
 /**
@@ -483,7 +483,7 @@ export type ConnectMessagePayload = {
      * against the real file. Absent when the runner could not read it, or was not granted
      * `allowConfigEdit`.
      */
-    file?: ConfigFileView
+    file?: ConfigFileView | undefined
     /** Installed packages that ship a `kubb-extension.json`, including plugins the config does not use yet. */
     extensions?: Array<ExtensionEntry>
     /** Every entry the config exports, in source order. */
@@ -521,12 +521,14 @@ export type ConfigEntryView = {
   disk?: DiskOutput
   plugins: Array<{
     name: string
-    options?: object
+    options?: object | undefined
   }>
-  adapter?: {
-    name: string
-    options?: object
-  }
+  adapter?:
+    | {
+        name: string
+        options?: object | undefined
+      }
+    | undefined
 }
 
 /**

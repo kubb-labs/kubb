@@ -28,7 +28,7 @@ function reportInvalidSpec(message: string, location?: DiagnosticLocation): void
  * await validateDocument(document)
  * ```
  */
-export async function validateDocument(document: Document, { throwOnError = false }: { throwOnError?: boolean } = {}): Promise<void> {
+export async function validateDocument(document: Document, { throwOnError = false }: { throwOnError?: boolean | undefined } = {}): Promise<void> {
   // The heaviest dependency in the package, and every config importing `@kubb/adapter-oas` would
   // pay for it even with `validate` off.
   const { validateSpec } = await import('./validate-spec.ts')

@@ -13,7 +13,7 @@ export type JSDocNode = {
    * ['@description A pet resource', '@deprecated']
    * ```
    */
-  comments?: Array<string | undefined>
+  comments?: Array<string | undefined> | undefined
 }
 
 /**
@@ -37,27 +37,27 @@ export type ConstNode = BaseNode & {
   /**
    * Whether the declaration should be exported.
    */
-  export?: boolean | null
+  export?: boolean | null | undefined
   /**
    * Explicit type annotation.
    *
    * @example Type reference
    * `'Pet'`
    */
-  type?: string | null
+  type?: string | null | undefined
   /**
    * JSDoc documentation metadata.
    */
-  JSDoc?: JSDocNode | null
+  JSDoc?: JSDocNode | null | undefined
   /**
    * Whether to append `as const` to the declaration.
    */
-  asConst?: boolean | null
+  asConst?: boolean | null | undefined
   /**
    * Child nodes representing the value of the constant (children of the `Const` component).
    * Each entry is a {@link CodeNode}. Use {@link TextNode} for raw string content.
    */
-  nodes?: Array<CodeNode>
+  nodes?: Array<CodeNode> | undefined
 }
 
 /**
@@ -81,7 +81,7 @@ export type TypeNode = BaseNode & {
   /**
    * Whether the declaration should be exported.
    */
-  export?: boolean | null
+  export?: boolean | null | undefined
   /**
    * How the declaration is written.
    * - `'type'` declares `type Name = …`
@@ -89,16 +89,16 @@ export type TypeNode = BaseNode & {
    *
    * @default 'type'
    */
-  syntax?: 'type' | 'interface' | null
+  syntax?: 'type' | 'interface' | null | undefined
   /**
    * JSDoc documentation metadata.
    */
-  JSDoc?: JSDocNode | null
+  JSDoc?: JSDocNode | null | undefined
   /**
    * Child nodes representing the type body (children of the `Type` component).
    * Each entry is a {@link CodeNode}. Use {@link TextNode} for raw string content.
    */
-  nodes?: Array<CodeNode>
+  nodes?: Array<CodeNode> | undefined
 }
 
 /**
@@ -122,7 +122,7 @@ export type FunctionNode = BaseNode & {
   /**
    * Whether the function is a default export.
    */
-  default?: boolean | null
+  default?: boolean | null | undefined
   /**
    * Function parameter list as a pre-rendered string, written verbatim between the parentheses.
    *
@@ -133,7 +133,7 @@ export type FunctionNode = BaseNode & {
   /**
    * Whether the function should be exported.
    */
-  export?: boolean | null
+  export?: boolean | null | undefined
   /**
    * Whether the function is async. When `true`, the return type is wrapped in `Promise<>`.
    */
@@ -155,12 +155,12 @@ export type FunctionNode = BaseNode & {
   /**
    * JSDoc documentation metadata.
    */
-  JSDoc?: JSDocNode | null
+  JSDoc?: JSDocNode | null | undefined
   /**
    * Child nodes representing the function body (children of the `Function` component).
    * Each entry is a {@link CodeNode}. Use {@link TextNode} for raw string content.
    */
-  nodes?: Array<CodeNode>
+  nodes?: Array<CodeNode> | undefined
 }
 
 /**
@@ -180,7 +180,7 @@ export type ArrowFunctionNode = Omit<FunctionNode, 'kind'> & {
   /**
    * Render the arrow function body as a single-line expression.
    */
-  singleLine?: boolean | null
+  singleLine?: boolean | null | undefined
 }
 
 /**

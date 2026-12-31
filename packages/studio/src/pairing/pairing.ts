@@ -104,7 +104,7 @@ export class PairingDeniedError extends Diagnostics.Error {
 }
 
 export type StartPairingOptions = {
-  studioUrl?: string
+  studioUrl?: string | undefined
   type: PairingRunnerType
   /**
    * Display name for the runner, usually the project or machine name.
@@ -119,11 +119,11 @@ export type StartPairingOptions = {
   /**
    * The runner key from `generateRunnerKey`. Only its public half is sent.
    */
-  privateKey?: string
+  privateKey?: string | undefined
   /**
    * Aborting this cancels the request in flight and rejects with {@link PairingCanceledError}.
    */
-  signal?: AbortSignal
+  signal?: AbortSignal | undefined
 }
 
 /**
@@ -151,7 +151,7 @@ export async function startPairing({
       },
       // A redirect would send this machine's pairing request, and later its tokens, to wherever it points.
       redirect: 'error',
-      signal,
+      signal: signal ?? null,
     })
 
   try {
@@ -175,15 +175,15 @@ export async function startPairing({
 }
 
 export type PollForPairingTokenOptions = {
-  studioUrl?: string
+  studioUrl?: string | undefined
   session: PairingSession
   /**
    * Aborting this stops polling and rejects with {@link PairingCanceledError}, whether the abort
    * lands between polls or during the wait for the next one.
    */
-  signal?: AbortSignal
+  signal?: AbortSignal | undefined
   /** Called when a poll could not reach Studio. Polling carries on. */
-  onRetry?: (error: Error) => void
+  onRetry?: ((error: Error) => void) | undefined
 }
 
 type PollError = 'authorization_pending' | 'slow_down' | 'expired_token' | 'access_denied' | 'invalid_grant'
@@ -199,7 +199,7 @@ type PollResponse =
       error_description?: string
     }
 
-async function waitForNextPoll({ ms, signal }: { ms: number; signal?: AbortSignal }): Promise<void> {
+async function waitForNextPoll({ ms, signal }: { ms: number; signal?: AbortSignal | undefined }): Promise<void> {
   if (signal?.aborted) throw new PairingCanceledError()
   await delay(ms, undefined, { signal }).catch(() => {
     throw new PairingCanceledError()
@@ -213,14 +213,14 @@ async function requestPairingToken({
 }: {
   studioUrl: string
   session: PairingSession
-  signal?: AbortSignal
+  signal?: AbortSignal | undefined
 }): Promise<PollResponse> {
   // A denial, an expiry, and "not yet" all come back as 4xx with a body to switch on.
   const { status, _data } = await ofetch.raw<PollResponse>(secureUrl({ studioUrl, path: DEVICE_TOKEN_PATH }).href, {
     method: 'POST',
     body: { device_code: session.device_code },
     redirect: 'error',
-    signal,
+    signal: signal ?? null,
     ignoreResponseError: true,
   })
   if (status >= 500 || !_data || typeof _data !== 'object')
@@ -296,12 +296,12 @@ export type PairRunnerOptions = StartPairingOptions & {
   /** Shows the code to whoever approves it. Called again for each fresh code. */
   onCode: (session: PairingSession, attempt: number) => void | Promise<void>
   /** Called when a poll could not reach Studio. Polling carries on. */
-  onRetry?: (error: Error) => void
+  onRetry?: ((error: Error) => void) | undefined
   /**
    * Codes to ask for in total when one expires unapproved. A denial or abort ends it at once.
    * @default 1
    */
-  maxAttempts?: number
+  maxAttempts?: number | undefined
 }
 
 /**
@@ -325,7 +325,7 @@ export async function pairRunner({ onCode, onRetry, maxAttempts = 1, ...options 
 const REFRESH_TIMEOUT_MS = 15_000
 
 export type RefreshRunnerTokenOptions = {
-  studioUrl?: string
+  studioUrl?: string | undefined
   token: string
   /**
    * The secret the machine paired with.
@@ -334,20 +334,20 @@ export type RefreshRunnerTokenOptions = {
   /**
    * The stored runner key, which signs the request.
    */
-  privateKey?: string
-  signal?: AbortSignal
+  privateKey?: string | undefined
+  signal?: AbortSignal | undefined
   /**
    * How long to wait for an answer, in milliseconds.
    *
    * @default 15000
    */
-  timeout?: number
+  timeout?: number | undefined
 }
 
 export type RenewedRunnerToken = {
   token: string
   /** Seconds until `token` expires. Only an `mcp` runner's token has one, an hour. */
-  expiresIn?: number
+  expiresIn?: number | undefined
 }
 
 /**
@@ -434,7 +434,7 @@ const PAIRING_CODE_MESSAGES: Record<PairingCodeErrorCode, string> = {
 export class PairingCodeError extends Diagnostics.Error {
   readonly code: PairingCodeErrorCode
 
-  constructor({ code, description }: { code: PairingCodeErrorCode; description?: string }) {
+  constructor({ code, description }: { code: PairingCodeErrorCode; description?: string | undefined }) {
     super({
       code: Diagnostics.code.studioRefused,
       severity: 'error',
@@ -452,7 +452,7 @@ export type RedeemedPairing = PairingResult & {
 }
 
 export type RedeemPairingCodeOptions = {
-  studioUrl?: string
+  studioUrl?: string | undefined
   /** The one-time `kubb_pair_` code. Never log it. */
   pairingCode: string
   name: string
@@ -460,7 +460,7 @@ export type RedeemPairingCodeOptions = {
   machineId: string
   /** The runner key from `generateRunnerKey`, which signs every handshake and refresh. Only its public half is sent. */
   privateKey: string
-  signal?: AbortSignal
+  signal?: AbortSignal | undefined
 }
 
 type RedeemResponse = {
@@ -498,7 +498,7 @@ export async function redeemPairingCode({
       },
       // A redirect would send the code, and later the token, to wherever it points.
       redirect: 'error',
-      signal,
+      signal: signal ?? null,
       ignoreResponseError: true,
       // A second attempt would send a code the first may have spent.
       retry: 0,

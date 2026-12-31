@@ -84,10 +84,10 @@ export async function generate({
   codeIndex,
 }: {
   configs: Array<Config>
-  only?: number
-  run?: Run
+  only?: number | undefined
+  run?: Run | undefined
   allowExec: boolean
-  git?: GitInputOptions
+  git?: GitInputOptions | undefined
   /** Also build the {@link CodeIndex}. Off by default, so a generation that does not send it does no extra work. */
   codeIndex?: boolean
 }): Promise<SourceFiles & { input: InputNode | null; document: unknown; codeIndex?: CodeIndex }> {
@@ -378,8 +378,8 @@ export class GenerationStore {
   }: {
     generation: KeptGeneration
     paths: Array<string>
-    cursor?: number
-    limit?: number
+    cursor?: number | undefined
+    limit?: number | undefined
   }): Promise<ReadFilesResult> {
     const storage = this.#storage
     const kept = new Set(generation.output.paths)

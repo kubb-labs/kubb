@@ -20,7 +20,7 @@ export type WorkerRecord = {
   /**
    * When the worker started, in epoch milliseconds. Absent in a record from an older Kubb.
    */
-  startedAt?: number
+  startedAt?: number | undefined
 }
 const states: Array<WorkerState> = ['starting', 'connected', 'reconnecting', 'authentication required', 'stopped']
 export const getWorkerLogPath = () => path.join(getProjectKubbHome(), 'worker.log')
@@ -163,7 +163,7 @@ function requestWorker(record: WorkerRecord, command: 'status' | 'stop'): Promis
   })
 }
 
-export type WorkerStatus = { running: boolean; state: WorkerState; pid?: number; startedAt?: number }
+export type WorkerStatus = { running: boolean; state: WorkerState; pid?: number; startedAt?: number | undefined }
 
 /**
  * Asks the worker of the project whose Kubb home is `home`, the current project by default, for its state.

@@ -17,7 +17,7 @@ export function createDiscriminantNode({
 }: {
   propertyName: string
   values: Array<DiscriminatorValue>
-  memberOf?: ast.RefSchemaNode
+  memberOf?: ast.RefSchemaNode | undefined
 }): ast.SchemaNode {
   return ast.factory.createSchema({
     type: 'object',

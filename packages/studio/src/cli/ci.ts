@@ -14,13 +14,13 @@ export type CiContext = {
    */
   name: string
   /** The commit this run builds, so the next build can diff against it. */
-  commit?: string
+  commit?: string | undefined
   /** The branch a pull request merges into, and the `id` runs on that branch register under. */
-  base?: { branch: string; id: string }
+  base?: { branch: string; id: string } | undefined
   /** The repository the run builds, as `owner/name`. Read on GitHub Actions only. */
-  repository?: string
+  repository?: string | undefined
   /** The pull request the run belongs to. Read on GitHub Actions only. */
-  pullRequestNumber?: number
+  pullRequestNumber?: number | undefined
 }
 
 type GithubPullRequest = { number: number; head?: { sha?: string }; base?: { ref?: string } }

@@ -2,7 +2,7 @@ import type { ast } from '@kubb/ast'
 import type { Key, KubbReactElement, KubbReactNode } from '../kubb-react-element.ts'
 
 export type TypeProps = Omit<ast.TypeNode, 'kind' | 'nodes'> & {
-  key?: Key
+  key?: Key | undefined
   /**
    * Child nodes rendered as the type expression on the right-hand side of the alias.
    */

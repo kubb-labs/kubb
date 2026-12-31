@@ -49,7 +49,7 @@ function readHashes(paths: Iterable<string>): Map<string, string> {
 }
 
 /** How a file changed, from its hash before and after the run. A side without the file is undefined. */
-function toStatus({ previous, next }: { previous?: string; next?: string }): ChangedFile['status'] {
+function toStatus({ previous, next }: { previous?: string | undefined; next?: string | undefined }): ChangedFile['status'] {
   if (next === undefined) return 'deleted'
 
   return previous === undefined ? 'added' : 'modified'

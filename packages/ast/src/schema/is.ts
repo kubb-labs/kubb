@@ -10,7 +10,7 @@ export type SchemaFollow = 'ref' | 'array'
 
 export type IsOptions = {
   /** Links to look through. Following repeats and stops on a ref cycle. */
-  follow?: ReadonlyArray<SchemaFollow>
+  follow?: ReadonlyArray<SchemaFollow> | undefined
 }
 
 const plainStringTypes = new Set<SchemaType>(['string', 'uuid', 'email', 'url', 'datetime'])

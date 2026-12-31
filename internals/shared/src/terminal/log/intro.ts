@@ -40,18 +40,18 @@ export function logTip(): void {
 }
 
 export type IntroOptions = {
-  title?: string
+  title?: string | undefined
   /**
    * Printed under the title, for a command that has a caveat to lead with.
    */
-  warning?: string
+  warning?: string | undefined
   /**
    * Whether to open a block a later {@link logOutro} closes. Pass `false` for a command that
    * prints and exits, since nothing would ever close the block.
    *
    * @default true
    */
-  block?: boolean
+  block?: boolean | undefined
 }
 
 /**

@@ -14,7 +14,7 @@ export function studioCommand({
   examples?: string
   args?: Args
   /** Opens a block a later `logOutro` closes, for a command that keeps running. A function decides from the flags. */
-  block?: boolean | ((values: StudioValues) => boolean)
+  block?: boolean | ((values: StudioValues) => boolean) | undefined
   /** The command body, given the options built from its flags, and the flags themselves. */
   action: (options: StudioOptions, values: StudioValues) => Promise<unknown>
 }) {

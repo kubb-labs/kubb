@@ -63,7 +63,7 @@ function createRequiredKeys(schema: SchemaObject): ast.SchemaNode | undefined {
 
 /** Converts a union with a sibling `enum`, which restricts the union too, into an intersection of both. */
 function convertUnionWithEnum(context: ConvertContext): ast.SchemaNode {
-  const { enum: values, ...union } = context.schema
+  const { enum: values = [], ...union } = context.schema
   const enumSchema: SchemaObject = { type: union.type, enum: values }
   const members = [convertUnion({ ...context, schema: union }), context.parse({ schema: enumSchema })]
 
