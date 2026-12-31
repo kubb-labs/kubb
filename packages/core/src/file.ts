@@ -57,7 +57,7 @@ export type SchemaContext = Pick<FileContext, 'plugin' | 'schemas'>
 /**
  * The document's schemas by name.
  */
-export function documentSchemas(build: BuildState, ctx: Pick<SchemaContext, 'schemas'>): ReadonlyMap<string, SchemaNode> {
+export function documentSchemas({ build, ctx }: { build: BuildState; ctx: Pick<SchemaContext, 'schemas'> }): ReadonlyMap<string, SchemaNode> {
   build.schemasByName ??= new Map(ctx.schemas.flatMap((schema) => (schema.name ? [[schema.name, schema] as const] : [])))
   return build.schemasByName
 }
@@ -106,7 +106,7 @@ export function walkedSchema({
   const found = byNode ?? byOwnName ?? document.get(name)
   if (found) return found
 
-  return documentSchemas(build, ctx).has(name) ? null : renamed.get(name)
+  return documentSchemas({ build, ctx }).has(name) ? null : renamed.get(name)
 }
 
 /**
@@ -160,14 +160,25 @@ function toLocation({
 /**
  * An operation's file, with an `Operation` suffix while it matches a schema file in the same location, ignoring case.
  */
-function operationFile(
-  build: BuildState,
-  ctx: FileContext,
-  node: OperationNode,
-  resolver: Resolver,
-  location: Location,
-  { name, extname, suffix }: { name: string; extname: FileNode['extname']; suffix: boolean },
-): FileNode {
+function operationFile({
+  build,
+  ctx,
+  node,
+  resolver,
+  location,
+  name,
+  extname,
+  suffix,
+}: {
+  build: BuildState
+  ctx: FileContext
+  node: OperationNode
+  resolver: Resolver
+  location: Location
+  name: string
+  extname: FileNode['extname']
+  suffix: boolean
+}): FileNode {
   const entry = (fileName: string) => ({ name: fileName, extname, tag: node.tags[0] ?? 'default', path: node.path, ...location })
   const first = resolver.file(entry(name))
   if (!suffix) return first
@@ -212,7 +223,7 @@ function operationFile(
 }
 
 // A plugin without schema templates writes no schema file for an operation file to clash with.
-function writesSchemaFiles(build: BuildState, pluginName: string): boolean {
+function writesSchemaFiles({ build, pluginName }: { build: BuildState; pluginName: string }): boolean {
   const templates = build.plugins.get(pluginName)?.templates
   return !templates?.length || templates.some((template) => template.kind === 'Schema')
 }
@@ -244,7 +255,7 @@ export function resolveLocation({
 }): { resolver: Resolver; location: Location; file: FileNode } {
   const { extname = '.ts' } = options
   const { resolver, location } = toLocation({ build, ctx, node, plugin: options.plugin, pluginOptions, resolver: targetResolver })
-  const suffix = writesSchemaFiles(build, options.plugin ?? ctx.plugin.name)
+  const suffix = writesSchemaFiles({ build, pluginName: options.plugin ?? ctx.plugin.name })
   const name = options.name ?? resolver.fileName(node, options.exportName) ?? (node.kind === 'Operation' ? node.operationId : node.name)
   if (!name) {
     throw new Diagnostics.Error({
@@ -257,14 +268,24 @@ export function resolveLocation({
   }
 
   const file =
-    node.kind === 'Operation' ? operationFile(build, ctx, node, resolver, location, { name, extname, suffix }) : resolver.file({ name, extname, ...location })
+    node.kind === 'Operation' ? operationFile({ build, ctx, node, resolver, location, name, extname, suffix }) : resolver.file({ name, extname, ...location })
   return { resolver, location, file }
 }
 
 /**
  * The function behind `ctx.file`.
  */
-export function resolveFile(build: BuildState, ctx: FileContext, node: SchemaNode | OperationNode, options: FileOptions = {}): FileTarget {
+export function resolveFile({
+  build,
+  ctx,
+  node,
+  options,
+}: {
+  build: BuildState
+  ctx: FileContext
+  node: SchemaNode | OperationNode
+  options?: FileOptions
+}): FileTarget {
   const { resolver, location, file: resolved } = resolveLocation({ build, ctx, node, options })
   const fileContext = { output: location.output, config: ctx.config, file: { path: resolved.path, baseName: resolved.baseName } }
 

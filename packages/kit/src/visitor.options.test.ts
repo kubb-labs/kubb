@@ -1,10 +1,10 @@
 import { ast, type OperationNode, type SchemaNode } from '@kubb/ast'
-import { type Config, createKubb, type Plugin } from '@kubb/core'
+import { createKubb } from '@kubb/core'
+import type { Config, Plugin, Template, TemplateContext } from '@kubb/core'
 import { createMockedAdapter } from '@kubb/core/mocks'
 import { describe, expect, it } from 'vitest'
 import { defineExtension } from './extension.ts'
 import { defineTemplate } from './template.ts'
-import type { Template, TemplateContext } from '@kubb/core'
 
 async function build({ schemas = [], operations = [] }: { schemas?: Array<SchemaNode>; operations?: Array<OperationNode> }, ...plugins: Array<Plugin>) {
   const config: Config = {

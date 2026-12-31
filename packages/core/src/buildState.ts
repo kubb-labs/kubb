@@ -34,22 +34,22 @@ export function createBuildState({ config, plugins, shared }: Pick<BuildState, '
 /**
  * The resolver of the provider of `name`, built once per build so every reader shares its name reservations. `undefined` when nothing provides `name`.
  */
-export function providedResolver(build: BuildState, name: string): Resolver | undefined {
+export function providedResolver({ build, name }: { build: BuildState; name: string }): Resolver | undefined {
   const provided = build.provided.get(name)
   if (!provided) return undefined
   provided.resolver ??= provided.factory()
   return provided.resolver
 }
 
-function defaultResolver(build: BuildState, name: string): Resolver {
+function defaultResolver({ build, name }: { build: BuildState; name: string }): Resolver {
   return new Resolver({ pluginName: name, shared: build.shared })
 }
 
 /**
  * The plugin's own resolver. A plugin read before its `setup` ran gets the default resolver.
  */
-export function readOwnResolver(build: BuildState, plugin: NormalizedPlugin): Resolver {
-  plugin.resolver ??= defaultResolver(build, plugin.name)
+export function readOwnResolver({ build, plugin }: { build: BuildState; plugin: NormalizedPlugin }): Resolver {
+  plugin.resolver ??= defaultResolver({ build, name: plugin.name })
   return plugin.resolver
 }
 
@@ -60,16 +60,20 @@ export function readOwnResolver(build: BuildState, plugin: NormalizedPlugin): Re
  * A name that is neither provided nor a plugin in the config fails with `KUBB_PLUGIN_NOT_FOUND`, so a typo does not
  * silently get a default resolver.
  */
-export function readResolver<TName extends PluginName | ProvideName>(
-  build: BuildState,
-  name: TName,
-  requirePlugin: (name: PluginName) => unknown,
-): ResolverFor<TName> {
-  const provided = providedResolver(build, name)
+export function readResolver<TName extends PluginName | ProvideName>({
+  build,
+  name,
+  requirePlugin,
+}: {
+  build: BuildState
+  name: TName
+  requirePlugin: (name: PluginName) => unknown
+}): ResolverFor<TName> {
+  const provided = providedResolver({ build, name })
   if (provided) return provided as ResolverFor<TName>
 
   requirePlugin(name as PluginName)
-  return readOwnResolver(build, build.plugins.get(name)!) as ResolverFor<TName>
+  return readOwnResolver({ build, plugin: build.plugins.get(name)! }) as ResolverFor<TName>
 }
 
 /**
@@ -78,10 +82,10 @@ export function readResolver<TName extends PluginName | ProvideName>(
  * Warns when {@link readResolver} already handed out a default resolver for this plugin, such as to a plugin that ran
  * before its `setup`: that copy does not follow this resolver, and its name reservations stay apart from it.
  */
-export function setResolver(build: BuildState, plugin: NormalizedPlugin, resolver: ResolverInput | undefined): Resolver {
+export function setResolver({ build, plugin, resolver }: { build: BuildState; plugin: NormalizedPlugin; resolver: ResolverInput | undefined }): Resolver {
   const { name } = plugin
   const handedOut = plugin.resolver
-  if (!resolver) return (plugin.resolver = handedOut ?? defaultResolver(build, name))
+  if (!resolver) return (plugin.resolver = handedOut ?? defaultResolver({ build, name }))
 
   if (handedOut) {
     Diagnostics.report({
@@ -93,16 +97,25 @@ export function setResolver(build: BuildState, plugin: NormalizedPlugin, resolve
     })
   }
 
-  return (plugin.resolver = Resolver.merge(defaultResolver(build, name), resolver))
+  return (plugin.resolver = Resolver.merge(defaultResolver({ build, name }), resolver))
 }
 
 /**
  * Provides a resolver under a shared name. The highest `priority` wins, and on a tie the first one stays.
  */
-export function registerProvided(
-  build: BuildState,
-  { plugin, name, resolver, priority = 0 }: { plugin: string; name: string; resolver: () => Resolver; priority?: number },
-): void {
+export function registerProvided({
+  build,
+  plugin,
+  name,
+  resolver,
+  priority = 0,
+}: {
+  build: BuildState
+  plugin: string
+  name: string
+  resolver: () => Resolver
+  priority?: number
+}): void {
   if (build.config.plugins.some((other) => other.meta.name === name)) {
     throw new Diagnostics.Error({
       code: Diagnostics.code.pluginFailed,

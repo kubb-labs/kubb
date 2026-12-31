@@ -247,12 +247,12 @@ function walkTemplates({ visit, end }: Walk): Array<Template> {
 }
 
 describe('build walk', () => {
-  function withVisitor(name: string, walk: Walk, parts: Partial<PluginParts> = {}): Plugin {
+  function withTemplates(name: string, walk: Walk, parts: Partial<PluginParts> = {}): Plugin {
     return { meta: { name }, setup: () => ({ ...parts, templates: walkTemplates(walk) }) }
   }
 
   function visitPlugin(name: string, log: Array<string>, fail?: string): Plugin {
-    return withVisitor(name, {
+    return withTemplates(name, {
       visit(node) {
         if (node.kind === 'Operation') {
           log.push(`${name}:operation:${node.operationId}`)
@@ -330,9 +330,9 @@ describe('build walk', () => {
       return endedPlugins(events).map(({ name, duration }) => [name, duration])
     }
 
-    it('adds up every visitor call and the finalize of the plugin', async () => {
-      const other = withVisitor('other', { visit: perKind({ operation: 500 }) })
-      const every = withVisitor('every', { visit: perKind({ schema: 4, operation: 16 }), end: () => wait(64) }, { finalize: () => wait(128) })
+    it('adds up every template call and the finalize of the plugin', async () => {
+      const other = withTemplates('other', { visit: perKind({ operation: 500 }) })
+      const every = withTemplates('every', { visit: perKind({ schema: 4, operation: 16 }), end: () => wait(64) }, { finalize: () => wait(128) })
 
       expect(await runDurations([other, every])).toStrictEqual([
         ['other', 1000],
@@ -340,8 +340,8 @@ describe('build walk', () => {
       ])
     })
 
-    it('counts visitor calls that each take less than the reported precision', async () => {
-      const tiny = withVisitor('tiny', { visit: () => wait(0.004) })
+    it('counts template calls that each take less than the reported precision', async () => {
+      const tiny = withTemplates('tiny', { visit: () => wait(0.004) })
 
       expect(await runDurations([tiny])).toStrictEqual([['tiny', 0.02]])
     })
@@ -427,7 +427,7 @@ describe('build finalize', () => {
     expect(files[0]?.sources.map((item) => item.name)).toStrictEqual(['first', 'second'])
   })
 
-  it('skips the finalize of a plugin whose visitor failed', async () => {
+  it('skips the finalize of a plugin whose template failed', async () => {
     const finalize = vi.fn()
     const plugin: Plugin = {
       meta: { name: 'a' },

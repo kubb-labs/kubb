@@ -65,15 +65,15 @@ function createContext(): TestContext {
 }
 
 function fromIn(ctx: TestContext, plugin?: string): Omit<From, 'resolver'> & { resolver: FromResolver<TestResolver> } {
-  return resolveFrom(ctx.build, ctx, plugin as never) as never
+  return resolveFrom({ build: ctx.build, ctx, source: plugin as never }) as never
 }
 
 function provideIn(ctx: TestContext, plugin: string, resolver: () => Resolver, { priority, name = 'types' }: { priority?: number; name?: string } = {}) {
-  registerProvided(ctx.build, { plugin, name, resolver, priority })
+  registerProvided({ build: ctx.build, plugin, name, resolver, priority })
 }
 
 function readResolver({ name, ctx }: { name: string; ctx: TestContext }): Resolver {
-  return readResolverIn(ctx.build, name, ctx.requirePlugin as never) as Resolver
+  return readResolverIn({ build: ctx.build, name, requirePlugin: ctx.requirePlugin as never }) as Resolver
 }
 
 describe('from', () => {

@@ -2,15 +2,15 @@ import { ast } from '@kubb/ast'
 import { describe, expect, it } from 'vitest'
 import { type BuildState, createBuildState } from './buildState.ts'
 import { Diagnostics } from './diagnostics.ts'
-import { type FileContext, resolveFile as resolveFileIn, resolveLocation as resolveLocationIn } from './file.ts'
+import { type FileContext, type FileOptions, resolveFile as resolveFileIn, resolveLocation as resolveLocationIn } from './file.ts'
 import type { NormalizedPlugin } from './plugin.ts'
 import type { Config } from './types.ts'
 import { Resolver } from './resolver/resolver.ts'
 
 type TestContext = FileContext & { build: BuildState }
 
-const resolveFile = (ctx: TestContext, ...rest: [Parameters<typeof resolveFileIn>[2], Parameters<typeof resolveFileIn>[3]?]) =>
-  resolveFileIn(ctx.build, ctx, ...rest)
+const resolveFile = (ctx: TestContext, node: ast.SchemaNode | ast.OperationNode, options?: FileOptions) =>
+  resolveFileIn({ build: ctx.build, ctx, node, options })
 const resolveLocation = ({ ctx, ...rest }: Omit<Parameters<typeof resolveLocationIn>[0], 'build' | 'ctx'> & { ctx: TestContext }) =>
   resolveLocationIn({ build: ctx.build, ctx, ...rest })
 

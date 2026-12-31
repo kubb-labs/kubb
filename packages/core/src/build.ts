@@ -278,14 +278,14 @@ export async function setupPlugins(context: BuildContext): Promise<void> {
     try {
       const { name } = plugin
       const parts = toParts({ plugin: name, returned: await plugin.setup?.(ctx.options, ctx) })
-      const resolver = setResolver(context, plugin, parts.resolver || undefined)
+      const resolver = setResolver({ build: context, plugin, resolver: parts.resolver || undefined })
       plugin.templates = present(parts.templates).map(({ kind, render }) => ({ name: `${name} ${kind} template`, kind, render: render as never }))
       plugin.macros = present(parts.macros)
       plugin.printer = parts.printer || undefined
       plugin.finalize = parts.finalize || undefined
       for (const [provideName, provided] of Object.entries<ProvidedPart | false | null | undefined>(parts.provides || {})) {
         if (!provided) continue
-        registerProvided(context, { plugin: name, name: provideName, resolver: () => provided.resolver(resolver), priority: provided.priority })
+        registerProvided({ build: context, plugin: name, name: provideName, resolver: () => provided.resolver(resolver), priority: provided.priority })
       }
       // Also without a `setup`, so the next plugins and the walk read checked options with their defaults.
       plugin.options = normalizePluginOptions({ ...plugin.options, ...parts.options }, name)
@@ -348,14 +348,18 @@ async function walk(context: BuildContext): Promise<void> {
   const { schemas, operations } = context.input.node
 
   // Every plugin starts, also one without templates, so its resolver knows the tags of the document.
-  for (const state of context.states) await runStep({ state, step: () => startWalk(state.plugin, state.context) })
+  for (const state of context.states) await runStep({ state, step: () => startWalk({ plugin: state.plugin, ctx: state.context }) })
   const states = context.states.filter((state) => state.plugin.walk)
   if (states.length === 0) return
 
   const nodes = [...schemas, ...operations]
   for (const [index, node] of nodes.entries()) {
     for (const state of states) {
-      await runStep({ state, node, step: async () => fileManager.add(...(await visitNode(context, state.plugin, node, state.context))) })
+      await runStep({
+        state,
+        node,
+        step: async () => fileManager.add(...(await visitNode({ build: context, plugin: state.plugin, node, ctx: state.context }))),
+      })
     }
     const completed = index + 1
     // One event per whole percent, since a spec can hold thousands of nodes and Studio keeps the newest 2,000 events.
@@ -366,7 +370,7 @@ async function walk(context: BuildContext): Promise<void> {
   }
 
   for (const state of states) {
-    await runStep({ state, step: async () => fileManager.add(...(await endWalk(context, state.plugin, state.context))) })
+    await runStep({ state, step: async () => fileManager.add(...(await endWalk({ build: context, plugin: state.plugin, ctx: state.context }))) })
   }
 }
 
@@ -554,47 +558,51 @@ export function createTemplateContext(build: BuildContext, plugin: NormalizedPlu
     Diagnostics.report({ ...diagnostic, plugin: plugin.name })
   }
 
-  return toTemplateContext(build, plugin, {
-    config: build.config,
-    signal: build.signal,
-    get root(): string {
-      return getOutputDir(build.config)
-    },
+  return toTemplateContext({
+    build,
     plugin,
-    get plugins(): Array<NormalizedPlugin> {
-      return [...build.plugins.values()]
-    },
-    getPlugin: ((name: string) => build.plugins.get(name)) as TemplateContext['getPlugin'],
-    // Close over the owning plugin so a missing dependency error names who required it.
-    requirePlugin: ((name: string) => build.requirePlugin(name, plugin.name)) as TemplateContext['requirePlugin'],
-    memo: build.memo,
-    getFile: (path: string) => build.fileManager.get(path),
-    get meta(): InputMeta {
-      return build.input?.node.meta ?? {}
-    },
-    get schemas(): ReadonlyArray<SchemaNode> {
-      return build.input?.node.schemas ?? []
-    },
-    get operations(): ReadonlyArray<OperationNode> {
-      return build.input?.node.operations ?? []
-    },
-    get adapter(): Adapter {
-      // `null` only in the `finalize` of a config without an adapter, which types it so. The walk only runs with one.
-      return build.adapter!
-    },
-    warn(message, options) {
-      report({ code: Diagnostics.code.pluginWarning, severity: 'warning', message, ...options })
-    },
-    error(error, options) {
-      if (Diagnostics.isError(error)) {
-        report({ ...options, ...error.diagnostic })
-        return
-      }
-      const cause = typeof error === 'string' ? undefined : error
-      report({ code: Diagnostics.code.pluginFailed, severity: 'error', message: typeof error === 'string' ? error : error.message, cause, ...options })
-    },
-    info(message, options) {
-      report({ code: Diagnostics.code.pluginInfo, severity: 'info', message, ...options })
+    base: {
+      config: build.config,
+      signal: build.signal,
+      get root(): string {
+        return getOutputDir(build.config)
+      },
+      plugin,
+      get plugins(): Array<NormalizedPlugin> {
+        return [...build.plugins.values()]
+      },
+      getPlugin: ((name: string) => build.plugins.get(name)) as TemplateContext['getPlugin'],
+      // Close over the owning plugin so a missing dependency error names who required it.
+      requirePlugin: ((name: string) => build.requirePlugin(name, plugin.name)) as TemplateContext['requirePlugin'],
+      memo: build.memo,
+      getFile: (path: string) => build.fileManager.get(path),
+      get meta(): InputMeta {
+        return build.input?.node.meta ?? {}
+      },
+      get schemas(): ReadonlyArray<SchemaNode> {
+        return build.input?.node.schemas ?? []
+      },
+      get operations(): ReadonlyArray<OperationNode> {
+        return build.input?.node.operations ?? []
+      },
+      get adapter(): Adapter {
+        // `null` only in the `finalize` of a config without an adapter, which types it so. The walk only runs with one.
+        return build.adapter!
+      },
+      warn(message, options) {
+        report({ code: Diagnostics.code.pluginWarning, severity: 'warning', message, ...options })
+      },
+      error(error, options) {
+        if (Diagnostics.isError(error)) {
+          report({ ...options, ...error.diagnostic })
+          return
+        }
+        const cause = typeof error === 'string' ? undefined : error
+        report({ code: Diagnostics.code.pluginFailed, severity: 'error', message: typeof error === 'string' ? error : error.message, cause, ...options })
+      },
+      info(message, options) {
+        report({ code: Diagnostics.code.pluginInfo, severity: 'info', message, ...options })
+      },
     },
   })
 }
