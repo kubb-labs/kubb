@@ -208,7 +208,6 @@ export function resolvePlugins(config: Config): Array<NormalizedPlugin> {
         name: meta.name,
         meta,
         dependencies: typeof rawPlugin.dependencies === 'function' ? rawPlugin.dependencies(rawPlugin.options ?? {}, { config }) : rawPlugin.dependencies,
-        // oxlint-disable-next-line typescript/unbound-method -- The generation calls `setup` with its arguments alone, never with `this`.
         ...(rawPlugin.setup && { setup: rawPlugin.setup }),
         renderer: rawPlugin.renderer,
         // `rawPlugin.options` is the user-supplied shape. `setupPlugins` fills in the normalized

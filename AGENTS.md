@@ -18,14 +18,12 @@ The folder structure, setup, tools, and commands live in [CONTRIBUTING.md](CONTR
 
 ## Code rules
 
-`pnpm lint` checks the code rules, and [oxlint.config.ts](oxlint.config.ts) is the only place that lists them: code style, types, package order, and what sits at the root of `src`. Some rules are still warnings, so add no new ones. A new package goes in `layers` there, and a new subpath in `rootFiles`.
+`pnpm lint` checks the code rules, and [oxlint.config.ts](oxlint.config.ts) is the only place that lists them: code style, types, file and folder names, package order, and what sits at the root of `src`. Some rules are still warnings, so add no new ones. A new package goes in `layers` there, and a new subpath in `rootFiles`.
 
-Avoid `// oxlint-disable-next-line`. When a rule reports, change the code until it passes, such as passing one object to a function with too many parameters. Use the comment only when no change to our code can satisfy the rule, such as a default export that another package imports, and give the reason: `// oxlint-disable-next-line <rule> -- <reason>`. Do not turn the rule off in `oxlint.config.ts`.
+Avoid `// oxlint-disable-next-line`. When a rule reports, change the code until it passes, such as passing one object to a function with too many parameters. Use the comment only when no change to our code can satisfy the rule, such as a default export that another package imports, and give the reason: `// oxlint-disable-next-line <rule> -- <reason>`. Do not turn the rule off in `oxlint.config.ts`. Remove the comment when the rule stops reporting there, because lint fails on a disable comment that hides nothing.
 
 Lint checks these only in part, or not at all:
 
-- Components and their tests are PascalCase, such as `File.tsx`. Every other file and folder is kebab-case, such as `file-manager.ts`.
-- A file is named after what it holds, so no `types.ts`, `utils.ts`, `helpers.ts`, or `constants.ts`. A folder is a domain, so no `utils/`. Lint reports these names only when a file imports them.
 - A folder is singular for a domain, such as `resolver/`, and plural for a set, such as `macros/`.
 - Folders inside a package import in one direction. Lint checks that only in `packages/adapter-oas`.
 - Shared code has at least two users.
