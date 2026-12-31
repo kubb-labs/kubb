@@ -5,8 +5,8 @@ import { createDiagnosticError } from '@internals/utils'
 import { describe, expect, it } from 'vitest'
 import { type Diagnostic, Diagnostics, type ProblemDiagnostic } from './diagnostics.ts'
 import type { DiagnosticFormatOptions } from './format-diagnostic.ts'
-import type { KubbEvent } from '../generate/events.ts'
-import { createRun, getEventSource } from '../generate/create-run.ts'
+import type { KubbEvent } from '../run/events.ts'
+import { createRun, getEventSource } from '../run/create-run.ts'
 
 declare global {
   namespace Kubb {

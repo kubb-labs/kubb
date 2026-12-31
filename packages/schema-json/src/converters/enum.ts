@@ -1,8 +1,8 @@
 import { ast } from '@kubb/kit'
-import { enumDescriptionKeys, enumExtensionKeys } from '../keywords.ts'
-import type { SchemaObject } from '../schema-object.ts'
-import { createNode } from '../create-node.ts'
-import type { ConvertContext } from '../schema-rules.ts'
+import { enumDescriptionKeys, enumExtensionKeys } from '../schema/keywords.ts'
+import type { SchemaObject } from '../schema/schema-object.ts'
+import { createNode } from '../schema/create-node.ts'
+import type { ConvertContext } from '../schema/convert-context.ts'
 import { createNullNode, getNumericConstraints } from './scalar.ts'
 
 type EnumValue = string | number | boolean

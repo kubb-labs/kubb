@@ -1,8 +1,8 @@
-import { isDiscriminator, isReference } from '../schema-checks.ts'
+import { isDiscriminator, isReference } from '../schema/schema-checks.ts'
 import { findDiscriminators, getDefaultMappingRef, getDiscriminator, getMappingKeys } from './mapping.ts'
 import { type DiscriminatorValue, propertyTypeOf, typedKeys } from './property.ts'
-import type { Refs } from '../refs.ts'
-import type { DiscriminatorObject, ReferenceObject, SchemaObject } from '../schema-object.ts'
+import type { Refs } from '../schema/refs.ts'
+import type { DiscriminatorObject, ReferenceObject, SchemaObject } from '../schema/schema-object.ts'
 
 export type Discriminant = { propertyName: string; values: Array<DiscriminatorValue> }
 

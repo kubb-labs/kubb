@@ -49,10 +49,38 @@ export default defineConfig({
       },
     },
     {
-      // KUB-287: the model steps work on plain data, so a port can replace the loader alone.
-      files: ['packages/adapter-oas/src/model/**'],
+      // KUB-287: the steps that read a parsed document work on plain data, so a port can replace
+      // the loader (upgrade and validate) alone.
+      files: ['packages/adapter-oas/src/schema/**', 'packages/adapter-oas/src/content/**', 'packages/adapter-oas/src/operation/**'],
       rules: {
-        'no-restricted-imports': ['error', { patterns: [{ group: ['**/load/**'], message: 'model/ must not import from load/.' }] }],
+        'no-restricted-imports': [
+          'error',
+          {
+            patterns: [
+              {
+                group: ['**/document/upgrade-document.ts', '**/document/validate.ts', '**/document/validate-spec.ts', '**/document/validate-worker.ts'],
+                message: 'schema/, content/ and operation/ must not import the document loader (upgrade and validate).',
+              },
+            ],
+          },
+        ],
+      },
+    },
+    {
+      // Folder direction in adapter-oas: document < schema < content < operation < macros < adapter.
+      files: ['packages/adapter-oas/src/document/**'],
+      rules: {
+        'no-restricted-imports': [
+          'error',
+          {
+            patterns: [
+              {
+                group: ['**/schema/**', '**/content/**', '**/operation/**', '**/macros/**'],
+                message: 'document/ must not import from schema/, content/, operation/ or macros/.',
+              },
+            ],
+          },
+        ],
       },
     },
     {

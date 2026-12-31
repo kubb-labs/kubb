@@ -1,6 +1,6 @@
 import { isRecord } from '@internals/utils'
 import { ast } from '@kubb/ast'
-import { dataFields, isNode } from '../schema/node-fields.ts'
+import { dataFields, isNode } from './node-fields.ts'
 
 type Entry = {
   value: unknown

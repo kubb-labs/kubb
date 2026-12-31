@@ -5,13 +5,13 @@ import type { Adapter } from './adapter.ts'
 import type { ProblemDiagnostic } from '../diagnostics/diagnostics.ts'
 import type { ExtensionDependencies, ExtensionDependencyRecord, ExtensionFactory, ExtensionMeta, ExtensionNamed } from './extension.ts'
 import { Diagnostics } from '../diagnostics/diagnostics.ts'
-import type { Memo } from '../generate/memo.ts'
+import type { Memo } from '../run/memo.ts'
 import type { Config } from '../config/config.ts'
-import type { FileOptions, FileTarget } from '../file/file.ts'
-import type { From, SourceOptions, SourceResolver } from '../file/resolve-from.ts'
+import type { FileOptions, FileTarget } from '../template/template-file.ts'
+import type { From, SourceOptions, SourceResolver } from '../template/resolve-from.ts'
 import type { Resolver } from '../resolver/resolver.ts'
 import type { PluginParts } from './plugin-setup.ts'
-import type { WalkState } from './template-walk.ts'
+import type { WalkState } from '../template/template-walk.ts'
 
 /**
  * A plugin name as accepted by `getPlugin`/`requirePlugin`/`getResolver`. Registered names from
