@@ -17,13 +17,13 @@ type OutputEdit = Extract<ConfigEdit, { operation: typeof ConfigEditOperation.SE
 
 // Editing the config's own fields
 
-function setInput(source: string, config: ObjectExpression, input: string, quote: Quote): EditResult {
+function setInput({ source, config, input, quote }: { source: string; config: ObjectExpression; input: string; quote: Quote }): EditResult {
   const value = printValue(input, quote)
   const found = findProperty(config, 'input')
   if (!found) return { source: appendItem(source, config, `input: ${value}`) }
   if (found.member.type !== nodeTypes.property || !isPlainProperty(found.member)) return { reason: 'input is not a plain property' }
   if (isOverridden(config, found.index)) return { reason: 'a spread after input could override it' }
-  return { source: replaceText(source, found.member.value.start, found.member.value.end, value) }
+  return { source: replaceText(source, found.member.value, value) }
 }
 
 function editOutput({ source, config, edit, quote }: { source: string; config: ObjectExpression; edit: OutputEdit; quote: Quote }): EditResult {
@@ -51,14 +51,14 @@ function applyEdit({ source, edit, extensions }: { source: string; edit: ConfigE
 
   switch (edit.operation) {
     case ConfigEditOperation.SET_INPUT:
-      return setInput(source, config, edit.input, quote)
+      return setInput({ source, config, input: edit.input, quote })
     case ConfigEditOperation.SET_OUTPUT:
     case ConfigEditOperation.REMOVE_OUTPUT:
       return editOutput({ source, config, edit, quote })
     case ConfigEditOperation.DISABLE_PLUGIN:
       return disablePluginInConfig({ source, parsed, config, edit })
     case ConfigEditOperation.ENABLE_PLUGIN:
-      return enablePlugin(source, parsed, config, edit.plugin)
+      return enablePlugin({ source, parsed, config, edit })
     case ConfigEditOperation.ADD_PLUGIN:
       return addPlugin({ source, parsed, config, edit, quote, extensions })
     case ConfigEditOperation.REMOVE_EXTENSION:

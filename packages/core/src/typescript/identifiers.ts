@@ -65,7 +65,11 @@ function parseAs(text: string, lang: Lang, kind: InlineTextKind): { analysis: An
  * Bound names (parameters, type parameters, locals), keys, members, strings, comments and JSX tag names are left alone. A
  * shorthand property `{ x }` keeps its key, so it becomes `{ x: replacement }`, and `export { x }` keeps its export name.
  */
-export function replaceIdentifiers(text: string, replace: (name: string) => string | undefined, lang: Lang = 'ts', kind?: InlineTextKind): string {
+export function replaceIdentifiers(
+  text: string,
+  replace: (name: string) => string | undefined,
+  { lang, kind }: { lang: Lang; kind?: InlineTextKind | undefined },
+): string {
   let out = ''
   let last = 0
 

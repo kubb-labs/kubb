@@ -288,7 +288,7 @@ describe('resolvePermissions', () => {
     const stored: Credentials = { ...credentials, projects: { [process.cwd()]: { ...options.permission, allowRead: true, allowWrite: true } } }
     multiselect.mockResolvedValueOnce(['allowRead', 'allowExec'])
 
-    await expect(resolvePermissions(options, stored, undefined, { edit: true })).resolves.toEqual({ ...options.permission, allowRead: true, allowExec: true })
+    await expect(resolvePermissions(options, stored, { edit: true })).resolves.toEqual({ ...options.permission, allowRead: true, allowExec: true })
     expect(multiselect.mock.calls[0]?.[0].options).toHaveLength(Object.keys(options.permission).length)
     expect(multiselect.mock.calls[0]?.[0].initialValues).toEqual(['allowRead', 'allowWrite'])
     expect(project.write).toHaveBeenCalledWith(
@@ -300,7 +300,7 @@ describe('resolvePermissions', () => {
     using project = stubProject()
     vi.mocked(prompts.isCancel).mockReturnValueOnce(true)
 
-    await expect(resolvePermissions(options, credentials, undefined, { edit: true })).rejects.toThrow('Permissions are unchanged')
+    await expect(resolvePermissions(options, credentials, { edit: true })).rejects.toThrow('Permissions are unchanged')
     expect(project.write).not.toHaveBeenCalled()
   })
 })

@@ -59,7 +59,7 @@ class FileRewriter implements FileRewrite {
 
     const sources = file.sources.map((source) => ({
       ...source,
-      nodes: rewriteNodes(source.nodes, (text, kind) => replaceIdentifiers(text, (name) => this.#replacement({ from: file, name }), lang, kind)),
+      nodes: rewriteNodes(source.nodes, (text, kind) => replaceIdentifiers(text, (name) => this.#replacement({ from: file, name }), { lang, kind })),
     }))
     // A carried import keeps its target; `root` moves to this file so the relative path is computed from here.
     const carried = this.#carried.map((imp) => (imp.root ? { ...imp, root: file.path } : imp))
@@ -129,7 +129,7 @@ class FileRewriter implements FileRewrite {
   #rewriteFragment(fragment: Fragment): string {
     const aliases = this.#carry(fragment.imports)
     const { lang } = this.#definitions
-    return replaceIdentifiers(fragment.text, (name) => this.#replacement({ from: fragment.file, name }) ?? aliases.get(name), lang, fragment.kind)
+    return replaceIdentifiers(fragment.text, (name) => this.#replacement({ from: fragment.file, name }) ?? aliases.get(name), { lang, kind: fragment.kind })
   }
 
   #declare({ definition, local, body }: { definition: Definition; local: string; body: string }): string {

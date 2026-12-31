@@ -53,7 +53,7 @@ export function setAtPath({
     const [key, ...rest] = path.slice(target.missing)
     return { source: appendItem(source, target.object, `${printKey(defined(key), quote)}: ${printValue(wrapPath(rest, value), quote)}`) }
   }
-  return { source: replaceText(source, target.value.start, target.value.end, printValue(value, quote)) }
+  return { source: replaceText(source, target.value, printValue(value, quote)) }
 }
 
 export function removeAtPath({ source, options, path }: { source: string; options: ObjectExpression; path: Array<string> }): EditResult {

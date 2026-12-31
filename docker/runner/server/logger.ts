@@ -15,27 +15,27 @@ function formatContext(ctx?: LogContext): string {
     .join(' ')
 }
 
+function formatLine(tag: string, message?: string, ctx?: LogContext): string {
+  const context = formatContext(ctx)
+
+  return `${message !== undefined ? `[${tag}] ${message}` : `[${tag}]`}${context ? ` ${context}` : ''}`
+}
+
 class Logger {
   info(tag: string, message?: string, ctx?: LogContext): void {
-    this.#log('info', tag, message, ctx)
+    consoleMethod.info(formatLine(tag, message, ctx))
   }
 
   success(tag: string, message?: string, ctx?: LogContext): void {
-    this.#log('success', tag, message, ctx)
+    consoleMethod.success(formatLine(tag, message, ctx))
   }
 
   warn(tag: string, message?: string, ctx?: LogContext): void {
-    this.#log('warn', tag, message, ctx)
+    consoleMethod.warn(formatLine(tag, message, ctx))
   }
 
   error(tag: string, message?: string, ctx?: LogContext): void {
-    this.#log('error', tag, message, ctx)
-  }
-
-  #log(level: LogLevel, tag: string, message?: string, ctx?: LogContext): void {
-    const context = formatContext(ctx)
-
-    consoleMethod[level](`${message !== undefined ? `[${tag}] ${message}` : `[${tag}]`}${context ? ` ${context}` : ''}`)
+    consoleMethod.error(formatLine(tag, message, ctx))
   }
 }
 

@@ -70,9 +70,7 @@ function fromIn(ctx: TestContext, plugin?: string): Omit<From, 'resolver'> & { r
 
 function provideIn(
   ctx: TestContext,
-  plugin: string,
-  resolver: () => Resolver,
-  { priority, name = 'types' }: { priority?: number | undefined; name?: string } = {},
+  { plugin, resolver, priority, name = 'types' }: { plugin: string; resolver: () => Resolver; priority?: number | undefined; name?: string },
 ) {
   registerProvided({ build: ctx.build, plugin, name, resolver, priority })
 }
@@ -161,12 +159,12 @@ describe('from', () => {
   it('reads a provided name from the provider with the highest priority', () => {
     const ctx = createContext()
     const zodTypes = new Resolver({ pluginName: 'plugin-zod' })
-    provideIn(ctx, 'plugin-zod', () => zodTypes, { priority: -1 })
-    provideIn(ctx, 'plugin-ts', () => tsResolver)
+    provideIn(ctx, { plugin: 'plugin-zod', resolver: () => zodTypes, priority: -1 })
+    provideIn(ctx, { plugin: 'plugin-ts', resolver: () => tsResolver })
 
     expect(fromIn(ctx, 'types').resolver.name('Point').import).toMatchObject({ path: '/root/src/gen/types/point.ts' })
 
-    provideIn(ctx, 'plugin-zod', () => zodTypes, { priority: 1 })
+    provideIn(ctx, { plugin: 'plugin-zod', resolver: () => zodTypes, priority: 1 })
     expect(fromIn(ctx, 'types').resolver.name('Point').import).toMatchObject({ path: '/root/src/gen/zod/point.ts' })
     expect(readResolver({ name: 'types', ctx })).toBe(zodTypes)
   })
@@ -175,9 +173,12 @@ describe('from', () => {
     const ctx = createContext()
     let calls = 0
     const zodTypes = new Resolver({ pluginName: 'plugin-zod', file: { name: () => 'types' } })
-    provideIn(ctx, 'plugin-zod', () => {
-      calls++
-      return zodTypes
+    provideIn(ctx, {
+      plugin: 'plugin-zod',
+      resolver: () => {
+        calls++
+        return zodTypes
+      },
     })
 
     expect(fromIn(ctx, 'types').resolver.name('Point').import).toMatchObject({ path: '/root/src/gen/zod/types.ts' })
@@ -186,7 +187,7 @@ describe('from', () => {
   })
 
   it('rejects a provided name that a plugin in the config uses', () => {
-    const provideTs = () => provideIn(createContext(), 'plugin-zod', () => tsResolver, { name: 'plugin-ts' })
+    const provideTs = () => provideIn(createContext(), { plugin: 'plugin-zod', resolver: () => tsResolver, name: 'plugin-ts' })
 
     expect(provideTs).toThrow(expect.objectContaining({ diagnostic: expect.objectContaining({ code: Diagnostics.code.pluginFailed }) }))
   })

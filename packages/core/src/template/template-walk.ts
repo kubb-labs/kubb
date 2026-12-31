@@ -41,16 +41,21 @@ function isEmpty(filters: ReadonlyArray<unknown> | undefined): boolean {
 }
 
 // Applies the plugin's macros, then its include, exclude and override rules. Returns `undefined` for a node the rules leave out.
-function resolveNode<TNode extends SchemaNode | OperationNode>(
-  plugin: NormalizedPlugin,
-  resolver: Resolver,
-  node: TNode,
-  skip?: { skipInclude?: boolean },
-): Resolved<TNode> | undefined {
+function resolveNode<TNode extends SchemaNode | OperationNode>({
+  plugin,
+  resolver,
+  node,
+  skipInclude = false,
+}: {
+  plugin: NormalizedPlugin
+  resolver: Resolver
+  node: TNode
+  skipInclude?: boolean
+}): Resolved<TNode> | undefined {
   const transformedNode = ast.macro.apply(node, plugin.macros ?? [])
   const { options } = plugin
   const { exclude, override } = options
-  const include = skip?.skipInclude ? undefined : options.include
+  const include = skipInclude ? undefined : options.include
   if (isEmpty(exclude) && isEmpty(include) && isEmpty(override)) return { transformedNode, options }
 
   const resolved = resolver.default.options<NormalizedPlugin['options']>(transformedNode, { options, exclude, include, override })
@@ -66,7 +71,7 @@ function resolveOperation({ ctx, state, node }: { ctx: TemplateContext; state: W
   if (cached instanceof Error) throw cached
   if (cached || state.resolvedOperations.has(node)) return cached
   try {
-    const resolved = resolveNode(ctx.plugin, state.resolver, node)
+    const resolved = resolveNode({ plugin: ctx.plugin, resolver: state.resolver, node })
     state.resolvedOperations.set(node, resolved)
     return resolved
   } catch (caughtError) {
@@ -129,12 +134,22 @@ function skippedSchemaNames({ ctx, state }: { ctx: TemplateContext; state: WalkS
 }
 
 // Keeps a schema the rules allow and reserves its name. Returns `undefined` when the rules leave it out.
-function retainSchema(ctx: TemplateContext, state: WalkState, node: SchemaNode, skip?: { skipInclude?: boolean }): Resolved<SchemaNode> | undefined {
+function retainSchema({
+  ctx,
+  state,
+  node,
+  skipInclude = false,
+}: {
+  ctx: TemplateContext
+  state: WalkState
+  node: SchemaNode
+  skipInclude?: boolean
+}): Resolved<SchemaNode> | undefined {
   if (state.failed) return undefined
   const { resolver } = state
   try {
     // Macros run for a skipped schema too, so every plugin sees the same macro calls.
-    const resolved = resolveNode(ctx.plugin, resolver, node, skip)
+    const resolved = resolveNode({ plugin: ctx.plugin, resolver, node, skipInclude })
     const schemaName = resolved?.transformedNode.name
     if (!resolved || state.skipped.has(schemaName ?? '')) return undefined
     state.schemas.set(node, resolved)
@@ -166,7 +181,7 @@ function keepReferenced(ctx: TemplateContext, state: WalkState, kept: Map<string
   followReferences(kept.values(), (name) => {
     if (kept.has(name) || rejected.has(name)) return
     const node = inSpec.get(name)
-    const resolved = node && retainSchema(ctx, state, node, { skipInclude: true })
+    const resolved = node && retainSchema({ ctx, state, node, skipInclude: true })
     if (resolved) kept.set(name, resolved)
     else rejected.add(name)
   })
@@ -360,7 +375,7 @@ export function startWalk({ plugin, ctx }: { plugin: NormalizedPlugin; ctx: Temp
   if (!state.templates.Schema.length) return
 
   state.skipped = skippedSchemaNames({ ctx, state })
-  for (const node of ctx.schemas) retainSchema(ctx, state, node)
+  for (const node of ctx.schemas) retainSchema({ ctx, state, node })
 
   followSchemaNameRules(ctx, state)
 }

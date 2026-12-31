@@ -27,7 +27,8 @@ function isStatusRange(text: string, index: number): boolean {
 }
 
 // A word starts at a separator's end and inside a segment at `petType`, `sensor2Reading`, `HTTPResponse`, and `v1beta`.
-function endsWord(text: string, index: number, previous: number, current: number): boolean {
+function endsWord(text: string, index: number, previous: number): boolean {
+  const current = charClasses[text.charCodeAt(index)]
   if (current === separator) return true
   if (current === upper) return previous === lower || previous === digit || (previous === upper && charClasses[text.charCodeAt(index + 1)] === lower)
 
@@ -68,7 +69,7 @@ function convertAscii(text: string, pascal: boolean): string | undefined {
     if (code > 127) return undefined
 
     const current = charClasses[code] ?? 0
-    if (wordStart !== -1 && endsWord(text, index, previous, current)) {
+    if (wordStart !== -1 && endsWord(text, index, previous)) {
       result += caseWord(text.slice(wordStart, index), isCamelHead)
       isCamelHead = false
       wordStart = -1
