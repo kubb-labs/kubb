@@ -7,7 +7,7 @@ import { version as kubbVersion } from '../../package.json'
 import { cacheStorage } from '../generation/cache-storage.ts'
 import { readConfigFileView, toEntryView } from '../config/config-view.ts'
 import { saveConfig } from '../config/config-save.ts'
-import { signRunnerPayload } from '../runner/runner-key.ts'
+import { signRunnerPayload, signRunnerPayloadPostQuantum } from '../runner/runner-key.ts'
 import '../runner/studio-diagnostics.ts'
 import { type ExtensionCommandContext, installExtension, readInstalledExtensions, removeExtension, updateExtensions } from '../config/installed-extensions.ts'
 import { runBuild } from '../generation/run-build.ts'
@@ -75,9 +75,15 @@ function connectInfoOf(info: RunnerConnectInfo | null | undefined): RunnerConnec
   return info
 }
 
-function signChallenge({ privateKey, challenge }: { privateKey: string | undefined; challenge: unknown }): string | undefined {
-  if (!privateKey || typeof challenge !== 'string' || !challenge || challenge.length > MAX_CONNECT_CHALLENGE_LENGTH) return undefined
-  return signRunnerPayload({ privateKey, context: RunnerSignatureContext.CONNECT, payload: challenge })
+/** The Ed25519 signature of the challenge, and the ML-DSA-65 one when the key has that half. Neither without a key or a usable challenge. */
+function signChallenge({ privateKey, challenge }: { privateKey: string | undefined; challenge: unknown }): {
+  signature?: string | undefined
+  pqSignature?: string | undefined
+} {
+  if (!privateKey || typeof challenge !== 'string' || !challenge || challenge.length > MAX_CONNECT_CHALLENGE_LENGTH) return {}
+  const signed = { privateKey, context: RunnerSignatureContext.CONNECT, payload: challenge }
+
+  return { signature: signRunnerPayload(signed), pqSignature: signRunnerPayloadPostQuantum(signed) }
 }
 
 function fileRequestProblem(input: ReadFilesInput | null | undefined): RunnerMessage | undefined {
@@ -193,7 +199,7 @@ export class Runner extends RpcTarget implements RunnerApi {
       entries.push({ ...toEntryView(config, extensions), ...(disk && { disk }) })
     }
     this.#session.connected.resolve(info)
-    const signature = signChallenge({ privateKey: this.#options.privateKey, challenge: info.challenge })
+    const { signature, pqSignature } = signChallenge({ privateKey: this.#options.privateKey, challenge: info.challenge })
 
     return {
       versions: { kubb: kubbVersion, runner: version },
@@ -201,6 +207,7 @@ export class Runner extends RpcTarget implements RunnerApi {
       config: { path: configPath, ...(file && { file }), extensions: [...extensions.values()], configs: entries },
       permissions: this.#permissions,
       ...(signature && { signature }),
+      ...(pqSignature && { pqSignature }),
     }
   }
 

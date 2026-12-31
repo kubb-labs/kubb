@@ -1,5 +1,14 @@
 import './global.ts'
-export { generateRunnerKey, getRunnerPublicKey, getTokenRefreshPayload, signRunnerPayload, verifyRunnerSignature } from './runner/runner-key.ts'
+export {
+  generateRunnerKey,
+  getRunnerPostQuantumPublicKey,
+  getRunnerPublicKey,
+  getTokenRefreshPayload,
+  signRunnerPayload,
+  signRunnerPayloadPostQuantum,
+  verifyRunnerPostQuantumSignature,
+  verifyRunnerSignature,
+} from './runner/runner-key.ts'
 export { connectRunner, serveRunner } from './session/connect-runner.ts'
 export type { ConnectRunnerOptions, ServeRunnerOptions } from './session/runner-options.ts'
 export { IncompatibleRunnerError, InvalidRunnerTokenError } from './runner/runner-errors.ts'
