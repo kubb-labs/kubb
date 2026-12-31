@@ -85,7 +85,7 @@ export type BuildContext = BuildState & {
   dispose(): void
 }
 
-type PluginState = {
+export type PluginState = {
   plugin: NormalizedPlugin
   context: TemplateContext
   /**
