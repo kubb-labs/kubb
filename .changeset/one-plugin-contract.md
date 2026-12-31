@@ -10,7 +10,7 @@ The plugin contract lives in `@kubb/core`. `defineExtension` from `@kubb/core` a
 - `@kubb/core` also exports `TemplateNode`, `TemplateOf`, `TemplateResult`, `TemplateRenderer`, `ResolverOf`, `ResolverFor`, and `FinalizeContext`.
 - `PluginType` from `@kubb/core` takes the resolver and the printer as its fourth and fifth type argument, like the one from `kubb/kit`.
 - `setup` of a plugin defined with `@kubb/core` returns `PluginParts`: `options`, `resolver`, `macros`, `printer`, `templates`, `provides`, `files`, and `finalize`. The `visitor` part is removed. Use `templates`.
-- `PluginSetupResult`, `PluginVisitor`, `PluginVisitNode`, and `PluginVisitContext` are removed from `@kubb/core`. Use `PluginParts`, `Template`, `TemplateNode`, and `TemplateContext`.
+- `PluginSetupResult`, `PluginVisitor`, `PluginVisitNode`, and `PluginVisitContext` are removed from `@kubb/core`. Use `PluginParts`, `Template`, `TemplateNode['Schema'] | TemplateNode['Operation']`, and `TemplateContext`.
 - `KitSetupContext` is removed. Use `KubbPluginSetupContext`.
 - `KitVisitContext` is removed. Use `TemplateContext`, or `FinalizeContext` for the second argument of `finalize`.
 - `finalize` gets the full template context, with `resolver`, `options`, `from`, `file`, and `printer`. Its `options` are the plugin's options before the `override` rules.
