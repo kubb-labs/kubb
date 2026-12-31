@@ -1,5 +1,5 @@
 import { ast } from '@kubb/ast'
-import { createMockedAdapter } from '@kubb/core/mocks'
+import { createMockedAdapter } from '@kubb/core/testing'
 import type { Output, Plugin } from '@kubb/core'
 import { defineExtension, defineTemplate } from '@kubb/kit'
 

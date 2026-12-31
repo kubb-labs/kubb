@@ -1,7 +1,7 @@
 import { ast, type OperationNode, type Printer, type PrinterFactoryOptions, type SchemaNode } from '@kubb/ast'
 import { Resolver } from '@kubb/core'
 import type { Config, Plugin, PrinterContext } from '@kubb/core'
-import { Generation, createMockedAdapter, readResolver } from '@kubb/core/mocks'
+import { Generation, createMockedAdapter, readResolver } from '@kubb/core/testing'
 import { describe, expect, it, vi } from 'vitest'
 import { Code, File, Schema } from '@kubb/renderer-jsx'
 import { jsx } from '@kubb/renderer-jsx/jsx-runtime'
