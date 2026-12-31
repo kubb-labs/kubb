@@ -12,7 +12,6 @@ const layers = [
   ['@kubb/kit'],
   ['@kubb/schema-json'],
   ['@kubb/adapter-oas'],
-  ['@internals/shared'],
   ['@kubb/studio'],
   ['@kubb/build', '@kubb/cli', '@kubb/sandbox', 'unplugin-kubb'],
   ['kubb'],

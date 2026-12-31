@@ -1,5 +1,14 @@
 import './global.ts'
-export { generateRunnerKey, getRunnerPublicKey, getTokenRefreshPayload, signRunnerPayload, verifyRunnerSignature } from './runner/runner-key.ts'
+export {
+  generateRunnerKey,
+  getRunnerPostQuantumPublicKey,
+  getRunnerPublicKey,
+  getTokenRefreshPayload,
+  signRunnerPayload,
+  signRunnerPayloadPostQuantum,
+  verifyRunnerPostQuantumSignature,
+  verifyRunnerSignature,
+} from './runner/runner-key.ts'
 export { connectRunner, serveRunner } from './session/connect-runner.ts'
 export type { ConnectRunnerOptions, ServeRunnerOptions } from './session/runner-options.ts'
 export { IncompatibleRunnerError, InvalidRunnerTokenError } from './runner/runner-errors.ts'
@@ -20,6 +29,6 @@ export {
   type RedeemPairingCodeOptions,
 } from './pairing/pairing.ts'
 export { pushInput, type PushedRun, type PushInputOptions } from './generation/push-input.ts'
-export { defaultStudioUrl, editConfig, editConfigFile, loadModule } from '@internals/shared'
+export { defaultStudioUrl, editConfig, editConfigFile, loadModule } from '@kubb/core/internal'
 export { studioDiagnostics } from './runner/studio-diagnostics.ts'
 export { startTokenRefresher, type TokenRefresher } from './pairing/token-refresher.ts'

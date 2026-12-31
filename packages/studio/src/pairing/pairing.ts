@@ -2,10 +2,16 @@ import { hash } from 'node:crypto'
 import { setTimeout as delay } from 'node:timers/promises'
 import { describeFetchFailure, isKeyOf, isRecord, post, toError } from '@internals/utils'
 import { Diagnostics } from '@kubb/core'
-import { getRunnerPublicKey, getTokenRefreshPayload, signRunnerPayload } from '../runner/runner-key.ts'
+import {
+  getRunnerPostQuantumPublicKey,
+  getRunnerPublicKey,
+  getTokenRefreshPayload,
+  signRunnerPayload,
+  signRunnerPayloadPostQuantum,
+} from '../runner/runner-key.ts'
 import { InvalidRunnerTokenError } from '../runner/runner-errors.ts'
 import { RunnerSignatureContext, type TokenRefreshProof } from '../protocol.ts'
-import { defaultStudioUrl, secureUrl } from '@internals/shared'
+import { defaultStudioUrl, secureUrl } from '@kubb/core/internal'
 import '../runner/studio-diagnostics.ts'
 
 const DEVICE_CODE_PATH = '/api/device/code'
@@ -137,6 +143,7 @@ export async function startPairing({
   privateKey,
   signal,
 }: StartPairingOptions): Promise<PairingSession> {
+  const pqPublicKey = privateKey ? getRunnerPostQuantumPublicKey(privateKey) : undefined
   const request = async (path: string) => {
     const { ok, status, data } = await post<PairingSession>(secureUrl({ studioUrl, path }).href, {
       body: {
@@ -146,6 +153,7 @@ export async function startPairing({
         machine_token: hash('sha256', machineId),
         ...(type !== 'local' && { runner_kind: type }),
         ...(privateKey && { public_key: getRunnerPublicKey(privateKey) }),
+        ...(pqPublicKey && { pq_public_key: pqPublicKey }),
       },
       signal,
     })
@@ -377,11 +385,10 @@ export async function renewRunnerToken({
 }: RefreshRunnerTokenOptions): Promise<RenewedRunnerToken | undefined> {
   const deadline = AbortSignal.timeout(timeout)
   const signedAt = Date.now()
-  const proof: TokenRefreshProof | undefined = privateKey
-    ? {
-        signed_at: signedAt,
-        signature: signRunnerPayload({ privateKey, context: RunnerSignatureContext.TOKEN_REFRESH, payload: getTokenRefreshPayload({ token, signedAt }) }),
-      }
+  const signed = privateKey ? { privateKey, context: RunnerSignatureContext.TOKEN_REFRESH, payload: getTokenRefreshPayload({ token, signedAt }) } : undefined
+  const pqSignature = signed && signRunnerPayloadPostQuantum(signed)
+  const proof: TokenRefreshProof | undefined = signed
+    ? { signed_at: signedAt, signature: signRunnerPayload(signed), ...(pqSignature && { pq_signature: pqSignature }) }
     : undefined
   // Sent once: a second attempt would send a token the first may have retired.
   const { status, data: _data } = await post<{ token?: unknown; expires_in?: unknown; error?: unknown }>(
@@ -507,6 +514,7 @@ export async function redeemPairingCode({
         machine_token: hash('sha256', machineId),
         name,
         public_key: getRunnerPublicKey(privateKey),
+        pq_public_key: getRunnerPostQuantumPublicKey(privateKey),
       },
       signal,
     })

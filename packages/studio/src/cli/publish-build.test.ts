@@ -1,13 +1,13 @@
 import { hostname } from 'node:os'
 import { stripVTControlCharacters } from 'node:util'
-import type { PublishedBuild } from '@internals/shared'
+import type { PublishedBuild } from '@kubb/core/internal'
 import { Diagnostics } from '@kubb/core'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { RunnerBuildOptions } from '../generation/run-build.ts'
 import type { BuildOptions } from './run-studio.ts'
 
-vi.mock('@internals/shared', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@internals/shared')>()),
+vi.mock('@kubb/core/internal', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@kubb/core/internal')>()),
   loadConfigs: vi.fn().mockResolvedValue({
     configPath: '/project/kubb.config.ts',
     configs: [{ name: 'test', input: 'spec.yaml', output: { path: './gen' }, plugins: [] }],
@@ -29,7 +29,7 @@ vi.mock('./load-build.ts', () => ({
 
 const { detectCi } = await import('./ci.ts')
 const { read } = await import('@internals/utils')
-const { loadConfigs } = await import('@internals/shared')
+const { loadConfigs } = await import('@kubb/core/internal')
 const { formatBranchChanges, formatChanges, build } = await import('./publish-build.ts')
 
 const published: PublishedBuild = {

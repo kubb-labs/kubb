@@ -1,4 +1,4 @@
-import { defaultStudioUrl, isPlainObject, publicApiUrl } from '@internals/shared'
+import { defaultStudioUrl, isPlainObject, publicApiUrl } from '@kubb/core/internal'
 import { describeFetchFailure, post, retryAfterMs, wait } from '@internals/utils'
 import { Diagnostics } from '@kubb/core'
 

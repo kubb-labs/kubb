@@ -184,6 +184,7 @@ describe('CredentialStore.read', () => {
     expect(file).not.toHaveProperty('privateKey')
     await expect(new CredentialStore().read()).resolves.toMatchObject({ token: 'token', privateKey: 'pem' })
     await expect(new CredentialStore().tokenLocation()).resolves.toBe('the system keychain')
+    await expect(new CredentialStore().keychainTip()).resolves.toBeUndefined()
 
     await new CredentialStore().clear()
     expect(keychain.items.size).toBe(0)
@@ -196,6 +197,8 @@ describe('CredentialStore.read', () => {
     expect(JSON.parse(await readFile(new CredentialStore().path, 'utf8'))).toMatchObject({ token: 'token', privateKey: 'pem' })
     await expect(new CredentialStore().read()).resolves.toMatchObject({ token: 'token', privateKey: 'pem' })
     await expect(new CredentialStore().tokenLocation()).resolves.toBe(new CredentialStore().path)
+    // The package is installed, so there is nothing to install.
+    await expect(new CredentialStore().keychainTip()).resolves.toBeUndefined()
   })
 
   it('keeps only the secret the keychain refuses in the credential file', async () => {

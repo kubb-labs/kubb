@@ -1,6 +1,6 @@
 import { stripVTControlCharacters } from 'node:util'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import * as terminal from '@internals/shared/cli'
+import * as terminal from '@kubb/core/internal/terminal'
 import * as updateCheck from './update-check.ts'
 import { startUpdateNotice } from './update-notice.ts'
 

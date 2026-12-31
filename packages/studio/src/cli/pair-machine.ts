@@ -2,7 +2,7 @@ import { hostname } from 'node:os'
 import path from 'node:path'
 import process from 'node:process'
 import { styleText } from 'node:util'
-import { createSpinner, isRichOutput, logStep } from '@internals/shared/cli'
+import { createSpinner, isRichOutput, logStep } from '@kubb/core/internal/terminal'
 import { Diagnostics } from '@kubb/core'
 import { PAIRING_CODE_PREFIX, pairRunner, PairingCanceledError, redeemPairingCode } from '../pairing/pairing.ts'
 import { generateRunnerKey } from '../runner/runner-key.ts'
@@ -106,6 +106,8 @@ export async function login({ studioUrl, autoOpen }: StudioOptions, { signal, pr
     })
 
     console.log(`Token stored in ${await store.tokenLocation()}`)
+    const tip = await store.keychainTip()
+    if (tip) console.log(tip)
 
     return credentials
   } catch (error) {
@@ -181,6 +183,8 @@ export async function redeemPairing(
 
   logStep(`Paired as ${runner.name}${organization?.slug ? ` · org ${organization.slug}` : ''} with a pairing code`)
   console.log(`Token stored in ${await store.tokenLocation()}`)
+  const tip = await store.keychainTip()
+  if (tip) console.log(tip)
 
   return credentials
 }

@@ -1,7 +1,7 @@
 import path from 'node:path'
 import process from 'node:process'
-import { findConfigFile } from '@internals/shared'
-import { canUseTTY } from '@internals/shared/cli'
+import { findConfigFile } from '@kubb/core/internal'
+import { canUseTTY } from '@kubb/core/internal/terminal'
 import { Diagnostics } from '@kubb/core'
 import { studioCommand } from './studio-command.ts'
 

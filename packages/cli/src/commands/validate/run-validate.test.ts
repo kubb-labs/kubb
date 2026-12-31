@@ -25,7 +25,7 @@ describe('runValidate', () => {
 
   // The `cli` summary a person at an interactive terminal gets. Outside one, such as here, `cli` prints plain text.
   async function richOutput() {
-    const terminal = await import('@internals/shared/cli')
+    const terminal = await import('@kubb/core/internal/terminal')
 
     return vi.spyOn(terminal, 'isRichOutput').mockReturnValue(true)
   }
@@ -194,7 +194,7 @@ describe('runValidate', () => {
     vi.doMock('@kubb/adapter-oas', failingAdapter)
     using _log = vi.spyOn(console, 'log').mockImplementation(() => undefined)
     const report = vi.fn(async () => {})
-    const terminal = await import('@internals/shared/cli')
+    const terminal = await import('@kubb/core/internal/terminal')
     using _track = vi.spyOn(terminal, 'trackRun').mockReturnValue(report)
     const { run } = await import('./run-validate.ts')
 

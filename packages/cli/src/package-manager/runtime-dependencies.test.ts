@@ -1,9 +1,9 @@
 import type { ExtensionManifest } from '@kubb/core'
 import { describe, expect, it, vi } from 'vitest'
-import * as log from '@internals/shared/cli'
+import * as log from '@kubb/core/internal/terminal'
 import { missingRuntimeDependencies } from './runtime-dependencies.ts'
 
-vi.mock('@internals/shared/cli', () => ({ logWarn: vi.fn() }))
+vi.mock('@kubb/core/internal/terminal', () => ({ logWarn: vi.fn() }))
 
 function target(name: string, runtimeDependencies: Record<string, string>): { manifest: ExtensionManifest } {
   return { manifest: { kind: 'plugin', name, export: name, displayName: name, description: 'A plugin.', runtimeDependencies } }

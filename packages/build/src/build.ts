@@ -1,4 +1,4 @@
-import { type BuildUploadMetadata, defaultStudioUrl, hashOf, publicApiUrl, type PublishedBuild } from '@internals/shared'
+import { type BuildUploadMetadata, defaultStudioUrl, hashOf, publicApiUrl, type PublishedBuild } from '@kubb/core/internal'
 import type { Config, GitInputOptions, Run } from '@kubb/core'
 import { type GeneratedBuild, type GenerateOptions, generate } from './generate.ts'
 import { pack } from './pack.ts'

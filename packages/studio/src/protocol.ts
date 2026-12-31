@@ -1,10 +1,10 @@
 import type { ValueOf } from '@internals/utils'
 import type { InputNode } from '@kubb/ast'
 import type { KubbEvent, KubbEventType } from '@kubb/core'
-import type { ConfigEdit, ConfigEditOutcome, ConfigFileView, ConfigRef, ExtensionEntry, PublishedBuild, ChangedFile } from '@internals/shared'
+import type { ConfigEdit, ConfigEditOutcome, ConfigFileView, ConfigRef, ExtensionEntry, PublishedBuild, ChangedFile } from '@kubb/core/internal'
 
 // The CI build upload `@kubb/build` sends. Shared with it, so the wire types stay importable from here.
-export { MAX_BUILD_BYTES, type BranchBuildChanges, type BuildChanges, type BuildUploadMetadata, type PublishedBuild } from '@internals/shared'
+export { MAX_BUILD_BYTES, type BranchBuildChanges, type BuildChanges, type BuildUploadMetadata, type PublishedBuild } from '@kubb/core/internal'
 
 export {
   ConfigEditOperation,
@@ -18,7 +18,7 @@ export {
   type OptionsView,
   type OptionValue,
   type PluginView,
-} from '@internals/shared'
+} from '@kubb/core/internal'
 
 /**
  * JSON-serializable Kubb config exchanged over RPC. A live `kubb/kit` config holds
@@ -73,9 +73,9 @@ export const kubbEventTypes = [
   'kubb:run:done',
 ] as const satisfies Array<KubbEventType>
 
-export { createTimeline } from '@internals/shared'
+export { createTimeline } from '@kubb/core/internal'
 export type { KubbActionKind, KubbEvent, KubbEventPayloads, KubbEventType, KubbStep } from '@kubb/core'
-export type { Step, StepKey, StepLine, Timeline } from '@internals/shared'
+export type { Step, StepKey, StepLine, Timeline } from '@kubb/core/internal'
 
 /**
  * Asks the runner to run one generation. `run.id` tags every event the run emits so a caller
@@ -374,6 +374,10 @@ export type TokenRefreshProof = {
    */
   signed_at: number
   signature: string
+  /**
+   * The same payload signed with the runner's ML-DSA-65 key, from a runner key that has one.
+   */
+  pq_signature?: string
 }
 
 /**
@@ -494,7 +498,10 @@ export type ConnectMessagePayload = {
   /**
    * The signed {@link RunnerConnectInfo.challenge}, from a runner that holds a key.
    */
-  signature?: string
+  signature?: string /**
+   * The same challenge signed with the runner's ML-DSA-65 key, from a runner key that has one.
+   */
+  pqSignature?: string
 }
 
 export type DiskOutput = {

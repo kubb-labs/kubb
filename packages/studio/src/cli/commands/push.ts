@@ -1,5 +1,5 @@
 import { define } from 'gunshi'
-import { configArg, logLevelArg } from '@internals/shared/cli'
+import { configArg, logLevelArg } from '@kubb/core/internal/terminal'
 import { studioConnectionArgs } from '../args.ts'
 
 export const command = define({

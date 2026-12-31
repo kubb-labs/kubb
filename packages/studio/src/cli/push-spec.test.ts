@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { PushOptions } from './push-spec.ts'
 
-vi.mock('@internals/shared', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@internals/shared')>()),
+vi.mock('@kubb/core/internal', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@kubb/core/internal')>()),
   loadConfigs: vi.fn().mockResolvedValue({
     configPath: '/project/kubb.config.ts',
     configs: [
