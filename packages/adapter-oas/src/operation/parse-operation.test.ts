@@ -26,16 +26,13 @@ describe('getParameters', () => {
       label: 'the operation parameter over a path-item one with the same name and in',
       pathParameters: [{ ...limit, description: 'path item' }],
       operationParameters: [{ ...limit, description: 'operation' }],
-      expected: [{ name: 'limit', in: 'query', description: 'operation', pointer: '#/paths/~1pets~1{petId}/get/parameters/0' }],
+      expected: [{ param: { name: 'limit', in: 'query', description: 'operation' }, pointer: '#/paths/~1pets~1{petId}/get/parameters/0' }],
     },
     {
       label: 'both parameters when the name matches but in differs',
       pathParameters: [{ name: 'id', in: 'header', schema: { type: 'string' } }],
       operationParameters: [{ name: 'id', in: 'query', schema: { type: 'string' } }],
-      expected: [
-        { name: 'id', in: 'header' },
-        { name: 'id', in: 'query' },
-      ],
+      expected: [{ param: { name: 'id', in: 'header' } }, { param: { name: 'id', in: 'query' } }],
     },
     {
       label: 'no entry for a parameter without name or in',
@@ -48,7 +45,7 @@ describe('getParameters', () => {
     const refs = createRefs({ document, schemaPrefix: SCHEMA_REF_PREFIX })
     const [operation] = getOperations(document, refs)
 
-    const parameters = getParameters({ operation: operation!, refs }).map(({ param, pointer }) => ({ ...param, pointer }))
+    const parameters = getParameters({ operation: operation!, refs })
 
     expect(parameters).toMatchObject(expected)
     expect(parameters).toHaveLength(expected.length)

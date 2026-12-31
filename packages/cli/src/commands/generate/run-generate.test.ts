@@ -177,7 +177,7 @@ describe('summary output', () => {
 
   it('prints a URL input without its password and query', async () => {
     const input = 'https://user:secret@example.com/openapi.yaml?token=secret'
-    const lines = await bootstrap({ configs: [{ ...config, input } as unknown as Config], rich: true })
+    const lines = await bootstrap({ configs: [{ ...config, input }], rich: true })
 
     expect(lines).toContain('kubb https://example.com/openapi.yaml')
     expect(lines.join('\n')).not.toContain('secret')
@@ -185,14 +185,14 @@ describe('summary output', () => {
 
   it('reports a failure for a config written without defineConfig', async () => {
     // `loadConfigs` hands the exported object through as a `Config`, without the defaults `defineConfig` adds.
-    const lines = await bootstrap({ configs: [config as unknown as Config], rich: true })
+    const lines = await bootstrap({ configs: [config], rich: true })
 
     expect(lines.some((line) => line.includes('✗ Generation failed · 1 error'))).toBe(true)
     expect(lines.at(-1)).toBe('exit 1')
   })
 
   it('prints the plain summary without the banner, spinners, or step lines', async () => {
-    const lines = await bootstrap({ configs: [config as unknown as Config] })
+    const lines = await bootstrap({ configs: [config] })
     const stdout = lines.stdout.join('\n')
 
     expect(stdout).toMatch(/^✗ kubb generate failed · 1 error · /)
@@ -204,7 +204,7 @@ describe('summary output', () => {
   })
 
   it('prints only the error rows in plain output at silent', async () => {
-    const lines = await bootstrap({ configs: [config as unknown as Config], logLevel: 'silent' })
+    const lines = await bootstrap({ configs: [config], logLevel: 'silent' })
     const stdout = lines.stdout.join('\n')
 
     expect(stdout).toMatch(/^error KUBB_/)
@@ -217,7 +217,7 @@ describe('summary output', () => {
       throw new Error('summary failed')
     })
 
-    const lines = await bootstrap({ configs: [config as unknown as Config] })
+    const lines = await bootstrap({ configs: [config] })
 
     expect(lines.stdout[0]).toBe('✗ kubb generate failed')
     expect(lines.stdout.join('\n')).toContain('summary failed')
@@ -253,10 +253,10 @@ describe('shared schemas', () => {
     [false, 'stale'],
   ])('empties the shared directory once, before the first config that writes to it, when a later config sets output.clean: %s', async (clean, expected) => {
     const root = mkdtempSync(join(tmpdir(), 'kubb-cli-shared-'))
-    const shared = (file: string) => join(root, 'gen', 'common', file)
-    const readShared = (file: string) => (existsSync(shared(file)) ? readFileSync(shared(file), 'utf8') : null)
+    const sharedPath = (file: string) => join(root, 'gen', 'common', file)
+    const readShared = (file: string) => (existsSync(sharedPath(file)) ? readFileSync(sharedPath(file), 'utf8') : null)
     mkdirSync(join(root, 'gen', 'common'), { recursive: true })
-    writeFileSync(shared('stale.ts'), 'stale')
+    writeFileSync(sharedPath('stale.ts'), 'stale')
     // The first config writes this file after its clean, so a second clean would remove it.
     const writesShared = defineExtension({
       kind: 'plugin',
@@ -264,7 +264,7 @@ describe('shared schemas', () => {
       setup: () => ({
         files: [
           ast.factory.createFile({
-            path: shared('animals.ts'),
+            path: sharedPath('animals.ts'),
             baseName: 'animals.ts',
             sources: [ast.factory.createSource({ nodes: [ast.factory.createText('animals')] })],
             imports: [],
@@ -407,7 +407,7 @@ describe('output passes', () => {
       plugins: [],
     } satisfies UserConfig
 
-    return config as unknown as Config
+    return config
   }
 
   it('fails the run when a post-generate command exits non-zero, under a failed step heading', async () => {
@@ -504,7 +504,12 @@ describe('formatted output', () => {
   it('keeps the summary of each config when two configs share an output folder', async () => {
     const { config } = project()
 
-    const lines = await bootstrap({ configs: ['first', 'second'].map((name) => ({ ...config, name })) })
+    const lines = await bootstrap({
+      configs: [
+        { ...config, name: 'first' },
+        { ...config, name: 'second' },
+      ],
+    })
 
     const stdout = lines.stdout.join('\n')
     expect(stdout).toContain('config: first')
@@ -524,12 +529,16 @@ describe('formatted output', () => {
     using _fetch = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline'))
     using _configs = vi.spyOn(shared, 'loadConfigs').mockResolvedValue({ configs: [watched], configPath: join(target.root, 'kubb.config.ts') })
     let settled = false
-    const running = run({ logLevel: 'info', watch: true }).finally(() => {
-      settled = true
-    })
+    const running = (async () => {
+      try {
+        await run({ logLevel: 'info', watch: true })
+      } finally {
+        settled = true
+      }
+    })()
 
     await vi.waitFor(() => expect(existsSync(target.file('pet.ts'))).toBe(true), { timeout: 10_000 })
-    await new Promise((resolve) => setTimeout(resolve, 50))
+    await new Promise((done) => setTimeout(done, 50))
     // The watcher is still running.
     expect(settled).toBe(false)
 

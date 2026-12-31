@@ -10,6 +10,6 @@ describe('BUNDLED_PACKAGES', () => {
   it('lists every adapter and plugin the kubb package depends on', () => {
     const extensions = Object.keys(kubbPackage.dependencies).filter((name) => /^@kubb\/(adapter|plugin)-/.test(name))
 
-    expect([...BUNDLED_PACKAGES].sort()).toStrictEqual(extensions.sort())
+    expect([...BUNDLED_PACKAGES].toSorted()).toStrictEqual(extensions.toSorted())
   })
 })

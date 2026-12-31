@@ -1,6 +1,6 @@
 import { ast, type SchemaNode } from '@kubb/ast'
-import { createMockedAdapter } from '@kubb/core/mocks'
 import { describe, expect, it, vi } from 'vitest'
+import { createMockedAdapter } from '../testing.ts'
 
 const checkout = vi.hoisted(() => ({ path: '/tmp/kubb-git/spec.yaml', dir: '/tmp/kubb-git', dispose: vi.fn(async () => {}) }))
 vi.mock('./git-input.ts', async (importOriginal) => ({ ...(await importOriginal<object>()), checkoutGitInput: vi.fn(async () => checkout) }))
@@ -186,11 +186,11 @@ describe('detectSharedSchemas', () => {
         }
         sharedBy = next
       }
-      const expected = specs.map((_, index) => [...sharedBy].flatMap(([name, indexes]) => (indexes.has(index) ? [name] : [])).sort())
+      const expected = specs.map((_, index) => [...sharedBy].flatMap(([name, indexes]) => (indexes.has(index) ? [name] : [])).toSorted())
 
       const { schemas } = await detect(configs)
 
-      expect(schemas.map((names) => [...names!].sort())).toStrictEqual(expected)
+      expect(schemas.map((shared) => [...shared!].toSorted())).toStrictEqual(expected)
     }
   })
 })

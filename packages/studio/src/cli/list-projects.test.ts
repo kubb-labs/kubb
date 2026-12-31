@@ -55,12 +55,12 @@ describe('listStudioProjects', () => {
     const rows = await listStudioProjects()
 
     expect(
-      rows.map(({ project, runnerId, studioUrl, worker }) => ({ project, runnerId, studioUrl, state: worker.state, running: worker.running })),
+      rows.map(({ project, runnerId, studioUrl, worker: status }) => ({ project, runnerId, studioUrl, state: status.state, running: status.running })),
     ).toStrictEqual(
       [
         { project: current, runnerId: 'runner-1', studioUrl: 'https://studio.kubb.dev', state: 'connected', running: true },
         { project: older, runnerId: 'runner-2', studioUrl: 'http://localhost:3000', state: 'stopped', running: false },
-      ].sort((a, b) => a.project.localeCompare(b.project)),
+      ].toSorted((a, b) => a.project.localeCompare(b.project)),
     )
   })
 

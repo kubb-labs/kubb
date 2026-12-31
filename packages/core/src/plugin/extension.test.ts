@@ -1,5 +1,5 @@
-import { createMockedAdapter } from '@kubb/core/mocks'
 import { describe, expect, it, vi } from 'vitest'
+import { createMockedAdapter } from '../testing.ts'
 import { version } from '../../package.json'
 import { checkCompatibility, checkDependencies, defineExtension, resolveMeta } from './extension.ts'
 import type { PluginType } from './plugin.ts'

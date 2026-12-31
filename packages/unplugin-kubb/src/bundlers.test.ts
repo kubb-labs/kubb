@@ -45,8 +45,12 @@ function compile(compiler: Compiler): Promise<void> {
   return new Promise((resolve, reject) => {
     compiler.run((error, stats) => {
       compiler.close(() => {
-        if (error) return reject(error)
-        if (stats?.hasErrors()) return reject(new Error(stats.toString('errors-only')))
+        const failure = error ?? (stats?.hasErrors() ? new Error(stats.toString('errors-only')) : null)
+        if (failure) {
+          reject(failure)
+          return
+        }
+
         resolve()
       })
     })

@@ -46,7 +46,7 @@ async function build(plugins: Array<Plugin>, meta?: Parameters<typeof adapter>[0
   const generation = new Generation(config)
   generation.resolve()
   const { diagnostics } = await generation.runPasses()
-  return { generation, diagnostics, files: generation.fileManager.files.map((file) => file.path).sort() }
+  return { generation, diagnostics, files: generation.fileManager.files.map((file) => file.path).toSorted() }
 }
 
 const fileTemplate = defineTemplate({
@@ -477,7 +477,7 @@ describe('template walk', () => {
             render(node, ctx) {
               const store = ctx.from().resolver.name('Store')
               const outside = ast.factory.createImport({ names: [{ name: 'client', space: 'value' }], path: '/src/client' })
-              const code = [ast.factory.createText(`export type ${node.name} = [${store}, typeof client]`)]
+              const code = [ast.factory.createText(`export type ${node.name} = [${String(store)}, typeof client]`)]
               return ast.factory.createFile({ ...ctx.file(node), imports: [store.import!, outside], sources: [ast.factory.createSource({ nodes: code })] })
             },
           }),

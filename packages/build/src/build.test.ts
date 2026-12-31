@@ -20,7 +20,7 @@ function projectConfig(options: Parameters<typeof makeConfig>[0] = {}) {
   return makeConfig({ ...options, projectRoot })
 }
 afterEach(async () => {
-  for (const root of projectRoots.splice(0)) await rm(root, { recursive: true, force: true })
+  await Promise.all(projectRoots.splice(0).map((root) => rm(root, { recursive: true, force: true })))
 })
 
 describe('createBuild', () => {
@@ -37,7 +37,7 @@ describe('createBuild', () => {
     const projectRoot = await mkdtemp(join(tmpdir(), 'kubb-build-no-tsdown-'))
     projectRoots.push(projectRoot)
     await writeFile(join(projectRoot, 'package.json'), JSON.stringify({ name: '@acme/api', version: '1.0.0', devDependencies: { kubb: '^5.0.0' } }))
-    expect(() => createRequire(join(projectRoot, 'package.json')).resolve('tsdown')).toThrow()
+    expect(() => createRequire(join(projectRoot, 'package.json')).resolve('tsdown')).toThrow("Cannot find module 'tsdown'")
     vi.stubEnv('PATH', dirname(process.execPath))
     using _cwd = vi.spyOn(process, 'cwd').mockReturnValue(projectRoot)
     using fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ build: published }, { status: 201 }))
@@ -66,7 +66,7 @@ describe('createBuild', () => {
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit]
     expect(url).toBe('https://api.studio.test/v1/builds')
     expect(new Headers(init.headers).get('x-api-key')).toBe('kubb_ci_key')
-    const metadata = JSON.parse(String((init.body as FormData).get('metadata'))) as BuildUploadMetadata
+    const metadata = JSON.parse((init.body as FormData).get('metadata') as string) as BuildUploadMetadata
     expect(metadata).toMatchObject({ id: 'local:1', name: 'laptop (api)', bump: 'minor' })
     expect(metadata).not.toHaveProperty('version')
   })
@@ -87,7 +87,7 @@ describe('createBuild', () => {
     expect(init.redirect).toBe('error')
     expect(fetchMock).toHaveBeenCalledOnce()
     const body = init.body as FormData
-    expect(JSON.parse(String(body.get('metadata'))) as BuildUploadMetadata).toStrictEqual({
+    expect(JSON.parse(body.get('metadata') as string) as BuildUploadMetadata).toStrictEqual({
       id: 'gh:1:pr-2',
       name: 'acme/api#2',
       version: '1.0.0',
@@ -121,7 +121,7 @@ describe('createBuild', () => {
     }
 
     const body = fetchMock.mock.calls[0]![1]!.body as FormData
-    expect((JSON.parse(String(body.get('metadata'))) as BuildUploadMetadata).peerDependencies).toStrictEqual({
+    expect((JSON.parse(body.get('metadata') as string) as BuildUploadMetadata).peerDependencies).toStrictEqual({
       '@kubb/plugin-fixture': '1.0.0',
       '@acme/kubb-plugin-x': '1.2.3',
     })
@@ -144,7 +144,7 @@ describe('createBuild', () => {
     }
 
     const body = fetchMock.mock.calls[0]![1]!.body as FormData
-    expect((JSON.parse(String(body.get('metadata'))) as BuildUploadMetadata).hashes).toStrictEqual({ 'src/gen/pet.ts': hashOf('export const pet = 2') })
+    expect((JSON.parse(body.get('metadata') as string) as BuildUploadMetadata).hashes).toStrictEqual({ 'src/gen/pet.ts': hashOf('export const pet = 2') })
   })
 
   it('fetches a git input with the options of the caller', async () => {
@@ -177,7 +177,10 @@ describe('createBuild', () => {
     }
 
     const body = fetchMock.mock.calls[0]![1]!.body as FormData
-    expect(Object.keys((JSON.parse(String(body.get('metadata'))) as BuildUploadMetadata).hashes).sort()).toStrictEqual(['src/gen/order.ts', 'src/gen/pet.ts'])
+    expect(Object.keys((JSON.parse(body.get('metadata') as string) as BuildUploadMetadata).hashes).toSorted()).toStrictEqual([
+      'src/gen/order.ts',
+      'src/gen/pet.ts',
+    ])
   })
 
   it('generates the other config entries when one fails, then fails without publishing', async () => {
@@ -228,14 +231,14 @@ describe('createBuild', () => {
         return (responses.shift() ?? fallback)()
       })
 
-      let settled = false
-      const result = createBuild({ ...options, studioUrl: 'https://studio.test', configs: [projectConfig()] })
-        .publish()
-        .finally(() => {
-          settled = true
-        })
-      result.catch(() => {})
-      while (!settled) {
+      const progress = { settled: false }
+      const result = createBuild({ ...options, studioUrl: 'https://studio.test', configs: [projectConfig()] }).publish()
+      const settle = async () => {
+        await Promise.allSettled([result])
+        progress.settled = true
+      }
+      void settle()
+      while (!progress.settled) {
         await vi.advanceTimersByTimeAsync(500)
         await new Promise((resolve) => setImmediate(resolve))
       }
@@ -322,7 +325,7 @@ describe('createBuild', () => {
       // One build for every row, so each publish only uploads the tarball packed once.
       refused ??= createBuild({ ...options, studioUrl: 'https://studio.test', configs: [projectConfig()] })
 
-      const error = await refused.publish().catch((error: unknown) => error)
+      const error = await refused.publish().catch((caught: unknown) => caught)
 
       expect(error).toMatchObject({ message: `Kubb Studio refused the build (status ${status}): ${message.replace(/[.!?]$/, '')}.` })
       expect((error as { diagnostic: { help?: string } }).diagnostic.help).toBe(help)

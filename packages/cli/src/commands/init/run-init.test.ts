@@ -142,7 +142,7 @@ describe('kubb init', () => {
     await run({ yes: true, dryRun: on })
 
     expect(install).not.toHaveBeenCalled()
-    await expect(readFile(path.join(cwd, 'kubb.config.ts'), 'utf8')).rejects.toThrow()
+    await expect(readFile(path.join(cwd, 'kubb.config.ts'), 'utf8')).rejects.toThrow('ENOENT')
     expect(output.at(-1)).toBe('Kubb is set up. Run npm run generate after changing the spec.')
     expect(process.exitCode).toBeUndefined()
   })

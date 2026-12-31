@@ -2,7 +2,6 @@
 '@kubb/adapter-oas': patch
 '@kubb/core': patch
 '@kubb/kit': patch
-'@kubb/plugin-barrel': patch
 'kubb': patch
 ---
 

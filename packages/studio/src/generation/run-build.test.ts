@@ -186,7 +186,7 @@ describe('Runner.build', () => {
       .result()
       .then(
         () => new Error('resolved'),
-        (error: Error) => error,
+        (caught: Error) => caught,
       )
 
     expect(error.message).toContain('(status 403): No x')

@@ -10,7 +10,7 @@ import { generate, GenerationStore, listDisk, type SourceFiles } from './kept-ge
 import { memoryCache } from '../testing.ts'
 
 function sourceFiles(files: Record<string, string>): SourceFiles {
-  return { read: async (path) => files[path] ?? null, paths: new Set(Object.keys(files)) }
+  return { read: async (file) => files[file] ?? null, paths: new Set(Object.keys(files)) }
 }
 
 async function addRun({ store, runId, files }: { store: GenerationStore; runId: string; files: Record<string, string> }) {
@@ -66,8 +66,8 @@ describe('GenerationStore', () => {
     const older = new GenerationStore({ storage, maxCount: 4, maxMb: 10 })
     await addRun({ store: older, runId: 'old-1', files: { 'a.ts': 'one' } })
     await addRun({ store: older, runId: 'run-1', files: { 'b.ts': 'two' } })
-    const index = JSON.parse((await storage.readItem('studio/generations.json'))!) as Array<{ runId: string }>
-    const stored = index.map(({ runId, ...entry }) => (runId === 'old-1' ? { jobId: runId, ...entry } : { runId, ...entry }))
+    const index = (await storage.readItem('studio/generations.json'))!
+    const stored: Array<unknown> = JSON.parse(index.replace('"runId":"old-1"', '"jobId":"old-1"'))
     await storage.writeItem('studio/generations.json', JSON.stringify([null, ...stored]))
     const old = (await older.get('old-1'))!
 

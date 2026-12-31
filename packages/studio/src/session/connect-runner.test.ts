@@ -29,11 +29,11 @@ import {
   ConfigEditOperation,
   type ConfigRef,
   type GenerateInput,
+  type GenerationRun,
   MAX_DOCUMENT_BYTES,
   MAX_FILES_PER_REQUEST,
   MAX_PAGE_LINES,
 } from '../protocol.ts'
-import type { GenerationRun } from '../protocol.ts'
 import { generateRunnerKey, getRunnerPublicKey, verifyRunnerSignature } from '../runner/runner-key.ts'
 import type { CacheStorage } from '../generation/cache-storage.ts'
 import { projectConfig, root } from '../testing.ts'
@@ -82,10 +82,12 @@ beforeEach(() => {
 })
 
 async function seed({ projectRoot, files }: { projectRoot: string; files: Record<string, string> }): Promise<void> {
-  for (const [path, value] of Object.entries(files)) {
-    await mkdir(dirname(join(projectRoot, path)), { recursive: true })
-    await writeFile(join(projectRoot, path), value)
-  }
+  await Promise.all(
+    Object.entries(files).map(async ([path, value]) => {
+      await mkdir(dirname(join(projectRoot, path)), { recursive: true })
+      await writeFile(join(projectRoot, path), value)
+    }),
+  )
 }
 
 // A real project folder, for a test that reads or writes the output on disk.
@@ -181,7 +183,7 @@ describe('connectRunner', () => {
       socket.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`)
       socket.end(Buffer.from([0x88, 0x02, 0x0f, 0xa1]))
     })
-    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+    await new Promise<void>((done) => server.listen(0, '127.0.0.1', done))
     const { port } = server.address() as AddressInfo
 
     try {
@@ -327,7 +329,7 @@ describe('close codes', () => {
     socket.close(1006, 'gone')
 
     await vi.waitFor(() => expect(sockets).toHaveLength(2))
-    expect(sockets.map((socket) => socket.token)).toStrictEqual(['old-token', 'new-token'])
+    expect(sockets.map((opened) => opened.token)).toStrictEqual(['old-token', 'new-token'])
     await expect(heard('studio:disconnected')).resolves.toStrictEqual([{ code: 1006, reason: 'gone', retryDelayMs: expect.any(Number) }])
   })
 
@@ -406,7 +408,7 @@ describe('heartbeat', () => {
     const { sockets } = startRunner({ loadConfigs: () => loaded.promise })
     await vi.advanceTimersByTimeAsync(0)
     const connecting = sockets[0]!.runner.connect(info)
-    void connecting.catch(() => {})
+    void Promise.allSettled([connecting])
 
     await vi.advanceTimersByTimeAsync(30_000)
     expect(sockets[0]!.closedAt).toBeUndefined()
@@ -471,14 +473,14 @@ describe('a managed run', () => {
     }
     const { runner } = await connectStudio({ loadConfigs, permissions: { allowWrite: true }, connectInfo: { ...info, managed: true } })
 
-    const run = runner.startGeneration({ run: { id: 'run-1' }, config: {} }).result()
-    const failed = expect(run).rejects.toThrow('not a public address')
+    const result = runner.startGeneration({ run: { id: 'run-1' }, config: {} }).result()
+    void Promise.allSettled([result])
     await vi.waitFor(() => expect(calls).toBe(2))
     const reply = await runner.connect({ ...info, managed: false })
     gate.resolve()
 
     // Only a managed runner stays on public addresses.
-    await failed
+    await expect(result).rejects.toThrow('not a public address')
     // The reply and later commands use the new mode.
     expect(reply.permissions.allowWrite).toBe(true)
   })
@@ -668,9 +670,9 @@ describe('installExtension', () => {
 })
 
 describe('generation reports', () => {
-  async function events(run: GenerationRun) {
+  async function events(generation: GenerationRun) {
     const seen: Array<{ type: string; data: unknown }> = []
-    const reader = (await run.events()).getReader()
+    const reader = (await generation.events()).getReader()
     while (true) {
       const { done, value } = await reader.read()
       if (done) return seen
@@ -681,8 +683,8 @@ describe('generation reports', () => {
   it('tells Studio, through the event stream, that a project runner ignored its spec', async () => {
     const { runner } = await connectStudio()
 
-    const run = runner.startGeneration({ run: { id: 'run-1' }, config: { input: 'openapi: 3.1.0' } })
-    const [seen] = await Promise.all([events(run), run.result()])
+    const generation = runner.startGeneration({ run: { id: 'run-1' }, config: { input: 'openapi: 3.1.0' } })
+    const [seen] = await Promise.all([events(generation), generation.result()])
 
     expect(seen).toContainEqual({
       type: 'kubb:message',
@@ -912,7 +914,7 @@ describe('a dry run', () => {
   it('runs no formatter, linter or post-generate command, and stays out of the kept generations', async () => {
     const { runner } = await connectStudio({
       permissions: { allowWrite: true, allowRead: true, allowExec: true, allowReadInput: true },
-      loadConfigs: async () => [{ ...projectConfig(), output: { path: 'src/gen', format: 'prettier', lint: 'eslint', postGenerate: ['echo done'] } } as Config],
+      loadConfigs: async () => [{ ...projectConfig(), output: { path: 'src/gen', format: 'prettier', lint: 'eslint', postGenerate: ['echo done'] } }],
     })
 
     const result = await runner.startGeneration({ run: { id: 'run-1' }, config: {}, dryRun: true }).result()
@@ -930,7 +932,7 @@ describe('a dry run', () => {
     const { runner } = await connectStudio({
       ...inProject(projectRoot),
       permissions: { allowRead: true },
-      loadConfigs: async () => [{ ...projectConfig({ projectRoot }), output: { path: 'src/gen', format: 'oxfmt' } } as Config],
+      loadConfigs: async () => [{ ...projectConfig({ projectRoot }), output: { path: 'src/gen', format: 'oxfmt' } }],
     })
 
     const result = await runner.startGeneration({ run: { id: 'run-1' }, config: { output }, dryRun: true }).result()
@@ -946,7 +948,7 @@ describe('a dry run', () => {
     const { runner } = await connectStudio({
       root: projectRoot,
       permissions: { allowWrite: true, allowRead: true },
-      loadConfigs: async () => [{ ...projectConfig({ projectRoot }), output: { path: 'src/gen', clean: true } } as Config],
+      loadConfigs: async () => [{ ...projectConfig({ projectRoot }), output: { path: 'src/gen', clean: true } }],
     })
 
     const result = await runner.startGeneration({ run: { id: 'run-1' }, config: {}, dryRun: true }).result()
@@ -1021,7 +1023,7 @@ describe('saveConfig', () => {
     } as ConfigEdit
 
     await runner.saveConfig({ edits: [edit] })
-    await expect(read(join(project, '..', 'sibling.txt'))).rejects.toThrow()
+    await expect(read(join(project, '..', 'sibling.txt'))).rejects.toThrow('ENOENT')
     expect(await read(join(project, 'kubb.config.ts'))).toContain(`input: 'https://93.184.216.34/openapi.yaml',`)
   })
 
@@ -1077,13 +1079,16 @@ describe('saveConfig', () => {
   // `partial` empties the file first, as a write that fails partway does.
   function failWriteTo(fileName: string, error: Error, { partial = false } = {}) {
     const actualWrite = vi.mocked(writeFileCallback).getMockImplementation()! as (...args: Array<unknown>) => void
-    vi.mocked(writeFileCallback).mockImplementation(((file: unknown, ...rest: Array<unknown>) => {
-      if (!String(file).endsWith(fileName)) return actualWrite(file, ...rest)
+    vi.mocked(writeFileCallback).mockImplementation((file: unknown, ...rest: Array<unknown>) => {
+      if (!String(file).endsWith(fileName)) {
+        actualWrite(file, ...rest)
+        return
+      }
       if (partial) writeFileSync(String(file), '')
       ;(rest.at(-1) as (error: Error) => void)(error)
-    }) as typeof writeFileCallback)
+    })
     cleanups.push(async () => {
-      vi.mocked(writeFileCallback).mockImplementation(actualWrite as typeof writeFileCallback)
+      vi.mocked(writeFileCallback).mockImplementation(actualWrite)
     })
   }
 
@@ -1189,7 +1194,7 @@ describe('saveConfig', () => {
       outcomes: [{ edit, applied: false, reason: 'the edit names no input' }],
       changed: false,
     })
-    await expect(read(join(project, 'openapi.yaml'))).rejects.toThrow()
+    await expect(read(join(project, 'openapi.yaml'))).rejects.toThrow('ENOENT')
   })
 
   it('refuses to keep a spec without allowInputEdit', async () => {
@@ -1231,7 +1236,7 @@ describe('disconnect during generation', () => {
       .mockImplementationOnce(() => loaded.promise)
       .mockResolvedValue([projectConfig()])
     const { runner, socket, sockets } = await connectStudio({ loadConfigs })
-    const generation = run({ runner, runId: 'interrupted' }).catch(() => {})
+    const generation = Promise.allSettled([run({ runner, runId: 'interrupted' })])
     await vi.waitFor(() => expect(loadConfigs).toHaveBeenCalledTimes(2))
     await expect(run({ runner, runId: 'duplicate' })).rejects.toThrow('already in progress')
 
@@ -1299,8 +1304,8 @@ describe('serveRunner', () => {
       config: { path: 'kubb.config.ts' },
       permissions: { allowRead: true, allowWrite: false },
     })
-    const run = runner.startGeneration({ run: { id: 'run-1' }, config: { input: 'openapi: 3.1.0' } })
-    await expect(run.result()).resolves.toMatchObject({ status: 'success', files: ['src/gen/pet.ts'] })
+    const generation = runner.startGeneration({ run: { id: 'run-1' }, config: { input: 'openapi: 3.1.0' } })
+    await expect(generation.result()).resolves.toMatchObject({ status: 'success', files: ['src/gen/pet.ts'] })
     await expect(runner.readFiles({ run: { id: 'run-1' }, paths: ['src/gen/pet.ts'] })).resolves.toMatchObject({
       files: { 'src/gen/pet.ts': expect.stringContaining('export const pet = 1') },
     })
@@ -1316,7 +1321,7 @@ describe('serveRunner', () => {
     const { runner, done, heard, toRunner } = servePeer({ loadConfigs })
     await runner.connect(info)
     const result = runner.startGeneration({ run: { id: 'run-1' }, config: {} }).result()
-    void result.catch(() => {})
+    void Promise.allSettled([result])
     await vi.waitFor(() => expect(calls).toBe(2))
 
     toRunner.end()

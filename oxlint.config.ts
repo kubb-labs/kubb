@@ -125,6 +125,8 @@ export default defineConfig({
     'typescript/no-inferrable-types': 'error',
     'typescript/prefer-function-type': 'error',
     'unicorn/prefer-node-protocol': 'error',
+    'vitest/max-nested-describe': ['error', { max: 2 }],
+    'vitest/valid-title': ['error', { disallowedWords: ['should'] }],
 
     // Structure.
     'no-restricted-imports': ['error', { patterns: importPatterns }],
@@ -153,34 +155,23 @@ export default defineConfig({
     'import/no-unassigned-import': 'warn',
     'oxc/no-map-spread': 'warn',
     'promise/prefer-await-to-then': 'warn',
-    'typescript/await-thenable': 'warn',
     'typescript/consistent-return': 'warn',
     'typescript/consistent-type-definitions': ['warn', 'type'],
     'typescript/explicit-module-boundary-types': 'warn',
     'typescript/no-base-to-string': 'warn',
     'typescript/no-extraneous-class': 'warn',
     'typescript/no-generated-empty-object-type': 'warn',
-    'typescript/no-implied-eval': 'warn',
     'typescript/no-meaningless-void-operator': 'warn',
     'typescript/no-misused-spread': 'warn',
     'typescript/no-redundant-type-constituents': 'warn',
-    'typescript/no-unnecessary-template-expression': 'warn',
     'typescript/no-unnecessary-type-assertion': 'warn',
     'typescript/no-unnecessary-type-parameters': 'warn',
     'typescript/require-array-sort-compare': 'warn',
-    'typescript/restrict-template-expressions': 'warn',
     'unicorn/consistent-function-scoping': 'warn',
-    'unicorn/no-array-reverse': 'warn',
     'unicorn/no-array-sort': 'warn',
     'unicorn/no-process-exit': 'warn',
     'unicorn/require-module-specifiers': 'warn',
     'unicorn/require-post-message-target-origin': 'warn',
-    'vitest/max-nested-describe': ['warn', { max: 2 }],
-    'vitest/no-conditional-expect': 'warn',
-    'vitest/require-mock-type-parameters': 'warn',
-    'vitest/require-to-throw-message': 'warn',
-    'vitest/valid-expect': 'warn',
-    'vitest/valid-title': ['warn', { disallowedWords: ['should'] }],
   },
   overrides: [
     {
@@ -194,6 +185,12 @@ export default defineConfig({
         'typescript/explicit-module-boundary-types': 'off',
         'max-lines': 'off',
         'max-lines-per-function': 'off',
+        // Tests name an unused variable `_name`, extend a registry with an `interface`, keep a small helper next to its only
+        // use, and let `vi.fn()` infer.
+        'no-underscore-dangle': 'off',
+        'typescript/consistent-type-definitions': 'off',
+        'unicorn/consistent-function-scoping': 'off',
+        'vitest/require-mock-type-parameters': 'off',
       },
     },
     ...layers.flat().flatMap((name) => restrictImports([`${directoryOf(name)}/**`], packagePatterns(name))),
@@ -220,9 +217,8 @@ export default defineConfig({
         },
       ],
     ),
-    // These two still report. Remove them once their imports are fixed.
-    ...restrictImports(['packages/core/src/**/*.test.ts'], packagePatterns('@kubb/core'), 'warn'),
-    ...restrictImports(['packages/kit/src/index.ts', 'packages/kit/src/**/*.test.ts'], packagePatterns('@kubb/kit'), 'warn'),
+    // This file still reports. Remove the override once its imports are fixed.
+    ...restrictImports(['packages/kit/src/index.ts'], packagePatterns('@kubb/kit'), 'warn'),
     {
       // These two report on correct code: `then` is a JSON Schema keyword here, and a spread copies
       // keys before a loop deletes them or splits a string into code points.

@@ -13,7 +13,7 @@ type At = <TType extends KubbEventType>(type: TType, data: KubbEventPayloads[TTy
 function createClock(): At {
   let clock = 0
 
-  return (type, data, ms = 0) => ({ type, data, timestamp: (clock += ms) }) as TimelineEvent
+  return (type, data, ms = 0) => ({ type, data, timestamp: (clock += ms) })
 }
 
 // What core sends for a plugin of a generation.
@@ -279,7 +279,7 @@ describe('createTimeline', () => {
 
   it('reads the events of a v5 runner', () => {
     // What Kubb 5.45.3 sends, under the names of v6. The payloads hold fields and a level that v6 no longer has.
-    const at = createClock() as (type: KubbEventType, data: object) => TimelineEvent
+    const at: (type: KubbEventType, data: object) => TimelineEvent = createClock()
     const start = { command: 'generate', name: 'petstore', plugins: 2, kubbVersion: '5.45.3', capabilities: [] }
     const parsed = {
       step: 'parse',
@@ -398,13 +398,13 @@ describe('createTimeline', () => {
 
     it('names the formatter core auto-detects and keeps the message core really sends', async () => {
       await writeFile(path.join(outputPath, 'pet.ts'), 'export const a = 1\n')
-      const run = createRun()
+      const coreRun = createRun()
       // The repository installs oxfmt, so `auto` finds it from here.
       const config = { root: process.cwd(), output: { path: outputPath, format: 'auto' }, plugins: [] } as unknown as Config
 
-      await runOutputPasses({ config, outputPath, run })
-      run.close()
-      const format = toSteps(await Array.fromAsync(run.events)).find((step) => step.key === 'format')
+      await runOutputPasses({ config, outputPath, run: coreRun })
+      coreRun.close()
+      const format = toSteps(await Array.fromAsync(coreRun.events)).find((step) => step.key === 'format')
 
       expect(format?.detail).toBe('oxfmt')
       expect(format?.lines[0]?.text).toMatch(/^Auto-detected formatter/)

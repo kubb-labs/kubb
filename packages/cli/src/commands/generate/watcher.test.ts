@@ -10,7 +10,7 @@ describe('startWatcher', () => {
   const stops: Array<() => Promise<void>> = []
 
   afterEach(async () => {
-    for (const stop of stops.splice(0)) await stop()
+    await Promise.all(stops.splice(0).map((stop) => stop()))
     if (dir) await rm(dir, { recursive: true, force: true })
   })
 

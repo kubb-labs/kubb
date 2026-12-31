@@ -153,7 +153,7 @@ describe('readConfig', () => {
 
   it('reads every literal shape as a value, and anything computed as code', () => {
     const view = readConfig(
-      `import { pluginTs } from '@kubb/plugin-ts'\nexport default defineConfig({\n  plugins: [pluginTs({ a: \`x\`, b: -1, c: +2, d: null, e: [1, null], f: \`x${'$'}{y}\`, g: !1, h: [, 1] })],\n})\n`,
+      `import { pluginTs } from '@kubb/plugin-ts'\nexport default defineConfig({\n  plugins: [pluginTs({ a: \`x\`, b: -1, c: +2, d: null, e: [1, null], f: \`x\${y}\`, g: !1, h: [, 1] })],\n})\n`,
     )
     expect(view.managed && view.configs[0]!.plugins[0]!.options).toStrictEqual({
       a: { literal: true, value: 'x' },
@@ -209,35 +209,35 @@ describe('editConfig', () => {
       })
       expect(readConfig(result.source)).toStrictEqual(expected)
     })
+  })
 
-    describe('values arriving from outside', () => {
-      const base = `import { pluginTs } from '@kubb/plugin-ts'\n\nexport default defineConfig({\n  plugins: [pluginTs({ arrayType: 'generic' })],\n})\n`
+  describe('set-option with values arriving from outside', () => {
+    const base = `import { pluginTs } from '@kubb/plugin-ts'\n\nexport default defineConfig({\n  plugins: [pluginTs({ arrayType: 'generic' })],\n})\n`
 
-      it.each([
-        ['an array holding a function', [() => 1]],
-        ['a class instance', new Date(0)],
-      ])('refuses %s, which is not a literal', (_label, value) => {
-        const result = editConfig({
-          source: base,
-          edits: [{ operation: ConfigEditOperation.SET_OPTION, plugin: '@kubb/plugin-ts', path: ['arrayType'], value }],
-        })
-        expect({ changed: result.changed, applied: result.outcomes[0]?.applied, reason: result.outcomes[0]?.reason }).toStrictEqual({
-          changed: false,
-          applied: false,
-          reason: 'the value is not a literal that can be written to a config file',
-        })
+    it.each([
+      ['an array holding a function', [() => 1]],
+      ['a class instance', new Date(0)],
+    ])('refuses %s, which is not a literal', (_label, value) => {
+      const result = editConfig({
+        source: base,
+        edits: [{ operation: ConfigEditOperation.SET_OPTION, plugin: '@kubb/plugin-ts', path: ['arrayType'], value }],
       })
-
-      it('escapes a string that would otherwise break out of the literal', () => {
-        const value = "generic',\n      dangerous: true,\n      x: '"
-        const result = editConfig({
-          source: base,
-          edits: [{ operation: ConfigEditOperation.SET_OPTION, plugin: '@kubb/plugin-ts', path: ['arrayType'], value }],
-        })
-        // The injected text must be inert: the plugin still has exactly the one option.
-        const view = readConfig(result.source)
-        expect(view.managed && Object.keys(view.configs[0]!.plugins[0]!.options)).toStrictEqual(['arrayType'])
+      expect({ changed: result.changed, applied: result.outcomes[0]?.applied, reason: result.outcomes[0]?.reason }).toStrictEqual({
+        changed: false,
+        applied: false,
+        reason: 'the value is not a literal that can be written to a config file',
       })
+    })
+
+    it('escapes a string that would otherwise break out of the literal', () => {
+      const value = "generic',\n      dangerous: true,\n      x: '"
+      const result = editConfig({
+        source: base,
+        edits: [{ operation: ConfigEditOperation.SET_OPTION, plugin: '@kubb/plugin-ts', path: ['arrayType'], value }],
+      })
+      // The injected text must be inert: the plugin still has exactly the one option.
+      const view = readConfig(result.source)
+      expect(view.managed && Object.keys(view.configs[0]!.plugins[0]!.options)).toStrictEqual(['arrayType'])
     })
   })
 
@@ -261,201 +261,6 @@ describe('editConfig', () => {
       expect(result.source).toBe(source.replace('index: 0', 'index: 1'))
     })
 
-    describe('a config that sets no adapter', () => {
-      const bare = [
-        `import { defineConfig } from 'kubb/config'`,
-        ``,
-        `export default defineConfig({`,
-        `  input: './petstore.yaml',`,
-        `  plugins: [],`,
-        `})`,
-        ``,
-      ].join('\n')
-      const setIntegerType: ConfigEdit = {
-        operation: ConfigEditOperation.SET_OPTION,
-        kind: extensionKinds.adapter,
-        plugin: '@kubb/adapter-oas',
-        path: ['integerType'],
-        value: 'number',
-      }
-      const adapterOf = (source: string, index = 0) => {
-        const view = readConfig(source)
-        return view.managed ? view.configs[index]!.adapter : undefined
-      }
-
-      it('writes the default adapter with the option, and its import', () => {
-        const result = editConfig({ source: bare, edits: [setIntegerType] })
-
-        expect(result.outcomes[0]!.applied).toBe(true)
-        expect(result.source).toContain(`import { adapterOas } from '@kubb/adapter-oas'`)
-        expect(adapterOf(result.source)).toStrictEqual({
-          importName: 'adapterOas',
-          packageName: '@kubb/adapter-oas',
-          options: { integerType: { literal: true, value: 'number' } },
-        })
-      })
-
-      it('names the adapter defineConfig applies', async () => {
-        const { DEFAULT_ADAPTER } = await import('./edit.ts')
-        const { applyDefaults } = await import('../config/apply-defaults.ts')
-        const { adapterOas } = (await import(DEFAULT_ADAPTER)) as typeof import('@kubb/adapter-oas')
-
-        expect(applyDefaults({ input: { path: './petstore.yaml' } } as never).adapter?.name).toBe(adapterOas().name)
-      })
-
-      it('leaves the file as it is when removing an option the default already leaves out', () => {
-        const result = editConfig({
-          source: bare,
-          edits: [{ operation: ConfigEditOperation.REMOVE_OPTION, kind: extensionKinds.adapter, plugin: '@kubb/adapter-oas', path: ['integerType'] }],
-        })
-
-        expect(result.source).toBe(bare)
-        expect(result.outcomes[0]!.applied).toBe(true)
-      })
-
-      it('replaces an adapter set to undefined or null', () => {
-        for (const value of ['undefined', 'null']) {
-          const source = bare.replace(`  plugins: [],`, `  adapter: ${value},\n  plugins: [],`)
-          const result = editConfig({ source, edits: [setIntegerType] })
-
-          expect(result.source).toContain(`  adapter: adapterOas({ integerType: 'number' }),`)
-          expect(adapterOf(result.source)).toMatchObject({ importName: 'adapterOas', options: { integerType: { value: 'number' } } })
-        }
-      })
-
-      it('refuses a name another package took', () => {
-        const { outcomes } = editConfig({ source: `import { adapterOas } from './adapter'\n${bare}`, edits: [setIntegerType] })
-
-        expect(outcomes[0]!.reason).toBe(`adapterOas is already imported from ./adapter`)
-      })
-
-      it.each([
-        ['a namespace import', `import * as adapterOas from '@kubb/adapter-oas'`],
-        ['a type-only import', `import type { adapterOas } from '@kubb/adapter-oas'`],
-        ['a type-only specifier', `import { type adapterOas } from '@kubb/adapter-oas'`],
-      ])('refuses %s of the name', (_name, statement) => {
-        const { outcomes } = editConfig({ source: `${statement}\n${bare}`, edits: [setIntegerType] })
-
-        expect(outcomes[0]!.reason).toBe('adapterOas is not imported as the adapterOas factory')
-      })
-
-      it.each([
-        'export class adapterOas {}',
-        'const { a: [adapterOas] } = { a: [1] }',
-        'let [, ...adapterOas] = []',
-        'var { adapterOas = 1 } = {}',
-        'if (true) { var adapterOas = 1 }',
-        'try {} catch { var adapterOas = 1 }',
-        'switch (1) { case 1: { var adapterOas = 1 } }',
-      ])('refuses a name the file declares: %s', (declaration) => {
-        const { outcomes } = editConfig({ source: `${declaration}\n${bare}`, edits: [setIntegerType] })
-
-        expect(outcomes[0]!.reason).toBe('adapterOas is already declared in the config file')
-      })
-
-      it.each(['function scope() { var adapterOas = 1 }', 'if (true) { let adapterOas = 1 }'])(
-        'writes the adapter when the name is only declared in a narrower scope: %s',
-        (declaration) => {
-          const result = editConfig({ source: `${declaration}\n${bare}`, edits: [setIntegerType] })
-
-          expect(result.outcomes[0]!.applied).toBe(true)
-        },
-      )
-
-      it('refuses a value that is not a literal', () => {
-        const { outcomes } = editConfig({ source: bare, edits: [{ ...setIntegerType, value: undefined as never }] })
-
-        expect(outcomes[0]).toMatchObject({ applied: false, reason: 'the value is not a literal that can be written to a config file' })
-      })
-
-      it('refuses an adapter the config cannot import, such as one only kubb reaches under pnpm', () => {
-        const extensions = new Map([
-          [
-            '@kubb/adapter-oas',
-            {
-              package: '@kubb/adapter-oas',
-              version: '5.31.0',
-              manifest: { kind: 'adapter', name: 'oas', export: 'adapterOas' } as never,
-              importable: false as const,
-            },
-          ],
-        ])
-        const { outcomes, source } = editConfig({ source: bare, edits: [setIntegerType], extensions })
-
-        expect(outcomes[0]!.reason).toBe('kubb.config.ts cannot import @kubb/adapter-oas: install it in the project at the version of kubb first')
-        expect(source).toBe(bare)
-      })
-
-      it('refuses a config where a spread or computed key could set the adapter', () => {
-        const spread = bare.replace(`  input: './petstore.yaml',`, `  ...shared,\n  input: './petstore.yaml',`)
-        const computed = bare.replace(`  input: './petstore.yaml',`, `  [key]: value,\n  input: './petstore.yaml',`)
-
-        for (const source of [spread, computed]) {
-          const { outcomes } = editConfig({ source, edits: [setIntegerType] })
-          expect(outcomes[0]!.reason).toBe('a spread or computed key in the config could set the adapter')
-        }
-      })
-
-      it('adds the import after a multi-line import that follows the config, outside both', () => {
-        const late = [
-          `export default defineConfig({`,
-          `  input: './petstore.yaml',`,
-          `  plugins: [],`,
-          `})`,
-          ``,
-          `import {`,
-          `  defineConfig,`,
-          `} from 'kubb/config'`,
-          ``,
-        ].join('\n')
-        const result = editConfig({ source: late, edits: [setIntegerType] })
-
-        expect(result.outcomes[0]!.applied).toBe(true)
-        expect(result.source.indexOf(`import { adapterOas }`)).toBeGreaterThan(result.source.indexOf(`} from 'kubb/config'`))
-        expect(adapterOf(result.source)).toMatchObject({ importName: 'adapterOas', options: { integerType: { value: 'number' } } })
-      })
-
-      it('writes only the entry a config array names, and shares the import', () => {
-        const entries = [
-          `import { defineConfig } from 'kubb/config'`,
-          ``,
-          `export default defineConfig([`,
-          `  { name: 'a', input: './a.yaml' },`,
-          `  { name: 'b', input: './b.yaml' },`,
-          `])`,
-          ``,
-        ].join('\n')
-        const second = editConfig({ source: entries, edits: [{ ...setIntegerType, config: 1 }] })
-        expect(adapterOf(second.source, 0)).toBeUndefined()
-        expect(adapterOf(second.source, 1)).toMatchObject({ options: { integerType: { value: 'number' } } })
-
-        const both = editConfig({ source: second.source, edits: [{ ...setIntegerType, config: 'a' }] })
-        expect(adapterOf(both.source, 0)).toMatchObject({ options: { integerType: { value: 'number' } } })
-        expect(both.source.match(/import \{ adapterOas \}/g)).toHaveLength(1)
-      })
-
-      it('matches the quotes of the file', () => {
-        const double = bare.replaceAll(`'`, `"`)
-        const result = editConfig({ source: double, edits: [setIntegerType] })
-
-        expect(result.source).toContain(`import { adapterOas } from "@kubb/adapter-oas"`)
-        expect(result.source).toContain(`adapterOas({ integerType: "number" })`)
-      })
-
-      it('refuses an adapter set with code, and says so', () => {
-        const source = bare.replace(`  plugins: [],`, `  adapter: myOas,\n  plugins: [],`)
-        const { outcomes } = editConfig({ source, edits: [setIntegerType] })
-
-        expect(outcomes[0]!.reason).toBe('kubb.config.ts sets adapter with code, so Kubb Studio does not change it')
-      })
-
-      it('refuses another adapter, which would replace the default', () => {
-        const { outcomes } = editConfig({ source: bare, edits: [{ ...setIntegerType, plugin: '@kubb/adapter-other' }] })
-
-        expect(outcomes[0]!.reason).toBe(`@kubb/adapter-other is not the config's adapter`)
-      })
-    })
-
     it('refuses a factory the config does not register under that kind', () => {
       const { outcomes } = editConfig({
         source,
@@ -468,6 +273,201 @@ describe('editConfig', () => {
         `@kubb/adapter-other is not the config's adapter`,
         '@kubb/adapter-oas is not in the plugins array',
       ])
+    })
+  })
+
+  describe('kind for a config that sets no adapter', () => {
+    const bare = [
+      `import { defineConfig } from 'kubb/config'`,
+      ``,
+      `export default defineConfig({`,
+      `  input: './petstore.yaml',`,
+      `  plugins: [],`,
+      `})`,
+      ``,
+    ].join('\n')
+    const setIntegerType: ConfigEdit = {
+      operation: ConfigEditOperation.SET_OPTION,
+      kind: extensionKinds.adapter,
+      plugin: '@kubb/adapter-oas',
+      path: ['integerType'],
+      value: 'number',
+    }
+    const adapterOf = (source: string, index = 0) => {
+      const view = readConfig(source)
+      return view.managed ? view.configs[index]!.adapter : undefined
+    }
+
+    it('writes the default adapter with the option, and its import', () => {
+      const result = editConfig({ source: bare, edits: [setIntegerType] })
+
+      expect(result.outcomes[0]!.applied).toBe(true)
+      expect(result.source).toContain(`import { adapterOas } from '@kubb/adapter-oas'`)
+      expect(adapterOf(result.source)).toStrictEqual({
+        importName: 'adapterOas',
+        packageName: '@kubb/adapter-oas',
+        options: { integerType: { literal: true, value: 'number' } },
+      })
+    })
+
+    it('names the adapter defineConfig applies', async () => {
+      const { DEFAULT_ADAPTER } = await import('./edit.ts')
+      const { applyDefaults } = await import('../config/apply-defaults.ts')
+      const { adapterOas } = (await import(DEFAULT_ADAPTER)) as typeof import('@kubb/adapter-oas')
+
+      expect(applyDefaults({ input: { path: './petstore.yaml' } } as never).adapter?.name).toBe(adapterOas().name)
+    })
+
+    it('leaves the file as it is when removing an option the default already leaves out', () => {
+      const result = editConfig({
+        source: bare,
+        edits: [{ operation: ConfigEditOperation.REMOVE_OPTION, kind: extensionKinds.adapter, plugin: '@kubb/adapter-oas', path: ['integerType'] }],
+      })
+
+      expect(result.source).toBe(bare)
+      expect(result.outcomes[0]!.applied).toBe(true)
+    })
+
+    it('replaces an adapter set to undefined or null', () => {
+      for (const value of ['undefined', 'null']) {
+        const source = bare.replace(`  plugins: [],`, `  adapter: ${value},\n  plugins: [],`)
+        const result = editConfig({ source, edits: [setIntegerType] })
+
+        expect(result.source).toContain(`  adapter: adapterOas({ integerType: 'number' }),`)
+        expect(adapterOf(result.source)).toMatchObject({ importName: 'adapterOas', options: { integerType: { value: 'number' } } })
+      }
+    })
+
+    it('refuses a name another package took', () => {
+      const { outcomes } = editConfig({ source: `import { adapterOas } from './adapter'\n${bare}`, edits: [setIntegerType] })
+
+      expect(outcomes[0]!.reason).toBe(`adapterOas is already imported from ./adapter`)
+    })
+
+    it.each([
+      ['a namespace import', `import * as adapterOas from '@kubb/adapter-oas'`],
+      ['a type-only import', `import type { adapterOas } from '@kubb/adapter-oas'`],
+      ['a type-only specifier', `import { type adapterOas } from '@kubb/adapter-oas'`],
+    ])('refuses %s of the name', (_name, statement) => {
+      const { outcomes } = editConfig({ source: `${statement}\n${bare}`, edits: [setIntegerType] })
+
+      expect(outcomes[0]!.reason).toBe('adapterOas is not imported as the adapterOas factory')
+    })
+
+    it.each([
+      'export class adapterOas {}',
+      'const { a: [adapterOas] } = { a: [1] }',
+      'let [, ...adapterOas] = []',
+      'var { adapterOas = 1 } = {}',
+      'if (true) { var adapterOas = 1 }',
+      'try {} catch { var adapterOas = 1 }',
+      'switch (1) { case 1: { var adapterOas = 1 } }',
+    ])('refuses a name the file declares: %s', (declaration) => {
+      const { outcomes } = editConfig({ source: `${declaration}\n${bare}`, edits: [setIntegerType] })
+
+      expect(outcomes[0]!.reason).toBe('adapterOas is already declared in the config file')
+    })
+
+    it.each(['function scope() { var adapterOas = 1 }', 'if (true) { let adapterOas = 1 }'])(
+      'writes the adapter when the name is only declared in a narrower scope: %s',
+      (declaration) => {
+        const result = editConfig({ source: `${declaration}\n${bare}`, edits: [setIntegerType] })
+
+        expect(result.outcomes[0]!.applied).toBe(true)
+      },
+    )
+
+    it('refuses a value that is not a literal', () => {
+      const { outcomes } = editConfig({ source: bare, edits: [{ ...setIntegerType, value: undefined as never }] })
+
+      expect(outcomes[0]).toMatchObject({ applied: false, reason: 'the value is not a literal that can be written to a config file' })
+    })
+
+    it('refuses an adapter the config cannot import, such as one only kubb reaches under pnpm', () => {
+      const extensions = new Map([
+        [
+          '@kubb/adapter-oas',
+          {
+            package: '@kubb/adapter-oas',
+            version: '5.31.0',
+            manifest: { kind: 'adapter', name: 'oas', export: 'adapterOas' } as never,
+            importable: false as const,
+          },
+        ],
+      ])
+      const { outcomes, source } = editConfig({ source: bare, edits: [setIntegerType], extensions })
+
+      expect(outcomes[0]!.reason).toBe('kubb.config.ts cannot import @kubb/adapter-oas: install it in the project at the version of kubb first')
+      expect(source).toBe(bare)
+    })
+
+    it('refuses a config where a spread or computed key could set the adapter', () => {
+      const spread = bare.replace(`  input: './petstore.yaml',`, `  ...shared,\n  input: './petstore.yaml',`)
+      const computed = bare.replace(`  input: './petstore.yaml',`, `  [key]: value,\n  input: './petstore.yaml',`)
+
+      for (const source of [spread, computed]) {
+        const { outcomes } = editConfig({ source, edits: [setIntegerType] })
+        expect(outcomes[0]!.reason).toBe('a spread or computed key in the config could set the adapter')
+      }
+    })
+
+    it('adds the import after a multi-line import that follows the config, outside both', () => {
+      const late = [
+        `export default defineConfig({`,
+        `  input: './petstore.yaml',`,
+        `  plugins: [],`,
+        `})`,
+        ``,
+        `import {`,
+        `  defineConfig,`,
+        `} from 'kubb/config'`,
+        ``,
+      ].join('\n')
+      const result = editConfig({ source: late, edits: [setIntegerType] })
+
+      expect(result.outcomes[0]!.applied).toBe(true)
+      expect(result.source.indexOf(`import { adapterOas }`)).toBeGreaterThan(result.source.indexOf(`} from 'kubb/config'`))
+      expect(adapterOf(result.source)).toMatchObject({ importName: 'adapterOas', options: { integerType: { value: 'number' } } })
+    })
+
+    it('writes only the entry a config array names, and shares the import', () => {
+      const entries = [
+        `import { defineConfig } from 'kubb/config'`,
+        ``,
+        `export default defineConfig([`,
+        `  { name: 'a', input: './a.yaml' },`,
+        `  { name: 'b', input: './b.yaml' },`,
+        `])`,
+        ``,
+      ].join('\n')
+      const second = editConfig({ source: entries, edits: [{ ...setIntegerType, config: 1 }] })
+      expect(adapterOf(second.source, 0)).toBeUndefined()
+      expect(adapterOf(second.source, 1)).toMatchObject({ options: { integerType: { value: 'number' } } })
+
+      const both = editConfig({ source: second.source, edits: [{ ...setIntegerType, config: 'a' }] })
+      expect(adapterOf(both.source, 0)).toMatchObject({ options: { integerType: { value: 'number' } } })
+      expect(both.source.match(/import \{ adapterOas \}/g)).toHaveLength(1)
+    })
+
+    it('matches the quotes of the file', () => {
+      const double = bare.replaceAll(`'`, `"`)
+      const result = editConfig({ source: double, edits: [setIntegerType] })
+
+      expect(result.source).toContain(`import { adapterOas } from "@kubb/adapter-oas"`)
+      expect(result.source).toContain(`adapterOas({ integerType: "number" })`)
+    })
+
+    it('refuses an adapter set with code, and says so', () => {
+      const source = bare.replace(`  plugins: [],`, `  adapter: myOas,\n  plugins: [],`)
+      const { outcomes } = editConfig({ source, edits: [setIntegerType] })
+
+      expect(outcomes[0]!.reason).toBe('kubb.config.ts sets adapter with code, so Kubb Studio does not change it')
+    })
+
+    it('refuses another adapter, which would replace the default', () => {
+      const { outcomes } = editConfig({ source: bare, edits: [{ ...setIntegerType, plugin: '@kubb/adapter-other' }] })
+
+      expect(outcomes[0]!.reason).toBe(`@kubb/adapter-other is not the config's adapter`)
     })
   })
 
@@ -520,24 +520,24 @@ describe('editConfig', () => {
       expect(result.changed).toBe(false)
       expect(result.source).not.toContain('evil')
     })
+  })
 
-    describe('a third-party plugin', () => {
-      const source = `import { defineConfig } from 'kubb/config'\n\nexport default defineConfig({\n  plugins: [],\n})\n`
-      const manifest = { kind: extensionKinds.plugin, name: 'plugin-x', export: 'pluginX', displayName: 'X', description: 'X.' } as const
-      const extensions = new Map([['@acme/kubb-plugin-x', { package: '@acme/kubb-plugin-x', version: '1.0.0', manifest }]])
+  describe('add-plugin for a third-party plugin', () => {
+    const source = `import { defineConfig } from 'kubb/config'\n\nexport default defineConfig({\n  plugins: [],\n})\n`
+    const manifest = { kind: extensionKinds.plugin, name: 'plugin-x', export: 'pluginX', displayName: 'X', description: 'X.' } as const
+    const extensions = new Map([['@acme/kubb-plugin-x', { package: '@acme/kubb-plugin-x', version: '1.0.0', manifest }]])
 
-      it('adds an installed extension with the import name its manifest names', () => {
-        const result = editConfig({ source, edits: [{ operation: ConfigEditOperation.ADD_PLUGIN, plugin: '@acme/kubb-plugin-x' }], extensions })
-        expect(result.source).toContain(`import { pluginX } from '@acme/kubb-plugin-x'`)
-        expect(result.source).toContain('plugins: [pluginX()]')
-      })
+    it('adds an installed extension with the import name its manifest names', () => {
+      const result = editConfig({ source, edits: [{ operation: ConfigEditOperation.ADD_PLUGIN, plugin: '@acme/kubb-plugin-x' }], extensions })
+      expect(result.source).toContain(`import { pluginX } from '@acme/kubb-plugin-x'`)
+      expect(result.source).toContain('plugins: [pluginX()]')
+    })
 
-      it('refuses a package that is not an installed extension', () => {
-        const result = editConfig({ source, edits: [{ operation: ConfigEditOperation.ADD_PLUGIN, plugin: '@acme/kubb-plugin-x' }] })
-        expect(result.outcomes[0]).toMatchObject({
-          applied: false,
-          reason: '"@acme/kubb-plugin-x" is not a @kubb/plugin-* package or an installed Kubb plugin',
-        })
+    it('refuses a package that is not an installed extension', () => {
+      const result = editConfig({ source, edits: [{ operation: ConfigEditOperation.ADD_PLUGIN, plugin: '@acme/kubb-plugin-x' }] })
+      expect(result.outcomes[0]).toMatchObject({
+        applied: false,
+        reason: '"@acme/kubb-plugin-x" is not a @kubb/plugin-* package or an installed Kubb plugin',
       })
     })
   })
@@ -848,10 +848,10 @@ describe('editConfig', () => {
       ],
     ]
 
-    it.each(malformed)('refuses %s on its own and still applies the rest of the batch', (_label, edit, reason) => {
+    it.each(malformed)('refuses %s on its own and still applies the rest of the batch', (_label, edit, expected) => {
       const result = editConfig({ source, edits: [edit as ConfigEdit, good] })
       expect(result.outcomes.map(({ applied, reason }) => ({ applied, reason }))).toStrictEqual([
-        { applied: false, reason },
+        { applied: false, reason: expected },
         { applied: true, reason: undefined },
       ])
       expect(result.source).toContain(`pluginTs({ arrayType: 'array' })`)

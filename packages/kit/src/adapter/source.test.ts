@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { Diagnostics } from '@kubb/kit'
+import { Diagnostics } from '@kubb/core'
 import { assertInputExists, loadSource } from './source.ts'
 
 function codeOf(error: unknown): string | undefined {
@@ -14,28 +14,22 @@ describe('loadSource', () => {
     using _fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('nope', { status }))
     const url = 'https://specs.example.com/schemas/Pet.yaml'
 
-    try {
-      await loadSource(url)
-      expect.unreachable('expected loadSource to throw')
-    } catch (error) {
-      expect(codeOf(error)).toBe(Diagnostics.code.inputRequestFailed)
-      expect(Diagnostics.isError(error) && error.diagnostic.message).toContain(`HTTP ${status}`)
-      expect(Diagnostics.isError(error) && error.diagnostic.message).toContain(url)
-      expect(Diagnostics.isError(error) && error.diagnostic.help).toContain(help)
-    }
+    const error = await loadSource(url).catch((caught: unknown) => caught)
+
+    expect(codeOf(error)).toBe(Diagnostics.code.inputRequestFailed)
+    expect(Diagnostics.isError(error) && error.diagnostic.message).toContain(`HTTP ${status}`)
+    expect(Diagnostics.isError(error) && error.diagnostic.message).toContain(url)
+    expect(Diagnostics.isError(error) && error.diagnostic.help).toContain(help)
   })
 
   it('reports an unreachable host as an input-unreachable diagnostic carrying the connection reason', async () => {
     const failure = new TypeError('fetch failed', { cause: new AggregateError([new Error('connect ECONNREFUSED 127.0.0.1:8000')], '') })
     using _fetchSpy = vi.spyOn(globalThis, 'fetch').mockRejectedValue(failure)
 
-    try {
-      await loadSource('http://localhost:8000/api/schema/')
-      expect.unreachable('expected loadSource to throw')
-    } catch (error) {
-      expect(codeOf(error)).toBe(Diagnostics.code.inputUnreachable)
-      expect(Diagnostics.isError(error) && error.diagnostic.message).toBe('Cannot reach http://localhost:8000/api/schema/: connect ECONNREFUSED 127.0.0.1:8000')
-    }
+    const error = await loadSource('http://localhost:8000/api/schema/').catch((caught: unknown) => caught)
+
+    expect(codeOf(error)).toBe(Diagnostics.code.inputUnreachable)
+    expect(Diagnostics.isError(error) && error.diagnostic.message).toBe('Cannot reach http://localhost:8000/api/schema/: connect ECONNREFUSED 127.0.0.1:8000')
   })
 
   it('keeps the YAML parser, and its duplicate-key error, for a .yaml URL with a query string', async () => {
@@ -82,7 +76,7 @@ describe('loadSource requests', () => {
 
       await loadSource(presigned)
 
-      expect(String(fetchSpy.mock.calls[0]?.[0])).toBe(presigned)
+      expect(fetchSpy.mock.calls[0]?.[0]).toStrictEqual(new URL(presigned))
     })
 
     it('keeps the query string and fragment out of an unreachable error', async () => {
@@ -128,12 +122,9 @@ describe('assertInputExists', () => {
   })
 
   it('reports a missing Windows-style absolute path instead of treating it as a URL', async () => {
-    try {
-      await assertInputExists('C:\\specs\\missing.yaml')
-      expect.unreachable('expected assertInputExists to throw')
-    } catch (error) {
-      expect(codeOf(error)).toBe(Diagnostics.code.inputNotFound)
-    }
+    const error = await assertInputExists('C:\\specs\\missing.yaml').catch((caught: unknown) => caught)
+
+    expect(codeOf(error)).toBe(Diagnostics.code.inputNotFound)
   })
 
   it('keeps the file system error as the cause, so its code says why the file cannot be read', async () => {
@@ -157,13 +148,10 @@ describe('Kubb Studio S3 input', () => {
     ['assertInputExists', () => assertInputExists(input)],
     ['assertInputExists with a path core resolved', () => assertInputExists(`/home/me/app/${input}`)],
   ])('%s explains that only Studio runs can read it', async (_name, run) => {
-    try {
-      await run()
-      expect.unreachable('expected an error')
-    } catch (error) {
-      expect(codeOf(error)).toBe(Diagnostics.code.inputNotFound)
-      expect(Diagnostics.isError(error) && error.diagnostic.message).toContain('points at an S3 bucket in Kubb Studio')
-      expect(Diagnostics.isError(error) && error.diagnostic.help).toContain('Run it from Studio')
-    }
+    const error = await run().catch((caught: unknown) => caught)
+
+    expect(codeOf(error)).toBe(Diagnostics.code.inputNotFound)
+    expect(Diagnostics.isError(error) && error.diagnostic.message).toContain('points at an S3 bucket in Kubb Studio')
+    expect(Diagnostics.isError(error) && error.diagnostic.help).toContain('Run it from Studio')
   })
 })

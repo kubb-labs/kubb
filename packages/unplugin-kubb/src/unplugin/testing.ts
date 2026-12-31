@@ -17,8 +17,8 @@ export function createSchemaPlugin(prefix: string, importFrom?: string): Plugin 
       templates: [
         defineTemplate({
           kind: 'Schema',
-          render(node, { resolver, root, options, getPlugin, getResolver }) {
-            const file = resolver.file({ name: node.name ?? 'unknown', extname: '.ts', root, output: (options as { output: Output }).output })
+          render(node, { resolver, root, options: resolvedOptions, getPlugin, getResolver }) {
+            const file = resolver.file({ name: node.name ?? 'unknown', extname: '.ts', root, output: (resolvedOptions as { output: Output }).output })
             const source = importFrom
               ? `export const ${prefix}_${node.name}: ${importFrom}_${node.name} = { id: 1 }`
               : `export type ${prefix}_${node.name} = { id: number }\nexport const ${prefix}_${node.name}Value = { id: 1 }\nexport enum ${prefix}_${node.name}Kind { A = 'a' }`

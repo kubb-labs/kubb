@@ -108,7 +108,7 @@ describe('OpenAPI source locations', () => {
     const pointer = '#/components/schemas/Pet/properties/owner'
     // A source no earlier test parsed, and a copy that is equal but not the same string.
     const fresh = `${source}\n`
-    const copy = [...fresh].join('')
+    const copy = Array.from(fresh).join('')
     parseEvents.mockClear()
 
     const first = locateIn(fresh, { kind: 'schema', pointer })
@@ -121,7 +121,7 @@ describe('OpenAPI source locations', () => {
     const loaded = `${fresh}y: 2\n`
     rememberEvents({ source: loaded, events: parseEvents(loaded, {}) })
     parseEvents.mockClear()
-    expect(locateIn([...loaded].join(''), { kind: 'schema', pointer })).toStrictEqual(first)
+    expect(locateIn(Array.from(loaded).join(''), { kind: 'schema', pointer })).toStrictEqual(first)
     expect(parseEvents).not.toHaveBeenCalled()
   })
 

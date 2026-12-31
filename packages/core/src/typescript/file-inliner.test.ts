@@ -19,7 +19,7 @@ const operationFile = createFile({
   sources: [typeSource('AddPetBody', 'Pet'), typeSource('AddPetOptions', '{ body: AddPetBody; path?: never }'), typeSource('AddPetStatus200', 'Pet | null')],
 })
 
-function clientFile(code: string, extra: Partial<FileNode> = {}) {
+function clientFile(text: string, extra: Partial<FileNode> = {}) {
   return createFile({
     baseName: 'addPet.ts',
     path: '/gen/clients/addPet.ts',
@@ -34,7 +34,7 @@ function clientFile(code: string, extra: Partial<FileNode> = {}) {
       }),
       createImport({ names: [{ name: 'client' }], path: '@kubb/client' }),
     ],
-    sources: [createSource({ name: 'addPet', nodes: [createText(code)] })],
+    sources: [createSource({ name: 'addPet', nodes: [createText(text)] })],
     ...extra,
   })
 }

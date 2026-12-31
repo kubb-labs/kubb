@@ -33,7 +33,7 @@ function end(run: Run, config: Config, { fileCount = 0, errors = [] }: { fileCou
 
 /** A config that writes nothing, so no test touches the disk. */
 function memoryConfig(name: string): Config {
-  return { name, root: '/tmp', output: { path: 'src/gen', write: false }, plugins: [] } as unknown as Config
+  return { name, root: '/tmp', output: { path: 'src/gen', write: false }, plugins: [] }
 }
 
 /** Hands `push` the events that `send` writes into a run, one at a time. */
