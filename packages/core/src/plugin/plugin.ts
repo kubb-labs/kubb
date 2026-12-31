@@ -229,7 +229,7 @@ export type OutputOptions<TOutput extends Output = Output> =
  * else is a directory. Plugin defaults such as `path: 'types'` name a directory, so they
  * generate without the caller spelling out `mode`.
  */
-export function normalizeOutput({ output, group, pluginName }: { output: Output; group?: Group | null | undefined; pluginName: string }): Output {
+export function normalizeOutput({ output, group, pluginName }: { output: Output; group?: Group | undefined; pluginName: string }): Output {
   const mode = output.mode ?? (path.extname(output.path) ? 'file' : 'directory')
 
   if (mode === 'file' && group) {
@@ -386,7 +386,7 @@ export type ResolvedPluginOptions<TResolvedOptions> = {
   exclude: Array<Filter>
   include: Array<Filter> | undefined
   override: Array<Override<TResolvedOptions>>
-  group: Group | null
+  group: Group | undefined
 }
 
 /**
@@ -411,7 +411,7 @@ export type PluginType<
   options: TOptions
   resolvedOptions: TResolvedOptions
   resolver: TResolver
-  printer?: TPrinter
+  printer?: TPrinter | undefined
 }
 
 // A plugin type whose resolver is not typed gets the default resolver.
@@ -458,7 +458,7 @@ export type KubbPluginSetupContext<TFactory extends PluginType = PluginType> = {
    */
   config: Config
   /**
-   * The source document the adapter parsed for this build, such as the bundled OpenAPI document, or `null` without an adapter.
+   * The source document the adapter parsed for this build, such as the bundled OpenAPI document, or `undefined` without an adapter.
    * An adapter can return any format, so check the shape before you use it.
    */
   document: unknown
@@ -493,17 +493,17 @@ export type TemplateContext<TOptions extends PluginType = PluginType> = {
    */
   root: string
   /** Get a plugin by name, typed via `Kubb.PluginRegistry` when registered. */
-  getPlugin: <TName extends PluginName>(name: TName) => Plugin<ResolvePluginOptions<TName>> | undefined
+  getPlugin: <TName extends PluginName>(name: TName) => NormalizedPlugin<ResolvePluginOptions<TName>> | undefined
   /** Get a plugin by name, throws an error if not found. */
-  requirePlugin: <TName extends PluginName>(name: TName) => Plugin<ResolvePluginOptions<TName>>
+  requirePlugin: <TName extends PluginName>(name: TName) => NormalizedPlugin<ResolvePluginOptions<TName>>
   /** Every plugin of the build, in the order they run, each with its resolved options. */
   plugins: ReadonlyArray<NormalizedPlugin>
   /**
    * The file at `path` as the build holds it now, such as one an earlier plugin wrote.
    */
   getFile: (path: string) => FileNode | undefined
-  /** The current plugin instance. */
-  plugin: Plugin<TOptions> & { name: string; meta: ExtensionMeta }
+  /** The current plugin instance, with its resolved options. */
+  plugin: NormalizedPlugin<TOptions>
   /**
    * Report a warning. Collected as a `warning` diagnostic attributed to the current
    * plugin. It surfaces in the run summary but does not fail the build. Pass `options` to set
@@ -525,7 +525,7 @@ export type TemplateContext<TOptions extends PluginType = PluginType> = {
    */
   info: Report
   /**
-   * The configured adapter. It is `null` only in the `finalize` of a config without one, where `finalize` types it so. The walk only runs with an adapter.
+   * The configured adapter. It is `undefined` only in the `finalize` of a config without one, where `finalize` types it so. The walk only runs with an adapter.
    */
   adapter: Adapter
   /**
@@ -551,7 +551,7 @@ export type TemplateContext<TOptions extends PluginType = PluginType> = {
   /** The current plugin's resolver: the one `setup` returned, or the default resolver. */
   resolver: TOptions['resolver']
   /** Resolved options after exclude/include/override filtering. In `finalize`, the plugin's options before those rules. */
-  options: TOptions['resolvedOptions']
+  options: NormalizedPlugin<TOptions>['options']
   /**
    * Another plugin's resolver, whose name members return the name plus the import from that plugin's file.
    * `source` is a plugin name, or a provided name such as `'types'` that reads the plugin that offers it in `provides`. Without `source`, it wraps the current plugin's resolver. A `source` that is neither fails with `KUBB_PLUGIN_NOT_FOUND`. The first argument of a name member picks the file:
@@ -601,7 +601,7 @@ export type TemplateKind = 'Schema' | 'Operation' | 'Operations'
 /** The node a template's `render` gets for each {@link TemplateKind}. */
 export type TemplateNode = { Schema: SchemaNode; Operation: OperationNode; Operations: OperationsNode }
 
-/** A renderer's element, a `FileNode`, `Array<FileNode>`, or `null` to skip the node. */
+/** A renderer's element, a `FileNode`, `Array<FileNode>`, or `null` or `undefined` to skip the node. */
 export type TemplateResult<TElement = unknown> = PossiblePromise<TElement | FileNode | Array<FileNode> | undefined | null>
 
 /**
@@ -639,12 +639,13 @@ export type Plugin<TFactory extends PluginType = PluginType> = ExtensionNamed & 
   /**
    * The options passed by the user when calling the plugin factory.
    */
-  options?: TFactory['options']
+  options?: TFactory['options'] | undefined
   /**
    * Runs once per build, in plugin order, before the walk. Takes the user's options and returns the plugin's
    * {@link PluginParts}, which `setupPlugins` checks. Without a return, the plugin keeps the user's options.
    */
-  setup?(options: TFactory['options'], ctx: KubbPluginSetupContext<TFactory>): PossiblePromise<unknown>
+  // Method syntax keeps the parameters bivariant, so a `Plugin<PluginTs>` still fits `Config['plugins']`.
+  setup?: { setup(options: TFactory['options'], ctx: KubbPluginSetupContext<TFactory>): PossiblePromise<unknown> }['setup'] | undefined
   /**
    * Renders what a template returned when it is not a file. `@kubb/kit` sets the JSX renderer here.
    */
@@ -660,7 +661,7 @@ export type PluginDefinition<TFactory extends PluginType = PluginType> = Pick<Pl
    * Runs once per build, in plugin order. Takes the user's options and returns the plugin's {@link PluginParts}. Without
    * a return, the plugin keeps the user's options.
    */
-  setup?(options: TFactory['options'], ctx: KubbPluginSetupContext<TFactory>): PossiblePromise<PluginParts<TFactory> | void>
+  setup?: { setup(options: TFactory['options'], ctx: KubbPluginSetupContext<TFactory>): PossiblePromise<PluginParts<TFactory> | void> }['setup'] | undefined
 }
 
 /**
@@ -687,19 +688,19 @@ export type NormalizedPlugin<TOptions extends PluginType = PluginType> = Plugin<
   dependencies?: Array<PluginName> | ExtensionDependencyRecord | undefined
   options: TOptions['resolvedOptions'] & {
     output: Output
-    include?: Array<Filter>
+    include?: Array<Filter> | undefined
     exclude: Array<Filter>
     override: Array<Override<TOptions['resolvedOptions']>>
   }
   /**
    * The plugin's resolver: the one its `setup` returned over the default resolver. Set by `setup`, or by the first read.
    */
-  resolver?: Resolver
+  resolver?: Resolver | undefined
   /** What `setup` returned, kept for this build. */
-  templates?: Array<RegisteredTemplate>
-  macros?: Array<Macro>
+  templates?: Array<RegisteredTemplate> | undefined
+  macros?: Array<Macro> | undefined
   printer?: PrinterFactory | undefined
   finalize?: Exclude<PluginParts['finalize'], false | null | undefined> | undefined
   /** What the walk kept, set when the walk starts for a plugin with templates. */
-  walk?: WalkState
+  walk?: WalkState | undefined
 }

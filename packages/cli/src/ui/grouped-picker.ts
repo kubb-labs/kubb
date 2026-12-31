@@ -116,5 +116,9 @@ export function groupedPicker({
   })
 
   // `multiple` makes the value the picked ids.
-  return prompt.prompt().then((value) => (isCancel(value) ? undefined : ((value as Array<string> | undefined) ?? [])))
+  return prompt.prompt().then((value) => {
+    if (isCancel(value)) return undefined
+
+    return Array.isArray(value) ? value.filter((id) => typeof id === 'string') : []
+  })
 }

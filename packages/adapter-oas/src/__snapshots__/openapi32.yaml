@@ -1,4 +1,4 @@
-tree: 9092ee2b161f796957e3087ddd083ded084aaf9db18f255294a8fc14550ea2f4
+tree: 2cc3107662a2eae2008772eea1820df09425201f0c579401155c083de72590f5
 meta:
   auth:
     - credential:
@@ -17,7 +17,6 @@ meta:
         name: X-Key
         type: apiKey
       name: apiKey
-  baseURL: null
   servers: []
   tags:
     - kind: nav

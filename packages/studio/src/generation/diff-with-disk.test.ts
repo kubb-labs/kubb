@@ -34,7 +34,7 @@ function diff({
     root,
     cleanDir: clean ? join(root, 'gen') : undefined,
     paths: new Set(Object.keys(generated)),
-    readGenerated: (path) => generated[path] ?? null,
+    readGenerated: (path) => generated[path],
     ...options,
   })
 }

@@ -30,10 +30,10 @@ describe('detectTool', () => {
     expect(await detectTool(['oxfmt', 'biome', 'prettier'])).toBe('biome')
   })
 
-  it('returns null when no candidate is available', async () => {
+  it('returns undefined when no candidate is available', async () => {
     vi.mocked(x).mockImplementation(() => makeResult(null))
 
-    expect(await detectTool(['oxlint', 'biome', 'eslint'])).toBeNull()
+    expect(await detectTool(['oxlint', 'biome', 'eslint'])).toBeUndefined()
   })
 
   it('probes from the given working directory', async () => {

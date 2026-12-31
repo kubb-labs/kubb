@@ -15,7 +15,7 @@ async function build(...plugins: Array<Plugin>) {
     root: '.',
     input: './petStore.yaml',
     output: { path: './gen', write: false },
-    adapter: createMockedAdapter({ parse: async () => ({ node: ast.factory.createInput({ schemas, operations: [], meta: {} }), document: null }) }),
+    adapter: createMockedAdapter({ parse: async () => ({ node: ast.factory.createInput({ schemas, operations: [], meta: {} }) }) }),
     plugins,
   }
   const generation = new Generation(config)

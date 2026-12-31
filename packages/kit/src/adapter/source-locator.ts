@@ -193,7 +193,8 @@ class SourceLocator implements Locator {
     if (styles[at] === SCALAR_STYLE.SINGLE_QUOTED) return text.slice(1, -1).replaceAll("''", "'")
     if (styles[at] !== SCALAR_STYLE.DOUBLE_QUOTED) return text
     try {
-      return JSON.parse(text) as string
+      const parsed: unknown = JSON.parse(text)
+      return typeof parsed === 'string' ? parsed : String(parsed)
     } catch {
       return String(load(text, { schema: CORE_SCHEMA }))
     }

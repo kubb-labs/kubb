@@ -2,7 +2,7 @@ import { emptyDir, getInputPath, isPathInside, nextTurn } from '@internals/utils
 import { ast, type InputMeta, type InputNode, type OperationNode, type SchemaNode } from '@kubb/ast'
 import { Diagnostics } from '../diagnostics/diagnostics.ts'
 import type { Diagnostic, ProblemDiagnostic } from '../diagnostics/diagnostics.ts'
-import type { KubbPluginSetupContext, Plugin, NormalizedPlugin, TemplateContext } from '../plugin/plugin.ts'
+import type { KubbPluginSetupContext, NormalizedPlugin, TemplateContext } from '../plugin/plugin.ts'
 import { type BuildState, registerProvided, setResolver } from '../template/build-state.ts'
 import { present, type ProvidedPart, toParts } from '../plugin/plugin-setup.ts'
 import { endWalk, startWalk, toTemplateContext, visitNode } from '../template/template-walk.ts'
@@ -37,7 +37,7 @@ export type BuildOptions = {
 export type BuildResult = {
   files: Array<GeneratedFile>
   diagnostics: Array<Diagnostic>
-  input: InputNode | null
+  input: InputNode | undefined
   document: unknown
   sources?: Array<string> | undefined
 }
@@ -55,7 +55,7 @@ export class Generation implements BuildState {
   readonly signal: AbortSignal
   readonly git: GitInputOptions | undefined
   readonly sharedSchemas: SharedSchemas | undefined
-  readonly adapter: Adapter | null
+  readonly adapter: Adapter | undefined
   readonly fileManager = new FileManager()
   readonly #store = new Map<string, unknown>()
   readonly memo: Memo = createMemo(this.#store)
@@ -70,18 +70,18 @@ export class Generation implements BuildState {
   readonly provided: BuildState['provided'] = new Map()
   readonly generatedPaths: BuildState['generatedPaths'] = new Set()
   readonly schemaPaths: BuildState['schemaPaths'] = new Map()
-  schemasByName?: BuildState['schemasByName']
+  schemasByName: BuildState['schemasByName']
   /**
    * What the adapter parsed: the `InputNode`, the source document it came from, and the files and URLs that parse
-   * read. `null` before the input is parsed.
+   * read. `undefined` before the input is parsed.
    */
-  input: { node: InputNode; document: unknown; sources: Array<string> | undefined } | null = null
+  input: { node: InputNode; document: unknown; sources: Array<string> | undefined } | undefined
   /**
    * Collected by the passes, and by `Diagnostics.report` from adapters and generators while `runPasses` runs.
    */
   readonly diagnostics: Array<Diagnostic> = []
-  // The input as the adapter reads it. `null` before `resolve`, and without an adapter.
-  #source: AdapterSource | null = null
+  // The input as the adapter reads it. `undefined` before `resolve`, and without an adapter.
+  #source: AdapterSource | undefined
   // The directories `output.clean` empties right before the write. Empty before `resolve`.
   #cleanPaths: Array<string> = []
   // One entry per plugin, with its template context, its time and the error that stopped it. Empty before `#start`.
@@ -90,7 +90,7 @@ export class Generation implements BuildState {
   /**
    * The plugin called `name`. Throws `KUBB_PLUGIN_NOT_FOUND` without one. An arrow, so it works when passed on alone.
    */
-  readonly requirePlugin = (name: string, requiredBy?: string): Plugin => {
+  readonly requirePlugin = (name: string, requiredBy?: string): NormalizedPlugin => {
     const plugin = this.plugins.get(name)
     if (plugin) return plugin
 
@@ -103,7 +103,7 @@ export class Generation implements BuildState {
     this.signal = AbortSignal.any([signal, run?.signal].filter((item) => item !== undefined))
     this.git = git
     this.sharedSchemas = sharedSchemas
-    this.adapter = config.adapter ?? null
+    this.adapter = config.adapter
   }
 
   /**
@@ -117,11 +117,11 @@ export class Generation implements BuildState {
       const { diagnostics, files } = await this.runPasses()
       const { input } = this
 
-      return { diagnostics, files, input: input?.node ?? null, document: input?.document ?? null, sources: input?.sources }
+      return { diagnostics, files, input: input?.node, document: input?.document, sources: input?.sources }
     } catch (caughtError) {
       if (this.signal.aborted) throw caughtError
 
-      return { files: [], diagnostics: [Diagnostics.from(caughtError)], input: null, document: null }
+      return { files: [], diagnostics: [Diagnostics.from(caughtError)], input: undefined, document: undefined }
     } finally {
       this.dispose()
     }
@@ -219,9 +219,9 @@ export class Generation implements BuildState {
       this.signal.throwIfAborted()
       const ctx: KubbPluginSetupContext = {
         config: this.config,
-        document: this.input?.document ?? null,
+        document: this.input?.document,
         plugin: { name: plugin.name, meta: plugin.meta },
-        options: plugin.options ?? {},
+        options: plugin.options,
         requirePlugin: (name: string) => this.requirePlugin(name, plugin.name),
         memo: this.memo,
       }
@@ -274,7 +274,7 @@ export class Generation implements BuildState {
       plugin,
       context: createTemplateContext(this, plugin),
       elapsedMs: 0,
-      error: null,
+      error: undefined,
       crashSite: undefined,
     }))
 
@@ -464,8 +464,8 @@ export class Generation implements BuildState {
   dispose(): void {
     // The returned `files` array still references any FileNodes the caller needs to inspect.
     this.fileManager.dispose()
-    this.input = null
-    this.#source = null
+    this.input = undefined
+    this.#source = undefined
     this.#states = []
     this.#store.clear()
   }
@@ -525,7 +525,7 @@ export function createTemplateContext(build: Generation, plugin: NormalizedPlugi
         return build.input?.node.operations ?? []
       },
       get adapter(): Adapter {
-        // `null` only in the `finalize` of a config without an adapter, which types it so. The walk only runs with one.
+        // `undefined` only in the `finalize` of a config without an adapter, which types it so. The walk only runs with one.
         return build.adapter as Adapter
       },
       warn(message, options) {

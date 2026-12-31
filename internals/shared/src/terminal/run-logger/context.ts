@@ -1,3 +1,4 @@
+import type { ValueOf } from '@internals/utils'
 import { styleText } from 'node:util'
 import { logLevel as logLevelMap } from '../../generation/generation-result.ts'
 import type { LoggerWriter } from '../writer/logger-writer.ts'
@@ -8,7 +9,7 @@ import type { LoggerWriter } from '../writer/logger-writer.ts'
  */
 export type LoggerContext = {
   writer: LoggerWriter
-  logLevel: number
+  logLevel: ValueOf<typeof logLevelMap>
   silent: boolean
   /** A person at an interactive terminal, who gets the live view. Anyone else gets the plain summary. */
   human: boolean
@@ -20,7 +21,7 @@ export type LoggerContext = {
   text: (message: string) => string
 }
 
-export type LoggerContextOptions = { writer: LoggerWriter; logLevel: number }
+export type LoggerContextOptions = { writer: LoggerWriter; logLevel: ValueOf<typeof logLevelMap> }
 
 export function createLoggerContext({ writer, logLevel }: LoggerContextOptions): LoggerContext {
   const text = (message: string) => (logLevel >= logLevelMap.verbose ? `${styleText('dim', `[${clock()}]`)} ${message}` : message)

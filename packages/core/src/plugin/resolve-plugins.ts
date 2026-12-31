@@ -3,7 +3,7 @@ import { Diagnostics } from '../diagnostics/diagnostics.ts'
 import type { DiagnosticError } from '../diagnostics/diagnostics.ts'
 import type { Plugin, Group, NormalizedPlugin, Output } from './plugin.ts'
 import { normalizeOutput } from './plugin.ts'
-import { checkCompatibility, checkDependencies, type ExtensionKind, type ExtensionMeta, resolveMeta } from './extension.ts'
+import { checkCompatibility, checkDependencies, type ExtensionKind, resolveMeta } from './extension.ts'
 import type { Config } from '../config/config.ts'
 
 /**
@@ -22,14 +22,24 @@ const defaultPluginOptions = (): NormalizedPlugin['options'] => ({ output: { pat
  * options, running `output` through `normalizeOutput`.
  */
 export function normalizePluginOptions(rawOptions: Plugin['options'], pluginName: string): NormalizedPlugin['options'] {
-  const options: NormalizedPlugin['options'] = { ...defaultPluginOptions(), ...rawOptions }
-  const group = 'group' in options ? (options.group as Group | null | undefined) : undefined
+  const defaults = defaultPluginOptions()
+  const raw: Partial<NormalizedPlugin['options']> & { group?: Group | undefined } = rawOptions ?? {}
+  // An option set to `undefined` keeps its default, as a left out one does.
+  const options: NormalizedPlugin['options'] = {
+    ...raw,
+    output: raw.output ?? defaults.output,
+    exclude: raw.exclude ?? defaults.exclude,
+    override: raw.override ?? defaults.override,
+  }
+  const { group } = raw
   options.output = normalizeOutput({ output: options.output, group, pluginName })
   // An override replaces `output` as a whole, so its `output` needs the same `mode` default.
-  options.override = options.override?.map((entry) => {
-    const { output } = entry.options as { output?: Output }
+  options.override = options.override.map((entry) => {
+    const entryOptions: { output?: Output | undefined; group?: Group | undefined } = entry.options
+    const { output } = entryOptions
     if (!output) return entry
-    const entryGroup = 'group' in entry.options ? (entry.options.group as Group | null | undefined) : group
+    // An override that sets `group`, also to `undefined`, replaces the plugin's.
+    const entryGroup = 'group' in entryOptions ? entryOptions.group : group
     return { ...entry, options: { ...entry.options, output: normalizeOutput({ output, group: entryGroup, pluginName }) } }
   })
   assertFilterPatterns({ options, pluginName })
@@ -45,7 +55,7 @@ function assertFilterPatterns({ options, pluginName }: { options: NormalizedPlug
 }
 
 function assertFilter({ filter, option, pluginName }: { filter: unknown; option: string; pluginName: string }): void {
-  const invalid = ({ message, help, cause }: { message: string; help: string; cause?: Error }) =>
+  const invalid = ({ message, help, cause }: { message: string; help: string; cause?: Error | undefined }) =>
     new Diagnostics.Error({
       code: Diagnostics.code.invalidPluginOptions,
       severity: 'error',
@@ -86,7 +96,8 @@ function assertExtension({ extension, kind, path }: { extension: unknown; kind: 
 
   const expected = kind === 'adapter' ? 'an adapter' : `a ${kind}`
   // A factory of `defineExtension` has an internal function name, so the user knows it by the name in its `meta`.
-  const factory = typeof extension === 'function' ? (extension as { meta?: ExtensionMeta }).meta?.name : undefined
+  const meta: unknown = typeof extension === 'function' ? Reflect.get(extension, 'meta') : undefined
+  const factory = isRecord(meta) && typeof meta.name === 'string' ? meta.name : undefined
   if (factory) {
     throw new Diagnostics.Error({
       code: Diagnostics.code.invalidPluginOptions,

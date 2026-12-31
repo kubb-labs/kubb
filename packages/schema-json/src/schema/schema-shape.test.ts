@@ -26,4 +26,8 @@ describe('flattenSchema', () => {
       example: 'Fido',
     })
   })
+
+  it('keeps a null value of the parent schema over the value of a fragment', () => {
+    expect(flattenSchema({ default: null, allOf: [{ type: 'string', default: 'Fido' }] })).toStrictEqual({ type: 'string', default: null })
+  })
 })

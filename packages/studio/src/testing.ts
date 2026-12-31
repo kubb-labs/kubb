@@ -44,7 +44,7 @@ export function memoryCache(): CacheStorage & { keys: () => Array<string> } {
 
   return {
     async readItem(key) {
-      return items.get(key) ?? null
+      return items.get(key)
     },
     async writeItem(key, value) {
       items.set(key, value)

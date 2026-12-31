@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest'
 import { code } from './code.ts'
 import type { RefName } from '@kubb/core'
 
-function refName(name: string, path: string | null, space: 'type' | 'value' = 'value'): RefName {
-  return { name, import: path ? ast.factory.createImport({ names: [{ name, space }], path }) : null, toString: () => name }
+function refName(name: string, path: string | undefined, space: 'type' | 'value' = 'value'): RefName {
+  return { name, import: path ? ast.factory.createImport({ names: [{ name, space }], path }) : undefined, toString: () => name }
 }
 
 const pet = refName('Pet', '/gen/types/pet.ts', 'type')

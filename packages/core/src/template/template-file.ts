@@ -38,15 +38,15 @@ export type FileOptions = {
  * The `<File>` props for one generated file: its location plus the banner and footer from the resolver.
  */
 export type FileTarget = Pick<FileNode, 'baseName' | 'path' | 'meta'> & {
-  banner: string | null
-  footer: string | null
+  banner: string | undefined
+  footer: string | undefined
 }
 
 export type Location = { root: string; output: Output; group: Group | undefined }
 
 export type LocationOptions = {
   output: Output
-  group?: Group | null | undefined
+  group?: Group | undefined
   exclude?: Array<Filter> | undefined
   include?: Array<Filter> | undefined
   override?: Array<Override<LocationOptions>> | undefined
@@ -78,8 +78,8 @@ function indexSchemas(schemas: WalkState['schemas']): NonNullable<WalkState['wal
 
 /**
  * The schema a plugin writes for `schema`, after its macros, and the options it uses, as its walk decided them before the
- * first template ran. `null` for a schema of the document that the walk left out. `undefined` when the walk does not know
- * the schema, when the plugin writes no schemas, or when its walk failed or did not start yet.
+ * first template ran. `'left-out'` for a schema of the document that the walk left out. `undefined` when the walk does not
+ * know the schema, when the plugin writes no schemas, or when its walk failed or did not start yet.
  *
  * A plugin reads its own schemas by their name after its macros. Other plugins see the document, so for them the name in
  * the document comes first.
@@ -94,7 +94,7 @@ export function walkedSchema({
   ctx: SchemaContext
   plugin: string
   schema: SchemaNode | string
-}): Resolved<SchemaNode> | null | undefined {
+}): Resolved<SchemaNode> | 'left-out' | undefined {
   const state = build.plugins.get(plugin)?.walk
   if (!state?.templates.Schema.length || state.failed) return undefined
 
@@ -106,11 +106,11 @@ export function walkedSchema({
   const found = byNode ?? byOwnName ?? document.get(name)
   if (found) return found
 
-  return documentSchemas({ build, ctx }).has(name) ? null : renamed.get(name)
+  return documentSchemas({ build, ctx }).has(name) ? 'left-out' : renamed.get(name)
 }
 
 /**
- * A plugin's options for `node` after its `include`, `exclude` and `override` rules, or `null` when the rules leave `node` out.
+ * A plugin's options for `node` after its `include`, `exclude` and `override` rules, or `undefined` when the rules leave `node` out.
  */
 export function resolvePluginOptions({
   build,
@@ -122,14 +122,19 @@ export function resolvePluginOptions({
   ctx: FileContext
   node: SchemaNode | OperationNode
   plugin: PluginName
-}): LocationOptions | null {
+}): LocationOptions | undefined {
   if (node.kind === 'Schema' && node.name) {
     const walked = walkedSchema({ build, ctx, plugin, schema: node })
-    if (walked !== undefined) return walked && walked.options
+    if (walked !== undefined) return walked === 'left-out' ? undefined : walked.options
   }
 
-  const base = ctx.requirePlugin(plugin).options as LocationOptions
+  const base = baseOptions(ctx, plugin)
   return ctx.getResolver(plugin).default.options(node, { options: base, exclude: base.exclude, include: base.include, override: base.override })
+}
+
+// The options of `plugin` before its override rules.
+function baseOptions(ctx: FileContext, plugin: PluginName): LocationOptions {
+  return ctx.requirePlugin(plugin).options
 }
 
 function toLocation({
@@ -144,17 +149,17 @@ function toLocation({
   ctx: FileContext
   node: SchemaNode | OperationNode
   plugin: PluginName | undefined
-  pluginOptions?: LocationOptions | null | undefined
+  pluginOptions?: LocationOptions | undefined
   resolver?: Resolver | undefined
 }): { resolver: Resolver; location: Location } {
   if (!plugin) {
-    const own = ctx.options as LocationOptions
-    return { resolver: ctx.resolver, location: { root: ctx.root, output: own.output, group: own.group ?? undefined } }
+    const own: LocationOptions = ctx.options
+    return { resolver: ctx.resolver, location: { root: ctx.root, output: own.output, group: own.group } }
   }
 
   // The target plugin's generators see its options after its override rules, so its files follow them too.
-  const { output, group } = pluginOptions ?? resolvePluginOptions({ build, ctx, node, plugin }) ?? (ctx.requirePlugin(plugin).options as LocationOptions)
-  return { resolver: resolver ?? ctx.getResolver(plugin), location: { root: ctx.root, output, group: group ?? undefined } }
+  const { output, group } = pluginOptions ?? resolvePluginOptions({ build, ctx, node, plugin }) ?? baseOptions(ctx, plugin)
+  return { resolver: resolver ?? ctx.getResolver(plugin), location: { root: ctx.root, output, group } }
 }
 
 /**
@@ -243,15 +248,15 @@ export function resolveLocation({
   build: BuildState
   ctx: FileContext
   node: SchemaNode | OperationNode
-  options?: (FileOptions & { exportName?: string }) | undefined
+  options?: (FileOptions & { exportName?: string | undefined }) | undefined
   /**
    * The target plugin's options for `node`, when the caller already has them.
    */
-  pluginOptions?: LocationOptions | null | undefined
+  pluginOptions?: LocationOptions | undefined
   /**
    * The resolver that names the file, such as a provided one, instead of the target plugin's own.
    */
-  resolver?: Resolver
+  resolver?: Resolver | undefined
 }): { resolver: Resolver; location: Location; file: FileNode } {
   const { extname = '.ts' } = options
   const { resolver, location } = toLocation({ build, ctx, node, plugin: options.plugin, pluginOptions, resolver: targetResolver })

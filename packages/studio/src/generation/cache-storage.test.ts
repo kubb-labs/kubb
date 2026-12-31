@@ -28,7 +28,7 @@ describe('cacheStorage', () => {
     mkdirSync(join(dir, 'node_modules'))
     const storage = cacheStorage({ root: dir })
 
-    expect(await storage.readItem('missing.json')).toBeNull()
+    expect(await storage.readItem('missing.json')).toBeUndefined()
 
     await storage.writeItem('studio/manifest.json', '{"a":1}')
 
@@ -37,6 +37,6 @@ describe('cacheStorage', () => {
 
     await storage.empty('studio/')
 
-    expect(await storage.readItem('studio/manifest.json')).toBeNull()
+    expect(await storage.readItem('studio/manifest.json')).toBeUndefined()
   })
 })

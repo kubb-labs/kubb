@@ -1,5 +1,5 @@
 import { access, stat } from 'node:fs/promises'
-import { describeFetchFailure, getErrorMessage, isObject, read, redactUrl, toError } from '@internals/utils'
+import { describeFetchFailure, getErrorMessage, read, redactUrl, toError } from '@internals/utils'
 import { Diagnostics } from '@kubb/core'
 import { CORE_SCHEMA, constructFromEvents, parseEvents } from 'js-yaml'
 import { rememberEvents, rememberJson } from './source-locator.ts'
@@ -102,10 +102,7 @@ export async function readSource(sourcePath: string, options: ReadSourceOptions)
  * Reads and parses one source file or URL referenced during bundling: YAML/JSON is parsed into an
  * object, Markdown is returned as-is (bundled inline rather than dereferenced).
  */
-export async function loadSource(
-  sourcePath: string,
-  { remember, ...options }: { remember?: boolean | undefined } & ReadSourceOptions = {},
-): Promise<object | string> {
+export async function loadSource(sourcePath: string, { remember, ...options }: { remember?: boolean | undefined } & ReadSourceOptions = {}): Promise<unknown> {
   const data = await readSource(sourcePath, options)
 
   if (sourcePath.toLowerCase().endsWith('.md')) {
@@ -149,14 +146,12 @@ export function toParseError({ message, help, error }: { message: string; help: 
 export function parseYaml(
   data: string,
   { origin, help, json = true, remember = false }: { origin: string; help: string; json?: boolean; remember?: boolean | undefined },
-): object {
+): unknown {
   if (json && /^\s*[[{]/.test(data)) {
     try {
-      const parsed: unknown = JSON.parse(data)
-      if (isObject(parsed)) {
-        if (remember) rememberJson(data)
-        return parsed
-      }
+      const document: unknown = JSON.parse(data)
+      if (remember) rememberJson(data)
+      return document
     } catch {
       // Not JSON, so YAML parses it below.
     }
@@ -165,7 +160,7 @@ export function parseYaml(
     const events = parseEvents(data, {})
     const documents = constructFromEvents(events, { source: data, schema: CORE_SCHEMA })
     if (remember && documents.length === 1) rememberEvents({ source: data, events })
-    return documents[0] as object
+    return documents[0]
   } catch (error) {
     throw toParseError({ message: `Cannot parse ${origin} as JSON or YAML`, help, error })
   }

@@ -10,12 +10,12 @@ function documentWith(openapi: string, schemas: Record<string, unknown> = {}): D
 
 describe('isStream', () => {
   it.each([
-    { contentType: 'text/event-stream; charset=utf-8', mediaType: null, expected: true },
-    { contentType: 'application/geo+json-seq', mediaType: null, expected: true },
-    { contentType: 'text/plain+json-seq', mediaType: null, expected: false },
+    { contentType: 'text/event-stream; charset=utf-8', mediaType: undefined, expected: true },
+    { contentType: 'application/geo+json-seq', mediaType: undefined, expected: true },
+    { contentType: 'text/plain+json-seq', mediaType: undefined, expected: false },
     { contentType: 'application/json', mediaType: { itemSchema: { type: 'string' } }, expected: true },
   ])('reads $contentType as a stream: $expected', ({ contentType, mediaType, expected }) => {
-    expect(isStream(contentType, mediaType as MediaTypeObject | null)).toBe(expected)
+    expect(isStream(contentType, mediaType as MediaTypeObject | undefined)).toBe(expected)
   })
 })
 

@@ -60,7 +60,7 @@ const INDEX_ABOVE_IMPORTS = 128
 type Form = 'named' | 'default' | '*'
 
 // `key` names what one printed statement holds: the path, the form and the space, plus the alias of a default or `*` binding.
-type Statement = { key: string; path: string; root?: string | null | undefined; form: Form; space: Space; names: Array<ModuleName> }
+type Statement = { key: string; path: string; root?: string | undefined; form: Form; space: Space; names: Array<ModuleName> }
 
 const importForm = (item: ModuleName): Form => (item.alias && (item.name === '*' || item.name === 'default') ? item.name : 'named')
 const exportForm = (item: ModuleName): Form => (item.name === '*' ? '*' : 'named')
@@ -115,7 +115,7 @@ export function getRelativePath(root: string, filePath: string): string {
 }
 
 /** The specifier a member is written with, so sorting on it gives the same order on every OS. */
-function specifier(node: { path: string; root?: string | null | undefined }): string {
+function specifier(node: { path: string; root?: string | undefined }): string {
   return node.root ? getRelativePath(node.root, node.path) : node.path
 }
 
@@ -191,7 +191,7 @@ export function combineSources(sources: Array<SourceNode>): Array<SourceNode> {
   if (sources.length === 1) return [...sources]
   const seen = new Set<SourceNode | string>()
   return sources.filter((source) => {
-    const key = source.name != null ? `${source.name}:${isExported(source)}:${getSpace(source)}` : source
+    const key = source.name !== undefined ? `${source.name}:${isExported(source)}:${getSpace(source)}` : source
     if (seen.has(key)) return false
     seen.add(key)
     return true
@@ -219,7 +219,7 @@ export function combineImports(imports: Array<ImportNode>, exports: Array<Export
   // `createFile` re-runs on every merge into a file, so scanning the source once per import name
   // costs a heavily merged file that scan again for every fragment it already holds. Indexing pays
   // for itself there, and costs more than it saves on the small files the default output produces.
-  const identifiers = source && imports.length > INDEX_ABOVE_IMPORTS ? new Set(source.match(IDENTIFIER_RUN)) : null
+  const identifiers = source && imports.length > INDEX_ABOVE_IMPORTS ? new Set(source.match(IDENTIFIER_RUN)) : undefined
 
   // A name is asked about twice, once per pass below, and scanning the source for it is the costly part.
   const used = new Map<string, boolean>()
@@ -241,5 +241,5 @@ export function combineImports(imports: Array<ImportNode>, exports: Array<Export
   )
   const keep = (item: ModuleName, { form, path }: Statement) => isUsed(item.alias ?? item.name) || (form !== 'named' && pathsWithUsedNamedImport.has(path))
 
-  return mergeStatements(statements, keep).map(({ path, root, names }) => createImport({ path, ...(root != null ? { root } : {}), names }))
+  return mergeStatements(statements, keep).map(({ path, root, names }) => createImport({ path, ...(root !== undefined ? { root } : {}), names }))
 }

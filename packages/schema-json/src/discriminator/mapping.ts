@@ -1,6 +1,7 @@
 import { isDiscriminator, isNamedSchema } from '../schema/schema-checks.ts'
 import type { Refs } from '../schema/refs.ts'
 import type { DiscriminatorObject, SchemaObject } from '../schema/schema-object.ts'
+import { readMembers } from '../schema/subschemas.ts'
 
 // OpenAPI allows a bare schema name, such as `Dog`, as a mapping value.
 function toMappingRef({ value, refs }: { value: string; refs: Refs }): string {
@@ -48,7 +49,7 @@ export function findDiscriminators({
  * Finds the discriminator a schema declares itself or through an inline `allOf` member.
  */
 export function getDiscriminator(schema: SchemaObject): DiscriminatorObject | undefined {
-  return (isDiscriminator(schema) ? schema : (schema.allOf as Array<SchemaObject> | undefined)?.find(isDiscriminator))?.discriminator
+  return (isDiscriminator(schema) ? schema : readMembers(schema, 'allOf').find(isDiscriminator))?.discriminator
 }
 
 /**
@@ -95,12 +96,13 @@ export function includeOwnName({
   keys: Array<string>
   propertyType: unknown
   schema: SchemaObject
-  name: string | null | undefined
+  name: string | undefined
   definitions: Record<string, unknown> | undefined
 }): Array<string> {
   if (!name || keys.includes(name) || !isNamedSchema({ definitions, name, schema })) return keys
   if (propertyType !== undefined && propertyType !== 'string') return keys
-  if (declaresValues(schema.properties?.[schema.discriminator?.propertyName as string])) return keys
+  const propertyName = schema.discriminator?.propertyName
+  if (propertyName !== undefined && declaresValues(schema.properties?.[propertyName])) return keys
 
   return [...keys, name]
 }

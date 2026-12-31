@@ -179,4 +179,20 @@ describe('getSchemas', () => {
       },
     })
   })
+
+  it('names a response whose schema is true, and omits one whose schema is false', () => {
+    const document = {
+      ...base,
+      components: {
+        responses: {
+          Anything: { description: 'ok', content: { 'application/json': { schema: true } } },
+          Nothing: { description: 'ok', content: { 'application/json': { schema: false } } },
+        },
+      },
+    } as unknown as Document
+
+    const { schemas } = readSchemas(document)
+
+    expect(schemas).toStrictEqual({ Anything: {} })
+  })
 })

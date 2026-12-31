@@ -11,14 +11,14 @@ import type { Resolver } from '../resolver/resolver.ts'
 export type RefName = {
   readonly name: string
   /**
-   * `null` when the first argument names no generated file: no node, an unknown schema name, or a node the plugin's rules leave out.
+   * `undefined` when the first argument names no generated file: no node, an unknown schema name, or a node the plugin's rules leave out.
    * A schema that the current plugin leaves out itself keeps its import, since another run can write that file.
    */
-  readonly import: ImportNode | null
+  readonly import: ImportNode | undefined
   toString(): string
 }
 
-// Each string a member can return comes back as a `RefName`. Other results, such as `null`, keep their type.
+// Each string a member can return comes back as a `RefName`. Other results, such as `undefined`, keep their type.
 export type RefResult<R> = R extends string ? RefName : R
 
 // Only plain objects are wrapped, so arrays, Maps, Sets and class instances keep their type, as at runtime.
@@ -49,14 +49,14 @@ export type From<T extends Resolver = Resolver, TOptions = object> = {
    */
   ref(node: SchemaNode | OperationNode, name: string): RefName
   /**
-   * The options the plugin writes `node` with, after its `include`, `exclude` and `override` rules, or `null` when the rules leave `node` out.
-   * A schema can also be its name, and a name the document does not have gives `null`. For a `$ref`, pass `ast.ref.getName(node)`.
+   * The options the plugin writes `node` with, after its `include`, `exclude` and `override` rules, or `undefined` when the rules leave `node` out.
+   * A schema can also be its name, and a name the document does not have gives `undefined`. For a `$ref`, pass `ast.ref.getName(node)`.
    * An operation is matched as you pass it, before the plugin's macros.
    *
    * @example
    * `ctx.from('plugin-ts').options('PetStatus')?.enum`
    */
-  options(node: SchemaNode | OperationNode | string): TOptions | null
+  options(node: SchemaNode | OperationNode | string): TOptions | undefined
 }
 
 /**
@@ -84,17 +84,17 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 }
 
 // The current plugin names its own schemas as they are after its macros, and another plugin's as they are in the document.
-function toSchema({ build, ctx, plugin, name }: { build: BuildState; ctx: FileContext; plugin: string; name: string }): SchemaNode | null {
+function toSchema({ build, ctx, plugin, name }: { build: BuildState; ctx: FileContext; plugin: string; name: string }): SchemaNode | undefined {
   const own = plugin === ctx.plugin.name ? walkedSchema({ build, ctx, plugin, schema: name }) : undefined
 
-  return own?.transformedNode ?? documentSchemas({ build, ctx }).get(name) ?? null
+  return (own === 'left-out' ? undefined : own?.transformedNode) ?? documentSchemas({ build, ctx }).get(name)
 }
 
-function toNode({ build, ctx, plugin, arg }: { build: BuildState; ctx: FileContext; plugin: string; arg: unknown }): SchemaNode | OperationNode | null {
+function toNode({ build, ctx, plugin, arg }: { build: BuildState; ctx: FileContext; plugin: string; arg: unknown }): SchemaNode | OperationNode | undefined {
   if (typeof arg === 'string') return toSchema({ build, ctx, plugin, name: arg })
-  if (!isRecord(arg)) return null
+  if (!isRecord(arg)) return undefined
   if (arg.kind === 'Operation') return arg as unknown as OperationNode
-  return (arg.kind === undefined || arg.kind === 'Schema') && typeof arg.name === 'string' ? toSchema({ build, ctx, plugin, name: arg.name }) : null
+  return (arg.kind === undefined || arg.kind === 'Schema') && typeof arg.name === 'string' ? toSchema({ build, ctx, plugin, name: arg.name }) : undefined
 }
 
 /**
@@ -115,17 +115,17 @@ export function resolveFrom<TSource extends PluginName | ProvideName = never>({
   const resolver = (provided ?? ctx.getResolver(source ?? ctx.plugin.name)) as Resolver & Record<string, unknown>
   const pluginName = provided ? resolver.pluginName : (source ?? ctx.plugin.name)
   const { generatedPaths } = build
-  const readOptions = (node: SchemaNode | OperationNode): LocationOptions | null => {
+  const readOptions = (node: SchemaNode | OperationNode): LocationOptions | undefined => {
     const nodeOptions = resolvePluginOptions({ build, ctx, node, plugin: pluginName })
     if (nodeOptions || node.kind !== 'Schema' || pluginName !== ctx.plugin.name) return nodeOptions
     // Another run can write a schema that the current plugin leaves out, so its import stays, where an `override` puts the file.
-    const base = ctx.requirePlugin(pluginName).options as LocationOptions
-    // A copy, since the schema's cached result for `base` is `null`.
+    const base: LocationOptions = ctx.requirePlugin(pluginName).options
+    // A copy, since the schema's cached result for `base` is `undefined`.
     return ctx.getResolver(pluginName).default.options(node, { options: { ...base }, override: base.override })
   }
-  const toRefName = (name: string, node: SchemaNode | OperationNode | null): RefName => {
+  const toRefName = (name: string, node: SchemaNode | OperationNode | undefined): RefName => {
     const nodeOptions = node && readOptions(node)
-    if (!node || !nodeOptions) return { name, import: null, toString: () => name }
+    if (!node || !nodeOptions) return { name, import: undefined, toString: () => name }
     const { path } = resolveLocation({ build, ctx, node, options: { plugin: pluginName, exportName: name }, pluginOptions: nodeOptions, resolver }).file
     generatedPaths.add(path)
     return { name, import: ast.factory.createImport({ names: [{ name, space: 'value' }], path }), toString: () => name }
@@ -136,7 +136,7 @@ export function resolveFrom<TSource extends PluginName | ProvideName = never>({
     return (...args: Array<unknown>) => {
       const result = value.apply(self, args)
       if (typeof result !== 'string') return result
-      return toRefName(result, identifier.test(result) ? toNode({ build, ctx, plugin: pluginName, arg: args[0] }) : null)
+      return toRefName(result, identifier.test(result) ? toNode({ build, ctx, plugin: pluginName, arg: args[0] }) : undefined)
     }
   }
 
@@ -149,9 +149,9 @@ export function resolveFrom<TSource extends PluginName | ProvideName = never>({
     ref: (node, name) => toRefName(name, node),
     options: (node) => {
       const walked = typeof node === 'string' ? walkedSchema({ build, ctx, plugin: pluginName, schema: node }) : undefined
-      if (walked !== undefined) return (walked && walked.options) as SourceOptions<TSource> | null
+      if (walked !== undefined) return (walked === 'left-out' ? undefined : walked.options) as SourceOptions<TSource> | undefined
       const target = typeof node === 'string' ? toNode({ build, ctx, plugin: pluginName, arg: node }) : node
-      return (target && resolvePluginOptions({ build, ctx, node: target, plugin: pluginName })) as SourceOptions<TSource> | null
+      return (target && resolvePluginOptions({ build, ctx, node: target, plugin: pluginName })) as SourceOptions<TSource> | undefined
     },
   }
 }

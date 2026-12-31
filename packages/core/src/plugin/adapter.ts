@@ -38,7 +38,8 @@ export type SourceRange = { start: number; end: number }
  */
 export type AdapterParseResult<TDocument = unknown> = {
   node: InputNode
-  document: TDocument | null
+  /** The source document, left out by an adapter that has none. */
+  document?: TDocument | undefined
   sources?: Array<string> | undefined
 }
 
@@ -119,7 +120,7 @@ export type Adapter<TOptions extends AdapterType = AdapterType> = {
    * Waits for work `parse` left running alongside generation, such as spec validation in a worker thread.
    * Kubb awaits it after it wrote the files, inside the build's diagnostics scope. A rejection fails the build.
    */
-  settle?: () => Promise<void>
+  settle?: (() => Promise<void>) | undefined
   /**
    * Zero-based UTF-16 offsets of a diagnostic in `source` for a code frame, `end` exclusive; `undefined` when it cannot be found.
    */

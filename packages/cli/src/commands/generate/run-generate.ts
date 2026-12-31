@@ -26,7 +26,7 @@ import {
   writer,
 } from '@internals/shared/cli'
 import { formatMs, formatters, getElapsedMs, isKeyOf, linters, pluralize, settled } from '@internals/utils'
-import { createKubb, createRun, type Diagnostic, type CLIOptions, type Config, Diagnostics, getInputKind } from '@kubb/core'
+import { createKubb, createRun, type Diagnostic, type Config, Diagnostics, getInputKind } from '@kubb/core'
 import { version } from '../../../package.json'
 import { getBanner } from '../../ui/mascot.ts'
 import { isOutdated } from '../../registry/registry.ts'
@@ -51,7 +51,7 @@ export type GenerateOptions = {
    * Sends the telemetry event for this run. Watch mode sets it on the first build only, so a session sends one.
    * @default true
    */
-  track?: boolean
+  track?: boolean | undefined
 }
 
 // Shows what happened outside a build, such as a config that did not load. A config that threw is still open and holds
@@ -267,7 +267,7 @@ async function loadGenerationConfigs({
   const configSpinner = createSpinner()
   try {
     if (!quiet) configSpinner.start('Loading config')
-    const loaded = await loadConfigs({ configPath, input, watch: watchMode, logLevel: logLevelKey as CLIOptions['logLevel'] })
+    const loaded = await loadConfigs({ configPath, input, watch: watchMode, logLevel: isKeyOf(logLevelMap, logLevelKey) ? logLevelKey : 'info' })
     if (!quiet) configSpinner.stop(`Loaded ${styleText('dim', path.relative(process.cwd(), loaded.configPath))}`)
     return loaded.configs
   } catch (error) {

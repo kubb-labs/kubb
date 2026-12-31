@@ -9,9 +9,9 @@ import { assertInputExists, loadSource, parseYaml, readSource, toParseError, url
 
 type Refusal = InstanceType<typeof Diagnostics.Error>['diagnostic']
 
-type LoadOptions = AdapterParseOptions & { sources?: Array<string> }
+type LoadOptions = AdapterParseOptions & { sources?: Array<string> | undefined }
 
-type BundlerOptions = LoadOptions & { path: string; root?: string | undefined; document?: object }
+type BundlerOptions = LoadOptions & { path: string; root?: string | undefined; document?: object | undefined }
 
 type FailedRef = { message: string; path: ReadonlyArray<string | number>; value: unknown; target: string | undefined }
 
@@ -80,12 +80,12 @@ class Bundler {
   readonly #sources: Array<string>
   readonly #root: string | undefined
   readonly #signal: LoadOptions['signal']
-  readonly #cache = memo.create<string, Promise<object | string>>()
+  readonly #cache = memo.create<string, Promise<unknown>>()
   // Why a file or URL was refused, by its key.
   readonly #refusals = new Map<string, Refusal>()
   // The input itself and its base for relative `$ref`s, since a `$ref` can point back at it.
   #baseUri: string
-  #document: object | string | undefined
+  #document: unknown
 
   constructor({ path, root, document, sources = [], signal }: BundlerOptions) {
     this.#path = path
@@ -107,6 +107,7 @@ class Bundler {
     this.#baseUri = getBaseUri(this.#path, root)
     this.#document = root
 
+    // A file can hold a scalar or nothing. api-ref-bundler reports a document that is not an object as a failed `$ref`.
     return bundle(this.#baseUri, (sourcePath) => this.#load(sourcePath), {
       hooks: {
         // api-ref-bundler drops the rejection's message, so a failed `$ref` is matched by the key of its target.
@@ -115,7 +116,7 @@ class Bundler {
     })
   }
 
-  async #load(sourcePath: string): Promise<object | string> {
+  async #load(sourcePath: string): Promise<unknown> {
     const key = toKey(sourcePath)
     if (this.#document !== undefined && key === toKey(this.#baseUri)) return this.#document
 
@@ -197,7 +198,7 @@ async function loadInline({ data, root }: Extract<AdapterSource, { type: 'data' 
           origin: 'the inline `input` string',
           help: 'Fix the syntax at the reported line. Kubb reads `input` as an inline spec, not a file path, because it starts with `{`, `[`, or a YAML key such as `openapi: `, or spans several lines.',
         })
-      : structuredClone(data as object)
+      : structuredClone(data)
   // The bundler returns the document as is when it has no external ref.
   if (root && document && typeof document === 'object') return createBundler({ ...options, path: join(root, inlineInputName), document }).bundle()
   prepareRefs(document)
@@ -222,7 +223,8 @@ export async function loadCustom(source: AdapterSource, { read, sources = [], si
     await assertInputExists(source.path)
     sources.push(source.path)
   }
-  const text = source.type === 'path' ? await readSource(source.path, { signal }) : (source.data as string)
+  const inline = source.type === 'data' && typeof source.data === 'string' ? source.data : ''
+  const text = source.type === 'path' ? await readSource(source.path, { signal }) : inline
   try {
     return await read(text)
   } catch (error) {

@@ -1,6 +1,6 @@
 import { createRenamer, escapePointerToken, isObject, isRecord, memo } from '@internals/utils'
 import { pascalCase } from '@kubb/core'
-import { isReference, type Refs, type SchemaObject } from '@kubb/schema-json'
+import { isReference, isSchema, type Refs, type SchemaObject } from '@kubb/schema-json'
 import type { ContentType, Document } from '../document/document.ts'
 
 /**
@@ -62,26 +62,28 @@ export type GetSchemasResult = {
  * Extracts the inline schema from a media-type `content` map, with the media type it sits under.
  *
  * Prefers `preferredContentType` when given, otherwise uses the first key in the map.
- * Returns `null` when `content` is absent, the schema is missing, or the schema is a `$ref`.
+ * Returns `undefined` when `content` is absent, the schema is missing, or the schema is a `$ref`.
  *
  * @example
  * ```ts
  * extractSchemaFromContent(operation.content, 'application/json')
- * // { schema: SchemaObject, contentType: 'application/json' } | null
+ * // { schema: SchemaObject, contentType: 'application/json' } | undefined
  * ```
  */
 function extractSchemaFromContent(
   content: Record<string, unknown> | undefined,
   preferredContentType?: ContentType,
-): { schema: SchemaObject; contentType: string } | null {
-  if (!content) return null
+): { schema: SchemaObject; contentType: string } | undefined {
+  if (!content) return undefined
 
   const firstContentType = Object.keys(content)[0] ?? 'application/json'
   const targetContentType = preferredContentType ?? firstContentType
-  const contentSchema = content[targetContentType] as { schema?: SchemaObject } | undefined
-  const schema = contentSchema?.schema
+  const contentSchema = content[targetContentType]
+  const schema = isRecord(contentSchema) ? contentSchema.schema : undefined
+  // `true` allows any value, so the component keeps its name with an empty schema.
+  if (schema === true) return { schema: {}, contentType: targetContentType }
 
-  if (!schema || isReference(schema)) return null
+  if (!isSchema(schema) || isReference(schema)) return undefined
   return { schema, contentType: targetContentType }
 }
 
@@ -149,11 +151,11 @@ function collectNestedDefinitions({ schema, pointer, name }: Location & { name: 
   const definitions = (['$defs', 'definitions'] as const)
     .filter((keyword) => isRecord(schema[keyword]))
     .flatMap((keyword) => getEntries(schema[keyword], `${pointer}/${keyword}`))
-    .filter((entry) => isRecord(entry.schema))
     .flatMap((entry) => {
+      if (!isSchema(entry.schema)) return []
       const originalName = `${name}_${entry.key}`
       const nested = collectNestedDefinitions({ schema: entry.schema, pointer: entry.pointer, name: originalName })
-      return [{ schema: entry.schema as SchemaObject, ref: entry.pointer, originalName }, ...nested]
+      return [{ schema: entry.schema, ref: entry.pointer, originalName }, ...nested]
     })
 
   return [...definitions, ...getChildSchemas(schema, pointer).flatMap((child) => collectNestedDefinitions({ ...child, name }))]
@@ -241,7 +243,7 @@ function listContentSchemas({
   refs: Refs
 }): Array<SchemaWithMetadata> {
   return Object.entries(document.components?.[source] ?? {}).flatMap(([name, item]) => {
-    const extracted = extractSchemaFromContent((item as { content?: Record<string, unknown> }).content, contentType)
+    const extracted = extractSchemaFromContent(isRecord(item) && isRecord(item.content) ? item.content : undefined, contentType)
     if (!extracted) return []
     const ref = `#/components/${source}/${escapePointerToken(name)}`
     const pointer = `${ref}/content/${escapePointerToken(extracted.contentType)}/schema`

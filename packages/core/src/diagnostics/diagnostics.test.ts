@@ -267,6 +267,13 @@ describe('Diagnostics.format', () => {
       "    117 │     $ref: '#/components/schemas/Owner'",
     ])
   })
+
+  it('keeps the file position for an agent when the pointer is the root pointer', () => {
+    const [, coded] = cases[0]!
+    const root = { ...coded, location: { kind: 'document', pointer: '' } } as Diagnostic
+
+    expect(render(root, { audience: 'agent', position: { file: 'petStore.yaml', line: 1, column: 1 } }).split('\n')[1]).toBe('  at: petStore.yaml:1:1')
+  })
 })
 
 describe('Diagnostics.dedupe', () => {

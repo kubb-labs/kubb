@@ -1,5 +1,5 @@
 import { nodeKinds } from './node-kinds.ts'
-import type { BaseNode } from './base.ts'
+import type { BaseNode, Loose } from './base.ts'
 import { type ContentNode, createContent } from './content.ts'
 import type { InputServer } from './input.ts'
 import type { ParameterNode } from './parameter.ts'
@@ -89,11 +89,11 @@ export type ResponseLink = {
 }
 
 export type ResponseInput = Pick<ResponseNode, 'statusCode'> &
-  Partial<Omit<ResponseNode, 'kind' | 'statusCode' | 'content'>> & {
+  Loose<Omit<ResponseNode, 'kind' | 'statusCode' | 'content'>> & {
     content?: Array<ContentNode> | undefined
     schema?: SchemaNode | undefined
-    mediaType?: string | null | undefined
-    keysToOmit?: Array<string> | null | undefined
+    mediaType?: string | undefined
+    keysToOmit?: Array<string> | undefined
   }
 
 /**
@@ -110,7 +110,8 @@ export type ResponseInput = Pick<ResponseNode, 'statusCode'> &
  */
 export function createResponse(props: ResponseInput): ResponseNode {
   const { schema, mediaType, keysToOmit, content, ...rest } = props
-  const entries = content ?? (schema ? [createContent({ contentType: mediaType ?? 'application/json', schema, keysToOmit: keysToOmit ?? null })] : undefined)
+  const entries =
+    content ?? (schema ? [createContent({ contentType: mediaType ?? 'application/json', schema, ...(keysToOmit?.length ? { keysToOmit } : {}) })] : undefined)
 
   return { ...rest, content: entries, kind: nodeKinds.response }
 }

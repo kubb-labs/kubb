@@ -1,7 +1,7 @@
 import { defined } from '@internals/utils'
 import { ast, mergeAdjacentObjectsLazy } from '@kubb/kit'
-import { getExternalDocs, isReference, pickExtensions } from '../schema/schema-checks.ts'
-import type { ReferenceObject, SchemaObject } from '../schema/schema-object.ts'
+import { getDefault, getExternalDocs, isReference, pickExtensions } from '../schema/schema-checks.ts'
+import type { SchemaObject } from '../schema/schema-object.ts'
 import { extractDiscriminatedAllOfMembers, removeInheritedDiscriminator } from '../discriminator/all-of-members.ts'
 import { createDiscriminantNode, findEnumMemberOf } from '../discriminator/discriminant.ts'
 import { createNode } from '../schema/create-node.ts'
@@ -9,6 +9,7 @@ import type { ConvertContext } from '../schema/convert-context.ts'
 import { extractExamples, hasSeveralPatterns } from '../schema/schema-shape.ts'
 import { annotationKeys, conditionalKeys, parseNarrowed, resolveAlias } from './narrowing.ts'
 import { collectSiblingProperties, resolveUnionBranches, resolveUnionSchema } from './sibling-properties.ts'
+import { isSchema, readMembers } from '../schema/subschemas.ts'
 
 /**
  * Moves `allOf` members that hold only annotations or `if`/`then`/`else` onto the parent, so they do
@@ -19,7 +20,7 @@ export function isAnnotationMember(member: unknown): boolean {
 }
 
 function mergeAnnotations(schema: SchemaObject): SchemaObject {
-  const members = schema.allOf as Array<SchemaObject | ReferenceObject>
+  const members = readMembers(schema, 'allOf')
   const annotations = members.filter(isAnnotationMember)
   const rest = members.filter((member) => !isAnnotationMember(member))
 
@@ -50,7 +51,7 @@ const singleMemberAnnotations = ['title', 'description', 'deprecated', 'readOnly
  */
 export function convertSingleAllOf({ schema: declared, name, nullable, parse, refs, isLegacy }: ConvertContext): ast.SchemaNode | undefined {
   const schema = mergeAnnotations(declared)
-  const [member, ...others] = schema.allOf ?? []
+  const [member, ...others] = readMembers(schema, 'allOf')
   if (!member || others.length) return undefined
 
   const hasConditionalMember = declared.allOf?.some(
@@ -64,17 +65,14 @@ export function convertSingleAllOf({ schema: declared, name, nullable, parse, re
   if (!isSingleMemberAllOf(schema)) return undefined
 
   const narrowBase = !isLegacy
-  if (
-    narrowBase &&
-    extractDiscriminatedAllOfMembers({ allOfMembers: [member as SchemaObject | ReferenceObject], name, refs, narrowBase }).discriminantValues.length
-  ) {
+  if (narrowBase && extractDiscriminatedAllOfMembers({ allOfMembers: [member], name, refs, narrowBase }).discriminantValues.length) {
     return undefined
   }
 
-  const memberNode = parse({ schema: member as SchemaObject, name })
+  const memberNode = parse({ schema: member, name })
   const { kind: _kind, ...memberNodeProps } = memberNode
   const mergedNullable = nullable || memberNode.nullable || undefined
-  const mergedDefault = schema.default === null && mergedNullable ? undefined : (schema.default ?? memberNode.default)
+  const mergedDefault = schema.default === undefined ? memberNode.default : getDefault({ schema, nullable: mergedNullable })
 
   // The outer annotation wins, and the member's fills the gaps.
   const annotations = Object.fromEntries(
@@ -129,9 +127,9 @@ function createRequiredKeyMembers({ schema, name, parse, refs }: Pick<ConvertCon
   const missingRequired = (Array.isArray(schema.required) ? schema.required : []).filter((key) => !outerKeys.has(key))
   if (!missingRequired.length) return []
 
-  const resolvedMembers = (schema.allOf as Array<SchemaObject | ReferenceObject>).flatMap((item) => {
+  const resolvedMembers = readMembers(schema, 'allOf').flatMap((item) => {
     const { target } = resolveAlias({ member: item, refs, report: true })
-    return target && !isReference(target) ? (target as SchemaObject) : []
+    return isSchema(target) && !isReference(target) ? target : []
   })
 
   return missingRequired.flatMap((key) => {
@@ -168,13 +166,13 @@ export function convertAllOf(context: ConvertContext): ast.SchemaNode {
 
   const narrowBase = !context.isLegacy
   const { members: discriminatedAllOf, discriminantValues } = extractDiscriminatedAllOfMembers({
-    allOfMembers: removeInheritedDiscriminator({ members: schema.allOf as Array<SchemaObject | ReferenceObject>, refs }),
+    allOfMembers: removeInheritedDiscriminator({ members: readMembers(schema, 'allOf'), refs }),
     name,
     refs,
     narrowBase,
   })
 
-  const siblingProperties = collectSiblingProperties(schema.allOf as Array<SchemaObject | ReferenceObject>, refs, schema.properties)
+  const siblingProperties = collectSiblingProperties(readMembers(schema, 'allOf'), refs, schema.properties)
   const allOfMembers = discriminatedAllOf.map((s) => parse({ schema: isReference(s) ? s : resolveUnionSchema(s, siblingProperties), name }))
   const syntheticMembers = [...createRequiredKeyMembers({ schema, name, parse, refs }), ...createOwnKeywordsMember({ schema, name, parse, siblingProperties })]
   const discriminants = createAllOfDiscriminants({ discriminantValues, members: [...allOfMembers, ...syntheticMembers], discriminatorMode })

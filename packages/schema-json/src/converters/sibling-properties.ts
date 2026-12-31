@@ -1,6 +1,7 @@
 import { isReference } from '../schema/schema-checks.ts'
 import type { Refs } from '../schema/refs.ts'
 import type { ReferenceObject, SchemaObject } from '../schema/schema-object.ts'
+import { isSchema, readMembers } from '../schema/subschemas.ts'
 
 /**
  * Collects property schemas from all `allOf` members and outer schema properties,
@@ -24,7 +25,7 @@ export function collectSiblingProperties(
       // The target can be another `$ref`, an alias, which `visited` keeps from looping.
       if (!visited.has($ref)) {
         visited.add($ref)
-        collectFrom(refs.resolve<SchemaObject>($ref, { report: false }) ?? undefined)
+        collectFrom(refs.resolve<SchemaObject>($ref, { report: false }))
       }
       // Keywords next to a `$ref` apply too, and win over the target's.
       collectFrom(siblings)
@@ -35,10 +36,8 @@ export function collectSiblingProperties(
       Object.assign(properties, item.properties)
     }
 
-    if (Array.isArray(item.allOf)) {
-      for (const member of item.allOf) {
-        collectFrom(member as SchemaObject | ReferenceObject)
-      }
+    for (const member of readMembers(item, 'allOf')) {
+      collectFrom(member)
     }
   }
 
@@ -56,11 +55,11 @@ export function collectSiblingProperties(
  */
 export function resolveUnionMembers(members: Array<unknown>, siblingProperties: Record<string, unknown>): Array<unknown> {
   return members.map((member) => {
-    if (!member || typeof member !== 'object' || isReference(member)) {
+    if (!isSchema(member) || isReference(member)) {
       return member
     }
 
-    const obj = member as SchemaObject
+    const obj = member
     if (!Array.isArray(obj.required) || obj.required.length === 0) {
       return member
     }
@@ -105,6 +104,7 @@ export function resolveUnionBranches(schema: SchemaObject, siblingProperties: Re
  * Enriches a schema object, and any `oneOf` or `anyOf` branches on it, with properties from sibling schemas.
  */
 export function resolveUnionSchema(schema: SchemaObject, siblingProperties: Record<string, unknown>): SchemaObject {
-  const [resolved] = resolveUnionMembers([schema], siblingProperties) as [SchemaObject]
-  return resolveUnionBranches(resolved, siblingProperties)
+  const [resolved] = resolveUnionMembers([schema], siblingProperties)
+
+  return resolveUnionBranches(isSchema(resolved) ? resolved : schema, siblingProperties)
 }

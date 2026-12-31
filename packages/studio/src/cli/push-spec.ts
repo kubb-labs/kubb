@@ -23,7 +23,7 @@ export type PushOptions = Pick<StudioOptions, 'configPath' | 'studioUrl' | 'logL
 type PushResult = {
   id: string
   status: string
-  queuePosition?: number | undefined
+  queuePosition?: number
   runnerUrl: string
 }
 
@@ -87,7 +87,7 @@ export async function push(options: PushOptions): Promise<void> {
     const result: PushResult = {
       id: run.id,
       status: run.status,
-      queuePosition: run.queuePosition,
+      ...(run.queuePosition !== undefined && { queuePosition: run.queuePosition }),
       runnerUrl: new URL(`/runners/${run.runner?.slug ?? runner}`, `${options.studioUrl}/`).toString(),
     }
 

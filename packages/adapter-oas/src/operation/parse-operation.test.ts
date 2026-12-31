@@ -135,6 +135,24 @@ describe('parseOperation keysToOmit', () => {
 
     expect(operation?.requestBody?.content?.[0]?.keysToOmit).toStrictEqual(['owner'])
   })
+
+  it('leaves the key out when no property has the flag', () => {
+    const document = documentWith({ '/pets': { post: { requestBody: json({ type: 'object', properties: { name: { type: 'string' } } }), responses } } })
+    const [operation] = parseOperations(document)
+
+    expect(operation?.requestBody?.content?.[0]).not.toHaveProperty('keysToOmit')
+  })
+})
+
+describe('parseOperation false schema', () => {
+  it('reads a body whose schema is false as never, not as a body without a schema', () => {
+    const content = { 'application/json': { schema: false } }
+    const document = documentWith({ '/pets': { post: { requestBody: { content }, responses: { '200': { description: 'OK', content } } } } })
+    const [operation] = parseOperations(document)
+
+    expect(operation?.requestBody?.content?.[0]?.schema).toMatchObject({ type: 'never' })
+    expect(operation?.responses[0]?.content?.[0]?.schema).toMatchObject({ type: 'never' })
+  })
 })
 
 describe('parseOperation streams', () => {

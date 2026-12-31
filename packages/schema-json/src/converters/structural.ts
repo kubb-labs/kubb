@@ -7,13 +7,15 @@ import type { SchemaObject } from '../schema/schema-object.ts'
 import { createNode } from '../schema/create-node.ts'
 import type { ConvertContext } from '../schema/convert-context.ts'
 import { acceptAnyValue } from './not.ts'
+import { isSchema, toSubschema } from '../schema/subschemas.ts'
 
 function getContains(schema: SchemaObject, parse: ConvertContext['parse']): Pick<ast.ArraySchemaNode, 'contains'> {
-  const { contains, minContains, maxContains } = schema
-  if (!contains || typeof contains !== 'object') return {}
+  const { minContains, maxContains } = schema
+  const contains: unknown = schema.contains
+  if (!isSchema(contains)) return {}
   return {
     contains: {
-      schema: acceptAnyValue(parse({ schema: contains as SchemaObject })),
+      schema: acceptAnyValue(parse({ schema: contains })),
       ...(typeof minContains === 'number' && { min: minContains }),
       ...(typeof maxContains === 'number' && { max: maxContains }),
     },
@@ -26,10 +28,10 @@ function getContains(schema: SchemaObject, parse: ConvertContext['parse']): Pick
  */
 function resolveMapSchema(mapSchema: unknown, { options, parse }: Pick<ConvertContext, 'options' | 'parse'>): ast.SchemaNode {
   if (mapSchema === false) return ast.factory.createSchema({ type: 'never' })
-  if (mapSchema === true || (typeof mapSchema === 'object' && Object.keys(mapSchema as object).length === 0)) {
+  if (!isSchema(mapSchema) || Object.keys(mapSchema).length === 0) {
     return ast.factory.createSchema({ type: options.unknownType })
   }
-  return parse({ schema: mapSchema as SchemaObject })
+  return parse({ schema: mapSchema })
 }
 
 const typedKeywords = ['type', '$ref', 'allOf', 'anyOf', 'oneOf', 'not', 'const', 'enum'] as const
@@ -50,7 +52,7 @@ function resolvePropertyNames(propertyNames: unknown, context: Pick<ConvertConte
  * Names the inline enums on a property's schema, and on each item when the property is a tuple, from
  * the parent and property name. Wraps `macroEnumName` at the property construction site.
  */
-function nameEnums(node: ast.SchemaNode, options: { parentName: string | null | undefined; propName: string; enumSuffix: string }): ast.SchemaNode {
+function nameEnums(node: ast.SchemaNode, options: { parentName: string | undefined; propName: string; enumSuffix: string }): ast.SchemaNode {
   // `macroEnumName` renames only an enum node, and depth 'shallow' reaches no child schema, so only an enum or a tuple's items can change.
   if (node.type !== ast.schema.types.enum && node.type !== ast.schema.types.tuple) return node
 
@@ -74,8 +76,8 @@ export function convertObject({ schema, name, nullable, defaultValue, options, p
   const properties: Array<ast.PropertyNode> = schema.properties
     ? Object.entries(schema.properties).map(([propName, propSchema]) => {
         const required = requiredNames ? requiredNames.has(propName) : !!schema.required
-        const resolvedPropSchema = propSchema as SchemaObject
-        const propNullable = isNullable(resolvedPropSchema)
+        const resolvedPropSchema = toSubschema(propSchema)
+        const propNullable = isSchema(resolvedPropSchema) && isNullable(resolvedPropSchema)
 
         const resolvedChildName = childName(name, propName)
         const propNode = parse({ schema: resolvedPropSchema, name: resolvedChildName })
@@ -164,8 +166,9 @@ export function convertTuple({ schema, name, nullable, defaultValue, options, pa
  * Converts a `type: 'array'` schema into an `ArraySchemaNode`.
  */
 export function convertArray({ schema, name, nullable, defaultValue, options, parse }: ConvertContext): ast.SchemaNode {
-  const rawItems = schema.items as SchemaObject | undefined
-  const itemName = rawItems?.enum?.length && name ? enumPropName(null, name, options.enumSuffix) : name
+  const rawItems = schema.items === undefined ? undefined : toSubschema(schema.items)
+  const hasEnum = isSchema(rawItems) && 'enum' in rawItems && Array.isArray(rawItems.enum) && rawItems.enum.length > 0
+  const itemName = hasEnum && name ? enumPropName(undefined, name, options.enumSuffix) : name
   const items = rawItems ? [parse({ schema: rawItems, name: itemName })] : []
 
   return createNode(

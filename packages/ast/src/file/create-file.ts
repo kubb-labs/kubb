@@ -55,9 +55,13 @@ const fileIds = memo.create<string, string>({ max: 100_000 })
  * })
  * ```
  */
+function isExtname(value: string): value is `.${string}` {
+  return value.startsWith('.')
+}
+
 export function createFile<TMeta extends object = object>(input: UserFileNode<TMeta>): FileNode<TMeta> {
-  const extname = path.extname(input.baseName) as `.${string}`
-  if (!extname) {
+  const extname = path.extname(input.baseName)
+  if (!isExtname(extname)) {
     throw new Error(`No extname found for ${input.baseName}`)
   }
 
@@ -85,7 +89,7 @@ export function createFile<TMeta extends object = object>(input: UserFileNode<TM
       const { names } = imp
       const kept = names.filter((item) => !localNames.has(item.alias ?? item.name))
       if (!kept.length) return []
-      return [kept.length === names.length ? imp : createImport({ path: imp.path, ...(imp.root != null ? { root: imp.root } : {}), names: kept })]
+      return [kept.length === names.length ? imp : createImport({ path: imp.path, ...(imp.root !== undefined ? { root: imp.root } : {}), names: kept })]
     })
   })()
 

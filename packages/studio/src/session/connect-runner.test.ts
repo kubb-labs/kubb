@@ -170,7 +170,7 @@ async function connectStudio({ connectInfo = info, ...overrides }: Partial<Conne
 }
 
 async function run({ runner, runId, requestedBy }: { runner: RunnerApi; runId: string; requestedBy?: string }) {
-  return runner.startGeneration({ run: { id: runId }, config: {}, requestedBy }).result()
+  return runner.startGeneration({ run: { id: runId }, config: {}, ...(requestedBy !== undefined && { requestedBy }) }).result()
 }
 
 describe('connectRunner', () => {
@@ -712,7 +712,7 @@ describe('a config array', () => {
   it('generates from the entry Studio names, by position or by name, and the first one otherwise', async () => {
     const { runner } = await connectStudio({ loadConfigs: async () => configs(), permissions: { allowRead: true } })
     const content = async (runId: string, config?: ConfigRef) => {
-      await runner.startGeneration({ run: { id: runId }, config: { config } }).result()
+      await runner.startGeneration({ run: { id: runId }, config: { ...(config !== undefined && { config }) } }).result()
       return (await runner.readFiles({ run: { id: runId }, paths: ['src/gen/pet.ts'], limit: 10 })).files['src/gen/pet.ts']
     }
 
@@ -773,6 +773,15 @@ describe('a null input from the peer', () => {
     await expect(runner.readInput(null as never)).rejects.toThrow(RunnerMessage.RUN_REQUIRED)
     await expect(runner.readFiles(null as never)).rejects.toThrow(RunnerMessage.FILE_REQUEST_INVALID)
     await expect(runner.saveConfig(null as never)).resolves.toStrictEqual({ outcomes: [], changed: false })
+  })
+})
+
+describe('connect', () => {
+  it('refuses a connect() that names no runner or Studio version', async () => {
+    const { runner } = await connectStudio()
+
+    await expect(runner.connect({ ...info, runner: null } as never)).rejects.toThrow('must name the runner and the Studio version')
+    await expect(runner.connect({ ...info, organization: null, challenge: null, managed: null } as never)).resolves.toMatchObject({ root })
   })
 })
 
@@ -864,7 +873,7 @@ describe('kept generations', () => {
 
     const result = await run({ runner, runId: 'run-1', requestedBy: 'Stijn' })
 
-    expect(result.hashes).toStrictEqual({ 'src/gen/pet.ts': expect.stringMatching(/^[0-9a-f]{16}$/) })
+    expect(result.hashes).toStrictEqual({ 'src/gen/pet.ts': expect.stringMatching(/^[0-9a-f]{32}$/) })
     expect(result.versions).toStrictEqual({ kubb: '5.0.0-test', packages: expect.any(Object) })
     expect(result.changes).toBeUndefined()
     expect(await readdir(projectRoot)).toStrictEqual([])
@@ -920,7 +929,7 @@ describe('a dry run', () => {
 
     const result = await runner.startGeneration({ run: { id: 'run-1' }, config: {}, dryRun: true }).result()
 
-    expect(result.hashes).toStrictEqual({ 'src/gen/pet.ts': expect.stringMatching(/^[0-9a-f]{16}$/) })
+    expect(result.hashes).toStrictEqual({ 'src/gen/pet.ts': expect.stringMatching(/^[0-9a-f]{32}$/) })
     expect(x).not.toHaveBeenCalled()
     await expect(runner.readInput({ run: { id: 'run-1' } })).rejects.toThrow(RunnerMessage.GENERATION_GONE)
   })

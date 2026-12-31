@@ -31,7 +31,7 @@ const refNames = memo.create<string, string>({ max: 100_000 })
  * the referenced schema was renamed, e.g. to break a collision), then the last segment of `ref`,
  * then `name`, then the name of the target.
  *
- * Returns `null` for non-ref nodes or when no name resolves.
+ * Returns `undefined` for non-ref nodes or when no name resolves.
  *
  * @example
  * `resolveRefName({ kind: 'Schema', type: 'ref', ref: '#/components/schemas/Pet' }) // 'Pet'`
@@ -39,12 +39,12 @@ const refNames = memo.create<string, string>({ max: 100_000 })
  * @example Collision-renamed target
  * `resolveRefName({ kind: 'Schema', type: 'ref', ref: '#/components/schemas/Order', targetName: 'OrderSchema' }) // 'OrderSchema'`
  */
-export function resolveRefName(node: SchemaNode | null | undefined): string | null {
-  if (!node || node.type !== 'ref') return null
+export function resolveRefName(node: SchemaNode | undefined): string | undefined {
+  if (!node || node.type !== 'ref') return undefined
   if (node.targetName) return node.targetName
   if (node.ref) return refName(node.ref)
 
-  return node.name ?? node[refTarget]?.name ?? null
+  return node.name ?? node[refTarget]?.name
 }
 
 /**
@@ -56,7 +56,7 @@ export function resolveRefName(node: SchemaNode | null | undefined): string | nu
  * const target = getTarget(node) ?? node
  * ```
  */
-export function getTarget(node: SchemaNode | null | undefined): SchemaNode | undefined {
+export function getTarget(node: SchemaNode | undefined): SchemaNode | undefined {
   return node?.type === 'ref' ? node[refTarget] : undefined
 }
 
@@ -115,7 +115,7 @@ function mergeRefWithSchema(node: RefSchemaNode): SchemaNode {
  * Modifiers inherited from the resolved schema are included in the check because a ref emits the
  * referenced schema variable with those modifiers already applied.
  */
-export function isBareRef(node: SchemaNode | null | undefined, keysToOmit?: Array<string> | null): boolean {
+export function isBareRef(node: SchemaNode | undefined, keysToOmit?: Array<string>): boolean {
   if (!node || node.type !== 'ref') return false
 
   const meta = mergeRefWithSchema(node)
@@ -131,10 +131,10 @@ export function mergeSchema(node: SchemaNode): SchemaNode {
 
 /**
  * The name a ref points at. A `$ref` string gives its last segment: `'#/components/schemas/Pet'` gives `'Pet'`.
- * A ref node gives its `targetName` first, so pass the node, not `node.ref`, to respect a renamed target. Other nodes give `null`.
+ * A ref node gives its `targetName` first, so pass the node, not `node.ref`, to respect a renamed target. Other nodes give `undefined`.
  */
 export function getName(ref: string): string
-export function getName(node: SchemaNode | null | undefined): string | null
-export function getName(input: string | SchemaNode | null | undefined): string | null {
+export function getName(node: SchemaNode | undefined): string | undefined
+export function getName(input: string | SchemaNode | undefined): string | undefined {
   return typeof input === 'string' ? refName(input) : resolveRefName(input)
 }

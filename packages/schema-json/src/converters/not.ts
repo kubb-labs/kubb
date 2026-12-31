@@ -1,8 +1,8 @@
 import { ast } from '@kubb/kit'
-import type { SchemaObject } from '../schema/schema-object.ts'
 import { createNode } from '../schema/create-node.ts'
 import type { ConvertContext } from '../schema/convert-context.ts'
 import { resolveUnionMembers } from './sibling-properties.ts'
+import { toSubschema } from '../schema/subschemas.ts'
 
 /**
  * `not`, `contains` and the `if`/`then`/`else` branches check a value and are not its type, so a subschema without a
@@ -22,17 +22,9 @@ export function acceptAnyValue(node: ast.SchemaNode): ast.SchemaNode {
 /** Converts `{ ...rest, not: X }` into `intersection[rest, not[X]]`; a bare `required` inside `not` borrows the outer `properties`. */
 export function convertNot({ schema, name, nullable, defaultValue, parse }: ConvertContext): ast.SchemaNode {
   // The parser reads the conditionals of `schema` onto the intersection, so `rest` leaves them out.
-  const {
-    not,
-    if: _if,
-    then: _then,
-    else: _else,
-    dependentRequired: _required,
-    dependentSchemas: _schemas,
-    ...rest
-  } = schema as SchemaObject & { not: SchemaObject }
-  const [subschema] = resolveUnionMembers([not], rest.properties ?? {}) as [SchemaObject]
-  const notNode = ast.factory.createSchema({ type: ast.schema.types.not, members: [acceptAnyValue(parse({ schema: subschema }))] })
+  const { not, if: _if, then: _then, else: _else, dependentRequired: _required, dependentSchemas: _schemas, ...rest } = schema
+  const [subschema] = resolveUnionMembers([not], rest.properties ?? {})
+  const notNode = ast.factory.createSchema({ type: ast.schema.types.not, members: [acceptAnyValue(parse({ schema: toSubschema(subschema) }))] })
   const parsedRest = parse({ schema: rest, name })
   // A schema with only `not` allows every value the negation leaves, and the properties of `rest` keep their own type.
   const restNode: ast.SchemaNode =

@@ -35,7 +35,7 @@ function makeConfig({ output, ...overrides }: Partial<Config> = {}): Config {
 
 function makeAdapter({ schemas = [], operations = [] }: { schemas?: Array<SchemaNode>; operations?: Array<OperationNode> } = {}): Adapter {
   return createMockedAdapter({
-    parse: async () => ({ node: ast.factory.createInput({ schemas, operations }), document: null }),
+    parse: async () => ({ node: ast.factory.createInput({ schemas, operations }) }),
   })
 }
 
@@ -218,7 +218,7 @@ describe('createKubb', () => {
         releaseParse?.()
         await delay(50)
         signal?.throwIfAborted()
-        return { node: ast.factory.createInput(), document: null }
+        return { node: ast.factory.createInput() }
       },
     })
 
@@ -615,7 +615,7 @@ describe('Kubb#generate', () => {
 
 describe('createKubb with an array', () => {
   it("yields a config's result before it builds the next config", async () => {
-    const parse = vi.fn(async () => ({ node: ast.factory.createInput(), document: null }))
+    const parse = vi.fn(async () => ({ node: ast.factory.createInput() }))
     const later = makeConfig({ adapter: createMockedAdapter({ parse }) })
 
     const results = createKubb([makeConfig(), later]).generate()
@@ -658,7 +658,7 @@ describe('createKubb with an array', () => {
   })
 
   it('generates only the config at `only`', async () => {
-    const parse = vi.fn(async () => ({ node: ast.factory.createInput(), document: null }))
+    const parse = vi.fn(async () => ({ node: ast.factory.createInput() }))
     const other = makeConfig({ name: 'other', adapter: createMockedAdapter({ parse }) })
 
     const results = await Array.fromAsync(createKubb([other, makeConfig({ name: 'picked' })]).generate({ only: 1 }))
@@ -844,7 +844,7 @@ describe('createKubb events', () => {
             message: 'missing',
             location: { kind: 'schema', pointer: '#/components/Pet' },
           })
-          return { node: ast.factory.createInput(), document: null }
+          return { node: ast.factory.createInput() }
         },
       }),
       // Places the pointer at the first occurrence of its last token in the source.

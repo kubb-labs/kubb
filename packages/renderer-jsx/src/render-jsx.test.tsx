@@ -67,10 +67,10 @@ describe('renderJsx', () => {
           >
             {'return fetch(id)'}
           </Function>
-          <Function.Arrow export={false} default={false} async={false} name="double" generics="T" params="n: T" returnType="T" singleLine JSDoc={null}>
+          <Function.Arrow export={false} default={false} async={false} name="double" generics="T" params="n: T" returnType="T" singleLine JSDoc={undefined}>
             {'n * 2'}
           </Function.Arrow>
-          <Const export name="BASE_URL" type="string" asConst JSDoc={null}>
+          <Const export name="BASE_URL" type="string" asConst JSDoc={undefined}>
             {'"https://api.example.com"'}
           </Const>
         </Code>
@@ -100,7 +100,7 @@ describe('renderJsx', () => {
         generics: 'T',
         returnType: 'T',
         singleLine: true,
-        JSDoc: null,
+        JSDoc: undefined,
         nodes: [{ kind: 'Text', value: 'n * 2' }],
       },
       {
@@ -109,7 +109,7 @@ describe('renderJsx', () => {
         type: 'string',
         export: true,
         asConst: true,
-        JSDoc: null,
+        JSDoc: undefined,
         nodes: [{ kind: 'Text', value: '"https://api.example.com"' }],
       },
     ])
@@ -342,6 +342,27 @@ describe('File.Export', () => {
       export: true,
       nodes: [{ kind: 'Const', nodes: [{ kind: 'Text', value: 'z.string()' }] }],
     })
+  })
+
+  it('renders a Schema whose printer returns an empty string', () => {
+    type P = ast.PrinterFactoryOptions<'zod', object, string>
+    const print = () => ''
+    const printer: ast.Printer<P> = { name: 'zod', options: {}, transform: print, print, with: () => printer, drainImports: () => [] }
+    const outputs: Array<string> = []
+
+    const files = renderJsx(
+      <File baseName="pet.ts" path="src/pet.ts">
+        <Schema node={ast.factory.createSchema({ type: 'string' })} printer={printer}>
+          {(code) => {
+            outputs.push(code)
+            return <Const name="emptySchema">{code}</Const>
+          }}
+        </Schema>
+      </File>,
+    )
+
+    expect(outputs).toEqual([''])
+    expect(files[0]!.sources).toMatchObject([{ name: 'emptySchema' }])
   })
 
   it('marks a bare default export with export and default', () => {

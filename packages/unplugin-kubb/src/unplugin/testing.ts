@@ -56,6 +56,5 @@ export const schemaAdapter = createMockedAdapter({
         ast.factory.createSchema({ type: 'object', name: 'Tag', properties: [] }),
       ],
     }),
-    document: null,
   }),
 })

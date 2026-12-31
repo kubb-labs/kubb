@@ -1,7 +1,7 @@
 import { hash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { defined, inParallel, isPathInside, matchesStored, nextTurn, readIfExists, relativeStoragePath, toError, write } from '@internals/utils'
-import { ast, type CodeNode, type FileNode } from '@kubb/ast'
+import { ast, type FileNode } from '@kubb/ast'
 import * as typescript from '../typescript/index.ts'
 import { Diagnostics } from '../diagnostics/diagnostics.ts'
 import type { Run } from '../run/create-run.ts'
@@ -30,7 +30,7 @@ export type WriteOptions = ParseOptions & {
    *
    * @default true
    */
-  write?: boolean
+  write?: boolean | undefined
   signal?: AbortSignal | undefined
   /**
    * Directories `output.clean` emptied right before this write. Files under them cannot exist yet, so they
@@ -41,7 +41,7 @@ export type WriteOptions = ParseOptions & {
    * The absolute `shared.path` with a digest of what every config of this run wrote under it, keyed by file path.
    */
   shared?: { path: string; written: Map<string, string> } | undefined
-  config?: Config
+  config?: Config | undefined
   /**
    * Receives the files step as events, and each printed file on `kubb:file:processed`. `config` names the root the
    * paths of the events are relative to.
@@ -51,7 +51,7 @@ export type WriteOptions = ParseOptions & {
 
 function joinSources(file: FileNode): string {
   return file.sources
-    .map((source) => ast.node.getText(source.nodes as Array<CodeNode>))
+    .map((source) => ast.node.getText(source.nodes ?? []))
     .filter(Boolean)
     .join('\n\n')
 }
@@ -60,7 +60,7 @@ function joinSources(file: FileNode): string {
  * Reads a `copy` file. A TypeScript template prints with its imports rewritten, any other file verbatim with `banner`/`footer`.
  */
 async function parseCopy(file: FileNode, { extension }: ParseOptions): Promise<string> {
-  const content = await readFile(file.copy as string, 'utf8').catch((err: unknown) => {
+  const content = await readFile(defined(file.copy, 'the path of a copied file'), 'utf8').catch((err: unknown) => {
     throw new Diagnostics.Error({
       code: Diagnostics.code.pluginFailed,
       severity: 'error',
@@ -94,8 +94,8 @@ function mergeFiles(parts: ReadonlyArray<FileNode>): FileNode {
     ...first,
     banner: last.banner,
     footer: last.footer,
-    copy: parts.findLast((part) => part.copy != null)?.copy,
-    inline: parts.findLast((part) => part.inline != null)?.inline,
+    copy: parts.findLast((part) => part.copy !== undefined)?.copy,
+    inline: parts.findLast((part) => part.inline !== undefined)?.inline,
     sources: parts.flatMap((part) => part.sources),
     imports: parts.flatMap((part) => part.imports),
     exports: parts.flatMap((part) => part.exports),
@@ -122,10 +122,11 @@ type StoredFile = { file: GeneratedFile; written: boolean }
  * Writes `source` to `file.path` unless the file already holds it. `written` is `false` when skipped.
  */
 async function writeChanged({ file, source, signal, cleaned }: StoreOptions): Promise<StoredFile> {
-  const stored = cleaned?.some((dir) => isPathInside(file.path, dir)) ? null : await readIfExists(file.path)
-  if (stored !== null && matchesStored({ stored, source })) return { file, written: false }
+  // A file under a directory that was just emptied cannot exist, so it is not read back.
+  const text = cleaned?.some((dir) => isPathInside(file.path, dir)) ? undefined : await readIfExists(file.path)
+  if (text !== undefined && matchesStored({ stored: text, source })) return { file, written: false }
   signal?.throwIfAborted()
-  await write(file.path, source, { stored })
+  await write(file.path, source, { stored: { text } })
   return { file, written: true }
 }
 
@@ -176,9 +177,9 @@ export class FileManager {
   // normalized on the next read, so a plugin writing every schema into one file (`output.mode: 'file'`)
   // normalizes that file once, not once per schema over everything merged so far.
   readonly #entries = new Map<string, FileNode | Array<FileNode>>()
-  // Cached sorted view, rebuilt lazily on the next `files` read. Nulled (not mutated) on every
+  // Cached sorted view, rebuilt lazily on the next `files` read. Dropped (not mutated) on every
   // write so callers holding a prior reference keep their snapshot, `dispose()` included.
-  #sorted: Array<FileNode> | null = null
+  #sorted: Array<FileNode> | undefined
 
   /**
    * Adds files to the build. A file merges into what its `path` already holds.
@@ -189,7 +190,7 @@ export class FileManager {
       if (Array.isArray(entry)) entry.push(file)
       else this.#entries.set(file.path, entry ? [entry, file] : [file])
     }
-    if (files.length > 0) this.#sorted = null
+    if (files.length > 0) this.#sorted = undefined
   }
 
   /**
@@ -197,7 +198,7 @@ export class FileManager {
    */
   replace(...files: ReadonlyArray<FileNode>): void {
     for (const file of files) this.#entries.set(file.path, [file])
-    if (files.length > 0) this.#sorted = null
+    if (files.length > 0) this.#sorted = undefined
   }
 
   get(path: string): FileNode | undefined {
@@ -213,7 +214,7 @@ export class FileManager {
    */
   delete(...paths: Array<string>): void {
     for (const path of paths) this.#entries.delete(path)
-    if (paths.length > 0) this.#sorted = null
+    if (paths.length > 0) this.#sorted = undefined
   }
 
   /**
@@ -221,7 +222,7 @@ export class FileManager {
    */
   dispose(): void {
     this.#entries.clear()
-    this.#sorted = null
+    this.#sorted = undefined
   }
 
   /**

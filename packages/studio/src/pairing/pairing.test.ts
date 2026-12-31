@@ -68,6 +68,21 @@ describe('pollForPairingToken', () => {
     await expect(promise).resolves.toEqual(result)
   })
 
+  it('keeps only an organization with a slug, and leaves out one Studio sends as null', async () => {
+    const result = { token: 'runner-token', runner: { id: '1', slug: 'brave-otter', name: 'demo' } }
+    fetchMock
+      .mockResolvedValueOnce(createMockResponse({ ...result, organization: null }))
+      .mockResolvedValueOnce(createMockResponse({ ...result, organization: { slug: 'acme' } }))
+
+    const first = pollForPairingToken({ studioUrl: 'https://studio.test', session })
+    await vi.runAllTimersAsync()
+    await expect(first).resolves.toStrictEqual(result)
+
+    const second = pollForPairingToken({ studioUrl: 'https://studio.test', session })
+    await vi.runAllTimersAsync()
+    await expect(second).resolves.toStrictEqual({ ...result, organization: { slug: 'acme' } })
+  })
+
   it('throws the empty pairing response error on an approval with a runner without a slug', async () => {
     fetchMock.mockResolvedValueOnce(createMockResponse({ token: 'runner-token', runner: { id: '1', name: 'demo' } }))
 
@@ -249,10 +264,10 @@ describe('renewRunnerToken', () => {
     ).toBe(true)
   })
 
-  it('returns null for a runner kind that does not refresh, so the host keeps its token', async () => {
+  it('returns `undefined` for a runner kind that does not refresh, so the host keeps its token', async () => {
     fetchMock.mockResolvedValueOnce(createMockResponse({ error: 'unauthorized_client' }, 400))
 
-    await expect(renewRunnerToken(options)).resolves.toBeNull()
+    await expect(renewRunnerToken(options)).resolves.toBeUndefined()
     expect(fetchMock).toHaveBeenCalledOnce()
   })
 

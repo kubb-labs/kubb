@@ -33,7 +33,7 @@ export function readPointer(root: unknown, pointer: string): unknown {
         // Decode after the split, so an encoded `%2F` stays inside its token, then unescape `~1` and `~0` (RFC 6901).
         const key = unescapePointerToken(decodeURIComponent(token))
 
-        return Object.hasOwn(value, key) ? (value as Record<string, unknown>)[key] : undefined
+        return Object.hasOwn(value, key) ? Reflect.get(Object(value), key) : undefined
       }, root)
   } catch {
     return undefined

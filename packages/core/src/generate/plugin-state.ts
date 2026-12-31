@@ -16,7 +16,7 @@ export type PluginState = {
   /**
    * What a step of this plugin threw. A failed plugin skips its remaining steps.
    */
-  error: Error | null
+  error: Error | undefined
   /**
    * The node a template crashed on, so the diagnostic can name it.
    */

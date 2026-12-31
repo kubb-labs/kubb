@@ -6,10 +6,11 @@ import { createNode } from '../schema/create-node.ts'
 import type { ConvertContext, ParseFn } from '../schema/convert-context.ts'
 import { schemaRules } from './schema-rules.ts'
 import { flattenSchema } from '../schema/schema-shape.ts'
-import { isNullable, trackSchemaCopy } from '../schema/schema-checks.ts'
+import { getDefault, isNullable, trackSchemaCopy } from '../schema/schema-checks.ts'
 import type { Refs } from '../schema/refs.ts'
 import type { DiscriminatorMode, SchemaObject } from '../schema/schema-object.ts'
 import type { ParserOptions } from '../schema/parser-options.ts'
+import { readMembers } from '../schema/subschemas.ts'
 
 /**
  * What the converter needs to know about the spec it reads schemas from.
@@ -32,7 +33,7 @@ export type SchemaParserOptions = {
    * to the emitted name without a post-parse pass.
    */
   renames?: ReadonlyMap<string, string> | undefined
-  options?: Partial<ParserOptions> | undefined
+  options?: { [K in keyof ParserOptions]?: ParserOptions[K] | undefined } | undefined
   /**
    * How a `discriminator` is read. In `'preserve'` mode, a union member whose schema already
    * pins the discriminator to its mapped values stays whole.
@@ -45,6 +46,17 @@ export type SchemaParserOptions = {
 /**
  * `unevaluated*` also sees what composition siblings evaluate, so with such a sibling it is dropped to keep the schema open.
  */
+// Read key by key, so an option passed as `undefined` keeps its default.
+function mergeOptions(options: SchemaParserOptions['options'] = {}): ParserOptions {
+  return {
+    dateType: options.dateType ?? DEFAULT_PARSER_OPTIONS.dateType,
+    integerType: options.integerType ?? DEFAULT_PARSER_OPTIONS.integerType,
+    unknownType: options.unknownType ?? DEFAULT_PARSER_OPTIONS.unknownType,
+    emptySchemaType: options.emptySchemaType ?? DEFAULT_PARSER_OPTIONS.emptySchemaType,
+    enumSuffix: options.enumSuffix ?? DEFAULT_PARSER_OPTIONS.enumSuffix,
+  }
+}
+
 function hasUnevaluatedSiblings(schema: SchemaObject): boolean {
   if (schema.unevaluatedProperties === undefined && schema.unevaluatedItems === undefined) return false
   return [schema.allOf, schema.anyOf, schema.oneOf, schema.if, schema.dependentSchemas, schema.$ref].some((value) => value !== undefined)
@@ -69,7 +81,7 @@ export class SchemaParser {
     this.#isLegacy = ctx.isLegacy ?? false
     this.#refs = ctx.refs
     this.#renames = ctx.renames
-    this.#options = { ...DEFAULT_PARSER_OPTIONS, ...ctx.options }
+    this.#options = mergeOptions(ctx.options)
     this.#discriminatorMode = ctx.discriminatorMode ?? 'preserve'
   }
 
@@ -80,7 +92,7 @@ export class SchemaParser {
     const options = this.#options
     // A JSON Schema boolean: `true` accepts any value and `false` accepts none.
     if (typeof schema === 'boolean') {
-      return ast.factory.createSchema({ type: schema ? (options.emptySchemaType as ast.ScalarSchemaType) : 'never', name: name ?? undefined })
+      return ast.factory.createSchema({ type: schema ? (options.emptySchemaType as ast.ScalarSchemaType) : 'never', name })
     }
 
     const flattenedSchema = flattenSchema(schema)
@@ -88,7 +100,7 @@ export class SchemaParser {
       // `flattenSchema` keeps the first value of each keyword, so the conditionals of the schema and of every member are read on their own.
       const { if: _if, then: _then, else: _else, dependentRequired: _required, dependentSchemas: _schemas, ...shape } = flattenedSchema
       trackSchemaCopy({ copy: shape, source: schema })
-      return addConditionals({ node: this.parse({ schema: shape, name }), sources: [schema, ...(schema.allOf as Array<SchemaObject>)], parse: this.parse })
+      return addConditionals({ node: this.parse({ schema: shape, name }), sources: [schema, ...readMembers(schema, 'allOf')], parse: this.parse })
     }
     if (hasUnevaluatedSiblings(schema)) {
       const { unevaluatedProperties: _properties, unevaluatedItems: _items, ...open } = schema
@@ -99,10 +111,10 @@ export class SchemaParser {
     return this.#convert({ schema, name })
   }
 
-  #convert({ schema, name }: { schema: SchemaObject; name?: string | null | undefined }): ast.SchemaNode {
+  #convert({ schema, name }: { schema: SchemaObject; name?: string | undefined }): ast.SchemaNode {
     const options = this.#options
     const nullable = isNullable(schema) || undefined
-    const defaultValue = schema.default === null && nullable ? undefined : schema.default
+    const defaultValue = getDefault({ schema, nullable })
     const type = Array.isArray(schema.type) ? (schema.type.find((t) => t !== 'null') ?? schema.type[0]) : schema.type
 
     const context: ConvertContext = {
@@ -124,7 +136,7 @@ export class SchemaParser {
     const node = rule ? rule.convert(context) : createNode(context, { type: options.emptySchemaType as ast.ScalarSchemaType })
 
     // `allOf` members that hold only annotations and `if`/`then`/`else` are not parsed as members, so read their conditionals here.
-    const annotationMembers = Array.isArray(schema.allOf) ? (schema.allOf as Array<SchemaObject>).filter(isAnnotationMember) : []
+    const annotationMembers = readMembers(schema, 'allOf').filter(isAnnotationMember)
     return addConditionals({ node, sources: [schema, ...annotationMembers], parse: this.parse })
   }
 }

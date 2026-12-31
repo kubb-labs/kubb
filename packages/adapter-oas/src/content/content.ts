@@ -7,15 +7,27 @@ import type { Document, EncodingObject, ExampleObject, MediaTypeObject } from '.
 import { getItemShape } from './event-stream.ts'
 import { getItemSchema, isEventStream, isStream } from './media-type.ts'
 
-const PARAMETER_STYLES = new Set(['matrix', 'label', 'form', 'simple', 'spaceDelimited', 'pipeDelimited', 'deepObject', 'cookie'])
+const PARAMETER_STYLES: ReadonlySet<string> = new Set(['matrix', 'label', 'form', 'simple', 'spaceDelimited', 'pipeDelimited', 'deepObject', 'cookie'])
 
-export function pickStyleFields({ style, explode, allowReserved }: { style?: string; explode?: boolean; allowReserved?: boolean }): {
+function isParameterStyle(style: string): style is ast.ParameterStyle {
+  return PARAMETER_STYLES.has(style)
+}
+
+export function pickStyleFields({
+  style,
+  explode,
+  allowReserved,
+}: {
+  style?: string | undefined
+  explode?: boolean | undefined
+  allowReserved?: boolean | undefined
+}): {
   style?: ast.ParameterStyle
   explode?: boolean
   allowReserved?: boolean
 } {
   return {
-    ...(style !== undefined && PARAMETER_STYLES.has(style) ? { style: style as ast.ParameterStyle } : {}),
+    ...(style !== undefined && isParameterStyle(style) ? { style } : {}),
     ...(explode !== undefined ? { explode } : {}),
     ...(allowReserved !== undefined ? { allowReserved } : {}),
   }
@@ -75,10 +87,19 @@ export function getExamples({ example, examples }: { example?: unknown; examples
 export type ContentMap = Record<string, MediaTypeObject | ReferenceObject> | undefined
 
 /**
- * Returns the media type entry for `contentType`, resolving a `$ref` into `components.mediaTypes`. `null` when absent.
+ * Returns the media type entry for `contentType`, resolving a `$ref` into `components.mediaTypes`. `undefined` when absent.
  */
-export function getMediaType({ content, contentType, refs }: { content: ContentMap; contentType: string | undefined; refs: Refs }): MediaTypeObject | null {
-  return contentType ? refs.deref<MediaTypeObject>(content?.[contentType]) : null
+export function getMediaType({
+  content,
+  contentType,
+  refs,
+}: {
+  content: ContentMap
+  contentType: string | undefined
+  refs: Refs
+}): MediaTypeObject | undefined {
+  // The document is outside input, so a `null` entry counts as no media type.
+  return contentType ? (refs.deref<MediaTypeObject | null>(content?.[contentType]) ?? undefined) : undefined
 }
 
 type BodySchemaContext = {
@@ -92,14 +113,15 @@ type BodySchemaContext = {
  * Returns the schema for one media type of a `content` map, before its `$ref` is resolved, with the binary fallback
  * for an emptied non-JSON entry. For a stream this is the item schema, so `schema: string` next to `itemSchema` types one item.
  */
-function getDeclaredBodySchema({ content, contentType, refs, document }: BodySchemaContext): SchemaObject | boolean | null {
+function getDeclaredBodySchema({ content, contentType, refs, document }: BodySchemaContext): SchemaObject | boolean | undefined {
   const entry = getMediaType({ content, contentType, refs })
-  if (!contentType || !entry) return null
+  if (!contentType || !entry) return undefined
 
   const schema = getItemSchema({ contentType, mediaType: entry, refs, document }) ?? entry.schema
   // A declared `itemSchema`, even an empty one, is a schema of its own and not an emptied binary entry.
   const binary = entry.itemSchema ? undefined : getBinaryFallbackSchema(contentType, schema)
-  return binary ?? (schema as SchemaObject | boolean | undefined) ?? null
+  // The document is outside input, so a `schema` that is `null` counts as none.
+  return binary ?? schema ?? undefined
 }
 
 function getStreamField({
@@ -110,7 +132,7 @@ function getStreamField({
   node,
 }: {
   contentType: string
-  mediaType: MediaTypeObject | null
+  mediaType: MediaTypeObject | undefined
   refs: Refs
   document: Document
   node: ast.SchemaNode
@@ -126,7 +148,7 @@ function getStreamField({
   }
 }
 
-function schemaKeyword(mediaType: MediaTypeObject | null): 'itemSchema' | 'schema' {
+function schemaKeyword(mediaType: MediaTypeObject | undefined): 'itemSchema' | 'schema' {
   return mediaType?.itemSchema ? 'itemSchema' : 'schema'
 }
 
@@ -139,18 +161,26 @@ function mediaTypePointer(content: ContentMap, contentType: string, fallback: st
 export type ReadWriteFlag = 'readOnly' | 'writeOnly'
 
 // Reads the properties of the schema, its `$ref` target and its `allOf` members.
-function collectPropertyKeysByFlag({ schema, flag, refs }: { schema: SchemaObject | boolean | null; flag: ReadWriteFlag; refs: Refs }): Array<string> | null {
-  if (!schema || schema === true) return null
+function collectPropertyKeysByFlag({
+  schema,
+  flag,
+  refs,
+}: {
+  schema: SchemaObject | boolean | undefined
+  flag: ReadWriteFlag
+  refs: Refs
+}): Array<string> | undefined {
+  if (schema === undefined || typeof schema === 'boolean') return undefined
 
   const keys = Object.entries(collectSiblingProperties([schema], refs)).flatMap(([key, prop]) => (hasFlag({ prop, flag, refs }) ? [key] : []))
-  return keys.length ? keys : null
+  return keys.length ? keys : undefined
 }
 
 // The flag counts next to a property `$ref` and on its target.
 function hasFlag({ prop, flag, refs }: { prop: unknown; flag: ReadWriteFlag; refs: Refs }): boolean {
   if (!isObject(prop)) return false
   if (prop[flag]) return true
-  const target = isReference(prop) ? refs.resolve<SchemaObject>(prop.$ref, { report: false }) : null
+  const target = isReference(prop) ? refs.resolve<SchemaObject>(prop.$ref, { report: false }) : undefined
   return !!target?.[flag]
 }
 
@@ -173,12 +203,12 @@ export type ContentEntry = Omit<ast.ContentNode, 'kind' | 'contentType'>
 
 /**
  * Builds the fields of a request or response content node for one media type of a `content` map.
- * `parse` turns the body schema into a node, and returning `null` drops the entry.
+ * `parse` turns the body schema into a node, and returning `undefined` drops the entry.
  */
-export function parseContentEntry(options: ContentEntryOptions & { parse: (schema: SchemaObject | boolean | null) => ast.SchemaNode }): ContentEntry
+export function parseContentEntry(options: ContentEntryOptions & { parse: (schema: SchemaObject | boolean | undefined) => ast.SchemaNode }): ContentEntry
 export function parseContentEntry(
-  options: ContentEntryOptions & { parse: (schema: SchemaObject | boolean | null) => ast.SchemaNode | null },
-): ContentEntry | null
+  options: ContentEntryOptions & { parse: (schema: SchemaObject | boolean | undefined) => ast.SchemaNode | undefined },
+): ContentEntry | undefined
 export function parseContentEntry({
   content,
   contentType,
@@ -187,19 +217,22 @@ export function parseContentEntry({
   refs,
   document,
   parse,
-}: ContentEntryOptions & { parse: (schema: SchemaObject | boolean | null) => ast.SchemaNode | null }): ContentEntry | null {
+}: ContentEntryOptions & { parse: (schema: SchemaObject | boolean | undefined) => ast.SchemaNode | undefined }): ContentEntry | undefined {
   const declared = getDeclaredBodySchema({ content, contentType, refs, document })
-  const schema = declared ? refs.derefKeepingRef(declared) : null
+  // A `false` schema is a schema too, one that matches nothing.
+  const schema = declared === undefined ? undefined : refs.derefKeepingRef(declared)
   const node = parse(schema)
-  if (!node) return null
+  if (!node) return undefined
   const mediaType = getMediaType({ content, contentType, refs })
   if (schema && contentType) {
     scanSchema(node, `${mediaTypePointer(content, contentType, `${contentPointer}/${escapePointerToken(contentType)}`)}/${schemaKeyword(mediaType)}`)
   }
 
+  const keysToOmit = collectPropertyKeysByFlag({ schema: declared, flag: omit, refs })
+
   return {
     schema: node,
-    keysToOmit: collectPropertyKeysByFlag({ schema: declared, flag: omit, refs }),
+    ...(keysToOmit && { keysToOmit }),
     ...(mediaType && getEncodingFields(mediaType)),
     ...(mediaType && getExamples(mediaType, refs)),
     ...(contentType ? getStreamField({ contentType, mediaType, refs, document, node }) : {}),

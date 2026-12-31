@@ -12,7 +12,7 @@ export type ParameterContext = Pick<OperationParseContext, 'options' | 'parseSch
   pointer: string
   parentName?: string | undefined
 }
-type ResolvedMedia = { contentType?: string | undefined; mediaType: MediaTypeObject | null }
+type ResolvedMedia = { contentType?: string | undefined; mediaType: MediaTypeObject | undefined }
 
 // An inline enum gets `enumSuffix`, the same as an inline enum on an object property.
 function withEnumName({

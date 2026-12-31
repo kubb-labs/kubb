@@ -56,7 +56,7 @@ describe('detectCi', () => {
     expect(mergeRequest?.commit).toBe('a1b2c3d')
   })
 
-  it('derives an id from Bitbucket Pipelines, and null outside a known CI', () => {
+  it('derives an id from Bitbucket Pipelines, and `undefined` outside a known CI', () => {
     expect(
       detectCi({
         BITBUCKET_BUILD_NUMBER: '5',
@@ -66,7 +66,7 @@ describe('detectCi', () => {
         BITBUCKET_COMMIT: 'a1b2c3d',
       }),
     ).toEqual({ id: 'bb:{repo-uuid}:3', name: 'acme/api#3', commit: 'a1b2c3d' })
-    expect(detectCi({})).toBeNull()
+    expect(detectCi({})).toBeUndefined()
   })
 
   it('derives an id from CircleCI', () => {

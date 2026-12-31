@@ -1,4 +1,4 @@
-import { toError } from '@internals/utils'
+import { isObject, toError } from '@internals/utils'
 import { ast, type FileNode, type OperationNode, type SchemaNode } from '@kubb/ast'
 import { type BuildState, readOwnResolver, readResolver } from './build-state.ts'
 import { resolveFile } from './template-file.ts'
@@ -11,7 +11,7 @@ const NO_NAMES: ReadonlySet<string> = new Set()
 
 /** Whether a template returned files, rather than JSX or a value Kubb cannot write. */
 function isFileResult(result: unknown): result is FileNode | Array<FileNode> {
-  return Array.isArray(result) || (result as { kind?: unknown } | null | undefined)?.kind === ast.node.kinds.file
+  return Array.isArray(result) || (isObject(result) && result.kind === ast.node.kinds.file)
 }
 
 export type Resolved<TNode> = { transformedNode: TNode; options: NormalizedPlugin['options'] }
@@ -28,25 +28,25 @@ export type WalkState = {
   // Set by the first schema that throws. Later schemas are skipped.
   failed: boolean
   operations: Array<OperationNode>
-  // Each operation after its macros and rules, shared by the schema pruning and the operation visit.
-  resolvedOperations: Map<OperationNode, Resolved<OperationNode> | null | Error>
+  // Each operation after its macros and rules, shared by the schema pruning and the operation visit. `undefined` for one the rules leave out.
+  resolvedOperations: Map<OperationNode, Resolved<OperationNode> | Error | undefined>
   // Override merges are stable objects, so one context and one printer per matching override.
   contexts: WeakMap<object, TemplateContext>
   // The kept schemas by node or document name, and by name after the macros. Built when a plugin first asks for one.
-  walked?: { document: Map<SchemaNode | string, Resolved<SchemaNode>>; renamed: Map<string, Resolved<SchemaNode>> }
+  walked?: { document: Map<SchemaNode | string, Resolved<SchemaNode>>; renamed: Map<string, Resolved<SchemaNode>> } | undefined
 }
 
 function isEmpty(filters: ReadonlyArray<unknown> | undefined): boolean {
   return !filters?.length
 }
 
-// Applies the plugin's macros, then its include, exclude and override rules. Returns null for a node the rules leave out.
+// Applies the plugin's macros, then its include, exclude and override rules. Returns `undefined` for a node the rules leave out.
 function resolveNode<TNode extends SchemaNode | OperationNode>(
   plugin: NormalizedPlugin,
   resolver: Resolver,
   node: TNode,
   skip?: { skipInclude?: boolean },
-): Resolved<TNode> | null {
+): Resolved<TNode> | undefined {
   const transformedNode = ast.macro.apply(node, plugin.macros ?? [])
   const { options } = plugin
   const { exclude, override } = options
@@ -54,19 +54,19 @@ function resolveNode<TNode extends SchemaNode | OperationNode>(
   if (isEmpty(exclude) && isEmpty(include) && isEmpty(override)) return { transformedNode, options }
 
   const resolved = resolver.default.options<NormalizedPlugin['options']>(transformedNode, { options, exclude, include, override })
-  return resolved === null ? null : { transformedNode, options: resolved }
+  return resolved && { transformedNode, options: resolved }
 }
 
 function hasSchemaName(filters: ReadonlyArray<{ type: string }> | undefined): boolean {
   return filters?.some(({ type }) => type === 'schemaName') ?? false
 }
 
-function resolveOperation({ ctx, state, node }: { ctx: TemplateContext; state: WalkState; node: OperationNode }): Resolved<OperationNode> | null {
+function resolveOperation({ ctx, state, node }: { ctx: TemplateContext; state: WalkState; node: OperationNode }): Resolved<OperationNode> | undefined {
   const cached = state.resolvedOperations.get(node)
   if (cached instanceof Error) throw cached
-  if (cached !== undefined) return cached
+  if (cached || state.resolvedOperations.has(node)) return cached
   try {
-    const resolved = resolveNode(ctx.plugin as NormalizedPlugin, state.resolver, node)
+    const resolved = resolveNode(ctx.plugin, state.resolver, node)
     state.resolvedOperations.set(node, resolved)
     return resolved
   } catch (caughtError) {
@@ -89,12 +89,12 @@ function keptOperations({ ctx, state }: { ctx: TemplateContext; state: WalkState
 
 // A schemaName exclude also drops the schemas only the excluded schemas reference.
 function unusedSchemaNames(ctx: TemplateContext, resolver: Resolver, operations: Array<OperationNode>): Set<string> {
-  const exclude = (ctx.plugin as NormalizedPlugin).options.exclude?.filter(({ type }) => type === 'schemaName') ?? []
+  const exclude = ctx.plugin.options.exclude?.filter(({ type }) => type === 'schemaName') ?? []
   const excluded: Array<SchemaNode> = []
   const kept: Array<SchemaNode> = []
   for (const node of ctx.schemas) {
     // The filter list is also the cache key, so these results stay apart from the plugin's own.
-    const isExcluded = resolver.default.options(node, { options: exclude, exclude }) === null
+    const isExcluded = resolver.default.options(node, { options: exclude, exclude }) === undefined
     const list = isExcluded ? excluded : kept
     list.push(node)
   }
@@ -112,7 +112,7 @@ function unusedSchemaNames(ctx: TemplateContext, resolver: Resolver, operations:
 // Names the walk leaves out: schemas only an excluded schema uses, and schemas an operation-based include does not use.
 function skippedSchemaNames({ ctx, state }: { ctx: TemplateContext; state: WalkState }): ReadonlySet<string> {
   const { resolver } = state
-  const { include, exclude } = (ctx.plugin as NormalizedPlugin).options
+  const { include, exclude } = ctx.plugin.options
   const byExclude = hasSchemaName(exclude)
   const byOperation = !hasSchemaName(include) && include?.some(({ type }) => operationFilterTypes.has(type))
   // Most configs set neither, and then no schema or operation is read here.
@@ -128,15 +128,15 @@ function skippedSchemaNames({ ctx, state }: { ctx: TemplateContext; state: WalkS
   return skipped
 }
 
-// Keeps a schema the rules allow and reserves its name. Returns null when the rules leave it out.
-function retainSchema(ctx: TemplateContext, state: WalkState, node: SchemaNode, skip?: { skipInclude?: boolean }): Resolved<SchemaNode> | null {
-  if (state.failed) return null
+// Keeps a schema the rules allow and reserves its name. Returns `undefined` when the rules leave it out.
+function retainSchema(ctx: TemplateContext, state: WalkState, node: SchemaNode, skip?: { skipInclude?: boolean }): Resolved<SchemaNode> | undefined {
+  if (state.failed) return undefined
   const { resolver } = state
   try {
     // Macros run for a skipped schema too, so every plugin sees the same macro calls.
-    const resolved = resolveNode(ctx.plugin as NormalizedPlugin, resolver, node, skip)
+    const resolved = resolveNode(ctx.plugin, resolver, node, skip)
     const schemaName = resolved?.transformedNode.name
-    if (!resolved || state.skipped.has(schemaName ?? '')) return null
+    if (!resolved || state.skipped.has(schemaName ?? '')) return undefined
     state.schemas.set(node, resolved)
     if (schemaName) resolver.reserveNames([resolver.name(schemaName)])
     return resolved
@@ -144,7 +144,7 @@ function retainSchema(ctx: TemplateContext, state: WalkState, node: SchemaNode, 
     // Reported at this node's turn, so the output of earlier schemas stays.
     state.schemas.set(node, toError(caughtError))
     state.failed = true
-    return null
+    return undefined
   }
 }
 
@@ -166,7 +166,7 @@ function keepReferenced(ctx: TemplateContext, state: WalkState, kept: Map<string
   followReferences(kept.values(), (name) => {
     if (kept.has(name) || rejected.has(name)) return
     const node = inSpec.get(name)
-    const resolved = node ? retainSchema(ctx, state, node, { skipInclude: true }) : null
+    const resolved = node && retainSchema(ctx, state, node, { skipInclude: true })
     if (resolved) kept.set(name, resolved)
     else rejected.add(name)
   })
@@ -189,7 +189,7 @@ function inheritOverrides(base: NormalizedPlugin['options'], kept: Map<string, R
 
 // Applies the schemaName rules that read schema references, once the walk kept its schemas.
 function followSchemaNameRules(ctx: TemplateContext, state: WalkState): void {
-  const options = (ctx.plugin as NormalizedPlugin).options
+  const options = ctx.plugin.options
   const keeps = hasSchemaName(options.include)
   const inherits = hasSchemaName(options.override)
   if (!keeps && !inherits) return
@@ -309,7 +309,7 @@ function withOptions({
   base: TemplateContext
   options: NormalizedPlugin['options']
 }): TemplateContext {
-  const plugin = base.plugin as NormalizedPlugin
+  const plugin = base.plugin
   if (options === plugin.options) {
     // Built at the first node, where a failing factory is reported.
     // oxlint-disable-next-line typescript/no-meaningless-void-operator -- Reads the getter that builds the printer.
