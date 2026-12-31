@@ -1,8 +1,8 @@
 import { ast } from '@kubb/ast'
 import { describe, expect, it } from 'vitest'
-import { createRefs } from '../refs.ts'
+import { createRefs } from '../schema/refs.ts'
 import { createSchemaParser } from './schema-parser.ts'
-import type { SchemaObject } from '../schema-object.ts'
+import type { SchemaObject } from '../schema/schema-object.ts'
 
 const $defs: Record<string, SchemaObject> = {
   Cat: { type: 'object', properties: { kind: { type: 'string' } } },

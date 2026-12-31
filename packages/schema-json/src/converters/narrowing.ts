@@ -1,9 +1,9 @@
 import type { ast } from '@kubb/kit'
-import { getFormatType, lengthKeys, metaDataKeys, narrowingKeys, numericFormats, numericKeys, stringKeys } from '../keywords.ts'
-import { isReference } from '../schema-checks.ts'
-import type { Refs } from '../refs.ts'
-import type { SchemaObject } from '../schema-object.ts'
-import type { ConvertContext } from '../convert-context.ts'
+import { getFormatType, lengthKeys, metaDataKeys, narrowingKeys, numericFormats, numericKeys, stringKeys } from '../schema/keywords.ts'
+import { isReference } from '../schema/schema-checks.ts'
+import type { Refs } from '../schema/refs.ts'
+import type { SchemaObject } from '../schema/schema-object.ts'
+import type { ConvertContext } from '../schema/convert-context.ts'
 
 /** The keywords a format node keeps, by the type `getFormatType` gives the format. */
 const keptByFormatType = {
