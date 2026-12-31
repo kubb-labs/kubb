@@ -444,7 +444,7 @@ In the same file, Kubb v6 also ignores `media`, and `compatibility` takes only s
 - `visitor` is no longer a part. Move `visitor.visit` to [templates](/docs/6.x/reference/kit/templates) with `kind: 'Schema'` or `kind: 'Operation'`, and `visitor.end` to a template with `kind: 'Operations'`.
 - A template of such a plugin returns `FileNode`s. To return JSX, define the plugin with `kubb/kit`, or set `renderer` on the definition.
 - `@kubb/core` exports `Resolver`, `createResolver`, `PluginParts`, `Template`, and `TemplateContext`. `kubb/kit` exports them too.
-- The types `PluginSetupResult`, `PluginVisitor`, `PluginVisitNode`, and `PluginVisitContext` are removed. Use `PluginParts`, `Template`, `TemplateNode`, and `TemplateContext`.
+- The types `PluginSetupResult`, `PluginVisitor`, `PluginVisitNode`, and `PluginVisitContext` are removed. Use `PluginParts`, `Template`, `TemplateNode['Schema'] | TemplateNode['Operation']`, and `TemplateContext`.
 
 :::
 

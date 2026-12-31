@@ -329,6 +329,36 @@ describe('createVisitor', () => {
     ])
   })
 
+  it('builds ctx.printer once when the factory copies its context', async () => {
+    const built: Array<unknown> = []
+    const seen: Array<unknown> = []
+    const plugin = defineExtension({
+      kind: 'plugin',
+      meta: { name: 'plugin-printer-copy' },
+      setup: () => ({
+        printer(ctx) {
+          const printer = { keys: Object.keys({ ...ctx }) }
+          built.push(printer)
+          return printer
+        },
+        templates: [
+          defineTemplate({
+            kind: 'Schema',
+            render(_node, ctx) {
+              seen.push(ctx.printer)
+              return null
+            },
+          }),
+        ],
+      }),
+    })()
+
+    await build([plugin])
+
+    expect(built).toHaveLength(1)
+    expect(seen).toStrictEqual([built[0], built[0], built[0]])
+  })
+
   it('gives a printer ctx.from() while JSX renders, and finalize ctx.getResolver(), without a warning', async () => {
     const seen: Array<string> = []
     type RefPrinterOptions = PrinterFactoryOptions<'refs', Pick<PrinterContext, 'from'>, string>

@@ -68,7 +68,7 @@ export const pluginExample = defineExtension<PluginExample>({
 | `TResolver`        | `ctx.resolver`, by default `Resolver` |
 | `TPrinter`         | `ctx.printer`                         |
 
-Core's `PluginType` takes only the first three.
+Core's `PluginType` takes the same five.
 
 ## Plugin parts {#plugin-parts}
 
