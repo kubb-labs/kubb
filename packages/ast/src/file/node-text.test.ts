@@ -7,10 +7,7 @@ const fn = (fields: object, nodes: Array<CodeNode> = []) => ({ kind: 'Function',
 
 describe('getNodeText', () => {
   it('joins the text fields and the nested nodes with a line break', () => {
-    const nodes = [
-      fn({ params: ['a: Pet', 'b: Owner'], returnType: 'Result' }, [text('return a'), { kind: 'Break' }, text('// done')]),
-      text('Pet'),
-    ]
+    const nodes = [fn({ params: ['a: Pet', 'b: Owner'], returnType: 'Result' }, [text('return a'), { kind: 'Break' }, text('// done')]), text('Pet')]
 
     expect(getNodeText(nodes)).toBe('a: Pet, b: Owner\nResult\nreturn a\n// done\nPet')
   })
