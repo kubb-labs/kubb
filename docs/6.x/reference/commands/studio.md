@@ -298,7 +298,8 @@ In [`KUBB_HOME`](/docs/6.x/reference/commands#environment-variables), `~/.kubb` 
 - A connected CLI renews its token daily, so it does not pair again.
 - Pairing also creates a key that never leaves the machine.
 - The token and that key go in the system keychain: macOS Keychain, Windows Credential Manager, or Secret Service on Linux.
-- Without a keychain, such as in Docker or over SSH, they go in a file in `KUBB_HOME` that only you can read.
+- Without a keychain, such as in Docker or over SSH, they go in a file in `KUBB_HOME`. On macOS and Linux, only you can read it.
+- A session that cannot reach the keychain that holds the token, such as SSH into your desktop, pairs again and keeps its token in that file.
 :::
 
 :::accordion-item{label="What happens to a running generation when I stop?"}

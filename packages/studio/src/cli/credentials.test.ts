@@ -9,6 +9,9 @@ const keychain = vi.hoisted(() => ({
   available: true,
   pending: undefined as Promise<string | null> | undefined,
   pendingSet: undefined as Promise<void> | undefined,
+  pendingTokenSet: undefined as Promise<void> | undefined,
+  /** Account endings the keychain refuses to store, such as `:token`. */
+  refused: [] as Array<string>,
 }))
 
 vi.mock('@napi-rs/keyring', () => ({
@@ -20,7 +23,9 @@ vi.mock('@napi-rs/keyring', () => ({
     }
     async setPassword(password: string) {
       if (!keychain.available) throw new Error("Couldn't access platform storage: AccessDenied")
+      if (keychain.refused.some((ending) => this.account.endsWith(ending))) throw new Error('The keychain refused the item')
       await keychain.pendingSet
+      if (this.account.endsWith(':token')) await keychain.pendingTokenSet
       keychain.items.set(this.account, password)
     }
     async getPassword() {
@@ -30,6 +35,7 @@ vi.mock('@napi-rs/keyring', () => ({
       return keychain.items.get(this.account) ?? null
     }
     async deletePassword() {
+      if (!keychain.available) throw new Error("Couldn't access platform storage: AccessDenied")
       return keychain.items.delete(this.account)
     }
   },
@@ -56,6 +62,8 @@ beforeEach(async () => {
   keychain.available = true
   keychain.pending = undefined
   keychain.pendingSet = undefined
+  keychain.pendingTokenSet = undefined
+  keychain.refused = []
   vi.stubEnv('KUBB_HOME', home)
 })
 
@@ -94,6 +102,24 @@ describe('clearCredentials', () => {
     await clearCredentials('new-token')
     await expect(readCredentials()).resolves.toBeNull()
   })
+
+  it('forgets a rejected token when the keychain that holds it does not answer, and says the token is still there', async () => {
+    await writeCredentials({ studioUrl: 'https://kubb.studio', token: 'token', runnerId: '1', runnerSlug: 'brave-otter' })
+    keychain.available = false
+
+    await expect(clearCredentials('other-token')).resolves.toBe(true)
+    await expect(readFile(getCredentialsPath(), 'utf8')).resolves.toContain('brave-otter')
+
+    await expect(clearCredentials('token')).resolves.toBe(false)
+    await expect(readFile(getCredentialsPath(), 'utf8')).rejects.toThrow(/ENOENT/)
+  })
+
+  it('resolves true when the token was in the credential file, with no keychain', async () => {
+    keychain.available = false
+    await writeCredentials({ studioUrl: 'https://kubb.studio', token: 'token', runnerId: '1', runnerSlug: 'brave-otter' })
+
+    await expect(clearCredentials()).resolves.toBe(true)
+  })
 })
 
 describe('readCredentials', () => {
@@ -131,6 +157,22 @@ describe('readCredentials', () => {
     expect(JSON.parse(await readFile(getCredentialsPath(), 'utf8'))).toMatchObject({ token: 'token', privateKey: 'pem' })
     await expect(readCredentials()).resolves.toMatchObject({ token: 'token', privateKey: 'pem' })
     await expect(getTokenStore()).resolves.toBe(getCredentialsPath())
+  })
+
+  it('keeps only the secret the keychain refuses in the credential file', async () => {
+    keychain.refused = [':token']
+    await writeCredentials({ ...released, privateKey: 'pem' })
+
+    const file = JSON.parse(await readFile(getCredentialsPath(), 'utf8'))
+    expect(file).toMatchObject({ token: 'token' })
+    expect(file).not.toHaveProperty('privateKey')
+    await expect(readCredentials()).resolves.toMatchObject({ token: 'token', privateKey: 'pem' })
+  })
+
+  it('treats a token that is not a string as not paired', async () => {
+    await writeFile(getCredentialsPath(), JSON.stringify({ ...released, token: 123 }))
+
+    await expect(readCredentials()).resolves.toBeNull()
   })
 
   it('reads a token an older Kubb left in the credential file, and moves it to the keychain on the next write', async () => {
@@ -193,6 +235,32 @@ describe('updateCredentials', () => {
     saved()
     await expect(paused).rejects.toThrow(/took over/)
     await expect(readCredentials()).resolves.toMatchObject({ token: 'token' })
+  })
+
+  it('does not use a token that a writer left in the keychain after it lost the lock', async () => {
+    await writeCredentials(stored)
+    let saved = () => {}
+    keychain.pendingTokenSet = new Promise<void>((resolve) => (saved = resolve))
+    const lock = path.join(getProjectKubbHome(), 'credentials.lock')
+
+    const paused = updateCredentials((current) => current && { ...current, token: 'stale' })
+    await vi.waitFor(async () => expect(await readFile(path.join(lock, 'owner'), 'utf8')).toBeTruthy())
+    await rm(lock, { recursive: true })
+    await mkdir(lock)
+    await writeFile(path.join(lock, 'owner'), 'other-process')
+
+    saved()
+    await expect(paused).rejects.toThrow(/took over/)
+    expect([...keychain.items.values()]).toContain('stale')
+    await expect(readCredentials()).resolves.toBeNull()
+  })
+
+  it('rejects a strict update when the keychain that holds the token does not answer, and passes null otherwise', async () => {
+    await writeCredentials(stored)
+    keychain.available = false
+
+    await expect(updateCredentials((current) => current, { strict: true })).rejects.toThrow(/platform storage/)
+    await expect(updateCredentials((current) => current)).resolves.toBeNull()
   })
 
   it('keeps its lock fresh while a slow keychain call holds it past the stale age', async () => {

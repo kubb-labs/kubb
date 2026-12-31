@@ -12,7 +12,7 @@ const login = vi.hoisted(() => vi.fn())
 const connect = vi.hoisted(() => vi.fn())
 const startWorker = vi.hoisted(() => vi.fn())
 const stopWorker = vi.hoisted(() => vi.fn())
-const clearCredentials = vi.hoisted(() => vi.fn())
+const clearCredentials = vi.hoisted(() => vi.fn(async () => true))
 
 vi.mock('./run-studio.ts', () => ({
   runStudio,
@@ -95,6 +95,15 @@ describe('studio subcommands', () => {
 
     expect(clearCredentials).toHaveBeenCalledOnce()
     expect(login).not.toHaveBeenCalled()
+  })
+
+  it('says the keychain still holds the token when it did not answer kubb studio unpair', async () => {
+    clearCredentials.mockResolvedValueOnce(false)
+    using log = vi.spyOn(console, 'log').mockImplementation(() => {})
+
+    await runKubb(['studio', 'unpair'])
+
+    expect(log).toHaveBeenCalledWith(expect.stringContaining('still holds the token'))
   })
 
   it('stops the background worker through the runner that prints a failure for kubb studio stop', async () => {

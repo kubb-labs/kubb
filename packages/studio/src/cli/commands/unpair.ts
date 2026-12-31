@@ -9,7 +9,8 @@ export const command = studioCommand({
     const { stopWorker } = await import('../background.ts')
     const { clearCredentials } = await import('../credentials.ts')
     await stopWorker()
-    await clearCredentials()
+    const forgotten = await clearCredentials()
     console.log('Unpaired from Kubb Studio.')
+    if (!forgotten) console.log('The system keychain did not answer, so it still holds the token. Run the command again where the keychain is unlocked.')
   },
 })

@@ -31,7 +31,7 @@ export function formatUptime(ms: number): string {
 const tilde = (file: string) => (isPathInside(file, homedir()) ? `~${file.slice(homedir().length)}` : file)
 
 /**
- * Every project on this machine that is paired with Kubb Studio, with its runner and background
+ * Every project on this machine with a stored Kubb Studio pairing, with its runner and background
  * worker. Reads the credential files in `KUBB_HOME/projects` without the keychain.
  */
 export async function listStudioProjects(): Promise<Array<StudioProjectRow>> {

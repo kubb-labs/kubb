@@ -80,7 +80,7 @@ type ProjectOptions = {
 function stubProject({ stored = null, ci = false, tty = true }: ProjectOptions = {}) {
   const read = vi.spyOn(credentialsStore, 'readCredentials').mockResolvedValue(stored)
   const write = vi.spyOn(credentialsStore, 'writeCredentials').mockResolvedValue(undefined)
-  const clear = vi.spyOn(credentialsStore, 'clearCredentials').mockResolvedValue(undefined)
+  const clear = vi.spyOn(credentialsStore, 'clearCredentials').mockResolvedValue(true)
   const update = vi.spyOn(credentialsStore, 'updateCredentials').mockImplementation(async (change) => {
     const next = change(await credentialsStore.readCredentials())
     if (next) await credentialsStore.writeCredentials(next)
@@ -221,6 +221,7 @@ describe('login', () => {
     expect(output).toContain('ABCD-EFGH')
     expect(output).toContain('expires in 1:00')
     expect(output).toContain('Paired as demo · org kubb-labs')
+    expect(output).toContain(`Token stored in ${credentialsStore.getCredentialsPath()}`)
     expect(project.copy).toHaveBeenCalledWith('ABCD-EFGH')
     expect(project.write).toHaveBeenCalledWith(expect.objectContaining({ organizationSlug: 'kubb-labs' }))
   })

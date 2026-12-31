@@ -184,7 +184,7 @@ export async function login({ studioUrl, autoOpen }: StudioOptions, { signal, pr
       return { ...paired, ...(keepsIdentity && previous.projects ? { projects: previous.projects } : {}) }
     })
 
-    console.log(`Credentials stored in ${await getTokenStore()}`)
+    console.log(`Token stored in ${await getTokenStore()}`)
 
     return credentials
   } catch (error) {
@@ -258,7 +258,7 @@ export async function redeemPairing(
   })
 
   logStep(`Paired as ${runner.name}${organization?.slug ? ` · org ${organization.slug}` : ''} with a pairing code`)
-  console.log(`Credentials stored in ${await getTokenStore()}`)
+  console.log(`Token stored in ${await getTokenStore()}`)
 
   return credentials
 }
@@ -387,7 +387,9 @@ export async function connect(
           context.onCredentials?.(credentials)
         },
         // Only the token changes on disk, so permissions saved since this run read the file are kept.
-        save: (refreshed, replaced) => updateCredentials((stored) => (stored && replaced.includes(stored.token) ? { ...stored, ...refreshed } : undefined)),
+        // Strict, so a keychain that does not answer shows as a warning and the new token is not dropped silently.
+        save: (refreshed, replaced) =>
+          updateCredentials((stored) => (stored && replaced.includes(stored.token) ? { ...stored, ...refreshed } : undefined), { strict: true }),
       },
     })
 
