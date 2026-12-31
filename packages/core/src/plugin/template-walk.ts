@@ -263,7 +263,22 @@ export function toTemplateContext(
     from: { enumerable: true, value: ((source) => resolveFrom(build, ctx, source)) as TemplateContext['from'] },
     file: { enumerable: true, value: ((node, options) => resolveFile(build, ctx, node, options)) as TemplateContext['file'] },
     // Built on the first read, so a plugin that never renders builds no printer.
-    printer: { enumerable: true, get: () => (printer ??= { value: plugin.printer?.(ctx) }).value },
+    printer: {
+      enumerable: true,
+      get: () => {
+        if (printer) return printer.value
+        // Set before the factory runs, so a factory that copies its context reads `undefined` and does not build again.
+        const building: { value: unknown } = { value: undefined }
+        printer = building
+        try {
+          building.value = plugin.printer?.(ctx)
+        } catch (error) {
+          printer = undefined
+          throw error
+        }
+        return building.value
+      },
+    },
   })
 
   return ctx
