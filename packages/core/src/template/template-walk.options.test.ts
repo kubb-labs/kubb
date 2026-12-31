@@ -67,7 +67,7 @@ describe('template walk options', () => {
   })
 
   it('matches a method filter in either case', async () => {
-    const operations = ['GET', 'POST'].map((method) => operation(method, { method: method as 'GET', path: '/pets' }))
+    const operations = ['GET', 'POST'].map((method) => operation(method, { method: method, path: '/pets' }))
     const run = async (pattern: string | RegExp) => {
       const seen: Array<string> = []
       await build(
@@ -147,8 +147,8 @@ describe('files that import a schema an override changes', () => {
         options: { output: { path: 'types' }, ...options },
         macros,
         templates: [
-          { kind: 'Schema', render: (node, ctx) => visit(ctx, node) as undefined },
-          { kind: 'Operation', render: (node, ctx) => visit(ctx, node) as undefined },
+          { kind: 'Schema', render: (node, ctx) => visit(ctx, node) },
+          { kind: 'Operation', render: (node, ctx) => visit(ctx, node) },
         ],
       }),
     })()
@@ -160,7 +160,7 @@ describe('files that import a schema an override changes', () => {
       meta: { name: 'plugin-reader' },
       setup: () => ({
         options: { output: { path: 'reader' } },
-        templates: [{ kind: 'Operations', render: (_nodes, ctx) => visit(ctx) as undefined }],
+        templates: [{ kind: 'Operations', render: (_nodes, ctx) => visit(ctx) }],
       }),
     })()
   }

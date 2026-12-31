@@ -13,7 +13,7 @@ describe('getSchemas', () => {
     openapi: '3.0.3',
     info: { title: '', version: '' },
     paths: {},
-  } as Document
+  }
 
   it('skips a semantic suffix that another component already uses', () => {
     const document: Document = {

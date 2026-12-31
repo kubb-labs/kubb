@@ -177,7 +177,7 @@ describe('summary output', () => {
 
   it('prints a URL input without its password and query', async () => {
     const input = 'https://user:secret@example.com/openapi.yaml?token=secret'
-    const lines = await bootstrap({ configs: [{ ...config, input } as unknown as Config], rich: true })
+    const lines = await bootstrap({ configs: [{ ...config, input }], rich: true })
 
     expect(lines).toContain('kubb https://example.com/openapi.yaml')
     expect(lines.join('\n')).not.toContain('secret')
@@ -185,14 +185,14 @@ describe('summary output', () => {
 
   it('reports a failure for a config written without defineConfig', async () => {
     // `loadConfigs` hands the exported object through as a `Config`, without the defaults `defineConfig` adds.
-    const lines = await bootstrap({ configs: [config as unknown as Config], rich: true })
+    const lines = await bootstrap({ configs: [config], rich: true })
 
     expect(lines.some((line) => line.includes('✗ Generation failed · 1 error'))).toBe(true)
     expect(lines.at(-1)).toBe('exit 1')
   })
 
   it('prints the plain summary without the banner, spinners, or step lines', async () => {
-    const lines = await bootstrap({ configs: [config as unknown as Config] })
+    const lines = await bootstrap({ configs: [config] })
     const stdout = lines.stdout.join('\n')
 
     expect(stdout).toMatch(/^✗ kubb generate failed · 1 error · /)
@@ -204,7 +204,7 @@ describe('summary output', () => {
   })
 
   it('prints only the error rows in plain output at silent', async () => {
-    const lines = await bootstrap({ configs: [config as unknown as Config], logLevel: 'silent' })
+    const lines = await bootstrap({ configs: [config], logLevel: 'silent' })
     const stdout = lines.stdout.join('\n')
 
     expect(stdout).toMatch(/^error KUBB_/)
@@ -217,7 +217,7 @@ describe('summary output', () => {
       throw new Error('summary failed')
     })
 
-    const lines = await bootstrap({ configs: [config as unknown as Config] })
+    const lines = await bootstrap({ configs: [config] })
 
     expect(lines.stdout[0]).toBe('✗ kubb generate failed')
     expect(lines.stdout.join('\n')).toContain('summary failed')
@@ -407,7 +407,7 @@ describe('output passes', () => {
       plugins: [],
     } satisfies UserConfig
 
-    return config as unknown as Config
+    return config
   }
 
   it('fails the run when a post-generate command exits non-zero, under a failed step heading', async () => {

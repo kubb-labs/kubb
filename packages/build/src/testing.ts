@@ -41,7 +41,7 @@ export function projectConfig({
     output: { path: 'src/gen', clean: false, write: Boolean(projectRoot) },
     adapter: createMockedAdapter(),
     plugins: [plugin],
-  } as unknown as Config
+  }
 }
 
 /** Reads back the path (USTAR `prefix` + `name`) and content of every entry in a tarball. */

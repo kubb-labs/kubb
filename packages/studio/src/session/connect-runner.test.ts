@@ -912,7 +912,7 @@ describe('a dry run', () => {
   it('runs no formatter, linter or post-generate command, and stays out of the kept generations', async () => {
     const { runner } = await connectStudio({
       permissions: { allowWrite: true, allowRead: true, allowExec: true, allowReadInput: true },
-      loadConfigs: async () => [{ ...projectConfig(), output: { path: 'src/gen', format: 'prettier', lint: 'eslint', postGenerate: ['echo done'] } } as Config],
+      loadConfigs: async () => [{ ...projectConfig(), output: { path: 'src/gen', format: 'prettier', lint: 'eslint', postGenerate: ['echo done'] } }],
     })
 
     const result = await runner.startGeneration({ run: { id: 'run-1' }, config: {}, dryRun: true }).result()
@@ -930,7 +930,7 @@ describe('a dry run', () => {
     const { runner } = await connectStudio({
       ...inProject(projectRoot),
       permissions: { allowRead: true },
-      loadConfigs: async () => [{ ...projectConfig({ projectRoot }), output: { path: 'src/gen', format: 'oxfmt' } } as Config],
+      loadConfigs: async () => [{ ...projectConfig({ projectRoot }), output: { path: 'src/gen', format: 'oxfmt' } }],
     })
 
     const result = await runner.startGeneration({ run: { id: 'run-1' }, config: { output }, dryRun: true }).result()
@@ -946,7 +946,7 @@ describe('a dry run', () => {
     const { runner } = await connectStudio({
       root: projectRoot,
       permissions: { allowWrite: true, allowRead: true },
-      loadConfigs: async () => [{ ...projectConfig({ projectRoot }), output: { path: 'src/gen', clean: true } } as Config],
+      loadConfigs: async () => [{ ...projectConfig({ projectRoot }), output: { path: 'src/gen', clean: true } }],
     })
 
     const result = await runner.startGeneration({ run: { id: 'run-1' }, config: {}, dryRun: true }).result()
@@ -1077,13 +1077,13 @@ describe('saveConfig', () => {
   // `partial` empties the file first, as a write that fails partway does.
   function failWriteTo(fileName: string, error: Error, { partial = false } = {}) {
     const actualWrite = vi.mocked(writeFileCallback).getMockImplementation()! as (...args: Array<unknown>) => void
-    vi.mocked(writeFileCallback).mockImplementation(((file: unknown, ...rest: Array<unknown>) => {
+    vi.mocked(writeFileCallback).mockImplementation((file: unknown, ...rest: Array<unknown>) => {
       if (!String(file).endsWith(fileName)) return actualWrite(file, ...rest)
       if (partial) writeFileSync(String(file), '')
       ;(rest.at(-1) as (error: Error) => void)(error)
-    }) as typeof writeFileCallback)
+    })
     cleanups.push(async () => {
-      vi.mocked(writeFileCallback).mockImplementation(actualWrite as typeof writeFileCallback)
+      vi.mocked(writeFileCallback).mockImplementation(actualWrite)
     })
   }
 

@@ -33,7 +33,7 @@ export function projectConfig({
     output: { path: 'src/gen', clean: false, write: Boolean(projectRoot) },
     adapter: createMockedAdapter(),
     plugins: [plugin],
-  } as unknown as Config
+  }
 }
 
 /**

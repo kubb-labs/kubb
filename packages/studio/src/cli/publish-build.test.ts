@@ -1,7 +1,7 @@
 import { hostname } from 'node:os'
 import { stripVTControlCharacters } from 'node:util'
 import type { PublishedBuild } from '@internals/shared'
-import { Diagnostics, type Run } from '@kubb/core'
+import { Diagnostics } from '@kubb/core'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { RunnerBuildOptions } from '../generation/run-build.ts'
 import type { BuildOptions } from './run-studio.ts'
@@ -197,7 +197,7 @@ describe('build', () => {
 
   it('prints the diagnostics as one JSON line when a --json run fails, then fails', async () => {
     vi.mocked(publishBuild).mockImplementationOnce(async ({ run }) => {
-      Diagnostics.emit(run as Run, { code: 'KUBB_INVALID_SPEC', severity: 'warning', message: 'Missing $ref pointer.' })
+      Diagnostics.emit(run, { code: 'KUBB_INVALID_SPEC', severity: 'warning', message: 'Missing $ref pointer.' })
       throw new Diagnostics.Error({
         code: Diagnostics.code.refNotFound,
         severity: 'error',
@@ -224,8 +224,8 @@ describe('build', () => {
   it('leaves out the error that only restates the reported ones, and adds an uncoded problem once', async () => {
     vi.mocked(publishBuild).mockImplementationOnce(async ({ run }) => {
       const missing = 'Could not find a definition for #/components/schemas/Missing.'
-      Diagnostics.emit(run as Run, { code: 'KUBB_REF_NOT_FOUND', severity: 'error', message: missing })
-      Diagnostics.emit(run as Run, new Error('plugin-ts crashed'))
+      Diagnostics.emit(run, { code: 'KUBB_REF_NOT_FOUND', severity: 'error', message: missing })
+      Diagnostics.emit(run, new Error('plugin-ts crashed'))
       throw new Error('Generation failed: 1 error: Could not find a definition for #/components/schemas/Missing.')
     })
 

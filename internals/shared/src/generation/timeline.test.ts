@@ -13,7 +13,7 @@ type At = <TType extends KubbEventType>(type: TType, data: KubbEventPayloads[TTy
 function createClock(): At {
   let clock = 0
 
-  return (type, data, ms = 0) => ({ type, data, timestamp: (clock += ms) }) as TimelineEvent
+  return (type, data, ms = 0) => ({ type, data, timestamp: (clock += ms) })
 }
 
 // What core sends for a plugin of a generation.
@@ -279,7 +279,7 @@ describe('createTimeline', () => {
 
   it('reads the events of a v5 runner', () => {
     // What Kubb 5.45.3 sends, under the names of v6. The payloads hold fields and a level that v6 no longer has.
-    const at = createClock() as (type: KubbEventType, data: object) => TimelineEvent
+    const at: (type: KubbEventType, data: object) => TimelineEvent = createClock()
     const start = { command: 'generate', name: 'petstore', plugins: 2, kubbVersion: '5.45.3', capabilities: [] }
     const parsed = {
       step: 'parse',

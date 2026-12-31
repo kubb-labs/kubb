@@ -203,6 +203,10 @@ export default defineConfig({
         'typescript/explicit-module-boundary-types': 'off',
         'max-lines': 'off',
         'max-lines-per-function': 'off',
+        // Tests name an unused variable `_name`, keep a small helper next to its only use, and let `vi.fn()` infer.
+        'no-underscore-dangle': 'off',
+        'unicorn/consistent-function-scoping': 'off',
+        'vitest/require-mock-type-parameters': 'off',
       },
     },
     ...layers.flat().flatMap((name) => restrictImports([`${directoryOf(name)}/**`], packagePatterns(name))),

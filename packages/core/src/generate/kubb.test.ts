@@ -455,7 +455,7 @@ describe('createKubb', () => {
         }),
       })()
 
-      const { diagnostics } = await createKubb(makeConfig({ plugins: [plugin as unknown as Plugin] })).generate({
+      const { diagnostics } = await createKubb(makeConfig({ plugins: [plugin] })).generate({
         throwOnError: false,
       })
 

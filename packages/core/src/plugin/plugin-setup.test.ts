@@ -60,7 +60,7 @@ describe('setup of a plugin', () => {
       }),
     })
 
-    const { generation, problems } = await build(plugin({ exclude: [{ type: 'tag', pattern: 'store' }] } as object))
+    const { generation, problems } = await build(plugin({ exclude: [{ type: 'tag', pattern: 'store' }] }))
 
     expect(problems).toStrictEqual([])
     expect(seen).toStrictEqual([expect.stringMatching(/^Bpet macro printer on .*"exclude":\[\{"type":"tag","pattern":"store"\}\].*"label":"on"/)])

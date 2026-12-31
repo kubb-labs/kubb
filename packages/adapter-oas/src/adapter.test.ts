@@ -74,20 +74,20 @@ describe('adapterOas.parse', () => {
     const { node } = await adapter.parse({ type: 'data', data: spec })
 
     const pet = ast.schema.narrow(
-      node.schemas.find((schema) => schema.name === 'Pet')!,
+      node.schemas.find((schema) => schema.name === 'Pet'),
       'object',
     )!
     const tags = ast.schema.narrow(pet.properties[0]!.schema, 'array')!
     const error = ast.schema.narrow(
-      node.schemas.find((schema) => schema.name === 'Error')!,
+      node.schemas.find((schema) => schema.name === 'Error'),
       'object',
     )!
     const shape = ast.schema.narrow(
-      node.schemas.find((schema) => schema.name === 'Shape')!,
+      node.schemas.find((schema) => schema.name === 'Shape'),
       'union',
     )!
     const [operation] = node.operations
-    const body = ast.schema.narrow(operation!.requestBody!.content![0]!.schema!, 'object')!
+    const body = ast.schema.narrow(operation!.requestBody!.content![0]!.schema, 'object')!
     const pointers = [
       tags.pointer,
       tags.items![0]!.pointer,

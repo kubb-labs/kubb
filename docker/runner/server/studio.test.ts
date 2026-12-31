@@ -229,7 +229,7 @@ describe('studio host', () => {
     expect(String(url)).toBe(`${STUDIO_URL}/api/device/token`)
     expect(JSON.parse(String(init?.body))).toMatchObject({ refresh_token: 'old-token', machine_id: 'machine-id', signature: expect.any(String) })
     expect(calls[0]).toMatchObject({ token: 'new-token' })
-    expect(Date.now() - Date.parse(store.credentials!.issuedAt!)).toBeLessThan(5_000)
+    expect(Date.now() - Date.parse(store.credentials.issuedAt!)).toBeLessThan(5_000)
     expect(store.credentials).toMatchObject({ token: 'new-token' })
   })
 

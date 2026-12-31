@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { type AdapterSource, Diagnostics } from '@kubb/kit'
+import { Diagnostics } from '@kubb/kit'
 import type { SchemaObject } from '@kubb/schema-json'
 import { adapterOas } from '../adapter.ts'
 import type { Document } from './document.ts'
 
 async function parseDocument(data: unknown): Promise<Document> {
-  const { document } = await adapterOas({ validate: false }).parse({ type: 'data', data } as AdapterSource)
+  const { document } = await adapterOas({ validate: false }).parse({ type: 'data', data })
   return document!
 }
 
