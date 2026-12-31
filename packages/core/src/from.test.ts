@@ -1,10 +1,10 @@
 import { ast } from '@kubb/ast'
 import { describe, expect, it } from 'vitest'
-import { type BuildState, createBuildState, readResolver as readResolverIn, registerProvided } from './buildState.ts'
+import { type BuildState, readResolver as readResolverIn, registerProvided } from './buildState.ts'
+import { Generation } from './build.ts'
 import { Diagnostics } from './diagnostics.ts'
 import type { FileContext } from './file.ts'
 import { type From, type FromResolver, resolveFrom } from './from.ts'
-import type { NormalizedPlugin } from './plugin.ts'
 import type { Config } from './types.ts'
 import { Resolver } from './resolver/resolver.ts'
 
@@ -50,7 +50,7 @@ function createContext(): TestContext {
   return {
     config: { input: 'petStore.yaml', output: { path: 'src/gen' } } as unknown as Config,
     meta: {},
-    build: createBuildState({ config: buildConfig, plugins: new Map<string, NormalizedPlugin>() }),
+    build: new Generation(buildConfig),
     schemas: [point],
     root: '/root/src/gen',
     plugin: { name: 'plugin-zod' },

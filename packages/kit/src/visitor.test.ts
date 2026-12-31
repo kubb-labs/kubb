@@ -1,7 +1,7 @@
 import { ast, type OperationNode, type Printer, type PrinterFactoryOptions, type SchemaNode } from '@kubb/ast'
 import { Resolver } from '@kubb/core'
 import type { Config, Plugin, PrinterContext } from '@kubb/core'
-import { createBuildContext, createMockedAdapter, readResolver, resolve, runPasses } from '@kubb/core/mocks'
+import { Generation, createMockedAdapter, readResolver } from '@kubb/core/mocks'
 import { describe, expect, it, vi } from 'vitest'
 import { Code, File, Schema } from '@kubb/renderer-jsx'
 import { jsx } from '@kubb/renderer-jsx/jsx-runtime'
@@ -43,10 +43,10 @@ async function build(plugins: Array<Plugin>, meta?: Parameters<typeof adapter>[0
     adapter: adapter(meta),
     plugins,
   }
-  const buildContext = createBuildContext(config)
-  resolve(buildContext)
-  const { diagnostics } = await runPasses(buildContext)
-  return { buildContext, diagnostics, files: buildContext.fileManager.files.map((file) => file.path).sort() }
+  const generation = new Generation(config)
+  generation.resolve()
+  const { diagnostics } = await generation.runPasses()
+  return { generation, diagnostics, files: generation.fileManager.files.map((file) => file.path).sort() }
 }
 
 const fileTemplate = defineTemplate({
@@ -91,12 +91,12 @@ function examplePlugin(log: Array<string>, include?: Array<{ type: 'tag' | 'sche
 
 describe('createVisitor', () => {
   it('gives a plugin that is not defined with kit one default resolver', async () => {
-    const { buildContext } = await build([{ meta: { name: 'plugin-core' } }])
+    const { generation } = await build([{ meta: { name: 'plugin-core' } }])
 
-    expect(buildContext.plugins.get('plugin-core')?.templates).toStrictEqual([])
-    expect(readResolver({ build: buildContext, name: 'plugin-core', requirePlugin: buildContext.requirePlugin }).name('Pet')).toBe('pet')
-    expect(readResolver({ build: buildContext, name: 'plugin-core', requirePlugin: buildContext.requirePlugin })).toBe(
-      readResolver({ build: buildContext, name: 'plugin-core', requirePlugin: buildContext.requirePlugin }),
+    expect(generation.plugins.get('plugin-core')?.templates).toStrictEqual([])
+    expect(readResolver({ build: generation, name: 'plugin-core', requirePlugin: generation.requirePlugin }).name('Pet')).toBe('pet')
+    expect(readResolver({ build: generation, name: 'plugin-core', requirePlugin: generation.requirePlugin })).toBe(
+      readResolver({ build: generation, name: 'plugin-core', requirePlugin: generation.requirePlugin }),
     )
   })
 
@@ -288,9 +288,9 @@ describe('createVisitor', () => {
       setup: () => ({ options: {}, resolver: { name: (name: string) => name } }),
     })()
 
-    const { buildContext } = await build([plugin], { tags })
+    const { generation } = await build([plugin], { tags })
 
-    expect(setTags.mock.contexts).toContain(readResolver({ build: buildContext, name: 'plugin-tags', requirePlugin: buildContext.requirePlugin }))
+    expect(setTags.mock.contexts).toContain(readResolver({ build: generation, name: 'plugin-tags', requirePlugin: generation.requirePlugin }))
     expect(setTags).toHaveBeenCalledWith(tags)
     setTags.mockRestore()
   })
@@ -399,8 +399,8 @@ describe('createVisitor', () => {
       }),
     })()
 
-    const { diagnostics, buildContext } = await build([plugin])
-    const pet = buildContext.fileManager.files.find((file) => file.path.endsWith('pet.ts'))
+    const { diagnostics, generation } = await build([plugin])
+    const pet = generation.fileManager.files.find((file) => file.path.endsWith('pet.ts'))
 
     expect(diagnostics.filter((diagnostic) => diagnostic.severity !== 'info')).toStrictEqual([])
     expect(seen).toStrictEqual([expect.stringMatching(/^Pet: ApiStore from .*gen\/store\.ts$/), 'ApiEnd3'])
@@ -485,8 +485,8 @@ describe('createVisitor', () => {
       }),
     })()
 
-    const { buildContext } = await build([plugin])
-    const pet = buildContext.fileManager.files.find((file) => file.path.endsWith('pet.ts'))
+    const { generation } = await build([plugin])
+    const pet = generation.fileManager.files.find((file) => file.path.endsWith('pet.ts'))
 
     expect(pet?.imports.map(({ path, root }) => ({ path, root }))).toStrictEqual([
       { path: expect.stringMatching(/store\.ts$/), root: pet?.path },

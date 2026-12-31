@@ -2,7 +2,7 @@ import { ast, type FileNode, type OperationNode, type SchemaNode } from '@kubb/a
 import type { Macro } from '@kubb/ast'
 import { Resolver } from '@kubb/core'
 import type { Config, Plugin, PluginParts, Template, TemplateContext } from '@kubb/core'
-import { type BuildContext, createBuildContext, createMockedAdapter, readResolver, resolve, runPasses } from '@kubb/core/mocks'
+import { Generation, createMockedAdapter, readResolver } from '@kubb/core/mocks'
 import { describe, expect, it, test, vi } from 'vitest'
 import { defineExtension } from './extension.ts'
 
@@ -24,8 +24,8 @@ function makeConfig({ plugins = [], ...overrides }: Partial<Omit<Config, 'plugin
   }
 }
 
-function makeBuildContext(config: Config): BuildContext {
-  return createBuildContext(config)
+function makeGeneration(config: Config): Generation {
+  return new Generation(config)
 }
 
 function fileNode(path: string): FileNode {
@@ -57,13 +57,13 @@ test.each([false, true])('reserves component names only for schema-generating pl
   }
 
   for (let run = 0; run < 2; run++) {
-    const buildContext = makeBuildContext(makeConfig({ adapter: inputAdapter(), plugins: [plugin] }))
+    const generation = makeGeneration(makeConfig({ adapter: inputAdapter(), plugins: [plugin] }))
     try {
-      resolve(buildContext)
-      const { diagnostics } = await runPasses(buildContext)
+      generation.resolve()
+      const { diagnostics } = await generation.runPasses()
       expect(diagnostics.filter((diagnostic) => diagnostic.severity === 'error')).toEqual([])
     } finally {
-      buildContext.dispose()
+      generation.dispose()
     }
   }
   expect(names).toEqual(Array.from({ length: generatesSchemas ? 8 : 4 }, () => (generatesSchemas ? 'ApiStore2' : 'ApiStore')))
@@ -116,16 +116,16 @@ test.each([
       ],
     },
   }
-  const buildContext = makeBuildContext(makeConfig({ adapter: inputAdapter(), plugins: [plugin] }))
+  const generation = makeGeneration(makeConfig({ adapter: inputAdapter(), plugins: [plugin] }))
   try {
-    resolve(buildContext)
-    const { diagnostics } = await runPasses(buildContext)
+    generation.resolve()
+    const { diagnostics } = await generation.runPasses()
     expect(diagnostics.filter((diagnostic) => diagnostic.severity === 'error')).toEqual([])
     expect(emittedSchemas).toEqual(schemas)
     expect(new Set(inlineNames)).toEqual(new Set([expected]))
     expect(schemaMacro.mock.calls.map(([node]) => node.name)).toEqual(['Pet', 'Store'])
   } finally {
-    buildContext.dispose()
+    generation.dispose()
   }
 })
 
@@ -144,16 +144,16 @@ test('preserves earlier schema output when preparation of a later schema fails',
       templates: [{ kind: 'Schema', render: (node) => fileNode(`${node.name}.ts`) }],
     },
   }
-  const buildContext = makeBuildContext(makeConfig({ adapter: inputAdapter(), plugins: [plugin] }))
+  const generation = makeGeneration(makeConfig({ adapter: inputAdapter(), plugins: [plugin] }))
   try {
-    resolve(buildContext)
-    const { diagnostics } = await runPasses(buildContext)
-    expect(buildContext.fileManager.files.map((file) => file.baseName)).toEqual(['Pet.ts'])
+    generation.resolve()
+    const { diagnostics } = await generation.runPasses()
+    expect(generation.fileManager.files.map((file) => file.baseName)).toEqual(['Pet.ts'])
     expect(diagnostics.filter((diagnostic) => diagnostic.severity === 'error')).toMatchObject([
       { message: 'While generating schema "Store": Cannot prepare Store' },
     ])
   } finally {
-    buildContext.dispose()
+    generation.dispose()
   }
 })
 
@@ -165,17 +165,17 @@ test('links each source without a pointer to the node its file was generated fro
     sources: [source('Pet'), source('PetStatus', '#/components/schemas/Pet/properties/status')],
   })
   const plugin: TestPlugin = { name: 'pointers', parts: { templates: [{ kind: 'Schema', render: (node) => (node.name === 'Pet' ? file : null) }] } }
-  const buildContext = makeBuildContext(makeConfig({ adapter: inputAdapter(), plugins: [plugin] }))
+  const generation = makeGeneration(makeConfig({ adapter: inputAdapter(), plugins: [plugin] }))
   try {
-    resolve(buildContext)
-    await runPasses(buildContext)
-    expect(buildContext.fileManager.get('/out/Pet.ts')?.sources.map(({ pointer }) => pointer)).toStrictEqual([
+    generation.resolve()
+    await generation.runPasses()
+    expect(generation.fileManager.get('/out/Pet.ts')?.sources.map(({ pointer }) => pointer)).toStrictEqual([
       '#/components/schemas/Pet',
       '#/components/schemas/Pet/properties/status',
     ])
     expect(file.sources[0]?.pointer).toBeUndefined()
   } finally {
-    buildContext.dispose()
+    generation.dispose()
   }
 })
 
@@ -191,12 +191,12 @@ describe('build template rendering', () => {
       },
     }
     const macroPlugin = (name: string, macros: Array<Macro>): TestPlugin => ({ name, parts: { macros, templates: [record] } })
-    const buildContext = makeBuildContext(
+    const generation = makeGeneration(
       makeConfig({ adapter: inputAdapter(), plugins: [macroPlugin('pluginA', [rename('-1'), rename('-2')]), macroPlugin('pluginB', [])] }),
     )
-    resolve(buildContext)
+    generation.resolve()
 
-    await runPasses(buildContext)
+    await generation.runPasses()
 
     expect(seen.filter((entry) => entry.name?.startsWith('Pet'))).toStrictEqual([
       { plugin: 'pluginA', name: 'Pet-1-2' },
@@ -219,10 +219,10 @@ describe('build template rendering', () => {
         ],
       },
     }
-    const boomContext = makeBuildContext(makeConfig({ adapter: inputAdapter(), plugins: [boomPlugin] }))
-    resolve(boomContext)
+    const boomGeneration = makeGeneration(makeConfig({ adapter: inputAdapter(), plugins: [boomPlugin] }))
+    boomGeneration.resolve()
 
-    const { diagnostics } = await runPasses(boomContext)
+    const { diagnostics } = await boomGeneration.runPasses()
 
     expect(diagnostics.find((diagnostic) => diagnostic.severity === 'error')).toMatchObject({
       code: 'KUBB_PLUGIN_FAILED',
@@ -236,19 +236,19 @@ describe('build template rendering', () => {
       { name: 'types', options: { output: { path: 'types' } } },
       { name: 'zod', options: { output: { path: 'zod' } }, parts: { resolver: { name: (name: string) => `${name}Schema` } } },
     ]
-    const sharedContext = createBuildContext(
+    const sharedGeneration = new Generation(
       makeConfig({ root: '/project', adapter: inputAdapter(), plugins, output: { path: './gen/animals', write: false }, shared: { path: './gen/common' } }),
       { sharedSchemas: { names: ['Pet'], clean: false, written: new Map() } },
     )
-    resolve(sharedContext)
-    await runPasses(sharedContext)
+    sharedGeneration.resolve()
+    await sharedGeneration.runPasses()
 
     const file = (pluginName: string, name: string) =>
-      readResolver({ build: sharedContext, name: pluginName, requirePlugin: sharedContext.requirePlugin }).file({
+      readResolver({ build: sharedGeneration, name: pluginName, requirePlugin: sharedGeneration.requirePlugin }).file({
         name,
         extname: '.ts',
         root: '/project/gen/animals',
-        output: sharedContext.plugins.get(pluginName)!.options.output,
+        output: sharedGeneration.plugins.get(pluginName)!.options.output,
       }).path
     expect(file('types', 'Pet')).toBe('/project/gen/common/types/pet.ts')
     expect(file('zod', 'Pet')).toBe('/project/gen/common/zod/pet.ts')
