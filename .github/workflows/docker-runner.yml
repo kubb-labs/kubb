@@ -12,12 +12,12 @@ on:
       - 'docker/runner/.dockerignore'
       - 'docker/runner/data/**'
       - 'docker/runner/server/**'
-      - 'configs/base.json'
+      - 'configs/tsconfig.base.json'
   # Builds and smoke tests the image without pushing it.
   pull_request:
     paths:
       - 'docker/runner/**'
-      - 'configs/base.json'
+      - 'configs/tsconfig.base.json'
       - 'pnpm-workspace.yaml'
       - 'pnpm-lock.yaml'
       - '.github/workflows/docker-runner.yml'
