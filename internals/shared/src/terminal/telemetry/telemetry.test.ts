@@ -68,7 +68,12 @@ describe('toTelemetryStep', () => {
     toTelemetryStep({
       type: 'kubb:action:done',
       data: {
-        ...{ id: '1', kind: 'command', step: 'format', command: 'oxfmt', duration: 5, ...data },
+        id: '1',
+        kind: 'command',
+        step: 'format',
+        command: 'oxfmt',
+        duration: 5,
+        ...data,
         ...(exitCode === undefined ? { status: 'success' } : { status: 'failed', exitCode, error: { message: 'failed' } }),
       },
       run: { id: 'run-1' },

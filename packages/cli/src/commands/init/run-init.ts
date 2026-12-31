@@ -5,7 +5,7 @@ import * as clack from '@clack/prompts'
 import type { DryRunExtension } from '@gunshi/plugin-dryrun'
 import { ConfigEditOperation, editConfig, generateConfigFile, initDefaults, KUBB_CONFIG_FILENAME, KUBB_PACKAGE_NAME, loadConfigs } from '@internals/shared'
 import { exitCodeOf, isInteractiveRun, logBlock, logError, logIntro, logOutro, logStep, logWarn, withSpinner } from '@internals/shared/cli'
-import { exists, formatMs, getElapsedMs, pluralize, write } from '@internals/utils'
+import { exists, formatMs, getElapsedMs, pluralize, settled, write } from '@internals/utils'
 import { createKubb, Diagnostics, readInstalledPackages, type RegistryEntry } from '@kubb/core'
 import { fetchRegistryIndex, incompatibility, installSpec } from '../../registry/registry.ts'
 import { Installer } from '../../package-manager/installer.ts'
@@ -16,18 +16,23 @@ import { missingPluginDependencies, resolvePlugins } from './plugin-selection.ts
 import { findSpecFiles, isHttpUrl, readSpecInfo } from './spec-files.ts'
 import { version } from '../../../package.json'
 
-async function fetchPlugins(): Promise<Array<RegistryEntry>> {
-  const entries = await fetchRegistryIndex()
+async function fetchPlugins(signal: AbortSignal): Promise<Array<RegistryEntry>> {
+  const entries = await fetchRegistryIndex({ signal })
   return entries.filter((entry) => entry.kind === 'plugin')
 }
 
-function cancelAndExit(message = 'Operation canceled.'): never {
+/**
+ * Thrown when the user cancels a prompt. `run` catches it and returns with exit code 0.
+ */
+class Canceled extends Error {}
+
+function cancel(message = 'Operation canceled.'): never {
   clack.cancel(message)
-  process.exit(0)
+  throw new Canceled(message)
 }
 
 function unwrap<T>(value: T): Exclude<T, symbol> {
-  if (clack.isCancel(value)) cancelAndExit()
+  if (clack.isCancel(value)) cancel()
   return value as Exclude<T, symbol>
 }
 
@@ -116,19 +121,20 @@ function generateCommand({ packageManager, script, watch }: { packageManager: Pa
  */
 export async function run({ yes, input: inputFlag, output: outputFlag, plugins: pluginsFlag, dryRun }: InitOptions): Promise<void> {
   const cwd = process.cwd()
+  const registryRequest = new AbortController()
 
   if (!yes) logIntro({ title: isInteractiveRun({ yes, dryRun: dryRun.enabled }) ? undefined : 'Set up Kubb' })
 
   try {
     // Start the registry fetch now but await it only at the plugin step, so the first prompt never waits on the network
-    const registry = fetchPlugins()
-    registry.catch(() => {})
+    const registry = fetchPlugins(registryRequest.signal)
+    void settled(registry)
     const supportedPlugins = async () => (await registry).filter((entry) => !incompatibility(entry.manifest))
 
     if (!(await exists(path.join(cwd, 'package.json')))) {
       if (!yes) {
         const shouldInit = unwrap(await clack.confirm({ message: 'No package.json found. Would you like to create one?', initialValue: true }))
-        if (!shouldInit) cancelAndExit()
+        if (!shouldInit) cancel()
       }
 
       const packageManager = await createPackageManager({ cwd })
@@ -283,7 +289,7 @@ export async function run({ yes, input: inputFlag, output: outputFlag, plugins: 
     const configPath = path.join(cwd, KUBB_CONFIG_FILENAME)
     if (answered && !yes && (await exists(configPath))) {
       const overwrite = unwrap(await clack.confirm({ message: `${KUBB_CONFIG_FILENAME} exists. Overwrite it?`, initialValue: false }))
-      if (!overwrite) cancelAndExit('Keeping existing configuration.')
+      if (!overwrite) cancel('Keeping existing configuration.')
     }
 
     // Install `kubb` at the running CLI's version and each plugin at the version the registry pins
@@ -350,6 +356,11 @@ export async function run({ yes, input: inputFlag, output: outputFlag, plugins: 
     }
     logOutro(`${styleText('green', '✓ Kubb is set up')}\n   ${styleText('dim', 'Next')}  ${generateCommand({ packageManager, script, watch: true })}`)
   } catch (error) {
+    if (error instanceof Canceled) {
+      // A request that is still open would keep the process alive after the cancel message.
+      registryRequest.abort()
+      return
+    }
     logError(styleText('red', 'An error occurred during initialization'))
     logError(Diagnostics.format(Diagnostics.from(error)).join('\n'))
     process.exitCode = exitCodeOf(error)

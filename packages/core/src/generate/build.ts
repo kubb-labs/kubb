@@ -248,6 +248,7 @@ export class Generation implements BuildState {
         const { name } = plugin
         const parts = toParts({ plugin: name, returned: await plugin.setup?.(ctx.options, ctx) })
         const resolver = setResolver({ build: this, plugin, resolver: parts.resolver || undefined })
+        // oxlint-disable-next-line typescript/unbound-method -- The walk calls `render` with its arguments alone, never with `this`.
         plugin.templates = present(parts.templates).map(({ kind, render }) => ({ name: `${name} ${kind} template`, kind, render: render as never }))
         plugin.macros = present(parts.macros)
         plugin.printer = parts.printer || undefined
