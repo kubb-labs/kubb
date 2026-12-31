@@ -699,8 +699,6 @@ export type NormalizedPlugin<TOptions extends PluginType = PluginType> = Plugin<
   macros?: Array<Macro>
   printer?: PrinterFactory
   finalize?: Exclude<PluginParts['finalize'], false | null | undefined>
-  /** One printer per options object, so one for the base options and one per matching override. */
-  printers?: WeakMap<object, unknown>
   /** What the walk kept, set when the walk starts for a plugin with templates. */
   walk?: WalkState
 }
