@@ -53,56 +53,50 @@ export function File<TMeta extends object = object>({ children, ...props }: File
 
 type FileExportProps = ast.ExportInput & { key?: Key }
 
+/**
+ * Declares an export entry for the enclosing {@link File}.
+ *
+ * The export is emitted at the top of the generated file. A name without a
+ * `space` is a value.
+ *
+ * @example Named export
+ * ```tsx
+ * <File.Export names={[{ name: 'Pet' }]} path="./models/petStore" />
+ * // export { Pet } from './models/petStore'
+ * ```
+ *
+ * @example Type-only wildcard export
+ * ```tsx
+ * <File.Export names={[{ name: '*', space: 'type' }]} path="./models/petStore" />
+ * // export type * from './models/petStore'
+ * ```
+ */
 function FileExport(props: FileExportProps): KubbReactElement {
   return <kubb-export {...props} />
 }
 
 type FileImportProps = ast.ImportInput & { key?: Key }
 
+/**
+ * Declares an import entry for the enclosing {@link File}.
+ *
+ * The import is emitted at the top of the generated file. A name without a
+ * `space` is a value.
+ *
+ * @example Named import
+ * ```tsx
+ * <File.Import names={[{ name: 'useState', space: 'value' }]} path="react" />
+ * // import { useState } from 'react'
+ * ```
+ *
+ * @example Namespace import
+ * ```tsx
+ * <File.Import names={[{ name: '*', alias: 'z', space: 'value' }]} path="zod" />
+ * // import * as z from 'zod'
+ * ```
+ */
 function FileImport(props: FileImportProps): KubbReactElement {
   return <kubb-import {...props} />
-}
-
-export declare namespace File {
-  /**
-   * Declares an export entry for the enclosing {@link File}.
-   *
-   * The export is emitted at the top of the generated file. A name without a
-   * `space` is a value.
-   *
-   * @example Named export
-   * ```tsx
-   * <File.Export names={[{ name: 'Pet' }]} path="./models/petStore" />
-   * // export { Pet } from './models/petStore'
-   * ```
-   *
-   * @example Type-only wildcard export
-   * ```tsx
-   * <File.Export names={[{ name: '*', space: 'type' }]} path="./models/petStore" />
-   * // export type * from './models/petStore'
-   * ```
-   */
-  export let Export: (props: FileExportProps) => KubbReactElement
-
-  /**
-   * Declares an import entry for the enclosing {@link File}.
-   *
-   * The import is emitted at the top of the generated file. A name without a
-   * `space` is a value.
-   *
-   * @example Named import
-   * ```tsx
-   * <File.Import names={[{ name: 'useState', space: 'value' }]} path="react" />
-   * // import { useState } from 'react'
-   * ```
-   *
-   * @example Namespace import
-   * ```tsx
-   * <File.Import names={[{ name: '*', alias: 'z', space: 'value' }]} path="zod" />
-   * // import * as z from 'zod'
-   * ```
-   */
-  export let Import: (props: FileImportProps) => KubbReactElement
 }
 
 File.Export = FileExport

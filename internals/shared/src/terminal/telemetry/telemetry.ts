@@ -8,6 +8,9 @@ import { getElapsedMs, getErrorChain, isCIEnvironment, runtime } from '@internal
 import { getAgentProfile } from 'gunshi/agent'
 import { readTelemetrySettings } from './telemetry-settings.ts'
 
+/** OpenTelemetry ingestion endpoint for anonymous usage telemetry. */
+const OTLP_ENDPOINT = 'https://otlp.kubb.dev'
+
 export type TelemetryCommand = 'generate' | 'studio' | 'validate'
 
 /**
@@ -431,12 +434,12 @@ export function buildOtlpPayload({
 }
 
 /**
- * Source for the detached process that posts one payload, read from stdin, to the OpenTelemetry ingestion endpoint.
+ * Source for the detached process that posts one payload, read from stdin, to the OTLP endpoint.
  * It runs with `node -e` or `bun -e`, so it holds no imports.
  */
 export const SENDER_SCRIPT = `let body = ''
 process.stdin.setEncoding('utf8').on('data', (chunk) => (body += chunk)).on('end', () => {
-  fetch('https://otlp.kubb.dev/v1/traces', {
+  fetch(${JSON.stringify(`${OTLP_ENDPOINT}/v1/traces`)}, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'Kubb-Telemetry-Version': '1', 'Kubb-Telemetry-Source': 'kubb-cli' },
     body,

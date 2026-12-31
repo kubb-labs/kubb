@@ -10,7 +10,7 @@ const isDeno = 'Deno' in globalThis
  * runtime.name // 'bun' when run with `bun kubb`, 'node' otherwise
  * ```
  */
-export const runtime: Readonly<{ isBun: boolean } & ReturnType<typeof detect>> = { isBun, ...detect() }
+export const runtime = { isBun, ...detect() } as const
 
 function detect(): { name: 'bun' | 'deno' | 'node'; version: string } {
   if (isBun) return { name: 'bun', version: process.versions.bun ?? '' }

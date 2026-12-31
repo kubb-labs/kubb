@@ -71,8 +71,7 @@ export const kubbEventTypes = [
   'kubb:message',
   'kubb:diagnostic',
   'kubb:run:done',
-] as const
-kubbEventTypes satisfies ReadonlyArray<KubbEventType>
+] as const satisfies Array<KubbEventType>
 
 export { createTimeline } from '@internals/shared'
 export type { KubbActionKind, KubbEvent, KubbEventPayloads, KubbEventType, KubbStep } from '@kubb/core'
@@ -446,7 +445,7 @@ export const MAX_FILES_PER_REQUEST = 50
 export const MAX_PAGE_LINES = 2000
 
 /** Largest document `readDocument` sends. Above it the reply would not fit in one message to Studio, which takes 32 MB. */
-export const MAX_DOCUMENT_BYTES: number = 24 * 1024 * 1024
+export const MAX_DOCUMENT_BYTES = 24 * 1024 * 1024
 
 /**
  * Connection payload returned by {@link RunnerApi.connect}. Carries only what Studio renders, with
@@ -582,6 +581,5 @@ export const RunnerPermission = {
   REMOVE: 'allowRemove',
   INPUT_EDIT: 'allowInputEdit',
   EXEC: 'allowExec',
-} as const
-RunnerPermission satisfies Record<string, keyof RunnerPermissions>
+} as const satisfies Record<string, keyof RunnerPermissions>
 export type RunnerPermission = ValueOf<typeof RunnerPermission>

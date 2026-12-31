@@ -1,5 +1,5 @@
 import { addRspackPlugin, addVitePlugin, addWebpackPlugin, defineNuxtModule } from '@nuxt/kit'
-import type { NuxtModule } from '@nuxt/schema'
+import '@nuxt/schema'
 
 import rspack from './rspack.ts'
 import type { UnpluginKubbOptions } from './unplugin/unplugin-factory.ts'
@@ -8,7 +8,7 @@ import webpack from './webpack.ts'
 
 export type ModuleOptions = UnpluginKubbOptions
 
-const module: NuxtModule<ModuleOptions, ModuleOptions, false> = defineNuxtModule<ModuleOptions>({
+export default defineNuxtModule<ModuleOptions>({
   meta: {
     name: 'nuxt-unplugin-kubb',
     configKey: 'unpluginKubb',
@@ -24,5 +24,3 @@ const module: NuxtModule<ModuleOptions, ModuleOptions, false> = defineNuxtModule
     addRspackPlugin(() => rspack(options), buildOptions)
   },
 })
-
-export default module

@@ -49,8 +49,7 @@ const studioEventNames = {
   studioDisconnected: 'studio:disconnected',
   studioRequestDone: 'studio:request:done',
   studioMessage: 'studio:message',
-} as const
-studioEventNames satisfies Record<string, keyof StudioEventPayloads>
+} as const satisfies Record<string, keyof StudioEventPayloads>
 
 export type StudioEventNames = typeof studioEventNames
 

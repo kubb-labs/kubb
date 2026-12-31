@@ -47,7 +47,7 @@ function intersect(slices: Array<Array<DiscriminatorValue | null>>): Array<Discr
  * Returns the values a parsed union member allows for the discriminator property. A nested
  * `oneOf`/`anyOf` allows the values of any of its alternatives.
  */
-export function memberValues(node: ast.SchemaNode, propertyName: string, seen: Set<ast.SchemaNode> = new Set()): Array<DiscriminatorValue | null> {
+export function memberValues(node: ast.SchemaNode, propertyName: string, seen = new Set<ast.SchemaNode>()): Array<DiscriminatorValue | null> {
   if (seen.has(node)) return []
   seen.add(node)
   const target = ast.ref.getTarget(node) ?? node

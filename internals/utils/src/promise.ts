@@ -75,6 +75,28 @@ class LastEntryStore<TKey, TValue> extends BoundedStore<TKey, TValue> {
   }
 }
 
+/**
+ * Creates a store for `memo`. With no options it is a `Map`. Each option changes one thing:
+ *
+ * - `weak` holds the keys weakly, in a `WeakMap`, so an entry goes away with its key.
+ * - `max` bounds the store: it empties itself before the entry that would pass `max`, which keeps a
+ *   cache in a long-running process from growing without end. `max: 1` keeps only the last entry.
+ *
+ * @example
+ * `const patterns = memo.create<string, RegExp>()`
+ *
+ * @example Freed with its key
+ * `const refs = memo.create<SchemaNode, Array<string>>({ weak: true })`
+ *
+ * @example Bounded
+ * `const names = memo.create<string, string>({ max: 100_000 })`
+ *
+ * @example Many values per key
+ * ```ts
+ * const filesByPlugin = memo.create<string, Array<string>>()
+ * memo(filesByPlugin, 'plugin-ts', () => []).push('models.ts')
+ * ```
+ */
 function createStore<TKey, TValue>(options?: { weak?: false; max?: undefined }): Map<TKey, TValue>
 function createStore<TKey extends WeakKey, TValue>(options: { weak: true; max?: undefined }): WeakMap<TKey, TValue>
 function createStore<TKey, TValue>(options: { max: number; weak?: false }): Store<TKey, TValue>
@@ -83,32 +105,6 @@ function createStore<TKey, TValue>({ weak, max }: { weak?: boolean; max?: number
   if (max === undefined) return new Map<TKey, TValue>()
   if (max !== 1) return new BoundedStore<TKey, TValue>(max)
   return new LastEntryStore<TKey, TValue>()
-}
-
-export declare namespace memo {
-  /**
-   * Creates a store for `memo`. With no options it is a `Map`. Each option changes one thing:
-   *
-   * - `weak` holds the keys weakly, in a `WeakMap`, so an entry goes away with its key.
-   * - `max` bounds the store: it empties itself before the entry that would pass `max`, which keeps a
-   *   cache in a long-running process from growing without end. `max: 1` keeps only the last entry.
-   *
-   * @example
-   * `const patterns = memo.create<string, RegExp>()`
-   *
-   * @example Freed with its key
-   * `const refs = memo.create<SchemaNode, Array<string>>({ weak: true })`
-   *
-   * @example Bounded
-   * `const names = memo.create<string, string>({ max: 100_000 })`
-   *
-   * @example Many values per key
-   * ```ts
-   * const filesByPlugin = memo.create<string, Array<string>>()
-   * memo(filesByPlugin, 'plugin-ts', () => []).push('models.ts')
-   * ```
-   */
-  export let create: typeof createStore
 }
 
 memo.create = createStore

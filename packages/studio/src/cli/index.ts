@@ -1,5 +1,5 @@
 import '../global.ts'
-import { type Command, define } from 'gunshi'
+import { define } from 'gunshi'
 import { command as listCommand } from './commands/list.ts'
 import { command as pairCommand } from './commands/pair.ts'
 import { command as permissionsCommand } from './commands/permissions.ts'
@@ -9,7 +9,7 @@ import { command as startCommand, runCommand } from './commands/start.ts'
 import { command as stopCommand } from './commands/stop.ts'
 import { command as unpairCommand } from './commands/unpair.ts'
 
-export const command: Command = define({
+export const command = define({
   ...runCommand,
   name: 'studio',
   description: 'Connect this project to Kubb Studio, or manage its pairing and builds. Alone, it runs `run`.',

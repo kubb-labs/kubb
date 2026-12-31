@@ -17,33 +17,25 @@ import { operationKey } from './operation-key.ts'
  * resolver.param.query(node) // 'ListPetsQuery'
  * ```
  */
-export const resolverOperationParams: {
-  readonly param: {
-    name(node: OperationNode, param: ParameterNode): string
-    path(node: OperationNode): string
-    query(node: OperationNode): string
-    headers(node: OperationNode): string
-    cookies(node: OperationNode): string
-  }
-} = defineResolver({
+export const resolverOperationParams = defineResolver({
   param: {
-    name(node, param) {
+    name(node: OperationNode, param: ParameterNode): string {
       const name = this.name(`${node.operationId} ${param.in} ${param.name}`)
       return this.resolveName({ key: operationKey(node, 'param', 'name', param.in, param.name), name })
     },
-    path(node) {
+    path(node: OperationNode): string {
       const name = this.name(`${node.operationId} Path`)
       return this.resolveName({ key: operationKey(node, 'param', 'path'), name })
     },
-    query(node) {
+    query(node: OperationNode): string {
       const name = this.name(`${node.operationId} Query`)
       return this.resolveName({ key: operationKey(node, 'param', 'query'), name })
     },
-    headers(node) {
+    headers(node: OperationNode): string {
       const name = this.name(`${node.operationId} Headers`)
       return this.resolveName({ key: operationKey(node, 'param', 'headers'), name })
     },
-    cookies(node) {
+    cookies(node: OperationNode): string {
       const name = this.name(`${node.operationId} Cookies`)
       return this.resolveName({ key: operationKey(node, 'param', 'cookies'), name })
     },

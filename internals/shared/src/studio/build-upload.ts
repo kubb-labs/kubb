@@ -1,5 +1,5 @@
 /** Largest build tarball Studio accepts. */
-export const MAX_BUILD_BYTES: number = 50 * 1024 * 1024
+export const MAX_BUILD_BYTES = 50 * 1024 * 1024
 
 /** Metadata part of `POST /v1/builds` (or `POST /api/builds`). The `tarball` part carries the packed package. */
 export type BuildUploadMetadata = {

@@ -1,7 +1,5 @@
-import { createRolldownPlugin, type UnpluginInstance } from 'unplugin'
+import { createRolldownPlugin } from 'unplugin'
 
-import { unpluginFactory, type UnpluginKubbOptions } from './unplugin/unplugin-factory.ts'
+import { unpluginFactory } from './unplugin/unplugin-factory.ts'
 
-const plugin: UnpluginInstance<UnpluginKubbOptions | undefined>['rolldown'] = createRolldownPlugin(unpluginFactory)
-
-export default plugin
+export default createRolldownPlugin(unpluginFactory)

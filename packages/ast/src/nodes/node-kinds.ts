@@ -143,5 +143,4 @@ export const schemaTypes = {
    * Impossible value (`never`).
    */
   never: 'never',
-} as const
-schemaTypes satisfies Record<SchemaType, SchemaType>
+} as const satisfies Record<SchemaType, SchemaType>

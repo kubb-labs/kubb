@@ -6,7 +6,7 @@ const KUBB_ELEMENT = Symbol.for('kubb.element')
  * Fragment marker. A `<>…</>` compiles to `jsx(Fragment, …)`, and `renderJsx`
  * unwraps it while walking the tree.
  */
-export const Fragment: unique symbol = Symbol.for('kubb.fragment')
+export const Fragment = Symbol.for('kubb.fragment')
 
 /**
  * Create a Kubb JSX element. The automatic JSX runtime calls this for every tag,
@@ -25,8 +25,8 @@ export function isKubbElement(value: unknown): value is KubbReactElement {
   return typeof value === 'object' && value !== null && (value as { $$typeof?: unknown }).$$typeof === KUBB_ELEMENT
 }
 
-export const jsx: typeof createElement = createElement
-export const jsxs: typeof createElement = createElement
-export const jsxDEV: typeof createElement = createElement
+export const jsx = createElement
+export const jsxs = createElement
+export const jsxDEV = createElement
 
 export type * from './jsx-namespace.d.ts'

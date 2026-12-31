@@ -1,5 +1,5 @@
 import { nodeKinds } from './node-kinds.ts'
-import { type BaseNode, type NodeFactory, nodeFactory } from './base.ts'
+import { type BaseNode, nodeFactory } from './base.ts'
 import type { ContentNode } from './content.ts'
 
 /**
@@ -44,4 +44,4 @@ export type RequestBodyNode = BaseNode & {
 /**
  * Creates a `RequestBodyNode`.
  */
-export const createRequestBody: NodeFactory<RequestBodyNode> = nodeFactory(nodeKinds.requestBody)
+export const createRequestBody = nodeFactory<RequestBodyNode>(nodeKinds.requestBody)
