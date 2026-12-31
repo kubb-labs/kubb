@@ -57,6 +57,7 @@ beforeEach(async () => {
 })
 
 afterEach(async () => {
+  vi.useRealTimers()
   vi.unstubAllEnvs()
   await rm(home, { recursive: true, force: true })
 })
@@ -100,7 +101,29 @@ describe('CredentialStore.clear', () => {
     await expect(readFile(new CredentialStore().path, 'utf8')).resolves.toContain('brave-otter')
 
     await expect(new CredentialStore().clear('token')).resolves.toBe(false)
+    await expect(readFile(new CredentialStore().path, 'utf8')).resolves.toBe('{}')
+    await expect(new CredentialStore().read()).resolves.toBeNull()
+  })
+
+  it('keeps saying the keychain holds the secrets until it answers, then removes the file', async () => {
+    await new CredentialStore().write({ studioUrl: 'https://kubb.studio', token: 'token', privateKey: 'pem', runnerId: '1', runnerSlug: 'brave-otter' })
+    keychain.available = false
+
+    await expect(new CredentialStore().clear()).resolves.toBe(false)
+    await expect(new CredentialStore().clear()).resolves.toBe(false)
+    expect(keychain.items.size).toBe(2)
+
+    keychain.available = true
+    await expect(new CredentialStore().clear()).resolves.toBe(true)
+    expect(keychain.items.size).toBe(0)
     await expect(readFile(new CredentialStore().path, 'utf8')).rejects.toThrow(/ENOENT/)
+  })
+
+  it('resolves false for a credential paired without a runner key when no keychain answers, since the file cannot tell', async () => {
+    keychain.available = false
+    await new CredentialStore().write({ studioUrl: 'https://kubb.studio', token: 'token', runnerId: '1', runnerSlug: 'brave-otter' })
+
+    await expect(new CredentialStore().clear()).resolves.toBe(false)
   })
 
   it('resolves true when the token and the runner key were in the credential file, with no keychain', async () => {
@@ -143,7 +166,7 @@ describe('CredentialStore.read', () => {
     expect(file).not.toHaveProperty('token')
     expect(file).not.toHaveProperty('privateKey')
     await expect(new CredentialStore().read()).resolves.toMatchObject({ token: 'token', privateKey: 'pem' })
-    await expect(new CredentialStore().tokenStore()).resolves.toBe('the system keychain')
+    await expect(new CredentialStore().tokenLocation()).resolves.toBe('the system keychain')
 
     await new CredentialStore().clear()
     expect(keychain.items.size).toBe(0)
@@ -155,7 +178,7 @@ describe('CredentialStore.read', () => {
 
     expect(JSON.parse(await readFile(new CredentialStore().path, 'utf8'))).toMatchObject({ token: 'token', privateKey: 'pem' })
     await expect(new CredentialStore().read()).resolves.toMatchObject({ token: 'token', privateKey: 'pem' })
-    await expect(new CredentialStore().tokenStore()).resolves.toBe(new CredentialStore().path)
+    await expect(new CredentialStore().tokenLocation()).resolves.toBe(new CredentialStore().path)
   })
 
   it('keeps only the secret the keychain refuses in the credential file', async () => {
@@ -275,7 +298,6 @@ describe('CredentialStore.update', () => {
 
     answer(null)
     await update
-    vi.useRealTimers()
   })
 
   const stored = { studioUrl: 'https://kubb.studio', token: 'token', runnerId: '1', runnerSlug: 'brave-otter' }

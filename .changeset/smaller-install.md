@@ -8,7 +8,7 @@
 '@kubb/build': patch
 ---
 
-Installing `kubb` now takes about 10 MB on disk in place of 27 MB.
+Installing `kubb` now takes about 13 MB on disk in place of 27 MB.
 
 - The packages ship minified JavaScript with source maps that hold no source text. Function and class names are kept, so a stack trace still names its frames. Run Node with `--enable-source-maps` to get the original file and line.
 - Pure JavaScript dependencies, such as `js-yaml`, `gunshi`, `@clack/prompts`, and `@readme/openapi-parser`, are bundled into each package and no longer installed next to it.

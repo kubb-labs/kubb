@@ -120,6 +120,7 @@ export async function login({ studioUrl, autoOpen }: StudioOptions, { signal, pr
   // The spinner only starts once a code is shown.
   let waiting = false
   let countdown: NodeJS.Timeout | undefined
+  const store = new CredentialStore()
 
   try {
     const privateKey = generateRunnerKey()
@@ -128,7 +129,7 @@ export async function login({ studioUrl, autoOpen }: StudioOptions, { signal, pr
       type: 'local',
       name: path.basename(process.cwd()),
       hostname: hostname(),
-      machineId: await new CredentialStore().machineId(),
+      machineId: await store.machineId(),
       privateKey,
       signal,
       onCode: (session) => {
@@ -177,14 +178,14 @@ export async function login({ studioUrl, autoOpen }: StudioOptions, { signal, pr
       runnerSlug: runner.slug,
       ...(organization?.slug ? { organizationSlug: organization.slug } : {}),
     }
-    const credentials = await new CredentialStore().update((stored) => {
+    const credentials = await store.update((stored) => {
       // Read under the lock, so permissions saved while the pairing waited are kept.
       const previous = stored ?? previousCredentials
       const keepsIdentity = previous?.studioUrl === studioUrl && previous.runnerId === runner.id
       return { ...paired, ...(keepsIdentity && previous.projects ? { projects: previous.projects } : {}) }
     })
 
-    console.log(`Token stored in ${await new CredentialStore().tokenStore()}`)
+    console.log(`Token stored in ${await store.tokenLocation()}`)
 
     return credentials
   } catch (error) {
@@ -230,12 +231,13 @@ export async function redeemPairing(
   { studioUrl }: Pick<StudioOptions, 'studioUrl'>,
   { pairingCode, signal }: { pairingCode: string; signal?: AbortSignal | undefined },
 ): Promise<Credentials> {
+  const store = new CredentialStore()
   const privateKey = generateRunnerKey()
   const { token, runner, organization, expiresIn } = await redeemPairingCode({
     studioUrl,
     pairingCode,
     name: path.basename(process.cwd()),
-    machineId: await new CredentialStore().machineId(),
+    machineId: await store.machineId(),
     privateKey,
     signal,
   })
@@ -252,13 +254,13 @@ export async function redeemPairing(
     ...(organization?.slug ? { organizationSlug: organization.slug } : {}),
   }
   // Pairing again from the same client and machine finds the same runner, so its saved permissions carry forward.
-  const credentials = await new CredentialStore().update((stored) => {
+  const credentials = await store.update((stored) => {
     const keepsIdentity = stored?.studioUrl === studioUrl && stored.runnerId === runner.id
     return { ...paired, ...(keepsIdentity && stored.projects ? { projects: stored.projects } : {}) }
   })
 
   logStep(`Paired as ${runner.name}${organization?.slug ? ` · org ${organization.slug}` : ''} with a pairing code`)
-  console.log(`Token stored in ${await new CredentialStore().tokenStore()}`)
+  console.log(`Token stored in ${await store.tokenLocation()}`)
 
   return credentials
 }

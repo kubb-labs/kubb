@@ -104,6 +104,7 @@ function stubProject({ stored = null, ci = false, tty = true }: ProjectOptions =
 
   return {
     write,
+    refresh,
     clear,
     copy,
     [Symbol.dispose]() {
@@ -457,7 +458,7 @@ describe('connect', () => {
     expect(pairRunner).toHaveBeenCalledTimes(2)
   })
 
-  it('refreshes a token stored by a release without token refresh before it connects, and stores the new one', async () => {
+  it('refreshes a token stored by a release without token refresh before it connects, and saves it over the one it replaced', async () => {
     using project = stubProject({ stored: { ...credentials, issuedAt: undefined } })
     vi.mocked(renewRunnerToken).mockResolvedValueOnce({ token: 'refreshed-token' })
     const calls = mockConnection()
@@ -466,23 +467,9 @@ describe('connect', () => {
     await connect(options, { onCredentials })
 
     expect(renewRunnerToken).toHaveBeenCalledWith(expect.objectContaining({ studioUrl: options.studioUrl, token: 'token', machineId: 'machine-secret' }))
-    expect(project.write).toHaveBeenCalledWith(expect.objectContaining({ token: 'refreshed-token', issuedAt: expect.any(String) }))
+    expect(project.refresh).toHaveBeenCalledWith(expect.objectContaining({ token: 'refreshed-token', issuedAt: expect.any(String) }), ['token'])
     expect(calls.map(({ token }) => token)).toStrictEqual(['refreshed-token'])
     expect(onCredentials).toHaveBeenCalledWith(expect.objectContaining({ token: 'refreshed-token' }))
-  })
-
-  it('does not store a refreshed token over credentials another pairing replaced', async () => {
-    const stale = { ...credentials, issuedAt: undefined }
-    using project = stubProject({ stored: stale })
-    vi.mocked(CredentialStore.prototype.read)
-      .mockResolvedValueOnce(stale)
-      .mockResolvedValue({ ...stale, token: 'paired-elsewhere' })
-    vi.mocked(renewRunnerToken).mockResolvedValueOnce({ token: 'refreshed-token' })
-    mockConnection()
-
-    await connect(options)
-
-    expect(project.write).not.toHaveBeenCalledWith(expect.objectContaining({ token: 'refreshed-token' }))
   })
 
   it('hands the stored runner key to the connection and the refresh, and connects without one when it has none', async () => {

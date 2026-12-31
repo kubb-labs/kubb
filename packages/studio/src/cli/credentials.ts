@@ -99,16 +99,12 @@ function fileSecret(value: unknown): string | undefined {
   return typeof value === 'string' && value ? value : undefined
 }
 
-function hashToken(token: string): string {
-  return hash('sha256', token)
-}
-
 /**
  * Whether `token` is the one the credential file stands for: the token in it, or the keychain token its hash names.
  */
 function isStoredToken(file: StoredCredentials, token: string): boolean {
   const inFile = fileSecret(file.token)
-  return inFile ? inFile === token : file.tokenHash === hashToken(token)
+  return inFile ? inFile === token : file.tokenHash === hash('sha256', token)
 }
 
 /**
@@ -187,9 +183,9 @@ export class CredentialStore {
   /** The {@link getProjectKubbHome} folder that holds the credential file, the lock, and the machine secret. */
   readonly home: string
 
-  constructor(project = getProjectRoot()) {
-    this.project = project
-    this.home = getProjectKubbHome(project)
+  constructor() {
+    this.project = getProjectRoot()
+    this.home = getProjectKubbHome(this.project)
   }
 
   /**
@@ -229,7 +225,7 @@ export class CredentialStore {
   /**
    * Where this project's token is kept, for output: the system keychain, or the path of the credential file.
    */
-  async tokenStore(): Promise<string> {
+  async tokenLocation(): Promise<string> {
     const stored = await readCredentialFile(this.home)
     return stored && !fileSecret(stored.token) ? 'the system keychain' : this.path
   }
@@ -237,7 +233,7 @@ export class CredentialStore {
   /**
    * Writes the credential into the project folder, which only its owner can open. The token and the
    * runner key go to the system keychain instead when one accepts them, so a copy of the folder does
-   * not carry them.
+   * not carry them. It takes no lock: {@link CredentialStore.update} is the way to change a stored credential.
    */
   async write(credentials: Credentials): Promise<void> {
     const keyInKeychain = await this.#storeSecret('privateKey', credentials.privateKey)
@@ -292,7 +288,8 @@ export class CredentialStore {
   /**
    * Forgets the stored credential. Succeeds when there was nothing to forget. Given a `token`, a
    * credential another process stored since, with a different token, is kept. Resolves `false` when
-   * the keychain may hold the token or the runner key and did not answer, so they are still there.
+   * the keychain may hold the token or the runner key and did not answer. An empty credential file
+   * then stays, so a later call asks the keychain again.
    */
   clear(token?: string): Promise<boolean> {
     return this.#withLock(async (assertOwner) => {
@@ -304,8 +301,12 @@ export class CredentialStore {
       const forgotten = await Promise.all((['token', 'privateKey'] as const).map((secret) => this.#forgetSecret(secret)))
 
       // A secret that is not in the file is in the keychain, where a refreshed token can leave the runner key alone.
+      // A credential paired without a runner key reads the same, so it counts as left behind when no keychain answers.
       const inKeychain = stored && (!fileSecret(stored.token) || !fileSecret(stored.privateKey))
-      return !inKeychain || forgotten.every(Boolean)
+      const left = Boolean(inKeychain) && !forgotten.every(Boolean)
+      // An empty file reads as not paired, and tells the next clear that the keychain still has to answer.
+      if (left) await writePrivateFile(this.path, '{}')
+      return !left
     })
   }
 
@@ -377,7 +378,7 @@ export class CredentialStore {
   #writeFile({ privateKey, token, ...credentials }: Credentials, inKeychain: Record<Secret, boolean>): Promise<void> {
     const stored = {
       ...credentials,
-      ...(inKeychain.token ? { tokenHash: hashToken(token) } : { token }),
+      ...(inKeychain.token ? { tokenHash: hash('sha256', token) } : { token }),
       ...(inKeychain.privateKey ? {} : { privateKey }),
       project: this.project,
     }

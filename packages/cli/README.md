@@ -155,7 +155,7 @@ runs `start --attach`.
 The first run pairs the project. The CLI prints a short code, and you approve it in Studio. The
 CLI then stores a credential per project, under `~/.kubb/projects/`. The project is the folder that
 holds `kubb.config.ts`, found by walking up from the current folder, or the current folder when
-there is none. Later runs reuse the token. The token and the pairing key go to the system keychain
+there is none. Later runs reuse the token. The token and the runner key go to the system keychain
 when one is available, and into the credential file otherwise. Set `KUBB_HOME` to store the
 credential files somewhere other than `~/.kubb`.
 
