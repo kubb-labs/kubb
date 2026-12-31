@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createRuntimeConfig } from './runtimeConfig.ts'
+import { createRuntimeConfig } from './runtime-config.ts'
 
 describe('createRuntimeConfig', () => {
   it('defaults the config path to the bundled data/kubb.config.ts', () => {

@@ -2,8 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createRun, Diagnostics } from '@kubb/core'
 import type * as studioModule from '@kubb/studio'
 import type { ConnectRunnerOptions, RunnerConnection, RunnerEvent } from '@kubb/studio'
-import type * as loggerModule from './utils/logger.ts'
-import type { Credentials } from './utils/storage.ts'
+import type * as loggerModule from './logger.ts'
+import type { Credentials } from './storage.ts'
 
 const pairRunner = vi.fn()
 const connectRunner = vi.fn()
@@ -41,9 +41,9 @@ vi.mock('@kubb/studio', async (importOriginal) => ({
   PairingCanceledError,
   defaultStudioUrl: 'https://kubb.studio',
 }))
-vi.mock('./utils/configLoader.ts', () => ({ createConfigLoader: () => ({ load: loadConfigs }) }))
-vi.mock('./utils/logger.ts', async (importOriginal) => ({ ...(await importOriginal<typeof loggerModule>()), logger }))
-vi.mock('./utils/storage.ts', () => ({
+vi.mock('./config-loader.ts', () => ({ createConfigLoader: () => ({ load: loadConfigs }) }))
+vi.mock('./logger.ts', async (importOriginal) => ({ ...(await importOriginal<typeof loggerModule>()), logger }))
+vi.mock('./storage.ts', () => ({
   createCredentialStore: () => ({
     read: async (studioUrl: string) => (store.credentials?.studioUrl === studioUrl ? store.credentials : null),
     write: async (credentials: typeof store.credentials) => void (store.credentials = credentials),

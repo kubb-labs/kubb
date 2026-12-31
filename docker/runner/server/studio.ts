@@ -18,11 +18,11 @@ import {
 } from '@kubb/studio'
 import runnerPackage from '../package.json' with { type: 'json' }
 import kubbPackage from 'kubb/package.json' with { type: 'json' }
-import { type ConfigLoader, createConfigLoader } from './utils/configLoader.ts'
-import { loadBuild } from './utils/loadBuild.ts'
-import { logger, maskToken, redactUrls } from './utils/logger.ts'
-import { createRuntimeConfig, type RuntimeConfig } from './utils/runtimeConfig.ts'
-import { type CredentialStore, type Credentials, createCredentialStore } from './utils/storage.ts'
+import { type ConfigLoader, createConfigLoader } from './config-loader.ts'
+import { loadBuild } from './load-build.ts'
+import { logger, maskToken, redactUrls } from './logger.ts'
+import { createRuntimeConfig, type RuntimeConfig } from './runtime-config.ts'
+import { type CredentialStore, type Credentials, createCredentialStore } from './storage.ts'
 
 const version = runnerPackage.version
 const kubbVersion = kubbPackage.version
