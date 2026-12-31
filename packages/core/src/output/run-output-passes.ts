@@ -64,7 +64,7 @@ async function runToolPass({ pass, setting, targets, run, cwd, signal }: ToolPas
 
   // Nothing to run over when a directory was never written: the tool would fail on an
   // empty target (oxlint with --no-ignore reports "No files found to lint").
-  for (const target of targets.filter((target) => existsSync(target))) {
+  for (const target of targets.filter((candidate) => existsSync(candidate))) {
     const result = await runCommand({ run, step: pass.kind, command: tool.command, args: tool.args(target), cwd, signal })
     if (!result.success) return result.error
   }

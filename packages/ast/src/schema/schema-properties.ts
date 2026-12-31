@@ -50,8 +50,8 @@ function walkSchema(node: SchemaNode, through: 'union' | 'intersection', visit: 
     visited.add(current)
     visit(current)
 
-    if (current.type === 'ref') return walk(getTarget(current))
-    if (current.type === through) for (const member of current.members ?? []) walk(member)
+    if (current.type === 'ref') walk(getTarget(current))
+    else if (current.type === through) for (const member of current.members ?? []) walk(member)
   }
 
   walk(node)
@@ -74,7 +74,7 @@ export function getSchemaLiteralValues(node: SchemaNode): ReadonlyArray<LiteralV
     const values = new Set<LiteralValue>()
     walkSchema(node, 'union', (current) => {
       if (current.type !== 'enum') return
-      for (const { value } of current.namedEnumValues ?? current.enumValues?.map((value) => ({ value })) ?? []) values.add(value)
+      for (const value of current.namedEnumValues?.map((item) => item.value) ?? current.enumValues ?? []) values.add(value)
     })
     return Object.freeze([...values])
   })

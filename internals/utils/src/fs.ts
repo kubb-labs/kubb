@@ -139,7 +139,7 @@ export async function writeRaw(path: string, content: string): Promise<void> {
     if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
     await mkdir(dirname(resolved), { recursive: true })
     await new Promise<void>((resolvePromise, reject) =>
-      writeFile(resolved, content, { encoding: 'utf-8' }, (error) => (error ? reject(error) : resolvePromise())),
+      writeFile(resolved, content, { encoding: 'utf-8' }, (retryError) => (retryError ? reject(retryError) : resolvePromise())),
     )
   }
 }

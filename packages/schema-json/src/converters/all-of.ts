@@ -52,7 +52,9 @@ export function convertSingleAllOf({ schema: declared, name, nullable, parse, re
   const [member, ...others] = schema.allOf ?? []
   if (!member || others.length) return undefined
 
-  const hasConditionalMember = declared.allOf?.some((member) => isAnnotationMember(member) && Object.keys(member).some((key) => conditionalKeys.has(key)))
+  const hasConditionalMember = declared.allOf?.some(
+    (declaredMember) => isAnnotationMember(declaredMember) && Object.keys(declaredMember).some((key) => conditionalKeys.has(key)),
+  )
   if (!hasConditionalMember) {
     const { allOf: _allOf, ...keywords } = schema
     const narrowed = parseNarrowed({ member, keywords, name, parse, refs })

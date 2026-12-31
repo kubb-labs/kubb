@@ -12,8 +12,8 @@ export function createSchemaPlugin(prefix: string, importFrom?: string): Plugin 
   return defineExtension({
     kind: 'plugin',
     meta: { name: `plugin-${prefix}` },
-    setup: (options: { output?: { path: string } }) => ({
-      options: { output: options.output ?? { path: prefix } },
+    setup: ({ output }: { output?: { path: string } }) => ({
+      options: { output: output ?? { path: prefix } },
       templates: [
         defineTemplate({
           kind: 'Schema',

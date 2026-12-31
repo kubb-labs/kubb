@@ -4,7 +4,7 @@
  * `combineImports` also drops imports nothing references. This works on a file's members, not on
  * schema content.
  */
-import path from 'node:path'
+import { dirname, isAbsolute, relative } from 'node:path'
 import process from 'node:process'
 import { memo } from '@internals/utils'
 import type { ExportNode, ImportNode, ModuleName, SourceNode, Space } from '../nodes/file.ts'
@@ -17,7 +17,7 @@ const IDENTIFIER_CHAR = /[\p{ID_Continue}$\u200C\u200D]/u
 
 // Whole code points, so a surrogate pair such as `𐐀` counts as the one character it is.
 function codePointBefore({ source, index }: { source: string; index: number }): string | undefined {
-  return [...source.slice(Math.max(0, index - 2), index)].at(-1)
+  return Array.from(source.slice(Math.max(0, index - 2), index)).at(-1)
 }
 
 function codePointAt({ source, index }: { source: string; index: number }): string | undefined {
@@ -25,10 +25,13 @@ function codePointAt({ source, index }: { source: string; index: number }): stri
   return point === undefined ? undefined : String.fromCodePoint(point)
 }
 
+function isIdentifierChar(char: string | undefined): boolean {
+  return char !== undefined && IDENTIFIER_CHAR.test(char)
+}
+
 function occursAsIdentifier({ source, name }: { source: string; name: string }): boolean {
-  const isPart = (char: string | undefined) => char !== undefined && IDENTIFIER_CHAR.test(char)
   for (let index = source.indexOf(name); index !== -1; index = source.indexOf(name, index + 1)) {
-    if (!isPart(codePointBefore({ source, index })) && !isPart(codePointAt({ source, index: index + name.length }))) return true
+    if (!isIdentifierChar(codePointBefore({ source, index })) && !isIdentifierChar(codePointAt({ source, index: index + name.length }))) return true
   }
   return false
 }
@@ -87,11 +90,11 @@ const specifierCache = memo.create<string, Map<string, string>>({ max: 10_000 })
  */
 export function getRelativePath(root: string, filePath: string): string {
   // A relative input resolves against the working directory, so that directory is part of its key.
-  const rootKey = path.isAbsolute(root) && path.isAbsolute(filePath) ? root : `${process.cwd()}\u0000${root}`
+  const rootKey = isAbsolute(root) && isAbsolute(filePath) ? root : `${process.cwd()}\u0000${root}`
   const byPath = memo(specifierCache, rootKey, () => new Map<string, string>())
   return memo(byPath, filePath, () => {
-    const relative = path.relative(path.dirname(root), filePath).replaceAll('\\', '/')
-    return relative.startsWith('../') ? relative : `./${relative}`
+    const specifierPath = relative(dirname(root), filePath).replaceAll('\\', '/')
+    return specifierPath.startsWith('../') ? specifierPath : `./${specifierPath}`
   })
 }
 
@@ -104,6 +107,11 @@ function sortKey(statement: Statement): string {
   const form = statement.form === 'named' ? '1' : '0'
   const space = statement.space === 'type' ? '0' : '1'
   return `${form}:${space}:${specifier(statement)}:${statement.names.map(label).toSorted().join('\0')}`
+}
+
+// What a statement binds from a path, so the same name from two paths stays two.
+function bindingKey(from: string, item: ModuleName): string {
+  return `${from}\0${item.alias ?? item.name}`
 }
 
 function mergeStatements(statements: Array<Statement>, keep: (item: ModuleName, statement: Statement) => boolean = () => true): Array<Statement> {
@@ -124,13 +132,13 @@ function mergeStatements(statements: Array<Statement>, keep: (item: ModuleName, 
 
   const result = [...merged.values()].map(({ statement }) => statement)
   // A name kept as a value also serves its type uses, so a type statement from the same path must not bind it again.
-  const bound = ({ path, item }: { path: string; item: ModuleName }) => `${path}\0${item.alias ?? item.name}`
-  const values = new Set(result.filter(({ space }) => space === 'value').flatMap(({ path, names }) => names.map((item) => bound({ path, item }))))
-  return result
-    .map((statement) =>
-      statement.space === 'type' ? { ...statement, names: statement.names.filter((item) => !values.has(bound({ path: statement.path, item }))) } : statement,
-    )
-    .filter((statement) => statement.names.length > 0)
+  const values = new Set(
+    result.filter(({ space }) => space === 'value').flatMap((statement) => statement.names.map((item) => bindingKey(statement.path, item))),
+  )
+  for (const statement of result) {
+    if (statement.space === 'type') statement.names = statement.names.filter((item) => !values.has(bindingKey(statement.path, item)))
+  }
+  return result.filter((statement) => statement.names.length > 0)
 }
 
 /**

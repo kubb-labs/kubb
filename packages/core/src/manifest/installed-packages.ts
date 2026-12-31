@@ -49,7 +49,7 @@ export async function readInstalledPackages({ root, packages = [], resolveFrom =
   return Promise.all(
     [...new Set([...dependencies, ...packages])].filter(isPackageName).map(async (name): Promise<InstalledPackage> => {
       // Found on disk rather than resolved, because an `exports` map may hide `package.json` and the manifest.
-      const dir = await findPackageDir(requires.flatMap((require) => require.resolve.paths(name) ?? []).map((dir) => path.join(dir, name)))
+      const dir = await findPackageDir(requires.flatMap((require) => require.resolve.paths(name) ?? []).map((nodeModules) => path.join(nodeModules, name)))
       if (!dir) return { package: name }
       try {
         const { version } = (await readJSON(path.join(dir, 'package.json'))) as { version?: unknown }
