@@ -20,14 +20,14 @@ export type Options = Partial<Record<'entry' | 'dtsEntry', UserConfig['entry']>>
   alias?: Record<string, string>
 }
 
-type SourceMap = { sources: Array<string>; sourcesContent?: Array<string | null> }
+type SourceMap = { sourcesContent?: Array<string | null> }
 
 /**
- * Drops the source text of bundled libraries from the source maps. The maps still point at the
- * library files, and Kubb's own source stays in full.
+ * Drops the embedded source text from the source maps, which is more than half of their size.
+ * The maps keep their mappings, so a stack trace still resolves to its file and line.
  */
-const sourceMapWithoutLibrarySources: Plugin = {
-  name: 'kubb:source-map-without-library-sources',
+const sourceMapWithoutSources: Plugin = {
+  name: 'kubb:source-map-without-sources',
   async writeBundle(options, bundle) {
     const dir = options.dir
     if (!dir) return
@@ -43,8 +43,7 @@ const sourceMapWithoutLibrarySources: Plugin = {
           )
           if (!map?.sourcesContent) return
 
-          map.sourcesContent = map.sourcesContent.map((content, index) => (map.sources[index]?.includes('node_modules') ? null : content))
-          await writeFile(file, JSON.stringify(map))
+          await writeFile(file, JSON.stringify({ ...map, sourcesContent: undefined }))
         }),
     )
   },
@@ -88,7 +87,7 @@ export function packageBuilds({
       minify: true,
       publint: 'ci-only',
       outputOptions: { keepNames: true },
-      plugins: [sourceMapWithoutLibrarySources],
+      plugins: [sourceMapWithoutSources],
     },
     // Declarations inline types from other libraries than the JavaScript does, so the list does not apply.
     { entry: dtsEntry, ...shared, deps: { ...deps, onlyBundle: false }, dts: { dtsOnly: true, tsconfig: '../../tsconfig.dts.json' } },
