@@ -64,8 +64,6 @@ Use `createKubb` from `@kubb/core`, which skips the `defineConfig` defaults, inc
 
 ### `Kubb` instance members
 
-`Kubb` is the type of what `createKubb` returns. The class behind it is not exported, so `new Kubb()` does not work.
-
 | Member        | Type                                    | Description                                                                     |
 | ------------- | --------------------------------------- | ------------------------------------------------------------------------------- |
 | `.generate()` | `(options?) => Promise<GenerateResult>` | Runs the build and the output passes, and sends their events to `run`, when set |
