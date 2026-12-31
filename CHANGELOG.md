@@ -1,5 +1,45 @@
 # Changelog
 
+## v5.45.7 — Dec 30, 2026
+
+### @kubb/adapter-oas
+
+#### Bug Fixes
+
+- Add `placeholder` and `multiline` to the option entries of `kubb-extension.json`.
+  
+  - `placeholder` is an example that Kubb Studio shows in an empty `text`, `number`, or `list` field.
+  - `multiline` gives a `text` option a field for several lines, such as a file banner.
+  
+  ```diff
+  -  { "key": "banner", "path": ["output", "banner"], "label": "Banner", "type": "text" }
+  +  { "key": "banner", "path": ["output", "banner"], "label": "Banner", "type": "text", "placeholder": "/* eslint-disable */", "multiline": true }
+  ``` ([#5197](https://github.com/kubb-labs/kubb/pull/5197), [`1b0bfa0`](https://github.com/kubb-labs/kubb/commit/1b0bfa0d637d00927501174e1e12aed26b2a86f0))
+
+### @kubb/core
+
+#### Bug Fixes
+
+- Mark `provides`, `requires`, and `media` in `kubb-extension.json` as deprecated, since Kubb v6 ignores them.
+  
+  - Editors show the fields as deprecated through the JSON Schema. They keep working in v5.
+  - Use `dependencies` for an extension that must be in the config, and `optionalDependencies` when any one of several is enough. ([#5197](https://github.com/kubb-labs/kubb/pull/5197), [`1b0bfa0`](https://github.com/kubb-labs/kubb/commit/1b0bfa0d637d00927501174e1e12aed26b2a86f0))
+- Add `placeholder` and `multiline` to the option entries of `kubb-extension.json`.
+  
+  - `placeholder` is an example that Kubb Studio shows in an empty `text`, `number`, or `list` field.
+  - `multiline` gives a `text` option a field for several lines, such as a file banner.
+  
+  ```diff
+  -  { "key": "banner", "path": ["output", "banner"], "label": "Banner", "type": "text" }
+  +  { "key": "banner", "path": ["output", "banner"], "label": "Banner", "type": "text", "placeholder": "/* eslint-disable */", "multiline": true }
+  ``` ([#5197](https://github.com/kubb-labs/kubb/pull/5197), [`1b0bfa0`](https://github.com/kubb-labs/kubb/commit/1b0bfa0d637d00927501174e1e12aed26b2a86f0))
+
+### Contributors
+
+Thanks to everyone who contributed to this release:
+
+[@stijnvanhulle](https://github.com/stijnvanhulle)
+
 ## v5.45.6 — Dec 30, 2026
 
 ### @kubb/cli
