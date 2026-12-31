@@ -1,6 +1,6 @@
 import { nodeKinds } from './node-kinds.ts'
 import { applyOptionality } from './optionality.ts'
-import type { BaseNode } from './base.ts'
+import type { BaseNode, Loose } from './base.ts'
 import type { EncodingNode, ExampleNode } from './content.ts'
 import type { SchemaNode } from './schema.ts'
 
@@ -78,7 +78,7 @@ export type ParameterNode = BaseNode & {
   extensions?: Record<string, unknown> | undefined
 }
 
-export type UserParameterNode = Pick<ParameterNode, 'name' | 'in' | 'schema'> & Partial<Omit<ParameterNode, 'kind' | 'name' | 'in' | 'schema'>>
+export type UserParameterNode = Pick<ParameterNode, 'name' | 'in' | 'schema'> & Loose<Omit<ParameterNode, 'kind' | 'name' | 'in' | 'schema'>>
 
 /**
  * Creates a `ParameterNode`. `required` defaults to `false`, and the schema's

@@ -66,11 +66,11 @@ export type BuildOptions = Pick<StudioOptions, 'configPath' | 'studioUrl' | 'log
 export type StudioValues = {
   config?: string | undefined
   url?: string | undefined
-  open?: boolean
+  open?: boolean | undefined
   /** `kubb studio start --attach`: stay in this terminal instead of starting the background worker. */
-  attach?: boolean
+  attach?: boolean | undefined
   /** `kubb studio run --detach`: start the background worker instead of staying in this terminal. */
-  detach?: boolean
+  detach?: boolean | undefined
   logLevel?: CLIOptions['logLevel'] | undefined
 } & Partial<Record<keyof typeof studioPermissionArgs, boolean>>
 
@@ -104,7 +104,7 @@ export type PreparedConnection = {
 export async function prepareConnection(options: StudioOptions, signal?: AbortSignal): Promise<PreparedConnection> {
   const { configPath } = await loadProjectConfigs(options)
   const pairingCode = takePairingCode()
-  const stored = pairingCode ? null : await new CredentialStore().read()
+  const stored = pairingCode ? undefined : await new CredentialStore().read()
   const credentials = await (async () => {
     // A pairing code is a fresh request to pair, so it wins over a stored pairing.
     if (pairingCode) return redeemPairing(options, { pairingCode, signal })
@@ -140,10 +140,10 @@ async function follow({ runner, onEvent }: { runner: RunnerConnection; onEvent: 
 }
 
 export type ConnectContext = {
-  prepared?: PreparedConnection
+  prepared?: PreparedConnection | undefined
   signal?: AbortSignal | undefined
-  onState?: (state: WorkerState) => void | Promise<void>
-  onCredentials?: (credentials: Credentials) => void
+  onState?: ((state: WorkerState) => void | Promise<void>) | undefined
+  onCredentials?: ((credentials: Credentials) => void) | undefined
 }
 
 /** What one project connection keeps between reconnects. */

@@ -127,14 +127,14 @@ for await (const { success, kubb } of createKubb(configs).generate()) {
 
 ### `GenerateResult` fields {#generateresult-fields}
 
-| Field         | Type                   | Description                                                                         |
-| ------------- | ---------------------- | ----------------------------------------------------------------------------------- |
-| `success`     | `boolean`              | `false` when the build or an output pass reported an error                          |
-| `files`       | `Array<GeneratedFile>` | The generated files, with their source as `text` when `output.write` is `false`     |
-| `diagnostics` | `Array<Diagnostic>`    | Problems from the build, plus a `performance` diagnostic per plugin                 |
-| `input`       | `InputNode \| null`    | The parsed spec, or `null`                                                          |
-| `document`    | `unknown`              | The source document the adapter parsed, such as bundled OpenAPI, or `null`          |
-| `sources`     | `Array<string>`        | The files and URLs the adapter read. `undefined` if untracked or nothing was parsed |
+| Field         | Type                     | Description                                                                         |
+| ------------- | ------------------------ | ----------------------------------------------------------------------------------- |
+| `success`     | `boolean`                | `false` when the build or an output pass reported an error                          |
+| `files`       | `Array<GeneratedFile>`   | The generated files, with their source as `text` when `output.write` is `false`     |
+| `diagnostics` | `Array<Diagnostic>`      | Problems from the build, plus a `performance` diagnostic per plugin                 |
+| `input`       | `InputNode \| undefined` | The parsed spec, or `undefined`                                                     |
+| `document`    | `unknown`                | The source document the adapter parsed, such as bundled OpenAPI, or `undefined`     |
+| `sources`     | `Array<string>`          | The files and URLs the adapter read. `undefined` if untracked or nothing was parsed |
 
 ## `Diagnostics` {#diagnostics}
 

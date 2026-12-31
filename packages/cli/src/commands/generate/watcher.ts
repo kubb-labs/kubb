@@ -47,13 +47,13 @@ export async function startWatcher(
   cb: (path: Array<string>) => Promise<void>,
   log: WatcherLog = { info: console.log, error: console.log },
 ): Promise<() => Promise<void>> {
-  let debounceTimer: ReturnType<typeof setTimeout> | null = null
+  let debounceTimer: ReturnType<typeof setTimeout> | undefined
 
   const onChange = (file: string): void => {
     log.info(formatChange({ target: relative(process.cwd(), file), removed: !existsSync(file) }))
     if (debounceTimer) clearTimeout(debounceTimer)
     debounceTimer = setTimeout(() => {
-      debounceTimer = null
+      debounceTimer = undefined
       void cb(path)
     }, WATCHER_DEBOUNCE_MS)
   }

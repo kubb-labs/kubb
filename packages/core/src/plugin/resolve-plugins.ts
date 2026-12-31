@@ -22,14 +22,24 @@ const defaultPluginOptions = (): NormalizedPlugin['options'] => ({ output: { pat
  * options, running `output` through `normalizeOutput`.
  */
 export function normalizePluginOptions(rawOptions: Plugin['options'], pluginName: string): NormalizedPlugin['options'] {
-  const options: NormalizedPlugin['options'] = { ...defaultPluginOptions(), ...rawOptions }
-  const group = 'group' in options ? (options.group as Group | null | undefined) : undefined
+  const defaults = defaultPluginOptions()
+  const raw: Partial<NormalizedPlugin['options']> & { group?: Group | undefined } = rawOptions ?? {}
+  // An option set to `undefined` keeps its default, as a left out one does.
+  const options: NormalizedPlugin['options'] = {
+    ...raw,
+    output: raw.output ?? defaults.output,
+    exclude: raw.exclude ?? defaults.exclude,
+    override: raw.override ?? defaults.override,
+  }
+  const { group } = raw
   options.output = normalizeOutput({ output: options.output, group, pluginName })
   // An override replaces `output` as a whole, so its `output` needs the same `mode` default.
-  options.override = options.override?.map((entry) => {
-    const { output } = entry.options as { output?: Output }
+  options.override = options.override.map((entry) => {
+    const entryOptions: { output?: Output | undefined; group?: Group | undefined } = entry.options
+    const { output } = entryOptions
     if (!output) return entry
-    const entryGroup = 'group' in entry.options ? (entry.options.group as Group | null | undefined) : group
+    // An override that sets `group`, also to `undefined`, replaces the plugin's.
+    const entryGroup = 'group' in entryOptions ? entryOptions.group : group
     return { ...entry, options: { ...entry.options, output: normalizeOutput({ output, group: entryGroup, pluginName }) } }
   })
   assertFilterPatterns({ options, pluginName })
@@ -45,7 +55,7 @@ function assertFilterPatterns({ options, pluginName }: { options: NormalizedPlug
 }
 
 function assertFilter({ filter, option, pluginName }: { filter: unknown; option: string; pluginName: string }): void {
-  const invalid = ({ message, help, cause }: { message: string; help: string; cause?: Error }) =>
+  const invalid = ({ message, help, cause }: { message: string; help: string; cause?: Error | undefined }) =>
     new Diagnostics.Error({
       code: Diagnostics.code.invalidPluginOptions,
       severity: 'error',

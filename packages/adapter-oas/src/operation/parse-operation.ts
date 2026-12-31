@@ -37,22 +37,22 @@ function getResponseStatusCodes({ schema }: Operation): Array<string> {
 }
 
 /**
- * Returns the response object for a status code, resolving a `$ref` through `refs`. `null` when absent.
+ * Returns the response object for a status code, resolving a `$ref` through `refs`. `undefined` when absent.
  */
-function getResponseByStatusCode({ operation, refs, statusCode }: OperationContext & { statusCode: string | number }): ResponseObject | null {
+function getResponseByStatusCode({ operation, refs, statusCode }: OperationContext & { statusCode: string | number }): ResponseObject | undefined {
   const responses = operation.schema.responses as Record<string, ResponseObject | ReferenceObject> | undefined
   if (!responses || isReference(responses)) {
-    return null
+    return undefined
   }
 
   return refs.deref<ResponseObject>(responses[statusCode])
 }
 
 /**
- * Resolves the operation's request body, dereferencing a `$ref` through `refs`. Returns `null`
+ * Resolves the operation's request body, dereferencing a `$ref` through `refs`. Returns `undefined`
  * when the operation has no request body or it cannot be resolved.
  */
-function getRequestBody({ operation, refs }: OperationContext): OpenAPIV3_1.RequestBodyObject | null {
+function getRequestBody({ operation, refs }: OperationContext): OpenAPIV3_1.RequestBodyObject | undefined {
   return refs.deref<OpenAPIV3_1.RequestBodyObject>(operation.schema.requestBody)
 }
 
@@ -70,7 +70,7 @@ export function getParameters({ operation, refs }: OperationContext): Array<{ pa
     })
 
   const pathPointer = `#/paths/${escapePointerToken(operation.path)}`
-  const operationParams = resolveParams(operation.schema?.parameters || [], getOperationPointer(operation))
+  const operationParams = resolveParams(operation.schema?.parameters ?? [], getOperationPointer(operation))
   const pathLevelParams = resolveParams((operation.pathItem as { parameters?: Array<unknown> }).parameters ?? [], pathPointer)
 
   const paramMap = new Map<string, { param: ParameterObject; pointer: string }>()
@@ -119,7 +119,7 @@ function parseRequestBody({ operation, operationName, pointer, ctx }: RequestBod
       omit: 'readOnly',
       refs,
       document,
-      parse: (schema) => (schema ? ast.schema.applyOptionality(parseSchema({ schema, name: requestBodyName }), bodyRequired) : null),
+      parse: (schema) => (schema === undefined ? undefined : ast.schema.applyOptionality(parseSchema({ schema, name: requestBodyName }), bodyRequired)),
     })
     return entry ? [ast.factory.createContent({ contentType: ct, ...entry })] : []
   })
@@ -147,9 +147,13 @@ function parseResponseHeaders({
   responsePointer,
   responseName,
   ctx: { options, parseSchema, refs },
-}: Pick<ResponseContext, 'ctx'> & { response: ResponseObject | null; responsePointer: string; responseName: string | undefined }): Array<ast.ParameterNode> {
+}: Pick<ResponseContext, 'ctx'> & {
+  response: ResponseObject | undefined
+  responsePointer: string
+  responseName: string | undefined
+}): Array<ast.ParameterNode> {
   return Object.entries(response?.headers ?? {}).flatMap(([name, value]) => {
-    const header = name.toLowerCase() === 'content-type' ? null : refs.deref<OpenAPIV3_1.HeaderObject>(value)
+    const header = name.toLowerCase() === 'content-type' ? undefined : refs.deref<OpenAPIV3_1.HeaderObject>(value)
     if (!header) return []
     const param: ParameterObject = { ...header, name, in: 'header' }
     return [parseParameter({ param, pointer: `${responsePointer}/headers/${escapePointerToken(name)}`, parentName: responseName, options, parseSchema, refs })]
@@ -175,7 +179,9 @@ function parseResponse({ operation, key, operationName, pointer, ctx }: Response
       refs,
       document,
       parse: (schema) =>
-        schema && Object.keys(schema).length > 0 ? parseSchema({ schema, name: responseName }) : ast.factory.createSchema({ type: options.emptySchemaType }),
+        schema === false || (typeof schema === 'object' && Object.keys(schema).length > 0)
+          ? parseSchema({ schema, name: responseName })
+          : ast.factory.createSchema({ type: options.emptySchemaType }),
     })
 
   const declaredContentTypes = Object.keys(content ?? {})

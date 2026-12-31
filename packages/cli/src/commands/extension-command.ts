@@ -190,5 +190,5 @@ export async function confirmEntry({
 export function failedEdit(outcomes: Array<ConfigEditOutcome>): string | undefined {
   const failed = outcomes.find((outcome) => !outcome.applied)
 
-  return failed && (failed.reason ?? 'the config file was not changed')
+  return failed && !failed.applied ? failed.reason : undefined
 }

@@ -85,7 +85,7 @@ export type ContentNode = BaseNode & {
    * Property keys to exclude from the generated type via `Omit<Type, Keys>`.
    * Set when a referenced schema has `readOnly`/`writeOnly` fields that should be omitted.
    */
-  keysToOmit?: Array<string> | null | undefined
+  keysToOmit?: Array<string> | undefined
   /**
    * Serialization settings per body property that sets at least one field in the spec's `encoding`.
    */

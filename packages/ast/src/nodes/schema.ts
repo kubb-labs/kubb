@@ -42,10 +42,8 @@ export type SchemaNodeBase = BaseNode & {
   /**
    * Schema name for named definitions (for example, `"Pet"`).
    * Inline schemas omit this field.
-   * `null` means Kubb has processed this and determined there is no applicable name.
-   * `undefined` means the name has not been set yet.
    */
-  name?: string | null | undefined
+  name?: string | undefined
   /**
    * Short schema title.
    */
@@ -316,7 +314,7 @@ export type EnumSchemaNode = SchemaNodeBase & {
    */
   type: 'enum'
   /**
-   * Enum values in simple form.
+   * Enum values in simple form. The parser sets `nullable: true` for an enum that allows `null`, and never emits a `null` member.
    */
   enumValues?: Array<string | number | boolean | null> | undefined
   /**
@@ -349,9 +347,8 @@ export type RefSchemaNode = SchemaNodeBase & {
   type: 'ref'
   /**
    * Referenced schema name.
-   * `null` means Kubb has processed this and determined there is no applicable name.
    */
-  name?: string | null | undefined
+  name?: string | undefined
   /**
    * Original `$ref` path, for example, `#/components/schemas/Order`.
    * Used to resolve names later.
@@ -373,7 +370,7 @@ export type RefSchemaNode = SchemaNodeBase & {
    *
    * A symbol key, so it is copied by a spread and left out of JSON.
    */
-  [refTarget]?: SchemaNode
+  [refTarget]?: SchemaNode | undefined
 }
 
 /**
@@ -635,9 +632,9 @@ export type CreateSchemaObjectInput = Omit<ObjectSchemaNode, 'kind' | 'propertie
 }
 export type CreateSchemaRefInput = Omit<RefSchemaNode, 'kind'> & {
   /**
-   * The parsed schema the ref points at, for `ast.ref.getTarget`. Leave it out, or pass `null`, when the ref does not resolve or is circular.
+   * The parsed schema the ref points at, for `ast.ref.getTarget`. Leave it out when the ref does not resolve or is circular.
    */
-  schema?: SchemaNode | null | undefined
+  schema?: SchemaNode | undefined
 }
 export type CreateSchemaInput = CreateSchemaObjectInput | CreateSchemaRefInput | DistributiveOmit<Exclude<SchemaNode, ObjectSchemaNode | RefSchemaNode>, 'kind'>
 export type CreateSchemaOutput<T extends CreateSchemaInput> = SchemaNodeByType[T['type']] & { kind: 'Schema' }

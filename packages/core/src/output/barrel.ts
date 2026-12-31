@@ -273,21 +273,21 @@ export type GetBarrelFilesParams = {
    */
   index: BarrelIndex
   /** Absolute directory to root the barrel(s) at, a subtree of the index root. Defaults to the index root. */
-  targetPath?: string
+  targetPath?: string | undefined
   /** `'all'` re-exports whole modules (`export * from './x'`), `'named'` only the indexable named symbols. */
   barrelType: BarrelType
   /** One `index.ts` per sub-directory, each re-exporting only what is directly inside it. */
-  nested?: boolean
+  nested?: boolean | undefined
   /** Add PascalCase namespace exports for immediate subdirectories and enable nested barrels. */
-  namespace?: boolean
+  namespace?: boolean | undefined
   /** Extra exports to forward from plugin barrels into the root barrel. */
-  additionalExports?: ReadonlyArray<ast.ExportNode>
+  additionalExports?: ReadonlyArray<ast.ExportNode> | undefined
   /** Also generate a barrel for each sub-directory when `nested` is false. */
-  recursive?: boolean
+  recursive?: boolean | undefined
   /**
    * Collision identities reported by related barrel generations in the same build.
    */
-  reportedCollisions?: Set<string>
+  reportedCollisions?: Set<string> | undefined
 }
 
 /**

@@ -1,8 +1,7 @@
 import type { ast } from '@kubb/ast'
-import type { Key, KubbReactElement, KubbReactNode } from '../kubb-react-element.ts'
+import type { KubbReactElement, KubbReactNode } from '../kubb-react-element.ts'
 
 export type ConstProps = Omit<ast.ConstNode, 'kind' | 'nodes'> & {
-  key?: Key | undefined
   /**
    * Child nodes rendered as the initializer expression of the constant.
    */

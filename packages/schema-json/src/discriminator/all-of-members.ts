@@ -64,7 +64,7 @@ export function removeInheritedDiscriminator({
 }): Array<SchemaObject | ReferenceObject> {
   const inherited = new Set(
     members.flatMap((member) => {
-      const parent = isReference(member) ? refs.resolve<SchemaObject>(member.$ref, { report: false }) : null
+      const parent = isReference(member) ? refs.resolve<SchemaObject>(member.$ref, { report: false }) : undefined
       return (parent && getDiscriminator(parent)?.propertyName) || []
     }),
   )
@@ -92,7 +92,7 @@ export function extractDiscriminatedAllOfMembers({
   narrowBase = false,
 }: {
   allOfMembers: Array<SchemaObject | ReferenceObject>
-  name: string | null | undefined
+  name: string | undefined
   refs: Refs
   /**
    * Also collects the child's discriminant values when the parent is a plain discriminated object, and keeps that parent in `members`.

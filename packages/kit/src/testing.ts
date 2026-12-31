@@ -52,7 +52,7 @@ export async function renderTemplate<TOptions extends PluginType = PluginType>(
   const result = await createKubb({
     input: {},
     output: { path: 'gen', write: false, defaultBanner: false },
-    adapter: { name: 'test', meta: { name: 'test' }, options: {}, parse: async () => ({ node, document: null }), validate: async () => {} },
+    adapter: { name: 'test', meta: { name: 'test' }, options: {}, parse: async () => ({ node }), validate: async () => {} },
     plugins: [...plugins, plugin()],
   }).generate({ throwOnError: false })
 

@@ -168,7 +168,7 @@ function signature({ async: isAsync, generics, params, returnType }: Pick<ast.Fu
 /**
  * Puts the JSDoc block, when it renders to something, above `declaration`.
  */
-function withJSDoc({ jsDoc, declaration }: { jsDoc?: ast.JSDocNode | null | undefined; declaration: string }): string {
+function withJSDoc({ jsDoc, declaration }: { jsDoc: ast.JSDocNode | undefined; declaration: string }): string {
   const jsDocStr = jsDoc ? printJSDoc(jsDoc) : ''
 
   return jsDocStr ? `${jsDocStr}\n${declaration}` : declaration
@@ -178,7 +178,7 @@ function withJSDoc({ jsDoc, declaration }: { jsDoc?: ast.JSDocNode | null | unde
  * Converts a {@link ast.JSDocNode} to a `/** … *\/` block, dropping blank comments.
  */
 function printJSDoc(jsDoc: ast.JSDocNode): string {
-  const comments = (jsDoc.comments ?? []).filter((c) => c != null)
+  const comments = (jsDoc.comments ?? []).filter((c) => c !== undefined)
   if (comments.length === 0) return ''
 
   const lines = comments

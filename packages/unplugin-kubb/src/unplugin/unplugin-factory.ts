@@ -3,7 +3,7 @@ import { createKubb, type Diagnostic, Diagnostics, eventName, type KubbEvent, ty
 import { findConfigFile, loadConfigFile, logLevel, printSummary, toGenerationResult } from '@kubb/core/internal'
 import { applyDefaults } from './apply-defaults.ts'
 import type { UnpluginFactory } from 'unplugin'
-import { generateModule, resolveInput, selectConfig, toRealPath } from './generate-module.ts'
+import { generateModule, hasInput, resolveInput, selectConfig, toRealPath } from './generate-module.ts'
 import { stripTypes } from './strip-types.ts'
 
 export type UnpluginKubbOptions = {
@@ -74,7 +74,7 @@ export const unpluginFactory: UnpluginFactory<UnpluginKubbOptions | undefined, t
   const loadConfigsOnce = () => (loaded ??= loadConfigs())
 
   async function runBuild() {
-    const configs = (await loadConfigsOnce()).filter((config) => config.input).map(applyDefaults)
+    const configs = (await loadConfigsOnce()).filter(hasInput).map(applyDefaults)
     // Every config builds, so a failing one does not hide the others' output or errors. The first failure fails the host build.
     let failed: Array<Diagnostic> | undefined
     const kubb = createKubb(configs)

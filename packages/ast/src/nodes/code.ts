@@ -37,22 +37,22 @@ export type ConstNode = BaseNode & {
   /**
    * Whether the declaration should be exported.
    */
-  export?: boolean | null | undefined
+  export?: boolean | undefined
   /**
    * Explicit type annotation.
    *
    * @example Type reference
    * `'Pet'`
    */
-  type?: string | null | undefined
+  type?: string | undefined
   /**
    * JSDoc documentation metadata.
    */
-  JSDoc?: JSDocNode | null | undefined
+  JSDoc?: JSDocNode | undefined
   /**
    * Whether to append `as const` to the declaration.
    */
-  asConst?: boolean | null | undefined
+  asConst?: boolean | undefined
   /**
    * Child nodes representing the value of the constant (children of the `Const` component).
    * Each entry is a {@link CodeNode}. Use {@link TextNode} for raw string content.
@@ -81,7 +81,7 @@ export type TypeNode = BaseNode & {
   /**
    * Whether the declaration should be exported.
    */
-  export?: boolean | null | undefined
+  export?: boolean | undefined
   /**
    * How the declaration is written.
    * - `'type'` declares `type Name = …`
@@ -89,11 +89,11 @@ export type TypeNode = BaseNode & {
    *
    * @default 'type'
    */
-  syntax?: 'type' | 'interface' | null | undefined
+  syntax?: 'type' | 'interface' | undefined
   /**
    * JSDoc documentation metadata.
    */
-  JSDoc?: JSDocNode | null | undefined
+  JSDoc?: JSDocNode | undefined
   /**
    * Child nodes representing the type body (children of the `Type` component).
    * Each entry is a {@link CodeNode}. Use {@link TextNode} for raw string content.
@@ -122,40 +122,40 @@ export type FunctionNode = BaseNode & {
   /**
    * Whether the function is a default export.
    */
-  default?: boolean | null | undefined
+  default?: boolean | undefined
   /**
    * Function parameter list as a pre-rendered string, written verbatim between the parentheses.
    *
    * @example
    * `'id: string, config: Config = {}'`
    */
-  params?: string | null | undefined
+  params?: string | undefined
   /**
    * Whether the function should be exported.
    */
-  export?: boolean | null | undefined
+  export?: boolean | undefined
   /**
    * Whether the function is async. When `true`, the return type is wrapped in `Promise<>`.
    */
-  async?: boolean | null | undefined
+  async?: boolean | undefined
   /**
    * TypeScript generic type parameters.
    *
    * @example Constrained generics
    * `['T', 'U extends string']`
    */
-  generics?: string | Array<string> | null | undefined
+  generics?: string | Array<string> | undefined
   /**
    * Return type annotation.
    *
    * @example Type reference
    * `'Pet'`
    */
-  returnType?: string | null | undefined
+  returnType?: string | undefined
   /**
    * JSDoc documentation metadata.
    */
-  JSDoc?: JSDocNode | null | undefined
+  JSDoc?: JSDocNode | undefined
   /**
    * Child nodes representing the function body (children of the `Function` component).
    * Each entry is a {@link CodeNode}. Use {@link TextNode} for raw string content.
@@ -180,7 +180,7 @@ export type ArrowFunctionNode = Omit<FunctionNode, 'kind'> & {
   /**
    * Render the arrow function body as a single-line expression.
    */
-  singleLine?: boolean | null | undefined
+  singleLine?: boolean | undefined
 }
 
 /**

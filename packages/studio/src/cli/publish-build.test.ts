@@ -170,7 +170,7 @@ describe('build', () => {
   })
 
   it('names a local run after the machine and the config folder, the same wherever the command runs', async () => {
-    vi.mocked(detectCi).mockReturnValueOnce(null).mockReturnValueOnce(null)
+    vi.mocked(detectCi).mockReturnValueOnce(undefined).mockReturnValueOnce(undefined)
 
     await build(baseOptions())
     vi.spyOn(process, 'cwd').mockReturnValue('/elsewhere')

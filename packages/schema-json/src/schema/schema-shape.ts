@@ -83,7 +83,8 @@ export function flattenSchema(schema: SchemaObject): SchemaObject {
 
   for (const fragment of allOfFragments) {
     for (const [key, value] of Object.entries(fragment)) {
-      merged[key] ??= value
+      // A `null` on the schema, such as `default: null`, is a value and stays.
+      if (merged[key] === undefined) merged[key] = value
     }
   }
 

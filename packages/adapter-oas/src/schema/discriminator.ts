@@ -9,19 +9,19 @@ type ChildDiscriminant = { name: string; enumValues: DiscriminatorTarget['enumVa
 
 function pinnedValues({ objNode, propertyName }: { objNode: ast.SchemaNodeByType['object']; propertyName: string }): DiscriminatorTarget['enumValues'] {
   const prop = objNode.properties.find((p) => p.name === propertyName)
-  const enumNode = prop ? ast.schema.narrow(prop.schema, 'enum') : null
+  const enumNode = prop ? ast.schema.narrow(prop.schema, 'enum') : undefined
   return enumNode?.enumValues?.filter((v): v is string | number | boolean => v !== null) ?? []
 }
 
-function memberDiscriminant({ member, propertyName }: { member: ast.SchemaNode; propertyName: string }): ChildDiscriminant | null {
+function memberDiscriminant({ member, propertyName }: { member: ast.SchemaNode; propertyName: string }): ChildDiscriminant | undefined {
   const members = ast.schema.narrow(member, 'intersection')?.members ?? []
   const refNode = members.map((m) => ast.schema.narrow(m, 'ref')).find(Boolean)
   const objNode = members.map((m) => ast.schema.narrow(m, 'object')).find(Boolean)
-  if (!refNode?.name || !objNode) return null
+  if (!refNode?.name || !objNode) return undefined
 
   const enumValues = pinnedValues({ objNode, propertyName })
   // A child renamed by a name collision is emitted, and looked up, under its unique name.
-  return enumValues.length ? { name: refNode.targetName ?? refNode.name, enumValues } : null
+  return enumValues.length ? { name: refNode.targetName ?? refNode.name, enumValues } : undefined
 }
 
 /**

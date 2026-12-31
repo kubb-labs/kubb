@@ -28,7 +28,7 @@ const hashText = (text: string) => hashOf(text.trim())
 async function readHash(path: string): Promise<string | undefined> {
   const stored = await readIfExists(path)
 
-  return stored === null ? undefined : hashText(stored)
+  return stored === undefined ? undefined : hashText(stored)
 }
 
 /**

@@ -21,7 +21,7 @@ export type WorkerRecord = {
   /**
    * When the worker started, in epoch milliseconds. Absent in a record from an older Kubb.
    */
-  startedAt?: number | undefined
+  startedAt?: number
 }
 const states = new Set<WorkerState>(['starting', 'connected', 'reconnecting', 'authentication required', 'stopped'])
 export const getWorkerLogPath = (): string => path.join(getProjectKubbHome(), 'worker.log')
@@ -133,12 +133,12 @@ function isWorkerRecord(value: unknown): value is WorkerRecord {
   )
 }
 
-async function readWorker(home?: string): Promise<WorkerRecord | null> {
+async function readWorker(home?: string): Promise<WorkerRecord | undefined> {
   try {
     const value: unknown = JSON.parse(await readFile(statePath(home), 'utf8'))
-    return isWorkerRecord(value) ? value : null
+    return isWorkerRecord(value) ? value : undefined
   } catch {
-    return null
+    return undefined
   }
 }
 
@@ -177,7 +177,7 @@ function requestWorker(record: WorkerRecord, command: 'status' | 'stop'): Promis
   })
 }
 
-export type WorkerStatus = { running: boolean; state: WorkerState; pid?: number; startedAt?: number | undefined }
+export type WorkerStatus = { running: boolean; state: WorkerState; pid?: number; startedAt?: number }
 
 /**
  * Asks the worker of the project whose Kubb home is `home`, the current project by default, for its state.
@@ -187,7 +187,8 @@ export async function getWorkerStatus(home?: string): Promise<WorkerStatus> {
   if (!record) return { running: false, state: 'stopped' }
   try {
     const response = await requestWorker(record, 'status')
-    return { running: true, state: response.state, pid: response.pid, startedAt: Number.isFinite(response.startedAt) ? response.startedAt : undefined }
+    const { startedAt } = response
+    return { running: true, state: response.state, pid: response.pid, ...(typeof startedAt === 'number' && Number.isFinite(startedAt) && { startedAt }) }
   } catch {
     return { running: false, state: record.state === 'authentication required' ? record.state : 'stopped' }
   }

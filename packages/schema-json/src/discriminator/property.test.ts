@@ -19,4 +19,8 @@ describe('pinsProperty', () => {
     expect(pinsKind({ anyOf: [{ enum: ['cat'] }, true] })).toBe(false)
     expect(pinsKind({ oneOf: [{ const: 'cat' }, true] })).toBe(false)
   })
+
+  it('accepts a nullable form whose null branch also holds a $ref', () => {
+    expect(pinsKind({ anyOf: [{ enum: ['cat'] }, { $ref: '#/components/schemas/Null', type: 'null' }] })).toBe(true)
+  })
 })

@@ -32,7 +32,7 @@ function adapter(meta?: { tags: Array<{ name: string; parent: string }> }) {
     }),
     ast.factory.createOperation({ operationId: 'getStore', method: 'GET', path: '/store', tags: ['store'] }),
   ]
-  return createMockedAdapter({ parse: async () => ({ node: ast.factory.createInput({ schemas, operations, meta: meta ?? {} }), document: null }) })
+  return createMockedAdapter({ parse: async () => ({ node: ast.factory.createInput({ schemas, operations, meta: meta ?? {} }) }) })
 }
 
 async function build(plugins: Array<Plugin>, meta?: Parameters<typeof adapter>[0]) {
@@ -403,7 +403,8 @@ describe('template walk', () => {
     const pet = generation.fileManager.files.find((file) => file.path.endsWith('pet.ts'))
 
     expect(diagnostics.filter((diagnostic) => diagnostic.severity !== 'info')).toStrictEqual([])
-    expect(seen).toStrictEqual([expect.stringMatching(/^Pet: ApiStore from .*gen\/store\.ts$/), 'ApiEnd3'])
+    // An object without properties prints as `''`, which `<Schema>` still renders.
+    expect(seen).toStrictEqual([expect.stringMatching(/^Pet: ApiStore from .*gen\/store\.ts$/), 'Store: ', 'Unused: ', 'ApiEnd3'])
     // With the file as its `root`, the import is written relative to it.
     expect(pet?.imports).toEqual([expect.objectContaining({ path: expect.stringMatching(/gen\/store\.ts$/), root: pet?.path })])
   })

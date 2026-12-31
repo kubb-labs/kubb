@@ -25,10 +25,11 @@ export function typedKeys({ keys, propertyType }: { keys: Array<string>; propert
 /**
  * Follows one `$ref`, and returns any other value as is. It does not report a missing target, which is no error in a lookup.
  */
-export function lookUp(value: unknown, refs: Refs): SchemaObject | null | undefined {
-  if (isReference(value)) return refs.resolve<SchemaObject>(value.$ref, { report: false })
+export function lookUp(value: unknown, refs: Refs): SchemaObject | undefined {
+  const target: unknown = isReference(value) ? refs.resolve(value.$ref, { report: false }) : value
 
-  return isSchema(value) ? value : undefined
+  // The document is outside input, so a `null` entry or target counts as no schema.
+  return isSchema(target) ? target : undefined
 }
 
 /**
@@ -65,14 +66,15 @@ function pins(schema: SchemaObject): boolean {
 }
 
 /** Whether a property schema allows only literal values. The nullable form `anyOf: [{ enum }, { type: 'null' }]` does too. */
-function pinsLiterals(property: SchemaObject | null | undefined): boolean {
+function pinsLiterals(property: SchemaObject | undefined): boolean {
   if (!property) return false
   if (pins(property)) return true
   const declared: unknown = property.anyOf ?? property.oneOf
   const branches = Array.isArray(declared) ? declared : []
   // A boolean member, such as `true`, allows values that are not literals.
   if (!branches.every(isSchema)) return false
-  const members = branches.filter((member) => isReference(member) || member.type !== 'null')
+  // A branch that allows only `null` does not count, also when it holds a `$ref`.
+  const members = branches.filter((member) => !('type' in member) || member.type !== 'null')
 
   return members.length > 0 && members.every(pins)
 }

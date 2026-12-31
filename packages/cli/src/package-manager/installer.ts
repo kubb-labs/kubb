@@ -15,7 +15,7 @@ export type InstallerOptions = {
    * Prints one `Installed` line instead of the install log, for `--yes` runs.
    * @default false
    */
-  plain?: boolean
+  plain?: boolean | undefined
 }
 
 export type InstallRequest = {
@@ -26,7 +26,7 @@ export type InstallRequest = {
    * Where the packages are saved.
    * @default 'dev'
    */
-  mode?: InstallMode
+  mode?: InstallMode | undefined
 }
 
 type Task = { message: (line: string) => void; error: (text: string) => void; success: (text: string) => void }

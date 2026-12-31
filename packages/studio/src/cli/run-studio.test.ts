@@ -68,9 +68,9 @@ const credentials: Credentials = { studioUrl: options.studioUrl, token: 'token',
 
 type ProjectOptions = {
   /**
-   * The credential this machine has stored for the project, or `null` when it has not paired yet.
+   * The credential this machine has stored for the project, or `undefined` when it has not paired yet.
    */
-  stored?: Credentials | null
+  stored?: Credentials | undefined
   ci?: boolean
   tty?: boolean
 }
@@ -79,7 +79,7 @@ type ProjectOptions = {
  * Stands in for the machine a test runs on: what is paired, whether a browser is reachable, and
  * the project config, so no test touches `~/.kubb` or a real `kubb.config.ts`.
  */
-function stubProject({ stored = null, ci = false, tty = true }: ProjectOptions = {}) {
+function stubProject({ stored, ci = false, tty = true }: ProjectOptions = {}) {
   const read = vi.spyOn(CredentialStore.prototype, 'read').mockResolvedValue(stored)
   const write = vi.spyOn(CredentialStore.prototype, 'write').mockResolvedValue(undefined)
   const clear = vi.spyOn(CredentialStore.prototype, 'clear').mockResolvedValue(true)
@@ -102,7 +102,7 @@ function stubProject({ stored = null, ci = false, tty = true }: ProjectOptions =
   const copy = vi.spyOn(clipboard, 'copyToClipboard').mockResolvedValue(true)
   multiselect.mockResolvedValue([])
   // A Studio without the refresh route, unless a test says otherwise.
-  vi.mocked(renewRunnerToken).mockResolvedValue(null)
+  vi.mocked(renewRunnerToken).mockResolvedValue(undefined)
 
   return {
     write,

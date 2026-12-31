@@ -51,11 +51,11 @@ export type GenerationResult = {
   /**
    * Number of generated files whose content matches the previous output.
    */
-  filesUnchanged?: number
+  filesUnchanged?: number | undefined
   /**
    * The files that differ from the output before this run, when the host compared them.
    */
-  changedFiles?: Array<ChangedFile>
+  changedFiles?: Array<ChangedFile> | undefined
   status: 'success' | 'failed'
   /**
    * Where each located diagnostic sits in the input file, when the host resolved it.

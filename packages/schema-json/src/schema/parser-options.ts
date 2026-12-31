@@ -51,7 +51,7 @@ export type ParserOptions = {
    *
    * @default 'bigint'
    */
-  integerType?: 'number' | 'bigint' | undefined
+  integerType: 'number' | 'bigint'
   /**
    * AST type used when a schema's type cannot be inferred from the spec
    * (`additionalProperties: true`, missing `type`, ...).

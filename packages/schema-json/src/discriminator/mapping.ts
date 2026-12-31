@@ -96,7 +96,7 @@ export function includeOwnName({
   keys: Array<string>
   propertyType: unknown
   schema: SchemaObject
-  name: string | null | undefined
+  name: string | undefined
   definitions: Record<string, unknown> | undefined
 }): Array<string> {
   if (!name || keys.includes(name) || !isNamedSchema({ definitions, name, schema })) return keys

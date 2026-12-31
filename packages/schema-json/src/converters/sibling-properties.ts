@@ -25,7 +25,7 @@ export function collectSiblingProperties(
       // The target can be another `$ref`, an alias, which `visited` keeps from looping.
       if (!visited.has($ref)) {
         visited.add($ref)
-        collectFrom(refs.resolve<SchemaObject>($ref, { report: false }) ?? undefined)
+        collectFrom(refs.resolve<SchemaObject>($ref, { report: false }))
       }
       // Keywords next to a `$ref` apply too, and win over the target's.
       collectFrom(siblings)

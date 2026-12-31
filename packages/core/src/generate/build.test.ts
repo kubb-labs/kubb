@@ -198,7 +198,7 @@ function inputAdapter() {
     ast.factory.createOperation({ operationId: 'getPet', method: 'GET', path: '/pet', pointer: '#/paths/~1pet/get' }),
     ast.factory.createOperation({ operationId: 'listPets', method: 'GET', path: '/pets', pointer: '#/paths/~1pets/get' }),
   ]
-  return createMockedAdapter({ parse: async () => ({ node: ast.factory.createInput({ schemas, operations }), document: null }) })
+  return createMockedAdapter({ parse: async () => ({ node: ast.factory.createInput({ schemas, operations }) }) })
 }
 
 describe('build input', () => {
@@ -218,7 +218,7 @@ describe('build git input', () => {
   it('checks out with the git options of the host and hands the adapter the checkout folder', async () => {
     const dispose = vi.fn(async () => {})
     vi.mocked(checkoutGitInput).mockResolvedValueOnce({ path: '/checkout/specs/openapi.yaml', dir: '/checkout', dispose })
-    const parse = vi.fn(async () => ({ node: ast.factory.createInput({ operations: [], meta: { title: 'Pets' } }), document: null }))
+    const parse = vi.fn(async () => ({ node: ast.factory.createInput({ operations: [], meta: { title: 'Pets' } }) }))
     const input = 'git+https://example.com/api.git#main:specs/openapi.yaml'
     const git = { publicOnly: true, authorization: 'Basic dGVzdA==' }
     const generation = new Generation(makeConfig({ input, adapter: createMockedAdapter({ parse }) }), { git })
@@ -421,7 +421,7 @@ describe('build finalize', () => {
     const ctx = finalize.mock.calls[0]?.[1] as TemplateContext
     expect(ctx.plugin.name).toBe('a')
     expect(ctx.plugins.map((plugin) => plugin.name)).toStrictEqual(['a', 'b'])
-    expect(ctx.adapter).toBeNull()
+    expect(ctx.adapter).toBeUndefined()
   })
 
   it('merges a returned file into the file with the same path', async () => {

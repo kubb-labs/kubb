@@ -62,7 +62,7 @@ export type PluginView = {
 }
 
 export type ConfigView = {
-  name?: string | undefined
+  name?: string
   plugins: Array<PluginView>
   adapter?: PluginView
   /** The root `output` members Studio may set, absent when `output` is not an object literal. */
@@ -72,11 +72,7 @@ export type ConfigView = {
 /** The config file as Studio may edit it, or why it cannot. */
 export type ConfigFileView = { managed: true; configs: Array<ConfigView> } | { managed: false; reason: string }
 
-export type ConfigEditOutcome = {
-  edit: ConfigEdit
-  applied: boolean
-  reason?: string
-}
+export type ConfigEditOutcome = { edit: ConfigEdit; applied: true } | { edit: ConfigEdit; applied: false; reason: string }
 
 export type ExtensionEntry = {
   package: string

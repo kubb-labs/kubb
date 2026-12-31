@@ -40,7 +40,7 @@ export type DisabledBlock = { packageName: string; line: number; end: number; co
 // Finding the config
 
 /** Steps through `as`/`satisfies` and `() => ...` wrappers to the config object. */
-function unwrapValue(node: ValueNode): ValueNode {
+function unwrapValue(node: ValueNode): Exclude<ValueNode, null> {
   if (!node) return undefined
   if (node.type === nodeTypes.tSAsExpression || node.type === nodeTypes.tSSatisfiesExpression) return unwrapValue(node.expression)
   if (node.type !== nodeTypes.arrowFunctionExpression && node.type !== nodeTypes.functionExpression) return node
@@ -123,7 +123,7 @@ export function findProperty(node: ObjectExpression, key: string): { member: Obj
   return member ? { member, index } : undefined
 }
 
-export function getValue(node: ObjectExpression, key: string): ValueNode {
+export function getValue(node: ObjectExpression, key: string): Exclude<ValueNode, null> {
   const member = findProperty(node, key)?.member
   return member?.type === nodeTypes.property ? member.value : member
 }

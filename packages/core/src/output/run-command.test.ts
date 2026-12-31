@@ -34,7 +34,7 @@ describe('runCommand', () => {
     const { result, events } = await execute({ ...command, args })
 
     const id = expect.any(String)
-    expect(result).toStrictEqual({ success: true, error: null })
+    expect(result).toStrictEqual({ success: true })
     expect(events.map(({ type, data }) => ({ type, data }))).toStrictEqual([
       { type: 'kubb:action:start', data: { kind: 'command', id, ...command, args } },
       { type: 'kubb:action:output', data: { id, line: 'only' } },
@@ -126,7 +126,7 @@ describe('runCommand', () => {
 
     const { result, events } = await execute({ command: 'kubb-local-tool-for-tests', cwd })
 
-    expect(result).toStrictEqual({ success: true, error: null })
+    expect(result).toStrictEqual({ success: true })
     expect(events.filter(isOutput).map(({ data }) => data.line)).toStrictEqual(['local'])
   })
 })
