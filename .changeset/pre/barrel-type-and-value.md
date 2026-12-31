@@ -1,5 +1,5 @@
 ---
-'@kubb/plugin-barrel': patch
+'@kubb/core': patch
 ---
 
 Accept a file that exports a type and a value with the same name. It failed with `KUBB_BARREL_DUPLICATE_EXPORT` before.
