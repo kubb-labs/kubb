@@ -38,17 +38,6 @@ export function dedent(text: string): string {
 }
 
 /**
- * Strips one matching pair of `"`, `'` or `` ` `` from both ends of `text`. Returns `text` unchanged without a matching pair.
- * @example
- * `unquote('"hello"') // 'hello'`
- */
-export function unquote(text: string): string {
-  if (text.length < 2) return text
-  const first = text[0]
-  return (first === '"' || first === "'" || first === '`') && text.at(-1) === first ? text.slice(1, -1) : text
-}
-
-/**
  * Returns `name` when it is free, otherwise the first free `name2`, `name3`, and so on.
  * @example
  * `uniqueName('Options', (name) => name === 'Options') // 'Options2'`

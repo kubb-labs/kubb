@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { post } from './post.ts'
+import { post, retryAfterMs } from './http.ts'
 
 describe('post', () => {
   it('sends an object as JSON and reads the JSON answer', async () => {
@@ -31,5 +31,15 @@ describe('post', () => {
     using _fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('<html>Bad gateway</html>', { status: 502 }))
 
     await expect(post('https://studio.test/v1', { body: {} })).resolves.toMatchObject({ ok: false, status: 502, data: undefined })
+  })
+})
+
+describe('retryAfterMs', () => {
+  it('reads delay-seconds as milliseconds', () => {
+    expect(retryAfterMs(new Headers({ 'retry-after': ' 3 ' }))).toBe(3000)
+  })
+
+  it.each([[{}], [{ 'retry-after': 'Wed, 21 Oct 2026 07:28:00 GMT' }], [{ 'retry-after': '1.5' }]])('gives undefined for %j', (init) => {
+    expect(retryAfterMs(new Headers(init))).toBeUndefined()
   })
 })

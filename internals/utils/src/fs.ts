@@ -5,9 +5,6 @@ import { getErrorCode } from './errors.ts'
 import { settled } from './promise.ts'
 import { runtime } from './runtime.ts'
 
-export { existsSync } from 'node:fs'
-export { mkdir, mkdtemp, rm } from 'node:fs/promises'
-
 /**
  * Resolves to `true` when the file or directory at `path` exists.
  * Uses `Bun.file().exists()` when running under Bun, `fs.access` otherwise.
