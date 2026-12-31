@@ -1,4 +1,4 @@
-import { toError } from '@internals/utils'
+import { isObject, toError } from '@internals/utils'
 import { ast, type FileNode, type OperationNode, type SchemaNode } from '@kubb/ast'
 import { type BuildState, readOwnResolver, readResolver } from './build-state.ts'
 import { resolveFile } from './template-file.ts'
@@ -11,7 +11,7 @@ const NO_NAMES: ReadonlySet<string> = new Set()
 
 /** Whether a template returned files, rather than JSX or a value Kubb cannot write. */
 function isFileResult(result: unknown): result is FileNode | Array<FileNode> {
-  return Array.isArray(result) || (result as { kind?: unknown } | null | undefined)?.kind === ast.node.kinds.file
+  return Array.isArray(result) || (isObject(result) && result.kind === ast.node.kinds.file)
 }
 
 export type Resolved<TNode> = { transformedNode: TNode; options: NormalizedPlugin['options'] }

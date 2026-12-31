@@ -52,6 +52,24 @@ function openStorageDir(): string {
  * (`/home/kubb` in the image, set in the Dockerfile). The Docker volume keeps the folder across
  * restarts. A runner that loses it pairs again from scratch.
  */
+/** Reads stored credentials field by field. Null without a `studioUrl` and a `token`. A field of the wrong type is left out. */
+function toCredentials(value: unknown): Credentials | null {
+  if (typeof value !== 'object' || value === null) return null
+  const read = (key: keyof Credentials): string | undefined => {
+    const field: unknown = Reflect.get(value, key)
+    return typeof field === 'string' ? field : undefined
+  }
+  const studioUrl = read('studioUrl')
+  const token = read('token')
+  if (!studioUrl || !token) return null
+  const optional = (['runnerSlug', 'issuedAt', 'expiresAt', 'privateKey'] as const).flatMap((key) => {
+    const field = read(key)
+    return field === undefined ? [] : [[key, field] as const]
+  })
+
+  return { studioUrl, token, ...Object.fromEntries(optional) }
+}
+
 class CredentialStore {
   readonly #dir = openStorageDir()
   readonly #credentialsPath = path.join(this.#dir, 'studio-credentials')
@@ -64,10 +82,10 @@ class CredentialStore {
    */
   async read(studioUrl: string): Promise<Credentials | null> {
     const stored = await readFile(this.#credentialsPath, 'utf8')
-      .then((json) => JSON.parse(json) as Credentials | null)
+      .then((json) => toCredentials(JSON.parse(json)))
       .catch(() => null)
 
-    return typeof stored?.token === 'string' && stored.token !== '' && stored.studioUrl === studioUrl ? stored : null
+    return stored?.studioUrl === studioUrl ? stored : null
   }
 
   write(credentials: Credentials): Promise<void> {

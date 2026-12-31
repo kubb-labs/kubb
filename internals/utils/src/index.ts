@@ -3,7 +3,7 @@ export { defined } from './defined.ts'
 export { createDiagnosticError, describeFetchFailure, getErrorChain, getErrorCode, getErrorMessage, toError } from './errors.ts'
 export { EventQueue } from './event-queue.ts'
 export { isCIEnvironment } from './is-ci-environment.ts'
-export { isKeyOf } from './is-key-of.ts'
+export { isKeyOf, keysOf } from './is-key-of.ts'
 export { isObject, isRecord } from './is-record.ts'
 export { escapePointerToken, namedMapKeys, readPointer, unescapePointerToken } from './json-pointer.ts'
 export {
