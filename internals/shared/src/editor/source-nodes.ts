@@ -1,4 +1,4 @@
-import { getErrorMessage } from '@internals/utils'
+import { getErrorCode, getErrorMessage } from '@internals/utils'
 import { type Comment, type Expression, type Program, parse } from '@kubb/core/parser'
 
 /** Node types the config editor reads from the yuku AST. */
@@ -46,7 +46,7 @@ const diagnosticSeverities = { error: 'error' } as const
 export type ParsedSource = { program: Program; comments: ReadonlyArray<Comment> } | { reason: string }
 
 function isBindingLoadError(error: unknown): boolean {
-  const code = (error as NodeJS.ErrnoException | undefined)?.code
+  const code = getErrorCode(error)
   return code === 'ERR_DLOPEN_FAILED' || code === 'MODULE_NOT_FOUND' || /native binding/i.test(getErrorMessage(error))
 }
 

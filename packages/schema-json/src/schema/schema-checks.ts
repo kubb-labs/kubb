@@ -1,4 +1,4 @@
-import { pickStrings } from '@internals/utils'
+import { isObject, pickStrings } from '@internals/utils'
 import type { ast } from '@kubb/kit'
 import type { DiscriminatorObject, ReferenceObject, SchemaObject } from './schema-object.ts'
 
@@ -54,12 +54,12 @@ export function getExternalDocs(source: unknown): ast.ExternalDocs | undefined {
  * Returns the `x-*` keys of `source` as-is, or `undefined` when there are none.
  */
 export function pickExtensions(source: object | null | undefined): Record<string, unknown> | undefined {
-  if (!source) return undefined
+  if (!isObject(source)) return undefined
   // Runs on every schema, and most have no `x-` key, so it reads the keys alone instead of a key-value pair per key.
   const keys = Object.keys(source).filter((key) => key.startsWith('x-'))
   if (!keys.length) return undefined
 
-  return Object.fromEntries(keys.map((key) => [key, (source as Record<string, unknown>)[key]]))
+  return Object.fromEntries(keys.map((key) => [key, source[key]]))
 }
 
 /**
@@ -74,8 +74,8 @@ export function isReference(obj?: unknown): obj is ReferenceObject {
  * `propertyName`, excluding the Swagger 2 string form and a 3.2 discriminator that only sets `defaultMapping`.
  */
 export function isDiscriminator(obj?: unknown): obj is SchemaObject & { discriminator: DiscriminatorObject } {
-  const discriminator = (obj as Record<string, unknown> | undefined)?.['discriminator']
-  return !!discriminator && typeof discriminator === 'object' && typeof (discriminator as DiscriminatorObject).propertyName === 'string'
+  const discriminator = isObject(obj) ? obj['discriminator'] : undefined
+  return isObject(discriminator) && typeof discriminator['propertyName'] === 'string'
 }
 
 /**

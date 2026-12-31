@@ -1,4 +1,5 @@
 import { createPublicKey, generateKeyPairSync, hash, sign, verify } from 'node:crypto'
+import { defined } from '@internals/utils'
 import type { RunnerSignatureContext } from '../protocol.ts'
 
 function signedBytes({ context, payload }: { context: RunnerSignatureContext; payload: string }): Buffer {
@@ -16,7 +17,7 @@ export function generateRunnerKey(): string {
  * Returns the raw 32-byte public key of `privateKey`, base64url without padding.
  */
 export function getRunnerPublicKey(privateKey: string): string {
-  return createPublicKey(privateKey).export({ format: 'jwk' }).x!
+  return defined(createPublicKey(privateKey).export({ format: 'jwk' }).x)
 }
 
 /**

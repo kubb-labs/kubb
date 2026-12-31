@@ -1,4 +1,5 @@
 import type { ArrayExpression, ObjectExpression } from '@kubb/core/parser'
+import { defined } from '@internals/utils'
 import type { ValueOf } from '@internals/utils'
 import { nodeTypes } from './source-nodes.ts'
 import type { OptionValue } from './config-edit.ts'
@@ -82,7 +83,7 @@ export function removeItem(source: string, node: ObjectExpression | ArrayExpress
     node.type === nodeTypes.objectExpression ? node.properties : node.elements.filter((element) => element !== null)
   if (items.length === 1) return replaceText(source, node.start, node.end, node.type === nodeTypes.objectExpression ? '{}' : '[]')
 
-  const { start, end } = items[index]!
+  const { start, end } = defined(items[index])
   const lineStart = source.lastIndexOf('\n', start - 1) + 1
   const nextNewline = source.indexOf('\n', end)
   const lineEnd = nextNewline === -1 ? source.length : nextNewline
@@ -91,5 +92,5 @@ export function removeItem(source: string, node: ObjectExpression | ArrayExpress
   }
 
   const next = items[index + 1]
-  return next ? replaceText(source, start, next.start) : replaceText(source, items[index - 1]!.end, end)
+  return next ? replaceText(source, start, next.start) : replaceText(source, defined(items[index - 1]).end, end)
 }

@@ -1,3 +1,4 @@
+import { defined } from '@internals/utils'
 import { ast } from '@kubb/kit'
 import { pickExtensions } from '../schema/schema-checks.ts'
 import { createNode } from '../schema/create-node.ts'
@@ -12,7 +13,7 @@ export function convertNarrowedRef({ schema, name, parse, refs, isLegacy }: Conv
   if (isLegacy) return undefined
   const { $ref, ...keywords } = schema
 
-  return parseNarrowed({ member: { $ref: $ref! }, keywords, name, parse, refs })
+  return parseNarrowed({ member: { $ref: defined($ref) }, keywords, name, parse, refs })
 }
 
 /**
@@ -54,11 +55,11 @@ export function convertRef({ schema, name, nullable, defaultValue, definitions, 
     })
   }
 
-  const targetName = renames?.get(schema.$ref!)
+  const targetName = renames?.get(defined(schema.$ref))
 
   return createNode(ctx, {
     type: ast.schema.types.ref,
-    name: ast.ref.getName(schema.$ref!),
+    name: ast.ref.getName(defined(schema.$ref)),
     ref: schema.$ref,
     ...(targetName ? { targetName } : {}),
     schema: resolvedSchema,

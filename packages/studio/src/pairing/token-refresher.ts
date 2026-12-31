@@ -49,7 +49,7 @@ export class TokenRefresher {
   // Writes run one after another, so a later token never lands under an earlier one.
   #writes: Promise<void> = Promise.resolve()
   // Every token traded in, not only the last one: a write that failed leaves an older token on disk.
-  #replaced: Array<string> = []
+  readonly #replaced: Array<string> = []
 
   constructor(options: TokenRefresherOptions) {
     this.#options = options
@@ -149,7 +149,7 @@ export class TokenRefresher {
     this.#replaced.push(credentials.get().token)
     credentials.set(refreshed)
     if (this.#timer) this.#schedule(this.#nextDelay())
-    // Not awaited: a slow disk can hold the write past the new token's expiry, and renewal must go on meanwhile.
+    // Not awaited: a keychain prompt can hold the write past the new token's expiry, and renewal must go on meanwhile.
     this.#writes = this.#saveAfter({ previous: this.#writes, refreshed })
   }
 

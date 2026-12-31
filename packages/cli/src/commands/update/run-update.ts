@@ -2,7 +2,7 @@ import process from 'node:process'
 import { styleText } from 'node:util'
 import * as clack from '@clack/prompts'
 import { exitCode, exitCodeOf, formatTable, isInteractiveRun, logBlock, logError, logIntro, logStep, logWarn, withSpinner } from '@internals/shared/cli'
-import { getErrorMessage, pascalCase, pluralize } from '@internals/utils'
+import { defined, getErrorMessage, pascalCase, pluralize } from '@internals/utils'
 import { readInstalledPackages } from '@kubb/core'
 import type { RegistryEntry } from '@kubb/core'
 import { createSummary } from '../../ui/summary.ts'
@@ -100,9 +100,9 @@ function logVersions({ tracked, outdated, current }: { tracked: Array<RegistryEn
   const lines = formatTable([header, ...rows])
   logStep(`Checked ${pluralize(tracked.length, 'extension')} against the registry`)
   logBlock([
-    styleText('dim', lines[0]!),
+    styleText('dim', defined(lines[0])),
     ...lines.slice(1).map((line, index) => {
-      if (!outdated.includes(tracked[index]!)) return styleText('dim', line)
+      if (!outdated.includes(defined(tracked[index]))) return styleText('dim', line)
       return line.endsWith('major · breaking') ? styleText('yellow', line) : line
     }),
   ])

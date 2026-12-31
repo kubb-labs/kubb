@@ -1,6 +1,6 @@
 import { stripVTControlCharacters } from 'node:util'
 import { REGISTRY_ID_PATTERN } from './registry-id.ts'
-import { describeFetchFailure, getErrorMessage, toError } from '@internals/utils'
+import { defined, describeFetchFailure, getErrorMessage, isRecord, toError } from '@internals/utils'
 import { checkCompatibility, Diagnostics, type ExtensionManifest, isRegistryEntry, type RegistryArtifact, type RegistryEntry } from '@kubb/core'
 import { difference, isLessThan, isValid } from 'verkit'
 
@@ -71,7 +71,7 @@ export function searchWords(query: string): Array<string> {
  */
 export function summarize(description: string): string {
   const clean = stripVTControlCharacters(description).replace(/\p{Cc}/gu, ' ')
-  const sentence = clean.split(/\.\s/)[0]!.replace(/\.$/, '')
+  const sentence = defined(clean.split(/\.\s/)[0]).replace(/\.$/, '')
 
   return sentence.length > SUMMARY_MAX_LENGTH ? `${sentence.slice(0, SUMMARY_MAX_LENGTH - 1).trimEnd()}…` : sentence
 }
@@ -133,8 +133,8 @@ export async function fetchRegistryIndex({ signal }: { signal?: AbortSignal } = 
     })
   }
 
-  const index = (await response.json().catch(() => undefined)) as { version?: unknown; extensions?: unknown } | null | undefined
-  if (response.status !== 200 || index?.version !== 1 || !Array.isArray(index.extensions)) {
+  const index: unknown = await response.json().catch(() => undefined)
+  if (response.status !== 200 || !isRecord(index) || index.version !== 1 || !Array.isArray(index.extensions)) {
     throw new Diagnostics.Error({
       code: Diagnostics.code.inputRequestFailed,
       severity: 'error',
@@ -181,15 +181,15 @@ export function bumpOf({ installed, latest }: { installed: string | undefined; l
 function editDistance(a: string, b: string): number {
   const row = Array.from({ length: b.length + 1 }, (_, index) => index)
   for (let i = 1; i <= a.length; i++) {
-    let previous = row[0]!
+    let previous = defined(row[0])
     row[0] = i
     for (let j = 1; j <= b.length; j++) {
-      const current = row[j]!
-      row[j] = Math.min(row[j]! + 1, row[j - 1]! + 1, previous + (a[i - 1] === b[j - 1] ? 0 : 1))
+      const current = defined(row[j])
+      row[j] = Math.min(defined(row[j]) + 1, defined(row[j - 1]) + 1, previous + (a[i - 1] === b[j - 1] ? 0 : 1))
       previous = current
     }
   }
-  return row[b.length]!
+  return defined(row[b.length])
 }
 
 /** Words every extension shares, so they never make two ids look alike. */

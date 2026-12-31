@@ -4,6 +4,7 @@ import { createRequire } from 'node:module'
 import path from 'node:path'
 import { readInstalledPackages } from '@kubb/core'
 import { BUNDLED_PACKAGES, exitCode, readImports } from '@internals/shared'
+import { isRecord } from '@internals/utils'
 import {
   RunnerMessage,
   RunnerPermission,
@@ -104,11 +105,12 @@ function ancestors(dir: string): Array<string> {
 /** The packages the project's package.json lists in `dependencies` or `devDependencies`. */
 async function readDependencies(root: string): Promise<Array<string>> {
   const packageJSON = await readFile(path.join(root, 'package.json'), 'utf8').then(
-    (text) => JSON.parse(text) as { dependencies?: Record<string, string>; devDependencies?: Record<string, string> },
+    (text): unknown => JSON.parse(text),
     () => undefined,
   )
+  const groups = isRecord(packageJSON) ? [packageJSON.dependencies, packageJSON.devDependencies] : []
 
-  return [...Object.keys(packageJSON?.dependencies ?? {}), ...Object.keys(packageJSON?.devDependencies ?? {})]
+  return groups.flatMap((group) => (isRecord(group) ? Object.keys(group) : []))
 }
 
 type Refusal = { reason: RunnerMessage; permission?: RunnerPermission | undefined }

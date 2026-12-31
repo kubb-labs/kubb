@@ -1,6 +1,6 @@
 import { dirname, join, normalize, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { escapePointerToken, isPathInside, memo, namedMapKeys, redactUrl, redactUrls } from '@internals/utils'
+import { escapePointerToken, isObject, isPathInside, memo, namedMapKeys, redactUrl, redactUrls } from '@internals/utils'
 import { Diagnostics } from '@kubb/core'
 import type { AdapterParseOptions, AdapterSource, Diagnostic } from '@kubb/core'
 import { bundle } from 'api-ref-bundler'
@@ -47,8 +47,8 @@ function isExtensionPath(path: ReadonlyArray<string | number>): boolean {
 function isNodeAt(document: unknown, path: ReadonlyArray<string | number>, node: unknown): boolean {
   let current = document
   for (const token of path) {
-    if (!current || typeof current !== 'object' || !Object.hasOwn(current, token)) return false
-    current = (current as Record<string | number, unknown>)[token]
+    if (!isObject(current) || !Object.hasOwn(current, token)) return false
+    current = current[token]
   }
   return current === node
 }

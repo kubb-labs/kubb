@@ -77,7 +77,7 @@ export function isOutputKey(key: string): boolean {
 }
 
 export function isOutputValue({ key, value }: { key: string; value: unknown }): boolean {
-  return isOutputKey(key) && OUTPUT_VALUES[key]!(value)
+  return isOutputKey(key) && (OUTPUT_VALUES[key]?.(value) ?? false)
 }
 
 export function pickOutput<T>(output: Record<string, T>): Record<string, T> {

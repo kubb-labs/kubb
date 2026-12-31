@@ -72,7 +72,9 @@ function trackDownload({ response, report }: { response: Response; report: Sandb
     report.line(step.line)
   }
 
-  return response.body!.pipeThrough(
+  if (!response.body) throw new Error('The snapshot download has no body')
+
+  return response.body.pipeThrough(
     new TransformStream<Uint8Array<ArrayBuffer>, Uint8Array<ArrayBuffer>>({
       transform(chunk, controller) {
         loaded += chunk.byteLength

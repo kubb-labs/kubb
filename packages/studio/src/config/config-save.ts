@@ -2,7 +2,7 @@ import dns from 'node:dns/promises'
 import { readFile, rm, writeFile } from 'node:fs/promises'
 import net from 'node:net'
 import path from 'node:path'
-import { getErrorMessage, isPublicAddress, isRealPathInside, read, writeRaw } from '@internals/utils'
+import { defined, getErrorMessage, isPublicAddress, isRealPathInside, read, writeRaw } from '@internals/utils'
 import { getInputKind, type InputKind } from '@kubb/core'
 import { editConfig } from '@internals/shared'
 import { readInstalledExtensions } from './installed-extensions.ts'
@@ -151,7 +151,7 @@ class DocumentsLeftChanged extends Error {
 async function restoreDocuments({ originals, root, error }: { originals: Map<string, Buffer | undefined>; root: string; error: unknown }): Promise<never> {
   const files = [...originals.keys()]
   const results = await Promise.allSettled([...originals].map(([file, original]) => putBack(file, original)))
-  const left = files.filter((_file, index) => results[index]!.status === 'rejected').map((file) => path.relative(root, file))
+  const left = files.filter((_file, index) => defined(results[index]).status === 'rejected').map((file) => path.relative(root, file))
   throw left.length ? new DocumentsLeftChanged(left, error) : error
 }
 
@@ -169,7 +169,7 @@ async function writeDocuments({ kept, outcomes, root }: { kept: Array<KeptEdit>;
   const originals = new Map<string, Buffer | undefined>()
   let wroteDocument = false
   for (const [index, edit] of kept.entries()) {
-    if (!('document' in edit) || !edit.document || !outcomes[index]!.applied) continue
+    if (!('document' in edit) || !edit.document || !defined(outcomes[index]).applied) continue
     const file = path.join(root, edit.document.fileName)
     try {
       const before = await readFile(file).catch(missingAsUndefined)
@@ -224,7 +224,9 @@ export async function saveConfig({ input, context }: { input: SaveConfigInput; c
       // Back in the order Studio sent them, each naming the edit as sent rather than the document's file.
       const outcomes = kept.map((item, index): SaveResult['outcomes'][number] => {
         const reason = 'reason' in item ? item.reason : failed.get(index)
-        return reason !== undefined ? { edit: edits[index]!, applied: false, reason } : { ...result.outcomes[next++]!, edit: edits[index]! }
+        return reason !== undefined
+          ? { edit: defined(edits[index]), applied: false, reason }
+          : { ...defined(result.outcomes[next++]), edit: defined(edits[index]) }
       })
       return { ...result, outcomes }
     }

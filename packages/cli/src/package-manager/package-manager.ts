@@ -1,4 +1,5 @@
 import process from 'node:process'
+import { defined, isKeyOf } from '@internals/utils'
 import { type Agent, type AgentName, detect, resolveCommand } from 'package-manager-detector'
 import { x } from 'tinyexec'
 
@@ -63,7 +64,7 @@ export class PackageManager {
 
   /** The command a person would type, such as `pnpm run generate`. */
   command(command: PackageManagerCommand, args: Array<string>): string {
-    const resolved = resolveCommand(this.agent, command, args)!
+    const resolved = defined(resolveCommand(this.agent, command, args))
     return [resolved.command, ...resolved.args].join(' ')
   }
 
@@ -97,7 +98,7 @@ export class PackageManager {
   }
 
   async #run(command: PackageManagerCommand, args: Array<string>, onLine?: (line: string) => void): Promise<void> {
-    const { command: bin, args: resolved } = resolveCommand(this.agent, command, args)!
+    const { command: bin, args: resolved } = defined(resolveCommand(this.agent, command, args))
     // No stdin, so a package manager that wants input fails instead of waiting. The timeout ends a stalled run.
     const result = x(bin, resolved, {
       nodeOptions: { cwd: this.cwd, stdio: ['ignore', 'pipe', 'pipe'] },
@@ -126,7 +127,7 @@ export async function createPackageManager({
   searchParents = false,
 }: { cwd?: string | undefined; searchParents?: boolean } = {}): Promise<PackageManager> {
   const found = await detect({ cwd, ...(!searchParents && { stopDir: cwd }), strategies: ['packageManager-field', 'lockfile'] })
-  return found && found.name in initCommands
-    ? new PackageManager({ name: found.name as PackageManagerName, agent: found.agent, cwd })
+  return found && isKeyOf(initCommands, found.name)
+    ? new PackageManager({ name: found.name, agent: found.agent, cwd })
     : new PackageManager({ name: 'npm', cwd })
 }

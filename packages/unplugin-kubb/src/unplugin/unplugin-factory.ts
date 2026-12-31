@@ -152,7 +152,7 @@ export const unpluginFactory: UnpluginFactory<UnpluginKubbOptions | undefined, t
             })
           }
           const { text, errors } = await generateModule({ root: path.dirname(id), input: id, config })
-          if (errors.length) throw fail(errors[0], `${id}: ${errors[0]!.message}`)
+          if (errors[0]) throw fail(errors[0], `${id}: ${errors[0].message}`)
 
           // Bundlers do not strip types from a `.yaml` module, so hand them JavaScript.
           // `moduleType` keeps Rolldown and Vite from parsing a `.json` spec module as JSON.
@@ -160,7 +160,7 @@ export const unpluginFactory: UnpluginFactory<UnpluginKubbOptions | undefined, t
         } catch (error) {
           // unplugin's webpack and Rspack loader never settles when `load` throws, so report the error instead.
           if (meta.framework !== 'webpack' && meta.framework !== 'rspack') throw error
-          this.error(error as Error)
+          this.error(error instanceof Error ? error : new Error(String(error)))
           return 'export {}'
         }
       },

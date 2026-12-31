@@ -53,9 +53,9 @@ function openStorageDir(): string {
  * restarts. A runner that loses it pairs again from scratch.
  */
 class CredentialStore {
-  #dir = openStorageDir()
-  #credentialsPath = path.join(this.#dir, 'studio-credentials')
-  #secretPath = path.join(this.#dir, 'machine-secret')
+  readonly #dir = openStorageDir()
+  readonly #credentialsPath = path.join(this.#dir, 'studio-credentials')
+  readonly #secretPath = path.join(this.#dir, 'machine-secret')
 
   /**
    * Reads the stored credentials, or null when there are none for this Studio. A credential is only

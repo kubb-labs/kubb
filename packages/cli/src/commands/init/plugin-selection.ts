@@ -1,3 +1,4 @@
+import { defined } from '@internals/utils'
 import { Diagnostics, type ExtensionManifest, type RegistryEntry } from '@kubb/core'
 import { incompatibility } from '../../registry/registry.ts'
 
@@ -37,7 +38,7 @@ export function resolvePlugins({ plugins, ids }: { plugins: Array<RegistryEntry>
     })
   }
 
-  const found = ids.map((id) => findPlugin({ plugins, id })!)
+  const found = ids.map((id) => defined(findPlugin({ plugins, id })))
   const problems = found.flatMap((entry) => incompatibility(entry.manifest) ?? [])
   if (problems.length) {
     throw new Diagnostics.Error({

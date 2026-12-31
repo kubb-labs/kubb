@@ -1,7 +1,9 @@
-import { memo, unescapePointerToken } from '@internals/utils'
+import { defined, memo, unescapePointerToken } from '@internals/utils'
 import type { Adapter, SourceRange } from '@kubb/core'
 import { COLLECTION_STYLE, CORE_SCHEMA, EVENT_ID, load, parseEvents, SCALAR_STYLE } from 'js-yaml'
 import type { Event } from 'js-yaml'
+import { JsonLocator } from './json-locator.ts'
+import type { Locator } from './json-locator.ts'
 
 type Child = { index: number; range: SourceRange }
 
@@ -26,21 +28,26 @@ export const INDEX_IDLE_MS = 60_000
 // dropped after `INDEX_IDLE_MS` unused, so a long-lived host does not hold a large spec.
 class IndexCache {
   #indexes = IndexCache.#createStore()
+  #last: { source: string; locator: Locator | undefined } | undefined
   #lastUsed = 0
   #timer: ReturnType<typeof setTimeout> | undefined
 
   static #createStore() {
-    return memo.create<string, EventIndex | undefined>({ max: 8 })
+    return memo.create<string, Locator | undefined>({ max: 8 })
   }
 
-  get({ source, compute }: { source: string; compute: () => EventIndex | undefined }): EventIndex | undefined {
-    const index = memo(this.#indexes, source, compute)
+  get({ source, compute }: { source: string; compute: () => Locator | undefined }): Locator | undefined {
+    // The loaded text and the text read for a report are equal but not the same string, and comparing two large specs
+    // takes milliseconds. The last string asked for is kept, so the next call with it matches without a comparison.
+    const locator = this.#last?.source === source ? this.#last.locator : memo(this.#indexes, source, compute)
+    this.#last = { source, locator }
     this.#keep()
-    return index
+    return locator
   }
 
-  set({ source, index }: { source: string; index: EventIndex }): void {
-    this.#indexes.set(source, index)
+  set({ source, locator }: { source: string; locator: Locator }): void {
+    this.#indexes.set(source, locator)
+    this.#last = undefined
     this.#keep()
   }
 
@@ -63,6 +70,7 @@ class IndexCache {
       return
     }
     this.#indexes = IndexCache.#createStore()
+    this.#last = undefined
     this.#timer = undefined
   }
 }
@@ -90,8 +98,8 @@ function indexEvents(events: ReadonlyArray<Event>): EventIndex {
   const starts = new Int32Array(events.length)
   const ends = new Int32Array(events.length)
 
-  for (let at = 0, last = 0; at < events.length; last = Math.max(last, starts[at]!, ends[at]!), at++) {
-    const event = events[at]!
+  for (let at = 0, last = 0; at < events.length; last = Math.max(last, defined(starts[at]), defined(ends[at])), at++) {
+    const event = defined(events[at])
     types[at] = event.type
     if (event.type === EVENT_ID.SCALAR) {
       // Quotes sit outside the offsets of a scalar's value. An empty value has none, so it sits where the node before it ended.
@@ -115,7 +123,7 @@ function indexEvents(events: ReadonlyArray<Event>): EventIndex {
 
 type SourceLocatorOptions = { index: EventIndex; source: string }
 
-class SourceLocator {
+class SourceLocator implements Locator {
   readonly #index: EventIndex
   readonly #source: string
   readonly #types: Uint8Array
@@ -151,7 +159,7 @@ class SourceLocator {
     for (let at = 1; at + 1 < types.length; at++) {
       if (!this.#stepFrames({ frames, at }) || !this.#isRefKey(at)) continue
       const text = this.#readText(at + 1)
-      if (!refs.has(text)) refs.set(text, { start: this.#starts[at + 1]!, end: this.#ends[at + 1]! })
+      if (!refs.has(text)) refs.set(text, { start: defined(this.#starts[at + 1]), end: defined(this.#ends[at + 1]) })
     }
     return refs
   }
@@ -163,8 +171,9 @@ class SourceLocator {
       return false
     }
     const top = frames.length - 1
-    const isKey = frames[top] === 0
-    if (frames[top]! >= 0) frames[top] = 1 - frames[top]!
+    const frame = frames[top]
+    const isKey = frame === 0
+    if (frame !== undefined && frame >= 0) frames[top] = 1 - frame
     if (this.#isCollection(at)) frames.push(this.#types[at] === EVENT_ID.MAPPING ? 0 : -1)
     return isKey
   }
@@ -192,9 +201,9 @@ class SourceLocator {
 
   #readNode(at: number): SourceRange & { next: number } {
     const starts = this.#starts
-    if (!this.#isCollection(at)) return { start: starts[at]!, end: this.#ends[at]!, next: at + 1 }
+    if (!this.#isCollection(at)) return { start: defined(starts[at]), end: defined(this.#ends[at]), next: at + 1 }
     let next = at + 1
-    let end = starts[at]!
+    let end = defined(starts[at])
     while (this.#types[next] !== EVENT_ID.POP) ({ end, next } = this.#readNode(next))
     // A flow collection ends at its closing bracket, which no event marks, after any commas and comments.
     if (this.#styles[at] === COLLECTION_STYLE.FLOW) {
@@ -202,7 +211,7 @@ class SourceLocator {
       flowGap.exec(this.#source)
       end = flowGap.lastIndex + 1
     }
-    return { start: starts[at]!, end, next: next + 1 }
+    return { start: defined(starts[at]), end, next: next + 1 }
   }
 
   #readChildren(collection: number): { keys: Map<string, Child>; items: Array<Child> } {
@@ -216,7 +225,9 @@ class SourceLocator {
       const { start, end, next } = this.#readNode(at)
       if (key === undefined) items.push({ index: at, range: { start, end } })
       const text = key !== undefined ? this.#readKey(key) : undefined
-      if (text !== undefined && !keys.has(text)) keys.set(text, { index: at, range: { start: this.#starts[key!]!, end: this.#ends[key!]! } })
+      if (key !== undefined && text !== undefined && !keys.has(text)) {
+        keys.set(text, { index: at, range: { start: defined(this.#starts[key]), end: defined(this.#ends[key]) } })
+      }
       at = next
     }
     return { keys, items }
@@ -242,9 +253,21 @@ function createSourceLocator(options: SourceLocatorOptions): SourceLocator {
   return new SourceLocator(options)
 }
 
-function parse(source: string): EventIndex | undefined {
+// YAML flow syntax also starts with a bracket, so only a source that parses as JSON is read as JSON.
+function isJson(source: string): boolean {
+  if (!/^\s*[[{]/.test(source)) return false
   try {
-    return indexEvents(parseEvents(source, { maxDepth: Number.POSITIVE_INFINITY }))
+    JSON.parse(source)
+    return true
+  } catch {
+    return false
+  }
+}
+
+function parse(source: string): Locator | undefined {
+  if (isJson(source)) return new JsonLocator(source)
+  try {
+    return createSourceLocator({ index: indexEvents(parseEvents(source, { maxDepth: Number.POSITIVE_INFINITY })), source })
   } catch {
     // Text that is not YAML has no locations.
     return undefined
@@ -255,7 +278,14 @@ function parse(source: string): EventIndex | undefined {
  * Keeps the event index of a source the adapter already parsed, so `locate` does not parse it again.
  */
 export function rememberEvents({ source, events }: { source: string; events: ReadonlyArray<Event> }): void {
-  indexes.set({ source, index: indexEvents(events) })
+  indexes.set({ source, locator: createSourceLocator({ index: indexEvents(events), source }) })
+}
+
+/**
+ * Marks a source the adapter already parsed as JSON, so `locate` reads it as JSON without parsing it again.
+ */
+export function rememberJson(source: string): void {
+  indexes.set({ source, locator: new JsonLocator(source) })
 }
 
 // The adapter merges `oneOf` or `anyOf` next to `properties` into an `allOf` the spec does not have, so its
@@ -263,16 +293,16 @@ export function rememberEvents({ source, events }: { source: string; events: Rea
 const withoutAllOf = (pointer: string) => pointer.replace(/\/allOf\/\d+(?=\/|$)/g, '')
 
 /**
- * Maps OpenAPI JSON pointers and unresolved references to ranges in YAML or JSON source. A pointer through an `allOf`
+ * Maps OpenAPI JSON pointers and unresolved references to ranges in YAML or JSON source. JSON is read by `JsonLocator`,
+ * which is about five times faster than the YAML events on a large document. A pointer through an `allOf`
  * the spec does not have falls back to the same pointer without its `allOf` steps. The indexes of the last few
  * sources are reused until they go unused for `INDEX_IDLE_MS`.
  */
 export const locate: NonNullable<Adapter['locate']> = (source, location) => {
   if (!('pointer' in location)) return undefined
-  const index = indexes.get({ source, compute: () => parse(source) })
-  if (!index) return undefined
+  const locator = indexes.get({ source, compute: () => parse(source) })
+  if (!locator) return undefined
 
-  const locator = createSourceLocator({ index, source })
   const ref = 'ref' in location ? location.ref : undefined
   const flattened = withoutAllOf(location.pointer)
   return locator.find(location.pointer) ?? (flattened === location.pointer ? undefined : locator.find(flattened)) ?? (ref ? locator.findRef(ref) : undefined)

@@ -2,13 +2,24 @@ import { randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { relative, resolve } from 'node:path'
 import process from 'node:process'
-import { inParallel, isPathInside, isRealPathInside, listAllFiles, readIfExists, relativeStoragePath, settled } from '@internals/utils'
+import {
+  defined,
+  inParallel,
+  isPathInside,
+  isRealPathInside,
+  isRecord,
+  listAllFiles,
+  readIfExists,
+  relativeStoragePath,
+  settled,
+  toError,
+} from '@internals/utils'
 import { generationFailure, hashOf } from '@internals/shared'
 import type { InputNode } from '@kubb/ast'
 import { type Config, createKubb, createRun, getInputKind, type GitInputOptions, type Run } from '@kubb/core'
 import type { CacheStorage } from './cache-storage.ts'
 import { CodeIndexer } from '../code/code-index.ts'
-import { type CodeIndex, type FilePage, type ReadFilesResult } from '../protocol.ts'
+import type { CodeIndex, FilePage, ReadFilesResult } from '../protocol.ts'
 
 const READ_CONCURRENCY = 50
 const MB = 1024 * 1024
@@ -91,7 +102,7 @@ export async function generate({
   /** Also build the {@link CodeIndex}. Off by default, so a generation that does not send it does no extra work. */
   codeIndex?: boolean
 }): Promise<SourceFiles & { input: InputNode | null; document: unknown; codeIndex?: CodeIndex }> {
-  const config = configs[only]!
+  const config = defined(configs[only])
   const { output } = allowExec ? config : withoutExec(config)
   // A formatter, a linter, or a post-generate command can move code after Kubb printed it.
   const rewritten = Boolean(output.format || output.lint || output.postGenerate?.length)
@@ -100,8 +111,8 @@ export async function generate({
     : undefined
   // With `only`, exactly one result is yielded.
   const kubb = createKubb(configs.with(only, { ...config, output }), { run, git })
-  const result = (await Array.fromAsync(kubb.generate({ only })).finally(() => indexer?.close()))[0]!
-  if (result.error) throw result.error
+  const result = defined((await Array.fromAsync(kubb.generate({ only })).finally(() => indexer?.close()))[0])
+  if (result.error) throw toError(result.error)
   if (!result.success) throw generationFailure(result.diagnostics)
 
   const { root } = result.kubb.config
@@ -177,19 +188,18 @@ export type GenerationStoreOptions = {
 // Hashed so a run id from the wire can never point outside the store.
 const dirOf = (runId: string) => `studio/generations/${hashOf(runId)}/`
 
-type StoredEntry = (Partial<KeptGeneration> & { jobId?: unknown }) | null
-
 /**
  * Reads the stored index. `stale` holds the ids of the entries a runner from before `runId` wrote: nothing can look
  * them up, so their files are only removed.
  */
 function parseIndex(stored: string | null): { kept: Array<KeptGeneration>; stale: Array<string> } {
   try {
-    const entries = stored ? (JSON.parse(stored) as Array<StoredEntry>) : []
+    const parsed: unknown = stored ? JSON.parse(stored) : []
+    const entries: Array<unknown> = Array.isArray(parsed) ? parsed : []
 
     return {
-      kept: entries.filter((entry): entry is KeptGeneration => typeof entry?.runId === 'string'),
-      stale: entries.flatMap((entry) => (typeof entry?.runId !== 'string' && typeof entry?.jobId === 'string' ? [entry.jobId] : [])),
+      kept: entries.filter((entry): entry is KeptGeneration => isRecord(entry) && typeof entry.runId === 'string'),
+      stale: entries.flatMap((entry) => (isRecord(entry) && typeof entry.runId !== 'string' && typeof entry.jobId === 'string' ? [entry.jobId] : [])),
     }
   } catch {
     return { kept: [], stale: [] }
@@ -288,7 +298,7 @@ export class GenerationStore {
     const entries = live.filter(sharesBudget)
     entries.push(generation)
     while (entries.length > 1 && (entries.length > this.#maxCount || totalBytes(entries) > this.#maxMb * MB)) {
-      await this.drop(entries.shift()!.runId)
+      await this.drop(defined(entries.shift()).runId)
     }
     this.#index = [...live.filter((entry) => !sharesBudget(entry)), ...entries]
     await this.#storage.writeItem(INDEX_KEY, JSON.stringify(this.#index))
@@ -363,7 +373,9 @@ export class GenerationStore {
    */
   async readDocument(runId: string): Promise<Record<string, unknown> | undefined> {
     const stored = await this.#storage.readItem(`${dirOf(runId)}document.json`)
-    return stored === null ? undefined : (JSON.parse(stored) as Record<string, unknown>)
+    if (stored === null) return undefined
+    const document: unknown = JSON.parse(stored)
+    return isRecord(document) ? document : undefined
   }
 
   async get(runId: string): Promise<KeptGeneration | undefined> {

@@ -1,3 +1,4 @@
+import { defined } from '@internals/utils'
 export { dedent, indent, unquote } from '@internals/utils'
 
 // A raw line break would end the literal.
@@ -13,5 +14,5 @@ const quoteEscapes = new Map([
  */
 export function quote(value: string | number | boolean | undefined | null): string {
   if (value === undefined || value === null) return "''"
-  return `'${String(value).replace(/[\\'\n\r]/g, (char) => quoteEscapes.get(char)!)}'`
+  return `'${String(value).replace(/[\\'\n\r]/g, (char) => defined(quoteEscapes.get(char)))}'`
 }

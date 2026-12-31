@@ -11,7 +11,7 @@ export type HealthServerOptions = {
  * Answers `GET /api/health` for the image's health check, and 404 for everything else.
  */
 class HealthServer {
-  #server: Server
+  readonly #server: Server
 
   constructor({ version, signal }: HealthServerOptions) {
     this.#server = createServer((request, response) => {

@@ -1,3 +1,4 @@
+import { defined, isObject } from '@internals/utils'
 import { ast } from '@kubb/kit'
 import { enumDescriptionKeys, enumExtensionKeys } from '../schema/keywords.ts'
 import type { SchemaObject } from '../schema/schema-object.ts'
@@ -58,7 +59,7 @@ function isWithinBounds({ value, schema }: { value: unknown; schema: SchemaObjec
  * they are ignored rather than leaving an empty enum.
  */
 function createEnumMemberFilter(schema: SchemaObject): (value: unknown) => boolean {
-  const boundsApply = schema.enum!.some((value) => value !== null && isWithinBounds({ value, schema }))
+  const boundsApply = defined(schema.enum).some((value) => value !== null && isWithinBounds({ value, schema }))
   return (value) => value !== null && (!boundsApply || isWithinBounds({ value, schema }))
 }
 
@@ -98,9 +99,9 @@ function getEnumPrimitive(type: string | undefined, values: Array<EnumValue>): '
  */
 function readMemberList<T>({ schema, keys, isMember }: { schema: SchemaObject; keys: ReadonlyArray<string>; isMember: (value: unknown) => boolean }): Array<T> {
   const key = keys.find((name) => name in schema)
-  const list = key ? (schema as Record<string, unknown>)[key] : undefined
+  const list = key && isObject(schema) ? schema[key] : undefined
 
-  return Array.isArray(list) ? list.filter((_, index) => isMember(schema.enum![index])) : []
+  return Array.isArray(list) ? list.filter((_, index) => isMember(defined(schema.enum)[index])) : []
 }
 
 /**
@@ -126,9 +127,9 @@ export function convertEnum({ schema, name, nullable, type, parse }: ConvertCont
     return parse({ schema: normalizeArrayEnum(schema), name })
   }
 
-  const nullInEnum = schema.enum!.includes(null)
+  const nullInEnum = defined(schema.enum).includes(null)
   const isMember = createEnumMemberFilter(schema)
-  const values = schema.enum!.filter(isMember) as Array<EnumValue>
+  const values = defined(schema.enum).filter(isMember) as Array<EnumValue>
 
   // drf-spectacular `NullEnum` ({ enum: [null] }) is just `null`. An empty enum node would
   // render as `never` (plugin-ts) / invalid `z.enum([])` (plugin-zod). Mirror the `const: null`
@@ -162,10 +163,10 @@ export function convertEnum({ schema, name, nullable, type, parse }: ConvertCont
  */
 export function convertFormattedEnum(context: ConvertContext): ast.SchemaNode {
   const { schema, nullable } = context
-  const values = [...new Set(schema.enum!.filter(createEnumMemberFilter(schema)))] as Array<EnumValue>
+  const values = [...new Set(defined(schema.enum).filter(createEnumMemberFilter(schema)))] as Array<EnumValue>
 
   return createNode(
-    { ...context, nullable: nullable || schema.enum!.includes(null) || undefined },
+    { ...context, nullable: nullable || defined(schema.enum).includes(null) || undefined },
     {
       type: 'union',
       members: values.map((value) => ast.factory.createSchema({ type: 'enum', primitive: getPrimitiveType(typeof value), enumValues: [value] })),

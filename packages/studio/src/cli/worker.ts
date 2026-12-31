@@ -13,7 +13,10 @@ function log(...args: Array<unknown>) {
   const line = redactSecrets(`${new Date().toISOString()} ${format(...args)}\n`, [process.env.KUBB_TOKEN, credentials.token, credentials.privateKey])
   logFile.write(line)
 }
-console.log = console.info = console.warn = console.error = log
+console.log = log
+console.info = log
+console.warn = log
+console.error = log
 const shutdown = new AbortController()
 const events = process as unknown as NodeJS.EventEmitter
 const stop = () => shutdown.abort()

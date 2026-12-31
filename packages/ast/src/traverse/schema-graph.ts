@@ -1,4 +1,4 @@
-import { memo } from '@internals/utils'
+import { defined, memo } from '@internals/utils'
 import { nodeKinds } from '../nodes/node-kinds.ts'
 import type { Node } from '../nodes/index.ts'
 import type { OperationNode } from '../nodes/operation.ts'
@@ -166,7 +166,7 @@ class CycleFinder {
   #walk(root: string): void {
     this.#enter(root)
     while (this.#frames.length > 0) {
-      const frame = this.#frames[this.#frames.length - 1]!
+      const frame = defined(this.#frames[this.#frames.length - 1])
       const step = frame.edges.next()
       if (step.done) {
         this.#leave(frame)
@@ -181,7 +181,7 @@ class CycleFinder {
     this.#lowLink.set(name, this.#index.size - 1)
     this.#componentStack.push(name)
     this.#onStack.add(name)
-    this.#frames.push({ name, edges: this.#graph.get(name)!.values() })
+    this.#frames.push({ name, edges: defined(this.#graph.get(name)).values() })
   }
 
   #follow({ frame, next }: { frame: Frame; next: string }): void {
@@ -190,17 +190,17 @@ class CycleFinder {
       this.#enter(next)
       return
     }
-    if (this.#onStack.has(next)) this.#lower({ name: frame.name, value: this.#index.get(next)! })
+    if (this.#onStack.has(next)) this.#lower({ name: frame.name, value: defined(this.#index.get(next)) })
   }
 
   #lower({ name, value }: { name: string; value: number }): void {
-    this.#lowLink.set(name, Math.min(this.#lowLink.get(name)!, value))
+    this.#lowLink.set(name, Math.min(defined(this.#lowLink.get(name)), value))
   }
 
   #leave(frame: Frame): void {
     this.#frames.pop()
     const parent = this.#frames[this.#frames.length - 1]
-    if (parent) this.#lower({ name: parent.name, value: this.#lowLink.get(frame.name)! })
+    if (parent) this.#lower({ name: parent.name, value: defined(this.#lowLink.get(frame.name)) })
     if (this.#lowLink.get(frame.name) === this.#index.get(frame.name)) this.#closeComponent(frame.name)
   }
 
@@ -208,12 +208,12 @@ class CycleFinder {
     const component: Array<string> = []
     let member: string
     do {
-      member = this.#componentStack.pop()!
+      member = defined(this.#componentStack.pop())
       this.#onStack.delete(member)
       component.push(member)
     } while (member !== root)
 
-    if (component.length > 1 || this.#graph.get(root)!.has(root)) {
+    if (component.length > 1 || defined(this.#graph.get(root)).has(root)) {
       for (const name of component) this.#circular.add(name)
     }
   }

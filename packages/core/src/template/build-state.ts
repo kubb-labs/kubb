@@ -1,3 +1,4 @@
+import { defined } from '@internals/utils'
 import type { SchemaNode } from '@kubb/ast'
 import { Diagnostics } from '../diagnostics/diagnostics.ts'
 import type { Group, NormalizedPlugin, Output, PluginName, ProvideName, ResolverFor } from '../plugin/plugin.ts'
@@ -69,7 +70,7 @@ export function readResolver<TName extends PluginName | ProvideName>({
   if (provided) return provided as ResolverFor<TName>
 
   requirePlugin(name)
-  return readOwnResolver({ build, plugin: build.plugins.get(name)! }) as ResolverFor<TName>
+  return readOwnResolver({ build, plugin: defined(build.plugins.get(name)) }) as ResolverFor<TName>
 }
 
 /**

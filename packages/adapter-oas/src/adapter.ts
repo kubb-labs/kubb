@@ -1,4 +1,4 @@
-import { pickStrings } from '@internals/utils'
+import { defined, pickStrings } from '@internals/utils'
 import { ast, defineExtension, Diagnostics } from '@kubb/kit'
 import type { AdapterContext } from '@kubb/kit'
 import { createRefs, createSchemaParser, DEFAULT_PARSER_OPTIONS, getExternalDocs, pickExtensions, type SchemaObject } from '@kubb/schema-json'
@@ -101,7 +101,7 @@ function resolveSchemaNodes({
   aliases: Map<string, string>
   discriminatorChildMap: Map<string, Array<DiscriminatorTarget>>
 }): Array<ast.SchemaNode> {
-  const nodeByName = new Map(schemas.map((node) => [node.name!, node]))
+  const nodeByName = new Map(schemas.map((node) => [defined(node.name), node]))
   const refTargetOf = (name: string) => {
     const ref = ast.schema.narrow(nodeByName.get(name), 'ref')?.ref
     return ref ? ast.ref.getName(ref) : undefined

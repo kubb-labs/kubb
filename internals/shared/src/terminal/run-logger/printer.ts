@@ -1,7 +1,7 @@
 import { relative, resolve } from 'node:path'
 import process from 'node:process'
 import { styleText } from 'node:util'
-import { getInputPath, pluralize, read } from '@internals/utils'
+import { defined, getInputPath, pluralize, read } from '@internals/utils'
 import type { Adapter, Config, DiagnosticFormatOptions, FinishedCommand, KubbEvent, ProblemDiagnostic } from '@kubb/core'
 import { Diagnostics, eventName, getEventSource, getInputKind } from '@kubb/core'
 import { logLevel as logLevelMap } from '../../generation/generation-result.ts'
@@ -147,7 +147,7 @@ export class Printer {
     }
 
     const byPlugin = Map.groupBy(
-      problems.map((problem, index) => ({ plugin: problem.plugin ?? '', lines: formatted[index]! })),
+      problems.map((problem, index) => ({ plugin: problem.plugin ?? '', lines: defined(formatted[index]) })),
       ({ plugin }) => plugin,
     )
     const lines = [...byPlugin].flatMap(([plugin, group]) => [
