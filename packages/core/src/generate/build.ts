@@ -215,7 +215,7 @@ export async function runPasses(context: BuildContext): Promise<Pick<BuildResult
 }
 
 /**
- * Pass 1. Works out the directories `output.clean` empties, normalizes, checks and orders the plugins, and reads
+ * Works out the directories `output.clean` empties, normalizes, checks and orders the plugins, and reads
  * `config.input` into the source the adapter parses.
  * Throws `KUBB_CLEAN_ROOT` when a directory to empty is the project root or a parent of it.
  */
@@ -244,11 +244,11 @@ export function resolve(context: BuildContext): void {
 }
 
 /**
- * Pass 2. Parses the input with the adapter into `context.input`. A config without an adapter has no input.
+ * Parses the input with the adapter into `context.input`. A config without an adapter has no input.
  */
 async function parse(context: BuildContext): Promise<void> {
   context.signal.throwIfAborted()
-  if (context.input || !context.adapter || !context.source) return
+  if (!context.adapter || !context.source) return
 
   const { node, document, sources } = await parseAdapterSource({
     adapter: context.adapter,
@@ -260,7 +260,7 @@ async function parse(context: BuildContext): Promise<void> {
 }
 
 /**
- * Pass 3. Runs each plugin's `setup`, in plugin order, and keeps what it returns on the plugin: the resolved options,
+ * Runs each plugin's `setup`, in plugin order, and keeps what it returns on the plugin: the resolved options,
  * the resolver, the templates, the macros, the printer and `finalize`. The files go to the file manager.
  */
 export async function setupPlugins(context: BuildContext): Promise<void> {
@@ -278,14 +278,14 @@ export async function setupPlugins(context: BuildContext): Promise<void> {
     try {
       const { name } = plugin
       const parts = toParts({ plugin: name, returned: await plugin.setup?.(ctx.options, ctx) })
-      const resolver = setResolver(context, plugin, parts.resolver || undefined)
+      const resolver = setResolver({ build: context, plugin, resolver: parts.resolver || undefined })
       plugin.templates = present(parts.templates).map(({ kind, render }) => ({ name: `${name} ${kind} template`, kind, render: render as never }))
       plugin.macros = present(parts.macros)
       plugin.printer = parts.printer || undefined
       plugin.finalize = parts.finalize || undefined
       for (const [provideName, provided] of Object.entries<ProvidedPart | false | null | undefined>(parts.provides || {})) {
         if (!provided) continue
-        registerProvided(context, { plugin: name, name: provideName, resolver: () => provided.resolver(resolver), priority: provided.priority })
+        registerProvided({ build: context, plugin: name, name: provideName, resolver: () => provided.resolver(resolver), priority: provided.priority })
       }
       // Also without a `setup`, so the next plugins and the walk read checked options with their defaults.
       plugin.options = normalizePluginOptions({ ...plugin.options, ...parts.options }, name)
@@ -298,7 +298,7 @@ export async function setupPlugins(context: BuildContext): Promise<void> {
 }
 
 /**
- * Pass 4. Reports the parsed input, calls `kubb:plugins:start`, and starts one action per plugin.
+ * Reports the parsed input, calls `kubb:plugins:start`, and starts one action per plugin.
  */
 async function start(context: BuildContext): Promise<void> {
   const { adapter, config, input } = context
@@ -335,7 +335,7 @@ async function start(context: BuildContext): Promise<void> {
 }
 
 /**
- * Pass 5. Walks schemas and operations through every plugin's templates, and adds the files they return. The walk is
+ * Walks schemas and operations through every plugin's templates, and adds the files they return. The walk is
  * node-outer: each node goes to every plugin in dependency order, schemas before operations, so file output stays
  * deterministic across runs.
  *
@@ -348,14 +348,18 @@ async function walk(context: BuildContext): Promise<void> {
   const { schemas, operations } = context.input.node
 
   // Every plugin starts, also one without templates, so its resolver knows the tags of the document.
-  for (const state of context.states) await runStep({ state, step: () => startWalk(state.plugin, state.context) })
+  for (const state of context.states) await runStep({ state, step: () => startWalk({ plugin: state.plugin, ctx: state.context }) })
   const states = context.states.filter((state) => state.plugin.walk)
   if (states.length === 0) return
 
   const nodes = [...schemas, ...operations]
   for (const [index, node] of nodes.entries()) {
     for (const state of states) {
-      await runStep({ state, node, step: async () => fileManager.add(...(await visitNode(context, state.plugin, node, state.context))) })
+      await runStep({
+        state,
+        node,
+        step: async () => fileManager.add(...(await visitNode({ build: context, plugin: state.plugin, node, ctx: state.context }))),
+      })
     }
     const completed = index + 1
     // One event per whole percent, since a spec can hold thousands of nodes and Studio keeps the newest 2,000 events.
@@ -366,12 +370,12 @@ async function walk(context: BuildContext): Promise<void> {
   }
 
   for (const state of states) {
-    await runStep({ state, step: async () => fileManager.add(...(await endWalk(context, state.plugin, state.context))) })
+    await runStep({ state, step: async () => fileManager.add(...(await endWalk({ build: context, plugin: state.plugin, ctx: state.context }))) })
   }
 }
 
 /**
- * Pass 6. Moves inline sources into the files that import them and drops the virtual files, before `finalize`, the
+ * Moves inline sources into the files that import them and drops the virtual files, before `finalize`, the
  * barrels and the write see them.
  */
 function inline({ fileManager }: BuildContext): void {
@@ -393,7 +397,7 @@ function inline({ fileManager }: BuildContext): void {
 }
 
 /**
- * Pass 7. Runs each plugin's `finalize`, merges the files it returns, then ends every plugin in plugin order, so its
+ * Runs each plugin's `finalize`, merges the files it returns, then ends every plugin in plugin order, so its
  * duration and success cover `finalize` too.
  */
 async function finalize(context: BuildContext): Promise<void> {
@@ -416,7 +420,7 @@ async function finalize(context: BuildContext): Promise<void> {
 }
 
 /**
- * Pass 8. Adds the barrel files `output.barrel` asks for, which ends the `plugins` step. They see the files of every
+ * Adds the barrel files `output.barrel` asks for, which ends the `plugins` step. They see the files of every
  * plugin, those added in `finalize` too.
  */
 function barrels(context: BuildContext): void {
@@ -426,7 +430,7 @@ function barrels(context: BuildContext): void {
 }
 
 /**
- * Pass 9. Calls `kubb:plugins:done` with every file of the build, empties `cleanPaths`, then writes every generated
+ * Calls `kubb:plugins:done` with every file of the build, empties `cleanPaths`, then writes every generated
  * file once, after `finalize` and the barrels have had their chance to add more. Writing mid-generation measured no
  * faster in practice, so a single pass keeps the pipeline simpler.
  */
@@ -450,7 +454,7 @@ async function write(context: BuildContext): Promise<Array<GeneratedFile>> {
 }
 
 /**
- * Pass 10, also after a failed build. Reports a rejection, always as an error, instead of throwing.
+ * Settles the adapter, also after a failed build. Reports a rejection, always as an error, instead of throwing.
  */
 async function settle({ adapter }: BuildContext): Promise<void> {
   if (!adapter?.settle) return
@@ -531,7 +535,7 @@ async function endPlugin(context: BuildContext, { plugin, elapsedMs, error, cras
   })
   await nextTurn()
 
-  const timing = Diagnostics.performance({ plugin: plugin.name, duration })
+  const timing = Diagnostics.performance({ plugin: name, duration })
   if (!error) return [timing]
 
   const diagnostic = Diagnostics.fromExtension(error, { kind: 'plugin', extension: plugin })
@@ -554,47 +558,51 @@ export function createTemplateContext(build: BuildContext, plugin: NormalizedPlu
     Diagnostics.report({ ...diagnostic, plugin: plugin.name })
   }
 
-  return toTemplateContext(build, plugin, {
-    config: build.config,
-    signal: build.signal,
-    get root(): string {
-      return getOutputDir(build.config)
-    },
+  return toTemplateContext({
+    build,
     plugin,
-    get plugins(): Array<NormalizedPlugin> {
-      return [...build.plugins.values()]
-    },
-    getPlugin: ((name: string) => build.plugins.get(name)) as TemplateContext['getPlugin'],
-    // Close over the owning plugin so a missing dependency error names who required it.
-    requirePlugin: ((name: string) => build.requirePlugin(name, plugin.name)) as TemplateContext['requirePlugin'],
-    memo: build.memo,
-    getFile: (path: string) => build.fileManager.get(path),
-    get meta(): InputMeta {
-      return build.input?.node.meta ?? {}
-    },
-    get schemas(): ReadonlyArray<SchemaNode> {
-      return build.input?.node.schemas ?? []
-    },
-    get operations(): ReadonlyArray<OperationNode> {
-      return build.input?.node.operations ?? []
-    },
-    get adapter(): Adapter {
-      // `null` only in the `finalize` of a config without an adapter, which types it so. The walk only runs with one.
-      return build.adapter!
-    },
-    warn(message, options) {
-      report({ code: Diagnostics.code.pluginWarning, severity: 'warning', message, ...options })
-    },
-    error(error, options) {
-      if (Diagnostics.isError(error)) {
-        report({ ...options, ...error.diagnostic })
-        return
-      }
-      const cause = typeof error === 'string' ? undefined : error
-      report({ code: Diagnostics.code.pluginFailed, severity: 'error', message: typeof error === 'string' ? error : error.message, cause, ...options })
-    },
-    info(message, options) {
-      report({ code: Diagnostics.code.pluginInfo, severity: 'info', message, ...options })
+    base: {
+      config: build.config,
+      signal: build.signal,
+      get root(): string {
+        return getOutputDir(build.config)
+      },
+      plugin,
+      get plugins(): Array<NormalizedPlugin> {
+        return [...build.plugins.values()]
+      },
+      getPlugin: ((name: string) => build.plugins.get(name)) as TemplateContext['getPlugin'],
+      // Close over the owning plugin so a missing dependency error names who required it.
+      requirePlugin: ((name: string) => build.requirePlugin(name, plugin.name)) as TemplateContext['requirePlugin'],
+      memo: build.memo,
+      getFile: (path: string) => build.fileManager.get(path),
+      get meta(): InputMeta {
+        return build.input?.node.meta ?? {}
+      },
+      get schemas(): ReadonlyArray<SchemaNode> {
+        return build.input?.node.schemas ?? []
+      },
+      get operations(): ReadonlyArray<OperationNode> {
+        return build.input?.node.operations ?? []
+      },
+      get adapter(): Adapter {
+        // `null` only in the `finalize` of a config without an adapter, which types it so. The walk only runs with one.
+        return build.adapter!
+      },
+      warn(message, options) {
+        report({ code: Diagnostics.code.pluginWarning, severity: 'warning', message, ...options })
+      },
+      error(error, options) {
+        if (Diagnostics.isError(error)) {
+          report({ ...options, ...error.diagnostic })
+          return
+        }
+        const cause = typeof error === 'string' ? undefined : error
+        report({ code: Diagnostics.code.pluginFailed, severity: 'error', message: typeof error === 'string' ? error : error.message, cause, ...options })
+      },
+      info(message, options) {
+        report({ code: Diagnostics.code.pluginInfo, severity: 'info', message, ...options })
+      },
     },
   })
 }

@@ -86,7 +86,7 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 function toSchema({ build, ctx, plugin, name }: { build: BuildState; ctx: FileContext; plugin: string; name: string }): SchemaNode | null {
   const own = plugin === ctx.plugin.name ? walkedSchema({ build, ctx, plugin, schema: name }) : undefined
 
-  return own?.transformedNode ?? documentSchemas(build, ctx).get(name) ?? null
+  return own?.transformedNode ?? documentSchemas({ build, ctx }).get(name) ?? null
 }
 
 function toNode({ build, ctx, plugin, arg }: { build: BuildState; ctx: FileContext; plugin: string; arg: unknown }): SchemaNode | OperationNode | null {
@@ -99,12 +99,16 @@ function toNode({ build, ctx, plugin, arg }: { build: BuildState; ctx: FileConte
 /**
  * The function behind `ctx.from`.
  */
-export function resolveFrom<TSource extends PluginName | ProvideName = never>(
-  build: BuildState,
-  ctx: FileContext,
-  source?: TSource,
-): From<SourceResolver<TSource>, SourceOptions<TSource>> {
-  const provided = source === undefined ? undefined : providedResolver(build, source)
+export function resolveFrom<TSource extends PluginName | ProvideName = never>({
+  build,
+  ctx,
+  source,
+}: {
+  build: BuildState
+  ctx: FileContext
+  source?: TSource
+}): From<SourceResolver<TSource>, SourceOptions<TSource>> {
+  const provided = source === undefined ? undefined : providedResolver({ build, name: source })
   // A source nothing provides must be a plugin in the config, so a missing one fails here with `KUBB_PLUGIN_NOT_FOUND`.
   if (source !== undefined && !provided) ctx.requirePlugin(source as PluginName)
   const resolver = (provided ?? ctx.getResolver((source ?? ctx.plugin.name) as PluginName)) as Resolver & Record<string, unknown>
