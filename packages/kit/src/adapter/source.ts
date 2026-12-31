@@ -2,7 +2,7 @@ import { access, stat } from 'node:fs/promises'
 import { describeFetchFailure, getErrorMessage, read, redactUrl, toError } from '@internals/utils'
 import { Diagnostics } from '@kubb/core'
 import { CORE_SCHEMA, constructFromEvents, parseEvents } from 'js-yaml'
-import { rememberEvents } from './source-locator.ts'
+import { rememberEvents, rememberJson } from './source-locator.ts'
 
 export const urlRegExp = /^https?:\/+/i
 
@@ -149,7 +149,9 @@ export function parseYaml(
 ): unknown {
   if (json && /^\s*[[{]/.test(data)) {
     try {
-      return JSON.parse(data)
+      const document: unknown = JSON.parse(data)
+      if (remember) rememberJson(data)
+      return document
     } catch {
       // Not JSON, so YAML parses it below.
     }

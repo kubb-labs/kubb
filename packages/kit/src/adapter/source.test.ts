@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { Diagnostics } from '@kubb/core'
-import { assertInputExists, loadSource } from './source.ts'
+import { assertInputExists, loadSource, parseYaml } from './source.ts'
+import { locate } from './source-locator.ts'
 
 function codeOf(error: unknown): string | undefined {
   return Diagnostics.isError(error) ? error.diagnostic.code : undefined
@@ -153,5 +154,22 @@ describe('Kubb Studio S3 input', () => {
     expect(codeOf(error)).toBe(Diagnostics.code.inputNotFound)
     expect(Diagnostics.isError(error) && error.diagnostic.message).toContain('points at an S3 bucket in Kubb Studio')
     expect(Diagnostics.isError(error) && error.diagnostic.help).toContain('Run it from Studio')
+  })
+})
+
+describe('parseYaml', () => {
+  it('remembers a JSON source, so locating in it does not parse the whole text again', () => {
+    const data = '{"info": {"title": "Pets"}}'
+    const options = { origin: 'pets.json', help: '', remember: true }
+    const parse = vi.spyOn(JSON, 'parse')
+    try {
+      expect(parseYaml(data, options)).toStrictEqual({ info: { title: 'Pets' } })
+      parse.mockClear()
+
+      expect(locate(data, { kind: 'schema', pointer: '#/info/title' })).toStrictEqual({ start: 10, end: 17 })
+      expect(parse).not.toHaveBeenCalledWith(data)
+    } finally {
+      parse.mockRestore()
+    }
   })
 })
