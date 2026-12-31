@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { loadBuild } from './loadBuild.ts'
+import { loadBuild } from './load-build.ts'
 
 describe('loadBuild', () => {
   it('loads createBuild from the installed @kubb/build', async () => {

@@ -86,7 +86,7 @@ export default defineConfig({
     {
       // `unicorn` also turns on its default rules. These two report on correct code: `then` is a JSON Schema
       // keyword here, and a spread copies keys before a loop deletes them or splits a string into code points.
-      files: ['{packages,internals}/*/src/**'],
+      files: ['{packages,internals}/*/src/**', 'docker/runner/server/**'],
       plugins: ['unicorn'],
       rules: {
         'unicorn/filename-case': ['error', { case: 'kebabCase' }],

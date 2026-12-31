@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createProjectRefresher } from './projectRefresher.ts'
+import { createProjectRefresher } from './project-refresher.ts'
 
 const manifest = { dependencies: { '@kubb/plugin-ts': '^6.0.0', '@kubb/studio': '^5.28.6', kubb: '^5.28.6', tinyexec: '1.3.1' } }
 const lock = JSON.stringify({

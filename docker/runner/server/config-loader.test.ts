@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { createConfigLoader } from './configLoader.ts'
+import { createConfigLoader } from './config-loader.ts'
 
 describe('createConfigLoader', () => {
   let dir: string | undefined

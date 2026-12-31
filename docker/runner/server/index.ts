@@ -1,8 +1,8 @@
 import runnerPackage from '../package.json' with { type: 'json' }
 import { createRunner } from './studio.ts'
-import { createHealthServer } from './utils/healthServer.ts'
-import { createHeartbeat } from './utils/heartbeat.ts'
-import { logger } from './utils/logger.ts'
+import { createHealthServer } from './health-server.ts'
+import { createHeartbeat } from './heartbeat.ts'
+import { logger } from './logger.ts'
 
 try {
   process.loadEnvFile()
