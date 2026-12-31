@@ -5,7 +5,7 @@ import * as clack from '@clack/prompts'
 import type { DryRunExtension } from '@gunshi/plugin-dryrun'
 import { ConfigEditOperation, editConfig, generateConfigFile, initDefaults, KUBB_CONFIG_FILENAME, KUBB_PACKAGE_NAME, loadConfigs } from '@internals/shared'
 import { exitCodeOf, isInteractiveRun, logBlock, logError, logIntro, logOutro, logStep, logWarn, withSpinner } from '@internals/shared/cli'
-import { exists, formatMs, getElapsedMs, pluralize, write } from '@internals/utils'
+import { exists, formatMs, getElapsedMs, pluralize, settled, write } from '@internals/utils'
 import { createKubb, Diagnostics, readInstalledPackages, type RegistryEntry } from '@kubb/core'
 import { fetchRegistryIndex, incompatibility, installSpec } from '../../registry/registry.ts'
 import { Installer } from '../../package-manager/installer.ts'
@@ -127,7 +127,7 @@ export async function run({ yes, input: inputFlag, output: outputFlag, plugins: 
   try {
     // Start the registry fetch now but await it only at the plugin step, so the first prompt never waits on the network
     const registry = fetchPlugins()
-    registry.catch(() => {})
+    void settled(registry)
     const supportedPlugins = async () => (await registry).filter((entry) => !incompatibility(entry.manifest))
 
     if (!(await exists(path.join(cwd, 'package.json')))) {

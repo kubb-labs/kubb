@@ -4,6 +4,7 @@ import path from 'node:path'
 import process from 'node:process'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { findConfigFile, getConfigFolder } from '@internals/shared'
+import { settled } from '@internals/utils'
 import { resolveKubbDir } from '@internals/shared/cli'
 import type { RunnerPermission } from '../protocol.ts'
 
@@ -234,7 +235,7 @@ async function withLock<T>(run: (assertOwner: () => Promise<void>) => Promise<T>
   // A keychain prompt can keep the owner waiting past LOCK_STALE_MS, so it keeps the lock fresh.
   const renew = setInterval(() => {
     const now = new Date()
-    void utimes(lock, now, now).catch(() => undefined)
+    void settled(utimes(lock, now, now))
   }, LOCK_STALE_MS / 2)
   renew.unref()
   try {

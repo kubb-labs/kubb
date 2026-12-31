@@ -183,3 +183,23 @@ export function wait({ ms, signal }: { ms: number; signal?: AbortSignal | undefi
 export function nextTurn(): Promise<void> {
   return new Promise((resolve) => setImmediate(resolve))
 }
+
+/**
+ * Waits for a promise and drops its rejection. Never rejects.
+ *
+ * Use it with `void` on a promise that is awaited later or not at all, so a rejection is not reported as unhandled.
+ *
+ * @example
+ * ```ts
+ * const registry = fetchPlugins()
+ * void settled(registry)
+ * ```
+ */
+export async function settled(promise: PromiseLike<unknown>): Promise<undefined> {
+  try {
+    await promise
+  } catch {
+    // Dropped on purpose.
+  }
+  return undefined
+}

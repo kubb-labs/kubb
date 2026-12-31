@@ -100,6 +100,8 @@ export default defineConfig({
   rules: {
     // It reports on idiomatic code more often than on bugs.
     'typescript/no-unsafe-type-assertion': 'off',
+    // The loops here wait on purpose: they poll, retry, or run steps in order.
+    'no-await-in-loop': 'off',
     // Its other forms read worse, or change an object that the caller still holds.
     'oxc/no-map-spread': 'off',
     // The automatic JSX runtime needs no React import.
@@ -111,6 +113,7 @@ export default defineConfig({
     curly: ['error', 'multi-line'],
     'default-param-last': 'error',
     'prefer-exponentiation-operator': 'error',
+    'promise/prefer-await-to-then': 'error',
     'func-style': ['error', 'declaration', { allowArrowFunctions: true }],
     'react/self-closing-comp': 'error',
     'typescript/array-type': ['error', { default: 'generic' }],
@@ -131,6 +134,8 @@ export default defineConfig({
     'import/extensions': ['error', 'ignorePackages', { checkTypeImports: true }],
     'import/no-cycle': 'error',
     'import/no-duplicates': 'error',
+    // These files only declare globals or register names, and the two packages are loaded for the same reason.
+    'import/no-unassigned-import': ['error', { allow: ['**/global.ts', '**/runner/studio-diagnostics.ts', '**/runner/runner-events.ts', '@nuxt/schema', '@kubb/cli/bin/kubb.js'] }],
     'import/no-default-export': 'error',
     'vitest/prefer-importing-vitest-globals': 'error',
     'vitest/consistent-test-filename': ['error', { pattern: String.raw`\.test\.(tsx?|js)$`, allTestPattern: String.raw`\.(test|spec)\.[cm]?[jt]sx?$` }],
@@ -142,10 +147,6 @@ export default defineConfig({
     'max-lines-per-function': ['warn', { max: 100, skipBlankLines: true, skipComments: true }],
     'max-params': ['warn', { max: 4 }],
 
-    // Rules that still report. Raise each one to `error` once its reports are fixed.
-    'no-await-in-loop': 'warn',
-    'import/no-unassigned-import': 'warn',
-    'promise/prefer-await-to-then': 'warn',
     // It reports a registry key type that is `never` until a plugin adds an entry, so it cannot be an error.
     'typescript/no-redundant-type-constituents': 'warn',
   },

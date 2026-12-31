@@ -26,7 +26,7 @@ export {
 export { isPublicAddress } from './public-address.ts'
 export { pickStrings } from './pick-strings.ts'
 export type { PossiblePromise } from './promise.ts'
-export { inParallel, memo, nextTurn, wait } from './promise.ts'
+export { inParallel, memo, nextTurn, settled, wait } from './promise.ts'
 export { retryAfterMs } from './retry-after.ts'
 export type { ValueOf } from './value-of.ts'
 export type { ToolCommand } from './output-tools.ts'
