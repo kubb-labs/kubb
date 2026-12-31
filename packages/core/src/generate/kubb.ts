@@ -12,9 +12,8 @@ import type { GitInputOptions } from '../input/git-input.ts'
 import { getInputKind } from '../input/input.ts'
 import { runOutputPasses } from '../output/run-output-passes.ts'
 import { getOutputDir } from '../config/output-paths.ts'
-import type { Run } from '../run/create-run.ts'
+import { type Run, RunOwner } from '../run/create-run.ts'
 import { eventName } from '../run/events.ts'
-import { RunOwner } from '../run/run-owner.ts'
 
 function resolveConfig(userConfig: UserConfig): Config {
   return {
