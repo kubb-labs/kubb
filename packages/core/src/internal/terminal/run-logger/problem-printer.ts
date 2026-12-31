@@ -22,9 +22,9 @@ async function readSource(path: string): Promise<string | undefined> {
 export type PrinterOptions = { ctx: LoggerContext; spinner: Spinner }
 
 export type PrinterState = {
-  /** Whether diagnostics wait for the build to end. In plain output, errors and warnings wait too, so the verdict comes first. */
+  /** Whether diagnostics wait for the generation to end. In plain output, errors and warnings wait too, so the verdict comes first. */
   holding: boolean
-  /** Problems held back until the build ends. */
+  /** Problems held back until the generation ends. */
   problems: Array<ProblemDiagnostic>
   /** Warnings held back in plain output, printed after the summary. */
   notes: Array<string>
@@ -48,7 +48,7 @@ function failedOutputLines({ command, name, args, ...result }: FinishedCommand):
   return output ? [`output of \`${name ?? [command, ...args].join(' ')}\`:`, ...output.split('\n').map((line) => `  ${line}`)] : []
 }
 
-/** Warnings, errors and diagnostics: printed as they come, or held until the build ends, by plugin for a person and in the summary for plain output. */
+/** Warnings, errors and diagnostics: printed as they come, or held until the generation ends, by plugin for a person and in the summary for plain output. */
 export class Printer {
   readonly state: PrinterState = { holding: false, problems: [], notes: [], commandOutput: [], diagnostics: [], spec: undefined }
   readonly #ctx: LoggerContext
@@ -194,7 +194,7 @@ export class Printer {
     if (commandOutput.length) this.#ctx.writer.raw(commandOutput.splice(0))
   }
 
-  /** `✖ Failed  1 error · 1 warning  in plugin-ts` once the build ended, or `✗ Generation failed` for a run that stopped early. */
+  /** `✖ Failed  1 error · 1 warning  in plugin-ts` once the generation ended, or `✗ Generation failed` for a run that stopped early. */
   failedTitle(): string {
     const { errors, warnings } = Diagnostics.count(this.state.diagnostics)
     const counts = [errors && pluralize(errors, 'error'), warnings && pluralize(warnings, 'warning')].filter(Boolean).join(' · ')
