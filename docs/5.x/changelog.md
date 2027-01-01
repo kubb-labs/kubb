@@ -9,6 +9,40 @@ outline: 2
 
 # Changelog
 
+## v5.45.8 — Jan 1, 2027
+
+These APIs are deprecated. They keep working in v5, and v6 removes them.
+
+### unplugin-kubb
+
+#### Features
+
+- The bundler imports, such as `unplugin-kubb/vite`, are deprecated. Use the same import from `kubb`, such as `kubb/vite`. ([#5270](https://github.com/kubb-labs/kubb/pull/5270))
+- `applyDefaults` is deprecated. Use `defineConfig` from `kubb/config`, which fills in the same defaults. ([#5270](https://github.com/kubb-labs/kubb/pull/5270))
+
+### @kubb/kit
+
+#### Features
+
+- `provides` in a plugin is deprecated. Read the other plugin by its name with `ctx.from(name)`. ([#5270](https://github.com/kubb-labs/kubb/pull/5270))
+- `ctx.plugins` is deprecated. Use `ctx.getPlugin(name)`, or `ctx.config.plugins` for the list. ([#5270](https://github.com/kubb-labs/kubb/pull/5270))
+- `ctx.error()` and `ctx.info()` are deprecated. Throw a `Diagnostics.Error`, or call `Diagnostics.report` to continue. ([#5270](https://github.com/kubb-labs/kubb/pull/5270))
+- `createRenamer` and `Renamer` are deprecated. Resolver names are already unique in a file. Keep your own `Set` for other names. ([#5270](https://github.com/kubb-labs/kubb/pull/5270))
+- `text.dedent` is deprecated. Kubb removes common leading whitespace when it prints a file. ([#5270](https://github.com/kubb-labs/kubb/pull/5270))
+- `isExtensionManifest` and `manifestProblems` are deprecated. The Kubb CLI and the registry check a manifest. ([#5270](https://github.com/kubb-labs/kubb/pull/5270))
+
+### @kubb/renderer-jsx
+
+#### Features
+
+- `Jsx` is deprecated. Put the string in `Function` or `Raw` without `Jsx`. ([#5270](https://github.com/kubb-labs/kubb/pull/5270))
+
+### @kubb/ast
+
+#### Features
+
+- `JsxNode` and `createJsx` are deprecated. Use `TextNode` and `createText`. ([#5270](https://github.com/kubb-labs/kubb/pull/5270))
+
 ## v5.45.7 — Dec 31, 2026
 
 ### @kubb/core
