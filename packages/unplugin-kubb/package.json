@@ -49,54 +49,10 @@
   "sideEffects": false,
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
-  "typesVersions": {
-    "*": {
-      "*": [
-        "./dist/*",
-        "./*"
-      ]
-    }
-  },
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
-    },
-    "./astro": {
-      "types": "./dist/astro.d.ts",
-      "default": "./dist/astro.js"
-    },
-    "./esbuild": {
-      "types": "./dist/esbuild.d.ts",
-      "default": "./dist/esbuild.js"
-    },
-    "./farm": {
-      "types": "./dist/farm.d.ts",
-      "default": "./dist/farm.js"
-    },
-    "./nuxt": {
-      "types": "./dist/nuxt.d.ts",
-      "default": "./dist/nuxt.js"
-    },
-    "./rolldown": {
-      "types": "./dist/rolldown.d.ts",
-      "default": "./dist/rolldown.js"
-    },
-    "./rollup": {
-      "types": "./dist/rollup.d.ts",
-      "default": "./dist/rollup.js"
-    },
-    "./rspack": {
-      "types": "./dist/rspack.d.ts",
-      "default": "./dist/rspack.js"
-    },
-    "./vite": {
-      "types": "./dist/vite.d.ts",
-      "default": "./dist/vite.js"
-    },
-    "./webpack": {
-      "types": "./dist/webpack.d.ts",
-      "default": "./dist/webpack.js"
     },
     "./package.json": "./package.json"
   },
@@ -120,8 +76,6 @@
     "@farmfe/core": "^2.0.2",
     "@internals/utils": "workspace:*",
     "@kubb/kit": "workspace:*",
-    "@nuxt/kit": "^4.7.1",
-    "@nuxt/schema": "^4.7.1",
     "@rspack/core": "^2.4.0",
     "esbuild": "^0.28.2",
     "rolldown": "^1.6.0",
@@ -132,8 +86,6 @@
   },
   "peerDependencies": {
     "@farmfe/core": "^1.7.0 || ^2.0.0",
-    "@nuxt/kit": "^3.14.0 || ^4 || ^5.0.0-0",
-    "@nuxt/schema": "^3.14.0 || ^4 || ^5.0.0-0",
     "@rspack/core": "^1 || ^2",
     "esbuild": "*",
     "rolldown": ">=1",
@@ -143,12 +95,6 @@
   },
   "peerDependenciesMeta": {
     "@farmfe/core": {
-      "optional": true
-    },
-    "@nuxt/kit": {
-      "optional": true
-    },
-    "@nuxt/schema": {
       "optional": true
     },
     "@rspack/core": {

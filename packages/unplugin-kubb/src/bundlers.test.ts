@@ -12,15 +12,9 @@ import { rollup } from 'rollup'
 import { createServer, build as vite } from 'vite'
 import webpack from 'webpack'
 import { afterAll, beforeAll, describe, expect, onTestFinished, test } from 'vitest'
-import esbuildPlugin from './esbuild.ts'
-import farmPlugin from './farm.ts'
-import rolldownPlugin from './rolldown.ts'
-import rollupPlugin from './rollup.ts'
-import rspackPlugin from './rspack.ts'
+import { unplugin } from './index.ts'
 import { createSchemaPlugin, schemaAdapter } from './unplugin/testing.ts'
 import type { UnpluginKubbOptions } from './unplugin/unplugin-factory.ts'
-import vitePlugin from './vite.ts'
-import webpackPlugin from './webpack.ts'
 
 type BuildParams = {
   options: UnpluginKubbOptions
@@ -67,7 +61,7 @@ const bundlers: Array<Bundler> = [
         configFile: false,
         logLevel: 'silent',
         build: { write: false, lib: { entry, formats: ['es'], fileName: 'index' } },
-        plugins: [vitePlugin(options)],
+        plugins: [unplugin.vite(options)],
       })
 
       return [result]
@@ -80,7 +74,7 @@ const bundlers: Array<Bundler> = [
   {
     name: 'rollup',
     async build({ options, entry }) {
-      const bundle = await rollup({ input: entry, plugins: [rollupPlugin(options)] })
+      const bundle = await rollup({ input: entry, plugins: [unplugin.rollup(options)] })
       try {
         const { output } = await bundle.generate({})
 
@@ -93,7 +87,7 @@ const bundlers: Array<Bundler> = [
   {
     name: 'rolldown',
     async build({ options, entry }) {
-      const bundle = await rolldown({ input: entry, plugins: [rolldownPlugin(options)] })
+      const bundle = await rolldown({ input: entry, plugins: [unplugin.rolldown(options)] })
       try {
         const { output } = await bundle.generate()
 
@@ -106,7 +100,7 @@ const bundlers: Array<Bundler> = [
   {
     name: 'esbuild',
     async build({ options, entry }) {
-      const { outputFiles } = await esbuild({ entryPoints: [entry], bundle: true, write: false, logLevel: 'silent', plugins: [esbuildPlugin(options)] })
+      const { outputFiles } = await esbuild({ entryPoints: [entry], bundle: true, write: false, logLevel: 'silent', plugins: [unplugin.esbuild(options)] })
 
       return outputFiles.map((file) => file.text).join('\n')
     },
@@ -120,7 +114,7 @@ const bundlers: Array<Bundler> = [
           context: root,
           entry,
           output: { path: path.join(root, 'dist/webpack'), filename: path.basename(entry) },
-          plugins: [webpackPlugin(options)],
+          plugins: [unplugin.webpack(options)],
         }),
       )
 
@@ -137,7 +131,7 @@ const bundlers: Array<Bundler> = [
           context: root,
           entry,
           output: { path: path.join(root, 'dist/rspack'), filename: path.basename(entry) },
-          plugins: [rspackPlugin(options)],
+          plugins: [unplugin.rspack(options)],
         }),
       )
 
@@ -153,7 +147,7 @@ const bundlers: Array<Bundler> = [
         {
           root,
           compilation: { input: { index: entry }, output: { path: 'dist/farm', targetEnv: 'node' }, persistentCache: false },
-          plugins: [farmPlugin(options)],
+          plugins: [unplugin.farm(options)],
         },
         'build',
         'production',
@@ -204,7 +198,7 @@ describe('vite dev server', () => {
       configFile: false,
       logLevel: 'silent',
       server: { middlewareMode: true },
-      plugins: [vitePlugin({ config: createConfig({ root }) })],
+      plugins: [unplugin.vite({ config: createConfig({ root }) })],
     })
     await server.close()
 
