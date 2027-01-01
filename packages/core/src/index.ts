@@ -31,6 +31,7 @@ export type {
   PerformanceDiagnostic,
   ProblemCode,
   ProblemDiagnostic,
+  ProblemOptions,
 } from './diagnostics/diagnostics.ts'
 export type { DiagnosticCodes } from './diagnostics/diagnostic-catalog.ts'
 export type { ConfigGenerateResult, GenerateConfigsOptions, GenerateOptions, GenerateResult, Kubb, KubbOptions, MultiKubb } from './generate/kubb.ts'

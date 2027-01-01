@@ -1,7 +1,7 @@
 import { emptyDir, isPathInside, nextTurn } from '@internals/utils'
 import { getInputPath } from '../diagnostics/spec-position.ts'
 import { ast, type InputMeta, type InputNode, type OperationNode, type SchemaNode } from '@kubb/ast'
-import { Diagnostics } from '../diagnostics/diagnostics.ts'
+import { Diagnostics, reportAs } from '../diagnostics/diagnostics.ts'
 import type { Diagnostic, ProblemDiagnostic } from '../diagnostics/diagnostics.ts'
 import type { KubbPluginSetupContext, NormalizedPlugin, TemplateContext } from '../extension/plugin.ts'
 import { type GenerationState, registerProvided, setResolver } from '../template/generation-state.ts'
@@ -229,7 +229,7 @@ export class Generation implements GenerationState {
 
       try {
         const { name } = plugin
-        const parts = toParts({ plugin: name, returned: await plugin.setup?.(ctx.options, ctx) })
+        const parts = toParts({ plugin: name, returned: await reportAs(name, () => plugin.setup?.(ctx.options, ctx)) })
         const resolver = setResolver({ generation: this, plugin, resolver: parts.resolver || undefined })
         // oxlint-disable-next-line typescript/unbound-method -- The walk calls `render` with its arguments alone, never with `this`.
         plugin.templates = present(parts.templates).map(({ kind, render }) => ({ name: `${name} ${kind} template`, kind, render: render as never }))
