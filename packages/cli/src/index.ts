@@ -1,6 +1,7 @@
 import { styleText } from 'node:util'
 import dryrun from '@gunshi/plugin-dryrun'
 import { cli, type Command, isCommandError } from 'gunshi'
+import type { Plugin } from 'gunshi/plugin'
 import { exitCode, exitCodeOf, isAgent, isDisabled as isTelemetryDisabled, readTelemetrySettings, writeTelemetrySettings } from '@kubb/core/internal/terminal'
 import { isKeyOf, keysOf } from '@internals/utils'
 import { version } from '../package.json'
@@ -23,6 +24,9 @@ type CommandName = keyof typeof commandLoaders
 /** The commands that get `--dry-run` from the plugin. `generate` has its own, and any other command refuses the flag instead of running for real. */
 const DRY_RUN_COMMANDS = new Set<string>(['add', 'init', 'remove', 'update'] satisfies Array<CommandName>)
 
+// The subcommand `@gunshi/plugin-completion` adds: `kubb complete <shell>` prints the completion script of a shell.
+const COMPLETE_COMMAND = 'complete'
+
 /** Flags that print the root help, which lists every subcommand. */
 const HELP_FLAGS = new Set<string>(['--help', '-h'])
 
@@ -35,6 +39,16 @@ const JSON_FLAGS = new Set<string>(['--json', '--json=true'])
 /** Flags that short-circuit execution (help and version). The telemetry notice is suppressed for these. */
 const QUIET_FLAGS = new Set<string>([...PRINT_FLAGS, ...JSON_FLAGS])
 
+// `--dry-run` comes from a plugin on the commands that take it. The plugin that adds the `complete` subcommand loads
+// only for that command and for the root help, which lists it, so other commands start as fast as before.
+async function loadPlugins({ name, completion }: { name: string; completion: boolean }): Promise<Array<Plugin>> {
+  const plugins: Array<Plugin> = []
+  if (DRY_RUN_COMMANDS.has(name)) plugins.push(dryrun({ name: 'dry-run' }))
+  if (completion) plugins.push((await import('./commands/complete/complete.ts')).completionPlugin())
+
+  return plugins
+}
+
 /**
  * Entry point for the `kubb` CLI. Prints the telemetry notice once per machine unless telemetry is disabled, a quiet
  * flag is passed, or an AI coding agent runs it, then runs the given command, or `generate` when none is given.
@@ -45,7 +59,10 @@ export async function run(argv: Array<string> = process.argv.slice(2)): Promise<
   // The named subcommand alone; every one for the root help; none otherwise, since an unknown first argument falls back to `generate`.
   let names: Array<CommandName> = []
   if (isKeyOf(commandLoaders, name)) names = [name]
-  if (!names.length && argv.some((arg) => HELP_FLAGS.has(arg))) names = keysOf(commandLoaders)
+  // `complete` prints the completion script and answers the shell on Tab, which both need every subcommand.
+  const wantsCompletion = name === COMPLETE_COMMAND
+  const listsCommands = !names.length && argv.some((arg) => HELP_FLAGS.has(arg))
+  if (wantsCompletion || listsCommands) names = keysOf(commandLoaders)
   const commands: Record<string, Command> = Object.fromEntries(
     await Promise.all(names.map(async (key) => [key, (await commandLoaders[key]()).command] as const)),
   )
@@ -60,7 +77,7 @@ export async function run(argv: Array<string> = process.argv.slice(2)): Promise<
 
   // stderr, so the notice never lands in a stream a script parses. An agent reads stderr too, and the notice is noise there on every run.
   // Once per machine: the notice is stored after it is printed. `kubb telemetry` prints the state itself.
-  if (name !== 'telemetry' && !isQuietFlag && !isAgent() && !isTelemetryDisabled() && !readTelemetrySettings().notifiedAt) {
+  if (name !== 'telemetry' && !wantsCompletion && !isQuietFlag && !isAgent() && !isTelemetryDisabled() && !readTelemetrySettings().notifiedAt) {
     console.error(
       `${styleText('yellow', 'Notice:')} Kubb collects anonymous telemetry data to help improve the tool. No personal data or file contents are collected. \nTo disable, run ${styleText('cyan', 'kubb telemetry disable')} or set ${styleText('cyan', 'KUBB_DISABLE_TELEMETRY=1')}.\n`,
     )
@@ -87,7 +104,7 @@ export async function run(argv: Array<string> = process.argv.slice(2)): Promise<
     // The help opens with the description of the command, not with a header.
     renderHeader: null,
     validationErrorExitCode: exitCode.usage,
-    plugins: DRY_RUN_COMMANDS.has(name) ? [dryrun({ name: 'dry-run' })] : [],
+    plugins: await loadPlugins({ name, completion: wantsCompletion || listsCommands }),
     // The mascot opens only the long-running commands. `ctx.log` prints nothing with `--json`, which owns stdout.
     onBeforeCommand: (ctx) => {
       if (wantsBanner({ commandPath: ctx.commandPath, values: ctx.values })) ctx.log(getBanner(version, ctx.commandPath.join(' ')))

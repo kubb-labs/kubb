@@ -40,12 +40,13 @@ With several ids:
 
 ## Options {#options}
 
-| Flag                    | Default | What it does                                              |
-| ----------------------- | ------- | --------------------------------------------------------- |
-| `--config`, `-c <path>` |         | Kubb config to edit                                       |
-| `--yes`, `-y`           | `false` | Skips the confirmation. Needs an id                       |
-| `--no-install`          |         | Edits the config only. A plugin is still added            |
-| `--dry-run`             | `false` | Shows what the command would install or write, then stops |
+| Flag                    | Default | What it does                                                                                                  |
+| ----------------------- | ------- | ------------------------------------------------------------------------------------------------------------- |
+| `--config`, `-c <path>` |         | Kubb config to edit                                                                                           |
+| `--yes`, `-y`           | `false` | Skips the confirmation. Needs an id                                                                           |
+| `--no-install`          |         | Edits the config only. A plugin is still added                                                                |
+| `--dry-run`             | `false` | Shows what the command would install or write, then stops                                                     |
+| `--json`                | `false` | Prints [the result as JSON](/docs/6.x/reference/commands#setup-json). Needs an id, and `--yes` or `--dry-run` |
 
 ## Examples
 

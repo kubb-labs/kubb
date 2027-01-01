@@ -1,5 +1,6 @@
 import { styleText } from 'node:util'
 import type { WriterSpinner } from '../writer/logger-writer.ts'
+import { capturedOutput } from '../env.ts'
 import { writer } from './log.ts'
 
 /**
@@ -34,7 +35,7 @@ export async function withSpinner<T>({
 }): Promise<T> {
   if (plain) {
     const result = await promise
-    if (done) console.log(`${styleText('green', '✓')} ${done(result)}`)
+    if (done && !capturedOutput()) console.log(`${styleText('green', '✓')} ${done(result)}`)
     return result
   }
   let spinner: WriterSpinner | undefined

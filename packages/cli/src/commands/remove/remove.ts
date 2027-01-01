@@ -1,6 +1,6 @@
-import { defineWithTypes } from 'gunshi'
+import { defineWithTypes, jsonArgs } from 'gunshi'
 import { configArg } from '@kubb/core/internal/terminal'
-import { dryRunId, type DryRunExtensions, yesArg } from '../args.ts'
+import { unattendedDryRun, type DryRunExtensions, yesArg } from '../args.ts'
 
 export const command = defineWithTypes<{ extensions: DryRunExtensions }>()({
   name: 'remove',
@@ -22,6 +22,7 @@ export const command = defineWithTypes<{ extensions: DryRunExtensions }>()({
     },
     ...configArg,
     ...yesArg,
+    ...jsonArgs,
     uninstall: {
       type: 'boolean',
       description: 'Uninstall the package. Pass --no-uninstall to only edit the config',
@@ -30,8 +31,12 @@ export const command = defineWithTypes<{ extensions: DryRunExtensions }>()({
     },
   },
   async run({ values, extensions }) {
+    const dryRun = unattendedDryRun({ values, extensions })
     // Imported here, so `kubb --help` does not load the runner.
     const { run } = await import('./run-remove.ts')
-    await run({ ids: values.ids ?? [], configPath: values.config, yes: values.yes, uninstall: values.uninstall, dryRun: extensions[dryRunId].enabled })
+
+    return {
+      removal: await run({ ids: values.ids ?? [], configPath: values.config, yes: values.yes, uninstall: values.uninstall, dryRun, json: values.json }),
+    }
   },
 })

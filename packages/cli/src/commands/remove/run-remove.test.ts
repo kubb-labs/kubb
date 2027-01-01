@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } fr
 import { createProject, registryEntry, registryIndex, stubFetch, stubStdinTTY } from '../../registry/testing.ts'
 import { PackageManager } from '../../package-manager/package-manager.ts'
 import { groupedPicker } from '../../ui/grouped-picker.ts'
+import { releaseOutput } from '@kubb/core/internal/terminal'
 import { run } from './run-remove.ts'
 import { extensionKinds } from '@kubb/core/internal'
 
@@ -61,6 +62,21 @@ afterEach(async () => {
 })
 
 describe('kubb remove', () => {
+  afterEach(() => releaseOutput())
+
+  it('returns the outcome with json, and prints nothing', async () => {
+    const result = await run({ ids: ['acme/plugin-x'], yes: false, uninstall: true, dryRun: true, json: true })
+
+    expect(output).toStrictEqual([])
+    expect(uninstall).not.toHaveBeenCalled()
+    expect(result).toMatchObject({
+      status: 'planned',
+      dryRun: true,
+      outcomes: [{ id: 'acme/plugin-x', package: '@acme/kubb-plugin-x', status: 'planned' }],
+      errors: [],
+    })
+  })
+
   it('stops after the preview with --dry-run: no uninstall, no config write, no question', async () => {
     await run({ ids: ['acme/plugin-x'], yes: false, uninstall: true, dryRun: true })
 

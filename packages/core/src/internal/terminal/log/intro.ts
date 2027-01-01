@@ -1,7 +1,7 @@
 import { styleText } from 'node:util'
 import * as prompts from '@clack/prompts'
 import { defined } from '@internals/utils'
-import { isRichOutput } from '../env.ts'
+import { capturedOutput, isRichOutput } from '../env.ts'
 import { writer } from './log.ts'
 
 const SPONSOR_TIPS = [
@@ -31,6 +31,7 @@ function formatTip(tip: string): string {
  * plain/CI output gets a stable text-only line so the tip is still visible as final output.
  */
 export function logTip(): void {
+  if (capturedOutput()) return
   const tip = nextTip()
   if (!isRichOutput()) {
     console.log(`Tip: ${tip}`)
@@ -59,6 +60,7 @@ export type IntroOptions = {
  * Opens a command's output. A command the banner already names passes no title.
  */
 export function logIntro({ title, warning, block = true }: IntroOptions): void {
+  if (capturedOutput()) return
   if (block && isRichOutput()) {
     if (title) prompts.intro(title)
 
@@ -95,5 +97,6 @@ export function logOutro(text: string): void {
  * group and a spacer sits outside every one.
  */
 export function logSpacer(): void {
+  if (capturedOutput()) return
   console.log('')
 }

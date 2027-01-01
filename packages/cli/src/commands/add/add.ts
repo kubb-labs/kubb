@@ -1,6 +1,6 @@
-import { defineWithTypes } from 'gunshi'
+import { defineWithTypes, jsonArgs } from 'gunshi'
 import { configArg } from '@kubb/core/internal/terminal'
-import { dryRunId, type DryRunExtensions, yesArg } from '../args.ts'
+import { unattendedDryRun, type DryRunExtensions, yesArg } from '../args.ts'
 
 export const command = defineWithTypes<{ extensions: DryRunExtensions }>()({
   name: 'add',
@@ -13,6 +13,7 @@ export const command = defineWithTypes<{ extensions: DryRunExtensions }>()({
     'kubb add acme/plugin-x --yes',
     'kubb add plugin-zod --no-install',
     'kubb add plugin-zod --dry-run',
+    'kubb add plugin-zod --yes --json',
   ].join('\n'),
   toKebab: true,
   args: {
@@ -23,6 +24,7 @@ export const command = defineWithTypes<{ extensions: DryRunExtensions }>()({
     },
     ...configArg,
     ...yesArg,
+    ...jsonArgs,
     install: {
       type: 'boolean',
       description: 'Install the package. Pass --no-install to only edit the config',
@@ -31,8 +33,10 @@ export const command = defineWithTypes<{ extensions: DryRunExtensions }>()({
     },
   },
   async run({ values, extensions }) {
+    const dryRun = unattendedDryRun({ values, extensions })
     // Imported here, so `kubb --help` does not load the runner.
     const { run } = await import('./run-add.ts')
-    await run({ ids: values.ids ?? [], configPath: values.config, yes: values.yes, install: values.install, dryRun: extensions[dryRunId].enabled })
+
+    return { addition: await run({ ids: values.ids ?? [], configPath: values.config, yes: values.yes, install: values.install, dryRun, json: values.json }) }
   },
 })

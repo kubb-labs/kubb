@@ -380,6 +380,9 @@ importers:
 
   packages/cli:
     dependencies:
+      '@gunshi/plugin-completion':
+        specifier: ^1.0.0
+        version: 1.0.0(cac@7.1.1)
       '@kubb/core':
         specifier: workspace:*
         version: link:../core
@@ -729,6 +732,21 @@ packages:
   '@bcoe/v8-coverage@1.0.2':
     resolution: {integrity: sha512-6zABk/ECA/QYSCQ1NGiVwwbQerUCZ+TQbp64Q3AgmfNvurHH0j8TtXa1qbShXA6qqkpAj4V5W8pP6mLe1mcMqA==}
     engines: {node: '>=18'}
+
+  '@bomb.sh/tab@0.0.24':
+    resolution: {integrity: sha512-H8u9G+1PcrTHs8pkbx9oXKrTcuDFWP9rHqan4WZkCzB5tEod94gggDrJoJpWBaJY7Wc+W9tJtgGfSvLZpv9gHQ==}
+    hasBin: true
+    peerDependencies:
+      cac: ^6.7.14 || ^7.0.0
+      citty: ^0.1.6 || ^0.2.0
+      commander: ^13.1.0 || ^14.0.0 || ^15.0.0
+    peerDependenciesMeta:
+      cac:
+        optional: true
+      citty:
+        optional: true
+      commander:
+        optional: true
 
   '@changesets/apply-release-plan@8.2.0':
     resolution: {integrity: sha512-ZtItaDXkswepcTn4U8smOs66iRvsIzqhTLAe3YmMA7rgmqr2DYsIFk83PZP8mbjGRtDQS8FQLskYwle17VLA7A==}
@@ -1307,6 +1325,15 @@ packages:
 
   '@farmfe/utils@2.0.0':
     resolution: {integrity: sha512-5CnDj5HdIulbBV0korBdEph58nTLzx0hIliZqLwYzyENBHyvNXK0xIMgoHMJWcO1fa0aVqjCINIz3FuiI6f6Ow==}
+
+  '@gunshi/plugin-completion@1.0.0':
+    resolution: {integrity: sha512-wZz5PTFwqEkYX3G/7K6b2zk7669P5jhATVKsTDP9vZIz3LNMnYnNpr/Ea8itHmJIyLYJ3nyaMV8BstFPl0HT1A==}
+    engines: {node: '>= 22'}
+    peerDependencies:
+      '@gunshi/plugin-i18n': 1.0.0
+    peerDependenciesMeta:
+      '@gunshi/plugin-i18n':
+        optional: true
 
   '@gunshi/plugin-dryrun@1.0.0':
     resolution: {integrity: sha512-bcLQKmd3PjXtsyeG4G4+jdH5ngwXLmL7HYChBHuDUfYEq0ABF+Bxw0vjnOP29FH8zhirUDy6vmnrP7Y6Irge5g==}
@@ -3987,6 +4014,10 @@ snapshots:
 
   '@bcoe/v8-coverage@1.0.2': {}
 
+  '@bomb.sh/tab@0.0.24(cac@7.1.1)':
+    optionalDependencies:
+      cac: 7.1.1
+
   '@changesets/apply-release-plan@8.2.0':
     dependencies:
       '@changesets/config': 4.1.0
@@ -4450,6 +4481,15 @@ snapshots:
       core-js: 3.52.0
 
   '@farmfe/utils@2.0.0': {}
+
+  '@gunshi/plugin-completion@1.0.0(cac@7.1.1)':
+    dependencies:
+      '@bomb.sh/tab': 0.0.24(cac@7.1.1)
+      '@gunshi/plugin': 1.0.0
+    transitivePeerDependencies:
+      - cac
+      - citty
+      - commander
 
   '@gunshi/plugin-dryrun@1.0.0':
     dependencies:
