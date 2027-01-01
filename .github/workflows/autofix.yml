@@ -25,7 +25,7 @@ jobs:
           persist-credentials: false
 
       - name: Setup Tools
-        uses: kubb-labs/config/.github/setup@b030417a91450b224153c9920c4e87ac9873827c # main
+        uses: kubb-labs/config/.github/setup@b030417a91450b224153c9920c4e87ac9873827c
         with:
           node-version: 24
 
@@ -36,7 +36,7 @@ jobs:
       # files that a pull request does not touch.
 
       - name: Apply fixes
-        uses: autofix-ci/action@c5b2d67aa2274e7b5a18224e8171550871fc7e4a # v1
+        uses: autofix-ci/action@c5b2d67aa2274e7b5a18224e8171550871fc7e4a # v1.3.4
         with:
           commit-message: 'ci: apply linting and formatting'
           comment: Auto fix applied for linting and formatting

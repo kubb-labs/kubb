@@ -62,7 +62,7 @@ jobs:
 
       - &setup
         name: Setup Tools
-        uses: kubb-labs/config/.github/setup@b030417a91450b224153c9920c4e87ac9873827c # main
+        uses: kubb-labs/config/.github/setup@b030417a91450b224153c9920c4e87ac9873827c
         with:
           node-version: 24
 
@@ -106,7 +106,7 @@ jobs:
 
       - name: Upload coverage reports to Codecov
         if: ${{ !cancelled() }}
-        uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7
+        uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
         env:
           CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
 
@@ -214,7 +214,7 @@ jobs:
       - *checkout-full
 
       - name: Analyze dependency changes
-        uses: e18e/action-dependency-diff@9a7f09f5f2993256322e0db17ee4c8d9339dab77 # v1
+        uses: e18e/action-dependency-diff@9a7f09f5f2993256322e0db17ee4c8d9339dab77 # v1.7.1
         continue-on-error: true
         with:
           duplicate-threshold: 5
@@ -235,7 +235,7 @@ jobs:
       - *setup
 
       - name: Report compressed bundle size
-        uses: preactjs/compressed-size-action@f322c295dde06a1cb7ccaef105732dd8a726d1d9 # v2
+        uses: preactjs/compressed-size-action@f322c295dde06a1cb7ccaef105732dd8a726d1d9 # 2.10.0
         with:
           repo-token: ${{ secrets.GITHUB_TOKEN }}
           build-script: 'build'
