@@ -1,13 +1,15 @@
 import path from 'node:path'
-import { describe, expect, it, vi } from 'vitest'
-import type { KubbEventInput } from './events.ts'
+import { describe, expect, expectTypeOf, it, vi } from 'vitest'
+import type { Diagnostic, ProblemDiagnostic } from '../diagnostics/diagnostics.ts'
+import type { FinishedCommand } from '../output/run-command.ts'
+import type { eventName, KubbEventInput, KubbEventPayloads, KubbEventType } from './events.ts'
 import { createRun, type RunEvent } from './create-run.ts'
 import type { Config } from '../config/config.ts'
 
 const MAX_QUEUED = 1_024
 const warning = (message: string): KubbEventInput => ({ type: 'kubb:message', data: { level: 'warn', message } })
 const progress: KubbEventInput = { type: 'kubb:step:progress', data: { step: 'files', completed: 1, total: 2 } }
-const start: KubbEventInput = { type: 'kubb:run:start', data: {} }
+const start = { type: 'kubb:run:start', data: {} } as const
 
 async function emitted({ events, source }: { events: Array<KubbEventInput>; source?: Config }): Promise<Array<RunEvent>> {
   const run = createRun({ id: 'run-1' })
@@ -89,6 +91,36 @@ describe('event.source', () => {
     expect(JSON.stringify(event)).not.toContain('root')
     expect({ ...event }).not.toHaveProperty('source')
     expect(structuredClone(event)).not.toHaveProperty('source')
+  })
+})
+
+describe('event types', () => {
+  type EventOf<TType extends KubbEventType> = Extract<RunEvent, { type: TType }>
+
+  it('has one name for each event', () => {
+    expectTypeOf<(typeof eventName)[keyof typeof eventName]>().toEqualTypeOf<KubbEventType>()
+  })
+
+  it('types the data and the source of an event by its type', () => {
+    expectTypeOf<EventOf<'kubb:diagnostic'>['data']>().toEqualTypeOf<KubbEventPayloads['kubb:diagnostic']>()
+    expectTypeOf<EventOf<'kubb:run:start'>['source']>().toEqualTypeOf<Config | undefined>()
+    expectTypeOf<EventOf<'kubb:diagnostic'>['source']>().toEqualTypeOf<ProblemDiagnostic | undefined>()
+    expectTypeOf<EventOf<'kubb:action:done'>['source']>().toEqualTypeOf<FinishedCommand | undefined>()
+    expectTypeOf<EventOf<'kubb:run:done'>['source']>().toEqualTypeOf<{ config: Config; diagnostics: Array<Diagnostic> } | undefined>()
+    expectTypeOf<EventOf<'kubb:message'>['source']>().toEqualTypeOf<undefined>()
+  })
+
+  it('takes only the data and the source of the event', () => {
+    const { emit } = createRun()
+    const data: KubbEventPayloads['kubb:message'] = { level: 'info', message: 'one' }
+
+    expectTypeOf(emit<'kubb:run:start'>).toBeCallableWith(start, {} as Config)
+    // @ts-expect-error `loud` is no level.
+    expectTypeOf(emit<'kubb:message'>).toBeCallableWith({ type: 'kubb:message', data: { level: 'loud', message: 'one' } })
+    // @ts-expect-error A message is made from no object.
+    expectTypeOf(emit<'kubb:message'>).toBeCallableWith({ type: 'kubb:message', data }, {} as Config)
+    // @ts-expect-error A finished command is the source of `kubb:action:done`.
+    expectTypeOf(emit<'kubb:run:start'>).toBeCallableWith(start, {} as FinishedCommand)
   })
 })
 

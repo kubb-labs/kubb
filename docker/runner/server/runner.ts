@@ -15,7 +15,6 @@ import {
   type StudioConnectedContext,
   type StudioEventPayloads,
   type TokenRefresher,
-  studioEventName,
 } from '@kubb/studio'
 import runnerPackage from '../package.json' with { type: 'json' }
 import kubbPackage from 'kubb/package.json' with { type: 'json' }
@@ -161,10 +160,11 @@ class Runner {
   #logEvent(event: RunnerEvent): void {
     const runnerSlug = this.#runnerSlug
 
-    if (event.type === studioEventName.connected) this.#logConnected(event.data)
-    if (event.type === studioEventName.disconnected) logger.warn('runner:connect', 'Disconnected from Kubb Studio', { runnerSlug, ...event.data })
-    if (event.type === studioEventName.message) this.#logMessage(event.data)
-    if (event.type === studioEventName.requestDone) {
+    // Not `studioEventName`: after a failed refresh, the project can still hold a `@kubb/studio` that does not export it.
+    if (event.type === 'studio:connected') this.#logConnected(event.data)
+    if (event.type === 'studio:disconnected') logger.warn('runner:connect', 'Disconnected from Kubb Studio', { runnerSlug, ...event.data })
+    if (event.type === 'studio:message') this.#logMessage(event.data)
+    if (event.type === 'studio:request:done') {
       const { request, message } = event.data
       logger.info('runner:rpc', 'Studio request finished', { runnerSlug, request, message: redactUrls(message) })
     }

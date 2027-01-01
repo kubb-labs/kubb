@@ -16,7 +16,8 @@ export type EventSources = {
   'kubb:run:done': { config: Config; diagnostics: Array<Diagnostic> }
 }
 
-export type EventSource = EventSources[keyof EventSources]
+// `undefined` for an event that is made from no object.
+type EventSource<TType extends KubbEventType> = TType extends keyof EventSources ? EventSources[TType] : undefined
 
 /**
  * An event in the process that emitted it. `source` is the object the event was made from: the `Config` of a
@@ -25,7 +26,7 @@ export type EventSource = EventSources[keyof EventSources]
  */
 export type RunEvent = {
   [TType in KubbEventType]: Extract<KubbEvent, { type: TType }> & {
-    readonly source?: TType extends keyof EventSources ? EventSources[TType] | undefined : undefined
+    readonly source?: EventSource<TType> | undefined
   }
 }[KubbEventType]
 
@@ -127,7 +128,7 @@ class Run {
    * @example
    * `run.emit({ type: eventName.message, data: { level: 'warn', message: 'Ignored the spec' } })`
    */
-  emit(event: KubbEventInput, source?: EventSource): void {
+  emit<TType extends KubbEventType>(event: KubbEventInput & { type: TType }, source?: EventSource<TType>): void {
     if (event.type === eventName.runStart && source && 'root' in source) this.#rootPattern = createRootPattern({ root: path.resolve(source.root) })
 
     const { type, data } = event

@@ -1,6 +1,6 @@
-import { createRun, type KubbEventInput } from '@kubb/core'
-import { describe, expect, it } from 'vitest'
-import { RunnerEvents } from './runner-events.ts'
+import { type Config, createRun, type KubbEventInput } from '@kubb/core'
+import { describe, expect, expectTypeOf, it } from 'vitest'
+import { type RunnerEvent, RunnerEvents, type StudioEvent, type studioEventName, type StudioEventPayloads } from './runner-events.ts'
 
 const MAX_QUEUED = 1_024
 const warning: KubbEventInput = { type: 'kubb:message', data: { level: 'warn', message: 'careful' } }
@@ -51,5 +51,29 @@ describe('RunnerEvents', () => {
     run.cancel(new Error('Generation canceled'))
 
     await expect(reading).rejects.toBeUndefined()
+  })
+})
+
+describe('event types', () => {
+  type EventOf<TType extends RunnerEvent['type']> = Extract<RunnerEvent, { type: TType }>
+
+  it('has one name for each event', () => {
+    expectTypeOf<(typeof studioEventName)[keyof typeof studioEventName]>().toEqualTypeOf<StudioEvent['type']>()
+  })
+
+  it('types the events of the connection and of a run by their type', () => {
+    expectTypeOf<EventOf<'studio:connected'>['data']>().toEqualTypeOf<StudioEventPayloads['studio:connected']>()
+    expectTypeOf<EventOf<'studio:disconnected'>['data']>().toEqualTypeOf<StudioEventPayloads['studio:disconnected']>()
+    expectTypeOf<EventOf<'studio:request:done'>['data']>().toEqualTypeOf<StudioEventPayloads['studio:request:done']>()
+    expectTypeOf<EventOf<'studio:message'>['data']>().toEqualTypeOf<StudioEventPayloads['studio:message']>()
+    expectTypeOf<EventOf<'kubb:run:start'>['source']>().toEqualTypeOf<Config | undefined>()
+  })
+
+  it('takes only the data of the event', () => {
+    const { emit } = new RunnerEvents()
+
+    expectTypeOf(emit<'studio:message'>).toBeCallableWith('studio:message', { level: 'warn', message: 'careful' })
+    // @ts-expect-error A message has no `code`.
+    expectTypeOf(emit<'studio:message'>).toBeCallableWith('studio:message', { code: 1006, reason: '' })
   })
 })
