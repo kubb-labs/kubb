@@ -221,32 +221,12 @@ export type BreakNode = BaseNode & {
 }
 
 /**
- * AST node representing a raw JSX fragment in the source output.
- *
- * Mirrors the `Jsx` component from `@kubb/renderer-jsx`. Embeds raw JSX/TSX markup
- * (including fragments `<>…</>`) directly in generated code.
- *
- * @example
- * ```ts
- * createJsx('<>\n  <a href={href}>Open</a>\n</>')
- * // { kind: 'Jsx', value: '<>\n  <a href={href}>Open</a>\n</>' }
- * ```
- */
-export type JsxNode = BaseNode & {
-  kind: 'Jsx'
-  /**
-   * The raw JSX string content.
-   */
-  value: string
-}
-
-/**
  * Union of all code-generation AST nodes.
  *
  * These nodes mirror the JSX components from `@kubb/renderer-jsx` and are used as
  * structured children in {@link SourceNode.nodes}.
  */
-export type CodeNode = ConstNode | TypeNode | FunctionNode | ArrowFunctionNode | TextNode | BreakNode | JsxNode
+export type CodeNode = ConstNode | TypeNode | FunctionNode | ArrowFunctionNode | TextNode | BreakNode
 
 /**
  * Creates a `ConstNode` representing a TypeScript `const` declaration.
@@ -316,17 +296,4 @@ export function createText(value: string): TextNode {
  */
 export function createBreak(): BreakNode {
   return { kind: nodeKinds.break }
-}
-
-/**
- * Creates a {@link JsxNode} representing a raw JSX fragment in the source output.
- *
- * @example
- * ```ts
- * createJsx('<>\n  <a href={href}>Open</a>\n</>')
- * // { kind: 'Jsx', value: '<>\n  <a href={href}>Open</a>\n</>' }
- * ```
- */
-export function createJsx(value: string): JsxNode {
-  return { kind: nodeKinds.jsx, value }
 }

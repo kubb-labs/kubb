@@ -35,7 +35,7 @@ flowchart TD
   content --> schema
 ```
 
-A template returns `FileNode`s, a second tree with `sources`, `imports`, and `exports`. Each `SourceNode` holds code nodes: `Text`, `Const`, `Type`, `Function`, `ArrowFunction`, `Jsx`, and `Break`.
+A template returns `FileNode`s, a second tree with `sources`, `imports`, and `exports`. Each `SourceNode` holds code nodes: `Text`, `Const`, `Type`, `Function`, `ArrowFunction`, and `Break`.
 
 Vendor extensions (`x-*` keys) are in:
 
@@ -63,7 +63,7 @@ A `SchemaNode` narrows by its `type`:
 | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Input      | `createInput`, `createSchema`, `createOperation`, `createOperations`, `createParameter`, `createProperty`, `createResponse`, `createRequestBody`, `createContent` |
 | File       | `createFile`, `createSource`, `createImport`, `createExport`                                                                                                      |
-| Code nodes | `createText`, `createConst`, `createType`, `createFunction`, `createArrowFunction`, `createJsx`, `createBreak`                                                    |
+| Code nodes | `createText`, `createConst`, `createType`, `createFunction`, `createArrowFunction`, `createBreak`                                                                 |
 
 ```typescript [factory.ts]
 import { ast } from 'kubb/kit'

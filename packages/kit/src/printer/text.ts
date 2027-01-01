@@ -1,5 +1,5 @@
 import { defined } from '@internals/utils'
-export { dedent, indent } from '@internals/utils'
+export { indent } from '@internals/utils'
 
 // A raw line break would end the literal.
 const quoteEscapes = new Map([
