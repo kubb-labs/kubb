@@ -99,12 +99,11 @@ describe('renderTemplate', () => {
     expect(files.find((file) => file.baseName === 'reader.ts')?.text).toContain('// PetType')
   })
 
-  it('throws when the template reports an error', async () => {
+  it('throws what the template throws', async () => {
     const template = defineTemplate({
       kind: 'Schema',
-      render(node, ctx) {
-        ctx.error(`No support for ${node.name}`)
-        return null
+      render(node) {
+        throw new Error(`No support for ${node.name}`)
       },
     })
 

@@ -28,7 +28,7 @@ exports[`Diagnostics.format > renders a plugin crash with a cause chain for a hu
 exports[`Diagnostics.format > renders a plugin crash with a cause chain for an agent 1`] = `
 "error KUBB_PLUGIN_FAILED [plugin-zod]: While generating operation "listPets" (GET /pets): Cannot read name
   at: #/paths/~1pets/get
-  why: A plugin threw while generating, or reported an error through \`ctx.error\`.
+  why: A plugin threw while generating.
   fix: Check the plugin options and the node at \`at:\`. If it is a bug, report it with the stack at \`report:\`.
   caused by: TypeError: node.schema is undefined
   stack:

@@ -246,7 +246,7 @@ A resolved path escapes `output.path`, so Kubb refuses to write it.
 
 ### KUBB_PLUGIN_FAILED {#kubb-plugin-failed}
 
-A plugin threw, with the error as the cause, or called `ctx.error`. Authors can raise a stable code with [`Diagnostics.Error` or `Diagnostics.report`](/docs/6.x/reference/kit/engine#diagnostics).
+A plugin threw, with the error as the cause. Authors can raise a stable code with [`Diagnostics.Error` or `Diagnostics.report`](/docs/6.x/reference/kit/engine#diagnostics).
 
 **Fix:** Check the plugin options and the node at `at:`, then report the [crash](#crashes).
 
@@ -424,7 +424,7 @@ The time a plugin spent in [the walk](/docs/6.x/reference/kit/hooks#the-walk), w
 
 ### KUBB_PLUGIN_INFO {#kubb-plugin-info}
 
-A plugin called `ctx.info`, shown in the summary. Authors can set a `code`, `help`, and `location` in the second argument.
+A plugin reported a note through [`Diagnostics.report`](/docs/6.x/reference/kit/engine#diagnostics), shown in the summary.
 
 **Fix:** None needed.
 
