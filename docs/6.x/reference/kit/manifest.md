@@ -181,10 +181,3 @@ Kubb and the registry check the JSON Schema, and the rules above for `options`, 
 | --------------------------------------------------- | ------------------------------------------------------------------------------------ |
 | `kubb add`, `init`, `update`, and the Studio runner | Skips the manifest                                                                   |
 | The registry                                        | Lists the problem in the review pull request. The weekly bump keeps the previous pin |
-
-To check a manifest in code, use `kubb/kit`:
-
-| Function                     | Does                                                                 |
-| ---------------------------- | -------------------------------------------------------------------- |
-| `isExtensionManifest(value)` | Runs all of Kubb's checks                                            |
-| `manifestProblems(manifest)` | Lists the problems with those three fields in a well-formed manifest |

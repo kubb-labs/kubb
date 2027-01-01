@@ -425,24 +425,28 @@ In the same file, Kubb v6 also ignores `media`, and `compatibility` takes only s
 
 :::accordion-item{label="Replacements for the removed APIs"}
 
-| Removed                                                   | Use instead                                                                                  |
-| --------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| `kubb:plugin:setup`, `kubb:plugin:visit:start`            | `setup`                                                                                      |
-| `kubb:plugin:visit:schema`, `kubb:plugin:visit:operation` | A [template](/docs/6.x/reference/kit/templates) with `kind: 'Schema'` or `kind: 'Operation'` |
-| `kubb:plugin:visit:end`                                   | A template with `kind: 'Operations'`, or `finalize`                                          |
-| `kubb:generate:*`                                         | A template of that kind                                                                      |
-| `ctx.setOptions(options)`, `ctx.injectFile(file)`         | `options` and `files: [file]` in what `setup` returns                                        |
-| `getPlugin` in the `kubb:build:start` payload             | `ctx.getPlugin(name)`, or `ctx.plugins`                                                      |
-| `ctx.hooks`                                               | `ctx.info()`, `ctx.warn()`, `ctx.error()`                                                    |
-| `this` in `setup`, `render`, and the printer factory      | [`ctx`](/docs/6.x/reference/kit/context). v5 shows no warning, so search for `this.`         |
-| `useKubb`, `useConfig`, `useOptions`                      | `ctx`                                                                                        |
-| A resolver another plugin kept in `ctx.memo`              | `ctx.getResolver(name)`                                                                      |
-| The types `PluginVisitContext` and `PluginVisitHooks`     | `TemplateContext`, or `FinalizeContext` in `finalize`                                        |
-| The type `KitSetupContext`                                | `KubbPluginSetupContext`                                                                     |
-| The type `KitVisitContext`                                | `TemplateContext`, or `FinalizeContext` in `finalize`                                        |
-| The type `ExtensionManifestCapability`                    | Nothing. Kubb ignores `provides` and `requires` in the manifest.                             |
-| The paths of `@kubb/ast`, such as `@kubb/ast/http`        | The same name on `ast` from `kubb/kit`, such as `ast.http`                                   |
-| `isAggregation` in a `banner` or `footer` function        | Nothing. It was always `false`.                                                              |
+| Removed                                                      | Use instead                                                                                  |
+| ------------------------------------------------------------ | -------------------------------------------------------------------------------------------- |
+| `kubb:plugin:setup`, `kubb:plugin:visit:start`               | `setup`                                                                                      |
+| `kubb:plugin:visit:schema`, `kubb:plugin:visit:operation`    | A [template](/docs/6.x/reference/kit/templates) with `kind: 'Schema'` or `kind: 'Operation'` |
+| `kubb:plugin:visit:end`                                      | A template with `kind: 'Operations'`, or `finalize`                                          |
+| `kubb:generate:*`                                            | A template of that kind                                                                      |
+| `ctx.setOptions(options)`, `ctx.injectFile(file)`            | `options` and `files: [file]` in what `setup` returns                                        |
+| `getPlugin` in the `kubb:build:start` payload                | `ctx.getPlugin(name)`, or `ctx.plugins`                                                      |
+| `ctx.hooks`                                                  | `ctx.info()`, `ctx.warn()`, `ctx.error()`                                                    |
+| `this` in `setup`, `render`, and the printer factory         | [`ctx`](/docs/6.x/reference/kit/context). v5 shows no warning, so search for `this.`         |
+| `useKubb`, `useConfig`, `useOptions`                         | `ctx`                                                                                        |
+| A resolver another plugin kept in `ctx.memo`                 | `ctx.getResolver(name)`                                                                      |
+| The types `PluginVisitContext` and `PluginVisitHooks`        | `TemplateContext`, or `FinalizeContext` in `finalize`                                        |
+| The type `KitSetupContext`                                   | `KubbPluginSetupContext`                                                                     |
+| The type `KitVisitContext`                                   | `TemplateContext`, or `FinalizeContext` in `finalize`                                        |
+| The type `ExtensionManifestCapability`                       | Nothing. Kubb ignores `provides` and `requires` in the manifest.                             |
+| The paths of `@kubb/ast`, such as `@kubb/ast/http`           | The same name on `ast` from `kubb/kit`, such as `ast.http`                                   |
+| `isAggregation` in a `banner` or `footer` function           | Nothing. It was always `false`.                                                              |
+| `<Jsx>`, `createJsx`, and the type `JsxNode`                 | The same string as plain text in `Function`, `Code`, or `Raw`, or `createText`               |
+| `text.dedent`                                                | Nothing. Kubb removes common leading whitespace when it prints a file                        |
+| `createRenamer`, `Renamer`, and `BoundedMap`                 | Your own code. A `Map` or `WeakMap` works with `memo`                                        |
+| `isExtensionManifest` and `manifestProblems` from `kubb/kit` | Nothing. `kubb add` and the registry check the manifest                                      |
 
 :::
 

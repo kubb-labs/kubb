@@ -251,7 +251,6 @@ function printCodeNode(node: ast.CodeNode): string {
     case ast.node.kinds.break:
       return ''
     case ast.node.kinds.text:
-    case ast.node.kinds.jsx:
       return dedent(node.value)
     case ast.node.kinds.const:
       return printConst(node)

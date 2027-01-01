@@ -99,19 +99,6 @@ function collectCodeNodes(element: unknown): Array<ast.CodeNode> {
         return
       }
 
-      if (host.type === 'kubb-jsx') {
-        let value = ''
-        walkElement(
-          host.props.children,
-          (t) => {
-            value += t
-          },
-          () => {},
-        )
-        if (value) nodes.push(ast.factory.createJsx(value))
-        return
-      }
-
       if (isCodeHost(host)) {
         nodes.push(createCodeNode(host.type, host.props))
       }

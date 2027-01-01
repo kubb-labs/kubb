@@ -252,16 +252,6 @@ A type alias or an interface, with the children as the type. Barrels re-export i
 // export interface Pet { id: number }
 ```
 
-### JSX {#jsx-components}
-
-#### `Jsx` {#jsx-component}
-
-Embeds one plain JSX string as is, fragments included, such as a component body in a `Function`.
-
-```tsx
-<Jsx>{'return <div>Hello</div>'}</Jsx>
-```
-
 ## Copied and inline files {#inline-sources}
 
 Kubb does not print the sources of a `File` with `copy` or `inline`.
