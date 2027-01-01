@@ -104,12 +104,12 @@ Kubb stops with [`KUBB_INVALID_CONFIG`](/docs/6.x/reference/diagnostics#kubb-inv
 | Option                          | Default                                                                | Core |
 | ------------------------------- | ---------------------------------------------------------------------- | ---- |
 | `input`, `output.path`          | None. Required, `input` only with an adapter                           |      |
-| `output.clean`, `output.barrel` | `false`                                                                |      |
+| `output.clean`, `output.barrel` | `false`                                                                | Yes  |
 | `output.write`                  | `true`                                                                 | Yes  |
 | `output.format`, `output.lint`  | `false`                                                                | Yes  |
 | `output.defaultBanner`          | `'simple'`                                                             | Yes  |
 | `output.extension`              | `{ '.ts': '' }`                                                        | Yes  |
-| `plugins`                       | `[]`                                                                   |      |
+| `plugins`                       | `[]`                                                                   | Yes  |
 | `adapter`                       | `adapterOas()`                                                         |      |
 | `root`                          | The config file's folder, or the folder above `.config/` or `configs/` | Yes  |
 

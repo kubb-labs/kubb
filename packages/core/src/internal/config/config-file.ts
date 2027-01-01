@@ -49,6 +49,8 @@ export type LoadConfigFileOptions = {
   file: string
   /** Passed to the config when it exports a function. */
   cli: unknown
+  /** Absolute folder each config `root` resolves from, in place of the folder the config belongs to. */
+  root?: string | undefined
   loadModule: LoadModule
 }
 
@@ -57,10 +59,15 @@ export type LoadConfigFileOptions = {
  * configs as a list, so a single config and a `defineConfig([...])` array read the same. Each
  * `root` resolves from the folder the config belongs to: the file's folder, or the folder above
  * `.config/` and `configs/`. A missing `root` becomes that folder, so the CLI, the bundler, and
- * an editor read the same paths wherever they run.
+ * an editor read the same paths wherever they run. A missing `plugins` becomes an empty list.
  * @throws {Diagnostics.Error} When the export is not a config object or a non-empty array of them.
  */
-export async function loadConfigFile<T extends { root?: string | undefined }>({ file, cli, loadModule }: LoadConfigFileOptions): Promise<[T, ...Array<T>]> {
+export async function loadConfigFile<T extends { root?: string | undefined; plugins?: Array<unknown> | undefined }>({
+  file,
+  cli,
+  root,
+  loadModule,
+}: LoadConfigFileOptions): Promise<[T, ...Array<T>]> {
   const loaded = await loadModule(file, { default: true })
   const resolved: unknown = await (typeof loaded === 'function' ? loaded(cli) : loaded)
   const configs: Array<unknown> = Array.isArray(resolved) ? resolved : [resolved]
@@ -73,8 +80,8 @@ export async function loadConfigFile<T extends { root?: string | undefined }>({ 
       location: { kind: 'config' },
     })
   }
-  const dir = getConfigFolder(file)
-  const withRoot = (config: T): T => ({ ...config, root: resolve(dir, config.root ?? '.') })
+  const dir = root ?? getConfigFolder(file)
+  const withRoot = (config: T): T => ({ ...config, root: resolve(dir, config.root ?? '.'), plugins: config.plugins ?? [] })
   const [first, ...rest] = configs
   return [withRoot(first), ...rest.map(withRoot)]
 }

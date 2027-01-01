@@ -293,6 +293,7 @@ The runner also reads files and hosts it refused in v5. See [Security](#security
 - `@kubb/core` exports `Kubb` as a type only. Replace `new Kubb(config)` with `createKubb(config)`.
 - In v5, a failed `generate()` returned `success: false`. It now throws an `AggregateError` of `Diagnostics.Error` entries.
 - Unlike `build()`, `generate()` also formats, lints, and runs `output.postGenerate`, unless `output.write` is `false`.
+- `unplugin-kubb` no longer exports `applyDefaults`. Use `defineConfig` from `kubb/config`.
 - `safeBuild()` threw when Kubb refused a plugin, such as one that needs a newer Kubb. `generate({ throwOnError: false })` returns that in `diagnostics`.
 
 ::collapsible{name="other exports removed from @kubb/core"}

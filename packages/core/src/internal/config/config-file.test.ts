@@ -26,10 +26,10 @@ describe('loadConfigFile', () => {
     const single = await writeConfig('single.config.ts', "export default { name: 'single' }\n")
     const fromFunction = await writeConfig('function.config.ts', "export default (cli) => [{ name: 'a', root: 'sub' }, { name: cli.name }]\n")
 
-    expect(await loadConfigFile({ loadModule, file: single, cli: {} })).toStrictEqual([{ name: 'single', root: testDir }])
+    expect(await loadConfigFile({ loadModule, file: single, cli: {} })).toStrictEqual([{ name: 'single', root: testDir, plugins: [] }])
     expect(await loadConfigFile({ loadModule, file: fromFunction, cli: { name: 'b' } })).toStrictEqual([
-      { name: 'a', root: path.join(testDir, 'sub') },
-      { name: 'b', root: testDir },
+      { name: 'a', root: path.join(testDir, 'sub'), plugins: [] },
+      { name: 'b', root: testDir, plugins: [] },
     ])
   })
 
