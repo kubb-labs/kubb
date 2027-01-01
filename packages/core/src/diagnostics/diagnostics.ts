@@ -171,18 +171,28 @@ function toEventData({ problem, position }: { problem: ProblemDiagnostic; positi
 const countKey = { error: 'errors', warning: 'warnings', info: 'infos' } as const satisfies Record<DiagnosticSeverity, string>
 
 /**
+ * The optional details of a problem. Without a `code`, a problem gets the general one for its kind.
+ */
+export type ProblemOptions = Partial<Pick<ProblemDiagnostic, 'code' | 'help' | 'location' | 'cause'>>
+
+/**
  * An `Error` that carries a {@link Diagnostic}, so structured problems can flow
  * through the existing throw/catch paths while keeping their code and location.
  *
  * @example
  * ```ts
- * throw new Diagnostics.Error({ code: diagnosticCode.refNotFound, severity: 'error', message: `Could not find ${ref}`, location: { kind: 'schema', pointer: ref, ref } })
+ * throw new Diagnostics.Error('No support for Pet.', { help: 'Exclude the schema.' })
  * ```
  */
 export class DiagnosticError extends Error {
   diagnostic: ProblemDiagnostic
 
-  constructor(diagnostic: ProblemDiagnostic) {
+  constructor(message: string, options?: ProblemOptions)
+  constructor(diagnostic: ProblemDiagnostic)
+  constructor(problem: string | ProblemDiagnostic, options?: ProblemOptions) {
+    // `KUBB_UNKNOWN` turns into `KUBB_PLUGIN_FAILED` or `KUBB_ADAPTER_FAILED` once Kubb knows which extension threw it.
+    const diagnostic: ProblemDiagnostic =
+      typeof problem === 'string' ? { code: diagnosticCode.unknown, severity: 'error', message: problem, ...options } : problem
     super(diagnostic.message, { cause: diagnostic.cause })
     this.name = 'DiagnosticError'
     this.diagnostic = diagnostic
@@ -212,6 +222,15 @@ const reporterStorage: AsyncLocalStorage<(diagnostic: Diagnostic) => void> = rep
 reporterHost[reporterKey] = reporterStorage
 
 /**
+ * Runs `fn`, and adds `plugin` to every diagnostic it reports without one.
+ */
+export function reportAs<T>(plugin: string, fn: () => T): T {
+  const sink = reporterStorage.getStore()
+  if (!sink) return fn()
+  return reporterStorage.run((diagnostic) => sink(diagnostic.plugin ? diagnostic : { ...diagnostic, plugin }), fn)
+}
+
+/**
  * Helpers for working with {@link Diagnostic}s, plus the run-scoped sink
  * that lets deep code report a diagnostic without threading a callback.
  *
@@ -220,19 +239,15 @@ reporterHost[reporterKey] = reporterStorage
  * adapter parse, a generator) reports through `Diagnostics.report` and lands
  * in the same run.
  *
- * @example Stop the generation with a coded problem
+ * @example Report a problem and continue
+ * `Diagnostics.warn('Enum has no values.', { help: 'Add values to the enum.' })`
+ *
+ * @example Stop with a coded problem
  * ```ts
- * throw new Diagnostics.Error({
+ * throw new Diagnostics.Error('`enumType` must be `literal` or `const`.', {
  *   code: Diagnostics.code.invalidPluginOptions,
- *   severity: 'error',
- *   message: '`enumType` must be `literal` or `const`.',
  *   help: 'Correct `enumType` in your `kubb.config.ts`.',
  * })
- * ```
- *
- * @example Report a problem and continue
- * ```ts
- * Diagnostics.report({ code: Diagnostics.code.unsupportedFormat, severity: 'warning', message: 'Unknown format `money`.' })
  * ```
  */
 export const Diagnostics = {
@@ -287,6 +302,28 @@ export const Diagnostics = {
     }
     sink(diagnostic)
     return true
+  },
+
+  /**
+   * Reports an error and continues, so a plugin can list several. The generation fails at the end. To stop the plugin
+   * right away, throw a {@link Diagnostics.Error}.
+   */
+  error(message: string, options?: ProblemOptions): void {
+    Diagnostics.report({ code: diagnosticCode.pluginFailed, severity: 'error', message, ...options })
+  },
+
+  /**
+   * Reports a warning. It shows in the run summary and does not fail the generation.
+   */
+  warn(message: string, options?: ProblemOptions): void {
+    Diagnostics.report({ code: diagnosticCode.pluginWarning, severity: 'warning', message, ...options })
+  },
+
+  /**
+   * Reports a note. It shows in the run summary and does not fail the generation.
+   */
+  info(message: string, options?: ProblemOptions): void {
+    Diagnostics.report({ code: diagnosticCode.pluginInfo, severity: 'info', message, ...options })
   },
 
   /**

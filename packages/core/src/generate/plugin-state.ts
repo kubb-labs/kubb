@@ -1,6 +1,6 @@
 import { toError } from '@internals/utils'
 import { ast, type OperationNode, type SchemaNode } from '@kubb/ast'
-import type { DiagnosticLocation } from '../diagnostics/diagnostics.ts'
+import { type DiagnosticLocation, reportAs } from '../diagnostics/diagnostics.ts'
 import type { NormalizedPlugin, TemplateContext } from '../extension/plugin.ts'
 
 /**
@@ -47,7 +47,7 @@ export async function runStep({ state, step, node }: { state: PluginState; step:
   if (state.error) return
   const start = performance.now()
   try {
-    await step()
+    await reportAs(state.plugin.name, step)
   } catch (caughtError) {
     state.error = toError(caughtError)
     if (node) state.crashSite = getCrashSite(node)
