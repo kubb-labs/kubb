@@ -275,8 +275,8 @@ importers:
         specifier: 'catalog:'
         version: 0.23.13(publint@0.3.25)(typescript@7.1.2)
       turbo:
-        specifier: ^2.11.17
-        version: 2.11.17
+        specifier: ^2.11.18
+        version: 2.11.18
       typescript:
         specifier: 'catalog:'
         version: 7.1.2
@@ -412,8 +412,8 @@ importers:
         specifier: ^1.0.0
         version: 1.0.0
       package-manager-detector:
-        specifier: ^1.10.0
-        version: 1.10.0
+        specifier: ^1.11.0
+        version: 1.11.0
       tinyexec:
         specifier: 'catalog:'
         version: 1.6.0
@@ -531,7 +531,7 @@ importers:
         version: link:../../internals/utils
       '@nuxt/kit':
         specifier: ^4.7.1
-        version: 4.7.1(@nuxt/schema@4.7.1)(confbox@0.3.2)(dotenv@16.6.1)(jiti@2.7.0)(magic-string@1.5.3)(rolldown@1.6.0)(unplugin@3.8.0(@farmfe/core@2.0.2(@types/node@26.6.12)(jiti@2.7.0)(lightningcss@1.33.0)(supports-color@8.1.1)(terser@5.51.4)(yaml@2.9.1))(@rspack/core@2.3.7)(esbuild@0.28.2)(rolldown@1.6.0)(rollup@5.2.1)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))(webpack@5.114.4(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.35)))
+        version: 4.7.1(@nuxt/schema@4.7.1)(confbox@0.3.2)(dotenv@16.6.1)(jiti@2.7.0)(magic-string@1.5.4)(rolldown@1.6.0)(unplugin@3.8.0(@farmfe/core@2.0.2(@types/node@26.6.12)(jiti@2.7.0)(lightningcss@1.33.0)(supports-color@8.1.1)(terser@5.51.4)(yaml@2.9.1))(@rspack/core@2.4.0)(esbuild@0.28.2)(rolldown@1.6.0)(rollup@5.2.1)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))(webpack@5.114.5(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.35)))
       '@nuxt/schema':
         specifier: ^4.7.1
         version: 4.7.1
@@ -551,8 +551,8 @@ importers:
         specifier: ^8.4.6
         version: 8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)
       webpack:
-        specifier: ^5.114.4
-        version: 5.114.4(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.35)
+        specifier: ^5.114.5
+        version: 5.114.5(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.35)
 
   packages/renderer-jsx:
     dependencies:
@@ -659,13 +659,13 @@ importers:
         version: link:../kit
       '@nuxt/kit':
         specifier: ^4.7.1
-        version: 4.7.1(@nuxt/schema@4.7.1)(confbox@0.3.2)(dotenv@16.6.1)(jiti@2.7.0)(magic-string@1.5.3)(rolldown@1.6.0)(unplugin@3.8.0(@farmfe/core@2.0.2(@types/node@26.6.12)(jiti@2.7.0)(lightningcss@1.33.0)(supports-color@8.1.1)(terser@5.51.4)(yaml@2.9.1))(@rspack/core@2.3.7)(esbuild@0.28.2)(rolldown@1.6.0)(rollup@5.2.1)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))(webpack@5.114.4(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.35)))
+        version: 4.7.1(@nuxt/schema@4.7.1)(confbox@0.3.2)(dotenv@16.6.1)(jiti@2.7.0)(magic-string@1.5.4)(rolldown@1.6.0)(unplugin@3.8.0(@farmfe/core@2.0.2(@types/node@26.6.12)(jiti@2.7.0)(lightningcss@1.33.0)(supports-color@8.1.1)(terser@5.51.4)(yaml@2.9.1))(@rspack/core@2.4.0)(esbuild@0.28.2)(rolldown@1.6.0)(rollup@5.2.1)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))(webpack@5.114.5(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.35)))
       '@nuxt/schema':
         specifier: ^4.7.1
         version: 4.7.1
       '@rspack/core':
-        specifier: ^2.3.7
-        version: 2.3.7
+        specifier: ^2.4.0
+        version: 2.4.0
       esbuild:
         specifier: ^0.28.2
         version: 0.28.2
@@ -677,13 +677,13 @@ importers:
         version: 5.2.1
       unplugin:
         specifier: ^3.8.0
-        version: 3.8.0(@farmfe/core@2.0.2(@types/node@26.6.12)(jiti@2.7.0)(lightningcss@1.33.0)(supports-color@8.1.1)(terser@5.51.4)(yaml@2.9.1))(@rspack/core@2.3.7)(esbuild@0.28.2)(rolldown@1.6.0)(rollup@5.2.1)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))(webpack@5.114.4(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.35))
+        version: 3.8.0(@farmfe/core@2.0.2(@types/node@26.6.12)(jiti@2.7.0)(lightningcss@1.33.0)(supports-color@8.1.1)(terser@5.51.4)(yaml@2.9.1))(@rspack/core@2.4.0)(esbuild@0.28.2)(rolldown@1.6.0)(rollup@5.2.1)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))(webpack@5.114.5(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.35))
       vite:
         specifier: ^8.4.6
         version: 8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)
       webpack:
-        specifier: ^5.114.4
-        version: 5.114.4(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.35)
+        specifier: ^5.114.5
+        version: 5.114.5(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.35)
 
   sandbox:
     devDependencies:
@@ -1462,12 +1462,12 @@ packages:
     resolution: {integrity: sha512-9CJOMSnMnOzEpdU3bWn6IQY6frhrv3CyHAYwVgJeyoJ3o4LNB8nctAH73QFmXNY7aTFMU1tdu7oiE13r3uM5wg==}
     engines: {node: '>= 10'}
 
-  '@napi-rs/wasm-runtime@1.2.7':
-    resolution: {integrity: sha512-zJccwplOAbgfZju95IUHazLnx9RAPtPN2YGJXI6UbrgeaR9QfPjGrQL6ERkSAtnVCA4Q+83ApGyaX5zdpCaKkQ==}
+  '@napi-rs/wasm-runtime@1.3.1':
+    resolution: {integrity: sha512-HwDMQm8QfcE7bkg1ufyYB6N+cQ6weleHcU7WDwqviUmO5NLdxQCVd+TSXuLuor5moiGiH74mYsJUNhyI21wjzQ==}
     engines: {node: ^20.19.0 || ^22.13.0 || >=23.5.0}
     peerDependencies:
-      '@emnapi/core': ^1.7.1 || 2.0.0-beta.2 || 2.0.0-beta.3
-      '@emnapi/runtime': ^1.7.1 || 2.0.0-beta.2 || 2.0.0-beta.3
+      '@emnapi/core': ^1.7.1 || 2.0.0-beta.2 || 2.0.0-beta.3 || 2.0.0-beta.4 || 2.0.0-beta.5 || 2.0.0-beta.6 || 2.0.0-rc.1
+      '@emnapi/runtime': ^1.7.1 || 2.0.0-beta.2 || 2.0.0-beta.3 || 2.0.0-beta.4 || 2.0.0-beta.5 || 2.0.0-beta.6 || 2.0.0-rc.1
 
   '@nodelib/fs.scandir@2.1.5':
     resolution: {integrity: sha512-vq24Bq3ym5HEQm2NKCr3yXDwjc7vTsEThRDnkp2DK9p1uqLR+DHurm/NOTo0KG7HYHU7eppKZj3MyqYuMBf62g==}
@@ -2216,88 +2216,88 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@rspack/binding-darwin-arm64@2.3.7':
-    resolution: {integrity: sha512-Xr9mO9ZYPOXXBvpBAxguJbtpCfdG28LOviejGN6ocyB4I8xDcxvaw84m9vY1I3LFqx+tT+CdmF5UQ0HBFDUyJg==}
+  '@rspack/binding-darwin-arm64@2.4.0':
+    resolution: {integrity: sha512-pMGf1BenqC8cnyuobjOoqTAY68gC13sO16iFeawbRJQZo6g3By9AcZXN54LxWQHWD6gFkbeXyfGyoI4yq6N/bg==}
     cpu: [arm64]
     os: [darwin]
 
-  '@rspack/binding-darwin-x64@2.3.7':
-    resolution: {integrity: sha512-qYvKOfAFBUWCJDGvJXWA58+WZXY0Aw+0vLpU7CIvL4+CGJnrLNNZ1j6llTDJp1OmRvA8Nb8XI+h2iIeM3dLy1Q==}
+  '@rspack/binding-darwin-x64@2.4.0':
+    resolution: {integrity: sha512-FYxj2qoiFwFWClxT1KAjvbz4ihAixjGSmUlhF1PBqav6ntyk8YdEPosgxel8QiOK7m4cEH/GbFCWQgbfhuIvxQ==}
     cpu: [x64]
     os: [darwin]
 
-  '@rspack/binding-linux-arm64-gnu@2.3.7':
-    resolution: {integrity: sha512-O77j/y+6OqWb6efrZPNsLkH/xXqH6vhLzj0reQWz2B0rXwrOOTD9/ssnnxpjsMkObRHOVV1+zeFt4bTu8d63jw==}
+  '@rspack/binding-linux-arm64-gnu@2.4.0':
+    resolution: {integrity: sha512-oPRkdVWsAmWi4yvQwjza9tW1rPtawXFFEpdO4uVCo+0UhGxkh2Dg5sDgS+UlAHjBIBtJI0J/AmOELywlntZUGQ==}
     cpu: [arm64]
     os: [linux]
     libc: [glibc]
 
-  '@rspack/binding-linux-arm64-musl@2.3.7':
-    resolution: {integrity: sha512-eOzdf7gws4HeY728CG/cZ3/1TApGPMJJqDAKVjFnJe9vumT3v1r8viZPSBJzlF9CCIdxJGLJUZzqGvAJkhOuFA==}
+  '@rspack/binding-linux-arm64-musl@2.4.0':
+    resolution: {integrity: sha512-O2UUz0PbnJfRGzxnMsB4EEUDkYaewUUkPLsunhHFToyWP6FzQNMAbk3ZZgjx13dVA73Qg094dXl7o4zsfvLoiw==}
     cpu: [arm64]
     os: [linux]
     libc: [musl]
 
-  '@rspack/binding-linux-ppc64-gnu@2.3.7':
-    resolution: {integrity: sha512-O7rWmhU45AegzRJX6R6y3V3tt2BxUx+465pZk3VAO4Rz+6+u9UfXFXFFuUPggi2lxXU6tmP/vZYr3BMEFkGlGQ==}
+  '@rspack/binding-linux-ppc64-gnu@2.4.0':
+    resolution: {integrity: sha512-jhglt47SwC46Yn4gpxRHGQzTGQJF8Lb49ESe0ejR3BtEecNfDZhKBG4ZIFbjE1yuZx2dEhCqeSrsJ/gi/+DQ2Q==}
     cpu: [ppc64]
     os: [linux]
     libc: [glibc]
 
-  '@rspack/binding-linux-riscv64-gnu@2.3.7':
-    resolution: {integrity: sha512-7IO/QPr9i13ZAu7AQe2UYA3KTosi34UB2IU/+wioX70VwM8LwJz1PCNH/mX3BjHSZ1OILSTu2sbMajt7+v92zQ==}
+  '@rspack/binding-linux-riscv64-gnu@2.4.0':
+    resolution: {integrity: sha512-XsE3MHGOfn1B2MRmOQJvepJMksdGWEXcjfMvgb8UaqzItxMQVQNfPyCuuoaFd2YhMhbEu0uDOSsErnYlrEPE0w==}
     cpu: [riscv64]
     os: [linux]
     libc: [glibc]
 
-  '@rspack/binding-linux-riscv64-musl@2.3.7':
-    resolution: {integrity: sha512-imAdb2fymmdo028HPYBZ8Oea3x8uqmPVn7Qsv5DVxz+JaXfBDG6Q7AjVkYVAHnKS3Km4eG4SvJw2i4SVB+6/WQ==}
+  '@rspack/binding-linux-riscv64-musl@2.4.0':
+    resolution: {integrity: sha512-RyWXtKXT5n9MyJeyv7F8UdOlG5/pC8zbAk0ZnlT60JFPN9xVbUXOsP+QZRZPzkNv8VVi6nApcyX6hvGpDFAREg==}
     cpu: [riscv64]
     os: [linux]
     libc: [musl]
 
-  '@rspack/binding-linux-s390x-gnu@2.3.7':
-    resolution: {integrity: sha512-nPCRRAfldULgZqMIcCoXUt5ZpEJ5mXSBotz2hUzlnOP8PRbaL/8L7w1uaC1MyeadC8OgKPy6TcKqqCPJFE1aPQ==}
+  '@rspack/binding-linux-s390x-gnu@2.4.0':
+    resolution: {integrity: sha512-UxmBr1vxmSYVYl4WeaPJgxQfSgOkPLvC7E4n2LfD7KxzdzsEoiaOIot6twnMrZuRXZCK/Y7YJV7v4dnaF/SrRg==}
     cpu: [s390x]
     os: [linux]
     libc: [glibc]
 
-  '@rspack/binding-linux-x64-gnu@2.3.7':
-    resolution: {integrity: sha512-ehPKsAY6AbnYYB/yk9nJKBZG8YfKW+1oURtyuYjNS3/kcZXA41eEzVEZ0sSkYQlfZa5iQm2BRhMAasQX4nHWQA==}
+  '@rspack/binding-linux-x64-gnu@2.4.0':
+    resolution: {integrity: sha512-ymhQSqxAx8nldQr+ML1ue3vcQPLUGKzEaNRcvMZ2eYsRCMvBAl15KwDPSerLQitAFWNBp2B+UhaO/3wVCPRmLg==}
     cpu: [x64]
     os: [linux]
     libc: [glibc]
 
-  '@rspack/binding-linux-x64-musl@2.3.7':
-    resolution: {integrity: sha512-jya34up8kTufU7zvZEZB8ouf8QcCXYpNJpBJcoKI/maNQ3lYI//hPL9tI1/XqA85CDbhCRF+Oq3namiIhAYKrw==}
+  '@rspack/binding-linux-x64-musl@2.4.0':
+    resolution: {integrity: sha512-LbEH/Rg8mSwOOgVS532yTFPWs+Ks5YxUdzayQlKjHSKHLBgrvGkKpQ9Wj+6GM1uCHNf/3wLzIix/zEeqQs1KfA==}
     cpu: [x64]
     os: [linux]
     libc: [musl]
 
-  '@rspack/binding-wasm32-wasi@2.3.7':
-    resolution: {integrity: sha512-7cnWrQqtl+qcYOJSx5Xkr9V0gKeuujFcTGlBbCxWen+KUD4Y3lAUY3aUxS7x1GT/kfsiptB/3ovF4e+pCFQHDw==}
+  '@rspack/binding-wasm32-wasi@2.4.0':
+    resolution: {integrity: sha512-s5+3tcoeouHGZOl7WdV+nZT4jme72iaX/cMKvNDfhQkVCDOSw2Zo7hhPRN3aNWDDUHM5zz5+kJC4yAFzfMpjVw==}
     cpu: [wasm32]
 
-  '@rspack/binding-win32-arm64-msvc@2.3.7':
-    resolution: {integrity: sha512-kCZtLUQ0SiAAsvrWMWbS6RQk6VED1iMFHGc5XkvVg7nX6o3Ww7NNjiEIJqyg4W7ucgXhtRMcmqDjk2q8xe6ImA==}
+  '@rspack/binding-win32-arm64-msvc@2.4.0':
+    resolution: {integrity: sha512-DRt5sf2Qe2CYfeZvfCck6lY5loS+OUKS92SwIrzASxwBcbNarnygPxw6Wqu+N164Qm4Ea+As2FFCO9GU4wh8Ag==}
     cpu: [arm64]
     os: [win32]
 
-  '@rspack/binding-win32-ia32-msvc@2.3.7':
-    resolution: {integrity: sha512-P8/GVtYX8/JdGhIee8NroDyVdbCrb1bWfG3nPYt64CtDEbzwoqvX4RNJX6o+znMl0cFzF3MHkKkVp6nQhDzUgQ==}
+  '@rspack/binding-win32-ia32-msvc@2.4.0':
+    resolution: {integrity: sha512-2Jz8SAK8ulIbmWZVM0bBYcSudJhAhUI++weKxZGcf24ayGjyEdQ4ZMjY9RtSn/4e4li92W8+uN1sDmrC/zyt5g==}
     cpu: [ia32]
     os: [win32]
 
-  '@rspack/binding-win32-x64-msvc@2.3.7':
-    resolution: {integrity: sha512-JFKxwuFAB4fwHUEw76tCtsqY5ZZDJaeN3viKQAvrYJSZ5jtVAW0Sq70VtOx1lzHVpkZQkp93vGIAdnn2cNHg8A==}
+  '@rspack/binding-win32-x64-msvc@2.4.0':
+    resolution: {integrity: sha512-0m0EQYr8xWo9HyRZFBw1EFBcgeSz6aoQBWLx5eGS31kg8bVtWVfxz39caXdSOyfJ+HgZWZyBg48hPQ92memFUw==}
     cpu: [x64]
     os: [win32]
 
-  '@rspack/binding@2.3.7':
-    resolution: {integrity: sha512-lMHhmXZ56jQrnEw+Kp9HAJh10B93e+40faL+k6oVCzA8g1kqL/HpI1IzyAZBm8rXM3xXbVIlaDjafqmS9FB2vQ==}
+  '@rspack/binding@2.4.0':
+    resolution: {integrity: sha512-ZQVr9kOpMIdWMlsuleHhZtVD8xJelB+Kl+HQFexx199w9lwm9II39tP2NmqRV59WV07G7+u6XyHLvmM6435sGQ==}
 
-  '@rspack/core@2.3.7':
-    resolution: {integrity: sha512-x6t5d6jq3o3hlzwj9DDhogjxqAB63nygS/gAPtDsUN61JTHZHdkieDZQoCfTbxFwuKnfcLJb/oTqwY9P1bNUQQ==}
+  '@rspack/core@2.4.0':
+    resolution: {integrity: sha512-hWaDgdIJpdKn5xnUE8V1x9YUbNQ4ihoy+FkJ+hz/LC8KXIcxHptyFsmKgjq1m6WVGdvCc/3qiatU0IBax7b6Kg==}
     engines: {node: ^20.19.0 || >=22.12.0}
     peerDependencies:
       '@module-federation/runtime-tools': ^0.24.1 || ^2.0.0
@@ -2323,38 +2323,38 @@ packages:
   '@swc/helpers@0.5.17':
     resolution: {integrity: sha512-5IKx/Y13RsYd+sauPb2x+U/xZikHjolzfuDgTAl/Tdf3Q8rslRvC19NKDLgAJQ6wsqADk10ntlv08nPFw/gO/A==}
 
-  '@turbo/darwin-64@2.11.17':
-    resolution: {integrity: sha512-MpAFeWLH3DSXtT/N47Ix8LceqMuFXiPc9PBkRSu7vcx+0rUcQwzWP0SOfhxeceKxcoyT15H4LTxKb8JCwtrE8Q==}
+  '@turbo/darwin-64@2.11.18':
+    resolution: {integrity: sha512-BiZA5zR5CTvaRsRb0KsIVNKrAyGffCv6x041VPmv3daolZ0sSfndlm6L2Mcp/nvsmum+JxXjog7C77w+6n18Gw==}
     cpu: [x64]
     os: [darwin]
 
-  '@turbo/darwin-arm64@2.11.17':
-    resolution: {integrity: sha512-vlLEfRblrxKhhe+V2GjogzaLK0r1KmHljcnll+ZPtfJ8Ywt9RANhey1i7P6wFgxU30My0MBW2Ud+aYiyXe0Gig==}
+  '@turbo/darwin-arm64@2.11.18':
+    resolution: {integrity: sha512-Q/SFpoQmTu2RCuGUZPcmm/5iH58U/0yypf6/vHfKsDsuremwI4PaQCBxjZVqZ7rLt+U3mEg5PG1HkYuxWDBT7A==}
     cpu: [arm64]
     os: [darwin]
 
-  '@turbo/linux-64@2.11.17':
-    resolution: {integrity: sha512-5mMPoTqd0t/ysG/C8MwVzGtYvEd6D5X7TfUfLho7sgHwVkpo4qZCuK2xvkpA03dr54yVSDS0PDqdiR8eDylEaA==}
+  '@turbo/linux-64@2.11.18':
+    resolution: {integrity: sha512-/YdwQgGjJSLXFGxVPfk74sf1U/lClmDv3xuNIZHDkXFhcZqkYLjTgxvr8zKERRw/cPInoCm5w5Dx7Ec4ap+5lA==}
     cpu: [x64]
     os: [android, linux]
 
-  '@turbo/linux-arm64@2.11.17':
-    resolution: {integrity: sha512-Zn6KWvQHJXdhionK/dshA7AQSdu6x/vwpG2COXWJo6za3b93bHVYJnHilKbGtTuom+X1qMtmyySC2iLnKtW/Lw==}
+  '@turbo/linux-arm64@2.11.18':
+    resolution: {integrity: sha512-c55CKNoKiQ++gsQvO6Dh2MjJ9mCR5DK2bI3QLlkfoiygndlbFYQn0Q6w3cQ8zpqCxcMFPDXKFdYOSHHA4D1ZHg==}
     cpu: [arm64]
     os: [android, linux]
 
-  '@turbo/windows-64@2.11.17':
-    resolution: {integrity: sha512-KMDGd+pWezbzjY8u7ThpDTUdAjMq0joj+SlfjgFCiMTf0vuQgvFE1YEd4vQydeHWYao7MZrvYIf2fJMrkA9IUw==}
+  '@turbo/windows-64@2.11.18':
+    resolution: {integrity: sha512-S+hbYjCEpziPeUnavfa7qejpa9FUBErrk1KIPhH1oTN8v72aCJlPToHGXNpiJhD3zcaPpeGjxIQGBR27R/wcDw==}
     cpu: [x64]
     os: [win32]
 
-  '@turbo/windows-arm64@2.11.17':
-    resolution: {integrity: sha512-5/uqWt1QcGV9uMcIhAwVmr3iN4KiQNV6a16+MgXjl77Qqcg+guwerDfwvWoJ6vqEIz3oY6srD+NLbUWSNcGScQ==}
+  '@turbo/windows-arm64@2.11.18':
+    resolution: {integrity: sha512-p5/EvTfwxpdcD3ot0/cAK7DFFiopUFoUH6QcZm8JqsFuJ6oB1xNTSM84apljK0A2LrdimvjS3SCb7AHGy1R4IA==}
     cpu: [arm64]
     os: [win32]
 
-  '@tybys/wasm-util@0.10.5':
-    resolution: {integrity: sha512-dOGOPxlaNV+G046mZzN+9C0dAcQZeSKcXiVaM0TYy/LM4ttTmgSBDxYfovcYI8Em3+eAbiAYpvWLOv8+ZVRJKA==}
+  '@tybys/wasm-util@0.11.3':
+    resolution: {integrity: sha512-XH2aTATkLWMdOSvCl33Ntplqo75WQThGtsY1Qo7Fw7tMVh4HimC06fVYlZnErRZbBUNvmK5caxo3CZJxyHTsiQ==}
 
   '@types/chai@5.2.3':
     resolution: {integrity: sha512-Mw558oeA9fFbv65/y4mHtXDs9bPnFMZAL/jxdPFUpOHHIXX91mcgEHbS5Lahr+pwZFR8A7GQleRWeI6cGFC2UA==}
@@ -2833,8 +2833,8 @@ packages:
   ee-first@1.1.1:
     resolution: {integrity: sha512-WMwm9LhRUo+WUaRN+vRuETqG89IgZphVSNkdFgeb6sS/E4OrDIN7t48CAewSHXc6C8lefD8KKfr5vY61brQlow==}
 
-  electron-to-chromium@1.5.515:
-    resolution: {integrity: sha512-WF3ablRiaduQgpJUG2CaaZE/mE9KoJJoe7vbcZ8SgxD1eo3iSEANlgo7UOl34qFxhsFjxq+/9AISR3ySEnrdqw==}
+  electron-to-chromium@1.5.516:
+    resolution: {integrity: sha512-qcVQGedSRCTGwKH73iaJeqt8zolKv69/exvw/V3bQrXvsMdlHtN39bQyXd9VbiqnItnpdrpB4Bod6+YSJHIRXg==}
 
   empathic@2.1.0:
     resolution: {integrity: sha512-AnfC1ATldl49/cvZdLPDjBfrRNwbDO05aibiOtzQu3qtlbJtomNLhF30HEtn/7iBz50dlMECqATo3fG0LrdEgw==}
@@ -3089,8 +3089,8 @@ packages:
     resolution: {integrity: sha512-eebBbsoULkzy4aq2s2RS0/+VSxpMuLdH/VRkAJZco0pEv/jL974qpKY0+IhMytC6J4/YAZw8NAQSiQ575BOhgw==}
     engines: {node: '>=18.0.0'}
 
-  json-schema-traverse@1.0.0:
-    resolution: {integrity: sha512-NM8/P9n3XjXhIZn1lLhkFaACTOURQXjWhV4BA/RnOv8xvgqtqpAX9IO4mRQxSx1Rlo4tqzeqb0sOlruaOy3dug==}
+  json-schema-traverse@1.1.0:
+    resolution: {integrity: sha512-//F+WGC8uFp9ueYWUKQhHohF6O7Gud7No1BI/o8OsZ/i/m3AshiQbfgyz3tsTrdpATdM9o8/ngzoK2OmGRGeWw==}
 
   jsonc-parser@3.3.1:
     resolution: {integrity: sha512-HUgH65KyejrUFPvHFPbqOY0rsFip3Bo5wb4ngvdi1EpCYWUQDC5V+Y7mZws+DLkr4M//zQJoanu1SP+87Dv1oQ==}
@@ -3187,8 +3187,8 @@ packages:
     resolution: {integrity: sha512-WkUDrojuJs0xkgGf2udWxa3yGBRxPtxUkB79i6aCZLRgc7PM8fZe9TosfPDcvEpQZbuFASnHYmRLBLUbmLOIIA==}
     engines: {node: '>= 12.0.0'}
 
-  magic-string@1.5.3:
-    resolution: {integrity: sha512-0sEF9Kk18C0lziFk/Dkn8b3q4pCSNp19gNJeWY1FfjMFAjIgq/PgGCq9qzwoTRSVNRkR+lNG0lM7wnsncgmB1w==}
+  magic-string@1.5.4:
+    resolution: {integrity: sha512-h3hh94s2g376Fvz58EmyQopu6y+lwzlFt16iMSfhm8WY9NMCxbBszS/n6vrFU8HwZZOc+INayL+kqTi6wcOtPw==}
 
   magicast@0.5.5:
     resolution: {integrity: sha512-UicdXN8zQ3JHlxVq+28afMXPr1z7WNY6+7EJnzTdQWkTAlMLF5fNCCKxJHBQwGaNGR11581EiQmQzx73+MvszA==}
@@ -3379,8 +3379,8 @@ packages:
       vite-plus:
         optional: true
 
-  package-manager-detector@1.10.0:
-    resolution: {integrity: sha512-FlC7wr4YYRfVyk1E3u3qwi7Vh6qVvPowYkHQSDEoSKCN0o0F7w0TzNfJSBb/1rwEQbU3c96Exx/2vMYiCIx+wQ==}
+  package-manager-detector@1.11.0:
+    resolution: {integrity: sha512-HiGyGKQTLCkHDhTaAMMoxs72r4UeUPJrglRSTrj8QBCFcIQFJVU2jaEt2dMnZbiDFtg/ADjTjQRoXlX2uCrLEg==}
 
   parseurl@1.3.3:
     resolution: {integrity: sha512-CiyeOxFT/JZyN5m0z9PfXw4SCBJ6Sygz1Dpl0wqjlhDEGGBP1GnsUVEL0p63hoG1fcj3fHynXi9NYO4nWOL+qQ==}
@@ -3664,8 +3664,8 @@ packages:
   tslib@2.9.1:
     resolution: {integrity: sha512-a4Ux9VKuIMHsOS7ENbEq6hK2ZGYIT27Rtl0E4eD9KqwxhKiQeMZE/9xb3IdYwWaSOyIBQLExhQgXDTYoiCxnWA==}
 
-  turbo@2.11.17:
-    resolution: {integrity: sha512-ISA2d/v3zKaj1OCzV+KX6kAzjU44x0+1p6YrP+NYWzxm7L4CoXwxFAJhzpWEsMmTwOs8bFiV8ms8olpu8QTY0w==}
+  turbo@2.11.18:
+    resolution: {integrity: sha512-5TQbihhOQGZQDBHqXR082w27+IwgoNSnC2Xg0+FMIS7vIoMVbLSbw1idmBh4jyquCXh1c027yBfUNwNsEocBVA==}
     hasBin: true
 
   typescript@7.1.2:
@@ -3910,8 +3910,8 @@ packages:
   webpack-virtual-modules@0.6.2:
     resolution: {integrity: sha512-66/V2i5hQanC51vBQKPH4aI8NMAcBW59FVBs+rC7eGHupMyfn34q7rZIE+ETlJ+XTevqfUhVVBgSUNSW2flEUQ==}
 
-  webpack@5.114.4:
-    resolution: {integrity: sha512-GxrIRtYblZdYnP29h0N/WMG10+2E4vqrsEJV60VPKFitXF4xfUlFF4I9KZviOe1YzNHrIME4Q2N8tIfcCAWw4g==}
+  webpack@5.114.5:
+    resolution: {integrity: sha512-F9lDJQ86MTByGPG4GBbv1h+beOVnSJ3JNNc34RJ8qviAzV9XHAqOa8UlsFIeZ/k6Og3cGDpmAa2YbHfCKUQe+w==}
     engines: {node: '>=10.13.0'}
     hasBin: true
     peerDependencies:
@@ -3982,7 +3982,7 @@ snapshots:
   '@antfu/ni@30.7.0':
     dependencies:
       fzf: 0.5.2
-      package-manager-detector: 1.10.0
+      package-manager-detector: 1.11.0
       tinyexec: 1.6.0
       tinyglobby: 0.2.17
 
@@ -4066,7 +4066,7 @@ snapshots:
       cac: 7.1.1
       import-meta-resolve: 4.2.0
       launch-editor: 2.14.2
-      package-manager-detector: 1.10.0
+      package-manager-detector: 1.11.0
       semver: 7.8.6
       tinyexec: 1.6.0
 
@@ -4082,7 +4082,7 @@ snapshots:
 
   '@changesets/format@0.1.3':
     dependencies:
-      package-manager-detector: 1.10.0
+      package-manager-detector: 1.11.0
       tinyexec: 1.6.0
 
   '@changesets/get-dependents-graph@3.0.1':
@@ -4591,11 +4591,11 @@ snapshots:
       '@napi-rs/keyring-win32-ia32-msvc': 2.1.3
       '@napi-rs/keyring-win32-x64-msvc': 2.1.3
 
-  '@napi-rs/wasm-runtime@1.2.7(@emnapi/core@2.0.0-beta.3)(@emnapi/runtime@2.0.0-beta.3)':
+  '@napi-rs/wasm-runtime@1.3.1(@emnapi/core@2.0.0-beta.3)(@emnapi/runtime@2.0.0-beta.3)':
     dependencies:
       '@emnapi/core': 2.0.0-beta.3
       '@emnapi/runtime': 2.0.0-beta.3
-      '@tybys/wasm-util': 0.10.5
+      '@tybys/wasm-util': 0.11.3
     optional: true
 
   '@nodelib/fs.scandir@2.1.5':
@@ -4610,7 +4610,7 @@ snapshots:
       '@nodelib/fs.scandir': 2.1.5
       fastq: 1.20.5
 
-  '@nuxt/kit@4.7.1(@nuxt/schema@4.7.1)(confbox@0.3.2)(dotenv@16.6.1)(jiti@2.7.0)(magic-string@1.5.3)(rolldown@1.6.0)(unplugin@3.8.0(@farmfe/core@2.0.2(@types/node@26.6.12)(jiti@2.7.0)(lightningcss@1.33.0)(supports-color@8.1.1)(terser@5.51.4)(yaml@2.9.1))(@rspack/core@2.3.7)(esbuild@0.28.2)(rolldown@1.6.0)(rollup@5.2.1)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))(webpack@5.114.4(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.35)))':
+  '@nuxt/kit@4.7.1(@nuxt/schema@4.7.1)(confbox@0.3.2)(dotenv@16.6.1)(jiti@2.7.0)(magic-string@1.5.4)(rolldown@1.6.0)(unplugin@3.8.0(@farmfe/core@2.0.2(@types/node@26.6.12)(jiti@2.7.0)(lightningcss@1.33.0)(supports-color@8.1.1)(terser@5.51.4)(yaml@2.9.1))(@rspack/core@2.4.0)(esbuild@0.28.2)(rolldown@1.6.0)(rollup@5.2.1)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))(webpack@5.114.5(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.35)))':
     dependencies:
       consola: 3.4.2
       defu: 6.1.7
@@ -4621,7 +4621,7 @@ snapshots:
       klona: 2.0.6
       microdiff: 1.6.0
       nostics: 1.4.0
-      package-manager-detector: 1.10.0
+      package-manager-detector: 1.11.0
       pathe: 2.0.3
       rc9: 3.1.0
       rou3: 1.0.0
@@ -4629,7 +4629,7 @@ snapshots:
       std-env: 4.3.0
       tinyexec: 1.6.0
       tinyglobby: 0.2.17
-      unctx: 3.0.1(magic-string@1.5.3)(rolldown@1.6.0)(unplugin@3.8.0(@farmfe/core@2.0.2(@types/node@26.6.12)(jiti@2.7.0)(lightningcss@1.33.0)(supports-color@8.1.1)(terser@5.51.4)(yaml@2.9.1))(@rspack/core@2.3.7)(esbuild@0.28.2)(rolldown@1.6.0)(rollup@5.2.1)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))(webpack@5.114.4(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.35)))
+      unctx: 3.0.1(magic-string@1.5.4)(rolldown@1.6.0)(unplugin@3.8.0(@farmfe/core@2.0.2(@types/node@26.6.12)(jiti@2.7.0)(lightningcss@1.33.0)(supports-color@8.1.1)(terser@5.51.4)(yaml@2.9.1))(@rspack/core@2.4.0)(esbuild@0.28.2)(rolldown@1.6.0)(rollup@5.2.1)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))(webpack@5.114.5(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.35)))
       unrouting: 0.3.3
       verkit: 0.5.0
     optionalDependencies:
@@ -5031,72 +5031,72 @@ snapshots:
   '@rollup/rollup-win32-x64-msvc@5.2.1':
     optional: true
 
-  '@rspack/binding-darwin-arm64@2.3.7':
+  '@rspack/binding-darwin-arm64@2.4.0':
     optional: true
 
-  '@rspack/binding-darwin-x64@2.3.7':
+  '@rspack/binding-darwin-x64@2.4.0':
     optional: true
 
-  '@rspack/binding-linux-arm64-gnu@2.3.7':
+  '@rspack/binding-linux-arm64-gnu@2.4.0':
     optional: true
 
-  '@rspack/binding-linux-arm64-musl@2.3.7':
+  '@rspack/binding-linux-arm64-musl@2.4.0':
     optional: true
 
-  '@rspack/binding-linux-ppc64-gnu@2.3.7':
+  '@rspack/binding-linux-ppc64-gnu@2.4.0':
     optional: true
 
-  '@rspack/binding-linux-riscv64-gnu@2.3.7':
+  '@rspack/binding-linux-riscv64-gnu@2.4.0':
     optional: true
 
-  '@rspack/binding-linux-riscv64-musl@2.3.7':
+  '@rspack/binding-linux-riscv64-musl@2.4.0':
     optional: true
 
-  '@rspack/binding-linux-s390x-gnu@2.3.7':
+  '@rspack/binding-linux-s390x-gnu@2.4.0':
     optional: true
 
-  '@rspack/binding-linux-x64-gnu@2.3.7':
+  '@rspack/binding-linux-x64-gnu@2.4.0':
     optional: true
 
-  '@rspack/binding-linux-x64-musl@2.3.7':
+  '@rspack/binding-linux-x64-musl@2.4.0':
     optional: true
 
-  '@rspack/binding-wasm32-wasi@2.3.7':
+  '@rspack/binding-wasm32-wasi@2.4.0':
     dependencies:
       '@emnapi/core': 2.0.0-beta.3
       '@emnapi/runtime': 2.0.0-beta.3
-      '@napi-rs/wasm-runtime': 1.2.7(@emnapi/core@2.0.0-beta.3)(@emnapi/runtime@2.0.0-beta.3)
+      '@napi-rs/wasm-runtime': 1.3.1(@emnapi/core@2.0.0-beta.3)(@emnapi/runtime@2.0.0-beta.3)
     optional: true
 
-  '@rspack/binding-win32-arm64-msvc@2.3.7':
+  '@rspack/binding-win32-arm64-msvc@2.4.0':
     optional: true
 
-  '@rspack/binding-win32-ia32-msvc@2.3.7':
+  '@rspack/binding-win32-ia32-msvc@2.4.0':
     optional: true
 
-  '@rspack/binding-win32-x64-msvc@2.3.7':
+  '@rspack/binding-win32-x64-msvc@2.4.0':
     optional: true
 
-  '@rspack/binding@2.3.7':
+  '@rspack/binding@2.4.0':
     optionalDependencies:
-      '@rspack/binding-darwin-arm64': 2.3.7
-      '@rspack/binding-darwin-x64': 2.3.7
-      '@rspack/binding-linux-arm64-gnu': 2.3.7
-      '@rspack/binding-linux-arm64-musl': 2.3.7
-      '@rspack/binding-linux-ppc64-gnu': 2.3.7
-      '@rspack/binding-linux-riscv64-gnu': 2.3.7
-      '@rspack/binding-linux-riscv64-musl': 2.3.7
-      '@rspack/binding-linux-s390x-gnu': 2.3.7
-      '@rspack/binding-linux-x64-gnu': 2.3.7
-      '@rspack/binding-linux-x64-musl': 2.3.7
-      '@rspack/binding-wasm32-wasi': 2.3.7
-      '@rspack/binding-win32-arm64-msvc': 2.3.7
-      '@rspack/binding-win32-ia32-msvc': 2.3.7
-      '@rspack/binding-win32-x64-msvc': 2.3.7
+      '@rspack/binding-darwin-arm64': 2.4.0
+      '@rspack/binding-darwin-x64': 2.4.0
+      '@rspack/binding-linux-arm64-gnu': 2.4.0
+      '@rspack/binding-linux-arm64-musl': 2.4.0
+      '@rspack/binding-linux-ppc64-gnu': 2.4.0
+      '@rspack/binding-linux-riscv64-gnu': 2.4.0
+      '@rspack/binding-linux-riscv64-musl': 2.4.0
+      '@rspack/binding-linux-s390x-gnu': 2.4.0
+      '@rspack/binding-linux-x64-gnu': 2.4.0
+      '@rspack/binding-linux-x64-musl': 2.4.0
+      '@rspack/binding-wasm32-wasi': 2.4.0
+      '@rspack/binding-win32-arm64-msvc': 2.4.0
+      '@rspack/binding-win32-ia32-msvc': 2.4.0
+      '@rspack/binding-win32-x64-msvc': 2.4.0
 
-  '@rspack/core@2.3.7':
+  '@rspack/core@2.4.0':
     dependencies:
-      '@rspack/binding': 2.3.7
+      '@rspack/binding': 2.4.0
 
   '@scalar/helpers@0.21.5': {}
 
@@ -5111,27 +5111,25 @@ snapshots:
     dependencies:
       tslib: 2.9.1
 
-  '@turbo/darwin-64@2.11.17':
+  '@turbo/darwin-64@2.11.18':
     optional: true
 
-  '@turbo/darwin-arm64@2.11.17':
+  '@turbo/darwin-arm64@2.11.18':
     optional: true
 
-  '@turbo/linux-64@2.11.17':
+  '@turbo/linux-64@2.11.18':
     optional: true
 
-  '@turbo/linux-arm64@2.11.17':
+  '@turbo/linux-arm64@2.11.18':
     optional: true
 
-  '@turbo/windows-64@2.11.17':
+  '@turbo/windows-64@2.11.18':
     optional: true
 
-  '@turbo/windows-arm64@2.11.17':
+  '@turbo/windows-arm64@2.11.18':
     optional: true
 
-  '@tybys/wasm-util@0.10.5':
-    dependencies:
-      tslib: 2.9.1
+  '@tybys/wasm-util@0.11.3':
     optional: true
 
   '@types/chai@5.2.3':
@@ -5247,7 +5245,7 @@ snapshots:
       '@jridgewell/trace-mapping': 0.3.31
       '@vitest/spy': 5.1.2
       estree-walker: 3.0.3
-      magic-string: 1.5.3
+      magic-string: 1.5.4
     optionalDependencies:
       vite: 8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)
 
@@ -5392,7 +5390,7 @@ snapshots:
     dependencies:
       fast-deep-equal: 3.1.5
       fast-uri: 3.1.9
-      json-schema-traverse: 1.0.0
+      json-schema-traverse: 1.1.0
       require-from-string: 2.0.2
 
   anymatch@3.1.3:
@@ -5426,7 +5424,7 @@ snapshots:
     dependencies:
       baseline-browser-mapping: 2.11.46
       caniuse-lite: 1.0.30001835
-      electron-to-chromium: 1.5.515
+      electron-to-chromium: 1.5.516
       node-releases: 2.0.71
       update-browserslist-db: 1.4.1(browserslist@4.30.0)
 
@@ -5530,7 +5528,7 @@ snapshots:
 
   ee-first@1.1.1: {}
 
-  electron-to-chromium@1.5.515: {}
+  electron-to-chromium@1.5.516: {}
 
   empathic@2.1.0: {}
 
@@ -5798,7 +5796,7 @@ snapshots:
 
   json-crawl@1.3.0: {}
 
-  json-schema-traverse@1.0.0: {}
+  json-schema-traverse@1.1.0: {}
 
   jsonc-parser@3.3.1: {}
 
@@ -5868,7 +5866,7 @@ snapshots:
       lightningcss-win32-arm64-msvc: 1.33.0
       lightningcss-win32-x64-msvc: 1.33.0
 
-  magic-string@1.5.3:
+  magic-string@1.5.4:
     dependencies:
       '@jridgewell/sourcemap-codec': 1.6.0
 
@@ -5897,12 +5895,12 @@ snapshots:
 
   mimic-function@5.0.1: {}
 
-  minimizer-webpack-plugin@5.16.3(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.35)(webpack@5.114.4(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.35)):
+  minimizer-webpack-plugin@5.16.3(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.35)(webpack@5.114.5(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.35)):
     dependencies:
       jest-worker: 27.5.1
-      schema-utils: 4.8.8(webpack@5.114.4(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.35))
+      schema-utils: 4.8.8(webpack@5.114.5(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.35))
       terser: 5.51.4
-      webpack: 5.114.4(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.35)
+      webpack: 5.114.5(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.35)
     optionalDependencies:
       esbuild: 0.28.2
       lightningcss: 1.33.0
@@ -6012,7 +6010,7 @@ snapshots:
       '@oxlint/binding-win32-x64-msvc': 1.100.0
       oxlint-tsgolint: 7.1.2000
 
-  package-manager-detector@1.10.0: {}
+  package-manager-detector@1.11.0: {}
 
   parseurl@1.3.3: {}
 
@@ -6049,7 +6047,7 @@ snapshots:
   publint@0.3.25:
     dependencies:
       '@publint/pack': 0.1.7
-      package-manager-detector: 1.10.0
+      package-manager-detector: 1.11.0
       picocolors: 1.1.1
       sade: 1.8.1
 
@@ -6189,14 +6187,14 @@ snapshots:
     dependencies:
       mri: 1.2.0
 
-  schema-utils@4.8.8(webpack@5.114.4(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.35)):
+  schema-utils@4.8.8(webpack@5.114.5(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.35)):
     dependencies:
       '@types/json-schema': 7.0.15
       ajv: 8.21.0
       ajv-formats: 3.0.1
       ajv-keywords: 5.2.0(ajv@8.21.0)
     optionalDependencies:
-      webpack: 5.114.4(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.35)
+      webpack: 5.114.5(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.35)
 
   scule@1.3.0: {}
 
@@ -6247,7 +6245,7 @@ snapshots:
       '@henrygd/queue': 1.2.1
       cac: 7.1.1
       obug: 3.0.0
-      package-manager-detector: 1.10.0
+      package-manager-detector: 1.11.0
       pathe: 2.0.3
       pnpm-workspace-yaml: 1.10.0
       restore-cursor: 5.1.0
@@ -6313,14 +6311,14 @@ snapshots:
 
   tslib@2.9.1: {}
 
-  turbo@2.11.17:
+  turbo@2.11.18:
     optionalDependencies:
-      '@turbo/darwin-64': 2.11.17
-      '@turbo/darwin-arm64': 2.11.17
-      '@turbo/linux-64': 2.11.17
-      '@turbo/linux-arm64': 2.11.17
-      '@turbo/windows-64': 2.11.17
-      '@turbo/windows-arm64': 2.11.17
+      '@turbo/darwin-64': 2.11.18
+      '@turbo/darwin-arm64': 2.11.18
+      '@turbo/linux-64': 2.11.18
+      '@turbo/linux-arm64': 2.11.18
+      '@turbo/windows-64': 2.11.18
+      '@turbo/windows-arm64': 2.11.18
 
   typescript@7.1.2:
     optionalDependencies:
@@ -6361,11 +6359,11 @@ snapshots:
       quansync: 1.0.0
       unconfig-core: 7.5.0
 
-  unctx@3.0.1(magic-string@1.5.3)(rolldown@1.6.0)(unplugin@3.8.0(@farmfe/core@2.0.2(@types/node@26.6.12)(jiti@2.7.0)(lightningcss@1.33.0)(supports-color@8.1.1)(terser@5.51.4)(yaml@2.9.1))(@rspack/core@2.3.7)(esbuild@0.28.2)(rolldown@1.6.0)(rollup@5.2.1)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))(webpack@5.114.4(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.35))):
+  unctx@3.0.1(magic-string@1.5.4)(rolldown@1.6.0)(unplugin@3.8.0(@farmfe/core@2.0.2(@types/node@26.6.12)(jiti@2.7.0)(lightningcss@1.33.0)(supports-color@8.1.1)(terser@5.51.4)(yaml@2.9.1))(@rspack/core@2.4.0)(esbuild@0.28.2)(rolldown@1.6.0)(rollup@5.2.1)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))(webpack@5.114.5(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.35))):
     optionalDependencies:
-      magic-string: 1.5.3
+      magic-string: 1.5.4
       rolldown: 1.6.0
-      unplugin: 3.8.0(@farmfe/core@2.0.2(@types/node@26.6.12)(jiti@2.7.0)(lightningcss@1.33.0)(supports-color@8.1.1)(terser@5.51.4)(yaml@2.9.1))(@rspack/core@2.3.7)(esbuild@0.28.2)(rolldown@1.6.0)(rollup@5.2.1)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))(webpack@5.114.4(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.35))
+      unplugin: 3.8.0(@farmfe/core@2.0.2(@types/node@26.6.12)(jiti@2.7.0)(lightningcss@1.33.0)(supports-color@8.1.1)(terser@5.51.4)(yaml@2.9.1))(@rspack/core@2.4.0)(esbuild@0.28.2)(rolldown@1.6.0)(rollup@5.2.1)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))(webpack@5.114.5(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.35))
 
   undici-types@8.14.1: {}
 
@@ -6377,7 +6375,7 @@ snapshots:
 
   unpipe@1.0.0: {}
 
-  unplugin@3.8.0(@farmfe/core@2.0.2(@types/node@26.6.12)(jiti@2.7.0)(lightningcss@1.33.0)(supports-color@8.1.1)(terser@5.51.4)(yaml@2.9.1))(@rspack/core@2.3.7)(esbuild@0.28.2)(rolldown@1.6.0)(rollup@5.2.1)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))(webpack@5.114.4(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.35)):
+  unplugin@3.8.0(@farmfe/core@2.0.2(@types/node@26.6.12)(jiti@2.7.0)(lightningcss@1.33.0)(supports-color@8.1.1)(terser@5.51.4)(yaml@2.9.1))(@rspack/core@2.4.0)(esbuild@0.28.2)(rolldown@1.6.0)(rollup@5.2.1)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))(webpack@5.114.5(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.35)):
     dependencies:
       '@jridgewell/remapping': 2.3.5
       '@rolldown/pluginutils': 1.1.2
@@ -6385,12 +6383,12 @@ snapshots:
       webpack-virtual-modules: 0.6.2
     optionalDependencies:
       '@farmfe/core': 2.0.2(@types/node@26.6.12)(jiti@2.7.0)(lightningcss@1.33.0)(supports-color@8.1.1)(terser@5.51.4)(yaml@2.9.1)
-      '@rspack/core': 2.3.7
+      '@rspack/core': 2.4.0
       esbuild: 0.28.2
       rolldown: 1.6.0
       rollup: 5.2.1
       vite: 8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)
-      webpack: 5.114.4(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.35)
+      webpack: 5.114.5(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.35)
 
   unrouting@0.3.3:
     dependencies:
@@ -6448,7 +6446,7 @@ snapshots:
       chai: 6.3.0
       es-module-lexer: 2.3.2
       expect-type: 1.4.0
-      magic-string: 1.5.3
+      magic-string: 1.5.4
       obug: 3.0.0
       picomatch: 4.0.7
       std-env: 4.3.0
@@ -6471,7 +6469,7 @@ snapshots:
 
   webpack-virtual-modules@0.6.2: {}
 
-  webpack@5.114.4(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.35):
+  webpack@5.114.5(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.35):
     dependencies:
       '@types/estree': 1.0.11
       '@types/json-schema': 7.0.15
@@ -6484,8 +6482,8 @@ snapshots:
       events: 3.3.0
       graceful-fs: 4.2.12
       mime-db: 1.54.0
-      minimizer-webpack-plugin: 5.16.3(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.35)(webpack@5.114.4(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.35))
-      schema-utils: 4.8.8(webpack@5.114.4(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.35))
+      minimizer-webpack-plugin: 5.16.3(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.35)(webpack@5.114.5(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.35))
+      schema-utils: 4.8.8(webpack@5.114.5(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.35))
       tapable: 2.3.6
       watchpack: 2.8.1
       webpack-sources: 3.8.1

@@ -155,7 +155,7 @@
     "rollup": "^5.2.1",
     "typescript": "catalog:",
     "vite": "^8.4.6",
-    "webpack": "^5.114.4"
+    "webpack": "^5.114.5"
   },
   "preferGlobal": true,
   "engines": {
