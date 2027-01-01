@@ -278,7 +278,7 @@ The runner also reads files and hosts it refused in v5. See [Security](#security
 | `Driver` from `@kubb/core`                      | `createKubb(config).generate()`, also in a test                |
 | The `BuildOutput` type                          | `GenerateResult`                                               |
 
-`createKubb` also takes an array, which replaces the static `Kubb.generate`. It applies the `defineConfig` defaults to every config:
+`createKubb` also takes an array, which replaces the static `Kubb.generate`. It applies the [defaults](/docs/6.x/reference/configuration#defaults) to every config:
 
 ```diff [generate.ts]
 - import { Kubb } from '@kubb/core'

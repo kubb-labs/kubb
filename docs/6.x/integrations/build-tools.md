@@ -42,7 +42,7 @@ The folder the lookup of `kubb.config.ts` starts from, when `config` is not set.
 ## How the build runs Kubb
 
 - It generates once, when a build or a dev server starts, before the tool reads your code.
-- It applies the `defineConfig` [defaults](/docs/6.x/reference/configuration#defaults) and runs `output.format`, `lint`, and `postGenerate`.
+- It applies the same [defaults](/docs/6.x/reference/configuration#defaults) as `kubb generate` and runs `output.format`, `lint`, and `postGenerate`.
 - It prints the summary of each config.
 - Watch rebuilds and hot reloads reuse the first output, so restart after changing the spec or config.
 - A Kubb failure fails the build, or stops the dev server from starting.

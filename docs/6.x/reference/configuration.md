@@ -1,7 +1,7 @@
 ---
 layout: doc
 title: kubb.config.ts - Configuration reference
-description: Reference for kubb.config.ts in Kubb v6. How Kubb finds and loads the config, the defaults defineConfig applies, and every top-level and output option.
+description: Reference for kubb.config.ts in Kubb v6. How Kubb finds and loads the config, the defaults, and every top-level and output option.
 outline:
   - 2
   - 3
@@ -54,7 +54,7 @@ Every load reads the config and the TypeScript files it imports again, so `--wat
 
 ## Config formats
 
-`defineConfig` takes an object, a Promise of one, an array, or a function that returns any of these. It fills in the [defaults](#defaults) of each config.
+`defineConfig` takes an object, a Promise of one, an array, or a function that returns any of these. It adds the default `adapter` to each config. Kubb fills in the other [defaults](#defaults) when it runs.
 
 ### Config function
 
@@ -98,7 +98,8 @@ Kubb stops with [`KUBB_INVALID_CONFIG`](/docs/6.x/reference/diagnostics#kubb-inv
 
 ## Defaults {#defaults}
 
-- `defineConfig` from `kubb/config`, `createKubb` from `kubb`, and the [build tool integrations](/docs/6.x/integrations/build-tools) apply every default.
+- `kubb generate`, `createKubb` from `kubb`, and the [build tool integrations](/docs/6.x/integrations/build-tools) apply every default.
+- `defineConfig` from `kubb/config` adds only the `adapter`. Kubb fills in the rest when it runs.
 - `createKubb` from `@kubb/core` applies only the rows marked Core. Without a config file, its `root` is `process.cwd()`.
 
 | Option                          | Default                                                                | Core |
