@@ -1,4 +1,4 @@
-import type { ArrowFunctionNode, BreakNode, ConstNode, FunctionNode, JsxNode, TextNode, TypeNode } from './code.ts'
+import type { ArrowFunctionNode, BreakNode, ConstNode, FunctionNode, TextNode, TypeNode } from './code.ts'
 import type { ContentNode } from './content.ts'
 import type { ExportNode, FileNode, ImportNode, SourceNode } from './file.ts'
 import type { InputNode } from './input.ts'
@@ -9,7 +9,7 @@ import type { RequestBodyNode } from './request-body.ts'
 import type { ResponseNode } from './response.ts'
 import type { SchemaNode } from './schema.ts'
 
-export { createArrowFunction, createBreak, createConst, createFunction, createJsx, createText, createType } from './code.ts'
+export { createArrowFunction, createBreak, createConst, createFunction, createText, createType } from './code.ts'
 export { createContent } from './content.ts'
 export { createFile } from '../file/create-file.ts'
 export type { UserFileNode } from '../file/create-file.ts'
@@ -60,4 +60,3 @@ export type Node =
   | ArrowFunctionNode
   | TextNode
   | BreakNode
-  | JsxNode

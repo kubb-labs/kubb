@@ -23,7 +23,6 @@ export const nodeKinds = {
   arrowFunction: 'ArrowFunction',
   text: 'Text',
   break: 'Break',
-  jsx: 'Jsx',
 } as const
 
 /**

@@ -36,7 +36,7 @@ navigation:
 | [Engine](/docs/6.x/reference/kit/engine)                 | `createKubb`, `Diagnostics`                          |
 | [Hooks and events](/docs/6.x/reference/kit/hooks)        | `createRun`, `Run`, `eventName`                      |
 | [Context](/docs/6.x/reference/kit/context)               | `ctx`, `KubbPluginSetupContext`, `TemplateContext`   |
-| [Extension manifest](/docs/6.x/reference/kit/manifest)   | `kubb-extension.json`, `isExtensionManifest`         |
+| [Extension manifest](/docs/6.x/reference/kit/manifest)   | `kubb-extension.json`                                |
 | [Extension docs](/docs/6.x/reference/kit/extension-docs) | `docs/` folder                                       |
 
 ## Casing {#casing}
@@ -59,26 +59,4 @@ navigation:
 | ----------------------------- | --------------------------------------------------------------------- |
 | `text.quote(value)`           | A single-quoted, escaped literal, or `''` for `null` and `undefined`. |
 | `text.indent({ text, unit })` | Each non-empty line indented by `unit`, two spaces by default.        |
-| `text.dedent(text)`           | `text` without common leading whitespace and surrounding blank lines. |
 | `text.unquote(text)`          | `text` without one matching pair of `"`, `'`, or `` ` `` around it.   |
-
-## Unique names {#renamer}
-
-`createRenamer()` hands out names that do not clash in one scope, adding 2, 3, and so on to a taken name.
-
-| Method                             | What it does                                                            |
-| ---------------------------------- | ----------------------------------------------------------------------- |
-| `reserve({ name })`                | Keeps `name` from being assigned, such as a global.                     |
-| `bind({ name, owner })`            | Gives `name` to `owner` as it is, such as an import.                    |
-| `assign({ name, owner?, emits? })` | The first free name from `name`. An `owner` may retake a name it holds. |
-
-`emits` returns every name one candidate claims, such as an enum value and its type. All must be free.
-
-```typescript [renamer.ts]
-import { createRenamer } from 'kubb/kit'
-
-const renamer = createRenamer()
-renamer.reserve({ name: 'Response' })
-renamer.assign({ name: 'Response' }) // 'Response2'
-renamer.assign({ name: 'Status', emits: (name) => [name, `${name}Key`] })
-```

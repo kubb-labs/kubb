@@ -157,7 +157,7 @@ for await (const { success, kubb } of createKubb(configs).generate()) {
 
 Type your own codes in `Kubb.DiagnosticRegistry`.
 
-A script that shows or counts problems imports `Diagnostics` from `@kubb/core`. It also has:
+A script that shows or counts problems imports `Diagnostics` from `@kubb/core`. Add that package to your dependencies, in the same version as `kubb`. It also has:
 
 | Member                      | Does                                                                                   |
 | --------------------------- | -------------------------------------------------------------------------------------- |

@@ -203,7 +203,6 @@ function createFileRenamer(file: FileNode): Renamer {
 // The string fields of each node kind and what they hold. `inherit` is the kind of the text around the node.
 const TEXT_FIELDS: Partial<Record<NodeKind, Readonly<Record<string, InlineTextKind | 'inherit'>>>> = {
   Text: { value: 'inherit' },
-  Jsx: { value: 'inherit' },
   Function: { params: 'parameters', generics: 'typeParameters', returnType: 'type' },
   ArrowFunction: { params: 'parameters', generics: 'typeParameters', returnType: 'type' },
   Const: { type: 'type' },
