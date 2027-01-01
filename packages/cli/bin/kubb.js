@@ -1,5 +1,7 @@
 #!/usr/bin/env node
 
+import module from 'node:module'
+
 // Checked before the import, since an older Node.js cannot parse the bundles and fails with a syntax error. Matches `engines`.
 // parseInt drops a suffix, as in `26.15.0-nightly`.
 const [major, minor, patch] = process.versions.node.split('.').map((part) => Number.parseInt(part, 10))
@@ -17,6 +19,9 @@ if (isNode && major === 26 && (minor < 15 || (minor === 15 && patch < 1))) {
 
 // Mapping 35 bundles costs 10 to 30 ms per run, so only debug runs pay for readable stack traces.
 if (['1', 'true'].includes(process.env.KUBB_DEBUG ?? '')) process.setSourceMapsEnabled?.(true)
+
+// Node.js keeps the compiled bundles in the temp folder, so the next run skips that work. Older Bun and Deno versions lack this function.
+module.enableCompileCache?.()
 
 try {
   const { run } = await import('../dist/index.js')
