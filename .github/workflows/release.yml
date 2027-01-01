@@ -251,7 +251,7 @@ jobs:
 
       - name: Update Docker Hub description
         if: ${{ steps.runner-version.outputs.stable == 'true' }}
-        uses: peter-evans/dockerhub-description@1b9a80c056b620d92cedb9d9b5a223409c68ddfa # v5
+        uses: peter-evans/dockerhub-description@19aa72802ae6730a0c3106ae5a7927a91d2177d4 # v5.0.1
         continue-on-error: true
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
@@ -263,7 +263,7 @@ jobs:
       - name: Sync runner runtime pins
         if: ${{ steps.runner-version.outputs.stable == 'true' }}
         continue-on-error: true
-        uses: peter-evans/create-pull-request@197560e40247a4a511e4a792e6dbcfbcabd37b03 # v8.1.4
+        uses: peter-evans/create-pull-request@e5b5aa8e18f676760a46ca8f5678522165749f77 # v8.1.5
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
           base: main
@@ -302,7 +302,7 @@ jobs:
       - id: dispatch
         # A failed dispatch shows as a warning, not a failed run.
         continue-on-error: true
-        uses: peter-evans/repository-dispatch@28959ce8df70de7be546dd1250a005dd32156697 # v4.0.1
+        uses: peter-evans/repository-dispatch@3f40440ec41d4ddbb8d5547227de8c83cd0ca85d # v4.0.2
         with:
           token: ${{ secrets.PLATFORM_DISPATCH_TOKEN }}
           repository: kubb-labs/platform
