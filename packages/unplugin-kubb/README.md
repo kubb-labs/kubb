@@ -30,17 +30,19 @@ Kubb generates once, when the first build starts. Watch rebuilds and later build
 
 ## Installation
 
+Install `kubb`, which brings this package along, and import the plugin of your build tool from it.
+
 ```bash
-bun add -D unplugin-kubb @kubb/core
+bun add -D kubb
 # or
-pnpm add -D unplugin-kubb @kubb/core
+pnpm add -D kubb
 # or
-npm install -D unplugin-kubb @kubb/core
+npm install -D kubb
 ```
 
 ```typescript
 // vite.config.ts
-import kubb from 'unplugin-kubb/vite'
+import kubb from 'kubb/vite'
 import { defineConfig } from 'vite'
 import config from './kubb.config'
 
@@ -51,7 +53,7 @@ export default defineConfig({
 
 ```typescript
 // rollup.config.ts, rolldown.config.ts
-import kubb from 'unplugin-kubb/rollup' // or 'unplugin-kubb/rolldown'
+import kubb from 'kubb/rollup' // or 'kubb/rolldown'
 import config from './kubb.config'
 
 export default {
@@ -62,7 +64,7 @@ export default {
 
 ```typescript
 // webpack.config.ts, rspack.config.ts
-import kubb from 'unplugin-kubb/webpack' // or 'unplugin-kubb/rspack'
+import kubb from 'kubb/webpack' // or 'kubb/rspack'
 import config from './kubb.config'
 
 export default {
@@ -73,7 +75,7 @@ export default {
 ```typescript
 // build.ts
 import { build } from 'esbuild'
-import kubb from 'unplugin-kubb/esbuild'
+import kubb from 'kubb/esbuild'
 import config from './kubb.config'
 
 await build({
@@ -87,7 +89,7 @@ await build({
 ```typescript
 // farm.config.ts
 import { defineConfig } from '@farmfe/core'
-import kubb from 'unplugin-kubb/farm'
+import kubb from 'kubb/farm'
 import config from './kubb.config'
 
 export default defineConfig({
@@ -100,14 +102,14 @@ export default defineConfig({
 import config from './kubb.config'
 
 export default defineNuxtConfig({
-  modules: [['unplugin-kubb/nuxt', { config }]],
+  modules: [['kubb/nuxt', { config }]],
 })
 ```
 
 ```typescript
 // astro.config.mjs
 import { defineConfig } from 'astro/config'
-import kubb from 'unplugin-kubb/astro'
+import kubb from 'kubb/astro'
 import config from './kubb.config'
 
 export default defineConfig({

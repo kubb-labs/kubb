@@ -27,6 +27,7 @@ Every project needs [Node.js 24 or later](#update-node). Look for what else you 
 | `kubb-lock.json`, `--check`, `--force`          | The flags fail                                  | [Lockfile](#lockfile)                           |
 | `security` or `KUBB_REGISTRY`                   | `security` fails, **no error** for the variable | [Security](#security)                           |
 | The Docker runner                               | **No error**, old variables ignored             | [Docker runner](#docker-runner)                 |
+| `unplugin-kubb/vite` or another bundler import  | Fails                                           | [Build tool plugins](#build-tool-plugins)       |
 | `createKubb` in a script or test                | `build()` and `safeBuild()` fail                | [Run a build from code](#run-a-build-from-code) |
 | `kubb.hooks.hook()` or `@kubb/studio`           | **Type error**, `kubb.hooks` is removed         | [Hooks](#hooks)                                 |
 | Your own plugin, adapter, or code in the config | Removed APIs fail                               | [Plugin authors](#plugin-authors)               |
@@ -258,6 +259,17 @@ These exports have no replacement: `createHarness`, `Harness`, `defaultSecurity`
 | `KUBB_RUNNER_ALLOW_READ_AST`   | `KUBB_RUNNER_ALLOW_READ_INPUT` |
 
 The runner also reads files and hosts it refused in v5. See [Security](#security).
+
+## Build tool plugins {#build-tool-plugins}
+
+The bundler imports of `unplugin-kubb` are removed. Use the same import from `kubb`, such as [`kubb/vite`](/docs/6.x/integrations/build-tools):
+
+```diff
+- import kubb from 'unplugin-kubb/vite'
++ import kubb from 'kubb/vite'
+```
+
+The oldest supported Rollup is now 3.1, and the oldest esbuild is 0.13.
 
 ## Run a build from code {#run-a-build-from-code}
 

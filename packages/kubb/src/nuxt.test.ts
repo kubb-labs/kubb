@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest'
-import type { UnpluginKubbOptions } from './unplugin/unplugin-factory.ts'
+import type { UnpluginKubbOptions } from 'unplugin-kubb'
 
 type Hook = (...args: Array<never>) => unknown
 type Nuxt = { options: { rootDir: string }; hook: (name: string, hook: Hook) => void }
@@ -13,8 +13,8 @@ const kit = vi.hoisted(() => ({
 const generateOnce = vi.hoisted(() => vi.fn<(options: UnpluginKubbOptions) => Promise<void>>())
 
 vi.mock('@nuxt/kit', () => kit)
-vi.mock('./unplugin/unplugin-factory.ts', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('./unplugin/unplugin-factory.ts')>()),
+vi.mock('unplugin-kubb', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('unplugin-kubb')>()),
   generateOnce,
 }))
 
