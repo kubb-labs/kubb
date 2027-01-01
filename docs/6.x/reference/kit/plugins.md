@@ -260,11 +260,10 @@ Outside a build, `memo(store, key, compute)` caches in a store the caller owns:
 
 - A `Map`.
 - A `WeakMap`, which frees an entry with its key.
-- A `BoundedMap`, which empties when full.
 
 ```typescript [patterns.ts]
-import { BoundedMap, memo } from 'kubb/kit'
+import { memo } from 'kubb/kit'
 
-const patterns = new BoundedMap<string, RegExp>(1000)
+const patterns = new Map<string, RegExp>()
 export const toRegExp = (pattern: string) => memo(patterns, pattern, () => new RegExp(pattern))
 ```

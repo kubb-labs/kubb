@@ -22,9 +22,6 @@ export namespace JSX {
   }
 
   interface IntrinsicElements {
-    ['kubb-jsx']: {
-      children?: string | undefined
-    }
     ['kubb-file']: Omit<ast.UserFileNode, 'sources' | 'imports' | 'exports' | 'meta' | 'pointer'> & {
       meta?: ast.FileNode['meta'] | undefined
       children?: KubbReactNode

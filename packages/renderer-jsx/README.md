@@ -70,7 +70,6 @@ export const typeTemplate = defineTemplate({
 | `<Function>` | Generates a TypeScript function declaration                                 |
 | `<Type>`     | Generates a TypeScript type alias                                           |
 | `<Const>`    | Generates a `const` variable declaration                                    |
-| `<Jsx>`      | Renders JSX expressions inside generated output                             |
 
 ## API
 
