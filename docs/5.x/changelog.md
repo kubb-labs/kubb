@@ -9,6 +9,23 @@ outline: 2
 
 # Changelog
 
+## v5.46.0 — Jan 1, 2027
+
+### @kubb/kit
+
+#### Features
+
+- Report a problem from a plugin with only a message, and Kubb adds the name of the plugin. `Diagnostics.warn('...')` and `Diagnostics.info('...')` report and continue. `Diagnostics.error('...')` also continues, and the build fails at the end. The same code runs on v6. ([#5283](https://github.com/kubb-labs/kubb/pull/5283))
+- `throw new Diagnostics.Error('...')` accepts only a message too, and stops the plugin right away. The object form still works. ([#5283](https://github.com/kubb-labs/kubb/pull/5283))
+- Pass `code`, `help`, `location`, or `cause` as an optional second argument to any of these. ([#5283](https://github.com/kubb-labs/kubb/pull/5283))
+- `ctx.warn()` is deprecated and keeps working in v5. Use `Diagnostics.warn()`. In place of the deprecated `ctx.error()` and `ctx.info()`, you can now use `Diagnostics.error()` and `Diagnostics.info()`. ([#5283](https://github.com/kubb-labs/kubb/pull/5283))
+
+### @kubb/core
+
+#### Features
+
+- The `DiagnosticError` export is deprecated. Use `Diagnostics.Error`, which is the same class. ([#5283](https://github.com/kubb-labs/kubb/pull/5283))
+
 ## v5.45.8 — Jan 1, 2027
 
 These APIs are deprecated. They keep working in v5, and v6 removes them.
